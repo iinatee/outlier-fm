@@ -1,2 +1,6 @@
-/* Outlier for Football Manager 27. Entry sheet: imports the others in order. */
+/* Outlier for Football Manager 27. Entry sheet: imports the others in order.
+   theme.uss: Outlier's own variables. fm-tokens.uss: FM's design tokens pointed at them.
+   chrome.uss: background, header, navigation, tooltips and dropdown lists. */
 @import url("styles/theme.uss");
+@import url("styles/fm-tokens.uss");
+@import url("styles/chrome.uss");

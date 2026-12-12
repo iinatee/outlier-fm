@@ -1,5 +1,5 @@
 /* Outlier theme: the skin's own variables (docs/identity.md).
-   Phase 2 only defines them; FM's own variables are not repointed yet, so FM keeps its default look.
+   The other sheets point FM's own variables and classes at these.
    Colour roles never overlap: club colour is for interface chrome, pop is for data that needs attention,
    band and attribute colours are for judgements of data. */
 
@@ -16,13 +16,21 @@
     --olr-soft: #A9B3C0;        /* secondary text */
     --olr-muted: #8A95A5;       /* labels on base and raised only */
 
+    /* Chrome: buttons, selection and interface accents. Quiet slate-blue, so colour stays with the data.
+       The club's own colour comes from FM itself (the header stripe and kit block). */
+    --olr-action: #33475E;          /* primary buttons, active toggles */
+    --olr-action-hover: #3E5672;    /* their hover */
+    --olr-action-strong: #3F6690;   /* Continue */
+    --olr-accent: #9DB9DA;          /* accent text and focus in the interface (FM used pink and lilac) */
+    --olr-line: rgba(227, 232, 238, 0.07);  /* dividers between rows and sections; tiles and cards have no borders */
+
     /* Pop: data highlight only */
     --olr-pop: #FF5FAE;
 
     /* Attribute scale (1-20), Nathan's colours. Text colour only. */
     --olr-attr-20: #FFD60A;     /* 20 */
     --olr-attr-16: #F2D878;     /* 16-19 */
-    --olr-attr-14: #7CF0CC;     /* 14-15 */
+    --olr-attr-14: #6EEDB0;     /* 14-15 */
     --olr-attr-12: #7AEECA;     /* 12-13 */
     --olr-attr-10: #3CC4F5;     /* 10-11 */
     --olr-attr-8: #288CFF;      /* 8-9 */

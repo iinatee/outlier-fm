@@ -1,0 +1,201 @@
+/* The frame around every screen: background, header, navigation and tooltips.
+   Selectors are FM27's own (templates GameWorldBackground, PrimaryNavigationBar, PrimaryNavigationBarGradient,
+   SecondaryNavigationBar; checked 12 Dec 2026). */
+
+/* ---- Background. FM draws a picture behind every screen (a blue gradient by default) and its tiles are see-through over
+   it. Outlier hides the picture: a plain deep slate, with solid tiles on top (fm-tokens.uss). */
+#panel_root > BindableSwitchElement {
+    background-color: var(--olr-deep);
+}
+
+#panel_root > BindableSwitchElement > #background_image,
+#panel_root > BindableSwitchElement > SIRenderTextureImage {
+    opacity: 0;
+}
+
+/* ---- Header. FM fills the whole bar with the club's title-bar colour (Roda: yellow). Outlier keeps that colour as a
+   3px stripe along the bottom, painted by FM for whichever club or nation you manage, and the bar itself is slate. */
+#MainNav {
+    background-color: var(--olr-raised);
+}
+
+#MainNav > .navigation-header-gradient {
+    top: auto;
+    bottom: 0;
+    height: 3px;
+}
+
+/* With a light club colour FM switches the header to dark text and icons (.nav-on-light). The bar is now always dark,
+   so the light-colour rules are pointed back at FM's dark-bar values. */
+.nav-on-light .navigation-tab-portal-default-active-true .portal-text,
+.nav-on-light .navigation-tab-portal-default-active-true:hover .portal-text,
+.nav-on-light .navigation-tab-portal-default-active-false:hover .portal-text {
+    color: var(--olr-text);
+}
+
+.nav-on-light .navigation-tab-portal-default-active-false .portal-text {
+    color: var(--olr-soft);
+}
+
+.nav-on-light .navigation-tab-portal-default-active-true .portal-image,
+.nav-on-light .navigation-tab-portal-default-active-true:hover .portal-image,
+.nav-on-light .navigation-tab-portal-default-active-false:hover .portal-image,
+.nav-on-light .navigation-tab-portal-default-active-true:hover #NavTabDropdownIndicator,
+.nav-on-light .navigation-tab-portal-default-active-false:hover #NavTabDropdownIndicator {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light .navigation-tab-portal-default-active-false .portal-image {
+    -unity-background-image-tint-color: var(--olr-soft);
+}
+
+.nav-on-light .nd-flat-black {
+    color: var(--olr-text);
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light #DateAndFixture .global-text-primary,
+.nav-on-light #TeamInfo .global-text-primary,
+.nav-on-light #InstantResultEnabled .global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown .si-dropdown__selection-field .global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .si-dropdown__selection-field .global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown .global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .global-text-primary {
+    color: var(--olr-text);
+}
+
+.nav-on-light #DateAndFixture .global-text-secondary,
+.nav-on-light #TeamInfo .global-text-secondary {
+    color: var(--olr-soft);
+}
+
+.nav-on-light #TeamInfo .layout-layout-divider-solid-vertical {
+    background-color: var(--olr-line);
+}
+
+.nav-on-light .calendar-widget-time-container {
+    background-color: var(--olr-text);
+}
+
+.nav-on-light .calendar-widget-time-container .global-text-primary {
+    color: var(--olr-deep);
+}
+
+.nav-on-light .navigation-primary-nav-calendar-wiget-calendar,
+.nav-on-dark .navigation-primary-nav-calendar-wiget-calendar {
+    background-color: var(--olr-raised-2);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.nav-on-light .navigation-primary-nav-calendar-wiget-calendar:hover,
+.nav-on-dark .navigation-primary-nav-calendar-wiget-calendar:hover {
+    background-color: var(--olr-hover);
+}
+
+.nav-on-light .buttons-controls-pc-default--active-true,
+.nav-on-light .buttons-controls-pc-default--active-false,
+.nav-on-dark .buttons-controls-pc-default--active-true,
+.nav-on-dark .buttons-controls-pc-default--active-false {
+    background-color: var(--olr-raised-2);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.nav-on-light .buttons-controls-pc-default--active-true:hover,
+.nav-on-dark .buttons-controls-pc-default--active-true:hover {
+    background-color: var(--olr-hover);
+}
+
+.nav-on-light .ui-concepts-chevron-left_small,
+.nav-on-light .ui-concepts-chevron-right_small,
+.nav-on-light .dashboard-hud-manager-dropdown .ui-concepts-chevron-down_small,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .ui-concepts-chevron-down_small,
+.nav-on-light #InstantResultEnabled #leading-icon {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light .dashboard-hud-manager-dropdown .si-dropdown__selection-field,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .si-dropdown__selection-field,
+.nav-on-light #InstantResultEnabled .buttons-button-base-default {
+    background-color: var(--olr-raised-2);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.nav-on-light #InstantResultEnabled .buttons-button-base-default:hover:enabled,
+.nav-on-light .nonDiegeticButton:hover {
+    background-color: var(--olr-hover);
+}
+
+.nav-on-light .navigation-chip {
+    background-color: var(--olr-text);
+}
+
+.nav-on-light .navigation-identity-entity-selector-default-switch-type-nation {
+    border-color: rgba(227, 232, 238, 0.24);
+}
+
+.nav-on-light .navigation-identity-entity-selector-default-switch-type-nation .game-concepts-transfer_small {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light .navigation-identity-entity-selector-default-switch-type-nation:hover {
+    background-color: var(--olr-hover);
+}
+
+/* ---- Second bar (Portal: Overview, Messages, ...). FM tints it with the colour of whatever you're viewing (your club,
+   a player's club, a competition) and lays a hatched texture over the left end. The tint stays as a faint wash, which
+   keeps the context cue; the texture goes. */
+#EntityGradient {
+    opacity: 0.22;
+}
+
+.global-nav_secondary-texture-entity-viewer {
+    opacity: 0;
+}
+
+/* ---- Tooltips. FM slides each tooltip into place with a 0.25s bounce, so one that FM repositions after it appears
+   visibly jumps. They appear in place. (From ctrl27-ultrawide's change list, rewritten.) */
+.tooltip-default {
+    transition-duration: 0s;
+}
+
+.sitooltip,
+.sitext-tooltip,
+.floating-element {
+    background-color: var(--olr-raised-2);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+/* ---- Dropdown lists: a raised panel, rows with a quiet hover and the chrome colour for the row you're pressing. */
+.full-screen-floating-block-anchor-container > CascadingMenu,
+.full-screen-floating-block-anchor-container > FolderView,
+.full-screen-floating-block-anchor-container > .si-dropdown__binding-root {
+    background-color: var(--olr-raised-2);
+}
+
+.si-dropdown .virtualised-list__item,
+.cascading-menu__folder__entry {
+    background-color: var(--olr-raised-2);
+}
+
+.full-screen-floating-block-anchor-container .si-dropdown__binding-root .virtualised-list__item,
+.full-screen-floating-block-anchor-container .cascading-menu__folder-list .virtualised-list__item {
+    border-color: var(--olr-line);
+}
+
+.si-dropdown .virtualised-list__item:hover,
+.si-dropdown .virtualised-list__item.visual-highlighted,
+.si-dropdown .virtualised-list__item--odd:hover,
+.cascading-menu__folder__entry:hover.virtualised-list__item:hover,
+.cascading-menu__folder__entry.visual-highlighted,
+.cascading-menu__folder__entry.virtualised-list__item--odd:hover {
+    background-color: var(--olr-hover);
+}
+
+/* FM's navigation menus (the dropdowns under PORTAL, SQUAD...): hover was a bright violet */
+.navigation-dropdown-menu_item_base-default:hover {
+    background-color: var(--olr-hover);
+}
+
+.navigation-dropdown-menu_item_base-default:active:enabled {
+    background-color: var(--olr-action);
+}

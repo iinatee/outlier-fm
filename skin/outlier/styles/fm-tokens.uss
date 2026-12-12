@@ -1,0 +1,171 @@
+/* FM's own design tokens, pointed at Outlier's palette (theme.uss).
+   FM27 builds almost every surface, border and accent from these :root variables, so most of the look changes here.
+   Names and FM's values are from ui-styles_assets_default.bundle (AlwaysAppliedStyleSheet), FM27 after its 9 Dec 2026 update. */
+
+:root {
+    /* ---- Surfaces. FM: ui-deep 13,14,17 / ui-base 22,24,29 / ui-soft 30,33,41 / ui-strong 46,49,56 */
+    --colours-ui-deep: var(--olr-deep);
+    --colours-ui-base: var(--olr-base);
+    --colours-ui-soft: var(--olr-raised);
+    --colours-ui-strong: var(--olr-raised-2);
+
+    /* FM's navy "midnight" and "twinight" backgrounds */
+    --global-background: var(--olr-deep);
+    --midnight: var(--olr-deep);
+    --colours-brand-foundation-midnight: var(--olr-deep);
+    --colours-brand-foundation-midnight-base: var(--olr-deep);
+    --colours-brand-foundation-midnight-100: var(--olr-base);
+    --colours-brand-foundation-midnight-soft: var(--olr-base);
+    --colours-brand-fm25-midnight: var(--olr-deep);
+    --colours-brand-fm25-midnight-60: var(--olr-raised-2);
+    --colours-brand-foundation-twinight: var(--olr-deep);
+    --colours-brand-foundation-twinight-base: var(--olr-deep);
+    --colours-brand-foundation-twinight-strong: var(--olr-base);
+    --colours-brand-foundation-twinight-120: var(--olr-base);
+    --colours-brand-tertiary: var(--olr-raised);
+    --cards-background: var(--olr-base);
+
+    /* Tiles, blocks and cards: solid base on the deep background, so they read as panels without borders.
+       FM: blocks are 75% black over its background image, tiles and cards ui-soft. */
+    --layout-modules-block-surface: var(--olr-base);
+    --layout-modules-tiles-background: var(--olr-base);
+    --layout-surfaces-cards-surface: var(--olr-base);
+    --layout-ui-cards-dark-background: var(--olr-base);
+    --layout-ui-cards-light-background: var(--olr-raised);
+    --layout-ui-tiles-dark-background: var(--olr-base);
+    --layout-ui-tiles-light-background: var(--olr-raised);
+    --layout-ui-global-background: var(--olr-base);
+    --layout-surfaces-report-surface-default: var(--olr-base);
+    --layout-surfaces-tools-surface: var(--olr-base);
+    --layout-surfaces-modal-surface: var(--olr-raised);
+    --layout-surfaces-modules-modal: var(--olr-raised);
+    --layout-modules-tiles-interaction-surface-default: var(--olr-raised);
+    --layout-modules-tiles-interaction-surface-hover: var(--olr-hover);
+    --layout-modules-tiles-interaction-surface-pressed: var(--olr-raised-2);
+    --internal-design-system-surface-frame-background: var(--olr-deep);
+
+    /* ---- Borders. Tiles, blocks and cards have none; dividers are one faint line. */
+    --layout-modules-block-border-colour: rgba(0, 0, 0, 0);
+    --layout-modules-tiles-border-color: rgba(0, 0, 0, 0);
+    --layout-ui-cards-dark-border: rgba(0, 0, 0, 0);
+    --layout-ui-cards-light-border: rgba(0, 0, 0, 0);
+    --layout-ui-trs-border: rgba(0, 0, 0, 0);
+    --layout-ui-global-border: var(--olr-line);
+    --layout-ui-tiles-light-border: var(--olr-line);
+    --tiles-border-default: var(--olr-line);
+    --global-border-color: var(--olr-line);
+    --internal-design-system-surface-borders: var(--olr-line);
+    --layout-dividers-surface: var(--olr-line);
+
+    /* ---- Text */
+    --colours-ui-text-strong: var(--olr-text);
+    --colours-ui-text-soft: var(--olr-soft);
+    --layout-modules-tiles-title-color: var(--olr-text);
+    --layout-modules-tiles-heading: var(--olr-text);
+
+    /* ---- FM's purple and pink accents become Outlier's chrome: slate-blue surfaces, steel text.
+       Magenta is kept for data (--olr-pop), so none of FM's pinks survive here. */
+    --brand-theme-ui-base: var(--olr-action);
+    --brand-theme-ui-soft: var(--olr-action-hover);
+    --brand-theme-primary: var(--olr-action);
+    --brand-theme-primary-soft: var(--olr-action-hover);
+    --brand-theme-light: var(--olr-action-hover);
+    --brand-theme-primary-0: rgba(51, 71, 94, 0);
+    --brand-theme-primary-08: rgba(51, 71, 94, 0.08);
+    --brand-theme-primary-16: rgba(51, 71, 94, 0.16);
+    --brand-theme-primary-70: rgba(51, 71, 94, 0.70);
+    --brand-theme-primary-accent: var(--olr-action-strong);
+    --brand-theme-primary-accent-soft: var(--olr-action-strong);
+    --brand-theme-accent: var(--olr-accent);
+    --brand-theme-accent-40: rgba(157, 185, 218, 0.40);
+
+    --colours-brand-foundation-twilight: var(--olr-action);
+    --colours-brand-foundation-twilight-base: var(--olr-action);
+    --colours-brand-foundation-twilight-soft: var(--olr-action-hover);
+    --colours-brand-foundation-twilight-strong: var(--olr-action-hover);
+    --colours-brand-foundation-twilight-base-0: rgba(51, 71, 94, 0);
+    --colours-brand-foundation-twilight-strong-0: rgba(62, 86, 114, 0);
+    --colours-brand-fm25twlight-light: var(--olr-action-hover);
+    --colours-brand-fm-purple: var(--olr-raised);
+    --colours-brand-fm-purple-dark: var(--olr-deep);
+    --colours-brand-fm-purple-light: var(--olr-action);
+    --colours-brand-fm-ultra-violet: var(--olr-accent);
+    --colours-brand-fm25-lilac: var(--olr-accent);
+
+    --colours-brand-foundation-horizon: var(--olr-accent);
+    --colours-brand-foundation-horizon-soft: var(--olr-accent);
+    --colours-brand-foundation-horizon-base-soft: var(--olr-text);
+    --colours-brand-foundation-horizon-base-8: rgba(157, 185, 218, 0.08);
+    --colours-brand-foundation-horizon-base-20: rgba(157, 185, 218, 0.20);
+    --colours-brand-tints-horizon-120: var(--olr-accent);
+    --colours-brand-tints-horizon-alpha-8: rgba(157, 185, 218, 0.08);
+    --colours-brand-tints-horizon-alpha-20: rgba(157, 185, 218, 0.20);
+    --colours-brand-tints-horizon-alpha-30: rgba(157, 185, 218, 0.30);
+    --colours-brand-highlight-pink-base: var(--olr-accent);
+
+    /* ---- Continue: Outlier's strongest chrome colour, no gradient. Its orange "must respond" state stays FM's. */
+    --continue-button-default-background: var(--olr-action-strong);
+    --continue-button-default-background-hover: #4A76A4;
+    --continue-button-default-background-secondary: var(--olr-action-strong);
+    --continue-button-default-border: rgba(0, 0, 0, 0);
+    --continue-button-default-grad-l: rgba(0, 0, 0, 0);
+    --continue-button-default-grad-r: rgba(0, 0, 0, 0);
+    --continue-button-standard-surface: var(--olr-action-strong);
+    --continue-button-standard-surface-gradient-l: rgba(0, 0, 0, 0);
+    --continue-button-standard-surface-gradient-r: rgba(0, 0, 0, 0);
+    --continue-button-standard-surface-hover-gradient-l: rgba(255, 255, 255, 0.08);
+    --continue-button-standard-surface-hover-gradient-r: rgba(255, 255, 255, 0);
+    --continue-button-standard-border: rgba(0, 0, 0, 0);
+
+    /* ---- Tables. FM: odd rows 6% white, hover 10%, selected 35% lilac, focus cell purple. */
+    --data-tables-background-odd: rgba(227, 232, 238, 0.03);
+    --data-tables-background-accent: rgba(227, 232, 238, 0.03);
+    --data-tables-background-hover: rgba(227, 232, 238, 0.07);
+    --data-tables-background-selected: rgba(122, 150, 184, 0.24);
+    --data-tables-background-focus-cell: var(--olr-hover);
+    --data-tables-border: var(--olr-line);
+    --data-tables-border-selected: rgba(227, 232, 238, 0.35);
+    --layout-modules-cell-border-color: var(--olr-line);
+    --layout-ui-cell-focus-default-border: var(--olr-line);
+
+    /* ---- Controls: inputs, dropdown fields and secondary buttons. FM's are white washes at 14-20%; on slate they get
+       a solid raised surface and no outline, so they read as buttons without a border. */
+    --core-controls-surface-pc-default: var(--olr-raised-2);
+    --core-controls-surface-pc-hover: var(--olr-hover);
+    --core-controls-surface-pc-pressed: var(--olr-raised);
+    --core-controls-border-pc-default: rgba(0, 0, 0, 0);
+    --core-controls-border-pc-hover: rgba(0, 0, 0, 0);
+    --core-controls-border-pc-pressed: rgba(0, 0, 0, 0);
+    --layout-ui-core-controls-surface-pc-default: var(--olr-raised-2);
+    --layout-ui-core-controls-surface-pc-hover: var(--olr-hover);
+    --layout-ui-core-controls-surface-pc-pressed: var(--olr-raised);
+    --layout-ui-core-controls-border-pc-default: rgba(0, 0, 0, 0);
+    --layout-ui-core-controls-border-pc-hover: rgba(0, 0, 0, 0);
+    --layout-ui-core-controls-border-pc-pressed: rgba(0, 0, 0, 0);
+    --layout-ui-core-controls-icon-default: var(--olr-text);
+    --layout-ui-core-controls-text-default: var(--olr-text);
+    --theme-core-base-surface-base-default: var(--olr-raised-2);
+    --theme-core-base-surface-base-hover: var(--olr-hover);
+    --theme-core-base-surface-base-pressed: var(--olr-raised);
+    --theme-core-base-border-base-default: rgba(0, 0, 0, 0);
+    --theme-core-base-border-soft-default: rgba(0, 0, 0, 0);
+    --theme-core-primary-border-default: rgba(0, 0, 0, 0);
+    --buttons-primary-border-default: rgba(0, 0, 0, 0);
+    --buttons-toggle-active-base-background: var(--olr-hover);
+    --buttons-toggle-active-base-surface: var(--olr-hover);
+    --buttons-toggle-active-base-hover: var(--olr-hover);
+    --buttons-toggle-active-base-border: rgba(0, 0, 0, 0);
+    --buttons-toggle-notactive-border: rgba(227, 232, 238, 0.12);
+    --buttons-toggle-notactive-border-hover: rgba(227, 232, 238, 0.24);
+    --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.06);
+    --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.06);
+    --buttons-text-default: var(--olr-text);
+    --buttons-global-icon-surface: var(--olr-text);
+    --interaction-input-field-active-surface-default: var(--olr-raised);
+    --interaction-input-field-inactive-surface-default: var(--olr-raised);
+    --interaction-input-field-inactive-surface-hover: var(--olr-raised-2);
+
+    /* ---- Focus outline for keyboard and controller (FM: pink) */
+    --accessibility-focus: var(--olr-accent);
+    --communication-accessibility-focus: var(--olr-accent);
+}
