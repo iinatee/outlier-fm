@@ -1,7 +1,7 @@
 # Outlier identity
 
 Decided: name **Outlier**, class prefix `.olr-`, variable prefix `--olr-`.
-Decided: the attribute colours (Nathan's own scale). Proposed, awaiting sign-off: everything else below.
+Decided: the attribute colours (Nathan's own scale) and the percentile bands. Proposed, awaiting sign-off: everything else below.
 
 ## Colour roles
 
@@ -23,37 +23,39 @@ Three roles get colour, and they never overlap:
 | `--olr-text` | `#E3E8EE` | Main text (13.6:1 on base) |
 | `--olr-soft` | `#A9B3C0` | Secondary text (7.9:1 on base) |
 | `--olr-muted` | `#8A95A5` | Labels on base and raised only (about 3.8:1 on hover) |
-| `--olr-pop` | `#B08CFF` | Data highlight only (6.4:1 on base). Violet, not magenta, to stay clear of the pink and red tiers |
+| `--olr-pop` | `#FF5FAE` | Data highlight only (6.0:1 on base). Magenta: the one hue the attribute scale leaves free |
 
 ## Attribute scale (1–20), decided by Nathan 12 Dec 2026
 
-Text colours only, no border colours.
+His colours, sampled from the attribute numbers in his screenshot. Text colour only, no border or background colours.
 
-| Tier | Range | Variable | Value | On base |
-|---|---|---|---|---|
-| Elite | 20 | `--olr-attr-20` | `#FFFF00` | 15.6:1 |
-| Outstanding | 16–19 | `--olr-attr-16` | `#FFFF00` | 15.6:1 |
-| Very good | 14–15 | `--olr-attr-14` | `#00B6B6` | 6.7:1 |
-| Good | 12–13 | `--olr-attr-12` | `#83E1E1` | 11.1:1 |
-| Average | 10–11 | `--olr-attr-10` | `#DADADA` | 12.0:1 |
-| Competent | 8–9 | `--olr-attr-8` | `#D9AEAE` | 8.5:1 |
-| Reasonable | 5–7 | `--olr-attr-5` | `#CC5C5C` | 4.2:1 (passes 3:1 only) |
-| Unsuited | 1–4 | `--olr-attr-1` | `#6E0000` | **1.3:1 as text: fails** |
+| Tier | Range | Variable | Value | On base | On raised 2 |
+|---|---|---|---|---|---|
+| Elite | 20 | `--olr-attr-20` | `#FFD60A` | 11.9:1 | 9.5:1 |
+| Outstanding | 16–19 | `--olr-attr-16` | `#F2D878` | 11.9:1 | 9.5:1 |
+| Very good | 14–15 | `--olr-attr-14` | `#7CF0CC` | 12.1:1 | 9.7:1 |
+| Good | 12–13 | `--olr-attr-12` | `#7AEECA` | 11.9:1 | 9.5:1 |
+| Average | 10–11 | `--olr-attr-10` | `#3CC4F5` | 8.3:1 | 6.6:1 |
+| Competent | 8–9 | `--olr-attr-8` | `#288CFF` | 5.0:1 | 4.0:1 |
+| Reasonable | 5–7 | `--olr-attr-5` | `#695DC9` | **3.2:1** | **2.6:1** |
+| Unsuited | 1–4 | `--olr-attr-1` | `#525C7A` | **2.5:1** | **2.0:1** |
 
-Open: `#6E0000` is unreadable as text on slate. Proposed: use it as a cell fill behind pale text `#F2D4D4` (9.1:1). Elite and outstanding share one yellow, so they look identical.
+Open:
+- Unsuited and reasonable are below 3:1 on raised surfaces. Possible lifts that keep the hue: reasonable `#8478E0` (4.6:1 on base), unsuited `#7A85A3` (4.6:1 on base).
+- Very good and good sample as the same mint (1.02:1 between them).
 
 ## Percentile bands, decided by Nathan 12 Dec 2026
 
 The brief's 4 thresholds, one attribute colour each, so a colour means the same in both places:
 
-| Band | Range | Value |
-|---|---|---|
-| Top | 90+ | `#FFFF00` (elite) |
-| Good | 65–89 | `#00B6B6` (very good) |
-| Middle | 35–64 | `#DADADA` (average) |
-| Low | under 35 | `#CC5C5C` (reasonable) |
+| Band | Range | Value | Badge text |
+|---|---|---|---|
+| Top | 90+ | `#FFD60A` (elite) | `--olr-deep` |
+| Good | 65–89 | `#7CF0CC` (very good) | `--olr-deep` |
+| Middle | 35–64 | `#3CC4F5` (average) | `--olr-deep` |
+| Low | under 35 | `#695DC9` (reasonable) | white (5.2:1) |
 
-Badges use `--olr-deep` text on the colour. Every badge prints its number, so colour is never the only signal.
+Every badge prints its number, so colour is never the only signal.
 
 ## Club colours
 
@@ -66,7 +68,7 @@ Plan:
 2. Test FM's marker classes on the header stripe and tab underline through layout patches.
 3. Later, the plugin can write the preset variables for the managed club.
 
-A preset always names a readable accent, because some clubs' main colour is black or navy. Roda's yellow is close to the elite yellow; the club colour stays on chrome, never on numbers.
+A preset always names a readable accent, because some clubs' main colour is black or navy. Roda's yellow is close to the elite gold; the club colour stays on chrome, never on numbers.
 
 ## Typography
 
