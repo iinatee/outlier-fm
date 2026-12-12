@@ -1,7 +1,7 @@
 # Outlier identity
 
 Decided: name **Outlier**, class prefix `.olr-`, variable prefix `--olr-`.
-Proposed, awaiting sign-off: everything below.
+Decided: the attribute colours (Nathan's own scale). Proposed, awaiting sign-off: everything else below.
 
 ## Colour roles
 
@@ -11,34 +11,49 @@ Three roles get colour, and they never overlap:
 - **Pop**: reserved for data that needs attention (the selected player in a scatter, the compared stat, an outlier). Nothing else uses it.
 - **Band colours**: judgements of data only (percentiles, attributes, positive and negative).
 
-## Surfaces and text
+## Surfaces and text (cool slate)
 
 | Variable | Value | Use |
 |---|---|---|
-| `--olr-deep` | `#0D0F13` | App background |
-| `--olr-base` | `#13161C` | Tiles, panels |
-| `--olr-raised` | `#1A1E26` | Headers, cards, inputs |
-| `--olr-raised-2` | `#222733` | Selected rows, popovers |
-| `--olr-hover` | `#2A3040` | Hover, pressed |
-| `--olr-text` | `#E4E7EC` | Main text (14.6:1 on base) |
-| `--olr-soft` | `#A8AFBB` | Secondary text (8.2:1 on base) |
-| `--olr-muted` | `#8790A0` | Labels on base and raised only (about 4.1:1 on hover) |
-| `--olr-pop` | `#FF5FAE` | Data highlight only (6.5:1 on base) |
+| `--olr-deep` | `#0F151D` | App background |
+| `--olr-base` | `#161E28` | Tiles, panels |
+| `--olr-raised` | `#1D2632` | Headers, cards, inputs |
+| `--olr-raised-2` | `#25303E` | Selected rows, popovers |
+| `--olr-hover` | `#2D3A4A` | Hover, pressed |
+| `--olr-text` | `#E3E8EE` | Main text (13.6:1 on base) |
+| `--olr-soft` | `#A9B3C0` | Secondary text (7.9:1 on base) |
+| `--olr-muted` | `#8A95A5` | Labels on base and raised only (about 3.8:1 on hover) |
+| `--olr-pop` | `#B08CFF` | Data highlight only (6.4:1 on base). Violet, not magenta, to stay clear of the pink and red tiers |
 
-## Percentile bands
+## Attribute scale (1–20), decided by Nathan 12 Dec 2026
 
-| Band | Range | Value | On base |
-|---|---|---|---|
-| Blue | 90+ | `#5AA9FF` | 7.4:1 |
-| Green | 65–89 | `#45C486` | 8.2:1 |
-| Amber | 35–64 | `#F0973A` | about 8:1 |
-| Red | under 35 | `#EF5F57` | 5.6:1 |
+Text colours only, no border colours.
 
-Badges use `--olr-deep` text on the band colour. Amber leans orange so it isn't confused with a yellow club colour. Every badge prints its number, so colour is never the only signal (green, amber and red are hard to separate with red-green colour blindness).
+| Tier | Range | Variable | Value | On base |
+|---|---|---|---|---|
+| Elite | 20 | `--olr-attr-20` | `#FFFF00` | 15.6:1 |
+| Outstanding | 16–19 | `--olr-attr-16` | `#FFFF00` | 15.6:1 |
+| Very good | 14–15 | `--olr-attr-14` | `#00B6B6` | 6.7:1 |
+| Good | 12–13 | `--olr-attr-12` | `#83E1E1` | 11.1:1 |
+| Average | 10–11 | `--olr-attr-10` | `#DADADA` | 12.0:1 |
+| Competent | 8–9 | `--olr-attr-8` | `#D9AEAE` | 8.5:1 |
+| Reasonable | 5–7 | `--olr-attr-5` | `#CC5C5C` | 4.2:1 (passes 3:1 only) |
+| Unsuited | 1–4 | `--olr-attr-1` | `#6E0000` | **1.3:1 as text: fails** |
 
-## Attribute scale (1–20)
+Open: `#6E0000` is unreadable as text on slate. Proposed: use it as a cell fill behind pale text `#F2D4D4` (9.1:1). Elite and outstanding share one yellow, so they look identical.
 
-1–6 red, 7–10 amber, 11–14 main text (no colour), 15–17 green, 18–20 blue. One scale for players and staff.
+## Percentile bands (proposed, not yet agreed)
+
+Keep the brief's 4 thresholds and take one attribute colour each, so a colour means the same in both places:
+
+| Band | Range | Value |
+|---|---|---|
+| Top | 90+ | `#FFFF00` (elite) |
+| Good | 65–89 | `#00B6B6` (very good) |
+| Middle | 35–64 | `#DADADA` (average) |
+| Low | under 35 | `#CC5C5C` (reasonable) |
+
+Badges use `--olr-deep` text on the colour. Every badge prints its number, so colour is never the only signal. Alternative: 8 percentile tiers in the attribute colours, which needs 7 new thresholds.
 
 ## Club colours
 
@@ -51,7 +66,7 @@ Plan:
 2. Test FM's marker classes on the header stripe and tab underline through layout patches.
 3. Later, the plugin can write the preset variables for the managed club.
 
-A preset always names a readable accent, because some clubs' main colour is black or navy.
+A preset always names a readable accent, because some clubs' main colour is black or navy. Roda's yellow is close to the elite yellow; the club colour stays on chrome, never on numbers.
 
 ## Typography
 
