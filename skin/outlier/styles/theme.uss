@@ -1,0 +1,38 @@
+/* Outlier theme: the skin's own variables (docs/identity.md).
+   Phase 2 only defines them; FM's own variables are not repointed yet, so FM keeps its default look.
+   Colour roles never overlap: club colour is for interface chrome, pop is for data that needs attention,
+   band and attribute colours are for judgements of data. */
+
+:root {
+    /* Surfaces, cool slate */
+    --olr-deep: #0F151D;        /* app background */
+    --olr-base: #161E28;        /* tiles, panels */
+    --olr-raised: #1D2632;      /* headers, cards, inputs */
+    --olr-raised-2: #25303E;    /* selected rows, popovers */
+    --olr-hover: #2D3A4A;       /* hover, pressed */
+
+    /* Text */
+    --olr-text: #E3E8EE;        /* main text */
+    --olr-soft: #A9B3C0;        /* secondary text */
+    --olr-muted: #8A95A5;       /* labels on base and raised only */
+
+    /* Pop: data highlight only */
+    --olr-pop: #FF5FAE;
+
+    /* Attribute scale (1-20), Nathan's colours. Text colour only. */
+    --olr-attr-20: #FFD60A;     /* 20 */
+    --olr-attr-16: #F2D878;     /* 16-19 */
+    --olr-attr-14: #7CF0CC;     /* 14-15 */
+    --olr-attr-12: #7AEECA;     /* 12-13 */
+    --olr-attr-10: #3CC4F5;     /* 10-11 */
+    --olr-attr-8: #288CFF;      /* 8-9 */
+    --olr-attr-5: #8478E0;      /* 5-7 */
+    --olr-attr-1: #7A85A3;      /* 1-4 */
+
+    /* Percentile bands: the same colours as the attribute scale, so a colour means the same in both places */
+    --olr-band-top: var(--olr-attr-20);     /* 90+ */
+    --olr-band-good: var(--olr-attr-14);    /* 65-89 */
+    --olr-band-middle: var(--olr-attr-10);  /* 35-64 */
+    --olr-band-low: var(--olr-attr-5);      /* under 35 */
+    --olr-band-ink: var(--olr-deep);        /* badge text on every band */
+}

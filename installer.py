@@ -1,0 +1,397 @@
+"""Outlier installer for Football Manager 27.
+
+Install or update:
+  1. copies the Outlier skin folder into Documents\\Sports Interactive\\Football Manager 27\\skins\\outlier\\
+  2. backs up the interface bundles Outlier patches, patches them (patches.py) and copies the results into the game
+  3. backs up catalog.bin and turns off its load-time CRC check for the bundles Outlier replaced, and only those
+
+Uninstall puts every original back and removes the skin folder's files.
+
+Backups and a record of what was installed (with SHA-256 hashes) are kept in
+  Documents\\Sports Interactive\\Football Manager 27\\skins\\outlier-backup\\
+Running it again after a game update backs up the game's new files and patches those.
+
+Options (mainly for testing):  --skins-dir <FM27 skins folder>  --game-dir <FM27 install folder>
+                               --install | --uninstall  (skip the menu)   --yes  (no questions)
+                               --selftest  (check the packaged installer and exit)
+"""
+import hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
+
+VERSION = '0.1.0'
+NAME = 'Outlier'
+SKIN_FOLDER = 'outlier'
+BACKUP_FOLDER = 'outlier-backup'
+GAME_FOLDER = 'Football Manager 27'
+LAYOUT_SUBDIR = os.path.join('fm_Data', 'StreamingAssets', 'aa', 'StandaloneWindows64')
+CATALOG = os.path.join('fm_Data', 'StreamingAssets', 'aa', 'catalog.bin')
+ARGS = sys.argv[1:]
+
+
+def here(*p):
+    """files packaged with the installer (PyInstaller unpacks them to _MEIPASS)"""
+    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, *p)
+
+
+def opt(name):
+    if name in ARGS:
+        i = ARGS.index(name)
+        if i + 1 < len(ARGS): return ARGS[i + 1]
+    return None
+
+
+def say(msg=''):
+    print(msg, flush=True)
+
+
+def ask(q, default='y'):
+    if '--yes' in ARGS: return default == 'y'
+    a = input(f'{q} [{"Y/n" if default == "y" else "y/N"}] ').strip().lower()
+    return (a or default) == 'y'
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''): h.update(chunk)
+    return h.hexdigest()
+
+
+# ---------------------------------------------------------------- finding things
+def documents_folder():
+    """the real Documents folder (it may have been moved, e.g. into OneDrive)"""
+    if os.name == 'nt':
+        try:
+            import ctypes, uuid
+            fid = uuid.UUID('{FDD39AD0-238F-46AF-ADB4-6C85480369C7}')   # FOLDERID_Documents
+            buf = ctypes.c_wchar_p()
+            guid = (ctypes.c_byte * 16).from_buffer_copy(fid.bytes_le)
+            if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(buf)) == 0:
+                path = buf.value; ctypes.windll.ole32.CoTaskMemFree(buf); return path
+        except Exception:
+            pass
+    return os.path.join(os.path.expanduser('~'), 'Documents')
+
+
+def find_skins():
+    return opt('--skins-dir') or os.path.join(documents_folder(), 'Sports Interactive', GAME_FOLDER, 'skins')
+
+
+def steam_libraries():
+    libs = []
+    if os.name == 'nt':
+        try:
+            import winreg
+            for hive, key in ((winreg.HKEY_CURRENT_USER, r'Software\Valve\Steam'),
+                              (winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\WOW6432Node\Valve\Steam')):
+                try:
+                    with winreg.OpenKey(hive, key) as k:
+                        for v in ('SteamPath', 'InstallPath'):
+                            try: libs.append(winreg.QueryValueEx(k, v)[0])
+                            except OSError: pass
+                except OSError:
+                    pass
+        except Exception:
+            pass
+        libs.append(r'C:\Program Files (x86)\Steam')
+    found = []
+    for s in libs:
+        s = os.path.normpath(s)
+        if s not in found: found.append(s)
+        vdf = os.path.join(s, 'steamapps', 'libraryfolders.vdf')
+        try:
+            for p in re.findall(r'"path"\s+"([^"]+)"', open(vdf, encoding='utf-8', errors='ignore').read()):
+                p = os.path.normpath(p.replace('\\\\', '\\'))
+                if p not in found: found.append(p)
+        except OSError:
+            pass
+    return found
+
+
+def find_game():
+    d = opt('--game-dir')
+    if d: return d
+    for lib in steam_libraries():
+        g = os.path.join(lib, 'steamapps', 'common', GAME_FOLDER)
+        if os.path.isdir(os.path.join(g, LAYOUT_SUBDIR)): return g
+    return None
+
+
+def fm_running():
+    if os.name != 'nt': return False
+    try:
+        out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq fm.exe', '/NH'], capture_output=True, text=True,
+                             creationflags=0x08000000).stdout
+        return 'fm.exe' in out.lower()
+    except Exception:
+        return False
+
+
+def ask_folder(what, check):
+    if '--yes' in ARGS: return None
+    while True:
+        p = input(f'Paste the full path of {what} (or press Enter to stop): ').strip().strip('"')
+        if not p: return None
+        if check(p): return p
+        say('  That folder doesn\'t look right. Try again.')
+
+
+# ---------------------------------------------------------------- state
+def load_state(bdir):
+    try:
+        with open(os.path.join(bdir, 'state.json')) as f: st = json.load(f)
+    except Exception:
+        st = {}
+    for k in ('skin_files', 'originals', 'patched'): st.setdefault(k, {})
+    return st
+
+
+def save_state(bdir, st):
+    st['version'] = VERSION; st['updated'] = time.strftime('%Y-%m-%d %H:%M')
+    with open(os.path.join(bdir, 'state.json'), 'w') as f: json.dump(st, f, indent=2)
+
+
+# ---------------------------------------------------------------- part 1: the skin folder
+def skin_source():
+    return here('skin', SKIN_FOLDER)
+
+
+def skin_files(root):
+    out = []
+    for d, _, files in os.walk(root):
+        for n in files: out.append(os.path.relpath(os.path.join(d, n), root).replace(os.sep, '/'))
+    return sorted(out)
+
+
+def install_skin(skins, st):
+    src, dst = skin_source(), os.path.join(skins, SKIN_FOLDER)
+    new = {}
+    for rel in skin_files(src):
+        to = os.path.join(dst, *rel.split('/'))
+        os.makedirs(os.path.dirname(to), exist_ok=True)
+        shutil.copyfile(os.path.join(src, *rel.split('/')), to); new[rel] = sha(to)
+    gone = [rel for rel in st['skin_files'] if rel not in new]       # files an earlier version installed and this one doesn't
+    for rel in gone: _remove_skin_file(dst, rel, st['skin_files'][rel])
+    st['skin_files'] = new
+    say(f'  Skin folder installed: {dst} ({len(new)} files).')
+
+
+def _remove_skin_file(root, rel, h):
+    p = os.path.join(root, *rel.split('/'))
+    if not os.path.exists(p): return
+    if sha(p) != h:
+        say(f'  {rel}: changed since it was installed; left in place.'); return
+    os.remove(p)
+    d = os.path.dirname(p)
+    while os.path.normpath(d) != os.path.normpath(os.path.dirname(root)) and os.path.isdir(d) and not os.listdir(d):
+        os.rmdir(d); d = os.path.dirname(d)
+
+
+def remove_skin(skins, st):
+    dst = os.path.join(skins, SKIN_FOLDER)
+    for rel, h in st['skin_files'].items(): _remove_skin_file(dst, rel, h)
+    st['skin_files'] = {}
+    say('  Skin folder removed.' if not os.path.exists(dst) else f'  Skin folder kept (it holds files Outlier didn\'t install): {dst}')
+
+
+# ---------------------------------------------------------------- part 2: layout patches
+def patcher():
+    """the patch registry (imported late: it loads UnityPy)"""
+    import engine, patches  # noqa: F401  (patches registers itself with engine)
+    return engine
+
+
+def other_patchers(game):
+    """names of other add-ons whose patched bundles are in the game now (their own records say so)"""
+    found = []
+    rec = os.path.join(find_skins(), 'ctrl27-ultrawide-backup', 'state.json')
+    try:
+        with open(rec) as f: patched = json.load(f).get('patched', {})
+        lay = os.path.join(game, LAYOUT_SUBDIR)
+        if any(os.path.exists(os.path.join(lay, b)) and sha(os.path.join(lay, b)) == h for b, h in patched.items()):
+            found.append('ctrl27-ultrawide')
+    except Exception:
+        pass
+    return found
+
+
+def restore_bundle(lay, bdir, st, b):
+    cur, src = os.path.join(lay, b), os.path.join(bdir, 'originals', b)
+    if os.path.exists(cur) and st['patched'].get(b) == sha(cur) and os.path.exists(src):
+        shutil.copyfile(src, cur); say(f'  {b}: original restored.')
+    else:
+        say(f'  {b}: not Outlier\'s version (the game updated it?); left as it is.')
+    st['patched'].pop(b, None)
+
+
+def install_layouts(game, bdir, st):
+    eng = patcher()
+    lay = os.path.join(game, LAYOUT_SUBDIR); orig = os.path.join(bdir, 'originals'); os.makedirs(orig, exist_ok=True)
+    targets = eng.bundles()
+    for b in [b for b in st['patched'] if b not in targets]:         # patched by an earlier version, not by this one
+        restore_bundle(lay, bdir, st, b)
+    if not targets:
+        say('  No layout patches in this version: FM\'s own layouts are used.'); return
+    for b in targets:
+        cur = os.path.join(lay, b)
+        if not os.path.exists(cur): raise SystemExit(f'  Not found: {cur}')
+        h = sha(cur)
+        if st['patched'].get(b) == h and os.path.exists(os.path.join(orig, b)):
+            say(f'  {b}: already patched; patching again from the backup.')
+        else:                                                          # the game's file (new after a game update)
+            shutil.copyfile(cur, os.path.join(orig, b)); st['originals'][b] = h; st['patched'].pop(b, None)
+            say(f'  {b}: backed up.')
+    save_state(bdir, st)
+    out = tempfile.mkdtemp(prefix='outlier-')
+    try:
+        say('  Patching (this takes a minute)...')
+        written = eng.run(orig, out, log=lambda m: say('    ' + m))
+        for b in targets:
+            if b in written:
+                shutil.copyfile(os.path.join(out, b), os.path.join(lay, b)); st['patched'][b] = sha(os.path.join(lay, b))
+            elif b in st['patched']:
+                restore_bundle(lay, bdir, st, b)
+        save_state(bdir, st)
+        say(f'  Layout patches applied to {len(written)} file(s).')
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
+def remove_layouts(game, bdir, st):
+    lay = os.path.join(game, LAYOUT_SUBDIR)
+    if not st['patched']: say('  No patched layout files to restore.')
+    for b in list(st['patched']): restore_bundle(lay, bdir, st, b)
+
+
+# ---------------------------------------------------------------- part 3: load-time checksums
+# The game's Addressables catalog (catalog.bin) holds a CRC for every asset bundle. A replaced bundle no longer matches it, so
+# at every start FM reads the whole bundle to check it (some are over 100 MB), logs a CRC mismatch, and loads it anyway.
+# Setting the CRC of each bundle Outlier replaced to 0 tells Unity not to check that bundle; every other bundle keeps its check.
+def catalog_crc_offset(cat, bundle):
+    """position of a bundle's CRC in catalog.bin (Addressables 2.x binary catalog), found from the bundle's file name"""
+    key = ('\\StandaloneWindows64\\' + bundle).encode()
+    hits = [m.start() for m in re.finditer(re.escape(key), cat)]
+    if len(hits) != 1: return None
+    start = cat.rfind(b'{UnityEngine.AddressableAssets.Addressables.RuntimePath}', 0, hits[0])
+    if start < 4 or struct.unpack('<I', cat[start - 4:start])[0] != hits[0] + len(key) - start: return None
+    ptr = struct.pack('<I', start)              # a string is referenced by the position of its text; its length comes before it
+    found = []
+    for m in re.finditer(re.escape(ptr), cat):
+        off = m.start() - 24                    # the request options: ..., hash string, CRC, ..., bundle path
+        if m.start() % 2 or off < 4: continue
+        hs = struct.unpack('<I', cat[off - 4:off])[0]
+        if 4 <= hs < len(cat) - 32 and struct.unpack('<I', cat[hs - 4:hs])[0] == 32 and re.fullmatch(rb'[0-9a-f]{32}', cat[hs:hs + 32]):
+            found.append(off)
+    return found[0] if len(found) == 1 else None
+
+
+def install_catalog(game, bdir, st):
+    path = os.path.join(game, CATALOG); orig = os.path.join(bdir, 'originals', 'catalog.bin')
+    if not os.path.exists(path): say('  catalog.bin not found; load-time check left as it is.'); return
+    cur = sha(path)
+    ours = st.get('catalog') == cur and os.path.exists(orig)
+    if not st['patched']:
+        if ours: shutil.copyfile(orig, path); say('  catalog.bin restored (no patched files).')
+        st.pop('catalog', None); st.pop('catalog_unchecked', None); return
+    if not ours:                                 # the game's own catalog (new after a game update or Verify)
+        os.makedirs(os.path.dirname(orig), exist_ok=True); shutil.copyfile(path, orig); st['catalog_original'] = cur
+    with open(orig, 'rb') as f: cat = bytearray(f.read())
+    done, missed = [], []
+    for b in st['patched']:
+        off = catalog_crc_offset(bytes(cat), b)
+        if off is None: missed.append(b); continue
+        cat[off:off + 4] = b'\0\0\0\0'; done.append(b)
+    with open(path, 'wb') as f: f.write(bytes(cat))
+    st['catalog'] = sha(path); st['catalog_unchecked'] = done
+    say(f'  Load-time check skipped for the {len(done)} replaced file(s).')
+    for b in missed: say(f'  {b}: not found in catalog.bin; FM will check it at each start (slower, harmless).')
+
+
+def remove_catalog(game, bdir, st):
+    path = os.path.join(game, CATALOG); orig = os.path.join(bdir, 'originals', 'catalog.bin')
+    if os.path.exists(path) and st.get('catalog') == sha(path) and os.path.exists(orig):
+        shutil.copyfile(orig, path); say('  catalog.bin restored.')
+    elif st.get('catalog'):
+        say('  catalog.bin has changed since Outlier wrote it (game update or Verify); left as it is.')
+    st.pop('catalog', None); st.pop('catalog_unchecked', None)
+
+
+# ---------------------------------------------------------------- main
+def install(skins, game):
+    bdir = os.path.join(skins, BACKUP_FOLDER); os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
+    say('Installing...')
+    others = other_patchers(game)
+    if others and patcher().bundles():
+        say(f'  {", ".join(others)} has patched files in the game. Outlier patches FM\'s untouched files.')
+        say('  Uninstall it, or use Steam\'s "Verify integrity of game files", then run this again.')
+        if not ask('  Patch on top of it anyway?', 'n'): return bdir
+    install_skin(skins, st); save_state(bdir, st)
+    install_layouts(game, bdir, st); save_state(bdir, st)
+    install_catalog(game, bdir, st); save_state(bdir, st)
+    say(); say('Done. Start Football Manager 27 and choose Outlier in Preferences (the skin list is at the bottom).')
+    return bdir
+
+
+def uninstall(skins, game):
+    bdir = os.path.join(skins, BACKUP_FOLDER); os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
+    say('Removing...')
+    remove_skin(skins, st); save_state(bdir, st)
+    remove_layouts(game, bdir, st); save_state(bdir, st)
+    remove_catalog(game, bdir, st); save_state(bdir, st)
+    say(); say('Done. Outlier has been removed. FM falls back to its default skin.')
+    return bdir
+
+
+def main():
+    say(f'{NAME} installer {VERSION}  https://github.com/iinatee/outlier-fm'); say()
+    skins = find_skins()
+    if not os.path.isdir(skins):
+        say(f'FM27\'s skins folder wasn\'t found at:\n  {skins}')
+        skins = ask_folder('the "skins" folder in Documents\\Sports Interactive\\Football Manager 27', os.path.isdir)
+        if not skins: return
+    game = find_game()
+    if not game:
+        say('Football Manager 27 wasn\'t found in your Steam libraries.')
+        game = ask_folder('the Football Manager 27 game folder', lambda p: os.path.isdir(os.path.join(p, LAYOUT_SUBDIR)))
+        if not game: return
+    say(f'Skins: {skins}'); say(f'Game:  {game}'); say()
+
+    if '--install' in ARGS: choice = '1'
+    elif '--uninstall' in ARGS: choice = '2'
+    else:
+        say('1  Install or update'); say('2  Uninstall'); say('3  Quit')
+        choice = input('Choose 1, 2 or 3: ').strip()
+    if choice not in ('1', '2'): return
+
+    while fm_running():
+        if '--yes' in ARGS: say('Football Manager is running. Close it and run this again.'); return
+        say('Football Manager is running. Close it, then press Enter.'); input()
+
+    try:
+        bdir = install(skins, game) if choice == '1' else uninstall(skins, game)
+        say(f'Backups and a record of this install: {bdir}')
+    except PermissionError as e:
+        say(f'\nWindows refused to write a file:\n  {e.filename}\nRight-click the installer and choose "Run as administrator", then try again.')
+    except SystemExit as e:
+        say(str(e))
+
+
+def selftest():
+    import UnityPy
+    eng = patcher()
+    files = skin_files(skin_source())
+    for need in ('skin.json', 'main.uss', 'styles/theme.uss'):
+        assert need in files, f'{need} missing from the packaged skin'
+    with open(os.path.join(skin_source(), 'skin.json')) as f: assert json.load(f)['Name'] == NAME
+    say(f'selftest ok: {NAME} {VERSION}, UnityPy {UnityPy.__version__}, {len(files)} skin files, {len(eng.PATCHES)} patches')
+
+
+if __name__ == '__main__':
+    if '--selftest' in ARGS:
+        selftest(); sys.exit(0)
+    try:
+        main()
+    except Exception as e:
+        say(f'\nSomething went wrong: {e!r}')
+    if '--yes' not in ARGS:
+        input('\nPress Enter to close.')
