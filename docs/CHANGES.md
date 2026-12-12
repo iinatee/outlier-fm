@@ -8,11 +8,20 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 |---|---|
 | `skin.json` | Names the skin Outlier and its entry sheet, `main.uss` |
 | `main.uss` | Imports `styles/theme.uss` |
-| `styles/theme.uss` | Defines Outlier's variables (surfaces, text, pop, attribute scale, percentile bands; see `identity.md`). FM's own variables are not repointed yet, so FM keeps its default look |
+| `styles/theme.uss` | Defines Outlier's variables (surfaces, text, chrome, pop, attribute scale, percentile bands; see `identity.md`) |
+| `styles/fm-tokens.uss` | Points FM's own design tokens at Outlier's: slate surfaces (FM's navy and black become deep, base, raised), solid tiles, blocks and cards with no borders, one faint divider colour, FM's purples and pinks become slate-blue chrome and steel accent text, Continue in Outlier's strongest blue with no gradient, quieter table striping, hover and selection, solid control surfaces without outlines, a steel focus outline |
+| `styles/chrome.uss` | Every screen: FM's background picture hidden (plain deep slate). Header slate, with the managed club's title-bar colour kept as a 3px stripe along its bottom; FM's light-club header rules (dark text) pointed back at light text. The second bar's context tint at 22% and its hatched texture hidden. Tooltips appear in place instead of sliding in with a bounce (from ctrl27-ultrawide). Tooltips, dropdown lists and FM's navigation menus on a raised slate panel with a quiet hover |
 
 ## Layout patches (`patches.py`)
 
-None yet.
+### `ui-tileslayouts_assets_all.bundle` (tile layouts)
+
+| Patch | Change |
+|---|---|
+| Tiles: rows beside a full-width block fill the width | Standard and Large layouts with a full-width block: a row of fixed-size tiles as wide as the layout may grow sideways, so it fills a 21:9 screen (66 layouts, 270 tiles on FM's 9 Dec files). From ctrl27-ultrawide |
+| Tiles: bottom rows that stop part-way spread across | A bottom row of small tiles stopping 4 or more columns short is spread over the row in proportion and may grow (27 layouts, e.g. Club Vision, Staff search). From ctrl27-ultrawide |
+
+A layout you have customised and saved in-game takes precedence.
 
 ## Game files the installer changes
 

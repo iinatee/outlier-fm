@@ -13,7 +13,7 @@ Never point either folder at the game itself: copy the bundles out first, with F
 Each patch is a function registered with @patch(bundle, name). It finds what it changes by name, prints SKIP for anything
 missing, and returns a short description of what it changed. Patches run in the order they appear in this file.
 
-Phase 2 has no patches yet: the skin runs on FM's own layouts. Example of the shape (not registered):
+Example of the shape of a template patch (not registered):
 
     @patch(GAMEWORLD, 'Player profile: mark the attributes panel')
     def profile_marker(ctx):
@@ -28,7 +28,67 @@ import sys
 from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, PATCHES, patch, run, roundtrip  # noqa: F401  (for patches)
 
 # ---------------------------------------------------------------- patches
-# (none yet)
+import collections
+
+
+def _compositions(ctx, breakpoints=(2, 3)):
+    """(name, object, typetree) for each tile grid composition with tiles; breakpoint 2 is Standard, 3 Large (21:9)"""
+    for n, o in ctx.objs.items():
+        if 'Composition' not in n: continue
+        tt = o.read_typetree()
+        if tt.get('m_gridComponents') and (breakpoints is None or tt.get('m_gridBreakpoint') in breakpoints):
+            yield n, o, tt
+
+
+@patch(TILE_LAYOUTS, 'Tiles: rows beside a full-width block fill the width')
+def tile_rows_grow(ctx):
+    """Where a layout has a block that already stretches to the full width and a row of fixed-size tiles that is as wide as
+    the layout, those tiles may grow sideways too, so the row fills a wide screen instead of stopping about three-quarters
+    of the way across (Club overview, Recruitment, Staff, Youth Setup, Medical Centre and others)."""
+    layouts = tiles = 0
+    for n, o, tt in _compositions(ctx):
+        gcs = tt['m_gridComponents']
+        if not any(g['m_maxSize']['x'] >= 100 for g in gcs): continue
+        rows = collections.defaultdict(list)
+        for g in gcs:
+            if g['m_maxSize']['x'] < 100 and g['m_location']['height'] <= 3: rows[g['m_location']['y']].append(g)
+        full = max(g['m_location']['x'] + g['m_location']['width'] for g in gcs)
+        hit = [gs for gs in rows.values() if len(gs) >= 2 and sum(g['m_location']['width'] for g in gs) >= full]
+        if not hit: continue
+        for gs in hit:
+            for g in gs: g['m_maxSize']['x'] = 100; tiles += 1
+        o.save_typetree(tt); layouts += 1
+    return f'{layouts} layouts, {tiles} tiles' if layouts else None
+
+
+BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
+
+
+@patch(TILE_LAYOUTS, 'Tiles: bottom rows that stop part-way spread across')
+def tile_bottom_rows_spread(ctx):
+    """A layout's bottom row of small tiles that stops at least 4 columns short (Club Vision, Staff search, squad and
+    scouting reports, agent and contract cards...) is spread over the whole row, each tile keeping its share, and may grow."""
+    done = 0
+    for n, o, tt in _compositions(ctx, None):
+        bar = n in BOTTOM_BARS
+        if not bar and tt.get('m_gridBreakpoint') not in (2, 3): continue
+        gcs = tt['m_gridComponents']
+        full = 20 if bar else max(g['m_location']['x'] + g['m_location']['width'] for g in gcs)
+        ybot = max(g['m_location']['y'] for g in gcs)
+        gs = sorted([g for g in gcs if g['m_location']['y'] == ybot], key=lambda g: g['m_location']['x'])
+        if len(gs) < 2 or any(g['m_location']['height'] > 3 or g['m_maxSize']['x'] >= 100 for g in gs): continue
+        if any(g not in gs and g['m_location']['y'] + g['m_location']['height'] > ybot for g in gcs): continue
+        if gs[0]['m_location']['x'] != 0: continue
+        if any(a['m_location']['x'] + a['m_location']['width'] != b['m_location']['x'] for a, b in zip(gs, gs[1:])): continue
+        total = sum(g['m_location']['width'] for g in gs)
+        if full - total < 4: continue
+        x = 0
+        for i, g in enumerate(gs):
+            w = full - x if i == len(gs) - 1 else round(g['m_location']['width'] * full / total)
+            g['m_location']['x'], g['m_location']['width'] = x, w
+            g['m_maxSize']['x'] = 100; x += w
+        o.save_typetree(tt); done += 1
+    return f'{done} layouts' if done else None
 
 
 # ---------------------------------------------------------------- command line
