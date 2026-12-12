@@ -6,3 +6,4 @@ build/
 dist/
 *.spec
 .venv/
+.pytest_cache/

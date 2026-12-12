@@ -1,0 +1,2 @@
+/* Outlier for Football Manager 27. Entry sheet: imports the others in order. */
+@import url("styles/theme.uss");
