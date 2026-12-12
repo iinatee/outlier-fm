@@ -3,7 +3,10 @@
    SecondaryNavigationBar; checked 12 Dec 2026). */
 
 /* ---- Background. FM draws a picture behind every screen (a blue gradient by default) and its tiles are see-through over
-   it. Outlier hides the picture: a plain deep slate, with solid tiles on top (fm-tokens.uss). */
+   it. Outlier hides the picture: a plain deep slate, with solid tiles on top (fm-tokens.uss).
+   The picture is drawn twice: once behind the whole game (GameWorldBackground) and again inside each tool, report and
+   site screen (#Card-frame in FM's FigmaBase... templates, e.g. Messages). The second one's image is tinted invisible,
+   since the element also holds the screen's content. */
 #panel_root > BindableSwitchElement {
     background-color: var(--olr-deep);
 }
@@ -11,6 +14,11 @@
 #panel_root > BindableSwitchElement > #background_image,
 #panel_root > BindableSwitchElement > SIRenderTextureImage {
     opacity: 0;
+}
+
+#Card-frame {
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: var(--olr-deep);
 }
 
 /* ---- Header. FM fills the whole bar with the club's title-bar colour (Roda: yellow). Outlier keeps that colour as a
@@ -84,7 +92,7 @@
 .nav-on-light .navigation-primary-nav-calendar-wiget-calendar,
 .nav-on-dark .navigation-primary-nav-calendar-wiget-calendar {
     background-color: var(--olr-raised-2);
-    border-color: rgba(0, 0, 0, 0);
+    border-color: var(--olr-border-strong);
 }
 
 .nav-on-light .navigation-primary-nav-calendar-wiget-calendar:hover,
@@ -97,7 +105,7 @@
 .nav-on-dark .buttons-controls-pc-default--active-true,
 .nav-on-dark .buttons-controls-pc-default--active-false {
     background-color: var(--olr-raised-2);
-    border-color: rgba(0, 0, 0, 0);
+    border-color: var(--olr-border-strong);
 }
 
 .nav-on-light .buttons-controls-pc-default--active-true:hover,
@@ -117,7 +125,7 @@
 .nav-on-light .dashboard-hud-manager-dropdown-condensed .si-dropdown__selection-field,
 .nav-on-light #InstantResultEnabled .buttons-button-base-default {
     background-color: var(--olr-raised-2);
-    border-color: rgba(0, 0, 0, 0);
+    border-color: var(--olr-border-strong);
 }
 
 .nav-on-light #InstantResultEnabled .buttons-button-base-default:hover:enabled,
@@ -162,7 +170,7 @@
 .sitext-tooltip,
 .floating-element {
     background-color: var(--olr-raised-2);
-    border-color: rgba(0, 0, 0, 0);
+    border-color: var(--olr-border-strong);
 }
 
 /* ---- Dropdown lists: a raised panel, rows with a quiet hover and the chrome colour for the row you're pressing. */
@@ -170,6 +178,8 @@
 .full-screen-floating-block-anchor-container > FolderView,
 .full-screen-floating-block-anchor-container > .si-dropdown__binding-root {
     background-color: var(--olr-raised-2);
+    border-width: 1px;
+    border-color: var(--olr-border-strong);
 }
 
 .si-dropdown .virtualised-list__item,

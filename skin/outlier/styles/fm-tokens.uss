@@ -25,7 +25,7 @@
     --colours-brand-tertiary: var(--olr-raised);
     --cards-background: var(--olr-base);
 
-    /* Tiles, blocks and cards: solid base on the deep background, so they read as panels without borders.
+    /* Tiles, blocks and cards: solid base on the deep background, with a slate outline.
        FM: blocks are 75% black over its background image, tiles and cards ui-soft. */
     --layout-modules-block-surface: var(--olr-base);
     --layout-modules-tiles-background: var(--olr-base);
@@ -44,12 +44,14 @@
     --layout-modules-tiles-interaction-surface-pressed: var(--olr-raised-2);
     --internal-design-system-surface-frame-background: var(--olr-deep);
 
-    /* ---- Borders. Tiles, blocks and cards have none; dividers are one faint line. */
-    --layout-modules-block-border-colour: rgba(0, 0, 0, 0);
-    --layout-modules-tiles-border-color: rgba(0, 0, 0, 0);
-    --layout-ui-cards-dark-border: rgba(0, 0, 0, 0);
-    --layout-ui-cards-light-border: rgba(0, 0, 0, 0);
-    --layout-ui-trs-border: rgba(0, 0, 0, 0);
+    /* ---- Borders. Tiles, blocks, cards and popovers have a solid slate outline (FM: 16-24% white, which nearly vanished
+       on slate); dividers are one faint line. */
+    --layout-modules-block-border-colour: var(--olr-border);
+    --layout-modules-tiles-border-color: var(--olr-border);
+    --layout-ui-cards-dark-border: var(--olr-border);
+    --layout-ui-cards-light-border: var(--olr-border);
+    --layout-ui-trs-border: var(--olr-border);
+    --layout-ui-tiles-interaction-border-default: var(--olr-border);
     --layout-ui-global-border: var(--olr-line);
     --layout-ui-tiles-light-border: var(--olr-line);
     --tiles-border-default: var(--olr-line);
@@ -118,9 +120,9 @@
     --continue-button-standard-border: rgba(0, 0, 0, 0);
 
     /* ---- Tables. FM: odd rows 6% white, hover 10%, selected 35% lilac, focus cell purple. */
-    --data-tables-background-odd: rgba(227, 232, 238, 0.03);
-    --data-tables-background-accent: rgba(227, 232, 238, 0.03);
-    --data-tables-background-hover: rgba(227, 232, 238, 0.07);
+    --data-tables-background-odd: rgba(227, 232, 238, 0.045);
+    --data-tables-background-accent: rgba(227, 232, 238, 0.045);
+    --data-tables-background-hover: rgba(227, 232, 238, 0.09);
     --data-tables-background-selected: rgba(122, 150, 184, 0.24);
     --data-tables-background-focus-cell: var(--olr-hover);
     --data-tables-border: var(--olr-line);
@@ -129,34 +131,34 @@
     --layout-ui-cell-focus-default-border: var(--olr-line);
 
     /* ---- Controls: inputs, dropdown fields and secondary buttons. FM's are white washes at 14-20%; on slate they get
-       a solid raised surface and no outline, so they read as buttons without a border. */
+       a solid raised surface and a slate outline. */
     --core-controls-surface-pc-default: var(--olr-raised-2);
     --core-controls-surface-pc-hover: var(--olr-hover);
     --core-controls-surface-pc-pressed: var(--olr-raised);
-    --core-controls-border-pc-default: rgba(0, 0, 0, 0);
-    --core-controls-border-pc-hover: rgba(0, 0, 0, 0);
-    --core-controls-border-pc-pressed: rgba(0, 0, 0, 0);
+    --core-controls-border-pc-default: var(--olr-border-strong);
+    --core-controls-border-pc-hover: var(--olr-border-strong);
+    --core-controls-border-pc-pressed: var(--olr-border-strong);
     --layout-ui-core-controls-surface-pc-default: var(--olr-raised-2);
     --layout-ui-core-controls-surface-pc-hover: var(--olr-hover);
     --layout-ui-core-controls-surface-pc-pressed: var(--olr-raised);
-    --layout-ui-core-controls-border-pc-default: rgba(0, 0, 0, 0);
-    --layout-ui-core-controls-border-pc-hover: rgba(0, 0, 0, 0);
-    --layout-ui-core-controls-border-pc-pressed: rgba(0, 0, 0, 0);
+    --layout-ui-core-controls-border-pc-default: var(--olr-border-strong);
+    --layout-ui-core-controls-border-pc-hover: var(--olr-border-strong);
+    --layout-ui-core-controls-border-pc-pressed: var(--olr-border-strong);
     --layout-ui-core-controls-icon-default: var(--olr-text);
     --layout-ui-core-controls-text-default: var(--olr-text);
     --theme-core-base-surface-base-default: var(--olr-raised-2);
     --theme-core-base-surface-base-hover: var(--olr-hover);
     --theme-core-base-surface-base-pressed: var(--olr-raised);
-    --theme-core-base-border-base-default: rgba(0, 0, 0, 0);
-    --theme-core-base-border-soft-default: rgba(0, 0, 0, 0);
+    --theme-core-base-border-base-default: var(--olr-border-strong);
+    --theme-core-base-border-soft-default: var(--olr-border-strong);
     --theme-core-primary-border-default: rgba(0, 0, 0, 0);
     --buttons-primary-border-default: rgba(0, 0, 0, 0);
     --buttons-toggle-active-base-background: var(--olr-hover);
     --buttons-toggle-active-base-surface: var(--olr-hover);
     --buttons-toggle-active-base-hover: var(--olr-hover);
-    --buttons-toggle-active-base-border: rgba(0, 0, 0, 0);
-    --buttons-toggle-notactive-border: rgba(227, 232, 238, 0.12);
-    --buttons-toggle-notactive-border-hover: rgba(227, 232, 238, 0.24);
+    --buttons-toggle-active-base-border: var(--olr-border-strong);
+    --buttons-toggle-notactive-border: var(--olr-border-strong);
+    --buttons-toggle-notactive-border-hover: #536379;
     --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.06);
     --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.06);
     --buttons-text-default: var(--olr-text);

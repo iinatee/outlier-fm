@@ -5,7 +5,7 @@
 
 :root {
     /* Surfaces, cool slate */
-    --olr-deep: #0F151D;        /* app background */
+    --olr-deep: #0B1016;        /* app background (darker than Phase 1's #0F151D, for more contrast with tiles) */
     --olr-base: #161E28;        /* tiles, panels */
     --olr-raised: #1D2632;      /* headers, cards, inputs */
     --olr-raised-2: #25303E;    /* selected rows, popovers */
@@ -22,7 +22,9 @@
     --olr-action-hover: #3E5672;    /* their hover */
     --olr-action-strong: #3F6690;   /* Continue */
     --olr-accent: #9DB9DA;          /* accent text and focus in the interface (FM used pink and lilac) */
-    --olr-line: rgba(227, 232, 238, 0.07);  /* dividers between rows and sections; tiles and cards have no borders */
+    --olr-border: #2F3B4A;          /* outline of tiles, cards, panels and popovers */
+    --olr-border-strong: #3E4C5E;   /* outline of buttons, inputs and dropdown fields */
+    --olr-line: rgba(227, 232, 238, 0.10);  /* dividers between rows and sections */
 
     /* Pop: data highlight only */
     --olr-pop: #FF5FAE;
