@@ -25,7 +25,7 @@ Example of the shape of a template patch (not registered):
 """
 import sys
 
-from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, PATCHES, patch, run, roundtrip  # noqa: F401  (for patches)
+from engine import DATA_COLLECTIONS, GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, PATCHES, patch, run, roundtrip  # noqa: F401  (for patches)
 
 # ---------------------------------------------------------------- patches
 import collections
@@ -300,7 +300,7 @@ def table_views_rebuilt(ctx):
     #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
     sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
     build('SearchResultsTableOverview', sh + [('nation-small-player-search', 110, 100), ('club-player-search', 170, 120, 1.0),
-        ('scouted-best-position-and-role', 160, 140), ('age', 50, 45), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
+        ('scouted-best-position', 110, 100), ('age', 50, 45), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
         ('personality', 150, 140), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
         ('stats-overall-appearances', 55, 50), ('goals', 45, 40), ('stats-overall-assists', 45, 40), ('transfer-value', 150, 140),
         ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110), ('recommendation-short-text', 180, 120),
@@ -325,6 +325,38 @@ def table_views_rebuilt(ctx):
         ('stats-overall-appearances', 60, 50), ('goals', 50, 44), ('stats-overall-assists', 50, 44), ('average-rating', 80, 70),
         ('recommendation-short-text', 180, 120)])
     return f'{len(V.changed)} views' if V.changed else None
+
+
+# Outlier's attribute scale (docs/identity.md): 1-4, 5-7, 8-9, 10-11, 12-13, 14-15, 16-19, 20, by inclusive maximum.
+OLR_ATTR_BANDS = ((4, 'olr-attr-1'), (7, 'olr-attr-5'), (9, 'olr-attr-8'), (11, 'olr-attr-10'), (13, 'olr-attr-12'),
+                  (15, 'olr-attr-14'), (19, 'olr-attr-16'), (999, 'olr-attr-20'))
+
+
+@patch(DATA_COLLECTIONS, 'Attributes: colour bands match Outlier\'s scale exactly')
+def attribute_bands(ctx):
+    """FM's attribute badges look up a value's colour class in NonPlayerAttributeDataCollection, whose eight rows are FM's
+    staff bands (1-3, 4-6, 7-9, 10-11, 12-14, 15-17, 18-19, 20). Outlier's scale breaks at other values, so the table gets a
+    row at every break of either scale. Each row keeps FM's band for the staff words, styles and tooltips (same words as
+    before for every value) and gets Outlier's band in ColourColumn, as a class olr-attr-N coloured in screens.uss."""
+    o = ctx.objs.get('NonPlayerAttributeDataCollection')
+    if not o: print('SKIP: NonPlayerAttributeDataCollection not found'); return None
+    tt = o.read_typetree()
+    cols = {r['data']['m_name']: r['data'] for r in tt['references']['RefIds']}
+    key, colour = cols.get('Key'), cols.get('ColourColumn')
+    if not key or not colour or key['m_rows'] != [0, 3, 6, 9, 11, 14, 17, 19, 999]:
+        print('SKIP: NonPlayerAttributeDataCollection is not the table this was written for'); return None
+    fm_keys = key['m_rows']
+    def fm_row(v): return next(i for i, k in enumerate(fm_keys) if v <= k)
+    def olr(v): return next(c for k, c in OLR_ATTR_BANDS if v <= k)
+    keys = sorted({0} | set(fm_keys) | {k for k, _ in OLR_ATTR_BANDS})
+    src = [fm_row(k) for k in keys]
+    for d in cols.values():
+        d['m_rows'] = [_copy.deepcopy(d['m_rows'][i]) for i in src]
+    key['m_rows'] = keys
+    colour['m_rows'] = ['coaching-rating-none-text-colour' if k == 0 else olr(k) for k in keys]
+    o.save_typetree(tt)
+    return f'{len(keys)} rows'
+
 
 # ---------------------------------------------------------------- command line
 

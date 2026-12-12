@@ -22,8 +22,8 @@
     --olr-action-hover: #3E5672;    /* their hover */
     --olr-action-strong: #3F6690;   /* Continue */
     --olr-accent: #9DB9DA;          /* accent text and focus in the interface (FM used pink and lilac) */
-    --olr-border: #2F3B4A;          /* outline of tiles, cards, panels and popovers */
-    --olr-border-strong: #3E4C5E;   /* outline of buttons, inputs and dropdown fields */
+    --olr-border: #3A4757;          /* outline of tiles, cards, panels and popovers */
+    --olr-border-strong: #4A5A6E;   /* outline of buttons, inputs and dropdown fields */
     --olr-line: rgba(227, 232, 238, 0.10);  /* dividers between rows and sections */
 
     /* Pop: data highlight only */

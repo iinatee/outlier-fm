@@ -7,7 +7,9 @@
    The picture is drawn twice: once behind the whole game (GameWorldBackground) and again inside each tool, report and
    site screen (#Card-frame in FM's FigmaBase... templates, e.g. Messages and Club). Both are SIImage, an Image element,
    which draws its picture as its image rather than a background: --unity-image-tint-color is the property that hides it.
-   #Card-frame also holds the screen's content, so its picture is tinted invisible rather than the element hidden. */
+   #Card-frame also holds the screen's content, so its picture is tinted invisible rather than the element hidden.
+   On club screens (Recruitment, Training, player profiles) the club's picture still showed with the image tint alone,
+   so the background-image tint is cleared as well (12 Dec: to confirm in-game). */
 #panel_root > BindableSwitchElement {
     background-color: var(--olr-deep);
 }
@@ -20,6 +22,7 @@
 #Card-frame,
 #panel_root > BindableSwitchElement > #background_image {
     --unity-image-tint-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
     background-color: var(--olr-deep);
 }
 
@@ -218,16 +221,30 @@
    From ctrl27-ultrawide's change list, rewritten. */
 #SecondaryNavigationBarTabs {
     flex-grow: 0;
+    flex-shrink: 0;
 }
 
 .tile-mockups-navigation-hi-res-bookmarks-secondary-nav {
     flex-grow: 1;
     flex-shrink: 1;
-    justify-content: flex-end;
-    margin-left: 16px;
-    padding-left: 12px;
+    min-width: 0;
+    overflow: hidden;
+    justify-content: flex-start;
+    margin-left: 12px;
+    padding-left: 10px;
     border-left-width: 1px;
     border-left-color: var(--olr-border-strong);
+}
+
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav ContextShortcutsElement,
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav NavigationFocusser,
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav ComponentElement,
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav SIStyleSetter,
+#BookmarksList {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: none;
 }
 
 .bookmarks-area-large-width,
@@ -235,22 +252,34 @@
     max-width: none;
 }
 
+/* FM sets the icon's size and display itself, so it is taken out of the layout and made invisible instead. */
 .bookmarks-button #BookmarkImage {
+    display: none;
     position: absolute;
     width: 0;
     opacity: 0;
+    visibility: hidden;
     margin-right: 0;
 }
 
+/* Bookmarks look like the section tabs beside them (same text size and spacing), one step quieter. */
 .bookmarks-button,
 .bookmarks-button:hover {
+    flex-shrink: 0;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: 6px;
     padding-right: 6px;
 }
 
 .bookmarks-button .bookmark-label {
+    margin-left: 0;
+    padding-top: 0;
+    font-size: var(--body-md-size);
+    -unity-font-definition: var(--body-md-family);
+    -unity-font-style: normal;
     color: var(--olr-soft);
 }
 

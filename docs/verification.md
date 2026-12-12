@@ -42,3 +42,8 @@ colours in the header with a light club colour.
 
 **Tile patches, on a copy of the untouched `ui-tileslayouts_assets_all.bundle`** (hash as above): 66 layouts / 270 tiles
 and 27 bottom rows changed; the written bundle reads back (4,216 objects). Not yet deployed.
+
+## Phase 3 polish batch (12 Dec 2026, 22:0x)
+Selectors checked against FM's templates and stylesheets (gameworld + global visual trees, all FM style rules); every FM variable used is defined by FM.
+Player.log from the previous run: no USS or bundle errors (only Unity's standard PanelSettings warnings).
+Deployed and re-read from the PC, all hashes equal the build: catalog ef366b985c06, datacollections dcb64ffd9c81, tableviews dcb7d5442f20, tiles cbb7590665c7, gameworld 212e064284cc, global 78f12a40788b. Original datacollections 28e13a210fa0 (post Steam Verify) backed up.

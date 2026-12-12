@@ -43,3 +43,14 @@ A layout you have customised and saved in-game takes precedence.
 | Tables: Tactics, Squad and Player Search views rebuilt for 21:9 (17 views) | patches.py `table_views_rebuilt` (ui-tableviews) |
 | Attribute numbers coloured by the skin's scale; staff colour function on AttributeBadge and AttributeBadgeNonPlayer | patches.py `attribute_colours` (globalvisualtree) + screens.uss |
 | Screen width fixes from ctrl27-ultrawide: Squad Planner pitch, Training Individual, Messages selection, Responsibilities, Facilities labels, conversations, fixture cards, finances, tactics feedback, contract clauses, loan status, personal text, Competitions Hub, position pickers, Squad Planner outlines | styles/screens.uss |
+
+## Phase 3, polish batch (12 Dec 2026, after Nathan's screenshots)
+
+| Change | Where |
+|---|---|
+| Attribute colours on Outlier's exact bands: NonPlayerAttributeDataCollection gets a row at every break of either scale; FM's words/tooltips unchanged per value, ColourColumn gives `olr-attr-N` | patches.py `attribute_bands` (ui-datacollections) + screens.uss |
+| Header: section tabs never shrink; bookmarks fill the rest and clip, styled like the tabs | chrome.uss |
+| Club picture on tool screens: background-image tint cleared too (unconfirmed in game) | chrome.uss |
+| Tactics teal moved to slate, pitches muted green; tactical training and good depth keep FM's colour | fm-tokens.uss, screens.uss |
+| Player Search Overview: best position on one line (was position + role over two) | patches.py `table_views_rebuilt` |
+| Stronger tile borders (#3A4757 / #4A5A6E); quieter Key/Preferable attribute row fills | theme.uss, screens.uss |

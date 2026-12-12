@@ -83,11 +83,8 @@
     margin-right: 8px;
 }
 
-/* Conversations: a wider reply panel in full-screen meetings, press conferences and the post-match tunnel interview
-   (FM: 475px, and 312px post-match), so answers read in fewer lines. */
-.fullscreen-meeting-with-larger-speakto .speakto-size,
-#TunnelInterviewPanel .speakto-size,
-#PressConferenceCard .speakto-size {
+/* Conversations: a wider reply panel in full-screen meetings (FM: 475px), so answers read in fewer lines. */
+.fullscreen-meeting-with-larger-speakto .speakto-size {
     width: 640px;
 }
 
@@ -263,29 +260,57 @@
     border-color: rgb(101, 228, 57);
 }
 
-/* Attribute colours: Nathan's scale (theme.uss) on FM's eight rating bands. Staff attributes use these classes; with the
-   layout patch, player attribute numbers do too, so FM's Preferences > attribute colours no longer changes them.
-   FM's bands: unsuited 1-3, reasonable 4-6, competent 7-9, average 10-11, good 12-14, very good 15-17, outstanding 18-19,
-   elite 20. Each band takes the colour of the Outlier tier it overlaps most. Plain coloured numbers: no chip, no outline. */
-.coaching-rating-unsuited, .coaching-rating-unsuited-text-colour { color: var(--olr-attr-1); }
-.coaching-rating-reasonable, .coaching-rating-reasonable-text-colour { color: var(--olr-attr-5); }
-.coaching-rating-competent, .coaching-rating-competent-text-colour { color: var(--olr-attr-8); }
-.coaching-rating-average, .coaching-rating-average-text-colour { color: var(--olr-attr-10); }
-.coaching-rating-good, .coaching-rating-good-text-colour { color: var(--olr-attr-12); }
-.coaching-rating-very-good, .coaching-rating-very-good-text-colour { color: var(--olr-attr-14); }
-.coaching-rating-outstanding, .coaching-rating-outstanding-text-colour { color: var(--olr-attr-16); }
-.coaching-rating-elite, .coaching-rating-elite-text-colour { color: var(--olr-attr-20); }
+/* Attribute colours: Nathan's scale (theme.uss), players and staff alike. With the layout patches every attribute number
+   gets one class olr-attr-N for its band of Outlier's scale (1-4, 5-7, 8-9, 10-11, 12-13, 14-15, 16-19, 20), so FM's
+   Preferences > attribute colours no longer changes them. Plain coloured numbers: no chip, no outline. */
+.olr-attr-1 { color: var(--olr-attr-1); }
+.olr-attr-5 { color: var(--olr-attr-5); }
+.olr-attr-8 { color: var(--olr-attr-8); }
+.olr-attr-10 { color: var(--olr-attr-10); }
+.olr-attr-12 { color: var(--olr-attr-12); }
+.olr-attr-14 { color: var(--olr-attr-14); }
+.olr-attr-16 { color: var(--olr-attr-16); }
+.olr-attr-20 { color: var(--olr-attr-20); }
 
 .coaching-rating-none, .coaching-rating-unsuited, .coaching-rating-reasonable, .coaching-rating-competent,
 .coaching-rating-average, .coaching-rating-good, .coaching-rating-very-good, .coaching-rating-outstanding,
 .coaching-rating-elite {
     background-color: rgba(0, 0, 0, 0);
     border-color: rgba(0, 0, 0, 0);
-    -unity-font-style: bold;
 }
 
 /* The player attribute number's frame (AttributeBadge): no outline or fill. */
 .data_display-string-thematic-accent.min-width-28px {
     border-width: 0;
     background-color: rgba(0, 0, 0, 0);
+}
+
+/* Tactics colours that mean something outside the Tactics screen keep FM's colour (fm-tokens.uss moves the tactics
+   teal to slate): tactical training sessions, and "good depth" in squad depth. The collapsible pitch stays grass. */
+.training-session-category-background-tactical-understanding {
+    background-color: rgb(24, 139, 120);
+}
+
+.calendar-training-gradient-tactical-understanding {
+    --calendar-training-border-colour: rgb(24, 139, 120);
+}
+
+.squad-depth-fmc-good-depth-colour {
+    background-color: rgb(18, 102, 88);
+}
+
+.tactics-collapsable-pitch-grass-colour {
+    background-color: #1D4A3E;
+}
+
+/* Attribute rows marked Key and Preferable (profile, training, hover card): FM fills them strongly in teal and blue, which
+   fought with the coloured numbers. Same colours and left bar, a lighter fill. */
+.attributes-row-number-key,
+.attributes-row-number-key-no-border {
+    background-color: rgba(14, 139, 75, 0.12);
+}
+
+.attributes-row-number-preference,
+.attributes-row-number-preference-no-border {
+    background-color: rgba(24, 116, 236, 0.09);
 }

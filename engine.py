@@ -57,7 +57,8 @@ TABLE_VIEWS = 'ui-tableviews_assets_all.bundle'
 TILE_LAYOUTS = 'ui-tileslayouts_assets_all.bundle'
 GAMEWORLD = 'ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle'
 GLOBAL = 'ui-visualtreeassets_assets_globalvisualtreeassetpreload.bundle'
-UI_BUNDLES = (TABLE_VIEWS, TILE_LAYOUTS, GAMEWORLD, GLOBAL)
+DATA_COLLECTIONS = 'ui-datacollections_assets_all.bundle'
+UI_BUNDLES = (TABLE_VIEWS, TILE_LAYOUTS, GAMEWORLD, GLOBAL, DATA_COLLECTIONS)
 
 
 def load(folder, name):

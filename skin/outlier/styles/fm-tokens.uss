@@ -167,6 +167,26 @@
     --interaction-input-field-inactive-surface-default: var(--olr-raised);
     --interaction-input-field-inactive-surface-hover: var(--olr-raised-2);
 
+    /* ---- Tactics: FM gives the Tactics screen its own teal (header bar, toggles, team-instruction blocks). Outlier keeps
+       it in the slate scheme; pitches stay green but muted. Things that mean "tactical" or "good" elsewhere (training
+       category, squad depth) are given their colour back in screens.uss. */
+    --colours-tactics-base-00: #4A6582;
+    --colours-tactics-base-20: var(--olr-action-hover);
+    --colours-tactics-base-40: var(--olr-raised-2);
+    --colours-tactics-base-50: var(--olr-raised);
+    --colours-tactics-base-60: var(--olr-base);
+    --colours-tactics-base-80: var(--olr-deep);
+    --colours-feature-tactics-base-20: var(--olr-action-hover);
+    --colours-feature-tactics-base-20-a16: rgba(157, 185, 218, 0.16);
+    --colours-feature-tactics-base-40: var(--olr-raised-2);
+    --colours-feature-tactics-base-50: var(--olr-raised);
+    --colours-feature-tactics-base-60: var(--olr-base);
+    --colours-feature-tactics-base-80: var(--olr-deep);
+    --interaction-tactics-surface-default: var(--olr-hover);
+    --interaction-tactics-surface-hover: var(--olr-action-hover);
+    --pitch-tile-default-background: #1D4A3E;
+    --visualiser-pitch-thematic-background: #1D4A3E;
+
     /* ---- Focus outline for keyboard and controller (FM: pink) */
     --accessibility-focus: var(--olr-accent);
     --communication-accessibility-focus: var(--olr-accent);
