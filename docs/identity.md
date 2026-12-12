@@ -42,9 +42,9 @@ Text colours only, no border colours.
 
 Open: `#6E0000` is unreadable as text on slate. Proposed: use it as a cell fill behind pale text `#F2D4D4` (9.1:1). Elite and outstanding share one yellow, so they look identical.
 
-## Percentile bands (proposed, not yet agreed)
+## Percentile bands, decided by Nathan 12 Dec 2026
 
-Keep the brief's 4 thresholds and take one attribute colour each, so a colour means the same in both places:
+The brief's 4 thresholds, one attribute colour each, so a colour means the same in both places:
 
 | Band | Range | Value |
 |---|---|---|
@@ -53,7 +53,7 @@ Keep the brief's 4 thresholds and take one attribute colour each, so a colour me
 | Middle | 35–64 | `#DADADA` (average) |
 | Low | under 35 | `#CC5C5C` (reasonable) |
 
-Badges use `--olr-deep` text on the colour. Every badge prints its number, so colour is never the only signal. Alternative: 8 percentile tiers in the attribute colours, which needs 7 new thresholds.
+Badges use `--olr-deep` text on the colour. Every badge prints its number, so colour is never the only signal.
 
 ## Club colours
 
