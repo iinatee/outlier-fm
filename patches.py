@@ -109,7 +109,254 @@ def tile_bottom_rows_spread(ctx):
     return f'{done} layouts' if done else None
 
 
+
+# ---------------------------------------------------------------- table views (ui-tableviews_assets_all.bundle)
+# Column sets and widths are Nathan's, from ctrl27-ultrawide's docs/CHANGES.md, for a 21:9 window.
+import copy as _copy
+
+
+class _Views:
+    """FM's table views by name, with helpers to copy a column definition from any view and replace a view's columns"""
+    def __init__(self, ctx):
+        self.views = {}
+        for n, o in ctx.objs.items():
+            try: tt = o.read_typetree()
+            except Exception: continue
+            if 'm_tableView' in tt: self.views[n] = (o, tt)
+        self.changed = []
+
+    def col(self, cid, w=None, mn=None, bp=None, frm=None):
+        """a column definition copied from view frm (or the first view that has it), with optional sizes"""
+        for v in ([frm] if frm else list(self.views)):
+            if v not in self.views: continue
+            for c in self.views[v][1]['m_tableView']['m_tableConfig']:
+                if c['m_columnID'] == cid:
+                    c = _copy.deepcopy(c); m = c['m_columnMetadata']
+                    if w is not None: m['m_widthOverride'] = float(w)
+                    if mn is not None: m['m_minWidthOverride'] = float(mn)
+                    if bp is not None: m['m_applicableBreakpoints'] = bp
+                    return c
+        raise KeyError(cid)
+
+    def setview(self, v, cols):
+        if v not in self.views: print('SKIP: view not found', v); return
+        o, tt = self.views[v]; tt['m_tableView']['m_tableConfig'] = cols; o.save_typetree(tt); self.changed.append(v)
+
+
+@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists')
+def table_fixes(ctx):
+    """Columns that were cut short or missing on smaller tables (see docs/CHANGES.md). From ctrl27-ultrawide."""
+    V = _Views(ctx); views, col, setview = V.views, V.col, V.setview
+    copy = _copy
+    SP = 'RecruitmentSquadPlannerTable'
+    setview(SP, [col('drag-column-icon-position', frm=SP), col('inf-squad-planner', frm=SP), col('name-playingtime', frm=SP),
+        col('age', 60, 60, -1), col('scouted-best-position-and-short-role-and-widget', 180, 160, frm=SP),
+        col('ip-star-range-for-squad-planner-season', frm=SP), col('potential-ability-stars', 100, 100, -1),
+        col('contract-expiry-date', 100, 100, -1), col('wage', 95, 90, -1), col('transfer-value', 170, 160, frm=SP),
+        col('tactical-effectiveness-gauge-for-position-and-tactic', 85, 80, frm=SP), col('remove-column', frm=SP)])
+    # (Position, Expires, Wage and Effectiveness are as narrow as their contents allow, so the player's name has room in the
+    #  half-width Position view: about 70px more than before.)
+    ST = 'SearchResultsTableScoutTransfer'
+    setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
+        col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
+        col('club-icon-only-small', frm='SearchResultsTableContract'), col('contract-expiry-date', 110, 100, -1),
+        col('scouting-costs', frm=ST), col('transfer-value', frm=ST), col('scouted-min-wage', frm=ST), col('scouted-max-wage', frm=ST),
+        col('scout-opinion-current-ability', frm=ST), col('scout-opinion-potential-ability', frm=ST),
+        col('tactical-effectiveness-gauge', frm='SearchResultsTableScoutPosition'),
+        col('recommendation-short-text', frm=ST), col('recommendation-grade-only', frm=ST), col('days-since-last-scouted', frm=ST)])
+    TR = 'IndividualTrainingDetailedViewTable'
+    setview(TR, [col('portrait-name-job', frm=TR), col('portrait-name-position', frm=TR), col('age', 50, 50, -1), col('position', frm=TR),
+        col('training-workload', 90, 80, -1), col('training-happiness', 150, 120, -1), col('condition-icon', 60, 50, -1),
+        col('match-sharpness', 70, 60, -1), col('training-rating', frm=TR)])
+    # Squad > Loans (Compact view): the table stopped halfway across. Position, age, division and a Loan Report button are
+    # added, and the rest are given room.
+    LC = 'PlayerLoansCompactTable'
+    if LC in views:
+        pn = [c for c in views[LC][1]['m_tableView']['m_tableConfig'] if c['m_columnID'] == 'portrait-name']
+        setview(LC, [col('inf-team', frm=LC)] + [copy.deepcopy(c) for c in pn] + [
+            col('position', 130, 110, -1, frm='PlayerLoansFitnessTable'), col('age', 50, 50, -1, frm='PlayerLoansMoreDetailsTable'),
+            col('club', 220, 180, frm=LC), col('club-division', 180, 140, -1, frm='PlayerLoansMoreDetailsTable'),
+            col('ability-progress', 90, 64, frm=LC), col('loan-contract-expirydate', 110, 90, frm=LC), col('loan-happiness', 120, 100, frm=LC),
+            col('loan-apps', 60, 50, frm=LC), col('loan-goals', 60, 50, frm=LC), col('loan-assists', 60, 50, frm=LC),
+            col('form', 90, 50, frm=LC), col('loan-average-rating', 80, 60, frm=LC), col('loan-report', 130, 120, -1, frm='PlayerLoansMessageTable')])
+    # In-match Tactics (Selection Info views): Body Language read "Motiva..." while the Player column took the spare room.
+    # Body Language 140px and Performance 165px ("Nothing to note" at Larger text); views without Performance ("Playing well" etc.) get it.
+    for v in ('TacticTeamSelectionTableViewOverviewSelectionInfoInMatch', 'TacticTeamSelectionTableViewOverviewSelectionInfoCollapsedInMatch',
+              'TacticTeamSelectionTableViewPossessionSelectionInfoInMatch', 'TacticTeamSelectionTableViewPossessionSelectionInfoCollapsedInMatch',
+              'TacticTeamSelectionTableViewBothSelectionInfoInMatch'):
+        if v not in views: print('SKIP: view not found', v); continue
+        o, tt = views[v]; cols = tt['m_tableView']['m_tableConfig']
+        for c in cols:
+            if c['m_columnID'] == 'body-language':
+                c['m_columnMetadata']['m_widthOverride'] = 140.0; c['m_columnMetadata']['m_minWidthOverride'] = 130.0
+            if c['m_columnID'] == 'performance':
+                c['m_columnMetadata']['m_widthOverride'] = 165.0; c['m_columnMetadata']['m_minWidthOverride'] = 155.0
+        if not any(c['m_columnID'] == 'performance' for c in cols):
+            i = [c['m_columnID'] for c in cols].index('body-language') + 1
+            cols.insert(i, col('performance', 165, 155, -1))
+        o.save_typetree(tt); V.changed.append(v)
+    # Save / Load game lists: the "Last saved" column was too narrow and wrapped the date and time onto two lines.
+    for v in ('SaveGameLocalCardTableViewSettings', 'LoadGameLocalCardSimplifiedTableViewSettings', 'LoadGameLocalCardLimitedTableViewSettings',
+              'LoadGameBrowseCardTableViewSettings', 'SaveGameBrowseCardTableViewSettings'):
+        if v not in views: print('SKIP: view not found', v); continue
+        o, tt = views[v]
+        for c in tt['m_tableView']['m_tableConfig']:
+            if c['m_columnID'] == 'lastsaved':
+                c['m_columnMetadata']['m_widthOverride'] = 170.0; c['m_columnMetadata']['m_minWidthOverride'] = 170.0
+        o.save_typetree(tt); V.changed.append(v)
+    return f'{len(set(V.changed))} views' if V.changed else None
+
+
+@patch(TABLE_VIEWS, 'Tables: Tactics, Squad and Player Search views rebuilt for 21:9')
+def table_views_rebuilt(ctx):
+    """FM's built-in views on the most-used screens, rebuilt for a 21:9 window: each keeps the columns that belong to its
+    screen, every column wide enough for its contents, the player's name (and position) take the spare width, and every
+    column is always shown (priority 0). Your own custom views are stored in your save and are unchanged. From ctrl27-ultrawide."""
+    V = _Views(ctx); views, setview = V.views, V.setview
+    col = V.col
+    def mk(cid, w, mn=None, gw=0.0, frm=None):
+        mn = w if mn is None else mn
+        family = [v for v in views if frm and v != frm and v[:14] == frm[:14]]
+        c = None
+        for pool in ([frm] if frm else []), family, [v for v in views if v not in family and v != frm]:
+            for v in pool:
+                try: c = col(cid, w, mn, -1, v)
+                except KeyError: continue
+                if v != frm: c['m_columnMetadata']['m_titleTranslationIdOverride'] = {'GameID': 0}   # the column's own title
+                break
+            if c: break
+        if c is None:
+                c = {'m_columnID': cid, 'm_columnMetadata': {'m_required': 0, 'm_sortingDisabled': 0, 'm_takesInitialFocus': 0,
+                     'm_widthOverride': float(w), 'm_minWidthOverride': float(mn), 'm_titleTranslationIdOverride': {'GameID': 0},
+                     'm_applicableBreakpoints': -1, 'm_alternateGroup': '', 'm_optionalConfigConditions': [], 'm_optionalConditions': [],
+                     'm_priority': 0, 'm_growWeight': -1.0}}
+        m = c['m_columnMetadata']; m['m_growWeight'] = float(gw); m['m_priority'] = 0; m['m_alternateGroup'] = ''
+        return c
+    def build(v, spec):
+        if v not in views: print('SKIP: view not found', v); return
+        setview(v, [mk(*x, frm=v) for x in spec])
+    # ---- Tactics (team selection): what you pick a side on. Fitness, form, risk and this season's output stay; playing-time
+    #      happiness, cards, player of the match, minutes, win ratio, training load and time missed (squad matters) go.
+    sel_tail = [('player-instructions', 36, 32), ('name', 170, 140, 1.0), ('positions', 120, 100), ('inf-team', 50, 40),
+        ('tactical-effectiveness-gauge', 80, 70), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 50, 44),
+        ('morale-icon-only', 46, 40), ('overall-injury-risk', 100, 96), ('form-with-value', 110, 110), ('average-rating', 64, 56),
+        ('stats-overall-appearances', 55, 50), ('overall-goals', 44, 40), ('expected-goals', 50, 46), ('overall-assists', 44, 40), ('expected-assists', 50, 46),
+        ('match-load', 70, 64), ('stats-last-match-rating', 92, 80)]
+    build('TacticTeamSelectionTableViewOverviewSelectionInfo', [('overview-position', 80, 60), ('ip-role', 92, 80), ('oop-role', 92, 80),
+        ('tactic-ability', 90, 80)] + sel_tail)
+    build('TacticTeamSelectionTableViewPossessionSelectionInfo', [('picked-position', 80, 60), ('picked-role', 92, 80),
+        ('role-ability', 90, 80)] + sel_tail)
+    # Both (two pitches, In and Out of Possession side by side) leaves the table about 1,200 wide, not the ~1,560 the shared
+    # columns need, so names were cut to an initial and every heading shortened. Its own set: both picked positions, ability
+    # and fit, readiness (condition, sharpness, fatigue, morale, risk, match load), form and appearances. Goals, xG, natural positions
+    # and player instructions are on the single-pitch views.
+    build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 80, 76), ('oop-position', 80, 76),
+        ('tactic-ability', 90, 80), ('name', 160, 150, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 80, 70),
+        ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 40), ('morale-icon-only', 40, 36),
+        ('overall-injury-risk', 92, 88), ('form-with-value', 110, 110), ('average-rating', 64, 56),
+        ('stats-overall-appearances', 55, 50), ('match-load', 70, 64),
+        ('stats-last-match-rating', 92, 80)])
+    build('TacticTeamSelectionTableViewOverviewFitness', [('overview-position', 80, 60), ('ip-role', 92, 80), ('oop-role', 92, 80),
+        ('name', 200, 150, 2.0), ('positions', 140, 100, 1.0), ('inf-team', 50, 40), ('condition', 44, 40), ('sharpness', 44, 40),
+        ('fatigue-icon', 44, 40), ('overall-injury-risk', 96, 80), ('match-load', 84, 70), ('training-load-small', 105, 100),
+        ('injury-susceptibility-small', 105, 100), ('injury-time-missed', 110, 90),
+        ('stats-games-misssed-in-a-row', 60, 50), ('recurring-injury', 200, 120, 1.0)])
+    # ---- Squad screen (First Team table): each view sticks to its subject; name and position grow into the spare width.
+    #      Every column is kept (no priorities): the widths add up to less than the table's width in a 21:9 window.
+    head = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', 200, 180, 2.0)]
+    # General Info is the one to leave selected: who they are (position, best role, age, ability, potential), whether they're
+    # ready (condition, sharpness, morale), how they're doing (rating, apps, goals, xG, assists, xA), whether they're settled (playing time,
+    # happiness) and what they cost (wage, expiry, value). The other views go deeper on one subject.
+    build('FirstTeamTableGeneralInfo', head + [('position', 120, 110, 1.0), ('assistant-opinion-best-role', 80, 70),
+        ('age', 45, 40), ('scout-opinion-current-ability', 85, 85), ('scout-opinion-potential-ability', 85, 85),
+        ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 40, 36), ('average-rating', 70, 60),
+        ('stats-overall-appearances', 55, 50), ('goals', 42, 40), ('expected-goals', 50, 46), ('stats-overall-assists', 42, 40),
+        ('expected-assists', 50, 46), ('playing-time', 150, 140), ('hierarchy-overall-happiness', 95, 90),
+        ('wage', 100, 95), ('contract-expiry-date', 110, 105), ('transfer-value', 140, 135)])
+    build('FirstTeamTableSelectionInfo', head + [('position', 150, 130, 1.0), ('condition-icon', 50, 44), ('match-sharpness', 50, 44),
+        ('morale-icon-only', 46, 36), ('overall-injury-risk', 100, 90), ('form', 90, 64), ('last-five-matches-rating', 100, 90),
+        ('average-rating', 80, 70), ('stats-overall-appearances', 60, 50), ('goals', 50, 44), ('stats-overall-assists', 50, 44),
+        ('stats-player-of-the-match', 60, 50), ('stats-minutes', 70, 60), ('playing-time-happiness', 150, 130),
+        ('tactical-effectiveness-gauge', 80, 70), ('yellow-cards', 50, 44)])
+    build('FirstTeamTableContract', head + [('age', 50, 45), ('position', 140, 120, 1.0), ('playing-time', 170, 150),
+        ('contract-status', 130, 110), ('wage', 110, 100), ('contract-expiry-date', 120, 110), ('transfer-value', 150, 140),
+        ('min-fee-release-clause', 160, 110), ('yearly-wage-rise-clause', 130, 100), ('contract-offered-wage', 150, 120),
+        ('contract-offered-expiry-date', 150, 120)])
+    build('FirstTeamTableDevelopment', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('personality', 160, 140),
+        ('ability-progress-small', 150, 120), ('scout-opinion-current-ability', 90, 90), ('scout-opinion-potential-ability', 90, 90),
+        ('training-rating', 110, 100), ('training-additional-focus', 160, 140), ('recent-training-changes', 110, 90),
+        ('training-load-small', 110, 105), ('assistant-opinion-best-role', 110, 100)])
+    build('FirstTeamTablePlayingTime', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('playing-time', 170, 150),
+        ('actual-playing-time', 170, 150), ('future-playing-time', 170, 150), ('playing-time-happiness', 150, 130),
+        ('stats-overall-appearances', 60, 50), ('stats-starting-appearances', 60, 50), ('stats-minutes-per-game', 80, 70),
+        ('promises-count', 80, 70), ('form', 90, 64), ('average-rating', 80, 70)])
+    build('FirstTeamTableDynamics', head + [('age', 50, 45), ('nation-small', 80, 70), ('personality', 160, 140),
+        ('morale', 100, 90), ('hierarchy', 200, 170), ('social-group', 200, 170), ('hierarchy-overall-happiness', 110, 90),
+        ('promises-count', 70, 60), ('media-handling', 180, 120, 1.0), ('playing-time-happiness', 150, 130)])
+    build('FirstTeamTableTransfer', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('transfer-status', 130, 110),
+        ('loan-status', 130, 110), ('asking-price', 110, 100), ('transfer-value', 150, 140), ('wage', 110, 100),
+        ('contract-expiry-date', 120, 110), ('contract-transfer-options', 180, 150), ('agent', 180, 150)])
+    # ---- Player Search / Player Database results: the full-width alternates (club and nation names, position and role,
+    #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
+    sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
+    build('SearchResultsTableOverview', sh + [('nation-small-player-search', 110, 100), ('club-player-search', 170, 120, 1.0),
+        ('scouted-best-position-and-role', 160, 140), ('age', 50, 45), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
+        ('personality', 150, 140), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
+        ('stats-overall-appearances', 55, 50), ('goals', 45, 40), ('stats-overall-assists', 45, 40), ('transfer-value', 150, 140),
+        ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110), ('recommendation-short-text', 180, 120),
+        ('knowledge', 160, 140)])
+    build('SearchResultsTableGeneralInfo', [('recommendation-grade-only', 50, 50)] + sh + [('age', 50, 45),
+        ('scouted-best-position', 110, 100), ('club-player-search', 200, 120, 1.0), ('nation-small-player-search', 110, 100),
+        ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100), ('personality', 160, 140),
+        ('preferred-foot', 115, 100), ('height', 70, 60), ('world-reputation', 110, 100),
+        ('transfer-value', 170, 150), ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110)])
+    build('SearchResultsTableScoutPosition', sh + [('age', 50, 45), ('position', 170, 140, 1.0), ('scouted-best-position', 110, 100),
+        ('scouted-best-role-ip', 170, 140), ('scouted-best-role-oop', 170, 140), ('scouted-strongest-area-of-game', 150, 110),
+        ('scouted-weakest-area-of-game', 150, 110), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
+        ('tactical-effectiveness-gauge', 100, 80), ('recommendation-short-text', 180, 120)])
+    build('SearchResultsTableContract', sh + [('age', 50, 45), ('club-player-search', 200, 120, 1.0), ('playing-time', 190, 150),
+        ('contract-status', 170, 150), ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110),
+        ('transfer-value', 170, 150), ('min-fee-release-clause', 150, 110), ('recommendation-short-text', 180, 120)])
+    build('SearchResultsTableTransfer', sh + [('age', 50, 45), ('scouted-best-position', 110, 100), ('club-player-search', 200, 120, 1.0),
+        ('transfer-status', 180, 150), ('asking-price', 130, 100), ('transfer-value', 170, 150), ('context-contract-weekly-wage', 130, 120),
+        ('contract-expiry-date', 120, 110), ('agent', 180, 150), ('recommendation-short-text', 180, 120)])
+    build('SearchResultsTableSelectionInfo', sh + [('age', 50, 45), ('position', 170, 140, 1.0), ('club-player-search', 200, 120),
+        ('morale', 140, 120), ('condition-icon', 50, 44), ('match-sharpness', 50, 44), ('last-five-matches-rating', 100, 90),
+        ('stats-overall-appearances', 60, 50), ('goals', 50, 44), ('stats-overall-assists', 50, 44), ('average-rating', 80, 70),
+        ('recommendation-short-text', 180, 120)])
+    return f'{len(V.changed)} views' if V.changed else None
+
 # ---------------------------------------------------------------- command line
+
+
+@patch(GLOBAL, 'Attributes: numbers coloured by the skin, not FM\'s colour scheme')
+def attribute_colours(ctx):
+    """Attribute numbers take the skin's eight bands (coaching-rating-*-text-colour in screens.uss) instead of FM's colour
+    scheme, and 20s lose their outline. FM's colour setters on the player badge (AttributeBadge) and on the staff badge's
+    number mode (AttributeBadgeNonPlayer) get the function FM itself uses for the staff badge's word mode.
+    From ctrl27-ultrawide."""
+    if 'AttributeBadgeNonPlayer' not in ctx.objs: print('SKIP: no AttributeBadgeNonPlayer'); return None
+    staff_fn = None
+    for r in ctx.objs['AttributeBadgeNonPlayer'].read_typetree()['references']['RefIds']:
+        d = r.get('data') or {}
+        if d.get('name') == 'adjectives-container' and isinstance(d.get('BindFunction'), dict):
+            b = bytes(d['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'])
+            if b'ColourColumn' in b and b'\x01\x08minValue' in b: staff_fn = d['BindFunction']
+    if not staff_fn: print('SKIP: staff colour function not found'); return None
+    done = []
+    for name in ('AttributeBadge', 'AttributeBadgeNonPlayer'):
+        o = ctx.objs.get(name)
+        if not o: print('SKIP: no', name); continue
+        tt = o.read_typetree(); n = 0
+        for r in tt['references']['RefIds']:
+            bf = (r.get('data') or {}).get('BindFunction')
+            if isinstance(bf, dict) and bf['m_target']['m_guid'] != staff_fn['m_target']['m_guid'] \
+                    and bytes(bf['m_inputs']['m_variable']['m_argumentBytes']).endswith(b'\x01\x08minValue'):
+                r['data']['BindFunction'] = _copy.deepcopy(staff_fn); n += 1
+        if n: o.save_typetree(tt); done.append(f'{name} {n}')
+    return ', '.join(done) or None
+
+
 def main(argv):
     if len(argv) == 3 and argv[0] == 'patch':
         written = run(argv[1], argv[2])

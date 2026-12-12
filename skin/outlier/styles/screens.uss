@@ -1,0 +1,291 @@
+/* Screen-by-screen width and layout fixes for a 21:9 window, from ctrl27-ultrawide's change list (Nathan's own rules),
+   rewritten for Outlier. Each block stands alone; delete one to put that screen back to FM's layout.
+   Only rules that style FM's own elements are here; CTRL 27's templates and things the old add-on fixed in CTRL are not. */
+
+/* Squad Planner, Position view: FM fixes the pitch column at 400px and the pitch at 344px tall. */
+.recruitment-squad-planner-pitch-column {
+    width: 580px;
+}
+
+.recruitment-squad-planner-pitch-content {
+    max-height: 500px;
+}
+
+/* Training > Individual: FM gives Technical, Mental and Physical a third of the panel each, which leaves every value far
+   from its name. Each block stays compact so values sit next to their names. */
+#NotGoalkeeper #TechnicalFrame,
+#NotGoalkeeper #SetPiecesFrame,
+#NotGoalkeeper #MentalsFrame,
+#NotGoalkeeper #PhysicalFrame,
+#NotGoalkeeper #GK_Rating {
+    max-width: 360px;
+}
+
+/* Training > Individual: a wider player list (the Detailed view has more columns), a narrower details panel. */
+#ViewContent #frame > .width-30-percent {
+    width: 44%;
+}
+
+/* Messages: the open message is marked by a bar in the chrome colour, and it and the one under the mouse are easy to
+   tell apart. */
+.tool-messages-list .message-last-selected {
+    background-color: var(--olr-raised-2);
+    border-left-width: 3px;
+    border-left-color: var(--olr-accent);
+}
+
+.portal-messages-item-default-style-unread-property-1-message-property-2-default:hover {
+    background-color: var(--olr-raised);
+}
+
+.tool-messages-list .message-last-selected:hover {
+    background-color: var(--olr-hover);
+}
+
+/* Club > Responsibilities: each responsibility on one line (name, then description), with less padding, so each section
+   needs far less scrolling. */
+.delegation_containment #ResponsMainBlock {
+    flex-direction: row;
+    align-items: center;
+}
+
+.delegation_containment #RespNameText {
+    width: 460px;
+    flex-shrink: 0;
+    margin-right: 16px;
+}
+
+.delegation_containment #RespDescription {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.delegation_containment #Horizontal1 {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+/* Facilities tiles (Club overview, press conferences and elsewhere): the rating labels were capped at 160px and cut off
+   ("State of the art training ..."), although the tile has room. */
+#stadium > #container > .max-width-160,
+#training > #container > .max-width-160,
+#youth > #container > .max-width-160,
+#corporate > #container > .max-width-160 {
+    max-width: none;
+    flex-shrink: 1;
+}
+
+#stadium > #container > #name-container,
+#training > #container > #name-container,
+#youth > #container > #name-container,
+#corporate > #container > #name-container {
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+/* Conversations: a wider reply panel in full-screen meetings, press conferences and the post-match tunnel interview
+   (FM: 475px, and 312px post-match), so answers read in fewer lines. */
+.fullscreen-meeting-with-larger-speakto .speakto-size,
+#TunnelInterviewPanel .speakto-size,
+#PressConferenceCard .speakto-size {
+    width: 640px;
+}
+
+/* Team meetings, private chats and press conferences: player and journalist tiles a little wider, so the mood label
+   ("Expressionless", "Slightly Positive") reads in full. FM fixes the widths, so minimum widths widen them. */
+#tiles-players-meetings.tiles-players-meetings--type-standard {
+    min-width: 156px;
+}
+
+#tiles-players-meetings #player TemplateContainer {
+    min-width: 140px;
+}
+
+.meeting-tiles-base {
+    width: 220px;
+}
+
+.meeting-tiles-base #NonPlayerInfo TemplateContainer {
+    min-width: 140px;
+}
+
+/* Fixture schedule: the match card no longer cuts club names short. */
+.fixture-card-team-name {
+    max-width: 40%;
+}
+
+/* Finances overview: the four graphs a little shorter, so the income and expenditure breakdowns show every row. */
+.silinechart.fm-finance-graph-overal {
+    height: 84px;
+    min-height: 84px;
+}
+
+.silinechart.fm-finance-graph-projections {
+    height: 60px;
+    min-height: 60px;
+}
+
+.silinechart.fm-finance-graph-income,
+.silinechart.fm-finance-graph-expenditures {
+    height: 88px;
+    min-height: 88px;
+}
+
+.finance-tables {
+    max-height: 320px;
+}
+
+/* Club Vision > Performance Feedback > Tactics: Formation, Build-up Play, Entertainment, Attacking and Defending side by
+   side as five columns instead of one long list. */
+.card-states-match-feedback-board-past-tab-highlights #main-block-container .unity-scroll-view__content-container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.card-states-match-feedback-board-past-tab-highlights #main-block-container .unity-scroll-view__content-container > TemplateContainer {
+    display: none;
+}
+
+.card-states-match-feedback-board-past-tab-highlights #formation,
+.card-states-match-feedback-board-past-tab-highlights #build-up-play,
+.card-states-match-feedback-board-past-tab-highlights #entertainment,
+.card-states-match-feedback-board-past-tab-highlights #attacking,
+.card-states-match-feedback-board-past-tab-highlights #defending {
+    width: 20%;
+    padding-left: 16px;
+    padding-right: 16px;
+    border-left-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.card-states-match-feedback-board-past-tab-highlights #formation {
+    border-left-width: 0;
+    padding-left: 0;
+}
+
+.card-states-match-feedback-board-past-tab-highlights #supporters {
+    flex-grow: 1;
+}
+
+/* Player > Contract: an inactive clause's note ("This release clause remains inactive unless...") sits on one smaller line
+   under the value instead of running over the row below. */
+#HeightContainer.max-height-32 {
+    max-height: none;
+}
+
+#HeightContainer > .justify-content-center {
+    flex-grow: 0;
+    flex-shrink: 1;
+    max-width: 55%;
+}
+
+#HeightContainer #AdditionalInfo {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* Player > Transfer: "Loan status" shows its value in full instead of "Unavaila...". */
+#Transfer > #LoanStatus {
+    flex-grow: 1;
+}
+
+#Transfer > #LoanStatus #text {
+    flex-shrink: 0;
+    min-width: 160px;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+#Transfer > #LoanStatus SIStyleSetter,
+#Transfer > #LoanStatus > #LoanStatus {
+    flex-shrink: 0;
+}
+
+/* Player > Personal: the hierarchy and social-group explanations in full instead of stopping at one line. */
+#HierarchyInfluenceChangeStringText,
+#SocialGroupDetailsDescText {
+    white-space: normal;
+    flex-shrink: 0;
+    overflow: visible;
+    text-overflow: clip;
+    max-height: none;
+}
+
+/* News home, Competitions Hub: the two competitions share the column equally (FM sized each from its content, so the
+   first league's table was squeezed to a single row). */
+#CompetitionHub > BindingVariables {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+}
+
+/* Position pickers on the pitch (player search filters, Squad Planner ability, depth and role views): picked positions
+   stand out from the rest. */
+.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true,
+.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true,
+.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true {
+    background-color: var(--olr-action-hover);
+    border-width: 1px;
+    border-color: var(--olr-accent);
+}
+
+.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true .global-text-secondary,
+.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true .global-text-secondary,
+.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true .global-text-secondary {
+    color: var(--olr-text);
+}
+
+/* Squad Planner position issues: FM draws an image open at the bottom, larger than the position and offset. A full
+   outline exactly around the position instead, in FM's colours for each state. */
+.squad-planner-data-point-mixed,
+.squad-planner-data-point-negative,
+.squad-planner-data-point-positive {
+    background-image: none;
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 90.91%;
+    height: 90.91%;
+    border-width: 2px;
+    border-radius: 3px;
+}
+
+.squad-planner-data-point-mixed {
+    border-color: rgb(247, 186, 8);
+}
+
+.squad-planner-data-point-negative {
+    border-color: rgb(241, 44, 44);
+}
+
+.squad-planner-data-point-positive {
+    border-color: rgb(101, 228, 57);
+}
+
+/* Attribute colours: Nathan's scale (theme.uss) on FM's eight rating bands. Staff attributes use these classes; with the
+   layout patch, player attribute numbers do too, so FM's Preferences > attribute colours no longer changes them.
+   FM's bands: unsuited 1-3, reasonable 4-6, competent 7-9, average 10-11, good 12-14, very good 15-17, outstanding 18-19,
+   elite 20. Each band takes the colour of the Outlier tier it overlaps most. Plain coloured numbers: no chip, no outline. */
+.coaching-rating-unsuited, .coaching-rating-unsuited-text-colour { color: var(--olr-attr-1); }
+.coaching-rating-reasonable, .coaching-rating-reasonable-text-colour { color: var(--olr-attr-5); }
+.coaching-rating-competent, .coaching-rating-competent-text-colour { color: var(--olr-attr-8); }
+.coaching-rating-average, .coaching-rating-average-text-colour { color: var(--olr-attr-10); }
+.coaching-rating-good, .coaching-rating-good-text-colour { color: var(--olr-attr-12); }
+.coaching-rating-very-good, .coaching-rating-very-good-text-colour { color: var(--olr-attr-14); }
+.coaching-rating-outstanding, .coaching-rating-outstanding-text-colour { color: var(--olr-attr-16); }
+.coaching-rating-elite, .coaching-rating-elite-text-colour { color: var(--olr-attr-20); }
+
+.coaching-rating-none, .coaching-rating-unsuited, .coaching-rating-reasonable, .coaching-rating-competent,
+.coaching-rating-average, .coaching-rating-good, .coaching-rating-very-good, .coaching-rating-outstanding,
+.coaching-rating-elite {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+    -unity-font-style: bold;
+}
+
+/* The player attribute number's frame (AttributeBadge): no outline or fill. */
+.data_display-string-thematic-accent.min-width-28px {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}

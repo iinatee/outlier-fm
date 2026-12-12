@@ -34,3 +34,12 @@ A layout you have customised and saved in-game takes precedence.
 | File | Change |
 |---|---|
 | `catalog.bin` | Only when a bundle is patched: that bundle's load-time CRC is set to 0. Not changed in this version |
+
+## Phase 3, batch 3 (12 Dec 2026)
+
+| Change | Where |
+|---|---|
+| Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics and save lists (12 views; the two collapsed in-match views FM removed are skipped) | patches.py `table_fixes` (ui-tableviews) |
+| Tables: Tactics, Squad and Player Search views rebuilt for 21:9 (17 views) | patches.py `table_views_rebuilt` (ui-tableviews) |
+| Attribute numbers coloured by the skin's scale; staff colour function on AttributeBadge and AttributeBadgeNonPlayer | patches.py `attribute_colours` (globalvisualtree) + screens.uss |
+| Screen width fixes from ctrl27-ultrawide: Squad Planner pitch, Training Individual, Messages selection, Responsibilities, Facilities labels, conversations, fixture cards, finances, tactics feedback, contract clauses, loan status, personal text, Competitions Hub, position pickers, Squad Planner outlines | styles/screens.uss |
