@@ -33,7 +33,7 @@ His colours, sampled from the attribute numbers in his screenshot. Text colour o
 |---|---|---|---|---|---|
 | Elite | 20 | `--olr-attr-20` | `#FFD60A` | 11.9:1 | 9.5:1 |
 | Outstanding | 16–19 | `--olr-attr-16` | `#F2D878` | 11.9:1 | 9.5:1 |
-| Very good | 14–15 | `--olr-attr-14` | `#7CF0CC` | 12.1:1 | 9.7:1 |
+| Very good | 14–15 | `--olr-attr-14` | `#6EEDB0` | 11.5:1 | 9.2:1 |
 | Good | 12–13 | `--olr-attr-12` | `#7AEECA` | 11.9:1 | 9.5:1 |
 | Average | 10–11 | `--olr-attr-10` | `#3CC4F5` | 8.3:1 | 6.6:1 |
 | Competent | 8–9 | `--olr-attr-8` | `#288CFF` | 5.0:1 | 4.0:1 |
@@ -42,7 +42,7 @@ His colours, sampled from the attribute numbers in his screenshot. Text colour o
 
 Reasonable and unsuited are lightened from the sampled `#695DC9` and `#525C7A` (3.2:1 and 2.5:1 on base), keeping the hue. Nathan chose this on 12 Dec 2026.
 
-Open: very good and good sample as the same mint (1.02:1 between them).
+Very good is shifted slightly greener (hue 161° to 151°) than the sampled `#7CF0CC`, so it separates from good. Nathan's call, 12 Dec 2026.
 
 ## Percentile bands, decided by Nathan 12 Dec 2026
 
@@ -51,7 +51,7 @@ The brief's 4 thresholds, one attribute colour each, so a colour means the same 
 | Band | Range | Value | Badge text |
 |---|---|---|---|
 | Top | 90+ | `#FFD60A` (elite) | `--olr-deep` |
-| Good | 65–89 | `#7CF0CC` (very good) | `--olr-deep` |
+| Good | 65–89 | `#6EEDB0` (very good) | `--olr-deep` |
 | Middle | 35–64 | `#3CC4F5` (average) | `--olr-deep` |
 | Low | under 35 | `#8478E0` (reasonable) | `--olr-deep` (5.0:1) |
 
