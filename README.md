@@ -6,7 +6,7 @@ The idea is in the name: the interface stays quiet, and colour is kept for the d
 
 **Status:** Phase 2, the skeleton. The skin folder loads on its own (no other skin needed) and defines Outlier's palette,
 but doesn't restyle anything yet, so FM looks like its default. The installer and the layout patcher work; there are no
-layout patches yet. Not yet tested in-game.
+layout patches yet. Checked in-game and on FM's untouched files on 12 Dec 2026: see [docs/verification.md](docs/verification.md).
 
 ## What's here
 
@@ -19,6 +19,7 @@ layout patches yet. Not yet tested in-game.
 | `tests/` | Installer tests on a fake FM folder, and byte checks for the argument builders |
 | `docs/identity.md` | Name, palette, attribute scale, percentile bands, typography |
 | `docs/CHANGES.md` | Every change the skin makes, by screen and file |
+| `docs/verification.md` | What has been checked in-game and on FM's files, with hashes of the untouched files |
 
 The patching machinery comes from Nathan's own [ctrl27-ultrawide](https://github.com/iinatee/ctrl27-ultrawide) (MIT).
 
