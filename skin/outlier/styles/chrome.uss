@@ -5,8 +5,9 @@
 /* ---- Background. FM draws a picture behind every screen (a blue gradient by default) and its tiles are see-through over
    it. Outlier hides the picture: a plain deep slate, with solid tiles on top (fm-tokens.uss).
    The picture is drawn twice: once behind the whole game (GameWorldBackground) and again inside each tool, report and
-   site screen (#Card-frame in FM's FigmaBase... templates, e.g. Messages). The second one's image is tinted invisible,
-   since the element also holds the screen's content. */
+   site screen (#Card-frame in FM's FigmaBase... templates, e.g. Messages and Club). Both are SIImage, an Image element,
+   which draws its picture as its image rather than a background: --unity-image-tint-color is the property that hides it.
+   #Card-frame also holds the screen's content, so its picture is tinted invisible rather than the element hidden. */
 #panel_root > BindableSwitchElement {
     background-color: var(--olr-deep);
 }
@@ -16,8 +17,9 @@
     opacity: 0;
 }
 
-#Card-frame {
-    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+#Card-frame,
+#panel_root > BindableSwitchElement > #background_image {
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
     background-color: var(--olr-deep);
 }
 
