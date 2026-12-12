@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.bundle
+catalog.bin
+build/
+dist/
+*.spec
+.venv/
