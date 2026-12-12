@@ -14,6 +14,12 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 ## Layout patches (`patches.py`)
 
+### `ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle` (screen layouts)
+
+| Patch | Change |
+|---|---|
+| Header: every bookmark in the bar | `SecondaryNavigationBar`: the bookmarks list shows every bookmark instead of FM's limited number and "(+N)". Styled as text tabs in `chrome.uss`. From ctrl27-ultrawide |
+
 ### `ui-tileslayouts_assets_all.bundle` (tile layouts)
 
 | Patch | Change |

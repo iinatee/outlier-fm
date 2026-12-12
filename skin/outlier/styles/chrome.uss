@@ -211,3 +211,54 @@
 .navigation-dropdown-menu_item_base-default:active:enabled {
     background-color: var(--olr-action);
 }
+
+/* ---- Bookmarks (second bar, right). With the layout patch every bookmark is listed, so they become compact text tabs
+   that share the bar's free width: no button surface or outline, icons hidden, the label in the tabs' text style, and a
+   divider between the section tabs and the bookmarks. Needs FM's "Show bookmark labels" on (it is by default).
+   From ctrl27-ultrawide's change list, rewritten. */
+#SecondaryNavigationBarTabs {
+    flex-grow: 0;
+}
+
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav {
+    flex-grow: 1;
+    flex-shrink: 1;
+    justify-content: flex-end;
+    margin-left: 16px;
+    padding-left: 12px;
+    border-left-width: 1px;
+    border-left-color: var(--olr-border-strong);
+}
+
+.bookmarks-area-large-width,
+.bookmarks-area-standard-width {
+    max-width: none;
+}
+
+.bookmarks-button #BookmarkImage {
+    position: absolute;
+    width: 0;
+    opacity: 0;
+    margin-right: 0;
+}
+
+.bookmarks-button,
+.bookmarks-button:hover {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.bookmarks-button .bookmark-label {
+    color: var(--olr-soft);
+}
+
+.bookmarks-button:hover .bookmark-label {
+    color: var(--olr-text);
+}
+
+/* FM's "(+N)" count of bookmarks that didn't fit: they all fit now */
+#BookmarksText {
+    display: none;
+}

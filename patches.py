@@ -61,6 +61,24 @@ def tile_rows_grow(ctx):
     return f'{layouts} layouts, {tiles} tiles' if layouts else None
 
 
+@patch(GAMEWORLD, 'Header: every bookmark in the bar')
+def all_bookmarks(ctx):
+    """The bookmarks bar lists every bookmark instead of FM's limited number with a "(+N)" for the rest. Its list is bound
+    to the full list rather than to FM's function that cuts it to CurrentMaxBookmarks. From ctrl27-ultrawide."""
+    o = ctx.objs.get('SecondaryNavigationBar')
+    if not o: print('SKIP: SecondaryNavigationBar not found'); return None
+    tt = o.read_typetree(); n = 0
+    for r in tt['references']['RefIds']:
+        d = r.get('data') or {}
+        if d.get('name') == 'BookmarksList' and isinstance(d.get('Binding'), dict):
+            d['Binding']['m_kind'] = 1
+            d['Binding']['m_direct']['Path']['m_path'] = 'gameworldsubtabsandbookmarks.CurrentSelectedBookmarksList'
+            n += 1
+    if not n: print('SKIP: BookmarksList not found in SecondaryNavigationBar'); return None
+    o.save_typetree(tt)
+    return f'{n} list'
+
+
 BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
 
 
