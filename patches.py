@@ -1155,10 +1155,28 @@ def fixtures_boxed(ctx):
     sides = [(rc.named('BindingRemapper_HomeTeam'), 'olr-fx-team--home'), (rc.named('BindingRemapper_AwayTeam'), 'olr-fx-team--away')]
     if any(len(r) != 1 for r, _ in sides): print('SKIP: fixture team lines not found once'); return None
     for r, cls in sides: rc.add_class(r[0], 'olr-fx-team'); rc.add_class(r[0], cls)
+    # Nathan 20:59 "Find a way of standardising the team boxes": the boxes hugged each name, so every fixture had its own
+    # widths. screens.uss now gives every team box one width; inside it the league position sits in a fixed column at the
+    # outer edge, the name cell grows, and name + crest are pushed to the inner edge (next to the "v"), so position and
+    # crest line up down the list. Tagged here: the position wrapper + label, and the club / nation name cells.
+    for (r, _), side, pos_wrap, pos_label in ((sides[0], 'home', 'HomeTeamShowNationAndRank', 'HomeTeamLeaguePosition'),
+                                              (sides[1], 'away', 'AwayTeamShowNationAndRank', 'AwayHasLeaguePosition')):
+        kids = rc.children(r[0])
+        name_of = lambda rid: rc.sd(rc.refs[rid])['data'].get('name', '')
+        wraps = [k for k in kids if name_of(k) == pos_wrap]
+        cells = [k for k in kids if name_of(k) in ('ClubVisible', 'NationVisible')]
+        labels = [l for l in rc.named(pos_label)]
+        if len(wraps) != 1 or len(cells) != 2 or len(labels) != 1:
+            print('SKIP: fixture team line pieces not found', side, len(wraps), len(cells), len(labels)); return None
+        rc.add_class(wraps[0], 'olr-fx-pos'); rc.add_class(labels[0], 'olr-fx-pos-text')
+        for c in cells:
+            inner = rc.children(c)
+            if len(inner) != 1: print('SKIP: fixture team cell not single', side); return None
+            rc.add_class(c, 'olr-fx-name'); rc.add_class(inner[0], 'olr-fx-cell'); rc.add_class(inner[0], f'olr-fx-cell--{side}')
     rc.save()
     rw.sd(rw.refs[lists[0]])['data']['AlternateRows'] = 0
     rw.add_class(lists[0], 'olr-fx-list'); rw.save()
-    return 'fixture rows and team lines tagged, alternate shading off'
+    return "fixture rows and team lines tagged (fixed-width team boxes), alternate shading off"
 
 
 # ---------------------------------------------------------------- club-coloured screen backgrounds

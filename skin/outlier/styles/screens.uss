@@ -419,7 +419,9 @@
 /* The teams inside each fixture: each side's line (position, name, crest) in its own box hugging the text,
    home pushed to the centre from the left, away from the right (Nathan 13 Dec 18:25 "Box off the teams on the fixtures"). */
 .olr-fx-team.olr-fx-team.olr-fx-team {
-    width: auto;
+    width: 300px;
+    max-width: 100%;
+    min-width: 0;
     height: 34px;
     align-items: center;
     border-width: 1px;
@@ -431,6 +433,14 @@
 }
 .olr-fx-team--home.olr-fx-team--home.olr-fx-team--home { align-self: flex-end; }
 .olr-fx-team--away.olr-fx-team--away.olr-fx-team--away { align-self: flex-start; }
+/* Standard team boxes (Nathan 13 Dec 20:59 "Find a way of standardising the team boxes"): every box is 300px; the league
+   position sits in a fixed 44px column (wider only when a nation flag joins it) at the outer edge, the name cell takes the rest and pushes name + crest to the
+   inner edge, so positions and crests form straight columns either side of the "v". */
+.olr-fx-pos.olr-fx-pos.olr-fx-pos { min-width: 44px; flex-shrink: 0; justify-content: center; }
+.olr-fx-pos-text.olr-fx-pos-text.olr-fx-pos-text { -unity-text-align: middle-center; padding-left: 0; padding-right: 0; align-self: center; }
+.olr-fx-name.olr-fx-name.olr-fx-name { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.olr-fx-cell--home.olr-fx-cell--home.olr-fx-cell--home { justify-content: flex-end; }
+.olr-fx-cell--away.olr-fx-cell--away.olr-fx-cell--away { justify-content: flex-start; }
 
 /* ---- Club > Overview (Nathan 13 Dec 20:36: "The club overview screen can also take on an updated UI"). FM's centre block
    (one bordered box: Board Vision and Finances left, Club Staff right) gives way to three headed cards that match the
