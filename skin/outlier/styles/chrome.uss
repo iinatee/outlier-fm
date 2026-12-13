@@ -218,13 +218,11 @@
     border-color: var(--olr-border-strong);
 }
 
-.si-dropdown .virtualised-list__item.virtualised-list__item.virtualised-list__item,
-.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
+.si-dropdown .virtualised-list__item.virtualised-list__item.virtualised-list__item {
     background-color: var(--olr-raised-2);
 }
 
-.full-screen-floating-block-anchor-container .si-dropdown__binding-root .virtualised-list__item.virtualised-list__item.virtualised-list__item,
-.full-screen-floating-block-anchor-container .cascading-menu__folder-list .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+.full-screen-floating-block-anchor-container .si-dropdown__binding-root .virtualised-list__item.virtualised-list__item.virtualised-list__item {
     border-color: var(--olr-line);
 }
 
@@ -246,18 +244,22 @@
     background-color: var(--olr-action);
 }
 
-/* Drop-down menus as outlined tiles (Nathan 13 Dec 23:25): 28px tiles 2px/6px apart so rows keep FM's 32px. Gear menu
-   = FMMenuDropdownRow; section menus = MainTabDropdownItem (ComponentElement: sub-tab SIButtons share the class); main
-   nav menus = SIButton #navigation-dropdown-menu_item_base-default (the id excludes search rows). */
+/* Drop-down menus as outlined tiles (Nathan 13 Dec 23:25 "Box these dropdowns too"; 23:56 "Fix the fluff": the first
+   pass tiled the label inside each entry, leaving the entry's 25px tick gutter and the sub-menu arrow outside the tile).
+   The tile is the whole entry: 28px, 6px in from the panel and 2px apart (rows keep 32px), tick gutter and arrow inside.
+   Cascading menus (section menus, Tactics > Opposition...) = .cascading-menu__folder__entry; gear menu =
+   FMMenuDropdownRow (fixed 195px: 183 + 2x6; entries x4 to beat FM's 3-class list rule); main nav menus = SIButton #navigation-dropdown-menu_item_base-default. */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
     min-width: 183px;
     max-width: 183px;
+    padding-left: 12px;
+    padding-right: 8px;
 }
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
-ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
     height: 28px;
     min-height: 28px;
     max-height: 28px;
@@ -265,8 +267,6 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     margin-bottom: 2px;
     margin-left: 6px;
     margin-right: 6px;
-    padding-left: 12px;
-    padding-right: 8px;
     background-color: rgba(29, 38, 50, 0.55);
     border-width: 1px;
     border-color: var(--olr-border);
@@ -275,7 +275,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 }
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
-ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default:hover {
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
     background-color: var(--olr-hover);
     border-color: var(--olr-border-strong);
 }
