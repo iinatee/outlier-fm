@@ -114,6 +114,16 @@ def processing_card_bindings(ctx):
 
 # ---------------------------------------------------------------- loading screens
 
+def _art(t, parent, uid):
+    """the backdrop's sharp layer (tools_backdrop.py): eight full-resolution tiles over the wash, placed first under parent
+    so they draw behind everything else there. Absolutely placed by menus.uss, so nothing else moves. 9 elements."""
+    box = _ve(t, parent, ['olr-art'], uid)
+    t.refs[parent]['data']['m_Children'].insert(0, t.refs[parent]['data']['m_Children'].pop())
+    for r in range(2):
+        for c in range(4): _ve(t, box, ['olr-art-tile', f'olr-art-{r}{c}'], uid + 2 + r * 8 + c * 2)
+    return box
+
+
 @patch(GLOBAL, 'Loading screens: Outlier frame and wordmark')
 def loading_screens(ctx):
     """FM's two loading screens: LoadingScreen (the picture and a pulsing FM logo, shown while FM starts and between
@@ -128,6 +138,7 @@ def loading_screens(ctx):
         img = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.SIImage']
         if len(root) == 1 and img:
             t.add_class(root[0], 'olr-load'); t.add_class(img[0], 'olr-load-picture')
+            _art(t, root[0], 1761000201)
             mark = _ve(t, root[0], ['olr-load-mark'], 1761000001)
             _label(t, dt, dr, mark, 1761000003, 'OUTLIER', ['olr-wordmark'])
             _label(t, dt, dr, mark, 1761000005, 'Football Manager 27 · data skin', ['olr-wordmark-sub'])
@@ -139,6 +150,7 @@ def loading_screens(ctx):
         img = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.SIImage']
         if len(bg) == 1 and len(panel) == 1 and img:
             t.add_class(bg[0], 'olr-loadgame'); t.add_class(img[0], 'olr-load-picture'); t.add_class(panel[0], 'olr-loadgame-panel')
+            _art(t, bg[0], 1761000301)
             mark = _ve(t, panel[0], ['olr-load-mark', 'olr-load-mark-panel'], 1761000101)
             t.refs[panel[0]]['data']['m_Children'].insert(0, t.refs[panel[0]]['data']['m_Children'].pop())
             _label(t, dt, dr, mark, 1761000103, 'OUTLIER', ['olr-wordmark'])
@@ -251,9 +263,10 @@ def main_menu_recent_facts(ctx):
     box = t.named('save_container')
     if any(len(v) != 1 for v in src.values()) or len(rm) != 1 or len(box) != 1:
         print('SKIP: career card: parts not found', {k: len(v) for k, v in src.items()}, len(rm), len(box)); return None
-    w = t.clone(lg, rm[0], box[0], 1765000001, classes=['olr-recent-facts'])
+    kids = lg.refs[rm[0]]['data']['m_Children']; lg.refs[rm[0]]['data']['m_Children'] = []   # the remapper alone, not FM's panel
+    try: w = t.clone(lg, rm[0], box[0], 1765000001, classes=['olr-recent-facts'])
+    finally: lg.refs[rm[0]]['data']['m_Children'] = kids
     t.sd(t.refs[w])['data']['Mappings'] = [{'m_serialisedType': 0, 'from': 'savegamesummary', 'to': {'m_path': 'app.LastSaveSummary'}, 'type': {'id': 0}}]
-    t.refs[w]['data']['m_Children'] = []
     t.refs[box[0]]['data']['m_Children'].append({'rid': w})
     for i, (lab, path) in enumerate(RECENT_FACTS):
         u = 1765000101 + i * 20

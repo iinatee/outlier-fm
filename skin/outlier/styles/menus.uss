@@ -6,8 +6,8 @@
    pictures), the class is repeated three times so it outweighs FM's rule (fm-override-findings). */
 
 /* ================================================================ backdrop
-   assets/olr-backdrop.png (tools_backdrop.py): deep slate with a faint scatter plot on the right and one magenta point
-   standing apart. It is drawn by the screen's root (.olr-load, .olr-loadgame); FM's own picture element is taken out.
+   assets/olr-backdrop.png (tools_backdrop.py): the deep slate wash, with the sharp layer (.olr-art, below) carrying a
+   faint grid, a scatter plot on the right and one magenta point standing apart. It is drawn by the screen's root (.olr-load, .olr-loadgame); FM's own picture element is taken out.
    13 Dec 05:48 in game: tinting FM's picture (--unity-image-tint-color) left the neon picture showing on Loading Game,
    so the picture is now hidden outright (absolutely placed there, so nothing moves) or faded to nothing where it is in
    the layout (start-up screen). */
@@ -18,6 +18,32 @@
 .olr-loadgame .olr-load-picture.olr-load-picture.olr-load-picture {
     display: none;
 }
+
+/* The sharp layer: grid, points and outlier at full 3440 x 1440 in eight tiles (13 Dec 20:05 Nathan: the single
+   1024 px picture looked blurry). The root keeps only the soft wash (assets/olr-backdrop.png). */
+.olr-art {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.olr-art-tile {
+    position: absolute;
+    width: 25%;
+    height: 50%;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.olr-art-00 { left: 0; top: 0; background-image: url("assets/olr-art-00.png"); }
+.olr-art-01 { left: 25%; top: 0; background-image: url("assets/olr-art-01.png"); }
+.olr-art-02 { left: 50%; top: 0; background-image: url("assets/olr-art-02.png"); }
+.olr-art-03 { left: 75%; top: 0; background-image: url("assets/olr-art-03.png"); }
+.olr-art-10 { left: 0; top: 50%; background-image: url("assets/olr-art-10.png"); }
+.olr-art-11 { left: 25%; top: 50%; background-image: url("assets/olr-art-11.png"); }
+.olr-art-12 { left: 50%; top: 50%; background-image: url("assets/olr-art-12.png"); }
+.olr-art-13 { left: 75%; top: 50%; background-image: url("assets/olr-art-13.png"); }
 
 /* ================================================================ wordmark */
 .olr-wordmark {
