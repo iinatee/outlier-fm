@@ -312,3 +312,40 @@ def match_preview_plain(ctx):
     if not t.add_class(fx[0], 'olr-mp-plain'): return None
     t.save()
     return 'fixture state tagged olr-mp-plain'
+
+
+# ---------------------------------------------------------------- in match: the Match Stats drop-down
+
+STATS_DROP = 'MatchStatsMomentumxGLatestScoreLiveTableCarousel_4x4'
+STATS_SWAPS = {   # page template -> bigger version of the same tile (alias, GUID)
+    'MatchStats_4x4': ('MatchStats_4x8', 'e5e6b9fd210f7324b9e294cd75c7569d'),
+    'LiveTable_4x6': ('LiveTable_4x8', '6527b2aa0749db84d802288b4cb6434d'),
+}
+
+
+@patch(GLOBAL, 'Match day > Match Stats drop-down: 14 stats and the full live table, sized by the skin')
+def stats_dropdown(ctx):
+    """The drop-down under the stats button (top right, in match) is FM's five-page carousel: match stats, momentum, xG
+    story, latest scores, live table. Its stats page showed five stats squeezed into a small 4x4 tile (Nathan 13 Dec 15:10:
+    "Improve this drop down too"). The stats page becomes FM's 4x8 version (14 stats: possession, shots, on target, xG,
+    OPPDA, clear-cut chances, corners, passes, crosses, fouls, yellow and red cards, distance, average rating) and the live
+    table page its 4x8 version (the whole league). The carousel's frame is tagged .olr-stats-drop: matchday.uss sizes it
+    and pads it so nothing touches its outline."""
+    t = ctx.tree(STATS_DROP)
+    if not t: print(f'SKIP: {STATS_DROP} not found'); return None
+    root = t.named('layout-tile-large_4x4-default')
+    if len(root) != 1: print('SKIP: stats drop-down frame not found'); return None
+    swapped = []
+    for rid, r in t.refs.items():
+        a = (r.get('data') or {}).get('m_TemplateAlias')
+        if a in STATS_SWAPS:
+            alias, guid = STATS_SWAPS[a]
+            if not any(u['alias'] == alias for u in t.tt['m_Usings']):
+                t.tt['m_Usings'].append({'alias': alias, 'path': guid, 'asset': {'m_FileID': 0, 'm_PathID': 0}})
+                t.tt['m_Usings'].sort(key=lambda u: u['alias'])
+            r['data']['m_TemplateAlias'] = alias; t.sd(r)['data']['templateId'] = alias   # both (menus.py lesson)
+            swapped.append(alias)
+    if len(swapped) != len(STATS_SWAPS): print('SKIP: stats drop-down pages not as expected', swapped); return None
+    t.add_class(root[0], 'olr-stats-drop')
+    t.save()
+    return 'pages ' + ', '.join(swapped) + '; frame tagged olr-stats-drop'

@@ -69,3 +69,15 @@
 .olr-mp-plain #MatchPrediction .content-ellipsis {
   flex-shrink: 0;
 }
+
+/* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel shrunk to a 4x4 tile,
+   five stats squeezed together (Nathan 13 Dec 15:10). Wider and tall enough for FM's 14-stat page and the whole league
+   table, with padding inside the outline. Doubled class: FM's .height-100-percent on the same element wins a tie. */
+.olr-stats-drop.olr-stats-drop {
+  width: 420px;
+  height: 600px;
+  padding: 8px 12px 12px 12px;
+  border-width: 1px;
+  border-color: var(--olr-border);
+  border-radius: 6px;
+}
