@@ -7,7 +7,8 @@ What FM27 gives us at 21:9 (measured on the skin thread's baselines, screens/mat
 - A Large tile grid column is about 39 of the 1568 frame pixels (86 screen pixels), so a 3440-wide screen holds about 39
   columns. FM's Large layouts are 20 columns wide: the in-match and half/full-time grids fill the rest with optional
   "slices" left and right, but the pre-match screens (Team News, Team Talk) stop at 20 and sit in the middle of the screen
-  with half of it empty.
+  with half of it empty. Outlier's layouts use the same slices (and tiles that grow sideways), so they fill 21:9 and
+  still fit a 16:9 screen, where FM leaves the slices out.
 - Saved in-game layouts (AppData\\LocalLow\\...\\CustomGridCompositions) win over these. The installer moves Nathan's
   match-day ones aside (he agreed 13 Dec 06:04; copies in the project's matchday/layout-backup).
 
@@ -19,7 +20,6 @@ from engine import patch, Tree, TILE_LAYOUTS, GLOBAL
 
 MATCH = 'ui-visualtreeassets_assets_matchvisualtreeassetpreload.bundle'   # in-match screens, team talk, team news
 
-COLS = 38   # columns used across a 21:9 screen (about 39 fit; one spare for the outer padding)
 
 
 # ---------------------------------------------------------------- helpers
@@ -91,32 +91,39 @@ TEAM_NEWS_ADDED = ('MatchPreviewTileDescription', 'PreviousMeetingsTileDescripti
 
 @patch(TILE_LAYOUTS, 'Match day > Team News: the whole width, with the match preview, head-to-head and live table')
 def team_news_layout(ctx):
-    """FM's Team News is three panels in the middle 20 columns (opposition changes, the team sheet, staff advice), so on a
-    21:9 screen half of it is empty. Outlier spreads it over 38 columns and adds three of FM's own tiles that belong before
-    kick-off, all bound to this match:
+    """FM's Team News is three panels in the middle 16 columns (opposition changes, the team sheet, staff advice), so on a
+    21:9 screen most of it is empty. Outlier gives it the in-match screens' mechanism (see below): a 20-column core that
+    fits 16:9 and 8-column side slices FM adds at 21:9, holding three of FM's own tiles that belong before kick-off, all
+    bound to this match:
 
-        Opposition (predicted formation) 8 | team sheet 10 | match preview 8 (prediction, form, referee)
-                                                           | previous meetings 8 (head-to-head)  | live table 6 | staff advice 6
+        [match preview 8 (prediction, form, referee)  ] opposition 5 | team sheet 10 (grows to 12) | staff advice 5 [live table 8]
+        [previous meetings 8 (head-to-head)            ]
     """
     o = ctx.objs.get('TeamNewsPanelGridComposition-Large'); es = ctx.objs.get('TeamNewsPanelGridElementSet')
     if not o or not es: print('SKIP: Team News layout or its element set not found'); return None
     tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
     if sorted(by) != sorted(['OppositionTeamChanges', 'DisplayMatchSquad', 'StaffAdvice']):
         print('SKIP: Team News layout is not the one this was written for', sorted(by)); return None
-    _place(by['OppositionTeamChanges'], 0, 0, 8, 10)
-    _place(by['DisplayMatchSquad'], 8, 0, 10, 10)
-    _place(by['StaffAdvice'], 32, 0, 6, 10)
-    new = [_component(ctx, 'MatchPreviewTileDescription', 18, 0, 8, 5, cfg=(8, 4)),
-           _component(ctx, 'PreviousMeetingsTileDescription', 18, 5, 8, 5, cfg=(8, 4)),
-           _component(ctx, 'LiveTableTileDescription', 26, 0, 6, 10, cfg=(4, 8))]
-    if not all(new): return None
-    tt['m_gridComponents'].extend(new)
+    sl = tt['m_optionalSlices']
+    if any(isinstance(v, list) and v for k, v in sl.items() if k != 'm_instantiationOrder'):
+        print('SKIP: Team News already has optional slices'); return None
+    _place(by['OppositionTeamChanges'], 0, 0, 5, 10)
+    _place(by['DisplayMatchSquad'], 5, 0, 10, 10); by['DisplayMatchSquad']['m_maxSize']['x'] = 12
+    _place(by['StaffAdvice'], 15, 0, 5, 10)
+    left = [_component(ctx, 'MatchPreviewTileDescription', 0, 0, 8, 5, cfg=(8, 4)),
+            _component(ctx, 'PreviousMeetingsTileDescription', 0, 5, 8, 5, cfg=(8, 4))]
+    right = [_component(ctx, 'LiveTableTileDescription', 0, 0, 8, 10, cfg=(4, 8))]
+    if not all(left + right): return None
+    for c in left + right: c['m_isOptional'] = 1
+    # the same settings FM's in-match and report layouts use: tiles may grow sideways, slices fill spare width
+    tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1; sl['m_contentModeX'] = 1
+    sl['m_left'] = left; sl['m_right'] = right
     ett = es.read_typetree()
     for n in TEAM_NEWS_ADDED:
         p, _ = _desc(ctx, n)
         if p not in ett['m_gridElementDescriptions']: ett['m_gridElementDescriptions'].append(p)
     o.save_typetree(tt); es.save_typetree(ett)
-    return '38 columns: opposition 8, team sheet 10, match preview + previous meetings 8, live table 6, staff advice 6'
+    return '20-column core (opposition 5, team sheet 10, staff advice 5) + slices: preview/head-to-head 8, live table 8'
 
 
 @patch(MATCH, 'Match day > Team News: the added tiles get this match')
@@ -136,16 +143,19 @@ def team_news_bindings(ctx):
 
 @patch(TILE_LAYOUTS, 'Match day > Team Talk: the player table across the screen')
 def team_talk_width(ctx):
-    """The team talk card is the speak-to list (8 columns, outside the grid) and the player table. ctrl27-ultrawide made the
-    table 12 columns; at 21:9 that still left the card in the middle 20 columns. The table takes 30, so the card spans the
-    screen and Body Language reads in full."""
+    """The team talk card is the speak-to list (outside the grid) and the player table. ctrl27-ultrawide made the table 12
+    columns; at 21:9 that still left the card in the middle of the screen. A fixed wider table would not fit 16:9, so the
+    table keeps 12 columns and may grow sideways into whatever the screen has (FM's growing layout mode, as on its in-match
+    screens), so Body Language reads in full at 21:9. If FM did not grow it, it stays at ctrl27-ultrawide's 12."""
     o = ctx.objs.get('TeamTalkCardGridComposition')
     if not o: print('SKIP: TeamTalkCardGridComposition not found'); return None
     tt = o.read_typetree(); g = [g for g in tt['m_gridComponents'] if g['m_elementID'] == 'TeamTalk']
     if len(g) != 1: print('SKIP: no single TeamTalk tile'); return None
-    g[0]['m_location']['width'] = COLS - 8; g[0]['m_maxSize']['x'] = 100
+    g[0]['m_location']['width'] = 12; g[0]['m_maxSize']['x'] = 100
+    tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1
     o.save_typetree(tt)
-    return f'table {COLS - 8} columns'
+    return 'table 12 columns, grows to the screen'
+
 
 
 # ---------------------------------------------------------------- half/full time: the score header
