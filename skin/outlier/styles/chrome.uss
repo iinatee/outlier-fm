@@ -230,8 +230,8 @@
     min-width: 0;
     overflow: hidden;
     justify-content: flex-start;
-    margin-left: 12px;
-    padding-left: 10px;
+    margin-left: 6px;
+    padding-left: 6px;
     border-left-width: 1px;
     border-left-color: var(--olr-border-strong);
 }
@@ -252,6 +252,33 @@
     max-width: none;
 }
 
+/* Root cause of the bookmarks stopping short of the bar's end (or being cut, on busy screens): the bookmarks area sits in an
+   unnamed SIVisible that hugs its content, so the area's flex-grow had nothing to grow into. The layout patch tags that slot
+   (patches.py all_bookmarks) and it now takes the bar's free width: the bookmarks start after the divider and FM's
+   bookmark menu button sits at the bar's right edge, as in ctrl27-ultrawide. */
+.olr-bookmarks-slot.olr-bookmarks-slot {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* Spacing: the section tabs are 6px + 6px apart (FM's secondary-navigation-padding-box). Each bookmark had 4px more from
+   FM's .bookmarks-button-container margin, and Messages and Transfer Activity had 4px more again from the empty unread-count
+   slot (#IndicatorVisible's margin is there even when the count is hidden). Measured on Nathan's 13 Dec screenshots: tab gaps
+   20-21 screen px, bookmark gaps 26-28, Messages and Transfer Activity 32-33. Both margins go; the count, when shown, keeps
+   its own 4px gap. */
+.bookmarks-button-container.bookmarks-button-container.bookmarks-button-container {
+    margin-right: 0;
+}
+
+.bookmarks-button #IndicatorVisible {
+    margin-left: 0;
+}
+
+.bookmarks-button .ui-concepts-notifications-indicator.ui-concepts-notifications-indicator {
+    margin-left: 4px;
+}
+
 /* FM sets the icon's size and display itself, so it is taken out of the layout and made invisible instead. */
 .bookmarks-button #BookmarkImage {
     display: none;
@@ -270,8 +297,8 @@
     border-width: 0;
     padding-top: 0;
     padding-bottom: 0;
-    padding-left: 6px;
-    padding-right: 6px;
+    padding-left: var(--padding-padding-6);
+    padding-right: var(--padding-padding-6);
 }
 
 .bookmarks-button .bookmark-label.bookmark-label.bookmark-label {

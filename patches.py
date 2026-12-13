@@ -76,7 +76,17 @@ def all_bookmarks(ctx):
             n += 1
     if not n: print('SKIP: BookmarksList not found in SecondaryNavigationBar'); return None
     o.save_typetree(tt)
-    return f'{n} list'
+    # The bookmarks area sits in an unnamed SIVisible (showbookmarks) that hugs its content, so the area could never take the
+    # bar's free width: on a wide screen the bookmarks stopped short with dead space after the menu button, and on a busy
+    # screen the last bookmark was cut. The class lets the stylesheet make that slot fill the bar (chrome.uss).
+    from engine import Tree
+    t = Tree(o); area = t.with_class('tile-mockups-navigation-hi-res-bookmarks-secondary-nav')
+    if len(area) != 1: print('SKIP: bookmarks area not found once in SecondaryNavigationBar'); return f'{n} list'
+    slot = t.refs[area[0]]['data']['m_Parent']['rid']
+    if t.sd(t.refs[slot])['data'].get('Binding', {}).get('m_direct', {}).get('Path', {}).get('m_path') != 'showbookmarks':
+        print('SKIP: bookmarks slot is not the showbookmarks SIVisible'); return f'{n} list'
+    t.add_class(slot, 'olr-bookmarks-slot'); t.save()
+    return f'{n} list, slot tagged'
 
 
 BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
@@ -776,6 +786,9 @@ def profile_body(ctx):
     _static_label(t, gb, dash[0], side, 1740001003, 'Tactical Effectiveness', 'olr-pf-title')
     te = t.clone(t, bans[0], side, 1740001005, classes=['olr-pf-te'])
     t.refs[te]['data']['m_TemplateAlias'] = TE_TEMPLATE[0]; t.sd(t.refs[te])['data']['name'] = 'OlrTacticalEffectiveness'
+    # The instance's properties record names its template too (templateId). Left as the bans block's id, the game drew Bans
+    # in this slot (seen in game 13 Dec), so both must be set.
+    t.sd(t.refs[te])['data']['templateId'] = TE_TEMPLATE[0]
     if not any(u['alias'] == TE_TEMPLATE[0] for u in t.tt['m_Usings']):
         t.tt['m_Usings'].append({'alias': TE_TEMPLATE[0], 'path': TE_TEMPLATE[1], 'asset': {'m_FileID': 0, 'm_PathID': 0}})
         t.tt['m_Usings'].sort(key=lambda u: u['alias'])
@@ -879,6 +892,7 @@ def profile_header_facts(ctx):
     c3 = card(1730000005, 'olr-hdr-card-report', 'OlrHeaderReport')
     t.refs[root[0]]['data']['m_Children'] = []
     for c in (c1, c2, c3): t.refs[root[0]]['data']['m_Children'].append({'rid': c})
+    t.add_class(root[0], 'olr-hdr-root')     # FM fixes the banner at 92px with 16px top padding: profile.uss gives the cards room
     # card 1: name block | nation and caps / value and contract | status flags and Actions
     move(name_blk, c1, 'olr-hdr-name')
     mid, _ = t.add_ve(c1, ['olr-hdr-player-facts'], '', 1730000011); t.refs[c1]['data']['m_Children'].append({'rid': mid})

@@ -4,16 +4,25 @@
    because FM's rules win over the skin's at equal specificity. */
 
 /* ---------------------------------------------------------------- header: three cards
-   FM's header is 92px tall and sits on the club's colour. Each card is a dark translucent panel with a thin outline, so
-   its text reads on any club colour. 4 fact lines x 17px + 2 x 6px padding + 2px outline = 82px, inside the 92. */
+   FM fixes the banner at 92px with 16px / 6px padding (70px for content), which clipped the cards' top and bottom lines in
+   game (13 Dec). Its parent row is 180px (the photo's height), so the banner gets 132px with 8px padding: 116px for the
+   cards, 8px card padding and four 20px fact lines (80px) inside that. Each card is a dark translucent panel with a thin
+   outline, so its text reads on any club colour. */
+.olr-hdr-root.olr-hdr-root.olr-hdr-root {
+  height: 132px;
+  min-height: 132px;
+  padding: 8px 12px 8px 12px;
+  align-items: stretch;
+}
+
 .olr-hdr-card.olr-hdr-card {
   flex-direction: row;
   align-items: center;
   align-self: stretch;
   flex-shrink: 1;
   min-width: 0;
-  margin: 4px 10px 4px 0;
-  padding: 6px 14px;
+  margin: 0 10px 0 0;
+  padding: 8px 14px;
   background-color: rgba(11, 16, 22, 0.62);
   border-width: 1px;
   border-color: rgba(157, 185, 218, 0.22);
@@ -85,7 +94,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  height: 17px;
+  height: 20px;
   min-width: 0;
 }
 
@@ -153,8 +162,8 @@
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  height: 34px;
-  margin-bottom: 8px;
+  height: 32px;
+  margin-bottom: 6px;
   padding: 0 10px;
   background-color: var(--olr-raised);
   border-width: 1px;
@@ -167,18 +176,24 @@
   align-items: center;
 }
 
+/* The grid wraps its four cards onto two lines, but Unity's layout gives a wrapping row only its first line's height: in
+   game (13 Dec) the radar below started under the first row of cards and its labels ran over the second. Measured on
+   Nathan's screenshot: chart top 310 half-scale px, as predicted from a one-line grid. So the grid's height is set to
+   its two lines (2 x (50 + 6)). */
 .olr-pf-grid {
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: space-between;
   flex-shrink: 0;
+  height: 112px;
+  min-height: 112px;
 }
 
 .olr-pf-card {
   width: 49%;
-  height: 54px;
-  margin-bottom: 8px;
-  padding: 7px 10px;
+  height: 50px;
+  margin-bottom: 6px;
+  padding: 6px 10px;
   justify-content: center;
   background-color: var(--olr-raised);
   border-width: 1px;
@@ -219,7 +234,7 @@
   flex-grow: 1;
   flex-shrink: 1;
   min-height: 180px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .olr-pf-side {
