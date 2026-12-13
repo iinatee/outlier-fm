@@ -214,3 +214,52 @@ def photosensitivity_warning(ctx):
     _label(t, dt, dr, mark, 1764000005, 'Football Manager 27 · data skin', ['olr-wordmark-sub'])
     t.save()
     return 'tagged, wordmark added'
+
+
+# Load Most Recent: the career card's lower half was empty once the crest watermark went (13 Dec 16:20). It gets two facts
+# about the save, from the same save summary FM shows on its Loading Game panel: manager and FM's one-line
+# dedication remark (time played is left out: FM binds it under a second name the remapper can't also map). The elements are FM's own (copied from LoadGameLoadingScreen) and read app.LastSaveSummary.
+RECENT_FACTS = (('Manager', 'savegamesummary.GameSummaryLastMatchManager'),
+                ('', 'savegamesummary.GameDedicationFactor'))
+
+
+def _arg_bytes(x):
+    """every visual-function argument byte list inside a record, joined (binding paths sit in those bytes)"""
+    if isinstance(x, dict): return b''.join(_arg_bytes(v) for v in x.values())
+    if isinstance(x, list):
+        if x and all(isinstance(v, int) and 0 <= v < 256 for v in x): return bytes(x)
+        return b''.join(_arg_bytes(v) for v in x)
+    return x if isinstance(x, (bytes, bytearray)) else b''
+
+
+@patch(INTRO, 'Main menu: career card shows manager and dedication')
+def main_menu_recent_facts(ctx):
+    t = ctx.tree('MainMenuLoadMostRecentTile_8x4')
+    if not t or t.with_class('olr-recent-facts'): print('SKIP: career card missing or already done'); return None
+    g = ctx.other(GLOBAL); dt, dr = _dash(g)
+    if dt is None or 'LoadGameLoadingScreen' not in g: print('SKIP: career card: sources missing'); return None
+    lg = Tree(g['LoadGameLoadingScreen'])
+    def by_path(path):
+        out = []
+        for rid, r in lg.refs.items():
+            d = (lg.sd(r) or {}).get('data', {})
+            if (r.get('data') or {}).get('m_FullTypeName') != 'SI.Bindable.SIText': continue
+            if path.encode() in _arg_bytes(lg.sd(r)): out.append(rid)
+        return out
+    src = {p: by_path(p) for _, p in RECENT_FACTS}
+    rm = [rid for rid, r in lg.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper']
+    box = t.named('save_container')
+    if any(len(v) != 1 for v in src.values()) or len(rm) != 1 or len(box) != 1:
+        print('SKIP: career card: parts not found', {k: len(v) for k, v in src.items()}, len(rm), len(box)); return None
+    w = t.clone(lg, rm[0], box[0], 1765000001, classes=['olr-recent-facts'])
+    t.sd(t.refs[w])['data']['Mappings'] = [{'m_serialisedType': 0, 'from': 'savegamesummary', 'to': {'m_path': 'app.LastSaveSummary'}, 'type': {'id': 0}}]
+    t.refs[w]['data']['m_Children'] = []
+    t.refs[box[0]]['data']['m_Children'].append({'rid': w})
+    for i, (lab, path) in enumerate(RECENT_FACTS):
+        u = 1765000101 + i * 20
+        cell = _ve(t, w, ['olr-recent-fact'], u)
+        if lab: _label(t, dt, dr, cell, u + 2, lab, ['olr-recent-label'])
+        v = t.clone(lg, src[path][0], cell, u + 4, classes=['olr-recent-value'] + (['olr-recent-remark'] if not lab else []))
+        t.refs[cell]['data']['m_Children'].append({'rid': v})
+    t.save()
+    return 'manager, remark'

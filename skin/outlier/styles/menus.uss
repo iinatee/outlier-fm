@@ -178,6 +178,11 @@
 }
 
 .start-screen-tile-manager-image.start-screen-tile-manager-image.start-screen-tile-manager-image {
+    width: 92px;
+    height: 104px;
+    top: auto;
+    bottom: 8px;
+    right: 8px;
     -unity-background-image-tint-color: var(--olr-accent);
     --unity-image-tint-color: var(--olr-accent);
     opacity: 0.35;
@@ -186,12 +191,25 @@
 /* descriptions: FM fixes them at 198 x 64 px (National Team) or 60% (Shuffle Draft) and cuts the end off; they take the
    free width now, one size down */
 .start-screen-tile-description.start-screen-tile-description.start-screen-tile-description {
-    width: 70%;
+    width: 74%;
     height: auto;
+    min-height: 0;
+    flex-shrink: 0;
+    font-size: 12px;
+    overflow: visible;
 }
 
 .start-screen-shuffle-draft-content.start-screen-shuffle-draft-content.start-screen-shuffle-draft-content {
-    width: 72%;
+    width: 76%;
+}
+
+/* Shuffle Draft mark: a small badge in the bottom-right corner, clear of the description (13 Dec 16:20 it sat under the text) */
+.start-screen-shuffle-draft-logo-inset.start-screen-shuffle-draft-logo-inset.start-screen-shuffle-draft-logo-inset {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    width: 64px;
+    height: 64px;
 }
 
 .startScreenTile .content-ellipsis-wrap.content-ellipsis-wrap.content-ellipsis-wrap {
@@ -270,4 +288,39 @@
 
 .startScreenTile .tile-title-color.tile-title-color.tile-title-color {
     color: var(--olr-accent);
+}
+
+/* Load Most Recent: manager and FM's dedication remark fill the card's lower half (menus.py main_menu_recent_facts) */
+.olr-recent-facts {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top-width: 1px;
+    border-top-color: var(--olr-border);
+}
+
+.olr-recent-fact {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.olr-recent-label {
+    width: 96px;
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--olr-accent);
+}
+
+.olr-recent-value.olr-recent-value.olr-recent-value {
+    margin: 0;
+    font-size: 15px;
+    color: var(--olr-text);
+    white-space: normal;
+    -unity-font-style: bold;
+}
+
+.olr-recent-remark.olr-recent-remark.olr-recent-remark {
+    font-size: 13px;
+    -unity-font-style: italic;
+    color: rgba(220, 228, 238, 0.75);
 }
