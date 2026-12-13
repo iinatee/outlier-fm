@@ -365,12 +365,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     padding-right: 5px;
 }
 
-/* Bookmarks as tiles (Nathan 13 Dec 22:13: "Do the same for bookmarks", the outlined tiles of the section tabs, all one
-   style). Same fill, outline and radius as the section tabs (.olr-nav-sub), and the same 24px height: the bookmark label is
-   centred in the bar (lifted 6.5px below), which puts a centred 24px tile exactly over the tabs' tiles (measured on
-   Nathan's 22:13 shot: tab tiles 88-123 screen px, bookmark text centred at 106). Padding 4px + 1px gaps: the list never
-   shrinks, and on the busiest screen (Training, 13 bookmarks) this costs about 26px of the 50px still free. FM's bookmark
-   menu button (the chevron at the bar's end) takes the same tile. */
+/* Bookmarks as tiles (Nathan 13 Dec 22:13): the section tabs' fill, outline and 24px height; the menu button too. */
 #BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button,
 #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
     height: 24px;
@@ -417,9 +412,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
    95 / 111, level with the tabs. The tabs hang from the top of the bar while the bookmarks are centred in it. The divider
    (on the area, not the list) stays put. */
 #BookmarksList {
-    translate: 0 -3.8px;   /* Tiles (13 Dec 22:36): the lift now lines the bookmark TILES up with the section-tab tiles, not the
-                              text. Measured on Nathan's 22:36 shots (profile, Data Hub, Loans, all identical): bookmark tile edges
-                              84.7 / 118.2 screen px, tab tiles 88.5 / 122.2, scale 1.40, so 2.7 USS px lower than the old 6.5. */
+    translate: 0 -3.8px;   /* tiles level with the tab tiles (measured 22:36; navgeo log 22:52 confirms) */
 }
 
 /* FM's "(+N)" count of bookmarks that didn't fit: they all fit now */
