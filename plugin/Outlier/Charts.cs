@@ -135,7 +135,7 @@ internal static class Charts
             if (!Seen.ContainsKey(__instance.Pointer)) return;
             HidePoints(__instance);
             if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
-            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) TintLabels(__instance);
+            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) Live[__instance.Pointer] = __instance;
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
@@ -167,22 +167,64 @@ internal static class Charts
         return TintLevel;
     }
 
-    private static void TintLabels(FMSpiderChart ch)
+    // FM colours the number through a style setter bound to the point's colour, after its labels are
+    // placed, so the tint runs from Update (every 0.5 s) on the analysis charts on screen, on the label's
+    // #Value text itself (an inline colour on the text beats the colour it inherits).
+    private static readonly Dictionary<IntPtr, FMSpiderChart> Live = new();
+    private static float _tintAt;
+    private static int _tintNotes;
+
+    public static void Tick(float now)
+    {
+        if (Live.Count == 0 || now < _tintAt) return;
+        _tintAt = now + 0.5f;
+        List<IntPtr> dead = null;
+        foreach (var kv in Live)
+        {
+            try
+            {
+                if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
+                int n = TintLabels(kv.Value);
+                if (n > 0 && _tintNotes++ < 8) Out.Line($"charts: tinted {n} label numbers in Outlier colours");
+            }
+            catch { (dead ??= new()).Add(kv.Key); }
+        }
+        if (dead != null) foreach (var k in dead) Live.Remove(k);
+    }
+
+    private static int TintLabels(FMSpiderChart ch)
     {
         var labels = ch.m_chartLabels;
         var series = ch.m_dataSeriesList;
         var dps = series != null && series.Count > 0 ? series[0]?.DataPoints : null;
-        if (labels == null || dps == null) return;
+        if (labels == null || dps == null) return 0;
         if (ValueTexts.Count > 4000) ValueTexts.Clear();
-        int n = Math.Min(labels.Count, dps.Count);
+        int n = Math.Min(labels.Count, dps.Count), changed = 0;
         for (int i = 0; i < n; i++)
         {
             var el = labels[i]?.m_element;
             if (el == null) continue;
             Color32 g;
             try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
-            TintTexts(el, Tint(g), 0);
+            var col = Tint(g);
+            var v = Named(el, "Value", 0);
+            if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
+            else TintTexts(el, col, 0);
         }
+        return changed;
+    }
+
+    private static VisualElement Named(VisualElement e, string name, int depth)
+    {
+        if (e == null || depth > 5) return null;
+        if (e.name == name) return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = Named(e.hierarchy[i], name, depth + 1);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     private static void TintTexts(VisualElement e, Color col, int depth)
@@ -289,6 +331,7 @@ internal static class Charts
         }
 
         Seen[key] = c;
+        if (c.Kind == Kind.Analysis) { if (Live.Count > 200) Live.Clear(); Live[key] = chart; }
         return c;
     }
 
