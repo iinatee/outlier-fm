@@ -60,6 +60,19 @@ internal static class League
         return null;
     }
 
+    private static readonly (int Bit, string Name)[] PosNames =
+    {
+        (1, "GK"), (16, "DC"), (4, "DR"), (8, "DL"), (32, "WBR"), (64, "WBL"), (128, "DM"), (1024, "MC"),
+        (256, "MR"), (512, "ML"), (8192, "AMC"), (2048, "AMR"), (4096, "AML"), (16384, "ST"),
+    };
+
+    // FM's short name for a single-position mask (BestSinglePositionMask), e.g. 128 -> "DM".
+    public static string PosName(int mask)
+    {
+        foreach (var (b, n) in PosNames) if ((mask & b) != 0) return n;
+        return "";
+    }
+
     public const string PositionField = "BestSinglePositionMask";
     public const string MinutesField = "Minutes";
     public const int MinMinutes = 300;

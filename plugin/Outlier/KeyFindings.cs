@@ -625,7 +625,7 @@ internal static class KeyFindings
             // Position pill
             var c0 = SquadCell(r, SquadCols[0].W, false, true);
             var pill = new VisualElement();
-            pill.style.width = 56; pill.style.height = 22;
+            pill.style.minWidth = 44; pill.style.height = 22; pill.style.paddingLeft = 6; pill.style.paddingRight = 6;
             pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
             pill.style.backgroundColor = Family(p.Template);
             Radius(pill, 4);
@@ -636,7 +636,7 @@ internal static class KeyFindings
             var c1 = SquadCell(r, 0, false, false);
             Clip(Lbl(c1, p.Name, 13.5f, Text, true));
             Lbl(SquadCell(r, SquadCols[2].W, true, false), Whole(p.Age), 13, Soft);
-            Lbl(SquadCell(r, SquadCols[3].W, true, false), Whole(p.Apps), 13, Text);
+            Lbl(SquadCell(r, SquadCols[3].W, true, false), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
             Lbl(SquadCell(r, SquadCols[4].W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
             float rt = p.Rating;
             Lbl(SquadCell(r, SquadCols[5].W, true, false), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
@@ -644,8 +644,16 @@ internal static class KeyFindings
 
             var c6 = SquadCell(r, SquadCols[6].W, false, false);
             c6.style.justifyContent = Justify.Center;
-            if (p.Score != null) Badge(c6, p.Score.Value.ToString(), trusted ? Band(p.Score.Value) : Hex(0x3E4C5E), trusted ? Deep : Text, 38, 22, 13);
+            if (p.Score != null && trusted) Badge(c6, p.Score.Value.ToString(), Band(p.Score.Value), Deep, 38, 22, 13);
             else Lbl(c6, "-", 13, Muted);
+            if (!trusted)
+            {
+                var lm = Lbl(SquadCell(r, SquadCols[7].W, false, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686));
+                Clip(lm);
+                SquadCell(r, SquadCols[8].W, false, false);
+                Clip(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
+                continue;
+            }
 
             var c7 = SquadCell(r, SquadCols[7].W, false, false);
             foreach (var (label, pct) in p.Top)
@@ -668,7 +676,7 @@ internal static class KeyFindings
             }
             Clip(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
         }
-        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, so the score is shown but not yet trusted. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
+        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
         note.style.marginTop = 10;
         note.style.whiteSpace = WhiteSpace.Normal;
     }
@@ -902,7 +910,7 @@ internal static class KeyFindings
             block.style.top = top;
             block.style.alignItems = al;
             canvas.Add(block);
-            if (namesOnly) { Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta; continue; }
+            if (namesOnly) { Lbl(block, Nice(s).Replace(" / 90", ""), nSize, Soft).style.unityTextAlign = ta; continue; }
             Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
             Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta;
             Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;

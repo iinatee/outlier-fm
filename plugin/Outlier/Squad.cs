@@ -12,7 +12,7 @@ internal static class Squad
 {
     public sealed class Player
     {
-        public string Name = "", Pos = "";
+        public string Name = "", Pos = "", AppsText = "", RatingFrom = "", AppsFrom = "";
         public float Age = float.NaN, Rating = float.NaN, Apps = float.NaN;
         public float[] Values;
         public League.Template Template;
@@ -25,7 +25,6 @@ internal static class Squad
     public static int Version;
 
     private const string Club = "game.GameCurrentManagerClubTeam";
-    private static readonly string[] Extra = { "Name", "Age", "AverageRating", "Appearances", "BestPositionShortString" };
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly List<Player> Reading = new();
     private static int _leagueSeen = -1, _issued, _answered;
@@ -99,9 +98,17 @@ internal static class Squad
             }
             Ask(src, "Name", tv => p.Name = Fm.Text(tv?.AsString() ?? ""));
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
-            Ask(src, "AverageRating", tv => p.Rating = (float)(Fm.Num(tv) ?? double.NaN));
-            Ask(src, "Appearances", tv => p.Apps = (float)(Fm.Num(tv) ?? double.NaN));
-            Ask(src, "BestPositionShortString", tv => p.Pos = Fm.Text(tv?.AsString() ?? ""));
+            // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33);
+            // they live on his season stats row. Several paths are asked; the first number wins.
+            foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
+                Ask(src, path, tv => { var x = Fm.Num(tv); if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Rating)) { p.Rating = (float)x.Value; p.RatingFrom = path; } });
+            foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })
+                Ask(src, path, tv =>
+                {
+                    var x = Fm.Num(tv);
+                    if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Apps)) { p.Apps = (float)x.Value; p.AppsFrom = path; }
+                    else if (p.AppsText == "" && tv != null) { try { var t = Fm.Text(tv.AsString() ?? ""); if (t.Length > 0 && t.Length < 12 && char.IsDigit(t[0])) { p.AppsText = t; p.AppsFrom = path; } } catch { } }
+                });
         }
     }
 
@@ -131,6 +138,7 @@ internal static class Squad
         {
             float pos = p.Values[nm];
             p.Template = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
+            p.Pos = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
             if (p.Template == null) continue;
             var sc = League.Score(p.Template, p.Values);
             p.Score = sc?.score;
@@ -154,6 +162,6 @@ internal static class Squad
         Reading.Clear();
         Version++;
         Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); scored {Players.Count(p => p.Score != null)}; " +
-                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} apps {p.Apps}")));
+                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} ({p.RatingFrom}) apps {p.Apps}/{p.AppsText} ({p.AppsFrom})")));
     }
 }

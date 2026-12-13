@@ -157,24 +157,26 @@ internal static class ClubSite
 
             var pc = Cell(r, 46, false);
             var pill = new VisualElement();
-            pill.style.width = 34; pill.style.height = 18;
+            pill.style.width = 38; pill.style.height = 18;
             pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
             pill.style.backgroundColor = Family(tpl);
             Radius(pill, 3);
             pc.Add(pill);
-            Lbl(pill, tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
+            string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
+            Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
 
             Clip(Lbl(Cell(r, 0, false), League.ShortForm(k.Name), 12.5f, Text, true));
             Lbl(Cell(r, 48, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
 
             var sc = Cell(r, 50, true);
             var score = tpl == null ? null : League.Score(tpl, k.Values);
-            if (score != null) { scored++; Badge(sc, score.Value.score.ToString(), trusted ? Band(score.Value.score) : Hex(0x3E4C5E), trusted ? Deep : Text, 32, 18, 11.5f); }
+            if (score != null && trusted) { scored++; Badge(sc, score.Value.score.ToString(), Band(score.Value.score), Deep, 32, 18, 11.5f); }
             else Lbl(sc, "-", 12, Muted);
 
             var so = Cell(r, 0, false, 1.1f);
             so.style.paddingLeft = 10;
-            if (tpl != null)
+            if (!trusted) Clip(Lbl(so, "Too few minutes", 11.5f, Hex(0x6B7686)));
+            else if (tpl != null)
             {
                 int best = -1, bp = -1;
                 for (int i = 0; i < nm; i++)
@@ -192,7 +194,7 @@ internal static class ClubSite
                 }
             }
         }
-        var note = Lbl(_body, $"Data score: weighted percentile for the player's best position, {League.MinMinutes}+ minutes (grey below).", 11, Muted);
+        var note = Lbl(_body, $"Data score: weighted percentile for the player's best position, {League.MinMinutes}+ minutes to be rated.", 11, Muted);
         note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
         if (_notes++ < 10) Out.Line($"clubsite: built {players.Count} players ({scored} scored), panel {_lastRect}");

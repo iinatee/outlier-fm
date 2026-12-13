@@ -277,19 +277,19 @@ internal static class PerfTable
         if (pz.Text != null)
         {
             var tb = pz.Text.worldBound;
-            x0 = tb.xMin; y0 = tb.yMax + 10; w = Mathf.Min(tb.width, tile.xMax - 16 - tb.xMin);
+            x0 = tb.xMin; y0 = tb.yMax + 4; w = Mathf.Min(tb.width, tile.xMax - 16 - tb.xMin);
         }
         else
         {
             x0 = chart.xMax + 24; y0 = chart.yMin + chart.height * 0.38f; w = tile.xMax - 20 - x0;
         }
-        float h = chart.yMax - y0;
+        float h = Mathf.Max(chart.yMax, tile.yMax - 14f) - y0;
         var r = new Rect(x0 - tile.xMin, y0 - tile.yMin, w, h);
         if (Mathf.Abs(r.x - pz.Last.x) < 1 && Mathf.Abs(r.y - pz.Last.y) < 1 && Mathf.Abs(r.width - pz.Last.width) < 1 && Mathf.Abs(r.height - pz.Last.height) < 1) return;
         pz.Last = r;
         var box = pz.Box;
-        const float labelW = 118f;
-        float R = Mathf.Min(h / 2f - 24f, (w - 2f * labelW - 24f) / 2f);
+        const float labelW = 92f;
+        float R = Mathf.Min(h / 2f - 20f, (w - 2f * labelW - 16f) / 2f);
         if (R < 42f)
         {
             box.style.display = DisplayStyle.None;
@@ -300,7 +300,7 @@ internal static class PerfTable
         box.style.display = DisplayStyle.Flex;
         box.Clear();
         pz.Keep.Clear();
-        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 11f, 0, pz.Keep);
+        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep);
         if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 
