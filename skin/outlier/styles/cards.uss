@@ -146,21 +146,32 @@
     justify-content: center;
 }
 
-/* Player hover card on one surface (patch hover_card_tag): the tiles inside the card lose their own box and outline, so
-   the card reads as one panel with sections, as Nathan's old hover card did; section titles take the accent colour. */
-.olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background,
-.olr-tip .layout-tile-interaction-button.layout-tile-interaction-button:hover {
-    background-color: rgba(0, 0, 0, 0);
+/* Player hover card: every section its own boxed panel (Nathan 13 Dec 23:23/23:57, sixth ask). This sheet used to
+   flatten them ("one surface"), which is why no fix showed. Tiles (Contract, Form, Season/Career Stats, Fitness) =
+   FM tile templates (.layout-tile-interaction-button-background + #Border_TIle .surfaces-card-tile-border); blocks
+   (attributes, Coach Report, Positional Ability, Happiness) = .layout-block-base-container. Inner frames stay flat. */
+.olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
+    background-color: rgba(29, 38, 50, 0.85);
+    border-radius: 6px;
 }
-
-.olr-tip .surfaces-card-tile-border.surfaces-card-tile-border {
-    border-width: 0;
+.olr-tip .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
+    background-color: rgba(37, 48, 62, 0.9);
 }
-
-/* The card's blocks (attributes, Coach Report (.block-border-only on a sink surface), Positional Ability, Happiness) kept FM's block surface and 1px outline
-   (.layout-block-base-container, and the attributes block's own frame class) while the tiles beside them were flat
-   (seen 13 Dec), so they go flat too. */
-.olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container,
+.olr-tip .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+}
+.olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container {
+    background-color: rgba(29, 38, 50, 0.85);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+    padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
 .olr-tip .block-border-only.block-border-only.block-border-only,
 .olr-tip .frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact {
     background-color: rgba(0, 0, 0, 0);
