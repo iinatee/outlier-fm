@@ -254,6 +254,7 @@ internal static class Expand
         if (now >= _hookAt)
         {
             _hookAt = now + 1f;
+            MarkTabs();
             int n = _switch.hierarchy.childCount;
             for (int i = 0; i < n; i++)
             {
@@ -396,6 +397,10 @@ internal static class Expand
     private static void Open(VisualElement grid, VisualElement tile, VisualElement card)
     {
         if (_card != null && card != null && _card.Pointer != card.Pointer) Close("another card");
+        // Previous / Next: the view is already up; only its contents change (Nathan 22:36: "Navigating
+        // between tiles should be smooth"), so no fade of the whole view and no new card set-up.
+        bool switching = _tile != null && _root != null && _root.style.display.value == DisplayStyle.Flex
+            && (card == null || (_card != null && _card.Pointer == card.Pointer));
         _grid = grid;
         _tile = tile;
         _sig = null;
@@ -409,7 +414,7 @@ internal static class Expand
             Fade.Cancel(card);
             card.style.opacity = 0f;
             parent = Layer(card) ?? _host;
-            PassThrough(card);
+            if (!switching) PassThrough(card);
         }
         ListenAtRoot(_switch);
         if (_root.hierarchy.parent == null || _root.hierarchy.parent.Pointer != parent.Pointer)
@@ -418,7 +423,7 @@ internal static class Expand
             parent.hierarchy.Add(_root);
         }
         _root.style.display = DisplayStyle.Flex;
-        Fade.In(_root, 0.16f);
+        if (!switching) { Fade.In(_root, 0.16f); _fadedTile = tile.Pointer; }
         Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
     }
 
@@ -547,7 +552,30 @@ internal static class Expand
                     sib.pickingMode = PickingMode.Ignore;
                 }
             }
-            Note($"expand: {Picking.Count} full-screen card layer element(s) let clicks through to the tabs");
+            // 0.7.10 in game: tab clicks still landed on an element inside the card's layer (the root
+            // listener switched the page, but FM's tabs showed no hover or hand cursor). The card is
+            // invisible while our view is up, so nothing in its layer needs the pointer: all of it ignores
+            // the pointer (our own view excepted) until the view closes.
+            int before = Picking.Count;
+            var stack = new Stack<VisualElement>();
+            // Only the card's own full-screen layer (never the wider popup container, which may hold FM's
+            // other bars).
+            VisualElement own = null;
+            for (var a = card; a != null && a.Pointer != top.Pointer; a = a.hierarchy.parent)
+            {
+                if (IsAncestor(a, _switch)) break;
+                var wb = a.worldBound;
+                if (wb.width >= tb.width * 0.9f && wb.height >= tb.height * 0.9f) { own = a; break; }
+            }
+            stack.Push(own ?? card);
+            while (stack.Count > 0 && Picking.Count < 6000)
+            {
+                var e = stack.Pop();
+                if (e == null || (_root != null && e.Pointer == _root.Pointer)) continue;
+                if (e.pickingMode == PickingMode.Position) { Picking.Add((e, PickingMode.Position)); e.pickingMode = PickingMode.Ignore; }
+                for (int i = 0; i < e.hierarchy.childCount; i++) stack.Push(e.hierarchy[i]);
+            }
+            Note($"expand: {before} full-screen card layer element(s) + {Picking.Count - before} inside it let clicks through to the tabs");
         }
         catch (Exception e) { Note("expand: pass-through: " + e.Message); }
     }
@@ -638,19 +666,60 @@ internal static class Expand
         Note($"expand: tab {idx} pressed through FM's card layer (target #{target?.name}): closing the tile, then switching");
     }
 
+    // Nathan 22:36: "Page switches need the hover cursor". FM's Data Hub tab names get FM's hand cursor
+    // (its .HasSIClickable class) on the name and on its small button wrapper, once per header.
+    private static IntPtr _tabsMarked;
+
+    private static VisualElement Header()
+    {
+        int up = 0;
+        for (var a = _switch?.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
+        {
+            VisualElement h = null;
+            try { h = a.Q("ReportHeader", (string)null); } catch { }
+            if (h != null) return h;
+        }
+        return null;
+    }
+
+    private static void MarkTabs()
+    {
+        try
+        {
+            var header = Header();
+            if (header == null || header.Pointer == _tabsMarked) return;
+            int n = 0;
+            foreach (var el in Walk(header))
+            {
+                var te = el.TryCast<TextElement>();
+                if (te == null) continue;
+                string t = Clean(Fm.Text(te.text ?? ""));
+                if (t.Length == 0 || !TabNames.ContainsKey(t)) continue;
+                var tr = el.worldBound;
+                if (float.IsNaN(tr.width) || tr.width < 1) return;   // not laid out yet: next second
+                el.AddToClassList("HasSIClickable");
+                int up = 0;
+                for (var a = el.hierarchy.parent; a != null && up < 3; a = a.hierarchy.parent, up++)
+                {
+                    var r = a.worldBound;
+                    if (float.IsNaN(r.width) || r.width > tr.width + 90f || r.height > tr.height + 40f) break;
+                    a.AddToClassList("HasSIClickable");
+                }
+                n++;
+            }
+            if (n == 0) return;
+            _tabsMarked = header.Pointer;
+            Note($"expand: hand cursor on {n} Data Hub tab names");
+        }
+        catch (Exception e) { Note("expand: tab cursor: " + e.Message); }
+    }
+
     // The Data Hub tab whose name is under the pointer (the header above the tab switch), or -1.
     private static int TabAt(Vector2 pos)
     {
         var sb = _switch.worldBound;
         if (pos.y >= sb.yMin) return -1;
-        VisualElement header = null;
-        int up = 0;
-        for (var a = _switch.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
-        {
-            VisualElement h = null;
-            try { h = a.Q("ReportHeader", (string)null); } catch { }
-            if (h != null) { header = h; break; }
-        }
+        var header = Header();
         if (header == null) return -1;
         foreach (var el in Walk(header))
         {
@@ -980,11 +1049,20 @@ internal static class Expand
         TipWho = _grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "Value" : null;
         if (m.Scatter != null) BuildScatter(m);
         else BuildSpider(m);
-        Fade.In(_body, 0.12f);   // Previous / Next: the new tile fades in like the rest
+        // Previous / Next: the new tile's contents ease in from a dimmed start (no blank frame); a rebuild
+        // of the same tile (names arriving a moment later) changes in place without fading again.
+        if (_tile != null && _fadedTile != _tile.Pointer)
+        {
+            _fadedTile = _tile.Pointer;
+            Fade.Cancel(_body);
+            _body.style.opacity = new StyleFloat(StyleKeyword.Null);
+            Fade.In(_body, 0.2f, 0.3f);
+        }
         Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
     }
 
     private static string _lastComp = "";
+    private static IntPtr _fadedTile;
 
     // FM writes the competition line as "Eredivisie, This Season" on some tiles and leaves it off others.
     // One form everywhere: "Eredivisie · This Season".

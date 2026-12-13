@@ -46,10 +46,20 @@ internal static class ScatterPop
             _tip = tip;
             _chart = c;
             _since = Time.realtimeSinceStartup;
+            if (_notes++ < 12) Out.Line("pop: scatter point pop-up shown");
             Tick(_since);
             return;
         }
+        // Not under a scatter chart: log where a few tooltips live, in case FM's scatter pop-ups sit elsewhere.
+        if (_misses++ < 6)
+        {
+            var chain = new List<string>();
+            int up = 0;
+            for (var a = from; a != null && up < 7; a = a.hierarchy.parent, up++) chain.Add($"#{a.name} {a.GetType().Name}");
+            Out.Line("pop: tooltip not on a scatter chart: " + string.Join(" < ", chain));
+        }
     }
+    private static int _misses;
 
     public static void Tick(float now)
     {

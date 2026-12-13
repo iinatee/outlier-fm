@@ -21,7 +21,7 @@ namespace Outlier;
 // element alone, if anything else changes the opacity while it runs.
 internal static class Fade
 {
-    private sealed class Run { public VisualElement El; public float Start, Dur; public float Last; }
+    private sealed class Run { public VisualElement El; public float Start, Dur; public float Last, From; }
 
     private static readonly List<Run> Runs = new();
     private const int MaxRuns = 16;
@@ -86,15 +86,16 @@ internal static class Fade
     }
 
     // Start a fade-in. False when the element is unsuitable or already has an opacity of its own.
-    public static bool In(VisualElement el, float dur)
+    public static bool In(VisualElement el, float dur, float from = 0f)
     {
         if (el == null) return false;
         if (el.style.opacity.keyword != StyleKeyword.Null) return false;
         if (el.name != null && (el.name == "olr-tip" || el.name.StartsWith("olr-fin-marker"))) return false;
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         if (Runs.Count >= MaxRuns) return false;
-        el.style.opacity = 0f;
-        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = dur, Last = 0f });
+        from = Mathf.Clamp01(from);
+        el.style.opacity = from;
+        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = dur, Last = from, From = from });
         return true;
     }
 
@@ -121,7 +122,7 @@ internal static class Fade
                     Runs.RemoveAt(i);
                     continue;
                 }
-                float e = 1f - (1f - t) * (1f - t) * (1f - t);   // ease out
+                float e = r.From + (1f - r.From) * (1f - (1f - t) * (1f - t) * (1f - t));   // ease out
                 r.El.style.opacity = e;
                 r.Last = e;
             }
