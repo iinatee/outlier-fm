@@ -705,13 +705,9 @@ def attribute_colours(ctx):
             if isinstance(bf, dict) and bf['m_target']['m_guid'] != staff_fn['m_target']['m_guid'] \
                     and bytes(bf['m_inputs']['m_variable']['m_argumentBytes']).endswith(b'\x01\x08minValue'):
                 fn = _copy.deepcopy(staff_fn)
-                if name == 'AttributeBadge':
-                    # the player badge's lookup reads the shown number (propertyValue), as FM's own manager-creation badge
-                    # does: minValue is the unrounded value, so a 9 stored as 9.3 was looked up as above 9 and took the 10-11
-                    # colour
-                    from engine import retarget
-                    a = fn['m_inputs']['m_variable']
-                    a['m_argumentBytes'] = list(retarget(bytes(a['m_argumentBytes']), 'propertyValue'))
+                # Note: the lookup compares FM's unrounded value (minValue) with whole-number keys, so a value a fraction above a
+                # band's top (9.2, shown as 9) takes the next band's colour. Pointing it at propertyValue instead (13 Dec) left
+                # every player number uncoloured: in the player badge propertyValue is not a number. Rounding needs code.
                 r['data']['BindFunction'] = fn; n += 1
         if n: o.save_typetree(tt); done.append(f'{name} {n}')
     return ', '.join(done) or None
