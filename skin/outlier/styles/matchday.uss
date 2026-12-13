@@ -33,6 +33,8 @@
     border-color: var(--olr-border);
     border-radius: 4px;
     background-color: var(--olr-base);
+    /* Nathan 13 Dec 14:55: nothing touches a border */
+    padding: 8px 12px;
 }
 
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #frame {
