@@ -15,12 +15,15 @@ arr = deep + (lift-deep)*g[..., None]
 arr += np.random.default_rng(1).uniform(-0.35, 0.35, arr.shape[:2])[..., None]   # light dither against banding
 img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGB')
 d = ImageDraw.Draw(img, 'RGBA')
-# grid
+# grid: across the whole screen (13 Dec: a framed plot read as a box behind the loading panel), brightest round the plot
+gx0, gx1 = 0, W*S
+cols, rows = 24, 10
+for i in range(cols + 1):
+    x = gx0 + (gx1-gx0)*i/cols; a = 10 + int(14 * max(0.0, 1 - abs(x/(W*S) - 0.75)/0.45))
+    d.line([x, 0, x, H*S], fill=(227, 232, 238, a), width=S)
+for i in range(rows + 1):
+    y = H*S*i/rows; d.line([0, y, W*S, y], fill=(227, 232, 238, 12), width=S)
 x0, x1, y0, y1 = int(W*S*0.52), int(W*S*0.97), int(H*S*0.12), int(H*S*0.88)
-for i in range(11):
-    x = x0 + (x1-x0)*i/10; d.line([x, y0, x, y1], fill=(227, 232, 238, 16 if i % 5 else 30), width=S)
-for i in range(9):
-    y = y0 + (y1-y0)*i/8; d.line([x0, y, x1, y], fill=(227, 232, 238, 16 if i % 4 else 30), width=S)
 # medians (dashed)
 mx, my = x0 + (x1-x0)*0.46, y0 + (y1-y0)*0.55
 for k in range(0, y1-y0, 28*S): d.line([mx, y0+k, mx, y0+k+14*S], fill=(157, 185, 218, 55), width=S)
