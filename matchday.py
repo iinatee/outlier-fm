@@ -307,5 +307,9 @@ def match_preview_plain(ctx):
     if plain != 'tile-figma-base-template' or el.get('m_TemplateAlias') != 'tile-wide-8x4':
         print('SKIP: match preview templates not as expected', plain, el.get('m_TemplateAlias')); return None
     el['m_TemplateAlias'] = plain; t.sd(t.refs[fx[0]])['data']['templateId'] = plain
+    # FM's .hide-tile-title hides .tile-title-color, which the fixture card's title doesn't carry but the plain tile's does:
+    # kept, the title went missing (seen 13 Dec 14:10)
+    cl = el.get('m_Classes') or []
+    if 'hide-tile-title' in cl: cl.remove('hide-tile-title')
     t.save()
-    return 'fixture state on tile-figma-base-template'
+    return 'fixture state on tile-figma-base-template, title shown'
