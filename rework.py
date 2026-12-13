@@ -193,24 +193,32 @@ def competitions_theme(ctx):
 
 
 # ---------------------------------------------------------------- Fixture Schedule
-@patch(TILE_LAYOUTS, 'Fixture Schedule: match card shares the width')
+@patch(TILE_LAYOUTS, 'Fixture Schedule: narrower list, match card, and a full match report with stats')
 def fixture_schedule_layout(ctx):
-    """Portal > Fixture Schedule. FM's list may grow to any width but the match card stops at 10 columns, so at 3,440 the
-    list took nearly all the spare width and its columns sat far apart (seen 13 Dec 21:00). The list is 12 columns and
-    the card 8, both free to grow, so the card (team news, scorers, ratings) takes its share."""
+    """Portal > Calendar > Fixtures. Nathan 23:21: "Improve the detail of the match report on the side of the fixture
+    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on his
+    screenshot: this grid fits 27 columns (pitch ~125 screen px); FM's list grew to ~17 with Opposition and Competition
+    stretched far apart. Now: list 12 (fixed), match card 6 (grows into any spare column), and a right column of 8 with
+    FM's large Match Report tile (score, scorers, and match stats: shots, on target, xG, corners... as bars) over the
+    head-to-head. 12 + 6 + 8 = 26."""
+    from matchday import _desc
     o = ctx.objs.get('CalendarToolFixturesGridComposition-Large')
     if not o: print('SKIP: no CalendarToolFixturesGridComposition-Large'); return None
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
-    plan = {'CalendarFixtures': (0, 0, 12, 9, 100), 'FixtureTeamBody': (12, 0, 8, 7, 100),
-            'PreviousMeetings': (12, 7, 5, 2, 100), 'MatchReport': (17, 7, 3, 2, 6)}
+    plan = {'CalendarFixtures': (0, 0, 12, 9, 12), 'FixtureTeamBody': (12, 0, 6, 9, 100),
+            'MatchReport': (18, 0, 8, 5, 8), 'PreviousMeetings': (18, 5, 8, 4, 8)}
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        c['m_minSize'] = {'x': min(c['m_minSize']['x'], w), 'y': min(c['m_minSize']['y'], h)}
-        c['m_maxSize']['x'] = mx
+        c['m_minSize'] = {'x': w, 'y': h}; c['m_maxSize'] = {'x': mx, 'y': h}
+    for k, desc in (('MatchReport', 'MatchReportTileDescription'), ('PreviousMeetings', 'PreviousMeetingsTileDescription')):
+        _, d = _desc(ctx, desc)
+        big = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if (c['Size']['x'], c['Size']['y']) == (8, 4)]
+        if not big: print('SKIP: no 8x4 template for', desc); return None
+        g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
     o.save_typetree(tt)
-    return 'list 12, card 8'
+    return 'list 12, card 6 (grows), match report 8x5 + previous meetings 8x4'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
@@ -745,3 +753,28 @@ def loans_panels(ctx):
     return f'{n} changes'
 
 
+
+
+# ---------------------------------------------------------------- Finances: breakdown table columns
+# (column, width, min width, grow) in layout px. Nathan 23:22 ("Fix these columns", "The headers"): FM's widths (item 250,
+# total 142, % 85, last month ~85 = ~560 px) don't fit the ~415 px the table has beside its pie, so FM squeezed the columns,
+# cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from his shot (1.525 x):
+# header "Total Percentage" ~112 px, "Match Day Income" ~131, "£424,257" ~62, arrow + "-91.6%" ~64. Sum 412.
+FIN_BREAKDOWN_COLS = {'item': (132, 120, 1.0), 'total': (92, 88, -1.0), 'totalpercentage': (112, 112, -1.0),
+                      'lastmonth': (76, 72, -1.0)}
+
+
+@patch(TABLE_VIEWS, 'Finances: breakdown table columns sized to fit beside the pie (whole headers, nothing clipped)')
+def finance_breakdown_columns(ctx):
+    """Finances overview income and expenditure breakdown tables (FinancesOverviewBreakdownTableViewSettings): every
+    column at a width its header and values fit (see FIN_BREAKDOWN_COLS); the item column takes any spare width."""
+    o = ctx.objs.get('FinancesOverviewBreakdownTableViewSettings')
+    if not o: print('SKIP: finance breakdown view not found'); return None
+    tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']
+    if sorted(c['m_columnID'] for c in cols) != sorted(FIN_BREAKDOWN_COLS):
+        print('SKIP: finance breakdown view is not the column set this was written for'); return None
+    for c in cols:
+        w, mn, g = FIN_BREAKDOWN_COLS[c['m_columnID']]; m = c['m_columnMetadata']
+        m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn); m['m_growWeight'] = float(g)
+    o.save_typetree(tt)
+    return f'{len(cols)} columns, {sum(w for w, _, _ in FIN_BREAKDOWN_COLS.values())} px'

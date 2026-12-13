@@ -641,3 +641,28 @@
     flex-shrink: 0;
     margin-top: 10px;
 }
+
+/* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (not the headers) 8px left, so each value
+   sat right of its header. Values start where their header starts; the box keeps 6px sides so the four columns fit. */
+.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    padding: 6px 6px;
+}
+
+.olr-fin-table .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular {
+    padding-left: 0;
+}
+
+/* Player profile main panel (Nathan 23:24 "bugged effectiveness"): the state column took the spare width (~580 px) and
+   pushed the side column (Tactical Effectiveness, bans) ~110 px past the tile's right edge. The state column is held to
+   430 px (two cards across and the radar fit), the side column to 450 px and clips anything wider. */
+.olr-pf-state.olr-pf-state.olr-pf-state {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 430px;
+}
+
+.olr-pf-side.olr-pf-side.olr-pf-side {
+    min-width: 450px;
+    max-width: 450px;
+    overflow: hidden;
+}
