@@ -452,8 +452,9 @@ internal static class Hover
     internal static Tip.Info PctTip(string label, float? value, int? p, string peers)
     {
         var info = new Tip.Info { Title = label, Accent = p == null ? Hex(0x3E4C5E) : Band(p.Value) };
-        if (value.HasValue) info.Row("Value", float.IsNaN(value.Value) || float.IsInfinity(value.Value) ? "-" : Num(value.Value));
-        info.Row("Percentile", p == null ? "-" : Tip.Ord(p.Value));
+        var col = p == null ? Text : Band(p.Value);
+        if (value.HasValue) info.Row("Value", float.IsNaN(value.Value) || float.IsInfinity(value.Value) ? "-" : Num(value.Value), col);
+        info.Row("Percentile", p == null ? "-" : Tip.Ord(p.Value) + " percentile", col);
         if (!string.IsNullOrEmpty(peers)) info.Note = "Against " + peers;
         return info;
     }

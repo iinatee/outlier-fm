@@ -457,6 +457,7 @@ internal static class Expand
 
     private static void Close(string why)
     {
+        TipWho = null;
         if (_card != null)
         {
             try { if (_card.panel != null) _card.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
@@ -700,24 +701,70 @@ internal static class Expand
         // Top bar: Back, Previous, Next (top left, Nathan's green boxes), then what this is.
         var tiles = Tiles(_grid);
         int idx = tiles.FindIndex(t => t.Pointer == _tile.Pointer);
-        NavButton(_bar, "←  All tiles", true, () => _closeAsked = true);
-        var prev = NavButton(_bar, "‹  Previous", idx > 0, () => Go(-1));
+        // Nathan 21:06: the competition and FM's verdict sit in the middle of the bar (over the chart), the
+        // same on every tile. Left and right halves grow equally, so the middle group is truly centred.
+        var lh = Row(_bar);
+        lh.style.alignItems = Align.Center;
+        lh.style.flexGrow = 1; lh.style.flexBasis = 0;
+        NavButton(lh, "←  All tiles", true, () => _closeAsked = true);
+        var prev = NavButton(lh, "‹  Previous", idx > 0, () => Go(-1));
         prev.style.marginLeft = 10;
-        NavButton(_bar, "Next  ›", idx >= 0 && idx < tiles.Count - 1, () => Go(1)).style.marginLeft = 6;
+        NavButton(lh, "Next  ›", idx >= 0 && idx < tiles.Count - 1, () => Go(1)).style.marginLeft = 6;
         var acc = new VisualElement();
         acc.style.width = 3; acc.style.height = 14; acc.style.marginLeft = 22; acc.style.marginRight = 10;
         acc.style.backgroundColor = Hex(0x9DB9DA);
-        _bar.Add(acc);
-        var cap = Lbl(_bar, m.Caption.ToUpperInvariant(), 14, Text, true);
+        lh.Add(acc);
+        var cap = Lbl(lh, m.Caption.ToUpperInvariant(), 14, Text, true);
         cap.style.letterSpacing = 1.2f;
-        if (idx >= 0) Lbl(_bar, $"   {idx + 1} of {tiles.Count}", 13, Muted);
-        var spacer = new VisualElement(); spacer.style.flexGrow = 1; _bar.Add(spacer);
-        if (m.Comp != "") Lbl(_bar, m.Comp.Replace(", ", " · "), 13, Soft).style.marginRight = 14;
-        if (m.Chip != "") Verdict(_bar, m.Chip);
+        if (idx >= 0) Lbl(lh, $"   {idx + 1} of {tiles.Count}", 13, Muted);
+        var centre = Row(_bar);
+        centre.style.alignItems = Align.Center;
+        centre.style.flexShrink = 0;
+        string comp = CompText(m.Comp);
+        if (comp == "") comp = CompText(GridComp());
+        if (comp != "") _lastComp = comp; else comp = _lastComp;
+        if (comp != "")
+        {
+            var cl = Lbl(centre, comp, 14, Text, true);
+            cl.style.marginRight = 14;
+            cl.style.letterSpacing = 0.4f;
+        }
+        if (m.Chip != "") Verdict(centre, m.Chip);
+        var rh = new VisualElement(); rh.style.flexGrow = 1; rh.style.flexBasis = 0; _bar.Add(rh);
 
+        TipWho = _grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "Value" : null;
         if (m.Scatter != null) BuildScatter(m);
         else BuildSpider(m);
         Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
+    }
+
+    private static string _lastComp = "";
+
+    // FM writes the competition line as "Eredivisie, This Season" on some tiles and leaves it off others.
+    // One form everywhere: "Eredivisie · This Season".
+    private static string CompText(string raw)
+    {
+        raw = Clean(raw ?? "");
+        if (raw == "") return "";
+        var parts = raw.Split(new[] { ", ", " · ", " - ", " | " }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x != "");
+        return string.Join("  ·  ", parts);
+    }
+
+    // The competition line from any tile on the grid (spider tiles carry none of their own).
+    private static string GridComp()
+    {
+        if (_grid == null) return "";
+        try
+        {
+            foreach (var t in Walk(_grid))
+            {
+                if (t.name != "Title") continue;
+                string txt = TextOf(t);
+                if (!string.IsNullOrWhiteSpace(txt) && Displayed(t, _grid)) return txt;
+            }
+        }
+        catch (Exception e) { Note("expand: comp: " + e.Message); }
+        return "";
     }
 
     private static void Go(int step)
@@ -754,7 +801,7 @@ internal static class Expand
         var chip = Row(parent);
         chip.style.alignItems = Align.Center;
         chip.style.flexShrink = 0;
-        chip.style.paddingLeft = 10; chip.style.paddingRight = 12; chip.style.height = 28;
+        chip.style.paddingLeft = 12; chip.style.paddingRight = 14; chip.style.height = 30;
         chip.style.backgroundColor = new Color(dot.r, dot.g, dot.b, 0.14f);
         Border(chip, 1, new Color(dot.r, dot.g, dot.b, 0.55f));
         Radius(chip, 4);
@@ -763,7 +810,7 @@ internal static class Expand
         d.style.backgroundColor = dot;
         Radius(d, 4);
         chip.Add(d);
-        Lbl(chip, text, 13, Text);
+        Lbl(chip, text, 14, Text, true);
     }
 
     private static VisualElement Box(VisualElement parent, string caption, float width)
@@ -812,8 +859,8 @@ internal static class Expand
         {
             var t = Table(left, 14);
             THead(t, ("OURS", 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
-            TRow(t, false, (Short(sc.YLabel), 0, false, Soft), (Num(own.V.y), 70, true, Text), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
-            TRow(t, false, (Short(sc.XLabel), 0, false, Soft), (Num(own.V.x), 70, true, Text), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
+            TRow(t, false, (Short(sc.YLabel), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
+            TRow(t, false, (Short(sc.XLabel), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; left.Add(spacer);
         var how = Para(left, "Each dot is a " + (_grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
@@ -847,8 +894,16 @@ internal static class Expand
         var sl = Lbl(sortRow, "SORT BY", 10.5f, Muted);
         sl.style.letterSpacing = 1f;
         sl.style.marginRight = 2;
-        ChipButton(sortRow, "Y  " + Short(sc.YLabel), !_sortByX, () => { _sortByX = false; _sig = null; _readAt = 0; }, Keep);
-        ChipButton(sortRow, "X  " + Short(sc.XLabel), _sortByX, () => { _sortByX = true; _sig = null; _readAt = 0; }, Keep);
+        sortRow.style.flexWrap = Wrap.Wrap;
+        foreach (var sb2 in new[]
+        {
+            ChipButton(sortRow, "Y  " + Short(sc.YLabel), !_sortByX, () => { _sortByX = false; _sig = null; _readAt = 0; }, Keep),
+            ChipButton(sortRow, "X  " + Short(sc.XLabel), _sortByX, () => { _sortByX = true; _sig = null; _readAt = 0; }, Keep),
+        })
+        {
+            sb2.style.flexShrink = 0;   // long measure names stay inside their chip (they wrap to a second line instead)
+            sb2.style.marginTop = 3; sb2.style.marginBottom = 3;
+        }
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1;
         sv.style.marginTop = 10;
@@ -856,6 +911,7 @@ internal static class Expand
         right.Add(sv);
         var t2 = Table(sv.contentContainer, 0);
         THead(t2, ("#", 34, true), ("NAME", 0, false), ("Y", 74, true), ("X", 74, true));
+        int n = sc.Pts.Count;
         var order = _sortByX ? sc.Pts.OrderBy(p => p.RankX) : sc.Pts.OrderBy(p => p.RankY);
         foreach (var p in order)
         {
@@ -863,10 +919,13 @@ internal static class Expand
             Cell(r, (_sortByX ? p.RankX : p.RankY).ToString(), 34, true, Muted);
             var nc = CellBox(r, 0, false);
             Fill(NameLink(nc, p.Raw, p.Name == "" ? "-" : p.Name, 13, p.Own ? Pop : Text, p.Own));
-            Cell(r, Num(p.V.y), 74, true, !_sortByX ? Text : Soft, !_sortByX);
-            Cell(r, Num(p.V.x), 74, true, _sortByX ? Text : Soft, _sortByX);
+            // Values in their band colour (by place in the league on that axis); the sorted column bold.
+            Cell(r, Num(p.V.y), 74, true, Dim(RankColour(p.RankY, n), !_sortByX), !_sortByX);
+            Cell(r, Num(p.V.x), 74, true, Dim(RankColour(p.RankX, n), _sortByX), _sortByX);
         }
     }
+
+    private static Color Dim(Color c, bool full) => full ? c : new Color(c.r, c.g, c.b, 0.72f);
 
     private static Color RankColour(int rank, int n)
     {
@@ -1045,7 +1104,8 @@ internal static class Expand
             if (pt.Name == "") continue;
             var c = At(pt.V.x, pt.V.y);
             float size = pt.Own ? 13.5f : 12f;
-            float w = Mathf.Min(220, pt.Name.Length * size * 0.56f + 6), h = size * 1.35f;
+            // Nathan 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
+            float w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10), h = size * 1.35f;
             Rect? spot = null;
             foreach (var cand in new[]
             {
@@ -1062,6 +1122,8 @@ internal static class Expand
             if (spot == null) continue;
             taken.Add(spot.Value);
             var l = Abs(canvas, pt.Name, size, pt.Own ? Pop : Soft, spot.Value.x, spot.Value.y, spot.Value.width);
+            l.style.overflow = Overflow.Visible;
+            l.style.textOverflow = TextOverflow.Clip;
             if (pt.Own) l.style.unityFontStyleAndWeight = FontStyle.Bold;
             l.style.unityTextAlign = spot.Value.x < c.x ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
             if (spot.Value.y > c.y + 4 || spot.Value.yMax < c.y - 4) l.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -1106,11 +1168,11 @@ internal static class Expand
         var strong = stats.OrderByDescending(s => s.T).Take(3).ToList();
         var weak = stats.OrderBy(s => s.T).Take(3).ToList();
         var t1 = Table(left, 14);
-        THead(t1, ("STRONGEST", 0, false), ("VALUE", 70, true), ("PLACE", 70, true));
-        foreach (var s in strong) TRow(t1, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Text), ($"{Mathf.RoundToInt(s.T * 100)}%", 70, true, Charts.Band(s.T)));
+        THead(t1, ("STRONGEST", 0, false), ("VALUE", 70, true), ("SCORE", 70, true));
+        foreach (var s in strong) TRow(t1, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Charts.Band(s.T)), ($"{Mathf.RoundToInt(s.T * 100)}", 70, true, Charts.Band(s.T)));
         var t2 = Table(left, 12);
-        THead(t2, ("WEAKEST", 0, false), ("VALUE", 70, true), ("PLACE", 70, true));
-        foreach (var s in weak) TRow(t2, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Text), ($"{Mathf.RoundToInt(s.T * 100)}%", 70, true, Charts.Band(s.T)));
+        THead(t2, ("WEAKEST", 0, false), ("VALUE", 70, true), ("SCORE", 70, true));
+        foreach (var s in weak) TRow(t2, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Charts.Band(s.T)), ($"{Mathf.RoundToInt(s.T * 100)}", 70, true, Charts.Band(s.T)));
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; left.Add(spacer);
         Para(left, "Slices run from the league's worst at the centre to its best at the edge, flipped where lower is better. The white arc is the league average. Hover a slice for its value.", 12, Muted).style.marginTop = 12;
 
@@ -1120,11 +1182,8 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        Lbl(legend, "Place in the league's range", 12, Soft).style.marginRight = 4;
-        Swatch(legend, Charts.BandGold, "Top 10%", false);
-        Swatch(legend, Charts.BandGreen, "65+", false);
-        Swatch(legend, Charts.BandBlue, "35+", false);
-        Swatch(legend, Charts.BandViolet, "Lower", false);
+        Lbl(legend, "Score (0 = league's worst, 100 = best)", 12, Soft).style.marginRight = 4;
+        foreach (var (c, w) in ScoreBands) Swatch(legend, c, w, false);
         _canvas = new VisualElement { name = "olr-expand-pizza" };
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 6;
@@ -1132,12 +1191,12 @@ internal static class Expand
 
         var right = Box(_body, "EVERY MEASURE", 560);
         var t = Table(right, 12);
-        THead(t, ("MEASURE", 0, false), ("VALUE", 72, true), ("AVG", 64, true), ("RANGE", 120, true), ("PLACE", 70, true));
+        THead(t, ("MEASURE", 0, false), ("VALUE", 72, true), ("AVG", 64, true), ("RANGE", 120, true), ("SCORE", 70, true));
         foreach (var s in stats)
         {
             var r = TRowEl(t, false);
             var nc = Cell(r, Nice(s), 0, false, Soft);
-            Cell(r, Num(s.Subj), 72, true, Text, true);
+            Cell(r, Num(s.Subj), 72, true, Charts.Band(s.T), true);
             Cell(r, Num(s.Comp), 64, true, Muted);
             Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 120, true, Muted);
             var pc = CellBox(r, 70, true);
@@ -1187,7 +1246,7 @@ internal static class Expand
     private static void TRow(VisualElement t, bool own, params (string Text, float W, bool Right, Color Col)[] cols)
     {
         var r = TRowEl(t, own);
-        foreach (var c in cols) Cell(r, c.Text, c.W, c.Right, c.Col, c.Col == Text);
+        for (int i = 0; i < cols.Length; i++) { var c = cols[i]; Cell(r, c.Text, c.W, c.Right, c.Col, c.Col == Text || i == 1); }
     }
 
     private static VisualElement TRowEl(VisualElement t, bool own)

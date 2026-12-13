@@ -582,7 +582,7 @@ internal static class Charts
         info.Row("Value", KeyFindings.Num(subj.HasValue ? (float)subj.Value : dp.StatValue));
         if (comp.HasValue) info.Row("League average", KeyFindings.Num((float)comp.Value));
         if (lo.HasValue && hi.HasValue) info.Row("League range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
-        info.Row("Place in range", $"{Mathf.RoundToInt(c.Len[best] * 100)}% \u00b7 {Tip.BandWord(c.Len[best])}");
+        info.Row("Score", $"{Mathf.RoundToInt(c.Len[best] * 100)} / 100");
         bool neg = dp.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
         if (neg) info.Note = "Lower is better: the slice is flipped.";
         return info;

@@ -23,7 +23,7 @@ internal static class KeyFindings
     private const string GridName = "ScalableBindableGridLayoutElement_KeyFindings";
     private const string RootName = "olr-keyfindings";
 
-    private static VisualElement _grid, _pending, _root, _content;
+    private static VisualElement _grid, _pending, _root, _content, _head;
     private static string _sig;
     private static bool _scatterLogged, _tilesDumped;
     private static int _stable;
@@ -156,6 +156,16 @@ internal static class KeyFindings
         s.position = Position.Absolute;
         s.backgroundColor = Deep;
         s.overflow = Overflow.Hidden;
+        // Nathan 21:14: the key (competition, colour bands) holds at the top while the findings scroll.
+        _head = Row(_root);
+        _head.style.flexShrink = 0;
+        _head.style.justifyContent = Justify.SpaceBetween;
+        _head.style.alignItems = Align.Center;
+        _head.style.height = 34;
+        _head.style.paddingLeft = 8; _head.style.paddingRight = 8;
+        _head.style.marginBottom = 8;
+        _head.style.backgroundColor = Base;
+        _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = Line;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1;
         sv.verticalScrollerVisibility = ScrollerVisibility.Hidden;
@@ -185,7 +195,7 @@ internal static class KeyFindings
         }
         catch { }
         Out.Line("keyfindings: unmounted (" + why + ")");
-        _grid = _root = _content = _switch = _host = null;
+        _grid = _root = _content = _switch = _host = _head = null;
         _sig = null;
     }
 
@@ -464,23 +474,16 @@ internal static class KeyFindings
     {
         Keep.Clear();
         _content.Clear();
+        _head.Clear();
 
         // Sized to fit the tab on one screen at Nathan's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
-        var head = Row(_content);
-        head.style.justifyContent = Justify.SpaceBetween;
-        head.style.alignItems = Align.Center;
-        head.style.height = 26;
-        head.style.marginTop = 4;
-        head.style.marginBottom = 8;
+        var head = _head;
         string comp = m.Competition.Replace(", ", " \u00b7 ");
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
-        Lbl(legend, "Place in the league's range", 12, Soft).style.marginRight = 4;
-        LegendSwatch(legend, Charts.BandGold, "Top 10%");
-        LegendSwatch(legend, Charts.BandGreen, "65+");
-        LegendSwatch(legend, Charts.BandBlue, "35+");
-        LegendSwatch(legend, Charts.BandViolet, "Lower");
+        Lbl(legend, "Score (0 = league's worst, 100 = best)", 12, Soft).style.marginRight = 4;
+        foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
         LegendLine(legend, "League average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
 
@@ -735,7 +738,7 @@ internal static class KeyFindings
             }
             Fill(Lbl(SquadCell(r, SquadCols[10].W, false, false), TemplateText(p.Template), 12.5f, Soft));
         }
-        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
+        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65\u201389, blue 35\u201364, violet under 35.", 12, Muted);
         note.style.marginTop = 10;
         note.style.whiteSpace = WhiteSpace.Normal;
     }
@@ -1036,15 +1039,27 @@ internal static class KeyFindings
         }
     }
 
+    // One wording for the colour bands everywhere (Nathan 21:14: "make sure their names are all the same").
+    internal static readonly (Color C, string W)[] ScoreBands =
+        { (Hex(0xFFD60A), "90+"), (Hex(0x4ED67E), "65\u201389"), (Hex(0x3CC4F5), "35\u201364"), (Hex(0x8478E0), "Under 35") };
+    internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
+    internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100).";
+
     // What the hover tip shows for one measure: the value, the league's average and range, and where it sits.
     internal static Tip.Info StatTip(Stat s)
     {
+        // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the average, the league's
+        // best and worst, then the score that places ours between them.
         string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
         var info = new Tip.Info { Title = full, Accent = Charts.Band(s.T) };
-        info.Row("Value", Num(s.Subj)).Row("League average", Num(s.Comp));
-        if (!float.IsNaN(s.Min) && !float.IsNaN(s.Max)) info.Row("League range", $"{Num(Mathf.Min(s.Min, s.Max))} \u2013 {Num(Mathf.Max(s.Min, s.Max))}");
-        info.Row("Place in range", $"{Mathf.RoundToInt(s.T * 100)}% \u00b7 {Tip.BandWord(s.T)}");
-        if (s.Neg) info.Note = "Lower is better: the slice is flipped.";
+        info.Row(TipWho ?? (string.IsNullOrEmpty(_team) ? "Ours" : _team), Num(s.Subj), Charts.Band(s.T)).Row("League average", Num(s.Comp));
+        if (!float.IsNaN(s.Min) && !float.IsNaN(s.Max))
+        {
+            float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
+            info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
+        }
+        info.Row("Score", $"{Mathf.RoundToInt(s.T * 100)} / 100", Charts.Band(s.T));
+        info.Note = ScoreNote + (s.Neg ? " Lower is better here." : "");
         return info;
     }
 

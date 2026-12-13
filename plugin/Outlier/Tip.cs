@@ -21,7 +21,9 @@ internal static class Tip
         public Color Accent = KeyFindings.Muted;
         public readonly List<(string Label, string Value)> Rows = new();
         public string Note;
+        public readonly Dictionary<int, Color> Colours = new();   // row index -> value colour
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
+        public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
 
     // hit: the mouse position in the element's local coordinates (and its content rect) -> what to show, or null.
@@ -291,15 +293,16 @@ internal static class Tip
         _title.Clear(); _rows.Clear(); _note.Clear();
         var t = KeyFindings.Lbl(_title, info.Title, 13.5f, KeyFindings.Text, true);
         t.style.whiteSpace = WhiteSpace.Normal;
-        foreach (var (label, value) in info.Rows)
+        for (int ri = 0; ri < info.Rows.Count; ri++)
         {
+            var (label, value) = info.Rows[ri];
             var r = KeyFindings.Row(_rows);
             r.pickingMode = PickingMode.Ignore;
             r.style.justifyContent = Justify.SpaceBetween;
             r.style.marginTop = 2;
             var l = KeyFindings.Lbl(r, label, 12, KeyFindings.Soft);
             l.style.marginRight = 16;
-            KeyFindings.Lbl(r, value, 12.5f, KeyFindings.Text, true).style.unityTextAlign = TextAnchor.MiddleRight;
+            KeyFindings.Lbl(r, value, 12.5f, info.Colours.TryGetValue(ri, out var vc) ? vc : KeyFindings.Text, true).style.unityTextAlign = TextAnchor.MiddleRight;
         }
         if (!string.IsNullOrEmpty(info.Note))
         {
@@ -309,7 +312,5 @@ internal static class Tip
         }
     }
 
-    // The place in the range as words, matching the band colours.
-    internal static string BandWord(float t) => t >= 0.9f ? "Top 10% of the range" : t >= 0.65f ? "Upper third" : t >= 0.35f ? "Middle" : "Lower third";
     internal static string Ord(int p) => p + (p % 100 is 11 or 12 or 13 ? "th" : (p % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 }
