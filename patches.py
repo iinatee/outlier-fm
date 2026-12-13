@@ -549,11 +549,11 @@ OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription
                  ('PlayerPerformanceData', 'PlayerPerformanceDataTileDescription', 0, 6, 8, 4),
                  ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 8, 6, 8, 4),
                  ('CareerStats', 'CareerStatsTileDescription', 16, 6, 4, 4),
-                 ('PlayerForm', 'PlayerFormTileDescription', 0, 10, 4, 2),
-                 ('Happiness', 'PlayerHappinessTileDescription', 4, 10, 4, 2),
-                 ('FItness', 'PlayerFitnessTileDescription', 8, 10, 4, 2),
-                 ('TacticalEffectiveness', 'PlayerReportTacticalEffectivenessTileDescription', 12, 10, 4, 2),
-                 ('PlayerTrainingOverview', 'PlayerTrainingOverviewTileDescription', 16, 10, 4, 2))
+                 # morale, happiness, fitness, sharpness and tactical effectiveness are in the main panel now (profile_body);
+                 # below the stats: recent form, training, and happiness in full (its positives and negatives)
+                 ('PlayerForm', 'PlayerFormTileDescription', 0, 10, 8, 4),
+                 ('PlayerTrainingOverview', 'PlayerTrainingOverviewTileDescription', 8, 10, 8, 4),
+                 ('Happiness', 'PlayerHappinessTileDescription', 16, 10, 4, 4))
 
 
 @patch(TILE_LAYOUTS, 'Player hover card and Overview: Nathan\'s old layouts')
@@ -640,49 +640,267 @@ def player_card_bindings(ctx):
     return ', '.join(done)
 
 
-HEADER_FACTS = [('Personality', 'person.Personality'), ('Best Role', 'person.BestRole'),
-                ('Morale', 'person.MoraleString'), ('Influence', 'person.HierarchyInfluenceCategoryString')]
+def _remapper(t, src, parent, uid, maps, cls, name):
+    """a BindingRemapper (copied from src, a tree that has one) under parent, mapping {from: to path}; returns its rid"""
+    import copy
+    rm = next(rid for rid, r in src.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper')
+    el = copy.deepcopy(src.refs[rm]); sd = copy.deepcopy(src.sd(el))
+    w, srid, u = t.rid(), t.rid(), t.uid(uid)
+    el['rid'] = w; el['data'].update({'m_Id': u, 'm_Parent': {'rid': parent}, 'm_Children': [], 'm_SerializedData': {'rid': srid},
+                                      'm_RuleIndex': -1, 'm_Classes': [cls]})
+    sd['rid'] = srid; sd['data']['uxmlAssetId'] = u; sd['data']['name'] = name
+    sd['data']['Mappings'] = [{'m_serialisedType': 0, 'from': f, 'to': {'m_path': p}, 'type': {'id': 0}} for f, p in maps.items()]
+    t.R.extend([el, sd]); t.refs[w] = el; t.refs[srid] = sd
+    t.refs[parent]['data']['m_Children'].append({'rid': w})
+    return w
 
 
-@patch(GLOBAL, 'Player profile header: key facts in the empty middle')
-def profile_header_facts(ctx):
-    """The wide profile header (report-player-banner-max) leaves a gap between the name block and the Actions button.
-    It gets the player's character, as Nathan's old profile header had it: FM's one-line verdict ("Star player who could
-    still improve", the coach report's grade line FM's own coach report blocks show, Player.ClubCoachReport.ScoutedGradeInfo.GradeString),
-    his media description, and a row of facts (personality, best role, morale,
-    dressing-room influence),
-    each a small label over its value, taking the free width. Values are FM's own text properties of the player; labels
-    use the format function FM's own dash placeholder in this header uses."""
+def _static_label(t, dash_tree, dash_rid, parent, uid, text, cls):
+    """a text element showing fixed text, built like FM's own dash placeholder in the profile header (format function
+    aeb3536b, the string as its only argument)"""
     from engine import arg, vs, STR_T, TL_T
-    def text_args(fmt): return b'\x02' + arg(STR_T, b'\x01' + vs(fmt.encode())) + arg(TL_T, b'\x00')   # as FM's own dash
-    t = ctx.tree('report-player-banner-max')
-    if not t: print('SKIP: report-player-banner-max not found'); return None
-    root, name_col, actions, dash = t.named('report-player-banner-max'), t.named('Frame'), t.named('FrameActions'), t.named('DashedString')
+    rid = t.clone(dash_tree, dash_rid, parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
+    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(
+        b'\x02' + arg(STR_T, b'\x01' + vs(text.encode())) + arg(TL_T, b'\x00'))
+    d['DebugDisplay'] = text; d['name'] = ''
+    t.refs[parent]['data']['m_Children'].append({'rid': rid})
+    return rid
+
+
+def _subtree(t, rid):
+    out = [rid]
+    for k in t.children(rid): out += _subtree(t, k)
+    return out
+
+
+def _drop(t, rids):
+    """delete these elements (and their properties records) from the tree, after checking nothing still points at them"""
+    import json
+    gone = set()
+    for rid in rids:
+        gone.add(rid); s = (t.refs[rid].get('data') or {}).get('m_SerializedData', {}).get('rid')
+        if s is not None: gone.add(s)
+    keep = [r for r in t.R if r['rid'] not in gone]
+    blob = json.dumps(keep)
+    for g in gone:
+        if '{"rid": %d}' % g in blob: return False
+    t.R[:] = keep
+    for g in gone: t.refs.pop(g, None)
+    return True
+
+
+# The profile's main panel as Nathan's old profile had it: positions | attributes | the player's state (average rating,
+# morale, happiness, fitness, sharpness) over the attribute radar | tactical effectiveness, traits and bans.
+PROFILE_STATE = [('Morale', 'olr-pf-morale'), ('Overall Happiness', 'olr-pf-happiness'),
+                 ('Fitness', 'olr-pf-fitness'), ('Sharpness', 'olr-pf-sharpness')]
+TE_TEMPLATE = ('TacticalEffectivenessTile_4x4', 'a058093a5fd01644e932b96a21b1857b')
+
+
+@patch(GAMEWORLD, 'Player profile: main panel laid out like Nathan\'s old profile')
+def profile_body(ctx):
+    """FM's wide attributes block (PlayerAttributesLargeBlock, the Overview's 20x6 tile) holds six parts side by side: role
+    selector, divider, attribute table, divider, an Info column (height, reputation, personality, traits, bans) and the
+    attribute radar. Its container (ExpandableContentElement) sizes those six slots from its own settings, so the slots stay
+    six: the Info column's slot becomes the player's state column (average rating; morale, overall happiness, fitness and
+    sharpness as four small cards; the radar under them) and the radar's slot becomes a side column (FM's Tactical
+    Effectiveness tile, then the traits and bans the Info column held). Height moves into the attribute table (see
+    profile_height_row); personality and reputation are in the header. Every value is FM's own: the cards copy the icon and
+    text elements of FM's morale, happiness, fitness and sharpness cells, pointed at the player."""
+    t = ctx.tree('PlayerAttributesLargeBlock')
+    if not t or t.with_class('olr-pf-state'): print('SKIP: profile block missing or already done'); return None
+    g = ctx.other(GLOBAL); from engine import Tree
+    need = ['PlayerMoraleCell', 'PlayerFitnessCell', 'PlayerSharpnessCell', 'PlayerHappinessTile_2x2_Content', 'PlayerFitnessTile_2x2',
+            'PlayerSeasonStatsTile_4x2']
+    if any(n not in ctx.objs for n in need) or 'data_display-average_rating-default-default' not in g or 'report-player-banner-max' not in g:
+        print('SKIP: profile body: source templates missing'); return None
+    box = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.ExpandableContentElement']
+    if len(box) != 1: print('SKIP: profile body: container not found'); return None
+    box = box[0]; kids = t.children(box)
+    def alias(r): return t.refs[r]['data'].get('m_TemplateAlias')
+    def nm(r): return (t.sd(t.refs[r]) or {}).get('data', {}).get('name')
+    sett = t.sd(t.refs[box])['data']['Settings']['m_settings']
+    if len(kids) != 6 or alias(kids[0]) != 'role_selector-large' or nm(kids[4]) != 'InfoBlockFrame' or nm(kids[5]) != 'AttributeSpiderChartExpanded' \
+            or len(sett) != 6:
+        print('SKIP: profile body is not the layout this was written for'); return None
+    info, spider_slot = kids[4], kids[5]
+    traits = [k for k in t.children(info) if alias(k) == 'PlayerTraitsFrameList']
+    bans = [k for k in t.children(info) if alias(k) == 'PlayerReportBansBlock']
+    hdiv = [k for k in t.children(info) if alias(k) == 'layout-divider-solid-horizontal']
+    radar = [k for k in t.children(spider_slot) if alias(k) == 'PlayerAttributesSpiderChart']
+    if len(traits) != 1 or len(bans) != 1 or not hdiv or len(radar) != 1: print('SKIP: profile body: info parts not found'); return None
+    gb = Tree(g['report-player-banner-max']); dash = gb.named('DashedString')
+    if len(dash) != 1: print('SKIP: profile body: label source not found'); return None
+    src = {n: ctx.tree(n) for n in need}; avg = Tree(g['data_display-average_rating-default-default'])
+    remap_src = src['PlayerSeasonStatsTile_4x2']
+    def first(tr, typ, pick=lambda d: True):
+        return [rid for rid, r in tr.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == typ and tr.sd(r) and pick(tr.sd(r)['data'])]
+    morale_icon = first(src['PlayerMoraleCell'], 'SI.Bindable.SIImage'); morale_txt = first(src['PlayerMoraleCell'], 'SI.Bindable.SIText')
+    hap_icon = first(src['PlayerHappinessTile_2x2_Content'], 'SI.Bindable.SIImage')
+    hap_txt = first(src['PlayerHappinessTile_2x2_Content'], 'SI.Bindable.SIText',
+                    lambda d: d['TextBinding']['m_visualFunction']['m_target']['m_guid'] == 'e281793f1cc6505468b78ca3cc9222da')
+    fit_icon = first(src['PlayerFitnessCell'], 'SI.Bindable.SIImage')
+    fit_txt = first(src['PlayerFitnessTile_2x2'], 'SI.Bindable.SIText', lambda d: d['TextBinding']['m_direct']['Path']['m_path'] == 'Player.ConditionString')
+    shp_icon = first(src['PlayerSharpnessCell'], 'SI.Bindable.SIImage'); shp_txt = first(src['PlayerFitnessCell'], 'SI.Bindable.SIText')
+    avg_root = [rid for rid, r in avg.refs.items() if (avg.sd(r) or {}).get('data', {}).get('name') == 'Expect']
+    parts = [morale_icon, morale_txt, hap_icon, hap_txt, fit_icon, fit_txt, shp_icon, shp_txt, avg_root]
+    if any(len(p) != 1 for p in parts): print('SKIP: profile body: state cells not as expected', [len(p) for p in parts]); return None
+
+    if len(hdiv) < 2: print('SKIP: profile body: dividers not found'); return None
+
+    # the state column
+    col, _ = t.add_ve(box, ['olr-pf-state'], 'OlrProfileState', 1740000001)
+    row, _ = t.add_ve(col, ['olr-pf-avg'], 'OlrAvgRating', 1740000003); t.refs[col]['data']['m_Children'].append({'rid': row})
+    _static_label(t, gb, dash[0], row, 1740000005, 'Avg Rating', 'olr-pf-label')
+    rm = _remapper(t, remap_src, row, 1740000007, {'binding': 'Person.AverageRating'}, 'olr-pf-avg-value', 'OlrAvgRatingValue')
+    t.refs[rm]['data']['m_Children'].append({'rid': t.clone(avg, avg_root[0], rm, 1740000011)})
+    grid, _ = t.add_ve(col, ['olr-pf-grid'], 'OlrStateCards', 1740000101); t.refs[col]['data']['m_Children'].append({'rid': grid})
+    cards = {'olr-pf-morale': (src['PlayerMoraleCell'], morale_icon[0], src['PlayerMoraleCell'], morale_txt[0], {'binding': 'Person'}),
+             'olr-pf-happiness': (src['PlayerHappinessTile_2x2_Content'], hap_icon[0], src['PlayerHappinessTile_2x2_Content'], hap_txt[0], {'player': 'Person'}),
+             'olr-pf-fitness': (src['PlayerFitnessCell'], fit_icon[0], src['PlayerFitnessTile_2x2'], fit_txt[0], {'binding': 'Person', 'player': 'Person'}),
+             'olr-pf-sharpness': (src['PlayerSharpnessCell'], shp_icon[0], src['PlayerFitnessCell'], shp_txt[0], {'binding': 'Person'})}
+    for i, (lab, cls) in enumerate(PROFILE_STATE):
+        u = 1740000201 + i * 100
+        card, _ = t.add_ve(grid, ['olr-pf-card', cls], '', u); t.refs[grid]['data']['m_Children'].append({'rid': card})
+        _static_label(t, gb, dash[0], card, u + 2, lab, 'olr-pf-label')
+        it, ir, tt_, tr_, maps = cards[cls]
+        rm = _remapper(t, remap_src, card, u + 4, maps, 'olr-pf-card-value', '')
+        t.refs[rm]['data']['m_Children'].append({'rid': t.clone(it, ir, rm, u + 6, classes=['olr-pf-icon'])})
+        t.refs[rm]['data']['m_Children'].append({'rid': t.clone(tt_, tr_, rm, u + 8, classes=['olr-pf-value'])})
+    # the radar moves under the cards
+    t.refs[spider_slot]['data']['m_Children'] = [k for k in t.refs[spider_slot]['data']['m_Children'] if k['rid'] != radar[0]]
+    t.refs[radar[0]]['data']['m_Parent'] = {'rid': col}; t.refs[radar[0]]['data']['m_Classes'] = ['flex-grow-class', 'olr-pf-radar']
+    t.refs[col]['data']['m_Children'].append({'rid': radar[0]})
+
+    # the side column: Tactical Effectiveness (FM's own 4x4 tile), traits, bans
+    side, _ = t.add_ve(box, ['olr-pf-side'], 'OlrProfileSide', 1740001001)
+    _static_label(t, gb, dash[0], side, 1740001003, 'Tactical Effectiveness', 'olr-pf-title')
+    te = t.clone(t, bans[0], side, 1740001005, classes=['olr-pf-te'])
+    t.refs[te]['data']['m_TemplateAlias'] = TE_TEMPLATE[0]; t.sd(t.refs[te])['data']['name'] = 'OlrTacticalEffectiveness'
+    if not any(u['alias'] == TE_TEMPLATE[0] for u in t.tt['m_Usings']):
+        t.tt['m_Usings'].append({'alias': TE_TEMPLATE[0], 'path': TE_TEMPLATE[1], 'asset': {'m_FileID': 0, 'm_PathID': 0}})
+        t.tt['m_Usings'].sort(key=lambda u: u['alias'])
+    t.refs[side]['data']['m_Children'].append({'rid': te})
+    for k, cls in ((hdiv[-2], 'olr-pf-divider'), (traits[0], 'olr-pf-traits'), (hdiv[-1], 'olr-pf-divider'), (bans[0], 'olr-pf-bans')):
+        t.refs[info]['data']['m_Children'] = [c for c in t.refs[info]['data']['m_Children'] if c['rid'] != k]
+        t.refs[k]['data']['m_Parent'] = {'rid': side}; t.add_class(k, cls)
+        t.refs[side]['data']['m_Children'].append({'rid': k})
+
+    # slots 4 and 5 become the two new columns; the old Info column and radar holder (now empty of what moved) go
+    t.refs[box]['data']['m_Children'][4] = {'rid': col}; t.refs[box]['data']['m_Children'][5] = {'rid': side}
+    sett[4].update({'PredefinedSize': 360.0, 'Margin': 0.0, 'Priority': 1, 'UsePredefinedOnly': 1})
+    sett[5].update({'PredefinedSize': 420.0, 'Margin': 24.0, 'Priority': 0, 'UsePredefinedOnly': 1})
+    dropped = _drop(t, _subtree(t, info) + _subtree(t, spider_slot))
+    t.save()
+    return 'state column (avg rating + %d cards + radar), side column (tactical effectiveness, traits, bans)%s' % (
+        len(PROFILE_STATE), '' if dropped else ', old Info column left detached')
+
+
+@patch(GLOBAL, 'Player profile: height under the physical attributes')
+def profile_height_row(ctx):
+    """Nathan's old profile listed the player's height under the physical attributes, before the feet. The outfield table
+    (AttributesTableTemplate) gets a Height row built from its own Goalkeeper Rating row, labelled with FM's own "Height"
+    text and showing FM's own height format (both copied from the Info column the profile no longer shows)."""
+    t = ctx.tree('AttributesTableTemplate'); gw = ctx.other(GAMEWORLD)
+    if not t or 'PlayerAttributesLargeBlock' not in gw or t.with_class('olr-pf-height'): print('SKIP: height row'); return None
+    from engine import Tree
+    lb = Tree(gw['PlayerAttributesLargeBlock'])
+    h_lab, h_val = lb.named('PersonHeightTitleText'), lb.named('PersonHeightText')
+    outf = t.named('Outfielder')
+    gkr = [rid for rid, r in t.refs.items() if t.sd(r) and (r['data'].get('m_FullTypeName') == 'SI.Bindable.SIVisible')
+           and (t.sd(r)['data'].get('Binding') or {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'Person.GoalkeepingRating']
+    if len(h_lab) != 1 or len(h_val) != 1 or len(outf) != 1 or len(gkr) != 1: print('SKIP: height row: parts not found'); return None
+    phys_col = t.refs[gkr[0]]['data']['m_Parent']['rid']
+    rows = [rid for rid in _subtree(t, gkr[0]) if t.sd(t.refs[rid]) and t.sd(t.refs[rid])['data'].get('name') == 'AttributeRow-Unpacked']
+    if len(rows) != 1: print('SKIP: height row: goalkeeper rating row not found'); return None
+    row = t.clone(t, rows[0], phys_col, 1740002001, classes=['align-self-stretch', 'height-28', 'olr-pf-height'])
+    texts = [rid for rid in _subtree(t, row) if t.refs[rid]['data'].get('m_FullTypeName') == 'SI.Bindable.SIText']
+    if len(texts) != 2: print('SKIP: height row: texts', len(texts)); return None
+    for rid, srcrid in zip(texts, (h_lab[0], h_val[0])):
+        d = t.sd(t.refs[rid])['data']; s = lb.sd(lb.refs[srcrid])['data']['TextBinding']
+        d['TextBinding']['m_visualFunction']['m_target']['m_guid'] = s['m_visualFunction']['m_target']['m_guid']
+        d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(s['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'])
+        d['DebugDisplay'] = lb.sd(lb.refs[srcrid])['data'].get('DebugDisplay', ''); d['name'] = ''
+    kids = t.refs[phys_col]['data']['m_Children']
+    kids.insert(kids.index({'rid': gkr[0]}), {'rid': row})   # under the physical list, before Goalkeeping and the feet
+    t.save()
+    return 'Height row'
+
+
+# The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
+# contract, Actions); his club with reputation, personality, media description and agreed playing time; and the coach's
+# verdict with current and potential ability.
+HEADER_FACTS = [('Reputation', None), ('Personality', 'person.Personality'),
+                ('Media Description', 'person.MediaDescription'), ('Playing Time', 'person.FullContract.AgreedPlayingTime.DisplayValue')]
+
+
+@patch(GLOBAL, 'Player profile header: three cards, as Nathan\'s old profile')
+def profile_header_facts(ctx):
+    """FM's wide profile header (report-player-banner-max) is one row: name block, status flags and Actions, then club,
+    nation, value and contract, and the scout's ability stars, split by dividers. It is regrouped into three cards
+    (styles/profile.uss): the player (name block, nation and caps, value and contract, Actions), the club card (FM's club
+    section with four facts under it, label and value per line) and the report card (the coach's one-line verdict,
+    Player.ClubCoachReport.ScoutedGradeInfo.GradeString, over FM's ability stars). The dividers go. Values are FM's own
+    text properties; reputation uses the text function FM's own profile Info column uses."""
+    t = ctx.tree('report-player-banner-max'); gw = ctx.other(GAMEWORLD)
+    if not t or 'PlayerAttributesLargeBlock' not in gw: print('SKIP: report-player-banner-max not found'); return None
+    from engine import Tree
+    lb = Tree(gw['PlayerAttributesLargeBlock']); rep = lb.named('PlayerReputationText')
+    root, dash = t.named('report-player-banner-max'), t.named('DashedString')
     names = [rid for rid, r in t.refs.items() if t.sd(r) and (t.sd(r)['data'].get('TextBinding') or {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'person.Name']
-    if len(root) != 1 or len(dash) != 1 or len(names) != 1 or not actions or t.with_class('olr-hdr-facts'):
+    if len(root) != 1 or len(dash) != 1 or len(names) != 1 or len(rep) != 1 or t.with_class('olr-hdr-card'):
         print('SKIP: profile header is not the layout this was written for'); return None
     kids = t.children(root[0])
-    if len(kids) < 3: print('SKIP: profile header has', len(kids), 'parts'); return None
-    def label(parent, uid, text, cls):
-        rid = t.clone(t, dash[0], parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
-        d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(text_args(text))
-        d['DebugDisplay'] = text; d['name'] = ''; t.refs[parent]['data']['m_Children'].append({'rid': rid}); return rid
+    if len(kids) != 3: print('SKIP: profile header has', len(kids), 'parts'); return None
+    name_blk, actions_blk, right = kids
+    rk = t.children(right)
+    def alias(r): return t.refs[r]['data'].get('m_TemplateAlias')
+    def has_alias(r, a): return any(alias(x) == a for x in _subtree(t, r))
+    club = [r for r in rk if has_alias(r, 'PlayerReportHeaderMaxTeamSection')]
+    nation = [r for r in rk if has_alias(r, 'nation-cell-medium-bold')]
+    money = [r for r in rk if any((t.sd(t.refs[x]) or {}).get('data', {}).get('TextBinding', {}).get('m_direct', {}).get('Path', {}).get('m_path', '')
+                                  .lower() == 'person.transfervaluerange.transfervaluerangestring' for x in _subtree(t, r))]
+    scout = [r for r in rk if has_alias(r, 'PlayerReportHeaderScoutSection')]
+    divs = [r for r in rk if alias(r) == 'layout-divider-solid-vertical']
+    if not (len(club) == len(nation) == len(money) == len(scout) == 1) or len(divs) + 4 != len(rk) or not t.named('FrameActions'):
+        print('SKIP: profile header right side not as expected'); return None
+    def move(r, parent, cls=None):
+        old = t.refs[r]['data']['m_Parent']['rid']
+        t.refs[old]['data']['m_Children'] = [c for c in t.refs[old]['data']['m_Children'] if c['rid'] != r]
+        t.refs[r]['data']['m_Parent'] = {'rid': parent}; t.refs[parent]['data']['m_Children'].append({'rid': r})
+        if cls: t.add_class(r, cls)
     def value(parent, uid, path, cls):
         rid = t.clone(t, names[0], parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
         d['TextBinding']['m_direct']['Path']['m_path'] = path; d['DebugDisplay'] = path.split('.')[-1]; d['name'] = ''
         t.refs[parent]['data']['m_Children'].append({'rid': rid}); return rid
-    box, _ = t.add_ve(root[0], ['olr-hdr-facts'], 'OlrHeaderFacts', 1730000001)
-    top, _ = t.add_ve(box, ['olr-hdr-top'], 'OlrHeaderVerdict', 1730000003); t.refs[box]['data']['m_Children'].append({'rid': top})
-    value(top, 1730000005, 'person.ClubCoachReport.ScoutedGradeInfo.GradeString', 'olr-hdr-verdict')
-    value(top, 1730000011, 'person.MediaDescription', 'olr-hdr-desc')
-    row, _ = t.add_ve(box, ['olr-hdr-row'], 'OlrHeaderFactRow', 1730000021); t.refs[box]['data']['m_Children'].append({'rid': row})
+    def card(uid, cls, name):
+        c, _ = t.add_ve(root[0], ['olr-hdr-card', cls], name, uid); return c
+    c1 = card(1730000001, 'olr-hdr-card-player', 'OlrHeaderPlayer')
+    c2 = card(1730000003, 'olr-hdr-card-club', 'OlrHeaderClub')
+    c3 = card(1730000005, 'olr-hdr-card-report', 'OlrHeaderReport')
+    t.refs[root[0]]['data']['m_Children'] = []
+    for c in (c1, c2, c3): t.refs[root[0]]['data']['m_Children'].append({'rid': c})
+    # card 1: name block | nation and caps / value and contract | status flags and Actions
+    move(name_blk, c1, 'olr-hdr-name')
+    mid, _ = t.add_ve(c1, ['olr-hdr-player-facts'], '', 1730000011); t.refs[c1]['data']['m_Children'].append({'rid': mid})
+    move(nation[0], mid, 'olr-hdr-nation'); move(money[0], mid, 'olr-hdr-money')
+    t.refs[actions_blk]['data']['m_Parent'] = {'rid': c1}; t.refs[c1]['data']['m_Children'].append({'rid': actions_blk}); t.add_class(actions_blk, 'olr-hdr-actions')
+    # card 2: club, then the facts
+    move(club[0], c2, 'olr-hdr-club')
+    facts, _ = t.add_ve(c2, ['olr-hdr-facts'], 'OlrHeaderFacts', 1730000021); t.refs[c2]['data']['m_Children'].append({'rid': facts})
     for i, (lab, path) in enumerate(HEADER_FACTS):
-        cell, _ = t.add_ve(row, ['olr-hdr-cell'], '', 1730000101 + i * 10); t.refs[row]['data']['m_Children'].append({'rid': cell})
-        label(cell, 1730000102 + i * 10, lab, 'olr-hdr-label')
-        value(cell, 1730000103 + i * 10, path, 'olr-hdr-value')
-    t.refs[root[0]]['data']['m_Children'].insert(1, {'rid': box})     # after the name block, before Actions
+        u = 1730000101 + i * 10
+        line, _ = t.add_ve(facts, ['olr-hdr-line'], '', u); t.refs[facts]['data']['m_Children'].append({'rid': line})
+        _static_label(t, t, dash[0], line, u + 1, lab, 'olr-hdr-label')
+        if path: value(line, u + 2, path, 'olr-hdr-value')
+        else:
+            r = t.clone(lb, rep[0], line, u + 2, classes=['olr-hdr-value']); t.sd(t.refs[r])['data']['name'] = ''
+            t.refs[line]['data']['m_Children'].append({'rid': r})
+    # card 3: the verdict over the ability stars
+    value(c3, 1730000201, 'person.ClubCoachReport.ScoutedGradeInfo.GradeString', 'olr-hdr-verdict')
+    move(scout[0], c3, 'olr-hdr-scout')
+    dropped = _drop(t, [x for d in divs for x in _subtree(t, d)] + [right])
     t.save()
-    return 'verdict, description + %d facts' % len(HEADER_FACTS)
+    return 'player, club (%d facts) and report cards%s' % (len(HEADER_FACTS), '' if dropped else ', dividers left detached')
 
 
 # ---------------------------------------------------------------- command line

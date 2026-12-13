@@ -287,11 +287,13 @@
     color: var(--olr-text);
 }
 
-/* The bookmark labels sat 9px below the section tabs' text (measured on Nathan's 21:9 screenshots, 13 Dec: tab text tops
-   at 95px, bookmark text at 104px, on every screen). The tabs hang from the top of the bar while the bookmarks are centred
-   in it, so the list is lifted by the difference. The divider (on the area, not the list) stays put. */
+/* The bookmark labels sat below the section tabs' text. Measured on Nathan's 21:9 screenshots (13 Dec, screen pixels):
+   unlifted, tab text cap-top 95 / baseline 112 and bookmark text 104 / 120; lifted 9px it went to 90 / 107, so 1px of
+   USS is 1.5 screen pixels at his scale and the true gap is 6px (9 screen pixels). Lifted 6px the bookmarks land on
+   95 / 111, level with the tabs. The tabs hang from the top of the bar while the bookmarks are centred in it. The divider
+   (on the area, not the list) stays put. */
 #BookmarksList {
-    translate: 0 -9px;
+    translate: 0 -6px;
 }
 
 /* FM's "(+N)" count of bookmarks that didn't fit: they all fit now */

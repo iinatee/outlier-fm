@@ -1,73 +1,260 @@
-/* Player profile header: the player's character, in the gap between the name block and Actions (patch
-   profile_header_facts; Nathan, 13 Dec 2026: "?" circled on the empty space, "where is the character"). Like his old
-   header: the coach's verdict ("Star player who could still improve") and media description on one line, then
-   personality, best role, morale and influence. The header sits on the club's colour, so the text is white like FM's
-   own header labels. The header is 92px tall (FM): 20px top line + 8px + 30px facts row fits with room. */
+/* Player profile, laid out like Nathan's old CTRL profile (his screenshot of 13 Dec 2026, "make the player profile like
+   the player profile I created"). Patches profile_header_facts (header), profile_body (main panel) and
+   profile_height_row (attribute table). Classes doubled (.x.x) where FM's own utility classes sit on the same element,
+   because FM's rules win over the skin's at equal specificity. */
+
+/* ---------------------------------------------------------------- header: three cards
+   FM's header is 92px tall and sits on the club's colour. Each card is a dark translucent panel with a thin outline, so
+   its text reads on any club colour. 4 fact lines x 17px + 2 x 6px padding + 2px outline = 82px, inside the 92. */
+.olr-hdr-card.olr-hdr-card {
+  flex-direction: row;
+  align-items: center;
+  align-self: stretch;
+  flex-shrink: 1;
+  min-width: 0;
+  margin: 4px 10px 4px 0;
+  padding: 6px 14px;
+  background-color: rgba(11, 16, 22, 0.62);
+  border-width: 1px;
+  border-color: rgba(157, 185, 218, 0.22);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.olr-hdr-card-player.olr-hdr-card-player {
+  flex-grow: 1.5;
+}
+
+.olr-hdr-card-club.olr-hdr-card-club {
+  flex-grow: 1.2;
+}
+
+.olr-hdr-card-report.olr-hdr-card-report {
+  flex-grow: 0.9;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  margin-right: 0;
+}
+
+/* card 1: name block | nation and caps, value and contract | status flags and Actions */
+.olr-hdr-name.olr-hdr-name {
+  flex-shrink: 1;
+  min-width: 0;
+  margin-right: 24px;
+}
+
+.olr-hdr-player-facts {
+  flex-direction: row;
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.olr-hdr-nation.olr-hdr-nation,
+.olr-hdr-money.olr-hdr-money {
+  flex-shrink: 1;
+  min-width: 0;
+  margin-left: 20px;
+  margin-right: 0;
+}
+
+.olr-hdr-actions.olr-hdr-actions {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-left: 20px;
+  margin-right: 0;
+}
+
+/* card 2: club, then label / value lines */
+.olr-hdr-club.olr-hdr-club {
+  flex-shrink: 0;
+  margin-right: 24px;
+}
+
 .olr-hdr-facts {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0;
-  align-self: stretch;
   justify-content: center;
-  margin-left: 32px;
-  margin-right: 24px;
-  overflow: hidden;
 }
 
-.olr-hdr-top {
+.olr-hdr-line {
   flex-direction: row;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  height: 17px;
   min-width: 0;
-  margin-bottom: 8px;
-  overflow: hidden;
 }
 
-.olr-hdr-verdict {
+.olr-hdr-label {
   flex-shrink: 0;
-  margin: 0 12px 0 0;
-  font-size: 15px;
-  -unity-font-style: bold;
-  color: rgb(255, 255, 255);
+  margin: 0 16px 0 0;
+  padding: 0;
+  font-size: 11px;
+  color: rgba(227, 232, 238, 0.62);
   white-space: nowrap;
 }
 
-.olr-hdr-desc {
+.olr-hdr-value {
   flex-shrink: 1;
   min-width: 0;
   margin: 0;
+  padding: 0;
   font-size: 13px;
-  -unity-font-style: italic;
-  color: rgba(255, 255, 255, 0.8);
+  -unity-font-style: bold;
+  -unity-text-align: middle-right;
+  color: rgb(227, 232, 238);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.olr-hdr-row {
-  flex-direction: row;
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.olr-hdr-cell {
-  flex-shrink: 1;
-  min-width: 0;
-  margin-right: 28px;
-}
-
-.olr-hdr-label {
-  margin: 0;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.65);
-  white-space: nowrap;
-}
-
-.olr-hdr-value {
-  margin: 0;
+/* card 3: the coach's verdict over FM's ability stars */
+.olr-hdr-verdict {
+  margin: 0 0 6px 0;
+  padding: 0;
   font-size: 14px;
   -unity-font-style: bold;
   color: rgb(255, 255, 255);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.olr-hdr-scout.olr-hdr-scout {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- main panel
+   positions | attributes | state column | side column. FM's container sizes the columns (360px and 420px). */
+.olr-pf-state {
+  flex-direction: column;
+  align-self: stretch;
+  flex-shrink: 0;
+  padding-top: 2px;
+  padding-bottom: 8px;
+}
+
+.olr-pf-label {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  color: rgba(227, 232, 238, 0.62);
+  white-space: nowrap;
+}
+
+.olr-pf-avg {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  height: 34px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  background-color: var(--olr-raised);
+  border-width: 1px;
+  border-color: var(--olr-border);
+  border-radius: 5px;
+}
+
+.olr-pf-avg-value {
+  flex-direction: row;
+  align-items: center;
+}
+
+.olr-pf-grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.olr-pf-card {
+  width: 49%;
+  height: 54px;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  justify-content: center;
+  background-color: var(--olr-raised);
+  border-width: 1px;
+  border-color: var(--olr-border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.olr-pf-card-value {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 4px;
+  min-width: 0;
+}
+
+.olr-pf-icon.olr-pf-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0 7px 0 0;
+  padding: 0;
+}
+
+.olr-pf-value.olr-pf-value {
+  flex-shrink: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  -unity-font-style: bold;
+  color: rgb(227, 232, 238);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.olr-pf-radar.olr-pf-radar {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-height: 180px;
+  margin-top: 4px;
+}
+
+.olr-pf-side {
+  flex-direction: column;
+  align-self: stretch;
+  flex-shrink: 0;
+  padding-bottom: 8px;
+  padding-left: 24px;
+  border-left-width: 1px;
+  border-left-color: var(--olr-border);
+}
+
+.olr-pf-title {
+  flex-shrink: 0;
+  margin: 2px 0 6px 0;
+  padding: 0;
+  font-size: 12px;
+  -unity-font-style: bold;
+  color: var(--olr-accent);
+  white-space: nowrap;
+}
+
+.olr-pf-te.olr-pf-te {
+  flex-shrink: 0;
+  height: 190px;
+  overflow: hidden;
+}
+
+.olr-pf-traits.olr-pf-traits {
+  flex-grow: 1;
+  flex-basis: 0;
+  min-height: 60px;
+  overflow: hidden;
+}
+
+.olr-pf-bans.olr-pf-bans {
+  flex-shrink: 0;
 }

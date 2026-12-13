@@ -192,42 +192,45 @@
        AM) sage, attack peach. Each family: the pastel for text, a mid tone as a fill under white text (>= 5:1), and a
        deep tint as a background under pastel text (~8:1). Fills raised in colour 13 Dec ("more contrast on the pills"):
        OKLCH L 0.53 C 0.10, hues 320/250/140/45. Picked clear of the attribute scale and the magenta highlight. */
-    --olr-pos-gk: #E6C3EE;
+    --olr-pos-gk: #DCBEE3;
     --olr-pos-def: #AFD5FE;
     --olr-pos-mid: #B9DDB1;
     --olr-pos-att: #F9C3AB;
-    --olr-pos-gk-fill: #855890;
+    --olr-pos-am: #E4CF9D;
+    --olr-pos-gk-fill: #785480;
     --olr-pos-def-fill: #3A6FA3;
     --olr-pos-mid-fill: #4B7A40;
     --olr-pos-att-fill: #9B5738;
-    --olr-pos-gk-deep: #412D45;
+    --olr-pos-am-fill: #80651B;
+    --olr-pos-gk-deep: #392A3D;
     --olr-pos-def-deep: #21374E;
     --olr-pos-mid-deep: #273C23;
     --olr-pos-att-deep: #4B2D1F;
+    --olr-pos-am-deep: #403414;
     --colours-tactics-goalkeeper-foreground: var(--olr-pos-gk-fill);
     --colours-tactics-defender-foreground: var(--olr-pos-def-fill);
     --colours-tactics-defensive-midfield-foreground: var(--olr-pos-mid-fill);
     --colours-tactics-midfield-foreground: var(--olr-pos-mid-fill);
-    --colours-tactics-attacking-midfield-foreground: var(--olr-pos-mid-fill);
+    --colours-tactics-attacking-midfield-foreground: var(--olr-pos-am-fill);
     --colours-tactics-striker-foreground: var(--olr-pos-att-fill);
     --colours-tactics-goalkeeper-background: var(--olr-pos-gk-deep);
     --colours-tactics-defender-background: var(--olr-pos-def-deep);
     --colours-tactics-defensive-midfield-background: var(--olr-pos-mid-deep);
     --colours-tactics-midfield-background: var(--olr-pos-mid-deep);
-    --colours-tactics-attacking-midfield-background: var(--olr-pos-mid-deep);
+    --colours-tactics-attacking-midfield-background: var(--olr-pos-am-deep);
     --colours-tactics-striker-background: var(--olr-pos-att-deep);
     --data-player-position-goalkeeper-background: var(--olr-pos-gk-deep);
     --data-player-position-defender-background: var(--olr-pos-def-deep);
     --data-player-position-defensive-midfield-background: var(--olr-pos-mid-deep);
     --data-player-position-midfield-background: var(--olr-pos-mid-deep);
-    --data-player-position-attacking-midfield-background: var(--olr-pos-mid-deep);
+    --data-player-position-attacking-midfield-background: var(--olr-pos-am-deep);
     --data-player-position-striker-background: var(--olr-pos-att-deep);
     --data-player-position-striker-background-2: var(--olr-pos-att-deep);
     --data-player-position-goalkeeper-foreground: var(--olr-pos-gk);
     --data-player-position-defender-foreground: var(--olr-pos-def);
     --data-player-position-defensive-midfield-foreground: var(--olr-pos-mid);
     --data-player-position-midfield-foreground: var(--olr-pos-mid);
-    --data-player-position-attacking-midfield-foreground: var(--olr-pos-mid);
+    --data-player-position-attacking-midfield-foreground: var(--olr-pos-am);
     --data-player-position-striker-foreground: var(--olr-pos-att);
 
     /* ---- Focus outline for keyboard and controller (FM: pink) */
