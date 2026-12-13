@@ -21,6 +21,15 @@ internal static class ClubSite
     private static float _next, _repinAt;
     private static string _sig;
     private static int _notes;
+    private static bool _harvestLogged;
+
+    // Fallback when FM's table cells give no names: the club's squad from the table's own binding
+    // (tactic.SquadPlayers), read directly. Works for clubs outside the user's league too.
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static readonly Queue<SI.Core.TypedValue> Sources = new();
+    private static readonly List<League.Known> Direct = new();
+    private static int _directState, _issued, _answered; // 0 none, 1 asked, 2 reading, 3 done
+    private static float _directSince;
 
     // From the census walk: FM's #FirstTeam column of the club overview.
     public static void Notice(VisualElement firstTeam)
@@ -34,7 +43,8 @@ internal static class ClubSite
         if (news == null) return;
         Unmount();
         _first = firstTeam; _news = news; _host = parent;
-        _lastRect = default; _sig = null; _next = 0;
+        _lastRect = default; _sig = null; _next = 0; _harvestLogged = false;
+        _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles);
         _root = new VisualElement { name = RootName };
         _root.style.position = Position.Absolute;
         _root.style.display = DisplayStyle.None;
@@ -65,10 +75,13 @@ internal static class ClubSite
         {
             if (_first.panel == null || _host.panel == null) { Unmount(); return; }
             Pin(now);
+            if (_directState == 2) { DirectIssue(); }
             if (now < _next) return;
-            _next = now + 2f;
+            _next = now + (_directState == 1 || _directState == 2 ? 0.25f : 2f);
             if (!League.Ready) return;
             var players = Harvest();
+            if (players.Count < 3) players = DirectRead(now);
+            else _next = now + 2f;
             string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads;
             if (sig == _sig) return;
             _sig = sig;
@@ -98,7 +111,8 @@ internal static class ClubSite
         var seen = new HashSet<League.Known>();
         var stack = new Stack<(VisualElement, int)>();
         stack.Push((_first, 0));
-        int visited = 0;
+        int visited = 0, texts = 0;
+        var sample = new List<string>();
         while (stack.Count > 0 && visited < 4000)
         {
             var (e, d) = stack.Pop();
@@ -108,9 +122,16 @@ internal static class ClubSite
             if (t != null)
             {
                 string s = Fm.Text(t.text ?? "").Trim();
+                texts++;
+                if (sample.Count < 12 && s.Length > 0) sample.Add(s.Length > 30 ? s.Substring(0, 30) : s);
                 if (s.Length > 2 && League.ByName.TryGetValue(s.ToLowerInvariant(), out var k) && seen.Add(k)) list.Add(k);
             }
             for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
+        }
+        if (!_harvestLogged && _notes++ < 10)
+        {
+            _harvestLogged = true;
+            Out.Line($"clubsite: harvest {visited} elements, {texts} texts, {list.Count} matched ({League.ByName.Count} league names); sample: {string.Join(" | ", sample)}");
         }
         return list;
     }
@@ -198,6 +219,66 @@ internal static class ClubSite
         note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
         if (_notes++ < 10) Out.Line($"clubsite: built {players.Count} players ({scored} scored), panel {_lastRect}");
+    }
+
+    private static List<League.Known> DirectRead(float now)
+    {
+        if (_directState == 3) return Direct;
+        if (_directState == 0)
+        {
+            var tactic = Fm.Context(_first, "tactic", out var where);
+            if (tactic == null) { if (_notes++ < 10) Out.Line("clubsite: no names in FM's table and no tactic binding found"); _directState = 3; return Direct; }
+            _directState = 1;
+            _directSince = now;
+            _issued = 1; _answered = 0;
+            if (_notes++ < 10) Out.Line($"clubsite: reading the squad from tactic.SquadPlayers (bound at {where})");
+            Handles.Add(Fm.Request(tactic, "SquadPlayers", v =>
+            {
+                if (_directState != 1) return;
+                _answered++;
+                var l = Fm.AsList(v);
+                int n = Math.Min(Fm.N(l), 60);
+                for (int i = 0; i < n; i++) { var p = Fm.AsTyped(l[i]); if (p != null) Sources.Enqueue(p); }
+                _directState = 2;
+            }));
+            return Direct;
+        }
+        if (_directState == 1 && now - _directSince > 5f) { _directState = 3; if (_notes++ < 10) Out.Line("clubsite: tactic.SquadPlayers did not answer"); return Direct; }
+        if (_directState == 2 && Sources.Count == 0 && (_answered >= _issued || now - _directSince > 8f))
+        {
+            _directState = 3;
+            Fm.Release(Handles);
+            Direct.RemoveAll(k => string.IsNullOrEmpty(k.Name));
+            if (_notes++ < 10) Out.Line($"clubsite: squad read directly, {Direct.Count} players ({_answered}/{_issued} answers)");
+        }
+        return _directState == 3 ? Direct : new List<League.Known>();
+    }
+
+    private static void DirectIssue()
+    {
+        var fields = League.Fields;
+        for (int k = 0; k < 6 && Sources.Count > 0; k++)
+        {
+            var src = Sources.Dequeue();
+            var row = new float[fields.Length];
+            for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
+            var kn = new League.Known { Name = "", Values = row };
+            Direct.Add(kn);
+            for (int f = 0; f < fields.Length; f++)
+            {
+                int fi = f;
+                Ask(src, fields[f], v => { float x = (float)(Fm.Num(v) ?? double.NaN); row[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; });
+            }
+            Ask(src, "Name", v => kn.Name = Fm.Text(v?.AsString() ?? ""));
+        }
+    }
+
+    private static void Ask(SI.Core.TypedValue src, string path, Action<SI.Core.TypedValue> sink)
+    {
+        _issued++;
+        bool done = false;
+        try { Handles.Add(Fm.Request(src, path, v => { if (done) return; done = true; _answered++; try { sink(v); } catch { } })); }
+        catch { _answered++; }
     }
 
     private static void H(VisualElement row, string text, float w, bool right, float grow = 1f)

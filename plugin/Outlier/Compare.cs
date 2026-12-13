@@ -101,10 +101,12 @@ internal static class Compare
         try { return a.Pointer == b.Pointer || a.Equals(b); } catch { return false; }
     }
 
+    // The Statistics tab's content container (class base-template-grow), not the tab button of the
+    // same name in #TabButtons (0.5.6 put the panel in the button row).
     private static VisualElement Find(VisualElement e, string name, int d)
     {
-        if (e == null || d > 25) return null;
-        if (e.name == name) return e;
+        if (e == null || d > 25 || e.name == "TabButtons") return null;
+        if (e.name == name && e.ClassListContains("base-template-grow")) return e;
         for (int i = 0; i < e.hierarchy.childCount; i++)
         {
             var f = Find(e.hierarchy[i], name, d + 1);
@@ -183,6 +185,7 @@ internal static class Compare
         Head(body, _r, rt, false);
 
         _stats.hierarchy.Insert(0, _panel);
+        _panel.style.minHeight = 300;
         if (_notes++ < 10) Out.Line($"compare: {_l.Name} ({lt?.Short}, from {_l.Where}) vs {_r.Name} ({rt?.Short}, from {_r.Where}), {measures.Count} measures, {_l.Got + _r.Got}/{_l.Asked + _r.Asked} values");
     }
 
