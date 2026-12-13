@@ -38,7 +38,14 @@ internal static class Hover
 
     private static void ShowPostfix(Tooltip tooltip)
     {
-        try { _pending = tooltip; _pendingAt = Time.realtimeSinceStartup; } catch { }
+        try
+        {
+            _pending = tooltip;
+            _pendingAt = Time.realtimeSinceStartup;
+            // Try at once, so the card is hidden before its first frame is drawn.
+            if (Open(tooltip, _pendingAt)) _pending = null;
+        }
+        catch { }
     }
 
     // A card being read: its section and the values asked for.
@@ -49,7 +56,7 @@ internal static class Hover
         public int Asked, Got;
         public float Since;
         public string Name = "";
-        public bool Built;
+        public bool Built, Measured;
         public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
 
@@ -59,12 +66,14 @@ internal static class Hover
     {
         try
         {
-            if (_pending != null && now - _pendingAt > 0.05f)
+            // Every frame from the moment FM shows the card (it used to wait 50 ms, visibly), until the
+            // player grid is there or half a second has passed.
+            if (_pending != null)
             {
                 var t = _pending;
-                _pending = null;
-                Open(t, now);
+                if (Open(t, now) || now - _pendingAt > 0.5f) _pending = null;
             }
+            TickVeil(now);
             if (_card == null) return;
             if (_card.Host.panel == null) { Close(); return; }
             if (!_card.Built && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && League.Ready)
@@ -73,6 +82,15 @@ internal static class Hover
                 Fm.Release(_card.Handles);
                 BoxTiles(_card.Grid);
                 Build(_card);
+            }
+            else if (_card.Built && !_card.Measured && _card.Section.childCount > 0)
+            {
+                var last = _card.Section[_card.Section.childCount - 1].layout;
+                if (!float.IsNaN(last.yMax) && last.height > 0)
+                {
+                    _card.Measured = true;
+                    if (_notes < 30) Note($"hover: data strip needs {last.yMax + 11:0} of the {Reserved:0} reserved");
+                }
             }
         }
         catch (Exception e) { Note("hover: " + e); }
@@ -84,7 +102,7 @@ internal static class Hover
         _card = null;
     }
 
-    private static void Open(Tooltip tip, float now)
+    private static bool Open(Tooltip tip, float now)
     {
         // Find FM's player report grid in the tooltip's content.
         VisualElement grid = null;
@@ -95,11 +113,11 @@ internal static class Hover
             grid = Find(r, 0);
             if (grid != null) break;
         }
-        if (grid == null) return;
+        if (grid == null) return false;
 
         var sw = grid.hierarchy.parent;
         var host = sw?.hierarchy.parent;
-        if (host == null) return;
+        if (host == null) return false;
 
         // The player this card is about: the tooltip's "binding" parameter.
         TypedValue player = null;
@@ -111,7 +129,7 @@ internal static class Hover
             player = Fm.B.Get(ref nk);
         }
         catch (Exception e) { Note("hover: could not read the card's player: " + e.Message); }
-        if (player == null) { Note("hover: card has no player value"); return; }
+        if (player == null) { Note("hover: card has no player value"); return true; }
 
         if (_card != null) Close();
         for (int i = host.hierarchy.childCount - 1; i >= 0; i--)
@@ -145,7 +163,78 @@ internal static class Hover
         BoxTiles(grid);
         card.Section = Section(host);
         var wait = Lbl(card.Section, League.Ready ? "Reading player data…" : "Outlier is reading the league's data; the data view appears in a minute.", 12, Muted);
+        HideUntilSettled(host, now);
         if (_notes < 20) Note($"hover: card for {Fm.Text(Fm.Describe(player)).Substring(0, Math.Min(120, Fm.Text(Fm.Describe(player)).Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}");
+        return true;
+    }
+
+    // ---- no jump (Nathan 13 Dec 20:41: "Fix the jump that happens when loading the player pop up") ----
+    // The card used to grow twice after it appeared: once when our placeholder went in, again when the
+    // data strip replaced it, and FM moved the card each time to keep it on screen. Now our section has
+    // its final height from the start (Reserved), and the whole card is kept invisible until its size and
+    // place have held still for a few frames, then faded in. Never hidden longer than MaxHidden.
+    private const float Reserved = 236f, MaxHidden = 0.6f, FadeTime = 0.12f;
+    private static VisualElement _veil;
+    private static float _veilSince, _fadeFrom;
+    private static Rect _veilRect;
+    private static int _still;
+
+    private static void HideUntilSettled(VisualElement host, float now)
+    {
+        var top = CardRoot(host);
+        if (top == null) return;
+        if (_veil != null && _veil.Pointer != top.Pointer) Show(_veil);
+        _veil = top;
+        _veil.style.opacity = 0f;
+        _veilSince = now;
+        _fadeFrom = -1;
+        _still = 0;
+        _veilRect = default;
+    }
+
+    // The card's outermost box: the highest ancestor of the card content that is still card-sized
+    // (never a full-screen layer, never the panel root).
+    private static VisualElement CardRoot(VisualElement host)
+    {
+        var root = host.panel?.visualTree;
+        if (root == null) return host;
+        var rb = root.worldBound;
+        VisualElement best = host;
+        for (var a = host.hierarchy.parent; a != null && a.Pointer != root.Pointer; a = a.hierarchy.parent)
+        {
+            var wb = a.worldBound;
+            if (float.IsNaN(wb.width) || float.IsNaN(wb.height)) break;
+            if (wb.width >= rb.width * 0.7f || wb.height >= rb.height * 0.85f) break;
+            best = a;
+        }
+        return best;
+    }
+
+    private static void Show(VisualElement e)
+    {
+        try { e.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
+    }
+
+    private static void TickVeil(float now)
+    {
+        if (_veil == null) return;
+        if (_veil.panel == null) { _veil = null; return; }
+        if (_fadeFrom >= 0)
+        {
+            float t = Mathf.Clamp01((now - _fadeFrom) / FadeTime);
+            if (t >= 1f) { Show(_veil); _veil = null; return; }
+            _veil.style.opacity = t;
+            return;
+        }
+        var r = _veil.worldBound;
+        bool same = Mathf.Abs(r.x - _veilRect.x) < 0.5f && Mathf.Abs(r.y - _veilRect.y) < 0.5f && Mathf.Abs(r.width - _veilRect.width) < 0.5f && Mathf.Abs(r.height - _veilRect.height) < 0.5f;
+        _still = same && r.width > 10 ? _still + 1 : 0;
+        _veilRect = r;
+        if (_still >= 3 || now - _veilSince > MaxHidden)
+        {
+            if (_notes < 30) Note($"hover: card shown after {(now - _veilSince) * 1000:0} ms ({(_still >= 3 ? "settled" : "time limit")})");
+            _fadeFrom = now;
+        }
     }
 
     private static VisualElement Find(VisualElement e, int depth)
@@ -196,6 +285,10 @@ internal static class Hover
         s.style.borderTopLeftRadius = 6; s.style.borderTopRightRadius = 6;
         s.style.borderBottomLeftRadius = 6; s.style.borderBottomRightRadius = 6;
         s.pickingMode = PickingMode.Ignore;
+        // Final height from the start, so filling it in later never resizes (and moves) the card.
+        s.style.height = Reserved;
+        s.style.flexShrink = 0;
+        s.style.overflow = Overflow.Hidden;
         host.hierarchy.Add(s);
         return s;
     }
