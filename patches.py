@@ -439,6 +439,163 @@ def ultrawide_tiles(ctx):
     return _ultrawide(ctx, uw.tile_layouts)
 
 
+# ---------------------------------------------------------------- player hover card and Overview, to Nathan's old layouts
+def _tile(ctx, desc_name, w, h):
+    """(description object, its w x h configuration) from the tile layouts bundle, or (None, None)"""
+    import copy
+    d = ctx.objs.get(desc_name)
+    if not d: return None, None
+    c = [c for c in d.read_typetree()['<Configurations>k__BackingField'] if c['Size'] == {'x': w, 'y': h}]
+    return (d, copy.deepcopy(c[0])) if c else (d, None)
+
+
+def _place(tt, template, plan, ctx):
+    """lay out a composition: plan = [(element id, description name, x, y, w, h)]. Existing elements move; missing ones are
+    added (copied from template, an existing entry). Anything not in the plan is removed. Returns the descriptions used."""
+    import copy
+    by = {g['m_elementID']: g for g in tt['m_gridComponents']}
+    out, used = [], []
+    for eid, dname, x, y, w, h in plan:
+        d, cfg = _tile(ctx, dname, w, h)
+        if not d or not cfg: print('SKIP: no %s %dx%d' % (dname, w, h)); return None
+        g = copy.deepcopy(by.get(eid) or template)
+        g.update({'m_elementID': eid, 'm_configDescriptions': [{'m_FileID': 0, 'm_PathID': d.path_id}], 'm_configDescriptionKeys': [],
+                  'm_gridElementConfigs': [cfg], 'm_location': {'x': x, 'y': y, 'width': w, 'height': h},
+                  'm_minSize': {'x': w, 'y': h}, 'm_maxSize': {'x': 100, 'y': h}})
+        out.append(g); used.append(d)
+    tt['m_gridComponents'] = out
+    old = {p['m_elementID']: p for p in tt['m_placementBindings']}
+    tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
+                                 for e, *_ in plan]
+    return used
+
+
+def _allow(ctx, set_name, descs):
+    """add tile descriptions to a composition's tile set, so FM accepts them in the layout"""
+    s = ctx.objs.get(set_name)
+    if not s: return
+    ts = s.read_typetree(); have = {d['m_PathID'] for d in ts['m_gridElementDescriptions']}; n = 0
+    for d in descs:
+        if d.path_id not in have: ts['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': d.path_id}); n += 1
+    if n: s.save_typetree(ts)
+
+
+# Nathan's old hover card (CTRL 27 + ctrl27-ultrawide): banner and the recommendation with CA/PA across the top; the
+# attribute table (best role's key attributes highlighted) with positional ability and contract beside it; Form, Season
+# Stats and Career Stats along the bottom with happiness and fitness. Rebuilt from FM's own tiles, 14 columns.
+TIP_PLAN = (('PlayerReportHeaderTooltip', 'PlayerReportHeaderTooltipDescription', 0, 0, 10, 2),
+            ('CoachScoutReportBlock', 'CoachScoutReportTooltipBlockDescription', 10, 0, 4, 2),
+            ('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription', 0, 2, 10, 4),
+            ('PlayerPositionalTooltip', 'PlayerPositionalAbilityTooltipBlockDescription', 10, 2, 4, 2),
+            ('PlayerContract', 'PlayerContractTileDescription', 10, 4, 4, 2),
+            ('PlayerForm', 'PlayerFormTileDescription', 0, 6, 4, 2),
+            ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 4, 6, 4, 2),
+            ('CareerStats', 'CareerStatsTileDescription', 8, 6, 2, 2),
+            ('PlayerHappiness', 'PlayerHappinessTooltipBlockDescription', 10, 6, 2, 2),
+            ('PlayerFitness', 'PlayerFitnessTileDescription', 12, 6, 2, 2))
+# what each new hover-card tile is handed from the card (the names its template expects)
+TIP_BINDINGS = {'PlayerContract': ('player', 'isonmainscreen'), 'PlayerForm': ('player', 'team', 'isonmainscreen'),
+                'PlayerSeasonStats': ('player',), 'CareerStats': ('player', 'human', 'isonmainscreen'),
+                'PlayerFitness': ('player', 'human', 'isonmainscreen')}
+
+# Nathan's old Overview: everything about the player's state under the attributes rather than below the fold:
+# form, happiness, fitness/sharpness, tactical effectiveness and training in one row, then Performance Data, Season Stats
+# and Career Stats.
+OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription', 0, 0, 20, 6),
+                 ('PlayerForm', 'PlayerFormTileDescription', 0, 6, 4, 2),
+                 ('Happiness', 'PlayerHappinessTileDescription', 4, 6, 4, 2),
+                 ('FItness', 'PlayerFitnessTileDescription', 8, 6, 4, 2),
+                 ('TacticalEffectiveness', 'PlayerReportTacticalEffectivenessTileDescription', 12, 6, 4, 2),
+                 ('PlayerTrainingOverview', 'PlayerTrainingOverviewTileDescription', 16, 6, 4, 2),
+                 ('PlayerPerformanceData', 'PlayerPerformanceDataTileDescription', 0, 8, 8, 4),
+                 ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 8, 8, 8, 4),
+                 ('CareerStats', 'CareerStatsTileDescription', 16, 8, 4, 4))
+
+
+@patch(TILE_LAYOUTS, 'Player hover card and Overview: Nathan\'s old layouts')
+def player_card_layouts(ctx):
+    """Hover card: 14 columns (see TIP_PLAN). Overview (21:9 layout): the player's state tiles in a row under the attributes
+    (see OVERVIEW_PLAN)."""
+    done = []
+    o = ctx.objs.get('PlayerReportTooltipGridComposition')
+    if o:
+        tt = o.read_typetree(); tmpl = next(g for g in tt['m_gridComponents'] if g['m_elementID'] == 'CoachScoutReportBlock')
+        used = _place(tt, tmpl, TIP_PLAN, ctx)
+        if used:
+            o.save_typetree(tt); _allow(ctx, 'PlayerReportTooltipGridElementSet', used); done.append('hover card 14x8')
+    else: print('SKIP: no PlayerReportTooltipGridComposition')
+    o = ctx.objs.get('PlayerReportOverviewComposition-Large')
+    if o:
+        tt = o.read_typetree(); tmpl = next(g for g in tt['m_gridComponents'] if g['m_elementID'] == 'CareerStats')
+        used = _place(tt, tmpl, OVERVIEW_PLAN, ctx)
+        if used:
+            o.save_typetree(tt); _allow(ctx, 'PlayerReportOverviewTileSet', used); done.append('overview state row')
+    else: print('SKIP: no PlayerReportOverviewComposition-Large')
+    return ', '.join(done) or None
+
+
+@patch(GAMEWORLD, 'Player hover card: hand the new tiles the player, and highlight the best role\'s attributes')
+def player_card_bindings(ctx):
+    """The card's tile grid hands each tile the names it expects (by element id); the new ones get theirs. The card's
+    attribute table already declares `rolemask` (which highlights key and preferable attributes) but nothing fills it: a
+    hidden copy of the profile's role table, reading the player's best position and In Possession roles, selects its first
+    (best) row into it."""
+    import copy
+    done = []
+    t = ctx.tree('PlayerReportPreviewTooltipContent')
+    grids = [r for r in (t.R if t else []) if isinstance((r.get('data') or {}).get('Bindings'), dict)
+             and 'm_gridElementBindingData' in r['data']['Bindings'] and not r['data'].get('name')]
+    if len(grids) == 1:
+        B = grids[0]['data']['Bindings']; have = {(x['DescriptionAndMapping']['DescriptionName'], x['DescriptionAndMapping']['MappingName'])
+                                                  for x in B['m_gridElementBindingData']}
+        names = {x['name'] for x in B['m_nameBindings']}; tmpl = B['m_gridElementBindingData'][0]; n = 0
+        for eid, maps in TIP_BINDINGS.items():
+            for m in maps:
+                if (eid, m) in have or m not in names: continue
+                x = copy.deepcopy(tmpl); x['DescriptionAndMapping'].update({'DescriptionName': eid, 'MappingName': m}); x['BindingPath']['m_path'] = ''
+                B['m_gridElementBindingData'].append(x); n += 1
+        t.save(); done.append('card tiles bound (%d)' % n)
+    else: print('SKIP: hover card grid not found', len(grids))
+
+    a = ctx.tree('PlayerAttributesTooltipBlock')
+    rs = ctx.other(GLOBAL).get('role_selector-large')
+    remap_src = ctx.tree('PlayerSeasonStatsTile_4x2')
+    if not a or not rs or not remap_src: print('SKIP: best-role highlight parts missing'); return ', '.join(done) or None
+    from engine import Tree
+    st = Tree(rs); table = st.named('RoleTable')
+    content = a.named('Content')
+    varel = [r for r in a.R if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingVariablesComponent']
+    vars_ = [r for r in a.R if 'ValueVariables' in (r.get('data') or {}) and varel and r['data'].get('uxmlAssetId') == varel[0]['data']['m_Id']]
+    remap = [rid for rid, r in remap_src.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper']
+    if len(table) != 1 or len(content) != 1 or len(vars_) != 1 or len(varel) != 1 or not remap \
+            or not any(v['m_name'] == 'rolemask' for v in vars_[0]['data']['ValueVariables']) or a.with_class('olr-tip-best-role'):
+        print('SKIP: hover card attribute table is not the layout this was written for'); return ', '.join(done) or None
+    # In Possession roles
+    if not any(v['m_name'] == 'InPossession' for v in vars_[0]['data']['ValueVariables']):
+        vars_[0]['data']['ValueVariables'].append({'m_name': 'InPossession', 'm_scopeValue': {'m_serializedData': 'Bool|1|'}})
+        varel[0]['data']['m_Properties'][0]['value'] += ',{InPossession}{Bool|1|}'
+    # the hidden role table, inside a remapper that points it at the player's best position
+    el = copy.deepcopy(remap_src.refs[remap[0]]); sd = copy.deepcopy(remap_src.sd(el))
+    w, srid, uid = a.rid(), a.rid(), a.uid(1720008001)
+    el['rid'] = w; el['data'].update({'m_Id': uid, 'm_Parent': {'rid': content[0]}, 'm_Children': [], 'm_SerializedData': {'rid': srid},
+                                      'm_RuleIndex': -1, 'm_Classes': ['olr-tip-best-role']})
+    sd['rid'] = srid; sd['data']['uxmlAssetId'] = uid; sd['data']['name'] = 'OlrTipBestRole'
+    def m(frm, to): return {'m_serialisedType': 0, 'from': frm, 'to': {'m_path': to}, 'type': {'id': 0}}
+    sd['data']['Mappings'] = [m('human', 'game.GameCurrentManager'), m('report', 'Person.PlayerReportForContextTeam'),
+                              m('team', 'game.GameCurrentManager.team'), m('positionmask', 'Person.BestPositionMask'),
+                              m('selectedPositionMask', 'Person.BestPositionMask')]
+    a.R.extend([el, sd]); a.refs[w] = el; a.refs[srid] = sd
+    tb = a.clone(st, table[0], w, 1720008011, classes=['olr-tip-best-role-table'])
+    tsd = a.sd(a.refs[tb])['data']
+    tsd.update({'name': 'OlrTipBestRoleTable', 'SelectionMode': 1, 'DefaultSelectFirstElement': 1, 'ClearSelectionOnListChange': 1,
+                'ClearSelectionOnListChange_UxmlAttributeFlags': 1, 'PersistSelection': 0})
+    tsd['SelectedItemsBinding']['m_path'] = 'rolemask'
+    el['data']['m_Children'].append({'rid': tb})
+    a.refs[content[0]]['data']['m_Children'].insert(0, {'rid': w})
+    a.save(); done.append('best-role highlights')
+    return ', '.join(done)
+
+
 # ---------------------------------------------------------------- command line
 
 
@@ -465,7 +622,15 @@ def attribute_colours(ctx):
             bf = (r.get('data') or {}).get('BindFunction')
             if isinstance(bf, dict) and bf['m_target']['m_guid'] != staff_fn['m_target']['m_guid'] \
                     and bytes(bf['m_inputs']['m_variable']['m_argumentBytes']).endswith(b'\x01\x08minValue'):
-                r['data']['BindFunction'] = _copy.deepcopy(staff_fn); n += 1
+                fn = _copy.deepcopy(staff_fn)
+                if name == 'AttributeBadge':
+                    # the player badge's lookup reads the shown number (propertyValue), as FM's own manager-creation badge
+                    # does: minValue is the unrounded value, so a 9 stored as 9.3 was looked up as above 9 and took the 10-11
+                    # colour
+                    from engine import retarget
+                    a = fn['m_inputs']['m_variable']
+                    a['m_argumentBytes'] = list(retarget(bytes(a['m_argumentBytes']), 'propertyValue'))
+                r['data']['BindFunction'] = fn; n += 1
         if n: o.save_typetree(tt); done.append(f'{name} {n}')
     return ', '.join(done) or None
 
