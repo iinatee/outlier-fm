@@ -269,8 +269,6 @@
    its own 4px gap. */
 .bookmarks-button-container.bookmarks-button-container.bookmarks-button-container {
     margin-right: 0;
-    flex-shrink: 1;
-    min-width: 0;
 }
 
 .bookmarks-button #IndicatorVisible {
@@ -291,13 +289,9 @@
     margin-right: 0;
 }
 
-/* Bookmarks look like the section tabs beside them (same text size and spacing), one step quieter. */
-/* On screens with many section tabs (Training, Squad) the bookmarks don't all fit: every bookmark may shrink, its label
-   ending in "...", instead of the last ones being cut off at the bar's edge. */
+/* Bookmarks look like the section tabs beside them (same spacing), one step smaller and quieter. */
 .bookmarks-button.bookmarks-button.bookmarks-button,
 .bookmarks-button.bookmarks-button.bookmarks-button:hover {
-    flex-shrink: 1;
-    min-width: 24px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     padding-top: 0;
@@ -307,15 +301,14 @@
 }
 
 .bookmarks-button .bookmark-label.bookmark-label.bookmark-label {
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
     margin-left: 0;
     padding-top: 0;
-    font-size: var(--body-md-size);
-    -unity-font-definition: var(--body-md-family);
+    font-size: var(--body-sm-size);     /* 12px, one step under the tabs' 14px: the bookmarks list is FM's scrolling
+                                           list, whose items never shrink, so on the busiest screens (Training: 13
+                                           bookmarks, 7 tabs) the last ones were cut at the bar's edge. Measured 13 Dec:
+                                           Training overflowed by about 95 USS px at 14px; 12px frees about 145. */
+    -unity-font-definition: var(--body-sm-family);
     -unity-font-style: normal;
     color: var(--olr-soft);
 }

@@ -957,7 +957,9 @@ def attribute_colours(ctx):
 # ---------------------------------------------------------------- form cards (Outlier's own, CTRL-like data display)
 FORM_ITEM_LARGE = '6b52fcf9f1296374da163f5158070969'      # PlayerFormBarChartItemLarge (GLOBAL)
 FORM_CARD_TILES = ('PlayerFormTile_4x2', 'PlayerFormTile_4x4', 'PlayerFormTile_8x4')
-FORM_CARD_WIDTH = 86.0
+FORM_CARD_WIDTH = {'8x4': 116.0}   # wide tile: full card (date, crests and score, rating)
+FORM_CARD_COMPACT = 56.0          # 4x2 and 4x4 (hover card): score and rating only; the tooltip has the rest
+FORM_FIXED_HEIGHT_CLASS = 'data_display-graphs-tile_elements-x_y_axis-trend-neutral-tile-2x4-size-small'
 TEAM_ICON = ('TeamIcon20px', '768046c88dcfde74f85a0b2c23df54d0')
 RATING_CELL = ('SmallPlayerRatingCell', 'ea1fd3f918a96a048b7b079b5550bdaa')
 
@@ -1034,8 +1036,14 @@ def form_tiles_cards(ctx):
         d = t.sd(t.refs[lists[0]])['data']
         if not isinstance(d.get('RowTemplate'), dict) or 'm_AssetGUID' not in d['RowTemplate']:
             print('SKIP: form list row template not as expected in', n); continue
-        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH
-        t.add_class(lists[0], 'olr-fc-list'); t.save(); done.append(n.split('_')[-1])
+        size = n.split('_')[-1]; wide = size in FORM_CARD_WIDTH
+        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH.get(size, FORM_CARD_COMPACT)
+        t.add_class(lists[0], 'olr-fc-list')
+        if not wide: t.add_class(lists[0], 'olr-fc-list--compact')
+        # FM's fixed 56px graph frame around the list (4x4, 8x4) would let the taller cards spill over what follows
+        parent = t.refs[lists[0]]['data']['m_Parent']['rid']
+        if FORM_FIXED_HEIGHT_CLASS in (t.refs[parent]['data'].get('m_Classes') or []): t.add_class(parent, 'olr-fc-frame')
+        t.save(); done.append(size + ('' if wide else ' compact'))
     return 'cards in ' + ', '.join(done) if done else None
 
 

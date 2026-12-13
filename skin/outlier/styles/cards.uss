@@ -8,9 +8,36 @@
 }
 
 .olr-fc-list.olr-fc-list {
-    height: 92px;
-    min-height: 92px;
+    height: 88px;
+    min-height: 88px;
     padding-bottom: 0;
+}
+
+/* FM's 56px graph frame around the list (patch tags it): it takes the cards' height, so they no longer spill over the
+   table or the stats below. */
+.olr-fc-frame.olr-fc-frame.olr-fc-frame {
+    height: auto;
+    min-height: 0;
+}
+
+/* Compact cards (4x2 and 4x4 tiles, the hover card): 56px slots, score over rating; date and crests are in the tooltip. */
+.olr-fc-list--compact.olr-fc-list--compact {
+    height: 54px;
+    min-height: 54px;
+}
+
+.olr-fc-list--compact .olr-fc.olr-fc {
+    margin: 0 2px;
+    padding: 5px 2px 5px 2px;
+}
+
+.olr-fc-list--compact .olr-fc-date,
+.olr-fc-list--compact .olr-fc-crest {
+    display: none;
+}
+
+.olr-fc-list--compact .olr-fc-teams {
+    margin: 0 0 3px 0;
 }
 
 .olr-fc-list .olr-fc-bar {
