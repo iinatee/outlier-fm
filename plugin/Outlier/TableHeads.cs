@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Match day, Key Statistics table beside each formation pitch (table view
+// PlayerAdaptiveFormationStatsKeyStatisticsTable: in match, half time, full time).
+// Nathan 13 Dec 18:40: "Column names and alignment in the full time team table".
+// FM builds this header row in code, so the skin can't reach the titles. The plugin:
+//  - renames the cryptic titles (Pkd -> Pos, Pas % -> Passes, Key Ps -> Key Passes, OP-KP -> Open-Play KP);
+//  - aligns each header title like its column's cells (measured from the first rows: left, centre or right,
+//    with the same inset), so a title sits over its figures.
+// Tables are found by the census walk; this only reads and restyles header labels, never the rows.
+internal static class TableHeads
+{
+    private static readonly Dictionary<string, string> Titles = new()
+    {
+        ["Pkd"] = "Pos", ["Pas %"] = "Passes", ["Key Ps"] = "Key Passes", ["OP-KP"] = "Open-Play KP",
+    };
+
+    private sealed class T { public StreamedTable Table; public int Sig; public bool Logged; }
+    private static readonly Dictionary<IntPtr, T> Tables = new();
+    private static float _next;
+    private static int _notes;
+
+    public static void Notice(VisualElement e)
+    {
+        if (Tables.ContainsKey(e.Pointer)) return;
+        StreamedTable st;
+        try { st = e.TryCast<StreamedTable>(); } catch { return; }
+        if (st == null || !IsKeyStats(st)) return;
+        if (Tables.Count > 8) Tables.Clear();
+        Tables[e.Pointer] = new T { Table = st };
+        if (_notes++ < 10) Out.Line($"tableheads: Key Statistics table found ({View(st)}), {st.layout.width:0} wide");
+    }
+
+    private static string View(StreamedTable st)
+    {
+        try { return st.m_streamedTableView?.SerialisedName ?? st.m_viewKey ?? "?"; } catch { return "?"; }
+    }
+
+    private static bool IsKeyStats(StreamedTable st)
+    {
+        if (View(st).IndexOf("KeyStatistics", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        // Fallback: the header set itself.
+        int hits = 0;
+        try
+        {
+            var cols = st.m_columns;
+            for (int i = 0; cols != null && i < cols.Count; i++)
+            {
+                var t = Fm.Text(cols[i]?.Header?.TextLabel?.text ?? "");
+                if (t == "OP-KP" || t == "Key Ps" || t == "Sprints" || t == "Open-Play KP" || t == "Key Passes") hits++;
+            }
+        }
+        catch { }
+        return hits >= 3;
+    }
+
+    public static void Tick(float now)
+    {
+        if (Tables.Count == 0 || now < _next) return;
+        _next = now + 0.5f;
+        List<IntPtr> dead = null;
+        foreach (var kv in Tables)
+        {
+            var t = kv.Value;
+            try
+            {
+                if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
+                Apply(t);
+            }
+            catch (Exception e) { (dead ??= new()).Add(kv.Key); if (_notes++ < 10) Out.Line("tableheads: " + e.Message); }
+        }
+        if (dead != null) foreach (var k in dead) Tables.Remove(k);
+    }
+
+    private static void Apply(T t)
+    {
+        var cols = t.Table.m_columns;
+        if (cols == null) return;
+        var log = !t.Logged ? new System.Text.StringBuilder() : null;
+        for (int i = 0; i < cols.Count; i++)
+        {
+            var col = cols[i];
+            var label = col?.Header?.TextLabel;
+            if (label == null) continue;
+            string raw = Fm.Text(label.text ?? "");
+            if (Titles.TryGetValue(raw, out var nice)) { label.text = nice; raw = nice; }
+
+            // Where the column's content sits in its cells, from up to five rows.
+            var cells = col.Cells;
+            if (cells == null || cells.Count == 0) continue;
+            float bestDiff = -1, lg = 0, rg = 0;
+            VisualElement probe = null;
+            for (int r = 0; r < cells.Count && r < 5; r++)
+            {
+                var cell = cells[r];
+                if (cell == null || cell.panel == null) continue;
+                var txt = FirstText(cell, 0);
+                if (txt == null) continue;
+                var cb = cell.worldBound; var tb = txt.worldBound;
+                if (float.IsNaN(cb.width) || float.IsNaN(tb.width) || cb.width < 4) continue;
+                float l = tb.xMin - cb.xMin, rr = cb.xMax - tb.xMax;
+                float d = Mathf.Abs(l - rr);
+                if (d > bestDiff) { bestDiff = d; lg = l; rg = rr; probe = txt; }
+            }
+            if (probe == null) continue;
+            var lb = label.worldBound;
+            var hb = col.Header.Root?.worldBound ?? lb;
+            TextAnchor a;
+            if (bestDiff < 6) a = TextAnchor.MiddleCenter;
+            else if (lg < rg) a = TextAnchor.MiddleLeft;
+            else a = TextAnchor.MiddleRight;
+
+            // Stretch the title across its header cell, then inset it like the cell content.
+            if (label.style.flexGrow != 1) label.style.flexGrow = 1;
+            label.style.alignSelf = Align.Stretch;
+            label.style.unityTextAlign = a;
+            var pb = probe.worldBound;
+            float padL = 0, padR = 0;
+            if (a == TextAnchor.MiddleLeft) padL = Mathf.Max(0, pb.xMin - hb.xMin);
+            else if (a == TextAnchor.MiddleRight) padR = Mathf.Max(0, hb.xMax - pb.xMax);
+            else
+            {
+                float shift = pb.center.x - hb.center.x;
+                if (shift > 0) padL = 2 * shift; else padR = -2 * shift;
+            }
+            padL = Mathf.Round(padL); padR = Mathf.Round(padR);
+            if (Mathf.Abs(label.resolvedStyle.paddingLeft - padL) > 0.5f) label.style.paddingLeft = padL;
+            if (Mathf.Abs(label.resolvedStyle.paddingRight - padR) > 0.5f) label.style.paddingRight = padR;
+            log?.Append($" | {col.ColumnID} '{raw}' {a.ToString().Replace("Middle", "")} gaps {lg:0}/{rg:0} pad {padL:0}/{padR:0} head {hb.width:0} cell-text {Fm.Text((probe as TextElement)?.text ?? "")}");
+        }
+        if (log != null && log.Length > 0)
+        {
+            t.Logged = true;
+            if (_notes++ < 20) Out.Line("tableheads: columns" + log);
+        }
+    }
+
+    private static TextElement FirstText(VisualElement e, int depth)
+    {
+        if (e == null || depth > 8) return null;
+        if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) return null;
+        var t = e.TryCast<TextElement>();
+        if (t != null && !string.IsNullOrWhiteSpace(t.text)) return t;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = FirstText(e.hierarchy[i], depth + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+}
