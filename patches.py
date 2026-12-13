@@ -89,13 +89,15 @@ def all_bookmarks(ctx):
     return f'{n} list, slot tagged'
 
 
-@patch(TILE_LAYOUTS, 'Tiles: Player Search bottom bar fills the width')
+@patch(TILE_LAYOUTS, 'Tiles: Player Search and club site bottom bars fill the width')
 def player_search_bar_grow(ctx):
     """Player Database / Player Search: the bottom bar of small tiles (Transfer Window, Scouting Range, Recommendations,
     Shortlists, Budgets, Focuses) had a fixed width, so on Nathan's 3440 screen it stopped about 170 px short of the right
-    edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen."""
+    edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen. The club site's Show Tiles row
+    (Fixture Schedule ... Facts) stopped the same 170 px short (seen 13 Dec 05:35)."""
     n = 0
-    for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC'):
+    for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC',
+                 'ClubSiteBottomTilesComposition-Large'):
         o = ctx.objs.get(name)
         if not o: print('SKIP: no', name); continue
         tt = o.read_typetree(); gcs = tt.get('m_gridComponents') or []

@@ -352,3 +352,10 @@
 .tactics-row-highlight-highlighted.tactics-row-highlight-highlighted.tactics-row-highlight-highlighted {
     background-color: rgba(157, 185, 218, 0.14);
 }
+
+/* Club site > Transfer History: FM gives Transfers In and Transfers Out 50% of the column each, but the In half's
+   content runs past its 50%, so the Out heading was drawn over the last In rows (seen 13 Dec on Roda and Liverpool).
+   Clip each half to its own box; each table scrolls inside it. */
+#TransferHistory #In, #TransferHistory #Out {
+    overflow: hidden;
+}
