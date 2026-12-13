@@ -77,6 +77,16 @@ internal static class Sections
         return null;
     }
 
+    // FM's Choose Visuals category of a tile (by its title) in an analytics grid, if known.
+    internal static string CategoryFor(VisualElement grid, string title)
+    {
+        if (grid == null || !States.TryGetValue(grid.Pointer, out var st)) return null;
+        return st.CatOf.TryGetValue(Norm(title), out var c) ? c : null;
+    }
+
+    internal static IReadOnlyList<string> Categories(VisualElement grid) =>
+        grid != null && States.TryGetValue(grid.Pointer, out var st) ? st.Order : (IReadOnlyList<string>)Array.Empty<string>();
+
     private static void Drop()
     {
         foreach (var st in States.Values) { try { st.Bar?.RemoveFromHierarchy(); Fm.Release(st.Handles); } catch { } }

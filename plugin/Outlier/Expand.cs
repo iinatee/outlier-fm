@@ -1268,7 +1268,40 @@ internal static class Expand
             TRow(t, false, (Short(sc.YLabel), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
             TRow(t, false, (Short(sc.XLabel), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
-        var spacer = new VisualElement(); spacer.style.flexGrow = 1; left.Add(spacer);
+        // Related measures from the other tiles (same Choose Visuals category first), as score bars.
+        if (own != null && sc.Pts.Count(p => p.Own) == 1)
+        {
+            var rel = Related(m, 14).Where(i => !i.Here && Key(i.S.Name) != Key(sc.XLabel) && Key(i.S.Name) != Key(sc.YLabel)).Take(12).ToList();
+            if (rel.Count > 0)
+            {
+                string cat = Sections.CategoryFor(_grid, m.Caption);
+                var rh = Lbl(left, cat != null ? "MORE " + cat.ToUpperInvariant() : "RELATED MEASURES", 10.5f, Muted, true);
+                rh.style.letterSpacing = 1f; rh.style.marginTop = 14; rh.style.marginBottom = 4;
+                var rsv = new ScrollView(ScrollViewMode.Vertical);
+                rsv.style.flexGrow = 1;
+                rsv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+                left.Add(rsv);
+                foreach (var it in rel)
+                {
+                    var st = it.S;
+                    int scv = Score(st);
+                    var r = Row(rsv.contentContainer);
+                    r.style.height = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+                    var nl = Lbl(r, Nice(st), 12, Soft);
+                    nl.style.width = 160; nl.style.flexShrink = 0; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
+                    var vl = Lbl(r, Num(st.Subj), 12, Charts.Band(st.T), true);
+                    vl.style.width = 52; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.flexShrink = 0;
+                    var bar = Slots.Bar(r, scv / 100f, Charts.Band(st.T), 7, Track);
+                    bar.style.flexGrow = 1; bar.style.marginLeft = 10; bar.style.marginRight = 8;
+                    var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : scv.ToString(CultureInfo.InvariantCulture), 12, Charts.Band(st.T), true);
+                    rk.style.width = 40; rk.style.unityTextAlign = TextAnchor.MiddleRight; rk.style.flexShrink = 0;
+                    var ss = it;
+                    Tip.Add(r, (_, __) => MeasureTip(ss));
+                }
+            }
+            else { var sp = new VisualElement(); sp.style.flexGrow = 1; left.Add(sp); }
+        }
+        else { var sp = new VisualElement(); sp.style.flexGrow = 1; left.Add(sp); }
         var how = Para(left, "Each dot is a " + (_grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
         how.style.marginTop = 12;
 
@@ -1566,23 +1599,133 @@ internal static class Expand
 
     // ---- pizza view -----------------------------------------------------------------------------
 
+    // ---- every measure the grid's other tiles hold (Nathan 23:15-23:18: opened tiles must be far more detailed,
+    // "have them contain more"; our own analysis graphs where needed) ----------------------------------
+
+    private sealed class PoolItem
+    {
+        public string Tile = "", Cat;
+        public Stat S;
+        public int Rank = -1, N;
+        public bool Here;
+    }
+
+    private static List<PoolItem> _pool;
+    private static IntPtr _poolGrid;
+    private static int _poolCount;
+    private static float _poolAt;
+
+    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("Against|Conceded|Faced|Lost|Foul|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static string Key(string s)
+    {
+        var sb = new StringBuilder();
+        foreach (var ch in s ?? "") if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+        return sb.ToString();
+    }
+
+    private static List<PoolItem> Pool()
+    {
+        if (_grid == null) return new List<PoolItem>();
+        var tiles = Tiles(_grid);
+        float now = Time.realtimeSinceStartup;
+        if (_pool != null && _poolGrid == _grid.Pointer && _poolCount == tiles.Count && now - _poolAt < 20f)
+        {
+            foreach (var it in _pool) it.Here = false;
+            return _pool;
+        }
+        var list = new List<PoolItem>();
+        int read = 0, scat = 0;
+        foreach (var t in tiles)
+        {
+            Model mm = null;
+            try { mm = Read(t); } catch { }
+            if (mm == null) continue;
+            read++;
+            string cat = Sections.CategoryFor(_grid, mm.Caption);
+            if (mm.Stats != null)
+                foreach (var st in mm.Stats) list.Add(new PoolItem { Tile = mm.Caption, Cat = cat, S = st });
+            else if (mm.Scatter != null)
+            {
+                var sc = mm.Scatter;
+                var own = sc.Pts.Where(p => p.Own).ToList();
+                if (own.Count != 1 || sc.Pts.Count < 4) continue;
+                scat++;
+                var o = own[0];
+                int n = sc.Pts.Count;
+                foreach (var (label, v, mean, lo, hi, rank) in new[] { (sc.YLabel, o.V.y, sc.YM, sc.YLo, sc.YHi, o.RankY), (sc.XLabel, o.V.x, sc.XM, sc.XLo, sc.XHi, o.RankX) })
+                {
+                    if (string.IsNullOrWhiteSpace(label)) continue;
+                    bool neg = LowerBetter.IsMatch(label);
+                    var st = new Stat { Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = mean, Min = lo, Max = hi };
+                    list.Add(new PoolItem { Tile = mm.Caption, Cat = cat, S = st, Rank = neg ? n - rank + 1 : rank, N = n });
+                }
+            }
+        }
+        // One entry per measure; a ranked (scatter) entry wins over an unranked one of the same name.
+        var dedup = new List<PoolItem>();
+        foreach (var g in list.GroupBy(i => Key(i.S.Name)))
+            dedup.Add(g.OrderByDescending(i => i.Rank > 0).First());
+        _pool = dedup; _poolGrid = _grid.Pointer; _poolCount = tiles.Count; _poolAt = now;
+        Note($"expand: pooled {dedup.Count} measures from {read} of {tiles.Count} tiles ({scat} scatters ranked)");
+        return _pool;
+    }
+
+    // The opened tile's measures first, then the same category's from the other tiles, then the rest, up to max.
+    private static List<PoolItem> Related(Model m, int max)
+    {
+        var pool = Pool();
+        string cat = Sections.CategoryFor(_grid, m.Caption);
+        var here = new List<PoolItem>();
+        if (m.Stats != null)
+            foreach (var s in m.Stats)
+            {
+                var hit = pool.FirstOrDefault(i => Key(i.S.Name) == Key(s.Name));
+                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = hit?.Rank ?? -1, N = hit?.N ?? 0, Here = true });
+            }
+        var keys = new HashSet<string>(here.Select(i => Key(i.S.Name)));
+        var others = pool.Where(i => !keys.Contains(Key(i.S.Name)) && i.Tile != m.Caption).ToList();
+        var same = cat == null ? new List<PoolItem>() : others.Where(i => i.Cat == cat).ToList();
+        var rest = others.Except(same).ToList();
+        var outl = new List<PoolItem>(here);
+        foreach (var i in same.Concat(rest)) { if (outl.Count >= max) break; outl.Add(i); }
+        return outl;
+    }
+
+    private static int Score(Stat s) => Mathf.RoundToInt(s.T * 100);
+
     private static void BuildSpider(Model m)
     {
-        var stats = m.Stats;
-        var left = Box(_body, "SUMMARY", 420);
-        if (m.Summary != "") Para(left, m.Summary, 14, Text).style.marginTop = 12;
-        var strong = stats.OrderByDescending(s => s.T).Take(3).ToList();
-        var weak = stats.OrderBy(s => s.T).Take(3).ToList();
-        var t1 = Table(left, 14);
-        THead(t1, ("STRONGEST", 0, false), ("VALUE", 70, true), ("SCORE", 70, true));
-        foreach (var s in strong) TRow(t1, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Charts.Band(s.T)), ($"{Mathf.RoundToInt(s.T * 100)}", 70, true, Charts.Band(s.T)));
-        var t2 = Table(left, 12);
-        THead(t2, ("WEAKEST", 0, false), ("VALUE", 70, true), ("SCORE", 70, true));
-        foreach (var s in weak) TRow(t2, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Charts.Band(s.T)), ($"{Mathf.RoundToInt(s.T * 100)}", 70, true, Charts.Band(s.T)));
-        var spacer = new VisualElement(); spacer.style.flexGrow = 1; left.Add(spacer);
-        Para(left, "Slices run from the league's worst at the centre to its best at the edge, flipped where lower is better. The white arc is the league average. Hover a slice for its value.", 12, Muted).style.marginTop = 12;
+        var items = Related(m, 18);
+        var stats = items.Select(i => i.S).ToList();
+        string cat = Sections.CategoryFor(_grid, m.Caption);
+        int extra = items.Count(i => !i.Here);
 
-        var mid = Box(_body, "PROFILE", 0);
+        // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
+        var left = Box(_body, "WHERE WE STAND", 440);
+        if (m.Summary != "") Para(left, m.Summary, 13.5f, Text).style.marginTop = 10;
+        var sv = new ScrollView(ScrollViewMode.Vertical);
+        sv.style.flexGrow = 1; sv.style.marginTop = 10;
+        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        left.Add(sv);
+        foreach (var it in items.OrderByDescending(i => Score(i.S)))
+        {
+            var s = it.S;
+            int sc = Score(s);
+            var r = Row(sv.contentContainer);
+            r.style.height = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+            var nl = Lbl(r, Nice(s), 12, it.Here ? Text : Soft, it.Here);
+            nl.style.width = 170; nl.style.flexShrink = 0; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
+            var bar = Slots.Bar(r, sc / 100f, Charts.Band(s.T), 8, Track);
+            bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
+            var sl = Lbl(r, sc.ToString(CultureInfo.InvariantCulture), 12.5f, Charts.Band(s.T), true);
+            sl.style.width = 30; sl.style.unityTextAlign = TextAnchor.MiddleRight; sl.style.flexShrink = 0;
+            var ss = it; 
+            Tip.Add(r, (_, __) => MeasureTip(ss));
+        }
+        Para(left, (extra > 0 ? $"Bold: this tile. The other {extra} come from {(cat != null ? "the other " + cat + " tiles and the rest of" : "the other tiles in")} this grid. " : "") + "Score: 0 = league's worst, 100 = best (flipped where lower is better).", 11, Muted).style.marginTop = 8;
+
+        var mid = Box(_body, extra > 0 ? $"PROFILE · {stats.Count} MEASURES" : "PROFILE", 0);
         mid.style.marginLeft = 14; mid.style.marginRight = 14;
         var legend = Row(mid);
         legend.style.alignItems = Align.Center;
@@ -1594,20 +1737,51 @@ internal static class Expand
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 6;
         mid.Add(_canvas);
+        _m.Stats = stats;   // the pizza draws the whole set (PlaceSpider reads the model)
 
-        var right = Box(_body, "EVERY MEASURE", 560);
-        var t = Table(right, 12);
-        THead(t, ("MEASURE", 0, false), ("VALUE", 72, true), ("AVG", 64, true), ("RANGE", 120, true), ("SCORE", 70, true));
-        foreach (var s in stats)
+        var right = Box(_body, "EVERY MEASURE", 600);
+        var rsv = new ScrollView(ScrollViewMode.Vertical);
+        rsv.style.flexGrow = 1; rsv.style.marginTop = 12;
+        rsv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        right.Add(rsv);
+        var t = Table(rsv.contentContainer, 0);
+        THead(t, ("MEASURE", 0, false), ("VALUE", 66, true), ("AVG", 58, true), ("RANGE", 110, true), ("RANK", 64, true), ("SCORE", 62, true));
+        string group = null;
+        foreach (var it in items)
         {
+            string g = it.Here ? "THIS TILE" : (cat != null && it.Cat == cat ? "MORE " + cat.ToUpperInvariant() : "ELSEWHERE IN THE DATA HUB");
+            if (g != group)
+            {
+                group = g;
+                var gh = Row(t);
+                gh.style.height = 24; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
+                gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(0x222C38);
+                gh.style.backgroundColor = Hex(0x171F29);
+                var gl = Lbl(gh, g, 10.5f, Muted, true); gl.style.letterSpacing = 1f;
+            }
+            var s = it.S;
             var r = TRowEl(t, false);
-            var nc = Cell(r, Nice(s), 0, false, Soft);
-            Cell(r, Num(s.Subj), 72, true, Charts.Band(s.T), true);
-            Cell(r, Num(s.Comp), 64, true, Muted);
-            Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 120, true, Muted);
-            var pc = CellBox(r, 70, true);
-            Badge(pc, $"{Mathf.RoundToInt(s.T * 100)}", Charts.Band(s.T), Deep, 40, 20, 12);
+            var nc = CellBox(r, 0, false);
+            var nl = Lbl(nc, Nice(s), 13, Soft);
+            Fill(nl);
+            if (!it.Here && it.Tile != "") { var src = Lbl(nc, it.Tile, 10.5f, Muted); src.style.marginLeft = 6; src.style.flexShrink = 0; }
+            Cell(r, Num(s.Subj), 66, true, Charts.Band(s.T), true);
+            Cell(r, Num(s.Comp), 58, true, Muted);
+            Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 110, true, Muted);
+            Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 64, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
+            var pc = CellBox(r, 62, true);
+            Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 20, 12);
+            var ss = it;
+            Tip.Add(r, (_, __) => MeasureTip(ss));
         }
+    }
+
+    private static Tip.Info MeasureTip(PoolItem it)
+    {
+        var i = StatTip(it.S);
+        if (it.Rank > 0) i.Row("League rank", $"{Tip.Ord(it.Rank)} of {it.N}", RankColour(it.Rank, it.N));
+        if (!it.Here && it.Tile != "") i.Row("From the tile", it.Tile);
+        return i;
     }
 
     private static void PlaceSpider(VisualElement canvas, Rect r, List<Stat> stats)
