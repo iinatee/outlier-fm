@@ -105,6 +105,19 @@ internal static class League
     private const string Club = "game.GameCurrentManagerClubTeam";
     private static readonly List<TypedValue> Players = new();
     private static readonly List<float[]> Rows = new();
+    private static readonly List<string> Names = new();
+
+    // Every league player by name, for panels that list players by name (club overview).
+    // Keys: the full name and FM's short form ("N. Capobianco"), lower case.
+    public sealed class Known { public string Name; public float[] Values; }
+    public static readonly Dictionary<string, Known> ByName = new();
+
+    public static string ShortForm(string full)
+    {
+        full = (full ?? "").Trim();
+        int sp = full.IndexOf(' ');
+        return sp <= 0 ? full : full.Substring(0, 1) + ". " + full.Substring(sp + 1);
+    }
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static int _teamsPending, _cursor = -1, _issued, _answered, _seenAnswers = -1;
     private static float _quietSince;
@@ -153,7 +166,7 @@ internal static class League
     private static void StartTeams()
     {
         Sw.Restart();
-        Players.Clear(); Rows.Clear(); _issued = _answered = 0; _cursor = -1; _seenAnswers = -1;
+        Players.Clear(); Rows.Clear(); Names.Clear(); _issued = _answered = 0; _cursor = -1; _seenAnswers = -1;
         _deadline = UnityEngine.Time.realtimeSinceStartup + 90;
         Fm.Once(Club + ".Division.Name", v => Competition = Fm.Text(v?.AsString() ?? ""));
         Fm.Once(Club + ".Division.TeamList", v =>
@@ -182,6 +195,21 @@ internal static class League
             var row = new float[fields.Length];
             for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
             Rows.Add(row);
+            int ni = Names.Count;
+            Names.Add("");
+            _issued++;
+            try
+            {
+                bool got = false;
+                Handles.Add(Fm.Request(Players[i], "Name", v =>
+                {
+                    if (got) return;
+                    got = true;
+                    _answered++;
+                    if (ni < Names.Count) Names[ni] = Fm.Text(v?.AsString() ?? "");
+                }));
+            }
+            catch { _answered++; }
             for (int f = 0; f < fields.Length; f++)
             {
                 int fi = f;
@@ -219,6 +247,14 @@ internal static class League
             Dist[t] = d;
         }
         Fm.Release(Handles);
+        ByName.Clear();
+        for (int i = 0; i < Rows.Count && i < Names.Count; i++)
+        {
+            if (string.IsNullOrEmpty(Names[i])) continue;
+            var k = new Known { Name = Names[i], Values = Rows[i] };
+            ByName[Names[i].ToLowerInvariant()] = k;
+            ByName[ShortForm(Names[i]).ToLowerInvariant()] = k;
+        }
         Reads++;
         Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms; peers " +
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")));

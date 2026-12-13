@@ -13,31 +13,44 @@ namespace Outlier;
 // and the large tables and lists. The walk is spread across frames, a few hundred elements a frame.
 internal static class Census
 {
-    private static VisualElement _root;
+    private static readonly List<VisualElement> Roots = new();
+    private static float _tipAt;
     private static Stack<(VisualElement, int)> _walk;
     private static readonly List<string> Found = new();
     private static string _last;
     private static float _next;
     private static int _lines;
-    private const int PerFrame = 120, MaxLines = 80;
+    private const int PerFrame = 60, MaxLines = 80;
 
     public static void Seen(VisualElement e)
     {
-        if (_root != null || e == null) return;
-        try { _root = e.panel?.visualTree; } catch { }
+        if (e == null) return;
+        try
+        {
+            var r = e.panel?.visualTree;
+            if (r == null) return;
+            foreach (var x in Roots) if (x.Pointer == r.Pointer) return;
+            if (Roots.Count < 4) Roots.Add(r);
+        }
+        catch { }
     }
 
     public static void Tick(float now)
     {
-        if (_root == null || _lines >= MaxLines) return;
+        if (Roots.Count == 0 && now >= _tipAt)
+        {
+            _tipAt = now + 3f;
+            try { Seen(SI.Bindable.Tooltip.s_visuals?.m_contentContainer); } catch { }
+        }
+        if (Roots.Count == 0) return;
         try
         {
             if (_walk == null)
             {
                 if (now < _next) return;
-                _next = now + 3f;
+                _next = now + 2f;
                 _walk = new Stack<(VisualElement, int)>();
-                _walk.Push((_root, 0));
+                foreach (var r in Roots) _walk.Push((r, 0));
                 Found.Clear();
             }
             for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
@@ -53,7 +66,7 @@ internal static class Census
             _walk = null;
             Found.Sort(StringComparer.Ordinal);
             string sig = string.Join(" | ", Found);
-            if (sig == _last) return;
+            if (sig == _last || _lines >= MaxLines) return;
             _last = sig;
             _lines++;
             Out.Line("census: " + (sig.Length > 1500 ? sig.Substring(0, 1500) + " …" : sig));
@@ -63,7 +76,8 @@ internal static class Census
 
     private static void Note(VisualElement e)
     {
-        if (Found.Count >= 40) return;
+        if (e.name == "FirstTeam") ClubSite.Notice(e);
+        if (Found.Count >= 40 || _lines >= MaxLines) return;
         var g = e.TryCast<ScalableBindableGridLayoutElement>();
         if (g != null)
         {

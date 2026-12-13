@@ -32,10 +32,10 @@ internal static class KeyFindings
     private static readonly List<object> Keep = new();
 
     // ---- colours (docs/identity.md, mock-up v2) -----------------------------
-    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
-    private static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5);
-    private static readonly Color Track = Hex(0x1F2935), Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
+    internal static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    internal static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
+    internal static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5);
+    internal static readonly Color Track = Hex(0x1F2935), Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
 
     // ---- model --------------------------------------------------------------
     internal sealed class Stat
@@ -541,9 +541,9 @@ internal static class KeyFindings
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
-    private static Color Band(int p) => p >= 90 ? Hex(0xFFD60A) : p >= 65 ? Hex(0x4ED67E) : p >= 35 ? Hex(0x3CC4F5) : Hex(0x8478E0);
+    internal static Color Band(int p) => p >= 90 ? Hex(0xFFD60A) : p >= 65 ? Hex(0x4ED67E) : p >= 35 ? Hex(0x3CC4F5) : Hex(0x8478E0);
 
-    private static Color Family(League.Template t) => t?.Short switch
+    internal static Color Family(League.Template t) => t?.Short switch
     {
         "GK" => Hex(0x785480), "CB" or "FB" => Hex(0x3A6FA3), "DM" or "CM" => Hex(0x4B7A40), "AM" => Hex(0x80651B), "W" or "ST" => Hex(0x9B5738), _ => Hex(0x3E4C5E),
     };
@@ -689,7 +689,7 @@ internal static class KeyFindings
         return c;
     }
 
-    private static void Badge(VisualElement parent, string text, Color bg, Color fg, float w, float h, float size)
+    internal static void Badge(VisualElement parent, string text, Color bg, Color fg, float w, float h, float size)
     {
         var b = new VisualElement();
         b.style.width = w; b.style.height = h; b.style.flexShrink = 0;
@@ -912,7 +912,7 @@ internal static class KeyFindings
     // ---- small builders --------------------------------------------------------------
 
     // One line, cut with an ellipsis when there is no room (never overlapping its neighbour).
-    private static void Clip(Label l)
+    internal static void Clip(Label l)
     {
         l.style.flexShrink = 1;
         l.style.minWidth = 0;
@@ -921,7 +921,7 @@ internal static class KeyFindings
         l.style.textOverflow = TextOverflow.Ellipsis;
     }
 
-    private static VisualElement Row(VisualElement parent)
+    internal static VisualElement Row(VisualElement parent)
     {
         var r = new VisualElement();
         r.style.flexDirection = FlexDirection.Row;
@@ -929,7 +929,7 @@ internal static class KeyFindings
         return r;
     }
 
-    private static Label Lbl(VisualElement parent, string text, float size, Color col, bool bold = false)
+    internal static Label Lbl(VisualElement parent, string text, float size, Color col, bool bold = false)
     {
         var l = new Label(text ?? "");
         l.style.fontSize = size;
@@ -949,12 +949,12 @@ internal static class KeyFindings
         e.style.top = top;
     }
 
-    private static void Radius(VisualElement e, float r)
+    internal static void Radius(VisualElement e, float r)
     {
         e.style.borderTopLeftRadius = r; e.style.borderTopRightRadius = r; e.style.borderBottomLeftRadius = r; e.style.borderBottomRightRadius = r;
     }
 
-    private static void Border(VisualElement e, float w, Color c)
+    internal static void Border(VisualElement e, float w, Color c)
     {
         e.style.borderTopWidth = w; e.style.borderBottomWidth = w; e.style.borderLeftWidth = w; e.style.borderRightWidth = w;
         e.style.borderTopColor = c; e.style.borderBottomColor = c; e.style.borderLeftColor = c; e.style.borderRightColor = c;

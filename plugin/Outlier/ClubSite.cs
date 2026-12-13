@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// Club overview (template ClubSiteBlock): Nathan's example of a poorly used screen (13 Dec 05:21).
+// FM's four columns are First Team / About / Transfer History / News. Outlier puts a squad data panel
+// over the News column: the players listed in FM's First Team table, each with his data score for
+// his best position and the measure he stands out in. Players come from FM's own table (by name,
+// matched to the league read), so it works for any club in the league; for other clubs (fewer than
+// three matches) FM's News column stays.
+internal static class ClubSite
+{
+    private const string RootName = "olr-club-data";
+    private static VisualElement _first, _news, _host, _root, _body;
+    private static Rect _lastRect;
+    private static float _next, _repinAt;
+    private static string _sig;
+    private static int _notes;
+
+    // From the census walk: FM's #FirstTeam column of the club overview.
+    public static void Notice(VisualElement firstTeam)
+    {
+        if (_first != null && _first.Pointer == firstTeam.Pointer) return;
+        var parent = firstTeam.hierarchy.parent;
+        if (parent == null) return;
+        VisualElement news = null;
+        for (int i = 0; i < parent.hierarchy.childCount; i++)
+            if (parent.hierarchy[i]?.name == "News") { news = parent.hierarchy[i]; break; }
+        if (news == null) return;
+        Unmount();
+        _first = firstTeam; _news = news; _host = parent;
+        _lastRect = default; _sig = null; _next = 0;
+        _root = new VisualElement { name = RootName };
+        _root.style.position = Position.Absolute;
+        _root.style.display = DisplayStyle.None;
+        _root.style.backgroundColor = Hex(0x121921);
+        Border(_root, 1, Hex(0x2F3B4A));
+        Radius(_root, 8);
+        _root.style.paddingLeft = 14; _root.style.paddingRight = 14; _root.style.paddingTop = 12; _root.style.paddingBottom = 12;
+        _root.style.overflow = Overflow.Hidden;
+        var sv = new ScrollView(ScrollViewMode.Vertical);
+        sv.style.flexGrow = 1;
+        _root.Add(sv);
+        _body = new VisualElement();
+        sv.Add(_body);
+        _host.hierarchy.Add(_root);
+        if (_notes++ < 10) Out.Line($"clubsite: panel mounted over #News in #{_host.name}");
+    }
+
+    private static void Unmount()
+    {
+        try { _root?.RemoveFromHierarchy(); } catch { }
+        _first = _news = _host = _root = _body = null;
+    }
+
+    public static void Tick(float now)
+    {
+        if (_root == null) return;
+        try
+        {
+            if (_first.panel == null || _host.panel == null) { Unmount(); return; }
+            Pin(now);
+            if (now < _next) return;
+            _next = now + 2f;
+            if (!League.Ready) return;
+            var players = Harvest();
+            string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads;
+            if (sig == _sig) return;
+            _sig = sig;
+            if (players.Count < 3) { _root.style.display = DisplayStyle.None; return; }
+            Build(players);
+            _root.style.display = DisplayStyle.Flex;
+        }
+        catch (Exception e) { if (_notes++ < 10) Out.Line("clubsite: " + e.Message); Unmount(); }
+    }
+
+    private static void Pin(float now)
+    {
+        var r = _news.layout;
+        if (float.IsNaN(r.width) || r.width < 50 || r.height < 50) return;
+        var mine = _root.layout;
+        bool drift = float.IsNaN(mine.width) || Mathf.Abs(mine.width - r.width) > 1f || Mathf.Abs(mine.height - r.height) > 1f;
+        if (r == _lastRect && !(drift && now >= _repinAt)) return;
+        _repinAt = now + 0.25f;
+        _lastRect = r;
+        _root.style.left = r.x; _root.style.top = r.y; _root.style.width = r.width; _root.style.height = r.height;
+        if (_root.hierarchy.parent != null && _host.hierarchy.IndexOf(_root) != _host.hierarchy.childCount - 1) _root.BringToFront();
+    }
+
+    private static List<League.Known> Harvest()
+    {
+        var list = new List<League.Known>();
+        var seen = new HashSet<League.Known>();
+        var stack = new Stack<(VisualElement, int)>();
+        stack.Push((_first, 0));
+        int visited = 0;
+        while (stack.Count > 0 && visited < 4000)
+        {
+            var (e, d) = stack.Pop();
+            visited++;
+            if (e == null || d > 40) continue;
+            var t = e.TryCast<TextElement>();
+            if (t != null)
+            {
+                string s = Fm.Text(t.text ?? "").Trim();
+                if (s.Length > 2 && League.ByName.TryGetValue(s.ToLowerInvariant(), out var k) && seen.Add(k)) list.Add(k);
+            }
+            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
+        }
+        return list;
+    }
+
+    private static void Build(List<League.Known> players)
+    {
+        _body.Clear();
+        int nm = League.Measures.Length;
+
+        var top = Row(_body);
+        top.style.alignItems = Align.Center;
+        top.style.marginBottom = 8;
+        var accent = new VisualElement();
+        accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
+        accent.style.backgroundColor = Hex(0x9DB9DA);
+        top.Add(accent);
+        var cap = Lbl(top, "SQUAD DATA", 12, Muted);
+        cap.style.letterSpacing = 1.2f;
+        cap.style.flexGrow = 1;
+        Lbl(top, $"vs {League.Competition} peers", 11, Muted);
+
+        var t = new VisualElement();
+        Border(t, 1, Hex(0x2B3644));
+        Radius(t, 6);
+        t.style.overflow = Overflow.Hidden;
+        t.style.backgroundColor = Hex(0x141B24);
+        _body.Add(t);
+        var head = Row(t);
+        head.style.height = 26; head.style.alignItems = Align.Center;
+        head.style.backgroundColor = Hex(0x1A222D);
+        head.style.paddingLeft = 8; head.style.paddingRight = 8;
+        H(head, "POS", 46, false); H(head, "PLAYER", 0, false); H(head, "MINS", 48, true); H(head, "SCORE", 50, true); H(head, "STANDS OUT", 0, false, 1.1f);
+
+        int scored = 0;
+        foreach (var k in players)
+        {
+            float pos = k.Values[nm], mins = k.Values[nm + 1];
+            var tpl = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
+            bool trusted = mins >= League.MinMinutes;
+            var r = Row(t);
+            r.style.height = 30; r.style.alignItems = Align.Center;
+            r.style.paddingLeft = 8; r.style.paddingRight = 8;
+            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+
+            var pc = Cell(r, 46, false);
+            var pill = new VisualElement();
+            pill.style.width = 34; pill.style.height = 18;
+            pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
+            pill.style.backgroundColor = Family(tpl);
+            Radius(pill, 3);
+            pc.Add(pill);
+            Lbl(pill, tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
+
+            Clip(Lbl(Cell(r, 0, false), League.ShortForm(k.Name), 12.5f, Text, true));
+            Lbl(Cell(r, 48, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
+
+            var sc = Cell(r, 50, true);
+            var score = tpl == null ? null : League.Score(tpl, k.Values);
+            if (score != null) { scored++; Badge(sc, score.Value.score.ToString(), trusted ? Band(score.Value.score) : Hex(0x3E4C5E), trusted ? Deep : Text, 32, 18, 11.5f); }
+            else Lbl(sc, "-", 12, Muted);
+
+            var so = Cell(r, 0, false, 1.1f);
+            so.style.paddingLeft = 10;
+            if (tpl != null)
+            {
+                int best = -1, bp = -1;
+                for (int i = 0; i < nm; i++)
+                {
+                    if (tpl.W[i] == 0) continue;
+                    var p = League.Pct(tpl, i, k.Values[i]);
+                    if (p != null && (p.Value > bp || (p.Value == bp && tpl.W[i] > tpl.W[best]))) { bp = p.Value; best = i; }
+                }
+                if (best >= 0)
+                {
+                    Badge(so, bp.ToString(), Band(bp), Deep, 28, 16, 10.5f);
+                    var l = Lbl(so, League.Measures[best].Label, 12, Hex(0xC9D1DB));
+                    l.style.marginLeft = 6;
+                    Clip(l);
+                }
+            }
+        }
+        var note = Lbl(_body, $"Data score: weighted percentile for the player's best position, {League.MinMinutes}+ minutes (grey below).", 11, Muted);
+        note.style.marginTop = 8;
+        note.style.whiteSpace = WhiteSpace.Normal;
+        if (_notes++ < 10) Out.Line($"clubsite: built {players.Count} players ({scored} scored), panel {_lastRect}");
+    }
+
+    private static void H(VisualElement row, string text, float w, bool right, float grow = 1f)
+    {
+        var c = Cell(row, w, right, grow);
+        var l = Lbl(c, text, 10.5f, Muted);
+        l.style.letterSpacing = 0.8f;
+    }
+
+    private static VisualElement Cell(VisualElement row, float w, bool right, float grow = 1f)
+    {
+        var c = new VisualElement();
+        c.style.flexDirection = FlexDirection.Row;
+        c.style.alignItems = Align.Center;
+        c.style.justifyContent = right ? Justify.FlexEnd : Justify.FlexStart;
+        c.style.overflow = Overflow.Hidden;
+        if (w > 0) { c.style.width = w; c.style.flexShrink = 0; } else { c.style.flexGrow = grow; c.style.flexBasis = 0; c.style.minWidth = 40; }
+        row.Add(c);
+        return c;
+    }
+}

@@ -27,6 +27,7 @@ internal static class Probe
         Squad.Tick(t);
         Hover.Tick(t);
         Census.Tick(t);
+        ClubSite.Tick(t);
         Fm.Pump();
     }
 
