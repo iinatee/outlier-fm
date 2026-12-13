@@ -166,46 +166,55 @@ def match_result_layers(ctx):
 
 # ---------------------------------------------------------------- in-match, half-time, full-time: Outlier's 21:9 layouts
 # Nathan 13 Dec 06:04 chose Outlier's own match layouts over his saved ones ("Custom all the way - we can do better").
-# FM's are 20 columns plus optional side slices that FM fills by its own rules (the skin thread's baselines show tiles of
-# different heights and gaps). Outlier's are fixed 38-column grids, every tile placed, two bands of equal height, left side
-# home and right side away throughout:
 #
-#   in match (8 rows)
-#     home formation + key stats 12 | dugout 4 | match stats 5 | match events 5 | away formation + key stats 12
-#     live table 4 | home shots 4 | home passes 4 | match viewer 14 | away passes 4 | away shots 4 | momentum 4
+# How FM fills a wide screen (his saved layouts at 3440, screens/match-baseline/9 and 10, measured): a 20-column core that
+# fits any 16:9 screen, plus optional 8-column "slices" left and right that FM adds only when the screen has room for them
+# (36 columns; 3440 holds about 38). A formation tile allowed to grow (max width 12) spreads over its slice's columns
+# above the slice's tiles, so at 21:9 the whole width is used and at 16:9 the core alone still fits. A fixed 38-column grid
+# (first version of this patch) would not fit a 16:9 screen, so Outlier's layouts use the same mechanism with its own tiles:
+#
+#   in match (8 rows)                      [left slice 8]            [core 20]                                 [right slice 8]
+#     home formation + key stats 12 (4 + 8 over the slice) | dugout 4 | match stats 4 | match events 4 | away formation 12
+#     live table 4 | home shots 4 ][ home passes 4 | match viewer 12 | away passes 4 ][ away shots 4 | momentum 4
 #   half time / full time / past match (10 rows)
-#     score header 38
-#     home formation + key stats 12 | team stats (match viewer) 14 | away formation + key stats 12
-#     home shots 4 | home passes 4 | live table 4 | momentum 5 | events 4 | xG story 5 | latest scores 4 | away passes 4 | away shots 4
+#     score header (grows across the screen)
+#     home formation + key stats 12 | team stats (match viewer) 12 | away formation + key stats 12
+#     home shots 4 | home passes 4 ][ live table 4 | momentum 4 | events 4 | xG story 4 | latest scores 4 ][ away passes | away shots
 #
+# At 16:9 the slices drop out: the formation tiles and the score header take the spare columns, the rest stays.
 # Average positions are left out: the pass maps already place every player at his average position, with the links.
-# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (seen 13 Dec).
+# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (his baseline).
 
+L, R = 'm_left', 'm_right'
+# (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
 IN_MATCH = [
-    ('HomeTeamFormationAdaptive', 0, 0, 12, 4, (4, 6)), ('Dugout', 12, 0, 4, 4, (4, 4)),
-    ('MatchStatsStandAlone', 16, 0, 5, 4, (4, 4)), ('MatchEvents', 21, 0, 5, 4, (4, 4)),
-    ('AwayTeamFormationAdaptive', 26, 0, 12, 4, (4, 6)),
-    ('LiveLeagueTable', 0, 4, 4, 4, (4, 2)), ('HomeTeamShotMapTileDescription', 4, 4, 4, 4, (4, 4)),
-    ('HomeTeamPassMap', 8, 4, 4, 4, (4, 4)), ('MatchViewer', 12, 4, 14, 4, (12, 4)),
-    ('AwayTeamPassMap', 26, 4, 4, 4, (4, 4)), ('AwayTeamShotMapTileDescription', 30, 4, 4, 4, (4, 4)),
-    ('MatchMomentum', 34, 4, 4, 4, (4, 4)),
+    ('HomeTeamFormationAdaptive', 0, 0, 4, 4, (4, 6), 12, None), ('Dugout', 4, 0, 4, 4, (4, 4), 4, None),
+    ('MatchStatsStandAlone', 8, 0, 4, 4, (4, 4), 4, None), ('MatchEvents', 12, 0, 4, 4, (4, 4), 4, None),
+    ('AwayTeamFormationAdaptive', 16, 0, 4, 4, (4, 6), 12, None),
+    ('HomeTeamPassMap', 0, 4, 4, 4, (4, 4), 4, None), ('MatchViewer', 4, 4, 12, 4, (12, 4), 12, None),
+    ('AwayTeamPassMap', 16, 4, 4, 4, (4, 4), 4, None),
+    ('LiveLeagueTable', 0, 4, 4, 4, (4, 2), 4, L), ('HomeTeamShotMapTileDescription', 4, 4, 4, 4, (4, 4), 4, L),
+    ('AwayTeamShotMapTileDescription', 0, 4, 4, 4, (4, 4), 4, R), ('MatchMomentum', 4, 4, 4, 4, (4, 4), 4, R),
 ]
 REPORT = [
-    ('MatchResult', 0, 0, 38, 2, (20, 2)),
-    ('HomeTeamFormationAdaptive', 0, 2, 12, 4, (4, 6)), ('MatchViewer', 12, 2, 14, 4, (12, 4)),
-    ('AwayTeamFormationAdaptive', 26, 2, 12, 4, (4, 6)),
-    ('HomeTeamShotMapTileDescription', 0, 6, 4, 4, (4, 4)), ('HomeTeamPassMap', 4, 6, 4, 4, (4, 4)),
-    ('LiveTable', 8, 6, 4, 4, (4, 4)), ('MatchMomentum', 12, 6, 5, 4, (4, 4)), ('MatchEvents', 17, 6, 4, 4, (4, 4)),
-    ('xGStory', 21, 6, 5, 4, (4, 4)), ('LatestScores', 26, 6, 4, 4, (4, 4)),
-    ('AwayTeamPassMap', 30, 6, 4, 4, (4, 4)), ('AwayTeamShotMapTileDescription', 34, 6, 4, 4, (4, 4)),
+    ('MatchResult', 0, 0, 20, 2, (20, 2), 36, None),
+    ('HomeTeamFormationAdaptive', 0, 2, 4, 4, (4, 6), 12, None), ('MatchViewer', 4, 2, 12, 4, (12, 4), 12, None),
+    ('AwayTeamFormationAdaptive', 16, 2, 4, 4, (4, 6), 12, None),
+    ('LiveTable', 0, 6, 4, 4, (4, 4), 4, None), ('MatchMomentum', 4, 6, 4, 4, (4, 4), 4, None),
+    ('MatchEvents', 8, 6, 4, 4, (4, 4), 4, None), ('xGStory', 12, 6, 4, 4, (4, 4), 4, None),
+    ('LatestScores', 16, 6, 4, 4, (4, 4), 4, None),
+    ('HomeTeamShotMapTileDescription', 0, 6, 4, 4, (4, 4), 4, L), ('HomeTeamPassMap', 4, 6, 4, 4, (4, 4), 4, L),
+    ('AwayTeamPassMap', 0, 6, 4, 4, (4, 4), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 4, (4, 4), 4, R),
 ]
-# A past match (from fixtures or results) has no live table or latest scores: action zones and the heat map stand in.
-PAST = [t if t[0] not in ('LiveTable', 'LatestScores') else
-        (('MatchActionZonesMap',) + t[1:]) if t[0] == 'LiveTable' else (('MatchStatsStandAlone',) + t[1:]) for t in REPORT]
+# A past match (from fixtures or results) has no live table or latest scores: action zones and match stats stand in.
+_PAST_SWAP = {'LiveTable': 'MatchActionZonesMap', 'LatestScores': 'MatchStatsStandAlone'}
+PAST = [(_PAST_SWAP.get(t[0], t[0]),) + t[1:] for t in REPORT]
+# A cup tie (the NoLeague layout) has no league table to show live: latest scores take its place.
+IN_MATCH_CUP = [(('LatestScores',) + t[1:]) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
 
 MATCH_LAYOUTS = {
     'MatchExperienceHumanGridComposition-Large': IN_MATCH,
-    'MatchExperienceHumanGridComposition-Large-NoLeague': IN_MATCH,
+    'MatchExperienceHumanGridComposition-Large-NoLeague': IN_MATCH_CUP,
     'HalfTimeTeamReportHumanGridComposition-Large': REPORT,
     'FullTimeTeamReportHumanGridComposition-Large': REPORT,
     'PastMatchTeamReportGridComposition-Large': PAST,
@@ -233,17 +242,22 @@ def match_layouts(ctx):
         if not o: print(f'SKIP: {name} not found'); continue
         tt = o.read_typetree(); descs = _set_descs(ctx, tt)
         if descs.get('MatchViewer') is None: print(f'SKIP: {name}: element set not as expected'); continue
-        comps, missing = [], []
-        for tid, x, y, w, h, cfg in spec:
-            if tid not in descs: missing.append(tid); continue
-            c = _component(ctx, descs[tid], x, y, w, h, cfg=cfg)
+        sl = tt['m_optionalSlices']
+        # the mechanism this relies on (FM's own for these screens): tiles grow sideways, slices fill spare width
+        if (tt['m_layoutMode'], tt['m_axisGrowModeHorizontal'], sl['m_contentModeX']) != (4, 1, 1):
+            print(f'SKIP: {name}: not a growing layout with optional slices'); continue
+        core, slices, missing = [], {L: [], R: []}, []
+        for tid, x, y, w, h, cfg, maxw, side in spec:
+            c = _component(ctx, descs[tid], x, y, w, h, cfg=cfg) if tid in descs else None
             if c is None: missing.append(tid); continue
-            comps.append(c)
+            c['m_maxSize']['x'] = maxw
+            if side: c['m_isOptional'] = 1; slices[side].append(c)
+            else: core.append(c)
         if missing: print(f'SKIP: {name}: no tile for {missing}'); continue
-        tt['m_gridComponents'] = comps
-        for k, v in tt['m_optionalSlices'].items():
-            if isinstance(v, list) and k != 'm_instantiationOrder': tt['m_optionalSlices'][k] = []
+        tt['m_gridComponents'] = core
+        for k, v in sl.items():
+            if isinstance(v, list) and k != 'm_instantiationOrder': sl[k] = slices.get(k, [])
         tt['m_placementBindings'] = [{'m_elementID': c['m_elementID'], 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
-                                     for c in comps]
+                                     for c in core + slices[L] + slices[R]]
         o.save_typetree(tt); done.append(name.replace('GridComposition-Large', ''))
-    return f'{len(done)} layouts, 38 columns: ' + ', '.join(done) if done else None
+    return f'{len(done)} layouts, 20-column core + 8-column slices: ' + ', '.join(done) if done else None
