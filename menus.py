@@ -9,7 +9,7 @@ have), add more of them where FM's screens have room, and add headings. Nothing 
 """
 import copy
 
-from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, INIT, TILE_LAYOUTS
+from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, INIT, TILE_LAYOUTS, DATA_COLLECTIONS
 
 # ---------------------------------------------------------------- helpers
 
@@ -110,6 +110,39 @@ def processing_card_bindings(ctx):
     m = copy.deepcopy(maps[0]); m['from'] = 'comp'; m['to'] = {'m_path': 'human.Team.Division'}; maps.append(m)
     t.save()
     return 'comp > human.Team.Division'
+
+
+# Current Injuries (Nathan 13 Dec 21:50: "Fix the injuries on the continue screen too"): FM's return pills are its bright
+# green / grey / red status badges, and "9 days - 4 weeks" wrapped out of the pill. The pill classes come from
+# InjuryDurationDataCollection (Key = days to return, inclusive maximum: 1, 8, longer); they become Outlier's own
+# (olr-inj-short/-mid/-long, styled in menus.uss) wherever FM shows an injury's return time. The 4x4 tile is tagged
+# (olr-inj-tile) and the Processing card's root (olr-proc), so the card alone can drop the tile's legend to fit the list.
+INJURY_PILLS = ['olr-inj-short', 'olr-inj-mid', 'olr-inj-long']
+
+
+@patch(DATA_COLLECTIONS, 'Injury return pills in Outlier colours')
+def injury_pills(ctx):
+    o = ctx.objs.get('InjuryDurationDataCollection')
+    if not o: print('SKIP: injury pills: collection missing'); return None
+    tt = o.read_typetree(); cols = {r['data']['m_name']: r['data'] for r in tt['references']['RefIds']}
+    if cols.get('Key', {}).get('m_rows') != [1, 8, 999999999] or len(cols.get('StyleClass', {}).get('m_rows', [])) != 3:
+        print('SKIP: injury pills: collection changed'); return None
+    cols['StyleClass']['m_rows'] = list(INJURY_PILLS)
+    o.save_typetree(tt)
+    return 'short / mid / long'
+
+
+@patch(GAMEWORLD, 'Processing card: injuries list fits')
+def processing_injuries(ctx):
+    done = []
+    t = ctx.tree('SquadCurrentInjuriesTile_4x4')
+    root = t and t.named('TileBindingExpect')
+    if root and len(root) == 1 and t.add_class(root[0], 'olr-inj-tile'): t.save(); done.append('tile tagged')
+    t = ctx.tree('ProcessingCard')
+    root = t and t.named('ElementBindingRoot')
+    if root and len(root) == 1 and t.add_class(root[0], 'olr-proc'): t.save(); done.append('card tagged')
+    if len(done) != 2: print('SKIP: processing injuries: parts not found', done)
+    return ', '.join(done) or None
 
 
 # ---------------------------------------------------------------- main menu tiles
