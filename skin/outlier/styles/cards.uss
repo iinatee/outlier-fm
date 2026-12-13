@@ -40,6 +40,40 @@
     margin: 0 0 3px 0;
 }
 
+/* In the hover card the compact cards grow into full match cards like Nathan's old pop-up: date, both crests side by
+   side with the score under them, then the rating. The tile has about 114px of height once FM's strip is gone (measured
+   13 Dec); a card is 56px wide, so the score drops under the crests instead of sitting between them. */
+.olr-tip .olr-fc-list--compact.olr-fc-list--compact.olr-fc-list--compact {
+    height: 92px;
+    min-height: 92px;
+}
+
+.olr-tip .olr-fc-list--compact .olr-fc-date.olr-fc-date {
+    display: flex;
+    align-self: stretch;
+    overflow: hidden;
+    font-size: 10px;
+}
+
+.olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
+    display: flex;
+}
+
+.olr-tip .olr-fc-list--compact .olr-fc-teams.olr-fc-teams {
+    height: 38px;
+    align-items: flex-start;
+    margin: 2px 0 2px 0;
+}
+
+.olr-tip .olr-fc-list--compact .olr-fc-score.olr-fc-score {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    -unity-text-align: middle-center;
+}
+
 /* In the hover card the Form tile has no height for the cards and FM's goals / assists / average strip both (they
    overlapped, measured 13 Dec); the cards carry each match's rating, so the strip goes there. */
 .olr-tip .olr-fc-stats {
@@ -114,6 +148,13 @@
 }
 
 .olr-tip .surfaces-card-tile-border.surfaces-card-tile-border {
+    border-width: 0;
+}
+
+/* The scalable tiles (attributes, Coach Report, Positional Ability, Happiness) kept FM's dark box with a 1px outline while
+   the rest of the card was flat (seen 13 Dec), so they go flat too. */
+.olr-tip .layout-tile-scalable-default--background-true.layout-tile-scalable-default--background-true.layout-tile-scalable-default--background-true {
+    background-color: rgba(0, 0, 0, 0);
     border-width: 0;
 }
 
