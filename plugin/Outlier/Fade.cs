@@ -42,6 +42,7 @@ internal static class Fade
     {
         try { if (In(element, 0.16f)) _panels++; } catch { }
         try { Finance.Look(element); } catch { }
+        try { NavGeo.Opened(element); } catch { }
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)

@@ -26,6 +26,7 @@ internal static class Probe
         Run("hover", () => Hover.Tick(t));
         Run("pop", () => ScatterPop.Tick(t));
         Run("playericon", () => PlayerIcon.Tick(t));
+        Run("navgeo", () => NavGeo.Tick(t));
         Run("census", () => Census.Tick(t));
         Run("clubsite", () => ClubSite.Tick(t));
         Run("compare", () => Compare.Tick(t));
