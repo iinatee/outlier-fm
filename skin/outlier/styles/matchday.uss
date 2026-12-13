@@ -184,6 +184,13 @@
   -unity-text-align: middle-right;
 }
 
+/* The list's rows span its full width, as at half time. In match the list's scroll view can switch to Unity's
+   vertical-horizontal mode, whose content container is content-wide (align-self flex-start), so the rows stopped
+   ~60% across while the header ran the full width (Nathan 13 Dec 19:03, "Maligned"). */
+.olr-lt-list.olr-lt-list.olr-lt-list .unity-scroll-view__content-container.unity-scroll-view__content-container {
+  min-width: 100%;
+}
+
 /* header row over the list: a spacer over position and club, then the labels sized like the cells; the right padding
    keeps the labels over the figures and not over the list's scroll bar */
 .olr-lt-head.olr-lt-head {

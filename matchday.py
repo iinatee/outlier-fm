@@ -527,6 +527,10 @@ def live_table_headers(ctx):
             hk.append({'rid': el})
         kids = t.refs[parent]['data']['m_Children']
         at = next(i for i, k in enumerate(kids) if k['rid'] == lists[0]); kids.insert(at, {'rid': head})
+        # In match the list's scroll view can lay its rows out content-wide (Unity's vertical-horizontal mode: content
+        # container align-self flex-start), so rows stopped short of the header (Nathan 19:03 "Maligned"). Tagged for
+        # matchday.uss, which holds the content container to the list's full width.
+        t.add_class(lists[0], 'olr-lt-list')
         t.save(); done.append(f'{name}: ' + ' '.join(heads + ['Pts']))
     return '; '.join(done) if done else None
 

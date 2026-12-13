@@ -19,12 +19,16 @@
     background-color: rgba(227, 232, 238, 0.035);
     border-bottom-width: 1px;
     border-color: var(--olr-line);
+    /* a gap under the divider so a tile's content never sits flush against it (Nathan 13 Dec 19:05: "Spacing between
+       the header and contents", every tile) */
+    margin-bottom: 6px;
 }
 
 /* The hover card stays one surface (cards.uss): no header bands there. */
 .olr-tip .tile-title-frame.tile-title-frame.tile-title-frame {
     background-color: rgba(0, 0, 0, 0);
     border-bottom-width: 0;
+    margin-bottom: 0;
 }
 
 /* Player > Overview > Training: the ability chart sits on an SIGradient whose class comes from
