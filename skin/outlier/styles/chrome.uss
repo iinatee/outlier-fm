@@ -383,7 +383,9 @@
    95 / 111, level with the tabs. The tabs hang from the top of the bar while the bookmarks are centred in it. The divider
    (on the area, not the list) stays put. */
 #BookmarksList {
-    translate: 0 -6.5px;   /* at 12px (13 Dec) the bookmark baseline sat 1 screen px under the tabs' (measured on Training) */
+    translate: 0 -3.8px;   /* Tiles (13 Dec 22:36): the lift now lines the bookmark TILES up with the section-tab tiles, not the
+                              text. Measured on Nathan's 22:36 shots (profile, Data Hub, Loans, all identical): bookmark tile edges
+                              84.7 / 118.2 screen px, tab tiles 88.5 / 122.2, scale 1.40, so 2.7 USS px lower than the old 6.5. */
 }
 
 /* FM's "(+N)" count of bookmarks that didn't fit: they all fit now */
