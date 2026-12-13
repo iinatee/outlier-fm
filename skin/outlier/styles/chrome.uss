@@ -331,6 +331,35 @@
     padding-right: 5px;
 }
 
+/* Bookmarks as tiles (Nathan 13 Dec 22:13: "Do the same for bookmarks", the outlined tiles of the section tabs, all one
+   style). Same fill, outline and radius as the section tabs (.olr-nav-sub), and the same 24px height: the bookmark label is
+   centred in the bar (lifted 6.5px below), which puts a centred 24px tile exactly over the tabs' tiles (measured on
+   Nathan's 22:13 shot: tab tiles 88-123 screen px, bookmark text centred at 106). Padding 4px + 1px gaps: the list never
+   shrinks, and on the busiest screen (Training, 13 bookmarks) this costs about 26px of the 50px still free. FM's bookmark
+   menu button (the chevron at the bar's end) takes the same tile. */
+#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button,
+#BookmarksPopupWidget.bookmarks-button.bookmarks-button {
+    height: 24px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    padding-left: 4px;
+    padding-right: 4px;
+    margin-left: 1px;
+    margin-right: 1px;
+    padding-top: 0;
+    padding-bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button:hover,
+#BookmarksPopupWidget.bookmarks-button.bookmarks-button:hover {
+    background-color: var(--olr-raised);
+    border-color: var(--olr-border-strong);
+}
+
 .bookmarks-button .bookmark-label.bookmark-label.bookmark-label {
     white-space: nowrap;
     margin-left: 0;

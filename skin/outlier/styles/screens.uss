@@ -441,10 +441,17 @@
 .olr-fx-name.olr-fx-name.olr-fx-name { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; }
 /* 21:50 in game the position column took half the box and pushed the home name onto a second line: keep one row */
 .olr-fx-team.olr-fx-team.olr-fx-team { flex-direction: row; flex-wrap: nowrap; }
-/* the name cell's wrapper is a COLUMN (FM centres it with justify-content): justify-content: flex-end put the name under
-   the box (21:50 in game). Horizontal placement is align-items. */
-.olr-fx-cell--home.olr-fx-cell--home.olr-fx-cell--home { justify-content: center; align-items: flex-end; }
-.olr-fx-cell--away.olr-fx-cell--away.olr-fx-cell--away { justify-content: center; align-items: flex-start; }
+/* Name cell (22:13 in game the name still sat low in the box): every level from the team line down to the club cell is
+   given an explicit direction, so nothing depends on FM's defaults. The name cell (ClubVisible / NationVisible) and the
+   remapper inside it are ROWS that fill the box height and centre the club cell vertically; home pushes it to the
+   inner (right) edge, away to the inner (left) edge. */
+.olr-fx-name.olr-fx-name.olr-fx-name { flex-direction: row; align-items: center; align-self: stretch; }
+.olr-fx-team--home .olr-fx-name.olr-fx-name.olr-fx-name { justify-content: flex-end; }
+.olr-fx-team--away .olr-fx-name.olr-fx-name.olr-fx-name { justify-content: flex-start; }
+.olr-fx-cell.olr-fx-cell.olr-fx-cell { flex-direction: row; flex-grow: 1; align-items: center; align-self: stretch; }
+.olr-fx-cell--home.olr-fx-cell--home.olr-fx-cell--home { justify-content: flex-end; }
+.olr-fx-cell--away.olr-fx-cell--away.olr-fx-cell--away { justify-content: flex-start; }
+.olr-fx-pos.olr-fx-pos.olr-fx-pos { align-self: center; }
 
 /* ---- Club > Overview (Nathan 13 Dec 20:36: "The club overview screen can also take on an updated UI"). FM's centre block
    (one bordered box: Board Vision and Finances left, Club Staff right) gives way to three headed cards that match the
