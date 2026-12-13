@@ -728,3 +728,22 @@ def loans_panels(ctx):
                 elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
             t.save()
     return f'{n} changes'
+
+
+@patch(GAMEWORLD, 'Competition overview: columns at fixed widths so the page does not skip when the data lands')
+def competition_site_steady(ctx):
+    """Nathan 22:39: the competition overview "takes a few seconds to load the competition data and then skips". The
+    block's columns (table, team of the week / top players, transfers, news) were sized partly by their content, so
+    when the data arrived the columns resized and the page jumped. Each column now has a fixed width (the table takes
+    the rest and never its content's width) and the team of the week title row keeps its height while it is empty."""
+    n = 0
+    t = ctx.tree('CompetitionSiteBlock')
+    if not t: print('SKIP: CompetitionSiteBlock not found'); return None
+    want = {'LeagueTable': 'olr-cs-table', 'TeamOfTheWeek': 'olr-cs-totw', 'TransferNewsVisible': 'olr-cs-transfers',
+            'CompNews': 'olr-cs-news', 'TeamOfTheWeekTitleVisible': 'olr-cs-title', 'ActiveNoParent': 'olr-cs-row'}
+    for name, cls in want.items():
+        r = t.named(name)
+        if not r: print('SKIP: competition overview: no', name); return None
+        n += _tag(t, r[0], cls)            # (the first: the league layout; the parent-league layout reuses none of these)
+    t.save()
+    return f'{n} changes'

@@ -567,3 +567,50 @@
     border-radius: 4px;
     background-color: rgba(227, 232, 238, 0.03);
 }
+
+/* Competition overview: fixed column widths, so nothing resizes when the competition data arrives (Nathan 22:39:
+   "takes a few seconds to load ... and then skips") */
+.olr-cs-row.olr-cs-row.olr-cs-row {
+    overflow: hidden;
+}
+
+.olr-cs-table.olr-cs-table.olr-cs-table {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.olr-cs-totw.olr-cs-totw.olr-cs-totw {
+    width: 328px;
+    min-width: 328px;
+    max-width: 328px;
+    flex-shrink: 0;
+    flex-grow: 0;
+    overflow: hidden;
+}
+
+.olr-cs-transfers.olr-cs-transfers.olr-cs-transfers {
+    width: 420px;
+    min-width: 420px;
+    max-width: 420px;
+    flex-shrink: 0;
+    flex-grow: 0;
+    flex-basis: auto;
+    overflow: hidden;
+}
+
+.olr-cs-news.olr-cs-news.olr-cs-news {
+    width: 320px;
+    min-width: 320px;
+    max-width: 320px;
+    flex-shrink: 0;
+    flex-grow: 0;
+    flex-basis: auto;
+    overflow: hidden;
+}
+
+.olr-cs-title.olr-cs-title.olr-cs-title {
+    min-height: 40px;
+}
