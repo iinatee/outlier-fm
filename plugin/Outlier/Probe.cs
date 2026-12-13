@@ -27,6 +27,7 @@ internal static class Probe
         Run("census", () => Census.Tick(t));
         Run("clubsite", () => ClubSite.Tick(t));
         Run("compare", () => Compare.Tick(t));
+        Run("profilefill", () => ProfileFill.Tick(t));
         Run("release", Fm.Pump);
     }
 

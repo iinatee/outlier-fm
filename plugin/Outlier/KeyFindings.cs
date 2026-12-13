@@ -554,7 +554,7 @@ internal static class KeyFindings
     private static readonly (string Head, float W, bool Right)[] SquadCols =
     {
         ("POS", 84, false), ("PLAYER", 0, false), ("AGE", 56, true), ("APPS", 64, true), ("MINS", 76, true), ("AV RAT", 76, true),
-        ("SCORE", 86, false), ("STANDS OUT", 420, false), ("WEAK SPOT", 230, false), ("TEMPLATE", 150, false),
+        ("SCORE", 86, false), ("STANDS OUT", 400, false), ("WEAK SPOT", 230, false), ("TEMPLATE", 170, false),
     };
 
     private static void SquadTable(VisualElement parent)
@@ -662,7 +662,7 @@ internal static class KeyFindings
                 var lm = Lbl(SquadCell(r, SquadCols[7].W, false, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686));
                 Fill(lm);
                 SquadCell(r, SquadCols[8].W, false, false);
-                Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
+                Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), TemplateText(p.Template), 12.5f, Soft));
                 continue;
             }
 
@@ -685,7 +685,7 @@ internal static class KeyFindings
                 il.style.marginLeft = 7;
                 Fill(il);
             }
-            Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
+            Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), TemplateText(p.Template), 12.5f, Soft));
         }
         var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
         note.style.marginTop = 10;
@@ -979,6 +979,10 @@ internal static class KeyFindings
         Radius(b, 4);
         row.Add(b);
     }
+
+    // TEMPLATE column: the player's own template, plus the lens while one is on ("Centre-back · as DM").
+    private static string TemplateText(League.Template t) =>
+        t == null ? "-" : League.Lens == null || League.Lens == t ? t.Name : $"{t.Name} \u00b7 as {League.Lens.Short}";
 
     // Look again on the next tick (the lens changed).
     internal static void Poke() { _next = 0; }

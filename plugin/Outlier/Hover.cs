@@ -181,10 +181,20 @@ internal static class Hover
         var s = c.Section;
         s.Clear();
         Keep.Clear();
+        var d = Fill(s, c.Values, Keep);
+        if (_notes < 30) Note($"hover: built for {c.Name}: {d}, {c.Got}/{c.Asked} values");
+    }
+
+    // The data strip (header, pizza, two boxed measure columns) for one player's League.Fields values.
+    // Used by the hover card and by the profile's Performance Data tile when FM has no report.
+    // h = strip height (176 on the hover card). Returns a short description for the log.
+    internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f)
+    {
+        var c = (Values: values, Got: 0, Asked: 0);
         int nm = League.Measures.Length;
         float pos = c.Values[nm], mins = c.Values[nm + 1];
         var t = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
-        if (t == null) { Lbl(s, "No data template for this player's position.", 12, Muted); return; }
+        if (t == null) { Lbl(s, "No data template for this player's position.", 12, Muted); return "no template"; }
         int peers = League.Peers(t);
         var w = League.View(t);
         var score = League.Score(t, c.Values, w);
@@ -216,13 +226,14 @@ internal static class Hover
         // A strip short enough to stay on screen under FM's card: pizza, then the measures in two bordered columns.
         var body = Row(s);
         body.style.alignItems = Align.FlexStart;
-        body.style.height = 176;
+        body.style.height = h;
+        float k = h / 176f;
         var canvas = new VisualElement();
-        canvas.style.width = 300; canvas.style.height = 176; canvas.style.flexShrink = 0;
+        canvas.style.width = 300 * k; canvas.style.height = h; canvas.style.flexShrink = 0;
         body.Add(canvas);
-        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150, 88), 62);
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * k, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f);
 
-        int per = Math.Min(7, (rows.Count + 1) / 2);
+        int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
         for (int col = 0; col * per < rows.Count && col < 2; col++)
         {
             var table = new VisualElement();
@@ -260,7 +271,7 @@ internal static class Hover
                 b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
             }
         }
-        if (_notes < 30) Note($"hover: built for {c.Name}: {t.Short}, {peers} peers, score {score?.score.ToString() ?? "-"}, {rows.Count} measures, {c.Got}/{c.Asked} values");
+        return $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers, score {score?.score.ToString() ?? "-"}, {rows.Count} measures";
     }
 
     private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)

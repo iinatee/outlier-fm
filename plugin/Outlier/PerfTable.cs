@@ -105,10 +105,23 @@ internal static class PerfTable
             table.style.overflow = Overflow.Hidden;
             table.style.backgroundColor = Hex(0x141B24);
             ch.hierarchy.Add(table);
+            if (!IsRadar(ch)) Inset(ch);
         }
         table.Clear();
         HideLabels(ch);
         return table;
+    }
+
+    // Performance Data tile: FM's row (title + chart | verdict) sits ~2 px from the tile's left edge and
+    // runs to its bottom. Pad the row so the title and our box sit 12 px in (Nathan 14:55: nothing touches
+    // an outline). The row is the parent of the chart's #Graph column.
+    private static void Inset(FMSpiderChart ch)
+    {
+        var e = ch.hierarchy.parent;
+        for (int i = 0; i < 4 && e != null && e.name != "Graph"; i++) e = e.hierarchy.parent;
+        var row = e?.name == "Graph" ? e.hierarchy.parent : null;
+        if (row == null) { if (_notes++ < 6) Out.Line("perftable: Performance Data row not found for insets"); return; }
+        row.style.paddingLeft = 12; row.style.paddingRight = 12; row.style.paddingBottom = 12;
     }
 
     public static void HideLabels(FMSpiderChart ch)
