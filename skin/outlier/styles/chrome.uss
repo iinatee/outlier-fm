@@ -246,6 +246,40 @@
     background-color: var(--olr-action);
 }
 
+/* Drop-down menus as outlined tiles (Nathan 13 Dec 23:25): 28px tiles 2px/6px apart so rows keep FM's 32px. Gear menu
+   = FMMenuDropdownRow; section menus = MainTabDropdownItem (ComponentElement: sub-tab SIButtons share the class); main
+   nav menus = SIButton #navigation-dropdown-menu_item_base-default (the id excludes search rows). */
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
+    width: 183px;
+    min-width: 183px;
+    max-width: 183px;
+}
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    margin-left: 6px;
+    margin-right: 6px;
+    padding-left: 12px;
+    padding-right: 8px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    align-items: center;
+}
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default:hover {
+    background-color: var(--olr-hover);
+    border-color: var(--olr-border-strong);
+}
+
 /* ---- Bookmarks (second bar, right). With the layout patch every bookmark is listed, so they become compact text tabs
    that share the bar's free width: no button surface or outline, icons hidden, the label in the tabs' text style, and a
    divider between the section tabs and the bookmarks. Needs FM's "Show bookmark labels" on (it is by default).
