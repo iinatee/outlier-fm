@@ -153,8 +153,119 @@
     border-color: var(--olr-accent);
 }
 
+/* 13 Dec 16:00 Nathan: the start screen "lacks the same theme as the rest of the skin". FM's coloured pictures in the
+   menu tiles (club-tinted crest watermark, purple Shuffle Draft, red National Team, lilac Video Guides) give way to
+   Outlier's slate cards; their icons stay as accent-tinted line art. */
 .startscreen-load-most-recent-opacity.startscreen-load-most-recent-opacity.startscreen-load-most-recent-opacity {
-    opacity: 0.22;
+    opacity: 0;
+}
+
+.shuffle-draft-player-tile-background.shuffle-draft-player-tile-background.shuffle-draft-player-tile-background {
+    background-image: none;
+    background-color: rgba(22, 30, 40, 0.94);
+    border-radius: 6px;
+}
+
+.shuffle-draft-logo.shuffle-draft-logo.shuffle-draft-logo {
+    -unity-background-image-tint-color: var(--olr-accent);
+    opacity: 0.35;
+}
+
+.startScreenTile #BackgroundImage.startnewcareer_custom_bg_tile.startnewcareer_custom_bg_tile.startnewcareer_custom_bg_tile {
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: rgba(22, 30, 40, 0.94);
+}
+
+.start-screen-tile-manager-image.start-screen-tile-manager-image.start-screen-tile-manager-image {
+    -unity-background-image-tint-color: var(--olr-accent);
+    --unity-image-tint-color: var(--olr-accent);
+    opacity: 0.35;
+}
+
+/* descriptions: FM fixes them at 198 x 64 px (National Team) or 60% (Shuffle Draft) and cuts the end off; they take the
+   free width now, one size down */
+.start-screen-tile-description.start-screen-tile-description.start-screen-tile-description {
+    width: 70%;
+    height: auto;
+}
+
+.start-screen-shuffle-draft-content.start-screen-shuffle-draft-content.start-screen-shuffle-draft-content {
+    width: 72%;
+}
+
+.startScreenTile .content-ellipsis-wrap.content-ellipsis-wrap.content-ellipsis-wrap {
+    font-size: 13px;
+}
+
+/* Video Guides: FM's animated lilac banner fades out under Outlier's heading; FM's button and link stay underneath */
+.start-screen-marketing-banner-image.start-screen-marketing-banner-image.start-screen-marketing-banner-image {
+    opacity: 0;
+}
+
+.olr-banner-box.olr-banner-box.olr-banner-box {
+    background-color: rgba(22, 30, 40, 0.94);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.olr-banner {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: center;
+    padding: 0 20px;
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+}
+
+.olr-banner-title {
+    font-size: 22px;
+    letter-spacing: 5px;
+    -unity-font-style: bold;
+    color: var(--olr-accent);
+}
+
+.olr-banner-sub {
+    font-size: 13px;
+    color: var(--olr-soft);
+    margin-top: 4px;
+}
+
+/* ================================================================ photosensitivity warning (start-up)
+   FM's picture (navy-to-purple wash with glowing floor lines) is tinted out; Outlier's backdrop sits behind an outlined
+   slate card, with the wordmark bottom-left as on the loading screens. */
+.olr-warn.olr-warn.olr-warn {
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: var(--olr-deep);
+}
+
+.olr-warn-stage.olr-warn-stage.olr-warn-stage {
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.olr-warn-card.olr-warn-card.olr-warn-card {
+    width: 600px;
+    padding: 28px 36px;
+    background-color: rgba(22, 30, 40, 0.96);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-top-width: 3px;
+    border-top-color: var(--olr-accent);
+    border-radius: 6px;
+}
+
+.olr-warn-icon.olr-warn-icon.olr-warn-icon {
+    -unity-background-image-tint-color: var(--olr-attr-20);
 }
 
 .startScreenTile .tile-title-color.tile-title-color.tile-title-color {

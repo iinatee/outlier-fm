@@ -9,7 +9,7 @@ have), add more of them where FM's screens have room, and add headings. Nothing 
 """
 import copy
 
-from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, TILE_LAYOUTS
+from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, INIT, TILE_LAYOUTS
 
 # ---------------------------------------------------------------- helpers
 
@@ -174,3 +174,43 @@ def main_menu_mark(ctx):
         if len(img) == 1:
             t.add_class(img[0], 'olr-menu-picture'); t.save(); done.append('backdrop tag')
     return ', '.join(done) or None
+
+
+@patch(INTRO, 'Main menu: video guides banner as an Outlier card')
+def main_menu_banner(ctx):
+    """FM's marketing banner (MarketingBannerTile_8x2: an animated lilac FM27 "Video Guides" picture) keeps its button and
+    link; menus.uss fades the picture out and this adds Outlier's own heading and line over it. The labels ignore the
+    mouse, so a click still reaches FM's button underneath."""
+    t = ctx.tree('MarketingBannerTile_8x2')
+    if not t or t.with_class('olr-banner'): print('SKIP: banner missing or already done'); return None
+    box = t.named('container'); g = ctx.other(GLOBAL); dt, dr = _dash(g)
+    if len(box) != 1 or dt is None: print('SKIP: banner layout changed'); return None
+    t.add_class(box[0], 'olr-banner-box')
+    m = _ve(t, box[0], ['olr-banner'], 1763000001)
+    for rid in (_label(t, dt, dr, m, 1763000003, 'VIDEO GUIDES', ['olr-banner-title']),
+                _label(t, dt, dr, m, 1763000005, "Learn FM27's systems with Sports Interactive's tutorials  ›", ['olr-banner-sub'])):
+        t.sd(t.refs[rid])['data']['pickingMode'] = 1
+    t.sd(t.refs[m])['data']['pickingMode'] = 1
+    t.save()
+    return 'heading and line over the banner'
+
+
+@patch(INIT, 'Photosensitivity warning: Outlier card on the backdrop')
+def photosensitivity_warning(ctx):
+    """The start-up warning (PhotosensitivityWarning_SplashScreen): FM's picture (navy-to-purple wash, glowing floor lines)
+    behind a bare text block. Tagged for menus.uss: picture tinted out, Outlier's backdrop behind, the text in an outlined
+    slate card, plus the wordmark."""
+    t = ctx.tree('PhotosensitivityWarning_SplashScreen')
+    if not t or t.with_class('olr-warn'): print('SKIP: warning screen missing or already done'); return None
+    parts = {n: t.named(n) for n in ('Background', 'Container', 'WarningMessage', 'WarningIcon')}
+    if any(len(v) != 1 for v in parts.values()): print('SKIP: warning screen layout changed'); return None
+    g = ctx.other(GLOBAL); dt, dr = _dash(g)
+    if dt is None: print('SKIP: warning screen: label source missing'); return None
+    for n, cls in (('Background', 'olr-warn'), ('Container', 'olr-warn-stage'), ('WarningMessage', 'olr-warn-card'),
+                   ('WarningIcon', 'olr-warn-icon')):
+        t.add_class(parts[n][0], cls)
+    mark = _ve(t, parts['Container'][0], ['olr-load-mark'], 1764000001)
+    _label(t, dt, dr, mark, 1764000003, 'OUTLIER', ['olr-wordmark'])
+    _label(t, dt, dr, mark, 1764000005, 'Football Manager 27 · data skin', ['olr-wordmark-sub'])
+    t.save()
+    return 'tagged, wordmark added'
