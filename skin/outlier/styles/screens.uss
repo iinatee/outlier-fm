@@ -416,3 +416,18 @@
     margin-bottom: 4px;
 }
 .olr-fx-list.olr-fx-list { padding-top: 4px; }
+/* The teams inside each fixture: each side's line (position, name, crest) in its own box hugging the text,
+   home pushed to the centre from the left, away from the right (Nathan 13 Dec 18:25 "Box off the teams on the fixtures"). */
+.olr-fx-team.olr-fx-team.olr-fx-team {
+    width: auto;
+    height: 34px;
+    align-items: center;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(29, 38, 50, 0.85);
+    padding-left: 10px;
+    padding-right: 10px;
+}
+.olr-fx-team--home.olr-fx-team--home.olr-fx-team--home { align-self: flex-end; }
+.olr-fx-team--away.olr-fx-team--away.olr-fx-team--away { align-self: flex-start; }

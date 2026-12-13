@@ -1150,10 +1150,15 @@ def fixtures_boxed(ctx):
     content = [r for r in rc.named('Content') if 'row-direction-always-normal' in (rc.refs[r]['data'].get('m_Classes') or [])]
     lists = rw.named('FixturesList')
     if len(content) != 1 or len(lists) != 1: print('SKIP: fixture #Content or FixturesList not found once', len(content), len(lists)); return None
-    rc.add_class(content[0], 'olr-fx-row'); rc.save()
+    rc.add_class(content[0], 'olr-fx-row')
+    # Nathan 18:25 "Box off the teams on the fixtures": each side's team line (position, name, crest) is boxed too
+    sides = [(rc.named('BindingRemapper_HomeTeam'), 'olr-fx-team--home'), (rc.named('BindingRemapper_AwayTeam'), 'olr-fx-team--away')]
+    if any(len(r) != 1 for r, _ in sides): print('SKIP: fixture team lines not found once'); return None
+    for r, cls in sides: rc.add_class(r[0], 'olr-fx-team'); rc.add_class(r[0], cls)
+    rc.save()
     rw.sd(rw.refs[lists[0]])['data']['AlternateRows'] = 0
     rw.add_class(lists[0], 'olr-fx-list'); rw.save()
-    return 'fixture rows tagged, alternate shading off'
+    return 'fixture rows and team lines tagged, alternate shading off'
 
 
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
