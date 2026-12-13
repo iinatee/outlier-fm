@@ -112,6 +112,53 @@ def processing_card_bindings(ctx):
     return 'comp > human.Team.Division'
 
 
+# ---------------------------------------------------------------- main menu tiles
+# FM's large main menu (with international management) mixes 4-, 2- and 8-wide tiles: a 4x2 next to two cramped 2x2s, and
+# an 8x2 Video Guides banner bigger than its one line (Nathan 13 Dec 20:59: "Clean up the layout of the left hand side").
+# Outlier: the career card across the top, then three even rows of two 4x2 tiles. The banner gets a 4x2 size (its own
+# template: the Outlier heading and line fill whatever size it has; menus.uss).
+MENU_PLANS = {
+    'MainMenuHasSaveComposition-Large-IM': (('LoadMostRecentSave', 0, 0, 8, 4), ('MainMenuStartNewCareer', 0, 4, 4, 2),
+                                            ('MainMenuLoadGame', 4, 4, 4, 2), ('MainMenuOnline', 0, 6, 4, 2),
+                                            ('MainMenuStartNewCareerNationalTeam', 4, 6, 4, 2),
+                                            ('MainMenuStartNewCareerShuffleDraft', 0, 8, 4, 2), ('MarketingBanner', 4, 8, 4, 2)),
+    'MainMenuHasSaveComposition-Large': (('LoadMostRecentSave', 0, 0, 8, 4), ('MainMenuStartNewCareer', 0, 4, 4, 2),
+                                         ('MainMenuLoadGame', 4, 4, 4, 2), ('MainMenuOnline', 0, 6, 4, 2),
+                                         ('MarketingBanner', 4, 6, 4, 2)),
+}
+
+
+@patch(TILE_LAYOUTS, 'Main menu: even rows of tiles')
+def main_menu_layout(ctx):
+    pid = {o.path_id: n for n, o in ctx.objs.items()}
+    done = []
+    # the banner's 4x2 size: its 8x2 configuration (same template) at 4 x 2
+    bd = ctx.objs.get('MarketingBannerTileDescription')
+    if not bd: print('SKIP: main menu: banner description missing'); return None
+    bt = bd.read_typetree(); cfgs = bt['<Configurations>k__BackingField']
+    if not any(c['Size'] == {'x': 4, 'y': 2} for c in cfgs):
+        wide = [c for c in cfgs if c['Size'] == {'x': 8, 'y': 2}]
+        if len(wide) != 1: print('SKIP: main menu: banner sizes changed'); return None
+        c = copy.deepcopy(wide[0]); c['Size'] = {'x': 4, 'y': 2}; cfgs.append(c); bd.save_typetree(bt)
+    for name, plan in MENU_PLANS.items():
+        o = ctx.objs.get(name)
+        if not o: print('SKIP: main menu: %s missing' % name); continue
+        tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
+        if set(by) != {p[0] for p in plan}: print('SKIP: main menu: %s has other tiles' % name); continue
+        out = []
+        for eid, x, y, w, h in plan:
+            g = by[eid]; dn = [pid.get(d['m_PathID']) for d in g['m_configDescriptions']]
+            if len(dn) != 1: break
+            d, cfg = _tile_cfg(ctx, dn[0], w, h)
+            if not cfg: break
+            g.update({'m_gridElementConfigs': [cfg], 'm_location': {'x': x, 'y': y, 'width': w, 'height': h},
+                      'm_minSize': {'x': w, 'y': h}, 'm_maxSize': {'x': 0, 'y': 0}})
+            out.append(g)
+        if len(out) != len(plan): print('SKIP: main menu: %s: a tile lacks its size' % name); continue
+        tt['m_gridComponents'] = out; o.save_typetree(tt); done.append(name.split('-', 1)[1])
+    return ', '.join(done) or None
+
+
 # ---------------------------------------------------------------- loading screens
 
 def _art(t, parent, uid):
@@ -164,9 +211,9 @@ def loading_screens(ctx):
 
 @patch(INTRO, 'Main menu: Outlier wordmark in the header')
 def main_menu_mark(ctx):
-    """The main menu's header (MainMenu, #fm-header) gets Outlier's wordmark after FM's logo and version, and the menu's root
-    is tagged (olr-menu) for the slate veil menus.uss lays over the left of FM's 3D club room, where the tiles sit. FM's
-    picture element (MainMenuBackground) is only tagged: the room and the manager on the right stay as FM draws them."""
+    """The main menu's header (MainMenu, #fm-header) gets Outlier's wordmark after FM's logo and version. The menu's root
+    (olr-menu) draws Outlier's backdrop, wash and sharp layer, over FM's 3D club room and manager (Nathan 13 Dec 20:59:
+    "the background here should be the outlier skin"). FM's picture element (MainMenuBackground) is only tagged."""
     done = []
     g = ctx.other(GLOBAL); dt, dr = _dash(g)
     if dt is None: print('SKIP: main menu: label source missing'); return None
@@ -175,6 +222,7 @@ def main_menu_mark(ctx):
         logos = t.named('logo_container'); root = t.named('intro-panel')
         if logos and len(root) == 1:
             t.add_class(root[0], 'olr-menu')
+            _art(t, root[0], 1762000201)
             for i, lc in enumerate(logos):
                 m = _ve(t, lc, ['olr-menu-mark'], 1762000001 + i * 10)
                 _label(t, dt, dr, m, 1762000003 + i * 10, 'OUTLIER', ['olr-wordmark', 'olr-wordmark-menu'])

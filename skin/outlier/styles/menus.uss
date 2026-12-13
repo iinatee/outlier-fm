@@ -117,11 +117,12 @@
 }
 
 /* ================================================================ main menu
-   assets/olr-menu-veil.png (tools_menu_veil.py): deep slate with a faint grid on the left, where the menu tiles sit, fading
-   out by 80% of the width so FM's 3D club room (club colours) and the manager stay in view on the right. */
-.olr-menu {
-    background-image: url("assets/olr-menu-veil.png");
-    -unity-background-scale-mode: stretch-to-fill;
+   Nathan 13 Dec 20:59: "the background here should be the outlier skin". The menu's root draws the same backdrop as the
+   loading screens (wash + sharp layer, .olr-art), opaque, so FM's 3D club room and manager no longer show. */
+.olr-menu.olr-menu.olr-menu {
+    background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
 }
 
 /* FM caps the header bar at 640px and makes it 100% wide. It now holds the wordmark too, so it sizes to its contents
@@ -261,15 +262,13 @@
     top: 0;
     right: 0;
     bottom: 0;
-    justify-content: center;
-    padding: 0 20px;
-    border-left-width: 3px;
-    border-color: var(--olr-accent);
+    justify-content: flex-start;
+    padding: 14px 18px;
 }
 
 .olr-banner-title {
-    font-size: 22px;
-    letter-spacing: 5px;
+    font-size: 20px;
+    letter-spacing: 4px;
     -unity-font-style: bold;
     color: var(--olr-accent);
 }
@@ -277,7 +276,8 @@
 .olr-banner-sub {
     font-size: 13px;
     color: var(--olr-soft);
-    margin-top: 4px;
+    white-space: normal;
+    margin-top: 10px;
 }
 
 /* ================================================================ photosensitivity warning (start-up)
@@ -318,10 +318,12 @@
 
 /* Load Most Recent: manager and FM's dedication remark fill the card's lower half (menus.py main_menu_recent_facts) */
 .olr-recent-facts {
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top-width: 1px;
-    border-top-color: var(--olr-border);
+    margin-top: 16px;
+    padding: 12px 18px 8px 18px;
+    background-color: rgba(11, 16, 22, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
 }
 
 .olr-recent-fact {
@@ -339,14 +341,14 @@
 
 .olr-recent-value.olr-recent-value.olr-recent-value {
     margin: 0;
-    font-size: 15px;
+    font-size: 18px;
     color: var(--olr-text);
     white-space: normal;
     -unity-font-style: bold;
 }
 
 .olr-recent-remark.olr-recent-remark.olr-recent-remark {
-    font-size: 13px;
+    font-size: 14px;
     -unity-font-style: italic;
     color: rgba(220, 228, 238, 0.75);
 }
