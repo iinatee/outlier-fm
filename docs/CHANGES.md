@@ -75,3 +75,15 @@ Run on FM's untouched bundles, the result equals ultrawide's own output object f
 Not ported (written for CTRL 27's own templates; need rebuilding): hover card layout, Form dates and role table, profile
 column layout, header status flags, footedness numbers, traits empty state, processing screen timing, Portal training week,
 thematic font and headings fixes, table checkbox outlines.
+
+## Match day (13 Dec 2026, `matchday.py`, `styles/matchday.uss`)
+
+At 21:9 a Large tile grid has room for about 39 columns (a column is about 86 screen pixels on a 3440 screen); FM's
+layouts are 20 wide. The in-match and half/full-time grids fill the rest with FM's optional side slices; the pre-match
+screens didn't.
+
+| Where | Change |
+|---|---|
+| Team News (`ui-tileslayouts`, `ui-visualtreeassets_assets_matchvisualtreeassetpreload`) | 38 columns instead of the middle 20: opposition changes 8, team sheet 10, FM's match preview (prediction, form, referee) and previous meetings (head-to-head) 8, the live table 6, staff advice 6. The three added tiles are FM's own, handed this match by the Team News grid |
+| Team Talk (`ui-tileslayouts`) | The player table 30 columns (ctrl27-ultrawide had 12), so the card spans the screen |
+| Half-time, full-time and past-match reports (`matchday.uss`) | A solid deep-slate frame instead of the live stadium showing through, and the score header a raised slate band with an outline instead of the competition picture and gradient |

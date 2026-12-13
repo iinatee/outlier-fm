@@ -1110,6 +1110,7 @@ def hover_card_tag(ctx):
 
 
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
+import matchday  # noqa: E402,F401  (match day screens register their patches)
 
 
 def main(argv):

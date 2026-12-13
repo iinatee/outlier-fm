@@ -1,0 +1,25 @@
+/* Outlier match day (matchday.py; Nathan 13 Dec 2026: an updated match-day experience, "Custom all the way").
+   Imported before character.uss.
+
+   Half-time, full-time and past-match reports: FM draws them over the live 3D stadium, so the crowd showed through the
+   gaps between tiles and behind the header (seen on the skin thread's half-time baseline, 13 Dec). The report's frame
+   (#Card-frame in FM's report template) becomes a solid Outlier surface, and the score header (MatchResult) drops the
+   competition picture and its gradient for a raised slate band with an outline. The tiles keep their own outlines
+   (character.uss). */
+
+#HalfTimeReport #Card-frame,
+#FullTimeReport #Card-frame {
+    background-color: rgba(11, 16, 22, 0.97);
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+}
+
+#BindingExpect_MatchResult #Background {
+    background-color: var(--olr-raised);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+}
+
+#BindingExpect_MatchResult #Background > * {
+    display: none;
+}
