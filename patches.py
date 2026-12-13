@@ -1093,6 +1093,9 @@ def hover_card_tag(ctx):
     t.save(); return 'tooltip tagged'
 
 
+import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
+
+
 def main(argv):
     if len(argv) == 3 and argv[0] == 'patch':
         written = run(argv[1], argv[2])

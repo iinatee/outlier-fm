@@ -1,0 +1,310 @@
+/* Outlier's loading screens, main menu and processing screen (menus.py places the parts; this sheet styles them).
+   Sizes are stylesheet pixels: at 3440 x 1440 FM draws about 1.47 screen pixels per stylesheet pixel, so the game window
+   is about 2340 x 980 of these. Magenta (--olr-pop) is kept for data: here only the ticking game date and the "outlier"
+   point on the backdrop.
+   Where an olr- class sits on an element that also carries FM classes with the same properties (the overlay rectangle,
+   the loading panel and pictures), the class is repeated three times so it outweighs FM's rule (fm-override-findings). */
+
+/* ================================================================ backdrop
+   assets/olr-backdrop.png (tools_backdrop.py): deep slate with a faint scatter plot on the right and one magenta point
+   standing apart. FM's own pictures are tinted invisible rather than hidden, so the elements keep their place. */
+.olr-load-picture.olr-load-picture.olr-load-picture {
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* ================================================================ wordmark */
+.olr-wordmark {
+    font-size: 44px;
+    letter-spacing: 10px;
+    -unity-font-style: bold;
+    color: var(--olr-text);
+}
+
+.olr-wordmark-sub {
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: var(--olr-soft);
+    margin-top: 2px;
+}
+
+/* ================================================================ start-up loading screen (LoadingScreen) */
+.olr-load {
+    background-color: var(--olr-deep);
+}
+
+.olr-load-mark {
+    position: absolute;
+    left: 64px;
+    bottom: 56px;
+    padding-left: 18px;
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+}
+
+/* ================================================================ career loading screen (LoadGameLoadingScreen) */
+.olr-loadgame.olr-loadgame.olr-loadgame {
+    background-color: var(--olr-deep);
+}
+
+/* FM's panel: 672px wide with a picture behind it. Outlier: wider, solid, outlined, headed by the wordmark. */
+.olr-loadgame-panel.olr-loadgame-panel.olr-loadgame-panel {
+    width: 880px;
+    background-image: none;
+    background-color: rgba(22, 30, 40, 0.96);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-top-width: 3px;
+    border-top-color: var(--olr-accent);
+    border-radius: 6px;
+    padding: 28px 36px;
+    align-items: stretch;
+}
+
+.olr-load-mark-panel {
+    position: relative;
+    left: 0;
+    bottom: 0;
+    margin-bottom: 20px;
+    padding-left: 14px;
+}
+
+.olr-load-mark-panel .olr-wordmark {
+    font-size: 30px;
+    letter-spacing: 8px;
+}
+
+.olr-loadgame-panel .layout-divider-solid-horizontal.layout-divider-solid-horizontal.layout-divider-solid-horizontal {
+    background-color: var(--olr-line);
+}
+
+/* ================================================================ main menu
+   assets/olr-menu-veil.png (tools_menu_veil.py): deep slate with a faint grid on the left, where the menu tiles sit, fading
+   out by 80% of the width so FM's 3D club room (club colours) and the manager stay in view on the right. */
+.olr-menu {
+    background-image: url("assets/olr-menu-veil.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* FM caps the header bar at 640px; it now holds the wordmark too, as a slate band over the menu column. */
+.mainmenu-headerbar.mainmenu-headerbar.mainmenu-headerbar {
+    max-width: 780px;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 0 16px;
+    background-color: rgba(29, 38, 50, 0.92);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+}
+
+.olr-menu-mark {
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left-width: 1px;
+    border-color: var(--olr-border-strong);
+    justify-content: center;
+}
+
+.olr-wordmark-menu {
+    font-size: 20px;
+    letter-spacing: 7px;
+}
+
+/* menu tiles: solid slate cards with an outline; the Load Most Recent tile keeps its club-coloured picture, softer */
+.layout-tile-base-container.startscreenVar.startscreenVar.startscreenVar {
+    background-color: rgba(22, 30, 40, 0.94);
+    border-radius: 6px;
+}
+
+.layout-tile-interaction-button.startscreenVar.startscreenVar.startscreenVar {
+    background-color: rgba(227, 232, 238, 0.02);
+}
+
+.layout-tile-interaction-button.startscreenVar.startscreenVar.startscreenVar:hover {
+    background-color: rgba(227, 232, 238, 0.06);
+}
+
+.startScreenTile .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+}
+
+.startScreenTile .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border:hover {
+    border-color: var(--olr-accent);
+}
+
+.startscreen-load-most-recent-opacity.startscreen-load-most-recent-opacity.startscreen-load-most-recent-opacity {
+    opacity: 0.22;
+}
+
+.startScreenTile .tile-title-color.tile-title-color.tile-title-color {
+    color: var(--olr-accent);
+}
+
+/* ================================================================ processing screen (ProcessingOverlay)
+   FM's overlay is a fixed 1366 x 900 rectangle of 40% black. Outlier stretches it over the window and puts the dashboard
+   on it, leaving the top bar (date and Continue) visible above. */
+.olr-proc-fill.olr-proc-fill.olr-proc-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: auto;
+}
+
+.olr-proc-veil.olr-proc-veil.olr-proc-veil {
+    background-color: rgba(11, 16, 22, 0.78);
+}
+
+.olr-proc {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    top: 88px;
+    bottom: 16px;
+    flex-direction: column;
+    background-color: rgba(16, 22, 30, 0.97);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+/* header band: CONTINUING · date · spinner ............ Next match [FM's next-fixture tile] */
+.olr-proc-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 72px;
+    padding: 0 20px;
+    background-color: var(--olr-raised);
+    border-bottom-width: 1px;
+    border-color: var(--olr-border);
+}
+
+.olr-proc-kicker {
+    font-size: 13px;
+    letter-spacing: 3px;
+    -unity-font-style: bold;
+    color: var(--olr-accent);
+    padding-right: 16px;
+    margin-right: 16px;
+    border-right-width: 1px;
+    border-color: var(--olr-border-strong);
+}
+
+.olr-proc-date {
+    font-size: 28px;
+    -unity-font-style: bold;
+    color: var(--olr-pop);
+    padding: 0;
+}
+
+.olr-proc-spin {
+    margin-left: 14px;
+    width: 22px;
+    height: 22px;
+    -unity-background-image-tint-color: var(--olr-pop);
+}
+
+.olr-proc-spin #ProcessingIcon {
+    -unity-background-image-tint-color: var(--olr-pop);
+}
+
+.olr-proc-head-gap {
+    flex-grow: 1;
+}
+
+.olr-proc-next-label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--olr-muted);
+    margin-right: 12px;
+}
+
+.olr-proc-next {
+    width: 460px;
+    height: 60px;
+    flex-shrink: 0;
+}
+
+/* body: four columns of FM's own tiles */
+.olr-proc-body {
+    flex-direction: row;
+    flex-grow: 1;
+    padding: 12px 8px;
+    min-height: 0;
+}
+
+.olr-proc-col {
+    flex-direction: column;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    margin: 0 8px;
+}
+
+.olr-proc-col-week {
+    flex-grow: 1.7;
+}
+
+.olr-proc-col-today {
+    flex-grow: 1.1;
+}
+
+.olr-proc-col-table {
+    flex-grow: 1.2;
+}
+
+.olr-proc-title {
+    flex-shrink: 0;
+    font-size: 13px;
+    letter-spacing: 2px;
+    -unity-font-style: bold;
+    color: var(--olr-accent);
+    padding: 4px 2px 6px 10px;
+    margin-bottom: 6px;
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+}
+
+/* each tile sits in an outlined card and fills it */
+.olr-proc-tile {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    margin-bottom: 12px;
+    background-color: var(--olr-base);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.olr-proc-tile-second {
+    flex-grow: 1.15;
+    margin-bottom: 0;
+}
+
+.olr-proc-col-today .olr-proc-tile,
+.olr-proc-col-table .olr-proc-tile,
+.olr-proc-col-inbox .olr-proc-tile {
+    margin-bottom: 0;
+}
+
+.olr-proc-tile > TemplateContainer,
+.olr-proc-next > TemplateContainer {
+    flex-grow: 1;
+    height: 100%;
+}
+
+/* the Portal list has its own date-and-spinner header; the dashboard's header already shows both */
+.olr-proc-tile-portalincomingmessagestile #ProcessingHeader {
+    display: none;
+}
