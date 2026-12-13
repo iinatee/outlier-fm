@@ -32,6 +32,8 @@ internal static class Probe
         Run("charttint", () => Charts.Tick(t));
         Run("tip", () => Tip.Tick(t));
         Run("expand", () => Expand.Tick(t));
+        Run("finance", () => Finance.Tick(t));
+        Run("staff", () => Staff.Tick(t));
         Run("ltdiag", () => LtDiag.Tick(t));
         Run("release", Fm.Pump);
     }

@@ -382,7 +382,7 @@ internal static class Hover
                 var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
                 n.style.flexGrow = 1;
                 if (r.W >= 3) n.style.color = Text;
-                var v = Lbl(tr, Num(r.V), 12, Text, true);
+                var v = Lbl(tr, Num(r.V), 12, r.P == null ? Text : Band(r.P.Value), true);
                 v.style.width = 50; v.style.unityTextAlign = TextAnchor.MiddleRight; v.style.marginRight = 8;
                 var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
                 b.style.width = 30; b.style.height = 16; b.style.unityTextAlign = TextAnchor.MiddleCenter;

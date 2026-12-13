@@ -79,6 +79,8 @@ internal static class Census
         if (e.name == "FirstTeam") ClubSite.Notice(e);
         else if (e.name == "SelectedRightPlayerSwitch") Compare.Notice(e);
         else if (ProfileFill.Wants(e)) ProfileFill.Notice(e);
+        else if (Finance.Wants(e)) Finance.Notice(e);
+        else if (Staff.Wants(e)) Staff.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         string type;
         try { type = e.GetIl2CppType().Name; } catch { type = "?"; }

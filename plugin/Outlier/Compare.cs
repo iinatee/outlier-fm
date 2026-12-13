@@ -264,12 +264,12 @@ internal static class Compare
             r.style.height = 19; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
-            Cell(r, 60, Num(lv), 12.5f, lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
+            Cell(r, 60, Num(lv), 12.5f, lp != null ? Band(lp.Value) : lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
             var lc = Box(r, 40); if (lp != null) Badge(lc, lp.Value.ToString(), Band(lp.Value), Deep, 30, 16, 10.5f);
             string lab = League.Measures[i].Label + (League.Measures[i].Label.EndsWith("%") || League.Measures[i].Label == "Clean sheets" ? "" : " / 90");
             Cell(r, 0, lab, 12, Hex(0xC9D1DB), TextAnchor.MiddleCenter);
             var rc = Box(r, 40); if (rp != null) Badge(rc, rp.Value.ToString(), Band(rp.Value), Deep, 30, 16, 10.5f);
-            Cell(r, 60, Num(rv), 12.5f, rWins ? Text : Soft, TextAnchor.MiddleRight).style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
+            Cell(r, 60, Num(rv), 12.5f, rp != null ? Band(rp.Value) : rWins ? Text : Soft, TextAnchor.MiddleRight).style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
         }
     }
 

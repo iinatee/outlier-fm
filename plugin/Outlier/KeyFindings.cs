@@ -766,9 +766,9 @@ internal static class KeyFindings
             k.style.paddingLeft = 12; k.style.paddingRight = 6;
             float v = p.Values[mi];
             bool has = !float.IsNaN(v) && !float.IsInfinity(v);
-            var vl = Lbl(k, has ? Num(v) : "-", 13, trusted ? Text : Hex(0x6B7686), trusted);
-            vl.style.width = 40; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.marginRight = 8;
             int? pc = trusted && has ? League.Pct(p.Template, mi, v) : null;
+            var vl = Lbl(k, has ? Num(v) : "-", 13, !trusted ? Hex(0x6B7686) : pc != null ? Band(pc.Value) : Text, trusted);
+            vl.style.width = 40; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.marginRight = 8;
             var track = new VisualElement();
             track.style.width = 44; track.style.height = 5; track.style.backgroundColor = Track; track.style.flexShrink = 0;
             Radius(track, 2);
@@ -865,7 +865,8 @@ internal static class KeyFindings
             r.style.borderTopColor = Hex(0x222C38);
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
-            var v = Lbl(r, Num(s.Subj), 13.5f, Text, true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
+            // Nathan 21:19: values in their band colour.
+            var v = Lbl(r, Num(s.Subj), 13.5f, Charts.Band(s.T), true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
             var a = Lbl(r, Num(s.Comp), 13, Muted); a.style.width = 60; a.style.unityTextAlign = TextAnchor.MiddleRight;
             var dc = new VisualElement(); dc.style.width = 24; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
@@ -925,7 +926,7 @@ internal static class KeyFindings
             tick.style.top = -3; tick.style.bottom = -3; tick.style.width = 2;
             tick.style.backgroundColor = Text;
             bar.Add(tick);
-            var v = Lbl(r, Num(s.Subj), 13, Text, true);
+            var v = Lbl(r, Num(s.Subj), 13, Charts.Band(s.T), true);
             v.style.width = 52;
             v.style.unityTextAlign = TextAnchor.MiddleRight;
         }
