@@ -1161,6 +1161,75 @@ def fixtures_boxed(ctx):
     return 'fixture rows and team lines tagged, alternate shading off'
 
 
+# ---------------------------------------------------------------- club-coloured screen backgrounds
+
+# Club, Recruitment, Nation and national-pool screens and every "site" screen (club / competition / nation sites) draw
+# their backdrop through a visual function that RECOLOURS FM's background picture with the club's colour
+# (game.BackgroundImage.RecolourBackgroundImage tinted by human.BackgroundColour): on Roda the whole screen sat on a
+# yellow diagonal pattern (Nathan 13 Dec 20:36: "Fix the staff screens so that they fit the theme", Responsibilities and
+# Club Overview shots). The tint is applied in code, so chrome.uss cannot clear it. Each such #Card-frame is pointed at the
+# plain picture every other tool screen uses (game.BackgroundImage.BackgroundImage), which chrome.uss already hides
+# behind Outlier's deep slate.
+RECOLOURED = {GAMEWORLD: ('ClubScreen', 'RecruitmentScreen', 'NationScreen', 'NationalPoolScreen'),
+              GLOBAL: ('FigmaBaseSiteTemplate', 'FigmaBaseSiteMultiGridTemplate')}
+
+
+def _plain_backdrop(ctx, names):
+    done = []
+    for name in names:
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: {name} not found'); continue
+        frames = [rid for rid in t.named('Card-frame')
+                  if b'RecolourBackgroundImage' in bytes(t.sd(t.refs[rid])['data'].get('Binding', {}).get('m_visualFunction', {})
+                                                          .get('m_inputs', {}).get('m_variable', {}).get('m_argumentBytes') or [])]
+        if len(frames) != 1: print(f'SKIP: {name}: recoloured #Card-frame not found', len(frames)); continue
+        b = t.sd(t.refs[frames[0]])['data']['Binding']
+        b['m_kind'] = 1
+        b['m_direct'] = {'Path': {'m_path': 'game.BackgroundImage.BackgroundImage'}, 'Nullable': 0}
+        b['m_visualFunction'] = {'m_target': {'m_guid': ''}, 'm_inputs': {'m_variable': {'m_argumentBytes': []}},
+                                 'm_outputs': {'m_variable': {'m_argumentBytes': []}}}
+        t.save(); done.append(name)
+    return ', '.join(done) if done else None
+
+
+@patch(GAMEWORLD, 'Club, Recruitment and Nation screens: no club-coloured backdrop')
+def plain_backdrop_gameworld(ctx):
+    return _plain_backdrop(ctx, RECOLOURED[GAMEWORLD])
+
+
+@patch(GLOBAL, 'Site screens (club, competition, nation): no club-coloured backdrop')
+def plain_backdrop_global(ctx):
+    return _plain_backdrop(ctx, RECOLOURED[GLOBAL])
+
+
+# ---------------------------------------------------------------- Club > Overview
+
+@patch(GAMEWORLD, 'Club Overview: board vision, finances and club staff as separate cards')
+def club_overview_cards(ctx):
+    """Nathan 13 Dec 20:36: "The club overview screen can also take on an updated UI". FM's centre block is one bordered
+    box holding Board Vision and Finances (left) and Club Staff (right) on plain backgrounds with a thin rule between.
+    Outlier lifts the box away and makes each section its own headed card, like the tiles above and below it
+    (.olr-co-card, screens.uss). The board feedback summaries (here and on every feedback screen) are restyled in
+    screens.uss by their FM names."""
+    t = ctx.tree('ClubScreenOverviewBlock')
+    if not t: print('SKIP: ClubScreenOverviewBlock not found'); return None
+    block = t.with_class('adaptive-content-block-block-recruitment')
+    if len(block) != 1: print('SKIP: club overview block not found'); return None
+    kids = t.children(block[0])
+    if len(kids) != 3: print('SKIP: club overview block children', len(kids)); return None
+    switch, divider, staff = kids
+    variants = [k for k in t.children(switch) if t.sd(t.refs[k])['data'].get('name') in ('Small', 'Large')]
+    if len(variants) != 2: print('SKIP: Small/Large variants not found'); return None
+    cards = [staff]
+    for v in variants:
+        cards += [k for k in t.children(v) if t.sd(t.refs[k])]
+    if len(cards) != 5: print('SKIP: club overview sections', len(cards)); return None
+    t.add_class(block[0], 'olr-co-block'); t.add_class(divider, 'olr-co-divider')
+    for c in cards: t.add_class(c, 'olr-co-card')
+    t.save()
+    return f'{len(cards)} sections carded'
+
+
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup, Finances)

@@ -431,3 +431,44 @@
 }
 .olr-fx-team--home.olr-fx-team--home.olr-fx-team--home { align-self: flex-end; }
 .olr-fx-team--away.olr-fx-team--away.olr-fx-team--away { align-self: flex-start; }
+
+/* ---- Club > Overview (Nathan 13 Dec 20:36: "The club overview screen can also take on an updated UI"). FM's centre block
+   (one bordered box: Board Vision and Finances left, Club Staff right) gives way to three headed cards that match the
+   tile rows above and below it (patch club_overview_cards). */
+.olr-co-block.olr-co-block.olr-co-block {
+  border-width: 0;
+  background-color: rgba(0, 0, 0, 0);
+  padding: 0;
+}
+.olr-co-divider.olr-co-divider {
+  width: 10px;
+  margin-left: 0;
+  margin-right: 0;
+  opacity: 0;
+}
+.olr-co-card.olr-co-card.olr-co-card {
+  border-width: 1px;
+  border-color: var(--olr-border);
+  border-radius: 6px;
+  background-color: var(--layout-modules-tiles-background);
+  padding-top: 10px;
+  padding-bottom: 12px;
+  padding-left: 14px;
+  padding-right: 14px;
+  margin-bottom: 10px;
+}
+/* Board / tactics / match feedback summaries (Club Overview, Club Vision, the feedback screens): FM's style setter fills
+   the whole panel with a solid grade colour (olive for Roda's C+). Outlier keeps that colour only as a stripe down the
+   left edge: the setter is padded 4px and the panel inside it is slate. */
+#feedback-summary-bg-board-style {
+  padding-left: 4px;
+  border-radius: 8px;
+}
+#feedback-summary-bg-board-style > #feedback-summary-container.frames-summary-property-1-board.frames-summary-property-1-board {
+  background-color: var(--olr-deep);
+  border-color: var(--olr-border);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
