@@ -5,60 +5,13 @@ engaged"; 05:32: "I need to see at least the week ahead's schedule on there too"
 Imported at the end of patches.py, so these register with the same runner. Styles are in skin/outlier/styles/menus.uss.
 
 Every value on these screens is FM's own, bound by FM: the patches place FM's own tiles (with the bindings they already
-have) inside Outlier frames, and add headings. Nothing here reads or writes game data.
+have), add more of them where FM's screens have room, and add headings. Nothing here reads or writes game data.
 """
 import copy
 
-from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO
+from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, TILE_LAYOUTS
 
 # ---------------------------------------------------------------- helpers
-
-# Instances of FM templates: (alias, GUID). The GUIDs are FM's own (ui-visualtreeassets bundles, checked 13 Dec 2026).
-WEEK = ('TrainingScheduleTile_8x4', 'bf827bf6a4a21044d95a2fdf22f8d223')          # this week and next: sessions and matches
-FIXTURES = ('SquadFixtureScheduleTile_4x6', '5fb69fcf7f663724884b70c4cb39b42e')  # the club's coming fixtures and results
-TODAY = ('TopFixturesTile_4x6', 'ad2a193ba6b11584c8dbe6e9828f02e3')              # today's top fixtures, scores as they come in
-TABLE = ('CompetitionsLeagueTableStagesTile_4x8', 'f668d3996f545a846bc789840c7b94d2')  # the league table with movement arrows
-INBOX = ('PortalIncomingMessagesTile', '78c794cad3ff8ac41aeea619a21bbb17')       # messages arriving since the last stop
-NEXT = ('NextFixtureTile_4x2', 'fe7c7d6ec56006c418e54bc38499458b')               # next match
-
-
-def _use(t, alias, guid):
-    if not any(u['alias'] == alias for u in t.tt['m_Usings']):
-        t.tt['m_Usings'].append({'alias': alias, 'path': guid, 'asset': {'m_FileID': 0, 'm_PathID': 0}})
-        t.tt['m_Usings'].sort(key=lambda u: u['alias'])
-
-
-def _instance_src(t):
-    """any template instance in t, to copy as the shell of a new one"""
-    return next((rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias')), None)
-
-
-def _instance(t, shell, parent, uid, tpl, cls):
-    """an instance of FM template tpl under parent. The element and its properties record both name the template
-    (m_TemplateAlias and templateId): with only the first set, FM drew the shell's template (seen in game 13 Dec)."""
-    rid = t.clone(t, shell, parent, uid, classes=[cls])
-    t.refs[rid]['data']['m_TemplateAlias'] = tpl[0]
-    d = t.sd(t.refs[rid])['data']; d['templateId'] = tpl[0]; d['name'] = cls
-    d.pop('m_SerializedDataOverride', None)
-    _use(t, *tpl)
-    t.refs[parent]['data']['m_Children'].append({'rid': rid})
-    return rid
-
-
-def _remap_src(tree):
-    return next((rid for rid, r in tree.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper'), None)
-
-
-def _remapper(t, src, src_rid, parent, uid, maps, cls):
-    el = copy.deepcopy(src.refs[src_rid]); sd = copy.deepcopy(src.sd(el))
-    w, srid, u = t.rid(), t.rid(), t.uid(uid)
-    el['rid'] = w; el['data'].update({'m_Id': u, 'm_Parent': {'rid': parent}, 'm_Children': [], 'm_SerializedData': {'rid': srid},
-                                      'm_RuleIndex': -1, 'm_Classes': [cls]})
-    sd['rid'] = srid; sd['data']['uxmlAssetId'] = u; sd['data']['name'] = cls
-    sd['data']['Mappings'] = [{'m_serialisedType': 0, 'from': f, 'to': {'m_path': p}, 'type': {'id': 0}} for f, p in maps.items()]
-    t.R.extend([el, sd]); t.refs[w] = el; t.refs[srid] = sd
-    t.refs[parent]['data']['m_Children'].append({'rid': w})
-    return w
 
 
 def _ve(t, parent, cls, uid, name=''):
@@ -88,93 +41,75 @@ def _dash(ctx_or_objs):
     return (gb, d[0]) if len(d) == 1 else (None, None)
 
 
-def _named_in(tree, name):
-    r = tree.named(name)
-    return r[0] if len(r) == 1 else None
-
-
 # ---------------------------------------------------------------- the processing screen
+# FM27 shows a "Processing" card while the game continues (panel ProcessingCard, layer ProcessingCard): a 12 x 8 tile grid
+# (ProcessingCardGridComposition) with incoming messages, a news story and FM's two-week calendar, about 680 of 1568 frame
+# px wide (seen in game 13 Dec 05:49, test save). Outlier doubles it to 24 columns so the wait shows much more: the same
+# three, then today's top fixtures with scores as they come in and the club's next fixtures, the league table, the next
+# opposition and the squad's injuries. The tile set already allows the league table, fixtures and opposition report
+# (players can pick them in FM); the others are added. Every tile is FM's own, bound by FM.
+# (An earlier version filled ProcessingOverlay instead; that overlay isn't what FM shows on Continue, so it was dropped.)
+PROCESSING_PLAN = (('Incoming Messages', 'PortalIncomingMessagesTileDescription', 0, 0, 4, 8),
+                   ('News Item Main', 'NewsTileDescriptionMain', 4, 0, 8, 4),
+                   ('Calendar', 'CalendarTileDescription', 4, 4, 8, 4),
+                   ('OlrTopFixtures', 'TopFixturesTileDescription', 12, 0, 4, 6),
+                   ('OlrFixtures', 'SquadFixtureScheduleTileDescription', 12, 6, 4, 2),
+                   ('OlrLeagueTable', 'CompetitionLeagueTableStagesTileDescription', 16, 0, 4, 8),
+                   ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 20, 0, 4, 4),
+                   ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 20, 4, 4, 4))
 
-# Paths the tiles are handed. 'human' is the manager playing (FM's PortalIncomingMessagesTile maps it the same way).
-HUMAN = 'game.GameCurrentManager'
-TEAM = 'game.GameCurrentManagerClubTeam'
+
+def _tile_cfg(ctx, desc_name, w, h):
+    d = ctx.objs.get(desc_name)
+    if not d: return None, None
+    c = [c for c in d.read_typetree()['<Configurations>k__BackingField'] if c['Size'] == {'x': w, 'y': h}]
+    return (d, copy.deepcopy(c[0])) if c else (d, None)
 
 
-@patch(GAMEWORLD, 'Processing: Outlier dashboard while the game continues')
-def processing_dashboard(ctx):
-    """FM27 dims the current screen while it processes (ProcessingOverlay: a 40% black rectangle shown while
-    game.GameProcessing is true). Outlier fills that overlay with a dashboard of FM's own live tiles, so the wait shows what
-    is happening:
+@patch(TILE_LAYOUTS, 'Processing card: 24 columns of what is happening')
+def processing_card_layout(ctx):
+    """See PROCESSING_PLAN. Same method as patches._place/_allow (copied here: menus.py is imported by patches.py)."""
+    o = ctx.objs.get('ProcessingCardGridComposition'); es = ctx.objs.get('ProcessingCardGridElementSet')
+    if not o or not es: print('SKIP: processing card composition missing'); return None
+    tt = o.read_typetree()
+    by = {g['m_elementID']: g for g in tt['m_gridComponents']}
+    if any(g['m_elementID'].startswith('Olr') for g in tt['m_gridComponents']): print('SKIP: processing card already done'); return None
+    if 'Calendar' not in by: print('SKIP: processing card is not the layout this was written for'); return None
+    out, used = [], []
+    for eid, dname, x, y, w, h in PROCESSING_PLAN:
+        d, cfg = _tile_cfg(ctx, dname, w, h)
+        if not d or not cfg: print('SKIP: processing card: no %s %dx%d' % (dname, w, h)); return None
+        g = copy.deepcopy(by.get(eid) or by['Calendar'])
+        g.update({'m_elementID': eid, 'm_configDescriptions': [{'m_FileID': 0, 'm_PathID': d.path_id}], 'm_configDescriptionKeys': [],
+                  'm_gridElementConfigs': [cfg], 'm_location': {'x': x, 'y': y, 'width': w, 'height': h},
+                  'm_minSize': {'x': w, 'y': h}, 'm_maxSize': {'x': 0, 'y': 0}})
+        out.append(g); used.append(d)
+    tt['m_gridComponents'] = out
+    old = {p['m_elementID']: p for p in tt['m_placementBindings']}
+    tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
+                                 for e, *_ in PROCESSING_PLAN]
+    o.save_typetree(tt)
+    ts = es.read_typetree(); have = {d['m_PathID'] for d in ts['m_gridElementDescriptions']}
+    for d in used:
+        if d.path_id not in have: ts['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': d.path_id}); have.add(d.path_id)
+    es.save_typetree(ts)
+    return '24 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table, opposition, injuries'
 
-        header:  CONTINUING · the game date as it ticks over · FM's spinner · next match
-        columns: This week (FM's training/match week view, this week and next) and the club's fixtures
-                 | Today's fixtures (FM's top fixtures, scores as they come in)
-                 | the league table (FM's, with its movement arrows)
-                 | Inbox: the messages arriving since the last stop (FM's Portal list, which already updates while
-                   processing)
 
-    FM's holiday button keeps its place. The tiles are FM's: their bindings, rows and links are unchanged."""
-    t = ctx.tree('ProcessingOverlay')
-    if not t: print('SKIP: ProcessingOverlay missing'); return None
-    if t.with_class('olr-proc'): print('SKIP: processing dashboard already there'); return None
-    rect = t.with_class('rectangle-925')
-    if len(rect) != 2: print('SKIP: processing overlay is not the layout this was written for', len(rect)); return None
-    # the first rectangle is the processing one (the second is the debug run-to-date overlay)
-    root = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRoot']
-    if len(root) != 1: print('SKIP: processing overlay root not found'); return None
-    proc_vis = t.children(root[0])[0]
-    proc_rect = next((k for k in t.children(proc_vis) if k in rect), None)
-    if proc_rect is None: print('SKIP: processing rectangle not found'); return None
-    shell = _instance_src(t)
-    portal = ctx.tree('PortalIncomingMessagesTile')
-    g = ctx.other(GLOBAL); dt, dr = _dash(g)
-    rsrc = ctx.tree('TopFixturesTile_4x6')                # any template with a BindingRemapper, to copy
-    if shell is None or portal is None or dt is None or rsrc is None or _remap_src(rsrc) is None:
-        print('SKIP: processing dashboard: source parts missing'); return None
-    date = _named_in(portal, 'CurrentDateLabel')
-    spin = next((rid for rid, r in portal.refs.items() if ((r.get('data') or {}).get('m_FullTypeName') or '').endswith('.Rotator')), None)
-    if date is None or spin is None: print('SKIP: processing dashboard: date or spinner not found in the Portal tile'); return None
-    for tpl in (WEEK, FIXTURES, TODAY, TABLE, INBOX, NEXT):
-        if tpl[0] not in ctx.objs: print(f'SKIP: processing dashboard: {tpl[0]} missing'); return None
-
-    for k in (root[0], proc_vis, proc_rect): t.add_class(k, 'olr-proc-fill')
-    t.add_class(proc_rect, 'olr-proc-veil')
-    u = 1760000001
-    dash = _ve(t, proc_rect, ['olr-proc'], u, 'OlrProcessing')
-
-    # header band
-    head = _ve(t, dash, ['olr-proc-head'], u + 10)
-    _label(t, dt, dr, head, u + 12, 'CONTINUING', ['olr-proc-kicker'])
-    d = t.clone(portal, date, head, u + 14, classes=['olr-proc-date']); t.refs[head]['data']['m_Children'].append({'rid': d})
-    s = t.clone(portal, spin, head, u + 16, classes=['olr-proc-spin']); t.refs[head]['data']['m_Children'].append({'rid': s})
-    _ve(t, head, ['olr-proc-head-gap'], u + 18)
-    _label(t, dt, dr, head, u + 20, 'Next match', ['olr-proc-next-label'])
-    nx = _remapper(t, rsrc, _remap_src(rsrc), head, u + 22, {'team': TEAM, 'human': HUMAN}, 'olr-proc-next')
-    _instance(t, shell, nx, u + 24, NEXT, 'olr-proc-next-tile')
-
-    body = _ve(t, dash, ['olr-proc-body'], u + 30)
-
-    def column(n, cls, title, tpl, maps, extra=None):
-        c = _ve(t, body, ['olr-proc-col', cls], u + 100 * n)
-        _label(t, dt, dr, c, u + 100 * n + 2, title, ['olr-proc-title'])
-        box = _remapper(t, rsrc, _remap_src(rsrc), c, u + 100 * n + 4, maps, 'olr-proc-tile')
-        _instance(t, shell, box, u + 100 * n + 6, tpl, 'olr-proc-tile-' + tpl[0].lower())
-        if extra:
-            title2, tpl2 = extra
-            _label(t, dt, dr, c, u + 100 * n + 10, title2, ['olr-proc-title'])
-            box2 = _remapper(t, rsrc, _remap_src(rsrc), c, u + 100 * n + 12, maps, 'olr-proc-tile')
-            t.add_class(box2, 'olr-proc-tile-second')
-            _instance(t, shell, box2, u + 100 * n + 14, tpl2, 'olr-proc-tile-' + tpl2[0].lower())
-        return c
-
-    both = {'human': HUMAN, 'team': TEAM}
-    column(1, 'olr-proc-col-week', 'This week', WEEK, both, ('Fixtures', FIXTURES))
-    column(2, 'olr-proc-col-today', "Today's fixtures", TODAY, both)
-    column(3, 'olr-proc-col-table', 'League table', TABLE, {'human': HUMAN, 'team': TEAM, 'comp': TEAM + '.Division'})
-    column(4, 'olr-proc-col-inbox', 'Arriving', INBOX, both)
-
+@patch(GAMEWORLD, 'Processing card: hand its tiles the league')
+def processing_card_bindings(ctx):
+    """The Processing card hands its tiles 'team' (human.Team). The league table tile also needs 'comp': the team's
+    division, added to the same mapping."""
+    t = ctx.tree('ProcessingCard')
+    if not t: print('SKIP: ProcessingCard missing'); return None
+    rm = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper']
+    if len(rm) != 1: print('SKIP: ProcessingCard mapping not found'); return None
+    maps = t.sd(t.refs[rm[0]])['data']['Mappings']
+    if any(m['from'] == 'comp' for m in maps): print('SKIP: ProcessingCard already hands comp'); return None
+    if not any(m['from'] == 'team' and m['to']['m_path'] == 'human.Team' for m in maps): print('SKIP: ProcessingCard mapping changed'); return None
+    m = copy.deepcopy(maps[0]); m['from'] = 'comp'; m['to'] = {'m_path': 'human.Team.Division'}; maps.append(m)
     t.save()
-    return 'header (date, spinner, next match) + 4 columns: week schedule and fixtures, today\'s fixtures, league table, arriving messages'
+    return 'comp > human.Team.Division'
 
 
 # ---------------------------------------------------------------- loading screens
