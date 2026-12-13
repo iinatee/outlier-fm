@@ -94,10 +94,13 @@ def player_search_bar_grow(ctx):
     """Player Database / Player Search: the bottom bar of small tiles (Transfer Window, Scouting Range, Recommendations,
     Shortlists, Budgets, Focuses) had a fixed width, so on Nathan's 3440 screen it stopped about 170 px short of the right
     edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen. The club site's Show Tiles row
-    (Fixture Schedule ... Facts) stopped the same 170 px short (seen 13 Dec 05:35)."""
+    (Fixture Schedule ... Facts) stopped the same 170 px short (seen 13 Dec 05:35). Staff Search's bottom bar (All Staff,
+    Job Board, Staff Search: 12 of the 38 columns his screen fits) and a scout report's bottom tiles (Performance Data,
+    Form, Season Stats: 16 columns) are the same fixed single row, found by a scan of every Large layout (13 Dec)."""
     n = 0
     for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC',
-                 'ClubSiteBottomTilesComposition-Large'):
+                 'ClubSiteBottomTilesComposition-Large', 'StaffSearchReportBottomBarGridComposition-Large',
+                 'ScoutingReportCardAdditionalBottomTilesGridComposition-Large'):
         o = ctx.objs.get(name)
         if not o: print('SKIP: no', name); continue
         tt = o.read_typetree(); gcs = tt.get('m_gridComponents') or []
