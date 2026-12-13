@@ -190,6 +190,13 @@
 .olr-lt-list.olr-lt-list.olr-lt-list .unity-scroll-view__content-container.unity-scroll-view__content-container {
   min-width: 100%;
 }
+/* 19:25 in game: with that, each list item spanned the tile (its shading did) but the row inside it (FM's
+   .streamed-object-list-item, the row template) still stopped at its content. FM stretches such rows with
+   .stretched_vertical_list .streamed-object-list-item { flex-grow: 1 }; the same here, and stretched across too. */
+.olr-lt-list.olr-lt-list.olr-lt-list .streamed-object-list-item.streamed-object-list-item {
+  flex-grow: 1;
+  align-self: stretch;
+}
 
 /* header row over the list: a spacer over position and club, then the labels sized like the cells; the right padding
    keeps the labels over the figures and not over the list's scroll bar */
