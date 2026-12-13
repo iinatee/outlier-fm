@@ -107,8 +107,8 @@
 .olr-stats-drop.olr-stats-drop {
   margin-top: 60px;
   /* the room the 14 stats need (without it FM's card crams them into ~150 px, 13 Dec 16:15); no outline of its own */
-  width: 420px;
-  height: 600px;
+  width: 460px;
+  height: 700px;
 }
 
 /* the stats page's figures sat on the tile's own outline */
@@ -147,4 +147,30 @@
   /* growing alone did not take (13 Dec 16:15: the row is only as wide as its content), so the column also asks for
      room for a full club name */
   min-width: 170px;
+}
+
+/* Live league tables: the added played / won / drawn / lost / goal difference cells (matchday.py) line up as columns.
+   The stats drop-down's table page is too narrow for them, so it keeps FM's club + points. */
+.olr-lt-num.olr-lt-num {
+  width: 34px;
+  padding-left: 2px;
+  padding-right: 2px;
+  justify-content: flex-end;
+}
+
+.olr-stats-drop .olr-lt-num {
+  display: none;
+}
+
+/* Match stats (in-match tile, half/full-time team stats, the stats drop-down): each stat boxed in its own outline
+   (Nathan 13 Dec 16:15: "the stats need borders around them"), padded so no figure touches it. */
+#MatchExperienceGridHuman .tile-states-stats_row,
+#HalfTimeReport .tile-states-stats_row,
+#FullTimeReport .tile-states-stats_row,
+.olr-stats-drop .tile-states-stats_row {
+  border-width: 1px;
+  border-color: var(--olr-border);
+  border-radius: 4px;
+  padding: 3px 8px 4px 8px;
+  margin-bottom: 4px;
 }
