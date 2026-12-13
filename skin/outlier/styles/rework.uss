@@ -668,3 +668,14 @@
 .olr-cs-title.olr-cs-title.olr-cs-title {
     min-height: 40px;
 }
+
+/* slots for the plugin's loans data view (Nathan 22:50): summary strip above the list, chart in the report panel */
+.olr-loan-summary.olr-loan-summary.olr-loan-summary {
+    flex-shrink: 0;
+    margin: 6px 0 8px 0;
+}
+
+.olr-loan-chart.olr-loan-chart.olr-loan-chart {
+    flex-shrink: 0;
+    margin-top: 10px;
+}

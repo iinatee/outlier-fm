@@ -725,6 +725,9 @@ def loans_panels(ctx):
     kids = t.children(content)
     if len(kids) != 2: print('SKIP: Loans: list and report panel not found'); return None
     n += _tag(t, kids[0], 'olr-loan-list') + _tag(t, kids[1], 'olr-loan-side')
+    # Outlier's loans summary (plugin, 22:50 "rework it with a data focus"): a strip under the title row
+    slot, _ = t.add_ve(kids[0], ['olr-loan-summary'], 'OlrLoanSummary', 973000)
+    t.refs[kids[0]]['data']['m_Children'].insert(1, {'rid': slot}); n += 1
     for r in t.refs:
         d = t.refs[r].get('data') or {}
         if 'margin-horizontal-global-gap-large' in (d.get('m_Classes') or []) and not d.get('m_FullTypeName'):
@@ -741,6 +744,9 @@ def loans_panels(ctx):
                 if not d.get('m_FullTypeName') or (kids and all(not t.refs[k]['data'].get('m_FullTypeName') for k in kids)):
                     n += _tag(t, r, 'olr-hide')          # horizontal dividers (and a wrapper holding only one)
                 elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
+            # the selected loanee's Outlier chart (plugin) under his name
+            slot, _ = t.add_ve(body, ['olr-loan-chart'], 'OlrLoanChart', 973100)
+            t.refs[body]['data']['m_Children'].insert(1, {'rid': slot}); n += 1
             t.save()
     return f'{n} changes'
 
