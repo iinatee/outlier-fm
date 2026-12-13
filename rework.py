@@ -544,10 +544,11 @@ def player_stats_block(ctx):
 # ---------------------------------------------------------------- Competition overview (league site)
 from matchday import _component, _desc   # noqa: E402  (a plain module: importing it doesn't register its patches twice)
 
-COMP_SITE_BLOCK_W = 28
-COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 8, (4, 8)),
-                   ('CompetitionStatsTileDescription', 4, 0, 4, 4, (4, 4)),
-                   ('CompetitionsAboutPastWinnersTileDescription', 4, 4, 4, 4, (4, 4)))
+# 22:51 in game the Eredivisie overview grid was only ~30 columns wide at 3440 (not the ~37 of the match screens), so a
+# 28 + 8 layout ran off the right edge. Now 26 + one column of 4 = 30; the block takes any spare width.
+COMP_SITE_BLOCK_W = 26
+COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 4, (4, 4)),
+                   ('CompetitionStatsTileDescription', 0, 4, 4, 4, (4, 4)))
 
 
 @patch(TILE_LAYOUTS, 'Competition overview: an extra column of fixtures, team stats and past winners')
@@ -569,7 +570,7 @@ def competition_site_more(ctx):
     gcs.extend(right)
     _allow_descs(ctx, tt, [d for d, *_ in COMP_SITE_SLICE])
     o.save_typetree(tt)
-    return f'block {COMP_SITE_BLOCK_W} + fixed column: fixtures 4x8, team stats 4x4, past winners 4x4'
+    return f'block {COMP_SITE_BLOCK_W} + fixed column of 4: fixtures 4x4, team stats 4x4'
 
 
 def _allow_descs(ctx, tt, names):
@@ -601,18 +602,34 @@ def player_report_scroll_room(ctx):
 
 
 # ---------------------------------------------------------------- Data Hub > Formation Analysis
-@patch(GAMEWORLD, 'Data Hub Formation Analysis: boxed halves, big pitches, larger figures')
+@patch(GAMEWORLD, 'Data Hub Formation Analysis: each side is its formations table with a preview of the selected one')
 def formation_analysis(ctx):
     """Tactics > Data Hub > Formation Analysis (TeamReportExpectedFormationView, also the opposition report's Expected
-    Formation). FM draws each formation on a ~165 px pitch (inline width/height) with the figures beside it and leaves
-    two thirds of the screen empty (Nathan 22:13: "Overhaul the formation analysis"). Each half (in / out of
-    possession) is now a boxed panel; the pitch gets a minimum of 340 x 450 layout px (min-* beat FM's inline size), the
-    clear-cut figure and its two facts are larger, and the formations table is a boxed sub-panel."""
+    Formation). FM shows, per side (in / out of possession), a pitch, the clear-cut chances figure and two sentences,
+    with the list of formations underneath. Nathan 22:13 "Overhaul", 22:48 "This isn't serving a purpose": the list,
+    which answers the real question (which formations we used, how often, and what they created or conceded), spilled
+    out of its box under an oversized pitch. Now each side is a boxed panel with the formations table filling it on the
+    left (it scrolls inside the box) and, on the right, a compact preview of the selected row: title, pitch, the
+    chances figure and the two facts as small chips. Selecting a row updates the preview (FM's own binding)."""
     n = 0
     t = ctx.tree('TeamReportExpectedFormationView')
     if not t: print('SKIP: TeamReportExpectedFormationView not found'); return None
-    want = {'IP-ComponentElement': 'olr-fa-half', 'OOP-Frame': 'olr-fa-half', 'Pitch-Frame': 'olr-fa-pitch',
-            'oop-pitch-frame': 'olr-fa-pitch', 'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
+    def kind(r): return (t.refs[r].get('data') or {}).get('m_FullTypeName', '')
+    for half_name, pitch_name in (('IP-ComponentElement', 'Pitch-Frame'), ('OOP-Frame', 'oop-pitch-frame')):
+        half, pitch = _one(t, half_name, 'Formation Analysis'), _one(t, pitch_name, 'Formation Analysis')
+        if half is None or pitch is None: return None
+        kids = [k for k in t.children(half) if not kind(k).endswith('Component')]   # (component records are children too)
+        table = [k for k in kids if any(kind(c).endswith('StreamedTable') for c in t.children(k))]
+        if len(kids) != 3 or len(table) != 1 or table[0] == kids[0]:
+            print('SKIP: Formation Analysis', half_name, 'is not the layout this was written for'); return None
+        n += _tag(t, half, 'olr-fa-half') + _tag(t, kids[0], 'olr-fa-preview') + _tag(t, table[0], 'olr-fa-tablewrap')
+        n += _tag(t, t.refs[pitch]['data']['m_Parent']['rid'], 'olr-fa-pitchrow') + _tag(t, pitch, 'olr-fa-pitch')
+        n += _tag(t, t.children(table[0])[0], 'olr-fa-table')
+        # Outlier's formation comparison chart (plugin) goes above the table: #OlrFaIpChart / #OlrFaOopChart
+        slot, _ = t.add_ve(table[0], ['olr-fa-chart'], 'OlrFaIpChart' if half_name.startswith('IP') else 'OlrFaOopChart',
+                           972000 if half_name.startswith('IP') else 972100)
+        t.refs[table[0]]['data']['m_Children'].insert(0, {'rid': slot}); n += 1
+    want = {'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
             'ip-data-text': 'olr-fa-figure', 'oop-data-text': 'olr-fa-figure', 'ip-clearcut-text': 'olr-fa-label',
             'oop-clearcut-text': 'olr-fa-label', 'ip-chance-text': 'olr-fa-fact', 'ip-formationused-text': 'olr-fa-fact',
             'oop-chance-text': 'olr-fa-fact', 'oop-usedfor-text': 'olr-fa-fact'}
@@ -620,8 +637,7 @@ def formation_analysis(ctx):
         r = _one(t, name, 'Formation Analysis')
         if r is None: return None
         n += _tag(t, r, cls)
-    for r in t.refs:
-        if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable'): n += _tag(t, r, 'olr-fa-table')
+        if cls == 'olr-fa-fact': n += _tag(t, t.refs[r]['data']['m_Parent']['rid'], 'olr-fa-chip')
     t.save()
     t = ctx.tree('TeamReportExpectedFormationBlock_16x7')
     if t:
@@ -710,6 +726,9 @@ def loans_panels(ctx):
     kids = t.children(content)
     if len(kids) != 2: print('SKIP: Loans: list and report panel not found'); return None
     n += _tag(t, kids[0], 'olr-loan-list') + _tag(t, kids[1], 'olr-loan-side')
+    # Outlier's loans summary (plugin, 22:50 "rework it with a data focus"): a strip under the title row
+    slot, _ = t.add_ve(kids[0], ['olr-loan-summary'], 'OlrLoanSummary', 973000)
+    t.refs[kids[0]]['data']['m_Children'].insert(1, {'rid': slot}); n += 1
     for r in t.refs:
         d = t.refs[r].get('data') or {}
         if 'margin-horizontal-global-gap-large' in (d.get('m_Classes') or []) and not d.get('m_FullTypeName'):
@@ -726,6 +745,9 @@ def loans_panels(ctx):
                 if not d.get('m_FullTypeName') or (kids and all(not t.refs[k]['data'].get('m_FullTypeName') for k in kids)):
                     n += _tag(t, r, 'olr-hide')          # horizontal dividers (and a wrapper holding only one)
                 elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
+            # the selected loanee's Outlier chart (plugin) under his name
+            slot, _ = t.add_ve(body, ['olr-loan-chart'], 'OlrLoanChart', 973100)
+            t.refs[body]['data']['m_Children'].insert(1, {'rid': slot}); n += 1
             t.save()
     return f'{n} changes'
 
@@ -739,8 +761,9 @@ def competition_site_steady(ctx):
     n = 0
     t = ctx.tree('CompetitionSiteBlock')
     if not t: print('SKIP: CompetitionSiteBlock not found'); return None
-    want = {'LeagueTable': 'olr-cs-table', 'TeamOfTheWeek': 'olr-cs-totw', 'TransferNewsVisible': 'olr-cs-transfers',
-            'CompNews': 'olr-cs-news', 'TeamOfTheWeekTitleVisible': 'olr-cs-title', 'ActiveNoParent': 'olr-cs-row'}
+    want = {'TeamOfTheWeek': 'olr-cs-totw', 'TransferNewsVisible': 'olr-cs-transfers',
+            'CompNews': 'olr-cs-news', 'TeamOfTheWeekTitleVisible': 'olr-cs-title'}
+    # (22:51: giving the table column min-width 0 / overflow hidden cut the table's left half off; it keeps FM's sizing)
     for name, cls in want.items():
         r = t.named(name)
         if not r: print('SKIP: competition overview: no', name); return None
