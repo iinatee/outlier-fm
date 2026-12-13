@@ -202,12 +202,13 @@ def match_result_layers(ctx):
 # (first version of this patch) would not fit a 16:9 screen, so Outlier's layouts use the same mechanism with its own tiles:
 #
 #   in match (12 rows: 6 + 6)              [left slice 8]            [core 20]                                 [right slice 8]
-#     home formation + key stats 12 (4 + 8 over the slice) | match stats 4 | match events 4 | dugout / latest scores 4 | away formation 12
-#     live table 4 | home shots 4 ][ home passes 4 | match viewer 12 | away passes 4 ][ away shots 4 | momentum 4
+#     home formation + key stats 12 (4 + 8 over the slice) | match stats 4 | match events 4 | dugout / momentum 4 | away formation 12
+#     home shots 4 | home passes 4 ][ live table 8 | match viewer 12 ][ away passes 4 | away shots 4
+#   (latest scores and the xG story are a click away in the stats drop-down, top right)
 #   half time / full time / past match (13 rows: 2 + 6 + 5)
 #     score header (grows across the screen)
 #     home formation + key stats 12 | team stats (match viewer) 12 | away formation + key stats 12
-#     home shots 4 | home passes 4 ][ live table 4 | momentum 4 | events 4 | xG story 4 | latest scores 4 ][ away passes | away shots
+#     home shots 4 | home passes 4 ][ live table 8 | momentum 4 | events 4 | xG story 4 ][ away passes | away shots
 #
 # At 16:9 the slices drop out: the formation tiles and the score header take the spare columns, the rest stays.
 # Average positions are left out: the pass maps already place every player at his average position, with the links.
@@ -222,28 +223,27 @@ L, R = 'm_left', 'm_right'
 IN_MATCH = [
     ('HomeTeamFormationAdaptive', 0, 0, 4, 6, (4, 6), 12, None),
     ('MatchStatsStandAlone', 4, 0, 4, 6, (4, 6), 4, None), ('MatchEvents', 8, 0, 4, 6, (4, 6), 4, None),
-    ('Dugout', 12, 0, 4, 3, (4, 2), 4, None), ('LatestScores', 12, 3, 4, 3, (4, 2), 4, None),
+    ('Dugout', 12, 0, 4, 3, (4, 2), 4, None), ('MatchMomentum', 12, 3, 4, 3, (4, 2), 4, None),
     ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 12, None),
-    ('HomeTeamPassMap', 0, 6, 4, 6, (4, 6), 4, None), ('MatchViewer', 4, 6, 12, 6, (12, 4), 12, None),
-    ('AwayTeamPassMap', 16, 6, 4, 6, (4, 6), 4, None),
-    ('LiveLeagueTable', 0, 6, 4, 6, (4, 2), 4, L), ('HomeTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 4, L),
-    ('AwayTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 4, R), ('MatchMomentum', 4, 6, 4, 6, (4, 6), 4, R),
+    # the live table 8 wide: at 4 FM cut every club name ("Roda JC Ke...", seen 13 Dec 15:45; Nathan: no cut-off names)
+    ('LiveLeagueTable', 0, 6, 8, 6, (4, 2), 8, None), ('MatchViewer', 8, 6, 12, 6, (12, 4), 12, None),
+    ('HomeTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 4, L), ('HomeTeamPassMap', 4, 6, 4, 6, (4, 6), 4, L),
+    ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 4, R),
 ]
 REPORT = [
     ('MatchResult', 0, 0, 20, 2, (20, 2), 36, None),
     ('HomeTeamFormationAdaptive', 0, 2, 4, 6, (4, 6), 12, None), ('MatchViewer', 4, 2, 12, 6, (12, 4), 12, None),
     ('AwayTeamFormationAdaptive', 16, 2, 4, 6, (4, 6), 12, None),
-    ('LiveTable', 0, 8, 4, 5, (4, 4), 4, None), ('MatchMomentum', 4, 8, 4, 5, (4, 4), 4, None),
-    ('MatchEvents', 8, 8, 4, 5, (4, 4), 4, None), ('xGStory', 12, 8, 4, 5, (4, 4), 4, None),
-    ('LatestScores', 16, 8, 4, 5, (4, 4), 4, None),
+    ('LiveTable', 0, 8, 8, 5, (4, 4), 8, None), ('MatchMomentum', 8, 8, 4, 5, (4, 4), 4, None),
+    ('MatchEvents', 12, 8, 4, 5, (4, 4), 4, None), ('xGStory', 16, 8, 4, 5, (4, 4), 4, None),
     ('HomeTeamShotMapTileDescription', 0, 8, 4, 5, (4, 4), 4, L), ('HomeTeamPassMap', 4, 8, 4, 5, (4, 4), 4, L),
     ('AwayTeamPassMap', 0, 8, 4, 5, (4, 4), 4, R), ('AwayTeamShotMapTileDescription', 4, 8, 4, 5, (4, 4), 4, R),
 ]
-# A past match (from fixtures or results) has no live table or latest scores: action zones and match stats stand in.
-_PAST_SWAP = {'LiveTable': 'MatchActionZonesMap', 'LatestScores': 'MatchStatsStandAlone'}
-PAST = [(_PAST_SWAP.get(t[0], t[0]),) + t[1:] for t in REPORT]
-# A cup tie (the NoLeague layout) has no league table to show live: the xG story takes its place.
-IN_MATCH_CUP = [(('xGStory', 0, 6, 4, 6, (4, 6), 4, L)) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
+# A past match (from fixtures or results) has no live table: match stats and action zones take its 8 columns.
+PAST = [t for t in REPORT if t[0] != 'LiveTable'] + [
+    ('MatchStatsStandAlone', 0, 8, 4, 5, (4, 4), 4, None), ('MatchActionZonesMap', 4, 8, 4, 5, (4, 4), 4, None)]
+# A cup tie (the NoLeague layout) has no league table to show live: latest scores take its place, as wide.
+IN_MATCH_CUP = [(('LatestScores',) + t[1:5] + ((4, 4),) + t[6:]) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
 
 MATCH_LAYOUTS = {
     'MatchExperienceHumanGridComposition-Large': IN_MATCH,
@@ -349,3 +349,19 @@ def stats_dropdown(ctx):
     t.add_class(root[0], 'olr-stats-drop')
     t.save()
     return 'pages ' + ', '.join(swapped) + '; frame tagged olr-stats-drop'
+
+
+@patch(GAMEWORLD, 'Match day > Match preview: prediction rows keep the club names whole')
+def match_preview_names(ctx):
+    """The prediction rows ("9th FC Groni... 22%") cut the club names while the tile had room (seen 13 Dec 15:45; Nathan:
+    no cut-off names where there is space). The two name texts are tagged .olr-mp-team; matchday.uss gives them a minimum
+    width so the column widens to fit them."""
+    t = ctx.tree('MatchPreviewTileMatchPrediction')
+    if not t: print('SKIP: MatchPreviewTileMatchPrediction not found'); return None
+    want = {'Fixture.HomeTeam.Name', 'Fixture.AwayTeam.Name'}
+    hits = [rid for rid, r in t.refs.items() if t.sd(r) and
+            ((t.sd(r)['data'].get('TextBinding') or {}).get('m_direct') or {}).get('Path', {}).get('m_path') in want]
+    if len(hits) != 2: print('SKIP: prediction name texts not as expected', len(hits)); return None
+    n = sum(t.add_class(rid, 'olr-mp-team') for rid in hits)
+    if n: t.save()
+    return f'{n} name texts tagged olr-mp-team' if n else None

@@ -64,6 +64,14 @@
   width: auto;
   min-width: 100px;
   max-width: 240px;
+  /* in full they ran into the tile's edge and the divider (seen 13 Dec 15:45) */
+  margin-left: 10px;
+  margin-right: 10px;
+}
+
+.olr-mp-team.olr-mp-team {
+  min-width: 130px;
+  flex-shrink: 0;
 }
 
 .olr-mp-plain #MatchPrediction .content-ellipsis {
@@ -80,4 +88,12 @@
   border-width: 1px;
   border-color: var(--olr-border);
   border-radius: 6px;
+  /* FM's replay controls (top right) covered its header and page dots at the top of the screen (seen 13 Dec 15:45) */
+  margin-top: 60px;
+}
+
+/* the stats page's figures sat on the tile's own outline */
+.olr-stats-drop #Content-box {
+  padding-left: 10px;
+  padding-right: 10px;
 }
