@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.Bindable.Reference.Core;
+using SI.Core;
+using UnityEngine;
+
+namespace Outlier.Probe;
+
+internal static class Probe
+{
+    private static float _start = -1;
+    private static bool _schemaDone;
+    private static float _nextPaint;
+    private static bool _painted;
+
+    public static void Tick()
+    {
+        float t = Time.realtimeSinceStartup;
+        if (_start < 0) _start = t;
+        float up = t - _start;
+
+        if (!_schemaDone && up > 15)
+        {
+            _schemaDone = true;
+            Safe("schema", Schema.Dump);
+        }
+        if (!_painted && up > 20 && t >= _nextPaint)
+        {
+            _nextPaint = t + 5;
+            try { _painted = Paint.TryAttach(); }
+            catch (Exception e) { Out.Line("paint: attach failed: " + e.Message); _painted = true; }
+        }
+        Paint.Tick(t);
+        Data.Tick(t);
+    }
+
+    public static void Safe(string what, Action a)
+    {
+        try { a(); }
+        catch (Exception e) { Out.Line($"{what}: FAILED {e.GetType().Name}: {e.Message}"); }
+    }
+}
+
+// Everything that talks to FM's binding system.
+internal static class Fm
+{
+    private static Bindings _b;
+    private static readonly List<object> Keep = new();
+
+    public static Bindings B
+    {
+        get
+        {
+            if (_b != null) return _b;
+            var map = GameSubsystems.s_typeToSubsystem;
+            if (map != null && map.TryGetValue(Il2CppType.Of<BindingSubsystem>(), out var sub) && sub != null)
+                _b = new BindingSubsystem(sub.Cast<Il2CppSystem.Object>().Pointer);
+            return _b;
+        }
+    }
+
+    public static Bindings.ValueChangedCallback Cb(Action<Bindings.Key, TypedValue> a)
+    {
+        var d = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(a);
+        Keep.Add(a);
+        Keep.Add(d);
+        return d;
+    }
+
+    public static Il2CppSystem.ReadOnlySpan<char> Span(string s) => Il2CppSystem.MemoryExtensions.AsSpan(s);
+
+    // One-shot read of an absolute binding path.
+    public static void Once(string path, Action<TypedValue> sink)
+    {
+        var owner = new Il2CppSystem.Object();
+        Keep.Add(owner);
+        var span = Span(path);
+        B.BindOneShot(ref span, owner, Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"once {path}: sink error {e.Message}"); } }));
+    }
+
+    // Read a path relative to a value FM handed us (e.g. one player from a list).
+    public static void Request(TypedValue source, string path, Action<TypedValue> sink)
+    {
+        var owner = new Il2CppSystem.Object();
+        Keep.Add(owner);
+        BindingUtils.Request(B, source, path, owner, Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } }));
+    }
+
+    public static string PropName(uint id)
+    {
+        try
+        {
+            var info = IdentifierSet<PropertyIdentifierSet, PropertyID, PropertyIDInfo>.Instance.GetInfo(id);
+            return info?.Name ?? $"#{id}";
+        }
+        catch { return $"#{id}"; }
+    }
+
+    public static string Cls(Il2CppSystem.Object o)
+    {
+        if (o == null) return "null";
+        try { return o.GetIl2CppType().FullName; } catch { return "?"; }
+    }
+
+    public static Il2CppSystem.Collections.IList AsList(TypedValue v)
+    {
+        var o = v?.Get();
+        return o?.TryCast<Il2CppSystem.Collections.IList>();
+    }
+
+    public static int N(Il2CppSystem.Collections.IList l) => l == null ? 0 : l.Cast<Il2CppSystem.Collections.ICollection>().Count;
+
+    public static TypedValue AsTyped(Il2CppSystem.Object item)
+    {
+        if (item == null) return null;
+        var tv = item.TryCast<TypedValue>();
+        if (tv != null) return tv;
+        var r = new ReferenceTypedValue();
+        r.SetValue(item);
+        return r;
+    }
+
+    // Human-readable description of any value, including records and lists.
+    public static string Describe(TypedValue v, int depth = 0)
+    {
+        if (v == null) return "null";
+        var sb = new StringBuilder();
+        string cls = Cls(v);
+        Il2CppSystem.Object inner = null;
+        try { inner = v.Get(); } catch { }
+        string s = null;
+        try { s = v.AsString(); } catch { }
+        sb.Append($"[{cls.Split('.').Last()}");
+        if (inner != null) sb.Append(" of " + Cls(inner).Split('.').Last());
+        sb.Append("] ");
+        var rec = inner?.TryCast<Record>();
+        var list = inner?.TryCast<Il2CppSystem.Collections.IList>();
+        if (rec != null && depth < 2)
+        {
+            sb.Append("{");
+            int n = 0;
+            foreach (var kv in rec)
+            {
+                if (n++ > 0) sb.Append(", ");
+                sb.Append(PropName(kv.Key)).Append('=').Append(Describe(kv.Value, depth + 1));
+            }
+            sb.Append("}");
+        }
+        else if (list != null)
+        {
+            sb.Append($"list({N(list)})");
+            if (N(list) > 0) sb.Append(" first item " + Cls(list[0]));
+        }
+        else sb.Append(s ?? "(no text)");
+        return sb.ToString();
+    }
+
+    // Pull a number out of a value: plain numbers, or a record's PropertyValue/Value.
+    public static double? Num(TypedValue v)
+    {
+        if (v == null) return null;
+        try
+        {
+            var inner = v.Get();
+            var rec = inner?.TryCast<Record>();
+            if (rec != null)
+            {
+                foreach (var kv in rec)
+                {
+                    string n = PropName(kv.Key);
+                    if (n == "PropertyValue" || n == "Value") return Num(kv.Value);
+                }
+                return null;
+            }
+            string s = v.AsString();
+            if (double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) return d;
+        }
+        catch { }
+        return null;
+    }
+}
