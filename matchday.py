@@ -201,10 +201,10 @@ def match_result_layers(ctx):
 # above the slice's tiles, so at 21:9 the whole width is used and at 16:9 the core alone still fits. A fixed 38-column grid
 # (first version of this patch) would not fit a 16:9 screen, so Outlier's layouts use the same mechanism with its own tiles:
 #
-#   in match (8 rows)                      [left slice 8]            [core 20]                                 [right slice 8]
-#     home formation + key stats 12 (4 + 8 over the slice) | dugout 4 | match stats 4 | match events 4 | away formation 12
+#   in match (12 rows: 6 + 6)              [left slice 8]            [core 20]                                 [right slice 8]
+#     home formation + key stats 12 (4 + 8 over the slice) | match stats 4 | match events 4 | dugout / latest scores 4 | away formation 12
 #     live table 4 | home shots 4 ][ home passes 4 | match viewer 12 | away passes 4 ][ away shots 4 | momentum 4
-#   half time / full time / past match (10 rows)
+#   half time / full time / past match (13 rows: 2 + 6 + 5)
 #     score header (grows across the screen)
 #     home formation + key stats 12 | team stats (match viewer) 12 | away formation + key stats 12
 #     home shots 4 | home passes 4 ][ live table 4 | momentum 4 | events 4 | xG story 4 | latest scores 4 ][ away passes | away shots
@@ -214,31 +214,36 @@ def match_result_layers(ctx):
 # Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (his baseline).
 
 L, R = 'm_left', 'm_right'
+# Rows: FM does not stretch these grids vertically. Each row is about 37 of 656 frame px at 3440x1440 (seen 13 Dec 15:30);
+# with 8 rows the in-match grid sat in the middle with ~100 px empty above and below, formation tables clipped after six
+# players and the live table after nine (Nathan: "All squished", "LESS information"). The in-match area holds ~13 rows
+# (header to commentary bar), the reports ~14: in match uses 12 (6 + 6), reports 13 (header 2 + 6 + 5).
 # (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
 IN_MATCH = [
-    ('HomeTeamFormationAdaptive', 0, 0, 4, 4, (4, 6), 12, None), ('Dugout', 4, 0, 4, 4, (4, 4), 4, None),
-    ('MatchStatsStandAlone', 8, 0, 4, 4, (4, 4), 4, None), ('MatchEvents', 12, 0, 4, 4, (4, 4), 4, None),
-    ('AwayTeamFormationAdaptive', 16, 0, 4, 4, (4, 6), 12, None),
-    ('HomeTeamPassMap', 0, 4, 4, 4, (4, 4), 4, None), ('MatchViewer', 4, 4, 12, 4, (12, 4), 12, None),
-    ('AwayTeamPassMap', 16, 4, 4, 4, (4, 4), 4, None),
-    ('LiveLeagueTable', 0, 4, 4, 4, (4, 2), 4, L), ('HomeTeamShotMapTileDescription', 4, 4, 4, 4, (4, 4), 4, L),
-    ('AwayTeamShotMapTileDescription', 0, 4, 4, 4, (4, 4), 4, R), ('MatchMomentum', 4, 4, 4, 4, (4, 4), 4, R),
+    ('HomeTeamFormationAdaptive', 0, 0, 4, 6, (4, 6), 12, None),
+    ('MatchStatsStandAlone', 4, 0, 4, 6, (4, 6), 4, None), ('MatchEvents', 8, 0, 4, 6, (4, 6), 4, None),
+    ('Dugout', 12, 0, 4, 3, (4, 2), 4, None), ('LatestScores', 12, 3, 4, 3, (4, 2), 4, None),
+    ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 12, None),
+    ('HomeTeamPassMap', 0, 6, 4, 6, (4, 6), 4, None), ('MatchViewer', 4, 6, 12, 6, (12, 4), 12, None),
+    ('AwayTeamPassMap', 16, 6, 4, 6, (4, 6), 4, None),
+    ('LiveLeagueTable', 0, 6, 4, 6, (4, 2), 4, L), ('HomeTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 4, L),
+    ('AwayTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 4, R), ('MatchMomentum', 4, 6, 4, 6, (4, 6), 4, R),
 ]
 REPORT = [
     ('MatchResult', 0, 0, 20, 2, (20, 2), 36, None),
-    ('HomeTeamFormationAdaptive', 0, 2, 4, 4, (4, 6), 12, None), ('MatchViewer', 4, 2, 12, 4, (12, 4), 12, None),
-    ('AwayTeamFormationAdaptive', 16, 2, 4, 4, (4, 6), 12, None),
-    ('LiveTable', 0, 6, 4, 4, (4, 4), 4, None), ('MatchMomentum', 4, 6, 4, 4, (4, 4), 4, None),
-    ('MatchEvents', 8, 6, 4, 4, (4, 4), 4, None), ('xGStory', 12, 6, 4, 4, (4, 4), 4, None),
-    ('LatestScores', 16, 6, 4, 4, (4, 4), 4, None),
-    ('HomeTeamShotMapTileDescription', 0, 6, 4, 4, (4, 4), 4, L), ('HomeTeamPassMap', 4, 6, 4, 4, (4, 4), 4, L),
-    ('AwayTeamPassMap', 0, 6, 4, 4, (4, 4), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 4, (4, 4), 4, R),
+    ('HomeTeamFormationAdaptive', 0, 2, 4, 6, (4, 6), 12, None), ('MatchViewer', 4, 2, 12, 6, (12, 4), 12, None),
+    ('AwayTeamFormationAdaptive', 16, 2, 4, 6, (4, 6), 12, None),
+    ('LiveTable', 0, 8, 4, 5, (4, 4), 4, None), ('MatchMomentum', 4, 8, 4, 5, (4, 4), 4, None),
+    ('MatchEvents', 8, 8, 4, 5, (4, 4), 4, None), ('xGStory', 12, 8, 4, 5, (4, 4), 4, None),
+    ('LatestScores', 16, 8, 4, 5, (4, 4), 4, None),
+    ('HomeTeamShotMapTileDescription', 0, 8, 4, 5, (4, 4), 4, L), ('HomeTeamPassMap', 4, 8, 4, 5, (4, 4), 4, L),
+    ('AwayTeamPassMap', 0, 8, 4, 5, (4, 4), 4, R), ('AwayTeamShotMapTileDescription', 4, 8, 4, 5, (4, 4), 4, R),
 ]
 # A past match (from fixtures or results) has no live table or latest scores: action zones and match stats stand in.
 _PAST_SWAP = {'LiveTable': 'MatchActionZonesMap', 'LatestScores': 'MatchStatsStandAlone'}
 PAST = [(_PAST_SWAP.get(t[0], t[0]),) + t[1:] for t in REPORT]
-# A cup tie (the NoLeague layout) has no league table to show live: latest scores take its place.
-IN_MATCH_CUP = [(('LatestScores',) + t[1:]) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
+# A cup tie (the NoLeague layout) has no league table to show live: the xG story takes its place.
+IN_MATCH_CUP = [(('xGStory', 0, 6, 4, 6, (4, 6), 4, L)) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
 
 MATCH_LAYOUTS = {
     'MatchExperienceHumanGridComposition-Large': IN_MATCH,
