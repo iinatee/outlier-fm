@@ -361,3 +361,46 @@
 #BookmarksText {
     display: none;
 }
+
+/* ---- Navigation tiles (Nathan 13 Dec 21:57: the top navigation in the style of the plugin's All tiles / Previous / Next
+   buttons, the more important items keeping their emphasis). Main sections: raised slate tiles with the strong outline,
+   the open section lit in Outlier's action blue. Sub-sections and their drop-downs: quieter tiles with the soft outline;
+   FM's underline still marks the open one. Tags from patch nav_tiles. */
+.olr-nav-main.olr-nav-main {
+    background-color: #25303E;        /* a step above the header bar (--olr-raised) */
+    border-width: 1px;
+    border-color: var(--olr-border-strong);
+    border-radius: 6px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 12px;
+    padding-right: 10px;
+    margin-left: 3px;
+    margin-right: 3px;
+}
+
+.navigation-tab-portal-default-active-false:hover .olr-nav-main.olr-nav-main {
+    background-color: var(--olr-hover);
+    border-color: var(--olr-accent);
+}
+
+.navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {
+    background-color: var(--olr-action);
+    border-color: var(--olr-accent);
+}
+
+.olr-nav-sub.olr-nav-sub {
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-left: 2px;
+    margin-right: 2px;
+}
+
+.olr-nav-sub.olr-nav-sub:hover {
+    background-color: var(--olr-raised);
+    border-color: var(--olr-border-strong);
+}

@@ -1210,6 +1210,34 @@ def _plain_backdrop(ctx, names):
     return ', '.join(done) if done else None
 
 
+# ---------------------------------------------------------------- navigation as tiles
+
+# Nathan 13 Dec 21:57: "Rework the navigation tiles at the top of the screen into this style [the plugin's All tiles /
+# Previous / Next buttons: slate fill, thin outline, rounded, padded]. Let the more important items retain their emphasis."
+# Main sections (Portal, Squad, ...) get raised tiles with the stronger outline (olr-nav-main on each tab's #MainFrame, the
+# row that holds icon, label and arrow); sub-section tabs and their drop-downs get quieter tiles (olr-nav-sub). FM's
+# active-tab underline stays inside the tile. Styled in chrome.uss.
+@patch(GLOBAL, 'Navigation: main and sub-section tabs as outlined tiles')
+def nav_tiles(ctx):
+    done = []
+    for name in ('navigation-tab-portal-default', 'navigation-tab-portal-clubcolour'):
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: nav tiles: {name} not found'); continue
+        btn = t.with_class('navigation-tab-portal-default-active-false')
+        frames = [r for r in t.named('MainFrame')]
+        if len(btn) != 1 or len(frames) != 1: print(f'SKIP: nav tiles: {name} layout changed'); continue
+        t.add_class(frames[0], 'olr-nav-main'); t.save(); done.append(name)
+    t = ctx.tree('SecondaryTabButton')
+    if t:
+        subs = t.with_class('secondary-navigation-padding-box')
+        if len(subs) == 3:
+            for r in subs: t.add_class(r, 'olr-nav-sub')
+            t.save(); done.append('SecondaryTabButton 3')
+        else: print('SKIP: nav tiles: secondary tab buttons not found', len(subs))
+    else: print('SKIP: nav tiles: SecondaryTabButton not found')
+    return ', '.join(done) or None
+
+
 # ---------------------------------------------------------------- report headers: slate, not a full club-colour band
 
 # Nathan 13 Dec 21:50: "Why are some screens completely dark and some screens yellow - pick one or the other". The yellow
