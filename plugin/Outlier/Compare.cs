@@ -161,12 +161,12 @@ internal static class Compare
         _panel.style.backgroundColor = Hex(0x121921);
         Border(_panel, 1, Hex(0x2F3B4A));
         Radius(_panel, 8);
-        _panel.style.paddingLeft = 16; _panel.style.paddingRight = 16; _panel.style.paddingTop = 12; _panel.style.paddingBottom = 12;
+        _panel.style.paddingLeft = 16; _panel.style.paddingRight = 16; _panel.style.paddingTop = 10; _panel.style.paddingBottom = 10;
         _panel.pickingMode = PickingMode.Ignore;
 
         var top = Row(_panel);
         top.style.alignItems = Align.Center;
-        top.style.marginBottom = 8;
+        top.style.marginBottom = 4;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
         accent.style.backgroundColor = Hex(0x9DB9DA);
@@ -185,7 +185,7 @@ internal static class Compare
         Head(body, _r, rt, false);
 
         _stats.hierarchy.Insert(0, _panel);
-        _panel.style.minHeight = 300;
+        _panel.style.minHeight = 246;
         if (_notes++ < 10) Out.Line($"compare: {_l.Name} ({lt?.Short}, from {_l.Where}) vs {_r.Name} ({rt?.Short}, from {_r.Where}), {measures.Count} measures, {_l.Got + _r.Got}/{_l.Asked + _r.Asked} values");
     }
 
@@ -202,7 +202,7 @@ internal static class Compare
         float mins = s.Values[nm + 1];
         Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(0x6B7686)).style.marginTop = 2;
         var sc = t == null ? null : League.Score(t, s.Values);
-        Lbl(c, "DATA SCORE", 10.5f, Muted).style.marginTop = 12;
+        Lbl(c, "DATA SCORE", 10.5f, Muted).style.marginTop = 8;
         if (sc != null && mins >= League.MinMinutes) Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
         else Lbl(c, mins < League.MinMinutes ? "too few min" : "-", 13, Muted).style.marginTop = 4;
     }
@@ -210,11 +210,11 @@ internal static class Compare
     private static void Piz(VisualElement body, League.Template t, Side s, List<int> measures, Func<League.Template, Side, int, int?> P)
     {
         var canvas = new VisualElement();
-        canvas.style.width = 300; canvas.style.height = 240; canvas.style.flexShrink = 0;
+        canvas.style.width = 280; canvas.style.height = 206; canvas.style.flexShrink = 0;
         body.Add(canvas);
         if (t == null) return;
         var slices = measures.Where(i => t.W[i] > 0).Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
-        Hover.Pizza(canvas, slices, new Vector2(150, 120), 78, Keep, 10f);
+        Hover.Pizza(canvas, slices, new Vector2(140, 103), 66, Keep, 10f);
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)
@@ -229,7 +229,7 @@ internal static class Compare
         t.style.backgroundColor = Hex(0x141B24);
         body.Add(t);
         var head = Row(t);
-        head.style.height = 24; head.style.alignItems = Align.Center;
+        head.style.height = 21; head.style.alignItems = Align.Center;
         head.style.backgroundColor = Hex(0x1A222D);
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
         Cell(head, 60, "VALUE", 10.5f, Muted, TextAnchor.MiddleLeft);
@@ -245,7 +245,7 @@ internal static class Compare
             bool lWins = !float.IsNaN(lv) && !float.IsInfinity(lv) && !float.IsNaN(rv) && !float.IsInfinity(rv) && (lowBetter ? lv < rv : lv > rv);
             bool rWins = !float.IsNaN(lv) && !float.IsInfinity(lv) && !float.IsNaN(rv) && !float.IsInfinity(rv) && (lowBetter ? rv < lv : rv > lv);
             var r = Row(t);
-            r.style.height = 22; r.style.alignItems = Align.Center;
+            r.style.height = 19; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
             Cell(r, 60, Num(lv), 12.5f, lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;

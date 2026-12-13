@@ -29,7 +29,7 @@ internal static class ClubSite
     private static readonly Queue<SI.Core.TypedValue> Sources = new();
     private static readonly List<League.Known> Direct = new();
     private static int _directState, _issued, _answered; // 0 none, 1 asked, 2 reading, 3 done
-    private static float _directSince;
+    private static float _directSince, _firstSeen;
 
     // From the census walk: FM's #FirstTeam column of the club overview.
     public static void Notice(VisualElement firstTeam)
@@ -44,7 +44,7 @@ internal static class ClubSite
         Unmount();
         _first = firstTeam; _news = news; _host = parent;
         _lastRect = default; _sig = null; _next = 0; _harvestLogged = false;
-        _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles);
+        _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles); _firstSeen = UnityEngine.Time.realtimeSinceStartup;
         _root = new VisualElement { name = RootName };
         _root.style.position = Position.Absolute;
         _root.style.display = DisplayStyle.None;
@@ -226,8 +226,28 @@ internal static class ClubSite
         if (_directState == 3) return Direct;
         if (_directState == 0)
         {
+            // First choice: the table's own source list (every row, not just the drawn ones).
+            var table = FindTable(_first, 0);
+            Il2CppSystem.Collections.IList src = null;
+            try { src = table?.SourceData; } catch { }
+            int count = Fm.N(src);
+            if (count > 0)
+            {
+                for (int i = 0; i < Math.Min(count, 60); i++) { var p = Fm.AsTyped(src[i]); if (p != null) Sources.Enqueue(p); }
+                _directState = 2;
+                _directSince = now;
+                _issued = _answered = 0;
+                if (_notes++ < 10) Out.Line($"clubsite: reading {Sources.Count} players from the table's source list (#{table.name})");
+                return Direct;
+            }
             var tactic = Fm.Context(_first, "tactic", out var where);
-            if (tactic == null) { if (_notes++ < 10) Out.Line("clubsite: no names in FM's table and no tactic binding found"); _directState = 3; return Direct; }
+            if (tactic == null)
+            {
+                if (now - _firstSeen < 6f) return Direct; // the table may still be filling
+                if (_notes++ < 10) Out.Line($"clubsite: no source list (table {(table == null ? "not found" : "empty")}) and no tactic binding found");
+                _directState = 3;
+                return Direct;
+            }
             _directState = 1;
             _directSince = now;
             _issued = 1; _answered = 0;
@@ -252,6 +272,18 @@ internal static class ClubSite
             if (_notes++ < 10) Out.Line($"clubsite: squad read directly, {Direct.Count} players ({_answered}/{_issued} answers)");
         }
         return _directState == 3 ? Direct : new List<League.Known>();
+    }
+
+    private static SI.Bindable.StreamedListView FindTable(VisualElement e, int d)
+    {
+        if (e == null || d > 30) return null;
+        try { var t = e.TryCast<SI.Bindable.StreamedListView>(); if (t != null) return t; } catch { }
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = FindTable(e.hierarchy[i], d + 1);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     private static void DirectIssue()
