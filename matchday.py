@@ -455,7 +455,7 @@ def live_table_columns(ctx):
             classes = list(t.refs[cell]['data'].get('m_Classes') or []) + ['olr-lt-num']
             new = t.clone(t, cell, row, 1730000000 + 10 * i, classes=classes)
             txt = t.children(new)[0]; d = t.sd(t.refs[txt])['data']
-            d['TextBinding']['m_kind'] = 0
+            d['TextBinding']['m_kind'] = 1      # 1 = bound straight to a path (as FM's row.TablePosition); 0 bound nothing: blank cells, 13 Dec 16:45
             d['TextBinding']['m_direct'] = {'Path': {'m_path': path}, 'Nullable': 0}
             d['TextBinding']['m_visualFunction']['m_target']['m_guid'] = ''
             d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = []

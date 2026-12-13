@@ -73,9 +73,11 @@
 /* the match + prediction half gets 58% of the card and the form + referee half the rest; both padded off the tile's edge
    and the divider. (A fixed minimum on the prediction names pushed the league positions out of the tile, 13 Dec 16:00.) */
 .olr-mp-left.olr-mp-left {
-  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex instead */
+  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex instead. FM writes flex-grow: 1 into the
+     right half's own inline style, which no stylesheet beats, so 58 here against that 1 squeezed the form + referee half
+     to a sliver (13 Dec 16:45, "Referee Report" one letter per line). 1.38 : 1 is the 58 : 42 split. */
   flex-basis: 0;
-  flex-grow: 58;
+  flex-grow: 1.38;
   flex-shrink: 1;
   padding-left: 8px;
   padding-right: 8px;
@@ -89,8 +91,8 @@
 }
 
 .olr-mp-right.olr-mp-right {
+  /* flex-grow is FM's inline 1 (see above) */
   flex-basis: 0;
-  flex-grow: 42;
   flex-shrink: 1;
   padding-left: 8px;
   padding-right: 8px;
@@ -167,10 +169,34 @@
 #MatchExperienceGridHuman .tile-states-stats_row,
 #HalfTimeReport .tile-states-stats_row,
 #FullTimeReport .tile-states-stats_row,
-.olr-stats-drop .tile-states-stats_row {
+.olr-stats-drop .tile-states-stats_row.tile-states-stats_row {
   border-width: 1px;
   border-color: var(--olr-border);
   border-radius: 4px;
   padding: 3px 8px 4px 8px;
   margin-bottom: 4px;
+}
+
+/* Match stats figures: FM fixes each side's figure box at 44px (inline) and centres the figure in it, so "100%", "33.40"
+   and "0.32" ran over their own box onto the bar or the outline (13 Dec 16:45, drop-down and half time). A minimum width
+   beats the inline width; the gap keeps figure and bar apart. */
+.tile-states-stats_row > #bar > #Left-frame,
+.tile-states-stats_row > #bar > #Right-frame {
+  min-width: 52px;
+}
+
+.tile-states-stats_row > #bar > #Left-frame {
+  margin-right: 4px;
+}
+
+.tile-states-stats_row > #bar > #Right-frame {
+  margin-left: 4px;
+}
+
+/* Shot maps on the match screens: the "FC Groningen Analysis" caption under the map sat on the map's own bottom edge
+   at six rows (13 Dec 16:45) and repeats the tile title; it goes there. */
+#MatchExperienceGridHuman #Analysis-Frame > .tactics-report-pitch-name,
+#HalfTimeReport #Analysis-Frame > .tactics-report-pitch-name,
+#FullTimeReport #Analysis-Frame > .tactics-report-pitch-name {
+  display: none;
 }
