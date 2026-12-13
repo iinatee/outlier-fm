@@ -73,14 +73,24 @@
 /* the match + prediction half gets 58% of the card and the form + referee half the rest; both padded off the tile's edge
    and the divider. (A fixed minimum on the prediction names pushed the league positions out of the tile, 13 Dec 16:00.) */
 .olr-mp-left.olr-mp-left {
-  width: 58%;
-  flex-shrink: 0;
+  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex instead */
+  flex-basis: 0;
+  flex-grow: 58;
+  flex-shrink: 1;
   padding-left: 8px;
   padding-right: 8px;
 }
 
+/* prediction rows: a club name that still doesn't fit takes a second line instead of being cut */
+.olr-mp-team.olr-mp-team {
+  white-space: normal;
+  overflow: visible;
+  max-width: 120px;
+}
+
 .olr-mp-right.olr-mp-right {
-  flex-grow: 1;
+  flex-basis: 0;
+  flex-grow: 42;
   flex-shrink: 1;
   padding-left: 8px;
   padding-right: 8px;
@@ -92,10 +102,13 @@
 
 /* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel; its stats page now
    carries FM's 14 stats (Nathan 13 Dec 15:10: "Improve this drop down too"). FM's replay controls (top right) covered its
-   header and page dots at the top of the screen (seen 13 Dec 15:45), so it starts lower. FM sizes the card to its pages:
-   a size or outline here drew a second, larger frame round it (13 Dec 16:00). */
+   header and page dots at the top of the screen (seen 13 Dec 15:45), so it starts lower. An outline here drew a second,
+   larger frame round FM's card (13 Dec 16:00), so the frame is only sized. */
 .olr-stats-drop.olr-stats-drop {
   margin-top: 60px;
+  /* the room the 14 stats need (without it FM's card crams them into ~150 px, 13 Dec 16:15); no outline of its own */
+  width: 420px;
+  height: 600px;
 }
 
 /* the stats page's figures sat on the tile's own outline */
@@ -131,4 +144,7 @@
 .olr-lt-team.olr-lt-team {
   flex-grow: 1;
   flex-shrink: 1;
+  /* growing alone did not take (13 Dec 16:15: the row is only as wide as its content), so the column also asks for
+     room for a full club name */
+  min-width: 170px;
 }
