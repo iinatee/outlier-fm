@@ -22,6 +22,7 @@ internal static class Probe
         if (Data.Enabled) Data.Tick(t);
         KeyFindings.AskTeam();
         KeyFindings.Tick(t);
+        PerfTable.Tick();
     }
 
     public static void Safe(string what, Action a)

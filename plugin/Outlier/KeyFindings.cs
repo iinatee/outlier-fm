@@ -25,6 +25,8 @@ internal static class KeyFindings
 
     private static VisualElement _grid, _pending, _root, _content;
     private static string _sig;
+    private static bool _scatterLogged, _tilesDumped;
+    private static int _stable;
     private static float _next;
     private static int _notes;
     private static readonly List<object> Keep = new();
@@ -36,7 +38,7 @@ internal static class KeyFindings
     private static readonly Color Track = Hex(0x1F2935), Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
 
     // ---- model --------------------------------------------------------------
-    private sealed class Stat
+    internal sealed class Stat
     {
         public string Name, Short;
         public bool Neg;
@@ -113,9 +115,12 @@ internal static class KeyFindings
             if (!on) return;
             Enforce();
             if (now < _next) return;
-            _next = now + 0.5f;
+            // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
+            _next = now + (_stable >= 2 ? 5f : 0.5f);
             var m = Harvest();
-            if (m == null || m.Sig == _sig) return;
+            if (m == null) return;
+            if (m.Sig == _sig) { _stable++; return; }
+            _stable = 0;
             _sig = m.Sig;
             Build(m);
         }
@@ -134,7 +139,7 @@ internal static class KeyFindings
         var host = sw?.hierarchy.parent;
         if (host == null) { Note("keyfindings: grid has no parent to sit in"); return; }
         _grid = grid; _switch = sw; _host = host;
-        _sig = null;
+        _sig = null; _stable = 0; _scatterLogged = false;
         _next = 0;
         _root = new VisualElement { name = RootName };
         var s = _root.style;
@@ -276,7 +281,23 @@ internal static class KeyFindings
             string key = f.Title.Trim().ToLowerInvariant();
             if (key == "general performance") m.General = f;
             else if (key == "team attacking") m.Attacking = f;
-            else if (key == "team defending") m.Defending = f;
+            else if (key == "team defending")
+            {
+                m.Defending = f;
+                if (f.Summary == "" && !_tilesDumped)
+                {
+                    _tilesDumped = true;
+                    var sb = new StringBuilder("keyfindings: Team Defending has no summary text; its text elements:");
+                    foreach (var t in Walk(tile))
+                    {
+                        var te = t.TryCast<TextElement>();
+                        if (te == null) continue;
+                        string s = Clean(Fm.Text(te.text ?? ""));
+                        sb.Append($"\n    #{t.name} shown {Displayed(t, tile)} empty-content {Under(t, tile, "empty-content")}: {(s.Length > 90 ? s.Substring(0, 90) : s)}");
+                    }
+                    Out.Line(sb.ToString());
+                }
+            }
             else m.Others.Add(f);
             if (m.Competition == "" && f.Competition != "") m.Competition = f.Competition;
 
@@ -299,6 +320,12 @@ internal static class KeyFindings
             return r != null && r.ContainsKey(id) ? Fm.Text(r[id]?.AsString() ?? "") : "";
         }
         catch { return ""; }
+    }
+
+    internal static List<Stat> Stats(FMSpiderChart ch)
+    {
+        var f = new Finding();
+        return ReadSpider(ch, f) ? f.Stats : null;
     }
 
     private static bool ReadSpider(FMSpiderChart ch, Finding f)
@@ -345,7 +372,7 @@ internal static class KeyFindings
             if (mine) own++;
             sc.Points.Add((p.Value, mine));
         }
-        if (_notes < 40) Note($"keyfindings: scatter '{f.Title}' {sc.Points.Count} teams, {own} marked as ours, x {sc.XR} mean {sc.XM:0.##}, y {sc.YR} mean {sc.YM:0.##}");
+        if (!_scatterLogged) { _scatterLogged = true; Note($"keyfindings: scatter '{f.Title}' {sc.Points.Count} teams, {own} marked as ours, x {sc.XR} mean {sc.XM:0.##}, y {sc.YR} mean {sc.YM:0.##}"); }
         return sc.Points.Count > 0;
     }
 
@@ -377,7 +404,7 @@ internal static class KeyFindings
         ["Non Penalty Expected Goals per 90"] = "npxG / 90", ["Np-xG/90"] = "npxG / 90", ["np-xG/90"] = "npxG / 90",
         ["Shots per Game"] = "Shots / game", ["Sh/Gm"] = "Shots / game", ["Shots On Target Ratio (%)"] = "On target %", ["Shot %"] = "On target %",
         ["Dribbles Per Game"] = "Dribbles / game", ["Cross Completion (%)"] = "Cross %",
-        ["F 3rd Pas Ag/Gm"] = "Opp. final third passes", ["Fls/Gm"] = "Fouls / game", ["Conc/Gm"] = "Conceded / game", ["Conceded per Game"] = "Conceded / game",
+        ["F 3rd Pas Ag/Gm"] = "Opp. F3 passes", ["Fls/Gm"] = "Fouls / game", ["Conc/Gm"] = "Conceded / game", ["Conceded per Game"] = "Conceded / game",
         ["xGA/Gm"] = "xGA / game", ["Expected Goals Against per Game"] = "xGA / game", ["Cln Sh"] = "Clean sheets", ["Tck %"] = "Tackles won %",
         ["Tackles Won Ratio (%)"] = "Tackles won %", ["OpPPDA"] = "PPDA", ["Psn W/Gm"] = "Poss. won / game",
         ["ShT/90"] = "Shots on target / 90", ["Asts/90"] = "Assists / 90", ["K Ps/90"] = "Key passes / 90", ["Pr Passes/90"] = "Prog. passes / 90",
@@ -387,13 +414,13 @@ internal static class KeyFindings
         ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
     };
 
-    private static string Nice(Stat s)
+    internal static string Nice(Stat s)
     {
         string n = Names.TryGetValue(s.Short ?? "", out var a) ? a : Names.TryGetValue(s.Name ?? "", out var b) ? b : (string.IsNullOrEmpty(s.Short) ? s.Name : s.Short);
         return s.Neg ? n + " ↓" : n;
     }
 
-    private static string Num(float v) => float.IsNaN(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
+    internal static string Num(float v) => float.IsNaN(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
     private static readonly (string Key, string Heading)[] Headings =
     {
@@ -416,79 +443,70 @@ internal static class KeyFindings
         Keep.Clear();
         _content.Clear();
 
-        // Header strip: what this is about, and the legend.
+        // Sized to fit the tab on one screen at Nathan's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
         var head = Row(_content);
         head.style.justifyContent = Justify.SpaceBetween;
         head.style.alignItems = Align.Center;
-        head.style.height = 34;
-        head.style.marginBottom = 12;
-        head.style.marginTop = 6;
-        string comp = m.Competition.Replace(", ", " · ");
-        Lbl(head, string.IsNullOrEmpty(_team) ? comp : _team + " · " + comp, 14, Soft);
+        head.style.height = 26;
+        head.style.marginTop = 4;
+        head.style.marginBottom = 8;
+        string comp = m.Competition.Replace(", ", " \u00b7 ");
+        Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
         LegendSwatch(legend, Blue, "Above league average");
         LegendSwatch(legend, Orange, "Below");
         LegendLine(legend, "League average");
-        Lbl(legend, "↓ lower is better", 12, Soft).style.marginLeft = 18;
+        Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
 
-        // Row 1: team profile pizza + summary.
+        // Row 1: team pizza (attacking right, defending left) and the summary.
         var row1 = Row(_content);
-        row1.style.height = 650;
+        row1.style.height = 410;
         var teamStats = new List<Stat>();
         if (m.Attacking != null) teamStats.AddRange(m.Attacking.Stats);
         int split = teamStats.Count;
         if (m.Defending != null) teamStats.AddRange(m.Defending.Stats);
 
-        var left = Panel(row1, "TEAM PROFILE", "Attacking and defending");
-        left.style.marginRight = 24;
+        var left = Panel(row1, "TEAM PROFILE", "Attacking and defending", null);
+        left.style.flexGrow = 1.5f;
+        left.style.marginRight = 16;
         if (teamStats.Count >= 3)
         {
-            var canvas = Canvas(left, 860, 540);
+            var canvas = Canvas(left, 860, 334);
             canvas.style.alignSelf = Align.Center;
-            canvas.style.marginTop = 4;
-            PizzaWithLabels(canvas, teamStats, new Vector2(430, 282), 190, 170, 17, 12, 11);
+            PizzaWithLabels(canvas, teamStats, new Vector2(430, 167), 110, 160, 14, 11, 10);
             if (split > 0 && split < teamStats.Count)
             {
-                var d = Lbl(canvas, "←  DEFENDING", 12, Muted); Abs(d, 40, 40); d.style.letterSpacing = 1.2f;
-                var a = Lbl(canvas, "ATTACKING  →", 12, Muted); Abs(a, 720, 40); a.style.letterSpacing = 1.2f;
+                var d = Lbl(canvas, "\u2190  DEFENDING", 12, Muted); Abs(d, 40, 8); d.style.letterSpacing = 1.2f;
+                var at = Lbl(canvas, "ATTACKING  \u2192", 12, Muted); Abs(at, 726, 8); at.style.letterSpacing = 1.2f;
             }
         }
 
-        var right = Panel(row1, "SUMMARY", "What the numbers say");
+        var right = Panel(row1, "SUMMARY", "What the numbers say", null);
         Section(right, "Overall", m.General?.Chip ?? "", m.Overall, true);
         Section(right, "Attacking", m.Attacking?.Chip ?? "", m.Attacking?.Summary ?? "", true);
         Section(right, "Defending", m.Defending?.Chip ?? "", m.Defending?.Summary ?? "", false);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
-        var how = Lbl(right, "HOW TO READ", 12, Muted); how.style.letterSpacing = 1.2f; how.style.marginBottom = 4;
-        var howText = Lbl(right, "Each slice runs from the league's worst team at the centre to its best at the edge, flipped where lower is better.", 14, Soft);
-        howText.style.whiteSpace = WhiteSpace.Normal;
+        var how = Lbl(right, "Slices run from the league's worst team at the centre to its best at the edge, flipped where lower is better. The white arc is the league average.", 12, Muted);
+        how.style.whiteSpace = WhiteSpace.Normal;
 
-        // Row 2: the other findings.
+        // Row 2: the other findings, as bars (one row per measure) or FM's scatter.
         if (m.Others.Count > 0)
         {
             var row2 = Row(_content);
-            row2.style.height = 400;
-            row2.style.marginTop = 24;
+            row2.style.height = 240;
+            row2.style.marginTop = 12;
             for (int i = 0; i < m.Others.Count; i++)
             {
                 var f = m.Others[i];
-                var p = Panel(row2, f.Title.Replace(" - ", " · ").ToUpperInvariant(), Heading(f));
-                if (i > 0) p.style.marginLeft = 24;
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), Heading(f), f.Chip.Replace(" than average", ""));
+                if (i > 0) p.style.marginLeft = 16;
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
-                body.style.marginTop = 6;
+                body.style.marginTop = 8;
                 p.Add(body);
-                string t = f.Title.ToLowerInvariant();
                 if (f.Scatter != null) ScatterBody(body, f.Scatter);
-                else if (t.Contains("defend") || t.Contains("goalkeep")) Bars(body, f.Stats);
-                else
-                {
-                    var c = Canvas(body, 400, 240);
-                    c.style.alignSelf = Align.Center;
-                    PizzaWithLabels(c, f.Stats, new Vector2(200, 122), 70, 116, 14, 11, 10);
-                }
-                ChipEl(p, f.Chip);
+                else Bars(body, f.Stats);
             }
         }
 
@@ -498,31 +516,40 @@ internal static class KeyFindings
     private static void Section(VisualElement p, string name, string chip, string text, bool rule)
     {
         var box = new VisualElement();
-        box.style.paddingTop = 14;
-        box.style.paddingBottom = 16;
+        box.style.paddingTop = 10;
+        box.style.paddingBottom = 12;
         if (rule) { box.style.borderBottomWidth = 1; box.style.borderBottomColor = Line; }
         p.Add(box);
-        Lbl(box, name, 16, Text, true).style.marginBottom = 8;
-        if (!string.IsNullOrEmpty(chip)) ChipEl(box, chip).style.marginBottom = 10;
+        var top = Row(box);
+        top.style.alignItems = Align.Center;
+        top.style.marginBottom = 6;
+        var n = Lbl(top, name, 15, Text, true);
+        n.style.width = 96;
+        if (!string.IsNullOrEmpty(chip)) ChipEl(top, chip);
         if (!string.IsNullOrEmpty(text))
         {
-            var l = Lbl(box, text, 14, Soft);
+            var l = Lbl(box, text, 13, Soft);
             l.style.whiteSpace = WhiteSpace.Normal;
         }
     }
 
     private static void Bars(VisualElement body, List<Stat> stats)
     {
+        int n = Mathf.Max(stats.Count, 1);
         foreach (var s in stats)
         {
             var r = Row(body);
-            r.style.height = 32;
+            r.style.flexGrow = 1;
+            r.style.maxHeight = 26;
             r.style.alignItems = Align.Center;
-            var name = Lbl(r, Nice(s), 13, Soft);
-            name.style.width = new StyleLength(new Length(38, LengthUnit.Percent));
+            r.style.borderBottomWidth = 1;
+            r.style.borderBottomColor = Hex(0x222C38);
+            var name = Lbl(r, Nice(s), 12, Soft);
+            name.style.width = new StyleLength(new Length(44, LengthUnit.Percent));
+            name.style.overflow = Overflow.Hidden;
             var bar = new VisualElement();
             bar.style.flexGrow = 1;
-            bar.style.height = 8;
+            bar.style.height = 6;
             bar.style.backgroundColor = Track;
             Radius(bar, 2);
             r.Add(bar);
@@ -536,15 +563,12 @@ internal static class KeyFindings
             var tick = new VisualElement();
             tick.style.position = Position.Absolute;
             tick.style.left = new StyleLength(new Length(s.TC * 100f, LengthUnit.Percent));
-            tick.style.top = -4; tick.style.bottom = -4; tick.style.width = 2;
+            tick.style.top = -3; tick.style.bottom = -3; tick.style.width = 2;
             tick.style.backgroundColor = Text;
             bar.Add(tick);
-            var vals = new VisualElement();
-            vals.style.width = 64;
-            vals.style.alignItems = Align.FlexEnd;
-            r.Add(vals);
-            Lbl(vals, Num(s.Subj), 15, Text, true);
-            Lbl(vals, "avg " + Num(s.Comp), 10, Muted);
+            var v = Lbl(r, Num(s.Subj), 13, Text, true);
+            v.style.width = 52;
+            v.style.unityTextAlign = TextAnchor.MiddleRight;
         }
     }
 
@@ -639,8 +663,8 @@ internal static class KeyFindings
             block.style.width = labelW;
             float h = vSize * 1.25f + nSize * 1.3f + aSize * 1.3f;
             Align al; TextAnchor ta; float left;
-            if (cs > 0.3f) { al = Align.FlexStart; ta = TextAnchor.UpperLeft; left = ax; }
-            else if (cs < -0.3f) { al = Align.FlexEnd; ta = TextAnchor.UpperRight; left = ax - labelW; }
+            if (cs > 0.1f) { al = Align.FlexStart; ta = TextAnchor.UpperLeft; left = ax; }
+            else if (cs < -0.1f) { al = Align.FlexEnd; ta = TextAnchor.UpperRight; left = ax - labelW; }
             else { al = Align.Center; ta = TextAnchor.UpperCenter; left = ax - labelW / 2; }
             float top = sn < -0.7f ? ay - h : sn > 0.7f ? ay : ay - h / 2;
             block.style.left = left;
@@ -694,7 +718,7 @@ internal static class KeyFindings
         e.style.borderTopColor = c; e.style.borderBottomColor = c; e.style.borderLeftColor = c; e.style.borderRightColor = c;
     }
 
-    private static VisualElement Panel(VisualElement row, string caption, string heading)
+    private static VisualElement Panel(VisualElement row, string caption, string heading, string chip)
     {
         var p = new VisualElement();
         p.style.flexGrow = 1;
@@ -702,13 +726,17 @@ internal static class KeyFindings
         p.style.backgroundColor = Base;
         Border(p, 1, Line);
         Radius(p, 8);
-        p.style.paddingLeft = 28; p.style.paddingRight = 28; p.style.paddingTop = 22; p.style.paddingBottom = 22;
+        p.style.paddingLeft = 20; p.style.paddingRight = 20; p.style.paddingTop = 14; p.style.paddingBottom = 14;
         p.style.overflow = Overflow.Hidden;
         row.Add(p);
-        var cap = Lbl(p, caption, 12, Muted);
+        var top = Row(p);
+        top.style.justifyContent = Justify.SpaceBetween;
+        top.style.alignItems = Align.Center;
+        top.style.minHeight = 24;
+        var cap = Lbl(top, caption, 12, Muted);
         cap.style.letterSpacing = 1.2f;
-        cap.style.marginBottom = 6;
-        if (!string.IsNullOrEmpty(heading)) Lbl(p, heading, 19, Text);
+        if (!string.IsNullOrEmpty(chip)) ChipEl(top, chip);
+        if (!string.IsNullOrEmpty(heading)) Lbl(p, heading, 16, Text).style.marginTop = 2;
         return p;
     }
 

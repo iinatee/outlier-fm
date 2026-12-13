@@ -113,6 +113,7 @@ internal static class Charts
         {
             if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
             if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
+            if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
             Log(__instance, c);
         }
@@ -128,6 +129,7 @@ internal static class Charts
         {
             if (!Seen.ContainsKey(__instance.Pointer)) return;
             HidePoints(__instance);
+            if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
