@@ -84,6 +84,7 @@ internal static class KeyFindings
     {
         try
         {
+            Census.Seen(chart);
             var e = chart;
             for (int i = 0; i < 60 && e != null; i++, e = e.hierarchy.parent)
             {
@@ -119,6 +120,7 @@ internal static class KeyFindings
             _next = now + (_stable >= 2 ? 5f : 0.5f);
             var m = Harvest();
             if (m == null) return;
+            m.Sig += "|squad" + Squad.Version;
             if (m.Sig == _sig) { _stable++; return; }
             _stable = 0;
             _sig = m.Sig;
@@ -139,6 +141,7 @@ internal static class KeyFindings
         var host = sw?.hierarchy.parent;
         if (host == null) { Note("keyfindings: grid has no parent to sit in"); return; }
         _grid = grid; _switch = sw; _host = host;
+        Census.Seen(host);
         _sig = null; _stable = 0; _scatterLogged = false;
         _next = 0;
         // A new grid (FM rebuilds the Data Hub when you come back to it) must be pinned afresh,
@@ -531,7 +534,170 @@ internal static class KeyFindings
             }
         }
 
+        if (Squad.Players.Count > 0) SquadTable(_content);
+
         Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))})");
+    }
+
+    // ---- squad data view (data kit board "Squad · data view") -------------------------
+
+    private static Color Band(int p) => p >= 90 ? Hex(0xFFD60A) : p >= 65 ? Hex(0x4ED67E) : p >= 35 ? Hex(0x3CC4F5) : Hex(0x8478E0);
+
+    private static Color Family(League.Template t) => t?.Short switch
+    {
+        "GK" => Hex(0x785480), "CB" or "FB" => Hex(0x3A6FA3), "DM" or "CM" => Hex(0x4B7A40), "AM" => Hex(0x80651B), "W" or "ST" => Hex(0x9B5738), _ => Hex(0x3E4C5E),
+    };
+
+    private static readonly (string Head, float W, bool Right)[] SquadCols =
+    {
+        ("POS", 84, false), ("PLAYER", 0, false), ("AGE", 56, true), ("APPS", 64, true), ("MINS", 76, true), ("AV RAT", 76, true),
+        ("SCORE", 86, false), ("STANDS OUT", 420, false), ("WEAK SPOT", 230, false), ("TEMPLATE", 150, false),
+    };
+
+    private static void SquadTable(VisualElement parent)
+    {
+        var panel = new VisualElement();
+        panel.style.marginTop = 12;
+        panel.style.backgroundColor = Base;
+        Border(panel, 1, Line);
+        Radius(panel, 8);
+        panel.style.paddingLeft = 20; panel.style.paddingRight = 20; panel.style.paddingTop = 14; panel.style.paddingBottom = 16;
+        parent.Add(panel);
+        var top = Row(panel);
+        top.style.justifyContent = Justify.SpaceBetween;
+        top.style.alignItems = Align.Center;
+        top.style.marginBottom = 10;
+        var capRow = Row(top);
+        capRow.style.alignItems = Align.Center;
+        var accent = new VisualElement();
+        accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
+        accent.style.backgroundColor = Hex(0x9DB9DA);
+        capRow.Add(accent);
+        var cap = Lbl(capRow, "SQUAD \u00b7 DATA VIEW", 12, Muted);
+        cap.style.letterSpacing = 1.2f;
+        string comp = string.IsNullOrEmpty(League.Competition) ? "the league" : League.Competition;
+        Lbl(top, $"Each player against his position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position", 12, Muted);
+
+        var t = new VisualElement();
+        Border(t, 1, Hex(0x2B3644));
+        Radius(t, 6);
+        t.style.overflow = Overflow.Hidden;
+        t.style.backgroundColor = Hex(0x141B24);
+        panel.Add(t);
+
+        var head = Row(t);
+        head.style.height = 30;
+        head.style.backgroundColor = Hex(0x1A222D);
+        for (int i = 0; i < SquadCols.Length; i++)
+        {
+            var (h, w, right) = SquadCols[i];
+            var c = SquadCell(head, w, right, i == 0);
+            var l = Lbl(c, h, 11, Muted);
+            l.style.letterSpacing = 0.8f;
+        }
+
+        League.Template group = null;
+        bool first = true;
+        foreach (var p in Squad.Players)
+        {
+            if (first || p.Template != group)
+            {
+                group = p.Template;
+                first = false;
+                var g = Row(t);
+                g.style.height = 24;
+                g.style.alignItems = Align.Center;
+                g.style.paddingLeft = 12;
+                g.style.backgroundColor = Hex(0x111821);
+                g.style.borderTopWidth = 1; g.style.borderTopColor = Hex(0x222C38);
+                var bar = new VisualElement();
+                bar.style.width = 3; bar.style.height = 12; bar.style.marginRight = 8;
+                bar.style.backgroundColor = Family(group);
+                g.Add(bar);
+                var gl = Lbl(g, (group?.Name ?? "Other").ToUpperInvariant() + "S", 10.5f, Hex(0x7D889A), true);
+                gl.style.letterSpacing = 1f;
+            }
+            bool trusted = p.Minutes >= League.MinMinutes;
+            var r = Row(t);
+            r.style.height = 36;
+            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+
+            // Position pill
+            var c0 = SquadCell(r, SquadCols[0].W, false, true);
+            var pill = new VisualElement();
+            pill.style.width = 56; pill.style.height = 22;
+            pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
+            pill.style.backgroundColor = Family(p.Template);
+            Radius(pill, 4);
+            c0.Add(pill);
+            var pl = Lbl(pill, string.IsNullOrEmpty(p.Pos) ? p.Template?.Short ?? "-" : p.Pos, 11.5f, Hex(0xF2F5F8), true);
+            Clip(pl);
+
+            var c1 = SquadCell(r, 0, false, false);
+            Clip(Lbl(c1, p.Name, 13.5f, Text, true));
+            Lbl(SquadCell(r, SquadCols[2].W, true, false), Whole(p.Age), 13, Soft);
+            Lbl(SquadCell(r, SquadCols[3].W, true, false), Whole(p.Apps), 13, Text);
+            Lbl(SquadCell(r, SquadCols[4].W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
+            float rt = p.Rating;
+            Lbl(SquadCell(r, SquadCols[5].W, true, false), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
+                rt >= 7.5f ? Hex(0x4ED67E) : rt >= 7.0f ? Hex(0x3CC4F5) : Soft, true);
+
+            var c6 = SquadCell(r, SquadCols[6].W, false, false);
+            c6.style.justifyContent = Justify.Center;
+            if (p.Score != null) Badge(c6, p.Score.Value.ToString(), trusted ? Band(p.Score.Value) : Hex(0x3E4C5E), trusted ? Deep : Text, 38, 22, 13);
+            else Lbl(c6, "-", 13, Muted);
+
+            var c7 = SquadCell(r, SquadCols[7].W, false, false);
+            foreach (var (label, pct) in p.Top)
+            {
+                var it = Row(c7);
+                it.style.alignItems = Align.Center;
+                it.style.width = 196;
+                Badge(it, pct.ToString(), Band(pct), Deep, 30, 18, 11);
+                var il = Lbl(it, label, 12.5f, Hex(0xC9D1DB));
+                il.style.marginLeft = 7;
+                Clip(il);
+            }
+            var c8 = SquadCell(r, SquadCols[8].W, false, false);
+            foreach (var (label, pct) in p.Low)
+            {
+                Badge(c8, pct.ToString(), Band(pct), Deep, 30, 18, 11);
+                var il = Lbl(c8, label, 12.5f, Soft);
+                il.style.marginLeft = 7;
+                Clip(il);
+            }
+            Clip(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
+        }
+        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, so the score is shown but not yet trusted. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
+        note.style.marginTop = 10;
+        note.style.whiteSpace = WhiteSpace.Normal;
+    }
+
+    private static string Whole(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture);
+
+    private static VisualElement SquadCell(VisualElement row, float w, bool right, bool firstCol)
+    {
+        var c = new VisualElement();
+        c.style.flexDirection = FlexDirection.Row;
+        c.style.alignItems = Align.Center;
+        c.style.justifyContent = right ? Justify.FlexEnd : Justify.FlexStart;
+        c.style.paddingLeft = 12; c.style.paddingRight = 12;
+        c.style.overflow = Overflow.Hidden;
+        if (w > 0) { c.style.width = w; c.style.flexShrink = 0; } else { c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 120; }
+        if (!firstCol) { c.style.borderLeftWidth = 1; c.style.borderLeftColor = Hex(0x1D2630); }
+        row.Add(c);
+        return c;
+    }
+
+    private static void Badge(VisualElement parent, string text, Color bg, Color fg, float w, float h, float size)
+    {
+        var b = new VisualElement();
+        b.style.width = w; b.style.height = h; b.style.flexShrink = 0;
+        b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
+        b.style.backgroundColor = bg;
+        Radius(b, 3);
+        parent.Add(b);
+        Lbl(b, text, size, fg, true).style.unityTextAlign = TextAnchor.MiddleCenter;
     }
 
     private static void Section(VisualElement p, string name, string chip, string text, bool rule)
@@ -809,7 +975,15 @@ internal static class KeyFindings
         top.style.justifyContent = Justify.SpaceBetween;
         top.style.alignItems = Align.Center;
         top.style.minHeight = 24;
-        var cap = Lbl(top, caption, 12, Muted);
+        var capRow = Row(top);
+        capRow.style.alignItems = Align.Center;
+        capRow.style.flexShrink = 1;
+        capRow.style.minWidth = 0;
+        var accent = new VisualElement();
+        accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8; accent.style.flexShrink = 0;
+        accent.style.backgroundColor = Hex(0x9DB9DA);
+        capRow.Add(accent);
+        var cap = Lbl(capRow, caption, 12, Muted);
         cap.style.letterSpacing = 1.2f;
         Clip(cap);
         cap.style.marginRight = 10;

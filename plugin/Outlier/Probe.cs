@@ -24,7 +24,9 @@ internal static class Probe
         KeyFindings.Tick(t);
         PerfTable.Tick();
         League.Tick(t);
+        Squad.Tick(t);
         Hover.Tick(t);
+        Census.Tick(t);
     }
 
     public static void Safe(string what, Action a)

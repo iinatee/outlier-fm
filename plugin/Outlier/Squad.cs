@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SI.Core;
+
+namespace Outlier;
+
+// Our first-team squad against the league (data kit "Squad · data view", approved 13 Dec 04:58):
+// per player the weighted data score for his best position, the two measures he stands out in,
+// and his weakest weighted measure. Read once the league read is ready, and again after each re-read.
+internal static class Squad
+{
+    public sealed class Player
+    {
+        public string Name = "", Pos = "";
+        public float Age = float.NaN, Rating = float.NaN, Apps = float.NaN;
+        public float[] Values;
+        public League.Template Template;
+        public int? Score;
+        public List<(string Label, int Pct)> Top = new(), Low = new();
+        public float Minutes => Values[League.Measures.Length + 1];
+    }
+
+    public static readonly List<Player> Players = new();
+    public static int Version;
+
+    private const string Club = "game.GameCurrentManagerClubTeam";
+    private static readonly string[] Extra = { "Name", "Age", "AverageRating", "Appearances", "BestPositionShortString" };
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static readonly List<Player> Reading = new();
+    private static int _leagueSeen = -1, _issued, _answered;
+    private static float _deadline, _next;
+    private static bool _busy;
+
+    public static void Tick(float now)
+    {
+        if (now < _next) return;
+        _next = now + 0.5f;
+        try
+        {
+            if (!_busy)
+            {
+                if (!League.Ready || League.Reads == _leagueSeen) return;
+                _leagueSeen = League.Reads;
+                Start(now);
+                return;
+            }
+            if (_answered < _issued && now < _deadline) return;
+            Finish();
+        }
+        catch (Exception e) { _busy = false; Out.Line("squad: " + e.Message); }
+    }
+
+    private static void Start(float now)
+    {
+        _busy = true;
+        _deadline = now + 20;
+        Reading.Clear();
+        _issued = _answered = 0;
+        _issued++;
+        Fm.Once(Club + ".Players", v =>
+        {
+            _answered++;
+            var l = Fm.AsList(v);
+            int n = Math.Min(Fm.N(l), 70);
+            var fields = League.Fields;
+            for (int i = 0; i < n; i++)
+            {
+                var src = Fm.AsTyped(l[i]);
+                if (src == null) continue;
+                var p = new Player { Values = new float[fields.Length] };
+                for (int f = 0; f < fields.Length; f++) p.Values[f] = float.NaN;
+                Reading.Add(p);
+                for (int f = 0; f < fields.Length; f++)
+                {
+                    int fi = f;
+                    Ask(src, fields[f], tv =>
+                    {
+                        float x = (float)(Fm.Num(tv) ?? double.NaN);
+                        p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
+                    });
+                }
+                Ask(src, "Name", tv => p.Name = Fm.Text(tv?.AsString() ?? ""));
+                Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
+                Ask(src, "AverageRating", tv => p.Rating = (float)(Fm.Num(tv) ?? double.NaN));
+                Ask(src, "Appearances", tv => p.Apps = (float)(Fm.Num(tv) ?? double.NaN));
+                Ask(src, "BestPositionShortString", tv => p.Pos = Fm.Text(tv?.AsString() ?? ""));
+            }
+        });
+    }
+
+    private static void Ask(TypedValue src, string path, Action<TypedValue> sink)
+    {
+        _issued++;
+        bool done = false;
+        try
+        {
+            Handles.Add(Fm.Request(src, path, v =>
+            {
+                if (done) return;
+                done = true;
+                _answered++;
+                try { sink(v); } catch { }
+            }));
+        }
+        catch { _answered++; }
+    }
+
+    private static void Finish()
+    {
+        _busy = false;
+        Fm.Release(Handles);
+        int nm = League.Measures.Length;
+        foreach (var p in Reading)
+        {
+            float pos = p.Values[nm];
+            p.Template = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
+            if (p.Template == null) continue;
+            var sc = League.Score(p.Template, p.Values);
+            p.Score = sc?.score;
+            var pcts = new List<(string, int, int)>();
+            for (int i = 0; i < nm; i++)
+            {
+                int w = p.Template.W[i];
+                if (w == 0) continue;
+                var pc = League.Pct(p.Template, i, p.Values[i]);
+                if (pc != null) pcts.Add((League.Measures[i].Label, pc.Value, w));
+            }
+            p.Top = pcts.OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).Take(2).Select(x => (x.Item1, x.Item2)).ToList();
+            p.Low = pcts.Where(x => x.Item3 >= 2).OrderBy(x => x.Item2).Take(1).Select(x => (x.Item1, x.Item2)).ToList();
+        }
+        var order = League.Templates.ToList();
+        Players.Clear();
+        Players.AddRange(Reading.Where(p => !string.IsNullOrEmpty(p.Name))
+            .OrderBy(p => p.Template == null ? 99 : order.IndexOf(p.Template))
+            .ThenByDescending(p => p.Minutes >= League.MinMinutes ? 1 : 0)
+            .ThenByDescending(p => p.Score ?? -1));
+        Reading.Clear();
+        Version++;
+        Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); scored {Players.Count(p => p.Score != null)}; " +
+                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} apps {p.Apps}")));
+    }
+}

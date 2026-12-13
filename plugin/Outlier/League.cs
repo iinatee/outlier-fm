@@ -69,6 +69,7 @@ internal static class League
     public static int Peers(Template t) => Dist.TryGetValue(t, out var d) ? d.Max(a => a?.Length ?? 0) : 0;
     public static bool Ready => Dist.Count > 0;
     public static string Competition = "";
+    public static int Reads;
 
     public static int? Pct(Template t, int measure, float v)
     {
@@ -214,6 +215,7 @@ internal static class League
             Dist[t] = d;
         }
         Fm.Release(Handles);
+        Reads++;
         Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms; peers " +
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")));
         var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();

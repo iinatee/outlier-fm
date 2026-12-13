@@ -135,6 +135,7 @@ internal static class PerfTable
 
     private static void Apply(FMSpiderChart ch)
     {
+        Census.Seen(ch);
         if (IsRadar(ch)) { ApplyRadar(ch); return; }
         var stats = KeyFindings.Stats(ch);
         if (stats == null || stats.Count == 0) return;
