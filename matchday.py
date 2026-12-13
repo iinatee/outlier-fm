@@ -534,7 +534,7 @@ def live_table_headers(ctx):
 
 KEY_STATS_TABLE = 'PlayerAdaptiveFormationStatsKeyStatisticsTable'
 KEY_STATS_WIDTHS = {'player-shortname': (160.0, 140.0), 'pass%': (108.0, 100.0),
-                    'sprints': (46.0, 30.0), 'keyPasses': (46.0, 30.0), 'OPKP': (46.0, 30.0),
+                    'sprints': (46.0, 30.0), 'keyPasses': (66.0, 60.0), 'OPKP': (66.0, 60.0),
                     'goals': (40.0, 30.0), 'assists': (40.0, 30.0)}
 
 
@@ -542,7 +542,7 @@ KEY_STATS_WIDTHS = {'player-shortname': (160.0, 140.0), 'pass%': (108.0, 100.0),
 def key_stats_widths(ctx):
     """The table beside each formation pitch (in match, half and full time) cut names ("E. van der La...") and the pass
     figure ("1/2 (5...") while the one-digit columns (sprints, key passes, OP-KP, goals, assists) sat 60 px wide (seen 13 Dec
-    17:10; Nathan: no cut-off names where there is room). Names 160, passes 108 ("25/25 (100%)", 18:20), sprints/key passes/OP-KP 46, goals/assists 40."""
+    17:10; Nathan: no cut-off names where there is room). Names 160, passes 108 ("25/25 (100%)", 18:20), sprints 46, goals/assists 40; key passes and OP-KP 66 for the plugin's longer titles (Key Passes, Open-Play KP; Nathan 18:40)."""
     o = ctx.objs.get(KEY_STATS_TABLE)
     if not o: print(f'SKIP: {KEY_STATS_TABLE} not found'); return None
     tt = o.read_typetree(); n = 0
@@ -552,4 +552,4 @@ def key_stats_widths(ctx):
             c['m_columnMetadata']['m_widthOverride'], c['m_columnMetadata']['m_minWidthOverride'] = w; n += 1
     if n != len(KEY_STATS_WIDTHS): print('SKIP: Key Statistics columns not as expected', n); return None
     o.save_typetree(tt)
-    return 'names 160, pass 108, one-digit columns 46/40'
+    return 'names 160, pass 108, key passes/OP-KP 66, sprints 46, goals/assists 40'
