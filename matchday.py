@@ -16,7 +16,7 @@ Every value shown is FM's own, bound by FM: the patches only place FM's tiles (w
 """
 import copy
 
-from engine import patch, Tree, TILE_LAYOUTS, GLOBAL
+from engine import patch, Tree, TILE_LAYOUTS, GLOBAL, GAMEWORLD
 
 MATCH = 'ui-visualtreeassets_assets_matchvisualtreeassetpreload.bundle'   # in-match screens, team talk, team news
 
@@ -289,3 +289,23 @@ def match_layouts(ctx):
                                      for c in core + slices[L] + slices[R]]
         o.save_typetree(tt); done.append(name.replace('GridComposition-Large', ''))
     return f'{len(done)} layouts, 20-column core + 8-column slices: ' + ', '.join(done) if done else None
+
+
+# ---------------------------------------------------------------- pre-match: the match preview tile, a plain Outlier tile
+
+@patch(GAMEWORLD, 'Match day > Match preview tile: a plain tile instead of the competition-themed fixture card')
+def match_preview_plain(ctx):
+    """FM draws the 8x4 match preview on its fixture-card template (tile-wide-8x4 = tile-figma-fixture-background-template:
+    the competition's picture under a light gradient). On Team News it stood out as the one grey-gradient tile (seen 13 Dec
+    13:55). The same template already holds FM's plain tile (its "no fixture" state uses tile-figma-base-template), so the
+    fixture state is drawn on that one too. Both the alias and the instance's templateId are set (menus.py lesson)."""
+    t = ctx.tree('MatchPreviewTile_8x4')
+    if not t: print('SKIP: MatchPreviewTile_8x4 not found'); return None
+    fx = t.named('Fixture'); nf = t.named('NoFixture')
+    if len(fx) != 1 or len(nf) != 1: print('SKIP: match preview states not as expected'); return None
+    plain = t.refs[nf[0]]['data'].get('m_TemplateAlias'); el = t.refs[fx[0]]['data']
+    if plain != 'tile-figma-base-template' or el.get('m_TemplateAlias') != 'tile-wide-8x4':
+        print('SKIP: match preview templates not as expected', plain, el.get('m_TemplateAlias')); return None
+    el['m_TemplateAlias'] = plain; t.sd(t.refs[fx[0]])['data']['templateId'] = plain
+    t.save()
+    return 'fixture state on tile-figma-base-template'
