@@ -57,3 +57,24 @@ tw, th = W // COLS, H // ROWS
 for rr in range(ROWS):
     for cc in range(COLS):
         img.crop((cc * tw, rr * th, (cc + 1) * tw, (rr + 1) * th)).save(os.path.join(out, f'olr-art-{rr}{cc}.png'), optimize=True)
+
+# ---- the in-game backdrop (Nathan 13 Dec 21:08: plain slate looks lifeless, the club's yellow pattern is too much;
+# 21:09: keep the club colour as an accent, not overwhelming). Drawn by every screen frame (#Card-frame) over FM's own
+# club picture: a slate wash whose alpha rises from 0.30 at the top to opaque by 60% height, so the club's colours glow
+# faintly along the top and fade out, and a fine data grid (every 4th line stronger) that fades towards the bottom.
+gh, gw = 215, 512
+yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32); u, v = xx / gw, yy / gh
+lift = np.array([27, 36, 48], np.float32)
+g = np.exp(-(((u - 0.5) / 0.55) ** 2 + ((v + 0.05) / 0.75) ** 2))
+rgb = deep + (lift - deep) * g[..., None] + 0.5 + np.random.default_rng(2).uniform(-0.5, 0.5, (gh, gw, 1))
+alpha = np.clip(0.30 + v / 0.6 * 0.70, 0, 1)[..., None] * 255
+Image.fromarray(np.clip(np.concatenate([rgb, alpha], 2), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(out, 'olr-bd-wash.png'))
+grid = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(grid)
+cell = 48
+for x in range(0, W, cell): d.line([(x, 0), (x, H)], fill=(200, 215, 232, 22 if (x // cell) % 4 == 0 else 9))
+for y in range(0, H, cell): d.line([(0, y), (W, y)], fill=(200, 215, 232, 22 if (y // cell) % 4 == 0 else 9))
+fade = np.clip(1.15 - np.linspace(0, 1, H, dtype=np.float32) * 0.9, 0.25, 1)[:, None]
+ga = np.array(grid); ga[..., 3] = (ga[..., 3] * fade).astype(np.uint8); grid = Image.fromarray(ga, 'RGBA')
+for rr in range(ROWS):
+    for cc in range(COLS):
+        grid.crop((cc * tw, rr * th, (cc + 1) * tw, (rr + 1) * th)).save(os.path.join(out, f'olr-grid-{rr}{cc}.png'), optimize=True)

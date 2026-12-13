@@ -27,6 +27,36 @@
     background-color: var(--olr-deep);
 }
 
+/* ---- In-game backdrop (Nathan 13 Dec 21:08/21:09: plain slate looked lifeless, the club's yellow pattern overwhelming;
+   keep the club colour as an accent). Each screen frame's first child (patch frame_backdrop_*): a slate wash whose alpha
+   lets FM's club picture glow through faintly along the top and is opaque by mid-screen, and a fine data grid in eight
+   full-resolution tiles. Both sit behind the screen's content (absolutely placed, so nothing moves). */
+.olr-bd {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("assets/olr-bd-wash.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.olr-bd-tile {
+    position: absolute;
+    width: 25%;
+    height: 50%;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.olr-grid-00 { left: 0; top: 0; background-image: url("assets/olr-grid-00.png"); }
+.olr-grid-01 { left: 25%; top: 0; background-image: url("assets/olr-grid-01.png"); }
+.olr-grid-02 { left: 50%; top: 0; background-image: url("assets/olr-grid-02.png"); }
+.olr-grid-03 { left: 75%; top: 0; background-image: url("assets/olr-grid-03.png"); }
+.olr-grid-10 { left: 0; top: 50%; background-image: url("assets/olr-grid-10.png"); }
+.olr-grid-11 { left: 25%; top: 50%; background-image: url("assets/olr-grid-11.png"); }
+.olr-grid-12 { left: 50%; top: 50%; background-image: url("assets/olr-grid-12.png"); }
+.olr-grid-13 { left: 75%; top: 50%; background-image: url("assets/olr-grid-13.png"); }
+
 /* ---- Header. FM fills the whole bar with the club's title-bar colour (Roda: yellow). Outlier keeps that colour as a
    3px stripe along the bottom, painted by FM for whichever club or nation you manage, and the bar itself is slate. */
 #MainNav {

@@ -1210,6 +1210,50 @@ def _plain_backdrop(ctx, names):
     return ', '.join(done) if done else None
 
 
+# ---------------------------------------------------------------- in-game backdrop (club colour as an accent)
+
+# Nathan 13 Dec 21:08: "some sort of background is needed or else it's lifeless ... a better solution than the yellow that
+# fits the professional theme"; 21:09: club colours not removed ENTIRELY, just not overwhelming. Every screen frame
+# (#Card-frame, an SIImage that draws FM's club picture) gets Outlier's backdrop as its FIRST child, absolutely placed
+# behind the screen's content: a slate wash that lets the club picture glow through faintly at the top and is opaque by
+# mid-screen (assets/olr-bd-wash.png), plus a fine data grid at full resolution in eight tiles (olr-grid-RC.png,
+# tools_backdrop.py). screens.uss sizes it. 9 elements per screen frame.
+BACKDROP_FRAMES = {GAMEWORLD: ('ClubScreen', 'RecruitmentScreen', 'NationScreen', 'NationalPoolScreen', 'ContractNegotiationToolTemplate'),
+                   GLOBAL: ('FigmaBaseToolTemplate', 'FigmaBaseToolTabbedTemplate', 'FigmaBaseToolMultiGridTemplate',
+                            'FigmaBaseToolHeaderTemplate', 'FigmaBaseToolTabbedHeaderTemplate', 'FigmaBaseToolMultiGridHeaderTemplate',
+                            'FigmaBaseReportTabbedTemplate', 'FigmaBaseSiteTemplate', 'FigmaBaseSiteMultiGridTemplate',
+                            'FigmaFullscreenBlockTemplate')}
+
+
+def _frame_backdrop(ctx, names):
+    done = []
+    for name in names:
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: backdrop: {name} not found'); continue
+        if t.with_class('olr-bd'): continue
+        frames = [rid for rid in t.named('Card-frame') if t.refs[rid]['data'].get('m_FullTypeName', '').endswith('SIImage')]
+        if len(frames) != 1: print(f'SKIP: backdrop: {name}: #Card-frame not found once', len(frames)); continue
+        f = frames[0]
+        box, _ = t.add_ve(f, ['olr-bd'], '', 1763000001)
+        t.refs[f]['data']['m_Children'].insert(0, {'rid': box})
+        for r in range(2):
+            for c in range(4):
+                tile, _ = t.add_ve(box, ['olr-bd-tile', f'olr-grid-{r}{c}'], '', 1763000003 + r * 8 + c * 2)
+                t.refs[box]['data']['m_Children'].append({'rid': tile})
+        t.save(); done.append(name)
+    return ', '.join(done) if done else None
+
+
+@patch(GAMEWORLD, 'In-game backdrop: slate wash and data grid, club colour as a faint glow (game-world screens)')
+def frame_backdrop_gameworld(ctx):
+    return _frame_backdrop(ctx, BACKDROP_FRAMES[GAMEWORLD])
+
+
+@patch(GLOBAL, 'In-game backdrop: slate wash and data grid, club colour as a faint glow (tool, report and site screens)')
+def frame_backdrop_global(ctx):
+    return _frame_backdrop(ctx, BACKDROP_FRAMES[GLOBAL])
+
+
 @patch(GAMEWORLD, 'Club, Recruitment and Nation screens: no club-coloured backdrop')
 def plain_backdrop_gameworld(ctx):
     return _plain_backdrop(ctx, RECOLOURED[GAMEWORLD])
