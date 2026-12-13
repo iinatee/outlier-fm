@@ -120,7 +120,13 @@ def club_site_transfer_halves(ctx):
         rids = t.named(name)
         if len(rids) != 1: print('SKIP: no single', name); return None
         t.add_class(rids[0], 'olr-th-half'); n += 1
-    t.save(); return f'{n} halves'
+    # Transfers Out rows carry a second line ("£65M profit") under the fee, which ran into the next 36px row
+    out_tables = [r for r in t.named('table') if t.sd(t.refs[r])['data'].get('FixedElementSize') == 36.0
+                  and 'SeasonTransfersOutPlayers' in str(t.sd(t.refs[r])['data'].get('Binding'))]
+    if len(out_tables) == 1:
+        t.sd(t.refs[out_tables[0]])['data']['FixedElementSize'] = 48.0; n += 1
+    else: print('SKIP: Transfers Out table not found once:', len(out_tables))
+    t.save(); return f'{n} changes (2 halves clipped, Out rows 48px)'
 
 
 @patch(TABLE_VIEWS, 'Tables: Portal fixture times shown whole')
