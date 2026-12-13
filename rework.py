@@ -596,27 +596,8 @@ def player_report_scroll_room(ctx):
     return f'{n} changes'
 
 
-# ---------------------------------------------------------------- Player profile Overview: taller first row
-PROFILE_ROW1_H = 5     # Performance Data, Season Stats, Career Stats (FM-port 4)
-
-
-@patch(TILE_LAYOUTS, 'Player profile Overview: Performance Data row one grid row taller')
-def player_overview_taller(ctx):
-    """Nathan 22:13: "Performance data also looks squished" (8x4: table rows cramped, pizza small). The row under the
-    attributes (Performance Data, Season Stats, Career Stats) gets 5 grid rows and the row below moves down one; the
-    page already scrolls, so nothing is lost."""
-    o = ctx.objs.get('PlayerReportOverviewComposition-Large')
-    if not o: print('SKIP: no PlayerReportOverviewComposition-Large'); return None
-    tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
-    row1 = [by.get(k) for k in ('PlayerPerformanceData', 'PlayerSeasonStats', 'CareerStats')]
-    if not all(row1) or any(g['m_location']['y'] != 6 or g['m_location']['height'] != 4 for g in row1):
-        print('SKIP: player overview row under the attributes is not the 4-high row this was written for'); return None
-    for g in row1:
-        g['m_location']['height'] = PROFILE_ROW1_H; g['m_minSize']['y'] = PROFILE_ROW1_H; g['m_maxSize']['y'] = PROFILE_ROW1_H
-    for g in tt['m_gridComponents']:
-        if g['m_location']['y'] >= 10: g['m_location']['y'] += PROFILE_ROW1_H - 4
-    o.save_typetree(tt)
-    return f'row under the attributes {PROFILE_ROW1_H} high'
+# (22:13-22:36 a 5-row Performance Data row was tried: at the bottom of the scroll it hid that tile's header under the
+#  player header. FM-port's 4 + 4 rows fill the view exactly, so the layout stays as patches.OVERVIEW_PLAN has it.)
 
 
 # ---------------------------------------------------------------- Data Hub > Formation Analysis
@@ -651,43 +632,69 @@ def formation_analysis(ctx):
 
 # ---------------------------------------------------------------- Squad > Loans (Loan Management)
 LOAN_VIEW = 'PlayerLoansCompactTable'          # the screen's default view
-LOAN_EXTRA = (('wage', 'PlayerLoansContractTable', 100, 90, 'loan-contract-expirydate'),
-              ('contract-expiry-date', 'PlayerLoansContractTable', 110, 100, 'loan-happiness'),
-              ('transfer-value', 'PlayerLoansContractTable', 150, 140, 'loan-happiness'),
-              ('match-sharpness', 'PlayerLoansFitnessTable', 90, 70, 'form'))
+# (column, view to copy it from, width, min width): the whole set, in order. 22:36 in game the table had ~1,780 layout px
+# and 2,170 px of columns, so FM squeezed every column to its minimum and dates, wages, divisions and happiness were cut.
+# The set now fits in ~1,760 px at full width: the Loan Report button column goes (the report panel beside the list has
+# the same button) and so does the parent contract column; counts and icons are narrow.
+LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 250, 230),
+             ('position', LOAN_VIEW, 140, 130), ('age', LOAN_VIEW, 44, 40), ('club', LOAN_VIEW, 170, 160),
+             ('club-division', LOAN_VIEW, 210, 200), ('ability-progress', LOAN_VIEW, 70, 64),
+             ('wage', 'PlayerLoansContractTable', 104, 100), ('loan-contract-expirydate', LOAN_VIEW, 112, 108),
+             ('transfer-value', 'PlayerLoansContractTable', 150, 146), ('loan-happiness', LOAN_VIEW, 124, 120),
+             ('loan-apps', LOAN_VIEW, 46, 44), ('loan-goals', LOAN_VIEW, 46, 44), ('loan-assists', LOAN_VIEW, 46, 44),
+             ('match-sharpness', 'PlayerLoansFitnessTable', 64, 60), ('form', LOAN_VIEW, 84, 80),
+             ('loan-average-rating', LOAN_VIEW, 72, 66))
 
 
-@patch(TABLE_VIEWS, 'Loans: wage, parent contract, value and match sharpness in the default view')
+@patch(TABLE_VIEWS, 'Loans: one column set that fits the width (wage, value, match sharpness; nothing cut)')
 def loans_table_more(ctx):
     """Squad > Loans, Compact view (ctrl27-ultrawide's column set, see patches.table_fixes). Nathan 22:25: "Overhaul the
-    loan management screen". Each loanee also shows his wage, his contract with us, his value and his match sharpness
-    (copied from FM's own Contract and Fitness loan views). The name column gives up 140px for them (260 still fits
-    full names at the profile's text size)."""
+    loan management screen", 22:36: still cramped and cut. The view is rebuilt from LOAN_COLS: each loanee shows his
+    wage, value and match sharpness (from FM's own Contract and Fitness loan views) beside the loan facts, every column
+    at a width its contents fit."""
     views = {}
     for n in (LOAN_VIEW, 'PlayerLoansContractTable', 'PlayerLoansFitnessTable'):
         o = ctx.objs.get(n)
         if not o: print('SKIP: loans view not found', n); return None
         views[n] = (o, o.read_typetree())
-    cols = views[LOAN_VIEW][1]['m_tableView']['m_tableConfig']
-    have = [c['m_columnID'] for c in cols]
+    have = [c['m_columnID'] for c in views[LOAN_VIEW][1]['m_tableView']['m_tableConfig']]
     if 'loan-report' not in have or 'club' not in have:
         print('SKIP: loans view is not the column set this was written for'); return None
-    n = 0
-    for cid, frm, w, mn, before in LOAN_EXTRA:
-        if cid in [c['m_columnID'] for c in cols]: continue
+    cols = []
+    for cid, frm, w, mn in LOAN_COLS:
         src = [c for c in views[frm][1]['m_tableView']['m_tableConfig'] if c['m_columnID'] == cid]
-        if not src: print('SKIP: loans column not found', cid, frm); continue
+        if cid == 'portrait-name':        # FM's widest breakpoint copy only (the 230px one is for small screens)
+            src = sorted(src, key=lambda c: -c['m_columnMetadata']['m_widthOverride'])[:1]
+        if not src: print('SKIP: loans column not found', cid, frm); return None
         c = copy.deepcopy(src[0]); m = c['m_columnMetadata']
-        m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn); m['m_applicableBreakpoints'] = -1
-        at = next((i for i, x in enumerate(cols) if x['m_columnID'] == before), len(cols))
-        cols.insert(at, c); n += 1
-    for c in cols:
-        m = c['m_columnMetadata']
-        if c['m_columnID'] == 'portrait-name' and m['m_widthOverride'] >= 400:
-            m['m_widthOverride'] = 260.0; m['m_minWidthOverride'] = 240.0; n += 1
-        if c['m_columnID'] == 'club': m['m_widthOverride'] = 200.0; n += 1
+        if w is not None:
+            m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn); m['m_applicableBreakpoints'] = -1
+        cols.append(c)
+    views[LOAN_VIEW][1]['m_tableView']['m_tableConfig'] = cols
     views[LOAN_VIEW][0].save_typetree(views[LOAN_VIEW][1])
-    return f'{n} changes'
+    return f'{len(cols)} columns, ~{sum(w or 0 for _, _, w, _ in LOAN_COLS)} px'
+
+
+LOAN_SUGGEST_PLAN = {'Suggestions': (0, 0, 12, 9, 100), 'PortalPlayerReport': (12, 0, 4, 3, 6),
+                     'PlayerTrainingOverview': (16, 0, 4, 3, 6), 'Playing Time': (12, 3, 4, 3, 6),
+                     'FItness': (16, 3, 4, 3, 6), 'PlayerContractNegotiationTile': (12, 6, 8, 3, 12)}
+
+
+@patch(TILE_LAYOUTS, 'Loans > Suggestions: list beside the selected player tiles')
+def loans_suggestions_layout(ctx):
+    """FM puts the suggestions list (usually two or three players) across the whole screen and the selected player's
+    report, training, playing time, fitness and contract tiles in a thin strip under it: a mostly empty page (22:36).
+    The list takes the left 12 columns (and spare width), the five tiles a 2-column stack on the right, each 3 rows."""
+    o = ctx.objs.get('SquadLoansCardSuggestionsComposition-Large')
+    if not o: print('SKIP: SquadLoansCardSuggestionsComposition-Large not found'); return None
+    tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
+    if sorted(by) != sorted(LOAN_SUGGEST_PLAN):
+        print('SKIP: loan suggestions layout is not the one this was written for', sorted(by)); return None
+    for k, (x, y, w, h, mx) in LOAN_SUGGEST_PLAN.items():
+        g = by[k]; g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': mx, 'y': h}
+    o.save_typetree(tt)
+    return 'list 12 wide, five tiles stacked right'
 
 
 @patch(GAMEWORLD, 'Loans: boxed table and a boxed loan report panel beside it')
