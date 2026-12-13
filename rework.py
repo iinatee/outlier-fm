@@ -624,6 +624,10 @@ def formation_analysis(ctx):
         n += _tag(t, half, 'olr-fa-half') + _tag(t, kids[0], 'olr-fa-preview') + _tag(t, table[0], 'olr-fa-tablewrap')
         n += _tag(t, t.refs[pitch]['data']['m_Parent']['rid'], 'olr-fa-pitchrow') + _tag(t, pitch, 'olr-fa-pitch')
         n += _tag(t, t.children(table[0])[0], 'olr-fa-table')
+        # Outlier's formation comparison chart (plugin) goes above the table: #OlrFaIpChart / #OlrFaOopChart
+        slot, _ = t.add_ve(table[0], ['olr-fa-chart'], 'OlrFaIpChart' if half_name.startswith('IP') else 'OlrFaOopChart',
+                           972000 if half_name.startswith('IP') else 972100)
+        t.refs[table[0]]['data']['m_Children'].insert(0, {'rid': slot}); n += 1
     want = {'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
             'ip-data-text': 'olr-fa-figure', 'oop-data-text': 'olr-fa-figure', 'ip-clearcut-text': 'olr-fa-label',
             'oop-clearcut-text': 'olr-fa-label', 'ip-chance-text': 'olr-fa-fact', 'ip-formationused-text': 'olr-fa-fact',

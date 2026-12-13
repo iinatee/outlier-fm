@@ -580,6 +580,14 @@
     min-height: 0;
 }
 
+/* slot for the plugin's formation comparison chart (per-90 for/against by formation, band colours, hover values);
+   empty until the plugin fills it */
+.olr-fa-chart.olr-fa-chart.olr-fa-chart {
+    flex-shrink: 0;
+    min-height: 0;
+    margin-bottom: 8px;
+}
+
 /* ---------------------------------------------------------------- Squad > Loans (Nathan 22:25: "Overhaul the loan
    management screen"): the list and the selected loanee's report as boxed panels side by side */
 .olr-loan-list.olr-loan-list.olr-loan-list {
