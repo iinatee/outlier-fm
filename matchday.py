@@ -431,11 +431,28 @@ def live_table_rows(ctx):
 # ---------------------------------------------------------------- live league tables: the columns a football table has
 
 LT_COLS = {   # row template -> [(binding path, label)], inserted before the points cell
-    'LiveTableRow': (None, None, [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
-                                  ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')]),
-    'MatchLeagueTableRow': (None, None, [('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
-                                         ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')]),
+    'LiveTableRow': [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
+                     ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')],
+    'MatchLeagueTableRow': [('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
+                            ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')],
 }
+# FM's own figure cells that carry a word in every row ("8 Pld", "20 Pts"): bound straight to the number instead, so the
+# header row names them once. (format bytes, path, class)
+LT_PLAIN = [(b'[%number#1] Pts', 'row.LeaguePoints', 'olr-lt-pts'), (b'[%number#1] Pld', 'row.LeagueGamesPlayed', 'olr-lt-num')]
+
+
+def _fn_bytes(t, r):
+    s = t.sd(r)
+    return bytes((((s['data'].get('TextBinding') or {}).get('m_visualFunction') or {}).get('m_inputs') or {})
+                 .get('m_variable', {}).get('m_argumentBytes', [])) if s else b''
+
+
+def _bind_direct(d, path, label):
+    d['TextBinding']['m_kind'] = 1      # 1 = bound straight to a path (as FM's row.TablePosition); 0 bound nothing: blank cells, 13 Dec 16:45
+    d['TextBinding']['m_direct'] = {'Path': {'m_path': path}, 'Nullable': 0}
+    d['TextBinding']['m_visualFunction']['m_target']['m_guid'] = ''
+    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = []
+    d['DebugDisplay'] = label
 
 
 @patch(GLOBAL, 'Match day > Live league tables: won, drawn, lost and goal difference columns')
@@ -443,32 +460,74 @@ def live_table_columns(ctx):
     """Nathan 13 Dec 16:15: "Live table needs columns adding if it is going to be that big". FM's live tables (half/full
     time: LiveTableRow; in match: MatchLeagueTableRow) show only the club and points (and games played in match). Each row
     gets cells for played (where missing), won, drawn, lost and goal difference: copies of the row's points cell, bound
-    straight to FM's own row values (the paths FM's full league tables use: row.LeagueGamesWon etc.), tagged .olr-lt-num
-    (fixed width, right-aligned in matchday.uss; hidden in the narrow stats drop-down)."""
+    straight to FM's own row values (the paths FM's full league tables use: row.LeagueGamesWon etc.), tagged .olr-lt-num.
+    Nathan 18:43 ("column names and alignment ... and the league table"): the points and played cells lose their per-row
+    word ("20 Pts", "8 Pld") and every figure cell gets a fixed width with its figure right-aligned (.olr-lt-num /
+    .olr-lt-pts, text .olr-lt-fig), under the header row added by live_table_headers."""
     done = []
-    for name, (_, _, cols) in LT_COLS.items():
+    for name, cols in LT_COLS.items():
         t = ctx.tree(name)
         if not t: print(f'SKIP: {name} not found'); continue
-        # the points cell: the element holding the text bound to "[%number#1] Pts"
-        pts = [rid for rid, r in t.refs.items() if t.sd(r) and b'[%number#1] Pts' in bytes(
-            (((t.sd(r)['data'].get('TextBinding') or {}).get('m_visualFunction') or {}).get('m_inputs') or {})
-            .get('m_variable', {}).get('m_argumentBytes', []))]
+        if t.with_class('olr-lt-num'): continue
+        pts = [rid for rid, r in t.refs.items() if b'[%number#1] Pts' in _fn_bytes(t, r)]
         if len(pts) != 1: print(f'SKIP: {name}: points cell not found'); continue
         cell = t.refs[pts[0]]['data']['m_Parent']['rid']; row = t.refs[cell]['data']['m_Parent']['rid']
-        if t.with_class('olr-lt-num'): continue
         kids = t.refs[row]['data']['m_Children']; at = next(i for i, k in enumerate(kids) if k['rid'] == cell)
         for i, (path, label) in enumerate(cols):
             classes = list(t.refs[cell]['data'].get('m_Classes') or []) + ['olr-lt-num']
             new = t.clone(t, cell, row, 1730000000 + 10 * i, classes=classes)
-            txt = t.children(new)[0]; d = t.sd(t.refs[txt])['data']
-            d['TextBinding']['m_kind'] = 1      # 1 = bound straight to a path (as FM's row.TablePosition); 0 bound nothing: blank cells, 13 Dec 16:45
-            d['TextBinding']['m_direct'] = {'Path': {'m_path': path}, 'Nullable': 0}
-            d['TextBinding']['m_visualFunction']['m_target']['m_guid'] = ''
-            d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = []
-            d['DebugDisplay'] = label
+            txt = t.children(new)[0]
+            _bind_direct(t.sd(t.refs[txt])['data'], path, label); t.add_class(txt, 'olr-lt-fig')
+            tc = t.refs[txt]['data']['m_Classes']   # only points stay bold (the copies came from the bold points text)
+            tc[:] = ['body-sm' if c == 'body-sm-strong' else c for c in tc]
             kids.insert(at + i, {'rid': new})
-        t.save(); done.append(f'{name} +{len(cols)}')
+        plain = 0
+        for fmt, path, cls in LT_PLAIN:
+            hit = [rid for rid, r in t.refs.items() if fmt in _fn_bytes(t, r)]
+            if len(hit) != 1: continue
+            _bind_direct(t.sd(t.refs[hit[0]])['data'], path, path.split('.')[-1])
+            t.add_class(hit[0], 'olr-lt-fig'); t.add_class(t.refs[hit[0]]['data']['m_Parent']['rid'], cls); plain += 1
+        t.save(); done.append(f'{name} +{len(cols)}, {plain} plain')
     return ', '.join(done) if done else None
+
+
+LT_HEADS = {   # list tile -> (name of the list's parent, header labels)
+    'LiveTable_4x6': ('ContentBlock', ['P', 'W', 'D', 'L', 'GD']),
+    'MatchLiveLeagueTableTile_4x2': ('frame', ['P', 'W', 'D', 'L', 'GD']),
+}
+
+
+@patch(GLOBAL, 'Match day > Live league tables: a header row naming the columns')
+def live_table_headers(ctx):
+    """Nathan 18:43: the live table's figures had no column names. A header row goes above the list in the half/full-time
+    tile (LiveTable_4x6, also the drop-down's table page, where matchday.uss hides it with the extra columns) and the in-match
+    tile: a spacer over the position and club, then P W D L GD Pts as static labels (copies of a plain Label from
+    xGStoryTile_4x4) sized like the cells (.olr-lt-num / .olr-lt-pts) and right-aligned like their figures."""
+    src = ctx.tree('xGStoryTile_4x4')
+    lab = src.named('Delimiter') if src else []
+    if len(lab) != 1: print('SKIP: no Label to copy (xGStoryTile_4x4 #Delimiter)'); return None
+    done = []
+    for name, (parent_name, heads) in LT_HEADS.items():
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: {name} not found'); continue
+        if t.with_class('olr-lt-head'): continue
+        lists = [rid for rid, r in t.refs.items() if t.sd(r) and t.sd(r)['type']['class'].startswith('StreamedObjectList')]
+        lists = [rid for rid in lists if t.sd(t.refs[t.refs[rid]['data']['m_Parent']['rid']])
+                 and t.sd(t.refs[t.refs[rid]['data']['m_Parent']['rid']])['data'].get('name') == parent_name]
+        if len(lists) != 1: print(f'SKIP: {name}: table list not found', len(lists)); continue
+        parent = t.refs[lists[0]]['data']['m_Parent']['rid']
+        head, _ = t.add_ve(parent, ['row-direction-normal', 'flex-no-shrink-class', 'olr-lt-head'], 'OlrTableHeader', 1731000000)
+        hk = t.refs[head]['data']['m_Children']
+        spacer, _ = t.add_ve(head, ['flex-grow-class'], '', 1731000010); hk.append({'rid': spacer})
+        for i, h in enumerate(heads + ['Pts']):
+            cls = ['olr-lt-hlabel', 'olr-lt-pts' if h == 'Pts' else 'olr-lt-num']
+            el = t.clone(src, lab[0], head, 1731000020 + 10 * i, classes=cls)
+            d = t.sd(t.refs[el])['data']; d['text'] = h; d['name'] = ''
+            hk.append({'rid': el})
+        kids = t.refs[parent]['data']['m_Children']
+        at = next(i for i, k in enumerate(kids) if k['rid'] == lists[0]); kids.insert(at, {'rid': head})
+        t.save(); done.append(f'{name}: ' + ' '.join(heads + ['Pts']))
+    return '; '.join(done) if done else None
 
 
 # ---------------------------------------------------------------- formation tiles: the Key Statistics table
