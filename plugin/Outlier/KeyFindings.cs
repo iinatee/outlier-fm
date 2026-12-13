@@ -468,17 +468,25 @@ internal static class KeyFindings
         if (m.Defending != null) teamStats.AddRange(m.Defending.Stats);
 
         var left = Panel(row1, "TEAM PROFILE", "Attacking and defending", null);
-        left.style.flexGrow = 1.5f;
+        left.style.flexGrow = 1.6f;
         left.style.marginRight = 16;
         if (teamStats.Count >= 3)
         {
-            var canvas = Canvas(left, 860, 334);
-            canvas.style.alignSelf = Align.Center;
-            PizzaWithLabels(canvas, teamStats, new Vector2(430, 167), 110, 160, 14, 11, 10);
-            if (split > 0 && split < teamStats.Count)
+            // Pizza with one short name per slice; the figures sit in the tables beside it.
+            var inner = Row(left);
+            inner.style.flexGrow = 1;
+            inner.style.alignItems = Align.Center;
+            var canvas = Canvas(inner, 440, 330);
+            PizzaWithLabels(canvas, teamStats, new Vector2(220, 165), 112, 120, 0, 11.5f, 0);
+            var tables = Row(inner);
+            tables.style.flexGrow = 1;
+            tables.style.marginLeft = 12;
+            tables.style.alignSelf = Align.Center;
+            if (split > 0) StatTable(tables, "ATTACKING", teamStats.GetRange(0, split));
+            if (split < teamStats.Count)
             {
-                var d = Lbl(canvas, "\u2190  DEFENDING", 12, Muted); Abs(d, 40, 8); d.style.letterSpacing = 1.2f;
-                var at = Lbl(canvas, "ATTACKING  \u2192", 12, Muted); Abs(at, 726, 8); at.style.letterSpacing = 1.2f;
+                var t2 = StatTable(tables, "DEFENDING", teamStats.GetRange(split, teamStats.Count - split));
+                if (split > 0) t2.style.marginLeft = 14;
             }
         }
 
@@ -531,6 +539,46 @@ internal static class KeyFindings
             var l = Lbl(box, text, 13, Soft);
             l.style.whiteSpace = WhiteSpace.Normal;
         }
+    }
+
+    // Soft-bordered table: measure, value, league average, and a blue/orange dot.
+    private static VisualElement StatTable(VisualElement parent, string title, List<Stat> stats)
+    {
+        var t = new VisualElement();
+        t.style.flexGrow = 1;
+        t.style.flexBasis = 0;
+        Border(t, 1, Hex(0x2B3644));
+        Radius(t, 6);
+        t.style.overflow = Overflow.Hidden;
+        t.style.backgroundColor = Hex(0x141B24);
+        parent.Add(t);
+        var head = Row(t);
+        head.style.height = 26;
+        head.style.alignItems = Align.Center;
+        head.style.backgroundColor = Hex(0x1A222D);
+        head.style.paddingLeft = 10; head.style.paddingRight = 10;
+        var h1 = Lbl(head, title, 11, Muted); h1.style.flexGrow = 1; h1.style.letterSpacing = 1f;
+        var h2 = Lbl(head, "VALUE", 11, Muted); h2.style.width = 60; h2.style.unityTextAlign = TextAnchor.MiddleRight;
+        var h3 = Lbl(head, "AVG", 11, Muted); h3.style.width = 60; h3.style.unityTextAlign = TextAnchor.MiddleRight;
+        var h4 = new VisualElement(); h4.style.width = 24; head.Add(h4);
+        foreach (var s in stats)
+        {
+            var r = Row(t);
+            r.style.height = 32;
+            r.style.alignItems = Align.Center;
+            r.style.borderTopWidth = 1;
+            r.style.borderTopColor = Hex(0x222C38);
+            r.style.paddingLeft = 10; r.style.paddingRight = 10;
+            var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1;
+            var v = Lbl(r, Num(s.Subj), 13.5f, Text, true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
+            var a = Lbl(r, Num(s.Comp), 13, Muted); a.style.width = 60; a.style.unityTextAlign = TextAnchor.MiddleRight;
+            var dc = new VisualElement(); dc.style.width = 24; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
+            var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
+            float d = s.T - s.TC;
+            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Muted : d > 0 ? Blue : Orange;
+            dc.Add(dot);
+        }
+        return t;
     }
 
     private static void Bars(VisualElement body, List<Stat> stats)
@@ -657,11 +705,12 @@ internal static class KeyFindings
         {
             var s = stats[i];
             float mid = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad, cs = Mathf.Cos(mid), sn = Mathf.Sin(mid);
-            float ax = c.x + (R + 12) * cs, ay = c.y + (R + 12) * sn;
+            float ax = c.x + (R + 10) * cs, ay = c.y + (R + 10) * sn;
             var block = new VisualElement();
             block.style.position = Position.Absolute;
             block.style.width = labelW;
-            float h = vSize * 1.25f + nSize * 1.3f + aSize * 1.3f;
+            bool namesOnly = vSize <= 0;
+            float h = namesOnly ? nSize * 1.35f : vSize * 1.25f + nSize * 1.3f + aSize * 1.3f;
             Align al; TextAnchor ta; float left;
             if (cs > 0.1f) { al = Align.FlexStart; ta = TextAnchor.UpperLeft; left = ax; }
             else if (cs < -0.1f) { al = Align.FlexEnd; ta = TextAnchor.UpperRight; left = ax - labelW; }
@@ -671,6 +720,7 @@ internal static class KeyFindings
             block.style.top = top;
             block.style.alignItems = al;
             canvas.Add(block);
+            if (namesOnly) { Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta; continue; }
             Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
             Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta;
             Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
