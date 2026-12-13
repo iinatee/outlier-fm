@@ -15,7 +15,7 @@ Every value shown is FM's own, bound by FM: the patches only place FM's tiles (w
 """
 import copy
 
-from engine import patch, Tree, TILE_LAYOUTS
+from engine import patch, Tree, TILE_LAYOUTS, GLOBAL
 
 MATCH = 'ui-visualtreeassets_assets_matchvisualtreeassetpreload.bundle'   # in-match screens, team talk, team news
 
@@ -146,3 +146,19 @@ def team_talk_width(ctx):
     g[0]['m_location']['width'] = COLS - 8; g[0]['m_maxSize']['x'] = 100
     o.save_typetree(tt)
     return f'table {COLS - 8} columns'
+
+
+# ---------------------------------------------------------------- half/full time: the score header
+
+@patch(GLOBAL, 'Match day > Half/full time: score header layers tagged')
+def match_result_layers(ctx):
+    """The score header (MatchResult) draws the competition's picture (FixtureBackground) and a gradient behind the score.
+    Both layers get class olr-mr-layer so matchday.uss can hide them and draw a slate band instead."""
+    t = ctx.tree('MatchResult')
+    bg = t.named('Background') if t else []
+    if len(bg) != 1: print('SKIP: MatchResult #Background not found once'); return None
+    kids = t.children(bg[0])
+    if len(kids) != 2: print('SKIP: MatchResult #Background does not hold the two layers this was written for'); return None
+    n = sum(t.add_class(k, 'olr-mr-layer') for k in kids)
+    if n: t.save()
+    return f'{n} layers tagged' if n else None

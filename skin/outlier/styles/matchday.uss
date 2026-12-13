@@ -20,7 +20,7 @@
     border-radius: 4px;
 }
 
-#BindingExpect_MatchResult #Background > * {
+#BindingExpect_MatchResult .olr-mr-layer {
     display: none;
 }
 

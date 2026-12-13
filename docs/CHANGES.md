@@ -86,5 +86,5 @@ screens didn't.
 |---|---|
 | Team News (`ui-tileslayouts`, `ui-visualtreeassets_assets_matchvisualtreeassetpreload`) | 38 columns instead of the middle 20: opposition changes 8, team sheet 10, FM's match preview (prediction, form, referee) and previous meetings (head-to-head) 8, the live table 6, staff advice 6. The three added tiles are FM's own, handed this match by the Team News grid |
 | Team Talk (`ui-tileslayouts`) | The player table 30 columns (ctrl27-ultrawide had 12), so the card spans the screen |
-| Half-time, full-time and past-match reports (`matchday.uss`) | A solid deep-slate frame instead of the live stadium showing through, and the score header a raised slate band with an outline instead of the competition picture and gradient |
+| Half-time, full-time and past-match reports (`matchday.uss`, `ui-visualtreeassets_assets_global`: score header layers tagged olr-mr-layer) | A solid deep-slate frame instead of the live stadium showing through, and the score header a raised slate band with an outline instead of the competition picture and gradient |
 | Team News team sheet (`matchday.uss`) | FM's white broadcast card becomes a slate panel with light text and accent shirt numbers, the width of its tile; the kit-coloured bars between the line-ups stay |
