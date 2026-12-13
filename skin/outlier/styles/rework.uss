@@ -528,3 +528,37 @@
     border-color: var(--olr-border);
     border-radius: 4px;
 }
+
+/* ---------------------------------------------------------------- Squad > Loans (Nathan 22:25: "Overhaul the loan
+   management screen"): the list and the selected loanee's report as boxed panels side by side */
+.olr-loan-list.olr-loan-list.olr-loan-list {
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-loan-side.olr-loan-side.olr-loan-side {
+    width: 420px;
+    min-width: 420px;
+    margin-left: 12px;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-loan-report.olr-loan-report.olr-loan-report {
+    flex-grow: 1;
+}
+
+.olr-loan-sec.olr-loan-sec.olr-loan-sec {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-line);
+    border-radius: 4px;
+    background-color: rgba(227, 232, 238, 0.03);
+}
