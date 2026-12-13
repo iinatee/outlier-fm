@@ -23,6 +23,8 @@ internal static class Probe
         KeyFindings.AskTeam();
         KeyFindings.Tick(t);
         PerfTable.Tick();
+        League.Tick(t);
+        Hover.Tick(t);
     }
 
     public static void Safe(string what, Action a)

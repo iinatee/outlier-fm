@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.4.6";
+    public const string Version = "0.5.0";
 
     internal static ManualLogSource L;
 
@@ -26,6 +26,8 @@ public class Plugin : BasePlugin
         var h = new Harmony(Guid);
         try { Charts.Install(h); }
         catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
+        try { Hover.Install(h); }
+        catch (Exception e) { Out.Line("hover: could not install: " + e); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();
