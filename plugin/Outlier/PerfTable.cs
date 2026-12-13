@@ -122,6 +122,7 @@ internal static class PerfTable
 
     public static void Tick()
     {
+        PlacePizzas();
         if (Pending.Count == 0) return;
         var list = new List<FMSpiderChart>(Pending.Values);
         Pending.Clear();
@@ -168,6 +169,138 @@ internal static class PerfTable
             c.Add(dot);
         }
         if (_notes++ < 6) Out.Line($"perftable: profile Performance Data shown as a table, {stats.Count} rows, chart {ch.contentRect}");
+        AttachPizza(ch, stats);
+    }
+
+    // ---- Overview pizza (Nathan 13 Dec 05:24: "I want a pie/pizza on the player overview") ----------
+    // Drawn in the tile's empty space under FM's verdict text, beside the table. Same figures as the
+    // table: each slice runs from the lowest to the highest in FM's comparison range, white arc = average.
+    private const string PizzaName = "olr-perf-pizza";
+
+    private sealed class Pz
+    {
+        public FMSpiderChart Ch;
+        public VisualElement Tile, Box, Text;
+        public List<KeyFindings.Stat> Stats;
+        public Rect Last;
+        public readonly List<object> Keep = new();
+    }
+
+    private static readonly Dictionary<IntPtr, Pz> Pizzas = new();
+    private static float _placeAt;
+
+    private static void AttachPizza(FMSpiderChart ch, List<KeyFindings.Stat> stats)
+    {
+        if (stats.Count < 3) return;
+        VisualElement tile = null;
+        var a = ch.hierarchy.parent;
+        for (int i = 0; i < 16 && a != null; i++, a = a.hierarchy.parent)
+            if (a.name == "layout-tile-base-container") { tile = a; break; }
+        if (tile == null)
+        {
+            if (_notes++ < 12)
+            {
+                var sb = new System.Text.StringBuilder("perftable: no tile above the chart; ancestors:");
+                a = ch.hierarchy.parent;
+                for (int i = 0; i < 10 && a != null; i++, a = a.hierarchy.parent) sb.Append(" #").Append(a.name).Append('(').Append(a.GetType().Name).Append(')');
+                Out.Line(sb.ToString());
+            }
+            return;
+        }
+        if (!Pizzas.TryGetValue(ch.Pointer, out var pz)) { pz = new Pz { Ch = ch }; Pizzas[ch.Pointer] = pz; }
+        pz.Tile = tile;
+        pz.Stats = stats;
+        pz.Last = default;
+        pz.Text = null;
+        if (pz.Box == null || pz.Box.hierarchy.parent == null || pz.Box.hierarchy.parent.Pointer != tile.Pointer)
+        {
+            pz.Box?.RemoveFromHierarchy();
+            pz.Box = new VisualElement { name = PizzaName };
+            pz.Box.style.position = Position.Absolute;
+            pz.Box.style.display = DisplayStyle.None;
+            pz.Box.pickingMode = PickingMode.Ignore;
+            tile.hierarchy.Add(pz.Box);
+        }
+        _placeAt = 0;
+    }
+
+    // FM's verdict text in the same tile, to the right of the chart.
+    private static VisualElement FindText(VisualElement tile, Rect chart)
+    {
+        VisualElement best = null;
+        var stack = new Stack<(VisualElement, int)>();
+        stack.Push((tile, 0));
+        while (stack.Count > 0)
+        {
+            var (e, d) = stack.Pop();
+            if (e == null || d > 30 || e.name == PizzaName || e.name == TableName) continue;
+            if (e.resolvedStyle.display == DisplayStyle.None) continue;
+            if (e.name == "text")
+            {
+                var t = e.TryCast<TextElement>();
+                var wb = e.worldBound;
+                if (t != null && !string.IsNullOrEmpty(t.text) && wb.xMin >= chart.xMax - 2 && wb.width > 100) best = e;
+            }
+            for (int i = 0; i < e.hierarchy.childCount; i++) stack.Push((e.hierarchy[i], d + 1));
+        }
+        return best;
+    }
+
+    private static void PlacePizzas()
+    {
+        if (Pizzas.Count == 0) return;
+        float now = Time.unscaledTime;
+        if (now < _placeAt) return;
+        _placeAt = now + 0.25f;
+        List<IntPtr> dead = null;
+        foreach (var kv in Pizzas)
+        {
+            var pz = kv.Value;
+            try
+            {
+                if (pz.Ch == null || pz.Ch.panel == null || pz.Tile == null || pz.Tile.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                Place(pz);
+            }
+            catch (Exception e) { if (_notes++ < 12) Out.Line("perftable: pizza: " + e.Message); (dead ??= new()).Add(kv.Key); }
+        }
+        if (dead != null) foreach (var k in dead) { if (Pizzas.TryGetValue(k, out var pz)) { try { pz.Box?.RemoveFromHierarchy(); } catch { } } Pizzas.Remove(k); }
+    }
+
+    private static void Place(Pz pz)
+    {
+        var chart = pz.Ch.worldBound;
+        var tile = pz.Tile.worldBound;
+        if (float.IsNaN(chart.width) || chart.width < 50 || float.IsNaN(tile.width)) return;
+        if (pz.Text == null || pz.Text.panel == null) pz.Text = FindText(pz.Tile, chart);
+        float x0, y0, w;
+        if (pz.Text != null)
+        {
+            var tb = pz.Text.worldBound;
+            x0 = tb.xMin; y0 = tb.yMax + 10; w = Mathf.Min(tb.width, tile.xMax - 16 - tb.xMin);
+        }
+        else
+        {
+            x0 = chart.xMax + 24; y0 = chart.yMin + chart.height * 0.38f; w = tile.xMax - 20 - x0;
+        }
+        float h = chart.yMax - y0;
+        var r = new Rect(x0 - tile.xMin, y0 - tile.yMin, w, h);
+        if (Mathf.Abs(r.x - pz.Last.x) < 1 && Mathf.Abs(r.y - pz.Last.y) < 1 && Mathf.Abs(r.width - pz.Last.width) < 1 && Mathf.Abs(r.height - pz.Last.height) < 1) return;
+        pz.Last = r;
+        var box = pz.Box;
+        const float labelW = 118f;
+        float R = Mathf.Min(h / 2f - 24f, (w - 2f * labelW - 24f) / 2f);
+        if (R < 42f)
+        {
+            box.style.display = DisplayStyle.None;
+            if (_notes++ < 12) Out.Line($"perftable: no room for the Overview pizza ({w:0} x {h:0} under the verdict)");
+            return;
+        }
+        box.style.left = r.x; box.style.top = r.y; box.style.width = r.width; box.style.height = r.height;
+        box.style.display = DisplayStyle.Flex;
+        box.Clear();
+        pz.Keep.Clear();
+        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 11f, 0, pz.Keep);
+        if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 
     private static VisualElement Row(VisualElement table, bool header)

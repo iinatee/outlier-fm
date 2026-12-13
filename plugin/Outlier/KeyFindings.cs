@@ -687,7 +687,7 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    private static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize)
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null)
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -715,7 +715,7 @@ internal static class KeyFindings
             p.BeginPath();
             p.Arc(c, r0 + 1, Angle.Degrees(0), Angle.Degrees(360));
             p.Fill();
-        });
+        }, keep);
 
         for (int i = 0; i < n; i++)
         {
@@ -870,7 +870,7 @@ internal static class KeyFindings
     }
 
     // Painter2D drawing on an element; the delegate is kept alive with the screen.
-    private static void Paint(VisualElement e, Action<Painter2D, Rect> draw)
+    internal static void Paint(VisualElement e, Action<Painter2D, Rect> draw, List<object> keep = null)
     {
         Action<MeshGenerationContext> a = ctx =>
         {
@@ -878,8 +878,9 @@ internal static class KeyFindings
             catch (Exception ex) { Note("keyfindings: draw failed: " + ex.Message); }
         };
         var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(a);
-        Keep.Add(a);
-        Keep.Add(d);
+        keep ??= Keep;
+        keep.Add(a);
+        keep.Add(d);
         e.generateVisualContent = d;
         e.MarkDirtyRepaint();
     }
