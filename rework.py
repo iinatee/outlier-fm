@@ -387,9 +387,9 @@ def finances_layout(ctx):
 # ---------------------------------------------------------------- Club > Staff
 # Coaching / Recruitment / Medical Team tabs: FM shows the staff table 4 rows tall across the top (8 people visible) and
 # a row of three panels under it, with the comparison panel only 7 of 20 columns. Now the table runs the full height on
-# the left (about 25 people), and the comparison panel sits top right, 8 columns and free to grow: that is where the
-# plugin's league comparison charts go. The department's role list and the two small tiles sit under it.
-STAFF_TAB_PLAN = {'StaffContracts': (0, 0, 12, 10, 100), 'COMPARISON': (12, 0, 8, 5, 100), 'STAFF': (12, 5, 4, 5, 100),
+# the left (about 25 people), the comparison panel runs the full height beside it (FM's verdict at the top, the plugin's
+# league chart under it: coaching needs ~550 layout px), and the role list and two small tiles stack on the right.
+STAFF_TAB_PLAN = {'StaffContracts': (0, 0, 10, 10, 100), 'COMPARISON': (10, 0, 6, 10, 100), 'STAFF': (16, 0, 4, 5, 6),
                   'StaffSearch': (16, 5, 4, 2, 6), 'CoachAssignments': (16, 7, 4, 3, 6)}
 STAFF_TABS = {'CoachingTeamTabGridComposition-Large': ('ClubCoachingStaffComparison', 'ClubCoachingStaff'),
               'RecruitmentTeamTabGridComposition-Large': ('ClubRecruitmentStaffComparison', 'ClubRecruitmentStaff'),
