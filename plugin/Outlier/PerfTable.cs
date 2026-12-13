@@ -21,9 +21,87 @@ internal static class PerfTable
     private static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Line = Hex(0x222C38), Head = Hex(0x1A222D);
     private static readonly Color Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Even = Hex(0x8A95A5);
 
+    // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
+    private const string RadarCls = "olr-pf-radar";
+    private static readonly Dictionary<IntPtr, bool> Radar = new();
+
     public static bool Is(FMSpiderChart ch)
     {
-        try { return ch.ClassListContains(Cls); } catch { return false; }
+        try { return ch.ClassListContains(Cls) || IsRadar(ch); } catch { return false; }
+    }
+
+    private static bool IsRadar(FMSpiderChart ch)
+    {
+        if (Radar.TryGetValue(ch.Pointer, out var r)) return r;
+        r = false;
+        var e = ch.hierarchy.parent;
+        for (int i = 0; i < 6 && e != null; i++, e = e.hierarchy.parent)
+            if (e.ClassListContains(RadarCls)) { r = true; break; }
+        if (Radar.Count > 500) Radar.Clear();
+        Radar[ch.Pointer] = r;
+        return r;
+    }
+
+    private static Color Attr(float v)
+    {
+        int n = Mathf.RoundToInt(v);
+        return n >= 20 ? Hex(0xFFD60A) : n >= 16 ? Hex(0xF2D878) : n >= 14 ? Hex(0x4ED67E) : n >= 12 ? Hex(0x7AEECA)
+             : n >= 10 ? Hex(0x3CC4F5) : n >= 8 ? Hex(0x288CFF) : n >= 5 ? Hex(0x8478E0) : Hex(0x7A85A3);
+    }
+
+    private static void ApplyRadar(FMSpiderChart ch)
+    {
+        var dps = ch.m_dataSeriesList?.Count > 0 ? ch.m_dataSeriesList[0]?.DataPoints : null;
+        if (dps == null || dps.Count == 0) return;
+        var hc = new HashCode();
+        for (int i = 0; i < dps.Count; i++) hc.Add(dps[i].StatValue);
+        int sig = hc.ToHashCode();
+        var table = Host(ch, sig);
+        if (table == null) return;
+        table.style.flexDirection = FlexDirection.Row;
+        int per = (dps.Count + 1) / 2;
+        for (int c = 0; c < 2; c++)
+        {
+            var col = new VisualElement();
+            col.style.flexGrow = 1;
+            col.style.flexBasis = 0;
+            if (c == 1) { col.style.borderLeftWidth = 1; col.style.borderLeftColor = Line; }
+            col.pickingMode = PickingMode.Ignore;
+            table.Add(col);
+            for (int i = c * per; i < Mathf.Min(dps.Count, (c + 1) * per); i++)
+            {
+                var d = dps[i];
+                float v = d.StatValue;
+                var r = Row(col, false);
+                r.style.maxHeight = 50;
+                Cell(r, Fm.Text(d.LongLabel ?? d.Label ?? ""), 13.5f, Soft, 0, TextAnchor.MiddleLeft, false);
+                var val = Cell(r, Mathf.Abs(v - Mathf.Round(v)) < 0.05f ? Mathf.Round(v).ToString("0") : v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), 15, Attr(v), 56, TextAnchor.MiddleRight, false);
+                val.style.unityFontStyleAndWeight = FontStyle.Bold;
+            }
+        }
+        if (_notes++ < 6) Out.Line($"perftable: profile attribute radar shown as a 2 x {per} table, chart {ch.contentRect}");
+    }
+
+    // The overlay inside the chart, emptied for a rebuild; null when the data has not changed.
+    private static VisualElement Host(FMSpiderChart ch, int sig)
+    {
+        VisualElement table = null;
+        for (int i = 0; i < ch.hierarchy.childCount; i++)
+            if (ch.hierarchy[i]?.name == TableName) { table = ch.hierarchy[i]; break; }
+        if (table != null && Sigs.TryGetValue(ch.Pointer, out var old) && old == sig) return null;
+        if (Sigs.Count > 200) Sigs.Clear();
+        Sigs[ch.Pointer] = sig;
+        if (table == null)
+        {
+            table = new VisualElement { name = TableName };
+            table.style.position = Position.Absolute;
+            table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = 0;
+            table.pickingMode = PickingMode.Ignore;
+            ch.hierarchy.Add(table);
+        }
+        table.Clear();
+        HideLabels(ch);
+        return table;
     }
 
     public static void HideLabels(FMSpiderChart ch)
@@ -56,29 +134,15 @@ internal static class PerfTable
 
     private static void Apply(FMSpiderChart ch)
     {
+        if (IsRadar(ch)) { ApplyRadar(ch); return; }
         var stats = KeyFindings.Stats(ch);
         if (stats == null || stats.Count == 0) return;
         var hc = new HashCode();
         foreach (var s in stats) { hc.Add(s.Subj); hc.Add(s.Comp); }
         int sig = hc.ToHashCode();
 
-        VisualElement table = null;
-        for (int i = 0; i < ch.hierarchy.childCount; i++)
-            if (ch.hierarchy[i]?.name == TableName) { table = ch.hierarchy[i]; break; }
-        if (table != null && Sigs.TryGetValue(ch.Pointer, out var old) && old == sig) return;
-        if (Sigs.Count > 200) Sigs.Clear();
-        Sigs[ch.Pointer] = sig;
-
-        if (table == null)
-        {
-            table = new VisualElement { name = TableName };
-            table.style.position = Position.Absolute;
-            table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = 0;
-            table.pickingMode = PickingMode.Ignore;
-            ch.hierarchy.Add(table);
-        }
-        table.Clear();
-        HideLabels(ch);
+        var table = Host(ch, sig);
+        if (table == null) return;
 
         var head = Row(table, true);
         Cell(head, "MEASURE", 11, Muted, 0, TextAnchor.MiddleLeft, true);
