@@ -86,6 +86,11 @@ def _name(grid, name, path):
 
 # ---------------------------------------------------------------- pre-match: Team News
 
+# rows: FM's 10 left the panels vertically centred with about a fifth of the 3440x1440 screen empty above and below (seen
+# 13 Dec 13:55; grid rows are about 39 of 656 frame px, header ~40). 14 rows fill it; taller content scrolls (FM's own
+# scroll view), so a shorter screen loses nothing.
+ROWS = 14
+
 TEAM_NEWS_ADDED = ('MatchPreviewTileDescription', 'PreviousMeetingsTileDescription', 'LiveTableTileDescription')
 
 
@@ -107,12 +112,12 @@ def team_news_layout(ctx):
     sl = tt['m_optionalSlices']
     if any(isinstance(v, list) and v for k, v in sl.items() if k != 'm_instantiationOrder'):
         print('SKIP: Team News already has optional slices'); return None
-    _place(by['OppositionTeamChanges'], 0, 0, 5, 10)
-    _place(by['DisplayMatchSquad'], 5, 0, 10, 10); by['DisplayMatchSquad']['m_maxSize']['x'] = 12
-    _place(by['StaffAdvice'], 15, 0, 5, 10)
-    left = [_component(ctx, 'MatchPreviewTileDescription', 0, 0, 8, 5, cfg=(8, 4)),
-            _component(ctx, 'PreviousMeetingsTileDescription', 0, 5, 8, 5, cfg=(8, 4))]
-    right = [_component(ctx, 'LiveTableTileDescription', 0, 0, 8, 10, cfg=(4, 8))]
+    _place(by['OppositionTeamChanges'], 0, 0, 5, ROWS)
+    _place(by['DisplayMatchSquad'], 5, 0, 10, ROWS); by['DisplayMatchSquad']['m_maxSize']['x'] = 12
+    _place(by['StaffAdvice'], 15, 0, 5, ROWS)
+    left = [_component(ctx, 'MatchPreviewTileDescription', 0, 0, 8, ROWS // 2, cfg=(8, 4)),
+            _component(ctx, 'PreviousMeetingsTileDescription', 0, ROWS // 2, 8, ROWS // 2, cfg=(8, 4))]
+    right = [_component(ctx, 'LiveTableTileDescription', 0, 0, 8, ROWS, cfg=(4, 8))]
     if not all(left + right): return None
     for c in left + right: c['m_isOptional'] = 1
     # the same settings FM's in-match and report layouts use: tiles may grow sideways, slices fill spare width
