@@ -1210,13 +1210,56 @@ def _plain_backdrop(ctx, names):
     return ', '.join(done) if done else None
 
 
+# ---------------------------------------------------------------- report headers: slate, not a full club-colour band
+
+# Nathan 13 Dec 21:50: "Why are some screens completely dark and some screens yellow - pick one or the other". The yellow
+# band across the top of player, staff and team reports (and the club / nation site headers) is an SIGradient whose
+# colours FM binds to the club's title-bar colour (Roda: yellow) in code, so no stylesheet reaches it. Each becomes the
+# fixed gradient FM uses elsewhere (StaticSIGradientColours) in Outlier's raised slates; the club's colour stays as an
+# accent in the header stripe and crests.
+SLATE_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
+                 'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
+                 'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock')
+
+
+@patch(GAMEWORLD, 'Report and site headers: slate instead of a full club-colour band')
+def report_headers_slate(ctx):
+    import copy
+    src = ctx.objs.get('TacticalPlannerHeader')
+    tmpl = None
+    if src:
+        for r in src.read_typetree()['references']['RefIds']:
+            f = (r.get('data') or {}).get('BindGradientFunc')
+            if isinstance(f, dict) and f['m_target']['m_guid'] == STATIC_GRADIENT: tmpl = f; break
+    if tmpl is None: print('SKIP: report headers: static gradient template not found'); return None
+    b = bytearray(tmpl['m_inputs']['m_variable']['m_argumentBytes'])
+    at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
+    if len(at) != 2: print('SKIP: report headers: static gradient arguments changed'); return None
+    for i, colour in zip(at, (_rgba('#25303E'), _rgba('#1A222D'))): b[i:i + 16] = colour
+    done = []
+    for name in SLATE_HEADERS:
+        o = ctx.objs.get(name)
+        if not o: print(f'SKIP: report headers: {name} not found'); continue
+        tt = o.read_typetree(); n = 0
+        for r in tt['references']['RefIds']:
+            d = r.get('data') or {}
+            f = d.get('BindGradientFunc')
+            if not isinstance(f, dict) or f['m_target']['m_guid'] == STATIC_GRADIENT: continue
+            args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
+            if b'TitlebarBackgroundColour' not in args and b'SecondaryColor' not in args: continue
+            new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
+            d['BindGradientFunc'] = new; n += 1
+        if n: o.save_typetree(tt); done.append(f'{name} {n}')
+        else: print(f'SKIP: report headers: no club gradient in {name}')
+    return ', '.join(done) or None
+
+
 # ---------------------------------------------------------------- in-game backdrop (club colour as an accent)
 
 # Nathan 13 Dec 21:08: "some sort of background is needed or else it's lifeless ... a better solution than the yellow that
 # fits the professional theme"; 21:09: club colours not removed ENTIRELY, just not overwhelming. Every screen frame
 # (#Card-frame, an SIImage that draws FM's club picture) gets Outlier's backdrop as its FIRST child, absolutely placed
-# behind the screen's content: a slate wash that lets the club picture glow through faintly at the top and is opaque by
-# mid-screen (assets/olr-bd-wash.png), plus a fine data grid at full resolution in eight tiles (olr-grid-RC.png,
+# behind the screen's content: an opaque slate wash (assets/olr-bd-wash.png; 21:50 one look on every screen), plus a fine data grid at full resolution in eight tiles (olr-grid-RC.png,
 # tools_backdrop.py). screens.uss sizes it. 9 elements per screen frame.
 BACKDROP_FRAMES = {GAMEWORLD: ('ClubScreen', 'RecruitmentScreen', 'NationScreen', 'NationalPoolScreen', 'ContractNegotiationToolTemplate'),
                    GLOBAL: ('FigmaBaseToolTemplate', 'FigmaBaseToolTabbedTemplate', 'FigmaBaseToolMultiGridTemplate',

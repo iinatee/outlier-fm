@@ -27,10 +27,10 @@
     background-color: var(--olr-deep);
 }
 
-/* ---- In-game backdrop (Nathan 13 Dec 21:08/21:09: plain slate looked lifeless, the club's yellow pattern overwhelming;
-   keep the club colour as an accent). Each screen frame's first child (patch frame_backdrop_*): a slate wash whose alpha
-   lets FM's club picture glow through faintly along the top and is opaque by mid-screen, and a fine data grid in eight
-   full-resolution tiles. Both sit behind the screen's content (absolutely placed, so nothing moves). */
+/* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
+   screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
+   opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
+   so nothing moves). The club colour stays as an accent: header stripe, crests, highlights. */
 .olr-bd {
     position: absolute;
     left: 0;

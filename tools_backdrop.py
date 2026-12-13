@@ -61,13 +61,16 @@ for rr in range(ROWS):
 # ---- the in-game backdrop (Nathan 13 Dec 21:08: plain slate looks lifeless, the club's yellow pattern is too much;
 # 21:09: keep the club colour as an accent, not overwhelming). Drawn by every screen frame (#Card-frame) over FM's own
 # club picture: a slate wash whose alpha rises from 0.30 at the top to opaque by 60% height, so the club's colours glow
-# faintly along the top and fade out, and a fine data grid (every 4th line stronger) that fades towards the bottom.
+# faintly along the top and fade out (opaque since 21:50, see below), and a fine data grid (every 4th line stronger) that fades towards the bottom.
 gh, gw = 215, 512
 yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32); u, v = xx / gw, yy / gh
 lift = np.array([27, 36, 48], np.float32)
 g = np.exp(-(((u - 0.5) / 0.55) ** 2 + ((v + 0.05) / 0.75) ** 2))
 rgb = deep + (lift - deep) * g[..., None] + 0.5 + np.random.default_rng(2).uniform(-0.5, 0.5, (gh, gw, 1))
-alpha = np.clip(0.30 + v / 0.6 * 0.70, 0, 1)[..., None] * 255
+# 21:50 Nathan: "Why are some screens completely dark and some screens yellow - pick one or the other": the club picture
+# behind differs per screen (club pattern on club screens, dark on competition screens), so the see-through top made
+# screens inconsistent. The wash is now opaque everywhere; the club colour stays in the header stripe and crests.
+alpha = np.full(v.shape, 1.0, np.float32)[..., None] * 255
 Image.fromarray(np.clip(np.concatenate([rgb, alpha], 2), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(out, 'olr-bd-wash.png'))
 grid = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(grid)
 cell = 48
