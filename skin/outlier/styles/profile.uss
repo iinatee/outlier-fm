@@ -1,0 +1,52 @@
+/* Player profile header: the facts row the profile_header_facts patch puts in the gap between the name block and
+   Actions (Nathan, 13 Dec 2026: "?" circled on the empty space). The header sits on the club's colour, so the text is
+   white like FM's own header labels. */
+.olr-hdr-facts {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  align-self: stretch;
+  justify-content: center;
+  margin-left: 32px;
+  margin-right: 24px;
+  overflow: hidden;
+}
+
+.olr-hdr-desc {
+  margin-bottom: 8px;
+  font-size: 14px;
+  -unity-font-style: italic;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.olr-hdr-row {
+  flex-direction: row;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.olr-hdr-cell {
+  flex-shrink: 1;
+  min-width: 0;
+  margin-right: 32px;
+}
+
+.olr-hdr-label {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+}
+
+.olr-hdr-value {
+  margin: 0;
+  font-size: 14px;
+  -unity-font-style: bold;
+  color: rgb(255, 255, 255);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

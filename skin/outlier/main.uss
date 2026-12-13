@@ -10,4 +10,5 @@
 @import url("styles/ultrawide.uss");
 @import url("styles/datahub.uss");
 @import url("styles/datahub-look.uss");
+@import url("styles/profile.uss");
 @import url("styles/sweep.uss");

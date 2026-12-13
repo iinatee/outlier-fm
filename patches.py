@@ -638,6 +638,46 @@ def player_card_bindings(ctx):
     return ', '.join(done)
 
 
+HEADER_FACTS = [('Positions', 'person.PositionCombinedString'), ('Best Role', 'person.BestRole'),
+                ('Morale', 'person.MoraleString'), ('Influence', 'person.HierarchyInfluenceCategoryString')]
+
+
+@patch(GLOBAL, 'Player profile header: key facts in the empty middle')
+def profile_header_facts(ctx):
+    """The wide profile header (report-player-banner-max) leaves a gap between the name block and the Actions button.
+    It gets the player's media description and a row of facts (positions, best role, morale, dressing-room influence),
+    each a small label over its value, taking the free width. Values are FM's own text properties of the player; labels
+    use the format function FM's own dash placeholder in this header uses."""
+    from engine import arg, vs, STR_T, TL_T
+    def text_args(fmt): return b'\x02' + arg(STR_T, b'\x01' + vs(fmt.encode())) + arg(TL_T, b'\x00')   # as FM's own dash
+    t = ctx.tree('report-player-banner-max')
+    if not t: print('SKIP: report-player-banner-max not found'); return None
+    root, name_col, actions, dash = t.named('report-player-banner-max'), t.named('Frame'), t.named('FrameActions'), t.named('DashedString')
+    names = [rid for rid, r in t.refs.items() if t.sd(r) and (t.sd(r)['data'].get('TextBinding') or {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'person.Name']
+    if len(root) != 1 or len(dash) != 1 or len(names) != 1 or not actions or t.with_class('olr-hdr-facts'):
+        print('SKIP: profile header is not the layout this was written for'); return None
+    kids = t.children(root[0])
+    if len(kids) < 3: print('SKIP: profile header has', len(kids), 'parts'); return None
+    def label(parent, uid, text, cls):
+        rid = t.clone(t, dash[0], parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
+        d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(text_args(text))
+        d['DebugDisplay'] = text; d['name'] = ''; t.refs[parent]['data']['m_Children'].append({'rid': rid}); return rid
+    def value(parent, uid, path, cls):
+        rid = t.clone(t, names[0], parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
+        d['TextBinding']['m_direct']['Path']['m_path'] = path; d['DebugDisplay'] = path.split('.')[-1]; d['name'] = ''
+        t.refs[parent]['data']['m_Children'].append({'rid': rid}); return rid
+    box, _ = t.add_ve(root[0], ['olr-hdr-facts'], 'OlrHeaderFacts', 1730000001)
+    value(box, 1730000011, 'person.MediaDescription', 'olr-hdr-desc')
+    row, _ = t.add_ve(box, ['olr-hdr-row'], 'OlrHeaderFactRow', 1730000021); t.refs[box]['data']['m_Children'].append({'rid': row})
+    for i, (lab, path) in enumerate(HEADER_FACTS):
+        cell, _ = t.add_ve(row, ['olr-hdr-cell'], '', 1730000101 + i * 10); t.refs[row]['data']['m_Children'].append({'rid': cell})
+        label(cell, 1730000102 + i * 10, lab, 'olr-hdr-label')
+        value(cell, 1730000103 + i * 10, path, 'olr-hdr-value')
+    t.refs[root[0]]['data']['m_Children'].insert(1, {'rid': box})     # after the name block, before Actions
+    t.save()
+    return 'description + %d facts' % len(HEADER_FACTS)
+
+
 # ---------------------------------------------------------------- command line
 
 

@@ -577,18 +577,18 @@ def block():
     return ''.join(out)
 
 
-WEDGE_PX = 256          # image width (the full radius): about twice the largest pizza, so the downscale stays smooth
-WEDGE_GAP = 0.9         # share of each spoke's angle the wedge fills, leaving a thin gap between neighbours
+WEDGE_PX = 512          # image width (the full radius); drawn at 4x and scaled down for smooth edges
+WEDGE_GAP = 0.86        # share of each spoke's angle the wedge fills, leaving a thin gap between neighbours
 
 
 def wedges(folder):
     """white wedge images, apex at the left middle, as wide as the radius and as tall as the chord: one filled sector per
     spoke count (wedge-N.png) and one with only its outer arc (wedge-arc-N.png, the league-average mark)"""
-    from PIL import Image, ImageDraw, ImageFilter
+    from PIL import Image, ImageDraw
     import os
     os.makedirs(folder, exist_ok=True)
     for n in sorted({k[0] for k in KINDS.values()}):
-        half = math.pi / n; W = WEDGE_PX; H = round(2 * W * math.sin(half)); S = 8
+        half = math.pi / n; W = WEDGE_PX; H = round(2 * W * math.sin(half)); S = 4
         for arc in (False, True):
             im = Image.new('L', (W * S, H * S), 0); d = ImageDraw.Draw(im)
             box = (-W * S, H * S / 2 - W * S, W * S, H * S / 2 + W * S)
@@ -597,7 +597,7 @@ def wedges(folder):
                 d.arc(box, -a, a, fill=255, width=round(0.035 * W * S))
             else:
                 d.pieslice(box, -a, a, fill=255)
-            mask = im.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.7))   # a soft edge, no stair-steps
+            mask = im.resize((W, H), Image.LANCZOS)
             out = Image.new('RGBA', (W, H), (255, 255, 255, 0)); out.putalpha(mask)
             out.save(os.path.join(folder, ('wedge-arc-%d.png' if arc else 'wedge-%d.png') % n))
 
