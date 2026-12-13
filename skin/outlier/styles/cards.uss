@@ -48,6 +48,11 @@
     min-height: 96px;
 }
 
+.olr-tip .olr-fc-list--compact .olr-fc.olr-fc.olr-fc {
+    margin: 0 1px;
+    padding: 5px 0 5px 0;  /* the date needs the card's full 52px inside the border */
+}
+
 .olr-tip .olr-fc-list--compact .olr-fc-date.olr-fc-date {
     display: flex;
     align-self: stretch;
@@ -152,10 +157,11 @@
     border-width: 0;
 }
 
-/* The card's blocks (attributes, Coach Report, Positional Ability, Happiness) kept FM's block surface and 1px outline
+/* The card's blocks (attributes, Coach Report (.block-border-only on a sink surface), Positional Ability, Happiness) kept FM's block surface and 1px outline
    (.layout-block-base-container, and the attributes block's own frame class) while the tiles beside them were flat
    (seen 13 Dec), so they go flat too. */
 .olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container,
+.olr-tip .block-border-only.block-border-only.block-border-only,
 .olr-tip .frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
