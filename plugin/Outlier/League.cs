@@ -61,6 +61,21 @@ internal static class League
 
     private static Template T(string n, string s, int mask, params int[] w) => new() { Name = n, Short = s, Mask = mask, W = w };
 
+    // Measures lens (Nathan 13 Dec 17:12: "switch which positional data is listed", e.g. an attacker's
+    // defensive stats). null = each player's own position. Only the measures and weights change:
+    // percentiles stay against the player's own position peers. Set from chips on the comparison panel
+    // and the Key Findings squad table; the hover card follows it. Session only, not saved.
+    public static Template Lens;
+    public static int LensVersion;
+    public static Template View(Template own) => own == null ? null : Lens ?? own;
+    public static void SetLens(Template t)
+    {
+        if (Lens == t) return;
+        Lens = t;
+        LensVersion++;
+        Out.Line($"lens: measures {(t == null ? "own position" : t.Short)}");
+    }
+
     public static Template For(int bestSingleMask)
     {
         foreach (var t in Templates) if ((t.Mask & bestSingleMask) != 0) return t;
@@ -103,16 +118,18 @@ internal static class League
         return (int)Math.Round(100 * p);
     }
 
-    public static (int score, int counted)? Score(Template t, float[] values)
+    // Peers come from t (the player's own position); weights from w (default: the same template).
+    public static (int score, int counted)? Score(Template t, float[] values, Template w = null)
     {
+        w ??= t;
         double num = 0, den = 0;
         int n = 0;
         for (int i = 0; i < Measures.Length; i++)
         {
-            if (t.W[i] == 0) continue;
+            if (w.W[i] == 0) continue;
             var p = Pct(t, i, values[i]);
             if (p == null) continue;
-            num += t.W[i] * p.Value; den += t.W[i]; n++;
+            num += w.W[i] * p.Value; den += w.W[i]; n++;
         }
         return den > 0 ? ((int)Math.Round(num / den), n) : null;
     }

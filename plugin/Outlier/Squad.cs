@@ -139,29 +139,50 @@ internal static class Squad
             float pos = p.Values[nm];
             p.Template = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
             p.Pos = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
+        }
+        Players.Clear();
+        Players.AddRange(Reading.Where(p => !string.IsNullOrEmpty(p.Name)));
+        Reading.Clear();
+        Rescore();
+        Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); scored {Players.Count(p => p.Score != null)}; " +
+                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} ({p.RatingFrom}) apps {p.Apps}/{p.AppsText} ({p.AppsFrom})")));
+    }
+
+    // Score, stands out and weak spot under the current measures lens (League.Lens); peers stay the
+    // player's own position. Re-run when the lens changes (Relens, from Key Findings' tick).
+    private static int _lensSeen;
+    public static void Relens()
+    {
+        if (_lensSeen == League.LensVersion || Players.Count == 0) return;
+        Rescore();
+    }
+
+    private static void Rescore()
+    {
+        _lensSeen = League.LensVersion;
+        int nm = League.Measures.Length;
+        foreach (var p in Players)
+        {
+            p.Score = null; p.Top = new(); p.Low = new();
             if (p.Template == null) continue;
-            var sc = League.Score(p.Template, p.Values);
-            p.Score = sc?.score;
+            var w = League.View(p.Template);
+            p.Score = League.Score(p.Template, p.Values, w)?.score;
             var pcts = new List<(string, int, int)>();
             for (int i = 0; i < nm; i++)
             {
-                int w = p.Template.W[i];
-                if (w == 0) continue;
+                if (w.W[i] == 0) continue;
                 var pc = League.Pct(p.Template, i, p.Values[i]);
-                if (pc != null) pcts.Add((League.Measures[i].Label, pc.Value, w));
+                if (pc != null) pcts.Add((League.Measures[i].Label, pc.Value, w.W[i]));
             }
             p.Top = pcts.OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).Take(2).Select(x => (x.Item1, x.Item2)).ToList();
             p.Low = pcts.Where(x => x.Item3 >= 2).OrderBy(x => x.Item2).Take(1).Select(x => (x.Item1, x.Item2)).ToList();
         }
         var order = League.Templates.ToList();
-        Players.Clear();
-        Players.AddRange(Reading.Where(p => !string.IsNullOrEmpty(p.Name))
-            .OrderBy(p => p.Template == null ? 99 : order.IndexOf(p.Template))
+        var sorted = Players.OrderBy(p => p.Template == null ? 99 : order.IndexOf(p.Template))
             .ThenByDescending(p => p.Minutes >= League.MinMinutes ? 1 : 0)
-            .ThenByDescending(p => p.Score ?? -1));
-        Reading.Clear();
+            .ThenByDescending(p => p.Score ?? -1).ToList();
+        Players.Clear();
+        Players.AddRange(sorted);
         Version++;
-        Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); scored {Players.Count(p => p.Score != null)}; " +
-                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} ({p.RatingFrom}) apps {p.Apps}/{p.AppsText} ({p.AppsFrom})")));
     }
 }

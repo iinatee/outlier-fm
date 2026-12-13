@@ -186,13 +186,15 @@ internal static class Hover
         var t = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
         if (t == null) { Lbl(s, "No data template for this player's position.", 12, Muted); return; }
         int peers = League.Peers(t);
-        var score = League.Score(t, c.Values);
+        var w = League.View(t);
+        var score = League.Score(t, c.Values, w);
 
         // Header line: template, peers, minutes; score on the right.
         var head = Row(s);
         head.style.alignItems = Align.Center;
         head.style.marginBottom = 6;
-        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()} · {peers} {League.Competition} PEERS · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
+        string lens = w != t ? $" · {w.Short} MEASURES" : "";
+        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} {League.Competition} PEERS · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
         cap.style.letterSpacing = 0.8f;
         cap.style.flexGrow = 1;
         if (score != null && mins >= League.MinMinutes)
@@ -206,9 +208,9 @@ internal static class Hover
         var rows = new List<(string Label, float V, int? P, int W)>();
         for (int i = 0; i < nm; i++)
         {
-            if (t.W[i] == 0) continue;
+            if (w.W[i] == 0) continue;
             float v = c.Values[i];
-            rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), t.W[i]));
+            rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), w.W[i]));
         }
 
         // A strip short enough to stay on screen under FM's card: pizza, then the measures in two bordered columns.

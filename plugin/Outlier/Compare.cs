@@ -84,6 +84,13 @@ internal static class Compare
                     return;
                 }
             }
+            if (_built && _lensSeen != League.LensVersion)
+            {
+                try { _panel?.RemoveFromHierarchy(); } catch { }
+                _panel = null;
+                Keep.Clear();
+                Build();
+            }
             if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || now - _since > 2f))
             {
                 _built = true;
@@ -95,6 +102,7 @@ internal static class Compare
     }
 
     private static float _checkAt;
+    private static int _lensSeen;
 
     private static bool Same(TypedValue a, TypedValue b)
     {
@@ -150,9 +158,11 @@ internal static class Compare
     {
         int nm = League.Measures.Length;
         League.Template T(Side s) { float p = s.Values[nm]; return float.IsNaN(p) || float.IsInfinity(p) ? null : League.For((int)p); }
+        _lensSeen = League.LensVersion;
         var lt = T(_l); var rt = T(_r);
         if (lt == null && rt == null) { if (_notes++ < 10) Out.Line("compare: no data template for either player"); return; }
-        var measures = Enumerable.Range(0, nm).Where(i => (lt != null && lt.W[i] > 0) || (rt != null && rt.W[i] > 0)).ToList();
+        var lw = League.View(lt); var rw = League.View(rt);
+        var measures = Enumerable.Range(0, nm).Where(i => (lw != null && lw.W[i] > 0) || (rw != null && rw.W[i] > 0)).ToList();
         int? P(League.Template t, Side s, int i) => t == null || float.IsInfinity(s.Values[i]) ? null : League.Pct(t, i, s.Values[i]);
 
         _panel = new VisualElement { name = PanelName };
@@ -174,7 +184,8 @@ internal static class Compare
         var cap = Lbl(top, "DATA COMPARISON", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        Lbl(top, $"Percentiles against each player's position peers in {League.Competition} · {League.MinMinutes}+ minutes", 11.5f, Muted);
+        Lbl(top, $"Percentiles against each player's own position peers in {League.Competition} · {League.MinMinutes}+ minutes", 11.5f, Muted);
+        KeyFindings.LensChips(top, Keep);
 
         var body = Row(_panel);
         body.style.alignItems = Align.Center;
@@ -203,8 +214,8 @@ internal static class Compare
         int nm = League.Measures.Length;
         float mins = s.Values[nm + 1];
         Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(0x6B7686)).style.marginTop = 2;
-        var sc = t == null ? null : League.Score(t, s.Values);
-        Lbl(c, "DATA SCORE", 10.5f, Muted).style.marginTop = 8;
+        var sc = t == null ? null : League.Score(t, s.Values, League.View(t));
+        Lbl(c, League.Lens == null || t == null ? "DATA SCORE" : $"DATA SCORE AS {League.Lens.Short}", 10.5f, Muted).style.marginTop = 8;
         if (sc != null && mins >= League.MinMinutes) Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
         else Lbl(c, mins < League.MinMinutes ? "too few min" : "-", 13, Muted).style.marginTop = 4;
     }
@@ -215,7 +226,8 @@ internal static class Compare
         canvas.style.width = 312; canvas.style.height = 206; canvas.style.flexShrink = 0;
         body.Add(canvas);
         if (t == null) return;
-        var slices = measures.Where(i => t.W[i] > 0).Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
+        var w = League.View(t);
+        var slices = measures.Where(i => w.W[i] > 0).Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
         Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f);
     }
 

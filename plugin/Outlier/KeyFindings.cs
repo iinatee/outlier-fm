@@ -118,9 +118,10 @@ internal static class KeyFindings
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
+            Squad.Relens();
             var m = Harvest();
             if (m == null) return;
-            m.Sig += "|squad" + Squad.Version;
+            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion;
             if (m.Sig == _sig) { _stable++; return; }
             _stable = 0;
             _sig = m.Sig;
@@ -571,6 +572,7 @@ internal static class KeyFindings
         top.style.marginBottom = 10;
         var capRow = Row(top);
         capRow.style.alignItems = Align.Center;
+        capRow.style.flexShrink = 0;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
         accent.style.backgroundColor = Hex(0x9DB9DA);
@@ -578,7 +580,14 @@ internal static class KeyFindings
         var cap = Lbl(capRow, "SQUAD \u00b7 DATA VIEW", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         string comp = string.IsNullOrEmpty(League.Competition) ? "the league" : League.Competition;
-        Lbl(top, $"Each player against his position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position", 12, Muted);
+        var lensNote = Lbl(top, League.Lens == null
+            ? $"Each player against his position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
+            : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against each player's own position peers in {comp}", 12, Muted);
+        Clip(lensNote);
+        lensNote.style.flexGrow = 1;
+        lensNote.style.marginLeft = 16;
+        lensNote.style.unityTextAlign = TextAnchor.MiddleRight;
+        LensChips(top, Keep);
 
         var t = new VisualElement();
         Border(t, 1, Hex(0x2B3644));
@@ -933,6 +942,47 @@ internal static class KeyFindings
 
     // Clip, and fill the cell: a content-sized label is measured with the regular face, so bold names
     // came out a few px too narrow and got an ellipsis despite the room (13 Dec, "T. Bartl…").
+    // "MEASURES  Own CB FB DM CM W AM ST": picks League.Lens. GK is left out: keeper measures mean nothing
+    // for outfield peers. Clicks only set the lens; each panel rebuilds in its own Update tick.
+    internal static VisualElement LensChips(VisualElement parent, List<object> keep)
+    {
+        var row = Row(parent);
+        row.style.alignItems = Align.Center;
+        row.style.flexShrink = 0;
+        row.style.marginLeft = 16;
+        var cap = Lbl(row, "MEASURES", 10.5f, Muted);
+        cap.style.letterSpacing = 1f;
+        cap.style.marginRight = 4;
+        Chip(row, "Own position", null, keep);
+        foreach (var t in League.Templates) if (t.Short != "GK") Chip(row, t.Short, t, keep);
+        return row;
+    }
+
+    private static void Chip(VisualElement row, string text, League.Template t, List<object> keep)
+    {
+        bool on = League.Lens == t;
+        System.Action a = () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } };
+        var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(a);
+        keep.Add(a); keep.Add(d);
+        var b = new Button(d) { text = text };
+        b.style.marginLeft = 4; b.style.marginRight = 0; b.style.marginTop = 0; b.style.marginBottom = 0;
+        b.style.paddingLeft = 9; b.style.paddingRight = 9; b.style.paddingTop = 0; b.style.paddingBottom = 0;
+        b.style.height = 22;
+        b.style.minWidth = 34;
+        b.style.fontSize = 11.5f;
+        b.style.unityTextAlign = TextAnchor.MiddleCenter;
+        b.style.unityFontStyleAndWeight = on ? FontStyle.Bold : FontStyle.Normal;
+        b.style.color = on ? Text : Soft;
+        b.style.backgroundColor = on ? Hex(0x33475E) : Hex(0x141B24);
+        b.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+        Border(b, 1, on ? Hex(0x5A7090) : Hex(0x2F3B4A));
+        Radius(b, 4);
+        row.Add(b);
+    }
+
+    // Look again on the next tick (the lens changed).
+    internal static void Poke() { _next = 0; }
+
     internal static Label Fill(Label l)
     {
         Clip(l);
