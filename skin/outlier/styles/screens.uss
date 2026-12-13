@@ -360,3 +360,44 @@
 .olr-th-half {
     overflow: hidden;
 }
+
+/* Portal > Overview, right of the news: the league table and the Player Stats list are boxed off inside the larger tile
+   (Nathan, 13 Dec 14:55), with padding so no text touches the outline. Player Stats rows were two lines each (label over
+   the player, value far right) with the middle empty, so only five of ten stats showed; here each is one line:
+   label | player | value. Tagged by patch portal_league_and_stats. */
+.olr-portal-box.olr-portal-box.olr-portal-box {
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
+.olr-portal-stats #MainFrame {
+    align-items: center;
+}
+
+.olr-portal-stats #LeftFrame {
+    flex-direction: row;
+    align-items: center;
+}
+
+.olr-portal-stats #Subtitle {
+    width: 42%;
+    flex-shrink: 0;
+    margin-left: 6px;
+    margin-right: 12px;
+    color: var(--olr-soft);
+}
+
+.olr-portal-stats #PlayerFrame {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.olr-portal-stats #StatValue {
+    margin-right: 6px;
+}

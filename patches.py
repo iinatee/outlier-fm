@@ -1118,6 +1118,28 @@ def hover_card_tag(ctx):
     t.save(); return 'tooltip tagged'
 
 
+@patch(GAMEWORLD, 'Portal overview: league table and player stats boxed, stats on one line')
+def portal_league_and_stats(ctx):
+    """Portal > Overview, right of the news: the league table and the Player Stats list (Highest Average Rating, Most
+    Goals, ...) sat loose inside the larger tile, and each stat took two lines (label over the player) with the value far
+    right, so only five of the ten fitted and the middle of every row was empty (Nathan, 13 Dec 15:00). The table's body
+    gets olr-portal-box and the stats frame olr-portal-box + olr-portal-stats; screens.uss boxes both (Nathan's 14:55
+    rule) and lays each stat out as label | player | value on one line."""
+    t = ctx.tree('PortalAdaptiveContentBlock')
+    if t is None: print('SKIP: PortalAdaptiveContentBlock not found'); return None
+    lt = t.named('LeagueTable')
+    if len(lt) != 1: print('SKIP: LeagueTable not found once'); return None
+    body = [g for c in t.children(lt[0]) for g in t.children(c)
+            if 'padding-left-global-padding-large' in (t.refs[g]['data'].get('m_Classes') or [])]
+    btl = t.named('BindingTypesLeft')
+    frames = [t.refs[b]['data']['m_Parent']['rid'] for b in btl]
+    if len(body) != 1 or len(frames) != 1 or t.sd(t.refs[frames[0]])['data'].get('name') != 'Frame':
+        print('SKIP: league table body or player stats frame not found once', len(body), len(frames)); return None
+    t.add_class(body[0], 'olr-portal-box')
+    t.add_class(frames[0], 'olr-portal-box'); t.add_class(frames[0], 'olr-portal-stats')
+    t.save(); return 'league table and player stats tagged'
+
+
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 
