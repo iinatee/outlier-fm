@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Hover a slice (or a dot) and see its value (Nathan 13 Dec 20:05: "I want to be able to hover over
+// slices on the graphs and have it show me the value").
+//
+// One small Outlier tooltip per panel, on top of everything in that panel. Charts register an element
+// and a hit test; every frame the mouse position UI Toolkit already keeps (PointerDeviceState) is
+// checked against the registered elements. Only the element actually under the mouse counts (the
+// panel's own pick), so a chart covered by a popup never shows a tip through it. No event callbacks,
+// nothing changes on FM's elements.
+internal static class Tip
+{
+    internal sealed class Info
+    {
+        public string Title = "";
+        public Color Accent = KeyFindings.Muted;
+        public readonly List<(string Label, string Value)> Rows = new();
+        public string Note;
+        public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
+    }
+
+    // hit: the mouse position in the element's local coordinates (and its content rect) -> what to show, or null.
+    private sealed class Target
+    {
+        public VisualElement El;
+        public Func<Vector2, Rect, Info> Hit;
+    }
+
+    private static readonly Dictionary<IntPtr, Target> Targets = new();
+    private static VisualElement _box, _title, _rows, _note, _bar;
+    private static IntPtr _boxPanel, _shownFor;
+    private static int _shownKey = int.MinValue;
+    private static float _sweepAt;
+    private static bool _broken;
+    private static int _notes;
+
+    public static void Add(VisualElement el, Func<Vector2, Rect, Info> hit)
+    {
+        if (el == null || hit == null) return;
+        Targets[el.Pointer] = new Target { El = el, Hit = hit };
+    }
+
+    // Pizza geometry shared by every Outlier pizza: slice i spans start + i*step .. start + (i+1)*step degrees,
+    // clockwise from the right in UI space (y down), between radii r0 and R.
+    public static int PizzaSlice(Vector2 local, Vector2 c, float r0, float R, int n, float startDeg = -90f)
+    {
+        if (n <= 0) return -1;
+        var d = local - c;
+        float dist = d.magnitude;
+        if (dist < r0 * 0.5f || dist > R + 6f) return -1;
+        float a = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg - startDeg;
+        a = ((a % 360f) + 360f) % 360f;
+        int i = (int)(a / (360f / n));
+        return i >= 0 && i < n ? i : -1;
+    }
+
+    public static void Tick(float now)
+    {
+        if (_broken) return;
+        if (now >= _sweepAt)
+        {
+            _sweepAt = now + 2f;
+            List<IntPtr> dead = null;
+            foreach (var kv in Targets) { try { if (kv.Value.El.panel == null) (dead ??= new()).Add(kv.Key); } catch { (dead ??= new()).Add(kv.Key); } }
+            if (dead != null) foreach (var k in dead) Targets.Remove(k);
+        }
+        if (Targets.Count == 0) { Hide(); return; }
+
+        Vector2 pos;
+        IntPtr ptrPanel = IntPtr.Zero;
+        try
+        {
+            var p3 = PointerDeviceState.GetPointerPosition(0, ContextType.Player);
+            pos = new Vector2(p3.x, p3.y);
+            var pp = PointerDeviceState.GetPanel(0, ContextType.Player);
+            if (pp != null) ptrPanel = pp.Pointer;
+        }
+        catch (Exception e)
+        {
+            _broken = true;
+            Out.Line("tip: can't read the mouse position, hover values are off: " + e.Message);
+            return;
+        }
+        if (float.IsNaN(pos.x) || float.IsInfinity(pos.x)) { Hide(); return; }
+
+        foreach (var t in Targets.Values)
+        {
+            var el = t.El;
+            IPanel panel;
+            try { panel = el.panel; } catch { continue; }
+            if (panel == null) continue;
+            if (ptrPanel != IntPtr.Zero && panel.Pointer != ptrPanel) continue;
+            Rect wb = el.worldBound;
+            if (float.IsNaN(wb.x) || !wb.Contains(pos)) continue;
+            if (!OnTop(panel, el, pos)) continue;
+            var local = el.WorldToLocal(pos);
+            Info info;
+            try { info = t.Hit(local, el.contentRect); }
+            catch (Exception e) { if (_notes++ < 10) Out.Line("tip: hit test failed: " + e.Message); continue; }
+            if (info == null) continue;
+            Show(panel, info, pos, el.Pointer);
+            return;
+        }
+        Hide();
+    }
+
+    // The element under the mouse must be this one or inside it (a popup or card on top wins).
+    private static bool OnTop(IPanel panel, VisualElement el, Vector2 pos)
+    {
+        VisualElement picked;
+        try { picked = panel.Pick(pos); }
+        catch { return true; }
+        if (picked == null) return true; // nothing pickable there: trust the bounds
+        // The chart itself or something inside it.
+        for (var a = picked; a != null; a = a.hierarchy.parent)
+            if (a.Pointer == el.Pointer || (_box != null && a.Pointer == _box.Pointer)) return true;
+        // Or one of the chart's own containers (the chart lets the mouse through to its tile).
+        for (var a = el.hierarchy.parent; a != null; a = a.hierarchy.parent)
+            if (a.Pointer == picked.Pointer) return true;
+        // Something else is on top (a card, a popup, an overlay): no tip. Logged a few times for the next round.
+        if (_blocked++ < 6) Out.Line($"tip: #{el.name} covered by #{picked.name} ({picked.GetType().Name})");
+        return false;
+    }
+
+    private static int _blocked;
+
+    private static void Show(IPanel panel, Info info, Vector2 pos, IntPtr owner)
+    {
+        var root = panel.visualTree;
+        if (root == null) return;
+        if (_box == null || _boxPanel != panel.Pointer || _box.panel == null)
+        {
+            _box?.RemoveFromHierarchy();
+            Make();
+            root.Add(_box);
+            _boxPanel = panel.Pointer;
+        }
+        if (_box.hierarchy.parent == null) root.Add(_box);
+        if (root.hierarchy.IndexOf(_box) != root.hierarchy.childCount - 1) _box.BringToFront();
+
+        int key = Key(info);
+        if (key != _shownKey || owner != _shownFor)
+        {
+            _shownKey = key;
+            _shownFor = owner;
+            Fill(info);
+        }
+        _box.style.display = DisplayStyle.Flex;
+
+        // Beside the pointer, flipped to stay inside the panel.
+        var rb = root.worldBound;
+        var size = _box.layout.size;
+        if (float.IsNaN(size.x) || size.x < 10) size = new Vector2(240, 90);
+        float x = pos.x + 18, y = pos.y + 14;
+        if (x + size.x > rb.xMax - 8) x = pos.x - 18 - size.x;
+        if (y + size.y > rb.yMax - 8) y = pos.y - 14 - size.y;
+        x = Mathf.Max(rb.x + 4, x);
+        y = Mathf.Max(rb.y + 4, y);
+        var lp = root.WorldToLocal(new Vector2(x, y));
+        _box.style.left = lp.x;
+        _box.style.top = lp.y;
+    }
+
+    private static void Hide()
+    {
+        if (_box != null && _box.style.display.value != DisplayStyle.None) _box.style.display = DisplayStyle.None;
+        _shownKey = int.MinValue;
+        _shownFor = IntPtr.Zero;
+    }
+
+    private static int Key(Info i)
+    {
+        var h = new HashCode();
+        h.Add(i.Title); h.Add(i.Note);
+        foreach (var r in i.Rows) { h.Add(r.Label); h.Add(r.Value); }
+        return h.ToHashCode();
+    }
+
+    private static void Make()
+    {
+        _box = new VisualElement { name = "olr-tip" };
+        var s = _box.style;
+        s.position = Position.Absolute;
+        s.minWidth = 200;
+        s.maxWidth = 360;
+        s.backgroundColor = KeyFindings.Hex(0x0F151D, 0.97f);
+        KeyFindings.Border(_box, 1, KeyFindings.LineStrong);
+        KeyFindings.Radius(_box, 6);
+        s.paddingLeft = 0; s.paddingRight = 12; s.paddingTop = 9; s.paddingBottom = 10;
+        s.flexDirection = FlexDirection.Row;
+        _box.pickingMode = PickingMode.Ignore;
+        _bar = new VisualElement();
+        _bar.style.width = 3; _bar.style.marginLeft = 9; _bar.style.marginRight = 10; _bar.style.alignSelf = Align.Stretch;
+        KeyFindings.Radius(_bar, 2);
+        _bar.pickingMode = PickingMode.Ignore;
+        _box.Add(_bar);
+        var col = new VisualElement();
+        col.style.flexGrow = 1;
+        col.pickingMode = PickingMode.Ignore;
+        _box.Add(col);
+        _title = new VisualElement();
+        _title.pickingMode = PickingMode.Ignore;
+        col.Add(_title);
+        _rows = new VisualElement();
+        _rows.pickingMode = PickingMode.Ignore;
+        _rows.style.marginTop = 6;
+        col.Add(_rows);
+        _note = new VisualElement();
+        _note.pickingMode = PickingMode.Ignore;
+        col.Add(_note);
+    }
+
+    private static void Fill(Info info)
+    {
+        _bar.style.backgroundColor = info.Accent;
+        _title.Clear(); _rows.Clear(); _note.Clear();
+        var t = KeyFindings.Lbl(_title, info.Title, 13.5f, KeyFindings.Text, true);
+        t.style.whiteSpace = WhiteSpace.Normal;
+        foreach (var (label, value) in info.Rows)
+        {
+            var r = KeyFindings.Row(_rows);
+            r.pickingMode = PickingMode.Ignore;
+            r.style.justifyContent = Justify.SpaceBetween;
+            r.style.marginTop = 2;
+            var l = KeyFindings.Lbl(r, label, 12, KeyFindings.Soft);
+            l.style.marginRight = 16;
+            KeyFindings.Lbl(r, value, 12.5f, KeyFindings.Text, true).style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+        if (!string.IsNullOrEmpty(info.Note))
+        {
+            var n = KeyFindings.Lbl(_note, info.Note, 11.5f, KeyFindings.Muted);
+            n.style.marginTop = 6;
+            n.style.whiteSpace = WhiteSpace.Normal;
+        }
+    }
+
+    // The place in the range as words, matching the band colours.
+    internal static string BandWord(float t) => t >= 0.9f ? "Top 10% of the range" : t >= 0.65f ? "Upper third" : t >= 0.35f ? "Middle" : "Lower third";
+    internal static string Ord(int p) => p + (p % 100 is 11 or 12 or 13 ? "th" : (p % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+}

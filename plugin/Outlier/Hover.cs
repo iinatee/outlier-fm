@@ -255,7 +255,9 @@ internal static class Hover
         var canvas = new VisualElement();
         canvas.style.width = 300 * k; canvas.style.height = h; canvas.style.flexShrink = 0;
         body.Add(canvas);
-        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * k, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f);
+        string peerText = $"{peers} {t.Name.ToLowerInvariant()} peers in {League.Competition} ({League.MinMinutes}+ min)";
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * k, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
+            i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText));
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
         for (int col = 0; col * per < rows.Count && col < 2; col++)
@@ -301,10 +303,12 @@ internal static class Hover
     private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
-    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f)
+    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null)
     {
         int n = slices.Count;
         if (n == 0) return;
+        tip ??= i => PctTip(slices[i].Label, null, slices[i].P, null);
+        Tip.Add(canvas, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, 8f, R, n); return i < 0 ? null : tip(i); });
         float step = 360f / n, r0 = 8f;
         var ps = slices.Select(x => x.P ?? 0).ToArray();
         Action<MeshGenerationContext> draw = ctx =>
@@ -349,6 +353,16 @@ internal static class Hover
             else { l.style.left = ax - 38; l.style.unityTextAlign = TextAnchor.MiddleCenter; }
             l.style.top = sn < -0.7f ? ay - h : sn > 0.7f ? ay : ay - h / 2;
         }
+    }
+
+    // Hover tip for a percentile slice: the measure, the player's value, his percentile among the peers.
+    internal static Tip.Info PctTip(string label, float? value, int? p, string peers)
+    {
+        var info = new Tip.Info { Title = label, Accent = p == null ? Hex(0x3E4C5E) : Band(p.Value) };
+        if (value.HasValue) info.Row("Value", float.IsNaN(value.Value) || float.IsInfinity(value.Value) ? "-" : Num(value.Value));
+        info.Row("Percentile", p == null ? "-" : Tip.Ord(p.Value));
+        if (!string.IsNullOrEmpty(peers)) info.Note = "Against " + peers;
+        return info;
     }
 
     private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)

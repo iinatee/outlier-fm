@@ -88,12 +88,14 @@ internal static class KeyFindings
             var e = chart;
             for (int i = 0; i < 60 && e != null; i++, e = e.hierarchy.parent)
             {
-                if (e.name == RootName) return;
+                if (e.name == RootName || e.name == "olr-expand") return;
                 if (e.name == GridName)
                 {
                     if (_grid == null || _grid.Pointer != e.Pointer) _pending = e;
+                    Expand.NoticeSwitch(e.hierarchy.parent);
                     return;
                 }
+                if (e.name == "DataHubTabsContent") { Expand.NoticeSwitch(e); return; }
             }
         }
         catch { }
@@ -121,7 +123,7 @@ internal static class KeyFindings
             Squad.Relens();
             var m = Harvest();
             if (m == null) return;
-            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion;
+            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0);
             if (m.Sig == _sig) { _stable++; return; }
             _stable = 0;
             _sig = m.Sig;
@@ -520,12 +522,35 @@ internal static class KeyFindings
         var how = Lbl(right, "Slices run from the league's worst team at the centre to its best at the edge, flipped where lower is better. The white arc is the league average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
-        // Row 2: the other findings, as bars (one row per measure) or FM's scatter.
+        // Row 2: the other findings, as pizzas or bars (Nathan 13 Dec 20:05: "Can these tables be expressed
+        // as charts too"; both kept, switched here), or FM's scatter.
         if (m.Others.Count > 0)
         {
+            var bar = Row(_content);
+            bar.style.marginTop = 14;
+            bar.style.height = 24;
+            bar.style.alignItems = Align.Center;
+            bar.style.justifyContent = Justify.SpaceBetween;
+            var capRow = Row(bar);
+            capRow.style.alignItems = Align.Center;
+            var acc = new VisualElement();
+            acc.style.width = 3; acc.style.height = 12; acc.style.marginLeft = 2; acc.style.marginRight = 8;
+            acc.style.backgroundColor = Hex(0x9DB9DA);
+            capRow.Add(acc);
+            var fc = Lbl(capRow, "FINDINGS", 12, Muted);
+            fc.style.letterSpacing = 1.2f;
+            Lbl(capRow, "Hover a slice for its value, league average and range", 12, Muted).style.marginLeft = 14;
+            var sw = Row(bar);
+            sw.style.alignItems = Align.Center;
+            var sl = Lbl(sw, "SHOW AS", 10.5f, Muted);
+            sl.style.letterSpacing = 1f;
+            sl.style.marginRight = 4;
+            ChipButton(sw, "Pizzas", FindingsAsPizza, () => { FindingsAsPizza = true; Poke(); }, Keep);
+            ChipButton(sw, "Bars", !FindingsAsPizza, () => { FindingsAsPizza = false; Poke(); }, Keep);
+
             var row2 = Row(_content);
-            row2.style.height = 240;
-            row2.style.marginTop = 12;
+            row2.style.height = FindingsAsPizza ? 340 : 240;
+            row2.style.marginTop = 8;
             for (int i = 0; i < m.Others.Count; i++)
             {
                 var f = m.Others[i];
@@ -536,6 +561,7 @@ internal static class KeyFindings
                 body.style.marginTop = 8;
                 p.Add(body);
                 if (f.Scatter != null) ScatterBody(body, f.Scatter);
+                else if (FindingsAsPizza && f.Stats.Count >= 3) FindingPizza(body, f.Stats);
                 else Bars(body, f.Stats);
             }
         }
@@ -784,6 +810,20 @@ internal static class KeyFindings
         return t;
     }
 
+    internal static bool FindingsAsPizza = true;
+
+    // One finding as a pizza: slice = place in the league's range (band colour), white arc = league average,
+    // value and short name at each slice; the hover tip has the rest.
+    private static void FindingPizza(VisualElement body, List<Stat> stats)
+    {
+        body.style.alignItems = Align.Center;
+        body.style.justifyContent = Justify.Center;
+        const float R = 92, labelW = 138;
+        float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 32;
+        var canvas = Canvas(body, w, h);
+        PizzaWithLabels(canvas, stats, new Vector2(w / 2, h / 2), R, labelW, 13.5f, 11f, 0f, Keep);
+    }
+
     private static void Bars(VisualElement body, List<Stat> stats)
     {
         int n = Mathf.Max(stats.Count, 1);
@@ -904,6 +944,7 @@ internal static class KeyFindings
             p.Arc(c, r0 + 1, Angle.Degrees(0), Angle.Degrees(360));
             p.Fill();
         }, keep);
+        Tip.Add(canvas, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i]); });
 
         for (int i = 0; i < n; i++)
         {
@@ -927,8 +968,20 @@ internal static class KeyFindings
             if (namesOnly) { Lbl(block, Nice(s).Replace(" / 90", ""), nSize, Soft).style.unityTextAlign = ta; continue; }
             Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
             Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta;
-            Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
+            if (aSize > 0) Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
         }
+    }
+
+    // What the hover tip shows for one measure: the value, the league's average and range, and where it sits.
+    internal static Tip.Info StatTip(Stat s)
+    {
+        string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
+        var info = new Tip.Info { Title = full, Accent = Charts.Band(s.T) };
+        info.Row("Value", Num(s.Subj)).Row("League average", Num(s.Comp));
+        if (!float.IsNaN(s.Min) && !float.IsNaN(s.Max)) info.Row("League range", $"{Num(Mathf.Min(s.Min, s.Max))} \u2013 {Num(Mathf.Max(s.Min, s.Max))}");
+        info.Row("Place in range", $"{Mathf.RoundToInt(s.T * 100)}% \u00b7 {Tip.BandWord(s.T)}");
+        if (s.Neg) info.Note = "Lower is better: the slice is flipped.";
+        return info;
     }
 
     // ---- small builders --------------------------------------------------------------
@@ -961,10 +1014,12 @@ internal static class KeyFindings
         return row;
     }
 
-    private static void Chip(VisualElement row, string text, League.Template t, List<object> keep)
+    private static void Chip(VisualElement row, string text, League.Template t, List<object> keep) =>
+        ChipButton(row, text, League.Lens == t, () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } }, keep);
+
+    // A small Outlier toggle button (lens chips, view switches).
+    internal static Button ChipButton(VisualElement row, string text, bool on, System.Action a, List<object> keep)
     {
-        bool on = League.Lens == t;
-        System.Action a = () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } };
         var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(a);
         keep.Add(a); keep.Add(d);
         var b = new Button(d) { text = text };
@@ -981,6 +1036,7 @@ internal static class KeyFindings
         Border(b, 1, on ? Hex(0x5A7090) : Hex(0x2F3B4A));
         Radius(b, 4);
         row.Add(b);
+        return b;
     }
 
     // TEMPLATE column: the player's own template, plus the lens while one is on ("Centre-back · as DM").
