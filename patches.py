@@ -439,6 +439,7 @@ def _ultrawide(ctx, step):
     import io, contextlib
     import ultrawide_port as uw
     uw.SRC, uw.OUT = ctx.src, None
+    uw.STAT_PANELS = uw.KEY_FINDINGS_FOLD = False      # the Data Hub plugin draws the pizzas in FM's own charts
     uw.load = lambda name: ctx.env
     uw.save = lambda env, name: None
     out = io.StringIO()
@@ -454,8 +455,8 @@ def _ultrawide(ctx, step):
 def ultrawide_screens(ctx):
     """Training > Individual: Praise and Criticise Training buttons. Player Performance Data: full stat abbreviations.
     Data Hub: scatter tiles name their axes and their dots' tooltips show both stats, radars show short names whole, Key
-    Findings radars larger with FM's extended summary, Team and Player Analytics rows fit the page, and the radars become
-    stat panels (pizzas on the large tiles, rows on the small ones). Squad Planner: columns resizable and movable, the view
+    Findings radars larger with FM's extended summary, Team and Player Analytics rows fit the page. (The skin-built stat
+    panels are off: the Data Hub plugin draws the pizzas inside FM's radars.) Squad Planner: columns resizable and movable, the view
     dropdown remembers the view, the first XI check and position issues under the table."""
     import ultrawide_port as uw
     return _ultrawide(ctx, uw.ui_trees)

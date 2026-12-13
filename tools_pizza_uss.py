@@ -1,4 +1,7 @@
-"""Writes Outlier's styles/datahub.uss (from ctrl27-ultrawide's Data Hub stat panel section). The pizza geometry (panel size, spoke angles, where each label
+"""RETIRED 13 Dec 2026: the Data Hub plugin draws the pizzas; ultrawide_port only reads geometry() from here (its stat panels
+are switched off in Outlier). Running this script would write datahub.uss and wedge PNGs that nothing imports.
+
+Writes Outlier's styles/datahub.uss (from ctrl27-ultrawide's Data Hub stat panel section). The pizza geometry (panel size, spoke angles, where each label
 sits so none overlap) is worked out here; patch_bundles.py imports geometry() for the row height each pizza's lists need."""
 import math
 

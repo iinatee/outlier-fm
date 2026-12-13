@@ -25,6 +25,10 @@ import UnityPy, copy, os, struct, sys
 import engine as _engine  # noqa: F401  (UnityPy save fixes: engine.py)
 
 SRC = OUT = None   # set by patch()
+# Outlier with its Data Hub plugin (13 Dec 2026): the plugin draws the pizzas inside FM's own FMSpiderChart, so the
+# skin-built stat panels (pizzas and rows) and the Key Findings fold that depended on them are switched off.
+STAT_PANELS = True
+KEY_FINDINGS_FOLD = True
 
 BUNDLES = ('ui-tableviews_assets_all.bundle', 'ui-tileslayouts_assets_all.bundle',
            'ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle',
@@ -1003,7 +1007,7 @@ def ui_trees():
                 if x.get('mouseWheelScrollSize') == 450.0: x['mouseWheelScrollSize'] = 0.0; x['mouseWheelScrollSize_UxmlAttributeFlags'] = 0
         if n == 1: t.save(); print('data hub:', blk, 'rows fit the page')
         else: print('SKIP:', blk, 'grid layout', n)
-    stat_bars(objs, Tree)
+    if STAT_PANELS: stat_bars(objs, Tree)
     # 7. Squad Planner: columns can be resized and moved by dragging their headers, as on the Squad screen, and spread to fill the
     #    table's width (the Squad screen's ResizeColumnWidthsToFit). FM saves a changed layout as a "Copy of ..." view, which stays in
     #    the view dropdown (Planning) for next time; the dropdown itself opens on Planning.
@@ -1341,7 +1345,7 @@ def tile_layouts():
     # Data Hub > Key Findings (large layout): General Performance becomes the team profile (attacking and defending stats in
     # one pizza, all three written summaries beside it) across the full width and six rows high; the separate Team
     # Attacking and Team Defending tiles, whose stats and summaries it now carries, go.
-    o = objs.get('DataHubKeyFindingsGridComposition-Large')
+    o = objs.get('DataHubKeyFindingsGridComposition-Large') if KEY_FINDINGS_FOLD else None
     if o:
         tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
         if sorted(by) == sorted(['KeyFindingsSummary', 'GeneralPerformance', 'TeamAttacking ', 'TeamDefending', 'KeyFindingsDynamicData']):
@@ -1353,7 +1357,7 @@ def tile_layouts():
             tt['m_placementBindings'] = [b for b in tt['m_placementBindings'] if b['m_elementID'] not in gone]
             o.save_typetree(tt); print('key findings: team profile 20x6, attacking/defending tiles folded into it')
         else: print('SKIP: key findings layout not the one this was written for', sorted(by))
-    else: print('SKIP: no DataHubKeyFindingsGridComposition-Large')
+    elif KEY_FINDINGS_FOLD: print('SKIP: no DataHubKeyFindingsGridComposition-Large')
     # Match day > Team News: the three panels (opposition changes, team sheet, staff advice) span the screen instead of
     # sitting in the middle 16 of 20 columns; the opposition panel is wide enough for players' full positions.
     o = objs.get('TeamNewsPanelGridComposition-Large')
