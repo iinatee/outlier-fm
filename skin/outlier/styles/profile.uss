@@ -141,12 +141,14 @@
 
 /* ---------------------------------------------------------------- main panel
    positions | attributes | state column | side column. FM's container sizes the columns (360px and 420px). */
-.olr-pf-state {
+/* padding-right keeps the cards off the side column's divider line (Nathan, 13 Dec 14:55: nothing touches a border) */
+.olr-pf-state.olr-pf-state {
   flex-direction: column;
   align-self: stretch;
   flex-shrink: 0;
   padding-top: 2px;
   padding-bottom: 8px;
+  padding-right: 14px;
 }
 
 .olr-pf-label {
