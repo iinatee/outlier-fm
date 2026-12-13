@@ -93,17 +93,22 @@ internal static class Charts
         Out.Line("charts: Outlier pizzas installed on every FM spider chart");
     }
 
-    private static void DrawPrefix(FMSpiderChart __instance)
+    // Returns false to stop FM drawing its radar at all: used where the chart is shown as a table,
+    // so no FM geometry (polygon, axis lines) is left under or over the table.
+    private static bool DrawPrefix(FMSpiderChart __instance)
     {
         long t0 = Perf.Now();
+        bool fmDraws = true;
         try
         {
             KeyFindings.Notice(__instance);
             var c = Build(__instance);
             if (c != null && !c.Muted) { Mute(__instance); c.Muted = true; }
+            if (c != null && PerfTable.Is(__instance)) fmDraws = false;
         }
         catch (Exception e) { Note("charts: could not read chart, FM's radar stays for it: " + e.Message); }
         Perf.Chart(t0);
+        return fmDraws;
     }
 
     private static void DrawPostfix(FMSpiderChart __instance, MeshGenerationContext context)
