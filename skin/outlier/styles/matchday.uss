@@ -119,6 +119,20 @@
   padding-right: 10px;
 }
 
+/* Momentum and xG story pages: the 700 px frame stretched each chart into a tall narrow strip (13 Dec 16:45). The charts
+   keep a landscape shape (momentum centred on its page; the live table page also has a #ContentBlock, so xG is left as is). */
+.olr-stats-drop #Graph.flex-grow-class {
+  flex-grow: 0;
+  height: 300px;
+}
+.olr-stats-drop #ContentBlock > .flex-grow-class {
+  flex-grow: 0;
+  height: 300px;
+}
+.olr-stats-drop #dataavailable.flex-grow-class {
+  justify-content: center;
+}
+
 /* Shot and pass maps on the match's own screens: the line naming the match ("FC Groningen v Roda JC Kerkrade -
    Eredivisie - 9/10/2033") repeats the screen's header and cost each map a row (seen 13 Dec 15:45). Tag from matchday.py. */
 #MatchExperienceGridHuman .olr-vis-fixture,
