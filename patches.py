@@ -107,6 +107,22 @@ def player_search_bar_grow(ctx):
     return f'{n} tiles' if n else None
 
 
+@patch(GAMEWORLD, 'Club site: Transfer History halves tagged so each clips its own table')
+def club_site_transfer_halves(ctx):
+    """Club site > Transfer History: Transfers In and Out each get an inline height of 50%, but In's table runs past its
+    half and the Out heading was drawn over the last In rows (seen 13 Dec). An id selector didn't take in game, so the two
+    halves carry olr-th-half (screens.uss clips it)."""
+    t = ctx.tree('ClubSiteBlock')
+    th = t.named('TransferHistory')
+    if len(th) != 1: print('SKIP: TransferHistory not found once'); return None
+    n = 0
+    for name in ('In', 'Out'):
+        rids = t.named(name)
+        if len(rids) != 1: print('SKIP: no single', name); return None
+        t.add_class(rids[0], 'olr-th-half'); n += 1
+    t.save(); return f'{n} halves'
+
+
 @patch(TABLE_VIEWS, 'Tables: Portal fixture times shown whole')
 def portal_fixture_time(ctx):
     """Portal > Fixture Schedule: the Time column was 50px and cut evening kick-offs to "20:..." (seen 13 Dec)."""
