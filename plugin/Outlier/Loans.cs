@@ -62,7 +62,7 @@ internal static class Loans
         public string Name;
         public readonly List<(float Rating, float Apps)> Players = new();
         public int Teams = -1, TeamsDone, Want, Got;
-        public float Started;
+        public float Started, Last;
         public bool Done;
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
@@ -166,14 +166,14 @@ internal static class Loans
         Fm.Request(row, "Name", v => { try { p.Raw = v?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); } catch { } }).Also(Handles);
         Slots.Text(Handles, row, new[] { "LoanReport.AgreedPlayingTime.DisplayValue", "LoanReport.AgreedPlayingTime", "LoanContract.AgreedPlayingTime.DisplayValue", "LoanContract.AgreedPlayingTime" }, (t, _) => p.Agreed = t);
         Slots.Text(Handles, row, new[] { "LoanReport.ActualPlayingTime.DisplayValue", "LoanReport.ActualPlayingTime", "PlayingTime.DisplayValue", "PlayingTime" }, (t, _) => p.Actual = t);
-        Slots.Text(Handles, row, new[] { "LoanReport.LoanHappiness.DisplayValue", "LoanReport.LoanHappiness", "HappinessString" }, (t, _) => p.Happy = t);
+        Slots.Text(Handles, row, new[] { "LoanReport.LoanHappiness.DisplayValue", "LoanReport.LoanHappiness.Name", "LoanReport.LoanHappiness", "LoanReport.LoanHappiness.HappinessString", "HappinessString", "Happiness.DisplayValue" }, (t, _) => p.Happy = t);
         Slots.Text(Handles, row, new[] { "LoanReport.LoanClub.Name" }, (t, _) => p.Club = t);
         Slots.Text(Handles, row, new[] { "LoanReport.LoanClub.Division.Name" }, (t, _) => p.Div = t);
         Lead(row, new[] { "LoanReport.LoanAppearances" }, v => p.Apps = v);
         Lead(row, new[] { "LoanReport.LoanGoals" }, v => p.Goals = v);
         Lead(row, new[] { "LoanReport.LoanAssists" }, v => p.Assists = v);
         Lead(row, new[] { "LoanReport.LoanAverageRating" }, v => p.Rating = v);
-        Lead(row, new[] { "LastFiveMatchesForm.LastFiveMatchesRating", "LastFiveMatchesForm.LastFiveMatchesRating.Value", "LastFiveMatchesForm.AverageRating" }, v => p.Last5 = v);
+        Lead(row, new[] { "LastFiveMatchesForm.LastFiveMatchesRating", "LastFiveMatchesForm.LastFiveMatchesRating.Value", "LastFiveMatchesForm.LastFiveMatchesRating.DisplayValue", "LastFiveMatchesForm.LastFiveMatchesRating.Rating", "LastFiveMatchesForm.AverageRating", "LastFiveClubMatchesForm.LastFiveMatchesRating" }, v => p.Last5 = v);
         Lead(row, new[] { "Age" }, v => p.Age = v);
     }
 
@@ -220,7 +220,7 @@ internal static class Loans
         var slot = _sum;
         slot.Clear();
         slot.style.flexShrink = 0;
-        slot.style.marginTop = 8; slot.style.marginBottom = 8;
+        slot.style.marginTop = 2; slot.style.marginBottom = 8;
         if (ps.Count == 0) return;
         var box = Slots.Box(slot);
         Tip.Font(_table ?? slot, box);
@@ -280,6 +280,8 @@ internal static class Loans
             var w = Lbl(tag, "  " + string.Join(", ", why), 11.5f, c);
         }
         Fade.In(box, 0.2f, 0.3f);
+        var unk = ps.Where(p => p.Status == "Unknown").Take(4).Select(p => $"{p.Name}: agreed '{p.Agreed}' actual '{p.Actual}' apps {p.Apps}");
+        if (unk.Any()) Note("unknown status: " + string.Join("; ", unk));
         Note($"summary: {ps.Count} loanees, " + string.Join(", ", ps.GroupBy(p => p.Status).Select(g => $"{g.Key} {g.Count()}")) +
              $"; first: {ps[0].Name} agreed '{ps[0].Agreed}' actual '{ps[0].Actual}' apps {ps[0].Apps} rating {ps[0].Rating} last5 {ps[0].Last5} happy '{ps[0].Happy}' div '{ps[0].Div}'");
     }
@@ -334,8 +336,9 @@ internal static class Loans
         var slot = _chart;
         slot.Clear();
         slot.style.flexShrink = 0;
-        slot.style.marginTop = 10; slot.style.marginBottom = 10;
+        slot.style.marginTop = 8; slot.style.marginBottom = 8;
         var box = Slots.Box(slot);
+        box.style.paddingTop = 10; box.style.paddingBottom = 12;
         Tip.Font(_table ?? slot, box);
         var st = p.Status;
         var sc = StatusCol(st);
@@ -354,25 +357,32 @@ internal static class Loans
 
         var why = Lbl(box, Reason(p), 12, Soft);
         why.style.whiteSpace = WhiteSpace.Normal;
-        why.style.marginTop = 6; why.style.marginBottom = 8;
+        why.style.marginTop = 6;
+        if (p.Flags.Count > 0)
+        {
+            var fl = Row(box);
+            fl.style.marginTop = 6;
+            foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(0xE07B39), 0, 20, 10);
+        }
 
         // Playing time: agreed vs actual on FM's ladder.
         Section(box, "PLAYING TIME");
         Ladder2(box, "Agreed", p.Agreed, p.AgreedLv, Hex(0x5B6B7E));
         Ladder2(box, "Actual", p.Actual, p.ActualLv, p.ActualLv > 0 ? sc : Muted);
 
-        // Rating: loan average, last five, trend, and the division percentile.
+        // Rating: loan average, last five and trend, then the division percentile.
         Section(box, "RATING");
         var rr = Row(box);
-        rr.style.alignItems = Align.FlexEnd;
-        rr.style.marginBottom = 6;
         Big(rr, p.Rating > 0 ? p.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "-", "loan average");
-        Big(rr, p.Last5 > 0 ? p.Last5.ToString("0.00", CultureInfo.InvariantCulture) : "-", "last five");
-        if (p.Rating > 0 && p.Last5 > 0)
+        if (p.Last5 > 0)
         {
-            float d = p.Last5 - p.Rating;
-            var tc = d > 0.1f ? Hex(0x4ED67E) : d < -0.1f ? Hex(0xE07B39) : Soft;
-            Big(rr, (d >= 0 ? "+" : "") + d.ToString("0.00", CultureInfo.InvariantCulture), d > 0.1f ? "improving" : d < -0.1f ? "falling" : "steady", tc);
+            Big(rr, p.Last5.ToString("0.00", CultureInfo.InvariantCulture), "last five");
+            if (p.Rating > 0)
+            {
+                float d = p.Last5 - p.Rating;
+                var tc = d > 0.1f ? Hex(0x4ED67E) : d < -0.1f ? Hex(0xE07B39) : Soft;
+                Big(rr, (d >= 0 ? "+" : "") + d.ToString("0.00", CultureInfo.InvariantCulture), d > 0.1f ? "improving" : d < -0.1f ? "falling" : "steady", tc);
+            }
         }
         int pct = -1;
         int n = 0;
@@ -386,17 +396,25 @@ internal static class Loans
                 pct = Mathf.Clamp(Mathf.RoundToInt(100f * (below + ties / 2f) / n), 0, 100);
             }
         }
-        var pr = Row(box);
-        pr.style.alignItems = Align.Center;
-        pr.style.height = 22;
-        var pb = Slots.Bar(pr, pct < 0 ? 0 : pct / 100f, pct < 0 ? Muted : Band(pct), 8, Track);
-        pb.style.flexGrow = 1; pb.style.marginRight = 10;
-        var pl = Lbl(pr, pct < 0 ? (div != null && !div.Done ? "reading..." : "-") : Tip.Ord(pct), 13, pct < 0 ? Muted : Band(pct), true);
-        pl.style.width = 64; pl.style.unityTextAlign = TextAnchor.MiddleRight;
-        var pn = Lbl(box, pct >= 0 ? $"Percentile of his rating among {n} players with {MinPeerApps:0}+ games in {Short(p.Div)}." :
-            p.Div != "" ? $"Percentile among players with {MinPeerApps:0}+ games in {p.Div}." : "League percentile: the loan club's division is not known.", 11, Muted);
-        pn.style.whiteSpace = WhiteSpace.Normal;
-        pn.style.marginTop = 2;
+        if (p.Div != "" && p.Rating > 0)
+        {
+            var lh = Row(box);
+            lh.style.marginTop = 8;
+            lh.style.alignItems = Align.Center;
+            var lt = Lbl(lh, "Among players in " + p.Div, 11.5f, Soft);
+            lt.style.flexShrink = 1; lt.style.overflow = Overflow.Hidden; lt.style.textOverflow = TextOverflow.Ellipsis;
+            Fill(Lbl(lh, "", 1, Muted));
+            bool reading = div != null && !div.Done;
+            var pv = Lbl(lh, pct >= 0 ? Tip.Ord(pct) + " percentile" : reading ? "reading league" : "too few rated", 12, pct >= 0 ? Band(pct) : Muted, pct >= 0);
+            pv.style.flexShrink = 0; pv.style.marginLeft = 8;
+            var pb = Slots.Bar(box, pct < 0 ? 0 : pct / 100f, pct < 0 ? Muted : Band(pct), 6, Track);
+            pb.style.marginTop = 5;
+            if (pct >= 0)
+            {
+                var pn = Lbl(box, $"{n} players with {MinPeerApps:0}+ games", 10.5f, Muted);
+                pn.style.marginTop = 3;
+            }
+        }
 
         // Output.
         Section(box, "OUTPUT");
@@ -404,15 +422,7 @@ internal static class Loans
         Big(orow, F0(p.Apps), "games");
         Big(orow, F0(p.Goals), "goals");
         Big(orow, F0(p.Assists), "assists");
-        if (p.Apps > 0) Big(orow, (((float.IsNaN(p.Goals) ? 0 : p.Goals) + (float.IsNaN(p.Assists) ? 0 : p.Assists)) / p.Apps).ToString("0.00", CultureInfo.InvariantCulture), "G+A per game");
-        var lvl = Lbl(box, (p.Club != "" ? p.Club : "Loan club") + (p.Div != "" ? " · " + p.Div : ""), 11.5f, Soft);
-        lvl.style.marginTop = 6;
-        if (p.Flags.Count > 0)
-        {
-            var fl = Row(box);
-            fl.style.marginTop = 6;
-            foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(0xE07B39), 0, 20, 10);
-        }
+        Big(orow, p.Apps > 0 ? (((float.IsNaN(p.Goals) ? 0 : p.Goals) + (float.IsNaN(p.Assists) ? 0 : p.Assists)) / p.Apps).ToString("0.00", CultureInfo.InvariantCulture) : "-", "G+A / game");
         Fade.In(box, 0.18f, 0.3f);
         Note($"player panel: {p.Name} {st}, rating {p.Rating} last5 {p.Last5}, percentile {(pct < 0 ? "-" : pct.ToString())} of {n} in '{p.Div}'");
     }
@@ -424,9 +434,9 @@ internal static class Loans
         switch (p.Status)
         {
             case "Not playing": return "He has not played for the loan club yet.";
-            case "On track": return $"Playing as agreed: {Short(p.Actual)} (agreed {Short(p.Agreed)}).";
-            case "Behind": return $"One step below the agreement: {Short(p.Actual)}, agreed {Short(p.Agreed)}.";
-            case "At risk": return $"Well below the agreement: {Short(p.Actual)}, agreed {Short(p.Agreed)}. Consider recalling him.";
+            case "On track": return p.ActualLv > p.AgreedLv ? $"Playing more than agreed: {Short(p.Actual)}." : $"Playing as agreed: {Short(p.Actual)}.";
+            case "Behind": return $"One step below what was agreed: {Short(p.Actual)} instead of {Short(p.Agreed)}.";
+            case "At risk": return $"Well below what was agreed: {Short(p.Actual)} instead of {Short(p.Agreed)}. Worth a recall or a word with the club.";
             default: return "FM gives no playing-time comparison for this loan.";
         }
     }
@@ -435,7 +445,8 @@ internal static class Loans
     {
         var l = Lbl(box, t, 10.5f, Muted, true);
         l.style.letterSpacing = 1f;
-        l.style.marginTop = 8; l.style.marginBottom = 4;
+        l.style.marginTop = 10; l.style.marginBottom = 5; l.style.paddingTop = 8;
+        l.style.borderTopWidth = 1; l.style.borderTopColor = Hex(0x1F2935);
     }
 
     private static void Ladder2(VisualElement box, string label, string text, int lv, Color c)
@@ -454,7 +465,7 @@ internal static class Loans
     private static void Big(VisualElement row, string big, string small, Color? c = null)
     {
         var e = new VisualElement();
-        e.style.marginRight = 18;
+        e.style.flexGrow = 1; e.style.flexBasis = 0;
         row.Add(e);
         Lbl(e, big, 18, c ?? Text, true);
         Lbl(e, small, 11, Muted);
@@ -466,7 +477,7 @@ internal static class Loans
         if (p.Div == "") return null;
         if (Divs.TryGetValue(p.Div, out var d))
         {
-            if (!d.Done && (d.Teams >= 0 && d.TeamsDone >= d.Teams && d.Got >= d.Want || now - d.Started > 12f)) { d.Done = true; Fm.Release(d.Handles); Note($"division {d.Name}: {d.Players.Count} players read in {now - d.Started:0.0} s"); _next = 0; }
+            if (!d.Done && (d.Teams >= 0 && d.TeamsDone >= d.Teams && (d.Got >= d.Want || now - d.Last > 1.2f) || now - d.Started > 10f)) { d.Done = true; Fm.Release(d.Handles); Note($"division {d.Name}: {d.Players.Count} players read in {now - d.Started:0.0} s"); _next = 0; }
             return d;
         }
         d = new Div { Name = p.Div, Started = now };
@@ -495,7 +506,7 @@ internal static class Loans
                         dd.Want++;
                         bool gotR = false, gotA = false;
                         foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
-                            Fm.Request(x, path, rv => { var r = Fm.Num(rv); if (gotR || r == null || double.IsNaN(r.Value)) return; gotR = true; dd.Players[idx] = ((float)r.Value, dd.Players[idx].Apps); if (gotA) dd.Got++; }).Also(dd.Handles);
+                            Fm.Request(x, path, rv => { var r = Fm.Num(rv); if (gotR || r == null || double.IsNaN(r.Value)) return; gotR = true; dd.Last = Time.realtimeSinceStartup; dd.Players[idx] = ((float)r.Value, dd.Players[idx].Apps); if (gotA) dd.Got++; }).Also(dd.Handles);
                         foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })
                             Fm.Request(x, path, av =>
                             {
@@ -504,10 +515,11 @@ internal static class Loans
                                 float f = a != null && !double.IsNaN(a.Value) ? (float)a.Value : float.NaN;
                                 if (float.IsNaN(f)) { try { var s = Fm.Text(av.AsString() ?? ""); int k = 0; while (k < s.Length && char.IsDigit(s[k])) k++; if (k > 0) f = float.Parse(s.Substring(0, k), CultureInfo.InvariantCulture); } catch { } }
                                 if (float.IsNaN(f)) return;
-                                gotA = true; dd.Players[idx] = (dd.Players[idx].Rating, f); if (gotR) dd.Got++;
+                                gotA = true; dd.Last = Time.realtimeSinceStartup; dd.Players[idx] = (dd.Players[idx].Rating, f); if (gotR) dd.Got++;
                             }).Also(dd.Handles);
                     }
                     dd.TeamsDone++;
+                    dd.Last = Time.realtimeSinceStartup;
                     _next = 0;
                 }).Also(dd.Handles);
             }

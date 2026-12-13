@@ -30,6 +30,8 @@ internal static class Sections
         public int Asked, Got;
         public bool Read, Failed, Logged;
         public string Sig;
+        public VisualElement Pw;
+        public Rect Placed;
         public float AskedAt;
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
@@ -38,6 +40,7 @@ internal static class Sections
     private static readonly Dictionary<string, string> Chosen = new();   // tab -> category ("" = all)
     private static readonly List<object> Keep = new();
     private static float _next;
+    private static readonly Dictionary<IntPtr, (VisualElement Grid, float At)> GridOf = new();
     private static int _notes;
     private const string All = "";
 
@@ -51,14 +54,27 @@ internal static class Sections
         {
             var g = sw.hierarchy[i];
             if (g == null || g.resolvedStyle.display == DisplayStyle.None) continue;
-            string tab = g.name.EndsWith("TeamAnalysis") ? "team" : g.name.EndsWith("PlayerAnalytics") ? "player" : null;
-            if (tab == null) continue;
-            var gs = FindGrid(g);
+            VisualElement gs = null;
+            if (GridOf.TryGetValue(g.Pointer, out var c) && (c.Grid != null && c.Grid.panel != null || now - c.At < 2f)) gs = c.Grid;
+            else { gs = FindGrid(g); GridOf[g.Pointer] = (gs, now); }
             if (gs == null) continue;
-            if (!States.TryGetValue(gs.Pointer, out var st)) { st = new State { Grid = gs, Tab = tab }; States[gs.Pointer] = st; }
+            string tab = TabOf(gs, sw);
+            if (tab == null) { if (_notes++ < 10) Out.Line("sections: analytics grid under an unnamed page"); continue; }
+            if (!States.TryGetValue(gs.Pointer, out var st)) { st = new State { Grid = gs, Tab = tab }; States[gs.Pointer] = st; if (_notes++ < 10) Out.Line($"sections: {tab} analytics grid found"); }
             try { Run(st, now); }
             catch (Exception e) { st.Failed = true; if (_notes++ < 10) Out.Line("sections: " + e.Message); }
         }
+    }
+
+    private static string TabOf(VisualElement gs, VisualElement sw)
+    {
+        for (var a = gs; a != null && a.Pointer != sw.Pointer; a = a.hierarchy.parent)
+        {
+            var n = a.name ?? "";
+            if (n.Contains("PlayerAnalytics")) return "player";
+            if (n.Contains("TeamAnalysis") || n.Contains("TeamAnalytics")) return "team";
+        }
+        return null;
     }
 
     private static void Drop()
@@ -69,7 +85,7 @@ internal static class Sections
 
     private static VisualElement FindGrid(VisualElement root)
     {
-        foreach (var e in Walk(root, 0, 14)) if (e.TryCast<GridSelector>() != null) return e;
+        foreach (var e in Walk(root, 0, 34)) if (e.TryCast<GridSelector>() != null && e.resolvedStyle.display != DisplayStyle.None) return e;
         return null;
     }
 
@@ -121,6 +137,7 @@ internal static class Sections
             st.Sig = sig;
             if (!BuildBar(st, counts, items.Count, pick)) return;
         }
+        Place(st);
         // Show the chosen section only (every tick: FM may rebuild its tiles).
         for (int i = 0; i < items.Count; i++)
         {
@@ -225,29 +242,52 @@ internal static class Sections
         }
         if (host == null || row == null) { if (_notes++ < 10) Out.Line("sections: no Choose Visuals strip found"); st.Failed = true; return false; }
         st.Host = host;
+        st.Pw = null;
+        foreach (var e in Walk(row, 0, 8)) if (e.TryCast<SIFloatingPopupWidget>() != null) { st.Pw = e; break; }
         st.Bar?.RemoveFromHierarchy();
         var bar = new VisualElement { name = "olr-sections" };
         st.Bar = bar;
-        var rl = row.layout;
         var s = bar.style;
         s.position = Position.Absolute;
-        s.left = 0;
-        s.top = float.IsNaN(rl.y) ? 0 : rl.y;
-        s.height = float.IsNaN(rl.height) || rl.height < 24 ? 34 : rl.height;
-        s.right = 260;
         s.flexDirection = FlexDirection.Row;
         s.alignItems = Align.Center;
+        s.justifyContent = Justify.FlexEnd;
         s.flexWrap = Wrap.NoWrap;
         host.hierarchy.Add(bar);
+        Place(st);
         Tip.Font(st.Grid, bar);
 
-        var cap = KeyFindings.Lbl(bar, "SECTIONS", 11, KeyFindings.Muted, true);
+        var cap = KeyFindings.Lbl(bar, "CATEGORY", 11, KeyFindings.Muted, true);
         cap.style.letterSpacing = 1.2f;
         cap.style.marginRight = 10;
         Chip(bar, st, $"All  {total}", All, pick == All);
         foreach (var (cat, n) in counts) Chip(bar, st, $"{cat}  {n}", cat, pick == cat);
         if (_notes++ < 10) Out.Line($"sections: {st.Tab} bar in #{host.name}: " + string.Join(", ", counts.Select(x => $"{x.Cat} {x.N}")) + $"; showing {(pick == All ? "all" : pick)}");
         return true;
+    }
+
+    // Right-aligned in the strip, ending just left of FM's Choose Visuals button (FM's own All / Goalkeepers /
+    // Defenders... chips keep the left of the strip on Player Analytics).
+    private static void Place(State st)
+    {
+        var bar = st.Bar; var host = st.Host;
+        if (bar == null || host == null) return;
+        var hb = host.worldBound;
+        float k = host.layout.width > 1 ? hb.width / host.layout.width : 1f;
+        if (k <= 0 || float.IsNaN(k)) k = 1f;
+        Rect r;
+        if (st.Pw != null && st.Pw.panel != null && st.Pw.worldBound.width > 1)
+        {
+            var pb = st.Pw.worldBound;
+            r = new Rect(0, (pb.y - hb.y) / k, (hb.xMax - pb.xMin) / k + 10f, pb.height / k);
+        }
+        else r = new Rect(0, 0, 260, 34);
+        if (Mathf.Abs(r.y - st.Placed.y) < 0.5f && Mathf.Abs(r.width - st.Placed.width) < 0.5f && Mathf.Abs(r.height - st.Placed.height) < 0.5f) return;
+        st.Placed = r;
+        bar.style.top = r.y;
+        bar.style.height = Mathf.Max(26, r.height);
+        bar.style.right = r.width;
+        bar.style.left = StyleKeyword.Auto;
     }
 
     private static void Chip(VisualElement bar, State st, string text, string cat, bool on)

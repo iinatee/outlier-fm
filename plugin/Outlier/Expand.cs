@@ -206,6 +206,7 @@ internal static class Expand
     {
         var top = card.panel?.visualTree;
         if (top == null) return (null, null, null);
+        var tbr = top.worldBound;
         var stack = new Stack<VisualElement>();
         stack.Push(top);
         int seen = 0;
@@ -214,7 +215,10 @@ internal static class Expand
             var e = stack.Pop();
             seen++;
             if (e == null || e.Pointer == card.Pointer || (_root != null && e.Pointer == _root.Pointer)) continue;
-            if (e.resolvedStyle.display == DisplayStyle.None) continue;
+            if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
+            // FM parks hidden pages far off screen (x -49957 seen 23:10): skip them and everything in them.
+            var wb = e.worldBound;
+            if (!float.IsNaN(wb.width) && wb.width > 0 && (wb.xMax < tbr.xMin - 4 || wb.xMin > tbr.xMax + 4 || wb.yMax < tbr.yMin - 4 || wb.yMin > tbr.yMax + 4)) continue;
             if (e.TryCast<GridSelector>() != null)
             {
                 var t = Match(e, chart);

@@ -53,6 +53,8 @@ internal static class Formations
         public string Fmt = "0";
         public float W = 70;
         public string Suffix = "";
+        public string Chip;
+        public string Short => Chip ?? Tip;
     }
 
     private sealed class Side
@@ -138,7 +140,7 @@ internal static class Formations
                 var f = new F { Index = i, Src = row };
                 s.Rows.Add(f);
                 if (row == null) continue;
-                Slots.Text(s.Handles, row, new[] { "FormationName", "Name", "Formation", "Formation.Name" }, (t, _) => { f.Name = t; _next = 0; });
+                AskName(s.Handles, row, f, i == 0);
                 Slots.Num(s.Handles, row, new[] { "FormationUsedMinutes" }, (v, _) => { f.Min = v; _next = 0; });
                 Slots.Num(s.Handles, row, new[] { "ChancesCreated" }, (v, _) => { f.Ccc = v; _next = 0; });
                 Slots.Num(s.Handles, row, new[] { "FormationStarted" }, (v, _) => f.Starts = v);
@@ -172,6 +174,39 @@ internal static class Formations
         if (s.ExtraAsked && Found.Count > 0 && now - s.ExtraAt < 1.5f) return;
         s.Built = true;
         Build(s);
+    }
+
+    private static readonly string[] NamePaths = { "FormationName", "FormationNameNoWords", "Formation.FormationName", "Formation.Name", "Name", "FormationType", "Formation" };
+
+    private static void AskName(List<(Bindings.Key, Bindings.ValueChangedCallback)> handles, TypedValue row, F f, bool log)
+    {
+        int best = int.MaxValue;
+        for (int k = 0; k < NamePaths.Length; k++)
+        {
+            int rank = k; var path = NamePaths[k];
+            handles.Add(Fm.Request(row, path, v =>
+            {
+                if (v == null) return;
+                string t = null;
+                try { t = Fm.Text(v.AsString() ?? ""); } catch { }
+                if (log && _notes++ < 40) Out.Line($"formations: name path {path} -> '{t}' ({Fm.Cls(v.Get())})");
+                if (string.IsNullOrWhiteSpace(t) || t.StartsWith("FM.") || t.StartsWith("SI.") || t.StartsWith("Il2Cpp") || rank >= best) return;
+                if (float.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) return;
+                if (t.StartsWith("Formation") && t.Length > 9 && char.IsDigit(t[9])) t = Pretty(t.Substring(9));
+                best = rank; f.Name = t; _next = 0;
+                foreach (var sd in Sides.Values) if (sd.Rows.Contains(f)) sd.Built = false;
+            }));
+        }
+    }
+
+    // Enum names like "4231DMWide" -> "4-2-3-1 DM Wide".
+    private static string Pretty(string e)
+    {
+        int k = 0;
+        while (k < e.Length && char.IsDigit(e[k])) k++;
+        var digits = string.Join("-", e.Substring(0, k).ToCharArray());
+        var rest = Nice(e.Substring(k)).Replace("D M", "DM").Replace("A M", "AM").Replace("W B", "WB").Replace("S W", "SW").Replace("F B", "FB");
+        return (digits + " " + rest).Trim();
     }
 
     // ---- finding figures FM holds but doesn't show ------------------------------------------------------
@@ -290,7 +325,7 @@ internal static class Formations
             new M { Key = "starts", Head = "STARTS", Get = f => f.Starts, Dir = 0, W = 62, Tip = "Matches started in it" },
             new M { Key = "games", Head = "GAMES", Get = f => f.Games, Dir = 0, W = 62, Tip = "Games it was used in" },
             new M { Key = "ccc", Head = s.Ip ? "CCC FOR" : "CCC AGST", Get = f => f.Ccc, Dir = 0, W = 72, Tip = s.Ip ? "Clear-cut chances for" : "Clear-cut chances against" },
-            new M { Key = "ccc90", Head = "CCC /90", Get = f => f.Per90, Dir = s.Ip ? 1 : -1, Fmt = "0.00", W = 72, Tip = s.Ip ? "Clear-cut chances for per 90" : "Clear-cut chances against per 90" },
+            new M { Key = "ccc90", Head = "CCC /90", Get = f => f.Per90, Dir = s.Ip ? 1 : -1, Fmt = "0.00", W = 72, Tip = s.Ip ? "Clear-cut chances for per 90" : "Clear-cut chances against per 90", Chip = s.Ip ? "Chances created /90" : "Chances conceded /90" },
             new M { Key = "every", Head = "1 EVERY", Get = f => f.Every > 0 ? f.Every : f.Ccc > 0 && f.Min > 0 ? f.Min / f.Ccc : float.NaN, Dir = 0, W = 78, Suffix = "'", Tip = s.Ip ? "One clear-cut chance created every" : "One clear-cut chance conceded every" },
         };
         foreach (var name in Found.Keys.OrderBy(k => k))
@@ -305,18 +340,20 @@ internal static class Formations
             {
                 ms.Add(new M { Key = nm, Head = Nice(nm).ToUpperInvariant(), Get = f => f.Extra.TryGetValue(nm, out var v) ? v : float.NaN, Dir = 0, Fmt = "0.##", W = 76, Tip = Nice(nm) });
                 if (dir != 0)
-                    ms.Add(new M { Key = nm + "/90", Head = (Nice(nm) + " /90").ToUpperInvariant(), Get = f => f.Extra.TryGetValue(nm, out var v) && f.Min > 0 ? v * 90f / f.Min : float.NaN, Dir = dir, Fmt = "0.00", W = 86, Tip = Nice(nm) + " per 90" });
+                    ms.Add(new M { Key = nm + "/90", Head = (Nice(nm) + " /90").ToUpperInvariant(), Get = f => f.Extra.TryGetValue(nm, out var v) && f.Min > 0 ? v * 90f / f.Min : float.NaN, Dir = dir, Fmt = "0.00", W = 86, Tip = Nice(nm) + " per 90", Chip = Nice(nm) + " /90" });
             }
         }
         return ms;
     }
+
+    // Which measure the bars show, per side (Nathan 23:12: richer, but shown cleanly, not crammed).
+    private static readonly Dictionary<bool, string> Shown = new();
 
     private static void Build(Side s)
     {
         var rows = s.Rows.Where(f => f.Name != "" || !float.IsNaN(f.Min)).ToList();
         var ok = rows.Where(f => f.Min >= MinMinutes).ToList();
         var ms = Measures(s, rows);
-        // Places among our 90+ minute formations for every rated measure; score = their mean.
         foreach (var f in rows) { f.Places.Clear(); f.Score = -1; }
         foreach (var m in ms.Where(m => m.Dir != 0))
         {
@@ -329,10 +366,14 @@ internal static class Formations
         var ranked = ok.Where(f => f.Score >= 0).OrderBy(f => f.Score).ToList();
         var best = ranked.Count > 1 ? ranked[^1] : null;
         var worst = ranked.Count > 1 && ranked[0].Score < ranked[^1].Score ? ranked[0] : null;
-        var order = rows.OrderByDescending(f => f.Score).ThenByDescending(f => float.IsNaN(f.Min) ? 0 : f.Min).ToList();
         float maxMin = rows.Count > 0 ? rows.Max(f => float.IsNaN(f.Min) ? 0 : f.Min) : 1f;
         if (maxMin <= 0) maxMin = 1f;
-        int rated = ms.Count(m => m.Dir != 0);
+        var rated = ms.Where(m => m.Dir != 0).ToList();
+        if (!Shown.TryGetValue(s.Ip, out var shownKey) || rated.All(m => m.Key != shownKey)) shownKey = rated.Count > 0 ? rated[0].Key : null;
+        var sm = rated.FirstOrDefault(m => m.Key == shownKey);
+        var order = sm == null ? rows.OrderByDescending(f => f.Min).ToList()
+            : rows.OrderByDescending(f => f.Places.TryGetValue(sm.Key, out var p) ? p : -1).ThenByDescending(f => float.IsNaN(f.Min) ? 0 : f.Min).ToList();
+        float maxV = sm == null ? 1f : Mathf.Max(1e-4f, rows.Select(sm.Get).Where(v => !float.IsNaN(v)).DefaultIfEmpty(1f).Max());
 
         var slot = s.Slot;
         slot.Clear();
@@ -341,83 +382,102 @@ internal static class Formations
         slot.style.display = DisplayStyle.Flex;
         slot.style.flexShrink = 0;
         slot.style.marginBottom = 12;
-        slot.style.height = Mathf.Clamp(44 + 24 + order.Count * 28 + 22, 130, 330);
+        slot.style.minWidth = 0;
+        int shownRows = Math.Min(order.Count, 8);
+        float h = 12 + 22 + (rated.Count > 1 ? 30 : 0) + 20 + shownRows * 24 + 22 + 12;
+        slot.style.height = h;
+        // The panel sits absolutely inside the slot: its content never widens FM's column.
         var box = Slots.Box(slot);
-        box.style.flexGrow = 1;
+        box.style.position = Position.Absolute;
+        box.style.left = 0; box.style.right = 0; box.style.top = 0; box.style.bottom = 0;
+        box.style.overflow = Overflow.Hidden;
         Tip.Font(s.Table ?? slot, box);
 
         var head = Row(box);
         head.style.alignItems = Align.Center;
-        head.style.marginBottom = 6;
-        var cap = Lbl(head, "FORMATIONS COMPARED", 11, Muted, true);
-        cap.style.letterSpacing = 1.2f;
-        cap.style.marginRight = 12;
-        Fill(Lbl(head, s.Ip ? "In possession: how each shape creates" : "Out of possession: how each shape protects", 12, Soft));
+        head.style.height = 22;
+        var cap = Lbl(head, s.Ip ? "IN POSSESSION · FORMATIONS COMPARED" : "OUT OF POSSESSION · FORMATIONS COMPARED", 11, Muted, true);
+        cap.style.letterSpacing = 1.1f;
+        Fill(Lbl(head, "", 1, Muted));
+        Lbl(head, $"{ok.Count} rated · {MinMinutes:0}+ min", 11, Muted);
 
-        var sv = new ScrollView(ScrollViewMode.Horizontal);
-        sv.style.flexGrow = 1;
-        box.Add(sv);
-        var table = new VisualElement();
-        sv.Add(table);
+        if (rated.Count > 1)
+        {
+            var chips = Row(box);
+            chips.style.height = 30; chips.style.alignItems = Align.Center; chips.style.flexWrap = Wrap.NoWrap; chips.style.overflow = Overflow.Hidden;
+            foreach (var m in rated)
+            {
+                var mk = m.Key;
+                var b = ChipButton(chips, m.Short, m.Key == shownKey, () => { Shown[s.Ip] = mk; Build(s); }, s.Keep);
+                b.style.marginLeft = 0; b.style.marginRight = 6; b.style.flexShrink = 0;
+            }
+        }
 
-        var colHead = Row(table);
-        colHead.style.height = 22;
+        var colHead = Row(box);
+        colHead.style.height = 20;
         colHead.style.alignItems = Align.Center;
         colHead.style.borderBottomWidth = 1; colHead.style.borderBottomColor = Line;
-        Cell(colHead, "FORMATION", 150, false, 10.5f, Muted, true).style.letterSpacing = 0.8f;
-        Cell(colHead, "MINUTES", 180, false, 10.5f, Muted, true).style.letterSpacing = 0.8f;
-        foreach (var m in ms) Cell(colHead, m.Head, m.W, true, 10.5f, m.Dir != 0 ? Soft : Muted, true).style.letterSpacing = 0.6f;
-        Cell(colHead, "SCORE", 64, true, 10.5f, Text, true).style.letterSpacing = 0.8f;
+        Cell(colHead, "FORMATION", 0, false, 10.5f, Muted, true).style.flexGrow = 1.1f;
+        Cell(colHead, "MINUTES", 0, false, 10.5f, Muted, true).style.flexGrow = 0.9f;
+        Cell(colHead, sm == null ? "" : sm.Short.ToUpperInvariant(), 0, false, 10.5f, Soft, true).style.flexGrow = 1.4f;
+        Cell(colHead, "SCORE", 54, true, 10.5f, Text, true);
+        for (int ci = 0; ci < colHead.childCount; ci++) { var l = colHead[ci]; if (ci < 3) l.style.flexBasis = 0; l.style.letterSpacing = 0.6f; }
 
-        foreach (var f in order)
+        foreach (var f in order.Take(shownRows))
         {
             bool isRated = f.Score >= 0;
-            var r = Row(table);
-            r.style.height = 28;
+            var r = Row(box);
+            r.style.height = 24; r.style.flexShrink = 0;
             r.style.alignItems = Align.Center;
             r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(0x1C2530);
             s.RowEls[f.Index] = r;
 
             var nameCell = Row(r);
-            nameCell.style.width = 150; nameCell.style.flexShrink = 0; nameCell.style.alignItems = Align.Center; nameCell.style.paddingLeft = 6;
-            Lbl(nameCell, f.Name == "" ? "-" : f.Name, 13, isRated ? Text : Soft, true);
+            nameCell.style.flexGrow = 1.1f; nameCell.style.flexBasis = 0; nameCell.style.minWidth = 0; nameCell.style.alignItems = Align.Center; nameCell.style.paddingLeft = 6;
+            var nl = Lbl(nameCell, f.Name == "" ? "Formation " + (f.Index + 1) : f.Name, 12.5f, isRated ? Text : Soft, true);
+            nl.style.flexShrink = 1; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
             if (f == best) Flag(nameCell, "BEST", Hex(0x4ED67E));
             else if (f == worst) Flag(nameCell, "WORST", Hex(0xE07B39));
 
             var minCell = Row(r);
-            minCell.style.width = 180; minCell.style.flexShrink = 0; minCell.style.alignItems = Align.Center; minCell.style.paddingRight = 10; minCell.style.paddingLeft = 6;
-            var mt = Slots.Bar(minCell, float.IsNaN(f.Min) ? 0 : f.Min / maxMin, Hex(0x5B6B7E), 6, Track);
-            mt.style.flexGrow = 1;
-            var ml = Lbl(minCell, float.IsNaN(f.Min) ? "-" : f.Min.ToString("#,0", CultureInfo.InvariantCulture) + "'" + (float.IsNaN(f.Pct) ? "" : $" {f.Pct:0}%"), 11.5f, Soft);
-            ml.style.width = 82; ml.style.unityTextAlign = TextAnchor.MiddleRight;
+            minCell.style.flexGrow = 0.9f; minCell.style.flexBasis = 0; minCell.style.minWidth = 0; minCell.style.alignItems = Align.Center; minCell.style.paddingLeft = 6; minCell.style.paddingRight = 10;
+            var mt = Slots.Bar(minCell, float.IsNaN(f.Min) ? 0 : f.Min / maxMin, Hex(0x5B6B7E), 5, Track);
+            mt.style.flexGrow = 1; mt.style.minWidth = 12;
+            var ml = Lbl(minCell, float.IsNaN(f.Min) ? "-" : f.Min.ToString("#,0", CultureInfo.InvariantCulture) + "'", 11.5f, Soft);
+            ml.style.width = 50; ml.style.flexShrink = 0; ml.style.unityTextAlign = TextAnchor.MiddleRight;
 
-            foreach (var m in ms)
-            {
-                float v = m.Get(f);
-                bool has = f.Places.TryGetValue(m.Key, out var place);
-                var col = m.Dir != 0 && has ? Band(place) : float.IsNaN(v) ? Muted : Soft;
-                Cell(r, float.IsNaN(v) ? "-" : v.ToString(m.Fmt, CultureInfo.InvariantCulture) + m.Suffix, m.W, true, m.Dir != 0 ? 13 : 12, col, m.Dir != 0 && has);
-            }
-            Cell(r, isRated ? f.Score.ToString(CultureInfo.InvariantCulture) : "few mins", 64, true, isRated ? 14 : 11, isRated ? Band(f.Score) : Muted, isRated);
+            var valCell = Row(r);
+            valCell.style.flexGrow = 1.4f; valCell.style.flexBasis = 0; valCell.style.minWidth = 0; valCell.style.alignItems = Align.Center; valCell.style.paddingLeft = 6; valCell.style.paddingRight = 6;
+            float v = sm == null ? float.NaN : sm.Get(f);
+            bool has = sm != null && f.Places.TryGetValue(sm.Key, out var place);
+            int pl = has ? f.Places[sm.Key] : -1;
+            var col = pl >= 0 ? Band(pl) : Hex(0x3A4656);
+            var vb = Slots.Bar(valCell, float.IsNaN(v) ? 0 : v / maxV, col, 8, Track);
+            vb.style.flexGrow = 1; vb.style.minWidth = 12;
+            var vl = Lbl(valCell, float.IsNaN(v) ? "-" : v.ToString(sm.Fmt, CultureInfo.InvariantCulture), 12.5f, pl >= 0 ? col : Muted, pl >= 0);
+            vl.style.width = 46; vl.style.flexShrink = 0; vl.style.unityTextAlign = TextAnchor.MiddleRight;
+
+            Cell(r, isRated ? f.Score.ToString(CultureInfo.InvariantCulture) : "–", 54, true, 13, isRated ? Band(f.Score) : Muted, isRated);
 
             var ff = f;
             Slots.Click(r, () => Select(s, ff.Index), s.Keep);
             Tip.Hot(r, Color.clear, Hex(0x1D2734), Color.clear, Color.clear);
             Tip.Add(r, (_, __) => TipFor(s, ff, ms, ranked.Count, ranked.IndexOf(ff)));
         }
-        var note = Lbl(box, $"Coloured figures are rated: place among your formations with {MinMinutes:0}+ minutes (100 best, 0 worst; fewer is better for anything conceded). Score = mean of {rated} rated figure{(rated == 1 ? "" : "s")}. Click a row to show it on the pitch.", 11, Muted);
-        note.style.marginTop = 6;
-        note.style.whiteSpace = WhiteSpace.Normal;
+        string more = order.Count > shownRows ? $"{order.Count - shownRows} more with fewer minutes. " : "";
+        var note = Lbl(box, more + "Hover a row for every figure; click it to show it on the pitch. Score = mean place among your rated formations (100 best).", 10.5f, Muted);
+        note.style.marginTop = 5;
+        note.style.whiteSpace = WhiteSpace.NoWrap; note.style.overflow = Overflow.Hidden; note.style.textOverflow = TextOverflow.Ellipsis;
         Highlight(s);
-        Fade.In(box, 0.2f, 0.2f);
-        if (_notes++ < 30) Out.Line($"formations: {(s.Ip ? "IP" : "OOP")} table, {order.Count} formations ({ok.Count} with {MinMinutes:0}+ min), {ms.Count} measures ({Found.Count} hidden): " +
-            string.Join(", ", order.Take(4).Select(f => $"{f.Name} {f.Min:0}' st {f.Starts} g {f.Games} ccc {f.Ccc}")));
+        Fade.In(box, 0.18f, 0.3f);
+        if (_notes++ < 30) Out.Line($"formations: {(s.Ip ? "IP" : "OOP")} view, {order.Count} formations ({ok.Count} with {MinMinutes:0}+ min), {rated.Count} rated measures ({Found.Count} hidden figures), showing {sm?.Short}: " +
+            string.Join(", ", order.Take(4).Select(f => $"'{f.Name}' {f.Min:0}' st {f.Starts} g {f.Games} ccc {f.Ccc}")));
     }
 
     private static Label Cell(VisualElement row, string t, float w, bool right, float size, Color c, bool bold)
     {
         var l = Lbl(row, t, size, c, bold);
-        l.style.width = w; l.style.flexShrink = 0;
+        if (w > 0) { l.style.width = w; l.style.flexShrink = 0; } else { l.style.minWidth = 0; l.style.flexShrink = 1; }
         l.style.paddingLeft = 6; l.style.paddingRight = 6;
         l.style.unityTextAlign = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
         l.style.overflow = Overflow.Hidden;
