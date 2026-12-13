@@ -278,6 +278,7 @@ internal static class ClubSite
             _directState = 3;
             Fm.Release(Handles);
             Direct.RemoveAll(k => string.IsNullOrEmpty(k.Name));
+            if (_notes++ < 10) Out.Line("clubsite: names " + string.Join(", ", Direct.Select(k => $"{k.Name}[{k.Name.Length}]")));
             if (_notes++ < 10) Out.Line($"clubsite: squad read directly, {Direct.Count} players ({_answered}/{_issued} answers)");
         }
         return _directState == 3 ? Direct : new List<League.Known>();

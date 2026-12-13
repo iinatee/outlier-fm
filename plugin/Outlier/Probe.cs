@@ -189,16 +189,22 @@ internal static class Fm
 
     // FM prefixes some names with a base64 link blob ("Click to view X's profile").
     // Strip it: find the shortest base64 prefix that decodes to a blob ending in its own tooltip string.
-    public static string Text(string s)
+    public static string Text(string s) => Clean(Raw(s));
+
+    private static string Raw(string s)
     {
         // FM's link strings are "\x01<base64 link data>\x02<text>\x01" (seen in league-sample.tsv, 13 Dec).
         if (s != null && s.IndexOf('\x02') >= 0) return s.Substring(s.IndexOf('\x02') + 1).Split('\x01')[0];
         if (string.IsNullOrEmpty(s) || s.Length < 12 || !s.StartsWith("BAAAA") && !s.StartsWith("AwAAA") && !s.StartsWith("AgAAA") && !s.StartsWith("AQAAA")) return s;
-        for (int k = 8; k <= s.Length; k += 4)
+        // The link data may be unpadded base64 of any length, so try every cut, padding as needed.
+        for (int k = 8; k <= s.Length; k++)
         {
             try
             {
-                var bytes = Convert.FromBase64String(s.Substring(0, k));
+                string part = s.Substring(0, k);
+                if (k % 4 == 1) continue;
+                if (k % 4 != 0) part += new string('=', 4 - k % 4);
+                var bytes = Convert.FromBase64String(part);
                 string latin = System.Text.Encoding.Latin1.GetString(bytes);
                 int at = latin.IndexOf("Click to view ", StringComparison.Ordinal);
                 if (at < 4) continue;
@@ -208,6 +214,20 @@ internal static class Fm
             catch { }
         }
         return s;
+    }
+
+    // Display text only: cut at the first control character, drop zero-width and private-use marks.
+    private static string Clean(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return s;
+        var sb = new StringBuilder(s.Length);
+        foreach (char c in s)
+        {
+            if (c < ' ' || c == '\x7f') break;
+            if (c >= '\u200b' && c <= '\u200f' || c >= '\u2060' && c <= '\u206f' || c == '\ufeff' || c >= '\ue000' && c <= '\uf8ff') continue;
+            sb.Append(c);
+        }
+        return sb.ToString().Trim();
     }
 
     public static int N(Il2CppSystem.Collections.IList l) => l == null ? 0 : l.Cast<Il2CppSystem.Collections.ICollection>().Count;
