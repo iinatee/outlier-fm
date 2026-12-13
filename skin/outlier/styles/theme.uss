@@ -32,7 +32,7 @@
     /* Attribute scale (1-20), Nathan's colours. Text colour only. */
     --olr-attr-20: #FFD60A;     /* 20 */
     --olr-attr-16: #F2D878;     /* 16-19 */
-    --olr-attr-14: #6EEDB0;     /* 14-15 */
+    --olr-attr-14: #4ED67E;     /* 14-15 */
     --olr-attr-12: #7AEECA;     /* 12-13 */
     --olr-attr-10: #3CC4F5;     /* 10-11 */
     --olr-attr-8: #288CFF;      /* 8-9 */
