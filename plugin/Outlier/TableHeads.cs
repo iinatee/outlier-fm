@@ -23,8 +23,8 @@ internal static class TableHeads
     {
         new[] { "Pkd", "Pos" },
         new[] { "Pas %", "Passes" },
-        new[] { "Key Ps", "Key Passes", "Key Pass", "Key P" },
-        new[] { "OP-KP", "Open-Play KP", "OP Key P", "OP KP" },
+        new[] { "Key Ps", "Key Passes", "Key Pass" },
+        new[] { "OP-KP", "Open-Play KP", "OP Key" },
     };
     private static readonly Dictionary<string, string[]> Titles = BuildTitles();
     private static Dictionary<string, string[]> BuildTitles()
