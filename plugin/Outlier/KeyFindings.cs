@@ -113,7 +113,7 @@ internal static class KeyFindings
             bool on = Displayed(_grid, _host);
             _root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             if (!on) return;
-            Enforce();
+            Enforce(now);
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
@@ -141,6 +141,9 @@ internal static class KeyFindings
         _grid = grid; _switch = sw; _host = host;
         _sig = null; _stable = 0; _scatterLogged = false;
         _next = 0;
+        // A new grid (FM rebuilds the Data Hub when you come back to it) must be pinned afresh,
+        // even when the switch rectangle is the same as last time.
+        _lastRect = default;
         _root = new VisualElement { name = RootName };
         var s = _root.style;
         s.position = Position.Absolute;
@@ -167,6 +170,7 @@ internal static class KeyFindings
                     var c = _grid.hierarchy[i];
                     if (c != null) c.style.visibility = new StyleEnum<Visibility>(StyleKeyword.Null);
                 }
+                _grid.style.opacity = new StyleFloat(StyleKeyword.Null);
             }
             _root?.RemoveFromHierarchy();
         }
@@ -177,8 +181,9 @@ internal static class KeyFindings
     }
 
     private static Rect _lastRect;
+    private static float _repinAt;
 
-    private static void Enforce()
+    private static void Enforce(float now)
     {
         int n = _grid.hierarchy.childCount;
         for (int i = 0; i < n; i++)
@@ -186,13 +191,19 @@ internal static class KeyFindings
             var c = _grid.hierarchy[i];
             if (c != null && c.style.visibility.value != Visibility.Hidden) c.style.visibility = Visibility.Hidden;
         }
+        // FM's scatter draws its dots with their own visibility, so the grid is also made fully transparent.
+        if (_grid.style.opacity.value != 0f) _grid.style.opacity = 0f;
         if (_root.hierarchy.parent == null) _host.hierarchy.Add(_root);
         if (_host.hierarchy.IndexOf(_root) != _host.hierarchy.childCount - 1) _root.BringToFront();
         // Pin to the switch's rectangle, in the host's coordinates.
         var r = _switch.layout;
-        if (float.IsNaN(r.width) || r.width < 10) return;
-        if (r != _lastRect)
+        if (float.IsNaN(r.width) || r.width < 10 || float.IsNaN(r.height) || r.height < 10) return;
+        // Re-pin when the switch moves or resizes, and also when our screen's own size has drifted from it.
+        var mine = _root.layout;
+        bool drift = float.IsNaN(mine.width) || Mathf.Abs(mine.width - r.width) > 1f || Mathf.Abs(mine.height - r.height) > 1f;
+        if (r != _lastRect || (drift && now >= _repinAt))
         {
+            _repinAt = now + 0.25f;
             _lastRect = r;
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
@@ -534,7 +545,9 @@ internal static class KeyFindings
         top.style.alignItems = Align.Center;
         top.style.marginBottom = 6;
         var n = Lbl(top, name, 15, Text, true);
-        n.style.width = 96;
+        n.style.minWidth = 96;
+        n.style.marginRight = 12;
+        n.style.flexShrink = 0;
         if (!string.IsNullOrEmpty(chip)) ChipEl(top, chip);
         if (!string.IsNullOrEmpty(text))
         {
@@ -571,7 +584,7 @@ internal static class KeyFindings
             r.style.borderTopWidth = 1;
             r.style.borderTopColor = Hex(0x222C38);
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
-            var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1;
+            var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
             var v = Lbl(r, Num(s.Subj), 13.5f, Text, true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
             var a = Lbl(r, Num(s.Comp), 13, Muted); a.style.width = 60; a.style.unityTextAlign = TextAnchor.MiddleRight;
             var dc = new VisualElement(); dc.style.width = 24; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
@@ -596,7 +609,8 @@ internal static class KeyFindings
             r.style.borderBottomColor = Hex(0x222C38);
             var name = Lbl(r, Nice(s), 12, Soft);
             name.style.width = new StyleLength(new Length(44, LengthUnit.Percent));
-            name.style.overflow = Overflow.Hidden;
+            Clip(name);
+            name.style.marginRight = 8;
             var bar = new VisualElement();
             bar.style.flexGrow = 1;
             bar.style.height = 6;
@@ -731,6 +745,16 @@ internal static class KeyFindings
 
     // ---- small builders --------------------------------------------------------------
 
+    // One line, cut with an ellipsis when there is no room (never overlapping its neighbour).
+    private static void Clip(Label l)
+    {
+        l.style.flexShrink = 1;
+        l.style.minWidth = 0;
+        l.style.overflow = Overflow.Hidden;
+        l.style.whiteSpace = WhiteSpace.NoWrap;
+        l.style.textOverflow = TextOverflow.Ellipsis;
+    }
+
     private static VisualElement Row(VisualElement parent)
     {
         var r = new VisualElement();
@@ -787,6 +811,8 @@ internal static class KeyFindings
         top.style.minHeight = 24;
         var cap = Lbl(top, caption, 12, Muted);
         cap.style.letterSpacing = 1.2f;
+        Clip(cap);
+        cap.style.marginRight = 10;
         if (!string.IsNullOrEmpty(chip)) ChipEl(top, chip);
         if (!string.IsNullOrEmpty(heading)) Lbl(p, heading, 16, Text).style.marginTop = 2;
         return p;
@@ -805,6 +831,7 @@ internal static class KeyFindings
     private static VisualElement ChipEl(VisualElement parent, string text)
     {
         var chip = Row(parent);
+        chip.style.flexShrink = 0;
         if (string.IsNullOrEmpty(text)) { chip.style.display = DisplayStyle.None; return chip; }
         string t = text.ToLowerInvariant();
         Color dot = t.Contains("better") ? Blue : t.Contains("worse") ? Orange : Muted;
