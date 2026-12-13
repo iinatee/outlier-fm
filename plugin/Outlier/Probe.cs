@@ -30,6 +30,7 @@ internal static class Probe
         Run("profilefill", () => ProfileFill.Tick(t));
         Run("tableheads", () => TableHeads.Tick(t));
         Run("charttint", () => Charts.Tick(t));
+        Run("ltdiag", () => LtDiag.Tick(t));
         Run("release", Fm.Pump);
     }
 
