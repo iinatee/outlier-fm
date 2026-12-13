@@ -162,3 +162,88 @@ def match_result_layers(ctx):
     n = sum(t.add_class(k, 'olr-mr-layer') for k in kids)
     if n: t.save()
     return f'{n} layers tagged' if n else None
+
+
+# ---------------------------------------------------------------- in-match, half-time, full-time: Outlier's 21:9 layouts
+# Nathan 13 Dec 06:04 chose Outlier's own match layouts over his saved ones ("Custom all the way - we can do better").
+# FM's are 20 columns plus optional side slices that FM fills by its own rules (the skin thread's baselines show tiles of
+# different heights and gaps). Outlier's are fixed 38-column grids, every tile placed, two bands of equal height, left side
+# home and right side away throughout:
+#
+#   in match (8 rows)
+#     home formation + key stats 12 | dugout 4 | match stats 5 | match events 5 | away formation + key stats 12
+#     live table 4 | home shots 4 | home passes 4 | match viewer 14 | away passes 4 | away shots 4 | momentum 4
+#   half time / full time / past match (10 rows)
+#     score header 38
+#     home formation + key stats 12 | team stats (match viewer) 14 | away formation + key stats 12
+#     home shots 4 | home passes 4 | live table 4 | momentum 5 | events 4 | xG story 5 | latest scores 4 | away passes 4 | away shots 4
+#
+# Average positions are left out: the pass maps already place every player at his average position, with the links.
+# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (seen 13 Dec).
+
+IN_MATCH = [
+    ('HomeTeamFormationAdaptive', 0, 0, 12, 4, (4, 6)), ('Dugout', 12, 0, 4, 4, (4, 4)),
+    ('MatchStatsStandAlone', 16, 0, 5, 4, (4, 4)), ('MatchEvents', 21, 0, 5, 4, (4, 4)),
+    ('AwayTeamFormationAdaptive', 26, 0, 12, 4, (4, 6)),
+    ('LiveLeagueTable', 0, 4, 4, 4, (4, 2)), ('HomeTeamShotMapTileDescription', 4, 4, 4, 4, (4, 4)),
+    ('HomeTeamPassMap', 8, 4, 4, 4, (4, 4)), ('MatchViewer', 12, 4, 14, 4, (12, 4)),
+    ('AwayTeamPassMap', 26, 4, 4, 4, (4, 4)), ('AwayTeamShotMapTileDescription', 30, 4, 4, 4, (4, 4)),
+    ('MatchMomentum', 34, 4, 4, 4, (4, 4)),
+]
+REPORT = [
+    ('MatchResult', 0, 0, 38, 2, (20, 2)),
+    ('HomeTeamFormationAdaptive', 0, 2, 12, 4, (4, 6)), ('MatchViewer', 12, 2, 14, 4, (12, 4)),
+    ('AwayTeamFormationAdaptive', 26, 2, 12, 4, (4, 6)),
+    ('HomeTeamShotMapTileDescription', 0, 6, 4, 4, (4, 4)), ('HomeTeamPassMap', 4, 6, 4, 4, (4, 4)),
+    ('LiveTable', 8, 6, 4, 4, (4, 4)), ('MatchMomentum', 12, 6, 5, 4, (4, 4)), ('MatchEvents', 17, 6, 4, 4, (4, 4)),
+    ('xGStory', 21, 6, 5, 4, (4, 4)), ('LatestScores', 26, 6, 4, 4, (4, 4)),
+    ('AwayTeamPassMap', 30, 6, 4, 4, (4, 4)), ('AwayTeamShotMapTileDescription', 34, 6, 4, 4, (4, 4)),
+]
+# A past match (from fixtures or results) has no live table or latest scores: action zones and the heat map stand in.
+PAST = [t if t[0] not in ('LiveTable', 'LatestScores') else
+        (('MatchActionZonesMap',) + t[1:]) if t[0] == 'LiveTable' else (('MatchStatsStandAlone',) + t[1:]) for t in REPORT]
+
+MATCH_LAYOUTS = {
+    'MatchExperienceHumanGridComposition-Large': IN_MATCH,
+    'MatchExperienceHumanGridComposition-Large-NoLeague': IN_MATCH,
+    'HalfTimeTeamReportHumanGridComposition-Large': REPORT,
+    'FullTimeTeamReportHumanGridComposition-Large': REPORT,
+    'PastMatchTeamReportGridComposition-Large': PAST,
+    'PastMatchTeamReportHumanGridComposition-Large': PAST,
+}
+
+
+def _set_descs(ctx, tt):
+    """{tile ID: description name} for the tiles a layout's element set offers"""
+    es = next((o for o in ctx.objs.values() if o.path_id == tt['m_gridElementSet']['m_PathID']), None)
+    if not es: return {}
+    ids = {o.path_id: n for n, o in ctx.objs.items()}
+    out = {}
+    for d in es.read_typetree()['m_gridElementDescriptions']:
+        n = ids.get(d['m_PathID']) if d['m_FileID'] == 0 else None
+        if n: out[ctx.objs[n].read_typetree()['<ID>k__BackingField']] = n
+    return out
+
+
+@patch(TILE_LAYOUTS, 'Match day: Outlier 21:9 layouts for the match, half time, full time and past matches')
+def match_layouts(ctx):
+    done = []
+    for name, spec in MATCH_LAYOUTS.items():
+        o = ctx.objs.get(name)
+        if not o: print(f'SKIP: {name} not found'); continue
+        tt = o.read_typetree(); descs = _set_descs(ctx, tt)
+        if descs.get('MatchViewer') is None: print(f'SKIP: {name}: element set not as expected'); continue
+        comps, missing = [], []
+        for tid, x, y, w, h, cfg in spec:
+            if tid not in descs: missing.append(tid); continue
+            c = _component(ctx, descs[tid], x, y, w, h, cfg=cfg)
+            if c is None: missing.append(tid); continue
+            comps.append(c)
+        if missing: print(f'SKIP: {name}: no tile for {missing}'); continue
+        tt['m_gridComponents'] = comps
+        for k, v in tt['m_optionalSlices'].items():
+            if isinstance(v, list) and k != 'm_instantiationOrder': tt['m_optionalSlices'][k] = []
+        tt['m_placementBindings'] = [{'m_elementID': c['m_elementID'], 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
+                                     for c in comps]
+        o.save_typetree(tt); done.append(name.replace('GridComposition-Large', ''))
+    return f'{len(done)} layouts, 38 columns: ' + ', '.join(done) if done else None
