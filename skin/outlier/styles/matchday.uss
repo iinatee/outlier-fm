@@ -58,37 +58,43 @@
 
 /* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where there is clearly space to fit". FM fixes the
    two team names under the crest at 100px and lets the prediction rows shrink their names, so on the 8-column tile
-   "FC Groning..." and "Roda JC K..." were cut with half the tile empty (seen 13 Dec 14:50). Names now take their own
-   width (capped so a very long name still can't push the form column off the tile). */
+   "FC Groning..." and "Roda JC K..." were cut with half the tile empty (seen 13 Dec 14:50). The names under the
+   crests wrap to a second line if they need it; the prediction half gets more of the card's width (below). */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
-  width: auto;
-  min-width: 100px;
-  max-width: 240px;
-  /* in full they ran into the tile's edge and the divider (seen 13 Dec 15:45) */
-  margin-left: 10px;
-  margin-right: 10px;
+  /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they wrap under their crests instead */
+  width: 120px;
+  white-space: normal;
+  overflow: visible;
+  -unity-text-align: upper-center;
+  margin-left: 6px;
+  margin-right: 6px;
 }
 
-.olr-mp-team.olr-mp-team {
-  min-width: 130px;
+/* the match + prediction half gets 58% of the card and the form + referee half the rest; both padded off the tile's edge
+   and the divider. (A fixed minimum on the prediction names pushed the league positions out of the tile, 13 Dec 16:00.) */
+.olr-mp-left.olr-mp-left {
+  width: 58%;
   flex-shrink: 0;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.olr-mp-right.olr-mp-right {
+  flex-grow: 1;
+  flex-shrink: 1;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .olr-mp-plain #MatchPrediction .content-ellipsis {
   flex-shrink: 0;
 }
 
-/* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel shrunk to a 4x4 tile,
-   five stats squeezed together (Nathan 13 Dec 15:10). Wider and tall enough for FM's 14-stat page and the whole league
-   table, with padding inside the outline. Doubled class: FM's .height-100-percent on the same element wins a tie. */
+/* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel; its stats page now
+   carries FM's 14 stats (Nathan 13 Dec 15:10: "Improve this drop down too"). FM's replay controls (top right) covered its
+   header and page dots at the top of the screen (seen 13 Dec 15:45), so it starts lower. FM sizes the card to its pages:
+   a size or outline here drew a second, larger frame round it (13 Dec 16:00). */
 .olr-stats-drop.olr-stats-drop {
-  width: 420px;
-  height: 600px;
-  padding: 8px 12px 12px 12px;
-  border-width: 1px;
-  border-color: var(--olr-border);
-  border-radius: 6px;
-  /* FM's replay controls (top right) covered its header and page dots at the top of the screen (seen 13 Dec 15:45) */
   margin-top: 60px;
 }
 
@@ -96,4 +102,33 @@
 .olr-stats-drop #Content-box {
   padding-left: 10px;
   padding-right: 10px;
+}
+
+/* Shot and pass maps on the match's own screens: the line naming the match ("FC Groningen v Roda JC Kerkrade -
+   Eredivisie - 9/10/2033") repeats the screen's header and cost each map a row (seen 13 Dec 15:45). Tag from matchday.py. */
+#MatchExperienceGridHuman .olr-vis-fixture,
+#HalfTimeReport .olr-vis-fixture,
+#FullTimeReport .olr-vis-fixture {
+  display: none;
+}
+
+/* Half/full time: FM paints the game's background picture (here the live stadium) as the report frame's image, which
+   draws over the frame's own colour, so the crowd still showed all round the grid (seen 13 Dec 15:45). The frame's first
+   child (#Border) covers it edge to edge, under everything else. The empty band above the score header (FM's report
+   header, nothing in it at half/full time) goes. */
+#HalfTimeReport #Card-frame > #Border,
+#FullTimeReport #Card-frame > #Border {
+  background-color: rgb(11, 16, 22);
+}
+
+#HalfTimeReport #Card-frame > #Header,
+#FullTimeReport #Card-frame > #Header {
+  display: none;
+}
+
+/* In-match league table rows: the club column takes the row's spare width, so club names read in full (tag from
+   matchday.py; seen cut 13 Dec 16:00 with the tile 40% empty). */
+.olr-lt-team.olr-lt-team {
+  flex-grow: 1;
+  flex-shrink: 1;
 }

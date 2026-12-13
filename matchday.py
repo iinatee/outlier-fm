@@ -309,9 +309,16 @@ def match_preview_plain(ctx):
     fx = t.named('Fixture')
     if len(fx) != 1 or t.refs[fx[0]]['data'].get('m_TemplateAlias') != 'tile-wide-8x4':
         print('SKIP: match preview fixture state not as expected'); return None
-    if not t.add_class(fx[0], 'olr-mp-plain'): return None
-    t.save()
-    return 'fixture state tagged olr-mp-plain'
+    n = t.add_class(fx[0], 'olr-mp-plain')
+    # the two halves of the card (match + prediction | form + referee) size to their content, so with club names in full
+    # the left half spilled past the tile's edge (seen 13 Dec 16:00): tagged so matchday.uss can share the width out
+    content = [r for r in t.named('Content') if t.refs[r]['data'].get('m_Parent', {}).get('rid') in
+               t.children(fx[0]) + [fx[0]]]
+    cols = [k for k in t.children(content[0])] if len(content) == 1 else []
+    if len(cols) != 3: print('SKIP: match preview halves not as expected'); return None
+    n += t.add_class(cols[0], 'olr-mp-left') + t.add_class(cols[2], 'olr-mp-right')
+    if n: t.save()
+    return 'fixture state tagged olr-mp-plain, halves olr-mp-left / olr-mp-right' if n else None
 
 
 # ---------------------------------------------------------------- in match: the Match Stats drop-down
@@ -319,18 +326,17 @@ def match_preview_plain(ctx):
 STATS_DROP = 'MatchStatsMomentumxGLatestScoreLiveTableCarousel_4x4'
 STATS_SWAPS = {   # page template -> bigger version of the same tile (alias, GUID)
     'MatchStats_4x4': ('MatchStats_4x8', 'e5e6b9fd210f7324b9e294cd75c7569d'),
-    'LiveTable_4x6': ('LiveTable_4x8', '6527b2aa0749db84d802288b4cb6434d'),
 }
 
 
-@patch(GLOBAL, 'Match day > Match Stats drop-down: 14 stats and the full live table, sized by the skin')
+@patch(GLOBAL, 'Match day > Match Stats drop-down: 14 stats, placed by the skin')
 def stats_dropdown(ctx):
     """The drop-down under the stats button (top right, in match) is FM's five-page carousel: match stats, momentum, xG
     story, latest scores, live table. Its stats page showed five stats squeezed into a small 4x4 tile (Nathan 13 Dec 15:10:
     "Improve this drop down too"). The stats page becomes FM's 4x8 version (14 stats: possession, shots, on target, xG,
-    OPPDA, clear-cut chances, corners, passes, crosses, fouls, yellow and red cards, distance, average rating) and the live
-    table page its 4x8 version (the whole league). The carousel's frame is tagged .olr-stats-drop: matchday.uss sizes it
-    and pads it so nothing touches its outline."""
+    OPPDA, clear-cut chances, corners, passes, crosses, fouls, yellow and red cards, distance, average rating). (The live
+    table's 4x8 page was tried: its legend covered the last rows, 13 Dec 16:00.) The carousel's frame is tagged
+    .olr-stats-drop: matchday.uss moves it below FM's replay controls."""
     t = ctx.tree(STATS_DROP)
     if not t: print(f'SKIP: {STATS_DROP} not found'); return None
     root = t.named('layout-tile-large_4x4-default')
@@ -365,3 +371,51 @@ def match_preview_names(ctx):
     n = sum(t.add_class(rid, 'olr-mp-team') for rid in hits)
     if n: t.save()
     return f'{n} name texts tagged olr-mp-team' if n else None
+
+
+# ---------------------------------------------------------------- shot and pass maps: no fixture line on match screens
+
+VIS_FIXTURE_LINES = ('DataVisualisationFixtureTeamsAndDateTemplate', 'PassMapsFixtureTeamsAndDateTemplate')
+VIS_TILES = [f'{k}_{s}' for k in ('TeamShotMapTile', 'TeamPassMap') for s in ('4x2', '4x4', '4x6', '4x8')]
+
+
+def _tag_vis_fixture(ctx):
+    """tag the "FC Groningen v Roda JC Kerkrade - Eredivisie - 9/10/2033" line of the team shot and pass map tiles
+    .olr-vis-fixture (in whichever of the two bundles holds each tile)"""
+    n = 0; seen = []
+    for name in VIS_TILES:
+        t = ctx.tree(name) if name in ctx.objs else None
+        if not t: continue
+        hit = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') in VIS_FIXTURE_LINES]
+        k = sum(t.add_class(rid, 'olr-vis-fixture') for rid in hit)
+        if k: t.save(); n += k; seen.append(name)
+    return f'{n} fixture lines tagged in ' + ', '.join(seen) if n else None
+
+
+@patch(GLOBAL, 'Match day > Shot and pass maps: fixture line tagged (global tiles)')
+def vis_fixture_global(ctx):
+    """On the match screens every shot and pass map repeated the match's own title on a line of its own, costing a row
+    (seen 13 Dec 15:45). Tagged here; matchday.uss hides it on the in-match, half-time and full-time grids only, so the
+    tiles keep it where they show some other match."""
+    return _tag_vis_fixture(ctx)
+
+
+@patch(GAMEWORLD, 'Match day > Shot and pass maps: fixture line tagged (game world tiles)')
+def vis_fixture_gameworld(ctx):
+    return _tag_vis_fixture(ctx)
+
+
+
+@patch(GLOBAL, 'Match day > Live league table rows: the club column takes the row')
+def live_table_rows(ctx):
+    """FM's in-match league table row (MatchLeagueTableRow) sizes the club column to its content, so on the 8-column
+    in-match tile the names were still cut ("Roda JC Ke...") with ~40% of the tile empty right of the points (seen 13 Dec
+    16:00). The club column is tagged .olr-lt-team; matchday.uss lets it grow into the row."""
+    t = ctx.tree('MatchLeagueTableRow')
+    if not t: print('SKIP: MatchLeagueTableRow not found'); return None
+    team = [r for r in t.named('hasTeam')]
+    col = [t.refs[r]['data'].get('m_Parent', {}).get('rid') for r in team]
+    if len(col) != 1 or col[0] is None: print('SKIP: league table row club column not found'); return None
+    if not t.add_class(col[0], 'olr-lt-team'): return None
+    t.save()
+    return 'club column tagged olr-lt-team'
