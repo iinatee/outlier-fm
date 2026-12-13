@@ -544,6 +544,7 @@ def player_stats_block(ctx):
 # ---------------------------------------------------------------- Competition overview (league site)
 from matchday import _component, _desc   # noqa: E402  (a plain module: importing it doesn't register its patches twice)
 
+COMP_SITE_BLOCK_W = 28
 COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 8, (4, 8)),
                    ('CompetitionStatsTileDescription', 4, 0, 4, 4, (4, 4)),
                    ('CompetitionsAboutPastWinnersTileDescription', 4, 4, 4, 4, (4, 4)))
@@ -552,26 +553,35 @@ COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 8, (4, 8)),
 @patch(TILE_LAYOUTS, 'Competition overview: an extra column of fixtures, team stats and past winners')
 def competition_site_more(ctx):
     """Competition > Overview (league). FM's Large layout is one block (table, team of the week and top players,
-    transfers, news) stretched across the screen. Nathan 21:50: "show more information". The block keeps its 20-column
-    core (up to 28) and a right slice of 8 columns, which FM adds where the width allows (21:9), holds three of the
-    competition site's own tiles: this round's fixtures and results, team stats leaders and past winners. A 16:9 screen
-    keeps FM's layout."""
+    transfers, news) stretched across the screen. Nathan 21:50: "show more information". The block takes 28 columns
+    (and any spare) and a fixed right column of 8 holds three of the competition site's own tiles: this round's
+    fixtures and results, team stats leaders and past winners. 22:13 he found the page's loading clunky: the column was
+    an optional slice, which FM adds after measuring, so the block drew full width and then jumped narrower. Fixed
+    places draw once. (3,440 holds about 37 columns.)"""
     o = ctx.objs.get('CompetitionSiteLeagueComposition - Large')
     if not o: print('SKIP: CompetitionSiteLeagueComposition - Large not found'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']
     if [g['m_elementID'] for g in gcs] != ['CompetitionSiteBlock']:
         print('SKIP: competition site layout is not the one this was written for'); return None
-    sl = tt['m_optionalSlices']
-    if any(isinstance(v, list) and v for k, v in sl.items() if k != 'm_instantiationOrder'):
-        print('SKIP: competition site layout already has slices'); return None
-    right = [_component(ctx, d, x, y, w, h, cfg=c) for d, x, y, w, h, c in COMP_SITE_SLICE]
+    right = [_component(ctx, d, COMP_SITE_BLOCK_W + x, y, w, h, cfg=c) for d, x, y, w, h, c in COMP_SITE_SLICE]
     if not all(right): return None
-    for c in right: c['m_isOptional'] = 1
-    gcs[0]['m_maxSize']['x'] = 28
-    tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1; sl['m_contentModeX'] = 1
-    sl['m_right'] = right
+    gcs[0]['m_location']['width'] = COMP_SITE_BLOCK_W; gcs[0]['m_minSize']['x'] = COMP_SITE_BLOCK_W
+    gcs.extend(right)
+    _allow_descs(ctx, tt, [d for d, *_ in COMP_SITE_SLICE])
     o.save_typetree(tt)
-    return 'block 20 (to 28) + right slice: fixtures 4x8, team stats 4x4, past winners 4x4'
+    return f'block {COMP_SITE_BLOCK_W} + fixed column: fixtures 4x8, team stats 4x4, past winners 4x4'
+
+
+def _allow_descs(ctx, tt, names):
+    """make sure the layout's element set lists these tile descriptions"""
+    byid = {ob.path_id: ob for ob in ctx.objs.values()}
+    es = byid.get(tt['m_gridElementSet']['m_PathID'])
+    if not es: return
+    ett = es.read_typetree()
+    for n in names:
+        p, _ = _desc(ctx, n)
+        if p and p not in ett['m_gridElementDescriptions']: ett['m_gridElementDescriptions'].append(p)
+    es.save_typetree(ett)
 
 
 @patch(GAMEWORLD, 'Player profile: page scrolls a little further at the bottom')
@@ -583,4 +593,57 @@ def player_report_scroll_room(ctx):
     g = [r for r in (t.refs if t else {}) if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('ScalableBindableGridLayoutElement')]
     if len(g) != 1: print('SKIP: player profile grid not found'); return None
     n = _tag(t, g[0], 'olr-pr-grid'); t.save()
+    return f'{n} changes'
+
+
+# ---------------------------------------------------------------- Player profile Overview: taller first row
+PROFILE_ROW1_H = 5     # Performance Data, Season Stats, Career Stats (FM-port 4)
+
+
+@patch(TILE_LAYOUTS, 'Player profile Overview: Performance Data row one grid row taller')
+def player_overview_taller(ctx):
+    """Nathan 22:13: "Performance data also looks squished" (8x4: table rows cramped, pizza small). The row under the
+    attributes (Performance Data, Season Stats, Career Stats) gets 5 grid rows and the row below moves down one; the
+    page already scrolls, so nothing is lost."""
+    o = ctx.objs.get('PlayerReportOverviewComposition-Large')
+    if not o: print('SKIP: no PlayerReportOverviewComposition-Large'); return None
+    tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
+    row1 = [by.get(k) for k in ('PlayerPerformanceData', 'PlayerSeasonStats', 'CareerStats')]
+    if not all(row1) or any(g['m_location']['y'] != 6 or g['m_location']['height'] != 4 for g in row1):
+        print('SKIP: player overview row under the attributes is not the 4-high row this was written for'); return None
+    for g in row1:
+        g['m_location']['height'] = PROFILE_ROW1_H; g['m_minSize']['y'] = PROFILE_ROW1_H; g['m_maxSize']['y'] = PROFILE_ROW1_H
+    for g in tt['m_gridComponents']:
+        if g['m_location']['y'] >= 10: g['m_location']['y'] += PROFILE_ROW1_H - 4
+    o.save_typetree(tt)
+    return f'row under the attributes {PROFILE_ROW1_H} high'
+
+
+# ---------------------------------------------------------------- Data Hub > Formation Analysis
+@patch(GAMEWORLD, 'Data Hub Formation Analysis: boxed halves, big pitches, larger figures')
+def formation_analysis(ctx):
+    """Tactics > Data Hub > Formation Analysis (TeamReportExpectedFormationView, also the opposition report's Expected
+    Formation). FM draws each formation on a ~165 px pitch (inline width/height) with the figures beside it and leaves
+    two thirds of the screen empty (Nathan 22:13: "Overhaul the formation analysis"). Each half (in / out of
+    possession) is now a boxed panel; the pitch gets a minimum of 340 x 450 layout px (min-* beat FM's inline size), the
+    clear-cut figure and its two facts are larger, and the formations table is a boxed sub-panel."""
+    n = 0
+    t = ctx.tree('TeamReportExpectedFormationView')
+    if not t: print('SKIP: TeamReportExpectedFormationView not found'); return None
+    want = {'IP-ComponentElement': 'olr-fa-half', 'OOP-Frame': 'olr-fa-half', 'Pitch-Frame': 'olr-fa-pitch',
+            'oop-pitch-frame': 'olr-fa-pitch', 'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
+            'ip-data-text': 'olr-fa-figure', 'oop-data-text': 'olr-fa-figure', 'ip-clearcut-text': 'olr-fa-label',
+            'oop-clearcut-text': 'olr-fa-label', 'ip-chance-text': 'olr-fa-fact', 'ip-formationused-text': 'olr-fa-fact',
+            'oop-chance-text': 'olr-fa-fact', 'oop-usedfor-text': 'olr-fa-fact'}
+    for name, cls in want.items():
+        r = _one(t, name, 'Formation Analysis')
+        if r is None: return None
+        n += _tag(t, r, cls)
+    for r in t.refs:
+        if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable'): n += _tag(t, r, 'olr-fa-table')
+    t.save()
+    t = ctx.tree('TeamReportExpectedFormationBlock_16x7')
+    if t:
+        top = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('ComponentElement')]
+        if len(top) == 1: n += _tag(t, top[0], 'olr-fa'); t.save()
     return f'{n} changes'

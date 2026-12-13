@@ -364,7 +364,13 @@
 .olr-fin-pie.olr-fin-pie.olr-fin-pie {
     width: 340px;
     min-width: 340px;
-    min-height: 0;
+    min-height: 196px;
+    /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan 22:13: "the space should at
+       least be there") */
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
     flex-shrink: 0;
     margin-right: 12px;
 }
@@ -452,4 +458,73 @@
 /* Player profile: a little scroll room at the bottom so the tiles above scroll fully out of view (Nathan 21:58) */
 .olr-pr-grid.olr-pr-grid.olr-pr-grid .unity-scroll-view__content-container {
     padding-bottom: 16px;
+}
+
+/* Finances: the breakdown tables boxed off beside their pies (Nathan 22:13) */
+.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    padding: 6px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Player profile: tile titles centred in their header band and bigger (Nathan 22:13: "too high in their box") */
+.olr-pr-grid .tile-title-frame.tile-title-frame.tile-title-frame {
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 0 14px;
+    align-items: center;
+}
+
+.olr-pr-grid .tile-title-color.tile-title-color.tile-title-color {
+    font-size: 16px;
+}
+
+/* the title's own auto-scroller must not get the page's scroll room */
+.olr-pr-grid .tile-title-frame .unity-scroll-view__content-container.unity-scroll-view__content-container.unity-scroll-view__content-container {
+    padding-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- Data Hub > Formation Analysis */
+.olr-fa-half.olr-fa-half.olr-fa-half {
+    padding: 14px 16px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-fa-pitch.olr-fa-pitch.olr-fa-pitch {
+    min-width: 340px;
+    min-height: 450px;
+    margin-right: 24px;
+}
+
+.olr-fa-info.olr-fa-info.olr-fa-info {
+    padding-top: 12px;
+}
+
+.olr-fa-figure.olr-fa-figure.olr-fa-figure {
+    font-size: 64px;
+    -unity-font-style: bold;
+}
+
+.olr-fa-label.olr-fa-label.olr-fa-label {
+    font-size: 16px;
+    margin-bottom: 18px;
+}
+
+.olr-fa-fact.olr-fa-fact.olr-fa-fact {
+    font-size: 17px;
+    margin-bottom: 10px;
+}
+
+.olr-fa-table.olr-fa-table.olr-fa-table {
+    margin-top: 10px;
+    padding: 4px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
 }
