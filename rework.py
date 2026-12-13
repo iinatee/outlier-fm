@@ -572,3 +572,15 @@ def competition_site_more(ctx):
     sl['m_right'] = right
     o.save_typetree(tt)
     return 'block 20 (to 28) + right slice: fixtures 4x8, team stats 4x4, past winners 4x4'
+
+
+@patch(GAMEWORLD, 'Player profile: page scrolls a little further at the bottom')
+def player_report_scroll_room(ctx):
+    """Nathan 21:58: on the player Overview, scrolled to the bottom, the bottom edge of the tiles above still shows as a
+    line across the top. The profile grid is tagged so its scroll content gets 16 layout px of room at the bottom
+    (rework.uss .olr-pr-grid), enough to scroll that edge out of view."""
+    t = ctx.tree('PlayerReport')
+    g = [r for r in (t.refs if t else {}) if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('ScalableBindableGridLayoutElement')]
+    if len(g) != 1: print('SKIP: player profile grid not found'); return None
+    n = _tag(t, g[0], 'olr-pr-grid'); t.save()
+    return f'{n} changes'

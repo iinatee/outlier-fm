@@ -448,3 +448,8 @@
     -unity-font-style: normal;
     white-space: normal;
 }
+
+/* Player profile: a little scroll room at the bottom so the tiles above scroll fully out of view (Nathan 21:58) */
+.olr-pr-grid.olr-pr-grid.olr-pr-grid .unity-scroll-view__content-container {
+    padding-bottom: 16px;
+}
