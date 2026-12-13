@@ -3,7 +3,7 @@ one magenta point that stands apart (the outlier). Drawn at 2x and downsampled f
 import random, math, sys
 from PIL import Image, ImageDraw, ImageFilter
 W, H, S = 2580, 1080, 2
-OUT = (1935, 810)
+OUT = (1024, 429)   # perf budget: images at most 1024 px and 256 KB (perf_budget.py)
 random.seed(27)
 import numpy as np
 yy, xx = np.mgrid[0:H*S, 0:W*S].astype(np.float32)
