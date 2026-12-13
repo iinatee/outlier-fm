@@ -139,22 +139,35 @@ def team_news_bindings(ctx):
     return 'fixture and match handed to the match preview, previous meetings and live table'
 
 
+@patch(MATCH, 'Match day > Team News: the grid gets the whole width')
+def team_news_stretch(ctx):
+    """FM centres the Team News content (#Content .align-self-centre), so the grid is only as wide as its core and FM never
+    sees room for the side slices (seen 13 Dec 13:30: 20 columns in the middle, no slices). Stretched, the grid gets the
+    screen's width and FM adds the slices where they fit."""
+    t = ctx.tree('TeamNewsPanel')
+    c = [r for r in (t.named('Content') if t else []) if 'align-self-centre' in (t.refs[r]['data'].get('m_Classes') or [])]
+    if len(c) != 1: print('SKIP: Team News #Content (centred) not found'); return None
+    cl = t.refs[c[0]]['data']['m_Classes']
+    cl[cl.index('align-self-centre')] = 'align-self-stretch'
+    t.save()
+    return '#Content stretched instead of centred'
+
+
 # ---------------------------------------------------------------- pre-match: Team Talk
 
 @patch(TILE_LAYOUTS, 'Match day > Team Talk: the player table across the screen')
 def team_talk_width(ctx):
     """The team talk card is the speak-to list (outside the grid) and the player table. ctrl27-ultrawide made the table 12
-    columns; at 21:9 that still left the card in the middle of the screen. A fixed wider table would not fit 16:9, so the
-    table keeps 12 columns and may grow sideways into whatever the screen has (FM's growing layout mode, as on its in-match
-    screens), so Body Language reads in full at 21:9. If FM did not grow it, it stays at ctrl27-ultrawide's 12."""
+    columns. FM sizes the card to its content and centres it, so a growing table does not grow (seen 13 Dec 13:30) and
+    Body Language was cut short. The table takes 16 columns: with the speak-to list (about 11 columns' width) that still
+    fits a 16:9 screen (about 29 columns)."""
     o = ctx.objs.get('TeamTalkCardGridComposition')
     if not o: print('SKIP: TeamTalkCardGridComposition not found'); return None
     tt = o.read_typetree(); g = [g for g in tt['m_gridComponents'] if g['m_elementID'] == 'TeamTalk']
     if len(g) != 1: print('SKIP: no single TeamTalk tile'); return None
-    g[0]['m_location']['width'] = 12; g[0]['m_maxSize']['x'] = 100
-    tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1
+    g[0]['m_location']['width'] = 16; g[0]['m_maxSize']['x'] = 100
     o.save_typetree(tt)
-    return 'table 12 columns, grows to the screen'
+    return 'table 16 columns'
 
 
 
