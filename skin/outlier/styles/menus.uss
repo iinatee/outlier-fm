@@ -7,16 +7,22 @@
 
 /* ================================================================ backdrop
    assets/olr-backdrop.png (tools_backdrop.py): deep slate with a faint scatter plot on the right and one magenta point
-   standing apart. FM's own pictures are tinted invisible rather than hidden, so the elements keep their place. */
+   standing apart. It is drawn by the screen's root (.olr-load, .olr-loadgame); FM's own picture element is taken out.
+   13 Dec 05:48 in game: tinting FM's picture (--unity-image-tint-color) left the neon picture showing on Loading Game,
+   so the picture is now hidden outright (absolutely placed there, so nothing moves) or faded to nothing where it is in
+   the layout (start-up screen). */
 .olr-load-picture.olr-load-picture.olr-load-picture {
-    --unity-image-tint-color: rgba(0, 0, 0, 0);
-    background-color: var(--olr-deep);
-    background-image: url("assets/olr-backdrop.png");
-    -unity-background-scale-mode: scale-and-crop;
+    opacity: 0;
+}
+
+.olr-loadgame .olr-load-picture.olr-load-picture.olr-load-picture {
+    display: none;
 }
 
 /* ================================================================ wordmark */
 .olr-wordmark {
+    white-space: nowrap;
+    flex-shrink: 0;
     font-size: 44px;
     letter-spacing: 10px;
     -unity-font-style: bold;
@@ -33,6 +39,8 @@
 /* ================================================================ start-up loading screen (LoadingScreen) */
 .olr-load {
     background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
 }
 
 .olr-load-mark {
@@ -47,6 +55,8 @@
 /* ================================================================ career loading screen (LoadGameLoadingScreen) */
 .olr-loadgame.olr-loadgame.olr-loadgame {
     background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
 }
 
 /* FM's panel: 672px wide with a picture behind it. Outlier: wider, solid, outlined, headed by the wordmark. */
@@ -88,9 +98,13 @@
     -unity-background-scale-mode: stretch-to-fill;
 }
 
-/* FM caps the header bar at 640px; it now holds the wordmark too, as a slate band over the menu column. */
+/* FM caps the header bar at 640px and makes it 100% wide. It now holds the wordmark too, so it sizes to its contents
+   (13 Dec 05:48: a 780px cap cut every button and wrapped the wordmark). */
 .mainmenu-headerbar.mainmenu-headerbar.mainmenu-headerbar {
-    max-width: 780px;
+    width: auto;
+    max-width: none;
+    align-self: flex-start;
+    flex-shrink: 0;
     min-height: 44px;
     max-height: 44px;
     padding: 0 16px;
@@ -101,6 +115,8 @@
 }
 
 .olr-menu-mark {
+    flex-shrink: 0;
+    margin-right: 6px;
     margin-left: 18px;
     padding-left: 18px;
     border-left-width: 1px;
