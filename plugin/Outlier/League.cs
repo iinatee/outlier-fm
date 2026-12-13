@@ -1,0 +1,301 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using SI.Core;
+
+namespace Outlier;
+
+// The league's per-90 numbers, read once per session in the background (and again every
+// 30 minutes), so the hover card and squad view can rank a player against his position's peers.
+// Spread over frames (15 players a frame); bindings are released when the read finishes.
+// Weights: Nathan approved 13 Dec 04:58 (data kit, weights board). Keeper weights are provisional.
+internal static class League
+{
+    public sealed class Measure
+    {
+        public string Key, Field, Label, Short;
+        public bool LowerIsBetter;
+    }
+
+    // Declared before Measures: static fields initialise in source order (0.5.9/0.5.10 broke the type initialiser).
+    private static readonly Dictionary<string, string> Shorts = new()
+    {
+        ["Prog"] = "Prog P", ["Int"] = "Int", ["Hdr"] = "Hdr W", ["Hdr%"] = "Hdr %", ["PossW"] = "Poss W", ["Press"] = "Press",
+        ["Drb"] = "Drb", ["KP"] = "KP", ["Cr"] = "Crosses", ["Tck"] = "Tck", ["xGP"] = "xGP", ["CS"] = "CS", ["Sv%"] = "Sv %",
+    };
+
+    public static readonly Measure[] Measures =
+    {
+        M("xG", "ExpectedGoalsPer90", "xG"), M("Sh", "ShotsPer90", "Shots"), M("xA", "ExpectedAssistsPer90", "xA"),
+        M("KP", "KeyPassesPer90", "Key passes"), M("Cr", "OpenPlayCrossesCompletedPer90", "Crosses"),
+        M("Prog", "ProgressivePassesPer90", "Prog. passes"), M("Drb", "DribblesMadePer90", "Dribbles"),
+        M("Pas", "PassCompletedPer90", "Passes"), M("Pas%", "SeasonStatsSelectedCompetitionsData.PassCompletionPercentage", "Pass %"),
+        M("Press", "PressuresCompletedPer90", "Pressures"), M("PossW", "PossessionWonPer90", "Poss. won"),
+        M("Tck", "TacklesCompletedPer90", "Tackles"), M("Int", "InterceptionsPer90", "Interceptions"),
+        M("Hdr", "HeadersCompletedPer90", "Headers won"), M("Hdr%", "SeasonStatsSelectedCompetitionsData.HeaderCompletionPercentage", "Header %"),
+        M("xGP", "ExpectedGoalsPreventedPer90", "xG prevented"), M("Sv%", "TotalSavePercentage", "Save %"), M("CS", "CleanSheetsPer90", "Clean sheets"),
+    };
+
+    private static Measure M(string k, string f, string l) => new() { Key = k, Field = f, Label = l, Short = Shorts.TryGetValue(k, out var sh) ? sh : l };
+
+    public sealed class Template
+    {
+        public string Name, Short;
+        public int Mask;
+        public int[] W; // weight per Measures index
+    }
+
+    // Order CB, FB, DM, CM, W, AM, ST as on the weights board; GK provisional.
+    public static readonly Template[] Templates =
+    {
+        T("Goalkeeper", "GK", 1,                         0,0,0,0,0, 0,0,0,1, 0,0,0,0,0,0, 3,3,1),
+        T("Centre-back", "CB", 16,                       0,0,0,0,0, 2,0,1,2, 1,2,3,3,3,3, 0,0,0),
+        T("Full-back", "FB", 4 | 8 | 32 | 64,            0,0,2,1,3, 2,1,1,1, 2,2,3,2,1,0, 0,0,0),
+        T("Holding mid", "DM", 128,                      0,0,0,1,0, 3,0,2,3, 2,3,3,3,1,1, 0,0,0),
+        T("Central mid", "CM", 1024,                     1,1,2,2,0, 3,1,2,2, 2,2,2,1,0,0, 0,0,0),
+        T("Winger", "W", 256 | 512 | 2048 | 4096,        2,2,3,2,3, 1,3,0,1, 1,1,1,0,0,0, 0,0,0),
+        T("Attacking mid", "AM", 8192,                   2,2,3,3,1, 2,2,1,2, 1,1,0,0,0,0, 0,0,0),
+        T("Striker", "ST", 16384,                        3,3,2,1,0, 0,2,0,1, 2,1,0,0,2,1, 0,0,0),
+    };
+
+    private static Template T(string n, string s, int mask, params int[] w) => new() { Name = n, Short = s, Mask = mask, W = w };
+
+    // Measures lens (Nathan 13 Dec 17:12: "switch which positional data is listed", e.g. an attacker's
+    // defensive stats). null = each player's own position. Only the measures and weights change:
+    // percentiles stay against the player's own position peers. Set from chips on the comparison panel
+    // and the Key Findings squad table; the hover card follows it. Session only, not saved.
+    public static Template Lens;
+    public static int LensVersion;
+    public static Template View(Template own) => own == null ? null : Lens ?? own;
+    public static void SetLens(Template t)
+    {
+        if (Lens == t) return;
+        Lens = t;
+        LensVersion++;
+        Out.Line($"lens: measures {(t == null ? "own position" : t.Short)}");
+    }
+
+    public static Template For(int bestSingleMask)
+    {
+        foreach (var t in Templates) if ((t.Mask & bestSingleMask) != 0) return t;
+        return null;
+    }
+
+    private static readonly (int Bit, string Name)[] PosNames =
+    {
+        (1, "GK"), (16, "DC"), (4, "DR"), (8, "DL"), (32, "WBR"), (64, "WBL"), (128, "DM"), (1024, "MC"),
+        (256, "MR"), (512, "ML"), (8192, "AMC"), (2048, "AMR"), (4096, "AML"), (16384, "ST"),
+    };
+
+    // FM's short name for a single-position mask (BestSinglePositionMask), e.g. 128 -> "DM".
+    public static string PosName(int mask)
+    {
+        foreach (var (b, n) in PosNames) if ((mask & b) != 0) return n;
+        return "";
+    }
+
+    public const string PositionField = "BestSinglePositionMask";
+    public const string MinutesField = "Minutes";
+    public const int MinMinutes = 300;
+
+    // Per template, per measure: sorted values of peers with 300+ minutes.
+    private static readonly Dictionary<Template, float[][]> Dist = new();
+    public static int Peers(Template t) => Dist.TryGetValue(t, out var d) ? d.Max(a => a?.Length ?? 0) : 0;
+    public static bool Ready => Dist.Count > 0;
+    public static string Competition = "";
+    public static int Reads;
+
+    public static int? Pct(Template t, int measure, float v)
+    {
+        if (float.IsNaN(v) || !Dist.TryGetValue(t, out var d)) return null;
+        var a = d[measure];
+        if (a == null || a.Length < 5) return null;
+        int below = 0, eq = 0;
+        foreach (var x in a) { if (x < v) below++; else if (x == v) eq++; }
+        double p = (below + 0.5 * eq) / a.Length;
+        if (Measures[measure].LowerIsBetter) p = 1 - p;
+        return (int)Math.Round(100 * p);
+    }
+
+    // Peers come from t (the player's own position); weights from w (default: the same template).
+    public static (int score, int counted)? Score(Template t, float[] values, Template w = null)
+    {
+        w ??= t;
+        double num = 0, den = 0;
+        int n = 0;
+        for (int i = 0; i < Measures.Length; i++)
+        {
+            if (w.W[i] == 0) continue;
+            var p = Pct(t, i, values[i]);
+            if (p == null) continue;
+            num += w.W[i] * p.Value; den += w.W[i]; n++;
+        }
+        return den > 0 ? ((int)Math.Round(num / den), n) : null;
+    }
+
+    // ---- the read ------------------------------------------------------------------
+
+    private enum Stage { WaitCareer, Teams, Players, Done }
+    private static Stage _stage = Stage.WaitCareer;
+    private static float _next, _deadline, _readAt = -1;
+    private const string Club = "game.GameCurrentManagerClubTeam";
+    private static readonly List<TypedValue> Players = new();
+    private static readonly List<float[]> Rows = new();
+    private static readonly List<string> Names = new();
+
+    // Every league player by name, for panels that list players by name (club overview).
+    // Keys: the full name and FM's short form ("N. Capobianco"), lower case.
+    public sealed class Known { public string Name; public float[] Values; }
+    public static readonly Dictionary<string, Known> ByName = new();
+
+    public static string ShortForm(string full)
+    {
+        full = (full ?? "").Trim();
+        int sp = full.IndexOf(' ');
+        return sp <= 0 ? full : full.Substring(0, 1) + ". " + full.Substring(sp + 1);
+    }
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static int _teamsPending, _cursor = -1, _issued, _answered, _seenAnswers = -1;
+    private static float _quietSince;
+    private static readonly Stopwatch Sw = new();
+
+    public static string[] Fields => Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
+
+    public static void Tick(float t)
+    {
+        if (t < _next) return;
+        switch (_stage)
+        {
+            case Stage.WaitCareer:
+                _next = t + 5;
+                if (Fm.B == null) return;
+                if (_readAt > 0 && t - _readAt < 1800) return;
+                Fm.Once(Club + ".Name", v =>
+                {
+                    string s = v?.AsString();
+                    if (_stage != Stage.WaitCareer || string.IsNullOrWhiteSpace(s) || s.StartsWith("FM.")) return;
+                    _stage = Stage.Teams;
+                    _next = UnityEngine.Time.realtimeSinceStartup + (_readAt < 0 ? 20 : 0);
+                });
+                break;
+
+            case Stage.Teams:
+                _stage = Stage.Players;
+                _next = t + 0.5f;
+                Probe.Safe("league teams", StartTeams);
+                break;
+
+            case Stage.Players:
+                if (_cursor >= 0) { Probe.Safe("league players", IssueSome); return; }
+                _next = t + 0.5f;
+                // Some fields never answer for some players: finish once answers stop arriving for 5 s.
+                if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
+                bool quiet = _teamsPending == 0 && _issued > 0 && t - _quietSince > 5f;
+                if (t < _deadline && !quiet && (_teamsPending > 0 || _answered < _issued)) return;
+                Probe.Safe("league finish", Finish);
+                _stage = Stage.WaitCareer;
+                _readAt = t;
+                break;
+        }
+    }
+
+    private static void StartTeams()
+    {
+        Sw.Restart();
+        Players.Clear(); Rows.Clear(); Names.Clear(); _issued = _answered = 0; _cursor = -1; _seenAnswers = -1;
+        _deadline = UnityEngine.Time.realtimeSinceStartup + 90;
+        Fm.Once(Club + ".Division.Name", v => Competition = Fm.Text(v?.AsString() ?? ""));
+        Fm.Once(Club + ".Division.TeamList", v =>
+        {
+            var teams = Fm.AsList(v);
+            int n = Fm.N(teams);
+            if (n == 0) { Out.Line("league: no team list"); return; }
+            _teamsPending = n;
+            for (int i = 0; i < n; i++)
+                Handles.Add(Fm.Request(Fm.AsTyped(teams[i]), "Players", pv =>
+                {
+                    if (_teamsPending <= 0) return;
+                    var l = Fm.AsList(pv);
+                    for (int j = 0; j < Fm.N(l); j++) Players.Add(Fm.AsTyped(l[j]));
+                    if (--_teamsPending == 0) _cursor = 0;
+                }));
+        });
+    }
+
+    private static void IssueSome()
+    {
+        var fields = Fields;
+        int end = Math.Min(Players.Count, _cursor + 15);
+        for (int i = _cursor; i < end; i++)
+        {
+            var row = new float[fields.Length];
+            for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
+            Rows.Add(row);
+            int ni = Names.Count;
+            Names.Add("");
+            _issued++;
+            try
+            {
+                bool got = false;
+                Handles.Add(Fm.Request(Players[i], "Name", v =>
+                {
+                    if (got) return;
+                    got = true;
+                    _answered++;
+                    if (ni < Names.Count) Names[ni] = Fm.Text(v?.AsString() ?? "");
+                }));
+            }
+            catch { _answered++; }
+            for (int f = 0; f < fields.Length; f++)
+            {
+                int fi = f;
+                _issued++;
+                try
+                {
+                    Handles.Add(Fm.Request(Players[i], fields[f], v =>
+                    {
+                        if (!float.IsNaN(row[fi])) return;
+                        _answered++;
+                        row[fi] = (float)(Fm.Num(v) ?? double.NaN);
+                        if (float.IsNaN(row[fi])) row[fi] = float.NegativeInfinity; // answered, not a number
+                    }));
+                }
+                catch { _answered++; }
+            }
+        }
+        _cursor = end >= Players.Count ? -2 : end;
+    }
+
+    private static void Finish()
+    {
+        int nm = Measures.Length, posI = nm, minI = nm + 1;
+        Dist.Clear();
+        foreach (var t in Templates)
+        {
+            var peers = Rows.Where(r => !float.IsInfinity(r[posI]) && !float.IsNaN(r[posI]) && ((int)r[posI] & t.Mask) != 0 && r[minI] >= MinMinutes).ToList();
+            var d = new float[nm][];
+            for (int i = 0; i < nm; i++)
+            {
+                var a = peers.Select(r => r[i]).Where(x => !float.IsNaN(x) && !float.IsInfinity(x)).ToArray();
+                Array.Sort(a);
+                d[i] = a;
+            }
+            Dist[t] = d;
+        }
+        Fm.Release(Handles);
+        ByName.Clear();
+        for (int i = 0; i < Rows.Count && i < Names.Count; i++)
+        {
+            if (string.IsNullOrEmpty(Names[i])) continue;
+            var k = new Known { Name = Names[i], Values = Rows[i] };
+            ByName[Names[i].ToLowerInvariant()] = k;
+            ByName[ShortForm(Names[i]).ToLowerInvariant()] = k;
+        }
+        Reads++;
+        Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms; peers " +
+                 string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")));
+        var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();
+        if (missing.Count > 0) Out.Line("league: no numbers for " + string.Join(", ", missing));
+    }
+}

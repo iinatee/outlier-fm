@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// Player comparison (template OnThePitchComparisonMainBlock), Statistics tab: Outlier's data
+// comparison on top of FM's lists, as on the data kit's comparison board. Two percentile pizzas
+// (each player against his own position's peers in the user's league) either side of a table of the
+// measures that count for either player, with both data scores.
+internal static class Compare
+{
+    private const string PanelName = "olr-compare-data";
+    private sealed class Side
+    {
+        public TypedValue Player;
+        public string Name = "", Where = "";
+        public float[] Values;
+        public int Asked, Got;
+    }
+
+    private static VisualElement _block, _stats, _panel;
+    private static Side _l, _r;
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static readonly List<object> Keep = new();
+    private static float _since, _next;
+    private static bool _built;
+    private static int _notes;
+    private static TypedValue _lv, _rv;
+
+    // From the census walk: the comparison block's right-player switch.
+    public static void Notice(VisualElement sw)
+    {
+        if (_block != null && _block.Pointer == sw.Pointer) return;
+        _block = sw;
+        _stats = null; _lv = _rv = null;
+        Reset();
+    }
+
+    private static void Reset()
+    {
+        try { _panel?.RemoveFromHierarchy(); } catch { }
+        _panel = null;
+        Keep.Clear();
+        Fm.Release(Handles);
+        _l = _r = null;
+        _built = false;
+    }
+
+    public static void Tick(float now)
+    {
+        if (_block == null || now < _next) return;
+        _next = now + 0.25f;
+        try
+        {
+            if (_block.panel == null) { _block = null; Reset(); return; }
+            if (!League.Ready) return;
+            if (_stats == null || _stats.panel == null) _stats = Find(_block, "Statistics", 0);
+            if (_stats == null) return;
+
+            // Who is being compared (re-checked every second: the user can swap either player).
+            if (_l == null || now >= _checkAt)
+            {
+                _checkAt = now + 1f;
+                var lv = Fm.Context(_stats, "selectedleftplayer", out var lw) ?? Fm.Context(_stats, "comparisonperson", out lw);
+                var rv = Fm.Context(_stats, "selectedrightplayer", out var rw);
+                if (lv == null || rv == null)
+                {
+                    if (_notes++ < 6) Out.Line($"compare: players not found (left {(lv != null ? lw : "none")}, right {(rv != null ? rw : "none")})");
+                    _next = now + 3f;
+                    return;
+                }
+                bool same = _lv != null && _rv != null && Same(lv, _lv) && Same(rv, _rv);
+                if (!same || _l == null)
+                {
+                    Reset();
+                    _lv = lv; _rv = rv;
+                    _l = Ask(lv, lw); _r = Ask(rv, rw);
+                    _since = now;
+                    return;
+                }
+            }
+            if (_built && _lensSeen != League.LensVersion)
+            {
+                try { _panel?.RemoveFromHierarchy(); } catch { }
+                _panel = null;
+                Keep.Clear();
+                Build();
+            }
+            if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || now - _since > 2f))
+            {
+                _built = true;
+                Fm.Release(Handles);
+                Build();
+            }
+        }
+        catch (Exception e) { if (_notes++ < 10) Out.Line("compare: " + e.Message); _block = null; Reset(); }
+    }
+
+    private static float _checkAt;
+    private static int _lensSeen;
+
+    private static bool Same(TypedValue a, TypedValue b)
+    {
+        try { return a.Pointer == b.Pointer || a.Equals(b); } catch { return false; }
+    }
+
+    // The Statistics tab's content container (class base-template-grow), not the tab button of the
+    // same name in #TabButtons (0.5.6 put the panel in the button row).
+    private static VisualElement Find(VisualElement e, string name, int d)
+    {
+        if (e == null || d > 25 || e.name == "TabButtons") return null;
+        if (e.name == name && e.ClassListContains("base-template-grow")) return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = Find(e.hierarchy[i], name, d + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private static Side Ask(TypedValue player, string where)
+    {
+        var s = new Side { Player = player, Where = where };
+        var fields = League.Fields;
+        s.Values = new float[fields.Length];
+        for (int i = 0; i < fields.Length; i++) s.Values[i] = float.NaN;
+        for (int i = 0; i < fields.Length; i++)
+        {
+            int fi = i;
+            s.Asked++;
+            bool done = false;
+            try
+            {
+                Handles.Add(Fm.Request(player, fields[i], v =>
+                {
+                    if (done) return;
+                    done = true;
+                    s.Got++;
+                    float x = (float)(Fm.Num(v) ?? double.NaN);
+                    s.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
+                }));
+            }
+            catch { s.Got++; }
+        }
+        s.Asked++;
+        bool named = false;
+        try { Handles.Add(Fm.Request(player, "Name", v => { if (named) return; named = true; s.Got++; s.Name = Fm.Text(v?.AsString() ?? ""); })); }
+        catch { s.Got++; }
+        return s;
+    }
+
+    private static void Build()
+    {
+        int nm = League.Measures.Length;
+        League.Template T(Side s) { float p = s.Values[nm]; return float.IsNaN(p) || float.IsInfinity(p) ? null : League.For((int)p); }
+        _lensSeen = League.LensVersion;
+        var lt = T(_l); var rt = T(_r);
+        if (lt == null && rt == null) { if (_notes++ < 10) Out.Line("compare: no data template for either player"); return; }
+        var lw = League.View(lt); var rw = League.View(rt);
+        var measures = Enumerable.Range(0, nm).Where(i => (lw != null && lw.W[i] > 0) || (rw != null && rw.W[i] > 0)).ToList();
+        int? P(League.Template t, Side s, int i) => t == null || float.IsInfinity(s.Values[i]) ? null : League.Pct(t, i, s.Values[i]);
+
+        _panel = new VisualElement { name = PanelName };
+        _panel.style.flexShrink = 0;
+        _panel.style.marginBottom = 12;
+        _panel.style.backgroundColor = Hex(0x121921);
+        Border(_panel, 1, Hex(0x2F3B4A));
+        Radius(_panel, 8);
+        _panel.style.paddingLeft = 16; _panel.style.paddingRight = 16; _panel.style.paddingTop = 10; _panel.style.paddingBottom = 10;
+        _panel.pickingMode = PickingMode.Ignore;
+
+        var top = Row(_panel);
+        top.style.alignItems = Align.Center;
+        top.style.marginBottom = 4;
+        var accent = new VisualElement();
+        accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
+        accent.style.backgroundColor = Hex(0x9DB9DA);
+        top.Add(accent);
+        var cap = Lbl(top, "DATA COMPARISON", 12, Muted);
+        cap.style.letterSpacing = 1.2f;
+        cap.style.flexGrow = 1;
+        Lbl(top, $"Percentiles against each player's own position peers in {League.Competition} · {League.MinMinutes}+ minutes", 11.5f, Muted);
+        KeyFindings.LensChips(top, Keep);
+
+        var body = Row(_panel);
+        body.style.alignItems = Align.Center;
+        Head(body, _l, lt, true);
+        Piz(body, lt, _l, measures, P);
+        Table(body, measures, lt, rt, P);
+        Piz(body, rt, _r, measures, P);
+        Head(body, _r, rt, false);
+
+        _stats.hierarchy.Insert(0, _panel);
+        _panel.style.minHeight = 246;
+        if (_notes++ < 10) Out.Line($"compare: {_l.Name} ({lt?.Short}, from {_l.Where}) vs {_r.Name} ({rt?.Short}, from {_r.Where}), {measures.Count} measures, {_l.Got + _r.Got}/{_l.Asked + _r.Asked} values");
+    }
+
+    private static void Head(VisualElement body, Side s, League.Template t, bool left)
+    {
+        var c = new VisualElement();
+        c.style.width = 170; c.style.flexShrink = 0;
+        c.style.alignItems = left ? Align.FlexStart : Align.FlexEnd;
+        body.Add(c);
+        var n = Lbl(c, s.Name, 15, Text, true);
+        Clip(n);
+        n.style.alignSelf = Align.Stretch;
+        n.style.unityTextAlign = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+        Lbl(c, t?.Name ?? "No template", 12, Soft).style.marginTop = 2;
+        int nm = League.Measures.Length;
+        float mins = s.Values[nm + 1];
+        Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(0x6B7686)).style.marginTop = 2;
+        var sc = t == null ? null : League.Score(t, s.Values, League.View(t));
+        Lbl(c, League.Lens == null || t == null ? "DATA SCORE" : $"DATA SCORE AS {League.Lens.Short}", 10.5f, Muted).style.marginTop = 8;
+        if (sc != null && mins >= League.MinMinutes) Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
+        else Lbl(c, mins < League.MinMinutes ? "too few min" : "-", 13, Muted).style.marginTop = 4;
+    }
+
+    private static void Piz(VisualElement body, League.Template t, Side s, List<int> measures, Func<League.Template, Side, int, int?> P)
+    {
+        var canvas = new VisualElement();
+        canvas.style.width = 312; canvas.style.height = 206; canvas.style.flexShrink = 0;
+        body.Add(canvas);
+        if (t == null) return;
+        var w = League.View(t);
+        var slices = measures.Where(i => w.W[i] > 0).Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
+        Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f);
+    }
+
+    private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)
+    {
+        var t = new VisualElement();
+        t.style.flexGrow = 1;
+        t.style.minWidth = 380;
+        t.style.marginLeft = 8; t.style.marginRight = 8;
+        Border(t, 1, Hex(0x2B3644));
+        Radius(t, 6);
+        t.style.overflow = Overflow.Hidden;
+        t.style.backgroundColor = Hex(0x141B24);
+        body.Add(t);
+        var head = Row(t);
+        head.style.height = 21; head.style.alignItems = Align.Center;
+        head.style.backgroundColor = Hex(0x1A222D);
+        head.style.paddingLeft = 10; head.style.paddingRight = 10;
+        Cell(head, 60, "VALUE", 10.5f, Muted, TextAnchor.MiddleLeft);
+        Cell(head, 40, "PCT", 10.5f, Muted, TextAnchor.MiddleCenter);
+        Cell(head, 0, "MEASURE", 10.5f, Muted, TextAnchor.MiddleCenter);
+        Cell(head, 40, "PCT", 10.5f, Muted, TextAnchor.MiddleCenter);
+        Cell(head, 60, "VALUE", 10.5f, Muted, TextAnchor.MiddleRight);
+        foreach (var i in measures)
+        {
+            float lv = _l.Values[i], rv = _r.Values[i];
+            var lp = P(lt, _l, i); var rp = P(rt, _r, i);
+            bool lowBetter = League.Measures[i].LowerIsBetter;
+            bool lWins = !float.IsNaN(lv) && !float.IsInfinity(lv) && !float.IsNaN(rv) && !float.IsInfinity(rv) && (lowBetter ? lv < rv : lv > rv);
+            bool rWins = !float.IsNaN(lv) && !float.IsInfinity(lv) && !float.IsNaN(rv) && !float.IsInfinity(rv) && (lowBetter ? rv < lv : rv > lv);
+            var r = Row(t);
+            r.style.height = 19; r.style.alignItems = Align.Center;
+            r.style.paddingLeft = 10; r.style.paddingRight = 10;
+            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+            Cell(r, 60, Num(lv), 12.5f, lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
+            var lc = Box(r, 40); if (lp != null) Badge(lc, lp.Value.ToString(), Band(lp.Value), Deep, 30, 16, 10.5f);
+            string lab = League.Measures[i].Label + (League.Measures[i].Label.EndsWith("%") || League.Measures[i].Label == "Clean sheets" ? "" : " / 90");
+            Cell(r, 0, lab, 12, Hex(0xC9D1DB), TextAnchor.MiddleCenter);
+            var rc = Box(r, 40); if (rp != null) Badge(rc, rp.Value.ToString(), Band(rp.Value), Deep, 30, 16, 10.5f);
+            Cell(r, 60, Num(rv), 12.5f, rWins ? Text : Soft, TextAnchor.MiddleRight).style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
+        }
+    }
+
+    private static string Num(float v) => float.IsInfinity(v) ? "-" : KeyFindings.Num(v);
+
+    private static Label Cell(VisualElement row, float w, string text, float size, Color col, TextAnchor a)
+    {
+        var l = Lbl(row, text, size, col);
+        l.style.unityTextAlign = a;
+        if (w > 0) { l.style.width = w; l.style.flexShrink = 0; } else { l.style.flexGrow = 1; Clip(l); }
+        return l;
+    }
+
+    private static VisualElement Box(VisualElement row, float w)
+    {
+        var c = new VisualElement();
+        c.style.width = w; c.style.flexShrink = 0;
+        c.style.alignItems = Align.Center; c.style.justifyContent = Justify.Center;
+        row.Add(c);
+        return c;
+    }
+}

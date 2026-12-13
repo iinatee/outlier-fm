@@ -1,0 +1,7 @@
+<Project>
+  <!-- FM's BepInEx core and interop DLLs are not in the repo. Point FmLibs at a folder
+       holding copies of <FM>\BepInEx\core\*.dll and <FM>\BepInEx\interop\*.dll. -->
+  <PropertyGroup>
+    <FmLibs Condition="'$(FmLibs)' == ''">$(MSBuildThisFileDirectory)../../fm-libs</FmLibs>
+  </PropertyGroup>
+</Project>
