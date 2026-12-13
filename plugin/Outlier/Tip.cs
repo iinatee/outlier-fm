@@ -103,6 +103,7 @@ internal static class Tip
             try { info = t.Hit(local, el.contentRect); }
             catch (Exception e) { if (_notes++ < 10) Out.Line("tip: hit test failed: " + e.Message); continue; }
             if (info == null) continue;
+            _ownerEl = el;
             Show(panel, info, pos, el.Pointer);
             return;
         }
@@ -128,6 +129,22 @@ internal static class Tip
     }
 
     private static int _blocked;
+    private static VisualElement _ownerEl;
+
+    // Copy the font an FM element resolves to (inherited from FM's theme) onto an element of ours that
+    // sits outside that theme.
+    internal static void Font(VisualElement from, VisualElement to)
+    {
+        if (from == null || to == null) return;
+        try
+        {
+            var rs = from.resolvedStyle;
+            to.style.unityFontDefinition = new StyleFontDefinition(rs.unityFontDefinition);
+            var f = rs.unityFont;
+            if (f != null) to.style.unityFont = new StyleFont(f);
+        }
+        catch (Exception e) { if (_notes++ < 10) Out.Line("tip: font: " + e.Message); }
+    }
 
     private static void Show(IPanel panel, Info info, Vector2 pos, IntPtr owner)
     {
@@ -139,6 +156,8 @@ internal static class Tip
             Make();
             root.Add(_box);
             _boxPanel = panel.Pointer;
+            // The panel's root has no theme, so no font: take the chart's own (0.7.0 showed an empty box).
+            Font(owner == IntPtr.Zero ? null : _ownerEl, _box);
         }
         if (_box.hierarchy.parent == null) root.Add(_box);
         if (root.hierarchy.IndexOf(_box) != root.hierarchy.childCount - 1) _box.BringToFront();

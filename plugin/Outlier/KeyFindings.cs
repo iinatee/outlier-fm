@@ -85,6 +85,7 @@ internal static class KeyFindings
         try
         {
             Census.Seen(chart);
+            Expand.NoticeChart(chart);
             var e = chart;
             for (int i = 0; i < 60 && e != null; i++, e = e.hierarchy.parent)
             {
@@ -549,7 +550,7 @@ internal static class KeyFindings
             ChipButton(sw, "Bars", !FindingsAsPizza, () => { FindingsAsPizza = false; Poke(); }, Keep);
 
             var row2 = Row(_content);
-            row2.style.height = FindingsAsPizza ? 340 : 240;
+            row2.style.height = FindingsAsPizza ? 330 : 240;
             row2.style.marginTop = 8;
             for (int i = 0; i < m.Others.Count; i++)
             {
@@ -818,10 +819,11 @@ internal static class KeyFindings
     {
         body.style.alignItems = Align.Center;
         body.style.justifyContent = Justify.Center;
-        const float R = 92, labelW = 138;
-        float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 32;
+        // Names only: the value shows when the slice is hovered (Nathan 13 Dec 20:24).
+        const float R = 100, labelW = 140;
+        float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 18;
         var canvas = Canvas(body, w, h);
-        PizzaWithLabels(canvas, stats, new Vector2(w / 2, h / 2), R, labelW, 13.5f, 11f, 0f, Keep);
+        PizzaWithLabels(canvas, stats, new Vector2(w / 2, h / 2), R, labelW, 0f, 12f, 0f, Keep);
     }
 
     private static void Bars(VisualElement body, List<Stat> stats)

@@ -127,12 +127,8 @@ internal static class Charts
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
             Log(__instance, c);
-            if (Tipped.Add(__instance.Pointer))
-            {
-                if (Tipped.Count > 2000) Tipped.Clear();
-                var ch = __instance;
-                Tip.Add(ch, (lp, r) => SpiderTip(ch, lp));
-            }
+            // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
+            // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
         }
         catch (Exception e) { Note("charts: draw failed: " + e.Message); }
         finally { Perf.Chart(t0); }

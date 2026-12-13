@@ -82,6 +82,160 @@ internal static class Expand
         Note($"expand: Data Hub tab switch found (in #{_host?.name})");
     }
 
+    // ---- FM's own popup (0.7.0 in game: FM opened its card before our click catch saw anything) ----
+    //
+    // FM's tile popup is a card (BaseCardTemplateImpl) with the tile's chart in it. When one opens over
+    // Team / Player Analytics, Outlier's view takes its place: FM's card is made invisible (it stays open,
+    // so FM's own closing still works: clicking outside closes it, and our view with it), and our view is
+    // put in the card's layer, over the tab area. Back asks FM's card to close.
+
+    public static void Install(HarmonyLib.Harmony h)
+    {
+        void Post(System.Reflection.MethodBase m, string name)
+        {
+            try
+            {
+                if (m == null) { Out.Line($"expand: {name} not found"); return; }
+                h.Patch(m, postfix: new HarmonyLib.HarmonyMethod(typeof(Expand), nameof(CardPostfix)));
+            }
+            catch (Exception e) { Out.Line($"expand: could not watch {name}: {e.Message}"); }
+        }
+        Post(HarmonyLib.AccessTools.Method(typeof(BaseCardTemplateImpl), nameof(BaseCardTemplateImpl.OnContentCloned)), "card content");
+        Post(HarmonyLib.AccessTools.Method(typeof(BaseCardTemplateImpl), nameof(BaseCardTemplateImpl.BuildContent)), "card build");
+        try
+        {
+            h.Patch(HarmonyLib.AccessTools.Method(typeof(FMScatterChart), nameof(FMScatterChart.SetFMScatterChartData)),
+                postfix: new HarmonyLib.HarmonyMethod(typeof(Expand), nameof(ScatterPostfix)));
+        }
+        catch (Exception e) { Out.Line("expand: could not watch scatter data: " + e.Message); }
+        Out.Line("expand: watching FM's cards");
+    }
+
+    private static void CardPostfix(BaseCardTemplateImpl __instance)
+    {
+        try { NoticeCard(__instance); } catch { }
+    }
+
+    private static void ScatterPostfix(FMScatterChart __instance)
+    {
+        try { NoticeChart(__instance); } catch { }
+    }
+
+    private static readonly Dictionary<IntPtr, (VisualElement El, float At)> Cards = new();
+    private static readonly HashSet<IntPtr> NotInCard = new();
+    private static float _cardAt;
+
+    private static void NoticeCard(VisualElement card)
+    {
+        if (card == null || Cards.ContainsKey(card.Pointer)) return;
+        if (Cards.Count > 40) Cards.Clear();
+        Cards[card.Pointer] = (card, Time.realtimeSinceStartup);
+    }
+
+    // From the scatter postfix and KeyFindings.Notice (spider charts): a chart inside one of FM's cards.
+    public static void NoticeChart(VisualElement chart)
+    {
+        if (chart == null || NotInCard.Contains(chart.Pointer)) return;
+        for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
+        {
+            if (a.name == RootName || a.name == "olr-keyfindings") break;
+            if (a.TryCast<BaseCardTemplateImpl>() != null) { NoticeCard(a); return; }
+        }
+        if (NotInCard.Count > 5000) NotInCard.Clear();
+        NotInCard.Add(chart.Pointer);
+    }
+
+    private static VisualElement ShownGrid()
+    {
+        if (_switch == null || _host == null) return null;
+        for (int i = 0; i < _switch.hierarchy.childCount; i++)
+        {
+            var c = _switch.hierarchy[i];
+            if (c != null && GridNames.Contains(c.name) && c.panel != null && Displayed(c, _host)) return c;
+        }
+        return null;
+    }
+
+    private static bool IsAncestor(VisualElement a, VisualElement of)
+    {
+        for (var e = of; e != null; e = e.hierarchy.parent) if (e.Pointer == a.Pointer) return true;
+        return false;
+    }
+
+    private static void TryCards(float now)
+    {
+        List<IntPtr> drop = null;
+        foreach (var kv in Cards)
+        {
+            var (card, at) = kv.Value;
+            try
+            {
+                if (card.panel == null || now - at > 15f) { (drop ??= new()).Add(kv.Key); continue; }
+                var grid = ShownGrid();
+                if (grid == null || IsAncestor(card, _switch)) continue;
+                if (!Displayed(card, null)) continue;
+                var chart = ChartIn(card);
+                if (chart == null) continue; // FM fills the card a frame or two later
+                var tile = Match(grid, chart);
+                if (tile == null)
+                {
+                    if (now - at > 2f) { (drop ??= new()).Add(kv.Key); Note($"expand: FM card with a {chart.GetType().Name} matched no tile on #{grid.name}; left as FM's"); }
+                    continue;
+                }
+                (drop ??= new()).Add(kv.Key);
+                Open(grid, tile, card);
+                break;
+            }
+            catch (Exception e) { (drop ??= new()).Add(kv.Key); Note("expand: card: " + e.Message); }
+        }
+        if (drop != null) foreach (var k in drop) Cards.Remove(k);
+    }
+
+    private static VisualElement ChartIn(VisualElement root)
+    {
+        foreach (var e in Walk(root))
+        {
+            var sc = e.TryCast<FMScatterChart>();
+            if (sc != null) { var d = sc.ChartData?.DataPoints; if (d != null && d.Count > 0) return sc; continue; }
+            var sp = e.TryCast<FMSpiderChart>();
+            if (sp != null) { var st = KeyFindings.Stats(sp); if (st != null && st.Count >= 3) return sp; }
+        }
+        return null;
+    }
+
+    // The tile whose chart holds the same numbers as the card's.
+    private static VisualElement Match(VisualElement grid, VisualElement chart)
+    {
+        string want = Fingerprint(chart);
+        if (want == null) return null;
+        foreach (var t in Tiles(grid))
+        {
+            var c = ChartIn(t);
+            if (c != null && Fingerprint(c) == want) return t;
+        }
+        return null;
+    }
+
+    private static string Fingerprint(VisualElement chart)
+    {
+        var sb = new StringBuilder();
+        var sc = chart.TryCast<FMScatterChart>();
+        if (sc != null)
+        {
+            var d = sc.ChartData?.DataPoints;
+            if (d == null) return null;
+            sb.Append("sc").Append(d.Count);
+            for (int i = 0; i < d.Count && i < 6; i++) { var p = d[i]; if (p != null) sb.Append('|').Append(p.Value.x.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(p.Value.y.ToString("R", CultureInfo.InvariantCulture)); }
+            return sb.ToString();
+        }
+        var sp = chart.TryCast<FMSpiderChart>();
+        var st = sp == null ? null : KeyFindings.Stats(sp);
+        if (st == null) return null;
+        sb.Append("sp").Append(st.Count);
+        foreach (var s in st) sb.Append('|').Append(s.Subj.ToString("R", CultureInfo.InvariantCulture));
+        return sb.ToString();
+    }
+
     public static void Tick(float now)
     {
         if (_switch == null) return;
@@ -108,10 +262,13 @@ internal static class Expand
         {
             var g = _pendingGrid; var t = _pendingTile;
             _pendingGrid = _pendingTile = null;
-            Open(g, t);
+            Open(g, t, _card);
         }
-        if (_closeAsked) { _closeAsked = false; Close("back"); }
+        if (_tile == null && Cards.Count > 0 && now >= _cardAt) { _cardAt = now + 0.05f; TryCards(now); }
+        if (_closing > 0) { Closing(now); return; }
+        if (_closeAsked) { _closeAsked = false; Back(now); }
         if (_tile == null) return;
+        if (_card != null && (_card.panel == null || !Displayed(_card, null))) { Close("FM's card closed"); return; }
         if (_tile.panel == null || _grid.panel == null || !Displayed(_grid, _host)) { Close("tile or tab no longer shown"); return; }
         Enforce(now);
         Place();
@@ -124,7 +281,9 @@ internal static class Expand
         Build(m);
     }
 
-    // ---- catching the click -----------------------------------------------------------------
+    // ---- catching the click (works only if FM hasn't acted on it first; the card route covers the rest) ----
+
+    private static int _events;
 
     private static void Hook(VisualElement grid)
     {
@@ -143,13 +302,14 @@ internal static class Expand
             grid.RegisterCallback<ClickEvent>(cd, TrickleDown.TrickleDown);
             Out.Line($"expand: listening for tile clicks on #{grid.name}");
         }
-        catch (Exception e) { Out.Line($"expand: could not listen on #{grid.name}, FM's card stays: {e.GetType().Name}: {e.Message}"); }
+        catch (Exception e) { Out.Line($"expand: could not listen on #{grid.name}: {e.GetType().Name}: {e.Message}"); }
     }
 
     private static void OnDown(VisualElement grid, PointerDownEvent e)
     {
         if (e.button != 0) return;
         var tile = Supported(grid, e.target);
+        if (_events++ < 8) { VisualElement t = null; try { t = e.target?.TryCast<VisualElement>(); } catch { } Note($"expand: pointer down on #{t?.name} ({t?.GetType().Name}) in #{grid.name}: {(tile != null ? "a tile Outlier draws" : "not one of ours")}"); }
         _downTile = tile;
         if (tile != null) e.StopImmediatePropagation();
     }
@@ -164,23 +324,19 @@ internal static class Expand
         _downTile = null;
     }
 
-    // The tile under a click when it is one Outlier draws (and the click isn't on a button in it).
+    // The innermost tile under a click when it is one Outlier draws (and the click isn't on a button in it).
     private static VisualElement Supported(VisualElement grid, IEventHandler target)
     {
         VisualElement el = null;
         try { el = target?.TryCast<VisualElement>(); } catch { }
         if (el == null) return null;
-        VisualElement tile = null, direct = null;
         for (var a = el; a != null; a = a.hierarchy.parent)
         {
             if (a.Pointer == grid.Pointer) break;
             if (IsControl(a)) return null;
-            if (a.name == "layout-tile-base-container") tile = a; // outermost wins
-            var p = a.hierarchy.parent;
-            if (p != null && p.Pointer == grid.Pointer) direct = a;
+            if (a.name == "layout-tile-base-container") return KindOf(a) != 0 ? a : null;
         }
-        tile ??= direct;
-        return tile != null && KindOf(tile) != 0 ? tile : null;
+        return null;
     }
 
     private static bool IsControl(VisualElement a)
@@ -197,50 +353,116 @@ internal static class Expand
     // 1 = scatter, 2 = analysis spider chart, 0 = not drawn here.
     private static int KindOf(VisualElement tile)
     {
-        foreach (var e in Walk(tile))
-        {
-            if (!Displayed(e, tile)) continue;
-            var sc = e.TryCast<FMScatterChart>();
-            if (sc != null) { var d = sc.ChartData?.DataPoints; return d != null && d.Count > 0 ? 1 : 0; }
-            var sp = e.TryCast<FMSpiderChart>();
-            if (sp != null) { var st = KeyFindings.Stats(sp); return st != null && st.Count >= 3 ? 2 : 0; }
-        }
-        return 0;
+        var c = ChartIn(tile);
+        return c == null ? 0 : c.TryCast<FMScatterChart>() != null ? 1 : 2;
     }
 
+    // Every tile with a chart Outlier draws: the nearest tile container around each chart (FM nests the
+    // analytics tiles inside one big block tile, so the outermost container is the whole block).
     private static List<VisualElement> Tiles(VisualElement grid)
     {
         var list = new List<VisualElement>();
-        void Scan(VisualElement e, int depth)
+        var seen = new HashSet<IntPtr>();
+        foreach (var e in Walk(grid))
         {
-            if (e == null || depth > 40) return;
-            if (e.name == "layout-tile-base-container")
-            {
-                if (Displayed(e, grid) && KindOf(e) != 0) list.Add(e);
-                return;
-            }
-            for (int i = 0; i < e.hierarchy.childCount; i++) Scan(e.hierarchy[i], depth + 1);
+            if (e.TryCast<FMScatterChart>() == null && e.TryCast<FMSpiderChart>() == null) continue;
+            VisualElement tile = null;
+            for (var a = e.hierarchy.parent; a != null && a.Pointer != grid.Pointer; a = a.hierarchy.parent)
+                if (a.name == "layout-tile-base-container") { tile = a; break; }
+            if (tile == null || !seen.Add(tile.Pointer)) continue;
+            if (!Displayed(tile, grid) || KindOf(tile) == 0) continue;
+            list.Add(tile);
         }
-        Scan(grid, 0);
         return list.OrderBy(t => Mathf.Round(t.worldBound.y / 20f)).ThenBy(t => t.worldBound.x).ToList();
     }
 
     // ---- open / close / pin ---------------------------------------------------------------
 
-    private static void Open(VisualElement grid, VisualElement tile)
+    private static VisualElement _card;
+    private static int _closing;
+    private static float _closingAt;
+
+    private static void Open(VisualElement grid, VisualElement tile, VisualElement card)
     {
+        if (_card != null && card != null && _card.Pointer != card.Pointer) Close("another card");
         _grid = grid;
         _tile = tile;
         _sig = null;
         _readAt = 0;
         _lastRect = default;
-        if (_root == null || _root.panel == null) MakeRoot();
+        if (_root == null) MakeRoot();
+        VisualElement parent = _host;
+        if (card != null)
+        {
+            _card = card;
+            card.style.opacity = 0f;
+            parent = Layer(card) ?? _host;
+        }
+        if (_root.hierarchy.parent == null || _root.hierarchy.parent.Pointer != parent.Pointer)
+        {
+            _root.RemoveFromHierarchy();
+            parent.hierarchy.Add(_root);
+        }
         _root.style.display = DisplayStyle.Flex;
-        Note($"expand: opened a tile from #{grid.name}");
+        Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
+    }
+
+    // Where our view goes when it replaces a card: beside the card's full-screen layer (not inside it,
+    // so our clicks don't reach FM's click-outside-to-close background).
+    private static VisualElement Layer(VisualElement card)
+    {
+        var top = card.panel?.visualTree;
+        if (top == null) return null;
+        var tb = top.worldBound;
+        VisualElement layer = null;
+        for (var a = card; a != null && a.Pointer != top.Pointer; a = a.hierarchy.parent)
+        {
+            var wb = a.worldBound;
+            if (wb.width >= tb.width * 0.9f && wb.height >= tb.height * 0.9f) { layer = a; break; }
+        }
+        return layer?.hierarchy.parent ?? layer;
+    }
+
+    // Back: ask FM's card to close (as clicking outside it does); if it won't, give FM's card back.
+    private static void Back(float now)
+    {
+        if (_card == null || _card.panel == null) { Close("back"); return; }
+        _closing = 1;
+        _closingAt = now + 0.5f;
+        try { _card.TryCast<BaseCardTemplateImpl>()?.OnClicked(); Note("expand: back: asked FM's card to close"); }
+        catch (Exception e) { Note("expand: back: card close failed: " + e.Message); }
+    }
+
+    private static void Closing(float now)
+    {
+        if (_card == null || _card.panel == null || !Displayed(_card, null)) { _closing = 0; Close("back"); return; }
+        if (now < _closingAt) return;
+        if (_closing == 1)
+        {
+            _closing = 2;
+            _closingAt = now + 0.5f;
+            try
+            {
+                var ev = UnityEngine.UIElements.EventBase<NavigationCancelEvent>.GetPooled();
+                _card.SendEvent(ev);
+                Note("expand: back: sent cancel to FM's card");
+            }
+            catch (Exception e) { Note("expand: back: cancel failed: " + e.Message); }
+            return;
+        }
+        _closing = 0;
+        Note("expand: back: FM's card stayed open; showing it again so its X can close it");
+        Close("back, card stayed");
     }
 
     private static void Close(string why)
     {
+        if (_card != null)
+        {
+            try { if (_card.panel != null) _card.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
+            _card = null;
+        }
+        _closing = 0;
         if (_tile == null) return;
         _tile = null;
         _grid = null;
@@ -261,7 +483,10 @@ internal static class Expand
         s.position = Position.Absolute;
         s.backgroundColor = Deep;
         s.overflow = Overflow.Hidden;
-        s.paddingLeft = 6; s.paddingRight = 6; s.paddingTop = 4; s.paddingBottom = 10;
+        s.paddingLeft = 10; s.paddingRight = 10; s.paddingTop = 8; s.paddingBottom = 12;
+        Border(_root, 1, Line);
+        Radius(_root, 8);
+        Tip.Font(_host, _root);
         _bar = Row(_root);
         _bar.style.height = 40;
         _bar.style.flexShrink = 0;
@@ -269,15 +494,19 @@ internal static class Expand
         _body = Row(_root);
         _body.style.flexGrow = 1;
         _body.style.marginTop = 10;
-        _host.hierarchy.Add(_root);
     }
 
+    // Pin over the tab area (the switch's rectangle), in whatever element our view sits in.
     private static void Enforce(float now)
     {
-        if (_root.hierarchy.parent == null) _host.hierarchy.Add(_root);
-        if (_host.hierarchy.IndexOf(_root) != _host.hierarchy.childCount - 1) _root.BringToFront();
-        var r = _switch.layout;
-        if (float.IsNaN(r.width) || r.width < 10 || float.IsNaN(r.height) || r.height < 10) return;
+        var parent = _root.hierarchy.parent;
+        if (parent == null) { (_card != null ? Layer(_card) ?? _host : _host).hierarchy.Add(_root); return; }
+        if (parent.hierarchy.IndexOf(_root) != parent.hierarchy.childCount - 1) _root.BringToFront();
+        var wb = _switch.worldBound;
+        if (float.IsNaN(wb.width) || wb.width < 10 || float.IsNaN(wb.height) || wb.height < 10) return;
+        var a = parent.WorldToLocal(wb.min);
+        var b = parent.WorldToLocal(wb.max);
+        var r = new Rect(a.x, a.y, b.x - a.x, b.y - a.y);
         var mine = _root.layout;
         bool drift = float.IsNaN(mine.width) || Mathf.Abs(mine.width - r.width) > 1f || Mathf.Abs(mine.height - r.height) > 1f;
         if (r != _lastRect || (drift && now >= _repinAt))
@@ -286,7 +515,7 @@ internal static class Expand
             _lastRect = r;
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
-            Note($"expand: pinned to {r}");
+            Note($"expand: pinned to {r} in #{parent.name}");
         }
     }
 
@@ -881,7 +1110,7 @@ internal static class Expand
         THead(t2, ("WEAKEST", 0, false), ("VALUE", 70, true), ("PLACE", 70, true));
         foreach (var s in weak) TRow(t2, false, (Nice(s), 0, false, Soft), (Num(s.Subj), 70, true, Text), ($"{Mathf.RoundToInt(s.T * 100)}%", 70, true, Charts.Band(s.T)));
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; left.Add(spacer);
-        Para(left, "Slices run from the league's worst at the centre to its best at the edge, flipped where lower is better. The white arc is the league average. Hover a slice for its numbers.", 12, Muted).style.marginTop = 12;
+        Para(left, "Slices run from the league's worst at the centre to its best at the edge, flipped where lower is better. The white arc is the league average. Hover a slice for its value.", 12, Muted).style.marginTop = 12;
 
         var mid = Box(_body, "PROFILE", 0);
         mid.style.marginLeft = 14; mid.style.marginRight = 14;
@@ -917,10 +1146,10 @@ internal static class Expand
     private static void PlaceSpider(VisualElement canvas, Rect r, List<Stat> stats)
     {
         const float labelW = 170;
-        float R = Mathf.Min(r.height / 2f - 64f, r.width / 2f - labelW - 22f);
+        float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 17f, 12.5f, 11.5f, Keep);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------
