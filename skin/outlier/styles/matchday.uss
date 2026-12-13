@@ -33,6 +33,8 @@
     border-color: var(--olr-border);
     border-radius: 4px;
     background-color: var(--olr-base);
+    /* Nathan 13 Dec 14:55: nothing touches a border */
+    padding: 8px 12px;
 }
 
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #frame {
@@ -52,4 +54,18 @@
    lighter tile on the screen. Without it the tile reads like the others (tag added by matchday.py). */
 .olr-mp-plain #fixture-background {
   display: none;
+}
+
+/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where there is clearly space to fit". FM fixes the
+   two team names under the crest at 100px and lets the prediction rows shrink their names, so on the 8-column tile
+   "FC Groning..." and "Roda JC K..." were cut with half the tile empty (seen 13 Dec 14:50). Names now take their own
+   width (capped so a very long name still can't push the form column off the tile). */
+.olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
+  width: auto;
+  min-width: 100px;
+  max-width: 240px;
+}
+
+.olr-mp-plain #MatchPrediction .content-ellipsis {
+  flex-shrink: 0;
 }
