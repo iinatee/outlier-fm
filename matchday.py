@@ -424,8 +424,17 @@ def live_table_rows(ctx):
     col = [t.refs[r]['data'].get('m_Parent', {}).get('rid') for r in team]
     if len(col) != 1 or col[0] is None: print('SKIP: league table row club column not found'); return None
     if not t.add_class(col[0], 'olr-lt-team'): return None
+    # The row itself (the ComponentElement root holding position, club and figures) is position: absolute inline over a
+    # 28 px spacer, with no left/right, so it is only as wide as its content however wide the list is (Nathan 13 Dec
+    # 19:03 "Maligned": rows stopped ~60% across under a full-width header; the plugin's ltdiag confirmed no stretch).
+    # Tagged so matchday.uss can pin it to both sides of the list item.
+    row = t.refs[col[0]]['data'].get('m_Parent', {}).get('rid')
+    rd = t.refs.get(row, {}).get('data', {})
+    if not (rd.get('m_FullTypeName', '').endswith('ComponentElement') and 'row-direction-normal' in (rd.get('m_Classes') or [])):
+        print('SKIP: league table row root not as expected'); return None
+    t.add_class(row, 'olr-lt-mrow')
     t.save()
-    return 'club column tagged olr-lt-team'
+    return 'club column tagged olr-lt-team, row root olr-lt-mrow'
 
 
 # ---------------------------------------------------------------- live league tables: the columns a football table has
