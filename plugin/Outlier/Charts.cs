@@ -69,6 +69,12 @@ internal static class Charts
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
     private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
+    // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
+    // "I want these colours used for the data hub"): gold 90+, green 65+, blue 35+, violet below, on the
+    // stat's place between the league's lowest and highest (FM's min/max for the chart).
+    internal static readonly Color BandGold = Hex(0xFFD60A), BandGreen = Hex(0x4ED67E), BandBlue = Hex(0x3CC4F5), BandViolet = Hex(0x8478E0);
+    internal static Color Band(float t) => t >= 0.9f ? BandGold : t >= 0.65f ? BandGreen : t >= 0.35f ? BandBlue : BandViolet;
+
     // Nathan's attribute scale (docs/identity.md).
     private static Color AttrColour(float v)
     {
@@ -135,7 +141,7 @@ internal static class Charts
             if (!Seen.ContainsKey(__instance.Pointer)) return;
             HidePoints(__instance);
             if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
-            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) TintLabels(__instance);
+            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) Live[__instance.Pointer] = __instance;
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
@@ -167,22 +173,69 @@ internal static class Charts
         return TintLevel;
     }
 
-    private static void TintLabels(FMSpiderChart ch)
+    // FM colours the number through a style setter bound to the point's colour, after its labels are
+    // placed, so the tint runs from Update (every 0.5 s) on the analysis charts on screen, on the label's
+    // #Value text itself (an inline colour on the text beats the colour it inherits).
+    private static readonly Dictionary<IntPtr, FMSpiderChart> Live = new();
+    private static float _tintAt;
+    private static int _tintNotes;
+
+    public static void Tick(float now)
+    {
+        if (Live.Count == 0 || now < _tintAt) return;
+        _tintAt = now + 0.5f;
+        List<IntPtr> dead = null;
+        foreach (var kv in Live)
+        {
+            try
+            {
+                if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
+                int n = TintLabels(kv.Value);
+                if (n > 0 && _tintNotes++ < 8) Out.Line($"charts: tinted {n} label numbers in Outlier colours");
+            }
+            catch { (dead ??= new()).Add(kv.Key); }
+        }
+        if (dead != null) foreach (var k in dead) Live.Remove(k);
+    }
+
+    private static int TintLabels(FMSpiderChart ch)
     {
         var labels = ch.m_chartLabels;
         var series = ch.m_dataSeriesList;
         var dps = series != null && series.Count > 0 ? series[0]?.DataPoints : null;
-        if (labels == null || dps == null) return;
+        if (labels == null || dps == null) return 0;
         if (ValueTexts.Count > 4000) ValueTexts.Clear();
-        int n = Math.Min(labels.Count, dps.Count);
+        int n = Math.Min(labels.Count, dps.Count), changed = 0;
         for (int i = 0; i < n; i++)
         {
             var el = labels[i]?.m_element;
             if (el == null) continue;
-            Color32 g;
-            try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
-            TintTexts(el, Tint(g), 0);
+            Color col;
+            if (Seen.TryGetValue(ch.Pointer, out var sc) && sc.Fill != null && i < sc.Fill.Length) col = sc.Fill[i];
+            else
+            {
+                Color32 g;
+                try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
+                col = Tint(g);
+            }
+            var v = Named(el, "Value", 0);
+            if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
+            else TintTexts(el, col, 0);
         }
+        return changed;
+    }
+
+    private static VisualElement Named(VisualElement e, string name, int depth)
+    {
+        if (e == null || depth > 5) return null;
+        if (e.name == name) return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = Named(e.hierarchy[i], name, depth + 1);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     private static void TintTexts(VisualElement e, Color col, int depth)
@@ -270,7 +323,7 @@ internal static class Charts
                 float tc = Scaled((float)comp.Value, (float)lo.Value, (float)hi.Value, neg);
                 c.Len[i] = ts;
                 c.Avg[i] = tc;
-                c.Fill[i] = ts >= tc ? Blue : Orange;
+                c.Fill[i] = Band(ts);
                 c.Src[i] = "record";
                 continue;
             }
@@ -280,7 +333,7 @@ internal static class Charts
             {
                 float t2 = Mathf.Clamp01(s2[i].NormalizedValue);
                 c.Avg[i] = t2;
-                c.Fill[i] = c.Len[i] >= t2 ? Blue : Orange;
+                c.Fill[i] = Band(c.Len[i]);
                 c.Src[i] = "series";
                 continue;
             }
@@ -289,6 +342,7 @@ internal static class Charts
         }
 
         Seen[key] = c;
+        if (c.Kind == Kind.Analysis) { if (Live.Count > 200) Live.Clear(); Live[key] = chart; }
         return c;
     }
 
@@ -334,9 +388,9 @@ internal static class Charts
         Color.RGBToHSV(g, out float h, out float s, out float v);
         if (s < 0.2f || v < 0.2f) return Even;
         float deg = h * 360f;
-        if (deg >= 65f && deg <= 200f) return Blue;
-        if (deg < 45f || deg >= 300f) return Orange;
-        return Even;
+        if (deg >= 65f && deg <= 200f) return BandGreen;
+        if (deg < 45f || deg >= 300f) return BandViolet;
+        return BandBlue;
     }
 
     private static float Scaled(float v, float lo, float hi, bool neg)

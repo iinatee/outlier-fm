@@ -473,8 +473,11 @@ internal static class KeyFindings
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
-        LegendSwatch(legend, Blue, "Above league average");
-        LegendSwatch(legend, Orange, "Below");
+        Lbl(legend, "Place in the league's range", 12, Soft).style.marginRight = 4;
+        LegendSwatch(legend, Charts.BandGold, "Top 10%");
+        LegendSwatch(legend, Charts.BandGreen, "65+");
+        LegendSwatch(legend, Charts.BandBlue, "35+");
+        LegendSwatch(legend, Charts.BandViolet, "Lower");
         LegendLine(legend, "League average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
 
@@ -645,7 +648,7 @@ internal static class KeyFindings
             Clip(pl);
 
             var c1 = SquadCell(r, 0, false, false);
-            Fill(Lbl(c1, p.Name, 13.5f, Text, true));
+            Fill(NameLink(c1, p.Raw, p.Name, 13.5f, Text, true));
             Lbl(SquadCell(r, SquadCols[2].W, true, false), Whole(p.Age), 13, Soft);
             Lbl(SquadCell(r, SquadCols[3].W, true, false), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
             Lbl(SquadCell(r, SquadCols[4].W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
@@ -775,7 +778,7 @@ internal static class KeyFindings
             var dc = new VisualElement(); dc.style.width = 24; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
             float d = s.T - s.TC;
-            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Muted : d > 0 ? Blue : Orange;
+            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Muted : d > 0 ? Charts.BandGreen : Charts.BandViolet;
             dc.Add(dot);
         }
         return t;
@@ -806,7 +809,7 @@ internal static class KeyFindings
             fill.style.position = Position.Absolute;
             fill.style.left = 0; fill.style.top = 0; fill.style.bottom = 0;
             fill.style.width = new StyleLength(new Length(Mathf.Max(s.T, 0.03f) * 100f, LengthUnit.Percent));
-            fill.style.backgroundColor = s.T >= s.TC ? Blue : Orange;
+            fill.style.backgroundColor = Charts.Band(s.T);
             Radius(fill, 2);
             bar.Add(fill);
             var tick = new VisualElement();
@@ -884,7 +887,7 @@ internal static class KeyFindings
             {
                 float a0 = -90 + i * step + gap, a1 = -90 + (i + 1) * step - gap;
                 Sector(p, c, r0, R, a0, a1, Track);
-                Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ts[i], 0.03f), a0, a1, ts[i] >= tcs[i] ? Blue : Orange);
+                Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ts[i], 0.03f), a0, a1, Charts.Band(ts[i]));
                 p.strokeColor = new Color(1, 1, 1, 0.92f);
                 p.lineWidth = R > 100 ? 2f : 1.5f;
                 p.BeginPath();
@@ -931,7 +934,7 @@ internal static class KeyFindings
     // ---- small builders --------------------------------------------------------------
 
     // One line, cut with an ellipsis when there is no room (never overlapping its neighbour).
-    internal static void Clip(Label l)
+    internal static void Clip(TextElement l)
     {
         l.style.flexShrink = 1;
         l.style.minWidth = 0;
@@ -986,6 +989,38 @@ internal static class KeyFindings
 
     // Look again on the next tick (the lens changed).
     internal static void Poke() { _next = 0; }
+
+    // A player's name as FM's own link (Nathan 13 Dec 19:54: click opens the profile, hover shows the
+    // player card, as on FM's screens). FM's name strings carry the link data ("\x01<data>\x02Name\x01");
+    // an SIText with embedded links turns that into FM's own link with its click and hover. Plain label
+    // when the string has no link data.
+    internal static TextElement NameLink(VisualElement parent, string raw, string clean, float size, Color col, bool bold = false)
+    {
+        if (string.IsNullOrEmpty(raw) || raw.IndexOf('\x02') < 0) return Lbl(parent, clean, size, col, bold);
+        try
+        {
+            var t = new SI.Bindable.SIText();
+            t.AddToClassList("sitext");
+            t.EnableEmbeddedLinks = true;
+            t.style.fontSize = size;
+            t.style.color = col;
+            t.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+            t.style.marginLeft = 0; t.style.marginRight = 0; t.style.marginTop = 0; t.style.marginBottom = 0;
+            t.style.paddingLeft = 0; t.style.paddingRight = 0; t.style.paddingTop = 0; t.style.paddingBottom = 0;
+            t.style.unityTextAlign = TextAnchor.MiddleLeft;
+            parent.Add(t);
+            t.SetText(raw);
+            return t;
+        }
+        catch (Exception e) { Note("namelink: " + e.Message); return Lbl(parent, clean, size, col, bold); }
+    }
+
+    internal static TextElement Fill(TextElement l)
+    {
+        Clip(l);
+        l.style.flexGrow = 1; l.style.flexBasis = 0;
+        return l;
+    }
 
     internal static Label Fill(Label l)
     {
@@ -1082,7 +1117,7 @@ internal static class KeyFindings
         chip.style.flexShrink = 0;
         if (string.IsNullOrEmpty(text)) { chip.style.display = DisplayStyle.None; return chip; }
         string t = text.ToLowerInvariant();
-        Color dot = t.Contains("better") ? Blue : t.Contains("worse") ? Orange : Muted;
+        Color dot = t.Contains("better") ? Charts.BandGreen : t.Contains("worse") ? Charts.BandViolet : Muted;
         chip.style.alignSelf = Align.FlexStart;
         chip.style.alignItems = Align.Center;
         chip.style.paddingLeft = 10; chip.style.paddingRight = 12; chip.style.paddingTop = 5; chip.style.paddingBottom = 5;

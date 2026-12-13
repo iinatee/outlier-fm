@@ -27,7 +27,9 @@ internal static class PerfTable
 
     public static bool Is(FMSpiderChart ch)
     {
-        try { return ch.ClassListContains(Cls) || IsRadar(ch); } catch { return false; }
+        // The profile's attribute-group radar (.olr-pf-radar) was a 2 x 4 table here until 13 Dec 19:54, when
+        // Nathan asked for it as a chart: it is left to Charts, which draws it as an attribute pizza.
+        try { return ch.ClassListContains(Cls); } catch { return false; }
     }
 
     private static bool IsRadar(FMSpiderChart ch)

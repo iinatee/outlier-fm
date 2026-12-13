@@ -44,7 +44,7 @@ internal static class Hover
     // A card being read: its section and the values asked for.
     private sealed class Card
     {
-        public VisualElement Host, Section;
+        public VisualElement Host, Section, Grid;
         public float[] Values;
         public int Asked, Got;
         public float Since;
@@ -71,6 +71,7 @@ internal static class Hover
             {
                 _card.Built = true;
                 Fm.Release(_card.Handles);
+                BoxTiles(_card.Grid);
                 Build(_card);
             }
         }
@@ -140,6 +141,8 @@ internal static class Hover
         _card = card;
 
         // Placeholder while the numbers arrive (and while the league read finishes).
+        card.Grid = grid;
+        BoxTiles(grid);
         card.Section = Section(host);
         var wait = Lbl(card.Section, League.Ready ? "Reading player data…" : "Outlier is reading the league's data; the data view appears in a minute.", 12, Muted);
         if (_notes < 20) Note($"hover: card for {Fm.Text(Fm.Describe(player)).Substring(0, Math.Min(120, Fm.Text(Fm.Describe(player)).Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}");
@@ -163,13 +166,34 @@ internal static class Hover
         return null;
     }
 
+    // Nathan 13 Dec 19:54: "The player pop-up needs boxing off". Each of FM's card tiles (banner, coach
+    // report, attributes, info, form, season stats, career, happiness, fitness) gets a soft outline,
+    // rounded corners and inner padding, so no text touches an edge (his 14:55 rule).
+    private static void BoxTiles(VisualElement grid)
+    {
+        if (grid == null) return;
+        for (int i = 0; i < grid.hierarchy.childCount; i++)
+        {
+            var t = grid.hierarchy[i];
+            if (t == null || t.resolvedStyle.display == DisplayStyle.None) continue;
+            if (t.style.borderTopWidth.keyword != StyleKeyword.Null && t.resolvedStyle.borderTopWidth >= 1f) continue;
+            t.style.borderTopWidth = 1; t.style.borderBottomWidth = 1; t.style.borderLeftWidth = 1; t.style.borderRightWidth = 1;
+            t.style.borderTopColor = Line; t.style.borderBottomColor = Line; t.style.borderLeftColor = Line; t.style.borderRightColor = Line;
+            t.style.borderTopLeftRadius = 6; t.style.borderTopRightRadius = 6; t.style.borderBottomLeftRadius = 6; t.style.borderBottomRightRadius = 6;
+            t.style.paddingLeft = 8; t.style.paddingRight = 8; t.style.paddingTop = 6; t.style.paddingBottom = 6;
+            t.style.backgroundColor = new Color(0.08f, 0.106f, 0.141f, 0.55f);
+        }
+    }
+
     private static VisualElement Section(VisualElement host)
     {
         var s = new VisualElement { name = SectionName };
         s.style.marginTop = 6;
         s.style.paddingLeft = 14; s.style.paddingRight = 14; s.style.paddingTop = 8; s.style.paddingBottom = 10;
         s.style.backgroundColor = new Color(0.06f, 0.08f, 0.11f, 0.92f);
-        s.style.borderTopWidth = 1; s.style.borderTopColor = Line;
+        s.style.borderTopWidth = 1; s.style.borderBottomWidth = 1; s.style.borderLeftWidth = 1; s.style.borderRightWidth = 1;
+        s.style.borderTopColor = Line; s.style.borderBottomColor = Line; s.style.borderLeftColor = Line; s.style.borderRightColor = Line;
+        s.style.borderTopLeftRadius = 6; s.style.borderTopRightRadius = 6;
         s.style.borderBottomLeftRadius = 6; s.style.borderBottomRightRadius = 6;
         s.pickingMode = PickingMode.Ignore;
         host.hierarchy.Add(s);

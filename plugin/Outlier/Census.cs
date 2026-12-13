@@ -79,6 +79,10 @@ internal static class Census
         if (e.name == "FirstTeam") ClubSite.Notice(e);
         else if (e.name == "SelectedRightPlayerSwitch") Compare.Notice(e);
         else if (ProfileFill.Wants(e)) ProfileFill.Notice(e);
+        if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
+        string type;
+        try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
+        if (type == "StreamedTable") TableHeads.Notice(e);
         if (Found.Count >= 40 || _lines >= MaxLines) return;
         var g = e.TryCast<ScalableBindableGridLayoutElement>();
         if (g != null)
@@ -88,8 +92,6 @@ internal static class Census
             Found.Add($"grid {set ?? "?"} #{e.name} {Size(e)}");
             return;
         }
-        string type;
-        try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
         string nm = e.name ?? "";
         bool table = type.Contains("Table") || type.Contains("ListView") || type.Contains("Grid")
                      || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
