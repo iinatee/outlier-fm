@@ -365,3 +365,35 @@ def match_preview_names(ctx):
     n = sum(t.add_class(rid, 'olr-mp-team') for rid in hits)
     if n: t.save()
     return f'{n} name texts tagged olr-mp-team' if n else None
+
+
+# ---------------------------------------------------------------- shot and pass maps: no fixture line on match screens
+
+VIS_FIXTURE_LINES = ('DataVisualisationFixtureTeamsAndDateTemplate', 'PassMapsFixtureTeamsAndDateTemplate')
+VIS_TILES = [f'{k}_{s}' for k in ('TeamShotMapTile', 'TeamPassMap') for s in ('4x2', '4x4', '4x6', '4x8')]
+
+
+def _tag_vis_fixture(ctx):
+    """tag the "FC Groningen v Roda JC Kerkrade - Eredivisie - 9/10/2033" line of the team shot and pass map tiles
+    .olr-vis-fixture (in whichever of the two bundles holds each tile)"""
+    n = 0; seen = []
+    for name in VIS_TILES:
+        t = ctx.tree(name) if name in ctx.objs else None
+        if not t: continue
+        hit = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') in VIS_FIXTURE_LINES]
+        k = sum(t.add_class(rid, 'olr-vis-fixture') for rid in hit)
+        if k: t.save(); n += k; seen.append(name)
+    return f'{n} fixture lines tagged in ' + ', '.join(seen) if n else None
+
+
+@patch(GLOBAL, 'Match day > Shot and pass maps: fixture line tagged (global tiles)')
+def vis_fixture_global(ctx):
+    """On the match screens every shot and pass map repeated the match's own title on a line of its own, costing a row
+    (seen 13 Dec 15:45). Tagged here; matchday.uss hides it on the in-match, half-time and full-time grids only, so the
+    tiles keep it where they show some other match."""
+    return _tag_vis_fixture(ctx)
+
+
+@patch(GAMEWORLD, 'Match day > Shot and pass maps: fixture line tagged (game world tiles)')
+def vis_fixture_gameworld(ctx):
+    return _tag_vis_fixture(ctx)
