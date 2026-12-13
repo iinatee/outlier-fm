@@ -5,6 +5,7 @@ using System.Linq;
 using SI.Bindable;
 using SI.Bindable.Charts;
 using SI.Core;
+using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static Outlier.KeyFindings;
@@ -51,11 +52,134 @@ internal static class Finance
         Pies.Clear();
         Tipped.Clear();
         Keep.Clear();
+        Margins.Clear();
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
 
     public static bool Wants(VisualElement e) => e.name == BlockName;
+
+    // ---- FM's axis labels carry their year; the four plots line up (rework thread for Nathan 21:50:
+    // "Can't see years, the charts aren't aligned properly") ------------------------------------------
+
+    public static void Install(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(SILineChart), nameof(SILineChart.BuildXAxisLabels)),
+            postfix: new HarmonyMethod(typeof(Finance), nameof(XLabelsPostfix)));
+        Out.Line("finance: watching finance graph axis labels");
+    }
+
+    private static bool IsFinanceChart(VisualElement el)
+    {
+        if (el == null) return false;
+        if (el.name == "OveralChart" || el.name == "ProjectionChart" || el.name == "FMLineChart_TotalIncome" || el.name == "FMLineChart_Expenditures") return true;
+        return el.ClassListContains("fm-finance-graph-overal") || el.ClassListContains("fm-finance-graph-projections")
+            || el.ClassListContains("fm-finance-graph-income") || el.ClassListContains("fm-finance-graph-expenditures") || el.ClassListContains("olr-fin-chart");
+    }
+
+    private static int _yearNotes;
+
+    private static void XLabelsPostfix(SILineChart __instance)
+    {
+        try
+        {
+            if (!IsFinanceChart(__instance)) return;
+            var labels = __instance.m_xAxisLabels;
+            if (labels == null || labels.Count == 0) return;
+            int year = -1, prev = -1, changed = 0;
+            var before = new List<string>();
+            for (int i = 0; i < labels.Count; i++)
+            {
+                var l = labels[i];
+                if (l == null) continue;
+                string t = Fm.Text(l.text ?? "").Trim();
+                before.Add(t);
+                var parts = t.Split(new[] { ' ', '\'' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0) continue;
+                int m = Array.IndexOf(Months, parts[0].Length >= 3 ? parts[0].Substring(0, 3).ToLowerInvariant() : "");
+                if (m < 0) return;   // not a month axis
+                if (parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out var y)) year = y < 100 ? 2000 + y : y;
+                else if (year > 0 && prev >= 0 && m <= prev) year++;
+                prev = m;
+                if (year < 0 || parts.Length > 1) continue;
+                l.text = $"{parts[0]} {year % 100:00}";
+                l.style.whiteSpace = WhiteSpace.NoWrap;
+                l.style.overflow = Overflow.Visible;
+                l.style.unityTextAlign = TextAnchor.UpperCenter;
+                changed++;
+            }
+            if (changed > 0 && _yearNotes++ < 6) Out.Line($"finance: years added to #{__instance.name}'s axis ({string.Join(", ", before)})");
+        }
+        catch (Exception e) { if (_notes++ < 20) Out.Line("finance: axis years: " + e.Message); }
+    }
+
+    // The plot area starts after FM's y-axis gutter, which is as wide as that chart's longest label, so the
+    // four plots start at different x. Charts in the same column get a left margin that lines them up.
+    private static readonly Dictionary<IntPtr, float> Margins = new();
+    private static float _alignAt;
+
+    private static void AlignCharts(float now)
+    {
+        if (now < _alignAt) return;
+        _alignAt = now + 0.5f;
+        var charts = new List<(VisualElement El, SILineChart Lc, float Base)>();
+        foreach (var e in Walk(_block))
+        {
+            if (!IsFinanceChart(e)) continue;
+            var lc = e.TryCast<SILineChart>();
+            if (lc == null) continue;
+            float x0 = PlotLeft(e, lc);
+            if (float.IsNaN(x0)) continue;
+            Margins.TryGetValue(e.Pointer, out var mine);
+            charts.Add((e, lc, x0 - mine));
+        }
+        if (charts.Count < 2) return;
+        // columns: charts whose boxes start within 120 px of each other
+        var groups = new List<List<(VisualElement El, SILineChart Lc, float Base)>>();
+        foreach (var c in charts.OrderBy(c => c.El.worldBound.x))
+        {
+            var g = groups.FirstOrDefault(gr => Mathf.Abs(gr[0].El.worldBound.x - c.El.worldBound.x) < 120f);
+            if (g == null) groups.Add(g = new());
+            g.Add(c);
+        }
+        foreach (var g in groups)
+        {
+            if (g.Count < 2) continue;
+            float target = g.Max(c => c.Base);
+            foreach (var c in g)
+            {
+                float want = Mathf.Round(target - c.Base);
+                Margins.TryGetValue(c.El.Pointer, out var have);
+                if (Mathf.Abs(want - have) < 1f) continue;
+                Margins[c.El.Pointer] = want;
+                c.El.style.marginLeft = want;
+                if (_notes++ < 30) Out.Line($"finance: #{c.El.name} plot moved {want:0} px right to line up with its column");
+            }
+        }
+    }
+
+    // Where the plot starts, in panel coordinates: the first data point's x (the line starts on the axis), else FM's Origin.
+    private static float PlotLeft(VisualElement el, SILineChart lc)
+    {
+        try
+        {
+            var series = lc.m_series;
+            if (series != null && series.Count > 0)
+            {
+                var locs = series[0].DataPointLocations;
+                if (locs != null && locs.Count > 1)
+                {
+                    float minX = float.MaxValue;
+                    for (int i = 0; i < locs.Count; i++) minX = Mathf.Min(minX, locs[i].x);
+                    if (minX > -2 && minX < el.layout.width) return el.LocalToWorld(new Vector2(minX, 0)).x;
+                }
+            }
+            var o = lc.Origin;
+            if (o.x > 0 && o.x < el.layout.width) return el.LocalToWorld(new Vector2(o.x, 0)).x;
+        }
+        catch { }
+        return float.NaN;
+    }
 
     public static void Tick(float now)
     {
@@ -67,6 +191,7 @@ internal static class Finance
         {
             if (_block.panel == null) { _block = null; Pies.Clear(); return; }
             HookCharts();
+            AlignCharts(now);
             if (_club == null)
             {
                 if (now < _clubAt) return;
