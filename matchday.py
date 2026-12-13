@@ -205,7 +205,7 @@ def match_result_layers(ctx):
 #     home formation + key stats 12 (4 + 8 over the slice) | match stats 4 | match events 4 | dugout / momentum 4 | away formation 12
 #     home shots 4 | home passes 4 ][ live table 8 | match viewer 12 ][ away passes 4 | away shots 4
 #   (latest scores and the xG story are a click away in the stats drop-down, top right)
-#   half time / full time / past match (13 rows: 2 + 6 + 5)
+#   half time / full time / past match (15 rows: 2 + 7 + 6)
 #     score header (grows across the screen)
 #     home formation + key stats 12 | team stats (match viewer) 12 | away formation + key stats 12
 #     home shots 4 | home passes 4 ][ live table 8 | momentum 4 | events 4 | xG story 4 ][ away passes | away shots
@@ -218,7 +218,8 @@ L, R = 'm_left', 'm_right'
 # Rows: FM does not stretch these grids vertically. Each row is about 37 of 656 frame px at 3440x1440 (seen 13 Dec 15:30);
 # with 8 rows the in-match grid sat in the middle with ~100 px empty above and below, formation tables clipped after six
 # players and the live table after nine (Nathan: "All squished", "LESS information"). The in-match area holds ~13 rows
-# (header to commentary bar), the reports ~14: in match uses 12 (6 + 6), reports 13 (header 2 + 6 + 5).
+# (header to commentary bar), the reports ~15 (measured 13 Dec 16:15: 13 rows left ~50 px empty above and below): in
+# match uses 12 (6 + 6), reports 15 (header 2 + 7 + 6).
 # (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
 IN_MATCH = [
     ('HomeTeamFormationAdaptive', 0, 0, 4, 6, (4, 6), 12, None),
@@ -232,16 +233,16 @@ IN_MATCH = [
 ]
 REPORT = [
     ('MatchResult', 0, 0, 20, 2, (20, 2), 36, None),
-    ('HomeTeamFormationAdaptive', 0, 2, 4, 6, (4, 6), 12, None), ('MatchViewer', 4, 2, 12, 6, (12, 4), 12, None),
-    ('AwayTeamFormationAdaptive', 16, 2, 4, 6, (4, 6), 12, None),
-    ('LiveTable', 0, 8, 8, 5, (4, 4), 8, None), ('MatchMomentum', 8, 8, 4, 5, (4, 4), 4, None),
-    ('MatchEvents', 12, 8, 4, 5, (4, 4), 4, None), ('xGStory', 16, 8, 4, 5, (4, 4), 4, None),
-    ('HomeTeamShotMapTileDescription', 0, 8, 4, 5, (4, 4), 4, L), ('HomeTeamPassMap', 4, 8, 4, 5, (4, 4), 4, L),
-    ('AwayTeamPassMap', 0, 8, 4, 5, (4, 4), 4, R), ('AwayTeamShotMapTileDescription', 4, 8, 4, 5, (4, 4), 4, R),
+    ('HomeTeamFormationAdaptive', 0, 2, 4, 7, (4, 6), 12, None), ('MatchViewer', 4, 2, 12, 7, (12, 4), 12, None),
+    ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 12, None),
+    ('LiveTable', 0, 9, 8, 6, (4, 6), 8, None), ('MatchMomentum', 8, 9, 4, 6, (4, 6), 4, None),
+    ('MatchEvents', 12, 9, 4, 6, (4, 6), 4, None), ('xGStory', 16, 9, 4, 6, (4, 6), 4, None),
+    ('HomeTeamShotMapTileDescription', 0, 9, 4, 6, (4, 6), 4, L), ('HomeTeamPassMap', 4, 9, 4, 6, (4, 6), 4, L),
+    ('AwayTeamPassMap', 0, 9, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 9, 4, 6, (4, 6), 4, R),
 ]
 # A past match (from fixtures or results) has no live table: match stats and action zones take its 8 columns.
 PAST = [t for t in REPORT if t[0] != 'LiveTable'] + [
-    ('MatchStatsStandAlone', 0, 8, 4, 5, (4, 4), 4, None), ('MatchActionZonesMap', 4, 8, 4, 5, (4, 4), 4, None)]
+    ('MatchStatsStandAlone', 0, 9, 4, 6, (4, 6), 4, None), ('MatchActionZonesMap', 4, 9, 4, 6, (4, 6), 4, None)]
 # A cup tie (the NoLeague layout) has no league table to show live: latest scores take its place, as wide.
 IN_MATCH_CUP = [(('LatestScores',) + t[1:5] + ((4, 4),) + t[6:]) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
 
@@ -419,3 +420,46 @@ def live_table_rows(ctx):
     if not t.add_class(col[0], 'olr-lt-team'): return None
     t.save()
     return 'club column tagged olr-lt-team'
+
+
+# ---------------------------------------------------------------- live league tables: the columns a football table has
+
+LT_COLS = {   # row template -> [(binding path, label)], inserted before the points cell
+    'LiveTableRow': (None, None, [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
+                                  ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')]),
+    'MatchLeagueTableRow': (None, None, [('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
+                                         ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')]),
+}
+
+
+@patch(GLOBAL, 'Match day > Live league tables: won, drawn, lost and goal difference columns')
+def live_table_columns(ctx):
+    """Nathan 13 Dec 16:15: "Live table needs columns adding if it is going to be that big". FM's live tables (half/full
+    time: LiveTableRow; in match: MatchLeagueTableRow) show only the club and points (and games played in match). Each row
+    gets cells for played (where missing), won, drawn, lost and goal difference: copies of the row's points cell, bound
+    straight to FM's own row values (the paths FM's full league tables use: row.LeagueGamesWon etc.), tagged .olr-lt-num
+    (fixed width, right-aligned in matchday.uss; hidden in the narrow stats drop-down)."""
+    done = []
+    for name, (_, _, cols) in LT_COLS.items():
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: {name} not found'); continue
+        # the points cell: the element holding the text bound to "[%number#1] Pts"
+        pts = [rid for rid, r in t.refs.items() if t.sd(r) and b'[%number#1] Pts' in bytes(
+            (((t.sd(r)['data'].get('TextBinding') or {}).get('m_visualFunction') or {}).get('m_inputs') or {})
+            .get('m_variable', {}).get('m_argumentBytes', []))]
+        if len(pts) != 1: print(f'SKIP: {name}: points cell not found'); continue
+        cell = t.refs[pts[0]]['data']['m_Parent']['rid']; row = t.refs[cell]['data']['m_Parent']['rid']
+        if t.with_class('olr-lt-num'): continue
+        kids = t.refs[row]['data']['m_Children']; at = next(i for i, k in enumerate(kids) if k['rid'] == cell)
+        for i, (path, label) in enumerate(cols):
+            classes = list(t.refs[cell]['data'].get('m_Classes') or []) + ['olr-lt-num']
+            new = t.clone(t, cell, row, 1730000000 + 10 * i, classes=classes)
+            txt = t.children(new)[0]; d = t.sd(t.refs[txt])['data']
+            d['TextBinding']['m_kind'] = 0
+            d['TextBinding']['m_direct'] = {'Path': {'m_path': path}, 'Nullable': 0}
+            d['TextBinding']['m_visualFunction']['m_target']['m_guid'] = ''
+            d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = []
+            d['DebugDisplay'] = label
+            kids.insert(at + i, {'rid': new})
+        t.save(); done.append(f'{name} +{len(cols)}')
+    return ', '.join(done) if done else None
