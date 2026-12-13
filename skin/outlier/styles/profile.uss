@@ -1,6 +1,8 @@
-/* Player profile header: the facts row the profile_header_facts patch puts in the gap between the name block and
-   Actions (Nathan, 13 Dec 2026: "?" circled on the empty space). The header sits on the club's colour, so the text is
-   white like FM's own header labels. */
+/* Player profile header: the player's character, in the gap between the name block and Actions (patch
+   profile_header_facts; Nathan, 13 Dec 2026: "?" circled on the empty space, "where is the character"). Like his old
+   header: the coach's verdict ("Star player who could still improve") and media description on one line, then
+   personality, best role, morale and influence. The header sits on the club's colour, so the text is white like FM's
+   own header labels. The header is 92px tall (FM): 20px top line + 8px + 30px facts row fits with room. */
 .olr-hdr-facts {
   flex-grow: 1;
   flex-shrink: 1;
@@ -12,11 +14,30 @@
   overflow: hidden;
 }
 
-.olr-hdr-desc {
+.olr-hdr-top {
+  flex-direction: row;
+  align-items: flex-end;
+  min-width: 0;
   margin-bottom: 8px;
-  font-size: 14px;
+  overflow: hidden;
+}
+
+.olr-hdr-verdict {
+  flex-shrink: 0;
+  margin: 0 12px 0 0;
+  font-size: 15px;
+  -unity-font-style: bold;
+  color: rgb(255, 255, 255);
+  white-space: nowrap;
+}
+
+.olr-hdr-desc {
+  flex-shrink: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
   -unity-font-style: italic;
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.8);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -31,7 +52,7 @@
 .olr-hdr-cell {
   flex-shrink: 1;
   min-width: 0;
-  margin-right: 32px;
+  margin-right: 28px;
 }
 
 .olr-hdr-label {

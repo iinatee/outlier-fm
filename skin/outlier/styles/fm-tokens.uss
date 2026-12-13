@@ -189,20 +189,21 @@
 
     /* ---- Position colours: four pastel families, softer than FM's six saturated ones (Nathan, 13 Dec: "some distinction
        between GK/defence/midfield/attack but not quite so much", pastel). GK orchid, defence powder blue, midfield (DM, M,
-       AM) sage, attack peach. Each family: the pastel for text, a mid tone as a fill under white text (>= 5.4:1), and a
-       deep tint as a background under pastel text (>= 5.7:1). Picked clear of the attribute scale and the magenta highlight. */
-    --olr-pos-gk: #E6C3E6;
-    --olr-pos-def: #A9C4EC;
-    --olr-pos-mid: #BFDDA0;
-    --olr-pos-att: #F4BE98;
-    --olr-pos-gk-fill: #6D657A;
-    --olr-pos-def-fill: #55657C;
-    --olr-pos-mid-fill: #5E6F5E;
-    --olr-pos-att-fill: #73635B;
-    --olr-pos-gk-deep: #444252;
-    --olr-pos-def-deep: #364353;
-    --olr-pos-mid-deep: #3B4842;
-    --olr-pos-att-deep: #474141;
+       AM) sage, attack peach. Each family: the pastel for text, a mid tone as a fill under white text (>= 5:1), and a
+       deep tint as a background under pastel text (~8:1). Fills raised in colour 13 Dec ("more contrast on the pills"):
+       OKLCH L 0.53 C 0.10, hues 320/250/140/45. Picked clear of the attribute scale and the magenta highlight. */
+    --olr-pos-gk: #E6C3EE;
+    --olr-pos-def: #AFD5FE;
+    --olr-pos-mid: #B9DDB1;
+    --olr-pos-att: #F9C3AB;
+    --olr-pos-gk-fill: #855890;
+    --olr-pos-def-fill: #3A6FA3;
+    --olr-pos-mid-fill: #4B7A40;
+    --olr-pos-att-fill: #9B5738;
+    --olr-pos-gk-deep: #412D45;
+    --olr-pos-def-deep: #21374E;
+    --olr-pos-mid-deep: #273C23;
+    --olr-pos-att-deep: #4B2D1F;
     --colours-tactics-goalkeeper-foreground: var(--olr-pos-gk-fill);
     --colours-tactics-defender-foreground: var(--olr-pos-def-fill);
     --colours-tactics-defensive-midfield-foreground: var(--olr-pos-mid-fill);

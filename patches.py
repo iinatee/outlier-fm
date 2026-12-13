@@ -544,14 +544,15 @@ TIP_BINDINGS = {'PlayerContract': ('player', 'isonmainscreen'), 'PlayerForm': ('
 # form, happiness, fitness/sharpness, tactical effectiveness and training in one row, then Performance Data, Season Stats
 # and Career Stats.
 OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription', 0, 0, 20, 6),
-                 ('PlayerForm', 'PlayerFormTileDescription', 0, 6, 4, 2),
-                 ('Happiness', 'PlayerHappinessTileDescription', 4, 6, 4, 2),
-                 ('FItness', 'PlayerFitnessTileDescription', 8, 6, 4, 2),
-                 ('TacticalEffectiveness', 'PlayerReportTacticalEffectivenessTileDescription', 12, 6, 4, 2),
-                 ('PlayerTrainingOverview', 'PlayerTrainingOverviewTileDescription', 16, 6, 4, 2),
-                 ('PlayerPerformanceData', 'PlayerPerformanceDataTileDescription', 0, 8, 8, 4),
-                 ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 8, 8, 8, 4),
-                 ('CareerStats', 'CareerStatsTileDescription', 16, 8, 4, 4))
+                 # Nathan's old profile: performance data, season and career stats straight under the attributes
+                 ('PlayerPerformanceData', 'PlayerPerformanceDataTileDescription', 0, 6, 8, 4),
+                 ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 8, 6, 8, 4),
+                 ('CareerStats', 'CareerStatsTileDescription', 16, 6, 4, 4),
+                 ('PlayerForm', 'PlayerFormTileDescription', 0, 10, 4, 2),
+                 ('Happiness', 'PlayerHappinessTileDescription', 4, 10, 4, 2),
+                 ('FItness', 'PlayerFitnessTileDescription', 8, 10, 4, 2),
+                 ('TacticalEffectiveness', 'PlayerReportTacticalEffectivenessTileDescription', 12, 10, 4, 2),
+                 ('PlayerTrainingOverview', 'PlayerTrainingOverviewTileDescription', 16, 10, 4, 2))
 
 
 @patch(TILE_LAYOUTS, 'Player hover card and Overview: Nathan\'s old layouts')
@@ -638,14 +639,17 @@ def player_card_bindings(ctx):
     return ', '.join(done)
 
 
-HEADER_FACTS = [('Positions', 'person.PositionCombinedString'), ('Best Role', 'person.BestRole'),
+HEADER_FACTS = [('Personality', 'person.Personality'), ('Best Role', 'person.BestRole'),
                 ('Morale', 'person.MoraleString'), ('Influence', 'person.HierarchyInfluenceCategoryString')]
 
 
 @patch(GLOBAL, 'Player profile header: key facts in the empty middle')
 def profile_header_facts(ctx):
     """The wide profile header (report-player-banner-max) leaves a gap between the name block and the Actions button.
-    It gets the player's media description and a row of facts (positions, best role, morale, dressing-room influence),
+    It gets the player's character, as Nathan's old profile header had it: FM's one-line verdict ("Star player who could
+    still improve", the coach report's grade line FM's own coach report blocks show, Player.ClubCoachReport.ScoutedGradeInfo.GradeString),
+    his media description, and a row of facts (personality, best role, morale,
+    dressing-room influence),
     each a small label over its value, taking the free width. Values are FM's own text properties of the player; labels
     use the format function FM's own dash placeholder in this header uses."""
     from engine import arg, vs, STR_T, TL_T
@@ -667,7 +671,9 @@ def profile_header_facts(ctx):
         d['TextBinding']['m_direct']['Path']['m_path'] = path; d['DebugDisplay'] = path.split('.')[-1]; d['name'] = ''
         t.refs[parent]['data']['m_Children'].append({'rid': rid}); return rid
     box, _ = t.add_ve(root[0], ['olr-hdr-facts'], 'OlrHeaderFacts', 1730000001)
-    value(box, 1730000011, 'person.MediaDescription', 'olr-hdr-desc')
+    top, _ = t.add_ve(box, ['olr-hdr-top'], 'OlrHeaderVerdict', 1730000003); t.refs[box]['data']['m_Children'].append({'rid': top})
+    value(top, 1730000005, 'person.ClubCoachReport.ScoutedGradeInfo.GradeString', 'olr-hdr-verdict')
+    value(top, 1730000011, 'person.MediaDescription', 'olr-hdr-desc')
     row, _ = t.add_ve(box, ['olr-hdr-row'], 'OlrHeaderFactRow', 1730000021); t.refs[box]['data']['m_Children'].append({'rid': row})
     for i, (lab, path) in enumerate(HEADER_FACTS):
         cell, _ = t.add_ve(row, ['olr-hdr-cell'], '', 1730000101 + i * 10); t.refs[row]['data']['m_Children'].append({'rid': cell})
@@ -675,7 +681,7 @@ def profile_header_facts(ctx):
         value(cell, 1730000103 + i * 10, path, 'olr-hdr-value')
     t.refs[root[0]]['data']['m_Children'].insert(1, {'rid': box})     # after the name block, before Actions
     t.save()
-    return 'description + %d facts' % len(HEADER_FACTS)
+    return 'verdict, description + %d facts' % len(HEADER_FACTS)
 
 
 # ---------------------------------------------------------------- command line
