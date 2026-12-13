@@ -433,3 +433,52 @@ def staff_panels(ctx):
     for r in t.with_class('heading-md'): n += _tag(t, r, 'olr-stf-title')
     t.save()
     return f'{n} tags'
+
+
+@patch(GLOBAL, 'Staff tabs: comparison panel stretches to its tile (room for the league chart)')
+def staff_comparison_stretch(ctx):
+    """The plugin appends #olr-staff-chart at the end of the comparison block's .siblock-border panel and needs that
+    panel to fill the tile's height, under FM's heading, result and dropdown."""
+    t = ctx.tree('ClubStaffComparisonBlockTemplate')
+    if not t: print('SKIP: ClubStaffComparisonBlockTemplate not found'); return None
+    panel = t.with_class('siblock-border')
+    if len(panel) != 1: print('SKIP: comparison panel not found once'); return None
+    n = _tag(t, panel[0], 'olr-stf-cmp')
+    n += _tag(t, t.refs[panel[0]]['data']['m_Parent']['rid'], 'olr-stf-cmp-chain')
+    t.save()
+    return f'{n} tags'
+
+
+@patch(GAMEWORLD, 'Staff tabs: comparison block wrappers stretch')
+def staff_comparison_wrappers(ctx):
+    n = 0
+    for name in ('ClubStaffCoachingTeamComparisonBlock', 'ClubStaffRecruitmentTeamComparisonBlock', 'ClubStaffMedicalTeamComparisonBlock'):
+        t = ctx.tree(name)
+        if not t: print('SKIP: no', name); continue
+        # the chain BindingExpect > BindingVariables > remapper > remapper > template instance, one child each
+        rid = 1000
+        while len(t.children(rid)) == 1:
+            rid = t.children(rid)[0]; n += _tag(t, rid, 'olr-stf-cmp-chain')
+        t.save()
+    return f'{n} tags' if n else None
+
+
+@patch(GAMEWORLD, 'Finances: pie chart slots beside the breakdown tables')
+def finances_pie_slots(ctx):
+    """For the plugin's income and expenditure donuts: in each bottom card the table moves into a row with an empty
+    #OlrFinIncomePie / #OlrFinExpPie before it (olr-fin-pie, 340 layout px)."""
+    t = ctx.tree('FinanceOverviewGraphsBlock')
+    if not t: print('SKIP: FinanceOverviewGraphsBlock not found'); return None
+    if t.named('OlrFinIncomePie'): print('SKIP: pie slots already there'); return None
+    n = 0
+    for frame, table, pie, uid in (('IcomeFrame', 'IncomeTable', 'OlrFinIncomePie', 971000), ('ExpendituresFrame', 'ExpendituresTable', 'OlrFinExpPie', 971100)):
+        f, tb = _one(t, frame, 'Finances pies'), _one(t, table, 'Finances pies')
+        if not f or not tb or t.refs[tb]['data']['m_Parent']['rid'] != f: print('SKIP: no', table, 'in', frame); continue
+        i = t.children(f).index(tb)
+        row, _ = t.add_ve(f, ['olr-fin-split'], pie.replace('Pie', 'Split'), uid)
+        t.refs[f]['data']['m_Children'].insert(i, {'rid': row})
+        slot, _ = t.add_ve(row, ['olr-fin-pie'], pie, uid + 10)
+        t.refs[row]['data']['m_Children'].append({'rid': slot})
+        _move(t, tb, row); n += 1
+    t.save()
+    return f'{n} slots' if n else None

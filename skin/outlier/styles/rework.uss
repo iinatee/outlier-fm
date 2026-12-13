@@ -338,3 +338,34 @@
     justify-content: space-between;
     align-items: center;
 }
+
+/* Staff tabs: the comparison panel fills its tile so the plugin's league chart (#olr-staff-chart) has the room under
+   FM's heading, result and dropdown. */
+.olr-stf-cmp-chain.olr-stf-cmp-chain.olr-stf-cmp-chain {
+    flex-grow: 1;
+}
+
+.olr-stf-cmp.olr-stf-cmp.olr-stf-cmp {
+    flex-grow: 1;
+    align-items: stretch;
+}
+
+/* Finances: the plugin's income and expenditure donuts sit left of each breakdown table */
+.olr-fin-split.olr-fin-split.olr-fin-split {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+    margin-top: 8px;
+}
+
+.olr-fin-pie.olr-fin-pie.olr-fin-pie {
+    width: 340px;
+    min-width: 340px;
+    min-height: 230px;
+    flex-shrink: 0;
+    margin-right: 12px;
+}
+
+.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    margin-top: 0;
+}
