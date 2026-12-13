@@ -193,24 +193,32 @@ def competitions_theme(ctx):
 
 
 # ---------------------------------------------------------------- Fixture Schedule
-@patch(TILE_LAYOUTS, 'Fixture Schedule: match card shares the width')
+@patch(TILE_LAYOUTS, 'Fixture Schedule: narrower list, match card, and a full match report with stats')
 def fixture_schedule_layout(ctx):
-    """Portal > Fixture Schedule. FM's list may grow to any width but the match card stops at 10 columns, so at 3,440 the
-    list took nearly all the spare width and its columns sat far apart (seen 13 Dec 21:00). The list is 12 columns and
-    the card 8, both free to grow, so the card (team news, scorers, ratings) takes its share."""
+    """Portal > Calendar > Fixtures. Nathan 23:21: "Improve the detail of the match report on the side of the fixture
+    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on his
+    screenshot: this grid fits 27 columns (pitch ~125 screen px); FM's list grew to ~17 with Opposition and Competition
+    stretched far apart. Now: list 12 (fixed), match card 6 (grows into any spare column), and a right column of 8 with
+    FM's large Match Report tile (score, scorers, and match stats: shots, on target, xG, corners... as bars) over the
+    head-to-head. 12 + 6 + 8 = 26."""
+    from matchday import _desc
     o = ctx.objs.get('CalendarToolFixturesGridComposition-Large')
     if not o: print('SKIP: no CalendarToolFixturesGridComposition-Large'); return None
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
-    plan = {'CalendarFixtures': (0, 0, 12, 9, 100), 'FixtureTeamBody': (12, 0, 8, 7, 100),
-            'PreviousMeetings': (12, 7, 5, 2, 100), 'MatchReport': (17, 7, 3, 2, 6)}
+    plan = {'CalendarFixtures': (0, 0, 12, 9, 12), 'FixtureTeamBody': (12, 0, 6, 9, 100),
+            'MatchReport': (18, 0, 8, 5, 8), 'PreviousMeetings': (18, 5, 8, 4, 8)}
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        c['m_minSize'] = {'x': min(c['m_minSize']['x'], w), 'y': min(c['m_minSize']['y'], h)}
-        c['m_maxSize']['x'] = mx
+        c['m_minSize'] = {'x': w, 'y': h}; c['m_maxSize'] = {'x': mx, 'y': h}
+    for k, desc in (('MatchReport', 'MatchReportTileDescription'), ('PreviousMeetings', 'PreviousMeetingsTileDescription')):
+        _, d = _desc(ctx, desc)
+        big = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if (c['Size']['x'], c['Size']['y']) == (8, 4)]
+        if not big: print('SKIP: no 8x4 template for', desc); return None
+        g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
     o.save_typetree(tt)
-    return 'list 12, card 8'
+    return 'list 12, card 6 (grows), match report 8x5 + previous meetings 8x4'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
