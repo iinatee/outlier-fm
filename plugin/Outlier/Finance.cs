@@ -561,10 +561,12 @@ internal static class Finance
         string ours = "olr-fin-pie-" + kind;
         if (slot != null)
         {
-            BoxBreakdown(slot);
+            // The rework thread boxes the slot and the breakdown tables in rework.uss (22:2x), so inside its
+            // slot our donut draws no box of its own (no double outlines).
             for (int i = 0; i < slot.hierarchy.childCount; i++) if (slot.hierarchy[i]?.name == ours) return slot.hierarchy[i];
             var h = new VisualElement { name = ours };
             h.style.flexGrow = 1;
+            h.AddToClassList("olr-fin-in-slot");
             slot.Add(h);
             if (_notes++ < 20) Out.Line($"finance: {kind} donut in #{slotName}");
             return h;
@@ -577,27 +579,6 @@ internal static class Finance
         frame.Add(own);
         if (_notes++ < 20) Out.Line($"finance: {kind} donut appended to #{frameName} (no rework slot)");
         return own;
-    }
-
-    // Nathan 22:13 "Box off the breakdown too": FM's breakdown table beside our donut (the other children
-    // of the rework's split row) gets the same box as the donut, so the two read as a pair.
-    private static void BoxBreakdown(VisualElement slot)
-    {
-        var row = slot.hierarchy.parent;
-        if (row == null) return;
-        for (int i = 0; i < row.hierarchy.childCount; i++)
-        {
-            var c = row.hierarchy[i];
-            if (c == null || c.Pointer == slot.Pointer || c.ClassListContains("olr-fin-boxed")) continue;
-            c.AddToClassList("olr-fin-boxed");
-            c.style.backgroundColor = Hex(0x141B24);
-            Border(c, 1, Hex(0x2B3644));
-            Radius(c, 6);
-            c.style.paddingLeft = 10; c.style.paddingRight = 10; c.style.paddingTop = 8; c.style.paddingBottom = 8;
-            c.style.marginLeft = 10;
-            c.style.overflow = Overflow.Hidden;
-            if (_notes++ < 20) Out.Line($"finance: boxed the breakdown #{c.name} ({c.GetType().Name}) beside #{slot.name}");
-        }
     }
 
     private static void Ask(PieState st, string path)
@@ -635,9 +616,12 @@ internal static class Finance
         // ran past its bottom and cut legend names. Now: one chip row, 150 px donut, top six + the rest,
         // names wrap instead of being cut.
         host.style.paddingLeft = 10; host.style.paddingRight = 10; host.style.paddingTop = 8; host.style.paddingBottom = 8;
-        host.style.backgroundColor = Hex(0x141B24);
-        Border(host, 1, Hex(0x2B3644));
-        Radius(host, 6);
+        if (!host.ClassListContains("olr-fin-in-slot"))
+        {
+            host.style.backgroundColor = Hex(0x141B24);
+            Border(host, 1, Hex(0x2B3644));
+            Radius(host, 6);
+        }
         host.style.minHeight = 196;   // chips 26 + gap 6 + donut 150 + padding 16: held while loading too
 
         var chips = Row(host);
