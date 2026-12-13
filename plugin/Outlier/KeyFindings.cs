@@ -154,6 +154,8 @@ internal static class KeyFindings
         s.overflow = Overflow.Hidden;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1;
+        sv.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         _root.Add(sv);
         _content = new VisualElement();
         _content.style.paddingLeft = 4; _content.style.paddingRight = 4; _content.style.paddingBottom = 24;

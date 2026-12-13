@@ -55,6 +55,8 @@ internal static class ClubSite
         _root.style.overflow = Overflow.Hidden;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1;
+        sv.verticalScrollerVisibility = ScrollerVisibility.Hidden;
+        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         _root.Add(sv);
         _body = new VisualElement();
         sv.Add(_body);
@@ -154,16 +156,14 @@ internal static class ClubSite
         Lbl(top, $"vs {League.Competition} peers", 11, Muted);
 
         var t = new VisualElement();
-        Border(t, 1, Hex(0x2B3644));
-        Radius(t, 6);
-        t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
+        t.style.borderTopWidth = 1; t.style.borderBottomWidth = 1;
+        t.style.borderTopColor = Hex(0x2B3644); t.style.borderBottomColor = Hex(0x2B3644);
         _body.Add(t);
         var head = Row(t);
         head.style.height = 26; head.style.alignItems = Align.Center;
         head.style.backgroundColor = Hex(0x1A222D);
         head.style.paddingLeft = 8; head.style.paddingRight = 8;
-        H(head, "POS", 46, false); H(head, "PLAYER", 0, false); H(head, "MINS", 48, true); H(head, "SCORE", 50, true); H(head, "STANDS OUT", 0, false, 1.1f);
+        H(head, "POS", 42, false); H(head, "PLAYER", 0, false, 1.5f); H(head, "MINS", 40, true); H(head, "SCORE", 52, true); H(head, "BEST", 0, false, 1f).style.paddingLeft = 10;
 
         int scored = 0;
         foreach (var k in players)
@@ -176,7 +176,7 @@ internal static class ClubSite
             r.style.paddingLeft = 8; r.style.paddingRight = 8;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
 
-            var pc = Cell(r, 46, false);
+            var pc = Cell(r, 42, false);
             var pill = new VisualElement();
             pill.style.width = 38; pill.style.height = 18;
             pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
@@ -186,17 +186,17 @@ internal static class ClubSite
             string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
             Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
 
-            Clip(Lbl(Cell(r, 0, false), League.ShortForm(k.Name), 12.5f, Text, true));
-            Lbl(Cell(r, 48, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
+            Clip(Lbl(Cell(r, 0, false, 1.5f), League.ShortForm(k.Name), 12.5f, Text, true));
+            Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
 
-            var sc = Cell(r, 50, true);
+            var sc = Cell(r, 52, true);
             var score = tpl == null ? null : League.Score(tpl, k.Values);
             if (score != null && trusted) { scored++; Badge(sc, score.Value.score.ToString(), Band(score.Value.score), Deep, 32, 18, 11.5f); }
             else Lbl(sc, "-", 12, Muted);
 
-            var so = Cell(r, 0, false, 1.1f);
+            var so = Cell(r, 0, false, 1f);
             so.style.paddingLeft = 10;
-            if (!trusted) Clip(Lbl(so, "Too few minutes", 11.5f, Hex(0x6B7686)));
+            if (!trusted) Clip(Lbl(so, "Too few mins", 11.5f, Hex(0x6B7686)));
             else if (tpl != null)
             {
                 int best = -1, bp = -1;
@@ -209,7 +209,7 @@ internal static class ClubSite
                 if (best >= 0)
                 {
                     Badge(so, bp.ToString(), Band(bp), Deep, 28, 16, 10.5f);
-                    var l = Lbl(so, League.Measures[best].Label, 12, Hex(0xC9D1DB));
+                    var l = Lbl(so, League.Measures[best].Short, 12, Hex(0xC9D1DB));
                     l.style.marginLeft = 6;
                     Clip(l);
                 }
@@ -313,11 +313,12 @@ internal static class ClubSite
         catch { _answered++; }
     }
 
-    private static void H(VisualElement row, string text, float w, bool right, float grow = 1f)
+    private static VisualElement H(VisualElement row, string text, float w, bool right, float grow = 1f)
     {
         var c = Cell(row, w, right, grow);
         var l = Lbl(c, text, 10.5f, Muted);
         l.style.letterSpacing = 0.8f;
+        return c;
     }
 
     private static VisualElement Cell(VisualElement row, float w, bool right, float grow = 1f)

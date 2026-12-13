@@ -14,7 +14,7 @@ internal static class League
 {
     public sealed class Measure
     {
-        public string Key, Field, Label;
+        public string Key, Field, Label, Short;
         public bool LowerIsBetter;
     }
 
@@ -30,7 +30,13 @@ internal static class League
         M("xGP", "ExpectedGoalsPreventedPer90", "xG prevented"), M("Sv%", "TotalSavePercentage", "Save %"), M("CS", "CleanSheetsPer90", "Clean sheets"),
     };
 
-    private static Measure M(string k, string f, string l) => new() { Key = k, Field = f, Label = l };
+    private static readonly Dictionary<string, string> Shorts = new()
+    {
+        ["Prog"] = "Prog P", ["Int"] = "Int", ["Hdr"] = "Hdr W", ["Hdr%"] = "Hdr %", ["PossW"] = "Poss W", ["Press"] = "Press",
+        ["Drb"] = "Drb", ["KP"] = "KP", ["Cr"] = "Crosses", ["Tck"] = "Tck", ["xGP"] = "xGP", ["CS"] = "CS", ["Sv%"] = "Sv %",
+    };
+
+    private static Measure M(string k, string f, string l) => new() { Key = k, Field = f, Label = l, Short = Shorts.TryGetValue(k, out var sh) ? sh : l };
 
     public sealed class Template
     {
