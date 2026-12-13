@@ -95,6 +95,7 @@ internal static class Charts
     {
         try
         {
+            KeyFindings.Notice(__instance);
             if (Build(__instance) != null) Mute(__instance);
         }
         catch (Exception e) { Note("charts: could not read chart, FM's radar stays for it: " + e.Message); }
@@ -226,7 +227,7 @@ internal static class Charts
 
     private static readonly Dictionary<string, uint> Ids = new();
 
-    private static uint Id(string name)
+    internal static uint Id(string name)
     {
         if (Ids.TryGetValue(name, out var id)) return id;
         id = IdentifierSet<PropertyIdentifierSet, PropertyID, PropertyIDInfo>.Instance.GetID(Fm.Span(name));
@@ -234,7 +235,7 @@ internal static class Charts
         return id;
     }
 
-    private static double? Field(Record a, Record b, string name)
+    internal static double? Field(Record a, Record b, string name)
     {
         uint id = Id(name);
         foreach (var r in new[] { a, b })
@@ -430,7 +431,22 @@ internal static class Charts
             sb.Append("\n    first point DataRef: " + Dump(dps[0]._DataRef_k__BackingField));
             sb.Append("\n    first point ChartPointDataRef: " + Dump(dps[0]._ChartPointDataRef_k__BackingField));
         }
+        if (_logged <= 10) sb.Append(Ancestors(chart));
         Out.Line(sb.ToString());
+    }
+
+    // For the skin thread: the chart's rect and its first six ancestors (name, classes, layout, min/max height).
+    private static string Ancestors(VisualElement e)
+    {
+        var sb = new StringBuilder("\n    layout chain:");
+        for (int i = 0; i <= 6 && e != null; i++, e = e.hierarchy.parent)
+        {
+            string cls = "";
+            try { var l = new Il2CppSystem.Collections.Generic.List<string>(e.GetClasses()); var parts = new List<string>(); for (int k = 0; k < l.Count; k++) parts.Add(l[k]); cls = string.Join(".", parts); } catch { }
+            var rs = e.resolvedStyle;
+            sb.Append($"\n      [{i}] #{e.name} .{cls} {e.GetType().Name} layout {e.layout} minH {rs.minHeight} maxH {rs.maxHeight} h {rs.height} flexGrow {rs.flexGrow}");
+        }
+        return sb.ToString();
     }
 
     private static string Dump(IDataReference r)

@@ -20,6 +20,8 @@ internal static class Probe
         // League read (Data.cs) proved out on 13 Dec: 450 players, per-90s for all.
         // Off until the data definitions are agreed; it costs two minutes of reads per load.
         if (Data.Enabled) Data.Tick(t);
+        KeyFindings.AskTeam();
+        KeyFindings.Tick(t);
     }
 
     public static void Safe(string what, Action a)
@@ -114,6 +116,8 @@ internal static class Fm
     // Strip it: find the shortest base64 prefix that decodes to a blob ending in its own tooltip string.
     public static string Text(string s)
     {
+        // FM's link strings are "\x01<base64 link data>\x02<text>\x01" (seen in league-sample.tsv, 13 Dec).
+        if (s != null && s.IndexOf('\x02') >= 0) return s.Substring(s.IndexOf('\x02') + 1).Split('\x01')[0];
         if (string.IsNullOrEmpty(s) || s.Length < 12 || !s.StartsWith("BAAAA") && !s.StartsWith("AwAAA") && !s.StartsWith("AgAAA") && !s.StartsWith("AQAAA")) return s;
         for (int k = 8; k <= s.Length; k += 4)
         {
