@@ -17,8 +17,9 @@ internal static class Probe
     public static void Tick()
     {
         float t = Time.realtimeSinceStartup;
-        try { DataHubPizza.Tick(t); } catch (Exception e) { Out.Line("datahub tick: " + e.Message); }
-        Data.Tick(t);
+        // League read (Data.cs) proved out on 13 Dec: 450 players, per-90s for all.
+        // Off until the data definitions are agreed; it costs two minutes of reads per load.
+        if (Data.Enabled) Data.Tick(t);
     }
 
     public static void Safe(string what, Action a)

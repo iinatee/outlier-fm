@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
 
     internal static ManualLogSource L;
 
@@ -24,8 +24,8 @@ public class Plugin : BasePlugin
         L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
         Out.Start();
         var h = new Harmony(Guid);
-        try { DataHubPizza.Install(h); }
-        catch (Exception e) { Out.Line("datahub: could not install, FM's radars stay: " + e); }
+        try { Charts.Install(h); }
+        catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

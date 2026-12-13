@@ -1,0 +1,458 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using FM.UI;
+using HarmonyLib;
+using SI.Bindable.Reference.Core;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Outlier's own charts. Every FM spider chart (Data Hub tiles, Key Findings,
+// player performance data, attribute radars, coach reports) is drawn as an
+// Outlier pizza instead of FM's radar. There is no route back to FM's radar:
+// a chart only stays FM's if the plugin cannot read any data points at all.
+//
+// The pizza is drawn inside FM's chart element, after FM's own drawing, over a
+// solid disc that covers FM's radar completely. FM's text labels are kept,
+// one per slice. Everything is computed from values on hand while drawing; no
+// bindings, nothing pending, nothing that can time out.
+//
+// Analysis charts (mock-up v2): slice length = the stat's place in its range,
+// blue when better than the comparison, orange when worse, white arc at the
+// comparison. Where FM's data point carries subject/comparison/min/max, those
+// are used. Otherwise FM's own normalised value gives the length and FM's own
+// graded label colour (the green/orange it paints the number in) gives
+// better/worse.
+//
+// Attribute charts (max 20): slice length = value / 20, coloured with Nathan's
+// attribute scale.
+internal static class Charts
+{
+    private enum Kind { Analysis, Attribute }
+
+    private sealed class Chart
+    {
+        public string Sig;
+        public int N;
+        public Kind Kind;
+        public float[] Len;
+        public float[] Avg; // NaN = no comparison arc
+        public Color[] Fill;
+        public string[] Src;
+        public bool Logged;
+    }
+
+    private sealed class Orient
+    {
+        public int Sx = 1, Sy = 1;
+        public bool Known;
+    }
+
+    private static readonly Dictionary<IntPtr, Chart> Seen = new();
+    private static readonly Dictionary<IntPtr, Orient> Orients = new();
+    private static int _logged, _notes, _orientNotes;
+
+    private static Color Hex(uint rgb, float a = 1f) =>
+        new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+
+    private static readonly Color Disc = Hex(0x0F151D);     // centre hub + gaps (--olr-deep)
+    private static readonly Color Track = Hex(0x1F2935);
+    private static readonly Color Blue = Hex(0x3B9BE8);
+    private static readonly Color Orange = Hex(0xE07B39);
+    private static readonly Color Even = Hex(0x8A95A5);     // FM grades it neither better nor worse
+    private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
+    private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
+
+    // Nathan's attribute scale (docs/identity.md).
+    private static Color AttrColour(float v)
+    {
+        int r = Mathf.RoundToInt(v);
+        if (r >= 20) return Hex(0xFFD60A);
+        if (r >= 16) return Hex(0xF2D878);
+        if (r >= 14) return Hex(0x4ED67E);
+        if (r >= 12) return Hex(0x7AEECA);
+        if (r >= 10) return Hex(0x3CC4F5);
+        if (r >= 8) return Hex(0x288CFF);
+        if (r >= 5) return Hex(0x8478E0);
+        return Hex(0x7A85A3);
+    }
+
+    public static void Install(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(FMSpiderChart), nameof(FMSpiderChart.DrawContent)),
+            prefix: new HarmonyMethod(typeof(Charts), nameof(DrawPrefix)),
+            postfix: new HarmonyMethod(typeof(Charts), nameof(DrawPostfix)));
+        h.Patch(AccessTools.Method(typeof(FMSpiderChart), nameof(FMSpiderChart.ChangeVisibilityAndLocationChartPointsAndLabel)),
+            postfix: new HarmonyMethod(typeof(Charts), nameof(PointsPostfix)));
+        Out.Line("charts: Outlier pizzas installed on every FM spider chart");
+    }
+
+    private static void DrawPrefix(FMSpiderChart __instance)
+    {
+        try
+        {
+            if (Build(__instance) != null) Mute(__instance);
+        }
+        catch (Exception e) { Note("charts: could not read chart, FM's radar stays for it: " + e.Message); }
+    }
+
+    private static void DrawPostfix(FMSpiderChart __instance, MeshGenerationContext context)
+    {
+        try
+        {
+            if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
+            HidePoints(__instance);
+            Draw(__instance, context, c);
+            Log(__instance, c);
+        }
+        catch (Exception e) { Note("charts: draw failed: " + e.Message); }
+    }
+
+    // FM has placed its labels: check which way its axes point against where the
+    // labels actually are, so each slice sits under its own label.
+    private static void PointsPostfix(FMSpiderChart __instance)
+    {
+        try
+        {
+            if (!Seen.ContainsKey(__instance.Pointer)) return;
+            HidePoints(__instance);
+            var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
+            if (o != null && o.Known) return;
+            var fresh = Measure(__instance);
+            if (fresh == null) return;
+            Orients[__instance.Pointer] = fresh;
+            if (_orientNotes++ < 6) Out.Line($"charts: label check says FM's axes point x{fresh.Sx} y{fresh.Sy} in drawing space");
+            if (fresh.Sx != 1 || fresh.Sy != 1) __instance.MarkDirtyRepaint();
+        }
+        catch { }
+    }
+
+    // ---- reading the chart ------------------------------------------------
+
+    private static Chart Build(FMSpiderChart chart)
+    {
+        var series = chart.m_dataSeriesList;
+        if (series == null || series.Count == 0) return null;
+        var dps = series[0]?.DataPoints;
+        if (dps == null || dps.Count < 3) return null;
+        int n = dps.Count;
+
+        var s2 = series.Count > 1 ? series[1]?.DataPoints : null;
+        if (s2 != null && s2.Count != n) s2 = null;
+
+        var sb = new StringBuilder().Append(n).Append('|').Append(series.Count);
+        for (int i = 0; i < n; i++)
+        {
+            var d = dps[i];
+            sb.Append('|').Append(d.Label).Append('=').Append(d.StatValue.ToString("R")).Append('/').Append(d.NormalizedValue.ToString("R"));
+            if (s2 != null) sb.Append('/').Append(s2[i].NormalizedValue.ToString("R"));
+        }
+        string sig = sb.ToString();
+        IntPtr key = chart.Pointer;
+        if (Seen.TryGetValue(key, out var c) && c.Sig == sig) return c;
+        if (Seen.Count > 500) Seen.Clear();
+
+        c = new Chart { Sig = sig, N = n, Len = new float[n], Avg = new float[n], Fill = new Color[n], Src = new string[n] };
+
+        bool attr = true;
+        for (int i = 0; i < n; i++)
+        {
+            var d = dps[i];
+            // Attribute radars: values on FM's 1-20 scale, and FM's own scale either says max 20
+            // or puts each point at value / 20.
+            bool scale20 = Mathf.Abs(d._MaxValue_k__BackingField - 20f) < 0.01f || Mathf.Abs(d.NormalizedValue - d.StatValue / 20f) < 0.02f;
+            if (!scale20 || d.StatValue < 0.5f || d.StatValue > 20.01f) { attr = false; break; }
+        }
+        c.Kind = attr ? Kind.Attribute : Kind.Analysis;
+
+        for (int i = 0; i < n; i++)
+        {
+            var d = dps[i];
+            c.Avg[i] = float.NaN;
+            if (attr)
+            {
+                c.Len[i] = Mathf.Clamp01(d.StatValue / 20f);
+                c.Fill[i] = AttrColour(d.StatValue);
+                c.Src[i] = "attribute";
+                if (s2 != null) c.Avg[i] = Mathf.Clamp01(s2[i].StatValue / 20f);
+                continue;
+            }
+
+            var a = Rec(d._DataRef_k__BackingField);
+            var b = Rec(d._ChartPointDataRef_k__BackingField);
+            double? subj = Field(a, b, "SubjectStatValue");
+            double? comp = Field(a, b, "ComparisonStatValue");
+            double? lo = Field(a, b, "MinStatValue");
+            double? hi = Field(a, b, "MaxStatValue");
+            bool neg = d.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
+
+            if (subj.HasValue && comp.HasValue && lo.HasValue && hi.HasValue && hi.Value != lo.Value)
+            {
+                float ts = Scaled((float)subj.Value, (float)lo.Value, (float)hi.Value, neg);
+                float tc = Scaled((float)comp.Value, (float)lo.Value, (float)hi.Value, neg);
+                c.Len[i] = ts;
+                c.Avg[i] = tc;
+                c.Fill[i] = ts >= tc ? Blue : Orange;
+                c.Src[i] = "record";
+                continue;
+            }
+
+            c.Len[i] = Mathf.Clamp01(float.IsNaN(d.NormalizedValue) ? 0f : d.NormalizedValue);
+            if (s2 != null)
+            {
+                float t2 = Mathf.Clamp01(s2[i].NormalizedValue);
+                c.Avg[i] = t2;
+                c.Fill[i] = c.Len[i] >= t2 ? Blue : Orange;
+                c.Src[i] = "series";
+                continue;
+            }
+            c.Fill[i] = Graded(chart, d);
+            c.Src[i] = "grade";
+        }
+
+        Seen[key] = c;
+        return c;
+    }
+
+    private static Record Rec(IDataReference r)
+    {
+        if (r == null) return null;
+        try { return r.TryCast<Record>(); } catch { return null; }
+    }
+
+    private static readonly Dictionary<string, uint> Ids = new();
+
+    private static uint Id(string name)
+    {
+        if (Ids.TryGetValue(name, out var id)) return id;
+        id = IdentifierSet<PropertyIdentifierSet, PropertyID, PropertyIDInfo>.Instance.GetID(Fm.Span(name));
+        Ids[name] = id;
+        return id;
+    }
+
+    private static double? Field(Record a, Record b, string name)
+    {
+        uint id = Id(name);
+        foreach (var r in new[] { a, b })
+        {
+            if (r == null || !r.ContainsKey(id)) continue;
+            var v = r[id];
+            var num = Fm.Num(v);
+            if (num.HasValue && !double.IsNaN(num.Value)) return num;
+            string s = null;
+            try { s = v?.AsString(); } catch { }
+            if (s is "True" or "true") return 1;
+            if (s is "False" or "false") return 0;
+        }
+        return null;
+    }
+
+    // FM's own judgement of a stat, read from the colour FM paints its number in.
+    private static Color Graded(FMSpiderChart chart, SpiderChartDataPoint d)
+    {
+        Color32 g;
+        try { g = chart.GetLabelGradedColour(d); }
+        catch { return Even; }
+        Color.RGBToHSV(g, out float h, out float s, out float v);
+        if (s < 0.2f || v < 0.2f) return Even;
+        float deg = h * 360f;
+        if (deg >= 65f && deg <= 200f) return Blue;
+        if (deg < 45f || deg >= 300f) return Orange;
+        return Even;
+    }
+
+    private static float Scaled(float v, float lo, float hi, bool neg)
+    {
+        if (float.IsNaN(v) || float.IsNaN(lo) || float.IsNaN(hi)) return 0.5f;
+        if (lo > hi) (lo, hi) = (hi, lo);
+        float t = hi - lo > 1e-6f ? (v - lo) / (hi - lo) : 0.5f;
+        t = Mathf.Clamp01(t);
+        return neg ? 1f - t : t;
+    }
+
+    // ---- hiding FM's radar --------------------------------------------------
+
+    private static void Mute(FMSpiderChart ch)
+    {
+        ch.m_chartOutlineColour = Color.clear;
+        ch.m_chartAxisColour = Color.clear;
+        ch.m_chartInnerRingColour = Color.clear;
+        ch.m_chartFillColour = Color.clear;
+        Clear(ch.m_seriesStrokeColours);
+        Clear(ch.m_seriesFillColours);
+    }
+
+    private static void Clear(Il2CppSystem.Collections.Generic.List<Color> l)
+    {
+        if (l == null) return;
+        for (int i = 0; i < l.Count; i++) l[i] = Color.clear;
+    }
+
+    private static void HidePoints(FMSpiderChart chart)
+    {
+        var lists = chart.m_chartPointsLists;
+        if (lists == null) return;
+        for (int i = 0; i < lists.Count; i++)
+        {
+            var l = lists[i];
+            if (l == null) continue;
+            for (int j = 0; j < l.Count; j++)
+            {
+                var p = l[j]?.m_element;
+                if (p != null && p.style.visibility != Visibility.Hidden) p.style.visibility = Visibility.Hidden;
+            }
+        }
+    }
+
+    // ---- geometry -----------------------------------------------------------
+
+    private static (Vector2 centre, float R) Frame(FMSpiderChart chart)
+    {
+        var rect = chart.contentRect;
+        var centre = chart.Origin;
+        if (!rect.Contains(centre)) centre = rect.center;
+        float R = chart.Radius > 4 ? chart.Radius : Mathf.Min(rect.width, rect.height) * 0.4f;
+        R = Mathf.Min(R, Mathf.Min(rect.width, rect.height) * 0.5f - 1);
+        return (centre, R);
+    }
+
+    // Which way FM's axis vectors point in drawing space, voted on by where FM put each label.
+    private static Orient Measure(FMSpiderChart chart)
+    {
+        var axes = chart.m_axisDirections;
+        var labels = chart.m_chartLabels;
+        if (axes == null || labels == null || labels.Count != axes.Count || axes.Count < 3) return null;
+        var (centre, _) = Frame(chart);
+        int vx = 0, vy = 0;
+        for (int i = 0; i < axes.Count; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null) continue;
+            var wb = el.worldBound;
+            if (float.IsNaN(wb.x) || wb.width <= 0) continue;
+            var d = chart.WorldToLocal(wb.center) - centre;
+            var a = axes[i];
+            if (Mathf.Abs(a.y) > 0.3f && Mathf.Abs(d.y) > 4f) vy += Mathf.Sign(a.y) == Mathf.Sign(d.y) ? 1 : -1;
+            if (Mathf.Abs(a.x) > 0.3f && Mathf.Abs(d.x) > 4f) vx += Mathf.Sign(a.x) == Mathf.Sign(d.x) ? 1 : -1;
+        }
+        if (Mathf.Abs(vy) < 2) return null;
+        return new Orient { Sx = vx < -1 ? -1 : 1, Sy = vy < 0 ? -1 : 1, Known = true };
+    }
+
+    private static void Draw(FMSpiderChart chart, MeshGenerationContext ctx, Chart c)
+    {
+        var rect = chart.contentRect;
+        if (rect.width < 10 || rect.height < 10) return;
+        var (centre, R) = Frame(chart);
+        if (R < 6) return;
+        float r0 = Mathf.Max(3f, R * 0.12f);
+        float half = 180f / c.N;
+        float gap = R > 70 ? 1.2f : 1.8f;
+
+        var axes = chart.m_axisDirections;
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : new Orient();
+        var p = ctx.painter2D;
+
+        // Solid disc first: covers FM's radar (frame, axes, polygon) whatever colours FM used.
+        p.fillColor = Disc;
+        p.BeginPath();
+        p.Arc(centre, R + 2f, Angle.Degrees(0), Angle.Degrees(360));
+        p.Fill();
+
+        for (int i = 0; i < c.N; i++)
+        {
+            float mid = axes != null && axes.Count == c.N
+                ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
+                : -90f + i * 2 * half;
+            float a0 = mid - half + gap, a1 = mid + half - gap;
+
+            Sector(p, centre, r0, R, a0, a1, Track);
+            Sector(p, centre, r0, r0 + (R - r0) * Mathf.Max(c.Len[i], 0.04f), a0, a1, c.Fill[i]);
+
+            if (!float.IsNaN(c.Avg[i]))
+            {
+                p.strokeColor = AvgArc;
+                p.lineWidth = R > 70 ? 2f : 1.5f;
+                p.BeginPath();
+                p.Arc(centre, r0 + (R - r0) * c.Avg[i], Angle.Degrees(a0), Angle.Degrees(a1));
+                p.Stroke();
+            }
+        }
+
+        p.strokeColor = Ring;
+        p.lineWidth = 1f;
+        p.BeginPath();
+        p.Arc(centre, R + 1.5f, Angle.Degrees(0), Angle.Degrees(360));
+        p.Stroke();
+
+        p.fillColor = Disc;
+        p.BeginPath();
+        p.Arc(centre, r0, Angle.Degrees(0), Angle.Degrees(360));
+        p.Fill();
+    }
+
+    private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
+    {
+        p.fillColor = col;
+        p.BeginPath();
+        p.Arc(c, r0, Angle.Degrees(a0), Angle.Degrees(a1));
+        p.Arc(c, r1, Angle.Degrees(a1), Angle.Degrees(a0), ArcDirection.CounterClockwise);
+        p.ClosePath();
+        p.Fill();
+    }
+
+    // ---- log: the live data structure, for the next round -------------------
+
+    private static void Log(FMSpiderChart chart, Chart c)
+    {
+        if (c.Logged || _logged >= 16) return;
+        c.Logged = true;
+        _logged++;
+        var dps = chart.m_dataSeriesList[0].DataPoints;
+        var (centre, R) = Frame(chart);
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : null;
+        var sb = new StringBuilder();
+        sb.Append($"charts: pizza #{_logged} {c.Kind}, {c.N} slices, {chart.m_dataSeriesList.Count} series, centre {centre} R {R:0.#} rect {chart.contentRect}, ");
+        sb.Append($"orientation {(o == null ? "not measured yet" : $"x{o.Sx} y{o.Sy}")}, axis0 {(chart.m_axisDirections?.Count > 0 ? chart.m_axisDirections[0].ToString() : "-")}");
+        for (int i = 0; i < c.N; i++)
+        {
+            var d = dps[i];
+            string g = "?";
+            try { var gc = chart.GetLabelGradedColour(d); g = $"#{gc.r:X2}{gc.g:X2}{gc.b:X2}"; } catch { }
+            sb.Append($"\n    {Fm.Text(d.Label)}: stat {d.StatValue:0.###} norm {d.NormalizedValue:0.###} max {d._MaxValue_k__BackingField:0.##}{(d.IsNegativeField ? " neg" : "")} grade {g} -> len {c.Len[i]:0.##}{(float.IsNaN(c.Avg[i]) ? "" : $" avg {c.Avg[i]:0.##}")} from {c.Src[i]}");
+        }
+        if (c.Kind == Kind.Analysis && _logged <= 6)
+        {
+            sb.Append("\n    first point DataRef: " + Dump(dps[0]._DataRef_k__BackingField));
+            sb.Append("\n    first point ChartPointDataRef: " + Dump(dps[0]._ChartPointDataRef_k__BackingField));
+        }
+        Out.Line(sb.ToString());
+    }
+
+    private static string Dump(IDataReference r)
+    {
+        if (r == null) return "none";
+        var rec = Rec(r);
+        if (rec == null) return "not a record (" + Fm.Cls(r.TryCast<Il2CppSystem.Object>()) + ")";
+        var sb = new StringBuilder("{");
+        int k = 0;
+        foreach (var kv in rec)
+        {
+            if (k++ > 0) sb.Append(", ");
+            string v;
+            try { v = Fm.Describe(kv.Value, 1); } catch (Exception e) { v = "!" + e.Message; }
+            sb.Append(Fm.PropName(kv.Key)).Append('=').Append(v.Length > 120 ? v.Substring(0, 120) + "…" : v);
+            if (sb.Length > 2500) { sb.Append(", …"); break; }
+        }
+        return sb.Append('}').ToString();
+    }
+
+    private static void Note(string s)
+    {
+        if (_notes++ < 40) Out.Line(s);
+    }
+}

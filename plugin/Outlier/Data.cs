@@ -42,6 +42,8 @@ internal static class Data
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static int _cursor = -1;   // next player to ask, spread over frames
 
+    public const bool Enabled = false;
+
     public static void Tick(float t)
     {
         if (t < _next) return;
