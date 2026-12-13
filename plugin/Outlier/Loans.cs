@@ -225,15 +225,43 @@ internal static class Loans
         var box = Slots.Box(slot);
         Tip.Font(_table ?? slot, box);
 
+        // 23:27 (Nathan 23:12 "still some empty space"): the strip used only the left ~55% of the box.
+        // Now three columns share the full width: status counts over a status-share bar | the squad's loan
+        // output | who needs attention, as wrapping tags.
         var row = Row(box);
-        row.style.alignItems = Align.Center;
-        row.style.flexWrap = Wrap.Wrap;
-        var cap = Lbl(row, "LOANS AT A GLANCE", 11, Muted, true);
-        cap.style.letterSpacing = 1.2f; cap.style.marginRight = 14;
-        foreach (var st in new[] { "On track", "Behind", "At risk", "Not playing" })
+        row.style.alignItems = Align.Stretch;
+        VisualElement Col(float grow)
+        {
+            var c = new VisualElement();
+            c.style.flexGrow = grow; c.style.flexBasis = 0; c.style.minWidth = 0;
+            c.style.flexDirection = FlexDirection.Column; c.style.justifyContent = Justify.Center;
+            c.pickingMode = PickingMode.Ignore;
+            row.Add(c);
+            return c;
+        }
+        void Divider()
+        {
+            var d = new VisualElement();
+            d.style.width = 1; d.style.backgroundColor = Line; d.style.marginLeft = 18; d.style.marginRight = 18;
+            row.Add(d);
+        }
+        Label Caption(VisualElement parent, string t)
+        {
+            var l = Lbl(parent, t, 10.5f, Muted, true);
+            l.style.letterSpacing = 1.2f; l.style.marginBottom = 4;
+            return l;
+        }
+
+        var statuses = new[] { "On track", "Behind", "At risk", "Not playing", "Unknown" };
+        var colA = Col(1.25f);
+        Caption(colA, $"LOANS AT A GLANCE · {ps.Count} PLAYERS");
+        var counts = Row(colA);
+        counts.style.alignItems = Align.Center; counts.style.flexWrap = Wrap.Wrap;
+        foreach (var st in statuses)
         {
             var who = ps.Where(p => p.Status == st).ToList();
-            var chip = Stat(row, who.Count.ToString(CultureInfo.InvariantCulture), st, StatusCol(st), who.Count == 0);
+            if (st == "Unknown" && who.Count == 0) continue;
+            var chip = Stat(counts, who.Count.ToString(CultureInfo.InvariantCulture), st, StatusCol(st), who.Count == 0);
             var list = who;
             var stName = st;
             Tip.Add(chip, (_, __) =>
@@ -245,39 +273,69 @@ internal static class Loans
                 return i;
             });
         }
-        Sep(row);
+        var share = Row(colA);
+        share.style.height = 6; share.style.marginTop = 6; share.style.marginRight = 4;
+        KeyFindings.Radius(share, 3);
+        share.style.overflow = Overflow.Hidden;
+        share.style.backgroundColor = Track;
+        foreach (var st in statuses)
+        {
+            int n = ps.Count(p => p.Status == st);
+            if (n == 0) continue;
+            var seg = new VisualElement();
+            seg.style.flexGrow = n; seg.style.flexBasis = 0; seg.style.marginRight = 1;
+            seg.style.backgroundColor = StatusCol(st);
+            seg.pickingMode = PickingMode.Ignore;
+            share.Add(seg);
+        }
+
+        Divider();
+        var colB = Col(0.95f);
+        Caption(colB, "OUT ON LOAN · THIS SEASON");
+        var figs = Row(colB);
+        figs.style.alignItems = Align.Center; figs.style.justifyContent = Justify.SpaceBetween;
         var rated = ps.Where(p => p.Apps > 0 && p.Rating > 0).ToList();
         float apps = ps.Sum(p => float.IsNaN(p.Apps) ? 0 : p.Apps);
         float avg = rated.Count > 0 ? rated.Sum(p => p.Rating * p.Apps) / Mathf.Max(1, rated.Sum(p => p.Apps)) : float.NaN;
         float ga = ps.Sum(p => (float.IsNaN(p.Goals) ? 0 : p.Goals) + (float.IsNaN(p.Assists) ? 0 : p.Assists));
-        Stat(row, float.IsNaN(avg) ? "-" : avg.ToString("0.00", CultureInfo.InvariantCulture), "avg rating", Text, false);
-        Stat(row, apps.ToString("0", CultureInfo.InvariantCulture), "games", Text, false);
-        Stat(row, ga.ToString("0", CultureInfo.InvariantCulture), "goals + assists", Text, false);
+        int playing = ps.Count(p => p.Apps > 0);
+        Stat(figs, float.IsNaN(avg) ? "-" : avg.ToString("0.00", CultureInfo.InvariantCulture), "avg rating", Text, false);
+        Stat(figs, apps.ToString("0", CultureInfo.InvariantCulture), "games", Text, false);
+        Stat(figs, ga.ToString("0", CultureInfo.InvariantCulture), "goals + assists", Text, false);
+        Stat(figs, $"{playing}/{ps.Count}", "have played", Text, false);
 
+        Divider();
         var attention = ps.Where(p => p.Status is "At risk" or "Not playing" or "Behind" || p.Flags.Count > 0)
             .OrderByDescending(p => p.Status == "Not playing" ? 3 : p.Status == "At risk" ? 2 : p.Status == "Behind" ? 1 : 0).ToList();
-        var line = Row(box);
-        line.style.marginTop = 7;
-        line.style.alignItems = Align.Center;
-        line.style.flexWrap = Wrap.Wrap;
-        var lc = Lbl(line, attention.Count == 0 ? "Every loan is on track." : "NEEDS ATTENTION", attention.Count == 0 ? 12 : 10.5f, attention.Count == 0 ? Hex(0x4ED67E) : Muted, attention.Count > 0);
-        lc.style.letterSpacing = attention.Count == 0 ? 0 : 1f;
-        lc.style.marginRight = 8;
-        foreach (var p in attention.Take(6))
+        var colC = Col(1.8f);
+        if (attention.Count == 0)
         {
-            var why = new List<string>();
-            if (p.Status != "On track" && p.Status != "Unknown") why.Add(p.Status.ToLowerInvariant());
-            why.AddRange(p.Flags.Select(f => f.ToLowerInvariant()));
-            var c = StatusCol(p.Status == "On track" ? "Behind" : p.Status);
-            var tag = Row(line);
-            tag.style.alignItems = Align.Center;
-            tag.style.marginRight = 8; tag.style.marginTop = 2; tag.style.marginBottom = 2;
-            tag.style.paddingLeft = 8; tag.style.paddingRight = 8; tag.style.height = 22;
-            tag.style.backgroundColor = Hex(0x1A222D);
-            KeyFindings.Border(tag, 1, new Color(c.r, c.g, c.b, 0.55f));
-            KeyFindings.Radius(tag, 4);
-            NameLink(tag, p.Raw, p.Name, 12, Text, true);
-            var w = Lbl(tag, "  " + string.Join(", ", why), 11.5f, c);
+            Caption(colC, "NEEDS ATTENTION");
+            Lbl(colC, "Every loan is on track.", 13, Hex(0x4ED67E));
+        }
+        else
+        {
+            Caption(colC, $"NEEDS ATTENTION · {attention.Count}");
+            var line = Row(colC);
+            line.style.alignItems = Align.Center;
+            line.style.flexWrap = Wrap.Wrap;
+            foreach (var p in attention.Take(10))
+            {
+                var why = new List<string>();
+                if (p.Status != "On track" && p.Status != "Unknown") why.Add(p.Status.ToLowerInvariant());
+                why.AddRange(p.Flags.Select(f => f.ToLowerInvariant()));
+                var c = StatusCol(p.Status == "On track" ? "Behind" : p.Status);
+                var tag = Row(line);
+                tag.style.alignItems = Align.Center;
+                tag.style.marginRight = 6; tag.style.marginTop = 2; tag.style.marginBottom = 2;
+                tag.style.paddingLeft = 8; tag.style.paddingRight = 8; tag.style.height = 22;
+                tag.style.backgroundColor = Hex(0x1A222D);
+                KeyFindings.Border(tag, 1, new Color(c.r, c.g, c.b, 0.55f));
+                KeyFindings.Radius(tag, 4);
+                NameLink(tag, p.Raw, p.Name, 12, Text, true);
+                Lbl(tag, "  " + string.Join(", ", why), 11.5f, c);
+            }
+            if (attention.Count > 10) Lbl(line, $"+{attention.Count - 10} more", 11.5f, Muted);
         }
         Fade.In(box, 0.2f, 0.3f);
         var unk = ps.Where(p => p.Status == "Unknown").Take(4).Select(p => $"{p.Name}: agreed '{p.Agreed}' actual '{p.Actual}' apps {p.Apps}");
