@@ -358,6 +358,48 @@ def attribute_bands(ctx):
     return f'{len(keys)} rows'
 
 
+VERDICT_LEVELS = ['none', 'worse2', 'worse1', 'even', 'better1', 'better2']   # FM's keys -1..4: none, red .. green
+
+
+@patch(DATA_COLLECTIONS, 'Data Hub: verdict chips and scatter plots in Outlier\'s blue/orange/slate')
+def datahub_verdicts(ctx):
+    """The Data Hub's verdicts ("Well below average" .. "Well above average") take their chip, text and scatter-plot
+    colours from DataAnalysisPerformanceDataCollection, as FM classes running red, orange, yellow, lime, green. Each
+    becomes an Outlier class per level (olr-verdict-bg-*, olr-verdict-text-*, olr-plot-*), coloured in datahub-look.uss:
+    orange below average, slate at average, blue above it, the same pair the pizzas use."""
+    o = ctx.objs.get('DataAnalysisPerformanceDataCollection')
+    if not o: print('SKIP: DataAnalysisPerformanceDataCollection not found'); return None
+    tt = o.read_typetree()
+    cols = {r['data']['m_name']: r['data'] for r in tt['references']['RefIds']}
+    if cols.get('Key', {}).get('m_rows') != [-1, 0, 1, 2, 3, 4] or not all(c in cols for c in ('BackgroundStyle', 'TextColour', 'GradientColour')):
+        print('SKIP: DataAnalysisPerformanceDataCollection is not the table this was written for'); return None
+    for col, pre in (('BackgroundStyle', 'olr-verdict-bg-'), ('TextColour', 'olr-verdict-text-'), ('GradientColour', 'olr-plot-')):
+        cols[col]['m_rows'] = [pre + v for v in VERDICT_LEVELS]
+    o.save_typetree(tt)
+    return '6 verdict levels'
+
+
+@patch(GAMEWORLD, 'Data Hub: scatter plot dots in slate grey')
+def datahub_scatter_dots(ctx):
+    """On the Data Hub's scatter plots every other team is a dot whose colours, a light grey fill with a grey ring, are
+    written into the template's own inline style, which beats any stylesheet. Those two colours become Outlier's dot grey
+    (#6B7787) and a ring in the tile's slate (#1D2632), so the dots sit apart where they overlap. Your team's dot keeps
+    its class and is coloured magenta in datahub-look.uss."""
+    o = ctx.objs.get('ScatterChartPlayerTeamSimpleGeometry')
+    if not o: print('SKIP: ScatterChartPlayerTeamSimpleGeometry not found'); return None
+    pid = o.read_typetree()['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    if sh is None: print('SKIP: scatter dot inline style not found'); return None
+    st = sh.read_typetree()
+    want = [(198, 199, 209), (181, 183, 188)]
+    have = [tuple(round(c[k] * 255) for k in 'rgb') for c in st['colors']]
+    if have != want: print('SKIP: scatter dot inline style is not the one this was written for', have); return None
+    for c, h in zip(st['colors'], ('#1D2632', '#6B7787')):     # ring (border), fill (background)
+        c['r'], c['g'], c['b'] = (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    sh.save_typetree(st)
+    return 'dot fill and ring'
+
+
 STATIC_GRADIENT = '47578265f34902049a44904bda1f1db1'      # FM's StaticSIGradientColours visual function
 _COLOR_ARG = b'SI.VisualScripting.ColorVisualArg'
 

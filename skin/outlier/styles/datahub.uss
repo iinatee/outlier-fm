@@ -3,7 +3,7 @@
 /* Data Hub stat panels, in place of FM's radars. FM's radar drew every stat as "bigger number, further out", so stats where
    lower is better (goals conceded, xGA, fouls...) shrank towards the centre when they were good.
    Pizzas: one spoke per stat; its length runs from the league's worst team (centre) to its best (edge), flipped for
-   lower-is-better stats, so a long spoke is always good. Green when better than the league average, red when worse; the
+   lower-is-better stats, so a long spoke is always good. Blue when better than the league average, orange when worse; the
    white tick across the spoke is the league average; a down arrow marks lower-is-better stats. Key Findings' team profile
    puts the attacking (right half) and defending (left half) stats in one pizza.
    The two small tile sizes: the same in rows (name, value, bar).
@@ -56,11 +56,11 @@
 }
 
 .olr-sr-fill--good {
-  background-color: rgb(67, 176, 106);
+  background-color: rgb(59, 155, 232);
 }
 
 .olr-sr-fill--bad {
-  background-color: rgb(210, 85, 63);
+  background-color: rgb(224, 123, 57);
 }
 
 /* a stat at the league's very worst still shows a sliver, so it doesn't read as missing */
@@ -127,7 +127,7 @@
   flex-shrink: 1;
   min-width: 0;
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgb(169, 179, 192);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -140,7 +140,7 @@
   -unity-text-align: middle-right;
   font-size: 10px;
   -unity-font-style: bold;
-  color: rgb(255, 255, 255);
+  color: rgb(227, 232, 238);
 }
 
 .olr-sr-barbox {
@@ -148,10 +148,10 @@
   flex-shrink: 1;
   flex-basis: 0;
   min-width: 40px;
-  height: 6px;
+  height: 10px;
   border-radius: 2px;
   overflow: hidden;
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: rgb(31, 41, 53);
 }
 
 .olr-sr-avg {
@@ -161,7 +161,7 @@
 .olr-sr-legend {
   margin-top: 6px;
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(125, 136, 151);
   white-space: normal;
   -unity-text-align: middle-center;
 }
@@ -254,7 +254,7 @@
 }
 
 .olr-pz-name {
-  color: rgba(255, 255, 255, 0.74);
+  color: rgb(169, 179, 192);
   white-space: normal;
   -unity-text-align: upper-center;
   overflow: hidden;
@@ -273,7 +273,7 @@
 
 .olr-pz-avg {
   margin-left: 4px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(125, 136, 151);
 }
 
 .olr-pz-key {
@@ -289,33 +289,33 @@
   border-left-width: 3px;
   font-size: 10px;
   -unity-font-style: bold;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgb(169, 179, 192);
 }
 
 .olr-pz-key-item--att {
-  border-color: rgb(236, 172, 64);
+  border-color: rgb(200, 208, 218);
 }
 
 .olr-pz-key-item--def {
-  border-color: rgb(86, 156, 236);
+  border-color: rgb(112, 124, 140);
 }
 
 .olr-pz--profile .olr-pz-ring--cat {
   display: flex;
   border-width: 3px;
-  border-top-color: rgb(236, 172, 64);
-  border-right-color: rgb(236, 172, 64);
-  border-bottom-color: rgb(86, 156, 236);
-  border-left-color: rgb(86, 156, 236);
+  border-top-color: rgb(200, 208, 218);
+  border-right-color: rgb(200, 208, 218);
+  border-bottom-color: rgb(112, 124, 140);
+  border-left-color: rgb(112, 124, 140);
   rotate: 45deg;
 }
 
 .olr-pz--profile .olr-pz-g0 .olr-pz-name {
-  color: rgba(236, 172, 64, 0.95);
+  color: rgba(200, 208, 218, 0.95);
 }
 
 .olr-pz--profile .olr-pz-g1 .olr-pz-name {
-  color: rgba(86, 156, 236, 0.95);
+  color: rgba(112, 124, 140, 0.95);
 }
 
 /* profile: 16 spokes, 796 x 360, radius 115 */
@@ -348,7 +348,7 @@
   border-radius: 0;
   background-color: rgba(0, 0, 0, 0);
   background-image: url("assets/wedge-16.png");
-  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  -unity-background-image-tint-color: rgb(31, 41, 53);
   background-size: contain;
   background-repeat: no-repeat;
   background-position-x: left;
@@ -666,7 +666,7 @@
   border-radius: 0;
   background-color: rgba(0, 0, 0, 0);
   background-image: url("assets/wedge-8.png");
-  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  -unity-background-image-tint-color: rgb(31, 41, 53);
   background-size: contain;
   background-repeat: no-repeat;
   background-position-x: left;
@@ -880,7 +880,7 @@
   border-radius: 0;
   background-color: rgba(0, 0, 0, 0);
   background-image: url("assets/wedge-8.png");
-  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  -unity-background-image-tint-color: rgb(31, 41, 53);
   background-size: contain;
   background-repeat: no-repeat;
   background-position-x: left;
@@ -1094,7 +1094,7 @@
   border-radius: 0;
   background-color: rgba(0, 0, 0, 0);
   background-image: url("assets/wedge-8.png");
-  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  -unity-background-image-tint-color: rgb(31, 41, 53);
   background-size: contain;
   background-repeat: no-repeat;
   background-position-x: left;
@@ -1280,11 +1280,11 @@
 
 /* wedge colours: the images are white, tinted here */
 .olr-pz .olr-sr-fill--good {
-  -unity-background-image-tint-color: rgb(67, 176, 106);
+  -unity-background-image-tint-color: rgb(59, 155, 232);
 }
 
 .olr-pz .olr-sr-fill--bad {
-  -unity-background-image-tint-color: rgb(210, 85, 63);
+  -unity-background-image-tint-color: rgb(224, 123, 57);
 }
 
 .olr-pz .olr-sr-fill--mark {
@@ -1333,15 +1333,15 @@
   margin-bottom: 6px;
   font-size: 12px;
   -unity-font-style: bold;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgb(169, 179, 192);
 }
 
 .olr-kf-head--att {
-  color: rgb(236, 172, 64);
+  color: rgb(200, 208, 218);
 }
 
 .olr-kf-head--def {
-  color: rgb(86, 156, 236);
+  color: rgb(112, 124, 140);
 }
 
 #tile-states-spider-graph-medium > #spider-graph_Frame {

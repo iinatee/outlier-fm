@@ -9,7 +9,7 @@ KINDS = {
     'large':   (8, 48, 11, 12, 92, 9, 10),       # the square 4x4 tiles
     'card':    (8, 140, 24, 26, 140, 12, 16),    # the full-size card a Data Hub tile opens
 }
-ATTACK, DEFEND = (236, 172, 64), (86, 156, 236)
+ATTACK, DEFEND = (200, 208, 218), (112, 124, 140)   # light and mid slate: the halves stay apart without clashing with the blue/orange verdict colours
 
 
 def _angles(n):
@@ -59,7 +59,7 @@ def block():
     out = ['''/* Data Hub stat panels, in place of FM's radars. FM's radar drew every stat as "bigger number, further out", so stats where
    lower is better (goals conceded, xGA, fouls...) shrank towards the centre when they were good.
    Pizzas: one spoke per stat; its length runs from the league's worst team (centre) to its best (edge), flipped for
-   lower-is-better stats, so a long spoke is always good. Green when better than the league average, red when worse; the
+   lower-is-better stats, so a long spoke is always good. Blue when better than the league average, orange when worse; the
    white tick across the spoke is the league average; a down arrow marks lower-is-better stats. Key Findings' team profile
    puts the attacking (right half) and defending (left half) stats in one pizza.
    The two small tile sizes: the same in rows (name, value, bar).
@@ -112,11 +112,11 @@ def block():
 }
 
 .olr-sr-fill--good {
-  background-color: rgb(67, 176, 106);
+  background-color: rgb(59, 155, 232);
 }
 
 .olr-sr-fill--bad {
-  background-color: rgb(210, 85, 63);
+  background-color: rgb(224, 123, 57);
 }
 
 /* a stat at the league's very worst still shows a sliver, so it doesn't read as missing */
@@ -183,7 +183,7 @@ def block():
   flex-shrink: 1;
   min-width: 0;
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgb(169, 179, 192);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -196,7 +196,7 @@ def block():
   -unity-text-align: middle-right;
   font-size: 10px;
   -unity-font-style: bold;
-  color: rgb(255, 255, 255);
+  color: rgb(227, 232, 238);
 }
 
 .olr-sr-barbox {
@@ -204,10 +204,10 @@ def block():
   flex-shrink: 1;
   flex-basis: 0;
   min-width: 40px;
-  height: 6px;
+  height: 10px;
   border-radius: 2px;
   overflow: hidden;
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: rgb(31, 41, 53);
 }
 
 .olr-sr-avg {
@@ -217,7 +217,7 @@ def block():
 .olr-sr-legend {
   margin-top: 6px;
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(125, 136, 151);
   white-space: normal;
   -unity-text-align: middle-center;
 }
@@ -310,7 +310,7 @@ def block():
 }
 
 .olr-pz-name {
-  color: rgba(255, 255, 255, 0.74);
+  color: rgb(169, 179, 192);
   white-space: normal;
   -unity-text-align: upper-center;
   overflow: hidden;
@@ -329,7 +329,7 @@ def block():
 
 .olr-pz-avg {
   margin-left: 4px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(125, 136, 151);
 }
 
 .olr-pz-key {
@@ -345,7 +345,7 @@ def block():
   border-left-width: 3px;
   font-size: 10px;
   -unity-font-style: bold;
-  color: rgba(255, 255, 255, 0.75);
+  color: rgb(169, 179, 192);
 }
 ''']
     a, d = 'rgb(%d, %d, %d)' % ATTACK, 'rgb(%d, %d, %d)' % DEFEND
@@ -410,7 +410,7 @@ def block():
   border-radius: 0;
   background-color: rgba(0, 0, 0, 0);
   background-image: url("assets/wedge-{n}.png");
-  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  -unity-background-image-tint-color: rgb(31, 41, 53);
   background-size: contain;
   background-repeat: no-repeat;
   background-position-x: left;
@@ -498,11 +498,11 @@ def block():
     out.append('''
 /* wedge colours: the images are white, tinted here */
 .olr-pz .olr-sr-fill--good {
-  -unity-background-image-tint-color: rgb(67, 176, 106);
+  -unity-background-image-tint-color: rgb(59, 155, 232);
 }
 
 .olr-pz .olr-sr-fill--bad {
-  -unity-background-image-tint-color: rgb(210, 85, 63);
+  -unity-background-image-tint-color: rgb(224, 123, 57);
 }
 
 .olr-pz .olr-sr-fill--mark {
@@ -552,7 +552,7 @@ def block():
   margin-bottom: 6px;
   font-size: 12px;
   -unity-font-style: bold;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgb(169, 179, 192);
 }
 
 .olr-kf-head--att {
