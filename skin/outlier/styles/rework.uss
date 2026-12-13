@@ -1,0 +1,302 @@
+/* Screen reworks: Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup overview, Club Finances.
+   Patches in rework.py tag FM's elements with these classes. Olr rules repeat their class (x3) wherever they change a
+   property one of FM's classes on the same element also sets, because FM's rules win ties.
+
+   One boxed look throughout, the same as the Portal's boxed tables (screens.uss .olr-portal-box): 1px Outlier border,
+   4px corners, a darker wash, and padding so nothing touches the outline. */
+
+.olr-hide.olr-hide.olr-hide {
+    display: none;
+}
+
+/* ---------------------------------------------------------------- Set Pieces */
+
+/* Both control strips (type / scenario / routine, then delivery / taker / aim) as one family of slate bars. Padding and
+   border width are inline in FM's layout, so only colour is set here; the purple gradient is replaced in the patch. */
+.olr-sp-strip.olr-sp-strip.olr-sp-strip {
+    border-color: var(--olr-border);
+}
+
+.olr-sp-strip--delivery.olr-sp-strip--delivery.olr-sp-strip--delivery {
+    background-color: var(--olr-raised);
+}
+
+/* Field labels: small, bold, muted, so the controls under them read first */
+.olr-sp-label.olr-sp-label.olr-sp-label {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: var(--olr-muted);
+    letter-spacing: 0.4px;
+}
+
+/* The routine pitch: 760px instead of 381px, boxed. 760 keeps the half pitch's proportions at Nathan's 1,440px height. */
+.olr-sp-pitch.olr-sp-pitch.olr-sp-pitch {
+    width: 760px;
+    min-width: 760px;
+    flex-shrink: 0;
+    margin-left: 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+}
+
+.olr-sp-pitchbase.olr-sp-pitchbase.olr-sp-pitchbase {
+    width: 100%;
+}
+
+/* The instructions area */
+.olr-sp-panel.olr-sp-panel.olr-sp-panel {
+    padding: 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-base);
+}
+
+/* In The Box and Out The Box: two boxed columns of equal width */
+.olr-sp-group.olr-sp-group.olr-sp-group {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 6px;
+    padding: 12px 16px 16px 16px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-sp-box.olr-sp-box.olr-sp-box {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-sp-box-head.olr-sp-box-head.olr-sp-box-head {
+    padding-bottom: 8px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* Each instruction category (Aerial Threats, Box Threats, Creators, Recovery Defenders) is its own box */
+.olr-sp-cat.olr-sp-cat.olr-sp-cat {
+    margin: 12px 0 0 0;
+    padding: 10px 12px 12px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-raised);
+}
+
+.olr-sp-cat-head.olr-sp-cat-head.olr-sp-cat-head {
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Around The World */
+
+.olr-atw.olr-atw.olr-atw {
+    padding: 14px;
+}
+
+.olr-atw-main.olr-atw-main.olr-atw-main,
+.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+    flex-grow: 1;
+}
+
+.olr-atw-col.olr-atw-col.olr-atw-col {
+    margin-right: 12px;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* The transfer column: FM's 312px tile plus the box's padding and border */
+.olr-atw-transfers.olr-atw-transfers.olr-atw-transfers {
+    width: 342px;
+}
+
+/* Competition Hub: up to four leagues as a 2 x 2 grid */
+.olr-atw-hub.olr-atw-hub.olr-atw-hub {
+    width: 1180px;
+    min-width: 1180px;
+    flex-grow: 0;
+    margin-right: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: space-between;
+}
+
+.olr-atw-hub > TemplateContainer {
+    width: 100%;
+}
+
+.olr-atw-comp.olr-atw-comp.olr-atw-comp {
+    width: 49.4%;
+    height: 46%;
+    flex-grow: 0;
+    margin-bottom: 12px;
+}
+
+/* Today's Top Fixtures cards */
+.olr-atw-fx.olr-atw-fx.olr-atw-fx {
+    background-color: var(--olr-raised);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- Competitions (and the hub's headers) */
+
+/* FM fills the header with the competition's own colour at 35%; on slate a light tint keeps each competition
+   recognisable without the page turning blue, maroon and grey. */
+.olr-cmp-tint.olr-cmp-tint.olr-cmp-tint {
+    opacity: 0.2;
+}
+
+.olr-cmp-block.olr-cmp-block.olr-cmp-block {
+    background-color: var(--olr-base);
+}
+
+.olr-cmp-table.olr-cmp-table.olr-cmp-table {
+    margin: 10px 10px 0 10px;
+    padding: 6px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-cmp-stats.olr-cmp-stats.olr-cmp-stats {
+    margin: 10px 10px 0 10px;
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* ---------------------------------------------------------------- Fixture Schedule */
+
+.olr-fx2-table.olr-fx2-table.olr-fx2-table {
+    padding: 4px 6px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Month headings as bands across the list */
+.olr-fx2-month.olr-fx2-month.olr-fx2-month {
+    margin: 14px 0 4px 0;
+    padding: 6px 10px;
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+    border-radius: 2px;
+    background-color: var(--olr-raised);
+    color: var(--olr-accent);
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.olr-fx2-row.olr-fx2-row.olr-fx2-row {
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Youth Setup overview */
+
+.olr-yth-tabs.olr-yth-tabs.olr-yth-tabs {
+    padding-top: 4px;
+}
+
+.olr-yth-head.olr-yth-head.olr-yth-head {
+    padding: 4px 0 8px 0;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Club Finances */
+
+.olr-fin-row.olr-fin-row.olr-fin-row {
+    flex-direction: row;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.olr-fin-row--top.olr-fin-row--top.olr-fin-row--top {
+    height: 250px;
+    margin-bottom: 12px;
+}
+
+.olr-fin-row--bottom.olr-fin-row--bottom.olr-fin-row--bottom {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    margin-bottom: 8px;
+}
+
+.olr-fin-card.olr-fin-card.olr-fin-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    width: auto;
+    margin: 0 6px;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Each card leads with its figure: small label, the number large, then what it covers */
+.olr-fin-head.olr-fin-head.olr-fin-head {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.olr-fin-label.olr-fin-label.olr-fin-label {
+    margin-right: 0;
+    font-size: 13px;
+    -unity-font-style: normal;
+    color: var(--olr-muted);
+}
+
+.olr-fin-value.olr-fin-value.olr-fin-value {
+    margin: 2px 0 2px 0;
+    font-size: 28px;
+    -unity-font-style: bold;
+}
+
+/* Graphs fill the top cards; the income and expenditure graphs keep 150px so the breakdowns below get the rest */
+.olr-fin .olr-fin-card .olr-fin-chart.olr-fin-chart.olr-fin-chart {
+    width: 100%;
+    height: auto;
+    min-height: 120px;
+    flex-grow: 1;
+    align-self: stretch;
+}
+
+.olr-fin .olr-fin-row--bottom .olr-fin-chart.olr-fin-chart.olr-fin-chart {
+    height: 150px;
+    min-height: 150px;
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.olr-fin .olr-fin-card .olr-fin-table.olr-fin-table.olr-fin-table {
+    max-height: none;
+    flex-grow: 1;
+    margin-top: 8px;
+}
+
+/* Budget tiles: spend on one line, label left and figure right */
+.olr-fin-spend.olr-fin-spend.olr-fin-spend {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
