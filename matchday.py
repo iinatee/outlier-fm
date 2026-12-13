@@ -238,7 +238,7 @@ IN_MATCH = [
     ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 5, R),
 ]
 REPORT = [
-    ('MatchResult', 0, 0, 20, 2, (20, 2), 36, None),
+    ('MatchResult', 0, 0, 20, 2, (20, 2), 40, None),
     ('HomeTeamFormationAdaptive', 0, 2, 4, 7, (4, 6), 13, None), ('MatchViewer', 4, 2, 12, 7, (12, 4), 12, None),
     ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 13, None),
     ('LiveTable', 0, 9, 8, 6, (4, 6), 9, None), ('MatchMomentum', 8, 9, 4, 6, (4, 6), 4, None),
@@ -474,7 +474,7 @@ def live_table_columns(ctx):
 # ---------------------------------------------------------------- formation tiles: the Key Statistics table
 
 KEY_STATS_TABLE = 'PlayerAdaptiveFormationStatsKeyStatisticsTable'
-KEY_STATS_WIDTHS = {'player-shortname': (160.0, 140.0), 'pass%': (88.0, 80.0),
+KEY_STATS_WIDTHS = {'player-shortname': (160.0, 140.0), 'pass%': (96.0, 90.0),
                     'sprints': (46.0, 30.0), 'keyPasses': (46.0, 30.0), 'OPKP': (46.0, 30.0),
                     'goals': (46.0, 30.0), 'assists': (46.0, 30.0)}
 
@@ -483,7 +483,7 @@ KEY_STATS_WIDTHS = {'player-shortname': (160.0, 140.0), 'pass%': (88.0, 80.0),
 def key_stats_widths(ctx):
     """The table beside each formation pitch (in match, half and full time) cut names ("E. van der La...") and the pass
     figure ("1/2 (5...") while the one-digit columns (sprints, key passes, OP-KP, goals, assists) sat 60 px wide (seen 13 Dec
-    17:10; Nathan: no cut-off names where there is room). Names 160, passes 88, the one-digit columns 46: the same total."""
+    17:10; Nathan: no cut-off names where there is room). Names 160, passes 96, the one-digit columns 46: the same total."""
     o = ctx.objs.get(KEY_STATS_TABLE)
     if not o: print(f'SKIP: {KEY_STATS_TABLE} not found'); return None
     tt = o.read_typetree(); n = 0
@@ -493,4 +493,4 @@ def key_stats_widths(ctx):
             c['m_columnMetadata']['m_widthOverride'], c['m_columnMetadata']['m_minWidthOverride'] = w; n += 1
     if n != len(KEY_STATS_WIDTHS): print('SKIP: Key Statistics columns not as expected', n); return None
     o.save_typetree(tt)
-    return 'names 160, pass 88, one-digit columns 46'
+    return 'names 160, pass 96, one-digit columns 46'
