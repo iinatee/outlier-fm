@@ -164,13 +164,42 @@
   min-width: 170px;
 }
 
-/* Live league tables: the added played / won / drawn / lost / goal difference cells (matchday.py) line up as columns.
-   The stats drop-down's table page is too narrow for them, so it keeps FM's club + points. */
+/* Live league tables: the added played / won / drawn / lost / goal difference cells (matchday.py) line up as columns,
+   each figure right-aligned in a fixed width; points (no longer "20 Pts" in every row) likewise. A header row names them
+   (Nathan 13 Dec 18:43: "Column names and alignment ... and the league table"). The stats drop-down's table page is too
+   narrow for the extra columns, so it keeps club + points (its header shows Pts only). */
 .olr-lt-num.olr-lt-num {
   width: 34px;
   padding-left: 2px;
   padding-right: 2px;
   justify-content: flex-end;
+}
+.olr-lt-pts.olr-lt-pts {
+  width: 40px;
+  padding-left: 2px;
+  padding-right: 6px;
+  justify-content: flex-end;
+}
+.olr-lt-fig.olr-lt-fig {
+  -unity-text-align: middle-right;
+}
+
+/* header row over the list: a spacer over position and club, then the labels sized like the cells; the right padding
+   keeps the labels over the figures and not over the list's scroll bar */
+.olr-lt-head.olr-lt-head {
+  height: 22px;
+  align-items: center;
+  padding-right: 8px;
+  margin-bottom: 2px;
+  border-bottom-width: 1px;
+  border-color: var(--olr-border);
+}
+.olr-lt-hlabel.olr-lt-hlabel {
+  font-size: 12px;
+  color: var(--olr-muted);
+  -unity-font-style: bold;
+  -unity-text-align: middle-right;
+  margin: 0;
 }
 
 .olr-stats-drop .olr-lt-num {
