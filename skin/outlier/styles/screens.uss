@@ -386,7 +386,7 @@
 }
 
 .olr-portal-stats #Subtitle {
-    width: 42%;
+    width: 340px;
     flex-shrink: 0;
     margin-left: 6px;
     margin-right: 12px;
