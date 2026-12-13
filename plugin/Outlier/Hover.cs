@@ -258,53 +258,111 @@ internal static class Hover
         return null;
     }
 
-    // Nathan 13 Dec 19:54: "The player pop-up needs boxing off". Each of FM's card tiles (banner, coach
-    // report, attributes, info, form, season stats, career, happiness, fitness) gets a soft outline,
-    // rounded corners and inner padding, so no text touches an edge (his 14:55 rule).
-    // 21:50 "still too flat": 0.6-0.7.4 outlined the grid's own children, which FM positions edge to edge
-    // and paints over with the tile inside, so the outline barely showed. Now the tile inside each grid
-    // cell (FM's layout-tile-base-container) is the box: raised fill, stronger outline, rounded, padded,
-    // and a 3 px margin so neighbouring boxes have a visible gap between them.
-    private const string Boxed = "olr-boxed";
+    // Nathan 13 Dec 19:54: "The player pop-up needs boxing off"; 23:23 "still aren't boxed. 5th time."
+    // Every earlier try boxed the wrong element: the probe log shows the grid has ONE child (FM's wrapper,
+    // "boxed cell 0 # via # (single child)"), and the tiles are that wrapper's children, which FM fills in
+    // later and may rebuild. So: walk down the single-child chain to the element that holds the cells, and
+    // give every cell (banner, coach report, attributes, positions, contract, form, season stats, career,
+    // happiness, fitness) its own raised plate: an absolute first child inset 3 px (the gap between boxes),
+    // filled, outlined, rounded; the cell gets padding so nothing touches the outline. Checked every frame
+    // while the card shows, so a plate FM clears away is put back. The attribute block's columns
+    // (Technical / Mental / Physical / Info) get a plate each too.
+    private const string PlateName = "olr-plate";
     private static int _boxNotes;
+    private static readonly Color PlateFill = Hex(0x141B24, 0.97f), PlateLine = Hex(0x33404F);
 
     private static void BoxTiles(VisualElement grid)
     {
         if (grid == null) return;
-        for (int i = 0; i < grid.hierarchy.childCount; i++)
+        var holder = grid;
+        for (int d = 0; d < 6 && holder.hierarchy.childCount == 1; d++) holder = holder.hierarchy[0];
+        if (holder.hierarchy.childCount < 2) return;   // FM hasn't built the cells yet: next frame
+        int n = 0;
+        for (int i = 0; i < holder.hierarchy.childCount; i++)
         {
-            var cell = grid.hierarchy[i];
-            if (cell == null || cell.name == SectionName || cell.ClassListContains(Boxed)) continue;
+            var cell = holder.hierarchy[i];
+            if (cell == null || cell.name == SectionName || cell.name == PlateName) continue;
             if (cell.resolvedStyle.display == DisplayStyle.None) continue;
-            var tile = TileIn(cell, 0);
-            if (tile == null) continue;   // FM hasn't built this cell's tile yet: next frame
-            cell.AddToClassList(Boxed);
-            var s = tile.style;
-            s.marginLeft = 3; s.marginRight = 3; s.marginTop = 3; s.marginBottom = 3;
-            s.borderTopWidth = 1; s.borderBottomWidth = 1; s.borderLeftWidth = 1; s.borderRightWidth = 1;
-            s.borderTopColor = KeyFindings.LineStrong; s.borderBottomColor = KeyFindings.LineStrong; s.borderLeftColor = KeyFindings.LineStrong; s.borderRightColor = KeyFindings.LineStrong;
-            s.borderTopLeftRadius = 6; s.borderTopRightRadius = 6; s.borderBottomLeftRadius = 6; s.borderBottomRightRadius = 6;
+            var lb = cell.layout;
+            if (float.IsNaN(lb.width) || lb.width < 40 || lb.height < 30) continue;
+            n++;
+            if (lb.width > 500 && lb.height > 200 && !HasPlateBelow(cell)) PlateColumns(cell);
+            if (HasPlate(cell)) continue;
+            Plate(cell, 3f);
+            var s = cell.style;
             s.paddingLeft = 10; s.paddingRight = 10; s.paddingTop = 8; s.paddingBottom = 8;
-            s.backgroundColor = Hex(0x1A2330, 0.96f);
-            s.overflow = Overflow.Hidden;
-            if (_boxNotes++ < 16) Note($"hover: boxed cell {i} #{cell.name} via #{tile.name} ({(tile.ClassListContains("layout-tile-base-container") ? "FM tile" : "single child")}) {cell.layout}");
+            if (_boxNotes++ < 24) Note($"hover: plate on tile {i} #{cell.name} .{string.Join(".", cell.GetClasses())} {lb.width:0}x{lb.height:0} (holder #{holder.name}, {holder.hierarchy.childCount} cells)");
         }
+        if (n > 0 && _boxNotes < 26 && _lastCells != n) { _lastCells = n; Note($"hover: {n} tiles plated"); }
+    }
+    private static int _lastCells, _noCols;
+
+    // Columns already plated somewhere inside this tile (a cheap walk: stops at the first plate found).
+    private static bool HasPlateBelow(VisualElement tile)
+    {
+        var stack = new Stack<(VisualElement, int)>();
+        for (int i = 0; i < tile.hierarchy.childCount; i++) stack.Push((tile.hierarchy[i], 1));
+        while (stack.Count > 0)
+        {
+            var (e, d) = stack.Pop();
+            if (e == null || d > 11) continue;
+            if (e.name == PlateName) { if (d > 1) return true; continue; }
+            for (int i = 0; i < e.hierarchy.childCount; i++) stack.Push((e.hierarchy[i], d + 1));
+        }
+        return false;
     }
 
-    // The tile inside a grid cell: FM's layout-tile-base-container, a few levels down; else the cell's single child.
-    private static VisualElement TileIn(VisualElement e, int depth)
+    private static bool HasPlate(VisualElement e)
     {
-        if (e == null || depth > 4) return null;
-        for (int i = 0; i < e.hierarchy.childCount; i++)
+        var c = e.hierarchy.childCount > 0 ? e.hierarchy[0] : null;
+        return c != null && c.name == PlateName;
+    }
+
+    private static void Plate(VisualElement e, float inset)
+    {
+        var p = new VisualElement { name = PlateName };
+        p.pickingMode = PickingMode.Ignore;
+        var s = p.style;
+        s.position = Position.Absolute;
+        s.left = inset; s.right = inset; s.top = inset; s.bottom = inset;
+        s.backgroundColor = PlateFill;
+        s.borderTopWidth = 1; s.borderBottomWidth = 1; s.borderLeftWidth = 1; s.borderRightWidth = 1;
+        s.borderTopColor = PlateLine; s.borderBottomColor = PlateLine; s.borderLeftColor = PlateLine; s.borderRightColor = PlateLine;
+        s.borderTopLeftRadius = 6; s.borderTopRightRadius = 6; s.borderBottomLeftRadius = 6; s.borderBottomRightRadius = 6;
+        e.hierarchy.Insert(0, p);
+    }
+
+    // The attributes tile: the first element down that lays 3+ wide children side by side (the columns).
+    private static void PlateColumns(VisualElement tile)
+    {
+        var stack = new Stack<(VisualElement, int)>();
+        stack.Push((tile, 0));
+        while (stack.Count > 0)
         {
-            var c = e.hierarchy[i];
-            if (c == null) continue;
-            if (c.ClassListContains("layout-tile-base-container")) return c;
-            var d = TileIn(c, depth + 1);
-            if (d != null) return d;
+            var (e, d) = stack.Pop();
+            if (e == null || d > 10 || e.name == PlateName) continue;
+            var cols = new List<VisualElement>();
+            for (int i = 0; i < e.hierarchy.childCount; i++)
+            {
+                var c = e.hierarchy[i];
+                if (c == null || c.name == PlateName || c.resolvedStyle.display == DisplayStyle.None) continue;
+                var l = c.layout;
+                if (!float.IsNaN(l.width) && l.width > 120 && l.height > 150) cols.Add(c);
+            }
+            if (cols.Count >= 3 && cols.Select(c => Mathf.Round(c.layout.x)).Distinct().Count() == cols.Count)
+            {
+                foreach (var c in cols)
+                {
+                    if (HasPlate(c)) continue;
+                    Plate(c, -5f);
+                    c.style.overflow = Overflow.Visible;
+                }
+                if (_boxNotes++ < 26) Note($"hover: plated {cols.Count} attribute columns in #{e.name} ({string.Join(", ", cols.Select(c => "#" + c.name + " " + c.layout.width.ToString("0")))})");
+                return;
+            }
+            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
         }
-        if (depth == 0 && e.hierarchy.childCount == 1) return e.hierarchy[0];
-        return null;
+        if (_noCols++ == 30) Note("hover: no attribute columns found in the big tile after 30 frames");
     }
 
     private static VisualElement Section(VisualElement host)

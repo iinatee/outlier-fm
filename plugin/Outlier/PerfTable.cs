@@ -97,7 +97,7 @@ internal static class PerfTable
         {
             table = new VisualElement { name = TableName };
             table.style.position = Position.Absolute;
-            table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = 0;
+            table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = StyleKeyword.Auto;   // sized by its rows, never squeezed
             table.pickingMode = PickingMode.Ignore;
             // Boxed off inside FM's tile (Nathan 14:55), nothing touching the border.
             table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
@@ -301,8 +301,11 @@ internal static class PerfTable
         // Nathan 13 Dec 22:52 "Needs to not be cutoff": the tile can run past what the page can show (its
         // frame or the page's scroll range ends first), which cut the table's last row and the pizza's lower
         // labels. Both now fit above the lowest point the page can show, even at full scroll.
-        float bottom = Mathf.Min(tile.yMax - 14f, ClipBottom(pz.Tile) - 10f);
-        FitTable(pz, chart, bottom);
+        // 23:24 "the performance data is squashed when scrolled to the top": lifting the table to the
+        // visible bottom squeezed its rows whenever the page was measured at another scroll. The table now
+        // keeps its full height at any scroll; the tile's height is the layout's job (rework thread).
+        float bottom = tile.yMax - 14f;
+        FitTable(pz);
         float x0, y0, w;
         if (pz.Text != null)
         {
@@ -362,38 +365,14 @@ internal static class PerfTable
         return lim;
     }
 
-    // Lift the table's bottom edge to the visible bottom and tighten its type if rows get short.
-    private static void FitTable(Pz pz, Rect chart, float bottom)
+    // Undo any lift an earlier pass left on the table; rows keep their natural height.
+    private static void FitTable(Pz pz)
     {
         VisualElement table = null;
         for (int i = 0; i < pz.Ch.hierarchy.childCount; i++)
             if (pz.Ch.hierarchy[i]?.name == TableName) { table = pz.Ch.hierarchy[i]; break; }
         if (table == null) return;
-        float k = pz.Ch.layout.height > 1 ? chart.height / pz.Ch.layout.height : 1f;
-        float lift = Mathf.Max(0, (chart.yMax - bottom) / k);
-        lift = Mathf.Min(lift, Mathf.Max(0, pz.Ch.layout.height - 120));
-        if (Mathf.Abs(table.style.bottom.value.value - lift) > 0.5f)
-        {
-            table.style.bottom = lift;
-            if (_notes++ < 12) Out.Line($"perftable: table lifted {lift:0} px to stay above the visible bottom (chart {chart.height / k:0} tall)");
-        }
-        int rows = Mathf.Max(1, table.childCount - 1);
-        float per = (pz.Ch.layout.height - lift - 26f) / rows;
-        bool tight = per < 25f;
-        if (pz.Tight == tight && pz.TightRows == table.childCount) return;
-        pz.Tight = tight; pz.TightRows = table.childCount;
-        for (int i = 1; i < table.childCount; i++)
-        {
-            var r = table[i];
-            r.style.minHeight = 0;
-            for (int j = 0; j < r.childCount; j++)
-            {
-                var l = r[j].TryCast<Label>();
-                if (l == null) continue;
-                float f = j == 1 ? 13.5f : 13f;
-                l.style.fontSize = tight ? f - 1.5f : f;
-            }
-        }
+        if (table.style.bottom.keyword != StyleKeyword.Auto) table.style.bottom = StyleKeyword.Auto;
     }
 
     private static VisualElement Row(VisualElement table, bool header)
@@ -401,11 +380,10 @@ internal static class PerfTable
         var r = new VisualElement();
         r.style.flexDirection = FlexDirection.Row;
         r.style.alignItems = Align.Stretch;
-        r.style.flexGrow = header ? 0 : 1;
-        r.style.height = header ? 24 : StyleKeyword.Auto;
-        r.style.maxHeight = header ? 24 : 32;
-        r.style.flexShrink = header ? 0 : 1;
-        r.style.minHeight = 0;
+        r.style.flexGrow = 0;
+        r.style.height = header ? 24 : 26;
+        r.style.flexShrink = 0;
+        r.style.minHeight = header ? 24 : 22;
         r.style.borderBottomWidth = 1;
         r.style.borderBottomColor = Line;
         if (header) r.style.backgroundColor = Head;
