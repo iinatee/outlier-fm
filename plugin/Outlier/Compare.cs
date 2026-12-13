@@ -197,6 +197,8 @@ internal static class Compare
         body.Add(c);
         var n = Lbl(c, s.Name, 15, Text, true);
         Clip(n);
+        n.style.alignSelf = Align.Stretch;
+        n.style.unityTextAlign = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
         Lbl(c, t?.Name ?? "No template", 12, Soft).style.marginTop = 2;
         int nm = League.Measures.Length;
         float mins = s.Values[nm + 1];

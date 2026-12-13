@@ -636,7 +636,7 @@ internal static class KeyFindings
             Clip(pl);
 
             var c1 = SquadCell(r, 0, false, false);
-            Clip(Lbl(c1, p.Name, 13.5f, Text, true));
+            Fill(Lbl(c1, p.Name, 13.5f, Text, true));
             Lbl(SquadCell(r, SquadCols[2].W, true, false), Whole(p.Age), 13, Soft);
             Lbl(SquadCell(r, SquadCols[3].W, true, false), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
             Lbl(SquadCell(r, SquadCols[4].W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
@@ -651,9 +651,9 @@ internal static class KeyFindings
             if (!trusted)
             {
                 var lm = Lbl(SquadCell(r, SquadCols[7].W, false, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686));
-                Clip(lm);
+                Fill(lm);
                 SquadCell(r, SquadCols[8].W, false, false);
-                Clip(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
+                Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
                 continue;
             }
 
@@ -666,7 +666,7 @@ internal static class KeyFindings
                 Badge(it, pct.ToString(), Band(pct), Deep, 30, 18, 11);
                 var il = Lbl(it, label, 12.5f, Hex(0xC9D1DB));
                 il.style.marginLeft = 7;
-                Clip(il);
+                Fill(il);
             }
             var c8 = SquadCell(r, SquadCols[8].W, false, false);
             foreach (var (label, pct) in p.Low)
@@ -674,9 +674,9 @@ internal static class KeyFindings
                 Badge(c8, pct.ToString(), Band(pct), Deep, 30, 18, 11);
                 var il = Lbl(c8, label, 12.5f, Soft);
                 il.style.marginLeft = 7;
-                Clip(il);
+                Fill(il);
             }
-            Clip(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
+            Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), p.Template?.Name ?? "-", 12.5f, Soft));
         }
         var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
         note.style.marginTop = 10;
@@ -929,6 +929,16 @@ internal static class KeyFindings
         l.style.overflow = Overflow.Hidden;
         l.style.whiteSpace = WhiteSpace.NoWrap;
         l.style.textOverflow = TextOverflow.Ellipsis;
+    }
+
+    // Clip, and fill the cell: a content-sized label is measured with the regular face, so bold names
+    // came out a few px too narrow and got an ellipsis despite the room (13 Dec, "T. Bartl…").
+    internal static Label Fill(Label l)
+    {
+        Clip(l);
+        l.style.flexGrow = 1;
+        l.style.flexBasis = 0;
+        return l;
     }
 
     internal static VisualElement Row(VisualElement parent)

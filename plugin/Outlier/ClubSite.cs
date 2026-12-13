@@ -193,7 +193,7 @@ internal static class ClubSite
             string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
             Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
 
-            Clip(Lbl(Cell(r, nameW, false), League.ShortForm(k.Name), 12.5f, Text, true));
+            Fill(Lbl(Cell(r, nameW, false), League.ShortForm(k.Name), 12.5f, Text, true));
             Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
 
             var sc = Cell(r, 52, true);
@@ -203,7 +203,7 @@ internal static class ClubSite
 
             var so = Cell(r, bestW, false);
             so.style.paddingLeft = 10;
-            if (!trusted) Clip(Lbl(so, "Too few mins", 11.5f, Hex(0x6B7686)));
+            if (!trusted) Fill(Lbl(so, "Too few mins", 11.5f, Hex(0x6B7686)));
             else if (tpl != null)
             {
                 int best = -1, bp = -1;
@@ -218,7 +218,7 @@ internal static class ClubSite
                     Badge(so, bp.ToString(), Band(bp), Deep, 28, 16, 10.5f);
                     var l = Lbl(so, League.Measures[best].Short, 12, Hex(0xC9D1DB));
                     l.style.marginLeft = 6;
-                    Clip(l);
+                    Fill(l);
                 }
             }
         }
