@@ -352,3 +352,42 @@
     -unity-font-style: italic;
     color: rgba(220, 228, 238, 0.75);
 }
+
+/* ================================================================ injury return pills (everywhere FM shows them)
+   menus.py injury_pills: FM's bright status badges become soft Outlier pills sized to their text, on one line
+   (Nathan 13 Dec 21:50: "9 days - 4 weeks" wrapped out of the pill). Short = back within a day, mid = within 8 days. */
+.olr-inj-short, .olr-inj-mid, .olr-inj-long {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-self: flex-start;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-width: 1px;
+    border-radius: 4px;
+}
+
+.olr-inj-short > .body-sm, .olr-inj-mid > .body-sm, .olr-inj-long > .body-sm {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding-left: 0;
+    padding-right: 0;
+    font-size: 12px;
+}
+
+.olr-inj-short { background-color: rgba(78, 214, 126, 0.14); border-color: rgba(78, 214, 126, 0.45); }
+.olr-inj-short > .body-sm { color: #7AEECA; }
+.olr-inj-mid { background-color: rgba(157, 185, 218, 0.12); border-color: rgba(157, 185, 218, 0.40); }
+.olr-inj-mid > .body-sm { color: #C9D7E8; }
+.olr-inj-long { background-color: rgba(224, 112, 112, 0.14); border-color: rgba(224, 112, 112, 0.45); }
+.olr-inj-long > .body-sm { color: #F2A7A7; }
+
+/* Processing card: the Current Injuries tile drops its colour legend and sets the return line smaller, so five or six
+   injured players show without scrolling (the tile is 4 x 4 at most there). */
+.olr-proc .olr-inj-tile #Footer {
+    display: none;
+}
+
+.olr-proc .olr-inj-tile #Body .body-md {
+    font-size: 12px;
+}
