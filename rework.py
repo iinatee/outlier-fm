@@ -744,6 +744,8 @@ def loans_panels(ctx):
                 kids = t.children(r)
                 if not d.get('m_FullTypeName') or (kids and all(not t.refs[k]['data'].get('m_FullTypeName') for k in kids)):
                     n += _tag(t, r, 'olr-hide')          # horizontal dividers (and a wrapper holding only one)
+                elif d.get('m_FullTypeName', '').endswith('BindingRemapper'):
+                    n += _tag(t, r, 'olr-hide')          # "Form - Last 5": the plugin's loan chart shows it (23:06)
                 elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
             # the selected loanee's Outlier chart (plugin) under his name
             slot, _ = t.add_ve(body, ['olr-loan-chart'], 'OlrLoanChart', 973100)
