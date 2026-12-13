@@ -47,3 +47,9 @@
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #person_number {
     color: var(--olr-accent);
 }
+
+/* Match preview (8x4, Team News): FM's fixture card paints the competition's picture behind the tile, so it was the one
+   lighter tile on the screen. Without it the tile reads like the others (tag added by matchday.py). */
+.olr-mp-plain #fixture-background {
+  display: none;
+}
