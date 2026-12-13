@@ -216,13 +216,14 @@ internal static class Fm
         return s;
     }
 
-    // Display text only: cut at the first control character, drop zero-width and private-use marks.
+    // Display text only: cut at the first control character (line breaks and tabs kept), drop zero-width and private-use marks.
     private static string Clean(string s)
     {
         if (string.IsNullOrEmpty(s)) return s;
         var sb = new StringBuilder(s.Length);
         foreach (char c in s)
         {
+            if (c == '\n' || c == '\r' || c == '\t') { sb.Append(c == '\t' ? ' ' : c); continue; }
             if (c < ' ' || c == '\x7f') break;
             if (c >= '\u200b' && c <= '\u200f' || c >= '\u2060' && c <= '\u206f' || c == '\ufeff' || c >= '\ue000' && c <= '\uf8ff') continue;
             sb.Append(c);
