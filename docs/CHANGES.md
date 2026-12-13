@@ -54,3 +54,24 @@ A layout you have customised and saved in-game takes precedence.
 | Tactics teal moved to slate, pitches muted green; tactical training and good depth keep FM's colour | fm-tokens.uss, screens.uss |
 | Player Search Overview: best position on one line (was position + role over two) | patches.py `table_views_rebuilt` |
 | Stronger tile borders (#3A4757 / #4A5A6E); quieter Key/Preferable attribute row fills | theme.uss, screens.uss |
+
+## ctrl27-ultrawide carried in whole (13 Dec 2026)
+
+`ultrawide_port.py` is Nathan's `patch_bundles.py` (ctrl- classes renamed olr-); `patches.py` runs its steps on the bundle it
+has open. `tools_pizza_uss.py` writes `styles/datahub.uss`; `styles/ultrawide.uss` holds his rules for the patched screens.
+Run on FM's untouched bundles, the result equals ultrawide's own output object for object (apart from the renamed class).
+
+| Ported now | Where |
+|---|---|
+| Training > Individual: Praise / Criticise Training buttons | gameworld + ultrawide.uss |
+| Player profile: Performance Data tile on the Overview, chart abbreviations in full | tiles + gameworld + ultrawide.uss |
+| Data Hub: scatter axes and dot tooltips, radar labels, Key Findings radars and team profile, analytics rows fit, stat panels (pizzas and rows) | gameworld + tiles + datahub.uss |
+| Squad Planner: resizable/movable columns, remembered view, first XI check and issues under the table, Full Squad cards | gameworld + global + ultrawide.uss |
+| Staff search: attribute ranges line | global + ultrawide.uss |
+| Tile hover card, Team News 5/10/5, Team Talk 12 columns | tiles |
+| Conversation reply buttons, rating pill and form bar greens | ultrawide.uss |
+| Tactics header and pitch panel slate (direct class rules) | screens.uss |
+
+Not ported (written for CTRL 27's own templates; need rebuilding): hover card layout, Form dates and role table, profile
+column layout, header status flags, footedness numbers, traits empty state, processing screen timing, Portal training week,
+thematic font and headings fixes, table checkbox outlines.

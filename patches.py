@@ -300,7 +300,7 @@ def table_views_rebuilt(ctx):
     #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
     sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
     build('SearchResultsTableOverview', sh + [('nation-small-player-search', 110, 100), ('club-player-search', 170, 120, 1.0),
-        ('scouted-best-position', 110, 100), ('age', 50, 45), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
+        ('scouted-best-position-and-role', 160, 140), ('age', 50, 45), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
         ('personality', 150, 140), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
         ('stats-overall-appearances', 55, 50), ('goals', 45, 40), ('stats-overall-assists', 45, 40), ('transfer-value', 150, 140),
         ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110), ('recommendation-short-text', 180, 120),
@@ -356,6 +356,56 @@ def attribute_bands(ctx):
     colour['m_rows'] = ['coaching-rating-none-text-colour' if k == 0 else olr(k) for k in keys]
     o.save_typetree(tt)
     return f'{len(keys)} rows'
+
+
+# ---------------------------------------------------------------- ctrl27-ultrawide (Nathan's add-on), carried in whole
+# ultrawide_port.py is his patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
+# and writes it with save(); here both are pointed at the bundle Outlier already has open. Steps Outlier does itself
+# (tables, bookmarks, tile rows, attribute colours) run again there and change nothing the second time.
+def _ultrawide(ctx, step):
+    import io, contextlib
+    import ultrawide_port as uw
+    uw.SRC, uw.OUT = ctx.src, None
+    uw.load = lambda name: ctx.env
+    uw.save = lambda env, name: None
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out): step()
+    lines = [l for l in out.getvalue().splitlines() if l.strip()]
+    for l in lines:
+        if l.startswith('SKIP'): print(l)
+    done = [l for l in lines if not l.startswith('SKIP') and not l.startswith('view ') and 'bookmarks list' not in l]
+    return '; '.join(done) or None
+
+
+@patch(GAMEWORLD, 'ultrawide: Praise/Criticise Training, Performance Data labels, Data Hub, Squad Planner table')
+def ultrawide_screens(ctx):
+    """Training > Individual: Praise and Criticise Training buttons. Player Performance Data: full stat abbreviations.
+    Data Hub: scatter tiles name their axes and their dots' tooltips show both stats, radars show short names whole, Key
+    Findings radars larger with FM's extended summary, Team and Player Analytics rows fit the page, and the radars become
+    stat panels (pizzas on the large tiles, rows on the small ones). Squad Planner: columns resizable and movable, the view
+    dropdown remembers the view, the first XI check and position issues under the table."""
+    import ultrawide_port as uw
+    return _ultrawide(ctx, uw.ui_trees)
+
+
+@patch(GLOBAL, 'ultrawide: staff search ranges, Squad Planner Full Squad cards')
+def ultrawide_shared(ctx):
+    """Staff search: the number range of each word under the attribute filter. Squad Planner, Full Squad View: wider
+    position cards whose player names use the card's width."""
+    import ultrawide_port as uw
+    def step():
+        objs = uw.objects_by_name(ctx.env)
+        uw.staff_search_ranges(objs); uw.full_squad_cards(objs)
+    return _ultrawide(ctx, step)
+
+
+@patch(TILE_LAYOUTS, 'ultrawide: tile hover card, profile Performance Data, Key Findings, Team News, Team Talk')
+def ultrawide_tiles(ctx):
+    """FM's tile hover card: Coach Report and Positional Ability half each, Happiness removed. Player Overview: FM's
+    Performance Data tile under the attributes. Data Hub Key Findings: the team profile full width. Match day: Team News
+    panels 5/10/5 columns, Team Talk table 12 columns."""
+    import ultrawide_port as uw
+    return _ultrawide(ctx, uw.tile_layouts)
 
 
 # ---------------------------------------------------------------- command line

@@ -1,8 +1,11 @@
 /* Outlier for Football Manager 27. Entry sheet: imports the others in order.
    theme.uss: Outlier's own variables. fm-tokens.uss: FM's design tokens pointed at them.
    chrome.uss: background, header, navigation, tooltips and dropdown lists.
-   screens.uss: screen-by-screen width fixes and attribute colours. */
+   screens.uss: screen-by-screen width fixes and attribute colours.
+   ultrawide.uss, datahub.uss: the rest of ctrl27-ultrawide's rules (Nathan's add-on), for its layout patches. */
 @import url("styles/theme.uss");
 @import url("styles/fm-tokens.uss");
 @import url("styles/chrome.uss");
 @import url("styles/screens.uss");
+@import url("styles/ultrawide.uss");
+@import url("styles/datahub.uss");

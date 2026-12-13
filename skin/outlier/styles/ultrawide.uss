@@ -1,0 +1,293 @@
+/* Nathan's ctrl27-ultrawide stylesheet rules for the screens its layout patches change (ultrawide_port.py), carried
+   into Outlier: Training Praise/Criticise buttons, staff search ranges, conversation reply buttons, chart labels,
+   Squad Planner (under the table, Full Squad cards), rating pills and form bars, Data Hub scatter tiles.
+   His rules with ctrl- classes renamed olr- and his colour variables pointed at Outlier's; nothing from CTRL 27.
+   The Data Hub stat panels are in datahub.uss; the other screen fixes in screens.uss. */
+
+/* Training > Individual: Praise Training and Criticise Training, between the positions and the training options.
+   FM shows them only when the action is available for the player. */
+.olr-training-feedback-actions {
+  flex-grow: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 22px;
+}
+
+/* Same height as the training dropdowns (24) and level with them: Praise beside Individual Training Focus and Training
+   Intensity, Criticise beside IP and OOP Role (the dropdown rows are 58 apart). Measured in game at 3440x1440. */
+.olr-training-feedback-action {
+  flex-shrink: 0;
+  width: 340px;
+  height: 24px;
+  margin-bottom: 34px;
+}
+
+.olr-training-feedback-action Button,
+.olr-training-feedback-action SIButton {
+  width: 100%;
+  height: 24px;
+  min-height: 24px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 12px;
+  padding-right: 12px;
+  justify-content: center;
+  border-radius: 4px;
+  border-width: 1px;
+  border-color: var(--olr-border-strong);
+  background-color: var(--colours-alpha-light-12);
+}
+
+.olr-training-feedback-action Button:hover,
+.olr-training-feedback-action SIButton:hover {
+  background-color: var(--colours-alpha-light-20);
+}
+
+/* Staff search: the word bands' number ranges under the attribute filter (text added in the bundle). */
+.olr-staff-filter-ranges {
+  color: var(--global-text-secondary);
+  font-size: var(--typography-size-12);
+  margin-top: 4px;
+  white-space: normal;
+}
+
+/* Conversation replies: every option you can pick is a visible button: a light surface, a clear outline and a gap
+   between options, brighter on hover; the suggested reply is outlined in the skin's accent colour. FM's own surfaces
+   for these were turned transparent by the skin, so in meetings the options read as plain text under their headings. */
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary,
+#SpeakToOptionalActionButton #SimpleButton #DataContainer,
+#SpeakToOptionalActionButton #GenericDropdown,
+#SpeakToMeetingAnswerActionButton #GenericDropdown,
+#SpeakToResponseActionButton #GenericDropdown,
+#AdditionalActionsFocusser .buttons-button-secondary-default,
+.speakto-button-interaction-additional-choices-dropdown,
+.speakto-to-dropdown .si-dropdown__selection-field,
+#SpeakToActionButton #action-button {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.24);
+  border-radius: 6px;
+}
+
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
+  margin-bottom: 6px;
+}
+
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary:hover:enabled,
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary:hover:enabled,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary:hover:enabled,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary:hover:enabled,
+#SpeakToOptionalActionButton #StandardButton:hover:enabled #DataContainer,
+#SpeakToOptionalActionButton #GenericDropdown:hover:enabled,
+#SpeakToMeetingAnswerActionButton #GenericDropdown:hover:enabled,
+#SpeakToResponseActionButton #GenericDropdown:hover:enabled,
+#AdditionalActionsFocusser .buttons-button-secondary-default:hover:enabled,
+#SpeakToActionButton #action-button:hover:enabled {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToOptionalActionButton #SimpleButton #DataContainer.speakto-button-interaction-button-choices-primary {
+  border-color: var(--olr-accent);
+}
+
+/* Spider chart labels (SpiderChartColourGradedLabel_14px_Short): FM's 55px cap on a stat's name, moved here from the
+   template (layout patch) so the player profile's Performance Data chart can show its abbreviations in full. Everywhere
+   else, the Data Hub's radars included, the cap stands: their labels are placed for it. */
+.spider-chart-label-name.spider-chart-comparison-label--truncate {
+  max-width: 55px;
+}
+
+/* the Data Hub's Key Findings radars (General Performance, Team Attacking) have room for longer names, and its square
+   radars for their short ones */
+.olr-large-chart .spider-chart-label-name.spider-chart-comparison-label--truncate {
+  max-width: 80px;
+}
+
+.olr-hero-chart .spider-chart-label-name.spider-chart-comparison-label--truncate {
+  max-width: 130px;
+}
+
+.olr-perf-chart .spider-chart-label-name.spider-chart-comparison-label--truncate {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* Player profile, Performance Data tile: the written summary takes a little under half the tile, so the chart and its labels
+   have room. */
+.olr-perf-summary {
+  max-width: 44%;
+}
+
+/* Squad Planner, Position view: under the table, a check on the current first XI (role fit, effectiveness and form, one row per
+   player) and the squad's position issues in a column beside it. The section is just tall enough for all eleven rows, and
+   the position table above shows exactly three players, scrolling for more. */
+.olr-planner-bottom {
+  align-self: stretch;
+  border-top-color: rgba(255, 255, 255, 0.1);
+  border-top-width: 1px;
+  flex-direction: row;
+  flex-shrink: 0;
+  height: 392px;
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+/* The position table's legend and buttons (First choice in another position ... Create a Focus, Suggest) stay in one place,
+   whatever the number of players: pinned to the bottom of the table's area, which keeps their height free for them. Three
+   players show in full above them; more scroll. */
+.olr-planner-list {
+  padding-bottom: 36px;
+}
+
+.olr-planner-list > .olr-planner-footer {
+  bottom: 0;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.olr-planner-plan {
+  flex-grow: 1;
+  margin-right: 24px;
+  min-width: 0;
+}
+
+.olr-planner-plan .olr-planner-plan__title,
+.olr-planner-issues .olr-planner-issues__title {
+  margin-bottom: 4px;
+}
+
+.olr-planner-plan .olr-planner-plan__table {
+  flex-grow: 1;
+  min-height: 0;
+}
+
+.olr-planner-issues {
+  flex-shrink: 0;
+  width: 280px;
+}
+
+.olr-planner-issues .olr-planner-issues__list-frame,
+.olr-planner-issues .olr-planner-issues__list {
+  flex-grow: 1;
+  min-height: 0;
+}
+
+/* Squad Planner, Full Squad View: wider position cards, so players' names aren't cut short (FM caps a card at about 200px;
+   the pitch has room for more between its columns). */
+.olr-fullsquad-pitch .playerindicator_container {
+  max-width: 330px;
+  width: 330px;
+}
+
+/* Squad Planner position cards (Full Squad View): a player's name takes the row's
+   free width instead of a fixed 100px (layout patch), cut off at the edge only if it still doesn't fit. */
+.olr-sp-row-namebox {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.olr-sp-row-name {
+  -unity-text-align: middle-left;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* clipped rather than shortened with "...": Unity works the ellipsis out once, and a name first laid out while the card was
+   still narrow kept its "..." after the card widened (seen on the Full Squad View) */
+.olr-sp-row-namebox .olr-sp-row-name {
+  text-overflow: clip;
+}
+
+/* Squad Planner position cards (PlayerIndicatorBase): the player list takes the card's width beside the 1/2/3 numbers (layout
+   patch: both had grown to split the card), and each player row fills it, so the stars sit at the card's right edge and the
+   name has the rest. */
+.olr-sp-indicator-list {
+  flex-grow: 1;
+  flex-shrink: 1;
+  height: 100%;
+  margin-bottom: 0;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.playerindicator_bottom .olr-sp-indicator-list {
+  align-items: stretch;
+}
+
+.olr-sp-indicator-list > * {
+  align-self: stretch;
+}
+
+.olr-sp-row {
+  align-self: stretch;
+}
+
+/* Average rating pills and form bars: the darker the green, the better (the skin had 8-9 lighter and yellower than 7-8). */
+:root {
+  --data-average-rating-surface-7-8: #3f8a56;
+  --data-average-rating-surface-8-9: #23683b;
+  --data-average-rating-surface-9-10: #0f4d28;
+}
+
+.data_display-graphs-bar_chart-bar.form_bar_range_70_to_80 {
+  background-color: #6cc48a;
+}
+
+.data_display-graphs-bar_chart-bar.form_bar_range_80_to_90 {
+  background-color: #3ea866;
+}
+
+.data_display-graphs-bar_chart-bar.form_bar_range_90_to_100 {
+  background-color: #23874b;
+}
+
+/* Data Hub scatter tiles: the stat on each axis (layout patch), the vertical axis's above the chart and the horizontal
+   axis's below it at the right; the competition line above them is a caption, and the chart gives up a little height. */
+.olr-scatter-caption {
+  margin-bottom: 4px;
+}
+
+.olr-scatter-chart {
+  flex-shrink: 0;
+  height: 110px;
+  margin-bottom: 2px;
+}
+
+.olr-scatter-axis {
+  -unity-font-style: bold;
+  color: var(--global-text-primary);
+  margin-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.olr-scatter-axis--x {
+  -unity-text-align: middle-right;
+  margin-bottom: 8px;
+}
+
+/* the tooltip on a dot: both stats and their values under the player or team */
+.olr-scatter-tip {
+  margin-top: 8px;
+}
+
+.olr-scatter-tip .olr-scatter-tip__stat {
+  margin-right: 16px;
+  max-width: 320px;
+}
