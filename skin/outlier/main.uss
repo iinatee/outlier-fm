@@ -13,3 +13,4 @@
 @import url("styles/profile.uss");
 @import url("styles/cards.uss");
 @import url("styles/sweep.uss");
+@import url("styles/character.uss");

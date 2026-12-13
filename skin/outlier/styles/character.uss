@@ -1,0 +1,28 @@
+/* Outlier character: outlines and headed tiles across the game (Nathan 13 Dec 05:21: "It needs more bordering/character
+   throughout"). Imported after the other sheets.
+
+   FM draws a tile's outline with .surfaces-card-tile-border at half a pixel of 20% white, which all but vanishes on his
+   3440 screen; tiles now get a full 1px outline in Outlier's border colour. Each tile's title row (.tile-title-frame)
+   becomes a header band: a faint lift, a divider under it and the title in the accent colour, so every panel reads as a
+   headed card. Blocks (.layout-block-base-container) already carry a 1px outline (fm-tokens.uss). */
+:root {
+    --global-border-width-tile-card: 1px;
+    --layout-tiles-heading: var(--olr-accent);
+    --layout-tiles-heading-permanent: var(--olr-accent);
+}
+
+.surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+    border-color: var(--olr-border);
+}
+
+.tile-title-frame.tile-title-frame.tile-title-frame {
+    background-color: rgba(227, 232, 238, 0.035);
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* The hover card stays one surface (cards.uss): no header bands there. */
+.olr-tip .tile-title-frame.tile-title-frame.tile-title-frame {
+    background-color: rgba(0, 0, 0, 0);
+    border-bottom-width: 0;
+}

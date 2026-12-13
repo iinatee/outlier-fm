@@ -89,6 +89,35 @@ def all_bookmarks(ctx):
     return f'{n} list, slot tagged'
 
 
+@patch(TILE_LAYOUTS, 'Tiles: Player Search bottom bar fills the width')
+def player_search_bar_grow(ctx):
+    """Player Database / Player Search: the bottom bar of small tiles (Transfer Window, Scouting Range, Recommendations,
+    Shortlists, Budgets, Focuses) had a fixed width, so on Nathan's 3440 screen it stopped about 170 px short of the right
+    edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen."""
+    n = 0
+    for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC'):
+        o = ctx.objs.get(name)
+        if not o: print('SKIP: no', name); continue
+        tt = o.read_typetree(); gcs = tt.get('m_gridComponents') or []
+        if not gcs or any(g['m_location']['y'] != 0 for g in gcs): print('SKIP:', name, 'is not one row'); continue
+        for g in gcs: g['m_maxSize']['x'] = 100
+        o.save_typetree(tt); n += len(gcs)
+    return f'{n} tiles' if n else None
+
+
+@patch(TABLE_VIEWS, 'Tables: Portal fixture times shown whole')
+def portal_fixture_time(ctx):
+    """Portal > Fixture Schedule: the Time column was 50px and cut evening kick-offs to "20:..." (seen 13 Dec)."""
+    o = ctx.objs.get('PortalFixtureScheduleTableViewSettings')
+    if not o: print('SKIP: no PortalFixtureScheduleTableViewSettings'); return None
+    tt = o.read_typetree(); n = 0
+    for c in tt['m_tableView']['m_tableConfig']:
+        if c['m_columnID'] == 'time':
+            c['m_columnMetadata']['m_widthOverride'] = 62.0; c['m_columnMetadata']['m_minWidthOverride'] = 62.0; n += 1
+    if n != 1: print('SKIP: Time column not found once'); return None
+    o.save_typetree(tt); return 'Time 62px'
+
+
 BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
 
 
