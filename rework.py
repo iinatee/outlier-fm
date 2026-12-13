@@ -544,45 +544,31 @@ def player_stats_block(ctx):
 # ---------------------------------------------------------------- Competition overview (league site)
 from matchday import _component, _desc   # noqa: E402  (a plain module: importing it doesn't register its patches twice)
 
-# 22:51 in game the Eredivisie overview grid was only ~30 columns wide at 3440 (not the ~37 of the match screens), so a
-# 28 + 8 layout ran off the right edge. Now 26 + one column of 4 = 30; the block takes any spare width.
-COMP_SITE_BLOCK_W = 26
-COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 4, (4, 4)),
-                   ('CompetitionStatsTileDescription', 0, 4, 4, 4, (4, 4)))
+# MEASURED 23:12 on Nathan's 3440 screenshots: this grid's column pitch is ~126.5 screen px, so only ~27 columns fit
+# (not the ~37 of the match screens). FM centres a grid that is too wide, which is why 36- and 30-column layouts lost the
+# table's left edge and the extra column's right edge at once. Block 22 (grows to fill) + one column of 4 = 26.
+COMP_SITE_BLOCK_W = 22
+COMP_SITE_COLUMN = (('FixturesTileDescription', 0, 0, 4, 4, (4, 4)),
+                    ('CompetitionStatsTileDescription', 0, 4, 4, 4, (4, 4)))
 
 
-@patch(TILE_LAYOUTS, 'Competition overview: an extra column of fixtures, team stats and past winners')
+@patch(TILE_LAYOUTS, 'Competition overview: a column of this round\'s fixtures and team stats beside the block')
 def competition_site_more(ctx):
-    """Competition > Overview (league). FM's Large layout is one block (table, team of the week and top players,
-    transfers, news) stretched across the screen. Nathan 21:50: "show more information". The block takes 28 columns
-    (and any spare) and a fixed right column of 8 holds three of the competition site's own tiles: this round's
-    fixtures and results, team stats leaders and past winners. 22:13 he found the page's loading clunky: the column was
-    an optional slice, which FM adds after measuring, so the block drew full width and then jumped narrower. Fixed
-    places draw once. (3,440 holds about 37 columns.)"""
+    """Competition > Overview (league). FM's Large layout is one block (table, top players, transfers, news) stretched
+    across the screen. Nathan 21:50: "show more information"; 23:13: improve the display and use of space. A fixed
+    column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 22 columns
+    and takes any spare. Fixed places (not optional slices, which FM adds after measuring and made the page jump)."""
     o = ctx.objs.get('CompetitionSiteLeagueComposition - Large')
     if not o: print('SKIP: CompetitionSiteLeagueComposition - Large not found'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']
     if [g['m_elementID'] for g in gcs] != ['CompetitionSiteBlock']:
         print('SKIP: competition site layout is not the one this was written for'); return None
-    right = [_component(ctx, d, COMP_SITE_BLOCK_W + x, y, w, h, cfg=c) for d, x, y, w, h, c in COMP_SITE_SLICE]
-    if not all(right): return None
+    col = [_component(ctx, d, COMP_SITE_BLOCK_W + x, y, w, h, cfg=c) for d, x, y, w, h, c in COMP_SITE_COLUMN]
+    if not all(col): return None
     gcs[0]['m_location']['width'] = COMP_SITE_BLOCK_W; gcs[0]['m_minSize']['x'] = COMP_SITE_BLOCK_W
-    gcs.extend(right)
-    _allow_descs(ctx, tt, [d for d, *_ in COMP_SITE_SLICE])
+    gcs.extend(col)
     o.save_typetree(tt)
-    return f'block {COMP_SITE_BLOCK_W} + fixed column of 4: fixtures 4x4, team stats 4x4'
-
-
-def _allow_descs(ctx, tt, names):
-    """make sure the layout's element set lists these tile descriptions"""
-    byid = {ob.path_id: ob for ob in ctx.objs.values()}
-    es = byid.get(tt['m_gridElementSet']['m_PathID'])
-    if not es: return
-    ett = es.read_typetree()
-    for n in names:
-        p, _ = _desc(ctx, n)
-        if p and p not in ett['m_gridElementDescriptions']: ett['m_gridElementDescriptions'].append(p)
-    es.save_typetree(ett)
+    return f'block {COMP_SITE_BLOCK_W} (grows) + column of 4: fixtures 4x4, team stats 4x4 = {COMP_SITE_BLOCK_W + 4} columns'
 
 
 @patch(GAMEWORLD, 'Player profile: page scrolls a little further at the bottom')
@@ -629,6 +615,11 @@ def formation_analysis(ctx):
         slot, _ = t.add_ve(table[0], ['olr-fa-chart'], 'OlrFaIpChart' if half_name.startswith('IP') else 'OlrFaOopChart',
                            972000 if half_name.startswith('IP') else 972100)
         t.refs[table[0]]['data']['m_Children'].insert(0, {'rid': slot}); n += 1
+    # the two sides share the width equally (23:12: IP was squeezed narrow; both carry inline widths, OOP's wrapper grew)
+    for name in ('IP-ComponentElement', 'OOP-BindingRemapper'):
+        r = _one(t, name, 'Formation Analysis')
+        if r is None: return None
+        n += _tag(t, r, 'olr-fa-side')
     want = {'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
             'ip-data-text': 'olr-fa-figure', 'oop-data-text': 'olr-fa-figure', 'ip-clearcut-text': 'olr-fa-label',
             'oop-clearcut-text': 'olr-fa-label', 'ip-chance-text': 'olr-fa-fact', 'ip-formationused-text': 'olr-fa-fact',
@@ -754,21 +745,3 @@ def loans_panels(ctx):
     return f'{n} changes'
 
 
-@patch(GAMEWORLD, 'Competition overview: columns at fixed widths so the page does not skip when the data lands')
-def competition_site_steady(ctx):
-    """Nathan 22:39: the competition overview "takes a few seconds to load the competition data and then skips". The
-    block's columns (table, team of the week / top players, transfers, news) were sized partly by their content, so
-    when the data arrived the columns resized and the page jumped. Each column now has a fixed width (the table takes
-    the rest and never its content's width) and the team of the week title row keeps its height while it is empty."""
-    n = 0
-    t = ctx.tree('CompetitionSiteBlock')
-    if not t: print('SKIP: CompetitionSiteBlock not found'); return None
-    want = {'TeamOfTheWeek': 'olr-cs-totw', 'TransferNewsVisible': 'olr-cs-transfers',
-            'CompNews': 'olr-cs-news', 'TeamOfTheWeekTitleVisible': 'olr-cs-title'}
-    # (22:51: giving the table column min-width 0 / overflow hidden cut the table's left half off; it keeps FM's sizing)
-    for name, cls in want.items():
-        r = t.named(name)
-        if not r: print('SKIP: competition overview: no', name); return None
-        n += _tag(t, r[0], cls)            # (the first: the league layout; the parent-league layout reuses none of these)
-    t.save()
-    return f'{n} changes'
