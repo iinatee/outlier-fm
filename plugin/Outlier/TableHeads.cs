@@ -26,12 +26,21 @@ internal static class TableHeads
     private static float _next;
     private static int _notes;
 
+    private static readonly HashSet<string> Described = new();
+
     public static void Notice(VisualElement e)
     {
         if (Tables.ContainsKey(e.Pointer)) return;
         StreamedTable st;
         try { st = e.TryCast<StreamedTable>(); } catch { return; }
-        if (st == null || !IsKeyStats(st)) return;
+        if (st == null) return;
+        if (!IsKeyStats(st))
+        {
+            // What the table calls itself and its headers, once per kind (to tune the match).
+            var d = $"{View(st)} [{string.Join(", ", Heads(st))}]";
+            if (Described.Count < 40 && Described.Add(d)) Out.Line($"tableheads: other table {d}");
+            return;
+        }
         if (Tables.Count > 8) Tables.Clear();
         Tables[e.Pointer] = new T { Table = st };
         if (_notes++ < 10) Out.Line($"tableheads: Key Statistics table found ({View(st)}), {st.layout.width:0} wide");
@@ -39,7 +48,33 @@ internal static class TableHeads
 
     private static string View(StreamedTable st)
     {
-        try { return st.m_streamedTableView?.SerialisedName ?? st.m_viewKey ?? "?"; } catch { return "?"; }
+        string a = null, b = null, c = null;
+        try { a = st.m_streamedTableView?.SerialisedName; } catch { }
+        try { b = st.m_viewKey; } catch { }
+        try { c = st.m_sourceView?.SerialisedName; } catch { }
+        return $"{a ?? "-"}/{b ?? "-"}/{c ?? "-"}";
+    }
+
+    // Each column's title as shown (or pending), else its column ID.
+    private static List<string> Heads(StreamedTable st)
+    {
+        var list = new List<string>();
+        try
+        {
+            var cols = st.m_columns;
+            for (int i = 0; cols != null && i < cols.Count; i++)
+            {
+                var col = cols[i];
+                string t = null;
+                try { t = Label(col)?.text; } catch { }
+                if (string.IsNullOrEmpty(t)) try { t = col?.Header?.m_pendingText; } catch { }
+                t = Fm.Text(t ?? "");
+                if (string.IsNullOrEmpty(t)) try { t = "#" + col?.ColumnID; } catch { }
+                list.Add(t);
+            }
+        }
+        catch { }
+        return list;
     }
 
     private static bool IsKeyStats(StreamedTable st)
@@ -47,16 +82,8 @@ internal static class TableHeads
         if (View(st).IndexOf("KeyStatistics", StringComparison.OrdinalIgnoreCase) >= 0) return true;
         // Fallback: the header set itself.
         int hits = 0;
-        try
-        {
-            var cols = st.m_columns;
-            for (int i = 0; cols != null && i < cols.Count; i++)
-            {
-                var t = Fm.Text(cols[i]?.Header?.TextLabel?.text ?? "");
-                if (t == "OP-KP" || t == "Key Ps" || t == "Sprints" || t == "Open-Play KP" || t == "Key Passes") hits++;
-            }
-        }
-        catch { }
+        foreach (var t in Heads(st))
+            if (t == "OP-KP" || t == "Key Ps" || t == "Sprints" || t == "Pkd" || t == "Open-Play KP" || t == "Key Passes") hits++;
         return hits >= 3;
     }
 
@@ -87,7 +114,7 @@ internal static class TableHeads
         for (int i = 0; i < cols.Count; i++)
         {
             var col = cols[i];
-            var label = col?.Header?.TextLabel;
+            var label = Label(col);
             if (label == null) continue;
             string raw = Fm.Text(label.text ?? "");
             if (Titles.TryGetValue(raw, out var nice)) { label.text = nice; raw = nice; }
@@ -111,7 +138,10 @@ internal static class TableHeads
             }
             if (probe == null) continue;
             var lb = label.worldBound;
-            var hb = col.Header.Root?.worldBound ?? lb;
+            VisualElement root = null;
+            try { root = col.Header?.Root; } catch { }
+            try { root ??= col.HeaderPane; } catch { }
+            var hb = root?.worldBound ?? lb;
             TextAnchor a;
             if (bestDiff < 6) a = TextAnchor.MiddleCenter;
             else if (lg < rg) a = TextAnchor.MiddleLeft;
@@ -140,6 +170,16 @@ internal static class TableHeads
             t.Logged = true;
             if (_notes++ < 20) Out.Line("tableheads: columns" + log);
         }
+    }
+
+    // The header title: FM's header label, else the first text in the column's header pane.
+    private static TextElement Label(StreamedTable.Column col)
+    {
+        if (col == null) return null;
+        TextElement l = null;
+        try { l = col.Header?.TextLabel; } catch { }
+        if (l != null) return l;
+        try { return FirstText(col.HeaderPane, 0); } catch { return null; }
     }
 
     private static TextElement FirstText(VisualElement e, int depth)
