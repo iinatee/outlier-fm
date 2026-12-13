@@ -26,3 +26,22 @@
     background-color: rgba(0, 0, 0, 0);
     border-bottom-width: 0;
 }
+
+/* Player > Overview > Training: the ability chart sits on an SIGradient whose class comes from
+   PlayerAbilityProgressionDataCollection.GraphColour (green rising, red falling, grey flat). FM fills it with
+   grass green at 35%, which read as a solid green box on the slate profile. Outlier keeps the meaning but as a faint
+   wash of its own green, a soft red and a neutral lift, fading to almost nothing at the bottom. */
+.gradient-training-overview-green.gradient-training-overview-green.gradient-training-overview-green {
+    --start-colour: rgba(78, 214, 126, 0.16);
+    --end-colour: rgba(78, 214, 126, 0.02);
+}
+
+.gradient-training-overview-red.gradient-training-overview-red.gradient-training-overview-red {
+    --start-colour: rgba(226, 104, 104, 0.16);
+    --end-colour: rgba(226, 104, 104, 0.02);
+}
+
+.gradient-training-overview-grey.gradient-training-overview-grey.gradient-training-overview-grey {
+    --start-colour: rgba(227, 232, 238, 0.08);
+    --end-colour: rgba(227, 232, 238, 0.01);
+}
