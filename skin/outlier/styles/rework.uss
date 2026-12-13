@@ -266,7 +266,7 @@
 }
 
 .olr-fin-row--top.olr-fin-row--top.olr-fin-row--top {
-    height: 250px;
+    height: 225px;
     margin-bottom: 12px;
 }
 
@@ -310,7 +310,8 @@
     -unity-font-style: bold;
 }
 
-/* Graphs fill the top cards; the income and expenditure graphs keep 150px so the breakdowns below get the rest */
+/* Graphs fill the top cards; the income and expenditure graphs keep 115px so the breakdowns and pies below get the rest
+   (21:50: at 150px the pie legends ran past the card bottom) */
 .olr-fin .olr-fin-card .olr-fin-chart.olr-fin-chart.olr-fin-chart {
     width: 100%;
     height: auto;
@@ -320,8 +321,8 @@
 }
 
 .olr-fin .olr-fin-row--bottom .olr-fin-chart.olr-fin-chart.olr-fin-chart {
-    height: 150px;
-    min-height: 150px;
+    height: 115px;
+    min-height: 115px;
     flex-grow: 0;
     flex-shrink: 0;
 }
@@ -358,14 +359,91 @@
     margin-top: 8px;
 }
 
+/* 480 wide: the plugin's four period buttons sit on one row (at 340 "Last season" wrapped and pushed the donut down) */
 .olr-fin-pie.olr-fin-pie.olr-fin-pie {
-    width: 340px;
-    min-width: 340px;
-    min-height: 230px;
+    width: 480px;
+    min-width: 480px;
+    min-height: 250px;
     flex-shrink: 0;
     margin-right: 12px;
 }
 
 .olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
     margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- Competition > Stats > Player Stats
+   Every category open, each stat a one-line chip, three across: the whole catalogue in one column, one click a stat. */
+.olr-ps-left.olr-ps-left.olr-ps-left {
+    width: 560px;
+    min-width: 560px;
+    flex-shrink: 0;
+    margin-right: 14px;
+}
+
+.olr-ps-right.olr-ps-right.olr-ps-right {
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-ps-catbox.olr-ps-catbox.olr-ps-catbox {
+    margin-bottom: 10px;
+    padding: 8px 8px 6px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* the expand button is now just the category title */
+.olr-ps-cat.olr-ps-cat.olr-ps-cat #RIghtFrame {
+    display: none;
+}
+
+.olr-ps-cat.olr-ps-cat.olr-ps-cat #LableText {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--olr-muted);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types {
+    margin-top: 6px;
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button-group__container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button {
+    width: 33%;
+    min-height: 28px;
+    margin: 0 0 4px 0;
+    padding: 2px 6px;
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button.unity-radio-button-group__child-active {
+    border-color: var(--olr-accent);
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button__checkmark-background {
+    display: none;
+}
+
+.olr-ps-chip-text.olr-ps-chip-text.olr-ps-chip-text {
+    font-size: 13px;
+    -unity-font-style: normal;
+    white-space: normal;
 }

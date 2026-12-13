@@ -482,3 +482,93 @@ def finances_pie_slots(ctx):
         _move(t, tb, row); n += 1
     t.save()
     return f'{n} slots' if n else None
+
+
+# ---------------------------------------------------------------- Competition > Stats > Player Stats
+PS_ROW_HEIGHT = 30.0          # table rows (FM 36)
+
+
+@patch(GLOBAL, 'Player Stats: every stat one click away (categories always open, stats as a compact grid of chips)')
+def player_stats_categories(ctx):
+    """Competition > Stats > Player Stats. FM lists the categories (General, Attacking, ...) as expanders; each stat in
+    an open category is a tall radio card with the current leader under it, so only ~8 stats fit and most need an
+    Expand click and a scroll. Now every category is always open (its stat group sits outside FM's expand switch), the
+    Expand/Collapse button is just the category title, and each stat is a one-line chip in a wrapping grid, so the
+    whole catalogue is visible and any stat is one click away. The leader line goes (the table shows the leaders)."""
+    n = 0
+    t = ctx.tree('CompetitionPlayerStatsCategoryExpandableRow')
+    if not t: print('SKIP: CompetitionPlayerStatsCategoryExpandableRow not found'); return None
+    content, vis, grp = (_one(t, k, 'Player Stats category') for k in ('Content', 'SIVisible_ContentExpanded',
+                                                                         'SIRadioGroup_PlayerStatsType'))
+    if not (content and vis and grp): return None
+    btn = [r for r in t.children(content) if r != vis]
+    if len(btn) != 1: print('SKIP: Player Stats category: expand button not found'); return None
+    _move(t, grp, content)
+    n += 1 + _tag(t, grp, 'wrap-buttons-mode', 'olr-ps-types') + _tag(t, btn[0], 'olr-ps-cat') \
+        + _tag(t, content, 'olr-ps-catbox') + _tag(t, vis, 'olr-hide')
+    t.save()
+
+    t = ctx.tree('PlayerStatsRadioButton')
+    if not t: print('SKIP: PlayerStatsRadioButton not found'); return f'{n} changes'
+    sw, txt = _one(t, 'HasTextSwitch', 'stat chip'), _one(t, 'text', 'stat chip')
+    if sw and txt:
+        n += _tag(t, sw, 'olr-hide') + _tag(t, txt, 'olr-ps-chip-text')
+        for r in t.refs:
+            d = t.refs[r].get('data') or {}
+            if 'layout-layout-divider-solid-vertical' in (d.get('m_Classes') or []): n += _tag(t, r, 'olr-hide')
+        t.save()
+    return f'{n} changes'
+
+
+@patch(GAMEWORLD, 'Player Stats: wide stat picker, boxed table with more rows')
+def player_stats_block(ctx):
+    """The picker column gets a fixed 560 layout px (three chips across), the vertical divider goes, the table is a
+    boxed panel and its rows are 30px so more players show (FM 36)."""
+    n = 0
+    t = ctx.tree('CompetitionPlayerStatsBlock')
+    if not t: print('SKIP: CompetitionPlayerStatsBlock not found'); return None
+    left, right, frame = (_one(t, k, 'Player Stats') for k in ('LeftFrame', 'Right', 'frame-states-stats_player'))
+    if not (left and right and frame): return None
+    n += _tag(t, left, 'olr-ps-left') + _tag(t, right, 'olr-ps-right') + _tag(t, frame, 'olr-ps')
+    for r in t.children(frame):
+        if r not in (left, right): n += _tag(t, r, 'olr-hide')      # the vertical divider
+    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
+    if len(tbl) == 1:
+        sd = t.sd(t.refs[tbl[0]])['data']
+        if sd.get('FixedElementSize') == 36.0: sd['FixedElementSize'] = PS_ROW_HEIGHT; n += 1
+        else: print('SKIP: Player Stats row height is not 36', sd.get('FixedElementSize'))
+    t.save()
+    return f'{n} changes'
+
+
+# ---------------------------------------------------------------- Competition overview (league site)
+from matchday import _component, _desc   # noqa: E402  (a plain module: importing it doesn't register its patches twice)
+
+COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 8, (4, 8)),
+                   ('CompetitionStatsTileDescription', 4, 0, 4, 4, (4, 4)),
+                   ('CompetitionsAboutPastWinnersTileDescription', 4, 4, 4, 4, (4, 4)))
+
+
+@patch(TILE_LAYOUTS, 'Competition overview: an extra column of fixtures, team stats and past winners')
+def competition_site_more(ctx):
+    """Competition > Overview (league). FM's Large layout is one block (table, team of the week and top players,
+    transfers, news) stretched across the screen. Nathan 21:50: "show more information". The block keeps its 20-column
+    core (up to 28) and a right slice of 8 columns, which FM adds where the width allows (21:9), holds three of the
+    competition site's own tiles: this round's fixtures and results, team stats leaders and past winners. A 16:9 screen
+    keeps FM's layout."""
+    o = ctx.objs.get('CompetitionSiteLeagueComposition - Large')
+    if not o: print('SKIP: CompetitionSiteLeagueComposition - Large not found'); return None
+    tt = o.read_typetree(); gcs = tt['m_gridComponents']
+    if [g['m_elementID'] for g in gcs] != ['CompetitionSiteBlock']:
+        print('SKIP: competition site layout is not the one this was written for'); return None
+    sl = tt['m_optionalSlices']
+    if any(isinstance(v, list) and v for k, v in sl.items() if k != 'm_instantiationOrder'):
+        print('SKIP: competition site layout already has slices'); return None
+    right = [_component(ctx, d, x, y, w, h, cfg=c) for d, x, y, w, h, c in COMP_SITE_SLICE]
+    if not all(right): return None
+    for c in right: c['m_isOptional'] = 1
+    gcs[0]['m_maxSize']['x'] = 28
+    tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1; sl['m_contentModeX'] = 1
+    sl['m_right'] = right
+    o.save_typetree(tt)
+    return 'block 20 (to 28) + right slice: fixtures 4x8, team stats 4x4, past winners 4x4'
