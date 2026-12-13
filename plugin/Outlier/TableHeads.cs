@@ -16,10 +16,32 @@ namespace Outlier;
 // Tables are found by the census walk; this only reads and restyles header labels, never the rows.
 internal static class TableHeads
 {
-    private static readonly Dictionary<string, string> Titles = new()
+    // Readable titles, longest first; the first that fits the column (46 px for the two key-pass
+    // columns at 3440, match-day thread 19:04) is used. Keyed by FM's title and by every candidate,
+    // so a resize can pick again.
+    private static readonly string[][] Choices =
     {
-        ["Pkd"] = "Pos", ["Pas %"] = "Passes", ["Key Ps"] = "Key Passes", ["OP-KP"] = "Open-Play KP",
+        new[] { "Pkd", "Pos" },
+        new[] { "Pas %", "Passes" },
+        new[] { "Key Ps", "Key Passes", "Key Pass", "Key P" },
+        new[] { "OP-KP", "Open-Play KP", "OP Key P", "OP KP" },
     };
+    private static readonly Dictionary<string, string[]> Titles = BuildTitles();
+    private static Dictionary<string, string[]> BuildTitles()
+    {
+        var d = new Dictionary<string, string[]>();
+        foreach (var c in Choices) foreach (var t in c) d[t] = c;
+        return d;
+    }
+
+    // FM's sans at the header size: about 0.56 em a character (measured on "Sprints"/"Assists" headers).
+    private static string Pick(string[] c, float width, float fontSize)
+    {
+        float em = fontSize > 0 ? fontSize : 12f;
+        for (int i = 1; i < c.Length; i++)
+            if (c[i].Length * em * 0.56f <= width) return c[i];
+        return c[c.Length - 1];
+    }
 
     private sealed class T { public StreamedTable Table; public int Sig; public bool Logged; }
     private static readonly Dictionary<IntPtr, T> Tables = new();
@@ -83,7 +105,7 @@ internal static class TableHeads
         // Fallback: the header set itself.
         int hits = 0;
         foreach (var t in Heads(st))
-            if (t == "OP-KP" || t == "Key Ps" || t == "Sprints" || t == "Pkd" || t == "Open-Play KP" || t == "Key Passes") hits++;
+            if (t == "Sprints" || (Titles.ContainsKey(t) && t != "Pos" && t != "Passes")) hits++;
         return hits >= 3;
     }
 
@@ -117,7 +139,15 @@ internal static class TableHeads
             var label = Label(col);
             if (label == null) continue;
             string raw = Fm.Text(label.text ?? "");
-            if (Titles.TryGetValue(raw, out var nice)) { label.text = nice; raw = nice; }
+            if (Titles.TryGetValue(raw, out var choices))
+            {
+                float w = 0;
+                try { w = (col.Header?.Root ?? (VisualElement)col.HeaderPane)?.layout.width ?? 0; } catch { }
+                if (float.IsNaN(w) || w <= 0) w = label.layout.width;
+                string nice = Pick(choices, w - 8f, label.resolvedStyle.fontSize);
+                if (raw != nice) label.text = nice;
+                raw = nice;
+            }
 
             // Where the column's content sits in its cells, from up to five rows.
             var cells = col.Cells;
