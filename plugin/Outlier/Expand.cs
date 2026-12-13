@@ -741,6 +741,8 @@ internal static class Expand
         b.style.color = enabled ? Text : Hex(0x5B6676);
         b.style.backgroundColor = enabled ? Hex(0x1D2632) : Hex(0x121820);
         Border(b, 1, enabled ? LineStrong : Line);
+        if (enabled) Tip.Hot(b, Hex(0x1D2632), Hex(0x2C3A4C), LineStrong, Hex(0x7A92B4));
+        else Tip.NotHot(b);
         b.style.marginLeft = 0;
         return b;
     }

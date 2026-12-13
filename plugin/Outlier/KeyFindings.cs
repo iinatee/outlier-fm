@@ -1038,6 +1038,8 @@ internal static class KeyFindings
         Border(b, 1, on ? Hex(0x5A7090) : Hex(0x2F3B4A));
         Radius(b, 4);
         row.Add(b);
+        if (on) Tip.Hot(b, Hex(0x33475E), Hex(0x3E5672), Hex(0x5A7090), Hex(0x7A92B4));
+        else Tip.Hot(b, Hex(0x141B24), Hex(0x223040), Hex(0x2F3B4A), Hex(0x5A7090));
         return b;
     }
 

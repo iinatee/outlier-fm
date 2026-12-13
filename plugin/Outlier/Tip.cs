@@ -59,6 +59,56 @@ internal static class Tip
         return i >= 0 && i < n ? i : -1;
     }
 
+    // ---- hover state for Outlier's buttons (Nathan 13 Dec 20:33: clickable things must look clickable) ----
+    // FM's hand cursor comes from its .HasSIClickable class; the hover colours are set here, because our
+    // inline colours would beat any :hover rule.
+    private sealed class HotEl { public VisualElement El; public Color Bg, BgHot, Bd, BdHot; public bool On; }
+    private static readonly Dictionary<IntPtr, HotEl> Hots = new();
+
+    public static void Hot(VisualElement el, Color bg, Color bgHot, Color bd, Color bdHot)
+    {
+        if (el == null) return;
+        el.AddToClassList("HasSIClickable");
+        Hots[el.Pointer] = new HotEl { El = el, Bg = bg, BgHot = bgHot, Bd = bd, BdHot = bdHot };
+    }
+
+    public static void NotHot(VisualElement el)
+    {
+        if (el == null) return;
+        el.RemoveFromClassList("HasSIClickable");
+        Hots.Remove(el.Pointer);
+    }
+
+    private static void TickHots(Vector2 pos, IntPtr ptrPanel)
+    {
+        if (Hots.Count == 0) return;
+        List<IntPtr> dead = null;
+        foreach (var kv in Hots)
+        {
+            var h = kv.Value;
+            IPanel panel;
+            try { panel = h.El.panel; } catch { panel = null; }
+            if (panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+            bool over = (ptrPanel == IntPtr.Zero || panel.Pointer == ptrPanel) && h.El.worldBound.Contains(pos) && Picked(panel, h.El, pos);
+            if (over == h.On) continue;
+            h.On = over;
+            h.El.style.backgroundColor = over ? h.BgHot : h.Bg;
+            KeyFindings.Border(h.El, 1, over ? h.BdHot : h.Bd);
+        }
+        if (dead != null) foreach (var k in dead) Hots.Remove(k);
+    }
+
+    private static bool Picked(IPanel panel, VisualElement el, Vector2 pos)
+    {
+        try
+        {
+            var p = panel.Pick(pos);
+            for (var a = p; a != null; a = a.hierarchy.parent) if (a.Pointer == el.Pointer) return true;
+            return p == null;
+        }
+        catch { return true; }
+    }
+
     public static void Tick(float now)
     {
         if (_broken) return;
@@ -69,7 +119,7 @@ internal static class Tip
             foreach (var kv in Targets) { try { if (kv.Value.El.panel == null) (dead ??= new()).Add(kv.Key); } catch { (dead ??= new()).Add(kv.Key); } }
             if (dead != null) foreach (var k in dead) Targets.Remove(k);
         }
-        if (Targets.Count == 0) { Hide(); return; }
+        if (Targets.Count == 0 && Hots.Count == 0) { Hide(); return; }
 
         Vector2 pos;
         IntPtr ptrPanel = IntPtr.Zero;
@@ -87,6 +137,7 @@ internal static class Tip
             return;
         }
         if (float.IsNaN(pos.x) || float.IsInfinity(pos.x)) { Hide(); return; }
+        TickHots(pos, ptrPanel);
 
         foreach (var t in Targets.Values)
         {
