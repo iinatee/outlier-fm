@@ -23,3 +23,27 @@
 #BindingExpect_MatchResult #Background > * {
     display: none;
 }
+
+/* Team News: FM's team sheet is a white broadcast card (640px, black text) in the middle of a dark screen. In Outlier it
+   is a slate panel like the tiles beside it, with light text, and it takes its tile's width. The kit-coloured bars between
+   the two line-ups stay (they say which side is which). */
+#BindingExpect_TeamNewsPanel_DisplayingMatchSquad #Content {
+    width: 100%;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-base);
+}
+
+#BindingExpect_TeamNewsPanel_DisplayingMatchSquad #frame {
+    width: 100%;
+    background-color: var(--olr-base);
+}
+
+#BindingExpect_TeamNewsPanel_DisplayingMatchSquad .text-neutral-black {
+    color: var(--olr-text);
+}
+
+#BindingExpect_TeamNewsPanel_DisplayingMatchSquad #person_number {
+    color: var(--olr-accent);
+}
