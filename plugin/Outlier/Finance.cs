@@ -152,7 +152,7 @@ internal static class Finance
         double f = LineFactor();
         var p = pts[best];
         var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Hex(0xE07B39) : title == "Income" ? Charts.BandGreen : Hex(0x9DB9DA) };
-        string lab = Fm.Text(p.Label ?? "");
+        string lab = WithYear(pts, best);
         if (!string.IsNullOrWhiteSpace(lab)) info.Row("When", lab);
         int shown = 0;
         for (int k = 0; k < series.Count; k++)
@@ -175,6 +175,30 @@ internal static class Finance
         var bottom = el.LocalToWorld(new Vector2(0, h));
         Marker(el, world.x, top.y, bottom.y, float.IsNaN(ly) ? float.NaN : el.LocalToWorld(new Vector2(0, ly)).y);
         return info;
+    }
+
+    // FM labels only the first point with its year ("Oct 28", then "Feb", "Jun" ...): carry the year forward,
+    // adding one each time the months wrap round (Nathan 21:50: "Can't see years").
+    private static readonly string[] Months = { "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec" };
+
+    private static string WithYear(Il2CppSystem.Collections.Generic.List<SILineChart.DataPoint> pts, int idx)
+    {
+        string Lab(int i) => Fm.Text(pts[i].Label ?? "").Trim();
+        string target = Lab(idx);
+        int year = -1, prevMonth = -1;
+        for (int i = 0; i <= idx; i++)
+        {
+            var parts = Lab(i).Split(new[] { ' ', '\'' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) continue;
+            int m = Array.IndexOf(Months, parts[0].Length >= 3 ? parts[0].Substring(0, 3).ToLowerInvariant() : "");
+            if (m < 0) return target;   // not month labels: leave FM's text alone
+            if (parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out var y)) year = y < 100 ? 2000 + y : y;
+            else if (year > 0 && prevMonth >= 0 && m < prevMonth) year++;
+            prevMonth = m;
+        }
+        if (year < 0) return target;
+        var head = target.Split(' ')[0];
+        return head.Length >= 3 ? $"{char.ToUpperInvariant(head[0])}{head.Substring(1, 2).ToLowerInvariant()} {year}" : target;
     }
 
     private static void Marker(VisualElement el, float x, float y0, float y1, float yDot)
@@ -298,6 +322,7 @@ internal static class Finance
 
     private static readonly string[] Periods = { "ThisMonth", "LastMonth", "ThisSeason", "LastSeason" };
     private static readonly string[] PeriodNames = { "This month", "Last month", "This season", "Last season" };
+    private static readonly string[] PeriodChips = { "Month", "Last month", "Season", "Last season" };
     private static int _period = 2;
     private static int _periodVersion;
 
@@ -425,35 +450,28 @@ internal static class Finance
     {
         var host = st.Host;
         host.Clear();
-        host.style.paddingLeft = 12; host.style.paddingRight = 12; host.style.paddingTop = 10; host.style.paddingBottom = 10;
+        // 21:50 in game: the card gives about 200 px; the 0.7.4 layout (caption, two chip rows, 168 px donut)
+        // ran past its bottom and cut legend names. Now: one chip row, 150 px donut, top six + the rest,
+        // names wrap instead of being cut.
+        host.style.paddingLeft = 10; host.style.paddingRight = 10; host.style.paddingTop = 8; host.style.paddingBottom = 8;
         host.style.backgroundColor = Hex(0x141B24);
         Border(host, 1, Hex(0x2B3644));
         Radius(host, 6);
 
-        var head = Row(host);
-        head.style.alignItems = Align.Center;
-        head.style.flexShrink = 0;
-        var acc = new VisualElement();
-        acc.style.width = 3; acc.style.height = 12; acc.style.marginRight = 8;
-        acc.style.backgroundColor = Hex(0x9DB9DA);
-        head.Add(acc);
-        var cap = Lbl(head, st.Caption + " BREAKDOWN", 11.5f, Muted);
-        cap.style.letterSpacing = 1f;
         var chips = Row(host);
-        chips.style.flexWrap = Wrap.Wrap;
-        chips.style.marginTop = 6;
         chips.style.marginLeft = -4;
         chips.style.flexShrink = 0;
+        chips.style.alignItems = Align.Center;
         for (int i = 0; i < Periods.Length; i++)
         {
             int pi = i;
-            var b = ChipButton(chips, PeriodNames[i], _period == i, () => { if (_period == pi) return; _period = pi; _periodVersion++; _next = 0; }, Keep);
-            b.style.marginTop = 2; b.style.marginBottom = 2;
+            var b = ChipButton(chips, PeriodChips[i], _period == i, () => { if (_period == pi) return; _period = pi; _periodVersion++; _next = 0; }, Keep);
             b.style.flexShrink = 0;
+            b.style.paddingLeft = 8; b.style.paddingRight = 8;
         }
 
         var body = Row(host);
-        body.style.marginTop = 8;
+        body.style.marginTop = 6;
         body.style.alignItems = Align.Center;
         body.style.flexGrow = 1;
 
@@ -466,12 +484,12 @@ internal static class Finance
             if (Math.Abs(big.V - rest) <= rest * 0.02) items.Remove(big);
         }
         items = items.OrderByDescending(x => x.V).ToList();
-        if (items.Count > 8)
+        if (items.Count > 6)
         {
-            var other = new Item { Name = "Everything else", V = items.Skip(7).Sum(x => x.V), C = OtherCol };
+            var other = new Item { Name = "Everything else", V = items.Skip(5).Sum(x => x.V), C = OtherCol };
             double f = MoneyFactor(items);
             other.Shown = double.IsNaN(f) ? "" : Cash(other.V * f);
-            items = items.Take(7).Append(other).ToList();
+            items = items.Take(5).Append(other).ToList();
         }
         for (int i = 0; i < items.Count; i++) if (items[i].C.a == 0) items[i].C = Palette[i % Palette.Length];
         double total = items.Sum(x => x.V);
@@ -479,13 +497,13 @@ internal static class Finance
         if (loading || items.Count == 0 || total <= 0)
         {
             var msg = Lbl(body, loading ? "Reading FM's breakdown…" : $"Nothing recorded for {PeriodNames[_period].ToLowerInvariant()}.", 12.5f, Muted);
-            msg.style.marginTop = 30; msg.style.marginBottom = 30;
+            msg.style.marginTop = 20; msg.style.marginBottom = 20;
             if (!loading && _notes++ < 20) Out.Line($"finance: {st.Kind} {Periods[_period]}: {st.Items.Count} rows, none above zero");
             return;
         }
         if (_notes++ < 20) Out.Line($"finance: {st.Kind} {Periods[_period]}: " + string.Join(", ", items.Select(x => $"{x.Name}={x.V}({x.Shown})")));
 
-        const float D = 168;
+        const float D = 150;
         var canvas = new VisualElement { name = "olr-fin-donut" };
         canvas.style.width = D; canvas.style.height = D;
         canvas.style.flexShrink = 0;
@@ -518,7 +536,7 @@ internal static class Finance
         centre.style.justifyContent = Justify.Center;
         centre.pickingMode = PickingMode.Ignore;
         canvas.Add(centre);
-        if (!double.IsNaN(mf)) Lbl(centre, Cash(total * mf), 15, Text, true).pickingMode = PickingMode.Ignore;
+        if (!double.IsNaN(mf)) Lbl(centre, Cash(total * mf), 14, Text, true).pickingMode = PickingMode.Ignore;
         Lbl(centre, PeriodNames[_period], 11, Muted).pickingMode = PickingMode.Ignore;
 
         Tip.Add(canvas, (lp, rect) =>
@@ -548,24 +566,26 @@ internal static class Finance
         // legend: colour, item, share (the amount is in the tip)
         var legend = new VisualElement();
         legend.style.flexGrow = 1;
-        legend.style.marginLeft = 14;
-        legend.style.minWidth = 140;
+        legend.style.marginLeft = 12;
+        legend.style.flexShrink = 1;
+        legend.style.minWidth = 0;
         body.Add(legend);
         for (int i = 0; i < items.Count; i++)
         {
             var r = Row(legend);
             r.style.alignItems = Align.Center;
-            r.style.height = 20;
+            r.style.minHeight = 19;
+            r.style.paddingTop = 1; r.style.paddingBottom = 1;
             var sw = new VisualElement();
             sw.style.width = 9; sw.style.height = 9; sw.style.marginRight = 8; sw.style.flexShrink = 0;
             sw.style.backgroundColor = items[i].C;
             Radius(sw, 2);
             r.Add(sw);
-            var nm = Lbl(r, items[i].Name, 12, Soft);
-            nm.style.flexGrow = 1; nm.style.flexShrink = 1;
-            nm.style.overflow = Overflow.Hidden;
-            var pc = Lbl(r, $"{fracs[i] * 100f:0}%", 12, Text, true);
-            pc.style.width = 40; pc.style.flexShrink = 0;
+            var nm = Lbl(r, items[i].Name, 11.5f, Soft);
+            nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.flexBasis = 0;
+            nm.style.whiteSpace = WhiteSpace.Normal;   // Nathan 14:57: never cut a name; wrap it
+            var pc = Lbl(r, $"{fracs[i] * 100f:0}%", 11.5f, items[i].C, true);
+            pc.style.width = 34; pc.style.flexShrink = 0;
             pc.style.unityTextAlign = TextAnchor.MiddleRight;
         }
     }

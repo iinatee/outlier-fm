@@ -76,6 +76,7 @@ internal static class Hover
             TickVeil(now);
             if (_card == null) return;
             if (_card.Host.panel == null) { Close(); return; }
+            BoxTiles(_card.Grid);   // every frame while shown: FM fills the tiles in over several frames (cheap: done tiles are skipped)
             if (!_card.Built && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && League.Ready)
             {
                 _card.Built = true;
@@ -258,20 +259,50 @@ internal static class Hover
     // Nathan 13 Dec 19:54: "The player pop-up needs boxing off". Each of FM's card tiles (banner, coach
     // report, attributes, info, form, season stats, career, happiness, fitness) gets a soft outline,
     // rounded corners and inner padding, so no text touches an edge (his 14:55 rule).
+    // 21:50 "still too flat": 0.6-0.7.4 outlined the grid's own children, which FM positions edge to edge
+    // and paints over with the tile inside, so the outline barely showed. Now the tile inside each grid
+    // cell (FM's layout-tile-base-container) is the box: raised fill, stronger outline, rounded, padded,
+    // and a 3 px margin so neighbouring boxes have a visible gap between them.
+    private const string Boxed = "olr-boxed";
+    private static int _boxNotes;
+
     private static void BoxTiles(VisualElement grid)
     {
         if (grid == null) return;
         for (int i = 0; i < grid.hierarchy.childCount; i++)
         {
-            var t = grid.hierarchy[i];
-            if (t == null || t.resolvedStyle.display == DisplayStyle.None) continue;
-            if (t.style.borderTopWidth.keyword != StyleKeyword.Null && t.resolvedStyle.borderTopWidth >= 1f) continue;
-            t.style.borderTopWidth = 1; t.style.borderBottomWidth = 1; t.style.borderLeftWidth = 1; t.style.borderRightWidth = 1;
-            t.style.borderTopColor = Line; t.style.borderBottomColor = Line; t.style.borderLeftColor = Line; t.style.borderRightColor = Line;
-            t.style.borderTopLeftRadius = 6; t.style.borderTopRightRadius = 6; t.style.borderBottomLeftRadius = 6; t.style.borderBottomRightRadius = 6;
-            t.style.paddingLeft = 8; t.style.paddingRight = 8; t.style.paddingTop = 6; t.style.paddingBottom = 6;
-            t.style.backgroundColor = new Color(0.08f, 0.106f, 0.141f, 0.55f);
+            var cell = grid.hierarchy[i];
+            if (cell == null || cell.name == SectionName || cell.ClassListContains(Boxed)) continue;
+            if (cell.resolvedStyle.display == DisplayStyle.None) continue;
+            var tile = TileIn(cell, 0);
+            if (tile == null) continue;   // FM hasn't built this cell's tile yet: next frame
+            cell.AddToClassList(Boxed);
+            var s = tile.style;
+            s.marginLeft = 3; s.marginRight = 3; s.marginTop = 3; s.marginBottom = 3;
+            s.borderTopWidth = 1; s.borderBottomWidth = 1; s.borderLeftWidth = 1; s.borderRightWidth = 1;
+            s.borderTopColor = KeyFindings.LineStrong; s.borderBottomColor = KeyFindings.LineStrong; s.borderLeftColor = KeyFindings.LineStrong; s.borderRightColor = KeyFindings.LineStrong;
+            s.borderTopLeftRadius = 6; s.borderTopRightRadius = 6; s.borderBottomLeftRadius = 6; s.borderBottomRightRadius = 6;
+            s.paddingLeft = 10; s.paddingRight = 10; s.paddingTop = 8; s.paddingBottom = 8;
+            s.backgroundColor = Hex(0x1A2330, 0.96f);
+            s.overflow = Overflow.Hidden;
+            if (_boxNotes++ < 16) Note($"hover: boxed cell {i} #{cell.name} via #{tile.name} ({(tile.ClassListContains("layout-tile-base-container") ? "FM tile" : "single child")}) {cell.layout}");
         }
+    }
+
+    // The tile inside a grid cell: FM's layout-tile-base-container, a few levels down; else the cell's single child.
+    private static VisualElement TileIn(VisualElement e, int depth)
+    {
+        if (e == null || depth > 4) return null;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var c = e.hierarchy[i];
+            if (c == null) continue;
+            if (c.ClassListContains("layout-tile-base-container")) return c;
+            var d = TileIn(c, depth + 1);
+            if (d != null) return d;
+        }
+        if (depth == 0 && e.hierarchy.childCount == 1) return e.hierarchy[0];
+        return null;
     }
 
     private static VisualElement Section(VisualElement host)
