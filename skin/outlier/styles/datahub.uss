@@ -14,17 +14,17 @@
 
 /* the stat lists are inside the Data Hub's tile grid, whose item spacing (16px under and right of each tile) would
    otherwise reach the rows */
-.olr-pz .olr-pz-list .virtualised-list__item,
-.olr-sr .olr-sr-list .virtualised-list__item,
-.olr-pz .olr-pz-list .virtualised-list__item--last,
-.olr-sr .olr-sr-list .virtualised-list__item--last {
+.olr-pz .olr-pz-list .virtualised-list__item.virtualised-list__item.virtualised-list__item,
+.olr-sr .olr-sr-list .virtualised-list__item.virtualised-list__item.virtualised-list__item,
+.olr-pz .olr-pz-list .virtualised-list__item--last.virtualised-list__item--last.virtualised-list__item--last,
+.olr-sr .olr-sr-list .virtualised-list__item--last.virtualised-list__item--last.virtualised-list__item--last {
   margin: 0;
 }
 
-.olr-pz .olr-pz-list .virtualised-list__item,
-.olr-pz .olr-pz-list .virtualised-list__item--odd,
-.olr-pz .olr-pz-list .virtualised-list__item:hover,
-.olr-pz .olr-pz-list .virtualised-list__item--selected {
+.olr-pz .olr-pz-list .virtualised-list__item.virtualised-list__item.virtualised-list__item,
+.olr-pz .olr-pz-list .virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd,
+.olr-pz .olr-pz-list .virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
+.olr-pz .olr-pz-list .virtualised-list__item--selected.virtualised-list__item--selected.virtualised-list__item--selected {
   background-color: rgba(0, 0, 0, 0);
   border-width: 0;
 }
@@ -339,13 +339,40 @@
 }
 
 .olr-pz--profile .olr-pz-spoke {
-  top: 16.5px;
-  width: 97px;
-  height: 12px;
+  top: 0.05px;
+  width: 115px;
+  height: 44.9px;
 }
 
 .olr-pz--profile .olr-pz-bar {
-  border-radius: 6px;
+  border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-16.png");
+  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--profile .olr-sr-fill--good,
+.olr-pz--profile .olr-sr-fill--bad {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-16.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--profile .olr-sr-fill--mark {
+  border-right-width: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-arc-16.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
 }
 
 .olr-pz--profile .olr-pz-label {
@@ -366,25 +393,25 @@
   font-size: 9px;
 }
 .olr-pz--profile .olr-pz-ring--1 {
-  left: 355.75px;
-  top: 137.75px;
-  width: 84.5px;
-  height: 84.5px;
-  border-radius: 42.25px;
+  left: 369.25px;
+  top: 151.25px;
+  width: 57.5px;
+  height: 57.5px;
+  border-radius: 28.75px;
 }
 .olr-pz--profile .olr-pz-ring--2 {
-  left: 331.5px;
-  top: 113.5px;
-  width: 133px;
-  height: 133px;
-  border-radius: 66.5px;
+  left: 340.5px;
+  top: 122.5px;
+  width: 115px;
+  height: 115px;
+  border-radius: 57.5px;
 }
 .olr-pz--profile .olr-pz-ring--3 {
-  left: 307.25px;
-  top: 89.25px;
-  width: 181.5px;
-  height: 181.5px;
-  border-radius: 90.75px;
+  left: 311.75px;
+  top: 93.75px;
+  width: 172.5px;
+  height: 172.5px;
+  border-radius: 86.25px;
 }
 .olr-pz--profile .olr-pz-ring--4 {
   left: 283px;
@@ -401,7 +428,7 @@
   border-radius: 121px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-0 .olr-pz-spoke {
-  translate: 401.5px 139.8px;
+  translate: 398.0px 157.5px;
   rotate: -78.75deg;
 }
 
@@ -414,7 +441,7 @@
   top: -38.3px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-1 .olr-pz-spoke {
-  translate: 408.0px 97.5px;
+  translate: 398.0px 112.5px;
   rotate: -56.25deg;
 }
 
@@ -427,7 +454,7 @@
   top: -46.6px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-2 .olr-pz-spoke {
-  translate: 413.0px 57.5px;
+  translate: 398.0px 67.5px;
   rotate: -33.75deg;
 }
 
@@ -440,7 +467,7 @@
   top: -36.7px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-3 .olr-pz-spoke {
-  translate: 415.7px 19.0px;
+  translate: 398.0px 22.5px;
   rotate: -11.25deg;
 }
 
@@ -453,7 +480,7 @@
   top: -12.9px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-4 .olr-pz-spoke {
-  translate: 415.7px -19.0px;
+  translate: 398.0px -22.5px;
   rotate: 11.25deg;
 }
 
@@ -466,7 +493,7 @@
   top: 12.9px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-5 .olr-pz-spoke {
-  translate: 413.0px -57.5px;
+  translate: 398.0px -67.5px;
   rotate: 33.75deg;
 }
 
@@ -479,7 +506,7 @@
   top: 36.7px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-6 .olr-pz-spoke {
-  translate: 408.0px -97.5px;
+  translate: 398.0px -112.5px;
   rotate: 56.25deg;
 }
 
@@ -492,7 +519,7 @@
   top: 46.6px;
 }
 .olr-pz--profile .olr-pz-g0 .olr-pz-7 .olr-pz-spoke {
-  translate: 401.5px -139.8px;
+  translate: 398.0px -157.5px;
   rotate: 78.75deg;
 }
 
@@ -505,7 +532,7 @@
   top: 38.3px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-0 .olr-pz-spoke {
-  translate: 394.5px 175.2px;
+  translate: 398.0px 157.5px;
   rotate: 101.25deg;
 }
 
@@ -518,7 +545,7 @@
   top: 38.3px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-1 .olr-pz-spoke {
-  translate: 388.0px 127.5px;
+  translate: 398.0px 112.5px;
   rotate: 123.75deg;
 }
 
@@ -531,7 +558,7 @@
   top: 46.6px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-2 .olr-pz-spoke {
-  translate: 383.0px 77.5px;
+  translate: 398.0px 67.5px;
   rotate: 146.25deg;
 }
 
@@ -544,7 +571,7 @@
   top: 49.4px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-3 .olr-pz-spoke {
-  translate: 380.3px 26.0px;
+  translate: 398.0px 22.5px;
   rotate: 168.75deg;
 }
 
@@ -557,7 +584,7 @@
   top: 12.9px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-4 .olr-pz-spoke {
-  translate: 380.3px -26.0px;
+  translate: 398.0px -22.5px;
   rotate: 191.25deg;
 }
 
@@ -570,7 +597,7 @@
   top: -12.9px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-5 .olr-pz-spoke {
-  translate: 383.0px -77.5px;
+  translate: 398.0px -67.5px;
   rotate: 213.75deg;
 }
 
@@ -583,7 +610,7 @@
   top: -49.4px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-6 .olr-pz-spoke {
-  translate: 388.0px -127.5px;
+  translate: 398.0px -112.5px;
   rotate: 236.25deg;
 }
 
@@ -596,7 +623,7 @@
   top: -46.6px;
 }
 .olr-pz--profile .olr-pz-g1 .olr-pz-7 .olr-pz-spoke {
-  translate: 394.5px -175.2px;
+  translate: 398.0px -157.5px;
   rotate: 258.75deg;
 }
 
@@ -630,13 +657,40 @@
 }
 
 .olr-pz--hero .olr-pz-spoke {
-  top: 6px;
-  width: 46px;
-  height: 16px;
+  top: -8.95px;
+  width: 60px;
+  height: 45.9px;
 }
 
 .olr-pz--hero .olr-pz-bar {
-  border-radius: 8px;
+  border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-8.png");
+  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--hero .olr-sr-fill--good,
+.olr-pz--hero .olr-sr-fill--bad {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-8.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--hero .olr-sr-fill--mark {
+  border-right-width: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-arc-8.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
 }
 
 .olr-pz--hero .olr-pz-label {
@@ -657,25 +711,25 @@
   font-size: 9px;
 }
 .olr-pz--hero .olr-pz-ring--1 {
-  left: 141.5px;
-  top: 86.5px;
-  width: 51px;
-  height: 51px;
-  border-radius: 25.5px;
+  left: 152px;
+  top: 97px;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
 }
 .olr-pz--hero .olr-pz-ring--2 {
-  left: 130px;
-  top: 75px;
-  width: 74px;
-  height: 74px;
-  border-radius: 37px;
+  left: 137px;
+  top: 82px;
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
 }
 .olr-pz--hero .olr-pz-ring--3 {
-  left: 118.5px;
-  top: 63.5px;
-  width: 97px;
-  height: 97px;
-  border-radius: 48.5px;
+  left: 122px;
+  top: 67px;
+  width: 90px;
+  height: 90px;
+  border-radius: 45px;
 }
 .olr-pz--hero .olr-pz-ring--4 {
   left: 107px;
@@ -692,7 +746,7 @@
   border-radius: 66px;
 }
 .olr-pz--hero .olr-pz-0 .olr-pz-spoke {
-  translate: 167.0px 84.0px;
+  translate: 167.0px 98.0px;
   rotate: -90.00deg;
 }
 
@@ -705,7 +759,7 @@
   top: -27.0px;
 }
 .olr-pz--hero .olr-pz-1 .olr-pz-spoke {
-  translate: 176.9px 60.1px;
+  translate: 167.0px 70.0px;
   rotate: -45.00deg;
 }
 
@@ -718,7 +772,7 @@
   top: -39.6px;
 }
 .olr-pz--hero .olr-pz-2 .olr-pz-spoke {
-  translate: 181.0px 42.0px;
+  translate: 167.0px 42.0px;
   rotate: 0.00deg;
 }
 
@@ -731,7 +785,7 @@
   top: 0.0px;
 }
 .olr-pz--hero .olr-pz-3 .olr-pz-spoke {
-  translate: 176.9px 23.9px;
+  translate: 167.0px 14.0px;
   rotate: 45.00deg;
 }
 
@@ -744,7 +798,7 @@
   top: 39.6px;
 }
 .olr-pz--hero .olr-pz-4 .olr-pz-spoke {
-  translate: 167.0px 0.0px;
+  translate: 167.0px -14.0px;
   rotate: 90.00deg;
 }
 
@@ -757,7 +811,7 @@
   top: 27.0px;
 }
 .olr-pz--hero .olr-pz-5 .olr-pz-spoke {
-  translate: 157.1px -32.1px;
+  translate: 167.0px -42.0px;
   rotate: 135.00deg;
 }
 
@@ -770,7 +824,7 @@
   top: 39.6px;
 }
 .olr-pz--hero .olr-pz-6 .olr-pz-spoke {
-  translate: 153.0px -70.0px;
+  translate: 167.0px -70.0px;
   rotate: 180.00deg;
 }
 
@@ -783,7 +837,7 @@
   top: 0.0px;
 }
 .olr-pz--hero .olr-pz-7 .olr-pz-spoke {
-  translate: 157.1px -107.9px;
+  translate: 167.0px -98.0px;
   rotate: 225.00deg;
 }
 
@@ -817,13 +871,40 @@
 }
 
 .olr-pz--large .olr-pz-spoke {
-  top: 6.5px;
-  width: 37px;
-  height: 12px;
+  top: -5.85px;
+  width: 48px;
+  height: 36.7px;
 }
 
 .olr-pz--large .olr-pz-bar {
-  border-radius: 6px;
+  border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-8.png");
+  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--large .olr-sr-fill--good,
+.olr-pz--large .olr-sr-fill--bad {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-8.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--large .olr-sr-fill--mark {
+  border-right-width: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-arc-8.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
 }
 
 .olr-pz--large .olr-pz-label {
@@ -844,25 +925,25 @@
   font-size: 8px;
 }
 .olr-pz--large .olr-pz-ring--1 {
-  left: 126.75px;
-  top: 79.75px;
-  width: 40.5px;
-  height: 40.5px;
-  border-radius: 20.25px;
+  left: 135px;
+  top: 88px;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
 }
 .olr-pz--large .olr-pz-ring--2 {
-  left: 117.5px;
-  top: 70.5px;
-  width: 59px;
-  height: 59px;
-  border-radius: 29.5px;
+  left: 123px;
+  top: 76px;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
 }
 .olr-pz--large .olr-pz-ring--3 {
-  left: 108.25px;
-  top: 61.25px;
-  width: 77.5px;
-  height: 77.5px;
-  border-radius: 38.75px;
+  left: 111px;
+  top: 64px;
+  width: 72px;
+  height: 72px;
+  border-radius: 36px;
 }
 .olr-pz--large .olr-pz-ring--4 {
   left: 99px;
@@ -879,7 +960,7 @@
   border-radius: 54px;
 }
 .olr-pz--large .olr-pz-0 .olr-pz-spoke {
-  translate: 147.0px 76.5px;
+  translate: 147.0px 87.5px;
   rotate: -90.00deg;
 }
 
@@ -892,7 +973,7 @@
   top: -26.0px;
 }
 .olr-pz--large .olr-pz-1 .olr-pz-spoke {
-  translate: 154.8px 54.7px;
+  translate: 147.0px 62.5px;
   rotate: -45.00deg;
 }
 
@@ -905,7 +986,7 @@
   top: -36.8px;
 }
 .olr-pz--large .olr-pz-2 .olr-pz-spoke {
-  translate: 158.0px 37.5px;
+  translate: 147.0px 37.5px;
   rotate: 0.00deg;
 }
 
@@ -918,7 +999,7 @@
   top: 0.0px;
 }
 .olr-pz--large .olr-pz-3 .olr-pz-spoke {
-  translate: 154.8px 20.3px;
+  translate: 147.0px 12.5px;
   rotate: 45.00deg;
 }
 
@@ -931,7 +1012,7 @@
   top: 36.8px;
 }
 .olr-pz--large .olr-pz-4 .olr-pz-spoke {
-  translate: 147.0px -1.5px;
+  translate: 147.0px -12.5px;
   rotate: 90.00deg;
 }
 
@@ -944,7 +1025,7 @@
   top: 26.0px;
 }
 .olr-pz--large .olr-pz-5 .olr-pz-spoke {
-  translate: 139.2px -29.7px;
+  translate: 147.0px -37.5px;
   rotate: 135.00deg;
 }
 
@@ -957,7 +1038,7 @@
   top: 36.8px;
 }
 .olr-pz--large .olr-pz-6 .olr-pz-spoke {
-  translate: 136.0px -62.5px;
+  translate: 147.0px -62.5px;
   rotate: 180.00deg;
 }
 
@@ -970,7 +1051,7 @@
   top: 0.0px;
 }
 .olr-pz--large .olr-pz-7 .olr-pz-spoke {
-  translate: 139.2px -95.3px;
+  translate: 147.0px -87.5px;
   rotate: 225.00deg;
 }
 
@@ -1004,13 +1085,40 @@
 }
 
 .olr-pz--card .olr-pz-spoke {
-  top: 13px;
-  width: 116px;
-  height: 26px;
+  top: -27.6px;
+  width: 140px;
+  height: 107.2px;
 }
 
 .olr-pz--card .olr-pz-bar {
-  border-radius: 13px;
+  border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-8.png");
+  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--card .olr-sr-fill--good,
+.olr-pz--card .olr-sr-fill--bad {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-8.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}
+
+.olr-pz--card .olr-sr-fill--mark {
+  border-right-width: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-arc-8.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
 }
 
 .olr-pz--card .olr-pz-label {
@@ -1031,25 +1139,25 @@
   font-size: 13px;
 }
 .olr-pz--card .olr-pz-ring--1 {
-  left: 234px;
-  top: 155px;
-  width: 106px;
-  height: 106px;
-  border-radius: 53px;
+  left: 252px;
+  top: 173px;
+  width: 70px;
+  height: 70px;
+  border-radius: 35px;
 }
 .olr-pz--card .olr-pz-ring--2 {
-  left: 205px;
-  top: 126px;
-  width: 164px;
-  height: 164px;
-  border-radius: 82px;
+  left: 217px;
+  top: 138px;
+  width: 140px;
+  height: 140px;
+  border-radius: 70px;
 }
 .olr-pz--card .olr-pz-ring--3 {
-  left: 176px;
-  top: 97px;
-  width: 222px;
-  height: 222px;
-  border-radius: 111px;
+  left: 182px;
+  top: 103px;
+  width: 210px;
+  height: 210px;
+  border-radius: 105px;
 }
 .olr-pz--card .olr-pz-ring--4 {
   left: 147px;
@@ -1066,7 +1174,7 @@
   border-radius: 146px;
 }
 .olr-pz--card .olr-pz-0 .olr-pz-spoke {
-  translate: 287.0px 158.0px;
+  translate: 287.0px 182.0px;
   rotate: -90.00deg;
 }
 
@@ -1079,7 +1187,7 @@
   top: -34.0px;
 }
 .olr-pz--card .olr-pz-1 .olr-pz-spoke {
-  translate: 304.0px 113.0px;
+  translate: 287.0px 130.0px;
   rotate: -45.00deg;
 }
 
@@ -1092,7 +1200,7 @@
   top: -53.0px;
 }
 .olr-pz--card .olr-pz-2 .olr-pz-spoke {
-  translate: 311.0px 78.0px;
+  translate: 287.0px 78.0px;
   rotate: 0.00deg;
 }
 
@@ -1105,7 +1213,7 @@
   top: 0.0px;
 }
 .olr-pz--card .olr-pz-3 .olr-pz-spoke {
-  translate: 304.0px 43.0px;
+  translate: 287.0px 26.0px;
   rotate: 45.00deg;
 }
 
@@ -1118,7 +1226,7 @@
   top: 53.0px;
 }
 .olr-pz--card .olr-pz-4 .olr-pz-spoke {
-  translate: 287.0px -2.0px;
+  translate: 287.0px -26.0px;
   rotate: 90.00deg;
 }
 
@@ -1131,7 +1239,7 @@
   top: 34.0px;
 }
 .olr-pz--card .olr-pz-5 .olr-pz-spoke {
-  translate: 270.0px -61.0px;
+  translate: 287.0px -78.0px;
   rotate: 135.00deg;
 }
 
@@ -1144,7 +1252,7 @@
   top: 53.0px;
 }
 .olr-pz--card .olr-pz-6 .olr-pz-spoke {
-  translate: 263.0px -130.0px;
+  translate: 287.0px -130.0px;
   rotate: 180.00deg;
 }
 
@@ -1157,7 +1265,7 @@
   top: 0.0px;
 }
 .olr-pz--card .olr-pz-7 .olr-pz-spoke {
-  translate: 270.0px -199.0px;
+  translate: 287.0px -182.0px;
   rotate: 225.00deg;
 }
 
@@ -1168,6 +1276,19 @@
 .olr-pz--card .olr-pz-7 .olr-pz-label {
   left: -53.0px;
   top: -53.0px;
+}
+
+/* wedge colours: the images are white, tinted here */
+.olr-pz .olr-sr-fill--good {
+  -unity-background-image-tint-color: rgb(67, 176, 106);
+}
+
+.olr-pz .olr-sr-fill--bad {
+  -unity-background-image-tint-color: rgb(210, 85, 63);
+}
+
+.olr-pz .olr-sr-fill--mark {
+  -unity-background-image-tint-color: rgb(255, 255, 255);
 }
 
 /* the large tiles: the pizza takes the room it needs, the written summary the rest */

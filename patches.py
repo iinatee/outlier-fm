@@ -358,6 +358,37 @@ def attribute_bands(ctx):
     return f'{len(keys)} rows'
 
 
+STATIC_GRADIENT = '47578265f34902049a44904bda1f1db1'      # FM's StaticSIGradientColours visual function
+_COLOR_ARG = b'SI.VisualScripting.ColorVisualArg'
+
+
+def _rgba(hexrgb, a=1.0):
+    import struct
+    h = hexrgb.lstrip('#'); return struct.pack('<4f', int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, a)
+
+
+@patch(GAMEWORLD, 'Tactics: header bar slate instead of teal')
+def tactics_header_slate(ctx):
+    """The Tactics header bar (tactic, style, mentality, Team Shape / Team Instructions) is a gradient whose two colours,
+    teal (32,102,90) to (3,97,80), are written into the layout as fixed arguments, so no stylesheet can change them. Both
+    become Outlier's raised slates (#25303E to #1D2632)."""
+    t = ctx.objs.get('TacticalPlannerHeader')
+    if not t: print('SKIP: TacticalPlannerHeader not found'); return None
+    tt = t.read_typetree(); n = 0
+    for r in tt['references']['RefIds']:
+        d = r.get('data') or {}
+        f = d.get('BindGradientFunc')
+        if not isinstance(f, dict) or f['m_target']['m_guid'] != STATIC_GRADIENT: continue
+        b = bytearray(f['m_inputs']['m_variable']['m_argumentBytes'])
+        at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
+        if len(at) != 2: continue
+        for i, colour in zip(at, (_rgba('#25303E'), _rgba('#1D2632'))): b[i:i + 16] = colour
+        f['m_inputs']['m_variable']['m_argumentBytes'] = list(b); n += 1
+    if n != 1: print('SKIP: Tactics header gradient is not the layout this was written for', n); return None
+    t.save_typetree(tt)
+    return 'header gradient'
+
+
 # ---------------------------------------------------------------- ctrl27-ultrawide (Nathan's add-on), carried in whole
 # ultrawide_port.py is his patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
 # and writes it with save(); here both are pointed at the bundle Outlier already has open. Steps Outlier does itself

@@ -48,6 +48,9 @@ def geometry():
         W = math.ceil(2 * max(abs(x) + Lw / 2 for x, _ in labels)) + 4
         H = 2 * max(abs(y) + lh / 2 for _, y in labels) + 4
         H = math.ceil(H / 8) * 8      # eight rows per list, each a whole number of pixels
+        # Outlier: real wedges. Each spoke is a sector drawn from the centre (r0 0), as thick as its chord at full length
+        # (2R sin(180/n)), filled with a wedge image that scales from the centre with the value (see WEDGE below).
+        r0 = 0; T = round(2 * R * math.sin(math.pi / n), 1)
         out[kind] = dict(n=n, W=W, H=H, h=H // 8, R=R, r0=r0, T=T, Lw=Lw, npx=npx, vpx=vpx, lh=lh, labels=labels)
     return out
 
@@ -404,7 +407,34 @@ def block():
 }}
 
 {p} .olr-pz-bar {{
-  border-radius: {T / 2:g}px;
+  border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-{n}.png");
+  -unity-background-image-tint-color: rgba(255, 255, 255, 0.06);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}}
+
+{p} .olr-sr-fill--good,
+{p} .olr-sr-fill--bad {{
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-{n}.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
+}}
+
+{p} .olr-sr-fill--mark {{
+  border-right-width: 0;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: url("assets/wedge-arc-{n}.png");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position-x: left;
+  background-position-y: center;
 }}
 
 {p} .olr-pz-label {{
@@ -464,6 +494,20 @@ def block():
   left: {lx - ex:.1f}px;
   top: {ly - ey:.1f}px;
 }}
+''')
+    out.append('''
+/* wedge colours: the images are white, tinted here */
+.olr-pz .olr-sr-fill--good {
+  -unity-background-image-tint-color: rgb(67, 176, 106);
+}
+
+.olr-pz .olr-sr-fill--bad {
+  -unity-background-image-tint-color: rgb(210, 85, 63);
+}
+
+.olr-pz .olr-sr-fill--mark {
+  -unity-background-image-tint-color: rgb(255, 255, 255);
+}
 ''')
     out.append('''
 /* the large tiles: the pizza takes the room it needs, the written summary the rest */
@@ -533,6 +577,31 @@ def block():
     return ''.join(out)
 
 
+WEDGE_PX = 512          # image width (the full radius); drawn at 4x and scaled down for smooth edges
+WEDGE_GAP = 0.86        # share of each spoke's angle the wedge fills, leaving a thin gap between neighbours
+
+
+def wedges(folder):
+    """white wedge images, apex at the left middle, as wide as the radius and as tall as the chord: one filled sector per
+    spoke count (wedge-N.png) and one with only its outer arc (wedge-arc-N.png, the league-average mark)"""
+    from PIL import Image, ImageDraw
+    import os
+    os.makedirs(folder, exist_ok=True)
+    for n in sorted({k[0] for k in KINDS.values()}):
+        half = math.pi / n; W = WEDGE_PX; H = round(2 * W * math.sin(half)); S = 4
+        for arc in (False, True):
+            im = Image.new('L', (W * S, H * S), 0); d = ImageDraw.Draw(im)
+            box = (-W * S, H * S / 2 - W * S, W * S, H * S / 2 + W * S)
+            a = math.degrees(half * WEDGE_GAP)
+            if arc:
+                d.arc(box, -a, a, fill=255, width=round(0.035 * W * S))
+            else:
+                d.pieslice(box, -a, a, fill=255)
+            mask = im.resize((W, H), Image.LANCZOS)
+            out = Image.new('RGBA', (W, H), (255, 255, 255, 0)); out.putalpha(mask)
+            out.save(os.path.join(folder, ('wedge-arc-%d.png' if arc else 'wedge-%d.png') % n))
+
+
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == 'show':
@@ -542,4 +611,5 @@ if __name__ == '__main__':
     head = ('/* Data Hub stat panels (from ctrl27-ultrawide, Nathan\'s own): written by tools_pizza_uss.py, which works out the\n'
             '   pizza geometry. Edit that script and run it again rather than editing this file. */\n')
     open(p, 'w', newline='\n').write(head + block())
+    wedges('skin/outlier/assets')
     print('written', p)

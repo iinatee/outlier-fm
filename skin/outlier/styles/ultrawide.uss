@@ -64,8 +64,8 @@
 #SpeakToMeetingAnswerActionButton #GenericDropdown,
 #SpeakToResponseActionButton #GenericDropdown,
 #AdditionalActionsFocusser .buttons-button-secondary-default,
-.speakto-button-interaction-additional-choices-dropdown,
-.speakto-to-dropdown .si-dropdown__selection-field,
+.speakto-button-interaction-additional-choices-dropdown.speakto-button-interaction-additional-choices-dropdown.speakto-button-interaction-additional-choices-dropdown,
+.speakto-to-dropdown .si-dropdown__selection-field.si-dropdown__selection-field.si-dropdown__selection-field,
 #SpeakToActionButton #action-button {
   background-color: rgba(255, 255, 255, 0.06);
   border-width: 1px;
@@ -103,21 +103,21 @@
 /* Spider chart labels (SpiderChartColourGradedLabel_14px_Short): FM's 55px cap on a stat's name, moved here from the
    template (layout patch) so the player profile's Performance Data chart can show its abbreviations in full. Everywhere
    else, the Data Hub's radars included, the cap stands: their labels are placed for it. */
-.spider-chart-label-name.spider-chart-comparison-label--truncate {
+.spider-chart-label-name.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate {
   max-width: 55px;
 }
 
 /* the Data Hub's Key Findings radars (General Performance, Team Attacking) have room for longer names, and its square
    radars for their short ones */
-.olr-large-chart .spider-chart-label-name.spider-chart-comparison-label--truncate {
+.olr-large-chart .spider-chart-label-name.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate {
   max-width: 80px;
 }
 
-.olr-hero-chart .spider-chart-label-name.spider-chart-comparison-label--truncate {
+.olr-hero-chart .spider-chart-label-name.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate {
   max-width: 130px;
 }
 
-.olr-perf-chart .spider-chart-label-name.spider-chart-comparison-label--truncate {
+.olr-perf-chart .spider-chart-label-name.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate.spider-chart-comparison-label--truncate {
   max-width: none;
   overflow: visible;
   text-overflow: clip;
@@ -186,7 +186,7 @@
 
 /* Squad Planner, Full Squad View: wider position cards, so players' names aren't cut short (FM caps a card at about 200px;
    the pitch has room for more between its columns). */
-.olr-fullsquad-pitch .playerindicator_container {
+.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container {
   max-width: 330px;
   width: 330px;
 }
@@ -244,15 +244,15 @@
   --data-average-rating-surface-9-10: #0f4d28;
 }
 
-.data_display-graphs-bar_chart-bar.form_bar_range_70_to_80 {
+.data_display-graphs-bar_chart-bar.form_bar_range_70_to_80.form_bar_range_70_to_80.form_bar_range_70_to_80 {
   background-color: #6cc48a;
 }
 
-.data_display-graphs-bar_chart-bar.form_bar_range_80_to_90 {
+.data_display-graphs-bar_chart-bar.form_bar_range_80_to_90.form_bar_range_80_to_90.form_bar_range_80_to_90 {
   background-color: #3ea866;
 }
 
-.data_display-graphs-bar_chart-bar.form_bar_range_90_to_100 {
+.data_display-graphs-bar_chart-bar.form_bar_range_90_to_100.form_bar_range_90_to_100.form_bar_range_90_to_100 {
   background-color: #23874b;
 }
 

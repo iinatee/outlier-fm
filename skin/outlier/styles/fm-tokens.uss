@@ -187,6 +187,34 @@
     --pitch-tile-default-background: #1D4A3E;
     --visualiser-pitch-thematic-background: #1D4A3E;
 
+    /* ---- Position colours (tactics pitch, picked-position pills, role chips): FM's saturated teal, green, blue, purple
+       and pink become slate shades with only a hint of hue, so the screen stays grey/slate (Nathan, 13 Dec). */
+    --olr-pos-gk: #3B4350;
+    --olr-pos-def: #2E4757;
+    --olr-pos-dm: #304C55;
+    --olr-pos-mid: #33475E;
+    --olr-pos-am: #403F5E;
+    --olr-pos-st: #4C3D55;
+    --colours-tactics-goalkeeper-foreground: var(--olr-pos-gk);
+    --colours-tactics-defender-foreground: var(--olr-pos-def);
+    --colours-tactics-defensive-midfield-foreground: var(--olr-pos-dm);
+    --colours-tactics-midfield-foreground: var(--olr-pos-mid);
+    --colours-tactics-attacking-midfield-foreground: var(--olr-pos-am);
+    --colours-tactics-striker-foreground: var(--olr-pos-st);
+    --colours-tactics-goalkeeper-background: #4A5463;
+    --colours-tactics-defender-background: #3B576A;
+    --colours-tactics-defensive-midfield-background: #3D5C66;
+    --colours-tactics-midfield-background: #415772;
+    --colours-tactics-attacking-midfield-background: #504E72;
+    --colours-tactics-striker-background: #5E4C68;
+    --data-player-position-goalkeeper-background: var(--olr-pos-gk);
+    --data-player-position-defender-background: var(--olr-pos-def);
+    --data-player-position-defensive-midfield-background: var(--olr-pos-dm);
+    --data-player-position-midfield-background: var(--olr-pos-mid);
+    --data-player-position-attacking-midfield-background: var(--olr-pos-am);
+    --data-player-position-striker-background: var(--olr-pos-st);
+    --data-player-position-striker-background-2: var(--olr-pos-st);
+
     /* ---- Focus outline for keyboard and controller (FM: pink) */
     --accessibility-focus: var(--olr-accent);
     --communication-accessibility-focus: var(--olr-accent);

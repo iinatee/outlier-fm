@@ -3,11 +3,11 @@
    Only rules that style FM's own elements are here; CTRL 27's templates and things the old add-on fixed in CTRL are not. */
 
 /* Squad Planner, Position view: FM fixes the pitch column at 400px and the pitch at 344px tall. */
-.recruitment-squad-planner-pitch-column {
+.recruitment-squad-planner-pitch-column.recruitment-squad-planner-pitch-column.recruitment-squad-planner-pitch-column {
     width: 580px;
 }
 
-.recruitment-squad-planner-pitch-content {
+.recruitment-squad-planner-pitch-content.recruitment-squad-planner-pitch-content.recruitment-squad-planner-pitch-content {
     max-height: 500px;
 }
 
@@ -28,17 +28,17 @@
 
 /* Messages: the open message is marked by a bar in the chrome colour, and it and the one under the mouse are easy to
    tell apart. */
-.tool-messages-list .message-last-selected {
+.tool-messages-list .message-last-selected.message-last-selected.message-last-selected {
     background-color: var(--olr-raised-2);
     border-left-width: 3px;
     border-left-color: var(--olr-accent);
 }
 
-.portal-messages-item-default-style-unread-property-1-message-property-2-default:hover {
+.portal-messages-item-default-style-unread-property-1-message-property-2-default.portal-messages-item-default-style-unread-property-1-message-property-2-default.portal-messages-item-default-style-unread-property-1-message-property-2-default:hover {
     background-color: var(--olr-raised);
 }
 
-.tool-messages-list .message-last-selected:hover {
+.tool-messages-list .message-last-selected.message-last-selected.message-last-selected:hover {
     background-color: var(--olr-hover);
 }
 
@@ -84,7 +84,7 @@
 }
 
 /* Conversations: a wider reply panel in full-screen meetings (FM: 475px), so answers read in fewer lines. */
-.fullscreen-meeting-with-larger-speakto .speakto-size {
+.fullscreen-meeting-with-larger-speakto .speakto-size.speakto-size.speakto-size {
     width: 640px;
 }
 
@@ -98,7 +98,7 @@
     min-width: 140px;
 }
 
-.meeting-tiles-base {
+.meeting-tiles-base.meeting-tiles-base.meeting-tiles-base {
     width: 220px;
 }
 
@@ -107,28 +107,28 @@
 }
 
 /* Fixture schedule: the match card no longer cuts club names short. */
-.fixture-card-team-name {
+.fixture-card-team-name.fixture-card-team-name.fixture-card-team-name {
     max-width: 40%;
 }
 
 /* Finances overview: the four graphs a little shorter, so the income and expenditure breakdowns show every row. */
-.silinechart.fm-finance-graph-overal {
+.silinechart.fm-finance-graph-overal.fm-finance-graph-overal.fm-finance-graph-overal {
     height: 84px;
     min-height: 84px;
 }
 
-.silinechart.fm-finance-graph-projections {
+.silinechart.fm-finance-graph-projections.fm-finance-graph-projections.fm-finance-graph-projections {
     height: 60px;
     min-height: 60px;
 }
 
-.silinechart.fm-finance-graph-income,
-.silinechart.fm-finance-graph-expenditures {
+.silinechart.fm-finance-graph-income.fm-finance-graph-income.fm-finance-graph-income,
+.silinechart.fm-finance-graph-expenditures.fm-finance-graph-expenditures.fm-finance-graph-expenditures {
     height: 88px;
     min-height: 88px;
 }
 
-.finance-tables {
+.finance-tables.finance-tables.finance-tables {
     max-height: 320px;
 }
 
@@ -219,25 +219,25 @@
 
 /* Position pickers on the pitch (player search filters, Squad Planner ability, depth and role views): picked positions
    stand out from the rest. */
-.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true,
-.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true,
-.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true {
+.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true,
+.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true,
+.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true {
     background-color: var(--olr-action-hover);
     border-width: 1px;
     border-color: var(--olr-accent);
 }
 
-.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true .global-text-secondary,
-.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true .global-text-secondary,
-.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true .global-text-secondary {
+.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true .global-text-secondary.global-text-secondary.global-text-secondary,
+.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true .global-text-secondary.global-text-secondary.global-text-secondary,
+.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true .global-text-secondary.global-text-secondary.global-text-secondary {
     color: var(--olr-text);
 }
 
 /* Squad Planner position issues: FM draws an image open at the bottom, larger than the position and offset. A full
    outline exactly around the position instead, in FM's colours for each state. */
-.squad-planner-data-point-mixed,
-.squad-planner-data-point-negative,
-.squad-planner-data-point-positive {
+.squad-planner-data-point-mixed.squad-planner-data-point-mixed.squad-planner-data-point-mixed,
+.squad-planner-data-point-negative.squad-planner-data-point-negative.squad-planner-data-point-negative,
+.squad-planner-data-point-positive.squad-planner-data-point-positive.squad-planner-data-point-positive {
     background-image: none;
     position: absolute;
     left: 0;
@@ -248,15 +248,15 @@
     border-radius: 3px;
 }
 
-.squad-planner-data-point-mixed {
+.squad-planner-data-point-mixed.squad-planner-data-point-mixed.squad-planner-data-point-mixed {
     border-color: rgb(247, 186, 8);
 }
 
-.squad-planner-data-point-negative {
+.squad-planner-data-point-negative.squad-planner-data-point-negative.squad-planner-data-point-negative {
     border-color: rgb(241, 44, 44);
 }
 
-.squad-planner-data-point-positive {
+.squad-planner-data-point-positive.squad-planner-data-point-positive.squad-planner-data-point-positive {
     border-color: rgb(101, 228, 57);
 }
 
@@ -272,64 +272,83 @@
 .olr-attr-16 { color: var(--olr-attr-16); }
 .olr-attr-20 { color: var(--olr-attr-20); }
 
-.coaching-rating-none, .coaching-rating-unsuited, .coaching-rating-reasonable, .coaching-rating-competent,
-.coaching-rating-average, .coaching-rating-good, .coaching-rating-very-good, .coaching-rating-outstanding,
-.coaching-rating-elite {
+.coaching-rating-none.coaching-rating-none.coaching-rating-none, .coaching-rating-unsuited.coaching-rating-unsuited.coaching-rating-unsuited, .coaching-rating-reasonable.coaching-rating-reasonable.coaching-rating-reasonable, .coaching-rating-competent.coaching-rating-competent.coaching-rating-competent,
+.coaching-rating-average.coaching-rating-average.coaching-rating-average, .coaching-rating-good.coaching-rating-good.coaching-rating-good, .coaching-rating-very-good.coaching-rating-very-good.coaching-rating-very-good, .coaching-rating-outstanding.coaching-rating-outstanding.coaching-rating-outstanding,
+.coaching-rating-elite.coaching-rating-elite.coaching-rating-elite {
     background-color: rgba(0, 0, 0, 0);
     border-color: rgba(0, 0, 0, 0);
 }
 
 /* The player attribute number's frame (AttributeBadge): no outline or fill. */
-.data_display-string-thematic-accent.min-width-28px {
+.data_display-string-thematic-accent.min-width-28px.min-width-28px.min-width-28px {
     border-width: 0;
     background-color: rgba(0, 0, 0, 0);
 }
 
 /* Tactics colours that mean something outside the Tactics screen keep FM's colour (fm-tokens.uss moves the tactics
    teal to slate): tactical training sessions, and "good depth" in squad depth. The collapsible pitch stays grass. */
-.training-session-category-background-tactical-understanding {
+.training-session-category-background-tactical-understanding.training-session-category-background-tactical-understanding.training-session-category-background-tactical-understanding {
     background-color: rgb(24, 139, 120);
 }
 
-.calendar-training-gradient-tactical-understanding {
+.calendar-training-gradient-tactical-understanding.calendar-training-gradient-tactical-understanding.calendar-training-gradient-tactical-understanding {
     --calendar-training-border-colour: rgb(24, 139, 120);
 }
 
-.squad-depth-fmc-good-depth-colour {
+.squad-depth-fmc-good-depth-colour.squad-depth-fmc-good-depth-colour.squad-depth-fmc-good-depth-colour {
     background-color: rgb(18, 102, 88);
 }
 
-.tactics-collapsable-pitch-grass-colour {
+.tactics-collapsable-pitch-grass-colour.tactics-collapsable-pitch-grass-colour.tactics-collapsable-pitch-grass-colour {
     background-color: #1D4A3E;
 }
 
 /* Attribute rows marked Key and Preferable (profile, training, hover card): FM fills them strongly in teal and blue, which
    fought with the coloured numbers. Same colours and left bar, a lighter fill. */
-.attributes-row-number-key,
-.attributes-row-number-key-no-border {
+.attributes-row-number-key.attributes-row-number-key.attributes-row-number-key,
+.attributes-row-number-key-no-border.attributes-row-number-key-no-border.attributes-row-number-key-no-border {
     background-color: rgba(14, 139, 75, 0.12);
 }
 
-.attributes-row-number-preference,
-.attributes-row-number-preference-no-border {
+.attributes-row-number-preference.attributes-row-number-preference.attributes-row-number-preference,
+.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border {
     background-color: rgba(24, 116, 236, 0.09);
 }
 
 /* Tactics screen: the header bar (Tactic, Style, Mentality ... Team Shape / Team Instructions) and the pitch panel use
    FM's teal directly rather than through the variables fm-tokens.uss repoints (seen in game 12 Dec), so they are set here:
    the header is a gradient element whose colours are its --start-colour / --end-colour. */
-.frame-tactics-nav-menu {
+.frame-tactics-nav-menu.frame-tactics-nav-menu.frame-tactics-nav-menu {
     --start-colour: var(--olr-raised-2);
     --end-colour: var(--olr-raised-2);
     background-color: var(--olr-raised-2);
     border-color: var(--olr-border);
 }
 
-.tactics-pitch-block {
+.tactics-pitch-block.tactics-pitch-block.tactics-pitch-block {
     background-color: var(--olr-raised);
 }
 
-.layout-block-tactics {
+.layout-block-tactics.layout-block-tactics.layout-block-tactics {
     background-color: var(--olr-raised);
     border-color: var(--olr-border);
+}
+
+/* Tactics pitch panel: FM gives it a fixed teal and a teal border in its own rule (not a variable). */
+.tactics-collapsable-pitch-container.tactics-collapsable-pitch-container.tactics-collapsable-pitch-container,
+.tactics-collapsable-pitch-container-with-darker-header.tactics-collapsable-pitch-container-with-darker-header.tactics-collapsable-pitch-container-with-darker-header {
+    background-color: var(--olr-raised);
+    border-color: var(--olr-border);
+}
+
+.tactics-collapsable-pitch-container-with-darker-header-borderless.tactics-collapsable-pitch-container-with-darker-header-borderless.tactics-collapsable-pitch-container-with-darker-header-borderless {
+    background-color: var(--olr-raised);
+}
+
+.buttons-button-primary-tactics.buttons-button-primary-tactics.buttons-button-primary-tactics {
+    background-color: var(--olr-action);
+}
+
+.tactics-row-highlight-highlighted.tactics-row-highlight-highlighted.tactics-row-highlight-highlighted {
+    background-color: rgba(157, 185, 218, 0.14);
 }
