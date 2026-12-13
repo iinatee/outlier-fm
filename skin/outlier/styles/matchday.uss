@@ -94,7 +94,8 @@
   /* flex-grow is FM's inline 1 (see above) */
   flex-basis: 0;
   flex-shrink: 1;
-  padding-left: 8px;
+  /* the league positions beside Form sat on the divider (17:10) */
+  padding-left: 18px;
   padding-right: 8px;
 }
 
@@ -119,18 +120,16 @@
   padding-right: 10px;
 }
 
-/* Momentum and xG story pages: the 700 px frame stretched each chart into a tall narrow strip (13 Dec 16:45). The charts
-   keep a landscape shape (momentum centred on its page; the live table page also has a #ContentBlock, so xG is left as is). */
+/* Momentum and xG story pages: the 700 px frame stretched each chart into a tall narrow strip (13 Dec 16:45); at 300 px
+   the chart left ~60% of the card empty (17:10). 480 px: near square, the card mostly filled. */
 .olr-stats-drop #Graph.flex-grow-class {
   flex-grow: 0;
-  height: 300px;
+  height: 480px;
+  margin-top: 12px;
 }
 .olr-stats-drop #ContentBlock > .flex-grow-class {
   flex-grow: 0;
-  height: 300px;
-}
-.olr-stats-drop #dataavailable.flex-grow-class {
-  justify-content: center;
+  height: 480px;
 }
 
 /* Shot and pass maps on the match's own screens: the line naming the match ("FC Groningen v Roda JC Kerkrade -
@@ -187,7 +186,8 @@
   border-width: 1px;
   border-color: var(--olr-border);
   border-radius: 4px;
-  padding: 3px 8px 4px 8px;
+  /* 12px sides: at 8 the figures had only a few px inside the outline in the 4-wide in-match tile (17:10) */
+  padding: 3px 12px 4px 12px;
   margin-bottom: 4px;
 }
 

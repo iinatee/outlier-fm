@@ -16,7 +16,7 @@ Every value shown is FM's own, bound by FM: the patches only place FM's tiles (w
 """
 import copy
 
-from engine import patch, Tree, TILE_LAYOUTS, GLOBAL, GAMEWORLD
+from engine import patch, Tree, TILE_LAYOUTS, GLOBAL, GAMEWORLD, TABLE_VIEWS
 
 MATCH = 'ui-visualtreeassets_assets_matchvisualtreeassetpreload.bundle'   # in-match screens, team talk, team news
 
@@ -223,7 +223,9 @@ L, R = 'm_left', 'm_right'
 # Spare column: at 3440 the grid holds 37 columns, one more than core 20 + slices 8 + 8. FM packed the top row (with the
 # growing formation tiles) from the left and the bottom row from the right, so the rows' edges sat ~40 px apart (seen 13 Dec
 # 16:45). One growable tile in every row (formation tiles max 13, live table max 9) takes the spare column, so each row
-# fills the grid edge to edge.
+# fills the grid edge to edge. (17:10: the formation row did; the live table alone did not grow into the bottom row's
+# spare column, which sits beyond the full slices. The outer shot maps (max 5), the match viewer (13) and the xG story
+# (5) may now grow too.)
 # (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
 IN_MATCH = [
     ('HomeTeamFormationAdaptive', 0, 0, 4, 6, (4, 6), 13, None),
@@ -231,18 +233,18 @@ IN_MATCH = [
     ('Dugout', 12, 0, 4, 3, (4, 2), 4, None), ('MatchMomentum', 12, 3, 4, 3, (4, 2), 4, None),
     ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 13, None),
     # the live table 8 wide: at 4 FM cut every club name ("Roda JC Ke...", seen 13 Dec 15:45; Nathan: no cut-off names)
-    ('LiveLeagueTable', 0, 6, 8, 6, (4, 2), 9, None), ('MatchViewer', 8, 6, 12, 6, (12, 4), 12, None),
-    ('HomeTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 4, L), ('HomeTeamPassMap', 4, 6, 4, 6, (4, 6), 4, L),
-    ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 4, R),
+    ('LiveLeagueTable', 0, 6, 8, 6, (4, 2), 9, None), ('MatchViewer', 8, 6, 12, 6, (12, 4), 13, None),
+    ('HomeTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 5, L), ('HomeTeamPassMap', 4, 6, 4, 6, (4, 6), 4, L),
+    ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 5, R),
 ]
 REPORT = [
     ('MatchResult', 0, 0, 20, 2, (20, 2), 36, None),
     ('HomeTeamFormationAdaptive', 0, 2, 4, 7, (4, 6), 13, None), ('MatchViewer', 4, 2, 12, 7, (12, 4), 12, None),
     ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 13, None),
     ('LiveTable', 0, 9, 8, 6, (4, 6), 9, None), ('MatchMomentum', 8, 9, 4, 6, (4, 6), 4, None),
-    ('MatchEvents', 12, 9, 4, 6, (4, 6), 4, None), ('xGStory', 16, 9, 4, 6, (4, 6), 4, None),
-    ('HomeTeamShotMapTileDescription', 0, 9, 4, 6, (4, 6), 4, L), ('HomeTeamPassMap', 4, 9, 4, 6, (4, 6), 4, L),
-    ('AwayTeamPassMap', 0, 9, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 9, 4, 6, (4, 6), 4, R),
+    ('MatchEvents', 12, 9, 4, 6, (4, 6), 4, None), ('xGStory', 16, 9, 4, 6, (4, 6), 5, None),
+    ('HomeTeamShotMapTileDescription', 0, 9, 4, 6, (4, 6), 5, L), ('HomeTeamPassMap', 4, 9, 4, 6, (4, 6), 4, L),
+    ('AwayTeamPassMap', 0, 9, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 9, 4, 6, (4, 6), 5, R),
 ]
 # A past match (from fixtures or results) has no live table: match stats and action zones take its 8 columns.
 PAST = [t for t in REPORT if t[0] != 'LiveTable'] + [
@@ -467,3 +469,28 @@ def live_table_columns(ctx):
             kids.insert(at + i, {'rid': new})
         t.save(); done.append(f'{name} +{len(cols)}')
     return ', '.join(done) if done else None
+
+
+# ---------------------------------------------------------------- formation tiles: the Key Statistics table
+
+KEY_STATS_TABLE = 'PlayerAdaptiveFormationStatsKeyStatisticsTable'
+KEY_STATS_WIDTHS = {'player-shortname': (160.0, 140.0), 'pass%': (88.0, 80.0),
+                    'sprints': (46.0, 30.0), 'keyPasses': (46.0, 30.0), 'OPKP': (46.0, 30.0),
+                    'goals': (46.0, 30.0), 'assists': (46.0, 30.0)}
+
+
+@patch(TABLE_VIEWS, 'Match day > Formation tiles: Key Statistics names and pass figures whole')
+def key_stats_widths(ctx):
+    """The table beside each formation pitch (in match, half and full time) cut names ("E. van der La...") and the pass
+    figure ("1/2 (5...") while the one-digit columns (sprints, key passes, OP-KP, goals, assists) sat 60 px wide (seen 13 Dec
+    17:10; Nathan: no cut-off names where there is room). Names 160, passes 88, the one-digit columns 46: the same total."""
+    o = ctx.objs.get(KEY_STATS_TABLE)
+    if not o: print(f'SKIP: {KEY_STATS_TABLE} not found'); return None
+    tt = o.read_typetree(); n = 0
+    for c in tt['m_tableView']['m_tableConfig']:
+        w = KEY_STATS_WIDTHS.get(c['m_columnID'])
+        if w:
+            c['m_columnMetadata']['m_widthOverride'], c['m_columnMetadata']['m_minWidthOverride'] = w; n += 1
+    if n != len(KEY_STATS_WIDTHS): print('SKIP: Key Statistics columns not as expected', n); return None
+    o.save_typetree(tt)
+    return 'names 160, pass 88, one-digit columns 46'
