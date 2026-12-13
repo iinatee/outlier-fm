@@ -45,6 +45,7 @@ internal static class TableHeads
 
     private sealed class T { public StreamedTable Table; public int Sig; public bool Logged; }
     private static readonly Dictionary<IntPtr, T> Tables = new();
+    private static readonly Dictionary<IntPtr, float> BaseSize = new();
     private static float _next;
     private static int _notes;
 
@@ -139,14 +140,28 @@ internal static class TableHeads
             var label = Label(col);
             if (label == null) continue;
             string raw = Fm.Text(label.text ?? "");
+            bool tight = false;
             if (Titles.TryGetValue(raw, out var choices))
             {
                 float w = 0;
                 try { w = (col.Header?.Root ?? (VisualElement)col.HeaderPane)?.layout.width ?? 0; } catch { }
                 if (float.IsNaN(w) || w <= 0) w = label.layout.width;
-                string nice = Pick(choices, w - 8f, label.resolvedStyle.fontSize);
+                float fs = BaseSize.TryGetValue(label.Pointer, out var b0) ? b0 : label.resolvedStyle.fontSize;
+                if (BaseSize.Count > 500) BaseSize.Clear();
+                BaseSize[label.Pointer] = fs;
+                string nice = Pick(choices, w - 8f, fs);
                 if (raw != nice) label.text = nice;
                 raw = nice;
+                // In game "Key Pass" drew as "Key Pa…" at 46 px (19:18): when the chosen form is still too
+                // wide by a safer estimate (0.62 em a character), shrink this title only, to no less
+                // than 85 %, and give it the whole header width (no alignment padding).
+                float need = nice.Length * fs * 0.62f, avail = Mathf.Max(1f, w - 6f);
+                if (need > avail)
+                {
+                    tight = true;
+                    float size = Mathf.Max(fs * 0.85f, fs * avail / need);
+                    if (Mathf.Abs(label.resolvedStyle.fontSize - size) > 0.2f) label.style.fontSize = size;
+                }
             }
 
             // Where the column's content sits in its cells, from up to five rows.
@@ -191,6 +206,7 @@ internal static class TableHeads
                 if (shift > 0) padL = 2 * shift; else padR = -2 * shift;
             }
             padL = Mathf.Round(padL); padR = Mathf.Round(padR);
+            if (tight) padL = padR = 0;
             if (Mathf.Abs(label.resolvedStyle.paddingLeft - padL) > 0.5f) label.style.paddingLeft = padL;
             if (Mathf.Abs(label.resolvedStyle.paddingRight - padR) > 0.5f) label.style.paddingRight = padR;
             log?.Append($" | {col.ColumnID} '{raw}' {a.ToString().Replace("Middle", "")} gaps {lg:0}/{rg:0} pad {padL:0}/{padR:0} head {hb.width:0} cell-text {Fm.Text((probe as TextElement)?.text ?? "")}");
