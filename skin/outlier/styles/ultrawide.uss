@@ -229,7 +229,7 @@
   align-items: stretch;
 }
 
-.olr-sp-indicator-list > * {
+.olr-sp-item {
   align-self: stretch;
 }
 

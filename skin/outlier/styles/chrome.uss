@@ -269,6 +269,8 @@
    its own 4px gap. */
 .bookmarks-button-container.bookmarks-button-container.bookmarks-button-container {
     margin-right: 0;
+    flex-shrink: 1;
+    min-width: 0;
 }
 
 .bookmarks-button #IndicatorVisible {
@@ -290,18 +292,26 @@
 }
 
 /* Bookmarks look like the section tabs beside them (same text size and spacing), one step quieter. */
+/* On screens with many section tabs (Training, Squad) the bookmarks don't all fit: every bookmark may shrink, its label
+   ending in "...", instead of the last ones being cut off at the bar's edge. */
 .bookmarks-button.bookmarks-button.bookmarks-button,
 .bookmarks-button.bookmarks-button.bookmarks-button:hover {
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 24px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
     padding-top: 0;
     padding-bottom: 0;
-    padding-left: var(--padding-padding-6);
-    padding-right: var(--padding-padding-6);
+    padding-left: 5px;     /* 1px under the tabs' 6px: on the busiest screens (Squad) the last bookmark was cut by 22px */
+    padding-right: 5px;
 }
 
 .bookmarks-button .bookmark-label.bookmark-label.bookmark-label {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     margin-left: 0;
     padding-top: 0;
     font-size: var(--body-md-size);

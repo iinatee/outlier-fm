@@ -703,7 +703,10 @@ def _drop(t, rids):
 # morale, happiness, fitness, sharpness) over the attribute radar | tactical effectiveness, traits and bans.
 PROFILE_STATE = [('Morale', 'olr-pf-morale'), ('Overall Happiness', 'olr-pf-happiness'),
                  ('Fitness', 'olr-pf-fitness'), ('Sharpness', 'olr-pf-sharpness')]
-TE_TEMPLATE = ('TacticalEffectivenessTile_4x4', 'a058093a5fd01644e932b96a21b1857b')
+# FM's scouting-report block: its own "Tactical Effectiveness" title, the tactic dropdown and the player's best positions
+# (In / Out of Possession role, effectiveness bar), which is what Nathan's old profile showed. The team 4x4 tile used first
+# (13 Dec) showed the team's tactic breakdown and overflowed the column.
+TE_TEMPLATE = ('ScoutedTacticalEffectiveness', '476255563abca4e4abcaa1c3ea9e4c4d')
 
 
 @patch(GAMEWORLD, 'Player profile: main panel laid out like Nathan\'s old profile')
@@ -781,9 +784,8 @@ def profile_body(ctx):
     t.refs[radar[0]]['data']['m_Parent'] = {'rid': col}; t.refs[radar[0]]['data']['m_Classes'] = ['flex-grow-class', 'olr-pf-radar']
     t.refs[col]['data']['m_Children'].append({'rid': radar[0]})
 
-    # the side column: Tactical Effectiveness (FM's own 4x4 tile), traits, bans
+    # the side column: Tactical Effectiveness (FM's scouted block, with its own title), traits, bans
     side, _ = t.add_ve(box, ['olr-pf-side'], 'OlrProfileSide', 1740001001)
-    _static_label(t, gb, dash[0], side, 1740001003, 'Tactical Effectiveness', 'olr-pf-title')
     te = t.clone(t, bans[0], side, 1740001005, classes=['olr-pf-te'])
     t.refs[te]['data']['m_TemplateAlias'] = TE_TEMPLATE[0]; t.sd(t.refs[te])['data']['name'] = 'OlrTacticalEffectiveness'
     # The instance's properties record names its template too (templateId). Left as the bans block's id, the game drew Bans
@@ -950,6 +952,102 @@ def attribute_colours(ctx):
                 r['data']['BindFunction'] = fn; n += 1
         if n: o.save_typetree(tt); done.append(f'{name} {n}')
     return ', '.join(done) or None
+
+
+# ---------------------------------------------------------------- form cards (Outlier's own, CTRL-like data display)
+FORM_ITEM_LARGE = '6b52fcf9f1296374da163f5158070969'      # PlayerFormBarChartItemLarge (GLOBAL)
+FORM_CARD_TILES = ('PlayerFormTile_4x2', 'PlayerFormTile_4x4', 'PlayerFormTile_8x4')
+FORM_CARD_WIDTH = 86.0
+TEAM_ICON = ('TeamIcon20px', '768046c88dcfde74f85a0b2c23df54d0')
+RATING_CELL = ('SmallPlayerRatingCell', 'ea1fd3f918a96a048b7b079b5550bdaa')
+
+
+def _use(t, alias, guid):
+    if not any(u['alias'] == alias for u in t.tt['m_Usings']):
+        t.tt['m_Usings'].append({'alias': alias, 'path': guid, 'asset': {'m_FileID': 0, 'm_PathID': 0}})
+        t.tt['m_Usings'].sort(key=lambda u: u['alias'])
+
+
+@patch(GLOBAL, 'Form cards: a match card in FM\'s large form item')
+def form_card(ctx):
+    """Each of the last five matches as a card (Nathan asked for data shown like CTRL's hover card form tiles, as
+    Outlier's own): the match date, both teams' crests either side of the score, and the player's rating chip coloured
+    by FM's rating scale. The card is added to FM's large form item (PlayerFormBarChartItemLarge) beside its bar and only
+    shows inside the form tiles that the GAMEWORLD patch points at this item (class olr-fc-list, cards.uss). Everywhere
+    else (Form block, loan reports) the item keeps its bar. The parts are FM's own: date, score and rating come from the
+    form tooltip, the crests are FM's TeamIcon20px for the fixture's home and away teams."""
+    from engine import Tree
+    t = ctx.tree('PlayerFormBarChartItemLarge'); gw = ctx.other(GAMEWORLD)
+    if not t or 'TeamIcon20px' not in ctx.objs or 'PlayerFormTooltip' not in gw or t.with_class('olr-fc'):
+        print('SKIP: form card parts not found'); return None
+    tip = Tree(gw['PlayerFormTooltip']); icon = Tree(ctx.objs['TeamIcon20px'])
+    def one(tree, n):
+        r = tree.named(n); return r[0] if len(r) == 1 else None
+    date, score, basic = one(tip, 'Date'), one(tip, 'ResultText'), True
+    root = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName', '').endswith('BindingExpect')]
+    tips = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') == 'PlayerFormTooltip']
+    if None in (date, score, basic) or len(root) != 1 or len(tips) != 1 or len(t.children(root[0])) != 2:
+        print('SKIP: form item is not the layout this was written for'); return None
+    root = root[0]
+    for k in t.children(root): t.add_class(k, 'olr-fc-bar')
+    card, _ = t.add_ve(root, ['olr-fc'], 'OlrFormCard', 1750000001)
+    t.refs[root]['data']['m_Children'].insert(0, {'rid': card})
+    def add(rid): t.refs[card]['data']['m_Children'].append({'rid': rid}); return rid
+    add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date']))
+    teams, _ = t.add_ve(card, ['olr-fc-teams'], '', 1750000021); add(teams)
+    def crest(side, uid):
+        rm = _remapper(t, icon, teams, uid, {'team': f'playerform.fixture.{side}'}, 'olr-fc-crest', '')
+        inst = t.clone(t, tips[0], rm, uid + 4, classes=[])
+        t.refs[inst]['data']['m_TemplateAlias'] = TEAM_ICON[0]
+        d = t.sd(t.refs[inst])['data']; d['templateId'] = TEAM_ICON[0]; d['name'] = ''
+        t.refs[rm]['data']['m_Children'].append({'rid': inst})
+    crest('hometeam', 1750000031)
+    sc = t.clone(tip, score, teams, 1750000041, classes=['olr-fc-score']); t.refs[teams]['data']['m_Children'].append({'rid': sc})
+    crest('awayteam', 1750000051)
+    # the rating chip: FM's SmallPlayerRatingCell under a remapper (the tooltip's own ComponentElement carries component
+    # records that a plain copy doesn't bring along)
+    rm = _remapper(t, icon, card, 1750000061, {'binding': 'playerform.MatchRating'}, 'olr-fc-rating', '')
+    t.refs[card]['data']['m_Children'] = [k for k in t.refs[card]['data']['m_Children'] if k['rid'] != rm]
+    add(rm)
+    chip = t.clone(t, tips[0], rm, 1750000065, classes=[])
+    t.refs[chip]['data']['m_TemplateAlias'] = RATING_CELL[0]
+    d = t.sd(t.refs[chip])['data']; d['templateId'] = RATING_CELL[0]; d['name'] = ''
+    t.refs[rm]['data']['m_Children'].append({'rid': chip})
+    add(t.clone(t, tips[0], card, 1750000081, classes=[]))            # the match tooltip, on the card as on the bar
+    _use(t, TEAM_ICON[0], TEAM_ICON[1]); _use(t, RATING_CELL[0], RATING_CELL[1])
+    t.save()
+    return 'card added (date, crests and score, rating, tooltip)'
+
+
+@patch(GAMEWORLD, 'Form cards: form tiles list match cards')
+def form_tiles_cards(ctx):
+    """The 4x2, 4x4 and 8x4 Form tiles (player hover card, profile Overview and elsewhere) list FM's large form item,
+    which carries the Outlier match card, instead of the small bar item; each card gets a fixed slot. The 2x2 tile is too
+    small for cards and keeps its bars, and so do the Last 5 Matches table cells (the small item is left alone)."""
+    done = []
+    for n in FORM_CARD_TILES:
+        t = ctx.tree(n)
+        if not t: print('SKIP: no', n); continue
+        lists = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName', '').endswith('StreamedObjectList')
+                 and (t.sd(r) or {}).get('data', {}).get('RowParamName') == 'playerform']
+        if len(lists) != 1: print('SKIP: form list not found once in', n); continue
+        d = t.sd(t.refs[lists[0]])['data']
+        if not isinstance(d.get('RowTemplate'), dict) or 'm_AssetGUID' not in d['RowTemplate']:
+            print('SKIP: form list row template not as expected in', n); continue
+        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH
+        t.add_class(lists[0], 'olr-fc-list'); t.save(); done.append(n.split('_')[-1])
+    return 'cards in ' + ', '.join(done) if done else None
+
+
+@patch(GAMEWORLD, 'Hover card: tagged for the one-surface look')
+def hover_card_tag(ctx):
+    """The player hover card's Tooltip gets class olr-tip so cards.uss can draw its tiles on one surface (no boxes inside
+    the card, section titles in the accent colour), as on Nathan's old hover card."""
+    t = ctx.tree('PlayerReportPreviewTooltipContent')
+    tips = [rid for rid, r in (t.refs.items() if t else []) if (r.get('data') or {}).get('m_FullTypeName', '').endswith('.Tooltip')]
+    if len(tips) != 1: print('SKIP: hover card tooltip not found once'); return None
+    if not t.add_class(tips[0], 'olr-tip'): return None
+    t.save(); return 'tooltip tagged'
 
 
 def main(argv):

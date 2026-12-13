@@ -1,0 +1,89 @@
+/* Outlier data cards. Patches form_card (GLOBAL) and form_tiles_cards (GAMEWORLD).
+
+   Form cards: each of the last five matches as a small card (date, both crests either side of the score, the player's
+   rating chip), shown in the Form tiles of the hover card and the profile. The card lives in FM's large form item next to
+   its bar; it is hidden everywhere except inside a list tagged olr-fc-list, where the bar is hidden instead. */
+.olr-fc {
+    display: none;
+}
+
+.olr-fc-list.olr-fc-list {
+    height: 92px;
+    min-height: 92px;
+    padding-bottom: 0;
+}
+
+.olr-fc-list .olr-fc-bar {
+    display: none;
+}
+
+.olr-fc-list .olr-fc {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    flex-grow: 1;
+    margin: 0 3px;
+    padding: 6px 4px 6px 4px;
+    background-color: var(--olr-raised);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+}
+
+.olr-fc-list .olr-fc:hover {
+    background-color: var(--olr-raised-2);
+    border-color: var(--olr-border-strong);
+}
+
+.olr-fc .olr-fc-date.olr-fc-date {
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+    color: var(--olr-soft);
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+}
+
+.olr-fc-teams {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin: 3px 0;
+}
+
+.olr-fc-crest #ClubIcon,
+.olr-fc-crest .align-items-center {
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.olr-fc .olr-fc-score.olr-fc-score {
+    margin: 0 4px;
+    padding: 0;
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--olr-text);
+    white-space: nowrap;
+}
+
+.olr-fc .olr-fc-rating {
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Player hover card on one surface (patch hover_card_tag): the tiles inside the card lose their own box and outline, so
+   the card reads as one panel with sections, as Nathan's old hover card did; section titles take the accent colour. */
+.olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background,
+.olr-tip .layout-tile-interaction-button.layout-tile-interaction-button:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-tip .surfaces-card-tile-border.surfaces-card-tile-border {
+    border-width: 0;
+}
+
+.olr-tip .tile-title-color.tile-title-color {
+    color: var(--olr-accent);
+}

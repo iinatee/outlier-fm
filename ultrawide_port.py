@@ -1152,6 +1152,9 @@ def full_squad_cards(objs):
             nums = refs[[c['rid'] for c in refs[d['m_Parent']['rid']]['data']['m_Children']][0]]['data']
             if nums is d or len(nums.get('m_Children', [])) != 3: continue     # the column of three numbers beside the list
             d['m_RuleIndex'] = -1; d['m_Classes'] = d['m_Classes'] + ['olr-sp-indicator-list']; nums['m_RuleIndex'] = -1; k += 1
+            # each row gets a class, so the stylesheet needn't use `.olr-sp-indicator-list > *` (a universal selector is
+            # matched against every element on every restyle; performance thread, 13 Dec)
+            if not sd['data'].get('ItemUssClassName'): sd['data']['ItemUssClassName'] = 'olr-sp-item'
     if k == 1: o.save_typetree(tt); print('squad planner cards: player list takes the card width')
     else: print('SKIP: squad planner card list', k)
 
