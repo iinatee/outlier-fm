@@ -264,7 +264,7 @@ internal static class Hover
     private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
-    private static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R)
+    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f)
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -294,7 +294,8 @@ internal static class Hover
             catch { }
         };
         var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(draw);
-        Keep.Add(draw); Keep.Add(d);
+        keep ??= Keep;
+        keep.Add(draw); keep.Add(d);
         canvas.generateVisualContent = d;
         canvas.MarkDirtyRepaint();
 
@@ -302,7 +303,7 @@ internal static class Hover
         {
             float mid = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad, cs = Mathf.Cos(mid), sn = Mathf.Sin(mid);
             float ax = c.x + (R + 8) * cs, ay = c.y + (R + 8) * sn;
-            var l = Lbl(canvas, slices[i].Label, 10f, Soft);
+            var l = Lbl(canvas, slices[i].Label, labelSize, Soft);
             l.style.position = Position.Absolute;
             l.style.width = 76;
             float h = 13;

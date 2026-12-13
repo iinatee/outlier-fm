@@ -28,6 +28,7 @@ internal static class Probe
         Hover.Tick(t);
         Census.Tick(t);
         ClubSite.Tick(t);
+        Compare.Tick(t);
         Fm.Pump();
     }
 
@@ -106,6 +107,51 @@ internal static class Fm
             try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
             try { Owned.Remove(h.Cb.Pointer); } catch { }
         }
+    }
+
+    // The value FM bound under a parameter name (e.g. "selectedleftplayer") for an element: walks up
+    // to the nearest binding roots and asks each for the named node. Null when none answers.
+    public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where)
+    {
+        where = null;
+        var span = Span(name);
+        for (var a = e; a != null; a = a.hierarchy.parent)
+        {
+            var keys = new List<Bindings.Key>();
+            try { var br = a.TryCast<BindingRoot>(); if (br != null) keys.Add(br.Key); } catch { }
+            try
+            {
+                var ce = a.TryCast<SI.UI.ComponentElement>();
+                var comps = ce?.m_components;
+                if (comps != null)
+                    for (int i = 0; i < comps.Count; i++)
+                    {
+                        var c = comps[i];
+                        if (c == null) continue;
+                        var rc = c.TryCast<BindingRootComponent>();
+                        if (rc != null) { keys.Add(rc.Key); continue; }
+                        var rm = c.TryCast<BindingRemapperComponent>();
+                        if (rm != null) keys.Add(rm.Key);
+                    }
+            }
+            catch { }
+            foreach (var k0 in keys)
+            {
+                try
+                {
+                    var k = k0;
+                    if (!k.IsValid()) continue;
+                    var nk = B.FindNodeWithName(ref k, ref span);
+                    if (!nk.IsValid()) continue;
+                    var v = B.Get(ref nk);
+                    if (v == null) continue;
+                    where = $"#{a.name} ({a.GetIl2CppType().Name})";
+                    return v;
+                }
+                catch { }
+            }
+        }
+        return null;
     }
 
     public static string PropName(uint id)

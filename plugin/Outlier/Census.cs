@@ -77,6 +77,7 @@ internal static class Census
     private static void Note(VisualElement e)
     {
         if (e.name == "FirstTeam") ClubSite.Notice(e);
+        else if (e.name == "SelectedRightPlayerSwitch") Compare.Notice(e);
         if (Found.Count >= 40 || _lines >= MaxLines) return;
         var g = e.TryCast<ScalableBindableGridLayoutElement>();
         if (g != null)
