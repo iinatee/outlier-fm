@@ -206,6 +206,8 @@ internal static class PerfTable
         public VisualElement Tile, Box, Text;
         public List<KeyFindings.Stat> Stats;
         public Rect Last;
+        public bool Tight;
+        public int TightRows = -1;
         public readonly List<object> Keep = new();
     }
 
@@ -234,6 +236,7 @@ internal static class PerfTable
         pz.Tile = tile;
         pz.Stats = stats;
         pz.Last = default;
+        pz.TightRows = -1;
         pz.Text = null;
         if (pz.Box == null || pz.Box.hierarchy.parent == null || pz.Box.hierarchy.parent.Pointer != tile.Pointer)
         {
@@ -295,6 +298,11 @@ internal static class PerfTable
         var tile = pz.Tile.worldBound;
         if (float.IsNaN(chart.width) || chart.width < 50 || float.IsNaN(tile.width)) return;
         if (pz.Text == null || pz.Text.panel == null) pz.Text = FindText(pz.Tile, chart);
+        // Nathan 13 Dec 22:52 "Needs to not be cutoff": the tile can run past what the page can show (its
+        // frame or the page's scroll range ends first), which cut the table's last row and the pizza's lower
+        // labels. Both now fit above the lowest point the page can show, even at full scroll.
+        float bottom = Mathf.Min(tile.yMax - 14f, ClipBottom(pz.Tile) - 10f);
+        FitTable(pz, chart, bottom);
         float x0, y0, w;
         if (pz.Text != null)
         {
@@ -305,13 +313,13 @@ internal static class PerfTable
         {
             x0 = chart.xMax + 24; y0 = chart.yMin + chart.height * 0.38f; w = tile.xMax - 20 - x0;
         }
-        float h = Mathf.Max(chart.yMax, tile.yMax - 14f) - y0;
+        float h = bottom - y0;
         var r = new Rect(x0 - tile.xMin, y0 - tile.yMin, w, h);
         if (Mathf.Abs(r.x - pz.Last.x) < 1 && Mathf.Abs(r.y - pz.Last.y) < 1 && Mathf.Abs(r.width - pz.Last.width) < 1 && Mathf.Abs(r.height - pz.Last.height) < 1) return;
         pz.Last = r;
         var box = pz.Box;
         const float labelW = 92f;
-        float R = Mathf.Min(h / 2f - 20f, (w - 2f * labelW - 16f) / 2f);
+        float R = Mathf.Min(h / 2f - 24f, (w - 2f * labelW - 16f) / 2f);
         if (R < 42f)
         {
             box.style.display = DisplayStyle.None;
@@ -326,6 +334,68 @@ internal static class PerfTable
         if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 
+    // The lowest screen y the tile can ever show: its clipping frames, and for a scroll view the viewport's
+    // bottom once scrolled all the way down.
+    private static float ClipBottom(VisualElement tile)
+    {
+        float lim = float.MaxValue;
+        var a = tile.hierarchy.parent;
+        for (int i = 0; i < 24 && a != null; i++, a = a.hierarchy.parent)
+        {
+            var sv = a.TryCast<ScrollView>();
+            if (sv != null)
+            {
+                var vp = sv.contentViewport;
+                var vb = vp.worldBound;
+                float k = vp.layout.height > 1 ? vb.height / vp.layout.height : 1f;
+                float more = 0;
+                try { if (sv.verticalScroller != null && sv.verticalScroller.resolvedStyle.display != DisplayStyle.None) more = Mathf.Max(0, sv.verticalScroller.highValue - sv.scrollOffset.y) * k; } catch { }
+                lim = Mathf.Min(lim, vb.yMax + more);
+                continue;
+            }
+            if (a.ShouldClip())
+            {
+                var b = a.worldBound;
+                if (!float.IsNaN(b.yMax) && b.height > 40) lim = Mathf.Min(lim, b.yMax);
+            }
+        }
+        return lim;
+    }
+
+    // Lift the table's bottom edge to the visible bottom and tighten its type if rows get short.
+    private static void FitTable(Pz pz, Rect chart, float bottom)
+    {
+        VisualElement table = null;
+        for (int i = 0; i < pz.Ch.hierarchy.childCount; i++)
+            if (pz.Ch.hierarchy[i]?.name == TableName) { table = pz.Ch.hierarchy[i]; break; }
+        if (table == null) return;
+        float k = pz.Ch.layout.height > 1 ? chart.height / pz.Ch.layout.height : 1f;
+        float lift = Mathf.Max(0, (chart.yMax - bottom) / k);
+        lift = Mathf.Min(lift, Mathf.Max(0, pz.Ch.layout.height - 120));
+        if (Mathf.Abs(table.style.bottom.value.value - lift) > 0.5f)
+        {
+            table.style.bottom = lift;
+            if (_notes++ < 12) Out.Line($"perftable: table lifted {lift:0} px to stay above the visible bottom (chart {chart.height / k:0} tall)");
+        }
+        int rows = Mathf.Max(1, table.childCount - 1);
+        float per = (pz.Ch.layout.height - lift - 26f) / rows;
+        bool tight = per < 25f;
+        if (pz.Tight == tight && pz.TightRows == table.childCount) return;
+        pz.Tight = tight; pz.TightRows = table.childCount;
+        for (int i = 1; i < table.childCount; i++)
+        {
+            var r = table[i];
+            r.style.minHeight = 0;
+            for (int j = 0; j < r.childCount; j++)
+            {
+                var l = r[j].TryCast<Label>();
+                if (l == null) continue;
+                float f = j == 1 ? 13.5f : 13f;
+                l.style.fontSize = tight ? f - 1.5f : f;
+            }
+        }
+    }
+
     private static VisualElement Row(VisualElement table, bool header)
     {
         var r = new VisualElement();
@@ -334,6 +404,8 @@ internal static class PerfTable
         r.style.flexGrow = header ? 0 : 1;
         r.style.height = header ? 24 : StyleKeyword.Auto;
         r.style.maxHeight = header ? 24 : 32;
+        r.style.flexShrink = header ? 0 : 1;
+        r.style.minHeight = 0;
         r.style.borderBottomWidth = 1;
         r.style.borderBottomColor = Line;
         if (header) r.style.backgroundColor = Head;

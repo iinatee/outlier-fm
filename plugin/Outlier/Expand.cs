@@ -76,6 +76,7 @@ internal static class Expand
         Close("new Data Hub");
         _root?.RemoveFromHierarchy();
         _root = null;
+        _elsewhere = false;
         _switch = sw;
         _host = sw.hierarchy.parent;
         _hookAt = 0;
@@ -173,14 +174,21 @@ internal static class Expand
             {
                 if (card.panel == null || now - at > 15f) { (drop ??= new()).Add(kv.Key); continue; }
                 var grid = ShownGrid();
-                if (grid == null || IsAncestor(card, _switch)) continue;
+                if (grid != null && IsAncestor(card, _switch)) continue;
                 if (!Displayed(card, null)) continue;
                 var chart = ChartIn(card);
                 if (chart == null) continue; // FM fills the card a frame or two later
-                var tile = Match(grid, chart);
+                var tile = grid == null ? null : Match(grid, chart);
                 if (tile == null)
                 {
-                    if (now - at > 2f) { (drop ??= new()).Add(kv.Key); Note($"expand: FM card with a {chart.GetType().Name} matched no tile on #{grid.name}; left as FM's"); }
+                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other
+                    // analytics grids open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
+                    var (g2, t2, pin) = Elsewhere(card, chart);
+                    if (t2 != null) { UseContext(pin); grid = g2; tile = t2; }
+                }
+                if (tile == null)
+                {
+                    if (now - at > 2f) { (drop ??= new()).Add(kv.Key); Note($"expand: FM card with a {chart.GetType().Name} matched no tile{(grid != null ? " on #" + grid.name : "")}; left as FM's"); }
                     continue;
                 }
                 (drop ??= new()).Add(kv.Key);
@@ -191,6 +199,69 @@ internal static class Expand
         }
         if (drop != null) foreach (var k in drop) Cards.Remove(k);
     }
+
+    // An analytics grid outside the Data Hub (FM's GridSelector of analytics tiles) with a tile showing the
+    // card's chart, and the block our view should cover: the analytics panel around the grid.
+    private static (VisualElement Grid, VisualElement Tile, VisualElement Pin) Elsewhere(VisualElement card, VisualElement chart)
+    {
+        var top = card.panel?.visualTree;
+        if (top == null) return (null, null, null);
+        var stack = new Stack<VisualElement>();
+        stack.Push(top);
+        int seen = 0;
+        while (stack.Count > 0 && seen < 30000)
+        {
+            var e = stack.Pop();
+            seen++;
+            if (e == null || e.Pointer == card.Pointer || (_root != null && e.Pointer == _root.Pointer)) continue;
+            if (e.resolvedStyle.display == DisplayStyle.None) continue;
+            if (e.TryCast<GridSelector>() != null)
+            {
+                var t = Match(e, chart);
+                if (t != null)
+                {
+                    var pin = PinFor(e);
+                    Note($"expand: card's tile found in a {e.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0}, {seen} elements looked at)");
+                    return (e, t, pin);
+                }
+                continue;
+            }
+            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push(e.hierarchy[i]);
+        }
+        return (null, null, null);
+    }
+
+    // The analytics panel around a grid: the outermost ancestor (up to 6 levels) still well inside the screen.
+    private static VisualElement PinFor(VisualElement grid)
+    {
+        var tb = grid.panel.visualTree.worldBound;
+        VisualElement pin = grid.hierarchy.parent ?? grid;
+        int up = 0;
+        for (var a = grid.hierarchy.parent; a != null && up < 6; a = a.hierarchy.parent, up++)
+        {
+            var r = a.worldBound;
+            if (float.IsNaN(r.width) || r.width > tb.width * 0.97f || r.height > tb.height * 0.85f) break;
+            pin = a;
+        }
+        return pin;
+    }
+
+    // Our view now belongs to another screen's analytics panel (it covers that panel, as it covers the
+    // Data Hub's tab area there).
+    private static void UseContext(VisualElement pin)
+    {
+        if (pin == null || (_switch != null && _switch.Pointer == pin.Pointer)) return;
+        Close("other analytics panel");
+        _root?.RemoveFromHierarchy();
+        _root = null;
+        _switch = pin;
+        _host = pin.hierarchy.parent ?? pin;
+        _elsewhere = true;
+        _tabsMarked = IntPtr.Zero;
+    }
+
+    private static bool _elsewhere;
+    internal static VisualElement DataHubSwitch => _elsewhere ? null : _switch;
 
     private static VisualElement ChartIn(VisualElement root)
     {
@@ -240,7 +311,12 @@ internal static class Expand
     public static void Tick(float now)
     {
         TickOrphan(now);
-        if (_switch == null) return;
+        if (_switch == null)
+        {
+            // No Data Hub on screen: FM cards from other analytics panels are still taken over.
+            if (Cards.Count > 0 && now >= _cardAt) { _cardAt = now + 0.05f; TryCards(now); }
+            if (_switch == null) return;
+        }
         if (_switch.panel == null || _host == null || _host.panel == null)
         {
             DropCard(now);
@@ -248,6 +324,7 @@ internal static class Expand
             _root?.RemoveFromHierarchy();
             _root = null;
             _switch = _host = null;
+            _elsewhere = false;
             Hooked.Clear();
             return;
         }
@@ -684,6 +761,7 @@ internal static class Expand
 
     private static void MarkTabs()
     {
+        if (_elsewhere) return;
         try
         {
             var header = Header();
@@ -1046,7 +1124,7 @@ internal static class Expand
         if (m.Chip != "") Verdict(centre, m.Chip);
         var rh = new VisualElement(); rh.style.flexGrow = 1; rh.style.flexBasis = 0; _bar.Add(rh);
 
-        TipWho = _grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "Value" : null;
+        TipWho = _grid != null && (_elsewhere || _grid.name.EndsWith("PlayerAnalytics")) ? "Value" : null;
         if (m.Scatter != null) BuildScatter(m);
         else BuildSpider(m);
         // Previous / Next: the new tile's contents ease in from a dimmed start (no blank frame); a rebuild

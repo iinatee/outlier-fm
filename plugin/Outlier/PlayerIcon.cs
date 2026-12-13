@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Il2CppInterop.Runtime;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
@@ -7,97 +8,114 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// FM's own player hover icon (the person icon beside names in the Tactics and Squad tables) for names in
-// Outlier's tables (Nathan 13 Dec 22:13: "I want a player hover pop up in the data hub key findings. The
-// same icon found on the tactics and squad page").
+// A player hover icon beside names in Outlier's tables (Nathan 13 Dec 22:13 / 22:48: "I want a player hover
+// pop up in the data hub key findings. The same icon found on the tactics and squad page").
 //
-// The icon is FM's template PlayerReportPreviewTooltip (BindingExpect, parameter "binding" = the
-// player), cloned from FM's asset by its GUID and bound through a small binding root of ours whose
-// "binding" node holds the player. Hovering it opens FM's player card exactly as on FM's screens (and the
-// card gets Outlier's data strip from Hover.cs as usual). One icon per player, reused across rebuilds.
-// If the template can't be loaded or doesn't bind, no icon is shown (checked a second after building).
+// In game, 0.7.10 and 0.7.13 cloned FM's icon template (PlayerReportPreviewTooltip) but its inner
+// template (the card itself) never came with it: "no Tooltip in the clone", so no icon was ever shown.
+// Now:
+//  * the icon is drawn here (a person glyph like FM's, hand cursor, brighter on hover);
+//  * FM's card template itself, PlayerReportPreviewTooltipContent (BindingExpect > Tooltip > the player
+//    report grids, no inner templates), is cloned beside it, wrapped FM's way
+//    (BindingUtils.GetOrWrapInBindingRoot) and bound to a unique child of the view's key whose "binding"
+//    node holds the player (0.7.13 log: view key found, wrapper made);
+//  * hovering the icon asks FM's tooltip frame to show that Tooltip for the icon
+//    (Tooltip.s_visuals.Show(icon, tooltip)), and leaving it hides it as FM does (DelayedHide), so FM's
+//    own player card appears, with Outlier's data strip from Hover.cs.
+// A second after the first icons are on screen, the binding is checked; icons whose card can't see its
+// player are hidden, and the log says why.
 internal static class PlayerIcon
 {
-    private const string Guid = "227dd12a280d2244c9ec015a4064c3a1";   // PlayerReportPreviewTooltip
+    private const string ContentGuid = "550f4490628bfed4b9c63f1928ef099a";   // PlayerReportPreviewTooltipContent
     private static VisualTreeAsset _vta;
     private static bool _failed, _checked;
     private static float _checkAt;
-    private static int _seq, _made;
+    private static int _seq, _made, _shows;
     private static readonly List<object> Keep = new();
-    private static readonly Dictionary<IntPtr, VisualElement> Icons = new();
-    private static readonly List<(VisualElement Holder, IBindingRoot Root, Il2CppSystem.Object Player)> Pending = new();
 
-    private static void BindPending()
+    private sealed class Icon
     {
-        for (int i = Pending.Count - 1; i >= 0; i--)
-        {
-            var (holder, root, player) = Pending[i];
-            if (holder.panel == null) continue;
-            Pending.RemoveAt(i);
-            try
-            {
-                Bindings.Key view = default;
-                try { view = BindingUtils.GetViewKey(holder.hierarchy.parent ?? holder); } catch { }
-                Bindings.Key key;
-                if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrplayericon"));
-                else { var span = Fm.Span("olrplayericon" + (++_seq)); key = Fm.B.Create(ref span); }
-                var bspan = Fm.Span("binding");
-                Fm.B.Set(ref key, ref bspan, Fm.AsTyped(player));
-                if (root != null) root.Bind(ref key);
-                if (_made++ < 1) Out.Line($"playericon: first icon bound: view key {(view.IsValid() ? "found" : "none (top-level node)")}, wrapper {(root != null ? "yes" : "none")}");
-            }
-            catch (Exception e) { if (_made++ < 3) Out.Line("playericon: bind: " + e.Message); }
-        }
+        public VisualElement Holder, Glyph, Card;
+        public IBindingRoot Root;
+        public Il2CppSystem.Object Player;
+        public Tooltip Tip;
+        public bool Bound, Hot;
+        public float BoundAt;
     }
+
+    private static readonly Dictionary<IntPtr, Icon> Icons = new();
+    private static readonly List<Icon> Pending = new();
+
+    private static readonly Color Idle = KeyFindings.Hex(0x8A95A5), HotC = KeyFindings.Hex(0xE3E8EE);
 
     public static VisualElement For(VisualElement parent, Il2CppSystem.Object player)
     {
         if (_failed || player == null || parent == null) return null;
         try
         {
-            if (Icons.TryGetValue(player.Pointer, out var have) && have != null)
+            if (Icons.TryGetValue(player.Pointer, out var have) && have?.Holder != null)
             {
-                have.RemoveFromHierarchy();
-                parent.Add(have);
-                return have;
+                have.Holder.RemoveFromHierarchy();
+                parent.Add(have.Holder);
+                return have.Holder;
             }
-            if (_vta == null)
-            {
-                // By reflection: the extension class's other overloads name Addressables types, which this
-                // build doesn't reference (the game has them at run time).
-                System.Reflection.MethodInfo load = null;
-                foreach (var m in typeof(SI.Core.VisualTreeAssetExtensions).GetMethods())
-                {
-                    if (m.Name != "LoadVisualTreeAsset") continue;
-                    var ps = m.GetParameters();
-                    if (ps.Length == 2 && ps[0].ParameterType == typeof(string)) { load = m; break; }
-                }
-                if (load == null) { _failed = true; Out.Line("playericon: no LoadVisualTreeAsset(string, out handle)"); return null; }
-                var args = new object[] { Guid, null };
-                _vta = load.Invoke(null, args) as VisualTreeAsset;
-                Keep.Add(args[1]);
-                if (_vta == null) { _failed = true; Out.Line("playericon: FM's icon template did not load"); return null; }
-                Out.Line("playericon: FM's player icon template loaded");
-            }
-            // 0.7.10 in game: a plain BindingRoot bound to a top-level node of ours never reached the
-            // template (0 of 33 bound). Now FM's own route for templates made in code: wrap the clone with
-            // BindingUtils.GetOrWrapInBindingRoot, make the scope a unique child of the view's key
-            // (GetViewKey of where it goes), put the player in its "binding" node, then bind, once the
-            // wrapper is in the panel.
+            if (_vta == null && !Load()) return null;
+
+            var ic = new Icon { Player = player };
             var holder = new VisualElement { name = "olr-player-icon" };
             var s = holder.style;
             s.width = 22; s.height = 22; s.flexShrink = 0; s.marginRight = 8;
-            s.alignItems = Align.Center; s.justifyContent = Justify.Center;
-            parent.Add(holder);
+            holder.AddToClassList("HasSIClickable");
+            ic.Holder = holder;
+
+            // The glyph: head and shoulders in a soft ring, like FM's preview icon.
+            var glyph = new VisualElement();
+            glyph.pickingMode = PickingMode.Ignore;
+            glyph.style.position = Position.Absolute;
+            glyph.style.left = 0; glyph.style.top = 0; glyph.style.right = 0; glyph.style.bottom = 0;
+            holder.Add(glyph);
+            ic.Glyph = glyph;
+            KeyFindings.Paint(glyph, (p, r) =>
+            {
+                var col = ic.Hot ? HotC : Idle;
+                var c = r.center;
+                float R = Mathf.Min(r.width, r.height) / 2f - 1f;
+                p.strokeColor = new Color(col.r, col.g, col.b, 0.55f);
+                p.lineWidth = 1.2f;
+                p.BeginPath(); p.Arc(c, R, 0f, 360f); p.Stroke();
+                p.fillColor = col;
+                p.BeginPath(); p.Arc(new Vector2(c.x, c.y - R * 0.28f), R * 0.3f, 0f, 360f); p.Fill();
+                p.BeginPath();
+                p.Arc(new Vector2(c.x, c.y + R * 0.62f), R * 0.52f, 180f, 360f);
+                p.ClosePath();
+                p.Fill();
+            }, Keep);
+
+            // FM's card, cloned beside the glyph (it shows in FM's floating frame, not here).
             var tree = _vta.Instantiate();
             var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
-            var el = wrapped.Item1 ?? tree;
-            var root = wrapped.Item2;
-            holder.Add(el);
-            Pending.Add((holder, root, player));   // bound from Tick once it is in the panel (its view key exists then)
-            Icons[player.Pointer] = holder;
+            var card = wrapped.Item1 ?? tree;
+            ic.Root = wrapped.Item2;
+            ic.Card = card;
+            card.pickingMode = PickingMode.Ignore;
+            card.style.position = Position.Absolute;
+            card.style.left = 0; card.style.top = 0; card.style.width = 0; card.style.height = 0;
+            card.style.overflow = Overflow.Hidden;
+            holder.Add(card);
+
+            Action<PointerEnterEvent> enter = e => { try { Enter(ic); } catch (Exception ex) { if (_shows++ < 5) Out.Line("playericon: show: " + ex.Message); } };
+            Action<PointerLeaveEvent> leave = e => { try { Leave(ic); } catch { } };
+            var ed = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(enter);
+            var ld = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(leave);
+            Keep.Add(enter); Keep.Add(leave); Keep.Add(ed); Keep.Add(ld);
+            holder.RegisterCallback(ed);
+            holder.RegisterCallback(ld);
+
+            parent.Add(holder);
+            Icons[player.Pointer] = ic;
             Keep.Add(player);
-            if (!_checked) _checkAt = Time.realtimeSinceStartup + 1.5f;
+            Pending.Add(ic);   // bound from Tick once it is in the panel (its view key exists then)
+            if (!_checked && _checkAt <= 0) _checkAt = Time.realtimeSinceStartup + 1.5f;
             return holder;
         }
         catch (Exception e)
@@ -108,19 +126,87 @@ internal static class PlayerIcon
         }
     }
 
-    // Once, a moment after the first icons are on screen: does FM's tooltip in them see the player?
+    private static bool Load()
+    {
+        // By reflection: the extension class's other overloads name Addressables types, which this build
+        // doesn't reference (the game has them at run time).
+        System.Reflection.MethodInfo load = null;
+        foreach (var m in typeof(SI.Core.VisualTreeAssetExtensions).GetMethods())
+        {
+            if (m.Name != "LoadVisualTreeAsset") continue;
+            var ps = m.GetParameters();
+            if (ps.Length == 2 && ps[0].ParameterType == typeof(string)) { load = m; break; }
+        }
+        if (load == null) { _failed = true; Out.Line("playericon: no LoadVisualTreeAsset(string, out handle)"); return false; }
+        var args = new object[] { ContentGuid, null };
+        _vta = load.Invoke(null, args) as VisualTreeAsset;
+        Keep.Add(args[1]);
+        if (_vta == null) { _failed = true; Out.Line("playericon: FM's player card template did not load"); return false; }
+        Out.Line("playericon: FM's player card template loaded");
+        return true;
+    }
+
+    private static void Enter(Icon ic)
+    {
+        ic.Hot = true;
+        ic.Glyph.MarkDirtyRepaint();
+        var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
+        var vis = Tooltip.s_visuals;
+        if (tip == null || vis == null) return;
+        vis.Show(ic.Holder, tip);
+        if (_shows++ < 3) Out.Line("playericon: card asked for on hover");
+    }
+
+    private static void Leave(Icon ic)
+    {
+        ic.Hot = false;
+        ic.Glyph.MarkDirtyRepaint();
+        var vis = Tooltip.s_visuals;
+        if (vis == null || ic.Tip == null) return;
+        try { if (vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == ic.Tip.Pointer) vis.DelayedHide(); } catch { }
+    }
+
+    private static Tooltip FindTip(VisualElement root)
+    {
+        foreach (var e in Walk(root)) { var t = e.TryCast<Tooltip>(); if (t != null) return t; }
+        return null;
+    }
+
+    private static void BindPending()
+    {
+        for (int i = Pending.Count - 1; i >= 0; i--)
+        {
+            var ic = Pending[i];
+            if (ic.Holder.panel == null) continue;
+            Pending.RemoveAt(i);
+            try
+            {
+                Bindings.Key view = default;
+                try { view = BindingUtils.GetViewKey(ic.Holder.hierarchy.parent ?? ic.Holder); } catch { }
+                Bindings.Key key;
+                if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrplayericon"));
+                else { var span = Fm.Span("olrplayericon" + (++_seq)); key = Fm.B.Create(ref span); }
+                var bspan = Fm.Span("binding");
+                Fm.B.Set(ref key, ref bspan, Fm.AsTyped(ic.Player));
+                if (ic.Root != null) ic.Root.Bind(ref key);
+                ic.BoundAt = Time.realtimeSinceStartup;
+                if (_made++ < 1) Out.Line($"playericon: first card bound: view key {(view.IsValid() ? "found" : "none (top-level node)")}, wrapper {(ic.Root != null ? "yes" : "none")}, tooltip {(FindTip(ic.Card) != null ? "present" : "MISSING")}");
+            }
+            catch (Exception e) { if (_made++ < 3) Out.Line("playericon: bind: " + e.Message); }
+        }
+    }
+
     public static void Tick(float now)
     {
         if (Pending.Count > 0) BindPending();
         if (_checked || _checkAt <= 0 || now < _checkAt || Icons.Count == 0) return;
         int shown = 0, bound = 0;
         string sample = null, why = null;
-        foreach (var root in Icons.Values)
+        foreach (var ic in Icons.Values)
         {
-            if (root?.panel == null) continue;
+            if (ic.Holder?.panel == null || ic.BoundAt <= 0 || now - ic.BoundAt < 0.5f) continue;   // FM settles bindings over a few frames
             shown++;
-            Tooltip tip = null;
-            foreach (var e in Walk(root)) { tip = e.TryCast<Tooltip>(); if (tip != null) break; }
+            var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
             if (tip == null) { why ??= "no Tooltip in the clone"; continue; }
             try
             {
@@ -131,22 +217,24 @@ internal static class PlayerIcon
                 if (!nk.IsValid()) { why ??= "no 'binding' node from the tooltip's key"; continue; }
                 var v = Fm.B.Get(ref nk);
                 if (v == null || v.Get() == null) { why ??= "'binding' node empty"; continue; }
+                ic.Bound = true;
                 bound++;
                 sample ??= Fm.Cls(v.Get());
             }
-            catch { }
+            catch (Exception e) { why ??= e.Message; }
         }
         if (shown == 0) return;   // not on screen yet: look again when it is
         _checked = true;
-        var r0 = default(Rect);
-        foreach (var root in Icons.Values) if (root?.panel != null) { r0 = root.worldBound; break; }
-        Out.Line($"playericon: {bound} of {shown} icons bound to their player ({sample}){(why != null ? "; first miss: " + why : "")}; icon {r0.width:0}x{r0.height:0}");
+        Out.Line($"playericon: {bound} of {shown} cards bound to their player ({sample}){(why != null ? "; first miss: " + why : "")}");
+        // Nothing bound at all: FM's card can't be reached this way; hide every icon rather than show dead ones.
+        // Some bound: keep them all (a late one binds the same way as its neighbours).
         if (bound == 0)
         {
             _failed = true;
-            foreach (var root in Icons.Values) try { root.style.display = DisplayStyle.None; } catch { }
-            Out.Line("playericon: no icon bound, so none are shown");
+            foreach (var ic in Icons.Values) try { ic.Holder.style.display = DisplayStyle.None; } catch { }
+            Out.Line("playericon: no card bound, so no icons are shown");
         }
+        else foreach (var ic in Icons.Values) ic.Bound = true;
     }
 
     private static IEnumerable<VisualElement> Walk(VisualElement e, int depth = 0)
