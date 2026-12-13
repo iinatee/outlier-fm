@@ -647,3 +647,77 @@ def formation_analysis(ctx):
         top = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('ComponentElement')]
         if len(top) == 1: n += _tag(t, top[0], 'olr-fa'); t.save()
     return f'{n} changes'
+
+
+# ---------------------------------------------------------------- Squad > Loans (Loan Management)
+LOAN_VIEW = 'PlayerLoansCompactTable'          # the screen's default view
+LOAN_EXTRA = (('wage', 'PlayerLoansContractTable', 100, 90, 'loan-contract-expirydate'),
+              ('contract-expiry-date', 'PlayerLoansContractTable', 110, 100, 'loan-happiness'),
+              ('transfer-value', 'PlayerLoansContractTable', 150, 140, 'loan-happiness'),
+              ('match-sharpness', 'PlayerLoansFitnessTable', 90, 70, 'form'))
+
+
+@patch(TABLE_VIEWS, 'Loans: wage, parent contract, value and match sharpness in the default view')
+def loans_table_more(ctx):
+    """Squad > Loans, Compact view (ctrl27-ultrawide's column set, see patches.table_fixes). Nathan 22:25: "Overhaul the
+    loan management screen". Each loanee also shows his wage, his contract with us, his value and his match sharpness
+    (copied from FM's own Contract and Fitness loan views). The name column gives up 140px for them (260 still fits
+    full names at the profile's text size)."""
+    views = {}
+    for n in (LOAN_VIEW, 'PlayerLoansContractTable', 'PlayerLoansFitnessTable'):
+        o = ctx.objs.get(n)
+        if not o: print('SKIP: loans view not found', n); return None
+        views[n] = (o, o.read_typetree())
+    cols = views[LOAN_VIEW][1]['m_tableView']['m_tableConfig']
+    have = [c['m_columnID'] for c in cols]
+    if 'loan-report' not in have or 'club' not in have:
+        print('SKIP: loans view is not the column set this was written for'); return None
+    n = 0
+    for cid, frm, w, mn, before in LOAN_EXTRA:
+        if cid in [c['m_columnID'] for c in cols]: continue
+        src = [c for c in views[frm][1]['m_tableView']['m_tableConfig'] if c['m_columnID'] == cid]
+        if not src: print('SKIP: loans column not found', cid, frm); continue
+        c = copy.deepcopy(src[0]); m = c['m_columnMetadata']
+        m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn); m['m_applicableBreakpoints'] = -1
+        at = next((i for i, x in enumerate(cols) if x['m_columnID'] == before), len(cols))
+        cols.insert(at, c); n += 1
+    for c in cols:
+        m = c['m_columnMetadata']
+        if c['m_columnID'] == 'portrait-name' and m['m_widthOverride'] >= 400:
+            m['m_widthOverride'] = 260.0; m['m_minWidthOverride'] = 240.0; n += 1
+        if c['m_columnID'] == 'club': m['m_widthOverride'] = 200.0; n += 1
+    views[LOAN_VIEW][0].save_typetree(views[LOAN_VIEW][1])
+    return f'{n} changes'
+
+
+@patch(GAMEWORLD, 'Loans: boxed table and a boxed loan report panel beside it')
+def loans_panels(ctx):
+    """The list and the selected loanee's report (contract, happiness, playing time) were divided by a hairline and the
+    report hugged its content. The list is a boxed panel, the report a fixed 420 layout px boxed card with its sections
+    as sub-panels, dividers gone."""
+    n = 0
+    t = ctx.tree('LoansPlayersBlock')
+    if not t: print('SKIP: LoansPlayersBlock not found'); return None
+    content = _one(t, 'LoanPlayerContent', 'Loans')
+    if content is None: return None
+    kids = t.children(content)
+    if len(kids) != 2: print('SKIP: Loans: list and report panel not found'); return None
+    n += _tag(t, kids[0], 'olr-loan-list') + _tag(t, kids[1], 'olr-loan-side')
+    for r in t.refs:
+        d = t.refs[r].get('data') or {}
+        if 'margin-horizontal-global-gap-large' in (d.get('m_Classes') or []) and not d.get('m_FullTypeName'):
+            n += _tag(t, r, 'olr-hide')       # the vertical divider (a template instance)
+    t.save()
+    t = ctx.tree('LoanPlayerReportBlock')
+    if t:
+        body = _one(t, 'Frame-Body', 'Loan report')
+        if body is not None:
+            n += _tag(t, body, 'olr-loan-report')
+            for r in t.children(body):
+                d = t.refs[r]['data']
+                kids = t.children(r)
+                if not d.get('m_FullTypeName') or (kids and all(not t.refs[k]['data'].get('m_FullTypeName') for k in kids)):
+                    n += _tag(t, r, 'olr-hide')          # horizontal dividers (and a wrapper holding only one)
+                elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
+            t.save()
+    return f'{n} changes'
