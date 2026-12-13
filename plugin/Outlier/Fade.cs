@@ -43,11 +43,22 @@ internal static class Fade
         try { if (In(element, 0.16f)) _panels++; } catch { }
         try { Finance.Look(element); } catch { }
         try { NavGeo.Opened(element); } catch { }
+        try { Slots.Watch(element); } catch { }
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
     {
         if (!isVisible) return;
+        try
+        {
+            if (index >= 0 && index < __instance.hierarchy.childCount)
+            {
+                var pg = __instance.hierarchy[index];
+                var pr = __instance.layout;
+                if (pg != null && (float.IsNaN(pr.height) || pr.height >= 150)) Slots.Watch(pg);
+            }
+        }
+        catch { }
         try
         {
             var r = __instance.layout;

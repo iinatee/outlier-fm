@@ -28,6 +28,9 @@ internal static class Probe
         Run("playericon", () => PlayerIcon.Tick(t));
         Run("navgeo", () => NavGeo.Tick(t));
         Run("sections", () => Sections.Tick(t));
+        Run("slots", () => Slots.Tick(t));
+        Run("formations", () => Formations.Tick(t));
+        Run("loans", () => Loans.Tick(t));
         Run("census", () => Census.Tick(t));
         Run("clubsite", () => ClubSite.Tick(t));
         Run("compare", () => Compare.Tick(t));
