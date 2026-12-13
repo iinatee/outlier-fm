@@ -17,19 +17,30 @@ internal static class Probe
     public static void Tick()
     {
         float t = Time.realtimeSinceStartup;
-        // League read (Data.cs) proved out on 13 Dec: 450 players, per-90s for all.
-        // Off until the data definitions are agreed; it costs two minutes of reads per load.
-        if (Data.Enabled) Data.Tick(t);
-        KeyFindings.AskTeam();
-        KeyFindings.Tick(t);
-        PerfTable.Tick();
-        League.Tick(t);
-        Squad.Tick(t);
-        Hover.Tick(t);
-        Census.Tick(t);
-        ClubSite.Tick(t);
-        Compare.Tick(t);
-        Fm.Pump();
+        // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
+        if (Data.Enabled) Run("data", () => Data.Tick(t));
+        Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
+        Run("perftable", PerfTable.Tick);
+        Run("league", () => League.Tick(t));
+        Run("squad", () => Squad.Tick(t));
+        Run("hover", () => Hover.Tick(t));
+        Run("census", () => Census.Tick(t));
+        Run("clubsite", () => ClubSite.Tick(t));
+        Run("compare", () => Compare.Tick(t));
+        Run("release", Fm.Pump);
+    }
+
+    private static readonly Dictionary<string, int> Errors = new();
+
+    private static void Run(string what, Action a)
+    {
+        try { a(); }
+        catch (Exception e)
+        {
+            Errors.TryGetValue(what, out int n);
+            Errors[what] = ++n;
+            if (n <= 3 || n % 5000 == 0) Out.Line($"tick error in {what} (#{n}): {e.GetType().Name}: {e.Message}{(e.InnerException != null ? " / " + e.InnerException.Message : "")}");
+        }
     }
 
     public static void Safe(string what, Action a)

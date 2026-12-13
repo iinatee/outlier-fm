@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.5.10";
+    public const string Version = "0.5.11";
 
     internal static ManualLogSource L;
 
@@ -40,12 +40,13 @@ public class Plugin : BasePlugin
 public class Runner : MonoBehaviour
 {
     public Runner(IntPtr ptr) : base(ptr) { }
+    private static int _errors;
 
     private void Update()
     {
         long t0 = Perf.Now();
         try { Probe.Tick(); }
-        catch (Exception e) { Out.Line("tick error: " + e.Message); }
+        catch (Exception e) { if (_errors++ < 5) Out.Line("tick error: " + e.Message); }
         Perf.Update(t0);
         Perf.Frame();
     }

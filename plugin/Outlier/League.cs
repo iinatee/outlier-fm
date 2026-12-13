@@ -18,6 +18,13 @@ internal static class League
         public bool LowerIsBetter;
     }
 
+    // Declared before Measures: static fields initialise in source order (0.5.9/0.5.10 broke the type initialiser).
+    private static readonly Dictionary<string, string> Shorts = new()
+    {
+        ["Prog"] = "Prog P", ["Int"] = "Int", ["Hdr"] = "Hdr W", ["Hdr%"] = "Hdr %", ["PossW"] = "Poss W", ["Press"] = "Press",
+        ["Drb"] = "Drb", ["KP"] = "KP", ["Cr"] = "Crosses", ["Tck"] = "Tck", ["xGP"] = "xGP", ["CS"] = "CS", ["Sv%"] = "Sv %",
+    };
+
     public static readonly Measure[] Measures =
     {
         M("xG", "ExpectedGoalsPer90", "xG"), M("Sh", "ShotsPer90", "Shots"), M("xA", "ExpectedAssistsPer90", "xA"),
@@ -28,12 +35,6 @@ internal static class League
         M("Tck", "TacklesCompletedPer90", "Tackles"), M("Int", "InterceptionsPer90", "Interceptions"),
         M("Hdr", "HeadersCompletedPer90", "Headers won"), M("Hdr%", "SeasonStatsSelectedCompetitionsData.HeaderCompletionPercentage", "Header %"),
         M("xGP", "ExpectedGoalsPreventedPer90", "xG prevented"), M("Sv%", "TotalSavePercentage", "Save %"), M("CS", "CleanSheetsPer90", "Clean sheets"),
-    };
-
-    private static readonly Dictionary<string, string> Shorts = new()
-    {
-        ["Prog"] = "Prog P", ["Int"] = "Int", ["Hdr"] = "Hdr W", ["Hdr%"] = "Hdr %", ["PossW"] = "Poss W", ["Press"] = "Press",
-        ["Drb"] = "Drb", ["KP"] = "KP", ["Cr"] = "Crosses", ["Tck"] = "Tck", ["xGP"] = "xGP", ["CS"] = "CS", ["Sv%"] = "Sv %",
     };
 
     private static Measure M(string k, string f, string l) => new() { Key = k, Field = f, Label = l, Short = Shorts.TryGetValue(k, out var sh) ? sh : l };
