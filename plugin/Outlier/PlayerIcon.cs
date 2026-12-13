@@ -39,8 +39,8 @@ internal static class PlayerIcon
         public IBindingRoot Root;
         public Il2CppSystem.Object Player;
         public Tooltip Tip;
-        public bool Bound, Hot;
-        public float BoundAt;
+        public bool Bound, Hot, Targeted;
+        public float BoundAt, EnterAt;
     }
 
     private static readonly Dictionary<IntPtr, Icon> Icons = new();
@@ -98,10 +98,8 @@ internal static class PlayerIcon
             ic.Root = wrapped.Item2;
             ic.Card = card;
             card.pickingMode = PickingMode.Ignore;
-            card.style.position = Position.Absolute;
-            card.style.left = 0; card.style.top = 0; card.style.width = 0; card.style.height = 0;
-            card.style.overflow = Overflow.Hidden;
-            holder.Add(card);
+            // Not in the row (23:19: a dark box covered the name's first letter): it goes to an off-screen
+            // stash once the icon is on a panel, and FM's tooltip is pointed at the icon instead.
 
             Action<PointerEnterEvent> enter = e => { try { Enter(ic); } catch (Exception ex) { if (_shows++ < 5) Out.Line("playericon: show: " + ex.Message); } };
             Action<PointerLeaveEvent> leave = e => { try { Leave(ic); } catch { } };
@@ -146,20 +144,62 @@ internal static class PlayerIcon
         return true;
     }
 
+    // FM's own manipulator (now on the icon) shows the card; if it hasn't after a moment, ask the frame directly.
     private static void Enter(Icon ic)
     {
         ic.Hot = true;
+        ic.EnterAt = Time.realtimeSinceStartup;
         ic.Glyph.MarkDirtyRepaint();
+    }
+
+    private static void CheckHover(float now)
+    {
+        foreach (var ic in Icons.Values)
+        {
+            if (!ic.Hot || ic.EnterAt <= 0 || now - ic.EnterAt < 0.9f) continue;
+            ic.EnterAt = 0;
+            var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
+            var vis = Tooltip.s_visuals;
+            bool showing = false;
+            try { showing = vis != null && vis.IsVisible && vis.ActiveTooltip != null && tip != null && vis.ActiveTooltip.Pointer == tip.Pointer; } catch { }
+            if (showing) { if (_shows++ < 3) Out.Line("playericon: FM showed the card on hover"); continue; }
+            if (tip == null || vis == null) { if (_shows++ < 6) Out.Line($"playericon: hover: no {(tip == null ? "tooltip" : "tooltip frame")}"); continue; }
+            try { vis.Show(ic.Holder, tip); if (_shows++ < 6) Out.Line("playericon: card shown by the fallback"); }
+            catch (Exception e) { if (_shows++ < 6) Out.Line("playericon: hover show: " + e.Message); }
+        }
+    }
+
+    private static VisualElement Stash(IPanel panel)
+    {
+        var root = panel.visualTree;
+        for (int i = 0; i < root.hierarchy.childCount; i++) if (root.hierarchy[i]?.name == "olr-icon-stash") return root.hierarchy[i];
+        var st = new VisualElement { name = "olr-icon-stash" };
+        st.pickingMode = PickingMode.Ignore;
+        st.style.position = Position.Absolute;
+        st.style.left = -30000; st.style.top = 0; st.style.width = 600; st.style.height = 10;
+        root.hierarchy.Add(st);
+        return st;
+    }
+
+    private static void Target(Icon ic)
+    {
         var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
-        var vis = Tooltip.s_visuals;
-        if (tip == null || vis == null) return;
-        vis.Show(ic.Holder, tip);
-        if (_shows++ < 3) Out.Line("playericon: card asked for on hover");
+        if (tip == null) return;
+        try
+        {
+            var man = tip.m_manipulator;
+            if (man != null) man.target = ic.Holder;
+            else { var nm = new Tooltip.TooltipManipulator(tip); nm.target = ic.Holder; Keep.Add(nm); }
+            ic.Targeted = true;
+            if (_made++ < 4) Out.Line($"playericon: FM's tooltip now listens on the icon ({(man != null ? "its own manipulator moved" : "new manipulator")})");
+        }
+        catch (Exception e) { ic.Targeted = true; if (_made++ < 6) Out.Line("playericon: target: " + e.Message); }
     }
 
     private static void Leave(Icon ic)
     {
         ic.Hot = false;
+        ic.EnterAt = 0;
         ic.Glyph.MarkDirtyRepaint();
         var vis = Tooltip.s_visuals;
         if (vis == null || ic.Tip == null) return;
@@ -181,6 +221,7 @@ internal static class PlayerIcon
             Pending.RemoveAt(i);
             try
             {
+                if (ic.Card.panel == null) Stash(ic.Holder.panel).Add(ic.Card);
                 Bindings.Key view = default;
                 try { view = BindingUtils.GetViewKey(ic.Holder.hierarchy.parent ?? ic.Holder); } catch { }
                 Bindings.Key key;
@@ -199,6 +240,8 @@ internal static class PlayerIcon
     public static void Tick(float now)
     {
         if (Pending.Count > 0) BindPending();
+        foreach (var ic in Icons.Values) if (!ic.Targeted && ic.BoundAt > 0 && now - ic.BoundAt > 0.3f && ic.Card?.panel != null) Target(ic);
+        CheckHover(now);
         if (_checked || _checkAt <= 0 || now < _checkAt || Icons.Count == 0) return;
         int shown = 0, bound = 0;
         string sample = null, why = null;
