@@ -29,7 +29,8 @@ internal static class ClubSite
     private static readonly Queue<SI.Core.TypedValue> Sources = new();
     private static readonly List<League.Known> Direct = new();
     private static int _directState, _issued, _answered; // 0 none, 1 asked, 2 reading, 3 done
-    private static float _directSince, _firstSeen;
+    private static float _directSince, _firstSeen, _quietSince;
+    private static int _seenAnswers = -1;
 
     // From the census walk: FM's #FirstTeam column of the club overview.
     public static void Notice(VisualElement firstTeam)
@@ -264,7 +265,9 @@ internal static class ClubSite
             return Direct;
         }
         if (_directState == 1 && now - _directSince > 5f) { _directState = 3; if (_notes++ < 10) Out.Line("clubsite: tactic.SquadPlayers did not answer"); return Direct; }
-        if (_directState == 2 && Sources.Count == 0 && (_answered >= _issued || now - _directSince > 8f))
+        if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = now; }
+        // A few fields never answer for some players: finish once answers stop for 1 s.
+        if (_directState == 2 && Sources.Count == 0 && (_answered >= _issued || now - _quietSince > 1f || now - _directSince > 8f))
         {
             _directState = 3;
             Fm.Release(Handles);
