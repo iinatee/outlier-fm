@@ -44,15 +44,16 @@
    side with the score under them, then the rating. The tile has about 114px of height once FM's strip is gone (measured
    13 Dec); a card is 56px wide, so the score drops under the crests instead of sitting between them. */
 .olr-tip .olr-fc-list--compact.olr-fc-list--compact.olr-fc-list--compact {
-    height: 92px;
-    min-height: 92px;
+    height: 96px;
+    min-height: 96px;
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-date.olr-fc-date {
     display: flex;
     align-self: stretch;
     overflow: hidden;
-    font-size: 10px;
+    font-size: 9px;        /* "21/8/2033" was cut at 10px in the 52px card (13 Dec) */
+    letter-spacing: -0.2px;
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
@@ -60,7 +61,7 @@
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-teams.olr-fc-teams {
-    height: 38px;
+    height: 42px;          /* crest 20-22px, then the score; 38 let them touch (13 Dec) */
     align-items: flex-start;
     margin: 2px 0 2px 0;
 }
@@ -151,9 +152,11 @@
     border-width: 0;
 }
 
-/* The scalable tiles (attributes, Coach Report, Positional Ability, Happiness) kept FM's dark box with a 1px outline while
-   the rest of the card was flat (seen 13 Dec), so they go flat too. */
-.olr-tip .layout-tile-scalable-default--background-true.layout-tile-scalable-default--background-true.layout-tile-scalable-default--background-true {
+/* The card's blocks (attributes, Coach Report, Positional Ability, Happiness) kept FM's block surface and 1px outline
+   (.layout-block-base-container, and the attributes block's own frame class) while the tiles beside them were flat
+   (seen 13 Dec), so they go flat too. */
+.olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container,
+.olr-tip .frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
 }
