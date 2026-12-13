@@ -85,7 +85,7 @@ internal static class ClubSite
             var players = Harvest();
             if (players.Count < 3) players = DirectRead(now);
             else _next = now + 2f;
-            string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads;
+            string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads + "#" + Mathf.Round(_lastRect.width);
             if (sig == _sig) return;
             _sig = sig;
             if (players.Count < 3) { _root.style.display = DisplayStyle.None; return; }
@@ -164,7 +164,10 @@ internal static class ClubSite
         head.style.height = 26; head.style.alignItems = Align.Center;
         head.style.backgroundColor = Hex(0x1A222D);
         head.style.paddingLeft = 8; head.style.paddingRight = 8;
-        H(head, "POS", 42, false); H(head, "PLAYER", 0, false, 1.5f); H(head, "MINS", 40, true); H(head, "SCORE", 52, true); H(head, "BEST", 0, false, 1f).style.paddingLeft = 10;
+        // Fixed widths from the panel's width, the same in every row (flex shares let content shift them per row).
+        float avail = (float.IsNaN(_lastRect.width) ? 420f : _lastRect.width) - 28f - 16f - 2f - (42 + 40 + 52);
+        float nameW = Mathf.Max(90f, Mathf.Floor(avail * 0.56f)), bestW = Mathf.Max(80f, Mathf.Floor(avail - nameW));
+        H(head, "POS", 42, false); H(head, "PLAYER", nameW, false); H(head, "MINS", 40, true); H(head, "SCORE", 52, true); H(head, "BEST", bestW, false).style.paddingLeft = 10;
 
         int scored = 0;
         foreach (var k in players)
@@ -187,7 +190,7 @@ internal static class ClubSite
             string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
             Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
 
-            Clip(Lbl(Cell(r, 0, false, 1.5f), League.ShortForm(k.Name), 12.5f, Text, true));
+            Clip(Lbl(Cell(r, nameW, false), League.ShortForm(k.Name), 12.5f, Text, true));
             Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
 
             var sc = Cell(r, 52, true);
@@ -195,7 +198,7 @@ internal static class ClubSite
             if (score != null && trusted) { scored++; Badge(sc, score.Value.score.ToString(), Band(score.Value.score), Deep, 32, 18, 11.5f); }
             else Lbl(sc, "-", 12, Muted);
 
-            var so = Cell(r, 0, false, 1f);
+            var so = Cell(r, bestW, false);
             so.style.paddingLeft = 10;
             if (!trusted) Clip(Lbl(so, "Too few mins", 11.5f, Hex(0x6B7686)));
             else if (tpl != null)
