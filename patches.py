@@ -1140,6 +1140,22 @@ def portal_league_and_stats(ctx):
     t.save(); return 'league table and player stats tagged'
 
 
+@patch(GAMEWORLD, 'Fixtures & Results: each fixture boxed')
+def fixtures_boxed(ctx):
+    """Competition > Fixtures & Results: each day's fixtures were loose rows on one big panel with FM's alternate-row
+    shading (Nathan, 13 Dec 18:04: "Box off the fixtures"). Each fixture row's #Content gets olr-fx-row (screens.uss draws
+    a bordered box with a gap between boxes) and the list stops alternating row shades, which would show around the boxes."""
+    rc, rw = ctx.tree('CompetitionFixturesToolBlock_Row_Child'), ctx.tree('CompetitionFixturesToolBlock_Row')
+    if not rc or not rw: print('SKIP: fixtures row templates not found'); return None
+    content = [r for r in rc.named('Content') if 'row-direction-always-normal' in (rc.refs[r]['data'].get('m_Classes') or [])]
+    lists = rw.named('FixturesList')
+    if len(content) != 1 or len(lists) != 1: print('SKIP: fixture #Content or FixturesList not found once', len(content), len(lists)); return None
+    rc.add_class(content[0], 'olr-fx-row'); rc.save()
+    rw.sd(rw.refs[lists[0]])['data']['AlternateRows'] = 0
+    rw.add_class(lists[0], 'olr-fx-list'); rw.save()
+    return 'fixture rows tagged, alternate shading off'
+
+
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 
