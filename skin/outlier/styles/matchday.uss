@@ -90,17 +90,11 @@
   flex-shrink: 0;
 }
 
-/* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel shrunk to a 4x4 tile,
-   five stats squeezed together (Nathan 13 Dec 15:10). Wider and tall enough for FM's 14-stat page and the whole league
-   table, with padding inside the outline. Doubled class: FM's .height-100-percent on the same element wins a tie. */
+/* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel; its stats page now
+   carries FM's 14 stats (Nathan 13 Dec 15:10: "Improve this drop down too"). FM's replay controls (top right) covered its
+   header and page dots at the top of the screen (seen 13 Dec 15:45), so it starts lower. FM sizes the card to its pages:
+   a size or outline here drew a second, larger frame round it (13 Dec 16:00). */
 .olr-stats-drop.olr-stats-drop {
-  width: 420px;
-  height: 600px;
-  padding: 8px 12px 12px 12px;
-  border-width: 1px;
-  border-color: var(--olr-border);
-  border-radius: 6px;
-  /* FM's replay controls (top right) covered its header and page dots at the top of the screen (seen 13 Dec 15:45) */
   margin-top: 60px;
 }
 
@@ -130,4 +124,11 @@
 #HalfTimeReport #Card-frame > #Header,
 #FullTimeReport #Card-frame > #Header {
   display: none;
+}
+
+/* In-match league table rows: the club column takes the row's spare width, so club names read in full (tag from
+   matchday.py; seen cut 13 Dec 16:00 with the tile 40% empty). */
+.olr-lt-team.olr-lt-team {
+  flex-grow: 1;
+  flex-shrink: 1;
 }

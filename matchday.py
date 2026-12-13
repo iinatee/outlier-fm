@@ -326,18 +326,17 @@ def match_preview_plain(ctx):
 STATS_DROP = 'MatchStatsMomentumxGLatestScoreLiveTableCarousel_4x4'
 STATS_SWAPS = {   # page template -> bigger version of the same tile (alias, GUID)
     'MatchStats_4x4': ('MatchStats_4x8', 'e5e6b9fd210f7324b9e294cd75c7569d'),
-    'LiveTable_4x6': ('LiveTable_4x8', '6527b2aa0749db84d802288b4cb6434d'),
 }
 
 
-@patch(GLOBAL, 'Match day > Match Stats drop-down: 14 stats and the full live table, sized by the skin')
+@patch(GLOBAL, 'Match day > Match Stats drop-down: 14 stats, placed by the skin')
 def stats_dropdown(ctx):
     """The drop-down under the stats button (top right, in match) is FM's five-page carousel: match stats, momentum, xG
     story, latest scores, live table. Its stats page showed five stats squeezed into a small 4x4 tile (Nathan 13 Dec 15:10:
     "Improve this drop down too"). The stats page becomes FM's 4x8 version (14 stats: possession, shots, on target, xG,
-    OPPDA, clear-cut chances, corners, passes, crosses, fouls, yellow and red cards, distance, average rating) and the live
-    table page its 4x8 version (the whole league). The carousel's frame is tagged .olr-stats-drop: matchday.uss sizes it
-    and pads it so nothing touches its outline."""
+    OPPDA, clear-cut chances, corners, passes, crosses, fouls, yellow and red cards, distance, average rating). (The live
+    table's 4x8 page was tried: its legend covered the last rows, 13 Dec 16:00.) The carousel's frame is tagged
+    .olr-stats-drop: matchday.uss moves it below FM's replay controls."""
     t = ctx.tree(STATS_DROP)
     if not t: print(f'SKIP: {STATS_DROP} not found'); return None
     root = t.named('layout-tile-large_4x4-default')
@@ -404,3 +403,19 @@ def vis_fixture_global(ctx):
 @patch(GAMEWORLD, 'Match day > Shot and pass maps: fixture line tagged (game world tiles)')
 def vis_fixture_gameworld(ctx):
     return _tag_vis_fixture(ctx)
+
+
+
+@patch(GLOBAL, 'Match day > Live league table rows: the club column takes the row')
+def live_table_rows(ctx):
+    """FM's in-match league table row (MatchLeagueTableRow) sizes the club column to its content, so on the 8-column
+    in-match tile the names were still cut ("Roda JC Ke...") with ~40% of the tile empty right of the points (seen 13 Dec
+    16:00). The club column is tagged .olr-lt-team; matchday.uss lets it grow into the row."""
+    t = ctx.tree('MatchLeagueTableRow')
+    if not t: print('SKIP: MatchLeagueTableRow not found'); return None
+    team = [r for r in t.named('hasTeam')]
+    col = [t.refs[r]['data'].get('m_Parent', {}).get('rid') for r in team]
+    if len(col) != 1 or col[0] is None: print('SKIP: league table row club column not found'); return None
+    if not t.add_class(col[0], 'olr-lt-team'): return None
+    t.save()
+    return 'club column tagged olr-lt-team'
