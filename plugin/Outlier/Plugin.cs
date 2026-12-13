@@ -1,0 +1,47 @@
+using System;
+using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
+using Il2CppInterop.Runtime.Injection;
+using UnityEngine;
+
+namespace Outlier;
+
+// Outlier's plugin: things a skin can't do. Reads FM's data through FM's own
+// binding system and draws with Unity's Painter2D. Never writes game data.
+[BepInPlugin(Guid, "Outlier", Version)]
+public class Plugin : BasePlugin
+{
+    public const string Guid = "fm.outlier";
+    public const string Version = "0.2.0";
+
+    internal static ManualLogSource L;
+
+    public override void Load()
+    {
+        L = Log;
+        L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
+        Out.Start();
+        var h = new Harmony(Guid);
+        try { DataHubPizza.Install(h); }
+        catch (Exception e) { Out.Line("datahub: could not install, FM's radars stay: " + e); }
+        try
+        {
+            ClassInjector.RegisterTypeInIl2Cpp<Runner>();
+            AddComponent<Runner>();
+        }
+        catch (Exception e) { Out.Line("runner: could not attach: " + e); }
+    }
+}
+
+public class Runner : MonoBehaviour
+{
+    public Runner(IntPtr ptr) : base(ptr) { }
+
+    private void Update()
+    {
+        try { Probe.Tick(); }
+        catch (Exception e) { Out.Line("tick error: " + e.Message); }
+    }
+}

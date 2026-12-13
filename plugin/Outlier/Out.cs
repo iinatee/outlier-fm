@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using BepInEx;
 
-namespace Outlier.Probe;
+namespace Outlier;
 
 // Writes probe results to BepInEx\outlier-probe\. probe.log mirrors the
 // BepInEx log lines; other files hold larger dumps.

@@ -10,33 +10,14 @@ using SI.Bindable.Reference.Core;
 using SI.Core;
 using UnityEngine;
 
-namespace Outlier.Probe;
+namespace Outlier;
 
 internal static class Probe
 {
-    private static float _start = -1;
-    private static bool _schemaDone;
-    private static float _nextPaint;
-    private static bool _painted;
-
     public static void Tick()
     {
         float t = Time.realtimeSinceStartup;
-        if (_start < 0) _start = t;
-        float up = t - _start;
-
-        if (!_schemaDone && up > 15)
-        {
-            _schemaDone = true;
-            Safe("schema", Schema.Dump);
-        }
-        if (!_painted && up > 20 && t >= _nextPaint)
-        {
-            _nextPaint = t + 5;
-            try { _painted = Paint.TryAttach(); }
-            catch (Exception e) { Out.Line("paint: attach failed: " + e.Message); _painted = true; }
-        }
-        Paint.Tick(t);
+        try { DataHubPizza.Tick(t); } catch (Exception e) { Out.Line("datahub tick: " + e.Message); }
         Data.Tick(t);
     }
 
@@ -85,11 +66,25 @@ internal static class Fm
     }
 
     // Read a path relative to a value FM handed us (e.g. one player from a list).
-    public static void Request(TypedValue source, string path, Action<TypedValue> sink)
+    // Returns a handle so the binding can be released once answered.
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink)
     {
         var owner = new Il2CppSystem.Object();
         Keep.Add(owner);
-        BindingUtils.Request(B, source, path, owner, Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } }));
+        var cb = Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } });
+        var key = BindingUtils.Request(B, source, path, owner, cb);
+        return (key, cb);
+    }
+
+    // Release bindings made by Request. Call from Update, never from inside a callback.
+    public static void Release(List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> handles)
+    {
+        foreach (var h in handles)
+        {
+            try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
+            Keep.Remove(h.Cb);
+        }
+        handles.Clear();
     }
 
     public static string PropName(uint id)
@@ -112,6 +107,27 @@ internal static class Fm
     {
         var o = v?.Get();
         return o?.TryCast<Il2CppSystem.Collections.IList>();
+    }
+
+    // FM prefixes some names with a base64 link blob ("Click to view X's profile").
+    // Strip it: find the shortest base64 prefix that decodes to a blob ending in its own tooltip string.
+    public static string Text(string s)
+    {
+        if (string.IsNullOrEmpty(s) || s.Length < 12 || !s.StartsWith("BAAAA") && !s.StartsWith("AwAAA") && !s.StartsWith("AgAAA") && !s.StartsWith("AQAAA")) return s;
+        for (int k = 8; k <= s.Length; k += 4)
+        {
+            try
+            {
+                var bytes = Convert.FromBase64String(s.Substring(0, k));
+                string latin = System.Text.Encoding.Latin1.GetString(bytes);
+                int at = latin.IndexOf("Click to view ", StringComparison.Ordinal);
+                if (at < 4) continue;
+                int len = BitConverter.ToInt32(bytes, at - 4);
+                if (len > 0 && at + len == bytes.Length) return s.Substring(k);
+            }
+            catch { }
+        }
+        return s;
     }
 
     public static int N(Il2CppSystem.Collections.IList l) => l == null ? 0 : l.Cast<Il2CppSystem.Collections.ICollection>().Count;
@@ -177,6 +193,11 @@ internal static class Fm
                     if (n == "PropertyValue" || n == "Value") return Num(kv.Value);
                 }
                 return null;
+            }
+            var ntv = v.TryCast<NumericTypedValue>();
+            if (ntv != null)
+            {
+                try { double d0 = ntv.Value.GetDouble(); if (!double.IsNaN(d0)) return d0; } catch { }
             }
             string s = v.AsString();
             if (double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) return d;
