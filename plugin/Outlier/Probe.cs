@@ -24,6 +24,8 @@ internal static class Probe
         Run("league", () => League.Tick(t));
         Run("squad", () => Squad.Tick(t));
         Run("hover", () => Hover.Tick(t));
+        Run("pop", () => ScatterPop.Tick(t));
+        Run("playericon", () => PlayerIcon.Tick(t));
         Run("census", () => Census.Tick(t));
         Run("clubsite", () => ClubSite.Tick(t));
         Run("compare", () => Compare.Tick(t));

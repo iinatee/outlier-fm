@@ -38,6 +38,7 @@ internal static class Hover
 
     private static void ShowPostfix(Tooltip tooltip)
     {
+        try { ScatterPop.Shown(tooltip); } catch { }
         try
         {
             _pending = tooltip;

@@ -750,6 +750,8 @@ internal static class KeyFindings
             Clip(pl);
 
             var c1 = SquadCell(r, 0, false, false);
+            c1.style.alignItems = Align.Center;
+            PlayerIcon.For(c1, p.Obj);   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
             Fill(NameLink(c1, p.Raw, p.Name, 13.5f, Text, true));
             KeyCells(SquadCell(r, SquadCols[2].W, false, false), p, trusted);
             Lbl(SquadCell(r, SquadCols[3].W, true, false), Whole(p.Age), 13, Soft);

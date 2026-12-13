@@ -16,6 +16,7 @@ internal static class Squad
         public float Age = float.NaN, Rating = float.NaN, Apps = float.NaN;
         public float[] Values;
         public League.Template Template;
+        public Il2CppSystem.Object Obj;   // FM's player object (for FM's hover icon)
         public int? Score;
         public List<(string Label, int Pct)> Top = new(), Low = new();
         public float Minutes => Values[League.Measures.Length + 1];
@@ -85,6 +86,7 @@ internal static class Squad
         {
             var src = Sources.Dequeue();
             var p = new Player { Values = new float[fields.Length] };
+            try { p.Obj = src.Get(); } catch { }
             for (int f = 0; f < fields.Length; f++) p.Values[f] = float.NaN;
             Reading.Add(p);
             for (int f = 0; f < fields.Length; f++)

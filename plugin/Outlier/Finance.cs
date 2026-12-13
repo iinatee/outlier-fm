@@ -59,6 +59,33 @@ internal static class Finance
 
     public static bool Wants(VisualElement e) => e.name == BlockName;
 
+    // Census finds the block within about two seconds; that left the donut space empty at first
+    // (Nathan 22:13). When FM opens a screen, look for the block straight away, a few times a second
+    // for three seconds (FM fills the screen over a few frames).
+    private static VisualElement _look;
+    private static float _lookUntil, _lookAt;
+
+    public static void Look(VisualElement screen)
+    {
+        if (screen == null) return;
+        _look = screen;
+        _lookUntil = Time.realtimeSinceStartup + 3f;
+        _lookAt = 0;
+    }
+
+    private static void TickLook(float now)
+    {
+        if (_look == null) return;
+        if (now > _lookUntil || _look.panel == null) { _look = null; return; }
+        if (now < _lookAt) return;
+        _lookAt = now + 0.1f;
+        VisualElement b = null;
+        try { b = _look.Q(BlockName, (string)null); } catch { }
+        if (b == null) return;
+        _look = null;
+        Notice(b);
+    }
+
     // ---- FM's axis labels carry their year; the four plots line up (rework thread for Nathan 21:50:
     // "Can't see years, the charts aren't aligned properly") ------------------------------------------
 
@@ -184,6 +211,7 @@ internal static class Finance
     public static void Tick(float now)
     {
         TickMarker();
+        TickLook(now);
         foreach (var p in Pies.Values) p.TickHot();
         if (_block == null || now < _next) return;
         _next = now + 0.3f;
@@ -192,10 +220,14 @@ internal static class Finance
             if (_block.panel == null) { _block = null; Pies.Clear(); return; }
             HookCharts();
             AlignCharts(now);
+            // Nathan 22:13: "the space should at least be there" while it loads. The donut boxes (same size
+            // as the finished ones) go in as soon as the screen is seen, before FM's club binding answers.
+            Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true);
+            Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now, placeOnly: true);
             if (_club == null)
             {
                 if (now < _clubAt) return;
-                _clubAt = now + 2f;
+                _clubAt = now + 0.5f;
                 _club = Fm.Context(_block, "club", out var where);
                 if (_club == null) { if (_notes++ < 20) Out.Line("finance: no club binding above the block yet"); return; }
                 if (_notes++ < 20) Out.Line($"finance: club from {where}");
@@ -483,7 +515,7 @@ internal static class Finance
 
     private static readonly Dictionary<string, PieState> Pies = new();
 
-    private static void Pie(string kind, string prop, string slotName, string frameName, string caption, float now)
+    private static void Pie(string kind, string prop, string slotName, string frameName, string caption, float now, bool placeOnly = false)
     {
         if (!Pies.TryGetValue(kind, out var st) || st.Host == null || st.Host.panel == null)
         {
@@ -491,7 +523,9 @@ internal static class Finance
             if (host == null) return;
             st = new PieState { Kind = kind, Caption = caption, Host = host };
             Pies[kind] = st;
+            BuildPie(st, loading: true);
         }
+        if (placeOnly) return;
         if (st.Period != _period || st.Version != _periodVersion)
         {
             Fm.Release(st.Handles);
@@ -527,6 +561,7 @@ internal static class Finance
         string ours = "olr-fin-pie-" + kind;
         if (slot != null)
         {
+            BoxBreakdown(slot);
             for (int i = 0; i < slot.hierarchy.childCount; i++) if (slot.hierarchy[i]?.name == ours) return slot.hierarchy[i];
             var h = new VisualElement { name = ours };
             h.style.flexGrow = 1;
@@ -542,6 +577,27 @@ internal static class Finance
         frame.Add(own);
         if (_notes++ < 20) Out.Line($"finance: {kind} donut appended to #{frameName} (no rework slot)");
         return own;
+    }
+
+    // Nathan 22:13 "Box off the breakdown too": FM's breakdown table beside our donut (the other children
+    // of the rework's split row) gets the same box as the donut, so the two read as a pair.
+    private static void BoxBreakdown(VisualElement slot)
+    {
+        var row = slot.hierarchy.parent;
+        if (row == null) return;
+        for (int i = 0; i < row.hierarchy.childCount; i++)
+        {
+            var c = row.hierarchy[i];
+            if (c == null || c.Pointer == slot.Pointer || c.ClassListContains("olr-fin-boxed")) continue;
+            c.AddToClassList("olr-fin-boxed");
+            c.style.backgroundColor = Hex(0x141B24);
+            Border(c, 1, Hex(0x2B3644));
+            Radius(c, 6);
+            c.style.paddingLeft = 10; c.style.paddingRight = 10; c.style.paddingTop = 8; c.style.paddingBottom = 8;
+            c.style.marginLeft = 10;
+            c.style.overflow = Overflow.Hidden;
+            if (_notes++ < 20) Out.Line($"finance: boxed the breakdown #{c.name} ({c.GetType().Name}) beside #{slot.name}");
+        }
     }
 
     private static void Ask(PieState st, string path)
@@ -582,6 +638,7 @@ internal static class Finance
         host.style.backgroundColor = Hex(0x141B24);
         Border(host, 1, Hex(0x2B3644));
         Radius(host, 6);
+        host.style.minHeight = 196;   // chips 26 + gap 6 + donut 150 + padding 16: held while loading too
 
         var chips = Row(host);
         chips.style.marginLeft = -4;
@@ -619,16 +676,28 @@ internal static class Finance
         for (int i = 0; i < items.Count; i++) if (items[i].C.a == 0) items[i].C = Palette[i % Palette.Length];
         double total = items.Sum(x => x.V);
 
+        const float D = 150;
         if (loading || items.Count == 0 || total <= 0)
         {
+            // The same footprint as the finished donut (an empty ring where it will be), so nothing jumps.
+            var ring = new VisualElement();
+            ring.style.width = D; ring.style.height = D; ring.style.flexShrink = 0;
+            body.Add(ring);
+            Paint(ring, (p, rect) =>
+            {
+                var c = rect.center;
+                float R = Mathf.Min(rect.width, rect.height) / 2f - 7f;
+                Sector(p, c, R * 0.6f, R, -90f, 269.9f, Hex(0x1F2935));
+            }, Keep);
             var msg = Lbl(body, loading ? "Reading FM's breakdown…" : $"Nothing recorded for {PeriodNames[_period].ToLowerInvariant()}.", 12.5f, Muted);
-            msg.style.marginTop = 20; msg.style.marginBottom = 20;
+            msg.style.marginLeft = 16;
+            msg.style.flexShrink = 1;
+            msg.style.whiteSpace = WhiteSpace.Normal;
             if (!loading && _notes++ < 20) Out.Line($"finance: {st.Kind} {Periods[_period]}: {st.Items.Count} rows, none above zero");
             return;
         }
         if (_notes++ < 20) Out.Line($"finance: {st.Kind} {Periods[_period]}: " + string.Join(", ", items.Select(x => $"{x.Name}={x.V}({x.Shown})")));
 
-        const float D = 150;
         var canvas = new VisualElement { name = "olr-fin-donut" };
         canvas.style.width = D; canvas.style.height = D;
         canvas.style.flexShrink = 0;

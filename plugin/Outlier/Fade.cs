@@ -41,6 +41,7 @@ internal static class Fade
     private static void PanelPostfix(VisualElement element)
     {
         try { if (In(element, 0.16f)) _panels++; } catch { }
+        try { Finance.Look(element); } catch { }
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)

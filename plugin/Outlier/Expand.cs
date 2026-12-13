@@ -239,9 +239,11 @@ internal static class Expand
 
     public static void Tick(float now)
     {
+        TickOrphan(now);
         if (_switch == null) return;
         if (_switch.panel == null || _host == null || _host.panel == null)
         {
+            DropCard(now);
             Close("Data Hub left the screen");
             _root?.RemoveFromHierarchy();
             _root = null;
@@ -268,9 +270,17 @@ internal static class Expand
         if (_tile == null && Cards.Count > 0 && now >= _cardAt) { _cardAt = now + 0.05f; TryCards(now); }
         if (_closing > 0) { Closing(now); return; }
         if (_closeAsked) { _closeAsked = false; Back(now); }
+        TickTab(now);
         if (_tile == null) return;
         if (_card != null && (_card.panel == null || !Displayed(_card, null))) { Close("FM's card closed"); return; }
-        if (_tile.panel == null || _grid.panel == null || !Displayed(_grid, _host)) { Close("tile or tab no longer shown"); return; }
+        if (_tile.panel == null || _grid.panel == null || !Displayed(_grid, _host))
+        {
+            // Nathan 22:13: the Data Hub tabs must work from a tile. A tab click now reaches FM's tab bar
+            // (the invisible card layer lets it through); FM switches page, and our view and FM's card go.
+            DropCard(now);
+            Close("tile or tab no longer shown");
+            return;
+        }
         Enforce(now);
         Place();
         if (now < _readAt) return;
@@ -399,7 +409,9 @@ internal static class Expand
             Fade.Cancel(card);
             card.style.opacity = 0f;
             parent = Layer(card) ?? _host;
+            PassThrough(card);
         }
+        ListenAtRoot(_switch);
         if (_root.hierarchy.parent == null || _root.hierarchy.parent.Pointer != parent.Pointer)
         {
             _root.RemoveFromHierarchy();
@@ -461,6 +473,7 @@ internal static class Expand
     private static void Close(string why)
     {
         TipWho = null;
+        RestorePicking();
         if (_card != null)
         {
             try { if (_card.panel != null) _card.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
@@ -478,6 +491,232 @@ internal static class Expand
         _m = null;
         Keep.Clear();
         Note("expand: closed (" + why + ")");
+    }
+
+    // ---- the Data Hub tabs stay usable while a tile is open (Nathan 22:13) ---------------------------
+    //
+    // FM's card stays open (invisible) under our view, and its full-screen layer used to take every click
+    // outside our view: a click on "Key Findings" only closed the card. Now the full-screen elements of
+    // the card's layer ignore the pointer while our view is up, so the tab bar gets the click (and its
+    // hover and hand cursor) as usual. In case something in the layer still takes it, a listener at the
+    // panel root catches a press over a tab name, closes our view and FM's card, then selects that tab
+    // through FM's own selectedTabIndex variable.
+
+    private static readonly List<(VisualElement El, PickingMode Was)> Picking = new();
+    private static VisualElement _layerTop;
+    private static readonly HashSet<IntPtr> RootsHeard = new();
+    private static int _pendingTab = -1;
+    private static float _tabAt, _tabCheckAt;
+    private static int _tabWant = -1;
+    private static bool _swallow;
+
+    private static readonly Dictionary<string, int> TabNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Key Findings"] = 0, ["Last Match"] = 1, ["Team Analytics"] = 2, ["Team Analysis"] = 2, ["Player Analytics"] = 3,
+        ["Player Analysis"] = 3, ["Formation Analysis"] = 4, ["Goal Analysis"] = 5, ["Set Piece Analysis"] = 6, ["Set Pieces Analysis"] = 6,
+    };
+
+    private static void PassThrough(VisualElement card)
+    {
+        RestorePicking();
+        try
+        {
+            var top = card.panel?.visualTree;
+            if (top == null) return;
+            var tb = top.worldBound;
+            _layerTop = card;
+            for (var a = card; a != null && a.Pointer != top.Pointer; a = a.hierarchy.parent)
+            {
+                if (a.Pointer == _host?.Pointer || IsAncestor(a, _switch)) break;           // never the screen under it
+                _layerTop = a;
+                var wb = a.worldBound;
+                if (wb.width < tb.width * 0.9f || wb.height < tb.height * 0.6f) continue;   // the card itself: small, centred
+                Picking.Add((a, a.pickingMode));
+                a.pickingMode = PickingMode.Ignore;
+                // full-screen backdrops beside the card in this layer (FM's click-outside-to-close catcher)
+                var par = a.hierarchy.parent;
+                if (par == null || IsAncestor(par, _switch)) continue;
+                for (int i = 0; i < par.hierarchy.childCount; i++)
+                {
+                    var sib = par.hierarchy[i];
+                    if (sib == null || sib.Pointer == a.Pointer || (_root != null && sib.Pointer == _root.Pointer) || IsAncestor(sib, _switch)) continue;
+                    var sb = sib.worldBound;
+                    if (sb.width < tb.width * 0.9f || sb.height < tb.height * 0.6f || sib.pickingMode == PickingMode.Ignore) continue;
+                    if (sib.hierarchy.childCount > 0) continue;   // only empty catchers, never another screen
+                    Picking.Add((sib, sib.pickingMode));
+                    sib.pickingMode = PickingMode.Ignore;
+                }
+            }
+            Note($"expand: {Picking.Count} full-screen card layer element(s) let clicks through to the tabs");
+        }
+        catch (Exception e) { Note("expand: pass-through: " + e.Message); }
+    }
+
+    // Our view is gone but FM's (invisible) card is still open, because the page changed under it (a tab
+    // click passed through) or the screen did: close the card as Back does; if it stays, show it again.
+    private static VisualElement _orphan;
+    private static int _orphanStep;
+    private static float _orphanAt;
+
+    private static void DropCard(float now)
+    {
+        var c = _card;
+        if (c == null || c.panel == null) return;
+        _card = null;   // so Close leaves it invisible while it closes
+        _closing = 0;
+        _orphan = c; _orphanStep = 0; _orphanAt = now;
+        Note("expand: page or screen changed under an open tile: closing FM's card");
+    }
+
+    private static void TickOrphan(float now)
+    {
+        if (_orphan == null) return;
+        try
+        {
+            if (_orphan.panel == null || !Displayed(_orphan, null)) { _orphan = null; return; }
+            if (now < _orphanAt) return;
+            switch (_orphanStep++)
+            {
+                case 0:
+                    _orphan.TryCast<BaseCardTemplateImpl>()?.OnClicked();
+                    _orphanAt = now + 0.4f;
+                    break;
+                case 1:
+                    _orphan.SendEvent(UnityEngine.UIElements.EventBase<NavigationCancelEvent>.GetPooled());
+                    _orphanAt = now + 0.4f;
+                    break;
+                default:
+                    _orphan.style.opacity = new StyleFloat(StyleKeyword.Null);
+                    Note("expand: FM's card stayed open; shown again so its X can close it");
+                    _orphan = null;
+                    break;
+            }
+        }
+        catch (Exception e) { Note("expand: orphan card: " + e.Message); _orphan = null; }
+    }
+
+    private static void RestorePicking()
+    {
+        foreach (var (el, was) in Picking) { try { if (el.panel != null) el.pickingMode = was; } catch { } }
+        Picking.Clear();
+    }
+
+    private static void ListenAtRoot(VisualElement anyInPanel)
+    {
+        var top = anyInPanel?.panel?.visualTree;
+        if (top == null || RootsHeard.Contains(top.Pointer)) return;
+        RootsHeard.Add(top.Pointer);
+        try
+        {
+            Action<PointerDownEvent> down = e => { try { RootDown(e); } catch (Exception ex) { Note("expand: root down: " + ex.Message); } };
+            Action<PointerUpEvent> up = e => { if (_swallow) { _swallow = false; e.StopImmediatePropagation(); } };
+            var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+            var ud = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
+            HookKeep.Add(down); HookKeep.Add(up); HookKeep.Add(dd); HookKeep.Add(ud);
+            top.RegisterCallback<PointerDownEvent>(dd, TrickleDown.TrickleDown);
+            top.RegisterCallback<PointerUpEvent>(ud, TrickleDown.TrickleDown);
+            Note("expand: listening for Data Hub tab clicks while a tile is open");
+        }
+        catch (Exception e) { Note("expand: root listen: " + e.Message); }
+    }
+
+    private static void RootDown(PointerDownEvent e)
+    {
+        if (e.button != 0 || _tile == null || _card == null || _switch == null) return;
+        Vector2 pos = e.position;
+        if (_root != null && _root.worldBound.Contains(pos)) return;
+        VisualElement target = null;
+        try { target = e.target?.TryCast<VisualElement>(); } catch { }
+        // The click already goes to the screen (the pass-through worked): FM's tab bar handles it.
+        if (target != null && !IsAncestor(_layerTop ?? _card, target)) return;
+        int idx = TabAt(pos);
+        if (idx < 0) return;
+        e.StopImmediatePropagation();
+        _swallow = true;
+        _pendingTab = idx;
+        _closeAsked = true;
+        Note($"expand: tab {idx} pressed through FM's card layer (target #{target?.name}): closing the tile, then switching");
+    }
+
+    // The Data Hub tab whose name is under the pointer (the header above the tab switch), or -1.
+    private static int TabAt(Vector2 pos)
+    {
+        var sb = _switch.worldBound;
+        if (pos.y >= sb.yMin) return -1;
+        VisualElement header = null;
+        int up = 0;
+        for (var a = _switch.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
+        {
+            VisualElement h = null;
+            try { h = a.Q("ReportHeader", (string)null); } catch { }
+            if (h != null) { header = h; break; }
+        }
+        if (header == null) return -1;
+        foreach (var el in Walk(header))
+        {
+            var te = el.TryCast<TextElement>();
+            if (te == null) continue;
+            string t = Clean(Fm.Text(te.text ?? ""));
+            if (t.Length == 0 || !TabNames.TryGetValue(t, out int i)) continue;
+            var r = el.worldBound;
+            var hit = new Rect(r.x - 12, r.y - 12, r.width + 24, r.height + 24);
+            if (hit.Contains(pos)) return i;
+        }
+        return -1;
+    }
+
+    private static void TickTab(float now)
+    {
+        if (_pendingTab >= 0 && _tile == null && _card == null && _closing == 0)
+        {
+            int idx = _pendingTab;
+            _pendingTab = -1;
+            if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = now + 0.5f; }
+        }
+        if (_tabWant >= 0 && now >= _tabCheckAt)
+        {
+            int shown = ShownIndex();
+            Note(shown == _tabWant ? $"expand: Data Hub page {_tabWant} selected" : $"expand: asked for page {_tabWant}, FM shows {shown}");
+            _tabWant = -1;
+        }
+    }
+
+    private static int ShownIndex()
+    {
+        if (_switch == null) return -1;
+        for (int i = 0; i < _switch.hierarchy.childCount; i++)
+        {
+            var c = _switch.hierarchy[i];
+            if (c != null && c.resolvedStyle.display != DisplayStyle.None) return i;
+        }
+        return -1;
+    }
+
+    private static bool SetTab(int idx)
+    {
+        try
+        {
+            var span = Fm.Span("selectedTabIndex");
+            for (var a = _switch; a != null; a = a.hierarchy.parent)
+            {
+                var keys = new List<Bindings.Key>();
+                try { var bv = a.TryCast<BindingVariables>(); if (bv != null) keys.Add(bv.Key); } catch { }
+                try { var br = a.TryCast<BindingRoot>(); if (br != null) keys.Add(br.Key); } catch { }
+                foreach (var k0 in keys)
+                {
+                    var k = k0;
+                    if (!k.IsValid()) continue;
+                    var nk = Fm.B.FindNodeWithName(ref k, ref span);
+                    if (!nk.IsValid()) continue;
+                    Fm.B.Set(ref nk, TypedValue.Create(idx));
+                    Note($"expand: selectedTabIndex = {idx} (on #{a.name} {a.GetType().Name})");
+                    return true;
+                }
+            }
+            Note("expand: selectedTabIndex not found above the tab switch");
+        }
+        catch (Exception e) { Note("expand: set tab: " + e.Message); }
+        return false;
     }
 
     private static void MakeRoot()
