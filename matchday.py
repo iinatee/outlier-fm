@@ -293,23 +293,17 @@ def match_layouts(ctx):
 
 # ---------------------------------------------------------------- pre-match: the match preview tile, a plain Outlier tile
 
-@patch(GAMEWORLD, 'Match day > Match preview tile: a plain tile instead of the competition-themed fixture card')
+@patch(GAMEWORLD, 'Match day > Match preview tile: tagged so the skin can drop the competition picture')
 def match_preview_plain(ctx):
     """FM draws the 8x4 match preview on its fixture-card template (tile-wide-8x4 = tile-figma-fixture-background-template:
-    the competition's picture under a light gradient). On Team News it stood out as the one grey-gradient tile (seen 13 Dec
-    13:55). The same template already holds FM's plain tile (its "no fixture" state uses tile-figma-base-template), so the
-    fixture state is drawn on that one too. Both the alias and the instance's templateId are set (menus.py lesson)."""
+    the competition's picture, #fixture-background, under a gradient). On Team News it stood out as the one grey tile (seen
+    13 Dec 13:55). Swapping in FM's plain tile lost the tile's title (FM fills the title only on the fixture card; seen
+    14:10 and 14:50), so the card stays and the tile is tagged .olr-mp-plain: matchday.uss hides its picture."""
     t = ctx.tree('MatchPreviewTile_8x4')
     if not t: print('SKIP: MatchPreviewTile_8x4 not found'); return None
-    fx = t.named('Fixture'); nf = t.named('NoFixture')
-    if len(fx) != 1 or len(nf) != 1: print('SKIP: match preview states not as expected'); return None
-    plain = t.refs[nf[0]]['data'].get('m_TemplateAlias'); el = t.refs[fx[0]]['data']
-    if plain != 'tile-figma-base-template' or el.get('m_TemplateAlias') != 'tile-wide-8x4':
-        print('SKIP: match preview templates not as expected', plain, el.get('m_TemplateAlias')); return None
-    el['m_TemplateAlias'] = plain; t.sd(t.refs[fx[0]])['data']['templateId'] = plain
-    # FM's .hide-tile-title hides .tile-title-color, which the fixture card's title doesn't carry but the plain tile's does:
-    # kept, the title went missing (seen 13 Dec 14:10)
-    cl = el.get('m_Classes') or []
-    if 'hide-tile-title' in cl: cl.remove('hide-tile-title')
+    fx = t.named('Fixture')
+    if len(fx) != 1 or t.refs[fx[0]]['data'].get('m_TemplateAlias') != 'tile-wide-8x4':
+        print('SKIP: match preview fixture state not as expected'); return None
+    if not t.add_class(fx[0], 'olr-mp-plain'): return None
     t.save()
-    return 'fixture state on tile-figma-base-template, title shown'
+    return 'fixture state tagged olr-mp-plain'
