@@ -624,18 +624,6 @@
 
 /* Competition overview: fixed column widths, so nothing resizes when the competition data arrives (Nathan 22:39:
    "takes a few seconds to load ... and then skips") */
-.olr-cs-row.olr-cs-row.olr-cs-row {
-    overflow: hidden;
-}
-
-.olr-cs-table.olr-cs-table.olr-cs-table {
-    flex-grow: 1;
-    flex-shrink: 1;
-    flex-basis: 0;
-    min-width: 0;
-    overflow: hidden;
-}
-
 .olr-cs-totw.olr-cs-totw.olr-cs-totw {
     width: 328px;
     min-width: 328px;
@@ -646,9 +634,9 @@
 }
 
 .olr-cs-transfers.olr-cs-transfers.olr-cs-transfers {
-    width: 420px;
-    min-width: 420px;
-    max-width: 420px;
+    width: 400px;
+    min-width: 400px;
+    max-width: 400px;
     flex-shrink: 0;
     flex-grow: 0;
     flex-basis: auto;
@@ -656,9 +644,9 @@
 }
 
 .olr-cs-news.olr-cs-news.olr-cs-news {
-    width: 320px;
-    min-width: 320px;
-    max-width: 320px;
+    width: 312px;
+    min-width: 312px;
+    max-width: 312px;
     flex-shrink: 0;
     flex-grow: 0;
     flex-basis: auto;

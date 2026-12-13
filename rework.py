@@ -544,10 +544,11 @@ def player_stats_block(ctx):
 # ---------------------------------------------------------------- Competition overview (league site)
 from matchday import _component, _desc   # noqa: E402  (a plain module: importing it doesn't register its patches twice)
 
-COMP_SITE_BLOCK_W = 28
-COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 8, (4, 8)),
-                   ('CompetitionStatsTileDescription', 4, 0, 4, 4, (4, 4)),
-                   ('CompetitionsAboutPastWinnersTileDescription', 4, 4, 4, 4, (4, 4)))
+# 22:51 in game the Eredivisie overview grid was only ~30 columns wide at 3440 (not the ~37 of the match screens), so a
+# 28 + 8 layout ran off the right edge. Now 26 + one column of 4 = 30; the block takes any spare width.
+COMP_SITE_BLOCK_W = 26
+COMP_SITE_SLICE = (('FixturesTileDescription', 0, 0, 4, 4, (4, 4)),
+                   ('CompetitionStatsTileDescription', 0, 4, 4, 4, (4, 4)))
 
 
 @patch(TILE_LAYOUTS, 'Competition overview: an extra column of fixtures, team stats and past winners')
@@ -569,7 +570,7 @@ def competition_site_more(ctx):
     gcs.extend(right)
     _allow_descs(ctx, tt, [d for d, *_ in COMP_SITE_SLICE])
     o.save_typetree(tt)
-    return f'block {COMP_SITE_BLOCK_W} + fixed column: fixtures 4x8, team stats 4x4, past winners 4x4'
+    return f'block {COMP_SITE_BLOCK_W} + fixed column of 4: fixtures 4x4, team stats 4x4'
 
 
 def _allow_descs(ctx, tt, names):
@@ -760,8 +761,9 @@ def competition_site_steady(ctx):
     n = 0
     t = ctx.tree('CompetitionSiteBlock')
     if not t: print('SKIP: CompetitionSiteBlock not found'); return None
-    want = {'LeagueTable': 'olr-cs-table', 'TeamOfTheWeek': 'olr-cs-totw', 'TransferNewsVisible': 'olr-cs-transfers',
-            'CompNews': 'olr-cs-news', 'TeamOfTheWeekTitleVisible': 'olr-cs-title', 'ActiveNoParent': 'olr-cs-row'}
+    want = {'TeamOfTheWeek': 'olr-cs-totw', 'TransferNewsVisible': 'olr-cs-transfers',
+            'CompNews': 'olr-cs-news', 'TeamOfTheWeekTitleVisible': 'olr-cs-title'}
+    # (22:51: giving the table column min-width 0 / overflow hidden cut the table's left half off; it keeps FM's sizing)
     for name, cls in want.items():
         r = t.named(name)
         if not r: print('SKIP: competition overview: no', name); return None
