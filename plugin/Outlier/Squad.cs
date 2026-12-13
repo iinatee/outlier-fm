@@ -12,7 +12,7 @@ internal static class Squad
 {
     public sealed class Player
     {
-        public string Name = "", Pos = "", AppsText = "", RatingFrom = "", AppsFrom = "";
+        public string Name = "", Raw = "", Pos = "", AppsText = "", RatingFrom = "", AppsFrom = "";
         public float Age = float.NaN, Rating = float.NaN, Apps = float.NaN;
         public float[] Values;
         public League.Template Template;
@@ -96,7 +96,7 @@ internal static class Squad
                     p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
                 });
             }
-            Ask(src, "Name", tv => p.Name = Fm.Text(tv?.AsString() ?? ""));
+            Ask(src, "Name", tv => { p.Raw = tv?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); });
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
             // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33);
             // they live on his season stats row. Several paths are asked; the first number wins.

@@ -1,46 +1,46 @@
-/* Outlier: Data Hub graphs in Outlier's data colours (Nathan 13 Dec 17:31: "match the theme of Outlier's").
-   Same language as the Data Hub mock-up v2 and the plugin's pizzas:
-     ours / better  = blue   #3B9BE8   (deep fill #2C6EA6, light text #8CC4F2)
-     theirs / worse = orange #E07B39   (deep fill #A85A2C, light text #F0A878)
-     intensity      = blue ramp on the slate surface; own team = magenta #FF5FAE (datahub-look.uss).
-   Written by the plugin thread. Selectors are FM's own classes (checked in ui-styles_assets_default
-   and the gameworld/global templates); run tools_specificity.py on this sheet like the others.
-   Not touched: Last Match charts drawn in the two clubs' colours (xG story, momentum, pass map,
-   average positions, action zones). Club screens keep club colours (Nathan 12 Dec). */
+/* Outlier: Data Hub graphs in the percentile-band colours (Nathan 13 Dec 19:54: "I want these colours used for
+   the data hub", pointing at the hover card's data panel). The bands, as in the hover card, KF screen and pizzas:
+     gold   #FFD60A  top (90+ / much better)
+     green  #4ED67E  good (65+ / better)
+     blue   #3CC4F5  middle (35+ / level)
+     violet #8478E0  low (below 35 / worse)
+   Two-sided charts (scoring v conceding, for v against) use green for ours and violet for theirs.
+   Intensity ramps run violet -> blue -> green -> gold. Written by the plugin thread; selectors are FM's own
+   classes (ui-styles_assets_default + templates). Run tools_specificity.py on it like the other sheets.
+   Imported after datahub-look.uss, so the verdict chips here replace its blue/orange.
+   Not touched: Last Match two-team charts keep club colours (Nathan chose, 13 Dec 19:49). */
 
-/* Heat maps (FMHeatMap palette and the key under it): FM green to red -> slate to blue to ice.
-   These :root tokens are only used by heat-map and pass-map keys. */
+/* Heat maps (FMHeatMap palette + key). */
 :root {
-    --colours-heat-maps-arrow-1-low: rgba(59, 155, 232, 0.10);
-    --colours-heat-maps-arrow-2: rgba(59, 155, 232, 0.35);
-    --colours-heat-maps-arrow-3: rgba(59, 155, 232, 0.65);
-    --colours-heat-maps-arrow-4: rgb(59, 155, 232);
-    --colours-heat-maps-arrow-5: rgb(124, 192, 242);
-    --colours-heat-maps-arrow-6-high: rgb(214, 236, 252);
+    --colours-heat-maps-arrow-1-low: rgba(132, 120, 224, 0.18);
+    --colours-heat-maps-arrow-2: rgba(132, 120, 224, 0.55);
+    --colours-heat-maps-arrow-3: rgb(60, 196, 245);
+    --colours-heat-maps-arrow-4: rgb(78, 214, 126);
+    --colours-heat-maps-arrow-5: rgb(190, 222, 90);
+    --colours-heat-maps-arrow-6-high: rgb(255, 214, 10);
 }
 
-/* Zone bars (Team Analytics: Defensive Actions, Possession Lost/Gained, Passes attempted;
-   Set Pieces: first-contact zones): FM green intensity 1-8 -> Outlier blue intensity. */
-.zone-map-bar-intensity-1 { background-color: rgba(59, 155, 232, 0.05); }
-.zone-map-bar-intensity-2 { background-color: rgba(59, 155, 232, 0.09); }
-.zone-map-bar-intensity-3 { background-color: rgba(59, 155, 232, 0.15); }
-.zone-map-bar-intensity-4 { background-color: rgba(59, 155, 232, 0.22); }
-.zone-map-bar-intensity-5 { background-color: rgba(59, 155, 232, 0.31); }
-.zone-map-bar-intensity-6 { background-color: rgba(59, 155, 232, 0.40); }
-.zone-map-bar-intensity-7 { background-color: rgba(59, 155, 232, 0.52); }
-.zone-map-bar-intensity-8 { background-color: rgba(59, 155, 232, 0.66); }
+/* Zone bars (Team Analytics zone maps, set-piece first contacts): intensity 1-8. */
+.zone-map-bar-intensity-1 { background-color: rgba(132, 120, 224, 0.1); }
+.zone-map-bar-intensity-2 { background-color: rgba(132, 120, 224, 0.22); }
+.zone-map-bar-intensity-3 { background-color: rgba(60, 196, 245, 0.18); }
+.zone-map-bar-intensity-4 { background-color: rgba(60, 196, 245, 0.3); }
+.zone-map-bar-intensity-5 { background-color: rgba(78, 214, 126, 0.26); }
+.zone-map-bar-intensity-6 { background-color: rgba(78, 214, 126, 0.4); }
+.zone-map-bar-intensity-7 { background-color: rgba(255, 214, 10, 0.42); }
+.zone-map-bar-intensity-8 { background-color: rgba(255, 214, 10, 0.62); }
 .zonemap-label-background { background-color: rgb(15, 21, 29); }
 
-/* Goal Analysis, Positions: saturated green / pure red boxes with white borders. */
+/* Goal Analysis, Positions boxes. */
 .team-report-goal-analysis-positions-item-goals-scoring {
-    background-color: rgb(44, 110, 166);
-    border-color: rgb(124, 192, 242);
+    background-color: rgba(78, 214, 126, 0.3);
+    border-color: rgb(78, 214, 126);
     border-width: 1px;
     border-radius: 4px;
 }
 .team-report-goal-analysis-positions-item-goals-conceding {
-    background-color: rgb(168, 90, 44);
-    border-color: rgb(240, 168, 120);
+    background-color: rgba(132, 120, 224, 0.32);
+    border-color: rgb(132, 120, 224);
     border-width: 1px;
     border-radius: 4px;
 }
@@ -51,39 +51,80 @@
     border-radius: 4px;
 }
 
-/* Goal Analysis, Goal Times bars: pale green / red. */
-.team-report-goal-analysis-goal-times-scoring { background-color: rgb(59, 155, 232); }
-.team-report-goal-analysis-goal-times-conceding { background-color: rgb(224, 123, 57); }
+/* Goal Times bars. */
+.team-report-goal-analysis-goal-times-scoring { background-color: rgb(78, 214, 126); }
+.team-report-goal-analysis-goal-times-conceding { background-color: rgb(132, 120, 224); }
 
-/* Goal Areas and shot maps: dark green / maroon cells. */
-.data_display-graph-shotmap-data-type-data { background-color: rgba(59, 155, 232, 0.28); }
-.data_display-graph-shotmap-data-type-data-opponent { background-color: rgba(224, 123, 57, 0.28); }
+/* Goal Areas and shot maps. */
+.data_display-graph-shotmap-data-type-data { background-color: rgba(78, 214, 126, 0.24); }
+.data_display-graph-shotmap-data-type-data-opponent { background-color: rgba(132, 120, 224, 0.28); }
 .data_display-graph-shotmap-data { border-color: rgb(62, 76, 94); }
 .data-display-data_display-graph-shotmap-layout { border-color: rgb(62, 76, 94); }
-.shot-map-string.body-language-very-positive-text-colour { color: rgb(140, 196, 242); }
-.shot-map-string.general-performance-much-worse { color: rgb(240, 168, 120); }
+.shot-map-string.body-language-very-positive-text-colour { color: rgb(78, 214, 126); }
+.shot-map-string.general-performance-much-worse { color: rgb(170, 160, 240); }
 
-/* Formation Analysis: clear-cut chances for (bright green) / against (red). */
-#ip-data-text { color: rgb(59, 155, 232); }
-#oop-data-text { color: rgb(224, 123, 57); }
+/* Formation Analysis: clear-cut chances for / against. */
+#ip-data-text { color: rgb(78, 214, 126); }
+#oop-data-text { color: rgb(132, 120, 224); }
 .team-report-formation-circle { background-color: rgb(169, 179, 192); }
 
-/* Set Pieces: routine pie chart and its legend (FM green / blue / cyan). */
+/* Set Pieces routine pie chart and legend. */
 .pie-chart-set-piece-colours {
-    --chart-colour-1: rgb(59, 155, 232);
-    --chart-colour-2: rgb(224, 123, 57);
-    --chart-colour-3: rgb(169, 179, 192);
+    --chart-colour-1: rgb(78, 214, 126);
+    --chart-colour-2: rgb(60, 196, 245);
+    --chart-colour-3: rgb(132, 120, 224);
 }
-.set-piece-pie-chart-routine-one { color: rgb(59, 155, 232); }
-.set-piece-pie-chart-routine-two { color: rgb(224, 123, 57); }
-.set-piece-pie-chart-routine-three { color: rgb(169, 179, 192); }
+.set-piece-pie-chart-routine-one { color: rgb(78, 214, 126); }
+.set-piece-pie-chart-routine-two { color: rgb(60, 196, 245); }
+.set-piece-pie-chart-routine-three { color: rgb(132, 120, 224); }
 
-/* Expanded scatter popup (ScatterChartPlayerTeamGeometry): big light-grey discs, no ring ->
-   the same dots as the inline scatter tiles (datahub_scatter_dots: fill #6B7787, ring #1D2632). */
+/* Expanded scatter popup dots (same as the inline scatter tiles). */
 .scatter-graph-block-circle {
     background-color: rgb(107, 119, 135);
     border-color: rgb(29, 38, 50);
     border-width: 1px;
     width: 12px;
     height: 12px;
+}
+
+/* Verdict chips (classes from the datahub_verdicts patch): much better gold, better green, level blue, worse violet. */
+.olr-verdict-bg-better2 {
+    background-color: rgba(255, 214, 10, 0.22);
+}
+.olr-verdict-bg-better2.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
+.olr-verdict-bg-better2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
+    border-width: 1px;
+    border-color: rgba(255, 214, 10, 0.8);
+}
+.olr-verdict-bg-better1 {
+    background-color: rgba(78, 214, 126, 0.16);
+}
+.olr-verdict-bg-better1.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
+.olr-verdict-bg-better1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
+    border-width: 1px;
+    border-color: rgba(78, 214, 126, 0.6);
+}
+.olr-verdict-bg-even {
+    background-color: rgba(60, 196, 245, 0.12);
+}
+.olr-verdict-bg-even.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
+.olr-verdict-bg-even > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
+    border-width: 1px;
+    border-color: rgba(60, 196, 245, 0.45);
+}
+.olr-verdict-bg-worse1 {
+    background-color: rgba(132, 120, 224, 0.16);
+}
+.olr-verdict-bg-worse1.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
+.olr-verdict-bg-worse1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
+    border-width: 1px;
+    border-color: rgba(132, 120, 224, 0.55);
+}
+.olr-verdict-bg-worse2 {
+    background-color: rgba(132, 120, 224, 0.28);
+}
+.olr-verdict-bg-worse2.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
+.olr-verdict-bg-worse2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
+    border-width: 1px;
+    border-color: rgba(132, 120, 224, 0.8);
 }

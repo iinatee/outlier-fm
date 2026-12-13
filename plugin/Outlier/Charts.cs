@@ -69,6 +69,12 @@ internal static class Charts
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
     private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
+    // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
+    // "I want these colours used for the data hub"): gold 90+, green 65+, blue 35+, violet below, on the
+    // stat's place between the league's lowest and highest (FM's min/max for the chart).
+    internal static readonly Color BandGold = Hex(0xFFD60A), BandGreen = Hex(0x4ED67E), BandBlue = Hex(0x3CC4F5), BandViolet = Hex(0x8478E0);
+    internal static Color Band(float t) => t >= 0.9f ? BandGold : t >= 0.65f ? BandGreen : t >= 0.35f ? BandBlue : BandViolet;
+
     // Nathan's attribute scale (docs/identity.md).
     private static Color AttrColour(float v)
     {
@@ -205,9 +211,14 @@ internal static class Charts
         {
             var el = labels[i]?.m_element;
             if (el == null) continue;
-            Color32 g;
-            try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
-            var col = Tint(g);
+            Color col;
+            if (Seen.TryGetValue(ch.Pointer, out var sc) && sc.Fill != null && i < sc.Fill.Length) col = sc.Fill[i];
+            else
+            {
+                Color32 g;
+                try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
+                col = Tint(g);
+            }
             var v = Named(el, "Value", 0);
             if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
             else TintTexts(el, col, 0);
@@ -312,7 +323,7 @@ internal static class Charts
                 float tc = Scaled((float)comp.Value, (float)lo.Value, (float)hi.Value, neg);
                 c.Len[i] = ts;
                 c.Avg[i] = tc;
-                c.Fill[i] = ts >= tc ? Blue : Orange;
+                c.Fill[i] = Band(ts);
                 c.Src[i] = "record";
                 continue;
             }
@@ -322,7 +333,7 @@ internal static class Charts
             {
                 float t2 = Mathf.Clamp01(s2[i].NormalizedValue);
                 c.Avg[i] = t2;
-                c.Fill[i] = c.Len[i] >= t2 ? Blue : Orange;
+                c.Fill[i] = Band(c.Len[i]);
                 c.Src[i] = "series";
                 continue;
             }
@@ -377,9 +388,9 @@ internal static class Charts
         Color.RGBToHSV(g, out float h, out float s, out float v);
         if (s < 0.2f || v < 0.2f) return Even;
         float deg = h * 360f;
-        if (deg >= 65f && deg <= 200f) return Blue;
-        if (deg < 45f || deg >= 300f) return Orange;
-        return Even;
+        if (deg >= 65f && deg <= 200f) return BandGreen;
+        if (deg < 45f || deg >= 300f) return BandViolet;
+        return BandBlue;
     }
 
     private static float Scaled(float v, float lo, float hi, bool neg)
