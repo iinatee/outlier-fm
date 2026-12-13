@@ -36,7 +36,7 @@ internal static class Charts
 
     private sealed class Chart
     {
-        public string Sig;
+        public int Sig;
         public int N;
         public Kind Kind;
         public float[] Len;
@@ -44,6 +44,8 @@ internal static class Charts
         public Color[] Fill;
         public string[] Src;
         public bool Logged;
+        public bool Muted;        // FM's radar colours cleared (once per chart, not every repaint)
+        public bool PointsHidden; // FM's point markers hidden (PointsPostfix re-hides after FM re-lays them out)
     }
 
     private sealed class Orient
@@ -93,24 +95,29 @@ internal static class Charts
 
     private static void DrawPrefix(FMSpiderChart __instance)
     {
+        long t0 = Perf.Now();
         try
         {
             KeyFindings.Notice(__instance);
-            if (Build(__instance) != null) Mute(__instance);
+            var c = Build(__instance);
+            if (c != null && !c.Muted) { Mute(__instance); c.Muted = true; }
         }
         catch (Exception e) { Note("charts: could not read chart, FM's radar stays for it: " + e.Message); }
+        Perf.Chart(t0);
     }
 
     private static void DrawPostfix(FMSpiderChart __instance, MeshGenerationContext context)
     {
+        long t0 = Perf.Now();
         try
         {
             if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
-            HidePoints(__instance);
+            if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
             Draw(__instance, context, c);
             Log(__instance, c);
         }
         catch (Exception e) { Note("charts: draw failed: " + e.Message); }
+        finally { Perf.Chart(t0); }
     }
 
     // FM has placed its labels: check which way its axes point against where the
@@ -145,14 +152,16 @@ internal static class Charts
         var s2 = series.Count > 1 ? series[1]?.DataPoints : null;
         if (s2 != null && s2.Count != n) s2 = null;
 
-        var sb = new StringBuilder().Append(n).Append('|').Append(series.Count);
+        // Signature of the values on hand, without allocating: FM repaints a chart far more often than its data changes.
+        var hc = new HashCode();
+        hc.Add(n); hc.Add(series.Count);
         for (int i = 0; i < n; i++)
         {
             var d = dps[i];
-            sb.Append('|').Append(d.Label).Append('=').Append(d.StatValue.ToString("R")).Append('/').Append(d.NormalizedValue.ToString("R"));
-            if (s2 != null) sb.Append('/').Append(s2[i].NormalizedValue.ToString("R"));
+            hc.Add(d.StatValue); hc.Add(d.NormalizedValue);
+            if (s2 != null) hc.Add(s2[i].NormalizedValue);
         }
-        string sig = sb.ToString();
+        int sig = hc.ToHashCode();
         IntPtr key = chart.Pointer;
         if (Seen.TryGetValue(key, out var c) && c.Sig == sig) return c;
         if (Seen.Count > 500) Seen.Clear();
