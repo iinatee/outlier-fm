@@ -235,7 +235,7 @@ internal static class Hover
             body.Add(table);
             var th = Row(table);
             th.style.height = 22; th.style.alignItems = Align.Center;
-            th.style.paddingLeft = 8; th.style.paddingRight = 6;
+            th.style.paddingLeft = 10; th.style.paddingRight = 8;
             th.style.backgroundColor = Hex(0x1A222D);
             var h1 = Lbl(th, "MEASURE", 10.5f, Muted); h1.style.flexGrow = 1; h1.style.letterSpacing = 0.8f;
             var h2 = Lbl(th, "VALUE", 10.5f, Muted); h2.style.width = 50; h2.style.unityTextAlign = TextAnchor.MiddleRight; h2.style.marginRight = 8;
@@ -245,7 +245,7 @@ internal static class Hover
                 var tr = Row(table);
                 tr.style.height = 21;
                 tr.style.alignItems = Align.Center;
-                tr.style.paddingLeft = 8; tr.style.paddingRight = 6;
+                tr.style.paddingLeft = 10; tr.style.paddingRight = 8;
                 tr.style.borderTopWidth = 1; tr.style.borderTopColor = Hex(0x222C38);
                 var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
                 n.style.flexGrow = 1;

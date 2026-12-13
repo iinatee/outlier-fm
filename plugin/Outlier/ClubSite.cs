@@ -156,16 +156,19 @@ internal static class ClubSite
         cap.style.flexGrow = 1;
         Lbl(top, $"vs {League.Competition} peers", 11, Muted);
 
+        // Nathan 14:55: a table inside a larger tile is boxed off, with room inside the border.
         var t = new VisualElement();
-        t.style.borderTopWidth = 1; t.style.borderBottomWidth = 1;
-        t.style.borderTopColor = Hex(0x2B3644); t.style.borderBottomColor = Hex(0x2B3644);
+        Border(t, 1, Hex(0x2B3644));
+        Radius(t, 6);
+        t.style.overflow = Overflow.Hidden;
+        t.style.backgroundColor = Hex(0x141B24);
         _body.Add(t);
         var head = Row(t);
         head.style.height = 26; head.style.alignItems = Align.Center;
         head.style.backgroundColor = Hex(0x1A222D);
-        head.style.paddingLeft = 8; head.style.paddingRight = 8;
+        head.style.paddingLeft = 10; head.style.paddingRight = 10;
         // Fixed widths from the panel's width, the same in every row (flex shares let content shift them per row).
-        float avail = (float.IsNaN(_lastRect.width) ? 420f : _lastRect.width) - 28f - 16f - 2f - (42 + 40 + 52);
+        float avail = (float.IsNaN(_lastRect.width) ? 420f : _lastRect.width) - 28f - 20f - 4f - (42 + 40 + 52);
         float nameW = Mathf.Max(90f, Mathf.Floor(avail * 0.56f)), bestW = Mathf.Max(80f, Mathf.Floor(avail - nameW));
         H(head, "POS", 42, false); H(head, "PLAYER", nameW, false); H(head, "MINS", 40, true); H(head, "SCORE", 52, true); H(head, "BEST", bestW, false).style.paddingLeft = 10;
 
@@ -177,7 +180,7 @@ internal static class ClubSite
             bool trusted = mins >= League.MinMinutes;
             var r = Row(t);
             r.style.height = 30; r.style.alignItems = Align.Center;
-            r.style.paddingLeft = 8; r.style.paddingRight = 8;
+            r.style.paddingLeft = 10; r.style.paddingRight = 10;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
 
             var pc = Cell(r, 42, false);

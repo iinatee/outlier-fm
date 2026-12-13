@@ -210,11 +210,11 @@ internal static class Compare
     private static void Piz(VisualElement body, League.Template t, Side s, List<int> measures, Func<League.Template, Side, int, int?> P)
     {
         var canvas = new VisualElement();
-        canvas.style.width = 280; canvas.style.height = 206; canvas.style.flexShrink = 0;
+        canvas.style.width = 312; canvas.style.height = 206; canvas.style.flexShrink = 0;
         body.Add(canvas);
         if (t == null) return;
         var slices = measures.Where(i => t.W[i] > 0).Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
-        Hover.Pizza(canvas, slices, new Vector2(140, 103), 66, Keep, 10f);
+        Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f);
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)

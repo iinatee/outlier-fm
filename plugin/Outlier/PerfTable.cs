@@ -97,6 +97,13 @@ internal static class PerfTable
             table.style.position = Position.Absolute;
             table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = 0;
             table.pickingMode = PickingMode.Ignore;
+            // Boxed off inside FM's tile (Nathan 14:55), nothing touching the border.
+            table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
+            var bc = Hex(0x2B3644);
+            table.style.borderTopColor = bc; table.style.borderBottomColor = bc; table.style.borderLeftColor = bc; table.style.borderRightColor = bc;
+            table.style.borderTopLeftRadius = 6; table.style.borderTopRightRadius = 6; table.style.borderBottomLeftRadius = 6; table.style.borderBottomRightRadius = 6;
+            table.style.overflow = Overflow.Hidden;
+            table.style.backgroundColor = Hex(0x141B24);
             ch.hierarchy.Add(table);
         }
         table.Clear();
