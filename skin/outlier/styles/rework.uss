@@ -359,11 +359,12 @@
     margin-top: 8px;
 }
 
-/* 480 wide: the plugin's four period buttons sit on one row (at 340 "Last season" wrapped and pushed the donut down) */
+/* 340 wide, height follows the card: plugin 0.7.5 fits its chips + donut in ~196 px (at min-height 230 it ran past the
+   card bottom, 21:50) */
 .olr-fin-pie.olr-fin-pie.olr-fin-pie {
-    width: 480px;
-    min-width: 480px;
-    min-height: 250px;
+    width: 340px;
+    min-width: 340px;
+    min-height: 0;
     flex-shrink: 0;
     margin-right: 12px;
 }
