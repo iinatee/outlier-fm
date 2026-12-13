@@ -117,13 +117,13 @@ def set_pieces_global(ctx):
 ATW_FIXTURE_WIDTH = 228.0   # FM: 164px, which cut "Fortuna Sitta...", "Go Ahead Ea..." (seen 13 Dec)
 
 
-@patch(GAMEWORLD, 'Around The World: four competitions, boxed columns, fixture names whole')
+@patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
 def around_the_world(ctx):
     """Portal > Around The World. FM shows a feature story with two tiles, More Stories, Transfer news and a Competition
     Hub of two leagues, with dividers between columns and the screen's own title repeated. Now: the repeated title goes,
-    each column is a boxed card, More Stories takes the spare width, and the hub shows up to four of the competitions
-    the manager follows as a 2 x 2 grid (FM's block already hides itself when there is no competition for its number).
-    Today's Top Fixtures cards are 228px wide so club names show whole."""
+    each column is a boxed card, More Stories takes the spare width and the Competition Hub keeps FM's two leagues.
+    Today's Top Fixtures cards are 228px wide so club names show whole. (13 Dec 21:00: a 2 x 2 hub of four leagues was
+    tried and collapsed More Stories: FM lays out at about 1.5x, so 3,440 screen px are only ~2,290 layout px.)"""
     n = 0
     t = ctx.tree('NewsAroundTheWorldBlock_Large')
     if not t: print('SKIP: NewsAroundTheWorldBlock_Large not found'); return None
@@ -139,21 +139,10 @@ def around_the_world(ctx):
     n += _tag(t, names['TransferNews'], 'olr-atw-col', 'olr-atw-transfers')
     n += _tag(t, names['CompetitionHub'], 'olr-atw-col', 'olr-atw-hub')
     n += _tag(t, names['Divider1'], 'olr-hide') + _tag(t, names['Divider2'], 'olr-hide')
-    hub = [r for r in t.children(names['CompetitionHub'])
-           if t.refs[r]['data'].get('m_FullTypeName', '').endswith('BindingVariables')]
-    if len(hub) != 2: print('SKIP: Around The World hub is not two competition blocks', len(hub)); t.save(); return f'{n} changes'
-    for number in (2, 3):
-        new = t.clone(t, hub[1], names['CompetitionHub'], 960000 + number * 100)
-        sd = t.sd(t.refs[new])['data']
-        vv = copy.deepcopy(sd.get('ValueVariables') or [])
-        if len(vv) != 1 or vv[0]['m_name'] != 'Number': print('SKIP: hub block has no Number variable'); return None
-        vv[0]['m_scopeValue']['m_serializedData'] = f'Int|{number}|'
-        sd['ValueVariables'] = vv
-        t.refs[names['CompetitionHub']]['data']['m_Children'].append({'rid': new})
     for r in [x for x in t.children(names['CompetitionHub'])
               if t.refs[x]['data'].get('m_FullTypeName', '').endswith('BindingVariables')]:
         n += _tag(t, r, 'olr-atw-comp')
-    t.save(); n += 2
+    t.save()
 
     t = ctx.tree('NewsAroundTheWorldSiteHeader')
     if t:
@@ -181,6 +170,8 @@ def competitions_theme(ctx):
         t = ctx.tree(name)
         if not t: print('SKIP: no', name); continue
         for r in t.with_class('competition_header_opacity'): n += _tag(t, r, 'olr-cmp-tint')
+        top = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('BindingExpect')]
+        if len(top) == 1: n += _tag(t, top[0], 'olr-cmp-hdr')
         c = _one(t, 'Content', name)
         if c: n += _tag(t, c, 'olr-cmp-head')
         t.save()
@@ -202,25 +193,24 @@ def competitions_theme(ctx):
 
 
 # ---------------------------------------------------------------- Fixture Schedule
-@patch(TABLE_VIEWS, 'Fixture Schedule: stadium column')
-def fixture_schedule_columns(ctx):
-    """Portal > Fixture Schedule list: the stadium of each match joins the row (FM's own fixture column, as in Previous
-    Meetings)."""
-    o, src = ctx.objs.get('CalendarFixtureTableViewSettings'), ctx.objs.get('PreviousMeettingFixtureTableViewSettings_Block')
-    if not o or not src: print('SKIP: fixture table views not found'); return None
-    tt = o.read_typetree()
-    cols = tt['m_tableView']['m_tableConfig']
-    ids = [c['m_columnID'] for c in cols]
-    if 'stadium' in ids: print('SKIP: Fixture Schedule already has stadium'); return None
-    if 'opposition' not in ids: print('SKIP: Fixture Schedule has no opposition column'); return None
-    st = [c for c in src.read_typetree()['m_tableView']['m_tableConfig'] if c['m_columnID'] == 'stadium']
-    if len(st) != 1: print('SKIP: no stadium column to copy'); return None
-    st = copy.deepcopy(st[0])
-    m = st['m_columnMetadata']; m['m_widthOverride'] = 0.0; m['m_minWidthOverride'] = 0.0; m['m_growWeight'] = 1.0
-    m['m_applicableBreakpoints'] = -1
-    cols.insert(ids.index('opposition') + 1, st)
+@patch(TILE_LAYOUTS, 'Fixture Schedule: match card shares the width')
+def fixture_schedule_layout(ctx):
+    """Portal > Fixture Schedule. FM's list may grow to any width but the match card stops at 10 columns, so at 3,440 the
+    list took nearly all the spare width and its columns sat far apart (seen 13 Dec 21:00). The list is 12 columns and
+    the card 8, both free to grow, so the card (team news, scorers, ratings) takes its share."""
+    o = ctx.objs.get('CalendarToolFixturesGridComposition-Large')
+    if not o: print('SKIP: no CalendarToolFixturesGridComposition-Large'); return None
+    tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
+    if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
+        print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
+    plan = {'CalendarFixtures': (0, 0, 12, 9, 100), 'FixtureTeamBody': (12, 0, 8, 7, 100),
+            'PreviousMeetings': (12, 7, 5, 2, 100), 'MatchReport': (17, 7, 3, 2, 6)}
+    for k, (x, y, w, h, mx) in plan.items():
+        c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        c['m_minSize'] = {'x': min(c['m_minSize']['x'], w), 'y': min(c['m_minSize']['y'], h)}
+        c['m_maxSize']['x'] = mx
     o.save_typetree(tt)
-    return 'stadium column'
+    return 'list 12, card 8'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
@@ -243,7 +233,10 @@ def fixture_schedule_list(ctx):
     if not t: print('SKIP: CalendarFixturesListBlock not found'); return None
     ft = _one(t, 'FixturesTable', 'Fixture Schedule list')
     if not ft: return None
-    _tag(t, ft, 'olr-fx2-table'); t.save()
+    _tag(t, ft, 'olr-fx2-table')
+    root = t.with_class('calendar-grid')
+    if len(root) == 1: _tag(t, root[0], 'olr-fx2-block')
+    t.save()
     return 'list tagged'
 
 
@@ -255,6 +248,29 @@ YOUTH_PLAN = {'SquadYouthSetupTeamOverview': (0, 0, 12, 10, 100),
               'YouthSquad': (12, 0, 4, 4, 6), 'YouthFixtureSchedule': (12, 4, 4, 3, 6), 'Loans': (12, 7, 4, 3, 6),
               'YouthSquad2': (16, 0, 4, 4, 6), 'Competitions': (16, 4, 4, 2, 6), 'Facilities': (16, 6, 4, 2, 6),
               'YouthCandidates': (16, 8, 4, 2, 6)}
+
+
+# The B team and U19 tabs (Individual Overview): table over a row of five 4 x 2 tiles that can't grow, players list on
+# the right. Now: table 16 x 7, the bottom tiles 3 rows tall (five fixtures, the whole training week) and free to grow,
+# the players list down the right with the competitions under it.
+YOUTH_TEAM_PLAN = {'SquadYouthSetupTeamOverview': (0, 0, 16, 7, 100), 'YouthSquad': (16, 0, 4, 7, 6),
+                   'YouthFixtureSchedule': (0, 7, 4, 3, 8), 'Training': (4, 7, 4, 3, 8), 'YouthEnvironment': (8, 7, 4, 3, 8),
+                   'YouthTeamStaff': (12, 7, 4, 3, 8), 'Competitions': (16, 7, 4, 3, 6)}
+
+
+@patch(TILE_LAYOUTS, 'Youth Setup B team and U19 tabs: taller tiles that fill the row')
+def youth_team_layout(ctx):
+    o = ctx.objs.get('SquadYouthSetupReportIndividualOverviewGridComposition-Large')
+    if not o: print('SKIP: no youth individual overview layout'); return None
+    tt = o.read_typetree(); gcs = tt['m_gridComponents']
+    if {g['m_elementID'] for g in gcs} != set(YOUTH_TEAM_PLAN): print('SKIP: youth individual overview is not the layout this was written for'); return None
+    for g in gcs:
+        x, y, w, h, mx = YOUTH_TEAM_PLAN[g['m_elementID']]
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        g['m_minSize'] = {'x': min(g['m_minSize']['x'], w), 'y': min(g['m_minSize']['y'], h)}
+        g['m_maxSize'] = {'x': mx, 'y': max(h, g['m_maxSize']['y'])}
+    o.save_typetree(tt)
+    return 'B team / U19 overview re-laid'
 
 
 @patch(TILE_LAYOUTS, 'Youth Setup overview: full-height table, tiles in two columns beside it')
@@ -366,3 +382,54 @@ def finances_layout(ctx):
     g = gcs['FinancesOverviewGraphs']; g['m_location']['width'] = 15; g['m_minSize']['x'] = min(g['m_minSize']['x'], 15)
     o.save_typetree(tt)
     return 'budgets 5 wide'
+
+
+# ---------------------------------------------------------------- Club > Staff
+# Coaching / Recruitment / Medical Team tabs: FM shows the staff table 4 rows tall across the top (8 people visible) and
+# a row of three panels under it, with the comparison panel only 7 of 20 columns. Now the table runs the full height on
+# the left (about 25 people), and the comparison panel sits top right, 8 columns and free to grow: that is where the
+# plugin's league comparison charts go. The department's role list and the two small tiles sit under it.
+STAFF_TAB_PLAN = {'StaffContracts': (0, 0, 12, 10, 100), 'COMPARISON': (12, 0, 8, 5, 100), 'STAFF': (12, 5, 4, 5, 100),
+                  'StaffSearch': (16, 5, 4, 2, 6), 'CoachAssignments': (16, 7, 4, 3, 6)}
+STAFF_TABS = {'CoachingTeamTabGridComposition-Large': ('ClubCoachingStaffComparison', 'ClubCoachingStaff'),
+              'RecruitmentTeamTabGridComposition-Large': ('ClubRecruitmentStaffComparison', 'ClubRecruitmentStaff'),
+              'MedicalTeamTabGridComposition-Large': ('ClubMedicalStaffComparison', 'ClubMedicalStaff')}
+
+
+@patch(TILE_LAYOUTS, 'Staff tabs: full-height staff table, comparison panel top right')
+def staff_tabs_layout(ctx):
+    done = 0
+    for name, (comp, staff) in STAFF_TABS.items():
+        o = ctx.objs.get(name)
+        if not o: print('SKIP: no', name); continue
+        tt = o.read_typetree(); gcs = tt['m_gridComponents']
+        ids = {g['m_elementID'] for g in gcs}
+        if ids != {'StaffContracts', 'StaffSearch', 'CoachAssignments', comp, staff}:
+            print('SKIP:', name, 'is not the layout this was written for'); continue
+        for g in gcs:
+            key = {comp: 'COMPARISON', staff: 'STAFF'}.get(g['m_elementID'], g['m_elementID'])
+            x, y, w, h, mx = STAFF_TAB_PLAN[key]
+            g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+            g['m_minSize'] = {'x': min(g['m_minSize']['x'], w), 'y': min(g['m_minSize']['y'], h)}
+            g['m_maxSize'] = {'x': mx, 'y': max(h, g['m_maxSize']['y'])}
+        o.save_typetree(tt); done += 1
+    return f'{done} tabs' if done else None
+
+
+@patch(GAMEWORLD, 'Staff: department panels with boxed role lists and board feedback')
+def staff_panels(ctx):
+    """Staff > Overview (and each tab's role list): the department header, the role list and the board's feedback each
+    get their own box, so the panel reads as sections rather than text on a flat field."""
+    t = ctx.tree('ClubAllStaffBlock')
+    if not t: print('SKIP: ClubAllStaffBlock not found'); return None
+    n = 0
+    jobs = _one(t, 'StreamedTable_JobsList', 'Staff panel')
+    if jobs: n += _tag(t, jobs, 'olr-stf-jobs')
+    vis = _one(t, 'SIVisible_IsClub', 'Staff panel')
+    if vis:
+        fb = [r for r in t.children(vis) if t.refs[r]['data'].get('m_FullTypeName')]   # template instances have none
+        if len(fb) == 1: n += _tag(t, fb[0], 'olr-stf-feedback')
+    for r in t.named('layout-divider-solid-horizontal-0') + t.named('layout-divider-solid-horizontal-2'): n += _tag(t, r, 'olr-hide')
+    for r in t.with_class('heading-md'): n += _tag(t, r, 'olr-stf-title')
+    t.save()
+    return f'{n} tags'
