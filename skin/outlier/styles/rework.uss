@@ -489,49 +489,95 @@
     padding-bottom: 0;
 }
 
-/* ---------------------------------------------------------------- Data Hub > Formation Analysis */
+/* ---------------------------------------------------------------- Data Hub > Formation Analysis
+   (Nathan 22:48 "This isn't serving a purpose"): per side, the formations table fills a boxed panel and scrolls inside
+   it; the selected formation's preview (pitch, chances figure, two facts as chips) is a fixed column on the right. */
+.olr-fa.olr-fa.olr-fa {
+    overflow: hidden;
+}
+
 .olr-fa-half.olr-fa-half.olr-fa-half {
-    padding: 14px 16px;
+    flex-direction: row-reverse;
+    align-items: stretch;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 12px 14px;
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-.olr-fa-pitch.olr-fa-pitch.olr-fa-pitch {
+.olr-fa-preview.olr-fa-preview.olr-fa-preview {
+    width: 300px;
     min-width: 300px;
-    min-height: 400px;
-    margin-right: 24px;
+    flex-shrink: 0;
+    margin-left: 14px;
+    flex-direction: column;
+}
+
+.olr-fa-pitchrow.olr-fa-pitchrow.olr-fa-pitchrow {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.olr-fa-pitch.olr-fa-pitch.olr-fa-pitch {
+    min-width: 220px;
+    min-height: 290px;
+    margin: 0 0 10px 0;
 }
 
 .olr-fa-info.olr-fa-info.olr-fa-info {
-    padding-top: 12px;
+    flex-basis: auto;
+    padding-top: 0;
+    align-self: stretch;
 }
 
 .olr-fa-figure.olr-fa-figure.olr-fa-figure {
-    font-size: 64px;
+    font-size: 40px;
     -unity-font-style: bold;
 }
 
 .olr-fa-label.olr-fa-label.olr-fa-label {
-    font-size: 16px;
-    margin-bottom: 18px;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.olr-fa-chip.olr-fa-chip.olr-fa-chip {
+    flex-grow: 0;
+    flex-basis: auto;
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    border-width: 1px;
+    border-color: var(--olr-line);
+    border-radius: 4px;
+    background-color: rgba(227, 232, 238, 0.04);
+    align-items: center;
 }
 
 .olr-fa-fact.olr-fa-fact.olr-fa-fact {
-    font-size: 17px;
-    margin-bottom: 10px;
+    font-size: 13px;
+    white-space: normal;
 }
 
-/* 22:36: the pitch row took the height and the table shrank to its header: it keeps room for its rows */
-.olr-fa-table.olr-fa-table.olr-fa-table {
-    min-height: 150px;
-    flex-shrink: 0;
-    margin-top: 10px;
+.olr-fa-tablewrap.olr-fa-tablewrap.olr-fa-tablewrap {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     padding: 4px 8px;
     border-width: 1px;
-    border-color: var(--olr-border);
+    border-color: var(--olr-line);
     border-radius: 4px;
+}
+
+.olr-fa-table.olr-fa-table.olr-fa-table {
+    flex-grow: 1;
+    min-height: 0;
 }
 
 /* ---------------------------------------------------------------- Squad > Loans (Nathan 22:25: "Overhaul the loan

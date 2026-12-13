@@ -601,18 +601,30 @@ def player_report_scroll_room(ctx):
 
 
 # ---------------------------------------------------------------- Data Hub > Formation Analysis
-@patch(GAMEWORLD, 'Data Hub Formation Analysis: boxed halves, big pitches, larger figures')
+@patch(GAMEWORLD, 'Data Hub Formation Analysis: each side is its formations table with a preview of the selected one')
 def formation_analysis(ctx):
     """Tactics > Data Hub > Formation Analysis (TeamReportExpectedFormationView, also the opposition report's Expected
-    Formation). FM draws each formation on a ~165 px pitch (inline width/height) with the figures beside it and leaves
-    two thirds of the screen empty (Nathan 22:13: "Overhaul the formation analysis"). Each half (in / out of
-    possession) is now a boxed panel; the pitch gets a minimum of 340 x 450 layout px (min-* beat FM's inline size), the
-    clear-cut figure and its two facts are larger, and the formations table is a boxed sub-panel."""
+    Formation). FM shows, per side (in / out of possession), a pitch, the clear-cut chances figure and two sentences,
+    with the list of formations underneath. Nathan 22:13 "Overhaul", 22:48 "This isn't serving a purpose": the list,
+    which answers the real question (which formations we used, how often, and what they created or conceded), spilled
+    out of its box under an oversized pitch. Now each side is a boxed panel with the formations table filling it on the
+    left (it scrolls inside the box) and, on the right, a compact preview of the selected row: title, pitch, the
+    chances figure and the two facts as small chips. Selecting a row updates the preview (FM's own binding)."""
     n = 0
     t = ctx.tree('TeamReportExpectedFormationView')
     if not t: print('SKIP: TeamReportExpectedFormationView not found'); return None
-    want = {'IP-ComponentElement': 'olr-fa-half', 'OOP-Frame': 'olr-fa-half', 'Pitch-Frame': 'olr-fa-pitch',
-            'oop-pitch-frame': 'olr-fa-pitch', 'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
+    def kind(r): return (t.refs[r].get('data') or {}).get('m_FullTypeName', '')
+    for half_name, pitch_name in (('IP-ComponentElement', 'Pitch-Frame'), ('OOP-Frame', 'oop-pitch-frame')):
+        half, pitch = _one(t, half_name, 'Formation Analysis'), _one(t, pitch_name, 'Formation Analysis')
+        if half is None or pitch is None: return None
+        kids = [k for k in t.children(half) if not kind(k).endswith('Component')]   # (component records are children too)
+        table = [k for k in kids if any(kind(c).endswith('StreamedTable') for c in t.children(k))]
+        if len(kids) != 3 or len(table) != 1 or table[0] == kids[0]:
+            print('SKIP: Formation Analysis', half_name, 'is not the layout this was written for'); return None
+        n += _tag(t, half, 'olr-fa-half') + _tag(t, kids[0], 'olr-fa-preview') + _tag(t, table[0], 'olr-fa-tablewrap')
+        n += _tag(t, t.refs[pitch]['data']['m_Parent']['rid'], 'olr-fa-pitchrow') + _tag(t, pitch, 'olr-fa-pitch')
+        n += _tag(t, t.children(table[0])[0], 'olr-fa-table')
+    want = {'Ip-Info-Frame': 'olr-fa-info', 'oop-Info-Frame': 'olr-fa-info',
             'ip-data-text': 'olr-fa-figure', 'oop-data-text': 'olr-fa-figure', 'ip-clearcut-text': 'olr-fa-label',
             'oop-clearcut-text': 'olr-fa-label', 'ip-chance-text': 'olr-fa-fact', 'ip-formationused-text': 'olr-fa-fact',
             'oop-chance-text': 'olr-fa-fact', 'oop-usedfor-text': 'olr-fa-fact'}
@@ -620,8 +632,7 @@ def formation_analysis(ctx):
         r = _one(t, name, 'Formation Analysis')
         if r is None: return None
         n += _tag(t, r, cls)
-    for r in t.refs:
-        if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable'): n += _tag(t, r, 'olr-fa-table')
+        if cls == 'olr-fa-fact': n += _tag(t, t.refs[r]['data']['m_Parent']['rid'], 'olr-fa-chip')
     t.save()
     t = ctx.tree('TeamReportExpectedFormationBlock_16x7')
     if t:
