@@ -135,6 +135,7 @@ internal static class Charts
             if (!Seen.ContainsKey(__instance.Pointer)) return;
             HidePoints(__instance);
             if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
+            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) TintLabels(__instance);
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
@@ -144,6 +145,62 @@ internal static class Charts
             if (fresh.Sx != 1 || fresh.Sy != 1) __instance.MarkDirtyRepaint();
         }
         catch { }
+    }
+
+    // FM paints each label's number in its own grade colours (lime, green, orange, red). Nathan 13 Dec
+    // 17:31: Data Hub graphs in Outlier's colours. The number keeps FM's grade, in Outlier's language:
+    // better = blue (light blue when only slightly), worse = orange (light orange when only slightly),
+    // level = text white. The number element is found once by its graded (saturated) colour and
+    // remembered, because after the first tint its colour is ours.
+    private static readonly HashSet<IntPtr> ValueTexts = new();
+    private static readonly Color TintBetter = Hex(0x3B9BE8), TintBetterMild = Hex(0x8CC4F2), TintWorse = Hex(0xE07B39), TintWorseMild = Hex(0xF0A878), TintLevel = Hex(0xE3E8EE);
+
+    private static Color Tint(Color32 g)
+    {
+        Color.RGBToHSV(g, out float h, out float sat, out float v);
+        if (sat < 0.2f || v < 0.2f) return TintLevel;
+        float deg = h * 360f;
+        if (deg >= 90f && deg <= 200f) return TintBetter;
+        if (deg >= 50f && deg < 90f) return TintBetterMild;
+        if (deg >= 22f && deg < 50f) return TintWorseMild;
+        if (deg < 22f || deg >= 300f) return TintWorse;
+        return TintLevel;
+    }
+
+    private static void TintLabels(FMSpiderChart ch)
+    {
+        var labels = ch.m_chartLabels;
+        var series = ch.m_dataSeriesList;
+        var dps = series != null && series.Count > 0 ? series[0]?.DataPoints : null;
+        if (labels == null || dps == null) return;
+        if (ValueTexts.Count > 4000) ValueTexts.Clear();
+        int n = Math.Min(labels.Count, dps.Count);
+        for (int i = 0; i < n; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null) continue;
+            Color32 g;
+            try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
+            TintTexts(el, Tint(g), 0);
+        }
+    }
+
+    private static void TintTexts(VisualElement e, Color col, int depth)
+    {
+        if (e == null || depth > 4) return;
+        var t = e.TryCast<TextElement>();
+        if (t != null)
+        {
+            bool known = ValueTexts.Contains(t.Pointer);
+            if (!known)
+            {
+                var rc = t.resolvedStyle.color;
+                Color.RGBToHSV(rc, out _, out float sat, out float v);
+                if (sat >= 0.25f && v >= 0.3f) { ValueTexts.Add(t.Pointer); known = true; }
+            }
+            if (known && t.resolvedStyle.color != col) t.style.color = col;
+        }
+        for (int i = 0; i < e.hierarchy.childCount; i++) TintTexts(e.hierarchy[i], col, depth + 1);
     }
 
     // ---- reading the chart ------------------------------------------------
