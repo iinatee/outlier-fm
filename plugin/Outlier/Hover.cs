@@ -167,7 +167,7 @@ internal static class Hover
     {
         var s = new VisualElement { name = SectionName };
         s.style.marginTop = 6;
-        s.style.paddingLeft = 14; s.style.paddingRight = 14; s.style.paddingTop = 10; s.style.paddingBottom = 12;
+        s.style.paddingLeft = 14; s.style.paddingRight = 14; s.style.paddingTop = 8; s.style.paddingBottom = 10;
         s.style.backgroundColor = new Color(0.06f, 0.08f, 0.11f, 0.92f);
         s.style.borderTopWidth = 1; s.style.borderTopColor = Line;
         s.style.borderBottomLeftRadius = 6; s.style.borderBottomRightRadius = 6;
@@ -191,7 +191,7 @@ internal static class Hover
         // Header line: template, peers, minutes; score on the right.
         var head = Row(s);
         head.style.alignItems = Align.Center;
-        head.style.marginBottom = 8;
+        head.style.marginBottom = 6;
         var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()} · {peers} {League.Competition} PEERS · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
         cap.style.letterSpacing = 0.8f;
         cap.style.flexGrow = 1;
@@ -211,39 +211,52 @@ internal static class Hover
             rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), t.W[i]));
         }
 
+        // A strip short enough to stay on screen under FM's card: pizza, then the measures in two bordered columns.
         var body = Row(s);
-        body.style.alignItems = Align.Center;
-        // Pizza: percentile slices, coloured by band, with the median ring.
+        body.style.alignItems = Align.FlexStart;
+        body.style.height = 176;
         var canvas = new VisualElement();
-        canvas.style.width = 300; canvas.style.height = 250; canvas.style.flexShrink = 0;
+        canvas.style.width = 300; canvas.style.height = 176; canvas.style.flexShrink = 0;
         body.Add(canvas);
-        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150, 125), 82);
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150, 88), 62);
 
-        var table = new VisualElement();
-        table.style.flexGrow = 1;
-        table.style.marginLeft = 10;
-        table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
-        table.style.borderTopColor = Line; table.style.borderBottomColor = Line; table.style.borderLeftColor = Line; table.style.borderRightColor = Line;
-        table.style.borderTopLeftRadius = 5; table.style.borderTopRightRadius = 5; table.style.borderBottomLeftRadius = 5; table.style.borderBottomRightRadius = 5;
-        table.style.overflow = Overflow.Hidden;
-        body.Add(table);
-        bool first = true;
-        foreach (var r in rows)
+        int per = Math.Min(7, (rows.Count + 1) / 2);
+        for (int col = 0; col * per < rows.Count && col < 2; col++)
         {
-            var tr = Row(table);
-            tr.style.height = 21;
-            tr.style.alignItems = Align.Center;
-            tr.style.paddingLeft = 8; tr.style.paddingRight = 6;
-            if (!first) { tr.style.borderTopWidth = 1; tr.style.borderTopColor = Hex(0x222C38); }
-            first = false;
-            var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
-            n.style.flexGrow = 1;
-            var v = Lbl(tr, Num(r.V), 12, Text, true);
-            v.style.width = 50; v.style.unityTextAlign = TextAnchor.MiddleRight; v.style.marginRight = 8;
-            var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
-            b.style.width = 28; b.style.height = 16; b.style.unityTextAlign = TextAnchor.MiddleCenter;
-            b.style.backgroundColor = r.P == null ? Hex(0x3E4C5E) : Band(r.P.Value);
-            b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
+            var table = new VisualElement();
+            table.style.flexGrow = 1;
+            table.style.flexBasis = 0;
+            table.style.marginLeft = 12;
+            table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
+            table.style.borderTopColor = Line; table.style.borderBottomColor = Line; table.style.borderLeftColor = Line; table.style.borderRightColor = Line;
+            table.style.borderTopLeftRadius = 5; table.style.borderTopRightRadius = 5; table.style.borderBottomLeftRadius = 5; table.style.borderBottomRightRadius = 5;
+            table.style.overflow = Overflow.Hidden;
+            table.style.backgroundColor = Hex(0x141B24);
+            body.Add(table);
+            var th = Row(table);
+            th.style.height = 22; th.style.alignItems = Align.Center;
+            th.style.paddingLeft = 8; th.style.paddingRight = 6;
+            th.style.backgroundColor = Hex(0x1A222D);
+            var h1 = Lbl(th, "MEASURE", 10.5f, Muted); h1.style.flexGrow = 1; h1.style.letterSpacing = 0.8f;
+            var h2 = Lbl(th, "VALUE", 10.5f, Muted); h2.style.width = 50; h2.style.unityTextAlign = TextAnchor.MiddleRight; h2.style.marginRight = 8;
+            var h3 = Lbl(th, "PCT", 10.5f, Muted); h3.style.width = 30; h3.style.unityTextAlign = TextAnchor.MiddleCenter;
+            foreach (var r in rows.Skip(col * per).Take(per))
+            {
+                var tr = Row(table);
+                tr.style.height = 21;
+                tr.style.alignItems = Align.Center;
+                tr.style.paddingLeft = 8; tr.style.paddingRight = 6;
+                tr.style.borderTopWidth = 1; tr.style.borderTopColor = Hex(0x222C38);
+                var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
+                n.style.flexGrow = 1;
+                if (r.W >= 3) n.style.color = Text;
+                var v = Lbl(tr, Num(r.V), 12, Text, true);
+                v.style.width = 50; v.style.unityTextAlign = TextAnchor.MiddleRight; v.style.marginRight = 8;
+                var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
+                b.style.width = 30; b.style.height = 16; b.style.unityTextAlign = TextAnchor.MiddleCenter;
+                b.style.backgroundColor = r.P == null ? Hex(0x3E4C5E) : Band(r.P.Value);
+                b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
+            }
         }
         if (_notes < 30) Note($"hover: built for {c.Name}: {t.Short}, {peers} peers, score {score?.score.ToString() ?? "-"}, {rows.Count} measures, {c.Got}/{c.Asked} values");
     }
@@ -289,13 +302,13 @@ internal static class Hover
         {
             float mid = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad, cs = Mathf.Cos(mid), sn = Mathf.Sin(mid);
             float ax = c.x + (R + 8) * cs, ay = c.y + (R + 8) * sn;
-            var l = Lbl(canvas, slices[i].Label, 10.5f, Soft);
+            var l = Lbl(canvas, slices[i].Label, 10f, Soft);
             l.style.position = Position.Absolute;
-            l.style.width = 80;
-            float h = 14;
+            l.style.width = 76;
+            float h = 13;
             if (cs > 0.1f) { l.style.left = ax; l.style.unityTextAlign = TextAnchor.MiddleLeft; }
-            else if (cs < -0.1f) { l.style.left = ax - 80; l.style.unityTextAlign = TextAnchor.MiddleRight; }
-            else { l.style.left = ax - 40; l.style.unityTextAlign = TextAnchor.MiddleCenter; }
+            else if (cs < -0.1f) { l.style.left = ax - 76; l.style.unityTextAlign = TextAnchor.MiddleRight; }
+            else { l.style.left = ax - 38; l.style.unityTextAlign = TextAnchor.MiddleCenter; }
             l.style.top = sn < -0.7f ? ay - h : sn > 0.7f ? ay : ay - h / 2;
         }
     }

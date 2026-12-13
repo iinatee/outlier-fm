@@ -8,7 +8,7 @@ namespace Outlier;
 
 // The league's per-90 numbers, read once per session in the background (and again every
 // 30 minutes), so the hover card and squad view can rank a player against his position's peers.
-// Spread over frames (40 players a frame); bindings are released when the read finishes.
+// Spread over frames (15 players a frame); bindings are released when the read finishes.
 // Weights: Nathan approved 13 Dec 04:58 (data kit, weights board). Keeper weights are provisional.
 internal static class League
 {
@@ -106,7 +106,8 @@ internal static class League
     private static readonly List<TypedValue> Players = new();
     private static readonly List<float[]> Rows = new();
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
-    private static int _teamsPending, _cursor = -1, _issued, _answered;
+    private static int _teamsPending, _cursor = -1, _issued, _answered, _seenAnswers = -1;
+    private static float _quietSince;
     private static readonly Stopwatch Sw = new();
 
     public static string[] Fields => Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
@@ -138,7 +139,10 @@ internal static class League
             case Stage.Players:
                 if (_cursor >= 0) { Probe.Safe("league players", IssueSome); return; }
                 _next = t + 0.5f;
-                if (t < _deadline && (_teamsPending > 0 || _answered < _issued)) return;
+                // Some fields never answer for some players: finish once answers stop arriving for 5 s.
+                if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
+                bool quiet = _teamsPending == 0 && _issued > 0 && t - _quietSince > 5f;
+                if (t < _deadline && !quiet && (_teamsPending > 0 || _answered < _issued)) return;
                 Probe.Safe("league finish", Finish);
                 _stage = Stage.WaitCareer;
                 _readAt = t;
@@ -149,7 +153,7 @@ internal static class League
     private static void StartTeams()
     {
         Sw.Restart();
-        Players.Clear(); Rows.Clear(); _issued = _answered = 0; _cursor = -1;
+        Players.Clear(); Rows.Clear(); _issued = _answered = 0; _cursor = -1; _seenAnswers = -1;
         _deadline = UnityEngine.Time.realtimeSinceStartup + 90;
         Fm.Once(Club + ".Division.Name", v => Competition = Fm.Text(v?.AsString() ?? ""));
         Fm.Once(Club + ".Division.TeamList", v =>
@@ -172,7 +176,7 @@ internal static class League
     private static void IssueSome()
     {
         var fields = Fields;
-        int end = Math.Min(Players.Count, _cursor + 40);
+        int end = Math.Min(Players.Count, _cursor + 15);
         for (int i = _cursor; i < end; i++)
         {
             var row = new float[fields.Length];

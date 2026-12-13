@@ -27,6 +27,7 @@ internal static class Probe
         Squad.Tick(t);
         Hover.Tick(t);
         Census.Tick(t);
+        Fm.Pump();
     }
 
     public static void Safe(string what, Action a)
@@ -41,6 +42,10 @@ internal static class Fm
 {
     private static Bindings _b;
     private static readonly List<object> Keep = new();
+    // Objects behind each Request, by callback pointer, so a release frees them (a list removal per
+    // handle was O(n) and cost 367 ms when the league read released 9,000 handles at once).
+    private static readonly Dictionary<IntPtr, object[]> Owned = new();
+    private static readonly Queue<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> ToRelease = new();
 
     public static Bindings B
     {
@@ -78,21 +83,28 @@ internal static class Fm
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink)
     {
         var owner = new Il2CppSystem.Object();
-        Keep.Add(owner);
-        var cb = Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } });
+        Action<Bindings.Key, TypedValue> act = (k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } };
+        var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        Owned[cb.Pointer] = new object[] { owner, act, cb };
         var key = BindingUtils.Request(B, source, path, owner, cb);
         return (key, cb);
     }
 
-    // Release bindings made by Request. Call from Update, never from inside a callback.
+    // Release bindings made by Request: queued, and unbound a few hundred a frame from Update (Pump).
     public static void Release(List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> handles)
     {
-        foreach (var h in handles)
-        {
-            try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-            Keep.Remove(h.Cb);
-        }
+        foreach (var h in handles) ToRelease.Enqueue(h);
         handles.Clear();
+    }
+
+    public static void Pump()
+    {
+        for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
+        {
+            var h = ToRelease.Dequeue();
+            try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
+            try { Owned.Remove(h.Cb.Pointer); } catch { }
+        }
     }
 
     public static string PropName(uint id)

@@ -29,7 +29,8 @@ internal static class Squad
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly List<Player> Reading = new();
     private static int _leagueSeen = -1, _issued, _answered;
-    private static float _deadline, _next;
+    private static float _deadline, _next, _quiet;
+    private static int _seen = -1;
     private static bool _busy;
 
     public static void Tick(float now)
@@ -45,7 +46,9 @@ internal static class Squad
                 Start(now);
                 return;
             }
-            if (_answered < _issued && now < _deadline) return;
+            if (Sources.Count > 0) { IssueSome(); _next = now; _quiet = now; return; }
+            if (_answered != _seen) { _seen = _answered; _quiet = now; }
+            if (_answered < _issued && now < _deadline && now - _quiet < 4f) return;
             Finish();
         }
         catch (Exception e) { _busy = false; Out.Line("squad: " + e.Message); }
@@ -57,36 +60,49 @@ internal static class Squad
         _deadline = now + 20;
         Reading.Clear();
         _issued = _answered = 0;
+        _seen = -1;
+        Sources.Clear();
         _issued++;
         Fm.Once(Club + ".Players", v =>
         {
             _answered++;
             var l = Fm.AsList(v);
             int n = Math.Min(Fm.N(l), 70);
-            var fields = League.Fields;
             for (int i = 0; i < n; i++)
             {
                 var src = Fm.AsTyped(l[i]);
-                if (src == null) continue;
-                var p = new Player { Values = new float[fields.Length] };
-                for (int f = 0; f < fields.Length; f++) p.Values[f] = float.NaN;
-                Reading.Add(p);
-                for (int f = 0; f < fields.Length; f++)
-                {
-                    int fi = f;
-                    Ask(src, fields[f], tv =>
-                    {
-                        float x = (float)(Fm.Num(tv) ?? double.NaN);
-                        p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
-                    });
-                }
-                Ask(src, "Name", tv => p.Name = Fm.Text(tv?.AsString() ?? ""));
-                Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
-                Ask(src, "AverageRating", tv => p.Rating = (float)(Fm.Num(tv) ?? double.NaN));
-                Ask(src, "Appearances", tv => p.Apps = (float)(Fm.Num(tv) ?? double.NaN));
-                Ask(src, "BestPositionShortString", tv => p.Pos = Fm.Text(tv?.AsString() ?? ""));
+                if (src != null) Sources.Enqueue(src);
             }
         });
+    }
+
+    // Bindings are made from Update, a few players a frame.
+    private static readonly Queue<TypedValue> Sources = new();
+
+    private static void IssueSome()
+    {
+        var fields = League.Fields;
+        for (int k = 0; k < 6 && Sources.Count > 0; k++)
+        {
+            var src = Sources.Dequeue();
+            var p = new Player { Values = new float[fields.Length] };
+            for (int f = 0; f < fields.Length; f++) p.Values[f] = float.NaN;
+            Reading.Add(p);
+            for (int f = 0; f < fields.Length; f++)
+            {
+                int fi = f;
+                Ask(src, fields[f], tv =>
+                {
+                    float x = (float)(Fm.Num(tv) ?? double.NaN);
+                    p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
+                });
+            }
+            Ask(src, "Name", tv => p.Name = Fm.Text(tv?.AsString() ?? ""));
+            Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
+            Ask(src, "AverageRating", tv => p.Rating = (float)(Fm.Num(tv) ?? double.NaN));
+            Ask(src, "Appearances", tv => p.Apps = (float)(Fm.Num(tv) ?? double.NaN));
+            Ask(src, "BestPositionShortString", tv => p.Pos = Fm.Text(tv?.AsString() ?? ""));
+        }
     }
 
     private static void Ask(TypedValue src, string path, Action<TypedValue> sink)
