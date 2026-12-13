@@ -186,6 +186,7 @@ internal static class Hover
         if (top == null) return;
         if (_veil != null && _veil.Pointer != top.Pointer) Show(_veil);
         _veil = top;
+        Fade.Cancel(_veil);
         _veil.style.opacity = 0f;
         _veilSince = now;
         _fadeFrom = -1;

@@ -114,6 +114,7 @@ internal static class Expand
     private static void CardPostfix(BaseCardTemplateImpl __instance)
     {
         try { NoticeCard(__instance); } catch { }
+        Fade.Card(__instance);
     }
 
     private static void ScatterPostfix(FMScatterChart __instance)
@@ -395,6 +396,7 @@ internal static class Expand
         if (card != null)
         {
             _card = card;
+            Fade.Cancel(card);
             card.style.opacity = 0f;
             parent = Layer(card) ?? _host;
         }
@@ -404,6 +406,7 @@ internal static class Expand
             parent.hierarchy.Add(_root);
         }
         _root.style.display = DisplayStyle.Flex;
+        Fade.In(_root, 0.16f);
         Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
     }
 
@@ -642,18 +645,21 @@ internal static class Expand
     private static void Ask(DynamicReference r)
     {
         var key = r.Pointer;
-        bool done = false;
-        foreach (var path in new[] { "Name", "Team.Name", "Player.Name", "Person.Name" })
+        bool done = false, person = false;
+        foreach (var path in new[] { "Player.Name", "Person.Name", "Name", "Team.Name" })
         {
+            bool isPerson = path.StartsWith("P");
             try
             {
                 Handles.Add(Fm.Request(Fm.AsTyped(r), path, v =>
                 {
-                    if (done || v == null) return;
+                    // A player's own name wins over his club's, whichever answers first (Player Analytics).
+                    if (v == null || person || (done && !isPerson)) return;
                     string s = null;
                     try { s = v.AsString(); } catch { }
                     if (string.IsNullOrWhiteSpace(s)) return;
                     done = true;
+                    person = isPerson;
                     NameCache[key] = (s.IndexOf('\x02') >= 0 ? s : null, Fm.Text(s));
                     _readAt = 0; // pick the name up on the next tick
                 }));
@@ -735,6 +741,7 @@ internal static class Expand
         TipWho = _grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "Value" : null;
         if (m.Scatter != null) BuildScatter(m);
         else BuildSpider(m);
+        Fade.In(_body, 0.12f);   // Previous / Next: the new tile fades in like the rest
         Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
     }
 

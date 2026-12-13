@@ -33,6 +33,7 @@ internal static class Probe
         Run("tip", () => Tip.Tick(t));
         Run("expand", () => Expand.Tick(t));
         Run("finance", () => Finance.Tick(t));
+        Run("fade", Fade.Tick);
         Run("staff", () => Staff.Tick(t));
         Run("ltdiag", () => LtDiag.Tick(t));
         Run("release", Fm.Pump);
