@@ -29,10 +29,10 @@
     letter-spacing: 0.4px;
 }
 
-/* The routine pitch: 760px instead of 381px, boxed. 760 keeps the half pitch's proportions at Nathan's 1,440px height. */
+/* The routine pitch: 500 layout px (about 760 on screen, FM draws at ~1.5x) instead of 381, boxed. */
 .olr-sp-pitch.olr-sp-pitch.olr-sp-pitch {
-    width: 760px;
-    min-width: 760px;
+    width: 500px;
+    min-width: 500px;
     flex-shrink: 0;
     margin-left: 12px;
     border-width: 1px;
@@ -113,32 +113,28 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* The transfer column: FM's 312px tile plus the box's padding and border */
+/* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row has ~2,240 of them (13 Dec 21:00).
+   Feature ~650, More Stories takes the rest (~450), transfers 342 (FM's 312px tile plus padding), hub 760. */
+.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+    min-width: 360px;
+    flex-shrink: 1;
+}
+
 .olr-atw-transfers.olr-atw-transfers.olr-atw-transfers {
     width: 342px;
+    min-width: 342px;
 }
 
-/* Competition Hub: up to four leagues as a 2 x 2 grid */
 .olr-atw-hub.olr-atw-hub.olr-atw-hub {
-    width: 1180px;
-    min-width: 1180px;
+    width: 760px;
+    min-width: 760px;
     flex-grow: 0;
+    flex-shrink: 0;
     margin-right: 0;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    justify-content: space-between;
-}
-
-.olr-atw-hub > TemplateContainer {
-    width: 100%;
 }
 
 .olr-atw-comp.olr-atw-comp.olr-atw-comp {
-    width: 49.4%;
-    height: 46%;
-    flex-grow: 0;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 /* Today's Top Fixtures cards */
@@ -151,10 +147,23 @@
 
 /* ---------------------------------------------------------------- Competitions (and the hub's headers) */
 
-/* FM fills the header with the competition's own colour at 35%; on slate a light tint keeps each competition
-   recognisable without the page turning blue, maroon and grey. */
+/* FM fills the header with the competition's own colour at 35%. Outlier keeps that colour only as a 4px stripe along
+   the top of a raised slate header, so the page reads as one theme and each competition is still told apart. */
+.olr-cmp-hdr.olr-cmp-hdr.olr-cmp-hdr {
+    background-color: var(--olr-raised);
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+
 .olr-cmp-tint.olr-cmp-tint.olr-cmp-tint {
-    opacity: 0.2;
+    top: 0;
+    bottom: auto;
+    height: 4px;
+    opacity: 1;
+}
+
+.olr-cmp-head.olr-cmp-head.olr-cmp-head {
+    margin-top: 10px;
 }
 
 .olr-cmp-block.olr-cmp-block.olr-cmp-block {
@@ -189,6 +198,12 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
+/* Tighter edges round the list */
+.olr-fx2-block.olr-fx2-block.olr-fx2-block {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
 /* Month headings as bands across the list */
 .olr-fx2-month.olr-fx2-month.olr-fx2-month {
     margin: 14px 0 4px 0;
@@ -217,6 +232,29 @@
     padding: 4px 0 8px 0;
     border-bottom-width: 1px;
     border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Club > Staff */
+
+.olr-stf-title.olr-stf-title.olr-stf-title {
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+
+/* The department's role list and the board's feedback as two boxes */
+.olr-stf-jobs.olr-stf-jobs.olr-stf-jobs,
+.olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+    padding: 8px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+    margin-top: 12px;
+    padding-top: 10px;
+    padding-bottom: 10px;
 }
 
 /* ---------------------------------------------------------------- Club Finances */
