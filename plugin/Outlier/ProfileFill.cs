@@ -149,7 +149,7 @@ internal static class ProfileFill
         _host.hierarchy.Add(_panel);
         var note = KeyFindings.Lbl(_panel, "FM has too little analysis for its report yet. Outlier's view of his per-90 numbers so far:", 11.5f, KeyFindings.Muted);
         note.style.marginBottom = 6;
-        var d = Hover.Fill(_panel, _values, Keep, 206f);
+        var d = Hover.Fill(_panel, _values, Keep, 180f);
         if (_notes++ < 12) Out.Line($"profilefill: built {d}, {_got}/{_asked} values, host {_host.layout}");
     }
 }

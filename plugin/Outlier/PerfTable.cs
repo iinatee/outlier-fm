@@ -121,7 +121,7 @@ internal static class PerfTable
         for (int i = 0; i < 4 && e != null && e.name != "Graph"; i++) e = e.hierarchy.parent;
         var row = e?.name == "Graph" ? e.hierarchy.parent : null;
         if (row == null) { if (_notes++ < 6) Out.Line("perftable: Performance Data row not found for insets"); return; }
-        row.style.paddingLeft = 12; row.style.paddingRight = 12; row.style.paddingBottom = 12;
+        row.style.paddingLeft = 12; row.style.paddingRight = 12; row.style.paddingBottom = 16;
     }
 
     public static void HideLabels(FMSpiderChart ch)
