@@ -58,20 +58,32 @@
 
 /* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where there is clearly space to fit". FM fixes the
    two team names under the crest at 100px and lets the prediction rows shrink their names, so on the 8-column tile
-   "FC Groning..." and "Roda JC K..." were cut with half the tile empty (seen 13 Dec 14:50). Names now take their own
-   width (capped so a very long name still can't push the form column off the tile). */
+   "FC Groning..." and "Roda JC K..." were cut with half the tile empty (seen 13 Dec 14:50). The names under the
+   crests wrap to a second line if they need it; the prediction half gets more of the card's width (below). */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
-  width: auto;
-  min-width: 100px;
-  max-width: 240px;
-  /* in full they ran into the tile's edge and the divider (seen 13 Dec 15:45) */
-  margin-left: 10px;
-  margin-right: 10px;
+  /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they wrap under their crests instead */
+  width: 120px;
+  white-space: normal;
+  overflow: visible;
+  -unity-text-align: upper-center;
+  margin-left: 6px;
+  margin-right: 6px;
 }
 
-.olr-mp-team.olr-mp-team {
-  min-width: 130px;
+/* the match + prediction half gets 58% of the card and the form + referee half the rest; both padded off the tile's edge
+   and the divider. (A fixed minimum on the prediction names pushed the league positions out of the tile, 13 Dec 16:00.) */
+.olr-mp-left.olr-mp-left {
+  width: 58%;
   flex-shrink: 0;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.olr-mp-right.olr-mp-right {
+  flex-grow: 1;
+  flex-shrink: 1;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .olr-mp-plain #MatchPrediction .content-ellipsis {

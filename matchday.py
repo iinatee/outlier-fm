@@ -309,9 +309,16 @@ def match_preview_plain(ctx):
     fx = t.named('Fixture')
     if len(fx) != 1 or t.refs[fx[0]]['data'].get('m_TemplateAlias') != 'tile-wide-8x4':
         print('SKIP: match preview fixture state not as expected'); return None
-    if not t.add_class(fx[0], 'olr-mp-plain'): return None
-    t.save()
-    return 'fixture state tagged olr-mp-plain'
+    n = t.add_class(fx[0], 'olr-mp-plain')
+    # the two halves of the card (match + prediction | form + referee) size to their content, so with club names in full
+    # the left half spilled past the tile's edge (seen 13 Dec 16:00): tagged so matchday.uss can share the width out
+    content = [r for r in t.named('Content') if t.refs[r]['data'].get('m_Parent', {}).get('rid') in
+               t.children(fx[0]) + [fx[0]]]
+    cols = [k for k in t.children(content[0])] if len(content) == 1 else []
+    if len(cols) != 3: print('SKIP: match preview halves not as expected'); return None
+    n += t.add_class(cols[0], 'olr-mp-left') + t.add_class(cols[2], 'olr-mp-right')
+    if n: t.save()
+    return 'fixture state tagged olr-mp-plain, halves olr-mp-left / olr-mp-right' if n else None
 
 
 # ---------------------------------------------------------------- in match: the Match Stats drop-down
