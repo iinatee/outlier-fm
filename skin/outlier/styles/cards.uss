@@ -40,6 +40,12 @@
     margin: 0 0 3px 0;
 }
 
+/* In the hover card the Form tile has no height for the cards and FM's goals / assists / average strip both (they
+   overlapped, measured 13 Dec); the cards carry each match's rating, so the strip goes there. */
+.olr-tip .olr-fc-stats {
+    display: none;
+}
+
 .olr-fc-list .olr-fc-bar {
     display: none;
 }

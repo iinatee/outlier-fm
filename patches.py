@@ -1039,7 +1039,11 @@ def form_tiles_cards(ctx):
         size = n.split('_')[-1]; wide = size in FORM_CARD_WIDTH
         d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH.get(size, FORM_CARD_COMPACT)
         t.add_class(lists[0], 'olr-fc-list')
-        if not wide: t.add_class(lists[0], 'olr-fc-list--compact')
+        if not wide:
+            t.add_class(lists[0], 'olr-fc-list--compact')
+            # the goals / assists / average-rating strip under the cards: the hover card hides it (cards.uss), as the
+            # cards already carry each rating and the tile has no height for both
+            for sw in t.named('HasMatches') + t.named('HasFixtures'): t.add_class(sw, 'olr-fc-stats')
         # FM's fixed 56px graph frame around the list (4x4, 8x4) would let the taller cards spill over what follows
         parent = t.refs[lists[0]]['data']['m_Parent']['rid']
         if FORM_FIXED_HEIGHT_CLASS in (t.refs[parent]['data'].get('m_Classes') or []): t.add_class(parent, 'olr-fc-frame')

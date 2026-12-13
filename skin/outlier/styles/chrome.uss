@@ -323,7 +323,7 @@
    95 / 111, level with the tabs. The tabs hang from the top of the bar while the bookmarks are centred in it. The divider
    (on the area, not the list) stays put. */
 #BookmarksList {
-    translate: 0 -6px;
+    translate: 0 -6.5px;   /* at 12px (13 Dec) the bookmark baseline sat 1 screen px under the tabs' (measured on Training) */
 }
 
 /* FM's "(+N)" count of bookmarks that didn't fit: they all fit now */
