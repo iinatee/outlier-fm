@@ -420,7 +420,9 @@ internal static class KeyFindings
         return s.Neg ? n + " ↓" : n;
     }
 
-    internal static string Num(float v) => float.IsNaN(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
+    // Small per-90 figures need two decimals (0.04 xA is not 0.0).
+    internal static string Num(float v) => float.IsNaN(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
+        : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
     private static readonly (string Key, string Heading)[] Headings =
     {
