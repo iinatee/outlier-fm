@@ -667,7 +667,7 @@ internal static class KeyFindings
         capRow.Add(accent);
         var cap = Lbl(capRow, "SQUAD \u00b7 DATA VIEW", 12, Muted);
         cap.style.letterSpacing = 1.2f;
-        string comp = string.IsNullOrEmpty(League.Competition) ? "the league" : League.Competition;
+        string comp = string.IsNullOrEmpty(League.Scope) ? "the league" : League.Scope;
         var lensNote = Lbl(top, League.Lens == null
             ? $"Each player against his position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
             : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against each player's own position peers in {comp}", 12, Muted);

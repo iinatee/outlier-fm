@@ -164,7 +164,7 @@ internal static class Hover
         card.Grid = grid;
         BoxTiles(grid);
         card.Section = Section(host);
-        var wait = Lbl(card.Section, League.Ready ? "Reading player data…" : "Outlier is reading the league's data; the data view appears in a minute.", 12, Muted);
+        var wait = Lbl(card.Section, League.Ready ? "Reading player data…" : "OUTLIER DATA · reading the league; ready in about a minute", 11, Muted);
         HideUntilSettled(host, now);
         if (_notes < 20) Note($"hover: card for {Fm.Text(Fm.Describe(player)).Substring(0, Math.Min(120, Fm.Text(Fm.Describe(player)).Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}");
         return true;
@@ -480,7 +480,8 @@ internal static class Hover
         s.style.borderBottomLeftRadius = 6; s.style.borderBottomRightRadius = 6;
         s.pickingMode = PickingMode.Ignore;
         // Final height from the start, so filling it in later never resizes (and moves) the card.
-        s.style.height = Reserved;
+        // 00:24: while the league read is still running, a one-line strip (no big empty box).
+        s.style.height = League.Ready ? Reserved : 34f;
         s.style.flexShrink = 0;
         s.style.overflow = Overflow.Hidden;
         host.hierarchy.Add(s);
@@ -491,6 +492,7 @@ internal static class Hover
     {
         var s = c.Section;
         s.Clear();
+        s.style.height = Reserved;
         Keep.Clear();
         var d = Fill(s, c.Values, Keep);
         if (_notes < 30) Note($"hover: built for {c.Name}: {d}, {c.Got}/{c.Asked} values");
@@ -515,7 +517,7 @@ internal static class Hover
         head.style.alignItems = Align.Center;
         head.style.marginBottom = 6;
         string lens = w != t ? $" · {w.Short} MEASURES" : "";
-        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} {League.Competition} PEERS · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
+        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} PEERS · {League.Scope.ToUpperInvariant()} · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
         cap.style.letterSpacing = 0.8f;
         cap.style.flexGrow = 1;
         if (score != null && mins >= League.MinMinutes)
@@ -542,7 +544,7 @@ internal static class Hover
         var canvas = new VisualElement();
         canvas.style.width = 300 * k; canvas.style.height = h; canvas.style.flexShrink = 0;
         body.Add(canvas);
-        string peerText = $"{peers} {t.Name.ToLowerInvariant()} peers in {League.Competition} ({League.MinMinutes}+ min)";
+        string peerText = $"{peers} {t.Name.ToLowerInvariant()} peers in {League.Scope} ({League.MinMinutes}+ min)";
         Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * k, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText));
 

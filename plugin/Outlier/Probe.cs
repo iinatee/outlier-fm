@@ -22,6 +22,7 @@ internal static class Probe
         Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
         Run("perftable", PerfTable.Tick);
         Run("league", () => League.Tick(t));
+        Run("world", () => World.Tick(t));
         Run("squad", () => Squad.Tick(t));
         Run("hover", () => Hover.Tick(t));
         Run("pop", () => ScatterPop.Tick(t));

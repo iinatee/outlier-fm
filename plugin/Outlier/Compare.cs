@@ -184,7 +184,7 @@ internal static class Compare
         var cap = Lbl(top, "DATA COMPARISON", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        Lbl(top, $"Percentiles against each player's own position peers in {League.Competition} · {League.MinMinutes}+ minutes", 11.5f, Muted);
+        Lbl(top, $"Percentiles against each player's own position peers in {League.Scope} · {League.MinMinutes}+ minutes", 11.5f, Muted);
         KeyFindings.LensChips(top, Keep);
 
         var body = Row(_panel);
@@ -230,7 +230,7 @@ internal static class Compare
         var idx = measures.Where(i => w.W[i] > 0).ToList();
         var slices = idx.Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
         Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f,
-            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, $"{t.Name.ToLowerInvariant()} peers in {League.Competition}"));
+            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, $"{t.Name.ToLowerInvariant()} peers in {League.Scope}"));
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)

@@ -28,7 +28,7 @@ internal static class Sections
         public readonly List<string> Order = new();
         public readonly Dictionary<string, string> CatOf = new();   // normalised title -> category
         public int Asked, Got;
-        public bool Read, Failed, Logged, Own, Shown;
+        public bool Read, Failed, Logged, Own, Shown, Restored;
         public string Sig;
         public VisualElement Pw;
         public Rect Placed;
@@ -134,43 +134,11 @@ internal static class Sections
             for (int i = 0; i < items.Count; i++) cats[i] = KwCat(items[i].Title);
             if (!st.Logged) { st.Logged = true; if (_notes++ < 60) Out.Line($"sections: {st.Tab}: {matched} of {items.Count} tiles match FM's groups; using Outlier's sections: " + string.Join(", ", KwOrder.Select(c => $"{c} {cats.Count(x => x == c)}").Where(x => !x.EndsWith(" 0"))) + $" (titles: {string.Join(" | ", items.Take(6).Select(x => x.Title))})"); }
         }
-        IReadOnlyList<string> order = own ? KwOrder : st.Order;
         st.Own = own;
-        if (!Chosen.TryGetValue(st.Tab, out var pick))
-        {
-            pick = All;   // 0.7.22: open on every tile; a section is one click away
-            Chosen[st.Tab] = pick;
-        }
-        if (pick != All && !cats.Contains(pick)) { pick = All; Chosen[st.Tab] = All; }
-
-        // The bar (rebuilt only when the counts or the choice change).
-        var counts = order.Select(c => (c, cats.Count(x => x == c))).Where(x => x.Item2 > 0).ToList();
-        string sig = pick + "|" + string.Join(",", counts.Select(x => x.c + x.Item2)) + "|" + items.Count;
-        if (st.Bar == null || st.Bar.panel == null || sig != st.Sig)
-        {
-            st.Sig = sig;
-            if (!BuildBar(st, counts, items.Count, pick)) return;
-        }
-        Place(st);
-        if (!st.Shown && st.Bar != null)
-        {
-            var wb = st.Bar.worldBound;
-            if (!float.IsNaN(wb.width) && wb.width > 1) { st.Shown = true; if (_notes++ < 60) Out.Line($"sections: {st.Tab} bar on screen at {wb} ({st.Bar.childCount - 1} chips, {(st.Own ? "Outlier's" : "FM's")} groups), Choose Visuals at {(st.Pw != null ? st.Pw.worldBound.ToString() : "?")}"); }
-        }
-        // Show the chosen section only (every tick: FM may rebuild its tiles).
-        for (int i = 0; i < items.Count; i++)
-        {
-            bool show = pick == All || cats[i] == pick || cats[i] == null;
-            var el = items[i].Item;
-            if (show) { if (el.style.display.keyword != StyleKeyword.Null) el.style.display = new StyleEnum<DisplayStyle>(StyleKeyword.Null); }
-            else if (el.style.display.value != DisplayStyle.None || el.style.display.keyword != StyleKeyword.Undefined) el.style.display = DisplayStyle.None;
-        }
-        if (pick != _layoutNoted && now - _pickAt > 0.6f)
-        {
-            _layoutNoted = pick;
-            var shown = items.Where((x, i) => pick == All || cats[i] == pick || cats[i] == null).Select(x => x.Item.worldBound).ToList();
-            if (_notes++ < 60) Out.Line($"sections: {st.Tab} showing '{(pick == All ? "all" : pick)}': {shown.Count} tiles at " + string.Join(" ", shown.Take(12).Select(r => $"({r.x:0},{r.y:0})")));
-        }
+        // 00:24 "Breaks - and isn't what I wanted": no more hiding tiles (picking a section emptied the grid).
+        // Undo anything an earlier build hid, then run the inline visuals picker in that strip instead.
+        if (!st.Restored) { st.Restored = true; ShowAll(items); st.Bar?.RemoveFromHierarchy(); st.Bar = null; }
+        Picker.Run(st.Grid, st.Tab, now);
     }
     private static string _layoutNoted;
     private static float _pickAt;
