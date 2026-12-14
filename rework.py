@@ -908,6 +908,13 @@ def calendar_fixture_cards_slate(ctx):
     for name in ('Other', 'Licensed'):
         r = _one(t, name, 'FixtureBackground')
         if r: n += _tag(t, r, 'olr-mr-hide')
+    # B5 dump (s04-cal-ptr): FM sets display INLINE on the live branch (#Licensed) and on its art layer, beating the USS
+    # hide. Their switch (no inline display) is hidden instead, and every layer is made invisible as well.
+    sw = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('BindableSwitchElement')]
+    if len(sw) != 1: print('SKIP: FixtureBackground switch found', len(sw)); return None
+    n += _tag(t, sw[0], 'olr-mr-hide')
+    for name in ('BottomLayer', 'MiddleLayer', 'TopLayer'):
+        for r in t.named(name): n += _tag(t, r, 'olr-fxbg-off')
     t.save()
     for name in _FXBG_USERS:
         t = ctx.tree(name)

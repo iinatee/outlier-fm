@@ -682,8 +682,9 @@
     border-radius: 3px;
 }
 .olr-stf-grow.olr-stf-grow.olr-stf-grow { flex-grow: 1; }
-/* B4 dump: rows spread over the grown list (max 56), role names on one line (FM held them at 136 px) */
-.olr-stf-jobs .streamed-table__row.streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 56px; }
+/* B4 dump + Reviewer (S05): #View is inline grow 0, so min-height 100% lets rows spread; names one line */
+.olr-stf-jobs .virtualised-list__view.virtualised-list__view.virtualised-list__view { min-height: 100%; }
+.olr-stf-jobs .streamed-table__row.streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 64px; }
 #JobName.olr-stf-name.olr-stf-name { width: auto; min-width: auto; flex-shrink: 0; white-space: nowrap; }
 
 /* Club Profile (A1214-S05) */
@@ -699,3 +700,4 @@
 .olr-cp-box.olr-cp-box.olr-cp-box { margin-bottom: 12px; }
 .olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
 #ClubInfoBlock.olr-cp-info.olr-cp-info { width: 350px; min-width: 350px; }
+.olr-fxbg-off.olr-fxbg-off.olr-fxbg-off { visibility: hidden; opacity: 0; }

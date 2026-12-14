@@ -123,6 +123,10 @@ screens didn't.
 - A1214-S05 attempt 2 (B4 dump): staff role names on one line (#JobName tagged .olr-stf-name in
   ClubStaffJobNameColoredCell, global; FM held it at 136 px inside a 388 px cell) and the role rows spread over the
   list (grow, max 56 px). A1214-S03: Club Profile left column 350 px so "Average season ticket price" shows whole.
+- A1214-S04 attempt 2 (B5 dump): FM sets display inline on FixtureBackground's live branch (#Licensed) and its art
+  layer, so hiding them in USS lost. The branch switch (no inline display) is hidden, and every layer is invisible.
+- A1214-S05 attempt 3 (Reviewer): the staff role list's #View (.virtualised-list__view, inline grow 0) gets min-height
+  100% so the rows (grow, max 64 px) spread down the list box.
 
 ## Plugin (`plugin/`, Data)
 
