@@ -24,6 +24,11 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B24 | 06:35 | 9a400f3 merge | 0.7.43 | gameworld `4272beb8…`, global `330d4647…`, matchday `a1cfbb29…`, rework `3be36ad0…`, state `64f4512a…`, identical; S12 FAIL 3, S17 form/meta/texts PASS |
 | B25 | 06:53 | 59da0e6 merge | 0.7.43 | gameworld `21faec0a…`, rework `d58f9d1c…`, state `64f498fd…`, identical; S12 PASS (closed), Breaking News table PASS |
 | B26 | 07:16 | a9bf19c (Look d49bf5d + Screens 665fa39) | 0.7.43 | fm-tokens `7d47d484…`, sweep `6c529e68…`, gameworld `79dd6429…`, rework `3748f457…`, state `7cfcff89…`, identical; L14 PASS, S24 footnote PASS. Workflow paused after this batch. |
+| B44 | 18:29 | f2e188f (Look), 9c5c0d9 (Screens) | 0.7.54 | tableviews a38ebb35, tileslayouts 76aae0dd, gameworld 21587288, matchday a837989e, profile e7b3b5ff, chrome 21b5b82f, state 9809a6cc, identical; L18, L19, pizza load PASS; league table FAIL 2 |
+| B43 | 18:08 | Screens league table/Dynamics/half rows | 0.7.53 | tableviews 2d4a72d0, tileslayouts 9378a329, gameworld d6ce81ae, state e21904c0, identical; half rows PASS; E9 FAIL 2 (Reviewer) |
+| B42 | 18:05 | Look L18 att 1 | 0.7.53 | chrome 5fa01b79, plugin 8ce83b13, identical; pizza colours PASS; L18 FAIL 1 |
+| B41 | 17:55 | Screens | 0.7.51 | tileslayouts 84836793, profile b8edb158, plugin 786236ca, identical; D14b, Club History, F8 PASS; E9 FAIL 1 |
+| B40 | 17:47 | Screens S31 Reviewer | 0.7.50 | rework 80c399a2, identical; S31 PASS; D14b FAIL 1 |
 | B39 | 16:22 | 7c08d90 (Screens, Reviewer plan) | 0.7.49 | gameworld 3bd5d668…, state d72b11a7…, identical; BUG2 PASS (closed) |
 | B38 | 16:05 | b88cb85 (Screens) | 0.7.49 | gameworld 679187f3…, rework acfcf860…, state 04790c0a…, identical; BUG2 FAIL 2 -> Reviewer |
 | B37 | 15:58 | 05e372a (Screens) | 0.7.49 | gameworld 2669e56c…, rework a0f1139e…, state ca614a25…, identical; BUG1 Set Pieces PASS, BUG2 tactics feedback FAIL 1 |
