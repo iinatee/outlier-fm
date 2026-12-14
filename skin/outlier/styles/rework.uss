@@ -714,9 +714,10 @@
     padding-right: 3px;
 }
 
-/* Cup ties (S08): long names wrap to 2 lines, halves keep the score centred */
+/* Cup ties (S08): long names wrap to 2 lines (max-width: shrink alone never re-wraps, B14 dump) */
 .olr-tie-side #primary-text {
     white-space: normal;
+    max-width: 98px;
 }
 
 .olr-tie-home #primary-text {
@@ -744,4 +745,13 @@
     flex-grow: 1;
     min-width: 270px;
     max-width: 520px;
+}
+
+/* S10: past-match markers 72 (FM's inline value), 96 on the wide report pitch */
+.olr-pm-marker.olr-pm-marker {
+    width: 72px;
+}
+
+.olr-fa-pitchw .olr-pm-marker.olr-pm-marker {
+    width: 96px;
 }
