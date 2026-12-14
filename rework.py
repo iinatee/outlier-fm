@@ -1074,6 +1074,28 @@ def formation_pitch_wide(ctx):
     return f'inline width removed, {n} tag'
 
 
+@patch(GLOBAL, 'Past-match pitch markers: names whole on the wider report pitches')
+def pitch_marker_names(ctx):
+    """TacticsPastMatchPositionFilled (player marker on past-match pitches). A1214-S10 attempt 2 (B15: pitch wider but
+    "Summervil..." still cut): the marker's SIVisible is INLINE width 72 (decoded), so the name stays 68 px whatever
+    the pitch. The inline width goes; rework.uss gives 72 everywhere (as before) and 96 on the widened report pitch."""
+    t = ctx.tree('TacticsPastMatchPositionFilled')
+    if not t: print('SKIP: TacticsPastMatchPositionFilled not found'); return None
+    top = [r for r in t.with_class('align-items-center')
+           if (t.refs[r]['data'].get('m_FullTypeName') or '').endswith('SIVisible') and t.named('RatingAndPositionBlock')]
+    if len(top) != 1: print('SKIP: past-match marker frame found', len(top)); return None
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    ri = t.refs[top[0]]['data'].get('m_RuleIndex', -1)
+    if sh is None or ri < 0: print('SKIP: marker inline rule not found'); return None
+    st = sh.read_typetree(); props = st['m_Rules'][ri]['m_Properties']
+    keep = [p for p in props if p.get('m_Id') != 131105]
+    if len(keep) != len(props) - 1: print('SKIP: marker inline width not found'); return None
+    st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
+    n = _tag(t, top[0], 'olr-pm-marker'); t.save()
+    return f'inline width removed, {n} tag'
+
+
 @patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')
 def club_profile_boxes(ctx):
     """Club > Club Profile (ClubProfileBlock). B1 audit (A1214-S05): the kits row showed two 180 px kits then ~1,000 px

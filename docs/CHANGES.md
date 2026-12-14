@@ -149,6 +149,10 @@ screens didn't.
   stat columns 28, team ~181.
 - A1214-S10 (dump B13-s10-pitch): TeamFormationAdaptiveBlock pitch switch loses inline width/max-width 270 and grows
   (min 270, max 520) in its 532 px tile.
+- A1214-S10 attempt 2 (B15 "Summervil..." still cut): TacticsPastMatchPositionFilled marker loses inline width 72; USS 72
+  everywhere, 96 inside the widened report pitch (.olr-fa-pitchw).
+- A1214-S08 ties attempt 3 (dump B14-s08-tie-ws: ws Normal applied, but the shrunk text kept its one-line height): tie
+  name text max-width 98 px so it is measured at that width and wraps.
 
 ## Plugin (`plugin/`, Data)
 
