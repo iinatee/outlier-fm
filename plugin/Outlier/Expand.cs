@@ -1260,7 +1260,7 @@ internal static class Expand
         var own = sc.Pts.FirstOrDefault(p => p.Own);
 
         // Left: what FM's analyst says, and our two numbers with ranks.
-        var left = Box(_body, "SUMMARY", 420);
+        var left = Box(_body, "SUMMARY", 540);   // 0.7.30 (A1214-D05): 420 cut measure names
         if (m.Summary != "") Para(left, m.Summary, 14, Text).style.marginTop = 12;
         if (own != null)
         {
@@ -1287,9 +1287,9 @@ internal static class Expand
                     var st = it.S;
                     int scv = Score(st);
                     var r = Row(rsv.contentContainer);
-                    r.style.height = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+                    r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
                     var nl = Lbl(r, Nice(st), 12, Soft);
-                    nl.style.width = 160; nl.style.flexShrink = 0; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
+                    nl.style.width = 250; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;   // whole names (A1214-D05)
                     var vl = Lbl(r, Num(st.Subj), 12, Charts.Band(st.T), true);
                     vl.style.width = 52; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.flexShrink = 0;
                     var bar = Slots.Bar(r, scv / 100f, Charts.Band(st.T), 7, Track);

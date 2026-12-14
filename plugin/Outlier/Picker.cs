@@ -32,7 +32,9 @@ internal static class Picker
         public VisualElement Grid, Host, Btn, BtnWrap, Strip, Chips, Panel, Content, Stash, List;
         public Label Title;
         public IBindingRoot Root;
-        public bool Bound, Failed, HidBtn;
+        public bool Bound, Failed, HidBtn, EmptyNoted, OnScreen;
+        public int Hides;
+        public float RowEnd;
         public float BoundAt, Next, WaitFrom;
         public List<VisualElement> Groups;
         public List<string> Names = new();
@@ -118,12 +120,42 @@ internal static class Picker
             p.Names = p.Groups.Select(GroupName).ToList();
             Note($"{tab}: {p.Groups.Count} categories: " + string.Join(", ", p.Groups.Select((g, i) => $"{p.Names[i]} {Count(g).on}/{Count(g).all}")));
         }
-        if (!p.HidBtn && p.Groups.Count > 0)
+        if (p.OnScreen) foreach (var e in Walk(p.Stash, 0, 40)) if (e.pickingMode != PickingMode.Ignore) e.pickingMode = PickingMode.Ignore;
+        var counts = p.Groups.Select(Count).ToList();
+        if (counts.All(c => c.all == 0))
         {
-            p.HidBtn = true;
-            var before = p.BtnWrap.worldBound;
-            p.BtnWrap.style.display = DisplayStyle.None;
-            Note($"{tab}: FM's Choose Visuals button hidden ({p.BtnWrap.GetType().Name} #{p.BtnWrap.name} was {before.width:0}x{before.height:0} at {before.x:0},{before.y:0}); the strip replaces it");
+            // FM's switches haven't appeared: keep FM's button and the old chips off until they do.
+            if (now - p.BoundAt > 4f && !p.OnScreen)
+            {
+                // Second try: FM may build the switches only for a list inside the visible panel. The stash
+                // moves behind everything at the host's top-left, fully transparent and never picked.
+                p.OnScreen = true;
+                p.BoundAt = now;
+                p.Stash.RemoveFromHierarchy();
+                p.Host.hierarchy.Insert(0, p.Stash);
+                p.Stash.style.left = 0; p.Stash.style.top = 0; p.Stash.style.opacity = 0f;
+                foreach (var e in Walk(p.Stash, 0, 40)) e.pickingMode = PickingMode.Ignore;
+                p.Groups = null;
+                Note($"{tab}: no switches in the off-screen copy after 4 s; trying it in place, invisible");
+                return;
+            }
+            if (now - p.BoundAt > 4f && !p.EmptyNoted)
+            {
+                p.EmptyNoted = true;
+                Note($"{tab}: categories found but no switches in them after 4 s; FM's button kept. Stash dump written (picker-stash-{tab}).");
+                Dump.Now("picker-stash-" + tab, p.Stash);
+            }
+            p.Strip.style.display = DisplayStyle.None;
+            return;
+        }
+        p.Strip.style.display = DisplayStyle.Flex;
+        bool hidden = false;
+        try { hidden = p.Btn.resolvedStyle.visibility == Visibility.Hidden; } catch { }
+        if (!hidden)
+        {
+            p.Btn.style.visibility = Visibility.Hidden;
+            var before = p.Btn.worldBound;
+            if (p.Hides++ < 3) Note($"{tab}: FM's Choose Visuals button made invisible ({p.Btn.GetType().Name} {before.width:0}x{before.height:0} at {before.x:0},{before.y:0}){(p.Hides > 1 ? ", again: FM had shown it" : "")}; the strip replaces it");
         }
         Chips(p);
         ShowOpen(p);
@@ -157,8 +189,8 @@ internal static class Picker
                         p.Host = a; p.Btn = e;
                         // The button's own wrapper (FM's SIVisible on CanCustomiseAnalyticsVisuals): hidden as a whole.
                         p.BtnWrap = e;
-                        for (var w = e; w != null && w.Pointer != a.Pointer; w = w.hierarchy.parent)
-                            if (w.TryCast<TemplateContainer>() != null) { p.BtnWrap = w; break; }
+                        // 0.7.30: no longer hidden by display (FM's SIVisible put it back; on Team the wrapper was the
+                        // whole 2198 px row). The button itself is made invisible every step instead (Hide).
                         return true;
                     }
             }
@@ -213,7 +245,7 @@ internal static class Picker
         // dropdown shows the open category's visuals and flips FM's switches with FM's SimulateCheckboxClick.
         var stash = new VisualElement { name = "olr-visuals-fm" };
         stash.style.position = Position.Absolute;
-        stash.style.left = -30000; stash.style.top = 0; stash.style.width = 1200;
+        stash.style.left = -30000; stash.style.top = 0; stash.style.width = 1200; stash.style.height = 2400;   // 0.7.30: a 0-high stash gave FM's lists no room, so no switches (0/0)
         stash.pickingMode = PickingMode.Ignore;
         p.Host.hierarchy.Add(stash);
         p.Stash = stash;
@@ -259,7 +291,10 @@ internal static class Picker
         if (float.IsNaN(hb.width) || hb.width < 10) return;
         if (float.IsNaN(bb.width) || bb.width < 1) bb = p.Placed;   // button hidden: keep the last place
         float k = p.Host.layout.width > 1 ? hb.width / p.Host.layout.width : 1f;
-        var r = new Rect((gb.xMin - hb.xMin) / k, (bb.yMin - hb.yMin) / k, (hb.xMax - gb.xMin) / k - 12f, Mathf.Max(30f, bb.height / k));
+        // 0.7.30 (A1214-D01/D05): FM's own controls in the same row (Player Analytics' All / Goalkeepers /
+        // Defenders / Midfielders / Attackers filter) keep their place; the strip starts 16 px after them.
+        float start = Mathf.Max(gb.xMin, RowEnd(p, bb, gb) + 16f * k);
+        var r = new Rect((start - hb.xMin) / k, (bb.yMin - hb.yMin) / k, (hb.xMax - start) / k - 12f, Mathf.Max(30f, bb.height / k));
         if (bb.width >= 1) p.Placed = bb;
         p.Strip.style.left = r.x; p.Strip.style.top = r.y; p.Strip.style.width = r.width; p.Strip.style.height = r.height;
         if (p.Open >= 0)
@@ -267,6 +302,43 @@ internal static class Picker
             p.Panel.style.left = r.x; p.Panel.style.top = r.y + r.height + 6f;
             p.Panel.style.width = Mathf.Min(r.width, 1580f);
         }
+    }
+
+    // The right edge of FM's visible controls in the button's row, left of the button (not the grid, not
+    // ours, not the button). -inf when there are none (Team Analytics).
+    private static float RowEnd(P p, Rect bb, Rect gb)
+    {
+        float end = float.NegativeInfinity;
+        var stack = new Stack<VisualElement>();
+        stack.Push(p.Host);
+        int n = 0;
+        while (stack.Count > 0 && n++ < 4000)
+        {
+            var e = stack.Pop();
+            if (e == null) continue;
+            if (e.Pointer == p.Grid.Pointer || e.Pointer == p.Btn.Pointer || (e.name ?? "").StartsWith("olr-")) continue;
+            DisplayStyle d; Visibility v;
+            try { d = e.resolvedStyle.display; v = e.resolvedStyle.visibility; } catch { continue; }
+            if (d == DisplayStyle.None) continue;
+            var w = e.worldBound;
+            if (float.IsNaN(w.width)) continue;
+            bool leaf = e.hierarchy.childCount == 0 || e.TryCast<TextElement>() != null;
+            if (leaf && v != Visibility.Hidden && w.width > 2 && w.height > 6 && w.height < bb.height * 1.8f
+                && w.yMax > bb.yMin + 2 && w.yMin < bb.yMax - 2 && w.xMax < bb.xMin - 4 && w.xMin >= gb.xMin - 40)
+            {
+                if (w.xMax > end) end = w.xMax;
+                continue;
+            }
+            // Only descend into elements that reach the row band.
+            if (w.yMax < bb.yMin - 2 || w.yMin > bb.yMax + 2) { if (e.Pointer != p.Host.Pointer) continue; }
+            for (int i = 0; i < e.hierarchy.childCount; i++) stack.Push(e.hierarchy[i]);
+        }
+        if (end > float.NegativeInfinity && p.RowEnd != end)
+        {
+            p.RowEnd = end;
+            Note($"FM's controls in the strip row end at x {end:0}; the strip starts after them");
+        }
+        return end;
     }
 
     private static void Close(P p)
@@ -400,7 +472,7 @@ internal static class Picker
     private static void Restore(P p)
     {
         try { p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); p.Stash?.RemoveFromHierarchy(); } catch { }
-        try { if (p.BtnWrap != null) p.BtnWrap.style.display = StyleKeyword.Null; } catch { }
+        try { if (p.Btn != null) p.Btn.style.visibility = StyleKeyword.Null; } catch { }
     }
 
     private static bool IsAncestor(VisualElement a, VisualElement of)

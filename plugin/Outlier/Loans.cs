@@ -293,7 +293,7 @@ internal static class Loans
         var colB = Col(0.95f);
         Caption(colB, "OUT ON LOAN · THIS SEASON");
         var figs = Row(colB);
-        figs.style.alignItems = Align.Center; figs.style.justifyContent = Justify.SpaceBetween;
+        figs.style.alignItems = Align.Center; figs.style.justifyContent = Justify.FlexStart; figs.style.flexWrap = Wrap.Wrap;   // 0.7.30: figures ran together when squeezed (A1214-D04)
         var rated = ps.Where(p => p.Apps > 0 && p.Rating > 0).ToList();
         float apps = ps.Sum(p => float.IsNaN(p.Apps) ? 0 : p.Apps);
         float avg = rated.Count > 0 ? rated.Sum(p => p.Rating * p.Apps) / Mathf.Max(1, rated.Sum(p => p.Apps)) : float.NaN;
@@ -350,12 +350,12 @@ internal static class Loans
     {
         var e = Row(row);
         e.style.alignItems = Align.Center;
-        e.style.marginRight = 16;
-        e.style.height = 26;
+        e.style.marginRight = 18;
+        e.style.height = 26; e.style.flexShrink = 0;
         e.pickingMode = PickingMode.Position;
         var b = Lbl(e, big, 17, dim ? Muted : c, true);
-        b.style.marginRight = 6;
-        Lbl(e, small, 12, dim ? Muted : Soft);
+        b.style.marginRight = 6; b.style.flexShrink = 0;
+        Lbl(e, small, 12, dim ? Muted : Soft).style.flexShrink = 0;
         return e;
     }
 
@@ -419,8 +419,9 @@ internal static class Loans
         if (p.Flags.Count > 0)
         {
             var fl = Row(box);
-            fl.style.marginTop = 6;
+            fl.style.marginTop = 6; fl.style.flexWrap = Wrap.Wrap;
             foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(0xE07B39), 0, 20, 10);
+            for (int i = 0; i < fl.childCount; i++) fl[i].style.marginRight = 6;
         }
 
         // Playing time: agreed vs actual on FM's ladder.

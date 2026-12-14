@@ -136,11 +136,20 @@ internal static class World
             var p = path;
             Fm.Once(p, v => { if (v != null && v.Get() != null) { Note($"{p} answered ({Fm.Cls(v.Get())})"); FromContinent(v, "own continent"); } });
         }
-        // Last resort: our nation's divisions.
-        foreach (var p in new[] { Club + ".Division.Nation.DivisionList", Club + ".Nation.DivisionList" })
+        // 0.7.30 (A1214-D02: 0.7.28's continent lists never gave divisions): every playable nation's leagues
+        // (game.PlayableNations, from the property catalogue), the world continent, then our nation.
+        Fm.Once("game.PlayableNations", v =>
+        {
+            var l = Fm.AsList(v);
+            int n = Fm.N(l);
+            Note($"game.PlayableNations -> {(l != null ? n + " nations" : "no list (" + Fm.Cls(v?.Get()) + ")")}");
+            for (int i = 0; i < n; i++) { var c = Fm.AsTyped(l[i]); if (c != null) FromNation(c, "nation[" + i + "]"); }
+        });
+        Fm.Once("game.WorldContinent", v => { if (v != null && v.Get() != null) FromContinent(v, "world continent"); });
+        foreach (var p in new[] { Club + ".Division.Nation", Club + ".Nation" })
         {
             var pp = p;
-            Fm.Once(pp, v => AddDivs(v, "own nation " + pp));
+            Fm.Once(pp, v => { if (v != null && v.Get() != null) FromNation(v, "own nation " + pp); });
         }
     }
 
@@ -154,12 +163,30 @@ internal static class World
         }
     }
 
+    private static readonly string[] NationLists = { "PlayableLeagues", "DivisionList", "CompetitionTierList" };
+    private static void FromNation(TypedValue nation, string from)
+    {
+        foreach (var dl in NationLists)
+        {
+            var d = dl;
+            Handles.Add(Fm.Request(nation, d, v => AddDivs(v, from + "." + d)));
+        }
+    }
+
+    private static readonly HashSet<string> Empty = new();
     private static void AddDivs(TypedValue v, string from)
     {
         if (_stage != Stage.Lists) return;
         var l = Fm.AsList(v);
         int n = Fm.N(l);
-        if (n == 0 || !Sources.Add(from)) return;
+        if (n == 0)
+        {
+            // 0.7.28 dropped these silently; say what came back, a few times per kind of source.
+            string kind = from.Contains('.') ? from.Substring(from.LastIndexOf('.') + 1) : from;
+            if (Empty.Add(kind) && Empty.Count <= 12) Note($"{from}: answered {(v?.Get() == null ? "nothing" : Fm.Cls(v.Get()) + (l != null ? " (empty list)" : ", not a list"))}");
+            return;
+        }
+        if (!Sources.Add(from)) return;
         if (Sources.Count <= 12) Note($"{from} -> {n} divisions");
         for (int i = 0; i < n; i++)
         {
