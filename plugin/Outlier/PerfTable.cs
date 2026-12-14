@@ -298,6 +298,16 @@ internal static class PerfTable
         var chart = pz.Ch.worldBound;
         var tile = pz.Tile.worldBound;
         if (float.IsNaN(chart.width) || chart.width < 50 || float.IsNaN(tile.width)) return;
+        // 00:10 "Bugged": the old pizza (absolute in the tile) and table were drawn over Outlier's data view.
+        // When the data view owns this tile, both stay hidden.
+        if (ProfileFill.Owns(pz.Ch))
+        {
+            if (pz.Box != null && pz.Box.style.display.value != DisplayStyle.None) { pz.Box.style.display = DisplayStyle.None; if (_notes++ < 12) Out.Line("perftable: old pizza and table hidden under Outlier's data view"); }
+            for (int i = 0; i < pz.Ch.hierarchy.childCount; i++)
+                if (pz.Ch.hierarchy[i]?.name == TableName && pz.Ch.hierarchy[i].style.display.value != DisplayStyle.None) pz.Ch.hierarchy[i].style.display = DisplayStyle.None;
+            pz.Last = default;
+            return;
+        }
         if (pz.Text == null || pz.Text.panel == null) pz.Text = FindText(pz.Tile, chart);
         // Nathan 13 Dec 22:52 "Needs to not be cutoff": the tile can run past what the page can show (its
         // frame or the page's scroll range ends first), which cut the table's last row and the pizza's lower

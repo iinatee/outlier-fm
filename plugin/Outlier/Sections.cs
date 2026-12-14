@@ -165,7 +165,15 @@ internal static class Sections
             if (show) { if (el.style.display.keyword != StyleKeyword.Null) el.style.display = new StyleEnum<DisplayStyle>(StyleKeyword.Null); }
             else if (el.style.display.value != DisplayStyle.None || el.style.display.keyword != StyleKeyword.Undefined) el.style.display = DisplayStyle.None;
         }
+        if (pick != _layoutNoted && now - _pickAt > 0.6f)
+        {
+            _layoutNoted = pick;
+            var shown = items.Where((x, i) => pick == All || cats[i] == pick || cats[i] == null).Select(x => x.Item.worldBound).ToList();
+            if (_notes++ < 60) Out.Line($"sections: {st.Tab} showing '{(pick == All ? "all" : pick)}': {shown.Count} tiles at " + string.Join(" ", shown.Take(12).Select(r => $"({r.x:0},{r.y:0})")));
+        }
     }
+    private static string _layoutNoted;
+    private static float _pickAt;
 
     private static void ShowAll(List<(VisualElement Item, string Title)> items)
     {
@@ -221,27 +229,57 @@ internal static class Sections
     }
 
     // The tiles in FM's grid: each item that holds a tile title, with that title.
+    // The grid's tiles (0.7.24): FM's "layout-tile-base-container" elements under the grid (an element NAME),
+    // each lifted to its cell: the ancestor whose parent holds all the tiles. 0.7.23 took the element with
+    // the most children three levels down as the cell holder and found no titles at all (00:09 log).
+    private static readonly Dictionary<IntPtr, (List<(VisualElement, string)> L, float At)> ItemCache = new();
     private static List<(VisualElement Item, string Title)> Items(VisualElement gs)
     {
-        var list = new List<(VisualElement, string)>();
-        // The item container: the element under the grid with the most children.
-        VisualElement box = gs; int most = gs.hierarchy.childCount;
-        foreach (var e in Walk(gs, 0, 3)) if (e.hierarchy.childCount > most) { most = e.hierarchy.childCount; box = e; }
-        for (int i = 0; i < box.hierarchy.childCount; i++)
+        float now = Time.unscaledTime;
+        if (ItemCache.TryGetValue(gs.Pointer, out var c) && now - c.At < 2f && c.L.Count > 0 && c.L.All(x => x.Item1.panel != null)) return c.L;
+        var l = ItemsWalk(gs);
+        ItemCache[gs.Pointer] = (l, now);
+        return l;
+    }
+
+    private static List<(VisualElement Item, string Title)> ItemsWalk(VisualElement gs)
+    {
+        var tiles = new List<VisualElement>();
+        var stack = new Stack<(VisualElement, int)>();
+        stack.Push((gs, 0));
+        while (stack.Count > 0)
         {
-            var item = box.hierarchy[i];
-            if (item == null) continue;
+            var (e, d) = stack.Pop();
+            if (e == null || d > 30 || (e.name ?? "").StartsWith("olr-")) continue;
+            if (e.name == "layout-tile-base-container") { tiles.Add(e); continue; }
+            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
+        }
+        var list = new List<(VisualElement, string)>();
+        if (tiles.Count == 0) { if (!_noTilesNoted) { _noTilesNoted = true; Out.Line("sections: no layout-tile-base-container under the analytics grid yet"); } return list; }
+        // The lowest element holding every tile.
+        var lca = tiles[0].hierarchy.parent;
+        foreach (var t in tiles.Skip(1)) while (lca != null && !IsAncestor(lca, t)) lca = lca.hierarchy.parent;
+        foreach (var t in tiles)
+        {
+            var item = t;
+            if (lca != null && tiles.Count > 1) while (item.hierarchy.parent != null && item.hierarchy.parent.Pointer != lca.Pointer) item = item.hierarchy.parent;
             string title = null;
-            foreach (var e in Walk(item, 0, 16))
+            foreach (var e in Walk(t, 0, 20))
             {
                 if (e.name != "title-text") continue;
                 var te = e.TryCast<TextElement>();
-                if (te != null) { title = Fm.Text(te.text ?? ""); break; }
+                if (te != null) { title = Fm.Text(te.text ?? "").Replace("★", "").Trim(); break; }
             }
             if (!string.IsNullOrEmpty(title)) list.Add((item, title));
         }
+        if (!_itemsNoted && list.Count > 0)
+        {
+            _itemsNoted = true;
+            Out.Line($"sections: {tiles.Count} tiles, {list.Count} titled, cells under #{lca?.name} ({lca?.GetIl2CppType().Name}): {string.Join(" | ", list.Take(8).Select(x => x.Item2))}");
+        }
         return list;
     }
+    private static bool _noTilesNoted, _itemsNoted;
 
     private static bool BuildBar(State st, List<(string Cat, int N)> counts, int total, string pick)
     {
@@ -322,6 +360,7 @@ internal static class Sections
         {
             Chosen[st.Tab] = cat;
             st.Sig = null;
+            _pickAt = Time.unscaledTime;
             _next = 0;
             Fade.In(st.Grid, 0.16f, 0.3f);
         }, Keep);

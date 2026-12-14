@@ -52,6 +52,16 @@ internal static class ProfileFill
     // data score, peer group), the same as the hover card's DATA section; FM's average-only chart, table
     // and verdict make way. Called by PerfTable with the tile's content row.
     private static bool _full;
+
+    // True while Outlier's data view owns the Performance Data tile holding e (PerfTable then draws nothing).
+    internal static bool Owns(VisualElement e)
+    {
+        if (!_full || _host == null || _host.panel == null || e == null) return false;
+        var tile = _host;
+        for (int i = 0; i < 8 && tile != null; i++, tile = tile.hierarchy.parent)
+            for (var a = e; a != null; a = a.hierarchy.parent) if (a.Pointer == tile.Pointer) return i <= 6;
+        return false;
+    }
     public static void Takeover(VisualElement row)
     {
         if (row == null || (_host != null && _host.Pointer == row.Pointer)) return;
