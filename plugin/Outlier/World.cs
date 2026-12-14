@@ -32,7 +32,9 @@ internal static class World
     private sealed class WDist { public float[] V; public double[] Cum; public double Total; }
     private static readonly Dictionary<League.Template, WDist[]> Dist = new();
     private static readonly Dictionary<League.Template, int> PeerCount = new();
-    public static bool Ready => Dist.Count > 0;
+    // Off for v1.0 (Nathan 14 Dec 18:02: keep percentiles league-specific; wider scope later, D02).
+    public const bool Enabled = false;
+    public static bool Ready => Enabled && Dist.Count > 0;
     public static int Leagues;
     public static int Peers(League.Template t) => PeerCount.TryGetValue(t, out var n) ? n : 0;
 
