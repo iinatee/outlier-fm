@@ -466,3 +466,7 @@
 .data_display-cell-combo_cell-default-type-player-icon-size-large-orientation-horizontal-combo-2-cell #frame { align-items: stretch; min-width: 0; }
 /* A1214-S23: Squad Planner tactic picker 150 -> 210 ("Roda 5-2-2-1 Europe" ~140 + chevron) */
 .recruitment-squad-planner-tactic-dropdown.recruitment-squad-planner-tactic-dropdown.recruitment-squad-planner-tactic-dropdown { max-width: 210px; }
+/* A1214-S23: Mentoring "Ask ... mentoring groups" was 0.05 px short (pad 7.9): sides 6 */
+#FirstRemapper .buttons-button-secondary-default.buttons-button-secondary-default.buttons-button-secondary-default { padding-left: 6px; padding-right: 6px; }
+/* A1214-S23: youth candidate advice in a fixed 2-line table row: 12 px */
+#SpeechCopyBackgroundFrame #AdviceSwitch #text { font-size: 12px; }
