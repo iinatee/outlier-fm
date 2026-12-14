@@ -165,10 +165,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 6px;
-    padding-left: 10px;
-    padding-right: 10px;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    padding: 0;
 }
 .olr-tip .block-border-only.block-border-only.block-border-only,
 .olr-tip .frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact {
@@ -179,11 +176,19 @@
 .olr-tip .tile-title-color.tile-title-color {
     color: var(--olr-accent);
 }
+/* 00:24 even insets (~12px text inset everywhere, measured); the banner is ~9px short of its cell: framed, centred */
+.olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #CoachScoutReportBlock .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
     background-color: rgba(29, 38, 50, 0.85);
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 6px;
+}
+.olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block {
+    overflow: hidden;
+    justify-content: center;
+}
+.olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
     padding: 4px;
 }

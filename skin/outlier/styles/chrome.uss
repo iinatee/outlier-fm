@@ -238,7 +238,8 @@
 }
 
 /* Drop-downs as 28px outlined tiles, 6px in from the panel, 2px apart. Nav menus (MainTabDropdownItem): the row's
-   25px tick/arrow gutters sit outside the item, so the item reaches over both (-22px) and the arrow draws on the tile. */
+   25px tick/arrow gutters sit outside the item, so the item reaches over both (-22px); padding-right 30 keeps text clear of the arrow
+   and widens the content-sized panel to the longest label. */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
@@ -268,7 +269,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     margin-left: -22px;
     margin-right: -22px;
     padding-left: 13px;
-    padding-right: 8px;
+    padding-right: 30px;
 }
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
