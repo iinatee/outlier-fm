@@ -1064,13 +1064,27 @@ def fixture_row_venue(ctx):
     cr = _one(t, 'CompRemapper', 'FixtureRow')
     par = [r for r in t.refs if 'data' in t.refs[r] and cr in t.children(r)] if cr else []
     if len(par) == 1: n += _tag(t, par[0], 'olr-fx-comp')
-    # B23 (dump B23-s12-club): the comp cell's .width-86px held 86 (content 50) and the date (inline width 100) shrank
-    # instead, so clubs still got 79. Comp 52 and date 54 are now capped and fixed; the club takes what is left (~100).
-    d = _one(t, 'FixtureDate', 'FixtureRow')
-    if d: n += _tag(t, d, 'olr-fx-date')
+    # A1214-S12 Reviewer (dump B23-s12-club): date 100, club 170 and result 60 are UXML-inline widths (not shown in the
+    # dump's inline list) that shrink together in proportion, so club names lost ~90 px. The widths go; rework.uss sizes
+    # date and comp to content with a floor, result 44, and the club takes the rest.
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    st = sh.read_typetree() if sh else None
+    for name, cls in (('FixtureDate', 'olr-fx-date'), ('BindableSwitchElement_IsClub', 'olr-fx-club'),
+                      ('BindableSwitchElement_HasResult', 'olr-fx-res')):
+        r = _one(t, name, 'FixtureRow')
+        if not r: continue
+        n += _tag(t, r, cls)
+        ri = t.refs[r]['data'].get('m_RuleIndex', -1)
+        if st is None or ri < 0: print(f'SKIP: FixtureRow #{name} inline rule not found'); continue
+        props = st['m_Rules'][ri]['m_Properties']
+        keep = [q for q in props if q.get('m_Id') != 131105]   # width
+        if len(keep) == len(props) - 1: st['m_Rules'][ri]['m_Properties'] = keep; n += 1
+        else: print(f'SKIP: FixtureRow #{name} inline width not found')
+    if st is not None: sh.save_typetree(st)
     else: print('SKIP: FixtureRow competition cell not found')
     t.save()
-    return f'{n} tags'
+    return f'{n} tags/widths'
 
 
 @patch(GLOBAL, 'Coaching team tile: role names on fewer lines')
