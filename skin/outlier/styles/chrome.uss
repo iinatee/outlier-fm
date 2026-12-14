@@ -186,10 +186,10 @@
 }
 
 /* ---- Second bar (Portal: Overview, Messages, ...). FM tints it with the colour of whatever you're viewing (your club,
-   a player's club, a competition) and lays a hatched texture over the left end. The tint stays as a faint wash, which
-   keeps the context cue; the texture goes. */
+   a player's club, a competition) and lays a hatched texture over the left end. The tint stays as a faint wash (10%:
+   22% read as an olive band under Roda's yellow, B1-B5 tours), which keeps the context cue; the texture goes. */
 #EntityGradient {
-    opacity: 0.22;
+    opacity: 0.1;
 }
 
 .global-nav_secondary-texture-entity-viewer.global-nav_secondary-texture-entity-viewer.global-nav_secondary-texture-entity-viewer {

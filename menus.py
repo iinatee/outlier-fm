@@ -366,7 +366,12 @@ def main_menu_recent_facts(ctx):
 # logo stays.
 _STATIC_GRADIENT = '47578265f34902049a44904bda1f1db1'
 _COLOR_ARG = b'SI.VisualScripting.ColorVisualArg'
-_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader')
+_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader',
+                 # club-colour headers in the global bundle (self ask A1214-L09): the hover card's banner (the profile's own
+                 # header is already slate), the player portal header, contract talks' club header
+                 'report-player-banner-tooltip', 'PortalPlayerHeader',
+                 'ContractNegotiationClubHeaderBlock')
+_COLOUR_PATHS = (b'comp.SecondaryColor', b'comp.PrimaryColor', b'TitlebarBackgroundColour', b'SecondaryColor')
 
 
 def _slate_rgba(hexrgb):
@@ -374,7 +379,7 @@ def _slate_rgba(hexrgb):
     h = hexrgb.lstrip('#'); return struct.pack('<4f', int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, 1.0)
 
 
-@patch(GLOBAL, 'Competition headers: slate instead of the competition-colour wash')
+@patch(GLOBAL, 'Competition and club headers (global): slate instead of the competition- or club-colour wash')
 def competition_headers_slate(ctx):
     src = ctx.other(GAMEWORLD).get('TacticalPlannerHeader')
     tmpl = None
@@ -396,7 +401,7 @@ def competition_headers_slate(ctx):
             f = (r.get('data') or {}).get('BindGradientFunc')
             if not isinstance(f, dict) or f['m_target']['m_guid'] == _STATIC_GRADIENT: continue
             args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
-            if b'comp.SecondaryColor' not in args and b'comp.PrimaryColor' not in args: continue
+            if not any(c in args for c in _COLOUR_PATHS): continue
             new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
             r['data']['BindGradientFunc'] = new; n += 1
         if n: o.save_typetree(tt); done.append(f'{name} {n}')
