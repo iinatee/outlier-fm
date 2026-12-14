@@ -10,11 +10,7 @@
 }
 
 /* Training > Individual: FM gives Technical, Mental and Physical a third of the... */
-#NotGoalkeeper #TechnicalFrame,
-#NotGoalkeeper #SetPiecesFrame,
-#NotGoalkeeper #MentalsFrame,
-#NotGoalkeeper #PhysicalFrame,
-#NotGoalkeeper #GK_Rating {
+#NotGoalkeeper .olr-ng-frame.olr-ng-frame.olr-ng-frame {
     max-width: 360px;
 }
 
@@ -135,11 +131,7 @@
     display: none;
 }
 
-.card-states-match-feedback-board-past-tab-highlights #formation,
-.card-states-match-feedback-board-past-tab-highlights #build-up-play,
-.card-states-match-feedback-board-past-tab-highlights #entertainment,
-.card-states-match-feedback-board-past-tab-highlights #attacking,
-.card-states-match-feedback-board-past-tab-highlights #defending {
+.card-states-match-feedback-board-past-tab-highlights .olr-fb-col.olr-fb-col {
     width: 20%;
     padding-left: 16px;
     padding-right: 16px;
@@ -470,3 +462,15 @@
 #FirstRemapper .buttons-button-secondary-default.buttons-button-secondary-default.buttons-button-secondary-default { padding-left: 6px; padding-right: 6px; }
 /* A1214-S23: youth candidate advice in a fixed 2-line table row: 12 px */
 #SpeechCopyBackgroundFrame #AdviceSwitch #text { font-size: 12px; }
+
+/* Nathan 19:56: league table position bars and legend chips in competition colours (FM maps rows to these classes,
+   LeagueTableColourGroupsDataCollection; the bar and legend chip are background-color) */
+.league-table-continental-qualification-1-color-group.league-table-continental-qualification-1-color-group.league-table-continental-qualification-1-color-group { background-color: #2F6BFF; } /* Champions League: royal blue */
+.league-table-continental-qualification-2-color-group.league-table-continental-qualification-2-color-group.league-table-continental-qualification-2-color-group { background-color: #F68E1E; } /* Europa League: orange */
+.league-table-continental-qualification-3-color-group.league-table-continental-qualification-3-color-group.league-table-continental-qualification-3-color-group { background-color: #2BB673; } /* Conference League: green */
+.league-table-champions-color-group.league-table-champions-color-group.league-table-champions-color-group { background-color: #E0B341; } /* champions: gold */
+.league-table-promoted-color-group.league-table-promoted-color-group.league-table-promoted-color-group { background-color: #4ED67E; } /* promoted: green */
+.league-table-qualification-color-group.league-table-qualification-color-group.league-table-qualification-color-group { background-color: #3FC1E8; } /* other qualification: cyan */
+.league-table-top-play-off-color-group.league-table-top-play-off-color-group.league-table-top-play-off-color-group { background-color: #2EC4B6; } /* promotion play-off: teal */
+.league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group { background-color: #F2D04C; } /* relegation play-off: yellow */
+.league-table-relegated-color-group.league-table-relegated-color-group.league-table-relegated-color-group { background-color: #E5484D; } /* relegated: red */

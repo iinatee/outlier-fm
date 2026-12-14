@@ -1400,6 +1400,46 @@ def stages_layout(ctx):
 # (A5 E9 option B, B47: Dynamics stacked row cards CRASHED FM on opening Squad > Dynamics (18:53); removed. FM's
 #  4/8/8 stays. Re-try only with a Reviewer: suspect two growable tiles in one column, or DR max.x 10.)
 
+def _under(t, rid, anc):
+    """True if element rid sits (at any depth) under one of the rids in anc"""
+    seen = 0
+    while rid is not None and seen < 64:
+        if rid in anc: return True
+        p = ((t.refs.get(rid) or {}).get('data') or {}).get('m_Parent') or {}
+        rid = p.get('rid'); seen += 1
+    return False
+
+
+# Selector budget (800): two old id lists become one class each (same elements, same scope), freeing 8 selectors for
+# the league table qualification colours (Nathan 19:56).
+TAG_LISTS = (('NotGoalkeeper', ('TechnicalFrame', 'SetPiecesFrame', 'MentalsFrame', 'PhysicalFrame', 'GK_Rating'), 'olr-ng-frame',
+              ('PlayerAttributesTile', 'IGEPlayerAttributesTile_8x4', 'AttributesTableTemplateIndividualTraining')),
+             (None, ('formation', 'build-up-play', 'entertainment', 'attacking', 'defending'), 'olr-fb-col', ('FeedbackTacticsBlock',)))
+
+
+def _budget_tags(ctx):
+    out = []
+    for anc_name, names, cls, tpls in TAG_LISTS:
+        for tn in tpls:
+            t = ctx.tree(tn) if tn in ctx.objs else None
+            if not t: continue
+            anc = set(t.named(anc_name)) if anc_name else None
+            hits = [r for n in names for r in t.named(n) if anc is None or _under(t, r, anc)]
+            n = sum(_tag(t, r, cls) for r in hits)
+            if n: t.save(); out.append(f'{tn} {n}')
+    return ', '.join(out) or None
+
+
+@patch(GAMEWORLD, 'Selector budget: attribute frames and feedback columns tagged (one class each)')
+def budget_tags(ctx):
+    return _budget_tags(ctx)
+
+
+@patch(GLOBAL, 'Selector budget: Training attribute frames tagged (one class)')
+def budget_tags_global(ctx):
+    return _budget_tags(ctx)
+
+
 STAGES_GROW = ('nation', 'no-nation', 'combined', 'other', 'last-x-games', 'StagesBlock_LeagueTableGenericTemplate')
 
 
