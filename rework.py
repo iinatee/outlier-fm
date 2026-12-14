@@ -1064,9 +1064,30 @@ def fixture_row_venue(ctx):
     cr = _one(t, 'CompRemapper', 'FixtureRow')
     par = [r for r in t.refs if 'data' in t.refs[r] and cr in t.children(r)] if cr else []
     if len(par) == 1: n += _tag(t, par[0], 'olr-fx-comp')
+    # A1214-S12 Reviewer (dump B23-s12-club): date 100, club 170 and result 60 are UXML-inline widths (not shown in the
+    # dump's inline list) that shrink together in proportion, so club names lost ~90 px. Date and result widths go;
+    # rework.uss sizes date and comp to content with a floor, result 44, and only the club shrinks.
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    st = sh.read_typetree() if sh else None
+    # The club keeps its inline 170: it holds the row's measured width above the tile's (B24: with no club width the
+    # tile root shrank to its content, 190 of 289, and the club got 0). The club is the only cell that shrinks.
+    club = _one(t, 'BindableSwitchElement_IsClub', 'FixtureRow')
+    if club: n += _tag(t, club, 'olr-fx-club')
+    for name, cls in (('FixtureDate', 'olr-fx-date'), ('BindableSwitchElement_HasResult', 'olr-fx-res')):
+        r = _one(t, name, 'FixtureRow')
+        if not r: continue
+        n += _tag(t, r, cls)
+        ri = t.refs[r]['data'].get('m_RuleIndex', -1)
+        if st is None or ri < 0: print(f'SKIP: FixtureRow #{name} inline rule not found'); continue
+        props = st['m_Rules'][ri]['m_Properties']
+        keep = [q for q in props if q.get('m_Id') != 131105]   # width
+        if len(keep) == len(props) - 1: st['m_Rules'][ri]['m_Properties'] = keep; n += 1
+        else: print(f'SKIP: FixtureRow #{name} inline width not found')
+    if st is not None: sh.save_typetree(st)
     else: print('SKIP: FixtureRow competition cell not found')
     t.save()
-    return f'{n} tags'
+    return f'{n} tags/widths'
 
 
 @patch(GLOBAL, 'Coaching team tile: role names on fewer lines')
@@ -1102,6 +1123,12 @@ def news_footer(ctx):
     d = [_one(t, k, 'news footer') for k in ('Divider1', 'Divider2')]
     if not f or not all(d): return None
     n = _tag(t, f, 'olr-news-foot') + sum(_tag(t, x, 'olr-news-div') for x in d); t.save()
+    # A1214-S17 (dump B23-s17-bn-title): More Stories footers (NewsItemFooter, no category) cut "Roda JC Kerkra..." by 4 px
+    t = ctx.tree('NewsItemFooter')
+    f = _one(t, 'Footer', 'news item footer') if t else None
+    if f:
+        n += _tag(t, f, 'olr-news-foot') + sum(_tag(t, x, 'olr-news-div') for x in t.named('Divider1') + t.named('Divider2'))
+        t.save()
     return f'{n} tags'
 
 

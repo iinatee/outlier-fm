@@ -567,3 +567,73 @@ def key_stats_widths(ctx):
     if n != len(KEY_STATS_WIDTHS): print('SKIP: Key Statistics columns not as expected', n); return None
     o.save_typetree(tt)
     return 'names 160, pass 108, key passes/OP-KP/sprints 46, goals/assists 40'
+
+
+@patch(GAMEWORLD, 'Match day > Match preview Form: rows fit their half')
+def match_preview_form_fit(ctx):
+    """MatchPreviewTileForm (right half of the Team News match preview). A1214-S17, dump B23-s17-tn-form: the Form block
+    is content-sized at 301 px (position 30 + 16 gap, crest 32, name, 16 gap, form cell inline 60) inside a 230 px half
+    that centres it, so the league position ("10") sat left of the column over the divider. matchday.uss caps the block
+    at the half's width, trims both 16 px gaps to 6 and the form cell to 36 (its 5 bars are 28); the name gives way last."""
+    t = ctx.tree('MatchPreviewTileForm')
+    if not t: print('SKIP: MatchPreviewTileForm not found'); return None
+    f = t.named('Form')
+    if len(f) != 1: print('SKIP: match preview Form block not found'); return None
+    n = t.add_class(f[0], 'olr-pf-form')
+    for r in t.children(f[0]):   # the remapper holding Home/Away: centred (content-sized) too, so capped as well
+        if t.refs[r]['data'].get('m_FullTypeName', '').endswith('BindingRemapper'): n += t.add_class(r, 'olr-pf-form')
+    for side in ('Home', 'Away'):
+        rows = t.named(side)
+        if len(rows) == 1: n += t.add_class(rows[0], 'olr-pf-form')
+        kids = t.children(rows[0]) if len(rows) == 1 else []
+        if len(kids) != 4: print(f'SKIP: match preview Form {side} row not as expected'); continue
+        n += t.add_class(kids[0], 'olr-pf-num') + t.add_class(kids[3], 'olr-pf-chart')
+    if n: t.save()
+    return f'{n} tags' if n else None
+
+
+@patch(GLOBAL, 'Match day > Match Momentum: shorter chart, room for the analysis')
+def momentum_chart_short(ctx):
+    """MatchMomentumTile_4x6_4x8 (match / half-time / full-time bottom row). A1214-S17, dump B23-s17-mom: the chart is
+    INLINE height 223 of a 427 px tile, so the analysis text got 117 px and ended "...enjo...". The inline height goes;
+    matchday.uss gives the chart 160 and all match-analysis summaries (#text_summaryextended) 12 px text."""
+    t = ctx.tree('MatchMomentumTile_4x6_4x8')
+    if not t: print('SKIP: MatchMomentumTile_4x6_4x8 not found'); return None
+    g = [r for r in t.named('Graph') if any(t.refs[c]['data'].get('m_FullTypeName', '').endswith('FMMatchMomentumChart')
+                                           for c in t.children(r))]
+    if len(g) != 1: print('SKIP: momentum chart frame not found'); return None
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    ri = t.refs[g[0]]['data'].get('m_RuleIndex', -1)
+    if sh is None or ri < 0: print('SKIP: momentum chart inline rule not found'); return None
+    st = sh.read_typetree(); props = st['m_Rules'][ri]['m_Properties']
+    keep = [p for p in props if p.get("m_Id") != 131087]   # height
+    if len(keep) != len(props) - 1: print('SKIP: momentum chart inline height not found', [p.get('m_Id') for p in props]); return None
+    st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
+    t.add_class(g[0], 'olr-mm-graph'); t.save()
+    return 'inline height removed, chart tagged'
+
+
+# A1214-S17 item 5 (Reviewer, dump B23-s17-bn-table): the Breaking News table is 18 rows of FM's fixed 20 px. Panel 769.8;
+# title 33.5 + header 20.3 + pad 7.9 + colour key 18.4 = 80.1, so rows get 689.7: 34 fits a 20-club league (760), 18 = 692.
+BN_TABLE_ROW = 34.0
+
+
+@patch(GAMEWORLD, 'Match day > Breaking News: league table rows fill the panel')
+def breaking_news_table_rows(ctx):
+    """PostMatchNewsBlock_League #LeagueTable (post-match Breaking News, "How the table looks"). The StreamedTable is
+    content-sized by code: height = rows x FixedElementSize (20) + header, and that height runs up every ancestor (all
+    grow 0, basis = content) to the 770 px panel, so it used 407. Taller rows are the only lever: growing the chain would
+    only add empty space under 20 px rows (fixed-height virtualised items). Rows 34 (touch/pad 24 -> 34 too)."""
+    t = ctx.tree('PostMatchNewsBlock_League')
+    if not t: print('SKIP: PostMatchNewsBlock_League not found'); return None
+    lt = t.named('LeagueTable')
+    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
+    if len(lt) != 1 or len(tbl) != 1: print('SKIP: Breaking News league table not found', len(lt), len(tbl)); return None
+    sd = t.sd(t.refs[tbl[0]])['data']
+    if sd.get('FixedElementSize') != 20.0 or sd.get('FixedElementSizeControllerOrTouch') != 24.0:
+        print('SKIP: Breaking News table rows not 20/24', sd.get('FixedElementSize'), sd.get('FixedElementSizeControllerOrTouch'))
+        return None
+    sd['FixedElementSize'] = sd['FixedElementSizeControllerOrTouch'] = BN_TABLE_ROW
+    t.save()
+    return f'rows 20 -> {BN_TABLE_ROW:g}'
