@@ -315,6 +315,7 @@ internal static class Expand
     public static void Tick(float now)
     {
         TickOrphan(now);
+        try { CheckFit(); } catch { _fitNoted = true; }
         if (_switch == null)
         {
             // No Data Hub on screen: FM cards from other analytics panels are still taken over.
@@ -1713,9 +1714,11 @@ internal static class Expand
             var s = it.S;
             int sc = Score(s);
             var r = Row(sv.contentContainer);
-            r.style.height = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+            r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+            // Whole names (Nathan's no-truncation rule): a long one wraps to a second line.
             var nl = Lbl(r, Nice(s), 12, it.Here ? Text : Soft, it.Here);
-            nl.style.width = 170; nl.style.flexShrink = 0; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
+            nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
+            nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
             var bar = Slots.Bar(r, sc / 100f, Charts.Band(s.T), 8, Track);
             bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
             var sl = Lbl(r, sc.ToString(CultureInfo.InvariantCulture), 12.5f, Charts.Band(s.T), true);
@@ -1723,7 +1726,8 @@ internal static class Expand
             var ss = it; 
             Tip.Add(r, (_, __) => MeasureTip(ss));
         }
-        Para(left, (extra > 0 ? $"Bold: this tile. The other {extra} come from {(cat != null ? "the other " + cat + " tiles and the rest of" : "the other tiles in")} this grid. " : "") + "Score: 0 = league's worst, 100 = best (flipped where lower is better).", 11, Muted).style.marginTop = 8;
+        // (0.7.28: no footnote. Nathan 00:39 on "Bold: this tile...": jargon. The score scale is in the
+        // middle panel's key; this tile's own measures are grouped first in the table on the right.)
 
         var mid = Box(_body, extra > 0 ? $"PROFILE · {stats.Count} MEASURES" : "PROFILE", 0);
         mid.style.marginLeft = 14; mid.style.marginRight = 14;
@@ -1739,41 +1743,66 @@ internal static class Expand
         mid.Add(_canvas);
         _m.Stats = stats;   // the pizza draws the whole set (PlaceSpider reads the model)
 
-        var right = Box(_body, "EVERY MEASURE", 600);
-        var rsv = new ScrollView(ScrollViewMode.Vertical);
-        rsv.style.flexGrow = 1; rsv.style.marginTop = 12;
-        rsv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-        right.Add(rsv);
-        var t = Table(rsv.contentContainer, 0);
-        THead(t, ("MEASURE", 0, false), ("VALUE", 66, true), ("AVG", 58, true), ("RANGE", 110, true), ("RANK", 64, true), ("SCORE", 62, true));
+        // EVERY MEASURE fits whole (Nathan 00:39: names cut, category labels squeezing them, a scroll bar):
+        // wider panel, no per-row source label (the group header says where rows come from), compact rows
+        // sized so 18 measures + 3 group headers fit the ~540 px body without scrolling. The full name and
+        // source tile are in each row's hover tip too.
+        var right = Box(_body, "EVERY MEASURE", 720);
+        var t = Table(right, 12);
+        THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 56, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
         string group = null;
         foreach (var it in items)
         {
-            string g = it.Here ? "THIS TILE" : (cat != null && it.Cat == cat ? "MORE " + cat.ToUpperInvariant() : "ELSEWHERE IN THE DATA HUB");
+            string g = it.Here ? "THIS TILE" : (cat != null && it.Cat == cat ? "MORE " + cat.ToUpperInvariant() : "OTHER DATA HUB TILES");
             if (g != group)
             {
                 group = g;
                 var gh = Row(t);
-                gh.style.height = 24; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
+                gh.style.height = 21; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
                 gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(0x222C38);
                 gh.style.backgroundColor = Hex(0x171F29);
+                gh.style.flexShrink = 0;
                 var gl = Lbl(gh, g, 10.5f, Muted, true); gl.style.letterSpacing = 1f;
             }
             var s = it.S;
             var r = TRowEl(t, false);
+            r.style.height = 23; r.style.flexShrink = 0;
             var nc = CellBox(r, 0, false);
-            var nl = Lbl(nc, Nice(s), 13, Soft);
+            var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
             Fill(nl);
-            if (!it.Here && it.Tile != "") { var src = Lbl(nc, it.Tile, 10.5f, Muted); src.style.marginLeft = 6; src.style.flexShrink = 0; }
-            Cell(r, Num(s.Subj), 66, true, Charts.Band(s.T), true);
-            Cell(r, Num(s.Comp), 58, true, Muted);
-            Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 110, true, Muted);
-            Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 64, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
-            var pc = CellBox(r, 62, true);
-            Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 20, 12);
+            Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
+            Cell(r, Num(s.Comp), 56, true, Muted);
+            Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 104, true, Muted);
+            Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
+            var pc = CellBox(r, 58, true);
+            Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
             var ss = it;
             Tip.Add(r, (_, __) => MeasureTip(ss));
         }
+        _fitTable = t; _fitBox = right; _fitNoted = false;
+    }
+
+    // After layout: log whether EVERY MEASURE fits its panel and whether any name is cut (proof for Nathan's
+    // 00:39 ask); if it overflows, rows shrink to fit.
+    private static VisualElement _fitTable, _fitBox;
+    private static bool _fitNoted;
+    internal static void CheckFit()
+    {
+        if (_fitNoted || _fitTable == null || _fitTable.panel == null) return;
+        var tb = _fitTable.layout; var bb = _fitBox.layout;
+        if (float.IsNaN(tb.height) || tb.height < 10 || float.IsNaN(bb.height) || bb.height < 10) return;
+        _fitNoted = true;
+        float avail = bb.height - 16 - (tb.y);
+        int cut = 0, rows = 0;
+        foreach (var e in Walk(_fitTable))
+        {
+            var l = e.TryCast<Label>();
+            if (l == null || string.IsNullOrEmpty(l.text)) continue;
+            rows++;
+            var need = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
+            if (need.x > l.layout.width + 1.5f) cut++;
+        }
+        Note($"expand: EVERY MEASURE table {tb.height:0} of {avail:0} px available{(tb.height > avail ? " (OVERFLOW)" : "")}; {cut} of {rows} labels need more width than they have");
     }
 
     private static Tip.Info MeasureTip(PoolItem it)

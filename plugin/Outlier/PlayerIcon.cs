@@ -39,7 +39,9 @@ internal static class PlayerIcon
         public IBindingRoot Root;
         public Il2CppSystem.Object Player;
         public Tooltip Tip;
-        public bool Bound, Hot, Targeted;
+        public bool Bound, Hot, Targeted, Empty;
+        public Func<Tip.Info> Fallback;
+        public float ShownAt;
         public float BoundAt, EnterAt;
     }
 
@@ -48,7 +50,7 @@ internal static class PlayerIcon
 
     private static readonly Color Idle = KeyFindings.Hex(0x8A95A5), HotC = KeyFindings.Hex(0xE3E8EE);
 
-    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player)
+    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null)
     {
         if (_failed || player == null || parent == null) return null;
         try
@@ -61,7 +63,7 @@ internal static class PlayerIcon
             }
             if (_vta == null && !Load()) return null;
 
-            var ic = new Icon { Player = player };
+            var ic = new Icon { Player = player, Fallback = fallback };
             var holder = new VisualElement { name = "olr-player-icon" };
             var s = holder.style;
             s.width = 22; s.height = 22; s.flexShrink = 0; s.marginRight = 8;
@@ -110,6 +112,9 @@ internal static class PlayerIcon
             holder.RegisterCallback(ld);
 
             parent.Add(holder);
+            // If FM's card comes up empty (Nathan 00:39, third time), the frame is hidden and Outlier's own
+            // tip shows the player's data instead: never an empty box.
+            if (fallback != null) Tip.Add(holder, (_, __) => ic.Empty ? ic.Fallback() : null);
             Icons[player.Pointer] = ic;
             Keep.Add(player);
             Pending.Add(ic);   // bound from Tick once it is in the panel (its view key exists then)
@@ -156,17 +161,73 @@ internal static class PlayerIcon
     {
         foreach (var ic in Icons.Values)
         {
+            if (ic.Empty && ic.Hot)
+            {
+                // FM's own manipulator may still raise the (empty) frame: keep it down.
+                try { var v = Tooltip.s_visuals; if (v != null && v.IsVisible && ic.Tip != null && v.ActiveTooltip != null && v.ActiveTooltip.Pointer == ic.Tip.Pointer) v.Hide(); } catch { }
+                continue;
+            }
             if (!ic.Hot || ic.EnterAt <= 0 || now - ic.EnterAt < 0.9f) continue;
             ic.EnterAt = 0;
             var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
             var vis = Tooltip.s_visuals;
             bool showing = false;
             try { showing = vis != null && vis.IsVisible && vis.ActiveTooltip != null && tip != null && vis.ActiveTooltip.Pointer == tip.Pointer; } catch { }
-            if (showing) { if (_shows++ < 3) Out.Line("playericon: FM showed the card on hover"); continue; }
+            if (showing) { ic.ShownAt = now; if (_shows++ < 3) Out.Line("playericon: FM showed the card on hover"); continue; }
             if (tip == null || vis == null) { if (_shows++ < 6) Out.Line($"playericon: hover: no {(tip == null ? "tooltip" : "tooltip frame")}"); continue; }
-            try { vis.Show(ic.Holder, tip); if (_shows++ < 6) Out.Line("playericon: card shown by the fallback"); }
+            if (ic.Empty) continue;
+            try { vis.Show(ic.Holder, tip); ic.ShownAt = now; if (_shows++ < 6) Out.Line("playericon: card shown by the fallback"); }
             catch (Exception e) { if (_shows++ < 6) Out.Line("playericon: hover show: " + e.Message); }
         }
+    }
+
+    // 0.3 s after FM shows the card: what is actually in its frame (coordinator 00:40: "log exactly what
+    // happens on hover"). An empty frame is hidden and the icon switches to Outlier's data tip.
+    private static int _diags;
+    private static void CheckShown(float now)
+    {
+        foreach (var ic in Icons.Values)
+        {
+            if (ic.ShownAt <= 0 || now - ic.ShownAt < 0.3f) continue;
+            ic.ShownAt = 0;
+            var vis = Tooltip.s_visuals;
+            var tip = ic.Tip;
+            if (vis == null || tip == null) continue;
+            VisualElement cc = null;
+            try { cc = vis.m_contentContainer; } catch { }
+            int ccKids = cc?.hierarchy.childCount ?? -1, tipKids = tip.hierarchy.childCount;
+            var cb = cc?.worldBound ?? default;
+            var tb = tip.worldBound;
+            // The card's grid: where is it, how big, how many tiles.
+            VisualElement grid = null; int gridKids = 0; Rect gb = default;
+            foreach (var root in new[] { cc, (VisualElement)tip })
+            {
+                if (root == null) continue;
+                foreach (var e in Walk(root, 0)) if (e.GetType().Name.Contains("ScalableBindableGridLayoutElement") || Fm.Cls(e).Contains("ScalableBindableGridLayoutElement"))
+                    { if (e.resolvedStyle.display == DisplayStyle.None) continue; grid = e; break; }
+                if (grid != null) break;
+            }
+            if (grid != null) { gb = grid.worldBound; gridKids = grid.hierarchy.childCount; }
+            bool inFrame = grid != null && cc != null && IsUnder(grid, cc);
+            bool empty = grid == null || float.IsNaN(gb.height) || gb.height < 40 || gb.width < 40;
+            if (_diags++ < 4)
+                Out.Line($"playericon: hover diag: frame visible {vis.IsVisible}, active is ours {(vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == tip.Pointer)}; " +
+                         $"frame content {ccKids} children at {cb.x:0},{cb.y:0} {cb.width:0}x{cb.height:0}; tooltip {tipKids} children at {tb.x:0},{tb.y:0} {tb.width:0}x{tb.height:0} (parent #{tip.hierarchy.parent?.name}); " +
+                         $"card grid {(grid == null ? "NOT FOUND" : $"{(inFrame ? "in the frame" : "outside the frame")} {gb.width:0}x{gb.height:0} with {gridKids} children")} -> {(empty ? "EMPTY" : "has content")}");
+            if (!empty) continue;
+            try { vis.Hide(); } catch { }
+            if (ic.Fallback != null && !ic.Empty)
+            {
+                foreach (var o in Icons.Values) o.Empty = true;   // same cause for every icon: switch them all
+                Out.Line("playericon: FM's card came up empty; frame hidden, icons now show Outlier's player tip");
+            }
+        }
+    }
+
+    private static bool IsUnder(VisualElement e, VisualElement root)
+    {
+        for (var a = e; a != null; a = a.hierarchy.parent) if (a.Pointer == root.Pointer) return true;
+        return false;
     }
 
     private static VisualElement Stash(IPanel panel)
@@ -176,7 +237,7 @@ internal static class PlayerIcon
         var st = new VisualElement { name = "olr-icon-stash" };
         st.pickingMode = PickingMode.Ignore;
         st.style.position = Position.Absolute;
-        st.style.left = -30000; st.style.top = 0; st.style.width = 600; st.style.height = 10;
+        st.style.left = -30000; st.style.top = 0; st.style.width = 1400; st.style.height = 900;   // room for the card to lay out
         root.hierarchy.Add(st);
         return st;
     }
@@ -242,6 +303,7 @@ internal static class PlayerIcon
         if (Pending.Count > 0) BindPending();
         foreach (var ic in Icons.Values) if (!ic.Targeted && ic.BoundAt > 0 && now - ic.BoundAt > 0.3f && ic.Card?.panel != null) Target(ic);
         CheckHover(now);
+        CheckShown(now);
         if (_checked || _checkAt <= 0 || now < _checkAt || Icons.Count == 0) return;
         int shown = 0, bound = 0;
         string sample = null, why = null;

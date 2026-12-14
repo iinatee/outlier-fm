@@ -29,14 +29,15 @@ internal static class Picker
 
     private sealed class P
     {
-        public VisualElement Grid, Host, Btn, BtnWrap, Strip, Chips, Panel, Content;
+        public VisualElement Grid, Host, Btn, BtnWrap, Strip, Chips, Panel, Content, Stash, List;
+        public Label Title;
         public IBindingRoot Root;
         public bool Bound, Failed, HidBtn;
-        public float BoundAt, Next;
+        public float BoundAt, Next, WaitFrom;
         public List<VisualElement> Groups;
         public List<string> Names = new();
         public int Open = -1;
-        public string Sig;
+        public string Sig, ListSig;
         public Rect Placed;
     }
 
@@ -52,6 +53,7 @@ internal static class Picker
             ByGrid[grid.Pointer] = p;
         }
         if (p.Failed || now < p.Next) return;
+        Consts();
         p.Next = now + 0.3f;
         try { Step(p, tab, now); }
         catch (Exception e) { p.Failed = true; Note($"{tab}: {e.GetType().Name}: {e.Message}"); Restore(p); }
@@ -73,9 +75,22 @@ internal static class Picker
         if (!p.Bound)
         {
             if (p.Content.panel == null) return;
+            // Team Analytics passes these through a BindingRemapper (pinTargetHandlerTeam -> "team",
+            // pinTargetHandlerPlayer -> const.NullRef), which holds no key of its own: read "team" there.
+            bool teamTab = tab == "team";
             var team = Fm.Context(p.Btn, "pinTargetHandlerTeam", out var wt);
-            var player = Fm.Context(p.Btn, "pinTargetHandlerPlayer", out var wp);
-            var isTeam = Fm.Context(p.Btn, "IsTeamVisuals", out _);
+            if (team == null) { team = Fm.Context(p.Btn, "team", out wt); if (team != null) wt += " as 'team'"; }
+            var player = teamTab ? null : Fm.Context(p.Btn, "pinTargetHandlerPlayer", out var wp0);
+            string wp = teamTab ? "" : "button";
+            if (!teamTab && player == null) { player = Fm.Context(p.Btn, "player", out wp); }
+            var isTeam = Fm.Context(p.Btn, "IsTeamVisuals", out _) ?? (teamTab ? _true : _false);
+            if (teamTab && team == null || !teamTab && player == null)
+            {
+                // Wait: FM binds the block a frame or two later. Give up after 5 s and leave FM's button.
+                if (p.WaitFrom <= 0) p.WaitFrom = now;
+                if (now - p.WaitFrom > 5f) { p.Failed = true; Note($"{tab}: no {(teamTab ? "team" : "player")} handler found near FM's button in 5 s; FM's button kept"); Restore(p); }
+                return;
+            }
             Bindings.Key view = default;
             try { view = BindingUtils.GetViewKey(p.Panel); } catch { }
             Bindings.Key key;
@@ -102,16 +117,27 @@ internal static class Picker
             }
             p.Names = p.Groups.Select(GroupName).ToList();
             Note($"{tab}: {p.Groups.Count} categories: " + string.Join(", ", p.Groups.Select((g, i) => $"{p.Names[i]} {Count(g).on}/{Count(g).all}")));
-            foreach (var g in p.Groups) Flatten(g);
         }
         if (!p.HidBtn && p.Groups.Count > 0)
         {
             p.HidBtn = true;
+            var before = p.BtnWrap.worldBound;
             p.BtnWrap.style.display = DisplayStyle.None;
-            Note($"{tab}: FM's Choose Visuals button hidden; the strip replaces it");
+            Note($"{tab}: FM's Choose Visuals button hidden ({p.BtnWrap.GetType().Name} #{p.BtnWrap.name} was {before.width:0}x{before.height:0} at {before.x:0},{before.y:0}); the strip replaces it");
         }
         Chips(p);
         ShowOpen(p);
+    }
+
+    // const.True / const.False as FM values, for IsTeamVisuals when the block doesn't pass it.
+    private static TypedValue _true, _false;
+    private static bool _askedConsts;
+    private static void Consts()
+    {
+        if (_askedConsts) return;
+        _askedConsts = true;
+        Fm.Once("const.True", v => _true = v);
+        Fm.Once("const.False", v => _false = v);
     }
 
     // ---- finding FM's button and loading its content ---------------------------------------------
@@ -130,7 +156,9 @@ internal static class Picker
                     {
                         p.Host = a; p.Btn = e;
                         // The button's own wrapper (FM's SIVisible on CanCustomiseAnalyticsVisuals): hidden as a whole.
-                        p.BtnWrap = e.hierarchy.parent ?? e;
+                        p.BtnWrap = e;
+                        for (var w = e; w != null && w.Pointer != a.Pointer; w = w.hierarchy.parent)
+                            if (w.TryCast<TemplateContainer>() != null) { p.BtnWrap = w; break; }
                         return true;
                     }
             }
@@ -162,6 +190,7 @@ internal static class Picker
     {
         p.Strip?.RemoveFromHierarchy();
         p.Panel?.RemoveFromHierarchy();
+        p.Stash?.RemoveFromHierarchy();
         var strip = new VisualElement { name = "olr-visuals" };
         var s = strip.style;
         s.position = Position.Absolute;
@@ -178,27 +207,43 @@ internal static class Picker
         p.Chips.style.flexGrow = 1;
         p.Chips.pickingMode = PickingMode.Ignore;
         strip.Add(p.Chips);
-        var hint = KeyFindings.Lbl(strip, "Pick a category, then switch visuals on or off", 11.5f, KeyFindings.Muted);
-        hint.style.marginLeft = 12;
         p.Strip = strip;
 
-        // The panel: FM's picker content, laid out by Outlier. Kept on the panel (bound and alive) but
-        // moved off-screen while closed, so FM's lists keep their rows.
-        var panel = new VisualElement { name = "olr-visuals-panel" };
-        var ps = panel.style;
-        ps.position = Position.Absolute;
-        ps.backgroundColor = KeyFindings.Hex(0x141B24, 0.98f);
-        KeyFindings.Border(panel, 1, KeyFindings.Hex(0x33404F));
-        KeyFindings.Radius(panel, 6);
-        ps.paddingLeft = 14; ps.paddingRight = 14; ps.paddingTop = 10; ps.paddingBottom = 12;
-        p.Host.hierarchy.Add(panel);
-        p.Panel = panel;
-
+        // FM's picker content lives off-screen (bound and alive, so its switches stay FM's own); Outlier's
+        // dropdown shows the open category's visuals and flips FM's switches with FM's SimulateCheckboxClick.
+        var stash = new VisualElement { name = "olr-visuals-fm" };
+        stash.style.position = Position.Absolute;
+        stash.style.left = -30000; stash.style.top = 0; stash.style.width = 1200;
+        stash.pickingMode = PickingMode.Ignore;
+        p.Host.hierarchy.Add(stash);
+        p.Stash = stash;
         var tree = _vta.Instantiate();
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
         p.Content = wrapped.Item1 ?? tree;
         p.Root = wrapped.Item2;
-        panel.Add(p.Content);
+        stash.Add(p.Content);
+
+        var panel = new VisualElement { name = "olr-visuals-panel" };
+        var ps = panel.style;
+        ps.position = Position.Absolute;
+        ps.backgroundColor = KeyFindings.Hex(0x121922);          // opaque
+        KeyFindings.Border(panel, 1, KeyFindings.Hex(0x3E4C5E));
+        KeyFindings.Radius(panel, 6);
+        ps.paddingLeft = 16; ps.paddingRight = 16; ps.paddingTop = 12; ps.paddingBottom = 14;
+        p.Host.hierarchy.Add(panel);
+        Tip.Font(p.Grid, panel);
+        p.Panel = panel;
+        var head = new VisualElement();
+        head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.marginBottom = 10;
+        panel.Add(head);
+        p.Title = KeyFindings.Lbl(head, "", 12.5f, KeyFindings.Text, true);
+        p.Title.style.flexGrow = 1;
+        var done = KeyFindings.ChipButton(head, "Done", false, () => { Close(p); p.Sig = null; p.Next = 0; }, Keep);
+        done.style.height = 24; done.style.paddingLeft = 14; done.style.paddingRight = 14;
+        done.AddToClassList("HasSIClickable");
+        p.List = new VisualElement();
+        p.List.style.flexDirection = FlexDirection.Row; p.List.style.flexWrap = Wrap.Wrap;
+        panel.Add(p.List);
         p.Bound = false;
         p.Groups = null;
         p.Open = -1;
@@ -220,27 +265,64 @@ internal static class Picker
         if (p.Open >= 0)
         {
             p.Panel.style.left = r.x; p.Panel.style.top = r.y + r.height + 6f;
-            p.Panel.style.width = Mathf.Min(r.width, 1600f);
+            p.Panel.style.width = Mathf.Min(r.width, 1580f);
         }
     }
 
     private static void Close(P p)
     {
         p.Open = -1;
-        p.Panel.style.left = -30000; p.Panel.style.top = 0; p.Panel.style.width = 1200;
-        p.Panel.style.opacity = 0f;
-        p.Panel.pickingMode = PickingMode.Ignore;
+        p.Panel.style.display = DisplayStyle.None;
     }
 
     private static void ShowOpen(P p)
     {
-        if (p.Open < 0 || p.Groups == null) return;
-        for (int i = 0; i < p.Groups.Count; i++)
+        if (p.Open < 0 || p.Groups == null || p.Open >= p.Groups.Count) return;
+        p.Panel.style.display = DisplayStyle.Flex;
+        var boxes = Boxes(p.Groups[p.Open]);
+        string sig = p.Open + ":" + string.Join(",", boxes.Select(b => Val(b.cb) ? "1" : "0"));
+        if (p.ListSig == sig) return;
+        p.ListSig = sig;
+        p.List.Clear();
+        int on = boxes.Count(b => Val(b.cb));
+        p.Title.text = $"{p.Names[p.Open].ToUpperInvariant()}  \u00b7  {on} of {boxes.Count} shown";
+        foreach (var (cb, name) in boxes)
         {
-            var want = i == p.Open ? DisplayStyle.Flex : DisplayStyle.None;
-            if (p.Groups[i].style.display.value != want || p.Groups[i].style.display.keyword == StyleKeyword.Undefined && want == DisplayStyle.None) p.Groups[i].style.display = want;
+            var box = cb;
+            bool v = Val(cb);
+            var t = KeyFindings.ChipButton(p.List, (v ? "\u25A0  " : "\u25A1  ") + name, v, () =>
+            {
+                try { box.SimulateCheckboxClick(); }
+                catch (Exception e) { Note("toggle failed: " + e.Message); }
+                if (_toggles++ < 6) Note($"toggled '{name}': now {(Val(box) ? "on" : "off")}");
+                p.ListSig = null; p.Sig = null; p.Next = 0;
+            }, Keep);
+            t.style.width = 300; t.style.height = 30; t.style.marginLeft = 0; t.style.marginRight = 8; t.style.marginBottom = 8;
+            t.style.unityTextAlign = TextAnchor.MiddleLeft; t.style.paddingLeft = 12; t.style.fontSize = 12.5f;
+            t.AddToClassList("HasSIClickable");
         }
-        p.Panel.style.opacity = 1f;
+    }
+    private static int _toggles;
+
+    private static bool Val(SICheckBox cb) { try { return cb.value; } catch { return false; } }
+
+    // FM's visual switches in one category, with their names (the category's own switch excluded).
+    private static List<(SICheckBox cb, string name)> Boxes(VisualElement g)
+    {
+        var list = new List<(SICheckBox, string)>();
+        var gname = GroupName(g);
+        foreach (var e in Walk(g, 0, 14))
+        {
+            var cb = e.TryCast<SICheckBox>();
+            if (cb == null) continue;
+            string name = null;
+            try { name = Fm.Text(cb.label ?? "").Trim(); } catch { }
+            if (string.IsNullOrEmpty(name))
+                foreach (var x in Walk(e, 0, 6)) { var te = x.TryCast<TextElement>(); if (te != null && !string.IsNullOrWhiteSpace(te.text)) { name = Fm.Text(te.text).Trim(); break; } }
+            if (string.IsNullOrEmpty(name) || name == gname) continue;    // the category's own switch
+            list.Add((cb, name));
+        }
+        return list;
     }
 
     // One chip per category: "Attacking  4/6". The open one is highlighted; click again to close.
@@ -299,15 +381,8 @@ internal static class Picker
 
     private static (int on, int all) Count(VisualElement g)
     {
-        int on = 0, all = 0;
-        foreach (var e in Walk(g, 0, 14))
-        {
-            var cb = e.TryCast<SICheckBox>();
-            if (cb == null) continue;
-            all++;
-            try { if (cb.value) on++; } catch { }
-        }
-        return (on, all);
+        var bx = Boxes(g);
+        return (bx.Count(b => Val(b.cb)), bx.Count);
     }
 
     private static string GroupName(VisualElement g)
@@ -324,7 +399,7 @@ internal static class Picker
 
     private static void Restore(P p)
     {
-        try { p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); } catch { }
+        try { p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); p.Stash?.RemoveFromHierarchy(); } catch { }
         try { if (p.BtnWrap != null) p.BtnWrap.style.display = StyleKeyword.Null; } catch { }
     }
 

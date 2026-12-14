@@ -751,7 +751,8 @@ internal static class KeyFindings
 
             var c1 = SquadCell(r, 0, false, false);
             c1.style.alignItems = Align.Center;
-            PlayerIcon.For(c1, p.Obj);   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
+            var pp = p;
+            PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp));   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
             Fill(NameLink(c1, p.Raw, p.Name, 13.5f, Text, true));
             KeyCells(SquadCell(r, SquadCols[2].W, false, false), p, trusted);
             Lbl(SquadCell(r, SquadCols[3].W, true, false), Whole(p.Age), 13, Soft);
@@ -811,6 +812,28 @@ internal static class KeyFindings
         var w = League.View(t);
         return Enumerable.Range(0, League.Measures.Length).Where(i => w.W[i] > 0)
             .OrderByDescending(i => w.W[i]).ThenBy(i => i).Take(KeyN).ToList();
+    }
+
+    // Outlier's player tip: used by the hover icon only if FM's own card can't be shown.
+    internal static Tip.Info PlayerTip(Squad.Player p)
+    {
+        bool trusted = p.Minutes >= League.MinMinutes;
+        var i = new Tip.Info { Title = p.Name, Accent = Family(p.Template) };
+        i.Row("Position", string.IsNullOrEmpty(p.Pos) ? p.Template?.Name ?? "-" : $"{p.Pos} \u00b7 {p.Template?.Name}");
+        if (!float.IsNaN(p.Age)) i.Row("Age", Whole(p.Age));
+        i.Row("Minutes", Whole(p.Minutes));
+        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture));
+        if (p.Score != null && trusted) i.Row("Data score", $"{p.Score.Value} / 100", Band(p.Score.Value));
+        if (trusted && p.Template != null)
+            foreach (var mi in KeyMeasures(p.Template))
+            {
+                float v = p.Values[mi];
+                if (float.IsNaN(v) || float.IsInfinity(v)) continue;
+                var pc = League.Pct(p.Template, mi, v);
+                i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
+            }
+        i.Note = trusted ? $"Percentiles against {p.Template?.Name.ToLowerInvariant()} peers in {League.Scope}" : $"Under {League.MinMinutes} minutes: too few to rate";
+        return i;
     }
 
     private static void KeyCells(VisualElement cell, Squad.Player p, bool trusted)

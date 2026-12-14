@@ -25,7 +25,7 @@ internal static class World
     private enum Stage { Idle, Lists, Divisions, Teams, Players, Done, Failed }
     private static Stage _stage = Stage.Idle;
     private static float _next, _stageAt;
-    private static int _cursor, _pending, _issued, _answered, _teamsPending, _notes;
+    private static int _cursor, _issued, _answered, _teamsPending, _notes;
     private static void Note(string s) { if (_notes++ < 60) Out.Line("world: " + s); }
 
     // Per template, per measure: values sorted with their cumulative weights.
@@ -54,11 +54,21 @@ internal static class World
 
     // ---- the read ------------------------------------------------------------------------------
 
-    private static readonly string[] ListPaths =
+    // 0.7.27 in game: game.ActiveDomesticLeagues / ActiveLeagues / PlayableLeagues / ActiveDivisions /
+    // ActiveCompetitions never answered. FM's own screens reach leagues through continents and nations
+    // (continent.DivisionList, comp.Continent.DomesticDivisionsReferenceList, Nation.DivisionList), so:
+    // every continent's domestic divisions if a continent list answers, else our continent's, else our nation's.
+    private const string Club = "game.GameCurrentManagerClubTeam";
+    private static readonly string[] ContinentLists = { "game.Continents", "game.ContinentList", "game.AllContinents", "game.World.Continents" };
+    private static readonly string[] DivLists = { "DomesticDivisionsReferenceList", "DivisionList" };
+    private static readonly string[] OwnPaths =
     {
-        "game.ActiveDomesticLeagues", "game.ActiveLeagues", "game.PlayableLeagues", "game.ActiveDivisions", "game.ActiveCompetitions",
+        Club + ".Division.Nation.Continent", Club + ".Nation.Continent", Club + ".Club.Nation.Continent",
     };
     private static readonly string[] RepPaths = { "Reputation", "DivisionReputation", "CurrentReputation", "CompetitionReputation", "ReputationValue", "Division.Reputation" };
+    private static readonly List<Div> Cands = new();
+    private static float _lastAddAt;
+    private static readonly HashSet<string> Sources = new();
 
     public static void Tick(float t)
     {
@@ -73,13 +83,18 @@ internal static class World
                 return;
             case Stage.Lists:
                 _next = t + 0.5f;
-                if (Divs.Count > 0) { _stage = Stage.Divisions; _stageAt = t; Probe.Safe("world divisions", AskDivisions); }
-                else if (t - _stageAt > 15f) { _stage = Stage.Failed; Note("no list of leagues answered (" + string.Join(", ", ListPaths) + "); staying on the home league"); }
+                // Lists and names arrive over a few frames: settle 4 s after the last division, at most 20 s.
+                if (t - _stageAt < 6f || Cands.Count > 0 && t - _lastAddAt < 4f && t - _stageAt < 20f) return;
+                if (Cands.Count == 0) { _stage = Stage.Failed; Note("no continent, nation or division list answered; staying on the home league"); return; }
+                Probe.Safe("world unique", Unique);
+                if (Divs.Count < 2) { _stage = Stage.Failed; Note($"only {Divs.Count} named league(s) found; staying on the home league"); return; }
+                _stage = Stage.Divisions; _stageAt = t;
                 return;
             case Stage.Divisions:
                 _next = t + 0.5f;
-                if (_pending > 0 && t - _stageAt < 20f) return;
+                if (Divs.Any(d => float.IsNaN(d.Rep)) && t - _stageAt < 8f) return;
                 Weigh();
+                Probe.Safe("world teams", AskTeams);
                 _stage = Stage.Teams; _stageAt = t;
                 return;
             case Stage.Teams:
@@ -102,40 +117,90 @@ internal static class World
 
     private static void AskLists()
     {
-        foreach (var path in ListPaths)
+        bool world = false;
+        foreach (var path in ContinentLists)
         {
             var p = path;
             Fm.Once(p, v =>
             {
                 var l = Fm.AsList(v);
                 int n = Fm.N(l);
-                Note($"{p} -> {(l != null ? n + " items" : "no list")}");
-                if (n < 3 || Divs.Count > 0) return;
-                for (int i = 0; i < n; i++) { var d = Fm.AsTyped(l[i]); if (d != null) Divs.Add(new Div { V = d }); }
-                Note($"using {p}: {Divs.Count} leagues");
+                Note($"{p} -> {(l != null ? n + " continents" : "no list")}");
+                if (n < 2 || world) return;
+                world = true;
+                for (int i = 0; i < n; i++) { var c = Fm.AsTyped(l[i]); if (c != null) FromContinent(c, p + "[" + i + "]"); }
             });
+        }
+        foreach (var path in OwnPaths)
+        {
+            var p = path;
+            Fm.Once(p, v => { if (v != null && v.Get() != null) { Note($"{p} answered ({Fm.Cls(v.Get())})"); FromContinent(v, "own continent"); } });
+        }
+        // Last resort: our nation's divisions.
+        foreach (var p in new[] { Club + ".Division.Nation.DivisionList", Club + ".Nation.DivisionList" })
+        {
+            var pp = p;
+            Fm.Once(pp, v => AddDivs(v, "own nation " + pp));
         }
     }
 
-    private static void AskDivisions()
+    private static readonly HashSet<string> _contAsked = new();
+    private static void FromContinent(TypedValue c, string from)
+    {
+        foreach (var dl in DivLists)
+        {
+            var d = dl;
+            Handles.Add(Fm.Request(c, d, v => AddDivs(v, from + "." + d)));
+        }
+    }
+
+    private static void AddDivs(TypedValue v, string from)
+    {
+        if (_stage != Stage.Lists) return;
+        var l = Fm.AsList(v);
+        int n = Fm.N(l);
+        if (n == 0 || !Sources.Add(from)) return;
+        if (Sources.Count <= 12) Note($"{from} -> {n} divisions");
+        for (int i = 0; i < n; i++)
+        {
+            var d = Fm.AsTyped(l[i]);
+            if (d == null) continue;
+            var dv = new Div { V = d };
+            Cands.Add(dv);
+            _lastAddAt = UnityEngine.Time.realtimeSinceStartup;
+            foreach (var np in new[] { "Name", "Division.Name" })
+                Handles.Add(Fm.Request(d, np, x => { var s = Fm.Text(x?.AsString() ?? ""); if (string.IsNullOrEmpty(dv.Name) && !string.IsNullOrWhiteSpace(s) && !s.StartsWith("FM.")) dv.Name = s; }));
+            foreach (var rp in RepPaths)
+            {
+                var r = rp;
+                Handles.Add(Fm.Request(d, r, x =>
+                {
+                    var num = Fm.Num(x);
+                    if (!float.IsNaN(dv.Rep) || num == null || double.IsNaN(num.Value) || num.Value <= 0) return;
+                    dv.Rep = (float)num.Value;
+                    if (_repPath == null) { _repPath = r; Note($"league reputation from '{r}'"); }
+                }));
+            }
+        }
+    }
+
+    // One entry per league name (several lists name the same league).
+    private static void Unique()
+    {
+        var seen = new HashSet<string>();
+        foreach (var d in Cands)
+        {
+            if (string.IsNullOrEmpty(d.Name) || !seen.Add(d.Name)) continue;
+            Divs.Add(d);
+        }
+        Note($"{Cands.Count} divisions from {Sources.Count} lists, {Divs.Count} distinct named leagues");
+    }
+
+    private static void AskTeams()
     {
         foreach (var d in Divs)
         {
             var dv = d;
-            _pending++;
-            Handles.Add(Fm.Request(d.V, "Name", v => { dv.Name = Fm.Text(v?.AsString() ?? ""); }));
-            bool got = false;
-            foreach (var rp in RepPaths)
-            {
-                var r = rp;
-                Handles.Add(Fm.Request(d.V, r, v =>
-                {
-                    var x = Fm.Num(v);
-                    if (got || x == null || double.IsNaN(x.Value) || x.Value <= 0) return;
-                    got = true; _pending--; dv.Rep = (float)x.Value;
-                    if (_repPath == null) { _repPath = r; Note($"league reputation from '{r}'"); }
-                }));
-            }
             _teamsPending++;
             bool listed = false;
             foreach (var tp in new[] { "TeamList", "Division.TeamList" })
