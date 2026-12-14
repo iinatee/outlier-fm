@@ -49,14 +49,14 @@ def _dash(ctx_or_objs):
 # opposition and the squad's injuries. The tile set already allows the league table, fixtures and opposition report
 # (players can pick them in FM); the others are added. Every tile is FM's own, bound by FM.
 # (An earlier version filled ProcessingOverlay instead; that overlay isn't what FM shows on Continue, so it was dropped.)
+# A1214-L16 (Nathan 14 Dec 08:20 "needs to load quicker"): at 1 s every tile was still empty (B9 shots), FM building all 8
+# at once; the two long lists (today's top fixtures, league table) were empty longest and the fixture list repeats the
+# calendar, so they are dropped: 16 x 8, five tiles.
 PROCESSING_PLAN = (('Incoming Messages', 'PortalIncomingMessagesTileDescription', 0, 0, 4, 8),
                    ('News Item Main', 'NewsTileDescriptionMain', 4, 0, 8, 4),
                    ('Calendar', 'CalendarTileDescription', 4, 4, 8, 4),
-                   ('OlrTopFixtures', 'TopFixturesTileDescription', 12, 0, 4, 6),
-                   ('OlrFixtures', 'SquadFixtureScheduleTileDescription', 12, 6, 4, 2),
-                   ('OlrLeagueTable', 'CompetitionLeagueTableStagesTileDescription', 16, 0, 4, 8),
-                   ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 20, 0, 4, 4),
-                   ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 20, 4, 4, 4))
+                   ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 12, 0, 4, 4),
+                   ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 12, 4, 4, 4))
 
 
 def _tile_cfg(ctx, desc_name, w, h):
@@ -66,7 +66,7 @@ def _tile_cfg(ctx, desc_name, w, h):
     return (d, copy.deepcopy(c[0])) if c else (d, None)
 
 
-@patch(TILE_LAYOUTS, 'Processing card: 24 columns of what is happening')
+@patch(TILE_LAYOUTS, 'Processing card: 16 columns of what is happening')
 def processing_card_layout(ctx):
     """See PROCESSING_PLAN. Same method as patches._place/_allow (copied here: menus.py is imported by patches.py)."""
     o = ctx.objs.get('ProcessingCardGridComposition'); es = ctx.objs.get('ProcessingCardGridElementSet')
@@ -93,23 +93,7 @@ def processing_card_layout(ctx):
     for d in used:
         if d.path_id not in have: ts['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': d.path_id}); have.add(d.path_id)
     es.save_typetree(ts)
-    return '24 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table, opposition, injuries'
-
-
-@patch(GAMEWORLD, 'Processing card: hand its tiles the league')
-def processing_card_bindings(ctx):
-    """The Processing card hands its tiles 'team' (human.Team). The league table tile also needs 'comp': the team's
-    division, added to the same mapping."""
-    t = ctx.tree('ProcessingCard')
-    if not t: print('SKIP: ProcessingCard missing'); return None
-    rm = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper']
-    if len(rm) != 1: print('SKIP: ProcessingCard mapping not found'); return None
-    maps = t.sd(t.refs[rm[0]])['data']['Mappings']
-    if any(m['from'] == 'comp' for m in maps): print('SKIP: ProcessingCard already hands comp'); return None
-    if not any(m['from'] == 'team' and m['to']['m_path'] == 'human.Team' for m in maps): print('SKIP: ProcessingCard mapping changed'); return None
-    m = copy.deepcopy(maps[0]); m['from'] = 'comp'; m['to'] = {'m_path': 'human.Team.Division'}; maps.append(m)
-    t.save()
-    return 'comp > human.Team.Division'
+    return '16 x 8: messages, news, calendar (two weeks), opposition, injuries'
 
 
 # Current Injuries (Nathan 13 Dec 21:50: "Fix the injuries on the continue screen too"): FM's return pills are its bright
@@ -359,50 +343,8 @@ def main_menu_recent_facts(ctx):
     return 'manager, remark'
 
 
-# ---------------------------------------------------------------- competition headers (Look, A1214-L07)
-# Competitions > overview: the page header is a SIGradient bound to the competition's colours (a purple wash on the
-# Eredivisie, B3 tour 14 Dec). Same treatment as patches.report_headers_slate (gameworld): FM's static-gradient function
-# from TacticalPlannerHeader with Outlier's slate (#25303E -> #1A222D). Rule: no competition colouring; the competition
-# logo stays.
-_STATIC_GRADIENT = '47578265f34902049a44904bda1f1db1'
-_COLOR_ARG = b'SI.VisualScripting.ColorVisualArg'
-_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader')
-_COLOUR_PATHS = (b'comp.SecondaryColor', b'comp.PrimaryColor')
-
-
-def _slate_rgba(hexrgb):
-    import struct
-    h = hexrgb.lstrip('#'); return struct.pack('<4f', int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, 1.0)
-
-
-@patch(GLOBAL, 'Competition headers: slate instead of the competition-colour wash')
-def competition_headers_slate(ctx):
-    src = ctx.other(GAMEWORLD).get('TacticalPlannerHeader')
-    tmpl = None
-    if src:
-        for r in src.read_typetree()['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if isinstance(f, dict) and f['m_target']['m_guid'] == _STATIC_GRADIENT: tmpl = f; break
-    if tmpl is None: print('SKIP: competition headers: static gradient template not found'); return None
-    b = bytearray(tmpl['m_inputs']['m_variable']['m_argumentBytes'])
-    at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
-    if len(at) != 2: print('SKIP: competition headers: static gradient arguments changed'); return None
-    for i, colour in zip(at, (_slate_rgba('#25303E'), _slate_rgba('#1A222D'))): b[i:i + 16] = colour
-    done = []
-    for name in _COMP_HEADERS:
-        o = ctx.objs.get(name)
-        if not o: print(f'SKIP: competition headers: {name} not found'); continue
-        tt = o.read_typetree(); n = 0
-        for r in tt['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if not isinstance(f, dict) or f['m_target']['m_guid'] == _STATIC_GRADIENT: continue
-            args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
-            if not any(c in args for c in _COLOUR_PATHS): continue
-            new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
-            r['data']['BindGradientFunc'] = new; n += 1
-        if n: o.save_typetree(tt); done.append(f'{name} {n}')
-        else: print(f'SKIP: competition headers: no competition gradient in {name}')
-    return ', '.join(done) or None
+# Competition headers keep FM's competition colours (Nathan 14 Dec 08:20: a glance tells which competition a page or
+# fixture is). The L07 slate patch was removed; don't slate or veil comp.* gradients.
 
 
 # ---------------------------------------------------------------- club headers toned (Look, A1214-L09)
@@ -413,8 +355,8 @@ def competition_headers_slate(ctx):
 _TONED_HEADERS = ('report-player-banner-tooltip', 'PortalPlayerHeader', 'ContractNegotiationClubHeaderBlock')
 
 
-_TONE_PATHS = (b'TitlebarBackgroundColour', b'SecondaryColor', b'PrimaryColor')
-# the inbox's match/news story header (A1214-L13): one gradient per subject kind (competition, club, nation)
+_TONE_PATHS = (b'TitlebarBackgroundColour',)  # club and nation only; competition colours stay full
+# the inbox's match/news story header (A1214-L13): club and nation gradients toned, competition left full
 _TONED_HEADERS_GW = ('NewsStoryHeaderDynamicBackground',)
 
 
@@ -439,6 +381,6 @@ def club_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS, 1760000001)
 
 
-@patch(GAMEWORLD, 'Inbox story headers: club / competition / nation colour kept, toned down by a slate veil')
+@patch(GAMEWORLD, 'Inbox story headers: club / nation colour kept, toned down by a slate veil (competition colour full)')
 def story_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS_GW, 1760000101)
