@@ -181,6 +181,8 @@ screens didn't.
 - A1214-S30 Youth Setup overview: candidates table 12x7 with Facilities, Intake and Loans 4x3 under it; B team and U19 fixture lists 4x6 full height on the right.
 - A1214-S27 ClubStaffTileRow rows padding 3 px (olr-stf-row): Recruitment Team list ends on 4 whole rows.
 - A1214-S31 Stages rows 24 -> 30: removed after B32 (no effect in game; row height comes from code). S28 att 2: transfer value 160 (ranges), name 190, pos/role 180, club 170.
+- A1214-S31 Stages Reviewer plan (rework.uss): league-table wrappers grow under .stages-card, #View min-height 100%, rows grow max 44 (18 teams ~38 px rows fill the panel).
+- A5 polish: Club History (ClubHistoryCardGridComposition) block 8x10, Manager History 4x4, right column fills the 10-row grid; Dynamics cards 5/5/10 (Club Atmosphere wide); profile header status chip + Actions centred (profile.uss).
 - A5 F6 Reviewer: prediction names (#MatchPrediction .olr-mp-team) fixed 140 px on one line ("Roda JC Kerkrade" is ~124 px).
 - A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 240 / reason 290 / level 70; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
 - A5 BUG1 Set Pieces: .olr-sp-group loses flex-grow/basis 0 (it collapsed the In/Out The Box lists to 0 height); .olr-sp-pitch align-items stretch (pitch content was centred at 278 px and clipped).
@@ -220,6 +222,7 @@ screens didn't.
 | 0.7.47 | B Team average age (A1214-D11, attempt 2): the tile's team is read from its BindingRemapper (where FM keeps it), so the age is computed. League position (A1214-D12, attempt 2, from dump B31-d12-pos): "(2nd)" is its own text after the league link, so it gets a 5 px left margin |
 | 0.7.48 | Individual Training (A5 E5 / S33): when the screen shows its empty "Select a player ..." pane (nothing selected), the first player is selected, once per pane; a user's own selection is never changed |
 | 0.7.49 | Competition colour on fixture lists (A1214-D14, F3/S25): in tables with a Competition column built by FM in code (Portal Overview Fixture Schedule tile, Portal > Fixture Schedule), each competition cell gets a 3 px bar in that competition's own colour |
+| 0.7.50 | Competition colour bars (A1214-D14 attempt 2): each row registers its competition's full name, short name ("ED", "UCL") and stage ("UEFA Champions League League Phase"), and cells also match on a known name's start, so European competitions, cups and the Portal tile's short names get their bars; the cell check runs every 0.3 s |
 | Second bar's context tint 22% -> 10%: under Roda's yellow it read as an olive band across the whole bar; the cue stays, as an accent | `styles/chrome.uss` | A1214-L08 |
 | Club-colour headers toned, not removed (Nathan 13 Dec 21:09: keep club accents, just not overwhelming): the hover card banner, player portal header and contract talks' club header keep FM's club gradient under a 60% slate veil (new GLOBAL patch `menus.club_headers_toned`, `.olr-hdr-tone` in chrome.uss) | `menus.py`, `styles/chrome.uss` | A1214-L09 |
 | Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |

@@ -1322,3 +1322,43 @@ def feedback_tactics_rows(ctx):
     t.save()
     return f'{len(lists)} lists fixed rows {FEEDBACK_ROW:g}'
 
+
+
+CLUB_HISTORY_PLAN = {'ClubHistory': (0, 0, 8, 10), 'ClubHistoryHonours': (8, 0, 4, 2), 'ClubHistoryRecords': (8, 2, 4, 2),
+                     'ClubManagerHistory': (8, 4, 4, 4), 'ClubHistoryBestXI': (8, 8, 4, 2)}
+
+
+@patch(TILE_LAYOUTS, 'Club History: right column runs the full height')
+def club_history_layout(ctx):
+    """ClubHistoryCardGridComposition (the only Club History layout, written for 8 rows). A5 minor (dump s40-hist): at
+    3440 the grid is 10 rows, so the four 4x2 tiles stopped ~200 px above the league-history block. The block takes the
+    10 rows and Manager History (a list that grows with the career) takes the two spare rows."""
+    o = ctx.objs.get('ClubHistoryCardGridComposition')
+    if not o: print('SKIP: no ClubHistoryCardGridComposition'); return None
+    tt = o.read_typetree(); gcs = tt['m_gridComponents']
+    if {g['m_elementID'] for g in gcs} != set(CLUB_HISTORY_PLAN): print('SKIP: Club History layout is not the one this was written for'); return None
+    for g in gcs:
+        x, y, w, h = CLUB_HISTORY_PLAN[g['m_elementID']]
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        if g['m_maxSize']['y'] and g['m_maxSize']['y'] < h: g['m_maxSize']['y'] = h
+    o.save_typetree(tt)
+    return 'manager history 4 tall, block 10'
+
+
+DYNAMICS_PLAN = {'ManagerialSupport': (0, 0, 5, 4), 'Cohesion': (5, 0, 5, 4), 'DressingRoom': (10, 0, 10, 4)}
+
+
+@patch(TILE_LAYOUTS, 'Dynamics: Club Atmosphere card gets the width its longer list needs')
+def dynamics_cards_layout(ctx):
+    """SquadAtmosphereCardComposition-Large. A5 E9 (dump s40-dyn): the three cards share 20 columns about equally (4/8/8
+    stretched), so Managerial Support and Team Cohesion (3 short bullets) sat ~45% empty beside Club Atmosphere (6 long
+    bullets, two lines each). Now 5 / 5 / 10: Atmosphere's bullets run on one line and the short cards are narrower."""
+    o = ctx.objs.get('SquadAtmosphereCardComposition-Large')
+    if not o: print('SKIP: no SquadAtmosphereCardComposition-Large'); return None
+    tt = o.read_typetree(); gcs = {g['m_elementID']: g for g in tt['m_gridComponents']}
+    if not set(DYNAMICS_PLAN) <= set(gcs) or gcs['ManagerialSupport']['m_location']['width'] != 4:
+        print('SKIP: Dynamics layout is not the one this was written for'); return None
+    for k, (x, y, w, h) in DYNAMICS_PLAN.items():
+        gcs[k]['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+    o.save_typetree(tt)
+    return 'cards 5 / 5 / 10'
