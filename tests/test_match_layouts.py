@@ -55,33 +55,64 @@ def test_no_two_growable_tiles_share_columns():
                     assert a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], f'{name}: {a[0]} and {b[0]} both grow over shared columns'
 
 
-def test_every_row_can_take_the_spare_column():
-    """Beyond core 20 + slices 8 + 8 the grid has spare columns (Nathan's 3440: 2, see the next test). Where both slices are
-    full, a slice tile must be able to take one; where they are empty, a core tile must grow."""
+GRID_3440 = 38   # measured in Nathan's own shots, 14 Dec 19:56 and 20:59 (in match and half time): pitch 87.2 px
+
+
+# How FM shares spare columns along a row (measured 14 Dec 21:1x, see matchday.py "How FM shares spare columns"): the row is
+# read left to right (left slice, core, right slice); the columns beyond the tiles' minimum widths are split evenly among
+# the tiles that may grow, the remainder one each from the left, caps honoured; what no tile can take stays empty.
+def _row_widths(tiles, cols):
+    side = {M.L: 0, None: 1, M.R: 2}
+    tiles = sorted(tiles, key=lambda t: (side[t[7]], t[1]))
+    w = [t[3] for t in tiles]
+    spare = cols - sum(w)
+    while spare > 0:
+        grow = [i for i, t in enumerate(tiles) if w[i] < t[6]]
+        if not grow: break
+        share, rest = divmod(spare, len(grow))
+        given = 0
+        for k, i in enumerate(grow):
+            add = min(share + (k < rest), tiles[i][6] - w[i])
+            w[i] += add; given += add
+        if not given: break
+        spare -= given
+    return [t[0] for t in tiles], w
+
+
+def _row(spec, row):
+    return [t for t in spec if t[2] <= row < t[2] + t[4]]
+
+
+def test_growth_rule_matches_the_measured_screens():
+    """The rule reproduces every match row measured in game at 38 columns (tile, x, y, w, h, template, max, slice)."""
+    def t(name, x, w, mx, sl=None): return (name, x, 0, w, 1, (w, 1), mx, sl)
+    shots = lambda mx: [t('hs', 0, 4, mx, M.L), t('hp', 4, 4, 4, M.L), t('ap', 0, 4, 4, M.R), t('as', 4, 4, mx, M.R)]
+    # 13 Dec 17:10, 2986cb1 (screens/batch24-1700): live table 8 max 9 grew to 9, one column left empty at the right
+    assert _row_widths(shots(4) + [t('lt', 0, 8, 9), t('mv', 8, 12, 12)], GRID_3440)[1] == [4, 4, 9, 12, 4, 4]
+    # 13 Dec 17:35, 5f07151 (batch26-1735) and B51 (Nathan 19:56): the first two growable tiles from the left took one each
+    assert _row_widths(shots(5) + [t('lt', 0, 8, 9), t('mv', 8, 12, 13)], GRID_3440)[1] == [5, 4, 9, 12, 4, 4]
+    # B57 (Nathan 20:59): map row 5,4 | 4,4,5,4,4 | 4,4, formation rows 13 | 12 | 13
+    core = [t('ha', 0, 4, 4), t('hh', 4, 4, 4), t('lt', 8, 4, 5), t('ah', 12, 4, 4), t('aa', 16, 4, 4)]
+    assert _row_widths(shots(5) + core, GRID_3440)[1] == [5, 4, 4, 4, 5, 4, 4, 4, 4]
+    assert _row_widths([t('h', 0, 4, 13), t('mv', 4, 12, 12), t('a', 16, 4, 13)], GRID_3440)[1] == [13, 12, 13]
+
+
+def test_every_row_fills_38_columns_mirrored_about_the_centre():
+    """Nathan 20:59 "still not quite mirrored" (B57's map row was 5,4 | 4,4,5,4,4 | 4,4): at his 38 columns every row must
+    fill the grid, its widths must read the same from both ends, and each home tile must face its away tile."""
     for name, spec in M.MATCH_LAYOUTS.items():
         for row in range(_rows(spec)):
-            here = [t for t in spec if t[2] <= row < t[2] + t[4]]
-            sliced = [t for t in here if t[7]]
-            if sliced:
-                assert any(t[6] > t[3] for t in sliced), f'{name}: row {row} has full slices but no slice tile may grow'
-            else:
-                assert any(t[6] > t[3] for t in here), f'{name}: row {row} has no growable tile'
+            names, w = _row_widths(_row(spec, row), GRID_3440)
+            assert sum(w) == GRID_3440, f'{name}: row {row} fills {sum(w)} of {GRID_3440} columns ({list(zip(names, w))})'
+            assert w == w[::-1], f'{name}: row {row} not mirrored: {list(zip(names, w))}'
+            for i, n in enumerate(names):
+                if 'Home' in n:
+                    assert names[len(names) - 1 - i] == n.replace('Home', 'Away'), f'{name}: row {row}: {n} faces {names[-1 - i]}'
 
 
-GRID_3440 = 38   # measured in Nathan's own shots, 14 Dec 19:56 (in match and half time): pitch 87.2 px, tiles x 74..3365
-
-
-def test_every_row_reaches_the_measured_38_columns():
-    """At Nathan's 3440 the match grid is 38 columns, not the 37 measured 13 Dec: B51 filled it with formations 13 + 13
-    either side of a 12-wide middle, and its map rows as left slice 9 (shot map 5), core 21 (live table 9), right slice 8.
-    So every row must reach 38: rows without slice tiles by core growth alone, rows with slice tiles with the left slice
-    able to reach 9 and the core 21 (Screens, 14 Dec 20:4x; a formation capped at 12 left the top row a column short)."""
+def test_every_row_still_fills_a_37_column_grid():
+    """A grid a column narrower (13 Dec's reading) must not leave gaps either; there the formations split 13/12."""
     for name, spec in M.MATCH_LAYOUTS.items():
         for row in range(_rows(spec)):
-            here = [t for t in spec if t[2] <= row < t[2] + t[4]]
-            cap = {side: sum(t[6] for t in here if t[7] == side) for side in (None, M.L, M.R)}
-            if any(t[7] for t in here):
-                assert cap[M.L] >= SLICE_W + 1 and cap[None] >= CORE_W + 1 and cap[M.R] >= SLICE_W, \
-                    f'{name}: row {row} can reach only {cap}'
-            else:
-                assert cap[None] >= GRID_3440, f'{name}: row {row} reaches {cap[None]} of {GRID_3440} columns'
+            names, w = _row_widths(_row(spec, row), 37)
+            assert sum(w) == 37, f'{name}: row {row} fills {sum(w)} of 37 columns ({list(zip(names, w))})'

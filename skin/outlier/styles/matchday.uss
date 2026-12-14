@@ -242,3 +242,6 @@
 #text_summaryextended.sitext.sitext { font-size: 12px; }
 /* A5 F6: prediction bars give 40 px to the club names (one line) */
 .olr-mp-left .progress-bar-track.progress-bar-track { max-width: 60px; }
+/* B59 Nathan 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
+#AwayTeamFormationAdaptive .olr-fa-row.olr-fa-row { flex-direction: row-reverse; }
+#AwayTeamFormationAdaptive #PlayerTableAdaptive.margin-left-global-gap-huge { margin-left: 0; margin-right: 32px; }

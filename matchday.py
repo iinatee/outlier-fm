@@ -220,45 +220,44 @@ L, R = 'm_left', 'm_right'
 # players and the live table after nine (Nathan: "All squished", "LESS information"). The in-match area holds ~13 rows
 # (header to commentary bar), the reports ~15 (measured 13 Dec 16:15: 13 rows left ~50 px empty above and below): in
 # match uses 12 (6 + 6), reports 15 (header 2 + 7 + 6).
-# Spare column: at 3440 the grid holds 37 columns, one more than core 20 + slices 8 + 8. FM packed the top row (with the
-# growing formation tiles) from the left and the bottom row from the right, so the rows' edges sat ~40 px apart (seen 13 Dec
-# 16:45). One growable tile in every row (formation tiles max 13, live table max 9) takes the spare column, so each row
-# fills the grid edge to edge. (17:10: the formation row did; the live table alone did not grow into the bottom row's
-# spare column, which sits beyond the full slices. The outer shot maps (max 5), the match viewer (13) and the xG story
-# (5) may now grow too.)
-# (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
+# Spare columns: 13 Dec 16:45, with no tile able to take them, the rows' edges sat a column apart; one growable tile in
+# every row fixed that. (The 13 Dec reading of 37 columns was wrong: 38, see "How FM shares spare columns" below.)
 # Nathan 14 Dec 19:38 / 19:42: symmetrical, and room for ALL of it on both screens: each team's shot map, pass map,
 # average positions and heat map (Data fills the heat map tile with a team heat map), plus live table, momentum,
 # events, dugout; match stats once (the viewer's two team panels; the stand-alone Match Stats tile is gone).
 # Every slot is a template size FM ships (FM picks a tile's template from its slot). The viewer does not grow (tiles
 # under it don't; B47's stacked growable tiles crashed FM): the formations take the spare columns.
-#   in match (12 rows): home formation 13 | match viewer 12 over events 4x2, momentum 4x2, dugout 4x2 | away formation 13
-#     home shots | home passes ][ home avg pos | home heat | live table 4-5 | away heat | away avg pos ][ away passes | away shots
+#   in match (12 rows): home formation 13 | match viewer 12 over momentum 4x2, events 4x2, dugout 4x2 | away formation 13
+#     home shots | home passes ][ home avg pos | home heat | live table 6 | away heat | away avg pos ][ away passes | away shots
 #   reports (15 rows): score header 2 / home formation 7 | viewer 12x5 over momentum, events, xG story 4x2 | away formation /
 #     the same mirrored map row, live table in the middle (past matches: action zones)
-# Reviewer 14 Dec 20:3x (workflow/reviews/B54-matchday.md):
-# - The outer shot maps (in the slices) may grow to 5, as in the layout that passed 13 Dec 18:20, so a full slice can take a
-#   spare column; the live table keeps max 5. (Its "a core tile cannot reach the spare column" was a 37-column reading;
-#   at Nathan's 38 columns B51 showed one spare column reaching the core: see the next note.)
-# Screens 14 Dec 20:4x: MEASURED in Nathan's own 19:56 shots (in match and half time, 3440 wide): the match grid is 38
-#   columns (pitch 87.2 px, tiles 74 to 3365), not 37: B51's formations both reached 13 (13+4+4+4+13), its map row
-#   5+4 | 9+12 | 4+4 (spare columns went to the left slice and the core). So BOTH formations may grow to 13 (with 12 the
-#   formation rows would stop a column short of the map rows); at 37 FM still gives them 13/12. Map row at 38: 5,4 |
-#   4,4,5,4,4 | 4,4: the live table is 5 wide, so its rows show P, GD and Pts only (LT_COLS, LT_SHORT) and every name fits.
+# How FM shares spare columns (measured, 14 Dec 21:1x, in screens/batch24-1700, batch26-1735, match-batch23-1645 and
+#   Nathan's 19:56 / 20:59 shots; 38 columns at 3440 every time, pitch 39.75 px in the 1568 shots, 87.2 at 3440):
+#   per ROW, left slice + core + right slice read left to right as one row, the spare columns (38 minus the row's minimum
+#   widths) are split evenly among the tiles that may grow, the remainder one each from the left, caps honoured; what no
+#   tile can take stays empty at the row's right end. 13 Dec 17:10 (2986cb1): the live table (8, max 9) DID grow to 9 and
+#   the second spare column stayed empty (read then as "a core tile can't reach it"). 17:35 (5f07151): shot maps max 5,
+#   live table 9, viewer 13 -> 5,4 | 9,12 | 4,4 (the first two growable tiles from the left took one each). B57 (20:59):
+#   5,4 | 4,4,5,4,4 | 4,4 the same way. So the shot maps no longer grow and the live table (the only growable tile in the
+#   map row) takes both spare columns: 4,4 | 4,4,6,4,4 | 4,4, mirrored about the centre, the table centred under the
+#   viewer (Screens B59, Nathan 20:59 "still not quite mirrored"). tests/test_match_layouts.py simulates the rule.
 # - Reports keep 15 rows (13 Dec 16:45 PASS: 14 left a gap under the grid): formations 4x7, viewer 12x5 (template 12x4).
 # - Growth is safe: no growable tile shares a column range with another growable tile (B47 crashed on that); the viewer
-#   block (12x4 + three 4x2) is fixed, as FM's own in-match block above its viewer is. tests/test_match_layouts.py checks it.
+#   block (12x4 + three 4x2) is fixed, as FM's own in-match block above its viewer is.
+# - Under the viewer, match events (the score, home left, away right) sit in the middle on both screens, momentum left.
+# - The away formation tile reads table then pitch (matchday.uss, .olr-fa-row below): the pitches sit at the outer edges.
+# (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
 IN_MATCH = [
     ('HomeTeamFormationAdaptive', 0, 0, 4, 6, (4, 6), 13, None),
     ('MatchViewer', 4, 0, 12, 4, (12, 4), 12, None),
-    ('MatchEvents', 4, 4, 4, 2, (4, 2), 4, None), ('MatchMomentum', 8, 4, 4, 2, (4, 2), 4, None),
+    ('MatchMomentum', 4, 4, 4, 2, (4, 2), 4, None), ('MatchEvents', 8, 4, 4, 2, (4, 2), 4, None),
     ('Dugout', 12, 4, 4, 2, (4, 2), 4, None),
     ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 13, None),
     ('AveragePositionsHome', 0, 6, 4, 6, (4, 6), 4, None), ('HeatMapHome', 4, 6, 4, 6, (4, 6), 4, None),
-    ('LiveLeagueTable', 8, 6, 4, 6, (4, 2), 5, None),
+    ('LiveLeagueTable', 8, 6, 4, 6, (4, 2), 6, None),
     ('HeatMapAway', 12, 6, 4, 6, (4, 6), 4, None), ('AveragePositionsAway', 16, 6, 4, 6, (4, 6), 4, None),
-    ('HomeTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 5, L), ('HomeTeamPassMap', 4, 6, 4, 6, (4, 6), 4, L),
-    ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 5, R),
+    ('HomeTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 4, L), ('HomeTeamPassMap', 4, 6, 4, 6, (4, 6), 4, L),
+    ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 4, R),
 ]
 REPORT = [
     ('MatchResult', 0, 0, 20, 2, (20, 2), 40, None),
@@ -268,10 +267,10 @@ REPORT = [
     ('xGStory', 12, 7, 4, 2, (4, 2), 4, None),
     ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 13, None),
     ('AveragePositionsHome', 0, 9, 4, 6, (4, 6), 4, None), ('HeatMapHome', 4, 9, 4, 6, (4, 6), 4, None),
-    ('LiveTable', 8, 9, 4, 6, (4, 6), 5, None),
+    ('LiveTable', 8, 9, 4, 6, (4, 6), 6, None),
     ('HeatMapAway', 12, 9, 4, 6, (4, 6), 4, None), ('AveragePositionsAway', 16, 9, 4, 6, (4, 6), 4, None),
-    ('HomeTeamShotMapTileDescription', 0, 9, 4, 6, (4, 6), 5, L), ('HomeTeamPassMap', 4, 9, 4, 6, (4, 6), 4, L),
-    ('AwayTeamPassMap', 0, 9, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 9, 4, 6, (4, 6), 5, R),
+    ('HomeTeamShotMapTileDescription', 0, 9, 4, 6, (4, 6), 4, L), ('HomeTeamPassMap', 4, 9, 4, 6, (4, 6), 4, L),
+    ('AwayTeamPassMap', 0, 9, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 9, 4, 6, (4, 6), 4, R),
 ]
 # A past match (from fixtures or results) has no live table: the action zones map takes its place.
 PAST = [t if t[0] != 'LiveTable' else ('MatchActionZonesMap',) + t[1:] for t in REPORT]
@@ -513,11 +512,11 @@ def live_table_positions(ctx):
 
 # ---------------------------------------------------------------- live league tables: the columns a football table has
 
-# Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the match and half/full-time tables are 5 columns now
-# (Reviewer B54 plan, item 4), so there they show played, goal difference and points. Measured in his 19:56 shots: a row
-# needs ~54 px for the position and arrow, 33 px to the name, 115 px for P/GD/Pts; at 5 columns (417 px tile) 'Roda JC
-# Kerkrade' (137 px) fits with ~35 px to spare. With W/D/L (6 figure cells, 223 px) the row would overflow a 5-column tile
-# and cut the points. In match the row never gets W/D/L; the half/full-time rows (LiveTableRow, shared with Team News)
+# Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the match and half/full-time tables were 5 columns
+# (Reviewer B54 plan, item 4), 6 since B59 (the map row's only growing tile), so there they show played, goal difference
+# and points. Measured in his 19:56 shots: a row needs ~54 px for the position and arrow, 33 px to the name, 115 px for
+# P/GD/Pts; at 5 columns (417 px tile) 'Roda JC Kerkrade' (137 px) fitted with ~35 px to spare, at 6 (504 px) ~120. With
+# W/D/L (6 figure cells, 223 px) a 6-column row would keep ~14 px: too tight to risk cutting the points. In match the row never gets W/D/L; the half/full-time rows (LiveTableRow, shared with Team News)
 # keep them tagged .olr-lt-wdl and hide them in the 5-wide tile (LT_SHORT, matchday.uss): Team News' table is 8 wide and
 # keeps P W D L GD Pts, as Nathan asked for a big table (13 Dec 16:15).
 WDL = ('W', 'D', 'L')
@@ -652,6 +651,27 @@ def key_stats_widths(ctx):
     if n != len(KEY_STATS_WIDTHS): print('SKIP: Key Statistics columns not as expected', n); return None
     o.save_typetree(tt)
     return 'names 160, pass 108, key passes/OP-KP/sprints 46, goals/assists 40'
+
+
+@patch(GLOBAL, 'Match day > Formation tiles: the pitch and Key Statistics row tagged (the away tile mirrors it)')
+def formation_row_mirror(ctx):
+    """TeamFormationAdaptiveBlock (in match, half/full time, past matches): the ExpandableContentElement that sets the
+    pitch (#tactics-pitch-match-switch) beside the Key Statistics table (#PlayerTableAdaptive) is tagged .olr-fa-row, so
+    matchday.uss can reverse it in the away team's tile (#AwayTeamFormationAdaptive, the tile's grid element): table, then
+    pitch, the pitches at the screen's outer edges (Nathan 14 Dec 20:59: "Still not quite mirrored")."""
+    t = ctx.tree('TeamFormationAdaptiveBlock')
+    if not t: print('SKIP: TeamFormationAdaptiveBlock not found'); return None
+    pitch, table = t.named('tactics-pitch-match-switch'), t.named('PlayerTableAdaptive')
+    if len(pitch) != 1 or len(table) != 1: print('SKIP: formation block: pitch/table found', len(pitch), len(table)); return None
+    row = t.refs[pitch[0]]['data']['m_Parent']['rid']
+    rd = t.refs[row]['data']
+    kids = [k['rid'] for k in rd.get('m_Children') or []]
+    if (t.refs[table[0]]['data']['m_Parent']['rid'] != row or kids != [pitch[0], table[0]]
+            or 'row-direction-normal' not in (rd.get('m_Classes') or [])
+            or not ((t.sd(t.refs[row]) or {}).get('type') or {}).get('class', '').startswith('ExpandableContentElement')):
+        print('SKIP: formation block: pitch and table are not one row as expected'); return None
+    t.add_class(row, 'olr-fa-row'); t.save()
+    return 'pitch + table row tagged olr-fa-row'
 
 
 @patch(GAMEWORLD, 'Match day > Match preview Form: rows fit their half')
