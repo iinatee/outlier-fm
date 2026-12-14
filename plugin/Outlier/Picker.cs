@@ -130,8 +130,8 @@ internal static class Picker
             if (now - p.BoundAt > 4f && !p.EmptyNoted)
             {
                 p.EmptyNoted = true;
-                Note($"{tab}: categories found but no switches in them after 4 s; FM's button kept. Stash dump written (picker-stash-{tab}).");
-                Dump.Now("picker-stash-" + tab, p.Stash);
+                // 0.7.63: no automatic stash dump (55 ms in one frame in B59; both are in workflow/dumps already)
+                Note($"{tab}: categories found but no switches in them after 4 s; FM's button kept.");
             }
             p.Strip.style.display = DisplayStyle.None;
             return;

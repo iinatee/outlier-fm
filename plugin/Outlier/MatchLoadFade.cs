@@ -116,7 +116,7 @@ internal static class MatchLoadFade
         {
             var root = __instance.m_root;
             _playPtr = IntPtr.Zero;   // a new call: look afresh
-            if (!IsMatchLoading(__instance, root)) return true;
+            if (!IsMatchLoading(__instance, root)) return ProcTime.PlayPrefix(__instance, direction, animate);   // A1214-L22: the Continue card
             Note($"mload: FM plays {direction} on the match loading box #{root.name} [{Fm.Cls(root)}] (animate {animate}, {__instance.m_durationMs} ms, {Since()})");
             if (direction == PanelAnimationDirection.Hide && !animate)
             {
@@ -140,7 +140,7 @@ internal static class MatchLoadFade
             var root = __instance.m_root;
             bool ml = IsMatchLoading(__instance, root);
             _playPtr = IntPtr.Zero;
-            if (!ml) return;
+            if (!ml) { ProcTime.PlayPostfix(__instance, direction); return; }
             if (direction == PanelAnimationDirection.Show) BeginBox(root);
             else StartHide(__instance);
         }
@@ -150,6 +150,7 @@ internal static class MatchLoadFade
     // FM's animator steps by the time since its last tick; on the box's hide, a step counts MaxStepMs at most.
     private static bool AdvancePrefix(PanelAnimator __instance, long deltaMs)
     {
+        if (ProcTime.OwnsAnim(__instance)) return ProcTime.AdvancePrefix(__instance, deltaMs);   // A1214-L22: the Continue card's hide
         if (_reenter || _animPtr == IntPtr.Zero) return true;
         try
         {

@@ -14,6 +14,9 @@ namespace Outlier;
 //  - aligns each header title like its column's cells (measured from the first rows: left, centre or right,
 //    with the same inset), so a title sits over its figures.
 // Tables are found by the census walk; this only reads and restyles header labels, never the rows.
+// 0.7.63 (Gate on B60's match: "tableheads 5.1 ms, then about 1.1 ms on 7 frames; cap them under 1 ms a frame"): a
+// table is set up a few columns a frame (0.6 ms at most), then left alone while it keeps its width and FM keeps the
+// titles Outlier set (a 0.5 s check of those only); every 0.5 s it used to re-measure every column.
 internal static class TableHeads
 {
     // Readable titles, longest first; the first that fits the column (46 px for the two key-pass
@@ -43,7 +46,8 @@ internal static class TableHeads
         return c[c.Length - 1];
     }
 
-    private sealed class T { public StreamedTable Table; public int Sig; public bool Logged; }
+    private sealed class T { public StreamedTable Table; public bool Logged, Done, Retry; public int NextCol, Missing; public float Width, CheckAt; public string[] Set; public System.Text.StringBuilder Log; }
+    private const double ColMs = 0.6;
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<IntPtr, float> BaseSize = new();
     private static float _next;
@@ -132,8 +136,13 @@ internal static class TableHeads
 
     public static void Tick(float now)
     {
-        if (Tables.Count == 0 || now < _next) return;
-        _next = now + 0.5f;
+        if (Tables.Count == 0) return;
+        bool working = false;
+        foreach (var kv in Tables) if (!kv.Value.Done) { working = true; break; }
+        if (!working && now < _next) return;   // all set: looked at twice a second only
+        if (!working) _next = now + 0.5f;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        long cap = (long)(System.Diagnostics.Stopwatch.Frequency * ColMs / 1000.0);
         List<IntPtr> dead = null;
         foreach (var kv in Tables)
         {
@@ -142,20 +151,41 @@ internal static class TableHeads
             {
                 if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
                 if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
-                Apply(t);
+                if (t.Done) { if (now >= t.CheckAt) { t.CheckAt = now + 0.5f; if (t.Retry || Changed(t)) { t.Done = false; t.NextCol = 0; } } continue; }
+                if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;   // the next table next frame
+                Apply(t, t0, cap);
             }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); if (_notes++ < 10) Out.Line("tableheads: " + e.Message); }
         }
         if (dead != null) foreach (var k in dead) Tables.Remove(k);
     }
 
-    private static void Apply(T t)
+    // Set up already: still as Outlier left it? (same width, FM's titles still the ones Outlier set)
+    private static bool Changed(T t)
+    {
+        float w = t.Table.layout.width;
+        if (float.IsNaN(w) || Mathf.Abs(w - t.Width) > 1f) return true;
+        var cols = t.Table.m_columns;
+        if (cols == null || t.Set == null || cols.Count != t.Set.Length) return true;
+        for (int i = 0; i < cols.Count; i++)
+        {
+            if (t.Set[i] == null) continue;
+            var l = Label(cols[i]);
+            if (l == null || Fm.Text(l.text ?? "") != t.Set[i]) return true;
+        }
+        return false;
+    }
+
+    // A few columns a frame (at most ColMs, counted from the frame's start t0), from where the last frame stopped.
+    private static void Apply(T t, long t0, long cap)
     {
         var cols = t.Table.m_columns;
         if (cols == null) return;
-        var log = !t.Logged ? new System.Text.StringBuilder() : null;
-        for (int i = 0; i < cols.Count; i++)
+        if (t.NextCol == 0) { t.Set = new string[cols.Count]; t.Log = !t.Logged ? new System.Text.StringBuilder() : null; t.Missing = 0; }
+        var log = t.Log;
+        for (int i = t.NextCol; i < cols.Count; i++)
         {
+            if (i > t.NextCol && System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) { t.NextCol = i; return; }
             var col = cols[i];
             var label = Label(col);
             if (label == null) continue;
@@ -184,9 +214,10 @@ internal static class TableHeads
                 }
             }
 
+            if (t.Set != null && i < t.Set.Length) t.Set[i] = raw;
             // Where the column's content sits in its cells, from up to five rows.
             var cells = col.Cells;
-            if (cells == null || cells.Count == 0) continue;
+            if (cells == null || cells.Count == 0) { t.Missing++; continue; }
             float bestDiff = -1, lg = 0, rg = 0;
             VisualElement probe = null;
             for (int r = 0; r < cells.Count && r < 5; r++)
@@ -201,7 +232,7 @@ internal static class TableHeads
                 float d = Mathf.Abs(l - rr);
                 if (d > bestDiff) { bestDiff = d; lg = l; rg = rr; probe = txt; }
             }
-            if (probe == null) continue;
+            if (probe == null) { t.Missing++; continue; }
             var lb = label.worldBound;
             VisualElement root = null;
             try { root = col.Header?.Root; } catch { }
@@ -231,11 +262,18 @@ internal static class TableHeads
             if (Mathf.Abs(label.resolvedStyle.paddingRight - padR) > 0.5f) label.style.paddingRight = padR;
             log?.Append($" | {col.ColumnID} '{raw}' {a.ToString().Replace("Middle", "")} gaps {lg:0}/{rg:0} pad {padL:0}/{padR:0} head {hb.width:0} cell-text {Fm.Text((probe as TextElement)?.text ?? "")}");
         }
+        // every column done (columns with no rows yet: looked at again in 0.5 s, as before)
+        t.NextCol = 0;
+        t.Done = true;
+        t.Retry = t.Missing > 0;
+        t.Width = t.Table.layout.width;
+        t.CheckAt = Time.realtimeSinceStartup + 0.5f;
         if (log != null && log.Length > 0)
         {
             t.Logged = true;
             if (_notes++ < 6) Out.Line("tableheads: columns" + log);   // 0.7.62: 6 (was 20; log budget)
         }
+        t.Log = null;
     }
 
     // The header title: FM's header label, else the first text in the column's header pane.

@@ -23,8 +23,14 @@ internal static class KeyFindings
     private const string GridName = "ScalableBindableGridLayoutElement_KeyFindings";
     private const string RootName = "olr-keyfindings";
 
-    private static VisualElement _grid, _pending, _root, _content, _head;
+    private static VisualElement _grid, _pending, _root, _content, _head, _sv, _next2;
     private static string _sig;
+    // 0.7.63 (B59: "keyfindings" 63 ms in one frame): the screen is built a slice a frame (at most ~3.5 ms of work a
+    // frame on the first build, 2.5 on a rebuild), always out of sight: a first build under its header at opacity 0,
+    // faded in (0.15 s) when complete; a rebuild beside the old content (display none) and swapped in when complete.
+    // The screen never shows half of it.
+    private static IEnumerator<bool> _steps;
+    private static double _stepMs = 2.5;
     private static bool _scatterLogged, _tilesDumped;
     private static int _stable;
     private static float _next;
@@ -170,6 +176,7 @@ internal static class KeyFindings
             _root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             if (!on) return;
             Enforce(now);
+            if (_steps != null) RunSteps();
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
@@ -180,7 +187,7 @@ internal static class KeyFindings
             if (m.Sig == _sig) { _stable++; return; }
             _stable = 0;
             _sig = m.Sig;
-            Build(m);
+            StartBuild(m);
         }
         catch (Exception e) { Note("keyfindings: " + e); }
     }
@@ -219,6 +226,7 @@ internal static class KeyFindings
         _head.style.backgroundColor = Base;
         _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = Line;
         var sv = new ScrollView(ScrollViewMode.Vertical);
+        _sv = sv;
         sv.style.flexGrow = 1;
         sv.verticalScrollerVisibility = ScrollerVisibility.Hidden;
         sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
@@ -248,7 +256,8 @@ internal static class KeyFindings
         }
         catch { }
         Out.Line("keyfindings: unmounted (" + why + ")");
-        _grid = _root = _content = _switch = _host = _head = null;
+        _grid = _root = _content = _switch = _host = _head = _sv = _next2 = null;
+        _steps = null;
         _sig = null;
     }
 
@@ -534,14 +543,46 @@ internal static class KeyFindings
 
     // ---- building the screen -----------------------------------------------------
 
-    private static void Build(Model m)
+    private static void StartBuild(Model m)
     {
-        Keep.Clear();
-        _content.Clear();
-        _head.Clear();
+        // a build still running is dropped with its unfinished content
+        _steps = null;
+        _next2?.RemoveFromHierarchy();
+        _next2 = null;
+        _stepMs = _content != null && _content.childCount == 0 ? 3.5 : 2.5;
+        _steps = Build(m).GetEnumerator();
+        RunSteps();
+    }
 
+    private static void RunSteps()
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        long cap = (long)(System.Diagnostics.Stopwatch.Frequency * _stepMs / 1000.0);
+        while (_steps != null)
+        {
+            bool more;
+            try { more = _steps.MoveNext(); }
+            catch (Exception e)
+            {
+                Note("keyfindings: build failed: " + e.Message);
+                _steps = null;
+                _next2?.RemoveFromHierarchy();
+                _next2 = null;
+                try { if (_content != null) _content.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }   // what was built shows
+                _sig = null;   // try again at the next look
+                return;
+            }
+            if (!more) { _steps = null; break; }
+            if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
+        }
+        Perf.PartSince("kf-build", t0);
+    }
+
+    private static void Head(Model m)
+    {
         // Sized to fit the tab on one screen at Nathan's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
         var head = _head;
+        head.Clear();
         string comp = m.Competition.Replace(", ", " \u00b7 ");
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
@@ -550,9 +591,33 @@ internal static class KeyFindings
         foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
         LegendLine(legend, "League average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
+    }
+
+    private static IEnumerable<bool> Build(Model m)
+    {
+        // First build: straight into the (empty) screen, top first. Rebuild: into new content kept out of sight
+        // (display none, but in the panel, so tips and scatter labels register as usual) until it is complete.
+        bool live = _content.childCount == 0;
+        var content = _content;
+        int keepStart = Keep.Count;   // the old content's draw callbacks stay alive until it goes
+        if (live)
+        {
+            Head(m);
+            Fade.Cancel(content);
+            content.style.opacity = 0f;   // built out of sight, faded in whole at the end
+        }
+        else
+        {
+            content = new VisualElement();
+            content.style.paddingLeft = 4; content.style.paddingRight = 4; content.style.paddingBottom = 24;
+            content.style.display = DisplayStyle.None;
+            _sv.Add(content);
+            _next2 = content;
+        }
+        yield return true;
 
         // Row 1: team pizza (attacking right, defending left) and the summary.
-        var row1 = Row(_content);
+        var row1 = Row(content);
         row1.style.height = 410;
         var teamStats = new List<Stat>();
         if (m.Attacking != null) teamStats.AddRange(m.Attacking.Stats);
@@ -582,6 +647,7 @@ internal static class KeyFindings
             }
         }
 
+        yield return true;
         var right = Panel(row1, "SUMMARY", "What the numbers say", null);
         Section(right, "Overall", m.General?.Chip ?? "", m.Overall, true);
         Section(right, "Attacking", m.Attacking?.Chip ?? "", m.Attacking?.Summary ?? "", true);
@@ -593,11 +659,13 @@ internal static class KeyFindings
         var how = Lbl(right, "Slices run from the league's worst team at the centre to its best at the edge, flipped where lower is better. The white arc is the league average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
+        yield return true;
+
         // Row 2: the other findings, as pizzas or bars (Nathan 13 Dec 20:05: "Can these tables be expressed
         // as charts too"; both kept, switched here), or FM's scatter.
         if (m.Others.Count > 0)
         {
-            var bar = Row(_content);
+            var bar = Row(content);
             bar.style.marginTop = 14;
             bar.style.height = 24;
             bar.style.alignItems = Align.Center;
@@ -619,11 +687,12 @@ internal static class KeyFindings
             ChipButton(sw, "Pizzas", FindingsAsPizza, () => { FindingsAsPizza = true; Poke(); }, Keep);
             ChipButton(sw, "Bars", !FindingsAsPizza, () => { FindingsAsPizza = false; Poke(); }, Keep);
 
-            var row2 = Row(_content);
+            var row2 = Row(content);
             row2.style.height = FindingsAsPizza ? 330 : 240;
             row2.style.marginTop = 8;
             for (int i = 0; i < m.Others.Count; i++)
             {
+                yield return true;
                 var f = m.Others[i];
                 var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), Heading(f), f.Chip.Replace(" than average", ""));
                 if (i > 0) p.style.marginLeft = 16;
@@ -637,9 +706,26 @@ internal static class KeyFindings
             }
         }
 
-        if (Squad.Players.Count > 0) SquadTable(_content);
+        if (Squad.Players.Count > 0)
+            foreach (var _ in SquadTable(content)) yield return true;
 
-        Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))})");
+        if (!live)
+        {
+            // complete: the new content replaces the old in one frame
+            Head(m);
+            _content.RemoveFromHierarchy();
+            content.style.display = StyleKeyword.Null;
+            _content = content;
+            _next2 = null;
+        }
+        else
+        {
+            // complete: shown whole, faded in (at once if Fade has no room)
+            content.style.opacity = new StyleFloat(StyleKeyword.Null);
+            Fade.In(content, 0.15f, 0f);
+        }
+        if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
+        Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))}){(live ? "" : ", swapped in whole")}");
     }
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
@@ -657,7 +743,8 @@ internal static class KeyFindings
         ("SCORE", 86, false), ("STANDS OUT", 400, false), ("WEAK SPOT", 230, false), ("TEMPLATE", 170, false),
     };
 
-    private static void SquadTable(VisualElement parent)
+    // A slice per group of rows (0.7.63): the caller yields between them.
+    private static IEnumerable<bool> SquadTable(VisualElement parent)
     {
         var panel = new VisualElement();
         panel.style.marginTop = 12;
@@ -709,8 +796,10 @@ internal static class KeyFindings
 
         League.Template group = null;
         bool first = true;
-        foreach (var p in Squad.Players)
+        int done = 0;
+        foreach (var p in Squad.Players.ToArray())   // a copy: Squad may refill its list while this waits a frame
         {
+            if (++done % 3 == 0) yield return true;
             if (first || p.Template != group)
             {
                 group = p.Template;

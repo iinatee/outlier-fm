@@ -140,17 +140,79 @@ internal static class Expand
     private static readonly HashSet<IntPtr> NotInCard = new();
     private static float _cardAt;
 
+    // 0.7.63 (B59: "expand" 92 ms and 58 ms on opening a player's profile, 13 "matched no tile" cards in one session):
+    // FM builds a card for many pizzas that are simply part of a page (the profile's attribute pizza, Key Findings'
+    // tiles), and every one of them sent Outlier through the whole screen, up to 3 times, looking for an analytics
+    // grid. FM opens a tile's card for a click on that tile, so a card is now looked at only if a left click came
+    // in the 2 s before it, and the click's own element says which tile and grid (walking up from it, nothing is
+    // searched). Any other card is FM's and is left alone at once.
+    private const float ClickWindow = 2f;
+    private static VisualElement _downEl;
+    private static float _downAt = -100f;
+    private static int _skipped;
+    private static readonly HashSet<IntPtr> ClickRoots = new();
+    private static readonly Dictionary<IntPtr, (VisualElement Grid, VisualElement Tile)> Clicks = new();
+
+    // From Census.Seen: every panel Outlier meets (at most 4) gets one root listener that remembers the last left click.
+    internal static void WatchClicks(VisualElement root)
+    {
+        if (root == null || ClickRoots.Contains(root.Pointer)) return;
+        ClickRoots.Add(root.Pointer);
+        try
+        {
+            Action<PointerDownEvent> down = e =>
+            {
+                try
+                {
+                    if (e.button != 0) return;
+                    _downEl = e.target?.TryCast<VisualElement>();
+                    _downAt = Time.realtimeSinceStartup;
+                }
+                catch { }
+            };
+            var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+            HookKeep.Add(down); HookKeep.Add(dd);
+            root.RegisterCallback<PointerDownEvent>(dd, TrickleDown.TrickleDown);
+            Note($"expand: watching clicks on #{root.name} (a tile's card is recognised by the click that opened it)");
+        }
+        catch (Exception e) { Note("expand: click watch: " + e.Message); }
+    }
+
     private static void NoticeCard(VisualElement card)
     {
         if (card == null || Cards.ContainsKey(card.Pointer)) return;
+        float now = Time.realtimeSinceStartup;
+        // a card built with no click just before it is part of a page, not a tile's card (until the first click is
+        // seen, every card is looked at as before: the click watch may not be on its panel)
+        if ((_downEl == null || now - _downAt > ClickWindow) && _downAt > 0f) { _skipped++; return; }
         if (Cards.Count > 40) Cards.Clear();
-        Cards[card.Pointer] = (card, Time.realtimeSinceStartup);
+        Cards[card.Pointer] = (card, now);
+    }
+
+    // The tile and grid under the last click: the nearest tile container above the clicked element (as Tiles() finds
+    // a tile from its chart) and the grid around it: the Data Hub's shown grid when the tile is in it, else the
+    // outermost GridSelector above the tile (the one the old whole-screen search took). Nulls if the click wasn't
+    // on a tile in a grid.
+    private static (VisualElement Grid, VisualElement Tile) Clicked(VisualElement el)
+    {
+        VisualElement tile = null, grid = null;
+        var shown = ShownGrid();
+        int up = 0;
+        for (var a = el; a != null && up < 120; a = a.hierarchy.parent, up++)
+        {
+            if (a.name == RootName || a.name == "olr-keyfindings") return (null, null);
+            if (tile == null) { if (a.name == "layout-tile-base-container") tile = a; continue; }
+            if (shown != null && a.Pointer == shown.Pointer) return (shown, tile);
+            if (a.TryCast<GridSelector>() != null) grid = a;
+        }
+        return (grid, tile);
     }
 
     // From the scatter postfix and KeyFindings.Notice (spider charts): a chart inside one of FM's cards.
     public static void NoticeChart(VisualElement chart)
     {
         if (chart == null || NotInCard.Contains(chart.Pointer)) return;
+        Census.Seen(chart);   // 0.7.63: its panel's clicks are watched from the first chart on
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
             if (a.name == RootName || a.name == "olr-keyfindings") break;
@@ -177,10 +239,11 @@ internal static class Expand
         return false;
     }
 
-    private static readonly Dictionary<IntPtr, int> ElseTries = new();
     private static uint _readHv;
     private static float _readHvAt;
 
+    // Cards that came just after a click (NoticeCard): the click's tile is checked against the card's chart; the click's
+    // grid is searched only if that tile doesn't match, once per card.
     private static void TryCards(float now)
     {
         List<IntPtr> drop = null;
@@ -190,75 +253,46 @@ internal static class Expand
             try
             {
                 if (card.panel == null || now - at > 15f) { (drop ??= new()).Add(kv.Key); continue; }
-                var grid = ShownGrid();
-                if (grid != null && IsAncestor(card, _switch)) continue;
+                if (_switch != null && IsAncestor(card, _switch)) { (drop ??= new()).Add(kv.Key); continue; }   // a card inside the Data Hub's own pages
+                if (!Clicks.TryGetValue(kv.Key, out var hit))
+                {
+                    hit = _downEl != null && _downEl.panel != null && at - _downAt <= ClickWindow ? Clicked(_downEl) : (null, null);
+                    // no click seen yet this session (the click watch not on this panel): the Data Hub's shown grid,
+                    // searched for the card's chart as before 0.7.63
+                    if (hit.Tile == null && _downAt <= 0f) { var sg = ShownGrid(); if (sg != null) hit = (sg, null); }
+                    if (Clicks.Count > 40) Clicks.Clear();
+                    Clicks[kv.Key] = hit;
+                }
+                if (hit.Grid == null || (hit.Tile == null && _downAt > 0f)) { (drop ??= new()).Add(kv.Key); continue; }   // the click wasn't on an analytics tile
                 if (!Displayed(card, null)) continue;
                 var chart = ChartIn(card);
                 if (chart == null) { if (now - at > 1.5f) (drop ??= new()).Add(kv.Key); continue; } // FM fills the card a frame or two later; a card with no chart by 1.5 s is not an analytics card (0.7.59: was polled for 15 s)
-                var tile = grid == null ? null : Match(grid, chart);
+                (drop ??= new()).Add(kv.Key);   // decided now, either way
+                var grid = hit.Grid;
+                if (grid.panel == null) continue;
+                string want = Fingerprint(chart);
+                var c0 = want == null || hit.Tile == null ? null : ChartIn(hit.Tile);
+                var tile = c0 != null && Fingerprint(c0) == want ? hit.Tile : Match(grid, chart);
                 if (tile == null)
                 {
-                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other
-                    // analytics grids open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
-                    // 0.7.59 (B54 expand up to 44 ms): that search walks the whole screen, so it runs at most
-                    // 3 times per card (at 0, ~0.3 and ~1 s), not every 50 ms.
-                    ElseTries.TryGetValue(kv.Key, out var tries);
-                    float due = tries == 0 ? 0f : tries == 1 ? 0.3f : 1f;
-                    if (tries < 3 && now - at >= due)
-                    {
-                        ElseTries[kv.Key] = tries + 1;
-                        if (ElseTries.Count > 200) ElseTries.Clear();
-                        var (g2, t2, pin) = Elsewhere(card, chart);
-                        if (t2 != null) { UseContext(pin); grid = g2; tile = t2; }
-                    }
-                }
-                if (tile == null)
-                {
-                    if (now - at > 2f) { (drop ??= new()).Add(kv.Key); Note($"expand: FM card with a {chart.GetType().Name} matched no tile{(grid != null ? " on #" + grid.name : "")}; left as FM's"); }
+                    Note($"expand: FM card with a {chart.GetType().Name} matched no tile on #{grid.name}; left as FM's");
                     continue;
                 }
-                (drop ??= new()).Add(kv.Key);
+                var shown = ShownGrid();
+                if (shown == null || grid.Pointer != shown.Pointer)
+                {
+                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other analytics grids
+                    // open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
+                    var pin = PinFor(grid);
+                    Note($"expand: card's tile found from the click in a {grid.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0})");
+                    UseContext(pin);
+                }
                 Open(grid, tile, card);
                 break;
             }
             catch (Exception e) { (drop ??= new()).Add(kv.Key); Note("expand: card: " + e.Message); }
         }
-        if (drop != null) foreach (var k in drop) Cards.Remove(k);
-    }
-
-    // An analytics grid outside the Data Hub (FM's GridSelector of analytics tiles) with a tile showing the
-    // card's chart, and the block our view should cover: the analytics panel around the grid.
-    private static (VisualElement Grid, VisualElement Tile, VisualElement Pin) Elsewhere(VisualElement card, VisualElement chart)
-    {
-        var top = card.panel?.visualTree;
-        if (top == null) return (null, null, null);
-        var tbr = top.worldBound;
-        var stack = new Stack<VisualElement>();
-        stack.Push(top);
-        int seen = 0;
-        while (stack.Count > 0 && seen < 30000)
-        {
-            var e = stack.Pop();
-            seen++;
-            if (e == null || e.Pointer == card.Pointer || (_root != null && e.Pointer == _root.Pointer)) continue;
-            if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
-            // FM parks hidden pages far off screen (x -49957 seen 23:10): skip them and everything in them.
-            var wb = e.worldBound;
-            if (!float.IsNaN(wb.width) && wb.width > 0 && (wb.xMax < tbr.xMin - 4 || wb.xMin > tbr.xMax + 4 || wb.yMax < tbr.yMin - 4 || wb.yMin > tbr.yMax + 4)) continue;
-            if (e.TryCast<GridSelector>() != null)
-            {
-                var t = Match(e, chart);
-                if (t != null)
-                {
-                    var pin = PinFor(e);
-                    Note($"expand: card's tile found in a {e.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0}, {seen} elements looked at)");
-                    return (e, t, pin);
-                }
-                continue;
-            }
-            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push(e.hierarchy[i]);
-        }
-        return (null, null, null);
+        if (drop != null) foreach (var k in drop) { Cards.Remove(k); Clicks.Remove(k); }
     }
 
     // The analytics panel around a grid: the outermost ancestor (up to 6 levels) still well inside the screen.
@@ -338,8 +372,11 @@ internal static class Expand
         return sb.ToString();
     }
 
+    private static int _skipNoted, _skipNotes;
+
     public static void Tick(float now)
     {
+        if (_skipped >= _skipNoted + 10 && _skipNotes < 3) { _skipNotes++; _skipNoted = _skipped; Note($"expand: {_skipped} FM cards so far came with no click just before them (part of a page): left alone, nothing searched"); }
         TickOrphan(now);
         try { CheckFit(); } catch { _fitNoted = true; }
         if (_switch == null)

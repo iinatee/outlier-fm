@@ -69,6 +69,7 @@ internal static class MatchMode
             _since = _minuteAt = Time.realtimeSinceStartup;
             _checkAt = _since + 0.5f;
             Minute.Clear(); Whole.Clear();
+            try { Projection.GiveBackEarly(); } catch { }   // 0.7.63: no FM graph left hidden while the game-world work pauses
             if (_notes++ < 20) Out.Line("match: on (FM's match started): Outlier runs only its match work until it ends");
         }
         catch { }

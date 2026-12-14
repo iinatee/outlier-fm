@@ -23,16 +23,36 @@ namespace Outlier;
 // in the hover tip), 12 px like Key Findings' pizza, and the pizza takes the largest radius at which every name sits
 // inside the chart (4 px in at the sides, 6 at top and bottom), its anchor gap from the ring kept, clear of the
 // others (PizzaLabels.FitR); a two-word name at the side goes on two lines where that gives the pizza more room.
+// 0.7.63 (Nathan 23:05: "The team and player graphs still display the old fm graphs to begin with, then load the
+// outlier ones. it's a weird flash"). FM's chart used to stay visible from its first frame until Outlier's plot was
+// built (one chart a frame, after layout: up to ~8 frames on Team Analytics). Now FM's drawing is hidden from the
+// first moment Outlier hears of the chart (FM binding it to its tile, giving it data, making its labels, or at the
+// latest FM's own draw call, which is then skipped) when it is in the analytics or not on screen yet; the next frame
+// gives back any chart that turns out to be elsewhere. Outlier's plot fades in over 0.15 s when first drawn (later
+// rebuilds swap in place). A chart Outlier can't draw within 3 s (no data from FM) gets FM's drawing back (hidden
+// again the moment its data comes); one too small for Outlier's names keeps FM's at once.
+// One "projection: N graphs drawn by Outlier ..." line per screen says how each was hidden, how soon Outlier's came,
+// and how many frames showed FM's drawing (should be 0).
 internal static class Projection
 {
     private const string Name = "olr-proj";
     private const string SwitchName = "DataHubTabsContent";
     private const float PizzaFont = 12f, EdgeGap = 4f, EdgeGapY = 6f, MinR = 32f;
-    private sealed class P { public VisualElement Chart; public FMScatterChart Scatter; public FMSpiderChart Spider; public VisualElement Plot; public float CheckAt; public bool Dirty = true; public float Since; public string Sig; public List<object> Keep = new(); public readonly List<VisualElement> Hidden = new(); }
+    private const float FadeIn = 0.15f, HoldMax = 3f;
+    private sealed class P
+    {
+        public VisualElement Chart; public FMScatterChart Scatter; public FMSpiderChart Spider; public VisualElement Plot;
+        public float CheckAt; public bool Dirty = true; public float Since; public string Sig;
+        public List<object> Keep = new(); public readonly List<VisualElement> Hidden = new();
+        // 0.7.63 (Nathan 23:05 "a weird flash"): FM's drawing hidden from the first moment Outlier knows the chart
+        public bool Early, Caught, Repainted, Faded, Counted, GivenBack; public sbyte Elig = -1; public float FirstSeen, EarlyAt; public string Via = "";
+        // FM's own inline visibility on the chart before Outlier first hid it, put back when Outlier lets go
+        public bool VisSaved; public StyleKeyword VisKw = StyleKeyword.Null; public Visibility VisVal;
+    }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly HashSet<IntPtr> Rejected = new();
     // separate log budgets: a repeating line must never spend another's (0.7.59's pizza lines never printed)
-    private static int _errNotes, _pizzaNotes, _smallNotes, _scatterNotes, _valueNotes, _built;
+    private static int _errNotes, _pizzaNotes, _smallNotes, _scatterNotes, _valueNotes, _built, _sumNotes, _holdNotes;
 
     public static void Install(Harmony h)
     {
@@ -43,39 +63,142 @@ internal static class Projection
             Out.Line("projection: Data Hub analytics scatters will be drawn as Outlier plots");
         }
         catch (Exception e) { Out.Line("projection: could not watch scatter data: " + e.Message); }
+        // 0.7.63: the earliest moments FM's scatter exists (bound to its tile) and draws, so its own drawing never
+        // reaches a frame in the Data Hub's analytics before Outlier's plot is there
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(FMScatterChart), nameof(FMScatterChart.BindToDataInternal)),
+                postfix: new HarmonyMethod(typeof(Projection), nameof(BindPostfix)));
+            h.Patch(AccessTools.Method(typeof(SI.Bindable.Charts.SIScatterChart), nameof(SI.Bindable.Charts.SIScatterChart.DrawContent)),
+                prefix: new HarmonyMethod(typeof(Projection), nameof(ScatterDrawPrefix)));
+            Out.Line("projection: FM's analytics graphs hidden from their first frame until Outlier's is drawn, then Outlier's fades in over 0.15 s");
+        }
+        catch (Exception e) { Out.Line("projection: could not watch FM's scatter binding/drawing (hidden at its data instead): " + e.Message); }
     }
 
     private static void DataPostfix(FMScatterChart __instance)
     {
+        try { See(__instance, __instance, null, "data", true); } catch { }
+    }
+
+    private static void BindPostfix(FMScatterChart __instance)
+    {
+        try { See(__instance, __instance, null, "bind", false); } catch { }
+    }
+
+    // FM is about to draw a scatter: never one Outlier draws or is about to draw.
+    private static bool ScatterDrawPrefix(SI.Bindable.Charts.SIScatterChart __instance)
+    {
         try
         {
-            var key = __instance.Pointer;
-            if (Rejected.Contains(key)) return;
-            if (Charts.TryGetValue(key, out var p)) { p.Dirty = true; return; }
-            if (Charts.Count > 200) Charts.Clear();
-            Charts[key] = new P { Chart = __instance, Scatter = __instance, Since = Time.realtimeSinceStartup };
+            var fm = __instance.TryCast<FMScatterChart>();
+            if (fm == null) return true;
+            return FmMayDraw(fm, fm, null);
         }
-        catch { }
+        catch { return true; }
     }
 
     // 0.7.59 (Nathan 19:56 "Make the pizza's outlier's own too"): FM's spider charts in the same tiles, from
     // Charts' labels hook (FM created or refilled the labels = new data).
     public static void Spider(FMSpiderChart ch)
     {
-        try
-        {
-            var key = ch.Pointer;
-            if (Rejected.Contains(key)) return;
-            // FM has just made or refilled its labels: out of sight in the same frame if Outlier draws this chart
-            if (Charts.TryGetValue(key, out var p)) { p.Dirty = true; if (p.Plot != null) HideFm(p); return; }
-            if (Charts.Count > 200) Charts.Clear();
-            Charts[key] = new P { Chart = ch, Spider = ch, Since = Time.realtimeSinceStartup };
-        }
-        catch { }
+        try { See(ch, null, ch, "labels", true); } catch { }
     }
 
+    // From Charts' draw hook: false = FM must not draw this spider (the frame Outlier first hears of it there).
+    public static bool SpiderMayDraw(FMSpiderChart ch)
+    {
+        try { return FmMayDraw(ch, null, ch); } catch { return true; }
+    }
+
+    private static bool FmMayDraw(VisualElement ch, FMScatterChart sc, FMSpiderChart sp)
+    {
+        if (MatchMode.Live) return true;   // in a match Outlier draws no analytics graph: FM's own always
+        var key = ch.Pointer;
+        if (Rejected.Contains(key)) return true;
+        if (Charts.TryGetValue(key, out var p))
+        {
+            // hidden before it was on screen, now drawn: elsewhere than the analytics = FM's (given back next frame)
+            if (p.Early && p.Plot == null && p.Elig < 0 && ch.panel != null) p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;
+            // a known chart: FM keeps drawing underneath, out of sight (the chart hidden, its own children out of the
+            // layout), so FM's data and label updates keep coming as in 0.7.62
+            return true;
+        }
+        // FM draws a chart Outlier has not heard of yet: in the analytics, this one draw is skipped (a visibility set
+        // during drawing only applies from the next frame) and FM draws again, out of sight, next frame; elsewhere,
+        // never asked again
+        if (ch.panel == null) return true;
+        if (!Eligible(ch, out _)) { Rejected.Add(key); if (Rejected.Count > 2000) Rejected.Clear(); return true; }
+        p = See(ch, sc, sp, "draw", false);
+        if (p == null || !p.Early) return true;
+        p.Caught = true;
+        return false;
+    }
+
+    // A chart Outlier has heard of (bind, data, labels or draw): registered, and FM's drawing hidden at once when it is
+    // in the Data Hub's analytics (or not on screen yet, which the next frame settles).
+    private static P See(VisualElement ch, FMScatterChart sc, FMSpiderChart sp, string via, bool data)
+    {
+        if (MatchMode.Live) return null;   // nothing hidden in a match (Outlier's game-world work is off there)
+        var key = ch.Pointer;
+        if (Rejected.Contains(key)) return null;
+        float now = Time.realtimeSinceStartup;
+        if (Charts.TryGetValue(key, out var p))
+        {
+            if (data)
+            {
+                p.Dirty = true;
+                // data for an analytics graph Outlier is not drawing yet (FM's given back after the hold, or dropped
+                // when its data went away): FM's drawing hidden again at once, Outlier's built next
+                if (p.Plot == null && !p.Early && p.Elig != 0 && !(p.Sig != null && p.Sig.StartsWith("small:", StringComparison.Ordinal))) EarlyHide(p, now);
+            }
+            // FM has just made or refilled its labels: out of sight in the same frame
+            if (p.Plot != null || p.Early) HideFm(p);
+            return p;
+        }
+        if (Charts.Count > 200) Prune();
+        p = new P { Chart = ch, Scatter = sc, Spider = sp, Since = now, FirstSeen = now, Via = via };
+        Charts[key] = p;
+        EarlyHide(p, now);
+        return p;
+    }
+
+    private static void EarlyHide(P p, float now)
+    {
+        var ch = p.Chart;
+        if (p.Spider != null && PerfTable.Is(p.Spider)) { p.Elig = 0; return; }   // the profile's Performance Data pizza: PerfTable's
+        if (ch.panel != null)
+        {
+            p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;
+            if (p.Elig == 0) return;   // on screen somewhere else: FM's own chart
+        }
+        HideChart(p);
+        HideFm(p);   // FM's children that set a visibility of their own (pizza labels, scatter points)
+        p.Early = true; p.EarlyAt = now;
+    }
+
+    // FM's match starts (MatchMode): every chart hidden early and not yet drawn by Outlier gets FM's drawing back, since
+    // Outlier's game-world work (this Tick) pauses for the match.
+    public static void GiveBackEarly()
+    {
+        var gone = new List<IntPtr>();
+        foreach (var kv in Charts) if (kv.Value.Early && kv.Value.Plot == null) { try { Drop(kv.Value); } catch { } gone.Add(kv.Key); }
+        foreach (var k in gone) Charts.Remove(k);
+    }
+
+    // Too many charts known: forget the ones no longer on screen (FM's drawing given back first).
+    private static void Prune()
+    {
+        var dead = new List<IntPtr>();
+        foreach (var kv in Charts) if (kv.Value.Chart.panel == null) dead.Add(kv.Key);
+        foreach (var k in dead) { try { if (Touched(Charts[k])) Drop(Charts[k]); } catch { } Charts.Remove(k); }
+    }
+
+    // Something of Outlier's is on this chart (hidden, plotted, FM children taken out): only then is there anything to give back.
+    private static bool Touched(P p) => p.Early || p.Plot != null || p.Hidden.Count > 0;
+
     // A chart Outlier draws whole: Charts leaves its FM labels alone.
-    public static bool Owns(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && p.Plot != null && p.Plot.panel != null;
+    public static bool Owns(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && ((p.Plot != null && p.Plot.panel != null) || p.Early);
 
     // Under the Data Hub's tab switch, and not in Key Findings, Outlier's own views, or one of FM's cards.
     private static bool Eligible(VisualElement chart, out VisualElement tile)
@@ -92,10 +215,42 @@ internal static class Projection
         return false;
     }
 
+    // ---- what the log proves (Gate 23:07: "Say how you'll prove it in the log") ----
+    // Per screen: how many graphs Outlier drew, how many had FM's drawing hidden from the first moment Outlier knew of
+    // them (bind/data/labels) and how many only at FM's first draw call (FM's own lines never drawn then either, its
+    // labels possibly for that one frame), how soon Outlier's followed, and every frame in which an analytics graph
+    // was on screen with FM's drawing showing and no Outlier plot (should be 0).
+    private static int _bDrawn, _bEarly, _bCaught, _bFmFrames, _bHeld;
+    private static float _bMin = float.MaxValue, _bMax, _bLast;
+
+    private static void Count(P p, float now)
+    {
+        if (p.Counted) return;
+        p.Counted = true;
+        float ms = (now - p.FirstSeen) * 1000f;
+        _bDrawn++;
+        if (p.Caught) _bCaught++; else if (p.Early) _bEarly++;
+        if (ms < _bMin) _bMin = ms;
+        if (ms > _bMax) _bMax = ms;
+        _bLast = now;
+    }
+
+    private static void Summary(float now, bool pending)
+    {
+        if ((_bDrawn == 0 && _bFmFrames == 0) || pending || now - _bLast < 0.6f) return;
+        if (_sumNotes++ < 10)
+            Out.Line($"projection: {_bDrawn} graphs drawn by Outlier: FM's drawing hidden from first sight on {_bEarly}, from FM's first draw call on {_bCaught}, " +
+                     $"not hidden early on {_bDrawn - _bEarly - _bCaught}; Outlier's drawn {_bMin:0}-{_bMax:0} ms after first sight and faded in over {FadeIn:0.00} s; " +
+                     $"frames with an analytics graph on screen showing FM's drawing before Outlier's: {_bFmFrames}{(_bHeld > 0 ? $"; {_bHeld} held past {HoldMax} s and given back to FM" : "")}");
+        _bDrawn = _bEarly = _bCaught = _bFmFrames = _bHeld = 0;
+        _bMin = float.MaxValue; _bMax = 0;
+    }
+
     public static void Tick(float now)
     {
         if (Charts.Count == 0) return;
         int work = 0;
+        bool pending = false;
         List<IntPtr> dead = null;
         foreach (var kv in Charts)
         {
@@ -105,21 +260,59 @@ internal static class Projection
                 var ch = p.Chart;
                 if (ch.panel == null)
                 {
-                    // detached: forget it after a while (FM may re-attach a recycled tile)
-                    if (now - p.Since > 30f) (dead ??= new()).Add(kv.Key);
+                    // detached: forget it after a while (FM may re-attach a recycled tile); one Outlier hides or draws
+                    // is kept (the size cap prunes it, giving FM's drawing back first)
+                    if (now - p.Since > 30f && !p.Early && p.Plot == null) (dead ??= new()).Add(kv.Key);
                     continue;
+                }
+                if (p.Elig < 0) p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;   // first frame on screen: where is it?
+                // hidden before it was on screen: once it is, only the analytics stay hidden (any frame, no budget)
+                if (p.Early && p.Plot == null)
+                {
+                    if (p.Elig == 0) { Drop(p); Reject(kv.Key, ref dead); continue; }
+                    // FM may set the chart's visibility itself (its data arriving): kept hidden until Outlier's is drawn
+                    HideChart(p);
+                    if (p.Caught && !p.Repainted)
+                    {
+                        // FM's skipped draw done again now, out of sight (its points and labels made, its data read
+                        // from them); Outlier's plot from the next frame
+                        p.Repainted = true;
+                        HideFm(p);
+                        ch.MarkDirtyRepaint();
+                        pending = true;
+                        continue;
+                    }
+                    if (now - p.EarlyAt > HoldMax)
+                    {
+                        // never drawn by Outlier (no data or no room): FM's chart back rather than an empty tile
+                        Drop(p);
+                        p.GivenBack = true;
+                        _bHeld++;
+                        if (_holdNotes++ < 4) Out.Line($"projection: FM's graph given back after {HoldMax} s without Outlier's ({(p.Sig != null && p.Sig.StartsWith("small:") ? "too small for Outlier's names" : "no data from FM yet")})");
+                        continue;
+                    }
+                    pending = true;
+                }
+                // the check, from what is on screen (not from how it was hidden): an analytics graph laid out and visible
+                // before Outlier's first plot = FM's drawing showing (the flash); FM's kept on purpose (too small, given
+                // back) aside
+                if (p.Elig == 1 && p.Plot == null && !p.Counted && !p.GivenBack && !(p.Sig != null && p.Sig.StartsWith("small:", StringComparison.Ordinal)))
+                {
+                    var l0 = ch.layout;
+                    if (!float.IsNaN(l0.width) && l0.width > 0 && ch.resolvedStyle.visibility == Visibility.Visible && ch.resolvedStyle.display != DisplayStyle.None) _bFmFrames++;
                 }
                 // FM may rebuild the chart's children: the plot must still be inside it
                 if (!p.Dirty && now >= p.CheckAt)
                 {
                     p.CheckAt = now + 1f;
                     if (p.Plot == null && p.Sig == $"small:{ch.layout.width:0}x{ch.layout.height:0}") { }   // too small, unchanged: FM's stays
-                    else if (p.Plot == null || p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
+                    else if (p.Plot == null) { if (p.Early) { p.Dirty = true; p.CheckAt = now + 0.1f; } }   // no data yet: asked again soon
+                    else if (p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
                     else if (p.Spider != null && (Mathf.Abs(p.Plot.style.width.value.value - ch.layout.width) > 1f || Mathf.Abs(p.Plot.style.height.value.value - ch.layout.height) > 1f)) p.Dirty = true;   // resized
                     else
                     {
-                        if (ch.style.visibility.keyword != StyleKeyword.Undefined || ch.style.visibility.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
-                        if (p.Spider != null) HideFm(p);
+                        HideChart(p);
+                        HideFm(p);
                     }
                 }
                 if (!p.Dirty || work >= 1) continue;   // 0.7.62: one chart a frame (was 2)
@@ -127,23 +320,36 @@ internal static class Projection
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
                 if (!Eligible(ch, out var tile) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
-                    if (p.Plot != null || p.Hidden.Count > 0) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
-                    (dead ??= new()).Add(kv.Key);
-                    Rejected.Add(kv.Key);
-                    if (Rejected.Count > 2000) Rejected.Clear();
+                    if (Touched(p)) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
+                    Reject(kv.Key, ref dead);
                     continue;
                 }
                 work++;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
+                if (p.Plot != null && !p.Faded)
+                {
+                    // the first plot: faded in (FM's chart was never shown); later rebuilds swap in place
+                    p.Faded = true;
+                    Fade.In(p.Plot, FadeIn);
+                    Count(p, now);
+                }
             }
             catch (Exception e)
             {
                 (dead ??= new()).Add(kv.Key);
                 if (_errNotes++ < 12) Out.Line("projection: " + e.Message);
-                try { Drop(p); } catch { }   // never leave FM's labels hidden under a half-built plot
+                try { if (Touched(p)) Drop(p); } catch { }   // never leave FM's labels hidden under a half-built plot
             }
         }
         if (dead != null) foreach (var k in dead) Charts.Remove(k);
+        Summary(now, pending);
+    }
+
+    private static void Reject(IntPtr key, ref List<IntPtr> dead)
+    {
+        (dead ??= new()).Add(key);
+        Rejected.Add(key);
+        if (Rejected.Count > 2000) Rejected.Clear();
     }
 
     private static void BuildPizza(P p, VisualElement tile)
@@ -171,7 +377,10 @@ internal static class Projection
         }
         if (stats == null || stats.Count < 3 || !ok)
         {
-            // no data, or too small for an Outlier pizza with its names: FM's chart (with Outlier's wedges) stays
+            // 0.7.63: no data (yet, or gone while FM changes it): FM's drawing stays hidden until FM gives some (the
+            // hold limit gives FM's back if none comes)
+            if (stats == null || stats.Count < 3) { Hold(p); return; }
+            // too small for an Outlier pizza with its names: FM's chart (with Outlier's wedges) stays
             Drop(p);
             if (stats != null && stats.Count >= 3)
             {
@@ -193,12 +402,21 @@ internal static class Projection
         // the subject of the tip's first row: a player's tile names the player, a team tile ours
         p.Keep = new List<object>();   // the old canvas (and its draw delegate) goes with the old list
         KeyFindings.PizzaWithLabels(canvas, stats, c, R, 0f, 0f, PizzaFont, 0f, p.Keep, inner, tile ?? ch.hierarchy.parent?.hierarchy.parent, wrap);
-        ch.style.visibility = Visibility.Hidden;
+        HideChart(p);
         p.Plot = canvas;
         int hidden = HideFm(p);
         _built++;
         if (_pizzaNotes++ < 4) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
         if (_valueNotes++ < 2) LogValues(ch, stats);
+    }
+
+    // FM's chart out of sight (its own drawing; children without a visibility of their own follow), FM's own value kept.
+    private static void HideChart(P p)
+    {
+        var ch = p.Chart;
+        var v = ch.style.visibility;
+        if (!p.VisSaved) { p.VisKw = v.keyword; p.VisVal = v.value; p.VisSaved = true; }
+        if (v.keyword != StyleKeyword.Undefined || v.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
     }
 
     // FM's own labels (and the rest of FM's chart children) set their own visibility, so the chart's visibility
@@ -212,7 +430,8 @@ internal static class Projection
             for (int i = 0; i < ch.hierarchy.childCount; i++)
             {
                 var e = ch.hierarchy[i];
-                if (e == null || e.name == Name) continue;
+                // never one of Outlier's own (our plot, PerfTable's table on the profile pizza: it keeps its own display)
+                if (e == null || (e.name != null && e.name.StartsWith("olr-", StringComparison.Ordinal))) continue;
                 var d = e.style.display;
                 if (d.keyword == StyleKeyword.Undefined && d.value == DisplayStyle.None) continue;
                 e.style.display = DisplayStyle.None;
@@ -224,13 +443,33 @@ internal static class Projection
         return n;
     }
 
+    // No data to draw (yet, or gone while FM changes it): Outlier's plot (if any) goes, FM's drawing stays hidden, and
+    // the hold (HoldMax) starts again; FM's comes back only if no data comes within it.
+    private static void Hold(P p)
+    {
+        if (p.Early && p.Plot == null) return;   // already held
+        if (p.Plot != null) { try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
+        try { HideChart(p); } catch { }
+        HideFm(p);
+        p.Early = true; p.EarlyAt = Time.realtimeSinceStartup;
+    }
+
     // Outlier stops drawing a chart: FM's labels and drawing come back.
     private static void Drop(P p)
     {
+        p.Early = false;
         if (p.Plot != null) { try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
         foreach (var e in p.Hidden) { try { e.style.display = StyleKeyword.Null; } catch { } }
         p.Hidden.Clear();
-        try { p.Chart.style.visibility = StyleKeyword.Null; } catch { }
+        try
+        {
+            p.Chart.style.visibility = p.VisSaved && p.VisKw == StyleKeyword.Undefined ? new StyleEnum<Visibility>(p.VisVal)
+                : new StyleEnum<Visibility>(p.VisSaved ? p.VisKw : StyleKeyword.Null);
+        }
+        catch { }
+        p.VisSaved = false;
+        // FM's own draw was skipped while Outlier held the chart: drawn again now
+        try { p.Chart.MarkDirtyRepaint(); } catch { }
     }
 
     // Once per chart (first 3): the value each slice's tip shows (FM's record, SubjectStatValue) next to the number
@@ -297,13 +536,14 @@ internal static class Projection
         p.CheckAt = Time.realtimeSinceStartup + 1f;
         var ch = p.Scatter;
         var sc = new KeyFindings.Scatter();
-        AxisNames(ch, tile, sc);
         if (!KeyFindings.ReadInto(ch, sc, out int own))
         {
-            // no data yet: FM's own chart stays until it has some
-            if (p.Plot != null) Drop(p);
+            // no data (yet, or gone while FM changes it): FM's drawing stays hidden until FM gives some (the hold limit
+            // gives FM's back if none comes)
+            Hold(p);
             return;
         }
+        AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name
         // 0.7.62: FM sets the same data again on a relayout; unchanged data and size = nothing to redo
         var lr = ch.layout;
         double ph = 0;
@@ -311,7 +551,7 @@ internal static class Projection
         string sig = $"{lr.width:0}x{lr.height:0}|{sc.YLabel}|{sc.XLabel}|{sc.Points.Count}|{ph:R}|{own}";
         if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
         {
-            if (ch.style.visibility.keyword != StyleKeyword.Undefined || ch.style.visibility.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
+            HideChart(p);
             return;
         }
         p.Sig = sig;
@@ -328,7 +568,7 @@ internal static class Projection
         plot.pickingMode = PickingMode.Ignore;   // clicks still reach FM's tile (it opens the tile view)
         ch.hierarchy.Add(plot);
         KeyFindings.ScatterPlot(plot, sc, tile ?? ch.hierarchy.parent?.hierarchy.parent);
-        ch.style.visibility = Visibility.Hidden;
+        HideChart(p);
         p.Plot = plot;
         _built++;
         if (_scatterNotes++ < 4) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");

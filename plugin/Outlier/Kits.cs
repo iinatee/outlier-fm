@@ -32,13 +32,8 @@ internal static class Kits
         if (!first && now - at < 4f) return;
         if (Seen.Count > 200) Seen.Clear();
         Seen[tile.Pointer] = now;
-        if (first && _tileNotes++ < 6)
-        {
-            var names = new List<string>();
-            foreach (var e in Walk(tile, 0)) if (Fm.Cls(e).Contains("BindingRemapper") && names.Count < 8) names.Add("#" + e.name + (e.ClassListContains("olr-mr-row") ? " (olr-mr-row)" : ""));
-            Note($"match report tile #{tile.name} {Fm.Cls(tile)} found ({tile.worldBound.width:0}x{tile.worldBound.height:0}); remappers under it: {(names.Count == 0 ? "none" : string.Join(", ", names))}");
-            if (tile.name == "MatchReport") Outlier.Dump.Now("d08-matchreport", tile);
-        }
+        // 0.7.63: no remapper listing (a type-name lookup on every element of the tile: B60's 19.5 ms census frame)
+        if (first && _tileNotes++ < 6) Note($"match report tile #{tile.name} found ({tile.worldBound.width:0}x{tile.worldBound.height:0})");
         var homes = new List<VisualElement>(); var aways = new List<VisualElement>();
         int setters = 0;
         foreach (var e in Walk(tile, 0))

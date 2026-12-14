@@ -14,7 +14,7 @@ namespace Outlier;
 // recycled rows follow scrolling. Logged as "compcolour:".
 internal static class CompColour
 {
-    private sealed class T { public StreamedTable Table; public IntPtr Src; public int Count; public uint Ver; }
+    private sealed class T { public StreamedTable Table; public IntPtr Src; public int Count; public uint Ver, HierVer; public float CollectAt; public bool Stale; public List<(VisualElement Text, VisualElement Host)> Cells; }
     private static bool _force;
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<string, Color> Colours = new();
@@ -81,7 +81,7 @@ internal static class CompColour
                 Read(t);
                 // 0.7.59 (B54 compcolour 8.9 ms): repaint only when something on the panel changed (scroll, rows, text)
                 uint v = Ui.Ver(t.Table);
-                if (_force || v == 0 || v != t.Ver) { Paint(t.Table); t.Ver = Ui.Ver(t.Table); }
+                if (_force || v == 0 || v != t.Ver || t.Stale) { Paint(t, now); t.Ver = Ui.Ver(t.Table); }
             }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Note("dropped a table: " + e.Message); }
         }
@@ -160,23 +160,25 @@ internal static class CompColour
     private static readonly Dictionary<string, string> Plains = new();
     private static readonly string[] CtxNames = { "competition", "comp", "Competition", "value", "fixture" };
 
-    private static void Paint(VisualElement table)
+    // 0.7.63 (B60: "compcolour 4.3 ms" every 0.4 s): the table's competition cells are found by a walk only when its
+    // elements change (hierarchy version, at most once a second), and each pass reads just those cells' texts (rows
+    // FM recycles on a scroll keep their elements and change their text), instead of walking every element.
+    private static void Paint(T t, float now)
     {
-        var st = new Stack<(VisualElement, int)>();
-        st.Push((table, 0));
-        int seen = 0;
-        while (st.Count > 0 && seen++ < 5000)
+        uint hv = Ui.HierVer(t.Table);
+        bool moved = hv == 0 || hv != t.HierVer;
+        if (t.Cells == null || (moved && now >= t.CollectAt))
         {
-            var (e, d) = st.Pop();
-            if (d > 26) continue;
-            if (e.name == "primary-text")
+            t.Cells = Collect(t.Table);
+            t.HierVer = hv; t.CollectAt = now + 1f; t.Stale = false;
+        }
+        else if (moved) t.Stale = true; // rows changed inside the second: paint again next pass, after the walk
+        foreach (var (e, host) in t.Cells)
+        {
+            if (e.panel == null || host.panel == null) continue;
+            var te = e.TryCast<TextElement>();
+            if (te == null) continue;
             {
-                var host = e.hierarchy.parent;
-                if (host == null) continue;
-                if (!IsComp.TryGetValue(host.Pointer, out var comp)) { comp = Has(host, "CompButton", 0); IsComp[host.Pointer] = comp; if (IsComp.Count > 3000) IsComp.Clear(); }
-                if (!comp) continue;
-                var te = e.TryCast<TextElement>();
-                if (te == null) continue;
                 string raw = te.text ?? "";
                 bool same = Last.TryGetValue(e.Pointer, out var was) && was == raw;
                 if (same && Barred.ContainsKey(host.Pointer)) continue;
@@ -193,11 +195,33 @@ internal static class CompColour
                     if (Barred.Remove(host.Pointer)) { host.style.borderLeftWidth = StyleKeyword.Null; host.style.borderLeftColor = StyleKeyword.Null; host.style.paddingLeft = StyleKeyword.Null; }
                     if (txt.Length > 0 && CellAsked.Add(txt)) AskCell(te, txt);
                 }
+            }
+        }
+        if (Barred.Count > 2000) Barred.Clear();
+    }
+
+    // The table's competition cells: each "primary-text" whose parent holds a CompButton.
+    private static List<(VisualElement, VisualElement)> Collect(VisualElement table)
+    {
+        var list = new List<(VisualElement, VisualElement)>();
+        var st = new Stack<(VisualElement, int)>();
+        st.Push((table, 0));
+        int seen = 0;
+        while (st.Count > 0 && seen++ < 5000)
+        {
+            var (e, d) = st.Pop();
+            if (d > 26) continue;
+            if (e.name == "primary-text")
+            {
+                var host = e.hierarchy.parent;
+                if (host == null) continue;
+                if (!IsComp.TryGetValue(host.Pointer, out var comp)) { comp = Has(host, "CompButton", 0); IsComp[host.Pointer] = comp; if (IsComp.Count > 3000) IsComp.Clear(); }
+                if (comp) list.Add((e, host));
                 continue;
             }
             for (int i = 0; i < e.hierarchy.childCount; i++) st.Push((e.hierarchy[i], d + 1));
         }
-        if (Barred.Count > 2000) Barred.Clear();
+        return list;
     }
 
     private static bool Has(VisualElement e, string name, int d)

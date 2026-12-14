@@ -33,7 +33,7 @@ internal static class Census
             var r = e.panel?.visualTree;
             if (r == null) return;
             foreach (var x in Roots) if (x.Pointer == r.Pointer) return;
-            if (Roots.Count < 4) Roots.Add(r);
+            if (Roots.Count < 4) { Roots.Add(r); Expand.WatchClicks(r); }
         }
         catch { }
     }

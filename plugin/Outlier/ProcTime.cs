@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SI.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -11,6 +12,17 @@ namespace Outlier;
 // non-empty text other than its title). Also the card's own first layout, its close, and whether the same card
 // instance comes back on the next Continue (FM keeps it alive) or is built fresh. Polls every 50 ms only while a
 // card is open; finding it costs a check of FM's opened panels (Fade hook) plus a shallow look every 0.5 s.
+//
+// A1214-L22 attempt 2 (Nathan 23:03 "Smoothen continue transitioning properly too"; spec agreed with Look 23:05):
+// a. in: the card fades 0 -> 1 over 0.18 s, eased out, paced by the clock (a stalled frame jumps the fade forward,
+//    so it can never hang faint); shown at once on a frame over 50 ms;
+// b. tiles: a tile's content that arrives before the card's fade is halfway (90 ms) waits until then, then fades
+//    0.2 -> 1 over 0.15 s; content there at first sight fades with the card;
+// c. out: when FM hides the card through its panel animator (PanelAnimator.Play Hide, hooked in MatchLoadFade), the
+//    hide is animated over 0.15 s, opacity only (FM's scale or slide removed), each step at most 33 ms so a stall
+//    can't turn it into a cut, and never longer than 0.5 s by the clock; when FM hides it any other way, the
+//    procfade line says so;
+// d. one "procfade:" line per Continue: in start/end ms, tiles faded, the out path, the longest frame meanwhile.
 internal static class ProcTime
 {
     private static readonly string[] Tiles = { "Incoming Messages", "News Item Main", "Calendar", "OlrTopFixtures", "OlrFixtures", "OlrLeagueTable", "OlrOpposition", "OlrInjuries" };
@@ -69,22 +81,32 @@ internal static class ProcTime
         if (_root != null && _root.Pointer == c.Pointer && _root.panel != null) return;
         bool reused = SeenRoots.Contains(c.Pointer);
         SeenRoots.Add(c.Pointer);
+        if (_out != null && _outRoot != null && (_outRoot.Pointer == c.Pointer || Near(_outRoot, 0) && Find(_outRoot, 0)?.Pointer == c.Pointer))
+        { _outPath += "; the card came back before the fade ended"; EndOut(); }
+        ClearLeft();
         RevealAll();
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0;
         for (int i = 0; i < 8; i++) { Exists[i] = Laid[i] = Filled[i] = -1; El[i] = null; }
-        // A1214-L22 (Nathan 19:56 "The continue pop up needs to be smoother, still"): the card eases in over 0.12 s
-        // from the moment it is seen (never waiting for data); not on a slow frame.
+        // A1214-L22 attempt 2 (a): the card fades in from 0 over 0.18 s from the moment it is seen (never waiting for
+        // data), paced by the clock (Fade), so a stall jumps it forward instead of holding it faint; not on a slow frame.
         bool slow = Time.unscaledDeltaTime > 0.05f;
-        // starts at 0.5, not 0: FM can stall frames right after showing the card (L16), and a stalled frame must
-        // never hold the card faint
-        bool eased = !slow && Fade.In(c, 0.12f, 0.5f);
-        if (_smoothNotes++ < 4) Out.Line($"proc: card #{_cards} {(eased ? "eases in over 0.12 s" : slow ? "shown at once (slow frame " + (Time.unscaledDeltaTime * 1000).ToString("0") + " ms)" : "shown at once (opacity already set by something else)")}");
+        bool eased = !slow && Fade.In(c, InDur, 0f);
+        _inAt = eased ? now : -1f; _inEndAt = -1f; _faded = 0; _firstFade = -1f; _maxFrame = 0f; _outPath = ""; _procLogged = false;
+        _inWhy = eased ? "" : slow ? $"shown at once (slow frame {Time.unscaledDeltaTime * 1000:0} ms)" : "shown at once (opacity already set by something else)";
+        if (_smoothNotes++ < 4) Out.Line($"proc: card #{_cards} {(eased ? $"fades in from 0 over {InDur:0.00} s" : _inWhy)}");
         var l = c.layout;
         Line($"card #{_cards} '{c.name}' {Fm.Cls(c)} seen via {via}; {(reused ? "SAME instance as an earlier Continue (FM keeps it alive)" : "NEW instance (built for this Continue)")}; layout {l.width:0}x{l.height:0}, opacity {c.resolvedStyle.opacity:0.00}, display {c.resolvedStyle.display}, frame {Time.frameCount}");
     }
 
     public static void Tick(float now)
     {
+        if (_out != null) TickOut(now);   // every frame while FM's hide runs
+        if (_root != null)
+        {
+            float f = Time.unscaledDeltaTime;
+            if (f > _maxFrame) _maxFrame = f;
+            if (_inAt >= 0 && _inEndAt < 0 && now - _inAt >= InDur) _inEndAt = now;
+        }
         if (_root == null)
         {
             if (now < _scanAt) return;
@@ -108,6 +130,7 @@ internal static class ProcTime
         {
             Summary(now, _root.panel == null ? "detached" : "hidden (display none)");
             RevealAll();
+            ProcLine(now);
             _root = null;
             return;
         }
@@ -122,7 +145,8 @@ internal static class ProcTime
             var e = El[i];
             if (Exists[i] < 0) { Exists[i] = now; if (!HasContent(e)) HideContent(i, e, now); }
             if (Laid[i] < 0 && e.layout.width > 1 && e.layout.height > 1) Laid[i] = now;
-            if (Laid[i] >= 0 && HasContent(e)) { Filled[i] = now; RevealContent(i, true); }
+            // (b) content that arrives before the card's fade is halfway waits until then (no tile ahead of the card)
+            if (Laid[i] >= 0 && HasContent(e) && (Hidden[i] == null || _inAt < 0 || now - _inAt >= InDur * 0.5f)) { Filled[i] = now; RevealContent(i, true); }
         }
         // never leave a tile's content hidden: 1.2 s at most
         for (int i = 0; i < 8; i++) if (Hidden[i] != null && now - HiddenAt[i] > 1.2f) { if (_smoothNotes++ < 8) Out.Line($"proc: {Tiles[i]} content shown after the 1.2 s limit (no content seen)"); RevealContent(i, false); }
@@ -178,6 +202,7 @@ internal static class ProcTime
             }
             catch { }
         }
+        if (faded > 0) { _faded++; if (_firstFade < 0 && _root != null) _firstFade = Time.realtimeSinceStartup - _t0; }
         if (_smoothNotes++ < 8) Out.Line($"proc: {Tiles[i]} content {(faded > 0 ? "fades in over 0.15 s" : "shown at once")} ({parts.Count} part(s))");
     }
 
@@ -213,4 +238,214 @@ internal static class ProcTime
     }
 
     private static string Fmt(int v) => v < 0 ? "never" : v.ToString();
+
+    // ---- A1214-L22 attempt 2: timing of the card's fades, and its fade-out through FM's panel animator ----
+    private const float InDur = 0.18f, OutWall = 0.5f;
+    private const int OutMs = 150;
+    private const long OutStepMs = 33;
+    private static float _inAt = -1f, _inEndAt = -1f, _firstFade = -1f, _maxFrame;
+    private static int _faded, _procNotes, _procCount, _outNotes;
+    private static string _outPath = "", _inWhy = "";
+    private static bool _procLogged;
+
+    // FM's hide of the card, while it runs
+    private static PanelAnimator _out;
+    private static VisualElement _outRoot;
+    private static float _outAt;
+    private static int _outWas = -1, _outSteps, _outClamped;
+    private static long _outMaxDelta;
+    private static bool _outOwn, _outReenter, _outDone;
+    private static PanelAnimator _durFixed;   // FM's animator whose length Outlier changed (put back at its next show)
+
+    // An animator's root is the card's when it is the card or holds it within 2 levels (never a whole screen that
+    // happens to hold FM's ProcessingCard layer deeper down: its hide must stay FM's).
+    private static bool IsCardRoot(VisualElement root) => root != null && (IsCard(root) || Near(root, 0));
+
+    private static bool Near(VisualElement e, int d)
+    {
+        if (e == null || d > 2) return false;
+        if (d > 0 && IsCard(e)) return true;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (Near(e.hierarchy[i], d + 1)) return true;
+        return false;
+    }
+
+    // From MatchLoadFade's PanelAnimator.Play prefix, for every panel that is not the match loading box.
+    internal static bool PlayPrefix(PanelAnimator a, PanelAnimationDirection direction, bool animate)
+    {
+        if (_outReenter) return true;
+        try
+        {
+            var root = a.m_root;
+            if (!IsCardRoot(root)) return true;
+            if (_outNotes++ < 6) Out.Line($"procfade: FM plays {direction} on the Continue card #{root.name} [{Fm.Cls(root)}] (animate {animate}, {a.m_durationMs} ms)");
+            if (direction == PanelAnimationDirection.Show)
+            {
+                // FM's own length back for its show (Outlier's fade-in does the show), and any fade-out of ours ended
+                if (_durFixed != null && _durFixed.Pointer == a.Pointer && _outWas >= 0) { a.m_durationMs = _outWas; _durFixed = null; }
+                if (_out != null && _out.Pointer == a.Pointer) { _outPath += "; FM showed the card again before the fade ended"; EndOut(); }
+                ClearLeft();
+                return true;
+            }
+            if (root.panel == null || root.resolvedStyle.display == DisplayStyle.None || root.resolvedStyle.opacity < 0.05f) return true;   // no card on screen to fade
+            // (c) the hide: animated over at least 150 ms, opacity only
+            if (_durFixed == null || _durFixed.Pointer != a.Pointer) _outWas = a.m_durationMs;
+            if (a.m_durationMs < OutMs) { a.m_durationMs = OutMs; _durFixed = a; }
+            if (!animate)
+            {
+                _outReenter = true;
+                try { a.Play(direction, true); }
+                finally { _outReenter = false; }
+                StartOut(a, "FM's instant hide replayed as a fade");
+                return false;
+            }
+        }
+        catch (Exception e) { _outReenter = false; if (_outNotes++ < 6) Out.Line("procfade: " + e.Message); }
+        return true;
+    }
+
+    internal static void PlayPostfix(PanelAnimator a, PanelAnimationDirection direction)
+    {
+        if (_outReenter || direction != PanelAnimationDirection.Hide) return;
+        try
+        {
+            if (_out != null && _out.Pointer == a.Pointer) return;   // handled (replayed hide)
+            if (!IsCardRoot(a.m_root)) return;
+            StartOut(a, "FM's hide faded");
+        }
+        catch { }
+    }
+
+    private static void StartOut(PanelAnimator a, string how)
+    {
+        _out = a; _outRoot = a.m_root; _outAt = Time.realtimeSinceStartup; _outDone = false;
+        _outSteps = _outClamped = 0; _outMaxDelta = 0;
+        int targets = 0, fading = 0;
+        string ops = "";
+        try
+        {
+            var ts = a.m_targets;
+            if (ts != null)
+                for (int i = 0; i < ts.Count; i++)
+                {
+                    var t = ts[i];
+                    if (t == null) continue;
+                    targets++;
+                    bool op = false;
+                    float fo = 1f, to = 1f;
+                    try { op = t.Track != null && t.Track.Opacity.HasValue; } catch { }
+                    try { fo = t.FromOpacity; to = t.ToOpacity; } catch { }
+                    if (op && Math.Abs(fo - to) > 0.01f) fading++;
+                    if (targets <= 3) ops += $"{(ops.Length > 0 ? ", " : "")}#{t.Element?.name} opacity {fo:0.##}-{to:0.##}{(op ? "" : " (no opacity track)")}";
+                    try { t.ToScale = t.FromScale; t.ToTranslate = t.FromTranslate; } catch { }   // opacity only
+                }
+        }
+        catch { }
+        _outOwn = fading == 0;   // nothing of FM's fades: the card's own opacity follows FM's progress
+        // a fade-in of ours still running (a near-instant Continue) stops where it is and the fade-out starts from
+        // there (no jump back to full); whatever opacity of ours is left on the card is cleared once it is off the
+        // screen, or at its next show
+        _outFrom = 1f;
+        try
+        {
+            var s = _outRoot.style.opacity;
+            if (s.keyword == StyleKeyword.Undefined) _outFrom = Math.Clamp(s.value, 0f, 1f);
+            Fade.Cancel(_outRoot);
+            if (_outOwn || s.keyword == StyleKeyword.Undefined) _leftEl = _outRoot;
+        }
+        catch { }
+        _outPath = $"{how} over {a.m_durationMs} ms (FM's {_outWas} ms; {targets} targets, {fading} fading{(ops.Length > 0 ? ": " + ops : "")}{(_outOwn ? "; the card's own opacity follows" : "")}{(_outFrom < 0.999f ? $"; from {_outFrom:0.00}, its fade-in not done" : "")})";
+    }
+
+    // FM's animator steps by the time since its last tick: a step of the card's hide counts 33 ms at most (a stalled
+    // frame still shows one step), until 0.5 s by the clock, after which FM's own steps finish it.
+    internal static bool OwnsAnim(PanelAnimator a) => _out != null && a.Pointer == _out.Pointer;
+
+    internal static bool AdvancePrefix(PanelAnimator a, long deltaMs)
+    {
+        if (_outReenter) return true;
+        try
+        {
+            _outSteps++;
+            if (deltaMs > _outMaxDelta) _outMaxDelta = deltaMs;
+            if (deltaMs <= OutStepMs || Time.realtimeSinceStartup - _outAt > OutWall) return true;
+            _outClamped++;
+            _outReenter = true;
+            try { a.Advance(OutStepMs); }
+            finally { _outReenter = false; }
+            return false;
+        }
+        catch { _outReenter = false; return true; }
+    }
+
+    private static void TickOut(float now)
+    {
+        try
+        {
+            var a = _out;
+            int dur = a.m_durationMs;
+            float t = dur > 0 ? Math.Clamp(a.m_elapsedMs / (float)dur, 0f, 1f) : 1f;
+            if (_outOwn && _outRoot != null && _outRoot.panel != null && a.IsActive && a.m_direction == PanelAnimationDirection.Hide) _outRoot.style.opacity = _outFrom * (1f - t * t * (3f - 2f * t));
+            float f = Time.unscaledDeltaTime;
+            if (f > _maxFrame) _maxFrame = f;
+            if (a.IsActive && now - _outAt < 2f) return;
+            // done (or FM stopped it): the card's own opacity cleared once it is off the screen
+            if (!_outDone)
+            {
+                _outDone = true;
+                _outPath += $"; done after {(now - _outAt) * 1000:0} ms, {_outSteps} steps, {_outClamped} slow frames held to {OutStepMs} ms (slowest {_outMaxDelta} ms)";
+            }
+            EndOut();
+        }
+        catch { _out = null; _outRoot = null; }
+    }
+
+    // The fade-out ends: an opacity of ours left on the card is cleared once the card is off the screen; while the
+    // card is still drawn it stays (no flash back) and is cleared at the card's next show (FM's Play Show, or the
+    // card seen again), whichever element holds it.
+    private static VisualElement _leftEl;
+    private static float _outFrom = 1f;
+
+    private static void EndOut()
+    {
+        try
+        {
+            if (_leftEl != null && _outRoot != null && _leftEl.Pointer == _outRoot.Pointer
+                && (_leftEl.panel == null || _leftEl.resolvedStyle.display == DisplayStyle.None))
+            {
+                _leftEl.style.opacity = new StyleFloat(StyleKeyword.Null);
+                _leftEl = null;
+            }
+        }
+        catch { _leftEl = null; }
+        _out = null; _outRoot = null;
+    }
+
+    private static void ClearLeft()
+    {
+        if (_leftEl == null || _out != null) return;   // a fade-out still running ends first (EndOut)
+        try { _leftEl.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
+        _leftEl = null;
+    }
+
+    // (d) one line per Continue (12 a session, then every 25th as a count)
+    private static void ProcLine(float now)
+    {
+        if (_procLogged) return;
+        _procLogged = true;
+        if (!Array.Exists(Laid, x => x >= 0))
+        {
+            // B59/B60's "card #2, seen via scan": a ProcessingCard FM keeps hidden or covered (its tiles never lay out)
+            if (_procNotes < 12) { _procNotes++; Out.Line($"procfade: card #{_cards}: its tiles never laid out (a card FM kept hidden or covered), not a Continue"); }
+            return;
+        }
+        _procCount++;
+        int ms(float t) => t < 0 ? -1 : (int)(t * 1000);
+        string inPart = _inAt >= 0 ? $"in {ms(_inAt - _t0)}-{(_inEndAt >= 0 ? ms(_inEndAt - _t0).ToString() : "?")} ms (0 -> 1 over {InDur * 1000:0} ms, by the clock)" : $"in: {_inWhy}";
+        string tiles = _faded > 0 ? $"{_faded} tile contents faded in (first at {ms(_firstFade)} ms, none before {InDur * 500:0} ms)" : "no tile content faded (all there at first sight, or shown at once)";
+        string outPart = _outPath.Length > 0 ? "out: " + _outPath
+            : "out: none (FM hid the card without its panel animator: display none at once); next lever: fade the next screen in over the card's last frame";
+        string line = $"procfade: card #{_cards}: {inPart}; {tiles}; {outPart}; longest frame meanwhile {_maxFrame * 1000:0} ms";
+        if (_procNotes < 12) { _procNotes++; Out.Line(line); }
+        else if (_procCount % 25 == 0 && _procNotes < 16) { _procNotes++; Out.Line($"procfade: {_procCount} Continues so far; the last: " + line.Substring(10)); }
+    }
 }

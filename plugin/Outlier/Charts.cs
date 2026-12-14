@@ -111,6 +111,8 @@ internal static class Charts
         bool fmDraws = true;
         try
         {
+            // 0.7.63: a Data Hub analytics pizza Outlier draws (or is about to): nothing of FM's, nothing of ours here
+            if (!Projection.SpiderMayDraw(__instance)) { Perf.Chart(t0); return false; }
             KeyFindings.Notice(__instance);
             var c = Build(__instance);
             if (c != null && !c.Muted) { Mute(__instance); c.Muted = true; }
@@ -127,6 +129,7 @@ internal static class Charts
         try
         {
             if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
+            if (Projection.Owns(__instance)) return;   // 0.7.63: hidden, Outlier's own plot draws it
             if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
@@ -325,7 +328,6 @@ internal static class Charts
     private static readonly Dictionary<IntPtr, Fit> Fits = new();
     private static readonly HashSet<string> FitWarned = new();
     private static int _fitNotes;
-    private static bool _fitDumped;
 
     private static void FitLabels(FMSpiderChart ch)
     {
@@ -431,16 +433,10 @@ internal static class Charts
         }
         if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 4)
             Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shrunk} font-scaled");
-        if (!_fitDumped && stacked > 0 && ch.resolvedStyle.visibility == Visibility.Visible && ch.resolvedStyle.opacity > 0.5f)
-        {
-            _fitDumped = true;
-            Outlier.Dump.Now("spider-fit", ch);
-        }
     }
 
     // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.
     private static readonly HashSet<IntPtr> Unclipped = new();
-    private static bool _labelDumped;
     private static void Unclip(VisualElement e, int depth)
     {
         if (e == null || depth > 4) return;
@@ -468,7 +464,6 @@ internal static class Charts
                 e.style.whiteSpace = WhiteSpace.NoWrap;
                 e.style.flexShrink = 0;
                 e.style.maxWidth = new StyleLength(StyleKeyword.None);
-                if (!_labelDumped && e.name == "Label") { _labelDumped = true; var root = e; for (int up = 0; up < 3 && root.hierarchy.parent != null; up++) root = root.hierarchy.parent; Outlier.Dump.Now("spider-label", root); }
             }
         }
         for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);

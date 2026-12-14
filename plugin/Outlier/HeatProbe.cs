@@ -94,6 +94,5 @@ internal static class HeatProbe
         });
         Try("size", () => $"{__instance.layout.width:0}x{__instance.layout.height:0}");
         Out.Line(sb.ToString());
-        if (_n == 1) { try { Outlier.Dump.Now("heatmap", __instance.hierarchy.parent?.hierarchy.parent ?? __instance); } catch { } }
     }
 }

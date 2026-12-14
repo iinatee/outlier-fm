@@ -116,6 +116,7 @@ internal static class Probe
         double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
         _frameMs += ms;
         if (ms >= 0.3) FrameParts.Add((what, ms));
+        Perf.Part(what, ms);   // 0.7.63: the minute's perf.tsv line (Outlier's time per part)
     }
 
     public static void Safe(string what, Action a)
