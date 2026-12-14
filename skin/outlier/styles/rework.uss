@@ -699,5 +699,6 @@
 .olr-cp-kit.olr-cp-kit.olr-cp-kit { margin-right: 12px; padding: 8px; }
 .olr-cp-box.olr-cp-box.olr-cp-box { margin-bottom: 12px; }
 .olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
-#ClubInfoBlock.olr-cp-info.olr-cp-info { width: 350px; min-width: 350px; }
+#ClubInfoBlock.olr-cp-info.olr-cp-info { width: 380px; min-width: 380px; }
+#SeasonTicketPriceFrameText.olr-cp-label.olr-cp-label { white-space: nowrap; text-overflow: ellipsis; }
 .olr-fxbg-off.olr-fxbg-off.olr-fxbg-off { visibility: hidden; opacity: 0; }

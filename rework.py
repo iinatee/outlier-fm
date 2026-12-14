@@ -1000,6 +1000,15 @@ def club_profile_boxes(ctx):
         keep = [p for p in props if p.get('m_Id') != 131105]   # 131105 = width (fmui.PROPERTY_NAMES)
         if len(keep) == len(props) - 1: st['m_Rules'][d['m_RuleIndex']]['m_Properties'] = keep; rows += 1
     if rows < 10: print('SKIP: Club Profile fact rows with inline width', rows); return None
+    # Reviewer (B7, S03): the label TEXT itself is inline width 127px + white-space normal, so it never grew
+    lab = _one(t, 'SeasonTicketPriceFrameText', 'Club Profile')
+    if not lab: return None
+    ri = t.refs[lab]['data'].get('m_RuleIndex', -1)
+    props = st['m_Rules'][ri]['m_Properties'] if ri >= 0 else []
+    keep = [p for p in props if p.get('m_Id') not in (131105, 65552)]      # width, white-space
+    if len(keep) != len(props) - 2: print('SKIP: season ticket label inline width/white-space not found'); return None
+    st['m_Rules'][ri]['m_Properties'] = keep
+    n += _tag(t, lab, 'olr-cp-label')
     sh.save_typetree(st); n += rows
     for k in ('HorizontalDivider1', 'HorizontalDivider2'): n += _tag(t, ids[k], 'olr-hide')
     for r in t.named("layout-divider-solid-vertical-0") + t.named("layout-divider-solid-vertical-1") + \

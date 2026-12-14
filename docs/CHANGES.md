@@ -129,6 +129,8 @@ screens didn't.
   100% so the rows (grow, max 64 px) spread down the list box.
 - A1214-S03 attempt 2 (B6 dump): Club Profile's 13 fact rows carried INLINE width 280 px, so the wider column never
   reached the labels; the inline width is removed (rows stretch to the 350 px column).
+- A1214-S03 attempt 3 (Reviewer): the season-ticket label text's own inline width 127 px and white-space are removed
+  (one line, ellipsis only if ever needed); Club Profile left column 380 px.
 
 ## Plugin (`plugin/`, Data)
 
