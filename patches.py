@@ -268,7 +268,8 @@ def table_fixes(ctx):
         o, tt = views[v]
         for c in tt['m_tableView']['m_tableConfig']:
             if c['m_columnID'] == 'lastsaved':
-                c['m_columnMetadata']['m_widthOverride'] = 170.0; c['m_columnMetadata']['m_minWidthOverride'] = 170.0
+                # A1214-L12b (dump B19-l12-load): 170 left the name 258 of a 470 list; date text ~111 + padding fits 130
+                c['m_columnMetadata']['m_widthOverride'] = 130.0; c['m_columnMetadata']['m_minWidthOverride'] = 130.0
         o.save_typetree(tt); V.changed.append(v)
     return f'{len(set(V.changed))} views' if V.changed else None
 
@@ -368,13 +369,13 @@ def table_views_rebuilt(ctx):
     # ---- Player Search / Player Database results: the full-width alternates (club and nation names, position and role,
     #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
     sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
-    # A1214-S13 (dump B19-s13-club): club 166 cut "Boca Juniors de Cali F.C." (~190) while nation showed "COL" in 107 and
-    # Ability/Potential "Unknown" (66) in 100. Overview: club 210, nation 72, stars 84, personality 130.
-    build('SearchResultsTableOverview', [('inf-recruitment', 50, 47), ('portrait-name', 240, 220, 2.0)] + [('nation-small-player-search', 72, 64), ('club-player-search', 210, 190, 1.0),
+    # A1214-S13 (dump B19-s13-club): club text alone is 166 ("Boca Juniors de Cali F.C.") + icon/gaps ~28, while nation
+    # showed "COL" in 107 and Ability/Potential "Unknown" (66) in 100. B20: personality 130 cut "Fairly Determined": back to 150.
+    build('SearchResultsTableOverview', [('inf-recruitment', 50, 47), ('portrait-name', 250, 240, 2.0)] + [('nation-small-player-search', 72, 64), ('club-player-search', 220, 210, 1.0),
         ('scouted-best-position-and-role', 160, 140), ('age', 50, 45), ('current-ability-stars', 84, 80), ('potential-ability-stars', 84, 80),
-        ('personality', 130, 120), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
-        ('stats-overall-appearances', 55, 50), ('goals', 45, 40), ('stats-overall-assists', 45, 40), ('transfer-value', 150, 140),
-        ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110), ('recommendation-short-text', 180, 120),
+        ('personality', 150, 140), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
+        ('stats-overall-appearances', 55, 50), ('goals', 45, 40), ('stats-overall-assists', 45, 40), ('transfer-value', 130, 120),
+        ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110), ('recommendation-short-text', 160, 120),
         ('knowledge', 160, 140)])
     build('SearchResultsTableGeneralInfo', [('recommendation-grade-only', 50, 50)] + sh + [('age', 50, 45),
         ('scouted-best-position', 110, 100), ('club-player-search', 200, 120, 1.0), ('nation-small-player-search', 110, 100),

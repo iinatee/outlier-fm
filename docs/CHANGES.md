@@ -161,6 +161,11 @@ screens didn't.
 - A1214-S11 (dump B19-s11-tac): TacticsTile_4x4 formation halves gap 3.9 -> 2 (.olr-tac-form); caption needed 0.6 px.
 - A1214-S13 (dump B19-s13-club): Player Database Overview view: club 210/190, name 240/220, nation 72, stars 84, personality 130.
 - A1214-S14 (dump B19-s14-table): breakdown list max-height 200 = 10 whole rows (was 211.3, half row).
+- A1214-S13 attempt 2 (B20 FAIL: club no wider, personality cut): Overview club 220/210, name 250/240, personality back to 150/140 (transfer value 130, recommendation 160 to pay).
+- A1214-L12b (dump B19-l12-load): Load/Save views last-saved 170 -> 130 (date text ~111), so save names get ~40 px more.
+- A1214-S12 (dumps B20-s12-*): FixtureRow competition cell tagged olr-fx-comp, min-width 60 ('U...' for UCL); ClubStaffTileRow role text inline width 136 removed, 190 in USS (3-line 'Coaches (...)' row ran past the tile); training focus dropdown padding 4 + title 13 px.
+- A1214-S16 (dumps B20-s16-*): News Home and For You Top Fixtures strip 164 -> 228 px like Around The World; NewsItemCategoryFooter wraps, divider gaps 4 px ('Competiti...').
+- A1214-S15 (dump B20-s15-bio2): staff biography placeholder name (BiographyPortraitMedium/Small) 14 px, wraps in its box.
 
 ## Plugin (`plugin/`, Data)
 
