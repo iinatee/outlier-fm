@@ -1,9 +1,4 @@
-/* Screen reworks: Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup overview, Club Finances.
-   Patches in rework.py tag FM's elements with these classes. Olr rules repeat their class (x3) wherever they change a
-   property one of FM's classes on the same element also sets, because FM's rules win ties.
-
-   One boxed look throughout, the same as the Portal's boxed tables (screens.uss .olr-portal-box): 1px Outlier border,
-   4px corners, a darker wash, and padding so nothing touches the outline. */
+/* Screen reworks: Set Pieces, Around The World, Fixture Schedule, Competitions,... */
 
 .olr-hide.olr-hide.olr-hide {
     display: none;
@@ -11,8 +6,7 @@
 
 /* ---------------------------------------------------------------- Set Pieces */
 
-/* Both control strips (type / scenario / routine, then delivery / taker / aim) as one family of slate bars. Padding and
-   border width are inline in FM's layout, so only colour is set here; the purple gradient is replaced in the patch. */
+/* Both control strips (type / scenario / routine, then delivery / taker / aim)... */
 .olr-sp-strip.olr-sp-strip.olr-sp-strip {
     border-color: var(--olr-border);
 }
@@ -29,7 +23,7 @@
     letter-spacing: 0.4px;
 }
 
-/* The routine pitch: 500 layout px (about 760 on screen, FM draws at ~1.5x) instead of 381, boxed. */
+/* The routine pitch: 500 layout px (about 760 on screen, FM draws at ~1.5x) ins... */
 .olr-sp-pitch.olr-sp-pitch.olr-sp-pitch {
     width: 500px;
     min-width: 500px;
@@ -76,7 +70,7 @@
     border-color: var(--olr-line);
 }
 
-/* Each instruction category (Aerial Threats, Box Threats, Creators, Recovery Defenders) is its own box */
+/* Each instruction category (Aerial Threats, Box Threats, Creators, Recovery De... */
 .olr-sp-cat.olr-sp-cat.olr-sp-cat {
     margin: 12px 0 0 0;
     padding: 10px 12px 12px 12px;
@@ -93,7 +87,7 @@
     border-color: var(--olr-line);
 }
 
-/* ---------------------------------------------------------------- Around The World */
+/* ---------------------------------------------------------------- Around The W... */
 
 .olr-atw.olr-atw.olr-atw {
     padding: 14px;
@@ -113,8 +107,7 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row has ~2,240 of them (13 Dec 21:00).
-   Feature ~650, More Stories takes the rest (~450), transfers 342 (FM's 312px tile plus padding), hub 760. */
+/* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
 .olr-atw-stories.olr-atw-stories.olr-atw-stories {
     min-width: 360px;
     flex-shrink: 1;
@@ -147,8 +140,7 @@
 
 /* ---- Competitions (and the hub's headers) */
 
-/* FM fills the header with the competition's own colour at 35%. Outlier keeps that colour only as a 4px stripe along
-   the top of a raised slate header, so the page reads as one theme and each competition is still told apart. */
+/* FM fills the header with the competition's own colour at 35%. Outlier keeps t... */
 .olr-cmp-hdr.olr-cmp-hdr.olr-cmp-hdr {
     background-color: var(--olr-raised);
     border-top-left-radius: 4px;
@@ -186,7 +178,7 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* ---------------------------------------------------------------- Fixture Schedule */
+/* ---------------------------------------------------------------- Fixture Sche... */
 
 .olr-fx2-table.olr-fx2-table.olr-fx2-table {
     padding: 4px 6px;
@@ -287,7 +279,7 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* Each card leads with its figure: small label, the number large, then what it covers */
+/* Each card leads with its figure: small label, the number large, then what it... */
 .olr-fin-head.olr-fin-head.olr-fin-head {
     flex-direction: column;
     align-items: flex-start;
@@ -308,8 +300,7 @@
     -unity-font-style: bold;
 }
 
-/* Graphs fill the top cards; the income and expenditure graphs keep 115px so the breakdowns and pies below get the rest
-   (21:50: at 150px the pie legends ran past the card bottom) */
+/* Graphs fill the top cards; the income and expenditure graphs keep 115px so th... */
 .olr-fin .olr-fin-card .olr-fin-chart.olr-fin-chart.olr-fin-chart {
     width: 100%;
     height: auto;
@@ -338,8 +329,7 @@
     align-items: center;
 }
 
-/* Staff tabs: the comparison panel fills its tile so the plugin's league chart (#olr-staff-chart) has the room under
-   FM's heading, result and dropdown. */
+/* Staff tabs: the comparison panel fills its tile so the plugin's league chart... */
 .olr-stf-cmp-chain.olr-stf-cmp-chain.olr-stf-cmp-chain {
     flex-grow: 1;
 }
@@ -349,7 +339,7 @@
     align-items: stretch;
 }
 
-/* Finances: the plugin's income and expenditure donuts sit left of each breakdown table */
+/* Finances: the plugin's income and expenditure donuts sit left of each breakdo... */
 .olr-fin-split.olr-fin-split.olr-fin-split {
     flex-direction: row;
     flex-grow: 1;
@@ -357,14 +347,12 @@
     margin-top: 8px;
 }
 
-/* 324 wide, height follows the card: plugin 0.7.5 fits its chips + donut in ~196 px (at min-height 230 it ran past the
-   card bottom, 21:50) */
+/* 324 wide, height follows the card: plugin 0.7.5 fits its chips + donut in ~19... */
 .olr-fin-pie.olr-fin-pie.olr-fin-pie {
     width: 324px;
     min-width: 324px;
     min-height: 196px;
-    /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan 22:13: "the space should at
-       least be there") */
+    /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan... */
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
@@ -377,8 +365,7 @@
     margin-top: 0;
 }
 
-/* ---------------------------------------------------------------- Competition > Stats > Player Stats
-   Every category open, each stat a one-line chip, three across: the whole catalogue in one column, one click a stat. */
+/* ---------------------------------------------------------------- Competition... */
 .olr-ps-left.olr-ps-left.olr-ps-left {
     width: 560px;
     min-width: 560px;
@@ -453,9 +440,7 @@
     white-space: normal;
 }
 
-/* Player profile: just enough scroll room at the bottom that the attributes' bottom edge leaves the view while
-   Performance Data sits right under the header (Nathan 21:58 / 22:36; the line was ~2 screen px, the gap above
-   Performance Data ~19) */
+/* Player profile: just enough scroll room at the bottom that the attributes' bo... */
 .olr-pr-grid .unity-scroll-view__content-container.unity-scroll-view__content-container.unity-scroll-view__content-container {
     padding-bottom: 4px;
 }
@@ -487,9 +472,7 @@
     padding-bottom: 0;
 }
 
-/* ---------------------------------------------------------------- Data Hub > Formation Analysis
-   (Nathan 22:48 "This isn't serving a purpose"): per side, the formations table fills a boxed panel and scrolls inside
-   it; the selected formation's preview (pitch, chances figure, two facts as chips) is a fixed column on the right. */
+/* ---------------------------------------------------------------- Data Hub > F... */
 .olr-fa.olr-fa.olr-fa {
     overflow: hidden;
 }
@@ -586,16 +569,14 @@
     min-height: 0;
 }
 
-/* slot for the plugin's formation comparison chart (per-90 for/against by formation, band colours, hover values);
-   empty until the plugin fills it */
+/* slot for the plugin's formation comparison chart (per-90 for/against by forma... */
 .olr-fa-chart.olr-fa-chart.olr-fa-chart {
     flex-shrink: 0;
     min-height: 0;
     margin-bottom: 8px;
 }
 
-/* ---------------------------------------------------------------- Squad > Loans (Nathan 22:25: "Overhaul the loan
-   management screen"): the list and the selected loanee's report as boxed panels side by side */
+/* ---------------------------------------------------------------- Squad > Loan... */
 .olr-loan-list.olr-loan-list.olr-loan-list {
     padding: 10px 12px;
     border-width: 1px;
@@ -640,8 +621,7 @@
     margin-top: 10px;
 }
 
-/* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (not the headers) 8px left, so each value
-   sat right of its header. Values start where their header starts; the box keeps 6px sides so the four columns fit. */
+/* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (n... */
 .olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
     padding: 6px 4px;
 }
@@ -650,9 +630,7 @@
     padding-left: 0;
 }
 
-/* Player profile main panel (Nathan 23:24 "bugged effectiveness"): the state column took the spare width (~580 px) and
-   pushed the side column (Tactical Effectiveness, bans) ~110 px past the tile's right edge. The state column is held to
-   430 px (two cards across and the radar fit), the side column to 450 px and clips anything wider. */
+/* Player profile main panel (Nathan 23:24 "bugged effectiveness"): the state co... */
 .olr-pf-state.olr-pf-state.olr-pf-state {
     flex-shrink: 1;
     min-width: 0;
@@ -682,7 +660,7 @@
     border-radius: 3px;
 }
 .olr-stf-grow.olr-stf-grow.olr-stf-grow { flex-grow: 1; }
-/* B4 dump + Reviewer (S05): #View is inline grow 0, so min-height 100% lets rows spread; names one line */
+/* B4 dump + Reviewer (S05): #View is inline grow 0, so min-height 100% lets row... */
 .olr-stf-jobs .virtualised-list__view.virtualised-list__view.virtualised-list__view { min-height: 100%; }
 .olr-stf-jobs .streamed-table__row.streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 64px; }
 #JobName.olr-stf-name.olr-stf-name { width: auto; min-width: auto; flex-shrink: 0; white-space: nowrap; }
@@ -771,4 +749,14 @@
 
 .olr-fa-pitchw .olr-pm-marker.olr-pm-marker {
     width: 96px;
+}
+
+/* S11: tactics tile formation halves 2 px apart */
+.olr-tac-form.olr-tac-form {
+    margin-right: 2px;
+}
+
+/* S14: breakdown list = 10 whole 20 px rows (was 211, half row) */
+.olr-fin-table > VirtualisedList {
+    max-height: 200px;
 }

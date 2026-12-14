@@ -157,6 +157,10 @@ screens didn't.
   re-wraps). Halves kept; tie names 13 px, row padding sides 2, agg/result-type and icon gaps 2 (RightSide tagged
   olr-tie-away), so names fit whole on one line.
 - A1214-S08 ties attempt 4b (B17: 13 px left IJsselmeervogels/Roda JC Kerkrade ~6 px short): Reviewer's fallback, 12 px.
+- Screens sheets: every comment cut to one line (rules byte-identical with comments stripped): 68,371 -> 57,198 B.
+- A1214-S11 (dump B19-s11-tac): TacticsTile_4x4 formation halves gap 3.9 -> 2 (.olr-tac-form); caption needed 0.6 px.
+- A1214-S13 (dump B19-s13-club): Player Database Overview view: club 210/190, name 240/220, nation 72, stars 84, personality 130.
+- A1214-S14 (dump B19-s14-table): breakdown list max-height 200 = 10 whole rows (was 211.3, half row).
 
 ## Plugin (`plugin/`, Data)
 
