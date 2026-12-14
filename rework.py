@@ -1360,6 +1360,7 @@ def dynamics_cards_layout(ctx):
         print('SKIP: Dynamics layout is not the one this was written for'); return None
     for k, (x, y, w, h) in DYNAMICS_PLAN.items():
         gcs[k]['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        gcs[k]['m_minSize']['x'] = min(gcs[k]['m_minSize']['x'], w)   # B41: Cohesion's min 8 kept it 8 wide
     o.save_typetree(tt)
     return 'cards 5 / 5 / 10'
 
@@ -1385,3 +1386,30 @@ def stages_layout(ctx):
         if g['m_maxSize']['y'] and g['m_maxSize']['y'] < h: g['m_maxSize']['y'] = h
     o.save_typetree(tt)
     return 'table 14, right column 6'
+
+
+def _fixed_rows(t, want, size, old=None):
+    """set FixedElementSize (with its UXML flag, or Unity ignores it) on the StreamedTables in t; returns the count"""
+    n = 0
+    for r, ref in t.refs.items():
+        d = ref.get('data') or {}
+        if not d.get('m_FullTypeName', '').endswith('StreamedTable'): continue
+        sd = (t.sd(ref) or {}).get('data')
+        if not sd or sd.get('DynamicElements') != 0 or (old is not None and sd.get('FixedElementSize') != old): continue
+        sd['FixedElementSize'] = size; sd['FixedElementSize_UxmlAttributeFlags'] = 1; n += 1
+    return n if n == want else -n
+
+
+@patch(GAMEWORLD, 'Previous Meetings and profile Form tables end on whole rows')
+def half_row_tables(ctx):
+    """A5 S27 family (dumps s41-prev, s41-form). PreviousMeetingsTile_8x4 (Fixture Schedule): rows 52 in a 240 px list =
+    4.6 rows; rows 48 = five whole rows. PlayerFormTile_8x4 (profile Form): two tables with no row size (FM default
+    ~30) in a 134.5 px list = 4.45 rows; rows 33.5 = four whole rows."""
+    done = []
+    for name, want, size, old in (('PreviousMeetingsTile_8x4', 1, 48.0, 52.0), ('PlayerFormTile_8x4', 2, 33.5, 0.0)):
+        t = ctx.tree(name)
+        if not t: print('SKIP: no', name); continue
+        n = _fixed_rows(t, want, size, old)
+        if n != want: print('SKIP:', name, 'tables not as expected', n); continue
+        t.save(); done.append(f'{name} {size:g}')
+    return ', '.join(done) or None
