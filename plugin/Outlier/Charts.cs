@@ -194,7 +194,7 @@ internal static class Charts
                 if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
                 if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
                 int n = TintLabels(kv.Value);
-                if (n > 0 && _tintNotes++ < 8) Out.Line($"charts: tinted {n} label numbers in Outlier colours");
+                if (n > 0 && _tintNotes++ < 2) Out.Line($"charts: tinted {n} label numbers in Outlier colours");
             }
             catch { (dead ??= new()).Add(kv.Key); }
         }
@@ -609,7 +609,7 @@ internal static class Charts
 
     private static void Log(FMSpiderChart chart, Chart c)
     {
-        if (c.Logged || _logged >= 16) return;
+        if (c.Logged || _logged >= 3) return;  // 0.7.29: 3 (was 16, 31 KB a session)
         c.Logged = true;
         _logged++;
         var dps = chart.m_dataSeriesList[0].DataPoints;
@@ -625,12 +625,12 @@ internal static class Charts
             try { var gc = chart.GetLabelGradedColour(d); g = $"#{gc.r:X2}{gc.g:X2}{gc.b:X2}"; } catch { }
             sb.Append($"\n    {Fm.Text(d.Label)}: stat {d.StatValue:0.###} norm {d.NormalizedValue:0.###} max {d._MaxValue_k__BackingField:0.##}{(d.IsNegativeField ? " neg" : "")} grade {g} -> len {c.Len[i]:0.##}{(float.IsNaN(c.Avg[i]) ? "" : $" avg {c.Avg[i]:0.##}")} from {c.Src[i]}");
         }
-        if (c.Kind == Kind.Analysis && _logged <= 6)
+        if (c.Kind == Kind.Analysis && _logged <= 1)
         {
             sb.Append("\n    first point DataRef: " + Dump(dps[0]._DataRef_k__BackingField));
             sb.Append("\n    first point ChartPointDataRef: " + Dump(dps[0]._ChartPointDataRef_k__BackingField));
         }
-        if (_logged <= 10) sb.Append(Ancestors(chart));
+        if (_logged <= 1) sb.Append(Ancestors(chart));
         Out.Line(sb.ToString());
     }
 

@@ -1,8 +1,5 @@
-/* Outlier data cards. Patches form_card (GLOBAL) and form_tiles_cards (GAMEWORLD).
+/* Outlier form cards (patches form_card, form_tiles_cards) and the player hover card (.olr-tip, hover_card_tag). */
 
-   Form cards: each of the last five matches as a small card (date, both crests either side of the score, the player's
-   rating chip), shown in the Form tiles of the hover card and the profile. The card lives in FM's large form item next to
-   its bar; it is hidden everywhere except inside a list tagged olr-fc-list, where the bar is hidden instead. */
 .olr-fc {
     display: none;
 }
@@ -13,14 +10,13 @@
     padding-bottom: 0;
 }
 
-/* FM's 56px graph frame around the list (patch tags it): it takes the cards' height, so they no longer spill over the
-   table or the stats below. */
+/* FM's 56px graph frame takes the cards' height */
 .olr-fc-frame.olr-fc-frame.olr-fc-frame {
     height: auto;
     min-height: 0;
 }
 
-/* Compact cards (4x2 and 4x4 tiles, the hover card): 56px slots, score over rating; date and crests are in the tooltip. */
+/* Compact cards (4x2/4x4): score over rating */
 .olr-fc-list--compact.olr-fc-list--compact {
     height: 54px;
     min-height: 54px;
@@ -40,9 +36,7 @@
     margin: 0 0 3px 0;
 }
 
-/* In the hover card the compact cards grow into full match cards like Nathan's old pop-up: date, both crests side by
-   side with the score under them, then the rating. The tile has about 114px of height once FM's strip is gone (measured
-   13 Dec); a card is 56px wide, so the score drops under the crests instead of sitting between them. */
+/* Hover card: full match cards (date, crests, score, rating) */
 .olr-tip .olr-fc-list--compact.olr-fc-list--compact.olr-fc-list--compact {
     height: 96px;
     min-height: 96px;
@@ -50,14 +44,14 @@
 
 .olr-tip .olr-fc-list--compact .olr-fc.olr-fc.olr-fc {
     margin: 0 1px;
-    padding: 5px 0 5px 0;  /* the date needs the card's full 52px inside the border */
+    padding: 5px 0 5px 0;
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-date.olr-fc-date {
     display: flex;
     align-self: stretch;
     overflow: hidden;
-    font-size: 11px;       /* short date "21/8" (form_card), padded inside the card */
+    font-size: 11px;
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
@@ -65,7 +59,7 @@
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-teams.olr-fc-teams {
-    height: 42px;          /* crest 20-22px, then the score; 38 let them touch (13 Dec) */
+    height: 42px;
     align-items: flex-start;
     margin: 2px 0 2px 0;
 }
@@ -79,8 +73,7 @@
     -unity-text-align: middle-center;
 }
 
-/* In the hover card the Form tile has no height for the cards and FM's goals / assists / average strip both (they
-   overlapped, measured 13 Dec); the cards carry each match's rating, so the strip goes there. */
+/* Hover card: the cards carry the ratings, so FM's strip goes */
 .olr-tip .olr-fc-stats {
     display: none;
 }
@@ -125,7 +118,7 @@
 }
 
 .olr-fc-crest #ClubIcon,
-.olr-fc-crest .align-items-center {
+.olr-fc-crest .align-items-center.align-items-center.align-items-center {
     margin-left: 0;
     margin-right: 0;
 }
@@ -145,8 +138,7 @@
     justify-content: center;
 }
 
-/* Hover card boxes (Nathan 14 Dec 00:10 "finally there"): tiles + .layout-block-base-container; Coach Report and
-   attributes have neither, so their cell wrappers are boxed. Inner frames flat. */
+/* Hover card boxes (Nathan 14 Dec 00:10): tiles + blocks; Coach Report/attributes cell wrappers. Inner frames flat. */
 .olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
     background-color: rgba(29, 38, 50, 0.85);
     border-radius: 6px;
@@ -175,7 +167,7 @@
 .olr-tip .tile-title-color.tile-title-color {
     color: var(--olr-accent);
 }
-/* 00:24 even insets (~12px text inset everywhere, measured); the banner is ~9px short of its cell: framed, centred */
+/* even ~12px text insets; banner framed to its full cell (00:24) */
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #CoachScoutReportBlock .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
@@ -190,4 +182,18 @@
 }
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
     padding: 4px;
+}
+/* 14 Dec polish (Nathan's 00:39 shot): block titles (Coach Report, Positional Ability, Happiness) in the tiles' accent;
+   injury name wraps instead of "A moderate ..."; no scrollbar beside Season Stats' 4 rows. */
+.olr-tip #CoachTitle.thematic-md.thematic-md,
+.olr-tip #ScoutTitle.thematic-md.thematic-md,
+.olr-tip #title-text.thematic-md.thematic-md {
+    color: var(--olr-accent);
+}
+.olr-tip #VisibleInjury .tifo-h.content-ellipsis.content-ellipsis {
+    white-space: normal;
+    font-size: 15px;
+}
+.olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical {
+    display: none;
 }

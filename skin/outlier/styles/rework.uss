@@ -145,7 +145,7 @@
     border-radius: 4px;
 }
 
-/* ---------------------------------------------------------------- Competitions (and the hub's headers) */
+/* ---- Competitions (and the hub's headers) */
 
 /* FM fills the header with the competition's own colour at 35%. Outlier keeps that colour only as a 4px stripe along
    the top of a raised slate header, so the page reads as one theme and each competition is still told apart. */
@@ -222,7 +222,7 @@
     border-color: var(--olr-line);
 }
 
-/* ---------------------------------------------------------------- Youth Setup overview */
+/* ---- Youth Setup overview */
 
 .olr-yth-tabs.olr-yth-tabs.olr-yth-tabs {
     padding-top: 4px;
@@ -420,12 +420,12 @@
     margin-top: 6px;
 }
 
-.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button-group__container {
+.olr-ps-types .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
     flex-direction: row;
     flex-wrap: wrap;
 }
 
-.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button {
+.olr-ps-types .unity-radio-button.unity-radio-button.unity-radio-button {
     width: 33%;
     min-height: 28px;
     margin: 0 0 4px 0;
@@ -436,16 +436,16 @@
     background-color: rgba(255, 255, 255, 0.03);
 }
 
-.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button:hover {
+.olr-ps-types .unity-radio-button.unity-radio-button.unity-radio-button:hover {
     background-color: rgba(255, 255, 255, 0.08);
 }
 
-.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button.unity-radio-button-group__child-active {
+.olr-ps-types .unity-radio-button-group__child-active.unity-radio-button.unity-radio-button.unity-radio-button {
     border-color: var(--olr-accent);
     background-color: rgba(255, 255, 255, 0.10);
 }
 
-.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button__checkmark-background {
+.olr-ps-types .unity-radio-button__checkmark-background.unity-radio-button__checkmark-background.unity-radio-button__checkmark-background {
     display: none;
 }
 
@@ -458,7 +458,7 @@
 /* Player profile: just enough scroll room at the bottom that the attributes' bottom edge leaves the view while
    Performance Data sits right under the header (Nathan 21:58 / 22:36; the line was ~2 screen px, the gap above
    Performance Data ~19) */
-.olr-pr-grid.olr-pr-grid.olr-pr-grid .unity-scroll-view__content-container {
+.olr-pr-grid .unity-scroll-view__content-container.unity-scroll-view__content-container.unity-scroll-view__content-container {
     padding-bottom: 4px;
 }
 
@@ -471,7 +471,7 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* Player profile: tile titles centred in their header band and bigger (Nathan 22:13: "too high in their box") */
+/* Player profile: tile titles centred and bigger (Nathan 22:13) */
 .olr-pr-grid .tile-title-frame.tile-title-frame.tile-title-frame {
     height: 40px;
     min-height: 40px;
@@ -631,7 +631,7 @@
     background-color: rgba(227, 232, 238, 0.03);
 }
 
-/* slots for the plugin's loans data view (Nathan 22:50): summary strip above the list, chart in the report panel */
+/* loans data view slots: summary above the list, chart in the report */
 .olr-loan-summary.olr-loan-summary.olr-loan-summary {
     flex-shrink: 0;
     margin: 6px 0 8px 0;
