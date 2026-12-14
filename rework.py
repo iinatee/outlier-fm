@@ -267,10 +267,12 @@ def fixture_schedule_list(ctx):
 # Squad > Youth Setup > Overview: FM puts a 16 x 8 table over a row of five small tiles, with the B team and U19 tiles
 # at their 4 x 4 minimum (names cut: "Omer Jongene..."). Now the table runs the full height on the left and the tiles
 # stand in two columns beside it: each team's squad tile over its fixtures, then loans, facilities and youth intake.
-YOUTH_PLAN = {'SquadYouthSetupTeamOverview': (0, 0, 12, 10, 100),
-              'YouthSquad': (12, 0, 4, 4, 6), 'YouthFixtureSchedule': (12, 4, 4, 3, 6), 'Loans': (12, 7, 4, 3, 6),
-              'YouthSquad2': (16, 0, 4, 4, 6), 'Competitions': (16, 4, 4, 2, 6), 'Facilities': (16, 6, 4, 2, 6),
-              'YouthCandidates': (16, 8, 4, 2, 6)}
+YOUTH_PLAN = {'SquadYouthSetupTeamOverview': (0, 0, 12, 7, 100),
+              'Facilities': (0, 7, 4, 3, 6), 'YouthCandidates': (4, 7, 4, 3, 6), 'Loans': (8, 7, 4, 3, 6),
+              'YouthSquad': (12, 0, 4, 4, 6), 'YouthSquad2': (16, 0, 4, 4, 6),
+              'YouthFixtureSchedule': (12, 4, 4, 6, 6), 'Competitions': (16, 4, 4, 6, 6)}
+# (A5 S30: the candidates table held 1 row in a 12 x 10 panel; it is 7 tall now with Facilities, Intake and Loans under
+#  it, and both fixture lists run the full height on the right instead of stopping on a half row.)
 
 
 # The B team and U19 tabs (Individual Overview): table over a row of five 4 x 2 tiles that can't grow, players list on
@@ -1070,8 +1072,12 @@ def club_staff_roles(ctx):
     keep = [p for p in props if p.get('m_Id') != 131105]   # width
     if len(keep) != len(props) - 1: print('SKIP: staff role inline width not found'); return None
     st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
-    n = _tag(t, tx, 'olr-stf-role'); t.save()
-    return f'inline width removed, {n} tag'
+    n = _tag(t, tx, 'olr-stf-role')
+    # A5 S27: rows 26.25 tall left Recruitment Overview's Recruitment Team list (99.8 px) on a cut fourth row; the row
+    # padding goes from 3.9 to 3 px each side (24.4 px rows, four whole rows).
+    for r in t.with_class('padding-top-global-padding-small'): n += _tag(t, r, 'olr-stf-row')
+    t.save()
+    return f'inline width removed, {n} tags'
 
 
 @patch(GAMEWORLD, 'News footers: category and competition whole')
@@ -1263,3 +1269,22 @@ def medical_centre_layout(ctx):
         c['m_elementID'] = k; g[k].update(c)
     o.save_typetree(tt)
     return 'injuries 18x10 + risk 8x4, returned 8x4, summaries 4x2'
+
+
+STAGES_TABLE_ROW = 30.0
+
+
+@patch(GAMEWORLD, 'Competition Stages: league table rows fill more of the panel')
+def stages_table_rows(ctx):
+    """StagesBlock_LeagueTableGenericTemplate #table (Competitions > Stages, also the news-story and live tables). A5 S31,
+    dump A5-s31-stages: the table is content-sized (rows x FixedElementSize 24 + header = 457 of a 713 px panel), so an
+    18-team league left ~250 px empty. Rows 30 (18 teams 564 px, 20 teams 624 px)."""
+    t = ctx.tree('StagesBlock_LeagueTableGenericTemplate')
+    if not t: print('SKIP: StagesBlock_LeagueTableGenericTemplate not found'); return None
+    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
+    if len(tbl) != 1: print('SKIP: stages table not found', len(tbl)); return None
+    sd = t.sd(t.refs[tbl[0]])['data']
+    if sd.get('FixedElementSize') != 24.0: print('SKIP: stages table rows not 24', sd.get('FixedElementSize')); return None
+    sd['FixedElementSize'] = STAGES_TABLE_ROW
+    t.save()
+    return f'rows 24 -> {STAGES_TABLE_ROW:g}'
