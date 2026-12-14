@@ -375,6 +375,12 @@ def match_preview_names(ctx):
     hits = [rid for rid, r in t.refs.items() if t.sd(r) and
             ((t.sd(r)['data'].get('TextBinding') or {}).get('m_direct') or {}).get('Path', {}).get('m_path') in want]
     if len(hits) != 2: print('SKIP: prediction name texts not as expected', len(hits)); return None
+    # Nathan 18:18 "cluttered": the Draw label (75 px) is sized like the names so all three bars line up
+    dr = t.named('DrawOdds')
+    if len(dr) == 1:
+        txt = [c['rid'] for c in t.refs[dr[0]]['data'].get('m_Children', [])
+               if t.refs[c['rid']]['data'].get('m_FullTypeName', '').endswith('SIText')]
+        if txt: hits.append(txt[0])
     n = sum(t.add_class(rid, 'olr-mp-team') for rid in hits)
     if n: t.save()
     return f'{n} name texts tagged olr-mp-team' if n else None
