@@ -154,7 +154,7 @@ internal static class ClubSite
         var cap = Lbl(top, "SQUAD DATA", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        Lbl(top, $"vs {League.Competition} peers", 11, Muted);
+        Lbl(top, $"vs {League.Scope} peers", 11, Muted);
 
         // Nathan 14:55: a table inside a larger tile is boxed off, with room inside the border.
         var t = new VisualElement();

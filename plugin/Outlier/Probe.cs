@@ -22,14 +22,28 @@ internal static class Probe
         Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
         Run("perftable", PerfTable.Tick);
         Run("league", () => League.Tick(t));
+        Run("world", () => World.Tick(t));
         Run("squad", () => Squad.Tick(t));
         Run("hover", () => Hover.Tick(t));
+        Run("pop", () => ScatterPop.Tick(t));
+        Run("playericon", () => PlayerIcon.Tick(t));
+        Run("navgeo", () => NavGeo.Tick(t));
+        Run("sections", () => Sections.Tick(t));
+        Run("slots", () => Slots.Tick(t));
+        Run("formations", () => Formations.Tick(t));
+        Run("loans", () => Loans.Tick(t));
+        Run("fixturestats", () => FixtureStats.Tick(t));
         Run("census", () => Census.Tick(t));
         Run("clubsite", () => ClubSite.Tick(t));
         Run("compare", () => Compare.Tick(t));
         Run("profilefill", () => ProfileFill.Tick(t));
         Run("tableheads", () => TableHeads.Tick(t));
         Run("charttint", () => Charts.Tick(t));
+        Run("tip", () => Tip.Tick(t));
+        Run("expand", () => Expand.Tick(t));
+        Run("finance", () => Finance.Tick(t));
+        Run("fade", Fade.Tick);
+        Run("staff", () => Staff.Tick(t));
         Run("ltdiag", () => LtDiag.Tick(t));
         Run("release", Fm.Pump);
     }

@@ -127,6 +127,8 @@ internal static class Charts
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
             Log(__instance, c);
+            // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
+            // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
         }
         catch (Exception e) { Note("charts: draw failed: " + e.Message); }
         finally { Perf.Chart(t0); }
@@ -219,11 +221,28 @@ internal static class Charts
                 try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
                 col = Tint(g);
             }
+            if (Unclipped.Add(el.Pointer)) Unclip(el, 0);
             var v = Named(el, "Value", 0);
             if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
             else TintTexts(el, col, 0);
         }
         return changed;
+    }
+
+    // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."). Let the text run
+    // past its box instead of ending in an ellipsis.
+    private static readonly HashSet<IntPtr> Unclipped = new();
+    private static void Unclip(VisualElement e, int depth)
+    {
+        if (e == null || depth > 4) return;
+        if (Unclipped.Count > 5000) Unclipped.Clear();
+        e.style.overflow = Overflow.Visible;
+        if (e.TryCast<TextElement>() != null)
+        {
+            e.style.textOverflow = TextOverflow.Clip;
+            e.style.whiteSpace = WhiteSpace.NoWrap;
+        }
+        for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
     }
 
     private static VisualElement Named(VisualElement e, string name, int depth)
@@ -531,6 +550,59 @@ internal static class Charts
         p.Arc(c, r1, Angle.Degrees(a1), Angle.Degrees(a0), ArcDirection.CounterClockwise);
         p.ClosePath();
         p.Fill();
+    }
+
+    // ---- hover tip (Nathan 13 Dec 20:05) ---------------------------------------
+
+    private static readonly HashSet<IntPtr> Tipped = new();
+
+    // The slice under the mouse, found the same way Draw lays the slices out.
+    private static Tip.Info SpiderTip(FMSpiderChart chart, Vector2 lp)
+    {
+        if (!Seen.TryGetValue(chart.Pointer, out var c) || PerfTable.Is(chart)) return null;
+        var (centre, R) = Frame(chart);
+        var d = lp - centre;
+        float dist = d.magnitude;
+        if (dist > R + 6f || dist < Mathf.Max(3f, R * 0.12f) * 0.5f) return null;
+        float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+        float half = 180f / c.N;
+        var axes = chart.m_axisDirections;
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : new Orient();
+        int best = -1; float bestDiff = 999f;
+        for (int i = 0; i < c.N; i++)
+        {
+            float mid = axes != null && axes.Count == c.N ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg : -90f + i * 2 * half;
+            float diff = Mathf.Abs(Mathf.DeltaAngle(ang, mid));
+            if (diff < bestDiff) { bestDiff = diff; best = i; }
+        }
+        if (best < 0 || bestDiff > half + 0.5f) return null;
+
+        var dps = chart.m_dataSeriesList?[0]?.DataPoints;
+        if (dps == null || best >= dps.Count) return null;
+        var dp = dps[best];
+        var a = Rec(dp._DataRef_k__BackingField);
+        var b = Rec(dp._ChartPointDataRef_k__BackingField);
+        string name = "";
+        try { uint id = Id("StatNameLabel"); if (a != null && a.ContainsKey(id)) name = Fm.Text(a[id]?.AsString() ?? ""); } catch { }
+        if (string.IsNullOrWhiteSpace(name)) { try { name = Fm.Text(dp.Label); } catch { } }
+        var info = new Tip.Info { Title = string.IsNullOrWhiteSpace(name) ? "Measure" : name.Trim(), Accent = c.Fill[best] };
+
+        if (c.Kind == Kind.Attribute)
+        {
+            info.Row("Attribute", Mathf.RoundToInt(dp.StatValue).ToString());
+            var s2 = chart.m_dataSeriesList.Count > 1 ? chart.m_dataSeriesList[1]?.DataPoints : null;
+            if (s2 != null && best < s2.Count) info.Row("Compared with", Mathf.RoundToInt(s2[best].StatValue).ToString());
+            return info;
+        }
+
+        double? subj = Field(a, b, "SubjectStatValue"), comp = Field(a, b, "ComparisonStatValue"), lo = Field(a, b, "MinStatValue"), hi = Field(a, b, "MaxStatValue");
+        info.Row("Value", KeyFindings.Num(subj.HasValue ? (float)subj.Value : dp.StatValue));
+        if (comp.HasValue) info.Row("League average", KeyFindings.Num((float)comp.Value));
+        if (lo.HasValue && hi.HasValue) info.Row("League range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
+        info.Row("Score", $"{Mathf.RoundToInt(c.Len[best] * 100)} / 100");
+        bool neg = dp.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
+        if (neg) info.Note = "Lower is better: the slice is flipped.";
+        return info;
     }
 
     // ---- log: the live data structure, for the next round -------------------

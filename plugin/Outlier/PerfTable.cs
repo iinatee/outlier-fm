@@ -97,7 +97,7 @@ internal static class PerfTable
         {
             table = new VisualElement { name = TableName };
             table.style.position = Position.Absolute;
-            table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = 0;
+            table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = StyleKeyword.Auto;   // sized by its rows, never squeezed
             table.pickingMode = PickingMode.Ignore;
             // Boxed off inside FM's tile (Nathan 14:55), nothing touching the border.
             table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
@@ -124,6 +124,7 @@ internal static class PerfTable
         var row = e?.name == "Graph" ? e.hierarchy.parent : null;
         if (row == null) { if (_notes++ < 6) Out.Line("perftable: Performance Data row not found for insets"); return; }
         row.style.paddingLeft = 12; row.style.paddingRight = 12; row.style.paddingBottom = 16;
+        ProfileFill.Takeover(row);
     }
 
     public static void HideLabels(FMSpiderChart ch)
@@ -206,6 +207,8 @@ internal static class PerfTable
         public VisualElement Tile, Box, Text;
         public List<KeyFindings.Stat> Stats;
         public Rect Last;
+        public bool Tight;
+        public int TightRows = -1;
         public readonly List<object> Keep = new();
     }
 
@@ -234,6 +237,7 @@ internal static class PerfTable
         pz.Tile = tile;
         pz.Stats = stats;
         pz.Last = default;
+        pz.TightRows = -1;
         pz.Text = null;
         if (pz.Box == null || pz.Box.hierarchy.parent == null || pz.Box.hierarchy.parent.Pointer != tile.Pointer)
         {
@@ -294,7 +298,25 @@ internal static class PerfTable
         var chart = pz.Ch.worldBound;
         var tile = pz.Tile.worldBound;
         if (float.IsNaN(chart.width) || chart.width < 50 || float.IsNaN(tile.width)) return;
+        // 00:10 "Bugged": the old pizza (absolute in the tile) and table were drawn over Outlier's data view.
+        // When the data view owns this tile, both stay hidden.
+        if (ProfileFill.Owns(pz.Ch))
+        {
+            if (pz.Box != null && pz.Box.style.display.value != DisplayStyle.None) { pz.Box.style.display = DisplayStyle.None; if (_notes++ < 12) Out.Line("perftable: old pizza and table hidden under Outlier's data view"); }
+            for (int i = 0; i < pz.Ch.hierarchy.childCount; i++)
+                if (pz.Ch.hierarchy[i]?.name == TableName && pz.Ch.hierarchy[i].style.display.value != DisplayStyle.None) pz.Ch.hierarchy[i].style.display = DisplayStyle.None;
+            pz.Last = default;
+            return;
+        }
         if (pz.Text == null || pz.Text.panel == null) pz.Text = FindText(pz.Tile, chart);
+        // Nathan 13 Dec 22:52 "Needs to not be cutoff": the tile can run past what the page can show (its
+        // frame or the page's scroll range ends first), which cut the table's last row and the pizza's lower
+        // labels. Both now fit above the lowest point the page can show, even at full scroll.
+        // 23:24 "the performance data is squashed when scrolled to the top": lifting the table to the
+        // visible bottom squeezed its rows whenever the page was measured at another scroll. The table now
+        // keeps its full height at any scroll; the tile's height is the layout's job (rework thread).
+        float bottom = tile.yMax - 14f;
+        FitTable(pz);
         float x0, y0, w;
         if (pz.Text != null)
         {
@@ -305,13 +327,13 @@ internal static class PerfTable
         {
             x0 = chart.xMax + 24; y0 = chart.yMin + chart.height * 0.38f; w = tile.xMax - 20 - x0;
         }
-        float h = Mathf.Max(chart.yMax, tile.yMax - 14f) - y0;
+        float h = bottom - y0;
         var r = new Rect(x0 - tile.xMin, y0 - tile.yMin, w, h);
         if (Mathf.Abs(r.x - pz.Last.x) < 1 && Mathf.Abs(r.y - pz.Last.y) < 1 && Mathf.Abs(r.width - pz.Last.width) < 1 && Mathf.Abs(r.height - pz.Last.height) < 1) return;
         pz.Last = r;
         var box = pz.Box;
         const float labelW = 92f;
-        float R = Mathf.Min(h / 2f - 20f, (w - 2f * labelW - 16f) / 2f);
+        float R = Mathf.Min(h / 2f - 24f, (w - 2f * labelW - 16f) / 2f);
         if (R < 42f)
         {
             box.style.display = DisplayStyle.None;
@@ -326,14 +348,53 @@ internal static class PerfTable
         if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 
+    // The lowest screen y the tile can ever show: its clipping frames, and for a scroll view the viewport's
+    // bottom once scrolled all the way down.
+    private static float ClipBottom(VisualElement tile)
+    {
+        float lim = float.MaxValue;
+        var a = tile.hierarchy.parent;
+        for (int i = 0; i < 24 && a != null; i++, a = a.hierarchy.parent)
+        {
+            var sv = a.TryCast<ScrollView>();
+            if (sv != null)
+            {
+                var vp = sv.contentViewport;
+                var vb = vp.worldBound;
+                float k = vp.layout.height > 1 ? vb.height / vp.layout.height : 1f;
+                float more = 0;
+                try { if (sv.verticalScroller != null && sv.verticalScroller.resolvedStyle.display != DisplayStyle.None) more = Mathf.Max(0, sv.verticalScroller.highValue - sv.scrollOffset.y) * k; } catch { }
+                lim = Mathf.Min(lim, vb.yMax + more);
+                continue;
+            }
+            if (a.ShouldClip())
+            {
+                var b = a.worldBound;
+                if (!float.IsNaN(b.yMax) && b.height > 40) lim = Mathf.Min(lim, b.yMax);
+            }
+        }
+        return lim;
+    }
+
+    // Undo any lift an earlier pass left on the table; rows keep their natural height.
+    private static void FitTable(Pz pz)
+    {
+        VisualElement table = null;
+        for (int i = 0; i < pz.Ch.hierarchy.childCount; i++)
+            if (pz.Ch.hierarchy[i]?.name == TableName) { table = pz.Ch.hierarchy[i]; break; }
+        if (table == null) return;
+        if (table.style.bottom.keyword != StyleKeyword.Auto) table.style.bottom = StyleKeyword.Auto;
+    }
+
     private static VisualElement Row(VisualElement table, bool header)
     {
         var r = new VisualElement();
         r.style.flexDirection = FlexDirection.Row;
         r.style.alignItems = Align.Stretch;
-        r.style.flexGrow = header ? 0 : 1;
-        r.style.height = header ? 24 : StyleKeyword.Auto;
-        r.style.maxHeight = header ? 24 : 32;
+        r.style.flexGrow = 0;
+        r.style.height = header ? 24 : 26;
+        r.style.flexShrink = 0;
+        r.style.minHeight = header ? 24 : 22;
         r.style.borderBottomWidth = 1;
         r.style.borderBottomColor = Line;
         if (header) r.style.backgroundColor = Head;

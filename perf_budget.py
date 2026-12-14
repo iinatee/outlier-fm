@@ -1,0 +1,197 @@
+"""Outlier's performance budget: checks that keep the skin light on FM's UI.
+
+Nathan's rule for Outlier is that it must never make FM cumbersome. Most of what makes a UI Toolkit skin slow is
+measurable before FM ever starts, so this script checks it on every push (tests/test_perf_budget.py) and can be run by
+hand:
+
+    python perf_budget.py                       # the skin in skin/outlier
+    python perf_budget.py --skin path/to/outlier
+    python perf_budget.py --bundles ORIG_DIR PATCHED_DIR   # also compare patched bundles against FM's originals
+
+What it measures, and why it costs FM time:
+- Style sheet size and selector count. FM matches every selector bucket against every element it restyles, so more
+  selectors means slower screen builds. Outlier's sheets sit on top of FM's own (thousands of rules), so ours should stay
+  a small fraction of that.
+- Universal selectors (`*` as the last part). Unity checks those against every element on every restyle.
+- Bare element-type selectors as the last part (`TemplateContainer`, `Button`). Checked against every element of that
+  type, and types like TemplateContainer are everywhere. Allowed, but counted.
+- Selector depth (how many ancestors a selector names). Deep selectors walk further up the tree for each candidate.
+- :hover selectors. Each one makes the elements it can match restyle when the mouse moves over them.
+- Transitions. Animated properties repaint every frame while they run; Outlier only ever sets them to 0s.
+- Images. Every background image is decoded and uploaded to the GPU; large ones cost load time and memory.
+- Patched bundles (optional): file size growth and the number of elements each template gains. Every element added to a
+  template is built, styled and laid out each time that screen opens.
+
+A budget is a ceiling, not a target. Raising one is a deliberate change: edit BUDGET below in the same commit as the
+change that needs it, and say why in the commit message.
+"""
+import argparse, os, re, sys
+
+BUDGET = {
+    'sheet_bytes_total': 150_000,     # all .uss files together (13 Dec 2026: 75 KB)
+    'sheet_bytes_each': 40_000,       # any one sheet
+    'selectors_total': 800,           # selectors across all sheets (13 Dec: 352)
+    'universal_rightmost': 0,         # `... > *` / `... *` : never
+    'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
+    'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
+    'hover_selectors': 60,            # selectors with :hover (13 Dec: 35)
+    'image_bytes_each': 256_000,      # any one image file in the skin
+    'image_bytes_total': 2_000_000,   # all images in the skin
+    'image_px_each': 1024,            # longest side of any one image
+    'bundle_growth_pct': 3.0,         # patched bundle file size vs FM's original
+    'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
+    'template_growth_total': 400,     # elements all templates may gain together (13 Dec: 58)
+}
+
+IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
+
+
+def _strip_comments(css):
+    return re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+
+
+def selectors(css):
+    """every selector in a sheet, skipping :root and @-rules"""
+    out = []
+    for sel, _ in re.findall(r'([^{}]+)\{([^}]*)\}', _strip_comments(css)):
+        for s in sel.split(','):
+            s = s.strip()
+            if s and not s.startswith(':root') and not s.startswith('@'):
+                out.append(s)
+    return out
+
+
+def declarations(css):
+    return [d for _, body in re.findall(r'([^{}]+)\{([^}]*)\}', _strip_comments(css)) for d in body.split(';')]
+
+
+def compounds(sel):
+    """`.a .b > .c:hover` -> ['.a', '.b', '.c:hover']"""
+    return [p for p in re.split(r'\s*>\s*|\s+', sel.strip()) if p]
+
+
+def is_universal_rightmost(sel):
+    last = compounds(sel)[-1]
+    return last.startswith('*')
+
+
+def is_type_rightmost(sel):
+    last = compounds(sel)[-1]
+    return bool(re.match(r'[A-Za-z]', last)) and '.' not in last and '#' not in last
+
+
+def png_size(path):
+    with open(path, 'rb') as f:
+        head = f.read(24)
+    if head[:8] == b'\x89PNG\r\n\x1a\n':
+        return int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')
+    return None
+
+
+def measure_skin(skin):
+    m = {'sheets': {}, 'selectors': 0, 'universal': [], 'type': [], 'deep': [], 'hover': 0, 'transitions': [],
+         'images': {}}
+    for root, _, files in os.walk(skin):
+        for fn in sorted(files):
+            p = os.path.join(root, fn)
+            rel = os.path.relpath(p, skin).replace(os.sep, '/')
+            if fn.endswith('.uss'):
+                css = open(p, encoding='utf-8').read()
+                m['sheets'][rel] = len(css.encode('utf-8'))
+                for s in selectors(css):
+                    m['selectors'] += 1
+                    if is_universal_rightmost(s): m['universal'].append(f'{rel}: {s}')
+                    elif is_type_rightmost(s): m['type'].append(f'{rel}: {s}')
+                    if len(compounds(s)) > BUDGET['max_depth']: m['deep'].append(f'{rel}: {s}')
+                    if ':hover' in s: m['hover'] += 1
+                for d in declarations(css):
+                    k, _, v = d.partition(':')
+                    k, v = k.strip(), v.strip()
+                    if k.startswith('transition') and k != 'transition-duration' or \
+                            k == 'transition-duration' and not re.fullmatch(r'0m?s?', v):
+                        m['transitions'].append(f'{rel}: {d.strip()}')
+            elif fn.lower().endswith(IMAGE_EXT):
+                m['images'][rel] = (os.path.getsize(p), png_size(p) if fn.lower().endswith('.png') else None)
+    return m
+
+
+def check_skin(skin):
+    b, m, fails = BUDGET, measure_skin(skin), []
+    total = sum(m['sheets'].values())
+    if total > b['sheet_bytes_total']: fails.append(f'style sheets total {total} bytes, budget {b["sheet_bytes_total"]}')
+    for k, v in m['sheets'].items():
+        if v > b['sheet_bytes_each']: fails.append(f'{k} is {v} bytes, budget {b["sheet_bytes_each"]} per sheet')
+    if m['selectors'] > b['selectors_total']: fails.append(f'{m["selectors"]} selectors, budget {b["selectors_total"]}')
+    if len(m['universal']) > b['universal_rightmost']:
+        fails.append('selectors ending in * (checked against every element):\n    ' + '\n    '.join(m['universal']))
+    if len(m['type']) > b['type_rightmost']:
+        fails.append(f'{len(m["type"])} selectors end in a bare element type, budget {b["type_rightmost"]}:\n    '
+                     + '\n    '.join(m['type']))
+    if m['deep']: fails.append(f'selectors deeper than {b["max_depth"]} parts:\n    ' + '\n    '.join(m['deep']))
+    if m['hover'] > b['hover_selectors']: fails.append(f'{m["hover"]} :hover selectors, budget {b["hover_selectors"]}')
+    if m['transitions']: fails.append('animated transitions (Outlier only sets them to 0s):\n    ' + '\n    '.join(m['transitions']))
+    img_total = sum(s for s, _ in m['images'].values())
+    if img_total > b['image_bytes_total']: fails.append(f'images total {img_total} bytes, budget {b["image_bytes_total"]}')
+    for k, (size, dims) in m['images'].items():
+        if size > b['image_bytes_each']: fails.append(f'{k} is {size} bytes, budget {b["image_bytes_each"]}')
+        if dims and max(dims) > b['image_px_each']: fails.append(f'{k} is {dims[0]}x{dims[1]}, budget {b["image_px_each"]} px')
+    summary = (f'{len(m["sheets"])} sheets, {total} bytes, {m["selectors"]} selectors, {len(m["type"])} type-ending, '
+               f'{len(m["universal"])} universal, {m["hover"]} :hover, {len(m["images"])} images ({img_total} bytes)')
+    return summary, fails
+
+
+def template_elements(path):
+    """{template name: element count} for every VisualTreeAsset in a bundle (needs UnityPy)"""
+    import UnityPy
+    out = {}
+    for o in UnityPy.load(path).objects:
+        if o.type.name != 'MonoBehaviour': continue
+        try: tt = o.read_typetree()
+        except Exception: continue
+        if 'references' not in tt or 'm_Usings' not in tt: continue
+        out[tt.get('m_Name') or str(o.path_id)] = sum(
+            1 for r in tt['references']['RefIds'] if 'm_Children' in (r.get('data') or {}))
+    return out
+
+
+def check_bundles(orig_dir, patched_dir):
+    b, fails, lines = BUDGET, [], []
+    for fn in sorted(os.listdir(patched_dir)):
+        if not fn.endswith('.bundle'): continue
+        o, p = os.path.join(orig_dir, fn), os.path.join(patched_dir, fn)
+        if not os.path.exists(o): continue
+        so, sp = os.path.getsize(o), os.path.getsize(p)
+        pct = 100.0 * (sp - so) / so
+        lines.append(f'{fn}: {so} -> {sp} bytes ({pct:+.2f}%)')
+        if pct > b['bundle_growth_pct']: fails.append(f'{fn} grew {pct:.2f}%, budget {b["bundle_growth_pct"]}%')
+        if 'visualtreeassets' in fn:
+            a, c = template_elements(o), template_elements(p)
+            grown = {k: c.get(k, 0) - a.get(k, 0) for k in set(a) | set(c) if c.get(k, 0) != a.get(k, 0)}
+            tot = sum(grown.values())
+            lines.append(f'  templates changed {len(grown)}, elements {tot:+d}: '
+                         + ', '.join(f'{k} {v:+d}' for k, v in sorted(grown.items(), key=lambda x: -x[1])[:8]))
+            if tot > b['template_growth_total']: fails.append(f'{fn}: templates gained {tot} elements, budget {b["template_growth_total"]}')
+            for k, v in grown.items():
+                if v > b['template_growth_elements']:
+                    fails.append(f'{fn}: {k} gained {v} elements, budget {b["template_growth_elements"]}')
+    return lines, fails
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Check Outlier against its performance budget.")
+    ap.add_argument('--skin', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skin', 'outlier'))
+    ap.add_argument('--bundles', nargs=2, metavar=('ORIGINALS', 'PATCHED'))
+    a = ap.parse_args(argv)
+    summary, fails = check_skin(a.skin)
+    print('skin:', summary)
+    if a.bundles:
+        lines, bf = check_bundles(*a.bundles)
+        for l in lines: print(l)
+        fails += bf
+    for f in fails: print('OVER BUDGET:', f)
+    print('within budget' if not fails else f'{len(fails)} over budget')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
