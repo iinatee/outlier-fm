@@ -20,7 +20,7 @@ internal static class Census
     private static string _last;
     private static float _next;
     private static int _lines;
-    private const int PerFrame = 60, MaxLines = 80;
+    private const int PerFrame = 60, MaxLines = 25;
 
     public static void Seen(VisualElement e)
     {
@@ -69,7 +69,7 @@ internal static class Census
             if (sig == _last || _lines >= MaxLines) return;
             _last = sig;
             _lines++;
-            Out.Line("census: " + (sig.Length > 1500 ? sig.Substring(0, 1500) + " …" : sig));
+            Out.Line("census: " + (sig.Length > 600 ? sig.Substring(0, 600) + " …" : sig));
         }
         catch (Exception ex) { _walk = null; if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
     }
@@ -132,7 +132,7 @@ internal static class Census
         else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
         else if (Kits.Wants(e)) Kits.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
-        MenuDiag(e);
+        // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
         string type;
         try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
         if (type == "StreamedTable") TableHeads.Notice(e);

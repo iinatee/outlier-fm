@@ -107,3 +107,9 @@ screens didn't.
 - `rework.uss`: the six player-stats picker and profile scroll rules carry their extra weight on FM's class (`.x.x.x`)
   instead of on the Outlier ancestor, so `tools_specificity.py` leaves the sheet unchanged. Same specificity, same look.
   Four long comments shortened (Screens sheets 68.2 of 68.4 KB).
+
+## Plugin (`plugin/`, Data)
+
+| Version | Change |
+|---|---|
+| 0.7.29 | Layout dumps on request for any role (`Dump.cs`, how-to in `plugin/DUMPS.md`). Match report bars: away halves take the away club's secondary colour, or slate, when the two primaries clash (`Kits.cs`, ask A1214-S01). Hover card data strip lines up with the tiles' outer edges and sits one tile gutter below them (ask A1214-L03). Log trimmed: automatic menu and hover-card dumps retired (dumps are on request now), pizza and census lines capped; last session's log was 105 KB against a 50 KB budget |
