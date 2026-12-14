@@ -229,8 +229,7 @@ internal static class Charts
         return changed;
     }
 
-    // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."). Let the text run
-    // past its box instead of ending in an ellipsis.
+    // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.
     private static readonly HashSet<IntPtr> Unclipped = new();
     private static void Unclip(VisualElement e, int depth)
     {
@@ -239,8 +238,22 @@ internal static class Charts
         e.style.overflow = Overflow.Visible;
         if (e.TryCast<TextElement>() != null)
         {
+            // 0.7.30 (A1214-D03): running past the box made names collide with their numbers ("Psn W/Gm82.5")
+            // and leave the tile ("9.7Pr Passes/90"). Names now wrap inside FM's label box; the number never
+            // shrinks and keeps 4 px either side.
             e.style.textOverflow = TextOverflow.Clip;
-            e.style.whiteSpace = WhiteSpace.NoWrap;
+            if (e.name == "Value")
+            {
+                e.style.whiteSpace = WhiteSpace.NoWrap;
+                e.style.flexShrink = 0;
+                e.style.marginLeft = 4; e.style.marginRight = 4;
+            }
+            else
+            {
+                e.style.whiteSpace = WhiteSpace.Normal;
+                e.style.flexShrink = 1;
+                e.style.minWidth = 0;
+            }
         }
         for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
     }
