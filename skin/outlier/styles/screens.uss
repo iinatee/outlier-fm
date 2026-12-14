@@ -318,15 +318,9 @@
 /* Tactics screen: the header bar (Tactic, Style, Mentality ... Team Shape / Team Instructions) and the pitch panel use
    FM's teal directly rather than through the variables fm-tokens.uss repoints (seen in game 12 Dec), so they are set here:
    the header is a gradient element whose colours are its --start-colour / --end-colour. */
-.frame-tactics-nav-menu.frame-tactics-nav-menu.frame-tactics-nav-menu {
-    --start-colour: var(--olr-raised-2);
-    --end-colour: var(--olr-raised-2);
-    background-color: var(--olr-raised-2);
-    border-color: var(--olr-border);
-}
-
 .tactics-pitch-block.tactics-pitch-block.tactics-pitch-block {
     background-color: var(--olr-raised);
+    border-color: var(--olr-border);
 }
 
 .layout-block-tactics.layout-block-tactics.layout-block-tactics {

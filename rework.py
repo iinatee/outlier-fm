@@ -557,8 +557,11 @@ from matchday import _component, _desc   # noqa: E402  (a plain module: importin
 # (not the ~37 of the match screens). FM centres a grid that is too wide, which is why 36- and 30-column layouts lost the
 # table's left edge and the extra column's right edge at once. Block 22 (grows to fill) + one column of 4 = 26.
 COMP_SITE_BLOCK_W = 22
-COMP_SITE_COLUMN = (('FixturesTileDescription', 0, 0, 4, 4, (4, 4)),
-                    ('CompetitionStatsTileDescription', 0, 4, 4, 4, (4, 4)))
+# B1 (14 Dec) in game: the 4x4 team stats tile cut its last lines (two lists of 2 rows at a fixed 50 USS px each, plus
+# headings, need ~5 rows) while fixtures (header strip already shows the round) sat half empty. Fixtures: FM's 4x2
+# template (2 fixtures) in 3 rows; team stats 4x4 template given 5 rows.
+COMP_SITE_COLUMN = (('FixturesTileDescription', 0, 0, 4, 3, (4, 2)),
+                    ('CompetitionStatsTileDescription', 0, 3, 4, 5, (4, 4)))
 
 
 @patch(TILE_LAYOUTS, 'Competition overview: a column of this round\'s fixtures and team stats beside the block')
@@ -577,7 +580,7 @@ def competition_site_more(ctx):
     gcs[0]['m_location']['width'] = COMP_SITE_BLOCK_W; gcs[0]['m_minSize']['x'] = COMP_SITE_BLOCK_W
     gcs.extend(col)
     o.save_typetree(tt)
-    return f'block {COMP_SITE_BLOCK_W} (grows) + column of 4: fixtures 4x4, team stats 4x4 = {COMP_SITE_BLOCK_W + 4} columns'
+    return f'block {COMP_SITE_BLOCK_W} (grows) + column of 4: fixtures 4x3, team stats 4x5 = {COMP_SITE_BLOCK_W + 4} columns'
 
 
 @patch(GAMEWORLD, 'Player profile: page scrolls a little further at the bottom')
@@ -871,3 +874,73 @@ def fixture_no_comp_tint(ctx):
         for rid in hit: n += _tag(t, rid, 'olr-mr-hide')
         if hit: t.save()
     return f'{n} backdrops hidden' if n else None
+
+
+_FXBG_USERS = tuple(f'{k}_{s}' for k in ('General_OwnTeamFixture', 'General_MainClubNationFixture', 'General_CompetitionSchedule',
+                                         'Training_MainTeamFixture')
+                    for s in ('4x4Tile', '6x4Tile', '8x4Tile', 'MaxRes', 'MinRes', 'StandardRes', 'Phone')) + (
+    'Training_MainTeamFixture_Flex', 'Training_MainTeamFixture_Flex_Edit_Session', 'CalendarFixtureCard_InMatch_MaxRes')
+
+
+@patch(GLOBAL, 'Calendar fixture cards: Outlier slate, not the competition\'s colours and art')
+def calendar_fixture_cards_slate(ctx):
+    """B1 audit (A1214-S04): in the calendar the Champions League card was a solid deep-blue competition tile and league
+    cards a lilac gradient. FM paints every fixture card with its FixtureBackground template: three layers in the
+    competition's colours (#Other) or its licensed art (#Licensed). Both layer groups are hidden in that template (so
+    every fixture backdrop loses the competition colour), and the calendar cards' backdrop instance becomes a plain
+    raised-slate card (.olr-fxbg in rework.uss)."""
+    n = 0
+    t = ctx.tree('FixtureBackground')
+    if not t: print('SKIP: no FixtureBackground'); return None
+    for name in ('Other', 'Licensed'):
+        r = _one(t, name, 'FixtureBackground')
+        if r: n += _tag(t, r, 'olr-mr-hide')
+    t.save()
+    for name in _FXBG_USERS:
+        t = ctx.tree(name)
+        if not t: continue
+        hit = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') == 'FixtureBackground']
+        for rid in hit: n += _tag(t, rid, 'olr-fxbg')
+        if hit: t.save()
+    return f'{n} changes' if n else None
+
+
+# B1 audit (A1214-S03, no truncation where there is room): measured on screens/B1 (1568 frame px = 2255 USS px).
+# Player profile Season Stats: the competition column (grow 1) got ~144 USS px ("Champions Le...", "Johan Cruijff S...")
+# while eleven auto-width stat columns spread ~72 USS px each over a ~777 px table. Stat columns get fixed widths that
+# fit header and values (516 px), so the competition name takes the remaining ~260.
+SEASON_STATS_COLS = {'total-apps': 52, 'gls': 40, 'asts': 40, 'expected-goals': 48, 'expected-assists': 48, 'pens': 44,
+                     'player-of-match': 44, 'yellow': 40, 'red': 40, 'shots-on-target-percentage': 72, 'average-rating': 56}
+# Fixture Schedule list: opposition and competition both grew, so "UEFA Champions League L..." was cut beside short
+# club names. Opposition fixed at 200 (longest seen "Borussia Dortmund" + crest ~175), the long date at 125.
+CAL_FIXTURE_COLS = {'opposition': (200, 0.0)}
+
+
+@patch(TABLE_VIEWS, 'Season stats and Fixture Schedule list: names whole (fixed stat columns, competition takes the rest)')
+def names_whole_tables(ctx):
+    n = 0
+    for view in ('PlayerSeasonStatsTileLargeOutfieldTableViewSettings', 'PlayerSeasonStatsTileOutfieldTableViewSettings'):
+        o = ctx.objs.get(view)
+        if not o: print('SKIP: no', view); continue
+        tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']
+        if not set(SEASON_STATS_COLS) <= {c['m_columnID'] for c in cols}:
+            print('SKIP:', view, 'is not the column set this was written for'); continue
+        for c in cols:
+            w = SEASON_STATS_COLS.get(c['m_columnID'])
+            if w is None: continue
+            m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); m['m_growWeight'] = 0.0
+            n += 1
+        o.save_typetree(tt)
+    o = ctx.objs.get('CalendarFixtureTableViewSettings')
+    if o:
+        tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']
+        for c in cols:
+            m = c['m_columnMetadata']
+            if c['m_columnID'] in CAL_FIXTURE_COLS:
+                w, g = CAL_FIXTURE_COLS[c['m_columnID']]
+                m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); m['m_growWeight'] = g; n += 1
+            elif c['m_columnID'] == 'date' and m['m_widthOverride'] == 160.0:
+                m['m_widthOverride'] = 125.0; m['m_minWidthOverride'] = 125.0; n += 1
+        o.save_typetree(tt)
+    else: print('SKIP: no CalendarFixtureTableViewSettings')
+    return f'{n} columns' if n else None

@@ -113,3 +113,12 @@ screens didn't.
 | Version | Change |
 |---|---|
 | 0.7.29 | Layout dumps on request for any role (`Dump.cs`, how-to in `plugin/DUMPS.md`). Match report bars: away halves take the away club's secondary colour, or slate, when the two primaries clash (`Kits.cs`, ask A1214-S01). Hover card data strip lines up with the tiles' outer edges and sits one tile gutter below them (ask A1214-L03). Log trimmed: automatic menu and hover-card dumps retired (dumps are on request now), pizza and census lines capped; last session's log was 105 KB against a 50 KB budget |
+- A1214-G01: `.frame-tactics-nav-menu` rule and the HT/FT `#Card-frame` fill removed from Screens' sheets (Look carries
+  them in sweep.uss / chrome.uss); `.tactics-pitch-block` stays in screens.uss and now also sets its border colour.
+- A1214-S02 (`ui-tileslayouts`): competition overview side column = fixtures 4x3 (FM's 2-fixture template) over team
+  stats 4x5, so the team stats lists (2 x 2 rows of 50 px plus headings) show whole.
+- A1214-S04 (`ui-visualtreeassets_assets_global`, `rework.uss`): FixtureBackground's competition colour and art layers
+  hidden; calendar fixture cards (General_*/Training_*Fixture*, in-match calendar card) are raised slate cards
+  (.olr-fxbg). Competitions page and Competitions Hub headers lose the competition colour stripe.
+- A1214-S03 (`ui-tableviews`): player Season Stats stat columns fixed (516 px) so the competition name takes the rest;
+  Fixture Schedule list opposition fixed at 200 px and the long date 125 px so competition names show whole.
