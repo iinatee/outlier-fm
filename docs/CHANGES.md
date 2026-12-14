@@ -113,3 +113,7 @@ screens didn't.
 | Version | Change |
 |---|---|
 | 0.7.29 | Layout dumps on request for any role (`Dump.cs`, how-to in `plugin/DUMPS.md`). Match report bars: away halves take the away club's secondary colour, or slate, when the two primaries clash (`Kits.cs`, ask A1214-S01). Hover card data strip lines up with the tiles' outer edges and sits one tile gutter below them (ask A1214-L03). Log trimmed: automatic menu and hover-card dumps retired (dumps are on request now), pizza and census lines capped; last session's log was 105 KB against a 50 KB budget |
+| Form card dates really short: FM looks texts up by the translation id, not the string, so 96320ff's `short_no_year` string changed nothing. The card now uses FM's own `[%date#1-shortest_no_year]` with its id 43440 ("21/8"); `_date_format` writes the id too | `patches.py` (`form_card`, `_date_format`; global bundle) | A1214-L04 |
+| News Home and the other news site headers (Club, For You, Around The World, Nation, Transfers Hub): slate gradient instead of the club-colour wash | `patches.py` (`report_headers_slate` list; gameworld bundle) | A1214-L05 |
+| Nav and gear dropdowns: hovering a row lights its tile (action blue with an accent outline); the row behind stays the panel colour | `styles/chrome.uss` | A1214-L06 |
+| Ownership: `.tactics-pitch-block` rule dropped (Screens'); Tactics header flat slate (`--start/--end-colour`, background) and the HT/FT `#Card-frame` near-opaque fill taken over from Screens | `styles/sweep.uss`, `styles/chrome.uss` | A1214-G01 |
