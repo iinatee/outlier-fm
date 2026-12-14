@@ -1,9 +1,4 @@
-/* Outlier's loading screens, main menu and processing screen (menus.py places the parts; this sheet styles them).
-   Sizes are stylesheet pixels: at 3440 x 1440 FM draws about 1.47 screen pixels per stylesheet pixel, so the game window
-   is about 2340 x 980 of these. Magenta (--olr-pop) is kept for data: here only the "outlier" point on the backdrop.
-   The processing card is FM's own card with more tiles (menus.py, processing_card_layout); tiles take the shared look.
-   Where an olr- class sits on an element that also carries FM classes with the same properties (the loading panel and
-   pictures), the class is repeated three times so it outweighs FM's rule (fm-override-findings). */
+/* Outlier's loading screens, main menu and processing card (menus.py places the parts). Magenta = data only. */
 
 /* ================================================================ backdrop
    assets/olr-backdrop.png (tools_backdrop.py): the deep slate wash, with the sharp layer (.olr-art, below) carrying a
@@ -263,21 +258,27 @@
     right: 0;
     bottom: 0;
     justify-content: flex-start;
-    padding: 14px 18px;
 }
 
-.olr-banner-title {
-    font-size: 20px;
-    letter-spacing: 4px;
-    -unity-font-style: bold;
+/* heading as the other menu tiles' title band (A1214-L12) */
+.olr-banner-title.olr-banner-title.olr-banner-title {
+    height: 48px;
+    padding: 0 12px;
+    margin-bottom: 6px;
+    font-size: var(--typography-size-22);
+    -unity-font-definition: var(--thematic-md-family);
+    -unity-text-align: middle-left;
     color: var(--olr-accent);
+    background-color: rgba(227, 232, 238, 0.035);
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
 }
 
-.olr-banner-sub {
+.olr-banner-sub.olr-banner-sub.olr-banner-sub {
     font-size: 13px;
     color: var(--olr-soft);
     white-space: normal;
-    margin-top: 10px;
+    margin: 4px 12px 0 12px;
 }
 
 /* ================================================================ photosensitivity warning (start-up)
