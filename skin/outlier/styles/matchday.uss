@@ -197,6 +197,10 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
+/* 5-wide half/full-time table: W/D/L hidden so names fit (Team News keeps them) */
+.olr-lt-short .olr-lt-wdl.olr-lt-wdl {
+  display: none;
+}
 
 /* Match stats (in-match tile, half/full-time team stats, the stats drop-down):... */
 #MatchExperienceGridHuman .tile-states-stats_row,
@@ -212,16 +216,13 @@
 }
 
 /* Match stats figures: FM fixes each side's figure box at 44px (inline) and cen... */
-.tile-states-stats_row > #bar > #Left-frame,
-.tile-states-stats_row > #bar > #Right-frame {
-  min-width: 52px;
-}
-
 .tile-states-stats_row > #bar > #Left-frame {
+  min-width: 52px;
   margin-right: 4px;
 }
 
 .tile-states-stats_row > #bar > #Right-frame {
+  min-width: 52px;
   margin-left: 4px;
 }
 

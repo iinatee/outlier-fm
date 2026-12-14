@@ -237,14 +237,14 @@ L, R = 'm_left', 'm_right'
 #   reports (15 rows): score header 2 / home formation 7 | viewer 12x5 over momentum, events, xG story 4x2 | away formation /
 #     the same mirrored map row, live table in the middle (past matches: action zones)
 # Reviewer 14 Dec 20:3x (workflow/reviews/B54-matchday.md):
-# - The 37th column sits BEYOND the full slices in the map row, so a core tile (the live table) cannot reach it (seen 13 Dec
-#   17:10). The outer shot maps (in the slices) may grow to 5, as in the layout that passed 13 Dec 18:20; the live table
-#   keeps max 5 for 16:9-to-21:9 widths between. Top row: formations 13/12 take the 17 spare columns (home gets the odd one).
+# - The outer shot maps (in the slices) may grow to 5, as in the layout that passed 13 Dec 18:20, so a full slice can take a
+#   spare column; the live table keeps max 5. (Its "a core tile cannot reach the spare column" was a 37-column reading;
+#   at Nathan's 38 columns B51 showed one spare column reaching the core: see the next note.)
 # Screens 14 Dec 20:4x: MEASURED in Nathan's own 19:56 shots (in match and half time, 3440 wide): the match grid is 38
 #   columns (pitch 87.2 px, tiles 74 to 3365), not 37: B51's formations both reached 13 (13+4+4+4+13), its map row
 #   5+4 | 9+12 | 4+4 (spare columns went to the left slice and the core). So BOTH formations may grow to 13 (with 12 the
 #   formation rows would stop a column short of the map rows); at 37 FM still gives them 13/12. Map row at 38: 5,4 |
-#   4,4,5,4,4 | 4,4: the live table is 5 wide, so its rows keep P, GD and Pts only (LT_COLS) and every name fits.
+#   4,4,5,4,4 | 4,4: the live table is 5 wide, so its rows show P, GD and Pts only (LT_COLS, LT_SHORT) and every name fits.
 # - Reports keep 15 rows (13 Dec 16:45 PASS: 14 left a gap under the grid): formations 4x7, viewer 12x5 (template 12x4).
 # - Growth is safe: no growable tile shares a column range with another growable tile (B47 crashed on that); the viewer
 #   block (12x4 + three 4x2) is fixed, as FM's own in-match block above its viewer is. tests/test_match_layouts.py checks it.
@@ -513,12 +513,17 @@ def live_table_positions(ctx):
 
 # ---------------------------------------------------------------- live league tables: the columns a football table has
 
-# Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the tables are 5 columns now (Reviewer B54 plan, item 4),
-# so won/drawn/lost go and played, goal difference and points stay. Measured in his 19:56 shots: a row needs ~54 px for the
-# position and arrow, 33 px to the name, 115 px for P/GD/Pts; at 5 columns (417 px tile) 'Roda JC Kerkrade' (137 px) fits
-# with ~35 px to spare. With W/D/L (6 figure cells, 223 px) the in-match row would overflow a 5-column tile and cut the points.
+# Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the match and half/full-time tables are 5 columns now
+# (Reviewer B54 plan, item 4), so there they show played, goal difference and points. Measured in his 19:56 shots: a row
+# needs ~54 px for the position and arrow, 33 px to the name, 115 px for P/GD/Pts; at 5 columns (417 px tile) 'Roda JC
+# Kerkrade' (137 px) fits with ~35 px to spare. With W/D/L (6 figure cells, 223 px) the row would overflow a 5-column tile
+# and cut the points. In match the row never gets W/D/L; the half/full-time rows (LiveTableRow, shared with Team News)
+# keep them tagged .olr-lt-wdl and hide them in the 5-wide tile (LT_SHORT, matchday.uss): Team News' table is 8 wide and
+# keeps P W D L GD Pts, as Nathan asked for a big table (13 Dec 16:15).
+WDL = ('W', 'D', 'L')
 LT_COLS = {   # row template -> [(binding path, label)], inserted before the points cell
-    'LiveTableRow': [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGoalDifference', 'GD')],
+    'LiveTableRow': [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
+                     ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')],
     'MatchLeagueTableRow': [('row.LeagueGoalDifference', 'GD')],
 }
 # FM's own figure cells that carry a word in every row ("8 Pld", "20 Pts"): bound straight to the number instead, so the
@@ -540,12 +545,13 @@ def _bind_direct(d, path, label):
     d['DebugDisplay'] = label
 
 
-@patch(GLOBAL, 'Match day > Live league tables: played and goal difference columns')
+@patch(GLOBAL, 'Match day > Live league tables: played, won, drawn, lost and goal difference columns')
 def live_table_columns(ctx):
     """Nathan 13 Dec 16:15: "Live table needs columns adding if it is going to be that big". FM's live tables (half/full
     time: LiveTableRow; in match: MatchLeagueTableRow) show only the club and points (and games played in match). Each row
-    gets cells for played (where missing) and goal difference (won/drawn/lost went 14 Dec, see LT_COLS): copies of the row's
-    points cell, bound straight to FM's own row values (the paths FM's full league tables use), tagged .olr-lt-num.
+    gets cells for played (where missing), won, drawn, lost (half/full time and Team News only, tagged .olr-lt-wdl; see
+    LT_COLS) and goal difference: copies of the row's points cell, bound straight to FM's own row values (the paths FM's
+    full league tables use), tagged .olr-lt-num.
     Nathan 18:43 ("column names and alignment ... and the league table"): the points and played cells lose their per-row
     word ("20 Pts", "8 Pld") and every figure cell gets a fixed width with its figure right-aligned (.olr-lt-num /
     .olr-lt-pts, text .olr-lt-fig), under the header row added by live_table_headers."""
@@ -563,6 +569,7 @@ def live_table_columns(ctx):
             new = t.clone(t, cell, row, 1730000000 + 10 * i, classes=classes)
             txt = t.children(new)[0]
             _bind_direct(t.sd(t.refs[txt])['data'], path, label); t.add_class(txt, 'olr-lt-fig')
+            if label in WDL: t.add_class(new, 'olr-lt-wdl')     # hidden where the table is 5 wide (LT_SHORT)
             tc = t.refs[txt]['data']['m_Classes']   # only points stay bold (the copies came from the bold points text)
             tc[:] = ['body-sm' if c == 'body-sm-strong' else c for c in tc]
             kids.insert(at + i, {'rid': new})
@@ -577,10 +584,11 @@ def live_table_columns(ctx):
 
 
 LT_HEADS = {   # list tile -> (name of the list's parent, header labels)
-    'LiveTable_4x6': ('ContentBlock', ['P', 'GD']),
-    'LiveTable_4x8': ('ContentBlock', ['P', 'GD']),   # Team News (seen without a header 13 Dec 19:03)
+    'LiveTable_4x6': ('ContentBlock', ['P', 'GD']),   # half/full time, 5 wide: W/D/L hidden (LT_SHORT)
+    'LiveTable_4x8': ('ContentBlock', ['P', 'W', 'D', 'L', 'GD']),   # Team News, 8 wide (seen without a header 13 Dec 19:03)
     'MatchLiveLeagueTableTile_4x2': ('frame', ['P', 'GD']),
 }
+LT_SHORT = {'LiveTable_4x6'}   # tiles whose list is tagged .olr-lt-short: matchday.uss hides the rows' W/D/L cells there
 
 
 @patch(GLOBAL, 'Match day > Live league tables: a header row naming the columns')
@@ -616,6 +624,7 @@ def live_table_headers(ctx):
         # container align-self flex-start), so rows stopped short of the header (Nathan 19:03 "Maligned"). Tagged for
         # matchday.uss, which holds the content container to the list's full width.
         t.add_class(lists[0], 'olr-lt-list')
+        if name in LT_SHORT: t.add_class(lists[0], 'olr-lt-short')
         t.save(); done.append(f'{name}: ' + ' '.join(heads + ['Pts']))
     return '; '.join(done) if done else None
 
