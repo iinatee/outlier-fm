@@ -231,6 +231,10 @@ def table_fixes(ctx):
         col('tactical-effectiveness-gauge', 100, 90, frm=RF), col('club-and-division', 180, 150, frm=RF),
         col('wage', 110, 100, frm=RG), col('contract-expiry-date', 110, 100, frm=RG), col('transfer-value', 120, 110, frm=RF),
         col('recommendation-short-text', 140, 140, frm=RF), col('recommendation-grade-only', frm=RF)])
+    # Medical Centre > Risk Assessment 8x4 (A5 S29, dump B31-s35-risk): the zero-width columns shared 608 px as 196/313/98 and
+    # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
+    RS = 'SquadInjuryRiskLevelSeverityTable'
+    setview(RS, [col('portrait-name', 250, 240, frm=RS), col('injury-risk-reason', 250, 240, frm=RS), col('injury-risklevel', 100, 90, frm=RS)])
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),

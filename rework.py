@@ -1288,3 +1288,21 @@ def stages_table_rows(ctx):
     sd['FixedElementSize'] = STAGES_TABLE_ROW
     t.save()
     return f'rows 24 -> {STAGES_TABLE_ROW:g}'
+
+
+RETURNED_ROW = 28.5
+
+
+@patch(GAMEWORLD, 'Recently Returned tile: list ends on whole rows')
+def recently_returned_rows(ctx):
+    """SquadRecentlyReturnedTile_8x4 (Medical Centre right column). A5 S29, dump B31-s35-ret: rows FixedElementSize 32 in a
+    ~174 px list = 5.4 rows (half row at the bottom). Rows 28.5: six whole rows."""
+    t = ctx.tree('SquadRecentlyReturnedTile_8x4')
+    if not t: print('SKIP: SquadRecentlyReturnedTile_8x4 not found'); return None
+    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
+    if len(tbl) != 1: print('SKIP: recently returned table not found', len(tbl)); return None
+    sd = t.sd(t.refs[tbl[0]])['data']
+    if sd.get('FixedElementSize') != 32.0: print('SKIP: recently returned rows not 32', sd.get('FixedElementSize')); return None
+    sd['FixedElementSize'] = RETURNED_ROW
+    t.save()
+    return f'rows 32 -> {RETURNED_ROW:g}'

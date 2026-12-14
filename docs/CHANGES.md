@@ -181,6 +181,8 @@ screens didn't.
 - A1214-S30 Youth Setup overview: candidates table 12x7 with Facilities, Intake and Loans 4x3 under it; B team and U19 fixture lists 4x6 full height on the right.
 - A1214-S27 ClubStaffTileRow rows padding 3 px (olr-stf-row): Recruitment Team list ends on 4 whole rows.
 - A1214-S31 Competition Stages league table (StagesBlock_LeagueTableGenericTemplate) rows 24 -> 30 (also news-story and live tables).
+- A5 F6 attempt 2: prediction names (.olr-mp-team) sized to the name on one line (FM .em basis 75 dropped, max 140).
+- A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 250 / reason 250 / level 100; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
