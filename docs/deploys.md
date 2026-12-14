@@ -24,6 +24,8 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B24 | 06:35 | 9a400f3 merge | 0.7.43 | gameworld `4272beb8…`, global `330d4647…`, matchday `a1cfbb29…`, rework `3be36ad0…`, state `64f4512a…`, identical; S12 FAIL 3, S17 form/meta/texts PASS |
 | B25 | 06:53 | 59da0e6 merge | 0.7.43 | gameworld `21faec0a…`, rework `d58f9d1c…`, state `64f498fd…`, identical; S12 PASS (closed), Breaking News table PASS |
 | B26 | 07:16 | a9bf19c (Look d49bf5d + Screens 665fa39) | 0.7.43 | fm-tokens `7d47d484…`, sweep `6c529e68…`, gameworld `79dd6429…`, rework `3748f457…`, state `7cfcff89…`, identical; L14 PASS, S24 footnote PASS. Workflow paused after this batch. |
+| B51 | 19:22 | 93161b7 (Screens, Reviewer rev 3) | 0.7.54 | tileslayouts 5c91a994, gameworld 53754d69, state acc5eaf1, identical; Stages league page PASS (closed) |
+| B50 | 19:12 | c2baad4 (Screens, Reviewer rev 2) | 0.7.54 | tileslayouts 5cb26c25, state f77c388d, identical; league page FAIL 4 (2 cuts) |
 | B49 | 19:02 | 15cb658 (Screens) | 0.7.54 | tileslayouts 74496cba, gameworld 46f9900f, rework 26203d65, state a66bb3c7, identical; Dynamics opens (E9 closed on FM layout) |
 | B47/B48 | 18:50 | fc9a829, 0c9330c (Screens) | 0.7.54 | tileslayouts 1853f8f3, gameworld 62e62749; CRASH on Squad > Dynamics, rolled back to B45 bundles; preview header PASS; league table FAIL 3 |
 | B45 | 18:39 | c69cb97 (Screens) | 0.7.54 | matchday 629560ff, identical; stadium line PASS |
