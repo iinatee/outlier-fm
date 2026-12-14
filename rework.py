@@ -445,6 +445,18 @@ def staff_panels(ctx):
     return f'{n} tags'
 
 
+@patch(GLOBAL, 'Staff role lists: role names on one line')
+def staff_role_names(ctx):
+    """B4 dump (workflow/dumps/B4-s05-staff-jobs.txt): the role-name cell is 388 px wide but #JobName is held at 135.8 px,
+    so "Head of Youth Development" and "Coaches (Assistant, General, ...)" wrapped to 2-3 lines. Tagged for rework.uss."""
+    t = ctx.tree('ClubStaffJobNameColoredCell')
+    if not t: print('SKIP: ClubStaffJobNameColoredCell not found'); return None
+    r = _one(t, 'JobName', 'staff role name')
+    if not r: return None
+    n = _tag(t, r, 'olr-stf-name'); t.save()
+    return f'{n} tag'
+
+
 @patch(GLOBAL, 'Staff tabs: comparison panel stretches to its tile (room for the league chart)')
 def staff_comparison_stretch(ctx):
     """The plugin appends #olr-staff-chart at the end of the comparison block's .siblock-border panel and needs that
@@ -965,6 +977,8 @@ def club_profile_boxes(ctx):
     n = _tag(t, ids['KeyPeopleFrame'], 'olr-cp-box', 'olr-cp-people')
     for k in ('LeagueHistoryFrame', 'ClubInfoTopFrame', 'MainStadiumVisible'): n += _tag(t, ids[k], 'olr-cp-box')
     for k in ('HomeKitFrame', 'AwayKitFrame', 'ThirdKitFrame'): n += _tag(t, ids[k], 'olr-cp-kit')
+    info = _one(t, 'ClubInfoBlock', 'Club Profile')   # B4 dump: 306 px column cut "Average season ticket price"
+    if info: n += _tag(t, info, 'olr-cp-info')
     for k in ('HorizontalDivider1', 'HorizontalDivider2'): n += _tag(t, ids[k], 'olr-hide')
     for r in t.named("layout-divider-solid-vertical-0") + t.named("layout-divider-solid-vertical-1") + \
             t.named('layout-divider-solid-horizontal-2'): n += _tag(t, r, 'olr-hide')
