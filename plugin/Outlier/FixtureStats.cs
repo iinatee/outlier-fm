@@ -139,6 +139,9 @@ internal static class FixtureStats
     {
         "PlayerMatchStats", "PlayerMatchStatsOnPitch", "PlayerMatchStatsSortedByFinalPosition", "MatchPlayerStats",
         "PlayerMatchData", "ContextTeamPlayerMatchStats", "HomeTeamPlayerMatchStats", "ContextTeamLineup",
+        // 0.7.28: the calendar card's 'fixture' never answered PlayerMatchStats (FM's AllPlayerStats tile binds
+        // fixture.PlayerMatchStatsSortedByFinalPosition with rows Goals/Assists/TotalRating/MatchTime/player).
+        "Match.PlayerMatchStats", "Match.PlayerMatchStatsSortedByFinalPosition", "Fixture.PlayerMatchStats", "MatchDetails.PlayerMatchStats",
     };
 
     private static void Probe(VisualElement any, TypedValue fixture, float now)
@@ -147,7 +150,7 @@ internal static class FixtureStats
         _probeAt = now;
         var names = Candidates();
         var row = Fm.Context(any, "row", out var where);
-        Note($"probing {names.Count} names on the line-up row ({(row != null ? "found in " + where : "no row value")}) and the fixture ({(fixture != null ? "found" : "none")})");
+        Note($"probing {names.Count} names on the line-up row ({(row != null ? "found in " + where + ", " + Fm.Cls(row.Get()) : "no row value")}) and the fixture ({(fixture != null ? Fm.Cls(fixture.Get()) : "none")})");
         if (row != null) Ask(row, "row", names);
         if (fixture == null) return;
         foreach (var path in ListPaths)
@@ -157,9 +160,9 @@ internal static class FixtureStats
             {
                 var list = Fm.AsList(v);
                 int n = Fm.N(list);
-                Note($"fixture.{p} -> {(list != null ? n + " items" : "no list")}");
+                var first = n > 0 ? Fm.AsTyped(list[0]) : null;
+                Note($"fixture.{p} -> {(list != null ? n + " items" : "no list")}{(first != null ? " of " + Fm.Cls(first.Get()) : "")}");
                 if (n == 0) return;
-                var first = Fm.AsTyped(list[0]);
                 if (first != null) Ask(first, p, names);
             }));
         }
