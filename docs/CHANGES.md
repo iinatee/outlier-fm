@@ -168,6 +168,9 @@ screens didn't.
 - A1214-S15 (dump B20-s15-bio2): staff biography placeholder name (BiographyPortraitMedium/Small) 14 px, wraps in its box.
 - A1214-S12 attempt 2 (B22: 60 px comp cell cut club names): comp floor 52 (flex-shrink math from B20 dump: club gets >= its pre-B21 97 px), venue right margin 8 -> 4, focus title 12 px ('Tactical Focus - In Possession').
 - A1214-S13 parked: B22 dump shows the Player Database columns at the 12 Dec Outlier widths (nation 110, club 170, personality 150, x0.975) plus two extra columns = FM's persisted view state in Nathan's preferences; view defaults can't reach it (same as S11).
+- A1214-S12 attempt 3 (dump B23-s12-club: .width-86px held the comp cell at 86, date shrank instead): comp width/max 52, FixtureDate (olr-fx-date) max 54 no shrink; club gets ~100.
+- A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
+- A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room); Breaking News league table chain to grow is ~20 levels of switches: needs a Reviewer plan.
 
 ## Plugin (`plugin/`, Data)
 

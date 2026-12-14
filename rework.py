@@ -1064,6 +1064,10 @@ def fixture_row_venue(ctx):
     cr = _one(t, 'CompRemapper', 'FixtureRow')
     par = [r for r in t.refs if 'data' in t.refs[r] and cr in t.children(r)] if cr else []
     if len(par) == 1: n += _tag(t, par[0], 'olr-fx-comp')
+    # B23 (dump B23-s12-club): the comp cell's .width-86px held 86 (content 50) and the date (inline width 100) shrank
+    # instead, so clubs still got 79. Comp 52 and date 54 are now capped and fixed; the club takes what is left (~100).
+    d = _one(t, 'FixtureDate', 'FixtureRow')
+    if d: n += _tag(t, d, 'olr-fx-date')
     else: print('SKIP: FixtureRow competition cell not found')
     t.save()
     return f'{n} tags'
@@ -1102,6 +1106,12 @@ def news_footer(ctx):
     d = [_one(t, k, 'news footer') for k in ('Divider1', 'Divider2')]
     if not f or not all(d): return None
     n = _tag(t, f, 'olr-news-foot') + sum(_tag(t, x, 'olr-news-div') for x in d); t.save()
+    # A1214-S17 (dump B23-s17-bn-title): More Stories footers (NewsItemFooter, no category) cut "Roda JC Kerkra..." by 4 px
+    t = ctx.tree('NewsItemFooter')
+    f = _one(t, 'Footer', 'news item footer') if t else None
+    if f:
+        n += _tag(t, f, 'olr-news-foot') + sum(_tag(t, x, 'olr-news-div') for x in t.named('Divider1') + t.named('Divider2'))
+        t.save()
     return f'{n} tags'
 
 
