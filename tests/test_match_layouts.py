@@ -56,8 +56,8 @@ def test_no_two_growable_tiles_share_columns():
 
 
 def test_every_row_can_take_the_spare_column():
-    """At 3440 the grid is 37 columns: core 20 + slices 8 + 8 + 1. Where both slices are full, only a slice tile reaches
-    the 37th column; where they are empty, a core tile must grow."""
+    """Beyond core 20 + slices 8 + 8 the grid has spare columns (Nathan's 3440: 2, see the next test). Where both slices are
+    full, a slice tile must be able to take one; where they are empty, a core tile must grow."""
     for name, spec in M.MATCH_LAYOUTS.items():
         for row in range(_rows(spec)):
             here = [t for t in spec if t[2] <= row < t[2] + t[4]]
@@ -66,3 +66,22 @@ def test_every_row_can_take_the_spare_column():
                 assert any(t[6] > t[3] for t in sliced), f'{name}: row {row} has full slices but no slice tile may grow'
             else:
                 assert any(t[6] > t[3] for t in here), f'{name}: row {row} has no growable tile'
+
+
+GRID_3440 = 38   # measured in Nathan's own shots, 14 Dec 19:56 (in match and half time): pitch 87.2 px, tiles x 74..3365
+
+
+def test_every_row_reaches_the_measured_38_columns():
+    """At Nathan's 3440 the match grid is 38 columns, not the 37 measured 13 Dec: B51 filled it with formations 13 + 13
+    either side of a 12-wide middle, and its map rows as left slice 9 (shot map 5), core 21 (live table 9), right slice 8.
+    So every row must reach 38: rows without slice tiles by core growth alone, rows with slice tiles with the left slice
+    able to reach 9 and the core 21 (Screens, 14 Dec 20:4x; a formation capped at 12 left the top row a column short)."""
+    for name, spec in M.MATCH_LAYOUTS.items():
+        for row in range(_rows(spec)):
+            here = [t for t in spec if t[2] <= row < t[2] + t[4]]
+            cap = {side: sum(t[6] for t in here if t[7] == side) for side in (None, M.L, M.R)}
+            if any(t[7] for t in here):
+                assert cap[M.L] >= SLICE_W + 1 and cap[None] >= CORE_W + 1 and cap[M.R] >= SLICE_W, \
+                    f'{name}: row {row} can reach only {cap}'
+            else:
+                assert cap[None] >= GRID_3440, f'{name}: row {row} reaches {cap[None]} of {GRID_3440} columns'

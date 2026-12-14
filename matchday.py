@@ -231,8 +231,8 @@ L, R = 'm_left', 'm_right'
 # average positions and heat map (Data fills the heat map tile with a team heat map), plus live table, momentum,
 # events, dugout; match stats once (the viewer's two team panels; the stand-alone Match Stats tile is gone).
 # Every slot is a template size FM ships (FM picks a tile's template from its slot). The viewer does not grow (tiles
-# under it don't; B47's stacked growable tiles crashed FM): the home formation takes the odd spare column.
-#   in match (12 rows): home formation 12-13 | match viewer 12 over events 4x2, momentum 4x2, dugout 4x2 | away formation 12
+# under it don't; B47's stacked growable tiles crashed FM): the formations take the spare columns.
+#   in match (12 rows): home formation 13 | match viewer 12 over events 4x2, momentum 4x2, dugout 4x2 | away formation 13
 #     home shots | home passes ][ home avg pos | home heat | live table 4-5 | away heat | away avg pos ][ away passes | away shots
 #   reports (15 rows): score header 2 / home formation 7 | viewer 12x5 over momentum, events, xG story 4x2 | away formation /
 #     the same mirrored map row, live table in the middle (past matches: action zones)
@@ -240,6 +240,11 @@ L, R = 'm_left', 'm_right'
 # - The 37th column sits BEYOND the full slices in the map row, so a core tile (the live table) cannot reach it (seen 13 Dec
 #   17:10). The outer shot maps (in the slices) may grow to 5, as in the layout that passed 13 Dec 18:20; the live table
 #   keeps max 5 for 16:9-to-21:9 widths between. Top row: formations 13/12 take the 17 spare columns (home gets the odd one).
+# Screens 14 Dec 20:4x: MEASURED in Nathan's own 19:56 shots (in match and half time, 3440 wide): the match grid is 38
+#   columns (pitch 87.2 px, tiles 74 to 3365), not 37: B51's formations both reached 13 (13+4+4+4+13), its map row
+#   5+4 | 9+12 | 4+4 (spare columns went to the left slice and the core). So BOTH formations may grow to 13 (with 12 the
+#   formation rows would stop a column short of the map rows); at 37 FM still gives them 13/12. Map row at 38: 5,4 |
+#   4,4,5,4,4 | 4,4: the live table is 5 wide, so its rows keep P, GD and Pts only (LT_COLS) and every name fits.
 # - Reports keep 15 rows (13 Dec 16:45 PASS: 14 left a gap under the grid): formations 4x7, viewer 12x5 (template 12x4).
 # - Growth is safe: no growable tile shares a column range with another growable tile (B47 crashed on that); the viewer
 #   block (12x4 + three 4x2) is fixed, as FM's own in-match block above its viewer is. tests/test_match_layouts.py checks it.
@@ -248,7 +253,7 @@ IN_MATCH = [
     ('MatchViewer', 4, 0, 12, 4, (12, 4), 12, None),
     ('MatchEvents', 4, 4, 4, 2, (4, 2), 4, None), ('MatchMomentum', 8, 4, 4, 2, (4, 2), 4, None),
     ('Dugout', 12, 4, 4, 2, (4, 2), 4, None),
-    ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 12, None),
+    ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 13, None),
     ('AveragePositionsHome', 0, 6, 4, 6, (4, 6), 4, None), ('HeatMapHome', 4, 6, 4, 6, (4, 6), 4, None),
     ('LiveLeagueTable', 8, 6, 4, 6, (4, 2), 5, None),
     ('HeatMapAway', 12, 6, 4, 6, (4, 6), 4, None), ('AveragePositionsAway', 16, 6, 4, 6, (4, 6), 4, None),
@@ -261,7 +266,7 @@ REPORT = [
     ('MatchViewer', 4, 2, 12, 5, (12, 4), 12, None),
     ('MatchMomentum', 4, 7, 4, 2, (4, 2), 4, None), ('MatchEvents', 8, 7, 4, 2, (4, 2), 4, None),
     ('xGStory', 12, 7, 4, 2, (4, 2), 4, None),
-    ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 12, None),
+    ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 13, None),
     ('AveragePositionsHome', 0, 9, 4, 6, (4, 6), 4, None), ('HeatMapHome', 4, 9, 4, 6, (4, 6), 4, None),
     ('LiveTable', 8, 9, 4, 6, (4, 6), 5, None),
     ('HeatMapAway', 12, 9, 4, 6, (4, 6), 4, None), ('AveragePositionsAway', 16, 9, 4, 6, (4, 6), 4, None),
@@ -466,13 +471,55 @@ def live_table_rows(ctx):
     return 'club column tagged olr-lt-team, row root olr-lt-mrow'
 
 
+# Two-digit positions ran into the movement arrow ("10" touching it in Nathan's half-time shot, 14 Dec 19:56): the position
+# text sits in a fixed inline box narrower than "10" (half/full time LiveTableRow #NumberText 18 px, in match the
+# MatchLeagueTableRow position text 20 px). Each box becomes 26 px, centred as before. The width and height share one inline
+# dimension, so the width gets a dimension of its own. Inline, so no stylesheet selector (the skin is at its 800 budget).
+LT_POS_BOX = 26.0
+WIDTH_ID = 131105            # inline property id of width (fmui.PROPERTY_NAMES)
+
+
+def _position_text(t, name):
+    if name == 'LiveTableRow':
+        return t.named('NumberText')
+    return [rid for rid, r in t.refs.items() if t.sd(r) and
+            ((t.sd(r)['data'].get('TextBinding') or {}).get('m_direct') or {}).get('Path', {}).get('m_path') == 'row.TablePosition']
+
+
+@patch(GLOBAL, 'Match day > Live league tables: two-digit positions clear of the arrow')
+def live_table_positions(ctx):
+    done = []
+    for name, was in (('LiveTableRow', 18.0), ('MatchLeagueTableRow', 20.0)):
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: {name} not found'); continue
+        pos = _position_text(t, name)
+        if len(pos) != 1: print(f'SKIP: {name}: position text not found', len(pos)); continue
+        pid = t.tt['inlineSheet']['m_PathID']
+        sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+        ri = t.refs[pos[0]]['data'].get('m_RuleIndex', -1)
+        if sh is None or ri < 0: print(f'SKIP: {name}: position inline rule not found'); continue
+        st = sh.read_typetree()
+        w = [p for p in st['m_Rules'][ri]['m_Properties'] if p.get('m_Id') == WIDTH_ID]
+        if len(w) != 1 or len(w[0]['m_Values']) != 1 or w[0]['m_Values'][0]['m_ValueType'] != 3:
+            print(f'SKIP: {name}: position width not as expected'); continue
+        dim = st['dimensions'][w[0]['m_Values'][0]['valueIndex']]
+        if dim != {'unit': 1, 'value': was}: print(f'SKIP: {name}: position width is {dim}, not {was:g} px'); continue
+        st['dimensions'].append({'unit': 1, 'value': LT_POS_BOX})
+        w[0]['m_Values'][0]['valueIndex'] = len(st['dimensions']) - 1
+        sh.save_typetree(st)
+        done.append(f'{name} {was:g} -> {LT_POS_BOX:g}')
+    return ', '.join(done) if done else None
+
+
 # ---------------------------------------------------------------- live league tables: the columns a football table has
 
+# Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the tables are 5 columns now (Reviewer B54 plan, item 4),
+# so won/drawn/lost go and played, goal difference and points stay. Measured in his 19:56 shots: a row needs ~54 px for the
+# position and arrow, 33 px to the name, 115 px for P/GD/Pts; at 5 columns (417 px tile) 'Roda JC Kerkrade' (137 px) fits
+# with ~35 px to spare. With W/D/L (6 figure cells, 223 px) the in-match row would overflow a 5-column tile and cut the points.
 LT_COLS = {   # row template -> [(binding path, label)], inserted before the points cell
-    'LiveTableRow': [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
-                     ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')],
-    'MatchLeagueTableRow': [('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
-                            ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')],
+    'LiveTableRow': [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGoalDifference', 'GD')],
+    'MatchLeagueTableRow': [('row.LeagueGoalDifference', 'GD')],
 }
 # FM's own figure cells that carry a word in every row ("8 Pld", "20 Pts"): bound straight to the number instead, so the
 # header row names them once. (format bytes, path, class)
@@ -493,12 +540,12 @@ def _bind_direct(d, path, label):
     d['DebugDisplay'] = label
 
 
-@patch(GLOBAL, 'Match day > Live league tables: won, drawn, lost and goal difference columns')
+@patch(GLOBAL, 'Match day > Live league tables: played and goal difference columns')
 def live_table_columns(ctx):
     """Nathan 13 Dec 16:15: "Live table needs columns adding if it is going to be that big". FM's live tables (half/full
     time: LiveTableRow; in match: MatchLeagueTableRow) show only the club and points (and games played in match). Each row
-    gets cells for played (where missing), won, drawn, lost and goal difference: copies of the row's points cell, bound
-    straight to FM's own row values (the paths FM's full league tables use: row.LeagueGamesWon etc.), tagged .olr-lt-num.
+    gets cells for played (where missing) and goal difference (won/drawn/lost went 14 Dec, see LT_COLS): copies of the row's
+    points cell, bound straight to FM's own row values (the paths FM's full league tables use), tagged .olr-lt-num.
     Nathan 18:43 ("column names and alignment ... and the league table"): the points and played cells lose their per-row
     word ("20 Pts", "8 Pld") and every figure cell gets a fixed width with its figure right-aligned (.olr-lt-num /
     .olr-lt-pts, text .olr-lt-fig), under the header row added by live_table_headers."""
@@ -530,9 +577,9 @@ def live_table_columns(ctx):
 
 
 LT_HEADS = {   # list tile -> (name of the list's parent, header labels)
-    'LiveTable_4x6': ('ContentBlock', ['P', 'W', 'D', 'L', 'GD']),
-    'LiveTable_4x8': ('ContentBlock', ['P', 'W', 'D', 'L', 'GD']),   # Team News (seen without a header 13 Dec 19:03)
-    'MatchLiveLeagueTableTile_4x2': ('frame', ['P', 'W', 'D', 'L', 'GD']),
+    'LiveTable_4x6': ('ContentBlock', ['P', 'GD']),
+    'LiveTable_4x8': ('ContentBlock', ['P', 'GD']),   # Team News (seen without a header 13 Dec 19:03)
+    'MatchLiveLeagueTableTile_4x2': ('frame', ['P', 'GD']),
 }
 
 
@@ -540,7 +587,7 @@ LT_HEADS = {   # list tile -> (name of the list's parent, header labels)
 def live_table_headers(ctx):
     """Nathan 18:43: the live table's figures had no column names. A header row goes above the list in the half/full-time
     tile (LiveTable_4x6, also the drop-down's table page, where matchday.uss hides it with the extra columns) and the in-match
-    tile: a spacer over the position and club, then P W D L GD Pts as static labels (copies of a plain Label from
+    tile: a spacer over the position and club, then P GD Pts as static labels (copies of a plain Label from
     xGStoryTile_4x4) sized like the cells (.olr-lt-num / .olr-lt-pts) and right-aligned like their figures."""
     src = ctx.tree('xGStoryTile_4x4')
     lab = src.named('Delimiter') if src else []
