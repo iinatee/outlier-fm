@@ -440,6 +440,7 @@ def staff_panels(ctx):
         if len(fb) == 1: n += _tag(t, fb[0], 'olr-stf-feedback')
     for r in t.named('layout-divider-solid-horizontal-0') + t.named('layout-divider-solid-horizontal-2'): n += _tag(t, r, 'olr-hide')
     for r in t.with_class('heading-md'): n += _tag(t, r, 'olr-stf-title')
+    if jobs: n += _tag(t, jobs, 'olr-stf-grow')   # B1 audit S05: inline height 55% left the list scrolling over empty space
     t.save()
     return f'{n} tags'
 
@@ -944,3 +945,28 @@ def names_whole_tables(ctx):
         o.save_typetree(tt)
     else: print('SKIP: no CalendarFixtureTableViewSettings')
     return f'{n} columns' if n else None
+
+
+@patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')
+def club_profile_boxes(ctx):
+    """Club > Club Profile (ClubProfileBlock). B1 audit (A1214-S05): the kits row showed two 180 px kits then ~1,000 px
+    empty, and Kits / Key People / League History were lines on one flat panel. Key People moves into the kits row
+    (FM's row: kit frames are inline max-width 180) and takes the rest of it; the kits, Key People, League History and
+    the left column's club facts and stadium become boxes; the dividers between them go."""
+    t = ctx.tree('ClubProfileBlock')
+    if not t: print('SKIP: ClubProfileBlock not found'); return None
+    ids = {k: _one(t, k, 'Club Profile') for k in ('KeyPeopleFrame', 'LeagueHistoryFrame', 'ClubInfoTopFrame',
+                                                  'MainStadiumVisible', 'HomeKitFrame', 'AwayKitFrame', 'ThirdKitFrame',
+                                                  'HorizontalDivider1', 'HorizontalDivider2')}
+    if not all(ids.values()): return None
+    row = t.refs[ids['HomeKitFrame']]['data']['m_Parent']['rid']
+    if t.refs[ids['AwayKitFrame']]['data']['m_Parent']['rid'] != row: print('SKIP: Club Profile kits not in one row'); return None
+    _move(t, ids['KeyPeopleFrame'], row)
+    n = _tag(t, ids['KeyPeopleFrame'], 'olr-cp-box', 'olr-cp-people')
+    for k in ('LeagueHistoryFrame', 'ClubInfoTopFrame', 'MainStadiumVisible'): n += _tag(t, ids[k], 'olr-cp-box')
+    for k in ('HomeKitFrame', 'AwayKitFrame', 'ThirdKitFrame'): n += _tag(t, ids[k], 'olr-cp-kit')
+    for k in ('HorizontalDivider1', 'HorizontalDivider2'): n += _tag(t, ids[k], 'olr-hide')
+    for r in t.named("layout-divider-solid-vertical-0") + t.named("layout-divider-solid-vertical-1") + \
+            t.named('layout-divider-solid-horizontal-2'): n += _tag(t, r, 'olr-hide')
+    t.save()
+    return f'{n} tags, Key People beside the kits'

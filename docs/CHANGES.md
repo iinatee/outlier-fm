@@ -122,3 +122,7 @@ screens didn't.
   (.olr-fxbg). Competitions page and Competitions Hub headers lose the competition colour stripe.
 - A1214-S03 (`ui-tableviews`): player Season Stats stat columns fixed (516 px) so the competition name takes the rest;
   Fixture Schedule list opposition fixed at 200 px and the long date 125 px so competition names show whole.
+- A1214-S05 (`ui-visualtreeassets_assets_gameworld`, `rework.uss`): Staff overview role lists grow into the panel's
+  spare height (FM's inline height 55% left them scrolling over ~90 px of empty space). Club Profile: Key People sits
+  in the kits row beside the kits (the row had ~1,000 px empty); kits, Key People, League History, club facts and
+  stadium are boxes; the dividers between them go. `matchday.uss` long comments cut to one line (rules unchanged).

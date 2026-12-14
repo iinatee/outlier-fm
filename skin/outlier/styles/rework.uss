@@ -681,3 +681,17 @@
     border-color: var(--olr-border);
     border-radius: 3px;
 }
+.olr-stf-grow.olr-stf-grow.olr-stf-grow { flex-grow: 1; }
+
+/* Club Profile (A1214-S05) */
+.olr-cp-box.olr-cp-box.olr-cp-box,
+.olr-cp-kit.olr-cp-kit.olr-cp-kit {
+    padding: 8px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+.olr-cp-kit.olr-cp-kit.olr-cp-kit { margin-right: 12px; padding: 8px; }
+.olr-cp-box.olr-cp-box.olr-cp-box { margin-bottom: 12px; }
+.olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
