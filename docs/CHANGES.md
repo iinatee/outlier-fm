@@ -166,6 +166,8 @@ screens didn't.
 - A1214-S12 (dumps B20-s12-*): FixtureRow competition cell tagged olr-fx-comp, min-width 60 ('U...' for UCL); ClubStaffTileRow role text inline width 136 removed, 190 in USS (3-line 'Coaches (...)' row ran past the tile); training focus dropdown padding 4 + title 13 px.
 - A1214-S16 (dumps B20-s16-*): News Home and For You Top Fixtures strip 164 -> 228 px like Around The World; NewsItemCategoryFooter wraps, divider gaps 4 px ('Competiti...').
 - A1214-S15 (dump B20-s15-bio2): staff biography placeholder name (BiographyPortraitMedium/Small) 14 px, wraps in its box.
+- A1214-S12 attempt 2 (B22: 60 px comp cell cut club names): comp floor 52 (flex-shrink math from B20 dump: club gets >= its pre-B21 97 px), venue right margin 8 -> 4, focus title 12 px ('Tactical Focus - In Possession').
+- A1214-S13 parked: B22 dump shows the Player Database columns at the 12 Dec Outlier widths (nation 110, club 170, personality 150, x0.975) plus two extra columns = FM's persisted view state in Nathan's preferences; view defaults can't reach it (same as S11).
 
 ## Plugin (`plugin/`, Data)
 
@@ -197,3 +199,6 @@ screens didn't.
 | Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |
 | Sub-section nav labels 13px (was FM's 14px body-md): Training's 7 long tabs still pushed the bookmarks ~36 USS past the edge; saves ~60 USS there | `styles/chrome.uss` | A1214-L11 |
 | Main menu Video Guides card: its heading is now the same title band as the other menu tiles (22px thematic font, accent, faint band and divider, 12px inset) instead of a 20px spaced bold label | `styles/menus.uss` (header comment shortened) | A1214-L12 |
+| Pre-match Team Selection header: the club band at 40% over the dark bar (same mix as the L09 veil), so the light subtitle reads; club colour kept as a muted accent | `styles/chrome.uss` | A1214-L13 |
+| Inbox story headers (NewsStoryHeaderDynamicBackground: club, competition, nation): FM's overlay-black-60 has no style, so the band showed at full strength; slate veil added under the content, colour kept muted | `menus.py` (story_headers_toned), `styles/chrome.uss` | A1214-L13 |
+| Load Game dialog: list frame at least 496px (was 470.5) and the details pane may shrink, so whole save names fit beside the 130px Last saved column | `styles/menus.uss` | A1214-S-L12b |
