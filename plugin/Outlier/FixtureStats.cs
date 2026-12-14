@@ -24,7 +24,7 @@ internal static class FixtureStats
 
     private static readonly (string Key, string Label, Regex Exact, Regex Loose, bool Pct)[] Wanted =
     {
-        ("min", "Min", new("^(MinutesPlayed|Minutes|MinsPlayed|TimePlayed|MatchMinutes|MatchTime)$"), new("Minute"), false),
+        ("min", "Min", new("^(MinutesPlayed|Minutes|MinsPlayed|TimePlayed|MatchMinutes)$"), new("Minute"), false),
         ("gls", "Gls", new("^(Goals|GoalsScored|MatchGoals)$"), new("^Goals?$|GoalsScored"), false),
         ("ast", "Ast", new("^(Assists|MatchAssists)$"), new("^Assist"), false),
         ("sht", "Sht", new("^(Shots|ShotsTotal|TotalShots|ShotsAttempted|ShotsTaken)$"), new("^Shots"), false),
