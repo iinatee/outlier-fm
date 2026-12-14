@@ -982,6 +982,15 @@ def names_whole_tables(ctx):
                 m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); n += 1
             o.save_typetree(tt)
     else: print('SKIP: no PreviousMeettingFixtureTableViewSettings_8x4')
+    o = ctx.objs.get('CompetitionStagesTile_8xN_TableViewSettings')
+    if o:   # A1214-S08 (dump B12-s08-cl2): CL table team cell 149 (scrollbar) < "Borussia Dortmund" 156; stats 32 -> 30
+        tt = o.read_typetree()
+        for c in tt['m_tableView']['m_tableConfig']:
+            m = c['m_columnMetadata']
+            if c['m_columnID'] not in ('position', 'team-compact', 'form') and m['m_widthOverride'] == 32.0:
+                m['m_widthOverride'] = 30.0; m['m_minWidthOverride'] = 30.0; n += 1
+        o.save_typetree(tt)
+    else: print('SKIP: no CompetitionStagesTile_8xN_TableViewSettings')
     for view in ('PlayerHistorySummaryOutfieldTableViewSettings', 'PlayerHistorySummaryGoalkeeperTableViewSettings'):
         o = ctx.objs.get(view)
         if not o: print('SKIP: no', view); continue
@@ -1008,30 +1017,35 @@ def tactics_tile_buttons(ctx):
     return f'{n} rows' if n else None
 
 
-@patch(GAMEWORLD, 'Competitions cards: cup tie names whole (sides sized by their names, not fixed halves)')
+@patch(GAMEWORLD, 'Competitions cards: cup tie names whole (two lines when long, score column centred)')
 def cup_tie_names(ctx):
     """Portal > Competitions cup cards (CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock). A1214-S08, dump
     B11-s08-tie-p: #LeftSide/#RightSide are INLINE width 50% around the score, so each name gets ~123 px of a 325 px
-    row: "Roda JC Kerkrade" (needs ~163) was cut beside a short "Lens"/"AZ". The inline widths go: both sides keep
-    flex-grow and size from their names, so a long and a short name share the row."""
+    row and "Roda JC Kerkrade" (~163) was cut. Attempt 1 dropped the 50% (names whole, B12) but the score boxes then
+    stepped 718-762 px row to row on the KNVB list (ragged). Now the halves stay (score centred) and a long name takes
+    a second line: the 43.75 px list row fits two 16.4 px lines once its padding is 5 px top and bottom."""
     t = ctx.tree('CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock')
     if not t: print('SKIP: cup tie row not found'); return None
-    sides = [_one(t, k, 'cup tie row') for k in ('LeftSide', 'RightSide')]
-    if not all(sides): return None
-    pid = t.tt['inlineSheet']['m_PathID']
-    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
-    if sh is None: print('SKIP: cup tie inline sheet not found'); return None
-    st = sh.read_typetree(); done = set()
-    for rid in sides:
-        ri = t.refs[rid]['data'].get('m_RuleIndex', -1)
-        if ri < 0 or ri in done: continue
-        props = st['m_Rules'][ri]['m_Properties']
-        keep = [p for p in props if p.get('m_Id') != 131105]   # width
-        if len(keep) != len(props) - 1: print('SKIP: cup tie side inline width not found'); return None
-        st['m_Rules'][ri]['m_Properties'] = keep; done.add(ri)
-    sh.save_typetree(st)
-    n = sum(_tag(t, r, 'olr-tie-side') for r in sides); t.save()
-    return f'{len(done)} inline widths removed, {n} tags'
+    ids = {k: _one(t, k, 'cup tie row') for k in ('LeftSide', 'RightSide', 'Row')}
+    if not all(ids.values()): return None
+    pad = next((r for r in t.with_class('padding-global-padding-regular') if ids['Row'] in t.children(r)), None)
+    if pad is None: print('SKIP: cup tie row padding element not found'); return None
+    n = _tag(t, ids['LeftSide'], 'olr-tie-side', 'olr-tie-home') + _tag(t, ids['RightSide'], 'olr-tie-side')
+    n += _tag(t, pad, 'olr-tie-pad'); t.save()
+    return f'{n} tags'
+
+
+@patch(GAMEWORLD, 'Fixture rows: venue letter clear of the result')
+def fixture_row_venue(ctx):
+    """FixtureRow (side Fixture Schedule tiles, e.g. Training > Overview). A1214-S09, dump B12-s09-venue2: the venue text
+    (inline width 16, margin left only) sat flush against the 60 px result box, whose dot starts at its left edge:
+    "Napoli  A● 0 - 2". The venue keeps its 16 px (no shrink) and gets a right margin."""
+    t = ctx.tree('FixtureRow')
+    if not t or not t.named('BindingRoot_FixtureRow'): print('SKIP: FixtureRow (tile row) not found'); return None
+    v = _one(t, 'FixtureVenueShort', 'FixtureRow')
+    if not v: return None
+    n = _tag(t, v, 'olr-fx-venue'); t.save()
+    return f'{n} tag'
 
 
 @patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')
