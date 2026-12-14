@@ -170,6 +170,7 @@ screens didn't.
 - A1214-S13 parked: B22 dump shows the Player Database columns at the 12 Dec Outlier widths (nation 110, club 170, personality 150, x0.975) plus two extra columns = FM's persisted view state in Nathan's preferences; view defaults can't reach it (same as S11).
 - A1214-S12 attempt 3 = Reviewer diff (reviews/A1214-S12-fixture-row.diff): FixtureRow date/club/result UXML-inline widths 100/170/60 removed (olr-fx-date/club/res); date min 58, comp auto min 52, result 44, club grows from 0 (~98.6 px vs Barcelona 89.2).
 - A1214-S12 attempt 4 = Reviewer revision (B24 FAIL: club 0 wide, tile root shrank to 190): club keeps FM's inline 170 (tag only), no flex-basis 0; only the club shrinks (~98).
+- A1214-S24 (dump A4-s22-squeeze): relationship tile opinion icon gap 4 -> 1 (olr-rel-icon) so 'Holds you in the highest regard as a manager' is whole.
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
