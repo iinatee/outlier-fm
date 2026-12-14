@@ -139,20 +139,3 @@
   border-color: rgb(29, 38, 50);
   border-width: 2px;
 }
-
-/* A1214-D09 (Gate A2): the verdict chip in narrow tiles (Portal > DATA HUB) cut its text ("Performing much bett...").
-   Where the tile has no room for one line, the chip grows to two lines instead of cutting. */
-#HasPerformanceValue .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-  height: auto;
-  min-height: 24px;
-  flex-shrink: 1;
-  padding-top: 3px;
-  padding-bottom: 3px;
-}
-
-#HasPerformanceValue .data_display-string-thematic-accent #Label.body-sm {
-  white-space: normal;
-  text-overflow: clip;
-  overflow: visible;
-  flex-shrink: 1;
-}
