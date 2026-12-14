@@ -152,6 +152,14 @@ def around_the_world(ctx):
             if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = ATW_FIXTURE_WIDTH; n += 1
             else: print('SKIP: Top Fixtures width is not 164', sd.get('FixedElementSize'))
             t.save()
+    # A1214-S16 (dump B20-s16-strip2): News Home / For You headers carry the same 164 px strip ("Go Ahead Ea...")
+    for hn in ('NewsHomeSiteHeader', 'NewsForYouSiteHeader'):
+        t = ctx.tree(hn)
+        fl = _one(t, 'TodaysFixturesList', hn) if t else None
+        if not fl: continue
+        sd = t.sd(t.refs[fl])['data']
+        if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = ATW_FIXTURE_WIDTH; n += 1; t.save()
+        else: print(f'SKIP: {hn} fixtures width is not 164', sd.get('FixedElementSize'))
     t = ctx.tree('NewsFixtureListItem')
     if t:
         top = t.with_class('greyed-out-background')
@@ -1050,8 +1058,70 @@ def fixture_row_venue(ctx):
     if not t or not t.named('BindingRoot_FixtureRow'): print('SKIP: FixtureRow (tile row) not found'); return None
     v = _one(t, 'FixtureVenueShort', 'FixtureRow')
     if not v: return None
-    n = _tag(t, v, 'olr-fx-venue'); t.save()
-    return f'{n} tag'
+    n = _tag(t, v, 'olr-fx-venue')
+    # A1214-S12 (dump B20-s12-comp2): the competition cell (SIVisible > CompRemapper, basis 86) shrank to 49 in the
+    # 289 px tile, cutting "UCL" to "U...": rework.uss gives it a 60 px floor (icon + 4-letter short name).
+    cr = _one(t, 'CompRemapper', 'FixtureRow')
+    par = [r for r in t.refs if 'data' in t.refs[r] and cr in t.children(r)] if cr else []
+    if len(par) == 1: n += _tag(t, par[0], 'olr-fx-comp')
+    else: print('SKIP: FixtureRow competition cell not found')
+    t.save()
+    return f'{n} tags'
+
+
+@patch(GLOBAL, 'Coaching team tile: role names on fewer lines')
+def club_staff_roles(ctx):
+    """ClubStaffTileRow (Training > Overview Coaching Team tile, 4x2). A1214-S12, dump B20-s12-coach2: the role text is
+    INLINE width 136 beside a 136 px icon list holding one or two 15 px icons, so "Coaches (Assistant, General,
+    Goalkeeping, Fitness)" took 3 lines and the list ran past the tile ("Coaches (Assistant, ..." cut at the bottom).
+    The inline width goes; rework.uss gives the text 190 px (rows 26 + 26 + 45 = 97 of the 100 px list)."""
+    t = ctx.tree('ClubStaffTileRow')
+    if not t: print('SKIP: ClubStaffTileRow not found'); return None
+    tx = _one(t, 'text', 'staff tile row')
+    if not tx: return None
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    ri = t.refs[tx]['data'].get('m_RuleIndex', -1)
+    if sh is None or ri < 0: print('SKIP: staff role inline rule not found'); return None
+    st = sh.read_typetree(); props = st['m_Rules'][ri]['m_Properties']
+    keep = [p for p in props if p.get('m_Id') != 131105]   # width
+    if len(keep) != len(props) - 1: print('SKIP: staff role inline width not found'); return None
+    st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
+    n = _tag(t, tx, 'olr-stf-role'); t.save()
+    return f'inline width removed, {n} tag'
+
+
+@patch(GAMEWORLD, 'News footers: category and competition whole')
+def news_footer(ctx):
+    """NewsItemCategoryFooter (every news tile). A1214-S16, dump B20-s16-meta2: the footer row is 267 px of items in a
+    263 px hero tile, so "Competition" shrank to "Competiti..." and "Keuken Kampioen Divisie" was cut. rework.uss
+    narrows the divider gaps and lets the row wrap, so a long competition goes to a second line instead."""
+    t = ctx.tree('NewsItemCategoryFooter')
+    if not t: print('SKIP: NewsItemCategoryFooter not found'); return None
+    f = _one(t, 'Footer', 'news footer')
+    d = [_one(t, k, 'news footer') for k in ('Divider1', 'Divider2')]
+    if not f or not all(d): return None
+    n = _tag(t, f, 'olr-news-foot') + sum(_tag(t, x, 'olr-news-div') for x in d); t.save()
+    return f'{n} tags'
+
+
+@patch(GLOBAL, 'Staff biography placeholder: name whole')
+def bio_staff_name(ctx):
+    """BiographyPortraitMedium/Small (staff with no picture). A1214-S15, dump B20-s15-bio2: the placeholder name is
+    20 px text in a 100 px box ("L. Mandela So"). rework.uss: 14 px, wraps inside the box."""
+    n = 0
+    for nm in ('BiographyPortraitMedium', 'BiographyPortraitSmall'):
+        t = ctx.tree(nm)
+        st = _one(t, 'IsStaff', nm) if t else None
+        if not st: continue
+        txt = []
+        stack = [st]
+        while stack:
+            r = stack.pop(); stack += t.children(r)
+            if t.refs[r]['data'].get('m_FullTypeName', '').endswith('SIText'): txt.append(r)
+        if len(txt) == 1: n += _tag(t, txt[0], 'olr-bio-staff'); t.save()
+        else: print(f'SKIP: {nm} staff text count {len(txt)}')
+    return f'{n} tags' if n else None
 
 
 @patch(GLOBAL, 'Match report formation pitches fill their tile')

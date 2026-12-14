@@ -760,3 +760,12 @@
 .olr-fin-table > VirtualisedList {
     max-height: 200px;
 }
+/* A1214-S12: side fixture comp cell floor; coaching role text; schedule focus title */
+.olr-fx-comp.olr-fx-comp { min-width: 60px; flex-shrink: 0; }
+.olr-stf-role.olr-stf-role { width: 190px; flex-shrink: 0; }
+#TrainingScheduleSelectorPopup.buttons-button-base-default { padding-left: 4px; padding-right: 4px; }
+#TrainingScheduleSelectorPopup #Title { font-size: 13px; }
+/* A1214-S16: news footer wraps instead of cutting; S15 staff placeholder name */
+.olr-news-foot.olr-news-foot { flex-wrap: wrap; }
+.olr-news-div.olr-news-div { margin-left: 4px; margin-right: 4px; }
+.olr-bio-staff.olr-bio-staff { font-size: 14px; white-space: normal; width: 100%; -unity-text-align: middle-center; }
