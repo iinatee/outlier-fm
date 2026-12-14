@@ -188,6 +188,7 @@ screens didn't.
 - Nathan 18:18 Next Match Preview 'cluttered': prediction rows one width (316), rows tagged olr-mp-row, Draw label tagged olr-mp-team (140) so the three bars and percentages line up.
 - Nathan 18:18 league table 'a long way off' (B43 FAIL 1): Stages table 8 of 20 columns (its columns need ~700 px; Team had stretched to ~1,400), right 12 = FM's own stage tiles at native sizes: Fixtures/Results/TeamStats 4x6, PlayerStats 4x4, SeasonPreview 4x2 + AboutRules 4x2, News 4x4. B42 home/away view columns removed (FM keeps opened views; they never showed).
 - Nathan 18:18 Next Match Preview header (dumps s45-mp-head/-name): stadium and capacity on one line (#StadiumExists row; capacity sat 8 px indented under it); header club names 127 px at 13px (120 at 14px wrapped 'Roda JC Kerkrade').
+- A5 E9 Dynamics: Reviewer revert (reviews/A5-E9-dynamics.md): dynamics_cards_layout removed, FM's 4/8/8 back (FM grows tiles from m_minSize; the blank is vertical, set by Club Atmosphere's 6 bullets). Row-layout restyle of the short cards = post-v1.0 option B.
 - A5 F6 Reviewer: prediction names (#MatchPrediction .olr-mp-team) fixed 140 px on one line ("Roda JC Kerkrade" is ~124 px).
 - A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 240 / reason 290 / level 70; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
 - A5 BUG1 Set Pieces: .olr-sp-group loses flex-grow/basis 0 (it collapsed the In/Out The Box lists to 0 height); .olr-sp-pitch align-items stretch (pitch content was centred at 278 px and clipped).

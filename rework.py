@@ -1345,26 +1345,6 @@ def club_history_layout(ctx):
     return 'manager history 4 tall, block 10'
 
 
-DYNAMICS_PLAN = {'ManagerialSupport': (0, 0, 5, 4), 'Cohesion': (5, 0, 5, 4), 'DressingRoom': (10, 0, 10, 4)}
-
-
-@patch(TILE_LAYOUTS, 'Dynamics: Club Atmosphere card gets the width its longer list needs')
-def dynamics_cards_layout(ctx):
-    """SquadAtmosphereCardComposition-Large. A5 E9 (dump s40-dyn): the three cards share 20 columns about equally (4/8/8
-    stretched), so Managerial Support and Team Cohesion (3 short bullets) sat ~45% empty beside Club Atmosphere (6 long
-    bullets, two lines each). Now 5 / 5 / 10: Atmosphere's bullets run on one line and the short cards are narrower."""
-    o = ctx.objs.get('SquadAtmosphereCardComposition-Large')
-    if not o: print('SKIP: no SquadAtmosphereCardComposition-Large'); return None
-    tt = o.read_typetree(); gcs = {g['m_elementID']: g for g in tt['m_gridComponents']}
-    if not set(DYNAMICS_PLAN) <= set(gcs) or gcs['ManagerialSupport']['m_location']['width'] != 4:
-        print('SKIP: Dynamics layout is not the one this was written for'); return None
-    for k, (x, y, w, h) in DYNAMICS_PLAN.items():
-        gcs[k]['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        gcs[k]['m_minSize']['x'] = min(gcs[k]['m_minSize']['x'], w)   # B41: Cohesion's min 8 kept it 8 wide
-    o.save_typetree(tt)
-    return 'cards 5 / 5 / 10'
-
-
 # Competitions > Stages (league). Element id -> (x, y, w, h); every tile size is one FM ships for it (its own template).
 STAGES_PLAN = {'Stages': (0, 0, 8, 10), 'Fixtures': (8, 0, 4, 6), 'Results': (12, 0, 4, 6), 'TeamStats': (16, 0, 4, 6),
                'PlayerStats': (8, 6, 4, 4), 'SeasonPreview': (12, 6, 4, 2), 'CompetitionSiteAboutRules': (12, 8, 4, 2),
