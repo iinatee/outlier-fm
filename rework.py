@@ -939,6 +939,8 @@ CAL_FIXTURE_COLS = {'opposition': (200, 0.0)}
 # Previous Meetings 8x4 (A1214-S03, dump s03-pm-stadium): stadium 158 cut "Parkstad Limburg Stadion" (~170 needed);
 # competition 238 had ~60 spare. Same 616 total.
 PREV_MEET_COLS = {'stadium': 180, 'competition': 216}
+# Profile Career Stats (A1214-S06, A2 shot 08): FM's default year column cut "30-33" to "30-..." with the tile a third empty.
+CAREER_YEAR_W = 80
 
 
 @patch(TABLE_VIEWS, 'Season stats and Fixture Schedule list: names whole (fixed stat columns, competition takes the rest)')
@@ -980,6 +982,14 @@ def names_whole_tables(ctx):
                 m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); n += 1
             o.save_typetree(tt)
     else: print('SKIP: no PreviousMeettingFixtureTableViewSettings_8x4')
+    for view in ('PlayerHistorySummaryOutfieldTableViewSettings', 'PlayerHistorySummaryGoalkeeperTableViewSettings'):
+        o = ctx.objs.get(view)
+        if not o: print('SKIP: no', view); continue
+        tt = o.read_typetree()
+        for c in tt['m_tableView']['m_tableConfig']:
+            if c['m_columnID'] == 'year':
+                m = c['m_columnMetadata']; m['m_widthOverride'] = float(CAREER_YEAR_W); m['m_minWidthOverride'] = float(CAREER_YEAR_W); n += 1
+        o.save_typetree(tt)
     return f'{n} columns' if n else None
 
 
