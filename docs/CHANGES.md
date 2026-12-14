@@ -100,3 +100,4 @@ screens didn't.
 | Change | Files | Ask |
 |---|---|---|
 | Hover card polish: Coach/Scout Report, Positional Ability and Happiness titles in the tiles' accent colour (they were white beside accent tile titles); the injury name in the Fitness tile wraps at 15px instead of cutting to "A moderate ..."; no vertical scrollbar inside the card (Season Stats showed one beside its four rows). Comments in `cards.uss` shortened (-1.4 KB) and one older rule boosted by `tools_specificity.py` | `styles/cards.uss` | A1214-L01 |
+| `tools_specificity.py` run on all Look sheets: the dropdown-row highlight rule and the injury-length pill text colours (`.olr-inj-*`) now carry the extra weight, so FM's rules can't win over them | `styles/chrome.uss`, `styles/menus.uss` | G3 |
