@@ -127,6 +127,8 @@ screens didn't.
   layer, so hiding them in USS lost. The branch switch (no inline display) is hidden, and every layer is invisible.
 - A1214-S05 attempt 3 (Reviewer): the staff role list's #View (.virtualised-list__view, inline grow 0) gets min-height
   100% so the rows (grow, max 64 px) spread down the list box.
+- A1214-S03 attempt 2 (B6 dump): Club Profile's 13 fact rows carried INLINE width 280 px, so the wider column never
+  reached the labels; the inline width is removed (rows stretch to the 350 px column).
 
 ## Plugin (`plugin/`, Data)
 
