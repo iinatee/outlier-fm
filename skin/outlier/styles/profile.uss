@@ -63,11 +63,18 @@
   margin-right: 0;
 }
 
+/* A5 F8 (dump s40-bpr): status chip + Actions centred as one group in the card, chip centred over the button */
 .olr-hdr-actions.olr-hdr-actions {
   flex-shrink: 0;
-  align-self: flex-start;
+  align-self: center;
+  align-items: center;
   margin-left: 20px;
   margin-right: 0;
+}
+
+.olr-hdr-actions.olr-hdr-actions #PlayerStatusFlagsForTeamVisible,
+.olr-hdr-actions.olr-hdr-actions #StatusFlagsWidget {
+  align-self: center;
 }
 
 /* card 2: club, then label / value lines */
