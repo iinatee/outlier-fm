@@ -24,7 +24,7 @@ internal static class FixtureStats
 
     private static readonly (string Key, string Label, Regex Exact, Regex Loose, bool Pct)[] Wanted =
     {
-        ("min", "Min", new("^(MinutesPlayed|Minutes|MinsPlayed|TimePlayed|MatchMinutes)$"), new("Minute"), false),
+        ("min", "Min", new("^(MinutesPlayed|Minutes|MinsPlayed|TimePlayed|MatchMinutes|MatchTime)$"), new("Minute"), false),
         ("gls", "Gls", new("^(Goals|GoalsScored|MatchGoals)$"), new("^Goals?$|GoalsScored"), false),
         ("ast", "Ast", new("^(Assists|MatchAssists)$"), new("^Assist"), false),
         ("sht", "Sht", new("^(Shots|ShotsTotal|TotalShots|ShotsAttempted|ShotsTaken)$"), new("^Shots"), false),
@@ -254,6 +254,8 @@ internal static class FixtureStats
                 void Got(string nm) { if (!string.IsNullOrEmpty(nm) && name == null) { name = nm; ByPlayer[Key(nm)] = vals; } }
                 ListHandles.Add(Fm.Request(item, "Player.Name", x => Got(Fm.Text(x?.AsString() ?? ""))));
                 ListHandles.Add(Fm.Request(item, "Person.Name", x => Got(Fm.Text(x?.AsString() ?? ""))));
+                ListHandles.Add(Fm.Request(item, "player.Name", x => Got(Fm.Text(x?.AsString() ?? ""))));
+                ListHandles.Add(Fm.Request(item, "player.ShirtName", x => Got(Fm.Text(x?.AsString() ?? ""))));
                 for (int f = 0; f < Wanted.Length; f++)
                 {
                     if (_fields[f] == null) continue;
