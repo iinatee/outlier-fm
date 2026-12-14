@@ -122,7 +122,7 @@ internal static class Projection
                         if (p.Spider != null) HideFm(p);
                     }
                 }
-                if (!p.Dirty || work >= 2) continue;
+                if (!p.Dirty || work >= 1) continue;   // 0.7.62: one chart a frame (was 2)
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
                 if (!Eligible(ch, out var tile) || (p.Spider != null && PerfTable.Is(p.Spider)))
@@ -154,6 +154,10 @@ internal static class Projection
         var stats = KeyFindings.Stats(ch);
         var lr = ch.layout;
         float w = lr.width, h = lr.height;
+        // 0.7.62: unchanged data and size = nothing to redo (FM refills its labels often; each refill used to refit
+        // and redraw the pizza, B59 "projection" frames of 13-34 ms)
+        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Name}")) : null;
+        if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) { HideFm(p); return; }
         var c = new Vector2(w / 2f, h / 2f);
         var inner = new Rect(EdgeGap, EdgeGapY, w - 2f * EdgeGap, h - 2f * EdgeGapY);
         float R = 0f;
@@ -176,8 +180,6 @@ internal static class Projection
             }
             return;
         }
-        var sig = $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Name}"));
-        if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) { HideFm(p); return; }
         p.Sig = sig;
         p.Plot?.RemoveFromHierarchy();
         for (int i = ch.hierarchy.childCount - 1; i >= 0; i--)
@@ -195,8 +197,8 @@ internal static class Projection
         p.Plot = canvas;
         int hidden = HideFm(p);
         _built++;
-        if (_pizzaNotes++ < 10) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
-        if (_valueNotes++ < 3) LogValues(ch, stats);
+        if (_pizzaNotes++ < 4) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
+        if (_valueNotes++ < 2) LogValues(ch, stats);
     }
 
     // FM's own labels (and the rest of FM's chart children) set their own visibility, so the chart's visibility
@@ -302,6 +304,17 @@ internal static class Projection
             if (p.Plot != null) Drop(p);
             return;
         }
+        // 0.7.62: FM sets the same data again on a relayout; unchanged data and size = nothing to redo
+        var lr = ch.layout;
+        double ph = 0;
+        foreach (var pt in sc.Points) ph = ph * 1.000003 + pt.V.x * 31.0 + pt.V.y + (pt.Own ? 7 : 0);
+        string sig = $"{lr.width:0}x{lr.height:0}|{sc.YLabel}|{sc.XLabel}|{sc.Points.Count}|{ph:R}|{own}";
+        if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
+        {
+            if (ch.style.visibility.keyword != StyleKeyword.Undefined || ch.style.visibility.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
+            return;
+        }
+        p.Sig = sig;
         p.Plot?.RemoveFromHierarchy();
         for (int i = ch.hierarchy.childCount - 1; i >= 0; i--)
             if (ch.hierarchy[i].name == Name) ch.hierarchy[i].RemoveFromHierarchy();
@@ -318,6 +331,6 @@ internal static class Projection
         ch.style.visibility = Visibility.Hidden;
         p.Plot = plot;
         _built++;
-        if (_scatterNotes++ < 12) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");
+        if (_scatterNotes++ < 4) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");
     }
 }

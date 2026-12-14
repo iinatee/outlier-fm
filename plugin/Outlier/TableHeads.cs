@@ -51,17 +51,35 @@ internal static class TableHeads
 
     private static readonly HashSet<string> Described = new();
 
+    // Tables already looked at and not Key Statistics, with their view and column count: the census meets them on every
+    // walk, and reading every header each time cost milliseconds (0.7.62). Looked at again if either changes, after
+    // 20 s, and always while its headers are still unset (in a match the Key Statistics table is known by its headers).
+    private static readonly Dictionary<IntPtr, (string View, int Cols, bool Comp, float At)> NotKs = new();
+
     public static void Notice(VisualElement e)
     {
         if (Tables.ContainsKey(e.Pointer)) return;
         StreamedTable st;
         try { st = e.TryCast<StreamedTable>(); } catch { return; }
         if (st == null) return;
+        string view = View(st);
+        int ncols = -1;
+        try { ncols = st.m_columns?.Count ?? -1; } catch { }
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        if (NotKs.TryGetValue(e.Pointer, out var seen) && seen.View == view && seen.Cols == ncols && now - seen.At < 20f)
+        {
+            if (seen.Comp) CompColour.Track(st);
+            return;
+        }
         if (!IsKeyStats(st))
         {
             // What the table calls itself and its headers, once per kind (to tune the match).
             var heads = Heads(st);
-            if (heads.Contains("Competition") || heads.Contains("Comp")) CompColour.Track(st);
+            bool comp = heads.Contains("Competition") || heads.Contains("Comp");
+            if (NotKs.Count > 400) NotKs.Clear();
+            // cached only once its headers are set (a selection column may have none: one unset header is allowed)
+            if (ncols > 0 && heads.FindAll(h => h.Length == 0 || h[0] == '#').Count <= 1) NotKs[e.Pointer] = (view, ncols, comp, now);
+            if (comp) CompColour.Track(st);
             var d = $"{View(st)} [{string.Join(", ", heads)}]";
             if (Described.Count < 12 && Described.Add(d)) Out.Line($"tableheads: other table {d}");   // 12 kinds (log budget)
             return;
@@ -216,7 +234,7 @@ internal static class TableHeads
         if (log != null && log.Length > 0)
         {
             t.Logged = true;
-            if (_notes++ < 20) Out.Line("tableheads: columns" + log);
+            if (_notes++ < 6) Out.Line("tableheads: columns" + log);   // 0.7.62: 6 (was 20; log budget)
         }
     }
 

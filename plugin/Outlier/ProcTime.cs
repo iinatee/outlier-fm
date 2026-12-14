@@ -22,7 +22,7 @@ internal static class ProcTime
     private static int _cards, _lines;
     private static bool _summed;
 
-    private static void Line(string s) { if (_lines++ < 120) Out.Line("proctime: " + s); }
+    private static void Line(string s) { if (_lines++ < 24) Out.Line("proctime: " + s); }   // 0.7.62: 24 (was 120; L16 closed, log budget)
 
     // True for FM's processing card root (or the panel that holds it).
     internal static bool IsCard(VisualElement e)
@@ -78,7 +78,7 @@ internal static class ProcTime
         // starts at 0.5, not 0: FM can stall frames right after showing the card (L16), and a stalled frame must
         // never hold the card faint
         bool eased = !slow && Fade.In(c, 0.12f, 0.5f);
-        if (_smoothNotes++ < 12) Out.Line($"proc: card #{_cards} {(eased ? "eases in over 0.12 s" : slow ? "shown at once (slow frame " + (Time.unscaledDeltaTime * 1000).ToString("0") + " ms)" : "shown at once (opacity already set by something else)")}");
+        if (_smoothNotes++ < 4) Out.Line($"proc: card #{_cards} {(eased ? "eases in over 0.12 s" : slow ? "shown at once (slow frame " + (Time.unscaledDeltaTime * 1000).ToString("0") + " ms)" : "shown at once (opacity already set by something else)")}");
         var l = c.layout;
         Line($"card #{_cards} '{c.name}' {Fm.Cls(c)} seen via {via}; {(reused ? "SAME instance as an earlier Continue (FM keeps it alive)" : "NEW instance (built for this Continue)")}; layout {l.width:0}x{l.height:0}, opacity {c.resolvedStyle.opacity:0.00}, display {c.resolvedStyle.display}, frame {Time.frameCount}");
     }
@@ -125,7 +125,7 @@ internal static class ProcTime
             if (Laid[i] >= 0 && HasContent(e)) { Filled[i] = now; RevealContent(i, true); }
         }
         // never leave a tile's content hidden: 1.2 s at most
-        for (int i = 0; i < 8; i++) if (Hidden[i] != null && now - HiddenAt[i] > 1.2f) { if (_smoothNotes++ < 30) Out.Line($"proc: {Tiles[i]} content shown after the 1.2 s limit (no content seen)"); RevealContent(i, false); }
+        for (int i = 0; i < 8; i++) if (Hidden[i] != null && now - HiddenAt[i] > 1.2f) { if (_smoothNotes++ < 8) Out.Line($"proc: {Tiles[i]} content shown after the 1.2 s limit (no content seen)"); RevealContent(i, false); }
         if (!_summed && Array.TrueForAll(Filled, f => f >= 0)) { _summed = true; Summary(now, null); }
     }
 
@@ -178,7 +178,7 @@ internal static class ProcTime
             }
             catch { }
         }
-        if (_smoothNotes++ < 30) Out.Line($"proc: {Tiles[i]} content {(faded > 0 ? "fades in over 0.15 s" : "shown at once")} ({parts.Count} part(s))");
+        if (_smoothNotes++ < 8) Out.Line($"proc: {Tiles[i]} content {(faded > 0 ? "fades in over 0.15 s" : "shown at once")} ({parts.Count} part(s))");
     }
 
     private static void RevealAll() { for (int i = 0; i < 8; i++) RevealContent(i, false); }

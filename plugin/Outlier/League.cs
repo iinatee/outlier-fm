@@ -142,7 +142,7 @@ internal static class League
 
     private enum Stage { WaitCareer, Teams, Players, Done }
     private static Stage _stage = Stage.WaitCareer;
-    private static float _next, _deadline, _readAt = -1;
+    private static float _next, _deadline, _readAt = -1, _nextReadAt, _startedAt;
     private const string Club = "game.GameCurrentManagerClubTeam";
     private static readonly List<TypedValue> Players = new();
     private static readonly List<float[]> Rows = new();
@@ -160,27 +160,48 @@ internal static class League
         return sp <= 0 ? full : full.Substring(0, 1) + ". " + full.Substring(sp + 1);
     }
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
-    private static int _teamsPending, _cursor = -1, _issued, _answered, _seenAnswers = -1;
+    // _teamsPending: -1 until FM answers the team list, then teams still to give their players.
+    // _cursor: -1 collecting teams, >= 0 asking players (15 a frame), -2 all asked.
+    private static int _teamsPending, _teamsAsked, _cursor = -1, _issued, _answered, _seenAnswers = -1;
+    private static int _gen, _failures, _failNotes;   // _gen: the read in progress (answers to an older read are dropped)
+    private static long _teamListMs = -1;
     private static float _quietSince;
     private static readonly Stopwatch Sw = new();
+    // FM answers when it can: on a busy screen the team list took over 0.5 s (B59, 0.7.61), and the read ended there
+    // with nobody in it, published "0 peers" everywhere and waited 30 minutes. Now the read waits for the teams, a read
+    // that finds (almost) nobody is never published, and it is tried again soon.
+    private const float TeamWait = 20f, RetryAfter = 60f, ReadEvery = 1800f, PartialEvery = 300f;
+    private const int MinPlayers = 20;   // players with a position; a league has hundreds
 
     public static string[] Fields => Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
 
+    private static float _lastTick = -1;
+
     public static void Tick(float t)
     {
+        // Not ticked during a match (MatchMode): a read under way when the match began carries on afterwards with its
+        // clocks moved on by the pause, so the pause doesn't count as FM not answering.
+        if (_lastTick >= 0 && t - _lastTick > 2f)
+        {
+            float gap = t - _lastTick;
+            _deadline += gap; _startedAt += gap; _quietSince += gap;
+        }
+        _lastTick = t;
         if (t < _next) return;
         switch (_stage)
         {
             case Stage.WaitCareer:
                 _next = t + 5;
                 if (Fm.B == null) return;
-                if (_readAt > 0 && t - _readAt < 1800) return;
+                if (t < _nextReadAt) return;
                 Fm.Once(Club + ".Name", v =>
                 {
                     string s = v?.AsString();
                     if (_stage != Stage.WaitCareer || string.IsNullOrWhiteSpace(s) || s.StartsWith("FM.")) return;
+                    float now = UnityEngine.Time.realtimeSinceStartup;
+                    if (now < _nextReadAt) return;   // a late answer to an earlier ask
                     _stage = Stage.Teams;
-                    _next = UnityEngine.Time.realtimeSinceStartup + (_readAt < 0 ? 20 : 0);
+                    _next = now + (_readAt < 0 ? 20 : 0);
                 });
                 break;
 
@@ -193,10 +214,25 @@ internal static class League
             case Stage.Players:
                 if (_cursor >= 0) { Probe.Safe("league players", IssueSome); return; }
                 _next = t + 0.5f;
-                // Some fields never answer for some players: finish once answers stop arriving for 5 s.
-                if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
-                bool quiet = _teamsPending == 0 && _issued > 0 && t - _quietSince > 5f;
-                if (t < _deadline && !quiet && (_teamsPending > 0 || _answered < _issued)) return;
+                if (_cursor == -1)
+                {
+                    // the team list and each team's players
+                    if (_teamsPending != 0 && t - _startedAt < TeamWait) return;
+                    if (Players.Count > 0)
+                    {
+                        if (_teamsPending > 0) Out.Line($"league: {_teamsPending} of {_teamsAsked} teams gave no players in {TeamWait:0} s; reading the {Players.Count} players that came");
+                        _cursor = 0;
+                        return;
+                    }
+                    // nobody came: Finish reports it and schedules another try
+                }
+                else
+                {
+                    // Some fields never answer for some players: finish once answers stop arriving for 5 s.
+                    if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
+                    bool quiet = _issued > 0 && t - _quietSince > 5f;
+                    if (t < _deadline && !quiet && _answered < _issued) return;
+                }
                 Probe.Safe("league finish", Finish);
                 _stage = Stage.WaitCareer;
                 _readAt = t;
@@ -207,29 +243,41 @@ internal static class League
     private static void StartTeams()
     {
         Sw.Restart();
+        int gen = ++_gen;
+        Fm.Release(Handles);   // anything an earlier read was still holding
         Players.Clear(); Rows.Clear(); Names.Clear(); _issued = _answered = 0; _cursor = -1; _seenAnswers = -1;
-        _deadline = UnityEngine.Time.realtimeSinceStartup + 90;
-        Fm.Once(Club + ".Division.Name", v => Competition = Fm.Text(v?.AsString() ?? ""));
+        _teamsPending = -1; _teamsAsked = 0; _teamListMs = -1;
+        _startedAt = UnityEngine.Time.realtimeSinceStartup;
+        _deadline = _startedAt + 90;
+        Fm.Once(Club + ".Division.Name", v => { if (gen == _gen) Competition = Fm.Text(v?.AsString() ?? ""); });
         Fm.Once(Club + ".Division.TeamList", v =>
         {
+            if (gen != _gen || _teamsPending != -1) return;   // an older read's answer, or answered already
+            _teamListMs = Sw.ElapsedMilliseconds;
             var teams = Fm.AsList(v);
             int n = Fm.N(teams);
-            if (n == 0) { Out.Line("league: no team list"); return; }
+            _teamsAsked = n;
+            if (n == 0) { _teamsPending = 0; Out.Line("league: no team list"); return; }
             _teamsPending = n;
             for (int i = 0; i < n; i++)
+            {
+                bool got = false;
                 Handles.Add(Fm.Request(Fm.AsTyped(teams[i]), "Players", pv =>
                 {
-                    if (_teamsPending <= 0) return;
+                    if (gen != _gen || got || _teamsPending <= 0 || _cursor != -1) return;
+                    got = true;
                     var l = Fm.AsList(pv);
                     for (int j = 0; j < Fm.N(l); j++) Players.Add(Fm.AsTyped(l[j]));
                     if (--_teamsPending == 0) _cursor = 0;
                 }));
+            }
         });
     }
 
     private static void IssueSome()
     {
         var fields = Fields;
+        int gen = _gen;
         int end = Math.Min(Players.Count, _cursor + 15);
         for (int i = _cursor; i < end; i++)
         {
@@ -244,7 +292,7 @@ internal static class League
                 bool got = false;
                 Handles.Add(Fm.Request(Players[i], "Name", v =>
                 {
-                    if (got) return;
+                    if (got || gen != _gen) return;
                     got = true;
                     _answered++;
                     if (ni < Names.Count) Names[ni] = Fm.Text(v?.AsString() ?? "");
@@ -259,7 +307,7 @@ internal static class League
                 {
                     Handles.Add(Fm.Request(Players[i], fields[f], v =>
                     {
-                        if (!float.IsNaN(row[fi])) return;
+                        if (!float.IsNaN(row[fi]) || gen != _gen) return;
                         _answered++;
                         row[fi] = (float)(Fm.Num(v) ?? double.NaN);
                         if (float.IsNaN(row[fi])) row[fi] = float.NegativeInfinity; // answered, not a number
@@ -273,7 +321,26 @@ internal static class League
 
     private static void Finish()
     {
+        _gen++;   // this read is over: any answer still on its way is dropped
+        float now = UnityEngine.Time.realtimeSinceStartup;
         int nm = Measures.Length, posI = nm, minI = nm + 1;
+        Fm.Release(Handles);
+        int placed = Rows.Count(r => !float.IsInfinity(r[posI]) && !float.IsNaN(r[posI]));
+        string teams = _teamListMs < 0 ? "the team list never came" : $"{_teamsAsked} teams, the list after {_teamListMs} ms";
+        if (placed < MinPlayers)
+        {
+            // FM gave (almost) nothing: never publish it (that showed "0 peers" everywhere); keep an earlier read if
+            // there is one, and try again: 1, 2, 4 ... minutes, at most every 30
+            _failures++;
+            float wait = Math.Min(RetryAfter * (1 << Math.Min(_failures - 1, 5)), ReadEvery);
+            _nextReadAt = now + wait;
+            if (_failNotes++ < 6)
+                Out.Line($"league: read failed: {Rows.Count} players, {placed} with a position, {_answered}/{_issued} answers, {teams}, {Sw.ElapsedMilliseconds} ms; {(Dist.Count > 0 ? "keeping the last read" : "no data yet")}, next try in {wait:0} s");
+            return;
+        }
+        bool partial = _teamsPending > 0;
+        _failures = 0;
+        _nextReadAt = now + (partial ? PartialEvery : ReadEvery);
         Dist.Clear();
         foreach (var t in Templates)
         {
@@ -287,7 +354,6 @@ internal static class League
             }
             Dist[t] = d;
         }
-        Fm.Release(Handles);
         ByName.Clear();
         for (int i = 0; i < Rows.Count && i < Names.Count; i++)
         {
@@ -297,7 +363,7 @@ internal static class League
             ByName[ShortForm(Names[i]).ToLowerInvariant()] = k;
         }
         Reads++;
-        Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms; peers " +
+        Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms ({teams}{(partial ? $", {_teamsPending} gave none: next read in {PartialEvery / 60f:0} min" : "")}); peers " +
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")));
         var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();
         if (missing.Count > 0) Out.Line("league: no numbers for " + string.Join(", ", missing));

@@ -10,7 +10,7 @@ namespace Outlier;
 // (#RowContent in LiveTableRow) are only as wide as their content. For the first list with class
 // olr-lt-list on each screen, logs the chain from the list down to the first row's #RowContent:
 // type, name, classes, layout width, resolved flex settings, and which of width / minWidth / flexGrow
-// are set inline. Read-only. Logged 1 s after the list is found, once per list, at most 2 blocks (0.7.61: was 8,
+// are set inline. Read-only. Logged 1 s after the list is found, once per list, at most 1 block (0.7.61: 2, was 8; 0.7.62: 1;
 // ~5 KB of the 50 KB session log; layout dumps on request cover the rest).
 internal static class LtDiag
 {
@@ -21,7 +21,7 @@ internal static class LtDiag
 
     public static void Notice(VisualElement e)
     {
-        if (_blocks >= 2 || Done.Contains(e.Pointer) || (_list != null && _list.Pointer == e.Pointer)) return;
+        if (_blocks >= 1 || Done.Contains(e.Pointer) || (_list != null && _list.Pointer == e.Pointer)) return;
         _list = e;
         _at = Time.realtimeSinceStartup + 1f;
     }

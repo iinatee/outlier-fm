@@ -18,37 +18,45 @@ internal static class Probe
     {
         float t = Time.realtimeSinceStartup;
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
-        if (Data.Enabled) Run("data", () => Data.Tick(t));
-        Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
-        Run("perftable", PerfTable.Tick);
-        Run("league", () => League.Tick(t));
-        if (World.Enabled) Run("world", () => World.Tick(t));
-        Run("squad", () => Squad.Tick(t));
+        Run("match", () => MatchMode.Tick(t));
+        if (!MatchMode.Live)
+        {
+            // the game world (0.7.62: none of this runs during a match; Nathan 22:32 "still jittery")
+            if (Data.Enabled) Run("data", () => Data.Tick(t));
+            Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
+            Run("perftable", PerfTable.Tick);
+            Run("league", () => League.Tick(t));
+            if (World.Enabled) Run("world", () => World.Tick(t));
+            Run("squad", () => Squad.Tick(t));
+            Run("pop", () => ScatterPop.Tick(t));
+            Run("playericon", () => PlayerIcon.Tick(t));
+            Run("sections", () => Sections.Tick(t));
+            Run("slots", () => Slots.Tick(t));
+            Run("formations", () => Formations.Tick(t));
+            Run("loans", () => Loans.Tick(t));
+            Run("fixturestats", () => FixtureStats.Tick(t));
+            Run("clubsite", () => ClubSite.Tick(t));
+            Run("compare", () => Compare.Tick(t));
+            Run("profilefill", () => ProfileFill.Tick(t));
+            Run("charttint", () => Charts.Tick(t));
+            Run("tip", () => Tip.Tick(t));
+            Run("expand", () => Expand.Tick(t));
+            Run("projection", () => Projection.Tick(t));
+            Run("finance", () => Finance.Tick(t));
+            Run("staff", () => Staff.Tick(t));
+            Run("proctime", () => ProcTime.Tick(t));
+            Run("compcolour", () => CompColour.Tick(t));
+        }
+        // match work, and what both need: the player hover card (on a hover only), the match's Key Statistics headers,
+        // the census (in a match: those tables only, 0.25 ms a frame), the match loading box, fades already running,
+        // layout dumps on request, binding releases
         Run("hover", () => Hover.Tick(t));
-        Run("pop", () => ScatterPop.Tick(t));
-        Run("playericon", () => PlayerIcon.Tick(t));
-        Run("sections", () => Sections.Tick(t));
-        Run("slots", () => Slots.Tick(t));
-        Run("formations", () => Formations.Tick(t));
-        Run("loans", () => Loans.Tick(t));
-        Run("fixturestats", () => FixtureStats.Tick(t));
         Run("census", () => Census.Tick(t));
-        Run("clubsite", () => ClubSite.Tick(t));
-        Run("compare", () => Compare.Tick(t));
-        Run("profilefill", () => ProfileFill.Tick(t));
         Run("tableheads", () => TableHeads.Tick(t));
-        Run("charttint", () => Charts.Tick(t));
-        Run("tip", () => Tip.Tick(t));
-        Run("expand", () => Expand.Tick(t));
-        Run("projection", () => Projection.Tick(t));
         Run("mload", () => MatchLoadFade.Tick(t));
-        Run("finance", () => Finance.Tick(t));
         Run("fade", Fade.Tick);
-        Run("staff", () => Staff.Tick(t));
         Run("ltdiag", () => LtDiag.Tick(t));
         Run("dump", () => Dump.Tick(t));
-        Run("proctime", () => ProcTime.Tick(t));
-        Run("compcolour", () => CompColour.Tick(t));
         Run("release", Fm.Pump);
     }
 
@@ -59,7 +67,7 @@ internal static class Probe
     // whether Outlier was busy in it and whether a garbage collection ran (.NET side and the game's IL2CPP side).
     private static readonly List<(string Part, double Ms)> FrameParts = new();
     private static double _frameMs;
-    private static int _spikeNotes, _hitchNotes;
+    private static int _spikeNotes, _hitchNotes, _matchSpikeNotes, _matchHitchNotes;
     private static float _spikeAt, _hitchAt;
     private static double _lastPluginMs;
     private static string _lastTop = "";
@@ -75,18 +83,23 @@ internal static class Probe
         int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
         int ig = -1;
         try { ig = Il2CppSystem.GC.CollectionCount(0); } catch { }
-        if (_g0 >= 0 && dt > 0.08f && _hitchNotes < 40 && now - _hitchAt > 1f)
+        bool m = MatchMode.Live;
+        if (m) MatchMode.Frame(dt, _lastPluginMs, _frameMs, FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}")));
+        // separate budgets in and out of matches, so the game world can't use up the match's lines (B59)
+        if (_g0 >= 0 && dt > 0.08f && (m ? _matchHitchNotes < 15 : _hitchNotes < 20) && now - _hitchAt > 1f)
         {
-            _hitchNotes++; _hitchAt = now;
-            Out.Line($"perf: hitch {dt * 1000:0} ms; Outlier's previous frame {_lastPluginMs:0.0} ms ({_lastTop}); .NET GC +{g0 - _g0}/{g1 - _g1}/{g2 - _g2}, game GC {(ig >= 0 && _ig >= 0 ? "+" + (ig - _ig) : "?")}");
+            if (m) _matchHitchNotes++; else _hitchNotes++;
+            _hitchAt = now;
+            Out.Line($"perf: {(m ? "match " : "")}hitch {dt * 1000:0} ms; Outlier's previous frame {_lastPluginMs:0.0} ms ({_lastTop}); .NET GC +{g0 - _g0}/{g1 - _g1}/{g2 - _g2}, game GC {(ig >= 0 && _ig >= 0 ? "+" + (ig - _ig) : "?")}");
         }
         _g0 = g0; _g1 = g1; _g2 = g2; _ig = ig;
         _lastPluginMs = _frameMs;
         _lastTop = FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}"));
-        if (_frameMs > 4 && _spikeNotes < 40 && now - _spikeAt > 2f)
+        if ((m ? _frameMs > 1 && _matchSpikeNotes < 8 : _frameMs > 4 && _spikeNotes < 15) && now - _spikeAt > 2f)
         {
-            _spikeNotes++; _spikeAt = now;
-            Out.Line($"perf: Outlier frame {_frameMs:0.0} ms: {_lastTop}");
+            if (m) _matchSpikeNotes++; else _spikeNotes++;
+            _spikeAt = now;
+            Out.Line($"perf: {(m ? "match: " : "")}Outlier frame {_frameMs:0.0} ms: {_lastTop}");
         }
     }
 

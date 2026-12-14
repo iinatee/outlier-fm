@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.7.61";
+    public const string Version = "0.7.62";
 
     internal static ManualLogSource L;
 
@@ -33,6 +33,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
         try { Expand.Install(h); }
         catch (Exception e) { Out.Line("expand: could not install: " + e); }
+        try { MatchMode.Install(h); }
+        catch (Exception e) { Out.Line("match install: " + e.Message); }
         try { MatchLoadFade.Install(h); }
         catch (Exception e) { Out.Line("mload: could not install: " + e); }
         // HeatProbe (0.7.58) did its job in B54; team heat maps wait until after v1.0 (Nathan 14 Dec 20:26), so it no

@@ -429,7 +429,7 @@ internal static class Charts
             if ((outL > 0.5f || outR > 0.5f || outT > 14f || outB > 14f) && FitWarned.Add("out:" + name.text))
                 Out.Line($"charts: label '{name.text}' outside its chart by L{outL:0.0} R{outR:0.0} T{outT:0.0} B{outB:0.0} px");
         }
-        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 12)
+        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 4)
             Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shrunk} font-scaled");
         if (!_fitDumped && stacked > 0 && ch.resolvedStyle.visibility == Visibility.Visible && ch.resolvedStyle.opacity > 0.5f)
         {
@@ -838,7 +838,7 @@ internal static class Charts
 
     private static void Log(FMSpiderChart chart, Chart c)
     {
-        if (c.Logged || _logged >= 3) return;  // 0.7.29: 3 (was 16, 31 KB a session)
+        if (c.Logged || _logged >= 1) return;  // 0.7.29: 3 (was 16, 31 KB a session); 0.7.62: 1 (log budget)
         c.Logged = true;
         _logged++;
         var dps = chart.m_dataSeriesList[0].DataPoints;

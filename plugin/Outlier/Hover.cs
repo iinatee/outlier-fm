@@ -93,7 +93,7 @@ internal static class Hover
                 if (!float.IsNaN(last.yMax) && last.height > 0)
                 {
                     _card.Measured = true;
-                    if (_notes < 30) Note($"hover: data strip needs {last.yMax + 11:0} of the {Reserved:0} reserved");
+                    if (_notes < 8) Note($"hover: data strip needs {last.yMax + 11:0} of the {Reserved:0} reserved");
                 }
             }
         }
@@ -168,7 +168,7 @@ internal static class Hover
         card.Section = Section(host);
         var wait = Lbl(card.Section, League.Ready ? "Reading player data…" : "OUTLIER DATA · reading the league; ready in about a minute", 11, Muted);
         HideUntilSettled(host, now);
-        if (_notes < 20) Note($"hover: card for {Fm.Text(Fm.Describe(player)).Substring(0, Math.Min(120, Fm.Text(Fm.Describe(player)).Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}");
+        if (_notes < 8) Note($"hover: card for {Fm.Text(Fm.Describe(player)).Substring(0, Math.Min(120, Fm.Text(Fm.Describe(player)).Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}");
         return true;
     }
 
@@ -264,7 +264,7 @@ internal static class Hover
         if ((_still >= 3 && aligned) || now - _veilSince > MaxHidden)
         {
             _watch = _veil; _watchFrom = now; _watchRect = r; _watchNoted = false;
-            if (_notes < 30) Note($"hover: card shown after {(now - _veilSince) * 1000:0} ms ({(_still >= 3 ? "settled" : "time limit")})");
+            if (_notes < 12) Note($"hover: card shown after {(now - _veilSince) * 1000:0} ms ({(_still >= 3 ? "settled" : "time limit")})");
             _fadeFrom = now;
         }
     }
@@ -369,21 +369,21 @@ internal static class Hover
                     Found[t] = e;
                     Boxes[t] = uss;
                     Skin.Add(e.Pointer);
-                    if (_boxNotes++ < 12) Note($"hover: {L.Name} boxed by the skin: #{uss.name} [{Classes(uss)}] border {uss.resolvedStyle.borderTopWidth:0.#} px, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                    if (_boxNotes++ < 3) Note($"hover: {L.Name} boxed by the skin: #{uss.name} [{Classes(uss)}] border {uss.resolvedStyle.borderTopWidth:0.#} px, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
                     if (t == 2) _colsFor = e;
                     break;
                 }
                 if (now0 - _seenAt < 0.6f) break;   // give the skin's styles time to resolve first
                 // 0.7.23: the skin (cards.uss) owns the boxes (coordinator 00:01); Outlier only reports.
                 Found[t] = e;
-                if (_boxNotes++ < 12) Note($"hover: {L.Name} box not detected (may sit deeper than the check looks): #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                if (_boxNotes++ < 3) Note($"hover: {L.Name} box not detected (may sit deeper than the check looks): #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
                 if (t == 2) _colsFor = e;
                 break;
             }
         }
 
         _boxTries++;
-        if (Found.Count == Layout.Length && _boxNotes < 44) { _boxNotes++; Note($"hover: all {Layout.Length} tiles checked, {Skin.Count} boxed by the skin (card {rb.width:0}x{rb.height:0}, cell {cw:0}x{chh:0})"); }
+        if (Found.Count == Layout.Length && _boxNotes < 6) { _boxNotes++; Note($"hover: all {Layout.Length} tiles checked, {Skin.Count} boxed by the skin (card {rb.width:0}x{rb.height:0}, cell {cw:0}x{chh:0})"); }
         if (!_dumped && (Found.Count == Layout.Length || _boxTries == 40))  // 0.7.29: summary only; full dumps via Dump.cs
         {
             _dumped = true;
@@ -491,7 +491,7 @@ internal static class Hover
                     Plate(c, -5f);
                     c.style.overflow = Overflow.Visible;
                 }
-                if (_boxNotes++ < 44) Note($"hover: plated {cols.Count} attribute columns in #{e.name} ({string.Join(", ", cols.Select(c => "#" + c.name + " " + c.layout.width.ToString("0")))})");
+                if (_boxNotes++ < 6) Note($"hover: plated {cols.Count} attribute columns in #{e.name} ({string.Join(", ", cols.Select(c => "#" + c.name + " " + c.layout.width.ToString("0")))})");
                 return;
             }
             for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
@@ -540,7 +540,7 @@ internal static class Hover
         if (same)
         {
             c.Aligned = true;
-            if (_notes < 30) Note($"hover: strip aligned to the tiles: margins l {ml:0.#} r {mr:0.#}, top gap {gutter:0.#} (tile gutter)");
+            if (_notes < 12) Note($"hover: strip aligned to the tiles: margins l {ml:0.#} r {mr:0.#}, top gap {gutter:0.#} (tile gutter)");
             return;
         }
         c.Section.style.marginLeft = Mathf.Max(0, ml);
@@ -575,7 +575,7 @@ internal static class Hover
         s.style.height = Reserved;
         Keep.Clear();
         var d = Fill(s, c.Values, Keep);
-        if (_notes < 30) Note($"hover: built for {c.Name}: {d}, {c.Got}/{c.Asked} values");
+        if (_notes < 20) Note($"hover: built for {c.Name}: {d}, {c.Got}/{c.Asked} values");
     }
 
     // The data strip (header, pizza, two boxed measure columns) for one player's League.Fields values.
@@ -803,6 +803,6 @@ internal static class Hover
 
     private static void Note(string s)
     {
-        if (_notes++ < 60) Out.Line(s);
+        if (_notes++ < 24) Out.Line(s);   // 0.7.62: 24 (was 60; log budget)
     }
 }

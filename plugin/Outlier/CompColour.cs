@@ -23,7 +23,7 @@ internal static class CompColour
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     private static float _next;
     private static int _notes;
-    private static void Note(string s) { if (_notes++ < 30) Out.Line("compcolour: " + s); }
+    private static void Note(string s) { if (_notes++ < 12) Out.Line("compcolour: " + s); }   // 0.7.62: 12 (was 30; log budget)
 
     // 0.7.55 (Nathan 19:31 "Competition colours here": UCL and ED bars white). FM's PrimaryColor is near-white
     // (#F8F8F8) for the Eredivisie, UCL and Super Cup (their brand mark is white); KNVB Beker's is red. So the

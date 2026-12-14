@@ -20,7 +20,7 @@ internal static class Census
     private static string _last;
     private static float _next;
     private static int _lines;
-    private const int PerFrame = 60, MaxLines = 25;
+    private const int PerFrame = 60, MaxLines = 12;   // 0.7.62: 12 screen lines (was 25; log budget)
     private static uint _hv;
     private static float _hvAt;
     private static int _slowNotes;
@@ -48,10 +48,12 @@ internal static class Census
         if (Roots.Count == 0) return;
         try
         {
+            bool match = MatchMode.Live;
             if (_walk == null)
             {
                 if (now < _next) return;
-                _next = now + 2f;
+                // 0.7.62: in a match, a walk at most every 10 s, looking only for the match's Key Statistics tables
+                _next = now + (match ? 10f : 2f);
                 // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s for text-only changes)
                 uint hv = 0;
                 foreach (var r in Roots) hv = unchecked(hv * 31 + Ui.HierVer(r));
@@ -60,7 +62,7 @@ internal static class Census
                 foreach (var r in Roots) _walk.Push((r, 0));
                 Found.Clear();
             }
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / 1250;   // 0.8 ms a frame
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : 1250);   // 0.25 ms a frame in a match, else 0.8
             for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
             {
                 if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
@@ -69,19 +71,21 @@ internal static class Census
                 if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
                 if (e.name != null && e.name.StartsWith("olr-")) continue;
                 long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                Note(e);
+                if (match) { if (e.TryCast<StreamedTable>() != null) TableHeads.Notice(e); }
+                else Note(e);
                 double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                if (nms > 2 && _slowNotes++ < 12) Out.Line($"census: slow check {nms:0.0} ms on #{e.name} [{Fm.Cls(e)}]");
+                if (nms > 2 && _slowNotes++ < 6) Out.Line($"census: {(match ? "match " : "")}slow check {nms:0.0} ms on #{e.name} [{Fm.Cls(e)}]");
                 for (int i = e.hierarchy.childCount - 1; i >= 0; i--) _walk.Push((e.hierarchy[i], d + 1));
             }
             if (_walk.Count > 0) return;
             _walk = null;
+            if (match) return;   // no screen line for the match's table-only walk
             Found.Sort(StringComparer.Ordinal);
             string sig = string.Join(" | ", Found);
             if (sig == _last || _lines >= MaxLines) return;
             _last = sig;
             _lines++;
-            Out.Line("census: " + (sig.Length > 600 ? sig.Substring(0, 600) + " …" : sig));
+            Out.Line("census: " + (sig.Length > 360 ? sig.Substring(0, 360) + " …" : sig));
         }
         catch (Exception ex) { _walk = null; if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
     }
