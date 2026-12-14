@@ -17,7 +17,7 @@ OWNERS = {
 ALLOWED = {':root'}   # token declarations, not element styling
 # Clashes found on day 0 (14 Dec 2026) that predate the workflow; each has an ask to remove one side. Reported, but
 # they don't fail G3 until the ask's batch. Never add a new clash here: send it back to its author.
-KNOWN = {'#Card-frame': 'A1214-G01', '.frame-tactics-nav-menu': 'A1214-G01', '.tactics-pitch-block': 'A1214-G01'}
+KNOWN = {}
 
 def targets(css):
     css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)

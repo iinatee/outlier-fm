@@ -1,11 +1,4 @@
-/* Outlier match day (matchday.py; Nathan 13 Dec 2026: an updated match-day experience, "Custom all the way").
-   Imported before character.uss.
-
-   Half-time, full-time and past-match reports: FM draws them over the live 3D stadium, so the crowd showed through the
-   gaps between tiles and behind the header (seen on the skin thread's half-time baseline, 13 Dec). The report's frame
-   (#Card-frame in FM's report template) becomes a solid Outlier surface, and the score header (MatchResult) drops the
-   competition picture and its gradient for a raised slate band with an outline. The tiles keep their own outlines
-   (character.uss). */
+/* Outlier match day (matchday.py); history: git log */
 
 /* The report frame itself (#Card-frame: solid, no stadium tint) is Look's (chrome.uss, G01 14 Dec). */
 
@@ -20,9 +13,7 @@
     display: none;
 }
 
-/* Team News: FM's team sheet is a white broadcast card (640px, black text) in the middle of a dark screen. In Outlier it
-   is a slate panel like the tiles beside it, with light text, and it takes its tile's width. The kit-coloured bars between
-   the two line-ups stay (they say which side is which). */
+/* Team News: FM's team sheet is a white broadcast card (640px, black text) in the middle of a dark screen. (history: git log) */
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #Content {
     width: 100%;
     border-width: 1px;
@@ -52,10 +43,7 @@
   display: none;
 }
 
-/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where there is clearly space to fit". FM fixes the
-   two team names under the crest at 100px and lets the prediction rows shrink their names, so on the 8-column tile
-   "FC Groning..." and "Roda JC K..." were cut with half the tile empty (seen 13 Dec 14:50). The names under the
-   crests wrap to a second line if they need it; the prediction half gets more of the card's width (below). */
+/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where there is clearly space to fit". (history: git log) */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
   /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they wrap under their crests instead */
   width: 120px;
@@ -69,9 +57,7 @@
 /* the match + prediction half gets 58% of the card and the form + referee half the rest; both padded off the tile's edge
    and the divider. (A fixed minimum on the prediction names pushed the league positions out of the tile, 13 Dec 16:00.) */
 .olr-mp-left.olr-mp-left {
-  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex instead. FM writes flex-grow: 1 into the
-     right half's own inline style, which no stylesheet beats, so 58 here against that 1 squeezed the form + referee half
-     to a sliver (13 Dec 16:45, "Referee Report" one letter per line). 1.38 : 1 is the 58 : 42 split. */
+  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex instead. (history: git log) */
   flex-basis: 0;
   flex-grow: 1.38;
   flex-shrink: 1;
@@ -99,10 +85,7 @@
   flex-shrink: 0;
 }
 
-/* Match Stats drop-down (in match, under the stats button; matchday.py): FM's five-page carousel; its stats page now
-   carries FM's 14 stats (Nathan 13 Dec 15:10: "Improve this drop down too"). FM's replay controls (top right) covered its
-   header and page dots at the top of the screen (seen 13 Dec 15:45), so it starts lower. An outline here drew a second,
-   larger frame round FM's card (13 Dec 16:00), so the frame is only sized. */
+/* Match Stats drop-down (in match, under the stats button); history: git log */
 .olr-stats-drop.olr-stats-drop {
   margin-top: 60px;
   /* the room the 14 stats need (without it FM's card crams them into ~150 px, 13 Dec 16:15); no outline of its own */
@@ -136,10 +119,7 @@
   display: none;
 }
 
-/* Half/full time: FM paints the game's background picture (here the live stadium) as the report frame's image, which
-   draws over the frame's own colour, so the crowd still showed all round the grid (seen 13 Dec 15:45). The frame's first
-   child (#Border) covers it edge to edge, under everything else. The empty band above the score header (FM's report
-   header, nothing in it at half/full time) goes. */
+/* Half/full time: FM paints the game's background picture (here the live stadium) as the report frame's image, which draws over the... (history: git log) */
 #HalfTimeReport #Card-frame > #Border,
 #FullTimeReport #Card-frame > #Border {
   background-color: rgb(11, 16, 22);
@@ -160,10 +140,7 @@
   min-width: 170px;
 }
 
-/* Live league tables: the added played / won / drawn / lost / goal difference cells (matchday.py) line up as columns,
-   each figure right-aligned in a fixed width; points (no longer "20 Pts" in every row) likewise. A header row names them
-   (Nathan 13 Dec 18:43: "Column names and alignment ... and the league table"). The stats drop-down's table page is too
-   narrow for the extra columns, so it keeps club + points (its header shows Pts only). */
+/* Live league tables: the added played / won / drawn / lost / goal difference cells (matchday.py) line up as columns, each figure... (history: git log) */
 .olr-lt-num.olr-lt-num {
   width: 34px;
   padding-left: 2px;
@@ -185,10 +162,7 @@
 .olr-lt-list.olr-lt-list.olr-lt-list .unity-scroll-view__content-container.unity-scroll-view__content-container {
   min-width: 100%;
 }
-/* In match the rows use FM's MatchLeagueTableRow, whose row is position: absolute (inline) over a 28 px spacer with no
-   left/right, so it was only as wide as its content (~60% of the tile) under the full-width header (Nathan 13 Dec 19:03
-   "Maligned"; plugin ltdiag 19:4x). Pinned to both sides of its list item, the club column (.olr-lt-team, flex-grow)
-   then takes the spare width and the figures line up under the header. */
+/* In match the rows use FM's MatchLeagueTableRow, whose row is position: absolute (inline) over a 28 px spacer with no left/right, so it... (history: git log) */
 .olr-lt-mrow.olr-lt-mrow.olr-lt-mrow {
   left: 0;
   right: 0;
@@ -230,9 +204,7 @@
   margin-bottom: 4px;
 }
 
-/* Match stats figures: FM fixes each side's figure box at 44px (inline) and centres the figure in it, so "100%", "33.40"
-   and "0.32" ran over their own box onto the bar or the outline (13 Dec 16:45, drop-down and half time). A minimum width
-   beats the inline width; the gap keeps figure and bar apart. */
+/* Match stats figures: FM fixes each side's figure box at 44px (inline) and centres the figure in it, so "100%", "33.40" and "0.32" ran... (history: git log) */
 .tile-states-stats_row > #bar > #Left-frame,
 .tile-states-stats_row > #bar > #Right-frame {
   min-width: 52px;
