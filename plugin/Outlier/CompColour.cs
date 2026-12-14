@@ -22,7 +22,39 @@ internal static class CompColour
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     private static float _next;
     private static int _notes;
-    private static void Note(string s) { if (_notes++ < 20) Out.Line("compcolour: " + s); }
+    private static void Note(string s) { if (_notes++ < 30) Out.Line("compcolour: " + s); }
+
+    // 0.7.55 (Nathan 19:31 "Competition colours here": UCL and ED bars white). FM's PrimaryColor is near-white
+    // (#F8F8F8) for the Eredivisie, UCL and Super Cup (their brand mark is white); KNVB Beker's is red. So the
+    // Primary, Secondary and Tertiary colours are all read and the first one that shows as a colour on Outlier's
+    // dark rows is used: not near-white, not near-black. A dark but coloured one is lifted to be visible.
+    private static readonly string[] Slots = { "PrimaryColor", "SecondaryColor", "TertiaryColor" };
+
+    private static Color? Choose(Color?[] got)
+    {
+        for (int i = 0; i < got.Length; i++)
+        {
+            if (got[i] == null) { if (i == 0) return null; else continue; }
+            Color.RGBToHSV(got[i].Value, out float h, out float sat, out float v);
+            if (sat < 0.18f && v > 0.75f) continue;   // white / light grey
+            if (v < 0.12f || (sat < 0.18f && v < 0.35f)) continue;   // black / dark grey
+            if (v < 0.55f) v = 0.55f + 0.2f * v;   // dark navy etc.: lift so the bar reads on slate
+            var c = Color.HSVToRGB(h, sat, v); c.a = 1f;
+            return c;
+        }
+        // nothing coloured: Primary if all three answered, else wait for the rest
+        foreach (var g in got) if (g == null) return null;
+        var p = got[0].Value; p.a = 1f; return p;
+    }
+
+    private static bool SetColour(string key, Color c)
+    {
+        if (Colours.TryGetValue(key, out var old) && old == c) return false;
+        Colours[key] = c;
+        Last.Clear();   // painted cells re-read on the next pass
+        _next = 0;
+        return true;
+    }
 
     public static void Track(StreamedTable st)
     {
@@ -52,6 +84,8 @@ internal static class CompColour
         if (dead != null) foreach (var d in dead) Tables.Remove(d);
     }
 
+    private static string Hx(Color? c) => c == null ? "-" : "#" + ColorUtility.ToHtmlStringRGB(c.Value);
+
     // Each competition's colour, asked once per name, from the table's rows.
     private static void Read(T t)
     {
@@ -70,6 +104,7 @@ internal static class CompColour
             if (row == null) continue;
             var names = new List<string>();
             Color? col = null;
+            var got = new Color?[3];
             bool logged = false;
             string nameS = null, stageS = null;
             // Called on every answer: whatever has arrived is registered once the colour is known (a path FM
@@ -77,12 +112,8 @@ internal static class CompColour
             void Finish()
             {
                 if (col == null || names.Count == 0) return;
-                foreach (var nm in names) if (!Colours.ContainsKey(nm)) { Colours[nm] = col.Value; _next = 0; }
-                if (nameS != null && stageS != null && stageS != nameS)
-                {
-                    var combo = nameS + " " + stageS;
-                    if (!Colours.ContainsKey(combo)) Colours[combo] = col.Value;
-                }
+                foreach (var nm in names) SetColour(nm, col.Value);
+                if (nameS != null && stageS != null && stageS != nameS) SetColour(nameS + " " + stageS, col.Value);
                 if (!logged && Asked.Add(names[0])) { logged = true; Note($"{names[0]} -> #{ColorUtility.ToHtmlStringRGB(col.Value)}"); }
             }
             string Str(SI.Core.TypedValue v)
@@ -96,7 +127,11 @@ internal static class CompColour
             Handles.Add(Fm.Request(row, "Competition.Name", v => { var x = Str(v); if (x.Length > 0) { names.Insert(0, x); nameS = x; } Finish(); }));
             Handles.Add(Fm.Request(row, "Competition.ShortName", v => { var x = Str(v); if (x.Length > 0) names.Add(x); Finish(); }));
             Handles.Add(Fm.Request(row, "StageName", v => { var x = Str(v); if (x.Length > 0) { names.Add(x); stageS = x; } Finish(); }));
-            Handles.Add(Fm.Request(row, "Competition.PrimaryColor", v => { var c = Kits.Parse(v, out _); if (c != null) { var cc = c.Value; cc.a = 1f; col = cc; } Finish(); }));
+            for (int k = 0; k < Slots.Length; k++)
+            {
+                int kk = k;
+                Handles.Add(Fm.Request(row, "Competition." + Slots[k], v => { var c = Kits.Parse(v, out _); if (c != null) { got[kk] = c; var ch = Choose(got); if (ch != null) col = ch; } Finish(); }));
+            }
         }
         if (Handles.Count > 400) Fm.Release(Handles);
     }
@@ -175,30 +210,24 @@ internal static class CompColour
         {
             var v = Fm.Context(te, n, out var where, true);
             if (v == null) continue;
-            string path = n == "fixture" ? "Competition.PrimaryColor" : "PrimaryColor";
-            bool done = false;
-            Handles.Add(Fm.Request(v, path, cv =>
+            // the context may be the competition itself or something holding it (a fixture): both are asked.
+            var got = new Color?[3];
+            var viaComp = new Color?[3];
+            string lastNote = null;
+            void Took(Color?[] arr, string how)
             {
-                if (done) return;
-                var c = Kits.Parse(cv, out var raw);
-                if (c == null) { Note($"cell '{txt}': {n}.{path} unreadable ({raw})"); return; }
-                done = true;
-                var cc = c.Value; cc.a = 1f;
-                Colours[txt] = cc;
-                Note($"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(cc)} (from the cell's '{n}' at {where})");
-                _next = 0;
-            }));
-            Handles.Add(Fm.Request(v, "Competition.PrimaryColor", cv =>
+                var ch = Choose(arr);
+                if (ch == null) return;
+                if (!SetColour(txt, ch.Value)) return;
+                var line = $"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(ch.Value)} (from the cell's '{n}'{how} at {where}; primary {Hx(arr[0])} secondary {Hx(arr[1])} tertiary {Hx(arr[2])})";
+                if (line != lastNote) { lastNote = line; Note(line); }
+            }
+            for (int k = 0; k < Slots.Length; k++)
             {
-                if (done) return;
-                var c = Kits.Parse(cv, out _);
-                if (c == null) return;
-                done = true;
-                var cc = c.Value; cc.a = 1f;
-                Colours[txt] = cc;
-                Note($"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(cc)} (from the cell's '{n}'.Competition at {where})");
-                _next = 0;
-            }));
+                int kk = k;
+                Handles.Add(Fm.Request(v, Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(got, ""); }));
+                Handles.Add(Fm.Request(v, "Competition." + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; viaComp[kk] = c; Took(viaComp, ".Competition"); }));
+            }
             return;
         }
         Note($"cell '{txt}': no binding context found (tried {string.Join(", ", CtxNames)})");

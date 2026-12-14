@@ -220,8 +220,30 @@ internal static class Hover
         try { e.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
     }
 
+    // After the card is shown: log once if it still moves or resizes in the next 1.5 s (what Nathan sees as a jump).
+    private static VisualElement _watch;
+    private static float _watchFrom;
+    private static Rect _watchRect;
+    private static bool _watchNoted;
+    private static int _jumpNotes;
+
+    private static void TickWatch(float now)
+    {
+        if (_watch == null) return;
+        if (_watch.panel == null || now - _watchFrom > 1.5f) { _watch = null; return; }
+        var r = _watch.worldBound;
+        if (float.IsNaN(r.x)) return;
+        if (!_watchNoted && (Mathf.Abs(r.x - _watchRect.x) > 1f || Mathf.Abs(r.y - _watchRect.y) > 1f || Mathf.Abs(r.height - _watchRect.height) > 1f || Mathf.Abs(r.width - _watchRect.width) > 1f))
+        {
+            _watchNoted = true;
+            if (_jumpNotes++ < 8) Note($"hover: JUMP {(now - _watchFrom) * 1000:0} ms after showing: moved {r.x - _watchRect.x:0.#},{r.y - _watchRect.y:0.#}, size {_watchRect.width:0}x{_watchRect.height:0} -> {r.width:0}x{r.height:0}; aligned {_card?.Aligned}, built {_card?.Built}");
+        }
+        _watchRect = r;
+    }
+
     private static void TickVeil(float now)
     {
+        TickWatch(now);
         if (_veil == null) return;
         if (_veil.panel == null) { _veil = null; return; }
         if (_fadeFrom >= 0)
@@ -235,8 +257,13 @@ internal static class Hover
         bool same = Mathf.Abs(r.x - _veilRect.x) < 0.5f && Mathf.Abs(r.y - _veilRect.y) < 0.5f && Mathf.Abs(r.width - _veilRect.width) < 0.5f && Mathf.Abs(r.height - _veilRect.height) < 0.5f;
         _still = same && r.width > 10 ? _still + 1 : 0;
         _veilRect = r;
-        if (_still >= 3 || now - _veilSince > MaxHidden)
+        // 0.7.55 (Nathan 19:30 "the player hover now jumps once the fade is complete"): the strip's alignment sets a
+        // new top margin, which makes the card taller and FM moves it to keep it on screen. Stay hidden until it is
+        // aligned too (same 0.6 s limit); a move after showing is logged as "hover: JUMP".
+        bool aligned = _card == null || _card.Aligned || _card.Section == null;
+        if ((_still >= 3 && aligned) || now - _veilSince > MaxHidden)
         {
+            _watch = _veil; _watchFrom = now; _watchRect = r; _watchNoted = false;
             if (_notes < 30) Note($"hover: card shown after {(now - _veilSince) * 1000:0} ms ({(_still >= 3 ? "settled" : "time limit")})");
             _fadeFrom = now;
         }
