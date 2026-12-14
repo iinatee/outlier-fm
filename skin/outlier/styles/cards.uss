@@ -146,36 +146,28 @@
     justify-content: center;
 }
 
-/* Player hover card: every section its own boxed panel (Nathan 13 Dec 23:23/23:57, sixth ask). This sheet used to
-   flatten them ("one surface"), which is why no fix showed. Tiles (Contract, Form, Season/Career Stats, Fitness) =
-   FM tile templates (.layout-tile-interaction-button-background + #Border_TIle .surfaces-card-tile-border); blocks
-   (attributes, Coach Report, Positional Ability, Happiness) = .layout-block-base-container. Inner frames stay flat. */
-.olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
+/* Hover card: one box per grid cell, on FM's cell wrapper (exact cell rect, 0.7.23 dump); inner frames flat. */
+.olr-tip .grid-element--Tile.grid-element--Tile.grid-element--Tile,
+.olr-tip .grid-element--Block.grid-element--Block.grid-element--Block {
     background-color: rgba(29, 38, 50, 0.85);
+    border-width: 1px;
+    border-color: var(--olr-border);
     border-radius: 6px;
 }
-.olr-tip .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
+.olr-tip .grid-element--Tile.grid-element--Tile.grid-element--Tile:hover {
     background-color: rgba(37, 48, 62, 0.9);
 }
-.olr-tip .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 6px;
-}
-.olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container {
-    background-color: rgba(29, 38, 50, 0.85);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 6px;
-    padding-left: 10px;
-    padding-right: 10px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-}
+.olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background,
+.olr-tip .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover,
+.olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container,
+.olr-tip .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border,
 .olr-tip .block-border-only.block-border-only.block-border-only,
 .olr-tip .frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact.frames-player-attributes-full-block-size-min-player-attributes-property-3-compact {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
+}
+.olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container {
+    padding: 6px 8px 6px 8px;
 }
 
 .olr-tip .tile-title-color.tile-title-color {
