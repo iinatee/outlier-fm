@@ -366,12 +366,8 @@ def main_menu_recent_facts(ctx):
 # logo stays.
 _STATIC_GRADIENT = '47578265f34902049a44904bda1f1db1'
 _COLOR_ARG = b'SI.VisualScripting.ColorVisualArg'
-_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader',
-                 # club-colour headers in the global bundle (self ask A1214-L09): the hover card's banner (the profile's own
-                 # header is already slate), the player portal header, contract talks' club header
-                 'report-player-banner-tooltip', 'PortalPlayerHeader',
-                 'ContractNegotiationClubHeaderBlock')
-_COLOUR_PATHS = (b'comp.SecondaryColor', b'comp.PrimaryColor', b'TitlebarBackgroundColour', b'SecondaryColor')
+_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader')
+_COLOUR_PATHS = (b'comp.SecondaryColor', b'comp.PrimaryColor')
 
 
 def _slate_rgba(hexrgb):
@@ -379,7 +375,7 @@ def _slate_rgba(hexrgb):
     h = hexrgb.lstrip('#'); return struct.pack('<4f', int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, 1.0)
 
 
-@patch(GLOBAL, 'Competition and club headers (global): slate instead of the competition- or club-colour wash')
+@patch(GLOBAL, 'Competition headers: slate instead of the competition-colour wash')
 def competition_headers_slate(ctx):
     src = ctx.other(GAMEWORLD).get('TacticalPlannerHeader')
     tmpl = None
@@ -406,4 +402,28 @@ def competition_headers_slate(ctx):
             r['data']['BindGradientFunc'] = new; n += 1
         if n: o.save_typetree(tt); done.append(f'{name} {n}')
         else: print(f'SKIP: competition headers: no competition gradient in {name}')
+    return ', '.join(done) or None
+
+
+# ---------------------------------------------------------------- club headers toned (Look, A1214-L09)
+# Nathan 13 Dec 21:09 likes club-colour accents, just not overwhelming. The hover card banner, the player portal header
+# and contract talks' club header are full club-colour gradients (SIGradient on TitlebarBackgroundColour): they keep it,
+# toned down by a slate veil (.olr-hdr-tone, chrome.uss) put in as the gradient's FIRST child, absolutely placed, so the
+# header's own content draws above it.
+_TONED_HEADERS = ('report-player-banner-tooltip', 'PortalPlayerHeader', 'ContractNegotiationClubHeaderBlock')
+
+
+@patch(GLOBAL, 'Club headers: club-colour gradient kept, toned down by a slate veil')
+def club_headers_toned(ctx):
+    done = []
+    for name in _TONED_HEADERS:
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: toned headers: {name} not found'); continue
+        if t.with_class('olr-hdr-tone'): continue
+        grads = [rid for rid, r in t.refs.items() if isinstance((t.sd(r) or {}).get('data', {}).get('BindGradientFunc'), dict)
+                 and b'TitlebarBackgroundColour' in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or [])]
+        if len(grads) != 1: print(f'SKIP: toned headers: club gradient not found once in {name}', len(grads)); continue
+        veil, _ = t.add_ve(grads[0], ['olr-hdr-tone'], 'OlrHeaderTone', 1760000001)
+        t.refs[grads[0]]['data'].setdefault('m_Children', []).insert(0, {'rid': veil})
+        t.save(); done.append(name)
     return ', '.join(done) or None

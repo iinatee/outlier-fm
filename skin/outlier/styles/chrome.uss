@@ -27,6 +27,16 @@
     -unity-background-image-tint-color: rgba(0, 0, 0, 0);
 }
 
+/* club headers toned, not removed (menus.club_headers_toned) */
+.olr-hdr-tone {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(26, 34, 45, 0.6);
+}
+
 /* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
    screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
    opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
@@ -57,8 +67,7 @@
 .olr-grid-12 { left: 50%; top: 50%; background-image: url("assets/olr-grid-12.png"); }
 .olr-grid-13 { left: 75%; top: 50%; background-image: url("assets/olr-grid-13.png"); }
 
-/* ---- Header. FM fills the whole bar with the club's title-bar colour (Roda: yellow). Outlier keeps that colour as a
-   3px stripe along the bottom, painted by FM for whichever club or nation you manage, and the bar itself is slate. */
+/* ---- Header slate; the club's title-bar colour stays as a 3px bottom stripe. */
 #MainNav {
     background-color: var(--olr-raised);
 }
