@@ -461,7 +461,8 @@ internal static class Loans
             lh.style.marginTop = 8;
             lh.style.alignItems = Align.Center;
             var lt = Lbl(lh, "Among players in " + p.Div, 11.5f, Soft);
-            lt.style.flexShrink = 1; lt.style.overflow = Overflow.Hidden; lt.style.textOverflow = TextOverflow.Ellipsis;
+            // 0.7.31 (A1214-D06): the division name wraps instead of being cut ("Primera F...").
+            lt.style.flexShrink = 1; lt.style.minWidth = 0; lt.style.whiteSpace = WhiteSpace.Normal;
             Fill(Lbl(lh, "", 1, Muted));
             bool reading = div != null && !div.Done;
             var pv = Lbl(lh, pct >= 0 ? Tip.Ord(pct) + " percentile" : reading ? "reading league" : "too few rated", 12, pct >= 0 ? Band(pct) : Muted, pct >= 0);

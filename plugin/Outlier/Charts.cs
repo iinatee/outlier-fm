@@ -231,6 +231,7 @@ internal static class Charts
 
     // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.
     private static readonly HashSet<IntPtr> Unclipped = new();
+    private static bool _labelDumped;
     private static void Unclip(VisualElement e, int depth)
     {
         if (e == null || depth > 4) return;
@@ -250,9 +251,15 @@ internal static class Charts
             }
             else
             {
-                e.style.whiteSpace = WhiteSpace.Normal;
-                e.style.flexShrink = 1;
-                e.style.minWidth = 0;
+                // 0.7.31 (A1214-D03 attempt 2, from FM's template SpiderChartColourGradedLabel: BindingRoot row ->
+                // [SIStyleSetter > #Value] + #Label .spider-chart-label-name, and the skin's 55-130 px max-width on
+                // .spider-chart-comparison-label--truncate): 0.7.30's wrap inside that cap broke names mid-word
+                // ("Sh/G|m") and stacked them onto the number. The name now keeps one line at its full width (cap
+                // lifted inline on this label only), so the row grows and the number moves aside.
+                e.style.whiteSpace = WhiteSpace.NoWrap;
+                e.style.flexShrink = 0;
+                e.style.maxWidth = new StyleLength(StyleKeyword.None);
+                if (!_labelDumped && e.name == "Label") { _labelDumped = true; var root = e; for (int up = 0; up < 3 && root.hierarchy.parent != null; up++) root = root.hierarchy.parent; Outlier.Dump.Now("spider-label", root); }
             }
         }
         for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
