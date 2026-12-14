@@ -125,20 +125,8 @@ internal static class Picker
         if (counts.All(c => c.all == 0))
         {
             // FM's switches haven't appeared: keep FM's button and the old chips off until they do.
-            if (now - p.BoundAt > 4f && !p.OnScreen)
-            {
-                // Second try: FM may build the switches only for a list inside the visible panel. The stash
-                // moves behind everything at the host's top-left, fully transparent and never picked.
-                p.OnScreen = true;
-                p.BoundAt = now;
-                p.Stash.RemoveFromHierarchy();
-                p.Host.hierarchy.Insert(0, p.Stash);
-                p.Stash.style.left = 0; p.Stash.style.top = 0; p.Stash.style.opacity = 0f;
-                foreach (var e in Walk(p.Stash, 0, 40)) e.pickingMode = PickingMode.Ignore;
-                p.Groups = null;
-                Note($"{tab}: no switches in the off-screen copy after 4 s; trying it in place, invisible");
-                return;
-            }
+            // (0.7.30's "in place, invisible" second try is gone: the dumps showed FM had built every
+            // switch off-screen already; the names were missed, not the switches. See RowName.)
             if (now - p.BoundAt > 4f && !p.EmptyNoted)
             {
                 p.EmptyNoted = true;
@@ -364,8 +352,16 @@ internal static class Picker
             bool v = Val(cb);
             var t = KeyFindings.ChipButton(p.List, (v ? "\u25A0  " : "\u25A1  ") + name, v, () =>
             {
+                bool was = Val(box);
                 try { box.SimulateCheckboxClick(); }
                 catch (Exception e) { Note("toggle failed: " + e.Message); }
+                // The switch sits in FM's collapsed (display: none) list. If FM's click didn't flip it,
+                // set the value: Toggle.value raises the ChangeEvent that FM's binding listens to.
+                if (Val(box) == was)
+                {
+                    try { box.value = !was; } catch (Exception e) { Note("toggle by value failed: " + e.Message); }
+                    if (_toggles < 6) Note($"'{name}': SimulateCheckboxClick did not flip it; set value directly");
+                }
                 if (_toggles++ < 6) Note($"toggled '{name}': now {(Val(box) ? "on" : "off")}");
                 p.ListSig = null; p.Sig = null; p.Next = 0;
             }, Keep);
@@ -378,23 +374,49 @@ internal static class Picker
 
     private static bool Val(SICheckBox cb) { try { return cb.value; } catch { return false; } }
 
-    // FM's visual switches in one category, with their names (the category's own switch excluded).
+    // FM's visual switches in one category, with their names.
     private static List<(SICheckBox cb, string name)> Boxes(VisualElement g)
     {
         var list = new List<(SICheckBox, string)>();
-        var gname = GroupName(g);
         foreach (var e in Walk(g, 0, 14))
         {
             var cb = e.TryCast<SICheckBox>();
             if (cb == null) continue;
             string name = null;
             try { name = Fm.Text(cb.label ?? "").Trim(); } catch { }
-            if (string.IsNullOrEmpty(name))
-                foreach (var x in Walk(e, 0, 6)) { var te = x.TryCast<TextElement>(); if (te != null && !string.IsNullOrWhiteSpace(te.text)) { name = Fm.Text(te.text).Trim(); break; } }
-            if (string.IsNullOrEmpty(name) || name == gname) continue;    // the category's own switch
+            // A1214-D01 root cause (Reviewer, picker-stash dumps 01:29): FM's SICheckBox is label-less
+            // (.unity-base-field--no-label) and has no text inside it. Its name is the SIText that is its
+            // SIBLING in the row: BindingExpect .row-direction-normal > [SICheckBox, SIText "Goal Output"].
+            // Searching only the checkbox's own subtree found no name, so every switch was skipped (0/0).
+            if (string.IsNullOrEmpty(name)) name = RowName(cb, g);
+            // No name test against the category: its header toggle is a .sicheckboxgroupparent VisualElement,
+            // not an SICheckBox, and Team's "Scoring" and "Possession" categories each hold a visual of the
+            // same name that the old `name == gname` test dropped.
+            if (string.IsNullOrEmpty(name)) continue;
             list.Add((cb, name));
         }
         return list;
+    }
+
+    // The switch's name: first non-empty text in its own row (the checkbox's parent, then at most two more
+    // levels up), never climbing to the category group itself and never reading inside another SICheckBox.
+    private static string RowName(SICheckBox cb, VisualElement g)
+    {
+        var a = cb.hierarchy.parent;
+        for (int up = 0; a != null && up < 3 && a.Pointer != g.Pointer; up++, a = a.hierarchy.parent)
+        {
+            int boxes = 0;
+            foreach (var x in Walk(a, 0, 6)) if (x.TryCast<SICheckBox>() != null) boxes++;
+            if (boxes > 1) break;                 // climbed past this switch's row into the list: stop
+            foreach (var x in Walk(a, 0, 6))
+            {
+                var te = x.TryCast<TextElement>();
+                if (te == null || string.IsNullOrWhiteSpace(te.text)) continue;
+                var s = Fm.Text(te.text).Trim();
+                if (s.Length > 0) return s;
+            }
+        }
+        return null;
     }
 
     // One chip per category: "Attacking  4/6". The open one is highlighted; click again to close.
