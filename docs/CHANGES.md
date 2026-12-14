@@ -170,6 +170,7 @@ screens didn't.
 - A1214-S13 parked: B22 dump shows the Player Database columns at the 12 Dec Outlier widths (nation 110, club 170, personality 150, x0.975) plus two extra columns = FM's persisted view state in Nathan's preferences; view defaults can't reach it (same as S11).
 - A1214-S12 attempt 3 = Reviewer diff (reviews/A1214-S12-fixture-row.diff): FixtureRow date/club/result UXML-inline widths 100/170/60 removed (olr-fx-date/club/res); date min 58, comp auto min 52, result 44, club grows from 0 (~98.6 px vs Barcelona 89.2).
 - A1214-S12 attempt 4 = Reviewer revision (B24 FAIL: club 0 wide, tile root shrank to 190): club keeps FM's inline 170 (tag only), no flex-basis 0; only the club shrinks (~98).
+- A1214-S24 (dump A4-s22-squeeze): relationship tile opinion icon gap 4 -> 1 (olr-rel-icon) so 'Holds you in the highest regard as a manager' is whole.
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
@@ -207,3 +208,4 @@ screens didn't.
 | Pre-match Team Selection header: the club band at 40% over the dark bar (same mix as the L09 veil), so the light subtitle reads; club colour kept as a muted accent | `styles/chrome.uss` | A1214-L13 |
 | Inbox story headers (NewsStoryHeaderDynamicBackground: club, competition, nation): FM's overlay-black-60 has no style, so the band showed at full strength; slate veil added under the content, colour kept muted | `menus.py` (story_headers_toned), `styles/chrome.uss` | A1214-L13 |
 | Load Game dialog: list frame at least 496px (was 470.5) and the details pane may shrink, so whole save names fit beside the 130px Last saved column | `styles/menus.uss` | A1214-S-L12b |
+| FM's purple accent badges (Job Centre 'Available' job-security pills, Set Piece wizard 'In Progress' badges, purple percentage labels) recoloured to Outlier action slate with steel-blue text | `styles/sweep.uss` | A1214-L14 |

@@ -1260,3 +1260,16 @@ def club_profile_boxes(ctx):
             t.named('layout-divider-solid-horizontal-2'): n += _tag(t, r, 'olr-hide')
     t.save()
     return f'{n} tags, Key People beside the kits'
+
+
+@patch(GAMEWORLD, 'Relationship tile: opinion line whole')
+def relationship_opinion(ctx):
+    """OffThePitchPlayerRelationshipTile_4x2/4x4 (player chat, profile). A1214-S24, dump A4-s22-squeeze: the opinion row
+    is icon 16 + 4 gap + text 269 = 289.4 in a 288.8 tile, so "Holds you in the highest regard as a manager" ended
+    "manag...". rework.uss: icon gap 1 px (frees 3)."""
+    n = 0
+    for nm in ('OffThePitchPlayerRelationshipTile_4x2', 'OffThePitchPlayerRelationshipTile_4x4'):
+        t = ctx.tree(nm)
+        r = _one(t, 'game-concepts-time-passing_small', nm) if t else None
+        if r: n += _tag(t, r, 'olr-rel-icon'); t.save()
+    return f'{n} tags' if n else None
