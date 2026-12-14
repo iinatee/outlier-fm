@@ -31,6 +31,6 @@ Example:
 
 ```
 hovercard-strip #olr-hover-data up=1
-kf-icon .olr-kf-icon all
+kf-icon #olr-player-icon up=2 all
 under-mouse pointer up=2
 ```
