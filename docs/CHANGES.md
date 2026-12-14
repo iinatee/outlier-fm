@@ -113,3 +113,17 @@ screens didn't.
 | Version | Change |
 |---|---|
 | 0.7.29 | Layout dumps on request for any role (`Dump.cs`, how-to in `plugin/DUMPS.md`). Match report bars: away halves take the away club's secondary colour, or slate, when the two primaries clash (`Kits.cs`, ask A1214-S01). Hover card data strip lines up with the tiles' outer edges and sits one tile gutter below them (ask A1214-L03). Log trimmed: automatic menu and hover-card dumps retired (dumps are on request now), pizza and census lines capped; last session's log was 105 KB against a 50 KB budget |
+| Form card dates really short: FM looks texts up by the translation id, not the string, so 96320ff's `short_no_year` string changed nothing. The card now uses FM's own `[%date#1-shortest_no_year]` with its id 43440 ("21/8"); `_date_format` writes the id too | `patches.py` (`form_card`, `_date_format`; global bundle) | A1214-L04 |
+| News Home and the other news site headers (Club, For You, Around The World, Nation, Transfers Hub): slate gradient instead of the club-colour wash | `patches.py` (`report_headers_slate` list; gameworld bundle) | A1214-L05 |
+| Nav and gear dropdowns: hovering a row lights its tile (action blue with an accent outline); the row behind stays the panel colour | `styles/chrome.uss` | A1214-L06 |
+| Ownership: `.tactics-pitch-block` rule dropped (Screens'); Tactics header flat slate (`--start/--end-colour`, background) and the HT/FT `#Card-frame` near-opaque fill taken over from Screens | `styles/sweep.uss`, `styles/chrome.uss` | A1214-G01 |
+- A1214-G01: `.frame-tactics-nav-menu` rule and the HT/FT `#Card-frame` fill removed from Screens' sheets (Look carries
+  them in sweep.uss / chrome.uss); `.tactics-pitch-block` stays in screens.uss and now also sets its border colour.
+- A1214-S02 (`ui-tileslayouts`): competition overview side column = fixtures 4x3 (FM's 2-fixture template) over team
+  stats 4x5, so the team stats lists (2 x 2 rows of 50 px plus headings) show whole.
+- A1214-S04 (`ui-visualtreeassets_assets_global`, `rework.uss`): FixtureBackground's competition colour and art layers
+  hidden; calendar fixture cards (General_*/Training_*Fixture*, in-match calendar card) are raised slate cards
+  (.olr-fxbg). Competitions page and Competitions Hub headers lose the competition colour stripe.
+- A1214-S03 (`ui-tableviews`): player Season Stats stat columns fixed (516 px) so the competition name takes the rest;
+  Fixture Schedule list opposition fixed at 200 px and the long date 125 px so competition names show whole.
+| 0.7.30 | Visuals picker (A1214-D01): starts after FM's own filter row instead of over it; FM's switches get room to build (the copy had no height, so every category read 0/0), with a second try in place and invisible, and a dump if still empty; FM's Choose Visuals button made invisible every step (FM's own rule had shown it again), never hidden while the picker is empty. Compare against every league (A1214-D02): reads leagues from every playable nation (game.PlayableNations) and the world continent, and logs what each list answered. Pizza labels on FM's spider cards (A1214-D03): names wrap inside the label box, numbers keep a 4 px gap. Loans (A1214-D04): flag badges fit their text inside the loan check box; season figures keep their gaps and wrap. Expanded tile summary 540 wide with whole measure names (A1214-D05) |

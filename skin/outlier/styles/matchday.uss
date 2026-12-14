@@ -7,11 +7,7 @@
    competition picture and its gradient for a raised slate band with an outline. The tiles keep their own outlines
    (character.uss). */
 
-#HalfTimeReport #Card-frame,
-#FullTimeReport #Card-frame {
-    background-color: rgba(11, 16, 22, 0.97);
-    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
-}
+/* The report frame itself (#Card-frame: solid, no stadium tint) is Look's (chrome.uss, G01 14 Dec). */
 
 #BindingExpect_MatchResult #Background {
     background-color: var(--olr-raised);
