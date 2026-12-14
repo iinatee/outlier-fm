@@ -1290,3 +1290,25 @@ def recently_returned_rows(ctx):
     sd['FixedElementSize'] = RETURNED_ROW
     t.save()
     return f'rows 32 -> {RETURNED_ROW:g}'
+
+
+FEEDBACK_ROW = 40.0
+
+
+@patch(GAMEWORLD, 'Club Vision tactics feedback: two-line bullets whole')
+def feedback_tactics_rows(ctx):
+    """FeedbackTacticsBlock (Club > Club Vision / Board tactics feedback, 11 bullet lists). A5 BUG2, dump A5-s36-fb-text:
+    the lists have no FixedElementSize, so every row takes the first row's height (24 px, one line) and a bullet that
+    wraps to two lines ("...because of the / number of goals being scored") is cut in half. Rows 40 hold two lines."""
+    t = ctx.tree('FeedbackTacticsBlock')
+    if not t: print('SKIP: FeedbackTacticsBlock not found'); return None
+    n = 0
+    for r, ref in t.refs.items():
+        d = ref.get('data') or {}
+        if not d.get('m_FullTypeName', '').endswith('StreamedObjectList'): continue
+        sd = (t.sd(ref) or {}).get('data')
+        if not sd or sd.get('FixedElementSize') != 0.0: continue
+        sd['FixedElementSize'] = sd['FixedElementSizeControllerOrTouch'] = FEEDBACK_ROW; n += 1
+    if n != 11: print('SKIP: FeedbackTacticsBlock lists not the 11 expected', n); return None
+    t.save()
+    return f'{n} lists, rows {FEEDBACK_ROW:g}'
