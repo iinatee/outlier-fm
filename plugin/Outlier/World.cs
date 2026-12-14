@@ -22,7 +22,7 @@ internal static class World
     private static readonly List<(float[] Row, Div D)> Rows = new();
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly Stopwatch Sw = new(), Frame = new();
-    private enum Stage { Idle, Lists, Teams, Players, Done, Failed }
+    private enum Stage { Idle, Lists, Pool, Teams, Players, Done, Failed }
     private static Stage _stage = Stage.Idle;
     private static float _next, _stageAt;
     private static int _cursor, _issued, _answered, _teamsPending, _notes;
@@ -92,6 +92,10 @@ internal static class World
                 // Coordinator 01:55 / B5: 0.7.28-0.7.34 gave up 6 s after asking, and an answer after that was dropped
                 // without a word. FM may answer these lists late (it builds league rankings), so wait up to 90 s for
                 // the first one, and log every answer and anything late.
+                // Coordinator 02:04 (D02 parked after 4 fails, B6: the league lists never answer even by absolute
+                // path): the recruitment screens' player pool, game.GameCurrentManager.HumanPersonSearch.PersonList
+                // (Player Search / Player Database). If it answers with enough players, read leagues from the players.
+                if (_poolCopy.Count >= 2000 && Cands.Count == 0) { Probe.Safe("world pool", StartPool); _stage = Stage.Pool; _stageAt = t; return; }
                 if (Cands.Count == 0 && t - _stageAt < 90f) return;
                 if (Cands.Count > 0 && t - _lastAddAt < 4f && t - _stageAt < 120f) return;
                 if (Cands.Count == 0) { _stage = Stage.Failed; Note($"no continent, nation or division list answered in 90 s ({_answers} answers, all empty or not lists); staying on the home league"); return; }
@@ -99,6 +103,19 @@ internal static class World
                 if (Divs.Count < 2) { _stage = Stage.Failed; Note($"only {Divs.Count} named league(s) found; staying on the home league"); return; }
                 Probe.Safe("world teams", AskTeams);
                 _stage = Stage.Teams; _stageAt = t;
+                return;
+            case Stage.Pool:
+                Probe.Safe("world pool meta", PoolSome);
+                if (_poolCursor < _poolPlayers.Count) return;
+                _next = t + 0.5f;
+                if (_poolAnswered < _poolPlayers.Count && t - _stageAt < 300f && t - _lastAnswerAt < 8f) return;
+                Probe.Safe("world pool leagues", PoolLeagues);
+                if (Divs.Count < 2) { _stage = Stage.Failed; Note($"pool: only {Divs.Count} league(s) among its players; staying on the home league"); return; }
+                Weigh();
+                Cap();
+                Note($"pool: {Todo.Count} players in {Divs.Count(d => !d.Dropped)} leagues to read ({Sw.ElapsedMilliseconds} ms so far)");
+                if (Todo.Count < 1000) { _stage = Stage.Failed; Note("pool: too few players; staying on the home league"); Fm.Release(Handles); return; }
+                _stage = Stage.Players; _stageAt = t; _cursor = 0;
                 return;
             case Stage.Teams:
                 _next = t + 0.5f;
@@ -120,8 +137,58 @@ internal static class World
         }
     }
 
+    private static readonly List<TypedValue> _poolCopy = new();
+    private const string PoolPath = "game.GameCurrentManager.HumanPersonSearch";
+    private sealed class PoolMeta { public TypedValue P; public string Div = "", Club = ""; public float Rep = float.NaN; public int Got; }
+    private static readonly List<PoolMeta> _poolPlayers = new();
+    private static int _poolCursor, _poolAnswered;
+
+    private static void StartPool()
+    {
+        foreach (var pl in _poolCopy) _poolPlayers.Add(new PoolMeta { P = pl });
+        Note($"pool: reading the club and league of {_poolPlayers.Count} players from the recruitment pool");
+    }
+
+    // Three small reads per player (league name, club name, club reputation), ~2 ms of requests a frame.
+    private static void PoolSome()
+    {
+        Frame.Restart();
+        while (_poolCursor < _poolPlayers.Count && Frame.Elapsed.TotalMilliseconds < 2.0)
+        {
+            var m = _poolPlayers[_poolCursor++];
+            void Done() { if (++m.Got == 3) { _poolAnswered++; } _lastAnswerAt = UnityEngine.Time.realtimeSinceStartup; }
+            Handles.Add(Fm.Request(m.P, "Club.Division.Name", v => { m.Div = Fm.Text(v?.AsString() ?? ""); Done(); }));
+            Handles.Add(Fm.Request(m.P, "Club.Name", v => { m.Club = Fm.Text(v?.AsString() ?? ""); Done(); }));
+            Handles.Add(Fm.Request(m.P, "Club.Reputation", v => { var x = Fm.Num(v); if (x != null) m.Rep = (float)x.Value; Done(); }));
+        }
+    }
+
+    private static void PoolLeagues()
+    {
+        var by = new Dictionary<string, Div>();
+        var clubSeen = new HashSet<string>();
+        foreach (var m in _poolPlayers)
+        {
+            if (string.IsNullOrWhiteSpace(m.Div) || m.Div.StartsWith("FM.")) continue;
+            if (!by.TryGetValue(m.Div, out var d)) { d = new Div { Name = m.Div, Teams = 1 }; by[m.Div] = d; Divs.Add(d); }
+            if (!float.IsNaN(m.Rep) && m.Rep > 0 && clubSeen.Add(m.Div + "|" + m.Club)) { d.TeamReps.Add(m.Rep); d.Teams = d.TeamReps.Count; }
+            Todo.Add((m.P, d));
+        }
+        Note($"pool: {_poolAnswered}/{_poolPlayers.Count} players answered; {Todo.Count} in {Divs.Count} leagues, e.g. " +
+             string.Join(", ", Divs.OrderByDescending(d => Todo.Count(x => x.D == d)).Take(6).Select(d => d.Name)));
+        Fm.Release(Handles);
+    }
+
     private static void AskLists()
     {
+        Fm.Once(PoolPath + ".PersonListCount", v => Note($"pool: {PoolPath}.PersonListCount = {Fm.Describe(v)}"));
+        Fm.Once(PoolPath + ".PersonList", v =>
+        {
+            var l = Fm.AsList(v);
+            Note($"pool: {PoolPath}.PersonList -> {(l != null ? Fm.N(l) + " people" : "no list (" + Fm.Cls(v?.Get()) + ")")}");
+            // Copy now: a value handed into a one-shot callback may not stay valid after it (A1214-D02 review).
+            if (l != null) { int n = Math.Min(Fm.N(l), 60000); for (int i = 0; i < n; i++) { var pl = Fm.AsTyped(l[i]); if (pl != null) _poolCopy.Add(pl); } }
+        });
         // B: absolute paths (the proven route).
         foreach (var path in AbsLists)
         {
