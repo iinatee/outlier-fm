@@ -147,11 +147,6 @@
     border-top-right-radius: 4px;
 }
 
-/* B1 audit: no competition colouring (Nathan 00:39), so the colour layer goes */
-.olr-cmp-tint.olr-cmp-tint.olr-cmp-tint {
-    display: none;
-}
-
 .olr-cmp-head.olr-cmp-head.olr-cmp-head {
     margin-top: 10px;
 }
@@ -652,13 +647,6 @@
 .olr-mr-num.olr-mr-num.olr-mr-num { min-width: 56px; max-width: 56px; flex-grow: 0; flex-shrink: 0; justify-content: center; }
 .olr-mr-track.olr-mr-track.olr-mr-track { flex-grow: 1; min-width: 0; }
 .olr-mr-track .left-right-progress-bar-track.left-right-progress-bar-track { flex-grow: 1; height: 10px; }
-/* calendar fixture cards: slate, no competition colour (A1214-S04) */
-.olr-fxbg.olr-fxbg.olr-fxbg {
-    background-color: var(--olr-raised-2);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 3px;
-}
 .olr-stf-grow.olr-stf-grow.olr-stf-grow { flex-grow: 1; }
 /* B4 dump + Reviewer (S05): #View is inline grow 0, so min-height 100% lets row... */
 .olr-stf-jobs .virtualised-list__view.virtualised-list__view.virtualised-list__view { min-height: 100%; }
@@ -679,7 +667,6 @@
 .olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
 #ClubInfoBlock.olr-cp-info.olr-cp-info { width: 380px; min-width: 380px; }
 #SeasonTicketPriceFrameText.olr-cp-label.olr-cp-label { white-space: nowrap; text-overflow: ellipsis; }
-.olr-fxbg-off.olr-fxbg-off.olr-fxbg-off { visibility: hidden; opacity: 0; }
 
 /* Squad tactics tile buttons whole (S03): trimmed sides */
 .olr-tac-btns #OpenCardButton {
@@ -774,3 +761,6 @@
 .olr-bio-staff.olr-bio-staff { font-size: 14px; white-space: normal; width: 100%; -unity-text-align: middle-center; }
 /* A1214-S24: relationship opinion line was 0.6 px over its tile */
 .olr-rel-icon.olr-rel-icon { margin-right: 1px; }
+/* A1214-S25 (Nathan 08:20): competition colour back on fixtures as a half-strength accent on slate */
+.olr-fxbg.olr-fxbg.olr-fxbg { background-color: var(--olr-raised-2); border-radius: 3px; }
+.olr-fxbg-tint.olr-fxbg-tint.olr-fxbg-tint { opacity: 0.5; }
