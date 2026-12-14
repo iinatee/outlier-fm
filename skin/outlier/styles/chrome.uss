@@ -37,6 +37,16 @@
     background-color: rgba(26, 34, 45, 0.6);
 }
 
+/* competition colour at half strength (menus.competition_headers_half, L15) */
+.olr-hdr-comp {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(26, 34, 45, 0.5);
+}
+
 /* L13 Team Selection: club band at the veil's 40% over the dark bar */
 .team-selection-header > .navigation-header-gradient.navigation-header-gradient.navigation-header-gradient {
     opacity: 0.4;

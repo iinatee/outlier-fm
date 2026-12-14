@@ -344,7 +344,7 @@ def main_menu_recent_facts(ctx):
 
 
 # Competition headers keep FM's competition colours (Nathan 14 Dec 08:20: a glance tells which competition a page or
-# fixture is). The L07 slate patch was removed; don't slate or veil comp.* gradients.
+# fixture is). The L07 slate patch was removed; comp.* gradients get only a half-strength veil (competition_headers_half).
 
 
 # ---------------------------------------------------------------- club headers toned (Look, A1214-L09)
@@ -355,22 +355,26 @@ def main_menu_recent_facts(ctx):
 _TONED_HEADERS = ('report-player-banner-tooltip', 'PortalPlayerHeader', 'ContractNegotiationClubHeaderBlock')
 
 
-_TONE_PATHS = (b'TitlebarBackgroundColour',)  # club and nation only; competition colours stay full
+_TONE_PATHS = (b'TitlebarBackgroundColour',)  # club and nation: slate veil 60%
+# competition colours (Nathan 14 Dec 08:20, A1214-L15): kept at half strength, same as Screens' fixture tint (S25)
+_COMP_PATHS = (b'comp.SecondaryColor', b'comp.PrimaryColor')
+_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader')
+_COMP_HEADERS_GW = ('NewsCompetitionSiteHeader', 'SeasonPreview_CompHeaderBlock', 'NewsStoryHeaderDynamicBackground')
 # the inbox's match/news story header (A1214-L13): club and nation gradients toned, competition left full
 _TONED_HEADERS_GW = ('NewsStoryHeaderDynamicBackground',)
 
 
-def _tone_headers(ctx, names, uid):
+def _tone_headers(ctx, names, uid, paths=_TONE_PATHS, cls='olr-hdr-tone'):
     done = []
     for name in names:
         t = ctx.tree(name)
         if not t: print(f'SKIP: toned headers: {name} not found'); continue
-        if t.with_class('olr-hdr-tone'): continue
+        if t.with_class(cls): continue
         grads = [rid for rid, r in t.refs.items() if isinstance((t.sd(r) or {}).get('data', {}).get('BindGradientFunc'), dict)
-                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in _TONE_PATHS)]
+                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in paths)]
         if not grads: print(f'SKIP: toned headers: no colour gradient in {name}'); continue
         for k, g in enumerate(grads):
-            veil, _ = t.add_ve(g, ['olr-hdr-tone'], 'OlrHeaderTone', uid + 10 * k)
+            veil, _ = t.add_ve(g, [cls], 'OlrHeaderTone', uid + 10 * k)
             t.refs[g]['data'].setdefault('m_Children', []).insert(0, {'rid': veil})
         t.save(); done.append(f'{name} {len(grads)}')
     return ', '.join(done) or None
@@ -384,3 +388,13 @@ def club_headers_toned(ctx):
 @patch(GAMEWORLD, 'Inbox story headers: club / nation colour kept, toned down by a slate veil (competition colour full)')
 def story_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS_GW, 1760000101)
+
+
+@patch(GLOBAL, 'Competition headers: competition colour kept at half strength')
+def competition_headers_half(ctx):
+    return _tone_headers(ctx, _COMP_HEADERS, 1760000201, _COMP_PATHS, 'olr-hdr-comp')
+
+
+@patch(GAMEWORLD, 'Competition news / preview / story headers: competition colour kept at half strength')
+def competition_headers_half_gw(ctx):
+    return _tone_headers(ctx, _COMP_HEADERS_GW, 1760000301, _COMP_PATHS, 'olr-hdr-comp')
