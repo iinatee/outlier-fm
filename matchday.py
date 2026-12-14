@@ -513,17 +513,17 @@ def live_table_positions(ctx):
 # ---------------------------------------------------------------- live league tables: the columns a football table has
 
 # Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the match and half/full-time tables were 5 columns
-# (Reviewer B54 plan, item 4), 6 since B59 (the map row's only growing tile), so there they show played, goal difference
-# and points. Measured in his 19:56 shots: a row needs ~54 px for the position and arrow, 33 px to the name, 115 px for
-# P/GD/Pts; at 5 columns (417 px tile) 'Roda JC Kerkrade' (137 px) fitted with ~35 px to spare, at 6 (504 px) ~120. With
-# W/D/L (6 figure cells, 223 px) a 6-column row would keep ~14 px: too tight to risk cutting the points. In match the row never gets W/D/L; the half/full-time rows (LiveTableRow, shared with Team News)
-# keep them tagged .olr-lt-wdl and hide them in the 5-wide tile (LT_SHORT, matchday.uss): Team News' table is 8 wide and
-# keeps P W D L GD Pts, as Nathan asked for a big table (13 Dec 16:15).
-WDL = ('W', 'D', 'L')
+# (Reviewer B54 plan, item 4), 6 since B59 (the map row's only growing tile), and showed played, goal difference and
+# points. Nathan 22:28 "Add w/d/l to the league table in game": every live table now shows P W D L GD Pts, with the
+# figure cells 30 px (were 34, matchday.uss). Measured in his 22:28 match shot (1.063 screen px per px there): the
+# 6-column row is 470 px, the name starts 95 px in, the six cells take 202, so names get ~173 px; 'Roda JC Kerkrade',
+# the longest, is 135. Half/full time (20:59 shot, 98 px to the name) leaves ~170. On a 37-column grid these tables
+# would be 5 wide (87 px less) and long names would be cut; Nathan's grid is 38 (fm-grid-growth).
 LT_COLS = {   # row template -> [(binding path, label)], inserted before the points cell
     'LiveTableRow': [('row.LeagueGamesPlayed', 'P'), ('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'),
                      ('row.LeagueGamesLost', 'L'), ('row.LeagueGoalDifference', 'GD')],
-    'MatchLeagueTableRow': [('row.LeagueGoalDifference', 'GD')],
+    'MatchLeagueTableRow': [('row.LeagueGamesWon', 'W'), ('row.LeagueGamesDrawn', 'D'), ('row.LeagueGamesLost', 'L'),
+                            ('row.LeagueGoalDifference', 'GD')],   # played is FM's own cell (LT_PLAIN)
 }
 # FM's own figure cells that carry a word in every row ("8 Pld", "20 Pts"): bound straight to the number instead, so the
 # header row names them once. (format bytes, path, class)
@@ -548,9 +548,8 @@ def _bind_direct(d, path, label):
 def live_table_columns(ctx):
     """Nathan 13 Dec 16:15: "Live table needs columns adding if it is going to be that big". FM's live tables (half/full
     time: LiveTableRow; in match: MatchLeagueTableRow) show only the club and points (and games played in match). Each row
-    gets cells for played (where missing), won, drawn, lost (half/full time and Team News only, tagged .olr-lt-wdl; see
-    LT_COLS) and goal difference: copies of the row's points cell, bound straight to FM's own row values (the paths FM's
-    full league tables use), tagged .olr-lt-num.
+    gets cells for played (where missing), won, drawn, lost and goal difference (LT_COLS): copies of the row's points
+    cell, bound straight to FM's own row values (the paths FM's full league tables use), tagged .olr-lt-num.
     Nathan 18:43 ("column names and alignment ... and the league table"): the points and played cells lose their per-row
     word ("20 Pts", "8 Pld") and every figure cell gets a fixed width with its figure right-aligned (.olr-lt-num /
     .olr-lt-pts, text .olr-lt-fig), under the header row added by live_table_headers."""
@@ -568,7 +567,6 @@ def live_table_columns(ctx):
             new = t.clone(t, cell, row, 1730000000 + 10 * i, classes=classes)
             txt = t.children(new)[0]
             _bind_direct(t.sd(t.refs[txt])['data'], path, label); t.add_class(txt, 'olr-lt-fig')
-            if label in WDL: t.add_class(new, 'olr-lt-wdl')     # hidden where the table is 5 wide (LT_SHORT)
             tc = t.refs[txt]['data']['m_Classes']   # only points stay bold (the copies came from the bold points text)
             tc[:] = ['body-sm' if c == 'body-sm-strong' else c for c in tc]
             kids.insert(at + i, {'rid': new})
@@ -583,18 +581,17 @@ def live_table_columns(ctx):
 
 
 LT_HEADS = {   # list tile -> (name of the list's parent, header labels)
-    'LiveTable_4x6': ('ContentBlock', ['P', 'GD']),   # half/full time, 5 wide: W/D/L hidden (LT_SHORT)
+    'LiveTable_4x6': ('ContentBlock', ['P', 'W', 'D', 'L', 'GD']),   # half/full time, 6 wide
     'LiveTable_4x8': ('ContentBlock', ['P', 'W', 'D', 'L', 'GD']),   # Team News, 8 wide (seen without a header 13 Dec 19:03)
-    'MatchLiveLeagueTableTile_4x2': ('frame', ['P', 'GD']),
+    'MatchLiveLeagueTableTile_4x2': ('frame', ['P', 'W', 'D', 'L', 'GD']),   # in match, 6 wide
 }
-LT_SHORT = {'LiveTable_4x6'}   # tiles whose list is tagged .olr-lt-short: matchday.uss hides the rows' W/D/L cells there
 
 
 @patch(GLOBAL, 'Match day > Live league tables: a header row naming the columns')
 def live_table_headers(ctx):
     """Nathan 18:43: the live table's figures had no column names. A header row goes above the list in the half/full-time
     tile (LiveTable_4x6, also the drop-down's table page, where matchday.uss hides it with the extra columns) and the in-match
-    tile: a spacer over the position and club, then P GD Pts as static labels (copies of a plain Label from
+    tile: a spacer over the position and club, then P W D L GD Pts as static labels (copies of a plain Label from
     xGStoryTile_4x4) sized like the cells (.olr-lt-num / .olr-lt-pts) and right-aligned like their figures."""
     src = ctx.tree('xGStoryTile_4x4')
     lab = src.named('Delimiter') if src else []
@@ -623,7 +620,6 @@ def live_table_headers(ctx):
         # container align-self flex-start), so rows stopped short of the header (Nathan 19:03 "Maligned"). Tagged for
         # matchday.uss, which holds the content container to the list's full width.
         t.add_class(lists[0], 'olr-lt-list')
-        if name in LT_SHORT: t.add_class(lists[0], 'olr-lt-short')
         t.save(); done.append(f'{name}: ' + ' '.join(heads + ['Pts']))
     return '; '.join(done) if done else None
 

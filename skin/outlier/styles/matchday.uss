@@ -152,7 +152,7 @@
 
 /* Live league tables: the added played / won / drawn / lost / goal difference c... */
 .olr-lt-num.olr-lt-num {
-  width: 34px;
+  width: 30px;
   padding-left: 2px;
   padding-right: 2px;
   justify-content: flex-end;
@@ -197,9 +197,9 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
-/* 5-wide half/full-time table: W/D/L hidden so names fit (Team News keeps them) */
-.olr-lt-short .olr-lt-wdl.olr-lt-wdl {
-  display: none;
+/* Nathan 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
+.olr-lt-list .cell-medium.cell-medium {
+  min-height: 22px;
 }
 
 /* Match stats (in-match tile, half/full-time team stats, the stats drop-down):... */
