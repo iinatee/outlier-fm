@@ -612,3 +612,28 @@ def momentum_chart_short(ctx):
     st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
     t.add_class(g[0], 'olr-mm-graph'); t.save()
     return 'inline height removed, chart tagged'
+
+
+# A1214-S17 item 5 (Reviewer, dump B23-s17-bn-table): the Breaking News table is 18 rows of FM's fixed 20 px. Panel 769.8;
+# title 33.5 + header 20.3 + pad 7.9 + colour key 18.4 = 80.1, so rows get 689.7: 34 fits a 20-club league (760), 18 = 692.
+BN_TABLE_ROW = 34.0
+
+
+@patch(GAMEWORLD, 'Match day > Breaking News: league table rows fill the panel')
+def breaking_news_table_rows(ctx):
+    """PostMatchNewsBlock_League #LeagueTable (post-match Breaking News, "How the table looks"). The StreamedTable is
+    content-sized by code: height = rows x FixedElementSize (20) + header, and that height runs up every ancestor (all
+    grow 0, basis = content) to the 770 px panel, so it used 407. Taller rows are the only lever: growing the chain would
+    only add empty space under 20 px rows (fixed-height virtualised items). Rows 34 (touch/pad 24 -> 34 too)."""
+    t = ctx.tree('PostMatchNewsBlock_League')
+    if not t: print('SKIP: PostMatchNewsBlock_League not found'); return None
+    lt = t.named('LeagueTable')
+    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
+    if len(lt) != 1 or len(tbl) != 1: print('SKIP: Breaking News league table not found', len(lt), len(tbl)); return None
+    sd = t.sd(t.refs[tbl[0]])['data']
+    if sd.get('FixedElementSize') != 20.0 or sd.get('FixedElementSizeControllerOrTouch') != 24.0:
+        print('SKIP: Breaking News table rows not 20/24', sd.get('FixedElementSize'), sd.get('FixedElementSizeControllerOrTouch'))
+        return None
+    sd['FixedElementSize'] = sd['FixedElementSizeControllerOrTouch'] = BN_TABLE_ROW
+    t.save()
+    return f'rows 20 -> {BN_TABLE_ROW:g}'
