@@ -246,7 +246,7 @@
 .cascading-menu__folder__entry:hover.virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
 .cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted,
 .cascading-menu__folder__entry.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-action);
 }
 
 /* FM's navigation menus (the dropdowns under PORTAL, SQUAD...): hover was a bright violet */
