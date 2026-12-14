@@ -13,6 +13,7 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B13 | 04:12 | 1e15359 | 0.7.41 (`3bffa0ba…`) | 6 files identical; S07 subs + S09 PASS, S08 ties v2/CL FAIL, D09 FAIL 4 (fallback 156 > 146 px) |
 | B14 | 04:15 | 6c0fe68 | 0.7.42 (`64d7b57f…`) | plugin only, identical; D09 chip PASS |
 | B15 | 04:22 | 02b0eb5 | 0.7.42 | 4 files identical; S08 CL PASS, S10 partial (Summervil... cut) |
+| B16 | 04:29 | aaa46d9 | 0.7.42 | 3 files identical; S10 PASS, S08 ties FAIL 3 -> Reviewer |
 | B7 | 14 Dec 02:09 | `6a1b26e` (Look abdd5b9, Screens 545a729, Data 446ed85) | 0.7.36 (`3f4b00c5…`) | 5 files identical | L09 PASS; S03 FAIL (2, Reviewer); D07 FAIL; D02 parked |
 | B6 | 14 Dec 01:58 | `366c29f` (Look b7aa510, Screens ca724f7, Data 7fad3ed) | 0.7.35 (`6c8cfa66…`) | 5 files identical | S04 S05 L08 PASS; D02 FAIL (4); L09 superseded |
 | B5 | 14 Dec 01:49 | `9ef9039` (Look 618a793, Screens d4313d8, Data 9ef9039) | 0.7.34 (`6a10f5fe…`) | 7 files identical | L01 D03 PASS; D02 parked; S05 FAIL (2, Reviewer); S03 FAIL |
