@@ -1,8 +1,6 @@
-/* Screen-by-screen width and layout fixes for a 21:9 window, from ctrl27-ultrawide's change list (Nathan's own rules),
-   rewritten for Outlier. Each block stands alone; delete one to put that screen back to FM's layout.
-   Only rules that style FM's own elements are here; CTRL 27's templates and things the old add-on fixed in CTRL are not. */
+/* Screen-by-screen width and layout fixes for a 21:9 window, from ctrl27-ultraw... */
 
-/* Squad Planner, Position view: FM fixes the pitch column at 400px and the pitch at 344px tall. */
+/* Squad Planner, Position view: FM fixes the pitch column at 400px and the pitc... */
 .recruitment-squad-planner-pitch-column.recruitment-squad-planner-pitch-column.recruitment-squad-planner-pitch-column {
     width: 580px;
 }
@@ -11,8 +9,7 @@
     max-height: 500px;
 }
 
-/* Training > Individual: FM gives Technical, Mental and Physical a third of the panel each, which leaves every value far
-   from its name. Each block stays compact so values sit next to their names. */
+/* Training > Individual: FM gives Technical, Mental and Physical a third of the... */
 #NotGoalkeeper #TechnicalFrame,
 #NotGoalkeeper #SetPiecesFrame,
 #NotGoalkeeper #MentalsFrame,
@@ -21,13 +18,12 @@
     max-width: 360px;
 }
 
-/* Training > Individual: a wider player list (the Detailed view has more columns), a narrower details panel. */
+/* Training > Individual: a wider player list (the Detailed view has more column... */
 #ViewContent #frame > .width-30-percent {
     width: 44%;
 }
 
-/* Messages: the open message is marked by a bar in the chrome colour, and it and the one under the mouse are easy to
-   tell apart. */
+/* Messages: the open message is marked by a bar in the chrome colour, and it an... */
 .tool-messages-list .message-last-selected.message-last-selected.message-last-selected {
     background-color: var(--olr-raised-2);
     border-left-width: 3px;
@@ -42,8 +38,7 @@
     background-color: var(--olr-hover);
 }
 
-/* Club > Responsibilities: each responsibility on one line (name, then description), with less padding, so each section
-   needs far less scrolling. */
+/* Club > Responsibilities: each responsibility on one line (name, then descript... */
 .delegation_containment #ResponsMainBlock {
     flex-direction: row;
     align-items: center;
@@ -65,8 +60,7 @@
     padding-bottom: 4px;
 }
 
-/* Facilities tiles (Club overview, press conferences and elsewhere): the rating labels were capped at 160px and cut off
-   ("State of the art training ..."), although the tile has room. */
+/* Facilities tiles (Club overview, press conferences and elsewhere): the rating... */
 #stadium > #container > .max-width-160,
 #training > #container > .max-width-160,
 #youth > #container > .max-width-160,
@@ -83,13 +77,12 @@
     margin-right: 8px;
 }
 
-/* Conversations: a wider reply panel in full-screen meetings (FM: 475px), so answers read in fewer lines. */
+/* Conversations: a wider reply panel in full-screen meetings (FM: 475px), so an... */
 .fullscreen-meeting-with-larger-speakto .speakto-size.speakto-size.speakto-size {
     width: 640px;
 }
 
-/* Team meetings, private chats and press conferences: player and journalist tiles a little wider, so the mood label
-   ("Expressionless", "Slightly Positive") reads in full. FM fixes the widths, so minimum widths widen them. */
+/* Team meetings, private chats and press conferences: player and journalist til... */
 #tiles-players-meetings.tiles-players-meetings--type-standard {
     min-width: 156px;
 }
@@ -111,7 +104,7 @@
     max-width: 40%;
 }
 
-/* Finances overview: the four graphs a little shorter, so the income and expenditure breakdowns show every row. */
+/* Finances overview: the four graphs a little shorter, so the income and expend... */
 .silinechart.fm-finance-graph-overal.fm-finance-graph-overal.fm-finance-graph-overal {
     height: 84px;
     min-height: 84px;
@@ -132,8 +125,7 @@
     max-height: 320px;
 }
 
-/* Club Vision > Performance Feedback > Tactics: Formation, Build-up Play, Entertainment, Attacking and Defending side by
-   side as five columns instead of one long list. */
+/* Club Vision > Performance Feedback > Tactics: Formation, Build-up Play, Enter... */
 .card-states-match-feedback-board-past-tab-highlights #main-block-container .unity-scroll-view__content-container {
     flex-direction: row;
     flex-wrap: wrap;
@@ -164,8 +156,7 @@
     flex-grow: 1;
 }
 
-/* Player > Contract: an inactive clause's note ("This release clause remains inactive unless...") sits on one smaller line
-   under the value instead of running over the row below. */
+/* Player > Contract: an inactive clause's note ("This release clause remains in... */
 #HeightContainer.max-height-32 {
     max-height: none;
 }
@@ -181,7 +172,7 @@
     white-space: nowrap;
 }
 
-/* Player > Transfer: "Loan status" shows its value in full instead of "Unavaila...". */
+/* Player > Transfer: "Loan status" shows its value in full instead of "Unavaila... */
 #Transfer > #LoanStatus {
     flex-grow: 1;
 }
@@ -198,7 +189,7 @@
     flex-shrink: 0;
 }
 
-/* Player > Personal: the hierarchy and social-group explanations in full instead of stopping at one line. */
+/* Player > Personal: the hierarchy and social-group explanations in full instea... */
 #HierarchyInfluenceChangeStringText,
 #SocialGroupDetailsDescText {
     white-space: normal;
@@ -208,8 +199,7 @@
     max-height: none;
 }
 
-/* News home, Competitions Hub: the two competitions share the column equally (FM sized each from its content, so the
-   first league's table was squeezed to a single row). */
+/* News home, Competitions Hub: the two competitions share the column equally (F... */
 #CompetitionHub > BindingVariables {
     flex-grow: 1;
     flex-shrink: 1;
@@ -217,8 +207,7 @@
     min-height: 0;
 }
 
-/* Position pickers on the pitch (player search filters, Squad Planner ability, depth and role views): picked positions
-   stand out from the rest. */
+/* Position pickers on the pitch (player search filters, Squad Planner ability,... */
 .input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true.input-squad-planner-data-point-regular-type-ability-mode-mixed-active-true,
 .input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true.input-squad-planner-data-point-regular-type-depth-mode-mixed-active-true,
 .input-squad-planner-data-point-regular-type-position-mode-mixed-active-true.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true.input-squad-planner-data-point-regular-type-position-mode-mixed-active-true {
@@ -233,8 +222,7 @@
     color: var(--olr-text);
 }
 
-/* Squad Planner position issues: FM draws an image open at the bottom, larger than the position and offset. A full
-   outline exactly around the position instead, in FM's colours for each state. */
+/* Squad Planner position issues: FM draws an image open at the bottom, larger t... */
 .squad-planner-data-point-mixed.squad-planner-data-point-mixed.squad-planner-data-point-mixed,
 .squad-planner-data-point-negative.squad-planner-data-point-negative.squad-planner-data-point-negative,
 .squad-planner-data-point-positive.squad-planner-data-point-positive.squad-planner-data-point-positive {
@@ -260,9 +248,7 @@
     border-color: rgb(101, 228, 57);
 }
 
-/* Attribute colours: Nathan's scale (theme.uss), players and staff alike. With the layout patches every attribute number
-   gets one class olr-attr-N for its band of Outlier's scale (1-4, 5-7, 8-9, 10-11, 12-13, 14-15, 16-19, 20), so FM's
-   Preferences > attribute colours no longer changes them. Plain coloured numbers: no chip, no outline. */
+/* Attribute colours: Nathan's scale (theme.uss), players and staff alike. With... */
 .olr-attr-1 { color: var(--olr-attr-1); }
 .olr-attr-5 { color: var(--olr-attr-5); }
 .olr-attr-8 { color: var(--olr-attr-8); }
@@ -285,8 +271,7 @@
     background-color: rgba(0, 0, 0, 0);
 }
 
-/* Tactics colours that mean something outside the Tactics screen keep FM's colour (fm-tokens.uss moves the tactics
-   teal to slate): tactical training sessions, and "good depth" in squad depth. The collapsible pitch stays grass. */
+/* Tactics colours that mean something outside the Tactics screen keep FM's colo... */
 .training-session-category-background-tactical-understanding.training-session-category-background-tactical-understanding.training-session-category-background-tactical-understanding {
     background-color: rgb(24, 139, 120);
 }
@@ -303,8 +288,7 @@
     background-color: #1D4A3E;
 }
 
-/* Attribute rows marked Key and Preferable (profile, training, hover card): FM fills them strongly in teal and blue, which
-   fought with the coloured numbers. Same colours and left bar, a lighter fill. */
+/* Attribute rows marked Key and Preferable (profile, training, hover card): FM... */
 .attributes-row-number-key.attributes-row-number-key.attributes-row-number-key,
 .attributes-row-number-key-no-border.attributes-row-number-key-no-border.attributes-row-number-key-no-border {
     background-color: rgba(14, 139, 75, 0.12);
@@ -315,9 +299,7 @@
     background-color: rgba(24, 116, 236, 0.09);
 }
 
-/* Tactics screen: the header bar (Tactic, Style, Mentality ... Team Shape / Team Instructions) and the pitch panel use
-   FM's teal directly rather than through the variables fm-tokens.uss repoints (seen in game 12 Dec), so they are set here:
-   the header is a gradient element whose colours are its --start-colour / --end-colour. */
+/* Tactics screen: the header bar (Tactic, Style, Mentality ... Team Shape / Tea... */
 .tactics-pitch-block.tactics-pitch-block.tactics-pitch-block {
     background-color: var(--olr-raised);
     border-color: var(--olr-border);
@@ -328,7 +310,7 @@
     border-color: var(--olr-border);
 }
 
-/* Tactics pitch panel: FM gives it a fixed teal and a teal border in its own rule (not a variable). */
+/* Tactics pitch panel: FM gives it a fixed teal and a teal border in its own ru... */
 .tactics-collapsable-pitch-container.tactics-collapsable-pitch-container.tactics-collapsable-pitch-container,
 .tactics-collapsable-pitch-container-with-darker-header.tactics-collapsable-pitch-container-with-darker-header.tactics-collapsable-pitch-container-with-darker-header {
     background-color: var(--olr-raised);
@@ -347,18 +329,12 @@
     background-color: rgba(157, 185, 218, 0.14);
 }
 
-/* Club site > Transfer History: FM gives Transfers In and Transfers Out 50% of the column each, but the In half's
-   content runs past its 50%, so the Out heading was drawn over the last In rows (seen 13 Dec on Roda and Liverpool).
-   Clip each half to its own box; each table scrolls inside it. The halves are tagged olr-th-half by patch
-   club_site_transfer_halves (an id selector didn't take in game). */
+/* Club site > Transfer History: FM gives Transfers In and Transfers Out 50% of... */
 .olr-th-half {
     overflow: hidden;
 }
 
-/* Portal > Overview, right of the news: the league table and the Player Stats list are boxed off inside the larger tile
-   (Nathan, 13 Dec 14:55), with padding so no text touches the outline. Player Stats rows were two lines each (label over
-   the player, value far right) with the middle empty, so only five of ten stats showed; here each is one line:
-   label | player | value. Tagged by patch portal_league_and_stats. */
+/* Portal > Overview, right of the news: the league table and the Player Stats l... */
 .olr-portal-box.olr-portal-box.olr-portal-box {
     border-width: 1px;
     border-color: var(--olr-border);
@@ -396,8 +372,7 @@
     margin-right: 6px;
 }
 
-/* Fixtures & Results as one clean table (Nathan 13 Dec 23:12 "too much"): no row boxes or team pills, hairline 40px
-   rows, time centred, fixed 320px team lines either side of the "v". Patch fixtures_boxed tags the elements. */
+/* Fixtures & Results as one clean table (Nathan 13 Dec 23:12 "too much"): no ro... */
 .olr-fx-list.olr-fx-list { padding-top: 4px; }   /* the tile's own panel is the box: the list adds none */
 .olr-fx-row.olr-fx-row.olr-fx-row {
     border-width: 0;
@@ -450,9 +425,7 @@
 .olr-fx-cell--home.olr-fx-cell--home.olr-fx-cell--home { justify-content: flex-end; }
 .olr-fx-cell--away.olr-fx-cell--away.olr-fx-cell--away { justify-content: flex-start; }
 
-/* ---- Club > Overview (Nathan 13 Dec 20:36: "The club overview screen can also take on an updated UI"). FM's centre block
-   (one bordered box: Board Vision and Finances left, Club Staff right) gives way to three headed cards that match the
-   tile rows above and below it (patch club_overview_cards). */
+/* ---- Club > Overview (Nathan 13 Dec 20:36: "The club overview screen can also... */
 .olr-co-block.olr-co-block.olr-co-block {
   border-width: 0;
   background-color: rgba(0, 0, 0, 0);
@@ -475,9 +448,7 @@
   padding-right: 14px;
   margin-bottom: 10px;
 }
-/* Board / tactics / match feedback summaries (Club Overview, Club Vision, the feedback screens): FM's style setter fills
-   the whole panel with a solid grade colour (olive for Roda's C+). Outlier keeps that colour only as a stripe down the
-   left edge: the setter is padded 4px and the panel inside it is slate. */
+/* Board / tactics / match feedback summaries (Club Overview, Club Vision, the f... */
 #feedback-summary-bg-board-style {
   padding-left: 4px;
   border-radius: 8px;

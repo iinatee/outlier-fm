@@ -1,13 +1,6 @@
-/* Player profile, laid out like Nathan's old CTRL profile (his screenshot of 13 Dec 2026, "make the player profile like
-   the player profile I created"). Patches profile_header_facts (header), profile_body (main panel) and
-   profile_height_row (attribute table). Classes doubled (.x.x) where FM's own utility classes sit on the same element,
-   because FM's rules win over the skin's at equal specificity. */
+/* Player profile, laid out like Nathan's old CTRL profile (his screenshot of 13... */
 
-/* ---------------------------------------------------------------- header: three cards
-   FM fixes the banner at 92px with 16px / 6px padding (70px for content), which clipped the cards' top and bottom lines in
-   game (13 Dec). Its parent row is 180px (the photo's height), so the banner gets 132px with 8px padding: 116px for the
-   cards, 8px card padding and four 20px fact lines (80px) inside that. Each card is a dark translucent panel with a thin
-   outline, so its text reads on any club colour. */
+/* ---------------------------------------------------------------- header: thre... */
 .olr-hdr-root.olr-hdr-root.olr-hdr-root {
   height: 132px;
   min-height: 132px;
@@ -46,7 +39,7 @@
   margin-right: 0;
 }
 
-/* card 1: name block | nation and caps, value and contract | status flags and Actions */
+/* card 1: name block | nation and caps, value and contract | status flags and A... */
 .olr-hdr-name.olr-hdr-name {
   flex-shrink: 1;
   min-width: 0;
@@ -139,9 +132,8 @@
   min-width: 0;
 }
 
-/* ---------------------------------------------------------------- main panel
-   positions | attributes | state column | side column. FM's container sizes the columns (360px and 420px). */
-/* padding-right keeps the cards off the side column's divider line (Nathan, 13 Dec 14:55: nothing touches a border) */
+/* ---------------------------------------------------------------- main panel p... */
+/* padding-right keeps the cards off the side column's divider line (Nathan, 13... */
 .olr-pf-state.olr-pf-state {
   flex-direction: column;
   align-self: stretch;
@@ -178,10 +170,7 @@
   align-items: center;
 }
 
-/* The grid wraps its four cards onto two lines, but Unity's layout gives a wrapping row only its first line's height: in
-   game (13 Dec) the radar below started under the first row of cards and its labels ran over the second. Measured on
-   Nathan's screenshot: chart top 310 half-scale px, as predicted from a one-line grid. So the grid's height is set to
-   its two lines (2 x (50 + 6)). */
+/* The grid wraps its four cards onto two lines, but Unity's layout gives a wrap... */
 .olr-pf-grid {
   flex-direction: row;
   flex-wrap: wrap;
@@ -266,7 +255,7 @@
   overflow: hidden;
 }
 
-/* FM's block brings its own title and tactic dropdown: the title takes the side column's heading style */
+/* FM's block brings its own title and tactic dropdown: the title takes the side... */
 .olr-pf-te #title {
   margin: 2px 12px 0 0;
   font-size: 12px;

@@ -368,9 +368,11 @@ def table_views_rebuilt(ctx):
     # ---- Player Search / Player Database results: the full-width alternates (club and nation names, position and role,
     #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
     sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
-    build('SearchResultsTableOverview', sh + [('nation-small-player-search', 110, 100), ('club-player-search', 170, 120, 1.0),
-        ('scouted-best-position-and-role', 160, 140), ('age', 50, 45), ('current-ability-stars', 100, 100), ('potential-ability-stars', 100, 100),
-        ('personality', 150, 140), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
+    # A1214-S13 (dump B19-s13-club): club 166 cut "Boca Juniors de Cali F.C." (~190) while nation showed "COL" in 107 and
+    # Ability/Potential "Unknown" (66) in 100. Overview: club 210, nation 72, stars 84, personality 130.
+    build('SearchResultsTableOverview', [('inf-recruitment', 50, 47), ('portrait-name', 240, 220, 2.0)] + [('nation-small-player-search', 72, 64), ('club-player-search', 210, 190, 1.0),
+        ('scouted-best-position-and-role', 160, 140), ('age', 50, 45), ('current-ability-stars', 84, 80), ('potential-ability-stars', 84, 80),
+        ('personality', 130, 120), ('tactical-effectiveness-gauge', 100, 80), ('average-rating', 70, 60),
         ('stats-overall-appearances', 55, 50), ('goals', 45, 40), ('stats-overall-assists', 45, 40), ('transfer-value', 150, 140),
         ('context-contract-weekly-wage', 130, 120), ('contract-expiry-date', 120, 110), ('recommendation-short-text', 180, 120),
         ('knowledge', 160, 140)])

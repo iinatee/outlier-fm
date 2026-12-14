@@ -1,6 +1,6 @@
 /* Outlier match day (matchday.py); history: git log */
 
-/* The report frame itself (#Card-frame: solid, no stadium tint) is Look's (chrome.uss, G01 14 Dec). */
+/* The report frame itself (#Card-frame: solid, no stadium tint) is Look's (chro... */
 
 #BindingExpect_MatchResult #Background {
     background-color: var(--olr-raised);
@@ -13,7 +13,7 @@
     display: none;
 }
 
-/* Team News: FM's team sheet is a white broadcast card (640px, black text) in the middle of a dark screen. (history: git log) */
+/* Team News: FM's team sheet is a white broadcast card (640px, black text) in t... */
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #Content {
     width: 100%;
     border-width: 1px;
@@ -37,15 +37,14 @@
     color: var(--olr-accent);
 }
 
-/* Match preview (8x4, Team News): FM's fixture card paints the competition's picture behind the tile, so it was the one
-   lighter tile on the screen. Without it the tile reads like the others (tag added by matchday.py). */
+/* Match preview (8x4, Team News): FM's fixture card paints the competition's pi... */
 .olr-mp-plain #fixture-background {
   display: none;
 }
 
-/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where there is clearly space to fit". (history: git log) */
+/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where t... */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
-  /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they wrap under their crests instead */
+  /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they... */
   width: 120px;
   white-space: normal;
   overflow: visible;
@@ -54,10 +53,9 @@
   margin-right: 6px;
 }
 
-/* the match + prediction half gets 58% of the card and the form + referee half the rest; both padded off the tile's edge
-   and the divider. (A fixed minimum on the prediction names pushed the league positions out of the tile, 13 Dec 16:00.) */
+/* the match + prediction half gets 58% of the card and the form + referee half... */
 .olr-mp-left.olr-mp-left {
-  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex instead. (history: git log) */
+  /* width: 58% did not take (measured 52/48, 13 Dec 16:15): shared out by flex in... */
   flex-basis: 0;
   flex-grow: 1.38;
   flex-shrink: 1;
@@ -65,7 +63,7 @@
   padding-right: 8px;
 }
 
-/* prediction rows: a club name that still doesn't fit takes a second line instead of being cut */
+/* prediction rows: a club name that still doesn't fit takes a second line inste... */
 .olr-mp-team.olr-mp-team {
   white-space: normal;
   overflow: visible;
@@ -88,7 +86,7 @@
 /* Match Stats drop-down (in match, under the stats button); history: git log */
 .olr-stats-drop.olr-stats-drop {
   margin-top: 60px;
-  /* the room the 14 stats need (without it FM's card crams them into ~150 px, 13 Dec 16:15); no outline of its own */
+  /* the room the 14 stats need (without it FM's card crams them into ~150 px, 13... */
   width: 460px;
   height: 700px;
 }
@@ -99,8 +97,7 @@
   padding-right: 10px;
 }
 
-/* Momentum and xG story pages: the 700 px frame stretched each chart into a tall narrow strip (13 Dec 16:45); at 300 px
-   the chart left ~60% of the card empty (17:10). 480 px: near square, the card mostly filled. */
+/* Momentum and xG story pages: the 700 px frame stretched each chart into a tal... */
 .olr-stats-drop #Graph.flex-grow-class {
   flex-grow: 0;
   height: 480px;
@@ -111,15 +108,14 @@
   height: 480px;
 }
 
-/* Shot and pass maps on the match's own screens: the line naming the match ("FC Groningen v Roda JC Kerkrade -
-   Eredivisie - 9/10/2033") repeats the screen's header and cost each map a row (seen 13 Dec 15:45). Tag from matchday.py. */
+/* Shot and pass maps on the match's own screens: the line naming the match ("FC... */
 #MatchExperienceGridHuman .olr-vis-fixture,
 #HalfTimeReport .olr-vis-fixture,
 #FullTimeReport .olr-vis-fixture {
   display: none;
 }
 
-/* Half/full time: FM paints the game's background picture (here the live stadium) as the report frame's image, which draws over the... (history: git log) */
+/* Half/full time: FM paints the game's background picture (here the live stadiu... */
 #HalfTimeReport #Card-frame > #Border,
 #FullTimeReport #Card-frame > #Border {
   background-color: rgb(11, 16, 22);
@@ -130,17 +126,15 @@
   display: none;
 }
 
-/* In-match league table rows: the club column takes the row's spare width, so club names read in full (tag from
-   matchday.py; seen cut 13 Dec 16:00 with the tile 40% empty). */
+/* In-match league table rows: the club column takes the row's spare width, so c... */
 .olr-lt-team.olr-lt-team {
   flex-grow: 1;
   flex-shrink: 1;
-  /* growing alone did not take (13 Dec 16:15: the row is only as wide as its content), so the column also asks for
-     room for a full club name */
+  /* growing alone did not take (13 Dec 16:15: the row is only as wide as its cont... */
   min-width: 170px;
 }
 
-/* Live league tables: the added played / won / drawn / lost / goal difference cells (matchday.py) line up as columns, each figure... (history: git log) */
+/* Live league tables: the added played / won / drawn / lost / goal difference c... */
 .olr-lt-num.olr-lt-num {
   width: 34px;
   padding-left: 2px;
@@ -157,19 +151,17 @@
   -unity-text-align: middle-right;
 }
 
-/* The list's content container holds the list's full width: in match its rows' shading stopped ~60% across until
-   this was set (13 Dec 19:2x); the row contents themselves need .olr-lt-mrow below. */
+/* The list's content container holds the list's full width: in match its rows'... */
 .olr-lt-list.olr-lt-list.olr-lt-list .unity-scroll-view__content-container.unity-scroll-view__content-container {
   min-width: 100%;
 }
-/* In match the rows use FM's MatchLeagueTableRow, whose row is position: absolute (inline) over a 28 px spacer with no left/right, so it... (history: git log) */
+/* In match the rows use FM's MatchLeagueTableRow, whose row is position: absolu... */
 .olr-lt-mrow.olr-lt-mrow.olr-lt-mrow {
   left: 0;
   right: 0;
 }
 
-/* header row over the list: a spacer over position and club, then the labels sized like the cells; the right padding
-   keeps the labels over the figures and not over the list's scroll bar */
+/* header row over the list: a spacer over position and club, then the labels si... */
 .olr-lt-head.olr-lt-head {
   height: 22px;
   align-items: center;
@@ -190,8 +182,7 @@
   display: none;
 }
 
-/* Match stats (in-match tile, half/full-time team stats, the stats drop-down): each stat boxed in its own outline
-   (Nathan 13 Dec 16:15: "the stats need borders around them"), padded so no figure touches it. */
+/* Match stats (in-match tile, half/full-time team stats, the stats drop-down):... */
 #MatchExperienceGridHuman .tile-states-stats_row,
 #HalfTimeReport .tile-states-stats_row,
 #FullTimeReport .tile-states-stats_row,
@@ -199,12 +190,12 @@
   border-width: 1px;
   border-color: var(--olr-border);
   border-radius: 4px;
-  /* 12px sides: at 8 the figures had only a few px inside the outline in the 4-wide in-match tile (17:10) */
+  /* 12px sides: at 8 the figures had only a few px inside the outline in the 4-wi... */
   padding: 3px 12px 4px 12px;
   margin-bottom: 4px;
 }
 
-/* Match stats figures: FM fixes each side's figure box at 44px (inline) and centres the figure in it, so "100%", "33.40" and "0.32" ran... (history: git log) */
+/* Match stats figures: FM fixes each side's figure box at 44px (inline) and cen... */
 .tile-states-stats_row > #bar > #Left-frame,
 .tile-states-stats_row > #bar > #Right-frame {
   min-width: 52px;
@@ -218,8 +209,7 @@
   margin-left: 4px;
 }
 
-/* Shot maps on the match screens: the "FC Groningen Analysis" caption under the map sat on the map's own bottom edge
-   at six rows (13 Dec 16:45) and repeats the tile title; it goes there. */
+/* Shot maps on the match screens: the "FC Groningen Analysis" caption under the... */
 #MatchExperienceGridHuman #Analysis-Frame > .tactics-report-pitch-name,
 #HalfTimeReport #Analysis-Frame > .tactics-report-pitch-name,
 #FullTimeReport #Analysis-Frame > .tactics-report-pitch-name {

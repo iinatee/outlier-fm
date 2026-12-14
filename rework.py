@@ -1098,6 +1098,22 @@ def pitch_marker_names(ctx):
     return f'inline width removed, {n} tag'
 
 
+@patch(GAMEWORLD, 'Tactics tiles: formation captions whole')
+def tactics_tile_formations(ctx):
+    """TacticsTile_4x4/_8x4 formation line (A1214-S11, dump B19-s11-tac): "3-4-3 DM Narrow" needs 122.7 px and gets
+    122.1, because the in-possession half keeps a 3.9 px right gap. That gap goes to 2 px (rework.uss .olr-tac-form)."""
+    n = 0
+    for tn in ('TacticsTile_4x4', 'TacticsTile_8x4'):
+        t = ctx.tree(tn)
+        if not t: print('SKIP: no', tn); continue
+        hits = [r for r in t.with_class('small-horizontal-container-center-all')
+                if 'margin-right-global-gap-small' in (t.refs[r]['data'].get('m_Classes') or [])]
+        if len(hits) != 1: print('SKIP:', tn, 'formation halves found', len(hits)); continue
+        cl = t.refs[hits[0]]['data']['m_Classes']; cl.remove('margin-right-global-gap-small')
+        n += _tag(t, hits[0], 'olr-tac-form'); t.save()
+    return f'{n} tiles' if n else None
+
+
 @patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')
 def club_profile_boxes(ctx):
     """Club > Club Profile (ClubProfileBlock). B1 audit (A1214-S05): the kits row showed two 180 px kits then ~1,000 px
