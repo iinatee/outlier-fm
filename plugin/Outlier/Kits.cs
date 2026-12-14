@@ -16,7 +16,7 @@ internal static class Kits
 {
     private static readonly Dictionary<IntPtr, float> Seen = new();
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
-    private static int _notes, _applyNotes, _seenNotes;
+    private static int _notes, _applyNotes, _seenNotes, _tileNotes;
     private static void Note(string s) { if (_notes++ < 30) Out.Line("kits: " + s); }
     private static readonly Color Slate = new(0x5B / 255f, 0x6B / 255f, 0x80 / 255f, 1f);
 
@@ -25,26 +25,40 @@ internal static class Kits
     public static void Notice(VisualElement tile)
     {
         float now = Time.realtimeSinceStartup;
-        if (Seen.TryGetValue(tile.Pointer, out var at) && now - at < 4f) return;
+        bool first = !Seen.TryGetValue(tile.Pointer, out var at);
+        if (!first && now - at < 4f) return;
+        if (Seen.Count > 200) Seen.Clear();
         Seen[tile.Pointer] = now;
+        if (first && _tileNotes++ < 6) Note($"match report tile #{tile.name} found ({tile.worldBound.width:0}x{tile.worldBound.height:0})");
         var homes = new List<VisualElement>(); var aways = new List<VisualElement>();
+        int setters = 0;
         foreach (var e in Walk(tile, 0))
         {
             bool l = e.name == "custom-slidable-bar-left", r = e.name == "custom-slidable-bar-right";
             if (!l && !r) continue;
             foreach (var c in Walk(e, 0))
-                if (c.ClassListContains("base-template-grow") && Fm.Cls(c).Contains("SIStyleSetter")) (l ? homes : aways).Add(c);
+            {
+                if (!(c.ClassListContains("base-template-grow") && Fm.Cls(c).Contains("SIStyleSetter"))) continue;
+                setters++;
+                // 0.7.38 (A1214-D08): the setter itself can stay transparent; FM's colour lands on the bar child
+                // (.left-right-progress-bar-child). The coloured element is the one read and recoloured.
+                var k = Carrier(c);
+                if (k != null) (l ? homes : aways).Add(k);
+            }
         }
-        if (homes.Count == 0 || aways.Count == 0) return;
+        if (homes.Count == 0 || aways.Count == 0)
+        {
+            Exit(tile, $"tile found, {setters} kit setters under the bar halves, coloured halves: home {homes.Count}, away {aways.Count}; nothing to compare yet");
+            return;
+        }
         // FM's own colour (our inline override cleared first, so the comparison sees the club colours).
         Color home = homes[0].resolvedStyle.backgroundColor;
         Color away = FmColour(aways[0]);
-        if (home.a < 0.05f || away.a < 0.05f) return;   // not bound yet
         bool clash = Clash(home, away);
         if (_seenNotes++ < 4) Note($"match report bars: home {Hex(home)} x{homes.Count}, away {Hex(away)} x{aways.Count} -> {(clash ? "CLASH" : "distinct")}");
         if (!clash) { Clear(aways); return; }
         var fx = Fm.Context(tile, "fixture", out _);
-        if (fx == null) { Apply(aways, Slate, "slate (no fixture value)", home, away); return; }
+        if (fx == null) { Exit(tile, "no fixture value on the tile; away halves go slate"); Apply(aways, Slate, "slate (no fixture value)", home, away); return; }
         bool done = false;
         Handles.Add(Fm.Request(fx, "AwayTeam.Club.SecondaryColor", v =>
         {
@@ -58,6 +72,24 @@ internal static class Kits
             else Apply(aways, s, $"away secondary {Hex(s)}", home, away);
         }));
         if (Handles.Count > 200) Fm.Release(Handles);
+    }
+
+    // The element that shows a half's colour: the setter, else its first descendant with a visible background.
+    private static VisualElement Carrier(VisualElement setter)
+    {
+        foreach (var e in Walk(setter, 0))
+            if (e.resolvedStyle.backgroundColor.a >= 0.05f || _applied.ContainsKey(e.Pointer)) return e;
+        return null;
+    }
+
+    // Once per tile (and once more if the reason changes): why the rule did not run.
+    private static readonly Dictionary<IntPtr, string> Exits = new();
+    private static void Exit(VisualElement tile, string why)
+    {
+        if (Exits.TryGetValue(tile.Pointer, out var w) && w == why) return;
+        Exits[tile.Pointer] = why;
+        if (Exits.Count > 50) Exits.Clear();
+        Note(why);
     }
 
     // FM's colour for an away half: if we recoloured it and FM hasn't since, the colour FM had before.
