@@ -1,0 +1,48 @@
+# Performance budget
+
+Nathan's rule for Outlier: it must never make FM cumbersome. No stutter, no slow screen loads, no log spam. This page
+sets the ceilings, says how each is checked, and records the last measurement.
+
+## Skin and layout patches (checked on every push)
+
+`perf_budget.py` runs in CI through `tests/test_perf_budget.py`. Run it by hand with `python perf_budget.py`, and with
+`--bundles ORIGINALS PATCHED` to compare patched bundles against FM's originals (needs UnityPy).
+
+| What | Budget | 13 Dec 2026 | Why it costs FM time |
+|---|---|---|---|
+| Style sheets, total | 150 KB | 75 KB (9 sheets) | Parsed at start, matched on every restyle |
+| Any one sheet | 40 KB | 15.5 KB | |
+| Selectors | 800 | 352 | Each is tested against the elements FM restyles |
+| Selectors ending in `*` | 0 | **1** (`.olr-sp-indicator-list > *`) | Tested against every element in the game |
+| Selectors ending in a bare type (`TemplateContainer`, `Button`) | 20 | 17 | Tested against every element of that type |
+| Selector depth | 5 parts | 5 | Longer ancestor walks |
+| `:hover` selectors | 60 | 35 | Restyles on mouse movement |
+| Animated transitions | none (only `0s`) | none | Repaints every frame while running |
+| Images: each / total / longest side | 256 KB / 2 MB / 1024 px | none | Decoded and uploaded to the GPU |
+| Patched bundle size growth | 3% | +0.6% to +1.4% | Load time |
+| Elements a template gains | 40 each, 400 total | most +13, total +58 | Built, styled and laid out every time the screen opens |
+
+A budget is a ceiling, not a target. Raising one is a deliberate change in the same commit as the work that needs it.
+
+Triple-class selectors (`.x.x.x`, from `tools_specificity.py`) are not a cost worth worrying about: Unity buckets a
+selector by its last class and the repeats are cheap string checks on an element that already matched.
+
+## Plugin (measured in game)
+
+The plugin writes `BepInEx\outlier-probe\perf.tsv`: one line a minute with FM's frame times and Outlier's own share
+(chart draws, per-frame work). It warns in `probe.log` at most once per 10 minutes, only when Outlier's own work is over
+budget.
+
+| What | Budget |
+|---|---|
+| One pizza draw (prefix + postfix) | 2 ms max, 0.5 ms average |
+| Outlier's per-frame work (`Runner.Update`) | 0.25 ms max |
+| Plugin log, per session | 50 KB, every repeating line capped |
+| League-wide reads (when turned on) | spread over frames, no frame more than 2 ms slower; cached, not re-read per screen |
+| Charts | rebuilt only when their values change, not on every repaint |
+
+## Logs
+
+FM's `Player.log` should hold no line caused by Outlier. 13 Dec 2026 (03:35 session): none. The earlier ~40
+`FormatTextWithArguments` errors from the ported Data Hub row text are gone since the Data Hub moved to the plugin.
+BepInEx `LogOutput.log` was 17 KB for that session.

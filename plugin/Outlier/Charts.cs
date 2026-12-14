@@ -1,0 +1,673 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using FM.UI;
+using HarmonyLib;
+using SI.Bindable.Reference.Core;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Outlier's own charts. Every FM spider chart (Data Hub tiles, Key Findings,
+// player performance data, attribute radars, coach reports) is drawn as an
+// Outlier pizza instead of FM's radar. There is no route back to FM's radar:
+// a chart only stays FM's if the plugin cannot read any data points at all.
+//
+// The pizza is drawn inside FM's chart element, after FM's own drawing, over a
+// solid disc that covers FM's radar completely. FM's text labels are kept,
+// one per slice. Everything is computed from values on hand while drawing; no
+// bindings, nothing pending, nothing that can time out.
+//
+// Analysis charts (mock-up v2): slice length = the stat's place in its range,
+// blue when better than the comparison, orange when worse, white arc at the
+// comparison. Where FM's data point carries subject/comparison/min/max, those
+// are used. Otherwise FM's own normalised value gives the length and FM's own
+// graded label colour (the green/orange it paints the number in) gives
+// better/worse.
+//
+// Attribute charts (max 20): slice length = value / 20, coloured with Nathan's
+// attribute scale.
+internal static class Charts
+{
+    private enum Kind { Analysis, Attribute }
+
+    private sealed class Chart
+    {
+        public int Sig;
+        public int N;
+        public Kind Kind;
+        public float[] Len;
+        public float[] Avg; // NaN = no comparison arc
+        public Color[] Fill;
+        public string[] Src;
+        public bool Logged;
+        public bool Muted;        // FM's radar colours cleared (once per chart, not every repaint)
+        public bool PointsHidden; // FM's point markers hidden (PointsPostfix re-hides after FM re-lays them out)
+    }
+
+    private sealed class Orient
+    {
+        public int Sx = 1, Sy = 1;
+        public bool Known;
+    }
+
+    private static readonly Dictionary<IntPtr, Chart> Seen = new();
+    private static readonly Dictionary<IntPtr, Orient> Orients = new();
+    private static int _logged, _notes, _orientNotes;
+
+    private static Color Hex(uint rgb, float a = 1f) =>
+        new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+
+    private static readonly Color Disc = Hex(0x0F151D);     // centre hub + gaps (--olr-deep)
+    private static readonly Color Track = Hex(0x1F2935);
+    private static readonly Color Blue = Hex(0x3B9BE8);
+    private static readonly Color Orange = Hex(0xE07B39);
+    private static readonly Color Even = Hex(0x8A95A5);     // FM grades it neither better nor worse
+    private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
+    private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
+
+    // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
+    // "I want these colours used for the data hub"): gold 90+, green 65+, blue 35+, violet below, on the
+    // stat's place between the league's lowest and highest (FM's min/max for the chart).
+    internal static readonly Color BandGold = Hex(0xFFD60A), BandGreen = Hex(0x4ED67E), BandBlue = Hex(0x3CC4F5), BandViolet = Hex(0x8478E0);
+    internal static Color Band(float t) => t >= 0.9f ? BandGold : t >= 0.65f ? BandGreen : t >= 0.35f ? BandBlue : BandViolet;
+
+    // Nathan's attribute scale (docs/identity.md).
+    private static Color AttrColour(float v)
+    {
+        int r = Mathf.RoundToInt(v);
+        if (r >= 20) return Hex(0xFFD60A);
+        if (r >= 16) return Hex(0xF2D878);
+        if (r >= 14) return Hex(0x4ED67E);
+        if (r >= 12) return Hex(0x7AEECA);
+        if (r >= 10) return Hex(0x3CC4F5);
+        if (r >= 8) return Hex(0x288CFF);
+        if (r >= 5) return Hex(0x8478E0);
+        return Hex(0x7A85A3);
+    }
+
+    public static void Install(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(FMSpiderChart), nameof(FMSpiderChart.DrawContent)),
+            prefix: new HarmonyMethod(typeof(Charts), nameof(DrawPrefix)),
+            postfix: new HarmonyMethod(typeof(Charts), nameof(DrawPostfix)));
+        h.Patch(AccessTools.Method(typeof(FMSpiderChart), nameof(FMSpiderChart.ChangeVisibilityAndLocationChartPointsAndLabel)),
+            postfix: new HarmonyMethod(typeof(Charts), nameof(PointsPostfix)));
+        Out.Line("charts: Outlier pizzas installed on every FM spider chart");
+    }
+
+    // Returns false to stop FM drawing its radar at all: used where the chart is shown as a table,
+    // so no FM geometry (polygon, axis lines) is left under or over the table.
+    private static bool DrawPrefix(FMSpiderChart __instance)
+    {
+        long t0 = Perf.Now();
+        bool fmDraws = true;
+        try
+        {
+            KeyFindings.Notice(__instance);
+            var c = Build(__instance);
+            if (c != null && !c.Muted) { Mute(__instance); c.Muted = true; }
+            if (c != null && PerfTable.Is(__instance)) fmDraws = false;
+        }
+        catch (Exception e) { Note("charts: could not read chart, FM's radar stays for it: " + e.Message); }
+        Perf.Chart(t0);
+        return fmDraws;
+    }
+
+    private static void DrawPostfix(FMSpiderChart __instance, MeshGenerationContext context)
+    {
+        long t0 = Perf.Now();
+        try
+        {
+            if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
+            if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
+            if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
+            Draw(__instance, context, c);
+            Log(__instance, c);
+            // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
+            // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
+        }
+        catch (Exception e) { Note("charts: draw failed: " + e.Message); }
+        finally { Perf.Chart(t0); }
+    }
+
+    // FM has placed its labels: check which way its axes point against where the
+    // labels actually are, so each slice sits under its own label.
+    private static void PointsPostfix(FMSpiderChart __instance)
+    {
+        try
+        {
+            if (!Seen.ContainsKey(__instance.Pointer)) return;
+            HidePoints(__instance);
+            if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
+            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) Live[__instance.Pointer] = __instance;
+            var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
+            if (o != null && o.Known) return;
+            var fresh = Measure(__instance);
+            if (fresh == null) return;
+            Orients[__instance.Pointer] = fresh;
+            if (_orientNotes++ < 6) Out.Line($"charts: label check says FM's axes point x{fresh.Sx} y{fresh.Sy} in drawing space");
+            if (fresh.Sx != 1 || fresh.Sy != 1) __instance.MarkDirtyRepaint();
+        }
+        catch { }
+    }
+
+    // FM paints each label's number in its own grade colours (lime, green, orange, red). Nathan 13 Dec
+    // 17:31: Data Hub graphs in Outlier's colours. The number keeps FM's grade, in Outlier's language:
+    // better = blue (light blue when only slightly), worse = orange (light orange when only slightly),
+    // level = text white. The number element is found once by its graded (saturated) colour and
+    // remembered, because after the first tint its colour is ours.
+    private static readonly HashSet<IntPtr> ValueTexts = new();
+    private static readonly Color TintBetter = Hex(0x3B9BE8), TintBetterMild = Hex(0x8CC4F2), TintWorse = Hex(0xE07B39), TintWorseMild = Hex(0xF0A878), TintLevel = Hex(0xE3E8EE);
+
+    private static Color Tint(Color32 g)
+    {
+        Color.RGBToHSV(g, out float h, out float sat, out float v);
+        if (sat < 0.2f || v < 0.2f) return TintLevel;
+        float deg = h * 360f;
+        if (deg >= 90f && deg <= 200f) return TintBetter;
+        if (deg >= 50f && deg < 90f) return TintBetterMild;
+        if (deg >= 22f && deg < 50f) return TintWorseMild;
+        if (deg < 22f || deg >= 300f) return TintWorse;
+        return TintLevel;
+    }
+
+    // FM colours the number through a style setter bound to the point's colour, after its labels are
+    // placed, so the tint runs from Update (every 0.5 s) on the analysis charts on screen, on the label's
+    // #Value text itself (an inline colour on the text beats the colour it inherits).
+    private static readonly Dictionary<IntPtr, FMSpiderChart> Live = new();
+    private static float _tintAt;
+    private static int _tintNotes;
+
+    public static void Tick(float now)
+    {
+        if (Live.Count == 0 || now < _tintAt) return;
+        _tintAt = now + 0.5f;
+        List<IntPtr> dead = null;
+        foreach (var kv in Live)
+        {
+            try
+            {
+                if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
+                int n = TintLabels(kv.Value);
+                if (n > 0 && _tintNotes++ < 8) Out.Line($"charts: tinted {n} label numbers in Outlier colours");
+            }
+            catch { (dead ??= new()).Add(kv.Key); }
+        }
+        if (dead != null) foreach (var k in dead) Live.Remove(k);
+    }
+
+    private static int TintLabels(FMSpiderChart ch)
+    {
+        var labels = ch.m_chartLabels;
+        var series = ch.m_dataSeriesList;
+        var dps = series != null && series.Count > 0 ? series[0]?.DataPoints : null;
+        if (labels == null || dps == null) return 0;
+        if (ValueTexts.Count > 4000) ValueTexts.Clear();
+        int n = Math.Min(labels.Count, dps.Count), changed = 0;
+        for (int i = 0; i < n; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null) continue;
+            Color col;
+            if (Seen.TryGetValue(ch.Pointer, out var sc) && sc.Fill != null && i < sc.Fill.Length) col = sc.Fill[i];
+            else
+            {
+                Color32 g;
+                try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
+                col = Tint(g);
+            }
+            if (Unclipped.Add(el.Pointer)) Unclip(el, 0);
+            var v = Named(el, "Value", 0);
+            if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
+            else TintTexts(el, col, 0);
+        }
+        return changed;
+    }
+
+    // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."). Let the text run
+    // past its box instead of ending in an ellipsis.
+    private static readonly HashSet<IntPtr> Unclipped = new();
+    private static void Unclip(VisualElement e, int depth)
+    {
+        if (e == null || depth > 4) return;
+        if (Unclipped.Count > 5000) Unclipped.Clear();
+        e.style.overflow = Overflow.Visible;
+        if (e.TryCast<TextElement>() != null)
+        {
+            e.style.textOverflow = TextOverflow.Clip;
+            e.style.whiteSpace = WhiteSpace.NoWrap;
+        }
+        for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
+    }
+
+    private static VisualElement Named(VisualElement e, string name, int depth)
+    {
+        if (e == null || depth > 5) return null;
+        if (e.name == name) return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = Named(e.hierarchy[i], name, depth + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    private static void TintTexts(VisualElement e, Color col, int depth)
+    {
+        if (e == null || depth > 4) return;
+        var t = e.TryCast<TextElement>();
+        if (t != null)
+        {
+            bool known = ValueTexts.Contains(t.Pointer);
+            if (!known)
+            {
+                var rc = t.resolvedStyle.color;
+                Color.RGBToHSV(rc, out _, out float sat, out float v);
+                if (sat >= 0.25f && v >= 0.3f) { ValueTexts.Add(t.Pointer); known = true; }
+            }
+            if (known && t.resolvedStyle.color != col) t.style.color = col;
+        }
+        for (int i = 0; i < e.hierarchy.childCount; i++) TintTexts(e.hierarchy[i], col, depth + 1);
+    }
+
+    // ---- reading the chart ------------------------------------------------
+
+    private static Chart Build(FMSpiderChart chart)
+    {
+        var series = chart.m_dataSeriesList;
+        if (series == null || series.Count == 0) return null;
+        var dps = series[0]?.DataPoints;
+        if (dps == null || dps.Count < 3) return null;
+        int n = dps.Count;
+
+        var s2 = series.Count > 1 ? series[1]?.DataPoints : null;
+        if (s2 != null && s2.Count != n) s2 = null;
+
+        // Signature of the values on hand, without allocating: FM repaints a chart far more often than its data changes.
+        var hc = new HashCode();
+        hc.Add(n); hc.Add(series.Count);
+        for (int i = 0; i < n; i++)
+        {
+            var d = dps[i];
+            hc.Add(d.StatValue); hc.Add(d.NormalizedValue);
+            if (s2 != null) hc.Add(s2[i].NormalizedValue);
+        }
+        int sig = hc.ToHashCode();
+        IntPtr key = chart.Pointer;
+        if (Seen.TryGetValue(key, out var c) && c.Sig == sig) return c;
+        if (Seen.Count > 500) Seen.Clear();
+
+        c = new Chart { Sig = sig, N = n, Len = new float[n], Avg = new float[n], Fill = new Color[n], Src = new string[n] };
+
+        bool attr = true;
+        for (int i = 0; i < n; i++)
+        {
+            var d = dps[i];
+            // Attribute radars: values on FM's 1-20 scale, and FM's own scale either says max 20
+            // or puts each point at value / 20.
+            bool scale20 = Mathf.Abs(d._MaxValue_k__BackingField - 20f) < 0.01f || Mathf.Abs(d.NormalizedValue - d.StatValue / 20f) < 0.02f;
+            if (!scale20 || d.StatValue < 0.5f || d.StatValue > 20.01f) { attr = false; break; }
+        }
+        c.Kind = attr ? Kind.Attribute : Kind.Analysis;
+
+        for (int i = 0; i < n; i++)
+        {
+            var d = dps[i];
+            c.Avg[i] = float.NaN;
+            if (attr)
+            {
+                c.Len[i] = Mathf.Clamp01(d.StatValue / 20f);
+                c.Fill[i] = AttrColour(d.StatValue);
+                c.Src[i] = "attribute";
+                if (s2 != null) c.Avg[i] = Mathf.Clamp01(s2[i].StatValue / 20f);
+                continue;
+            }
+
+            var a = Rec(d._DataRef_k__BackingField);
+            var b = Rec(d._ChartPointDataRef_k__BackingField);
+            double? subj = Field(a, b, "SubjectStatValue");
+            double? comp = Field(a, b, "ComparisonStatValue");
+            double? lo = Field(a, b, "MinStatValue");
+            double? hi = Field(a, b, "MaxStatValue");
+            bool neg = d.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
+
+            if (subj.HasValue && comp.HasValue && lo.HasValue && hi.HasValue && hi.Value != lo.Value)
+            {
+                float ts = Scaled((float)subj.Value, (float)lo.Value, (float)hi.Value, neg);
+                float tc = Scaled((float)comp.Value, (float)lo.Value, (float)hi.Value, neg);
+                c.Len[i] = ts;
+                c.Avg[i] = tc;
+                c.Fill[i] = Band(ts);
+                c.Src[i] = "record";
+                continue;
+            }
+
+            c.Len[i] = Mathf.Clamp01(float.IsNaN(d.NormalizedValue) ? 0f : d.NormalizedValue);
+            if (s2 != null)
+            {
+                float t2 = Mathf.Clamp01(s2[i].NormalizedValue);
+                c.Avg[i] = t2;
+                c.Fill[i] = Band(c.Len[i]);
+                c.Src[i] = "series";
+                continue;
+            }
+            c.Fill[i] = Graded(chart, d);
+            c.Src[i] = "grade";
+        }
+
+        Seen[key] = c;
+        if (c.Kind == Kind.Analysis) { if (Live.Count > 200) Live.Clear(); Live[key] = chart; }
+        return c;
+    }
+
+    private static Record Rec(IDataReference r)
+    {
+        if (r == null) return null;
+        try { return r.TryCast<Record>(); } catch { return null; }
+    }
+
+    private static readonly Dictionary<string, uint> Ids = new();
+
+    internal static uint Id(string name)
+    {
+        if (Ids.TryGetValue(name, out var id)) return id;
+        id = IdentifierSet<PropertyIdentifierSet, PropertyID, PropertyIDInfo>.Instance.GetID(Fm.Span(name));
+        Ids[name] = id;
+        return id;
+    }
+
+    internal static double? Field(Record a, Record b, string name)
+    {
+        uint id = Id(name);
+        foreach (var r in new[] { a, b })
+        {
+            if (r == null || !r.ContainsKey(id)) continue;
+            var v = r[id];
+            var num = Fm.Num(v);
+            if (num.HasValue && !double.IsNaN(num.Value)) return num;
+            string s = null;
+            try { s = v?.AsString(); } catch { }
+            if (s is "True" or "true") return 1;
+            if (s is "False" or "false") return 0;
+        }
+        return null;
+    }
+
+    // FM's own judgement of a stat, read from the colour FM paints its number in.
+    private static Color Graded(FMSpiderChart chart, SpiderChartDataPoint d)
+    {
+        Color32 g;
+        try { g = chart.GetLabelGradedColour(d); }
+        catch { return Even; }
+        Color.RGBToHSV(g, out float h, out float s, out float v);
+        if (s < 0.2f || v < 0.2f) return Even;
+        float deg = h * 360f;
+        if (deg >= 65f && deg <= 200f) return BandGreen;
+        if (deg < 45f || deg >= 300f) return BandViolet;
+        return BandBlue;
+    }
+
+    private static float Scaled(float v, float lo, float hi, bool neg)
+    {
+        if (float.IsNaN(v) || float.IsNaN(lo) || float.IsNaN(hi)) return 0.5f;
+        if (lo > hi) (lo, hi) = (hi, lo);
+        float t = hi - lo > 1e-6f ? (v - lo) / (hi - lo) : 0.5f;
+        t = Mathf.Clamp01(t);
+        return neg ? 1f - t : t;
+    }
+
+    // ---- hiding FM's radar --------------------------------------------------
+
+    private static void Mute(FMSpiderChart ch)
+    {
+        ch.m_chartOutlineColour = Color.clear;
+        ch.m_chartAxisColour = Color.clear;
+        ch.m_chartInnerRingColour = Color.clear;
+        ch.m_chartFillColour = Color.clear;
+        Clear(ch.m_seriesStrokeColours);
+        Clear(ch.m_seriesFillColours);
+    }
+
+    private static void Clear(Il2CppSystem.Collections.Generic.List<Color> l)
+    {
+        if (l == null) return;
+        for (int i = 0; i < l.Count; i++) l[i] = Color.clear;
+    }
+
+    private static void HidePoints(FMSpiderChart chart)
+    {
+        var lists = chart.m_chartPointsLists;
+        if (lists == null) return;
+        for (int i = 0; i < lists.Count; i++)
+        {
+            var l = lists[i];
+            if (l == null) continue;
+            for (int j = 0; j < l.Count; j++)
+            {
+                var p = l[j]?.m_element;
+                if (p != null && p.style.visibility != Visibility.Hidden) p.style.visibility = Visibility.Hidden;
+            }
+        }
+    }
+
+    // ---- geometry -----------------------------------------------------------
+
+    private static (Vector2 centre, float R) Frame(FMSpiderChart chart)
+    {
+        var rect = chart.contentRect;
+        var centre = chart.Origin;
+        if (!rect.Contains(centre)) centre = rect.center;
+        float R = chart.Radius > 4 ? chart.Radius : Mathf.Min(rect.width, rect.height) * 0.4f;
+        R = Mathf.Min(R, Mathf.Min(rect.width, rect.height) * 0.5f - 1);
+        return (centre, R);
+    }
+
+    // Which way FM's axis vectors point in drawing space, voted on by where FM put each label.
+    private static Orient Measure(FMSpiderChart chart)
+    {
+        var axes = chart.m_axisDirections;
+        var labels = chart.m_chartLabels;
+        if (axes == null || labels == null || labels.Count != axes.Count || axes.Count < 3) return null;
+        var (centre, _) = Frame(chart);
+        int vx = 0, vy = 0;
+        for (int i = 0; i < axes.Count; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null) continue;
+            var wb = el.worldBound;
+            if (float.IsNaN(wb.x) || wb.width <= 0) continue;
+            var d = chart.WorldToLocal(wb.center) - centre;
+            var a = axes[i];
+            if (Mathf.Abs(a.y) > 0.3f && Mathf.Abs(d.y) > 4f) vy += Mathf.Sign(a.y) == Mathf.Sign(d.y) ? 1 : -1;
+            if (Mathf.Abs(a.x) > 0.3f && Mathf.Abs(d.x) > 4f) vx += Mathf.Sign(a.x) == Mathf.Sign(d.x) ? 1 : -1;
+        }
+        if (Mathf.Abs(vy) < 2) return null;
+        return new Orient { Sx = vx < -1 ? -1 : 1, Sy = vy < 0 ? -1 : 1, Known = true };
+    }
+
+    private static void Draw(FMSpiderChart chart, MeshGenerationContext ctx, Chart c)
+    {
+        var rect = chart.contentRect;
+        if (rect.width < 10 || rect.height < 10) return;
+        var (centre, R) = Frame(chart);
+        if (R < 6) return;
+        float r0 = Mathf.Max(3f, R * 0.12f);
+        float half = 180f / c.N;
+        float gap = R > 70 ? 1.2f : 1.8f;
+
+        var axes = chart.m_axisDirections;
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : new Orient();
+        var p = ctx.painter2D;
+
+        // Solid disc first: covers FM's radar (frame, axes, polygon) whatever colours FM used.
+        p.fillColor = Disc;
+        p.BeginPath();
+        p.Arc(centre, R + 2f, Angle.Degrees(0), Angle.Degrees(360));
+        p.Fill();
+
+        for (int i = 0; i < c.N; i++)
+        {
+            float mid = axes != null && axes.Count == c.N
+                ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
+                : -90f + i * 2 * half;
+            float a0 = mid - half + gap, a1 = mid + half - gap;
+
+            Sector(p, centre, r0, R, a0, a1, Track);
+            Sector(p, centre, r0, r0 + (R - r0) * Mathf.Max(c.Len[i], 0.04f), a0, a1, c.Fill[i]);
+
+            if (!float.IsNaN(c.Avg[i]))
+            {
+                p.strokeColor = AvgArc;
+                p.lineWidth = R > 70 ? 2f : 1.5f;
+                p.BeginPath();
+                p.Arc(centre, r0 + (R - r0) * c.Avg[i], Angle.Degrees(a0), Angle.Degrees(a1));
+                p.Stroke();
+            }
+        }
+
+        p.strokeColor = Ring;
+        p.lineWidth = 1f;
+        p.BeginPath();
+        p.Arc(centre, R + 1.5f, Angle.Degrees(0), Angle.Degrees(360));
+        p.Stroke();
+
+        p.fillColor = Disc;
+        p.BeginPath();
+        p.Arc(centre, r0, Angle.Degrees(0), Angle.Degrees(360));
+        p.Fill();
+    }
+
+    private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
+    {
+        p.fillColor = col;
+        p.BeginPath();
+        p.Arc(c, r0, Angle.Degrees(a0), Angle.Degrees(a1));
+        p.Arc(c, r1, Angle.Degrees(a1), Angle.Degrees(a0), ArcDirection.CounterClockwise);
+        p.ClosePath();
+        p.Fill();
+    }
+
+    // ---- hover tip (Nathan 13 Dec 20:05) ---------------------------------------
+
+    private static readonly HashSet<IntPtr> Tipped = new();
+
+    // The slice under the mouse, found the same way Draw lays the slices out.
+    private static Tip.Info SpiderTip(FMSpiderChart chart, Vector2 lp)
+    {
+        if (!Seen.TryGetValue(chart.Pointer, out var c) || PerfTable.Is(chart)) return null;
+        var (centre, R) = Frame(chart);
+        var d = lp - centre;
+        float dist = d.magnitude;
+        if (dist > R + 6f || dist < Mathf.Max(3f, R * 0.12f) * 0.5f) return null;
+        float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+        float half = 180f / c.N;
+        var axes = chart.m_axisDirections;
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : new Orient();
+        int best = -1; float bestDiff = 999f;
+        for (int i = 0; i < c.N; i++)
+        {
+            float mid = axes != null && axes.Count == c.N ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg : -90f + i * 2 * half;
+            float diff = Mathf.Abs(Mathf.DeltaAngle(ang, mid));
+            if (diff < bestDiff) { bestDiff = diff; best = i; }
+        }
+        if (best < 0 || bestDiff > half + 0.5f) return null;
+
+        var dps = chart.m_dataSeriesList?[0]?.DataPoints;
+        if (dps == null || best >= dps.Count) return null;
+        var dp = dps[best];
+        var a = Rec(dp._DataRef_k__BackingField);
+        var b = Rec(dp._ChartPointDataRef_k__BackingField);
+        string name = "";
+        try { uint id = Id("StatNameLabel"); if (a != null && a.ContainsKey(id)) name = Fm.Text(a[id]?.AsString() ?? ""); } catch { }
+        if (string.IsNullOrWhiteSpace(name)) { try { name = Fm.Text(dp.Label); } catch { } }
+        var info = new Tip.Info { Title = string.IsNullOrWhiteSpace(name) ? "Measure" : name.Trim(), Accent = c.Fill[best] };
+
+        if (c.Kind == Kind.Attribute)
+        {
+            info.Row("Attribute", Mathf.RoundToInt(dp.StatValue).ToString());
+            var s2 = chart.m_dataSeriesList.Count > 1 ? chart.m_dataSeriesList[1]?.DataPoints : null;
+            if (s2 != null && best < s2.Count) info.Row("Compared with", Mathf.RoundToInt(s2[best].StatValue).ToString());
+            return info;
+        }
+
+        double? subj = Field(a, b, "SubjectStatValue"), comp = Field(a, b, "ComparisonStatValue"), lo = Field(a, b, "MinStatValue"), hi = Field(a, b, "MaxStatValue");
+        info.Row("Value", KeyFindings.Num(subj.HasValue ? (float)subj.Value : dp.StatValue));
+        if (comp.HasValue) info.Row("League average", KeyFindings.Num((float)comp.Value));
+        if (lo.HasValue && hi.HasValue) info.Row("League range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
+        info.Row("Score", $"{Mathf.RoundToInt(c.Len[best] * 100)} / 100");
+        bool neg = dp.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
+        if (neg) info.Note = "Lower is better: the slice is flipped.";
+        return info;
+    }
+
+    // ---- log: the live data structure, for the next round -------------------
+
+    private static void Log(FMSpiderChart chart, Chart c)
+    {
+        if (c.Logged || _logged >= 16) return;
+        c.Logged = true;
+        _logged++;
+        var dps = chart.m_dataSeriesList[0].DataPoints;
+        var (centre, R) = Frame(chart);
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : null;
+        var sb = new StringBuilder();
+        sb.Append($"charts: pizza #{_logged} {c.Kind}, {c.N} slices, {chart.m_dataSeriesList.Count} series, centre {centre} R {R:0.#} rect {chart.contentRect}, ");
+        sb.Append($"orientation {(o == null ? "not measured yet" : $"x{o.Sx} y{o.Sy}")}, axis0 {(chart.m_axisDirections?.Count > 0 ? chart.m_axisDirections[0].ToString() : "-")}");
+        for (int i = 0; i < c.N; i++)
+        {
+            var d = dps[i];
+            string g = "?";
+            try { var gc = chart.GetLabelGradedColour(d); g = $"#{gc.r:X2}{gc.g:X2}{gc.b:X2}"; } catch { }
+            sb.Append($"\n    {Fm.Text(d.Label)}: stat {d.StatValue:0.###} norm {d.NormalizedValue:0.###} max {d._MaxValue_k__BackingField:0.##}{(d.IsNegativeField ? " neg" : "")} grade {g} -> len {c.Len[i]:0.##}{(float.IsNaN(c.Avg[i]) ? "" : $" avg {c.Avg[i]:0.##}")} from {c.Src[i]}");
+        }
+        if (c.Kind == Kind.Analysis && _logged <= 6)
+        {
+            sb.Append("\n    first point DataRef: " + Dump(dps[0]._DataRef_k__BackingField));
+            sb.Append("\n    first point ChartPointDataRef: " + Dump(dps[0]._ChartPointDataRef_k__BackingField));
+        }
+        if (_logged <= 10) sb.Append(Ancestors(chart));
+        Out.Line(sb.ToString());
+    }
+
+    // For the skin thread: the chart's rect and its first six ancestors (name, classes, layout, min/max height).
+    private static string Ancestors(VisualElement e)
+    {
+        var sb = new StringBuilder("\n    layout chain:");
+        for (int i = 0; i <= 6 && e != null; i++, e = e.hierarchy.parent)
+        {
+            string cls = "";
+            try { var l = new Il2CppSystem.Collections.Generic.List<string>(e.GetClasses()); var parts = new List<string>(); for (int k = 0; k < l.Count; k++) parts.Add(l[k]); cls = string.Join(".", parts); } catch { }
+            var rs = e.resolvedStyle;
+            sb.Append($"\n      [{i}] #{e.name} .{cls} {e.GetType().Name} layout {e.layout} minH {rs.minHeight} maxH {rs.maxHeight} h {rs.height} flexGrow {rs.flexGrow}");
+        }
+        return sb.ToString();
+    }
+
+    private static string Dump(IDataReference r)
+    {
+        if (r == null) return "none";
+        var rec = Rec(r);
+        if (rec == null) return "not a record (" + Fm.Cls(r.TryCast<Il2CppSystem.Object>()) + ")";
+        var sb = new StringBuilder("{");
+        int k = 0;
+        foreach (var kv in rec)
+        {
+            if (k++ > 0) sb.Append(", ");
+            string v;
+            try { v = Fm.Describe(kv.Value, 1); } catch (Exception e) { v = "!" + e.Message; }
+            sb.Append(Fm.PropName(kv.Key)).Append('=').Append(v.Length > 120 ? v.Substring(0, 120) + "…" : v);
+            if (sb.Length > 2500) { sb.Append(", …"); break; }
+        }
+        return sb.Append('}').ToString();
+    }
+
+    private static void Note(string s)
+    {
+        if (_notes++ < 40) Out.Line(s);
+    }
+}

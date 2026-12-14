@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.Bindable.Reference.Core;
+using SI.Core;
+using UnityEngine;
+
+namespace Outlier;
+
+internal static class Probe
+{
+    public static void Tick()
+    {
+        float t = Time.realtimeSinceStartup;
+        // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
+        if (Data.Enabled) Run("data", () => Data.Tick(t));
+        Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
+        Run("perftable", PerfTable.Tick);
+        Run("league", () => League.Tick(t));
+        Run("world", () => World.Tick(t));
+        Run("squad", () => Squad.Tick(t));
+        Run("hover", () => Hover.Tick(t));
+        Run("pop", () => ScatterPop.Tick(t));
+        Run("playericon", () => PlayerIcon.Tick(t));
+        Run("navgeo", () => NavGeo.Tick(t));
+        Run("sections", () => Sections.Tick(t));
+        Run("slots", () => Slots.Tick(t));
+        Run("formations", () => Formations.Tick(t));
+        Run("loans", () => Loans.Tick(t));
+        Run("fixturestats", () => FixtureStats.Tick(t));
+        Run("census", () => Census.Tick(t));
+        Run("clubsite", () => ClubSite.Tick(t));
+        Run("compare", () => Compare.Tick(t));
+        Run("profilefill", () => ProfileFill.Tick(t));
+        Run("tableheads", () => TableHeads.Tick(t));
+        Run("charttint", () => Charts.Tick(t));
+        Run("tip", () => Tip.Tick(t));
+        Run("expand", () => Expand.Tick(t));
+        Run("finance", () => Finance.Tick(t));
+        Run("fade", Fade.Tick);
+        Run("staff", () => Staff.Tick(t));
+        Run("ltdiag", () => LtDiag.Tick(t));
+        Run("release", Fm.Pump);
+    }
+
+    private static readonly Dictionary<string, int> Errors = new();
+
+    private static void Run(string what, Action a)
+    {
+        try { a(); }
+        catch (Exception e)
+        {
+            Errors.TryGetValue(what, out int n);
+            Errors[what] = ++n;
+            if (n <= 3 || n % 5000 == 0) Out.Line($"tick error in {what} (#{n}): {e.GetType().Name}: {e.Message}{(e.InnerException != null ? " / " + e.InnerException.Message : "")}");
+        }
+    }
+
+    public static void Safe(string what, Action a)
+    {
+        try { a(); }
+        catch (Exception e) { Out.Line($"{what}: FAILED {e.GetType().Name}: {e.Message}"); }
+    }
+}
+
+// Everything that talks to FM's binding system.
+internal static class Fm
+{
+    private static Bindings _b;
+    private static readonly List<object> Keep = new();
+    // Objects behind each Request, by callback pointer, so a release frees them (a list removal per
+    // handle was O(n) and cost 367 ms when the league read released 9,000 handles at once).
+    private static readonly Dictionary<IntPtr, object[]> Owned = new();
+    private static readonly Queue<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> ToRelease = new();
+
+    public static Bindings B
+    {
+        get
+        {
+            if (_b != null) return _b;
+            var map = GameSubsystems.s_typeToSubsystem;
+            if (map != null && map.TryGetValue(Il2CppType.Of<BindingSubsystem>(), out var sub) && sub != null)
+                _b = new BindingSubsystem(sub.Cast<Il2CppSystem.Object>().Pointer);
+            return _b;
+        }
+    }
+
+    public static Bindings.ValueChangedCallback Cb(Action<Bindings.Key, TypedValue> a)
+    {
+        var d = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(a);
+        Keep.Add(a);
+        Keep.Add(d);
+        return d;
+    }
+
+    public static Il2CppSystem.ReadOnlySpan<char> Span(string s) => Il2CppSystem.MemoryExtensions.AsSpan(s);
+
+    // One-shot read of an absolute binding path.
+    public static void Once(string path, Action<TypedValue> sink)
+    {
+        var owner = new Il2CppSystem.Object();
+        Keep.Add(owner);
+        var span = Span(path);
+        B.BindOneShot(ref span, owner, Cb((k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"once {path}: sink error {e.Message}"); } }));
+    }
+
+    // Read a path relative to a value FM handed us (e.g. one player from a list).
+    // Returns a handle so the binding can be released once answered.
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink)
+    {
+        var owner = new Il2CppSystem.Object();
+        Action<Bindings.Key, TypedValue> act = (k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } };
+        var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        Owned[cb.Pointer] = new object[] { owner, act, cb };
+        var key = BindingUtils.Request(B, source, path, owner, cb);
+        return (key, cb);
+    }
+
+    // Release bindings made by Request: queued, and unbound a few hundred a frame from Update (Pump).
+    public static void Release(List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> handles)
+    {
+        foreach (var h in handles) ToRelease.Enqueue(h);
+        handles.Clear();
+    }
+
+    public static void Pump()
+    {
+        for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
+        {
+            var h = ToRelease.Dequeue();
+            try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
+            try { Owned.Remove(h.Cb.Pointer); } catch { }
+        }
+    }
+
+    // The value FM bound under a parameter name (e.g. "selectedleftplayer") for an element: walks up
+    // to the nearest binding roots and asks each for the named node. Null when none answers.
+    public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where)
+    {
+        where = null;
+        var span = Span(name);
+        for (var a = e; a != null; a = a.hierarchy.parent)
+        {
+            var keys = new List<Bindings.Key>();
+            try { var br = a.TryCast<BindingRoot>(); if (br != null) keys.Add(br.Key); } catch { }
+            try
+            {
+                var ce = a.TryCast<SI.UI.ComponentElement>();
+                var comps = ce?.m_components;
+                if (comps != null)
+                    for (int i = 0; i < comps.Count; i++)
+                    {
+                        var c = comps[i];
+                        if (c == null) continue;
+                        var rc = c.TryCast<BindingRootComponent>();
+                        if (rc != null) { keys.Add(rc.Key); continue; }
+                        var rm = c.TryCast<BindingRemapperComponent>();
+                        if (rm != null) keys.Add(rm.Key);
+                    }
+            }
+            catch { }
+            foreach (var k0 in keys)
+            {
+                try
+                {
+                    var k = k0;
+                    if (!k.IsValid()) continue;
+                    var nk = B.FindNodeWithName(ref k, ref span);
+                    if (!nk.IsValid()) continue;
+                    var v = B.Get(ref nk);
+                    if (v == null) continue;
+                    where = $"#{a.name} ({a.GetIl2CppType().Name})";
+                    return v;
+                }
+                catch { }
+            }
+        }
+        return null;
+    }
+
+    public static string PropName(uint id)
+    {
+        try
+        {
+            var info = IdentifierSet<PropertyIdentifierSet, PropertyID, PropertyIDInfo>.Instance.GetInfo(id);
+            return info?.Name ?? $"#{id}";
+        }
+        catch { return $"#{id}"; }
+    }
+
+    public static string Cls(Il2CppSystem.Object o)
+    {
+        if (o == null) return "null";
+        try { return o.GetIl2CppType().FullName; } catch { return "?"; }
+    }
+
+    public static Il2CppSystem.Collections.IList AsList(TypedValue v)
+    {
+        var o = v?.Get();
+        return o?.TryCast<Il2CppSystem.Collections.IList>();
+    }
+
+    // FM prefixes some names with a base64 link blob ("Click to view X's profile").
+    // Strip it: find the shortest base64 prefix that decodes to a blob ending in its own tooltip string.
+    public static string Text(string s) => Clean(Raw(s));
+
+    private static string Raw(string s)
+    {
+        // FM's link strings are "\x01<base64 link data>\x02<text>\x01" (seen in league-sample.tsv, 13 Dec).
+        if (s != null && s.IndexOf('\x02') >= 0) return s.Substring(s.IndexOf('\x02') + 1).Split('\x01')[0];
+        if (string.IsNullOrEmpty(s) || s.Length < 12 || !s.StartsWith("BAAAA") && !s.StartsWith("AwAAA") && !s.StartsWith("AgAAA") && !s.StartsWith("AQAAA")) return s;
+        // The link data may be unpadded base64 of any length, so try every cut, padding as needed.
+        for (int k = 8; k <= s.Length; k++)
+        {
+            try
+            {
+                string part = s.Substring(0, k);
+                if (k % 4 == 1) continue;
+                if (k % 4 != 0) part += new string('=', 4 - k % 4);
+                var bytes = Convert.FromBase64String(part);
+                string latin = System.Text.Encoding.Latin1.GetString(bytes);
+                int at = latin.IndexOf("Click to view ", StringComparison.Ordinal);
+                if (at < 4) continue;
+                int len = BitConverter.ToInt32(bytes, at - 4);
+                if (len > 0 && at + len == bytes.Length) return s.Substring(k);
+            }
+            catch { }
+        }
+        return s;
+    }
+
+    // Display text only: cut at the first control character (line breaks and tabs kept), drop zero-width and private-use marks.
+    private static string Clean(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return s;
+        var sb = new StringBuilder(s.Length);
+        foreach (char c in s)
+        {
+            if (c == '\n' || c == '\r' || c == '\t') { sb.Append(c == '\t' ? ' ' : c); continue; }
+            if (c < ' ' || c == '\x7f') break;
+            if (c >= '\u200b' && c <= '\u200f' || c >= '\u2060' && c <= '\u206f' || c == '\ufeff' || c >= '\ue000' && c <= '\uf8ff') continue;
+            sb.Append(c);
+        }
+        return sb.ToString().Trim();
+    }
+
+    public static int N(Il2CppSystem.Collections.IList l) => l == null ? 0 : l.Cast<Il2CppSystem.Collections.ICollection>().Count;
+
+    public static TypedValue AsTyped(Il2CppSystem.Object item)
+    {
+        if (item == null) return null;
+        var tv = item.TryCast<TypedValue>();
+        if (tv != null) return tv;
+        var r = new ReferenceTypedValue();
+        r.SetValue(item);
+        return r;
+    }
+
+    // Human-readable description of any value, including records and lists.
+    public static string Describe(TypedValue v, int depth = 0)
+    {
+        if (v == null) return "null";
+        var sb = new StringBuilder();
+        string cls = Cls(v);
+        Il2CppSystem.Object inner = null;
+        try { inner = v.Get(); } catch { }
+        string s = null;
+        try { s = v.AsString(); } catch { }
+        sb.Append($"[{cls.Split('.').Last()}");
+        if (inner != null) sb.Append(" of " + Cls(inner).Split('.').Last());
+        sb.Append("] ");
+        var rec = inner?.TryCast<Record>();
+        var list = inner?.TryCast<Il2CppSystem.Collections.IList>();
+        if (rec != null && depth < 2)
+        {
+            sb.Append("{");
+            int n = 0;
+            foreach (var kv in rec)
+            {
+                if (n++ > 0) sb.Append(", ");
+                sb.Append(PropName(kv.Key)).Append('=').Append(Describe(kv.Value, depth + 1));
+            }
+            sb.Append("}");
+        }
+        else if (list != null)
+        {
+            sb.Append($"list({N(list)})");
+            if (N(list) > 0) sb.Append(" first item " + Cls(list[0]));
+        }
+        else sb.Append(s ?? "(no text)");
+        return sb.ToString();
+    }
+
+    // Pull a number out of a value: plain numbers, or a record's PropertyValue/Value.
+    public static double? Num(TypedValue v)
+    {
+        if (v == null) return null;
+        try
+        {
+            var inner = v.Get();
+            var rec = inner?.TryCast<Record>();
+            if (rec != null)
+            {
+                foreach (var kv in rec)
+                {
+                    string n = PropName(kv.Key);
+                    if (n == "PropertyValue" || n == "Value") return Num(kv.Value);
+                }
+                return null;
+            }
+            var ntv = v.TryCast<NumericTypedValue>();
+            if (ntv != null)
+            {
+                try { double d0 = ntv.Value.GetDouble(); if (!double.IsNaN(d0)) return d0; } catch { }
+            }
+            string s = v.AsString();
+            if (double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) return d;
+        }
+        catch { }
+        return null;
+    }
+}

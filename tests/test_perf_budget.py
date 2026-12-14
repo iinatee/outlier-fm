@@ -1,0 +1,52 @@
+"""Outlier's performance budget (perf_budget.py) holds for the skin in this repo, and its checks catch what they should."""
+import os, sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import perf_budget as pb
+
+SKIN = os.path.join(os.path.dirname(__file__), '..', 'skin', 'outlier')
+
+
+def test_skin_is_within_budget():
+    summary, fails = pb.check_skin(SKIN)
+    assert not fails, summary + '\n' + '\n'.join(fails)
+
+
+def test_selector_shapes():
+    assert pb.is_universal_rightmost('.olr-list > *')
+    assert not pb.is_universal_rightmost('.olr-list > .olr-item')
+    assert pb.is_type_rightmost('#player TemplateContainer')
+    assert pb.is_type_rightmost('.a > Button:hover')
+    assert not pb.is_type_rightmost('Button .olr-x')
+    assert not pb.is_type_rightmost('#Card-frame')
+    assert pb.compounds('.a .b > .c:hover') == ['.a', '.b', '.c:hover']
+
+
+def test_catches_heavy_sheet(tmp_path):
+    (tmp_path / 'styles').mkdir()
+    (tmp_path / 'styles' / 'bad.uss').write_text(
+        ':root { --x: 1; }\n'
+        '.a > * { color: red; }\n'
+        '.a .b .c .d .e .f { color: red; }\n'
+        '.g { transition-duration: 0.3s; }\n'
+        '.h { transition-duration: 0s; }\n')
+    _, fails = pb.check_skin(str(tmp_path))
+    text = '\n'.join(fails)
+    assert '.a > *' in text
+    assert '.a .b .c .d .e .f' in text
+    assert '0.3s' in text
+    assert '.h' not in text
+    assert len(fails) == 3
+
+
+def test_comments_and_root_ignored(tmp_path):
+    (tmp_path / 'ok.uss').write_text('/* .a > * { } */\n:root { --olr-deep: #0B1016; }\n.olr-x { color: red; }\n')
+    summary, fails = pb.check_skin(str(tmp_path))
+    assert not fails and '1 selectors' in summary
+
+
+def test_large_image_caught(tmp_path):
+    png = b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\x0dIHDR' + (2048).to_bytes(4, 'big') + (16).to_bytes(4, 'big')
+    (tmp_path / 'big.png').write_bytes(png)
+    _, fails = pb.check_skin(str(tmp_path))
+    assert any('2048x16' in f for f in fails)

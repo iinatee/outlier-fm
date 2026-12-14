@@ -1,0 +1,476 @@
+/* The frame around every screen: background, header, navigation and tooltips.
+   Selectors are FM27's own (templates GameWorldBackground, PrimaryNavigationBar, PrimaryNavigationBarGradient,
+   SecondaryNavigationBar; checked 12 Dec 2026). */
+
+/* ---- Background: FM's picture behind every screen, hidden for the Outlier backdrop (see frame_backdrop_*). */
+#panel_root > BindableSwitchElement {
+    background-color: var(--olr-deep);
+}
+
+#panel_root > BindableSwitchElement > #background_image,
+#panel_root > BindableSwitchElement > SIRenderTextureImage {
+    opacity: 0;
+}
+
+#Card-frame,
+#background_image,
+#panel_root > BindableSwitchElement > #background_image {
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: var(--olr-deep);
+}
+
+/* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
+   screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
+   opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
+   so nothing moves). The club colour stays as an accent: header stripe, crests, highlights. */
+.olr-bd {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("assets/olr-bd-wash.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.olr-bd-tile {
+    position: absolute;
+    width: 25%;
+    height: 50%;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.olr-grid-00 { left: 0; top: 0; background-image: url("assets/olr-grid-00.png"); }
+.olr-grid-01 { left: 25%; top: 0; background-image: url("assets/olr-grid-01.png"); }
+.olr-grid-02 { left: 50%; top: 0; background-image: url("assets/olr-grid-02.png"); }
+.olr-grid-03 { left: 75%; top: 0; background-image: url("assets/olr-grid-03.png"); }
+.olr-grid-10 { left: 0; top: 50%; background-image: url("assets/olr-grid-10.png"); }
+.olr-grid-11 { left: 25%; top: 50%; background-image: url("assets/olr-grid-11.png"); }
+.olr-grid-12 { left: 50%; top: 50%; background-image: url("assets/olr-grid-12.png"); }
+.olr-grid-13 { left: 75%; top: 50%; background-image: url("assets/olr-grid-13.png"); }
+
+/* ---- Header. FM fills the whole bar with the club's title-bar colour (Roda: yellow). Outlier keeps that colour as a
+   3px stripe along the bottom, painted by FM for whichever club or nation you manage, and the bar itself is slate. */
+#MainNav {
+    background-color: var(--olr-raised);
+}
+
+#MainNav > .navigation-header-gradient {
+    top: auto;
+    bottom: 0;
+    height: 3px;
+}
+
+/* With a light club colour FM switches the header to dark text and icons (.nav-on-light). The bar is now always dark,
+   so the light-colour rules are pointed back at FM's dark-bar values. */
+.nav-on-light .navigation-tab-portal-default-active-true .portal-text.portal-text.portal-text,
+.nav-on-light .navigation-tab-portal-default-active-true:hover .portal-text.portal-text.portal-text,
+.nav-on-light .navigation-tab-portal-default-active-false:hover .portal-text.portal-text.portal-text {
+    color: var(--olr-text);
+}
+
+.nav-on-light .navigation-tab-portal-default-active-false .portal-text.portal-text.portal-text {
+    color: var(--olr-soft);
+}
+
+.nav-on-light .navigation-tab-portal-default-active-true .portal-image.portal-image.portal-image,
+.nav-on-light .navigation-tab-portal-default-active-true:hover .portal-image.portal-image.portal-image,
+.nav-on-light .navigation-tab-portal-default-active-false:hover .portal-image.portal-image.portal-image,
+.nav-on-light .navigation-tab-portal-default-active-true:hover #NavTabDropdownIndicator,
+.nav-on-light .navigation-tab-portal-default-active-false:hover #NavTabDropdownIndicator {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light .navigation-tab-portal-default-active-false .portal-image.portal-image.portal-image {
+    -unity-background-image-tint-color: var(--olr-soft);
+}
+
+.nav-on-light .nd-flat-black.nd-flat-black.nd-flat-black {
+    color: var(--olr-text);
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light #DateAndFixture .global-text-primary,
+.nav-on-light #TeamInfo .global-text-primary,
+.nav-on-light #InstantResultEnabled .global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown .si-dropdown__selection-field .global-text-primary.global-text-primary.global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .si-dropdown__selection-field .global-text-primary.global-text-primary.global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown .global-text-primary.global-text-primary.global-text-primary,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .global-text-primary.global-text-primary.global-text-primary {
+    color: var(--olr-text);
+}
+
+.nav-on-light #DateAndFixture .global-text-secondary,
+.nav-on-light #TeamInfo .global-text-secondary {
+    color: var(--olr-soft);
+}
+
+.nav-on-light #TeamInfo .layout-layout-divider-solid-vertical {
+    background-color: var(--olr-line);
+}
+
+.nav-on-light .calendar-widget-time-container.calendar-widget-time-container.calendar-widget-time-container {
+    background-color: var(--olr-text);
+}
+
+.nav-on-light .calendar-widget-time-container .global-text-primary.global-text-primary.global-text-primary {
+    color: var(--olr-deep);
+}
+
+.nav-on-light .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar,
+.nav-on-dark .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar {
+    background-color: var(--olr-raised-2);
+    border-color: var(--olr-border-strong);
+}
+
+.nav-on-light .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar:hover,
+.nav-on-dark .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar:hover {
+    background-color: var(--olr-hover);
+}
+
+.nav-on-light .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true,
+.nav-on-light .buttons-controls-pc-default--active-false.buttons-controls-pc-default--active-false.buttons-controls-pc-default--active-false,
+.nav-on-dark .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true,
+.nav-on-dark .buttons-controls-pc-default--active-false.buttons-controls-pc-default--active-false.buttons-controls-pc-default--active-false {
+    background-color: var(--olr-raised-2);
+    border-color: var(--olr-border-strong);
+}
+
+.nav-on-light .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true:hover,
+.nav-on-dark .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true:hover {
+    background-color: var(--olr-hover);
+}
+
+.nav-on-light .ui-concepts-chevron-left_small.ui-concepts-chevron-left_small.ui-concepts-chevron-left_small,
+.nav-on-light .ui-concepts-chevron-right_small.ui-concepts-chevron-right_small.ui-concepts-chevron-right_small,
+.nav-on-light .dashboard-hud-manager-dropdown .ui-concepts-chevron-down_small.ui-concepts-chevron-down_small.ui-concepts-chevron-down_small,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .ui-concepts-chevron-down_small.ui-concepts-chevron-down_small.ui-concepts-chevron-down_small,
+.nav-on-light #InstantResultEnabled #leading-icon {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light .dashboard-hud-manager-dropdown .si-dropdown__selection-field.si-dropdown__selection-field.si-dropdown__selection-field,
+.nav-on-light .dashboard-hud-manager-dropdown-condensed .si-dropdown__selection-field.si-dropdown__selection-field.si-dropdown__selection-field,
+.nav-on-light #InstantResultEnabled .buttons-button-base-default {
+    background-color: var(--olr-raised-2);
+    border-color: var(--olr-border-strong);
+}
+
+.nav-on-light #InstantResultEnabled .buttons-button-base-default:hover:enabled,
+.nav-on-light .nonDiegeticButton.nonDiegeticButton.nonDiegeticButton:hover {
+    background-color: var(--olr-hover);
+}
+
+.nav-on-light .navigation-chip.navigation-chip.navigation-chip {
+    background-color: var(--olr-text);
+}
+
+.nav-on-light .navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation {
+    border-color: rgba(227, 232, 238, 0.24);
+}
+
+.nav-on-light .navigation-identity-entity-selector-default-switch-type-nation .game-concepts-transfer_small.game-concepts-transfer_small.game-concepts-transfer_small {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+.nav-on-light .navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation:hover {
+    background-color: var(--olr-hover);
+}
+
+/* ---- Second bar (Portal: Overview, Messages, ...). FM tints it with the colour of whatever you're viewing (your club,
+   a player's club, a competition) and lays a hatched texture over the left end. The tint stays as a faint wash, which
+   keeps the context cue; the texture goes. */
+#EntityGradient {
+    opacity: 0.22;
+}
+
+.global-nav_secondary-texture-entity-viewer.global-nav_secondary-texture-entity-viewer.global-nav_secondary-texture-entity-viewer {
+    opacity: 0;
+}
+
+/* ---- Tooltips. FM slides each tooltip into place with a 0.25s bounce, so one that FM repositions after it appears
+   visibly jumps. They appear in place. (From ctrl27-ultrawide's change list, rewritten.) */
+.tooltip-default.tooltip-default.tooltip-default {
+    transition-duration: 0s;
+}
+
+.sitooltip.sitooltip.sitooltip,
+.sitext-tooltip.sitext-tooltip.sitext-tooltip,
+.floating-element.floating-element.floating-element {
+    background-color: var(--olr-raised-2);
+    border-color: var(--olr-border-strong);
+}
+
+/* ---- Dropdown lists: a raised panel, rows with a quiet hover and the chrome colour for the row you're pressing. */
+.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > CascadingMenu,
+.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > FolderView,
+.full-screen-floating-block-anchor-container > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root {
+    background-color: var(--olr-raised-2);
+    border-width: 1px;
+    border-color: var(--olr-border-strong);
+}
+
+.si-dropdown .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+    background-color: var(--olr-raised-2);
+}
+
+.full-screen-floating-block-anchor-container .si-dropdown__binding-root .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+    border-color: var(--olr-line);
+}
+
+.si-dropdown .virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
+.si-dropdown .virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted,
+.si-dropdown .virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover,
+.cascading-menu__folder__entry:hover.virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
+.cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted,
+.cascading-menu__folder__entry.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
+    background-color: var(--olr-hover);
+}
+
+/* FM's navigation menus (the dropdowns under PORTAL, SQUAD...): hover was a bright violet */
+.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
+    background-color: var(--olr-hover);
+}
+
+.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:active:enabled {
+    background-color: var(--olr-action);
+}
+
+/* Drop-downs as outlined tiles 6px in from the panel. Nav menus (menudiag 14 Dec): DropdownRow is a fixed 30px row;
+   FM pins the item at 32px, so the row gets a 6/2px panel-coloured frame (its highlight sits inside, the tile's size) and
+   the tile is the item's #EntryKindSwitch, 26px, spanning both 24/28px indicator gutters. */
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
+    width: 183px;
+    min-width: 183px;
+    max-width: 183px;
+    padding-left: 12px;
+    padding-right: 8px;
+}
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    margin-left: 6px;
+    margin-right: 6px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    align-items: center;
+}
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item {
+    background-color: var(--olr-raised-2);
+    border-width: 2px 6px 2px 6px;
+    border-color: var(--olr-raised-2);
+    border-radius: 0;
+}
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted {
+    background-color: var(--olr-hover);
+}
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
+    margin: -3px -28px 0 -24px;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default #EntryKindSwitch {
+    flex-grow: 1;
+    height: 26px;
+    justify-content: center;
+    padding: 0 30px 0 13px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+}
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default:hover #EntryKindSwitch {
+    border-color: var(--olr-border-strong);
+}
+.sub-dropdown-content-container > #RightIconIndicator.indicator.indicator {
+    margin-right: 8px;
+}
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
+    background-color: var(--olr-hover);
+    border-color: var(--olr-border-strong);
+}
+
+/* ---- Bookmarks (second bar, right). With the layout patch every bookmark is listed, so they become compact text tabs
+   that share the bar's free width: no button surface or outline, icons hidden, the label in the tabs' text style, and a
+   divider between the section tabs and the bookmarks. Needs FM's "Show bookmark labels" on (it is by default).
+   From ctrl27-ultrawide's change list, rewritten. */
+#SecondaryNavigationBarTabs {
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    justify-content: flex-start;
+    margin-left: 6px;
+    padding-left: 6px;
+    border-left-width: 1px;
+    border-left-color: var(--olr-border-strong);
+}
+
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav ContextShortcutsElement,
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav NavigationFocusser,
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav ComponentElement,
+.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav.tile-mockups-navigation-hi-res-bookmarks-secondary-nav SIStyleSetter,
+#BookmarksList {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: none;
+}
+
+.bookmarks-area-large-width.bookmarks-area-large-width.bookmarks-area-large-width,
+.bookmarks-area-standard-width.bookmarks-area-standard-width.bookmarks-area-standard-width {
+    max-width: none;
+}
+
+/* Bookmarks: the list must fill the bar's free width (see git history, 13 Dec). */
+.olr-bookmarks-slot.olr-bookmarks-slot {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* Spacing: bookmarks match the section tabs' 6px gaps (measured 13 Dec). */
+.bookmarks-button-container.bookmarks-button-container.bookmarks-button-container {
+    margin-right: 0;
+}
+
+.bookmarks-button #IndicatorVisible {
+    margin-left: 0;
+}
+
+.bookmarks-button .ui-concepts-notifications-indicator.ui-concepts-notifications-indicator {
+    margin-left: 4px;
+}
+
+/* FM sets the icon's size and display itself, so it is taken out of the layout and made invisible instead. */
+.bookmarks-button #BookmarkImage {
+    display: none;
+    position: absolute;
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    margin-right: 0;
+}
+
+/* Bookmarks look like the section tabs beside them (same spacing), one step smaller and quieter. */
+.bookmarks-button.bookmarks-button.bookmarks-button,
+.bookmarks-button.bookmarks-button.bookmarks-button:hover {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 5px;     /* 1px under the tabs' 6px: on the busiest screens (Squad) the last bookmark was cut by 22px */
+    padding-right: 5px;
+}
+
+/* Bookmarks as tiles (Nathan 13 Dec 22:13): the section tabs' fill, outline and 24px height; the menu button too. */
+#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button,
+#BookmarksPopupWidget.bookmarks-button.bookmarks-button {
+    height: 24px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    padding-left: 4px;
+    padding-right: 4px;
+    margin-left: 1px;
+    margin-right: 1px;
+    padding-top: 0;
+    padding-bottom: 0;
+    align-items: center;
+    justify-content: center;
+}
+
+#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button:hover,
+#BookmarksPopupWidget.bookmarks-button.bookmarks-button:hover {
+    background-color: var(--olr-raised);
+    border-color: var(--olr-border-strong);
+}
+
+.bookmarks-button .bookmark-label.bookmark-label.bookmark-label {
+    white-space: nowrap;
+    margin-left: 0;
+    padding-top: 0;
+    font-size: var(--body-sm-size);     /* 12px, one step under the tabs' 14px: the bookmarks list is FM's scrolling
+                                           list, whose items never shrink, so on the busiest screens (Training: 13
+                                           bookmarks, 7 tabs) the last ones were cut at the bar's edge. Measured 13 Dec:
+                                           Training overflowed by about 95 USS px at 14px; 12px frees about 145. */
+    -unity-font-definition: var(--body-sm-family);
+    -unity-font-style: normal;
+    color: var(--olr-soft);
+}
+
+.bookmarks-button:hover .bookmark-label.bookmark-label.bookmark-label {
+    color: var(--olr-text);
+}
+
+/* Bookmark labels lifted to the tabs' text line (measured 13 Dec, see git history). */
+#BookmarksList {
+    translate: 0 -3.8px;   /* tiles level with the tab tiles (measured 22:36; navgeo log 22:52 confirms) */
+}
+
+/* FM's "(+N)" count of bookmarks that didn't fit: they all fit now */
+#BookmarksText {
+    display: none;
+}
+
+/* ---- Navigation tiles (Nathan 13 Dec 21:57: the top navigation in the style of the plugin's All tiles / Previous / Next
+   buttons, the more important items keeping their emphasis). Main sections: raised slate tiles with the strong outline,
+   the open section lit in Outlier's action blue. Sub-sections and their drop-downs: quieter tiles with the soft outline;
+   FM's underline still marks the open one. Tags from patch nav_tiles. */
+.olr-nav-main.olr-nav-main {
+    background-color: #25303E;        /* a step above the header bar (--olr-raised) */
+    border-width: 1px;
+    border-color: var(--olr-border-strong);
+    border-radius: 6px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 12px;
+    padding-right: 10px;
+    margin-left: 3px;
+    margin-right: 3px;
+}
+
+.navigation-tab-portal-default-active-false:hover .olr-nav-main.olr-nav-main {
+    background-color: var(--olr-hover);
+    border-color: var(--olr-accent);
+}
+
+.navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {
+    background-color: var(--olr-action);
+    border-color: var(--olr-accent);
+}
+
+.olr-nav-sub.olr-nav-sub {
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    padding-left: 10px;
+    padding-right: 10px;
+    margin-left: 2px;
+    margin-right: 2px;
+}
+
+.olr-nav-sub.olr-nav-sub:hover {
+    background-color: var(--olr-raised);
+    border-color: var(--olr-border-strong);
+}

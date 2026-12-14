@@ -1,0 +1,129 @@
+/* Outlier colour sweep (13 Dec 2026). FM's stylesheets were scanned for teal, green, purple and pink colours on interface
+   surfaces (backgrounds, borders, image tints) that are not data. Colours that carry meaning (ratings, form, charts, staff
+   role chips, competition colours, positive/negative states) and the pitches themselves keep FM's colours.
+   Variables first, then the rules FM wrote with a fixed colour. */
+:root {
+    --colours-brand-accent: var(--olr-accent);                         /* teal accent: selected options, drop previews */
+    --colours-brand-accent-alpha-20: rgba(157, 185, 218, 0.20);
+    --colours-tactics-teaminstruction-background: var(--olr-raised);
+    --colours-tactics-tweak-pending: var(--olr-accent);
+    --colours-tactics-tweak-pending-background: rgba(157, 185, 218, 0.16);
+    --visualiser-phase-tile-background: var(--olr-raised-2);
+    --layout-ui-cell-transfer-offer-player-header-background: var(--olr-raised-2);
+    --contract-negotiation-neutral-background: var(--olr-raised-2);
+}
+
+/* Tactics */
+.tactics-subs-block.tactics-subs-block.tactics-subs-block {
+    background-color: var(--olr-raised);
+    border-color: var(--olr-border);
+}
+
+.tactics-collapsable-pitch-header.tactics-collapsable-pitch-header.tactics-collapsable-pitch-header {
+    background-color: var(--olr-raised-2);
+    border-color: var(--olr-raised-2);
+}
+
+.frame-tactics-nav-menu.frame-tactics-nav-menu.frame-tactics-nav-menu,
+.tactics-collapsable-pitch-border.tactics-collapsable-pitch-border.tactics-collapsable-pitch-border,
+.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop {
+    border-color: var(--olr-border);
+}
+
+.tactics-pitch-block.tactics-pitch-block.tactics-pitch-block {
+    border-left-color: var(--olr-border);
+    border-right-color: var(--olr-border);
+    border-top-color: var(--olr-border);
+    border-bottom-color: var(--olr-border);
+}
+
+.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop {
+    background-color: var(--olr-raised);
+}
+
+.tactics-visualiser-pitch-preview.tactics-visualiser-pitch-preview.tactics-visualiser-pitch-preview {
+    border-color: var(--olr-border);
+}
+
+.tactics-option-selected.tactics-option-selected.tactics-option-selected {
+    background-color: rgba(157, 185, 218, 0.16);
+    border-color: var(--olr-accent);
+}
+
+.tactics-radio-buttons .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active,
+.tactics-radio-buttons .list-item-radio-button-style.unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active:hover {
+    border-color: var(--olr-accent);
+}
+
+.tactics-visualiser-player-position-type-selected.tactics-visualiser-player-position-type-selected.tactics-visualiser-player-position-type-selected {
+    background-color: var(--olr-action-strong);
+}
+
+.tactics-subs-block-stepper .stepper-step--selected.stepper-step--selected.stepper-step--selected {
+    background-color: var(--olr-action-strong);
+}
+
+.tactical-tweak-row__instruct-pill.tactical-tweak-row__instruct-pill.tactical-tweak-row__instruct-pill,
+.tactical-tweak-row__instructing-pill.tactical-tweak-row__instructing-pill.tactical-tweak-row__instructing-pill,
+.tactical-tweaks-tab__badge.tactical-tweaks-tab__badge.tactical-tweaks-tab__badge {
+    background-color: var(--olr-action);
+}
+
+.tactical-tweak-row--active .tactical-tweak-row__indicator.tactical-tweak-row__indicator.tactical-tweak-row__indicator {
+    background-color: var(--olr-accent);
+}
+
+.tactical-tweak-row--active .tactical-tweak-row__icon-badge.tactical-tweak-row__icon-badge.tactical-tweak-row__icon-badge {
+    border-color: var(--olr-accent);
+}
+
+.tactical-tweaks-tab--active-true.tactical-tweaks-tab--active-true.tactical-tweaks-tab--active-true {
+    border-bottom-color: var(--olr-accent);
+}
+
+.team-instruction-cell--tweaked.team-instruction-cell--tweaked.team-instruction-cell--tweaked {
+    background-color: rgba(157, 185, 218, 0.16);
+}
+
+/* buttons, tags and controls */
+.continue-button.continue-button.continue-button {
+    border-color: var(--olr-border-strong);
+}
+
+.filter-tags-property.filter-tags-property.filter-tags-property:active,
+.ios-interactions-property-1-compact-speakto.ios-interactions-property-1-compact-speakto.ios-interactions-property-1-compact-speakto,
+.shuffle-draft-continue-button-waiting.shuffle-draft-continue-button-waiting.shuffle-draft-continue-button-waiting {
+    background-color: var(--olr-action);
+}
+
+.manager-creation-screen-slider .sislider--dragger.sislider--dragger.sislider--dragger,
+.press-conference-can-respond-stepper-style.press-conference-can-respond-stepper-style.press-conference-can-respond-stepper-style {
+    background-color: var(--olr-accent);
+}
+
+.player-database-suggested-player-active.player-database-suggested-player-active.player-database-suggested-player-active {
+    background-color: var(--olr-raised-2);
+}
+
+.recruitment_database_carousel_widget__header.recruitment_database_carousel_widget__header.recruitment_database_carousel_widget__header {
+    background-color: var(--olr-raised-2);
+}
+
+.border-bottom-color-violet.border-bottom-color-violet.border-bottom-color-violet {
+    border-bottom-color: var(--olr-accent);
+}
+
+.background-color-sky-blue.background-color-sky-blue.background-color-sky-blue {
+    background-color: var(--olr-action-strong);
+}
+
+/* the "Hover card" role table that picks the best role for the attribute highlights: never seen, takes no space */
+.olr-tip-best-role {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 320px;
+    height: 80px;
+    overflow: hidden;
+    opacity: 0;
+}
