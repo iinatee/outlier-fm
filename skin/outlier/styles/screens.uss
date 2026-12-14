@@ -461,3 +461,8 @@
   border-top-right-radius: 8px;
   border-bottom-right-radius: 8px;
 }
+/* A1214-S23: player combo cell fits its table cell (was shrink 0: names ran into the next column) */
+.data_display-cell-combo_cell-default-type-player-icon-size-large-orientation-horizontal-combo-2-cell.data_display-cell-combo_cell-default-type-player-icon-size-large-orientation-horizontal-combo-2-cell.data_display-cell-combo_cell-default-type-player-icon-size-large-orientation-horizontal-combo-2-cell { flex-shrink: 1; min-width: 0; max-width: 100%; }
+.data_display-cell-combo_cell-default-type-player-icon-size-large-orientation-horizontal-combo-2-cell #frame { align-items: stretch; min-width: 0; }
+/* A1214-S23: Squad Planner tactic picker 150 -> 210 ("Roda 5-2-2-1 Europe" ~140 + chevron) */
+.recruitment-squad-planner-tactic-dropdown.recruitment-squad-planner-tactic-dropdown.recruitment-squad-planner-tactic-dropdown { max-width: 210px; }

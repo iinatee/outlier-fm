@@ -182,6 +182,11 @@ def competitions_theme(ctx):
         if len(top) == 1: n += _tag(t, top[0], 'olr-cmp-hdr')
         c = _one(t, 'Content', name)
         if c: n += _tag(t, c, 'olr-cmp-head')
+        # A1214-S26: Objective / Status lines sit on the competition colour (KNVB's light grey made grey text unreadable):
+        # each line gets a dark band (rework.uss .olr-cmp-line)
+        for rid, r in t.refs.items():
+            if (r.get('data') or {}).get('m_TemplateAlias') in ('CompetitionBoardExpectationsLine', 'CompetitionProgressLine'):
+                n += _tag(t, rid, 'olr-cmp-line')
         t.save()
     t = ctx.tree('CompetitionsOverviewCompetitionBlock_4x10')
     if t:

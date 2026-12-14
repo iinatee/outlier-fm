@@ -24,6 +24,7 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B24 | 06:35 | 9a400f3 merge | 0.7.43 | gameworld `4272beb8…`, global `330d4647…`, matchday `a1cfbb29…`, rework `3be36ad0…`, state `64f4512a…`, identical; S12 FAIL 3, S17 form/meta/texts PASS |
 | B25 | 06:53 | 59da0e6 merge | 0.7.43 | gameworld `21faec0a…`, rework `d58f9d1c…`, state `64f498fd…`, identical; S12 PASS (closed), Breaking News table PASS |
 | B26 | 07:16 | a9bf19c (Look d49bf5d + Screens 665fa39) | 0.7.43 | fm-tokens `7d47d484…`, sweep `6c529e68…`, gameworld `79dd6429…`, rework `3748f457…`, state `7cfcff89…`, identical; L14 PASS, S24 footnote PASS. Workflow paused after this batch. |
+| B28 | 14:11 | 11de115 (Screens) | 0.7.44 | gameworld `7d8cb4b9…`, rework `8bac9129…`, screens `b9243ca8…`, state `2e40f01b…`, identical; S26 PASS, S23 part 1 PASS (rest dumped) |
 | B27 | 08:39 (toured 14:0x) | f1c3262 + f3a2181 + 00df994 merged | 0.7.44 (`c260d576…`) | gameworld `f66c954a…`, global `112fd399…`, rework `9fbcc18c…`, state `64425c69…`, plugin, identical; S25 L15 PASS, L16 timing taken, S23 dumps |
 | B7 | 14 Dec 02:09 | `6a1b26e` (Look abdd5b9, Screens 545a729, Data 446ed85) | 0.7.36 (`3f4b00c5…`) | 5 files identical | L09 PASS; S03 FAIL (2, Reviewer); D07 FAIL; D02 parked |
 | B6 | 14 Dec 01:58 | `366c29f` (Look b7aa510, Screens ca724f7, Data 7fad3ed) | 0.7.35 (`6c8cfa66…`) | 5 files identical | S04 S05 L08 PASS; D02 FAIL (4); L09 superseded |
