@@ -1008,6 +1008,32 @@ def tactics_tile_buttons(ctx):
     return f'{n} rows' if n else None
 
 
+@patch(GAMEWORLD, 'Competitions cards: cup tie names whole (sides sized by their names, not fixed halves)')
+def cup_tie_names(ctx):
+    """Portal > Competitions cup cards (CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock). A1214-S08, dump
+    B11-s08-tie-p: #LeftSide/#RightSide are INLINE width 50% around the score, so each name gets ~123 px of a 325 px
+    row: "Roda JC Kerkrade" (needs ~163) was cut beside a short "Lens"/"AZ". The inline widths go: both sides keep
+    flex-grow and size from their names, so a long and a short name share the row."""
+    t = ctx.tree('CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock')
+    if not t: print('SKIP: cup tie row not found'); return None
+    sides = [_one(t, k, 'cup tie row') for k in ('LeftSide', 'RightSide')]
+    if not all(sides): return None
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    if sh is None: print('SKIP: cup tie inline sheet not found'); return None
+    st = sh.read_typetree(); done = set()
+    for rid in sides:
+        ri = t.refs[rid]['data'].get('m_RuleIndex', -1)
+        if ri < 0 or ri in done: continue
+        props = st['m_Rules'][ri]['m_Properties']
+        keep = [p for p in props if p.get('m_Id') != 131105]   # width
+        if len(keep) != len(props) - 1: print('SKIP: cup tie side inline width not found'); return None
+        st['m_Rules'][ri]['m_Properties'] = keep; done.add(ri)
+    sh.save_typetree(st)
+    n = sum(_tag(t, r, 'olr-tie-side') for r in sides); t.save()
+    return f'{len(done)} inline widths removed, {n} tags'
+
+
 @patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')
 def club_profile_boxes(ctx):
     """Club > Club Profile (ClubProfileBlock). B1 audit (A1214-S05): the kits row showed two 180 px kits then ~1,000 px

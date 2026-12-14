@@ -139,6 +139,8 @@ screens didn't.
 - A1214-S07 (names): Tactics selection views' name min 140 -> 170 (width 180); positions 110, risk 92, match load 64, PI 32
   give the width back (all widths 1,655, mins 1,624, table ~1,690).
 - A1214-S07 attempt 2 (B10/06: risk 92 cut "Increased"; name had ~29 spare): risk back to 100/96, name 175/165, Av Rat 60.
+- A1214-S08 (ties, dump B11-s08-tie-p): cup tie rows on Competitions cards lose FM's inline width 50% on #LeftSide/#RightSide,
+  so each side sizes from its name ("Roda JC Kerkrade" ~163 beside "AZ"). Score no longer at the exact row centre.
 
 ## Plugin (`plugin/`, Data)
 
