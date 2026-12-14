@@ -180,6 +180,15 @@ internal static class Dump
         catch { return false; }
     }
 
+    // A dump the plugin asks for itself (a diagnostic when something it built comes out empty). Once per id.
+    internal static void Now(string id, VisualElement e)
+    {
+        if (e == null || Done.Contains(id)) return;
+        Done.Add(id);
+        try { Write(new Req { Id = id, Sel = "(plugin) #" + (e.name ?? "") }, new List<VisualElement> { e }); }
+        catch (Exception ex) { Note($"dump: {id}: {ex.Message}"); }
+    }
+
     private static void Write(Req r, List<VisualElement> hits)
     {
         var sb = new StringBuilder();

@@ -886,7 +886,8 @@ internal static class KeyFindings
     internal static void Badge(VisualElement parent, string text, Color bg, Color fg, float w, float h, float size)
     {
         var b = new VisualElement();
-        b.style.width = w; b.style.height = h; b.style.flexShrink = 0;
+        if (w > 0) b.style.width = w; else { b.style.paddingLeft = 8; b.style.paddingRight = 8; }   // 0.7.30: w 0 = fit the text (was a 0-wide box, text spilling left: A1214-D04)
+        b.style.height = h; b.style.flexShrink = 0;
         b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
         b.style.backgroundColor = bg;
         Radius(b, 3);
