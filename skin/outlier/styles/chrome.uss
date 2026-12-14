@@ -478,10 +478,10 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 5px;
-    padding-left: 10px;
-    padding-right: 10px;
-    margin-left: 2px;
-    margin-right: 2px;
+    padding-left: 8px;     /* 8/1 (was 10/2): Recruitment's 8 tabs pushed the bookmarks past the edge (A1214-L10, 36 USS short) */
+    padding-right: 8px;
+    margin-left: 1px;
+    margin-right: 1px;
 }
 
 .olr-nav-sub.olr-nav-sub:hover {
