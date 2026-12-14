@@ -58,6 +58,7 @@ internal static class Hover
         public float Since;
         public string Name = "";
         public bool Built, Measured;
+        public int AlignTries; public bool Aligned;
         public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
 
@@ -78,6 +79,7 @@ internal static class Hover
             if (_card == null) return;
             if (_card.Host.panel == null) { Close(); return; }
             BoxTiles(_card.Grid);   // every frame while shown: FM fills the tiles in over several frames (cheap: done tiles are skipped)
+            AlignStrip(_card);
             if (!_card.Built && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && League.Ready)
             {
                 _card.Built = true;
@@ -285,6 +287,8 @@ internal static class Hover
     };
     private static IntPtr _boxedGrid;
     private static readonly Dictionary<int, VisualElement> Found = new();
+    // The element that draws each tile's visible outline (the skin's box), when found; the strip aligns to these.
+    private static readonly Dictionary<int, VisualElement> Boxes = new();
     private static bool _dumped;
     private static float _boxTries;
 
@@ -292,7 +296,7 @@ internal static class Hover
     {
         if (grid == null) return;
         float now0 = Time.unscaledTime;
-        if (_boxedGrid != grid.Pointer) { _boxedGrid = grid.Pointer; Found.Clear(); Skin.Clear(); _boxTries = 0; _seenAt = now0; }
+        if (_boxedGrid != grid.Pointer) { _boxedGrid = grid.Pointer; Found.Clear(); Boxes.Clear(); Skin.Clear(); _boxTries = 0; _seenAt = now0; }
         // Done.
         if (Found.Count == Layout.Length)
         {
@@ -336,15 +340,16 @@ internal static class Hover
                 if (uss != null)
                 {
                     Found[t] = e;
+                    Boxes[t] = uss;
                     Skin.Add(e.Pointer);
-                    if (_boxNotes++ < 40) Note($"hover: {L.Name} boxed by the skin: #{uss.name} [{Classes(uss)}] border {uss.resolvedStyle.borderTopWidth:0.#} px, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                    if (_boxNotes++ < 12) Note($"hover: {L.Name} boxed by the skin: #{uss.name} [{Classes(uss)}] border {uss.resolvedStyle.borderTopWidth:0.#} px, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
                     if (t == 2) _colsFor = e;
                     break;
                 }
                 if (now0 - _seenAt < 0.6f) break;   // give the skin's styles time to resolve first
                 // 0.7.23: the skin (cards.uss) owns the boxes (coordinator 00:01); Outlier only reports.
                 Found[t] = e;
-                if (_boxNotes++ < 40) Note($"hover: {L.Name} box not detected (may sit deeper than the check looks): #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                if (_boxNotes++ < 12) Note($"hover: {L.Name} box not detected (may sit deeper than the check looks): #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
                 if (t == 2) _colsFor = e;
                 break;
             }
@@ -352,13 +357,12 @@ internal static class Hover
 
         _boxTries++;
         if (Found.Count == Layout.Length && _boxNotes < 44) { _boxNotes++; Note($"hover: all {Layout.Length} tiles checked, {Skin.Count} boxed by the skin (card {rb.width:0}x{rb.height:0}, cell {cw:0}x{chh:0})"); }
-        if (!_dumped && (Found.Count == Layout.Length || _boxTries == 40))
+        if (!_dumped && (Found.Count == Layout.Length || _boxTries == 40))  // 0.7.29: summary only; full dumps via Dump.cs
         {
             _dumped = true;
             if (Found.Count < Layout.Length)
                 Note($"hover: only {Found.Count} of {Layout.Length} tiles matched after 40 frames; missing: {string.Join(", ", Enumerable.Range(0, Layout.Length).Where(i => !Found.ContainsKey(i)).Select(i => Layout[i].Name))}");
-            Note($"hover: layout dump, card {rb} (rect in grid units x,y,w,h)");
-            int lines = 0;
+            int lines = 261;
             foreach (var (e, d) in all)
             {
                 var wb = e.worldBound;
@@ -466,6 +470,55 @@ internal static class Hover
             for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
         }
         if (_noCols++ == 30) Note("hover: no attribute columns found in the big tile after 30 frames");
+    }
+
+    // Look's ask A1214-L03 (Nathan's 00:39 shot): the strip ran ~12 px past the tiles on each side and sat
+    // a few px lower than the gap between tiles. Its outline now lines up with the outer edges of the
+    // tiles FM drew (Found: the boxed tile elements) and its top gap equals the tiles' own row gutter.
+    // Measured while the card is still hidden (veil), re-checked for a few frames, then left alone.
+    private static void AlignStrip(Card c)
+    {
+        if (c.Aligned || c.Section == null || c.Section.panel == null || Found.Count < 4) return;
+        if (c.AlignTries++ > 40) { c.Aligned = true; if (_notes < 30) Note("hover: strip alignment gave up (tiles not measurable)"); return; }
+        var host = c.Section.hierarchy.parent;
+        if (host == null) return;
+        float minX = float.MaxValue, maxX = float.MinValue, bottom = float.MinValue, gutter = float.MaxValue;
+        var rects = new List<Rect>();
+        foreach (var kv in Found)
+        {
+            var e = Boxes.TryGetValue(kv.Key, out var bx) && bx != null ? bx : kv.Value;
+            if (e == null || e.panel == null) continue;
+            var r = e.worldBound;
+            if (float.IsNaN(r.width) || r.width < 4 || r.height < 4) continue;
+            rects.Add(r);
+            minX = Mathf.Min(minX, r.xMin); maxX = Mathf.Max(maxX, r.xMax); bottom = Mathf.Max(bottom, r.yMax);
+        }
+        if (rects.Count < 4) return;
+        foreach (var a in rects)
+            foreach (var b in rects)
+            {
+                float g = b.yMin - a.yMax;
+                bool overlapX = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin) > 4;
+                if (overlapX && g > 0.5f && g < gutter) gutter = g;
+            }
+        if (gutter == float.MaxValue || gutter > 40) gutter = 6f;
+        var hs = host.resolvedStyle;
+        var hb = host.worldBound;
+        float innerL = hb.xMin + hs.borderLeftWidth + hs.paddingLeft, innerR = hb.xMax - hs.borderRightWidth - hs.paddingRight;
+        float ml = Mathf.Round((minX - innerL) * 10f) / 10f, mr = Mathf.Round((innerR - maxX) * 10f) / 10f;
+        var ss = c.Section.resolvedStyle;
+        float mt = Mathf.Round((ss.marginTop + (bottom + gutter) - c.Section.worldBound.yMin) * 10f) / 10f;
+        if (ml < -2 || mr < -2 || ml > 60 || mr > 60 || mt < 0 || mt > 40) { if (c.AlignTries == 41 && _notes < 30) Note($"hover: strip alignment out of range (l {ml}, r {mr}, top {mt})"); return; }
+        bool same = Mathf.Abs(ss.marginLeft - ml) < 0.6f && Mathf.Abs(ss.marginRight - mr) < 0.6f && Mathf.Abs(ss.marginTop - mt) < 0.6f;
+        if (same)
+        {
+            c.Aligned = true;
+            if (_notes < 30) Note($"hover: strip aligned to the tiles: margins l {ml:0.#} r {mr:0.#}, top gap {gutter:0.#} (tile gutter)");
+            return;
+        }
+        c.Section.style.marginLeft = Mathf.Max(0, ml);
+        c.Section.style.marginRight = Mathf.Max(0, mr);
+        c.Section.style.marginTop = mt;
     }
 
     private static VisualElement Section(VisualElement host)
