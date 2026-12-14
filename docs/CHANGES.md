@@ -135,6 +135,9 @@ screens didn't.
   238 -> 216 (same 616); finance breakdown item 134 -> 174 (pie slot 340 -> 324, box sides 4, total 82; "Agent and
   Intermediary Fees" still needs ~205, no room); Squad tactics tile buttons (TacticsTile_4x4/8x4 `.olr-tac-btns`)
   sides 7.9 -> 4 and Pens gaps 7.9 -> 3, 33 px back on a row 25 px short.
+- A1214-S06: profile Career Stats year column 80 px (PlayerHistorySummary outfield/goalkeeper views; FM default cut "30-33").
+- A1214-S07 (names): Tactics selection views' name min 140 -> 170 (width 180); positions 110, risk 92, match load 64, PI 32
+  give the width back (all widths 1,655, mins 1,624, table ~1,690).
 
 ## Plugin (`plugin/`, Data)
 
