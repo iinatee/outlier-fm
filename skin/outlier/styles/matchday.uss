@@ -223,3 +223,5 @@
 /* A1214-S17: momentum chart 160 (was inline 223); match analysis text 12px */
 .olr-mm-graph.olr-mm-graph { height: 160px; }
 #text_summaryextended.sitext.sitext { font-size: 12px; }
+/* A5 F6: prediction bars give 40 px to the club names (one line) */
+.olr-mp-left .progress-bar-track.progress-bar-track { max-width: 60px; }

@@ -114,7 +114,7 @@ def set_pieces_global(ctx):
 
 
 # ---------------------------------------------------------------- Around The World
-ATW_FIXTURE_WIDTH = 228.0   # FM: 164px, which cut "Fortuna Sitta...", "Go Ahead Ea..." (seen 13 Dec)
+ATW_FIXTURE_WIDTH = 215.0   # FM: 164px cut "Go Ahead Ea..."; 228 cut the last card at the edge (A5 F4): 10 x 215 = 2150 of the 2154 strip
 
 
 @patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
@@ -221,7 +221,8 @@ def fixture_schedule_layout(ctx):
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
     # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
-    plan = {'CalendarFixtures': (0, 0, 11, 9, 11), 'FixtureTeamBody': (11, 0, 8, 9, 8),
+    # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
+    plan = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
             'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
@@ -232,7 +233,7 @@ def fixture_schedule_layout(ctx):
         if not big: print('SKIP: no 8x4 template for', desc); return None
         g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
     o.save_typetree(tt)
-    return 'list 11, card 8, match report 8x5 + previous meetings 8x4'
+    return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
@@ -1234,3 +1235,31 @@ def relationship_opinion(ctx):
         r = _one(t, 'game-concepts-time-passing_small', nm) if t else None
         if r: n += _tag(t, r, 'olr-rel-icon'); t.save()
     return f'{n} tags' if n else None
+
+
+MEDICAL_TILES = {'RiskAssessment': ('SquadInjuryRiskAssessmentTileDescription', 18, 0, 8, 4),
+                 'RecentlyReturned': ('SquadRecentlyReturnedTileDescription', 18, 4, 8, 4),
+                 'InjuryPlayerSummary': ('SquadInjuryPlayerSummaryTileDescription', 18, 8, 4, 2),
+                 'SeasonSummary': ('SquadInjurySeasonSummaryTileDescription', 22, 8, 4, 2)}
+
+
+@patch(TILE_LAYOUTS, 'Medical Centre: injuries table beside a column of medical tiles')
+def medical_centre_layout(ctx):
+    """Medical Centre > Current Injuries. A1214-S29 (A5 shot 13, dump A5-s29-med): the injuries block was 16x8 growing to
+    the full width with four 4x2 tiles in a strip under it; a squad's 5 injuries filled ~45% and the risk / recently
+    returned tiles showed 2-3 rows each. Now the block is 18 wide and the full height (10), with a right column of 8:
+    risk assessment 8x4, recently returned 8x4, then injury summary and season summary 4x2. 18 + 8 = 26 columns."""
+    o = ctx.objs.get('MedicalCentreCurrentInjuriesReportGridComposition-Large')
+    if not o: print('SKIP: no MedicalCentreCurrentInjuriesReportGridComposition-Large'); return None
+    tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
+    if set(g) != {'MedicalCentreCurrentInjuriesBlock'} | set(MEDICAL_TILES):
+        print('SKIP: Medical Centre layout is not the one this was written for'); return None
+    b = g['MedicalCentreCurrentInjuriesBlock']
+    b['m_location'] = {'x': 0, 'y': 0, 'width': 18, 'height': 10}
+    b['m_minSize'] = {'x': 18, 'y': 10}; b['m_maxSize'] = {'x': 18, 'y': 10}
+    for k, (desc, x, y, w, h) in MEDICAL_TILES.items():
+        c = _component(ctx, desc, x, y, w, h)
+        if c is None: return None
+        c['m_elementID'] = k; g[k].update(c)
+    o.save_typetree(tt)
+    return 'injuries 18x10 + risk 8x4, returned 8x4, summaries 4x2'
