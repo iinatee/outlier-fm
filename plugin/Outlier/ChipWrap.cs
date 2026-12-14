@@ -14,6 +14,19 @@ internal static class ChipWrap
     private static int _notes;
     private static bool _dumped;
 
+    // "much better than average" -> Much better than average / Well above average / Above avg ...
+    private static string[] Ladder(string rest)
+    {
+        string r = rest.ToLowerInvariant();
+        string first = char.ToUpperInvariant(rest[0]) + rest.Substring(1);
+        if (r.Contains("much better")) return new[] { first, "Well above average", "Well above avg" };
+        if (r.Contains("much worse")) return new[] { first, "Well below average", "Well below avg" };
+        if (r.Contains("better") || r.Contains("above")) return new[] { first, "Above average", "Above avg" };
+        if (r.Contains("worse") || r.Contains("below")) return new[] { first, "Below average", "Below avg" };
+        if (r.Contains("average")) return new[] { first, "Average" };
+        return new[] { first };
+    }
+
     public static bool Wants(VisualElement e) => e.name == "Label" && e.parent != null && e.parent.ClassListContains("data_display-string-thematic-accent");
 
     public static void Notice(VisualElement label)
@@ -26,9 +39,16 @@ internal static class ChipWrap
         if (float.IsNaN(room) || room < 20) return;   // not laid out yet: next census pass
         var need = te.MeasureTextSize(txt, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined);
         if (need.x <= room + 0.5f) return;            // fits: FM's full text stays
+        // 0.7.42 (attempt 5, B13: "Much better than average" measured 156 px in 146): a ladder, longest first,
+        // the first that MEASURES within the room is used; the last rung always goes in.
         string rest = txt.Substring(11).Trim();
         if (rest.Length == 0) return;
-        string shortTxt = char.ToUpperInvariant(rest[0]) + rest.Substring(1);
+        string shortTxt = null;
+        foreach (var c in Ladder(rest))
+        {
+            shortTxt = c;
+            if (te.MeasureTextSize(c, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x <= room - 1f) break;
+        }
         te.style.whiteSpace = WhiteSpace.NoWrap;      // one line; FM's ellipsis stays as the safety net
         te.text = shortTxt;
         if (_notes < 6 || !_dumped)
