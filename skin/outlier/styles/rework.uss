@@ -778,7 +778,3 @@
 .stages-card .olr-st-grow.olr-st-grow { flex-grow: 1; }
 .stages-card #has-no-groups .virtualised-list__view.virtualised-list__view { min-height: 100%; }
 .stages-card #has-no-groups .streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 44px; }
-
-/* A5 E9 option B: Managerial Support / Team Cohesion as rows, header 440 left, bullets right (rework.dynamics_*) */
-.olr-dyn-short .siblock.siblock { flex-direction: row; }
-.olr-dyn-short #Main.margin-bottom-global-gap-large { width: 440px; flex-basis: 440px; flex-grow: 0; flex-shrink: 0; margin-bottom: 0; margin-right: 24px; }

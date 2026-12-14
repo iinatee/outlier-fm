@@ -1391,42 +1391,8 @@ def stages_layout(ctx):
     return 'table 10, fixtures + results 8x5 (6x6), player + team stats 4x6, preview + news 4x4 = 26 columns'
 
 
-# Squad > Dynamics, top band (A5 E9, Reviewer option B, coordinator 18:40: for v1.0). The card grid is 27 x 10 live
-# cells (pitch 82.03); FM grows tiles from m_minSize, sharing spare columns among tiles that may grow. Club Atmosphere
-# keeps 10 columns (804 px: its 742 px bullet fits) and is capped there; Managerial Support over Team Cohesion take the
-# other 17 (1,379 px) as 3 + 2 rows, laid out as rows by rework.uss .olr-dyn-short (header left, bullets right).
-DYNAMICS_PLAN = {'ManagerialSupport': (0, 0, 10, 2, 100), 'Cohesion': (0, 2, 10, 2, 100), 'DressingRoom': (10, 0, 10, 4, 10)}
-
-
-@patch(TILE_LAYOUTS, 'Dynamics: Managerial Support over Team Cohesion, Club Atmosphere beside them')
-def dynamics_cards_layout(ctx):
-    """SquadAtmosphereCardComposition-Large. A5 E9 (Reviewer reviews/A5-E9-dynamics.md): the three cards shared one
-    5-row band, so the two 3-bullet cards showed ~108 px blank under their bullets (Club Atmosphere's 6 set the height).
-    Stacked and turned into rows (header beside the bullets), each short card is as tall as its content."""
-    o = ctx.objs.get('SquadAtmosphereCardComposition-Large')
-    if not o: print('SKIP: no SquadAtmosphereCardComposition-Large'); return None
-    tt = o.read_typetree(); gcs = {g['m_elementID']: g for g in tt['m_gridComponents']}
-    if not set(DYNAMICS_PLAN) <= set(gcs) or gcs['ManagerialSupport']['m_location'] != {'x': 0, 'y': 0, 'width': 4, 'height': 4}:
-        print('SKIP: Dynamics layout is not the one this was written for'); return None
-    for k, (x, y, w, h, mx) in DYNAMICS_PLAN.items():
-        gcs[k]['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        gcs[k]['m_minSize'] = {'x': w, 'y': h}; gcs[k]['m_maxSize'] = {'x': mx, 'y': 100}
-    o.save_typetree(tt)
-    return 'support 10x2 over cohesion 10x2 (grow), atmosphere 10x4 (fixed width)'
-
-
-@patch(GAMEWORLD, 'Dynamics: Managerial Support and Team Cohesion cards tagged for the row layout')
-def dynamics_short_cards(ctx):
-    """tag the root of ManagerialSupportBlock and TeamCohesionBlock (not the Dressing Room block) olr-dyn-short"""
-    done = []
-    for name in ('ManagerialSupportBlock', 'TeamCohesionBlock'):
-        t = ctx.tree(name)
-        roots = [r for r, ref in (t.refs.items() if t else []) if (ref.get('data') or {}).get('m_FullTypeName', '').endswith('ComponentElement')
-                 and 'base-template-grow' in ((ref.get('data') or {}).get('m_Classes') or [])]
-        if len(roots) != 1: print('SKIP:', name, 'root not found', len(roots)); continue
-        _tag(t, roots[0], 'olr-dyn-short'); t.save(); done.append(name)
-    return ', '.join(done) or None
-
+# (A5 E9 option B, B47: Dynamics stacked row cards CRASHED FM on opening Squad > Dynamics (18:53); removed. FM's
+#  4/8/8 stays. Re-try only with a Reviewer: suspect two growable tiles in one column, or DR max.x 10.)
 
 STAGES_GROW = ('nation', 'no-nation', 'combined', 'other', 'last-x-games', 'StagesBlock_LeagueTableGenericTemplate')
 
