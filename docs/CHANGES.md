@@ -250,3 +250,4 @@ screens didn't.
 | Processing card: 8-tile layout kept (Nathan 08:37 likes it); the 5-tile cut (e2e6f00) was undone. Speed handled by timing each tile first (Data) | `menus.py` | A1214-L16 |
 | Club > Staff > Overview: Staff Transfer Activity 2x2 tile title whole and clear of its chevron (that tile's title 12px; 131 px at 14px was cut, then touched the chevron) | `styles/chrome.uss` | A1214-L18 |
 | Header back/forward buttons drawn at 80% (scale, centred) so they end clear of the club-colour stripe under the header (a height rule did not take: FM's aspect fitter sizes them) | `styles/chrome.uss` | A1214-L19 |
+| Loading into a match ("The teams are warming up"): Outlier backdrop behind FM's box instead of the neon picture, box as the outlined Outlier card with the wordmark | `menus.py` (match_loading), `styles/menus.uss` | A1214-L20 |
