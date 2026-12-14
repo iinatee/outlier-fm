@@ -81,6 +81,7 @@ internal static class Census
         else if (ProfileFill.Wants(e)) ProfileFill.Notice(e);
         else if (Finance.Wants(e)) Finance.Notice(e);
         else if (Staff.Wants(e)) Staff.Notice(e);
+        else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         string type;
         try { type = e.GetIl2CppType().Name; } catch { type = "?"; }

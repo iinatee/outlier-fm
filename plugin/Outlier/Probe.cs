@@ -31,6 +31,7 @@ internal static class Probe
         Run("slots", () => Slots.Tick(t));
         Run("formations", () => Formations.Tick(t));
         Run("loans", () => Loans.Tick(t));
+        Run("fixturestats", () => FixtureStats.Tick(t));
         Run("census", () => Census.Tick(t));
         Run("clubsite", () => ClubSite.Tick(t));
         Run("compare", () => Compare.Tick(t));
