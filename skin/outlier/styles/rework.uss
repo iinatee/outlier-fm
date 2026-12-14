@@ -716,7 +716,7 @@
 
 /* Cup ties (S08): names on one line, halves kept; no wrap (fixed-height rows) */
 .olr-tie-side #primary-text {
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .olr-tie-home #primary-text {

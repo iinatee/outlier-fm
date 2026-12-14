@@ -156,6 +156,7 @@ screens didn't.
 - A1214-S08 ties attempt 4 (Reviewer, dumps B11/B14/B16): wrap dropped (fixed-height list rows; shrunk text never
   re-wraps). Halves kept; tie names 13 px, row padding sides 2, agg/result-type and icon gaps 2 (RightSide tagged
   olr-tie-away), so names fit whole on one line.
+- A1214-S08 ties attempt 4b (B17: 13 px left IJsselmeervogels/Roda JC Kerkrade ~6 px short): Reviewer's fallback, 12 px.
 
 ## Plugin (`plugin/`, Data)
 

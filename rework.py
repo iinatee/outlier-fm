@@ -1029,7 +1029,7 @@ def cup_tie_names(ctx):
     B12) but the score boxes stepped row to row (ragged). Attempts 2-3 wrapped long names, which cannot work: the list
     rows are fixed height (38.5 KNVB, 43.75 single) and UI Toolkit never re-wraps a shrunk text (B16 dump). Reviewer
     fix (attempt 4): halves stay; rework.uss wins ~14 px per side (row padding 7.9 -> 2, agg/result-type gap 7.9 -> 2,
-    icon gap 3.9 -> 2) and sets the names at 13 px (116.8 -> 108.5), so every name seen fits on one line."""
+    icon gap 3.9 -> 2) and sets the names at 12 px (B17: 13 px was ~6 px short), so every name seen fits on one line."""
     t = ctx.tree('CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock')
     if not t: print('SKIP: cup tie row not found'); return None
     ids = {k: _one(t, k, 'cup tie row') for k in ('LeftSide', 'RightSide', 'Row')}
