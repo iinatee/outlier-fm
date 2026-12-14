@@ -15,14 +15,14 @@ namespace Outlier;
 // in a minor league. Until it is done, the home league is used as before. Logged as "world: ...".
 internal static class World
 {
-    private sealed class Div { public TypedValue V; public string Name = ""; public float Rep = float.NaN; public float W = 1f; public int Teams; }
+    private sealed class Div { public TypedValue V; public string Name = "", ScopeText = ""; public float Rep = float.NaN, ScopePct = float.NaN; public float W = 1f; public int Teams, Asked, WithMin, Answered; public bool Dropped; public readonly List<float> TeamReps = new(); }
 
     private static readonly List<Div> Divs = new();
     private static readonly List<(TypedValue P, Div D)> Todo = new();
     private static readonly List<(float[] Row, Div D)> Rows = new();
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly Stopwatch Sw = new(), Frame = new();
-    private enum Stage { Idle, Lists, Divisions, Teams, Players, Done, Failed }
+    private enum Stage { Idle, Lists, Teams, Players, Done, Failed }
     private static Stage _stage = Stage.Idle;
     private static float _next, _stageAt;
     private static int _cursor, _issued, _answered, _teamsPending, _notes;
@@ -54,18 +54,22 @@ internal static class World
 
     // ---- the read ------------------------------------------------------------------------------
 
-    // 0.7.27 in game: game.ActiveDomesticLeagues / ActiveLeagues / PlayableLeagues / ActiveDivisions /
-    // ActiveCompetitions never answered. FM's own screens reach leagues through continents and nations
-    // (continent.DivisionList, comp.Continent.DomesticDivisionsReferenceList, Nation.DivisionList), so:
-    // every continent's domestic divisions if a continent list answers, else our continent's, else our nation's.
+    // A1214-D02 Reviewer (14 Dec 01:5x), attempt 3. Two causes of 0.7.28/0.7.30's empty read:
+    // (1) a TypedValue handed INTO a BindOneShot callback is not a usable Request source (reads on it never
+    //     call back); every working read in the plugin uses Fm.AsTyped(list item) or an Fm.Context value. So
+    //     callback values are re-wrapped (Fm.Keep) before use, and the lists are ALSO asked by absolute path
+    //     (League's game...Division.TeamList route works).
+    // (2) game.Continents / PlayableNations / ... don't exist in a career's game context. Other continents
+    //     come from game.HallOfFameContinents (FM's Hall of Fame dropdown).
+    // Reputation: no RepPaths exist on a division; the mean Reputation of a league's top 6 teams (world
+    // scale), else ReputationScope.ReputationScopePercentage.
     private const string Club = "game.GameCurrentManagerClubTeam";
-    private static readonly string[] ContinentLists = { "game.Continents", "game.ContinentList", "game.AllContinents", "game.World.Continents" };
-    private static readonly string[] DivLists = { "DomesticDivisionsReferenceList", "DivisionList" };
-    private static readonly string[] OwnPaths =
+    private static readonly string[] AbsLists =
     {
-        Club + ".Division.Nation.Continent", Club + ".Nation.Continent", Club + ".Club.Nation.Continent",
+        Club + ".Division.Nation.Continent.DomesticDivisionsReferenceList",
+        Club + ".Division.Nation.Continent.DivisionList",
+        Club + ".Division.Nation.DivisionList",
     };
-    private static readonly string[] RepPaths = { "Reputation", "DivisionReputation", "CurrentReputation", "CompetitionReputation", "ReputationValue", "Division.Reputation" };
     private static readonly List<Div> Cands = new();
     private static float _lastAddAt;
     private static readonly HashSet<string> Sources = new();
@@ -83,24 +87,20 @@ internal static class World
                 return;
             case Stage.Lists:
                 _next = t + 0.5f;
-                // Lists and names arrive over a few frames: settle 4 s after the last division, at most 20 s.
-                if (t - _stageAt < 6f || Cands.Count > 0 && t - _lastAddAt < 4f && t - _stageAt < 20f) return;
+                // Lists and names arrive over a few frames: settle 4 s after the last division, at most 25 s.
+                if (t - _stageAt < 6f || Cands.Count > 0 && t - _lastAddAt < 4f && t - _stageAt < 25f) return;
                 if (Cands.Count == 0) { _stage = Stage.Failed; Note("no continent, nation or division list answered; staying on the home league"); return; }
                 Probe.Safe("world unique", Unique);
                 if (Divs.Count < 2) { _stage = Stage.Failed; Note($"only {Divs.Count} named league(s) found; staying on the home league"); return; }
-                _stage = Stage.Divisions; _stageAt = t;
-                return;
-            case Stage.Divisions:
-                _next = t + 0.5f;
-                if (Divs.Any(d => float.IsNaN(d.Rep)) && t - _stageAt < 8f) return;
-                Weigh();
                 Probe.Safe("world teams", AskTeams);
                 _stage = Stage.Teams; _stageAt = t;
                 return;
             case Stage.Teams:
                 _next = t + 0.5f;
                 if (_teamsPending > 0 && t - _stageAt < 30f) return;
-                Note($"{Todo.Count} players in {Divs.Count(d => d.Teams > 0)} leagues to read ({Sw.ElapsedMilliseconds} ms so far)");
+                Weigh();
+                Cap();
+                Note($"{Todo.Count} players in {Divs.Count(d => d.Teams > 0 && !d.Dropped)} leagues to read ({Sw.ElapsedMilliseconds} ms so far)");
                 if (Todo.Count < 1000) { _stage = Stage.Failed; Note("too few players found; staying on the home league"); Fm.Release(Handles); return; }
                 _stage = Stage.Players; _stageAt = t; _cursor = 0;
                 return;
@@ -117,60 +117,46 @@ internal static class World
 
     private static void AskLists()
     {
-        bool world = false;
-        foreach (var path in ContinentLists)
+        // B: absolute paths (the proven route).
+        foreach (var path in AbsLists)
         {
             var p = path;
-            Fm.Once(p, v =>
-            {
-                var l = Fm.AsList(v);
-                int n = Fm.N(l);
-                Note($"{p} -> {(l != null ? n + " continents" : "no list")}");
-                if (n < 2 || world) return;
-                world = true;
-                for (int i = 0; i < n; i++) { var c = Fm.AsTyped(l[i]); if (c != null) FromContinent(c, p + "[" + i + "]"); }
-            });
+            Fm.Once(p, v => AddDivs(v, p.Substring(Club.Length + 1)));
         }
-        foreach (var path in OwnPaths)
-        {
-            var p = path;
-            Fm.Once(p, v => { if (v != null && v.Get() != null) { Note($"{p} answered ({Fm.Cls(v.Get())})"); FromContinent(v, "own continent"); } });
-        }
-        // 0.7.30 (A1214-D02: 0.7.28's continent lists never gave divisions): every playable nation's leagues
-        // (game.PlayableNations, from the property catalogue), the world continent, then our nation.
-        Fm.Once("game.PlayableNations", v =>
+        // A: the same lists read from re-wrapped callback values.
+        Fm.Once(Club + ".Division.Nation.Continent", v => { var c = Fm.Rewrap(v); if (c != null) FromContinent(c, "own continent (wrapped)"); });
+        Fm.Once(Club + ".Division.Nation", v => { var n = Fm.Rewrap(v); if (n != null) FromNation(n, "own nation (wrapped)"); });
+        // C: the other continents.
+        Fm.Once("game.HallOfFameContinents", v =>
         {
             var l = Fm.AsList(v);
             int n = Fm.N(l);
-            Note($"game.PlayableNations -> {(l != null ? n + " nations" : "no list (" + Fm.Cls(v?.Get()) + ")")}");
-            for (int i = 0; i < n; i++) { var c = Fm.AsTyped(l[i]); if (c != null) FromNation(c, "nation[" + i + "]"); }
+            Note($"game.HallOfFameContinents -> {(l != null ? n + " items" : "no list (" + Fm.Cls(v?.Get()) + ")")}{(n > 0 ? ", first " + Fm.Cls(l[0]) : "")}");
+            for (int i = 0; i < n; i++)
+            {
+                var item = Fm.AsTyped(l[i]);
+                if (item == null) continue;
+                string tag = "continent[" + i + "]";
+                FromContinent(item, tag);
+                Handles.Add(Fm.Request(item, "PropertyValue", pv => { var x = Fm.Rewrap(pv); if (x != null) FromContinent(x, tag + ".PropertyValue"); }));
+                Handles.Add(Fm.Request(item, "PropertyValue.Continent", pv => { var x = Fm.Rewrap(pv); if (x != null) FromContinent(x, tag + ".PropertyValue.Continent"); }));
+            }
         });
-        Fm.Once("game.WorldContinent", v => { if (v != null && v.Get() != null) FromContinent(v, "world continent"); });
-        foreach (var p in new[] { Club + ".Division.Nation", Club + ".Nation" })
-        {
-            var pp = p;
-            Fm.Once(pp, v => { if (v != null && v.Get() != null) FromNation(v, "own nation " + pp); });
-        }
     }
 
-    private static readonly HashSet<string> _contAsked = new();
     private static void FromContinent(TypedValue c, string from)
     {
-        foreach (var dl in DivLists)
+        foreach (var dl in new[] { "DomesticDivisionsReferenceList", "DivisionList" })
         {
             var d = dl;
             Handles.Add(Fm.Request(c, d, v => AddDivs(v, from + "." + d)));
         }
     }
 
-    private static readonly string[] NationLists = { "PlayableLeagues", "DivisionList", "CompetitionTierList" };
     private static void FromNation(TypedValue nation, string from)
     {
-        foreach (var dl in NationLists)
-        {
-            var d = dl;
-            Handles.Add(Fm.Request(nation, d, v => AddDivs(v, from + "." + d)));
-        }
+        var d = "DivisionList";
+        Handles.Add(Fm.Request(nation, d, v => AddDivs(v, from + "." + d)));
     }
 
     private static readonly HashSet<string> Empty = new();
@@ -181,13 +167,13 @@ internal static class World
         int n = Fm.N(l);
         if (n == 0)
         {
-            // 0.7.28 dropped these silently; say what came back, a few times per kind of source.
             string kind = from.Contains('.') ? from.Substring(from.LastIndexOf('.') + 1) : from;
             if (Empty.Add(kind) && Empty.Count <= 12) Note($"{from}: answered {(v?.Get() == null ? "nothing" : Fm.Cls(v.Get()) + (l != null ? " (empty list)" : ", not a list"))}");
             return;
         }
         if (!Sources.Add(from)) return;
-        if (Sources.Count <= 12) Note($"{from} -> {n} divisions");
+        if (Sources.Count <= 16) Note($"{from} -> {n} divisions");
+        bool lower = !from.EndsWith(".DivisionList") || from.Contains("Continent");
         for (int i = 0; i < n; i++)
         {
             var d = Fm.AsTyped(l[i]);
@@ -195,21 +181,14 @@ internal static class World
             var dv = new Div { V = d };
             Cands.Add(dv);
             _lastAddAt = UnityEngine.Time.realtimeSinceStartup;
-            foreach (var np in new[] { "Name", "Division.Name" })
-                Handles.Add(Fm.Request(d, np, x => { var s = Fm.Text(x?.AsString() ?? ""); if (string.IsNullOrEmpty(dv.Name) && !string.IsNullOrWhiteSpace(s) && !s.StartsWith("FM.")) dv.Name = s; }));
-            foreach (var rp in RepPaths)
-            {
-                var r = rp;
-                Handles.Add(Fm.Request(d, r, x =>
-                {
-                    var num = Fm.Num(x);
-                    if (!float.IsNaN(dv.Rep) || num == null || double.IsNaN(num.Value) || num.Value <= 0) return;
-                    dv.Rep = (float)num.Value;
-                    if (_repPath == null) { _repPath = r; Note($"league reputation from '{r}'"); }
-                }));
-            }
+            Handles.Add(Fm.Request(d, "Name", x => { var s = Fm.Text(x?.AsString() ?? ""); if (string.IsNullOrEmpty(dv.Name) && !string.IsNullOrWhiteSpace(s) && !s.StartsWith("FM.")) dv.Name = s; }));
+            Handles.Add(Fm.Request(d, "ReputationScope.ReputationScopePercentage", x => { var num = Fm.Num(x); if (num != null && !double.IsNaN(num.Value)) dv.ScopePct = (float)num.Value; }));
+            if (_scopeNotes < 8) Handles.Add(Fm.Request(d, "ReputationScope.DisplayString", x => { if (_scopeNotes++ < 8) dv.ScopeText = Fm.Text(x?.AsString() ?? ""); }));
+            // D: each ranked league's own nation's lower tiers.
+            if (lower && Sources.Count <= 400) Handles.Add(Fm.Request(d, "Nation.DivisionList", x => AddDivs(x, "div.Nation.DivisionList#" + Cands.Count)));
         }
     }
+    private static int _scopeNotes;
 
     // One entry per league name (several lists name the same league).
     private static void Unique()
@@ -244,6 +223,7 @@ internal static class World
                     {
                         var team = Fm.AsTyped(teams[i]);
                         if (team == null) { _teamsPending--; continue; }
+                        Handles.Add(Fm.Request(team, "Reputation", rv => { var num = Fm.Num(rv); if (num != null && num.Value > 0 && dv.TeamReps.Count < 60) dv.TeamReps.Add((float)num.Value); }));
                         bool done = false;
                         Handles.Add(Fm.Request(team, "Players", pv =>
                         {
@@ -258,11 +238,18 @@ internal static class World
             }
         }
     }
-    private static string _repPath;
 
     // Weights once the reputations are in. Players queued before this get their league's weight at Finish.
     private static void Weigh()
     {
+        // F: league reputation = mean Reputation of its top 6 teams (world scale, so continents compare);
+        // fallback the division's ReputationScopePercentage (only if no league has team reputations).
+        bool teams = Divs.Any(d => d.TeamReps.Count > 0);
+        foreach (var d in Divs)
+            d.Rep = teams ? (d.TeamReps.Count > 0 ? d.TeamReps.OrderByDescending(x => x).Take(6).Average() : float.NaN) : d.ScopePct;
+        int shown = 0;
+        foreach (var d in Divs.Where(x => x.Teams > 0).OrderByDescending(x => float.IsNaN(x.Rep) ? -1 : x.Rep))
+            if (shown++ < 8) Note($"league reputation: {d.Name}: top-6 team mean {(float.IsNaN(d.Rep) ? "-" : d.Rep.ToString("0"))}, scope {d.ScopePct:0.#}% '{d.ScopeText}' ({d.Teams} teams)");
         float top = Divs.Where(d => !float.IsNaN(d.Rep)).Select(d => d.Rep).DefaultIfEmpty(0).Max();
         foreach (var d in Divs) d.W = top > 0 && !float.IsNaN(d.Rep) ? Math.Max(0.03f, (float)Math.Pow(d.Rep / top, 2)) : 0.03f;
         if (top <= 0) foreach (var d in Divs) d.W = 1f;
@@ -270,7 +257,19 @@ internal static class World
              string.Join(", ", Divs.OrderByDescending(d => d.W).Take(6).Concat(Divs.OrderBy(d => d.W).Take(2)).Select(d => $"{d.Name} {d.W:0.00}")));
     }
 
+    // G: a world read could hold ~250k live bindings; keep the 40 heaviest leagues plus the home league.
+    private static void Cap()
+    {
+        var keep = new HashSet<Div>(Divs.Where(d => d.Teams > 0).OrderByDescending(d => d.W).Take(40));
+        foreach (var d in Divs) if (d.Name == League.Competition) keep.Add(d);
+        int before = Todo.Count;
+        foreach (var d in Divs) if (!keep.Contains(d)) d.Dropped = true;
+        Todo.RemoveAll(x => x.D.Dropped);
+        if (Todo.Count < before) Note($"kept the 40 heaviest leagues + home: {before - Todo.Count} players in {Divs.Count(d => d.Dropped && d.Teams > 0)} lighter leagues not read");
+    }
+
     private static float _lastAnswerAt;
+    private static int _live, _peakLive;
 
     // Minutes first; the other figures only for 300+ minutes. Both phases are time-sliced: at most ~2 ms
     // of requests per frame (requests made inside answers would otherwise bunch into one frame).
@@ -285,6 +284,8 @@ internal static class World
             if (Second.Count > 0)
             {
                 var (pl, row) = Second.Dequeue();
+                var mine = new List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)>();
+                int left = fields.Length - 1;
                 for (int f = 0; f < fields.Length; f++)
                 {
                     if (f == minI) continue;
@@ -292,21 +293,33 @@ internal static class World
                     _issued++;
                     try
                     {
-                        Handles.Add(Fm.Request(pl, fields[f], x =>
+                        mine.Add(Fm.Request(pl, fields[f], x =>
                         {
                             if (!float.IsNaN(row[fi])) return;
                             _answered++;
                             _lastAnswerAt = UnityEngine.Time.realtimeSinceStartup;
                             row[fi] = (float)(Fm.Num(x) ?? double.NaN);
                             if (float.IsNaN(row[fi])) row[fi] = float.NegativeInfinity;
+                            // G: this player's row is complete: free its bindings now, not at Finish.
+                            if (--left == 0) { _live -= mine.Count; Fm.Release(mine); }
                         }));
+                        _live++;
                     }
-                    catch { _answered++; }
+                    catch { _answered++; left--; }
                 }
+                if (_live > _peakLive) _peakLive = _live;
+                if (left > 0) Handles.AddRange(mine);
                 continue;
             }
             if (_cursor >= Todo.Count) break;
             var (p, dv) = Todo[_cursor++];
+            // E: a league whose first 40 answered players have no minutes has no stats (not playable): skip it.
+            if (dv.Answered >= 40 && dv.WithMin == 0)
+            {
+                if (!dv.Dropped) { dv.Dropped = true; if (_dropNotes++ < 10) Note($"{dv.Name}: no minutes in its first 40 players; league dropped"); }
+                continue;
+            }
+            dv.Asked++;
             bool asked = false;
             _issued++;
             try
@@ -316,8 +329,10 @@ internal static class World
                     if (asked) return;
                     asked = true;
                     _answered++;
+                    dv.Answered++;
                     _lastAnswerAt = UnityEngine.Time.realtimeSinceStartup;
                     var m = Fm.Num(v);
+                    if (m != null && m.Value > 0) dv.WithMin++;
                     if (m == null || m.Value < League.MinMinutes) return;
                     var row = new float[fields.Length];
                     for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
@@ -330,7 +345,7 @@ internal static class World
         }
         if (_cursor >= Todo.Count && Second.Count == 0 && _progressNoted < 1) { _progressNoted++; Note($"all {Todo.Count} players asked; {Rows.Count} with {League.MinMinutes}+ minutes ({Sw.ElapsedMilliseconds} ms)"); }
     }
-    private static int _progressNoted;
+    private static int _progressNoted, _dropNotes;
 
     private static void Finish()
     {
@@ -353,11 +368,11 @@ internal static class World
             }
             Dist[t] = d;
         }
-        Leagues = Divs.Count(dv => dv.Teams > 0);
+        Leagues = Rows.Select(r => r.D).Distinct().Count();
         Fm.Release(Handles);
         Todo.Clear();
         League.WorldChanged();
-        Note($"done: {Rows.Count} players with {League.MinMinutes}+ min from {Leagues} leagues ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds / 1000.0:0.0} s; peers " +
+        Note($"done: {Rows.Count} players with {League.MinMinutes}+ min from {Leagues} leagues ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds / 1000.0:0.0} s, peak live player bindings {_peakLive}; peers " +
              string.Join(", ", League.Templates.Select(t => $"{t.Short} {Peers(t)}")));
     }
 }

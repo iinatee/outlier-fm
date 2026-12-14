@@ -200,6 +200,10 @@ internal static class Fm
         try { return o.GetIl2CppType().FullName; } catch { return "?"; }
     }
 
+    // A value FM hands INTO a BindOneShot callback is not a usable Request source (reads on it never call
+    // back: World 0.7.28/0.7.30, A1214-D02 review). Re-wrap its object first, as list items are.
+    public static TypedValue Rewrap(TypedValue v) => AsTyped(v?.Get());
+
     public static Il2CppSystem.Collections.IList AsList(TypedValue v)
     {
         var o = v?.Get();
