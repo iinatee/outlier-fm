@@ -95,6 +95,19 @@ screens didn't.
 | Team News team sheet (`matchday.uss`) | FM's white broadcast card becomes a slate panel with light text and accent shirt numbers, the width of its tile; the kit-coloured bars between the line-ups stay |
 | In-match panels, half-time, full-time, past match (`ui-tileslayouts`) | Outlier's own layouts, home left and away right, built the way FM fills wide screens: a 20-column core that fits 16:9 plus 8-column side slices FM adds when there is room (21:9), with the formation tiles growing over the slices' columns (12 wide, so Key Statistics shows). FM doesn't stretch these grids' rows, so they are as tall as the screen holds. In match (12 rows): formation + key stats (all eleven), match stats, events, dugout over momentum, formation; shot and pass maps in the slices, the live table 8 wide (club names whole) and the match viewer in the core; latest scores and xG story are in the stats drop-down. Cup ties show latest scores in place of the live table. Reports (15 rows): score header, formation + key stats either side of the team stats, then shot and pass maps in the slices and live table 8, momentum, events, xG story in the core (a past match shows match stats and action zones in place of the live table). Nathan's saved in-game layouts for these screens were removed 13 Dec (copies kept) Every row has one growing tile (formation tables up to 13, live table up to 9), so all rows reach both grid edges (at 3440 the grid has 37 columns, one more than 20 + 8 + 8; the outer shot maps, match viewer and xG story may grow too). The Key Statistics table beside each formation pitch (`ui-tableviews`): names 160 px and pass figures 108 px, the one-digit columns 40-46 px. |
 
+## Look (from 14 Dec 2026, workflow role)
+
+| Change | Files | Ask |
+|---|---|---|
+| Hover card polish: Coach/Scout Report, Positional Ability and Happiness titles in the tiles' accent colour (they were white beside accent tile titles); the injury name in the Fitness tile wraps at 15px instead of cutting to "A moderate ..."; no vertical scrollbar inside the card (Season Stats showed one beside its four rows). Comments in `cards.uss` shortened (-1.4 KB) and one older rule boosted by `tools_specificity.py` | `styles/cards.uss` | A1214-L01 |
+| `tools_specificity.py` run on all Look sheets: the dropdown-row highlight rule and the injury-length pill text colours (`.olr-inj-*`) now carry the extra weight, so FM's rules can't win over them | `styles/chrome.uss`, `styles/menus.uss` | G3 |
+
+## Screens (from 14 Dec 2026, `rework.py`, `matchday.py`, Screens' sheets)
+
+- `rework.uss`: the six player-stats picker and profile scroll rules carry their extra weight on FM's class (`.x.x.x`)
+  instead of on the Outlier ancestor, so `tools_specificity.py` leaves the sheet unchanged. Same specificity, same look.
+  Four long comments shortened (Screens sheets 68.2 of 68.4 KB).
+
 ## Plugin (`plugin/`, Data)
 
 | Version | Change |

@@ -271,7 +271,7 @@
     border-radius: 0;
 }
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
-.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted {
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
     background-color: var(--olr-hover);
 }
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
