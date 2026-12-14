@@ -11,17 +11,25 @@ namespace Outlier;
 // has the player's per-90 numbers. Outlier fills it with the same data strip as the hover card
 // (header, pizza, boxed measure columns). FM's sentence is hidden while ours is shown.
 // The census walk finds FM's sentence (SIText #text); the player comes from the tile's "player" binding.
+// 0.7.61 (Nathan 20:59, profile pizza: "it's the 'Poss. won' and 'Pressures' being so close to the bottom that make it
+// look tight"): the strip was built 200 px high whatever the box, and the box (FM's tile) leaves it about 177, so the
+// pizza's bottom labels ran onto the box's edge. The strip is now built, measured once laid out, and rebuilt at the
+// height the box really has (at most 3 times), so the pizza sits centred with its top and bottom labels the same
+// distance from the box; it stays out of sight until it fits.
 internal static class ProfileFill
 {
     private const string PanelName = "olr-profile-fill";
     private const string Sentence = "Not enough analysis";
 
-    private static VisualElement _text, _host, _panel;
+    private static VisualElement _text, _host, _panel, _body;
     private static TypedValue _player;
     private static float[] _values;
     private static int _asked, _got, _lensSeen, _notes;
     private static float _since, _next, _checkAt;
-    private static bool _built;
+    private static bool _built, _fitting;
+    private static float _h, _fitH, _fitSince;
+    private static int _fitTries;
+    private const float MinH = 140f, MaxH = 220f;
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly List<object> Keep = new();
     private static readonly List<VisualElement> Hidden = new();
@@ -77,6 +85,8 @@ internal static class ProfileFill
     {
         try { _panel?.RemoveFromHierarchy(); } catch { }
         _panel = null;
+        _body = null;
+        _fitting = false;
         foreach (var h in Hidden) { try { h.style.display = StyleKeyword.Null; } catch { } }
         Hidden.Clear();
         Keep.Clear();
@@ -86,6 +96,7 @@ internal static class ProfileFill
 
     public static void Tick(float now)
     {
+        if (_fitting) Fit(now);   // every frame until the strip fits its box (one or two frames)
         if (_text == null || now < _next) return;
         _next = now + 0.25f;
         try
@@ -178,12 +189,85 @@ internal static class ProfileFill
         {
             _panel.style.marginLeft = 0; _panel.style.marginRight = 0; _panel.style.marginTop = 2; _panel.style.marginBottom = 4;
         }
+        float h = _fitH > 0 ? _fitH : Estimate();
+        var d = Content(h);
+        if (d == "no template") { _fitting = false; }
         else
+        {
+            _panel.style.opacity = 0f;   // shown by Fit once the strip is the box's height
+            _fitting = true; _fitTries = 0; _fitSince = Time.realtimeSinceStartup;
+        }
+        if (_notes++ < 12) Out.Line($"profilefill: built {d}, {_got}/{_asked} values, host {_host.layout}, strip {h:0} px high to start");
+    }
+
+    // The panel's content: FM's note (when FM has no report), then the data strip with its body h px high.
+    private static string Content(float h)
+    {
+        _panel.Clear();
+        Keep.Clear();
+        if (!_full)
         {
             var note = KeyFindings.Lbl(_panel, "FM has too little analysis for its report yet. Outlier's view of his per-90 numbers so far:", 11.5f, KeyFindings.Muted);
             note.style.marginBottom = 6;
         }
-        var d = Hover.Fill(_panel, _values, Keep, _full ? 200f : 180f);
-        if (_notes++ < 12) Out.Line($"profilefill: built {d}, {_got}/{_asked} values, host {_host.layout}");
+        _h = h;
+        var d = Hover.Fill(_panel, _values, Keep, h);
+        _body = _panel.childCount > 0 ? _panel[_panel.childCount - 1] : null;   // Fill adds the body last
+        return d;
+    }
+
+    // The strip's height before layout: the host's content height less the panel's margins (full 2 + 4, else 6 + 12),
+    // borders (2), padding (10 + 12), the header row (about 29 + 6) and FM's note when shown (about 21).
+    private static float Estimate()
+    {
+        float hh = float.NaN;
+        try { hh = _host.contentRect.height; } catch { }
+        if (float.IsNaN(hh) || hh < 100f) return _full ? 176f : 160f;
+        float est = hh - (_full ? 6f : 18f) - 2f - 22f - 35f - (_full ? 0f : 21f);
+        return Mathf.Floor(Mathf.Clamp(est, MinH, MaxH));
+    }
+
+    // Once laid out: the room the box leaves below the header (its content bottom less the body's top). A strip more
+    // than 1.5 px off is rebuilt at that height (up to 3 times), then shown. Shown anyway after a second.
+    private static void Fit(float now)
+    {
+        try
+        {
+            if (_panel == null || _body == null) { _fitting = false; return; }
+            if (_panel.panel == null)
+            {
+                // off screen for now (the profile closed or is being rebuilt): never leave the strip invisible
+                if (now - _fitSince > 1f) { _fitting = false; _panel.style.opacity = StyleKeyword.Null; }
+                return;
+            }
+            var cr = _panel.contentRect;
+            var bl = _body.layout;
+            float avail = cr.y + cr.height - bl.y;
+            bool laidOut = !float.IsNaN(avail) && cr.height > 20f && !float.IsNaN(bl.y);
+            if (!laidOut && now - _fitSince < 1f) return;
+            if (laidOut)
+            {
+                float want = Mathf.Floor(Mathf.Clamp(avail, MinH, MaxH));
+                if (Mathf.Abs(want - _h) > 1.5f && _fitTries < 3 && now - _fitSince < 1f)
+                {
+                    _fitTries++;
+                    Content(want);
+                    return;
+                }
+                _fitH = _h;
+            }
+            _fitting = false;
+            _panel.style.opacity = StyleKeyword.Null;
+            if (_notes++ < 16)
+                Out.Line(laidOut
+                    ? $"profilefill: strip fitted: body {_h:0} px high, box content {cr.height:0.#} with the body starting {bl.y - cr.y:0.#} down, {avail - _h:0.#} px spare, {_fitTries} rebuild(s), pizza R {62f * _h / 176f:0.#}"
+                    : "profilefill: strip shown unfitted (no layout within a second)");
+        }
+        catch (Exception e)
+        {
+            _fitting = false;
+            try { if (_panel != null) _panel.style.opacity = StyleKeyword.Null; } catch { }
+            if (_notes++ < 16) Out.Line("profilefill: fit: " + e.Message);
+        }
     }
 }

@@ -1251,8 +1251,28 @@ internal static class KeyFindings
         }
     }
 
+    // Gap between the pizza's ring and its labels (PizzaLabels anchors labels at R + LabelPad).
+    internal const float LabelPad = 8f;
+
+    // The label geometry PizzaWithLabels uses with bounds: each slice's mid angle and its label's size (value over
+    // name, or the name alone when vSize is 0: PizzaLabels.NameGeometry, which Projection fits the radius with).
+    // wrap[i]: the name goes on two lines (PizzaLabels.Wrap2).
+    internal static void LabelGeometry(List<Stat> stats, float vSize, float nSize, out float[] mids, out Vector2[] sizes, out string[] names, bool[] wrap = null)
+    {
+        int n = stats.Count;
+        var raw = new string[n];
+        for (int i = 0; i < n; i++) raw[i] = ShortNice(stats[i]);
+        PizzaLabels.NameGeometry(raw, nSize, wrap, out mids, out sizes, out names);
+        if (vSize <= 0) return;
+        for (int i = 0; i < n; i++)
+        {
+            float w = Math.Max(sizes[i].x, PizzaLabels.TextW(Num(stats[i].Subj), vSize));
+            sizes[i] = new Vector2(w, vSize * 1.25f + nSize * 1.3f * names[i].Split('\n').Length);
+        }
+    }
+
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null)
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null)
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -1287,16 +1307,8 @@ internal static class KeyFindings
         // apart, off the pizza, inside the canvas) and each value takes its slice's band colour.
         if (bounds != null)
         {
-            var mids = new float[n]; var sizes = new Vector2[n]; var names = new string[n];
-            for (int i = 0; i < n; i++)
-            {
-                mids[i] = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad;
-                names[i] = ShortNice(stats[i]);
-                float w = Mathf.Max(PizzaLabels.TextW(names[i], nSize), vSize > 0 ? PizzaLabels.TextW(Num(stats[i].Subj), vSize) : 0);
-                float hh = vSize > 0 ? vSize * 1.25f + nSize * 1.3f : nSize * 1.35f;
-                sizes[i] = new Vector2(w, hh);
-            }
-            var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, bounds.Value);
+            LabelGeometry(stats, vSize, nSize, out var mids, out var sizes, out var names, wrap);
+            var rects = PizzaLabels.Place(c, R, LabelPad, mids, sizes, bounds.Value);
             for (int i = 0; i < n; i++)
             {
                 float cs = Mathf.Cos(mids[i]);
@@ -1309,7 +1321,12 @@ internal static class KeyFindings
                 block.style.alignItems = cs > 0.3f ? Align.FlexStart : cs < -0.3f ? Align.FlexEnd : Align.Center;
                 canvas.Add(block);
                 if (vSize > 0) { var v = Lbl(block, Num(stats[i].Subj), vSize, Charts.Band(stats[i].T), true); v.style.unityTextAlign = ta; v.style.whiteSpace = WhiteSpace.NoWrap; }
-                var nl = Lbl(block, names[i], nSize, Soft); nl.style.unityTextAlign = ta; nl.style.whiteSpace = WhiteSpace.NoWrap;
+                // a two-line name is two labels: FM's Unity collapses a newline inside a no-wrap label (white-space
+                // as in CSS), so one label would come out as one long line
+                foreach (var line in names[i].Split('\n'))
+                {
+                    var nl = Lbl(block, line, nSize, Soft); nl.style.unityTextAlign = ta; nl.style.whiteSpace = WhiteSpace.NoWrap;
+                }
             }
             return;
         }

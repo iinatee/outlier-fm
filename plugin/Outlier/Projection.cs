@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FM.UI;
 using HarmonyLib;
 using UnityEngine;
@@ -15,14 +16,23 @@ namespace Outlier;
 // averages, ours in pink and named, a hover tip on every dot with both values and their percentile among the dots).
 // FM's chart stays in place for layout and data; only its own drawing is hidden (visibility), and the Outlier plot
 // sits inside it at the same size. Rebuilt whenever FM gives the chart new data. Logged as "projection:".
+// 0.7.61 (Nathan 20:59 on the pizzas: "Better but cluttered. Don't show the attribute number outside the graph."):
+// FM's own pizza labels set their own visibility, so hiding the chart left them showing on top of Outlier's. Every
+// FM child of an Outlier-drawn chart is now taken out of the layout (display none; given back if Outlier stops
+// drawing it), re-done the moment FM rebuilds its labels. Outlier's labels are the measure names only (values stay
+// in the hover tip), 12 px like Key Findings' pizza, and the pizza takes the largest radius at which every name sits
+// inside the chart (4 px in at the sides, 6 at top and bottom), its anchor gap from the ring kept, clear of the
+// others (PizzaLabels.FitR); a two-word name at the side goes on two lines where that gives the pizza more room.
 internal static class Projection
 {
     private const string Name = "olr-proj";
     private const string SwitchName = "DataHubTabsContent";
-    private sealed class P { public VisualElement Chart; public FMScatterChart Scatter; public FMSpiderChart Spider; public VisualElement Plot; public float CheckAt; public bool Dirty = true; public float Since; public string Sig; public List<object> Keep = new(); }
+    private const float PizzaFont = 12f, EdgeGap = 4f, EdgeGapY = 6f, MinR = 32f;
+    private sealed class P { public VisualElement Chart; public FMScatterChart Scatter; public FMSpiderChart Spider; public VisualElement Plot; public float CheckAt; public bool Dirty = true; public float Since; public string Sig; public List<object> Keep = new(); public readonly List<VisualElement> Hidden = new(); }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly HashSet<IntPtr> Rejected = new();
-    private static int _notes, _built;
+    // separate log budgets: a repeating line must never spend another's (0.7.59's pizza lines never printed)
+    private static int _errNotes, _pizzaNotes, _scatterNotes, _valueNotes, _built;
 
     public static void Install(Harmony h)
     {
@@ -56,7 +66,8 @@ internal static class Projection
         {
             var key = ch.Pointer;
             if (Rejected.Contains(key)) return;
-            if (Charts.TryGetValue(key, out var p)) { p.Dirty = true; return; }
+            // FM has just made or refilled its labels: out of sight in the same frame if Outlier draws this chart
+            if (Charts.TryGetValue(key, out var p)) { p.Dirty = true; if (p.Plot != null) HideFm(p); return; }
             if (Charts.Count > 200) Charts.Clear();
             Charts[key] = new P { Chart = ch, Spider = ch, Since = Time.realtimeSinceStartup };
         }
@@ -105,13 +116,18 @@ internal static class Projection
                     if (p.Plot == null && p.Sig == $"small:{ch.layout.width:0}x{ch.layout.height:0}") { }   // too small, unchanged: FM's stays
                     else if (p.Plot == null || p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
                     else if (p.Spider != null && (Mathf.Abs(p.Plot.style.width.value.value - ch.layout.width) > 1f || Mathf.Abs(p.Plot.style.height.value.value - ch.layout.height) > 1f)) p.Dirty = true;   // resized
-                    else if (ch.style.visibility.keyword != StyleKeyword.Undefined || ch.style.visibility.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
+                    else
+                    {
+                        if (ch.style.visibility.keyword != StyleKeyword.Undefined || ch.style.visibility.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
+                        if (p.Spider != null) HideFm(p);
+                    }
                 }
                 if (!p.Dirty || work >= 2) continue;
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
                 if (!Eligible(ch, out var tile) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
+                    if (p.Plot != null || p.Hidden.Count > 0) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
                     (dead ??= new()).Add(kv.Key);
                     Rejected.Add(kv.Key);
                     if (Rejected.Count > 2000) Rejected.Clear();
@@ -120,7 +136,12 @@ internal static class Projection
                 work++;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
             }
-            catch (Exception e) { (dead ??= new()).Add(kv.Key); if (_notes++ < 20) Out.Line("projection: " + e.Message); }
+            catch (Exception e)
+            {
+                (dead ??= new()).Add(kv.Key);
+                if (_errNotes++ < 12) Out.Line("projection: " + e.Message);
+                try { Drop(p); } catch { }   // never leave FM's labels hidden under a half-built plot
+            }
         }
         if (dead != null) foreach (var k in dead) Charts.Remove(k);
     }
@@ -133,20 +154,30 @@ internal static class Projection
         var stats = KeyFindings.Stats(ch);
         var lr = ch.layout;
         float w = lr.width, h = lr.height;
-        const float vSize = 13f, nSize = 11f;
-        float labelW = 0;
-        if (stats != null) foreach (var s in stats) labelW = Mathf.Max(labelW, PizzaLabels.TextW(KeyFindings.ShortNice(s), nSize));
-        float R = Mathf.Min(h / 2f - (vSize * 1.25f + nSize * 1.3f) - 8f, w / 2f - labelW - 14f);
-        if (stats == null || stats.Count < 3 || R < 32f)
+        var c = new Vector2(w / 2f, h / 2f);
+        var inner = new Rect(EdgeGap, EdgeGapY, w - 2f * EdgeGap, h - 2f * EdgeGapY);
+        float R = 0f;
+        bool ok = false;
+        bool[] wrap = null;
+        int wrapped = 0;
+        if (stats != null && stats.Count >= 3)
         {
-            // no data, or too small for an Outlier pizza with labels: FM's chart (with Outlier's wedges) stays
-            if (p.Plot != null) { p.Plot.RemoveFromHierarchy(); p.Plot = null; ch.style.visibility = StyleKeyword.Null; }
-            if (stats != null && R < 32f) p.Sig = $"small:{w:0}x{h:0}";
-            if (stats != null && R < 32f && _notes++ < 20) Out.Line($"projection: pizza {w:0}x{h:0} too small for Outlier labels (R {R:0}); FM's labels kept");
+            var names = stats.ConvertAll(KeyFindings.ShortNice).ToArray();
+            R = PizzaLabels.FitNames(c, inner, MinR, Math.Min(w, h) / 2f - EdgeGapY, KeyFindings.LabelPad, names, PizzaFont, out wrap, out ok, out wrapped);
+        }
+        if (stats == null || stats.Count < 3 || !ok)
+        {
+            // no data, or too small for an Outlier pizza with its names: FM's chart (with Outlier's wedges) stays
+            Drop(p);
+            if (stats != null && stats.Count >= 3)
+            {
+                p.Sig = $"small:{w:0}x{h:0}";
+                if (_pizzaNotes++ < 16) Out.Line($"projection: pizza {w:0}x{h:0} too small for Outlier's names around it; FM's chart kept");
+            }
             return;
         }
-        var sig = $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}"));
-        if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) return;
+        var sig = $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Name}"));
+        if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) { HideFm(p); return; }
         p.Sig = sig;
         p.Plot?.RemoveFromHierarchy();
         for (int i = ch.hierarchy.childCount - 1; i >= 0; i--)
@@ -159,11 +190,67 @@ internal static class Projection
         ch.hierarchy.Add(canvas);
         // the subject of the tip's first row: a player's tile names the player, a team tile ours
         p.Keep = new List<object>();   // the old canvas (and its draw delegate) goes with the old list
-        KeyFindings.PizzaWithLabels(canvas, stats, new Vector2(w / 2f, h / 2f), R, labelW, vSize, nSize, 0f, p.Keep, new Rect(0, 0, w, h), tile ?? ch.hierarchy.parent?.hierarchy.parent);
+        KeyFindings.PizzaWithLabels(canvas, stats, c, R, 0f, 0f, PizzaFont, 0f, p.Keep, inner, tile ?? ch.hierarchy.parent?.hierarchy.parent, wrap);
         ch.style.visibility = Visibility.Hidden;
         p.Plot = canvas;
+        int hidden = HideFm(p);
         _built++;
-        if (_notes++ < 20) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0} ({_built} so far)");
+        if (_pizzaNotes++ < 16) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
+        if (_valueNotes++ < 3) LogValues(ch, stats);
+    }
+
+    // FM's own labels (and the rest of FM's chart children) set their own visibility, so the chart's visibility
+    // did not hide them (Nathan 20:59 "cluttered"): each one is taken out of the layout while Outlier draws the chart.
+    private static int HideFm(P p)
+    {
+        int n = 0;
+        try
+        {
+            var ch = p.Chart;
+            for (int i = 0; i < ch.hierarchy.childCount; i++)
+            {
+                var e = ch.hierarchy[i];
+                if (e == null || e.name == Name) continue;
+                var d = e.style.display;
+                if (d.keyword == StyleKeyword.Undefined && d.value == DisplayStyle.None) continue;
+                e.style.display = DisplayStyle.None;
+                if (p.Hidden.Count < 400) p.Hidden.Add(e);
+                n++;
+            }
+        }
+        catch (Exception e) { if (_errNotes++ < 12) Out.Line("projection: could not hide FM's labels: " + e.Message); }
+        return n;
+    }
+
+    // Outlier stops drawing a chart: FM's labels and drawing come back.
+    private static void Drop(P p)
+    {
+        if (p.Plot != null) { try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
+        foreach (var e in p.Hidden) { try { e.style.display = StyleKeyword.Null; } catch { } }
+        p.Hidden.Clear();
+        try { p.Chart.style.visibility = StyleKeyword.Null; } catch { }
+    }
+
+    // Once per chart (first 3): the value each slice's tip shows (FM's record, SubjectStatValue) next to the number
+    // FM's own label printed. FM prints a value outside its comparison range at the range's end (B58: "Gl/Gm 2.5"
+    // for 21 goals in 6 games, record 3.5), so the two differ exactly where a slice is full or empty.
+    private static void LogValues(FMSpiderChart ch, List<KeyFindings.Stat> stats)
+    {
+        try
+        {
+            var dps = ch.m_dataSeriesList?[0]?.DataPoints;
+            var sb = new System.Text.StringBuilder("projection: tip values (record) vs FM's label:");
+            for (int i = 0; i < stats.Count; i++)
+            {
+                var s = stats[i];
+                float fm = dps != null && i < dps.Count ? dps[i].StatValue : float.NaN;
+                sb.Append($" {KeyFindings.ShortNice(s)} {KeyFindings.Num(s.Subj)}");
+                if (!float.IsNaN(fm) && Mathf.Abs(fm - s.Subj) > 0.005f) sb.Append($" [FM {KeyFindings.Num(fm)}; range {KeyFindings.Num(s.Min)}-{KeyFindings.Num(s.Max)}]");
+                sb.Append(';');
+            }
+            Out.Line(sb.ToString());
+        }
+        catch { }
     }
 
     // The tile's axis titles name the tip's two rows: the skin's axis classes if present, else the nearest text
@@ -212,7 +299,7 @@ internal static class Projection
         if (!KeyFindings.ReadInto(ch, sc, out int own))
         {
             // no data yet: FM's own chart stays until it has some
-            if (p.Plot != null) { p.Plot.RemoveFromHierarchy(); p.Plot = null; ch.style.visibility = StyleKeyword.Null; }
+            if (p.Plot != null) Drop(p);
             return;
         }
         p.Plot?.RemoveFromHierarchy();
@@ -231,6 +318,6 @@ internal static class Projection
         ch.style.visibility = Visibility.Hidden;
         p.Plot = plot;
         _built++;
-        if (_notes++ < 12) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");
+        if (_scatterNotes++ < 12) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");
     }
 }

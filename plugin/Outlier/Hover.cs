@@ -621,11 +621,14 @@ internal static class Hover
         body.style.alignItems = Align.FlexStart;
         body.style.height = h;
         float k = h / 176f;
+        // below the hover card's 176 (a profile box fitted smaller, ProfileFill) the pizza shrinks but its canvas keeps
+        // the card's 300 width, so the side labels keep their room
+        float kw = Math.Max(k, 1f);
         var canvas = new VisualElement();
-        canvas.style.width = 300 * k; canvas.style.height = h; canvas.style.flexShrink = 0;
+        canvas.style.width = 300 * kw; canvas.style.height = h; canvas.style.flexShrink = 0;
         body.Add(canvas);
         string peerText = $"{peers} {t.Name.ToLowerInvariant()} peers in {League.Scope} ({League.MinMinutes}+ min)";
-        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * k, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText));
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
