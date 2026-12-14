@@ -45,9 +45,9 @@
 /* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where t... */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
   /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they... */
-  /* s45-mp-name: 120 px at 14px wrapped "Roda JC Kerkrade"; columns are ~131, so 127 at 13px keeps it on one line */
+  /* s45/s46-mp-name: "Roda JC Kerkrade" wrapped at 120/14px and 127/13px (heavy heading face); 12px in 127 */
   width: 127px;
-  font-size: 13px;
+  font-size: 12px;
   white-space: normal;
   overflow: visible;
   -unity-text-align: upper-center;
