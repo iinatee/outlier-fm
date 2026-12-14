@@ -63,7 +63,7 @@ internal static class TableHeads
             var heads = Heads(st);
             if (heads.Contains("Competition") || heads.Contains("Comp")) CompColour.Track(st);
             var d = $"{View(st)} [{string.Join(", ", heads)}]";
-            if (Described.Count < 40 && Described.Add(d)) Out.Line($"tableheads: other table {d}");
+            if (Described.Count < 12 && Described.Add(d)) Out.Line($"tableheads: other table {d}");   // 12 kinds (log budget)
             return;
         }
         if (Tables.Count > 8) Tables.Clear();

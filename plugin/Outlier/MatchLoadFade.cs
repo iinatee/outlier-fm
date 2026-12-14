@@ -22,13 +22,18 @@ namespace Outlier;
 //   scale or slide FM's targets carry is removed), and paced by frames: each step of FM's animator counts 33 ms at most,
 //   so a hitch can't jump it to the end (a slow frame still shows one fade step);
 // - when FM's animation has no fading target, the box's own opacity follows FM's progress;
-// - a short trace ("mload:") from show to gone: the box's size, scale, opacity, FM's progress, whether something else
-//   is drawn over it, plus a layout dump of the box (mload-box, mload-hide), so a further fix needs no guessing.
+// - a short trace ("mload:") from show to gone: the box's size and scale whenever they change, whether something else
+//   is drawn over it, one line of fade frames (time, frame length, FM's progress, opacity), plus a layout dump of the
+//   box (mload-box, mload-hide), so a further fix needs no guessing. Every line kind has its own cap, so the
+//   loading-screen open/close lines can't use up the match load's lines (0.7.60's play log did), and the whole
+//   module stays a few KB of the 50 KB session log.
 internal static class MatchLoadFade
 {
     private const int FadeMs = 450;
     private const long MaxStepMs = 33;
-    private const int TraceCap = 120, NoteCap = 80;   // whole session (a few match loads), inside the log budget
+    private const int NoteCap = 60, OpenCloseCap = 12;   // whole session (a few match loads), inside the log budget
+    private const int TraceCap = 48, BoxTraceCap = 16;   // change lines: whole session, and per box
+    private const int SampleCap = 60;                    // fade frames on the box's one line
 
     private static VisualElement _box, _fadeEl;
     private static IntPtr _boxPtr, _panelPtr, _settingsPtr, _animPtr;
@@ -37,12 +42,15 @@ internal static class MatchLoadFade
     private static PanelAnimator _hiding;
     private static float _shownAt, _hideAt, _doneAt, _coverAt;
     private static bool _reenter, _ownOpacity, _hideDone, _dumped, _covered;
-    private static int _steps, _clamped, _traceLines, _notes;
+    private static int _steps, _clamped, _traceLines, _boxTrace, _notes, _ocNotes, _samples;
+    private static readonly StringBuilder Frames = new();
+    private static bool _framesLogged;
+    private static IntPtr _playPtr;   // the Play call being handled, and whether its panel is the match loading box
+    private static bool _playMl;
     private static long _maxDelta;
     private static int _wasMs;
     private static IntPtr _leftAtZero;   // a box root Outlier left at opacity 0 (cleared at its next show)
     private static string _last = "", _coverWhat = "";
-    private static readonly Dictionary<IntPtr, (IntPtr Root, bool Ml)> Known = new();
 
     public static void Install(Harmony h)
     {
@@ -80,24 +88,24 @@ internal static class MatchLoadFade
     private static float Now => Time.realtimeSinceStartup;
     private static string Since() => _box == null ? "no box yet" : $"+{(Now - _shownAt) * 1000f:0} ms";
 
-    private static void OpenPrefix() { try { Note($"mload: FM opens a loading screen ({Since()})"); } catch { } }
-    private static void ClosePrefix() { try { Note($"mload: FM closes a loading screen ({Since()})"); } catch { } }
+    private static void OcNote(string s) { if (_ocNotes++ < OpenCloseCap) Out.Line(s); }
+    private static void OpenPrefix() { try { OcNote($"mload: FM opens a loading screen ({Since()})"); } catch { } }
+    private static void ClosePrefix() { try { OcNote($"mload: FM closes a loading screen ({Since()})"); } catch { } }
     private static void MatchClosePrefix() { try { Note($"mload: the match asks to close its loading screen ({Since()})"); } catch { } }
 
-    // The match loading box: FM's LoadMatchProgressPanel (Look's backdrop .olr-mload-bg inside). Known per animator and
-    // its root (a reused address with another root is looked at afresh), so the subtree search runs once per panel,
-    // not on every show and hide.
+    // The match loading box: FM's LoadMatchProgressPanel (Look's backdrop .olr-mload-bg inside). Looked at afresh on
+    // every show and hide (FM may reuse a panel for other content, so an answer is never kept); the postfix reuses the
+    // prefix's answer for the same call. Panels show and hide on screen changes only, so this is not per-frame work.
     private static bool IsMatchLoading(PanelAnimator a, VisualElement root)
     {
         if (root == null) return false;
-        if (Known.TryGetValue(a.Pointer, out var k) && k.Root == root.Pointer) return k.Ml;
+        if (a.Pointer == _playPtr) return _playMl;
         bool ml = false;
         for (var e = root; e != null && !ml; e = e.hierarchy.parent)
             if ((e.name ?? "").Contains("LoadMatchProgress")) ml = true;
         if (!ml) { try { ml = root.Q("LoadMatchProgressPanel", (string)null) != null; } catch { } }
         if (!ml) { try { ml = root.Q(null, "olr-mload-bg") != null; } catch { } }
-        if (Known.Count > 300) Known.Clear();
-        Known[a.Pointer] = (root.Pointer, ml);
+        _playPtr = a.Pointer; _playMl = ml;
         return ml;
     }
 
@@ -107,6 +115,7 @@ internal static class MatchLoadFade
         try
         {
             var root = __instance.m_root;
+            _playPtr = IntPtr.Zero;   // a new call: look afresh
             if (!IsMatchLoading(__instance, root)) return true;
             Note($"mload: FM plays {direction} on the match loading box #{root.name} [{Fm.Cls(root)}] (animate {animate}, {__instance.m_durationMs} ms, {Since()})");
             if (direction == PanelAnimationDirection.Hide && !animate)
@@ -129,7 +138,9 @@ internal static class MatchLoadFade
         try
         {
             var root = __instance.m_root;
-            if (!IsMatchLoading(__instance, root)) return;
+            bool ml = IsMatchLoading(__instance, root);
+            _playPtr = IntPtr.Zero;
+            if (!ml) return;
             if (direction == PanelAnimationDirection.Show) BeginBox(root);
             else StartHide(__instance);
         }
@@ -175,8 +186,8 @@ internal static class MatchLoadFade
         _shownAt = Now; _hideAt = 0; _doneAt = 0; _coverAt = 0;
         _settings = null; _settingsPtr = _panelPtr = _animPtr = IntPtr.Zero;
         _rs0 = 0; _applied = 1f; _hiding = null; _fadeEl = null;
-        _ownOpacity = _hideDone = _dumped = _covered = false;
-        _last = ""; _coverWhat = "";
+        _ownOpacity = _hideDone = _dumped = _covered = _framesLogged = false;
+        _last = ""; _coverWhat = ""; _boxTrace = 0; _samples = 0; Frames.Clear();
         try
         {
             root.style.scale = new StyleScale(StyleKeyword.Null);
@@ -279,6 +290,7 @@ internal static class MatchLoadFade
                 {
                     _hideDone = true; _doneAt = now;
                     Note($"mload: FM's fade done after {(now - _hideAt) * 1000f:0} ms: {_steps} steps, {_clamped} slow frames held to {MaxStepMs} ms (slowest {_maxDelta} ms)");
+                    LogFrames();
                 }
             }
             Trace(now);
@@ -289,19 +301,36 @@ internal static class MatchLoadFade
         catch (Exception e) { Note("mload: " + e.Message); EndBox("error"); }
     }
 
-    // Change-only trace from show to gone (capped): what Nathan sees, frame by frame.
+    // From show to gone: a line whenever the box's size, scale, display or cover changes (capped per box and per session;
+    // opacity only as "not opaque", so FM's fade-in can't use the lines up), and from FM's hide one sample per frame:
+    // ms since the hide / frame ms : FM's elapsed ms : opacity (C = something drawn over the box), logged as one line.
     private static void Trace(float now)
     {
-        if (_traceLines >= TraceCap) return;
         var rs = _box.resolvedStyle;
+        if (_hiding != null && !_framesLogged && _samples < SampleCap)
+        {
+            float fo = _fadeEl != null && _fadeEl.panel != null ? _fadeEl.resolvedStyle.opacity : rs.opacity;
+            _samples++;
+            Frames.Append(' ').Append(((now - _hideAt) * 1000f).ToString("0")).Append('/')
+                .Append((Time.unscaledDeltaTime * 1000f).ToString("0")).Append(':')
+                .Append(_hiding.m_elapsedMs).Append(':').Append(fo.ToString("0.00"));
+            if (_covered) Frames.Append('C');
+        }
+        if (_traceLines >= TraceCap || _boxTrace >= BoxTraceCap) return;
         var wb = _box.worldBound;
-        float fo = _fadeEl != null && _fadeEl.panel != null ? _fadeEl.resolvedStyle.opacity : rs.opacity;
-        string anim = _hiding == null ? "shown" : _hideDone ? "hide done" : $"hide {Math.Min(100, (int)(_hiding.m_elapsedMs * 10 / Math.Max(1, _hiding.m_durationMs)) * 10)}%";
-        string key = $"disp {rs.display} vis {rs.visibility} op {rs.opacity:0.0} fade {fo:0.0} scale {_applied:0.###} at {(_settings != null ? 1f / _settings.m_ResolvedScale : 0f):0.###} px/unit box {wb.x:0},{wb.y:0} {wb.width:0}x{wb.height:0} {anim}{(_covered ? " COVERED by " + _coverWhat : "")}";
+        float px = _settings != null && _settings.m_ResolvedScale > 0f ? 1f / _settings.m_ResolvedScale : 0f;
+        string key = $"{(rs.display == DisplayStyle.None ? "display none, " : "")}{(rs.visibility == Visibility.Hidden ? "hidden, " : "")}{(rs.opacity < 0.995f ? "not opaque, " : "")}scale {_applied:0.###} at {px:0.###} px/unit, box {wb.x:0},{wb.y:0} {wb.width:0}x{wb.height:0}, {(_hiding == null ? "shown" : _hideDone ? "hide done" : "hiding")}{(_covered ? ", COVERED by " + _coverWhat : "")}";
         if (key == _last) return;
         _last = key;
-        _traceLines++;
-        Out.Line($"mload: {Since()} frame {Time.unscaledDeltaTime * 1000f:0} ms: {key}");
+        _traceLines++; _boxTrace++;
+        Out.Line($"mload: {Since()}, frame {Time.unscaledDeltaTime * 1000f:0} ms: {key}");
+    }
+
+    private static void LogFrames()
+    {
+        if (_framesLogged || _samples == 0) return;
+        _framesLogged = true;
+        Note($"mload: fade frames (ms since FM's hide/frame ms:FM's elapsed ms:opacity):{Frames}{(_samples >= SampleCap ? " (first " + SampleCap + ")" : "")}");
     }
 
     // Ten times a second: is something else drawn over the box's centre (later in the same panel)? Logged, not changed.
@@ -367,6 +396,7 @@ internal static class MatchLoadFade
         try
         {
             bool attached = _box.panel != null;
+            LogFrames();
             Note($"mload: box done ({why}) {Since()}{(_hideAt > 0 ? $", {(Now - _hideAt) * 1000f:0} ms after FM's hide" : ", never hidden by FM")}");
             _box.style.scale = new StyleScale(StyleKeyword.Null);
             // the box's own opacity (set only when FM's hide had nothing fading) stays at 0 while it is still attached

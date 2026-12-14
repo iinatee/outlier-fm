@@ -32,7 +32,7 @@ internal static class Projection
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly HashSet<IntPtr> Rejected = new();
     // separate log budgets: a repeating line must never spend another's (0.7.59's pizza lines never printed)
-    private static int _errNotes, _pizzaNotes, _scatterNotes, _valueNotes, _built;
+    private static int _errNotes, _pizzaNotes, _smallNotes, _scatterNotes, _valueNotes, _built;
 
     public static void Install(Harmony h)
     {
@@ -172,7 +172,7 @@ internal static class Projection
             if (stats != null && stats.Count >= 3)
             {
                 p.Sig = $"small:{w:0}x{h:0}";
-                if (_pizzaNotes++ < 16) Out.Line($"projection: pizza {w:0}x{h:0} too small for Outlier's names around it; FM's chart kept");
+                if (_smallNotes++ < 4) Out.Line($"projection: pizza {w:0}x{h:0} too small for Outlier's names around it; FM's chart kept");
             }
             return;
         }
@@ -195,7 +195,7 @@ internal static class Projection
         p.Plot = canvas;
         int hidden = HideFm(p);
         _built++;
-        if (_pizzaNotes++ < 16) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
+        if (_pizzaNotes++ < 10) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
         if (_valueNotes++ < 3) LogValues(ch, stats);
     }
 
