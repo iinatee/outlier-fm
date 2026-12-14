@@ -127,3 +127,12 @@
     overflow: hidden;
     opacity: 0;
 }
+
+/* Job Centre "Available" pill (A1214-L14): FM purple -> Outlier action slate */
+.data_display-string-thematic-accent.badges-background-color-purple-soft.badges-background-color-purple-soft.badges-background-color-purple-soft {
+    background-color: var(--olr-action);
+}
+
+.data_display-string-thematic-accent .badges-text-color-purple-soft.badges-text-color-purple-soft.badges-text-color-purple-soft {
+    color: var(--olr-accent);
+}

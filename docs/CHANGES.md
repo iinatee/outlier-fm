@@ -209,3 +209,4 @@ screens didn't.
 | Pre-match Team Selection header: the club band at 40% over the dark bar (same mix as the L09 veil), so the light subtitle reads; club colour kept as a muted accent | `styles/chrome.uss` | A1214-L13 |
 | Inbox story headers (NewsStoryHeaderDynamicBackground: club, competition, nation): FM's overlay-black-60 has no style, so the band showed at full strength; slate veil added under the content, colour kept muted | `menus.py` (story_headers_toned), `styles/chrome.uss` | A1214-L13 |
 | Load Game dialog: list frame at least 496px (was 470.5) and the details pane may shrink, so whole save names fit beside the 130px Last saved column | `styles/menus.uss` | A1214-S-L12b |
+| FM's purple accent badges (Job Centre 'Available' job-security pills, Set Piece wizard 'In Progress' badges, purple percentage labels) recoloured to Outlier action slate with steel-blue text | `styles/sweep.uss` | A1214-L14 |
