@@ -60,7 +60,9 @@ internal static class TableHeads
         if (!IsKeyStats(st))
         {
             // What the table calls itself and its headers, once per kind (to tune the match).
-            var d = $"{View(st)} [{string.Join(", ", Heads(st))}]";
+            var heads = Heads(st);
+            if (heads.Contains("Competition") || heads.Contains("Comp")) CompColour.Track(st);
+            var d = $"{View(st)} [{string.Join(", ", heads)}]";
             if (Described.Count < 40 && Described.Add(d)) Out.Line($"tableheads: other table {d}");
             return;
         }

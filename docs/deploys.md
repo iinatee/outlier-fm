@@ -24,6 +24,8 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B24 | 06:35 | 9a400f3 merge | 0.7.43 | gameworld `4272beb8…`, global `330d4647…`, matchday `a1cfbb29…`, rework `3be36ad0…`, state `64f4512a…`, identical; S12 FAIL 3, S17 form/meta/texts PASS |
 | B25 | 06:53 | 59da0e6 merge | 0.7.43 | gameworld `21faec0a…`, rework `d58f9d1c…`, state `64f498fd…`, identical; S12 PASS (closed), Breaking News table PASS |
 | B26 | 07:16 | a9bf19c (Look d49bf5d + Screens 665fa39) | 0.7.43 | fm-tokens `7d47d484…`, sweep `6c529e68…`, gameworld `79dd6429…`, rework `3748f457…`, state `7cfcff89…`, identical; L14 PASS, S24 footnote PASS. Workflow paused after this batch. |
+| B37 | 15:58 | 05e372a (Screens) | 0.7.49 | gameworld 2669e56c…, rework a0f1139e…, state ca614a25…, identical; BUG1 Set Pieces PASS, BUG2 tactics feedback FAIL 1 |
+| B36 | 15:49 | c0e1345 (Screens) + c65c3e4 (Data) | 0.7.49 (20404721…) | matchday ebf68105…, state 22c1c18a…, plugin identical; F6 PASS (closed), D14 PASS on fixture lists |
 | B35 | 15:38 | 5e05733 (Screens) | 0.7.48 | tableviews a38ebb35…, matchday e75129c8…, state 9311d58f…, identical; S29 PASS, F6 fail 3 (Reviewer) |
 | B34 | 15:32 | 6e71978 (Screens) | 0.7.48 | gameworld 679187f3…, tableviews 1be2689d…, state 94dfeebb…, identical; S28 PASS |
 | B33 | 15:26 | 309646f (Screens) + 5175754 (Data) | 0.7.48 (023e7920…) | gameworld 752bc2a8…, tableviews 20553f65…, matchday 0355a021…, state 0277bb45…, identical; D13 S29 PASS, F6 fail 2 |

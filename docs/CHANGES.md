@@ -181,8 +181,10 @@ screens didn't.
 - A1214-S30 Youth Setup overview: candidates table 12x7 with Facilities, Intake and Loans 4x3 under it; B team and U19 fixture lists 4x6 full height on the right.
 - A1214-S27 ClubStaffTileRow rows padding 3 px (olr-stf-row): Recruitment Team list ends on 4 whole rows.
 - A1214-S31 Stages rows 24 -> 30: removed after B32 (no effect in game; row height comes from code). S28 att 2: transfer value 160 (ranges), name 190, pos/role 180, club 170.
-- A5 F6 attempt 3: prediction names (#MatchPrediction .olr-mp-team) fixed 120 px on one line (att 2 width auto still measured 75).
+- A5 F6 Reviewer: prediction names (#MatchPrediction .olr-mp-team) fixed 140 px on one line ("Roda JC Kerkrade" is ~124 px).
 - A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 240 / reason 290 / level 70; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
+- A5 BUG1 Set Pieces: .olr-sp-group loses flex-grow/basis 0 (it collapsed the In/Out The Box lists to 0 height); .olr-sp-pitch align-items stretch (pitch content was centred at 278 px and clipped).
+- A5 BUG2 Club Vision tactics feedback (FeedbackTacticsBlock): 11 bullet lists FixedElementSize 0 -> 40, two-line bullets whole.
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
@@ -217,6 +219,7 @@ screens didn't.
 | 0.7.46 | v1.0 audit A5 (Data items): Key Findings Summary card fills the space under Defending with the team's three strongest and three weakest measures by score (A1214-D10). Youth Setup B Team "Average Age 0 years old" (FM's team.AverageAge is 0 there) shows the average of the team's players' ages (A1214-D11). A league position glued to a name ("Eredivisie(2nd)") gets its space (A1214-D12) |
 | 0.7.47 | B Team average age (A1214-D11, attempt 2): the tile's team is read from its BindingRemapper (where FM keeps it), so the age is computed. League position (A1214-D12, attempt 2, from dump B31-d12-pos): "(2nd)" is its own text after the league link, so it gets a 5 px left margin |
 | 0.7.48 | Individual Training (A5 E5 / S33): when the screen shows its empty "Select a player ..." pane (nothing selected), the first player is selected, once per pane; a user's own selection is never changed |
+| 0.7.49 | Competition colour on fixture lists (A1214-D14, F3/S25): in tables with a Competition column built by FM in code (Portal Overview Fixture Schedule tile, Portal > Fixture Schedule), each competition cell gets a 3 px bar in that competition's own colour |
 | Second bar's context tint 22% -> 10%: under Roda's yellow it read as an olive band across the whole bar; the cue stays, as an accent | `styles/chrome.uss` | A1214-L08 |
 | Club-colour headers toned, not removed (Nathan 13 Dec 21:09: keep club accents, just not overwhelming): the hover card banner, player portal header and contract talks' club header keep FM's club gradient under a 60% slate veil (new GLOBAL patch `menus.club_headers_toned`, `.olr-hdr-tone` in chrome.uss) | `menus.py`, `styles/chrome.uss` | A1214-L09 |
 | Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |
