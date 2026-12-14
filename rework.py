@@ -1065,13 +1065,16 @@ def fixture_row_venue(ctx):
     par = [r for r in t.refs if 'data' in t.refs[r] and cr in t.children(r)] if cr else []
     if len(par) == 1: n += _tag(t, par[0], 'olr-fx-comp')
     # A1214-S12 Reviewer (dump B23-s12-club): date 100, club 170 and result 60 are UXML-inline widths (not shown in the
-    # dump's inline list) that shrink together in proportion, so club names lost ~90 px. The widths go; rework.uss sizes
-    # date and comp to content with a floor, result 44, and the club takes the rest.
+    # dump's inline list) that shrink together in proportion, so club names lost ~90 px. Date and result widths go;
+    # rework.uss sizes date and comp to content with a floor, result 44, and only the club shrinks.
     pid = t.tt['inlineSheet']['m_PathID']
     sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
     st = sh.read_typetree() if sh else None
-    for name, cls in (('FixtureDate', 'olr-fx-date'), ('BindableSwitchElement_IsClub', 'olr-fx-club'),
-                      ('BindableSwitchElement_HasResult', 'olr-fx-res')):
+    # The club keeps its inline 170: it holds the row's measured width above the tile's (B24: with no club width the
+    # tile root shrank to its content, 190 of 289, and the club got 0). The club is the only cell that shrinks.
+    club = _one(t, 'BindableSwitchElement_IsClub', 'FixtureRow')
+    if club: n += _tag(t, club, 'olr-fx-club')
+    for name, cls in (('FixtureDate', 'olr-fx-date'), ('BindableSwitchElement_HasResult', 'olr-fx-res')):
         r = _one(t, name, 'FixtureRow')
         if not r: continue
         n += _tag(t, r, cls)
