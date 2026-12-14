@@ -141,7 +141,7 @@ internal static class Kits
         return sa > 0.25f && sb > 0.25f && dh < 0.04f && Mathf.Abs(va - vb) < 0.15f;
     }
 
-    private static Color? Parse(SI.Core.TypedValue v, out string raw)
+    internal static Color? Parse(SI.Core.TypedValue v, out string raw)
     {
         raw = Fm.Describe(v);
         try
