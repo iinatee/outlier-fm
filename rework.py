@@ -1354,9 +1354,10 @@ def club_history_layout(ctx):
 # Player Stats 4x8 (10 portrait lines ~54 px + ~70 = ~607 of 638; 4x6 cut its 8th line); About Rules 4x2 (whole at B44);
 # News 8x4 (FM's Portal news tile); Ins and Outs 4x4. Season Preview dropped (18-row list scrolls at any size here);
 # Team Stats dropped (4x4/8x4 = 5 team lines ~320 px in 307: cut; no 6-row slot left).
+# FAIL 4 (B50): Ins and Outs 4x4 cut its three labels -> 8x4 (four stats ~150 px each), News 4x4 (whole at B49).
 STAGES_PLAN = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (16, 0, 6, 6, (6, 6)),
                'PlayerStats': (22, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (22, 8, 4, 2, (4, 2)),
-               'News': (10, 6, 8, 4, (8, 4)), 'CompetitionSiteInsAndOuts': (18, 6, 4, 4, (4, 4))}
+               'CompetitionSiteInsAndOuts': (10, 6, 8, 4, (8, 4)), 'News': (18, 6, 4, 4, (4, 4))}
 
 
 @patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 26 columns')
@@ -1393,7 +1394,7 @@ def stages_layout(ctx):
     tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
                                  for e in STAGES_PLAN] if tt['m_placementBindings'] else []
     o.save_typetree(tt)
-    return 'table 10, fixtures + results 6x6, news 8x4, ins and outs 4x4, player stats 4x8, rules 4x2 = 26 columns'
+    return 'table 10, fixtures + results 6x6, ins and outs 8x4, news 4x4, player stats 4x8, rules 4x2 = 26 columns'
 
 
 # (A5 E9 option B, B47: Dynamics stacked row cards CRASHED FM on opening Squad > Dynamics (18:53); removed. FM's
@@ -1415,6 +1416,27 @@ def stages_grow_tags(ctx):
     n = sum(_tag(t, r, 'olr-st-grow') for r in rids); t.save()
     n += _tag(g, be[0], 'olr-st-grow'); g.save()
     return f'{n} wrappers tagged olr-st-grow'
+
+
+FIX_ROW_WIDE = '0ef22fe232e649743a3ed962f7b45f00'   # CompetitionSiteFixtures_8x4_Row (league positions either side)
+FIX_ROW = 'dddb90c20ede6f7489f1b97d217dca38'        # CompetitionSiteFixturesTile_Row (the fixture row alone)
+
+
+@patch(GAMEWORLD, 'Competition Stages fixtures/results 6x6: rows without league positions (names whole)')
+def stages_fixture_rows(ctx):
+    """CompetitionSiteFixturesTile_6x6 (only placed by stages_layout). B50: in the 449 px row, the two ~32 px position
+    cells left "Roda JC Kerkrade" ~10 px short as the away name. FM's plain row gives each club cell ~32 px more; the
+    league table beside the tiles already shows positions."""
+    t = ctx.tree('CompetitionSiteFixturesTile_6x6')
+    if not t: print('SKIP: no CompetitionSiteFixturesTile_6x6'); return None
+    n = 0
+    for r, ref in t.refs.items():
+        if not (ref.get('data') or {}).get('m_FullTypeName', '').endswith('StreamedObjectList'): continue
+        rt = ((t.sd(ref) or {}).get('data') or {}).get('RowTemplate') or {}
+        if rt.get('m_AssetGUID') == FIX_ROW_WIDE: rt['m_AssetGUID'] = FIX_ROW; n += 1
+    if n != 1: print('SKIP: 6x6 fixtures list not as expected', n); return None
+    t.save()
+    return 'row template CompetitionSiteFixturesTile_Row'
 
 
 def _fixed_rows(t, want, size, old=None):
