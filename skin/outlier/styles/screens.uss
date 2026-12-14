@@ -402,11 +402,8 @@
     margin-right: 6px;
 }
 
-/* Fixtures & Results as one clean table (Nathan 13 Dec 23:12: the boxed team pills inside boxed rows were "too much"; earlier
-   asks 18:04 "Box off the fixtures", 18:25 teams boxed, 20:59 standardised). Rows split by a hairline
-   (no box-in-box: the tile panel is the only box), each row 40px with everything centred on one line: time + TV | position, name, crest | v / score |
-   crest, name, position | match buttons. Team lines keep a fixed width either side of the centre so crests, names and
-   positions form straight columns down the list (the 20:59 standardising). Patch fixtures_boxed tags the elements. */
+/* Fixtures & Results as one clean table (Nathan 13 Dec 23:12 "too much"): no row boxes or team pills, hairline 40px
+   rows, time centred, fixed 320px team lines either side of the "v". Patch fixtures_boxed tags the elements. */
 .olr-fx-list.olr-fx-list { padding-top: 4px; }   /* the tile's own panel is the box: the list adds none */
 .olr-fx-row.olr-fx-row.olr-fx-row {
     border-width: 0;
@@ -425,13 +422,10 @@
 .olr-fx-row.olr-fx-row.olr-fx-row:hover {
     background-color: rgba(255, 255, 255, 0.035);
 }
-/* Kick-off time and TV icon: centred on the row (FM hangs them from the top), fixed column */
 .olr-fx-row #Time {
     align-self: center;
     min-width: 72px;
 }
-/* Team lines: plain text, no box. 320px each side of the centre; position at the outer edge in a quiet 40px column,
-   name + crest pushed to the inner edge next to the "v". */
 .olr-fx-team.olr-fx-team.olr-fx-team {
     width: 320px;
     max-width: 100%;
