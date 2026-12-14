@@ -221,11 +221,28 @@ internal static class Charts
                 try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
                 col = Tint(g);
             }
+            if (Unclipped.Add(el.Pointer)) Unclip(el, 0);
             var v = Named(el, "Value", 0);
             if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
             else TintTexts(el, col, 0);
         }
         return changed;
+    }
+
+    // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."). Let the text run
+    // past its box instead of ending in an ellipsis.
+    private static readonly HashSet<IntPtr> Unclipped = new();
+    private static void Unclip(VisualElement e, int depth)
+    {
+        if (e == null || depth > 4) return;
+        if (Unclipped.Count > 5000) Unclipped.Clear();
+        e.style.overflow = Overflow.Visible;
+        if (e.TryCast<TextElement>() != null)
+        {
+            e.style.textOverflow = TextOverflow.Clip;
+            e.style.whiteSpace = WhiteSpace.NoWrap;
+        }
+        for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
     }
 
     private static VisualElement Named(VisualElement e, string name, int depth)

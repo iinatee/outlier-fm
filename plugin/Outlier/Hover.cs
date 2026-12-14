@@ -344,7 +344,7 @@ internal static class Hover
                 if (now0 - _seenAt < 0.6f) break;   // give the skin's styles time to resolve first
                 // 0.7.23: the skin (cards.uss) owns the boxes (coordinator 00:01); Outlier only reports.
                 Found[t] = e;
-                if (_boxNotes++ < 40) Note($"hover: {L.Name} has NO visible box: #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                if (_boxNotes++ < 40) Note($"hover: {L.Name} box not detected (may sit deeper than the check looks): #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
                 if (t == 2) _colsFor = e;
                 break;
             }
