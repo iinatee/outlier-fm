@@ -45,12 +45,20 @@
 /* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where t... */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
   /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they... */
-  width: 120px;
+  /* s45-mp-name: 120 px at 14px wrapped "Roda JC Kerkrade"; columns are ~131, so 127 at 13px keeps it on one line */
+  width: 127px;
+  font-size: 13px;
   white-space: normal;
   overflow: visible;
   -unity-text-align: upper-center;
-  margin-left: 6px;
-  margin-right: 6px;
+  margin-left: 2px;
+  margin-right: 2px;
+}
+
+/* s45-mp-head: FM stacks capacity under the stadium name, indented 8 px (read as offset): one line, "Euroborg  22,525" */
+.olr-mp-plain #Header #StadiumExists {
+  flex-direction: row;
+  align-items: center;
 }
 
 /* the match + prediction half gets 58% of the card and the form + referee half... */
