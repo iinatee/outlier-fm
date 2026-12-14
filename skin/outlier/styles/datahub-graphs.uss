@@ -21,30 +21,30 @@
 }
 
 /* Zone bars (Team Analytics zone maps, set-piece first contacts): intensity 1-8. */
-.zone-map-bar-intensity-1 { background-color: rgba(132, 120, 224, 0.1); }
-.zone-map-bar-intensity-2 { background-color: rgba(132, 120, 224, 0.22); }
-.zone-map-bar-intensity-3 { background-color: rgba(60, 196, 245, 0.18); }
-.zone-map-bar-intensity-4 { background-color: rgba(60, 196, 245, 0.3); }
-.zone-map-bar-intensity-5 { background-color: rgba(78, 214, 126, 0.26); }
-.zone-map-bar-intensity-6 { background-color: rgba(78, 214, 126, 0.4); }
-.zone-map-bar-intensity-7 { background-color: rgba(255, 214, 10, 0.42); }
-.zone-map-bar-intensity-8 { background-color: rgba(255, 214, 10, 0.62); }
-.zonemap-label-background { background-color: rgb(15, 21, 29); }
+.zone-map-bar-intensity-1.zone-map-bar-intensity-1.zone-map-bar-intensity-1 { background-color: rgba(132, 120, 224, 0.1); }
+.zone-map-bar-intensity-2.zone-map-bar-intensity-2.zone-map-bar-intensity-2 { background-color: rgba(132, 120, 224, 0.22); }
+.zone-map-bar-intensity-3.zone-map-bar-intensity-3.zone-map-bar-intensity-3 { background-color: rgba(60, 196, 245, 0.18); }
+.zone-map-bar-intensity-4.zone-map-bar-intensity-4.zone-map-bar-intensity-4 { background-color: rgba(60, 196, 245, 0.3); }
+.zone-map-bar-intensity-5.zone-map-bar-intensity-5.zone-map-bar-intensity-5 { background-color: rgba(78, 214, 126, 0.26); }
+.zone-map-bar-intensity-6.zone-map-bar-intensity-6.zone-map-bar-intensity-6 { background-color: rgba(78, 214, 126, 0.4); }
+.zone-map-bar-intensity-7.zone-map-bar-intensity-7.zone-map-bar-intensity-7 { background-color: rgba(255, 214, 10, 0.42); }
+.zone-map-bar-intensity-8.zone-map-bar-intensity-8.zone-map-bar-intensity-8 { background-color: rgba(255, 214, 10, 0.62); }
+.zonemap-label-background.zonemap-label-background.zonemap-label-background { background-color: rgb(15, 21, 29); }
 
 /* Goal Analysis, Positions boxes. */
-.team-report-goal-analysis-positions-item-goals-scoring {
+.team-report-goal-analysis-positions-item-goals-scoring.team-report-goal-analysis-positions-item-goals-scoring.team-report-goal-analysis-positions-item-goals-scoring {
     background-color: rgba(78, 214, 126, 0.3);
     border-color: rgb(78, 214, 126);
     border-width: 1px;
     border-radius: 4px;
 }
-.team-report-goal-analysis-positions-item-goals-conceding {
+.team-report-goal-analysis-positions-item-goals-conceding.team-report-goal-analysis-positions-item-goals-conceding.team-report-goal-analysis-positions-item-goals-conceding {
     background-color: rgba(132, 120, 224, 0.32);
     border-color: rgb(132, 120, 224);
     border-width: 1px;
     border-radius: 4px;
 }
-.team-report-goal-analysis-positions-item-no-goals {
+.team-report-goal-analysis-positions-item-no-goals.team-report-goal-analysis-positions-item-no-goals.team-report-goal-analysis-positions-item-no-goals {
     background-color: rgb(20, 27, 36);
     border-color: rgb(43, 54, 68);
     border-width: 1px;
@@ -52,34 +52,34 @@
 }
 
 /* Goal Times bars. */
-.team-report-goal-analysis-goal-times-scoring { background-color: rgb(78, 214, 126); }
-.team-report-goal-analysis-goal-times-conceding { background-color: rgb(132, 120, 224); }
+.team-report-goal-analysis-goal-times-scoring.team-report-goal-analysis-goal-times-scoring.team-report-goal-analysis-goal-times-scoring { background-color: rgb(78, 214, 126); }
+.team-report-goal-analysis-goal-times-conceding.team-report-goal-analysis-goal-times-conceding.team-report-goal-analysis-goal-times-conceding { background-color: rgb(132, 120, 224); }
 
 /* Goal Areas and shot maps. */
-.data_display-graph-shotmap-data-type-data { background-color: rgba(78, 214, 126, 0.24); }
-.data_display-graph-shotmap-data-type-data-opponent { background-color: rgba(132, 120, 224, 0.28); }
-.data_display-graph-shotmap-data { border-color: rgb(62, 76, 94); }
-.data-display-data_display-graph-shotmap-layout { border-color: rgb(62, 76, 94); }
-.shot-map-string.body-language-very-positive-text-colour { color: rgb(78, 214, 126); }
-.shot-map-string.general-performance-much-worse { color: rgb(170, 160, 240); }
+.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data { background-color: rgba(78, 214, 126, 0.24); }
+.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent { background-color: rgba(132, 120, 224, 0.28); }
+.data_display-graph-shotmap-data.data_display-graph-shotmap-data.data_display-graph-shotmap-data { border-color: rgb(62, 76, 94); }
+.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout { border-color: rgb(62, 76, 94); }
+.shot-map-string.body-language-very-positive-text-colour.body-language-very-positive-text-colour.body-language-very-positive-text-colour { color: rgb(78, 214, 126); }
+.shot-map-string.general-performance-much-worse.general-performance-much-worse.general-performance-much-worse { color: rgb(170, 160, 240); }
 
 /* Formation Analysis: clear-cut chances for / against. */
 #ip-data-text { color: rgb(78, 214, 126); }
 #oop-data-text { color: rgb(132, 120, 224); }
-.team-report-formation-circle { background-color: rgb(169, 179, 192); }
+.team-report-formation-circle.team-report-formation-circle.team-report-formation-circle { background-color: rgb(169, 179, 192); }
 
 /* Set Pieces routine pie chart and legend. */
-.pie-chart-set-piece-colours {
+.pie-chart-set-piece-colours.pie-chart-set-piece-colours.pie-chart-set-piece-colours {
     --chart-colour-1: rgb(78, 214, 126);
     --chart-colour-2: rgb(60, 196, 245);
     --chart-colour-3: rgb(132, 120, 224);
 }
-.set-piece-pie-chart-routine-one { color: rgb(78, 214, 126); }
-.set-piece-pie-chart-routine-two { color: rgb(60, 196, 245); }
-.set-piece-pie-chart-routine-three { color: rgb(132, 120, 224); }
+.set-piece-pie-chart-routine-one.set-piece-pie-chart-routine-one.set-piece-pie-chart-routine-one { color: rgb(78, 214, 126); }
+.set-piece-pie-chart-routine-two.set-piece-pie-chart-routine-two.set-piece-pie-chart-routine-two { color: rgb(60, 196, 245); }
+.set-piece-pie-chart-routine-three.set-piece-pie-chart-routine-three.set-piece-pie-chart-routine-three { color: rgb(132, 120, 224); }
 
 /* Expanded scatter popup dots (same as the inline scatter tiles). */
-.scatter-graph-block-circle {
+.scatter-graph-block-circle.scatter-graph-block-circle.scatter-graph-block-circle {
     background-color: rgb(107, 119, 135);
     border-color: rgb(29, 38, 50);
     border-width: 1px;

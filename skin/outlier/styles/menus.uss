@@ -1,0 +1,393 @@
+/* Outlier's loading screens, main menu and processing screen (menus.py places the parts; this sheet styles them).
+   Sizes are stylesheet pixels: at 3440 x 1440 FM draws about 1.47 screen pixels per stylesheet pixel, so the game window
+   is about 2340 x 980 of these. Magenta (--olr-pop) is kept for data: here only the "outlier" point on the backdrop.
+   The processing card is FM's own card with more tiles (menus.py, processing_card_layout); tiles take the shared look.
+   Where an olr- class sits on an element that also carries FM classes with the same properties (the loading panel and
+   pictures), the class is repeated three times so it outweighs FM's rule (fm-override-findings). */
+
+/* ================================================================ backdrop
+   assets/olr-backdrop.png (tools_backdrop.py): the deep slate wash, with the sharp layer (.olr-art, below) carrying a
+   faint grid, a scatter plot on the right and one magenta point standing apart. It is drawn by the screen's root (.olr-load, .olr-loadgame); FM's own picture element is taken out.
+   13 Dec 05:48 in game: tinting FM's picture (--unity-image-tint-color) left the neon picture showing on Loading Game,
+   so the picture is now hidden outright (absolutely placed there, so nothing moves) or faded to nothing where it is in
+   the layout (start-up screen). */
+.olr-load-picture.olr-load-picture.olr-load-picture {
+    opacity: 0;
+}
+
+.olr-loadgame .olr-load-picture.olr-load-picture.olr-load-picture {
+    display: none;
+}
+
+/* The sharp layer: grid, points and outlier at full 3440 x 1440 in eight tiles (13 Dec 20:05 Nathan: the single
+   1024 px picture looked blurry). The root keeps only the soft wash (assets/olr-backdrop.png). */
+.olr-art {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.olr-art-tile {
+    position: absolute;
+    width: 25%;
+    height: 50%;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.olr-art-00 { left: 0; top: 0; background-image: url("assets/olr-art-00.png"); }
+.olr-art-01 { left: 25%; top: 0; background-image: url("assets/olr-art-01.png"); }
+.olr-art-02 { left: 50%; top: 0; background-image: url("assets/olr-art-02.png"); }
+.olr-art-03 { left: 75%; top: 0; background-image: url("assets/olr-art-03.png"); }
+.olr-art-10 { left: 0; top: 50%; background-image: url("assets/olr-art-10.png"); }
+.olr-art-11 { left: 25%; top: 50%; background-image: url("assets/olr-art-11.png"); }
+.olr-art-12 { left: 50%; top: 50%; background-image: url("assets/olr-art-12.png"); }
+.olr-art-13 { left: 75%; top: 50%; background-image: url("assets/olr-art-13.png"); }
+
+/* ================================================================ wordmark */
+.olr-wordmark {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 44px;
+    letter-spacing: 10px;
+    -unity-font-style: bold;
+    color: var(--olr-text);
+}
+
+.olr-wordmark-sub {
+    font-size: 14px;
+    letter-spacing: 1px;
+    color: var(--olr-soft);
+    margin-top: 2px;
+}
+
+/* ================================================================ start-up loading screen (LoadingScreen) */
+.olr-load {
+    background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.olr-load-mark {
+    position: absolute;
+    left: 64px;
+    bottom: 56px;
+    padding-left: 18px;
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+}
+
+/* ================================================================ career loading screen (LoadGameLoadingScreen) */
+.olr-loadgame.olr-loadgame.olr-loadgame {
+    background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* FM's panel: 672px wide with a picture behind it. Outlier: wider, solid, outlined, headed by the wordmark. */
+.olr-loadgame-panel.olr-loadgame-panel.olr-loadgame-panel {
+    width: 880px;
+    background-image: none;
+    background-color: rgba(22, 30, 40, 0.96);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-top-width: 3px;
+    border-top-color: var(--olr-accent);
+    border-radius: 6px;
+    padding: 28px 36px;
+    align-items: stretch;
+}
+
+.olr-load-mark-panel {
+    position: relative;
+    left: 0;
+    bottom: 0;
+    margin-bottom: 20px;
+    padding-left: 14px;
+}
+
+.olr-load-mark-panel .olr-wordmark {
+    font-size: 30px;
+    letter-spacing: 8px;
+}
+
+.olr-loadgame-panel .layout-divider-solid-horizontal.layout-divider-solid-horizontal.layout-divider-solid-horizontal {
+    background-color: var(--olr-line);
+}
+
+/* ================================================================ main menu
+   Nathan 13 Dec 20:59: "the background here should be the outlier skin". The menu's root draws the same backdrop as the
+   loading screens (wash + sharp layer, .olr-art), opaque, so FM's 3D club room and manager no longer show. */
+.olr-menu.olr-menu.olr-menu {
+    background-color: var(--olr-deep);
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* FM caps the header bar at 640px and makes it 100% wide. It now holds the wordmark too, so it sizes to its contents
+   (13 Dec 05:48: a 780px cap cut every button and wrapped the wordmark). */
+.mainmenu-headerbar.mainmenu-headerbar.mainmenu-headerbar {
+    width: auto;
+    max-width: none;
+    align-self: flex-start;
+    flex-shrink: 0;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 0 16px;
+    background-color: rgba(29, 38, 50, 0.92);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+}
+
+.olr-menu-mark {
+    flex-shrink: 0;
+    margin-right: 6px;
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left-width: 1px;
+    border-color: var(--olr-border-strong);
+    justify-content: center;
+}
+
+.olr-wordmark-menu {
+    font-size: 20px;
+    letter-spacing: 7px;
+}
+
+/* menu tiles: solid slate cards with an outline; the Load Most Recent tile keeps its club-coloured picture, softer */
+.layout-tile-base-container.startscreenVar.startscreenVar.startscreenVar {
+    background-color: rgba(22, 30, 40, 0.94);
+    border-radius: 6px;
+}
+
+.layout-tile-interaction-button.startscreenVar.startscreenVar.startscreenVar {
+    background-color: rgba(227, 232, 238, 0.02);
+}
+
+.layout-tile-interaction-button.startscreenVar.startscreenVar.startscreenVar:hover {
+    background-color: rgba(227, 232, 238, 0.06);
+}
+
+.startScreenTile .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+}
+
+.startScreenTile .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border:hover {
+    border-color: var(--olr-accent);
+}
+
+/* 13 Dec 16:00 Nathan: the start screen "lacks the same theme as the rest of the skin". FM's coloured pictures in the
+   menu tiles (club-tinted crest watermark, purple Shuffle Draft, red National Team, lilac Video Guides) give way to
+   Outlier's slate cards; their icons stay as accent-tinted line art. */
+.startscreen-load-most-recent-opacity.startscreen-load-most-recent-opacity.startscreen-load-most-recent-opacity {
+    opacity: 0;
+}
+
+.shuffle-draft-player-tile-background.shuffle-draft-player-tile-background.shuffle-draft-player-tile-background {
+    background-image: none;
+    background-color: rgba(22, 30, 40, 0.94);
+    border-radius: 6px;
+}
+
+.shuffle-draft-logo.shuffle-draft-logo.shuffle-draft-logo {
+    -unity-background-image-tint-color: var(--olr-accent);
+    opacity: 0.35;
+}
+
+.startScreenTile #BackgroundImage.startnewcareer_custom_bg_tile.startnewcareer_custom_bg_tile.startnewcareer_custom_bg_tile {
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: rgba(22, 30, 40, 0.94);
+}
+
+.start-screen-tile-manager-image.start-screen-tile-manager-image.start-screen-tile-manager-image {
+    width: 92px;
+    height: 104px;
+    top: auto;
+    bottom: 8px;
+    right: 8px;
+    -unity-background-image-tint-color: var(--olr-accent);
+    --unity-image-tint-color: var(--olr-accent);
+    opacity: 0.35;
+}
+
+/* descriptions: FM fixes them at 198 x 64 px (National Team) or 60% (Shuffle Draft) and cuts the end off; they take the
+   free width now, one size down */
+.start-screen-tile-description.start-screen-tile-description.start-screen-tile-description {
+    width: 74%;
+    height: auto;
+    min-height: 0;
+    flex-shrink: 0;
+    font-size: 12px;
+    overflow: visible;
+}
+
+.start-screen-shuffle-draft-content.start-screen-shuffle-draft-content.start-screen-shuffle-draft-content {
+    width: 76%;
+}
+
+/* Shuffle Draft mark: a small badge in the bottom-right corner, clear of the description (13 Dec 16:20 it sat under the text) */
+.start-screen-shuffle-draft-logo-inset.start-screen-shuffle-draft-logo-inset.start-screen-shuffle-draft-logo-inset {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    width: 64px;
+    height: 64px;
+}
+
+.startScreenTile .content-ellipsis-wrap.content-ellipsis-wrap.content-ellipsis-wrap {
+    font-size: 13px;
+}
+
+/* Video Guides: FM's animated lilac banner fades out under Outlier's heading; FM's button and link stay underneath */
+.start-screen-marketing-banner-image.start-screen-marketing-banner-image.start-screen-marketing-banner-image {
+    opacity: 0;
+}
+
+.olr-banner-box.olr-banner-box.olr-banner-box {
+    background-color: rgba(22, 30, 40, 0.94);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.olr-banner {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: flex-start;
+    padding: 14px 18px;
+}
+
+.olr-banner-title {
+    font-size: 20px;
+    letter-spacing: 4px;
+    -unity-font-style: bold;
+    color: var(--olr-accent);
+}
+
+.olr-banner-sub {
+    font-size: 13px;
+    color: var(--olr-soft);
+    white-space: normal;
+    margin-top: 10px;
+}
+
+/* ================================================================ photosensitivity warning (start-up)
+   FM's picture (navy-to-purple wash with glowing floor lines) is tinted out; Outlier's backdrop sits behind an outlined
+   slate card, with the wordmark bottom-left as on the loading screens. */
+.olr-warn.olr-warn.olr-warn {
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+    --unity-image-tint-color: rgba(0, 0, 0, 0);
+    background-color: var(--olr-deep);
+}
+
+.olr-warn-stage.olr-warn-stage.olr-warn-stage {
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    background-image: url("assets/olr-backdrop.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.olr-warn-card.olr-warn-card.olr-warn-card {
+    width: 600px;
+    padding: 28px 36px;
+    background-color: rgba(22, 30, 40, 0.96);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-top-width: 3px;
+    border-top-color: var(--olr-accent);
+    border-radius: 6px;
+}
+
+.olr-warn-icon.olr-warn-icon.olr-warn-icon {
+    -unity-background-image-tint-color: var(--olr-attr-20);
+}
+
+.startScreenTile .tile-title-color.tile-title-color.tile-title-color {
+    color: var(--olr-accent);
+}
+
+/* Load Most Recent: manager and FM's dedication remark fill the card's lower half (menus.py main_menu_recent_facts) */
+.olr-recent-facts {
+    margin-top: 16px;
+    padding: 12px 18px 8px 18px;
+    background-color: rgba(11, 16, 22, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+}
+
+.olr-recent-fact {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.olr-recent-label {
+    width: 96px;
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--olr-accent);
+}
+
+.olr-recent-value.olr-recent-value.olr-recent-value {
+    margin: 0;
+    font-size: 18px;
+    color: var(--olr-text);
+    white-space: normal;
+    -unity-font-style: bold;
+}
+
+.olr-recent-remark.olr-recent-remark.olr-recent-remark {
+    font-size: 14px;
+    -unity-font-style: italic;
+    color: rgba(220, 228, 238, 0.75);
+}
+
+/* ================================================================ injury return pills (everywhere FM shows them)
+   menus.py injury_pills: FM's bright status badges become soft Outlier pills sized to their text, on one line
+   (Nathan 13 Dec 21:50: "9 days - 4 weeks" wrapped out of the pill). Short = back within a day, mid = within 8 days. */
+.olr-inj-short, .olr-inj-mid, .olr-inj-long {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-self: flex-start;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-width: 1px;
+    border-radius: 4px;
+}
+
+.olr-inj-short > .body-sm, .olr-inj-mid > .body-sm, .olr-inj-long > .body-sm {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding-left: 0;
+    padding-right: 0;
+    font-size: 12px;
+}
+
+.olr-inj-short { background-color: rgba(78, 214, 126, 0.14); border-color: rgba(78, 214, 126, 0.45); }
+.olr-inj-short > .body-sm { color: #7AEECA; }
+.olr-inj-mid { background-color: rgba(157, 185, 218, 0.12); border-color: rgba(157, 185, 218, 0.40); }
+.olr-inj-mid > .body-sm { color: #C9D7E8; }
+.olr-inj-long { background-color: rgba(224, 112, 112, 0.14); border-color: rgba(224, 112, 112, 0.45); }
+.olr-inj-long > .body-sm { color: #F2A7A7; }
+
+/* Processing card: the Current Injuries tile drops its colour legend and sets the return line smaller, so five or six
+   injured players show without scrolling (the tile is 4 x 4 at most there). */
+.olr-proc .olr-inj-tile #Footer {
+    display: none;
+}
+
+.olr-proc .olr-inj-tile #Body .body-md {
+    font-size: 12px;
+}
