@@ -982,15 +982,19 @@ def names_whole_tables(ctx):
                 m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); n += 1
             o.save_typetree(tt)
     else: print('SKIP: no PreviousMeettingFixtureTableViewSettings_8x4')
-    o = ctx.objs.get('CompetitionStagesTile_8xN_TableViewSettings')
-    if o:   # A1214-S08 (dump B12-s08-cl2): CL table team cell 149 (scrollbar) < "Borussia Dortmund" 156; stats 32 -> 30
+    # A1214-S08 (dump B12-s08-cl2): CL table team cell 149 (scrollbar) < "Borussia Dortmund" 156. B13: 8xN alone at 30
+    # changed nothing, so the overview block uses another of the set (the row has 11 cells: 12xN with inf/form at 0).
+    # All three: stats 32 -> 28 (two-digit values and 3-letter headers fit), team ~149 -> ~181.
+    for view in ('CompetitionStagesTile_6xN_TableViewSettings', 'CompetitionStagesTile_8xN_TableViewSettings',
+                 'CompetitionStagesTile_12xN_TableViewSettings'):
+        o = ctx.objs.get(view)
+        if not o: print('SKIP: no', view); continue
         tt = o.read_typetree()
         for c in tt['m_tableView']['m_tableConfig']:
             m = c['m_columnMetadata']
-            if c['m_columnID'] not in ('position', 'team-compact', 'form') and m['m_widthOverride'] == 32.0:
-                m['m_widthOverride'] = 30.0; m['m_minWidthOverride'] = 30.0; n += 1
+            if c['m_columnID'] not in ('position', 'inf', 'team-compact', 'form') and m['m_widthOverride'] == 32.0:
+                m['m_widthOverride'] = 28.0; m['m_minWidthOverride'] = 28.0; n += 1
         o.save_typetree(tt)
-    else: print('SKIP: no CompetitionStagesTile_8xN_TableViewSettings')
     for view in ('PlayerHistorySummaryOutfieldTableViewSettings', 'PlayerHistorySummaryGoalkeeperTableViewSettings'):
         o = ctx.objs.get(view)
         if not o: print('SKIP: no', view); continue
@@ -1046,6 +1050,28 @@ def fixture_row_venue(ctx):
     if not v: return None
     n = _tag(t, v, 'olr-fx-venue'); t.save()
     return f'{n} tag'
+
+
+@patch(GLOBAL, 'Match report formation pitches fill their tile')
+def formation_pitch_wide(ctx):
+    """TeamFormationAdaptiveBlock (full match report, half/full-time team reports, match experience). A1214-S10, dump
+    B13-s10-pitch: the pitch switch is INLINE width 270 + max-width 270 inside a 532 px tile, so each of the 5 pitch
+    columns is 54 px and names were cut ("Summervil...") or ran together. The inline widths go; rework.uss lets the
+    pitch grow (min 270, the old size, so the player table beside it in other modes keeps its share)."""
+    t = ctx.tree('TeamFormationAdaptiveBlock')
+    if not t: print('SKIP: TeamFormationAdaptiveBlock not found'); return None
+    sw = _one(t, 'tactics-pitch-match-switch', 'formation block')
+    if not sw: return None
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    ri = t.refs[sw]['data'].get('m_RuleIndex', -1)
+    if sh is None or ri < 0: print('SKIP: formation pitch inline rule not found'); return None
+    st = sh.read_typetree(); props = st['m_Rules'][ri]['m_Properties']
+    keep = [p for p in props if p.get('m_Id') not in (131105, 131095)]   # width, max-width
+    if len(keep) != len(props) - 2: print('SKIP: formation pitch inline width/max-width not found'); return None
+    st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
+    n = _tag(t, sw, 'olr-fa-pitchw'); t.save()
+    return f'inline width removed, {n} tag'
 
 
 @patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')
