@@ -2,14 +2,7 @@
    Selectors are FM27's own (templates GameWorldBackground, PrimaryNavigationBar, PrimaryNavigationBarGradient,
    SecondaryNavigationBar; checked 12 Dec 2026). */
 
-/* ---- Background. FM draws a picture behind every screen (a blue gradient by default) and its tiles are see-through over
-   it. Outlier hides the picture: a plain deep slate, with solid tiles on top (fm-tokens.uss).
-   The picture is drawn twice: once behind the whole game (GameWorldBackground) and again inside each tool, report and
-   site screen (#Card-frame in FM's FigmaBase... templates, e.g. Messages and Club). Both are SIImage, an Image element,
-   which draws its picture as its image rather than a background: --unity-image-tint-color is the property that hides it.
-   #Card-frame also holds the screen's content, so its picture is tinted invisible rather than the element hidden.
-   On club screens (Recruitment, Training, player profiles) the club's picture still showed with the image tint alone,
-   so the background-image tint is cleared as well (12 Dec: to confirm in-game). */
+/* ---- Background: FM's picture behind every screen, hidden for the Outlier backdrop (see frame_backdrop_*). */
 #panel_root > BindableSwitchElement {
     background-color: var(--olr-deep);
 }
@@ -244,11 +237,8 @@
     background-color: var(--olr-action);
 }
 
-/* Drop-down menus as outlined tiles (Nathan 13 Dec 23:25 "Box these dropdowns too"; 23:56 "Fix the fluff": the first
-   pass tiled the label inside each entry, leaving the entry's 25px tick gutter and the sub-menu arrow outside the tile).
-   The tile is the whole entry: 28px, 6px in from the panel and 2px apart (rows keep 32px), tick gutter and arrow inside.
-   Cascading menus (section menus, Tactics > Opposition...) = .cascading-menu__folder__entry; gear menu =
-   FMMenuDropdownRow (fixed 195px: 183 + 2x6; entries x4 to beat FM's 3-class list rule); main nav menus = SIButton #navigation-dropdown-menu_item_base-default. */
+/* Drop-downs as 28px outlined tiles, 6px in from the panel, 2px apart. Nav menus (MainTabDropdownItem): the row's
+   25px tick/arrow gutters sit outside the item, so the item reaches over both (-22px) and the arrow draws on the tile. */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
@@ -259,6 +249,7 @@
 }
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
     height: 28px;
     min-height: 28px;
@@ -273,8 +264,15 @@
     border-radius: 5px;
     align-items: center;
 }
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
+    margin-left: -22px;
+    margin-right: -22px;
+    padding-left: 13px;
+    padding-right: 8px;
+}
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
+ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default:hover,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
     background-color: var(--olr-hover);
     border-color: var(--olr-border-strong);
@@ -406,11 +404,7 @@
     color: var(--olr-text);
 }
 
-/* The bookmark labels sat below the section tabs' text. Measured on Nathan's 21:9 screenshots (13 Dec, screen pixels):
-   unlifted, tab text cap-top 95 / baseline 112 and bookmark text 104 / 120; lifted 9px it went to 90 / 107, so 1px of
-   USS is 1.5 screen pixels at his scale and the true gap is 6px (9 screen pixels). Lifted 6px the bookmarks land on
-   95 / 111, level with the tabs. The tabs hang from the top of the bar while the bookmarks are centred in it. The divider
-   (on the area, not the list) stays put. */
+/* Bookmark labels lifted to the tabs' text line (measured 13 Dec, see git history). */
 #BookmarksList {
     translate: 0 -3.8px;   /* tiles level with the tab tiles (measured 22:36; navgeo log 22:52 confirms) */
 }
