@@ -101,13 +101,17 @@ internal static class League
 
     // Per template, per measure: sorted values of peers with 300+ minutes.
     private static readonly Dictionary<Template, float[][]> Dist = new();
-    public static int Peers(Template t) => Dist.TryGetValue(t, out var d) ? d.Max(a => a?.Length ?? 0) : 0;
+    public static int Peers(Template t) => World.Ready ? World.Peers(t) : Dist.TryGetValue(t, out var d) ? d.Max(a => a?.Length ?? 0) : 0;
     public static bool Ready => Dist.Count > 0;
     public static string Competition = "";
     public static int Reads;
+    // Who the percentiles are against: the home league until every league is read (World), then all of them.
+    public static string Scope => World.Ready ? $"{World.Leagues} leagues (reputation-weighted)" : Competition;
+    public static void WorldChanged() => Reads++;
 
     public static int? Pct(Template t, int measure, float v)
     {
+        if (World.Ready) { var w = World.Pct(t, measure, v); if (w != null) return w; }
         if (float.IsNaN(v) || !Dist.TryGetValue(t, out var d)) return null;
         var a = d[measure];
         if (a == null || a.Length < 5) return null;

@@ -184,7 +184,7 @@ internal static class Compare
         var cap = Lbl(top, "DATA COMPARISON", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        Lbl(top, $"Percentiles against each player's own position peers in {League.Competition} · {League.MinMinutes}+ minutes", 11.5f, Muted);
+        Lbl(top, $"Percentiles against each player's own position peers in {League.Scope} · {League.MinMinutes}+ minutes", 11.5f, Muted);
         KeyFindings.LensChips(top, Keep);
 
         var body = Row(_panel);
@@ -227,8 +227,10 @@ internal static class Compare
         body.Add(canvas);
         if (t == null) return;
         var w = League.View(t);
-        var slices = measures.Where(i => w.W[i] > 0).Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
-        Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f);
+        var idx = measures.Where(i => w.W[i] > 0).ToList();
+        var slices = idx.Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
+        Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f,
+            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, $"{t.Name.ToLowerInvariant()} peers in {League.Scope}"));
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)
@@ -262,12 +264,12 @@ internal static class Compare
             r.style.height = 19; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
-            Cell(r, 60, Num(lv), 12.5f, lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
+            Cell(r, 60, Num(lv), 12.5f, lp != null ? Band(lp.Value) : lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
             var lc = Box(r, 40); if (lp != null) Badge(lc, lp.Value.ToString(), Band(lp.Value), Deep, 30, 16, 10.5f);
             string lab = League.Measures[i].Label + (League.Measures[i].Label.EndsWith("%") || League.Measures[i].Label == "Clean sheets" ? "" : " / 90");
             Cell(r, 0, lab, 12, Hex(0xC9D1DB), TextAnchor.MiddleCenter);
             var rc = Box(r, 40); if (rp != null) Badge(rc, rp.Value.ToString(), Band(rp.Value), Deep, 30, 16, 10.5f);
-            Cell(r, 60, Num(rv), 12.5f, rWins ? Text : Soft, TextAnchor.MiddleRight).style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
+            Cell(r, 60, Num(rv), 12.5f, rp != null ? Band(rp.Value) : rWins ? Text : Soft, TextAnchor.MiddleRight).style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
         }
     }
 

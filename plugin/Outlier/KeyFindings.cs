@@ -23,7 +23,7 @@ internal static class KeyFindings
     private const string GridName = "ScalableBindableGridLayoutElement_KeyFindings";
     private const string RootName = "olr-keyfindings";
 
-    private static VisualElement _grid, _pending, _root, _content;
+    private static VisualElement _grid, _pending, _root, _content, _head;
     private static string _sig;
     private static bool _scatterLogged, _tilesDumped;
     private static int _stable;
@@ -56,10 +56,61 @@ internal static class KeyFindings
 
     private sealed class Scatter
     {
-        public readonly List<(Vector2 V, bool Own)> Points = new();
+        public readonly List<SPt> Points = new();
         public Vector2 XR, YR;
         public float XM, YM;
         public string XLabel = "", YLabel = "";
+    }
+
+    // One scatter point: values, ours or not, and the names FM's point record leads to (asked once, cached).
+    private sealed class SPt
+    {
+        public Vector2 V;
+        public bool Own;
+        public IntPtr Key;
+        public string Player => PtNames.TryGetValue(Key, out var n) ? n.P : null;
+        public string Team => PtNames.TryGetValue(Key, out var n) ? n.T : null;
+        public string Name => !string.IsNullOrEmpty(Player) ? Player : Team;
+    }
+
+    private static readonly Dictionary<IntPtr, (string P, string T)> PtNames = new();
+    private static readonly List<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> NameHandles = new();
+
+    private static float _namePokeAt;
+    private static void PokeNames()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (now - _namePokeAt < 0.4f) return;   // names arrive in bursts: one look again per burst
+        _namePokeAt = now;
+        Poke();
+    }
+
+    private static void AskNames(SI.Bindable.DynamicReference r)
+    {
+        var key = r.Pointer;
+        if (PtNames.ContainsKey(key)) return;
+        if (PtNames.Count > 4000) PtNames.Clear();
+        PtNames[key] = (null, null);
+        var tv = Fm.AsTyped(r);
+        try
+        {
+            NameHandles.Add(Fm.Request(tv, "Player.Name", v =>
+            {
+                string n = Fm.Text(v?.AsString() ?? "");
+                if (string.IsNullOrWhiteSpace(n)) return;
+                PtNames[key] = (n, PtNames.TryGetValue(key, out var o) ? o.T : null);
+                PokeNames();
+            }));
+            NameHandles.Add(Fm.Request(tv, "Team.Name", v =>
+            {
+                string n = Fm.Text(v?.AsString() ?? "");
+                if (string.IsNullOrWhiteSpace(n)) return;
+                PtNames[key] = (PtNames.TryGetValue(key, out var o) ? o.P : null, n);
+                PokeNames();
+            }));
+        }
+        catch { }
+        if (NameHandles.Count > 1500) Fm.Release(NameHandles);
     }
 
     private sealed class Finding
@@ -85,15 +136,18 @@ internal static class KeyFindings
         try
         {
             Census.Seen(chart);
+            Expand.NoticeChart(chart);
             var e = chart;
             for (int i = 0; i < 60 && e != null; i++, e = e.hierarchy.parent)
             {
-                if (e.name == RootName) return;
+                if (e.name == RootName || e.name == "olr-expand") return;
                 if (e.name == GridName)
                 {
                     if (_grid == null || _grid.Pointer != e.Pointer) _pending = e;
+                    Expand.NoticeSwitch(e.hierarchy.parent);
                     return;
                 }
+                if (e.name == "DataHubTabsContent") { Expand.NoticeSwitch(e); return; }
             }
         }
         catch { }
@@ -101,6 +155,7 @@ internal static class KeyFindings
 
     public static void Tick(float now)
     {
+        try { TickScatters(); } catch (Exception e) { Note("keyfindings: scatter: " + e.Message); }
         try
         {
             if (_pending != null)
@@ -121,7 +176,7 @@ internal static class KeyFindings
             Squad.Relens();
             var m = Harvest();
             if (m == null) return;
-            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion;
+            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0);
             if (m.Sig == _sig) { _stable++; return; }
             _stable = 0;
             _sig = m.Sig;
@@ -153,6 +208,16 @@ internal static class KeyFindings
         s.position = Position.Absolute;
         s.backgroundColor = Deep;
         s.overflow = Overflow.Hidden;
+        // Nathan 21:14: the key (competition, colour bands) holds at the top while the findings scroll.
+        _head = Row(_root);
+        _head.style.flexShrink = 0;
+        _head.style.justifyContent = Justify.SpaceBetween;
+        _head.style.alignItems = Align.Center;
+        _head.style.height = 34;
+        _head.style.paddingLeft = 8; _head.style.paddingRight = 8;
+        _head.style.marginBottom = 8;
+        _head.style.backgroundColor = Base;
+        _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = Line;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1;
         sv.verticalScrollerVisibility = ScrollerVisibility.Hidden;
@@ -162,6 +227,7 @@ internal static class KeyFindings
         _content.style.paddingLeft = 4; _content.style.paddingRight = 4; _content.style.paddingBottom = 24;
         sv.Add(_content);
         _host.hierarchy.Add(_root);
+        Fade.In(_root, 0.16f);
         Out.Line($"keyfindings: Outlier screen mounted over #{_switch.name} ({_switch.GetType().Name}) in #{_host.name} ({_host.GetType().Name}); FM's {_grid.hierarchy.childCount} Key Findings tiles hidden under it");
     }
 
@@ -182,7 +248,7 @@ internal static class KeyFindings
         }
         catch { }
         Out.Line("keyfindings: unmounted (" + why + ")");
-        _grid = _root = _content = _switch = _host = null;
+        _grid = _root = _content = _switch = _host = _head = null;
         _sig = null;
     }
 
@@ -320,7 +386,7 @@ internal static class KeyFindings
 
             sig.Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
             foreach (var s in f.Stats) sig.Append('|').Append(s.Subj.ToString("R")).Append(s.Comp.ToString("R"));
-            if (f.Scatter != null) sig.Append("|sc").Append(f.Scatter.Points.Count);
+            if (f.Scatter != null) sig.Append("|sc").Append(f.Scatter.Points.Count).Append('n').Append(f.Scatter.Points.Count(q => !string.IsNullOrEmpty(q.Name)));
         }
         if (m.Attacking == null && m.Defending == null && m.Others.Count == 0) return null;
         sig.Append("|o").Append(m.Overall.Length);
@@ -387,7 +453,9 @@ internal static class KeyFindings
             bool mine = false;
             try { mine = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             if (mine) own++;
-            sc.Points.Add((p.Value, mine));
+            var pt = new SPt { V = p.Value, Own = mine };
+            try { var r = p.DataRef; if (r != null) { pt.Key = r.Pointer; AskNames(r); } } catch { }
+            sc.Points.Add(pt);
         }
         if (!_scatterLogged) { _scatterLogged = true; Note($"keyfindings: scatter '{f.Title}' {sc.Points.Count} teams, {own} marked as ours, x {sc.XR} mean {sc.XM:0.##}, y {sc.YR} mean {sc.YM:0.##}"); }
         return sc.Points.Count > 0;
@@ -452,7 +520,7 @@ internal static class KeyFindings
     {
         string t = f.Title.ToLowerInvariant();
         foreach (var (k, h) in Headings) if (t.StartsWith(k)) return h;
-        return f.Competition;
+        return f.Competition.Replace(", ", " \u00b7 ");
     }
 
     // ---- building the screen -----------------------------------------------------
@@ -461,23 +529,16 @@ internal static class KeyFindings
     {
         Keep.Clear();
         _content.Clear();
+        _head.Clear();
 
         // Sized to fit the tab on one screen at Nathan's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
-        var head = Row(_content);
-        head.style.justifyContent = Justify.SpaceBetween;
-        head.style.alignItems = Align.Center;
-        head.style.height = 26;
-        head.style.marginTop = 4;
-        head.style.marginBottom = 8;
+        var head = _head;
         string comp = m.Competition.Replace(", ", " \u00b7 ");
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
-        Lbl(legend, "Place in the league's range", 12, Soft).style.marginRight = 4;
-        LegendSwatch(legend, Charts.BandGold, "Top 10%");
-        LegendSwatch(legend, Charts.BandGreen, "65+");
-        LegendSwatch(legend, Charts.BandBlue, "35+");
-        LegendSwatch(legend, Charts.BandViolet, "Lower");
+        Lbl(legend, "Score (0 = league's worst, 100 = best)", 12, Soft).style.marginRight = 4;
+        foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
         LegendLine(legend, "League average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
 
@@ -520,12 +581,35 @@ internal static class KeyFindings
         var how = Lbl(right, "Slices run from the league's worst team at the centre to its best at the edge, flipped where lower is better. The white arc is the league average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
-        // Row 2: the other findings, as bars (one row per measure) or FM's scatter.
+        // Row 2: the other findings, as pizzas or bars (Nathan 13 Dec 20:05: "Can these tables be expressed
+        // as charts too"; both kept, switched here), or FM's scatter.
         if (m.Others.Count > 0)
         {
+            var bar = Row(_content);
+            bar.style.marginTop = 14;
+            bar.style.height = 24;
+            bar.style.alignItems = Align.Center;
+            bar.style.justifyContent = Justify.SpaceBetween;
+            var capRow = Row(bar);
+            capRow.style.alignItems = Align.Center;
+            var acc = new VisualElement();
+            acc.style.width = 3; acc.style.height = 12; acc.style.marginLeft = 2; acc.style.marginRight = 8;
+            acc.style.backgroundColor = Hex(0x9DB9DA);
+            capRow.Add(acc);
+            var fc = Lbl(capRow, "FINDINGS", 12, Muted);
+            fc.style.letterSpacing = 1.2f;
+            Lbl(capRow, "Hover a slice for its value, league average and range", 12, Muted).style.marginLeft = 14;
+            var sw = Row(bar);
+            sw.style.alignItems = Align.Center;
+            var sl = Lbl(sw, "SHOW AS", 10.5f, Muted);
+            sl.style.letterSpacing = 1f;
+            sl.style.marginRight = 4;
+            ChipButton(sw, "Pizzas", FindingsAsPizza, () => { FindingsAsPizza = true; Poke(); }, Keep);
+            ChipButton(sw, "Bars", !FindingsAsPizza, () => { FindingsAsPizza = false; Poke(); }, Keep);
+
             var row2 = Row(_content);
-            row2.style.height = 240;
-            row2.style.marginTop = 12;
+            row2.style.height = FindingsAsPizza ? 330 : 240;
+            row2.style.marginTop = 8;
             for (int i = 0; i < m.Others.Count; i++)
             {
                 var f = m.Others[i];
@@ -535,7 +619,8 @@ internal static class KeyFindings
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
                 p.Add(body);
-                if (f.Scatter != null) ScatterBody(body, f.Scatter);
+                if (f.Scatter != null) ScatterBody(body, f.Scatter, f);
+                else if (FindingsAsPizza && f.Stats.Count >= 3) FindingPizza(body, f.Stats);
                 else Bars(body, f.Stats);
             }
         }
@@ -556,7 +641,7 @@ internal static class KeyFindings
 
     private static readonly (string Head, float W, bool Right)[] SquadCols =
     {
-        ("POS", 84, false), ("PLAYER", 0, false), ("AGE", 56, true), ("APPS", 64, true), ("MINS", 76, true), ("AV RAT", 76, true),
+        ("POS", 84, false), ("PLAYER", 0, false), ("KEY MEASURES  ·  VALUE AND PERCENTILE AGAINST POSITION PEERS", KeyN * KeyW, false), ("AGE", 56, true), ("APPS", 64, true), ("MINS", 76, true), ("AV RAT", 76, true),
         ("SCORE", 86, false), ("STANDS OUT", 400, false), ("WEAK SPOT", 230, false), ("TEMPLATE", 170, false),
     };
 
@@ -582,7 +667,7 @@ internal static class KeyFindings
         capRow.Add(accent);
         var cap = Lbl(capRow, "SQUAD \u00b7 DATA VIEW", 12, Muted);
         cap.style.letterSpacing = 1.2f;
-        string comp = string.IsNullOrEmpty(League.Competition) ? "the league" : League.Competition;
+        string comp = string.IsNullOrEmpty(League.Scope) ? "the league" : League.Scope;
         var lensNote = Lbl(top, League.Lens == null
             ? $"Each player against his position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
             : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against each player's own position peers in {comp}", 12, Muted);
@@ -621,15 +706,32 @@ internal static class KeyFindings
                 var g = Row(t);
                 g.style.height = 24;
                 g.style.alignItems = Align.Center;
-                g.style.paddingLeft = 12;
                 g.style.backgroundColor = Hex(0x111821);
                 g.style.borderTopWidth = 1; g.style.borderTopColor = Hex(0x222C38);
+                var gc = Row(g);
+                gc.style.width = SquadCols[0].W; gc.style.flexShrink = 0; gc.style.paddingLeft = 12; gc.style.alignItems = Align.Center;
                 var bar = new VisualElement();
                 bar.style.width = 3; bar.style.height = 12; bar.style.marginRight = 8;
                 bar.style.backgroundColor = Family(group);
-                g.Add(bar);
-                var gl = Lbl(g, (group?.Name ?? "Other").ToUpperInvariant() + "S", 10.5f, Hex(0x7D889A), true);
+                gc.Add(bar);
+                var gl = Lbl(gc, (group?.Name ?? "Other").ToUpperInvariant() + "S", 10.5f, Hex(0x7D889A), true);
                 gl.style.letterSpacing = 1f;
+                gl.style.flexShrink = 0;
+                var gn = new VisualElement();
+                gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = 120;
+                g.Add(gn);
+                // The key measures' names, over their columns.
+                var gk = Row(g);
+                gk.style.width = SquadCols[2].W; gk.style.flexShrink = 0;
+                foreach (var mi in KeyMeasures(group))
+                {
+                    var kc = Row(gk);
+                    kc.style.width = KeyW; kc.style.flexShrink = 0; kc.style.paddingLeft = 12; kc.style.paddingRight = 6;
+                    Clip(Lbl(kc, League.Measures[mi].Label + (League.Measures[mi].Label.EndsWith("%") || League.Measures[mi].Label == "Clean sheets" ? "" : " / 90"), 10.5f, Hex(0x9AA6B6)));
+                }
+                float rest = 0;
+                for (int k = 3; k < SquadCols.Length; k++) rest += SquadCols[k].W;
+                var gr = new VisualElement(); gr.style.width = rest; gr.style.flexShrink = 0; g.Add(gr);
             }
             bool trusted = p.Minutes >= League.MinMinutes;
             var r = Row(t);
@@ -648,28 +750,32 @@ internal static class KeyFindings
             Clip(pl);
 
             var c1 = SquadCell(r, 0, false, false);
+            c1.style.alignItems = Align.Center;
+            var pp = p;
+            PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp));   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
             Fill(NameLink(c1, p.Raw, p.Name, 13.5f, Text, true));
-            Lbl(SquadCell(r, SquadCols[2].W, true, false), Whole(p.Age), 13, Soft);
-            Lbl(SquadCell(r, SquadCols[3].W, true, false), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
-            Lbl(SquadCell(r, SquadCols[4].W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
+            KeyCells(SquadCell(r, SquadCols[2].W, false, false), p, trusted);
+            Lbl(SquadCell(r, SquadCols[3].W, true, false), Whole(p.Age), 13, Soft);
+            Lbl(SquadCell(r, SquadCols[4].W, true, false), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
+            Lbl(SquadCell(r, SquadCols[5].W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
             float rt = p.Rating;
-            Lbl(SquadCell(r, SquadCols[5].W, true, false), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
+            Lbl(SquadCell(r, SquadCols[6].W, true, false), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
                 rt >= 7.5f ? Hex(0x4ED67E) : rt >= 7.0f ? Hex(0x3CC4F5) : Soft, true);
 
-            var c6 = SquadCell(r, SquadCols[6].W, false, false);
+            var c6 = SquadCell(r, SquadCols[7].W, false, false);
             c6.style.justifyContent = Justify.Center;
             if (p.Score != null && trusted) Badge(c6, p.Score.Value.ToString(), Band(p.Score.Value), Deep, 38, 22, 13);
             else Lbl(c6, "-", 13, Muted);
             if (!trusted)
             {
-                var lm = Lbl(SquadCell(r, SquadCols[7].W, false, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686));
+                var lm = Lbl(SquadCell(r, SquadCols[8].W, false, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686));
                 Fill(lm);
-                SquadCell(r, SquadCols[8].W, false, false);
-                Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), TemplateText(p.Template), 12.5f, Soft));
+                SquadCell(r, SquadCols[9].W, false, false);
+                Fill(Lbl(SquadCell(r, SquadCols[10].W, false, false), TemplateText(p.Template), 12.5f, Soft));
                 continue;
             }
 
-            var c7 = SquadCell(r, SquadCols[7].W, false, false);
+            var c7 = SquadCell(r, SquadCols[8].W, false, false);
             foreach (var (label, pct) in p.Top)
             {
                 var it = Row(c7);
@@ -680,7 +786,7 @@ internal static class KeyFindings
                 il.style.marginLeft = 7;
                 Fill(il);
             }
-            var c8 = SquadCell(r, SquadCols[8].W, false, false);
+            var c8 = SquadCell(r, SquadCols[9].W, false, false);
             foreach (var (label, pct) in p.Low)
             {
                 Badge(c8, pct.ToString(), Band(pct), Deep, 30, 18, 11);
@@ -688,11 +794,77 @@ internal static class KeyFindings
                 il.style.marginLeft = 7;
                 Fill(il);
             }
-            Fill(Lbl(SquadCell(r, SquadCols[9].W, false, false), TemplateText(p.Template), 12.5f, Soft));
+            Fill(Lbl(SquadCell(r, SquadCols[10].W, false, false), TemplateText(p.Template), 12.5f, Soft));
         }
-        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65+, blue 35+, violet below.", 12, Muted);
+        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65\u201389, blue 35\u201364, violet under 35.", 12, Muted);
         note.style.marginTop = 10;
         note.style.whiteSpace = WhiteSpace.Normal;
+    }
+
+    // Nathan 13 Dec 20:42: use the empty space in the squad table. Each player's key measures for his
+    // template (the highest weights under the current lens): value, a percentile bar and the percentile.
+    private const int KeyN = 5;
+    private const float KeyW = 128;
+
+    private static List<int> KeyMeasures(League.Template t)
+    {
+        if (t == null) return new List<int>();
+        var w = League.View(t);
+        return Enumerable.Range(0, League.Measures.Length).Where(i => w.W[i] > 0)
+            .OrderByDescending(i => w.W[i]).ThenBy(i => i).Take(KeyN).ToList();
+    }
+
+    // Outlier's player tip: used by the hover icon only if FM's own card can't be shown.
+    internal static Tip.Info PlayerTip(Squad.Player p)
+    {
+        bool trusted = p.Minutes >= League.MinMinutes;
+        var i = new Tip.Info { Title = p.Name, Accent = Family(p.Template) };
+        i.Row("Position", string.IsNullOrEmpty(p.Pos) ? p.Template?.Name ?? "-" : $"{p.Pos} \u00b7 {p.Template?.Name}");
+        if (!float.IsNaN(p.Age)) i.Row("Age", Whole(p.Age));
+        i.Row("Minutes", Whole(p.Minutes));
+        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture));
+        if (p.Score != null && trusted) i.Row("Data score", $"{p.Score.Value} / 100", Band(p.Score.Value));
+        if (trusted && p.Template != null)
+            foreach (var mi in KeyMeasures(p.Template))
+            {
+                float v = p.Values[mi];
+                if (float.IsNaN(v) || float.IsInfinity(v)) continue;
+                var pc = League.Pct(p.Template, mi, v);
+                i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
+            }
+        i.Note = trusted ? $"Percentiles against {p.Template?.Name.ToLowerInvariant()} peers in {League.Scope}" : $"Under {League.MinMinutes} minutes: too few to rate";
+        return i;
+    }
+
+    private static void KeyCells(VisualElement cell, Squad.Player p, bool trusted)
+    {
+        cell.style.paddingLeft = 0; cell.style.paddingRight = 0;
+        foreach (var mi in KeyMeasures(p.Template))
+        {
+            var k = Row(cell);
+            k.style.width = KeyW; k.style.flexShrink = 0; k.style.alignItems = Align.Center;
+            k.style.paddingLeft = 12; k.style.paddingRight = 6;
+            float v = p.Values[mi];
+            bool has = !float.IsNaN(v) && !float.IsInfinity(v);
+            int? pc = trusted && has ? League.Pct(p.Template, mi, v) : null;
+            var vl = Lbl(k, has ? Num(v) : "-", 13, !trusted ? Hex(0x6B7686) : pc != null ? Band(pc.Value) : Text, trusted);
+            vl.style.width = 40; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.marginRight = 8;
+            var track = new VisualElement();
+            track.style.width = 44; track.style.height = 5; track.style.backgroundColor = Track; track.style.flexShrink = 0;
+            Radius(track, 2);
+            k.Add(track);
+            if (pc != null)
+            {
+                var fill = new VisualElement();
+                fill.style.position = Position.Absolute; fill.style.left = 0; fill.style.top = 0; fill.style.bottom = 0;
+                fill.style.width = new StyleLength(new Length(Mathf.Max(pc.Value, 4), LengthUnit.Percent));
+                fill.style.backgroundColor = Band(pc.Value);
+                Radius(fill, 2);
+                track.Add(fill);
+                var pl = Lbl(k, pc.Value.ToString(), 11, Band(pc.Value), true);
+                pl.style.marginLeft = 6; pl.style.width = 22;
+            }
+        }
     }
 
     private static string Whole(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture);
@@ -773,7 +945,8 @@ internal static class KeyFindings
             r.style.borderTopColor = Hex(0x222C38);
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
-            var v = Lbl(r, Num(s.Subj), 13.5f, Text, true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
+            // Nathan 21:19: values in their band colour.
+            var v = Lbl(r, Num(s.Subj), 13.5f, Charts.Band(s.T), true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
             var a = Lbl(r, Num(s.Comp), 13, Muted); a.style.width = 60; a.style.unityTextAlign = TextAnchor.MiddleRight;
             var dc = new VisualElement(); dc.style.width = 24; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
@@ -782,6 +955,21 @@ internal static class KeyFindings
             dc.Add(dot);
         }
         return t;
+    }
+
+    internal static bool FindingsAsPizza = true;
+
+    // One finding as a pizza: slice = place in the league's range (band colour), white arc = league average,
+    // value and short name at each slice; the hover tip has the rest.
+    private static void FindingPizza(VisualElement body, List<Stat> stats)
+    {
+        body.style.alignItems = Align.Center;
+        body.style.justifyContent = Justify.Center;
+        // Names only: the value shows when the slice is hovered (Nathan 13 Dec 20:24).
+        const float R = 100, labelW = 140;
+        float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 18;
+        var canvas = Canvas(body, w, h);
+        PizzaWithLabels(canvas, stats, new Vector2(w / 2, h / 2), R, labelW, 0f, 12f, 0f, Keep);
     }
 
     private static void Bars(VisualElement body, List<Stat> stats)
@@ -818,19 +1006,25 @@ internal static class KeyFindings
             tick.style.top = -3; tick.style.bottom = -3; tick.style.width = 2;
             tick.style.backgroundColor = Text;
             bar.Add(tick);
-            var v = Lbl(r, Num(s.Subj), 13, Text, true);
+            var v = Lbl(r, Num(s.Subj), 13, Charts.Band(s.T), true);
             v.style.width = 52;
             v.style.unityTextAlign = TextAnchor.MiddleRight;
         }
     }
 
-    private static void ScatterBody(VisualElement body, Scatter sc)
+    // Nathan 21:55: "Outlier scatter graphs should be interactable. this doesn't make sense." Every dot
+    // answers the mouse (name, club, both values with their percentile among the dots), ours are named on
+    // the plot by surname away from other dots, a key says what pink means, and FM's own sentence under the
+    // plot says what the verdict chip is based on.
+    private static readonly List<(VisualElement Plot, List<(Vector2 P, SPt Pt)> Pts, Rect Done)> ScatterLabels = new();
+
+    private static void ScatterBody(VisualElement body, Scatter sc, Finding f)
     {
         var wrap = new VisualElement();
         wrap.style.flexGrow = 1;
         body.Add(wrap);
-        if (!string.IsNullOrEmpty(sc.YLabel)) Lbl(wrap, sc.YLabel + " ↑", 11, Muted).style.marginBottom = 4;
-        var plot = new VisualElement();
+        if (!string.IsNullOrEmpty(sc.YLabel)) Lbl(wrap, sc.YLabel + " \u2191", 11, Muted).style.marginBottom = 4;
+        var plot = new VisualElement { name = "olr-kf-scatter" };
         plot.style.flexGrow = 1;
         plot.style.backgroundColor = Hex(0x1A222D);
         Radius(plot, 4);
@@ -839,38 +1033,160 @@ internal static class KeyFindings
         foreach (var p in sc.Points) { xlo = Mathf.Min(xlo, p.V.x); xhi = Mathf.Max(xhi, p.V.x); ylo = Mathf.Min(ylo, p.V.y); yhi = Mathf.Max(yhi, p.V.y); }
         float fx(float x) => xhi - xlo > 1e-6f ? 0.06f + 0.88f * (x - xlo) / (xhi - xlo) : 0.5f;
         float fy(float y) => yhi - ylo > 1e-6f ? 0.06f + 0.88f * (y - ylo) / (yhi - ylo) : 0.5f;
-        var points = sc.Points.Select(p => (new Vector2(fx(p.V.x), fy(p.V.y)), p.Own)).ToList();
+        var points = sc.Points.Select(p => (P: new Vector2(fx(p.V.x), fy(p.V.y)), Pt: p)).ToList();
         float mx = fx(sc.XM), my = fy(sc.YM);
+        int hot = -1;
+        Vector2 At(Rect r, Vector2 v) => new(r.x + r.width * v.x, r.y + r.height * (1 - v.y));
         Paint(plot, (p, r) =>
         {
             p.strokeColor = new Color(1, 1, 1, 0.35f);
             p.lineWidth = 1;
             Dashed(p, new Vector2(r.x + r.width * mx, r.y), new Vector2(r.x + r.width * mx, r.yMax));
             Dashed(p, new Vector2(r.x, r.y + r.height * (1 - my)), new Vector2(r.xMax, r.y + r.height * (1 - my)));
-            foreach (var (v, own) in points.OrderBy(q => q.Own))
-            {
-                var c = new Vector2(r.x + r.width * v.x, r.y + r.height * (1 - v.y));
-                p.fillColor = own ? Pop : Dot;
-                p.BeginPath();
-                p.Arc(c, own ? 5.5f : 4f, Angle.Degrees(0), Angle.Degrees(360));
-                p.Fill();
-            }
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < points.Count; i++)
+                {
+                    var (v, pt) = points[i];
+                    if (pt.Own != (pass == 1)) continue;
+                    var c = At(r, v);
+                    bool h = i == hot;
+                    p.fillColor = pt.Own ? Pop : new Color(Dot.r, Dot.g, Dot.b, hot >= 0 && !h ? 0.45f : 0.8f);
+                    p.BeginPath();
+                    p.Arc(c, pt.Own ? 5.5f : h ? 5.5f : 4f, Angle.Degrees(0), Angle.Degrees(360));
+                    p.Fill();
+                    if (pt.Own || h)
+                    {
+                        p.strokeColor = Color.white;
+                        p.lineWidth = 1.5f;
+                        p.BeginPath();
+                        p.Arc(c, (pt.Own ? 5.5f : 5.5f) + 2f, Angle.Degrees(0), Angle.Degrees(360));
+                        p.Stroke();
+                    }
+                }
         });
-        var mine = points.FirstOrDefault(q => q.Own);
-        if (mine.Own && !string.IsNullOrEmpty(_team))
+        int hotFrame = -10;
+        string yName = string.IsNullOrEmpty(sc.YLabel) ? "Y" : sc.YLabel, xName = string.IsNullOrEmpty(sc.XLabel) ? "X" : sc.XLabel;
+        float[] ys = sc.Points.Select(q => q.V.y).ToArray(), xs = sc.Points.Select(q => q.V.x).ToArray();
+        string Pct(float[] all, float v)
         {
-            var l = Lbl(plot, _team, 12, Pop, true);
-            l.style.position = Position.Absolute;
-            l.style.right = new StyleLength(new Length((1 - mine.Item1.x) * 100f, LengthUnit.Percent));
-            l.style.bottom = new StyleLength(new Length(mine.Item1.y * 100f, LengthUnit.Percent));
-            l.style.marginRight = 9;
-            l.style.marginBottom = -8;
+            int below = 0, eq = 0;
+            foreach (var a in all) { if (a < v - 1e-6f) below++; else if (Mathf.Abs(a - v) <= 1e-6f) eq++; }
+            int pc = Mathf.Clamp(Mathf.RoundToInt(100f * (below + 0.5f * eq) / Mathf.Max(1, all.Length)), 0, 100);
+            return Tip.Ord(pc) + " percentile";
         }
-        if (!string.IsNullOrEmpty(sc.XLabel))
+        Tip.Add(plot, (lp, r) =>
         {
-            var x = Lbl(wrap, sc.XLabel + " →", 11, Muted);
-            x.style.alignSelf = Align.FlexEnd;
-            x.style.marginTop = 4;
+            int best = -1; float bd = 10f;
+            for (int i = 0; i < points.Count; i++)
+            {
+                float d = Vector2.Distance(At(r, points[i].P), lp);
+                if (d < bd || (Mathf.Abs(d - bd) < 0.5f && points[i].Pt.Own)) { bd = d; best = i; }
+            }
+            if (best != hot) { hot = best; plot.MarkDirtyRepaint(); }
+            hotFrame = Time.frameCount;
+            if (best < 0) return null;
+            var pt = points[best].Pt;
+            var info = new Tip.Info { Title = pt.Name ?? (pt.Own ? "Ours" : "Another player"), Accent = pt.Own ? Pop : Dot };
+            if (!string.IsNullOrEmpty(pt.Player) && !string.IsNullOrEmpty(pt.Team)) info.Row("Club", pt.Team, pt.Own ? Pop : Text);
+            info.Row(yName, $"{Num(pt.V.y)}  \u00b7  {Pct(ys, pt.V.y)}");
+            info.Row(xName, $"{Num(pt.V.x)}  \u00b7  {Pct(xs, pt.V.x)}");
+            int same = points.Count(q => Vector2.Distance(At(r, q.P), At(r, points[best].P)) < 3f) - 1;
+            info.Note = $"Percentiles among the {points.Count} on this chart" + (same > 0 ? $"; {same} more on the same spot." : ".");
+            return info;
+        });
+        // un-highlight once the mouse leaves (the tip stops asking): TickScatters
+        ScatterHot.Add((plot, () => hotFrame, () => { if (hot >= 0) { hot = -1; plot.MarkDirtyRepaint(); } }));
+        ScatterLabels.Add((plot, points, default));
+
+        // key + x axis name on one line
+        var foot = Row(wrap);
+        foot.style.alignItems = Align.Center;
+        foot.style.justifyContent = Justify.SpaceBetween;
+        foot.style.marginTop = 4;
+        var key = Row(foot);
+        key.style.alignItems = Align.Center;
+        KeyDot(key, Pop, "Ours");
+        KeyDot(key, Dot, "Others in the league");
+        var dl = new VisualElement(); dl.style.width = 14; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.45f); dl.style.marginLeft = 10; dl.style.marginRight = 5;
+        key.Add(dl);
+        Lbl(key, "Average", 11, Muted);
+        if (!string.IsNullOrEmpty(sc.XLabel)) Lbl(foot, sc.XLabel + " \u2192", 11, Muted);
+        if (f != null && !string.IsNullOrEmpty(f.Summary))
+        {
+            var why = Lbl(wrap, f.Summary, 11.5f, Soft);
+            why.style.whiteSpace = WhiteSpace.Normal;
+            why.style.marginTop = 4;
+        }
+    }
+
+    private static readonly List<(VisualElement Plot, Func<int> Frame, System.Action Clear)> ScatterHot = new();
+
+    private static void KeyDot(VisualElement row, Color c, string text)
+    {
+        var d = new VisualElement();
+        d.style.width = 8; d.style.height = 8; d.style.marginRight = 5; d.style.marginLeft = 8;
+        d.style.backgroundColor = c;
+        Radius(d, 4);
+        row.Add(d);
+        Lbl(row, text, 11, Muted);
+    }
+
+    // Each frame: drop highlights the mouse has left, and name our dots once the plot has a size.
+    private static void TickScatters()
+    {
+        for (int i = ScatterHot.Count - 1; i >= 0; i--)
+        {
+            var (plot, frame, clear) = ScatterHot[i];
+            if (plot.panel == null) { ScatterHot.RemoveAt(i); continue; }
+            if (Time.frameCount - frame() > 1) clear();
+        }
+        for (int i = ScatterLabels.Count - 1; i >= 0; i--)
+        {
+            var (plot, pts, done) = ScatterLabels[i];
+            if (plot.panel == null) { ScatterLabels.RemoveAt(i); continue; }
+            var r = plot.contentRect;
+            if (float.IsNaN(r.width) || r.width < 40 || r.height < 40) continue;
+            ScatterLabels.RemoveAt(i);
+            PlaceNames(plot, pts, r);
+        }
+    }
+
+    private static void PlaceNames(VisualElement plot, List<(Vector2 P, SPt Pt)> pts, Rect r)
+    {
+        Vector2 At(Vector2 v) => new(r.x + r.width * v.x, r.y + r.height * (1 - v.y));
+        var dots = pts.Select(q => At(q.P)).ToList();
+        var taken = new List<Rect>();
+        foreach (var (v, pt) in pts.Where(q => q.Pt.Own))
+        {
+            string full = pt.Name;
+            if (string.IsNullOrEmpty(full)) continue;
+            string shortName = !string.IsNullOrEmpty(pt.Player) ? full.Split(' ').Last() : full;
+            var c = At(v);
+            float w = shortName.Length * 12f * 0.62f + 8, h = 16;
+            Rect? spot = null;
+            foreach (var cand in new[]
+            {
+                new Rect(c.x + 9, c.y - h / 2, w, h), new Rect(c.x - 9 - w, c.y - h / 2, w, h),
+                new Rect(c.x - w / 2, c.y - 10 - h, w, h), new Rect(c.x - w / 2, c.y + 10, w, h),
+                new Rect(c.x + 8, c.y - h - 4, w, h), new Rect(c.x + 8, c.y + 4, w, h),
+                new Rect(c.x - 8 - w, c.y - h - 4, w, h), new Rect(c.x - 8 - w, c.y + 4, w, h),
+            })
+            {
+                if (cand.x < r.x + 2 || cand.xMax > r.xMax - 2 || cand.y < r.y + 2 || cand.yMax > r.yMax - 2) continue;
+                if (taken.Any(t => t.Overlaps(cand))) continue;
+                var inflated = new Rect(cand.x - 4, cand.y - 4, cand.width + 8, cand.height + 8);
+                if (dots.Any(d => inflated.Contains(d))) continue;   // never over a dot
+                spot = cand;
+                break;
+            }
+            if (spot == null) continue;   // no clear spot: the name is in the hover tip
+            taken.Add(spot.Value);
+            var l = Lbl(plot, shortName, 12, Pop, true);
+            l.pickingMode = PickingMode.Ignore;
+            l.style.position = Position.Absolute;
+            l.style.left = spot.Value.x;
+            l.style.top = spot.Value.y;
+            l.style.unityTextAlign = TextAnchor.MiddleLeft;
         }
     }
 
@@ -904,6 +1220,7 @@ internal static class KeyFindings
             p.Arc(c, r0 + 1, Angle.Degrees(0), Angle.Degrees(360));
             p.Fill();
         }, keep);
+        Tip.Add(canvas, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i]); });
 
         for (int i = 0; i < n; i++)
         {
@@ -927,8 +1244,32 @@ internal static class KeyFindings
             if (namesOnly) { Lbl(block, Nice(s).Replace(" / 90", ""), nSize, Soft).style.unityTextAlign = ta; continue; }
             Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
             Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta;
-            Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
+            if (aSize > 0) Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
         }
+    }
+
+    // One wording for the colour bands everywhere (Nathan 21:14: "make sure their names are all the same").
+    internal static readonly (Color C, string W)[] ScoreBands =
+        { (Hex(0xFFD60A), "90+"), (Hex(0x4ED67E), "65\u201389"), (Hex(0x3CC4F5), "35\u201364"), (Hex(0x8478E0), "Under 35") };
+    internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
+    internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100).";
+
+    // What the hover tip shows for one measure: the value, the league's average and range, and where it sits.
+    internal static Tip.Info StatTip(Stat s)
+    {
+        // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the average, the league's
+        // best and worst, then the score that places ours between them.
+        string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
+        var info = new Tip.Info { Title = full, Accent = Charts.Band(s.T) };
+        info.Row(TipWho ?? (string.IsNullOrEmpty(_team) ? "Ours" : _team), Num(s.Subj), Charts.Band(s.T)).Row("League average", Num(s.Comp));
+        if (!float.IsNaN(s.Min) && !float.IsNaN(s.Max))
+        {
+            float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
+            info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
+        }
+        info.Row("Score", $"{Mathf.RoundToInt(s.T * 100)} / 100", Charts.Band(s.T));
+        info.Note = ScoreNote + (s.Neg ? " Lower is better here." : "");
+        return info;
     }
 
     // ---- small builders --------------------------------------------------------------
@@ -961,10 +1302,12 @@ internal static class KeyFindings
         return row;
     }
 
-    private static void Chip(VisualElement row, string text, League.Template t, List<object> keep)
+    private static void Chip(VisualElement row, string text, League.Template t, List<object> keep) =>
+        ChipButton(row, text, League.Lens == t, () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } }, keep);
+
+    // A small Outlier toggle button (lens chips, view switches).
+    internal static Button ChipButton(VisualElement row, string text, bool on, System.Action a, List<object> keep)
     {
-        bool on = League.Lens == t;
-        System.Action a = () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } };
         var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(a);
         keep.Add(a); keep.Add(d);
         var b = new Button(d) { text = text };
@@ -981,6 +1324,9 @@ internal static class KeyFindings
         Border(b, 1, on ? Hex(0x5A7090) : Hex(0x2F3B4A));
         Radius(b, 4);
         row.Add(b);
+        if (on) Tip.Hot(b, Hex(0x33475E), Hex(0x3E5672), Hex(0x5A7090), Hex(0x7A92B4));
+        else Tip.Hot(b, Hex(0x141B24), Hex(0x223040), Hex(0x2F3B4A), Hex(0x5A7090));
+        return b;
     }
 
     // TEMPLATE column: the player's own template, plus the lens while one is on ("Centre-back · as DM").

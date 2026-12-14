@@ -1,0 +1,815 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using SI.Bindable;
+using SI.Bindable.Charts;
+using SI.Core;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// Finances (Nathan 13 Dec 21:06: "I want to see interactive pie charts, alongside interactive graphs for
+// the finances").
+//
+// On FM's finance overview block (FinanceOverviewGraphsBlock, root #frames-transfer-budget-graphs):
+//  * FM's four line charts (balance, profit/loss projection, income, expenditure) answer the mouse: a
+//    marker on the nearest month and a tip with the month and the amount. Nothing is added inside FM's
+//    charts: the tip and the marker live in the panel root.
+//  * Income and expenditure breakdowns as donuts: hover a slice for the item, amount and share; chips
+//    pick the period (this month, last month, this season, last season). They go in the containers the
+//    skin's rework adds (#OlrFinIncomePie, #OlrFinExpPie) or, without them, in a row at the end of FM's
+//    income and expenditure frames.
+// Read only: amounts come from FM's own bindings on the block's club.
+internal static class Finance
+{
+    private const string BlockName = "frames-transfer-budget-graphs";
+    private static VisualElement _block;
+    private static TypedValue _club;
+    private static readonly List<object> Keep = new();
+    private static readonly HashSet<IntPtr> Tipped = new();
+    private static float _next, _clubAt;
+    private static int _notes;
+
+    // Money: FM's charts may hold thousands. The factor turns a chart number into money, checked against
+    // FM's own printed balance (#OveralValue).
+    private static string _sym = "£";
+    private static double _lineFactor = double.NaN;
+    private static float _factorAt;
+
+    public static void Notice(VisualElement block)
+    {
+        if (block == null) return;
+        if (_block != null && _block.Pointer == block.Pointer) return;
+        _block = block;
+        _club = null;
+        _clubAt = 0;
+        _lineFactor = double.NaN;
+        _factorAt = 0;
+        Pies.Clear();
+        Tipped.Clear();
+        Keep.Clear();
+        Margins.Clear();
+        _next = 0;
+        if (_notes++ < 20) Out.Line("finance: overview block seen");
+    }
+
+    public static bool Wants(VisualElement e) => e.name == BlockName;
+
+    // Census finds the block within about two seconds; that left the donut space empty at first
+    // (Nathan 22:13). When FM opens a screen, look for the block straight away, a few times a second
+    // for three seconds (FM fills the screen over a few frames).
+    private static VisualElement _look;
+    private static float _lookUntil, _lookAt;
+
+    public static void Look(VisualElement screen)
+    {
+        if (screen == null) return;
+        _look = screen;
+        _lookUntil = Time.realtimeSinceStartup + 3f;
+        _lookAt = 0;
+    }
+
+    private static void TickLook(float now)
+    {
+        if (_look == null) return;
+        if (now > _lookUntil || _look.panel == null) { _look = null; return; }
+        if (now < _lookAt) return;
+        _lookAt = now + 0.1f;
+        VisualElement b = null;
+        try { b = _look.Q(BlockName, (string)null); } catch { }
+        if (b == null) return;
+        _look = null;
+        Notice(b);
+    }
+
+    // ---- FM's axis labels carry their year; the four plots line up (rework thread for Nathan 21:50:
+    // "Can't see years, the charts aren't aligned properly") ------------------------------------------
+
+    public static void Install(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(SILineChart), nameof(SILineChart.BuildXAxisLabels)),
+            postfix: new HarmonyMethod(typeof(Finance), nameof(XLabelsPostfix)));
+        Out.Line("finance: watching finance graph axis labels");
+    }
+
+    private static bool IsFinanceChart(VisualElement el)
+    {
+        if (el == null) return false;
+        if (el.name == "OveralChart" || el.name == "ProjectionChart" || el.name == "FMLineChart_TotalIncome" || el.name == "FMLineChart_Expenditures") return true;
+        return el.ClassListContains("fm-finance-graph-overal") || el.ClassListContains("fm-finance-graph-projections")
+            || el.ClassListContains("fm-finance-graph-income") || el.ClassListContains("fm-finance-graph-expenditures") || el.ClassListContains("olr-fin-chart");
+    }
+
+    private static int _yearNotes;
+
+    private static void XLabelsPostfix(SILineChart __instance)
+    {
+        try
+        {
+            if (!IsFinanceChart(__instance)) return;
+            var labels = __instance.m_xAxisLabels;
+            if (labels == null || labels.Count == 0) return;
+            int year = -1, prev = -1, changed = 0;
+            var before = new List<string>();
+            for (int i = 0; i < labels.Count; i++)
+            {
+                var l = labels[i];
+                if (l == null) continue;
+                string t = Fm.Text(l.text ?? "").Trim();
+                before.Add(t);
+                var parts = t.Split(new[] { ' ', '\'' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0) continue;
+                int m = Array.IndexOf(Months, parts[0].Length >= 3 ? parts[0].Substring(0, 3).ToLowerInvariant() : "");
+                if (m < 0) return;   // not a month axis
+                if (parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out var y)) year = y < 100 ? 2000 + y : y;
+                else if (year > 0 && prev >= 0 && m <= prev) year++;
+                prev = m;
+                if (year < 0 || parts.Length > 1) continue;
+                l.text = $"{parts[0]} {year % 100:00}";
+                l.style.whiteSpace = WhiteSpace.NoWrap;
+                l.style.overflow = Overflow.Visible;
+                l.style.unityTextAlign = TextAnchor.UpperCenter;
+                changed++;
+            }
+            if (changed > 0 && _yearNotes++ < 6) Out.Line($"finance: years added to #{__instance.name}'s axis ({string.Join(", ", before)})");
+        }
+        catch (Exception e) { if (_notes++ < 20) Out.Line("finance: axis years: " + e.Message); }
+    }
+
+    // The plot area starts after FM's y-axis gutter, which is as wide as that chart's longest label, so the
+    // four plots start at different x. Charts in the same column get a left margin that lines them up.
+    private static readonly Dictionary<IntPtr, float> Margins = new();
+    private static float _alignAt;
+
+    private static void AlignCharts(float now)
+    {
+        if (now < _alignAt) return;
+        _alignAt = now + 0.5f;
+        var charts = new List<(VisualElement El, SILineChart Lc, float Base)>();
+        foreach (var e in Walk(_block))
+        {
+            if (!IsFinanceChart(e)) continue;
+            var lc = e.TryCast<SILineChart>();
+            if (lc == null) continue;
+            float x0 = PlotLeft(e, lc);
+            if (float.IsNaN(x0)) continue;
+            Margins.TryGetValue(e.Pointer, out var mine);
+            charts.Add((e, lc, x0 - mine));
+        }
+        if (charts.Count < 2) return;
+        // columns: charts whose boxes start within 120 px of each other
+        var groups = new List<List<(VisualElement El, SILineChart Lc, float Base)>>();
+        foreach (var c in charts.OrderBy(c => c.El.worldBound.x))
+        {
+            var g = groups.FirstOrDefault(gr => Mathf.Abs(gr[0].El.worldBound.x - c.El.worldBound.x) < 120f);
+            if (g == null) groups.Add(g = new());
+            g.Add(c);
+        }
+        foreach (var g in groups)
+        {
+            if (g.Count < 2) continue;
+            float target = g.Max(c => c.Base);
+            foreach (var c in g)
+            {
+                float want = Mathf.Round(target - c.Base);
+                Margins.TryGetValue(c.El.Pointer, out var have);
+                if (Mathf.Abs(want - have) < 1f) continue;
+                Margins[c.El.Pointer] = want;
+                c.El.style.marginLeft = want;
+                if (_notes++ < 30) Out.Line($"finance: #{c.El.name} plot moved {want:0} px right to line up with its column");
+            }
+        }
+    }
+
+    // Where the plot starts, in panel coordinates: the first data point's x (the line starts on the axis), else FM's Origin.
+    private static float PlotLeft(VisualElement el, SILineChart lc)
+    {
+        try
+        {
+            var series = lc.m_series;
+            if (series != null && series.Count > 0)
+            {
+                var locs = series[0].DataPointLocations;
+                if (locs != null && locs.Count > 1)
+                {
+                    float minX = float.MaxValue;
+                    for (int i = 0; i < locs.Count; i++) minX = Mathf.Min(minX, locs[i].x);
+                    if (minX > -2 && minX < el.layout.width) return el.LocalToWorld(new Vector2(minX, 0)).x;
+                }
+            }
+            var o = lc.Origin;
+            if (o.x > 0 && o.x < el.layout.width) return el.LocalToWorld(new Vector2(o.x, 0)).x;
+        }
+        catch { }
+        return float.NaN;
+    }
+
+    public static void Tick(float now)
+    {
+        TickMarker();
+        TickLook(now);
+        foreach (var p in Pies.Values) p.TickHot();
+        if (_block == null || now < _next) return;
+        _next = now + 0.3f;
+        try
+        {
+            if (_block.panel == null) { _block = null; Pies.Clear(); return; }
+            HookCharts();
+            AlignCharts(now);
+            // Nathan 22:13: "the space should at least be there" while it loads. The donut boxes (same size
+            // as the finished ones) go in as soon as the screen is seen, before FM's club binding answers.
+            Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true);
+            Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now, placeOnly: true);
+            if (_club == null)
+            {
+                if (now < _clubAt) return;
+                _clubAt = now + 0.5f;
+                _club = Fm.Context(_block, "club", out var where);
+                if (_club == null) { if (_notes++ < 20) Out.Line("finance: no club binding above the block yet"); return; }
+                if (_notes++ < 20) Out.Line($"finance: club from {where}");
+            }
+            Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now);
+            Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now);
+        }
+        catch (Exception e) { if (_notes++ < 20) Out.Line("finance: " + e.Message); }
+    }
+
+    // ---- FM's line charts answer the mouse ------------------------------------------------------------
+
+    private static void HookCharts()
+    {
+        foreach (var e in Walk(_block))
+        {
+            SILineChart lc;
+            try { lc = e.TryCast<SILineChart>(); } catch { lc = null; }
+            if (lc == null || Tipped.Contains(e.Pointer)) continue;
+            Tipped.Add(e.Pointer);
+            var el = e;
+            string title = ChartTitle(el);
+            Tip.Add(el, (lp, r) => LineTip(el, lc, title, lp, r));
+            if (_notes++ < 20) Out.Line($"finance: hover values on '{title}' (#{el.name})");
+        }
+    }
+
+    private static string ChartTitle(VisualElement el)
+    {
+        bool Has(string c) => el.ClassListContains(c);
+        if (Has("fm-finance-graph-overal") || el.name == "OveralChart") return "Overall balance";
+        if (Has("fm-finance-graph-projections") || el.name == "ProjectionChart") return "Profit / (loss) this season";
+        if (Has("fm-finance-graph-income") || el.name == "FMLineChart_TotalIncome") return "Income";
+        if (Has("fm-finance-graph-expenditures") || el.name == "FMLineChart_Expenditures") return "Expenditure";
+        return "Finances";
+    }
+
+    private static VisualElement _marker, _markerDot;
+    private static int _markerFrame = -10;
+
+    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r)
+    {
+        var series = lc.m_series;
+        if (series == null || series.Count == 0) return null;
+        var s0 = series[0];
+        var pts = s0.DataPoints;
+        if (pts == null || pts.Count == 0) return null;
+        int n = pts.Count;
+        var locs = s0.DataPointLocations;
+        float w = el.layout.width, h = el.layout.height;
+        bool locOk = locs != null && locs.Count == n && n > 1;
+        if (locOk)
+        {
+            float minX = float.MaxValue, maxX = float.MinValue;
+            for (int i = 0; i < n; i++)
+            {
+                var v = locs[i];
+                if (float.IsNaN(v.x) || v.x < -2 || v.x > w + 2 || v.y < -2 || v.y > h + 2) { locOk = false; break; }
+                minX = Mathf.Min(minX, v.x); maxX = Mathf.Max(maxX, v.x);
+            }
+            if (maxX - minX < 4) locOk = false;
+        }
+        float X(int i)
+        {
+            if (locOk) return locs[i].x;
+            var o = lc.Origin; var cs = lc.ChartSize;
+            return o.x + (n <= 1 ? 0 : cs.x * i / (n - 1f));
+        }
+        int best = -1; float bd = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            float d = Mathf.Abs(X(i) - lp.x);
+            if (d < bd) { bd = d; best = i; }
+        }
+        if (best < 0) return null;
+        float step = n > 1 ? Mathf.Abs(X(n - 1) - X(0)) / (n - 1) : 40f;
+        if (bd > Mathf.Max(step * 0.75f, 14f)) return null;
+
+        double f = LineFactor();
+        var p = pts[best];
+        var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Hex(0xE07B39) : title == "Income" ? Charts.BandGreen : Hex(0x9DB9DA) };
+        string lab = WithYear(pts, best);
+        if (!string.IsNullOrWhiteSpace(lab)) info.Row("When", lab);
+        int shown = 0;
+        for (int k = 0; k < series.Count; k++)
+        {
+            var sk = series[k];
+            var pk = sk.DataPoints;
+            if (pk == null || best >= pk.Count) continue;
+            var dp = pk[best];
+            if (!dp.HasValue) continue;
+            double v = dp.Value * f;
+            info.Row(series.Count > 1 ? (k == 0 ? "Amount" : "Line " + (k + 1)) : "Amount", Cash(v), v < 0 ? Hex(0xE0605A) : Text);
+            shown++;
+        }
+        if (shown == 0) info.Row("Amount", "no figure yet");
+
+        // marker on that month
+        float ly = locOk ? locs[best].y : float.NaN;
+        var world = el.LocalToWorld(new Vector2(X(best), 0));
+        var top = el.LocalToWorld(Vector2.zero);
+        var bottom = el.LocalToWorld(new Vector2(0, h));
+        Marker(el, world.x, top.y, bottom.y, float.IsNaN(ly) ? float.NaN : el.LocalToWorld(new Vector2(0, ly)).y);
+        return info;
+    }
+
+    // FM labels only the first point with its year ("Oct 28", then "Feb", "Jun" ...): carry the year forward,
+    // adding one each time the months wrap round (Nathan 21:50: "Can't see years").
+    private static readonly string[] Months = { "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec" };
+
+    private static string WithYear(Il2CppSystem.Collections.Generic.List<SILineChart.DataPoint> pts, int idx)
+    {
+        string Lab(int i) => Fm.Text(pts[i].Label ?? "").Trim();
+        string target = Lab(idx);
+        int year = -1, prevMonth = -1;
+        for (int i = 0; i <= idx; i++)
+        {
+            var parts = Lab(i).Split(new[] { ' ', '\'' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) continue;
+            int m = Array.IndexOf(Months, parts[0].Length >= 3 ? parts[0].Substring(0, 3).ToLowerInvariant() : "");
+            if (m < 0) return target;   // not month labels: leave FM's text alone
+            if (parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out var y)) year = y < 100 ? 2000 + y : y;
+            else if (year > 0 && prevMonth >= 0 && m < prevMonth) year++;
+            prevMonth = m;
+        }
+        if (year < 0) return target;
+        var head = target.Split(' ')[0];
+        return head.Length >= 3 ? $"{char.ToUpperInvariant(head[0])}{head.Substring(1, 2).ToLowerInvariant()} {year}" : target;
+    }
+
+    private static void Marker(VisualElement el, float x, float y0, float y1, float yDot)
+    {
+        var root = el.panel?.visualTree;
+        if (root == null) return;
+        if (_marker == null || _marker.panel == null || _marker.hierarchy.parent == null || _marker.panel != el.panel)
+        {
+            _marker?.RemoveFromHierarchy();
+            _markerDot?.RemoveFromHierarchy();
+            _marker = new VisualElement { name = "olr-fin-marker", pickingMode = PickingMode.Ignore };
+            _marker.style.position = Position.Absolute;
+            _marker.style.width = 1;
+            _marker.style.backgroundColor = new Color(1, 1, 1, 0.45f);
+            _markerDot = new VisualElement { name = "olr-fin-marker-dot", pickingMode = PickingMode.Ignore };
+            _markerDot.style.position = Position.Absolute;
+            _markerDot.style.width = 10; _markerDot.style.height = 10;
+            _markerDot.style.backgroundColor = Text;
+            Radius(_markerDot, 5);
+            Border(_markerDot, 2, Deep);
+            root.Add(_marker);
+            root.Add(_markerDot);
+        }
+        var a = root.WorldToLocal(new Vector2(x, y0));
+        var b = root.WorldToLocal(new Vector2(x, y1));
+        _marker.style.left = a.x;
+        _marker.style.top = a.y;
+        _marker.style.height = Mathf.Max(1, b.y - a.y);
+        _marker.style.display = DisplayStyle.Flex;
+        if (!float.IsNaN(yDot))
+        {
+            var d = root.WorldToLocal(new Vector2(x, yDot));
+            _markerDot.style.left = d.x - 5;
+            _markerDot.style.top = d.y - 5;
+            _markerDot.style.display = DisplayStyle.Flex;
+        }
+        else _markerDot.style.display = DisplayStyle.None;
+        _marker.BringToFront();
+        _markerDot.BringToFront();
+        _markerFrame = Time.frameCount;
+    }
+
+    private static void TickMarker()
+    {
+        if (_marker == null || Time.frameCount - _markerFrame <= 1) return;
+        if (_marker.style.display.value != DisplayStyle.None) _marker.style.display = DisplayStyle.None;
+        if (_markerDot != null && _markerDot.style.display.value != DisplayStyle.None) _markerDot.style.display = DisplayStyle.None;
+    }
+
+    // The chart numbers against FM's printed balance: 1, or 1000 when FM's charts count in thousands.
+    private static double LineFactor()
+    {
+        if (!double.IsNaN(_lineFactor)) return _lineFactor;
+        if (Time.realtimeSinceStartup < _factorAt) return 1;
+        _factorAt = Time.realtimeSinceStartup + 2f;   // not every hovered frame while FM's figures are missing
+        double f = 1;
+        try
+        {
+            string txt = null;
+            SILineChart bal = null;
+            foreach (var e in Walk(_block))
+            {
+                if (e.name == "OveralValue") txt = TextOf(e);
+                if (bal == null && (e.name == "OveralChart" || e.ClassListContains("fm-finance-graph-overal"))) bal = e.TryCast<SILineChart>();
+            }
+            var (sym, money) = ParseCash(txt);
+            if (sym != null) _sym = sym;
+            double last = double.NaN;
+            var pts = bal?.m_series != null && bal.m_series.Count > 0 ? bal.m_series[0].DataPoints : null;
+            if (pts != null) for (int i = pts.Count - 1; i >= 0; i--) if (pts[i].HasValue) { last = pts[i].Value; break; }
+            if (!double.IsNaN(money) && !double.IsNaN(last) && Math.Abs(last) > 1e-9) f = Snap(money / last);
+            if (_notes++ < 20) Out.Line($"finance: balance printed '{txt}' = {money}, chart's last point {last} -> factor {f}, currency '{_sym}'");
+            if (double.IsNaN(money) || double.IsNaN(last)) { _lineFactor = double.NaN; return f; }
+        }
+        catch (Exception e) { if (_notes++ < 20) Out.Line("finance: factor: " + e.Message); }
+        _lineFactor = f;
+        return f;
+    }
+
+    private static double Snap(double ratio)
+    {
+        if (double.IsNaN(ratio) || ratio <= 0) return 1;
+        double[] c = { 1, 1000, 1e6, 0.001, 100, 0.01 };
+        return c.OrderBy(x => Math.Abs(Math.Log(ratio / x))).First();
+    }
+
+    // "£59.71M", "£59,711,389", "(£30.35M)", "-£1.2K" -> ("£", value). UK formatting (comma thousands).
+    internal static (string Sym, double Value) ParseCash(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return (null, double.NaN);
+        s = s.Trim();
+        bool neg = s.StartsWith("(") || s.StartsWith("-") || s.StartsWith("−");
+        s = s.Trim('(', ')', '-', '−', ' ');
+        int i = 0;
+        while (i < s.Length && !char.IsDigit(s[i])) i++;
+        string sym = i > 0 ? s.Substring(0, i).Trim() : null;
+        int j = i;
+        while (j < s.Length && (char.IsDigit(s[j]) || s[j] == ',' || s[j] == '.')) j++;
+        if (j == i) return (sym, double.NaN);
+        string num = s.Substring(i, j - i).Replace(",", "");
+        if (!double.TryParse(num, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return (sym, double.NaN);
+        string rest = s.Substring(j).Trim().ToUpperInvariant();
+        if (rest.StartsWith("K")) v *= 1e3;
+        else if (rest.StartsWith("M")) v *= 1e6;
+        else if (rest.StartsWith("B") || rest.StartsWith("BN")) v *= 1e9;
+        return (string.IsNullOrEmpty(sym) ? null : sym, neg ? -v : v);
+    }
+
+    internal static string Cash(double v)
+    {
+        string sign = v < 0 ? "-" : "";
+        double a = Math.Abs(v);
+        string body = a >= 1e9 ? (a / 1e9).ToString("0.00", CultureInfo.InvariantCulture) + "B"
+            : a >= 1e6 ? (a / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M"
+            : a >= 1e4 ? (a / 1e3).ToString("0", CultureInfo.InvariantCulture) + "K"
+            : a.ToString("#,0", CultureInfo.InvariantCulture);
+        return sign + _sym + body;
+    }
+
+    // ---- breakdown donuts ----------------------------------------------------------------------------
+
+    private static readonly string[] Periods = { "ThisMonth", "LastMonth", "ThisSeason", "LastSeason" };
+    private static readonly string[] PeriodNames = { "This month", "Last month", "This season", "Last season" };
+    private static readonly string[] PeriodChips = { "Month", "Last month", "Season", "Last season" };
+    private static int _period = 2;
+    private static int _periodVersion;
+
+    private static readonly Color[] Palette =
+    {
+        Hex(0x3CC4F5), Hex(0x4ED67E), Hex(0xFFD60A), Hex(0x8478E0), Hex(0xE07B39), Hex(0x2FB9A8), Hex(0xFF5FAE), Hex(0x9DB9DA),
+    };
+    private static readonly Color OtherCol = Hex(0x5B6676);
+
+    private sealed class Item { public string Name = "", Shown = ""; public double V; public Color C; }
+
+    private sealed class PieState
+    {
+        public string Kind, Caption;
+        public VisualElement Host, Canvas;
+        public int Period = -1, Version = -1;
+        public bool Asked, Built;
+        public float AskedAt;
+        public int Want, Got;
+        public List<Item> Items = new();
+        public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
+        public int Hot = -1, HotFrame = -10;
+
+        public void TickHot()
+        {
+            if (Hot >= 0 && Time.frameCount - HotFrame > 1 && Canvas != null)
+            {
+                Hot = -1;
+                try { Canvas.MarkDirtyRepaint(); } catch { }
+            }
+        }
+    }
+
+    private static readonly Dictionary<string, PieState> Pies = new();
+
+    private static void Pie(string kind, string prop, string slotName, string frameName, string caption, float now, bool placeOnly = false)
+    {
+        if (!Pies.TryGetValue(kind, out var st) || st.Host == null || st.Host.panel == null)
+        {
+            var host = Slot(slotName, frameName, kind);
+            if (host == null) return;
+            st = new PieState { Kind = kind, Caption = caption, Host = host };
+            Pies[kind] = st;
+            BuildPie(st, loading: true);
+        }
+        if (placeOnly) return;
+        if (st.Period != _period || st.Version != _periodVersion)
+        {
+            Fm.Release(st.Handles);
+            st.Period = _period; st.Version = _periodVersion;
+            st.Asked = st.Built = false;
+            st.Items = new List<Item>();
+        }
+        if (!st.Asked)
+        {
+            st.Asked = true;
+            st.AskedAt = now;
+            Ask(st, prop + Periods[_period]);
+            BuildPie(st, loading: true);
+            return;
+        }
+        if (!st.Built && (st.Want > 0 && st.Got >= st.Want || now - st.AskedAt > 2.5f))
+        {
+            st.Built = true;
+            Fm.Release(st.Handles);
+            BuildPie(st, loading: false);
+        }
+    }
+
+    // The rework's container when it is there; otherwise our own row at the end of FM's frame.
+    private static VisualElement Slot(string slotName, string frameName, string kind)
+    {
+        VisualElement slot = null, frame = null;
+        foreach (var e in Walk(_block))
+        {
+            if (e.name == slotName) { slot = e; break; }
+            if (e.name == frameName && frame == null) frame = e;
+        }
+        string ours = "olr-fin-pie-" + kind;
+        if (slot != null)
+        {
+            // The rework thread boxes the slot and the breakdown tables in rework.uss (22:2x), so inside its
+            // slot our donut draws no box of its own (no double outlines).
+            for (int i = 0; i < slot.hierarchy.childCount; i++) if (slot.hierarchy[i]?.name == ours) return slot.hierarchy[i];
+            var h = new VisualElement { name = ours };
+            h.style.flexGrow = 1;
+            h.AddToClassList("olr-fin-in-slot");
+            slot.Add(h);
+            if (_notes++ < 20) Out.Line($"finance: {kind} donut in #{slotName}");
+            return h;
+        }
+        if (frame == null) return null;
+        for (int i = 0; i < frame.hierarchy.childCount; i++) if (frame.hierarchy[i]?.name == ours) return frame.hierarchy[i];
+        var own = new VisualElement { name = ours };
+        own.style.flexShrink = 0;
+        own.style.marginTop = 10;
+        frame.Add(own);
+        if (_notes++ < 20) Out.Line($"finance: {kind} donut appended to #{frameName} (no rework slot)");
+        return own;
+    }
+
+    private static void Ask(PieState st, string path)
+    {
+        st.Want = st.Got = 0;
+        var items = st.Items;
+        try
+        {
+            st.Handles.Add(Fm.Request(_club, path, v =>
+            {
+                var list = Fm.AsList(v);
+                int n = Fm.N(list);
+                if (n == 0) { st.Want = -1; return; }
+                st.Want = n * 3;
+                for (int i = 0; i < n; i++)
+                {
+                    var it = new Item();
+                    items.Add(it);
+                    var row = Fm.AsTyped(list[i]);
+                    bool a = false, b = false, c = false;
+                    st.Handles.Add(Fm.Request(row, "Name", x => { if (a) return; a = true; st.Got++; it.Name = Fm.Text(x?.AsString() ?? ""); }));
+                    st.Handles.Add(Fm.Request(row, "PropertyValue", x => { if (b) return; b = true; st.Got++; it.V = Math.Abs(Fm.Num(x) ?? 0); }));
+                    st.Handles.Add(Fm.Request(row, "DisplayValue", x => { if (c) return; c = true; st.Got++; it.Shown = Fm.Text(x?.AsString() ?? ""); }));
+                }
+            }));
+        }
+        catch (Exception e) { if (_notes++ < 20) Out.Line($"finance: {path}: {e.Message}"); }
+    }
+
+    private static void BuildPie(PieState st, bool loading)
+    {
+        var host = st.Host;
+        host.Clear();
+        // 21:50 in game: the card gives about 200 px; the 0.7.4 layout (caption, two chip rows, 168 px donut)
+        // ran past its bottom and cut legend names. Now: one chip row, 150 px donut, top six + the rest,
+        // names wrap instead of being cut.
+        host.style.paddingLeft = 10; host.style.paddingRight = 10; host.style.paddingTop = 8; host.style.paddingBottom = 8;
+        if (!host.ClassListContains("olr-fin-in-slot"))
+        {
+            host.style.backgroundColor = Hex(0x141B24);
+            Border(host, 1, Hex(0x2B3644));
+            Radius(host, 6);
+        }
+        host.style.minHeight = 196;   // chips 26 + gap 6 + donut 150 + padding 16: held while loading too
+
+        var chips = Row(host);
+        chips.style.marginLeft = -4;
+        chips.style.flexShrink = 0;
+        chips.style.alignItems = Align.Center;
+        for (int i = 0; i < Periods.Length; i++)
+        {
+            int pi = i;
+            var b = ChipButton(chips, PeriodChips[i], _period == i, () => { if (_period == pi) return; _period = pi; _periodVersion++; _next = 0; }, Keep);
+            b.style.flexShrink = 0;
+            b.style.paddingLeft = 8; b.style.paddingRight = 8;
+        }
+
+        var body = Row(host);
+        body.style.marginTop = 6;
+        body.style.alignItems = Align.Center;
+        body.style.flexGrow = 1;
+
+        // Totals rows FM may include would double the slices: drop a row equal to the sum of the others.
+        var items = st.Items.Where(x => x.V > 0 && !x.Name.StartsWith("Total", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (items.Count > 2)
+        {
+            var big = items.OrderByDescending(x => x.V).First();
+            double rest = items.Where(x => x != big).Sum(x => x.V);
+            if (Math.Abs(big.V - rest) <= rest * 0.02) items.Remove(big);
+        }
+        items = items.OrderByDescending(x => x.V).ToList();
+        if (items.Count > 6)
+        {
+            var other = new Item { Name = "Everything else", V = items.Skip(5).Sum(x => x.V), C = OtherCol };
+            double f = MoneyFactor(items);
+            other.Shown = double.IsNaN(f) ? "" : Cash(other.V * f);
+            items = items.Take(5).Append(other).ToList();
+        }
+        for (int i = 0; i < items.Count; i++) if (items[i].C.a == 0) items[i].C = Palette[i % Palette.Length];
+        double total = items.Sum(x => x.V);
+
+        const float D = 150;
+        if (loading || items.Count == 0 || total <= 0)
+        {
+            // The same footprint as the finished donut (an empty ring where it will be), so nothing jumps.
+            var ring = new VisualElement();
+            ring.style.width = D; ring.style.height = D; ring.style.flexShrink = 0;
+            body.Add(ring);
+            Paint(ring, (p, rect) =>
+            {
+                var c = rect.center;
+                float R = Mathf.Min(rect.width, rect.height) / 2f - 7f;
+                Sector(p, c, R * 0.6f, R, -90f, 269.9f, Hex(0x1F2935));
+            }, Keep);
+            var msg = Lbl(body, loading ? "Reading FM's breakdown…" : $"Nothing recorded for {PeriodNames[_period].ToLowerInvariant()}.", 12.5f, Muted);
+            msg.style.marginLeft = 16;
+            msg.style.flexShrink = 1;
+            msg.style.whiteSpace = WhiteSpace.Normal;
+            if (!loading && _notes++ < 20) Out.Line($"finance: {st.Kind} {Periods[_period]}: {st.Items.Count} rows, none above zero");
+            return;
+        }
+        if (_notes++ < 20) Out.Line($"finance: {st.Kind} {Periods[_period]}: " + string.Join(", ", items.Select(x => $"{x.Name}={x.V}({x.Shown})")));
+
+        var canvas = new VisualElement { name = "olr-fin-donut" };
+        canvas.style.width = D; canvas.style.height = D;
+        canvas.style.flexShrink = 0;
+        body.Add(canvas);
+        st.Canvas = canvas;
+        var fracs = items.Select(x => (float)(x.V / total)).ToArray();
+        var cols = items.Select(x => x.C).ToArray();
+        Paint(canvas, (p, rect) =>
+        {
+            var c = rect.center;
+            float R = Mathf.Min(rect.width, rect.height) / 2f - 7f, r0 = R * 0.6f;
+            float a = -90f;
+            for (int i = 0; i < fracs.Length; i++)
+            {
+                float sweep = fracs[i] * 360f;
+                if (sweep <= 0.05f) continue;
+                float gap = fracs.Length > 1 ? Mathf.Min(1.2f, sweep * 0.3f) : 0f;
+                bool hot = i == st.Hot;
+                Sector(p, c, r0, hot ? R + 6f : R, a + gap / 2f, a + sweep - gap / 2f, hot ? cols[i] : new Color(cols[i].r, cols[i].g, cols[i].b, st.Hot >= 0 ? 0.55f : 1f));
+                a += sweep;
+            }
+        }, Keep);
+
+        // centre: the total
+        double mf = MoneyFactor(items);
+        var centre = new VisualElement();
+        centre.style.position = Position.Absolute;
+        centre.style.left = 0; centre.style.top = 0; centre.style.right = 0; centre.style.bottom = 0;
+        centre.style.alignItems = Align.Center;
+        centre.style.justifyContent = Justify.Center;
+        centre.pickingMode = PickingMode.Ignore;
+        canvas.Add(centre);
+        if (!double.IsNaN(mf)) Lbl(centre, Cash(total * mf), 14, Text, true).pickingMode = PickingMode.Ignore;
+        Lbl(centre, PeriodNames[_period], 11, Muted).pickingMode = PickingMode.Ignore;
+
+        Tip.Add(canvas, (lp, rect) =>
+        {
+            var c = rect.center;
+            float R = Mathf.Min(rect.width, rect.height) / 2f - 7f, r0 = R * 0.6f;
+            var d = lp - c;
+            float dist = d.magnitude;
+            if (dist < r0 - 2 || dist > R + 8) return null;
+            float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg + 90f;
+            ang = ((ang % 360f) + 360f) % 360f;
+            float acc2 = 0; int idx = -1;
+            for (int i = 0; i < fracs.Length; i++) { acc2 += fracs[i] * 360f; if (ang <= acc2) { idx = i; break; } }
+            if (idx < 0) return null;
+            if (st.Hot != idx) { st.Hot = idx; canvas.MarkDirtyRepaint(); }
+            st.HotFrame = Time.frameCount;
+            var it = items[idx];
+            var info = new Tip.Info { Title = it.Name, Accent = it.C };
+            string amount = !string.IsNullOrEmpty(it.Shown) ? it.Shown : double.IsNaN(mf) ? "-" : Cash(it.V * mf);
+            info.Row("Amount", amount, it.C);
+            info.Row("Share", $"{fracs[idx] * 100f:0.0}%");
+            if (!double.IsNaN(mf)) info.Row("Of total", Cash(total * mf));
+            info.Note = $"{(st.Kind == "income" ? "Income" : "Expenditure")}, {PeriodNames[_period].ToLowerInvariant()}";
+            return info;
+        });
+
+        // legend: colour, item, share (the amount is in the tip)
+        var legend = new VisualElement();
+        legend.style.flexGrow = 1;
+        legend.style.marginLeft = 12;
+        legend.style.flexShrink = 1;
+        legend.style.minWidth = 0;
+        body.Add(legend);
+        for (int i = 0; i < items.Count; i++)
+        {
+            var r = Row(legend);
+            r.style.alignItems = Align.Center;
+            r.style.minHeight = 19;
+            r.style.paddingTop = 1; r.style.paddingBottom = 1;
+            var sw = new VisualElement();
+            sw.style.width = 9; sw.style.height = 9; sw.style.marginRight = 8; sw.style.flexShrink = 0;
+            sw.style.backgroundColor = items[i].C;
+            Radius(sw, 2);
+            r.Add(sw);
+            var nm = Lbl(r, items[i].Name, 11.5f, Soft);
+            nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.flexBasis = 0;
+            nm.style.whiteSpace = WhiteSpace.Normal;   // Nathan 14:57: never cut a name; wrap it
+            var pc = Lbl(r, $"{fracs[i] * 100f:0}%", 11.5f, items[i].C, true);
+            pc.style.width = 34; pc.style.flexShrink = 0;
+            pc.style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+    }
+
+    // Money per unit of PropertyValue, from FM's own DisplayValue strings (NaN when none can be read).
+    private static double MoneyFactor(List<Item> items)
+    {
+        foreach (var it in items)
+        {
+            if (it.V <= 0 || string.IsNullOrEmpty(it.Shown)) continue;
+            var (sym, m) = ParseCash(it.Shown);
+            if (double.IsNaN(m) || m == 0) continue;
+            if (sym != null) _sym = sym;
+            return Snap(Math.Abs(m) / it.V);
+        }
+        return double.NaN;
+    }
+
+    private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
+    {
+        p.fillColor = col;
+        p.BeginPath();
+        p.Arc(c, r1, Angle.Degrees(a0), Angle.Degrees(a1));
+        p.Arc(c, r0, Angle.Degrees(a1), Angle.Degrees(a0), ArcDirection.CounterClockwise);
+        p.ClosePath();
+        p.Fill();
+    }
+
+    // ---- helpers -------------------------------------------------------------------------------------
+
+    internal static IEnumerable<VisualElement> Walk(VisualElement e, int depth = 0)
+    {
+        if (e == null || depth > 40) yield break;
+        yield return e;
+        int n = e.hierarchy.childCount;
+        for (int i = 0; i < n; i++)
+        {
+            var c = e.hierarchy[i];
+            if (c == null || (c.name != null && c.name.StartsWith("olr-fin-pie"))) continue;
+            foreach (var d in Walk(c, depth + 1)) yield return d;
+        }
+    }
+
+    private static string TextOf(VisualElement e)
+    {
+        var t = e?.TryCast<TextElement>();
+        return t == null ? null : Fm.Text(t.text ?? "");
+    }
+}
