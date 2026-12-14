@@ -153,6 +153,9 @@ screens didn't.
   everywhere, 96 inside the widened report pitch (.olr-fa-pitchw).
 - A1214-S08 ties attempt 3 (dump B14-s08-tie-ws: ws Normal applied, but the shrunk text kept its one-line height): tie
   name text max-width 98 px so it is measured at that width and wraps.
+- A1214-S08 ties attempt 4 (Reviewer, dumps B11/B14/B16): wrap dropped (fixed-height list rows; shrunk text never
+  re-wraps). Halves kept; tie names 13 px, row padding sides 2, agg/result-type and icon gaps 2 (RightSide tagged
+  olr-tie-away), so names fit whole on one line.
 
 ## Plugin (`plugin/`, Data)
 
