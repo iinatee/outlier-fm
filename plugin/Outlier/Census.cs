@@ -20,7 +20,7 @@ internal static class Census
     private static string _last;
     private static float _next;
     private static int _lines;
-    private const int PerFrame = 60, MaxLines = 12;   // 0.7.62: 12 screen lines (was 25; log budget)
+    private const int PerFrame = 60, MaxLines = 8;   // 0.7.63: 8 screen lines (was 12; log budget)
     private static uint _hv;
     private static float _hvAt;
     private static int _slowNotes;

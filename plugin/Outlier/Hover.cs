@@ -340,6 +340,14 @@ internal static class Hover
     private static void Measure(Card c)
     {
         if (c.Verified || c.Section == null || c.Section.panel == null) return;
+        if (Time.realtimeSinceStartup - c.Since > 1.5f)
+        {
+            // tiles never found (another card layout): stop looking (no walk of the card every frame while it is open)
+            c.Verified = c.Aligned = true;
+            c.AlignHow ??= "gave up (tiles not found within 1.5 s)";
+            if (_alignNotes++ < 4) Note2($"hover: strip alignment gave up on card #{c.N} (tiles not found within 1.5 s; {Geo.Count} of {Layout.Length} by geometry)");
+            return;
+        }
         var gl = c.Grid.layout;
         if (float.IsNaN(gl.width) || gl.width < 200 || float.IsNaN(gl.height) || gl.height < 100) return;   // not laid out yet
         string key = $"{gl.width:0}x{gl.height:0}";
@@ -583,18 +591,18 @@ internal static class Hover
         double show = (c.ShownAt - c.FmShowAt) * 1000.0;
         _timed++; _sumShow += show; if (show > _maxShow) _maxShow = show;
         _sumBuild += c.BuildMs; if (c.BuildMax > _maxFrame) _maxFrame = c.BuildMax;
-        string strip = !c.Full ? "one-line strip (league not read yet), kept at that size"
-            : c.BuiltAt >= 0 ? $"strip built over {c.BuildFrames} frames, {c.BuildMs:0.0} ms in all, {c.BuildMax:0.0} ms at most a frame, done {(c.BuiltAt - c.FmShowAt) * 1000:0} ms after FM's show"
-            : "strip not built (card closed first)";
-        if (_timeNotes < 12)
+        string strip = !c.Full ? "one-line strip (league not read yet)"
+            : c.BuiltAt >= 0 ? $"strip {c.BuildFrames} frames, {c.BuildMs:0.0} ms, max {c.BuildMax:0.0} ms a frame, done {(c.BuiltAt - c.FmShowAt) * 1000:0} ms"
+            : "strip not built (closed first)";
+        if (_timeNotes < 8)
         {
             _timeNotes++;
-            Out.Line($"hover: card #{c.N}: shown {show:0} ms after FM's show ({c.HoldFrames} frames held, {c.ShowWhy}); {strip}; strip lined up: {c.AlignHow ?? "not yet"}");
+            Out.Line($"hover: card #{c.N} shown {show:0} ms after FM's show ({c.HoldFrames} frames, {c.ShowWhy}); {strip}; aligned: {c.AlignHow ?? "not yet"}");
         }
-        else if (_timed % 25 == 0 && _timeNotes < 18)
+        else if (_timed % 25 == 0 && _timeNotes < 12)
         {
             _timeNotes++;
-            Out.Line($"hover: {_timed} cards so far: shown {_sumShow / _timed:0} ms after FM's show on average ({_maxShow:0} at most); strip builds {_sumBuild / _timed:0.0} ms on average, {_maxFrame:0.0} ms at most in a frame; jumps after showing {_jumpNotes}");
+            Out.Line($"hover: {_timed} cards: shown {_sumShow / _timed:0} ms after FM's on average ({_maxShow:0} max); strips {_sumBuild / _timed:0.0} ms on average, max {_maxFrame:0.0} ms a frame; jumps {_jumpNotes}");
         }
     }
 
@@ -857,6 +865,6 @@ internal static class Hover
 
     private static void Note(string s)
     {
-        if (_notes++ < 24) Out.Line(s);   // 0.7.62: 24 (was 60; log budget)
+        if (_notes++ < 16) Out.Line(s);   // 0.7.63: 16 (timing lines have their own cap; log budget)
     }
 }

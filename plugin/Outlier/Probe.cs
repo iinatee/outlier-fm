@@ -86,7 +86,7 @@ internal static class Probe
         bool m = MatchMode.Live;
         if (m) MatchMode.Frame(dt, _lastPluginMs, _frameMs, FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}")));
         // separate budgets in and out of matches, so the game world can't use up the match's lines (B59)
-        if (_g0 >= 0 && dt > 0.08f && (m ? _matchHitchNotes < 15 : _hitchNotes < 20) && now - _hitchAt > 1f)
+        if (_g0 >= 0 && dt > 0.08f && (m ? _matchHitchNotes < 15 : _hitchNotes < 14) && now - _hitchAt > 1f)
         {
             if (m) _matchHitchNotes++; else _hitchNotes++;
             _hitchAt = now;
@@ -95,7 +95,7 @@ internal static class Probe
         _g0 = g0; _g1 = g1; _g2 = g2; _ig = ig;
         _lastPluginMs = _frameMs;
         _lastTop = FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}"));
-        if ((m ? _frameMs > 1 && _matchSpikeNotes < 8 : _frameMs > 4 && _spikeNotes < 15) && now - _spikeAt > 2f)
+        if ((m ? _frameMs > 1 && _matchSpikeNotes < 8 : _frameMs > 4 && _spikeNotes < 10) && now - _spikeAt > 2f)
         {
             if (m) _matchSpikeNotes++; else _spikeNotes++;
             _spikeAt = now;

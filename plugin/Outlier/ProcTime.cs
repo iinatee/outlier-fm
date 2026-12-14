@@ -34,7 +34,7 @@ internal static class ProcTime
     private static int _cards, _lines;
     private static bool _summed;
 
-    private static void Line(string s) { if (_lines++ < 24) Out.Line("proctime: " + s); }   // 0.7.62: 24 (was 120; L16 closed, log budget)
+    private static void Line(string s) { if (_lines++ < 12) Out.Line("proctime: " + s); }   // 0.7.63: 12 (procfade lines say the rest; log budget)
 
     // True for FM's processing card root (or the panel that holds it).
     internal static bool IsCard(VisualElement e)
@@ -244,7 +244,7 @@ internal static class ProcTime
     private const int OutMs = 150;
     private const long OutStepMs = 33;
     private static float _inAt = -1f, _inEndAt = -1f, _firstFade = -1f, _maxFrame;
-    private static int _faded, _procNotes, _procCount, _outNotes;
+    private static int _faded, _procNotes, _procCount, _outNotes, _phantomNotes;
     private static string _outPath = "", _inWhy = "";
     private static bool _procLogged;
 
@@ -277,7 +277,7 @@ internal static class ProcTime
         {
             var root = a.m_root;
             if (!IsCardRoot(root)) return true;
-            if (_outNotes++ < 6) Out.Line($"procfade: FM plays {direction} on the Continue card #{root.name} [{Fm.Cls(root)}] (animate {animate}, {a.m_durationMs} ms)");
+            if (_outNotes++ < 4) Out.Line($"procfade: FM plays {direction} on the Continue card #{root.name} [{Fm.Cls(root)}] (animate {animate}, {a.m_durationMs} ms)");
             if (direction == PanelAnimationDirection.Show)
             {
                 // FM's own length back for its show (Outlier's fade-in does the show), and any fade-out of ours ended
@@ -299,7 +299,7 @@ internal static class ProcTime
                 return false;
             }
         }
-        catch (Exception e) { _outReenter = false; if (_outNotes++ < 6) Out.Line("procfade: " + e.Message); }
+        catch (Exception e) { _outReenter = false; if (_outNotes++ < 4) Out.Line("procfade: " + e.Message); }
         return true;
     }
 
@@ -353,7 +353,7 @@ internal static class ProcTime
             if (_outOwn || s.keyword == StyleKeyword.Undefined) _leftEl = _outRoot;
         }
         catch { }
-        _outPath = $"{how} over {a.m_durationMs} ms (FM's {_outWas} ms; {targets} targets, {fading} fading{(ops.Length > 0 ? ": " + ops : "")}{(_outOwn ? "; the card's own opacity follows" : "")}{(_outFrom < 0.999f ? $"; from {_outFrom:0.00}, its fade-in not done" : "")})";
+        _outPath = $"{how} {a.m_durationMs} ms (FM's {_outWas}; {targets} targets, {fading} fading{(ops.Length > 0 ? ": " + ops : "")}{(_outOwn ? "; card opacity ours" : "")}{(_outFrom < 0.999f ? $"; from {_outFrom:0.00}" : "")})";
     }
 
     // FM's animator steps by the time since its last tick: a step of the card's hide counts 33 ms at most (a stalled
@@ -392,7 +392,7 @@ internal static class ProcTime
             if (!_outDone)
             {
                 _outDone = true;
-                _outPath += $"; done after {(now - _outAt) * 1000:0} ms, {_outSteps} steps, {_outClamped} slow frames held to {OutStepMs} ms (slowest {_outMaxDelta} ms)";
+                _outPath += $"; done {(now - _outAt) * 1000:0} ms, {_outSteps} steps, {_outClamped} held to {OutStepMs} ms (slowest {_outMaxDelta})";
             }
             EndOut();
         }
@@ -435,17 +435,17 @@ internal static class ProcTime
         if (!Array.Exists(Laid, x => x >= 0))
         {
             // B59/B60's "card #2, seen via scan": a ProcessingCard FM keeps hidden or covered (its tiles never lay out)
-            if (_procNotes < 12) { _procNotes++; Out.Line($"procfade: card #{_cards}: its tiles never laid out (a card FM kept hidden or covered), not a Continue"); }
+            if (_phantomNotes < 2) { _phantomNotes++; Out.Line($"procfade: card #{_cards}: its tiles never laid out (a card FM keeps hidden), not a Continue"); }
             return;
         }
         _procCount++;
         int ms(float t) => t < 0 ? -1 : (int)(t * 1000);
-        string inPart = _inAt >= 0 ? $"in {ms(_inAt - _t0)}-{(_inEndAt >= 0 ? ms(_inEndAt - _t0).ToString() : "?")} ms (0 -> 1 over {InDur * 1000:0} ms, by the clock)" : $"in: {_inWhy}";
-        string tiles = _faded > 0 ? $"{_faded} tile contents faded in (first at {ms(_firstFade)} ms, none before {InDur * 500:0} ms)" : "no tile content faded (all there at first sight, or shown at once)";
+        string inPart = _inAt >= 0 ? $"in {ms(_inAt - _t0)}-{(_inEndAt >= 0 ? ms(_inEndAt - _t0).ToString() : "?")} ms by the clock" : $"in: {_inWhy}";
+        string tiles = _faded > 0 ? $"{_faded} tiles faded (first {ms(_firstFade)} ms)" : "no tile faded (content there at once)";
         string outPart = _outPath.Length > 0 ? "out: " + _outPath
-            : "out: none (FM hid the card without its panel animator: display none at once); next lever: fade the next screen in over the card's last frame";
-        string line = $"procfade: card #{_cards}: {inPart}; {tiles}; {outPart}; longest frame meanwhile {_maxFrame * 1000:0} ms";
-        if (_procNotes < 12) { _procNotes++; Out.Line(line); }
-        else if (_procCount % 25 == 0 && _procNotes < 16) { _procNotes++; Out.Line($"procfade: {_procCount} Continues so far; the last: " + line.Substring(10)); }
+            : "out: none (FM hid the card without its panel animator); next lever: fade the next screen in over the card's last frame";
+        string line = $"procfade: card #{_cards}: {inPart}; {tiles}; {outPart}; frame max {_maxFrame * 1000:0} ms";
+        if (_procNotes < 8) { _procNotes++; Out.Line(line); }
+        else if (_procCount % 25 == 0 && _procNotes < 12) { _procNotes++; Out.Line($"procfade: {_procCount} Continues; the last: " + line.Substring(10)); }
     }
 }

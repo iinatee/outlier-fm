@@ -238,10 +238,9 @@ internal static class Projection
     private static void Summary(float now, bool pending)
     {
         if ((_bDrawn == 0 && _bFmFrames == 0) || pending || now - _bLast < 0.6f) return;
-        if (_sumNotes++ < 10)
-            Out.Line($"projection: {_bDrawn} graphs drawn by Outlier: FM's drawing hidden from first sight on {_bEarly}, from FM's first draw call on {_bCaught}, " +
-                     $"not hidden early on {_bDrawn - _bEarly - _bCaught}; Outlier's drawn {_bMin:0}-{_bMax:0} ms after first sight and faded in over {FadeIn:0.00} s; " +
-                     $"frames with an analytics graph on screen showing FM's drawing before Outlier's: {_bFmFrames}{(_bHeld > 0 ? $"; {_bHeld} held past {HoldMax} s and given back to FM" : "")}");
+        if (_sumNotes++ < 6)
+            Out.Line($"projection: {_bDrawn} graphs drawn: FM's hidden at first sight {_bEarly}, at FM's first draw {_bCaught}, not early {_bDrawn - _bEarly - _bCaught}; " +
+                     $"Outlier's {_bMin:0}-{_bMax:0} ms after first sight, faded {FadeIn:0.00} s; frames showing FM's before Outlier's: {_bFmFrames}{(_bHeld > 0 ? $"; {_bHeld} given back after {HoldMax:0} s" : "")}");
         _bDrawn = _bEarly = _bCaught = _bFmFrames = _bHeld = 0;
         _bMin = float.MaxValue; _bMax = 0;
     }
