@@ -494,3 +494,9 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     background-color: var(--olr-raised);
     border-color: var(--olr-border-strong);
 }
+
+/* L18 Staff Transfer Activity 2x2: title 131 px in a 125 px box (dump s40-staff); 7px sides fit it whole */
+.anchor-stafftransferactivitytiles .tile-title-frame.tile-title-frame.tile-title-frame {
+    padding-left: 7px;
+    padding-right: 7px;
+}
