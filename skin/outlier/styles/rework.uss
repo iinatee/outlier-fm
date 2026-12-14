@@ -753,6 +753,7 @@
 .olr-fx-club.olr-fx-club { flex-grow: 1; flex-shrink: 1; min-width: 0; margin-left: 2px; margin-right: 0; }
 .olr-fx-res.olr-fx-res { width: 44px; flex-shrink: 0; margin-right: 2px; }
 .olr-stf-role.olr-stf-role { width: 190px; flex-shrink: 0; }
+.olr-stf-row.olr-stf-row.olr-stf-row { padding-top: 3px; padding-bottom: 3px; }
 #TrainingScheduleSelectorPopup.buttons-button-base-default { padding-left: 4px; padding-right: 4px; }
 #TrainingScheduleSelectorPopup #Title { font-size: 12px; }
 /* A1214-S16: news footer wraps instead of cutting; S15 staff placeholder name */
@@ -764,3 +765,5 @@
 /* A1214-S26: Objective/Status lines readable on any competition colour (dark band, bright labels) */
 .olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: rgba(11, 16, 22, 0.55); border-radius: 3px; padding: 2px 6px; }
 .olr-cmp-line .global-text-secondary.global-text-secondary.global-text-secondary { color: var(--olr-text); }
+/* A5 F1: news footer labels capped at 112 by FM ("Keuken Kampioe..." with 250 px free) */
+.news-item-footer.news-item-footer.news-item-footer { max-width: 220px; }

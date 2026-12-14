@@ -576,7 +576,10 @@ internal static class KeyFindings
         var right = Panel(row1, "SUMMARY", "What the numbers say", null);
         Section(right, "Overall", m.General?.Chip ?? "", m.Overall, true);
         Section(right, "Attacking", m.Attacking?.Chip ?? "", m.Attacking?.Summary ?? "", true);
-        Section(right, "Defending", m.Defending?.Chip ?? "", m.Defending?.Summary ?? "", false);
+        Section(right, "Defending", m.Defending?.Chip ?? "", m.Defending?.Summary ?? "", teamStats.Count >= 6);
+        // A1214-D10 (Gate A5, Nathan 15:02 "target empty space"): the ~90 px under Defending now shows the
+        // team's three strongest and three weakest measures by score (0 = league worst, 100 = best).
+        if (teamStats.Count >= 6) Extremes(right, teamStats);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
         var how = Lbl(right, "Slices run from the league's worst team at the centre to its best at the edge, flipped where lower is better. The white arc is the league average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
@@ -893,6 +896,37 @@ internal static class KeyFindings
         Radius(b, 3);
         parent.Add(b);
         Lbl(b, text, size, fg, true).style.unityTextAlign = TextAnchor.MiddleCenter;
+    }
+
+    private static void Extremes(VisualElement p, List<Stat> stats)
+    {
+        var scored = stats.Select(x => (x.Short != null && x.Short.Length > 0 ? x.Short : x.Name, Score: Mathf.RoundToInt(x.T * 100))).OrderByDescending(x => x.Score).ToList();
+        void Line(string label, IEnumerable<(string, int Score)> items)
+        {
+            var row = Row(p);
+            row.style.alignItems = Align.Center;
+            row.style.marginTop = 8;
+            var n = Lbl(row, label, 13, Muted, true);
+            n.style.minWidth = 96; n.style.marginRight = 12; n.style.flexShrink = 0;
+            foreach (var (name, sc) in items)
+            {
+                var chip = Row(row);
+                chip.style.alignItems = Align.Center;
+                chip.style.marginRight = 14;
+                chip.style.flexShrink = 1;
+                var nm = Lbl(chip, name, 13, Soft);
+                nm.style.marginRight = 6;
+                var b = Lbl(chip, sc.ToString(), 11.5f, Deep, true);
+                b.style.backgroundColor = Band(sc);
+                b.style.paddingLeft = 5; b.style.paddingRight = 5; b.style.height = 17;
+                b.style.unityTextAlign = TextAnchor.MiddleCenter;
+                b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
+            }
+        }
+        var head = Lbl(p, "BEST AND WORST MEASURES · SCORE / 100", 11, Muted);
+        head.style.letterSpacing = 1f; head.style.marginTop = 12;
+        Line("Strongest", scored.Take(3));
+        Line("Weakest", Enumerable.Reverse(scored).Take(3));
     }
 
     private static void Section(VisualElement p, string name, string chip, string text, bool rule)

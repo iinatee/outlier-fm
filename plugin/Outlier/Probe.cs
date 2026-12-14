@@ -142,7 +142,11 @@ internal static class Fm
 
     // The value FM bound under a parameter name (e.g. "selectedleftplayer") for an element: walks up
     // to the nearest binding roots and asks each for the named node. Null when none answers.
-    public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where)
+    public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where) => Context(e, name, out where, false);
+
+    // remappers: also ask BindingRemapper / BindingVariables elements (0.7.47, A1214-D11: the Youth Setup tile's
+    // 'team' lives only on its BindingRemapper element). Off by default so existing callers keep their answers.
+    public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where, bool remappers)
     {
         where = null;
         var span = Span(name);
@@ -150,6 +154,11 @@ internal static class Fm
         {
             var keys = new List<Bindings.Key>();
             try { var br = a.TryCast<BindingRoot>(); if (br != null) keys.Add(br.Key); } catch { }
+            if (remappers)
+            {
+                try { var rm = a.TryCast<BindingRemapper>(); if (rm != null) keys.Add(rm.Key); } catch { }
+                try { var bv = a.TryCast<BindingVariables>(); if (bv != null) keys.Add(bv.Key); } catch { }
+            }
             try
             {
                 var ce = a.TryCast<SI.UI.ComponentElement>();

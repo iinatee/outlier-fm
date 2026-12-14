@@ -114,7 +114,7 @@ def set_pieces_global(ctx):
 
 
 # ---------------------------------------------------------------- Around The World
-ATW_FIXTURE_WIDTH = 228.0   # FM: 164px, which cut "Fortuna Sitta...", "Go Ahead Ea..." (seen 13 Dec)
+ATW_FIXTURE_WIDTH = 215.0   # FM: 164px cut "Go Ahead Ea..."; 228 cut the last card at the edge (A5 F4): 10 x 215 = 2150 of the 2154 strip
 
 
 @patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
@@ -221,7 +221,8 @@ def fixture_schedule_layout(ctx):
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
     # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
-    plan = {'CalendarFixtures': (0, 0, 11, 9, 11), 'FixtureTeamBody': (11, 0, 8, 9, 8),
+    # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
+    plan = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
             'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
@@ -232,7 +233,7 @@ def fixture_schedule_layout(ctx):
         if not big: print('SKIP: no 8x4 template for', desc); return None
         g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
     o.save_typetree(tt)
-    return 'list 11, card 8, match report 8x5 + previous meetings 8x4'
+    return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
@@ -266,10 +267,12 @@ def fixture_schedule_list(ctx):
 # Squad > Youth Setup > Overview: FM puts a 16 x 8 table over a row of five small tiles, with the B team and U19 tiles
 # at their 4 x 4 minimum (names cut: "Omer Jongene..."). Now the table runs the full height on the left and the tiles
 # stand in two columns beside it: each team's squad tile over its fixtures, then loans, facilities and youth intake.
-YOUTH_PLAN = {'SquadYouthSetupTeamOverview': (0, 0, 12, 10, 100),
-              'YouthSquad': (12, 0, 4, 4, 6), 'YouthFixtureSchedule': (12, 4, 4, 3, 6), 'Loans': (12, 7, 4, 3, 6),
-              'YouthSquad2': (16, 0, 4, 4, 6), 'Competitions': (16, 4, 4, 2, 6), 'Facilities': (16, 6, 4, 2, 6),
-              'YouthCandidates': (16, 8, 4, 2, 6)}
+YOUTH_PLAN = {'SquadYouthSetupTeamOverview': (0, 0, 12, 7, 100),
+              'Facilities': (0, 7, 4, 3, 6), 'YouthCandidates': (4, 7, 4, 3, 6), 'Loans': (8, 7, 4, 3, 6),
+              'YouthSquad': (12, 0, 4, 4, 6), 'YouthSquad2': (16, 0, 4, 4, 6),
+              'YouthFixtureSchedule': (12, 4, 4, 6, 6), 'Competitions': (16, 4, 4, 6, 6)}
+# (A5 S30: the candidates table held 1 row in a 12 x 10 panel; it is 7 tall now with Facilities, Intake and Loans under
+#  it, and both fixture lists run the full height on the right instead of stopping on a half row.)
 
 
 # The B team and U19 tabs (Individual Overview): table over a row of five 4 x 2 tiles that can't grow, players list on
@@ -1069,8 +1072,12 @@ def club_staff_roles(ctx):
     keep = [p for p in props if p.get('m_Id') != 131105]   # width
     if len(keep) != len(props) - 1: print('SKIP: staff role inline width not found'); return None
     st['m_Rules'][ri]['m_Properties'] = keep; sh.save_typetree(st)
-    n = _tag(t, tx, 'olr-stf-role'); t.save()
-    return f'inline width removed, {n} tag'
+    n = _tag(t, tx, 'olr-stf-role')
+    # A5 S27: rows 26.25 tall left Recruitment Overview's Recruitment Team list (99.8 px) on a cut fourth row; the row
+    # padding goes from 3.9 to 3 px each side (24.4 px rows, four whole rows).
+    for r in t.with_class('padding-top-global-padding-small'): n += _tag(t, r, 'olr-stf-row')
+    t.save()
+    return f'inline width removed, {n} tags'
 
 
 @patch(GAMEWORLD, 'News footers: category and competition whole')
@@ -1234,3 +1241,52 @@ def relationship_opinion(ctx):
         r = _one(t, 'game-concepts-time-passing_small', nm) if t else None
         if r: n += _tag(t, r, 'olr-rel-icon'); t.save()
     return f'{n} tags' if n else None
+
+
+MEDICAL_TILES = {'RiskAssessment': ('SquadInjuryRiskAssessmentTileDescription', 18, 0, 8, 4),
+                 'RecentlyReturned': ('SquadRecentlyReturnedTileDescription', 18, 4, 8, 4),
+                 'InjuryPlayerSummary': ('SquadInjuryPlayerSummaryTileDescription', 18, 8, 4, 2),
+                 'SeasonSummary': ('SquadInjurySeasonSummaryTileDescription', 22, 8, 4, 2)}
+
+
+@patch(TILE_LAYOUTS, 'Medical Centre: injuries table beside a column of medical tiles')
+def medical_centre_layout(ctx):
+    """Medical Centre > Current Injuries. A1214-S29 (A5 shot 13, dump A5-s29-med): the injuries block was 16x8 growing to
+    the full width with four 4x2 tiles in a strip under it; a squad's 5 injuries filled ~45% and the risk / recently
+    returned tiles showed 2-3 rows each. Now the block is 18 wide and the full height (10), with a right column of 8:
+    risk assessment 8x4, recently returned 8x4, then injury summary and season summary 4x2. 18 + 8 = 26 columns."""
+    o = ctx.objs.get('MedicalCentreCurrentInjuriesReportGridComposition-Large')
+    if not o: print('SKIP: no MedicalCentreCurrentInjuriesReportGridComposition-Large'); return None
+    tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
+    if set(g) != {'MedicalCentreCurrentInjuriesBlock'} | set(MEDICAL_TILES):
+        print('SKIP: Medical Centre layout is not the one this was written for'); return None
+    b = g['MedicalCentreCurrentInjuriesBlock']
+    b['m_location'] = {'x': 0, 'y': 0, 'width': 18, 'height': 10}
+    b['m_minSize'] = {'x': 18, 'y': 10}; b['m_maxSize'] = {'x': 18, 'y': 10}
+    for k, (desc, x, y, w, h) in MEDICAL_TILES.items():
+        c = _component(ctx, desc, x, y, w, h)
+        if c is None: return None
+        c['m_elementID'] = k; g[k].update(c)
+    o.save_typetree(tt)
+    return 'injuries 18x10 + risk 8x4, returned 8x4, summaries 4x2'
+
+
+# (A5 S31 Stages rows: FixedElementSize 24 -> 30 on StagesBlock_LeagueTableGenericTemplate built but did not change the
+#  live rows (B32: code sets the row height), so it was removed. Parked for v1.0.)
+
+RETURNED_ROW = 28.5
+
+
+@patch(GAMEWORLD, 'Recently Returned tile: list ends on whole rows')
+def recently_returned_rows(ctx):
+    """SquadRecentlyReturnedTile_8x4 (Medical Centre right column). A5 S29, dump B31-s35-ret: rows FixedElementSize 32 in a
+    ~174 px list = 5.4 rows (half row at the bottom). Rows 28.5: six whole rows."""
+    t = ctx.tree('SquadRecentlyReturnedTile_8x4')
+    if not t: print('SKIP: SquadRecentlyReturnedTile_8x4 not found'); return None
+    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
+    if len(tbl) != 1: print('SKIP: recently returned table not found', len(tbl)); return None
+    sd = t.sd(t.refs[tbl[0]])['data']
+    if sd.get('FixedElementSize') != 32.0: print('SKIP: recently returned rows not 32', sd.get('FixedElementSize')); return None
+    sd['FixedElementSize'] = RETURNED_ROW
+    t.save()
+    return f'rows 32 -> {RETURNED_ROW:g}'

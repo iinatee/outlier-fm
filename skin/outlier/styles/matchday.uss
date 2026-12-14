@@ -64,10 +64,14 @@
 }
 
 /* prediction rows: a club name that still doesn't fit takes a second line inste... */
-.olr-mp-team.olr-mp-team {
-  white-space: normal;
-  overflow: visible;
+/* F6 att 3: att 2's width auto still measured 75 (FM .em); fixed 120 = "Roda JC Kerkrade" whole, row ~287 of ~355 px */
+#MatchPrediction .olr-mp-team.olr-mp-team.olr-mp-team {
+  flex-basis: 120px;
+  flex-shrink: 0;
+  width: 120px;
+  min-width: 120px;
   max-width: 120px;
+  white-space: nowrap;
 }
 
 .olr-mp-right.olr-mp-right {
@@ -223,3 +227,5 @@
 /* A1214-S17: momentum chart 160 (was inline 223); match analysis text 12px */
 .olr-mm-graph.olr-mm-graph { height: 160px; }
 #text_summaryextended.sitext.sitext { font-size: 12px; }
+/* A5 F6: prediction bars give 40 px to the club names (one line) */
+.olr-mp-left .progress-bar-track.progress-bar-track { max-width: 60px; }

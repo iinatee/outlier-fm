@@ -222,6 +222,19 @@ def table_fixes(ctx):
         col('tactical-effectiveness-gauge-for-position-and-tactic', 85, 80, frm=SP), col('remove-column', frm=SP)])
     # (Position, Expires, Wage and Effectiveness are as narrow as their contents allow, so the player's name has room in the
     #  half-width Position view: about 70px more than before.)
+    # Recruitment Focus > Overview (A5 E3/S28): the columns were stretched ~1.6x over 1,745px, leaving a ~190px gap after
+    # Club. Ability, potential, wage and expiry (from the focus General Info view) fill it at natural widths instead.
+    RF, RG = 'RecruitmentFocusPlayerPoolTableOverview', 'RecruitmentFocusPlayerPoolTableGeneralInfo'
+    setview(RF, [col('inf', frm=RF), col('name', 190, 160, frm=RF), col('nation-small', 80, 70, frm=RF), col('nation-flag-small', frm=RF),
+        col('age', 50, 50, frm=RF), col('club-icon-only-small', frm=RF), col('scouted-best-position-and-role', 180, 160, frm=RF),
+        col('scout-opinion-current-ability', 110, 100, frm=RG), col('scout-opinion-potential-ability', 110, 100, frm=RG),
+        col('tactical-effectiveness-gauge', 100, 90, frm=RF), col('club-and-division', 170, 150, frm=RF),
+        col('wage', 110, 100, frm=RG), col('contract-expiry-date', 110, 100, frm=RG), col('transfer-value', 160, 150, frm=RF),
+        col('recommendation-short-text', 140, 140, frm=RF), col('recommendation-grade-only', frm=RF)])
+    # Medical Centre > Risk Assessment 8x4 (A5 S29, dump B31-s35-risk): the zero-width columns shared 608 px as 196/313/98 and
+    # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
+    RS = 'SquadInjuryRiskLevelSeverityTable'
+    setview(RS, [col('portrait-name', 240, 230, frm=RS), col('injury-risk-reason', 290, 280, frm=RS), col('injury-risklevel', 70, 70, frm=RS)])
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
