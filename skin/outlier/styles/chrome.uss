@@ -237,9 +237,8 @@
     background-color: var(--olr-action);
 }
 
-/* Drop-downs as 28px outlined tiles, 6px in from the panel, 2px apart. Nav menus (MainTabDropdownItem): the row's
-   25px tick/arrow gutters sit outside the item, so the item reaches over both (-22px); padding-right 30 keeps text clear of the arrow
-   and widens the content-sized panel to the longest label. */
+/* Drop-downs as outlined tiles 6px in from the panel. Nav menus (menudiag 14 Dec 00:2x): DropdownRow 26.3px pitch
+   with 21.5px indicator gutters outside the item: item 22px tall, -16px over each gutter, arrow moved 8px in. */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
@@ -266,10 +265,16 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     align-items: center;
 }
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
-    margin-left: -22px;
-    margin-right: -22px;
+    height: 22px;
+    min-height: 22px;
+    max-height: 22px;
+    margin-left: -16px;
+    margin-right: -16px;
     padding-left: 13px;
-    padding-right: 30px;
+    padding-right: 24px;
+}
+.sub-dropdown-content-container > #RightIconIndicator.indicator.indicator {
+    margin-right: 8px;
 }
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
