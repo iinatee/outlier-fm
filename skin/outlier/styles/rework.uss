@@ -772,3 +772,5 @@
 .olr-news-foot.olr-news-foot { flex-wrap: wrap; }
 .olr-news-div.olr-news-div { margin-left: 4px; margin-right: 4px; }
 .olr-bio-staff.olr-bio-staff { font-size: 14px; white-space: normal; width: 100%; -unity-text-align: middle-center; }
+/* A1214-S24: relationship opinion line was 0.6 px over its tile */
+.olr-rel-icon.olr-rel-icon { margin-right: 1px; }
