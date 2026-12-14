@@ -145,6 +145,10 @@ screens didn't.
   two lines (row padding 5 px); CL table (dump B12-s08-cl2) stat columns 32 -> 30 in CompetitionStagesTile_8xN, team 149 -> ~165.
 - A1214-S09 (dump B12-s09-venue2): FixtureRow venue letter no-shrink + 8 px right margin, clear of the result dot.
 - A1214-S07 subs (dump B12-s07-subs): .tactics-subs-block-single-pitch min-height 168 (4 rows of 32; was 136, 3.05 rows).
+- A1214-S08 CL attempt 2 (B13 FAIL: 8xN at 30 had no effect, the block uses another view): CompetitionStagesTile 6xN/8xN/12xN
+  stat columns 28, team ~181.
+- A1214-S10 (dump B13-s10-pitch): TeamFormationAdaptiveBlock pitch switch loses inline width/max-width 270 and grows
+  (min 270, max 520) in its 532 px tile.
 
 ## Plugin (`plugin/`, Data)
 
