@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using SI.Core;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Small FM text fixes found by Gate's A5 audit (v1.0, 14 Dec). Run from the census walk (every visible element,
+// every 2 s); each check is a cheap string test first. Logged as "textfix:".
+//  * A1214-D11: Youth Setup's B Team tile reads "Average Age 0 years old": FM's team.AverageAge is 0 for the B team
+//    (the U19 tile, same template, is right). The plugin averages the ages of the tile's team.Players and writes
+//    that figure instead. Nothing is written if the ages can't be read.
+//  * A1214-D12: Data Hub header "Eredivisie(2nd)": a league position glued to the name gets its space back.
+internal static class TextFixes
+{
+    private static readonly Regex Glued = new(@"([^\s(])(\(\d+(st|nd|rd|th)\))", RegexOptions.Compiled);
+    private static readonly Dictionary<IntPtr, string> Ages = new();      // team value pointer -> "21"
+    private static readonly HashSet<IntPtr> Asked = new();
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static int _notes;
+    private static void Note(string s) { if (_notes++ < 12) Out.Line("textfix: " + s); }
+
+    public static void Notice(VisualElement e)
+    {
+        var te = e.TryCast<TextElement>();
+        if (te == null) return;
+        string raw = te.text;
+        if (string.IsNullOrEmpty(raw) || raw.Length > 200) return;
+        if (raw.IndexOf('(') >= 0 && (raw.Contains("st)") || raw.Contains("nd)") || raw.Contains("rd)") || raw.Contains("th)")))
+        {
+            string f = Glued.Replace(raw, "$1 $2");
+            if (f != raw) { te.text = f; Note($"league position spaced: '{Dump.Plain(f)}'"); }
+            return;
+        }
+        if (raw.Length < 20 && raw.StartsWith("0 ") && raw.EndsWith(" old", StringComparison.OrdinalIgnoreCase)) Age(te, raw);
+    }
+
+    private static void Age(TextElement te, string raw)
+    {
+        var team = Fm.Context(te, "team", out _);
+        if (team == null) { Note("average age 0: no team on the tile"); return; }
+        IntPtr key = team.Pointer;
+        if (Ages.TryGetValue(key, out var a)) { te.text = a + raw.Substring(1); return; }
+        if (!Asked.Add(key)) return;
+        Handles.Add(Fm.Request(team, "Players", v =>
+        {
+            var l = Fm.AsList(v);
+            int n = Math.Min(Fm.N(l), 120);
+            if (n == 0) { Note("average age 0: the team's player list is empty; left as FM shows it"); return; }
+            var ages = new List<double>();
+            int answered = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var p = Fm.AsTyped(l[i]);
+                if (p == null) { answered++; continue; }
+                Handles.Add(Fm.Request(p, "Age", av =>
+                {
+                    answered++;
+                    var x = Fm.Num(av);
+                    if (x != null && x.Value > 10 && x.Value < 60) ages.Add(x.Value);
+                    if (answered == n && ages.Count > 0)
+                    {
+                        double sum = 0; foreach (var y in ages) sum += y;
+                        string s = Math.Round(sum / ages.Count).ToString("0");
+                        Ages[key] = s;
+                        Note($"average age 0 (FM's team.AverageAge) -> {s}, from {ages.Count} of {n} players");
+                        Fm.Release(Handles);
+                    }
+                }));
+            }
+        }));
+    }
+}
