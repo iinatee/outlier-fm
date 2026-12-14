@@ -500,8 +500,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     font-size: 12px;
 }
 
-/* L19: back/forward clear of the club stripe */
-#MainNav .main-navigation-button .sibutton.sibutton.sibutton {
-    height: 40px;
-    margin-top: 4px;
+/* L19: back/forward clear of the club stripe. Height rules don't take (FM's aspect fitter sizes them): scale 0.8 */
+#MainNav #NavHistoryBindingExpect {
+    scale: 0.8 0.8;
 }
