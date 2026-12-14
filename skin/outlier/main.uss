@@ -1,2 +1,23 @@
-/* Outlier for Football Manager 27. Entry sheet: imports the others in order. */
+/* Outlier for Football Manager 27. Entry sheet: imports the others in order.
+   theme.uss: Outlier's own variables. fm-tokens.uss: FM's design tokens pointed at them.
+   chrome.uss: background, header, navigation, tooltips and dropdown lists.
+   screens.uss: screen-by-screen width fixes and attribute colours.
+   ultrawide.uss: the rest of ctrl27-ultrawide's rules (Nathan's add-on), for its layout patches. datahub-look.uss: Data Hub
+   verdict chips and scatter plots (the pizzas themselves are drawn by the Data Hub plugin).
+   menus.uss: loading screens, main menu and the processing dashboard (menus.py). matchday.uss: half/full-time
+   reports and the match-day screens (matchday.py). rework.uss: Set Pieces, Around The World, Fixture Schedule,
+   Competitions, Youth Setup overview and Club Finances (rework.py). character.uss stays last. */
 @import url("styles/theme.uss");
+@import url("styles/fm-tokens.uss");
+@import url("styles/chrome.uss");
+@import url("styles/screens.uss");
+@import url("styles/ultrawide.uss");
+@import url("styles/datahub-look.uss");
+@import url("styles/datahub-graphs.uss");
+@import url("styles/profile.uss");
+@import url("styles/cards.uss");
+@import url("styles/sweep.uss");
+@import url("styles/menus.uss");
+@import url("styles/matchday.uss");
+@import url("styles/rework.uss");
+@import url("styles/character.uss");

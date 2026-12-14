@@ -8,14 +8,89 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 |---|---|
 | `skin.json` | Names the skin Outlier and its entry sheet, `main.uss` |
 | `main.uss` | Imports `styles/theme.uss` |
-| `styles/theme.uss` | Defines Outlier's variables (surfaces, text, pop, attribute scale, percentile bands; see `identity.md`). FM's own variables are not repointed yet, so FM keeps its default look |
+| `styles/theme.uss` | Defines Outlier's variables (surfaces, text, chrome, pop, attribute scale, percentile bands; see `identity.md`) |
+| `styles/fm-tokens.uss` | Points FM's own design tokens at Outlier's: slate surfaces (FM's navy and black become deep, base, raised), solid tiles, blocks and cards with no borders, one faint divider colour, FM's purples and pinks become slate-blue chrome and steel accent text, Continue in Outlier's strongest blue with no gradient, quieter table striping, hover and selection, solid control surfaces without outlines, a steel focus outline |
+| `styles/chrome.uss` | Every screen: FM's background picture hidden (plain deep slate). Header slate, with the managed club's title-bar colour kept as a 3px stripe along its bottom; FM's light-club header rules (dark text) pointed back at light text. The second bar's context tint at 22% and its hatched texture hidden. Tooltips appear in place instead of sliding in with a bounce (from ctrl27-ultrawide). Tooltips, dropdown lists and FM's navigation menus on a raised slate panel with a quiet hover |
 
 ## Layout patches (`patches.py`)
 
-None yet.
+### `ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle` (screen layouts)
+
+| Patch | Change |
+|---|---|
+| Header: every bookmark in the bar | `SecondaryNavigationBar`: the bookmarks list shows every bookmark instead of FM's limited number and "(+N)". Styled as text tabs in `chrome.uss`. From ctrl27-ultrawide |
+
+### `ui-tileslayouts_assets_all.bundle` (tile layouts)
+
+| Patch | Change |
+|---|---|
+| Tiles: rows beside a full-width block fill the width | Standard and Large layouts with a full-width block: a row of fixed-size tiles as wide as the layout may grow sideways, so it fills a 21:9 screen (66 layouts, 270 tiles on FM's 9 Dec files). From ctrl27-ultrawide |
+| Tiles: bottom rows that stop part-way spread across | A bottom row of small tiles stopping 4 or more columns short is spread over the row in proportion and may grow (27 layouts, e.g. Club Vision, Staff search). From ctrl27-ultrawide |
+
+A layout you have customised and saved in-game takes precedence.
 
 ## Game files the installer changes
 
 | File | Change |
 |---|---|
 | `catalog.bin` | Only when a bundle is patched: that bundle's load-time CRC is set to 0. Not changed in this version |
+
+## Phase 3, batch 3 (12 Dec 2026)
+
+| Change | Where |
+|---|---|
+| Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics and save lists (12 views; the two collapsed in-match views FM removed are skipped) | patches.py `table_fixes` (ui-tableviews) |
+| Tables: Tactics, Squad and Player Search views rebuilt for 21:9 (17 views) | patches.py `table_views_rebuilt` (ui-tableviews) |
+| Attribute numbers coloured by the skin's scale; staff colour function on AttributeBadge and AttributeBadgeNonPlayer | patches.py `attribute_colours` (globalvisualtree) + screens.uss |
+| Screen width fixes from ctrl27-ultrawide: Squad Planner pitch, Training Individual, Messages selection, Responsibilities, Facilities labels, conversations, fixture cards, finances, tactics feedback, contract clauses, loan status, personal text, Competitions Hub, position pickers, Squad Planner outlines | styles/screens.uss |
+
+## Phase 3, polish batch (12 Dec 2026, after Nathan's screenshots)
+
+| Change | Where |
+|---|---|
+| Attribute colours on Outlier's exact bands: NonPlayerAttributeDataCollection gets a row at every break of either scale; FM's words/tooltips unchanged per value, ColourColumn gives `olr-attr-N` | patches.py `attribute_bands` (ui-datacollections) + screens.uss |
+| Header: section tabs never shrink; bookmarks fill the rest and clip, styled like the tabs | chrome.uss |
+| Club picture on tool screens: background-image tint cleared too (unconfirmed in game) | chrome.uss |
+| Tactics teal moved to slate, pitches muted green; tactical training and good depth keep FM's colour | fm-tokens.uss, screens.uss |
+| Player Search Overview: best position on one line (was position + role over two) | patches.py `table_views_rebuilt` |
+| Stronger tile borders (#3A4757 / #4A5A6E); quieter Key/Preferable attribute row fills | theme.uss, screens.uss |
+
+## ctrl27-ultrawide carried in whole (13 Dec 2026)
+
+`ultrawide_port.py` is Nathan's `patch_bundles.py` (ctrl- classes renamed olr-); `patches.py` runs its steps on the bundle it
+has open. `tools_pizza_uss.py` writes `styles/datahub.uss`; `styles/ultrawide.uss` holds his rules for the patched screens.
+Run on FM's untouched bundles, the result equals ultrawide's own output object for object (apart from the renamed class).
+
+| Ported now | Where |
+|---|---|
+| Training > Individual: Praise / Criticise Training buttons | gameworld + ultrawide.uss |
+| Player profile: Performance Data tile on the Overview, chart abbreviations in full | tiles + gameworld + ultrawide.uss |
+| Data Hub: scatter axes and dot tooltips, radar labels, Key Findings radars and team profile, analytics rows fit, stat panels (pizzas and rows) | gameworld + tiles + datahub.uss |
+| Squad Planner: resizable/movable columns, remembered view, first XI check and issues under the table, Full Squad cards | gameworld + global + ultrawide.uss |
+| Staff search: attribute ranges line | global + ultrawide.uss |
+| Tile hover card, Team News 5/10/5, Team Talk 12 columns | tiles |
+| Conversation reply buttons, rating pill and form bar greens | ultrawide.uss |
+| Tactics header and pitch panel slate (direct class rules) | screens.uss |
+
+Not ported (written for CTRL 27's own templates; need rebuilding): hover card layout, Form dates and role table, profile
+column layout, header status flags, footedness numbers, traits empty state, processing screen timing, Portal training week,
+thematic font and headings fixes, table checkbox outlines.
+
+## Match day (13 Dec 2026, `matchday.py`, `styles/matchday.uss`)
+
+At 21:9 a Large tile grid has room for about 39 columns (a column is about 86 screen pixels on a 3440 screen); FM's
+layouts are 20 wide. The in-match and half/full-time grids fill the rest with FM's optional side slices; the pre-match
+screens didn't.
+
+| Where | Change |
+|---|---|
+| Team News (`ui-tileslayouts`, `ui-visualtreeassets_assets_matchvisualtreeassetpreload`) | A 20-column core that fits 16:9 (opposition changes 5, team sheet 10 growing to 12, staff advice 5) plus side slices FM adds at 21:9: FM's match preview (prediction, form, referee) over previous meetings (head-to-head) on the left, the live table on the right. The three added tiles are FM's own, handed this match by the Team News grid. FM centred the Team News content (so the grid stayed at its core); Outlier stretches it so the slices have room. If FM shows no slices, the screen is the core alone, as ctrl27-ultrawide had it |
+| Team Talk (`ui-tileslayouts`) | The player table 16 columns (ctrl27-ultrawide had 12), so Body Language reads in full; with the speak-to list it still fits 16:9. FM sizes the card to its content, so a growing table does not grow |
+| Match preview tile 8x4 (`ui-visualtreeassets_assets_gameworldvisualtreeassetpreload`, `styles/matchday.uss`) | FM's fixture card keeps its title, but the competition picture behind it is hidden (tag .olr-mp-plain), so on Team News it matches the other tiles. FM's plain tile lost the title, so it isn't used. Applies wherever FM uses the 8x4 preview |
+| Match Stats drop-down (in match; `ui-visualtreeassets_assets_globalvisualtreeassetpreload`, `styles/matchday.uss`) | FM's five-page carousel: the stats page uses FM's 14-stat version (was 5), with padding off its outline, and the drop-down is 460 x 700 and starts 60px lower so FM's replay controls don't cover its page dots The momentum and xG charts are 480 px tall (near square) instead of stretching down the page. |
+| Live league tables (`ui-visualtreeassets_assets_globalvisualtreeassetpreload`, `styles/matchday.uss`) | In match and at half/full time the table gets played, won, drawn, lost and goal difference columns (FM's own row values) beside the points, and the club column grows so names read in full (tags .olr-lt-num, .olr-lt-team). The narrow stats drop-down keeps club + points A header row (P W D L GD Pts) sits over the list; points and played lose their per-row word ("20 Pts", "8 Pld") and every figure is right-aligned in a fixed-width column. |
+| Match stats boxes (`styles/matchday.uss`) | Each stat (in-match tile, half/full-time team stats, the drop-down) sits in its own padded outline |
+| Half/full-time frame, shot/pass map fixture line (`ui-visualtreeassets_assets_globalvisualtreeassetpreload`, `..._gameworld...`, `styles/matchday.uss`) | The report frame's first child (#Border) is painted solid, because FM's background picture (the stadium) draws over the frame's own colour; the empty report header band above the score goes. On the in-match, half-time and full-time grids the shot and pass maps drop the line repeating the match's title (tagged .olr-vis-fixture), so the maps get that row |
+| Half-time, full-time and past-match reports (`matchday.uss`, `ui-visualtreeassets_assets_global`: score header layers tagged olr-mr-layer) | A solid deep-slate frame instead of the live stadium showing through, and the score header a raised slate band with an outline instead of the competition picture and gradient |
+| Team News team sheet (`matchday.uss`) | FM's white broadcast card becomes a slate panel with light text and accent shirt numbers, the width of its tile; the kit-coloured bars between the line-ups stay |
+| In-match panels, half-time, full-time, past match (`ui-tileslayouts`) | Outlier's own layouts, home left and away right, built the way FM fills wide screens: a 20-column core that fits 16:9 plus 8-column side slices FM adds when there is room (21:9), with the formation tiles growing over the slices' columns (12 wide, so Key Statistics shows). FM doesn't stretch these grids' rows, so they are as tall as the screen holds. In match (12 rows): formation + key stats (all eleven), match stats, events, dugout over momentum, formation; shot and pass maps in the slices, the live table 8 wide (club names whole) and the match viewer in the core; latest scores and xG story are in the stats drop-down. Cup ties show latest scores in place of the live table. Reports (15 rows): score header, formation + key stats either side of the team stats, then shot and pass maps in the slices and live table 8, momentum, events, xG story in the core (a past match shows match stats and action zones in place of the live table). Nathan's saved in-game layouts for these screens were removed 13 Dec (copies kept) Every row has one growing tile (formation tables up to 13, live table up to 9), so all rows reach both grid edges (at 3440 the grid has 37 columns, one more than 20 + 8 + 8; the outer shot maps, match viewer and xG story may grow too). The Key Statistics table beside each formation pitch (`ui-tableviews`): names 160 px and pass figures 108 px, the one-digit columns 40-46 px. |

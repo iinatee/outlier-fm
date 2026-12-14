@@ -1,0 +1,53 @@
+using System;
+using BepInEx;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
+using Il2CppInterop.Runtime.Injection;
+using UnityEngine;
+
+namespace Outlier;
+
+// Outlier's plugin: things a skin can't do. Reads FM's data through FM's own
+// binding system and draws with Unity's Painter2D. Never writes game data.
+[BepInPlugin(Guid, "Outlier", Version)]
+public class Plugin : BasePlugin
+{
+    public const string Guid = "fm.outlier";
+    public const string Version = "0.6.0";
+
+    internal static ManualLogSource L;
+
+    public override void Load()
+    {
+        L = Log;
+        L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
+        Out.Start();
+        var h = new Harmony(Guid);
+        try { Charts.Install(h); }
+        catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
+        try { Hover.Install(h); }
+        catch (Exception e) { Out.Line("hover: could not install: " + e); }
+        try
+        {
+            ClassInjector.RegisterTypeInIl2Cpp<Runner>();
+            AddComponent<Runner>();
+        }
+        catch (Exception e) { Out.Line("runner: could not attach: " + e); }
+    }
+}
+
+public class Runner : MonoBehaviour
+{
+    public Runner(IntPtr ptr) : base(ptr) { }
+    private static int _errors;
+
+    private void Update()
+    {
+        long t0 = Perf.Now();
+        try { Probe.Tick(); }
+        catch (Exception e) { if (_errors++ < 5) Out.Line("tick error: " + e.Message); }
+        Perf.Update(t0);
+        Perf.Frame();
+    }
+}

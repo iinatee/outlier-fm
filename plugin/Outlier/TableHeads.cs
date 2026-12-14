@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Match day, Key Statistics table beside each formation pitch (table view
+// PlayerAdaptiveFormationStatsKeyStatisticsTable: in match, half time, full time).
+// Nathan 13 Dec 18:40: "Column names and alignment in the full time team table".
+// FM builds this header row in code, so the skin can't reach the titles. The plugin:
+//  - renames the cryptic titles (Pkd -> Pos, Pas % -> Passes, Key Ps -> Key Passes, OP-KP -> Open-Play KP);
+//  - aligns each header title like its column's cells (measured from the first rows: left, centre or right,
+//    with the same inset), so a title sits over its figures.
+// Tables are found by the census walk; this only reads and restyles header labels, never the rows.
+internal static class TableHeads
+{
+    // Readable titles, longest first; the first that fits the column (46 px for the two key-pass
+    // columns at 3440, match-day thread 19:04) is used. Keyed by FM's title and by every candidate,
+    // so a resize can pick again.
+    private static readonly string[][] Choices =
+    {
+        new[] { "Pkd", "Pos" },
+        new[] { "Pas %", "Passes" },
+        new[] { "Key Ps", "Key Passes", "Key Pass" },
+        new[] { "OP-KP", "Open-Play KP", "OP Key" },
+    };
+    private static readonly Dictionary<string, string[]> Titles = BuildTitles();
+    private static Dictionary<string, string[]> BuildTitles()
+    {
+        var d = new Dictionary<string, string[]>();
+        foreach (var c in Choices) foreach (var t in c) d[t] = c;
+        return d;
+    }
+
+    // FM's sans at the header size: about 0.56 em a character (measured on "Sprints"/"Assists" headers).
+    private static string Pick(string[] c, float width, float fontSize)
+    {
+        float em = fontSize > 0 ? fontSize : 12f;
+        for (int i = 1; i < c.Length; i++)
+            if (c[i].Length * em * 0.56f <= width) return c[i];
+        return c[c.Length - 1];
+    }
+
+    private sealed class T { public StreamedTable Table; public int Sig; public bool Logged; }
+    private static readonly Dictionary<IntPtr, T> Tables = new();
+    private static readonly Dictionary<IntPtr, float> BaseSize = new();
+    private static float _next;
+    private static int _notes;
+
+    private static readonly HashSet<string> Described = new();
+
+    public static void Notice(VisualElement e)
+    {
+        if (Tables.ContainsKey(e.Pointer)) return;
+        StreamedTable st;
+        try { st = e.TryCast<StreamedTable>(); } catch { return; }
+        if (st == null) return;
+        if (!IsKeyStats(st))
+        {
+            // What the table calls itself and its headers, once per kind (to tune the match).
+            var d = $"{View(st)} [{string.Join(", ", Heads(st))}]";
+            if (Described.Count < 40 && Described.Add(d)) Out.Line($"tableheads: other table {d}");
+            return;
+        }
+        if (Tables.Count > 8) Tables.Clear();
+        Tables[e.Pointer] = new T { Table = st };
+        if (_notes++ < 10) Out.Line($"tableheads: Key Statistics table found ({View(st)}), {st.layout.width:0} wide");
+    }
+
+    private static string View(StreamedTable st)
+    {
+        string a = null, b = null, c = null;
+        try { a = st.m_streamedTableView?.SerialisedName; } catch { }
+        try { b = st.m_viewKey; } catch { }
+        try { c = st.m_sourceView?.SerialisedName; } catch { }
+        return $"{a ?? "-"}/{b ?? "-"}/{c ?? "-"}";
+    }
+
+    // Each column's title as shown (or pending), else its column ID.
+    private static List<string> Heads(StreamedTable st)
+    {
+        var list = new List<string>();
+        try
+        {
+            var cols = st.m_columns;
+            for (int i = 0; cols != null && i < cols.Count; i++)
+            {
+                var col = cols[i];
+                string t = null;
+                try { t = Label(col)?.text; } catch { }
+                if (string.IsNullOrEmpty(t)) try { t = col?.Header?.m_pendingText; } catch { }
+                t = Fm.Text(t ?? "");
+                if (string.IsNullOrEmpty(t)) try { t = "#" + col?.ColumnID; } catch { }
+                list.Add(t);
+            }
+        }
+        catch { }
+        return list;
+    }
+
+    private static bool IsKeyStats(StreamedTable st)
+    {
+        if (View(st).IndexOf("KeyStatistics", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        // Fallback: the header set itself.
+        int hits = 0;
+        foreach (var t in Heads(st))
+            if (t == "Sprints" || (Titles.ContainsKey(t) && t != "Pos" && t != "Passes")) hits++;
+        return hits >= 3;
+    }
+
+    public static void Tick(float now)
+    {
+        if (Tables.Count == 0 || now < _next) return;
+        _next = now + 0.5f;
+        List<IntPtr> dead = null;
+        foreach (var kv in Tables)
+        {
+            var t = kv.Value;
+            try
+            {
+                if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
+                Apply(t);
+            }
+            catch (Exception e) { (dead ??= new()).Add(kv.Key); if (_notes++ < 10) Out.Line("tableheads: " + e.Message); }
+        }
+        if (dead != null) foreach (var k in dead) Tables.Remove(k);
+    }
+
+    private static void Apply(T t)
+    {
+        var cols = t.Table.m_columns;
+        if (cols == null) return;
+        var log = !t.Logged ? new System.Text.StringBuilder() : null;
+        for (int i = 0; i < cols.Count; i++)
+        {
+            var col = cols[i];
+            var label = Label(col);
+            if (label == null) continue;
+            string raw = Fm.Text(label.text ?? "");
+            bool tight = false;
+            if (Titles.TryGetValue(raw, out var choices))
+            {
+                float w = 0;
+                try { w = (col.Header?.Root ?? (VisualElement)col.HeaderPane)?.layout.width ?? 0; } catch { }
+                if (float.IsNaN(w) || w <= 0) w = label.layout.width;
+                float fs = BaseSize.TryGetValue(label.Pointer, out var b0) ? b0 : label.resolvedStyle.fontSize;
+                if (BaseSize.Count > 500) BaseSize.Clear();
+                BaseSize[label.Pointer] = fs;
+                string nice = Pick(choices, w - 8f, fs);
+                if (raw != nice) label.text = nice;
+                raw = nice;
+                // In game "Key Pass" drew as "Key Pa…" at 46 px (19:18): when the chosen form is still too
+                // wide by a safer estimate (0.62 em a character), shrink this title only, to no less
+                // than 85 %, and give it the whole header width (no alignment padding).
+                float need = nice.Length * fs * 0.62f, avail = Mathf.Max(1f, w - 6f);
+                if (need > avail)
+                {
+                    tight = true;
+                    float size = Mathf.Max(fs * 0.85f, fs * avail / need);
+                    if (Mathf.Abs(label.resolvedStyle.fontSize - size) > 0.2f) label.style.fontSize = size;
+                }
+            }
+
+            // Where the column's content sits in its cells, from up to five rows.
+            var cells = col.Cells;
+            if (cells == null || cells.Count == 0) continue;
+            float bestDiff = -1, lg = 0, rg = 0;
+            VisualElement probe = null;
+            for (int r = 0; r < cells.Count && r < 5; r++)
+            {
+                var cell = cells[r];
+                if (cell == null || cell.panel == null) continue;
+                var txt = FirstText(cell, 0);
+                if (txt == null) continue;
+                var cb = cell.worldBound; var tb = txt.worldBound;
+                if (float.IsNaN(cb.width) || float.IsNaN(tb.width) || cb.width < 4) continue;
+                float l = tb.xMin - cb.xMin, rr = cb.xMax - tb.xMax;
+                float d = Mathf.Abs(l - rr);
+                if (d > bestDiff) { bestDiff = d; lg = l; rg = rr; probe = txt; }
+            }
+            if (probe == null) continue;
+            var lb = label.worldBound;
+            VisualElement root = null;
+            try { root = col.Header?.Root; } catch { }
+            try { root ??= col.HeaderPane; } catch { }
+            var hb = root?.worldBound ?? lb;
+            TextAnchor a;
+            if (bestDiff < 6) a = TextAnchor.MiddleCenter;
+            else if (lg < rg) a = TextAnchor.MiddleLeft;
+            else a = TextAnchor.MiddleRight;
+
+            // Stretch the title across its header cell, then inset it like the cell content.
+            if (label.style.flexGrow != 1) label.style.flexGrow = 1;
+            label.style.alignSelf = Align.Stretch;
+            label.style.unityTextAlign = a;
+            var pb = probe.worldBound;
+            float padL = 0, padR = 0;
+            if (a == TextAnchor.MiddleLeft) padL = Mathf.Max(0, pb.xMin - hb.xMin);
+            else if (a == TextAnchor.MiddleRight) padR = Mathf.Max(0, hb.xMax - pb.xMax);
+            else
+            {
+                float shift = pb.center.x - hb.center.x;
+                if (shift > 0) padL = 2 * shift; else padR = -2 * shift;
+            }
+            padL = Mathf.Round(padL); padR = Mathf.Round(padR);
+            if (tight) padL = padR = 0;
+            if (Mathf.Abs(label.resolvedStyle.paddingLeft - padL) > 0.5f) label.style.paddingLeft = padL;
+            if (Mathf.Abs(label.resolvedStyle.paddingRight - padR) > 0.5f) label.style.paddingRight = padR;
+            log?.Append($" | {col.ColumnID} '{raw}' {a.ToString().Replace("Middle", "")} gaps {lg:0}/{rg:0} pad {padL:0}/{padR:0} head {hb.width:0} cell-text {Fm.Text((probe as TextElement)?.text ?? "")}");
+        }
+        if (log != null && log.Length > 0)
+        {
+            t.Logged = true;
+            if (_notes++ < 20) Out.Line("tableheads: columns" + log);
+        }
+    }
+
+    // The header title: FM's header label, else the first text in the column's header pane.
+    private static TextElement Label(StreamedTable.Column col)
+    {
+        if (col == null) return null;
+        TextElement l = null;
+        try { l = col.Header?.TextLabel; } catch { }
+        if (l != null) return l;
+        try { return FirstText(col.HeaderPane, 0); } catch { return null; }
+    }
+
+    private static TextElement FirstText(VisualElement e, int depth)
+    {
+        if (e == null || depth > 8) return null;
+        if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) return null;
+        var t = e.TryCast<TextElement>();
+        if (t != null && !string.IsNullOrWhiteSpace(t.text)) return t;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = FirstText(e.hierarchy[i], depth + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+}

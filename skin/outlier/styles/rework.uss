@@ -1,0 +1,678 @@
+/* Screen reworks: Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup overview, Club Finances.
+   Patches in rework.py tag FM's elements with these classes. Olr rules repeat their class (x3) wherever they change a
+   property one of FM's classes on the same element also sets, because FM's rules win ties.
+
+   One boxed look throughout, the same as the Portal's boxed tables (screens.uss .olr-portal-box): 1px Outlier border,
+   4px corners, a darker wash, and padding so nothing touches the outline. */
+
+.olr-hide.olr-hide.olr-hide {
+    display: none;
+}
+
+/* ---------------------------------------------------------------- Set Pieces */
+
+/* Both control strips (type / scenario / routine, then delivery / taker / aim) as one family of slate bars. Padding and
+   border width are inline in FM's layout, so only colour is set here; the purple gradient is replaced in the patch. */
+.olr-sp-strip.olr-sp-strip.olr-sp-strip {
+    border-color: var(--olr-border);
+}
+
+.olr-sp-strip--delivery.olr-sp-strip--delivery.olr-sp-strip--delivery {
+    background-color: var(--olr-raised);
+}
+
+/* Field labels: small, bold, muted, so the controls under them read first */
+.olr-sp-label.olr-sp-label.olr-sp-label {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: var(--olr-muted);
+    letter-spacing: 0.4px;
+}
+
+/* The routine pitch: 500 layout px (about 760 on screen, FM draws at ~1.5x) instead of 381, boxed. */
+.olr-sp-pitch.olr-sp-pitch.olr-sp-pitch {
+    width: 500px;
+    min-width: 500px;
+    flex-shrink: 0;
+    margin-left: 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+}
+
+.olr-sp-pitchbase.olr-sp-pitchbase.olr-sp-pitchbase {
+    width: 100%;
+}
+
+/* The instructions area */
+.olr-sp-panel.olr-sp-panel.olr-sp-panel {
+    padding: 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-base);
+}
+
+/* In The Box and Out The Box: two boxed columns of equal width */
+.olr-sp-group.olr-sp-group.olr-sp-group {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 6px;
+    padding: 12px 16px 16px 16px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-sp-box.olr-sp-box.olr-sp-box {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-sp-box-head.olr-sp-box-head.olr-sp-box-head {
+    padding-bottom: 8px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* Each instruction category (Aerial Threats, Box Threats, Creators, Recovery Defenders) is its own box */
+.olr-sp-cat.olr-sp-cat.olr-sp-cat {
+    margin: 12px 0 0 0;
+    padding: 10px 12px 12px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-raised);
+}
+
+.olr-sp-cat-head.olr-sp-cat-head.olr-sp-cat-head {
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Around The World */
+
+.olr-atw.olr-atw.olr-atw {
+    padding: 14px;
+}
+
+.olr-atw-main.olr-atw-main.olr-atw-main,
+.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+    flex-grow: 1;
+}
+
+.olr-atw-col.olr-atw-col.olr-atw-col {
+    margin-right: 12px;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row has ~2,240 of them (13 Dec 21:00).
+   Feature ~650, More Stories takes the rest (~450), transfers 342 (FM's 312px tile plus padding), hub 760. */
+.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+    min-width: 360px;
+    flex-shrink: 1;
+}
+
+.olr-atw-transfers.olr-atw-transfers.olr-atw-transfers {
+    width: 342px;
+    min-width: 342px;
+}
+
+.olr-atw-hub.olr-atw-hub.olr-atw-hub {
+    width: 760px;
+    min-width: 760px;
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin-right: 0;
+}
+
+.olr-atw-comp.olr-atw-comp.olr-atw-comp {
+    margin-bottom: 10px;
+}
+
+/* Today's Top Fixtures cards */
+.olr-atw-fx.olr-atw-fx.olr-atw-fx {
+    background-color: var(--olr-raised);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- Competitions (and the hub's headers) */
+
+/* FM fills the header with the competition's own colour at 35%. Outlier keeps that colour only as a 4px stripe along
+   the top of a raised slate header, so the page reads as one theme and each competition is still told apart. */
+.olr-cmp-hdr.olr-cmp-hdr.olr-cmp-hdr {
+    background-color: var(--olr-raised);
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+
+.olr-cmp-tint.olr-cmp-tint.olr-cmp-tint {
+    top: 0;
+    bottom: auto;
+    height: 4px;
+    opacity: 1;
+}
+
+.olr-cmp-head.olr-cmp-head.olr-cmp-head {
+    margin-top: 10px;
+}
+
+.olr-cmp-block.olr-cmp-block.olr-cmp-block {
+    background-color: var(--olr-base);
+}
+
+.olr-cmp-table.olr-cmp-table.olr-cmp-table {
+    margin: 10px 10px 0 10px;
+    padding: 6px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-cmp-stats.olr-cmp-stats.olr-cmp-stats {
+    margin: 10px 10px 0 10px;
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* ---------------------------------------------------------------- Fixture Schedule */
+
+.olr-fx2-table.olr-fx2-table.olr-fx2-table {
+    padding: 4px 6px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Tighter edges round the list */
+.olr-fx2-block.olr-fx2-block.olr-fx2-block {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+/* Month headings as bands across the list */
+.olr-fx2-month.olr-fx2-month.olr-fx2-month {
+    margin: 14px 0 4px 0;
+    padding: 6px 10px;
+    border-left-width: 3px;
+    border-color: var(--olr-accent);
+    border-radius: 2px;
+    background-color: var(--olr-raised);
+    color: var(--olr-accent);
+    font-size: 13px;
+    -unity-font-style: bold;
+}
+
+.olr-fx2-row.olr-fx2-row.olr-fx2-row {
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Youth Setup overview */
+
+.olr-yth-tabs.olr-yth-tabs.olr-yth-tabs {
+    padding-top: 4px;
+}
+
+.olr-yth-head.olr-yth-head.olr-yth-head {
+    padding: 4px 0 8px 0;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ---------------------------------------------------------------- Club > Staff */
+
+.olr-stf-title.olr-stf-title.olr-stf-title {
+    font-size: 20px;
+    -unity-font-style: bold;
+}
+
+/* The department's role list and the board's feedback as two boxes */
+.olr-stf-jobs.olr-stf-jobs.olr-stf-jobs,
+.olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+    padding: 8px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+    margin-top: 12px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+/* ---------------------------------------------------------------- Club Finances */
+
+.olr-fin-row.olr-fin-row.olr-fin-row {
+    flex-direction: row;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+.olr-fin-row--top.olr-fin-row--top.olr-fin-row--top {
+    height: 225px;
+    margin-bottom: 12px;
+}
+
+.olr-fin-row--bottom.olr-fin-row--bottom.olr-fin-row--bottom {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    margin-bottom: 8px;
+}
+
+.olr-fin-card.olr-fin-card.olr-fin-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    width: auto;
+    margin: 0 6px;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Each card leads with its figure: small label, the number large, then what it covers */
+.olr-fin-head.olr-fin-head.olr-fin-head {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.olr-fin-label.olr-fin-label.olr-fin-label {
+    margin-right: 0;
+    font-size: 13px;
+    -unity-font-style: normal;
+    color: var(--olr-muted);
+}
+
+.olr-fin-value.olr-fin-value.olr-fin-value {
+    margin: 2px 0 2px 0;
+    font-size: 28px;
+    -unity-font-style: bold;
+}
+
+/* Graphs fill the top cards; the income and expenditure graphs keep 115px so the breakdowns and pies below get the rest
+   (21:50: at 150px the pie legends ran past the card bottom) */
+.olr-fin .olr-fin-card .olr-fin-chart.olr-fin-chart.olr-fin-chart {
+    width: 100%;
+    height: auto;
+    min-height: 120px;
+    flex-grow: 1;
+    align-self: stretch;
+}
+
+.olr-fin .olr-fin-row--bottom .olr-fin-chart.olr-fin-chart.olr-fin-chart {
+    height: 115px;
+    min-height: 115px;
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.olr-fin .olr-fin-card .olr-fin-table.olr-fin-table.olr-fin-table {
+    max-height: none;
+    flex-grow: 1;
+    margin-top: 8px;
+}
+
+/* Budget tiles: spend on one line, label left and figure right */
+.olr-fin-spend.olr-fin-spend.olr-fin-spend {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Staff tabs: the comparison panel fills its tile so the plugin's league chart (#olr-staff-chart) has the room under
+   FM's heading, result and dropdown. */
+.olr-stf-cmp-chain.olr-stf-cmp-chain.olr-stf-cmp-chain {
+    flex-grow: 1;
+}
+
+.olr-stf-cmp.olr-stf-cmp.olr-stf-cmp {
+    flex-grow: 1;
+    align-items: stretch;
+}
+
+/* Finances: the plugin's income and expenditure donuts sit left of each breakdown table */
+.olr-fin-split.olr-fin-split.olr-fin-split {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+    margin-top: 8px;
+}
+
+/* 340 wide, height follows the card: plugin 0.7.5 fits its chips + donut in ~196 px (at min-height 230 it ran past the
+   card bottom, 21:50) */
+.olr-fin-pie.olr-fin-pie.olr-fin-pie {
+    width: 340px;
+    min-width: 340px;
+    min-height: 196px;
+    /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan 22:13: "the space should at
+       least be there") */
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+    flex-shrink: 0;
+    margin-right: 12px;
+}
+
+.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- Competition > Stats > Player Stats
+   Every category open, each stat a one-line chip, three across: the whole catalogue in one column, one click a stat. */
+.olr-ps-left.olr-ps-left.olr-ps-left {
+    width: 560px;
+    min-width: 560px;
+    flex-shrink: 0;
+    margin-right: 14px;
+}
+
+.olr-ps-right.olr-ps-right.olr-ps-right {
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-ps-catbox.olr-ps-catbox.olr-ps-catbox {
+    margin-bottom: 10px;
+    padding: 8px 8px 6px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* the expand button is now just the category title */
+.olr-ps-cat.olr-ps-cat.olr-ps-cat #RIghtFrame {
+    display: none;
+}
+
+.olr-ps-cat.olr-ps-cat.olr-ps-cat #LableText {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: var(--olr-muted);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types {
+    margin-top: 6px;
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button-group__container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button {
+    width: 33%;
+    min-height: 28px;
+    margin: 0 0 4px 0;
+    padding: 2px 6px;
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 3px;
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button.unity-radio-button-group__child-active {
+    border-color: var(--olr-accent);
+    background-color: rgba(255, 255, 255, 0.10);
+}
+
+.olr-ps-types.olr-ps-types.olr-ps-types .unity-radio-button__checkmark-background {
+    display: none;
+}
+
+.olr-ps-chip-text.olr-ps-chip-text.olr-ps-chip-text {
+    font-size: 13px;
+    -unity-font-style: normal;
+    white-space: normal;
+}
+
+/* Player profile: just enough scroll room at the bottom that the attributes' bottom edge leaves the view while
+   Performance Data sits right under the header (Nathan 21:58 / 22:36; the line was ~2 screen px, the gap above
+   Performance Data ~19) */
+.olr-pr-grid.olr-pr-grid.olr-pr-grid .unity-scroll-view__content-container {
+    padding-bottom: 4px;
+}
+
+/* Finances: the breakdown tables boxed off beside their pies (Nathan 22:13) */
+.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    padding: 6px 8px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* Player profile: tile titles centred in their header band and bigger (Nathan 22:13: "too high in their box") */
+.olr-pr-grid .tile-title-frame.tile-title-frame.tile-title-frame {
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    padding: 0 14px;
+    align-items: center;
+}
+
+.olr-pr-grid .tile-title-color.tile-title-color.tile-title-color {
+    font-size: 16px;
+}
+
+/* the title's own auto-scroller must not get the page's scroll room */
+.olr-pr-grid .tile-title-frame .unity-scroll-view__content-container.unity-scroll-view__content-container.unity-scroll-view__content-container {
+    padding-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- Data Hub > Formation Analysis
+   (Nathan 22:48 "This isn't serving a purpose"): per side, the formations table fills a boxed panel and scrolls inside
+   it; the selected formation's preview (pitch, chances figure, two facts as chips) is a fixed column on the right. */
+.olr-fa.olr-fa.olr-fa {
+    overflow: hidden;
+}
+
+.olr-fa-side.olr-fa-side.olr-fa-side {
+    width: auto;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.olr-fa-half.olr-fa-half.olr-fa-half {
+    flex-direction: row-reverse;
+    align-items: stretch;
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-fa-preview.olr-fa-preview.olr-fa-preview {
+    width: 300px;
+    min-width: 300px;
+    flex-shrink: 0;
+    margin-left: 14px;
+    flex-direction: column;
+}
+
+.olr-fa-pitchrow.olr-fa-pitchrow.olr-fa-pitchrow {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.olr-fa-pitch.olr-fa-pitch.olr-fa-pitch {
+    min-width: 220px;
+    min-height: 290px;
+    margin: 0 0 10px 0;
+}
+
+.olr-fa-info.olr-fa-info.olr-fa-info {
+    flex-basis: auto;
+    padding-top: 0;
+    align-self: stretch;
+}
+
+.olr-fa-figure.olr-fa-figure.olr-fa-figure {
+    font-size: 40px;
+    -unity-font-style: bold;
+}
+
+.olr-fa-label.olr-fa-label.olr-fa-label {
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+
+.olr-fa-chip.olr-fa-chip.olr-fa-chip {
+    flex-grow: 0;
+    flex-basis: auto;
+    margin-bottom: 6px;
+    padding: 4px 8px;
+    border-width: 1px;
+    border-color: var(--olr-line);
+    border-radius: 4px;
+    background-color: rgba(227, 232, 238, 0.04);
+    align-items: center;
+}
+
+.olr-fa-fact.olr-fa-fact.olr-fa-fact {
+    font-size: 13px;
+    white-space: normal;
+}
+
+.olr-fa-tablewrap.olr-fa-tablewrap.olr-fa-tablewrap {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 4px 8px;
+    border-width: 1px;
+    border-color: var(--olr-line);
+    border-radius: 4px;
+}
+
+.olr-fa-table.olr-fa-table.olr-fa-table {
+    flex-grow: 1;
+    min-height: 0;
+}
+
+/* slot for the plugin's formation comparison chart (per-90 for/against by formation, band colours, hover values);
+   empty until the plugin fills it */
+.olr-fa-chart.olr-fa-chart.olr-fa-chart {
+    flex-shrink: 0;
+    min-height: 0;
+    margin-bottom: 8px;
+}
+
+/* ---------------------------------------------------------------- Squad > Loans (Nathan 22:25: "Overhaul the loan
+   management screen"): the list and the selected loanee's report as boxed panels side by side */
+.olr-loan-list.olr-loan-list.olr-loan-list {
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-loan-side.olr-loan-side.olr-loan-side {
+    width: 360px;
+    min-width: 360px;
+    overflow: hidden;
+    margin-left: 12px;
+    padding: 12px 14px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+.olr-loan-report.olr-loan-report.olr-loan-report {
+    flex-grow: 1;
+}
+
+.olr-loan-sec.olr-loan-sec.olr-loan-sec {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-width: 1px;
+    border-color: var(--olr-line);
+    border-radius: 4px;
+    background-color: rgba(227, 232, 238, 0.03);
+}
+
+/* slots for the plugin's loans data view (Nathan 22:50): summary strip above the list, chart in the report panel */
+.olr-loan-summary.olr-loan-summary.olr-loan-summary {
+    flex-shrink: 0;
+    margin: 6px 0 8px 0;
+}
+
+.olr-loan-chart.olr-loan-chart.olr-loan-chart {
+    flex-shrink: 0;
+    margin-top: 10px;
+}
+
+/* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (not the headers) 8px left, so each value
+   sat right of its header. Values start where their header starts; the box keeps 6px sides so the four columns fit. */
+.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    padding: 6px 6px;
+}
+
+.olr-fin-table .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular {
+    padding-left: 0;
+}
+
+/* Player profile main panel (Nathan 23:24 "bugged effectiveness"): the state column took the spare width (~580 px) and
+   pushed the side column (Tactical Effectiveness, bans) ~110 px past the tile's right edge. The state column is held to
+   430 px (two cards across and the radar fit), the side column to 450 px and clips anything wider. */
+.olr-pf-state.olr-pf-state.olr-pf-state {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 430px;
+}
+
+.olr-pf-side.olr-pf-side.olr-pf-side {
+    min-width: 450px;
+    max-width: 450px;
+    overflow: hidden;
+}
+
+/* Fixture Schedule match report: stats only, full width */
+.olr-mr-hide.olr-mr-hide.olr-mr-hide { display: none; }
+.olr-mr-stats.olr-mr-stats.olr-mr-stats { flex-grow: 1; padding: 4px 16px 8px 16px; }
+.olr-mr-row.olr-mr-row.olr-mr-row { width: 100%; align-items: stretch; }
+.olr-mr-row > .body-sm.body-sm.body-sm { -unity-text-align: middle-center; }
+.olr-mr-bar.olr-mr-bar.olr-mr-bar { width: 100%; }
+.olr-mr-num.olr-mr-num.olr-mr-num { min-width: 56px; max-width: 56px; flex-grow: 0; flex-shrink: 0; justify-content: center; }
+.olr-mr-track.olr-mr-track.olr-mr-track { flex-grow: 1; min-width: 0; }
+.olr-mr-track .left-right-progress-bar-track.left-right-progress-bar-track { flex-grow: 1; height: 10px; }

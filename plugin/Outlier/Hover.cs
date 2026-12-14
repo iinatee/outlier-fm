@@ -1,0 +1,390 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using HarmonyLib;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// The player hover card (FM's PlayerReportTooltip grid). Outlier adds a data section under FM's
+// tiles: the data score for the player's position, a percentile pizza (the only place a graph is
+// used, per Nathan 13 Dec), and the template's measures as a small table with percentile badges.
+// FM's own card stays as it is. Nothing here writes game data.
+internal static class Hover
+{
+    private const string SetName = "PlayerReportTooltipGridCompositionSet";
+    private const string SectionName = "olr-hover-data";
+
+    private static Tooltip _pending;
+    private static float _pendingAt;
+    private static int _notes;
+    private static readonly List<object> Keep = new();
+
+    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    private static readonly Color Deep = Hex(0x0F151D), Line = Hex(0x2B3644), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
+    private static Color Band(int p) => p >= 90 ? Hex(0xFFD60A) : p >= 65 ? Hex(0x4ED67E) : p >= 35 ? Hex(0x3CC4F5) : Hex(0x8478E0);
+
+    public static void Install(Harmony h)
+    {
+        var m = AccessTools.Method(typeof(Tooltip.Visuals), nameof(Tooltip.Visuals.Show));
+        h.Patch(m, postfix: new HarmonyMethod(typeof(Hover), nameof(ShowPostfix)));
+        Out.Line("hover: watching player hover cards");
+    }
+
+    private static void ShowPostfix(Tooltip tooltip)
+    {
+        try { _pending = tooltip; _pendingAt = Time.realtimeSinceStartup; } catch { }
+    }
+
+    // A card being read: its section and the values asked for.
+    private sealed class Card
+    {
+        public VisualElement Host, Section, Grid;
+        public float[] Values;
+        public int Asked, Got;
+        public float Since;
+        public string Name = "";
+        public bool Built;
+        public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
+    }
+
+    private static Card _card;
+
+    public static void Tick(float now)
+    {
+        try
+        {
+            if (_pending != null && now - _pendingAt > 0.05f)
+            {
+                var t = _pending;
+                _pending = null;
+                Open(t, now);
+            }
+            if (_card == null) return;
+            if (_card.Host.panel == null) { Close(); return; }
+            if (!_card.Built && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && League.Ready)
+            {
+                _card.Built = true;
+                Fm.Release(_card.Handles);
+                BoxTiles(_card.Grid);
+                Build(_card);
+            }
+        }
+        catch (Exception e) { Note("hover: " + e); }
+    }
+
+    private static void Close()
+    {
+        try { _card?.Section?.RemoveFromHierarchy(); Fm.Release(_card.Handles); } catch { }
+        _card = null;
+    }
+
+    private static void Open(Tooltip tip, float now)
+    {
+        // Find FM's player report grid in the tooltip's content.
+        VisualElement grid = null;
+        var roots = new List<VisualElement> { tip };
+        try { var c = Tooltip.s_visuals?.m_contentContainer; if (c != null) roots.Add(c); } catch { }
+        foreach (var r in roots)
+        {
+            grid = Find(r, 0);
+            if (grid != null) break;
+        }
+        if (grid == null) return;
+
+        var sw = grid.hierarchy.parent;
+        var host = sw?.hierarchy.parent;
+        if (host == null) return;
+
+        // The player this card is about: the tooltip's "binding" parameter.
+        TypedValue player = null;
+        try
+        {
+            var key = tip.Key;
+            var span = Fm.Span("binding");
+            var nk = Fm.B.FindNodeWithName(ref key, ref span);
+            player = Fm.B.Get(ref nk);
+        }
+        catch (Exception e) { Note("hover: could not read the card's player: " + e.Message); }
+        if (player == null) { Note("hover: card has no player value"); return; }
+
+        if (_card != null) Close();
+        for (int i = host.hierarchy.childCount - 1; i >= 0; i--)
+            if (host.hierarchy[i]?.name == SectionName) host.hierarchy[i].RemoveFromHierarchy();
+
+        var card = new Card { Host = host, Since = now };
+        var fields = League.Fields;
+        card.Values = new float[fields.Length];
+        for (int i = 0; i < fields.Length; i++) card.Values[i] = float.NaN;
+        for (int i = 0; i < fields.Length; i++)
+        {
+            int fi = i;
+            card.Asked++;
+            try
+            {
+                card.Handles.Add(Fm.Request(player, fields[i], v =>
+                {
+                    if (!float.IsNaN(card.Values[fi])) return;
+                    card.Got++;
+                    card.Values[fi] = (float)(Fm.Num(v) ?? double.NaN);
+                    if (float.IsNaN(card.Values[fi])) card.Values[fi] = float.NegativeInfinity;
+                }));
+            }
+            catch { card.Got++; }
+        }
+        card.Handles.Add(Fm.Request(player, "Name", v => card.Name = Fm.Text(v?.AsString() ?? "")));
+        _card = card;
+
+        // Placeholder while the numbers arrive (and while the league read finishes).
+        card.Grid = grid;
+        BoxTiles(grid);
+        card.Section = Section(host);
+        var wait = Lbl(card.Section, League.Ready ? "Reading player data…" : "Outlier is reading the league's data; the data view appears in a minute.", 12, Muted);
+        if (_notes < 20) Note($"hover: card for {Fm.Text(Fm.Describe(player)).Substring(0, Math.Min(120, Fm.Text(Fm.Describe(player)).Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}");
+    }
+
+    private static VisualElement Find(VisualElement e, int depth)
+    {
+        if (e == null || depth > 12) return null;
+        var g = e.TryCast<ScalableBindableGridLayoutElement>();
+        if (g != null)
+        {
+            string n = null;
+            try { n = g.m_gridCompositionSet?.name; } catch { }
+            if (n == SetName) return g;
+        }
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var f = Find(e.hierarchy[i], depth + 1);
+            if (f != null) return f;
+        }
+        return null;
+    }
+
+    // Nathan 13 Dec 19:54: "The player pop-up needs boxing off". Each of FM's card tiles (banner, coach
+    // report, attributes, info, form, season stats, career, happiness, fitness) gets a soft outline,
+    // rounded corners and inner padding, so no text touches an edge (his 14:55 rule).
+    private static void BoxTiles(VisualElement grid)
+    {
+        if (grid == null) return;
+        for (int i = 0; i < grid.hierarchy.childCount; i++)
+        {
+            var t = grid.hierarchy[i];
+            if (t == null || t.resolvedStyle.display == DisplayStyle.None) continue;
+            if (t.style.borderTopWidth.keyword != StyleKeyword.Null && t.resolvedStyle.borderTopWidth >= 1f) continue;
+            t.style.borderTopWidth = 1; t.style.borderBottomWidth = 1; t.style.borderLeftWidth = 1; t.style.borderRightWidth = 1;
+            t.style.borderTopColor = Line; t.style.borderBottomColor = Line; t.style.borderLeftColor = Line; t.style.borderRightColor = Line;
+            t.style.borderTopLeftRadius = 6; t.style.borderTopRightRadius = 6; t.style.borderBottomLeftRadius = 6; t.style.borderBottomRightRadius = 6;
+            t.style.paddingLeft = 8; t.style.paddingRight = 8; t.style.paddingTop = 6; t.style.paddingBottom = 6;
+            t.style.backgroundColor = new Color(0.08f, 0.106f, 0.141f, 0.55f);
+        }
+    }
+
+    private static VisualElement Section(VisualElement host)
+    {
+        var s = new VisualElement { name = SectionName };
+        s.style.marginTop = 6;
+        s.style.paddingLeft = 14; s.style.paddingRight = 14; s.style.paddingTop = 8; s.style.paddingBottom = 10;
+        s.style.backgroundColor = new Color(0.06f, 0.08f, 0.11f, 0.92f);
+        s.style.borderTopWidth = 1; s.style.borderBottomWidth = 1; s.style.borderLeftWidth = 1; s.style.borderRightWidth = 1;
+        s.style.borderTopColor = Line; s.style.borderBottomColor = Line; s.style.borderLeftColor = Line; s.style.borderRightColor = Line;
+        s.style.borderTopLeftRadius = 6; s.style.borderTopRightRadius = 6;
+        s.style.borderBottomLeftRadius = 6; s.style.borderBottomRightRadius = 6;
+        s.pickingMode = PickingMode.Ignore;
+        host.hierarchy.Add(s);
+        return s;
+    }
+
+    private static void Build(Card c)
+    {
+        var s = c.Section;
+        s.Clear();
+        Keep.Clear();
+        var d = Fill(s, c.Values, Keep);
+        if (_notes < 30) Note($"hover: built for {c.Name}: {d}, {c.Got}/{c.Asked} values");
+    }
+
+    // The data strip (header, pizza, two boxed measure columns) for one player's League.Fields values.
+    // Used by the hover card and by the profile's Performance Data tile when FM has no report.
+    // h = strip height (176 on the hover card). Returns a short description for the log.
+    internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f)
+    {
+        var c = (Values: values, Got: 0, Asked: 0);
+        int nm = League.Measures.Length;
+        float pos = c.Values[nm], mins = c.Values[nm + 1];
+        var t = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
+        if (t == null) { Lbl(s, "No data template for this player's position.", 12, Muted); return "no template"; }
+        int peers = League.Peers(t);
+        var w = League.View(t);
+        var score = League.Score(t, c.Values, w);
+
+        // Header line: template, peers, minutes; score on the right.
+        var head = Row(s);
+        head.style.alignItems = Align.Center;
+        head.style.marginBottom = 6;
+        string lens = w != t ? $" · {w.Short} MEASURES" : "";
+        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} {League.Competition} PEERS · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
+        cap.style.letterSpacing = 0.8f;
+        cap.style.flexGrow = 1;
+        if (score != null && mins >= League.MinMinutes)
+        {
+            Lbl(head, "DATA SCORE", 11, Muted).style.marginRight = 8;
+            var sc = Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
+        }
+        else Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12, Muted);
+
+        // Rows of the template, in measure order.
+        var rows = new List<(string Label, float V, int? P, int W)>();
+        for (int i = 0; i < nm; i++)
+        {
+            if (w.W[i] == 0) continue;
+            float v = c.Values[i];
+            rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), w.W[i]));
+        }
+
+        // A strip short enough to stay on screen under FM's card: pizza, then the measures in two bordered columns.
+        var body = Row(s);
+        body.style.alignItems = Align.FlexStart;
+        body.style.height = h;
+        float k = h / 176f;
+        var canvas = new VisualElement();
+        canvas.style.width = 300 * k; canvas.style.height = h; canvas.style.flexShrink = 0;
+        body.Add(canvas);
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * k, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f);
+
+        int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
+        for (int col = 0; col * per < rows.Count && col < 2; col++)
+        {
+            var table = new VisualElement();
+            table.style.flexGrow = 1;
+            table.style.flexBasis = 0;
+            table.style.marginLeft = 12;
+            table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
+            table.style.borderTopColor = Line; table.style.borderBottomColor = Line; table.style.borderLeftColor = Line; table.style.borderRightColor = Line;
+            table.style.borderTopLeftRadius = 5; table.style.borderTopRightRadius = 5; table.style.borderBottomLeftRadius = 5; table.style.borderBottomRightRadius = 5;
+            table.style.overflow = Overflow.Hidden;
+            table.style.backgroundColor = Hex(0x141B24);
+            body.Add(table);
+            var th = Row(table);
+            th.style.height = 22; th.style.alignItems = Align.Center;
+            th.style.paddingLeft = 10; th.style.paddingRight = 8;
+            th.style.backgroundColor = Hex(0x1A222D);
+            var h1 = Lbl(th, "MEASURE", 10.5f, Muted); h1.style.flexGrow = 1; h1.style.letterSpacing = 0.8f;
+            var h2 = Lbl(th, "VALUE", 10.5f, Muted); h2.style.width = 50; h2.style.unityTextAlign = TextAnchor.MiddleRight; h2.style.marginRight = 8;
+            var h3 = Lbl(th, "PCT", 10.5f, Muted); h3.style.width = 30; h3.style.unityTextAlign = TextAnchor.MiddleCenter;
+            foreach (var r in rows.Skip(col * per).Take(per))
+            {
+                var tr = Row(table);
+                tr.style.height = 21;
+                tr.style.alignItems = Align.Center;
+                tr.style.paddingLeft = 10; tr.style.paddingRight = 8;
+                tr.style.borderTopWidth = 1; tr.style.borderTopColor = Hex(0x222C38);
+                var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
+                n.style.flexGrow = 1;
+                if (r.W >= 3) n.style.color = Text;
+                var v = Lbl(tr, Num(r.V), 12, Text, true);
+                v.style.width = 50; v.style.unityTextAlign = TextAnchor.MiddleRight; v.style.marginRight = 8;
+                var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
+                b.style.width = 30; b.style.height = 16; b.style.unityTextAlign = TextAnchor.MiddleCenter;
+                b.style.backgroundColor = r.P == null ? Hex(0x3E4C5E) : Band(r.P.Value);
+                b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
+            }
+        }
+        return $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers, score {score?.score.ToString() ?? "-"}, {rows.Count} measures";
+    }
+
+    private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
+        : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
+
+    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f)
+    {
+        int n = slices.Count;
+        if (n == 0) return;
+        float step = 360f / n, r0 = 8f;
+        var ps = slices.Select(x => x.P ?? 0).ToArray();
+        Action<MeshGenerationContext> draw = ctx =>
+        {
+            try
+            {
+                var p = ctx.painter2D;
+                for (int i = 0; i < n; i++)
+                {
+                    float a0 = -90 + i * step + 0.8f, a1 = -90 + (i + 1) * step - 0.8f;
+                    Sector(p, c, r0, R, a0, a1, Track);
+                    Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ps[i], 3) / 100f, a0, a1, Band(ps[i]));
+                }
+                p.strokeColor = new Color(1, 1, 1, 0.35f);
+                p.lineWidth = 1;
+                p.BeginPath();
+                p.Arc(c, r0 + (R - r0) * 0.5f, Angle.Degrees(0), Angle.Degrees(360));
+                p.Stroke();
+                p.fillColor = Deep;
+                p.BeginPath();
+                p.Arc(c, r0, Angle.Degrees(0), Angle.Degrees(360));
+                p.Fill();
+            }
+            catch { }
+        };
+        var d = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<MeshGenerationContext>>(draw);
+        keep ??= Keep;
+        keep.Add(draw); keep.Add(d);
+        canvas.generateVisualContent = d;
+        canvas.MarkDirtyRepaint();
+
+        for (int i = 0; i < n; i++)
+        {
+            float mid = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad, cs = Mathf.Cos(mid), sn = Mathf.Sin(mid);
+            float ax = c.x + (R + 8) * cs, ay = c.y + (R + 8) * sn;
+            var l = Lbl(canvas, slices[i].Label, labelSize, Soft);
+            l.style.position = Position.Absolute;
+            l.style.width = 76;
+            float h = 13;
+            if (cs > 0.1f) { l.style.left = ax; l.style.unityTextAlign = TextAnchor.MiddleLeft; }
+            else if (cs < -0.1f) { l.style.left = ax - 76; l.style.unityTextAlign = TextAnchor.MiddleRight; }
+            else { l.style.left = ax - 38; l.style.unityTextAlign = TextAnchor.MiddleCenter; }
+            l.style.top = sn < -0.7f ? ay - h : sn > 0.7f ? ay : ay - h / 2;
+        }
+    }
+
+    private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
+    {
+        p.fillColor = col;
+        p.BeginPath();
+        p.Arc(c, r0, Angle.Degrees(a0), Angle.Degrees(a1));
+        p.Arc(c, r1, Angle.Degrees(a1), Angle.Degrees(a0), ArcDirection.CounterClockwise);
+        p.ClosePath();
+        p.Fill();
+    }
+
+    private static VisualElement Row(VisualElement parent)
+    {
+        var r = new VisualElement();
+        r.style.flexDirection = FlexDirection.Row;
+        r.pickingMode = PickingMode.Ignore;
+        parent.Add(r);
+        return r;
+    }
+
+    private static Label Lbl(VisualElement parent, string text, float size, Color col, bool bold = false)
+    {
+        var l = new Label(text ?? "");
+        l.style.fontSize = size;
+        l.style.color = col;
+        l.style.marginLeft = 0; l.style.marginRight = 0; l.style.marginTop = 0; l.style.marginBottom = 0;
+        l.style.paddingLeft = 0; l.style.paddingRight = 0; l.style.paddingTop = 0; l.style.paddingBottom = 0;
+        if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
+        l.pickingMode = PickingMode.Ignore;
+        parent.Add(l);
+        return l;
+    }
+
+    private static void Note(string s)
+    {
+        if (_notes++ < 60) Out.Line(s);
+    }
+}
