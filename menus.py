@@ -240,6 +240,31 @@ def loading_screens(ctx):
     return ', '.join(done) or None
 
 
+@patch(GAMEWORLD, 'Match loading: Outlier backdrop and card')
+def match_loading(ctx):
+    """'The teams are warming up' (LoadMatchProgressPanel, A1214-L20, Nathan 14 Dec 19:32): FM's neon picture showed round a
+    plain box. A screen-sized Outlier backdrop (.olr-load wash + art tiles, centred on the box by .olr-mload-bg) goes behind
+    it, FM's box picture is hidden (.olr-load-picture) and the box becomes the warning screen's outlined card with the wordmark."""
+    t = ctx.tree('LoadMatchProgressPanel')
+    if not t or t.with_class('olr-mload-bg'): print('SKIP: match loading missing or already done'); return None
+    root = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRoot']
+    img = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.SIImage']
+    panel = t.named('ProcessingPanel')
+    if len(root) != 1 or len(img) != 1 or len(panel) != 1: print('SKIP: match loading layout changed'); return None
+    g = ctx.other(GLOBAL); dt, dr = _dash(g)
+    if dt is None: print('SKIP: match loading: label source missing'); return None
+    bg = _ve(t, root[0], ['olr-load', 'olr-mload-bg'], 1765000001)
+    t.refs[root[0]]['data']['m_Children'].insert(0, t.refs[root[0]]['data']['m_Children'].pop())
+    _art(t, bg, 1765000011)
+    t.add_class(img[0], 'olr-load-picture'); t.add_class(panel[0], 'olr-warn-card')
+    mark = _ve(t, panel[0], ['olr-load-mark', 'olr-load-mark-panel'], 1765000101)
+    t.refs[panel[0]]['data']['m_Children'].insert(0, t.refs[panel[0]]['data']['m_Children'].pop())
+    _label(t, dt, dr, mark, 1765000103, 'OUTLIER', ['olr-wordmark'])
+    _label(t, dt, dr, mark, 1765000105, 'Match day', ['olr-wordmark-sub'])
+    t.save()
+    return 'backdrop, card, wordmark'
+
+
 # ---------------------------------------------------------------- main menu
 
 @patch(INTRO, 'Main menu: Outlier wordmark in the header')

@@ -4,14 +4,19 @@
    assets/olr-backdrop.png (tools_backdrop.py): the deep slate wash, with the sharp layer (.olr-art, below) carrying a
    faint grid, a scatter plot on the right and one magenta point standing apart. It is drawn by the screen's root (.olr-load, .olr-loadgame); FM's own picture element is taken out.
    13 Dec 05:48 in game: tinting FM's picture (--unity-image-tint-color) left the neon picture showing on Loading Game,
-   so the picture is now hidden outright (absolutely placed there, so nothing moves) or faded to nothing where it is in
-   the layout (start-up screen). */
+   so the picture is faded to nothing. */
 .olr-load-picture.olr-load-picture.olr-load-picture {
     opacity: 0;
 }
 
-.olr-loadgame .olr-load-picture.olr-load-picture.olr-load-picture {
-    display: none;
+/* match loading (L20): screen-sized backdrop centred on FM's small box */
+.olr-mload-bg {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2260px;
+    height: 946px;
+    translate: -50% -50%;
 }
 
 /* The sharp layer: grid, points and outlier at full 3440 x 1440 in eight tiles (13 Dec 20:05 Nathan: the single
