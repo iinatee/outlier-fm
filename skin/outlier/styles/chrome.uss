@@ -246,7 +246,7 @@
 .cascading-menu__folder__entry:hover.virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
 .cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted,
 .cascading-menu__folder__entry.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-action);
 }
 
 /* FM's navigation menus (the dropdowns under PORTAL, SQUAD...): hover was a bright violet */
@@ -289,10 +289,10 @@
     border-color: var(--olr-raised-2);
     border-radius: 0;
 }
-/* hover/open: row keeps panel colour, tile lights up */
+/* hover/open: row lights (L24: match tile view picker rows have no tile); nav rows' tile covers it */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
-    background-color: var(--olr-raised-2);
+    background-color: var(--olr-action);
 }
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover #EntryKindSwitch,
 .sub-dropdown-content-container.visual-highlighted.visual-highlighted.visual-highlighted #EntryKindSwitch {
@@ -500,8 +500,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     font-size: 12px;
 }
 
-/* L19: back/forward clear of the club stripe */
-#MainNav .main-navigation-button .sibutton.sibutton.sibutton {
-    height: 40px;
-    margin-top: 4px;
+/* L19: back/forward clear of the club stripe. Height rules don't take (FM's aspect fitter sizes them): scale 0.8 */
+#MainNav #NavHistoryBindingExpect {
+    scale: 0.8 0.8;
 }
