@@ -143,7 +143,8 @@ internal static class Charts
             if (!Seen.ContainsKey(__instance.Pointer)) return;
             HidePoints(__instance);
             if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
-            if (Seen.TryGetValue(__instance.Pointer, out var seen) && seen.Kind == Kind.Analysis) Live[__instance.Pointer] = __instance;
+            // 0.7.52 (Nathan 17:58 "Colours are wrong"): attribute pizzas too, so each number takes its wedge's colour.
+            if (Seen.ContainsKey(__instance.Pointer)) Live[__instance.Pointer] = __instance;
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
@@ -215,18 +216,21 @@ internal static class Charts
             if (el == null) continue;
             Color col;
             if (Seen.TryGetValue(ch.Pointer, out var sc) && sc.Fill != null && i < sc.Fill.Length) col = sc.Fill[i];
+            else if (sc != null && sc.Kind == Kind.Attribute) continue;
             else
             {
                 Color32 g;
                 try { g = ch.GetLabelGradedColour(dps[i]); } catch { continue; }
                 col = Tint(g);
             }
-            if (Unclipped.Add(el.Pointer)) Unclip(el, 0);
+            bool isAttr = Seen.TryGetValue(ch.Pointer, out var kk) && kk.Kind == Kind.Attribute;
+            if (!isAttr && Unclipped.Add(el.Pointer)) Unclip(el, 0);
             var v = Named(el, "Value", 0);
             if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
             else TintTexts(el, col, 0);
         }
-        FitLabels(ch);
+        // Attribute pizzas (profile) were never fitted and are laid out fine by FM: their labels keep FM's placement.
+        if (!(Seen.TryGetValue(ch.Pointer, out var k) && k.Kind == Kind.Attribute)) FitLabels(ch);
         return changed;
     }
 
@@ -510,7 +514,7 @@ internal static class Charts
         }
 
         Seen[key] = c;
-        if (c.Kind == Kind.Analysis) { if (Live.Count > 200) Live.Clear(); Live[key] = chart; }
+        { if (Live.Count > 200) Live.Clear(); Live[key] = chart; }   // 0.7.52: attribute pizzas too
         return c;
     }
 
