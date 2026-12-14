@@ -222,6 +222,15 @@ def table_fixes(ctx):
         col('tactical-effectiveness-gauge-for-position-and-tactic', 85, 80, frm=SP), col('remove-column', frm=SP)])
     # (Position, Expires, Wage and Effectiveness are as narrow as their contents allow, so the player's name has room in the
     #  half-width Position view: about 70px more than before.)
+    # Recruitment Focus > Overview (A5 E3/S28): the columns were stretched ~1.6x over 1,745px, leaving a ~190px gap after
+    # Club. Ability, potential, wage and expiry (from the focus General Info view) fill it at natural widths instead.
+    RF, RG = 'RecruitmentFocusPlayerPoolTableOverview', 'RecruitmentFocusPlayerPoolTableGeneralInfo'
+    setview(RF, [col('inf', frm=RF), col('name', 210, 170, frm=RF), col('nation-small', 80, 70, frm=RF), col('nation-flag-small', frm=RF),
+        col('age', 50, 50, frm=RF), col('club-icon-only-small', frm=RF), col('scouted-best-position-and-role', 190, 160, frm=RF),
+        col('scout-opinion-current-ability', 110, 100, frm=RG), col('scout-opinion-potential-ability', 110, 100, frm=RG),
+        col('tactical-effectiveness-gauge', 100, 90, frm=RF), col('club-and-division', 180, 150, frm=RF),
+        col('wage', 110, 100, frm=RG), col('contract-expiry-date', 110, 100, frm=RG), col('transfer-value', 120, 110, frm=RF),
+        col('recommendation-short-text', 140, 140, frm=RF), col('recommendation-grade-only', frm=RF)])
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),

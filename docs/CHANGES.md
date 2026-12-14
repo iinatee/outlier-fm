@@ -177,6 +177,10 @@ screens didn't.
 - A1214-S23 part 2 (dumps B28-s23-*): Mentoring action button sides 7.9 -> 6 (text was 0.05 px over); youth candidate advice (#AdviceSwitch #text, fixed 2-line rows) 12 px. 'Copy Current Season plan to...' is FM's literal label (text 208.7 = its basis), not a cut.
 - A5 (Nathan 15:02 empty space, v1.0): F1 news footer labels max 112 -> 220; F4 top-fixtures cards 228 -> 215 (10 fit the strip); F5/F7 Fixture Schedule list 11 -> 13, card 8 -> 6; F6 match prediction bars max 60 so club names stay on one line.
 - A1214-S29 Medical Centre Current Injuries: block 18x10 beside a column of risk 8x4, recently returned 8x4, injury + season summaries 4x2 (was 16x8 full width + 4x2 strip).
+- A1214-S28 Recruitment Focus Overview view: Ability, Potential (scout opinion), Wage and Expiry columns added at natural widths; club 180 (columns had stretched 1.6x, ~190 px gap after Club).
+- A1214-S30 Youth Setup overview: candidates table 12x7 with Facilities, Intake and Loans 4x3 under it; B team and U19 fixture lists 4x6 full height on the right.
+- A1214-S27 ClubStaffTileRow rows padding 3 px (olr-stf-row): Recruitment Team list ends on 4 whole rows.
+- A1214-S31 Competition Stages league table (StagesBlock_LeagueTableGenericTemplate) rows 24 -> 30 (also news-story and live tables).
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
