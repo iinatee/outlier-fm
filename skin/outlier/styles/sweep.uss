@@ -30,11 +30,11 @@
     border-color: var(--olr-border);
 }
 
-.tactics-pitch-block.tactics-pitch-block.tactics-pitch-block {
-    border-left-color: var(--olr-border);
-    border-right-color: var(--olr-border);
-    border-top-color: var(--olr-border);
-    border-bottom-color: var(--olr-border);
+/* Tactics header flat slate (taken over from screens.uss, A1214-G01; .tactics-pitch-block is Screens') */
+.frame-tactics-nav-menu.frame-tactics-nav-menu.frame-tactics-nav-menu {
+    --start-colour: var(--olr-raised-2);
+    --end-colour: var(--olr-raised-2);
+    background-color: var(--olr-raised-2);
 }
 
 .tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop {
