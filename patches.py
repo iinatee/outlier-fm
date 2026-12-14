@@ -234,7 +234,7 @@ def table_fixes(ctx):
     # Medical Centre > Risk Assessment 8x4 (A5 S29, dump B31-s35-risk): the zero-width columns shared 608 px as 196/313/98 and
     # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
     RS = 'SquadInjuryRiskLevelSeverityTable'
-    setview(RS, [col('portrait-name', 250, 240, frm=RS), col('injury-risk-reason', 250, 240, frm=RS), col('injury-risklevel', 100, 90, frm=RS)])
+    setview(RS, [col('portrait-name', 240, 230, frm=RS), col('injury-risk-reason', 290, 280, frm=RS), col('injury-risklevel', 70, 70, frm=RS)])
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
