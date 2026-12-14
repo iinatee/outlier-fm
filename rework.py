@@ -884,48 +884,25 @@ def fixture_match_report_colours(ctx):
     return f'{n} bar halves in kit colours'
 
 
-@patch(GLOBAL, 'Fixture tiles and match card: no competition-coloured backdrop (Outlier slate)')
-def fixture_no_comp_tint(ctx):
-    """Nathan 00:39 "made it all competition coloured?": FM paints FixtureBackground (the competition's colour and art)
-    behind fixture tiles (tile-figma-fixture-background-template: Match Report, previews) and the calendar match card
-    header. Hidden: the tiles keep Outlier's slate; club colour stays on the crests, names and report bars."""
-    n = 0
-    for name in ('tile-figma-fixture-background-template', 'CalendarFixtureCard_MaxRes', 'CalendarFixtureCard_MinRes'):
-        t = ctx.tree(name)
-        if not t: print('SKIP: no', name); continue
-        hit = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') == 'FixtureBackground']
-        for rid in hit: n += _tag(t, rid, 'olr-mr-hide')
-        if hit: t.save()
-    return f'{n} backdrops hidden' if n else None
-
-
+# Nathan 14 Dec 08:20: "The competition colour should've been kept; it's a useful visual indicator at a glance of which
+# competition the fixture you're looking at is, or the page you're on is." The patches that hid FixtureBackground
+# (fixture_no_comp_tint, 00:39) and painted calendar cards slate (calendar_fixture_cards_slate, A1214-S04) are gone, so
+# fixture tiles, calendar cards and match cards show FM's competition colours again; Competitions headers keep FM's tint.
+# A1214-S25: kept an accent: the backdrop (colour layers or licensed art) shows at half strength over the slate card.
 _FXBG_USERS = tuple(f'{k}_{s}' for k in ('General_OwnTeamFixture', 'General_MainClubNationFixture', 'General_CompetitionSchedule',
                                          'Training_MainTeamFixture')
                     for s in ('4x4Tile', '6x4Tile', '8x4Tile', 'MaxRes', 'MinRes', 'StandardRes', 'Phone')) + (
     'Training_MainTeamFixture_Flex', 'Training_MainTeamFixture_Flex_Edit_Session', 'CalendarFixtureCard_InMatch_MaxRes')
 
 
-@patch(GLOBAL, 'Calendar fixture cards: Outlier slate, not the competition\'s colours and art')
-def calendar_fixture_cards_slate(ctx):
-    """B1 audit (A1214-S04): in the calendar the Champions League card was a solid deep-blue competition tile and league
-    cards a lilac gradient. FM paints every fixture card with its FixtureBackground template: three layers in the
-    competition's colours (#Other) or its licensed art (#Licensed). Both layer groups are hidden in that template (so
-    every fixture backdrop loses the competition colour), and the calendar cards' backdrop instance becomes a plain
-    raised-slate card (.olr-fxbg in rework.uss)."""
+@patch(GLOBAL, 'Fixture backdrops: competition colour as a half-strength accent on slate')
+def fixture_comp_accent(ctx):
     n = 0
     t = ctx.tree('FixtureBackground')
     if not t: print('SKIP: no FixtureBackground'); return None
-    for name in ('Other', 'Licensed'):
-        r = _one(t, name, 'FixtureBackground')
-        if r: n += _tag(t, r, 'olr-mr-hide')
-    # B5 dump (s04-cal-ptr): FM sets display INLINE on the live branch (#Licensed) and on its art layer, beating the USS
-    # hide. Their switch (no inline display) is hidden instead, and every layer is made invisible as well.
     sw = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('BindableSwitchElement')]
     if len(sw) != 1: print('SKIP: FixtureBackground switch found', len(sw)); return None
-    n += _tag(t, sw[0], 'olr-mr-hide')
-    for name in ('BottomLayer', 'MiddleLayer', 'TopLayer'):
-        for r in t.named(name): n += _tag(t, r, 'olr-fxbg-off')
-    t.save()
+    n += _tag(t, sw[0], 'olr-fxbg-tint'); t.save()
     for name in _FXBG_USERS:
         t = ctx.tree(name)
         if not t: continue
