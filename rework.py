@@ -1365,27 +1365,49 @@ def dynamics_cards_layout(ctx):
     return 'cards 5 / 5 / 10'
 
 
-STAGES_PLAN = {'Stages': (0, 0, 14, 10), 'Fixtures': (14, 0, 6, 4), 'Results': (14, 4, 6, 3), 'SeasonPreview': (14, 7, 6, 3)}
+# Competitions > Stages (league). Element id -> (x, y, w, h); every tile size is one FM ships for it (its own template).
+STAGES_PLAN = {'Stages': (0, 0, 8, 10), 'Fixtures': (8, 0, 4, 6), 'Results': (12, 0, 4, 6), 'TeamStats': (16, 0, 4, 6),
+               'PlayerStats': (8, 6, 4, 4), 'SeasonPreview': (12, 6, 4, 2), 'CompetitionSiteAboutRules': (12, 8, 4, 2),
+               'News': (16, 6, 4, 4)}
 
 
-@patch(TILE_LAYOUTS, 'Competition Stages: wider right column')
+@patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, tiles beside it')
 def stages_layout(ctx):
-    """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 14 Dec 18:02 screenshot:
-    the right column (4 of 20) cut every fixture name ("FC Volend...", "Roda JC K..."), the Results card held one line in
-    a 4-row tile and Season Preview's predicted table was squeezed into 2 rows with a scrollbar. Now table 14 wide (it
-    also gains home/away columns, patches.py), right column 6: Fixtures 4 rows, Results 3, Season Preview 3."""
+    """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 18:02 "Look at the empty
+    space", 18:18 "a long way off": the table was 16 (B42: 14) of 20 columns, but its columns need ~700 px (position,
+    badge, team, 8 x 32 px stats, form; dump A5-s31-stages), so Team stretched to ~1,400 px of gap. The league table
+    view can't fix it: FM keeps the table view a player has opened (B42's home/away columns never showed). Now the
+    table is 8 wide (~890 px) and the other 12 hold FM's own stage tiles at their native sizes: fixtures, results and
+    team stats 4x6; player stats 4x4; season preview 4x2 (its only size: no scrollbar) over the rules 4x2; news 4x4."""
     o = ctx.objs.get('CompetitionStagesCardStagesGridComposition-Large')
     if not o: print('SKIP: no CompetitionStagesCardStagesGridComposition-Large'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']
-    if {g['m_elementID'] for g in gcs} != set(STAGES_PLAN): print('SKIP: Stages layout is not the one this was written for'); return None
-    for g in gcs:
-        x, y, w, h = STAGES_PLAN[g['m_elementID']]
+    if {g['m_elementID'] for g in gcs} != {'Stages', 'Fixtures', 'Results', 'SeasonPreview'}:
+        print('SKIP: Stages layout is not the one this was written for'); return None
+    es = next((x for x in ctx.env.objects if x.path_id == tt['m_gridElementSet']['m_PathID']), None)
+    descs = {}
+    for ptr in (es.read_typetree()['m_gridElementDescriptions'] if es else []):
+        d = next(x for x in ctx.env.objects if x.path_id == ptr['m_PathID']).read_typetree()
+        descs[d['<ID>k__BackingField']] = (ptr, d)
+    if set(STAGES_PLAN) - set(descs): print('SKIP: Stages tile set lacks', set(STAGES_PLAN) - set(descs)); return None
+    by = {g['m_elementID']: g for g in gcs}; out = []
+    for eid, (x, y, w, h) in STAGES_PLAN.items():
+        ptr, d = descs[eid]
+        g = copy.deepcopy(by.get(eid) or by['Fixtures'])
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        g['m_minSize'] = {'x': min(g['m_minSize']['x'], w), 'y': min(g['m_minSize']['y'], h)}
-        if g['m_maxSize']['x'] and g['m_maxSize']['x'] < w: g['m_maxSize']['x'] = w
-        if g['m_maxSize']['y'] and g['m_maxSize']['y'] < h: g['m_maxSize']['y'] = h
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        if eid != 'Stages':
+            c = next((c for c in d['<Configurations>k__BackingField'] if (c['Size']['x'], c['Size']['y']) == (w, h)), None)
+            if c is None: print(f'SKIP: {eid} has no {w}x{h} template'); return None
+            g.update({'m_elementID': eid, 'm_configDescriptions': [ptr], 'm_configDescriptionKeys': [],
+                      'm_gridElementConfigs': [copy.deepcopy(c)]})
+        out.append(g)
+    tt['m_gridComponents'] = out
+    old = {p['m_elementID']: p for p in tt['m_placementBindings']}
+    tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
+                                 for e in STAGES_PLAN] if tt['m_placementBindings'] else []
     o.save_typetree(tt)
-    return 'table 14, right column 6'
+    return 'table 8 + fixtures/results/team stats 4x6, player stats 4x4, preview + rules 4x2, news 4x4'
 
 
 def _fixed_rows(t, want, size, old=None):

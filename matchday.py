@@ -382,8 +382,10 @@ def match_preview_names(ctx):
                if t.refs[c['rid']]['data'].get('m_FullTypeName', '').endswith('SIText')]
         if txt: hits.append(txt[0])
     n = sum(t.add_class(rid, 'olr-mp-team') for rid in hits)
-    if n: t.save()
-    return f'{n} name texts tagged olr-mp-team' if n else None
+    rows = [r for k in ('HomeTeam', 'DrawOdds', 'AwayTeam') for r in t.named(k)]
+    m = sum(t.add_class(rid, 'olr-mp-row') for rid in rows)
+    if n or m: t.save()
+    return f'{n} name texts tagged olr-mp-team, {m} rows olr-mp-row' if n else None
 
 
 # ---------------------------------------------------------------- shot and pass maps: no fixture line on match screens

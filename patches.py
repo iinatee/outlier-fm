@@ -235,19 +235,8 @@ def table_fixes(ctx):
     # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
     RS = 'SquadInjuryRiskLevelSeverityTable'
     setview(RS, [col('portrait-name', 240, 230, frm=RS), col('injury-risk-reason', 290, 280, frm=RS), col('injury-risklevel', 70, 70, frm=RS)])
-    # Competitions > Stages > League Table (Nathan 14 Dec 18:02 "Look at the empty space": ~1,400 px between Team and
-    # Pld). Home and away records (from FM's combined home/away view, same 'stage' rows) are added and every stat column
-    # gets a fixed 44 px so the table spreads across the block; Team keeps the slack (grow 1).
-    LT, LC = 'CompetitionLeagueTableViewSettings', 'CompetitionCombinedLeagueTableViewSettings'
-    st = lambda cid, frm=LT, w=44: col(cid, w, 36, frm=frm)
-    setview(LT, [col('position', frm=LT), col('inf', 45, 45, frm=LT), col('team', 260, 200, frm=LT), st('games-played'),
-        st('games-won'), st('games-drawn'), st('games-won-on-pens'), st('games-lost-on-pens'), st('games-lost'),
-        st('goals-for'), st('goals-against'),
-        st('games-won-home', LC), st('games-drawn-home', LC), st('games-won-on-pens-home', LC), st('games-lost-on-pens-home', LC),
-        st('games-lost-home', LC), st('goals-for-home', LC), st('goals-against-home', LC),
-        st('games-won-away', LC), st('games-drawn-away', LC), st('games-won-on-pens-away', LC), st('games-lost-on-pens-away', LC),
-        st('games-lost-away', LC), st('goals-for-away', LC), st('goals-against-away', LC),
-        st('goal-difference', w=52), st('points', w=52), col('form', 120, 110, frm=LT)])
+    # (B42 home/away columns on CompetitionLeagueTableViewSettings removed: FM keeps the view a player has opened, so they
+    #  never showed; the Stages table is now sized by its layout, rework.stages_layout.)
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
