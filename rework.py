@@ -1292,23 +1292,33 @@ def recently_returned_rows(ctx):
     return f'rows 32 -> {RETURNED_ROW:g}'
 
 
-FEEDBACK_ROW = 40.0
+FEEDBACK_ROW = 38.0
+BOARD_FEEDBACK_ENTRY = '8e4b7ee352aed9e49a934fab907d01ff'   # BoardTacticsFeedbackEntry (thumb icon + one SIText)
 
 
 @patch(GAMEWORLD, 'Club Vision tactics feedback: two-line bullets whole')
 def feedback_tactics_rows(ctx):
-    """FeedbackTacticsBlock (Club > Club Vision / Board tactics feedback, 11 bullet lists). A5 BUG2, dump A5-s36-fb-text:
-    the lists have no FixedElementSize, so every row takes the first row's height (24 px, one line) and a bullet that
-    wraps to two lines ("...because of the / number of goals being scored") is cut in half. Rows 40 hold two lines."""
+    """FeedbackTacticsBlock (Club > Club Vision > Performance Feedback > Tactics: 10 board bullet lists, 5 club + 5 nation;
+    the supporters list uses SupportersTacticsFeedbackEntry and stays dynamic). A5 BUG2 (dumps
+    A5-s36-fb-text, B37/B38-bug2-row): the lists are DynamicElements 1 with no FixedElementSize, and every row comes out
+    24 px, so a bullet that wraps to two lines (body-sm 12 px = 18.4 per line, 36.8 for two) shows only the top of line 2.
+    Att 1 set FixedElementSize 40 but left FixedElementSize_UxmlAttributeFlags 0 and DynamicElements 1: Unity skips a UXML
+    attribute whose flag is 0, so nothing changed. Here the lists become fixed-size the way FM's own fixed lists are
+    (e.g. RecruitmentObjectives_4x2: DynamicElements 0, FixedElementSize N, both flags 1). FM then sets an inline height
+    on each row. 38 holds two lines; rework.uss caps the text at 360 px so it wraps instead of shrinking unwrapped."""
     t = ctx.tree('FeedbackTacticsBlock')
     if not t: print('SKIP: FeedbackTacticsBlock not found'); return None
-    n = 0
+    lists = []
     for r, ref in t.refs.items():
         d = ref.get('data') or {}
         if not d.get('m_FullTypeName', '').endswith('StreamedObjectList'): continue
         sd = (t.sd(ref) or {}).get('data')
-        if not sd or sd.get('FixedElementSize') != 0.0: continue
-        sd['FixedElementSize'] = sd['FixedElementSizeControllerOrTouch'] = FEEDBACK_ROW; n += 1
-    if n != 11: print('SKIP: FeedbackTacticsBlock lists not the 11 expected', n); return None
+        if not sd or (sd.get('RowTemplate') or {}).get('m_AssetGUID') != BOARD_FEEDBACK_ENTRY: continue
+        if sd.get('DynamicElements') == 1 and sd.get('FixedElementSize') == 0.0: lists.append(sd)
+    if len(lists) != 10: print('SKIP: FeedbackTacticsBlock board lists not the 10 expected', len(lists)); return None
+    for sd in lists:
+        sd['DynamicElements'] = 0; sd['DynamicElements_UxmlAttributeFlags'] = 1
+        sd['FixedElementSize'] = FEEDBACK_ROW; sd['FixedElementSize_UxmlAttributeFlags'] = 1
     t.save()
-    return f'{n} lists, rows {FEEDBACK_ROW:g}'
+    return f'{len(lists)} lists fixed rows {FEEDBACK_ROW:g}'
+

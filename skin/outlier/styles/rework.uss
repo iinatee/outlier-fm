@@ -767,3 +767,9 @@
 .olr-cmp-line .global-text-secondary.global-text-secondary.global-text-secondary { color: var(--olr-text); }
 /* A5 F1: news footer labels capped at 112 by FM ("Keuken Kampioe..." with 250 px free) */
 .news-item-footer.news-item-footer.news-item-footer { max-width: 220px; }
+
+/* A5 BUG2 (dump B37-bug2-row): bullets measured one line (basis 394) then shrank to 377 without re-wrap; max-width makes them measure two lines */
+.card-states-match-feedback-board-past-tab-highlights .streamed-object-list-item #root > .sitext.body-sm {
+    max-width: 360px;
+    white-space: normal;
+}
