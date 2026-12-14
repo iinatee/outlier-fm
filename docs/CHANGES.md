@@ -210,4 +210,4 @@ screens didn't.
 | Load Game dialog: list frame at least 496px (was 470.5) and the details pane may shrink, so whole save names fit beside the 130px Last saved column | `styles/menus.uss` | A1214-S-L12b |
 | FM's purple accent badges (Job Centre 'Available' job-security pills, Set Piece wizard 'In Progress' badges, purple percentage labels) recoloured to Outlier action slate with steel-blue text | `styles/sweep.uss` | A1214-L14 |
 | Competition headers keep FM's competition colour again (Nathan 14 Dec 08:20): `menus.competition_headers_slate` removed, competition news site + season preview headers out of `SLATE_HEADERS`, inbox story header veil only on club/nation colours | `menus.py`, `patches.py` | A1214-L15 |
-| Processing card faster: 5 tiles on 16 columns (was 8 on 24): Today's Top Fixtures, the league table and Fixture Schedule dropped; at 1 s every tile was still empty while FM built all 8 | `menus.py` | A1214-L16 |
+| Processing card: 8-tile layout kept (Nathan 08:37 likes it); the 5-tile cut (e2e6f00) was undone. Speed handled by timing each tile first (Data) | `menus.py` | A1214-L16 |
