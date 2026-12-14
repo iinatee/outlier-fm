@@ -504,4 +504,5 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 /* L19: back/forward clear of the club stripe */
 #MainNav .main-navigation-button .sibutton.sibutton.sibutton {
     height: 40px;
+    margin-top: 4px;
 }
