@@ -40,7 +40,12 @@ internal static class Fade
 
     private static void PanelPostfix(VisualElement element)
     {
-        try { if (In(element, 0.16f)) _panels++; } catch { }
+        try { ProcTime.Opened(element); } catch { }
+        // A1214-L16: the Continue/Processing card is shown at once (a fade from 0 there only delays the first look,
+        // and FM may stall frames while it processes, holding the card faint).
+        bool proc = false;
+        try { proc = ProcTime.Contains(element); } catch { }
+        try { if (!proc && In(element, 0.16f)) _panels++; } catch { }
         try { Finance.Look(element); } catch { }
         try { NavGeo.Opened(element); } catch { }
         try { Slots.Watch(element); } catch { }
