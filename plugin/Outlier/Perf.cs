@@ -74,11 +74,11 @@ internal static class Perf
                 if (_file == null)
                 {
                     _file = Path.Combine(Out.Dir, "perf.tsv");
-                    File.WriteAllText(_file, $"# Outlier {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
+                    Out.File_(_file, $"# Outlier {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
                         "time\tframes\tfps_p50\tframe_ms_p95\tframe_ms_max\thitches_100ms\tchart_draws\tchart_ms_total\tchart_ms_max\tupdate_ms_max\n");
                 }
                 var c = CultureInfo.InvariantCulture;
-                File.AppendAllText(_file, string.Format(c, "{0:HH:mm:ss}\t{1}\t{2:0}\t{3:0.0}\t{4:0}\t{5}\t{6}\t{7:0.00}\t{8:0.00}\t{9:0.000}\n",
+                Out.Append(_file, string.Format(c, "{0:HH:mm:ss}\t{1}\t{2:0}\t{3:0.0}\t{4:0}\t{5}\t{6}\t{7:0.00}\t{8:0.00}\t{9:0.000}\n",
                     DateTime.Now, _n, p50 > 0 ? 1f / p50 : 0, p95 * 1000, max * 1000, hitches, _draws, chartMs, chartMax, updMax));
 
                 bool over = chartMax > ChartDrawMsMax || (_draws > 0 && chartMs / _draws > ChartDrawMsAvg) || updMax > UpdateMsMax;

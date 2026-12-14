@@ -39,20 +39,32 @@ internal static class Dump
     private static float _next;
     private static int _notes;
 
+    private static System.Threading.Timer _reader;
+    private static volatile string _fileBody, _readError;
+
     public static void Tick(float now)
     {
         if (now < _next) return;
         _next = now + Every;
-        string file = Path.Combine(Out.Dir, "dump-requests.txt");
+        // 0.7.56: the file is read on a background timer (no disk access on the game's thread); compared here.
+        _reader ??= new System.Threading.Timer(_ =>
+        {
+            try
+            {
+                string file = Path.Combine(Out.Dir, "dump-requests.txt");
+                if (!File.Exists(file)) { _fileBody = null; return; }
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var sr = new StreamReader(fs);
+                _fileBody = sr.ReadToEnd();
+            }
+            catch (Exception e) { _readError = e.Message; }
+        }, null, 0, 1500);
         try
         {
-            // 0.7.40 (Gate B11: a second request a minute later was never read although the mtime changed):
-            // the file is tiny, so its CONTENT is compared every pass instead of trusting the timestamp.
-            if (File.Exists(file))
+            if (_readError != null) { var m = _readError; _readError = null; throw new IOException(m); }
+            string body = _fileBody;
+            if (body != null)
             {
-                string body;
-                using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var sr = new StreamReader(fs)) body = sr.ReadToEnd();
                 // read once the content has stayed the same for one pass (never a half-written line)
                 if (body != _body) { if (body == _seen) { _body = body; Read(body); } else _seen = body; }
             }

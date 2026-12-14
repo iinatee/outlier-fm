@@ -53,8 +53,45 @@ internal static class Probe
 
     private static readonly Dictionary<string, int> Errors = new();
 
+    // 0.7.56 (Nathan 19:34 "something is causing gameplay to stutter very occasionally"): every part is timed;
+    // a frame where Outlier's own work passes 4 ms logs its slowest parts, and a game frame over 80 ms logs
+    // whether Outlier was busy in it and whether a garbage collection ran (.NET side and the game's IL2CPP side).
+    private static readonly List<(string Part, double Ms)> FrameParts = new();
+    private static double _frameMs;
+    private static int _spikeNotes, _hitchNotes;
+    private static float _spikeAt, _hitchAt;
+    private static double _lastPluginMs;
+    private static string _lastTop = "";
+    private static int _g0 = -1, _g1, _g2, _ig = -1;
+
+    public static void BeginFrame() { FrameParts.Clear(); _frameMs = 0; }
+
+    public static void EndFrame()
+    {
+        float now = Time.realtimeSinceStartup;
+        // the previous frame's length is known now: was it a hitch?
+        float dt = Time.unscaledDeltaTime;
+        int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
+        int ig = -1;
+        try { ig = Il2CppSystem.GC.CollectionCount(0); } catch { }
+        if (_g0 >= 0 && dt > 0.08f && _hitchNotes < 40 && now - _hitchAt > 1f)
+        {
+            _hitchNotes++; _hitchAt = now;
+            Out.Line($"perf: hitch {dt * 1000:0} ms; Outlier's previous frame {_lastPluginMs:0.0} ms ({_lastTop}); .NET GC +{g0 - _g0}/{g1 - _g1}/{g2 - _g2}, game GC {(ig >= 0 && _ig >= 0 ? "+" + (ig - _ig) : "?")}");
+        }
+        _g0 = g0; _g1 = g1; _g2 = g2; _ig = ig;
+        _lastPluginMs = _frameMs;
+        _lastTop = FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}"));
+        if (_frameMs > 4 && _spikeNotes < 40 && now - _spikeAt > 2f)
+        {
+            _spikeNotes++; _spikeAt = now;
+            Out.Line($"perf: Outlier frame {_frameMs:0.0} ms: {_lastTop}");
+        }
+    }
+
     private static void Run(string what, Action a)
     {
+        long t0 = Stopwatch.GetTimestamp();
         try { a(); }
         catch (Exception e)
         {
@@ -62,6 +99,9 @@ internal static class Probe
             Errors[what] = ++n;
             if (n <= 3 || n % 5000 == 0) Out.Line($"tick error in {what} (#{n}): {e.GetType().Name}: {e.Message}{(e.InnerException != null ? " / " + e.InnerException.Message : "")}");
         }
+        double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        _frameMs += ms;
+        if (ms >= 0.3) FrameParts.Add((what, ms));
     }
 
     public static void Safe(string what, Action a)

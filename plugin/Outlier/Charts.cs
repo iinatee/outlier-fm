@@ -204,8 +204,14 @@ internal static class Charts
         finally { Perf.Chart(t0); }
     }
 
+    // 0.7.56 (stutter): the every-frame colour check runs only for 1.5 s after FM (re)fills a chart's labels,
+    // which is when FM sets its own colours; after that charts are checked with the 0.5 s pass.
+    private static readonly Dictionary<IntPtr, float> HotUntil = new();
+
     private static void ColourNow(FMSpiderChart ch)
     {
+        if (HotUntil.Count > 400) HotUntil.Clear();
+        HotUntil[ch.Pointer] = Time.realtimeSinceStartup + 1.5f;
         try { Colour(ch); } catch { }
     }
 
@@ -222,9 +228,11 @@ internal static class Charts
             try
             {
                 if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                bool hot = HotUntil.TryGetValue(kv.Key, out var hu) && now < hu;
+                if (!hot && !fit) continue;
                 if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
                 int n = Colour(kv.Value);
-                if (n > 0 && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
+                if (n > 0 && hot && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
                 if (fit) TintLabels(kv.Value);
             }
             catch { (dead ??= new()).Add(kv.Key); }
