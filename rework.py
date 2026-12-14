@@ -1362,3 +1362,26 @@ def dynamics_cards_layout(ctx):
         gcs[k]['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
     o.save_typetree(tt)
     return 'cards 5 / 5 / 10'
+
+
+STAGES_PLAN = {'Stages': (0, 0, 14, 10), 'Fixtures': (14, 0, 6, 4), 'Results': (14, 4, 6, 3), 'SeasonPreview': (14, 7, 6, 3)}
+
+
+@patch(TILE_LAYOUTS, 'Competition Stages: wider right column')
+def stages_layout(ctx):
+    """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 14 Dec 18:02 screenshot:
+    the right column (4 of 20) cut every fixture name ("FC Volend...", "Roda JC K..."), the Results card held one line in
+    a 4-row tile and Season Preview's predicted table was squeezed into 2 rows with a scrollbar. Now table 14 wide (it
+    also gains home/away columns, patches.py), right column 6: Fixtures 4 rows, Results 3, Season Preview 3."""
+    o = ctx.objs.get('CompetitionStagesCardStagesGridComposition-Large')
+    if not o: print('SKIP: no CompetitionStagesCardStagesGridComposition-Large'); return None
+    tt = o.read_typetree(); gcs = tt['m_gridComponents']
+    if {g['m_elementID'] for g in gcs} != set(STAGES_PLAN): print('SKIP: Stages layout is not the one this was written for'); return None
+    for g in gcs:
+        x, y, w, h = STAGES_PLAN[g['m_elementID']]
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        g['m_minSize'] = {'x': min(g['m_minSize']['x'], w), 'y': min(g['m_minSize']['y'], h)}
+        if g['m_maxSize']['x'] and g['m_maxSize']['x'] < w: g['m_maxSize']['x'] = w
+        if g['m_maxSize']['y'] and g['m_maxSize']['y'] < h: g['m_maxSize']['y'] = h
+    o.save_typetree(tt)
+    return 'table 14, right column 6'

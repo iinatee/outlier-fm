@@ -183,6 +183,7 @@ screens didn't.
 - A1214-S31 Stages rows 24 -> 30: removed after B32 (no effect in game; row height comes from code). S28 att 2: transfer value 160 (ranges), name 190, pos/role 180, club 170.
 - A1214-S31 Stages Reviewer plan (rework.uss): league-table wrappers grow under .stages-card, #View min-height 100%, rows grow max 44 (18 teams ~38 px rows fill the panel).
 - A5 polish: Club History (ClubHistoryCardGridComposition) block 8x10, Manager History 4x4, right column fills the 10-row grid; Dynamics cards 5/5/10 (Club Atmosphere wide); profile header status chip + Actions centred (profile.uss).
+- Nathan 18:02 Stages league page: CompetitionLeagueTableViewSettings adds home and away W/D/L/F/A (from the combined view), stat columns 44 px, team 260 grow; CompetitionStagesCardStagesGridComposition-Large table 14 + right column 6 (Fixtures 4, Results 3, Season Preview 3 rows).
 - A5 F6 Reviewer: prediction names (#MatchPrediction .olr-mp-team) fixed 140 px on one line ("Roda JC Kerkrade" is ~124 px).
 - A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 240 / reason 290 / level 70; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
 - A5 BUG1 Set Pieces: .olr-sp-group loses flex-grow/basis 0 (it collapsed the In/Out The Box lists to 0 height); .olr-sp-pitch align-items stretch (pitch content was centred at 278 px and clipped).
