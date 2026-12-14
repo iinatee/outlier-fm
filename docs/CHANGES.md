@@ -120,6 +120,9 @@ screens didn't.
   spare height (FM's inline height 55% left them scrolling over ~90 px of empty space). Club Profile: Key People sits
   in the kits row beside the kits (the row had ~1,000 px empty); kits, Key People, League History, club facts and
   stadium are boxes; the dividers between them go. `matchday.uss` long comments cut to one line (rules unchanged).
+- A1214-S05 attempt 2 (B4 dump): staff role names on one line (#JobName tagged .olr-stf-name in
+  ClubStaffJobNameColoredCell, global; FM held it at 136 px inside a 388 px cell) and the role rows spread over the
+  list (grow, max 56 px). A1214-S03: Club Profile left column 350 px so "Average season ticket price" shows whole.
 
 ## Plugin (`plugin/`, Data)
 
