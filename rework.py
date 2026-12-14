@@ -1322,3 +1322,118 @@ def feedback_tactics_rows(ctx):
     t.save()
     return f'{len(lists)} lists fixed rows {FEEDBACK_ROW:g}'
 
+
+
+CLUB_HISTORY_PLAN = {'ClubHistory': (0, 0, 8, 10), 'ClubHistoryHonours': (8, 0, 4, 2), 'ClubHistoryRecords': (8, 2, 4, 2),
+                     'ClubManagerHistory': (8, 4, 4, 4), 'ClubHistoryBestXI': (8, 8, 4, 2)}
+
+
+@patch(TILE_LAYOUTS, 'Club History: right column runs the full height')
+def club_history_layout(ctx):
+    """ClubHistoryCardGridComposition (the only Club History layout, written for 8 rows). A5 minor (dump s40-hist): at
+    3440 the grid is 10 rows, so the four 4x2 tiles stopped ~200 px above the league-history block. The block takes the
+    10 rows and Manager History (a list that grows with the career) takes the two spare rows."""
+    o = ctx.objs.get('ClubHistoryCardGridComposition')
+    if not o: print('SKIP: no ClubHistoryCardGridComposition'); return None
+    tt = o.read_typetree(); gcs = tt['m_gridComponents']
+    if {g['m_elementID'] for g in gcs} != set(CLUB_HISTORY_PLAN): print('SKIP: Club History layout is not the one this was written for'); return None
+    for g in gcs:
+        x, y, w, h = CLUB_HISTORY_PLAN[g['m_elementID']]
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        if g['m_maxSize']['y'] and g['m_maxSize']['y'] < h: g['m_maxSize']['y'] = h
+    o.save_typetree(tt)
+    return 'manager history 4 tall, block 10'
+
+
+# Competitions > Stages (league). Element id -> (x, y, w, h, template size). Reviewer A5-S31-page (14 Dec): square cells,
+# pitch 82.75 USS px (dump A5-s31-stages: 10 rows = 803.9 + 23.6), so 26 columns fit the grid's 2,222 px (27 = 2,234 is
+# over-wide and FM centres and cuts it); B44's 20 left ~570 px blank. Table 10 (804 px: controls need ~700). Fixtures/results 8 wide on the 6x6 template (wide rows with
+# league positions, the whole date's list, 8 rows of 35 in 5 rows); stats 4x6 (native); preview 4x4 (FM max 4x100).
+STAGES_PLAN = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 8, 5, (6, 6)), 'Results': (10, 5, 8, 5, (6, 6)),
+               'PlayerStats': (18, 0, 4, 6, (4, 6)), 'TeamStats': (22, 0, 4, 6, (4, 6)),
+               'SeasonPreview': (18, 6, 4, 4, (4, 2)), 'News': (22, 6, 4, 4, (4, 4))}
+
+
+@patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 26 columns')
+def stages_layout(ctx):
+    """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 18:02 "Look at the empty
+    space", 18:18 "a long way off". FM's 16-wide table grew to 1,870 px for ~700 px of columns. B44 (table 8 of 20, 4-wide
+    tiles) squeezed the controls, cut fixture names and left ~6 of the grid's 26 columns empty. Now 26 columns: table 10,
+    fixtures over results 8 (one date each, names whole), player and team stats 4x6, season preview and news 4x4."""
+    o = ctx.objs.get('CompetitionStagesCardStagesGridComposition-Large')
+    if not o: print('SKIP: no CompetitionStagesCardStagesGridComposition-Large'); return None
+    tt = o.read_typetree(); gcs = tt['m_gridComponents']
+    if {g['m_elementID'] for g in gcs} != {'Stages', 'Fixtures', 'Results', 'SeasonPreview'}:
+        print('SKIP: Stages layout is not the one this was written for'); return None
+    es = next((x for x in ctx.env.objects if x.path_id == tt['m_gridElementSet']['m_PathID']), None)
+    descs = {}
+    for ptr in (es.read_typetree()['m_gridElementDescriptions'] if es else []):
+        d = next(x for x in ctx.env.objects if x.path_id == ptr['m_PathID']).read_typetree()
+        descs[d['<ID>k__BackingField']] = (ptr, d)
+    if set(STAGES_PLAN) - set(descs): print('SKIP: Stages tile set lacks', set(STAGES_PLAN) - set(descs)); return None
+    by = {g['m_elementID']: g for g in gcs}; out = []
+    for eid, (x, y, w, h, cfg) in STAGES_PLAN.items():
+        ptr, d = descs[eid]
+        g = copy.deepcopy(by.get(eid) or by['Fixtures'])
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        if cfg:
+            c = next((c for c in d['<Configurations>k__BackingField'] if (c['Size']['x'], c['Size']['y']) == cfg), None)
+            if c is None: print(f'SKIP: {eid} has no {cfg[0]}x{cfg[1]} template'); return None
+            g.update({'m_elementID': eid, 'm_configDescriptions': [ptr], 'm_configDescriptionKeys': [],
+                      'm_gridElementConfigs': [copy.deepcopy(c)]})
+        out.append(g)
+    tt['m_gridComponents'] = out
+    old = {p['m_elementID']: p for p in tt['m_placementBindings']}
+    tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
+                                 for e in STAGES_PLAN] if tt['m_placementBindings'] else []
+    o.save_typetree(tt)
+    return 'table 10, fixtures + results 8x5 (6x6), player + team stats 4x6, preview + news 4x4 = 26 columns'
+
+
+# (A5 E9 option B, B47: Dynamics stacked row cards CRASHED FM on opening Squad > Dynamics (18:53); removed. FM's
+#  4/8/8 stays. Re-try only with a Reviewer: suspect two growable tiles in one column, or DR max.x 10.)
+
+STAGES_GROW = ('nation', 'no-nation', 'combined', 'other', 'last-x-games', 'StagesBlock_LeagueTableGenericTemplate')
+
+
+@patch(GAMEWORLD, 'Competition Stages: league table wrappers tagged to grow (one selector)')
+def stages_grow_tags(ctx):
+    """A5 S31 Reviewer fix: the league table's wrappers (content-sized, 457 of 713 px) grow. That was a 7-selector USS
+    list (.stages-card #everything-else #nation, ...); the same elements now carry olr-st-grow (rework.uss), freeing
+    6 selectors for the E9 Dynamics restyle."""
+    t = ctx.tree('StagesBlock'); g = ctx.tree('StagesBlock_LeagueTableGenericTemplate')
+    if not t or not g: print('SKIP: StagesBlock templates not found'); return None
+    rids = [r for n in STAGES_GROW for r in t.named(n)]
+    be = g.named('StagesBlock_BindingExpect')
+    if len(rids) != 15 or len(be) != 1: print('SKIP: Stages wrappers not as expected', len(rids), len(be)); return None
+    n = sum(_tag(t, r, 'olr-st-grow') for r in rids); t.save()
+    n += _tag(g, be[0], 'olr-st-grow'); g.save()
+    return f'{n} wrappers tagged olr-st-grow'
+
+
+def _fixed_rows(t, want, size, old=None):
+    """set FixedElementSize (with its UXML flag, or Unity ignores it) on the StreamedTables in t; returns the count"""
+    n = 0
+    for r, ref in t.refs.items():
+        d = ref.get('data') or {}
+        if not d.get('m_FullTypeName', '').endswith('StreamedTable'): continue
+        sd = (t.sd(ref) or {}).get('data')
+        if not sd or sd.get('DynamicElements') != 0 or (old is not None and sd.get('FixedElementSize') != old): continue
+        sd['FixedElementSize'] = size; sd['FixedElementSize_UxmlAttributeFlags'] = 1; n += 1
+    return n if n == want else -n
+
+
+@patch(GAMEWORLD, 'Previous Meetings and profile Form tables end on whole rows')
+def half_row_tables(ctx):
+    """A5 S27 family (dumps s41-prev, s41-form). PreviousMeetingsTile_8x4 (Fixture Schedule): rows 52 in a 240 px list =
+    4.6 rows; rows 48 = five whole rows. PlayerFormTile_8x4 (profile Form): two tables with no row size (FM default
+    ~30) in a 134.5 px list = 4.45 rows; rows 33.5 = four whole rows."""
+    done = []
+    for name, want, size, old in (('PreviousMeetingsTile_8x4', 1, 48.0, 52.0), ('PlayerFormTile_8x4', 2, 33.5, 0.0)):
+        t = ctx.tree(name)
+        if not t: print('SKIP: no', name); continue
+        n = _fixed_rows(t, want, size, old)
+        if n != want: print('SKIP:', name, 'tables not as expected', n); continue
+        t.save(); done.append(f'{name} {size:g}')
+    return ', '.join(done) or None

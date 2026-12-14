@@ -773,3 +773,8 @@
     max-width: 360px;
     white-space: normal;
 }
+
+/* A5 S31 (dump A5-s31-stages): table content-sized (457 of 713 px); wrappers grow, then #View/rows fill as .olr-stf-jobs */
+.stages-card .olr-st-grow.olr-st-grow { flex-grow: 1; }
+.stages-card #has-no-groups .virtualised-list__view.virtualised-list__view { min-height: 100%; }
+.stages-card #has-no-groups .streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 44px; }

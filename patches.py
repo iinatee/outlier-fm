@@ -235,6 +235,8 @@ def table_fixes(ctx):
     # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
     RS = 'SquadInjuryRiskLevelSeverityTable'
     setview(RS, [col('portrait-name', 240, 230, frm=RS), col('injury-risk-reason', 290, 280, frm=RS), col('injury-risklevel', 70, 70, frm=RS)])
+    # (B42 home/away columns on CompetitionLeagueTableViewSettings removed: FM keeps the view a player has opened, so they
+    #  never showed; the Stages table is now sized by its layout, rework.stages_layout.)
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
