@@ -1026,6 +1026,22 @@ def _use(t, alias, guid):
         t.tt['m_Usings'].sort(key=lambda u: u['alias'])
 
 
+def _date_format(t, rid, old, new):
+    """swap a date text's format string (FM's own variants, e.g. [%date#1-short_no_year]) in its text function's
+    arguments, keeping the argument and string length prefixes right"""
+    import struct
+    from engine import vs
+    d = t.sd(t.refs[rid])['data']; v = d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']
+    b = bytes(v['m_argumentBytes']); o, n = vs(old.encode()), vs(new.encode())
+    if b.count(o) != 1: raise ValueError('date format not found once')
+    i, at, out = 1, b.index(o), bytearray(b[:1])
+    while i < len(b):
+        ln = struct.unpack_from('<I', b, i)[0]; body = b[i + 4:i + 4 + ln]
+        if i + 4 <= at < i + 4 + ln: body = body.replace(o, n)
+        out += struct.pack('<I', len(body)) + body; i += 4 + ln
+    v['m_argumentBytes'] = list(out); d['DebugDisplay'] = '00/00'
+
+
 @patch(GLOBAL, 'Form cards: a match card in FM\'s large form item')
 def form_card(ctx):
     """Each of the last five matches as a card (Nathan asked for data shown like CTRL's hover card form tiles, as
@@ -1051,7 +1067,8 @@ def form_card(ctx):
     card, _ = t.add_ve(root, ['olr-fc'], 'OlrFormCard', 1750000001)
     t.refs[root]['data']['m_Children'].insert(0, {'rid': card})
     def add(rid): t.refs[card]['data']['m_Children'].append({'rid': rid}); return rid
-    add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date']))
+    dr = add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date']))
+    _date_format(t, dr, '[%date#1]', '[%date#1-short_no_year]')   # Nathan 14 Dec 00:39: "21/8/2033" crammed the card
     teams, _ = t.add_ve(card, ['olr-fc-teams'], '', 1750000021); add(teams)
     def crest(side, uid):
         rm = _remapper(t, icon, teams, uid, {'team': f'playerform.fixture.{side}'}, 'olr-fc-crest', '')

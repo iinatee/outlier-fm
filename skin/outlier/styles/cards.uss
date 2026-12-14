@@ -57,8 +57,7 @@
     display: flex;
     align-self: stretch;
     overflow: hidden;
-    font-size: 9px;        /* "21/8/2033" was cut at 10px in the 52px card (13 Dec) */
-    letter-spacing: -0.2px;
+    font-size: 11px;       /* short date "21/8" (form_card), padded inside the card */
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
