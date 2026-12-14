@@ -1060,7 +1060,7 @@ def fixture_row_venue(ctx):
     if not v: return None
     n = _tag(t, v, 'olr-fx-venue')
     # A1214-S12 (dump B20-s12-comp2): the competition cell (SIVisible > CompRemapper, basis 86) shrank to 49 in the
-    # 289 px tile, cutting "UCL" to "U...": rework.uss gives it a 60 px floor (icon + 4-letter short name).
+    # 289 px tile, cutting "UCL" to "U...": rework.uss: 52 px floor (UCL needs 50; 60 cut club names, B22).
     cr = _one(t, 'CompRemapper', 'FixtureRow')
     par = [r for r in t.refs if 'data' in t.refs[r] and cr in t.children(r)] if cr else []
     if len(par) == 1: n += _tag(t, par[0], 'olr-fx-comp')

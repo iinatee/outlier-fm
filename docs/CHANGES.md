@@ -166,6 +166,8 @@ screens didn't.
 - A1214-S12 (dumps B20-s12-*): FixtureRow competition cell tagged olr-fx-comp, min-width 60 ('U...' for UCL); ClubStaffTileRow role text inline width 136 removed, 190 in USS (3-line 'Coaches (...)' row ran past the tile); training focus dropdown padding 4 + title 13 px.
 - A1214-S16 (dumps B20-s16-*): News Home and For You Top Fixtures strip 164 -> 228 px like Around The World; NewsItemCategoryFooter wraps, divider gaps 4 px ('Competiti...').
 - A1214-S15 (dump B20-s15-bio2): staff biography placeholder name (BiographyPortraitMedium/Small) 14 px, wraps in its box.
+- A1214-S12 attempt 2 (B22: 60 px comp cell cut club names): comp floor 52 (flex-shrink math from B20 dump: club gets >= its pre-B21 97 px), venue right margin 8 -> 4, focus title 12 px ('Tactical Focus - In Possession').
+- A1214-S13 parked: B22 dump shows the Player Database columns at the 12 Dec Outlier widths (nation 110, club 170, personality 150, x0.975) plus two extra columns = FM's persisted view state in Nathan's preferences; view defaults can't reach it (same as S11).
 
 ## Plugin (`plugin/`, Data)
 

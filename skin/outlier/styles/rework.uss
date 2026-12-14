@@ -727,7 +727,7 @@
 /* S09: venue letter clear of the result dot */
 #FixtureVenueShort.olr-fx-venue.olr-fx-venue {
     flex-shrink: 0;
-    margin-right: 8px;
+    margin-right: 4px;
 }
 
 /* S07: substitutes card shows all 4 rows (was 136, 3.05 rows) */
@@ -760,11 +760,11 @@
 .olr-fin-table > VirtualisedList {
     max-height: 200px;
 }
-/* A1214-S12: side fixture comp cell floor; coaching role text; schedule focus title */
-.olr-fx-comp.olr-fx-comp { min-width: 60px; flex-shrink: 0; }
+/* A1214-S12: comp cell 52 (UCL 50; 60 cut club names), venue gap 4; role text; focus 12px */
+.olr-fx-comp.olr-fx-comp { min-width: 52px; flex-shrink: 0; }
 .olr-stf-role.olr-stf-role { width: 190px; flex-shrink: 0; }
 #TrainingScheduleSelectorPopup.buttons-button-base-default { padding-left: 4px; padding-right: 4px; }
-#TrainingScheduleSelectorPopup #Title { font-size: 13px; }
+#TrainingScheduleSelectorPopup #Title { font-size: 12px; }
 /* A1214-S16: news footer wraps instead of cutting; S15 staff placeholder name */
 .olr-news-foot.olr-news-foot { flex-wrap: wrap; }
 .olr-news-div.olr-news-div { margin-left: 4px; margin-right: 4px; }
