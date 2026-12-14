@@ -35,7 +35,84 @@ internal static class Fade
             postfix: new HarmonyMethod(typeof(Fade), nameof(PanelPostfix)));
         h.Patch(AccessTools.Method(typeof(BindableSwitchElement), nameof(BindableSwitchElement.ElementVisibilityChanged)),
             postfix: new HarmonyMethod(typeof(Fade), nameof(SwitchPostfix)));
-        Out.Line("fade: smooth fade-in on screens, popups, cards and tab pages");
+        // A1214-L17 (Nathan 14:20: the hover card's fade "applied to other suitable areas", never slowing anything):
+        // FM shows every tooltip, dropdown list, cascading/context menu and small hover card through one class,
+        // SI.UI.FloatingElement (Tooltip.Visuals holds one as s_floatingElement). Its Show/Hide are hooked.
+        int n = 0;
+        foreach (var m in typeof(SI.UI.FloatingElement).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+        {
+            try
+            {
+                if (m.Name == "Show") { h.Patch(m, prefix: new HarmonyMethod(typeof(Fade), nameof(FloatPre)), postfix: new HarmonyMethod(typeof(Fade), nameof(FloatPost))); n++; }
+                else if (m.Name == "Hide") { h.Patch(m, postfix: new HarmonyMethod(typeof(Fade), nameof(FloatHide))); n++; }
+            }
+            catch (Exception e) { Out.Line($"fade: could not hook FloatingElement.{m.Name}: {e.Message}"); }
+        }
+        Out.Line($"fade: smooth fade-in on screens, popups, cards and tab pages; floating elements hooked ({n} Show/Hide)");
+    }
+
+    // ---- floating elements (A1214-L17) ----
+    private const float FloatDur = 0.11f, ReshowGap = 0.3f, MinFloatH = 40f;
+    private static readonly Dictionary<IntPtr, float> FloatLast = new();   // root -> last show/hide time
+    private static readonly Dictionary<string, int> Kinds = new();
+    private static readonly HashSet<IntPtr> FloatRuns = new();
+    private static int _floatNotes;
+
+    private static void FloatPre(SI.UI.FloatingElement __instance, out bool __state)
+    {
+        __state = false;
+        try { __state = __instance.IsVisible; } catch { }
+    }
+
+    private static void FloatHide(SI.UI.FloatingElement __instance)
+    {
+        try { var r = __instance.Root; if (r != null) { FloatLast[r.Pointer] = Time.realtimeSinceStartup; } } catch { }
+    }
+
+    private static void FloatPost(SI.UI.FloatingElement __instance, bool __state)
+    {
+        try
+        {
+            var root = __instance.Root;
+            if (root == null) return;
+            float now = Time.realtimeSinceStartup;
+            string kind = KindOf(__instance, root);
+            bool recent = FloatLast.TryGetValue(root.Pointer, out var last) && now - last < ReshowGap;
+            FloatLast[root.Pointer] = now;
+            if (FloatLast.Count > 300) FloatLast.Clear();
+            string skip = __state ? "already shown" : recent ? "re-shown within 0.3 s" : Time.unscaledDeltaTime > 0.05f ? "frame over 50 ms"
+                : kind == "excluded" ? "excluded" : null;
+            if (skip == null && In(root, FloatDur)) { FloatRuns.Add(root.Pointer); Count(kind); }
+            else Count(kind + " skipped (" + (skip ?? "own opacity") + ")");
+        }
+        catch { }
+    }
+
+    private static string KindOf(SI.UI.FloatingElement f, VisualElement root)
+    {
+        var sb = new System.Text.StringBuilder();
+        void Add(VisualElement e, int d)
+        {
+            if (e == null || d > 3 || sb.Length > 600) return;
+            sb.Append(' ').Append(e.name).Append(' ').Append(Fm.Cls(e));
+            try { var l = new Il2CppSystem.Collections.Generic.List<string>(e.GetClasses()); for (int k = 0; k < l.Count; k++) sb.Append(' ').Append(l[k]); } catch { }
+            for (int i = 0; i < e.hierarchy.childCount && i < 6; i++) Add(e.hierarchy[i], d + 1);
+        }
+        try { Add(root, 0); } catch { }
+        string s = sb.ToString().ToLowerInvariant();
+        if (s.Contains("processingcard") || s.Contains("olr-proc") || s.Contains("loading") || s.Contains("matchview") || s.Contains("match-engine")) return "excluded";
+        try { var tf = Tooltip.Visuals.s_floatingElement; if (tf != null && tf.Pointer == f.Pointer) return "tooltip"; } catch { }
+        if (s.Contains("tooltip")) return "tooltip";
+        if (s.Contains("cascading")) return "menu";
+        if (s.Contains("context")) return "context menu";
+        if (s.Contains("dropdown")) return "dropdown";
+        return "popup";
+    }
+
+    private static void Count(string kind)
+    {
+        Kinds[kind] = Kinds.TryGetValue(kind, out var k) ? k + 1 : 1;
+        if (_floatNotes < 12 && Kinds[kind] == 1) { _floatNotes++; Out.Line($"fade: first floating {kind}"); }
     }
 
     private static void PanelPostfix(VisualElement element)
@@ -95,6 +172,15 @@ internal static class Fade
         catch { }
     }
 
+    // The element and every ancestor: the player hover card fades itself (Hover's veil); a floating fade on its
+    // frame would double it.
+    public static void CancelUp(VisualElement el)
+    {
+        for (var a = el; a != null; a = a.hierarchy.parent)
+            for (int i = Runs.Count - 1; i >= 0; i--)
+                if (Runs[i].El.Pointer == a.Pointer) { Runs[i].El.style.opacity = new StyleFloat(StyleKeyword.Null); FloatRuns.Remove(a.Pointer); Runs.RemoveAt(i); }
+    }
+
     // Something of ours is about to set this element's opacity itself: stop any fade on it first.
     public static void Cancel(VisualElement el)
     {
@@ -132,9 +218,16 @@ internal static class Fade
                     Runs.RemoveAt(i);
                     continue;
                 }
+                // A1214-L17: a floating element under 40 px tall (a hint, a badge tooltip) shows at once.
+                if (FloatRuns.Contains(r.El.Pointer))
+                {
+                    var lh = r.El.layout.height;
+                    if (!float.IsNaN(lh) && lh > 0 && lh < MinFloatH) { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); FloatRuns.Remove(r.El.Pointer); Runs.RemoveAt(i); continue; }
+                }
                 float t = Mathf.Clamp01((now - r.Start) / r.Dur);
                 if (t >= 1f || r.El.panel == null)
                 {
+                    FloatRuns.Remove(r.El.Pointer);
                     r.El.style.opacity = new StyleFloat(StyleKeyword.Null);
                     Runs.RemoveAt(i);
                     continue;
@@ -150,9 +243,9 @@ internal static class Fade
     private static void Summary()
     {
         float now = Time.realtimeSinceStartup;
-        if (now < _sumAt || _panels + _tabs + _cards == 0 || _notes >= 12) return;
-        _sumAt = now + 120f;
+        if (now < _sumAt || _panels + _tabs + _cards + Kinds.Count == 0 || _notes >= 12) return;
+        _sumAt = now + 60f;
         _notes++;
-        Out.Line($"fade: {_panels} screens/popups, {_tabs} tab pages, {_cards} cards faded in so far");
+        Out.Line($"fade: {_panels} screens/popups, {_tabs} tab pages, {_cards} cards faded in so far; floating: " + (Kinds.Count == 0 ? "none" : string.Join(", ", System.Linq.Enumerable.Select(Kinds, kv => kv.Key + " " + kv.Value))));
     }
 }
