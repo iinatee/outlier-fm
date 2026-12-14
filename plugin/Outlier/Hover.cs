@@ -291,11 +291,11 @@ internal static class Hover
     private static void BoxTiles(VisualElement grid)
     {
         if (grid == null) return;
-        if (_boxedGrid != grid.Pointer) { _boxedGrid = grid.Pointer; Found.Clear(); _boxTries = 0; }
-        // Done: just make sure FM hasn't cleared a plate away.
+        float now0 = Time.unscaledTime;
+        if (_boxedGrid != grid.Pointer) { _boxedGrid = grid.Pointer; Found.Clear(); Skin.Clear(); _boxTries = 0; _seenAt = now0; }
+        // Done.
         if (Found.Count == Layout.Length)
         {
-            foreach (var kv in Found) if (kv.Value.panel != null && !HasPlate(kv.Value)) Plate(kv.Value, 3f);
             return;
         }
         var holder = grid;
@@ -329,18 +329,29 @@ internal static class Hover
                 if (float.IsNaN(wb.width) || wb.width < 20) continue;
                 if (Mathf.Abs(wb.xMin - x0) > tol || Mathf.Abs(wb.xMax - x1) > tol || Mathf.Abs(wb.yMin - y0) > tol || Mathf.Abs(wb.yMax - y1) > tol) continue;
                 if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
+                // One owner per box (00:01 with the skin thread): the skin's cards.uss now raises FM's own tile
+                // and block frames. Where that already gives the tile a visible outline, Outlier adds nothing;
+                // the plate is only the fallback where no outline shows.
+                var uss = VisibleBox(e, wb);
+                if (uss != null)
+                {
+                    Found[t] = e;
+                    Skin.Add(e.Pointer);
+                    if (_boxNotes++ < 40) Note($"hover: {L.Name} boxed by the skin: #{uss.name} [{Classes(uss)}] border {uss.resolvedStyle.borderTopWidth:0.#} px, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                    if (t == 2) _colsFor = e;
+                    break;
+                }
+                if (now0 - _seenAt < 0.6f) break;   // give the skin's styles time to resolve first
+                // 0.7.23: the skin (cards.uss) owns the boxes (coordinator 00:01); Outlier only reports.
                 Found[t] = e;
-                Plate(e, 3f);
-                var st = e.style;
-                st.paddingLeft = 8; st.paddingRight = 8; st.paddingTop = 6; st.paddingBottom = 6;
-                if (_boxNotes++ < 40) Note($"hover: plate on {L.Name}: #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                if (_boxNotes++ < 40) Note($"hover: {L.Name} has NO visible box: #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
                 if (t == 2) _colsFor = e;
                 break;
             }
         }
-        if (_colsFor != null && _colsFor.panel != null && !HasPlateBelow(_colsFor)) PlateColumns(_colsFor);
+
         _boxTries++;
-        if (Found.Count == Layout.Length && _boxNotes < 44) { _boxNotes++; Note($"hover: all {Layout.Length} tiles plated (card {rb.width:0}x{rb.height:0}, cell {cw:0}x{chh:0})"); }
+        if (Found.Count == Layout.Length && _boxNotes < 44) { _boxNotes++; Note($"hover: all {Layout.Length} tiles checked, {Skin.Count} boxed by the skin (card {rb.width:0}x{rb.height:0}, cell {cw:0}x{chh:0})"); }
         if (!_dumped && (Found.Count == Layout.Length || _boxTries == 40))
         {
             _dumped = true;
@@ -353,11 +364,34 @@ internal static class Hover
                 var wb = e.worldBound;
                 if (float.IsNaN(wb.width) || wb.width < cw * 0.9f || wb.height < chh * 0.4f) continue;
                 if (lines++ > 260) break;
-                Note($"hover: dump {new string(' ', Mathf.Min(d, 18))}#{e.name} {e.GetType().Name} [{Classes(e)}] ({(wb.xMin - rb.xMin) / cw:0.0},{(wb.yMin - rb.yMin) / chh:0.0},{wb.width / cw:0.0},{wb.height / chh:0.0}) bg {e.resolvedStyle.backgroundColor.a:0.00}{(e.ShouldClip() ? " clip" : "")}");
+                Note($"hover: dump {new string(' ', Mathf.Min(d, 18))}#{e.name} {e.GetType().Name} [{Classes(e)}] ({(wb.xMin - rb.xMin) / cw:0.0},{(wb.yMin - rb.yMin) / chh:0.0},{wb.width / cw:0.0},{wb.height / chh:0.0}) bg {e.resolvedStyle.backgroundColor.a:0.00} border {e.resolvedStyle.borderTopWidth:0.#}/{e.resolvedStyle.borderTopColor.a:0.00}{(e.ShouldClip() ? " clip" : "")}");
             }
         }
     }
     private static VisualElement _colsFor;
+    private static readonly HashSet<IntPtr> Skin = new();
+    private static float _seenAt;
+
+    // An element in the tile (itself or up to 5 levels down) that covers most of it and draws a visible
+    // outline: the skin's raised frame. Null if none.
+    private static VisualElement VisibleBox(VisualElement tile, Rect tb)
+    {
+        var stack = new Stack<(VisualElement, int)>();
+        stack.Push((tile, 0));
+        while (stack.Count > 0)
+        {
+            var (e, d) = stack.Pop();
+            if (e == null || d > 5 || e.name == PlateName) continue;
+            var wb = e.worldBound;
+            if (!float.IsNaN(wb.width) && wb.width >= tb.width * 0.8f && wb.height >= tb.height * 0.75f)
+            {
+                var rs = e.resolvedStyle;
+                if (rs.display != DisplayStyle.None && rs.borderTopWidth >= 0.9f && rs.borderLeftWidth >= 0.9f && rs.borderTopColor.a > 0.2f && rs.borderLeftColor.a > 0.2f) return e;
+                for (int i = 0; i < e.hierarchy.childCount; i++) stack.Push((e.hierarchy[i], d + 1));
+            }
+        }
+        return null;
+    }
 
     private static string Classes(VisualElement e)
     {
@@ -422,7 +456,7 @@ internal static class Hover
             {
                 foreach (var c in cols)
                 {
-                    if (HasPlate(c)) continue;
+                    if (HasPlate(c) || VisibleBox(c, c.worldBound) != null) continue;
                     Plate(c, -5f);
                     c.style.overflow = Overflow.Visible;
                 }
