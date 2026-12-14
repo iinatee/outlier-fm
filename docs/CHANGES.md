@@ -202,3 +202,6 @@ screens didn't.
 | Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |
 | Sub-section nav labels 13px (was FM's 14px body-md): Training's 7 long tabs still pushed the bookmarks ~36 USS past the edge; saves ~60 USS there | `styles/chrome.uss` | A1214-L11 |
 | Main menu Video Guides card: its heading is now the same title band as the other menu tiles (22px thematic font, accent, faint band and divider, 12px inset) instead of a 20px spaced bold label | `styles/menus.uss` (header comment shortened) | A1214-L12 |
+| Pre-match Team Selection header: the club band at 40% over the dark bar (same mix as the L09 veil), so the light subtitle reads; club colour kept as a muted accent | `styles/chrome.uss` | A1214-L13 |
+| Inbox story headers (NewsStoryHeaderDynamicBackground: club, competition, nation): FM's overlay-black-60 has no style, so the band showed at full strength; slate veil added under the content, colour kept muted | `menus.py` (story_headers_toned), `styles/chrome.uss` | A1214-L13 |
+| Load Game dialog: list frame at least 496px (was 470.5) and the details pane may shrink, so whole save names fit beside the 130px Last saved column | `styles/menus.uss` | A1214-S-L12b |

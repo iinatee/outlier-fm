@@ -37,6 +37,11 @@
     background-color: rgba(26, 34, 45, 0.6);
 }
 
+/* L13 Team Selection: club band at the veil's 40% over the dark bar */
+.team-selection-header > .navigation-header-gradient.navigation-header-gradient.navigation-header-gradient {
+    opacity: 0.4;
+}
+
 /* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
    screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
    opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
@@ -284,7 +289,7 @@
     border-color: var(--olr-raised-2);
     border-radius: 0;
 }
-/* hover/open: the row keeps the panel colour, the tile inside it lights up (B1: --olr-hover row under a 55% tile read as no change) */
+/* hover/open: row keeps panel colour, tile lights up */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
     background-color: var(--olr-raised-2);
@@ -391,7 +396,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     border-width: 0;
     padding-top: 0;
     padding-bottom: 0;
-    padding-left: 5px;     /* 1px under the tabs' 6px: on the busiest screens (Squad) the last bookmark was cut by 22px */
+    padding-left: 5px;     /* Squad: last bookmark was cut */
     padding-right: 5px;
 }
 
@@ -475,7 +480,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 5px;
-    padding-left: 8px;     /* 8/1 (was 10/2): Recruitment's 8 tabs pushed the bookmarks past the edge (A1214-L10, 36 USS short) */
+    padding-left: 8px;     /* A1214-L10 */
     padding-right: 8px;
     margin-left: 1px;
     margin-right: 1px;

@@ -392,3 +392,12 @@
 .olr-proc .olr-inj-tile #Body .body-md {
     font-size: 12px;
 }
+
+/* L12b Load Game: list frame +25 (dump B19-l12-load: 470.5) so whole save names fit */
+#frame-states-fm-menu_load-game #Frame.margin-right-global-gap-large.height-100-percent.height-100-percent {
+    min-width: 496px;
+}
+
+#frame-states-fm-menu_load-game #HasSave.flex-no-shrink-class.flex-no-shrink-class {
+    flex-shrink: 1;
+}

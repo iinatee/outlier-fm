@@ -413,17 +413,32 @@ def competition_headers_slate(ctx):
 _TONED_HEADERS = ('report-player-banner-tooltip', 'PortalPlayerHeader', 'ContractNegotiationClubHeaderBlock')
 
 
-@patch(GLOBAL, 'Club headers: club-colour gradient kept, toned down by a slate veil')
-def club_headers_toned(ctx):
+_TONE_PATHS = (b'TitlebarBackgroundColour', b'SecondaryColor', b'PrimaryColor')
+# the inbox's match/news story header (A1214-L13): one gradient per subject kind (competition, club, nation)
+_TONED_HEADERS_GW = ('NewsStoryHeaderDynamicBackground',)
+
+
+def _tone_headers(ctx, names, uid):
     done = []
-    for name in _TONED_HEADERS:
+    for name in names:
         t = ctx.tree(name)
         if not t: print(f'SKIP: toned headers: {name} not found'); continue
         if t.with_class('olr-hdr-tone'): continue
         grads = [rid for rid, r in t.refs.items() if isinstance((t.sd(r) or {}).get('data', {}).get('BindGradientFunc'), dict)
-                 and b'TitlebarBackgroundColour' in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or [])]
-        if len(grads) != 1: print(f'SKIP: toned headers: club gradient not found once in {name}', len(grads)); continue
-        veil, _ = t.add_ve(grads[0], ['olr-hdr-tone'], 'OlrHeaderTone', 1760000001)
-        t.refs[grads[0]]['data'].setdefault('m_Children', []).insert(0, {'rid': veil})
-        t.save(); done.append(name)
+                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in _TONE_PATHS)]
+        if not grads: print(f'SKIP: toned headers: no colour gradient in {name}'); continue
+        for k, g in enumerate(grads):
+            veil, _ = t.add_ve(g, ['olr-hdr-tone'], 'OlrHeaderTone', uid + 10 * k)
+            t.refs[g]['data'].setdefault('m_Children', []).insert(0, {'rid': veil})
+        t.save(); done.append(f'{name} {len(grads)}')
     return ', '.join(done) or None
+
+
+@patch(GLOBAL, 'Club headers: club-colour gradient kept, toned down by a slate veil')
+def club_headers_toned(ctx):
+    return _tone_headers(ctx, _TONED_HEADERS, 1760000001)
+
+
+@patch(GAMEWORLD, 'Inbox story headers: club / competition / nation colour kept, toned down by a slate veil')
+def story_headers_toned(ctx):
+    return _tone_headers(ctx, _TONED_HEADERS_GW, 1760000101)
