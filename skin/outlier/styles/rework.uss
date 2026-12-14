@@ -357,11 +357,11 @@
     margin-top: 8px;
 }
 
-/* 340 wide, height follows the card: plugin 0.7.5 fits its chips + donut in ~196 px (at min-height 230 it ran past the
+/* 324 wide, height follows the card: plugin 0.7.5 fits its chips + donut in ~196 px (at min-height 230 it ran past the
    card bottom, 21:50) */
 .olr-fin-pie.olr-fin-pie.olr-fin-pie {
-    width: 340px;
-    min-width: 340px;
+    width: 324px;
+    min-width: 324px;
     min-height: 196px;
     /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan 22:13: "the space should at
        least be there") */
@@ -643,7 +643,7 @@
 /* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (not the headers) 8px left, so each value
    sat right of its header. Values start where their header starts; the box keeps 6px sides so the four columns fit. */
 .olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
-    padding: 6px 6px;
+    padding: 6px 4px;
 }
 
 .olr-fin-table .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular {
@@ -702,3 +702,14 @@
 #ClubInfoBlock.olr-cp-info.olr-cp-info { width: 380px; min-width: 380px; }
 #SeasonTicketPriceFrameText.olr-cp-label.olr-cp-label { white-space: nowrap; text-overflow: ellipsis; }
 .olr-fxbg-off.olr-fxbg-off.olr-fxbg-off { visibility: hidden; opacity: 0; }
+
+/* Squad tactics tile buttons whole (S03): trimmed sides */
+.olr-tac-btns #OpenCardButton {
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.olr-tac-btns #PenaltiesCell {
+    padding-left: 3px;
+    padding-right: 3px;
+}
