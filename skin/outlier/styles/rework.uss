@@ -714,7 +714,7 @@
     padding-right: 3px;
 }
 
-/* Cup ties (S08): whole names on ONE line, halves kept (scores straight). Wrap can't work: the list rows are fixed height */
+/* Cup ties (S08): names on one line, halves kept; no wrap (fixed-height rows) */
 .olr-tie-side #primary-text {
     font-size: 13px;
 }
