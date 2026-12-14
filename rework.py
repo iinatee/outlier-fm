@@ -778,3 +778,27 @@ def finance_breakdown_columns(ctx):
         m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn); m['m_growWeight'] = float(g)
     o.save_typetree(tt)
     return f'{len(cols)} columns, {sum(w for w, _, _ in FIN_BREAKDOWN_COLS.values())} px'
+
+
+@patch(GAMEWORLD, 'Fixture Schedule: match report = full-width match stats (bars across the tile, numbers in fixed columns)')
+def fixture_match_report(ctx):
+    """MatchReportTile_8x4 (only the Fixture Schedule uses it). Nathan 00:00: bars were ~70 px stubs, home numbers sat
+    wherever their content-sized frame put them, and FixtureInfo repeated the match card's header over an empty half.
+    FixtureInfo and its divider go; the stats take the tile; numbers sit in 56 px columns; bars span the rest."""
+    t = ctx.tree('MatchReportTile_8x4')
+    if not t: print('SKIP: MatchReportTile_8x4 not found'); return None
+    content = _one(t, 'Content', 'match report'); stats = _one(t, 'MatchStats', 'match report')
+    if not content or not stats: return None
+    kids = [k for k in t.children(content) if not t.refs[k]['data'].get('m_FullTypeName', '').endswith('Component')]
+    if len(kids) != 3 or kids[2] != stats: print('SKIP: match report content not as expected'); return None
+    n = _tag(t, kids[0], 'olr-mr-hide') + _tag(t, kids[1], 'olr-mr-hide') + _tag(t, stats, 'olr-mr-stats')
+    for rid in t.with_class('tile-states-stats_row'): n += _tag(t, rid, 'olr-mr-row')
+    for rid in t.with_class('data_display-graph-stats-row'):
+        n += _tag(t, rid, 'olr-mr-bar')
+        for k in t.children(rid):
+            nm = (t.sd(t.refs[k]) or {}).get('data', {}).get('name')
+            if nm in ('Left-frame', 'Right-frame'): n += _tag(t, k, 'olr-mr-num')
+            elif t.refs[k]['data'].get('m_FullTypeName', '').endswith('BindingRemapper'): n += _tag(t, k, 'olr-mr-track')
+    if n != 28: print('SKIP: match report: expected 28 tags, got', n); return None
+    t.save()
+    return f'{n} tags'
