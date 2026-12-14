@@ -184,7 +184,7 @@
     padding: 4px;
 }
 /* 14 Dec polish (Nathan's 00:39 shot): block titles (Coach Report, Positional Ability, Happiness) in the tiles' accent;
-   injury name wraps instead of "A moderate ..."; no scrollbar beside Season Stats' 4 rows (its StreamedTable uses FM's SIScrollView scroller, B2). */
+   injury name wraps instead of "A moderate ..."; no scrollbar beside Season Stats' 4 rows (SIScrollView sets display inline: hide by opacity/width, Reviewer B4). */
 .olr-tip #CoachTitle.thematic-md.thematic-md,
 .olr-tip #ScoutTitle.thematic-md.thematic-md,
 .olr-tip #title-text.thematic-md.thematic-md {
@@ -196,5 +196,13 @@
 }
 .olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical,
 .olr-tip .siscrollview--vertical-scroller.siscrollview--vertical-scroller.siscrollview--vertical-scroller {
-    display: none;
+    opacity: 0;
+    width: 0;
+    min-width: 0;
+    max-width: 0;
+    flex-basis: 0;
+}
+.olr-tip .siscrollview--dragger.siscrollview--dragger.siscrollview--dragger {
+    opacity: 0;
+    background-color: rgba(0, 0, 0, 0);
 }

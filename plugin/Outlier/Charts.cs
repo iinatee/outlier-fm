@@ -226,7 +226,134 @@ internal static class Charts
             if (v != null) { if (v.resolvedStyle.color != col) { v.style.color = col; changed++; } }
             else TintTexts(el, col, 0);
         }
+        FitLabels(ch);
         return changed;
+    }
+
+    // ---- A1214-D03 (Reviewer): keep every label whole AND inside the chart ---------------------------------------
+    // How FM places a label (dump B4-spider-label, template SpiderChartColourGradedLabel): each label is an absolute
+    // TemplateContainer inside the FMSpiderChart, left/top = an anchor just outside the radar. Side labels are
+    // translated so the edge nearest the radar sits on the anchor (left side: translate -100%, BindingRoot
+    // RowReverse; right side: translate 0, BindingRoot Row); top/bottom labels are centred (ColumnReverse/Column).
+    // FM then caps the BindingRoot's maxWidth inline at exactly the room left between the anchor and the chart's edge
+    // (left label at x 137.2 -> maxWidth 137.1; right label at x 236.9 in a 374.1 chart -> 137.1), and fits the row
+    // into it by ELLIPSIS on the name. 0.7.32 removed the ellipsis/cap (name flexShrink 0, maxWidth none, overflow
+    // visible) but kept the "value + name in one row" layout, so wherever value + name is wider than that room the
+    // row overflows the BindingRoot: leftwards on the left side (RowReverse, right edge pinned to the anchor) and
+    // rightwards on the right side, past the chart edge and the tile's 11.8 px padding, where the tile clips it
+    // ("Psn W/Gm", "OpPPDA" lose their first letter; "Conc/Gm" its last). Square tiles hit it: the radar leaves
+    // ~110-125 px per side, "82.5 Psn W/Gm" needs ~150.
+    // Fix: measure each label against that room every tick (FM re-lays labels on data/picker/tab changes):
+    //   1. fits in one row -> leave FM's row;
+    //   2. too wide -> stack it (BindingRoot Column: value over name, both centred; the pinned edge stays on the
+    //      anchor, so the label grows away from the chart edge, never towards it);
+    //   3. name alone still too wide -> scale the name's font down to fit (never below 11 px), never wrap, never cut.
+    // Top/bottom labels are checked the same way against twice the distance to the nearer edge.
+    private const float FitPad = 4f;      // keep labels this far inside the chart rect
+    private const float MinFont = 11f;
+    private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; }
+    private static readonly Dictionary<IntPtr, Fit> Fits = new();
+    private static readonly HashSet<string> FitWarned = new();
+    private static int _fitNotes;
+    private static bool _fitDumped;
+
+    private static void FitLabels(FMSpiderChart ch)
+    {
+        var labels = ch.m_chartLabels;
+        if (labels == null) return;
+        var cb = ch.worldBound;
+        if (float.IsNaN(cb.width) || cb.width < 40) return;
+        if (Fits.Count > 4000) Fits.Clear();
+        int stacked = 0, shrunk = 0;
+        for (int i = 0; i < labels.Count; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null || el.hierarchy.childCount == 0) continue;
+            var root = el.hierarchy[0];
+            var name = Named(root, "Label", 0)?.TryCast<TextElement>();
+            if (name == null) continue;
+            var wb = el.worldBound;
+            if (float.IsNaN(wb.x) || wb.width <= 0) continue;
+
+            var dir = root.resolvedStyle.flexDirection;
+            Fits.TryGetValue(root.Pointer, out var f);
+            // FM moved this label (new data / picker / resize): forget what we did and start from FM's layout.
+            if (f != null && (Mathf.Abs(el.layout.x - f.X) > 0.5f || Mathf.Abs(el.layout.y - f.Y) > 0.5f))
+            {
+                if (f.Stacked) root.style.flexDirection = new StyleEnum<FlexDirection>(StyleKeyword.Null);
+                if (f.Font > 0) name.style.fontSize = new StyleLength(StyleKeyword.Null);
+                Fits.Remove(root.Pointer);
+                continue; // measure next tick, on FM's own layout
+            }
+            if (f == null)
+            {
+                int side = dir == FlexDirection.RowReverse ? -1 : dir == FlexDirection.Row ? 1 : 0;
+                f = new Fit { Side = side, X = el.layout.x, Y = el.layout.y };
+                Fits[root.Pointer] = f;
+            }
+
+            // Room between the anchor and the chart edge(s), in world px.
+            float room;
+            if (f.Side < 0) room = wb.xMax - cb.xMin - FitPad;               // right edge pinned on the anchor
+            else if (f.Side > 0) room = cb.xMax - wb.xMin - FitPad;          // left edge pinned on the anchor
+            else room = 2f * Mathf.Min(wb.center.x - cb.xMin, cb.xMax - wb.center.x) - 2f * FitPad;
+            if (room < 20f) continue;
+
+            // Widths of the row's parts (value box, name, FM's 0-width tooltip holder) with their margins.
+            float sum = 0f, widest = 0f;
+            for (int k = 0; k < root.hierarchy.childCount; k++)
+            {
+                var c = root.hierarchy[k];
+                if (c.resolvedStyle.display == DisplayStyle.None) continue;
+                float w = c.worldBound.width + c.resolvedStyle.marginLeft + c.resolvedStyle.marginRight;
+                if (float.IsNaN(w)) continue;
+                sum += w; widest = Mathf.Max(widest, w);
+            }
+
+            if (f.Side != 0 && !f.Stacked && sum > room)
+            {
+                root.style.flexDirection = FlexDirection.Column;
+                f.Stacked = true;
+                stacked++;
+                continue; // widths are re-measured on the stacked layout next tick
+            }
+            if (f.Side != 0 && f.Stacked && root.resolvedStyle.flexDirection != FlexDirection.Column)
+                root.style.flexDirection = FlexDirection.Column; // FM re-applied its row without moving the label
+
+            // Name alone still wider than the room (stacked side label, or a top/bottom label): scale its font.
+            float need = f.Side == 0 || f.Stacked ? widest : sum;
+            float textW = name.worldBound.width;
+            float textRoom = room - name.resolvedStyle.marginLeft - name.resolvedStyle.marginRight;
+            if (need > room + 0.5f && textW > 1f)
+            {
+                float cur = name.resolvedStyle.fontSize;
+                float target = Mathf.Max(MinFont, Mathf.Floor(cur * textRoom / textW * 2f) / 2f);
+                if (target < cur - 0.01f) { name.style.fontSize = target; f.Font = target; shrunk++; continue; }
+                if (FitWarned.Add(name.text ?? "?"))
+                    Out.Line($"charts: label '{name.text}' still {need - room:0.0} px wider than its room {room:0.0} px at {cur:0.#} px (left whole, not cut)");
+            }
+
+            // Self-check: anything still outside the chart rect is logged once per label text.
+            // (the parts, not the TemplateContainer: FM's maxWidth caps the container while an over-wide row spills out of it)
+            var lb = Rect.MinMaxRect(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+            for (int k = 0; k < root.hierarchy.childCount; k++)
+            {
+                var r = root.hierarchy[k].worldBound;
+                if (float.IsNaN(r.x) || r.width <= 0.5f) continue;
+                lb = Rect.MinMaxRect(Mathf.Min(lb.xMin, r.xMin), Mathf.Min(lb.yMin, r.yMin), Mathf.Max(lb.xMax, r.xMax), Mathf.Max(lb.yMax, r.yMax));
+            }
+            if (lb.xMin > lb.xMax) continue;
+            float outL = cb.xMin - lb.xMin, outR = lb.xMax - cb.xMax, outT = cb.yMin - lb.yMin, outB = lb.yMax - cb.yMax;
+            if ((outL > 0.5f || outR > 0.5f || outT > 0.5f || outB > 0.5f) && FitWarned.Add("out:" + name.text))
+                Out.Line($"charts: label '{name.text}' outside its chart by L{outL:0.0} R{outR:0.0} T{outT:0.0} B{outB:0.0} px");
+        }
+        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 12)
+            Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shrunk} font-scaled");
+        if (!_fitDumped && stacked > 0 && ch.resolvedStyle.visibility == Visibility.Visible && ch.resolvedStyle.opacity > 0.5f)
+        {
+            _fitDumped = true;
+            Outlier.Dump.Now("spider-fit", ch);
+        }
     }
 
     // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.

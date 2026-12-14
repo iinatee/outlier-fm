@@ -311,10 +311,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     border-color: var(--olr-accent);
 }
 
-/* ---- Bookmarks (second bar, right). With the layout patch every bookmark is listed, so they become compact text tabs
-   that share the bar's free width: no button surface or outline, icons hidden, the label in the tabs' text style, and a
-   divider between the section tabs and the bookmarks. Needs FM's "Show bookmark labels" on (it is by default).
-   From ctrl27-ultrawide's change list, rewritten. */
+/* ---- Bookmarks: compact text tabs sharing the bar (every bookmark listed by the layout patch; needs bookmark labels on). */
 #SecondaryNavigationBarTabs {
     flex-grow: 0;
     flex-shrink: 0;
