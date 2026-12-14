@@ -423,10 +423,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     white-space: nowrap;
     margin-left: 0;
     padding-top: 0;
-    font-size: var(--body-sm-size);     /* 12px, one step under the tabs' 14px: the bookmarks list is FM's scrolling
-                                           list, whose items never shrink, so on the busiest screens (Training: 13
-                                           bookmarks, 7 tabs) the last ones were cut at the bar's edge. Measured 13 Dec:
-                                           Training overflowed by about 95 USS px at 14px; 12px frees about 145. */
+    font-size: var(--body-sm-size);     /* 12px: FM's bookmark list items never shrink */
     -unity-font-definition: var(--body-sm-family);
     -unity-font-style: normal;
     color: var(--olr-soft);
@@ -482,6 +479,10 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     padding-right: 8px;
     margin-left: 1px;
     margin-right: 1px;
+}
+
+.olr-nav-sub .secondary-navigation-tab-text.secondary-navigation-tab-text.secondary-navigation-tab-text {
+    font-size: 13px;       /* Training's 7 long tabs still pushed the bookmarks ~36 USS past the edge at 14px (B10) */
 }
 
 .olr-nav-sub.olr-nav-sub:hover {

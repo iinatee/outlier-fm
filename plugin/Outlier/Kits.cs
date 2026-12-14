@@ -20,7 +20,10 @@ internal static class Kits
     private static void Note(string s) { if (_notes++ < 30) Out.Line("kits: " + s); }
     private static readonly Color Slate = new(0x5B / 255f, 0x6B / 255f, 0x80 / 255f, 1f);
 
-    public static bool Wants(VisualElement e) => e.name == "OlrKits";
+    // 0.7.39 (A1214-D08 attempt 2, B10: no "kits:" line at all, so no element named OlrKits was ever met): the
+    // match report block FM names #MatchReport is the anchor now; the remapper is also accepted by its class.
+    public static bool Wants(VisualElement e) => e.name == "OlrKits" || e.name == "MatchReport"
+        || e.ClassListContains("olr-mr-row") && Fm.Cls(e).Contains("BindingRemapper");
 
     public static void Notice(VisualElement tile)
     {
@@ -29,7 +32,13 @@ internal static class Kits
         if (!first && now - at < 4f) return;
         if (Seen.Count > 200) Seen.Clear();
         Seen[tile.Pointer] = now;
-        if (first && _tileNotes++ < 6) Note($"match report tile #{tile.name} found ({tile.worldBound.width:0}x{tile.worldBound.height:0})");
+        if (first && _tileNotes++ < 6)
+        {
+            var names = new List<string>();
+            foreach (var e in Walk(tile, 0)) if (Fm.Cls(e).Contains("BindingRemapper") && names.Count < 8) names.Add("#" + e.name + (e.ClassListContains("olr-mr-row") ? " (olr-mr-row)" : ""));
+            Note($"match report tile #{tile.name} {Fm.Cls(tile)} found ({tile.worldBound.width:0}x{tile.worldBound.height:0}); remappers under it: {(names.Count == 0 ? "none" : string.Join(", ", names))}");
+            if (tile.name == "MatchReport") Outlier.Dump.Now("d08-matchreport", tile);
+        }
         var homes = new List<VisualElement>(); var aways = new List<VisualElement>();
         int setters = 0;
         foreach (var e in Walk(tile, 0))
@@ -161,7 +170,7 @@ internal static class Kits
 
     private static IEnumerable<VisualElement> Walk(VisualElement e, int depth)
     {
-        if (e == null || depth > 20) yield break;
+        if (e == null || depth > 40) yield break;
         yield return e;
         for (int i = 0; i < e.hierarchy.childCount; i++)
             foreach (var c in Walk(e.hierarchy[i], depth + 1)) yield return c;
