@@ -359,50 +359,8 @@ def main_menu_recent_facts(ctx):
     return 'manager, remark'
 
 
-# ---------------------------------------------------------------- competition headers (Look, A1214-L07)
-# Competitions > overview: the page header is a SIGradient bound to the competition's colours (a purple wash on the
-# Eredivisie, B3 tour 14 Dec). Same treatment as patches.report_headers_slate (gameworld): FM's static-gradient function
-# from TacticalPlannerHeader with Outlier's slate (#25303E -> #1A222D). Rule: no competition colouring; the competition
-# logo stays.
-_STATIC_GRADIENT = '47578265f34902049a44904bda1f1db1'
-_COLOR_ARG = b'SI.VisualScripting.ColorVisualArg'
-_COMP_HEADERS = ('CompetitionSiteHeader', 'CompetitionNewsHeader')
-_COLOUR_PATHS = (b'comp.SecondaryColor', b'comp.PrimaryColor')
-
-
-def _slate_rgba(hexrgb):
-    import struct
-    h = hexrgb.lstrip('#'); return struct.pack('<4f', int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, 1.0)
-
-
-@patch(GLOBAL, 'Competition headers: slate instead of the competition-colour wash')
-def competition_headers_slate(ctx):
-    src = ctx.other(GAMEWORLD).get('TacticalPlannerHeader')
-    tmpl = None
-    if src:
-        for r in src.read_typetree()['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if isinstance(f, dict) and f['m_target']['m_guid'] == _STATIC_GRADIENT: tmpl = f; break
-    if tmpl is None: print('SKIP: competition headers: static gradient template not found'); return None
-    b = bytearray(tmpl['m_inputs']['m_variable']['m_argumentBytes'])
-    at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
-    if len(at) != 2: print('SKIP: competition headers: static gradient arguments changed'); return None
-    for i, colour in zip(at, (_slate_rgba('#25303E'), _slate_rgba('#1A222D'))): b[i:i + 16] = colour
-    done = []
-    for name in _COMP_HEADERS:
-        o = ctx.objs.get(name)
-        if not o: print(f'SKIP: competition headers: {name} not found'); continue
-        tt = o.read_typetree(); n = 0
-        for r in tt['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if not isinstance(f, dict) or f['m_target']['m_guid'] == _STATIC_GRADIENT: continue
-            args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
-            if not any(c in args for c in _COLOUR_PATHS): continue
-            new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
-            r['data']['BindGradientFunc'] = new; n += 1
-        if n: o.save_typetree(tt); done.append(f'{name} {n}')
-        else: print(f'SKIP: competition headers: no competition gradient in {name}')
-    return ', '.join(done) or None
+# Competition headers keep FM's competition colours (Nathan 14 Dec 08:20: a glance tells which competition a page or
+# fixture is). The L07 slate patch was removed; don't slate or veil comp.* gradients.
 
 
 # ---------------------------------------------------------------- club headers toned (Look, A1214-L09)
@@ -413,8 +371,8 @@ def competition_headers_slate(ctx):
 _TONED_HEADERS = ('report-player-banner-tooltip', 'PortalPlayerHeader', 'ContractNegotiationClubHeaderBlock')
 
 
-_TONE_PATHS = (b'TitlebarBackgroundColour', b'SecondaryColor', b'PrimaryColor')
-# the inbox's match/news story header (A1214-L13): one gradient per subject kind (competition, club, nation)
+_TONE_PATHS = (b'TitlebarBackgroundColour',)  # club and nation only; competition colours stay full
+# the inbox's match/news story header (A1214-L13): club and nation gradients toned, competition left full
 _TONED_HEADERS_GW = ('NewsStoryHeaderDynamicBackground',)
 
 
@@ -439,6 +397,6 @@ def club_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS, 1760000001)
 
 
-@patch(GAMEWORLD, 'Inbox story headers: club / competition / nation colour kept, toned down by a slate veil')
+@patch(GAMEWORLD, 'Inbox story headers: club / nation colour kept, toned down by a slate veil (competition colour full)')
 def story_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS_GW, 1760000101)
