@@ -207,8 +207,9 @@ def fixture_schedule_layout(ctx):
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
-    plan = {'CalendarFixtures': (0, 0, 12, 9, 12), 'FixtureTeamBody': (12, 0, 6, 9, 100),
-            'MatchReport': (18, 0, 8, 5, 8), 'PreviousMeetings': (18, 5, 8, 4, 8)}
+    # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
+    plan = {'CalendarFixtures': (0, 0, 11, 9, 11), 'FixtureTeamBody': (11, 0, 8, 9, 8),
+            'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
         c['m_minSize'] = {'x': w, 'y': h}; c['m_maxSize'] = {'x': mx, 'y': h}
@@ -218,7 +219,7 @@ def fixture_schedule_layout(ctx):
         if not big: print('SKIP: no 8x4 template for', desc); return None
         g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
     o.save_typetree(tt)
-    return 'list 12, card 6 (grows), match report 8x5 + previous meetings 8x4'
+    return 'list 11, card 8, match report 8x5 + previous meetings 8x4'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
