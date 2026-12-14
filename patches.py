@@ -1276,7 +1276,10 @@ SLATE_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReport
                  'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
                  # Portal > News Home and the other news sites (B1 audit 14 Dec: yellow club wash behind 'News Home')
                  'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
-                 'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
+                 'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader',
+                 # competition news site + season preview headers (comp.SecondaryColor; B3 audit A1214-L07). The competition
+                 # overview's own header is in the global bundle: menus.competition_headers_slate
+                 'NewsCompetitionSiteHeader', 'SeasonPreview_CompHeaderBlock')
 
 
 @patch(GAMEWORLD, 'Report and site headers: slate instead of a full club-colour band')
