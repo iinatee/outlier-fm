@@ -713,3 +713,28 @@
     padding-left: 3px;
     padding-right: 3px;
 }
+
+/* Cup ties (S08): long names wrap to 2 lines, halves keep the score centred */
+.olr-tie-side #primary-text {
+    white-space: normal;
+}
+
+.olr-tie-home #primary-text {
+    -unity-text-align: middle-right;
+}
+
+.olr-tie-pad.olr-tie-pad {
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+/* S09: venue letter clear of the result dot */
+#FixtureVenueShort.olr-fx-venue.olr-fx-venue {
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+/* S07: substitutes card shows all 4 rows (was 136, 3.05 rows) */
+.tactics-subs-block-single-pitch.tactics-subs-block-single-pitch.tactics-subs-block-single-pitch {
+    min-height: 168px;
+}

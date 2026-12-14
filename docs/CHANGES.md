@@ -141,6 +141,10 @@ screens didn't.
 - A1214-S07 attempt 2 (B10/06: risk 92 cut "Increased"; name had ~29 spare): risk back to 100/96, name 175/165, Av Rat 60.
 - A1214-S08 (ties, dump B11-s08-tie-p): cup tie rows on Competitions cards lose FM's inline width 50% on #LeftSide/#RightSide,
   so each side sizes from its name ("Roda JC Kerkrade" ~163 beside "AZ"). Score no longer at the exact row centre.
+- A1214-S08 ties v2 (B12: score boxes stepped 718-762 px, ragged): 50% halves kept (score centred), long names wrap to
+  two lines (row padding 5 px); CL table (dump B12-s08-cl2) stat columns 32 -> 30 in CompetitionStagesTile_8xN, team 149 -> ~165.
+- A1214-S09 (dump B12-s09-venue2): FixtureRow venue letter no-shrink + 8 px right margin, clear of the result dot.
+- A1214-S07 subs (dump B12-s07-subs): .tactics-subs-block-single-pitch min-height 168 (4 rows of 32; was 136, 3.05 rows).
 
 ## Plugin (`plugin/`, Data)
 
