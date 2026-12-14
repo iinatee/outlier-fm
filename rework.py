@@ -986,6 +986,21 @@ def club_profile_boxes(ctx):
     for k in ('HomeKitFrame', 'AwayKitFrame', 'ThirdKitFrame'): n += _tag(t, ids[k], 'olr-cp-kit')
     info = _one(t, 'ClubInfoBlock', 'Club Profile')   # B4 dump: 306 px column cut "Average season ticket price"
     if info: n += _tag(t, info, 'olr-cp-info')
+    # B6 dump: every fact row (#year-founded-frame ... #average-ticket-price-frame) carries INLINE width 280px, so the
+    # wider column didn't reach the labels. The inline width goes; the rows already stretch (inline align-self).
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    if sh is None: print('SKIP: Club Profile inline sheet not found'); return None
+    st = sh.read_typetree(); rows = 0
+    for rid, r in t.refs.items():
+        d = r.get('data') or {}
+        nm = ((t.sd(r) or {}).get('data') or {}).get('name') or ''
+        if not nm.endswith('-frame') or d.get('m_RuleIndex', -1) < 0: continue
+        props = st['m_Rules'][d['m_RuleIndex']]['m_Properties']
+        keep = [p for p in props if p.get('m_Id') != 131105]   # 131105 = width (fmui.PROPERTY_NAMES)
+        if len(keep) == len(props) - 1: st['m_Rules'][d['m_RuleIndex']]['m_Properties'] = keep; rows += 1
+    if rows < 10: print('SKIP: Club Profile fact rows with inline width', rows); return None
+    sh.save_typetree(st); n += rows
     for k in ('HorizontalDivider1', 'HorizontalDivider2'): n += _tag(t, ids[k], 'olr-hide')
     for r in t.named("layout-divider-solid-vertical-0") + t.named("layout-divider-solid-vertical-1") + \
             t.named('layout-divider-solid-horizontal-2'): n += _tag(t, r, 'olr-hide')

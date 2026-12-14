@@ -56,11 +56,14 @@ internal static class Sections
             var g = sw.hierarchy[i];
             if (g == null || g.resolvedStyle.display == DisplayStyle.None) continue;
             VisualElement gs = null;
-            if (GridOf.TryGetValue(g.Pointer, out var c) && (c.Grid != null && c.Grid.panel != null || now - c.At < 2f)) gs = c.Grid;
-            else { gs = FindGrid(g); GridOf[g.Pointer] = (gs, now); }
+            // 0.7.36 (D07): a cached grid is kept only while it is attached AND under an analytics tab; a page with
+            // no analytics grid yet is looked at again every 4 s (FM builds the remembered tab's grid late, and the
+            // first GridSelector in the page can be a different one).
+            if (GridOf.TryGetValue(g.Pointer, out var c) && (c.Grid != null && c.Grid.panel != null || now - c.At < 4f)) gs = c.Grid;
+            else { gs = FindGrid(g, sw); GridOf[g.Pointer] = (gs, now); }
             if (gs == null) continue;
             string tab = TabOf(gs, sw);
-            if (tab == null) { if (!_unnamedNoted) { _unnamedNoted = true; Out.Line("sections: a grid under an unnamed page (not an analytics tab); skipped"); } continue; }
+            if (tab == null) { GridOf.Remove(g.Pointer); if (!_unnamedNoted) { _unnamedNoted = true; Out.Line($"sections: a grid under an unnamed page (not an analytics tab); skipped (#{gs.name}, page #{g.name})"); } continue; }
             if (!States.TryGetValue(gs.Pointer, out var st)) { st = new State { Grid = gs, Tab = tab }; States[gs.Pointer] = st; if (_notes++ < 60) Out.Line($"sections: {tab} analytics grid found"); }
             try { Run(st, now); }
             catch (Exception e) { st.Failed = true; if (_notes++ < 60) Out.Line("sections: " + e.Message); }
@@ -95,9 +98,13 @@ internal static class Sections
         States.Clear();
     }
 
-    private static VisualElement FindGrid(VisualElement root)
+    // The page's analytics grid: a visible GridSelector under (or named) PlayerAnalytics / TeamAnalysis.
+    // 0.7.36 (D07): before, the first visible GridSelector was taken and cached, so a page whose first grid was
+    // another one never got its picker until the page was rebuilt.
+    private static VisualElement FindGrid(VisualElement root, VisualElement sw)
     {
-        foreach (var e in Walk(root, 0, 34)) if (e.TryCast<GridSelector>() != null && e.resolvedStyle.display != DisplayStyle.None) return e;
+        foreach (var e in Walk(root, 0, 34))
+            if (e.TryCast<GridSelector>() != null && e.resolvedStyle.display != DisplayStyle.None && TabOf(e, sw) != null) return e;
         return null;
     }
 
