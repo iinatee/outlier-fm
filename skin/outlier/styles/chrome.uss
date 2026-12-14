@@ -244,9 +244,7 @@
     background-color: var(--olr-action);
 }
 
-/* Drop-downs as outlined tiles 6px in from the panel. Nav menus (menudiag 14 Dec): DropdownRow is a fixed 30px row;
-   FM pins the item at 32px, so the row gets a 6/2px panel-coloured frame (its highlight sits inside, the tile's size) and
-   the tile is the item's #EntryKindSwitch, 26px, spanning both 24/28px indicator gutters. */
+/* Drop-downs as outlined tiles 6px in from the panel. Nav menus: fixed 30px DropdownRow framed 6/2px; tile = #EntryKindSwitch 26px. */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
