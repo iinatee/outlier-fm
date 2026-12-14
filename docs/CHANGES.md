@@ -181,7 +181,7 @@ screens didn't.
 - A1214-S30 Youth Setup overview: candidates table 12x7 with Facilities, Intake and Loans 4x3 under it; B team and U19 fixture lists 4x6 full height on the right.
 - A1214-S27 ClubStaffTileRow rows padding 3 px (olr-stf-row): Recruitment Team list ends on 4 whole rows.
 - A1214-S31 Stages rows 24 -> 30: removed after B32 (no effect in game; row height comes from code). S28 att 2: transfer value 160 (ranges), name 190, pos/role 180, club 170.
-- A5 F6 attempt 3: prediction names (#MatchPrediction .olr-mp-team) fixed 120 px on one line (att 2 width auto still measured 75).
+- A5 F6 Reviewer: prediction names (#MatchPrediction .olr-mp-team) fixed 140 px on one line ("Roda JC Kerkrade" is ~124 px).
 - A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 240 / reason 290 / level 70; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).

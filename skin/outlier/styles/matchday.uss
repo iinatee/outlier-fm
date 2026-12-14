@@ -64,13 +64,13 @@
 }
 
 /* prediction rows: a club name that still doesn't fit takes a second line inste... */
-/* F6 att 3: att 2's width auto still measured 75 (FM .em); fixed 120 = "Roda JC Kerkrade" whole, row ~287 of ~355 px */
+/* F6 Reviewer: "Roda JC Kerkrade" ink 124 px (B35/01) so 120 cut it; 140 fits, row ~314 of ~350 px */
 #MatchPrediction .olr-mp-team.olr-mp-team.olr-mp-team {
-  flex-basis: 120px;
+  flex-basis: 140px;
   flex-shrink: 0;
-  width: 120px;
-  min-width: 120px;
-  max-width: 120px;
+  width: 140px;
+  min-width: 140px;
+  max-width: 140px;
   white-space: nowrap;
 }
 
