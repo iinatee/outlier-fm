@@ -761,3 +761,6 @@
 .olr-bio-staff.olr-bio-staff { font-size: 14px; white-space: normal; width: 100%; -unity-text-align: middle-center; }
 /* A1214-S24: relationship opinion line was 0.6 px over its tile */
 .olr-rel-icon.olr-rel-icon { margin-right: 1px; }
+/* A1214-S26: Objective/Status lines readable on any competition colour (dark band, bright labels) */
+.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: rgba(11, 16, 22, 0.55); border-radius: 3px; padding: 2px 6px; }
+.olr-cmp-line .global-text-secondary.global-text-secondary.global-text-secondary { color: var(--olr-text); }
