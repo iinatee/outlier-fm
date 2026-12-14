@@ -130,6 +130,7 @@ internal static class Census
         else if (Finance.Wants(e)) Finance.Notice(e);
         else if (Staff.Wants(e)) Staff.Notice(e);
         else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
+        else if (Kits.Wants(e)) Kits.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         MenuDiag(e);
         string type;
