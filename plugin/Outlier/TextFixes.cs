@@ -42,7 +42,43 @@ internal static class TextFixes
             if (f != raw) { te.text = f; Note($"league position spaced: '{Dump.Plain(f)}'"); }
             return;
         }
+        if (raw.StartsWith("Select a player to view their individual training", StringComparison.OrdinalIgnoreCase)) { FirstRow(te); return; }
         if (raw.Length < 20 && raw.StartsWith("0 ") && raw.EndsWith(" old", StringComparison.OrdinalIgnoreCase)) Age(te, raw);
+    }
+
+    // A1214-S33/E5 (Gate A5, coordinator 15:22): Training > Individual Training shows an empty "Select a player ..."
+    // pane until a row is clicked. While that pane is showing (so nothing is selected), the first row of the
+    // screen's player table is selected, once per pane instance: a choice the user makes, including clearing
+    // the selection later, is never overridden. Logged as "textfix: individual training: ...".
+    private static readonly HashSet<IntPtr> Selected = new();
+    private static void FirstRow(TextElement pane)
+    {
+        if (pane.layout.width < 100 || !Selected.Add(pane.Pointer)) return;
+        if (Selected.Count > 50) { Selected.Clear(); Selected.Add(pane.Pointer); }
+        SI.Bindable.StreamedListView table = null;
+        var a = pane.hierarchy.parent;
+        for (int up = 0; up < 16 && a != null && table == null; up++, a = a.hierarchy.parent) table = Find(a, 0);
+        if (table == null) { Note("individual training: empty pane, but no player table found near it"); return; }
+        try
+        {
+            var le = table.ListElement;
+            int rows = 0;
+            try { rows = Fm.N(table.SourceData?.TryCast<Il2CppSystem.Collections.IList>()); } catch { }
+            if (le == null) { Note("individual training: table has no list element"); return; }
+            le.SetSelection(0);
+            Note($"individual training: nothing selected, first row selected ({rows} rows)");
+        }
+        catch (Exception e) { Note("individual training: select failed: " + e.Message); }
+    }
+
+    private static SI.Bindable.StreamedListView Find(VisualElement e, int d)
+    {
+        if (e == null || d > 18) return null;
+        if (e.resolvedStyle.display == DisplayStyle.None) return null;
+        var t = e.TryCast<SI.Bindable.StreamedListView>();
+        if (t != null) return t;
+        for (int i = 0; i < e.hierarchy.childCount; i++) { var r = Find(e.hierarchy[i], d + 1); if (r != null) return r; }
+        return null;
     }
 
     private static void Age(TextElement te, string raw)
