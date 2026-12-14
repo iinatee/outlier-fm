@@ -1345,20 +1345,21 @@ def club_history_layout(ctx):
     return 'manager history 4 tall, block 10'
 
 
-# Competitions > Stages (league). Element id -> (x, y, w, h); every tile size is one FM ships for it (its own template).
-STAGES_PLAN = {'Stages': (0, 0, 8, 10), 'Fixtures': (8, 0, 4, 6), 'Results': (12, 0, 4, 6), 'TeamStats': (16, 0, 4, 6),
-               'PlayerStats': (8, 6, 4, 4), 'SeasonPreview': (12, 6, 4, 2), 'CompetitionSiteAboutRules': (12, 8, 4, 2),
-               'News': (16, 6, 4, 4)}
+# Competitions > Stages (league). Element id -> (x, y, w, h, template size). Reviewer A5-S31-page (14 Dec): square cells,
+# pitch 82.75 USS px (dump A5-s31-stages: 10 rows = 803.9 + 23.6), so 26 columns fit the grid's 2,222 px (27 = 2,234 is
+# over-wide and FM centres and cuts it); B44's 20 left ~570 px blank. Table 10 (804 px: controls need ~700). Fixtures/results 8 wide on the 6x6 template (wide rows with
+# league positions, the whole date's list, 8 rows of 35 in 5 rows); stats 4x6 (native); preview 4x4 (FM max 4x100).
+STAGES_PLAN = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 8, 5, (6, 6)), 'Results': (10, 5, 8, 5, (6, 6)),
+               'PlayerStats': (18, 0, 4, 6, (4, 6)), 'TeamStats': (22, 0, 4, 6, (4, 6)),
+               'SeasonPreview': (18, 6, 4, 4, (4, 2)), 'News': (22, 6, 4, 4, (4, 4))}
 
 
-@patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, tiles beside it')
+@patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 26 columns')
 def stages_layout(ctx):
     """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 18:02 "Look at the empty
-    space", 18:18 "a long way off": the table was 16 (B42: 14) of 20 columns, but its columns need ~700 px (position,
-    badge, team, 8 x 32 px stats, form; dump A5-s31-stages), so Team stretched to ~1,400 px of gap. The league table
-    view can't fix it: FM keeps the table view a player has opened (B42's home/away columns never showed). Now the
-    table is 8 wide (~890 px) and the other 12 hold FM's own stage tiles at their native sizes: fixtures, results and
-    team stats 4x6; player stats 4x4; season preview 4x2 (its only size: no scrollbar) over the rules 4x2; news 4x4."""
+    space", 18:18 "a long way off". FM's 16-wide table grew to 1,870 px for ~700 px of columns. B44 (table 8 of 20, 4-wide
+    tiles) squeezed the controls, cut fixture names and left ~6 of the grid's 26 columns empty. Now 26 columns: table 10,
+    fixtures over results 8 (one date each, names whole), player and team stats 4x6, season preview and news 4x4."""
     o = ctx.objs.get('CompetitionStagesCardStagesGridComposition-Large')
     if not o: print('SKIP: no CompetitionStagesCardStagesGridComposition-Large'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']
@@ -1371,14 +1372,14 @@ def stages_layout(ctx):
         descs[d['<ID>k__BackingField']] = (ptr, d)
     if set(STAGES_PLAN) - set(descs): print('SKIP: Stages tile set lacks', set(STAGES_PLAN) - set(descs)); return None
     by = {g['m_elementID']: g for g in gcs}; out = []
-    for eid, (x, y, w, h) in STAGES_PLAN.items():
+    for eid, (x, y, w, h, cfg) in STAGES_PLAN.items():
         ptr, d = descs[eid]
         g = copy.deepcopy(by.get(eid) or by['Fixtures'])
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
         g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
-        if eid != 'Stages':
-            c = next((c for c in d['<Configurations>k__BackingField'] if (c['Size']['x'], c['Size']['y']) == (w, h)), None)
-            if c is None: print(f'SKIP: {eid} has no {w}x{h} template'); return None
+        if cfg:
+            c = next((c for c in d['<Configurations>k__BackingField'] if (c['Size']['x'], c['Size']['y']) == cfg), None)
+            if c is None: print(f'SKIP: {eid} has no {cfg[0]}x{cfg[1]} template'); return None
             g.update({'m_elementID': eid, 'm_configDescriptions': [ptr], 'm_configDescriptionKeys': [],
                       'm_gridElementConfigs': [copy.deepcopy(c)]})
         out.append(g)
@@ -1387,7 +1388,7 @@ def stages_layout(ctx):
     tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
                                  for e in STAGES_PLAN] if tt['m_placementBindings'] else []
     o.save_typetree(tt)
-    return 'table 8 + fixtures/results/team stats 4x6, player stats 4x4, preview + rules 4x2, news 4x4'
+    return 'table 10, fixtures + results 8x5 (6x6), player + team stats 4x6, preview + news 4x4 = 26 columns'
 
 
 def _fixed_rows(t, want, size, old=None):
