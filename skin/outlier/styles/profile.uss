@@ -245,15 +245,6 @@
   border-left-color: var(--olr-border);
 }
 
-.olr-pf-title {
-  flex-shrink: 0;
-  margin: 2px 0 6px 0;
-  padding: 0;
-  font-size: 12px;
-  -unity-font-style: bold;
-  color: var(--olr-accent);
-  white-space: nowrap;
-}
 
 .olr-pf-te.olr-pf-te {
   flex-shrink: 0;
