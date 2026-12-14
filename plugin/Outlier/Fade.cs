@@ -124,7 +124,6 @@ internal static class Fade
         try { proc = ProcTime.Contains(element); } catch { }
         try { if (!proc && In(element, 0.16f)) _panels++; } catch { }
         try { Finance.Look(element); } catch { }
-        try { NavGeo.Opened(element); } catch { }
         try { Slots.Watch(element); } catch { }
     }
 

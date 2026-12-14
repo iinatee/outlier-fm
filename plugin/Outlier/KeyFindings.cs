@@ -505,6 +505,9 @@ internal static class KeyFindings
         ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
     };
 
+    // Nice name without the "/ game", "/ 90" unit (the tip names the measure in full): pizza labels in small tiles.
+    internal static string ShortNice(Stat s) => Nice(s).Replace(" / game", "").Replace(" / 90", "");
+
     internal static string Nice(Stat s)
     {
         string n = Names.TryGetValue(s.Short ?? "", out var a) ? a : Names.TryGetValue(s.Name ?? "", out var b) ? b : (string.IsNullOrEmpty(s.Short) ? s.Name : s.Short);
@@ -1249,7 +1252,7 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null)
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null)
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -1278,7 +1281,38 @@ internal static class KeyFindings
             p.Arc(c, r0 + 1, Angle.Degrees(0), Angle.Degrees(360));
             p.Fill();
         }, keep);
-        Tip.Add(canvas, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i]); });
+        Tip.Add(canvas, tipScope, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i]); });
+
+        // 0.7.59 (Projection: Data Hub pizzas drawn by Outlier): with bounds, labels are placed by PizzaLabels (kept
+        // apart, off the pizza, inside the canvas) and each value takes its slice's band colour.
+        if (bounds != null)
+        {
+            var mids = new float[n]; var sizes = new Vector2[n]; var names = new string[n];
+            for (int i = 0; i < n; i++)
+            {
+                mids[i] = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad;
+                names[i] = ShortNice(stats[i]);
+                float w = Mathf.Max(PizzaLabels.TextW(names[i], nSize), vSize > 0 ? PizzaLabels.TextW(Num(stats[i].Subj), vSize) : 0);
+                float hh = vSize > 0 ? vSize * 1.25f + nSize * 1.3f : nSize * 1.35f;
+                sizes[i] = new Vector2(w, hh);
+            }
+            var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, bounds.Value);
+            for (int i = 0; i < n; i++)
+            {
+                float cs = Mathf.Cos(mids[i]);
+                var ta = cs > 0.3f ? TextAnchor.UpperLeft : cs < -0.3f ? TextAnchor.UpperRight : TextAnchor.UpperCenter;
+                var block = new VisualElement();
+                block.pickingMode = PickingMode.Ignore;
+                block.style.position = Position.Absolute;
+                block.style.left = rects[i].x; block.style.top = rects[i].y;
+                block.style.width = rects[i].width; block.style.height = rects[i].height;
+                block.style.alignItems = cs > 0.3f ? Align.FlexStart : cs < -0.3f ? Align.FlexEnd : Align.Center;
+                canvas.Add(block);
+                if (vSize > 0) { var v = Lbl(block, Num(stats[i].Subj), vSize, Charts.Band(stats[i].T), true); v.style.unityTextAlign = ta; v.style.whiteSpace = WhiteSpace.NoWrap; }
+                var nl = Lbl(block, names[i], nSize, Soft); nl.style.unityTextAlign = ta; nl.style.whiteSpace = WhiteSpace.NoWrap;
+            }
+            return;
+        }
 
         for (int i = 0; i < n; i++)
         {

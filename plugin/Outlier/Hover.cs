@@ -733,18 +733,25 @@ internal static class Hover
         canvas.generateVisualContent = d;
         canvas.MarkDirtyRepaint();
 
+        // 0.7.59 (Nathan 19:56: "Pass %" ran into "Passes"): labels placed by PizzaLabels, which keeps them apart,
+        // off the pizza and inside the canvas.
+        var mids = new float[n]; var sizes = new Vector2[n];
         for (int i = 0; i < n; i++)
         {
-            float mid = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad, cs = Mathf.Cos(mid), sn = Mathf.Sin(mid);
-            float ax = c.x + (R + 8) * cs, ay = c.y + (R + 8) * sn;
+            mids[i] = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad;
+            sizes[i] = new Vector2(PizzaLabels.TextW(slices[i].Label, labelSize), labelSize * 1.3f);
+        }
+        float cw = canvas.style.width.value.value, chh = canvas.style.height.value.value;
+        var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, new Rect(0, 0, cw > 0 ? cw : c.x * 2, chh > 0 ? chh : c.y * 2));
+        for (int i = 0; i < n; i++)
+        {
+            float cs = Mathf.Cos(mids[i]);
             var l = Lbl(canvas, slices[i].Label, labelSize, Soft);
             l.style.position = Position.Absolute;
-            l.style.width = 76;
-            float h = 13;
-            if (cs > 0.1f) { l.style.left = ax; l.style.unityTextAlign = TextAnchor.MiddleLeft; }
-            else if (cs < -0.1f) { l.style.left = ax - 76; l.style.unityTextAlign = TextAnchor.MiddleRight; }
-            else { l.style.left = ax - 38; l.style.unityTextAlign = TextAnchor.MiddleCenter; }
-            l.style.top = sn < -0.7f ? ay - h : sn > 0.7f ? ay : ay - h / 2;
+            l.style.left = rects[i].x; l.style.top = rects[i].y;
+            l.style.width = rects[i].width; l.style.height = rects[i].height;
+            l.style.whiteSpace = WhiteSpace.NoWrap;
+            l.style.unityTextAlign = cs > 0.3f ? TextAnchor.MiddleLeft : cs < -0.3f ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
         }
     }
 

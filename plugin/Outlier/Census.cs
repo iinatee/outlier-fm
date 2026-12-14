@@ -21,6 +21,9 @@ internal static class Census
     private static float _next;
     private static int _lines;
     private const int PerFrame = 60, MaxLines = 25;
+    private static uint _hv;
+    private static float _hvAt;
+    private static int _slowNotes;
 
     public static void Seen(VisualElement e)
     {
@@ -49,17 +52,26 @@ internal static class Census
             {
                 if (now < _next) return;
                 _next = now + 2f;
+                // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s for text-only changes)
+                uint hv = 0;
+                foreach (var r in Roots) hv = unchecked(hv * 31 + Ui.HierVer(r));
+                if (!Ui.Changed(hv, ref _hv, now, ref _hvAt, 8f)) return;
                 _walk = new Stack<(VisualElement, int)>();
                 foreach (var r in Roots) _walk.Push((r, 0));
                 Found.Clear();
             }
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / 1250;   // 0.8 ms a frame
             for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
             {
+                if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
                 var (e, d) = _walk.Pop();
                 if (e == null || d > 60) continue;
                 if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
                 if (e.name != null && e.name.StartsWith("olr-")) continue;
+                long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Note(e);
+                double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (nms > 2 && _slowNotes++ < 12) Out.Line($"census: slow check {nms:0.0} ms on #{e.name} [{Fm.Cls(e)}]");
                 for (int i = e.hierarchy.childCount - 1; i >= 0; i--) _walk.Push((e.hierarchy[i], d + 1));
             }
             if (_walk.Count > 0) return;
@@ -136,9 +148,9 @@ internal static class Census
         else TextFixes.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
-        string type;
-        try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
-        if (type == "StreamedTable") TableHeads.Notice(e);
+        // 0.7.59: a type check, not a reflection name lookup per element
+        bool streamed = e.TryCast<StreamedTable>() != null;
+        if (streamed) TableHeads.Notice(e);
         if (Found.Count >= 40 || _lines >= MaxLines) return;
         var g = e.TryCast<ScalableBindableGridLayoutElement>();
         if (g != null)
@@ -149,8 +161,8 @@ internal static class Census
             return;
         }
         string nm = e.name ?? "";
-        bool table = type.Contains("Table") || type.Contains("ListView") || type.Contains("Grid")
-                     || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
+        string type = streamed ? "StreamedTable" : "?";
+        bool table = streamed || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
         if (!table) return;
         var r = e.layout;
         if (float.IsNaN(r.width) || r.width < 400 || r.height < 150) return;

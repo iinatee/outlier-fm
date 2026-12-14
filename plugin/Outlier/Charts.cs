@@ -186,7 +186,7 @@ internal static class Charts
     // #Value text itself (an inline colour on the text beats the colour it inherits).
     private static readonly Dictionary<IntPtr, FMSpiderChart> Live = new();
     private static float _tintAt;
-    private static int _tintNotes, _lateNotes;
+    private static int _tintNotes, _lateNotes, _fitCursor;
     private static readonly Dictionary<IntPtr, VisualElement> ValueEls = new(); // label -> its #Value text (found once)
 
     // FM created or refilled the labels (first show, player switch, picker): build our slice colours from the data
@@ -196,6 +196,7 @@ internal static class Charts
         long t0 = Perf.Now();
         try
         {
+            Projection.Spider(__instance);
             if (Build(__instance) == null) return;
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
@@ -223,17 +224,24 @@ internal static class Charts
         bool fit = now >= _tintAt;
         if (fit) _tintAt = now + 0.5f;
         List<IntPtr> dead = null;
+        // 0.7.59 (B54 charttint 8.1 ms): label fitting is spread, at most 3 charts per 0.5 s pass (round robin), plus
+        // charts FM has just refilled; charts Outlier draws whole (Projection) are skipped.
+        int idx = 0, fits = 0, count = Live.Count;
+        if (fit) _fitCursor = count == 0 ? 0 : (_fitCursor + 3) % count;
         foreach (var kv in Live)
         {
+            int my = idx++;
             try
             {
                 if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (Projection.Owns(kv.Value)) continue;
                 bool hot = HotUntil.TryGetValue(kv.Key, out var hu) && now < hu;
                 if (!hot && !fit) continue;
                 if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
                 int n = Colour(kv.Value);
                 if (n > 0 && hot && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
-                if (fit) TintLabels(kv.Value);
+                bool turn = count <= 3 || ((my - _fitCursor + count) % count) < 3;
+                if (fit && (turn || hot) && fits < 6) { fits++; TintLabels(kv.Value); }
             }
             catch { (dead ??= new()).Add(kv.Key); }
         }

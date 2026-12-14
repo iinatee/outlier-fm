@@ -14,7 +14,8 @@ namespace Outlier;
 // recycled rows follow scrolling. Logged as "compcolour:".
 internal static class CompColour
 {
-    private sealed class T { public StreamedTable Table; public IntPtr Src; public int Count; }
+    private sealed class T { public StreamedTable Table; public IntPtr Src; public int Count; public uint Ver; }
+    private static bool _force;
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<string, Color> Colours = new();
     private static readonly HashSet<string> Asked = new();
@@ -53,6 +54,7 @@ internal static class CompColour
         Colours[key] = c;
         Last.Clear();   // painted cells re-read on the next pass
         _next = 0;
+        _force = true;
         return true;
     }
 
@@ -77,10 +79,13 @@ internal static class CompColour
                 if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
                 if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
                 Read(t);
-                Paint(t.Table);
+                // 0.7.59 (B54 compcolour 8.9 ms): repaint only when something on the panel changed (scroll, rows, text)
+                uint v = Ui.Ver(t.Table);
+                if (_force || v == 0 || v != t.Ver) { Paint(t.Table); t.Ver = Ui.Ver(t.Table); }
             }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Note("dropped a table: " + e.Message); }
         }
+        _force = false;
         if (dead != null) foreach (var d in dead) Tables.Remove(d);
     }
 

@@ -19,7 +19,7 @@ internal static class Projection
 {
     private const string Name = "olr-proj";
     private const string SwitchName = "DataHubTabsContent";
-    private sealed class P { public FMScatterChart Chart; public VisualElement Plot; public float CheckAt; public bool Dirty = true; public float Since; }
+    private sealed class P { public VisualElement Chart; public FMScatterChart Scatter; public FMSpiderChart Spider; public VisualElement Plot; public float CheckAt; public bool Dirty = true; public float Since; public string Sig; public List<object> Keep = new(); }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly HashSet<IntPtr> Rejected = new();
     private static int _notes, _built;
@@ -43,10 +43,28 @@ internal static class Projection
             if (Rejected.Contains(key)) return;
             if (Charts.TryGetValue(key, out var p)) { p.Dirty = true; return; }
             if (Charts.Count > 200) Charts.Clear();
-            Charts[key] = new P { Chart = __instance, Since = Time.realtimeSinceStartup };
+            Charts[key] = new P { Chart = __instance, Scatter = __instance, Since = Time.realtimeSinceStartup };
         }
         catch { }
     }
+
+    // 0.7.59 (Nathan 19:56 "Make the pizza's outlier's own too"): FM's spider charts in the same tiles, from
+    // Charts' labels hook (FM created or refilled the labels = new data).
+    public static void Spider(FMSpiderChart ch)
+    {
+        try
+        {
+            var key = ch.Pointer;
+            if (Rejected.Contains(key)) return;
+            if (Charts.TryGetValue(key, out var p)) { p.Dirty = true; return; }
+            if (Charts.Count > 200) Charts.Clear();
+            Charts[key] = new P { Chart = ch, Spider = ch, Since = Time.realtimeSinceStartup };
+        }
+        catch { }
+    }
+
+    // A chart Outlier draws whole: Charts leaves its FM labels alone.
+    public static bool Owns(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && p.Plot != null && p.Plot.panel != null;
 
     // Under the Data Hub's tab switch, and not in Key Findings, Outlier's own views, or one of FM's cards.
     private static bool Eligible(VisualElement chart, out VisualElement tile)
@@ -84,13 +102,15 @@ internal static class Projection
                 if (!p.Dirty && now >= p.CheckAt)
                 {
                     p.CheckAt = now + 1f;
-                    if (p.Plot == null || p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
+                    if (p.Plot == null && p.Sig == $"small:{ch.layout.width:0}x{ch.layout.height:0}") { }   // too small, unchanged: FM's stays
+                    else if (p.Plot == null || p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
+                    else if (p.Spider != null && (Mathf.Abs(p.Plot.style.width.value.value - ch.layout.width) > 1f || Mathf.Abs(p.Plot.style.height.value.value - ch.layout.height) > 1f)) p.Dirty = true;   // resized
                     else if (ch.style.visibility.keyword != StyleKeyword.Undefined || ch.style.visibility.value != Visibility.Hidden) ch.style.visibility = Visibility.Hidden;
                 }
                 if (!p.Dirty || work >= 2) continue;
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
-                if (!Eligible(ch, out var tile))
+                if (!Eligible(ch, out var tile) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
                     (dead ??= new()).Add(kv.Key);
                     Rejected.Add(kv.Key);
@@ -98,11 +118,52 @@ internal static class Projection
                     continue;
                 }
                 work++;
-                Build(p, tile);
+                if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
             }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); if (_notes++ < 20) Out.Line("projection: " + e.Message); }
         }
         if (dead != null) foreach (var k in dead) Charts.Remove(k);
+    }
+
+    private static void BuildPizza(P p, VisualElement tile)
+    {
+        p.Dirty = false;
+        p.CheckAt = Time.realtimeSinceStartup + 1f;
+        var ch = p.Spider;
+        var stats = KeyFindings.Stats(ch);
+        var lr = ch.layout;
+        float w = lr.width, h = lr.height;
+        const float vSize = 13f, nSize = 11f;
+        float labelW = 0;
+        if (stats != null) foreach (var s in stats) labelW = Mathf.Max(labelW, PizzaLabels.TextW(KeyFindings.ShortNice(s), nSize));
+        float R = Mathf.Min(h / 2f - (vSize * 1.25f + nSize * 1.3f) - 8f, w / 2f - labelW - 14f);
+        if (stats == null || stats.Count < 3 || R < 32f)
+        {
+            // no data, or too small for an Outlier pizza with labels: FM's chart (with Outlier's wedges) stays
+            if (p.Plot != null) { p.Plot.RemoveFromHierarchy(); p.Plot = null; ch.style.visibility = StyleKeyword.Null; }
+            if (stats != null && R < 32f) p.Sig = $"small:{w:0}x{h:0}";
+            if (stats != null && R < 32f && _notes++ < 20) Out.Line($"projection: pizza {w:0}x{h:0} too small for Outlier labels (R {R:0}); FM's labels kept");
+            return;
+        }
+        var sig = $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}"));
+        if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) return;
+        p.Sig = sig;
+        p.Plot?.RemoveFromHierarchy();
+        for (int i = ch.hierarchy.childCount - 1; i >= 0; i--)
+            if (ch.hierarchy[i].name == Name) ch.hierarchy[i].RemoveFromHierarchy();
+        var canvas = new VisualElement { name = Name };
+        canvas.style.position = Position.Absolute;
+        canvas.style.left = 0; canvas.style.top = 0; canvas.style.width = w; canvas.style.height = h;
+        canvas.style.visibility = Visibility.Visible;
+        canvas.pickingMode = PickingMode.Ignore;
+        ch.hierarchy.Add(canvas);
+        // the subject of the tip's first row: a player's tile names the player, a team tile ours
+        p.Keep = new List<object>();   // the old canvas (and its draw delegate) goes with the old list
+        KeyFindings.PizzaWithLabels(canvas, stats, new Vector2(w / 2f, h / 2f), R, labelW, vSize, nSize, 0f, p.Keep, new Rect(0, 0, w, h), tile ?? ch.hierarchy.parent?.hierarchy.parent);
+        ch.style.visibility = Visibility.Hidden;
+        p.Plot = canvas;
+        _built++;
+        if (_notes++ < 20) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0} ({_built} so far)");
     }
 
     // The tile's axis titles name the tip's two rows: the skin's axis classes if present, else the nearest text
@@ -145,7 +206,7 @@ internal static class Projection
     {
         p.Dirty = false;
         p.CheckAt = Time.realtimeSinceStartup + 1f;
-        var ch = p.Chart;
+        var ch = p.Scatter;
         var sc = new KeyFindings.Scatter();
         AxisNames(ch, tile, sc);
         if (!KeyFindings.ReadInto(ch, sc, out int own))

@@ -27,7 +27,6 @@ internal static class Probe
         Run("hover", () => Hover.Tick(t));
         Run("pop", () => ScatterPop.Tick(t));
         Run("playericon", () => PlayerIcon.Tick(t));
-        Run("navgeo", () => NavGeo.Tick(t));
         Run("sections", () => Sections.Tick(t));
         Run("slots", () => Slots.Tick(t));
         Run("formations", () => Formations.Tick(t));
@@ -42,6 +41,7 @@ internal static class Probe
         Run("tip", () => Tip.Tick(t));
         Run("expand", () => Expand.Tick(t));
         Run("projection", () => Projection.Tick(t));
+        Run("mload", () => MatchLoadFade.Tick(t));
         Run("finance", () => Finance.Tick(t));
         Run("fade", Fade.Tick);
         Run("staff", () => Staff.Tick(t));

@@ -21,6 +21,9 @@ namespace Outlier;
 // If FM's groups can't be read, or most tiles don't match a group, no bar is shown (logged).
 internal static class Sections
 {
+    private static uint _hv;
+    private static float _hvAt;
+
     private sealed class State
     {
         public VisualElement Grid, Bar, Host;
@@ -51,6 +54,17 @@ internal static class Sections
         _next = now + 0.3f;
         var sw = Expand.DataHubSwitch;
         if (sw == null || sw.panel == null) { if (States.Count > 0) Drop(); return; }
+        // 0.7.59 (B54: sections up to 29.9 ms a frame): the grid search and the tile read run only when FM has
+        // changed the screen's elements (or every 3 s); in between only the picker's own light step runs.
+        if (!Ui.Changed(Ui.HierVer(sw), ref _hv, now, ref _hvAt, 3f))
+        {
+            foreach (var st0 in States.Values)
+            {
+                if (st0.Failed || st0.Grid.panel == null) continue;
+                try { if (st0.Read) Picker.Run(st0.Grid, st0.Tab, now); else Run(st0, now); } catch { }
+            }
+            return;
+        }
         for (int i = 0; i < sw.hierarchy.childCount; i++)
         {
             var g = sw.hierarchy[i];

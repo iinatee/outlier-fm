@@ -177,6 +177,10 @@ internal static class Expand
         return false;
     }
 
+    private static readonly Dictionary<IntPtr, int> ElseTries = new();
+    private static uint _readHv;
+    private static float _readHvAt;
+
     private static void TryCards(float now)
     {
         List<IntPtr> drop = null;
@@ -190,14 +194,23 @@ internal static class Expand
                 if (grid != null && IsAncestor(card, _switch)) continue;
                 if (!Displayed(card, null)) continue;
                 var chart = ChartIn(card);
-                if (chart == null) continue; // FM fills the card a frame or two later
+                if (chart == null) { if (now - at > 1.5f) (drop ??= new()).Add(kv.Key); continue; } // FM fills the card a frame or two later; a card with no chart by 1.5 s is not an analytics card (0.7.59: was polled for 15 s)
                 var tile = grid == null ? null : Match(grid, chart);
                 if (tile == null)
                 {
                     // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other
                     // analytics grids open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
-                    var (g2, t2, pin) = Elsewhere(card, chart);
-                    if (t2 != null) { UseContext(pin); grid = g2; tile = t2; }
+                    // 0.7.59 (B54 expand up to 44 ms): that search walks the whole screen, so it runs at most
+                    // 3 times per card (at 0, ~0.3 and ~1 s), not every 50 ms.
+                    ElseTries.TryGetValue(kv.Key, out var tries);
+                    float due = tries == 0 ? 0f : tries == 1 ? 0.3f : 1f;
+                    if (tries < 3 && now - at >= due)
+                    {
+                        ElseTries[kv.Key] = tries + 1;
+                        if (ElseTries.Count > 200) ElseTries.Clear();
+                        var (g2, t2, pin) = Elsewhere(card, chart);
+                        if (t2 != null) { UseContext(pin); grid = g2; tile = t2; }
+                    }
                 }
                 if (tile == null)
                 {
@@ -381,6 +394,8 @@ internal static class Expand
         Place();
         if (now < _readAt) return;
         _readAt = now + (_sig == null ? 0.3f : 2f);
+        // 0.7.59: once built, read FM's tiles again only when the screen's elements changed (or every 10 s)
+        if (_sig != null && !Ui.Changed(Ui.HierVer(_grid), ref _readHv, now, ref _readHvAt, 10f)) return;
         var m = Read(_tile);
         if (m == null) return;
         if (m.Sig == _sig) return;
@@ -765,14 +780,18 @@ internal static class Expand
     // (its .HasSIClickable class) on the name and on its small button wrapper, once per header.
     private static IntPtr _tabsMarked;
 
+    private static VisualElement _header;
     private static VisualElement Header()
     {
+        // 0.7.59: found once while it stays attached (the search climbs to large ancestors)
+        if (_header != null && _header.panel != null) return _header;
+        _header = null;
         int up = 0;
         for (var a = _switch?.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
         {
             VisualElement h = null;
             try { h = a.Q("ReportHeader", (string)null); } catch { }
-            if (h != null) return h;
+            if (h != null) return _header = h;
         }
         return null;
     }
