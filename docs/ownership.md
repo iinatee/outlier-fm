@@ -10,12 +10,13 @@ side's fix undid or hid the other's, and the box failed six times before one own
 
 | Role | In one line | Branch (filled in at launch) |
 |---|---|---|
-| **Gate** | Integrates, builds, checks, deploys, verifies, keeps the ledger. Writes no UI. | `claude/project-thread-…` (integration branch) |
+| **Gate** | Integrates, builds, checks, deploys, tests in game, judges, audits, merges to `main`. Writes no UI. | `claude/project-thread-…` (integration branch) |
 | **Look** | The frame around every screen: colours, chrome, navigation, backdrop, dropdowns, the player hover card, menus, loading and processing screens. | `claude/project-thread-…` |
 | **Screens** | The content of each game screen: layouts, tables, tiles, the player profile, match day. | `claude/project-thread-…` |
 | **Data** | The BepInEx plugin and every Outlier data view, chart and data colour it draws. | `claude/project-thread-…` |
 
-The coordinator (the project chat) is not a branch owner. It owns intake, the batch list and every message to Nathan.
+The coordinator (the project chat) is not a branch owner: it owns intake of Nathan's messages, starting Reviewers and
+batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing: it diagnoses an ask that failed twice.
 
 ## Files
 
