@@ -135,6 +135,9 @@ screens didn't.
   238 -> 216 (same 616); finance breakdown item 134 -> 174 (pie slot 340 -> 324, box sides 4, total 82; "Agent and
   Intermediary Fees" still needs ~205, no room); Squad tactics tile buttons (TacticsTile_4x4/8x4 `.olr-tac-btns`)
   sides 7.9 -> 4 and Pens gaps 7.9 -> 3, 33 px back on a row 25 px short.
+- A1214-S06: profile Career Stats year column 80 px (PlayerHistorySummary outfield/goalkeeper views; FM default cut "30-33").
+- A1214-S07 (names): Tactics selection views' name min 140 -> 170 (width 180); positions 110, risk 92, match load 64, PI 32
+  give the width back (all widths 1,655, mins 1,624, table ~1,690).
 
 ## Plugin (`plugin/`, Data)
 
@@ -155,5 +158,7 @@ screens didn't.
 | 0.7.35 | Compare against every league (A1214-D02, after the parked 3rd attempt): the read waits up to 90 s for FM's league lists instead of 6 s, logs its start, every answer and any late one (0.7.28-0.7.34 gave up after 6 s and dropped later answers silently). Pizza label self-check: only horizontal spill is logged |
 | 0.7.36 | Data Hub picker (A1214-D07): opening the Data Hub straight onto Player Analytics now builds the picker; the page's analytics grid is found by its PlayerAnalytics/TeamAnalysis name instead of taking the first grid on the page, and a page without one is looked at again every 4 s. Compare against every league (A1214-D02, low priority after 4 fails): reads the player pool the way the Player Database / scouting search does (manager's HumanPersonSearch.PersonList), groups players by their club's league and weights by club reputation; falls back to the home league if the pool has under 2000 players |
 | 0.7.37 | Data Hub picker (A1214-D07, attempt 2): the Data Hub was only recognised once a spider chart drew, so opening it straight onto Player Analytics (scatters only) started nothing: no section bar, no picker, no tile expansion. Scatter charts now find the Data Hub too |
+| 0.7.38 | Match report kit clash (A1214-D08): the rule read the kit setter's own background, which stays clear (FM colours the bar child), so it quietly stopped every time; it now reads and recolours the coloured element and logs once per tile why it did not run. Profile Performance Data (A1214-D09): a template with 6 or fewer measures (GK) is one table across the width with taller rows and a percentile bar per row, instead of two half-empty columns. Skin datahub-look.uss: verdict chips grow to two lines instead of cutting ("Performing much bett...") |
 | Second bar's context tint 22% -> 10%: under Roda's yellow it read as an olive band across the whole bar; the cue stays, as an accent | `styles/chrome.uss` | A1214-L08 |
 | Club-colour headers toned, not removed (Nathan 13 Dec 21:09: keep club accents, just not overwhelming): the hover card banner, player portal header and contract talks' club header keep FM's club gradient under a 60% slate veil (new GLOBAL patch `menus.club_headers_toned`, `.olr-hdr-tone` in chrome.uss) | `menus.py`, `styles/chrome.uss` | A1214-L09 |
+| Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |

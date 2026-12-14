@@ -602,6 +602,11 @@ internal static class Hover
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText));
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
+        // A1214-D09 (Gate A2: GK profile, 4 measures in two half-empty columns): a short template gets ONE table
+        // across the width, taller rows and a percentile bar in each row, so the strip is used edge to edge.
+        bool few = rows.Count > 0 && rows.Count <= 6;
+        float rowH = 21;
+        if (few) { per = rows.Count; rowH = Mathf.Clamp((h - 24) / rows.Count, 21f, 34f); }
         for (int col = 0; col * per < rows.Count && col < 2; col++)
         {
             var table = new VisualElement();
@@ -624,13 +629,32 @@ internal static class Hover
             foreach (var r in rows.Skip(col * per).Take(per))
             {
                 var tr = Row(table);
-                tr.style.height = 21;
+                tr.style.height = rowH;
                 tr.style.alignItems = Align.Center;
                 tr.style.paddingLeft = 10; tr.style.paddingRight = 8;
                 tr.style.borderTopWidth = 1; tr.style.borderTopColor = Hex(0x222C38);
                 var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
                 n.style.flexGrow = 1;
                 if (r.W >= 3) n.style.color = Text;
+                if (few)
+                {
+                    // name, then the percentile bar filling the middle of the row
+                    n.style.flexGrow = 0; n.style.width = 150; n.style.flexShrink = 0;
+                    var track = new VisualElement();
+                    track.style.flexGrow = 1; track.style.height = 6; track.style.marginLeft = 10; track.style.marginRight = 14;
+                    track.style.backgroundColor = Hex(0x222C38);
+                    track.style.borderTopLeftRadius = 3; track.style.borderTopRightRadius = 3; track.style.borderBottomLeftRadius = 3; track.style.borderBottomRightRadius = 3;
+                    if (r.P != null)
+                    {
+                        var fill = new VisualElement();
+                        fill.style.height = 6;
+                        fill.style.width = Length.Percent(Mathf.Max(r.P.Value, 2));
+                        fill.style.backgroundColor = Band(r.P.Value);
+                        fill.style.borderTopLeftRadius = 3; fill.style.borderTopRightRadius = 3; fill.style.borderBottomLeftRadius = 3; fill.style.borderBottomRightRadius = 3;
+                        track.Add(fill);
+                    }
+                    tr.Add(track);
+                }
                 var v = Lbl(tr, Num(r.V), 12, r.P == null ? Text : Band(r.P.Value), true);
                 v.style.width = 50; v.style.unityTextAlign = TextAnchor.MiddleRight; v.style.marginRight = 8;
                 var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
