@@ -83,8 +83,12 @@
   padding-right: 8px;
 }
 
-.olr-mp-plain #MatchPrediction .content-ellipsis {
-  flex-shrink: 0;
+/* Nathan 18:18 "cluttered": the three prediction rows were centred one by one (Draw has no position), so bars and
+   percentages sat at three x positions. Rows share one width; the Draw label is 140 like the names (matchday.py). */
+.olr-mp-plain #MatchPrediction .olr-mp-row {
+  width: 316px;
+  margin-top: 2px;
+  margin-bottom: 2px;
 }
 
 /* Match Stats drop-down (in match, under the stats button); history: git log */
