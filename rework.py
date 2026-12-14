@@ -1271,24 +1271,8 @@ def medical_centre_layout(ctx):
     return 'injuries 18x10 + risk 8x4, returned 8x4, summaries 4x2'
 
 
-STAGES_TABLE_ROW = 30.0
-
-
-@patch(GAMEWORLD, 'Competition Stages: league table rows fill more of the panel')
-def stages_table_rows(ctx):
-    """StagesBlock_LeagueTableGenericTemplate #table (Competitions > Stages, also the news-story and live tables). A5 S31,
-    dump A5-s31-stages: the table is content-sized (rows x FixedElementSize 24 + header = 457 of a 713 px panel), so an
-    18-team league left ~250 px empty. Rows 30 (18 teams 564 px, 20 teams 624 px)."""
-    t = ctx.tree('StagesBlock_LeagueTableGenericTemplate')
-    if not t: print('SKIP: StagesBlock_LeagueTableGenericTemplate not found'); return None
-    tbl = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('StreamedTable')]
-    if len(tbl) != 1: print('SKIP: stages table not found', len(tbl)); return None
-    sd = t.sd(t.refs[tbl[0]])['data']
-    if sd.get('FixedElementSize') != 24.0: print('SKIP: stages table rows not 24', sd.get('FixedElementSize')); return None
-    sd['FixedElementSize'] = STAGES_TABLE_ROW
-    t.save()
-    return f'rows 24 -> {STAGES_TABLE_ROW:g}'
-
+# (A5 S31 Stages rows: FixedElementSize 24 -> 30 on StagesBlock_LeagueTableGenericTemplate built but did not change the
+#  live rows (B32: code sets the row height), so it was removed. Parked for v1.0.)
 
 RETURNED_ROW = 28.5
 
