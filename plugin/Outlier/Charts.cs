@@ -344,7 +344,9 @@ internal static class Charts
             }
             if (lb.xMin > lb.xMax) continue;
             float outL = cb.xMin - lb.xMin, outR = lb.xMax - cb.xMax, outT = cb.yMin - lb.yMin, outB = lb.yMax - cb.yMax;
-            if ((outL > 0.5f || outR > 0.5f || outT > 0.5f || outB > 0.5f) && FitWarned.Add("out:" + name.text))
+            // B5: top/bottom labels sit 6-10 px past the chart rect by FM's design and inside the tile (PASS on screen): only
+            // horizontal spill (what the tile clips) or a large vertical one is worth a line.
+            if ((outL > 0.5f || outR > 0.5f || outT > 14f || outB > 14f) && FitWarned.Add("out:" + name.text))
                 Out.Line($"charts: label '{name.text}' outside its chart by L{outL:0.0} R{outR:0.0} T{outT:0.0} B{outB:0.0} px");
         }
         if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 12)

@@ -83,13 +83,18 @@ internal static class World
                 _next = t + 5f;
                 if (League.Reads == 0) return;
                 _stage = Stage.Lists; _stageAt = t; Sw.Restart();
+                Note($"start (home league read done): asking {AbsLists.Length} absolute lists, own continent/nation (re-wrapped), game.HallOfFameContinents");
                 Probe.Safe("world lists", AskLists);
                 return;
             case Stage.Lists:
                 _next = t + 0.5f;
                 // Lists and names arrive over a few frames: settle 4 s after the last division, at most 25 s.
-                if (t - _stageAt < 6f || Cands.Count > 0 && t - _lastAddAt < 4f && t - _stageAt < 25f) return;
-                if (Cands.Count == 0) { _stage = Stage.Failed; Note("no continent, nation or division list answered; staying on the home league"); return; }
+                // Coordinator 01:55 / B5: 0.7.28-0.7.34 gave up 6 s after asking, and an answer after that was dropped
+                // without a word. FM may answer these lists late (it builds league rankings), so wait up to 90 s for
+                // the first one, and log every answer and anything late.
+                if (Cands.Count == 0 && t - _stageAt < 90f) return;
+                if (Cands.Count > 0 && t - _lastAddAt < 4f && t - _stageAt < 120f) return;
+                if (Cands.Count == 0) { _stage = Stage.Failed; Note($"no continent, nation or division list answered in 90 s ({_answers} answers, all empty or not lists); staying on the home league"); return; }
                 Probe.Safe("world unique", Unique);
                 if (Divs.Count < 2) { _stage = Stage.Failed; Note($"only {Divs.Count} named league(s) found; staying on the home league"); return; }
                 Probe.Safe("world teams", AskTeams);
@@ -124,8 +129,10 @@ internal static class World
             Fm.Once(p, v => AddDivs(v, p.Substring(Club.Length + 1)));
         }
         // A: the same lists read from re-wrapped callback values.
-        Fm.Once(Club + ".Division.Nation.Continent", v => { var c = Fm.Rewrap(v); if (c != null) FromContinent(c, "own continent (wrapped)"); });
-        Fm.Once(Club + ".Division.Nation", v => { var n = Fm.Rewrap(v); if (n != null) FromNation(n, "own nation (wrapped)"); });
+        Fm.Once(Club + ".Division.Nation.Continent", v => { Note($"own continent answered: {Fm.Cls(v?.Get())}"); var c = Fm.Rewrap(v); if (c != null) FromContinent(c, "own continent (wrapped)"); });
+        Fm.Once(Club + ".Division.Nation", v => { Note($"own nation answered: {Fm.Cls(v?.Get())}"); var n = Fm.Rewrap(v); if (n != null) FromNation(n, "own nation (wrapped)"); });
+        Fm.Once(Club + ".Division.Nation.Name", v => Note($"own nation name: {Fm.Text(v?.AsString() ?? "-")}"));
+        Fm.Once(Club + ".Division.Nation.Continent.DomesticDivisionsReferenceListCount", v => Note($"continent DomesticDivisionsReferenceListCount: {Fm.Describe(v)}"));
         // C: the other continents.
         Fm.Once("game.HallOfFameContinents", v =>
         {
@@ -160,11 +167,15 @@ internal static class World
     }
 
     private static readonly HashSet<string> Empty = new();
+    private static int _answers, _lateNotes;
     private static void AddDivs(TypedValue v, string from)
     {
-        if (_stage != Stage.Lists) return;
         var l = Fm.AsList(v);
         int n = Fm.N(l);
+        _answers++;
+        float secs = UnityEngine.Time.realtimeSinceStartup - _stageAt;
+        if (_answers <= 12) Note($"answer {_answers}: {from} -> {(v?.Get() == null ? "nothing" : Fm.Cls(v.Get()))}, {n} items, {secs:0.0} s after start");
+        if (_stage != Stage.Lists) { if (_lateNotes++ < 5) Note($"late answer ignored: {from} ({n} items) at stage {_stage}"); return; }
         if (n == 0)
         {
             string kind = from.Contains('.') ? from.Substring(from.LastIndexOf('.') + 1) : from;
