@@ -738,3 +738,10 @@
 .tactics-subs-block-single-pitch.tactics-subs-block-single-pitch.tactics-subs-block-single-pitch {
     min-height: 168px;
 }
+
+/* S10: match report formation pitch fills its tile */
+#tactics-pitch-match-switch.olr-fa-pitchw.olr-fa-pitchw {
+    flex-grow: 1;
+    min-width: 270px;
+    max-width: 520px;
+}

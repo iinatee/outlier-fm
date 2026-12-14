@@ -145,6 +145,10 @@ screens didn't.
   two lines (row padding 5 px); CL table (dump B12-s08-cl2) stat columns 32 -> 30 in CompetitionStagesTile_8xN, team 149 -> ~165.
 - A1214-S09 (dump B12-s09-venue2): FixtureRow venue letter no-shrink + 8 px right margin, clear of the result dot.
 - A1214-S07 subs (dump B12-s07-subs): .tactics-subs-block-single-pitch min-height 168 (4 rows of 32; was 136, 3.05 rows).
+- A1214-S08 CL attempt 2 (B13 FAIL: 8xN at 30 had no effect, the block uses another view): CompetitionStagesTile 6xN/8xN/12xN
+  stat columns 28, team ~181.
+- A1214-S10 (dump B13-s10-pitch): TeamFormationAdaptiveBlock pitch switch loses inline width/max-width 270 and grows
+  (min 270, max 520) in its 532 px tile.
 
 ## Plugin (`plugin/`, Data)
 
@@ -169,6 +173,7 @@ screens didn't.
 | 0.7.39 | Kit clash (A1214-D08, attempt 2): the rule now starts from FM's #MatchReport block (no element named OlrKits was ever met in game), names the remappers it finds and dumps the block once (d08-matchreport). Verdict chip (A1214-D09 part 2, attempt 2): chip labels starting "Performing" are wrapped inline and the chip grows to fit; the first one is dumped (d09-chip) |
 | 0.7.40 | Verdict chip (A1214-D09 part 2, attempt 3, from dump d09-chip): the wrapped label is given its laid-out width so it measures two lines, and the chip and its wrappers lose their fixed 25 px basis so the chip grows. Dump requests: the file is re-read by content (a request written a minute after another was missed), and text: selectors match link/rich-text names with tags stripped, case ignored, or text containing the words |
 | 0.7.41 | Verdict chip (A1214-D09 part 2, attempt 4, Reviewer plan): the chip stays one line; where FM's "Performing much better than average" does not fit, it reads "Much better than average" (wide chips keep FM's text). The attempt 1-3 wrap/grow styles (plugin inline + datahub-look.uss #HasPerformanceValue rules) are removed |
+| 0.7.42 | Verdict chip (A1214-D09 part 2, attempt 5): "Much better than average" measured 156 px in a 146 px chip, so the chip now steps down a ladder (FM's words without "Performing", then "Well above average" / "Above average" / "Below average" / "Average", then the "avg" forms) and uses the first that measures within the room |
 | Second bar's context tint 22% -> 10%: under Roda's yellow it read as an olive band across the whole bar; the cue stays, as an accent | `styles/chrome.uss` | A1214-L08 |
 | Club-colour headers toned, not removed (Nathan 13 Dec 21:09: keep club accents, just not overwhelming): the hover card banner, player portal header and contract talks' club header keep FM's club gradient under a 60% slate veil (new GLOBAL patch `menus.club_headers_toned`, `.olr-hdr-tone` in chrome.uss) | `menus.py`, `styles/chrome.uss` | A1214-L09 |
 | Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |
