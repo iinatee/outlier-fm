@@ -64,13 +64,13 @@
 }
 
 /* prediction rows: a club name that still doesn't fit takes a second line inste... */
-/* F6 (dump B31-s35-pred): FM's .em basis 75 squeezed names; sized to the name, one line (~285 of ~355 px) */
-.olr-mp-team.olr-mp-team.olr-mp-team {
-  flex-basis: auto;
+/* F6 att 3: att 2's width auto still measured 75 (FM .em); fixed 120 = "Roda JC Kerkrade" whole, row ~287 of ~355 px */
+#MatchPrediction .olr-mp-team.olr-mp-team.olr-mp-team {
+  flex-basis: 120px;
   flex-shrink: 0;
-  width: auto;
-  min-width: 75px;
-  max-width: 140px;
+  width: 120px;
+  min-width: 120px;
+  max-width: 120px;
   white-space: nowrap;
 }
 
