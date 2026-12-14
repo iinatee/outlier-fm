@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.7.59";
+    public const string Version = "0.7.60";
 
     internal static ManualLogSource L;
 
@@ -23,15 +23,20 @@ public class Plugin : BasePlugin
         L = Log;
         L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
         Out.Start();
+        // first, before FM builds any grid: saved match layouts would replace Outlier's (Nathan 14 Dec 20:26)
+        try { LayoutGuardFm.AtStart(); }
+        catch (Exception e) { Out.Line("guard: could not run, saved match layouts left in place: " + e); }
         var h = new Harmony(Guid);
+        try { LayoutGuardFm.Install(h); }
+        catch (Exception e) { Out.Line("guard: could not install its log hooks: " + e); }
         try { Charts.Install(h); }
         catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
         try { Expand.Install(h); }
         catch (Exception e) { Out.Line("expand: could not install: " + e); }
         try { MatchLoadFade.Install(h); }
         catch (Exception e) { Out.Line("mload: could not install: " + e); }
-        try { HeatProbe.Install(h); }
-        catch (Exception e) { Out.Line("heatprobe: could not install: " + e); }
+        // HeatProbe (0.7.58) did its job in B54; team heat maps wait until after v1.0 (Nathan 14 Dec 20:26), so it no
+        // longer runs on the match screen.
         try { Projection.Install(h); }
         catch (Exception e) { Out.Line("projection: could not install: " + e); }
         try { Hover.Install(h); }
