@@ -35,7 +35,7 @@ internal static class CompColour
     public static void Tick(float now)
     {
         if (Tables.Count == 0 || now < _next) return;
-        _next = now + 0.3f;
+        _next = now + 0.4f;
         List<IntPtr> dead = null;
         foreach (var kv in Tables)
         {
@@ -110,39 +110,97 @@ internal static class CompColour
         return best > 0;
     }
 
+    // 0.7.51 (B40: UCL and the Portal tile's short names still unmatched; update max climbing): only competition
+    // cells are looked at (#primary-text whose link also holds FM's #CompButton), each text is re-read only when
+    // it changes, and a name with no colour yet is asked from the cell's OWN binding (its competition), so no
+    // row-to-cell matching is needed.
+    private static readonly Dictionary<IntPtr, string> Last = new();          // text element -> raw text last handled
+    private static readonly Dictionary<IntPtr, bool> IsComp = new();          // link host -> holds #CompButton
+    private static readonly HashSet<string> CellAsked = new();
+    private static readonly Dictionary<string, string> Plains = new();
+    private static readonly string[] CtxNames = { "competition", "comp", "Competition", "value", "fixture" };
+
     private static void Paint(VisualElement table)
     {
-        if (Colours.Count == 0) return;
         var st = new Stack<(VisualElement, int)>();
         st.Push((table, 0));
         int seen = 0;
-        while (st.Count > 0 && seen++ < 4000)
+        while (st.Count > 0 && seen++ < 5000)
         {
             var (e, d) = st.Pop();
-            if (d > 24) continue;
-            var te = e.TryCast<TextElement>();
-            if (te != null && !(e is Button))
+            if (d > 26) continue;
+            if (e.name == "primary-text")
             {
                 var host = e.hierarchy.parent;
                 if (host == null) continue;
-                string txt = Dump.Plain(te.text);
+                if (!IsComp.TryGetValue(host.Pointer, out var comp)) { comp = Has(host, "CompButton", 0); IsComp[host.Pointer] = comp; if (IsComp.Count > 3000) IsComp.Clear(); }
+                if (!comp) continue;
+                var te = e.TryCast<TextElement>();
+                if (te == null) continue;
+                string raw = te.text ?? "";
+                bool same = Last.TryGetValue(e.Pointer, out var was) && was == raw;
+                if (same && Barred.ContainsKey(host.Pointer)) continue;
+                Last[e.Pointer] = raw;
+                if (Last.Count > 3000) Last.Clear();
+                if (!Plains.TryGetValue(raw, out var txt)) { txt = Dump.Plain(raw); if (Plains.Count > 500) Plains.Clear(); Plains[raw] = txt; }
                 if (Colours.TryGetValue(txt, out var col) || txt.Length >= 6 && Prefix(txt, out col))
                 {
-                    var cur = host.resolvedStyle.borderLeftColor;
-                    if (!Barred.ContainsKey(host.Pointer) || Mathf.Abs(cur.r - col.r) + Mathf.Abs(cur.g - col.g) + Mathf.Abs(cur.b - col.b) > 0.01f)
-                    {
-                        host.style.borderLeftWidth = 3; host.style.borderLeftColor = col; host.style.paddingLeft = 6;
-                        Barred[host.Pointer] = host;
-                    }
+                    host.style.borderLeftWidth = 3; host.style.borderLeftColor = col; host.style.paddingLeft = 6;
+                    Barred[host.Pointer] = host;
                 }
-                else if (Barred.Remove(host.Pointer))
+                else if (!same)
                 {
-                    host.style.borderLeftWidth = StyleKeyword.Null; host.style.borderLeftColor = StyleKeyword.Null; host.style.paddingLeft = StyleKeyword.Null;
+                    if (Barred.Remove(host.Pointer)) { host.style.borderLeftWidth = StyleKeyword.Null; host.style.borderLeftColor = StyleKeyword.Null; host.style.paddingLeft = StyleKeyword.Null; }
+                    if (txt.Length > 0 && CellAsked.Add(txt)) AskCell(te, txt);
                 }
                 continue;
             }
             for (int i = 0; i < e.hierarchy.childCount; i++) st.Push((e.hierarchy[i], d + 1));
         }
         if (Barred.Count > 2000) Barred.Clear();
+    }
+
+    private static bool Has(VisualElement e, string name, int d)
+    {
+        if (e == null || d > 7) return false;
+        if (e.name == name) return true;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (Has(e.hierarchy[i], name, d + 1)) return true;
+        return false;
+    }
+
+    // The colour of the competition a cell shows, from the cell's own binding context.
+    private static void AskCell(TextElement te, string txt)
+    {
+        foreach (var n in CtxNames)
+        {
+            var v = Fm.Context(te, n, out var where, true);
+            if (v == null) continue;
+            string path = n == "fixture" ? "Competition.PrimaryColor" : "PrimaryColor";
+            bool done = false;
+            Handles.Add(Fm.Request(v, path, cv =>
+            {
+                if (done) return;
+                var c = Kits.Parse(cv, out var raw);
+                if (c == null) { Note($"cell '{txt}': {n}.{path} unreadable ({raw})"); return; }
+                done = true;
+                var cc = c.Value; cc.a = 1f;
+                Colours[txt] = cc;
+                Note($"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(cc)} (from the cell's '{n}' at {where})");
+                _next = 0;
+            }));
+            Handles.Add(Fm.Request(v, "Competition.PrimaryColor", cv =>
+            {
+                if (done) return;
+                var c = Kits.Parse(cv, out _);
+                if (c == null) return;
+                done = true;
+                var cc = c.Value; cc.a = 1f;
+                Colours[txt] = cc;
+                Note($"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(cc)} (from the cell's '{n}'.Competition at {where})");
+                _next = 0;
+            }));
+            return;
+        }
+        Note($"cell '{txt}': no binding context found (tried {string.Join(", ", CtxNames)})");
     }
 }
