@@ -15,6 +15,7 @@ namespace Outlier;
 internal static class TextFixes
 {
     private static readonly Regex Glued = new(@"([^\s(])(\(\d+(st|nd|rd|th)\))", RegexOptions.Compiled);
+    private static readonly Regex Pos = new(@"^\(\d+(st|nd|rd|th)\)$", RegexOptions.Compiled);
     private static readonly Dictionary<IntPtr, string> Ages = new();      // team value pointer -> "21"
     private static readonly HashSet<IntPtr> Asked = new();
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
@@ -27,6 +28,14 @@ internal static class TextFixes
         if (te == null) return;
         string raw = te.text;
         if (string.IsNullOrEmpty(raw) || raw.Length > 200) return;
+        // A1214-D12 attempt 2 (dump B31-d12-pos): "(2nd)" is its own SIText (#text5) after the league link, margin 0.
+        if (raw.Length <= 8 && raw[0] == '(' && Pos.IsMatch(raw))
+        {
+            var par = te.hierarchy.parent;
+            int idx = par == null ? -1 : par.hierarchy.IndexOf(te);
+            if (idx > 0 && te.resolvedStyle.marginLeft < 2f) { te.style.marginLeft = 5; Note($"league position '{raw}' spaced from #{par.hierarchy[idx - 1].name}"); }
+            return;
+        }
         if (raw.IndexOf('(') >= 0 && (raw.Contains("st)") || raw.Contains("nd)") || raw.Contains("rd)") || raw.Contains("th)")))
         {
             string f = Glued.Replace(raw, "$1 $2");
@@ -38,7 +47,7 @@ internal static class TextFixes
 
     private static void Age(TextElement te, string raw)
     {
-        var team = Fm.Context(te, "team", out _);
+        var team = Fm.Context(te, "team", out _, true) ?? Fm.Context(te, "reportcontextteam", out _, true);
         if (team == null) { Note("average age 0: no team on the tile"); return; }
         IntPtr key = team.Pointer;
         if (Ages.TryGetValue(key, out var a)) { te.text = a + raw.Substring(1); return; }
