@@ -750,3 +750,13 @@
 .olr-fa-pitchw .olr-pm-marker.olr-pm-marker {
     width: 96px;
 }
+
+/* S11: tactics tile formation halves 2 px apart */
+.olr-tac-form.olr-tac-form {
+    margin-right: 2px;
+}
+
+/* S14: breakdown list = 10 whole 20 px rows (was 211, half row) */
+.olr-fin-table > VirtualisedList {
+    max-height: 200px;
+}
