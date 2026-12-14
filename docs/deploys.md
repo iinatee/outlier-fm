@@ -21,6 +21,8 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B21 | 05:2x | 7829932 | 0.7.43 (`87ee8aa5…`) | plugin only, identical; S14 projection colour PASS |
 | B22 | 05:31 | 9228d93 (Screens 29620a2) | 0.7.43 | tableviews `35f6c421…`, gameworld `fb18156b…`, global `49624722…`, rework.uss `1fbd1143…`, state `7d7ae2fc…`, identical; S15 S16 PASS, S12 2/3, S13 + L12b FAIL; match-day audit -> S17, L13 |
 | B23 | 06:01 | 9b07cae (Screens 93ac6f4 + Look 1167046) | 0.7.43 | gameworld `270cfa03…`, chrome `85eb285f…`, menus `64e5f5fc…`, rework `25d487b7…`, state `d72ef675…`, identical; L13 PASS, S12 + L12b FAIL 2, S13 parked (Nathan), S17 dumps |
+| B24 | 06:35 | 9a400f3 merge | 0.7.43 | gameworld `4272beb8…`, global `330d4647…`, matchday `a1cfbb29…`, rework `3be36ad0…`, state `64f4512a…`, identical; S12 FAIL 3, S17 form/meta/texts PASS |
+| B25 | 06:53 | 59da0e6 merge | 0.7.43 | gameworld `21faec0a…`, rework `d58f9d1c…`, state `64f498fd…`, identical; S12 PASS (closed), Breaking News table PASS |
 | B7 | 14 Dec 02:09 | `6a1b26e` (Look abdd5b9, Screens 545a729, Data 446ed85) | 0.7.36 (`3f4b00c5…`) | 5 files identical | L09 PASS; S03 FAIL (2, Reviewer); D07 FAIL; D02 parked |
 | B6 | 14 Dec 01:58 | `366c29f` (Look b7aa510, Screens ca724f7, Data 7fad3ed) | 0.7.35 (`6c8cfa66…`) | 5 files identical | S04 S05 L08 PASS; D02 FAIL (4); L09 superseded |
 | B5 | 14 Dec 01:49 | `9ef9039` (Look 618a793, Screens d4313d8, Data 9ef9039) | 0.7.34 (`6a10f5fe…`) | 7 files identical | L01 D03 PASS; D02 parked; S05 FAIL (2, Reviewer); S03 FAIL |
