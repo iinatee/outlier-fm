@@ -64,10 +64,14 @@
 }
 
 /* prediction rows: a club name that still doesn't fit takes a second line inste... */
-.olr-mp-team.olr-mp-team {
-  white-space: normal;
-  overflow: visible;
-  max-width: 120px;
+/* F6 (dump B31-s35-pred): FM's .em basis 75 squeezed names; sized to the name, one line (~285 of ~355 px) */
+.olr-mp-team.olr-mp-team.olr-mp-team {
+  flex-basis: auto;
+  flex-shrink: 0;
+  width: auto;
+  min-width: 75px;
+  max-width: 140px;
+  white-space: nowrap;
 }
 
 .olr-mp-right.olr-mp-right {
