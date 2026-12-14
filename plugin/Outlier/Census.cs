@@ -132,6 +132,7 @@ internal static class Census
         else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
         else if (Kits.Wants(e)) Kits.Notice(e);
         else if (ChipWrap.Wants(e)) ChipWrap.Notice(e);
+        else if (SignColour.Wants(e)) SignColour.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
         string type;
