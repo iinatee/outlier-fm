@@ -121,6 +121,19 @@ internal static class Expand
     private static void ScatterPostfix(FMScatterChart __instance)
     {
         try { NoticeChart(__instance); } catch { }
+        // 0.7.37 (D07, B7): the Data Hub's switch was only ever found from a SPIDER chart (KeyFindings.Notice).
+        // Opened straight onto Player Analytics (scatters only) nothing drew a spider, so the switch, the
+        // section bar, the picker and tile expansion never started. Scatter charts now find it too.
+        try
+        {
+            var e = (VisualElement)__instance;
+            for (int i = 0; i < 60 && e != null; i++, e = e.hierarchy.parent)
+            {
+                if (e.name == RootName || e.name == "olr-expand" || e.name == "olr-keyfindings") return;
+                if (e.name == SwitchName) { if (_switch == null || _switch.Pointer != e.Pointer) Note("expand: Data Hub switch found from a scatter chart"); NoticeSwitch(e); return; }
+            }
+        }
+        catch { }
     }
 
     private static readonly Dictionary<IntPtr, (VisualElement El, float At)> Cards = new();
