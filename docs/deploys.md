@@ -5,6 +5,7 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 
 | Batch | Deployed (UTC) | Integration commit | Plugin | Read-back | Verdicts |
 |---|---|---|---|---|---|
+| B3 | 14 Dec 01:31 | `5ce11b9` (Look 9ff90c6, Screens 3a13b27, Data 6b00aa7) | 0.7.30 (`6d412b31…`) | 12 files identical | L04 L05 L06 S02 G01 D04 D05 PASS; S04 D03 FAIL (1), D01 D02 FAIL (2, Reviewer) |
 | B2 | 14 Dec 01:16 | `0c4976d` (Look 987d371, Screens 8691a73, Data 62efa02) | 0.7.29 (`6a3f8ab5…`) | 6 files identical | L02 PASS, L03 PASS, L01 FAIL (scrollbar) |
 | B1 | (review only) | on PC: yme5e1 `0935035` | 0.7.28 (`6b297f01…`) | PC = `deploy/history/B0-pre-gate` | KF icon, expanded table, report colours PASS; form dates, picker, world captions, Eredivisie overview FAIL |
 | B0 | 14 Dec 00:49 (by the 13 Dec skin thread) | `87be5ca` = yme5e1 0935035 + v0lwia a3b3e61 + obgpka; main `1398c39` | 0.7.28 (`6b297f01…`) | n/a | baseline |
