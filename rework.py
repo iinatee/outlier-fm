@@ -777,8 +777,10 @@ def loans_panels(ctx):
 # total 142, % 85, last month ~85 = ~560 px) don't fit the ~415 px the table has beside its pie, so FM squeezed the columns,
 # cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from his shot (1.525 x):
 # header "Total Percentage" ~112 px, "Match Day Income" ~131, "£424,257" ~62, arrow + "-91.6%" ~64. Sum 412.
-FIN_BREAKDOWN_COLS = {'item': (132, 120, 1.0), 'total': (92, 88, -1.0), 'totalpercentage': (112, 112, -1.0),
-                      'lastmonth': (76, 72, -1.0)}
+# 14 Dec (A1214-S03, dump s03-fin-item): item 134 cut "Non-Football Costs", "Director Emoluments" (~164 needed).
+# Pie slot 340 -> 324 and box sides 4 give the table 440; total 82 ("£954,169" ~62). Sum 440.
+FIN_BREAKDOWN_COLS = {'item': (174, 150, 1.0), 'total': (82, 80, -1.0), 'totalpercentage': (112, 112, -1.0),
+                      'lastmonth': (72, 72, -1.0)}
 
 
 @patch(TABLE_VIEWS, 'Finances: breakdown table columns sized to fit beside the pie (whole headers, nothing clipped)')
@@ -934,6 +936,9 @@ SEASON_STATS_COLS = {'total-apps': 52, 'gls': 40, 'asts': 40, 'expected-goals': 
 # Fixture Schedule list: opposition and competition both grew, so "UEFA Champions League L..." was cut beside short
 # club names. Opposition fixed at 200 (longest seen "Borussia Dortmund" + crest ~175), the long date at 125.
 CAL_FIXTURE_COLS = {'opposition': (200, 0.0)}
+# Previous Meetings 8x4 (A1214-S03, dump s03-pm-stadium): stadium 158 cut "Parkstad Limburg Stadion" (~170 needed);
+# competition 238 had ~60 spare. Same 616 total.
+PREV_MEET_COLS = {'stadium': 180, 'competition': 216}
 
 
 @patch(TABLE_VIEWS, 'Season stats and Fixture Schedule list: names whole (fixed stat columns, competition takes the rest)')
@@ -963,7 +968,34 @@ def names_whole_tables(ctx):
                 m['m_widthOverride'] = 125.0; m['m_minWidthOverride'] = 125.0; n += 1
         o.save_typetree(tt)
     else: print('SKIP: no CalendarFixtureTableViewSettings')
+    o = ctx.objs.get('PreviousMeettingFixtureTableViewSettings_8x4')
+    if o:
+        tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']
+        if sum(c['m_columnMetadata']['m_widthOverride'] for c in cols) != 616.0:
+            print('SKIP: Previous Meetings 8x4 is not the 616 px view this was written for')
+        else:
+            for c in cols:
+                w = PREV_MEET_COLS.get(c['m_columnID'])
+                if w is None: continue
+                m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); n += 1
+            o.save_typetree(tt)
+    else: print('SKIP: no PreviousMeettingFixtureTableViewSettings_8x4')
     return f'{n} columns' if n else None
+
+
+@patch(GAMEWORLD, 'Squad tactics tile: Set Pieces / Pens / Opposition buttons whole')
+def tactics_tile_buttons(ctx):
+    """TacticsTile_4x4/_8x4 header buttons (A1214-S03, dump s03-sq-tac): the three need 314 px in a 289 px row, so
+    each text was cut ("Set Pie..."). Tagging the row lets rework.uss trim the button sides (7.9 -> 4) and the Pens
+    cell's gaps (7.9 -> 3): 33 px back, all three whole."""
+    n = 0
+    for tn in ('TacticsTile_4x4', 'TacticsTile_8x4'):
+        t = ctx.tree(tn)
+        if not t: print('SKIP: no', tn); continue
+        rid = _one(t, 'TileHeaderElements', tn)
+        if rid is None or not t.named('PenaltiesCell'): continue
+        n += _tag(t, rid, 'olr-tac-btns'); t.save()
+    return f'{n} rows' if n else None
 
 
 @patch(GAMEWORLD, 'Club Profile: Key People beside the kits, each section boxed')

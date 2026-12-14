@@ -131,6 +131,10 @@ screens didn't.
   reached the labels; the inline width is removed (rows stretch to the 350 px column).
 - A1214-S03 attempt 3 (Reviewer): the season-ticket label text's own inline width 127 px and white-space are removed
   (one line, ellipsis only if ever needed); Club Profile left column 380 px.
+- A1214-S03 last three (B9, from Gate's 02:28 dumps): Previous Meetings 8x4 stadium 158 -> 180, competition
+  238 -> 216 (same 616); finance breakdown item 134 -> 174 (pie slot 340 -> 324, box sides 4, total 82; "Agent and
+  Intermediary Fees" still needs ~205, no room); Squad tactics tile buttons (TacticsTile_4x4/8x4 `.olr-tac-btns`)
+  sides 7.9 -> 4 and Pens gaps 7.9 -> 3, 33 px back on a row 25 px short.
 
 ## Plugin (`plugin/`, Data)
 
