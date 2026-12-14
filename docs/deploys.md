@@ -5,6 +5,7 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 
 | Batch | Deployed (UTC) | Integration commit | Plugin | Read-back | Verdicts |
 |---|---|---|---|---|---|
+| B6 | 14 Dec 01:58 | `366c29f` (Look b7aa510, Screens ca724f7, Data 7fad3ed) | 0.7.35 (`6c8cfa66…`) | 5 files identical | S04 S05 L08 PASS; D02 FAIL (4); L09 superseded |
 | B5 | 14 Dec 01:49 | `9ef9039` (Look 618a793, Screens d4313d8, Data 9ef9039) | 0.7.34 (`6a10f5fe…`) | 7 files identical | L01 D03 PASS; D02 parked; S05 FAIL (2, Reviewer); S03 FAIL |
 | B4 | 14 Dec 01:37 | `0190d7e` (Look 6fd321b, Screens f32e1b4, Data fb117a8) | 0.7.32 (`bfa75993…`) | 8 files identical | D01 D06 L07 PASS; D03 L01 FAIL (2, Reviewer); S05 part, S04 FAIL |
 | B3 | 14 Dec 01:31 | `5ce11b9` (Look 9ff90c6, Screens 3a13b27, Data 6b00aa7) | 0.7.30 (`6d412b31…`) | 12 files identical | L04 L05 L06 S02 G01 D04 D05 PASS; S04 D03 FAIL (1), D01 D02 FAIL (2, Reviewer) |
