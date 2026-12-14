@@ -45,6 +45,7 @@ internal static class Probe
         Run("fade", Fade.Tick);
         Run("staff", () => Staff.Tick(t));
         Run("ltdiag", () => LtDiag.Tick(t));
+        Run("dump", () => Dump.Tick(t));
         Run("release", Fm.Pump);
     }
 
