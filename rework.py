@@ -4,7 +4,7 @@ skin/outlier/styles/rework.uss (classes olr-sp-*, olr-atw-*, olr-fx2-*, olr-cmp-
 
 Every patch finds its targets by name, checks it is looking at the layout it was written for and prints SKIP otherwise.
 """
-from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Tree, patch
+from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Tree, patch, arg, vs
 import copy, struct
 
 # Copied from patches.py (this module is imported by patches.py, so it can't import from it without registering every
@@ -833,7 +833,7 @@ def fixture_match_report_colours(ctx):
                                       'm_SerializedData': {'rid': srid}, 'm_RuleIndex': -1, 'm_Classes': ['flex-grow-class', 'olr-mr-row']})
     sd['rid'] = srid; sd['data']['uxmlAssetId'] = u; sd['data']['name'] = 'OlrKits'
     sd['data']['Mappings'] = [{'m_serialisedType': 0, 'from': f, 'to': {'m_path': p}, 'type': {'id': 0}}
-                              for f, p in (('HomeTeamKit', 'fixture.HomeTeam.KitForMatch'), ('AwayTeamKit', 'fixture.AwayTeam.KitForMatch'))]
+                              for f, p in (('HomeTeamKit', 'fixture.HomeTeam.Club'), ('AwayTeamKit', 'fixture.AwayTeam.Club'))]
     t.R.extend([el, sd]); t.refs[w] = el; t.refs[srid] = sd
     kids = t.refs[ms]['data']['m_Children']; kids[kids.index({'rid': stats})] = {'rid': w}
     t.refs[stats]['data']['m_Parent'] = {'rid': w}
@@ -844,7 +844,30 @@ def fixture_match_report_colours(ctx):
             old = t.children(h)
             if len(old) != 1: print('SKIP: match report colours: bar half', h); return None
             t.refs[h]['data']['m_Children'] = []
-            t.refs[h]['data']['m_Children'].append({'rid': t.clone(src, setters[side], h, 975101 + n * 10)}); n += 1
+            c = t.clone(src, setters[side], h, 975101 + n * 10); n += 1
+            t.refs[h]['data']['m_Children'].append({'rid': c})
+            # 00:39 in game: KitForMatch is empty for a past fixture (bars drew unfilled): the club's own colour instead
+            d = t.sd(t.refs[c])['data']; path = ('HomeTeamKit' if side == 'home' else 'AwayTeamKit') + '.PrimaryColor'
+            a = bytes(d['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'])
+            first = struct.unpack('<I', a[1:5])[0]; tail = a[5 + first:]
+            d['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(
+                b'\x02' + arg(b'SI.VisualScripting.GenericVisualArg`1[SI.Bindable.BindingPath]', b'\x01' + vs(path.encode())) + tail)
+            d['PrimaryColorDataLink'] = {'m_path': path}
     if n != 10: print('SKIP: match report colours: halves', n); return None
     t.save()
     return f'{n} bar halves in kit colours'
+
+
+@patch(GLOBAL, 'Fixture tiles and match card: no competition-coloured backdrop (Outlier slate)')
+def fixture_no_comp_tint(ctx):
+    """Nathan 00:39 "made it all competition coloured?": FM paints FixtureBackground (the competition's colour and art)
+    behind fixture tiles (tile-figma-fixture-background-template: Match Report, previews) and the calendar match card
+    header. Hidden: the tiles keep Outlier's slate; club colour stays on the crests, names and report bars."""
+    n = 0
+    for name in ('tile-figma-fixture-background-template', 'CalendarFixtureCard_MaxRes', 'CalendarFixtureCard_MinRes'):
+        t = ctx.tree(name)
+        if not t: print('SKIP: no', name); continue
+        hit = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') == 'FixtureBackground']
+        for rid in hit: n += _tag(t, rid, 'olr-mr-hide')
+        if hit: t.save()
+    return f'{n} backdrops hidden' if n else None
