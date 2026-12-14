@@ -31,6 +31,7 @@ internal static class Tip
     {
         public VisualElement El;
         public Func<Vector2, Rect, Info> Hit;
+        public VisualElement Scope;
     }
 
     private static readonly Dictionary<IntPtr, Target> Targets = new();
@@ -41,10 +42,13 @@ internal static class Tip
     private static bool _broken;
     private static int _notes;
 
-    public static void Add(VisualElement el, Func<Vector2, Rect, Info> hit)
+    public static void Add(VisualElement el, Func<Vector2, Rect, Info> hit) => Add(el, null, hit);
+
+    // scope: an ancestor whose own layers may sit over the element (FM's tile button): the mouse over any of them counts.
+    public static void Add(VisualElement el, VisualElement scope, Func<Vector2, Rect, Info> hit)
     {
         if (el == null || hit == null) return;
-        Targets[el.Pointer] = new Target { El = el, Hit = hit };
+        Targets[el.Pointer] = new Target { El = el, Hit = hit, Scope = scope };
     }
 
     // Pizza geometry shared by every Outlier pizza: slice i spans start + i*step .. start + (i+1)*step degrees,
@@ -150,7 +154,7 @@ internal static class Tip
             if (ptrPanel != IntPtr.Zero && panel.Pointer != ptrPanel) continue;
             Rect wb = el.worldBound;
             if (float.IsNaN(wb.x) || !wb.Contains(pos)) continue;
-            if (!OnTop(panel, el, pos)) continue;
+            if (!OnTop(panel, el, pos, t.Scope)) continue;
             var local = el.WorldToLocal(pos);
             Info info;
             try { info = t.Hit(local, el.contentRect); }
@@ -164,7 +168,7 @@ internal static class Tip
     }
 
     // The element under the mouse must be this one or inside it (a popup or card on top wins).
-    private static bool OnTop(IPanel panel, VisualElement el, Vector2 pos)
+    private static bool OnTop(IPanel panel, VisualElement el, Vector2 pos, VisualElement scope = null)
     {
         VisualElement picked;
         try { picked = panel.Pick(pos); }
@@ -173,6 +177,9 @@ internal static class Tip
         // The chart itself or something inside it.
         for (var a = picked; a != null; a = a.hierarchy.parent)
             if (a.Pointer == el.Pointer || (_box != null && a.Pointer == _box.Pointer)) return true;
+        if (scope != null)
+            for (var a = picked; a != null; a = a.hierarchy.parent)
+                if (a.Pointer == scope.Pointer) return true;
         // Or one of the chart's own containers (the chart lets the mouse through to its tile).
         for (var a = el.hierarchy.parent; a != null; a = a.hierarchy.parent)
             if (a.Pointer == picked.Pointer) return true;

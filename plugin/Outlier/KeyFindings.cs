@@ -54,7 +54,7 @@ internal static class KeyFindings
         }
     }
 
-    private sealed class Scatter
+    internal sealed class Scatter
     {
         public readonly List<SPt> Points = new();
         public Vector2 XR, YR;
@@ -63,7 +63,7 @@ internal static class KeyFindings
     }
 
     // One scatter point: values, ours or not, and the names FM's point record leads to (asked once, cached).
-    private sealed class SPt
+    internal sealed class SPt
     {
         public Vector2 V;
         public bool Own;
@@ -439,13 +439,20 @@ internal static class KeyFindings
 
     private static bool ReadScatter(FMScatterChart ch, Finding f)
     {
+        f.Scatter ??= new Scatter();
+        bool ok = ReadInto(ch, f.Scatter, out int own);
+        if (ok && !_scatterLogged) { _scatterLogged = true; var sc = f.Scatter; Note($"keyfindings: scatter '{f.Title}' {sc.Points.Count} teams, {own} marked as ours, x {sc.XR} mean {sc.XM:0.##}, y {sc.YR} mean {sc.YM:0.##}"); }
+        return ok;
+    }
+
+    // FM's scatter data (values, ours highlighted, names asked through each point's record) into an Outlier Scatter.
+    internal static bool ReadInto(FMScatterChart ch, Scatter sc, out int own)
+    {
+        own = 0;
         var data = ch.ChartData;
         var pts = data?.DataPoints;
         if (pts == null || pts.Count == 0) return false;
-        f.Scatter ??= new Scatter();
-        var sc = f.Scatter;
         sc.XR = data.XAxisMinMax; sc.YR = data.YAxisMinMax; sc.XM = data.XAxisMeanValue; sc.YM = data.YAxisMeanValue;
-        int own = 0;
         for (int i = 0; i < pts.Count; i++)
         {
             var p = pts[i];
@@ -457,7 +464,6 @@ internal static class KeyFindings
             try { var r = p.DataRef; if (r != null) { pt.Key = r.Pointer; AskNames(r); } } catch { }
             sc.Points.Add(pt);
         }
-        if (!_scatterLogged) { _scatterLogged = true; Note($"keyfindings: scatter '{f.Title}' {sc.Points.Count} teams, {own} marked as ours, x {sc.XR} mean {sc.XM:0.##}, y {sc.YR} mean {sc.YM:0.##}"); }
         return sc.Points.Count > 0;
     }
 
@@ -1064,6 +1070,34 @@ internal static class KeyFindings
         plot.style.backgroundColor = Hex(0x1A222D);
         Radius(plot, 4);
         wrap.Add(plot);
+        ScatterPlot(plot, sc, null);
+
+        // key + x axis name on one line
+        var foot = Row(wrap);
+        foot.style.alignItems = Align.Center;
+        foot.style.justifyContent = Justify.SpaceBetween;
+        foot.style.marginTop = 4;
+        var key = Row(foot);
+        key.style.alignItems = Align.Center;
+        KeyDot(key, Pop, "Ours");
+        KeyDot(key, Dot, "Others in the league");
+        var dl = new VisualElement(); dl.style.width = 14; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.45f); dl.style.marginLeft = 10; dl.style.marginRight = 5;
+        key.Add(dl);
+        Lbl(key, "Average", 11, Muted);
+        if (!string.IsNullOrEmpty(sc.XLabel)) Lbl(foot, sc.XLabel + " \u2192", 11, Muted);
+        if (f != null && !string.IsNullOrEmpty(f.Summary))
+        {
+            var why = Lbl(wrap, f.Summary, 11.5f, Soft);
+            why.style.whiteSpace = WhiteSpace.Normal;
+            why.style.marginTop = 4;
+        }
+    }
+
+    // The interactive plot itself (dots, average lines, hover tip per dot, ours named): Key Findings panels and the
+    // Data Hub's Team / Player Analytics tiles (Projection.cs, Nathan 14 Dec 19:30). tipScope: an ancestor the mouse
+    // may be over (FM's tile lets the mouse through to its own layers) and still count as over the plot.
+    internal static void ScatterPlot(VisualElement plot, Scatter sc, VisualElement tipScope)
+    {
         float xlo = Mathf.Min(sc.XR.x, sc.XR.y), xhi = Mathf.Max(sc.XR.x, sc.XR.y), ylo = Mathf.Min(sc.YR.x, sc.YR.y), yhi = Mathf.Max(sc.YR.x, sc.YR.y);
         foreach (var p in sc.Points) { xlo = Mathf.Min(xlo, p.V.x); xhi = Mathf.Max(xhi, p.V.x); ylo = Mathf.Min(ylo, p.V.y); yhi = Mathf.Max(yhi, p.V.y); }
         float fx(float x) => xhi - xlo > 1e-6f ? 0.06f + 0.88f * (x - xlo) / (xhi - xlo) : 0.5f;
@@ -1109,7 +1143,7 @@ internal static class KeyFindings
             int pc = Mathf.Clamp(Mathf.RoundToInt(100f * (below + 0.5f * eq) / Mathf.Max(1, all.Length)), 0, 100);
             return Tip.Ord(pc) + " percentile";
         }
-        Tip.Add(plot, (lp, r) =>
+        Tip.Add(plot, tipScope, (lp, r) =>
         {
             int best = -1; float bd = 10f;
             for (int i = 0; i < points.Count; i++)
@@ -1132,26 +1166,6 @@ internal static class KeyFindings
         // un-highlight once the mouse leaves (the tip stops asking): TickScatters
         ScatterHot.Add((plot, () => hotFrame, () => { if (hot >= 0) { hot = -1; plot.MarkDirtyRepaint(); } }));
         ScatterLabels.Add((plot, points, default));
-
-        // key + x axis name on one line
-        var foot = Row(wrap);
-        foot.style.alignItems = Align.Center;
-        foot.style.justifyContent = Justify.SpaceBetween;
-        foot.style.marginTop = 4;
-        var key = Row(foot);
-        key.style.alignItems = Align.Center;
-        KeyDot(key, Pop, "Ours");
-        KeyDot(key, Dot, "Others in the league");
-        var dl = new VisualElement(); dl.style.width = 14; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.45f); dl.style.marginLeft = 10; dl.style.marginRight = 5;
-        key.Add(dl);
-        Lbl(key, "Average", 11, Muted);
-        if (!string.IsNullOrEmpty(sc.XLabel)) Lbl(foot, sc.XLabel + " \u2192", 11, Muted);
-        if (f != null && !string.IsNullOrEmpty(f.Summary))
-        {
-            var why = Lbl(wrap, f.Summary, 11.5f, Soft);
-            why.style.whiteSpace = WhiteSpace.Normal;
-            why.style.marginTop = 4;
-        }
     }
 
     private static readonly List<(VisualElement Plot, Func<int> Frame, System.Action Clear)> ScatterHot = new();
@@ -1181,9 +1195,18 @@ internal static class KeyFindings
             if (plot.panel == null) { ScatterLabels.RemoveAt(i); continue; }
             var r = plot.contentRect;
             if (float.IsNaN(r.width) || r.width < 40 || r.height < 40) continue;
+            bool named = pts.All(q => !q.Pt.Own || !string.IsNullOrEmpty(q.Pt.Name));
+            if (!named && Time.frameCount - LabelWait(plot) < 180) continue;   // names still arriving
             ScatterLabels.RemoveAt(i);
             PlaceNames(plot, pts, r);
         }
+    }
+
+    private static readonly Dictionary<IntPtr, int> LabelFirst = new();
+    private static int LabelWait(VisualElement plot)
+    {
+        if (!LabelFirst.TryGetValue(plot.Pointer, out var f)) { if (LabelFirst.Count > 500) LabelFirst.Clear(); LabelFirst[plot.Pointer] = f = Time.frameCount; }
+        return f;
     }
 
     private static void PlaceNames(VisualElement plot, List<(Vector2 P, SPt Pt)> pts, Rect r)
