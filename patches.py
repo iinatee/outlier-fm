@@ -304,10 +304,11 @@ def table_views_rebuilt(ctx):
     # ---- Tactics (team selection): what you pick a side on. Fitness, form, risk and this season's output stay; playing-time
     #      happiness, cards, player of the match, minutes, win ratio, training load and time missed (squad matters) go.
     # A1214-S07 (A2 shot 11): the table runs ~30 px short, so name (min 140) was squeezed to "N. Capobia..." (needs ~165 with
-    # its icon and arrow). Name min 170; positions, risk pill, match load and PI give back the width.
-    sel_tail = [('player-instructions', 32, 32), ('name', 180, 170, 1.0), ('positions', 110, 100), ('inf-team', 50, 40),
+    # its icon and arrow). Name 175/165 (B10: 180 left ~29 spare); positions, match load, Av Rat and PI give back the
+    # width. Risk stays 100: at 92 "Increased" was cut (B10/06).
+    sel_tail = [('player-instructions', 32, 32), ('name', 175, 165, 1.0), ('positions', 110, 100), ('inf-team', 50, 40),
         ('tactical-effectiveness-gauge', 80, 70), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 50, 44),
-        ('morale-icon-only', 46, 40), ('overall-injury-risk', 92, 90), ('form-with-value', 110, 110), ('average-rating', 64, 56),
+        ('morale-icon-only', 46, 40), ('overall-injury-risk', 100, 96), ('form-with-value', 110, 110), ('average-rating', 60, 56),
         ('stats-overall-appearances', 55, 50), ('overall-goals', 44, 40), ('expected-goals', 50, 46), ('overall-assists', 44, 40), ('expected-assists', 50, 46),
         ('match-load', 64, 60), ('stats-last-match-rating', 92, 80)]
     build('TacticTeamSelectionTableViewOverviewSelectionInfo', [('overview-position', 80, 60), ('ip-role', 92, 80), ('oop-role', 92, 80),

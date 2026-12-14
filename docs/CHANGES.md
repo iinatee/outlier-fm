@@ -138,6 +138,7 @@ screens didn't.
 - A1214-S06: profile Career Stats year column 80 px (PlayerHistorySummary outfield/goalkeeper views; FM default cut "30-33").
 - A1214-S07 (names): Tactics selection views' name min 140 -> 170 (width 180); positions 110, risk 92, match load 64, PI 32
   give the width back (all widths 1,655, mins 1,624, table ~1,690).
+- A1214-S07 attempt 2 (B10/06: risk 92 cut "Increased"; name had ~29 spare): risk back to 100/96, name 175/165, Av Rat 60.
 
 ## Plugin (`plugin/`, Data)
 
