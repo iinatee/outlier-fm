@@ -793,6 +793,9 @@ def fixture_match_report(ctx):
     kids = [k for k in t.children(content) if not t.refs[k]['data'].get('m_FullTypeName', '').endswith('Component')]
     if len(kids) != 3 or kids[2] != stats: print('SKIP: match report content not as expected'); return None
     n = _tag(t, kids[0], 'olr-mr-hide') + _tag(t, kids[1], 'olr-mr-hide') + _tag(t, stats, 'olr-mr-stats')
+    lst = _one(t, 'Stats', 'match report')      # inline align-self: center (USS can't beat it): width 100% instead
+    if not lst: return None
+    n += _tag(t, lst, 'olr-mr-row')
     for rid in t.with_class('tile-states-stats_row'): n += _tag(t, rid, 'olr-mr-row')
     for rid in t.with_class('data_display-graph-stats-row'):
         n += _tag(t, rid, 'olr-mr-bar')
@@ -800,6 +803,6 @@ def fixture_match_report(ctx):
             nm = (t.sd(t.refs[k]) or {}).get('data', {}).get('name')
             if nm in ('Left-frame', 'Right-frame'): n += _tag(t, k, 'olr-mr-num')
             elif t.refs[k]['data'].get('m_FullTypeName', '').endswith('BindingRemapper'): n += _tag(t, k, 'olr-mr-track')
-    if n != 28: print('SKIP: match report: expected 28 tags, got', n); return None
+    if n != 29: print('SKIP: match report: expected 29 tags, got', n); return None
     t.save()
     return f'{n} tags'
