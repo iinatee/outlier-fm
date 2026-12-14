@@ -258,7 +258,7 @@
     background-color: var(--olr-action);
 }
 
-/* Drop-downs as outlined tiles 6px in from the panel. Nav menus: fixed 30px DropdownRow framed 6/2px; tile = #EntryKindSwitch 26px. */
+/* Drop-downs: outlined tiles; nav rows fixed 30px, tile #EntryKindSwitch 26px. */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
@@ -325,7 +325,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     border-color: var(--olr-accent);
 }
 
-/* ---- Bookmarks: compact text tabs sharing the bar (every bookmark listed by the layout patch; needs bookmark labels on). */
+/* ---- Bookmarks: compact text tabs sharing the bar. */
 #SecondaryNavigationBarTabs {
     flex-grow: 0;
     flex-shrink: 0;
@@ -499,4 +499,9 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 .anchor-stafftransferactivitytiles .tile-title-frame.tile-title-frame.tile-title-frame {
     padding-left: 7px;
     padding-right: 7px;
+}
+
+/* L19: back/forward clear of the club stripe */
+#MainNav .main-navigation-button .sibutton.sibutton.sibutton {
+    height: 40px;
 }

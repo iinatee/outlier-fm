@@ -235,3 +235,4 @@ screens didn't.
 | Competition headers keep FM's competition colour again (Nathan 14 Dec 08:20): `menus.competition_headers_slate` removed, competition news site + season preview headers out of `SLATE_HEADERS`, inbox story header veil only on club/nation colours | `menus.py`, `patches.py` | A1214-L15 |
 | Processing card: 8-tile layout kept (Nathan 08:37 likes it); the 5-tile cut (e2e6f00) was undone. Speed handled by timing each tile first (Data) | `menus.py` | A1214-L16 |
 | Club > Staff > Overview: Staff Transfer Activity 2x2 tile title whole (title row 7px sides instead of 12 on that tile only; title 131 px in a 125 px box) | `styles/chrome.uss` | A1214-L18 |
+| Header back/forward buttons 40px tall (FM 48) so they end clear of the club-colour stripe under the header | `styles/chrome.uss` | A1214-L19 |
