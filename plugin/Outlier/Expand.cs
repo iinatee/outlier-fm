@@ -1294,7 +1294,9 @@ internal static class Expand
                     vl.style.width = 52; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.flexShrink = 0;
                     var bar = Slots.Bar(r, scv / 100f, Charts.Band(st.T), 7, Track);
                     bar.style.flexGrow = 1; bar.style.marginLeft = 10; bar.style.marginRight = 8;
-                    var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : scv.ToString(CultureInfo.InvariantCulture), 12, Charts.Band(st.T), true);
+                    // 0.7.31 (A1214-D06): one kind of figure in the column: league rank, or a dash where FM gives
+                    // no rank (the bar and the hover tip still give its score).
+                    var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : "\u2013", 12, it.Rank > 0 ? Charts.Band(st.T) : Muted, true);
                     rk.style.width = 40; rk.style.unityTextAlign = TextAnchor.MiddleRight; rk.style.flexShrink = 0;
                     var ss = it;
                     Tip.Add(r, (_, __) => MeasureTip(ss));
@@ -1555,7 +1557,8 @@ internal static class Expand
             {
                 if (cand.x < pr.x + 2 || cand.xMax > pr.xMax - 2 || cand.y < pr.y + 2 || cand.yMax > pr.yMax - 2) continue;
                 if (taken.Any(t => t.Overlaps(cand))) continue;
-                if (sc.Pts.Any(o => o != pt && cand.Contains(At(o.V.x, o.V.y)))) continue;
+                // 0.7.31 (A1214-D06): a whole dot (radius ~7) counts, not only its centre.
+                if (sc.Pts.Any(o => o != pt && cand.Overlaps(DotRect(At(o.V.x, o.V.y))))) continue;
                 spot = cand;
                 break;
             }
@@ -1569,6 +1572,8 @@ internal static class Expand
             if (spot.Value.y > c.y + 4 || spot.Value.yMax < c.y - 4) l.style.unityTextAlign = TextAnchor.MiddleCenter;
         }
     }
+
+    private static Rect DotRect(Vector2 c) => new Rect(c.x - 9, c.y - 9, 18, 18);
 
     private static Tip.Info ScatterTip(Sc sc, Vector2 lp, Rect r)
     {
