@@ -28,7 +28,7 @@ internal static class Sections
         public readonly List<string> Order = new();
         public readonly Dictionary<string, string> CatOf = new();   // normalised title -> category
         public int Asked, Got;
-        public bool Read, Failed, Logged;
+        public bool Read, Failed, Logged, Own, Shown;
         public string Sig;
         public VisualElement Pw;
         public Rect Placed;
@@ -41,7 +41,8 @@ internal static class Sections
     private static readonly List<object> Keep = new();
     private static float _next;
     private static readonly Dictionary<IntPtr, (VisualElement Grid, float At)> GridOf = new();
-    private static int _notes;
+    private static int _notes;   // 0.7.22: the cap is 60 (0.7.21's ten went on "unnamed page" lines, so nothing after was logged)
+    private static bool _unnamedNoted;
     private const string All = "";
 
     public static void Tick(float now)
@@ -59,10 +60,10 @@ internal static class Sections
             else { gs = FindGrid(g); GridOf[g.Pointer] = (gs, now); }
             if (gs == null) continue;
             string tab = TabOf(gs, sw);
-            if (tab == null) { if (_notes++ < 10) Out.Line("sections: analytics grid under an unnamed page"); continue; }
-            if (!States.TryGetValue(gs.Pointer, out var st)) { st = new State { Grid = gs, Tab = tab }; States[gs.Pointer] = st; if (_notes++ < 10) Out.Line($"sections: {tab} analytics grid found"); }
+            if (tab == null) { if (!_unnamedNoted) { _unnamedNoted = true; Out.Line("sections: a grid under an unnamed page (not an analytics tab); skipped"); } continue; }
+            if (!States.TryGetValue(gs.Pointer, out var st)) { st = new State { Grid = gs, Tab = tab }; States[gs.Pointer] = st; if (_notes++ < 60) Out.Line($"sections: {tab} analytics grid found"); }
             try { Run(st, now); }
-            catch (Exception e) { st.Failed = true; if (_notes++ < 10) Out.Line("sections: " + e.Message); }
+            catch (Exception e) { st.Failed = true; if (_notes++ < 60) Out.Line("sections: " + e.Message); }
         }
     }
 
@@ -81,11 +82,12 @@ internal static class Sections
     internal static string CategoryFor(VisualElement grid, string title)
     {
         if (grid == null || !States.TryGetValue(grid.Pointer, out var st)) return null;
+        if (st.Own) return KwCat(title);
         return st.CatOf.TryGetValue(Norm(title), out var c) ? c : null;
     }
 
     internal static IReadOnlyList<string> Categories(VisualElement grid) =>
-        grid != null && States.TryGetValue(grid.Pointer, out var st) ? st.Order : (IReadOnlyList<string>)Array.Empty<string>();
+        grid != null && States.TryGetValue(grid.Pointer, out var st) ? (st.Own ? KwOrder : st.Order) : (IReadOnlyList<string>)Array.Empty<string>();
 
     private static void Drop()
     {
@@ -109,8 +111,8 @@ internal static class Sections
             {
                 st.Read = true;
                 Fm.Release(st.Handles);
-                if (_notes++ < 10) Out.Line($"sections: {st.Tab} analytics groups: " + string.Join(", ", st.Order.Select(c => $"{c} ({st.CatOf.Count(kv => kv.Value == c)})")));
-                if (st.Order.Count == 0) { st.Failed = true; return; }
+                if (_notes++ < 60) Out.Line($"sections: {st.Tab} analytics groups: " + string.Join(", ", st.Order.Select(c => $"{c} ({st.CatOf.Count(kv => kv.Value == c)})")));
+                if (st.Order.Count == 0 && _notes++ < 60) Out.Line($"sections: {st.Tab}: FM gave no visual groups; using Outlier's own sections");
             }
             else return;
         }
@@ -125,22 +127,24 @@ internal static class Sections
             if (c != null) matched++;
             cats.Add(c);
         }
-        if (matched * 2 < items.Count)
+        // FM's own groups when they cover most tiles; otherwise Outlier's sections by the tile's subject.
+        bool own = matched * 2 < items.Count;
+        if (own)
         {
-            if (!st.Logged) { st.Logged = true; if (_notes++ < 10) Out.Line($"sections: {st.Tab}: only {matched} of {items.Count} tiles match FM's groups ({string.Join(" | ", items.Take(4).Select(x => x.Title))}); no section bar"); }
-            ShowAll(items);
-            st.Bar?.RemoveFromHierarchy();
-            return;
+            for (int i = 0; i < items.Count; i++) cats[i] = KwCat(items[i].Title);
+            if (!st.Logged) { st.Logged = true; if (_notes++ < 60) Out.Line($"sections: {st.Tab}: {matched} of {items.Count} tiles match FM's groups; using Outlier's sections: " + string.Join(", ", KwOrder.Select(c => $"{c} {cats.Count(x => x == c)}").Where(x => !x.EndsWith(" 0"))) + $" (titles: {string.Join(" | ", items.Take(6).Select(x => x.Title))})"); }
         }
+        IReadOnlyList<string> order = own ? KwOrder : st.Order;
+        st.Own = own;
         if (!Chosen.TryGetValue(st.Tab, out var pick))
         {
-            pick = st.Order.FirstOrDefault(c => cats.Contains(c)) ?? All;
+            pick = All;   // 0.7.22: open on every tile; a section is one click away
             Chosen[st.Tab] = pick;
         }
         if (pick != All && !cats.Contains(pick)) { pick = All; Chosen[st.Tab] = All; }
 
         // The bar (rebuilt only when the counts or the choice change).
-        var counts = st.Order.Select(c => (c, cats.Count(x => x == c))).Where(x => x.Item2 > 0).ToList();
+        var counts = order.Select(c => (c, cats.Count(x => x == c))).Where(x => x.Item2 > 0).ToList();
         string sig = pick + "|" + string.Join(",", counts.Select(x => x.c + x.Item2)) + "|" + items.Count;
         if (st.Bar == null || st.Bar.panel == null || sig != st.Sig)
         {
@@ -148,6 +152,11 @@ internal static class Sections
             if (!BuildBar(st, counts, items.Count, pick)) return;
         }
         Place(st);
+        if (!st.Shown && st.Bar != null)
+        {
+            var wb = st.Bar.worldBound;
+            if (!float.IsNaN(wb.width) && wb.width > 1) { st.Shown = true; if (_notes++ < 60) Out.Line($"sections: {st.Tab} bar on screen at {wb} ({st.Bar.childCount - 1} chips, {(st.Own ? "Outlier's" : "FM's")} groups), Choose Visuals at {(st.Pw != null ? st.Pw.worldBound.ToString() : "?")}"); }
+        }
         // Show the chosen section only (every tick: FM may rebuild its tiles).
         for (int i = 0; i < items.Count; i++)
         {
@@ -167,7 +176,7 @@ internal static class Sections
     {
         st.AskedAt = now;
         var team = Fm.Context(st.Grid, "team", out var where);
-        if (team == null) { st.Failed = true; if (_notes++ < 10) Out.Line("sections: no team above the analytics grid"); return; }
+        if (team == null) { st.Failed = true; if (_notes++ < 60) Out.Line("sections: no team above the analytics grid"); return; }
         st.Asked++;
         st.Handles.Add(Fm.Request(team, "VisualisationDropDownData", v =>
         {
@@ -245,15 +254,16 @@ internal static class Sections
             {
                 var c = a.hierarchy[i];
                 if (c == null || IsAncestor(c, st.Grid)) continue;
-                foreach (var e in Walk(c, 0, 8))
-                    if (e.TryCast<SIFloatingPopupWidget>() != null) { host = a; row = c; break; }
+                foreach (var e in Walk(c, 0, 10))
+                    if (e.TryCast<SIFloatingPopupWidget>() != null || IsChooseVisuals(e)) { host = a; row = c; break; }
                 if (host != null) break;
             }
         }
-        if (host == null || row == null) { if (_notes++ < 10) Out.Line("sections: no Choose Visuals strip found"); st.Failed = true; return false; }
+        if (host == null || row == null) { if (_notes++ < 60) Out.Line("sections: no Choose Visuals strip found"); st.Failed = true; return false; }
         st.Host = host;
         st.Pw = null;
-        foreach (var e in Walk(row, 0, 8)) if (e.TryCast<SIFloatingPopupWidget>() != null) { st.Pw = e; break; }
+        foreach (var e in Walk(row, 0, 10)) if (e.TryCast<SIFloatingPopupWidget>() != null) { st.Pw = e; break; }
+        if (st.Pw == null) foreach (var e in Walk(row, 0, 10)) if (IsChooseVisuals(e)) { st.Pw = e.hierarchy.parent ?? e; break; }
         st.Bar?.RemoveFromHierarchy();
         var bar = new VisualElement { name = "olr-sections" };
         st.Bar = bar;
@@ -272,12 +282,18 @@ internal static class Sections
         cap.style.marginRight = 10;
         Chip(bar, st, $"All  {total}", All, pick == All);
         foreach (var (cat, n) in counts) Chip(bar, st, $"{cat}  {n}", cat, pick == cat);
-        if (_notes++ < 10) Out.Line($"sections: {st.Tab} bar in #{host.name}: " + string.Join(", ", counts.Select(x => $"{x.Cat} {x.N}")) + $"; showing {(pick == All ? "all" : pick)}");
+        if (_notes++ < 60) Out.Line($"sections: {st.Tab} bar in #{host.name}: " + string.Join(", ", counts.Select(x => $"{x.Cat} {x.N}")) + $"; showing {(pick == All ? "all" : pick)}");
         return true;
     }
 
     // Right-aligned in the strip, ending just left of FM's Choose Visuals button (FM's own All / Goalkeepers /
     // Defenders... chips keep the left of the strip on Player Analytics).
+    private static bool IsChooseVisuals(VisualElement e)
+    {
+        var t = e.TryCast<TextElement>();
+        return t != null && (t.text ?? "").IndexOf("Choose Visuals", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
     private static void Place(State st)
     {
         var bar = st.Bar; var host = st.Host;
@@ -314,6 +330,23 @@ internal static class Sections
         b.style.paddingLeft = 12; b.style.paddingRight = 12;
         b.style.marginLeft = 6;
         b.style.flexShrink = 0;
+    }
+
+    // Outlier's own sections, by the words in a tile's title (FM's titles: "GOAL OUTPUT", "AERIAL",
+    // "SET PIECE DEFENSIVE EFFICIENCY", "PRESSING INTENSITY", "CROSSING", ...). Order matters: set pieces first.
+    private static readonly string[] KwOrder = { "Attacking", "Possession", "Defending", "Set Pieces", "Goalkeeping", "General" };
+    private static readonly (string Cat, System.Text.RegularExpressions.Regex Re)[] Kw =
+    {
+        ("Set Pieces", new System.Text.RegularExpressions.Regex(@"set\s*piece|corner|free\s*kick|throw|penalt", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+        ("Goalkeeping", new System.Text.RegularExpressions.Regex(@"goalkeep|keeper|save|sweep", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+        ("Defending", new System.Text.RegularExpressions.Regex(@"defen|tackl|press|aerial|header|heading|block|clear|intercept|conced|against|duel|recover", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+        ("Attacking", new System.Text.RegularExpressions.Regex(@"goal|shot|shoot|attack|chance|cross|creat|xg|finish|output|dribbl|assist|threat|box", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+        ("Possession", new System.Text.RegularExpressions.Regex(@"pass|possess|progress|build|ball|distribut|carry|tempo", System.Text.RegularExpressions.RegexOptions.IgnoreCase)),
+    };
+    private static string KwCat(string title)
+    {
+        foreach (var (cat, re) in Kw) if (re.IsMatch(title ?? "")) return cat;
+        return "General";
     }
 
     private static string Norm(string s)

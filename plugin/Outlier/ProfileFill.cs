@@ -44,6 +44,23 @@ internal static class ProfileFill
         _text = text;
         _host = text.hierarchy.parent;
         _player = null;
+        _full = false;
+    }
+
+    // Nathan 13 Dec 23:59: "Use the outlier graphs instead here, not just as a replacement." The profile's
+    // Performance Data tile is now always Outlier's data view (league percentiles, band-coloured pizza,
+    // data score, peer group), the same as the hover card's DATA section; FM's average-only chart, table
+    // and verdict make way. Called by PerfTable with the tile's content row.
+    private static bool _full;
+    public static void Takeover(VisualElement row)
+    {
+        if (row == null || (_host != null && _host.Pointer == row.Pointer)) return;
+        Reset();
+        _text = row;
+        _host = row;
+        _player = null;
+        _full = true;
+        if (_notes++ < 12) Out.Line("profilefill: Performance Data tile taken over by Outlier's data view");
     }
 
     private static void Reset()
@@ -76,7 +93,7 @@ internal static class ProfileFill
                     Reset();
                     _player = p;
                     Ask(p, now);
-                    if (_notes++ < 10) Out.Line($"profilefill: FM has no report; reading the player from {where}");
+                    if (_notes++ < 10) Out.Line($"profilefill: {(_full ? "Performance Data" : "FM has no report")}; reading the player from {where}");
                     return;
                 }
             }
@@ -147,9 +164,16 @@ internal static class ProfileFill
         KeyFindings.Border(_panel, 1, KeyFindings.Hex(0x2B3644));
         KeyFindings.Radius(_panel, 6);
         _host.hierarchy.Add(_panel);
-        var note = KeyFindings.Lbl(_panel, "FM has too little analysis for its report yet. Outlier's view of his per-90 numbers so far:", 11.5f, KeyFindings.Muted);
-        note.style.marginBottom = 6;
-        var d = Hover.Fill(_panel, _values, Keep, 180f);
+        if (_full)
+        {
+            _panel.style.marginLeft = 0; _panel.style.marginRight = 0; _panel.style.marginTop = 2; _panel.style.marginBottom = 4;
+        }
+        else
+        {
+            var note = KeyFindings.Lbl(_panel, "FM has too little analysis for its report yet. Outlier's view of his per-90 numbers so far:", 11.5f, KeyFindings.Muted);
+            note.style.marginBottom = 6;
+        }
+        var d = Hover.Fill(_panel, _values, Keep, _full ? 200f : 180f);
         if (_notes++ < 12) Out.Line($"profilefill: built {d}, {_got}/{_asked} values, host {_host.layout}");
     }
 }

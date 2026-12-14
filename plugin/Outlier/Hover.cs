@@ -271,31 +271,100 @@ internal static class Hover
     private static int _boxNotes;
     private static readonly Color PlateFill = Hex(0x141B24, 0.97f), PlateLine = Hex(0x33404F);
 
+    // 23:57 "Still. Not. Boxed." (6th): 0.7.21's log shows the "cells" it found were one 1156x664 element
+    // (the whole card body: its plate is the rounded outline round the card in his shot). FM nests the
+    // tiles deeper and differently per card, so they are now found by GEOMETRY, not by tree shape: the
+    // card's layout (PlayerReportTooltipGridComposition, 14 x 8) says where each tile sits; the outermost
+    // element whose bounds match a tile's rect is that tile. Each gets a plate. The first card also writes
+    // a layout dump (name, type, classes, rect in grid units) so the log proves what was boxed.
+    private static readonly (string Name, int X, int Y, int W, int H)[] Layout =
+    {
+        ("banner", 0, 0, 10, 2), ("coach report", 10, 0, 4, 2), ("attributes", 0, 2, 10, 4),
+        ("positional ability", 10, 2, 4, 2), ("contract", 10, 4, 4, 2), ("form", 0, 6, 4, 2),
+        ("season stats", 4, 6, 4, 2), ("career stats", 8, 6, 2, 2), ("happiness", 10, 6, 2, 2), ("fitness", 12, 6, 2, 2),
+    };
+    private static IntPtr _boxedGrid;
+    private static readonly Dictionary<int, VisualElement> Found = new();
+    private static bool _dumped;
+    private static float _boxTries;
+
     private static void BoxTiles(VisualElement grid)
     {
         if (grid == null) return;
+        if (_boxedGrid != grid.Pointer) { _boxedGrid = grid.Pointer; Found.Clear(); _boxTries = 0; }
+        // Done: just make sure FM hasn't cleared a plate away.
+        if (Found.Count == Layout.Length)
+        {
+            foreach (var kv in Found) if (kv.Value.panel != null && !HasPlate(kv.Value)) Plate(kv.Value, 3f);
+            return;
+        }
         var holder = grid;
         for (int d = 0; d < 6 && holder.hierarchy.childCount == 1; d++) holder = holder.hierarchy[0];
-        if (holder.hierarchy.childCount < 2) return;   // FM hasn't built the cells yet: next frame
-        int n = 0;
-        for (int i = 0; i < holder.hierarchy.childCount; i++)
+        var rb = grid.worldBound;
+        if (float.IsNaN(rb.width) || rb.width < 200) rb = holder.worldBound;
+        if (float.IsNaN(rb.width) || rb.width < 200 || float.IsNaN(rb.height) || rb.height < 100) return;
+        float cw = rb.width / 14f, chh = rb.height / 8f;
+        float tol = Mathf.Min(cw, chh) * 0.3f;
+
+        // Every element in the card (breadth first, so the outermost match wins).
+        var q = new Queue<(VisualElement, int)>();
+        q.Enqueue((grid, 0));
+        var all = new List<(VisualElement E, int D)>();
+        while (q.Count > 0 && all.Count < 6000)
         {
-            var cell = holder.hierarchy[i];
-            if (cell == null || cell.name == SectionName || cell.name == PlateName) continue;
-            if (cell.resolvedStyle.display == DisplayStyle.None) continue;
-            var lb = cell.layout;
-            if (float.IsNaN(lb.width) || lb.width < 40 || lb.height < 30) continue;
-            n++;
-            if (lb.width > 500 && lb.height > 200 && !HasPlateBelow(cell)) PlateColumns(cell);
-            if (HasPlate(cell)) continue;
-            Plate(cell, 3f);
-            var s = cell.style;
-            s.paddingLeft = 10; s.paddingRight = 10; s.paddingTop = 8; s.paddingBottom = 8;
-            if (_boxNotes++ < 24) Note($"hover: plate on tile {i} #{cell.name} .{string.Join(".", cell.GetClasses())} {lb.width:0}x{lb.height:0} (holder #{holder.name}, {holder.hierarchy.childCount} cells)");
+            var (e, d) = q.Dequeue();
+            if (e == null || d > 18 || e.name == PlateName || e.name == SectionName) continue;
+            all.Add((e, d));
+            for (int i = 0; i < e.hierarchy.childCount; i++) q.Enqueue((e.hierarchy[i], d + 1));
         }
-        if (n > 0 && _boxNotes < 26 && _lastCells != n) { _lastCells = n; Note($"hover: {n} tiles plated"); }
+        for (int t = 0; t < Layout.Length; t++)
+        {
+            if (Found.ContainsKey(t)) continue;
+            var L = Layout[t];
+            float x0 = rb.xMin + L.X * cw, y0 = rb.yMin + L.Y * chh, x1 = x0 + L.W * cw, y1 = y0 + L.H * chh;
+            foreach (var (e, d) in all)
+            {
+                if (e.Pointer == grid.Pointer || e.Pointer == holder.Pointer) continue;
+                var wb = e.worldBound;
+                if (float.IsNaN(wb.width) || wb.width < 20) continue;
+                if (Mathf.Abs(wb.xMin - x0) > tol || Mathf.Abs(wb.xMax - x1) > tol || Mathf.Abs(wb.yMin - y0) > tol || Mathf.Abs(wb.yMax - y1) > tol) continue;
+                if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
+                Found[t] = e;
+                Plate(e, 3f);
+                var st = e.style;
+                st.paddingLeft = 8; st.paddingRight = 8; st.paddingTop = 6; st.paddingBottom = 6;
+                if (_boxNotes++ < 40) Note($"hover: plate on {L.Name}: #{e.name} {e.GetType().Name} [{Classes(e)}] depth {d}, {wb.width:0}x{wb.height:0} at ({wb.xMin - rb.xMin:0},{wb.yMin - rb.yMin:0}) in the card");
+                if (t == 2) _colsFor = e;
+                break;
+            }
+        }
+        if (_colsFor != null && _colsFor.panel != null && !HasPlateBelow(_colsFor)) PlateColumns(_colsFor);
+        _boxTries++;
+        if (Found.Count == Layout.Length && _boxNotes < 44) { _boxNotes++; Note($"hover: all {Layout.Length} tiles plated (card {rb.width:0}x{rb.height:0}, cell {cw:0}x{chh:0})"); }
+        if (!_dumped && (Found.Count == Layout.Length || _boxTries == 40))
+        {
+            _dumped = true;
+            if (Found.Count < Layout.Length)
+                Note($"hover: only {Found.Count} of {Layout.Length} tiles matched after 40 frames; missing: {string.Join(", ", Enumerable.Range(0, Layout.Length).Where(i => !Found.ContainsKey(i)).Select(i => Layout[i].Name))}");
+            Note($"hover: layout dump, card {rb} (rect in grid units x,y,w,h)");
+            int lines = 0;
+            foreach (var (e, d) in all)
+            {
+                var wb = e.worldBound;
+                if (float.IsNaN(wb.width) || wb.width < cw * 0.9f || wb.height < chh * 0.4f) continue;
+                if (lines++ > 260) break;
+                Note($"hover: dump {new string(' ', Mathf.Min(d, 18))}#{e.name} {e.GetType().Name} [{Classes(e)}] ({(wb.xMin - rb.xMin) / cw:0.0},{(wb.yMin - rb.yMin) / chh:0.0},{wb.width / cw:0.0},{wb.height / chh:0.0}) bg {e.resolvedStyle.backgroundColor.a:0.00}{(e.ShouldClip() ? " clip" : "")}");
+            }
+        }
     }
-    private static int _lastCells, _noCols;
+    private static VisualElement _colsFor;
+
+    private static string Classes(VisualElement e)
+    {
+        try { var l = new Il2CppSystem.Collections.Generic.List<string>(e.GetClasses()); var parts = new List<string>(); for (int k = 0; k < l.Count; k++) parts.Add(l[k]); return string.Join(".", parts); }
+        catch { return ""; }
+    }
+    private static int _noCols;
 
     // Columns already plated somewhere inside this tile (a cheap walk: stops at the first plate found).
     private static bool HasPlateBelow(VisualElement tile)
@@ -357,7 +426,7 @@ internal static class Hover
                     Plate(c, -5f);
                     c.style.overflow = Overflow.Visible;
                 }
-                if (_boxNotes++ < 26) Note($"hover: plated {cols.Count} attribute columns in #{e.name} ({string.Join(", ", cols.Select(c => "#" + c.name + " " + c.layout.width.ToString("0")))})");
+                if (_boxNotes++ < 44) Note($"hover: plated {cols.Count} attribute columns in #{e.name} ({string.Join(", ", cols.Select(c => "#" + c.name + " " + c.layout.width.ToString("0")))})");
                 return;
             }
             for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
