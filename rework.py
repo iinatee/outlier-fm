@@ -806,3 +806,45 @@ def fixture_match_report(ctx):
     if n != 29: print('SKIP: match report: expected 29 tags, got', n); return None
     t.save()
     return f'{n} tags'
+
+
+@patch(GAMEWORLD, 'Fixture Schedule: match report bars in the clubs\' match kit colours')
+def fixture_match_report_colours(ctx):
+    """Nathan 00:24: "should be club colours". FM's in-match stats (MatchStats_4x8) colour each half of a split bar with an
+    SIStyleSetter bound to HomeTeamKit/AwayTeamKit.TextBackgroundColour (Team.KitForMatch: FM picks a non-clashing kit).
+    Those setters are copied into each bar half here; a remapper round #Stats gives them the two kits from the fixture."""
+    t = ctx.tree('MatchReportTile_8x4'); g = ctx.other(GLOBAL)
+    if not t or 'MatchStats_4x8' not in g or t.named('OlrKits'): print('SKIP: match report colours'); return None
+    src = Tree(g['MatchStats_4x8'])
+    setters = {}
+    for rid, r in src.refs.items():
+        if not (r.get('data') or {}).get('m_FullTypeName', '').endswith('SIStyleSetter'): continue
+        d = (src.sd(r) or {}).get('data') or {}
+        if d.get('BindFunction'):
+            p = d['BindFunction']['m_inputs']['m_variable']['m_argumentBytes']
+            side = 'home' if b'HomeTeamKit' in bytes(p) else 'away' if b'AwayTeamKit' in bytes(p) else None
+            if side and side not in setters: setters[side] = rid
+    stats = _one(t, 'Stats', 'match report colours'); ms = _one(t, 'MatchStats', 'match report colours')
+    if len(setters) != 2 or not stats or not ms: print('SKIP: match report colours: parts', setters); return None
+    # remapper between #MatchStats and #Stats
+    rm0 = next(rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper')
+    el = copy.deepcopy(t.refs[rm0]); sd = copy.deepcopy(t.sd(el)); w, srid, u = t.rid(), t.rid(), t.uid(975001)
+    el['rid'] = w; el['data'].update({'m_Id': u, 'm_Parent': {'rid': ms}, 'm_Children': [{'rid': stats}],
+                                      'm_SerializedData': {'rid': srid}, 'm_RuleIndex': -1, 'm_Classes': ['flex-grow-class', 'olr-mr-row']})
+    sd['rid'] = srid; sd['data']['uxmlAssetId'] = u; sd['data']['name'] = 'OlrKits'
+    sd['data']['Mappings'] = [{'m_serialisedType': 0, 'from': f, 'to': {'m_path': p}, 'type': {'id': 0}}
+                              for f, p in (('HomeTeamKit', 'fixture.HomeTeam.KitForMatch'), ('AwayTeamKit', 'fixture.AwayTeam.KitForMatch'))]
+    t.R.extend([el, sd]); t.refs[w] = el; t.refs[srid] = sd
+    kids = t.refs[ms]['data']['m_Children']; kids[kids.index({'rid': stats})] = {'rid': w}
+    t.refs[stats]['data']['m_Parent'] = {'rid': w}
+    # each bar half: FM's plain coloured child -> the kit-coloured setter (with its own child)
+    n = 0
+    for half, side in (('custom-slidable-bar-left', 'home'), ('custom-slidable-bar-right', 'away')):
+        for h in t.named(half):
+            old = t.children(h)
+            if len(old) != 1: print('SKIP: match report colours: bar half', h); return None
+            t.refs[h]['data']['m_Children'] = []
+            t.refs[h]['data']['m_Children'].append({'rid': t.clone(src, setters[side], h, 975101 + n * 10)}); n += 1
+    if n != 10: print('SKIP: match report colours: halves', n); return None
+    t.save()
+    return f'{n} bar halves in kit colours'
