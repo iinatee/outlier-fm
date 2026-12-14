@@ -1021,20 +1021,22 @@ def tactics_tile_buttons(ctx):
     return f'{n} rows' if n else None
 
 
-@patch(GAMEWORLD, 'Competitions cards: cup tie names whole (two lines when long, score column centred)')
+@patch(GAMEWORLD, 'Competitions cards: cup tie names whole on one line (score column centred)')
 def cup_tie_names(ctx):
     """Portal > Competitions cup cards (CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock). A1214-S08, dump
     B11-s08-tie-p: #LeftSide/#RightSide are INLINE width 50% around the score, so each name gets ~123 px of a 325 px
-    row and "Roda JC Kerkrade" (~163) was cut. Attempt 1 dropped the 50% (names whole, B12) but the score boxes then
-    stepped 718-762 px row to row on the KNVB list (ragged). Now the halves stay (score centred) and a long name takes
-    a second line: the 43.75 px list row fits two 16.4 px lines once its padding is 5 px top and bottom."""
+    row and "Roda JC Kerkrade" (text 116.8 + icon 13.8 + gaps 11.8) was cut. Attempt 1 dropped the 50% (names whole,
+    B12) but the score boxes stepped row to row (ragged). Attempts 2-3 wrapped long names, which cannot work: the list
+    rows are fixed height (38.5 KNVB, 43.75 single) and UI Toolkit never re-wraps a shrunk text (B16 dump). Reviewer
+    fix (attempt 4): halves stay; rework.uss wins ~14 px per side (row padding 7.9 -> 2, agg/result-type gap 7.9 -> 2,
+    icon gap 3.9 -> 2) and sets the names at 13 px (116.8 -> 108.5), so every name seen fits on one line."""
     t = ctx.tree('CompetitionStatesLeagueTableStagesCupTieRow_ForCompetitionBlock')
     if not t: print('SKIP: cup tie row not found'); return None
     ids = {k: _one(t, k, 'cup tie row') for k in ('LeftSide', 'RightSide', 'Row')}
     if not all(ids.values()): return None
     pad = next((r for r in t.with_class('padding-global-padding-regular') if ids['Row'] in t.children(r)), None)
     if pad is None: print('SKIP: cup tie row padding element not found'); return None
-    n = _tag(t, ids['LeftSide'], 'olr-tie-side', 'olr-tie-home') + _tag(t, ids['RightSide'], 'olr-tie-side')
+    n = _tag(t, ids['LeftSide'], 'olr-tie-side', 'olr-tie-home') + _tag(t, ids['RightSide'], 'olr-tie-side', 'olr-tie-away')
     n += _tag(t, pad, 'olr-tie-pad'); t.save()
     return f'{n} tags'
 

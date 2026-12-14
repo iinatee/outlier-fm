@@ -714,19 +714,36 @@
     padding-right: 3px;
 }
 
-/* Cup ties (S08): long names wrap to 2 lines (max-width: shrink alone never re-wraps, B14 dump) */
+/* Cup ties (S08): names on one line, halves kept; no wrap (fixed-height rows) */
 .olr-tie-side #primary-text {
-    white-space: normal;
-    max-width: 98px;
+    font-size: 13px;
 }
 
 .olr-tie-home #primary-text {
     -unity-text-align: middle-right;
 }
 
+.olr-tie-home .club-icon-small.club-icon-small.club-icon-small {
+    margin-left: 2px;
+}
+
+.olr-tie-away .club-icon-small.club-icon-small.club-icon-small {
+    margin-right: 2px;
+}
+
+.olr-tie-home #AggScore,
+.olr-tie-home #ResultTypeInfo {
+    margin-left: 2px;
+}
+
+.olr-tie-away #AggScore,
+.olr-tie-away #ResultTypeInfo {
+    margin-right: 2px;
+}
+
 .olr-tie-pad.olr-tie-pad {
-    padding-top: 5px;
-    padding-bottom: 5px;
+    padding-left: 2px;
+    padding-right: 2px;
 }
 
 /* S09: venue letter clear of the result dot */
