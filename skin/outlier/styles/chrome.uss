@@ -20,6 +20,13 @@
     background-color: var(--olr-deep);
 }
 
+/* HT/FT reports draw over the live 3D stadium: near-opaque frame, stadium tint cleared (from matchday.uss, A1214-G01) */
+#HalfTimeReport #Card-frame,
+#FullTimeReport #Card-frame {
+    background-color: rgba(11, 16, 22, 0.97);
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+}
+
 /* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
    screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
    opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
@@ -270,9 +277,15 @@
     border-color: var(--olr-raised-2);
     border-radius: 0;
 }
+/* hover/open: the row keeps the panel colour, the tile inside it lights up (B1: --olr-hover row under a 55% tile read as no change) */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-raised-2);
+}
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover #EntryKindSwitch,
+.sub-dropdown-content-container.visual-highlighted.visual-highlighted.visual-highlighted #EntryKindSwitch {
+    background-color: var(--olr-action);
+    border-color: var(--olr-accent);
 }
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
     margin: -3px -28px 0 -24px;
@@ -290,17 +303,14 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     border-color: var(--olr-border);
     border-radius: 5px;
 }
-ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default:hover #EntryKindSwitch {
-    border-color: var(--olr-border-strong);
-}
 .sub-dropdown-content-container > #RightIconIndicator.indicator.indicator {
     margin-right: 8px;
 }
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
-    background-color: var(--olr-hover);
-    border-color: var(--olr-border-strong);
+    background-color: var(--olr-action);
+    border-color: var(--olr-accent);
 }
 
 /* ---- Bookmarks (second bar, right). With the layout patch every bookmark is listed, so they become compact text tabs

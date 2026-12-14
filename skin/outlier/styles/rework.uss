@@ -155,11 +155,9 @@
     border-top-right-radius: 4px;
 }
 
+/* B1 audit: no competition colouring (Nathan 00:39), so the colour layer goes */
 .olr-cmp-tint.olr-cmp-tint.olr-cmp-tint {
-    top: 0;
-    bottom: auto;
-    height: 4px;
-    opacity: 1;
+    display: none;
 }
 
 .olr-cmp-head.olr-cmp-head.olr-cmp-head {
@@ -676,3 +674,10 @@
 .olr-mr-num.olr-mr-num.olr-mr-num { min-width: 56px; max-width: 56px; flex-grow: 0; flex-shrink: 0; justify-content: center; }
 .olr-mr-track.olr-mr-track.olr-mr-track { flex-grow: 1; min-width: 0; }
 .olr-mr-track .left-right-progress-bar-track.left-right-progress-bar-track { flex-grow: 1; height: 10px; }
+/* calendar fixture cards: slate, no competition colour (A1214-S04) */
+.olr-fxbg.olr-fxbg.olr-fxbg {
+    background-color: var(--olr-raised-2);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 3px;
+}

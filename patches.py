@@ -1026,9 +1026,11 @@ def _use(t, alias, guid):
         t.tt['m_Usings'].sort(key=lambda u: u['alias'])
 
 
-def _date_format(t, rid, old, new):
+def _date_format(t, rid, old, new, new_id=None):
     """swap a date text's format string (FM's own variants, e.g. [%date#1-short_no_year]) in its text function's
-    arguments, keeping the argument and string length prefixes right"""
+    arguments, keeping the argument and string length prefixes right. FM looks the text up by the TranslationID's NUMBER
+    (the 4 bytes before the string; the string is only its source text): new_id must be the id FM itself uses for `new`
+    (B1, 14 Dec: the string alone changed nothing, the card kept "21/8/2033")."""
     import struct
     from engine import vs
     d = t.sd(t.refs[rid])['data']; v = d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']
@@ -1037,7 +1039,12 @@ def _date_format(t, rid, old, new):
     i, at, out = 1, b.index(o), bytearray(b[:1])
     while i < len(b):
         ln = struct.unpack_from('<I', b, i)[0]; body = b[i + 4:i + 4 + ln]
-        if i + 4 <= at < i + 4 + ln: body = body.replace(o, n)
+        if i + 4 <= at < i + 4 + ln:
+            j = body.index(o)
+            if new_id is not None:
+                if body[j - 1] != 1: raise ValueError('translation id not where expected')
+                body = body[:j - 5] + struct.pack('<I', new_id) + body[j - 1:]
+            body = body.replace(o, n)
         out += struct.pack('<I', len(body)) + body; i += 4 + ln
     v['m_argumentBytes'] = list(out); d['DebugDisplay'] = '00/00'
 
@@ -1068,7 +1075,9 @@ def form_card(ctx):
     t.refs[root]['data']['m_Children'].insert(0, {'rid': card})
     def add(rid): t.refs[card]['data']['m_Children'].append({'rid': rid}); return rid
     dr = add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date']))
-    _date_format(t, dr, '[%date#1]', '[%date#1-short_no_year]')   # Nathan 14 Dec 00:39: "21/8/2033" crammed the card
+    # Nathan 14 Dec 00:39: "21/8/2033" crammed the card. FM has no standalone short_no_year text; shortest_no_year (FM's
+    # DateCell_ShortestNoYear, translation 43440) gives "21/8"
+    _date_format(t, dr, '[%date#1]', '[%date#1-shortest_no_year]', 43440)
     teams, _ = t.add_ve(card, ['olr-fc-teams'], '', 1750000021); add(teams)
     def crest(side, uid):
         rm = _remapper(t, icon, teams, uid, {'team': f'playerform.fixture.{side}'}, 'olr-fc-crest', '')
@@ -1264,7 +1273,10 @@ def nav_tiles(ctx):
 # accent in the header stripe and crests.
 SLATE_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
                  'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
-                 'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock')
+                 'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
+                 # Portal > News Home and the other news sites (B1 audit 14 Dec: yellow club wash behind 'News Home')
+                 'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
+                 'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
 
 
 @patch(GAMEWORLD, 'Report and site headers: slate instead of a full club-colour band')
