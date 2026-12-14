@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Fixture Schedule match report (rework thread's MatchReportTile_8x4, remapper #OlrKits): the split bars
+// take each club's primary colour. When the two primaries are too close to tell apart, the away halves take
+// the away club's secondary colour, or neutral slate #5B6B80 if that also clashes or is near-white.
+// Applied inline on the away-half setters (under #custom-slidable-bar-right) once the tile has bound.
+// Logged as "kits:".
+internal static class Kits
+{
+    private static readonly Dictionary<IntPtr, float> Seen = new();
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static int _notes, _applyNotes, _seenNotes;
+    private static void Note(string s) { if (_notes++ < 30) Out.Line("kits: " + s); }
+    private static readonly Color Slate = new(0x5B / 255f, 0x6B / 255f, 0x80 / 255f, 1f);
+
+    public static bool Wants(VisualElement e) => e.name == "OlrKits";
+
+    public static void Notice(VisualElement tile)
+    {
+        float now = Time.realtimeSinceStartup;
+        if (Seen.TryGetValue(tile.Pointer, out var at) && now - at < 4f) return;
+        Seen[tile.Pointer] = now;
+        var homes = new List<VisualElement>(); var aways = new List<VisualElement>();
+        foreach (var e in Walk(tile, 0))
+        {
+            bool l = e.name == "custom-slidable-bar-left", r = e.name == "custom-slidable-bar-right";
+            if (!l && !r) continue;
+            foreach (var c in Walk(e, 0))
+                if (c.ClassListContains("base-template-grow") && Fm.Cls(c).Contains("SIStyleSetter")) (l ? homes : aways).Add(c);
+        }
+        if (homes.Count == 0 || aways.Count == 0) return;
+        // FM's own colour (our inline override cleared first, so the comparison sees the club colours).
+        Color home = homes[0].resolvedStyle.backgroundColor;
+        Color away = FmColour(aways[0]);
+        if (home.a < 0.05f || away.a < 0.05f) return;   // not bound yet
+        bool clash = Clash(home, away);
+        if (_seenNotes++ < 4) Note($"match report bars: home {Hex(home)} x{homes.Count}, away {Hex(away)} x{aways.Count} -> {(clash ? "CLASH" : "distinct")}");
+        if (!clash) { Clear(aways); return; }
+        var fx = Fm.Context(tile, "fixture", out _);
+        if (fx == null) { Apply(aways, Slate, "slate (no fixture value)", home, away); return; }
+        bool done = false;
+        Handles.Add(Fm.Request(fx, "AwayTeam.Club.SecondaryColor", v =>
+        {
+            if (done) return;
+            done = true;
+            var c2 = Parse(v, out string raw);
+            if (c2 == null) { Apply(aways, Slate, $"slate (secondary unreadable: {raw})", home, away); return; }
+            var s = c2.Value;
+            bool white = s.r > 0.85f && s.g > 0.85f && s.b > 0.85f;
+            if (Clash(home, s) || white) Apply(aways, Slate, $"slate (secondary {Hex(s)} {(white ? "near-white" : "also clashes")})", home, away);
+            else Apply(aways, s, $"away secondary {Hex(s)}", home, away);
+        }));
+        if (Handles.Count > 200) Fm.Release(Handles);
+    }
+
+    // FM's colour for an away half: if we recoloured it and FM hasn't since, the colour FM had before.
+    private static Color FmColour(VisualElement e)
+    {
+        var now = e.resolvedStyle.backgroundColor;
+        if (_applied.TryGetValue(e.Pointer, out var ours) && Near(now, ours) && _fm.TryGetValue(e.Pointer, out var fm)) return fm;
+        _applied.Remove(e.Pointer);
+        return now;
+    }
+    private static bool Near(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.01f;
+    private static readonly Dictionary<IntPtr, Color> _applied = new();
+    private static readonly Dictionary<IntPtr, Color> _fm = new();
+
+    private static void Apply(List<VisualElement> aways, Color c, string why, Color home, Color away)
+    {
+        foreach (var a in aways)
+        {
+            if (!_applied.ContainsKey(a.Pointer)) _fm[a.Pointer] = a.resolvedStyle.backgroundColor;
+            a.style.backgroundColor = c;
+            _applied[a.Pointer] = c;
+        }
+        if (_applyNotes++ < 8) Note($"primaries clash (home {Hex(home)}, away {Hex(away)}): {aways.Count} away halves -> {why}");
+    }
+
+    private static void Clear(List<VisualElement> aways)
+    {
+        foreach (var a in aways)
+            if (_applied.Remove(a.Pointer) && _fm.TryGetValue(a.Pointer, out var fm)) a.style.backgroundColor = fm;
+    }
+
+    // Close in RGB (distance under ~60 of 255) or same hue family at similar lightness.
+    private static bool Clash(Color a, Color b)
+    {
+        float dr = (a.r - b.r) * 255, dg = (a.g - b.g) * 255, db = (a.b - b.b) * 255;
+        if (Mathf.Sqrt(dr * dr + dg * dg + db * db) < 60f) return true;
+        Color.RGBToHSV(a, out var ha, out var sa, out var va);
+        Color.RGBToHSV(b, out var hb, out var sb, out var vb);
+        float dh = Mathf.Abs(ha - hb); dh = Mathf.Min(dh, 1 - dh);
+        return sa > 0.25f && sb > 0.25f && dh < 0.04f && Mathf.Abs(va - vb) < 0.15f;
+    }
+
+    private static Color? Parse(SI.Core.TypedValue v, out string raw)
+    {
+        raw = Fm.Describe(v);
+        try
+        {
+            var o = v?.Get();
+            if (o != null)
+            {
+                try { var c = o.Unbox<Color>(); return c; } catch { }
+                try { var c32 = o.Unbox<Color32>(); return (Color)c32; } catch { }
+            }
+        }
+        catch { }
+        var m = Regex.Match(raw ?? "", @"#?([0-9A-Fa-f]{6})\b");
+        if (m.Success && ColorUtility.TryParseHtmlString("#" + m.Groups[1].Value, out var h)) return h;
+        var f = Regex.Matches(raw ?? "", @"\d+(\.\d+)?");
+        if (f.Count >= 3)
+        {
+            float x = float.Parse(f[0].Value, CultureInfo.InvariantCulture), y = float.Parse(f[1].Value, CultureInfo.InvariantCulture), z = float.Parse(f[2].Value, CultureInfo.InvariantCulture);
+            if (x <= 1 && y <= 1 && z <= 1 && raw.Contains(".")) return new Color(x, y, z, 1);
+            if (x <= 255 && y <= 255 && z <= 255) return new Color(x / 255f, y / 255f, z / 255f, 1);
+        }
+        return null;
+    }
+
+    private static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
+
+    private static IEnumerable<VisualElement> Walk(VisualElement e, int depth)
+    {
+        if (e == null || depth > 20) yield break;
+        yield return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+            foreach (var c in Walk(e.hierarchy[i], depth + 1)) yield return c;
+    }
+}

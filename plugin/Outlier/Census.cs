@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using FM.UI;
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Names what is on screen, so the next panels (squad data first) can be mounted on the right element.
+// Each time the screen changes it logs one "census:" line: the tile grids shown (by composition set)
+// and the large tables and lists. The walk is spread across frames, a few hundred elements a frame.
+internal static class Census
+{
+    private static readonly List<VisualElement> Roots = new();
+    private static float _tipAt;
+    private static Stack<(VisualElement, int)> _walk;
+    private static readonly List<string> Found = new();
+    private static string _last;
+    private static float _next;
+    private static int _lines;
+    private const int PerFrame = 60, MaxLines = 80;
+
+    public static void Seen(VisualElement e)
+    {
+        if (e == null) return;
+        try
+        {
+            var r = e.panel?.visualTree;
+            if (r == null) return;
+            foreach (var x in Roots) if (x.Pointer == r.Pointer) return;
+            if (Roots.Count < 4) Roots.Add(r);
+        }
+        catch { }
+    }
+
+    public static void Tick(float now)
+    {
+        if (Roots.Count == 0 && now >= _tipAt)
+        {
+            _tipAt = now + 3f;
+            try { Seen(SI.Bindable.Tooltip.s_visuals?.m_contentContainer); } catch { }
+        }
+        if (Roots.Count == 0) return;
+        try
+        {
+            if (_walk == null)
+            {
+                if (now < _next) return;
+                _next = now + 2f;
+                _walk = new Stack<(VisualElement, int)>();
+                foreach (var r in Roots) _walk.Push((r, 0));
+                Found.Clear();
+            }
+            for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
+            {
+                var (e, d) = _walk.Pop();
+                if (e == null || d > 60) continue;
+                if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
+                if (e.name != null && e.name.StartsWith("olr-")) continue;
+                Note(e);
+                for (int i = e.hierarchy.childCount - 1; i >= 0; i--) _walk.Push((e.hierarchy[i], d + 1));
+            }
+            if (_walk.Count > 0) return;
+            _walk = null;
+            Found.Sort(StringComparer.Ordinal);
+            string sig = string.Join(" | ", Found);
+            if (sig == _last || _lines >= MaxLines) return;
+            _last = sig;
+            _lines++;
+            Out.Line("census: " + (sig.Length > 1500 ? sig.Substring(0, 1500) + " …" : sig));
+        }
+        catch (Exception ex) { _walk = null; if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
+    }
+
+    // Skin thread 00:15: a one-shot dump of an open nav dropdown (Tactics menu, settings menu) so the
+    // dropdown boxes can be fixed from facts. Found when the census meets one of the menu's item texts.
+    private static readonly HashSet<string> MenuDumped = new();
+    private static void MenuDiag(VisualElement e)
+    {
+        if (MenuDumped.Count >= 4) return;
+        var t = e.TryCast<TextElement>();
+        if (t == null) return;
+        string txt = Fm.Text(t.text ?? "").Trim();
+        string which = txt == "Tactics Feedback" ? "tactics" : txt == "Save Game As" ? "settings" : null;
+        if (which == null || MenuDumped.Contains(which)) return;
+        // The menu: the first ancestor holding 4+ rows (children of similar height), else 5 levels up.
+        VisualElement menu = null;
+        var a = e.hierarchy.parent;
+        for (int up = 0; up < 8 && a != null; up++, a = a.hierarchy.parent)
+            if (a.hierarchy.childCount >= 4 && a.worldBound.height > 80 && Column(a)) { menu = a; break; }
+        if (menu == null) return;
+        var top = menu.hierarchy.parent ?? menu;
+        MenuDumped.Add(which);
+        Out.Line($"menudiag: {which} menu, rows under #{menu.name}, dump from its parent #{top.name}");
+        Dump(top, 0, 5);
+    }
+
+    // A dropdown's rows: 4+ children stacked in one column (same x, rising y), not a tab strip.
+    private static bool Column(VisualElement a)
+    {
+        var rows = new List<Rect>();
+        for (int i = 0; i < a.hierarchy.childCount; i++) { var r = a.hierarchy[i].worldBound; if (!float.IsNaN(r.width) && r.width > 50 && r.height > 8) rows.Add(r); }
+        if (rows.Count < 4) return false;
+        for (int i = 1; i < rows.Count; i++) if (Mathf.Abs(rows[i].x - rows[0].x) > 6 || rows[i].y <= rows[i - 1].y) return false;
+        return true;
+    }
+
+    private static int _dumpLines;
+    private static void Dump(VisualElement e, int d, int max)
+    {
+        if (e == null || d > max || _dumpLines > 400) return;
+        _dumpLines++;
+        string cls = "";
+        try { var l = new Il2CppSystem.Collections.Generic.List<string>(e.GetClasses()); var parts = new List<string>(); for (int k = 0; k < l.Count; k++) parts.Add(l[k]); cls = string.Join(".", parts); } catch { }
+        var rs = e.resolvedStyle;
+        var wb = e.worldBound;
+        string txt = null;
+        try { var t = e.TryCast<TextElement>(); if (t != null) txt = Fm.Text(t.text ?? ""); } catch { }
+        Out.Line($"menudiag: {new string(' ', d * 2)}#{e.name} {e.GetIl2CppType().Name} [{cls}] ({wb.x:0.#},{wb.y:0.#} {wb.width:0.#}x{wb.height:0.#}) bg {rs.backgroundColor.a:0.00} border {rs.borderTopWidth:0.#}/{rs.borderLeftWidth:0.#} margin {rs.marginLeft:0.#},{rs.marginRight:0.#} pad {rs.paddingLeft:0.#},{rs.paddingRight:0.#}{(txt != null ? " '" + txt + "'" : "")}{(rs.display == DisplayStyle.None ? " HIDDEN" : "")}");
+        for (int i = 0; i < e.hierarchy.childCount; i++) Dump(e.hierarchy[i], d + 1, max);
+    }
+
+    private static void Note(VisualElement e)
+    {
+        if (e.name == "FirstTeam") ClubSite.Notice(e);
+        else if (e.name == "SelectedRightPlayerSwitch") Compare.Notice(e);
+        else if (ProfileFill.Wants(e)) ProfileFill.Notice(e);
+        else if (Finance.Wants(e)) Finance.Notice(e);
+        else if (Staff.Wants(e)) Staff.Notice(e);
+        else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
+        else if (Kits.Wants(e)) Kits.Notice(e);
+        if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
+        MenuDiag(e);
+        string type;
+        try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
+        if (type == "StreamedTable") TableHeads.Notice(e);
+        if (Found.Count >= 40 || _lines >= MaxLines) return;
+        var g = e.TryCast<ScalableBindableGridLayoutElement>();
+        if (g != null)
+        {
+            string set = null;
+            try { set = g.m_gridCompositionSet?.name; } catch { }
+            Found.Add($"grid {set ?? "?"} #{e.name} {Size(e)}");
+            return;
+        }
+        string nm = e.name ?? "";
+        bool table = type.Contains("Table") || type.Contains("ListView") || type.Contains("Grid")
+                     || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (!table) return;
+        var r = e.layout;
+        if (float.IsNaN(r.width) || r.width < 400 || r.height < 150) return;
+        Found.Add($"{type} #{nm} {Size(e)}");
+    }
+
+    private static string Size(VisualElement e)
+    {
+        var r = e.worldBound;
+        return float.IsNaN(r.width) ? "?" : $"{r.x:0},{r.y:0} {r.width:0}x{r.height:0}";
+    }
+}
