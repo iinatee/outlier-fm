@@ -101,3 +101,9 @@ screens didn't.
 |---|---|---|
 | Hover card polish: Coach/Scout Report, Positional Ability and Happiness titles in the tiles' accent colour (they were white beside accent tile titles); the injury name in the Fitness tile wraps at 15px instead of cutting to "A moderate ..."; no vertical scrollbar inside the card (Season Stats showed one beside its four rows). Comments in `cards.uss` shortened (-1.4 KB) and one older rule boosted by `tools_specificity.py` | `styles/cards.uss` | A1214-L01 |
 | `tools_specificity.py` run on all Look sheets: the dropdown-row highlight rule and the injury-length pill text colours (`.olr-inj-*`) now carry the extra weight, so FM's rules can't win over them | `styles/chrome.uss`, `styles/menus.uss` | G3 |
+
+## Screens (from 14 Dec 2026, `rework.py`, `matchday.py`, Screens' sheets)
+
+- `rework.uss`: the six player-stats picker and profile scroll rules carry their extra weight on FM's class (`.x.x.x`)
+  instead of on the Outlier ancestor, so `tools_specificity.py` leaves the sheet unchanged. Same specificity, same look.
+  Four long comments shortened (Screens sheets 68.2 of 68.4 KB).
