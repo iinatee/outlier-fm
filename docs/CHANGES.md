@@ -117,3 +117,12 @@ screens didn't.
 | News Home and the other news site headers (Club, For You, Around The World, Nation, Transfers Hub): slate gradient instead of the club-colour wash | `patches.py` (`report_headers_slate` list; gameworld bundle) | A1214-L05 |
 | Nav and gear dropdowns: hovering a row lights its tile (action blue with an accent outline); the row behind stays the panel colour | `styles/chrome.uss` | A1214-L06 |
 | Ownership: `.tactics-pitch-block` rule dropped (Screens'); Tactics header flat slate (`--start/--end-colour`, background) and the HT/FT `#Card-frame` near-opaque fill taken over from Screens | `styles/sweep.uss`, `styles/chrome.uss` | A1214-G01 |
+- A1214-G01: `.frame-tactics-nav-menu` rule and the HT/FT `#Card-frame` fill removed from Screens' sheets (Look carries
+  them in sweep.uss / chrome.uss); `.tactics-pitch-block` stays in screens.uss and now also sets its border colour.
+- A1214-S02 (`ui-tileslayouts`): competition overview side column = fixtures 4x3 (FM's 2-fixture template) over team
+  stats 4x5, so the team stats lists (2 x 2 rows of 50 px plus headings) show whole.
+- A1214-S04 (`ui-visualtreeassets_assets_global`, `rework.uss`): FixtureBackground's competition colour and art layers
+  hidden; calendar fixture cards (General_*/Training_*Fixture*, in-match calendar card) are raised slate cards
+  (.olr-fxbg). Competitions page and Competitions Hub headers lose the competition colour stripe.
+- A1214-S03 (`ui-tableviews`): player Season Stats stat columns fixed (516 px) so the competition name takes the rest;
+  Fixture Schedule list opposition fixed at 200 px and the long date 125 px so competition names show whole.
