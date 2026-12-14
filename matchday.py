@@ -211,7 +211,7 @@ def match_result_layers(ctx):
 #     home shots 4 | home passes 4 ][ live table 8 | momentum 4 | events 4 | xG story 4 ][ away passes | away shots
 #
 # At 16:9 the slices drop out: the formation tiles and the score header take the spare columns, the rest stays.
-# Average positions are left out: the pass maps already place every player at his average position, with the links.
+# (Average positions were left out until Nathan 19:38 asked for them per team; see IN_MATCH below.)
 # Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (his baseline).
 
 L, R = 'm_left', 'm_right'
@@ -227,28 +227,49 @@ L, R = 'm_left', 'm_right'
 # spare column, which sits beyond the full slices. The outer shot maps (max 5), the match viewer (13) and the xG story
 # (5) may now grow too.)
 # (tile, x, y, w, h, template size, max width, slice); x, y are inside the core or inside the slice
+# Nathan 14 Dec 19:38 / 19:42: symmetrical, and room for ALL of it on both screens: each team's shot map, pass map,
+# average positions and heat map (Data fills the heat map tile with a team heat map), plus live table, momentum,
+# events, dugout; match stats once (the viewer's two team panels; the stand-alone Match Stats tile is gone).
+# Every slot is a template size FM ships (FM picks a tile's template from its slot). The viewer does not grow (tiles
+# under it don't; B47's stacked growable tiles crashed FM): the home formation takes the odd spare column.
+#   in match (12 rows): home formation 12-13 | match viewer 12 over events 4x2, momentum 4x2, dugout 4x2 | away formation 12
+#     home shots | home passes ][ home avg pos | home heat | live table 4-5 | away heat | away avg pos ][ away passes | away shots
+#   reports (15 rows): score header 2 / home formation 7 | viewer 12x5 over momentum, events, xG story 4x2 | away formation /
+#     the same mirrored map row, live table in the middle (past matches: action zones)
+# Reviewer 14 Dec 20:3x (workflow/reviews/B54-matchday.md):
+# - The 37th column sits BEYOND the full slices in the map row, so a core tile (the live table) cannot reach it (seen 13 Dec
+#   17:10). The outer shot maps (in the slices) may grow to 5, as in the layout that passed 13 Dec 18:20; the live table
+#   keeps max 5 for 16:9-to-21:9 widths between. Top row: formations 13/12 take the 17 spare columns (home gets the odd one).
+# - Reports keep 15 rows (13 Dec 16:45 PASS: 14 left a gap under the grid): formations 4x7, viewer 12x5 (template 12x4).
+# - Growth is safe: no growable tile shares a column range with another growable tile (B47 crashed on that); the viewer
+#   block (12x4 + three 4x2) is fixed, as FM's own in-match block above its viewer is. tests/test_match_layouts.py checks it.
 IN_MATCH = [
     ('HomeTeamFormationAdaptive', 0, 0, 4, 6, (4, 6), 13, None),
-    ('MatchStatsStandAlone', 4, 0, 4, 6, (4, 6), 4, None), ('MatchEvents', 8, 0, 4, 6, (4, 6), 4, None),
-    ('Dugout', 12, 0, 4, 3, (4, 2), 4, None), ('MatchMomentum', 12, 3, 4, 3, (4, 2), 4, None),
-    ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 13, None),
-    # the live table 8 wide: at 4 FM cut every club name ("Roda JC Ke...", seen 13 Dec 15:45; Nathan: no cut-off names)
-    ('LiveLeagueTable', 0, 6, 8, 6, (4, 2), 9, None), ('MatchViewer', 8, 6, 12, 6, (12, 4), 13, None),
+    ('MatchViewer', 4, 0, 12, 4, (12, 4), 12, None),
+    ('MatchEvents', 4, 4, 4, 2, (4, 2), 4, None), ('MatchMomentum', 8, 4, 4, 2, (4, 2), 4, None),
+    ('Dugout', 12, 4, 4, 2, (4, 2), 4, None),
+    ('AwayTeamFormationAdaptive', 16, 0, 4, 6, (4, 6), 12, None),
+    ('AveragePositionsHome', 0, 6, 4, 6, (4, 6), 4, None), ('HeatMapHome', 4, 6, 4, 6, (4, 6), 4, None),
+    ('LiveLeagueTable', 8, 6, 4, 6, (4, 2), 5, None),
+    ('HeatMapAway', 12, 6, 4, 6, (4, 6), 4, None), ('AveragePositionsAway', 16, 6, 4, 6, (4, 6), 4, None),
     ('HomeTeamShotMapTileDescription', 0, 6, 4, 6, (4, 6), 5, L), ('HomeTeamPassMap', 4, 6, 4, 6, (4, 6), 4, L),
     ('AwayTeamPassMap', 0, 6, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 6, 4, 6, (4, 6), 5, R),
 ]
 REPORT = [
     ('MatchResult', 0, 0, 20, 2, (20, 2), 40, None),
-    ('HomeTeamFormationAdaptive', 0, 2, 4, 7, (4, 6), 13, None), ('MatchViewer', 4, 2, 12, 7, (12, 4), 12, None),
-    ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 13, None),
-    ('LiveTable', 0, 9, 8, 6, (4, 6), 9, None), ('MatchMomentum', 8, 9, 4, 6, (4, 6), 4, None),
-    ('MatchEvents', 12, 9, 4, 6, (4, 6), 4, None), ('xGStory', 16, 9, 4, 6, (4, 6), 5, None),
+    ('HomeTeamFormationAdaptive', 0, 2, 4, 7, (4, 6), 13, None),
+    ('MatchViewer', 4, 2, 12, 5, (12, 4), 12, None),
+    ('MatchMomentum', 4, 7, 4, 2, (4, 2), 4, None), ('MatchEvents', 8, 7, 4, 2, (4, 2), 4, None),
+    ('xGStory', 12, 7, 4, 2, (4, 2), 4, None),
+    ('AwayTeamFormationAdaptive', 16, 2, 4, 7, (4, 6), 12, None),
+    ('AveragePositionsHome', 0, 9, 4, 6, (4, 6), 4, None), ('HeatMapHome', 4, 9, 4, 6, (4, 6), 4, None),
+    ('LiveTable', 8, 9, 4, 6, (4, 6), 5, None),
+    ('HeatMapAway', 12, 9, 4, 6, (4, 6), 4, None), ('AveragePositionsAway', 16, 9, 4, 6, (4, 6), 4, None),
     ('HomeTeamShotMapTileDescription', 0, 9, 4, 6, (4, 6), 5, L), ('HomeTeamPassMap', 4, 9, 4, 6, (4, 6), 4, L),
     ('AwayTeamPassMap', 0, 9, 4, 6, (4, 6), 4, R), ('AwayTeamShotMapTileDescription', 4, 9, 4, 6, (4, 6), 5, R),
 ]
-# A past match (from fixtures or results) has no live table: match stats and action zones take its 8 columns.
-PAST = [t for t in REPORT if t[0] != 'LiveTable'] + [
-    ('MatchStatsStandAlone', 0, 9, 4, 6, (4, 6), 5, None), ('MatchActionZonesMap', 4, 9, 4, 6, (4, 6), 4, None)]
+# A past match (from fixtures or results) has no live table: the action zones map takes its place.
+PAST = [t if t[0] != 'LiveTable' else ('MatchActionZonesMap',) + t[1:] for t in REPORT]
 # A cup tie (the NoLeague layout) has no league table to show live: latest scores take its place, as wide.
 IN_MATCH_CUP = [(('LatestScores',) + t[1:5] + ((4, 4),) + t[6:]) if t[0] == 'LiveLeagueTable' else t for t in IN_MATCH]
 
