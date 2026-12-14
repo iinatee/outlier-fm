@@ -888,28 +888,7 @@ def fixture_match_report_colours(ctx):
 # competition the fixture you're looking at is, or the page you're on is." The patches that hid FixtureBackground
 # (fixture_no_comp_tint, 00:39) and painted calendar cards slate (calendar_fixture_cards_slate, A1214-S04) are gone, so
 # fixture tiles, calendar cards and match cards show FM's competition colours again; Competitions headers keep FM's tint.
-# A1214-S25: kept an accent: the backdrop (colour layers or licensed art) shows at half strength over the slate card.
-_FXBG_USERS = tuple(f'{k}_{s}' for k in ('General_OwnTeamFixture', 'General_MainClubNationFixture', 'General_CompetitionSchedule',
-                                         'Training_MainTeamFixture')
-                    for s in ('4x4Tile', '6x4Tile', '8x4Tile', 'MaxRes', 'MinRes', 'StandardRes', 'Phone')) + (
-    'Training_MainTeamFixture_Flex', 'Training_MainTeamFixture_Flex_Edit_Session', 'CalendarFixtureCard_InMatch_MaxRes')
-
-
-@patch(GLOBAL, 'Fixture backdrops: competition colour as a half-strength accent on slate')
-def fixture_comp_accent(ctx):
-    n = 0
-    t = ctx.tree('FixtureBackground')
-    if not t: print('SKIP: no FixtureBackground'); return None
-    sw = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('BindableSwitchElement')]
-    if len(sw) != 1: print('SKIP: FixtureBackground switch found', len(sw)); return None
-    n += _tag(t, sw[0], 'olr-fxbg-tint'); t.save()
-    for name in _FXBG_USERS:
-        t = ctx.tree(name)
-        if not t: continue
-        hit = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') == 'FixtureBackground']
-        for rid in hit: n += _tag(t, rid, 'olr-fxbg')
-        if hit: t.save()
-    return f'{n} changes' if n else None
+# A1214-S25: plain FM competition colour (agreed with Look L15: no veil, same as the restored page headers).
 
 
 # B1 audit (A1214-S03, no truncation where there is room): measured on screens/B1 (1568 frame px = 2255 USS px).

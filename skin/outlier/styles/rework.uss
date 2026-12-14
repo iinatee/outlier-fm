@@ -761,6 +761,3 @@
 .olr-bio-staff.olr-bio-staff { font-size: 14px; white-space: normal; width: 100%; -unity-text-align: middle-center; }
 /* A1214-S24: relationship opinion line was 0.6 px over its tile */
 .olr-rel-icon.olr-rel-icon { margin-right: 1px; }
-/* A1214-S25 (Nathan 08:20): competition colour back on fixtures as a half-strength accent on slate */
-.olr-fxbg.olr-fxbg.olr-fxbg { background-color: var(--olr-raised-2); border-radius: 3px; }
-.olr-fxbg-tint.olr-fxbg-tint.olr-fxbg-tint { opacity: 0.5; }
