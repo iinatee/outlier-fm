@@ -13,7 +13,7 @@ Any role can get a full layout dump of an element on screen. Ask Data, or (Gate)
    | `#Name` | first shown element with that name |
    | `.class` | first shown element with that class |
    | `Type` | first shown element of that type, e.g. `FMSpiderChart`, `StreamedTable` |
-   | `text:Words_With_Underscores` | first shown text element with exactly that text |
+   | `text:Words_With_Underscores` | first shown text element whose text (link/rich-text tags stripped, any case) is that text, else contains it (4+ characters) |
    | `pointer` | the element under the mouse when the file is read (keep the mouse still ~2 s) |
 
    `up=N` dumps from the match's Nth ancestor; `all` dumps every shown match (up to 6). Front-most panel first, so a
@@ -34,3 +34,4 @@ hovercard-strip #olr-hover-data up=1
 kf-icon #olr-player-icon up=2 all
 under-mouse pointer up=2
 ```
+- Requests are read once the file content has been stable for 1.5 s (content compared, not the timestamp).

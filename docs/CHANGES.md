@@ -139,6 +139,8 @@ screens didn't.
 - A1214-S07 (names): Tactics selection views' name min 140 -> 170 (width 180); positions 110, risk 92, match load 64, PI 32
   give the width back (all widths 1,655, mins 1,624, table ~1,690).
 - A1214-S07 attempt 2 (B10/06: risk 92 cut "Increased"; name had ~29 spare): risk back to 100/96, name 175/165, Av Rat 60.
+- A1214-S08 (ties, dump B11-s08-tie-p): cup tie rows on Competitions cards lose FM's inline width 50% on #LeftSide/#RightSide,
+  so each side sizes from its name ("Roda JC Kerkrade" ~163 beside "AZ"). Score no longer at the exact row centre.
 
 ## Plugin (`plugin/`, Data)
 
@@ -161,6 +163,7 @@ screens didn't.
 | 0.7.37 | Data Hub picker (A1214-D07, attempt 2): the Data Hub was only recognised once a spider chart drew, so opening it straight onto Player Analytics (scatters only) started nothing: no section bar, no picker, no tile expansion. Scatter charts now find the Data Hub too |
 | 0.7.38 | Match report kit clash (A1214-D08): the rule read the kit setter's own background, which stays clear (FM colours the bar child), so it quietly stopped every time; it now reads and recolours the coloured element and logs once per tile why it did not run. Profile Performance Data (A1214-D09): a template with 6 or fewer measures (GK) is one table across the width with taller rows and a percentile bar per row, instead of two half-empty columns. Skin datahub-look.uss: verdict chips grow to two lines instead of cutting ("Performing much bett...") |
 | 0.7.39 | Kit clash (A1214-D08, attempt 2): the rule now starts from FM's #MatchReport block (no element named OlrKits was ever met in game), names the remappers it finds and dumps the block once (d08-matchreport). Verdict chip (A1214-D09 part 2, attempt 2): chip labels starting "Performing" are wrapped inline and the chip grows to fit; the first one is dumped (d09-chip) |
+| 0.7.40 | Verdict chip (A1214-D09 part 2, attempt 3, from dump d09-chip): the wrapped label is given its laid-out width so it measures two lines, and the chip and its wrappers lose their fixed 25 px basis so the chip grows. Dump requests: the file is re-read by content (a request written a minute after another was missed), and text: selectors match link/rich-text names with tags stripped, case ignored, or text containing the words |
 | Second bar's context tint 22% -> 10%: under Roda's yellow it read as an olive band across the whole bar; the cue stays, as an accent | `styles/chrome.uss` | A1214-L08 |
 | Club-colour headers toned, not removed (Nathan 13 Dec 21:09: keep club accents, just not overwhelming): the hover card banner, player portal header and contract talks' club header keep FM's club gradient under a 60% slate veil (new GLOBAL patch `menus.club_headers_toned`, `.olr-hdr-tone` in chrome.uss) | `menus.py`, `styles/chrome.uss` | A1214-L09 |
 | Sub-section nav tiles 8px padding, 1px margins (was 10/2): Recruitment's 8 tabs pushed the bookmark strip 36 USS px past the bar's edge; the gaps now match the bookmarks' | `styles/chrome.uss` | A1214-L10 |

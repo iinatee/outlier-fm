@@ -16,7 +16,7 @@ namespace Outlier;
 //   selector  #Name       first shown element with that name
 //             .class      first shown element with that class
 //             Type        first shown element whose type name is Type (e.g. FMSpiderChart)
-//             text:Words  first shown text element whose text is Words (use _ for spaces)
+//             text:Words  first shown text element whose text (tags stripped, any case) is or contains Words (use _ for spaces)
 //             pointer     the element under the mouse at the moment the request is read
 //   up=N      dump from the match's Nth ancestor instead of the match (default 0)
 //   all       every shown match (at most 6), not only the first
@@ -35,7 +35,7 @@ internal static class Dump
 
     private static readonly List<Req> Pending = new();
     private static readonly HashSet<string> Done = new();
-    private static DateTime _stamp;
+    private static string _body, _seen;
     private static float _next;
     private static int _notes;
 
@@ -46,10 +46,15 @@ internal static class Dump
         string file = Path.Combine(Out.Dir, "dump-requests.txt");
         try
         {
+            // 0.7.40 (Gate B11: a second request a minute later was never read although the mtime changed):
+            // the file is tiny, so its CONTENT is compared every pass instead of trusting the timestamp.
             if (File.Exists(file))
             {
-                var stamp = File.GetLastWriteTimeUtc(file);
-                if (stamp != _stamp) { _stamp = stamp; Read(file); }
+                string body;
+                using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var sr = new StreamReader(fs)) body = sr.ReadToEnd();
+                // read once the content has stayed the same for one pass (never a half-written line)
+                if (body != _body) { if (body == _seen) { _body = body; Read(body); } else _seen = body; }
             }
         }
         catch (Exception e) { Note("dump: could not read dump-requests.txt: " + e.Message); }
@@ -75,9 +80,9 @@ internal static class Dump
         }
     }
 
-    private static void Read(string file)
+    private static void Read(string body)
     {
-        foreach (var raw in File.ReadAllLines(file))
+        foreach (var raw in body.Split('\n'))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
@@ -94,6 +99,9 @@ internal static class Dump
             Note($"dump: request {r.Id} '{r.Sel}'{(r.Up > 0 ? " up=" + r.Up : "")}{(r.All ? " all" : "")}");
         }
     }
+
+    internal static string Plain(string s) =>
+        System.Text.RegularExpressions.Regex.Replace(Fm.Text(s ?? ""), "<[^>]*>", "").Replace('\u00A0', ' ').Trim();
 
     private static string Clean(string s)
     {
@@ -138,7 +146,15 @@ internal static class Dump
         else if (sel.StartsWith("text:"))
         {
             string t = sel.Substring(5).Replace('_', ' ');
-            match = e => { var te = e.TryCast<TextElement>(); return te != null && Fm.Text(te.text ?? "").Trim() == t; };
+            // 0.7.40: names are links / rich text ("<link=..><style=..>Napoli</style></link>"): tags stripped,
+            // case ignored; whole text first, else text containing the words (4+ characters).
+            match = e =>
+            {
+                var te = e.TryCast<TextElement>();
+                if (te == null) return false;
+                string x = Plain(te.text);
+                return string.Equals(x, t, StringComparison.OrdinalIgnoreCase) || t.Length >= 4 && x.IndexOf(t, StringComparison.OrdinalIgnoreCase) >= 0;
+            };
         }
         else match = e => TypeName(e) == sel;
 
