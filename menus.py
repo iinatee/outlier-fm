@@ -49,14 +49,14 @@ def _dash(ctx_or_objs):
 # opposition and the squad's injuries. The tile set already allows the league table, fixtures and opposition report
 # (players can pick them in FM); the others are added. Every tile is FM's own, bound by FM.
 # (An earlier version filled ProcessingOverlay instead; that overlay isn't what FM shows on Continue, so it was dropped.)
-# A1214-L16 (Nathan 14 Dec 08:20 "needs to load quicker"): at 1 s every tile was still empty (B9 shots), FM building all 8
-# at once; the two long lists (today's top fixtures, league table) were empty longest and the fixture list repeats the
-# calendar, so they are dropped: 16 x 8, five tiles.
 PROCESSING_PLAN = (('Incoming Messages', 'PortalIncomingMessagesTileDescription', 0, 0, 4, 8),
                    ('News Item Main', 'NewsTileDescriptionMain', 4, 0, 8, 4),
                    ('Calendar', 'CalendarTileDescription', 4, 4, 8, 4),
-                   ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 12, 0, 4, 4),
-                   ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 12, 4, 4, 4))
+                   ('OlrTopFixtures', 'TopFixturesTileDescription', 12, 0, 4, 6),
+                   ('OlrFixtures', 'SquadFixtureScheduleTileDescription', 12, 6, 4, 2),
+                   ('OlrLeagueTable', 'CompetitionLeagueTableStagesTileDescription', 16, 0, 4, 8),
+                   ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 20, 0, 4, 4),
+                   ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 20, 4, 4, 4))
 
 
 def _tile_cfg(ctx, desc_name, w, h):
@@ -66,7 +66,7 @@ def _tile_cfg(ctx, desc_name, w, h):
     return (d, copy.deepcopy(c[0])) if c else (d, None)
 
 
-@patch(TILE_LAYOUTS, 'Processing card: 16 columns of what is happening')
+@patch(TILE_LAYOUTS, 'Processing card: 24 columns of what is happening')
 def processing_card_layout(ctx):
     """See PROCESSING_PLAN. Same method as patches._place/_allow (copied here: menus.py is imported by patches.py)."""
     o = ctx.objs.get('ProcessingCardGridComposition'); es = ctx.objs.get('ProcessingCardGridElementSet')
@@ -93,7 +93,23 @@ def processing_card_layout(ctx):
     for d in used:
         if d.path_id not in have: ts['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': d.path_id}); have.add(d.path_id)
     es.save_typetree(ts)
-    return '16 x 8: messages, news, calendar (two weeks), opposition, injuries'
+    return '24 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table, opposition, injuries'
+
+
+@patch(GAMEWORLD, 'Processing card: hand its tiles the league')
+def processing_card_bindings(ctx):
+    """The Processing card hands its tiles 'team' (human.Team). The league table tile also needs 'comp': the team's
+    division, added to the same mapping."""
+    t = ctx.tree('ProcessingCard')
+    if not t: print('SKIP: ProcessingCard missing'); return None
+    rm = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper']
+    if len(rm) != 1: print('SKIP: ProcessingCard mapping not found'); return None
+    maps = t.sd(t.refs[rm[0]])['data']['Mappings']
+    if any(m['from'] == 'comp' for m in maps): print('SKIP: ProcessingCard already hands comp'); return None
+    if not any(m['from'] == 'team' and m['to']['m_path'] == 'human.Team' for m in maps): print('SKIP: ProcessingCard mapping changed'); return None
+    m = copy.deepcopy(maps[0]); m['from'] = 'comp'; m['to'] = {'m_path': 'human.Team.Division'}; maps.append(m)
+    t.save()
+    return 'comp > human.Team.Division'
 
 
 # Current Injuries (Nathan 13 Dec 21:50: "Fix the injuries on the continue screen too"): FM's return pills are its bright
