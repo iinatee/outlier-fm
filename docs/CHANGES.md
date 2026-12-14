@@ -184,7 +184,7 @@ screens didn't.
 - A5 F6 Reviewer: prediction names (#MatchPrediction .olr-mp-team) fixed 140 px on one line ("Roda JC Kerkrade" is ~124 px).
 - A1214-S29 Medical: Risk Assessment view SquadInjuryRiskLevelSeverityTable name 240 / reason 290 / level 70; SquadRecentlyReturnedTile_8x4 rows 32 -> 28.5 (6 whole rows).
 - A5 BUG1 Set Pieces: .olr-sp-group loses flex-grow/basis 0 (it collapsed the In/Out The Box lists to 0 height); .olr-sp-pitch align-items stretch (pitch content was centred at 278 px and clipped).
-- A5 BUG2 Club Vision tactics feedback: att 1 (FixedElementSize 40) had no effect, removed; att 2 bullet text max-width 360 + wrap so it measures two lines (rework.uss).
+- A5 BUG2 Club Vision tactics feedback: att 1 (FixedElementSize 40) had no effect (flag off, list still dynamic); att 2 bullet text max-width 360 + wrap so it measures two lines (rework.uss); att 3 (Reviewer) the 10 board bullet lists become fixed rows 38 (DynamicElements 0, FixedElementSize 38, both UXML attribute flags on), supporters list left dynamic.
 - A1214-S17 (dumps B23-s17-*): MatchMomentumTile_4x6_4x8 chart inline height 223 removed -> 160 (olr-mm-graph); #text_summaryextended (match analysis tiles only) 12 px; MatchPreviewTileForm capped to its half (olr-pf-form), gaps 16 -> 6, form cell 36, .olr-mp-right padding-left 18 -> 8; NewsItemFooter tagged like the category footer (dividers 4).
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
