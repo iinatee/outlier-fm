@@ -27,6 +27,16 @@
     -unity-background-image-tint-color: rgba(0, 0, 0, 0);
 }
 
+/* L31 club screens: FM's club gradient band over the backdrop, fading down (menus.club_screen_band) */
+.olr-club-band {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    height: 240px;
+    opacity: 0.5;
+}
+
 /* club headers toned, not removed (menus.club_headers_toned) */
 .olr-hdr-tone {
     position: absolute;
@@ -42,10 +52,7 @@
     opacity: 0.4;
 }
 
-/* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
-   screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
-   opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
-   so nothing moves). The club colour stays as an accent: header stripe, crests, highlights. */
+/* ---- In-game backdrop (frame_backdrop_*): opaque slate wash + data grid behind every screen; club colour stays as accents. */
 .olr-bd {
     position: absolute;
     left: 0;
@@ -199,9 +206,7 @@
     background-color: var(--olr-hover);
 }
 
-/* ---- Second bar (Portal: Overview, Messages, ...). FM tints it with the colour of whatever you're viewing (your club,
-   a player's club, a competition) and lays a hatched texture over the left end. The tint stays as a faint wash (10%:
-   22% read as an olive band under Roda's yellow, B1-B5 tours), which keeps the context cue; the texture goes. */
+/* ---- Second bar: FM's context tint kept as a faint 10% wash (as strong as the hover banner tint); texture off. */
 #EntityGradient {
     opacity: 0.1;
 }

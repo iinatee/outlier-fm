@@ -357,9 +357,7 @@
     color: rgba(220, 228, 238, 0.75);
 }
 
-/* ================================================================ injury return pills (everywhere FM shows them)
-   menus.py injury_pills: FM's bright status badges become soft Outlier pills sized to their text, on one line
-   (Nathan 13 Dec 21:50: "9 days - 4 weeks" wrapped out of the pill). Short = back within a day, mid = within 8 days. */
+/* ================================================================ injury return pills (menus.injury_pills) */
 .olr-inj-short, .olr-inj-mid, .olr-inj-long {
     flex-direction: row;
     flex-shrink: 0;

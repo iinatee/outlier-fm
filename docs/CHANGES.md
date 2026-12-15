@@ -273,3 +273,5 @@ screens didn't.
 | Player pop-up: block headings in capitals (FM's TextCase, new patch `menus.hover_titles_upper`), boxes raised with a top sheen and lit edge, Form badges 6 px apart | `menus.py`, `styles/cards.uss`, `assets/olr-sheen.png` | A1215-L28 |
 | Club colour back on report and site headers (club page, player/staff/team reports, nation, news), muted by the hover banner's veil instead of slate (`report_headers_slate` -> `menus.report_headers_toned`) | `menus.py`, `patches.py` | A1215-L29 |
 | Gear menu: tiles fill their rows (no lit strip on hover), even 4 px gaps, dividers spaced 6 px both sides and inset | `styles/chrome.uss` | A1215-L30 |
+| Club colour on club pages: a muted club-colour band across the top of Club screens (new patch `menus.club_screen_band`); Data Hub / team report header tinted with the club's main colour instead of its second colour | `menus.py`, `styles/chrome.uss` | A1215-L31 |
+| Form cards spread over the whole tile (FM's fixed 580 px list freed); pop-up attribute columns and Info boxed as inset panels (new patch `menus.hover_attr_columns`) | `menus.py`, `styles/cards.uss` | A1215-L32 |
