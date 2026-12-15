@@ -907,7 +907,7 @@ internal static class KeyFindings
     private const int KeyN = 5;
     private const float KeyW = 128;
 
-    private static List<int> KeyMeasures(League.Template t)
+    internal static List<int> KeyMeasures(League.Template t)
     {
         if (t == null) return new List<int>();
         var w = League.View(t);

@@ -60,7 +60,7 @@ namespace Outlier;
 internal static class CompColour
 {
     private sealed class Cell { public TextElement Te; public VisualElement Host; public string Raw; public bool Barred; public Color Col; }
-    private sealed class Row { public VisualElement E; public readonly List<Cell> Cells = new(1); public bool Looked; public int Tries, Sig; }
+    private sealed class Row { public VisualElement E; public readonly List<Cell> Cells = new(1); public bool Looked, Again; public int Tries, Sig, Blank; }
     private sealed class T
     {
         public StreamedTable Table; public StreamedListView List; public IntPtr Src; public int Count;
@@ -541,16 +541,16 @@ internal static class CompColour
             rows++;
             foreach (var c in r.Cells)
             {
+                if (string.IsNullOrEmpty(c.Raw)) continue;   // 0.7.72: a cell FM shows no text in (a hidden variant) is not counted
                 cells++;
                 if (c.Barred) { barred++; continue; }
-                if (string.IsNullOrEmpty(c.Raw)) continue;
                 var txt = Plains.TryGetValue(c.Raw, out var x) ? x : c.Raw;
                 if (txt.Length > 0 && (bare ??= new()).Count < 3 && !bare.Contains(txt)) bare.Add(txt);
             }
         }
         if (rows == 0) return;
         t.Done = true;
-        Line(ref _doneNotes, 4, $"table settled {(Time.realtimeSinceStartup - t.BoundAt) * 1000f:0} ms after FM bound it: {rows} rows, {cells} competition cells, {barred} with a bar{(bare != null ? $"; no colour yet for '{string.Join("', '", bare)}'" : "")}");
+        Line(ref _doneNotes, 4, $"table settled {(Time.realtimeSinceStartup - t.BoundAt) * 1000f:0} ms after FM bound it: {rows} rows, {cells} competition cells with text, {barred} with a bar{(bare != null ? $"; no colour yet for '{string.Join("', '", bare)}'" : "")}");
     }
 
     // The element that holds FM's list rows: the scroll content's DropTarget #View (.virtualised-list__view); the scroll
@@ -588,7 +588,18 @@ internal static class CompColour
             if (!r.Looked) continue;
             bool stale = Sig(r.E) != r.Sig;
             if (!stale && r.Cells.Count > 0) { try { stale = r.Cells[0].Host.panel == null; } catch { stale = true; } }
-            if (stale) { Unbar(r); r.Cells.Clear(); r.Looked = false; r.Tries = 0; }
+            if (stale) { Unbar(r); r.Cells.Clear(); r.Looked = false; r.Tries = 0; r.Blank = 0; continue; }
+            // 0.7.72 (Nathan 22:40, Fixture Schedule: Ajax, ADO Den Haag, FC Twente rows with no bar; his 0.7.71 log: 4 of
+            // 35 cells held with no text at all): FM's competition cell has more than one variant under the same row
+            // (switched by visibility, made when first shown), so the text element held can be one FM no longer shows,
+            // while the row's own content (its first child) stays the same. A row whose cells have shown no text for
+            // three checks is looked into again (every competition button in it, Find), at most 12 times running.
+            if (r.Cells.Count == 0) continue;
+            bool blank = true;
+            foreach (var c in r.Cells) if (!string.IsNullOrEmpty(c.Raw)) { blank = false; break; }
+            if (!blank) { r.Blank = 0; r.Tries = 0; continue; }
+            if (++r.Blank < 3 || r.Tries >= 12) continue;
+            Unbar(r); r.Cells.Clear(); r.Looked = false; r.Blank = 0; r.Again = true;
         }
     }
 
@@ -654,11 +665,42 @@ internal static class CompColour
     // a call per element from here: the 0.7.69 walk cost about 7 ms for 400 elements), then up to the nearest element
     // with a "primary-text" child, at most 7 steps (0.7.68's rule: the cell's text and FM's competition button share a
     // cell within 7 levels). The way up learned from the first row is tried first on the others (a few calls a row).
+    // 0.7.72: every CompButton in the row (FM's cell has variants: the first found can be one FM has hidden), one query.
     private static void Find(T t, Row r)
     {
-        VisualElement btn = null;
-        try { btn = r.E.Q("CompButton", (string)null); } catch { }
-        if (btn == null) return;
+        int buttons = 0;
+        Il2CppSystem.Collections.Generic.List<VisualElement> all = null;
+        if (!_noQuery)
+        {
+            try { all = UQueryExtensions.Query(r.E).Name("CompButton").ToList(); }
+            catch (Exception e) { _noQuery = true; Line(ref _queryNotes, 1, $"the query for every competition button failed ({e.GetType().Name}); the first button only"); }
+        }
+        if (all != null)
+        {
+            int n = all.Count;
+            for (int i = 0; i < n && i < 4; i++) { var b = all[i]; if (b == null) continue; buttons++; FindFrom(t, r, b); }
+        }
+        else
+        {
+            VisualElement btn = null;
+            try { btn = r.E.Q("CompButton", (string)null); } catch { }
+            if (btn != null) { buttons = 1; FindFrom(t, r, btn); }
+        }
+        if (r.Again)
+        {
+            r.Again = false;
+            var texts = new List<string>();
+            foreach (var c in r.Cells) { string x = ""; try { x = Dump.Plain(c.Te.text ?? ""); } catch { } texts.Add(x.Length > 0 ? x : "(empty)"); }
+            Line(ref _againNotes, 3, $"a row's competition cell showed no text for 3 checks; looked again: {buttons} competition buttons, cells '{string.Join("', '", texts)}'");
+        }
+    }
+
+    private static bool _noQuery;
+    private static int _queryNotes, _againNotes;
+
+    // From one CompButton up to its cell (the way learned from the first row tried first).
+    private static void FindFrom(T t, Row r, VisualElement btn)
+    {
         if (t.Up > 0 && Take(r, Up(btn, t.Up), t.Idx)) return;
         var a = btn.hierarchy.parent;
         for (int up = 1; a != null && up <= 7; up++)

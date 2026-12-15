@@ -150,7 +150,7 @@ internal static class League
 
     // Every league player by name, for panels that list players by name (club overview).
     // Keys: the full name and FM's short form ("N. Capobianco"), lower case.
-    public sealed class Known { public string Name; public float[] Values; }
+    public sealed class Known { public string Name; public float[] Values; public TypedValue Src; }   // Src: FM's player (the hover card on the club page)
     public static readonly Dictionary<string, Known> ByName = new();
 
     public static string ShortForm(string full)
@@ -378,7 +378,7 @@ internal static class League
         for (int i = 0; i < Rows.Count && i < Names.Count; i++)
         {
             if (string.IsNullOrEmpty(Names[i])) continue;
-            var k = new Known { Name = Names[i], Values = Rows[i] };
+            var k = new Known { Name = Names[i], Values = Rows[i], Src = i < Players.Count ? Players[i] : null };
             ByName[Names[i].ToLowerInvariant()] = k;
             ByName[ShortForm(Names[i]).ToLowerInvariant()] = k;
         }
