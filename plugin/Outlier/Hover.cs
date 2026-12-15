@@ -194,11 +194,16 @@ internal static class Hover
     // ---- no jump (Nathan 13 Dec 20:41: "Fix the jump that happens when loading the player pop up") ----
     // Our section has its final height and place from the start (Reserved, the kept alignment), and the whole card is
     // kept invisible only until FM has placed it (one still frame; 60 ms at most), then faded in.
-    private const float Reserved = 236f, MaxHidden = 0.06f, FadeTime = 0.12f;
-    private static VisualElement _veil;
-    private static float _veilSince, _fadeFrom;
+    // 0.7.64 (B61 Gate: "hover: JUMP 56 ms after showing: moved 0,-268.4, size 0x0 -> 49x268" on the first card): FM
+    // had not laid the first card out when the 60 ms ran out, so it was shown unplaced, and the element hidden had been
+    // picked before layout (an inner box). Now the 60 ms only count once FM has laid the player grid out (and at least
+    // one frame after that), the card's outer box is picked again at that moment, and only a card FM never lays out is
+    // shown unplaced, at 0.4 s. The jump watch measures from the card's first laid-out frame.
+    private const float Reserved = 236f, MaxHidden = 0.06f, FadeTime = 0.12f, MaxWait = 0.4f;
+    private static VisualElement _veil, _veilHost;
+    private static float _veilSince, _fadeFrom, _validAt = -1f;
     private static Rect _veilRect;
-    private static int _still;
+    private static int _still, _validFrames;
 
     private static void HideUntilSettled(VisualElement host, float now)
     {
@@ -206,13 +211,29 @@ internal static class Hover
         if (top == null) return;
         if (_veil != null && _veil.Pointer != top.Pointer) Show(_veil);
         _veil = top;
+        _veilHost = host;
         Fade.CancelUp(_veil);
         _veil.style.opacity = 0f;
         _veilSince = now;
         _fadeFrom = -1;
         _still = 0;
+        _validAt = -1f;
+        _validFrames = 0;
         _veilRect = default;
         _watch = null;   // a new card: the last card's jump watch ends here
+    }
+
+    // FM has laid the card out: its player grid has a real size.
+    private static bool LaidOut()
+    {
+        try
+        {
+            var g = _card?.Grid;
+            if (g == null || g.panel == null) { var r0 = _veil.worldBound; return !float.IsNaN(r0.width) && r0.width > 100 && r0.height > 100; }
+            var r = g.worldBound;
+            return !float.IsNaN(r.width) && !float.IsNaN(r.height) && r.width > 100 && r.height > 100;
+        }
+        catch { return false; }
     }
 
     // The card's outermost box: the highest ancestor of the card content that is still card-sized
@@ -245,12 +266,20 @@ internal static class Hover
     private static bool _watchNoted;
     private static int _jumpNotes;
 
+    private static bool _watchArm;   // shown before FM laid it out: the watch starts at its first laid-out frame
+
     private static void TickWatch(float now)
     {
         if (_watch == null) return;
         if (_watch.panel == null || now - _watchFrom > 1.5f) { _watch = null; return; }
         var r = _watch.worldBound;
         if (float.IsNaN(r.x)) return;
+        if (_watchArm)
+        {
+            if (float.IsNaN(r.width) || r.width <= 10 || r.height <= 10) return;
+            _watchArm = false; _watchRect = r; _watchFrom = now;
+            return;
+        }
         if (!_watchNoted && (Mathf.Abs(r.x - _watchRect.x) > 1f || Mathf.Abs(r.y - _watchRect.y) > 1f || Mathf.Abs(r.height - _watchRect.height) > 1f || Mathf.Abs(r.width - _watchRect.width) > 1f))
         {
             _watchNoted = true;
@@ -271,19 +300,38 @@ internal static class Hover
             _veil.style.opacity = t;
             return;
         }
+        bool valid = LaidOut();
+        if (valid && _validAt < 0)
+        {
+            _validAt = now;
+            // the card's outer box, picked again now that it has a layout (before layout the climb stops early)
+            VisualElement top = null;
+            try { if (_veilHost != null && _veilHost.panel != null) top = CardRoot(_veilHost); } catch { }
+            if (top != null && top.Pointer != _veil.Pointer)
+            {
+                Show(_veil);
+                _veil = top;
+                Fade.CancelUp(_veil);
+                _veil.style.opacity = 0f;
+                _still = 0;
+                _veilRect = default;
+            }
+        }
+        if (valid) _validFrames++;
         var r = _veil.worldBound;
-        bool valid = !float.IsNaN(r.width) && r.width > 10;
         bool same = valid && Mathf.Abs(r.x - _veilRect.x) < 0.5f && Mathf.Abs(r.y - _veilRect.y) < 0.5f && Mathf.Abs(r.width - _veilRect.width) < 0.5f && Mathf.Abs(r.height - _veilRect.height) < 0.5f;
         _still = same ? _still + 1 : 0;
         _veilRect = r;
         if (_card != null) _card.HoldFrames++;
         // aligned = the strip's place is final (kept from an earlier card, or measured on this one)
         bool aligned = _card == null || _card.Aligned || _card.Section == null;
-        bool limit = now - _veilSince > MaxHidden;
-        if ((_still >= 1 && aligned) || limit)
+        bool placed = _still >= 1 && aligned;
+        bool limit = valid && _validFrames >= 2 && now - _veilSince > MaxHidden;   // laid out, and one frame to settle
+        bool hard = now - _veilSince > MaxWait;                                   // FM never laid it out
+        if (placed || limit || hard)
         {
-            _watch = _veil; _watchFrom = now; _watchRect = r; _watchNoted = false;
-            if (_card != null) { _card.ShownAt = now; _card.ShowWhy = _still >= 1 && aligned ? "placed" : "60 ms limit"; }
+            _watch = _veil; _watchFrom = now; _watchRect = r; _watchNoted = false; _watchArm = !valid;
+            if (_card != null) { _card.ShownAt = now; _card.ShowWhy = placed ? "placed" : limit ? "60 ms limit (laid out)" : $"{MaxWait * 1000:0} ms limit (not laid out)"; }
             _fadeFrom = now;
         }
     }

@@ -33,20 +33,31 @@ internal static class Squad
     private static int _seen = -1;
     private static bool _busy;
 
+    // What the read is doing (0.7.64, for "screenfill:").
+    public static string State => !_busy ? "idle" : Sources.Count > 0 ? $"asking, {Sources.Count} players to go" : $"waiting for answers {_answered}/{_issued}";
+    private static float _lastTick = -1f;
+
     public static void Tick(float now)
     {
-        if (now < _next) return;
+        float dt = _lastTick >= 0 ? now - _lastTick : 0f;
+        _lastTick = now;
+        if (now < _next) { if (_busy && Sources.Count > 0 && Calm.Busy) _deadline += dt; return; }
         _next = now + 0.5f;
         try
         {
             if (!_busy)
             {
                 if (!League.Ready || League.Reads == _leagueSeen) return;
+                if (!Calm.MayRead("the squad")) return;   // 0.7.64: not while FM fills a screen
                 _leagueSeen = League.Reads;
                 Start(now);
                 return;
             }
-            if (Sources.Count > 0) { IssueSome(); _next = now; _quiet = now; return; }
+            if (Sources.Count > 0)
+            {
+                if (!Calm.MayRead("the squad")) { _deadline += dt; return; }
+                IssueSome(); _next = now; _quiet = now; return;
+            }
             if (_answered != _seen) { _seen = _answered; _quiet = now; }
             if (_answered < _issued && now < _deadline && now - _quiet < 4f) return;
             Finish();

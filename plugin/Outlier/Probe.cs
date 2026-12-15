@@ -30,7 +30,7 @@ internal static class Probe
             Run("squad", () => Squad.Tick(t));
             Run("pop", () => ScatterPop.Tick(t));
             Run("playericon", () => PlayerIcon.Tick(t));
-            Run("sections", () => Sections.Tick(t));
+            Run("sections", () => { Picker.Frame(); Sections.Tick(t); });
             Run("slots", () => Slots.Tick(t));
             Run("formations", () => Formations.Tick(t));
             Run("loans", () => Loans.Tick(t));
@@ -46,6 +46,7 @@ internal static class Probe
             Run("staff", () => Staff.Tick(t));
             Run("proctime", () => ProcTime.Tick(t));
             Run("compcolour", () => CompColour.Tick(t));
+            Run("screenfill", () => ScreenTime.Tick(t));
         }
         // match work, and what both need: the player hover card (on a hover only), the match's Key Statistics headers,
         // the census (in a match: those tables only, 0.25 ms a frame), the match loading box, fades already running,
@@ -172,11 +173,44 @@ internal static class Fm
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink)
     {
         var owner = new Il2CppSystem.Object();
-        Action<Bindings.Key, TypedValue> act = (k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); } };
+        IntPtr me = IntPtr.Zero;
+        Action<Bindings.Key, TypedValue> act = (k, v) =>
+        {
+            if (me != IntPtr.Zero) Waiting.Remove(me);   // first answer: no longer in flight
+            try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
+        };
         var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        Owned[cb.Pointer] = new object[] { owner, act, cb };
+        me = cb.Pointer;
+        Owned[me] = new object[] { owner, act, cb };
+        Waiting[me] = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (Waiting.Count > _pruneAt) Prune();
         var key = BindingUtils.Request(B, source, path, owner, cb);
         return (key, cb);
+    }
+
+    // 0.7.64: Outlier's requests FM has not answered yet, with when each was asked (for "screenfill:" and "calm:").
+    // Only those asked in the last 10 s are counted: a binding FM never answers stays until its owner lets it go.
+    private static readonly Dictionary<IntPtr, long> Waiting = new();
+    public static int InFlight
+    {
+        get
+        {
+            long since = System.Diagnostics.Stopwatch.GetTimestamp() - 10 * System.Diagnostics.Stopwatch.Frequency;
+            int n = 0;
+            foreach (var at in Waiting.Values) if (at >= since) n++;
+            return n;
+        }
+    }
+
+    // never answered and never let go: forgotten after a minute (keeps the list small)
+    private static int _pruneAt = 20000;
+    private static void Prune()
+    {
+        long since = System.Diagnostics.Stopwatch.GetTimestamp() - 60 * System.Diagnostics.Stopwatch.Frequency;
+        var old = new List<IntPtr>();
+        foreach (var kv in Waiting) if (kv.Value < since) old.Add(kv.Key);
+        foreach (var k in old) Waiting.Remove(k);
+        _pruneAt = Waiting.Count + 20000;
     }
 
     // Release bindings made by Request: queued, and unbound a few hundred a frame from Update (Pump).
@@ -192,7 +226,7 @@ internal static class Fm
         {
             var h = ToRelease.Dequeue();
             try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-            try { Owned.Remove(h.Cb.Pointer); } catch { }
+            try { Owned.Remove(h.Cb.Pointer); Waiting.Remove(h.Cb.Pointer); } catch { }
         }
     }
 

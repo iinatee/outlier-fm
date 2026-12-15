@@ -177,16 +177,32 @@ internal static class League
 
     private static float _lastTick = -1;
 
+    // What the read is doing (0.7.64, for "screenfill:" and "calm:").
+    public static string State =>
+        _stage == Stage.WaitCareer ? "idle" :
+        _stage == Stage.Teams ? "starting" :
+        _cursor == -1 ? "asking for the teams" :
+        _cursor >= 0 ? $"asking players {_cursor}/{Players.Count}" : $"waiting for answers {_answered}/{_issued}";
+
     public static void Tick(float t)
     {
         // Not ticked during a match (MatchMode): a read under way when the match began carries on afterwards with its
         // clocks moved on by the pause, so the pause doesn't count as FM not answering.
+        float dt = 0f;
         if (_lastTick >= 0 && t - _lastTick > 2f)
         {
             float gap = t - _lastTick;
             _deadline += gap; _startedAt += gap; _quietSince += gap;
         }
+        else if (_lastTick >= 0) dt = t - _lastTick;
         _lastTick = t;
+        // 0.7.64 (Nathan 23:58, the Competitions screen): nothing new is sent to FM while FM fills a screen; the read's
+        // clock waits with it
+        if ((_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0) && !Calm.MayRead("the league"))
+        {
+            _deadline += dt;
+            return;
+        }
         if (t < _next) return;
         switch (_stage)
         {

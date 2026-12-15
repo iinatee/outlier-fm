@@ -44,6 +44,12 @@ internal static class Perf
 
     public static long Now() => Stopwatch.GetTimestamp();
 
+    // Outlier's own time in the last frame, and its biggest part (0.7.64, for "screenfill:").
+    private static float _lastMs, _lastPartMs;
+    private static string _lastPart;
+    public static float LastFrameMs => _lastMs;
+    public static string LastFramePart => _lastPart != null && _lastPartMs >= 0.5f ? $"{_lastPart} {_lastPartMs:0.0}" : "";
+
     // A part's time in this frame (Probe.Run for each module; modules for their own sub-parts).
     public static void Part(string what, double ms)
     {
@@ -72,8 +78,11 @@ internal static class Perf
     public static void Frame()
     {
         float t = Time.realtimeSinceStartup;
-        // each part's worst single frame (a part may be timed more than once in a frame)
-        foreach (var a in Parts.Values) { if (a.Frame > a.Max) a.Max = a.Frame; a.Frame = 0; }
+        // each part's worst single frame (a part may be timed more than once in a frame); the frame's biggest part kept
+        // for ScreenTime (name and ms, no string made per frame)
+        double best = 0; string bestName = null;
+        foreach (var kv in Parts) { var a = kv.Value; if (a.Frame > a.Max) a.Max = a.Frame; if (a.Frame > best) { best = a.Frame; bestName = kv.Key; } a.Frame = 0; }
+        _lastMs = (float)Ms(_updTicks); _lastPart = bestName; _lastPartMs = (float)best;
         if (_windowStart < 0) { _windowStart = t; return; }
         if (_n < Cap) { Frames[_n] = Time.unscaledDeltaTime; Costs[_n] = (float)Ms(_updTicks); _n++; }
         if (t - _windowStart >= 60f) Flush(t);

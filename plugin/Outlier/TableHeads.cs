@@ -51,7 +51,7 @@ internal static class TableHeads
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<IntPtr, float> BaseSize = new();
     private static float _next;
-    private static int _notes;
+    private static int _notes, _colNotes;
 
     private static readonly HashSet<string> Described = new();
 
@@ -85,7 +85,7 @@ internal static class TableHeads
             if (ncols > 0 && heads.FindAll(h => h.Length == 0 || h[0] == '#').Count <= 1) NotKs[e.Pointer] = (view, ncols, comp, now);
             if (comp) CompColour.Track(st);
             var d = $"{View(st)} [{string.Join(", ", heads)}]";
-            if (Described.Count < 12 && Described.Add(d)) Out.Line($"tableheads: other table {d}");   // 12 kinds (log budget)
+            if (Described.Count < 5 && Described.Add(d)) Out.Line($"tableheads: other table {d}");   // 0.7.64: 5 kinds (was 12; log budget)
             return;
         }
         if (Tables.Count > 8) Tables.Clear();
@@ -271,7 +271,7 @@ internal static class TableHeads
         if (log != null && log.Length > 0)
         {
             t.Logged = true;
-            if (_notes++ < 6) Out.Line("tableheads: columns" + log);   // 0.7.62: 6 (was 20; log budget)
+            if (_colNotes++ < 2) Out.Line("tableheads: columns" + log);   // 0.7.64: 2 of their own (~800 bytes each; log budget)
         }
         t.Log = null;
     }

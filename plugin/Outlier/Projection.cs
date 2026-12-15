@@ -235,11 +235,20 @@ internal static class Projection
         _bLast = now;
     }
 
+    // 0.7.64: the visuals band adds tiles live (Gate 00:20 for Nathan "no regression to FM's own": every tile it adds
+    // gets Outlier's graph with FM's hidden from first sight). The summaries that follow a band click have their own
+    // budget and say so.
+    private static int _pickNotes;
+    private static float _pickAt = -1f;
+    public static void PickerToggled() { _pickAt = Time.realtimeSinceStartup; }
+
     private static void Summary(float now, bool pending)
     {
         if ((_bDrawn == 0 && _bFmFrames == 0) || pending || now - _bLast < 0.6f) return;
-        if (_sumNotes++ < 6)
-            Out.Line($"projection: {_bDrawn} graphs drawn: FM's hidden at first sight {_bEarly}, at FM's first draw {_bCaught}, not early {_bDrawn - _bEarly - _bCaught}; " +
+        bool pick = _pickAt > 0 && now - _pickAt < 10f;
+        if (pick) _pickAt = -1f;
+        if (pick ? _pickNotes++ < 4 : _sumNotes++ < 6)
+            Out.Line($"projection: {(pick ? "after a visuals band click: " : "")}{_bDrawn} graphs drawn: FM's hidden at first sight {_bEarly}, at FM's first draw {_bCaught}, not early {_bDrawn - _bEarly - _bCaught}; " +
                      $"Outlier's {_bMin:0}-{_bMax:0} ms after first sight, faded {FadeIn:0.00} s; frames showing FM's before Outlier's: {_bFmFrames}{(_bHeld > 0 ? $"; {_bHeld} given back after {HoldMax:0} s" : "")}");
         _bDrawn = _bEarly = _bCaught = _bFmFrames = _bHeld = 0;
         _bMin = float.MaxValue; _bMax = 0;
@@ -405,7 +414,7 @@ internal static class Projection
         p.Plot = canvas;
         int hidden = HideFm(p);
         _built++;
-        if (_pizzaNotes++ < 4) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
+        if (_pizzaNotes++ < 2) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
         if (_valueNotes++ < 2) LogValues(ch, stats);
     }
 
@@ -570,6 +579,6 @@ internal static class Projection
         HideChart(p);
         p.Plot = plot;
         _built++;
-        if (_scatterNotes++ < 4) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");
+        if (_scatterNotes++ < 2) Out.Line($"projection: scatter drawn by Outlier: '{sc.YLabel}' against '{sc.XLabel}', {sc.Points.Count} dots, {own} ours, {ch.layout.width:0}x{ch.layout.height:0} ({_built} so far)");
     }
 }

@@ -327,6 +327,12 @@ internal static class Expand
     private static bool _elsewhere;
     internal static VisualElement DataHubSwitch => _elsewhere ? null : _switch;
 
+    // 0.7.64: Outlier's opened-tile view is up (the visuals band hides under it).
+    internal static bool ViewUp
+    {
+        get { try { return _tile != null && _root != null && _root.panel != null && _root.style.display.value == DisplayStyle.Flex; } catch { return false; } }
+    }
+
     private static VisualElement ChartIn(VisualElement root)
     {
         foreach (var e in Walk(root))
@@ -571,7 +577,7 @@ internal static class Expand
         }
         _root.style.display = DisplayStyle.Flex;
         if (!switching) { Fade.In(_root, 0.16f); _fadedTile = tile.Pointer; }
-        Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
+        if (_openNotes++ < 6) Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
     }
 
     // Where our view goes when it replaces a card: beside the card's full-screen layer (not inside it,
@@ -979,7 +985,7 @@ internal static class Expand
             _lastRect = r;
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
-            Note($"expand: pinned to {r} in #{parent.name}");
+            if (_pinNotes++ < 4) Note($"expand: pinned to {r} in #{parent.name}");
         }
     }
 
@@ -1210,7 +1216,7 @@ internal static class Expand
             _body.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.In(_body, 0.2f, 0.3f);
         }
-        Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
+        if (_builtNotes++ < 6) Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
     }
 
     private static string _lastComp = "";
@@ -2040,6 +2046,10 @@ internal static class Expand
         if (s.StartsWith("Performing ", StringComparison.OrdinalIgnoreCase)) s = s.Substring(11);
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s.Substring(1) : s;
     }
+
+    // 0.7.64 (B61 log 50.3 KB, over the 50 KB budget; expand's 76 lines were 8.1 KB): the lines that repeat with every
+    // opened tile have their own caps, so they no longer spend the rest's.
+    private static int _openNotes, _pinNotes, _builtNotes;
 
     private static void Note(string s)
     {
