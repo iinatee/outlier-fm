@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.7.67";
+    public const string Version = "0.7.68";
 
     internal static ManualLogSource L;
 
@@ -53,6 +53,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
+        try { CompColour.Install(h); }
+        catch (Exception e) { Out.Line("compcolour: could not install, tables found by the census only: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using HarmonyLib;
 using SI.Bindable;
+using SI.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,37 +12,85 @@ namespace Outlier;
 // A1214-D14 (Gate F3 / S25, Nathan 08:20: keep the competition colour as an at-a-glance indicator). Fixture
 // tables whose competition cells FM builds in code (Portal Overview Fixture Schedule tile, Portal > Fixture
 // Schedule list) get a 3 px bar in the competition's own colour (comp.PrimaryColor) on the left of each
-// Competition cell. Tables: any StreamedTable with a "Competition" column (from TableHeads). Colours are read per
-// competition from the table's rows; cells are matched by the competition name they show, every 0.25 s, so
-// recycled rows follow scrolling. Logged as "compcolour:".
+// Competition cell. Tables: any StreamedTable with a "Competition" column. Colours are read per competition from
+// the table's rows; cells are matched by the competition name they show. Logged as "compcolour:".
+//
+// 0.7.68 (Nathan 15 Dec 20:08: "The competition colours take a half second to load on each screen they're needed -
+// fix it"). Three causes, from his 0.7.67 run:
+//  - a table was only found when the census walk next reached it (the Portal's fixture table 4.9 s after it was
+//    built), and then painted on a 0.4 s cadence;
+//  - its competition cells were found by walking the whole table (12 ms in one frame on the Competitions screen);
+//  - a cell whose name had no colour yet asked its own binding for the competition, and the climb reached the
+//    Competitions page's remapper: the UCL and Super Cup cells took the Eredivisie's colour first, then switched.
+// Now tables are caught as FM binds them (StreamedListView.BindToData, headers checked over the next frames), each row
+// is looked into once (the cell's place in a row, learned from the first row, is tried first), cells are read every
+// frame while the table is filling or scrolling (and every sixth frame otherwise), and a bar is painted in the frame
+// its name shows. A cell asks only bindings inside its own table, and never overrides a colour read from the rows.
+// "compcolour: first bar ..." says, per table, how soon the first bar came after FM bound the table and after the
+// first competition name showed (should be the same frame).
 internal static class CompColour
 {
+    private sealed class Cell { public TextElement Te; public VisualElement Host; public string Raw; public bool Barred; public Color Col; }
+    private sealed class Row { public VisualElement E; public readonly List<Cell> Cells = new(1); public bool Looked; public int Tries; }
     private sealed class T
     {
-        public StreamedTable Table; public IntPtr Src; public int Count; public uint Ver, HierVer; public float CollectAt; public bool Stale;
-        public List<(VisualElement Text, VisualElement Host)> Cells;
+        public StreamedTable Table; public StreamedListView List; public IntPtr Src; public int Count;
         // 0.7.65 (B63 compcolour 21.5 ms and B64 26.2 ms in one frame on the Portal: every row's six asks went out
         // at once): the rows are asked a few a frame, within ReadMs. Next = the next row to ask (-1: all asked).
         public int Next = -1, Rows, StageVer = -1;
         public readonly Dictionary<string, int> First = new();                  // competition name -> first row showing it
         public readonly HashSet<string> ColourAsked = new();                    // names whose colour this table asked
         public readonly HashSet<(string Name, string Stage)> StageSeen = new(); // stage names seen with their competition
-        public bool Work;                                                       // an answer came in: look again next frame
+        // 0.7.68: the table's rows (FM's virtualised list's scroll content) and their competition cells
+        public VisualElement Box; public ScrollView Sv; public int BoxCount = -1;
+        public readonly List<Row> RowList = new();
+        public readonly Dictionary<IntPtr, Row> Known = new();
+        public int[] Path;                 // child indices from a row to its competition text (learned from the first)
+        public float Sx = float.NaN, Sy = float.NaN, Hot, BoundAt, TextAt = -1f;
+        public int Frames, Painted;
+        public bool Logged;
     }
-    private static bool _force, _reading;
+    private static bool _force;
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<string, Color> Colours = new();
+    private static readonly HashSet<string> Sure = new();                    // keys whose colour came from the rows
     private static readonly Dictionary<string, Color> RowColour = new();   // competition name -> colour of a row's own competition
     private static int _rowVer, _asks, _asksSeen;
     private static float _lastAsk;
-    private const double ReadMs = 0.4;
+    private const double ReadMs = 0.3, PaintMs = 0.3, CheckMs = 0.2;
     private static readonly HashSet<string> Asked = new();
-    private static readonly Dictionary<IntPtr, VisualElement> Barred = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
-    private static float _next;
-    private static int _notes;
-    private static void Note(string s) { if (_notes++ < 6) Out.Line("compcolour: " + s); }   // 0.7.64: 6 (was 12; log budget)
+    // tables FM has just bound, their headers checked from Tick (never inside FM's call)
+    private static readonly Dictionary<IntPtr, (StreamedListView L, float At)> Pending = new();
+    private static readonly Dictionary<IntPtr, (int Cols, bool Comp, float At)> Checked = new();
+    // log budget: each kind of line has its own cap (0.7.64: the whole log stays under 50 KB)
+    private static int _foundNotes, _colourNotes, _cellNotes, _barNotes, _errNotes;
+    private static void Line(ref int n, int cap, string s) { if (n++ < cap) Out.Line("compcolour: " + s); }
     private static void Keep((Bindings.Key, Bindings.ValueChangedCallback) h) { Handles.Add(h); _asks++; }
+
+    public static void Install(Harmony h)
+    {
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(StreamedListView), nameof(StreamedListView.BindToData)),
+                postfix: new HarmonyMethod(typeof(CompColour), nameof(BindPostfix)));
+        }
+        catch (Exception e) { Out.Line("compcolour: FM's table binding not watched (tables found by the census only): " + e.Message); }
+    }
+
+    // As cheap as can be: FM is binding a table. A table already tracked is read again at once (new rows); any
+    // other is checked for a Competition column from the next Tick.
+    private static void BindPostfix(StreamedListView __instance)
+    {
+        try
+        {
+            if (__instance == null || MatchMode.Live) return;
+            float now = Time.realtimeSinceStartup;
+            if (Tables.TryGetValue(__instance.Pointer, out var t)) { t.Hot = now + 1.5f; return; }
+            if (Pending.Count < 64) Pending[__instance.Pointer] = (__instance, now);
+        }
+        catch { }
+    }
 
     // 0.7.55 (Nathan 19:31 "Competition colours here": UCL and ED bars white). FM's PrimaryColor is near-white
     // (#F8F8F8) for the Eredivisie, UCL and Super Cup (their brand mark is white); KNVB Beker's is red. So the
@@ -65,33 +115,46 @@ internal static class CompColour
         var p = got[0].Value; p.a = 1f; return p;
     }
 
-    private static bool SetColour(string key, Color c)
+    // sure: the colour came from the rows' own competitions. A cell's own answer (not sure) never replaces one.
+    private static bool SetColour(string key, Color c, bool sure)
     {
+        if (!sure && Sure.Contains(key)) return false;
+        if (sure) Sure.Add(key);
         if (Colours.TryGetValue(key, out var old) && old == c) return false;
         Colours[key] = c;
-        Last.Clear();   // painted cells re-read on the next pass
-        _next = 0;
-        _force = true;
+        _force = true;   // every cell is looked at again on the next frame
         return true;
     }
 
-    public static void Track(StreamedTable st)
+    // From TableHeads (the census walk): a table the bind hook missed.
+    public static void Track(StreamedTable st) => Track(st, Time.realtimeSinceStartup, true);
+
+    private static void Track(StreamedTable st, float boundAt, bool census = false)
     {
-        if (st == null || Tables.ContainsKey(st.Pointer)) return;
-        if (Tables.Count > 6) Tables.Clear();
-        Tables[st.Pointer] = new T { Table = st };
-        Note($"fixture table with a Competition column found ({st.layout.width:0} wide)");
+        if (st == null) return;
+        float now = Time.realtimeSinceStartup;
+        if (Tables.TryGetValue(st.Pointer, out var old)) { old.Hot = now + 1.5f; return; }
+        if (Tables.Count > 6)
+        {
+            var dead = new List<IntPtr>();
+            foreach (var kv in Tables) { bool gone; try { gone = kv.Value.Table.panel == null; } catch { gone = true; } if (gone) dead.Add(kv.Key); }
+            foreach (var d in dead) Tables.Remove(d);
+            if (Tables.Count > 6) Tables.Clear();
+        }
+        StreamedListView list = null;
+        try { list = st.TryCast<StreamedListView>(); } catch { }
+        Tables[st.Pointer] = new T { Table = st, List = list, BoundAt = boundAt, Hot = now + 2f };
+        float w = float.NaN;
+        try { w = st.layout.width; } catch { }
+        Line(ref _foundNotes, 2, $"fixture table with a Competition column found {(census ? "by the census walk" : $"{(now - boundAt) * 1000f:0} ms after FM bound it")} ({(float.IsNaN(w) ? "not laid out yet" : $"{w:0} wide")})");
     }
 
     public static void Tick(float now)
     {
+        if (Pending.Count > 0) Check(now);
         if (Tables.Count == 0) return;
-        bool timed = now >= _next;
-        if (!timed && !_reading) return;
-        bool force = false;
-        if (timed) { _next = now + 0.4f; force = _force; _force = false; }
-        _reading = false;
-        long until = TableFill.Budget(ReadMs);
+        bool force = _force;
+        _force = false;
         List<IntPtr> dead = null;
         foreach (var kv in Tables)
         {
@@ -100,20 +163,57 @@ internal static class CompColour
             {
                 if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
                 if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
-                Read(t, until);
-                if (t.Next >= 0 || t.Work) _reading = true;
-                if (!timed) continue;
-                // 0.7.59 (B54 compcolour 8.9 ms): repaint only when something on the panel changed (scroll, rows, text)
-                uint v = Ui.Ver(t.Table);
-                if (force || _force || v == 0 || v != t.Ver || t.Stale) { Paint(t, now); t.Ver = Ui.Ver(t.Table); }
+                Read(t, TableFill.Budget(ReadMs));
+                Cells(t, now, force, TableFill.Budget(PaintMs));
             }
-            catch (Exception e) { (dead ??= new()).Add(kv.Key); Note("dropped a table: " + e.Message); }
+            catch (Exception e) { (dead ??= new()).Add(kv.Key); Line(ref _errNotes, 2, "dropped a table: " + e.Message); }
         }
         if (dead != null) foreach (var d in dead) Tables.Remove(d);
         if (_asks != _asksSeen) { _asksSeen = _asks; _lastAsk = now; }
         // 0.7.65: let FM's bindings go once nothing was asked for 5 s (before, they went the moment the count passed
         // 400, which could drop answers FM had not sent yet)
         if (Handles.Count > 400 && now - _lastAsk > 5f) Fm.Release(Handles);
+    }
+
+    // Tables FM has just bound: a Competition column? Their headers can come a frame or two after the bind; a
+    // table whose headers are still unset is looked at again on the next frame, for up to 2 s.
+    private static void Check(float now)
+    {
+        long until = TableFill.Budget(CheckMs);
+        List<IntPtr> done = null;
+        foreach (var kv in Pending)
+        {
+            if (Stopwatch.GetTimestamp() > until) break;
+            var (l, at) = kv.Value;
+            bool drop = true;
+            try
+            {
+                if (l.panel == null) drop = now - at > 1f;   // bound before it was put on screen: once it is
+                else
+                {
+                    var st = l.TryCast<StreamedTable>();
+                    if (st != null)
+                    {
+                        int cols = -1;
+                        try { cols = st.m_columns?.Count ?? -1; } catch { }
+                        if (Checked.TryGetValue(kv.Key, out var c) && c.Cols == cols && now - c.At < 20f) { if (c.Comp) Track(st, at); }
+                        else
+                        {
+                            var heads = TableHeads.Heads(st);
+                            bool comp = heads.Contains("Competition") || heads.Contains("Comp");
+                            bool set = cols > 0 && heads.FindAll(x => x.Length == 0 || x[0] == '#').Count <= 1;
+                            if (comp) { Track(st, at); Checked[kv.Key] = (cols, true, now); }
+                            else if (set) Checked[kv.Key] = (cols, false, now);
+                            else if (now - at < 2f) drop = false;
+                        }
+                    }
+                }
+            }
+            catch { }
+            if (drop) (done ??= new()).Add(kv.Key);
+        }
+        if (done != null) foreach (var k in done) Pending.Remove(k);
+        if (Checked.Count > 400) Checked.Clear();
     }
 
     private static string Hx(Color? c) => c == null ? "-" : "#" + ColorUtility.ToHtmlStringRGB(c.Value);
@@ -138,15 +238,15 @@ internal static class CompColour
     private static void Read(T t, long until)
     {
         Il2CppSystem.Collections.IList src = null;
-        try { src = t.Table.TryCast<StreamedListView>()?.SourceData; } catch { }
+        try { src = t.List?.SourceData; } catch { }
         int n = Fm.N(src);
         if (src == null || n == 0) return;
         if (src.Pointer != t.Src || n != t.Count)
         {
             t.Src = src.Pointer; t.Count = n; t.Next = 0; t.Rows = Math.Min(n, 150);
             t.First.Clear(); t.ColourAsked.Clear(); t.StageSeen.Clear(); t.StageVer = -1;
+            t.Hot = Time.realtimeSinceStartup + 1.5f;
         }
-        t.Work = false;
         // stage names, once their competition's colour is known (again whenever a colour changes)
         if (t.StageVer != _rowVer && t.StageSeen.Count > 0)
         {
@@ -154,8 +254,8 @@ internal static class CompColour
             foreach (var (name, stage) in new List<(string, string)>(t.StageSeen))
             {
                 if (!RowColour.TryGetValue(name, out var c)) { t.StageVer = -1; continue; }
-                SetColour(stage, c);
-                SetColour(name + " " + stage, c);
+                SetColour(stage, c, true);
+                SetColour(name + " " + stage, c, true);
             }
         }
         // each competition's colour, asked once, from the first row that shows it
@@ -165,7 +265,7 @@ internal static class CompColour
         if (ask != null)
             foreach (var (name, row) in ask)
             {
-                if (Stopwatch.GetTimestamp() > until) { t.Work = true; return; }
+                if (Stopwatch.GetTimestamp() > until) return;
                 t.ColourAsked.Add(name);
                 if (row < n) AskColour(Fm.AsTyped(src[row]), name);
             }
@@ -186,8 +286,8 @@ internal static class CompColour
         void Got()
         {
             if (name == null) return;
-            if (!t.First.ContainsKey(name)) { t.First[name] = i; t.Work = true; _reading = true; }
-            if (stage != null && stage != name && t.StageSeen.Add((name, stage))) { t.StageVer = -1; t.Work = true; _reading = true; }
+            if (!t.First.ContainsKey(name)) t.First[name] = i;
+            if (stage != null && stage != name && t.StageSeen.Add((name, stage))) t.StageVer = -1;
         }
         Keep(Fm.Request(row, "Competition.Name", v => { var x = Str(v); if (x.Length > 0) { name = x; Got(); } }));
         Keep(Fm.Request(row, "StageName", v => { var x = Str(v); if (x.Length > 0) { stage = x; Got(); } }));
@@ -203,10 +303,10 @@ internal static class CompColour
         void Finish()
         {
             if (col == null) return;
-            if (!RowColour.TryGetValue(name, out var was) || was != col.Value) { RowColour[name] = col.Value; _rowVer++; _reading = true; }
-            SetColour(name, col.Value);
-            if (shortS != null) SetColour(shortS, col.Value);
-            if (Asked.Add(name)) Note($"{name} -> #{ColorUtility.ToHtmlStringRGB(col.Value)}{(shortS != null ? $" ({shortS})" : "")}");
+            if (!RowColour.TryGetValue(name, out var was) || was != col.Value) { RowColour[name] = col.Value; _rowVer++; }
+            SetColour(name, col.Value, true);
+            if (shortS != null) SetColour(shortS, col.Value, true);
+            if (Asked.Add(name)) Line(ref _colourNotes, 5, $"{name} -> #{ColorUtility.ToHtmlStringRGB(col.Value)}{(shortS != null ? $" ({shortS})" : "")}");
         }
         Keep(Fm.Request(row, "Competition.ShortName", v => { var x = Str(v); if (x.Length > 0) shortS = x; Finish(); }));
         for (int k = 0; k < Slots.Length; k++)
@@ -225,78 +325,137 @@ internal static class CompColour
         return best > 0;
     }
 
-    // 0.7.51 (B40: UCL and the Portal tile's short names still unmatched; update max climbing): only competition
-    // cells are looked at (#primary-text whose link also holds FM's #CompButton), each text is re-read only when
-    // it changes, and a name with no colour yet is asked from the cell's OWN binding (its competition), so no
-    // row-to-cell matching is needed.
-    private static readonly Dictionary<IntPtr, string> Last = new();          // text element -> raw text last handled
-    private static readonly Dictionary<IntPtr, bool> IsComp = new();          // link host -> holds #CompButton
+    // ---- the cells -----------------------------------------------------------------------------------------
+
+    private static readonly Dictionary<IntPtr, bool> IsComp = new();          // cell host -> holds #CompButton
     private static readonly HashSet<string> CellAsked = new();
     private static readonly Dictionary<string, string> Plains = new();
     private static readonly string[] CtxNames = { "competition", "comp", "Competition", "value", "fixture" };
 
-    // 0.7.63 (B60: "compcolour 4.3 ms" every 0.4 s): the table's competition cells are found by a walk only when its
-    // elements change (hierarchy version, at most once a second), and each pass reads just those cells' texts (rows
-    // FM recycles on a scroll keep their elements and change their text), instead of walking every element.
-    private static void Paint(T t, float now)
+    private static void Cells(T t, float now, bool force, long until)
     {
-        uint hv = Ui.HierVer(t.Table);
-        bool moved = hv == 0 || hv != t.HierVer;
-        if (t.Cells == null || (moved && now >= t.CollectAt))
+        // the rows' parent: FM's virtualised list's scroll content (null until FM has built the list)
+        if (t.Box == null || t.Box.panel == null)
         {
-            t.Cells = Collect(t.Table);
-            t.HierVer = hv; t.CollectAt = now + 1f; t.Stale = false;
+            t.Box = null; t.Sv = null; t.BoxCount = -1;
+            VirtualisedList list = null;
+            try { list = t.List?.ListElement; } catch { }
+            if (list == null) return;
+            try { t.Sv = list.m_scrollView; t.Box = t.Sv?.contentContainer; } catch { }
+            t.Box ??= list;
         }
-        else if (moved) t.Stale = true; // rows changed inside the second: paint again next pass, after the walk
-        foreach (var (e, host) in t.Cells)
+        int n = t.Box.hierarchy.childCount;
+        if (n != t.BoxCount) { Relist(t, n); t.BoxCount = n; t.Hot = now + 1.5f; }
+        t.Frames++;
+        bool found = LookRows(t, until);
+        // a scroll recycles rows (same elements, new text): read them in the frames it moves
+        if (t.Sv != null)
         {
-            if (e.panel == null || host.panel == null) continue;
-            var te = e.TryCast<TextElement>();
-            if (te == null) continue;
+            try
             {
-                string raw = te.text ?? "";
-                bool same = Last.TryGetValue(e.Pointer, out var was) && was == raw;
-                if (same && Barred.ContainsKey(host.Pointer)) continue;
-                Last[e.Pointer] = raw;
-                if (Last.Count > 3000) Last.Clear();
-                if (!Plains.TryGetValue(raw, out var txt)) { txt = Dump.Plain(raw); if (Plains.Count > 500) Plains.Clear(); Plains[raw] = txt; }
-                if (Colours.TryGetValue(txt, out var col) || txt.Length >= 6 && Prefix(txt, out col))
-                {
-                    host.style.borderLeftWidth = 3; host.style.borderLeftColor = col; host.style.paddingLeft = 6;
-                    Barred[host.Pointer] = host;
-                }
-                else if (!same)
-                {
-                    if (Barred.Remove(host.Pointer)) { host.style.borderLeftWidth = StyleKeyword.Null; host.style.borderLeftColor = StyleKeyword.Null; host.style.paddingLeft = StyleKeyword.Null; }
-                    if (txt.Length > 0 && CellAsked.Add(txt)) AskCell(te, txt);
-                }
+                var so = t.Sv.scrollOffset;
+                if (so.x != t.Sx || so.y != t.Sy) { t.Sx = so.x; t.Sy = so.y; t.Hot = now + 0.6f; }
             }
+            catch { }
         }
-        if (Barred.Count > 2000) Barred.Clear();
+        if (!(force || found || now < t.Hot || t.Frames % 6 == 0)) return;
+        Paint(t, now, force, until);
     }
 
-    // The table's competition cells: each "primary-text" whose parent holds a CompButton.
-    private static List<(VisualElement, VisualElement)> Collect(VisualElement table)
+    private static void Relist(T t, int n)
     {
-        var list = new List<(VisualElement, VisualElement)>();
-        var st = new Stack<(VisualElement, int)>();
-        st.Push((table, 0));
-        int seen = 0;
-        while (st.Count > 0 && seen++ < 5000)
+        t.RowList.Clear();
+        for (int i = 0; i < n && i < 150; i++)
         {
-            var (e, d) = st.Pop();
-            if (d > 26) continue;
-            if (e.name == "primary-text")
-            {
-                var host = e.hierarchy.parent;
-                if (host == null) continue;
-                if (!IsComp.TryGetValue(host.Pointer, out var comp)) { comp = Has(host, "CompButton", 0); IsComp[host.Pointer] = comp; if (IsComp.Count > 3000) IsComp.Clear(); }
-                if (comp) list.Add((e, host));
-                continue;
-            }
-            for (int i = 0; i < e.hierarchy.childCount; i++) st.Push((e.hierarchy[i], d + 1));
+            var e = t.Box.hierarchy[i];
+            if (e == null) continue;
+            if (!t.Known.TryGetValue(e.Pointer, out var r)) { r = new Row { E = e }; if (t.Known.Count < 400) t.Known[e.Pointer] = r; }
+            t.RowList.Add(r);
         }
-        return list;
+    }
+
+    // Rows not looked into yet, within the time: a row FM has not built yet (no competition cell) is looked into
+    // again every third frame, six times at most. True when a cell was found.
+    private static bool LookRows(T t, long until)
+    {
+        bool found = false;
+        for (int k = 0; k < t.RowList.Count; k++)
+        {
+            var r = t.RowList[k];
+            if (r.Looked && (r.Cells.Count > 0 || r.Tries >= 6 || (t.Frames + k) % 3 != 0)) continue;
+            if (Stopwatch.GetTimestamp() > until) break;
+            r.Looked = true;
+            r.Tries++;
+            r.Cells.Clear();
+            Find(t, r);
+            if (r.Cells.Count > 0) found = true;
+        }
+        return found;
+    }
+
+    // A row's competition cells: each "primary-text" whose parent holds FM's CompButton. The place learned from the
+    // first row is tried first (a few calls); otherwise the row is walked (bounded).
+    private static void Find(T t, Row r)
+    {
+        if (t.Path != null)
+        {
+            var e = r.E;
+            for (int i = 0; i < t.Path.Length && e != null; i++)
+            {
+                var h = e.hierarchy;
+                int at = t.Path[i];
+                e = at < h.childCount ? h[at] : null;
+            }
+            if (e != null && e.name == "primary-text" && Comp(e.hierarchy.parent) && Add(r, e)) return;
+        }
+        var path = new List<int>();
+        int seen = 0;
+        Walk(t, r, r.E, 0, path, ref seen);
+    }
+
+    private static void Walk(T t, Row r, VisualElement e, int d, List<int> path, ref int seen)
+    {
+        if (e == null || d > 16 || seen++ > 400) return;
+        if (d > 0)
+        {
+            var nm = e.name;
+            if (nm == "primary-text")
+            {
+                if (Comp(e.hierarchy.parent) && Add(r, e) && t.Path == null) t.Path = path.ToArray();
+                return;
+            }
+            if (nm != null && nm.StartsWith("olr-", StringComparison.Ordinal)) return;
+        }
+        var h = e.hierarchy;
+        int n = h.childCount;
+        for (int i = 0; i < n; i++)
+        {
+            path.Add(i);
+            Walk(t, r, h[i], d + 1, path, ref seen);
+            path.RemoveAt(path.Count - 1);
+        }
+    }
+
+    private static bool Comp(VisualElement host)
+    {
+        if (host == null) return false;
+        if (!IsComp.TryGetValue(host.Pointer, out var comp))
+        {
+            comp = Has(host, "CompButton", 0);
+            if (IsComp.Count > 3000) IsComp.Clear();
+            IsComp[host.Pointer] = comp;
+        }
+        return comp;
+    }
+
+    private static bool Add(Row r, VisualElement e)
+    {
+        var te = e.TryCast<TextElement>();
+        var host = e.hierarchy.parent;
+        if (te == null || host == null) return false;
+        foreach (var c in r.Cells) if (c.Te.Pointer == te.Pointer) return true;
+        r.Cells.Add(new Cell { Te = te, Host = host });
+        return true;
     }
 
     private static bool Has(VisualElement e, string name, int d)
@@ -307,12 +466,59 @@ internal static class CompColour
         return false;
     }
 
-    // The colour of the competition a cell shows, from the cell's own binding context.
-    private static void AskCell(TextElement te, string txt)
+    // Each competition cell's text: a bar in its competition's colour, painted in the frame the name shows (a
+    // recycled row's old bar goes in the same frame its new name comes).
+    private static void Paint(T t, float now, bool force, long until)
+    {
+        int cells = 0;
+        foreach (var r in t.RowList)
+        {
+            foreach (var c in r.Cells)
+            {
+                cells++;
+                string raw;
+                try { raw = c.Te.text ?? ""; } catch { continue; }
+                if (!force && raw == c.Raw) continue;
+                if (Stopwatch.GetTimestamp() > until) { t.Hot = Mathf.Max(t.Hot, now + 0.1f); return; }   // the rest next frame
+                c.Raw = raw;
+                if (!Plains.TryGetValue(raw, out var txt)) { txt = Dump.Plain(raw); if (Plains.Count > 500) Plains.Clear(); Plains[raw] = txt; }
+                if (txt.Length > 0 && t.TextAt < 0) t.TextAt = now;
+                if (txt.Length > 0 && (Colours.TryGetValue(txt, out var col) || txt.Length >= 6 && Prefix(txt, out col)))
+                {
+                    if (!c.Barred || c.Col != col)
+                    {
+                        var s = c.Host.style;
+                        s.borderLeftWidth = 3; s.borderLeftColor = col; s.paddingLeft = 6;
+                        c.Barred = true; c.Col = col;
+                        t.Painted++;
+                    }
+                }
+                else
+                {
+                    if (c.Barred)
+                    {
+                        var s = c.Host.style;
+                        s.borderLeftWidth = StyleKeyword.Null; s.borderLeftColor = StyleKeyword.Null; s.paddingLeft = StyleKeyword.Null;
+                        c.Barred = false;
+                    }
+                    if (txt.Length > 0 && CellAsked.Add(txt)) AskCell(t, c.Te, txt);
+                }
+            }
+        }
+        if (!t.Logged && t.Painted > 0)
+        {
+            t.Logged = true;
+            Line(ref _barNotes, 3, $"first bar {(now - t.BoundAt) * 1000f:0} ms after FM bound the table, {(t.TextAt >= 0 ? $"{(now - t.TextAt) * 1000f:0} ms" : "?")} after its first competition name showed; {cells} competition cells in {t.RowList.Count} rows{(t.Path != null ? $", place in a row {string.Join(".", t.Path)}" : "")}");
+        }
+    }
+
+    // The colour of the competition a cell shows, from the cell's own binding context, inside its own table only
+    // (0.7.68: the climb used to reach the page's remapper, whose competition is the page's, not the cell's).
+    private static void AskCell(T t, TextElement te, string txt)
     {
         foreach (var n in CtxNames)
         {
-            var v = Fm.Context(te, n, out var where, true);
+            var v = Fm.Context(te, n, out var where, true, t.Table);
             if (v == null) continue;
             // the context may be the competition itself or something holding it (a fixture): both are asked.
             var got = new Color?[3];
@@ -322,9 +528,9 @@ internal static class CompColour
             {
                 var ch = Choose(arr);
                 if (ch == null) return;
-                if (!SetColour(txt, ch.Value)) return;
+                if (!SetColour(txt, ch.Value, false)) return;
                 var line = $"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(ch.Value)} (from the cell's '{n}'{how} at {where}; primary {Hx(arr[0])} secondary {Hx(arr[1])} tertiary {Hx(arr[2])})";
-                if (line != lastNote) { lastNote = line; Note(line); }
+                if (line != lastNote) { lastNote = line; Line(ref _cellNotes, 3, line); }
             }
             for (int k = 0; k < Slots.Length; k++)
             {
@@ -334,6 +540,6 @@ internal static class CompColour
             }
             return;
         }
-        Note($"cell '{txt}': no binding context found (tried {string.Join(", ", CtxNames)})");
+        Line(ref _cellNotes, 3, $"cell '{txt}': no binding inside its table (tried {string.Join(", ", CtxNames)}); the rows' own colours will fill it");
     }
 }

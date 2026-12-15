@@ -135,7 +135,16 @@ internal static class Sections
                 if (_notes++ < 60) Out.Line($"sections: {st.Tab} analytics groups: " + string.Join(", ", st.Order.Select(c => $"{c} ({st.CatOf.Count(kv => kv.Value == c)})")));
                 if (st.Order.Count == 0 && _notes++ < 60) Out.Line($"sections: {st.Tab}: FM gave no visual groups; using Outlier's own sections");
             }
-            else return;
+            else
+            {
+                // 0.7.68 (Nathan 15 Dec 20:08 "The selection visuals are also glitchy to load"): the picker no longer
+                // waits for FM's groups. FM never answers that ask, so every visit held the picker 4 s after its copy
+                // (0.7.67 run: copy 20:02:19.8, bound 24.1), FM's button showing until the band popped in. The tiles
+                // are read here too, so the band's ticks follow the page from the start.
+                Items(st.Grid);
+                Picker.Run(st.Grid, st.Tab, now);
+                return;
+            }
         }
         var items = Items(st.Grid);
         if (items.Count == 0) return;
@@ -221,18 +230,47 @@ internal static class Sections
     // The grid's tiles (0.7.24): FM's "layout-tile-base-container" elements under the grid (an element NAME),
     // each lifted to its cell: the ancestor whose parent holds all the tiles. 0.7.23 took the element with
     // the most children three levels down as the cell holder and found no titles at all (00:09 log).
-    private static readonly Dictionary<IntPtr, (List<(VisualElement, string)> L, float At)> ItemCache = new();
+    private static readonly Dictionary<IntPtr, (List<(VisualElement, string)> L, List<TextElement> T, int Tiles, float At)> ItemCache = new();
     private static List<(VisualElement Item, string Title)> Items(VisualElement gs)
     {
         float now = Time.unscaledTime;
         if (ItemCache.TryGetValue(gs.Pointer, out var c) && now - c.At < 2f && c.L.Count > 0 && c.L.All(x => x.Item1.panel != null)) return c.L;
-        var l = ItemsWalk(gs);
-        ItemCache[gs.Pointer] = (l, now);
+        var texts = new List<TextElement>();
+        var l = ItemsWalk(gs, texts, out int tiles);
+        ItemCache[gs.Pointer] = (l, texts, tiles, now);
         return l;
     }
 
-    private static List<(VisualElement Item, string Title)> ItemsWalk(VisualElement gs)
+    // 0.7.68: the titles FM's tiles show now (normalised), read from the title texts the last walk found, so a tile
+    // FM reuses for another visual is read as what it shows. Null when unknown: no walk yet, no tiles, a tile gone,
+    // a tile without its title element or with its title still empty (FM fills a new grid over a few frames; a part
+    // of the grid is never taken for all of it). The picker then keeps what it shows.
+    internal static HashSet<string> ShownTitles(VisualElement grid)
     {
+        if (grid == null || !ItemCache.TryGetValue(grid.Pointer, out var c) || c.T == null || c.T.Count == 0 || c.T.Count < c.Tiles) return null;
+        var set = new HashSet<string>();
+        foreach (var te in c.T)
+        {
+            try
+            {
+                if (te.panel == null) return null;
+                var t = Fm.Text(te.text ?? "").Replace("★", "").Trim();
+                if (t.Length == 0) return null;
+                set.Add(Norm(t));
+            }
+            catch { return null; }
+        }
+        return set;
+    }
+
+    // After a visual is switched on or off: the tiles are walked again on FM's next change of the page.
+    internal static void Forget(VisualElement grid) { if (grid != null) ItemCache.Remove(grid.Pointer); }
+
+    internal static string NormTitle(string s) => Norm(s);
+
+    private static List<(VisualElement Item, string Title)> ItemsWalk(VisualElement gs, List<TextElement> texts, out int tileCount)
+    {
+        tileCount = 0;
         var tiles = new List<VisualElement>();
         var stack = new Stack<(VisualElement, int)>();
         stack.Push((gs, 0));
@@ -244,6 +282,7 @@ internal static class Sections
             for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
         }
         var list = new List<(VisualElement, string)>();
+        tileCount = tiles.Count;
         if (tiles.Count == 0) { if (!_noTilesNoted) { _noTilesNoted = true; Out.Line("sections: no layout-tile-base-container under the analytics grid yet"); } return list; }
         // The lowest element holding every tile.
         var lca = tiles[0].hierarchy.parent;
@@ -257,7 +296,7 @@ internal static class Sections
             {
                 if (e.name != "title-text") continue;
                 var te = e.TryCast<TextElement>();
-                if (te != null) { title = Fm.Text(te.text ?? "").Replace("★", "").Trim(); break; }
+                if (te != null) { title = Fm.Text(te.text ?? "").Replace("★", "").Trim(); texts?.Add(te); break; }
             }
             if (!string.IsNullOrEmpty(title)) list.Add((item, title));
         }

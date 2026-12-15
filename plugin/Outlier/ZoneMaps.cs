@@ -140,6 +140,7 @@ internal static class ZoneMaps
         };
         Maps[key] = z;
         Hide(z);
+        Captions.Seen(pitch, k == Kind.Box ? "box" : "flat");   // 0.7.68: its tile's competition line
     }
 
     private static void Reject(IntPtr key)

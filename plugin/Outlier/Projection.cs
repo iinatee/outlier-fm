@@ -160,6 +160,7 @@ internal static class Projection
         p = new P { Chart = ch, Scatter = sc, Spider = sp, Since = now, FirstSeen = now, Via = via };
         Charts[key] = p;
         EarlyHide(p, now);
+        if (p.Elig != 0) Captions.Seen(ch, sc != null ? "scatter" : "pizza");   // 0.7.68: its tile's competition line
         return p;
     }
 
@@ -241,6 +242,14 @@ internal static class Projection
     private static int _pickNotes;
     private static float _pickAt = -1f;
     public static void PickerToggled() { _pickAt = Time.realtimeSinceStartup; }
+
+    // 0.7.68: a Data Hub tile's competition line was hidden or shown (Captions): every drawn graph's size is looked at
+    // again within 0.1 s rather than at its next 1 s check (a pizza is drawn again at its new size; a scatter's plot
+    // stretches with its chart and KeyFindings places its names again).
+    public static void CheckSoon(float now)
+    {
+        foreach (var p in Charts.Values) if (!p.Dirty && p.CheckAt > now + 0.1f) p.CheckAt = now + 0.1f;
+    }
 
     private static void Summary(float now, bool pending)
     {
@@ -332,6 +341,8 @@ internal static class Projection
                     Reject(kv.Key, ref dead);
                     continue;
                 }
+                // 0.7.68: the competition line above it was just hidden or shown (Captions): drawn once its new size is in
+                if (Captions.Settling(ch)) { pending = true; continue; }
                 work++;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
                 if (p.Plot != null && !p.Faded)

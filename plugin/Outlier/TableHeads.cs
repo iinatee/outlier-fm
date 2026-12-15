@@ -93,7 +93,7 @@ internal static class TableHeads
         if (_notes++ < 10) Out.Line($"tableheads: Key Statistics table found ({View(st)}), {st.layout.width:0} wide");
     }
 
-    private static string View(StreamedTable st)
+    internal static string View(StreamedTable st)
     {
         string a = null, b = null, c = null;
         try { a = st.m_streamedTableView?.SerialisedName; } catch { }
@@ -103,7 +103,7 @@ internal static class TableHeads
     }
 
     // Each column's title as shown (or pending), else its column ID.
-    private static List<string> Heads(StreamedTable st)
+    internal static List<string> Heads(StreamedTable st)
     {
         var list = new List<string>();
         try

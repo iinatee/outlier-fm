@@ -43,6 +43,7 @@ internal static class Probe
             Run("charttint", () => Charts.Tick(t));
             Run("tip", () => Tip.Tick(t));
             Run("expand", () => Expand.Tick(t));
+            Run("captions", () => Captions.Tick(t));   // 0.7.68: before Projection, which waits on it
             Run("projection", () => Projection.Tick(t));
             Run("zones", () => ZoneMaps.Tick(t));
             Run("finance", () => Finance.Tick(t));
@@ -240,11 +241,19 @@ internal static class Fm
     // remappers: also ask BindingRemapper / BindingVariables elements (0.7.47, A1214-D11: the Youth Setup tile's
     // 'team' lives only on its BindingRemapper element). Off by default so existing callers keep their answers.
     public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where, bool remappers)
+        => Context(e, name, out where, remappers, null);
+
+    // stopAt: the climb ends below this element (0.7.68: a table's cell asks only bindings inside the table; B67's
+    // Competitions screen answered a fixture cell's 'competition' from the page's own remapper, the Eredivisie, so the
+    // UCL and Super Cup cells were barred in the Eredivisie's colour until the rows' own colours came in).
+    public static TypedValue Context(UnityEngine.UIElements.VisualElement e, string name, out string where, bool remappers,
+        UnityEngine.UIElements.VisualElement stopAt)
     {
         where = null;
         var span = Span(name);
         for (var a = e; a != null; a = a.hierarchy.parent)
         {
+            if (stopAt != null && a.Pointer == stopAt.Pointer) break;
             var keys = new List<Bindings.Key>();
             try { var br = a.TryCast<BindingRoot>(); if (br != null) keys.Add(br.Key); } catch { }
             if (remappers)

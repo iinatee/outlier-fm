@@ -1192,18 +1192,20 @@ internal static class KeyFindings
     {
         float xlo = Mathf.Min(sc.XR.x, sc.XR.y), xhi = Mathf.Max(sc.XR.x, sc.XR.y), ylo = Mathf.Min(sc.YR.x, sc.YR.y), yhi = Mathf.Max(sc.YR.x, sc.YR.y);
         foreach (var p in sc.Points) { xlo = Mathf.Min(xlo, p.V.x); xhi = Mathf.Max(xhi, p.V.x); ylo = Mathf.Min(ylo, p.V.y); yhi = Mathf.Max(yhi, p.V.y); }
-        float fx(float x) => xhi - xlo > 1e-6f ? 0.06f + 0.88f * (x - xlo) / (xhi - xlo) : 0.5f;
-        float fy(float y) => yhi - ylo > 1e-6f ? 0.06f + 0.88f * (y - ylo) / (yhi - ylo) : 0.5f;
+        // 0..1 over the data's range; ScatterAt puts that inside the plot's inset
+        float fx(float x) => xhi - xlo > 1e-6f ? (x - xlo) / (xhi - xlo) : 0.5f;
+        float fy(float y) => yhi - ylo > 1e-6f ? (y - ylo) / (yhi - ylo) : 0.5f;
         var points = sc.Points.Select(p => (P: new Vector2(fx(p.V.x), fy(p.V.y)), Pt: p)).ToList();
         float mx = fx(sc.XM), my = fy(sc.YM);
         int hot = -1;
-        Vector2 At(Rect r, Vector2 v) => new(r.x + r.width * v.x, r.y + r.height * (1 - v.y));
+        Vector2 At(Rect r, Vector2 v) => ScatterAt(r, v);
         Paint(plot, (p, r) =>
         {
             p.strokeColor = new Color(1, 1, 1, 0.35f);
             p.lineWidth = 1;
-            Dashed(p, new Vector2(r.x + r.width * mx, r.y), new Vector2(r.x + r.width * mx, r.yMax));
-            Dashed(p, new Vector2(r.x, r.y + r.height * (1 - my)), new Vector2(r.xMax, r.y + r.height * (1 - my)));
+            var m = ScatterAt(r, new Vector2(mx, my));
+            Dashed(p, new Vector2(m.x, r.y), new Vector2(m.x, r.yMax));
+            Dashed(p, new Vector2(r.x, m.y), new Vector2(r.xMax, m.y));
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < points.Count; i++)
                 {
@@ -1262,6 +1264,18 @@ internal static class KeyFindings
 
     private static readonly List<(VisualElement Plot, Func<int> Frame, System.Action Clear)> ScatterHot = new();
 
+    // Where a dot goes in a plot: its 0..1 place over the data's range, inside an inset that keeps the largest dot
+    // whole. 0.7.68 (Nathan 15 Dec 20:08 "the cut off icons on the scatter graphs"): the inset was 6% of the plot, 6.6
+    // units on a 110-unit Data Hub chart, and our dots reach 8.25 from their centre (5.5 + a 2-unit ring of 1.5
+    // stroke), cut by FM's chart, which clips its children. Now at least 10 units on every side.
+    internal const float DotReach = 8.25f;
+    internal static Vector2 ScatterAt(Rect r, Vector2 v)
+    {
+        const float min = DotReach + 1.75f;   // 10 units
+        float ix = Mathf.Max(min, 0.06f * r.width), iy = Mathf.Max(min, 0.06f * r.height);
+        return new(r.x + ix + Mathf.Max(0f, r.width - 2f * ix) * v.x, r.y + iy + Mathf.Max(0f, r.height - 2f * iy) * (1f - v.y));
+    }
+
     private static void KeyDot(VisualElement row, Color c, string text)
     {
         var d = new VisualElement();
@@ -1272,7 +1286,9 @@ internal static class KeyFindings
         Lbl(row, text, 11, Muted);
     }
 
-    // Each frame: drop highlights the mouse has left, and name our dots once the plot has a size.
+    // Each frame: drop highlights the mouse has left, and name our dots once the plot has a size. 0.7.68: a plot whose
+    // size changes after its names went in (a Data Hub chart growing into the competition line's room when Outlier
+    // hides it) has them placed again; looked at every 6th frame once named.
     private static void TickScatters()
     {
         for (int i = ScatterHot.Count - 1; i >= 0; i--)
@@ -1281,18 +1297,32 @@ internal static class KeyFindings
             if (plot.panel == null) { ScatterHot.RemoveAt(i); continue; }
             if (Time.frameCount - frame() > 1) clear();
         }
+        bool look = Time.frameCount % 6 == 0;
         for (int i = ScatterLabels.Count - 1; i >= 0; i--)
         {
             var (plot, pts, done) = ScatterLabels[i];
             if (plot.panel == null) { ScatterLabels.RemoveAt(i); continue; }
+            bool placed = done.width > 0;
+            if (placed && !look) continue;
             var r = plot.contentRect;
             if (float.IsNaN(r.width) || r.width < 40 || r.height < 40) continue;
-            bool named = pts.All(q => !q.Pt.Own || !string.IsNullOrEmpty(q.Pt.Name));
-            if (!named && Time.frameCount - LabelWait(plot) < 180) continue;   // names still arriving
-            ScatterLabels.RemoveAt(i);
+            if (placed)
+            {
+                if (Mathf.Abs(r.width - done.width) <= 1f && Mathf.Abs(r.height - done.height) <= 1f) continue;
+                for (int k = plot.hierarchy.childCount - 1; k >= 0; k--)
+                    if (plot.hierarchy[k].name == NameTag) plot.hierarchy[k].RemoveFromHierarchy();
+            }
+            else
+            {
+                bool named = pts.All(q => !q.Pt.Own || !string.IsNullOrEmpty(q.Pt.Name));
+                if (!named && Time.frameCount - LabelWait(plot) < 180) continue;   // names still arriving
+            }
+            ScatterLabels[i] = (plot, pts, r);
             PlaceNames(plot, pts, r);
         }
     }
+
+    private const string NameTag = "olr-sc-name";
 
     private static readonly Dictionary<IntPtr, int> LabelFirst = new();
     private static int LabelWait(VisualElement plot)
@@ -1303,7 +1333,7 @@ internal static class KeyFindings
 
     private static void PlaceNames(VisualElement plot, List<(Vector2 P, SPt Pt)> pts, Rect r)
     {
-        Vector2 At(Vector2 v) => new(r.x + r.width * v.x, r.y + r.height * (1 - v.y));
+        Vector2 At(Vector2 v) => ScatterAt(r, v);
         var dots = pts.Select(q => At(q.P)).ToList();
         var taken = new List<Rect>();
         foreach (var (v, pt) in pts.Where(q => q.Pt.Own))
@@ -1332,6 +1362,7 @@ internal static class KeyFindings
             if (spot == null) continue;   // no clear spot: the name is in the hover tip
             taken.Add(spot.Value);
             var l = Lbl(plot, shortName, 12, Pop, true);
+            l.name = NameTag;
             l.pickingMode = PickingMode.Ignore;
             l.style.position = Position.Absolute;
             l.style.left = spot.Value.x;

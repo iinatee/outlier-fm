@@ -44,7 +44,7 @@ internal static class Picker
     private static bool _loadFailed;
     private static readonly List<object> Keep = new();
     private static int _notes, _layoutNotes, _scrollNotes, _toggleNotes;
-    private static void Note(string s) { if (_notes++ < 24) Out.Line("picker: " + s); }   // log budget (B61 52 KB of 50)
+    private static void Note(string s) { if (_notes++ < 30) Out.Line("picker: " + s); }   // log budget (B61 52 KB of 50; 0.7.68: 30 for the state lines)
 
     private sealed class Item
     {
@@ -64,19 +64,21 @@ internal static class Picker
 
     private sealed class Chip
     {
-        public string Key, Name;
+        public string Key, Name, Norm;
         public Item It;
         public Sec S;
-        public VisualElement Box, Mark;
+        public VisualElement Box, Mark, Tick;
         public Label Text;
-        public bool On, Hot;
-        public int MarkState = -1;
-        public float H;
+        public bool On, Hot, HoldOn, Off;
+        public int Act;            // 0.7.68: 0 a visual, 1 Select all, 2 Deselect all
+        public float H, HoldUntil;
     }
 
     private sealed class Sec
     {
         public Cat C;
+        public string Title;
+        public bool Action;        // 0.7.68: the Select all / Deselect all box
         public VisualElement Box;
         public Label Name, Count;
         public readonly List<Chip> Chips = new();
@@ -120,6 +122,10 @@ internal static class Picker
         public int Open = -1;
         public string Sig, ListSig;
         public Rect Placed;
+        // 0.7.68
+        public string PendingSig;                           // the band's place, measured twice alike before it first shows
+        public bool DisagreeLogged, MatchLogged, PageSeen;
+        public float ReadWait;                              // FM's list read at most every 0.1 s while it fills
     }
 
     private static readonly Dictionary<IntPtr, P> ByGrid = new();
@@ -136,7 +142,7 @@ internal static class Picker
         }
         if (p.Failed || now < p.Next) return;
         Consts();
-        p.Next = now + 0.3f;
+        p.Next = now + (p.BandReady ? 0.3f : 0.04f);
         try { Step(p, tab, now); }
         catch (Exception e) { Fail(p, $"{tab}: {e.GetType().Name}: {e.Message}"); }
     }
@@ -144,6 +150,8 @@ internal static class Picker
     // Every frame, cheap: the band sits beside FM's tab switch (not in the page), so it shows only while its own
     // tab page is the one shown, and hides while Outlier's opened-tile view is up (that view is pinned over the
     // switch, and the band reaches above the switch, into the space under the tabs).
+    // 0.7.68 (Nathan 15 Dec 20:08 "The selection visuals are also glitchy to load"): until its band shows, a picker is
+    // built from here every 0.04 s (Sections looks only every 0.3 s).
     public static void Frame()
     {
         if (ByGrid.Count == 0) return;
@@ -152,6 +160,17 @@ internal static class Picker
         foreach (var p in ByGrid.Values)
         {
             if (p.HideIndex >= 0 && now - p.HideAt > 0.5f) PageBound(p);
+            if (!p.Failed && !p.BandReady && !p.Compact && now >= p.Next && p.FirstAt > 0)
+            {
+                bool live = false;
+                try { live = p.Grid.panel != null; } catch { }
+                if (live)
+                {
+                    p.Next = now + 0.04f;
+                    try { Step(p, p.Tab, now); }
+                    catch (Exception e) { Fail(p, $"{p.Tab}: {e.GetType().Name}: {e.Message}"); }
+                }
+            }
             if (!p.BandReady || p.Band == null) continue;
             bool want = !view && (now < p.ForcedUntil ? p.Forced : PageOn(p));
             if (want != p.BandShown) Show(p, want, true);
@@ -260,9 +279,12 @@ internal static class Picker
             if (p.BandHost == null || p.BandHost.panel == null) FindPage(p);
             Copy(p);
             p.CopyAt = now;
-            Note($"{tab}: FM's picker copied into #{p.Holder.hierarchy.parent?.name} ({(p.OutsidePages ? "beside FM's tab switch, outside the tab pages" : "in the block: FM's tab switch not found")}; inside a clipped 0 x 0 holder)");
+            Note($"{tab}: FM's picker copied into #{p.Holder.hierarchy.parent?.name} {(now - p.FirstAt) * 1000f:0} ms after the grid was found ({(p.OutsidePages ? "beside FM's tab switch, outside the tab pages" : "in the block: FM's tab switch not found")}; inside a clipped 0 x 0 holder)");
             p.ScrollAt = now + 3f;
             p.ScrollDone = false;
+            // 0.7.68: FM's button goes now, not when the band is ready (it showed for ~5 s, then the band popped in);
+            // it comes back if the picker gives up
+            HideButton(p, tab);
             return;
         }
         if (!p.Bound) { Bind(p, tab, now); return; }
@@ -270,9 +292,11 @@ internal static class Picker
         // FM's list is read again when its elements change; while some names were still missing (shown without
         // them after 12 s), every 3 s too, taking a new read only when it has more names.
         bool live = Live(p);
+        if (!live && now < p.ReadWait) return;   // 0.7.68: the copy is walked at most every 0.1 s (steps run every 0.04 s)
         if (!live || p.Unnamed > 0 && now >= p.ReadAt)
         {
             p.ReadAt = now + 3f;
+            p.ReadWait = now + 0.1f;
             var cats = Read(p, tab, now, live);
             if (cats == null) { if (!live) return; }   // waiting for FM (or failed); the band keeps what it shows
             else
@@ -286,8 +310,8 @@ internal static class Picker
         if (p.Cats == null) return;
         if (!p.Compact) Band(p, tab, now);
         if (p.Compact) Strip(p, tab);
-        Sync(p);
-        if (p.BandReady || p.Compact && p.Strip != null) HideButton(p, tab);
+        Sync(p, now);
+        HideButton(p, tab);
     }
 
     // const.True / const.False as FM values, for IsTeamVisuals when the block doesn't pass it.
@@ -793,18 +817,26 @@ internal static class Picker
     // ---- the band ----------------------------------------------------------------------------------------
 
     // units (UI Toolkit px; 1.524 screen px each at 3440 x 1440)
-    private const float Bd = 1f, PadX = 6f, PadTop = 4f, PadBot = 5f, HeadH = 12f, HeadGap = 3f, RowGap = 3f, ColGap = 4f, SecGap = 6f;
-    private const float ChipPadL = 5f, MarkW = 11f, ChipPadR = 6f, HeadFont = 9.5f;
+    // 0.7.68 (Nathan 15 Dec 20:08 "this selection UI is good but it needs tidying"): a checklist look. A visual that
+    // is off has no box of its own (muted name, an empty square); one that is on is a filled row with a filled square
+    // and a tick. Chips line up in columns (the order Nathan approved, left to right then down, as before), the room
+    // left over widens every column alike, each section's count sits at its right edge, and a last box holds Select
+    // all / Deselect all with the count over every visual. Chip padding as 0.7.67's, so the names keep 11.5 px.
+    private const float Bd = 1f, PadX = 6f, PadTop = 5f, PadBot = 6f, HeadH = 12f, HeadGap = 4f, RowGap = 2f, ColGap = 5f, SecGap = 6f;
+    private const float ChipPadL = 5f, MarkW = 9f, MarkGap = 5f, ChipPadR = 5f, HeadFont = 9.5f;
     private static readonly (float Font, int Rows, float MinH)[] Tries =
     {
-        (11.5f, 2, 18f), (11.5f, 3, 16f), (10.5f, 3, 15f), (11.5f, 4, 16f), (10.5f, 4, 15f),
+        (11.5f, 2, 18f), (11.5f, 3, 16f), (10.5f, 3, 15f), (11.5f, 4, 15f), (10.5f, 4, 14f),
     };
+    private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
 
     private static readonly Color SecBg = KeyFindings.Hex(0x121922), SecLine = KeyFindings.Hex(0x2B3644);
-    private static readonly Color OnBg = KeyFindings.Hex(0x33475E), OnLine = KeyFindings.Hex(0x5A7090), OnHotBg = KeyFindings.Hex(0x3E5672), OnHotLine = KeyFindings.Hex(0x7A92B4);
-    private static readonly Color OffBg = KeyFindings.Hex(0x0F151D), OffLine = KeyFindings.Hex(0x2F3B4A), OffHotBg = KeyFindings.Hex(0x1A2430), OffHotLine = KeyFindings.Hex(0x4A5D78);
-    private static readonly Color OnText = KeyFindings.Hex(0xE3E8EE), OffText = KeyFindings.Hex(0x8A95A5), OffHotText = KeyFindings.Hex(0xA9B3C0);
-    private static readonly Color Ring = KeyFindings.Hex(0x4A5568), HeadCol = KeyFindings.Hex(0x8A95A5), CountCol = KeyFindings.Hex(0xC9D1DB);
+    private static readonly Color OnBg = KeyFindings.Hex(0x26364A), OnHotBg = KeyFindings.Hex(0x31455E);
+    private static readonly Color OffBg = new(0f, 0f, 0f, 0f), OffHotBg = KeyFindings.Hex(0x1A2430);
+    private static readonly Color OnText = KeyFindings.Hex(0xE3E8EE), OffText = KeyFindings.Hex(0x8A95A5), OffHotText = KeyFindings.Hex(0xBAC3CF), DimText = KeyFindings.Hex(0x4F5A68);
+    private static readonly Color Ring = KeyFindings.Hex(0x4A5568), HotRing = KeyFindings.Hex(0x7A8899), DimRing = KeyFindings.Hex(0x323C49);
+    private static readonly Color Sky = KeyFindings.Hex(0x3CC4F5), TickCol = KeyFindings.Hex(0x0F151D);
+    private static readonly Color HeadCol = KeyFindings.Hex(0x8A95A5), CountCol = KeyFindings.Hex(0xC9D1DB);
 
     private static void Band(P p, string tab, float now)
     {
@@ -829,6 +861,9 @@ internal static class Picker
         if (float.IsNaN(area.x) || float.IsNaN(area.y) || float.IsNaN(area.width) || float.IsNaN(area.height) || area.width < 100f || area.height < 30f) return;
         string sig = $"{p.NamesSig}|{area.x:0},{area.y:0},{area.width:0},{area.height:0}";
         if (sig == p.LayoutSig) return;
+        // 0.7.68: before it first shows, the band waits until its place measures the same twice in a row (FM still
+        // laying out its tabs and tiles moved it right after it appeared)
+        if (!p.BandReady && sig != p.PendingSig) { p.PendingSig = sig; return; }
         var plan = MakePlan(p, area.width, area.height);
         if (plan == null)
         {
@@ -844,7 +879,9 @@ internal static class Picker
         {
             p.BandReady = true;
             p.Band.style.visibility = StyleKeyword.Null;
+            Sync(p, now);   // the ticks are right in the first frame it shows
             Show(p, !Expand.ViewUp && PageOn(p), true);
+            if (_layoutNotes < 8) { _layoutNotes++; Note($"{tab}: band shown {(now - p.FirstAt) * 1000f:0} ms after the grid was found ({(now - p.CopyAt) * 1000f:0} ms after the copy)"); }
         }
     }
 
@@ -926,7 +963,9 @@ internal static class Picker
             {
                 var c = ChipOf(p, e.target);
                 if (c == null) return;
-                Toggle(p, c.S?.C?.Name, c.Name, c);
+                float t = Time.realtimeSinceStartup;
+                if (c.Act > 0) Bulk(p, c.Act == 1, t);
+                else Toggle(p, c, t);
                 e.StopPropagation();
             }
             catch (Exception ex) { Note("click: " + ex.Message); }
@@ -1101,38 +1140,53 @@ internal static class Picker
         return w;
     }
 
-    private static float ChipW(P p, string s, float font) => 2 * Bd + ChipPadL + MarkW + TextW(p, s, font) + ChipPadR;
+    private static float ChipW(P p, string s, float font) => ChipPadL + MarkW + MarkGap + TextW(p, s, font) + ChipPadR;
 
-    private static float HeadW(P p, Cat c) => TextW(p, c.Name.ToUpperInvariant(), HeadFont) + 5f + TextW(p, $"{c.Items.Count}/{c.Items.Count}", HeadFont);
+    // A section's header: its name, then its count at the right edge (room for "n/n" with the widest count).
+    private static float HeadW(P p, string title, int n) => TextW(p, title.ToUpperInvariant(), HeadFont) + 12f + TextW(p, $"{n}/{n}", HeadFont);
+
+    // The sections in band order: FM's categories, then the Select all / Deselect all box.
+    private static List<(string Title, List<string> Names)> Layout(P p)
+    {
+        var l = new List<(string, List<string>)>();
+        foreach (var c in p.Cats) l.Add((c.Name, c.Items.Select(i => i.Short).ToList()));
+        l.Add((AllTitle, new List<string> { SelectAll, DeselectAll }));
+        return l;
+    }
 
     // The biggest chips that fit: 11.5 px in 2 then 3 rows, 10.5 px in 3, then 4 rows; null when none fits.
+    // Chips fill a section's rows left to right (chip i in column i % columns); each column is as wide as its widest
+    // chip; the section is at least as wide as its header.
     private static Plan MakePlan(P p, float W, float H)
     {
         float fixedH = 2 * Bd + PadTop + HeadH + HeadGap + PadBot;
-        int n = p.Cats.Count;
+        var secs = Layout(p);
+        int n = secs.Count;
+        int total = p.Cats.Sum(c => c.Items.Count);
         foreach (var (font, rows, minH) in Tries)
         {
             float ch = (H - fixedH - (rows - 1) * RowGap) / rows;
             if (ch < minH) continue;
-            ch = Mathf.Min(ch, 22f);
+            ch = Mathf.Min(ch, 21f);
             var cols = new List<float[]>();
             var secW = new float[n];
-            float total = 0;
-            for (int s = 0; s < n; s++)
+            float used = 0;
+            for (int k = 0; k < n; k++)
             {
-                var items = p.Cats[s].Items;
-                int nc = Math.Max(1, (items.Count + rows - 1) / rows);
-                var cw = new float[nc];
-                for (int i = 0; i < items.Count; i++) { int c = i % nc; cw[c] = Mathf.Max(cw[c], ChipW(p, items[i].Short, font)); }
-                float w = 2 * Bd + 2 * PadX + cw.Sum() + (nc - 1) * ColGap;
-                w = Mathf.Max(w, 2 * Bd + 2 * PadX + HeadW(p, p.Cats[s]));
-                cols.Add(cw);
-                secW[s] = w;
-                total += w;
+                var names = secs[k].Names;
+                int nc = Math.Max(1, (names.Count + rows - 1) / rows);
+                var arr = new float[nc];
+                for (int i = 0; i < names.Count; i++) arr[i % nc] = Mathf.Max(arr[i % nc], ChipW(p, names[i], font));
+                float w = 2 * Bd + 2 * PadX + arr.Sum() + (nc - 1) * ColGap;
+                bool action = k == n - 1;
+                w = Mathf.Max(w, 2 * Bd + 2 * PadX + HeadW(p, secs[k].Title, action ? total : names.Count));
+                cols.Add(arr);
+                secW[k] = w;
+                used += w;
             }
-            total += (n - 1) * SecGap;
-            if (total > W) continue;
-            return new Plan { Font = font, Rows = rows, ChipH = ch, Cols = cols, SecW = secW, Used = total, Height = fixedH + rows * ch + (rows - 1) * RowGap };
+            used += (n - 1) * SecGap;
+            if (used > W) continue;
+            return new Plan { Font = font, Rows = rows, ChipH = ch, Cols = cols, SecW = secW, Used = used, Height = fixedH + rows * ch + (rows - 1) * RowGap };
         }
         return null;
     }
@@ -1147,44 +1201,75 @@ internal static class Picker
         p.Hot = null;
         foreach (var c in p.Cats)
         {
-            var sec = new Sec { C = c };
-            var box = new VisualElement();
-            box.pickingMode = PickingMode.Ignore;
-            box.style.position = Position.Absolute;
-            box.style.backgroundColor = SecBg;
-            KeyFindings.Border(box, Bd, SecLine);
-            KeyFindings.Radius(box, 6);
-            p.Body.Add(box);
-            sec.Box = box;
-            sec.Name = Head(box, c.Name.ToUpperInvariant(), HeadCol);
-            sec.Count = Head(box, "", CountCol);
+            var sec = NewSec(p, c.Name, false);
+            sec.C = c;
             foreach (var it in c.Items)
             {
-                var chip = new Chip { Key = c.Name + "|" + it.Name, Name = it.Name, It = it, S = sec };
-                var b = new VisualElement();
-                b.style.position = Position.Absolute;
-                b.pickingMode = PickingMode.Position;
-                b.AddToClassList("HasSIClickable");   // FM's hand cursor
-                KeyFindings.Radius(b, 4);
-                box.Add(b);
-                var mark = new VisualElement();
-                mark.pickingMode = PickingMode.Ignore;
-                mark.style.position = Position.Absolute;
-                b.Add(mark);
-                // no clipping on the name: its width is measured, and a clip shorter than FM's line box would cut descenders
-                var t = KeyFindings.Lbl(b, it.Short, 11.5f, OnText, false);
-                t.style.position = Position.Absolute;
-                t.style.whiteSpace = WhiteSpace.NoWrap;
-                t.style.unityTextAlign = TextAnchor.MiddleLeft;
-                chip.Box = b; chip.Mark = mark; chip.Text = t;
-                chip.On = Val(it.Cb);   // Apply paints every chip once its size is known
-                sec.Chips.Add(chip);
-                p.ChipBy[b.Pointer] = chip;
+                var chip = NewChip(p, sec, it.Short, 0);
+                chip.Key = c.Name + "|" + it.Name; chip.Name = it.Name; chip.It = it; chip.Norm = Sections.NormTitle(it.Name);
+                chip.On = Val(it.Cb);   // Sync puts the page's state in before the band first shows
                 p.ChipKey[chip.Key] = chip;
             }
-            p.Secs.Add(sec);
         }
+        var all = NewSec(p, AllTitle, true);
+        NewChip(p, all, SelectAll, 1);
+        NewChip(p, all, DeselectAll, 2);
         p.BuiltSig = p.NamesSig;
+    }
+
+    private static Sec NewSec(P p, string title, bool action)
+    {
+        var sec = new Sec { Title = title, Action = action };
+        var box = new VisualElement();
+        box.pickingMode = PickingMode.Ignore;
+        box.style.position = Position.Absolute;
+        box.style.backgroundColor = SecBg;
+        KeyFindings.Border(box, Bd, SecLine);
+        KeyFindings.Radius(box, 6);
+        p.Body.Add(box);
+        sec.Box = box;
+        sec.Name = Head(box, title.ToUpperInvariant(), HeadCol);
+        sec.Count = Head(box, "", CountCol);
+        sec.Count.style.unityTextAlign = TextAnchor.MiddleRight;
+        p.Secs.Add(sec);
+        return sec;
+    }
+
+    private static Chip NewChip(P p, Sec sec, string text, int act)
+    {
+        var chip = new Chip { S = sec, Act = act, Name = text, Key = act > 0 ? "|" + text : null };
+        var b = new VisualElement();
+        b.style.position = Position.Absolute;
+        b.pickingMode = PickingMode.Position;
+        b.AddToClassList("HasSIClickable");   // FM's hand cursor
+        KeyFindings.Radius(b, 4);
+        sec.Box.Add(b);
+        // the square: empty when off, filled with a tick when on
+        var mark = new VisualElement();
+        mark.pickingMode = PickingMode.Ignore;
+        mark.style.position = Position.Absolute;
+        mark.style.width = MarkW; mark.style.height = MarkW;
+        KeyFindings.Radius(mark, 2);
+        b.Add(mark);
+        var tick = new VisualElement();
+        tick.pickingMode = PickingMode.Ignore;
+        tick.style.position = Position.Absolute;
+        // a tick: the right and bottom borders of a narrow box, turned 45 degrees, centred in the square
+        tick.style.width = 3.2f; tick.style.height = 6f;
+        tick.style.left = (MarkW - 3.2f) / 2f; tick.style.top = (MarkW - 6f) / 2f - 0.9f;
+        tick.style.borderRightWidth = 1.5f; tick.style.borderBottomWidth = 1.5f;
+        tick.style.borderRightColor = TickCol; tick.style.borderBottomColor = TickCol;
+        tick.style.rotate = new StyleRotate(new Rotate(new Angle(45f, AngleUnit.Degree)));
+        mark.Add(tick);
+        // no clipping on the name: its width is measured, and a clip shorter than FM's line box would cut descenders
+        var t = KeyFindings.Lbl(b, text, 11.5f, OnText, false);
+        t.style.position = Position.Absolute;
+        t.style.whiteSpace = WhiteSpace.NoWrap;
+        t.style.unityTextAlign = TextAnchor.MiddleLeft;
+        chip.Box = b; chip.Mark = mark; chip.Tick = tick; chip.Text = t;
+        sec.Chips.Add(chip);
+        p.ChipBy[b.Pointer] = chip;
+        return chip;
     }
 
     private static Label Head(VisualElement box, string text, Color col)
@@ -1204,95 +1289,133 @@ internal static class Picker
         var bs = p.Band.style;
         float y = area.y + Mathf.Max(0f, (area.height - plan.Height) / 2f);
         bs.left = area.x; bs.top = y; bs.width = area.width; bs.height = plan.Height;
-        // the room left over goes to every column alike, so the sections fill the band edge to edge
-        int ncols = plan.Cols.Sum(c => c.Length);
-        float add = ncols > 0 ? (area.width - plan.Used) / ncols : 0f;
+        // the room left over goes to the visuals' columns alike (not the Select all box), so the sections fill the
+        // band edge to edge with every column of a section the same width
+        int ncols = 0;
+        for (int k = 0; k < p.Secs.Count; k++) if (!p.Secs[k].Action) ncols += plan.Cols[k].Length;
+        float add = ncols > 0 ? Mathf.Max(0f, area.width - plan.Used) / ncols : 0f;
         float x = 0;
-        for (int s = 0; s < p.Secs.Count; s++)
+        for (int k = 0; k < p.Secs.Count; k++)
         {
-            var sec = p.Secs[s];
-            var cw = plan.Cols[s];
-            float w = plan.SecW[s] + add * cw.Length;
-            if (s == p.Secs.Count - 1) w = Mathf.Max(0f, area.width - x);   // rounding: the last one ends at the edge
+            var sec = p.Secs[k];
+            var cw = plan.Cols[k];
+            float w = plan.SecW[k] + (sec.Action ? 0f : add * cw.Length);
+            if (k == p.Secs.Count - 1) w = Mathf.Max(w, area.width - x);   // rounding: the last one ends at the edge
             var st = sec.Box.style;
             st.left = x; st.top = 0; st.width = w; st.height = plan.Height;
-            float nameW = TextW(p, sec.C.Name.ToUpperInvariant(), HeadFont);
             sec.Name.style.left = PadX;
-            sec.Count.style.left = PadX + nameW + 5f;
-            // columns share the section's inner width in proportion to their own
-            float inner = w - 2 * Bd - 2 * PadX - (cw.Length - 1) * ColGap;
-            float sum = cw.Sum();
-            float cx = PadX;
-            var colX = new float[cw.Length];
-            var colW = new float[cw.Length];
-            for (int c = 0; c < cw.Length; c++)
-            {
-                colW[c] = sum > 0 ? inner * cw[c] / sum : inner / cw.Length;
-                colX[c] = cx;
-                cx += colW[c] + ColGap;
-            }
+            sec.Count.style.left = PadX;
+            sec.Count.style.width = Mathf.Max(0f, w - 2 * Bd - 2 * PadX);
+            // the columns over the section's inner width, each widened alike by what is left
+            int nc = cw.Length;
+            float inner = w - 2 * Bd - 2 * PadX - (nc - 1) * ColGap;
+            float extra = nc > 0 ? Mathf.Max(0f, inner - cw.Sum()) / nc : 0f;
+            var lefts = new float[nc];
+            for (int c = 1; c < nc; c++) lefts[c] = lefts[c - 1] + cw[c - 1] + extra + ColGap;
             for (int i = 0; i < sec.Chips.Count; i++)
             {
                 var chip = sec.Chips[i];
-                int r = i / cw.Length, c = i % cw.Length;
+                // left to right, then the next row (Nathan's phase-of-play order reads as in 0.7.67); Select all /
+                // Deselect all one under the other at the box's right edge
+                int c = i % nc, r = i / nc;
+                float colW = cw[c] + extra;
+                if (sec.Action) colW = Mathf.Min(colW, cw[c] + 24f);
                 var cs = chip.Box.style;
-                cs.left = colX[c];
+                cs.left = PadX + (sec.Action ? inner - colW : lefts[c]);
                 cs.top = PadTop + HeadH + HeadGap + r * (plan.ChipH + RowGap);
-                cs.width = colW[c];
+                cs.width = colW;
                 cs.height = plan.ChipH;
                 chip.H = plan.ChipH;
+                var ms = chip.Mark.style;
                 var ts = chip.Text.style;
-                ts.left = ChipPadL + MarkW;
                 ts.top = 0;
-                ts.width = Mathf.Max(0f, colW[c] - 2 * Bd - ChipPadL - MarkW - ChipPadR);
-                ts.height = plan.ChipH - 2 * Bd;
+                ts.height = plan.ChipH;
                 ts.fontSize = plan.Font;
-                Paint(chip, true);
+                if (chip.Act > 0)
+                {
+                    // Select all / Deselect all are buttons, not switches: no square, the name centred
+                    ms.display = DisplayStyle.None;
+                    ts.left = 0;
+                    ts.width = colW;
+                    ts.unityTextAlign = TextAnchor.MiddleCenter;
+                }
+                else
+                {
+                    ms.left = ChipPadL;
+                    ms.top = (plan.ChipH - MarkW) / 2f;
+                    ts.left = ChipPadL + MarkW + MarkGap;
+                    ts.width = Mathf.Max(0f, colW - ChipPadL - MarkW - MarkGap - ChipPadR);
+                }
+                Paint(chip);
             }
-            Count(sec);
             x += w + SecGap;
         }
+        CountAll(p);
     }
 
     private static void Count(Sec sec)
     {
+        if (sec.Action) return;
         int on = sec.Chips.Count(c => c.On);
         string t = $"{on}/{sec.Chips.Count}";
         if (sec.Count.text != t) sec.Count.text = t;
     }
 
-    // A chip's look for its state: on = filled, light text, a check; off = dark, muted text, a ring.
-    private static void Paint(Chip c, bool force = false)
+    // Every section's count, the Select all box's count over every visual, and which of its two actions would do
+    // anything (one that wouldn't is shown dimmed and does nothing).
+    private static void CountAll(P p)
     {
-        bool on = c.On;
+        int on = 0, all = 0;
+        Sec act = null;
+        foreach (var sec in p.Secs)
+        {
+            if (sec.Action) { act = sec; continue; }
+            Count(sec);
+            all += sec.Chips.Count;
+            on += sec.Chips.Count(c => c.On);
+        }
+        if (act == null) return;
+        string t = $"{on}/{all}";
+        if (act.Count.text != t) act.Count.text = t;
+        foreach (var c in act.Chips)
+        {
+            bool off = c.Act == 1 ? on == all : on == 0;
+            if (off == c.Off) continue;
+            c.Off = off;
+            Paint(c);
+        }
+    }
+
+    // A chip's look for its state. A visual: on = filled row, light name, filled square with a tick; off = no box,
+    // muted name, empty square. Select all / Deselect all: outlined buttons, dimmed when they would do nothing.
+    // Hover lightens.
+    private static void Paint(Chip c)
+    {
         var s = c.Box.style;
-        s.backgroundColor = on ? (c.Hot ? OnHotBg : OnBg) : (c.Hot ? OffHotBg : OffBg);
-        KeyFindings.Border(c.Box, Bd, on ? (c.Hot ? OnHotLine : OnLine) : (c.Hot ? OffHotLine : OffLine));
-        c.Text.style.color = on ? OnText : c.Hot ? OffHotText : OffText;
-        if (!force && c.MarkState == (on ? 1 : 0)) return;
+        if (c.Act > 0)
+        {
+            bool dimmed = c.Off, warm = c.Hot && !dimmed;
+            s.backgroundColor = warm ? OffHotBg : OffBg;
+            KeyFindings.Border(c.Box, 1f, dimmed ? DimRing : warm ? HotRing : Ring);
+            c.Text.style.color = dimmed ? DimText : warm ? OnText : OffHotText;
+            return;
+        }
+        bool on = c.On, hot = c.Hot;
+        s.backgroundColor = on ? (hot ? OnHotBg : OnBg) : (hot ? OffHotBg : OffBg);
+        c.Text.style.color = on ? OnText : hot ? OffHotText : OffText;
         var m = c.Mark.style;
-        float cx = ChipPadL + 4.5f, cy = (c.H > 0 ? c.H : 18f) / 2f - Bd;
         if (on)
         {
-            // a check: the right and bottom borders of a narrow box, turned 45 degrees
-            m.width = 4.2f; m.height = 7.6f;
-            m.left = cx - 2.1f; m.top = cy - 4.6f;
-            m.backgroundColor = new Color(0, 0, 0, 0);
-            m.borderLeftWidth = 0; m.borderTopWidth = 0; m.borderRightWidth = 1.6f; m.borderBottomWidth = 1.6f;
-            m.borderRightColor = OnText; m.borderBottomColor = OnText;
-            m.borderTopLeftRadius = 0; m.borderTopRightRadius = 0; m.borderBottomLeftRadius = 0; m.borderBottomRightRadius = 0;
-            m.rotate = new StyleRotate(new Rotate(new Angle(45f, AngleUnit.Degree)));
+            m.backgroundColor = Sky;
+            KeyFindings.Border(c.Mark, 0f, Sky);
+            c.Tick.style.visibility = Visibility.Visible;
         }
         else
         {
-            m.width = 7f; m.height = 7f;
-            m.left = cx - 3.5f; m.top = cy - 3.5f;
             m.backgroundColor = new Color(0, 0, 0, 0);
-            KeyFindings.Border(c.Mark, 1.2f, Ring);
-            KeyFindings.Radius(c.Mark, 3.5f);
-            m.rotate = new StyleRotate(StyleKeyword.Null);
+            KeyFindings.Border(c.Mark, 1.2f, hot ? HotRing : Ring);
+            c.Tick.style.visibility = Visibility.Hidden;
         }
-        c.MarkState = on ? 1 : 0;
     }
 
     private static Chip ChipOf(P p, IEventHandler target)
@@ -1320,59 +1443,163 @@ internal static class Picker
                 if (p.ChipKey.TryGetValue(c.Name + "|" + it.Name, out var chip)) chip.It = it;
     }
 
-    // FM's state into the chips (FM can change a switch itself, e.g. a pin from a tile's own menu).
-    private static void Sync(P p)
+    // Which visuals are on. 0.7.68 (Nathan's 20:08 shot: every chip showed off and every count 0 while ten tiles
+    // were on): the page is the truth. A visual is on when FM's grid shows its tile (by title). FM's switches in
+    // Outlier's copy are used only before the page has been read, or for a visual whose tile title matches no name
+    // while some tile is unmatched; while the page can't be read (FM rebuilding its grid) the chips keep what they
+    // show. A chip just clicked keeps its new state until the page shows it (3 s at most). Logged once per tab: how
+    // the page matched, and whether FM's switches in the copy disagreed with the page.
+    private static void Sync(P p, float now)
     {
+        var shown = Sections.ShownTitles(p.Grid);
+        int matched = 0, visuals = 0;
+        foreach (var sec in p.Secs)
+            if (!sec.Action)
+                foreach (var c in sec.Chips) { visuals++; if (shown != null && shown.Contains(c.Norm)) matched++; }
+        bool page = shown != null && shown.Count > 0 && matched > 0;
+        if (!p.MatchLogged && shown != null && shown.Count > 0)
+        {
+            p.MatchLogged = true;
+            Note($"{p.Tab}: {(page ? "ticks follow the page" : "the page's titles match no visual; ticks follow FM's switches")}: {matched} of {shown.Count} tiles matched to the {visuals} visuals");
+        }
+        if (page) p.PageSeen = true;
+        else if (p.PageSeen)
+        {
+            // FM is rebuilding its grid (or a title is still filling): keep what the chips show; holds run out here
+            foreach (var sec in p.Secs) foreach (var chip in sec.Chips) if (chip.HoldUntil > 0 && now >= chip.HoldUntil) chip.HoldUntil = 0;
+            return;
+        }
+        bool unmatched = page && matched < shown.Count;   // some tile's title is no visual's name
+        bool any = false, held = false;
+        int differ = 0;
         foreach (var sec in p.Secs)
         {
+            if (sec.Action) continue;
             bool changed = false;
             foreach (var chip in sec.Chips)
             {
-                if (chip.It?.Cb == null) continue;
-                bool v = Val(chip.It.Cb);
+                bool copy = chip.It?.Cb != null && Val(chip.It.Cb);
+                bool v = page ? shown.Contains(chip.Norm) || unmatched && copy : copy;
+                if (page && copy != v) differ++;
+                if (now < chip.HoldUntil)
+                {
+                    held = true;
+                    if (page && v == chip.HoldOn) chip.HoldUntil = 0;   // the page shows it now
+                    else v = chip.HoldOn;
+                }
                 if (v == chip.On) continue;
                 chip.On = v;
                 Paint(chip);
                 changed = true;
             }
-            if (changed) Count(sec);
+            if (changed) any = true;
+        }
+        if (any) CountAll(p);
+        if (page && !held && differ > 0 && !p.DisagreeLogged)
+        {
+            p.DisagreeLogged = true;
+            Note($"{p.Tab}: FM's switches in the copy disagree with the page on {differ} of {visuals} visuals; the page's state is shown");
         }
     }
 
-    // One click: FM's own switch flips (FM adds or removes the tile).
-    private static void Toggle(P p, string catName, string name, Chip chip)
+    // One click on a visual: FM's own switch flips (FM adds or removes the tile).
+    private static void Toggle(P p, Chip chip, float now)
+    {
+        bool want = !chip.On;
+        bool ok = Flip(p, chip, want, out string how);
+        if (_toggleNotes++ < 8) Note($"{p.Tab}: '{chip.Name}' turned {(want ? "on" : "off")}{how}");
+        if (!ok) return;
+        Projection.PickerToggled();
+        Sections.Forget(p.Grid);
+        Hold(chip, want, now);
+        CountAll(p);
+        p.ListSig = null; p.Sig = null;
+    }
+
+    private static void Hold(Chip chip, bool on, float now)
+    {
+        chip.On = on;
+        chip.HoldOn = on;
+        chip.HoldUntil = now + 3f;
+        Paint(chip);
+    }
+
+    // FM's switch for a visual set to 'want'. The copy's switch is first put to the state the page shows (without
+    // telling FM), so FM's click goes from what FM shows to what Nathan asked for, whichever of the two FM goes by.
+    private static bool Flip(P p, Chip chip, bool want, out string how)
+    {
+        how = "";
+        Item it = null;
+        if (p.Cats != null)
+            foreach (var c in p.Cats)
+                if (c.Name == chip.S?.C?.Name) { it = c.Items.FirstOrDefault(i => i.Name == chip.Name); break; }
+        if (it == null || it.Cb == null || it.Cb.panel == null)
+        {
+            how = ": FM's switch is being rebuilt; reading FM's list again";
+            p.Cats = null;
+            p.Next = 0;
+            return false;
+        }
+        chip.It = it;
+        var cb = it.Cb;
+        bool was = Val(cb);
+        if (was == want)
+        {
+            try { cb.SetValueWithoutNotify(!want); how = " (FM's switch was already " + (want ? "on" : "off") + "; set back first)"; }
+            catch (Exception e) { how = " (could not set FM's switch back: " + e.GetType().Name + ")"; }
+        }
+        try { cb.SimulateCheckboxClick(); }
+        catch (Exception e) { how += "; click failed: " + e.Message; }
+        // the switch sits in FM's collapsed list: if FM's click didn't flip it, set the value (Toggle.value raises
+        // the ChangeEvent FM's binding listens to)
+        if (Val(cb) != want)
+        {
+            try { cb.value = want; how += " (value set directly)"; } catch (Exception e) { how += "; set failed: " + e.Message; }
+        }
+        bool ok = Val(cb) == want;
+        if (!ok) how += " (FM's switch did not change)";
+        return ok;
+    }
+
+    // Select all / Deselect all: FM's switch of every visual not already in that state, in the one click (FM then
+    // rebuilds its grid once, as for one visual); the chips show the new state at once.
+    private static int _bulkNotes;
+    private static void Bulk(P p, bool want, float now)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int asked = 0, done = 0;
+        foreach (var sec in p.Secs)
+        {
+            if (sec.Action) continue;
+            foreach (var c in sec.Chips)
+            {
+                if (c.On == want) continue;
+                asked++;
+                if (Flip(p, c, want, out _)) { done++; Hold(c, want, now); }
+                if (p.Cats == null) break;   // FM's list is being rebuilt: the rest from a new read
+            }
+            if (p.Cats == null) break;
+        }
+        if (asked == 0) return;
+        CountAll(p);
+        Projection.PickerToggled();
+        Sections.Forget(p.Grid);
+        p.ListSig = null; p.Sig = null;
+        if (_bulkNotes++ < 4) Note($"{p.Tab}: {(want ? "Select all" : "Deselect all")}: {done} of {asked} visuals turned {(want ? "on" : "off")} in {sw.Elapsed.TotalMilliseconds:0.0} ms");
+    }
+
+    // The narrow-screen strip (0.7.30): flips FM's switch from what the switch says.
+    private static void ToggleByName(P p, string catName, string name)
     {
         Item it = null;
         if (p.Cats != null)
             foreach (var c in p.Cats)
                 if (c.Name == catName) { it = c.Items.FirstOrDefault(i => i.Name == name); break; }
-        if (it == null || it.Cb == null || it.Cb.panel == null)
-        {
-            Note($"{p.Tab}: '{name}': FM's switch is being rebuilt; reading FM's list again");
-            p.Cats = null;
-            p.Next = 0;
-            return;
-        }
+        if (it == null || it.Cb == null || it.Cb.panel == null) { p.Cats = null; p.Next = 0; return; }
         bool was = Val(it.Cb);
-        try { it.Cb.SimulateCheckboxClick(); }
-        catch (Exception e) { Note("toggle failed: " + e.Message); }
-        // the switch sits in FM's collapsed list: if FM's click didn't flip it, set the value (Toggle.value raises
-        // the ChangeEvent FM's binding listens to)
-        bool direct = false;
-        if (Val(it.Cb) == was)
-        {
-            direct = true;
-            try { it.Cb.value = !was; } catch (Exception e) { Note("toggle by value failed: " + e.Message); }
-        }
-        bool now = Val(it.Cb);
-        if (_toggleNotes++ < 8) Note($"{p.Tab}: toggled '{name}': now {(now ? "on" : "off")}{(now == was ? " (FM's switch did not change)" : direct ? " (value set directly)" : "")}");
+        try { it.Cb.SimulateCheckboxClick(); } catch (Exception e) { Note("toggle failed: " + e.Message); }
+        if (Val(it.Cb) == was) { try { it.Cb.value = !was; } catch (Exception e) { Note("toggle by value failed: " + e.Message); } }
         Projection.PickerToggled();
-        if (chip != null)
-        {
-            chip.On = now;
-            Paint(chip);
-            if (chip.S != null) Count(chip.S);
-        }
         p.ListSig = null; p.Sig = null;
     }
 
@@ -1516,7 +1743,7 @@ internal static class Picker
         {
             string name = it.Name, cname = cat.Name;
             bool v = Val(it.Cb);
-            var t = KeyFindings.ChipButton(p.List, it.Short, v, () => { Toggle(p, cname, name, null); p.Next = 0; }, Keep);
+            var t = KeyFindings.ChipButton(p.List, it.Short, v, () => { ToggleByName(p, cname, name); p.Next = 0; }, Keep);
             t.style.width = 300; t.style.height = 30; t.style.marginLeft = 0; t.style.marginRight = 8; t.style.marginBottom = 8;
             t.style.unityTextAlign = TextAnchor.MiddleLeft; t.style.paddingLeft = 12; t.style.fontSize = 12.5f;
         }
