@@ -28,6 +28,14 @@ namespace Outlier;
 // its name shows. A cell asks only bindings inside its own table, and never overrides a colour read from the rows.
 // "compcolour: first bar ..." says, per table, how soon the first bar came after FM bound the table and after the
 // first competition name showed (should be the same frame).
+//
+// 0.7.69 (Gate on Nathan's 0.7.68 run: the session's first fixture table had its first bar 224 ms after its first
+// name showed, and since B60 the Portal's UCL and Super Cup cells first took the Eredivisie's colour, because that
+// tile's 'competition' binding, inside the table, is the screen's league):
+//  - a cell's own answer is used only when the competition it came from carries the cell's name (Name or ShortName);
+//    the first three bindings the cell can see are asked, not only the first;
+//  - colours read from the rows are kept in outlier-probe\compcolours.tsv and put on the tables of the next session
+//    from their first frame (the rows still read them and put any change right).
 internal static class CompColour
 {
     private sealed class Cell { public TextElement Te; public VisualElement Host; public string Raw; public bool Barred; public Color Col; }
@@ -64,7 +72,17 @@ internal static class CompColour
     private static readonly Dictionary<IntPtr, (StreamedListView L, float At)> Pending = new();
     private static readonly Dictionary<IntPtr, (int Cols, bool Comp, float At)> Checked = new();
     // log budget: each kind of line has its own cap (0.7.64: the whole log stays under 50 KB)
-    private static int _foundNotes, _colourNotes, _cellNotes, _barNotes, _errNotes;
+    private static int _foundNotes, _colourNotes, _cellNotes, _barNotes, _errNotes, _missNotes, _cacheNotes;
+    private const string CacheFile = "compcolours.tsv";
+    private static readonly HashSet<string> Cached = new();   // keys that came from the last session's file
+    // the file is read and written off the game's thread (Out's rule since 0.7.56: no disk on the game's thread)
+    private static int _cacheState;   // 0 not asked, 1 being read, 2 put in
+    private static volatile bool _cacheReady;   // set by the reading thread after the three below
+    private static string[] _cacheLines;
+    private static string _cacheErr;
+    private static bool _cacheMissing;
+    private static bool _cacheDirty;
+    private static float _cacheSaveAt;
     private static void Line(ref int n, int cap, string s) { if (n++ < cap) Out.Line("compcolour: " + s); }
     private static void Keep((Bindings.Key, Bindings.ValueChangedCallback) h) { Handles.Add(h); _asks++; }
 
@@ -119,11 +137,90 @@ internal static class CompColour
     private static bool SetColour(string key, Color c, bool sure)
     {
         if (!sure && Sure.Contains(key)) return false;
-        if (sure) Sure.Add(key);
-        if (Colours.TryGetValue(key, out var old) && old == c) return false;
+        bool newlySure = sure && Sure.Add(key);
+        bool changed = !Colours.TryGetValue(key, out var old) || Rgb(old) != Rgb(c);
+        // a colour from the rows that the file doesn't hold yet (or holds differently): the file is written again soon
+        if (sure && (changed || (newlySure && !Cached.Contains(key)))) { _cacheDirty = true; _cacheSaveAt = Time.realtimeSinceStartup + 5f; }
+        if (!changed) return false;
         Colours[key] = c;
         _force = true;   // every cell is looked at again on the next frame
         return true;
+    }
+
+    private static int Rgb(Color c) => (Mathf.Clamp(Mathf.RoundToInt(c.r * 255f), 0, 255) << 16) | (Mathf.Clamp(Mathf.RoundToInt(c.g * 255f), 0, 255) << 8) | Mathf.Clamp(Mathf.RoundToInt(c.b * 255f), 0, 255);
+
+    // The last session's colours (every key with its colour, RRGGBB, one a line), read by a background thread at the
+    // plugin's first frames: FM's main menu and the save's load come long before the first fixture table.
+    private static void StartCacheRead()
+    {
+        _cacheState = 1;
+        var dir = Out.Dir;
+        if (dir == null) { _cacheMissing = true; _cacheReady = true; return; }
+        var path = System.IO.Path.Combine(dir, CacheFile);
+        try
+        {
+            var th = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    if (System.IO.File.Exists(path)) _cacheLines = System.IO.File.ReadAllLines(path);
+                    else _cacheMissing = true;
+                }
+                catch (Exception e) { _cacheErr = e.Message; }
+                _cacheReady = true;
+            }) { IsBackground = true, Name = "Outlier colour cache", Priority = System.Threading.ThreadPriority.BelowNormal };
+            th.Start();
+        }
+        catch (Exception e) { _cacheErr = e.Message; _cacheReady = true; }
+    }
+
+    // On the game's thread once the file has been read: its colours go in where the rows have not given one yet.
+    private static void ApplyCache()
+    {
+        _cacheState = 2;
+        var lines = _cacheLines;
+        _cacheLines = null;
+        if (_cacheErr != null) { Line(ref _cacheNotes, 3, "kept colours not read: " + _cacheErr); return; }
+        if (_cacheMissing || lines == null) { Line(ref _cacheNotes, 3, "no colours kept from a last session yet; the first tables read them from FM"); return; }
+        int n = 0;
+        foreach (var line in lines)
+        {
+            var p = line.Split('\t');
+            if (p.Length < 2 || p[0].Length == 0 || p[1].Length != 6) continue;
+            if (!int.TryParse(p[1], System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int v)) continue;
+            if (Colours.ContainsKey(p[0])) continue;
+            Colours[p[0]] = new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f, 1f);
+            Cached.Add(p[0]);
+            n++;
+        }
+        if (n > 0) _force = true;   // a table already up looks at its cells again
+        Line(ref _cacheNotes, 3, $"{n} colours from the last session ({CacheFile}), on the tables from their first frame; the rows still read and correct them");
+    }
+
+    // Written 5 s after the rows gave a colour the file doesn't hold (small: one line per name, at most 400), by Out's
+    // writer thread. Never before the last session's file has been read (it would be written over with less).
+    private static void SaveCache(float now)
+    {
+        if (!_cacheDirty || _cacheState != 2 || now < _cacheSaveAt || Out.Dir == null) return;
+        _cacheDirty = false;
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            var keys = new List<string>(Sure);
+            foreach (var k in Cached) if (!Sure.Contains(k)) keys.Add(k);
+            int n = 0;
+            foreach (var k in keys)
+            {
+                if (k.Length == 0 || k.Length > 80 || k.IndexOfAny(new[] { '\t', '\n', '\r' }) >= 0) continue;
+                if (!Colours.TryGetValue(k, out var c)) continue;
+                sb.Append(k).Append('\t').Append(Rgb(c).ToString("X6")).Append('\n');
+                if (++n >= 400) break;
+            }
+            Out.File_(CacheFile, sb.ToString());
+            foreach (var k in Sure) Cached.Add(k);
+            Line(ref _cacheNotes, 3, $"{n} colours kept for the next session ({CacheFile})");
+        }
+        catch (Exception e) { Line(ref _cacheNotes, 3, "colours not kept: " + e.Message); }
     }
 
     // From TableHeads (the census walk): a table the bind hook missed.
@@ -151,6 +248,9 @@ internal static class CompColour
 
     public static void Tick(float now)
     {
+        if (_cacheState == 0) StartCacheRead();
+        else if (_cacheState == 1 && _cacheReady) ApplyCache();
+        SaveCache(now);
         if (Pending.Count > 0) Check(now);
         if (Tables.Count == 0) return;
         bool force = _force;
@@ -516,30 +616,62 @@ internal static class CompColour
     // (0.7.68: the climb used to reach the page's remapper, whose competition is the page's, not the cell's).
     private static void AskCell(T t, TextElement te, string txt)
     {
+        int asked = 0;
         foreach (var n in CtxNames)
         {
             var v = Fm.Context(te, n, out var where, true, t.Table);
             if (v == null) continue;
-            // the context may be the competition itself or something holding it (a fixture): both are asked.
-            var got = new Color?[3];
-            var viaComp = new Color?[3];
-            string lastNote = null;
-            void Took(Color?[] arr, string how)
-            {
-                var ch = Choose(arr);
-                if (ch == null) return;
-                if (!SetColour(txt, ch.Value, false)) return;
-                var line = $"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(ch.Value)} (from the cell's '{n}'{how} at {where}; primary {Hx(arr[0])} secondary {Hx(arr[1])} tertiary {Hx(arr[2])})";
-                if (line != lastNote) { lastNote = line; Line(ref _cellNotes, 3, line); }
-            }
-            for (int k = 0; k < Slots.Length; k++)
-            {
-                int kk = k;
-                Keep(Fm.Request(v, Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(got, ""); }));
-                Keep(Fm.Request(v, "Competition." + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; viaComp[kk] = c; Took(viaComp, ".Competition"); }));
-            }
-            return;
+            // the context may be the competition itself or something holding it (a fixture): both are asked
+            AskCtx(txt, v, n, "", where);
+            AskCtx(txt, v, n, "Competition.", where);
+            if (++asked >= 3) break;
         }
-        Line(ref _cellNotes, 3, $"cell '{txt}': no binding inside its table (tried {string.Join(", ", CtxNames)}); the rows' own colours will fill it");
+        if (asked == 0) Line(ref _cellNotes, 3, $"cell '{txt}': no binding inside its table (tried {string.Join(", ", CtxNames)}); the rows' own colours will fill it");
+    }
+
+    // One binding's colour for a cell, used only once its Name or ShortName is the cell's competition.
+    private static void AskCtx(string txt, SI.Core.TypedValue v, string n, string pre, string where)
+    {
+        var got = new Color?[3];
+        bool fits = false, gotShort = false, gotName = false, missLogged = false;
+        string named = null, lastNote = null, otherName = null;
+        void Took()
+        {
+            if (!fits) return;
+            var ch = Choose(got);
+            if (ch == null) return;
+            if (!SetColour(txt, ch.Value, false)) return;
+            var line = $"cell '{txt}' -> #{ColorUtility.ToHtmlStringRGB(ch.Value)} (from the cell's '{n}'{(pre.Length > 0 ? "." + pre.TrimEnd('.') : "")} at {where}, named '{named}'; primary {Hx(got[0])} secondary {Hx(got[1])} tertiary {Hx(got[2])})";
+            if (line != lastNote) { lastNote = line; Line(ref _cellNotes, 3, line); }
+        }
+        void Named(SI.Core.TypedValue x, bool isShort)
+        {
+            if (fits) return;
+            string s = Str(x);
+            if (isShort) gotShort = true; else gotName = true;
+            if (s.Length > 0 && NameFits(s, txt)) { fits = true; named = s; Took(); return; }
+            if (s.Length > 0) otherName ??= s;
+            if (gotShort && gotName && otherName != null && !missLogged)
+            {
+                missLogged = true;
+                Line(ref _missNotes, 3, $"cell '{txt}': the '{n}'{(pre.Length > 0 ? "." + pre.TrimEnd('.') : "")} binding at {where} is '{otherName}', not this cell's competition; its colour not used");
+            }
+        }
+        Keep(Fm.Request(v, pre + "ShortName", x => Named(x, true)));
+        Keep(Fm.Request(v, pre + "Name", x => Named(x, false)));
+        for (int k = 0; k < Slots.Length; k++)
+        {
+            int kk = k;
+            Keep(Fm.Request(v, pre + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(); }));
+        }
+    }
+
+    // A competition's name against a cell's text: the same, or the cell's text is the name with its stage after it
+    // ("UEFA Champions League League Phase").
+    private static bool NameFits(string name, string txt)
+    {
+        if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(txt)) return false;
+        if (string.Equals(name, txt, StringComparison.OrdinalIgnoreCase)) return true;
+        return name.Length >= 6 && txt.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase);
     }
 }

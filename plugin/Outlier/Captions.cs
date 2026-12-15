@@ -19,6 +19,14 @@ namespace Outlier;
 // The lines are found from the graphs Outlier already watches (Projection: scatters and pizzas; ZoneMaps: pitches),
 // and hidden before Outlier first draws the graph (Projection waits the frame the layout needs), so the usual case has
 // no jump: a line is hidden from first sight unless another tile on the page already shows a different one.
+// 0.7.69 (Nathan 21:11: "You also might as well remove 'Eredivise...' from Team analytics"; the 0.7.68 log said the
+// team page's tiles showed different competitions: 'Eredivisie, This Season' on 21 and ''Eredivisie'', This Season on
+// 4, and no pizza was counted):
+//  * lines are compared without quote marks: FM writes a zone map's line as ''[competition]'', [period] (the text
+//    function of ZoneMapTile_4x4), drawn as "Eredivisie", This Season: the same competition as the other tiles';
+//  * a graph first seen before it was in its tile (the team pizzas: FM makes their names while the tile is still on its
+//    way into the grid) is handed over again by Projection when it draws it, and a graph on screen but not yet under
+//    its page and tile is looked at again for a second.
 internal static class Captions
 {
     public const string NoCaption = "olr-nocaption";
@@ -46,9 +54,13 @@ internal static class Captions
     private static readonly Dictionary<IntPtr, Cap> ByText = new();
     private static readonly List<(VisualElement El, string Kind, float At)> Pending = new();
     private static readonly Dictionary<IntPtr, int> Changed = new();
+    private static readonly HashSet<IntPtr> Done = new();   // graphs placed, or found to have no line here
     private static readonly Regex Tags = new("<[^>]*>", RegexOptions.Compiled);
+    private static readonly Regex Quotes = new("[\"'\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u00AB\u00BB`\u00B4]", RegexOptions.Compiled);
+    private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
+    private const float RetryFor = 1f, HoldFor = 0.5f;
     private static int _notes, _sizeNotes, _errNotes, _missNotes;
-    private static void Note(string s) { if (_notes++ < 6) Out.Line("captions: " + s); }
+    private static void Note(string s) { if (_notes++ < 10) Out.Line("captions: " + s); }   // 0.7.69: 10 (6 were all used by 0.7.68's run)
 
     // From Projection (a scatter or pizza first seen) and ZoneMaps (a pitch first seen): its tile's line is looked for
     // once the graph is on screen.
@@ -57,6 +69,8 @@ internal static class Captions
         try
         {
             if (chart == null || MatchMode.Live) return;
+            Done.Remove(chart.Pointer);   // a new graph (FM may reuse an old one's address): looked at afresh
+            foreach (var (el, _, _) in Pending) if (el.Pointer == chart.Pointer) return;   // already waiting
             if (Pending.Count >= 120) Pending.RemoveAt(0);
             Pending.Add((chart, kind, Time.realtimeSinceStartup));
         }
@@ -70,6 +84,18 @@ internal static class Captions
         if (chart == null) return false;
         var key = chart.Pointer;
         if (Changed.TryGetValue(key, out var f) && Time.frameCount - f < 2) return true;
+        float now = Time.realtimeSinceStartup;
+        foreach (var (el, _, at) in Pending) if (el.Pointer == key) return now - at < HoldFor;   // never holds a graph long
+        return false;
+    }
+
+    // Projection, about to draw a graph in its tile: true when its line has been looked for (placed, or none there), or
+    // is waiting to be.
+    public static bool Known(VisualElement chart)
+    {
+        if (chart == null) return true;
+        var key = chart.Pointer;
+        if (Done.Contains(key)) return true;
         foreach (var (el, _, _) in Pending) if (el.Pointer == key) return true;
         return false;
     }
@@ -124,23 +150,26 @@ internal static class Captions
             try
             {
                 if (el.panel == null) done = now - at > PendingMax;
-                else Place(el, kind, now);
+                else done = Place(el, kind, now) || now - at > RetryFor;   // on screen but not in its tile yet: again next frame
             }
             catch (Exception e) { if (_errNotes++ < 3) Out.Line("captions: " + e.Message); }
             if (done) { Pending.RemoveAt(i); i--; }
         }
     }
 
-    private static void Place(VisualElement chart, string kind, float now)
+    // True when the graph is settled here (its line placed, or none to place); false when it is not under its page and
+    // tile yet.
+    private static bool Place(VisualElement chart, string kind, float now)
     {
         // the page (the tab switch's child the graph is in), and nothing of Outlier's or one of FM's cards on the way
         VisualElement page = null, tile = null;
         string tab = null;
+        if (Done.Count > 4000) Done.Clear();
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
             string n = a.name ?? "";
-            if (n == "olr-expand" || n == "olr-keyfindings" || n.EndsWith("_KeyFindings", StringComparison.Ordinal)) return;
-            if (a.TryCast<BaseCardTemplateImpl>() != null) return;
+            if (n == "olr-expand" || n == "olr-keyfindings" || n.EndsWith("_KeyFindings", StringComparison.Ordinal)) { Done.Add(chart.Pointer); return true; }
+            if (a.TryCast<BaseCardTemplateImpl>() != null) { Done.Add(chart.Pointer); return true; }
             if (tile == null && n == "layout-tile-base-container") tile = a;
             if (tab == null)
             {
@@ -150,14 +179,15 @@ internal static class Captions
             var par = a.hierarchy.parent;
             if (par != null && par.name == SwitchName) { page = a; break; }
         }
-        if (page == null || tile == null) return;
+        if (page == null || tile == null) return false;
+        Done.Add(chart.Pointer);
         var cap = Find(chart, tile, kind);
         if (cap == null)
         {
             if (_missNotes++ < 2) Out.Line($"captions: no competition line found in a {kind} tile (FM's layout not the one this was written for); left as it is");
-            return;
+            return true;
         }
-        if (ByText.TryGetValue(cap.Text.Pointer, out var known)) { known.Chart = chart; return; }   // the tile bound again
+        if (ByText.TryGetValue(cap.Text.Pointer, out var known)) { known.Chart = chart; return true; }   // the tile bound again
         if (!Pages.TryGetValue(page.Pointer, out var pg))
         {
             pg = new Pg { Page = page, Name = tab ?? (string.IsNullOrEmpty(page.name) ? "a Data Hub page" : "#" + page.name) };
@@ -172,6 +202,7 @@ internal static class Captions
         if (!pg.Mixed && t != null && pg.Common != null && t != pg.Common) { pg.Mixed = true; pg.CheckAt = 0; }
         Set(cap, !pg.Mixed);
         pg.CheckAt = Mathf.Min(pg.CheckAt, now + 0.05f);
+        return true;
     }
 
     // The line in a tile, by FM's layout of each graph kind (gameworld templates, FM 27.2.1):
@@ -198,11 +229,16 @@ internal static class Captions
             else if (kind == "pizza")
             {
                 if (n != "states-templates-4x4-empty-0" || cc == 0) continue;
-                var v = a.hierarchy[0];
-                if (v == null || v.TryCast<SIVisible>() == null || v.hierarchy.childCount == 0) return null;
-                var t = v.hierarchy[0];
-                if (t?.TryCast<SIText>() == null) return null;
-                return new Cap { Text = t, Parent = a, Chart = chart, Box = from, Kind = kind };
+                // the line: the SIText in the child beside the graph's #Frame (FM's SIVisible on
+                // polygonobservation.Competition), looked for two levels down
+                for (int i = 0; i < cc; i++)
+                {
+                    var c = a.hierarchy[i];
+                    if (c == null || c.Pointer == from.Pointer || c.name == "Frame") continue;
+                    var t = FirstText(c, 2);
+                    if (t != null) return new Cap { Text = t, Parent = a, Chart = chart, Box = from, Kind = kind };
+                }
+                return null;
             }
             else if (n == "Frame" && cc >= 2)
             {
@@ -213,6 +249,15 @@ internal static class Captions
                 if (kind == "box" && t0 && !t1 && c0.ClassListContains("heading-md")) return new Cap { Text = c0, Parent = a, Chart = chart, Box = from, Kind = kind };
             }
         }
+        return null;
+    }
+
+    private static VisualElement FirstText(VisualElement e, int depth)
+    {
+        if (e == null) return null;
+        if (e.TryCast<SIText>() != null) return e;
+        if (depth <= 0) return null;
+        for (int i = 0; i < e.hierarchy.childCount; i++) { var t = FirstText(e.hierarchy[i], depth - 1); if (t != null) return t; }
         return null;
     }
 
@@ -297,27 +342,39 @@ internal static class Captions
                 s = st?.m_preStyledText;
             }
             if (string.IsNullOrWhiteSpace(s)) return null;
-            s = Fm.Text(Tags.Replace(s, "")).Trim();
+            // compared without quote marks (a zone map's ''Eredivisie'', This Season is the others' Eredivisie, This Season)
+            s = Spaces.Replace(Quotes.Replace(Fm.Text(Tags.Replace(s, "")), ""), " ").Trim();
             return s.Length > 0 ? s : null;
         }
         catch { return null; }
     }
 
-    // The proof in the log, once a session: how tall the scatter charts are with their lines hidden (the skin lets
-    // them take the room, up to 132 units; 110 with the line).
+    // The proof in the log, once per page kind: how tall the scatter charts (and pizza frames) are with their lines
+    // hidden (the skin lets a scatter take the room, up to 132 units; 110 with the line).
+    private static readonly HashSet<string> SizeNames = new();
     private static void LogSizes(Pg pg)
     {
         pg.SizeAt = 0;
-        if (pg.SizeLogged || _sizeNotes >= 2) return;
+        if (pg.SizeLogged || SizeNames.Contains(pg.Name) || _sizeNotes >= 4) return;
         var hs = new List<float>();
+        var pz = new List<float>();
         foreach (var c in pg.Caps)
         {
-            if (c.Kind != "scatter" || !c.Hidden) continue;
-            try { var h = c.Box.layout.height; if (!float.IsNaN(h) && h > 0) hs.Add(h); } catch { }
+            if (!c.Hidden) continue;
+            try
+            {
+                var h = c.Box.layout.height;
+                if (float.IsNaN(h) || h <= 0) continue;
+                if (c.Kind == "scatter") hs.Add(h); else if (c.Kind == "pizza") pz.Add(h);
+            }
+            catch { }
         }
-        if (hs.Count == 0) return;
+        if (hs.Count == 0 && pz.Count == 0) return;
         pg.SizeLogged = true;
+        SizeNames.Add(pg.Name);
         _sizeNotes++;
-        Out.Line($"captions: {pg.Name}: scatter charts {hs.Min():0}-{hs.Max():0} units tall with the line hidden (110 with it; the skin allows up to 132)");
+        string sc = hs.Count > 0 ? $"scatter charts {hs.Min():0}-{hs.Max():0} units tall with the line hidden (110 with it; the skin allows up to 132)" : "no scatter";
+        string pf = pz.Count > 0 ? $"; pizza frames {pz.Min():0}-{pz.Max():0} units tall" : "";
+        Out.Line($"captions: {pg.Name}: {sc}{pf}");
     }
 }

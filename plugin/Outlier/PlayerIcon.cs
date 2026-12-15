@@ -39,14 +39,32 @@ internal static class PlayerIcon
         public IBindingRoot Root;
         public Il2CppSystem.Object Player;
         public Tooltip Tip;
+        public Tooltip.TooltipManipulator Man;   // FM's manipulator pointed at the holder (taken off when the card is made again)
         public bool Bound, Hot, Targeted, Empty;
+        public bool Held;   // FM's frame taken down for this card (no player yet): kept down until its player is there
         public Func<Tip.Info> Fallback;
         public float ShownAt;
         public float BoundAt, EnterAt;
+        public int Renewals;   // made again since its player was last seen bound (more than 3: Outlier's tip for it)
+        public string Why;     // why it is waiting to be made again (for the log)
     }
 
     private static readonly Dictionary<IntPtr, Icon> Icons = new();
     private static readonly List<Icon> Pending = new();
+    // 0.7.69 (Nathan 21:08: "Player hover on the key findings screen is broken"; his crop: an empty dark box over the
+    // icon). A card's player sits in a binding node made under the view of the screen the icon was first shown on
+    // (FM's route, the only one that bound in game). Leaving the Data Hub destroys that view, and the player node
+    // with it; the icons were kept for the next visit with their cards still bound to the dead node, so FM's frame
+    // came up with an empty card (18 x 18 at the icon; 0.7.68 log: "could not read the card's player: key '0'").
+    // B60 worked because every hover was on the first visit. Now a card whose player has gone is made again, FM's
+    // way, under the view it is in now: a few a frame once Key Findings is back, at once on hover, and FM's frame is
+    // never let up for a card without its player.
+    private static readonly List<Icon> Stale = new();
+    private static readonly List<Icon> Batch = new();
+    // the tooltips of cards made again: never shown (only while off screen: an address can be reused by a new element)
+    private static readonly HashSet<IntPtr> DeadTips = new();
+    private static int _renewNotes, _guardNotes, _renewedInBatch;
+    private static string _batchWhy;
 
     private static readonly Color Idle = KeyFindings.Hex(0x8A95A5), HotC = KeyFindings.Hex(0xE3E8EE);
 
@@ -59,6 +77,8 @@ internal static class PlayerIcon
             {
                 have.Holder.RemoveFromHierarchy();
                 parent.Add(have.Holder);
+                // Key Findings back on screen: a card whose player went with FM's last view is made again
+                if (!have.Empty && Settled(have, Time.realtimeSinceStartup) && !Stale.Contains(have) && !Alive(have)) { have.Why = null; Stale.Add(have); }
                 return have.Holder;
             }
             if (_vta == null && !Load()) return null;
@@ -152,33 +172,177 @@ internal static class PlayerIcon
     // FM's own manipulator (now on the icon) shows the card; if it hasn't after a moment, ask the frame directly.
     private static void Enter(Icon ic)
     {
+        float now = Time.realtimeSinceStartup;
         ic.Hot = true;
-        ic.EnterAt = Time.realtimeSinceStartup;
+        ic.EnterAt = now;
         ic.Glyph.MarkDirtyRepaint();
+        // its player gone (FM's screen changed since it was bound): made again on the next frame (first in line), shown
+        // once bound (CheckHover)
+        if (!ic.Empty && Settled(ic, now) && !Alive(ic)) Soon(ic, "hover");
     }
 
     private static void CheckHover(float now)
     {
         foreach (var ic in Icons.Values)
         {
-            if (ic.Empty && ic.Hot)
+            if (ic.Held && !ic.Empty && Alive(ic)) ic.Held = false;   // its player is there now: FM's frame may show it
+            if ((ic.Empty || ic.Held) && ic.Hot)
             {
                 // FM's own manipulator may still raise the (empty) frame: keep it down.
                 try { var v = Tooltip.s_visuals; if (v != null && v.IsVisible && ic.Tip != null && v.ActiveTooltip != null && v.ActiveTooltip.Pointer == ic.Tip.Pointer) v.Hide(); } catch { }
-                continue;
+                if (ic.Empty) continue;
             }
             if (!ic.Hot || ic.EnterAt <= 0 || now - ic.EnterAt < 0.9f) continue;
-            ic.EnterAt = 0;
             var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
             var vis = Tooltip.s_visuals;
             bool showing = false;
             try { showing = vis != null && vis.IsVisible && vis.ActiveTooltip != null && tip != null && vis.ActiveTooltip.Pointer == tip.Pointer; } catch { }
-            if (showing) { ic.ShownAt = now; if (_shows++ < 3) Out.Line("playericon: FM showed the card on hover"); continue; }
-            if (tip == null || vis == null) { if (_shows++ < 6) Out.Line($"playericon: hover: no {(tip == null ? "tooltip" : "tooltip frame")}"); continue; }
-            if (ic.Empty) continue;
+            if (showing) { ic.EnterAt = 0; ic.ShownAt = now; if (_shows++ < 3) Out.Line("playericon: FM showed the card on hover"); continue; }
+            if (tip == null || vis == null) { ic.EnterAt = 0; if (_shows++ < 6) Out.Line($"playericon: hover: no {(tip == null ? "tooltip" : "tooltip frame")}"); continue; }
+            if (ic.Empty) { ic.EnterAt = 0; continue; }
+            // a card made again on this hover: shown the frame its player is there (looked at every frame, 3 s at most)
+            if (!Alive(ic)) { if (now - ic.EnterAt > 3f) ic.EnterAt = 0; continue; }
+            ic.EnterAt = 0;
+            ic.Renewals = 0;
             try { vis.Show(ic.Holder, tip); ic.ShownAt = now; if (_shows++ < 6) Out.Line("playericon: card shown by the fallback"); }
             catch (Exception e) { if (_shows++ < 6) Out.Line("playericon: hover show: " + e.Message); }
         }
+    }
+
+    // The card's player, read FM's way (the tooltip's "binding" node): false when the node has gone (FM destroyed the
+    // view it was made under) or is empty.
+    private static bool Alive(Icon ic)
+    {
+        try
+        {
+            var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
+            if (tip == null) return false;
+            var k = tip.Key;
+            if (!k.IsValid()) return false;
+            var span = Fm.Span("binding");
+            var nk = Fm.B.FindNodeWithName(ref k, ref span);
+            if (!nk.IsValid()) return false;
+            var v = Fm.B.Get(ref nk);
+            return v != null && v.Get() != null;
+        }
+        catch { return false; }
+    }
+
+    // Bound long enough for FM to have settled the card's bindings (they take a few frames), and not waiting to be.
+    private static bool Settled(Icon ic, float now) => ic.BoundAt > 0 && now - ic.BoundAt >= 0.5f && !Pending.Contains(ic);
+
+    // The card made again from FM's template, as when the icon was first made: the old card's manipulator off the icon
+    // and the old card out of the stash; the new one is bound under the view the icon is in now (BindPending) and
+    // FM's manipulator pointed at the icon 0.3 s later (Tick).
+    private static void Renew(Icon ic, string why)
+    {
+        if (++ic.Renewals > 3)
+        {
+            ic.Empty = true;
+            if (_renewNotes++ < 4) Out.Line("playericon: a card made again 3 times still had no player; that icon shows Outlier's player tip");
+            return;
+        }
+        try
+        {
+            var vis = Tooltip.s_visuals;
+            try { if (vis != null && ic.Tip != null && vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == ic.Tip.Pointer) vis.Hide(); } catch { }
+            // FM's show already scheduled by the old manipulator (a hover just begun) is stopped before it lets go of the icon
+            try { ic.Man?.m_scheduledMouseOver?.Pause(); } catch { }
+            try { if (ic.Man != null) ic.Man.target = null; } catch { }
+            if (ic.Tip != null) { if (DeadTips.Count > 2000) DeadTips.Clear(); DeadTips.Add(ic.Tip.Pointer); }
+            try { ic.Card?.RemoveFromHierarchy(); } catch { }
+            var tree = _vta.Instantiate();
+            var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
+            var card = wrapped.Item1 ?? tree;
+            card.pickingMode = PickingMode.Ignore;
+            ic.Card = card;
+            ic.Root = wrapped.Item2;
+            ic.Tip = null; ic.Man = null;
+            ic.Targeted = false; ic.BoundAt = 0; ic.ShownAt = 0;
+            if (!Pending.Contains(ic)) Pending.Add(ic);
+            if (Batch.Count == 0) _batchAt = Time.realtimeSinceStartup;
+            if (!Batch.Contains(ic)) Batch.Add(ic);
+            _batchWhy ??= why;
+            _renewedInBatch++;
+            if (ic.Holder.panel != null) BindPending();   // bound in this frame when the icon is on screen
+        }
+        catch (Exception e)
+        {
+            // FM's card can't be made again: Outlier's own player tip for this icon, never an empty frame
+            ic.Empty = true;
+            if (_renewNotes++ < 4) Out.Line("playericon: card could not be made again (" + e.GetType().Name + "); this icon shows Outlier's player tip");
+        }
+    }
+
+    // A card to be made again from the next Tick, ahead of the rest (never inside FM's call or a pointer event).
+    private static void Soon(Icon ic, string why)
+    {
+        Stale.Remove(ic);
+        Stale.Insert(0, ic);
+        ic.Why = why;
+    }
+
+    // Key Findings back on screen: the cards whose player has gone are made again, a few a frame (0.5 ms).
+    private static readonly System.Diagnostics.Stopwatch Sw = new();
+    private static void RenewSome()
+    {
+        Sw.Restart();
+        while (Stale.Count > 0 && Sw.Elapsed.TotalMilliseconds < 0.5)
+        {
+            var ic = Stale[0];
+            Stale.RemoveAt(0);
+            string why = ic.Why ?? "Key Findings shown again";
+            ic.Why = null;
+            if (ic.Holder?.panel == null || ic.Empty) continue;   // not on screen now: made again on its next visit or hover
+            Renew(ic, why);
+        }
+    }
+
+    // The proof in the log: once every card made again in a batch has settled (5 s at most), how many have their player.
+    private static float _batchAt;
+    private static void CheckBatch(float now)
+    {
+        if (Batch.Count == 0 || Stale.Count > 0) return;
+        bool waiting = false;
+        foreach (var ic in Batch) if (!ic.Empty && ic.Holder?.panel != null && (ic.BoundAt <= 0 || now - ic.BoundAt < 0.5f)) waiting = true;
+        if (waiting && now - _batchAt < 5f) return;
+        int ok = 0, n = 0;
+        foreach (var ic in Batch) { if (ic.BoundAt <= 0) continue; n++; if (Alive(ic)) { ok++; ic.Renewals = 0; } }
+        if (_renewNotes++ < 4)
+            Out.Line($"playericon: {_renewedInBatch} cards made again ({_batchWhy}: their player had gone with the view FM closed); {ok} of {n} bound to their player 0.5 s later");
+        Batch.Clear();
+        _renewedInBatch = 0;
+        _batchWhy = null;
+    }
+
+    // From Hover's postfix on FM's Tooltip.Visuals.Show, before the frame is drawn: an icon's card without its player
+    // (gone, or still binding), or one switched to Outlier's tip, has FM's frame taken down in the same call, so the
+    // empty box is never on screen. True when it was.
+    public static bool Guard(Tooltip tooltip)
+    {
+        if (tooltip == null || Icons.Count == 0) return false;
+        if (DeadTips.Count > 0 && DeadTips.Contains(tooltip.Pointer))
+        {
+            bool off = true;
+            try { off = tooltip.panel == null; } catch { }
+            if (off)
+            {
+                try { Tooltip.s_visuals?.Hide(); } catch { }
+                if (_guardNotes++ < 3) Out.Line("playericon: FM's frame kept down for a card already made again (no empty box)");
+                return true;
+            }
+        }
+        Icon ic = null;
+        foreach (var o in Icons.Values) if (o.Tip != null && o.Tip.Pointer == tooltip.Pointer) { ic = o; break; }
+        if (ic == null) return false;
+        float now = Time.realtimeSinceStartup;
+        if (!ic.Empty && Alive(ic)) { ic.Renewals = 0; ic.Held = false; return false; }
+        try { Tooltip.s_visuals?.Hide(); } catch { }
+        if (!ic.Empty) ic.Held = true;
+        string what = ic.Empty ? "switched to Outlier's tip" : !Settled(ic, now) ? "still binding" : "its player gone";
+        if (!ic.Empty && Settled(ic, now)) Soon(ic, "FM showed it");
+        if (_guardNotes++ < 3) Out.Line($"playericon: FM's frame kept down for a card {what} (no empty box)");
+        return true;
     }
 
     // 0.3 s after FM shows the card: what is actually in its frame (coordinator 00:40: "log exactly what
@@ -210,12 +374,16 @@ internal static class PlayerIcon
             if (grid != null) { gb = grid.worldBound; gridKids = grid.hierarchy.childCount; }
             bool inFrame = grid != null && cc != null && IsUnder(grid, cc);
             bool empty = grid == null || float.IsNaN(gb.height) || gb.height < 40 || gb.width < 40;
+            bool alive = Alive(ic);
             if (_diags++ < 4)
                 Out.Line($"playericon: hover diag: frame visible {vis.IsVisible}, active is ours {(vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == tip.Pointer)}; " +
                          $"frame content {ccKids} children at {cb.x:0},{cb.y:0} {cb.width:0}x{cb.height:0}; tooltip {tipKids} children at {tb.x:0},{tb.y:0} {tb.width:0}x{tb.height:0} (parent #{tip.hierarchy.parent?.name}); " +
-                         $"card grid {(grid == null ? "NOT FOUND" : $"{(inFrame ? "in the frame" : "outside the frame")} {gb.width:0}x{gb.height:0} with {gridKids} children")} -> {(empty ? "EMPTY" : "has content")}");
+                         $"card grid {(grid == null ? "NOT FOUND" : $"{(inFrame ? "in the frame" : "outside the frame")} {gb.width:0}x{gb.height:0} with {gridKids} children")}; player bound {(alive ? "yes" : "NO")} -> {(empty ? "EMPTY" : "has content")}");
             if (!empty) continue;
             try { vis.Hide(); } catch { }
+            // its player gone (the 0.7.68 case): the card is made again; only a card empty WITH its player switches the
+            // icons to Outlier's tip
+            if (!alive) { if (!ic.Empty && Settled(ic, now)) Soon(ic, "FM's card came up without its player"); continue; }
             if (ic.Fallback != null && !ic.Empty)
             {
                 foreach (var o in Icons.Values) o.Empty = true;   // same cause for every icon: switch them all
@@ -249,8 +417,8 @@ internal static class PlayerIcon
         try
         {
             var man = tip.m_manipulator;
-            if (man != null) man.target = ic.Holder;
-            else { var nm = new Tooltip.TooltipManipulator(tip); nm.target = ic.Holder; Keep.Add(nm); }
+            if (man != null) { man.target = ic.Holder; ic.Man = man; }
+            else { var nm = new Tooltip.TooltipManipulator(tip); nm.target = ic.Holder; Keep.Add(nm); ic.Man = nm; }
             ic.Targeted = true;
             if (_made++ < 4) Out.Line($"playericon: FM's tooltip now listens on the icon ({(man != null ? "its own manipulator moved" : "new manipulator")})");
         }
@@ -300,8 +468,10 @@ internal static class PlayerIcon
 
     public static void Tick(float now)
     {
+        if (Stale.Count > 0) RenewSome();
         if (Pending.Count > 0) BindPending();
         foreach (var ic in Icons.Values) if (!ic.Targeted && ic.BoundAt > 0 && now - ic.BoundAt > 0.3f && ic.Card?.panel != null) Target(ic);
+        CheckBatch(now);
         CheckHover(now);
         CheckShown(now);
         if (_checked || _checkAt <= 0 || now < _checkAt || Icons.Count == 0) return;

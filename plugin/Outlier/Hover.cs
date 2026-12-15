@@ -54,6 +54,8 @@ internal static class Hover
     private static void ShowPostfix(Tooltip tooltip)
     {
         try { ScatterPop.Shown(tooltip); } catch { }
+        // 0.7.69: a Key Findings icon's card without its player never gets FM's frame (PlayerIcon takes it down here)
+        try { if (PlayerIcon.Guard(tooltip)) return; } catch { }
         try
         {
             _pending = tooltip;
@@ -151,8 +153,8 @@ internal static class Hover
             var nk = Fm.B.FindNodeWithName(ref key, ref span);
             player = Fm.B.Get(ref nk);
         }
-        catch (Exception e) { Note("hover: could not read the card's player: " + e.Message); }
-        if (player == null) { Note("hover: card has no player value"); return true; }
+        catch (Exception e) { if (_readNotes++ < 2) Out.Line("hover: could not read the card's player: " + e.GetType().Name + ": " + FirstLine(e.Message)); }
+        if (player == null) { if (_readNotes++ < 3) Out.Line("hover: card has no player value"); return true; }
 
         if (_card != null) Close();
         for (int i = host.hierarchy.childCount - 1; i >= 0; i--)
@@ -914,5 +916,15 @@ internal static class Hover
     private static void Note(string s)
     {
         if (_notes++ < 16) Out.Line(s);   // 0.7.63: 16 (timing lines have their own cap; log budget)
+    }
+
+    // 0.7.69: a failed read is one short line (an IL2CPP exception's message carries its whole stack: 8 lines each in
+    // the 0.7.68 log), with its own cap.
+    private static int _readNotes;
+    private static string FirstLine(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        int i = s.IndexOfAny(new[] { '\r', '\n' });
+        return i < 0 ? s : s.Substring(0, i);
     }
 }

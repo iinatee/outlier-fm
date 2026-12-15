@@ -341,6 +341,9 @@ internal static class Projection
                     Reject(kv.Key, ref dead);
                     continue;
                 }
+                // 0.7.69: a graph whose line Captions has not looked for yet (first seen before it was in its tile: the
+                // team pizzas in 0.7.68) is handed over now that it is in its tile
+                if (!Captions.Known(ch)) Captions.Seen(ch, p.Spider != null ? "pizza" : "scatter");
                 // 0.7.68: the competition line above it was just hidden or shown (Captions): drawn once its new size is in
                 if (Captions.Settling(ch)) { pending = true; continue; }
                 work++;
