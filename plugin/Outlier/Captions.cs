@@ -39,7 +39,7 @@ internal static class Captions
         public readonly List<Cap> Caps = new();
         public bool Mixed, Logged, SizeLogged;
         public string Common;
-        public float CheckAt, SizeAt;
+        public float CheckAt, SizeAt, GoneAt = -1f;
     }
 
     private static readonly Dictionary<IntPtr, Pg> Pages = new();
@@ -84,7 +84,15 @@ internal static class Captions
             var pg = kv.Value;
             try
             {
-                if (pg.Page.panel == null) { (gone ??= new()).Add(kv.Key); continue; }
+                // off screen (the Data Hub left): kept 2 minutes, in case FM puts the same page back (its lines keep
+                // the state they had, and are read again once it is back)
+                if (pg.Page.panel == null)
+                {
+                    if (pg.GoneAt < 0) pg.GoneAt = now;
+                    else if (now - pg.GoneAt > 120f) (gone ??= new()).Add(kv.Key);
+                    continue;
+                }
+                pg.GoneAt = -1f;
                 if (now >= pg.SizeAt && pg.SizeAt > 0) LogSizes(pg);
                 if (now < pg.CheckAt) continue;
                 pg.CheckAt = now + CheckEvery;
