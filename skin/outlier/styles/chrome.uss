@@ -223,7 +223,7 @@
     border-color: var(--olr-border-strong);
 }
 
-/* ---- Dropdown lists: a raised panel, rows with a quiet hover and the chrome colour for the row you're pressing. */
+/* ---- Dropdown lists: raised panel, rows light on hover. */
 .full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > CascadingMenu,
 .full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > FolderView,
 .full-screen-floating-block-anchor-container > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root {
@@ -249,9 +249,9 @@
     background-color: var(--olr-action);
 }
 
-/* FM's navigation menus (the dropdowns under PORTAL, SQUAD...): hover was a bright violet */
+/* nav menu items: same hover as every other menu row (L25) */
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-action);
 }
 
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:active:enabled {
@@ -323,6 +323,13 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
     background-color: var(--olr-action);
     border-color: var(--olr-accent);
+}
+
+/* L25: menu separators: FM's 2px lilac-white line -> a slate hairline inset like the rows */
+.cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator {
+    border-top-width: 1px;
+    border-top-color: var(--olr-line);
+    margin: 3px 6px;
 }
 
 /* ---- Bookmarks: compact text tabs sharing the bar. */
