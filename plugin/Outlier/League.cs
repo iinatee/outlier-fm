@@ -177,6 +177,9 @@ internal static class League
 
     private static float _lastTick = -1;
 
+    // 0.7.66: no career read yet (FM's start screen or a save loading): Warm compiles Outlier ahead meanwhile.
+    public static bool BeforeCareer => _readAt < 0 && _stage == Stage.WaitCareer;
+
     // What the read is doing (0.7.64, for "screenfill:" and "calm:").
     public static string State =>
         _stage == Stage.WaitCareer ? "idle" :

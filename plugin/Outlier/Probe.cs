@@ -19,6 +19,8 @@ internal static class Probe
         float t = Time.realtimeSinceStartup;
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
         Run("match", () => MatchMode.Tick(t));
+        // 0.7.66: before a career, compile Outlier ahead (its own time, outside the parts' frame accounting)
+        try { Warm.Tick(!MatchMode.Live && League.BeforeCareer); } catch { }
         if (!MatchMode.Live)
         {
             // the game world (0.7.62: none of this runs during a match; Nathan 22:32 "still jittery")
