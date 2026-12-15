@@ -251,12 +251,12 @@
 .cascading-menu__folder__entry:hover.virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
 .cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted,
 .cascading-menu__folder__entry.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
-    background-color: var(--olr-action);
+    background-color: var(--olr-hover-lit);
 }
 
 /* nav menu items: same hover as every other menu row (L25) */
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
-    background-color: var(--olr-action);
+    background-color: var(--olr-hover-lit);
 }
 
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:active:enabled {
@@ -295,12 +295,12 @@
 /* hover/open: row lights (L24: match tile view picker rows have no tile); nav rows' tile covers it */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
-    background-color: var(--olr-action);
+    background-color: var(--olr-hover-lit);
 }
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover #EntryKindSwitch,
 .sub-dropdown-content-container.visual-highlighted.visual-highlighted.visual-highlighted #EntryKindSwitch {
-    background-color: var(--olr-action);
-    border-color: var(--olr-accent);
+    background-color: var(--olr-hover-lit);
+    border-color: var(--olr-hover-edge);
 }
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
     margin: -3px -28px 0 -24px;
@@ -324,8 +324,8 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
-    background-color: var(--olr-action);
-    border-color: var(--olr-accent);
+    background-color: var(--olr-hover-lit);
+    border-color: var(--olr-hover-edge);
 }
 
 /* L30 gear menu: tile fills its row (195px, -8px over the indicator margin), no lit ring; gaps = row borders */
@@ -494,7 +494,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 
 .navigation-tab-portal-default-active-false:hover .olr-nav-main.olr-nav-main {
     background-color: var(--olr-hover);
-    border-color: var(--olr-accent);
+    border-color: var(--olr-hover-edge);
 }
 
 .navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {

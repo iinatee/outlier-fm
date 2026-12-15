@@ -181,7 +181,7 @@
     --colours-feature-tactics-base-60: var(--olr-base);
     --colours-feature-tactics-base-80: var(--olr-deep);
     --interaction-tactics-surface-default: var(--olr-hover);
-    --interaction-tactics-surface-hover: var(--olr-action-hover);
+    --interaction-tactics-surface-hover: var(--olr-action);
     --pitch-tile-default-background: #1D4A3E;
     --visualiser-pitch-thematic-background: #1D4A3E;
 

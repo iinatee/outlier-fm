@@ -175,7 +175,7 @@
 
 /* L25: outline ignores the mouse; lit from its button's hover */
 .startScreenTile .layout-tile-interaction-button.layout-tile-interaction-button:hover .surfaces-card-tile-border.surfaces-card-tile-border {
-    border-color: var(--olr-accent);
+    border-color: var(--olr-hover-edge);
 }
 
 /* 13 Dec 16:00 Nathan: the start screen "lacks the same theme as the rest of the skin". FM's coloured pictures in the
