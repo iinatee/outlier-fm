@@ -18,17 +18,14 @@
     margin-bottom: 6px;
 }
 
-/* The hover card stays one surface (cards.uss): no header bands there. */
+/* Hover card: no header bands (cards.uss boxes it). */
 .olr-tip .tile-title-frame.tile-title-frame.tile-title-frame {
     background-color: rgba(0, 0, 0, 0);
     border-bottom-width: 0;
     margin-bottom: 0;
 }
 
-/* Player > Overview > Training: the ability chart sits on an SIGradient whose class comes from
-   PlayerAbilityProgressionDataCollection.GraphColour (green rising, red falling, grey flat). FM fills it with
-   grass green at 35%, which read as a solid green box on the slate profile. Outlier keeps the meaning but as a faint
-   wash of its own green, a soft red and a neutral lift, fading to almost nothing at the bottom. */
+/* Training ability chart (GraphColour green/red/grey SIGradient): faint Outlier washes, not FM's 35% grass green. */
 .gradient-training-overview-green.gradient-training-overview-green.gradient-training-overview-green {
     --start-colour: rgba(78, 214, 126, 0.16);
     --end-colour: rgba(78, 214, 126, 0.02);

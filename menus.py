@@ -401,17 +401,26 @@ _TONE_PATHS = (b'TitlebarBackgroundColour',)  # club and nation only; competitio
 _TONED_HEADERS_GW = ('NewsStoryHeaderDynamicBackground',)
 
 
-def _tone_headers(ctx, names, uid):
+def _tone_headers(ctx, names, uid, paths=_TONE_PATHS):
     done = []
     for name in names:
         t = ctx.tree(name)
         if not t: print(f'SKIP: toned headers: {name} not found'); continue
         if t.with_class('olr-hdr-tone'): continue
         grads = [rid for rid, r in t.refs.items() if isinstance((t.sd(r) or {}).get('data', {}).get('BindGradientFunc'), dict)
-                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in _TONE_PATHS)]
+                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in paths)]
         if not grads: print(f'SKIP: toned headers: no colour gradient in {name}'); continue
+        donor = None
+        try: t.plain_ve()
+        except StopIteration:   # e.g. ClubSiteHeader holds no plain VisualElement to copy: borrow one from a sibling header
+            for other in names:
+                d = ctx.tree(other) if other != name else None
+                try: donor = d and (d.plain_ve(), d); break
+                except StopIteration: continue
+            if not donor: print(f'SKIP: toned headers: no element to copy for {name}'); continue
+            src, d = donor; t.plain_ve = lambda: src
         for k, g in enumerate(grads):
-            veil, _ = t.add_ve(g, ['olr-hdr-tone'], 'OlrHeaderTone', uid + 10 * k)
+            veil, _ = t.add_ve(g, ['olr-hdr-tone'], 'OlrHeaderTone', uid + 10 * k, sd_template=donor and donor[1].sd(donor[0]))
             t.refs[g]['data'].setdefault('m_Children', []).insert(0, {'rid': veil})
         t.save(); done.append(f'{name} {len(grads)}')
     return ', '.join(done) or None
@@ -425,3 +434,44 @@ def club_headers_toned(ctx):
 @patch(GAMEWORLD, 'Inbox story headers: club / nation colour kept, toned down by a slate veil (competition colour full)')
 def story_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS_GW, 1760000101)
+
+
+# Report and site headers (A1215-L29). 13 Dec 21:50 they became a fixed slate gradient (patches.report_headers_slate) so
+# Roda's yellow band went. Nathan 15 Dec 22:40: "I didn't want ALL club colours gone; particularly on the club page. All
+# club-specific highlighting should stay, just be muted. Like they are when the player is hovered." So FM's club / nation
+# gradient stays and gets the hover banner's veil. Competition headers are not in the list (full colour, 14 Dec 08:20).
+REPORT_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
+                  'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
+                  'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
+                  'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
+                  'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
+
+
+@patch(GAMEWORLD, 'Report and site headers: club / nation colour kept, muted by the hover banner veil')
+def report_headers_toned(ctx):
+    return _tone_headers(ctx, REPORT_HEADERS, 1760000201, (b'TitlebarBackgroundColour', b'SecondaryColor'))
+
+
+# ---------------------------------------------------------------- hover card block titles in capitals (Look, A1215-L28)
+# Nathan 15 Dec 22:40: "Make all of the headings upper-case? ie Happiness." The tile titles (FORM, CONTRACT) are FM's
+# SIText with TextCase 1 (upper); the three block titles (Coach Report / Scout Report, Positional Ability, Happiness) are
+# TextCase 0. USS can't change case, so the property is set here. cards.uss gives them the tile titles' 14 px.
+_UPPER_TITLES = {'CoachScoutReportTooltipBlock': ('CoachTitle', 'ScoutTitle'),
+                 'PlayerHappinessTooltipBlock': ('title-text',), 'PlayerPositionalAbilityTooltipBlock': ('title-text',)}
+
+
+@patch(GAMEWORLD, 'Hover card: block titles in capitals like the tile titles')
+def hover_titles_upper(ctx):
+    done = []
+    for name, ids in _UPPER_TITLES.items():
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: hover titles: {name} not found'); continue
+        n = 0
+        for el in ids:
+            hits = [r for r in t.named(el) if 'SIText' in (t.refs[r]['data'].get('m_FullTypeName') or '')]
+            if len(hits) != 1: print(f'SKIP: hover titles: {name} #{el} found {len(hits)}'); continue
+            sd = t.sd(t.refs[hits[0]])['data']
+            if 'TextCase' not in sd: print(f'SKIP: hover titles: {name} #{el} has no TextCase'); continue
+            sd['TextCase'] = 1; sd['TextCase_UxmlAttributeFlags'] = 1; n += 1
+        if n: t.save(); done.append(f'{name} {n}')
+    return ', '.join(done) or None

@@ -1330,52 +1330,9 @@ def nav_tiles(ctx):
     return ', '.join(done) or None
 
 
-# ---------------------------------------------------------------- report headers: slate, not a full club-colour band
-
-# Nathan 13 Dec 21:50: "Why are some screens completely dark and some screens yellow - pick one or the other". The yellow
-# band across the top of player, staff and team reports (and the club / nation site headers) is an SIGradient whose
-# colours FM binds to the club's title-bar colour (Roda: yellow) in code, so no stylesheet reaches it. Each becomes the
-# fixed gradient FM uses elsewhere (StaticSIGradientColours) in Outlier's raised slates; the club's colour stays as an
-# accent in the header stripe and crests.
-SLATE_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
-                 'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
-                 'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
-                 # Portal > News Home and the other news sites (B1 audit 14 Dec: yellow club wash behind 'News Home')
-                 'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
-                 'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
-# competition headers keep their colours (Nathan 14 Dec 08:20, reverses A1214-L07)
-
-
-@patch(GAMEWORLD, 'Report and site headers: slate instead of a full club-colour band')
-def report_headers_slate(ctx):
-    import copy
-    src = ctx.objs.get('TacticalPlannerHeader')
-    tmpl = None
-    if src:
-        for r in src.read_typetree()['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if isinstance(f, dict) and f['m_target']['m_guid'] == STATIC_GRADIENT: tmpl = f; break
-    if tmpl is None: print('SKIP: report headers: static gradient template not found'); return None
-    b = bytearray(tmpl['m_inputs']['m_variable']['m_argumentBytes'])
-    at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
-    if len(at) != 2: print('SKIP: report headers: static gradient arguments changed'); return None
-    for i, colour in zip(at, (_rgba('#25303E'), _rgba('#1A222D'))): b[i:i + 16] = colour
-    done = []
-    for name in SLATE_HEADERS:
-        o = ctx.objs.get(name)
-        if not o: print(f'SKIP: report headers: {name} not found'); continue
-        tt = o.read_typetree(); n = 0
-        for r in tt['references']['RefIds']:
-            d = r.get('data') or {}
-            f = d.get('BindGradientFunc')
-            if not isinstance(f, dict) or f['m_target']['m_guid'] == STATIC_GRADIENT: continue
-            args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
-            if b'TitlebarBackgroundColour' not in args and b'SecondaryColor' not in args: continue
-            new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
-            d['BindGradientFunc'] = new; n += 1
-        if n: o.save_typetree(tt); done.append(f'{name} {n}')
-        else: print(f'SKIP: report headers: no club gradient in {name}')
-    return ', '.join(done) or None
+# ---------------------------------------------------------------- report headers: club colour kept, muted
+# The report and site headers (player, staff, team, club, nation, news) are toned like the hover card banner, not slated:
+# menus.report_headers_toned (Nathan 15 Dec 22:40, A1215-L29).
 
 
 # ---------------------------------------------------------------- in-game backdrop (club colour as an accent)

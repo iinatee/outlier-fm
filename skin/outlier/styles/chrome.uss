@@ -259,7 +259,6 @@
 }
 
 /* Drop-downs: outlined tiles; nav rows fixed 30px, tile #EntryKindSwitch 26px. */
-.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
     min-width: 183px;
@@ -267,7 +266,6 @@
     padding-left: 12px;
     padding-right: 8px;
 }
-.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
     height: 28px;
@@ -323,6 +321,26 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
     background-color: var(--olr-action);
     border-color: var(--olr-accent);
+}
+
+/* L30 gear menu: tile fills its row (195px, -8px over the indicator margin), no lit ring; gaps = row borders */
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row {
+    height: 30px;
+    min-height: 30px;
+    max-height: 30px;
+    margin: 0 -8px 0 0;
+    padding-left: 14px;
+    padding-right: 10px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    align-items: center;
+}
+.fm-menu-dropdown #ShowDividerVisible {
+    margin-right: -8px;
+    padding: 2px 8px 6px 8px;
+    background-color: var(--olr-raised-2);
 }
 
 /* L25: menu separators: FM's 2px lilac-white line -> a slate hairline inset like the rows */
@@ -455,10 +473,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     display: none;
 }
 
-/* ---- Navigation tiles (Nathan 13 Dec 21:57: the top navigation in the style of the plugin's All tiles / Previous / Next
-   buttons, the more important items keeping their emphasis). Main sections: raised slate tiles with the strong outline,
-   the open section lit in Outlier's action blue. Sub-sections and their drop-downs: quieter tiles with the soft outline;
-   FM's underline still marks the open one. Tags from patch nav_tiles. */
+/* ---- Navigation tiles (Nathan 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
 .olr-nav-main.olr-nav-main {
     background-color: #25303E;        /* a step above the header bar (--olr-raised) */
     border-width: 1px;

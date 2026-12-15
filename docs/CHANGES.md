@@ -270,3 +270,6 @@ screens didn't.
 | Menu polish (Nathan 15 Dec 16:54): main menu tiles now show the accent outline on hover (lit from the tile button; the outline ignores the mouse), nav menu items hover in the same blue as every menu, gear/context menu separators are slate hairlines instead of 2px lilac bars | `styles/menus.uss`, `styles/chrome.uss` | A1215-L25 |
 | Bookmarks divider: equal gaps either side (Nathan 15 Dec "Equal separation": was 15 USS px left, 7 right; now 9 and 9) | `styles/chrome.uss` | A1215-L26 |
 | Player pop-up polish: block titles (Coach Report, Positional Ability, Happiness) at the tile titles' 14 px; trait icon beside "1 trait" on one line | `styles/cards.uss` | A1215-L27 |
+| Player pop-up: block headings in capitals (FM's TextCase, new patch `menus.hover_titles_upper`), boxes raised with a top sheen and lit edge, Form badges 6 px apart | `menus.py`, `styles/cards.uss`, `assets/olr-sheen.png` | A1215-L28 |
+| Club colour back on report and site headers (club page, player/staff/team reports, nation, news), muted by the hover banner's veil instead of slate (`report_headers_slate` -> `menus.report_headers_toned`) | `menus.py`, `patches.py` | A1215-L29 |
+| Gear menu: tiles fill their rows (no lit strip on hover), even 4 px gaps, dividers spaced 6 px both sides and inset | `styles/chrome.uss` | A1215-L30 |
