@@ -149,6 +149,9 @@ internal static class PlayerIcon
         }
     }
 
+    // 0.7.74: FM's card template for MatchCard (loaded once)
+    internal static VisualTreeAsset Template() => _vta != null || (!_failed && Load()) ? _vta : null;
+
     private static bool Load()
     {
         // By reflection: the extension class's other overloads name Addressables types, which this build
@@ -406,7 +409,7 @@ internal static class PlayerIcon
         return false;
     }
 
-    private static VisualElement Stash(IPanel panel)
+    internal static VisualElement Stash(IPanel panel)
     {
         var root = panel.visualTree;
         for (int i = 0; i < root.hierarchy.childCount; i++) if (root.hierarchy[i]?.name == "olr-icon-stash") return root.hierarchy[i];
@@ -443,7 +446,7 @@ internal static class PlayerIcon
         try { if (vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == ic.Tip.Pointer) vis.DelayedHide(); } catch { }
     }
 
-    private static Tooltip FindTip(VisualElement root)
+    internal static Tooltip FindTip(VisualElement root)
     {
         foreach (var e in Walk(root)) { var t = e.TryCast<Tooltip>(); if (t != null) return t; }
         return null;
@@ -520,7 +523,7 @@ internal static class PlayerIcon
         else foreach (var ic in Icons.Values) ic.Bound = true;
     }
 
-    private static IEnumerable<VisualElement> Walk(VisualElement e, int depth = 0)
+    internal static IEnumerable<VisualElement> Walk(VisualElement e, int depth = 0)
     {
         if (e == null || depth > 12) yield break;
         yield return e;

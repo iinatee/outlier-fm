@@ -56,6 +56,7 @@ internal static class Probe
         // the census (in a match: those tables only, 0.25 ms a frame), the match loading box, fades already running,
         // layout dumps on request, binding releases
         Run("hover", () => Hover.Tick(t));
+        Run("matchcard", () => MatchCard.Tick(t));
         Run("census", () => Census.Tick(t));
         Run("tableheads", () => TableHeads.Tick(t));
         Run("mload", () => MatchLoadFade.Tick(t));
