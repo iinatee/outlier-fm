@@ -246,6 +246,14 @@
   margin-bottom: 2px;
 }
 
+/* Nathan 15 Dec 20:08: when every caption is the same competition, plugin 0.7.68 hides them (olr-nocaption on the
+   column). The chart takes the freed ~22 (grow uses free space only: never overflows the tile); capped at FM's own 132 so
+   every chart in a row is the same height whether its sentence runs to one line or two */
+.olr-nocaption .olr-scatter-chart {
+  flex-grow: 1;
+  max-height: 132px;
+}
+
 .olr-scatter-axis {
   -unity-font-style: bold;
   color: var(--global-text-primary);
