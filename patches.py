@@ -145,6 +145,30 @@ def portal_fixture_time(ctx):
     o.save_typetree(tt); return 'Time 62px'
 
 
+PORTAL_LT = ['position', 'inf', 'team-short-name', 'games-played', 'games-won', 'games-drawn', 'games-won-on-pens',
+             'games-lost-on-pens', 'games-lost', 'goals-for', 'goals-against', 'goal-difference', 'points']
+
+
+@patch(TABLE_VIEWS, 'Portal overview: league table gains Form, figures spread over the row')
+def portal_league_view(ctx):
+    """Portal > Overview league table (Nathan 15 Dec 18:18, "This section ... does nothing"). The team column took all the
+    spare width, so about 230 px sat empty between the names and Pld. FM's Form column (last five results, as in the
+    competition's own table; same cell factory) now closes the row, and the figures are 40-44 px instead of 32-36, so the
+    row reads edge to edge with roughly 90 px left after the longest name. Works full or sparse: the table always has every
+    team, and Form is simply empty before a team's first match. Form is the first column FM drops if the table is ever too
+    narrow (priority 9, desktop breakpoints like W/D/L). Conditions, order and breakpoints are otherwise FM's."""
+    V = _Views(ctx); PV = 'PortalLeagueTableTableViewSettings'
+    if PV not in V.views: print('SKIP: no', PV); return None
+    have = [c['m_columnID'] for c in V.views[PV][1]['m_tableView']['m_tableConfig']]
+    if have != PORTAL_LT: print('SKIP: portal league table is not the layout this was written for:', have); return None
+    size = {'team-short-name': (150, 120), 'games-played': (40, 36), 'goal-difference': (44, 36), 'points': (44, 40)}
+    cols = [V.col(c, *size.get(c, (40, 28) if c.startswith(('games-', 'goals-')) else (None, None)), frm=PV) for c in have]
+    form = V.col('form', 68, 56, 4, frm='CompetitionLeagueTableViewSettings')
+    form['m_columnMetadata']['m_priority'] = 9
+    V.setview(PV, cols + [form])
+    return 'Form added, figures 40-44 px'
+
+
 BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
 
 
