@@ -1211,6 +1211,27 @@ def portal_league_and_stats(ctx):
     t.save(); return 'league table and player stats tagged'
 
 
+@patch(GAMEWORLD, 'Portal overview: league table boxed inside its tile, header on one line')
+def portal_league_table_box(ctx):
+    """Portal > Overview league table (Nathan 15 Dec 20:08, "the table just needs a little tidying/boxing"). The header and
+    rows sat loose in the tile's box between the competition drop-down and the legend, and the header was ragged: FM's
+    .table-header-height-20px leaves the figure header cells (Pld ... Form) 24 px tall, so their labels sat 2 px below Pos
+    and Team and their underline was clipped, leaving a line under Pos and Team only (dumps B23-s17-bn-table, p3-fx). The
+    league stage's table wrapper (its only child is the StreamedTable) gets olr-portal-table; screens.uss boxes it in the
+    place of FM's bottom padding (the section keeps its height) and gives its header cells the header's 20 px."""
+    t = ctx.tree('PortalAdaptiveContentBlock')
+    if t is None: print('SKIP: PortalAdaptiveContentBlock not found'); return None
+    def cls(r): return (t.refs[r].get('data') or {}).get('m_Classes') or []
+    def is_table(r): return (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('.StreamedTable')
+    lg = t.named('2_League')
+    wrap = [g for l in lg for c in t.children(l) for g in t.children(c)
+            if 'padding-bottom-global-padding-regular' in cls(g) and [k for k in t.children(g) if is_table(k)]]
+    if len(lg) != 1 or len(wrap) != 1 or len(t.children(wrap[0])) != 1:
+        print('SKIP: portal league table wrapper not found once', len(lg), len(wrap)); return None
+    t.add_class(wrap[0], 'olr-portal-table')
+    t.save(); return 'league table wrapper tagged'
+
+
 @patch(GAMEWORLD, 'Fixtures & Results: each fixture boxed')
 def fixtures_boxed(ctx):
     """Competition > Fixtures & Results: each day's fixtures were loose rows on one big panel with FM's alternate-row
