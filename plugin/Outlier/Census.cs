@@ -15,7 +15,8 @@ internal static class Census
 {
     private static readonly List<VisualElement> Roots = new();
     private static float _tipAt;
-    private static Stack<(VisualElement, int)> _walk;
+    private static Stack<(VisualElement, int, int)> _walk;   // element, depth, next child to push (-1: not checked yet)
+    private static int _wideNotes;
     private static readonly List<string> Found = new();
     private static string _last;
     private static float _next;
@@ -59,8 +60,8 @@ internal static class Census
                 uint hv = 0;
                 foreach (var r in Roots) hv = unchecked(hv * 31 + Ui.HierVer(r));
                 if (!Ui.Changed(hv, ref _hv, now, ref _hvAt, 8f)) return;
-                _walk = new Stack<(VisualElement, int)>();
-                foreach (var r in Roots) _walk.Push((r, 0));
+                _walk = new Stack<(VisualElement, int, int)>();
+                foreach (var r in Roots) _walk.Push((r, 0, -1));
                 Found.Clear();
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : 1250);   // 0.25 ms a frame in a match, else 0.8
@@ -73,8 +74,9 @@ internal static class Census
             for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
             {
                 if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
-                var (e, d) = _walk.Pop();
+                var (e, d, k) = _walk.Pop();
                 if (e == null || d > 60) continue;
+                if (k >= 0) { PushKids(e, d, k, t0, cap); continue; }   // a wide element's children, resumed
                 if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
                 if (e.name != null && e.name.StartsWith("olr-")) continue;
                 long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -82,7 +84,9 @@ internal static class Census
                 else Note(e);
                 double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 if (nms > worst) { worst = nms; worstE = e; }
-                for (int i = e.hierarchy.childCount - 1; i >= 0; i--) _walk.Push((e.hierarchy[i], d + 1));
+                int kids = e.hierarchy.childCount;
+                if (kids > 400 && _wideNotes++ < 2) Out.Line($"census: #{e.name} [{Fm.Cls(e)}] has {kids} children: pushed a few at a time");
+                PushKids(e, d, kids - 1, t0, cap);
             }
             if (worst > 2 && (match ? _matchSlow++ < 3 : _slowNotes++ < 6))
             {
@@ -100,6 +104,22 @@ internal static class Census
             Out.Line("census: " + (sig.Length > 360 ? sig.Substring(0, 360) + " …" : sig));
         }
         catch (Exception ex) { _walk = null; if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
+    }
+
+    // 0.7.75 (Nathan's B75 run: "Outlier's previous frame 115.0 ms (census 110.7)" in the game world, "census 19.3" in a
+    // match, with no element check over 2 ms): every child of an element was pushed at once, an interop call each
+    // (~4 us), outside the frame's time check, so an element with thousands of children cost a whole frame. Children are
+    // now pushed within the frame's time (checked every 32), the rest resumed on a later frame.
+    private static void PushKids(VisualElement e, int d, int k, long t0, long cap)
+    {
+        var h = e.hierarchy;
+        int n = 0, c = h.childCount;
+        if (k >= c) k = c - 1;   // FM took children away since the last frame
+        for (; k >= 0; k--)
+        {
+            if ((++n & 31) == 0 && System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) { _walk.Push((e, d, k)); return; }
+            _walk.Push((h[k], d + 1, -1));
+        }
     }
 
     // Skin thread 00:15: a one-shot dump of an open nav dropdown (Tactics menu, settings menu) so the
