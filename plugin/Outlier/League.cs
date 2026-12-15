@@ -180,7 +180,7 @@ internal static class League
     // What the read is doing (0.7.64, for "screenfill:" and "calm:").
     public static string State =>
         _stage == Stage.WaitCareer ? "idle" :
-        _stage == Stage.Teams ? "starting" :
+        _stage == Stage.Teams ? "waiting to start" :
         _cursor == -1 ? "asking for the teams" :
         _cursor >= 0 ? $"asking players {_cursor}/{Players.Count}" : $"waiting for answers {_answered}/{_issued}";
 
@@ -198,7 +198,8 @@ internal static class League
         _lastTick = t;
         // 0.7.64 (Nathan 23:58, the Competitions screen): nothing new is sent to FM while FM fills a screen; the read's
         // clock waits with it
-        if ((_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0) && !Calm.MayRead("the league"))
+        // 0.7.65: the first read after a load starts once no screen has opened for 6 s (FM is still filling the Portal)
+        if ((_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0) && !Calm.MayRead("the league", _readAt < 0 && _stage == Stage.Teams ? 6f : 0f))
         {
             _deadline += dt;
             return;

@@ -95,7 +95,9 @@ internal static class Picker
         public VisualElement Grid, Host, Btn, Page, Switch, BandHost, Holder, Stash, Content;
         public IBindingRoot Root;
         public string Tab = "";
-        public bool Bound, Failed, Retried, Diag, Cancelled, ScrollDone, Compact, Forced;
+        public bool Bound, Failed, Retried, Diag, Cancelled, ScrollDone, Compact, Forced, OutsidePages;
+        public int HideIndex = -1;
+        public float HideAt;
         public float FirstAt, BoundAt, Next, GoneAt, EmptyAt, ScrollAt, RowEndAt, BtnMissAt, BtnTryAt, CopyAt, ReadAt, ForcedUntil;
         public int Hides, FromShown, FromRaw, Unnamed;
         public List<Cat> Cats;
@@ -149,10 +151,29 @@ internal static class Picker
         float now = Time.realtimeSinceStartup;
         foreach (var p in ByGrid.Values)
         {
+            if (p.HideIndex >= 0 && now - p.HideAt > 0.5f) PageBound(p);
             if (!p.BandReady || p.Band == null) continue;
             bool want = !view && (now < p.ForcedUntil ? p.Forced : PageOn(p));
             if (want != p.BandShown) Show(p, want, true);
         }
+    }
+
+    // 0.7.65, to confirm the cause of B64's empty player copy: half a second after FM hides a tab page with a picker,
+    // whether FM's switch still binds that page (BindableSwitchElement.IsBound). Twice a session.
+    private static int _boundNotes;
+    private static void PageBound(P p)
+    {
+        int i = p.HideIndex;
+        p.HideIndex = -1;
+        if (_boundNotes >= 2) return;
+        try
+        {
+            var bs = p.Switch?.TryCast<BindableSwitchElement>();
+            if (bs == null) return;
+            _boundNotes++;
+            Note($"{p.Tab}: FM's tab switch {(bs.IsBound(i) ? "still binds" : "has unbound")} the {p.Tab} page 0.5 s after hiding it (page {i}); Outlier's copy is {(p.OutsidePages ? "outside the pages" : "inside it")}");
+        }
+        catch { }
     }
 
     // From FM's tab switch as it shows or hides a page (Fade's hook on BindableSwitchElement.ElementVisibilityChanged):
@@ -162,10 +183,12 @@ internal static class Picker
         if (ByGrid.Count == 0 || sw == null) return;
         foreach (var p in ByGrid.Values)
         {
-            if (!p.BandReady || p.Band == null || p.Switch == null || p.Page == null || p.Switch.Pointer != sw.Pointer) continue;
+            if (p.Switch == null || p.Page == null || p.Switch.Pointer != sw.Pointer) continue;
             int at;
             try { at = sw.hierarchy.IndexOf(p.Page); } catch { continue; }
             if (at != index) continue;
+            if (!visible && p.Bound && _boundNotes < 2) { p.HideIndex = index; p.HideAt = Time.realtimeSinceStartup; }
+            if (!p.BandReady || p.Band == null) continue;
             p.Forced = visible;
             p.ForcedUntil = Time.realtimeSinceStartup + 0.2f;   // until FM's own display change has been applied
             bool want = visible && !Expand.ViewUp;
@@ -233,9 +256,11 @@ internal static class Picker
         if (p.Stash == null || p.Stash.panel == null)
         {
             if (_vta == null && !Load()) return;
+            // 0.7.65: beside FM's tab switch, outside the tab pages (FM unbinds a page it hides; see Copy)
+            if (p.BandHost == null || p.BandHost.panel == null) FindPage(p);
             Copy(p);
             p.CopyAt = now;
-            Note($"{tab}: FM's picker copied into #{p.Host.name} (on screen, inside a clipped 0 x 0 holder)");
+            Note($"{tab}: FM's picker copied into #{p.Holder.hierarchy.parent?.name} ({(p.OutsidePages ? "beside FM's tab switch, outside the tab pages" : "in the block: FM's tab switch not found")}; inside a clipped 0 x 0 holder)");
             p.ScrollAt = now + 3f;
             p.ScrollDone = false;
             return;
@@ -266,7 +291,10 @@ internal static class Picker
     }
 
     // const.True / const.False as FM values, for IsTeamVisuals when the block doesn't pass it.
-    private static TypedValue _true, _false;
+    // 0.7.65: const.NullRef too. FM's team block hands its pop-up pinTargetHandlerPlayer = const.NullRef (through
+    // its BindingRemapper), and the pop-up's IsPlayerValid switch (Binding=player) shows the team list only once
+    // that null player is there: with no player value at all it shows neither list (B63: "no categories").
+    private static TypedValue _true, _false, _nullRef;
     private static bool _askedConsts;
     private static void Consts()
     {
@@ -274,6 +302,49 @@ internal static class Picker
         _askedConsts = true;
         Fm.Once("const.True", v => _true = v);
         Fm.Once("const.False", v => _false = v);
+        Fm.Once("const.NullRef", v => _nullRef = v);
+    }
+
+    // The player handler when none is found above FM's button: FM's own const.NullRef once it has answered (up to
+    // 1.5 s after the copy), else FM's NullReference object in a reference value. Null while still waiting for FM's.
+    private static TypedValue NullPlayer(P p, float now, out string from)
+    {
+        from = "const.NullRef";
+        if (_nullRef != null) return _nullRef;
+        if (now - p.CopyAt < 1.5f) { from = null; return null; }
+        from = "FM's NullReference";
+        try { return Fm.AsTyped(NullReference.GetInstance()); } catch { from = "none"; return null; }
+    }
+
+    // A boolean value as FM prints it (Describe's type prefix left out); "?" when it isn't readable.
+    private static string SafeBool(TypedValue v)
+    {
+        try { var s = v.AsString(); return string.IsNullOrEmpty(s) ? "?" : s; } catch { return "?"; }
+    }
+
+    private static string IsNullRef(TypedValue v)
+    {
+        if (v == null) return "unset";
+        try { return VisualBindings.IsNullReference(v) ? "FM reads it as a null reference" : "FM does NOT read it as a null reference"; }
+        catch (Exception e) { return "null check failed: " + e.GetType().Name; }
+    }
+
+    // Which list FM's pop-up copy shows: its IsPlayerValid switch holds the team list (0) and the player list (1).
+    private static string ListShown(P p)
+    {
+        try
+        {
+            foreach (var e in Walk(p.Content, 0, 8))
+            {
+                if (e.name != "BindableSwitchElement-IsPlayerValid") continue;
+                var sw = e.TryCast<BindableSwitchElement>();
+                if (sw == null) return "list switch is not FM's switch";
+                bool t = sw.IsVisible(0), pl = sw.IsVisible(1);
+                return "FM's list switch shows " + (t && pl ? "both lists" : t ? "the team list" : pl ? "the player list" : "neither list");
+            }
+            return "FM's list switch not found";
+        }
+        catch (Exception e) { return "list switch unreadable: " + e.GetType().Name; }
     }
 
     // ---- FM's button and FM's picker, copied out of sight ------------------------------------------------
@@ -312,10 +383,18 @@ internal static class Picker
         return true;
     }
 
-    // FM's picker content, alive and bound (so its switches are FM's own) but never seen: a 1200 x 2400 stash at the
-    // block's top left inside a 0 x 0 holder with overflow hidden. The holder clips it (nothing drawn, nothing
-    // picked) and, clipping, adds nothing to the bounding box FM's scroll views measure their range from.
+    // FM's picker content, alive and bound (so its switches are FM's own) but never seen: a 1200 x 2400 stash inside a
+    // 0 x 0 holder with overflow hidden. The holder clips it (nothing drawn, nothing picked) and, clipping, adds
+    // nothing to the bounding box FM's scroll views measure their range from.
     // (0.7.30: a 0-high stash gave FM's lists no room, so no switches; the stash keeps its own size.)
+    // 0.7.65: the holder sits beside FM's Data Hub tab switch (#DataHubTabsContent), not in the block inside a page.
+    // That switch is a BindableSwitchElement, which binds and unbinds its pages one by one (Bind/Unbind by index,
+    // m_boundMask), and the copy inside a page looks to have gone unbound with it: B64 18:48:19 the player copy was
+    // bound a second before Nathan switched to Team Analytics, and 4 s later its 31 names were empty with nothing ever
+    // handed to them ("0 styling requested, styling key none"), where B63's player copy, left on its page, read all 31.
+    // Outside the pages, with its key under the screen's scope (Bind), no page change can reach it. The "FM's tab
+    // switch ... page" line says whether FM really unbinds a hidden page. Falls back to the block when the switch
+    // isn't found.
     private static void Copy(P p)
     {
         try { p.Holder?.RemoveFromHierarchy(); } catch { }
@@ -325,7 +404,8 @@ internal static class Picker
         hs.left = 0; hs.top = 0; hs.width = 0; hs.height = 0;
         hs.overflow = Overflow.Hidden;
         holder.pickingMode = PickingMode.Ignore;
-        p.Host.hierarchy.Add(holder);
+        p.OutsidePages = p.BandHost != null && p.BandHost.panel != null;
+        (p.OutsidePages ? p.BandHost : p.Host).hierarchy.Add(holder);
         var stash = new VisualElement { name = "olr-visuals-fm" };
         var ss = stash.style;
         ss.position = Position.Absolute;
@@ -345,29 +425,44 @@ internal static class Picker
         p.GoneAt = p.EmptyAt = 0;
     }
 
+    // The values FM's own blocks hand their pop-up (gameworld: TeamAnalyticsBlock_20x8's BindingRemapper and
+    // PlayerAnalyticsBlock_20x8's ComponentElement map): pinTargetHandlerTeam = team, pinTargetHandlerPlayer =
+    // const.NullRef, IsTeamVisuals = const.True (team) or const.False (player).
+    // 0.7.65: the pop-up's rows (DataHubCheckBoxDropdownRow) and items (DataHubPlayerCheckBoxGroupItemTemplate) are
+    // BindingRoots that REQUIRE both handlers, and 0.7.64 gave the team copy no player handler, so FM made no rows
+    // ("no categories" in B63 and again in B64). All three are now set on the copy's own key: FM's own values as found
+    // above FM's button (remappers included), else FM's constants. The key hangs under the Data Hub screen's scope
+    // (the tab switch's parent), so FM unbinding a hidden tab page can't take it away.
     private static void Bind(P p, string tab, float now)
     {
         if (p.Content.panel == null) return;
-        // Team Analytics passes these through a BindingRemapper (pinTargetHandlerTeam -> "team",
-        // pinTargetHandlerPlayer -> const.NullRef), which holds no key of its own: read "team" there.
         bool teamTab = tab == "team";
-        var team = Fm.Context(p.Btn, "pinTargetHandlerTeam", out var wt);
-        if (team == null) { team = Fm.Context(p.Btn, "team", out wt); if (team != null) wt += " as 'team'"; }
-        var player = teamTab ? null : Fm.Context(p.Btn, "pinTargetHandlerPlayer", out _);
-        string wp = teamTab ? "" : "button";
-        if (!teamTab && player == null) player = Fm.Context(p.Btn, "player", out wp);
-        var isTeam = Fm.Context(p.Btn, "IsTeamVisuals", out _) ?? (teamTab ? _true : _false);
-        if (teamTab && team == null || !teamTab && player == null)
+        var team = Fm.Context(p.Btn, "pinTargetHandlerTeam", out var wt, true);
+        if (team == null) { team = Fm.Context(p.Btn, "team", out wt, true); if (team != null) wt += " as 'team'"; }
+        var player = Fm.Context(p.Btn, "pinTargetHandlerPlayer", out var wp, true);
+        if (player == null)
+        {
+            player = NullPlayer(p, now, out wp);
+            if (wp == null) return;   // FM's const.NullRef is on its way
+        }
+        var isTeam = Fm.Context(p.Btn, "IsTeamVisuals", out _, true) ?? (teamTab ? _true : _false);
+        if (isTeam == null && now - p.CopyAt < 1.5f) return;   // FM's const.True / const.False are on their way
+        if (team == null || player == null)
         {
             // FM binds the block a frame or two later
-            if (now - p.CopyAt > 8f) Fail(p, $"{tab}: no {(teamTab ? "team" : "player")} handler near FM's button in 8 s; FM's button kept");
+            if (now - p.CopyAt > 8f) Fail(p, $"{tab}: no {(team == null ? "team" : "player")} handler near FM's button in 8 s; FM's button kept");
             return;
         }
-        // The view the copy's key hangs under: the block's (as 0.7.30-0.7.63 did), else the button's or the grid's.
+        // The view the copy's key hangs under: the Data Hub screen's (outside the tab pages, with the copy), else the
+        // block's (0.7.64), the button's or the grid's.
         Bindings.Key view = default;
         string vfrom = null;
-        foreach (var (el, nm) in new[] { (p.Host, "block"), (p.Btn, "button"), (p.Grid, "grid") })
+        var views = p.OutsidePages
+            ? new[] { (p.BandHost, "Data Hub screen, outside the tab pages"), (p.Host, "block"), (p.Btn, "button"), (p.Grid, "grid") }
+            : new[] { (p.Host, "block"), (p.Btn, "button"), (p.Grid, "grid") };
+        foreach (var (el, nm) in views)
         {
+            if (el == null) continue;
             try { var v = BindingUtils.GetViewKey(el); if (v.IsValid()) { view = v; vfrom = nm; break; } } catch { }
         }
         Bindings.Key key;
@@ -380,15 +475,17 @@ internal static class Picker
         p.Root?.Bind(ref key);
         p.Bound = true;
         p.BoundAt = now;
-        Note($"{tab}: bound FM's picker (view of the {vfrom ?? "none: own key"}; team handler {(team != null ? "from " + wt : "none")}, player handler {(player != null ? "from " + wp : "none")})");
+        Note($"{tab}: bound FM's picker (view of the {vfrom ?? "none: own key"}; team handler from {wt}, " +
+             $"player handler from {wp} ({IsNullRef(player)}), IsTeamVisuals {(isTeam == null ? "unset" : SafeBool(isTeam))})");
     }
 
     // FM rebuilt or lost its list: copy FM's picker once more, then give up.
     private static void Retry(P p, string tab, float now, string why)
     {
-        if (p.Retried) { Fail(p, $"{tab}: {why} again after a second copy; FM's button kept"); return; }
+        string shows = p.Content != null ? ListShown(p) : "no copy";   // 0.7.65: which of FM's two lists the copy shows
+        if (p.Retried) { Fail(p, $"{tab}: {why} again after a second copy ({shows}); FM's button kept"); return; }
         p.Retried = true;
-        Note($"{tab}: {why} for 8 s; copying FM's picker again");
+        Note($"{tab}: {why} ({shows}); copying FM's picker again");
         try { p.Holder?.RemoveFromHierarchy(); } catch { }
         p.Holder = p.Stash = p.Content = null;
         p.Root = null;
@@ -424,7 +521,7 @@ internal static class Picker
         if (groups.Count == 0)
         {
             if (p.GoneAt <= 0) p.GoneAt = now;
-            if (now - Mathf.Max(p.GoneAt, p.BoundAt) > 8f) Retry(p, tab, now, "FM's list has no categories");
+            if (now - Mathf.Max(p.GoneAt, p.BoundAt) > 8f) Retry(p, tab, now, "FM's list has no categories for 8 s");
             return null;
         }
         p.GoneAt = 0;
@@ -450,13 +547,19 @@ internal static class Picker
         {
             // FM builds the switches a moment after the categories
             if (p.EmptyAt <= 0) p.EmptyAt = now;
-            if (now - Mathf.Max(p.EmptyAt, p.BoundAt) > 8f) Retry(p, tab, now, "FM's categories have no switches");
+            if (now - Mathf.Max(p.EmptyAt, p.BoundAt) > 8f) Retry(p, tab, now, "FM's categories have no switches for 8 s");
             return null;
         }
         p.EmptyAt = 0;
         if (unnamed > 0)
         {
-            if (!p.Diag && now - p.BoundAt > 4f) { p.Diag = true; Diagnose(p, tab, unnamed, total + groups.Count); }
+            if (!p.Diag && now - p.BoundAt > 4f)
+            {
+                p.Diag = true;
+                // 0.7.65: texts FM never bound (nothing handed to them, no styling key) won't fill by waiting (B64
+                // waited 30 s for nothing): copy FM's picker again now
+                if (Diagnose(p, tab, unnamed, total + groups.Count)) { Retry(p, tab, now, "FM never bound the copy's names"); return null; }
+            }
             // Wait for FM's names; after 12 s show what has a name (never a made-up name), after 30 s with none give up.
             if (now - p.BoundAt < 12f) return null;
             if (cats.All(c => c.Name == null || c.Items.Count == 0))
@@ -573,7 +676,9 @@ internal static class Picker
         return s;
     }
 
-    private static void Diagnose(P p, string tab, int unnamed, int all)
+    // true: the copy's texts were never bound by FM (none shown, none handed text, none asked for styling, no
+    // styling key), as when FM unbinds the copy with a hidden tab page
+    private static bool Diagnose(P p, string tab, int unnamed, int all)
     {
         int n = 0, shown = 0, raw = 0, req = 0, fin = 0;
         string sample = null;
@@ -590,6 +695,7 @@ internal static class Picker
             try { if (st.StylingKey.IsValid()) keyOk = true; } catch { }
         }
         Note($"{tab}: {unnamed} of {all} names empty 4 s after binding: {n} texts in the copy, {shown} shown, {raw} with FM's unstyled text{(sample != null ? $" (e.g. '{Clip(sample, 40)}')" : "")}, {req} styling requested, {fin} styled, styling key {(keyOk ? "valid" : "none")}");
+        return n > 0 && shown == 0 && raw == 0 && req == 0 && fin == 0 && !keyOk;
     }
 
     // Styling requests the copy still has open with FM (the copy is never shown): handed back, and counted, once.

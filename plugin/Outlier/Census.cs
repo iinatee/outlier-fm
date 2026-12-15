@@ -23,7 +23,8 @@ internal static class Census
     private const int PerFrame = 60, MaxLines = 5;   // 0.7.64: 5 screen lines (was 8; log budget)
     private static uint _hv;
     private static float _hvAt;
-    private static int _slowNotes;
+    private static int _slowNotes, _matchSlow;
+    private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
 
     public static void Seen(VisualElement e)
     {
@@ -63,6 +64,12 @@ internal static class Census
                 Found.Clear();
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : 1250);   // 0.25 ms a frame in a match, else 0.8
+            // 0.7.65 (B63 match minute 3: "worst 14.37 ms (census 14.4)"; slow checks of 3 to 28 ms on elements of every
+            // kind): in a match the census only hands tables to TableHeads, which looks at one a frame; the slowest check
+            // of a frame is logged with the garbage collections that ran meanwhile (3 lines kept for matches).
+            int gc0 = GC.CollectionCount(0), ig0 = GameGc();
+            double worst = 0;
+            VisualElement worstE = null;
             for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
             {
                 if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
@@ -71,11 +78,16 @@ internal static class Census
                 if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
                 if (e.name != null && e.name.StartsWith("olr-")) continue;
                 long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                if (match) { if (e.TryCast<StreamedTable>() != null) TableHeads.Notice(e); }
+                if (match) { if (e.TryCast<StreamedTable>() != null) TableHeads.Hand(e); }
                 else Note(e);
                 double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                if (nms > 2 && _slowNotes++ < 6) Out.Line($"census: {(match ? "match " : "")}slow check {nms:0.0} ms on #{e.name} [{Fm.Cls(e)}]");
+                if (nms > worst) { worst = nms; worstE = e; }
                 for (int i = e.hierarchy.childCount - 1; i >= 0; i--) _walk.Push((e.hierarchy[i], d + 1));
+            }
+            if (worst > 2 && (match ? _matchSlow++ < 3 : _slowNotes++ < 6))
+            {
+                int ig = GameGc();
+                Out.Line($"census: {(match ? "match " : "")}slow check {worst:0.0} ms on #{worstE?.name} [{Fm.Cls(worstE)}]; .NET GC +{GC.CollectionCount(0) - gc0}, game GC {(ig >= 0 && ig0 >= 0 ? "+" + (ig - ig0) : "?")}");
             }
             if (_walk.Count > 0) return;
             _walk = null;

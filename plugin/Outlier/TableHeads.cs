@@ -134,8 +134,24 @@ internal static class TableHeads
         return hits >= 3;
     }
 
+    // 0.7.65 (B63 match: the census frame that met a Key Statistics table took 14.4 ms): in a match the census hands
+    // tables over and they are looked at here, one a frame.
+    private static readonly Queue<VisualElement> Handed = new();
+    private static readonly HashSet<IntPtr> HandedSet = new();
+    public static void Hand(VisualElement e)
+    {
+        if (e == null || Tables.ContainsKey(e.Pointer) || Handed.Count > 32 || !HandedSet.Add(e.Pointer)) return;
+        Handed.Enqueue(e);
+    }
+
     public static void Tick(float now)
     {
+        if (Handed.Count > 0)
+        {
+            var e = Handed.Dequeue();
+            HandedSet.Remove(e.Pointer);
+            try { if (e.panel != null) Notice(e); } catch { }
+        }
         if (Tables.Count == 0) return;
         bool working = false;
         foreach (var kv in Tables) if (!kv.Value.Done) { working = true; break; }

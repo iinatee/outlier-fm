@@ -23,7 +23,8 @@ namespace Outlier;
 internal static class Calm
 {
     private const float HoldFor = 2.5f, Cap = 8f;
-    private static float _until = -1f, _since = -1f;
+    private static float _until = -1f, _since = -1f, _lastOpen = -1f, _quietFrom = -1f;
+    private static bool _quietTold;
     private static string _why = "";
     private static int _notes;
 
@@ -31,6 +32,7 @@ internal static class Calm
     public static void Screen(string why, bool fresh = false)
     {
         float now = Time.realtimeSinceStartup;
+        _lastOpen = now;
         if (fresh || now >= _until) { _since = now; _why = why; }
         _until = Math.Min(Math.Max(_until, now + HoldFor), _since + Cap);
     }
@@ -47,6 +49,26 @@ internal static class Calm
 
     public static bool Busy => Time.realtimeSinceStartup < _until;
     public static string Why => _why;
+
+    // 0.7.65 (Gate on B63 and B64: the first league read after a load began 2.5 s after the Portal opened, which FM was
+    // still filling): a read may ask for a longer quiet, in seconds since the last screen opened. It is kept for at most
+    // 20 s from the read's first wait, so a player who keeps opening screens still gets the read.
+    public static bool MayRead(string who, float quiet)
+    {
+        if (!MayRead(who)) return false;
+        if (quiet <= 0f || _lastOpen < 0f) return true;
+        float now = Time.realtimeSinceStartup;
+        if (now >= _lastOpen + quiet) { _quietFrom = -1f; return true; }
+        if (_quietFrom < 0f) _quietFrom = now;
+        if (now - _quietFrom > 20f) return true;
+        if (!_quietTold && _notes < 4)
+        {
+            _quietTold = true;
+            _notes++;
+            Out.Line($"calm: {who} read waits until no screen has opened for {quiet:0} s (first read after the save loads; last: {_why})");
+        }
+        return false;
+    }
 
     // A background read about to send FM more: false while FM fills a screen (said once per run in the log, 4 times).
     private static float _toldAt = -1f;

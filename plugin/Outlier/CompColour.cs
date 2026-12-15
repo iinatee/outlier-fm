@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using SI.Bindable;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -14,16 +15,32 @@ namespace Outlier;
 // recycled rows follow scrolling. Logged as "compcolour:".
 internal static class CompColour
 {
-    private sealed class T { public StreamedTable Table; public IntPtr Src; public int Count; public uint Ver, HierVer; public float CollectAt; public bool Stale; public List<(VisualElement Text, VisualElement Host)> Cells; }
-    private static bool _force;
+    private sealed class T
+    {
+        public StreamedTable Table; public IntPtr Src; public int Count; public uint Ver, HierVer; public float CollectAt; public bool Stale;
+        public List<(VisualElement Text, VisualElement Host)> Cells;
+        // 0.7.65 (B63 compcolour 21.5 ms and B64 26.2 ms in one frame on the Portal: every row's six asks went out
+        // at once): the rows are asked a few a frame, within ReadMs. Next = the next row to ask (-1: all asked).
+        public int Next = -1, Rows, StageVer = -1;
+        public readonly Dictionary<string, int> First = new();                  // competition name -> first row showing it
+        public readonly HashSet<string> ColourAsked = new();                    // names whose colour this table asked
+        public readonly HashSet<(string Name, string Stage)> StageSeen = new(); // stage names seen with their competition
+        public bool Work;                                                       // an answer came in: look again next frame
+    }
+    private static bool _force, _reading;
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<string, Color> Colours = new();
+    private static readonly Dictionary<string, Color> RowColour = new();   // competition name -> colour of a row's own competition
+    private static int _rowVer, _asks, _asksSeen;
+    private static float _lastAsk;
+    private const double ReadMs = 0.4;
     private static readonly HashSet<string> Asked = new();
     private static readonly Dictionary<IntPtr, VisualElement> Barred = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     private static float _next;
     private static int _notes;
     private static void Note(string s) { if (_notes++ < 6) Out.Line("compcolour: " + s); }   // 0.7.64: 6 (was 12; log budget)
+    private static void Keep((Bindings.Key, Bindings.ValueChangedCallback) h) { Handles.Add(h); _asks++; }
 
     // 0.7.55 (Nathan 19:31 "Competition colours here": UCL and ED bars white). FM's PrimaryColor is near-white
     // (#F8F8F8) for the Eredivisie, UCL and Super Cup (their brand mark is white); KNVB Beker's is red. So the
@@ -68,8 +85,13 @@ internal static class CompColour
 
     public static void Tick(float now)
     {
-        if (Tables.Count == 0 || now < _next) return;
-        _next = now + 0.4f;
+        if (Tables.Count == 0) return;
+        bool timed = now >= _next;
+        if (!timed && !_reading) return;
+        bool force = false;
+        if (timed) { _next = now + 0.4f; force = _force; _force = false; }
+        _reading = false;
+        long until = TableFill.Budget(ReadMs);
         List<IntPtr> dead = null;
         foreach (var kv in Tables)
         {
@@ -78,67 +100,120 @@ internal static class CompColour
             {
                 if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
                 if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
-                Read(t);
+                Read(t, until);
+                if (t.Next >= 0 || t.Work) _reading = true;
+                if (!timed) continue;
                 // 0.7.59 (B54 compcolour 8.9 ms): repaint only when something on the panel changed (scroll, rows, text)
                 uint v = Ui.Ver(t.Table);
-                if (_force || v == 0 || v != t.Ver || t.Stale) { Paint(t, now); t.Ver = Ui.Ver(t.Table); }
+                if (force || _force || v == 0 || v != t.Ver || t.Stale) { Paint(t, now); t.Ver = Ui.Ver(t.Table); }
             }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Note("dropped a table: " + e.Message); }
         }
-        _force = false;
         if (dead != null) foreach (var d in dead) Tables.Remove(d);
+        if (_asks != _asksSeen) { _asksSeen = _asks; _lastAsk = now; }
+        // 0.7.65: let FM's bindings go once nothing was asked for 5 s (before, they went the moment the count passed
+        // 400, which could drop answers FM had not sent yet)
+        if (Handles.Count > 400 && now - _lastAsk > 5f) Fm.Release(Handles);
     }
 
     private static string Hx(Color? c) => c == null ? "-" : "#" + ColorUtility.ToHtmlStringRGB(c.Value);
 
-    // Each competition's colour, asked once per name, from the table's rows.
-    private static void Read(T t)
+    private static string Str(SI.Core.TypedValue v)
+    {
+        string x = null;
+        try { x = v?.Get()?.ToString(); } catch { }
+        if (string.IsNullOrEmpty(x)) x = Fm.Describe(v);
+        x = Dump.Plain(x ?? "");
+        return x == "null" ? "" : x;
+    }
+
+    // Each competition's colour, from the table's rows.
+    // 0.7.50 (B3x: only 'Eredivisie' and 'KNVB Beker' resolved; UCL cells read "UEFA Champions League League Phase"
+    // and the Portal tile shows short names "ED"/"UCL"): a competition's Name, ShortName and each fixture's StageName
+    // (and "Name StageName") are registered against the competition colour; cells also match by prefix on a known name.
+    // 0.7.65: each row is asked only its competition's Name and its StageName (two asks, a few rows a frame within
+    // until); the colour and ShortName are asked once per competition, from the first row that shows it, and not
+    // again once a row has given that competition's colour. Answers only note what came in; the asks that follow
+    // go out from here on a later frame, never from inside FM's answer.
+    private static void Read(T t, long until)
     {
         Il2CppSystem.Collections.IList src = null;
         try { src = t.Table.TryCast<StreamedListView>()?.SourceData; } catch { }
         int n = Fm.N(src);
-        if (src == null || n == 0 || (src.Pointer == t.Src && n == t.Count)) return;
-        t.Src = src.Pointer; t.Count = n;
-        // 0.7.50 (B3x: only 'Eredivisie' and 'KNVB Beker' resolved; UCL cells read "UEFA Champions League League
-        // Phase" and the Portal tile shows short names "ED"/"UCL"): every row registers its competition's Name,
-        // ShortName and the fixture's StageName (and "Name StageName") against the competition colour; cells
-        // also match by prefix on a known name.
-        for (int i = 0; i < Math.Min(n, 150); i++)
+        if (src == null || n == 0) return;
+        if (src.Pointer != t.Src || n != t.Count)
         {
-            var row = Fm.AsTyped(src[i]);
-            if (row == null) continue;
-            var names = new List<string>();
-            Color? col = null;
-            var got = new Color?[3];
-            bool logged = false;
-            string nameS = null, stageS = null;
-            // Called on every answer: whatever has arrived is registered once the colour is known (a path FM
-            // doesn't have never answers, so nothing waits for all four).
-            void Finish()
+            t.Src = src.Pointer; t.Count = n; t.Next = 0; t.Rows = Math.Min(n, 150);
+            t.First.Clear(); t.ColourAsked.Clear(); t.StageSeen.Clear(); t.StageVer = -1;
+        }
+        t.Work = false;
+        // stage names, once their competition's colour is known (again whenever a colour changes)
+        if (t.StageVer != _rowVer && t.StageSeen.Count > 0)
+        {
+            t.StageVer = _rowVer;
+            foreach (var (name, stage) in new List<(string, string)>(t.StageSeen))
             {
-                if (col == null || names.Count == 0) return;
-                foreach (var nm in names) SetColour(nm, col.Value);
-                if (nameS != null && stageS != null && stageS != nameS) SetColour(nameS + " " + stageS, col.Value);
-                if (!logged && Asked.Add(names[0])) { logged = true; Note($"{names[0]} -> #{ColorUtility.ToHtmlStringRGB(col.Value)}"); }
-            }
-            string Str(SI.Core.TypedValue v)
-            {
-                string x = null;
-                try { x = v?.Get()?.ToString(); } catch { }
-                if (string.IsNullOrEmpty(x)) x = Fm.Describe(v);
-                x = Dump.Plain(x ?? "");
-                return x == "null" ? "" : x;
-            }
-            Handles.Add(Fm.Request(row, "Competition.Name", v => { var x = Str(v); if (x.Length > 0) { names.Insert(0, x); nameS = x; } Finish(); }));
-            Handles.Add(Fm.Request(row, "Competition.ShortName", v => { var x = Str(v); if (x.Length > 0) names.Add(x); Finish(); }));
-            Handles.Add(Fm.Request(row, "StageName", v => { var x = Str(v); if (x.Length > 0) { names.Add(x); stageS = x; } Finish(); }));
-            for (int k = 0; k < Slots.Length; k++)
-            {
-                int kk = k;
-                Handles.Add(Fm.Request(row, "Competition." + Slots[k], v => { var c = Kits.Parse(v, out _); if (c != null) { got[kk] = c; var ch = Choose(got); if (ch != null) col = ch; } Finish(); }));
+                if (!RowColour.TryGetValue(name, out var c)) { t.StageVer = -1; continue; }
+                SetColour(stage, c);
+                SetColour(name + " " + stage, c);
             }
         }
-        if (Handles.Count > 400) Fm.Release(Handles);
+        // each competition's colour, asked once, from the first row that shows it
+        List<(string Name, int Row)> ask = null;
+        foreach (var kv in t.First)
+            if (!RowColour.ContainsKey(kv.Key) && !t.ColourAsked.Contains(kv.Key)) (ask ??= new()).Add((kv.Key, kv.Value));
+        if (ask != null)
+            foreach (var (name, row) in ask)
+            {
+                if (Stopwatch.GetTimestamp() > until) { t.Work = true; return; }
+                t.ColourAsked.Add(name);
+                if (row < n) AskColour(Fm.AsTyped(src[row]), name);
+            }
+        while (t.Next >= 0 && t.Next < t.Rows)
+        {
+            if (Stopwatch.GetTimestamp() > until) return;   // the rest next frame
+            int i = t.Next++;
+            AskRow(t, Fm.AsTyped(src[i]), i);
+        }
+        t.Next = -1;
+    }
+
+    // A row's competition name and stage name: noted for Read.
+    private static void AskRow(T t, SI.Core.TypedValue row, int i)
+    {
+        if (row == null) return;
+        string name = null, stage = null;
+        void Got()
+        {
+            if (name == null) return;
+            if (!t.First.ContainsKey(name)) { t.First[name] = i; t.Work = true; _reading = true; }
+            if (stage != null && stage != name && t.StageSeen.Add((name, stage))) { t.StageVer = -1; t.Work = true; _reading = true; }
+        }
+        Keep(Fm.Request(row, "Competition.Name", v => { var x = Str(v); if (x.Length > 0) { name = x; Got(); } }));
+        Keep(Fm.Request(row, "StageName", v => { var x = Str(v); if (x.Length > 0) { stage = x; Got(); } }));
+    }
+
+    // A competition's colour (the first of Primary, Secondary, Tertiary that shows on Outlier's rows) and short name.
+    private static void AskColour(SI.Core.TypedValue row, string name)
+    {
+        if (row == null) return;
+        var got = new Color?[3];
+        Color? col = null;
+        string shortS = null;
+        void Finish()
+        {
+            if (col == null) return;
+            if (!RowColour.TryGetValue(name, out var was) || was != col.Value) { RowColour[name] = col.Value; _rowVer++; _reading = true; }
+            SetColour(name, col.Value);
+            if (shortS != null) SetColour(shortS, col.Value);
+            if (Asked.Add(name)) Note($"{name} -> #{ColorUtility.ToHtmlStringRGB(col.Value)}{(shortS != null ? $" ({shortS})" : "")}");
+        }
+        Keep(Fm.Request(row, "Competition.ShortName", v => { var x = Str(v); if (x.Length > 0) shortS = x; Finish(); }));
+        for (int k = 0; k < Slots.Length; k++)
+        {
+            int kk = k;
+            Keep(Fm.Request(row, "Competition." + Slots[k], v => { var c = Kits.Parse(v, out _); if (c != null) { got[kk] = c; var ch = Choose(got); if (ch != null) col = ch; } Finish(); }));
+        }
     }
 
     private static bool Prefix(string txt, out Color col)
@@ -254,8 +329,8 @@ internal static class CompColour
             for (int k = 0; k < Slots.Length; k++)
             {
                 int kk = k;
-                Handles.Add(Fm.Request(v, Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(got, ""); }));
-                Handles.Add(Fm.Request(v, "Competition." + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; viaComp[kk] = c; Took(viaComp, ".Competition"); }));
+                Keep(Fm.Request(v, Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(got, ""); }));
+                Keep(Fm.Request(v, "Competition." + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; viaComp[kk] = c; Took(viaComp, ".Competition"); }));
             }
             return;
         }
