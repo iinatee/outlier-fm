@@ -197,6 +197,10 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
+/* Team News sheet (Nathan 23:56 "larger to fit the tile"): starters' names and numbers 20 px (rows 38, matchday.py) */
+.olr-tn-xi.olr-tn-xi {
+  font-size: 20px;
+}
 /* Nathan 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
 .olr-lt-list .cell-medium.cell-medium {
   min-height: 22px;

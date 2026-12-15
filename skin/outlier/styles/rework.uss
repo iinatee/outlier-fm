@@ -639,7 +639,6 @@
 }
 
 /* Fixture Schedule match report: stats only, full width */
-.olr-mr-hide.olr-mr-hide.olr-mr-hide { display: none; }
 .olr-mr-stats.olr-mr-stats.olr-mr-stats { flex-grow: 1; padding: 4px 16px 8px 16px; }
 .olr-mr-row.olr-mr-row.olr-mr-row { width: 100%; align-items: stretch; }
 .olr-mr-row > .body-sm.body-sm.body-sm { -unity-text-align: middle-center; }

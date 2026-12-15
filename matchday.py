@@ -158,6 +158,83 @@ def team_news_stretch(ctx):
     return '#Content stretched instead of centred'
 
 
+# Nathan 23:56 "Make the squad lists on this larger to fit the tile" (Team News team sheet, TeamNewsPanel_DisplayingMatchSquad).
+# Measured in his shot (screens/nathan/2356-3-teamnews.png, 1.063 screen px per px): the sheet's body is 1,046 px tall,
+# its header, gaps, "Substitutes" and referee lines take ~208, and the lists (11 rows of 22, 12 of 20) took 482, so ~355
+# stayed empty below. Rows become 38 (starters) and 32 (substitutes): 418 + 384 leaves ~37 px with 12 substitutes a side
+# (13 still fit). Names and numbers go from 16 to 20 px (starters, .olr-tn-xi in matchday.uss) and from 14 to 16 px
+# (substitutes: FM's own 16 px classes), their number boxes grow to match, and each list is 340 wide (was 300) so a
+# 25-letter name at 20 px still fits; both lists with the colour bars take ~720 of the ~800 a 10-column sheet has at 16:9.
+TN_ROWS = {'HomeStarters': (22.0, 38.0), 'AwayStarters': (22.0, 38.0), 'HomeSubs': (20.0, 32.0), 'AwaySubs': (20.0, 32.0)}
+TN_LIST_WIDTH = (300.0, 340.0)
+TN_HEIGHT_ID = 131087        # inline property id of height (fmui.PROPERTY_NAMES)
+# row template -> [(element, {property id: (FM's value, new value)})]; element '#person_number' is the number's box
+TN_ROW_BOXES = {
+    'HomePlayersListRow': [('#person_number', {131105: (20.0, 30.0), TN_HEIGHT_ID: (24.0, 32.0)})],
+    'AwayPlayersListRow': [('#person_number', {131105: (24.0, 30.0), TN_HEIGHT_ID: (24.0, 32.0)})],
+    'HomeSubPlayersListRow': [('#person_number', {131105: (20.0, 26.0), TN_HEIGHT_ID: (24.0, 26.0)})],
+    'AwaySubPlayersListRow': [('#person_number', {131105: (24.0, 26.0), TN_HEIGHT_ID: (18.0, 26.0)}),
+                              ('root', {TN_HEIGHT_ID: (18.0, 26.0)})],
+}
+TN_SUB_CLASSES = {'body-md': 'body-large-16px-regular', 'body-md-strong': 'body-large-16px-bold'}
+
+
+def _inline_dims(ctx, t, edits):
+    """Set inline px values on a template's elements. edits = [(rid, {property id: (expected, new)})]. Every value is
+    checked first (one dimension, px, as expected) and nothing changes unless all are; each new value gets a dimension of
+    its own (FM shares one dimension between properties of the same value). Returns the number of values set."""
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    if sh is None: return 0
+    st = sh.read_typetree(); plan = []
+    for rid, props in edits:
+        ri = t.refs[rid]['data'].get('m_RuleIndex', -1)
+        if ri < 0: return 0
+        for prop_id, (was, new) in props.items():
+            hit = [p for p in st['m_Rules'][ri]['m_Properties'] if p.get('m_Id') == prop_id]
+            if len(hit) != 1 or len(hit[0]['m_Values']) != 1 or hit[0]['m_Values'][0]['m_ValueType'] != 3: return 0
+            if st['dimensions'][hit[0]['m_Values'][0]['valueIndex']] != {'unit': 1, 'value': was}: return 0
+            plan.append((hit[0]['m_Values'][0], new))
+    for val, new in plan:
+        st['dimensions'].append({'unit': 1, 'value': new}); val['valueIndex'] = len(st['dimensions']) - 1
+    sh.save_typetree(st)
+    return len(plan)
+
+
+@patch(MATCH, 'Match day > Team News: line-ups and substitutes sized to fill the team sheet')
+def team_news_squad_size(ctx):
+    t = ctx.tree('TeamNewsPanel_DisplayingMatchSquad')
+    if not t: print('SKIP: TeamNewsPanel_DisplayingMatchSquad not found'); return None
+    lists = {n: t.named(n) for n in TN_ROWS}
+    if any(len(r) != 1 for r in lists.values()): print('SKIP: Team News squad lists not found once'); return None
+    for n, (was, new) in TN_ROWS.items():
+        d = t.sd(t.refs[lists[n][0]])['data']
+        if d.get('FixedElementSize') != was or d.get('FixedElementSize_UxmlAttributeFlags') != 1 or d.get('DynamicElements'):
+            print(f'SKIP: Team News {n} rows are not fixed at {was:g}'); return None
+    if _inline_dims(ctx, t, [(r[0], {131105: TN_LIST_WIDTH}) for r in lists.values()]) != 4:
+        print('SKIP: Team News list widths are not 300'); return None
+    for n, (was, new) in TN_ROWS.items(): t.sd(t.refs[lists[n][0]])['data']['FixedElementSize'] = new
+    t.save()
+    done = ['lists 340 wide, rows 38/32']
+    for name, boxes in TN_ROW_BOXES.items():
+        r = ctx.tree(name)
+        if not r: print(f'SKIP: {name} not found'); continue
+        num, txt = r.named('person_number'), r.named('person_name')
+        root = [k for k, v in r.refs.items() if (v.get('data') or {}).get('m_FullTypeName', '').endswith('BindingExpect')]
+        if len(num) != 1 or len(txt) != 1 or len(root) != 1: print(f'SKIP: {name}: number, name or row not found'); continue
+        box = r.refs[num[0]]['data']['m_Parent']['rid']
+        edits = [(box if el == '#person_number' else root[0], props) for el, props in boxes]
+        if _inline_dims(ctx, r, edits) != sum(len(p) for _, p in boxes):
+            print(f'SKIP: {name}: number box sizes not as expected'); continue
+        if 'Sub' in name:
+            for rid in (num[0], txt[0]):
+                cl = r.refs[rid]['data']['m_Classes']; cl[:] = [TN_SUB_CLASSES.get(c, c) for c in cl]
+        else:
+            r.add_class(num[0], 'olr-tn-xi'); r.add_class(txt[0], 'olr-tn-xi')
+        r.save(); done.append(name)
+    return ', '.join(done)
+
+
 # ---------------------------------------------------------------- pre-match: Team Talk
 
 @patch(TILE_LAYOUTS, 'Match day > Team Talk: the player table across the screen')
