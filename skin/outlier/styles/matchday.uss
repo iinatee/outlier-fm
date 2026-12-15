@@ -152,7 +152,7 @@
 
 /* Live league tables: the added played / won / drawn / lost / goal difference c... */
 .olr-lt-num.olr-lt-num {
-  width: 34px;
+  width: 30px;
   padding-left: 2px;
   padding-right: 2px;
   justify-content: flex-end;
@@ -197,6 +197,10 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
+/* Nathan 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
+.olr-lt-list .cell-medium.cell-medium {
+  min-height: 22px;
+}
 
 /* Match stats (in-match tile, half/full-time team stats, the stats drop-down):... */
 #MatchExperienceGridHuman .tile-states-stats_row,
@@ -212,16 +216,13 @@
 }
 
 /* Match stats figures: FM fixes each side's figure box at 44px (inline) and cen... */
-.tile-states-stats_row > #bar > #Left-frame,
-.tile-states-stats_row > #bar > #Right-frame {
-  min-width: 52px;
-}
-
 .tile-states-stats_row > #bar > #Left-frame {
+  min-width: 52px;
   margin-right: 4px;
 }
 
 .tile-states-stats_row > #bar > #Right-frame {
+  min-width: 52px;
   margin-left: 4px;
 }
 
@@ -241,3 +242,6 @@
 #text_summaryextended.sitext.sitext { font-size: 12px; }
 /* A5 F6: prediction bars give 40 px to the club names (one line) */
 .olr-mp-left .progress-bar-track.progress-bar-track { max-width: 60px; }
+/* B59 Nathan 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
+#AwayTeamFormationAdaptive .olr-fa-row.olr-fa-row { flex-direction: row-reverse; }
+#AwayTeamFormationAdaptive #PlayerTableAdaptive.margin-left-global-gap-huge { margin-left: 0; margin-right: 32px; }
