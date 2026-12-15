@@ -24,6 +24,9 @@ namespace Outlier;
 // kept), and Outlier's plot sits inside the picture. Values are printed, so there is no hover tip (Nathan 13 Dec
 // 20:24). Only under the Data Hub's tab switch (Team/Player Analytics): not in a match, FM's cards or Outlier's own
 // views. A map Outlier can't read within 3 s gets FM's back. Logged as "zones:".
+// 0.7.70 (Nathan 20:08 "graph extended to fill the space"; coordinator 21:11 "let the graphs take the freed space"):
+// on the flat pitch FM's zones are spread over the picture (ZoneText.Spread), so the plot fills it when Screens makes
+// the picture bigger where the competition line is hidden (B71); FM's own zone row keeps its fixed item width.
 internal static class ZoneMaps
 {
     private enum Kind { Flat, Box }
@@ -338,6 +341,7 @@ internal static class ZoneMaps
                 else z.NoClassSince = -1f;
                 z.Dirty = false;
                 z.CheckAt = now + CheckEvery;
+                if (z.K == Kind.Flat && zones.Count > 0) SpreadFlat(z, zones);
                 string sig = Sig(z, zones);
                 if (sig == z.Sig && z.Plot != null && z.Plot.hierarchy.parent != null) continue;
                 z.Sig = sig;
@@ -369,6 +373,16 @@ internal static class ZoneMaps
         }
         if (dead != null) foreach (var k in dead) Maps.Remove(k);
         Summary(now, pending);
+    }
+
+    // 0.7.70: FM's row of zones spread over the picture it sits in (ZoneText.Spread), in place
+    private static void SpreadFlat(Z z, List<Zone> zones)
+    {
+        int n = zones.Count;
+        float[] x0 = new float[n], y0 = new float[n], x1 = new float[n], y1 = new float[n];
+        for (int i = 0; i < n; i++) { x0[i] = zones[i].X0; y0[i] = zones[i].Y0; x1[i] = zones[i].X1; y1[i] = zones[i].Y1; }
+        if (!ZoneText.Spread(x0, y0, x1, y1, z.W, z.H)) return;
+        for (int i = 0; i < n; i++) { zones[i].X0 = x0[i]; zones[i].Y0 = y0[i]; zones[i].X1 = x1[i]; zones[i].Y1 = y1[i]; }
     }
 
     private static float[] Values(List<Zone> zones)
@@ -517,6 +531,12 @@ internal static class ZoneMaps
         {
             ax0 = ay0 = float.MaxValue; ax1 = ay1 = float.MinValue;
             foreach (var q in zones) { ax0 = MathF.Min(ax0, q.X0); ay0 = MathF.Min(ay0, q.Y0); ax1 = MathF.Max(ax1, q.X1); ay1 = MathF.Max(ay1, q.Y1); }
+        }
+        else if (kind == Kind.Flat)
+        {
+            // no zones from FM: Outlier's empty pitch over the picture as a full one would be (0.7.70)
+            ax0 = 0f; ax1 = pw;
+            ay1 = MathF.Max(ay1, ph - MathF.Max(ay0, 0f));
         }
         var tops = new float[zones.Count];
         if (kind == Kind.Flat)
@@ -766,6 +786,31 @@ internal static class ZoneText
         float top = barTop - chipH - gap;
         if (top < zoneY0 + 1f) top = MathF.Min(barTop + gap, zoneY1 - chipH - 1f);
         return top;
+    }
+
+    // 0.7.70 (Screens B71: the flat pitch is made bigger where a tile's competition line is hidden, and FM's zone row
+    // keeps its 47-unit items, so it no longer spans the picture). FM's row of zones is spread over the picture in
+    // proportion: across its whole width (touchlines at its edges) and, when FM's list stops short of the picture's
+    // foot, down to the same inset from the foot as from the head. At FM's own size (6 x 47 on the 280 x 176 picture)
+    // nothing moves by more than a few units. Rects in the picture's coordinates, changed in place; true when moved.
+    internal static bool Spread(float[] x0, float[] y0, float[] x1, float[] y1, float pw, float ph)
+    {
+        int n = x0.Length;
+        if (n == 0 || y0.Length != n || x1.Length != n || y1.Length != n || !(pw >= 20f) || !(ph >= 20f)) return false;
+        float ux0 = float.MaxValue, uy0 = float.MaxValue, ux1 = float.MinValue, uy1 = float.MinValue;
+        for (int i = 0; i < n; i++) { ux0 = MathF.Min(ux0, x0[i]); uy0 = MathF.Min(uy0, y0[i]); ux1 = MathF.Max(ux1, x1[i]); uy1 = MathF.Max(uy1, y1[i]); }
+        float uw = ux1 - ux0, uh = uy1 - uy0;
+        if (!(uw >= 10f) || !(uh >= 10f)) return false;
+        float tx0 = 0f, tx1 = pw;
+        float ty0 = uy0, ty1 = MathF.Max(uy1, ph - MathF.Max(uy0, 0f));
+        if (MathF.Abs(tx0 - ux0) < 0.05f && MathF.Abs(tx1 - ux1) < 0.05f && MathF.Abs(ty1 - uy1) < 0.05f) return false;
+        float sx = (tx1 - tx0) / uw, sy = (ty1 - ty0) / uh;
+        for (int i = 0; i < n; i++)
+        {
+            x0[i] = tx0 + (x0[i] - ux0) * sx; x1[i] = tx0 + (x1[i] - ux0) * sx;
+            y0[i] = ty0 + (y0[i] - uy0) * sy; y1[i] = ty0 + (y1[i] - uy0) * sy;
+        }
+        return true;
     }
 
     // No intensity from FM: the figure's place against the largest gives the colour step
