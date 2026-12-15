@@ -235,39 +235,46 @@
   background-color: #23874b;
 }
 
-/* Data Hub scatter tiles: the stat on each axis (layout patch), the vertical ax... */
-.olr-scatter-caption {
-  margin-bottom: 4px;
-}
-
+/* Data Hub scatter tiles: the stat on each axis (layout patch); the caption keeps FM's inline 8 below it */
 .olr-scatter-chart {
   flex-shrink: 0;
   height: 110px;
   margin-bottom: 2px;
 }
 
-/* Nathan 15 Dec 20:08: when every caption is the same competition, plugin 0.7.68 hides them (olr-nocaption on the
-   column). The chart takes the freed ~22 (grow uses free space only: never overflows the tile); capped at FM's own 132 so
-   every chart in a row is the same height whether its sentence runs to one line or two */
+/* Nathan 15 Dec 20:08: same-competition line hidden by the plugin (olr-nocaption): chart grows into free space, max FM's 132 */
 .olr-nocaption .olr-scatter-chart {
   flex-grow: 1;
   max-height: 132px;
 }
 
-/* Team and Player Analytics rows (olr-dh-rows, layout patch) are as tall as their tallest tile, so there is no free space
-   to grow into (110-110 in Nathan's 21:12 log): there the chart takes the hidden line's 22.4 outright, 132, and the tile
-   stays its height. The Set Piece page's fixed grid keeps the grow rule above (125 there, never past its tiles) */
+/* Team/Player Analytics rows (olr-dh-rows) size to their tallest tile, no free space: 132 outright (the line frees 26.4) */
 .olr-dh-rows .olr-nocaption .olr-scatter-chart {
   min-height: 132px;
 }
 
-/* Set Piece First Contacts box map (FirstContactZoneMapTile_4x4; plugin 0.7.69 tags its #Frame olr-nocaption): the
-   picture takes the hidden heading-md line's 24.3 in height, its width kept to FM's 216:188, so the tile keeps its height
-   on both pages. FM's zones scale with it (first-contact-zone-bars: 15% insets, 37% tall, equal flex-grow bars) and
-   Outlier's plot is redrawn at the picture's size. FM's rule (216 x 188) is one class: tripled here to win */
+/* First Contacts box map, line hidden: picture +24.3 tall at FM's 216:188 (FM's zones are placed in %, so they scale) */
 .olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
   width: 244px;
   height: 212px;
+}
+
+/* Flat zone maps (ZoneMapTile_4x4, Defensive Actions): FM's inline pitch area, moved here by the layout patch */
+.olr-zone-area {
+  height: 176px;
+  flex-shrink: 0;
+  align-self: stretch;
+  margin-bottom: 8px;
+}
+
+/* line hidden: area +26.4, picture fills it at FM's 280:176; FM's zones stay 47 wide, plugin 0.7.70 spreads them: ship together */
+.olr-nocaption .olr-zone-area {
+  height: 202px;
+}
+
+.olr-nocaption .zonalmap_pitch-flat-288px.zonalmap_pitch-flat-288px.zonalmap_pitch-flat-288px {
+  width: 321px;
+  height: 202px;
 }
 
 .olr-scatter-axis {
