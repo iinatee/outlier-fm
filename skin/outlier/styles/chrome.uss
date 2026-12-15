@@ -289,10 +289,10 @@
     border-color: var(--olr-raised-2);
     border-radius: 0;
 }
-/* hover/open: row keeps panel colour, tile lights up */
+/* hover/open: row lights (L24: match tile view picker rows have no tile); nav rows' tile covers it */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
-    background-color: var(--olr-raised-2);
+    background-color: var(--olr-action);
 }
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover #EntryKindSwitch,
 .sub-dropdown-content-container.visual-highlighted.visual-highlighted.visual-highlighted #EntryKindSwitch {
