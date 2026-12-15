@@ -996,6 +996,9 @@ def ui_trees():
     # the scroll bar. The page is about 2,193 wide there (3,342 px at 1.524 px per unit): 348 keeps 6 a row and 6 x (348 +
     # 15.75) = 2,182.5 fits with about 10 to spare (350 would leave 1.5 short with the last margin; Data's 15 Dec 19:04 note).
     DH_TILE = 348.0
+    # The grid is tagged olr-dh-rows: its rows are as tall as their tallest tile (content-driven, unlike the Set Piece page's
+    # fixed grid), so a chart that only grows into free space gets none there. ultrawide.uss sizes hidden-caption scatter
+    # charts in these rows by this tag (Nathan's 21:12 log: Player Analytics charts stayed 110 with the line hidden).
     for blk in ('TeamAnalyticsBlock_20x8', 'PlayerAnalyticsBlock_20x8'):
         if blk not in objs: print('SKIP: no', blk); continue
         t = Tree(objs[blk]); n = 0
@@ -1005,10 +1008,11 @@ def ui_trees():
                 x = t.sd(r)['data']
                 if x.get('DynamicColumnsNumber') == 1 and x.get('FixedElementSize') == 312.0:
                     x['FixedElementSize'] = DH_TILE; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
+                    if 'olr-dh-rows' not in (d.get('m_Classes') or []): d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-dh-rows']
             if d.get('m_FullTypeName', '').endswith('SIScrollView'):
                 x = t.sd(r)['data']             # Team's page moved 450 per wheel notch (top to bottom in one); Player's uses the default
                 if x.get('mouseWheelScrollSize') == 450.0: x['mouseWheelScrollSize'] = 0.0; x['mouseWheelScrollSize_UxmlAttributeFlags'] = 0
-        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page (tiles %g)' % DH_TILE)
+        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page (tiles %g), grid tagged olr-dh-rows' % DH_TILE)
         else: print('SKIP:', blk, 'grid layout', n)
     if STAT_PANELS: stat_bars(objs, Tree)
     # 7. Squad Planner: columns can be resized and moved by dragging their headers, as on the Squad screen, and spread to fill the

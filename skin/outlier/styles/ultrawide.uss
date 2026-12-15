@@ -50,7 +50,14 @@
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
 #SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.24);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
 #SpeakToOptionalActionButton #SimpleButton #DataContainer,
 #SpeakToOptionalActionButton #GenericDropdown,
 #SpeakToMeetingAnswerActionButton #GenericDropdown,
@@ -63,13 +70,6 @@
   border-width: 1px;
   border-color: rgba(255, 255, 255, 0.24);
   border-radius: 6px;
-}
-
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
-  margin-bottom: 6px;
 }
 
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary:hover:enabled,
@@ -252,6 +252,22 @@
 .olr-nocaption .olr-scatter-chart {
   flex-grow: 1;
   max-height: 132px;
+}
+
+/* Team and Player Analytics rows (olr-dh-rows, layout patch) are as tall as their tallest tile, so there is no free space
+   to grow into (110-110 in Nathan's 21:12 log): there the chart takes the hidden line's 22.4 outright, 132, and the tile
+   stays its height. The Set Piece page's fixed grid keeps the grow rule above (125 there, never past its tiles) */
+.olr-dh-rows .olr-nocaption .olr-scatter-chart {
+  min-height: 132px;
+}
+
+/* Set Piece First Contacts box map (FirstContactZoneMapTile_4x4; plugin 0.7.69 tags its #Frame olr-nocaption): the
+   picture takes the hidden heading-md line's 24.3 in height, its width kept to FM's 216:188, so the tile keeps its height
+   on both pages. FM's zones scale with it (first-contact-zone-bars: 15% insets, 37% tall, equal flex-grow bars) and
+   Outlier's plot is redrawn at the picture's size. FM's rule (216 x 188) is one class: tripled here to win */
+.olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
+  width: 244px;
+  height: 212px;
 }
 
 .olr-scatter-axis {
