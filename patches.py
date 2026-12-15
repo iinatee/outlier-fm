@@ -942,6 +942,27 @@ def profile_height_row(ctx):
     return 'Height row'
 
 
+@patch(GLOBAL, 'Player profile: attribute columns boxed')
+def profile_attr_columns(ctx):
+    """Nathan 15 Dec 22:59: "box off the attributes properly - and on the player overview". The profile's attribute table
+    (AttributesTableTemplate: #Outfielder and #Goalkeeper, three columns each: Technical with Set Pieces, Mental, Physical
+    with height, goalkeeping and feet) had its columns loose in one panel. Each column gets Look's olr-attr-col (cards.uss:
+    inset panel, 1 px line, 5 px corners, 2/6 padding, as the hover card's) and is stretched so the three boxes share one
+    height. FM's gap between the columns stays between the boxes."""
+    t = ctx.tree('AttributesTableTemplate')
+    if not t or t.with_class('olr-attr-col'): print('SKIP: profile attribute columns: template not found'); return None
+    sides = t.named('Outfielder') + t.named('Goalkeeper')
+    sides = [s for s in sides if t.refs[s]['data'].get('m_FullTypeName') == 'UnityEngine.UIElements.VisualElement'
+             and any(c.startswith('frames-player-attributes') for c in t.refs[s]['data'].get('m_Classes') or [])]
+    cols = [c for s in sides for c in t.children(s)]
+    if len(sides) != 2 or len(cols) != 6 or any('flex-basis-0' not in (t.refs[c]['data'].get('m_Classes') or []) for c in cols):
+        print('SKIP: profile attribute columns: not the layout this was written for', len(sides), len(cols)); return None
+    for c in cols:
+        t.add_class(c, 'align-self-stretch'); t.add_class(c, 'olr-attr-col')
+    t.save()
+    return '6 columns boxed'
+
+
 # The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
 # contract, Actions); his club with reputation, personality, media description and agreed playing time; and the coach's
 # verdict with current and potential ability.
