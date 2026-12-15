@@ -189,6 +189,12 @@
 .olr-tip #ScoutTitle.thematic-md.thematic-md,
 .olr-tip #title-text.thematic-md.thematic-md {
     color: var(--olr-accent);
+    font-size: var(--thematic-sm-size);     /* L27: same 14px as the tile titles (FORM, FITNESS) */
+}
+/* L27: trait icon beside "1 trait" (FM's column puts it on a line of its own; the icon already has a right margin) */
+.olr-tip #TraitsBlock {
+    flex-direction: row;
+    align-items: center;
 }
 .olr-tip #VisibleInjury .tifo-h.content-ellipsis.content-ellipsis {
     white-space: normal;

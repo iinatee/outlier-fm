@@ -344,8 +344,8 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     min-width: 0;
     overflow: hidden;
     justify-content: flex-start;
-    margin-left: 6px;
-    padding-left: 6px;
+    margin-left: 0;     /* L26: divider centred (Nathan 15 Dec shot: 15 USS left of it, 7 right) */
+    padding-left: 8px;
     border-left-width: 1px;
     border-left-color: var(--olr-border-strong);
 }

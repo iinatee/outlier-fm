@@ -268,3 +268,5 @@ screens didn't.
 | Dropdown lists (si-dropdown: match tile view picker, table/filter dropdowns): the option under the mouse lights to the action slate (#33475E) instead of a near-invisible hover | `styles/chrome.uss` | A1214-L21 |
 | Dropdown rows (.sub-dropdown-content-container, e.g. the in-match tile view picker) light to the action slate on hover; nav menus unchanged (their tile covers the row) | `styles/chrome.uss` | A1214-L24 |
 | Menu polish (Nathan 15 Dec 16:54): main menu tiles now show the accent outline on hover (lit from the tile button; the outline ignores the mouse), nav menu items hover in the same blue as every menu, gear/context menu separators are slate hairlines instead of 2px lilac bars | `styles/menus.uss`, `styles/chrome.uss` | A1215-L25 |
+| Bookmarks divider: equal gaps either side (Nathan 15 Dec "Equal separation": was 15 USS px left, 7 right; now 9 and 9) | `styles/chrome.uss` | A1215-L26 |
+| Player pop-up polish: block titles (Coach Report, Positional Ability, Happiness) at the tile titles' 14 px; trait icon beside "1 trait" on one line | `styles/cards.uss` | A1215-L27 |
