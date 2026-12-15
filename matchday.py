@@ -62,13 +62,15 @@ def _grid_data(t, type_suffix):
     return d.get('Bindings', d)   # FM keeps the grid's settings under Bindings
 
 
-def _bind(grid, desc, mapping):
-    """tell a grid element to hand its binding called mapping to the tile desc (as FM's own entries do)"""
+def _bind(grid, desc, mapping, path=''):
+    """tell a grid element to hand its binding called mapping to the tile desc (as FM's own entries do). With a path, the
+    tile's mapping gets that binding path instead of the grid's binding of the same name (FM's pre-match analysis card
+    hands its team report team -> 'opposition' this way)."""
     if any(b['DescriptionAndMapping'] == {'DescriptionName': desc, 'MappingName': mapping, 'MappingReferenceID': 0}
            for b in grid['m_gridElementBindingData']): return
     grid['m_gridElementBindingData'].append({'DescriptionAndMapping': {'DescriptionName': desc, 'MappingName': mapping,
                                                                        'MappingReferenceID': 0},
-                                             'BindingPath': {'m_path': ''}, 'IsDynamic': 0})
+                                             'BindingPath': {'m_path': path}, 'IsDynamic': 0})
     empty_fn = {'m_target': {'m_guid': ''}, 'm_inputs': {'m_variable': {'m_argumentBytes': []}},
                 'm_outputs': {'m_variable': {'m_argumentBytes': []}}}
     if 'm_displayNameBindingMethods' in grid:
@@ -91,7 +93,18 @@ def _name(grid, name, path):
 # scroll view), so a shorter screen loses nothing.
 ROWS = 14
 
-TEAM_NEWS_ADDED = ('MatchPreviewTileDescription', 'PreviousMeetingsTileDescription', 'LiveTableTileDescription')
+TEAM_NEWS_ADDED = ('MatchPreviewTileDescription', 'PreviousMeetingsTileDescription', 'LiveTableTileDescription',
+                   'TeamOrOppositionReportTileDescription', 'OnThePitchOppositionInstructionsTileDescription')
+
+# Gate 15 Dec 18:13 (showcase shots): the Opposition Team News and Staff Advice panels, 5 x 14, were half and four-fifths
+# empty. Their content can't fill 1,130 px: the predicted-formation pitch is capped by FM at 300 tall, and the advice list
+# is one card (~240) per piece of advice, usually one to three. So both go back to FM's own 4 x 10 panel (room for three
+# pieces of advice, as FM sized it), the pitch fills its panel (matchday.uss), and under each sits one of FM's own 4 x 4
+# tiles about the same thing, at its own template size (FM picks a tile's template from the slot size: S31 Reviewer):
+# the opposition's team report (FM's pre-match analysis card shows it for the next opponent) under the opposition panel,
+# and the opposition instructions set for this match under the staff advice (its "Do it" adds them). The team sheet takes
+# the two columns back (12, growing to 14 on Nathan's 38-column grid, so the screen stays mirrored: 8 | 4 | 14 | 4 | 8).
+TN_PANEL_ROWS = 10
 
 
 @patch(TILE_LAYOUTS, 'Match day > Team News: the whole width, with the match preview, head-to-head and live table')
@@ -99,10 +112,10 @@ def team_news_layout(ctx):
     """FM's Team News is three panels in the middle 16 columns (opposition changes, the team sheet, staff advice), so on a
     21:9 screen most of it is empty. Outlier gives it the in-match screens' mechanism (see below): a 20-column core that
     fits 16:9 and 8-column side slices FM adds at 21:9, holding three of FM's own tiles that belong before kick-off, all
-    bound to this match:
+    bound to this match, and puts two more of FM's tiles under the opposition and staff advice panels (see TN_PANEL_ROWS):
 
-        [match preview 8 (prediction, form, referee)  ] opposition 5 | team sheet 10 (grows to 12) | staff advice 5 [live table 8]
-        [previous meetings 8 (head-to-head)            ]
+        [match preview 8 (prediction, form, referee)] opposition 4x10       | team sheet 12  | staff advice 4x10        [live table 8]
+        [previous meetings 8 (head-to-head)         ] opposition report 4x4 | (grows to 14) | opposition instr. 4x4
     """
     o = ctx.objs.get('TeamNewsPanelGridComposition-Large'); es = ctx.objs.get('TeamNewsPanelGridElementSet')
     if not o or not es: print('SKIP: Team News layout or its element set not found'); return None
@@ -112,9 +125,12 @@ def team_news_layout(ctx):
     sl = tt['m_optionalSlices']
     if any(isinstance(v, list) and v for k, v in sl.items() if k != 'm_instantiationOrder'):
         print('SKIP: Team News already has optional slices'); return None
-    _place(by['OppositionTeamChanges'], 0, 0, 5, ROWS)
-    _place(by['DisplayMatchSquad'], 5, 0, 10, ROWS); by['DisplayMatchSquad']['m_maxSize']['x'] = 12
-    _place(by['StaffAdvice'], 15, 0, 5, ROWS)
+    _place(by['OppositionTeamChanges'], 0, 0, 4, TN_PANEL_ROWS)
+    _place(by['DisplayMatchSquad'], 4, 0, 12, ROWS); by['DisplayMatchSquad']['m_maxSize']['x'] = 14
+    _place(by['StaffAdvice'], 16, 0, 4, TN_PANEL_ROWS)
+    under = [_component(ctx, 'TeamOrOppositionReportTileDescription', 0, TN_PANEL_ROWS, 4, ROWS - TN_PANEL_ROWS),
+             _component(ctx, 'OnThePitchOppositionInstructionsTileDescription', 16, TN_PANEL_ROWS, 4, ROWS - TN_PANEL_ROWS)]
+    if not all(under): return None
     left = [_component(ctx, 'MatchPreviewTileDescription', 0, 0, 8, ROWS // 2, cfg=(8, 4)),
             _component(ctx, 'PreviousMeetingsTileDescription', 0, ROWS // 2, 8, ROWS // 2, cfg=(8, 4))]
     right = [_component(ctx, 'LiveTableTileDescription', 0, 0, 8, ROWS, cfg=(4, 8))]
@@ -123,25 +139,33 @@ def team_news_layout(ctx):
     # the same settings FM's in-match and report layouts use: tiles may grow sideways, slices fill spare width
     tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1; sl['m_contentModeX'] = 1
     sl['m_left'] = left; sl['m_right'] = right
+    tt['m_gridComponents'].extend(under)
     ett = es.read_typetree()
     for n in TEAM_NEWS_ADDED:
         p, _ = _desc(ctx, n)
         if p not in ett['m_gridElementDescriptions']: ett['m_gridElementDescriptions'].append(p)
     o.save_typetree(tt); es.save_typetree(ett)
-    return '20-column core (opposition 5, team sheet 10, staff advice 5) + slices: preview/head-to-head 8, live table 8'
+    return ('20-column core (opposition 4x10 over its team report 4x4, team sheet 12 growing to 14, staff advice 4x10 over '
+            'opposition instructions 4x4) + slices: preview/head-to-head 8, live table 8')
 
 
 @patch(MATCH, 'Match day > Team News: the added tiles get this match')
 def team_news_bindings(ctx):
     """The Team News grid hands each tile its data by name. The match preview and previous meetings tiles expect the
-    fixture (FM's half- and full-time grids pass the match as "fixture" the same way); the live table expects the match."""
+    fixture (FM's half- and full-time grids pass the match as "fixture" the same way); the live table expects the match.
+    The team report gets the opponent as its team (the path this panel's own opposition parts use, match.TeamOpponent,
+    as FM's pre-match analysis card hands it the opposition) and the match's competition; the opposition instructions
+    tile gets the grid's team, your team, as the staff advice panel does."""
     t = ctx.tree('TeamNewsPanel')
     grid = _grid_data(t, 'ScalableBindableGridLayoutElement') if t else None
     if not grid: print('SKIP: Team News grid not found'); return None
     _name(grid, 'fixture', 'match')
     _bind(grid, 'MatchPreview', 'fixture'); _bind(grid, 'PreviousMeetings', 'fixture'); _bind(grid, 'LiveTable', 'match')
+    _bind(grid, 'ClubTeamReport', 'team', 'match.TeamOpponent'); _bind(grid, 'ClubTeamReport', 'Competition', 'match.Competition')
+    _bind(grid, 'OppositionInstructions', 'team')
     t.save()
-    return 'fixture and match handed to the match preview, previous meetings and live table'
+    return ('fixture and match handed to the match preview, previous meetings and live table; the opponent to the team report, '
+            'your team to the opposition instructions')
 
 
 @patch(MATCH, 'Match day > Team News: the grid gets the whole width')

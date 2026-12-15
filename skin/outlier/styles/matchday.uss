@@ -24,6 +24,11 @@
     padding: 8px 12px;
 }
 
+/* Team News opposition panel: FM caps the predicted pitch at 300; it fills its 4x10 panel up to 480 */
+#TeamNewsPanel_PredictedFormation .team-news-predicted-formation-pitch {
+    max-height: 480px;
+}
+
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #frame {
     width: 100%;
     background-color: var(--olr-base);

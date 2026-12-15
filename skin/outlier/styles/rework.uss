@@ -93,8 +93,7 @@
     padding: 14px;
 }
 
-.olr-atw-main.olr-atw-main.olr-atw-main,
-.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+.olr-atw-main.olr-atw-main.olr-atw-main {
     flex-grow: 1;
 }
 
@@ -109,6 +108,7 @@
 
 /* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
 .olr-atw-stories.olr-atw-stories.olr-atw-stories {
+    flex-grow: 1;
     min-width: 360px;
     flex-shrink: 1;
 }
