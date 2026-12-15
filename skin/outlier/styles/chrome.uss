@@ -154,7 +154,7 @@
 
 .nav-on-light .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar:hover,
 .nav-on-dark .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 .nav-on-light .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true,
@@ -167,7 +167,7 @@
 
 .nav-on-light .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true:hover,
 .nav-on-dark .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 .nav-on-light .ui-concepts-chevron-left_small.ui-concepts-chevron-left_small.ui-concepts-chevron-left_small,
@@ -187,7 +187,7 @@
 
 .nav-on-light #InstantResultEnabled .buttons-button-base-default:hover:enabled,
 .nav-on-light .nonDiegeticButton.nonDiegeticButton.nonDiegeticButton:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 .nav-on-light .navigation-chip.navigation-chip.navigation-chip {
@@ -203,7 +203,7 @@
 }
 
 .nav-on-light .navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 /* ---- Second bar: FM's context tint kept as a faint 10% wash (as strong as the hover banner tint); texture off. */
@@ -493,7 +493,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 }
 
 .navigation-tab-portal-default-active-false:hover .olr-nav-main.olr-nav-main {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
     border-color: var(--olr-hover-edge);
 }
 

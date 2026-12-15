@@ -21,8 +21,9 @@
     --olr-action: #33475E;          /* primary buttons, active toggles */
     --olr-action-hover: #3E5672;    /* their hover */
     --olr-action-strong: #3F6690;   /* Continue */
-    --olr-hover-lit: #2E3F53;       /* menu rows/tiles under the mouse (L33: action was too strong) */
+    --olr-hover-lit: #2E3F53;       /* menu hover (L33) */
     --olr-hover-edge: #6F89A8;      /* their outline */
+    --olr-hover-soft: #273342;      /* tile/button hover (L33) */
     --olr-accent: #9DB9DA;          /* accent text and focus in the interface (FM used pink and lilac) */
     --olr-border: #3A4757;          /* outline of tiles, cards, panels and popovers */
     --olr-border-strong: #4A5A6E;   /* outline of buttons, inputs and dropdown fields */
