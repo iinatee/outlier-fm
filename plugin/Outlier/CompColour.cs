@@ -60,7 +60,7 @@ namespace Outlier;
 internal static class CompColour
 {
     private sealed class Cell { public TextElement Te; public VisualElement Host; public string Raw; public bool Barred; public Color Col; }
-    private sealed class Row { public VisualElement E; public readonly List<Cell> Cells = new(1); public bool Looked, Again; public int Tries, Sig, Blank; }
+    private sealed class Row { public VisualElement E; public readonly List<Cell> Cells = new(1); public bool Looked, Again; public int Tries, Sig, Refinds, RefindAt; }
     private sealed class T
     {
         public StreamedTable Table; public StreamedListView List; public IntPtr Src; public int Count;
@@ -287,12 +287,35 @@ internal static class CompColour
         Line(ref _foundNotes, 2, $"fixture table with a Competition column found {(census ? "by the census walk" : $"{(now - boundAt) * 1000f:0} ms after FM bound it")} ({(float.IsNaN(w) ? "not laid out yet" : $"{w:0} wide")})");
     }
 
+    // 0.7.73: one frame of compcolour took 28.4 ms in Nathan's 0.7.72 run (20.6 ms in 0.7.71) and its log can't say
+    // where: a frame over 4 ms now logs its parts (cap 3).
+    private static long _tCache, _tCheck, _tRead, _tRelist, _tLook, _tPaint, _tRecheck;
+    private static int _slowNotes;
+    private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+
     public static void Tick(float now)
     {
+        long start = Stopwatch.GetTimestamp();
+        _tCache = _tCheck = _tRead = _tRelist = _tLook = _tPaint = _tRecheck = 0;
+        try { Tick2(now); }
+        finally
+        {
+            long all = Stopwatch.GetTimestamp() - start;
+            if (Ms(all) > 4.0 && _slowNotes < 3)
+                Line(ref _slowNotes, 3, $"slow frame {Ms(all):0.0} ms: cache {Ms(_tCache):0.0}, new tables {Ms(_tCheck):0.0}, rows asked {Ms(_tRead):0.0}, relist {Ms(_tRelist):0.0}, look {Ms(_tLook):0.0}, paint {Ms(_tPaint):0.0}, recheck {Ms(_tRecheck):0.0} ({Tables.Count} tables)");
+        }
+    }
+
+    private static void Tick2(float now)
+    {
+        long a = Stopwatch.GetTimestamp();
         if (_cacheState == 0) StartCacheRead();
         else if (_cacheState == 1 && _cacheReady) ApplyCache();
         SaveCache(now);
+        long b = Stopwatch.GetTimestamp();
+        _tCache = b - a;
         if (Pending.Count > 0) Check(now);
+        _tCheck = Stopwatch.GetTimestamp() - b;
         if (Tables.Count == 0) return;
         bool force = _force;
         _force = false;
@@ -304,7 +327,9 @@ internal static class CompColour
             {
                 if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
                 if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
+                long r0 = Stopwatch.GetTimestamp();
                 Read(t, TableFill.Budget(ReadMs));
+                _tRead += Stopwatch.GetTimestamp() - r0;
                 Cells(t, now, force, TableFill.Budget(PaintMs));
             }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Line(ref _errNotes, 2, "dropped a table: " + e.Message); }
@@ -507,10 +532,14 @@ internal static class CompColour
             }
             t.Box ??= list;
         }
+        long t0 = Stopwatch.GetTimestamp();
         int n = t.Box.hierarchy.childCount;
         bool relisted = n != t.BoxCount;
         if (relisted) { Relist(t, n); t.BoxCount = n; t.Hot = now + 1.5f; }
         t.Frames++;
+        long tl = Stopwatch.GetTimestamp();
+        _tRelist += tl - t0;
+        t0 = tl;
         bool found = LookRows(t, until);
         // a scroll recycles rows (same elements, new text): read them in the frames it moves
         if (t.Sv != null)
@@ -522,10 +551,15 @@ internal static class CompColour
             }
             catch { }
         }
+        long t1 = Stopwatch.GetTimestamp();
+        _tLook += t1 - t0;
         bool due = now < t.Hot || t.Frames % 6 == 0;
         if (force || found || due) Paint(t, now, force, until);
+        long t2 = Stopwatch.GetTimestamp();
+        _tPaint += t2 - t1;
         // with the time left (never ahead of finding and painting cells): a few rows checked for a swap or a rebuild
         if (due && !relisted) Recheck(t, now, until);
+        _tRecheck += Stopwatch.GetTimestamp() - t2;
         if (!t.Done && now >= t.Hot && now - t.BoundAt > 1f) Settled(t);
     }
 
@@ -588,18 +622,7 @@ internal static class CompColour
             if (!r.Looked) continue;
             bool stale = Sig(r.E) != r.Sig;
             if (!stale && r.Cells.Count > 0) { try { stale = r.Cells[0].Host.panel == null; } catch { stale = true; } }
-            if (stale) { Unbar(r); r.Cells.Clear(); r.Looked = false; r.Tries = 0; r.Blank = 0; continue; }
-            // 0.7.72 (Nathan 22:40, Fixture Schedule: Ajax, ADO Den Haag, FC Twente rows with no bar; his 0.7.71 log: 4 of
-            // 35 cells held with no text at all): FM's competition cell has more than one variant under the same row
-            // (switched by visibility, made when first shown), so the text element held can be one FM no longer shows,
-            // while the row's own content (its first child) stays the same. A row whose cells have shown no text for
-            // three checks is looked into again (every competition button in it, Find), at most 12 times running.
-            if (r.Cells.Count == 0) continue;
-            bool blank = true;
-            foreach (var c in r.Cells) if (!string.IsNullOrEmpty(c.Raw)) { blank = false; break; }
-            if (!blank) { r.Blank = 0; r.Tries = 0; continue; }
-            if (++r.Blank < 3 || r.Tries >= 12) continue;
-            Unbar(r); r.Cells.Clear(); r.Looked = false; r.Blank = 0; r.Again = true;
+            if (stale) { Unbar(r); r.Cells.Clear(); r.Looked = false; r.Tries = 0; r.Refinds = 0; }
         }
     }
 
@@ -691,7 +714,7 @@ internal static class CompColour
             r.Again = false;
             var texts = new List<string>();
             foreach (var c in r.Cells) { string x = ""; try { x = Dump.Plain(c.Te.text ?? ""); } catch { } texts.Add(x.Length > 0 ? x : "(empty)"); }
-            Line(ref _againNotes, 3, $"a row's competition cell showed no text for 3 checks; looked again: {buttons} competition buttons, cells '{string.Join("', '", texts)}'");
+            Line(ref _againNotes, 3, $"a row's competition cells went blank; looked again: {buttons} competition buttons, cells '{string.Join("', '", texts)}'");
         }
     }
 
@@ -736,6 +759,7 @@ internal static class CompColour
         var te = c.TryCast<TextElement>();
         if (te == null) return false;
         foreach (var x in r.Cells) if (x.Te.Pointer == te.Pointer) return true;
+        if (r.Cells.Count >= 4) return false;
         r.Cells.Add(new Cell { Te = te, Host = host });
         return true;
     }
@@ -747,11 +771,13 @@ internal static class CompColour
         int cells = 0;
         foreach (var r in t.RowList)
         {
+            bool blank = r.Cells.Count > 0;
             foreach (var c in r.Cells)
             {
                 cells++;
                 string raw;
                 try { raw = c.Te.text ?? ""; } catch { continue; }
+                if (raw.Length > 0) blank = false;
                 if (!force && raw == c.Raw) continue;
                 if (Stopwatch.GetTimestamp() > until) { t.Hot = Mathf.Max(t.Hot, now + 0.1f); return; }   // the rest next frame
                 c.Raw = raw;
@@ -778,6 +804,20 @@ internal static class CompColour
                     if (txt.Length > 0 && CellAsked.Add(txt)) AskCell(t, c.Te, txt);
                 }
             }
+            // 0.7.73 (Nathan 22:59 on 0.7.72: "Fixtures better, they bug slightly when scrolling"). A recycled row can
+            // switch FM's competition cell to a variant made only now (0.7.72 log: "2 competition buttons, cells
+            // '(empty)', 'Eredivisie'"). 0.7.72 waited for three blank checks (a quarter second or more while
+            // scrolling) and took the bars off before looking again. Now a row whose cells all show no text is looked
+            // into again in the same pass: the cells it holds are kept (a hidden variant's bar is not seen), FM's new
+            // variant is added, and its bar comes on the frame its name does. At most every third frame, 12 times running.
+            if (!blank) { r.Refinds = 0; continue; }
+            if (!r.Looked || r.Refinds >= 12 || t.Frames < r.RefindAt || Stopwatch.GetTimestamp() > until) continue;
+            r.Refinds++;
+            r.RefindAt = t.Frames + 3;
+            int had = r.Cells.Count;
+            r.Again = true;
+            Find(t, r);
+            if (r.Cells.Count > had) t.Hot = Mathf.Max(t.Hot, now + 0.3f);   // painted on the next frame
         }
         if (!t.Logged && t.Painted > 0)
         {

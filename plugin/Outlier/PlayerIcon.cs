@@ -380,6 +380,14 @@ internal static class PlayerIcon
                          $"frame content {ccKids} children at {cb.x:0},{cb.y:0} {cb.width:0}x{cb.height:0}; tooltip {tipKids} children at {tb.x:0},{tb.y:0} {tb.width:0}x{tb.height:0} (parent #{tip.hierarchy.parent?.name}); " +
                          $"card grid {(grid == null ? "NOT FOUND" : $"{(inFrame ? "in the frame" : "outside the frame")} {gb.width:0}x{gb.height:0} with {gridKids} children")}; player bound {(alive ? "yes" : "NO")} -> {(empty ? "EMPTY" : "has content")}");
             if (!empty) continue;
+            // 0.7.73 (Nathan 22:59: "The player hover switches to this pop up after 2 loaded player pop ups", Data Hub
+            // and Squad). His 0.7.72 log: the second diag read "frame visible False, active is ours False; frame content
+            // 0 children ... card grid NOT FOUND" - the pointer had left the icon within 0.3 s and FM had closed its
+            // frame, which was read as FM's card being empty, and every icon was switched to Outlier's tip for good.
+            // A card is judged only while FM's frame is up and showing it.
+            bool ours = false;
+            try { ours = vis.IsVisible && vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == tip.Pointer; } catch { }
+            if (!ours) continue;
             try { vis.Hide(); } catch { }
             // its player gone (the 0.7.68 case): the card is made again; only a card empty WITH its player switches the
             // icons to Outlier's tip
