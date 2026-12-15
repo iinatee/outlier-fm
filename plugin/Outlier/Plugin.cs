@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.7.66";
+    public const string Version = "0.7.67";
 
     internal static ManualLogSource L;
 
@@ -43,6 +43,8 @@ public class Plugin : BasePlugin
         // longer runs on the match screen.
         try { Projection.Install(h); }
         catch (Exception e) { Out.Line("projection: could not install: " + e); }
+        try { ZoneMaps.Install(h); }
+        catch (Exception e) { Out.Line("zones: could not install, FM's zone maps stay: " + e.Message); }
         try { Hover.Install(h); }
         catch (Exception e) { Out.Line("hover: could not install: " + e); }
         try { Finance.Install(h); }

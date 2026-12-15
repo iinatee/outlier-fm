@@ -44,6 +44,7 @@ internal static class Probe
             Run("tip", () => Tip.Tick(t));
             Run("expand", () => Expand.Tick(t));
             Run("projection", () => Projection.Tick(t));
+            Run("zones", () => ZoneMaps.Tick(t));
             Run("finance", () => Finance.Tick(t));
             Run("staff", () => Staff.Tick(t));
             Run("proctime", () => ProcTime.Tick(t));
