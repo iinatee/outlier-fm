@@ -990,9 +990,12 @@ def ui_trees():
         if n == 2: t.save(); print('data hub: key findings radars larger, extended summary')
         else: print('SKIP: SpiderGraph-hero layout', n)
     # Team and Player Analytics: FM works out how many tiles fit on a row as the width over 312, the tile alone, but each tile
-    # also takes a gap of about 20 beside it, so at some widths the last tile of every row hangs off the right edge (on a
-    # 3440 screen, 7 to a row where 6.7 fit). The count now uses the tile and its gap (332), and the tiles stretch to fill
-    # the row, so a row is always as wide as the page and never wider.
+    # also takes a gap of 15.75 beside it (its right margin), so at some widths the last tile of every row hangs off the right
+    # edge (on a 3440 screen, 7 to a row where 6.7 fit). StretchElements does not widen the tiles (the row's list keeps the
+    # tiles' own width; measured in Nathan's 15 Dec 18:49 shots), so with 332 a 3440 row of 6 ended 184 screen px short of
+    # the scroll bar. The page is about 2,193 wide there (3,342 px at 1.524 px per unit): 348 keeps 6 a row and 6 x (348 +
+    # 15.75) = 2,182.5 fits with about 10 to spare (350 would leave 1.5 short with the last margin; Data's 15 Dec 19:04 note).
+    DH_TILE = 348.0
     for blk in ('TeamAnalyticsBlock_20x8', 'PlayerAnalyticsBlock_20x8'):
         if blk not in objs: print('SKIP: no', blk); continue
         t = Tree(objs[blk]); n = 0
@@ -1001,11 +1004,11 @@ def ui_trees():
             if d.get('m_FullTypeName', '').endswith('GridSelector'):
                 x = t.sd(r)['data']
                 if x.get('DynamicColumnsNumber') == 1 and x.get('FixedElementSize') == 312.0:
-                    x['FixedElementSize'] = 332.0; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
+                    x['FixedElementSize'] = DH_TILE; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
             if d.get('m_FullTypeName', '').endswith('SIScrollView'):
                 x = t.sd(r)['data']             # Team's page moved 450 per wheel notch (top to bottom in one); Player's uses the default
                 if x.get('mouseWheelScrollSize') == 450.0: x['mouseWheelScrollSize'] = 0.0; x['mouseWheelScrollSize_UxmlAttributeFlags'] = 0
-        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page')
+        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page (tiles %g)' % DH_TILE)
         else: print('SKIP:', blk, 'grid layout', n)
     if STAT_PANELS: stat_bars(objs, Tree)
     # 7. Squad Planner: columns can be resized and moved by dragging their headers, as on the Squad screen, and spread to fill the
