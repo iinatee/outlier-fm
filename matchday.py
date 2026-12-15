@@ -486,8 +486,26 @@ def stats_dropdown(ctx):
             swapped.append(alias)
     if len(swapped) != len(STATS_SWAPS): print('SKIP: stats drop-down pages not as expected', swapped); return None
     t.add_class(root[0], 'olr-stats-drop')
+    # Nathan 15 Dec 23:25 "Match stats need shifting into the correct position and tidying" (his shot: the panel ~150 px
+    # left of the buttons, figures over the row outlines). The visible panel is the carousel inside the frame, and FM fixes
+    # it INLINE at 312 wide: the frame is 460 (matchday.uss) and right-aligned, the carousel sat at its left edge, 312 wide.
+    # The inline width goes (its rule is the carousel's alone), so the carousel fills the frame: under the buttons, 460 wide.
+    car = [c for c in t.children(root[0]) if t.refs[c]['data'].get('m_FullTypeName', '').endswith('BindableCarouselTileRoot')]
+    ri = t.refs[car[0]]['data'].get('m_RuleIndex', -1) if len(car) == 1 else -1
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None) if ri >= 0 else None
+    st = sh.read_typetree() if sh is not None else None
+    props = st['m_Rules'][ri]['m_Properties'] if st else []
+    wid = [p for p in props if p.get('m_Id') == 131105]   # width
+    shared = sum(1 for r in t.refs.values() if (r.get('data') or {}).get('m_RuleIndex') == ri)
+    if (len(wid) == 1 and len(wid[0]['m_Values']) == 1 and wid[0]['m_Values'][0]['m_ValueType'] == 3 and shared == 1
+            and st['dimensions'][wid[0]['m_Values'][0]['valueIndex']] == {'unit': 1, 'value': 312.0}):
+        st['m_Rules'][ri]['m_Properties'] = [p for p in props if p.get('m_Id') != 131105]; sh.save_typetree(st)
+        note = '; carousel fills the frame (inline width 312 removed)'
+    else:
+        print('SKIP: stats drop-down carousel width is not the layout this was written for', len(car), ri, shared); note = ''
     t.save()
-    return 'pages ' + ', '.join(swapped) + '; frame tagged olr-stats-drop'
+    return 'pages ' + ', '.join(swapped) + '; frame tagged olr-stats-drop' + note
 
 
 @patch(GAMEWORLD, 'Match day > Match preview: prediction rows keep the club names whole')
@@ -839,3 +857,24 @@ def breaking_news_table_rows(ctx):
     sd['FixedElementSize'] = sd['FixedElementSizeControllerOrTouch'] = BN_TABLE_ROW
     t.save()
     return f'rows 20 -> {BN_TABLE_ROW:g}'
+
+
+# ---------------------------------------------------------------- match screens share one tag
+MATCH_HOSTS = (('OverviewPrototype', 'MatchExperienceGridHuman'), ('PenaltyShootoutPanel', 'MatchExperienceGridHuman'),
+               ('HalfTimeTeamReport', 'HalfTimeReport'), ('FullTimeTeamReport', 'FullTimeReport'))
+
+
+@patch(MATCH, 'Match day > in-match, half-time and full-time screens tagged olr-matchscr')
+def match_screen_tag(ctx):
+    """matchday.uss scoped its match-screen rules three times over (#MatchExperienceGridHuman, #HalfTimeReport,
+    #FullTimeReport: one selector each, eight in all). The hosts carry one class instead (olr-matchscr; the two reports
+    also olr-matchrep for the report-card rules), so each rule is one selector (budget 800). The ids stay."""
+    n = 0
+    for tn, name in MATCH_HOSTS:
+        t = ctx.tree(tn)
+        hit = t.named(name) if t else []
+        if len(hit) != 1: print(f'SKIP: match screen host {tn} #{name} not found'); return None
+        k = t.add_class(hit[0], 'olr-matchscr')
+        if name != 'MatchExperienceGridHuman': k += t.add_class(hit[0], 'olr-matchrep')   # half/full-time reports only
+        if k: t.save(); n += 1
+    return f'{n} hosts tagged (reports also olr-matchrep)'

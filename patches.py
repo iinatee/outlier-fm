@@ -963,6 +963,24 @@ def profile_attr_columns(ctx):
     return '6 columns boxed'
 
 
+@patch(GAMEWORLD, 'Line-up slots: "None Selected" stands out')
+def none_selected_slots(ctx):
+    """Nathan 15 Dec 23:25: "It should be clearer when a position is 'None selected'". A line-up slot with no player
+    (PlayerCell, and PlayerCellInMatch in match) shows FM's "None Selected" text (the invalid side of #playerValidSwitch)
+    in the same plain grey as a name. The text is tagged olr-none-sel; screens.uss marks it as a warning chip."""
+    n = 0; seen = []
+    for name in ('PlayerCell', 'PlayerCellInMatch'):
+        t = ctx.tree(name)
+        if not t: continue
+        sw = t.named('playerValidSwitch')
+        txt = [k for k in (t.children(sw[0]) if len(sw) == 1 else [])
+               if t.refs[k]['data'].get('m_FullTypeName') == 'SI.Bindable.SIText'
+               and (t.sd(t.refs[k]) or {}).get('data', {}).get('DebugDisplay') == 'None Selected']
+        if len(txt) != 1: print(f'SKIP: {name} "None Selected" text not found'); continue
+        n += t.add_class(txt[0], 'olr-none-sel'); t.save(); seen.append(name)
+    return f'{n} texts tagged in ' + ', '.join(seen) if n else None
+
+
 # The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
 # contract, Actions); his club with reputation, personality, media description and agreed playing time; and the coach's
 # verdict with current and potential ability.
