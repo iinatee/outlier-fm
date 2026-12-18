@@ -826,7 +826,7 @@ def fixture_match_report(ctx):
     if not content or not stats: return None
     kids = [k for k in t.children(content) if not t.refs[k]['data'].get('m_FullTypeName', '').endswith('Component')]
     if len(kids) != 3 or kids[2] != stats: print('SKIP: match report content not as expected'); return None
-    n = _tag(t, kids[0], 'olr-mr-hide') + _tag(t, kids[1], 'olr-mr-hide') + _tag(t, stats, 'olr-mr-stats')
+    n = _tag(t, kids[0], 'olr-hide') + _tag(t, kids[1], 'olr-hide') + _tag(t, stats, 'olr-mr-stats')
     lst = _one(t, 'Stats', 'match report')      # inline align-self: center (USS can't beat it): width 100% instead
     if not lst: return None
     n += _tag(t, lst, 'olr-mr-row')

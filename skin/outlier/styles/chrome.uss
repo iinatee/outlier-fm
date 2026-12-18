@@ -27,6 +27,16 @@
     -unity-background-image-tint-color: rgba(0, 0, 0, 0);
 }
 
+/* L31 club screens: FM's club gradient band over the backdrop, fading down (menus.club_screen_band) */
+.olr-club-band {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    height: 240px;
+    opacity: 0.5;
+}
+
 /* club headers toned, not removed (menus.club_headers_toned) */
 .olr-hdr-tone {
     position: absolute;
@@ -42,10 +52,7 @@
     opacity: 0.4;
 }
 
-/* ---- In-game backdrop (Nathan 13 Dec 21:08: plain slate looked lifeless; 21:50: one look everywhere, not dark on some
-   screens and yellow on others). Each screen frame's first child (patch frame_backdrop_*) covers FM's club picture with an
-   opaque slate wash and a fine data grid in eight full-resolution tiles, behind the screen's content (absolutely placed,
-   so nothing moves). The club colour stays as an accent: header stripe, crests, highlights. */
+/* ---- In-game backdrop (frame_backdrop_*): opaque slate wash + data grid behind every screen; club colour stays as accents. */
 .olr-bd {
     position: absolute;
     left: 0;
@@ -147,7 +154,7 @@
 
 .nav-on-light .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar:hover,
 .nav-on-dark .navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar.navigation-primary-nav-calendar-wiget-calendar:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 .nav-on-light .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true,
@@ -160,7 +167,7 @@
 
 .nav-on-light .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true:hover,
 .nav-on-dark .buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true.buttons-controls-pc-default--active-true:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 .nav-on-light .ui-concepts-chevron-left_small.ui-concepts-chevron-left_small.ui-concepts-chevron-left_small,
@@ -180,7 +187,7 @@
 
 .nav-on-light #InstantResultEnabled .buttons-button-base-default:hover:enabled,
 .nav-on-light .nonDiegeticButton.nonDiegeticButton.nonDiegeticButton:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
 .nav-on-light .navigation-chip.navigation-chip.navigation-chip {
@@ -196,12 +203,10 @@
 }
 
 .nav-on-light .navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-soft);
 }
 
-/* ---- Second bar (Portal: Overview, Messages, ...). FM tints it with the colour of whatever you're viewing (your club,
-   a player's club, a competition) and lays a hatched texture over the left end. The tint stays as a faint wash (10%:
-   22% read as an olive band under Roda's yellow, B1-B5 tours), which keeps the context cue; the texture goes. */
+/* ---- Second bar: FM's context tint kept as a faint 10% wash (as strong as the hover banner tint); texture off. */
 #EntityGradient {
     opacity: 0.1;
 }
@@ -223,7 +228,7 @@
     border-color: var(--olr-border-strong);
 }
 
-/* ---- Dropdown lists: a raised panel, rows with a quiet hover and the chrome colour for the row you're pressing. */
+/* ---- Dropdown lists: raised panel, rows light on hover. */
 .full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > CascadingMenu,
 .full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > FolderView,
 .full-screen-floating-block-anchor-container > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root {
@@ -246,12 +251,12 @@
 .cascading-menu__folder__entry:hover.virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
 .cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted,
 .cascading-menu__folder__entry.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
-    background-color: var(--olr-action);
+    background-color: var(--olr-hover-lit);
 }
 
-/* FM's navigation menus (the dropdowns under PORTAL, SQUAD...): hover was a bright violet */
+/* nav menu items: same hover as every other menu row (L25) */
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
-    background-color: var(--olr-hover);
+    background-color: var(--olr-hover-lit);
 }
 
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:active:enabled {
@@ -259,7 +264,6 @@
 }
 
 /* Drop-downs: outlined tiles; nav rows fixed 30px, tile #EntryKindSwitch 26px. */
-.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
     width: 183px;
     min-width: 183px;
@@ -267,7 +271,6 @@
     padding-left: 12px;
     padding-right: 8px;
 }
-.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
     height: 28px;
@@ -292,12 +295,12 @@
 /* hover/open: row lights (L24: match tile view picker rows have no tile); nav rows' tile covers it */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
-    background-color: var(--olr-action);
+    background-color: var(--olr-hover-lit);
 }
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover #EntryKindSwitch,
 .sub-dropdown-content-container.visual-highlighted.visual-highlighted.visual-highlighted #EntryKindSwitch {
-    background-color: var(--olr-action);
-    border-color: var(--olr-accent);
+    background-color: var(--olr-hover-lit);
+    border-color: var(--olr-hover-edge);
 }
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
     margin: -3px -28px 0 -24px;
@@ -321,8 +324,35 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
-    background-color: var(--olr-action);
-    border-color: var(--olr-accent);
+    background-color: var(--olr-hover-lit);
+    border-color: var(--olr-hover-edge);
+}
+
+/* L30 gear menu: tile fills its row (195px, -8px over the indicator margin), no lit ring; gaps = row borders */
+.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row {
+    height: 30px;
+    min-height: 30px;
+    max-height: 30px;
+    margin: 0 -8px 0 0;
+    padding-left: 14px;
+    padding-right: 10px;
+    background-color: rgba(29, 38, 50, 0.55);
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 5px;
+    align-items: center;
+}
+.fm-menu-dropdown #ShowDividerVisible {
+    margin-right: -8px;
+    padding: 2px 8px 6px 8px;
+    background-color: var(--olr-raised-2);
+}
+
+/* L25: menu separators: FM's 2px lilac-white line -> a slate hairline inset like the rows */
+.cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator {
+    border-top-width: 1px;
+    border-top-color: var(--olr-line);
+    margin: 3px 6px;
 }
 
 /* ---- Bookmarks: compact text tabs sharing the bar. */
@@ -337,8 +367,8 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     min-width: 0;
     overflow: hidden;
     justify-content: flex-start;
-    margin-left: 6px;
-    padding-left: 6px;
+    margin-left: 0;     /* L26: divider centred (Nathan 15 Dec shot: 15 USS left of it, 7 right) */
+    padding-left: 8px;
     border-left-width: 1px;
     border-left-color: var(--olr-border-strong);
 }
@@ -448,10 +478,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     display: none;
 }
 
-/* ---- Navigation tiles (Nathan 13 Dec 21:57: the top navigation in the style of the plugin's All tiles / Previous / Next
-   buttons, the more important items keeping their emphasis). Main sections: raised slate tiles with the strong outline,
-   the open section lit in Outlier's action blue. Sub-sections and their drop-downs: quieter tiles with the soft outline;
-   FM's underline still marks the open one. Tags from patch nav_tiles. */
+/* ---- Navigation tiles (Nathan 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
 .olr-nav-main.olr-nav-main {
     background-color: #25303E;        /* a step above the header bar (--olr-raised) */
     border-width: 1px;
@@ -466,8 +493,8 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 }
 
 .navigation-tab-portal-default-active-false:hover .olr-nav-main.olr-nav-main {
-    background-color: var(--olr-hover);
-    border-color: var(--olr-accent);
+    background-color: var(--olr-hover-soft);
+    border-color: var(--olr-hover-edge);
 }
 
 .navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {

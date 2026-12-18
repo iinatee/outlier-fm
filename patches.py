@@ -145,6 +145,30 @@ def portal_fixture_time(ctx):
     o.save_typetree(tt); return 'Time 62px'
 
 
+PORTAL_LT = ['position', 'inf', 'team-short-name', 'games-played', 'games-won', 'games-drawn', 'games-won-on-pens',
+             'games-lost-on-pens', 'games-lost', 'goals-for', 'goals-against', 'goal-difference', 'points']
+
+
+@patch(TABLE_VIEWS, 'Portal overview: league table gains Form, figures spread over the row')
+def portal_league_view(ctx):
+    """Portal > Overview league table (Nathan 15 Dec 18:18, "This section ... does nothing"). The team column took all the
+    spare width, so about 230 px sat empty between the names and Pld. FM's Form column (last five results, as in the
+    competition's own table; same cell factory) now closes the row, and the figures are 40-44 px instead of 32-36, so the
+    row reads edge to edge with roughly 90 px left after the longest name. Works full or sparse: the table always has every
+    team, and Form is simply empty before a team's first match. Form is the first column FM drops if the table is ever too
+    narrow (priority 9, desktop breakpoints like W/D/L). Conditions, order and breakpoints are otherwise FM's."""
+    V = _Views(ctx); PV = 'PortalLeagueTableTableViewSettings'
+    if PV not in V.views: print('SKIP: no', PV); return None
+    have = [c['m_columnID'] for c in V.views[PV][1]['m_tableView']['m_tableConfig']]
+    if have != PORTAL_LT: print('SKIP: portal league table is not the layout this was written for:', have); return None
+    size = {'team-short-name': (150, 120), 'games-played': (40, 36), 'goal-difference': (44, 36), 'points': (44, 40)}
+    cols = [V.col(c, *size.get(c, (40, 28) if c.startswith(('games-', 'goals-')) else (None, None)), frm=PV) for c in have]
+    form = V.col('form', 68, 56, 4, frm='CompetitionLeagueTableViewSettings')
+    form['m_columnMetadata']['m_priority'] = 9
+    V.setview(PV, cols + [form])
+    return 'Form added, figures 40-44 px'
+
+
 BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
 
 
@@ -918,6 +942,45 @@ def profile_height_row(ctx):
     return 'Height row'
 
 
+@patch(GLOBAL, 'Player profile: attribute columns boxed')
+def profile_attr_columns(ctx):
+    """Nathan 15 Dec 22:59: "box off the attributes properly - and on the player overview". The profile's attribute table
+    (AttributesTableTemplate: #Outfielder and #Goalkeeper, three columns each: Technical with Set Pieces, Mental, Physical
+    with height, goalkeeping and feet) had its columns loose in one panel. Each column gets Look's olr-attr-col (cards.uss:
+    inset panel, 1 px line, 5 px corners, 2/6 padding, as the hover card's) and is stretched so the three boxes share one
+    height. FM's gap between the columns stays between the boxes."""
+    t = ctx.tree('AttributesTableTemplate')
+    if not t or t.with_class('olr-attr-col'): print('SKIP: profile attribute columns: template not found'); return None
+    sides = t.named('Outfielder') + t.named('Goalkeeper')
+    sides = [s for s in sides if t.refs[s]['data'].get('m_FullTypeName') == 'UnityEngine.UIElements.VisualElement'
+             and any(c.startswith('frames-player-attributes') for c in t.refs[s]['data'].get('m_Classes') or [])]
+    cols = [c for s in sides for c in t.children(s)]
+    if len(sides) != 2 or len(cols) != 6 or any('flex-basis-0' not in (t.refs[c]['data'].get('m_Classes') or []) for c in cols):
+        print('SKIP: profile attribute columns: not the layout this was written for', len(sides), len(cols)); return None
+    for c in cols:
+        t.add_class(c, 'align-self-stretch'); t.add_class(c, 'olr-attr-col')
+    t.save()
+    return '6 columns boxed'
+
+
+@patch(GAMEWORLD, 'Line-up slots: "None Selected" stands out')
+def none_selected_slots(ctx):
+    """Nathan 15 Dec 23:25: "It should be clearer when a position is 'None selected'". A line-up slot with no player
+    (PlayerCell, and PlayerCellInMatch in match) shows FM's "None Selected" text (the invalid side of #playerValidSwitch)
+    in the same plain grey as a name. The text is tagged olr-none-sel; screens.uss marks it as a warning chip."""
+    n = 0; seen = []
+    for name in ('PlayerCell', 'PlayerCellInMatch'):
+        t = ctx.tree(name)
+        if not t: continue
+        sw = t.named('playerValidSwitch')
+        txt = [k for k in (t.children(sw[0]) if len(sw) == 1 else [])
+               if t.refs[k]['data'].get('m_FullTypeName') == 'SI.Bindable.SIText'
+               and (t.sd(t.refs[k]) or {}).get('data', {}).get('DebugDisplay') == 'None Selected']
+        if len(txt) != 1: print(f'SKIP: {name} "None Selected" text not found'); continue
+        n += t.add_class(txt[0], 'olr-none-sel'); t.save(); seen.append(name)
+    return f'{n} texts tagged in ' + ', '.join(seen) if n else None
+
+
 # The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
 # contract, Actions); his club with reputation, personality, media description and agreed playing time; and the coach's
 # verdict with current and potential ability.
@@ -1187,6 +1250,27 @@ def portal_league_and_stats(ctx):
     t.save(); return 'league table and player stats tagged'
 
 
+@patch(GAMEWORLD, 'Portal overview: league table boxed inside its tile, header on one line')
+def portal_league_table_box(ctx):
+    """Portal > Overview league table (Nathan 15 Dec 20:08, "the table just needs a little tidying/boxing"). The header and
+    rows sat loose in the tile's box between the competition drop-down and the legend, and the header was ragged: FM's
+    .table-header-height-20px leaves the figure header cells (Pld ... Form) 24 px tall, so their labels sat 2 px below Pos
+    and Team and their underline was clipped, leaving a line under Pos and Team only (dumps B23-s17-bn-table, p3-fx). The
+    league stage's table wrapper (its only child is the StreamedTable) gets olr-portal-table; screens.uss boxes it in the
+    place of FM's bottom padding (the section keeps its height) and gives its header cells the header's 20 px."""
+    t = ctx.tree('PortalAdaptiveContentBlock')
+    if t is None: print('SKIP: PortalAdaptiveContentBlock not found'); return None
+    def cls(r): return (t.refs[r].get('data') or {}).get('m_Classes') or []
+    def is_table(r): return (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('.StreamedTable')
+    lg = t.named('2_League')
+    wrap = [g for l in lg for c in t.children(l) for g in t.children(c)
+            if 'padding-bottom-global-padding-regular' in cls(g) and [k for k in t.children(g) if is_table(k)]]
+    if len(lg) != 1 or len(wrap) != 1 or len(t.children(wrap[0])) != 1:
+        print('SKIP: portal league table wrapper not found once', len(lg), len(wrap)); return None
+    t.add_class(wrap[0], 'olr-portal-table')
+    t.save(); return 'league table wrapper tagged'
+
+
 @patch(GAMEWORLD, 'Fixtures & Results: each fixture boxed')
 def fixtures_boxed(ctx):
     """Competition > Fixtures & Results: each day's fixtures were loose rows on one big panel with FM's alternate-row
@@ -1285,52 +1369,9 @@ def nav_tiles(ctx):
     return ', '.join(done) or None
 
 
-# ---------------------------------------------------------------- report headers: slate, not a full club-colour band
-
-# Nathan 13 Dec 21:50: "Why are some screens completely dark and some screens yellow - pick one or the other". The yellow
-# band across the top of player, staff and team reports (and the club / nation site headers) is an SIGradient whose
-# colours FM binds to the club's title-bar colour (Roda: yellow) in code, so no stylesheet reaches it. Each becomes the
-# fixed gradient FM uses elsewhere (StaticSIGradientColours) in Outlier's raised slates; the club's colour stays as an
-# accent in the header stripe and crests.
-SLATE_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
-                 'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
-                 'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
-                 # Portal > News Home and the other news sites (B1 audit 14 Dec: yellow club wash behind 'News Home')
-                 'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
-                 'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
-# competition headers keep their colours (Nathan 14 Dec 08:20, reverses A1214-L07)
-
-
-@patch(GAMEWORLD, 'Report and site headers: slate instead of a full club-colour band')
-def report_headers_slate(ctx):
-    import copy
-    src = ctx.objs.get('TacticalPlannerHeader')
-    tmpl = None
-    if src:
-        for r in src.read_typetree()['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if isinstance(f, dict) and f['m_target']['m_guid'] == STATIC_GRADIENT: tmpl = f; break
-    if tmpl is None: print('SKIP: report headers: static gradient template not found'); return None
-    b = bytearray(tmpl['m_inputs']['m_variable']['m_argumentBytes'])
-    at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
-    if len(at) != 2: print('SKIP: report headers: static gradient arguments changed'); return None
-    for i, colour in zip(at, (_rgba('#25303E'), _rgba('#1A222D'))): b[i:i + 16] = colour
-    done = []
-    for name in SLATE_HEADERS:
-        o = ctx.objs.get(name)
-        if not o: print(f'SKIP: report headers: {name} not found'); continue
-        tt = o.read_typetree(); n = 0
-        for r in tt['references']['RefIds']:
-            d = r.get('data') or {}
-            f = d.get('BindGradientFunc')
-            if not isinstance(f, dict) or f['m_target']['m_guid'] == STATIC_GRADIENT: continue
-            args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
-            if b'TitlebarBackgroundColour' not in args and b'SecondaryColor' not in args: continue
-            new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
-            d['BindGradientFunc'] = new; n += 1
-        if n: o.save_typetree(tt); done.append(f'{name} {n}')
-        else: print(f'SKIP: report headers: no club gradient in {name}')
-    return ', '.join(done) or None
+# ---------------------------------------------------------------- report headers: club colour kept, muted
+# The report and site headers (player, staff, team, club, nation, news) are toned like the hover card banner, not slated:
+# menus.report_headers_toned (Nathan 15 Dec 22:40, A1215-L29).
 
 
 # ---------------------------------------------------------------- in-game backdrop (club colour as an accent)
