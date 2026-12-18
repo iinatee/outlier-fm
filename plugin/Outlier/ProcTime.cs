@@ -63,7 +63,9 @@ internal static class ProcTime
     internal static void Opened(VisualElement panel)
     {
         var c = Find(panel, 0);
-        if (c != null) Track(c, "panel opened #" + panel.name, Time.realtimeSinceStartup);
+        if (c == null) return;
+        _lastHidden = null;   // 0.7.76: FM opened it: shown again
+        Track(c, "panel opened #" + panel.name, Time.realtimeSinceStartup);
     }
 
     internal static bool Contains(VisualElement e) => Find(e, 0) != null;
@@ -91,9 +93,116 @@ internal static class ProcTime
         return null;
     }
 
-    private static void Track(VisualElement c, string via, float now)
+    // 0.7.76 (Nathan 18 Dec: "The analysis didn't load yesterday; regardless of how much time the game was loaded
+    // for"; "The graphs literally wouldn't load"). FM nests its card: a plain VisualElement named ProcessingCard,
+    // which FM keeps attached and shown between Continues, holds the SI.Bindable.Panel ProcessingCard, which FM shows
+    // and hides on each Continue (PanelAnimator Show/Hide; display none once hidden). Every log since 14 Dec (B27,
+    // B54-B75, 17 Dec) has it: once card #1 (the panel) closed, the 0.5 s look found the outer element ("card #2
+    // ... VisualElement seen via scan"), full size ("first layout 2258x945 at 49 ms") while the tiles in it had no
+    // layout until FM's next Show ("laid 4777"). Tracking the outer element, Outlier never saw that Continue end when
+    // FM hid the panel inside it ("card #2 closed ... after 223375 ms", when the match took the card down; B75:
+    // 294203 ms), and from FM's next Show (tiles laid out) Calm.Hold ran every frame. So when Nathan pressed Continue
+    // before the league read had run (17 Dec: 12 s after loading), it never ran: "league waiting to start" all
+    // session, the one-line strip on every hover card, no Squad Data, no profile or comparison pizzas. Now:
+    // - the 0.5 s look takes a card only while a tile of it is laid out (CardUp), and then the innermost card element
+    //   around that tile (the panel FM shows and hides), so the outer element is never tracked; nor a card FM has
+    //   played its hide on while it is still drawn (_lastHidden);
+    // - FM's Show on the card's panel tracks it, just after FM's Play, as its panel opening does (PlayPostfix): every
+    //   Continue is timed, faded in and has its tables held, as only the first Continue of a session was before (a
+    //   tile's content is judged once the tile is laid out, so content already there shows with the card);
+    // - a card counts as closed when it or anything above it is display none or hidden (Shown, looked at every
+    //   0.25 s from 0.25 s after it is tracked: FM's display change can read a frame late), or once FM's hide on it
+    //   has played and its fade-out is over (HideGrace);
+    // - after its first 0.5 s, reads are held only while a tile of the card is laid out (_tilesUp), whatever is
+    //   tracked;
+    // - Calm has its own limit on how long a read can be kept waiting (Calm.MayRead), so no future miss here can
+    //   starve the reads again.
+    private static float _visAt, _hideAt = -1f;
+    private static bool _vis, _tilesUp;
+    private static string _hiddenBy = "";
+    private static VisualElement _lastHidden;   // the card root FM last played its hide on, until it shows or opens it again
+    private static IntPtr _playPtr;             // the animator of the Play under way, and whether its root is the card's
+    private static bool _playCard;              // (the prefix's answer, kept for the postfix: one look per Play)
+
+    private static bool CardPlay(PanelAnimator a)
     {
-        if (_root != null && _root.Pointer == c.Pointer && _root.panel != null) return;
+        if (a.Pointer == _playPtr) return _playCard;
+        _playPtr = a.Pointer;
+        _playCard = IsCardRoot(a.m_root);
+        return _playCard;
+    }
+
+    // 0.7.76: the first card element on screen at most 5 levels down (display none passed over with all it holds)
+    private static VisualElement FindShown(VisualElement e, int d)
+    {
+        if (e == null || d > 5) return null;
+        if (e.resolvedStyle.display == DisplayStyle.None) return null;
+        if (IsCard(e)) return Shown(e, out _) ? e : null;
+        for (int i = 0; i < e.hierarchy.childCount; i++) { var r = FindShown(e.hierarchy[i], d + 1); if (r != null) return r; }
+        return null;
+    }
+
+    // 0.7.76: the card to track under a card element on screen: the innermost card element around its first tile
+    // that is laid out (FM's panel inside the outer element), or null when none of its tiles is (a card FM keeps
+    // hidden: its tiles have no layout). Display none is passed over with all it holds; bounded as Collect.
+    private static VisualElement CardUp(VisualElement c)
+    {
+        var st = new Stack<(VisualElement, int)>();
+        st.Push((c, 0));
+        int n = 0;
+        while (st.Count > 0 && n++ < 4000)
+        {
+            var (e, d) = st.Pop();
+            if (e.resolvedStyle.display == DisplayStyle.None) continue;
+            if (Array.IndexOf(Tiles, e.name) >= 0)
+            {
+                var l = e.layout;
+                if (!(l.width > 1 && l.height > 1)) continue;
+                int up = 0;
+                for (var a = e.hierarchy.parent; a != null && up < 40; a = a.hierarchy.parent, up++)
+                {
+                    if (IsCard(a)) return a;
+                    if (a.Pointer == c.Pointer) break;
+                }
+                return c;
+            }
+            if (d > 25) continue;
+            for (int i = 0; i < e.hierarchy.childCount; i++) st.Push((e.hierarchy[i], d + 1));
+        }
+        return null;
+    }
+
+    // On screen: attached, and neither the element nor anything above it is display none or hidden.
+    private static bool Shown(VisualElement e, out string why)
+    {
+        why = "";
+        if (e == null || e.panel == null) { why = "detached"; return false; }
+        if (e.resolvedStyle.visibility == Visibility.Hidden) { why = "hidden (visibility)"; return false; }   // inherited: the element's own says it all
+        int up = 0;
+        for (var a = e; a != null && up < 200; a = a.hierarchy.parent, up++)
+        {
+            if (a.resolvedStyle.display != DisplayStyle.None) continue;
+            why = a.Pointer == e.Pointer ? "hidden (display none)" : $"hidden (display none {up} level{(up == 1 ? "" : "s")} above it, #{a.name})";
+            return false;
+        }
+        return true;
+    }
+
+    // a is b, or one holds the other (FM's animator root is the card's panel; the tracked element is that panel, or
+    // may be an element around it or inside it)
+    private static bool Related(VisualElement a, VisualElement b)
+    {
+        if (a == null || b == null) return false;
+        int up = 0;
+        for (var x = b; x != null && up < 200; x = x.hierarchy.parent, up++) if (x.Pointer == a.Pointer) return true;
+        up = 0;
+        for (var x = a.hierarchy.parent; x != null && up < 200; x = x.hierarchy.parent, up++) if (x.Pointer == b.Pointer) return true;
+        return false;
+    }
+
+    private static void Track(VisualElement c, string via, float now, bool fade = true)
+    {
+        if (_root != null && _root.Pointer == c.Pointer && _root.panel != null) { _hideAt = -1f; return; }
         bool reused = SeenRoots.Contains(c.Pointer);
         SeenRoots.Add(c.Pointer);
         if (_out != null && _outRoot != null && (_outRoot.Pointer == c.Pointer || Near(_outRoot, 0) && Find(_outRoot, 0)?.Pointer == c.Pointer))
@@ -104,13 +213,15 @@ internal static class ProcTime
         Held.Clear();
         Calm.Screen("the Continue card");
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
+        _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false;   // FM's display change can read a frame late: looked at from 0.25 s
         for (int i = 0; i < 8; i++) { Exists[i] = Laid[i] = Filled[i] = -1; El[i] = null; TableTile[i] = false; }
         // A1214-L22 attempt 2 (a): the card fades in from 0 over 0.18 s from the moment it is seen (never waiting for
         // data), paced by the clock (Fade), so a stall jumps it forward instead of holding it faint; not on a slow frame.
+        // 0.7.76: not a card the 0.5 s look found already on screen (a fade from 0 there would blink it out and back).
         bool slow = Time.unscaledDeltaTime > 0.05f;
-        bool eased = !slow && Fade.In(c, InDur, 0f);
+        bool eased = fade && !slow && Fade.In(c, InDur, 0f);
         _inAt = eased ? now : -1f; _inEndAt = -1f; _faded = 0; _firstFade = -1f; _maxFrame = 0f; _outPath = ""; _procLogged = false;
-        _inWhy = eased ? "" : slow ? $"shown at once (slow frame {Time.unscaledDeltaTime * 1000:0} ms)" : "shown at once (opacity already set by something else)";
+        _inWhy = eased ? "" : !fade ? "shown as FM drew it (found on screen by the 0.5 s look)" : slow ? $"shown at once (slow frame {Time.unscaledDeltaTime * 1000:0} ms)" : "shown at once (opacity already set by something else)";
         if (_smoothNotes++ < 4) Out.Line($"proc: card #{_cards} {(eased ? $"fades in from 0 over {InDur:0.00} s" : _inWhy)}");
         var l = c.layout;
         Line($"card #{_cards} '{c.name}' {Fm.Cls(c)} seen via {via}; {(reused ? "SAME instance as an earlier Continue (FM keeps it alive)" : "NEW instance (built for this Continue)")}; layout {l.width:0}x{l.height:0}, opacity {c.resolvedStyle.opacity:0.00}, display {c.resolvedStyle.display}, frame {Time.frameCount}");
@@ -125,8 +236,9 @@ internal static class ProcTime
             if (f > _maxFrame) _maxFrame = f;
             if (_inAt >= 0 && _inEndAt < 0 && now - _inAt >= InDur) _inEndAt = now;
             if (Held.Count > 0) TickTables(now);   // every frame while a table is held (its "two frames in a row")
-            // background reads wait while a real Continue fills (not a card FM keeps hidden: its tiles never lay out)
-            if (now - _t0 < 0.5f || Array.Exists(Laid, x => x >= 0)) Calm.Hold("the Continue card");
+            // background reads wait while a real Continue fills (not a card FM keeps hidden: its tiles never lay out;
+            // 0.7.76: only while a tile of it is laid out now, and not once it is hidden above)
+            if (_vis && (now - _t0 < 0.5f || _tilesUp)) Calm.Hold("the Continue card");
         }
         if (_root == null)
         {
@@ -134,11 +246,19 @@ internal static class ProcTime
             _scanAt = now + 0.5f;
             try
             {
+                // 0.7.76: a card FM played its hide on and that is still drawn (faded out) is not taken; once it has been
+                // off the screen, a card on screen again is a new Continue, however FM showed it
+                if (_lastHidden != null && !Shown(_lastHidden, out _)) _lastHidden = null;
                 var panels = UIElementsRuntimeUtility.GetSortedPlayerPanels();
                 for (int i = 0; i < panels.Count; i++)
                 {
-                    var c = Find(panels[i]?.visualTree, 0);
-                    if (c != null && c.resolvedStyle.display != DisplayStyle.None) { Track(c, "scan", now); break; }
+                    // 0.7.76: only a card whose tiles are on screen, and then FM's panel itself (not the outer element
+                    // FM keeps between Continues: every "card #2 ... seen via scan" since 14 Dec)
+                    var o = FindShown(panels[i]?.visualTree, 0);
+                    var c = o != null ? CardUp(o) : null;
+                    if (c == null || _lastHidden != null && Related(_lastHidden, c)) continue;
+                    Track(c, "scan", now, false);
+                    break;
                 }
             }
             catch { }
@@ -147,13 +267,25 @@ internal static class ProcTime
         if (now < _next) return;
         _next = now + 0.05f;
         int ms(float t) => (int)((t - _t0) * 1000);
-        if (_root.panel == null || _root.resolvedStyle.display == DisplayStyle.None)
+        if (now >= _visAt)
         {
-            Summary(now, _root.panel == null ? "detached" : "hidden (display none)");
+            _visAt = now + 0.25f;
+            _vis = Shown(_root, out _hiddenBy);
+        }
+        string closed = _root.panel == null ? "detached"
+            : now - _t0 >= 0.25f && _root.resolvedStyle.display == DisplayStyle.None ? "hidden (display none)"
+            : !_vis ? _hiddenBy
+            : _hideAt >= 0f && _out == null && now - _hideAt > HideGrace ? $"FM played its hide {(now - _hideAt) * 1000:0} ms ago"
+            : null;
+        if (closed != null)
+        {
+            Summary(now, closed);
             RevealAll();
             ReleaseTables("the card closed");
             ProcLine(now);
             _root = null;
+            _hideAt = -1f;
+            _scanAt = now + 0.5f;   // 0.7.76: the 0.5 s look starts again from here
             Calm.Screen("after the Continue card");   // FM fills the screen under it next
             return;
         }
@@ -170,12 +302,28 @@ internal static class ProcTime
             {
                 Exists[i] = now;
                 TableTile[i] = Tabled[i] && FindTables(i, e, now) > 0;
-                if (!TableTile[i] && !HasContent(e)) HideContent(i, e, now);   // a table tile holds its rows instead
             }
-            if (Laid[i] < 0 && e.layout.width > 1 && e.layout.height > 1) Laid[i] = now;
+            if (Laid[i] < 0 && e.layout.width > 1 && e.layout.height > 1)
+            {
+                Laid[i] = now;
+                // 0.7.76: a tile's content is judged once the tile is laid out, not at first sight: FM's Show tracks the
+                // card while its panel still reads display none, when its texts have no layout and so read as "no
+                // content" (a table tile holds its rows instead)
+                if (!TableTile[i] && !HasContent(e)) HideContent(i, e, now);
+            }
             // (b) content that arrives before the card's fade is halfway waits until then (no tile ahead of the card)
             if (Laid[i] >= 0 && HasContent(e) && (Hidden[i] == null || _inAt < 0 || now - _inAt >= InDur * 0.5f)) { Filled[i] = now; RevealContent(i, true); }
         }
+        // 0.7.76: a tile of the card laid out now (a hidden card's tiles have no layout): the reads' hold needs one
+        bool up = false;
+        for (int i = 0; i < 8 && !up; i++)
+        {
+            var e = El[i];
+            if (e == null || e.panel == null) continue;
+            var r = e.layout;
+            up = r.width > 1 && r.height > 1;
+        }
+        _tilesUp = up;
         // FM may build a tile's table a moment after the tile: looked for again at 0.1, 0.25 and 0.5 s
         if (_walkAt > 0 && now - _t0 >= _walkAt)
         {
@@ -434,6 +582,7 @@ internal static class ProcTime
 
     // ---- A1214-L22 attempt 2: timing of the card's fades, and its fade-out through FM's panel animator ----
     private const float InDur = 0.18f, OutWall = 0.5f;
+    private const float HideGrace = 0.3f;   // 0.7.76: FM's hide played and its fade-out over: the card counts as closed this long after the hide
     private const int OutMs = 150;
     private const long OutStepMs = 33;
     private static float _inAt = -1f, _inEndAt = -1f, _firstFade = -1f, _maxFrame;
@@ -466,10 +615,11 @@ internal static class ProcTime
     internal static bool PlayPrefix(PanelAnimator a, PanelAnimationDirection direction, bool animate)
     {
         if (_outReenter) return true;
+        _playPtr = IntPtr.Zero;   // a new Play: looked at afresh
         try
         {
             var root = a.m_root;
-            if (!IsCardRoot(root)) return true;
+            if (!CardPlay(a)) return true;
             if (_outNotes++ < 4) Out.Line($"procfade: FM plays {direction} on the Continue card #{root.name} [{Fm.Cls(root)}] (animate {animate}, {a.m_durationMs} ms)");
             if (direction == PanelAnimationDirection.Show)
             {
@@ -477,8 +627,12 @@ internal static class ProcTime
                 if (_durFixed != null && _durFixed.Pointer == a.Pointer && _outWas >= 0) { a.m_durationMs = _outWas; _durFixed = null; }
                 if (_out != null && _out.Pointer == a.Pointer) { _outPath += "; FM showed the card again before the fade ended"; EndOut(); }
                 ClearLeft();
-                return true;
+                return true;   // 0.7.76: tracked just after FM's Play (PlayPostfix)
             }
+            // 0.7.76: FM hides the card being tracked: it counts as closed once the hide has played and the fade-out is
+            // over (Tick), however FM then takes it off the screen; the 0.5 s look leaves it alone until FM shows it again
+            _lastHidden = root;
+            if (_root != null && Related(root, _root)) _hideAt = Time.realtimeSinceStartup;
             if (root.panel == null || root.resolvedStyle.display == DisplayStyle.None || root.resolvedStyle.opacity < 0.05f) return true;   // no card on screen to fade
             // (c) the hide, opacity only; its length is set after FM's Play (Play sets its own: B61)
             if (!animate)
@@ -496,11 +650,24 @@ internal static class ProcTime
 
     internal static void PlayPostfix(PanelAnimator a, PanelAnimationDirection direction)
     {
-        if (_outReenter || direction != PanelAnimationDirection.Hide) return;
+        if (_outReenter) return;
         try
         {
+            bool card = CardPlay(a);
+            _playPtr = IntPtr.Zero;
+            if (!card) return;
+            if (direction == PanelAnimationDirection.Show)
+            {
+                // 0.7.76: FM shows the card: tracked here, just after FM's Play, as its panel opening does (Opened). FM
+                // calls that only when it opens the panel anew (the first Continue of a session, and some later ones:
+                // B59, B60, B63); on the other Continues it only plays its Show, as on 17 Dec
+                var root = a.m_root;
+                _lastHidden = null;
+                var c = IsCard(root) ? root : Find(root, 0);
+                if (c != null) Track(c, "FM's show #" + root.name, Time.realtimeSinceStartup);
+                return;
+            }
             if (_out != null && _out.Pointer == a.Pointer) return;   // handled (replayed hide)
-            if (!IsCardRoot(a.m_root)) return;
             StartOut(a, "FM's hide faded" + Lengthen(a));
         }
         catch { }

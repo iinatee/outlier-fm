@@ -71,17 +71,47 @@ internal static class Calm
     }
 
     // A background read about to send FM more: false while FM fills a screen (said once per run in the log, 4 times).
-    private static float _toldAt = -1f;
+    // 0.7.76: when the reader or the reason changes, else once a minute (Hold moves _since on every frame of a long
+    // hold, which would spend all 4 notes in 3 frames)
+    private static float _toldClock = -100f;
+    private static string _toldWho = "", _toldWhy = "";
     public static bool MayRead(string who)
     {
-        if (!Busy) return true;
-        if (_toldAt != _since && _notes < 4)
+        float now = Time.realtimeSinceStartup;
+        if (!Busy) { Waits.Remove(who); return true; }
+        if (Overdue(who, now)) return true;
+        if ((_toldWho != who || _toldWhy != _why || now - _toldClock >= 60f) && _notes < 4)
         {
-            _toldAt = _since;
+            _toldWho = who;
+            _toldWhy = _why;
+            _toldClock = now;
             _notes++;
             Out.Line($"calm: {who} read waits while FM fills a screen ({_why}); {Fm.InFlight} asks of the last 10 s still with FM");
         }
         return false;
+    }
+
+    // 0.7.76 (Nathan 18 Dec, "The analysis didn't load yesterday; regardless of how much time the game was loaded
+    // for"): on 17 Dec a Continue card that was never seen to close (ProcTime) held every read for the whole session.
+    // Whatever holds them, a read is now never kept waiting more than MaxWait in a row: it then goes ahead for Pass
+    // (time to send what it has to send; the league read needs ~40 frames), said in the log. A pause shorter than
+    // that (screens, a Continue) is unchanged. A wait ends when the read is let through or stops asking (2 s).
+    private const float MaxWait = 45f, Pass = 30f;
+    private sealed class Wait { public float From, Last, PassUntil = -1f; }
+    private static readonly Dictionary<string, Wait> Waits = new();
+    private static int _overNotes;
+
+    private static bool Overdue(string who, float now)
+    {
+        if (!Waits.TryGetValue(who, out var w)) { Waits[who] = new Wait { From = now, Last = now }; return false; }
+        if (now < w.PassUntil) { w.Last = now; return true; }
+        if (now - w.Last > 2f) { w.From = now; w.PassUntil = -1f; }   // it had stopped asking: a new wait
+        w.Last = now;
+        if (now - w.From < MaxWait) return false;
+        w.PassUntil = now + Pass;
+        w.From = now + Pass;   // after the pass, a fresh MaxWait before the next one
+        if (_overNotes++ < 4) Out.Line($"calm: {who} read goes ahead after {MaxWait:0} s of waiting (still held by: {_why}); it may send FM its asks for the next {Pass:0} s");
+        return true;
     }
 }
 
