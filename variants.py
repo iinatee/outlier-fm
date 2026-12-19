@@ -1,0 +1,87 @@
+"""The skin folder for each screen shape Outlier is built for (docs/release-16x9.md).
+
+21:9 is skin/outlier exactly. 16:9 is skin/outlier with two kinds of declared change:
+- files in skin/variants/16x9/ replace (or add to) the files at the same path, e.g. the backdrop pictures drawn for a
+  16:9 screen;
+- USS_EDITS change single rules: each names a sheet, the rule's selector exactly as written there (whitespace and
+  comments aside) and the properties to set (None removes one); None instead of the properties drops the rule.
+An edit whose selector isn't in its sheet exactly once raises ValueError, so a renamed rule can't ship unedited.
+
+Used by the installer (and its selftest) and by the tests. Needs only the standard library.
+"""
+import os, re
+
+ASPECTS = ('21:9', '16:9')                 # the same as engine.ASPECTS (engine needs UnityPy; this must not)
+OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose files replace the skin folder's
+
+# (sheet, selector, {property: value or None} or None), applied in order. Values are filled in by the 16:9 tasks.
+USS_EDITS = {'21:9': [], '16:9': []}
+
+
+def _check(aspect):
+    if aspect not in ASPECTS: raise ValueError(f'unknown screen shape {aspect!r}: one of {", ".join(ASPECTS)}')
+
+
+def _walk(root):
+    out = {}
+    for d, _, names in os.walk(root):
+        for n in names:
+            p = os.path.join(d, n)
+            with open(p, 'rb') as f: out[os.path.relpath(p, root).replace(os.sep, '/')] = f.read()
+    return out
+
+
+_COMMENT = re.compile(r'/\*.*?\*/', re.S)
+
+
+def _norm(sel):
+    return ' '.join(_COMMENT.sub(' ', sel).split())
+
+
+def _masked(css):
+    """css with every comment blanked to spaces, so rule positions match the original"""
+    return _COMMENT.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), css)
+
+
+def _set(body, prop, value):
+    """body with prop set to value, removed (value None) or appended"""
+    decl = re.compile(r'(?<![\w-])' + re.escape(prop) + r'\s*:[^;}]*;?')
+    if value is None:
+        return re.sub(r'(\n[ \t]*|[ \t]*)(?<![\w-])' + re.escape(prop) + r'\s*:[^;}]*;?', '', body, count=1)
+    if decl.search(body):
+        return decl.sub(lambda m: f'{prop}: {value};', body, count=1)
+    trail = re.search(r'\s*$', body).group(0); core = body[:len(body) - len(trail)]
+    if '\n' in body:
+        indents = re.findall(r'\n([ \t]*)\S', body)
+        return core + f'\n{indents[-1] if indents else "    "}{prop}: {value};' + trail
+    return core + f' {prop}: {value};' + trail
+
+
+def edit(css, selector, props):
+    """css with the one rule whose selector is selector changed as props says (None drops the rule)"""
+    hits = [m for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', _masked(css)) if _norm(m.group(1)) == _norm(selector)]
+    if len(hits) != 1: raise ValueError(f'{selector!r}: {len(hits)} rules (need exactly 1)')
+    m = hits[0]
+    if props is None:                       # from the selector's first character to the brace, and its line end
+        start = m.start(1) + len(m.group(1)) - len(m.group(1).lstrip())
+        end = m.end() + (1 if css[m.end():m.end() + 1] == '\n' else 0)
+        return css[:start] + css[end:]
+    body = css[m.start(2):m.end(2)]
+    if '/*' in body: raise ValueError(f'{selector!r}: a comment inside the rule; edit it by hand')
+    for prop, value in props.items(): body = _set(body, prop, value)
+    return css[:m.start(2)] + body + css[m.end(2):]
+
+
+def skin(base, aspect, overlays=None):
+    """{relative path: bytes} of the skin folder for aspect. base is the 21:9 folder (skin/outlier); overlays is the
+    folder holding the per-shape folders (default: skin/variants beside base)."""
+    _check(aspect)
+    files = _walk(base)
+    sub = OVERLAY_DIRS.get(aspect)
+    if sub:
+        over = os.path.join(overlays or os.path.join(os.path.dirname(os.path.abspath(base)), 'variants'), sub)
+        if os.path.isdir(over): files.update(_walk(over))
+    for sheet, selector, props in USS_EDITS.get(aspect, []):
+        if sheet not in files: raise ValueError(f'{sheet}: not in the skin')
+        files[sheet] = edit(files[sheet].decode('utf-8'), selector, props).encode('utf-8')
+    return files

@@ -11,11 +11,17 @@ Backups and a record of what was installed (with SHA-256 hashes) are kept in
   Documents\\Sports Interactive\\Football Manager 27\\skins\\outlier-backup\\
 Running it again after a game update backs up the game's new files and patches those.
 
+Screen shape: Outlier is built for 21:9 (3440 x 1440) or 16:9 (docs/release-16x9.md). Each release's installer is
+packaged with its shape (variant.json beside it; none means 21:9), and --aspect 16:9 or --aspect 21:9 overrides it.
+
 Options (mainly for testing):  --skins-dir <FM27 skins folder>  --game-dir <FM27 install folder>
                                --install | --uninstall  (skip the menu)   --yes  (no questions)
+                               --aspect 21:9 | 16:9  (screen shape)
                                --selftest  (check the packaged installer and exit)
 """
 import hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
+
+import variants
 
 VERSION = '0.1.0'
 NAME = 'Outlier'
@@ -38,6 +44,18 @@ def opt(name):
         i = ARGS.index(name)
         if i + 1 < len(ARGS): return ARGS[i + 1]
     return None
+
+
+def chosen_aspect():
+    """the screen shape to install: --aspect, else the packaged variant.json, else 21:9"""
+    a = opt('--aspect')
+    if a is None:
+        try:
+            with open(here('variant.json')) as f: a = json.load(f)['aspect']
+        except FileNotFoundError:
+            a = '21:9'
+    if a not in variants.ASPECTS: raise SystemExit(f'Unknown screen shape {a!r}: use {" or ".join(variants.ASPECTS)}.')
+    return a
 
 
 def say(msg=''):
@@ -163,13 +181,14 @@ def skin_files(root):
     return sorted(out)
 
 
-def install_skin(skins, st):
-    src, dst = skin_source(), os.path.join(skins, SKIN_FOLDER)
+def install_skin(skins, st, aspect='21:9'):
+    dst = os.path.join(skins, SKIN_FOLDER)
     new = {}
-    for rel in skin_files(src):
+    for rel, data in sorted(variants.skin(skin_source(), aspect).items()):
         to = os.path.join(dst, *rel.split('/'))
         os.makedirs(os.path.dirname(to), exist_ok=True)
-        shutil.copyfile(os.path.join(src, *rel.split('/')), to); new[rel] = sha(to)
+        with open(to, 'wb') as f: f.write(data)
+        new[rel] = sha(to)
     gone = [rel for rel in st['skin_files'] if rel not in new]       # files an earlier version installed and this one doesn't
     for rel in gone: _remove_skin_file(dst, rel, st['skin_files'][rel])
     st['skin_files'] = new
@@ -224,7 +243,7 @@ def restore_bundle(lay, bdir, st, b):
     st['patched'].pop(b, None)
 
 
-def install_layouts(game, bdir, st):
+def install_layouts(game, bdir, st, aspect='21:9'):
     eng = patcher()
     lay = os.path.join(game, LAYOUT_SUBDIR); orig = os.path.join(bdir, 'originals'); os.makedirs(orig, exist_ok=True)
     targets = eng.bundles()
@@ -245,7 +264,7 @@ def install_layouts(game, bdir, st):
     out = tempfile.mkdtemp(prefix='outlier-')
     try:
         say('  Patching (this takes a minute)...')
-        written = eng.run(orig, out, log=lambda m: say('    ' + m))
+        written = eng.run(orig, out, log=lambda m: say('    ' + m), aspect=aspect)
         for b in targets:
             if b in written:
                 shutil.copyfile(os.path.join(out, b), os.path.join(lay, b)); st['patched'][b] = sha(os.path.join(lay, b))
@@ -317,16 +336,18 @@ def remove_catalog(game, bdir, st):
 
 
 # ---------------------------------------------------------------- main
-def install(skins, game):
+def install(skins, game, aspect=None):
+    aspect = aspect or chosen_aspect()
     bdir = os.path.join(skins, BACKUP_FOLDER); os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
-    say('Installing...')
+    say(f'Installing (for a {aspect} screen)...')
     others = other_patchers(game)
     if others and patcher().bundles():
         say(f'  {", ".join(others)} has patched files in the game. Outlier patches FM\'s untouched files.')
         say('  Uninstall it, or use Steam\'s "Verify integrity of game files", then run this again.')
         if not ask('  Patch on top of it anyway?', 'n'): return bdir
-    install_skin(skins, st); save_state(bdir, st)
-    install_layouts(game, bdir, st); save_state(bdir, st)
+    st['aspect'] = aspect
+    install_skin(skins, st, aspect); save_state(bdir, st)
+    install_layouts(game, bdir, st, aspect); save_state(bdir, st)
     install_catalog(game, bdir, st); save_state(bdir, st)
     say(); say('Done. Start Football Manager 27 and choose Outlier in Preferences (the skin list is at the bottom).')
     return bdir
@@ -354,7 +375,7 @@ def main():
         say('Football Manager 27 wasn\'t found in your Steam libraries.')
         game = ask_folder('the Football Manager 27 game folder', lambda p: os.path.isdir(os.path.join(p, LAYOUT_SUBDIR)))
         if not game: return
-    say(f'Skins: {skins}'); say(f'Game:  {game}'); say()
+    say(f'Skins: {skins}'); say(f'Game:  {game}'); say(f'Screen shape: {chosen_aspect()}'); say()
 
     if '--install' in ARGS: choice = '1'
     elif '--uninstall' in ARGS: choice = '2'
@@ -383,7 +404,10 @@ def selftest():
     for need in ('skin.json', 'main.uss', 'styles/theme.uss'):
         assert need in files, f'{need} missing from the packaged skin'
     with open(os.path.join(skin_source(), 'skin.json')) as f: assert json.load(f)['Name'] == NAME
-    say(f'selftest ok: {NAME} {VERSION}, UnityPy {UnityPy.__version__}, {len(files)} skin files, {len(eng.PATCHES)} patches')
+    assert sorted(variants.skin(skin_source(), '21:9')) == files, 'the 21:9 skin is not the packaged folder'
+    shapes = {a: len(variants.skin(skin_source(), a)) for a in variants.ASPECTS}       # raises if an edit can't apply
+    say(f'selftest ok: {NAME} {VERSION}, UnityPy {UnityPy.__version__}, {len(files)} skin files, {len(eng.PATCHES)} patches, '
+        f'installs for {chosen_aspect()} (skin files per shape: {shapes})')
 
 
 if __name__ == '__main__':
