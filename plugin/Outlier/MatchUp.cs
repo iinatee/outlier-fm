@@ -94,7 +94,8 @@ internal static class MatchUp
         FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase),
         LastH = new(StringComparer.OrdinalIgnoreCase), LastA = new(StringComparer.OrdinalIgnoreCase);
     private static bool _haveLast, _newsSettled;
-    private static int _agree, _holds, _holdNotes, _elseNotes;
+    // _else*: reads of another match's news; _blank*: reads with no team heading (fourth review: each its own budget)
+    private static int _agree, _holds, _holdNotes, _elseHolds, _elseNotes, _blankHolds, _blankNotes;
     private static float _fixtureAt;
     private static List<Pick> _showH, _showA;
     private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines, _scanFails;
@@ -164,7 +165,7 @@ internal static class MatchUp
         _scope = null;
         Sides[0] = Sides[1] = null;
         _part = 0; _cols = null; _rowsMade = 0; _rowMs = _rowMs1 = 0;
-        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); LastH.Clear(); LastA.Clear(); _haveLast = _newsSettled = false; _agree = _holds = 0; _fixtureAt = 0f; _missed = null;
+        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); LastH.Clear(); LastA.Clear(); _haveLast = _newsSettled = false; _agree = _holds = _elseHolds = _blankHolds = 0; _fixtureAt = 0f; _missed = null;
         _showH = _showA = null; _fillOut = _showOut = _showRanks = -1;
         _newsVer = 0; _newsUntil = _newsAt = 0f;
         _hn = _an = _rawH = _rawA = _nameH = _nameA = _fillH = _fillA = _whyH = _whyA = null;
@@ -386,7 +387,7 @@ internal static class MatchUp
             _newsUntil = now + 1.5f;
             // names read for another fixture are let go at once (0.7.84: before the read, which a new fixture's outs now
             // pass only when a second read agrees)
-            _haveLast = false; _agree = _holds = 0;
+            _haveLast = false; _agree = _holds = _elseHolds = _blankHolds = 0;
             _fixtureAt = now;
             _newsSettled = _news == null;
             if (OutH.Count + OutA.Count > 0) { OutH.Clear(); OutA.Clear(); _outVer++; }
@@ -570,13 +571,19 @@ internal static class MatchUp
                    + (unsure != null ? $"; {unsure.Count} row icon(s) with two kinds at once, not used" : "");
         // second review: FM's news panel still on another match (no heading names either side) is no read of this one's:
         // two such reads would agree on nobody out and settle the panel before this match's news came. Third review: nor
-        // is a panel with no heading shown at all (not filled yet); a match with no news at all shows after 0.5 s as before
+        // is a panel with no heading shown at all (not filled yet); a match with no news at all shows at the 0.5 s limit
         if (teams == 0)
         {
-            if (_holds++ < 10) _newsUntil = Math.Max(_newsUntil, now + 0.35f);
-            if (_elseNotes++ < 3)
-                Out.Line(unknown != null ? $"matchup: {hn} v {an}: FM's team news is still another match's ({string.Join(" | ", unknown)}): read again"
-                                         : $"matchup: {hn} v {an}: FM's team news shows no team heading yet: read again");
+            if (unknown != null)
+            {
+                if (_elseHolds++ < 10) _newsUntil = Math.Max(_newsUntil, now + 0.35f);
+                if (_elseNotes++ < 3) Out.Line($"matchup: {hn} v {an}: FM's team news is still another match's ({string.Join(" | ", unknown)}): read again");
+            }
+            else
+            {
+                if (_blankHolds++ < 10) _newsUntil = Math.Max(_newsUntil, now + 0.35f);
+                if (_blankNotes++ < 3) Out.Line($"matchup: {hn} v {an}: FM's team news shows no team heading yet: read again");
+            }
             return;
         }
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);

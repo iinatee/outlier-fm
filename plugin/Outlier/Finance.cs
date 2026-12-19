@@ -363,7 +363,9 @@ internal static class Finance
     // "£33.2K"), so the chart's points are the same weekly figure (review: a monthly chart, about 4.3 times, would have
     // shown monthly amounts beside FM's "p/w"). Third review: the tip names the first line the spending, so every line
     // is compared and the first must be the one nearest the printed figure (a budget line within 10% of it would
-    // otherwise pass for it). Otherwise no hover value is given (NaN), never a guessed one; the log line gives the figures.
+    // otherwise pass for it), unless it is within 1% of it (fourth review: a first line that is the printed figure is
+    // the spending whatever another line holds). Otherwise no hover value is given (NaN), never a guessed one; the log
+    // line gives the figures.
     private static double WageFactor(VisualElement chart, SILineChart lc)
     {
         if (!double.IsNaN(_wageFactor)) return _wageFactor;
@@ -397,8 +399,8 @@ internal static class Finance
                     others += $", line {k + 1}'s {lk}";
                     if (Math.Abs(Math.Log(Math.Abs(money / lk) / c)) < off) nearest = false;
                 }
-                if (off <= Math.Log(1.1) && nearest) f = c;
-                else if (!nearest) others += " (nearer the printed figure than the first line: not taken)";
+                if (off <= Math.Log(1.1) && (nearest || off <= Math.Log(1.01))) f = c;
+                else if (!nearest && off <= Math.Log(1.1)) others += " (nearer the printed figure than the first line: not taken)";
             }
             if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last}{others} -> "
                 + (double.IsNaN(f) ? "no factor (no hover values)" : $"factor {f}"));

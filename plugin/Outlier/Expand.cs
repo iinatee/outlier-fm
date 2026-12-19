@@ -2969,7 +2969,7 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        var key = Lbl(legend, TipWho != null ? FmChartKey : KeyFor(stats), 12, Soft);   // 0.7.84 (reviews): the key for these measures
+        var key = Lbl(legend, KeyFor(stats, clubs: TipWho == null), 12, Soft);   // 0.7.84 (reviews): the key for these measures
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;

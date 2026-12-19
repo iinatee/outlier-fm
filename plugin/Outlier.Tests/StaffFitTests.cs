@@ -58,17 +58,38 @@ public class StaffFitTests
     [Fact]
     public void OneColumnBoxShowsTheTopOfTheLeague()
     {
-        // 400 wide holds one column; 18 entries do not fit under recruitment's 4 rows, 11 do (the top 10 and ours)
+        // 400 wide holds one column; 18 entries do not fit under recruitment's 4 rows; 11 would, with the strips at 40
+        // units; 8 (the top 7 and ours) keep them comfortable
         var f = Box(400f, 500f, 4);
-        Assert.Equal(1, f.Cols); Assert.Equal(11, f.Shown); Assert.Equal(0f, f.Empty);
-        Assert.True(f.RowH >= StaffFit.RowWithTable);
+        Assert.Equal(1, f.Cols); Assert.Equal(8, f.Shown); Assert.Equal(0f, f.Empty);
+        Assert.True(f.RowH >= StaffFit.RowComfort, $"rows {f.RowH}");
+    }
+
+    [Fact]
+    public void NarrowShortBoxKeepsTheStripsComfortable()
+    {
+        // fourth review: 440x545 recruitment took 14 entries with the strips at 37; 10 fill it with them at 52
+        var f = Box(440f, 545f, 4);
+        Assert.Equal(1, f.Cols); Assert.Equal(10, f.Shown); Assert.Equal(0f, f.Empty);
+        Assert.InRange(f.RowH, StaffFit.RowComfort, 54f);
+    }
+
+    [Fact]
+    public void WholeLeagueNeedsRoomForTheStrips()
+    {
+        // one column of all 18 fits a 440x630 recruitment box only with the strips at 39 (under RowWhole): the top 15
+        // keep them at 50; 20 units taller, the whole league keeps them at 43
+        var cut = Box(440f, 630f, 4);
+        Assert.Equal(15, cut.Shown); Assert.True(cut.RowH >= StaffFit.RowComfort, $"rows {cut.RowH}");
+        var whole = Box(440f, 650f, 4);
+        Assert.Equal(18, whole.Shown); Assert.InRange(whole.RowH, StaffFit.RowWhole, 44f);
     }
 
     [Fact]
     public void WholeLeagueBeatsTheTopOfItWhenBothFill()
     {
-        // one column would show 9 of 18; two and three columns show all 18 and fill the box too, three with the
-        // taller strip rows (Yoga: 49 against two columns' 37)
+        // one column would show 9 of 18; three columns show all 18 and fill the box with the strips at 49 (two
+        // columns of 9 would leave them at 37, under RowWhole)
         var f = Box(780f, 450f, 4);
         Assert.Equal(3, f.Cols); Assert.Equal(18, f.Shown); Assert.Equal(0f, f.Empty);
         Assert.True(f.RowH > 45f, $"rows {f.RowH}");
@@ -85,35 +106,39 @@ public class StaffFitTests
         {
             var f = StaffFit.Choose(Free(h, rows, sub), Inner(w), rows, n);
             Assert.True(f.Empty <= StaffFit.Tol, $"{n} clubs, {rows} rows, {w}x{h}, subtitle {sub}: {f.Empty} empty");
-            if (f.Table) Assert.True(f.RowH >= StaffFit.RowWithTable && f.EntryH >= StaffFit.EntryMin, $"{n} clubs, {rows} rows, {w}x{h}");
+            if (f.Table)
+                Assert.True(f.RowH >= (f.Shown >= n ? StaffFit.RowWhole : StaffFit.RowComfort) && f.EntryH >= StaffFit.EntryMin,
+                    $"{n} clubs, {rows} rows, {w}x{h}: rows {f.RowH} beside {f.Shown} of {n}");
         }
     }
 
     [Fact]
     public void RowsKeepTheirRoomBesideATable()
     {
-        // a table goes in only with every row at RowWithTable or more, and only where the rows alone leave a gap
-        // worth filling, which it fills by at least Tol
+        // a table goes in only where its least fits with every row at RowWithTable, only where the rows alone would
+        // grow past RowStretch by more than TableWorth, filling by at least Tol more, and with the strips kept roomy
         foreach (int rows in new[] { 2, 4, 9 })
+        foreach (float w in new[] { 440f, 600f, 780f })
         foreach (float h in new[] { 350f, 400f, 450f, 600f, 700f })
         {
             float free = Free(h, rows);
-            var f = StaffFit.Choose(free, Inner(780f), rows, 18);
+            var f = StaffFit.Choose(free, Inner(w), rows, 18);
             if (!f.Table) continue;
             float least = StaffFit.TableTop + StaffFit.TableHeight(f.PerCol, StaffFit.EntryMin) + StaffFit.Spare;
-            Assert.True(least <= free - rows * (StaffFit.RowWithTable - StaffFit.RowMin), $"{rows} rows, {h}");
-            float alone = System.Math.Max(0f, free - rows * (StaffFit.RowMax - StaffFit.RowMin));
-            Assert.True(alone > StaffFit.TableWorth && f.Empty <= alone - StaffFit.Tol, $"{rows} rows, {h}");
+            Assert.True(least <= free - rows * (StaffFit.RowWithTable - StaffFit.RowMin), $"{rows} rows, {w}x{h}");
+            float over = System.Math.Max(0f, free - rows * (StaffFit.RowStretch - StaffFit.RowMin));
+            Assert.True(over > StaffFit.TableWorth && f.Empty <= over - StaffFit.Tol, $"{rows} rows, {w}x{h}");
+            Assert.True(f.RowH >= (f.Shown >= 18 ? StaffFit.RowWhole : StaffFit.RowComfort), $"{rows} rows, {w}x{h}: rows {f.RowH}");
         }
     }
 
     [Fact]
-    public void ASmallGapUnderFullRowsStays()
+    public void RowsTakeASmallGapThemselves()
     {
-        // the rows at their most leave 30 units: a table there would take the strips from 64 to under 40
-        float free = 4 * (StaffFit.RowMax - StaffFit.RowMin) + 30f;
+        // past RowStretch by 15 units in all: no table (it would take the strips from 80 to about 50); the rows fill it
+        float free = 4 * (StaffFit.RowStretch - StaffFit.RowMin) + 15f;
         var f = StaffFit.Choose(free, 750f, 4, 18);
-        Assert.False(f.Table); Assert.Equal(30f, f.Empty); Assert.Equal(StaffFit.RowMax, f.RowH);
+        Assert.False(f.Table); Assert.Equal(0f, f.Empty); Assert.Equal(StaffFit.RowMin + free / 4f, f.RowH);
     }
 
     [Fact]
@@ -130,9 +155,9 @@ public class StaffFitTests
         // 440x650 recruitment, one column of 18: Yoga gives rows 43 and entries 19
         var f = StaffFit.Predict(Free(650f, 4), 4, 18, 1, 18);
         Assert.InRange(f.RowH, 42.5f, 43.5f); Assert.InRange(f.EntryH, 19f, 20f); Assert.Equal(0f, f.Empty);
-        // no table: the rows share it to their most, the rest stays empty
+        // no table: the rows share all of it
         var none = StaffFit.Predict(200f, 4, 18, 0, 0);
-        Assert.Equal(StaffFit.RowMax, none.RowH); Assert.Equal(56f, none.Empty);
+        Assert.Equal(78f, none.RowH); Assert.Equal(0f, none.Empty);
     }
 
     [Fact]

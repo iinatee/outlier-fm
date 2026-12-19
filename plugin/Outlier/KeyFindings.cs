@@ -210,7 +210,9 @@ internal static class KeyFindings
             Squad.Relens();
             var m = Harvest();
             if (m == null) return;
-            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0);
+            // fourth review: and whether any clubs' figures are kept (the explainer says so; a visit to Team Analytics that
+            // matched none of these measures changed no figure here)
+            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0) + "|lf" + (LeagueFigures.Count > 0 ? 1 : 0);
             if (m.Sig == _sig) { _stable++; return; }
             _stable = 0;
             _sig = m.Sig;
@@ -427,7 +429,11 @@ internal static class KeyFindings
             if (m.Competition == "" && f.Competition != "") m.Competition = f.Competition;
 
             sig.Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
-            foreach (var s in f.Stats) sig.Append('|').Append(s.Subj.ToString("R")).Append(s.Comp.ToString("R"));
+            foreach (var s in f.Stats)
+            {
+                sig.Append('|').Append(s.Subj.ToString("R")).Append(s.Comp.ToString("R"));
+                if (s.League) sig.Append('L').Append(s.Rank).Append('/').Append(s.N).Append('/').Append(s.Min.ToString("R")).Append('/').Append(s.Max.ToString("R"));
+            }
             if (f.Scatter != null) sig.Append("|sc").Append(f.Scatter.Points.Count).Append('n').Append(f.Scatter.Points.Count(q => !string.IsNullOrEmpty(q.Name)));
         }
         if (m.Attacking == null && m.Defending == null && m.Others.Count == 0) return null;
@@ -735,13 +741,7 @@ internal static class KeyFindings
         // team's three strongest and three weakest measures by score (0 = league worst, 100 = best).
         if (teamStats.Count >= 6) Extremes(right, teamStats);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
-        // second review: what the slices are measured against, as it is for these measures; third review: without
-        // clubs' figures, why (none read since the last Continue, match or save, or none matched these measures)
-        var how = Lbl(right, teamStats.Any(x => x.League)
-            ? "Slices run from the league's worst club at the centre to its best at the edge, flipped where lower is better; a measure whose average is marked FM (no clubs' figures matched it) runs along FM's own chart range. The white arc is the average."
-            : LeagueFigures.Count == 0
-            ? "Slices run along FM's own chart range for each measure, flipped where lower is better. Outlier reads every club's figures from Team Analytics' graphs and has none since the last Continue, match or save: open Team Analytics and the measures its graphs show run from the league's worst club to its best. The white arc is FM's average."
-            : "Slices run along FM's own chart range for each measure, flipped where lower is better: none of these measures matched the clubs' figures Outlier read from Team Analytics' graphs. The white arc is FM's average.", 12, Muted);
+        var how = Lbl(right, Explainer(teamStats, LeagueFigures.Count), 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
         yield return true;
@@ -765,8 +765,10 @@ internal static class KeyFindings
             fc.style.letterSpacing = 1.2f;
             // third review: under a league key (the team profile's), these slices still run along FM's own chart range;
             // the bars have no tips (their values are printed), so they say what they show instead
-            string findCap = !FindingsAsPizza ? "Each bar runs along FM's own chart range; the white tick is FM's average"
-                : teamStats.Any(x => x.League) ? "Hover a slice for its value, average and range; these run along FM's own chart range"
+            // (fourth review: Outlier's own range where FM gave none, OwnScaleNote)
+            string range = m.Others.Any(f => f.Stats.Any(x => x.OwnScale)) ? "FM's own chart range (Outlier's where FM gave none)" : "FM's own chart range";
+            string findCap = !FindingsAsPizza ? $"Each bar runs along {range}; the white tick is FM's average"
+                : teamStats.Any(x => x.League) ? $"Hover a slice for its value, average and range; these run along {range}"
                 : "Hover a slice for its value, average and range";
             Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
@@ -1602,12 +1604,53 @@ internal static class KeyFindings
     internal const string FmChartNote = "Score: where the value sits on FM's own chart range for this measure (0 = its low end, 100 = its high end).";
     internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the average.";
     // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is AvgText's and RangeText's
-    internal const string ScoreKey = "Score (0 = league's worst, 100 = best; averages marked FM: FM's own chart range)";
+    internal const string ScoreKey = "Score (0 = league's worst club, 100 = best, where the clubs' figures matched)";
     // a view whose scores are all on FM's own chart range (a player's pizza, or ours before the clubs' figures are read)
     internal const string FmChartKey = "Score (0 to 100 across FM's own chart range)";
 
+    // fourth review: a measure FM gives no range for is scored on Outlier's own (OwnScaleNote), not FM's
+    internal const string MixedKey = "Score (0 to 100 across FM's own chart range, or Outlier's where FM gave none)";
+    internal const string OwnKey = "Score (0 to 100 across Outlier's own range: FM gave none)";
+
     // The key for the measures a view shows (second review: the league's key showed where no score was the league's).
-    internal static string KeyFor(IEnumerable<Stat> stats) => stats != null && stats.Any(x => x != null && x.League) ? ScoreKey : FmChartKey;
+    // clubs: false for a view that isn't our team's (no clubs' figures apply).
+    internal static string KeyFor(IEnumerable<Stat> stats, bool clubs = true)
+    {
+        var list = stats?.Where(x => x != null).ToList();
+        if (list == null || list.Count == 0) return FmChartKey;
+        if (clubs && list.Any(x => x.League)) return ScoreKey;
+        bool own = list.Any(x => x.OwnScale), fm = list.Any(x => !x.OwnScale);
+        return own ? (fm ? MixedKey : OwnKey) : FmChartKey;
+    }
+
+    // What the team profile's slices are measured against, as it is for these measures (second to fourth reviews: each
+    // sentence true of what is drawn: the clubs' figures, FM's chart range, or Outlier's own where FM gave no range;
+    // without clubs' figures, why: none read since the last Continue, match or save, or none matched these measures).
+    internal static string Explainer(List<Stat> stats, int figuresKept)
+    {
+        if (stats == null || stats.Count == 0) return "";
+        bool league = stats.Any(x => x.League);
+        bool fmRange = stats.Any(x => !x.League && !x.OwnScale);
+        bool own = stats.Any(x => !x.League && x.OwnScale);
+        int arcs = stats.Count(x => !x.OwnAvg);
+        var sb = new StringBuilder();
+        if (league)
+        {
+            sb.Append("Slices run from the league's worst club at the centre to its best at the edge, flipped where lower is better");
+            if (fmRange) sb.Append("; a measure no clubs' figures matched (its average marked FM, or \u2013 where FM gave none) runs along FM's own chart range");
+            sb.Append('.');
+        }
+        else
+        {
+            sb.Append(fmRange ? "Slices run along FM's own chart range, flipped where lower is better." : "Slices are flipped where lower is better.");
+            sb.Append(figuresKept == 0
+                ? " Opening Team Analytics (again after a Continue, match or save) lets Outlier place the measures its graphs show between the league's worst and best club."
+                : " None of these measures matched the clubs' figures Outlier read from Team Analytics' graphs.");
+        }
+        if (own) sb.Append(" Where FM gave no range, a slice runs from 0 to a quarter above the larger of the value and its average.");
+        if (arcs > 0) sb.Append(league ? " The white arc is the average" : " The white arc is FM's average").Append(arcs < stats.Count ? " (none where FM gave none)." : ".");
+        return sb.ToString();
+    }
 
     // The average a measure is scored against, marked FM's when it is (tables).
     internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : s.OwnAvg ? "\u2013" : "FM " + Num(s.Comp);
