@@ -80,15 +80,17 @@ internal static class Staff
     // it sat empty under the coaching chart (more under recruitment's 4 measures and medical's 2). The strip rows now
     // grow (28 to 64 units) and stack clubs on the same figure up and down from the line, so each dot shows; where it
     // leaves less of the box empty, a club-by-club table ranks the league on the department's average (StaffFit
-    // chooses; FitTable, again whenever the box changes size). The box shows once it is fitted (at most half a second
-    // after it is made), so the rows are never seen filling it and then shrinking for the table.
+    // chooses; FitTable, again whenever the box changes size). What is in the box shows once it is fitted (or half a
+    // second after the box is laid out, if its size keeps changing), so the rows are never seen filling it and then
+    // shrinking for the table; the box itself, its background and border, stays (third review: hiding it all blinked
+    // the box on every rebuild).
     private static VisualElement _table, _headRow, _subLbl, _scaleRow;
     private static readonly List<VisualElement> _rows = new();   // the strip rows
     private static List<(Club Club, float Avg)> _rankList;
     private static StaffFit.Fit _fit;
     private static bool _fitDone, _shown;
-    private static int _flips, _seenFrames;
-    private static float _builtAt;
+    private static int _flips, _seenFrames, _checkIn;
+    private static float _laidAt = -1f, _fillWidth;   // _laidAt: when the box was first laid out since it was made
     private static Vector2 _fitSize, _seenSize;
     private static string _deptTitle = "";
     private static readonly HashSet<string> FitLogged = new();
@@ -100,7 +102,7 @@ internal static class Staff
         _table = _headRow = _subLbl = _scaleRow = null;
         _rows.Clear();
         _rankList = null;
-        _fit = default; _fitDone = false; _flips = 0; _seenFrames = 0;
+        _fit = default; _fitDone = false; _flips = 0; _seenFrames = 0; _checkIn = 0; _fillWidth = 0f; _laidAt = -1f;
         _fitSize = _seenSize = Vector2.zero;
         Ticks.Clear();
     }
@@ -294,8 +296,6 @@ internal static class Staff
         _root.Clear();
         Forget();
         _shown = false;
-        _builtAt = Time.realtimeSinceStartup;
-        _root.style.visibility = Visibility.Hidden;   // shown once fitted (FitTable)
         var d = rd.D;
         _deptTitle = d.Title;
         var head = Row(_root);
@@ -317,6 +317,7 @@ internal static class Staff
         if (loading || rd.Clubs.Count == 0)
         {
             Lbl(_root, loading ? "Reading every club's staff…" : "FM gave no clubs for this league.", 12.5f, Muted).style.marginTop = 14;
+            Content(false);
             return;
         }
 
@@ -392,6 +393,7 @@ internal static class Staff
             _table.style.display = DisplayStyle.None;
             _root.Add(_table);
         }
+        Content(false);   // shown once fitted (FitTable)
     }
 
     private static float Tall(VisualElement e)
@@ -403,24 +405,25 @@ internal static class Staff
     // Fits the box to its room once laid out (a size held two frames: FM lays the panel out over a few), again whenever
     // its size changes: StaffFit chooses the club-by-club table (or none) and the rows keep RowWithTable beside one. A
     // box whose size followed the table's (never seen) would make the choice go back and forth: after 4 changes of mind
-    // it stays without the table, which always fits.
+    // it stays without the table, which always fits. Third review: a box not laid out yet is not shown early (its
+    // first layout would show the rows unfitted), a change of width alone fills the table again (its bars and name
+    // widths follow the column width), and a few frames after each fit one line gives the heights UI Toolkit made,
+    // against StaffFit's (it predicts Yoga's flex rule; FM's own layout engine is checked by this line).
     private static void FitTable(float now)
     {
         if (_root == null) return;
         try
         {
             if (_root.panel == null) return;
+            if (_checkIn > 0 && --_checkIn == 0) CheckHeights();
             var box = _root.layout;
-            if (float.IsNaN(box.width) || float.IsNaN(box.height) || box.width <= 0f || box.height <= 0f)
-            {
-                if (!_shown && now - _builtAt > ShowWait) Show();
-                return;
-            }
+            if (float.IsNaN(box.width) || float.IsNaN(box.height) || box.width <= 0f || box.height <= 0f) return;
+            if (_laidAt < 0f) _laidAt = now;
             var size = new Vector2(box.width, box.height);
             if (Mathf.Abs(size.x - _seenSize.x) >= 1f || Mathf.Abs(size.y - _seenSize.y) >= 1f) { _seenSize = size; _seenFrames = 0; }
             if (++_seenFrames < 2)
             {
-                if (!_shown && now - _builtAt > ShowWait) Show();
+                if (!_shown && now - _laidAt > ShowWait) Show();
                 return;
             }
             if (Mathf.Abs(size.x - _fitSize.x) < 1f && Mathf.Abs(size.y - _fitSize.y) < 1f) { if (!_shown) Show(); return; }
@@ -430,30 +433,34 @@ internal static class Staff
             float used = Tall(_headRow) + Tall(_subLbl) + 10f + _rows.Count * StaffFit.RowMin + Tall(_scaleRow);
             float free = cr.height - used;
             var fit = StaffFit.Choose(free, cr.width, _rows.Count, _rankList.Count);
-            if (_flips > 4 && fit.Table) fit = new StaffFit.Fit(0, 0, 0, Mathf.Max(0f, free - _rows.Count * (StaffFit.RowMax - StaffFit.RowMin)));
+            if (_flips > 4 && fit.Table) fit = StaffFit.Predict(free, _rows.Count, _rankList.Count, 0, 0);
             bool same = _fitDone && fit.Cols == _fit.Cols && fit.PerCol == _fit.PerCol && fit.Shown == _fit.Shown;
+            bool refill = fit.Table && (!same || Mathf.Abs(cr.width - _fillWidth) >= 1f);
             double ms = 0;
+            if (!same && _fitDone) _flips++;
+            _fit = fit; _fitDone = true;
             if (!same)
             {
-                if (_fitDone) _flips++;
-                _fit = fit; _fitDone = true;
-                _table.Clear();
                 foreach (var r in _rows) r.style.minHeight = fit.Table ? StaffFit.RowWithTable : StaffFit.RowMin;
-                if (fit.Table)
-                {
-                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    FillTable(fit, cr.width);
-                    ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    _table.style.display = DisplayStyle.Flex;
-                }
-                else _table.style.display = DisplayStyle.None;
+                if (!fit.Table) { _table.Clear(); _table.style.display = DisplayStyle.None; }
             }
-            // one line per department and size (second review: 6 lines a session left recruitment and medical out)
+            if (refill)
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                _table.Clear();
+                FillTable(fit, cr.width);
+                _fillWidth = cr.width;
+                ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                _table.style.display = DisplayStyle.Flex;
+            }
+            // one line per department and size (second review: 6 lines a session left recruitment and medical out;
+            // third review: the time it took is left out of the check for a line already given)
             string line = $"staff: {_deptTitle} box {box.width:0}x{box.height:0} ({cr.width:0} wide inside), {_rows.Count} strip rows, {free:0} units under them at their least; "
-                + (fit.Table ? $"club-by-club table, {fit.Cols} column(s) of {fit.PerCol}, {fit.Shown} of {_rankList.Count} clubs{(same ? "" : $", made in {ms:0.0} ms")}"
-                             : "no club-by-club table")
+                + (fit.Table ? $"club-by-club table, {fit.Cols} column(s) of {fit.PerCol}, {fit.Shown} of {_rankList.Count} clubs, rows to {fit.RowH:0} and entries to {fit.EntryH:0.0} units"
+                             : $"no club-by-club table, rows to {fit.RowH:0} units")
                 + $", {fit.Empty:0} units left empty{(_flips > 4 ? " (size kept changing: no table)" : "")}";
-            if (FitLogged.Count < 24 && FitLogged.Add(line)) Out.Line(line);
+            if (FitLogged.Count < 40 && FitLogged.Add(line)) Out.Line(line + (refill ? $" (table made in {ms:0.0} ms)" : ""));
+            _checkIn = 3;
             Show();
         }
         catch (Exception e)
@@ -464,10 +471,61 @@ internal static class Staff
         }
     }
 
+    // The heights UI Toolkit gave the box after a fit, once per department and size: the first strip row, the table
+    // and its first entry, the room under the last entry of the first column, and what stays under the content.
+    private static void CheckHeights()
+    {
+        if (_root == null || _root.panel == null || !_fitDone) return;
+        var cr = _root.contentRect;
+        var h = _root.hierarchy;
+        VisualElement last = null;
+        for (int i = h.childCount - 1; i >= 0; i--)
+        {
+            var c = h[i];
+            if (c != null && c.resolvedStyle.display != DisplayStyle.None) { last = c; break; }
+        }
+        if (last == null || float.IsNaN(last.layout.height)) return;
+        float under = cr.yMax - (last.layout.yMax + last.resolvedStyle.marginBottom);
+        float rowH = _rows.Count > 0 ? _rows[0].layout.height : 0f;
+        string table = "";
+        if (_fit.Table && _table != null && _table.hierarchy.childCount >= 2)
+        {
+            var grid = _table.hierarchy[1];
+            var col = grid.hierarchy.childCount > 0 ? grid.hierarchy[0] : null;
+            int ec = col == null ? 0 : col.hierarchy.childCount;
+            if (ec > 0)
+            {
+                var first = col.hierarchy[0];
+                var end = col.hierarchy[ec - 1];
+                table = $", table {_table.layout.height:0} (entries {first.layout.height:0.0}, predicted {_fit.EntryH:0.0}; {col.layout.height - end.layout.yMax:0} under the last)";
+            }
+        }
+        string line = $"staff: {_deptTitle} heights in a {_root.layout.width:0}x{_root.layout.height:0} box: rows {rowH:0.0} (predicted {_fit.RowH:0.0}){table}, {under:0} units under the content (predicted {_fit.Empty:0})";
+        if (FitLogged.Count < 40 && FitLogged.Add(line)) Out.Line(line);
+    }
+
     private static void Show()
     {
         _shown = true;
-        try { if (_root != null) _root.style.visibility = Visibility.Visible; } catch { }
+        Content(true);
+    }
+
+    // What is in the box, hidden or shown (its background and border stay). The table's own entries follow it.
+    private static void Content(bool show)
+    {
+        try
+        {
+            if (_root == null) return;
+            var h = _root.hierarchy;
+            for (int i = 0; i < h.childCount; i++)
+            {
+                var c = h[i];
+                if (c == null) continue;
+                if (show) c.style.visibility = StyleKeyword.Null;
+                else c.style.visibility = Visibility.Hidden;
+            }
+        }
+        catch { }
     }
 
     // The table: per entries in each of cols columns, the league's top (ours in the last place when it would be left
@@ -479,7 +537,6 @@ internal static class Staff
         int ownAt = _rankList.FindIndex(x => x.Club.Own);
         bool ownAdded = fit.Shown < n && ownAt >= fit.Shown && shown.Count > 0;
         if (ownAdded) shown[shown.Count - 1] = _rankList[ownAt];
-        _table.style.maxHeight = StaffFit.TableHeight(per, StaffFit.EntryMax);
         var title = Row(_table);
         title.style.alignItems = Align.Center;
         title.style.height = StaffFit.TitleH; title.style.flexShrink = 0;

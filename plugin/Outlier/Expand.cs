@@ -2761,9 +2761,10 @@ internal static class Expand
     private static bool _poolStopNoted;
 
     // A graph's axis gives no direction, so it is read from the name. Second review: "Fouls Against" (fouls won, higher
-    // better: Key Findings' "Fouls won / game") matched "Against" and "Foul"; a pizza's measure of the same name (FM's
-    // own flag) is preferred to this in the pool (FinishPool).
-    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("(?<!Fouls )Against|Conceded|Faced|Lost|Foul(?!s Against|s Won|ed)|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // better: Key Findings' "Fouls won / game") matched "Against" and "Foul"; third review: "Fouls Drawn" and "Fouls
+    // Suffered" (fouls won too) as well. A pizza's measure of the same name (FM's own flag) is preferred to this in the
+    // pool (FinishPool).
+    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("(?<!Fouls )Against|Conceded|Faced|Lost|Foul(?!s Against|s Won|s Drawn|s Suffered|ed)|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static string Key(string s)
     {

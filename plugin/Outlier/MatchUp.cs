@@ -569,11 +569,14 @@ internal static class MatchUp
                    + (ties > 0 ? $" ({ties} name(s) two players share)" : "")
                    + (unsure != null ? $"; {unsure.Count} row icon(s) with two kinds at once, not used" : "");
         // second review: FM's news panel still on another match (no heading names either side) is no read of this one's:
-        // two such reads would agree on nobody out and settle the panel before this match's news came
-        if (teams == 0 && unknown != null)
+        // two such reads would agree on nobody out and settle the panel before this match's news came. Third review: nor
+        // is a panel with no heading shown at all (not filled yet); a match with no news at all shows after 0.5 s as before
+        if (teams == 0)
         {
             if (_holds++ < 10) _newsUntil = Math.Max(_newsUntil, now + 0.35f);
-            if (_elseNotes++ < 3) Out.Line($"matchup: {hn} v {an}: FM's team news is still another match's ({string.Join(" | ", unknown)}): read again");
+            if (_elseNotes++ < 3)
+                Out.Line(unknown != null ? $"matchup: {hn} v {an}: FM's team news is still another match's ({string.Join(" | ", unknown)}): read again"
+                                         : $"matchup: {hn} v {an}: FM's team news shows no team heading yet: read again");
             return;
         }
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);

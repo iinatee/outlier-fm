@@ -359,9 +359,11 @@ internal static class Finance
     }
 
     // The wage chart's money factor: FM's printed spending in the same tile ("£33.2K p/w", #SpendingValueText) over the
-    // chart's last point, taken only as 1 or 1000 and only when the two agree within 1.5 times, so the chart's points
-    // are the same weekly figure (review: a monthly chart, about 4.3 times, would have shown monthly amounts beside FM's
-    // "p/w"). Otherwise no hover value is given (NaN), never a guessed one; the log line gives the two figures.
+    // chart's last point, taken only as 1 or 1000 and only when the two agree within 10% (FM prints 2 or 3 figures,
+    // "£33.2K"), so the chart's points are the same weekly figure (review: a monthly chart, about 4.3 times, would have
+    // shown monthly amounts beside FM's "p/w"). Third review: the tip names the first line the spending, so every line
+    // is compared and the first must be the one nearest the printed figure (a budget line within 10% of it would
+    // otherwise pass for it). Otherwise no hover value is given (NaN), never a guessed one; the log line gives the figures.
     private static double WageFactor(VisualElement chart, SILineChart lc)
     {
         if (!double.IsNaN(_wageFactor)) return _wageFactor;
@@ -371,19 +373,34 @@ internal static class Finance
         {
             string txt = TextOf(chart.hierarchy.parent?.Q("SpendingValueText", (string)null));
             var (sym, money) = ParseCash(txt);
-            double last = double.NaN;
-            var pts = lc.m_series != null && lc.m_series.Count > 0 ? lc.m_series[0].DataPoints : null;
-            if (pts != null) for (int i = pts.Count - 1; i >= 0; i--) if (pts[i].HasValue) { last = pts[i].Value; break; }
+            var series = lc.m_series;
+            int ns = series?.Count ?? 0;
+            double LastOf(int k)
+            {
+                var pts = series[k]?.DataPoints;
+                if (pts != null) for (int i = pts.Count - 1; i >= 0; i--) if (pts[i].HasValue) return pts[i].Value;
+                return double.NaN;
+            }
+            double last = ns > 0 ? LastOf(0) : double.NaN;
             double f = double.NaN;
+            string others = "";
             if (!double.IsNaN(money) && !double.IsNaN(last) && Math.Abs(money) > 1e-9 && Math.Abs(last) > 1e-9)
             {
                 double ratio = Math.Abs(money / last);
                 double c = Math.Abs(Math.Log(ratio)) <= Math.Abs(Math.Log(ratio / 1000.0)) ? 1.0 : 1000.0;
-                // second review: within 10% (FM prints 2 or 3 figures, "£33.2K"), so another line of the chart (a budget)
-                // is not taken for the spending
-                if (Math.Abs(Math.Log(ratio / c)) <= Math.Log(1.1)) f = c;
+                double off = Math.Abs(Math.Log(ratio / c));
+                bool nearest = true;
+                for (int k = 1; k < ns; k++)
+                {
+                    double lk = LastOf(k);
+                    if (double.IsNaN(lk) || Math.Abs(lk) <= 1e-9) continue;
+                    others += $", line {k + 1}'s {lk}";
+                    if (Math.Abs(Math.Log(Math.Abs(money / lk) / c)) < off) nearest = false;
+                }
+                if (off <= Math.Log(1.1) && nearest) f = c;
+                else if (!nearest) others += " (nearer the printed figure than the first line: not taken)";
             }
-            if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last} -> "
+            if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last}{others} -> "
                 + (double.IsNaN(f) ? "no factor (no hover values)" : $"factor {f}"));
             if (sym != null) _sym = sym;
             _wageFactor = f;

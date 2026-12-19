@@ -57,6 +57,8 @@ internal static class Projection
         // 0.7.84 (second review): when this pizza was first ready to draw (laid out, on its page) since it was last
         // drawn: the wait for the page's scatters counts from here, not from when the chart was first heard of
         public float ReadyAt = -1f;
+        // third review: marked by Refigure (the clubs' figures changed): its next build says whether it was drawn again
+        public bool Refig;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
@@ -454,17 +456,18 @@ internal static class Projection
         foreach (var kv in Charts)
         {
             var q = kv.Value;
-            if (q.Spider != null && q.Team && q.Plot != null) { q.Dirty = true; again++; }
+            if (q.Spider != null && q.Team && q.Plot != null) { q.Dirty = true; q.Refig = true; again++; }
         }
-        // second review: how many team pizzas the clubs' figures drew again (0 once the first draws waited for them)
+        // second review: how many team pizzas the clubs' figures may change (0 once the first draws waited for them);
+        // third review: each says on its build whether they did (BuildPizza)
         if (_refigureNotes < 12 && (again > 0 || _refigureNotes < 4))
         {
             _refigureNotes++;
-            Out.Line($"projection: the clubs' figures changed ({LeagueFigures.Count} measures kept): {again} team pizza(s) already drawn are drawn again (after {waited * 1000f:0} ms for the page's scatters)");
+            Out.Line($"projection: the clubs' figures changed ({LeagueFigures.Count} measures kept): {again} team pizza(s) already drawn are checked against them (after {waited * 1000f:0} ms for the page's scatters)");
         }
     }
 
-    private static int _refigureNotes;
+    private static int _refigureNotes, _refigDrawNotes;
 
     private static float Mean(float[] v)
     {
@@ -474,12 +477,15 @@ internal static class Projection
     }
 
     // A Team Analytics scatter on screen (displayed and laid out), not drawn yet or to be drawn again, and not given back.
+    // Third review: one not placed yet (its first frame on screen still to come) is placed here, so it is waited for.
     private static bool TeamScatterPending()
     {
         foreach (var kv in Charts)
         {
             var q = kv.Value;
-            if (q.Scatter == null || !q.Team || q.Elig != 1 || q.GivenBack || !(q.Dirty || q.Plot == null)) continue;
+            if (q.Scatter == null || q.GivenBack || !(q.Dirty || q.Plot == null)) continue;
+            if (q.Elig < 0) { try { if (q.Chart != null && q.Chart.panel != null) Classify(q); } catch { continue; } }
+            if (!q.Team || q.Elig != 1) continue;
             if (q.Sig != null && q.Sig.StartsWith("small:", StringComparison.Ordinal)) continue;   // FM's kept: too small
             var ch = q.Chart;
             if (ch.panel == null || !ch.areAncestorsAndSelfDisplayed) continue;
@@ -504,13 +510,20 @@ internal static class Projection
         var ch = p.Spider;
         var stats = KeyFindings.Stats(ch);
         // 0.7.84: our team's pizza: the clubs' own figures where Team Analytics' scatters gave them
-        if (p.Team && stats != null && stats.Count >= 3) KeyFindings.ApplyLeague(stats, Captions.LineOf(ch), "team analytics pizza");
+        int lf = p.Team && stats != null && stats.Count >= 3 ? KeyFindings.ApplyLeague(stats, Captions.LineOf(ch), "team analytics pizza") : 0;
+        bool refig = p.Refig;
+        p.Refig = false;
         var lr = ch.layout;
         float w = lr.width, h = lr.height;
         // 0.7.62: unchanged data and size = nothing to redo (FM refills its labels often; each refill used to refit
         // and redraw the pizza, B59 "projection" frames of 13-34 ms). 0.7.84: the figures it is scored against count too.
         string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Min:0.###}/{s.Max:0.###}/{(s.League ? s.Rank : 0)}/{s.Name}")) : null;
-        if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) { HideFm(p); return; }
+        if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
+        {
+            if (refig && _refigDrawNotes < 16) { _refigDrawNotes++; Out.Line($"projection: a team pizza checked against the clubs' figures: unchanged ({lf} of {stats.Count} measures from them), not drawn again"); }
+            HideFm(p);
+            return;
+        }
         var c = new Vector2(w / 2f, h / 2f);
         var inner = new Rect(EdgeGap, EdgeGapY, w - 2f * EdgeGap, h - 2f * EdgeGapY);
         float R = 0f;
@@ -554,6 +567,7 @@ internal static class Projection
         p.Plot = canvas;
         int hidden = HideFm(p);
         _built++;
+        if (refig && _refigDrawNotes < 16) { _refigDrawNotes++; Out.Line($"projection: a team pizza drawn again with the clubs' figures ({lf} of {stats.Count} measures from them)"); }
         if (_pizzaNotes++ < 2) Out.Line($"projection: pizza drawn by Outlier: {stats.Count} slices, {w:0}x{h:0}, R {R:0.#} (largest that keeps every name inside), names only at {PizzaFont:0} px, {wrapped} on two lines, {hidden} FM elements taken out ({_built} so far)");
         if (_valueNotes++ < 2) LogValues(ch, stats);
     }

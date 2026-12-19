@@ -663,7 +663,9 @@ internal static class KeyFindings
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
-        var shownStats = new[] { m.General, m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
+        // third review: the team profile's slices only (General's figures are not drawn as scores); the findings row
+        // says its own scale under its caption
+        var shownStats = new[] { m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
         Lbl(legend, KeyFor(shownStats), 12, Soft).style.marginRight = 4;
         foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
         LegendLine(legend, "Average");
@@ -733,10 +735,13 @@ internal static class KeyFindings
         // team's three strongest and three weakest measures by score (0 = league worst, 100 = best).
         if (teamStats.Count >= 6) Extremes(right, teamStats);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
-        // second review: what the slices are measured against, as it is for these measures
+        // second review: what the slices are measured against, as it is for these measures; third review: without
+        // clubs' figures, why (none read since the last Continue, match or save, or none matched these measures)
         var how = Lbl(right, teamStats.Any(x => x.League)
             ? "Slices run from the league's worst club at the centre to its best at the edge, flipped where lower is better; a measure whose average is marked FM (no clubs' figures matched it) runs along FM's own chart range. The white arc is the average."
-            : "Slices run along FM's own chart range for each measure, flipped where lower is better. The league's worst and best clubs are used once Team Analytics has been opened since the last Continue, match or save. The white arc is FM's average.", 12, Muted);
+            : LeagueFigures.Count == 0
+            ? "Slices run along FM's own chart range for each measure, flipped where lower is better. Outlier reads every club's figures from Team Analytics' graphs and has none since the last Continue, match or save: open Team Analytics and the measures its graphs show run from the league's worst club to its best. The white arc is FM's average."
+            : "Slices run along FM's own chart range for each measure, flipped where lower is better: none of these measures matched the clubs' figures Outlier read from Team Analytics' graphs. The white arc is FM's average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
         yield return true;
@@ -758,7 +763,12 @@ internal static class KeyFindings
             capRow.Add(acc);
             var fc = Lbl(capRow, "FINDINGS", 12, Muted);
             fc.style.letterSpacing = 1.2f;
-            Lbl(capRow, "Hover a slice for its value, average and range", 12, Muted).style.marginLeft = 14;
+            // third review: under a league key (the team profile's), these slices still run along FM's own chart range;
+            // the bars have no tips (their values are printed), so they say what they show instead
+            string findCap = !FindingsAsPizza ? "Each bar runs along FM's own chart range; the white tick is FM's average"
+                : teamStats.Any(x => x.League) ? "Hover a slice for its value, average and range; these run along FM's own chart range"
+                : "Hover a slice for its value, average and range";
+            Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
             sw.style.alignItems = Align.Center;
             var sl = Lbl(sw, "SHOW AS", 10.5f, Muted);
@@ -1172,7 +1182,7 @@ internal static class KeyFindings
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
             float d = s.T - s.TC;
             dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Muted : d > 0 ? Charts.BandGreen : Charts.BandViolet;
-            dc.Add(dot);
+            if (!s.OwnAvg) dc.Add(dot);   // third review: FM gave no average, so no above or below (it showed "level")
         }
         return t;
     }
@@ -1227,7 +1237,7 @@ internal static class KeyFindings
             tick.style.left = new StyleLength(new Length(s.TC * 100f, LengthUnit.Percent));
             tick.style.top = -3; tick.style.bottom = -3; tick.style.width = 2;
             tick.style.backgroundColor = Text;
-            bar.Add(tick);
+            if (!s.OwnAvg) bar.Add(tick);   // third review: no average from FM, no tick (it sat on the value)
             var v = Lbl(r, Num(s.Subj), 13, Charts.Band(s.T), true);
             v.style.width = 52;
             v.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -1498,6 +1508,7 @@ internal static class KeyFindings
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
         var ts = stats.Select(s => s.T).ToArray();
         var tcs = stats.Select(s => s.TC).ToArray();
+        var noAvg = stats.Select(s => s.OwnAvg).ToArray();   // third review: FM gave no average: no arc (it sat on the value)
         Paint(canvas, (p, rect) =>
         {
             for (int i = 0; i < n; i++)
@@ -1505,6 +1516,7 @@ internal static class KeyFindings
                 float a0 = -90 + i * step + gap, a1 = -90 + (i + 1) * step - gap;
                 Sector(p, c, r0, R, a0, a1, Track);
                 Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ts[i], 0.03f), a0, a1, Charts.Band(ts[i]));
+                if (noAvg[i]) continue;
                 p.strokeColor = new Color(1, 1, 1, 0.92f);
                 p.lineWidth = R > 100 ? 2f : 1.5f;
                 p.BeginPath();
