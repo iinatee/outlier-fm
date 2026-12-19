@@ -27,7 +27,7 @@ Three roles get colour, and they never overlap:
 
 ## Attribute scale (1–20), decided by Nathan 12 Dec 2026
 
-His colours, sampled from the attribute numbers in his screenshot. Text colour only, no border or background colours.
+Nathan's colours, sampled from the attribute numbers in a screenshot Nathan sent. Text colour only, no border or background colours.
 
 | Tier | Range | Variable | Value | On base | On raised 2 |
 |---|---|---|---|---|---|

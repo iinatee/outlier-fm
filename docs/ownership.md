@@ -63,7 +63,7 @@ every patch); copy helpers instead.
 | Portal, squad, club, staff, finances, loans, youth, competitions, fixtures, set pieces, Around The World screens | Screens | |
 | Player profile layout (tiles, sizes, header facts) | Screens | The Performance Data view inside it is Data's |
 | Match day: Team News, Team Talk, in-match, HT, FT, past match, meetings | Screens | |
-| Table views (column sets, widths) | Screens | Nathan's own saved views are his: never edit |
+| Table views (column sets, widths) | Screens | Nathan's own saved views: never edit |
 | Data Hub, Key Findings, pizzas, scatters, Expand views, picker | Data | |
 | Every `#Olr*` slot's **contents** | Data | The slot's size, place and box belong to the owner who made it (below) |
 | Plugin diagnostics (layout dumps, `navgeo`, `menudiag`, `ltdiag`) | Data | Anyone may ask for a dump through Gate |

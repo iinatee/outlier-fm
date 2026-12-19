@@ -95,7 +95,7 @@ def player_search_bar_grow(ctx):
     Shortlists, Budgets, Focuses) had a fixed width, so on Nathan's 3440 screen it stopped about 170 px short of the right
     edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen. The club site's Show Tiles row
     (Fixture Schedule ... Facts) stopped the same 170 px short (seen 13 Dec 05:35). Staff Search's bottom bar (All Staff,
-    Job Board, Staff Search: 12 of the 38 columns his screen fits) and a scout report's bottom tiles (Performance Data,
+    Job Board, Staff Search: 12 of the 38 columns Nathan's screen fits) and a scout report's bottom tiles (Performance Data,
     Form, Season Stats: 16 columns) are the same fixed single row, found by a scan of every Large layout (13 Dec)."""
     n = 0
     for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC',
@@ -543,7 +543,7 @@ def tactics_header_slate(ctx):
 
 
 # ---------------------------------------------------------------- ctrl27-ultrawide (Nathan's add-on), carried in whole
-# ultrawide_port.py is his patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
+# ultrawide_port.py is Nathan's patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
 # and writes it with save(); here both are pointed at the bundle Outlier already has open. Steps Outlier does itself
 # (tables, bookmarks, tile rows, attribute colours) run again there and change nothing the second time.
 def _ultrawide(ctx, step):
@@ -982,7 +982,7 @@ def none_selected_slots(ctx):
 
 
 # The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
-# contract, Actions); his club with reputation, personality, media description and agreed playing time; and the coach's
+# contract, Actions); the player's club with reputation, personality, media description and agreed playing time; and the coach's
 # verdict with current and potential ability.
 HEADER_FACTS = [('Reputation', None), ('Personality', 'person.Personality'),
                 ('Media Description', 'person.MediaDescription'), ('Playing Time', 'person.FullContract.AgreedPlayingTime.DisplayValue')]

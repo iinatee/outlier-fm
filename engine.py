@@ -1,7 +1,7 @@
 """Outlier's bundle patching engine.
 
 Reads FM27's interface bundles with UnityPy, lets named patches change them, and writes the result. The machinery comes
-from Nathan's ctrl27-ultrawide patcher (his own code, MIT): the two UnityPy fixes for saving these files, the element Tree
+from Nathan's ctrl27-ultrawide patcher (Nathan's own code, MIT): the two UnityPy fixes for saving these files, the element Tree
 helper and the builders for visual-function arguments, byte-exact with FM's.
 
 Patches themselves live in patches.py. Every patch finds its targets by name and prints SKIP when something it looks for

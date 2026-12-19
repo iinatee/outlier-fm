@@ -1,5 +1,5 @@
 """Outlier's match day (Nathan 13 Dec 05:44: "an updated match-day experience"; 06:04, choosing Outlier's own layouts over
-his saved ones: "Custom all the way - we can do better").
+Nathan's saved ones: "Custom all the way - we can do better").
 
 Imported at the end of patches.py, so these register with the same runner. Styles are in skin/outlier/styles/matchday.uss.
 
@@ -10,7 +10,7 @@ What FM27 gives us at 21:9 (measured on the skin thread's baselines, screens/mat
   with half of it empty. Outlier's layouts use the same slices (and tiles that grow sideways), so they fill 21:9 and
   still fit a 16:9 screen, where FM leaves the slices out.
 - Saved in-game layouts (AppData\\LocalLow\\...\\CustomGridCompositions) win over these. The installer moves Nathan's
-  match-day ones aside (he agreed 13 Dec 06:04; copies in the project's matchday/layout-backup).
+  match-day ones aside (Nathan agreed 13 Dec 06:04; copies in the project's matchday/layout-backup).
 
 Every value shown is FM's own, bound by FM: the patches only place FM's tiles (with their own bindings) and widen them.
 """
@@ -183,7 +183,7 @@ def team_news_stretch(ctx):
 
 
 # Nathan 23:56 "Make the squad lists on this larger to fit the tile" (Team News team sheet, TeamNewsPanel_DisplayingMatchSquad).
-# Measured in his shot (screens/nathan/2356-3-teamnews.png, 1.063 screen px per px): the sheet's body is 1,046 px tall,
+# Measured in Nathan's shot (screens/nathan/2356-3-teamnews.png, 1.063 screen px per px): the sheet's body is 1,046 px tall,
 # its header, gaps, "Substitutes" and referee lines take ~208, and the lists (11 rows of 22, 12 of 20) took 482, so ~355
 # stayed empty below. Rows become 38 (starters) and 32 (substitutes): 418 + 384 leaves ~37 px with 12 substitutes a side
 # (13 still fit). Names and numbers go from 16 to 20 px (starters, .olr-tn-xi in matchday.uss) and from 14 to 16 px
@@ -294,9 +294,9 @@ def match_result_layers(ctx):
 
 
 # ---------------------------------------------------------------- in-match, half-time, full-time: Outlier's 21:9 layouts
-# Nathan 13 Dec 06:04 chose Outlier's own match layouts over his saved ones ("Custom all the way - we can do better").
+# Nathan 13 Dec 06:04 chose Outlier's own match layouts over Nathan's saved ones ("Custom all the way - we can do better").
 #
-# How FM fills a wide screen (his saved layouts at 3440, screens/match-baseline/9 and 10, measured): a 20-column core that
+# How FM fills a wide screen (Nathan's saved layouts at 3440, screens/match-baseline/9 and 10, measured): a 20-column core that
 # fits any 16:9 screen, plus optional 8-column "slices" left and right that FM adds only when the screen has room for them
 # (36 columns; 3440 holds about 38). A formation tile allowed to grow (max width 12) spreads over its slice's columns
 # above the slice's tiles, so at 21:9 the whole width is used and at 16:9 the core alone still fits. A fixed 38-column grid
@@ -313,7 +313,7 @@ def match_result_layers(ctx):
 #
 # At 16:9 the slices drop out: the formation tiles and the score header take the spare columns, the rest stays.
 # (Average positions were left out until Nathan 19:38 asked for them per team; see IN_MATCH below.)
-# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (his baseline).
+# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (Nathan's baseline).
 
 L, R = 'm_left', 'm_right'
 # Rows: FM does not stretch these grids vertically. Each row is about 37 of 656 frame px at 3440x1440 (seen 13 Dec 15:30);
@@ -486,7 +486,7 @@ def stats_dropdown(ctx):
             swapped.append(alias)
     if len(swapped) != len(STATS_SWAPS): print('SKIP: stats drop-down pages not as expected', swapped); return None
     t.add_class(root[0], 'olr-stats-drop')
-    # Nathan 15 Dec 23:25 "Match stats need shifting into the correct position and tidying" (his shot: the panel ~150 px
+    # Nathan 15 Dec 23:25 "Match stats need shifting into the correct position and tidying" (Nathan's shot: the panel ~150 px
     # left of the buttons, figures over the row outlines). The visible panel is the carousel inside the frame, and FM fixes
     # it INLINE at 312 wide: the frame is 460 (matchday.uss) and right-aligned, the carousel sat at its left edge, 312 wide.
     # The inline width goes (its rule is the carousel's alone), so the carousel fills the frame: under the buttons, 460 wide.
@@ -634,7 +634,7 @@ def live_table_positions(ctx):
 # Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the match and half/full-time tables were 5 columns
 # (Reviewer B54 plan, item 4), 6 since B59 (the map row's only growing tile), and showed played, goal difference and
 # points. Nathan 22:28 "Add w/d/l to the league table in game": every live table now shows P W D L GD Pts, with the
-# figure cells 30 px (were 34, matchday.uss). Measured in his 22:28 match shot (1.063 screen px per px there): the
+# figure cells 30 px (were 34, matchday.uss). Measured in Nathan's 22:28 match shot (1.063 screen px per px there): the
 # 6-column row is 470 px, the name starts 95 px in, the six cells take 202, so names get ~173 px; 'Roda JC Kerkrade',
 # the longest, is 135. Half/full time (20:59 shot, 98 px to the name) leaves ~170. On a 37-column grid these tables
 # would be 5 wide (87 px less) and long names would be cut; Nathan's grid is 38 (fm-grid-growth).

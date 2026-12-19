@@ -1,6 +1,6 @@
 """Nathan's ctrl27-ultrawide layout patches (patch_bundles.py), carried into Outlier.
 
-Reused from his own add-on (github.com/iinatee/ctrl27-ultrawide), with its class names moved from ctrl- to olr-. Nothing
+Reused from Nathan's own add-on (github.com/iinatee/ctrl27-ultrawide), with its class names moved from ctrl- to olr-. Nothing
 here comes from CTRL 27. Outlier's patches.py runs these steps on the bundle it has open (load/save are pointed at it),
 so this file is not run on its own. Steps written for CTRL 27's own templates (its hover card and form card) find nothing
 on FM's files and say SKIP.
@@ -777,7 +777,7 @@ def ui_trees():
         else: print('SKIP: player hover card is not the layout this was written for')
     else: print('SKIP: no', tip_name)
     # 9. Player hover card: Left Foot and Right Foot rows, always in that order, in place of Preferred Foot. The card's Preferred Foot
-    #    row has a setter per preferred foot (the left foot's strength if the player prefers his left, otherwise the right foot's) for
+    #    row has a setter per preferred foot (the left foot's strength if the player prefers the left, otherwise the right foot's) for
     #    the bars, and the foot's name as text. The row becomes Left Foot (both setters read the left foot) and a copy of it Right Foot;
     #    each row's text is that foot's strength word.
     if tip_name in objs:
@@ -1073,8 +1073,8 @@ def ui_trees():
                         print('squad planner: view dropdown keeps the chosen view')
         # Position view, under the table: a check on the current first XI, and the squad's position issues, side by side.
         # - The first XI (the active tactic's picked players, Team.Tactic.FirstTeamPlayers, as FM's Match Squad tile lists them)
-        #   in a table built like that tile's: how well each plays his In and Out of Possession roles (the assistant's star
-        #   rating in the selected role), his role suitability and overall effectiveness in the tactic, then his form, last five
+        #   in a table built like that tile's: how well each plays their In and Out of Possession roles (the assistant's star
+        #   rating in the selected role), their role suitability and overall effectiveness in the tactic, then their form, last five
         #   ratings, season average, appearances, goals, xG, assists, xA and player of the match awards. Weak roles and poor form show as low stars, short gauges and red ratings;
         #   any column sorts by clicking its header. (This replaced a row of the full squad plan's position cards, which
         #   repeated FM's own Full Squad view.)

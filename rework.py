@@ -209,7 +209,7 @@ def competitions_theme(ctx):
 @patch(TILE_LAYOUTS, 'Fixture Schedule: narrower list, match card, and a full match report with stats')
 def fixture_schedule_layout(ctx):
     """Portal > Calendar > Fixtures. Nathan 23:21: "Improve the detail of the match report on the side of the fixture
-    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on his
+    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on Nathan's
     screenshot: this grid fits 27 columns (pitch ~125 screen px); FM's list grew to ~17 with Opposition and Competition
     stretched far apart. Now: list 12 (fixed), match card 6 (grows into any spare column), and a right column of 8 with
     FM's large Match Report tile (score, scorers, and match stats: shots, on target, xG, corners... as bars) over the
@@ -726,7 +726,7 @@ LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 2
 @patch(TABLE_VIEWS, 'Loans: one column set that fits the width (wage, value, match sharpness; nothing cut)')
 def loans_table_more(ctx):
     """Squad > Loans, Compact view (ctrl27-ultrawide's column set, see patches.table_fixes). Nathan 22:25: "Overhaul the
-    loan management screen", 22:36: still cramped and cut. The view is rebuilt from LOAN_COLS: each loanee shows his
+    loan management screen", 22:36: still cramped and cut. The view is rebuilt from LOAN_COLS: each loanee shows their
     wage, value and match sharpness (from FM's own Contract and Fitness loan views) beside the loan facts, every column
     at a width its contents fit."""
     views = {}
@@ -808,7 +808,7 @@ def loans_panels(ctx):
                 elif d.get('m_FullTypeName', '').endswith('BindingRemapper'):
                     n += _tag(t, r, 'olr-hide')          # "Form - Last 5": the plugin's loan chart shows it (23:06)
                 elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
-            # the selected loanee's Outlier chart (plugin) under his name
+            # the selected loanee's Outlier chart (plugin) under the loanee's name
             slot, _ = t.add_ve(body, ['olr-loan-chart'], 'OlrLoanChart', 973100)
             t.refs[body]['data']['m_Children'].insert(1, {'rid': slot}); n += 1
             t.save()
@@ -820,7 +820,7 @@ def loans_panels(ctx):
 # ---------------------------------------------------------------- Finances: breakdown table columns
 # (column, width, min width, grow) in layout px. Nathan 23:22 ("Fix these columns", "The headers"): FM's widths (item 250,
 # total 142, % 85, last month ~85 = ~560 px) don't fit the ~415 px the table has beside its pie, so FM squeezed the columns,
-# cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from his shot (1.525 x):
+# cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from Nathan's shot (1.525 x):
 # header "Total Percentage" ~112 px, "Match Day Income" ~131, "£424,257" ~62, arrow + "-91.6%" ~64. Sum 412.
 # 14 Dec (A1214-S03, dump s03-fin-item): item 134 cut "Non-Football Costs", "Director Emoluments" (~164 needed).
 # Pie slot 340 -> 324 and box sides 4 give the table 440; total 82 ("£954,169" ~62). Sum 440.
