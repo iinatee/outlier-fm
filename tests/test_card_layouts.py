@@ -109,3 +109,34 @@ def test_169_plans_use_templates_the_tiles_ship():
 def test_169_processing_card_is_the_21x9_card_cut_to_20_columns():
     assert M.PROCESSING_PLAN_169 == tuple(p for p in M.PROCESSING_PLAN if p[2] + p[4] <= LARGE_W)
     assert {p[0] for p in M.PROCESSING_PLAN_169} >= {'Incoming Messages', 'News Item Main', 'Calendar', 'OlrLeagueTable'}
+
+
+# ---- the Continue (processing) card at 21:9: 24 x 8, sizes from FM 27.2.1's tile layouts bundle (19 Dec 2026)
+PROC_SHIPPED = {'PortalIncomingMessagesTileDescription': {(4, 6), (4, 8)}, 'NewsTileDescriptionMain': {(4, 4), (8, 4)},
+                'CalendarTileDescription': {(8, 4), (4, 4), (8, 6)},
+                'SquadFixtureScheduleTileDescription': {(2, 1), (2, 2), (4, 2), (4, 4), (4, 6), (6, 4), (8, 4)},
+                'TopFixturesTileDescription': {(6, 6), (4, 6), (4, 4), (4, 2)},
+                'CompetitionLeagueTableStagesTileDescription': {(4, 2), (4, 4), (4, 6), (4, 7), (4, 8), (6, 6), (6, 7), (6, 8), (8, 4)},
+                'TeamOrOppositionReportTileDescription': {(2, 1), (2, 2), (4, 2), (4, 4), (8, 4)},
+                'SquadCurrentInjuriesTileDescription': {(8, 4), (4, 4), (4, 2), (2, 2)}}
+
+
+def test_processing_card_fills_24_by_8_with_sizes_the_tiles_ship():
+    cells = {}
+    for eid, desc, x, y, w, h in M.PROCESSING_PLAN:
+        assert (w, h) in PROC_SHIPPED[desc], f'{eid}: {desc} has no {w}x{h} configuration'
+        for i in range(x, x + w):
+            for j in range(y, y + h):
+                assert 0 <= i < 24 and 0 <= j < 8, f'{eid} is outside 24 x 8 at {i},{j}'
+                assert (i, j) not in cells, f'{eid} overlaps {cells[(i, j)]} at {i},{j}'
+                cells[(i, j)] = eid
+    assert len(cells) == 24 * 8
+
+
+def test_processing_card_fixture_schedule_shows_its_whole_list():
+    """FM's fixture schedule binds Team.FixtureList (10 games on 6 Oct, the first played on 8 Sep) and never scrolls itself:
+    at 4x2 (3 rows of 34) the card showed only the three oldest results. The 4x6 template's rows are 40 units and its list
+    has 6 x 81.92 - 15.5 (gap) - 40 (title) - 7.9 (padding) = 428 units, so all ten rows show."""
+    fx = [p for p in M.PROCESSING_PLAN if p[0] == 'OlrFixtures']
+    assert len(fx) == 1 and fx[0][4:] == (4, 6)
+    assert 10 * 40 <= 6 * 81.92 - 15.5 - 40 - 7.9

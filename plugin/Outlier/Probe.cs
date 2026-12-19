@@ -23,7 +23,7 @@ internal static class Probe
         PKeyFindings = t => { KeyFindings.AskTeam(); KeyFindings.Tick(t); }, PPerfTable = t => PerfTable.Tick(),
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => Slots.Tick(t),
-        PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
+        PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
         PClubSite = t => ClubSite.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => Projection.Tick(t), PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
@@ -58,6 +58,8 @@ internal static class Probe
             Run("slots", PSlots, t);
             Run("formations", PFormations, t);
             Run("loans", PLoans, t);
+            Run("youth", PYouth, t);
+            Run("planner", PPlanner, t);
             Run("fixturestats", PFixtureStats, t);
             Run("clubsite", PClubSite, t);
             Run("matchup", PMatchUp, t);

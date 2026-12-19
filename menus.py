@@ -45,20 +45,26 @@ def _dash(ctx_or_objs):
 # FM27 shows a "Processing" card while the game continues (panel ProcessingCard, layer ProcessingCard): a 12 x 8 tile grid
 # (ProcessingCardGridComposition) with incoming messages, a news story and FM's two-week calendar, about 680 of 1568 frame
 # px wide (seen in game 13 Dec 05:49, test save). Outlier doubles it to 24 columns so the wait shows much more: the same
-# three, then today's top fixtures with scores as they come in and the club's next fixtures, the league table, the next
-# opposition and the squad's injuries. The tile set already allows the league table, fixtures and opposition report
-# (players can pick them in FM); the others are added. Every tile is FM's own, bound by FM.
+# three, then the club's fixture schedule (recent results and the next games) over today's top fixtures with scores as
+# they come in, the league table, the next opposition and the squad's injuries. The tile set already allows the league
+# table, fixtures and opposition report (players can pick them in FM); the others are added. Every tile is FM's own, bound
+# by FM.
+# Fixture schedule 4x6 over top fixtures 4x2 (19 Dec, 0.7.84 run on a day without top fixtures): FM's fixture schedule
+# binds Team.FixtureList, a short list that starts with games already played (10 rows on 6 Oct, the first on 8 Sep) and
+# never scrolls itself, so its 4x2 size (3 rows of 34) showed only the three oldest results. At 4x6 (rows of 40, 428 units
+# of list) all ten show: the results so far and the games to come. Today's top fixtures had the tall slot and showed FM's
+# "No top fixtures today" over 476 units on a quiet day; at 4x2 (FM's own size: rows of 34) it shows two or three games.
 # (An earlier version filled ProcessingOverlay instead; that overlay isn't what FM shows on Continue, so it was dropped.)
 PROCESSING_PLAN = (('Incoming Messages', 'PortalIncomingMessagesTileDescription', 0, 0, 4, 8),
                    ('News Item Main', 'NewsTileDescriptionMain', 4, 0, 8, 4),
                    ('Calendar', 'CalendarTileDescription', 4, 4, 8, 4),
-                   ('OlrTopFixtures', 'TopFixturesTileDescription', 12, 0, 4, 6),
-                   ('OlrFixtures', 'SquadFixtureScheduleTileDescription', 12, 6, 4, 2),
+                   ('OlrFixtures', 'SquadFixtureScheduleTileDescription', 12, 0, 4, 6),
+                   ('OlrTopFixtures', 'TopFixturesTileDescription', 12, 6, 4, 2),
                    ('OlrLeagueTable', 'CompetitionLeagueTableStagesTileDescription', 16, 0, 4, 8),
                    ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 20, 0, 4, 4),
                    ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 20, 4, 4, 4))
 # 16:9 (1,680 UI units, docs/release-16x9.md): 24 columns would be 1,953 wide. The first 20 (1,625) keep the messages, news,
-# calendar, top and next fixtures and the league table; the opposition and injuries column is left out.
+# calendar, fixture schedule, top fixtures and the league table; the opposition and injuries column is left out.
 PROCESSING_PLAN_169 = tuple(p for p in PROCESSING_PLAN if p[2] + p[4] <= 20)
 
 
@@ -97,8 +103,8 @@ def processing_card_layout(ctx):
     for d in used:
         if d.path_id not in have: ts['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': d.path_id}); have.add(d.path_id)
     es.save_typetree(ts)
-    if plan is PROCESSING_PLAN_169: return '20 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table'
-    return '24 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table, opposition, injuries'
+    if plan is PROCESSING_PLAN_169: return '20 x 8: messages, news, calendar (two weeks), fixture schedule, top fixtures, league table'
+    return '24 x 8: messages, news, calendar (two weeks), fixture schedule, top fixtures, league table, opposition, injuries'
 
 
 @patch(GAMEWORLD, 'Processing card: hand its tiles the league')

@@ -114,6 +114,7 @@ internal static class MatchLoadFade
             Squad.NewSave(opened);
             Loans.NewSave();
             Staff.NewSave();
+            Youth.NewSave();
         }
         catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }
     }

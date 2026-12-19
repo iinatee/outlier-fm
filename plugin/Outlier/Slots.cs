@@ -10,8 +10,9 @@ namespace Outlier;
 
 // Empty slots the skin puts in FM's screens for plugin views (rework thread, 13 Dec 22:5x):
 // #OlrFaIpChart / #OlrFaOopChart (Data Hub > Formation Analysis) and #OlrLoanSummary / #OlrLoanChart
-// (Squad > Loans). Looked for in a screen or tab page for 3 s after it opens (Fade's panel and page
-// hooks), so nothing walks the whole interface on a timer.
+// (Squad > Loans), and since 0.7.85 FM's #recommendationsOverview (Youth Setup) and the skin's #CtrlPlannerIssues
+// (Squad Planner). Looked for in a screen or tab page for 3 s after it opens (Fade's panel and page hooks), so nothing
+// walks the whole interface on a timer.
 internal static class Slots
 {
     private static readonly List<(VisualElement Root, float Until)> Roots = new();
@@ -38,6 +39,8 @@ internal static class Slots
             Find(r, "OlrFaOopChart", e => Formations.Slot(e, false));
             Find(r, "OlrLoanSummary", Loans.SummarySlot);
             Find(r, "OlrLoanChart", Loans.ChartSlot);
+            Find(r, "recommendationsOverview", Youth.Slot);   // 0.7.85: Youth Setup's First Team Candidates (FM's own name)
+            Find(r, "CtrlPlannerIssues", Planner.Slot);       // 0.7.85: Squad Planner's issues column (the skin's)
         }
     }
 
