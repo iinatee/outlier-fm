@@ -194,7 +194,7 @@ internal static class MatchUp
             // bound a frame after the fixture's names came within the 0.1 s gap, and a still screen made the next look 2 s
             // later: the previous fixture's outs for up to 2 s)
             bool due = ver == 0 ? now >= _next : ver != _ver || League.Reads != _reads || now - _lookAt >= 2f
-                       || now < _newsUntil && now - _newsAt >= 0.1f;
+                       || _news != null && now < _newsUntil && now - _newsAt >= 0.1f;
             if (!due) return;
             _next = now + 0.25f; _lookAt = now; _reads = League.Reads;
             Look(now, ver);
@@ -471,7 +471,8 @@ internal static class MatchUp
     private static void ScanNews(string hn, string an)
     {
         FoundH.Clear(); FoundA.Clear();
-        int teams = 0, icons = 0, named = 0, ties = 0, unsure = 0;
+        int teams = 0, icons = 0, named = 0, ties = 0;
+        HashSet<IntPtr> unsure = null;   // each icon once (one with two out classes is met under both)
         List<string> missed = null, unknown = null;
         foreach (var id in Heads)
         {
@@ -500,7 +501,7 @@ internal static class MatchUp
                     if (icon == null || !icon.areAncestorsAndSelfDisplayed) continue;
                     // a row FM made again for another player could keep an old icon class: an icon with two team news
                     // classes (a doubtful one among them, say) is not trusted, and the player stays listed
-                    if (Kinds(icon) > 1) { unsure++; continue; }
+                    if (Kinds(icon) > 1) { (unsure ??= new()).Add(icon.Pointer); continue; }
                     icons++;
                     // CalendarFixtureNewsRow: the row holds the icon's switch, then the row's text
                     var row = icon.hierarchy.parent?.hierarchy.parent;
@@ -520,7 +521,7 @@ internal static class MatchUp
         string why = (unknown != null ? $"; news not of this match: {string.Join(" | ", unknown)}" : "")
                    + (missed != null ? $"; not one of the team's league players: {string.Join(" | ", missed)}" : "")
                    + (ties > 0 ? $" ({ties} name(s) two players share)" : "")
-                   + (unsure > 0 ? $"; {unsure} row icon(s) with two kinds at once, not used" : "");
+                   + (unsure != null ? $"; {unsure.Count} row icon(s) with two kinds at once, not used" : "");
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);
         if (same && why == (_missed ?? "")) return;
         _missed = why;

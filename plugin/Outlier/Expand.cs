@@ -136,12 +136,34 @@ internal static class Expand
             {
                 // 0.7.83: a chart on the grid whose tiles are found ahead got new numbers: its tiles' data and measures are
                 // looked at again
-                if (_watchGrid != IntPtr.Zero && e.Pointer == _watchGrid) { _dataGen++; _dirtyAt = Time.realtimeSinceStartup; }
+                if (_watchGrid != IntPtr.Zero && e.Pointer == _watchGrid)
+                {
+                    if (_chartPtrs.Contains(__instance.Pointer)) { _dataGen++; _dirtyAt = Time.realtimeSinceStartup; }
+                    else MarkStale(__instance.Pointer);   // a chart the walk didn't meet
+                }
                 if (e.name == RootName || e.name == "olr-expand" || e.name == "olr-keyfindings") return;
                 if (e.name == SwitchName) { if (_switch == null || _switch.Pointer != e.Pointer) Note("expand: Data Hub switch found from a scatter chart"); NoticeSwitch(e); return; }
             }
         }
         catch { }
+    }
+
+    // 0.7.83 (second review): from Charts (FM made or refilled a pizza's labels, which it does for new numbers): a pizza on
+    // the grid whose tiles are found ahead got numbers, so the tiles' data and the measures read from them are looked at
+    // again (only scatter data was noticed: a change to pizzas alone left old numbers in the related measures). A pizza the
+    // walk didn't meet is looked for above (it may be a tile the list lacks).
+    internal static void SpiderData(FMSpiderChart ch)
+    {
+        if (_watchGrid == IntPtr.Zero || ch == null) return;
+        if (_chartPtrs.Contains(ch.Pointer)) { _dataGen++; _dirtyAt = Time.realtimeSinceStartup; return; }
+        IntPtr sw = _switch != null ? _switch.Pointer : IntPtr.Zero;
+        int up = 0;
+        for (var a = ch.hierarchy.parent; a != null && up < 60; a = a.hierarchy.parent, up++)
+        {
+            var ap = a.Pointer;
+            if (ap == _watchGrid) { MarkStale(ch.Pointer); return; }
+            if (ap == sw) return;   // the grids are under the Data Hub switch: past it, not on the grid
+        }
     }
 
     private static readonly Dictionary<IntPtr, (VisualElement El, float At)> Cards = new();
@@ -624,7 +646,7 @@ internal static class Expand
     // three times, each a walk of the whole tile with two type checks an element); else as above.
     private static int KindFast(VisualElement tile)
     {
-        try { if (_tileInfo.TryGetValue(tile.Pointer, out var ti) && ti.Kind != 0 && ti.Chart.panel != null && HasData(ti)) return ti.Kind; }
+        try { if (_tileInfo.TryGetValue(tile.Pointer, out var ti) && StillDrawn(ti)) return ti.Kind; }
         catch { }
         return KindOf(tile);
     }
@@ -632,10 +654,14 @@ internal static class Expand
     // A tile's chart with data: the one found ahead while it is still there with data, else looked for in the tile.
     private static VisualElement ChartOf(VisualElement tile)
     {
-        try { if (_tileInfo.TryGetValue(tile.Pointer, out var ti) && ti.Kind != 0 && ti.Chart.panel != null && HasData(ti)) return ti.Chart; }
+        try { if (_tileInfo.TryGetValue(tile.Pointer, out var ti) && StillDrawn(ti)) return ti.Chart; }
         catch { }
         return ChartIn(tile);
     }
+
+    // A tile found with a chart Outlier draws, its chart still there with its points (no numbers changed on the grid since
+    // the last look), or still readable (they did).
+    private static bool StillDrawn(TileInfo ti) => ti.Kind != 0 && ti.Chart.panel != null && (_tilesGen == _dataGen ? HasPoints(ti) : HasData(ti));
 
     // ---- 0.7.83 (review): the shown grid's tiles, found ahead ----------------------------------------------------------
     //
@@ -655,12 +681,44 @@ internal static class Expand
         public FMSpiderChart Sp;
         public int Kind;            // 1 scatter, 2 spider, 0 no chart with data
         public bool Shown;
+        public readonly List<(FMScatterChart Sc, FMSpiderChart Sp)> All = new();   // every chart met in the box
         public VisualElement Chart => Sc != null ? Sc : Sp;
     }
 
-    private static bool HasData(TileInfo ti) => ti.Sc != null ? ScatterHasData(ti.Sc) : ti.Sp != null && SpiderHasData(ti.Sp);
+    // Readable as the view reads it (exact; a pizza's subject numbers looked at).
+    private static bool HasData(TileInfo ti) => ti.Sc != null ? ScatterHasData(ti.Sc) : ti.Sp != null && SpiderValid(ti.Sp);
+    // Its points still there (a few calls).
+    private static bool HasPoints(TileInfo ti) => ti.Sc != null ? ScatterHasData(ti.Sc) : ti.Sp != null && SpiderHasPoints(ti.Sp);
     private static bool ScatterHasData(FMScatterChart sc) { var d = sc.ChartData?.DataPoints; return d != null && d.Count > 0; }
-    private static bool SpiderHasData(FMSpiderChart sp) { var st = KeyFindings.Stats(sp); return st != null && st.Count >= 3; }
+
+    private static bool SpiderHasPoints(FMSpiderChart sp)
+    {
+        var series = sp.m_dataSeriesList;
+        if (series == null || series.Count == 0) return false;
+        var d = series[0]?.DataPoints;
+        return d != null && d.Count >= 3;
+    }
+
+    // 0.7.83 (second review): what decides whether KeyFindings.Stats reads a pizza (at least 3 points, each a record with
+    // a subject number), without reading the rest of each measure (names and the other four numbers: about four times
+    // the calls).
+    private static bool SpiderValid(FMSpiderChart sp)
+    {
+        try
+        {
+            var series = sp.m_dataSeriesList;
+            if (series == null || series.Count == 0) return false;
+            var dps = series[0]?.DataPoints;
+            if (dps == null || dps.Count < 3) return false;
+            for (int i = 0; i < dps.Count; i++)
+            {
+                var r = dps[i]?._DataRef_k__BackingField?.TryCast<Record>();
+                if (r == null || Charts.Field(r, null, "SubjectStatValue") == null) return false;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
 
     private sealed class TileScan
     {
@@ -668,8 +726,10 @@ internal static class Expand
         public readonly Stack<VisualElement> Stack = new();
         public readonly List<TileInfo> Found = new();
         public readonly Dictionary<IntPtr, TileInfo> ByTile = new();
-        public int Seen, Frames, Boxes, Gen;
-        public double Ms;
+        public readonly HashSet<IntPtr> Charts = new();
+        public int Seen, Frames, Gen;
+        public long Boxes;
+        public double Ms, Max;
     }
 
     private static TileScan _scan;                   // the walk under way (no tile open)
@@ -677,7 +737,20 @@ internal static class Expand
     private static List<VisualElement> _tiles;       // the tiles with a chart Outlier draws, shown, in order
     private static readonly Dictionary<IntPtr, TileInfo> _tileInfo = new();
     private static IntPtr _tilesGrid, _watchGrid;
-    private static int _tilesBoxes, _tilesVer, _tilesGen, _tilesHeld = -1, _dataGen, _scanNotes, _prepFails;
+    private static HashSet<IntPtr> _chartPtrs = new();   // every chart met in the last walk
+    private static long _tilesBoxes;
+    private static int _tilesVer, _tilesGen, _tilesHeld = -1, _dataGen, _scanNotes, _poolNotes, _prepFails;
+    // Charts on the grid that got numbers but weren't met by the walk the list came from (a chart put in a box, or a tile
+    // the list lacks), with the data count when it happened: the list is looked for again until a walk that began after
+    // the mark is done (one that met the chart, or began after it and so found it gone).
+    private static readonly Dictionary<IntPtr, int> StaleCharts = new();
+
+    private static void MarkStale(IntPtr chart)
+    {
+        _dataGen++;
+        _dirtyAt = Time.realtimeSinceStartup;
+        StaleCharts[chart] = _dataGen;
+    }
     private static float _dirtyAt;
 
     private static TileScan NewScan(VisualElement grid)
@@ -688,10 +761,17 @@ internal static class Expand
         return s;
     }
 
-    // The tile boxes in a grid (FM's own query, no walk of ours): a tile added or taken away changes the number.
-    private static int Boxes(VisualElement grid)
+    // The tile boxes in a grid (FM's own query, no walk of ours), as one number from their count and addresses: a box
+    // added, taken away or swapped for another changes it.
+    private static long Boxes(VisualElement grid)
     {
-        try { return UQueryExtensions.Query(grid).Name("layout-tile-base-container").ToList().Count; }
+        try
+        {
+            var list = UQueryExtensions.Query(grid).Name("layout-tile-base-container").ToList();
+            long h = list.Count;
+            for (int i = 0; i < list.Count; i++) { var b = list[i]; h = unchecked(h * 31 + (b == null ? 0L : b.Pointer.ToInt64())); }
+            return h;
+        }
         catch { return -1; }
     }
 
@@ -707,14 +787,22 @@ internal static class Expand
             var e = s.Stack.Pop();
             s.Seen++;
             var sc = e.TryCast<FMScatterChart>();
-            if (sc != null) { Found(s, e, sc, null, ScatterHasData(sc)); continue; }   // a chart's own parts hold no tiles
-            var sp = e.TryCast<FMSpiderChart>();
-            if (sp != null) { Found(s, e, null, sp, SpiderHasData(sp)); continue; }
-            var h = e.hierarchy;
-            for (int i = h.childCount - 1; i >= 0; i--) { var c = h[i]; if (c != null) s.Stack.Push(c); }   // in screen order
+            var sp = sc == null ? e.TryCast<FMSpiderChart>() : null;
+            if (sc == null && sp == null)
+            {
+                var h = e.hierarchy;
+                for (int i = h.childCount - 1; i >= 0; i--) { var c = h[i]; if (c != null) s.Stack.Push(c); }   // in screen order
+                continue;
+            }
+            // a chart (its own parts hold no tiles); the clock looked at again after it (a pizza's check reads its records)
+            s.Charts.Add(e.Pointer);
+            Found(s, e, sc, sp, sc != null ? ScatterHasData(sc) : SpiderValid(sp));
+            if (System.Diagnostics.Stopwatch.GetTimestamp() > stop) break;
         }
+        double ms = Ms(t0);
         s.Frames++;
-        s.Ms += Ms(t0);
+        s.Ms += ms;
+        if (ms > s.Max) s.Max = ms;
         return s.Stack.Count == 0 || s.Seen >= 40000;
     }
 
@@ -728,10 +816,12 @@ internal static class Expand
         if (tile == null) return;
         if (s.ByTile.TryGetValue(tile.Pointer, out var ti))
         {
+            ti.All.Add((sc, sp));
             if (ti.Kind == 0 && data) { ti.Sc = sc; ti.Sp = sp; ti.Kind = sc != null ? 1 : 2; }
             return;
         }
         ti = new TileInfo { Tile = tile, Sc = sc, Sp = sp, Kind = !data ? 0 : sc != null ? 1 : 2, Shown = tile.areAncestorsAndSelfDisplayed };
+        ti.All.Add((sc, sp));
         s.ByTile[tile.Pointer] = ti;
         s.Found.Add(ti);
     }
@@ -754,15 +844,21 @@ internal static class Expand
         _tileAll = s.Found;
         _tileInfo.Clear();
         foreach (var ti in s.Found) _tileInfo[ti.Tile.Pointer] = ti;
+        _chartPtrs = s.Charts;
         _tiles = order.Select(t => t.Tile).ToList();
         _tilesGrid = s.Grid.Pointer;
         _watchGrid = s.Grid.Pointer;
         _tilesBoxes = s.Boxes;
         _tilesGen = s.Gen;
+        // marks this walk settles: made before it began, or for a chart it met (numbers set after it met them are
+        // the data look's: _tilesGen is the walk's start)
+        if (StaleCharts.Count > 0)
+            foreach (var kv in StaleCharts.ToList())
+                if (kv.Value <= s.Gen || s.Charts.Contains(kv.Key)) StaleCharts.Remove(kv.Key);
         _tilesHeld = Time.frameCount;
         if (!same) _tilesVer++;
         if (_scanNotes++ < 8)
-            Out.Line($"expand: {_tiles.Count} tiles found on #{s.Grid.name} {how} ({s.Seen} elements, {s.Frames} frame(s), {s.Ms:0.0} ms{(s.Found.Count > _tiles.Count ? $"; {s.Found.Count - _tiles.Count} other tile box(es) with a chart hidden or empty" : "")})");
+            Out.Line($"expand: {_tiles.Count} tiles found on #{s.Grid.name} {how} ({s.Seen} elements, {s.Frames} frame(s), {s.Ms:0.0} ms, at most {s.Max:0.0} ms a frame{(s.Found.Count > _tiles.Count ? $"; {s.Found.Count - _tiles.Count} other tile box(es) with a chart hidden or empty" : "")})");
     }
 
     private static void DropTiles()
@@ -772,6 +868,8 @@ internal static class Expand
         _tiles = null;
         _tileAll = null;
         _tileInfo.Clear();
+        _chartPtrs = new HashSet<IntPtr>();
+        StaleCharts.Clear();
         _tilesGrid = _watchGrid = IntPtr.Zero;
         _tilesHeld = -1;
         _pool = null;
@@ -784,26 +882,33 @@ internal static class Expand
     private static List<VisualElement> Tiles(VisualElement grid)
     {
         if (TilesHold(grid)) return _tiles;
-        var s = NewScan(grid);
+        // 0.7.83 (second review): a walk under way for this grid is finished rather than started again, when no numbers
+        // changed on the grid since it began and its boxes are the same
+        var s = _scan != null && _scan.Grid.Pointer == grid.Pointer && _scan.Gen == _dataGen && Boxes(grid) == _scan.Boxes ? _scan : NewScan(grid);
         ScanStep(s, 0);
-        FinishScan(s, "at once");
+        FinishScan(s, s == _scan ? "at once (walk under way finished)" : "at once");
         _scan = null;
         return _tiles;
     }
 
     private static bool TilesHold(VisualElement grid)
     {
-        if (_tiles == null || _tileAll == null || _tilesGrid != grid.Pointer) return false;
+        if (_tiles == null || _tileAll == null || _tilesGrid != grid.Pointer || StaleCharts.Count > 0) return false;
         if (_tilesHeld == Time.frameCount && _tilesGen == _dataGen) return true;
         try
         {
             if (Boxes(grid) != _tilesBoxes) return false;
-            bool data = _tilesGen != _dataGen;   // FM set a chart's numbers on this grid since: every chart's data looked at
+            bool data = _tilesGen != _dataGen;   // FM set a chart's numbers on this grid since: every tile's points looked at
             foreach (var ti in _tileAll)
             {
                 if (ti.Tile.panel == null || ti.Chart.panel == null) return false;
                 if (ti.Tile.areAncestorsAndSelfDisplayed != ti.Shown) return false;
-                if ((ti.Kind == 0 || data) && HasData(ti) != (ti.Kind != 0)) return false;
+                if (ti.Kind == 0)
+                {
+                    // a box with no readable chart: any of its charts readable now (exact; such boxes are few)
+                    foreach (var (sc, sp) in ti.All) if (sc != null ? ScatterHasData(sc) : SpiderValid(sp)) return false;
+                }
+                else if (data && !HasPoints(ti)) return false;
             }
             _tiles = Order(_tileAll.Where(t => t.Kind != 0 && t.Shown)).Select(t => t.Tile).ToList();
             _tilesGen = _dataGen;
@@ -825,15 +930,16 @@ internal static class Expand
         if (_elsewhere) return;
         try
         {
+            // 0.7.83 (second review): work for a page no longer shown (Data Hub pages are hidden, not taken away) stops
             if (_scan != null)
             {
-                if (_scan.Grid.panel == null) { _scan = null; return; }
+                if (_scan.Grid.panel == null || !_scan.Grid.areAncestorsAndSelfDisplayed) { _scan = null; return; }
                 if (ScanStep(_scan, 1.0)) { FinishScan(_scan, "ahead"); _scan = null; }
                 return;
             }
             if (_poolBuild != null)
             {
-                if (_poolBuild.Grid.panel == null || _poolBuild.Ver != _tilesVer) { _poolBuild = null; return; }
+                if (_poolBuild.Grid.panel == null || !_poolBuild.Grid.areAncestorsAndSelfDisplayed || _poolBuild.Ver != _tilesVer) { _poolBuild = null; return; }
                 if (PoolStep(_poolBuild, 1.0)) { FinishPool(_poolBuild, "ahead"); _poolBuild = null; }
                 return;
             }
@@ -846,11 +952,18 @@ internal static class Expand
                 uint sv = Ui.Ver(_switch);
                 if (_prepGrid == null && sv != 0 && sv == _noGridVer) return;
                 g = ShownGrid();
+                if (g != null && !g.areAncestorsAndSelfDisplayed) g = null;   // the Data Hub itself hidden (another screen up)
                 _prepGrid = g;
                 _noGridVer = g == null ? sv : 0u;
             }
             if (g == null) return;
-            if (g.Pointer != _gridSeen) { DropTiles(); _gridSeen = g.Pointer; _gridSeenAt = now; _prepVer = 0; return; }   // a new page: a second to settle first
+            if (g.Pointer != _gridSeen)
+            {
+                // a new page: a second to settle first (a list already made for it, by a tile opened at once, is kept)
+                if (_tilesGrid != g.Pointer) DropTiles();
+                _gridSeen = g.Pointer; _gridSeenAt = now; _prepVer = 0;
+                return;
+            }
             if (now - _gridSeenAt < 1f) return;
             uint v = Ui.Ver(g);
             if (_tiles == null || _tilesGrid != g.Pointer || _dataGen != _tilesGen || (v != _prepVer && now >= _prepLookAt))
@@ -897,6 +1010,7 @@ internal static class Expand
         DropLinks();
         DropRows();
         DropAsks();
+        AnsweredBy.Clear();   // 0.7.83 (review): the log's count of answers is this tile's
         long o0 = System.Diagnostics.Stopwatch.GetTimestamp();
         _lastRect = default;
         if (_root == null) MakeRoot();
@@ -1537,16 +1651,22 @@ internal static class Expand
 
     // ---- 0.7.83 (review): work made a little a frame after the build ------------------------------------------------
     //
-    // One kind a frame, until ~1 ms has gone (at least one item): the rows of the first screenful, then the name asks, then
-    // the other rows, then the link texts. Never in a frame that read the tile, built the view or placed its labels (Tick).
+    // One kind a frame, until ~1 ms has gone (at least one item): the rows of the first screenful, then the name asks and
+    // the other rows in turn, then the link texts. Never in a frame that read the tile, built the view or placed its
+    // labels (Tick).
 
     private static readonly List<Action> RowQ = new();
     private static int _rowFirst, _rowFrames, _rowsMade, _rowNotes, _rowFails;
     private static double _rowMs, _rowMax;
 
+    private static bool _rowTurn;
+
     private static void Work()
     {
-        if (RowQ.Count > 0 && (_rowFirst > 0 || AskQ.Count == 0)) { MakeRows(); return; }
+        // 0.7.83 (second review): after the first screenful the other rows and the name asks take turns a frame each (the
+        // table stopped at its first screenful until every name was asked for)
+        if (RowQ.Count > 0 && AskQ.Count > 0 && _rowFirst == 0) _rowTurn = !_rowTurn;
+        if (RowQ.Count > 0 && (_rowFirst > 0 || AskQ.Count == 0 || _rowTurn)) { MakeRows(); return; }
         if (AskQ.Count > 0) { AskStep(); return; }
         MakeLinks();
     }
@@ -1711,7 +1831,6 @@ internal static class Expand
         NameCells.Clear();
         DropLinks();
         DropRows();
-        AnsweredBy.Clear();   // 0.7.83 (review): the log's count of answers is this view's
         _placed = default;
         _namesDue = false;
         DotNames.Clear();
@@ -2562,7 +2681,7 @@ internal static class Expand
         public VisualElement Grid;
         public List<VisualElement> Tiles;
         public int Next, Read, Scat, Ver, Gen, Frames;
-        public double Ms;
+        public double Ms, Max;
         public readonly List<PoolItem> List = new();
     }
 
@@ -2589,8 +2708,10 @@ internal static class Expand
             PoolTile(b, b.Tiles[b.Next++]);
             if (budgetMs > 0 && Ms(t0) >= budgetMs) break;
         }
+        double ms = Ms(t0);
         b.Frames++;
-        b.Ms += Ms(t0);
+        b.Ms += ms;
+        if (ms > b.Max) b.Max = ms;
         return b.Next >= b.Tiles.Count;
     }
 
@@ -2632,7 +2753,7 @@ internal static class Expand
         _poolGrid = b.Grid.Pointer;
         _poolVer = b.Ver;
         _poolGen = b.Gen;
-        Note($"expand: pooled {dedup.Count} measures from {b.Read} of {b.Tiles.Count} tiles ({b.Scat} scatters ranked) {how}: {b.Frames} frame(s), {b.Ms:0.0} ms");
+        if (_poolNotes++ < 8) Out.Line($"expand: pooled {dedup.Count} measures from {b.Read} of {b.Tiles.Count} tiles ({b.Scat} scatters ranked) {how}: {b.Frames} frame(s), {b.Ms:0.0} ms, at most {b.Max:0.0} ms a frame");
     }
 
     private static List<PoolItem> Pool()
@@ -2641,9 +2762,10 @@ internal static class Expand
         Tiles(_grid);   // checks the tiles found ahead (or finds them now)
         if (!PoolHolds(_grid))
         {
-            var b = NewPool(_grid);
+            // 0.7.83 (second review): a read under way for these same tiles and numbers is finished rather than started again
+            var b = _poolBuild != null && _poolBuild.Grid.Pointer == _grid.Pointer && _poolBuild.Ver == _tilesVer && _poolBuild.Gen == _dataGen ? _poolBuild : NewPool(_grid);
             PoolStep(b, 0);
-            FinishPool(b, "at once");
+            FinishPool(b, b == _poolBuild ? "at once (read under way finished)" : "at once");
             _poolBuild = null;
         }
         if (_pool == null) return new List<PoolItem>();

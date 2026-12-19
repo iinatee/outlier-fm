@@ -200,6 +200,7 @@ internal static class Charts
         try
         {
             Projection.Spider(__instance);
+            Expand.SpiderData(__instance);   // 0.7.83: new numbers for the Data Hub view's related measures
             if (Build(__instance) == null) return;
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
