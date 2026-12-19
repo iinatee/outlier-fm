@@ -257,6 +257,7 @@ internal static class Census
         var te = e.TryCast<TextElement>();
         string txt = te?.text;
         if (nm == "FirstTeam") ClubSite.Notice(e);
+        else if (nm == "FixtureTeamBody") MatchUp.Notice(e);   // 0.7.82
         else if (nm == "SelectedRightPlayerSwitch") Compare.Notice(e);
         else if (ProfileFill.Wants(nm, txt)) ProfileFill.Notice(e);
         else if (Finance.Wants(nm)) Finance.Notice(e);
