@@ -350,7 +350,7 @@ internal static class Finance
             Tip.Add(el, (lp, r) =>
             {
                 double f = WageFactor(el, lc);
-                return double.IsNaN(f) ? null : LineTip(el, lc, "Wage spending", lp, r, f);
+                return double.IsNaN(f) ? null : LineTip(el, lc, "Wage spending", lp, r, f, "Per week");
             });
             if (_wageNotes++ < 3) Out.Line($"finance: hover values on the wage budget tile's chart (#{pn})");
             return;
@@ -359,8 +359,9 @@ internal static class Finance
     }
 
     // The wage chart's money factor: FM's printed spending in the same tile ("£33.2K p/w", #SpendingValueText) over the
-    // chart's last point, taken only as 1 or 1000 and only when the two agree within 6 times (a monthly figure is about
-    // 4.3 weekly ones). Otherwise no hover value is given (NaN), never a guessed one.
+    // chart's last point, taken only as 1 or 1000 and only when the two agree within 1.5 times, so the chart's points
+    // are the same weekly figure (review: a monthly chart, about 4.3 times, would have shown monthly amounts beside FM's
+    // "p/w"). Otherwise no hover value is given (NaN), never a guessed one; the log line gives the two figures.
     private static double WageFactor(VisualElement chart, SILineChart lc)
     {
         if (!double.IsNaN(_wageFactor)) return _wageFactor;
@@ -378,7 +379,7 @@ internal static class Finance
             {
                 double ratio = Math.Abs(money / last);
                 double c = Math.Abs(Math.Log(ratio)) <= Math.Abs(Math.Log(ratio / 1000.0)) ? 1.0 : 1000.0;
-                if (Math.Abs(Math.Log(ratio / c)) <= Math.Log(6.0)) f = c;
+                if (Math.Abs(Math.Log(ratio / c)) <= Math.Log(1.5)) f = c;
             }
             if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last} -> "
                 + (double.IsNaN(f) ? "no factor (no hover values)" : $"factor {f}"));
@@ -403,7 +404,7 @@ internal static class Finance
     private static int _markerFrame = -10;
     private static IntPtr _markerFor;   // 0.7.81: the chart the marker was last drawn for
 
-    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r, double factor = double.NaN)
+    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r, double factor = double.NaN, string amount = "Amount")
     {
         var series = lc.m_series;
         if (series == null || series.Count == 0) return null;
@@ -455,10 +456,10 @@ internal static class Finance
             var dp = pk[best];
             if (!dp.HasValue) continue;
             double v = dp.Value * f;
-            info.Row(series.Count > 1 ? (k == 0 ? "Amount" : "Line " + (k + 1)) : "Amount", Cash(v), v < 0 ? Hex(0xE0605A) : Text);
+            info.Row(series.Count > 1 ? (k == 0 ? amount : "Line " + (k + 1)) : amount, Cash(v), v < 0 ? Hex(0xE0605A) : Text);
             shown++;
         }
-        if (shown == 0) info.Row("Amount", "no figure yet");
+        if (shown == 0) info.Row(amount, "no figure yet");
 
         // marker on that month
         float ly = locOk ? locs[best].y : float.NaN;

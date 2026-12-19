@@ -278,7 +278,7 @@ internal static class Projection
     {
         Rejected.Sweep(now);   // 0.7.78: turned-down charts let go by time, whatever screen is up
         if (Charts.Count == 0) return;
-        if (_lfVer != LeagueFigures.Version) Refigure();
+        if (_lfVer != LeagueFigures.Version) Refigure(now);
         int work = 0;
         bool pending = false;
         List<IntPtr> dead = null;
@@ -308,7 +308,11 @@ internal static class Projection
                     continue;
                 }
                 p.Off = -1f;
-                if (p.Elig < 0) p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;   // first frame on screen: where is it?
+                if (p.Elig < 0)   // first frame on screen: where is it? (0.7.84: and is it on Team Analytics?)
+                {
+                    p.Elig = Eligible(ch, out _, out bool tm) ? (sbyte)1 : (sbyte)0;
+                    p.Team = tm;
+                }
                 // hidden before it was on screen: once it is, only the analytics stay hidden (any frame, no budget)
                 if (p.Early && p.Plot == null)
                 {
@@ -395,6 +399,9 @@ internal static class Projection
                 if (!Captions.Known(ch)) Captions.Seen(ch, p.Spider != null ? "pizza" : "scatter");
                 // 0.7.68: the competition line above it was just hidden or shown (Captions): drawn once its new size is in
                 if (Captions.Settling(ch)) { pending = true; continue; }
+                // 0.7.84 (review): a Team Analytics pizza waits (up to 1 s from first sight) for the page's scatters on
+                // screen, whose clubs' figures it takes: drawn once with them, not on FM's figures and then again
+                if (p.Spider != null && team && now - p.FirstSeen < 1f && TeamScatterPending()) { pending = true; continue; }
                 work++;
                 p.Team = team;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
@@ -418,22 +425,39 @@ internal static class Projection
     }
 
     // 0.7.84: LeagueFigures changed (a Team Analytics scatter read, or everything dropped): the team pizzas drawn are drawn
-    // again with them, once no analytics scatter on screen is still to be drawn (its figures would change them again; a
-    // pizza drawn twice in the page's first half second would show its slices jump). A scatter that never gets data is
-    // given back to FM within HoldMax, so this waits at most that long.
-    private static void Refigure()
+    // again with them, once no Team Analytics scatter on screen is still to be drawn (its figures would change them again)
+    // or 1 s after the change was first seen. (Review: it waited on every analytics scatter, on hidden pages too, and one
+    // never laid out never ended the wait.)
+    private static float _lfSeenAt = -1f;
+
+    private static void Refigure(float now)
     {
-        foreach (var kv in Charts)
-        {
-            var q = kv.Value;
-            if (q.Scatter != null && q.Elig == 1 && q.Off < 0f && !q.GivenBack && (q.Dirty || q.Plot == null)) return;
-        }
+        if (_lfSeenAt < 0f) _lfSeenAt = now;
+        if (now - _lfSeenAt < 1f && TeamScatterPending()) return;
+        _lfSeenAt = -1f;
         _lfVer = LeagueFigures.Version;
         foreach (var kv in Charts)
         {
             var q = kv.Value;
             if (q.Spider != null && q.Team && q.Plot != null) q.Dirty = true;
         }
+    }
+
+    // A Team Analytics scatter on screen (displayed and laid out), not drawn yet or to be drawn again, and not given back.
+    private static bool TeamScatterPending()
+    {
+        foreach (var kv in Charts)
+        {
+            var q = kv.Value;
+            if (q.Scatter == null || !q.Team || q.Elig != 1 || q.GivenBack || !(q.Dirty || q.Plot == null)) continue;
+            if (q.Sig != null && q.Sig.StartsWith("small:", StringComparison.Ordinal)) continue;   // FM's kept: too small
+            var ch = q.Chart;
+            if (ch.panel == null || !ch.areAncestorsAndSelfDisplayed) continue;
+            var l = ch.layout;
+            if (float.IsNaN(l.width) || l.width < 60f || l.height < 40f) continue;
+            return true;
+        }
+        return false;
     }
 
     private static void Reject(IntPtr key, VisualElement ch, ref List<IntPtr> dead)
@@ -492,9 +516,10 @@ internal static class Projection
         canvas.style.visibility = Visibility.Visible;
         canvas.pickingMode = PickingMode.Ignore;
         ch.hierarchy.Add(canvas);
-        // the subject of the tip's first row: a player's tile names the player, a team tile ours
         p.Keep = new List<object>();   // the old canvas (and its draw delegate) goes with the old list
-        KeyFindings.PizzaWithLabels(canvas, stats, c, R, 0f, 0f, PizzaFont, 0f, p.Keep, inner, tile ?? ch.hierarchy.parent?.hierarchy.parent, wrap);
+        // 0.7.84 (review): the tip's first row and note: a team tile's figures are ours (named after the team), any
+        // other's (Player Analytics, a profile) are a player's, with FM's figures only (it showed our team's name)
+        KeyFindings.PizzaWithLabels(canvas, stats, c, R, 0f, 0f, PizzaFont, 0f, p.Keep, inner, tile ?? ch.hierarchy.parent?.hierarchy.parent, wrap, who: p.Team ? null : "Value");
         HideChart(p);
         p.Plot = canvas;
         int hidden = HideFm(p);
@@ -634,13 +659,14 @@ internal static class Projection
         string scope = Captions.LineOf(ch);
         if (string.IsNullOrEmpty(scope) || sc.Points.Count < 4) return;
         int own = 0;
-        foreach (var pt in sc.Points) if (pt.Own) own++;
+        Vector2 ours = default;
+        foreach (var pt in sc.Points) if (pt.Own) { own++; ours = pt.V; }
         if (own != 1) return;   // ours not marked once: not our team's page
         var xs = new float[sc.Points.Count];
         var ys = new float[sc.Points.Count];
         for (int i = 0; i < xs.Length; i++) { xs[i] = sc.Points[i].V.x; ys[i] = sc.Points[i].V.y; }
-        bool fx = xNamed && LeagueFigures.Feed(scope, sc.XLabel, xs);
-        bool fy = yNamed && LeagueFigures.Feed(scope, sc.YLabel, ys);
+        bool fx = xNamed && LeagueFigures.Feed(scope, sc.XLabel, xs, ours.x);
+        bool fy = yNamed && LeagueFigures.Feed(scope, sc.YLabel, ys, ours.y);
         if ((fx || fy) && _feedNotes++ < 6) Out.Line($"leaguefigures: from the scatter '{sc.YLabel}' against '{sc.XLabel}' ('{scope}', {xs.Length} clubs): {(fy ? "y" : "")}{(fx ? (fy ? " and x" : "x") : "")} kept ({LeagueFigures.Count} measures kept)");
     }
 

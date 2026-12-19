@@ -86,14 +86,16 @@ internal static class MatchUp
     // changes, then on each look for 1.5 s (FM binds the news a frame or more after the names) at most every 0.1 s, then
     // at most every 0.5 s while the screen changes.
     // 0.7.84: a read that differs from what is shown is used only once the next read, 0.1 s or more later, finds the
-    // same (PendH/PendA): FM binds a fixture card it made again for another fixture over more than one frame, and a
-    // read between those frames mixed two fixtures' news (19 Dec: Bayern's out Pinaev with Groningen's out Ghorbani).
+    // same (LastH/LastA: the previous read): FM binds a fixture card it made again for another fixture over more than
+    // one frame, and a read between those frames mixed two fixtures' news (19 Dec: Bayern's out Pinaev with Groningen's
+    // out Ghorbani). After a fixture change the panel waits for two reads that agree (or 0.5 s) before it shows.
     private static VisualElement _news;
     private static readonly HashSet<string> OutH = new(StringComparer.OrdinalIgnoreCase), OutA = new(StringComparer.OrdinalIgnoreCase),
         FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase),
-        PendH = new(StringComparer.OrdinalIgnoreCase), PendA = new(StringComparer.OrdinalIgnoreCase);
-    private static bool _pend;
-    private static int _holdNotes;
+        LastH = new(StringComparer.OrdinalIgnoreCase), LastA = new(StringComparer.OrdinalIgnoreCase);
+    private static bool _haveLast, _newsSettled;
+    private static int _agree, _holds, _holdNotes;
+    private static float _fixtureAt;
     private static List<Pick> _showH, _showA;
     private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines, _scanFails;
     private static uint _newsVer;
@@ -162,7 +164,7 @@ internal static class MatchUp
         _scope = null;
         Sides[0] = Sides[1] = null;
         _part = 0; _cols = null; _rowsMade = 0; _rowMs = _rowMs1 = 0;
-        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); PendH.Clear(); PendA.Clear(); _pend = false; _missed = null;
+        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); LastH.Clear(); LastA.Clear(); _haveLast = _newsSettled = false; _agree = _holds = 0; _fixtureAt = 0f; _missed = null;
         _showH = _showA = null; _fillOut = _showOut = _showRanks = -1;
         _newsVer = 0; _newsUntil = _newsAt = 0f;
         _hn = _an = _rawH = _rawA = _nameH = _nameA = _fillH = _fillA = _whyH = _whyA = null;
@@ -384,7 +386,9 @@ internal static class MatchUp
             _newsUntil = now + 1.5f;
             // names read for another fixture are let go at once (0.7.84: before the read, which a new fixture's outs now
             // pass only when a second read agrees)
-            _pend = false;
+            _haveLast = false; _agree = _holds = 0;
+            _fixtureAt = now;
+            _newsSettled = _news == null;
             if (OutH.Count + OutA.Count > 0) { OutH.Clear(); OutA.Clear(); _outVer++; }
         }
         if (_news != null && (fixture || reread || now < _newsUntil && now - _newsAt >= 0.1f || ver != _newsVer && now - _newsAt >= 0.5f))
@@ -397,6 +401,9 @@ internal static class MatchUp
                 if (_scanFails++ < 3) NewsNote($"{hn} v {an}: FM's team news not read: {e.Message}");
             }
         }
+        // 0.7.84 (review): after a fixture change the panel is filled once FM's team news has settled (two reads that
+        // agree, or 0.5 s), with its outs, not with every player first and then again without them
+        if (!_newsSettled && now - _fixtureAt < 0.5f) { Hide(); return; }
         if (_showRanks != _ranks || _showOut != _outVer)
         {
             _showRanks = _ranks; _showOut = _outVer;
@@ -410,8 +417,9 @@ internal static class MatchUp
         // 0.7.84 (F9, 19 Dec run: Bayern München v Roda showed Bayern's half empty but for its message): with one side
         // outside the league read, the known side's players fill both columns (the first column, then the second) and
         // the line at the top names the side with no league data
-        bool solo = (_homeP == null) != (_awayP == null);
         var soloShow = _homeP != null ? _showH : _showA;
+        // (review: with fewer than two columns' worth, the known side keeps its own column, as before)
+        bool solo = (_homeP == null) != (_awayP == null) && (soloShow?.Count ?? 0) >= 2 * MinRows;
         int listed = solo ? ((soloShow?.Count ?? 0) + 1) / 2 : Math.Max(_showH?.Count ?? 0, _showA?.Count ?? 0);
         int rows = Math.Min(fit, listed);
         if (_homeP == null && _awayP == null || rows < MinRows)
@@ -560,15 +568,19 @@ internal static class MatchUp
                    + (ties > 0 ? $" ({ties} name(s) two players share)" : "")
                    + (unsure != null ? $"; {unsure.Count} row icon(s) with two kinds at once, not used" : "");
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);
+        bool asLast = _haveLast && FoundH.SetEquals(LastH) && FoundA.SetEquals(LastA);
+        LastH.Clear(); LastH.UnionWith(FoundH);
+        LastA.Clear(); LastA.UnionWith(FoundA);
+        _haveLast = true;
+        _agree = asLast ? _agree + 1 : 1;
+        if (_agree >= 2) _newsSettled = true;
         if (!same)
         {
-            // held until the next read agrees (see PendH); a read 0.1 s or more later is made sure of, still screen or not
-            if (!_pend || !FoundH.SetEquals(PendH) || !FoundA.SetEquals(PendA))
+            if (_agree < 2)
             {
-                PendH.Clear(); PendH.UnionWith(FoundH);
-                PendA.Clear(); PendA.UnionWith(FoundA);
-                _pend = true;
-                _newsUntil = Math.Max(_newsUntil, now + 0.35f);
+                // held until the next read agrees: one 0.1 s or more later is made sure of, still screen or not (for about
+                // a second of reads that keep disagreeing; then reads come with changes on screen, as before)
+                if (_holds++ < 10) _newsUntil = Math.Max(_newsUntil, now + 0.35f);
                 if (_holdNotes++ < 3)
                     Out.Line($"matchup: {hn} v {an}: FM's team news read differently ({icons} out icon(s), {named} with a text), "
                         + $"held until the next read agrees: {hn}: {Names(FoundH)}; {an}: {Names(FoundA)}");
@@ -578,7 +590,7 @@ internal static class MatchUp
             OutA.Clear(); OutA.UnionWith(FoundA);
             _outVer++;
         }
-        _pend = false;
+        _holds = 0;
         if (same && why == (_missed ?? "")) return;
         _missed = why;
         NewsNote($"{hn} v {an}: FM's team news read ({teams} team(s), {icons} out icon(s), {named} with a text): left out "

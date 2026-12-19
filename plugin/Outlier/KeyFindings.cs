@@ -55,6 +55,10 @@ internal static class KeyFindings
         // ours at 25.5).
         public bool League;
         public int Rank, N;
+        // 0.7.84 (review): FM's record gave no chart range, so Min and Max are Outlier's stand-in (0 to a quarter above
+        // the larger of the value and the average): never called FM's chart range
+        public bool OwnScale;
+        public bool OwnAvg;   // the same for the average: FM gave none, so Comp is the value itself (no "FM's average")
         public float T => Scale(Subj);
         public float TC => Scale(Comp);
         private float Scale(float v)
@@ -475,7 +479,7 @@ internal static class KeyFindings
             if (s.League) { n++; continue; }
             if (LeagueFigures.TryGet(scope, s.Name, s.Subj, s.Neg, out var f))
             {
-                s.League = true; s.Comp = f.Mean; s.Min = f.Lo; s.Max = f.Hi; s.Rank = f.Rank; s.N = f.N;
+                s.League = true; s.OwnScale = s.OwnAvg = false; s.Comp = f.Mean; s.Min = f.Lo; s.Max = f.Hi; s.Rank = f.Rank; s.N = f.N;
                 n++;
             }
             else if (LeagueFigures.Knows(scope, s.Name)) (stale ??= new()).Add(s.Name + " " + s.Subj.ToString("R", CultureInfo.InvariantCulture));
@@ -511,8 +515,8 @@ internal static class KeyFindings
                 Neg = d.IsNegativeField || F(r, "IsNegativeVariableType") == 1f,
             };
             if (float.IsNaN(st.Subj)) return false;
-            if (float.IsNaN(st.Comp)) st.Comp = st.Subj;
-            if (float.IsNaN(st.Min) || float.IsNaN(st.Max)) { st.Min = 0; st.Max = Mathf.Max(st.Subj, st.Comp) * 1.25f + 1e-3f; }
+            if (float.IsNaN(st.Comp)) { st.Comp = st.Subj; st.OwnAvg = true; }
+            if (float.IsNaN(st.Min) || float.IsNaN(st.Max)) { st.Min = 0; st.Max = Mathf.Max(st.Subj, st.Comp) * 1.25f + 1e-3f; st.OwnScale = true; }
             f.Stats.Add(st);
         }
         return true;
@@ -1177,7 +1181,9 @@ internal static class KeyFindings
         const float R = 100, labelW = 140;
         float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 18;
         var canvas = Canvas(body, w, h);
-        PizzaWithLabels(canvas, stats, new Vector2(w / 2, h / 2), R, labelW, 0f, 12f, 0f, Keep);
+        // 0.7.84 (review): a group of our players, not the team: no clubs' figures, so the tips say whose and that the
+        // score is on FM's own chart range
+        PizzaWithLabels(canvas, stats, new Vector2(w / 2, h / 2), R, labelW, 0f, 12f, 0f, Keep, who: "Ours");
     }
 
     private static void Bars(VisualElement body, List<Stat> stats)
@@ -1478,7 +1484,7 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null)
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null)
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -1507,7 +1513,7 @@ internal static class KeyFindings
             p.Arc(c, r0 + 1, Angle.Degrees(0), Angle.Degrees(360));
             p.Fill();
         }, keep);
-        Tip.Add(canvas, tipScope, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i]); });
+        Tip.Add(canvas, tipScope, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i], who); });
 
         // 0.7.59 (Projection: Data Hub pizzas drawn by Outlier): with bounds, labels are placed by PizzaLabels (kept
         // apart, off the pizza, inside the canvas) and each value takes its slice's band colour.
@@ -1559,7 +1565,7 @@ internal static class KeyFindings
             if (namesOnly) { Lbl(block, Nice(s).Replace(" / 90", ""), nSize, Soft).style.unityTextAlign = ta; continue; }
             Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
             Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta;
-            if (aSize > 0) Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
+            if (aSize > 0 && !s.OwnAvg) Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
         }
     }
 
@@ -1570,26 +1576,34 @@ internal static class KeyFindings
     internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100) club.";
     // 0.7.84: FM's pizza gives no clubs' figures, only its own comparison figure and chart scale (not the league's range)
     internal const string FmScoreNote = "FM gives no club-by-club figures for this measure: the score places the value on FM's own chart range, which is not the league's worst and best.";
+    // 0.7.84 (review): the same for a pizza that isn't our team's (a player's, a group of our players): no clubs in it
+    internal const string FmChartNote = "Score: where the value sits on FM's own chart range for this measure (0 = its low end, 100 = its high end).";
+    internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the average.";
     // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is AvgText's and RangeText's
     internal const string ScoreKey = "Score (0 = league's worst, 100 = best; FM = FM's own figures)";
+    // a tile view of a pizza that isn't our team's (all its figures are FM's)
+    internal const string FmChartKey = "Score (0 to 100 across FM's own chart range)";
 
     // The average a measure is scored against, marked FM's when it is (tables).
-    internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : "FM " + Num(s.Comp);
+    internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : s.OwnAvg ? "\u2013" : "FM " + Num(s.Comp);
     internal static string RangeText(Stat s)
     {
+        if (s.OwnScale) return "\u2013";   // no range from FM (the tip says what the score used)
         float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
         return (s.League ? "" : "FM ") + $"{Num(lo)} \u2013 {Num(hi)}";
     }
 
     // What the hover tip shows for one measure: the value, the average and range it is scored against, and the score.
-    internal static Tip.Info StatTip(Stat s)
+    // who: the first row's label when the pizza isn't our team's ("Value" for a player's, "Ours" for a group of our
+    // players); null for our team's, named after the team.
+    internal static Tip.Info StatTip(Stat s, string who = null)
     {
         // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the average, the league's
         // best and worst, then the score that places ours between them. 0.7.84: the league's only when they are the
         // clubs' own (Stat.League, with our rank); otherwise named as FM's.
         string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
         var info = new Tip.Info { Title = full, Accent = Charts.Band(s.T) };
-        info.Row(TipWho ?? (string.IsNullOrEmpty(_team) ? "Ours" : _team), Num(s.Subj), Charts.Band(s.T));
+        info.Row(who ?? (string.IsNullOrEmpty(_team) ? "Ours" : _team), Num(s.Subj), Charts.Band(s.T));
         bool range = !float.IsNaN(s.Min) && !float.IsNaN(s.Max);
         float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
         if (s.League)
@@ -1600,11 +1614,11 @@ internal static class KeyFindings
         }
         else
         {
-            info.Row("FM's average", Num(s.Comp));
-            if (range) info.Row("FM's chart range", $"{Num(lo)} \u2013 {Num(hi)}");
+            if (!s.OwnAvg) info.Row("FM's average", Num(s.Comp));
+            if (range && !s.OwnScale) info.Row("FM's chart range", $"{Num(lo)} \u2013 {Num(hi)}");
         }
         info.Row("Score", $"{Mathf.RoundToInt(s.T * 100)} / 100", Charts.Band(s.T));
-        info.Note = (s.League ? ScoreNote : FmScoreNote) + (s.Neg ? " Lower is better here." : "");
+        info.Note = (s.League ? ScoreNote : s.OwnScale ? OwnScaleNote : who == null ? FmScoreNote : FmChartNote) + (s.Neg ? " Lower is better here." : "");
         return info;
     }
 

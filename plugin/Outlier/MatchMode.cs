@@ -73,8 +73,8 @@ internal static class MatchMode
             _since = _minuteAt = Time.realtimeSinceStartup;
             _checkAt = _since + 0.5f;
             Minute.Clear(); Whole.Clear();
-            try { Projection.GiveBackEarly(); } catch { }
-            try { KeyFindings.DropLeague("a match started"); } catch { }   // 0.7.84: the clubs' figures change with it   // 0.7.63: no FM graph left hidden while the game-world work pauses
+            try { Projection.GiveBackEarly(); } catch { }   // 0.7.63: no FM graph left hidden while the game-world work pauses
+            try { KeyFindings.DropLeague("a match started"); } catch { }   // 0.7.84: the clubs' figures change with it
             if (_notes++ < 20) Out.Line("match: on (FM's match started): Outlier runs only its match work until it ends");
         }
         catch { }

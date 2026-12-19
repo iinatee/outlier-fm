@@ -101,15 +101,17 @@ internal static class Captions
         return false;
     }
 
-    // 0.7.84: the competition and period line of a graph's tile ("Eredivisie, This Season") as last read, null when none
-    // is known for it (yet). LeagueFigures keeps the clubs' figures by it.
+    // 0.7.84: the competition and period line of a graph's tile ("Eredivisie, This Season") as it reads now, null when
+    // none is known for it (yet) or it reads nothing at the moment. LeagueFigures keeps the clubs' figures by it.
+    // (Review: not the line as last checked, which is up to 0.25 s old: a tile FM changed in place would have fed its
+    // new figures under the old line.)
     public static string LineOf(VisualElement chart)
     {
         if (chart == null) return null;
         var key = chart.Pointer;
         foreach (var kv in Pages)
             foreach (var c in kv.Value.Caps)
-                if (c.Chart != null && c.Chart.Pointer == key) return c.Last ?? TextOf(c.Text);
+                if (c.Chart != null && c.Chart.Pointer == key) return TextOf(c.Text);
         return null;
     }
 

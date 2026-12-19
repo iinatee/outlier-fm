@@ -1047,9 +1047,10 @@ internal static class Expand
                 _prepLookAt = now + 2f;
                 if (!TilesHold(g)) { _scan = NewScan(g); return; }
             }
-            if (!PoolHolds(g) && now - _dirtyAt >= 1f && !g.name.EndsWith("PlayerAnalytics") && PoolMayBuild())
+            bool team = g.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);   // the Data Hub's own page here
+            if (!PoolHolds(g, team) && now - _dirtyAt >= 1f && !g.name.EndsWith("PlayerAnalytics") && PoolMayBuild())
             {
-                _poolBuild = NewPool(g);
+                _poolBuild = NewPool(g, team);
                 _poolBuilds++;
             }
         }
@@ -1530,7 +1531,8 @@ internal static class Expand
 
     // names: false for the other tiles' measures (Pool), which never show names (0.7.83: each of their points' names was
     // asked for, hundreds of asks in the frame that built the view)
-    private static Model Read(VisualElement tile, bool names = true)
+    // team: the tile is on Team Analytics (null: the open view's grid says; the pool read ahead passes its own grid's)
+    private static Model Read(VisualElement tile, bool names = true, bool? team = null)
     {
         var m = new Model();
         FMScatterChart scatter = null;
@@ -1597,7 +1599,7 @@ internal static class Expand
             if (m.Stats == null || m.Stats.Count < 3) return null;
             // 0.7.84: our team's pizza: the clubs' own figures where Team Analytics' scatters gave them (and the view is
             // made again when more of them come)
-            int lf = TeamGrid ? KeyFindings.ApplyLeague(m.Stats, Captions.LineOf(spider), "tile '" + m.Caption + "'") : 0;
+            int lf = (team ?? TeamGrid) ? KeyFindings.ApplyLeague(m.Stats, Captions.LineOf(spider), "tile '" + m.Caption + "'") : 0;
             foreach (var s in m.Stats) sig.Append('|').Append(s.Subj.ToString("R", CultureInfo.InvariantCulture));
             sig.Append("|lf").Append(lf);
         }
@@ -2744,6 +2746,7 @@ internal static class Expand
     private static List<PoolItem> _pool;
     private static IntPtr _poolGrid;
     private static int _poolVer, _poolGen, _poolBuilds;
+    private static bool _poolTeam;
     private static bool _poolStopNoted;
 
     private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("Against|Conceded|Faced|Lost|Foul|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -2763,6 +2766,9 @@ internal static class Expand
     {
         public VisualElement Grid;
         public List<VisualElement> Tiles;
+        // 0.7.84 (review): our team's Team Analytics on the Data Hub: its pizzas get the clubs' figures and its graphs'
+        // dots are the league's clubs. Any other grid's graphs (a profile's) may plot players: they are left out.
+        public bool Team;
         public int Next, Read, Scat, Ver, Gen, Frames;
         public double Ms, Max;
         public readonly List<PoolItem> List = new();
@@ -2770,9 +2776,9 @@ internal static class Expand
 
     private static PoolBuild _poolBuild;   // under way (no tile open)
 
-    private static PoolBuild NewPool(VisualElement grid) => new() { Grid = grid, Tiles = new List<VisualElement>(_tiles), Ver = _tilesVer, Gen = _dataGen };
+    private static PoolBuild NewPool(VisualElement grid, bool team) => new() { Grid = grid, Team = team, Tiles = new List<VisualElement>(_tiles), Ver = _tilesVer, Gen = _dataGen };
 
-    private static bool PoolHolds(VisualElement grid) => _pool != null && _poolGrid == grid.Pointer && _poolVer == _tilesVer && _poolGen == _dataGen;
+    private static bool PoolHolds(VisualElement grid, bool team) => _pool != null && _poolGrid == grid.Pointer && _poolTeam == team && _poolVer == _tilesVer && _poolGen == _dataGen;
 
     // At most 5 reads ahead for one page: if FM keeps setting its charts' numbers, they are read when a tile opens instead.
     private static bool PoolMayBuild()
@@ -2801,41 +2807,45 @@ internal static class Expand
     private static void PoolTile(PoolBuild b, VisualElement t)
     {
         Model mm = null;
-        try { mm = Read(t, names: false); } catch { }
+        // 0.7.84 (review): the pool read ahead has no open view, so the build says whether these are our team's pizzas
+        try { mm = Read(t, names: false, team: b.Team); } catch { }
         if (mm == null) return;
         b.Read++;
         if (mm.Stats != null)
             foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.League ? st.Rank : -1, N = st.League ? st.N : 0 });
-        else if (mm.Scatter != null)
+        else if (mm.Scatter != null && b.Team)
         {
             var sc = mm.Scatter;
             var own = sc.Pts.Where(p => p.Own).ToList();
             if (own.Count != 1 || sc.Pts.Count < 4) return;
             b.Scat++;
             var o = own[0];
-            int n = sc.Pts.Count;
             for (int axis = 0; axis < 2; axis++)
             {
                 string label = axis == 0 ? sc.YLabel : sc.XLabel;
                 if (string.IsNullOrWhiteSpace(label)) continue;
                 bool neg = LowerBetter.IsMatch(label);
                 float v = axis == 0 ? o.V.y : o.V.x;
+                if (float.IsNaN(v) || float.IsInfinity(v)) continue;
                 // 0.7.84: from the scatter's own dots, so the clubs' figures (Stat.League): their mean, worst and best, and
-                // our rank (clubs level with ours share it, as LeagueFigures ranks)
+                // our rank (clubs level with ours share it, as LeagueFigures ranks); a dot with no number is left out
                 double sum = 0;
-                int better = 0;
+                int better = 0, k = 0;
                 foreach (var p in sc.Pts)
                 {
                     float x = axis == 0 ? p.V.y : p.V.x;
+                    if (float.IsNaN(x) || float.IsInfinity(x)) continue;
                     sum += x;
+                    k++;
                     if (neg ? x < v : x > v) better++;
                 }
+                if (k < 4) continue;
                 var st = new Stat
                 {
-                    Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)(sum / n),
-                    Min = axis == 0 ? sc.YLo : sc.XLo, Max = axis == 0 ? sc.YHi : sc.XHi, League = true, Rank = 1 + better, N = n,
+                    Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)(sum / k),
+                    Min = axis == 0 ? sc.YLo : sc.XLo, Max = axis == 0 ? sc.YHi : sc.XHi, League = true, Rank = 1 + better, N = k,
                 };
-                b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.Rank, N = n });
+                b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.Rank, N = k });
             }
         }
     }
@@ -2850,6 +2860,7 @@ internal static class Expand
             dedup.Add(g.OrderByDescending(i => i.Rank > 0).First());
         _pool = dedup;
         _poolGrid = b.Grid.Pointer;
+        _poolTeam = b.Team;
         _poolVer = b.Ver;
         _poolGen = b.Gen;
         if (_poolNotes++ < 8) Out.Line($"expand: pooled {dedup.Count} measures from {b.Read} of {b.Tiles.Count} tiles ({b.Scat} scatters ranked) {how}: {b.Frames} frame(s), {b.Ms:0.0} ms, at most {b.Max:0.0} ms a frame; {_gridFills} chart fill(s) seen on the page so far");
@@ -2859,10 +2870,11 @@ internal static class Expand
     {
         if (_grid == null) return new List<PoolItem>();
         Tiles(_grid);   // checks the tiles found ahead (or finds them now)
-        if (!PoolHolds(_grid))
+        bool team = TeamGrid;
+        if (!PoolHolds(_grid, team))
         {
             // 0.7.83 (second review): a read under way for these same tiles and numbers is finished rather than started again
-            var b = _poolBuild != null && _poolBuild.Grid.Pointer == _grid.Pointer && _poolBuild.Ver == _tilesVer && _poolBuild.Gen == _dataGen ? _poolBuild : NewPool(_grid);
+            var b = _poolBuild != null && _poolBuild.Grid.Pointer == _grid.Pointer && _poolBuild.Team == team && _poolBuild.Ver == _tilesVer && _poolBuild.Gen == _dataGen ? _poolBuild : NewPool(_grid, team);
             PoolStep(b, 0);
             FinishPool(b, b == _poolBuild ? "at once (read under way finished)" : "at once");
             _poolBuild = null;
@@ -2941,7 +2953,7 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        var key = Lbl(legend, ScoreKey, 12, Soft);
+        var key = Lbl(legend, TipWho != null ? FmChartKey : ScoreKey, 12, Soft);   // 0.7.84 (review): a player's pizza has no clubs' figures
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;
@@ -3021,7 +3033,7 @@ internal static class Expand
 
     private static Tip.Info MeasureTip(PoolItem it)
     {
-        var i = StatTip(it.S);   // 0.7.84: with the league rank when the figures are the clubs' own
+        var i = StatTip(it.S, TipWho);   // 0.7.84: with the league rank when the figures are the clubs' own
         if (!it.Here && it.Tile != "") i.Row("From the tile", it.Tile);
         return i;
     }
@@ -3032,7 +3044,7 @@ internal static class Expand
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------

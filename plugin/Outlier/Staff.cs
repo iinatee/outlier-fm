@@ -83,9 +83,18 @@ internal static class Staff
     // whenever the box changes size).
     private static VisualElement _table, _headRow, _subLbl, _scaleRow;
     private static List<(Club Club, float Avg)> _rankList;
-    private static int _stripRows, _tableCols = -1, _fits, _fitNotes;
+    private static int _stripRows, _tableCols = -1, _flips, _fitNotes;
     private static Vector2 _fitSize;
-    private const float RowMin = 28f, RowMax = 64f, EntryH = 19f, EntryMin = 240f, ColGap = 24f;
+    private const float RowMin = 28f, RowMax = 64f, RowWithTable = 32f, EntryH = 19f, EntryMin = 240f, ColGap = 24f;
+
+    // Everything Build made, let go (the panel left the screen, or a build starts again).
+    private static void Forget()
+    {
+        _table = _headRow = _subLbl = _scaleRow = null;
+        _rankList = null;
+        _stripRows = 0; _tableCols = -1; _flips = 0; _fitSize = Vector2.zero;
+        Ticks.Clear();
+    }
 
     public static bool Wants(VisualElement e) => e.name == "AttributeDropdown";
     public static bool Wants(string name) => name == "AttributeDropdown";   // 0.7.78: the census's one read of the name
@@ -125,7 +134,7 @@ internal static class Staff
         _next = now + 0.1f;
         try
         {
-            if (_cont.panel == null) { _cont = _drop = null; _root = null; _cur = null; return; }
+            if (_cont.panel == null) { _cont = _drop = null; _root = null; _cur = null; Forget(); return; }
             var d = WhichDept();
             if (d == null) return;
             if (_dept != d)
@@ -274,7 +283,7 @@ internal static class Staff
             _cont.Add(_root);
         }
         _root.Clear();
-        _table = null; _rankList = null; _stripRows = 0; _tableCols = -1; _fits = 0; _fitSize = Vector2.zero;
+        Forget();
         var d = rd.D;
         var head = Row(_root);
         _headRow = head;
@@ -377,10 +386,13 @@ internal static class Staff
         return float.IsNaN(h) ? 0f : h + e.resolvedStyle.marginTop + e.resolvedStyle.marginBottom;
     }
 
-    // Shows the club-by-club table in as many columns as the box's width takes (1 to 3), when the height left under
-    // the strips at their least (28 units each) holds it; otherwise the strip rows have the room. Looked at each
-    // frame, done again only when the box's size changes (6 times at most for a build: a box that grew with its own
-    // table would otherwise go back and forth).
+    // Fits the box to its room once laid out, again whenever its size changes: the strip rows grow from 28 to 64 units,
+    // and the club-by-club table (1 to 3 columns, as many as the width takes) goes in when it leaves less of the box
+    // empty than the rows alone would, with each strip row still 32 units or more (three dots can stack). Equal: no
+    // table (the strips have the room). A box whose size followed the table's (never seen) would make the choice go back
+    // and forth: after 4 changes of mind it stays without the table, which always fits (the rows' old 28 units each).
+    private static float TableNeed(int cols) => 14f + 18f + 6f + (_rankList.Count + cols - 1) / cols * EntryH + 4f;   // margin, title, gap, rows, spare
+
     private static void FitTable()
     {
         if (_table == null || _rankList == null || _root == null || _table.panel == null) return;
@@ -389,24 +401,32 @@ internal static class Staff
             var box = _root.layout;
             if (float.IsNaN(box.width) || float.IsNaN(box.height) || box.width <= 0f || box.height <= 0f) return;
             if (Mathf.Abs(box.width - _fitSize.x) < 1f && Mathf.Abs(box.height - _fitSize.y) < 1f) return;
-            if (_fits >= 6) return;
-            _fits++;
             _fitSize = new Vector2(box.width, box.height);
             var cr = _root.contentRect;
             float used = Tall(_headRow) + Tall(_subLbl) + 10f + _stripRows * RowMin + Tall(_scaleRow);
             float free = cr.height - used;
-            int cols = Mathf.Clamp(Mathf.FloorToInt((cr.width + ColGap) / (EntryMin + ColGap)), 0, 3);
-            int per = cols == 0 ? 0 : (_rankList.Count + cols - 1) / cols;
-            float need = 14f + 18f + 6f + per * EntryH + 4f;   // margin, title, its gap, the rows, a little to spare
-            int want = cols > 0 && need <= free ? cols : 0;
+            int maxCols = Mathf.Clamp(Mathf.FloorToInt((cr.width + ColGap) / (EntryMin + ColGap)), 0, 3);
+            float grow = _stripRows * (RowMax - RowMin);
+            int want = 0;
+            float best = Mathf.Max(0f, free - grow);   // empty with no table
+            for (int k = 1; k <= maxCols; k++)
+            {
+                float need = TableNeed(k);
+                if (need > free - _stripRows * (RowWithTable - RowMin)) continue;
+                float empty = Mathf.Max(0f, free - need - grow);
+                if (empty < best - 0.5f || want > 0 && Mathf.Abs(empty - best) <= 0.5f) { best = empty; want = k; }
+            }
+            if (_flips > 4) want = 0;
             if (_fitNotes++ < 6)
                 Out.Line($"staff: box {box.width:0}x{box.height:0}, {_stripRows} strip rows, {free:0} units under them at their least; "
-                    + (want > 0 ? $"club-by-club table in {want} column(s) of {per} ({need:0} units)" : $"no club-by-club table (it needs {need:0} units in {Mathf.Max(cols, 1)} column(s))"));
+                    + (want > 0 ? $"club-by-club table in {want} column(s) ({TableNeed(want):0} units), {best:0} left empty"
+                                : $"no club-by-club table ({(maxCols == 0 ? "too narrow" : $"in 1 column it needs {TableNeed(1):0}")}), {best:0} left empty"));
             if (want == _tableCols) return;
+            if (_tableCols >= 0) _flips++;
             _tableCols = want;
             _table.Clear();
             if (want == 0) { _table.style.display = DisplayStyle.None; return; }
-            FillTable(want, per);
+            FillTable(want, (_rankList.Count + want - 1) / want);
             _table.style.display = DisplayStyle.Flex;
         }
         catch (Exception e)
@@ -428,7 +448,7 @@ internal static class Staff
         title.Add(acc);
         var cap = Lbl(title, "CLUB BY CLUB", 11.5f, Muted);
         cap.style.letterSpacing = 1f;
-        Lbl(title, $"ranked on the average of the {_stripRows} figures above", 12, Muted).style.marginLeft = 10;
+        Lbl(title, "ranked on each club's average of the figures above", 12, Muted).style.marginLeft = 10;
         var grid = Row(_table);
         grid.style.marginTop = 6;
         for (int c = 0; c < cols; c++)

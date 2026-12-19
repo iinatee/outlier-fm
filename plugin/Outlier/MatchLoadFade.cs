@@ -106,6 +106,9 @@ internal static class MatchLoadFade
         _loadOpenAt = -1f;
         try
         {
+            // 0.7.84 (review): the clubs' figures go with any loading screen outside a match (a save loaded within a minute
+            // of a match's end skips the rest, and the test saves share the Roda save's league and team names)
+            if (opened >= 0f && !MatchMode.Live) KeyFindings.DropLeague("FM closed a loading screen");
             if (opened < 0f || MatchMode.Live || Now - MatchMode.EndedAt < 60f) return;
             League.NewSave(opened);
             Squad.NewSave(opened);
