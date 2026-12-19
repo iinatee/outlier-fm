@@ -66,18 +66,24 @@ internal static class Census
             bool match = MatchMode.Live;
             if (_walk == null)
             {
-                if (now < _next) return;
+                // 0.7.79: a follow-up falls due 2.5 s after a change walk, between the 2 s checks (never in a match)
+                bool followDue = !match && _followAt > 0 && now >= _followAt;
+                bool check = now >= _next;
+                if (!check && !followDue) return;
                 // 0.7.62: in a match, a walk at most every 10 s, looking only for the match's Key Statistics tables
-                _next = now + (match ? 10f : 2f);
+                if (check) _next = now + (match ? 10f : 2f);
                 // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s); 0.7.79: and one follow-up walk
                 uint hv = 0;
                 foreach (var r in Roots) hv = unchecked(hv * 31 + Ui.HierVer(r));
                 bool changed = hv == 0 || hv != _hv;
-                bool follow = !changed && _followAt > 0 && now >= _followAt;
+                bool follow = !changed && followDue;
                 bool aged = !changed && !follow && now - _hvAt >= MaxAge;
                 if (!changed && !follow && !aged) return;
-                _hv = hv; _hvAt = now;
-                _followAt = changed ? now + FollowUp : -1f;
+                _hv = hv;
+                // the 8 s fallback counts from the last walk that wasn't a follow-up, and a follow-up leaves the 2 s check
+                // times as they were, so every walk 0.7.78 made is still made (code review)
+                if (!follow) _hvAt = now;
+                _followAt = changed && !match ? now + FollowUp : -1f;
                 _why = changed ? "change" : follow ? "follow-up" : "age";
                 if (changed) _walksHier++; else if (follow) _walksFollow++; else _walksAge++;
                 _walk = new Stack<(VisualElement, int, int)>();

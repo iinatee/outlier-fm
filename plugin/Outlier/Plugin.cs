@@ -74,8 +74,8 @@ public class Runner : MonoBehaviour
     private void Update()
     {
         long t0 = Perf.Now();
-        Probe.BeginFrame();
-        try { Probe.Tick(); }
+        // 0.7.79: BeginFrame inside the try (an exception there reached Unity's Update every frame)
+        try { Probe.BeginFrame(); Probe.Tick(); }
         catch (Exception e) { if (_errors++ < 5) Out.Line("tick error: " + e.Message); }
         Perf.Update(t0);
         try { Probe.EndFrame(); } catch { }

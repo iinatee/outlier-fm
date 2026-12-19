@@ -17,8 +17,8 @@ namespace Outlier;
 //   other part that had a frame over 2 ms). The parts are Probe's (one per module) and the sub-parts some modules
 //   time themselves ("hover-measure", "hover-build", "kf-build"). So a minute in game says where Outlier's time went without
 //   spending the log's 50 KB budget.
-//   0.7.79: then .NET collections in the minute (all, and those GcPace ran) with the longest paced one in ms, the MB of
-//   .NET memory Outlier's parts allocated, and the five parts that allocated most (KB).
+//   0.7.79: then the minute's .NET collections (all, gen1 and up, gen2), the ones GcPace ran (count, total ms, longest
+//   ms), the MB of .NET memory Outlier's parts allocated, and the five parts that allocated most (KB).
 // It writes one warning line to probe.log only when Outlier's own work breaks
 // its budget (docs/performance.md), at most once per 10 minutes.
 internal static class Perf
@@ -130,7 +130,7 @@ internal static class Perf
                     Out.File_(_file, $"# Outlier {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
                         "time\tframes\tfps_p50\tframe_ms_p95\tframe_ms_max\thitches_100ms\tchart_draws\tchart_ms_total\tchart_ms_max\tupdate_ms_max" +
                         "\toutlier_ms_avg\toutlier_ms_p95\toutlier_ms_max\tframes_over_2ms\tframes_over_4ms\ttop_parts" +
-                        "\tnet_gc\tnet_gc_paced\tnet_gc_paced_ms_max\talloc_mb\talloc_top_kb\n");
+                        "\tnet_gc\tnet_gc1\tnet_gc2\tnet_gc_paced\tnet_gc_paced_ms\tnet_gc_paced_ms_max\talloc_mb\talloc_top_kb\n");
                 }
                 Out.Append(_file, string.Format(c, "{0:HH:mm:ss}\t{1}\t{2:0}\t{3:0.0}\t{4:0}\t{5}\t{6}\t{7:0.00}\t{8:0.00}\t{9:0.000}\t{10:0.000}\t{11:0.00}\t{12:0.0}\t{13}\t{14}\t{15}\t{16}\t{17}\n",
                     DateTime.Now, _n, p50 > 0 ? 1f / p50 : 0, p95 * 1000, max * 1000, hitches, _draws, chartMs, chartMax, updMax,
