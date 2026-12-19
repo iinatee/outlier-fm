@@ -85,8 +85,12 @@ internal static class CompColour
         // instead of making two new ones; NextLook = when a still table's cells are next read (0.1 s apart)
         public Il2CppSystem.Collections.IList SrcObj; public Il2CppSystem.Collections.ICollection SrcCol;
         public float NextLook;
+        public int ColVer;                 // 0.7.80: the colour version this table last painted with (see _colVer)
     }
-    private static bool _force;
+    // 0.7.80 (code review): bumped when a colour is learned or changes. A table whose version is older looks at every cell
+    // again the next frame it is shown, so a table under a page FM hid when the colour came is repainted when it is
+    // shown again (0.7.78's one-frame flag was spent while it was skipped, and its cells kept no bar).
+    private static int _colVer;
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<string, Color> Colours = new();
     private static readonly HashSet<string> Sure = new();                    // keys whose colour came from the rows
@@ -174,7 +178,7 @@ internal static class CompColour
         if (sure && (changed || (newlySure && !Cached.Contains(key)))) { _cacheDirty = true; _cacheSaveAt = Time.realtimeSinceStartup + 5f; }
         if (!changed) return false;
         Colours[key] = c;
-        _force = true;   // every cell is looked at again on the next frame
+        _colVer++;   // every shown cell is looked at again on the next frame (a hidden table's when it is shown)
         return true;
     }
 
@@ -239,7 +243,7 @@ internal static class CompColour
             Cached.Add(p[0]);
             n++;
         }
-        if (n > 0) _force = true;   // a table already up looks at its cells again
+        if (n > 0) _colVer++;   // a table already up looks at its cells again
         Line(ref _cacheNotes, 3, $"{n} colours from the last session ({CacheFile}), on the tables from their first frame; the rows still read and correct them");
     }
 
@@ -327,8 +331,6 @@ internal static class CompColour
         if (_asks != _asksSeen) { _asksSeen = _asks; _lastAsk = now; }
         if (Handles.Count > 400 && now - _lastAsk > 5f) Fm.Release(Handles);
         if (Tables.Count == 0) return;
-        bool force = _force;
-        _force = false;
         List<IntPtr> dead = null;
         foreach (var kv in Tables)
         {
@@ -339,6 +341,8 @@ internal static class CompColour
                 // 0.7.80: one flag read in the game, not the resolved style (a new wrapper every frame); a table under a
                 // hidden ancestor (a tab page FM hid) is skipped too: none of its cells can be seen
                 if (!t.Table.areAncestorsAndSelfDisplayed) continue;
+                bool force = t.ColVer != _colVer;
+                t.ColVer = _colVer;
                 long r0 = Stopwatch.GetTimestamp();
                 Read(t, TableFill.Budget(ReadMs));
                 _tRead += Stopwatch.GetTimestamp() - r0;

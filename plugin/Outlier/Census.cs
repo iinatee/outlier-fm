@@ -44,7 +44,8 @@ internal static class Census
     // Holding them also keeps those elements' addresses from being reused until the next walk has replaced them.
     private static List<VisualElement> _held = new(), _holding = new();
     // 0.7.80: an age walk only when something on screen changed since the last walk began (panel.version counts every
-    // style, layout, text and hierarchy change), and a walk at least every 30 s whatever the version says (safety net)
+    // style, layout, text and hierarchy change); whatever the version says, a walk once 30 s have passed since the last
+    // one began (safety net: with the 8 s age and the 2 s checks it comes 30-40 s after the last walk)
     private const float AgeForce = 30f;
     private static uint _pv;
     private static float _walkAt = -1f;
@@ -122,7 +123,9 @@ internal static class Census
                 if (k >= 0) { PushKids(e, e.hierarchy, d, k, -1, t0, cap); continue; }   // a wide element's children, resumed
                 _holding.Add(e);
                 // 0.7.80: two flags read in the game instead of the resolved style (a new finalizable wrapper per element);
-                // the walk never enters a hidden element, so "it and its ancestors are displayed" is its own display
+                // the walk never enters a hidden element, so "it and its ancestors are displayed" is its own display. An
+                // element FM added in this very frame reads as hidden until its first layout: FM adding it changed the
+                // hierarchy version, so the next check walks again (a change walk out of a match also has a follow-up).
                 if (!e.areAncestorsAndSelfDisplayed || !e.visible) continue;
                 string nm = e.name ?? "";
                 if (nm.StartsWith("olr-", StringComparison.Ordinal)) continue;
@@ -135,7 +138,7 @@ internal static class Census
                 var h = e.hierarchy;   // 0.7.80: read once (each read is a new boxed struct in the game and a wrapper here)
                 int kids = h.childCount;
                 if (kids > 400 && _wideNotes++ < 2) Out.Line($"census: #{nm} [{Fm.Cls(e)}] has {kids} children: pushed a few at a time");
-                PushKids(e, h, d, kids - 1, kids, t0, cap);
+                if (d < 60) PushKids(e, h, d, kids - 1, kids, t0, cap);   // 0.7.80: deeper children are never looked at: not even wrapped
             }
             _walkFrames++;
             _walkMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
@@ -158,7 +161,15 @@ internal static class Census
             _lines++;
             Out.Line("census: " + (sig.Length > 360 ? sig.Substring(0, 360) + " …" : sig));
         }
-        catch (Exception ex) { _walk = null; _holding.Clear(); if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
+        catch (Exception ex)
+        {
+            _walk = null;
+            // 0.7.80 (code review): the cut walk's wrappers (the screen as it is now) are held in place of the last walk's,
+            // and the next age check walks again instead of taking the screen as already seen
+            if (_holding.Count > 0) { (_held, _holding) = (_holding, _held); _holding.Clear(); }
+            _pv = 0;
+            if (_lines++ < MaxLines) Out.Line("census: " + ex.Message);
+        }
     }
 
     // 0.7.79: what a walk cost (the first few walks, then a summary every 10 minutes, 3 at most)
