@@ -220,6 +220,20 @@ screens didn't.
 - A1214-S17 not done: tunnel answers + Breaking News lead summary sit in fixed-height FM rows/tiles (no wrap room).
 - A1214-S17 item 5 = Reviewer diff (reviews/A1214-S17-bn-table.diff): PostMatchNewsBlock_League StreamedTable FixedElementSize 20/24 -> 34, so the table fills its panel (20 clubs fit).
 
+## v1.0 at 21:9 (19 Dec 2026, thread "Ship polished Outlier v1.0"; measured in game with 0.7.79, dumps workflow/dumps/v1-0779)
+
+- Club > Finances (`ui-tileslayouts`, `rework.finances_layout`): the right column is pinned 6 wide and every slot is the
+  size of the template it draws. Transfer and Scouting budgets 6x2 (4x2 template, as before); Wage budget 6x4, FM's hero
+  tile (available and spending side by side over the wage spending history chart, `club.FinanceWageExpenditureHistory`);
+  FFP 6x2 on its 4x2 template (FM's own size for it in the Standard layout) instead of 6x4, where it drew one line of
+  text in a 312-unit tile. Graphs block min 14 wide and the only tile that grows (21 at 3440; 14 at 20 columns). Lint:
+  `tests/test_card_layouts.py`. Independent review: no crash risk found (FM ships the same shape, e.g.
+  CreateEditRecruitmentFocusComposition-Large: a block with min 14 beside a pinned 6-wide column).
+- Data Hub Team/Player Analytics (`styles/ultrawide.uss`): every row of graph tiles fills the page. A row's list view is
+  at least the row's width and FM's tiles grow into it, up to two columns' width, so a short last row (4 of 6 at 22 or
+  10 graphs) no longer leaves two empty slots and full rows reach the page edge (they stopped 23 units short). Lists
+  inside the tiles keep their own width.
+
 ## Plugin (`plugin/`, Data)
 
 | Version | Change |
