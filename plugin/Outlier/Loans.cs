@@ -72,10 +72,24 @@ internal static class Loans
     // They were all asked inside FM's answer, up to 30 teams x 45 players x 6 asks: 8,100 asks in one frame.
     private static readonly Queue<(Div D, TypedValue X)> ToAsk = new();
     private const double AskMs = 1.5;
+    // 0.7.81 (0.7.80 run: opening Loans took a 20.7 ms frame, 40 loanees x 28 asks at once): the loanees' own asks go
+    // out from Tick too, a row at a time within the same 1.5 ms a frame (at least one row a frame).
+    private static readonly Queue<(TypedValue Row, P Player)> RowAsk = new();
 
-    private static void AskSome()
+    private static void AskRows(long until)
     {
-        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * AskMs / 1000.0);
+        bool first = true;
+        while (RowAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
+        {
+            first = false;
+            var (row, p) = RowAsk.Dequeue();
+            Ask(row, p);
+        }
+        if (RowAsk.Count == 0) { _askedAt = Time.realtimeSinceStartup; _next = 0; }   // the 3 s wait counts from the last row's asks
+    }
+
+    private static void AskSome(long until)
+    {
         bool first = true;
         while (ToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
         {
@@ -104,6 +118,7 @@ internal static class Loans
 
     public static void NewSave()
     {
+        RowAsk.Clear();
         DropDivs(true);
         _next = 0;
     }
@@ -118,6 +133,10 @@ internal static class Loans
     private static readonly Dictionary<string, Div> Divs = new();
     private static float _askedAt, _next, _selAt;
     private static string _sumSig, _chartSig, _sel = "";
+    // 0.7.81: answers that came in (the summary's texts are made again only after one), and the selected player FM's
+    // panel shows (his name is asked again only when it is another player; it was asked every 0.6 s)
+    private static int _gotVer, _sumVer = -1;
+    private static Il2CppSystem.Object _selObj;
     private static int _notes;
     private static readonly List<object> Keep = new();
     private const float MinPeerApps = 5f;
@@ -128,24 +147,29 @@ internal static class Loans
     private static void Note(string s) { if (_notes++ < 16) Out.Line("loans: " + s); }
 
     // FM's playing-time ladder, highest first.
+    // 0.7.81: "Regular Starter" contains "star" and was read as Star Player (9, not 7): a regular starter playing as an
+    // important player showed Behind, and a star playing as a regular starter On track. FM 27 writes the goalkeepers'
+    // rungs with a hyphen ("First-Choice Goalkeeper": four loans showed Unknown in the 0.7.80 run), so hyphens count as
+    // spaces, and every goalkeeper rung has its place: first choice = regular starter, cup = squad player, a domestic or
+    // continental cup keeper = impact sub, back-up = fringe, emergency back-up = 2. Rungs that share a word with a higher
+    // one are checked first (B Team Regular, Emergency Back-Up, Breakthrough Prospect).
     private static int Level(string s)
     {
         if (string.IsNullOrEmpty(s)) return 0;
-        s = s.ToLowerInvariant();
-        if (s.Contains("star")) return 9;
+        s = s.ToLowerInvariant().Replace('-', ' ');
+        if (s.StartsWith("star", StringComparison.Ordinal) || s.Contains("key player")) return 9;
         if (s.Contains("important")) return 8;
-        if (s.Contains("regular")) return 7;
-        if (s.Contains("squad")) return 6;
-        if (s.Contains("impact")) return 5;
-        if (s.Contains("breakthrough")) return 5;
-        if (s.Contains("fringe")) return 4;
-        if (s.Contains("future") || s.Contains("youngster") || s.Contains("prospect")) return 3;
-        if (s.Contains("emergency") || s.Contains("backup")) return 2;
-        if (s.Contains("not needed")) return 1;
+        if (s.StartsWith("b team", StringComparison.Ordinal) || s.Contains(" b team")) return 3;
+        if (s.Contains("first choice") || s.Contains("regular") || s.Contains("first team")) return 7;
+        if (s.Contains("domestic cup") || s.Contains("continental cup")) return 5;
+        if (s.Contains("cup") || s.Contains("squad") || s.Contains("rotation")) return 6;
+        if (s.Contains("impact") || s.Contains("breakthrough")) return 5;
+        if (s.Contains("emergency")) return 2;
+        if (s.Contains("fringe") || s.Contains("backup") || s.Contains("back up")) return 4;
+        if (s.Contains("future") || s.Contains("youngster") || s.Contains("prospect") || s.Contains("young player")) return 3;
+        if (s.Contains("not needed") || s.Contains("surplus")) return 1;
         return 0;
     }
-
-    private static readonly string[] Ladder = { "", "Not needed", "Backup", "Prospect", "Fringe", "Impact sub", "Squad", "Regular starter", "Important", "Star" };
 
     private static Color StatusCol(string st) => st switch
     {
@@ -158,12 +182,17 @@ internal static class Loans
 
     public static void Tick(float now)
     {
-        if (ToAsk.Count > 0) AskSome();
+        if (RowAsk.Count > 0 || ToAsk.Count > 0)
+        {
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * AskMs / 1000.0);
+            if (RowAsk.Count > 0) AskRows(until);
+            if (ToAsk.Count > 0) AskSome(until);
+        }
         if (now < _next) return;
         _next = now + 0.4f;
         if (_sum != null && _sum.panel == null) _sum = null;
         if (_chart != null && _chart.panel == null) _chart = null;
-        if (_sum == null && _chart == null) { if (_count != -1) { Fm.Release(Handles); Fm.Release(SelHandles); Rows.Clear(); _count = -1; _table = null; DropDivs(false); } return; }
+        if (_sum == null && _chart == null) { if (_count != -1) { Fm.Release(Handles); Fm.Release(SelHandles); Rows.Clear(); RowAsk.Clear(); _selObj = null; _count = -1; _table = null; DropDivs(false); } return; }
         try { Run(now); } catch (Exception e) { Note(e.Message); }
     }
 
@@ -185,19 +214,21 @@ internal static class Loans
             _src = ptr; _count = n; _sumSig = null; _chartSig = null;
             Fm.Release(Handles);
             Rows.Clear();
+            RowAsk.Clear();
             for (int i = 0; i < Math.Min(n, 40); i++)
             {
                 var row = Fm.AsTyped(src[i]);
                 if (row == null) continue;
                 var p = new P { Src = row };
                 Rows.Add(p);
-                Ask(row, p);
+                RowAsk.Enqueue((row, p));   // asked from Tick (AskRows)
             }
-            _askedAt = now;
+            _askedAt = Rows.Count == 0 ? now : float.PositiveInfinity;
+            _gotVer++;
             Note($"reading {Rows.Count} loanees");
             return;
         }
-        bool ready = Rows.All(p => p.Name != "" && !float.IsNaN(p.Apps) && p.Agreed != "") || now - _askedAt > 3f;
+        bool ready = RowAsk.Count == 0 && (Rows.All(p => p.Name != "" && !float.IsNaN(p.Apps) && p.Agreed != "") || now - _askedAt > 3f);
         if (!ready) return;
         if (_sum != null) Summary(now);
         if (_chart != null) Chart(now);
@@ -205,12 +236,12 @@ internal static class Loans
 
     private static void Ask(TypedValue row, P p)
     {
-        Fm.Request(row, "Name", v => { try { p.Raw = v?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); } catch { } }).Also(Handles);
-        Slots.Text(Handles, row, new[] { "LoanReport.AgreedPlayingTime.DisplayValue", "LoanReport.AgreedPlayingTime", "LoanContract.AgreedPlayingTime.DisplayValue", "LoanContract.AgreedPlayingTime" }, (t, _) => p.Agreed = t);
-        Slots.Text(Handles, row, new[] { "LoanReport.ActualPlayingTime.DisplayValue", "LoanReport.ActualPlayingTime", "PlayingTime.DisplayValue", "PlayingTime" }, (t, _) => p.Actual = t);
-        Slots.Text(Handles, row, new[] { "LoanReport.LoanHappiness.DisplayValue", "LoanReport.LoanHappiness.Name", "LoanReport.LoanHappiness", "LoanReport.LoanHappiness.HappinessString", "HappinessString", "Happiness.DisplayValue" }, (t, _) => p.Happy = t);
-        Slots.Text(Handles, row, new[] { "LoanReport.LoanClub.Name" }, (t, _) => p.Club = t);
-        Slots.Text(Handles, row, new[] { "LoanReport.LoanClub.Division.Name" }, (t, _) => p.Div = t);
+        Fm.Request(row, "Name", v => { try { p.Raw = v?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); _gotVer++; } catch { } }).Also(Handles);
+        Slots.Text(Handles, row, new[] { "LoanReport.AgreedPlayingTime.DisplayValue", "LoanReport.AgreedPlayingTime", "LoanContract.AgreedPlayingTime.DisplayValue", "LoanContract.AgreedPlayingTime" }, (t, _) => { p.Agreed = t; _gotVer++; });
+        Slots.Text(Handles, row, new[] { "LoanReport.ActualPlayingTime.DisplayValue", "LoanReport.ActualPlayingTime", "PlayingTime.DisplayValue", "PlayingTime" }, (t, _) => { p.Actual = t; _gotVer++; });
+        Slots.Text(Handles, row, new[] { "LoanReport.LoanHappiness.DisplayValue", "LoanReport.LoanHappiness.Name", "LoanReport.LoanHappiness", "LoanReport.LoanHappiness.HappinessString", "HappinessString", "Happiness.DisplayValue" }, (t, _) => { p.Happy = t; _gotVer++; });
+        Slots.Text(Handles, row, new[] { "LoanReport.LoanClub.Name" }, (t, _) => { p.Club = t; _gotVer++; });
+        Slots.Text(Handles, row, new[] { "LoanReport.LoanClub.Division.Name" }, (t, _) => { p.Div = t; _gotVer++; });
         Lead(row, new[] { "LoanReport.LoanAppearances" }, v => p.Apps = v);
         Lead(row, new[] { "LoanReport.LoanGoals" }, v => p.Goals = v);
         Lead(row, new[] { "LoanReport.LoanAssists" }, v => p.Assists = v);
@@ -246,6 +277,7 @@ internal static class Loans
                 if (float.IsNaN(f)) return;
                 done = true;
                 sink(f);
+                _gotVer++;
                 _next = 0;
             }).Also(Handles);
         }
@@ -255,6 +287,9 @@ internal static class Loans
 
     private static void Summary(float now)
     {
+        // 0.7.81: its texts (40 rows' worth, every 0.4 s) are made again only once an answer came in
+        if (_sumSig != null && _sumVer == _gotVer) return;
+        _sumVer = _gotVer;
         var ps = Rows.Where(p => p.Name != "").ToList();
         string sig = string.Join("|", ps.Select(p => $"{p.Name}{p.Status}{p.Apps}{p.Rating}{string.Join(",", p.Flags)}"));
         if (sig == _sumSig) return;
@@ -383,7 +418,7 @@ internal static class Loans
         var unk = ps.Where(p => p.Status == "Unknown").Take(4).Select(p => $"{p.Name}: agreed '{p.Agreed}' actual '{p.Actual}' apps {p.Apps}");
         if (unk.Any()) Note("unknown status: " + string.Join("; ", unk));
         Note($"summary: {ps.Count} loanees, " + string.Join(", ", ps.GroupBy(p => p.Status).Select(g => $"{g.Key} {g.Count()}")) +
-             $"; first: {ps[0].Name} agreed '{ps[0].Agreed}' actual '{ps[0].Actual}' apps {ps[0].Apps} rating {ps[0].Rating} last5 {ps[0].Last5} happy '{ps[0].Happy}' div '{ps[0].Div}'");
+             $"; first: {ps[0].Name} agreed '{ps[0].Agreed}' actual '{ps[0].Actual}' apps {ps[0].Apps} rating {F2(ps[0].Rating)} last5 {F2(ps[0].Last5)} happy '{ps[0].Happy}' div '{ps[0].Div}'");
     }
 
     private static string Short(string s) => string.IsNullOrEmpty(s) ? "unknown" : s;
@@ -418,14 +453,23 @@ internal static class Loans
             var who = Fm.Context(_chart, "player", out _) ?? Fm.Context(_chart, "selectedplayer", out _);
             if (who != null)
             {
-                Fm.Release(SelHandles);
-                Fm.Request(who, "Name", v => { try { var s = Fm.Text(v?.AsString() ?? ""); if (s != "" && s != _sel) { _sel = s; _next = 0; } } catch { } }).Also(SelHandles);
+                Il2CppSystem.Object o = null;
+                try { o = who.Get(); } catch { }
+                // 0.7.81: the same player (his object kept, so its address can't be another's): his name is still bound
+                if (o == null || _selObj == null || o.Pointer != _selObj.Pointer || SelHandles.Count == 0)
+                {
+                    _selObj = o;
+                    Fm.Release(SelHandles);
+                    Fm.Request(who, "Name", v => { try { var s = Fm.Text(v?.AsString() ?? ""); if (s != "" && s != _sel) { _sel = s; _next = 0; } } catch { } }).Also(SelHandles);
+                }
             }
         }
         var p = Rows.FirstOrDefault(r => r.Name == _sel);
         if (p == null) return;
         var div = Peers(p, now);
-        string sig = $"{p.Name}|{p.Status}|{p.Rating}|{p.Last5}|{div?.Done}|{div?.Players.Count}";
+        // 0.7.81: the division's count only once its read is done (0.7.80 built the panel again every 0.4 s while the
+        // league was read, five times, with nothing new to show: the percentile waits for the whole league)
+        string sig = $"{p.Name}|{p.Status}|{p.Rating}|{p.Last5}|{div != null}|{div?.Done}|{(div != null && div.Done ? div.Players.Count : -1)}";
         if (sig == _chartSig) return;
         _chartSig = sig;
         BuildChart(p, div);
@@ -526,10 +570,11 @@ internal static class Loans
         Big(orow, F0(p.Assists), "assists");
         Big(orow, p.Apps > 0 ? (((float.IsNaN(p.Goals) ? 0 : p.Goals) + (float.IsNaN(p.Assists) ? 0 : p.Assists)) / p.Apps).ToString("0.00", CultureInfo.InvariantCulture) : "-", "G+A / game");
         Fade.In(box, 0.18f, 0.3f);
-        Note($"player panel: {p.Name} {st}, rating {p.Rating} last5 {p.Last5}, percentile {(pct < 0 ? "-" : pct.ToString())} of {n} in '{p.Div}'");
+        Note($"player panel: {p.Name} {st}, rating {F2(p.Rating)} last5 {F2(p.Last5)}, percentile {(pct < 0 ? "-" : pct.ToString())} of {n} in '{p.Div}'");
     }
 
     private static string F0(float v) => float.IsNaN(v) ? "-" : v.ToString("0", CultureInfo.InvariantCulture);
+    private static string F2(float v) => float.IsNaN(v) ? "-" : v.ToString("0.00", CultureInfo.InvariantCulture);
 
     private static string Reason(P p)
     {

@@ -131,6 +131,12 @@ internal static class Picker
         public string PendingSig;                           // the band's place, measured twice alike before it first shows
         public bool DisagreeLogged, MatchLogged, PageSeen;
         public float ReadWait;                              // FM's list read at most every 0.1 s while it fills
+        // 0.7.81: answers kept while nothing on screen has changed (the panel's version; 0 = not kept): whether the page is
+        // the one shown (asked every frame), whether FM's switches in the copy are all there, and the version at which the
+        // placed band was last measured where it is
+        public uint PageVer, LiveVer, PlaceVer;
+        public bool PageVal, LiveVal;
+        public List<Cat> LiveCats;
     }
 
     private static readonly Dictionary<IntPtr, P> ByGrid = new();
@@ -247,7 +253,19 @@ internal static class Picker
     }
 
     // The band's tab page is the one FM shows: its own display (FM's inline value first, as that changes at once).
+    // 0.7.81 (asked every frame for every band): the answer is kept while nothing on screen has changed; every display
+    // change, inline or resolved, and every attach or detach changes the panel's version.
     private static bool PageOn(P p)
+    {
+        uint v = p.Page == null ? 0u : Ui.Ver(p.Page);
+        if (v != 0 && v == p.PageVer) return p.PageVal;
+        bool on = PageOnNow(p);
+        p.PageVer = v;
+        p.PageVal = on;
+        return on;
+    }
+
+    private static bool PageOnNow(P p)
     {
         try
         {
@@ -462,6 +480,7 @@ internal static class Picker
         p.Diag = false;
         p.Cancelled = false;
         p.GoneAt = p.EmptyAt = 0;
+        p.LiveVer = 0;   // 0.7.81: the old copy's answer goes
     }
 
     // The values FM's own blocks hand their pop-up (gameworld: TeamAnalyticsBlock_20x8's BindingRemapper and
@@ -534,9 +553,21 @@ internal static class Picker
     // ---- reading FM's list ------------------------------------------------------------------------------
 
     // The list read last time is still FM's: every category and switch attached and shown.
+    // 0.7.81: kept like PageOn while nothing on screen has changed and the list read is the same one
     private static bool Live(P p)
     {
         if (p.Cats == null) return false;
+        uint v = p.Content == null ? 0u : Ui.Ver(p.Content);
+        if (v != 0 && v == p.LiveVer && ReferenceEquals(p.LiveCats, p.Cats)) return p.LiveVal;
+        bool live = LiveNow(p);
+        p.LiveVer = v;
+        p.LiveCats = p.Cats;
+        p.LiveVal = live;
+        return live;
+    }
+
+    private static bool LiveNow(P p)
+    {
         try
         {
             foreach (var c in p.Cats)
@@ -855,6 +886,11 @@ internal static class Picker
 
     private static void Band(P p, string tab, float now)
     {
+        // 0.7.81 (0.7.80 run: ~18 KB of garbage every 0.3 s on a still page, mostly the walk to the first row of tiles in
+        // Area): a placed band is measured again only once something on screen has changed since it was last measured
+        // where it is (the panel's version: every layout, style and hierarchy change); until then each step below would
+        // find what that one did.
+        if (p.BandReady && p.LayoutSig != null && p.PlaceVer != 0 && p.PlaceVer == Ui.Ver(p.BandHost)) return;
         if (p.Page == null || p.Page.panel == null || p.BandHost == null || p.BandHost.panel == null)
         {
             if (!FindPage(p)) { ToCompact(p, tab, "FM's Data Hub tab switch was not found above the grid"); return; }
@@ -872,10 +908,11 @@ internal static class Picker
         if (!Ready(p.M115, 11.5f) || !Ready(p.M105, 10.5f) || !Ready(p.MHead, HeadFont)) return;
         // laid out from where FM's elements are: only while the page is shown (a hidden page has no layout)
         if (p.BandReady ? !p.BandShown : !PageOn(p)) return;
+        uint ver = Ui.Ver(p.BandHost);   // 0.7.81: read before measuring (Area changes nothing)
         var area = Area(p, tab, now);
         if (float.IsNaN(area.x) || float.IsNaN(area.y) || float.IsNaN(area.width) || float.IsNaN(area.height) || area.width < 100f || area.height < 30f) return;
         string sig = $"{p.NamesSig}|{area.x:0},{area.y:0},{area.width:0},{area.height:0}";
-        if (sig == p.LayoutSig) return;
+        if (sig == p.LayoutSig) { if (p.BandReady) p.PlaceVer = ver; return; }
         // 0.7.68: before it first shows, the band waits until its place measures the same twice in a row (FM still
         // laying out its tabs and tiles moved it right after it appeared)
         if (!p.BandReady && sig != p.PendingSig) { p.PendingSig = sig; return; }
@@ -920,6 +957,7 @@ internal static class Picker
                 var host = par.hierarchy.parent;
                 if (host == null) return false;
                 p.Page = a; p.Switch = par; p.BandHost = host;
+                p.PageVer = 0; p.PlaceVer = 0;   // 0.7.81: answers about the old page go
                 return true;
             }
         }
@@ -967,6 +1005,7 @@ internal static class Picker
         band.Add(p.Body);
         p.Band = band;
         p.BuiltSig = p.LayoutSig = null;
+        p.PlaceVer = 0;
         p.BandReady = p.BandShown = false;
         p.ForcedUntil = 0;
         p.Widths.Clear();
@@ -1474,7 +1513,8 @@ internal static class Picker
             if (!sec.Action)
                 foreach (var c in sec.Chips) { visuals++; if (shown != null && shown.Contains(c.Norm)) matched++; }
         bool page = shown != null && shown.Count > 0 && matched > 0;
-        if (!p.MatchLogged && shown != null && shown.Count > 0)
+        // 0.7.81: logged once the band has its visuals (0.7.80 logged it before: "0 of 25 tiles matched to the 0 visuals")
+        if (!p.MatchLogged && shown != null && shown.Count > 0 && visuals > 0)
         {
             p.MatchLogged = true;
             Note($"{p.Tab}: {(page ? "ticks follow the page" : "the page's titles match no visual; ticks follow FM's switches")}: {matched} of {shown.Count} tiles matched to the {visuals} visuals");

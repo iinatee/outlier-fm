@@ -35,8 +35,16 @@ internal static class Tip
     }
 
     private static readonly Dictionary<IntPtr, Target> Targets = new();
+    // 0.7.81: what the last full look saw (the mouse, its panel and that panel's version after the look, and the targets'
+    // and buttons' count of changes); a frame that would see the same is skipped
+    private static Vector2 _lastPos;
+    private static IntPtr _lastPanel;
+    private static uint _lastVer;
+    private static int _gen, _lastGen = -1;
+    private static float _lookAt = -1f;
     private static VisualElement _box, _title, _rows, _note, _bar;
     private static IntPtr _boxPanel, _shownFor;
+    private static bool _boxShown;   // 0.7.81: the tip's display as last set here (reading it back made two wrappers a frame)
     private static int _shownKey = int.MinValue;
     private static float _sweepAt;
     private static bool _broken;
@@ -49,6 +57,7 @@ internal static class Tip
     {
         if (el == null || hit == null) return;
         Targets[el.Pointer] = new Target { El = el, Hit = hit, Scope = scope };
+        _gen++;
     }
 
     // Pizza geometry shared by every Outlier pizza: slice i spans start + i*step .. start + (i+1)*step degrees,
@@ -76,6 +85,7 @@ internal static class Tip
         if (el == null) return;
         el.AddToClassList("HasSIClickable");
         Hots[el.Pointer] = new HotEl { El = el, Bg = bg, BgHot = bgHot, Bd = bd, BdHot = bdHot };
+        _gen++;
     }
 
     public static void NotHot(VisualElement el)
@@ -83,6 +93,7 @@ internal static class Tip
         if (el == null) return;
         el.RemoveFromClassList("HasSIClickable");
         Hots.Remove(el.Pointer);
+        _gen++;
     }
 
     private static void TickHots(Vector2 pos, IntPtr ptrPanel)
@@ -101,7 +112,7 @@ internal static class Tip
             h.El.style.backgroundColor = over ? h.BgHot : h.Bg;
             KeyFindings.Border(h.El, 1, over ? h.BdHot : h.Bd);
         }
-        if (dead != null) foreach (var k in dead) Hots.Remove(k);
+        if (dead != null) { foreach (var k in dead) Hots.Remove(k); _gen++; }
     }
 
     private static bool Picked(IPanel panel, VisualElement el, Vector2 pos)
@@ -123,17 +134,18 @@ internal static class Tip
             _sweepAt = now + 2f;
             List<IntPtr> dead = null;
             foreach (var kv in Targets) { try { if (kv.Value.El.panel == null) (dead ??= new()).Add(kv.Key); } catch { (dead ??= new()).Add(kv.Key); } }
-            if (dead != null) foreach (var k in dead) Targets.Remove(k);
+            if (dead != null) { foreach (var k in dead) Targets.Remove(k); _gen++; }
         }
         if (Targets.Count == 0 && Hots.Count == 0) { Hide(); return; }
 
         Vector2 pos;
         IntPtr ptrPanel = IntPtr.Zero;
+        IPanel pp = null;
         try
         {
             var p3 = PointerDeviceState.GetPointerPosition(0, ContextType.Player);
             pos = new Vector2(p3.x, p3.y);
-            var pp = PointerDeviceState.GetPanel(0, ContextType.Player);
+            pp = PointerDeviceState.GetPanel(0, ContextType.Player);
             if (pp != null) ptrPanel = pp.Pointer;
         }
         catch (Exception e)
@@ -143,6 +155,21 @@ internal static class Tip
             return;
         }
         if (float.IsNaN(pos.x) || float.IsInfinity(pos.x)) { Hide(); return; }
+        // 0.7.81 (0.7.80 run: 99-120 ms a minute on a still Data Hub page, hit-testing its 32 graphs every frame): the mouse
+        // where it was, over the same panel, nothing at all changed on that panel since the last look (its version counts
+        // every style, layout, text, picking and hierarchy change, the tip's own included) and no target or button added
+        // or let go: this look would find what that one did (the tip it showed, or none), so it is skipped. Twice a second
+        // it looks anyway, so a tip whose numbers came in meanwhile (a league read finishing) shows them.
+        uint ver = ptrPanel == IntPtr.Zero ? 0u : Ui.Ver(pp);
+        if (ver != 0 && ver == _lastVer && ptrPanel == _lastPanel && _gen == _lastGen && pos.x == _lastPos.x && pos.y == _lastPos.y && now - _lookAt < 0.5f) return;
+        Look(pos, ptrPanel);
+        // after the look's own changes (the tip moved, filled, shown or hidden; a button's hover colours)
+        _lastVer = ptrPanel == IntPtr.Zero ? 0u : Ui.Ver(pp);
+        _lastPanel = ptrPanel; _lastGen = _gen; _lastPos = pos; _lookAt = now;
+    }
+
+    private static void Look(Vector2 pos, IntPtr ptrPanel)
+    {
         TickHots(pos, ptrPanel);
 
         foreach (var t in Targets.Values)
@@ -230,6 +257,7 @@ internal static class Tip
             Fill(info);
         }
         _box.style.display = DisplayStyle.Flex;
+        _boxShown = true;
 
         // Beside the pointer, flipped to stay inside the panel.
         var rb = root.worldBound;
@@ -247,7 +275,7 @@ internal static class Tip
 
     private static void Hide()
     {
-        if (_box != null && _box.style.display.value != DisplayStyle.None) _box.style.display = DisplayStyle.None;
+        if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
         _shownKey = int.MinValue;
         _shownFor = IntPtr.Zero;
     }
@@ -264,6 +292,8 @@ internal static class Tip
     {
         _box = new VisualElement { name = "olr-tip" };
         var s = _box.style;
+        s.display = DisplayStyle.None;   // 0.7.81: shown by Show once filled (so _boxShown is always the truth)
+        _boxShown = false;
         s.position = Position.Absolute;
         s.minWidth = 200;
         s.maxWidth = 360;

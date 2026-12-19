@@ -86,6 +86,12 @@ internal static class CompColour
         public Il2CppSystem.Collections.IList SrcObj; public Il2CppSystem.Collections.ICollection SrcCol;
         public float NextLook;
         public int ColVer;                 // 0.7.80: the colour version this table last painted with (see _colVer)
+        // 0.7.81: the panel's version at the last change seen (LookVer), whether a look since then painted every cell with
+        // nothing left for the next frame (Clean), how many rows Recheck has checked since then, and when cells were last read
+        public uint LookVer;
+        public bool Clean;
+        public int Rechecked;
+        public float LookedAt = -100f;
     }
     // 0.7.80 (code review): bumped when a colour is learned or changes. A table whose version is older looks at every cell
     // again the next frame it is shown, so a table under a page FM hid when the colour came is repainted when it is
@@ -552,7 +558,14 @@ internal static class CompColour
             t.Box ??= list;
         }
         long t0 = Stopwatch.GetTimestamp();
-        int n = t.Box.hierarchy.childCount;
+        // 0.7.81 (0.7.80 run: 1.7-6.2 MB of garbage a minute on fixture screens, most of it every competition cell's text
+        // read ten times a second): what a table shows changes only with its panel's version (every text, style, layout,
+        // scroll and hierarchy change counts). Once a look after the last change has painted every cell and Recheck has
+        // been round every row, cells and rows are read again only after the next change (or while the table is hot).
+        uint ver = Ui.Ver(t.Box);
+        bool changed = ver == 0 || ver != t.LookVer || t.BoxCount < 0;
+        if (changed) { t.LookVer = ver; t.Clean = false; t.Rechecked = 0; }
+        int n = changed ? t.Box.hierarchy.childCount : t.BoxCount;
         bool relisted = n != t.BoxCount;
         if (relisted) { Relist(t, n); t.BoxCount = n; t.Hot = now + 1.5f; }
         t.Frames++;
@@ -560,8 +573,8 @@ internal static class CompColour
         _tRelist += tl - t0;
         t0 = tl;
         bool found = LookRows(t, until);
-        // a scroll recycles rows (same elements, new text): read them in the frames it moves
-        if (t.Sv != null)
+        // a scroll recycles rows (same elements, new text): read them in the frames it moves (a scroll changes the version)
+        if (changed && t.Sv != null)
         {
             try
             {
@@ -574,14 +587,18 @@ internal static class CompColour
         _tLook += t1 - t0;
         // 0.7.80: while nothing moves, cells are read every 0.1 s, not every sixth frame (each look reads every competition
         // cell's text: at 180 fps 30 times a second, 2-6 MB of strings a minute on a still screen); every frame while hot
-        bool due = now < t.Hot || now >= t.NextLook;
-        if (due) t.NextLook = now + 0.1f;
+        // 0.7.81: a quiet table (nothing changed since a clean look and a full recheck) is still read every 2 s, in case
+        // FM ever changes a cell in a way Unity does not count
+        bool quiet = t.Clean && t.Rechecked >= t.RowList.Count && now - t.LookedAt < 2f;
+        bool due = now < t.Hot || now >= t.NextLook && !quiet;
+        if (due) { t.NextLook = now + 0.1f; t.LookedAt = now; }
         if (force || found || due) Paint(t, now, force, until);
         long t2 = Stopwatch.GetTimestamp();
         _tPaint += t2 - t1;
         // with the time left (never ahead of finding and painting cells): a few rows checked for a swap or a rebuild
         if (due && !relisted) Recheck(t, now, until);
         _tRecheck += Stopwatch.GetTimestamp() - t2;
+        if (due && now >= t.Hot) t.Clean = true;   // 0.7.81: painted with nothing left over (Paint makes the table hot if it is cut short)
         if (!t.Done && now >= t.Hot && now - t.BoundAt > 1f) Settled(t);
     }
 
@@ -637,6 +654,7 @@ internal static class CompColour
             if (Stopwatch.GetTimestamp() > until) return;
             if (t.CheckAt >= m) t.CheckAt = 0;
             int i = t.CheckAt++;
+            t.Rechecked++;   // 0.7.81
             var r = t.RowList[i];
             VisualElement e = null;
             try { e = h[i]; } catch { }
@@ -676,6 +694,7 @@ internal static class CompColour
     {
         t.RowList.Clear();
         t.CheckAt = 0;
+        t.Clean = false; t.Rechecked = 0;   // 0.7.81: a new list is looked at whole again
         for (int i = 0; i < n && i < 150; i++)
         {
             var e = t.Box.hierarchy[i];

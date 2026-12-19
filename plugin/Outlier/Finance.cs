@@ -73,6 +73,7 @@ internal static class Finance
         _look = screen;
         _lookUntil = Time.realtimeSinceStartup + 3f;
         _lookAt = 0;
+        _lookHv = 0;
     }
 
     private static void TickLook(float now)
@@ -81,12 +82,20 @@ internal static class Finance
         if (now > _lookUntil || _look.panel == null) { _look = null; return; }
         if (now < _lookAt) return;
         _lookAt = now + 0.1f;
+        // 0.7.81: the block can only come with a change to the screen's elements, so the screen is searched again only
+        // after one (every screen FM opened was searched ten times a second for 3 s: 40-90 ms a minute in the 0.7.80
+        // run while moving between screens, 0.6 ms of the frame Loans opened)
+        uint hv = Ui.HierVer(_look);
+        if (hv != 0 && hv == _lookHv) return;
+        _lookHv = hv;
         VisualElement b = null;
         try { b = _look.Q(BlockName, (string)null); } catch { }
         if (b == null) return;
         _look = null;
         Notice(b);
     }
+
+    private static uint _lookHv;
 
     // ---- FM's axis labels carry their year; the four plots line up (rework thread for Nathan 21:50:
     // "Can't see years, the charts aren't aligned properly") ------------------------------------------
@@ -152,11 +161,9 @@ internal static class Finance
         if (now < _alignAt) return;
         _alignAt = now + 0.5f;
         var charts = new List<(VisualElement El, SILineChart Lc, float Base)>();
-        foreach (var e in Walk(_block))
+        foreach (var (e, lc) in LineCharts())
         {
             if (!IsFinanceChart(e)) continue;
-            var lc = e.TryCast<SILineChart>();
-            if (lc == null) continue;
             float x0 = PlotLeft(e, lc);
             if (float.IsNaN(x0)) continue;
             Margins.TryGetValue(e.Pointer, out var mine);
@@ -246,11 +253,9 @@ internal static class Finance
 
     private static void HookCharts()
     {
-        foreach (var e in Walk(_block))
+        foreach (var (e, lc) in LineCharts())
         {
-            SILineChart lc;
-            try { lc = e.TryCast<SILineChart>(); } catch { lc = null; }
-            if (lc == null || Tipped.Contains(e.Pointer)) continue;
+            if (Tipped.Contains(e.Pointer)) continue;
             Tipped.Add(e.Pointer);
             var el = e;
             string title = ChartTitle(el);
@@ -566,12 +571,10 @@ internal static class Finance
     // The rework's container when it is there; otherwise our own row at the end of FM's frame.
     private static VisualElement Slot(string slotName, string frameName, string kind)
     {
+        // 0.7.81: found by name in the game (one query each), not by a walk of the block
         VisualElement slot = null, frame = null;
-        foreach (var e in Walk(_block))
-        {
-            if (e.name == slotName) { slot = e; break; }
-            if (e.name == frameName && frame == null) frame = e;
-        }
+        try { slot = _block.Q(slotName, (string)null); } catch { }
+        if (slot == null) { try { frame = _block.Q(frameName, (string)null); } catch { } }
         string ours = "olr-fin-pie-" + kind;
         if (slot != null)
         {
@@ -807,6 +810,37 @@ internal static class Finance
     }
 
     // ---- helpers -------------------------------------------------------------------------------------
+
+    // 0.7.81: FM's line charts in the block, from one query in the game (FM gives each its "silinechart" class, which the
+    // skin's own rules for these charts rely on) instead of a walk of every element of the block with a cast each: the
+    // 0.7.80 run's Finances screen opened in a 13.8 ms frame (four walks), and the charts were lined up by a walk every
+    // 0.5 s while anything on screen moved. A block whose query finds no chart is walked as before.
+    private static List<(VisualElement El, SILineChart Lc)> LineCharts()
+    {
+        var list = new List<(VisualElement El, SILineChart Lc)>();
+        try
+        {
+            var q = UQueryExtensions.Query(_block).Class("silinechart").ToList();
+            int n = q?.Count ?? 0;
+            for (int i = 0; i < n; i++)
+            {
+                var e = q[i];
+                if (e == null) continue;
+                SILineChart lc = null;
+                try { lc = e.TryCast<SILineChart>(); } catch { }
+                if (lc != null) list.Add((e, lc));
+            }
+        }
+        catch { list.Clear(); }
+        if (list.Count > 0) return list;
+        foreach (var e in Walk(_block))
+        {
+            SILineChart lc = null;
+            try { lc = e.TryCast<SILineChart>(); } catch { }
+            if (lc != null) list.Add((e, lc));
+        }
+        return list;
+    }
 
     internal static IEnumerable<VisualElement> Walk(VisualElement e, int depth = 0)
     {

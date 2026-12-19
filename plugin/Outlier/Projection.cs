@@ -48,6 +48,8 @@ internal static class Projection
         public bool Early, Caught, Repainted, Faded, Counted, GivenBack; public sbyte Elig = -1; public float FirstSeen, EarlyAt, Off = -1f, ParkAt; public string Via = "";
         // FM's own inline visibility on the chart before Outlier first hid it, put back when Outlier lets go
         public bool VisSaved; public StyleKeyword VisKw = StyleKeyword.Null; public Visibility VisVal;
+        // 0.7.81: the panel's version when the last 1 s check found the plot in place with FM's drawing out of sight (0: none)
+        public uint CheckVer;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
@@ -273,6 +275,11 @@ internal static class Projection
         foreach (var kv in Charts)
         {
             var p = kv.Value;
+            // 0.7.81 (0.7.80 run: 64-71 ms a minute on a still Data Hub page, most of it each chart's panel read every
+            // frame): a drawn chart with nothing to do is looked at from its 1 s check only (a chart that has left the
+            // screen is then seen within a second; its 30 s clock was the only thing that read counted for). Early stays
+            // set on a chart drawn after FM's was hidden at first sight, and counts only while there is no plot.
+            if (p.Plot != null && !p.Dirty && p.Off < 0f && now < p.CheckAt) continue;
             try
             {
                 var ch = p.Chart;
@@ -351,12 +358,17 @@ internal static class Projection
                         // 0.7.78 (code sweep 18 Dec): too small before, a new size now (its tile grew): tried again
                         else if (p.Sig != null && p.Sig.StartsWith("small:", StringComparison.Ordinal) && p.Elig == 1) p.Dirty = true;
                     }
-                    else if (p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
-                    else if (p.Spider != null && (Mathf.Abs(p.Plot.style.width.value.value - ch.layout.width) > 1f || Mathf.Abs(p.Plot.style.height.value.value - ch.layout.height) > 1f)) p.Dirty = true;   // resized
+                    // 0.7.81 (0.7.80 run: 5.5-6 MB of garbage a minute on a still page, each check reading every FM child of
+                    // every chart): nothing at all on screen has changed since the last check found this one in place (the
+                    // panel's version counts every hierarchy, style and layout change), so this one would find the same
+                    else if (p.CheckVer != 0 && p.CheckVer == Ui.Ver(ch)) { }
+                    else if (p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) { p.Dirty = true; p.CheckVer = 0; }
+                    else if (p.Spider != null && (Mathf.Abs(p.Plot.style.width.value.value - ch.layout.width) > 1f || Mathf.Abs(p.Plot.style.height.value.value - ch.layout.height) > 1f)) { p.Dirty = true; p.CheckVer = 0; }   // resized
                     else
                     {
                         HideChart(p);
                         HideFm(p);
+                        p.CheckVer = Ui.Ver(ch);   // after its own changes, if it made any
                     }
                 }
                 if (!p.Dirty || work >= 1) continue;   // 0.7.62: one chart a frame (was 2)
@@ -404,6 +416,7 @@ internal static class Projection
     {
         p.Dirty = false;
         p.CheckAt = Time.realtimeSinceStartup + 1f;
+        p.CheckVer = 0;
         var ch = p.Spider;
         var stats = KeyFindings.Stats(ch);
         var lr = ch.layout;
@@ -582,6 +595,7 @@ internal static class Projection
     {
         p.Dirty = false;
         p.CheckAt = Time.realtimeSinceStartup + 1f;
+        p.CheckVer = 0;
         var ch = p.Scatter;
         var sc = new KeyFindings.Scatter();
         if (!KeyFindings.ReadInto(ch, sc, out int own))

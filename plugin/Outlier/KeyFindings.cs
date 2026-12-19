@@ -178,10 +178,21 @@ internal static class KeyFindings
             }
             if (_grid == null) return;
             if (_grid.panel == null || _host == null || _host.panel == null) { Unmount("Key Findings left the screen"); return; }
-            bool on = Displayed(_grid, _host);
-            _root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            // 0.7.81 (read every frame while the Data Hub is open: two resolved styles, then every FM tile's visibility while
+            // Key Findings shows, each a new wrapper): looked at again only once something on screen has changed since the
+            // last look (the panel's version counts every style, layout and hierarchy change, this look's own included)
+            uint v = Ui.Ver(_grid);
+            bool still = v != 0 && v == _lookVer;
+            bool on = _lookOn;
+            if (!still)
+            {
+                on = Displayed(_grid, _host);
+                _root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+                if (on) Enforce(now);
+                _lookOn = on;
+                _lookVer = Ui.Ver(_grid);   // after this look's own changes
+            }
             if (!on) return;
-            Enforce(now);
             if (_steps != null) RunSteps();
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
@@ -202,6 +213,8 @@ internal static class KeyFindings
     // tab switch (it picks tabs by child index). It sits beside the switch, in the switch's parent,
     // pinned over the switch's rectangle, and shows only while the Key Findings tab is the one displayed.
     private static VisualElement _switch, _host;
+    private static uint _lookVer;   // 0.7.81: the panel's version after the last look at whether Key Findings shows (0: look)
+    private static bool _lookOn;
 
     private static void Mount(VisualElement grid)
     {
@@ -210,6 +223,7 @@ internal static class KeyFindings
         var host = sw?.hierarchy.parent;
         if (host == null) { Note("keyfindings: grid has no parent to sit in"); return; }
         _grid = grid; _switch = sw; _host = host;
+        _lookVer = 0; _lookOn = false;
         Census.Seen(host);
         _sig = null; _stable = 0; _scatterLogged = false;
         _next = 0;

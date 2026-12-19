@@ -48,6 +48,7 @@ internal static class Captions
         public bool Mixed, Logged, SizeLogged;
         public string Common;
         public float CheckAt, SizeAt, GoneAt = -1f;
+        public uint Ver;   // 0.7.81: the panel's version after the last look at the page (0: look again)
     }
 
     private static readonly Dictionary<IntPtr, Pg> Pages = new();
@@ -122,8 +123,14 @@ internal static class Captions
                 if (now >= pg.SizeAt && pg.SizeAt > 0) LogSizes(pg);
                 if (now < pg.CheckAt) continue;
                 pg.CheckAt = now + CheckEvery;
-                if (pg.Page.resolvedStyle.display == DisplayStyle.None) continue;   // FM's tab switch shows another page
+                // 0.7.81 (0.7.80 run: 1.5 MB of garbage a minute on a still page): nothing at all on screen has changed since
+                // the last look (the panel's version counts every text, style, layout and hierarchy change), so this one
+                // would find the same; a line added since (Place) clears it
+                uint v = Ui.Ver(pg.Page);
+                if (v != 0 && v == pg.Ver) continue;
+                if (pg.Page.resolvedStyle.display == DisplayStyle.None) { pg.Ver = v; continue; }   // FM's tab switch shows another page
                 Check(pg, now);
+                pg.Ver = Ui.Ver(pg.Page);   // after its own changes, if it made any
             }
             catch (Exception e) { if (_errNotes++ < 3) Out.Line("captions: " + e.Message); }
         }
@@ -194,6 +201,7 @@ internal static class Captions
             Pages[page.Pointer] = pg;
         }
         pg.Caps.Add(cap);
+        pg.Ver = 0;   // 0.7.81: the page is looked at again with its new line
         ByText[cap.Text.Pointer] = cap;
         // its state at once: hidden, unless the page already shows lines (another competition on it), or this line
         // already reads differently from the page's
