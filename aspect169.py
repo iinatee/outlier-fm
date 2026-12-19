@@ -1,0 +1,159 @@
+"""16:9 release: the table views Outlier rebuilt for 21:9 rank their columns, so a narrower table drops the least useful
+first (docs/release-16x9.md, Table views; plan docs/superpowers/plans/2026-12-19-16x9-release.md, Task 4).
+
+FM's own views rank their columns with m_priority: 0 is always shown, and when a table runs out of width FM leaves out
+the columns with the highest numbers first (FM 27.2.1's own ranks put every name column at 0 and, on the Tactics screen,
+role ability at 1 and "games missed in a row" at 22). The views Outlier rebuilt for 21:9 set every column to 0, so at
+16:9 (1,680 units wide instead of 2,257.5) none can be dropped and every column is squeezed instead.
+
+At 16:9 each of those views keeps a core at 0: who the player is and the figures the view is named for (FM's own core
+where FM ranked the view). The other columns are ranked, least useful first: what FM's own view of the same name ranks
+lowest; then what a sibling view of the same table shows as its subject; the view's own subject last. An added column
+sits just before the FM column it belongs with (expected goals before goals). Columns FM shows at different breakpoints
+in each other's place (club name or club badge, recommendation in words or as a grade) are ranked alike. The 21:9 build
+is not touched.
+
+patches.py registers rank_columns last (not at import), so it runs after every patch that builds these views."""
+NAME = 'Tables (16:9): columns ranked so a narrower table drops the least useful first'
+
+_SQUAD = ('position-dropdown', 'inf-team', 'portrait-name')
+_TACTIC_DROP = ('match-load', 'overall-injury-risk', 'fatigue-icon', 'expected-assists', 'overall-assists',
+                'expected-goals', 'overall-goals', 'stats-overall-appearances', 'stats-last-match-rating',
+                'form-with-value', 'tactical-effectiveness-gauge', 'positions', 'morale-icon-only', 'sharpness')
+
+# view: (core, drop). core never dropped; drop least useful first.
+RANKS = {
+    # ---- Squad, First Team (the table is about 1,590 units wide at 16:9)
+    'FirstTeamTableGeneralInfo': (
+        _SQUAD + ('position', 'age', 'scout-opinion-current-ability', 'scout-opinion-potential-ability',
+                  'condition-icon', 'match-sharpness', 'morale-icon-only', 'average-rating', 'stats-overall-appearances',
+                  'goals', 'stats-overall-assists'),
+        ('hierarchy-overall-happiness', 'contract-expiry-date', 'transfer-value', 'wage', 'playing-time',
+         'assistant-opinion-best-role', 'expected-assists', 'expected-goals')),
+    'FirstTeamTableSelectionInfo': (
+        _SQUAD + ('position', 'condition-icon', 'match-sharpness', 'morale-icon-only', 'overall-injury-risk', 'form',
+                  'average-rating'),
+        ('stats-player-of-the-match', 'stats-minutes', 'tactical-effectiveness-gauge', 'yellow-cards',
+         'playing-time-happiness', 'stats-overall-assists', 'goals', 'stats-overall-appearances',
+         'last-five-matches-rating')),
+    'FirstTeamTableContract': (
+        _SQUAD + ('age', 'position', 'contract-status', 'wage', 'contract-expiry-date'),
+        ('contract-offered-expiry-date', 'contract-offered-wage', 'playing-time', 'yearly-wage-rise-clause',
+         'min-fee-release-clause', 'transfer-value')),
+    'FirstTeamTableDevelopment': (
+        _SQUAD + ('age', 'position', 'personality', 'ability-progress-small', 'scout-opinion-current-ability',
+                  'scout-opinion-potential-ability', 'training-rating'),
+        ('assistant-opinion-best-role', 'training-load-small', 'recent-training-changes', 'training-additional-focus')),
+    'FirstTeamTablePlayingTime': (
+        _SQUAD + ('age', 'position', 'playing-time', 'actual-playing-time', 'future-playing-time',
+                  'playing-time-happiness', 'stats-overall-appearances'),
+        ('average-rating', 'form', 'stats-minutes-per-game', 'stats-starting-appearances', 'promises-count')),
+    'FirstTeamTableDynamics': (
+        _SQUAD + ('personality', 'morale', 'hierarchy', 'social-group', 'hierarchy-overall-happiness',
+                  'promises-count'),
+        ('media-handling', 'age', 'nation-small', 'playing-time-happiness')),
+    'FirstTeamTableTransfer': (
+        _SQUAD + ('age', 'position', 'transfer-status', 'loan-status', 'asking-price', 'transfer-value'),
+        ('contract-expiry-date', 'wage', 'agent', 'contract-transfer-options')),
+    # ---- Player Search results (about 1,350 wide at 16:9; FM ranks none of these views)
+    'SearchResultsTableOverview': (
+        ('inf-recruitment', 'portrait-name', 'club-player-search', 'scouted-best-position-and-role', 'age',
+         'current-ability-stars', 'potential-ability-stars', 'transfer-value', 'recommendation-short-text'),
+        ('nation-small-player-search', 'personality', 'stats-overall-appearances', 'stats-overall-assists', 'goals',
+         'average-rating', 'contract-expiry-date', 'context-contract-weekly-wage', 'tactical-effectiveness-gauge',
+         'knowledge')),
+    'SearchResultsTableGeneralInfo': (
+        ('recommendation-grade-only', 'inf-recruitment', 'portrait-name', 'age', 'scouted-best-position',
+         'club-player-search', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars',
+         'personality'),
+        ('contract-expiry-date', 'context-contract-weekly-wage', 'transfer-value', 'world-reputation', 'height',
+         'preferred-foot')),
+    'SearchResultsTableScoutPosition': (
+        ('inf-recruitment', 'portrait-name', 'age', 'position', 'scouted-best-position', 'scouted-best-role-ip',
+         'scouted-best-role-oop', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge'),
+        ('scouted-strongest-area-of-game', 'scouted-weakest-area-of-game', 'recommendation-short-text')),
+    'SearchResultsTableContract': (
+        ('inf-recruitment', 'portrait-name', 'age', 'club-player-search', 'contract-status',
+         'context-contract-weekly-wage', 'contract-expiry-date', 'transfer-value'),
+        ('recommendation-short-text', 'playing-time', 'min-fee-release-clause')),
+    'SearchResultsTableTransfer': (
+        ('inf-recruitment', 'portrait-name', 'age', 'scouted-best-position', 'club-player-search', 'transfer-status',
+         'asking-price', 'transfer-value'),
+        ('recommendation-short-text', 'context-contract-weekly-wage', 'contract-expiry-date', 'agent')),
+    'SearchResultsTableSelectionInfo': (
+        ('inf-recruitment', 'portrait-name', 'age', 'position', 'club-player-search', 'morale', 'condition-icon',
+         'match-sharpness', 'last-five-matches-rating', 'average-rating'),
+        ('recommendation-short-text', 'stats-overall-assists', 'goals', 'stats-overall-appearances')),
+    'SearchResultsTableScoutTransfer': (
+        ('inf-recruitment', 'portrait-name', 'age', 'scouted-best-position', 'club-player-search',
+         'club-icon-only-small', 'transfer-value', 'scouted-min-wage', 'scouted-max-wage',
+         'scout-opinion-current-ability', 'scout-opinion-potential-ability', 'recommendation-short-text',
+         'recommendation-grade-only'),
+        ('tactical-effectiveness-gauge', 'contract-expiry-date', 'days-since-last-scouted', 'scouting-costs')),
+    # ---- Tactics, team selection (about 980 wide at 16:9, about 620 with both pitches): FM's own core and order
+    'TacticTeamSelectionTableViewOverviewSelectionInfo': (
+        ('overview-position', 'ip-role', 'oop-role', 'name', 'condition', 'average-rating'),
+        _TACTIC_DROP + ('inf-team', 'player-instructions', 'tactic-ability')),
+    'TacticTeamSelectionTableViewPossessionSelectionInfo': (
+        ('picked-position', 'picked-role', 'name', 'inf-team', 'condition', 'average-rating'),
+        _TACTIC_DROP + ('player-instructions', 'role-ability')),
+    'TacticTeamSelectionTableViewBothSelectionInfo': (
+        ('ip-position', 'oop-position', 'name', 'average-rating'),
+        ('match-load', 'overall-injury-risk', 'fatigue-icon', 'stats-overall-appearances', 'stats-last-match-rating',
+         'form-with-value', 'tactical-effectiveness-gauge', 'morale-icon-only', 'sharpness', 'condition', 'inf-team',
+         'tactic-ability')),
+    'TacticTeamSelectionTableViewOverviewFitness': (
+        ('overview-position', 'ip-role', 'oop-role', 'name', 'condition', 'sharpness'),
+        ('stats-games-misssed-in-a-row', 'injury-time-missed', 'recurring-injury', 'injury-susceptibility-small',
+         'training-load-small', 'fatigue-icon', 'positions', 'overall-injury-risk', 'match-load', 'inf-team')),
+    # ---- Recruitment focus, Squad Planner, Loans, Training (577 units narrower at 16:9)
+    'RecruitmentFocusPlayerPoolTableOverview': (
+        ('inf', 'name', 'nation-small', 'nation-flag-small', 'age', 'club-icon-only-small', 'club-and-division',
+         'scouted-best-position-and-role', 'scout-opinion-current-ability', 'scout-opinion-potential-ability',
+         'transfer-value', 'recommendation-short-text', 'recommendation-grade-only'),
+        ('contract-expiry-date', 'wage', 'tactical-effectiveness-gauge')),
+    'RecruitmentSquadPlannerTable': (
+        ('drag-column-icon-position', 'inf-squad-planner', 'name-playingtime', 'age',
+         'scouted-best-position-and-short-role-and-widget', 'ip-star-range-for-squad-planner-season',
+         'potential-ability-stars', 'remove-column'),
+        ('wage', 'transfer-value', 'contract-expiry-date', 'tactical-effectiveness-gauge-for-position-and-tactic')),
+    'PlayerLoansCompactTable': (
+        ('inf-team', 'portrait-name', 'position', 'age', 'club', 'ability-progress', 'loan-apps',
+         'loan-average-rating'),
+        ('wage', 'transfer-value', 'match-sharpness', 'club-division', 'loan-contract-expirydate', 'loan-assists',
+         'loan-goals', 'form', 'loan-happiness')),
+    'IndividualTrainingDetailedViewTable': (
+        ('portrait-name-job', 'portrait-name-position', 'position', 'training-rating'),
+        ('age', 'match-sharpness', 'condition-icon', 'training-happiness', 'training-workload')),
+}
+
+
+def priorities(core, drop):
+    """{column: m_priority}: the core 0; the drop order's first (least useful) len(drop), its last 1"""
+    p = {c: 0 for c in core}
+    for i, c in enumerate(drop):
+        p[c] = len(drop) - i
+    return p
+
+
+def rank_columns(ctx):
+    """At 16:9 each view in RANKS gets its columns ranked (order, widths and everything else as built for 21:9). A view
+    whose columns aren't exactly its core and drop order (a column added, renamed or twice) is left as it is."""
+    if ctx.aspect != '16:9':
+        return None
+    done = 0
+    for v, (core, drop) in RANKS.items():
+        o = ctx.objs.get(v)
+        if not o:
+            print('SKIP: view not found', v); continue
+        tt = o.read_typetree()
+        cols = tt['m_tableView']['m_tableConfig']
+        ids = [c['m_columnID'] for c in cols]
+        if len(ids) != len(set(ids)) or set(ids) != set(core) | set(drop):
+            print(f'SKIP: {v!r} is not the column set its ranks were written for: {ids}'); continue
+        pr = priorities(core, drop)
+        for c in cols:
+            c['m_columnMetadata']['m_priority'] = pr[c['m_columnID']]
+        o.save_typetree(tt)
+        done += 1
+    return f'{done} views' if done else None

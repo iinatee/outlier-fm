@@ -1459,6 +1459,8 @@ def club_overview_cards(ctx):
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup, Finances)
+import aspect169  # noqa: E402  (16:9 only: the rebuilt tables rank their columns)
+patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 
 
 def main(argv):
