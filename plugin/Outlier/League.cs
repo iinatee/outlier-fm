@@ -176,8 +176,16 @@ internal static class League
         return sb.ToString().Trim();
     }
 
-    // The league team a name on screen means: the same key, else the one team whose words all appear in the name
-    // (or the name's in the team's: "FC Groningen" and "Groningen"), else null (another league's team, or two fit).
+    // The league team a name on screen means: the same key, else the one team whose name differs from it only by club
+    // affixes ("FC Groningen" and "Groningen", "sc Heerenveen" and "Heerenveen"), else null: another league's team, or
+    // two fit. Any other extra word rules a team out, so "Ajax" never means "Jong Ajax" (0.7.82 review: a reserve side
+    // in the league would otherwise stand in for the first team in a cup tie).
+    private static readonly HashSet<string> Affixes = new()
+    {
+        "fc", "sc", "afc", "sv", "vv", "bv", "fk", "sk", "if", "bk", "ac", "cf", "cd", "ud", "us", "as", "ss", "ssc", "rc",
+        "tsv", "vfb", "vfl", "club",
+    };
+
     public static List<Known> TeamPlayers(string shown)
     {
         string k = TeamKey(shown);
@@ -187,13 +195,20 @@ internal static class League
         List<Known> hit = null;
         foreach (var kv in ByTeam)
         {
-            var tw = kv.Key.Split(' ');
-            bool fits = tw.All(w => words.Contains(w)) || words.All(w => tw.Contains(w));
-            if (!fits) continue;
+            if (!SameButAffixes(words, kv.Key.Split(' '))) continue;
             if (hit != null) return null;   // two teams fit: not sure which
             hit = kv.Value;
         }
         return hit;
+    }
+
+    // Both names hold the same words apart from club affixes, and at least one word that isn't an affix.
+    private static bool SameButAffixes(string[] a, string[] b)
+    {
+        bool core = false;
+        foreach (var w in a) { if (Affixes.Contains(w)) continue; if (!b.Contains(w)) return false; core = true; }
+        foreach (var w in b) if (!Affixes.Contains(w) && !a.Contains(w)) return false;
+        return core;
     }
 
     public static string ShortForm(string full)

@@ -17,23 +17,58 @@ namespace Outlier;
 // Only league teams have data (the league read covers the human's division): a side outside it says so, and with
 // neither side known nothing is added. Shown only while FM shows no ratings and no key events (an upcoming match), in
 // the room FM leaves: as many rows as fit, none if fewer than three would.
+// The panel's elements are made once per visit to the screen, a few a frame while it is hidden (made in one go they
+// cost a frame of several ms: 0.7.82 review), then only refilled when the match or the league read changes.
 internal static class MatchUp
 {
     private const string RootName = "olr-matchup";
     // Room around the box: FM's team news text starts 24.3 in from the tile's edge (padding extra-extra-large).
     private const float Top = 12f, Bottom = 12f, Side = 24.3f;
     // Inside the box, everything but the rows: borders 2, padding 10 + 10, title 16 + 8, team header 20 + 4.
-    private const float Fixed = 70f, RowAim = 34f, RowMin = 28f, RowMax = 40f;
-    private const int MaxRows = 8;
+    // A row holds a name (11.5 px, a 17.6-unit line) over a measure (10 px, 15.3): 34 units at least.
+    private const float Fixed = 70f, RowAim = 36f, RowMin = 34f, RowMax = 42f;
+    private const int MaxRows = 8, MinRows = 3;
 
-    private static VisualElement _tile, _sw, _has, _ratings, _events, _root;
+    private sealed class RowUi
+    {
+        public VisualElement Row, Pill, Best, Badge;
+        public Label Pos, Name, Measure, Pct, Score;
+    }
+
+    private sealed class SideUi
+    {
+        public VisualElement Col, XiBadge;
+        public Label Title, XiTag, XiNum, Msg;
+        public readonly List<RowUi> Rows = new();
+    }
+
+    private sealed class Pick
+    {
+        public League.Known K;
+        public League.Template Tpl;
+        public string Pos;
+        public int Score;
+        public float Mins;
+    }
+
+    private static VisualElement _tile, _sw, _has, _ratings, _events, _root, _rejected;
     private static TextElement _home, _away;
-    private static string _sig, _hn, _an;
-    private static List<League.Known> _homeP, _awayP;   // the league read's players for the names last seen
-    private static int _teamsRead = -1;
-    private static float _next, _at;
+    private static Label _scope;
+    private static readonly SideUi[] Sides = new SideUi[2];
+    private static bool _shell;
+    private static string _fillSig, _sizeSig, _whySig, _hn, _an, _rawH, _rawA, _nameH, _nameA;
+    private static Color _colH, _colA;
+    // FM's parts of #HasData (held: read each look without new wrappers) and what lies under them (their bottom margins,
+    // the switch's and #HasData's bottom border and padding), read once a visit: FM's styles there don't change
+    private static readonly List<VisualElement> Kids = new();
+    private static float[] _kidMargin;
+    private static float _inset = float.NaN;
+    private static List<League.Known> _homeP, _awayP;
+    private static List<Pick> _rankH, _rankA;
+    private static int? _xiH, _xiA;
+    private static int _teamsRead = -1, _reads = -1, _notes, _fails;
     private static uint _ver;
-    private static int _reads = -1, _notes;
+    private static float _next, _lookAt, _checkAt;
 
     private static readonly Regex Tag = new("<[^>]*>");
     private static readonly Regex Colour = new("<color=\"?#([0-9A-Fa-f]{6})");
@@ -44,21 +79,31 @@ internal static class MatchUp
     public static void Notice(VisualElement tile)
     {
         if (_tile != null && _tile.Pointer == tile.Pointer) return;
+        if (_rejected != null && _rejected.Pointer == tile.Pointer) return;
+        if (_fails >= 3) return;   // stopped for the session (logged)
         var has = tile.Q("HasData", (string)null);
         var sw = has?.hierarchy.parent;
         if (sw == null || sw.name != "BindableSwitchElement_Fixture") return;
+        var ratings = has.Q("PlayerRatingsVisible", (string)null);
+        var events = has.Q("KeyEventsVisible", (string)null);
+        var home = has.Q("HomeTeamName", (string)null)?.TryCast<TextElement>();
+        var away = has.Q("AwayTeamName", (string)null)?.TryCast<TextElement>();
+        if (ratings == null || events == null || home == null || away == null)
+        {
+            // without the ratings and key events switches a played match can't be told from an upcoming one: nothing added
+            _rejected = tile;   // held: its address can't be reused while it is remembered
+            Note($"FM's team body is not as expected (ratings {ratings != null}, key events {events != null}, team names {home != null && away != null}): no match-up");
+            return;
+        }
         Unmount();
-        _tile = tile; _has = has; _sw = sw;
-        _ratings = has.Q("PlayerRatingsVisible", (string)null);
-        _events = has.Q("KeyEventsVisible", (string)null);
-        _home = has.Q("HomeTeamName", (string)null)?.TryCast<TextElement>();
-        _away = has.Q("AwayTeamName", (string)null)?.TryCast<TextElement>();
+        _tile = tile; _has = has; _sw = sw; _ratings = ratings; _events = events; _home = home; _away = away;
+        var hh = has.hierarchy;
+        for (int i = 0; i < hh.childCount; i++) { var c = hh[i]; if (c != null) Kids.Add(c); }
         _root = new VisualElement { name = RootName };
         _root.style.display = DisplayStyle.None;
         _root.style.flexShrink = 0;
-        has.hierarchy.Add(_root);
-        _sig = null; _ver = 0; _next = 0; _reads = -1;
-        Note($"panel added under the team news (team names {(_home != null && _away != null ? "found" : "MISSING")}, ratings switch {(_ratings != null ? "found" : "MISSING")}, events switch {(_events != null ? "found" : "MISSING")})");
+        hh.Add(_root);
+        Note($"panel added under the team news ({Kids.Count} parts of FM's above it)");
     }
 
     private static void Unmount()
@@ -66,74 +111,287 @@ internal static class MatchUp
         try { _root?.RemoveFromHierarchy(); } catch { }
         _tile = _sw = _has = _ratings = _events = _root = null;
         _home = _away = null;
-        _sig = _hn = _an = null; _homeP = _awayP = null; _teamsRead = -1;
+        _scope = null;
+        Sides[0] = Sides[1] = null;
+        _shell = false;
+        _fillSig = _sizeSig = _whySig = _hn = _an = _rawH = _rawA = _nameH = _nameA = null;
+        Kids.Clear(); _kidMargin = null; _inset = float.NaN;
+        _homeP = _awayP = null; _rankH = _rankA = null; _xiH = _xiA = null;
+        _teamsRead = _reads = -1;
+        _ver = 0;
+    }
+
+    private static void Fail(Exception e)
+    {
+        _fails++;
+        Note($"stopped: {e.Message}{(_fails >= 3 ? " (3 errors: no match-up for the rest of this session)" : "")}");
+        Unmount();
     }
 
     public static void Tick(float now)
     {
-        if (_root == null || now < _next) return;
-        _next = now + 0.25f;
+        if (_root == null) return;
         try
         {
-            if (_tile.panel == null || _has.panel == null) { Unmount(); return; }
-            // nothing on the tile's screen changed and no new league read: the last look still holds (2 s at most)
             uint ver = Ui.Ver(_has);
-            if (ver != 0 && ver == _ver && League.Reads == _reads && now - _at < 2f) return;
-            _reads = League.Reads; _at = now;
+            // gone with its screen (a detached element's version reads 0), or FM rebuilt the tile's insides
+            if (ver == 0 || now >= _checkAt)
+            {
+                _checkAt = now + 2f;
+                // (FM changing #HasData's own parts, never seen, starts the panel again at the next census walk)
+                if (_tile.panel == null || _has.panel == null || _root.hierarchy.parent == null || _has.hierarchy.childCount != Kids.Count + 1) { Unmount(); return; }
+            }
+            if (!Made()) { MakeSome(); return; }
+            // looked at again when anything on the screen changed (each frame, so a played match's ratings never show
+            // under the panel for more than a frame), when the league read changes, and every 2 s
+            bool due = ver == 0 ? now >= _next : ver != _ver || League.Reads != _reads || now - _lookAt >= 2f;
+            if (!due) return;
+            _next = now + 0.25f; _lookAt = now; _reads = League.Reads;
             Look();
             _ver = Ui.Ver(_has);   // after Outlier's own changes, so they don't count as FM's
         }
-        catch (Exception e) { Note("stopped: " + e.Message); Unmount(); }
+        catch (Exception e) { Fail(e); }
     }
 
-    private static bool Shown(VisualElement e) => e != null && e.resolvedStyle.display != DisplayStyle.None;
+    private static bool Made() => _shell && Sides[1] != null && Sides[1].Rows.Count >= MaxRows;
+
+    // The panel's elements, a part a frame: the box and both team headers, then one row a frame (about 1.4 ms: some 340
+    // calls into the game at about 4 us each), the sides in turn.
+    private static void MakeSome()
+    {
+        if (!_shell) { Shell(); _shell = true; return; }
+        var s = Sides[0].Rows.Count <= Sides[1].Rows.Count ? Sides[0] : Sides[1];
+        if (s.Rows.Count < MaxRows) s.Rows.Add(MakeRow(s));
+    }
+
+    private static void Shell()
+    {
+        var b = _root;
+        var st = b.style;
+        st.marginTop = Top; st.marginLeft = Side; st.marginRight = Side; st.marginBottom = 0;
+        // Nathan 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
+        Border(b, 1, Hex(0x2B3644));
+        Radius(b, 6);
+        st.backgroundColor = Hex(0x141B24);
+        st.paddingLeft = 12; st.paddingRight = 12; st.paddingTop = 10; st.paddingBottom = 10;
+        st.overflow = Overflow.Hidden;
+
+        var top = Row(b);
+        var ts = top.style;
+        ts.height = 16; ts.marginBottom = 8; ts.alignItems = Align.Center; ts.flexShrink = 0;
+        var accent = new VisualElement();
+        var acs = accent.style;
+        acs.width = 3; acs.height = 12; acs.marginRight = 8; acs.flexShrink = 0;
+        acs.backgroundColor = Hex(0x9DB9DA);
+        top.Add(accent);
+        var cap = Lbl(top, "KEY PLAYERS", 12, Muted);
+        var cs = cap.style;
+        cs.letterSpacing = 1.2f; cs.flexShrink = 0; cs.marginRight = 10;
+        var gap0 = new VisualElement();
+        gap0.style.flexGrow = 1;
+        top.Add(gap0);
+        _scope = Lbl(top, "", 11, Muted);
+        Clip(_scope);
+
+        var cols = Row(b);
+        cols.style.flexGrow = 1;
+        Sides[0] = MakeSide(cols);
+        var gap = new VisualElement();
+        gap.style.width = 14; gap.style.flexShrink = 0;
+        cols.Add(gap);
+        Sides[1] = MakeSide(cols);
+    }
+
+    private static SideUi MakeSide(VisualElement cols)
+    {
+        var s = new SideUi { Col = new VisualElement() };
+        var st = s.Col.style;
+        st.flexGrow = 1; st.flexBasis = 0; st.minWidth = 0;
+        cols.Add(s.Col);
+        var head = Row(s.Col);
+        var hs = head.style;
+        hs.height = 20; hs.marginBottom = 4; hs.alignItems = Align.Center; hs.flexShrink = 0;
+        hs.borderBottomWidth = 1; hs.borderBottomColor = Hex(0x222C38);
+        s.Title = Lbl(head, "", 11.5f, Text, true);
+        Fill(s.Title);
+        s.XiTag = Lbl(head, "XI", 10.5f, Muted);
+        var xs = s.XiTag.style;
+        xs.marginLeft = 6; xs.marginRight = 5; xs.flexShrink = 0;
+        s.XiBadge = Box(head, 28, 16, out s.XiNum, 10.5f);
+        s.Msg = Lbl(s.Col, "", 11.5f, Muted);
+        var ms = s.Msg.style;
+        ms.marginTop = 8; ms.whiteSpace = WhiteSpace.Normal; ms.display = DisplayStyle.None;
+        return s;
+    }
+
+    // A filled box with one centred bold number (KeyFindings.Badge, but kept to be refilled).
+    private static VisualElement Box(VisualElement parent, float w, float h, out Label text, float size)
+    {
+        var b = new VisualElement();
+        var st = b.style;
+        st.width = w; st.height = h; st.flexShrink = 0;
+        st.alignItems = Align.Center; st.justifyContent = Justify.Center;
+        Radius(b, 3);
+        parent.Add(b);
+        text = Lbl(b, "", size, Deep, true);
+        text.style.unityTextAlign = TextAnchor.MiddleCenter;
+        return b;
+    }
+
+    private static RowUi MakeRow(SideUi s)
+    {
+        var r = new RowUi { Row = Row(s.Col) };
+        var st = r.Row.style;
+        st.height = RowAim; st.flexShrink = 0; st.alignItems = Align.Center; st.display = DisplayStyle.None;
+        if (s.Rows.Count > 0) { st.borderTopWidth = 1; st.borderTopColor = Hex(0x1C2530); }
+
+        r.Pill = new VisualElement();
+        var ps = r.Pill.style;
+        ps.width = 34; ps.height = 18; ps.flexShrink = 0; ps.marginRight = 8;
+        ps.alignItems = Align.Center; ps.justifyContent = Justify.Center;
+        Radius(r.Pill, 3);
+        r.Row.Add(r.Pill);
+        r.Pos = Lbl(r.Pill, "", 10f, Hex(0xF2F5F8), true);
+
+        var mid = new VisualElement();
+        var mst = mid.style;
+        mst.flexGrow = 1; mst.flexBasis = 0; mst.minWidth = 0; mst.overflow = Overflow.Hidden; mst.justifyContent = Justify.Center;
+        r.Row.Add(mid);
+        r.Name = Lbl(mid, "", 11.5f, Text, true);
+        Clip(r.Name);
+        r.Best = Row(mid);
+        r.Best.style.alignItems = Align.Center;
+        r.Measure = Lbl(r.Best, "", 10f, Soft);
+        Clip(r.Measure);
+        // the percentile has its own label, so a long measure name is cut before it is
+        r.Pct = Lbl(r.Best, "", 10f, Soft, true);
+        var pcs = r.Pct.style;
+        pcs.marginLeft = 4; pcs.flexShrink = 0;
+
+        var sc = new VisualElement();
+        var ss = sc.style;
+        ss.width = 30; ss.flexShrink = 0; ss.marginLeft = 6; ss.alignItems = Align.FlexEnd; ss.justifyContent = Justify.Center;
+        r.Row.Add(sc);
+        r.Badge = Box(sc, 30, 18, out r.Score, 11f);
+        return r;
+    }
+
+    // displayed, it and every parent (a flag Unity keeps; no style object made per read)
+    private static bool Shown(VisualElement e) => e != null && e.areAncestorsAndSelfDisplayed;
 
     private static void Look()
     {
         // an upcoming match: FM shows neither the ratings nor the key events
         if (!Shown(_has) || Shown(_ratings) || Shown(_events) || !League.Ready) { Hide(); return; }
-        string hn = TeamName(_home, out var hc), an = TeamName(_away, out var ac);
+        string hn = Name(_home, ref _rawH, ref _nameH, ref _colH), an = Name(_away, ref _rawA, ref _nameA, ref _colA);
+        Color hc = _colH, ac = _colA;
         if (hn.Length == 0 || an.Length == 0) { Hide(); return; }
         float room = Room();
         if (float.IsNaN(room)) return;   // not laid out yet: the next look
-        // matched to the league's teams again only when the names or the league read change
+        // matched to the league's teams, ranked and averaged again only when the names or the league read change
         if (hn != _hn || an != _an || League.Reads != _teamsRead)
         {
             _hn = hn; _an = an; _teamsRead = League.Reads;
             _homeP = League.TeamPlayers(hn); _awayP = League.TeamPlayers(an);
+            _rankH = _homeP == null ? null : Rank(_homeP); _rankA = _awayP == null ? null : Rank(_awayP);
+            _xiH = _homeP == null ? null : Xi(_homeP); _xiA = _awayP == null ? null : Xi(_awayP);
         }
-        var home = _homeP;
-        var away = _awayP;
         float boxH = room - Top - Bottom;
-        int rows = RowsFor(boxH);
-        if (home == null && away == null || rows == 0)
+        int fit = RowsFor(boxH);
+        // a side with fewer rated players lists those; the box is as tall as the longer list
+        int listed = Math.Max(_rankH?.Count ?? 0, _rankA?.Count ?? 0);
+        int rows = Math.Min(fit, listed);
+        if (_homeP == null && _awayP == null || rows < MinRows)
         {
             Hide();
-            string why = $"{hn}|{an}|{rows}";
-            if (why != _sig) { _sig = why; Note(rows == 0 ? $"{hn} v {an}: only {room:0} units free under FM's team news, too few for the match-up" : $"{hn} v {an}: neither team is in the league read ({League.ByTeam.Count} teams)"); }
+            string why = $"{hn}|{an}|{League.Reads}|{fit}|{listed}";
+            if (why != _whySig)
+            {
+                _whySig = why;
+                Note(_homeP == null && _awayP == null ? $"{hn} v {an}: neither team is in the league read ({League.ByTeam.Count} teams)"
+                    : fit < MinRows ? $"{hn} v {an}: only {room:0} units free under FM's team news, too few for the match-up"
+                    : $"{hn} v {an}: under {MinRows} rated players a side ({League.MinMinutes}+ minutes)");
+            }
             return;
         }
-        string sig = $"{hn}|{an}|{League.Reads}|{rows}|{Mathf.Round(boxH)}";
-        if (sig != _sig)
+        float rowH = Mathf.Min(RowMax, (boxH - Fixed) / rows);
+        string fill = $"{hn}|{an}|{League.Reads}|{rows}|{hc}|{ac}";
+        if (fill != _fillSig)
         {
-            _sig = sig;
-            Build(hn, hc, home, an, ac, away, rows, boxH);
-            Note($"{hn} v {an}: {rows} rows a side in {boxH:0} units ({(home != null ? home.Count + " players" : "no data")} / {(away != null ? away.Count + " players" : "no data")})");
+            _fillSig = fill;
+            _scope.text = $"data score vs {League.Scope} peers";
+            FillSide(Sides[0], hn, hc, _homeP != null, _rankH, _xiH, rows);
+            FillSide(Sides[1], an, ac, _awayP != null, _rankA, _xiA, rows);
+            Note($"{hn} v {an}: {rows} rows a side ({(_rankH != null ? _rankH.Count + " rated" : "no data")} / {(_rankA != null ? _rankA.Count + " rated" : "no data")}), {room:0} units free");
         }
-        _root.style.display = DisplayStyle.Flex;
+        // sizes only when they change (a refill keeps them; a new room or row count resizes in place)
+        string size = $"{rows}|{rowH:0.0}";
+        if (size != _sizeSig)
+        {
+            _sizeSig = size;
+            _root.style.height = Fixed + rows * rowH;
+            foreach (var s in Sides)
+                for (int i = 0; i < rows && i < s.Rows.Count; i++) s.Rows[i].Row.style.height = rowH;
+        }
+        _root.style.display = DisplayStyle.Flex;   // no change (and no cost to the screen) when already shown
     }
 
-    private static void Hide()
+    private static void Hide() => _root.style.display = DisplayStyle.None;
+
+    private static void FillSide(SideUi s, string name, Color col, bool known, List<Pick> ranked, int? xi, int rows)
     {
-        if (_root.resolvedStyle.display != DisplayStyle.None) _root.style.display = DisplayStyle.None;
+        s.Title.text = name.ToUpperInvariant();
+        s.Title.style.color = col;
+        bool showXi = known && xi != null;
+        s.XiTag.style.display = showXi ? DisplayStyle.Flex : DisplayStyle.None;
+        s.XiBadge.style.display = showXi ? DisplayStyle.Flex : DisplayStyle.None;
+        if (showXi)
+        {
+            s.XiNum.text = xi.Value.ToString(CultureInfo.InvariantCulture);
+            s.XiBadge.style.backgroundColor = Band(xi.Value);
+        }
+        string msg = !known ? $"Not in {(League.Competition.Length > 0 ? League.Competition : "the league")}: no league data for this side."
+                   : ranked == null || ranked.Count == 0 ? $"No player has {League.MinMinutes}+ league minutes yet." : null;
+        s.Msg.style.display = msg != null ? DisplayStyle.Flex : DisplayStyle.None;
+        if (msg != null) s.Msg.text = msg;
+        for (int i = 0; i < s.Rows.Count; i++)
+        {
+            var r = s.Rows[i];
+            bool on = msg == null && i < rows && i < ranked.Count;
+            r.Row.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!on) continue;
+            var p = ranked[i];
+            r.Pill.style.backgroundColor = Family(p.Tpl);
+            r.Pos.text = p.Pos.Length > 0 ? p.Pos : p.Tpl.Short;
+            r.Name.text = League.ShortForm(p.K.Name);
+            var (m, pct) = Best(p);
+            r.Best.style.display = m >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (m >= 0)
+            {
+                r.Measure.text = League.Measures[m].Label;
+                r.Pct.text = Tip.Ord(pct);
+                r.Pct.style.color = Band(pct);
+            }
+            r.Score.text = p.Score.ToString(CultureInfo.InvariantCulture);
+            r.Badge.style.backgroundColor = Band(p.Score);
+        }
+    }
+
+    // The name as last read, worked out again only when FM's text changed.
+    private static string Name(TextElement t, ref string lastRaw, ref string name, ref Color col)
+    {
+        string raw = t?.text ?? "";
+        if (raw == lastRaw && name != null) return name;
+        lastRaw = raw;
+        name = TeamName(raw, out col);
+        return name;
     }
 
     // The team's name as FM's card shows it (tags off) and the colour FM gives it there (the human's team stands out);
     // a colour too dark for Outlier's box falls back to the text colour.
-    private static string TeamName(TextElement t, out Color col)
+    private static string TeamName(string raw, out Color col)
     {
         col = Text;
-        string raw = t?.text ?? "";
         var m = Colour.Match(raw);
         if (m.Success && uint.TryParse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
         {
@@ -143,42 +401,38 @@ internal static class MatchUp
         return Fm.Text(Tag.Replace(raw, "")).Trim();
     }
 
-    // Units free in the tile below FM's own content (hidden parts are laid out as 0 x 0 at the top, so they don't count).
+    // Units free in the tile below FM's own content: the switch's inside bottom less where FM's last part ends. Hidden
+    // parts are laid out as 0 x 0 at the top, so they don't count; the panel comes after all of FM's parts.
     private static float Room()
     {
         var sl = _sw.layout;
         if (float.IsNaN(sl.height) || sl.height < 100f) return float.NaN;
-        var rs = _sw.resolvedStyle;
-        float inner = sl.height - rs.borderTopWidth - rs.borderBottomWidth;
-        float bottom = 0f;
-        var h = _has.hierarchy;
-        int n = h.childCount;
-        for (int i = 0; i < n; i++)
+        if (float.IsNaN(_inset))
         {
-            var c = h[i];
-            if (c == null || c.Pointer == _root.Pointer) continue;
-            var l = c.layout;
-            if (!float.IsNaN(l.yMax) && l.yMax > bottom) bottom = l.yMax;
+            var srs = _sw.resolvedStyle;
+            var hrs = _has.resolvedStyle;
+            _inset = srs.borderBottomWidth + srs.paddingBottom + hrs.paddingBottom + hrs.borderBottomWidth;
+            _kidMargin = new float[Kids.Count];
+            for (int i = 0; i < Kids.Count; i++) _kidMargin[i] = Kids[i].resolvedStyle.marginBottom;
         }
-        return inner - bottom;
+        float bottom = 0f;
+        for (int i = 0; i < Kids.Count; i++)
+        {
+            var l = Kids[i].layout;
+            float end = l.yMax + (l.height > 0f ? _kidMargin[i] : 0f);
+            if (!float.IsNaN(end) && end > bottom) bottom = end;
+        }
+        return sl.height - _inset - (_has.layout.y + bottom);
     }
 
-    // Rows a side: about 34 units each, 3 to 8, each at least 28 (two lines of text).
+    // Rows a side: about 36 units each, 3 to 8, each at least 34 (a name over a measure).
     private static int RowsFor(float boxH)
     {
         float space = boxH - Fixed;
-        if (space <= 0f) return 0;
-        int n = Mathf.Clamp(Mathf.RoundToInt(space / RowAim), 0, MaxRows);
-        return n >= 3 && space / n >= RowMin ? n : 0;
-    }
-
-    private sealed class Pick
-    {
-        public League.Known K;
-        public League.Template Tpl;
-        public string Pos;
-        public int Score;
-        public float Mins;
+        if (space < MinRows * RowMin) return 0;
+        int n = Mathf.Clamp(Mathf.RoundToInt(space / RowAim), MinRows, MaxRows);
+        while (n > MinRows && space / n < RowMin) n--;
+        return n;
     }
 
     // A team's rated players (300+ minutes, a position and a data score), best first.
@@ -229,107 +483,5 @@ internal static class MatchUp
             if (pc != null && (pc.Value > bp || pc.Value == bp && p.Tpl.W[i] > p.Tpl.W[best])) { bp = pc.Value; best = i; }
         }
         return (best, bp);
-    }
-
-    private static void Build(string hn, Color hc, List<League.Known> home, string an, Color ac, List<League.Known> away, int rows, float boxH)
-    {
-        _root.Clear();
-        var b = _root;
-        b.style.marginTop = Top; b.style.marginLeft = Side; b.style.marginRight = Side; b.style.marginBottom = 0;
-        // Nathan 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
-        Border(b, 1, Hex(0x2B3644));
-        Radius(b, 6);
-        b.style.backgroundColor = Hex(0x141B24);
-        b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.paddingTop = 10; b.style.paddingBottom = 10;
-        b.style.overflow = Overflow.Hidden;
-
-        var top = Row(b);
-        top.style.height = 16; top.style.marginBottom = 8; top.style.alignItems = Align.Center; top.style.flexShrink = 0;
-        var accent = new VisualElement();
-        accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
-        accent.style.backgroundColor = Hex(0x9DB9DA);
-        top.Add(accent);
-        var cap = Lbl(top, "KEY PLAYERS", 12, Muted);
-        cap.style.letterSpacing = 1.2f;
-        cap.style.flexGrow = 1;
-        Clip(Lbl(top, $"data score vs {League.Scope} peers", 11, Muted));
-
-        // rows share the box's height, at most 40 units each (the box then ends higher: a tile with no team news has room
-        // for more rows than are worth reading)
-        float rowH = Mathf.Min(RowMax, (boxH - Fixed) / rows);
-        b.style.height = Fixed + rows * rowH;
-        var cols = Row(b);
-        cols.style.flexGrow = 1;
-        Team(cols, hn, hc, home, rows, rowH);
-        var gap = new VisualElement();
-        gap.style.width = 14; gap.style.flexShrink = 0;
-        cols.Add(gap);
-        Team(cols, an, ac, away, rows, rowH);
-    }
-
-    private static void Team(VisualElement cols, string name, Color col, List<League.Known> players, int rows, float rowH)
-    {
-        var c = new VisualElement();
-        c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
-        cols.Add(c);
-        var head = Row(c);
-        head.style.height = 20; head.style.marginBottom = 4; head.style.alignItems = Align.Center; head.style.flexShrink = 0;
-        head.style.borderBottomWidth = 1; head.style.borderBottomColor = Hex(0x222C38);
-        Fill(Lbl(head, name.ToUpperInvariant(), 11.5f, col, true));
-        if (players == null)
-        {
-            var l = Lbl(c, $"Not in {(League.Competition.Length > 0 ? League.Competition : "the league")}: no league data for this side.", 11.5f, Muted);
-            l.style.marginTop = 8;
-            l.style.whiteSpace = WhiteSpace.Normal;
-            return;
-        }
-        var xi = Xi(players);
-        if (xi != null)
-        {
-            var xl = Lbl(head, "XI", 10.5f, Muted);
-            xl.style.marginLeft = 6; xl.style.marginRight = 5;
-            Badge(head, xi.Value.ToString(), Band(xi.Value), Deep, 28, 16, 10.5f);
-        }
-        var ranked = Rank(players);
-        if (ranked.Count == 0)
-        {
-            var l = Lbl(c, $"No player has {League.MinMinutes}+ league minutes yet.", 11.5f, Muted);
-            l.style.marginTop = 8;
-            l.style.whiteSpace = WhiteSpace.Normal;
-            return;
-        }
-        for (int i = 0; i < rows && i < ranked.Count; i++)
-        {
-            var p = ranked[i];
-            var r = Row(c);
-            r.style.height = rowH; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
-            if (i > 0) { r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x1C2530); }
-
-            var pill = new VisualElement();
-            pill.style.width = 34; pill.style.height = 18; pill.style.flexShrink = 0; pill.style.marginRight = 8;
-            pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
-            pill.style.backgroundColor = Family(p.Tpl);
-            Radius(pill, 3);
-            r.Add(pill);
-            Lbl(pill, p.Pos.Length > 0 ? p.Pos : p.Tpl.Short, 10f, Hex(0xF2F5F8), true);
-
-            var mid = new VisualElement();
-            mid.style.flexGrow = 1; mid.style.flexBasis = 0; mid.style.minWidth = 0;
-            mid.style.overflow = Overflow.Hidden; mid.style.justifyContent = Justify.Center;
-            r.Add(mid);
-            Clip(Lbl(mid, League.ShortForm(p.K.Name), 12f, Text, true));
-            var (m, pct) = Best(p);
-            if (m >= 0)
-            {
-                var sub = Lbl(mid, $"{League.Measures[m].Label} {Tip.Ord(pct)}", 10.5f, Soft);
-                sub.style.marginTop = 1;
-                Clip(sub);
-            }
-            var sc = new VisualElement();
-            sc.style.width = 30; sc.style.flexShrink = 0; sc.style.marginLeft = 6;
-            sc.style.alignItems = Align.FlexEnd; sc.style.justifyContent = Justify.Center;
-            r.Add(sc);
-            Badge(sc, p.Score.ToString(), Band(p.Score), Deep, 30, 18, 11f);
-        }
     }
 }
