@@ -16,7 +16,7 @@ namespace Outlier;
 // the table's rows; cells are matched by the competition name they show. Logged as "compcolour:".
 //
 // 0.7.68 (Nathan 15 Dec 20:08: "The competition colours take a half second to load on each screen they're needed -
-// fix it"). Three causes, from his 0.7.67 run:
+// fix it"). Three causes, from Nathan's 0.7.67 run:
 //  - a table was only found when the census walk next reached it (the Portal's fixture table 4.9 s after it was
 //    built), and then painted on a 0.4 s cadence;
 //  - its competition cells were found by walking the whole table (12 ms in one frame on the Competitions screen);

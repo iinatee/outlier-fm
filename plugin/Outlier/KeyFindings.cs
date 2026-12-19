@@ -789,7 +789,7 @@ internal static class KeyFindings
         cap.style.letterSpacing = 1.2f;
         string comp = string.IsNullOrEmpty(League.Scope) ? "the league" : League.Scope;
         var lensNote = Lbl(top, League.Lens == null
-            ? $"Each player against his position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
+            ? $"Each player against their position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
             : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against each player's own position peers in {comp}", 12, Muted);
         Clip(lensNote);
         lensNote.style.flexGrow = 1;
@@ -923,7 +923,7 @@ internal static class KeyFindings
         note.style.whiteSpace = WhiteSpace.Normal;
     }
 
-    // Nathan 13 Dec 20:42: use the empty space in the squad table. Each player's key measures for his
+    // Nathan 13 Dec 20:42: use the empty space in the squad table. Each player's key measures for their
     // template (the highest weights under the current lens): value, a percentile bar and the percentile.
     private const int KeyN = 5;
     private const float KeyW = 128;

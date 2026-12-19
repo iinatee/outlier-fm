@@ -51,7 +51,7 @@ internal static class PlayerIcon
 
     private static readonly Dictionary<IntPtr, Icon> Icons = new();
     private static readonly List<Icon> Pending = new();
-    // 0.7.69 (Nathan 21:08: "Player hover on the key findings screen is broken"; his crop: an empty dark box over the
+    // 0.7.69 (Nathan 21:08: "Player hover on the key findings screen is broken"; Nathan's crop: an empty dark box over the
     // icon). A card's player sits in a binding node made under the view of the screen the icon was first shown on
     // (FM's route, the only one that bound in game). Leaving the Data Hub destroys that view, and the player node
     // with it; the icons were kept for the next visit with their cards still bound to the dead node, so FM's frame
@@ -384,7 +384,7 @@ internal static class PlayerIcon
                          $"card grid {(grid == null ? "NOT FOUND" : $"{(inFrame ? "in the frame" : "outside the frame")} {gb.width:0}x{gb.height:0} with {gridKids} children")}; player bound {(alive ? "yes" : "NO")} -> {(empty ? "EMPTY" : "has content")}");
             if (!empty) continue;
             // 0.7.73 (Nathan 22:59: "The player hover switches to this pop up after 2 loaded player pop ups", Data Hub
-            // and Squad). His 0.7.72 log: the second diag read "frame visible False, active is ours False; frame content
+            // and Squad). Nathan's 0.7.72 log: the second diag read "frame visible False, active is ours False; frame content
             // 0 children ... card grid NOT FOUND" - the pointer had left the icon within 0.3 s and FM had closed its
             // frame, which was read as FM's card being empty, and every icon was switched to Outlier's tip for good.
             // A card is judged only while FM's frame is up and showing it.

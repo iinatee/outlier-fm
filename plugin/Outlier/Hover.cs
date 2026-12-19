@@ -869,7 +869,7 @@ internal static class Hover
         }
     }
 
-    // Hover tip for a percentile slice: the measure, the player's value, his percentile among the peers.
+    // Hover tip for a percentile slice: the measure, the player's value and percentile among the peers.
     internal static Tip.Info PctTip(string label, float? value, int? p, string peers)
     {
         var info = new Tip.Info { Title = label, Accent = p == null ? Hex(0x3E4C5E) : Band(p.Value) };

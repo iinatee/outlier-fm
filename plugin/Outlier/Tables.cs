@@ -19,7 +19,7 @@ namespace Outlier;
 // tables that appear whole"): FM's list rows are the children of the list's DropTarget #View (.virtualised-list__view),
 // the scroll content's only child (layout dumps A5-s27-youth-fx, A4-s20-title). 0.7.64-0.7.70 took the scroll
 // content's own children for the rows, so every table was ONE row (#View) whose "first three texts" were the first
-// row's: the Continue card showed a held table as soon as its first row had text, and the rest filled in view (his
+// row's: the Continue card showed a held table as soon as its first row had text, and the rest filled in view (Nathan's
 // B61-B67 logs: "Fixtures 1 rows", "Injuries 1 rows"); "screenfill:" lines said "1 rows" with first = all.
 // Now the rows are #View's children. A row's text is FM's first SIText in it, found with one UI query (FM's own code
 // searches the row; the old walk, a call per element, stays for a row with none), so a 20-row table is counted in a

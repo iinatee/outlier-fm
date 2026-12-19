@@ -18,11 +18,11 @@ namespace Outlier;
 //   On track   actual playing time at or above what was agreed
 //   Behind     one step below the agreement
 //   At risk    two or more steps below, or not playing at all
-// plus flags: low rating (under 6.60 with 3+ games), falling form (last five 0.25+ below his loan
+// plus flags: low rating (under 6.60 with 3+ games), falling form (last five 0.25+ below their loan
 // average), unhappy.
 // #OlrLoanSummary (above the list): counts by status, average rating, games and goal involvements, and
-// who needs attention. #OlrLoanChart (in the selected player's report): his status and why, agreed vs
-// actual playing time on FM's ladder, loan rating vs last five (trend), and his rating's percentile among
+// who needs attention. #OlrLoanChart (in the selected player's report): their status and why, agreed vs
+// actual playing time on FM's ladder, loan rating vs last five (trend), and their rating's percentile among
 // players with 5+ games in the loan club's division (band colours 90+ / 65-89 / 35-64 / under 35).
 internal static class Loans
 {
@@ -137,7 +137,7 @@ internal static class Loans
     private static float _askedAt, _next, _selAt;
     private static string _sumSig, _chartSig, _sel = "";
     // 0.7.81: answers that came in (the summary's texts are made again only after one), and the selected player FM's
-    // panel shows (his name is asked again only when it is another player; it was asked every 0.6 s)
+    // panel shows (the name is asked again only when it is another player; it was asked every 0.6 s)
     private static int _gotVer, _sumVer = -1;
     private static Il2CppSystem.Object _selObj;
     private static int _notes, _askFailNotes;
@@ -476,7 +476,7 @@ internal static class Loans
             {
                 Il2CppSystem.Object o = null;
                 try { o = who.Get(); } catch { }
-                // 0.7.81: the same player (his object kept, so its address can't be another's): his name is still bound
+                // 0.7.81: the same player (their object kept, so its address can't be another's): the name is still bound
                 if (o == null || _selObj == null || o.Pointer != _selObj.Pointer || SelHandles.Count == 0)
                 {
                     _selObj = o;
@@ -601,7 +601,7 @@ internal static class Loans
     {
         switch (p.Status)
         {
-            case "Not playing": return "He has not played for the loan club yet.";
+            case "Not playing": return "No games for the loan club yet.";
             case "On track": return p.ActualLv > p.AgreedLv ? $"Playing more than agreed: {Short(p.Actual)}." : $"Playing as agreed: {Short(p.Actual)}.";
             case "Behind": return $"One step below what was agreed: {Short(p.Actual)} instead of {Short(p.Agreed)}.";
             case "At risk": return $"Well below what was agreed: {Short(p.Actual)} instead of {Short(p.Agreed)}. Worth a recall or a word with the club.";

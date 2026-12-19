@@ -120,7 +120,7 @@ internal static class ScatterPop
         }
         if (me >= 0) try { own = HasClass(els[me], "scattergraph_simple_geometry_highlighted", 0); } catch { }
         // 0.7.78 (code sweep 18 Dec): the point's own values, not the pop-up's rounded text ("0.34" for 0.335 put the
-        // player above himself and a point or two too high)
+        // player above their own value and a point or two too high)
         float vx = me >= 0 ? xs[me] : x, vy = me >= 0 ? ys[me] : y;
         int px = Pct(xs, vx), py = Pct(ys, vy);
 

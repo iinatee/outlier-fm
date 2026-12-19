@@ -9,8 +9,8 @@ namespace Outlier;
 
 // Club overview (template ClubSiteBlock): Nathan's example of a poorly used screen (13 Dec 05:21).
 // FM's four columns are First Team / About / Transfer History / News. Outlier puts a squad data panel
-// over the News column: the players listed in FM's First Team table, each with his data score for
-// his best position and the measure he stands out in. Players come from FM's own table (by name,
+// over the News column: the players listed in FM's First Team table, each with their data score for
+// their best position and the measure they stand out in. Players come from FM's own table (by name,
 // matched to the league read), so it works for any club in the league; for other clubs (fewer than
 // three matches) FM's News column stays.
 internal static class ClubSite

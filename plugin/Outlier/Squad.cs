@@ -6,8 +6,8 @@ using SI.Core;
 namespace Outlier;
 
 // Our first-team squad against the league (data kit "Squad · data view", approved 13 Dec 04:58):
-// per player the weighted data score for his best position, the two measures he stands out in,
-// and his weakest weighted measure. Read once the league read is ready, and again after each re-read.
+// per player the weighted data score for their best position, the two measures they stand out in,
+// and their weakest weighted measure. Read once the league read is ready, and again after each re-read.
 internal static class Squad
 {
     public sealed class Player
@@ -136,7 +136,7 @@ internal static class Squad
             Ask(src, "Name", tv => { p.Raw = tv?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); });
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
             // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33);
-            // they live on his season stats row. Several paths are asked; the first number wins.
+            // they live on the player's season stats row. Several paths are asked; the first number wins.
             foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
                 Ask(src, path, tv => { var x = Fm.Num(tv); if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Rating)) { p.Rating = (float)x.Value; p.RatingFrom = path; } });
             foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })

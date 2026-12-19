@@ -201,7 +201,7 @@ internal static class ProfileFill
         Keep.Clear();
         if (!_full)
         {
-            var note = KeyFindings.Lbl(_panel, "FM has too little analysis for its report yet. Outlier's view of his per-90 numbers so far:", 11.5f, KeyFindings.Muted);
+            var note = KeyFindings.Lbl(_panel, "FM has too little analysis for its report yet. Outlier's view of the player's per-90 numbers so far:", 11.5f, KeyFindings.Muted);
             note.style.marginBottom = 6;
         }
         _h = h;

@@ -7,7 +7,7 @@ using SI.Core;
 namespace Outlier;
 
 // The league's per-90 numbers, read once per session in the background (and again every
-// 30 minutes), so the hover card and squad view can rank a player against his position's peers.
+// 30 minutes), so the hover card and squad view can rank a player against their position's peers.
 // Spread over frames (15 players a frame); bindings are released when the read finishes.
 // Weights: Nathan approved 13 Dec 04:58 (data kit, weights board). Keeper weights are provisional.
 internal static class League
@@ -155,7 +155,7 @@ internal static class League
 
     // Every league player by name, for panels that list players by name (club overview).
     // Keys: the full name and FM's short form ("N. Capobianco"), lower case.
-    public sealed class Known { public string Name, Team; public float[] Values; public TypedValue Src; }   // Src: FM's player (the hover card on the club page); Team: his team's name (0.7.82)
+    public sealed class Known { public string Name, Team; public float[] Values; public TypedValue Src; }   // Src: FM's player (the hover card on the club page); Team: the player's team's name (0.7.82)
     public static readonly Dictionary<string, Known> ByName = new();
 
     // 0.7.82 (v1.0, Fixture Schedule match-up): every league team's players, by TeamKey of the team's name.

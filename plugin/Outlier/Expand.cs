@@ -438,6 +438,10 @@ internal static class Expand
         }
         Enforce(now);
         Place();
+        MakeLinks();
+        // 0.7.83: the frame that puts the view up (FM's card layer let through) does not also read and build it
+        // (19 Dec: one frame of 34 ms on opening a Player Analytics tile)
+        if (_openedNow) { _openedNow = false; return; }
         if (now < _readAt) return;
         _readAt = now + (_sig == null ? 0.3f : 2f);
         // 0.7.59: once built, read FM's tiles again only when the screen's elements changed (or every 10 s)
@@ -447,6 +451,8 @@ internal static class Expand
         var m = Read(_tile);
         if (m == null) return;
         if (m.Sig == _sig) return;
+        // 0.7.83: names arriving for the points on show are written into the view (it used to be built again)
+        if (_sig != null && SamePoints(_m, m)) { _sig = m.Sig; Rename(m); return; }
         _sig = m.Sig;
         Build(m);
     }
@@ -592,6 +598,8 @@ internal static class Expand
         _tile = tile;
         _sig = null;
         _readAt = 0;
+        _openedNow = true;
+        DropLinks();
         _lastRect = default;
         if (_root == null) MakeRoot();
         VisualElement parent = _host;
@@ -682,6 +690,8 @@ internal static class Expand
         _canvas = null;
         _m = null;
         Keep.Clear();
+        NameCells.Clear();
+        DropLinks();
         Note("expand: closed (" + why + ")");
     }
 
@@ -1041,8 +1051,13 @@ internal static class Expand
                 if (m.Comp == "" && CaptionHidden(t, tile)) { string ct = TextOf(t); if (!string.IsNullOrWhiteSpace(ct)) m.Comp = Clean(ct); }
                 continue;
             }
-            scatter ??= t.TryCast<FMScatterChart>();
-            spider ??= t.TryCast<FMSpiderChart>();
+            // 0.7.83: no casts once the scatter is found (the view uses it over any spider); the spider looked for
+            // only until one is found
+            if (scatter == null)
+            {
+                scatter = t.TryCast<FMScatterChart>();
+                if (scatter == null && spider == null) spider = t.TryCast<FMSpiderChart>();
+            }
             string txt = TextOf(t);
             if (txt == null) continue;
             if (t.name == "title-text" && m.Caption == "") m.Caption = Clean(txt).Replace("★", "").Trim();
@@ -1146,6 +1161,7 @@ internal static class Expand
         if (NameCache.TryGetValue(r.Pointer, out var hit) && (hit.Name != null || hit.Asks >= 3 || now - hit.At < 4f))
             return (hit.Raw, hit.Name);
         string raw = null, name = null;
+        bool hasPlayer = false, hasPerson = false, hasTeam = false;
         try
         {
             foreach (var kv in r)
@@ -1154,7 +1170,13 @@ internal static class Expand
                 try { s = kv.Value?.AsString(); } catch { }
                 if (string.IsNullOrEmpty(s)) continue;
                 if (s.IndexOf('\x02') >= 0) { raw = s; name = Fm.Text(s); break; }
-                if (name == null && Fm.PropName(kv.Key).ToLowerInvariant().Contains("name")) name = Fm.Text(s);
+                string k = Fm.PropName(kv.Key);
+                // 0.7.83: a filled reference gives text (its type's name), an empty one none: Player in Player
+                // Analytics, Team in Team Analytics (dumped 14 to 19 Dec)
+                if (k == "Player") hasPlayer = true;
+                else if (k == "Person") hasPerson = true;
+                else if (k == "Team") hasTeam = true;
+                if (name == null && k.ToLowerInvariant().Contains("name")) name = Fm.Text(s);
             }
         }
         catch { }
@@ -1163,23 +1185,30 @@ internal static class Expand
         if (hit == null) { hit = new NameHit { Ref = r }; NameCache[r.Pointer] = hit; }
         hit.At = now;
         hit.Asks++;
-        Ask(r, hit);
+        // 0.7.83: the first ask is for the filled reference's name only (four asks a point made the opening frame 5 to
+        // 6 ms longer); a repeat, or a record with none of them filled, asks all four as before
+        string[] paths = hit.Asks > 1 ? AllNamePaths
+            : hasPlayer ? PlayerName : hasPerson ? PersonName : hasTeam ? TeamName : AllNamePaths;
+        Ask(r, hit, paths);
         return (null, null);
     }
 
-    private static void Ask(DynamicReference r, NameHit hit)
+    private static readonly string[] AllNamePaths = { "Player.Name", "Person.Name", "Name", "Team.Name" };
+    private static readonly string[] PlayerName = { "Player.Name" }, PersonName = { "Person.Name" }, TeamName = { "Team.Name" };
+
+    private static void Ask(DynamicReference r, NameHit hit, string[] paths)
     {
         var key = r.Pointer;
         float asked = Time.realtimeSinceStartup;
         bool done = false, person = false;
-        foreach (var path in new[] { "Player.Name", "Person.Name", "Name", "Team.Name" })
+        foreach (var path in paths)
         {
             bool isPerson = path.StartsWith("P");
             try
             {
                 var h = Fm.Request(Fm.AsTyped(r), path, v =>
                 {
-                    // A player's own name wins over his club's, whichever answers first (Player Analytics).
+                    // A player's own name wins over the club's, whichever answers first (Player Analytics).
                     if (v == null || person || (done && !isPerson)) return;
                     string s = null;
                     try { s = v.AsString(); } catch { }
@@ -1245,11 +1274,14 @@ internal static class Expand
 
     private static void Build(Model m)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         _m = m;
         _bar.Clear();
         _body.Clear();
         _canvas = null;
         Keep.Clear();
+        NameCells.Clear();
+        DropLinks();
         _placed = default;
 
         // Top bar: Back, Previous, Next (top left, Nathan's green boxes), then what this is.
@@ -1300,12 +1332,142 @@ internal static class Expand
             _body.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.In(_body, 0.2f, 0.3f);
         }
-        if (_builtNotes++ < 6) Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
+        if (_builtNotes++ < 6) Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}, in {sw.Elapsed.TotalMilliseconds:0.0} ms");
     }
 
     private static string _lastComp = "";
     private static IntPtr _lastCompGrid;
     private static IntPtr _fadedTile;
+
+    // ---- 0.7.83: the league table's names -------------------------------------------------------------
+    //
+    // Each name in THE LEAGUE is FM's own link text (click opens the profile, hover shows FM's card), and each takes
+    // long to make: the view made them all in one frame, and made the whole view again when FM's answers to the name
+    // asks came in (19 Dec, 0.7.82: a frame of 34 ms with 29 players; 15 Dec: 49 ms with 62). Now every name is plain
+    // text at first (in FM's text font), names that come in later are written into that text, and the link texts
+    // replace the plain ones a few a frame, top down.
+
+    private sealed class NameSlot
+    {
+        public Pt P;
+        public VisualElement Cell;
+        public Label Plain;           // the plain text, until the link replaces it
+        public string Shown, Linked;  // the plain text's words; the link string made
+        public bool Queued;
+    }
+
+    private static readonly List<NameSlot> NameCells = new();   // in the table's order
+    private static readonly List<NameSlot> LinkQ = new();
+    private static bool _openedNow;
+    private static int _linkNotes, _linkFrames, _linksMade;
+    private static double _linkMs, _linkMax;
+
+    private static bool Linkable(Pt p) => !string.IsNullOrEmpty(p.Raw) && p.Raw.IndexOf('\x02') >= 0;
+    private static string Words(Pt p) => p.Name == "" ? "-" : p.Name;
+
+    private static void NameSlotIn(VisualElement cell, Pt p)
+    {
+        var l = Lbl(cell, Words(p), 13, p.Own ? Pop : Text, p.Own);
+        l.AddToClassList("sitext");   // FM's text font, as the link text that replaces it
+        l.style.unityTextAlign = TextAnchor.MiddleLeft;
+        Fill(l);
+        var slot = new NameSlot { P = p, Cell = cell, Plain = l, Shown = Words(p) };
+        NameCells.Add(slot);
+        if (Linkable(p)) { slot.Queued = true; LinkQ.Add(slot); }
+    }
+
+    private static void DropLinks()
+    {
+        foreach (var q in LinkQ) q.Queued = false;
+        LinkQ.Clear();
+        _linkFrames = _linksMade = 0;
+        _linkMs = _linkMax = 0;
+    }
+
+    // The same tile's same points (values, ours, axes, averages, FM's notes): only their names may differ.
+    private static bool SamePoints(Model a, Model b)
+    {
+        var x = a?.Scatter; var y = b?.Scatter;
+        if (x == null || y == null) return false;
+        if (a.Caption != b.Caption || a.Summary != b.Summary || a.Chip != b.Chip || a.Comp != b.Comp) return false;
+        if (x.XLabel != y.XLabel || x.YLabel != y.YLabel || x.XM != y.XM || x.YM != y.YM) return false;
+        if (x.Pts.Count != y.Pts.Count || x.Quads.Count != y.Quads.Count) return false;
+        for (int i = 0; i < x.Pts.Count; i++)
+            if (x.Pts[i].V != y.Pts[i].V || x.Pts[i].Own != y.Pts[i].Own) return false;
+        for (int i = 0; i < x.Quads.Count; i++)
+            if (x.Quads[i] != y.Quads[i]) return false;
+        return true;
+    }
+
+    // Names that came in: written into the points on show (the graph's hover tip reads them), the plain texts,
+    // and the names beside the dots (placed again on the next tick); their link texts queued.
+    private static void Rename(Model m)
+    {
+        var shown = _m.Scatter.Pts;
+        var read = m.Scatter.Pts;
+        bool any = false;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            var p = shown[i];
+            if (p.Name == read[i].Name && p.Raw == read[i].Raw) continue;
+            p.Name = read[i].Name;
+            p.Raw = read[i].Raw;
+            any = true;
+        }
+        if (!any) return;
+        _placed = default;
+        foreach (var slot in NameCells)
+        {
+            var p = slot.P;
+            if (slot.Plain != null && slot.Shown != Words(p)) { slot.Shown = Words(p); slot.Plain.text = slot.Shown; }
+            bool stale = slot.Plain != null ? Linkable(p) : slot.Linked != p.Raw;
+            if (stale && !slot.Queued) { slot.Queued = true; LinkQ.Add(slot); }
+        }
+    }
+
+    // The queued link texts, until 2 ms has gone (at least one a frame).
+    private static void MakeLinks()
+    {
+        if (LinkQ.Count == 0) return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int i = 0, made = 0;
+        while (i < LinkQ.Count && (made == 0 || sw.Elapsed.TotalMilliseconds < 2.0))
+        {
+            var slot = LinkQ[i++];
+            slot.Queued = false;
+            if (slot.Cell.panel == null || (slot.Plain == null && slot.Linked == slot.P.Raw)) continue;
+            var p = slot.P;
+            slot.Cell.Clear();
+            if (Linkable(p))
+            {
+                Fill(NameLink(slot.Cell, p.Raw, Words(p), 13, p.Own ? Pop : Text, p.Own));
+                slot.Plain = null;
+                slot.Linked = p.Raw;
+            }
+            else
+            {
+                var l = Lbl(slot.Cell, Words(p), 13, p.Own ? Pop : Text, p.Own);
+                l.AddToClassList("sitext");
+                l.style.unityTextAlign = TextAnchor.MiddleLeft;
+                Fill(l);
+                slot.Plain = l;
+                slot.Shown = Words(p);
+                slot.Linked = null;
+            }
+            made++;
+        }
+        LinkQ.RemoveRange(0, i);
+        double ms = sw.Elapsed.TotalMilliseconds;
+        _linkFrames++;
+        _linksMade += made;
+        _linkMs += ms;
+        if (ms > _linkMax) _linkMax = ms;
+        if (LinkQ.Count > 0) return;
+        if (_linksMade > 0 && _linkNotes++ < 6)
+            Out.Line($"expand: {_linksMade} name link(s) on '{_m?.Caption}' made over {_linkFrames} frame(s), {_linkMs:0.0} ms in all, at most {_linkMax:0.0} ms a frame ({_m?.Scatter?.Pts.Count(q => q.Name != "") ?? 0} of {_m?.Scatter?.Pts.Count ?? 0} named)");
+        _linkFrames = _linksMade = 0;
+        _linkMs = _linkMax = 0;
+    }
 
     // FM writes the competition line as "Eredivisie, This Season" on some tiles and leaves it off others.
     // One form everywhere: "Eredivisie · This Season".
@@ -1527,8 +1689,7 @@ internal static class Expand
         {
             var r = TRowEl(t2, p.Own);
             Cell(r, (_sortByX ? p.RankX : p.RankY).ToString(), 34, true, Muted);
-            var nc = CellBox(r, 0, false);
-            Fill(NameLink(nc, p.Raw, p.Name == "" ? "-" : p.Name, 13, p.Own ? Pop : Text, p.Own));
+            NameSlotIn(CellBox(r, 0, false), p);
             // Values in their band colour (by place in the league on that axis); the sorted column bold.
             Cell(r, Num(p.V.y), 74, true, Dim(RankColour(p.RankY, n), !_sortByX), !_sortByX);
             Cell(r, Num(p.V.x), 74, true, Dim(RankColour(p.RankX, n), _sortByX), _sortByX);
