@@ -210,7 +210,15 @@ internal static class Finance
                 {
                     // 0.7.83: the line's ends only (a series runs left to right, or right to left): every point was read,
                     // some 60 calls into the game a chart, each time the screen changed
-                    float minX = Mathf.Min(locs[0].x, locs[n - 1].x);
+                    float a = locs[0].x, b = locs[n - 1].x;
+                    float minX;
+                    if (float.IsNaN(a) || float.IsNaN(b))
+                    {
+                        // an end without a value (never seen): every point, as before
+                        minX = float.MaxValue;
+                        for (int i = 0; i < n; i++) { float x = locs[i].x; if (!float.IsNaN(x)) minX = Mathf.Min(minX, x); }
+                    }
+                    else minX = Mathf.Min(a, b);
                     float w = el.layout.width;
                     if (minX > -2 && minX < w) return el.LocalToWorld(new Vector2(minX, 0)).x;
                 }

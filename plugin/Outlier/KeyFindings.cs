@@ -1604,9 +1604,10 @@ internal static class KeyFindings
     internal static TextElement NameLink(VisualElement parent, string raw, string clean, float size, Color col, bool bold = false)
     {
         if (string.IsNullOrEmpty(raw) || raw.IndexOf('\x02') < 0) return Lbl(parent, clean, size, col, bold);
+        SI.Bindable.SIText t = null;
         try
         {
-            var t = new SI.Bindable.SIText();
+            t = new SI.Bindable.SIText();
             t.AddToClassList("sitext");
             t.EnableEmbeddedLinks = true;
             t.style.fontSize = size;
@@ -1619,7 +1620,14 @@ internal static class KeyFindings
             t.SetText(raw);
             return t;
         }
-        catch (Exception e) { Note("namelink: " + e.Message); return Lbl(parent, clean, size, col, bold); }
+        catch (Exception e)
+        {
+            // 0.7.83 (second review): a link text that failed after it went in is taken out again (it stayed, empty, beside
+            // the plain name)
+            try { t?.RemoveFromHierarchy(); } catch { }
+            Note("namelink: " + e.Message);
+            return Lbl(parent, clean, size, col, bold);
+        }
     }
 
     internal static TextElement Fill(TextElement l)

@@ -89,7 +89,7 @@ internal static class MatchUp
     private static readonly HashSet<string> OutH = new(StringComparer.OrdinalIgnoreCase), OutA = new(StringComparer.OrdinalIgnoreCase),
         FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase);
     private static List<Pick> _showH, _showA;
-    private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines;
+    private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines, _scanFails;
     private static uint _newsVer;
     private static float _newsUntil, _newsAt;
     private static string _missed;
@@ -190,7 +190,11 @@ internal static class MatchUp
             if (!Made()) { MakeSome(); return; }
             // looked at again when anything on the screen changed (each frame, so a played match's ratings never show
             // under the panel for more than a frame), when the league read changes, and every 2 s
-            bool due = ver == 0 ? now >= _next : ver != _ver || League.Reads != _reads || now - _lookAt >= 2f;
+            // 0.7.83 (second review): and every 0.1 s while FM's team news may still change after a fixture change (a news
+            // bound a frame after the fixture's names came within the 0.1 s gap, and a still screen made the next look 2 s
+            // later: the previous fixture's outs for up to 2 s)
+            bool due = ver == 0 ? now >= _next : ver != _ver || League.Reads != _reads || now - _lookAt >= 2f
+                       || now < _newsUntil && now - _newsAt >= 0.1f;
             if (!due) return;
             _next = now + 0.25f; _lookAt = now; _reads = League.Reads;
             Look(now, ver);
@@ -358,7 +362,6 @@ internal static class MatchUp
             _hn = hn; _an = an; _teamsRead = League.Reads;
             _homeP = League.TeamPlayers(hn); _awayP = League.TeamPlayers(an);
             _rankH = _homeP == null ? null : Rank(_homeP); _rankA = _awayP == null ? null : Rank(_awayP);
-            _xiH = _homeP == null ? null : Xi(_homeP); _xiA = _awayP == null ? null : Xi(_awayP);
             _ranks++;
         }
         // who FM's team news has out of this match, read while it may change (see _news)
@@ -366,12 +369,21 @@ internal static class MatchUp
         if (_news != null && (fixture || reread || now < _newsUntil && now - _newsAt >= 0.1f || ver != _newsVer && now - _newsAt >= 0.5f))
         {
             _newsVer = ver; _newsAt = now;
-            ScanNews(hn, an);
+            // 0.7.83 (second review): an error here leaves the match-up on (it stopped it, three times for the session);
+            // names read for another fixture are let go
+            try { ScanNews(hn, an); }
+            catch (Exception e)
+            {
+                if (_scanFails++ < 3) NewsNote($"{hn} v {an}: FM's team news not read: {e.Message}");
+                if (fixture && OutH.Count + OutA.Count > 0) { OutH.Clear(); OutA.Clear(); _outVer++; }
+            }
         }
         if (_showRanks != _ranks || _showOut != _outVer)
         {
             _showRanks = _ranks; _showOut = _outVer;
             _showH = Avail(_rankH, OutH); _showA = Avail(_rankA, OutA);
+            // 0.7.83 (second review): the XI is the side's 11 most-used players FM's team news doesn't have out
+            _xiH = _homeP == null ? null : Xi(_homeP, OutH); _xiA = _awayP == null ? null : Xi(_awayP, OutA);
         }
         float boxH = room - Top - Bottom;
         int fit = RowsFor(boxH);
@@ -459,7 +471,7 @@ internal static class MatchUp
     private static void ScanNews(string hn, string an)
     {
         FoundH.Clear(); FoundA.Clear();
-        int teams = 0, icons = 0, named = 0, ties = 0;
+        int teams = 0, icons = 0, named = 0, ties = 0, unsure = 0;
         List<string> missed = null, unknown = null;
         foreach (var id in Heads)
         {
@@ -485,8 +497,10 @@ internal static class MatchUp
                 for (int i = 0; i < list.Count; i++)
                 {
                     var icon = list[i];
-                    // (a row FM made again for another player could keep an old icon class: a doubtful one stays listed)
-                    if (icon == null || !icon.areAncestorsAndSelfDisplayed || icon.ClassListContains(Doubtful)) continue;
+                    if (icon == null || !icon.areAncestorsAndSelfDisplayed) continue;
+                    // a row FM made again for another player could keep an old icon class: an icon with two team news
+                    // classes (a doubtful one among them, say) is not trusted, and the player stays listed
+                    if (Kinds(icon) > 1) { unsure++; continue; }
                     icons++;
                     // CalendarFixtureNewsRow: the row holds the icon's switch, then the row's text
                     var row = icon.hierarchy.parent?.hierarchy.parent;
@@ -505,7 +519,8 @@ internal static class MatchUp
         }
         string why = (unknown != null ? $"; news not of this match: {string.Join(" | ", unknown)}" : "")
                    + (missed != null ? $"; not one of the team's league players: {string.Join(" | ", missed)}" : "")
-                   + (ties > 0 ? $" ({ties} name(s) two players share)" : "");
+                   + (ties > 0 ? $" ({ties} name(s) two players share)" : "")
+                   + (unsure > 0 ? $"; {unsure} row icon(s) with two kinds at once, not used" : "");
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);
         if (same && why == (_missed ?? "")) return;
         _missed = why;
@@ -520,6 +535,14 @@ internal static class MatchUp
     }
 
     private static string Names(HashSet<string> s) => s.Count == 0 ? "none" : string.Join(", ", s);
+
+    // How many of FM's team news icon kinds the icon carries (one, normally).
+    private static int Kinds(VisualElement icon)
+    {
+        int n = icon.ClassListContains(Doubtful) ? 1 : 0;
+        foreach (var c in OutIcons) if (icon.ClassListContains(c)) n++;
+        return n;
+    }
 
     // A text without FM's tags and link data.
     private static string Plain(string raw) => Fm.Text(Tag.Replace(raw ?? "", "")).Trim();
@@ -706,11 +729,12 @@ internal static class MatchUp
         return list.OrderByDescending(p => p.Score).ThenByDescending(p => p.Mins).ToList();
     }
 
-    // The average data score of the team's 11 most-used players, if at least 8 of them are rated.
-    private static int? Xi(List<League.Known> players)
+    // The average data score of the team's 11 most-used players (of those FM's team news doesn't have out), if at least 8
+    // of them are rated.
+    private static int? Xi(List<League.Known> players, HashSet<string> outs)
     {
         int nm = League.Measures.Length;
-        var used = players.Where(k => { float m = k.Values[nm + 1]; return !float.IsNaN(m) && !float.IsInfinity(m) && m > 0; })
+        var used = players.Where(k => { float m = k.Values[nm + 1]; return !float.IsNaN(m) && !float.IsInfinity(m) && m > 0 && !outs.Contains(k.Name); })
                           .OrderByDescending(k => k.Values[nm + 1]).Take(11);
         var scores = new List<int>();
         foreach (var k in used)

@@ -355,11 +355,13 @@ internal static class Tip
             r.style.marginTop = 2;
             var l = KeyFindings.Lbl(r, label, 12, KeyFindings.Soft);
             l.style.marginRight = 16;
-            // 0.7.83: the value stays on one line ("98th percentile" wrapped in game, 19 Dec); a long label wraps instead
+            // 0.7.83: a short value stays on one line ("98th percentile" wrapped in game, 19 Dec) and a long label wraps
+            // instead; a long value (a tile's name) may still wrap, within 60% of the row
             l.style.flexShrink = 1; l.style.minWidth = 0; l.style.whiteSpace = WhiteSpace.Normal;
             var v = KeyFindings.Lbl(r, value, 12.5f, info.Colours.TryGetValue(ri, out var vc) ? vc : KeyFindings.Text, true);
             v.style.unityTextAlign = TextAnchor.MiddleRight;
-            v.style.whiteSpace = WhiteSpace.NoWrap; v.style.flexShrink = 0;
+            if ((value?.Length ?? 0) <= 24) { v.style.whiteSpace = WhiteSpace.NoWrap; v.style.flexShrink = 0; }
+            else { v.style.whiteSpace = WhiteSpace.Normal; v.style.maxWidth = Length.Percent(60); }
         }
         if (!string.IsNullOrEmpty(info.Note))
         {
