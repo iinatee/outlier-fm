@@ -54,6 +54,8 @@ internal static class Finance
         Keep.Clear();
         Margins.Clear();
         _hookVer = _alignVer = 0;   // 0.7.78: the new block is walked and lined up at once
+        _alignAt = 0;
+        _step = 0;   // 0.7.83: then set up a step a frame (OpenStep)
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
@@ -203,11 +205,14 @@ internal static class Finance
             if (series != null && series.Count > 0)
             {
                 var locs = series[0].DataPointLocations;
-                if (locs != null && locs.Count > 1)
+                int n = locs?.Count ?? 0;
+                if (n > 1)
                 {
-                    float minX = float.MaxValue;
-                    for (int i = 0; i < locs.Count; i++) minX = Mathf.Min(minX, locs[i].x);
-                    if (minX > -2 && minX < el.layout.width) return el.LocalToWorld(new Vector2(minX, 0)).x;
+                    // 0.7.83: the line's ends only (a series runs left to right, or right to left): every point was read,
+                    // some 60 calls into the game a chart, each time the screen changed
+                    float minX = Mathf.Min(locs[0].x, locs[n - 1].x);
+                    float w = el.layout.width;
+                    if (minX > -2 && minX < w) return el.LocalToWorld(new Vector2(minX, 0)).x;
                 }
             }
             var o = lc.Origin;
@@ -227,6 +232,7 @@ internal static class Finance
         try
         {
             if (_block.panel == null) { _block = null; ClearPies(); return; }
+            if (_step < Steps) { OpenStep(now); _next = now; return; }   // the next step at the next frame
             // 0.7.78 (code sweep 18 Dec): the block is walked only when FM has changed the screen (each walk looked at
             // every element of the finance overview, three times a second while it was open)
             if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts();
@@ -247,6 +253,36 @@ internal static class Finance
             Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now);
         }
         catch (Exception e) { if (_notes++ < 20) Out.Line("finance: " + e.Message); }
+    }
+
+    // 0.7.83: a newly seen block is set up a step a frame: FM's charts answer the mouse, the plots line up, each donut's
+    // box goes in, then the club binding is looked for (0.7.82 in game, 19 Dec: all of it, with each donut's box made
+    // twice, took one frame of 6.2 ms on opening Finances). The steps' times are logged once a session.
+    private const int Steps = 5;
+    private static int _step, _stepNotes;
+    private static readonly double[] StepMs = new double[Steps];
+
+    private static void OpenStep(float now)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        switch (_step)
+        {
+            case 0: if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts(); break;
+            case 1: if (Ui.Changed(Ui.Ver(_block), ref _alignVer, now, ref _alignVerAt, 3f)) AlignCharts(now); break;
+            case 2: Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true); break;
+            case 3: Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now, placeOnly: true); break;
+            default:
+                if (_club == null && now >= _clubAt)
+                {
+                    _clubAt = now + 0.5f;
+                    _club = Fm.Context(_block, "club", out var where);
+                    if (_notes++ < 20) Out.Line(_club == null ? "finance: no club binding above the block yet" : $"finance: club from {where}");
+                }
+                break;
+        }
+        StepMs[_step] = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (++_step == Steps && _stepNotes++ < 3)
+            Out.Line($"finance: set up a step a frame: charts {StepMs[0]:0.00} ms, lining up {StepMs[1]:0.00} ms, income box {StepMs[2]:0.00} ms, expenditure box {StepMs[3]:0.00} ms, club {StepMs[4]:0.00} ms");
     }
 
     // ---- FM's line charts answer the mouse ------------------------------------------------------------
@@ -519,6 +555,8 @@ internal static class Finance
         public VisualElement Host, Canvas;
         public int Period = -1, Version = -1;
         public bool Asked, Built;
+        public bool ShowsLoading;      // 0.7.83: what the box shows: loading, for this period
+        public int ShownPeriod = -1;
         public float AskedAt;
         public int Want, Got;
         public List<Item> Items = new();
@@ -571,7 +609,8 @@ internal static class Finance
             st.Asked = true;
             st.AskedAt = now;
             Ask(st, prop + Periods[_period]);
-            BuildPie(st, loading: true);
+            // 0.7.83: the box made a moment ago already shows this period loading (it was made twice in one frame)
+            if (!st.ShowsLoading || st.ShownPeriod != _period) BuildPie(st, loading: true);
             return;
         }
         if (!st.Built && (st.Want > 0 && st.Got >= st.Want || now - st.AskedAt > 2.5f))
@@ -642,6 +681,8 @@ internal static class Finance
     private static void BuildPie(PieState st, bool loading)
     {
         var host = st.Host;
+        st.ShowsLoading = loading;
+        st.ShownPeriod = _period;
         host.Clear();
         // 21:50 in game: the card gives about 200 px; the 0.7.4 layout (caption, two chip rows, 168 px donut)
         // ran past its bottom and cut legend names. Now: one chip row, 150 px donut, top six + the rest,

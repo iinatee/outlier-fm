@@ -23,7 +23,8 @@ namespace Outlier;
 // them a part a frame), then only refilled when the match, the league read or FM's team news changes.
 // 0.7.83 (0.7.82 in game, 19 Dec: a player FM's team news had out injured was listed): players FM's team news has out
 // of the match (injured, suspended, unregistered or ineligible, away with the national team; FM's row icon says which)
-// are left out; a doubtful one stays, as FM's own row above says.
+// are left out; a doubtful one stays, as FM's own row above says. Each team's news is matched to that team's players
+// only, by the exact name in the row's link (dump v1tn1: a section a team, its header naming the team).
 internal static class MatchUp
 {
     private const string RootName = "olr-matchup";
@@ -80,15 +81,18 @@ internal static class MatchUp
     private static int _teamsRead = -1, _reads = -1, _notes, _failNotes, _fails, _mounts;
     private static uint _ver;
     private static float _next, _lookAt, _checkAt;
-    // FM's team news (#TeamNewsVisible) and the players it has out of the match; read again on each look for 1.5 s after
-    // the fixture changes (FM binds the news a frame or more after the names), then at most every 0.5 s while the
-    // screen changes
+    // FM's team news (#TeamNewsVisible) and the players it has out of the match, a set of names for each side (names, not
+    // the league read's player objects: a league re-read makes new ones). Read when the fixture or the league read
+    // changes, then on each look for 1.5 s (FM binds the news a frame or more after the names) at most every 0.1 s, then
+    // at most every 0.5 s while the screen changes.
     private static VisualElement _news;
-    private static readonly HashSet<League.Known> OutSet = new(), Found = new();
+    private static readonly HashSet<string> OutH = new(StringComparer.OrdinalIgnoreCase), OutA = new(StringComparer.OrdinalIgnoreCase),
+        FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase);
     private static List<Pick> _showH, _showA;
-    private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes;
+    private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines;
     private static uint _newsVer;
     private static float _newsUntil, _newsAt;
+    private static string _missed;
     // the panel's first parts, one a frame: the box with its title row, then each team's header (0.7.83)
     private static int _part, _rowsMade, _builtNotes;
     private static VisualElement _cols;
@@ -97,8 +101,12 @@ internal static class MatchUp
 
     private static readonly Regex Tag = new("<[^>]*>");
     private static readonly Regex Colour = new("<color=\"?#([0-9A-Fa-f]{6})");
+    // FM's names in its texts are links: <link="0"><style="Norml">Mauricio Reyna</style></link>
+    private static readonly Regex Link = new("<link[^>]*>(.*?)</link>", RegexOptions.Singleline);
 
     private static void Note(string s) { if (_notes++ < 16) Out.Line("matchup: " + s); }
+    // the team news lines have their own budget (Note's is shared by every other kind of line)
+    private static void NewsNote(string s) { if (_newsLines++ < 16) Out.Line("matchup: " + s); }
 
     // From the census walk: an element named FixtureTeamBody (FM's grid tile on the Fixture Schedule).
     public static void Notice(VisualElement tile)
@@ -144,7 +152,8 @@ internal static class MatchUp
         _scope = null;
         Sides[0] = Sides[1] = null;
         _part = 0; _cols = null; _rowsMade = 0; _rowMs = _rowMs1 = 0;
-        _news = null; OutSet.Clear(); _showH = _showA = null; _fillOut = _showOut = _showRanks = -1;
+        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); _missed = null;
+        _showH = _showA = null; _fillOut = _showOut = _showRanks = -1;
         _newsVer = 0; _newsUntil = _newsAt = 0f;
         _hn = _an = _rawH = _rawA = _nameH = _nameA = _fillH = _fillA = _whyH = _whyA = null;
         _rgbH = _rgbA = 0;
@@ -175,7 +184,8 @@ internal static class MatchUp
                 // (FM changing #HasData's own parts or the elements read here, never seen, starts the panel again at the
                 // next census walk: Unmount forgets the tile)
                 if (_tile.panel == null || _has.panel == null || _root.hierarchy.parent == null || _has.hierarchy.childCount != Kids.Count + 1
-                    || _ratings.panel == null || _events.panel == null || _home.panel == null || _away.panel == null) { Unmount(); return; }
+                    || _ratings.panel == null || _events.panel == null || _home.panel == null || _away.panel == null
+                    || _news != null && _news.panel == null) { Unmount(); return; }
             }
             if (!Made()) { MakeSome(); return; }
             // looked at again when anything on the screen changed (each frame, so a played match's ratings never show
@@ -342,8 +352,8 @@ internal static class MatchUp
         float room = Room();
         if (float.IsNaN(room)) { Hide(); return; }   // the tile can't be measured (not laid out yet): the next look
         // matched to the league's teams, ranked and averaged again only when the names or the league read change
-        bool fixture = hn != _hn || an != _an;
-        if (fixture || League.Reads != _teamsRead)
+        bool fixture = hn != _hn || an != _an, reread = League.Reads != _teamsRead;
+        if (fixture || reread)
         {
             _hn = hn; _an = an; _teamsRead = League.Reads;
             _homeP = League.TeamPlayers(hn); _awayP = League.TeamPlayers(an);
@@ -353,7 +363,7 @@ internal static class MatchUp
         }
         // who FM's team news has out of this match, read while it may change (see _news)
         if (fixture) _newsUntil = now + 1.5f;
-        if (_news != null && (now < _newsUntil || ver != _newsVer && now - _newsAt >= 0.5f))
+        if (_news != null && (fixture || reread || now < _newsUntil && now - _newsAt >= 0.1f || ver != _newsVer && now - _newsAt >= 0.5f))
         {
             _newsVer = ver; _newsAt = now;
             ScanNews(hn, an);
@@ -361,7 +371,7 @@ internal static class MatchUp
         if (_showRanks != _ranks || _showOut != _outVer)
         {
             _showRanks = _ranks; _showOut = _outVer;
-            _showH = Avail(_rankH); _showA = Avail(_rankA);
+            _showH = Avail(_rankH, OutH); _showA = Avail(_rankA, OutA);
         }
         float boxH = room - Top - Bottom;
         int fit = RowsFor(boxH);
@@ -376,7 +386,8 @@ internal static class MatchUp
                 _whyH = hn; _whyA = an; _whyReads = League.Reads; _whyFit = fit; _whyListed = listed;
                 Note(_homeP == null && _awayP == null ? $"{hn} v {an}: neither team is in the league read ({League.ByTeam.Count} teams)"
                     : fit < MinRows ? $"{hn} v {an}: only {room:0} units free under FM's team news, too few for the match-up"
-                    : $"{hn} v {an}: under {MinRows} rated players a side ({League.MinMinutes}+ minutes)");
+                    : $"{hn} v {an}: under {MinRows} rated players a side ({League.MinMinutes}+ minutes)"
+                      + (OutH.Count + OutA.Count > 0 ? $", after leaving out the {OutH.Count + OutA.Count} FM's team news has out of the match" : ""));
             }
             return;
         }
@@ -422,9 +433,10 @@ internal static class MatchUp
     private static string Count(List<Pick> ranked, List<Pick> shown)
         => ranked == null ? "no data" : ranked.Count + " rated" + (shown != null && shown.Count < ranked.Count ? $", {ranked.Count - shown.Count} out" : "");
 
-    // The ranked players FM's team news doesn't have out of the match (the same list when nobody is out).
-    private static List<Pick> Avail(List<Pick> ranked)
-        => ranked == null || OutSet.Count == 0 ? ranked : ranked.Where(p => !OutSet.Contains(p.K)).ToList();
+    // The ranked players FM's team news doesn't have out of the match (the same list when nobody is out). A name in the
+    // set names exactly one of the side's players (ScanNews).
+    private static List<Pick> Avail(List<Pick> ranked, HashSet<string> outs)
+        => ranked == null || outs.Count == 0 ? ranked : ranked.Where(p => !outs.Contains(p.K.Name)).ToList();
 
     // FM's team news icons (TeamNewsDataCollection: FM picks one by the row's Type and puts it on the row's image as a
     // style class): injured, banned, unregistered or ineligible, away with the national team. "Slightly injured" (a
@@ -436,57 +448,145 @@ internal static class MatchUp
         "ui-concepts-close_small",
         "game-concepts-national_small",
     };
+    private const string Doubtful = "scaling-icons-condition-level-slightly-injured-size-small-16px";
+    // a section a team: the human's team's news, then the other's (not home then away)
+    private static readonly string[] Heads = { "ContextTeamNews", "OpponentTeamNews" };
 
-    // Reads FM's team news rows that carry an out icon and finds the player each names (the row's text starts with the
-    // player's name: "Mauricio Reyna out (moderate knee ligament sprain)"). Read only while the news may change (Look).
+    // Reads FM's team news: each section's header names its team ("<link>Roda JC Kerkrade</link> team news"), and each of
+    // its rows with an out icon names the player in its link ("<link>Mauricio Reyna</link> out (knee ligament sprain)").
+    // A name counts only when exactly one of that team's players (the league read) has it. Read only while the news may
+    // change (Look).
     private static void ScanNews(string hn, string an)
     {
-        Found.Clear();
-        foreach (var cls in OutIcons)
+        FoundH.Clear(); FoundA.Clear();
+        int teams = 0, icons = 0, named = 0, ties = 0;
+        List<string> missed = null, unknown = null;
+        foreach (var id in Heads)
         {
-            var icons = UQueryExtensions.Query(_news).Class(cls).ToList();
-            for (int i = 0; i < icons.Count; i++)
+            var head = _news.Q(id, (string)null);
+            if (head == null || !head.areAncestorsAndSelfDisplayed) continue;
+            string raw = head.TryCast<TextElement>()?.text ?? "";
+            int side = SideOf(raw, hn, an);
+            if (side < 0)
             {
-                var icon = icons[i];
-                if (icon == null || !icon.areAncestorsAndSelfDisplayed) continue;
-                // CalendarFixtureNewsRow: the row holds the icon's switch, then the row's text
-                var row = icon.hierarchy.parent?.hierarchy.parent;
-                if (row == null) continue;
-                var rh = row.hierarchy;
-                TextElement text = null;
-                for (int c = 0; c < rh.childCount && text == null; c++) text = rh[c]?.TryCast<TextElement>();
-                string raw = text?.text;
-                if (string.IsNullOrEmpty(raw)) continue;
-                var k = Named(Fm.Text(Tag.Replace(raw, "")).Trim());
-                if (k != null) Found.Add(k);
+                // FM's news for another match (not bound to this fixture yet) or a name not recognised: not used
+                (unknown ??= new()).Add(Plain(raw));
+                continue;
+            }
+            teams++;
+            var players = side == 0 ? _homeP : _awayP;
+            var section = head.hierarchy.parent;
+            // a side outside the league read lists nobody, so nobody of it needs leaving out
+            if (players == null || section == null) continue;
+            var found = side == 0 ? FoundH : FoundA;
+            foreach (var cls in OutIcons)
+            {
+                var list = UQueryExtensions.Query(section).Class(cls).ToList();
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var icon = list[i];
+                    // (a row FM made again for another player could keep an old icon class: a doubtful one stays listed)
+                    if (icon == null || !icon.areAncestorsAndSelfDisplayed || icon.ClassListContains(Doubtful)) continue;
+                    icons++;
+                    // CalendarFixtureNewsRow: the row holds the icon's switch, then the row's text
+                    var row = icon.hierarchy.parent?.hierarchy.parent;
+                    if (row == null) continue;
+                    var rh = row.hierarchy;
+                    TextElement text = null;
+                    for (int c = 0; c < rh.childCount && text == null; c++) text = rh[c]?.TryCast<TextElement>();
+                    string rowText = text?.text;
+                    if (string.IsNullOrEmpty(rowText)) continue;
+                    named++;
+                    string name = PlayerIn(rowText, players, ref ties);
+                    if (name != null) found.Add(name);
+                    else (missed ??= new()).Add(Plain(rowText));
+                }
             }
         }
-        if (Found.SetEquals(OutSet)) return;
-        OutSet.Clear();
-        OutSet.UnionWith(Found);
-        _outVer++;
-        if (OutSet.Count > 0) Note($"{hn} v {an}: left out, as FM's team news has them out of the match: {string.Join(", ", OutSet.Select(k => k.Name))}");
-    }
-
-    // The player of either side whose name the text starts with (a whole name, the longest if several fit).
-    private static League.Known Named(string text)
-    {
-        League.Known best = null;
-        Longest(_homeP, text, ref best);
-        Longest(_awayP, text, ref best);
-        return best;
-    }
-
-    private static void Longest(List<League.Known> players, string text, ref League.Known best)
-    {
-        if (players == null) return;
-        foreach (var k in players)
+        string why = (unknown != null ? $"; news not of this match: {string.Join(" | ", unknown)}" : "")
+                   + (missed != null ? $"; not one of the team's league players: {string.Join(" | ", missed)}" : "")
+                   + (ties > 0 ? $" ({ties} name(s) two players share)" : "");
+        bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);
+        if (same && why == (_missed ?? "")) return;
+        _missed = why;
+        if (!same)
         {
-            var n = k.Name;
-            if (string.IsNullOrEmpty(n) || n.Length > text.Length || !text.StartsWith(n, StringComparison.OrdinalIgnoreCase)) continue;
-            if (text.Length > n.Length && char.IsLetterOrDigit(text[n.Length])) continue;
-            if (best == null || n.Length > best.Name.Length) best = k;
+            OutH.Clear(); OutH.UnionWith(FoundH);
+            OutA.Clear(); OutA.UnionWith(FoundA);
+            _outVer++;
         }
+        NewsNote($"{hn} v {an}: FM's team news read ({teams} team(s), {icons} out icon(s), {named} with a text): left out "
+            + (OutH.Count + OutA.Count == 0 ? "nobody" : $"{hn}: {Names(OutH)}; {an}: {Names(OutA)}") + why);
+    }
+
+    private static string Names(HashSet<string> s) => s.Count == 0 ? "none" : string.Join(", ", s);
+
+    // A text without FM's tags and link data.
+    private static string Plain(string raw) => Fm.Text(Tag.Replace(raw ?? "", "")).Trim();
+
+    // The text of the first link in FM's text (a name), or null without one.
+    private static string LinkName(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return null;
+        var m = Link.Match(raw);
+        return m.Success ? Plain(m.Groups[1].Value) : null;
+    }
+
+    // Which side a team news header names: 0 home, 1 away, -1 neither. The header's link is the team's name; the same name
+    // as the fixture's (compared loosely) or the same league team. Without a link: the header text starting with a name.
+    private static int SideOf(string raw, string hn, string an)
+    {
+        string team = LinkName(raw);
+        if (team == null)
+        {
+            string text = Plain(raw);
+            bool h = Starts(text, hn), a = Starts(text, an);
+            if (h && a) return hn.Length >= an.Length ? 0 : 1;   // one name starts the other: the longer
+            return h ? 0 : a ? 1 : -1;
+        }
+        string k = League.TeamKey(team);
+        if (k.Length == 0) return -1;
+        bool kh = k == League.TeamKey(hn), ka = k == League.TeamKey(an);
+        if (kh != ka) return kh ? 0 : 1;
+        if (kh) return -1;   // both names the same: never seen
+        var p = League.TeamPlayers(team);
+        if (p == null) return -1;
+        if (ReferenceEquals(p, _homeP)) return 0;
+        if (ReferenceEquals(p, _awayP)) return 1;
+        return -1;
+    }
+
+    // The text starts with the whole name (not a longer word).
+    private static bool Starts(string text, string name)
+        => name.Length > 0 && text.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+           && (text.Length == name.Length || !char.IsLetterOrDigit(text[name.Length]));
+
+    // The one player of the side a team news row names (their name as the league read has it), or null: the row's link
+    // text exactly; a row without a link, the longest whole name its text starts with. A name two of the side's players
+    // share names neither (counted in ties).
+    private static string PlayerIn(string raw, List<League.Known> players, ref int ties)
+    {
+        string name = LinkName(raw);
+        string hit = null;
+        int n = 0;
+        if (name != null)
+        {
+            foreach (var k in players)
+                if (string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)) { hit = k.Name; n++; }
+        }
+        else
+        {
+            string text = Plain(raw);
+            foreach (var k in players)
+            {
+                var nm = k.Name;
+                if (string.IsNullOrEmpty(nm) || !Starts(text, nm)) continue;
+                if (hit == null || nm.Length > hit.Length) { hit = nm; n = 1; }
+                else if (nm.Length == hit.Length) n++;
+            }
+        }
+        if (n > 1) { ties++; return null; }
+        return hit;
     }
 
     private static void FillSide(SideUi s, string name, Color col, bool known, List<Pick> rated, List<Pick> ranked, int? xi, int rows)

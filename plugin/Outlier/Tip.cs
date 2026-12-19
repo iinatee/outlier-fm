@@ -355,7 +355,11 @@ internal static class Tip
             r.style.marginTop = 2;
             var l = KeyFindings.Lbl(r, label, 12, KeyFindings.Soft);
             l.style.marginRight = 16;
-            KeyFindings.Lbl(r, value, 12.5f, info.Colours.TryGetValue(ri, out var vc) ? vc : KeyFindings.Text, true).style.unityTextAlign = TextAnchor.MiddleRight;
+            // 0.7.83: the value stays on one line ("98th percentile" wrapped in game, 19 Dec); a long label wraps instead
+            l.style.flexShrink = 1; l.style.minWidth = 0; l.style.whiteSpace = WhiteSpace.Normal;
+            var v = KeyFindings.Lbl(r, value, 12.5f, info.Colours.TryGetValue(ri, out var vc) ? vc : KeyFindings.Text, true);
+            v.style.unityTextAlign = TextAnchor.MiddleRight;
+            v.style.whiteSpace = WhiteSpace.NoWrap; v.style.flexShrink = 0;
         }
         if (!string.IsNullOrEmpty(info.Note))
         {
