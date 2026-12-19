@@ -40,12 +40,24 @@ internal static class LeagueFigures
     internal static int Count => ByKey.Count;
 
     // Letters, digits and % only, lower case: "Eredivisie, This Season" and "eredivisie · this season" are one scope
-    // ("Pass %" stays apart from "Pass").
+    // ("Pass %" stays apart from "Pass"). 0.7.85 (0.7.84 run): FM's text tags are left out, only the words FM draws
+    // count: Key Findings' line reads '<color="#FFFFFF"><link="0"><style="Norml">Eredivisie</style></link></color>, This
+    // Season' where Team Analytics' reads 'Eredivisie, This Season', and the tags' own letters had made them two scopes.
+    // A '<' with no '>' after it is no tag (and, not being a letter, is dropped like any other sign).
     internal static string Norm(string s)
     {
         if (string.IsNullOrEmpty(s)) return "";
         var sb = new StringBuilder(s.Length);
-        foreach (var ch in s) if (char.IsLetterOrDigit(ch) || ch == '%') sb.Append(char.ToLowerInvariant(ch));
+        for (int i = 0; i < s.Length; i++)
+        {
+            char ch = s[i];
+            if (ch == '<')
+            {
+                int end = s.IndexOf('>', i + 1);
+                if (end > i) { i = end; continue; }
+            }
+            if (char.IsLetterOrDigit(ch) || ch == '%') sb.Append(char.ToLowerInvariant(ch));
+        }
         return sb.ToString();
     }
 

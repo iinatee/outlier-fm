@@ -86,6 +86,25 @@ public class LeagueFiguresTests
     }
 
     [Fact]
+    public void FmsRichTextScope_IsTheSameScopeAsItsPlainLine()
+    {
+        // 0.7.84 run (19 Dec 23:11): Key Findings read its tiles' line with FM's text tags still in it, and matched none of
+        // the 35 measures Team Analytics had kept under the plain line
+        const string keyFindings = "<color=\"#FFFFFF\"><link=\"0\"><style=\"Norml\">Eredivisie</style></link></color>, This Season";
+        LeagueFigures.Feed(Scope, "Shots per Game", Shots, 25.5f);
+        Assert.True(LeagueFigures.TryGet(keyFindings, "Shots per Game", 25.5f, false, out var f));
+        Assert.Equal(1, f.Rank);
+        Assert.Equal(LeagueFigures.Norm(Scope), LeagueFigures.Norm(keyFindings));
+        // and the other way round: figures kept under a tagged line are found from the plain one
+        LeagueFigures.Clear();
+        LeagueFigures.Feed(keyFindings, "<b>Shots per Game</b>", Shots, 25.5f);
+        Assert.True(LeagueFigures.Knows(Scope, "Shots per Game"));
+        // a tag's own words never join the text: only what FM draws counts
+        Assert.False(LeagueFigures.Knows("<style=\"Norml\">This Season</style>", "Shots per Game"));
+        Assert.Equal("", LeagueFigures.Norm("<color=\"#FFFFFF\"></color>"));
+    }
+
+    [Fact]
     public void AnotherCompetitionOrPeriod_GetsNothing()
     {
         LeagueFigures.Feed(Scope, "Shots per Game", Shots, 25.5f);

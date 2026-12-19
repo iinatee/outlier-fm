@@ -56,7 +56,7 @@ internal static class Finance
         _hookVer = _alignVer = 0;   // 0.7.78: the new block is walked and lined up at once
         _alignAt = 0;
         _step = 0;   // 0.7.83: then set up a step a frame (OpenStep)
-        _gridContent = _wageChart = null; _wageFactor = double.NaN; _wageFactorAt = _wageTryAt = 0; _wageTries = 0;   // (its notes count for the session)
+        _gridContent = _wageChart = null; _wageTryAt = 0; _wageTries = 0;   // (its notes count for the session)
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
@@ -310,15 +310,20 @@ internal static class Finance
         }
     }
 
-    // 0.7.84 (F6, 19 Dec run): the wage budget tile (6x4 since B79) holds FM's wage spending chart, which showed FM's dot
-    // on hover but no value. It sits in its own tile of the same grid, outside the graphs block: found from the grid's
-    // content (a chart whose parent is FM's wage budget tile, #tile-states-wage-budget-...), given the same hover values
-    // with its own money factor (WageFactor), and not lined up with the block's charts. Looked for every 0.5 s while
-    // missing (20 tries; again after FM makes the tile anew).
+    // 0.7.84 (F6, 19 Dec run): the wage budget tile (6x4 since B79) holds FM's wage chart, which showed FM's dot on hover
+    // but no value. It sits in its own tile of the same grid, outside the graphs block: found from the grid's content (a
+    // chart whose parent is FM's wage budget tile, #tile-states-wage-budget-...), given the same hover values, and not
+    // lined up with the block's charts. Looked for every 0.5 s while missing (20 tries; again after FM makes it anew).
+    // 0.7.85 (0.7.84 run): its points are not the weekly figure printed beside it ('£1.2M p/w' against a last point of
+    // 3,797,716), so 0.7.84's check against that figure gave no values at all. The chart binds
+    // club.FinanceWageExpenditureHistory, which FM's own recruitment wage card (RecruitmentWageBudgetCardExpenditure-
+    // GraphBlock) draws under "Expenditure: This month (including bonuses)": one point a month, the wage costs paid in
+    // it. Its money is the finance charts' own (the factor proved on the balance chart, LineFactor), so the tip says
+    // what each point is: the month and its wage costs, bonuses included.
     private static VisualElement _gridContent, _wageChart;
-    private static double _wageFactor = double.NaN;
-    private static float _wageFactorAt, _wageTryAt;
+    private static float _wageTryAt;
     private static int _wageTries, _wageNotes;
+    internal const string WageTitle = "Wage costs (incl. bonuses)";
 
     private static void HookWageChart(float now)
     {
@@ -347,68 +352,33 @@ internal static class Finance
             _wageTries = 0;   // FM making the tile anew is looked for again
             if (!Tipped.Add(e.Pointer)) return;
             var el = e;
-            Tip.Add(el, (lp, r) =>
-            {
-                double f = WageFactor(el, lc);
-                return double.IsNaN(f) ? null : LineTip(el, lc, "Wage spending", lp, r, f, "Per week");
-            });
-            if (_wageNotes++ < 3) Out.Line($"finance: hover values on the wage budget tile's chart (#{pn})");
+            Tip.Add(el, (lp, r) => LineTip(el, lc, WageTitle, lp, r));
+            if (_wageNotes++ < 3) Out.Line($"finance: hover values on the wage budget tile's chart (#{pn}): a month's wage costs, bonuses included, {WageLast(lc)}");
             return;
         }
         if (_wageTries == 20 && _wageNotes++ < 3) Out.Line($"finance: no wage budget chart in the tile grid ({n} budget charts there)");
     }
 
-    // The wage chart's money factor: FM's printed spending in the same tile ("£33.2K p/w", #SpendingValueText) over the
-    // chart's last point, taken only as 1 or 1000 and only when the two agree within 10% (FM prints 2 or 3 figures,
-    // "£33.2K"), so the chart's points are the same weekly figure (review: a monthly chart, about 4.3 times, would have
-    // shown monthly amounts beside FM's "p/w"). Third review: the tip names the first line the spending, so every line
-    // is compared and the first must be the one nearest the printed figure (a budget line within 10% of it would
-    // otherwise pass for it), unless it is within 1% of it (fourth review: a first line that is the printed figure is
-    // the spending whatever another line holds). Otherwise no hover value is given (NaN), never a guessed one; the log
-    // line gives the figures.
-    private static double WageFactor(VisualElement chart, SILineChart lc)
+    // For the log: the chart's last point and the one before, with their labels (to set beside FM's "This month (including
+    // bonuses)" figure on the recruitment wage card).
+    private static string WageLast(SILineChart lc)
     {
-        if (!double.IsNaN(_wageFactor)) return _wageFactor;
-        if (Time.realtimeSinceStartup < _wageFactorAt) return double.NaN;
-        _wageFactorAt = Time.realtimeSinceStartup + 2f;
         try
         {
-            string txt = TextOf(chart.hierarchy.parent?.Q("SpendingValueText", (string)null));
-            var (sym, money) = ParseCash(txt);
             var series = lc.m_series;
-            int ns = series?.Count ?? 0;
-            double LastOf(int k)
+            var pts = series != null && series.Count > 0 ? series[0]?.DataPoints : null;
+            if (pts == null || pts.Count == 0) return "no points yet";
+            var sb = new System.Text.StringBuilder($"{series.Count} line(s), {pts.Count} points, last ");
+            int shown = 0;
+            for (int i = pts.Count - 1; i >= 0 && shown < 2; i--)
             {
-                var pts = series[k]?.DataPoints;
-                if (pts != null) for (int i = pts.Count - 1; i >= 0; i--) if (pts[i].HasValue) return pts[i].Value;
-                return double.NaN;
+                if (!pts[i].HasValue) continue;
+                if (shown++ > 0) sb.Append(", before it ");
+                sb.Append(pts[i].Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append(" ('").Append(Fm.Text(pts[i].Label ?? "").Trim()).Append("')");
             }
-            double last = ns > 0 ? LastOf(0) : double.NaN;
-            double f = double.NaN;
-            string others = "";
-            if (!double.IsNaN(money) && !double.IsNaN(last) && Math.Abs(money) > 1e-9 && Math.Abs(last) > 1e-9)
-            {
-                double ratio = Math.Abs(money / last);
-                double c = Math.Abs(Math.Log(ratio)) <= Math.Abs(Math.Log(ratio / 1000.0)) ? 1.0 : 1000.0;
-                double off = Math.Abs(Math.Log(ratio / c));
-                bool nearest = true;
-                for (int k = 1; k < ns; k++)
-                {
-                    double lk = LastOf(k);
-                    if (double.IsNaN(lk) || Math.Abs(lk) <= 1e-9) continue;
-                    others += $", line {k + 1}'s {lk}";
-                    if (Math.Abs(Math.Log(Math.Abs(money / lk) / c)) < off) nearest = false;
-                }
-                if (off <= Math.Log(1.1) && (nearest || off <= Math.Log(1.01))) f = c;
-                else if (!nearest && off <= Math.Log(1.1)) others += " (nearer the printed figure than the first line: not taken)";
-            }
-            if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last}{others} -> "
-                + (double.IsNaN(f) ? "no factor (no hover values)" : $"factor {f}"));
-            if (sym != null) _sym = sym;
-            _wageFactor = f;
+            return sb.ToString();
         }
-        catch (Exception e) { if (_wageNotes++ < 6) Out.Line("finance: wage factor: " + e.Message); }
-        return _wageFactor;
+        catch (Exception e) { return "points not read: " + e.Message; }
     }
 
     private static string ChartTitle(VisualElement el)

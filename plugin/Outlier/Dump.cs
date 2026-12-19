@@ -42,6 +42,18 @@ internal static class Dump
 
     private static System.Threading.Timer _reader;
     private static volatile string _fileBody, _readError;
+    // 0.7.85 (0.7.84 run): requests are for the FM session they were written in. The 0.7.83 run's two lines were read
+    // again at the next FM start and walked the whole UI every 1.5 s for 10 minutes (17-25 ms each), on screens they were
+    // never going to be on. A file last written before this FM started is not read (written again, it is).
+    private static readonly DateTime Since = StartedUtc();
+    private static volatile bool _stale;
+    private static bool _staleNoted;
+
+    private static DateTime StartedUtc()
+    {
+        try { return System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime(); }
+        catch { return DateTime.UtcNow; }
+    }
 
     public static void Tick(float now)
     {
@@ -54,6 +66,8 @@ internal static class Dump
             {
                 string file = Path.Combine(Out.Dir, "dump-requests.txt");
                 if (!File.Exists(file)) { _fileBody = null; return; }
+                if (File.GetLastWriteTimeUtc(file) < Since) { _fileBody = null; _stale = true; return; }
+                _stale = false;
                 using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var sr = new StreamReader(fs);
                 _fileBody = sr.ReadToEnd();
@@ -71,6 +85,11 @@ internal static class Dump
             }
         }
         catch (Exception e) { Note("dump: could not read dump-requests.txt: " + e.Message); }
+        if (_stale && !_staleNoted)
+        {
+            _staleNoted = true;
+            Note($"dump: dump-requests.txt was last written before this FM started ({Since.ToLocalTime():dd MMM HH:mm}): its requests are not run (write it again to run them)");
+        }
         if (Pending.Count == 0) return;
 
         List<VisualElement> roots = Roots();

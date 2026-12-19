@@ -60,6 +60,11 @@ internal static class MatchUp
     private static VisualElement _tile, _sw, _has, _ratings, _events, _root, _rejected;
     private static TextElement _home, _away;
     private static Label _scope;
+    // 0.7.85 (0.7.84 run, Bayern München v Roda: 'RODA JC KERKRADE · CONTI…' and '… data score vs Ere…'): the line at the top
+    // and a continued column's title are each picked from texts longest first, the first that fits its label once laid
+    // out (FitStep), looked at in the frames after a fill (_fitLooks) until it fits or the shortest shows
+    private static string[] _scopeLadder, _moreLadder;
+    private static int _scopeStep, _moreStep, _fitLooks, _fitNotes;
     private static readonly SideUi[] Sides = new SideUi[2];
     private static string _hn, _an, _rawH, _rawA, _nameH, _nameA;
     private static Color _colH, _colA;
@@ -207,7 +212,7 @@ internal static class MatchUp
             // bound a frame after the fixture's names came within the 0.1 s gap, and a still screen made the next look 2 s
             // later: the previous fixture's outs for up to 2 s)
             bool due = ver == 0 ? now >= _next : ver != _ver || League.Reads != _reads || now - _lookAt >= 2f
-                       || _news != null && now < _newsUntil && now - _newsAt >= 0.1f;
+                       || _news != null && now < _newsUntil && now - _newsAt >= 0.1f || _fitLooks > 0;
             if (!due) return;
             _next = now + 0.25f; _lookAt = now; _reads = League.Reads;
             Look(now, ver);
@@ -447,17 +452,20 @@ internal static class MatchUp
                 bool homeKnown = _homeP != null;
                 string kn = homeKnown ? hn : an, un = homeKnown ? an : hn;
                 var rated = homeKnown ? _rankH : _rankA;
-                _scope.text = $"no league data for {un} · data score vs {League.Scope} peers";
+                Ladder(_scope, ref _scopeLadder, ref _scopeStep,
+                    $"no league data for {un} · data score vs {League.Scope} peers", $"no league data for {un} · vs {League.Scope} peers", $"no league data for {un}");
                 FillSide(Sides[0], kn, homeKnown ? hc : ac, true, rated, soloShow, homeKnown ? _xiH : _xiA, rows);
                 // second review: the second column is headed too (a bare right-hand column reads as the other side's)
                 FillSide(Sides[1], kn + " \u00b7 continued", homeKnown ? hc : ac, true, rated, soloShow?.Skip(rows).ToList(), null, rows, more: true);
+                Ladder(Sides[1].Title, ref _moreLadder, ref _moreStep, (kn + " \u00b7 continued").ToUpperInvariant(), "CONTINUED");
                 Note($"{hn} v {an}: {un} not in the league read: {kn}'s players in two columns of {rows} ({Count(rated, soloShow)}), {room:0} units free");
             }
             else
             {
-                _scope.text = $"data score vs {League.Scope} peers";
+                Ladder(_scope, ref _scopeLadder, ref _scopeStep, $"data score vs {League.Scope} peers", $"vs {League.Scope} peers");
                 FillSide(Sides[0], hn, hc, _homeP != null, _rankH, _showH, _xiH, rows);
                 FillSide(Sides[1], an, ac, _awayP != null, _rankA, _showA, _xiA, rows);
+                _moreLadder = null;
                 Note($"{hn} v {an}: {rows} rows a side ({Count(_rankH, _showH)} / {Count(_rankA, _showA)}), {room:0} units free");
             }
         }
@@ -471,6 +479,39 @@ internal static class MatchUp
                 for (int i = 0; i < rows && i < s.Rows.Count; i++) s.Rows[i].Row.style.height = rowH;
         }
         Show();
+        if (_fitLooks > 0)
+        {
+            _fitLooks--;
+            bool again = FitStep(_scope, _scopeLadder, ref _scopeStep, 1f);
+            again |= FitStep(Sides[1]?.Title, _moreLadder, ref _moreStep, 1.06f);   // bold: measured with the regular face (Fill)
+            if (!again) _fitLooks = 0;
+        }
+    }
+
+    // A label's texts, longest first: the first is shown now, FitStep steps down after layout (0.7.85). The same texts
+    // again (a refill for the same fixture) keep the step already found, so the longer text doesn't flash back.
+    private static void Ladder(Label l, ref string[] ladder, ref int step, params string[] texts)
+    {
+        bool same = ladder != null && ladder.Length == texts.Length && ladder.SequenceEqual(texts);
+        ladder = texts;
+        if (!same) step = 0;
+        if (l != null && l.text != texts[step]) l.text = texts[step];
+        _fitLooks = 10;
+    }
+
+    // True while the label should be looked at again: not laid out yet, or a shorter text was just put in (its layout
+    // comes in the next frame). slack: the measure is multiplied by it (a bold label measures narrower than it draws).
+    private static bool FitStep(Label l, string[] ladder, ref int step, float slack)
+    {
+        if (l == null || ladder == null || step >= ladder.Length - 1) return false;
+        float w = l.layout.width;
+        if (float.IsNaN(w) || w <= 0) return true;
+        float need = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * slack;
+        if (need <= w + 0.5f) return false;
+        if (_fitNotes++ < 6) Note($"'{l.text}' needs {need:0} of {w:0} units: '{ladder[step + 1]}'");
+        step++;
+        l.text = ladder[step];
+        return true;
     }
 
     // Written only when it changes: each write of a style value makes a new game object and wrapper, even the same value.

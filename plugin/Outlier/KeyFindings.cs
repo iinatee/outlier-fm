@@ -140,6 +140,8 @@ internal static class KeyFindings
         public string Title = "", Chip = "", Summary = "", Competition = "";
         public readonly List<Stat> Stats = new();
         public Scatter Scatter;
+        // 0.7.85: the tile's other shown texts (as FM has them), for a line FM drew without its usual class (Harvest)
+        public List<string> Texts;
     }
 
     private sealed class Model
@@ -372,6 +374,7 @@ internal static class KeyFindings
         var m = new Model();
         var seen = new HashSet<IntPtr>();
         var sig = new StringBuilder();
+        var found = new List<Finding>();
         foreach (var e in Walk(_grid))
         {
             if (e.name == "PerformanceSummary") { m.Overall = Clean(TextOf(e)); continue; }
@@ -398,14 +401,19 @@ internal static class KeyFindings
                     else if (f.Scatter.YLabel == "") f.Scatter.YLabel = txt;
                     else f.Scatter.XLabel = txt;
                 }
+                else if (spider != null && string.IsNullOrEmpty(t.name) && (f.Texts == null || f.Texts.Count < 12))
+                {
+                    // 0.7.85: an unnamed text of a team tile, kept in case it is the tile's line (see below)
+                    var te = t.TryCast<TextElement>();
+                    string s = te == null ? null : Clean(TextOf(t));
+                    if (!string.IsNullOrEmpty(s) && Displayed(t, tile)) (f.Texts ??= new()).Add(s);
+                }
             }
 
             if (spider != null && !ReadSpider(spider, f)) continue;
             if (scatter != null && !ReadScatter(scatter, f)) continue;
 
             string key = f.Title.Trim().ToLowerInvariant();
-            // 0.7.84: the three team tiles (not the findings: those are groups of our players)
-            if (key == "general performance" || key == "team attacking" || key == "team defending") ApplyLeague(f.Stats, f.Competition, "key findings '" + f.Title + "'");
             if (key == "general performance") m.General = f;
             else if (key == "team attacking") m.Attacking = f;
             else if (key == "team defending")
@@ -427,7 +435,27 @@ internal static class KeyFindings
             }
             else m.Others.Add(f);
             if (m.Competition == "" && f.Competition != "") m.Competition = f.Competition;
+            found.Add(f);
+        }
 
+        // 0.7.84: the three team tiles take the clubs' own figures (not the findings: those are groups of our players).
+        // 0.7.85 (0.7.84 run): after every tile is read, so a tile whose line FM drew without its usual class (Team
+        // Defending's: an unnamed text, no .tifo-h) can take the line another team tile shows, but only when that same
+        // line is one of its own texts (each tile has its own competition and period; none is assumed).
+        string line = "";
+        foreach (var t in new[] { m.General, m.Attacking, m.Defending })
+            if (t != null && t.Competition != "") { line = t.Competition; break; }
+        foreach (var t in new[] { m.General, m.Attacking, m.Defending })
+        {
+            if (t == null) continue;
+            if (t.Competition == "" && line != "" && t.Texts != null)
+                foreach (var s in t.Texts)
+                    if (LeagueFigures.Norm(s) == LeagueFigures.Norm(line)) { t.Competition = s; break; }
+            ApplyLeague(t.Stats, t.Competition, "key findings '" + t.Title + "'");
+        }
+
+        foreach (var f in found)
+        {
             sig.Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
             foreach (var s in f.Stats)
             {
@@ -743,6 +771,7 @@ internal static class KeyFindings
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
         var how = Lbl(right, Explainer(teamStats, LeagueFigures.Count), 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
+        how.style.marginTop = 6;   // 0.7.85 (0.7.84 run): it sat on the Weakest chips once the spacer had no room to give
 
         yield return true;
 
