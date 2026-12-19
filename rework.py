@@ -206,6 +206,19 @@ def competitions_theme(ctx):
 
 
 # ---------------------------------------------------------------- Fixture Schedule
+# 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
+# A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
+# (tile: x, y, width, height, max width) at 21:9 (27 columns)
+FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
+                 'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
+FIXTURES_SIDE = (8, 4)          # the template the match report and previous meetings draw at 21:9
+# 16:9 (20 columns, docs/release-16x9.md): the list keeps 10 (its columns need ~663 UI px), the match card its 6, and the
+# report and previous meetings stack in a column of 4 on their 4x4 templates (FM ships 2x1, 2x2, 4x2, 4x4, 8x4). Pinned.
+FIXTURES_PLAN_169 = {'CalendarFixtures': (0, 0, 10, 9), 'FixtureTeamBody': (10, 0, 6, 9),
+                     'MatchReport': (16, 0, 4, 5), 'PreviousMeetings': (16, 5, 4, 4)}
+FIXTURES_SIDE_169 = (4, 4)
+
+
 @patch(TILE_LAYOUTS, 'Fixture Schedule: narrower list, match card, and a full match report with stats')
 def fixture_schedule_layout(ctx):
     """Portal > Calendar > Fixtures. Nathan 23:21: "Improve the detail of the match report on the side of the fixture
@@ -220,19 +233,20 @@ def fixture_schedule_layout(ctx):
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
-    # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
-    # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
-    plan = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
-            'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
+    if ctx.aspect == '16:9':
+        plan, side = {k: (x, y, w, h, w) for k, (x, y, w, h) in FIXTURES_PLAN_169.items()}, FIXTURES_SIDE_169
+    else:
+        plan, side = FIXTURES_PLAN, FIXTURES_SIDE
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
         c['m_minSize'] = {'x': w, 'y': h}; c['m_maxSize'] = {'x': mx, 'y': h}
     for k, desc in (('MatchReport', 'MatchReportTileDescription'), ('PreviousMeetings', 'PreviousMeetingsTileDescription')):
         _, d = _desc(ctx, desc)
-        big = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if (c['Size']['x'], c['Size']['y']) == (8, 4)]
-        if not big: print('SKIP: no 8x4 template for', desc); return None
+        big = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if (c['Size']['x'], c['Size']['y']) == side]
+        if not big: print(f'SKIP: no {side[0]}x{side[1]} template for', desc); return None
         g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
     o.save_typetree(tt)
+    if ctx.aspect == '16:9': return 'list 10, card 6, match report 4x5 + previous meetings 4x4 (20 columns)'
     return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
 
 
@@ -628,6 +642,8 @@ def competition_site_more(ctx):
     across the screen. Nathan 21:50: "show more information"; 23:13: improve the display and use of space. A fixed
     column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 22 columns
     and takes any spare. Fixed places (not optional slices, which FM adds after measuring and made the page jump)."""
+    if ctx.aspect == '16:9':      # the block's largest template is 20x8: at 20 columns FM's own layout fills the screen
+        print('16:9: Competition overview keeps FM\'s 20-column block'); return None
     o = ctx.objs.get('CompetitionSiteLeagueComposition - Large')
     if not o: print('SKIP: CompetitionSiteLeagueComposition - Large not found'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']
@@ -1276,6 +1292,10 @@ MEDICAL_TILES = {'RiskAssessment': ('SquadInjuryRiskAssessmentTileDescription', 
                  'RecentlyReturned': ('SquadRecentlyReturnedTileDescription', 18, 4, 8, 4),
                  'InjuryPlayerSummary': ('SquadInjuryPlayerSummaryTileDescription', 18, 8, 4, 2),
                  'SeasonSummary': ('SquadInjurySeasonSummaryTileDescription', 22, 8, 4, 2)}
+MEDICAL_BLOCK = (0, 0, 18, 10)
+# 16:9 (20 columns): the injuries block 12 wide (FM ships a 12x8 template for it) beside the same column of 8
+MEDICAL_BLOCK_169 = (0, 0, 12, 10)
+MEDICAL_TILES_169 = {k: (d, x - 6, y, w, h) for k, (d, x, y, w, h) in MEDICAL_TILES.items()}
 
 
 @patch(TILE_LAYOUTS, 'Medical Centre: injuries table beside a column of medical tiles')
@@ -1289,15 +1309,17 @@ def medical_centre_layout(ctx):
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'MedicalCentreCurrentInjuriesBlock'} | set(MEDICAL_TILES):
         print('SKIP: Medical Centre layout is not the one this was written for'); return None
+    wide = ctx.aspect != '16:9'
+    bx, by_, bw, bh = MEDICAL_BLOCK if wide else MEDICAL_BLOCK_169
     b = g['MedicalCentreCurrentInjuriesBlock']
-    b['m_location'] = {'x': 0, 'y': 0, 'width': 18, 'height': 10}
-    b['m_minSize'] = {'x': 18, 'y': 10}; b['m_maxSize'] = {'x': 18, 'y': 10}
-    for k, (desc, x, y, w, h) in MEDICAL_TILES.items():
+    b['m_location'] = {'x': bx, 'y': by_, 'width': bw, 'height': bh}
+    b['m_minSize'] = {'x': bw, 'y': bh}; b['m_maxSize'] = {'x': bw, 'y': bh}
+    for k, (desc, x, y, w, h) in (MEDICAL_TILES if wide else MEDICAL_TILES_169).items():
         c = _component(ctx, desc, x, y, w, h)
         if c is None: return None
         c['m_elementID'] = k; g[k].update(c)
     o.save_typetree(tt)
-    return 'injuries 18x10 + risk 8x4, returned 8x4, summaries 4x2'
+    return f'injuries {bw}x{bh} + risk 8x4, returned 8x4, summaries 4x2'
 
 
 # (A5 S31 Stages rows: FixedElementSize 24 -> 30 on StagesBlock_LeagueTableGenericTemplate built but did not change the
@@ -1387,6 +1409,10 @@ def club_history_layout(ctx):
 STAGES_PLAN = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (16, 0, 6, 6, (6, 6)),
                'PlayerStats': (22, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (22, 8, 4, 2, (4, 2)),
                'CompetitionSiteInsAndOuts': (10, 6, 8, 4, (8, 4)), 'News': (18, 6, 4, 4, (4, 4))}
+# 16:9 (20 columns): the table keeps its 10, fixtures 6x6 over results (6 wide, on the 4x4 template: FM ships no 6x4),
+# player stats 4x8 over the rules 4x2. Ins and outs and the news tile are left out.
+STAGES_PLAN_169 = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (10, 6, 6, 4, (4, 4)),
+                   'PlayerStats': (16, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (16, 8, 4, 2, (4, 2))}
 
 
 @patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 26 columns')
@@ -1405,9 +1431,10 @@ def stages_layout(ctx):
     for ptr in (es.read_typetree()['m_gridElementDescriptions'] if es else []):
         d = next(x for x in ctx.env.objects if x.path_id == ptr['m_PathID']).read_typetree()
         descs[d['<ID>k__BackingField']] = (ptr, d)
-    if set(STAGES_PLAN) - set(descs): print('SKIP: Stages tile set lacks', set(STAGES_PLAN) - set(descs)); return None
+    plan = STAGES_PLAN_169 if ctx.aspect == '16:9' else STAGES_PLAN
+    if set(plan) - set(descs): print('SKIP: Stages tile set lacks', set(plan) - set(descs)); return None
     by = {g['m_elementID']: g for g in gcs}; out = []
-    for eid, (x, y, w, h, cfg) in STAGES_PLAN.items():
+    for eid, (x, y, w, h, cfg) in plan.items():
         ptr, d = descs[eid]
         g = copy.deepcopy(by.get(eid) or by['Fixtures'])
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
@@ -1421,8 +1448,9 @@ def stages_layout(ctx):
     tt['m_gridComponents'] = out
     old = {p['m_elementID']: p for p in tt['m_placementBindings']}
     tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
-                                 for e in STAGES_PLAN] if tt['m_placementBindings'] else []
+                                 for e in plan] if tt['m_placementBindings'] else []
     o.save_typetree(tt)
+    if ctx.aspect == '16:9': return 'table 10, fixtures 6x6 over results 6x4, player stats 4x8 over rules 4x2 = 20 columns'
     return 'table 10, fixtures + results 6x6, ins and outs 8x4, news 4x4, player stats 4x8, rules 4x2 = 26 columns'
 
 

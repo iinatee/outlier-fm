@@ -57,6 +57,9 @@ PROCESSING_PLAN = (('Incoming Messages', 'PortalIncomingMessagesTileDescription'
                    ('OlrLeagueTable', 'CompetitionLeagueTableStagesTileDescription', 16, 0, 4, 8),
                    ('OlrOpposition', 'TeamOrOppositionReportTileDescription', 20, 0, 4, 4),
                    ('OlrInjuries', 'SquadCurrentInjuriesTileDescription', 20, 4, 4, 4))
+# 16:9 (1,680 UI units, docs/release-16x9.md): 24 columns would be 1,953 wide. The first 20 (1,625) keep the messages, news,
+# calendar, top and next fixtures and the league table; the opposition and injuries column is left out.
+PROCESSING_PLAN_169 = tuple(p for p in PROCESSING_PLAN if p[2] + p[4] <= 20)
 
 
 def _tile_cfg(ctx, desc_name, w, h):
@@ -75,8 +78,9 @@ def processing_card_layout(ctx):
     by = {g['m_elementID']: g for g in tt['m_gridComponents']}
     if any(g['m_elementID'].startswith('Olr') for g in tt['m_gridComponents']): print('SKIP: processing card already done'); return None
     if 'Calendar' not in by: print('SKIP: processing card is not the layout this was written for'); return None
+    plan = PROCESSING_PLAN_169 if ctx.aspect == '16:9' else PROCESSING_PLAN
     out, used = [], []
-    for eid, dname, x, y, w, h in PROCESSING_PLAN:
+    for eid, dname, x, y, w, h in plan:
         d, cfg = _tile_cfg(ctx, dname, w, h)
         if not d or not cfg: print('SKIP: processing card: no %s %dx%d' % (dname, w, h)); return None
         g = copy.deepcopy(by.get(eid) or by['Calendar'])
@@ -87,12 +91,13 @@ def processing_card_layout(ctx):
     tt['m_gridComponents'] = out
     old = {p['m_elementID']: p for p in tt['m_placementBindings']}
     tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
-                                 for e, *_ in PROCESSING_PLAN]
+                                 for e, *_ in plan]
     o.save_typetree(tt)
     ts = es.read_typetree(); have = {d['m_PathID'] for d in ts['m_gridElementDescriptions']}
     for d in used:
         if d.path_id not in have: ts['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': d.path_id}); have.add(d.path_id)
     es.save_typetree(ts)
+    if plan is PROCESSING_PLAN_169: return '20 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table'
     return '24 x 8: messages, news, calendar (two weeks), top fixtures, next fixtures, league table, opposition, injuries'
 
 

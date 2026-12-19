@@ -60,3 +60,52 @@ def test_finances_row_widths_at_16_9_and_3440():
         tiles = [t for t in _tiles() if t[2] <= row < t[2] + t[4]]
         assert _row_widths(tiles, LARGE_W)[1] == [14, 6], f'row {row} at 20 columns'
         assert _row_widths(tiles, GRID_3440)[1] == [21, 6], f'row {row} at 3440'
+
+
+# ---- 16:9 plans (docs/release-16x9.md): 20 columns, every tile pinned (min = max = slot), only templates the tiles ship
+# (sizes read from FM 27.2.1's tile layouts bundle, 19 Dec 2026)
+import menus as M
+
+T_SMALL = {(2, 1), (2, 2), (4, 2), (4, 4), (8, 4)}
+T_LIST = {(2, 1), (2, 2), (4, 2), (4, 4), (4, 6), (4, 8), (6, 6), (8, 4)}
+SHIPPED_169 = {'MatchReport': T_SMALL, 'PreviousMeetings': T_SMALL, 'CompetitionSiteAboutRules': T_SMALL,
+               'Fixtures': T_LIST, 'Results': T_LIST,
+               'PlayerStats': {(2, 1), (2, 2), (4, 2), (4, 4), (4, 6), (4, 8), (8, 4)},
+               'RiskAssessment': {(2, 2), (4, 2), (4, 4), (8, 4)}, 'RecentlyReturned': {(4, 2), (4, 4), (8, 4)},
+               'InjuryPlayerSummary': {(2, 2), (4, 2), (4, 4), (4, 6)}, 'SeasonSummary': {(2, 2), (4, 2), (4, 4), (8, 4)}}
+
+
+def _plans_169():
+    """{layout: (rows, [(tile, x, y, w, h, template or None)])}"""
+    fx = [(k, x, y, w, h, R.FIXTURES_SIDE_169 if k in ('MatchReport', 'PreviousMeetings') else None)
+          for k, (x, y, w, h) in R.FIXTURES_PLAN_169.items()]
+    st = [(k, x, y, w, h, cfg) for k, (x, y, w, h, cfg) in R.STAGES_PLAN_169.items()]
+    md = [('MedicalCentreCurrentInjuriesBlock',) + tuple(R.MEDICAL_BLOCK_169) + (None,)]
+    md += [(k, x, y, w, h, (w, h)) for k, (desc, x, y, w, h) in R.MEDICAL_TILES_169.items()]
+    pc = [(eid, x, y, w, h, (w, h)) for eid, desc, x, y, w, h in M.PROCESSING_PLAN_169]
+    return {'Fixture Schedule': (9, fx), 'Competition Stages': (10, st), 'Medical Centre': (10, md), 'Processing card': (8, pc)}
+
+
+def test_169_plans_fill_20_columns_without_overlap():
+    for name, (rows, tiles) in _plans_169().items():
+        cells = {}
+        for t, x, y, w, h, _ in tiles:
+            for i in range(x, x + w):
+                for j in range(y, y + h):
+                    assert 0 <= i < LARGE_W and 0 <= j < rows, f'{name}: {t} is outside 20 x {rows} at {i},{j}'
+                    assert (i, j) not in cells, f'{name}: {t} overlaps {cells[(i, j)]} at {i},{j}'
+                    cells[(i, j)] = t
+        assert len(cells) == LARGE_W * rows, f'{name}: {len(cells)} of {LARGE_W * rows} cells'
+
+
+def test_169_plans_use_templates_the_tiles_ship():
+    for name, (rows, tiles) in _plans_169().items():
+        for t, x, y, w, h, cfg in tiles:
+            if cfg is None: continue
+            assert cfg[0] <= w and cfg[1] <= h, f'{name}: {t} template {cfg} is bigger than its {w}x{h} slot'
+            if t in SHIPPED_169: assert cfg in SHIPPED_169[t], f'{name}: {t} has no {cfg} template'
+
+
+def test_169_processing_card_is_the_21x9_card_cut_to_20_columns():
+    assert M.PROCESSING_PLAN_169 == tuple(p for p in M.PROCESSING_PLAN if p[2] + p[4] <= LARGE_W)
+    assert {p[0] for p in M.PROCESSING_PLAN_169} >= {'Incoming Messages', 'News Item Main', 'Calendar', 'OlrLeagueTable'}
