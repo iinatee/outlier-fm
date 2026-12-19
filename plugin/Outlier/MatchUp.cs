@@ -85,9 +85,15 @@ internal static class MatchUp
     // the league read's player objects: a league re-read makes new ones). Read when the fixture or the league read
     // changes, then on each look for 1.5 s (FM binds the news a frame or more after the names) at most every 0.1 s, then
     // at most every 0.5 s while the screen changes.
+    // 0.7.84: a read that differs from what is shown is used only once the next read, 0.1 s or more later, finds the
+    // same (PendH/PendA): FM binds a fixture card it made again for another fixture over more than one frame, and a
+    // read between those frames mixed two fixtures' news (19 Dec: Bayern's out Pinaev with Groningen's out Ghorbani).
     private static VisualElement _news;
     private static readonly HashSet<string> OutH = new(StringComparer.OrdinalIgnoreCase), OutA = new(StringComparer.OrdinalIgnoreCase),
-        FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase);
+        FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase),
+        PendH = new(StringComparer.OrdinalIgnoreCase), PendA = new(StringComparer.OrdinalIgnoreCase);
+    private static bool _pend;
+    private static int _holdNotes;
     private static List<Pick> _showH, _showA;
     private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines, _scanFails;
     private static uint _newsVer;
@@ -97,6 +103,10 @@ internal static class MatchUp
     private static int _part, _rowsMade, _builtNotes;
     private static VisualElement _cols;
     private static readonly double[] PartMs = new double[3];
+    // 0.7.84 (F3: the first parts took 3.61 and 2.66 ms in the 19 Dec run, the same part for the other side 0.14): the
+    // game's and .NET's collections during each part, to tell a collection from a first-use cost in the next run's line
+    private static readonly int[] PartGc = new int[3], PartNetGc = new int[3];
+    private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
     private static double _rowMs, _rowMs1;
 
     private static readonly Regex Tag = new("<[^>]*>");
@@ -152,7 +162,7 @@ internal static class MatchUp
         _scope = null;
         Sides[0] = Sides[1] = null;
         _part = 0; _cols = null; _rowsMade = 0; _rowMs = _rowMs1 = 0;
-        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); _missed = null;
+        _news = null; OutH.Clear(); OutA.Clear(); FoundH.Clear(); FoundA.Clear(); PendH.Clear(); PendA.Clear(); _pend = false; _missed = null;
         _showH = _showA = null; _fillOut = _showOut = _showRanks = -1;
         _newsVer = 0; _newsUntil = _newsAt = 0f;
         _hn = _an = _rawH = _rawA = _nameH = _nameA = _fillH = _fillA = _whyH = _whyA = null;
@@ -213,6 +223,7 @@ internal static class MatchUp
         long t0 = Stopwatch.GetTimestamp();
         if (_part < 3)
         {
+            int g0 = GameGc(), n0 = GC.CollectionCount(0);
             if (_part == 0) Shell();
             else if (_part == 1) Sides[0] = MakeSide(_cols);
             else
@@ -222,6 +233,9 @@ internal static class MatchUp
                 _cols.Add(gap);
                 Sides[1] = MakeSide(_cols);
             }
+            int g1 = GameGc();
+            PartGc[_part] = g0 < 0 || g1 < 0 ? -1 : g1 - g0;
+            PartNetGc[_part] = GC.CollectionCount(0) - n0;
             PartMs[_part++] = Ms(t0);
             return;
         }
@@ -230,7 +244,7 @@ internal static class MatchUp
         double ms = Ms(t0);
         if (_rowsMade++ == 0) _rowMs1 = ms; else _rowMs += ms;
         if (Made() && _builtNotes++ < 1)
-            Note($"made in parts of {PartMs[0]:0.00} / {PartMs[1]:0.00} / {PartMs[2]:0.00} ms, then rows of {_rowMs1:0.00} ms (the first) and {_rowMs / Math.Max(1, _rowsMade - 1):0.00} ms (the rest, on average)");
+            Note($"made in parts of {PartMs[0]:0.00} / {PartMs[1]:0.00} / {PartMs[2]:0.00} ms (game GC +{PartGc[0]}/+{PartGc[1]}/+{PartGc[2]}, .NET GC +{PartNetGc[0]}/+{PartNetGc[1]}/+{PartNetGc[2]}), then rows of {_rowMs1:0.00} ms (the first) and {_rowMs / Math.Max(1, _rowsMade - 1):0.00} ms (the rest, on average)");
     }
 
     private static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
@@ -365,17 +379,22 @@ internal static class MatchUp
             _ranks++;
         }
         // who FM's team news has out of this match, read while it may change (see _news)
-        if (fixture) _newsUntil = now + 1.5f;
+        if (fixture)
+        {
+            _newsUntil = now + 1.5f;
+            // names read for another fixture are let go at once (0.7.84: before the read, which a new fixture's outs now
+            // pass only when a second read agrees)
+            _pend = false;
+            if (OutH.Count + OutA.Count > 0) { OutH.Clear(); OutA.Clear(); _outVer++; }
+        }
         if (_news != null && (fixture || reread || now < _newsUntil && now - _newsAt >= 0.1f || ver != _newsVer && now - _newsAt >= 0.5f))
         {
             _newsVer = ver; _newsAt = now;
-            // 0.7.83 (second review): an error here leaves the match-up on (it stopped it, three times for the session);
-            // names read for another fixture are let go
-            try { ScanNews(hn, an); }
+            // 0.7.83 (second review): an error here leaves the match-up on (it stopped it, three times for the session)
+            try { ScanNews(hn, an, now); }
             catch (Exception e)
             {
                 if (_scanFails++ < 3) NewsNote($"{hn} v {an}: FM's team news not read: {e.Message}");
-                if (fixture && OutH.Count + OutA.Count > 0) { OutH.Clear(); OutA.Clear(); _outVer++; }
             }
         }
         if (_showRanks != _ranks || _showOut != _outVer)
@@ -388,7 +407,12 @@ internal static class MatchUp
         float boxH = room - Top - Bottom;
         int fit = RowsFor(boxH);
         // a side with fewer rated players lists those; the box is as tall as the longer list
-        int listed = Math.Max(_showH?.Count ?? 0, _showA?.Count ?? 0);
+        // 0.7.84 (F9, 19 Dec run: Bayern München v Roda showed Bayern's half empty but for its message): with one side
+        // outside the league read, the known side's players fill both columns (the first column, then the second) and
+        // the line at the top names the side with no league data
+        bool solo = (_homeP == null) != (_awayP == null);
+        var soloShow = _homeP != null ? _showH : _showA;
+        int listed = solo ? ((soloShow?.Count ?? 0) + 1) / 2 : Math.Max(_showH?.Count ?? 0, _showA?.Count ?? 0);
         int rows = Math.Min(fit, listed);
         if (_homeP == null && _awayP == null || rows < MinRows)
         {
@@ -409,10 +433,23 @@ internal static class MatchUp
         {
             _filled = true;
             _fillH = hn; _fillA = an; _fillReads = League.Reads; _fillRows = rows; _fillRgbH = _rgbH; _fillRgbA = _rgbA; _fillOut = _outVer;
-            _scope.text = $"data score vs {League.Scope} peers";
-            FillSide(Sides[0], hn, hc, _homeP != null, _rankH, _showH, _xiH, rows);
-            FillSide(Sides[1], an, ac, _awayP != null, _rankA, _showA, _xiA, rows);
-            Note($"{hn} v {an}: {rows} rows a side ({Count(_rankH, _showH)} / {Count(_rankA, _showA)}), {room:0} units free");
+            if (solo)
+            {
+                bool homeKnown = _homeP != null;
+                string kn = homeKnown ? hn : an, un = homeKnown ? an : hn;
+                var rated = homeKnown ? _rankH : _rankA;
+                _scope.text = $"no league data for {un} · data score vs {League.Scope} peers";
+                FillSide(Sides[0], kn, homeKnown ? hc : ac, true, rated, soloShow, homeKnown ? _xiH : _xiA, rows);
+                FillSide(Sides[1], "", homeKnown ? hc : ac, true, rated, soloShow?.Skip(rows).ToList(), null, rows, more: true);
+                Note($"{hn} v {an}: {un} not in the league read: {kn}'s players in two columns of {rows} ({Count(rated, soloShow)}), {room:0} units free");
+            }
+            else
+            {
+                _scope.text = $"data score vs {League.Scope} peers";
+                FillSide(Sides[0], hn, hc, _homeP != null, _rankH, _showH, _xiH, rows);
+                FillSide(Sides[1], an, ac, _awayP != null, _rankA, _showA, _xiA, rows);
+                Note($"{hn} v {an}: {rows} rows a side ({Count(_rankH, _showH)} / {Count(_rankA, _showA)}), {room:0} units free");
+            }
         }
         // sizes only when they change (a refill keeps them; a new room or row count resizes in place)
         if (!_sized || rows != _sizeRows || Mathf.Abs(rowH - _sizeRowH) >= 0.05f)
@@ -468,7 +505,7 @@ internal static class MatchUp
     // its rows with an out icon names the player in its link ("<link>Mauricio Reyna</link> out (knee ligament sprain)").
     // A name counts only when exactly one of that team's players (the league read) has it. Read only while the news may
     // change (Look).
-    private static void ScanNews(string hn, string an)
+    private static void ScanNews(string hn, string an, float now)
     {
         FoundH.Clear(); FoundA.Clear();
         int teams = 0, icons = 0, named = 0, ties = 0;
@@ -523,14 +560,27 @@ internal static class MatchUp
                    + (ties > 0 ? $" ({ties} name(s) two players share)" : "")
                    + (unsure != null ? $"; {unsure.Count} row icon(s) with two kinds at once, not used" : "");
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);
-        if (same && why == (_missed ?? "")) return;
-        _missed = why;
         if (!same)
         {
+            // held until the next read agrees (see PendH); a read 0.1 s or more later is made sure of, still screen or not
+            if (!_pend || !FoundH.SetEquals(PendH) || !FoundA.SetEquals(PendA))
+            {
+                PendH.Clear(); PendH.UnionWith(FoundH);
+                PendA.Clear(); PendA.UnionWith(FoundA);
+                _pend = true;
+                _newsUntil = Math.Max(_newsUntil, now + 0.35f);
+                if (_holdNotes++ < 3)
+                    Out.Line($"matchup: {hn} v {an}: FM's team news read differently ({icons} out icon(s), {named} with a text), "
+                        + $"held until the next read agrees: {hn}: {Names(FoundH)}; {an}: {Names(FoundA)}");
+                return;
+            }
             OutH.Clear(); OutH.UnionWith(FoundH);
             OutA.Clear(); OutA.UnionWith(FoundA);
             _outVer++;
         }
+        _pend = false;
+        if (same && why == (_missed ?? "")) return;
+        _missed = why;
         NewsNote($"{hn} v {an}: FM's team news read ({teams} team(s), {icons} out icon(s), {named} with a text): left out "
             + (OutH.Count + OutA.Count == 0 ? "nobody" : $"{hn}: {Names(OutH)}; {an}: {Names(OutA)}") + why);
     }
@@ -613,7 +663,9 @@ internal static class MatchUp
         return hit;
     }
 
-    private static void FillSide(SideUi s, string name, Color col, bool known, List<Pick> rated, List<Pick> ranked, int? xi, int rows)
+    // more: the second column of a side whose opponent has no league data (see Look): its players continue the first
+    // column's, under no title, and it has no message of its own
+    private static void FillSide(SideUi s, string name, Color col, bool known, List<Pick> rated, List<Pick> ranked, int? xi, int rows, bool more = false)
     {
         s.Title.text = name.ToUpperInvariant();
         s.Title.style.color = col;
@@ -625,7 +677,8 @@ internal static class MatchUp
             s.XiNum.text = xi.Value.ToString(CultureInfo.InvariantCulture);
             s.XiBadge.style.backgroundColor = Band(xi.Value);
         }
-        string msg = !known ? $"Not in {(League.Competition.Length > 0 ? League.Competition : "the league")}: no league data for this side."
+        string msg = more ? null
+                   : !known ? $"Not in {(League.Competition.Length > 0 ? League.Competition : "the league")}: no league data for this side."
                    : rated == null || rated.Count == 0 ? $"No player has {League.MinMinutes}+ league minutes yet."
                    : ranked == null || ranked.Count == 0 ? "Every rated player is out of this match (FM's team news)." : null;
         s.Msg.style.display = msg != null ? DisplayStyle.Flex : DisplayStyle.None;
@@ -633,7 +686,7 @@ internal static class MatchUp
         for (int i = 0; i < s.Rows.Count; i++)
         {
             var r = s.Rows[i];
-            bool on = msg == null && i < rows && i < ranked.Count;
+            bool on = msg == null && ranked != null && i < rows && i < ranked.Count;
             r.Row.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
             if (!on) continue;
             var p = ranked[i];

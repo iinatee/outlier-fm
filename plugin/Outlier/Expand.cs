@@ -1595,7 +1595,11 @@ internal static class Expand
         {
             m.Stats = KeyFindings.Stats(spider);
             if (m.Stats == null || m.Stats.Count < 3) return null;
+            // 0.7.84: our team's pizza: the clubs' own figures where Team Analytics' scatters gave them (and the view is
+            // made again when more of them come)
+            int lf = TeamGrid ? KeyFindings.ApplyLeague(m.Stats, Captions.LineOf(spider), "tile '" + m.Caption + "'") : 0;
             foreach (var s in m.Stats) sig.Append('|').Append(s.Subj.ToString("R", CultureInfo.InvariantCulture));
+            sig.Append("|lf").Append(lf);
         }
         else return null;
         m.Sig = sig.ToString();
@@ -2253,6 +2257,9 @@ internal static class Expand
 
     // Player Analytics: each dot a player, several of them ours.
     private static bool PlayerGrid => _grid != null && _grid.name.EndsWith("PlayerAnalytics");
+    // 0.7.84: Team Analytics in the Data Hub (#ScalableBindableGridLayoutElement_TeamAnalysis): each dot a club, its
+    // pizzas our team's
+    private static bool TeamGrid => _grid != null && !_elsewhere && _grid.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);
 
     private static void BuildScatter(Model m)
     {
@@ -2798,7 +2805,7 @@ internal static class Expand
         if (mm == null) return;
         b.Read++;
         if (mm.Stats != null)
-            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st });
+            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.League ? st.Rank : -1, N = st.League ? st.N : 0 });
         else if (mm.Scatter != null)
         {
             var sc = mm.Scatter;
@@ -2807,12 +2814,28 @@ internal static class Expand
             b.Scat++;
             var o = own[0];
             int n = sc.Pts.Count;
-            foreach (var (label, v, mean, lo, hi, rank) in new[] { (sc.YLabel, o.V.y, sc.YM, sc.YLo, sc.YHi, o.RankY), (sc.XLabel, o.V.x, sc.XM, sc.XLo, sc.XHi, o.RankX) })
+            for (int axis = 0; axis < 2; axis++)
             {
+                string label = axis == 0 ? sc.YLabel : sc.XLabel;
                 if (string.IsNullOrWhiteSpace(label)) continue;
                 bool neg = LowerBetter.IsMatch(label);
-                var st = new Stat { Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = mean, Min = lo, Max = hi };
-                b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = neg ? n - rank + 1 : rank, N = n });
+                float v = axis == 0 ? o.V.y : o.V.x;
+                // 0.7.84: from the scatter's own dots, so the clubs' figures (Stat.League): their mean, worst and best, and
+                // our rank (clubs level with ours share it, as LeagueFigures ranks)
+                double sum = 0;
+                int better = 0;
+                foreach (var p in sc.Pts)
+                {
+                    float x = axis == 0 ? p.V.y : p.V.x;
+                    sum += x;
+                    if (neg ? x < v : x > v) better++;
+                }
+                var st = new Stat
+                {
+                    Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)(sum / n),
+                    Min = axis == 0 ? sc.YLo : sc.XLo, Max = axis == 0 ? sc.YHi : sc.XHi, League = true, Rank = 1 + better, N = n,
+                };
+                b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.Rank, N = n });
             }
         }
     }
@@ -2857,12 +2880,11 @@ internal static class Expand
         var pool = PlayerGrid ? new List<PoolItem>() : Pool();
         string cat = Sections.CategoryFor(_grid, m.Caption);
         var here = new List<PoolItem>();
+        // 0.7.84: a measure's rank is its own (Stat.League: the clubs' figures matched it, value and all); it is no longer
+        // borrowed from another tile's measure of the same name, whose figures may be another day's
         if (m.Stats != null)
             foreach (var s in m.Stats)
-            {
-                var hit = pool.FirstOrDefault(i => Key(i.S.Name) == Key(s.Name));
-                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = hit?.Rank ?? -1, N = hit?.N ?? 0, Here = true });
-            }
+                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = s.League ? s.Rank : -1, N = s.League ? s.N : 0, Here = true });
         var keys = new HashSet<string>(here.Select(i => Key(i.S.Name)));
         var others = pool.Where(i => !keys.Contains(Key(i.S.Name)) && i.Tile != m.Caption).ToList();
         var same = cat == null ? new List<PoolItem>() : others.Where(i => i.Cat == cat).ToList();
@@ -2919,7 +2941,10 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        Lbl(legend, "Score (0 = league's worst, 100 = best)", 12, Soft).style.marginRight = 4;
+        var key = Lbl(legend, ScoreKey, 12, Soft);
+        key.style.marginRight = 4;
+        key.style.flexShrink = 1;
+        key.style.whiteSpace = WhiteSpace.Normal;
         foreach (var (c, w) in ScoreBands) Swatch(legend, c, w, false);
         _canvas = new VisualElement { name = "olr-expand-pizza" };
         _canvas.style.flexGrow = 1;
@@ -2959,8 +2984,8 @@ internal static class Expand
                 var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
                 Fill(nl);
                 Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
-                Cell(r, Num(s.Comp), 56, true, Muted);
-                Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 104, true, Muted);
+                Cell(r, AvgText(s), 56, true, Muted);
+                Cell(r, RangeText(s), 104, true, Muted);
                 Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
                 var pc = CellBox(r, 58, true);
                 Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
@@ -2996,8 +3021,7 @@ internal static class Expand
 
     private static Tip.Info MeasureTip(PoolItem it)
     {
-        var i = StatTip(it.S);
-        if (it.Rank > 0) i.Row("League rank", $"{Tip.Ord(it.Rank)} of {it.N}", RankColour(it.Rank, it.N));
+        var i = StatTip(it.S);   // 0.7.84: with the league rank when the figures are the clubs' own
         if (!it.Here && it.Tile != "") i.Row("From the tile", it.Tile);
         return i;
     }

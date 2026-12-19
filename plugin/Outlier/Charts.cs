@@ -824,8 +824,9 @@ internal static class Charts
 
         double? subj = Field(a, b, "SubjectStatValue"), comp = Field(a, b, "ComparisonStatValue"), lo = Field(a, b, "MinStatValue"), hi = Field(a, b, "MaxStatValue");
         info.Row("Value", KeyFindings.Num(subj.HasValue ? (float)subj.Value : dp.StatValue));
-        if (comp.HasValue) info.Row("League average", KeyFindings.Num((float)comp.Value));
-        if (lo.HasValue && hi.HasValue) info.Row("League range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
+        // 0.7.84: FM's comparison figure and chart scale, named as FM's (not the league's: KeyFindings.FmScoreNote)
+        if (comp.HasValue) info.Row("FM's average", KeyFindings.Num((float)comp.Value));
+        if (lo.HasValue && hi.HasValue) info.Row("FM's chart range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
         info.Row("Score", $"{Mathf.RoundToInt(c.Len[best] * 100)} / 100");
         bool neg = dp.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
         if (neg) info.Note = "Lower is better: the slice is flipped.";

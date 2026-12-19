@@ -50,11 +50,15 @@ internal static class Projection
         public bool VisSaved; public StyleKeyword VisKw = StyleKeyword.Null; public Visibility VisVal;
         // 0.7.81: the panel's version when the last 1 s check found the plot in place with FM's drawing out of sight (0: none)
         public uint CheckVer;
+        // 0.7.84: on Team Analytics (one dot a club; its pizzas are our team's): scatters give LeagueFigures the clubs'
+        // figures, pizzas take them
+        public bool Team;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
     // separate log budgets: a repeating line must never spend another's (0.7.59's pizza lines never printed)
-    private static int _errNotes, _pizzaNotes, _smallNotes, _scatterNotes, _valueNotes, _built, _sumNotes, _holdNotes;
+    private static int _errNotes, _pizzaNotes, _smallNotes, _scatterNotes, _valueNotes, _built, _sumNotes, _holdNotes, _feedNotes;
+    private static int _lfVer;   // 0.7.84: LeagueFigures.Version the Team Analytics pizzas were last drawn against
 
     public static void Install(Harmony h)
     {
@@ -204,15 +208,20 @@ internal static class Projection
     public static bool Owns(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && ((p.Plot != null && p.Plot.panel != null) || p.Early);
 
     // Under the Data Hub's tab switch, and not in Key Findings, Outlier's own views, or one of FM's cards.
-    private static bool Eligible(VisualElement chart, out VisualElement tile)
+    private static bool Eligible(VisualElement chart, out VisualElement tile) => Eligible(chart, out tile, out _);
+
+    // team: inside Team Analytics' grid (#ScalableBindableGridLayoutElement_TeamAnalysis in FM 27.2.1)
+    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team)
     {
         tile = null;
+        team = false;
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
             string n = a.name ?? "";
             if (n == "olr-expand" || n == "olr-keyfindings" || n.EndsWith("_KeyFindings", StringComparison.Ordinal)) return false;
             if (a.TryCast<BaseCardTemplateImpl>() != null) return false;
             if (tile == null && n == "layout-tile-base-container") tile = a;
+            if (n.EndsWith("_TeamAnalysis", StringComparison.Ordinal)) team = true;
             if (n == SwitchName) return true;
         }
         return false;
@@ -269,6 +278,7 @@ internal static class Projection
     {
         Rejected.Sweep(now);   // 0.7.78: turned-down charts let go by time, whatever screen is up
         if (Charts.Count == 0) return;
+        if (_lfVer != LeagueFigures.Version) Refigure();
         int work = 0;
         bool pending = false;
         List<IntPtr> dead = null;
@@ -374,7 +384,7 @@ internal static class Projection
                 if (!p.Dirty || work >= 1) continue;   // 0.7.62: one chart a frame (was 2)
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
-                if (!Eligible(ch, out var tile) || (p.Spider != null && PerfTable.Is(p.Spider)))
+                if (!Eligible(ch, out var tile, out bool team) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
                     if (Touched(p)) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
                     Reject(kv.Key, p.Chart, ref dead);
@@ -386,6 +396,7 @@ internal static class Projection
                 // 0.7.68: the competition line above it was just hidden or shown (Captions): drawn once its new size is in
                 if (Captions.Settling(ch)) { pending = true; continue; }
                 work++;
+                p.Team = team;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
                 if (p.Plot != null && !p.Faded)
                 {
@@ -406,6 +417,25 @@ internal static class Projection
         Summary(now, pending);
     }
 
+    // 0.7.84: LeagueFigures changed (a Team Analytics scatter read, or everything dropped): the team pizzas drawn are drawn
+    // again with them, once no analytics scatter on screen is still to be drawn (its figures would change them again; a
+    // pizza drawn twice in the page's first half second would show its slices jump). A scatter that never gets data is
+    // given back to FM within HoldMax, so this waits at most that long.
+    private static void Refigure()
+    {
+        foreach (var kv in Charts)
+        {
+            var q = kv.Value;
+            if (q.Scatter != null && q.Elig == 1 && q.Off < 0f && !q.GivenBack && (q.Dirty || q.Plot == null)) return;
+        }
+        _lfVer = LeagueFigures.Version;
+        foreach (var kv in Charts)
+        {
+            var q = kv.Value;
+            if (q.Spider != null && q.Team && q.Plot != null) q.Dirty = true;
+        }
+    }
+
     private static void Reject(IntPtr key, VisualElement ch, ref List<IntPtr> dead)
     {
         (dead ??= new()).Add(key);
@@ -419,11 +449,13 @@ internal static class Projection
         p.CheckVer = 0;
         var ch = p.Spider;
         var stats = KeyFindings.Stats(ch);
+        // 0.7.84: our team's pizza: the clubs' own figures where Team Analytics' scatters gave them
+        if (p.Team && stats != null && stats.Count >= 3) KeyFindings.ApplyLeague(stats, Captions.LineOf(ch), "team analytics pizza");
         var lr = ch.layout;
         float w = lr.width, h = lr.height;
         // 0.7.62: unchanged data and size = nothing to redo (FM refills its labels often; each refill used to refit
-        // and redraw the pizza, B59 "projection" frames of 13-34 ms)
-        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Name}")) : null;
+        // and redraw the pizza, B59 "projection" frames of 13-34 ms). 0.7.84: the figures it is scored against count too.
+        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Min:0.###}/{s.Max:0.###}/{(s.League ? s.Rank : 0)}/{s.Name}")) : null;
         if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer) { HideFm(p); return; }
         var c = new Vector2(w / 2f, h / 2f);
         var inner = new Rect(EdgeGap, EdgeGapY, w - 2f * EdgeGap, h - 2f * EdgeGapY);
@@ -547,7 +579,8 @@ internal static class Projection
                 var s = stats[i];
                 float fm = dps != null && i < dps.Count ? dps[i].StatValue : float.NaN;
                 sb.Append($" {KeyFindings.ShortNice(s)} {KeyFindings.Num(s.Subj)}");
-                if (!float.IsNaN(fm) && Mathf.Abs(fm - s.Subj) > 0.005f) sb.Append($" [FM {KeyFindings.Num(fm)}; range {KeyFindings.Num(s.Min)}-{KeyFindings.Num(s.Max)}]");
+                if (!float.IsNaN(fm) && Mathf.Abs(fm - s.Subj) > 0.005f) sb.Append($" [FM {KeyFindings.Num(fm)}; {(s.League ? "clubs" : "FM's range")} {KeyFindings.Num(s.Min)}-{KeyFindings.Num(s.Max)}]");
+                if (s.League) sb.Append($" ({s.Rank} of {s.N})");
                 sb.Append(';');
             }
             Out.Line(sb.ToString());
@@ -557,10 +590,12 @@ internal static class Projection
 
     // The tile's axis titles name the tip's two rows: the skin's axis classes if present, else the nearest text
     // above the chart (y) and below it (x).
-    private static void AxisNames(VisualElement ch, VisualElement tile, KeyFindings.Scatter sc)
+    // 0.7.84: returns whether each name is the tile's own axis title (the skin's class), not the nearest text.
+    private static (bool X, bool Y) AxisNames(VisualElement ch, VisualElement tile, KeyFindings.Scatter sc)
     {
         var root = tile ?? ch.hierarchy.parent?.hierarchy.parent;
-        if (root == null) return;
+        if (root == null) return (false, false);
+        bool xc = false, yc = false;
         var cb = ch.worldBound;
         float bestAbove = float.MaxValue, bestBelow = float.MaxValue;
         string above = null, below = null;
@@ -575,8 +610,8 @@ internal static class Projection
             if (te != null && !string.IsNullOrWhiteSpace(te.text) && e.resolvedStyle.display != DisplayStyle.None)
             {
                 string t = Dump.Plain(te.text).Trim();
-                if (e.ClassListContains("olr-scatter-axis--x")) { sc.XLabel = t; }
-                else if (e.ClassListContains("olr-scatter-axis--y")) { sc.YLabel = t; }
+                if (e.ClassListContains("olr-scatter-axis--x")) { sc.XLabel = t; xc = true; }
+                else if (e.ClassListContains("olr-scatter-axis--y")) { sc.YLabel = t; yc = true; }
                 else
                 {
                     var wb = e.worldBound;
@@ -589,6 +624,24 @@ internal static class Projection
         }
         if (string.IsNullOrEmpty(sc.YLabel) && above != null && bestAbove < 40) sc.YLabel = above;
         if (string.IsNullOrEmpty(sc.XLabel) && below != null && bestBelow < 40) sc.XLabel = below;
+        return (xc, yc);
+    }
+
+    // 0.7.84: a Team Analytics scatter's two axes (one dot a club) into LeagueFigures, by its tile's line (competition and
+    // period) and each axis's own title; a name only guessed from nearby text is not used.
+    private static void Feed(VisualElement ch, KeyFindings.Scatter sc, bool xNamed, bool yNamed)
+    {
+        string scope = Captions.LineOf(ch);
+        if (string.IsNullOrEmpty(scope) || sc.Points.Count < 4) return;
+        int own = 0;
+        foreach (var pt in sc.Points) if (pt.Own) own++;
+        if (own != 1) return;   // ours not marked once: not our team's page
+        var xs = new float[sc.Points.Count];
+        var ys = new float[sc.Points.Count];
+        for (int i = 0; i < xs.Length; i++) { xs[i] = sc.Points[i].V.x; ys[i] = sc.Points[i].V.y; }
+        bool fx = xNamed && LeagueFigures.Feed(scope, sc.XLabel, xs);
+        bool fy = yNamed && LeagueFigures.Feed(scope, sc.YLabel, ys);
+        if ((fx || fy) && _feedNotes++ < 6) Out.Line($"leaguefigures: from the scatter '{sc.YLabel}' against '{sc.XLabel}' ('{scope}', {xs.Length} clubs): {(fy ? "y" : "")}{(fx ? (fy ? " and x" : "x") : "")} kept ({LeagueFigures.Count} measures kept)");
     }
 
     private static void Build(P p, VisualElement tile)
@@ -605,7 +658,8 @@ internal static class Projection
             Hold(p);
             return;
         }
-        AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name
+        var (xNamed, yNamed) = AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name
+        if (p.Team) Feed(ch, sc, xNamed, yNamed);
         // 0.7.62: FM sets the same data again on a relayout; unchanged data and size = nothing to redo
         var lr = ch.layout;
         double ph = 0;

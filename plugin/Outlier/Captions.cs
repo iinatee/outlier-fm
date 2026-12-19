@@ -101,6 +101,18 @@ internal static class Captions
         return false;
     }
 
+    // 0.7.84: the competition and period line of a graph's tile ("Eredivisie, This Season") as last read, null when none
+    // is known for it (yet). LeagueFigures keeps the clubs' figures by it.
+    public static string LineOf(VisualElement chart)
+    {
+        if (chart == null) return null;
+        var key = chart.Pointer;
+        foreach (var kv in Pages)
+            foreach (var c in kv.Value.Caps)
+                if (c.Chart != null && c.Chart.Pointer == key) return c.Last ?? TextOf(c.Text);
+        return null;
+    }
+
     public static void Tick(float now)
     {
         if (Pending.Count > 0) Resolve(now);

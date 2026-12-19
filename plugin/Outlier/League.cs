@@ -432,6 +432,7 @@ internal static class League
     private static float _beganAt = -1f, _dataBeganAt = -1f;   // when the read under way, and the read published, began
     public static void NewSave(float openedAt)
     {
+        KeyFindings.DropLeague("FM loaded a save");   // 0.7.84: the clubs' Team Analytics figures were the last save's
         bool dataOld = Dist.Count > 0 && _dataBeganAt < openedAt;
         bool readOld = _stage != Stage.WaitCareer && _beganAt < openedAt;
         if (dataOld)

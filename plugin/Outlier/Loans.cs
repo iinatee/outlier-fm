@@ -75,6 +75,7 @@ internal static class Loans
     // They were all asked inside FM's answer, up to 30 teams x 45 players x 6 asks: 8,100 asks in one frame.
     private static readonly Queue<(Div D, TypedValue X)> ToAsk = new();
     private const double AskMs = 1.5;
+    private const int MaxLoanees = 200;
     // 0.7.81 (0.7.80 run: opening Loans took a 20.7 ms frame, 40 loanees x 28 asks at once): the loanees' own asks go
     // out from Tick too, a row at a time within the same 1.5 ms a frame (at least one row a frame).
     private static readonly Queue<(TypedValue Row, P Player)> RowAsk = new();
@@ -236,7 +237,10 @@ internal static class Loans
             Fm.Release(Handles);
             Rows.Clear();
             RowAsk.Clear();
-            for (int i = 0; i < Math.Min(n, 40); i++)
+            // 0.7.84 (0.7.83 run: 55 loanees, the first 40 read; the summary said "40 PLAYERS" and the 15 others could not
+            // be checked): every loanee, their asks a row at a time within 1.5 ms a frame (AskRows); a list longer than
+            // MaxLoanees (no club has one) is read to that many and the caption says so
+            for (int i = 0; i < Math.Min(n, MaxLoanees); i++)
             {
                 var row = Fm.AsTyped(src[i]);
                 if (row == null) continue;
@@ -352,7 +356,7 @@ internal static class Loans
 
         var statuses = new[] { "On track", "Behind", "At risk", "Not playing", "Unknown" };
         var colA = Col(1.25f);
-        Caption(colA, $"LOANS AT A GLANCE · {ps.Count} PLAYERS");
+        Caption(colA, _count > ps.Count ? $"LOANS AT A GLANCE · {ps.Count} OF {_count} PLAYERS" : $"LOANS AT A GLANCE · {ps.Count} PLAYERS");
         var counts = Row(colA);
         counts.style.alignItems = Align.Center; counts.style.flexWrap = Wrap.Wrap;
         foreach (var st in statuses)

@@ -127,6 +127,17 @@ internal static class CompColour
     private static void Line(ref int n, int cap, string s) { if (n++ < cap) Out.Line("compcolour: " + s); }
     private static void Keep((Bindings.Key, Bindings.ValueChangedCallback) h) { Handles.Add(h); _asks++; }
 
+    // 0.7.84 (F2): a request to FM, timed; the slowest of a frame is named in the slow frame line (19 Dec: "rows asked
+    // 24.2" in one frame though the rows are asked within 0.3 ms a frame, so one ask, or what FM does when asked, took it)
+    private static void Ask(SI.Core.TypedValue row, string path, Action<SI.Core.TypedValue> sink)
+    {
+        long a = Stopwatch.GetTimestamp();
+        Keep(Fm.Request(row, path, sink));
+        long d = Stopwatch.GetTimestamp() - a;
+        _frameAsks++;
+        if (d > _askMax) { _askMax = d; _askMaxPath = path; }
+    }
+
     public static void Install(Harmony h)
     {
         try
@@ -304,20 +315,26 @@ internal static class CompColour
 
     // 0.7.73: one frame of compcolour took 28.4 ms in Nathan's 0.7.72 run (20.6 ms in 0.7.71) and its log can't say
     // where: a frame over 4 ms now logs its parts (cap 3).
-    private static long _tCache, _tCheck, _tRead, _tRelist, _tLook, _tPaint, _tRecheck;
+    private static long _tCache, _tCheck, _tRead, _tRelist, _tLook, _tPaint, _tRecheck, _tSrc, _askMax;
+    private static int _frameAsks, _gc0;
+    private static string _askMaxPath;
+    private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
+    private static string GcDelta() { int g = GameGc(); return g >= 0 && _gc0 >= 0 ? (g - _gc0).ToString() : "?"; }
     private static int _slowNotes;
     private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
 
     public static void Tick(float now)
     {
         long start = Stopwatch.GetTimestamp();
-        _tCache = _tCheck = _tRead = _tRelist = _tLook = _tPaint = _tRecheck = 0;
+        _tCache = _tCheck = _tRead = _tRelist = _tLook = _tPaint = _tRecheck = _tSrc = _askMax = 0;
+        _frameAsks = 0; _askMaxPath = null; _gc0 = GameGc();
         try { Tick2(now); }
         finally
         {
             long all = Stopwatch.GetTimestamp() - start;
             if (Ms(all) > 4.0 && _slowNotes < 3)
-                Line(ref _slowNotes, 3, $"slow frame {Ms(all):0.0} ms: cache {Ms(_tCache):0.0}, new tables {Ms(_tCheck):0.0}, rows asked {Ms(_tRead):0.0}, relist {Ms(_tRelist):0.0}, look {Ms(_tLook):0.0}, paint {Ms(_tPaint):0.0}, recheck {Ms(_tRecheck):0.0} ({Tables.Count} tables)");
+                Line(ref _slowNotes, 3, $"slow frame {Ms(all):0.0} ms: cache {Ms(_tCache):0.0}, new tables {Ms(_tCheck):0.0}, rows asked {Ms(_tRead):0.0}, relist {Ms(_tRelist):0.0}, look {Ms(_tLook):0.0}, paint {Ms(_tPaint):0.0}, recheck {Ms(_tRecheck):0.0} ({Tables.Count} tables)"
+                    + $"; in the rows asked: FM's row list {Ms(_tSrc):0.0}, {_frameAsks} asks{(_askMaxPath != null ? $", the slowest '{_askMaxPath}' {Ms(_askMax):0.0}" : "")}; game GC +{GcDelta()}");
         }
     }
 
@@ -436,11 +453,13 @@ internal static class CompColour
     private static void Read(T t, long until)
     {
         Il2CppSystem.Collections.IList src = null;
+        long s0 = Stopwatch.GetTimestamp();
         try { src = t.List?.SourceData; } catch { }
-        if (src == null) return;
+        if (src == null) { _tSrc += Stopwatch.GetTimestamp() - s0; return; }
         // 0.7.80: the count through the kept collection wrapper (Fm.N casts, a new wrapper every frame)
         if (t.SrcCol == null || src.Pointer != t.SrcObj?.Pointer) { t.SrcObj = src; t.SrcCol = src.Cast<Il2CppSystem.Collections.ICollection>(); }
         int n = t.SrcCol.Count;
+        _tSrc += Stopwatch.GetTimestamp() - s0;
         if (n == 0) return;
         if (src.Pointer != t.Src || n != t.Count)
         {
@@ -494,8 +513,8 @@ internal static class CompColour
             if (!t.First.ContainsKey(name)) t.First[name] = i;
             if (stage != null && stage != name && t.StageSeen.Add((name, stage))) t.StageVer = -1;
         }
-        Keep(Fm.Request(row, "Competition.Name", v => { var x = Str(v); if (x.Length > 0) { name = x; Got(); } }));
-        Keep(Fm.Request(row, "StageName", v => { var x = Str(v); if (x.Length > 0 && !Junk(x)) { stage = x; Got(); } }));
+        Ask(row, "Competition.Name", v => { var x = Str(v); if (x.Length > 0) { name = x; Got(); } });
+        Ask(row, "StageName", v => { var x = Str(v); if (x.Length > 0 && !Junk(x)) { stage = x; Got(); } });
     }
 
     // A competition's colour (the first of Primary, Secondary, Tertiary that shows on Outlier's rows) and short name.
@@ -515,12 +534,12 @@ internal static class CompColour
             Promote(name, col.Value); Promote(shortS, col.Value); Promote(longS, col.Value);
             if (Asked.Add(name)) Line(ref _colourNotes, 5, $"{name} -> #{ColorUtility.ToHtmlStringRGB(col.Value)}{(shortS != null ? $" ({shortS})" : "")}");
         }
-        Keep(Fm.Request(row, "Competition.ShortName", v => { var x = Str(v); if (x.Length > 0) shortS = x; Finish(); }));
-        Keep(Fm.Request(row, "Competition.LongName", v => { var x = Str(v); if (x.Length > 0 && !Junk(x)) longS = x; Finish(); }));
+        Ask(row, "Competition.ShortName", v => { var x = Str(v); if (x.Length > 0) shortS = x; Finish(); });
+        Ask(row, "Competition.LongName", v => { var x = Str(v); if (x.Length > 0 && !Junk(x)) longS = x; Finish(); });
         for (int k = 0; k < Slots.Length; k++)
         {
             int kk = k;
-            Keep(Fm.Request(row, "Competition." + Slots[k], v => { var c = Kits.Parse(v, out _); if (c != null) { got[kk] = c; var ch = Choose(got); if (ch != null) col = ch; } Finish(); }));
+            Ask(row, "Competition." + Slots[k], v => { var c = Kits.Parse(v, out _); if (c != null) { got[kk] = c; var ch = Choose(got); if (ch != null) col = ch; } Finish(); });
         }
     }
 
@@ -919,13 +938,13 @@ internal static class CompColour
                 Line(ref _missNotes, 3, $"cell '{txt}': the '{n}'{(pre.Length > 0 ? "." + pre.TrimEnd('.') : "")} binding at {where} is '{otherName}', not this cell's competition; its colour not used");
             }
         }
-        Keep(Fm.Request(v, pre + "ShortName", x => Named(x, 1)));
-        Keep(Fm.Request(v, pre + "Name", x => Named(x, 2)));
-        Keep(Fm.Request(v, pre + "LongName", x => Named(x, 4)));
+        Ask(v, pre + "ShortName", x => Named(x, 1));
+        Ask(v, pre + "Name", x => Named(x, 2));
+        Ask(v, pre + "LongName", x => Named(x, 4));
         for (int k = 0; k < Slots.Length; k++)
         {
             int kk = k;
-            Keep(Fm.Request(v, pre + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(); }));
+            Ask(v, pre + Slots[k], cv => { var c = Kits.Parse(cv, out _); if (c == null) return; got[kk] = c; Took(); });
         }
     }
 

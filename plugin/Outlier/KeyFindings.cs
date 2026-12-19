@@ -49,6 +49,12 @@ internal static class KeyFindings
         public string Name, Short;
         public bool Neg;
         public float Subj, Comp, Min, Max;
+        // 0.7.84: League = Comp, Min and Max are the clubs' own (their average, worst and best, from FM's Team Analytics
+        // scatters: LeagueFigures) and Rank of N is ours among them. Otherwise they are FM's chart figures: its comparison
+        // figure and its chart scale, which is not the league's best and worst (0.7.83 run: shots "League best 15.9" with
+        // ours at 25.5).
+        public bool League;
+        public int Rank, N;
         public float T => Scale(Subj);
         public float TC => Scale(Comp);
         private float Scale(float v)
@@ -392,6 +398,8 @@ internal static class KeyFindings
             if (scatter != null && !ReadScatter(scatter, f)) continue;
 
             string key = f.Title.Trim().ToLowerInvariant();
+            // 0.7.84: the three team tiles (not the findings: those are groups of our players)
+            if (key == "general performance" || key == "team attacking" || key == "team defending") ApplyLeague(f.Stats, f.Competition, "key findings '" + f.Title + "'");
             if (key == "general performance") m.General = f;
             else if (key == "team attacking") m.Attacking = f;
             else if (key == "team defending")
@@ -439,6 +447,49 @@ internal static class KeyFindings
     {
         var f = new Finding();
         return ReadSpider(ch, f) ? f.Stats : null;
+    }
+
+    private static int _lfNotes, _lfDrops;
+    private static readonly HashSet<string> LfLogged = new();
+
+    // 0.7.84: the clubs' figures dropped when they may no longer be the game's: another save loaded, a match starting or
+    // ended, the game moving on (Continue). Team Analytics reads them again.
+    internal static void DropLeague(string why)
+    {
+        int n = LeagueFigures.Count;
+        if (n == 0) return;
+        LeagueFigures.Clear();
+        if (_lfDrops++ < 8) Out.Line($"leaguefigures: {n} measures dropped ({why})");
+    }
+
+    // 0.7.84: a TEAM pizza's measures take the clubs' own figures where FM's Team Analytics scatters gave them
+    // (LeagueFigures), for the competition and period its tile shows (scope: the tile's line, "Eredivisie, This Season").
+    // Never a player's or a group's pizza (a midfielders' figure is not a club's). Returns how many did; where: the log's.
+    internal static int ApplyLeague(List<Stat> stats, string scope, string where)
+    {
+        if (stats == null || stats.Count == 0) return 0;
+        int n = 0;
+        List<string> fm = null, stale = null;
+        foreach (var s in stats)
+        {
+            if (s.League) { n++; continue; }
+            if (LeagueFigures.TryGet(scope, s.Name, s.Subj, s.Neg, out var f))
+            {
+                s.League = true; s.Comp = f.Mean; s.Min = f.Lo; s.Max = f.Hi; s.Rank = f.Rank; s.N = f.N;
+                n++;
+            }
+            else if (LeagueFigures.Knows(scope, s.Name)) (stale ??= new()).Add(s.Name + " " + s.Subj.ToString("R", CultureInfo.InvariantCulture));
+            else (fm ??= new()).Add(s.Name);
+        }
+        if (_lfNotes < 16)
+        {
+            string line = LeagueFigures.Count == 0
+                ? $"leaguefigures: {where} ('{scope}'): no clubs' figures yet (Team Analytics not read since the last Continue, match or save): FM's own figures for all {stats.Count}"
+                : $"leaguefigures: {where} ('{scope}'): {n} of {stats.Count} measures with the clubs' own figures; FM's own for {(fm == null ? "none" : string.Join(", ", fm))}" +
+                  (stale == null ? "" : "; kept but no club on our value (older than the pizza?): " + string.Join(", ", stale));
+            if (LfLogged.Add(line)) { _lfNotes++; Out.Line(line); }
+        }
+        return n;
     }
 
     private static bool ReadSpider(FMSpiderChart ch, Finding f)
@@ -608,9 +659,9 @@ internal static class KeyFindings
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
-        Lbl(legend, "Score (0 = league's worst, 100 = best)", 12, Soft).style.marginRight = 4;
+        Lbl(legend, ScoreKey, 12, Soft).style.marginRight = 4;
         foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
-        LegendLine(legend, "League average");
+        LegendLine(legend, "Average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
     }
 
@@ -677,7 +728,7 @@ internal static class KeyFindings
         // team's three strongest and three weakest measures by score (0 = league worst, 100 = best).
         if (teamStats.Count >= 6) Extremes(right, teamStats);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
-        var how = Lbl(right, "Slices run from the league's worst team at the centre to its best at the edge, flipped where lower is better. The white arc is the league average.", 12, Muted);
+        var how = Lbl(right, "Slices run from the league's worst club at the centre to its best at the edge, flipped where lower is better; where FM gives no club-by-club figures, along FM's own chart range. The white arc is the average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
         yield return true;
@@ -699,7 +750,7 @@ internal static class KeyFindings
             capRow.Add(acc);
             var fc = Lbl(capRow, "FINDINGS", 12, Muted);
             fc.style.letterSpacing = 1.2f;
-            Lbl(capRow, "Hover a slice for its value, league average and range", 12, Muted).style.marginLeft = 14;
+            Lbl(capRow, "Hover a slice for its value, average and range", 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
             sw.style.alignItems = Align.Center;
             var sl = Lbl(sw, "SHOW AS", 10.5f, Muted);
@@ -1019,7 +1070,10 @@ internal static class KeyFindings
 
     private static void Extremes(VisualElement p, List<Stat> stats)
     {
-        var scored = stats.Select(x => (x.Short != null && x.Short.Length > 0 ? x.Short : x.Name, Score: Mathf.RoundToInt(x.T * 100))).OrderByDescending(x => x.Score).ToList();
+        // 0.7.84: with six or more measures scored against the clubs' own figures, only those (an FM chart-range score
+        // is not on the same scale)
+        var from = stats.Count(x => x.League) >= 6 ? stats.Where(x => x.League) : stats;
+        var scored = from.Select(x => (x.Short != null && x.Short.Length > 0 ? x.Short : x.Name, Score: Mathf.RoundToInt(x.T * 100))).OrderByDescending(x => x.Score).ToList();
         void Line(string label, IEnumerable<(string, int Score)> items)
         {
             var row = Row(p);
@@ -1101,7 +1155,7 @@ internal static class KeyFindings
             var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
             // Nathan 21:19: values in their band colour.
             var v = Lbl(r, Num(s.Subj), 13.5f, Charts.Band(s.T), true); v.style.width = 60; v.style.unityTextAlign = TextAnchor.MiddleRight;
-            var a = Lbl(r, Num(s.Comp), 13, Muted); a.style.width = 60; a.style.unityTextAlign = TextAnchor.MiddleRight;
+            var a = Lbl(r, AvgText(s), 13, Muted); a.style.width = 60; a.style.unityTextAlign = TextAnchor.MiddleRight;
             var dc = new VisualElement(); dc.style.width = 24; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
             float d = s.T - s.TC;
@@ -1113,7 +1167,7 @@ internal static class KeyFindings
 
     internal static bool FindingsAsPizza = true;
 
-    // One finding as a pizza: slice = place in the league's range (band colour), white arc = league average,
+    // One finding as a pizza: slice = place in its range (band colour), white arc = the average (Stat.League says whose),
     // value and short name at each slice; the hover tip has the rest.
     private static void FindingPizza(VisualElement body, List<Stat> stats)
     {
@@ -1513,23 +1567,44 @@ internal static class KeyFindings
     internal static readonly (Color C, string W)[] ScoreBands =
         { (Hex(0xFFD60A), "90+"), (Hex(0x4ED67E), "65\u201389"), (Hex(0x3CC4F5), "35\u201364"), (Hex(0x8478E0), "Under 35") };
     internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
-    internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100).";
+    internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100) club.";
+    // 0.7.84: FM's pizza gives no clubs' figures, only its own comparison figure and chart scale (not the league's range)
+    internal const string FmScoreNote = "FM gives no club-by-club figures for this measure: the score places the value on FM's own chart range, which is not the league's worst and best.";
+    // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is AvgText's and RangeText's
+    internal const string ScoreKey = "Score (0 = league's worst, 100 = best; FM = FM's own figures)";
 
-    // What the hover tip shows for one measure: the value, the league's average and range, and where it sits.
+    // The average a measure is scored against, marked FM's when it is (tables).
+    internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : "FM " + Num(s.Comp);
+    internal static string RangeText(Stat s)
+    {
+        float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
+        return (s.League ? "" : "FM ") + $"{Num(lo)} \u2013 {Num(hi)}";
+    }
+
+    // What the hover tip shows for one measure: the value, the average and range it is scored against, and the score.
     internal static Tip.Info StatTip(Stat s)
     {
         // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the average, the league's
-        // best and worst, then the score that places ours between them.
+        // best and worst, then the score that places ours between them. 0.7.84: the league's only when they are the
+        // clubs' own (Stat.League, with our rank); otherwise named as FM's.
         string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
         var info = new Tip.Info { Title = full, Accent = Charts.Band(s.T) };
-        info.Row(TipWho ?? (string.IsNullOrEmpty(_team) ? "Ours" : _team), Num(s.Subj), Charts.Band(s.T)).Row("League average", Num(s.Comp));
-        if (!float.IsNaN(s.Min) && !float.IsNaN(s.Max))
+        info.Row(TipWho ?? (string.IsNullOrEmpty(_team) ? "Ours" : _team), Num(s.Subj), Charts.Band(s.T));
+        bool range = !float.IsNaN(s.Min) && !float.IsNaN(s.Max);
+        float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
+        if (s.League)
         {
-            float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
-            info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
+            info.Row("League average", Num(s.Comp));
+            if (range) info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
+            if (s.Rank > 0 && s.N > 0) info.Row("League rank", $"{Tip.Ord(s.Rank)} of {s.N}");
+        }
+        else
+        {
+            info.Row("FM's average", Num(s.Comp));
+            if (range) info.Row("FM's chart range", $"{Num(lo)} \u2013 {Num(hi)}");
         }
         info.Row("Score", $"{Mathf.RoundToInt(s.T * 100)} / 100", Charts.Band(s.T));
-        info.Note = ScoreNote + (s.Neg ? " Lower is better here." : "");
+        info.Note = (s.League ? ScoreNote : FmScoreNote) + (s.Neg ? " Lower is better here." : "");
         return info;
     }
 

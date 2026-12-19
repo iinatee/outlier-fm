@@ -56,6 +56,7 @@ internal static class Finance
         _hookVer = _alignVer = 0;   // 0.7.78: the new block is walked and lined up at once
         _alignAt = 0;
         _step = 0;   // 0.7.83: then set up a step a frame (OpenStep)
+        _gridContent = _wageChart = null; _wageFactor = double.NaN; _wageFactorAt = _wageTryAt = 0; _wageTries = 0; _wageNotes = 0;
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
@@ -244,6 +245,7 @@ internal static class Finance
             // 0.7.78 (code sweep 18 Dec): the block is walked only when FM has changed the screen (each walk looked at
             // every element of the finance overview, three times a second while it was open)
             if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts();
+            HookWageChart(now);
             if (now >= _alignAt && Ui.Changed(Ui.Ver(_block), ref _alignVer, now, ref _alignVerAt, 3f)) AlignCharts(now);
             // Nathan 22:13: "the space should at least be there" while it loads. The donut boxes (same size
             // as the finished ones) go in as soon as the screen is seen, before FM's club binding answers.
@@ -308,6 +310,85 @@ internal static class Finance
         }
     }
 
+    // 0.7.84 (F6, 19 Dec run): the wage budget tile (6x4 since B79) holds FM's wage spending chart, which showed FM's dot
+    // on hover but no value. It sits in its own tile of the same grid, outside the graphs block: found from the grid's
+    // content (a chart whose parent is FM's wage budget tile, #tile-states-wage-budget-...), given the same hover values
+    // with its own money factor (WageFactor), and not lined up with the block's charts. Looked for every 0.5 s while
+    // missing (20 tries; again after FM makes the tile anew).
+    private static VisualElement _gridContent, _wageChart;
+    private static double _wageFactor = double.NaN;
+    private static float _wageFactorAt, _wageTryAt;
+    private static int _wageTries, _wageNotes;
+
+    private static void HookWageChart(float now)
+    {
+        if (_wageChart != null && _wageChart.panel != null) return;
+        if (_wageTries >= 20 || now < _wageTryAt) return;
+        _wageTries++;
+        _wageTryAt = now + 0.5f;
+        if (_gridContent == null || _gridContent.panel == null)
+        {
+            _gridContent = null;
+            for (var a = _block.hierarchy.parent; a != null; a = a.hierarchy.parent)
+                if (a.name == "GridLayoutElementContent") { _gridContent = a; break; }
+            if (_gridContent == null) { if (_wageTries == 20 && _wageNotes++ < 3) Out.Line("finance: no tile grid above the graphs block: the wage chart has no hover values"); return; }
+        }
+        var q = UQueryExtensions.Query(_gridContent).Class("fm-budget-chart").ToList();
+        int n = q?.Count ?? 0;
+        for (int i = 0; i < n; i++)
+        {
+            var e = q[i];
+            string pn = e?.hierarchy.parent?.name;
+            if (e == null || pn == null || !pn.StartsWith("tile-states-wage-budget", StringComparison.Ordinal)) continue;
+            SILineChart lc = null;
+            try { lc = e.TryCast<SILineChart>(); } catch { }
+            if (lc == null) continue;
+            _wageChart = e;
+            _wageTries = 0;   // FM making the tile anew is looked for again
+            if (!Tipped.Add(e.Pointer)) return;
+            var el = e;
+            Tip.Add(el, (lp, r) =>
+            {
+                double f = WageFactor(el, lc);
+                return double.IsNaN(f) ? null : LineTip(el, lc, "Wage spending", lp, r, f);
+            });
+            if (_wageNotes++ < 3) Out.Line($"finance: hover values on the wage budget tile's chart (#{pn})");
+            return;
+        }
+        if (_wageTries == 20 && _wageNotes++ < 3) Out.Line($"finance: no wage budget chart in the tile grid ({n} budget charts there)");
+    }
+
+    // The wage chart's money factor: FM's printed spending in the same tile ("£33.2K p/w", #SpendingValueText) over the
+    // chart's last point, taken only as 1 or 1000 and only when the two agree within 6 times (a monthly figure is about
+    // 4.3 weekly ones). Otherwise no hover value is given (NaN), never a guessed one.
+    private static double WageFactor(VisualElement chart, SILineChart lc)
+    {
+        if (!double.IsNaN(_wageFactor)) return _wageFactor;
+        if (Time.realtimeSinceStartup < _wageFactorAt) return double.NaN;
+        _wageFactorAt = Time.realtimeSinceStartup + 2f;
+        try
+        {
+            string txt = TextOf(chart.hierarchy.parent?.Q("SpendingValueText", (string)null));
+            var (sym, money) = ParseCash(txt);
+            double last = double.NaN;
+            var pts = lc.m_series != null && lc.m_series.Count > 0 ? lc.m_series[0].DataPoints : null;
+            if (pts != null) for (int i = pts.Count - 1; i >= 0; i--) if (pts[i].HasValue) { last = pts[i].Value; break; }
+            double f = double.NaN;
+            if (!double.IsNaN(money) && !double.IsNaN(last) && Math.Abs(money) > 1e-9 && Math.Abs(last) > 1e-9)
+            {
+                double ratio = Math.Abs(money / last);
+                double c = Math.Abs(Math.Log(ratio)) <= Math.Abs(Math.Log(ratio / 1000.0)) ? 1.0 : 1000.0;
+                if (Math.Abs(Math.Log(ratio / c)) <= Math.Log(6.0)) f = c;
+            }
+            if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last} -> "
+                + (double.IsNaN(f) ? "no factor (no hover values)" : $"factor {f}"));
+            if (sym != null) _sym = sym;
+            _wageFactor = f;
+        }
+        catch (Exception e) { if (_wageNotes++ < 6) Out.Line("finance: wage factor: " + e.Message); }
+        return _wageFactor;
+    }
+
     private static string ChartTitle(VisualElement el)
     {
         bool Has(string c) => el.ClassListContains(c);
@@ -322,7 +403,7 @@ internal static class Finance
     private static int _markerFrame = -10;
     private static IntPtr _markerFor;   // 0.7.81: the chart the marker was last drawn for
 
-    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r)
+    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r, double factor = double.NaN)
     {
         var series = lc.m_series;
         if (series == null || series.Count == 0) return null;
@@ -360,7 +441,7 @@ internal static class Finance
         float step = n > 1 ? Mathf.Abs(X(n - 1) - X(0)) / (n - 1) : 40f;
         if (bd > Mathf.Max(step * 0.75f, 14f)) return null;
 
-        double f = LineFactor();
+        double f = double.IsNaN(factor) ? LineFactor() : factor;
         var p = pts[best];
         var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Hex(0xE07B39) : title == "Income" ? Charts.BandGreen : Hex(0x9DB9DA) };
         string lab = WithYear(pts, best);
