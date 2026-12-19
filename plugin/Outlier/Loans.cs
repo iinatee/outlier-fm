@@ -31,8 +31,11 @@ internal static class Loans
         public TypedValue Src;
         public string Name = "", Raw = "", Agreed = "", Actual = "", Happy = "", Club = "", Div = "";
         public float Apps = float.NaN, Goals = float.NaN, Assists = float.NaN, Rating = float.NaN, Last5 = float.NaN, Age = float.NaN;
-        public int AgreedLv => Level(Agreed);
-        public int ActualLv => Level(Actual);
+        // 0.7.81: each rung read once per text (Status is asked for every row on every look)
+        private string _agreedFor, _actualFor;
+        private int _agreedLv, _actualLv;
+        public int AgreedLv { get { if (!ReferenceEquals(_agreedFor, Agreed)) { _agreedFor = Agreed; _agreedLv = Level(Agreed); } return _agreedLv; } }
+        public int ActualLv { get { if (!ReferenceEquals(_actualFor, Actual)) { _actualFor = Actual; _actualLv = Level(Actual); } return _actualLv; } }
         public string Status
         {
             get
@@ -83,7 +86,7 @@ internal static class Loans
         {
             first = false;
             var (row, p) = RowAsk.Dequeue();
-            Ask(row, p);
+            try { Ask(row, p); } catch (Exception e) { Note("a loanee's asks failed: " + e.Message); }   // 0.7.81 (code review)
         }
         if (RowAsk.Count == 0) { _askedAt = Time.realtimeSinceStartup; _next = 0; }   // the 3 s wait counts from the last row's asks
     }
@@ -146,28 +149,46 @@ internal static class Loans
 
     private static void Note(string s) { if (_notes++ < 16) Out.Line("loans: " + s); }
 
-    // FM's playing-time ladder, highest first.
-    // 0.7.81: "Regular Starter" contains "star" and was read as Star Player (9, not 7): a regular starter playing as an
-    // important player showed Behind, and a star playing as a regular starter On track. FM 27 writes the goalkeepers'
-    // rungs with a hyphen ("First-Choice Goalkeeper": four loans showed Unknown in the 0.7.80 run), so hyphens count as
-    // spaces, and every goalkeeper rung has its place: first choice = regular starter, cup = squad player, a domestic or
-    // continental cup keeper = impact sub, back-up = fringe, emergency back-up = 2. Rungs that share a word with a higher
-    // one are checked first (B Team Regular, Emergency Back-Up, Breakthrough Prospect).
-    private static int Level(string s)
+    // FM's playing-time ladder, highest first (TopRung = Star Player).
+    // 0.7.81: "Regular Starter" contains "star" and was read as Star Player: a regular starter playing as an important
+    // player showed Behind, and a star playing as a regular starter On track. FM 27 writes the goalkeepers' rungs with a
+    // hyphen ("First-Choice Goalkeeper": four loans showed Unknown in the 0.7.80 run). Now the status is read as whole
+    // words (tags dropped; hyphens, dashes and anything else not a letter are spaces), and every rung has its place, in
+    // the order FM lists them: Star, Important, Regular Starter, Squad Player, Impact Sub, Fringe Player, Breakthrough
+    // Prospect, Future Prospect / Youngster, Not Needed. The goalkeepers' rungs sit beside them: first choice = regular
+    // starter, cup = squad player, a domestic or continental cup keeper = impact sub, back-up = fringe, emergency back-up
+    // one below it. Rungs that share a word with a higher one are checked first (B Team Regular, Emergency Back-Up,
+    // Domestic Cup Goalkeeper, Breakthrough Prospect).
+    internal const int TopRung = 10;
+
+    internal static int Level(string s)
     {
         if (string.IsNullOrEmpty(s)) return 0;
-        s = s.ToLowerInvariant().Replace('-', ' ');
-        if (s.StartsWith("star", StringComparison.Ordinal) || s.Contains("key player")) return 9;
-        if (s.Contains("important")) return 8;
-        if (s.StartsWith("b team", StringComparison.Ordinal) || s.Contains(" b team")) return 3;
-        if (s.Contains("first choice") || s.Contains("regular") || s.Contains("first team")) return 7;
-        if (s.Contains("domestic cup") || s.Contains("continental cup")) return 5;
-        if (s.Contains("cup") || s.Contains("squad") || s.Contains("rotation")) return 6;
-        if (s.Contains("impact") || s.Contains("breakthrough")) return 5;
-        if (s.Contains("emergency")) return 2;
-        if (s.Contains("fringe") || s.Contains("backup") || s.Contains("back up")) return 4;
-        if (s.Contains("future") || s.Contains("youngster") || s.Contains("prospect") || s.Contains("young player")) return 3;
-        if (s.Contains("not needed") || s.Contains("surplus")) return 1;
+        var sb = new System.Text.StringBuilder(s.Length + 2);
+        sb.Append(' ');
+        bool tag = false, space = true;
+        foreach (char ch0 in s)
+        {
+            if (ch0 == '<') { tag = true; continue; }
+            if (tag) { if (ch0 == '>') tag = false; continue; }
+            if (char.IsLetter(ch0)) { sb.Append(char.ToLowerInvariant(ch0)); space = false; }
+            else if (!space) { sb.Append(' '); space = true; }
+        }
+        if (!space) sb.Append(' ');
+        string w = sb.ToString();
+        bool Has(string x) => w.Contains(x, StringComparison.Ordinal);
+        if (Has(" star ") || Has(" key player ")) return 10;
+        if (Has(" important ")) return 9;
+        if (Has(" team regular ") && !Has(" first team ")) return 3;   // B Team / Reserve / U21 Team Regular
+        if (Has(" first choice ") || Has(" regular ") || Has(" first team ")) return 8;
+        if (Has(" domestic cup ") || Has(" continental cup ")) return 6;
+        if (Has(" cup ") || Has(" squad ") || Has(" rotation ")) return 7;
+        if (Has(" impact ")) return 6;
+        if (Has(" emergency ")) return 4;
+        if (Has(" fringe ") || Has(" backup ") || Has(" back up ")) return 5;
+        if (Has(" breakthrough ")) return 4;
+        if (Has(" future ") || Has(" youngster ") || Has(" prospect ") || Has(" young ")) return 3;
+        if (Has(" not needed ") || Has(" surplus ")) return 1;
         return 0;
     }
 
@@ -603,7 +624,7 @@ internal static class Loans
         r.style.height = 22;
         var a = Lbl(r, label, 12, Soft);
         a.style.width = 56;
-        var b = Slots.Bar(r, lv / 9f, c, 8, Track);
+        var b = Slots.Bar(r, lv / (float)TopRung, c, 8, Track);
         b.style.flexGrow = 1; b.style.marginRight = 10;
         var t = Lbl(r, Short(text), 12, lv > 0 ? Text : Muted, true);
         t.style.width = 120; t.style.unityTextAlign = TextAnchor.MiddleRight;

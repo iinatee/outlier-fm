@@ -276,6 +276,7 @@ internal static class Finance
 
     private static VisualElement _marker, _markerDot;
     private static int _markerFrame = -10;
+    private static IntPtr _markerFor;   // 0.7.81: the chart the marker was last drawn for
 
     private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r)
     {
@@ -402,14 +403,23 @@ internal static class Finance
             _markerDot.style.display = DisplayStyle.Flex;
         }
         else _markerDot.style.display = DisplayStyle.None;
-        _marker.BringToFront();
-        _markerDot.BringToFront();
+        // 0.7.81 (code review): moved to the front only when something else has come after them (each move counts as a
+        // hierarchy change, and the two moved past each other on every hovered frame)
+        var rh = root.hierarchy;
+        int rn = rh.childCount;
+        if (rn < 2 || rh[rn - 2]?.Pointer != _marker.Pointer || rh[rn - 1]?.Pointer != _markerDot.Pointer)
+        {
+            _marker.BringToFront();
+            _markerDot.BringToFront();
+        }
         _markerFrame = Time.frameCount;
+        _markerFor = el.Pointer;
     }
 
     private static void TickMarker()
     {
         if (_marker == null || Time.frameCount - _markerFrame <= 1) return;
+        if (Tip.Showing(_markerFor)) return;   // 0.7.81: the mouse is still on the chart (Tip skips still frames)
         if (_marker.style.display.value != DisplayStyle.None) _marker.style.display = DisplayStyle.None;
         if (_markerDot != null && _markerDot.style.display.value != DisplayStyle.None) _markerDot.style.display = DisplayStyle.None;
     }
@@ -514,7 +524,8 @@ internal static class Finance
 
         public void TickHot()
         {
-            if (Hot >= 0 && Time.frameCount - HotFrame > 1 && Canvas != null)
+            // 0.7.81: kept while the tip still shows for the donut (Tip skips still frames)
+            if (Hot >= 0 && Time.frameCount - HotFrame > 1 && Canvas != null && !Tip.Showing(Canvas))
             {
                 Hot = -1;
                 try { Canvas.MarkDirtyRepaint(); } catch { }
@@ -815,6 +826,8 @@ internal static class Finance
     // skin's own rules for these charts rely on) instead of a walk of every element of the block with a cast each: the
     // 0.7.80 run's Finances screen opened in a 13.8 ms frame (four walks), and the charts were lined up by a walk every
     // 0.5 s while anything on screen moved. A block whose query finds no chart is walked as before.
+    private static int _chartNotes;
+
     private static List<(VisualElement El, SILineChart Lc)> LineCharts()
     {
         var list = new List<(VisualElement El, SILineChart Lc)>();
@@ -832,7 +845,12 @@ internal static class Finance
             }
         }
         catch { list.Clear(); }
-        if (list.Count > 0) return list;
+        if (list.Count > 0)
+        {
+            if (_chartNotes++ < 2) Out.Line($"finance: {list.Count} line charts found by FM's class");
+            return list;
+        }
+        if (_chartNotes++ < 2) Out.Line("finance: no line chart by FM's class; the block is walked");
         foreach (var e in Walk(_block))
         {
             SILineChart lc = null;

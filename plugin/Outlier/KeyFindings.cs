@@ -1327,7 +1327,7 @@ internal static class KeyFindings
         {
             var (plot, frame, clear) = ScatterHot[i];
             if (plot.panel == null) { ScatterHot.RemoveAt(i); continue; }
-            if (Time.frameCount - frame() > 1) clear();
+            if (Time.frameCount - frame() > 1 && !Tip.Showing(plot)) clear();   // 0.7.81: Tip skips still frames
         }
         bool look = Time.frameCount % 6 == 0;
         for (int i = ScatterLabels.Count - 1; i >= 0; i--)

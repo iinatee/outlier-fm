@@ -160,6 +160,8 @@ internal static class Tip
         // every style, layout, text, picking and hierarchy change, the tip's own included) and no target or button added
         // or let go: this look would find what that one did (the tip it showed, or none), so it is skipped. Twice a second
         // it looks anyway, so a tip whose numbers came in meanwhile (a league read finishing) shows them.
+        // the panel under the mouse is held (as the census holds the ones it walks) so its version reads make no wrapper
+        if (ptrPanel != IntPtr.Zero && ptrPanel != _lastPanel) Ui.Hold(pp);
         uint ver = ptrPanel == IntPtr.Zero ? 0u : Ui.Ver(pp);
         if (ver != 0 && ver == _lastVer && ptrPanel == _lastPanel && _gen == _lastGen && pos.x == _lastPos.x && pos.y == _lastPos.y && now - _lookAt < 0.5f) return;
         Look(pos, ptrPanel);
@@ -272,6 +274,17 @@ internal static class Tip
         _box.style.left = lp.x;
         _box.style.top = lp.y;
     }
+
+    // 0.7.81 (code review): the tip is showing for this element now. A highlight its hit function keeps on by being
+    // asked every frame (Finance's chart marker and donut slice, Key Findings' scatter dot) is kept while this is true:
+    // Tick skips the hit test while nothing moves, so a frame stamp alone would blink it off every few frames.
+    internal static bool Showing(VisualElement el)
+    {
+        if (el == null || !_boxShown) return false;
+        try { return _shownFor == el.Pointer; } catch { return false; }
+    }
+
+    internal static bool Showing(IntPtr el) => el != IntPtr.Zero && _boxShown && _shownFor == el;
 
     private static void Hide()
     {

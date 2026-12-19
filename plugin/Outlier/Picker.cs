@@ -120,6 +120,7 @@ internal static class Picker
         public Chip Hot;
         public List<VisualElement> Tabs;
         public float Rest = float.NaN, RowEnd = float.NegativeInfinity;
+        public uint RowEndVer;   // 0.7.81 (code review): the panel's version when RowEnd was read
         public readonly Dictionary<string, float> Widths = new();
         // narrow screens: the 0.7.30 strip
         public VisualElement Strip, Chips, Panel, List;
@@ -909,10 +910,12 @@ internal static class Picker
         // laid out from where FM's elements are: only while the page is shown (a hidden page has no layout)
         if (p.BandReady ? !p.BandShown : !PageOn(p)) return;
         uint ver = Ui.Ver(p.BandHost);   // 0.7.81: read before measuring (Area changes nothing)
-        var area = Area(p, tab, now);
+        var area = Area(p, tab, now, ver);
         if (float.IsNaN(area.x) || float.IsNaN(area.y) || float.IsNaN(area.width) || float.IsNaN(area.height) || area.width < 100f || area.height < 30f) return;
         string sig = $"{p.NamesSig}|{area.x:0},{area.y:0},{area.width:0},{area.height:0}";
-        if (sig == p.LayoutSig) { if (p.BandReady) p.PlaceVer = ver; return; }
+        // 0.7.81 (code review): on Player Analytics the filter row's edge is read at most every 3 s, so the place counts as
+        // final only once that edge was read at this version (else a move within those 3 s would be kept)
+        if (sig == p.LayoutSig) { if (p.BandReady && (tab != "player" || p.RowEndVer == ver)) p.PlaceVer = ver; return; }
         // 0.7.68: before it first shows, the band waits until its place measures the same twice in a row (FM still
         // laying out its tabs and tiles moved it right after it appeared)
         if (!p.BandReady && sig != p.PendingSig) { p.PendingSig = sig; return; }
@@ -1045,7 +1048,7 @@ internal static class Picker
     // buttons (their bottom border is the selected tab's underline) to 6 units above the first row of tiles as it
     // sits scrolled to the top; across the block (Player Analytics: from 16 units after FM's position filter).
     // Worked out in screen space, then brought into the host's space as Expand pins its view.
-    private static Rect Area(P p, string tab, float now)
+    private static Rect Area(P p, string tab, float now, uint ver = 0)
     {
         var host = p.BandHost;
         var cb = host.worldBound;
@@ -1065,7 +1068,7 @@ internal static class Picker
         float left = hb.xMin, right = hb.xMax;
         if (tab == "player")
         {
-            if (now >= p.RowEndAt || p.LayoutSig == null) { p.RowEndAt = now + 3f; p.RowEnd = RowEnd(p); }
+            if (now >= p.RowEndAt || p.LayoutSig == null) { p.RowEndAt = now + 3f; p.RowEnd = RowEnd(p); p.RowEndVer = ver; }
             if (p.RowEnd > left && p.RowEnd < right - 200f * k) left = p.RowEnd + 16f * k;
         }
         var a = host.WorldToLocal(new Vector2(left, top));
