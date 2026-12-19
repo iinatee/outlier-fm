@@ -65,6 +65,7 @@ internal static class LeagueFigures
         if (v.Count < 4) return false;
         v.Sort();
         var arr = v.ToArray();
+        if (Array.IndexOf(arr, own) < 0) return false;   // second review: ours must be one of the clubs given
         if (ByKey.TryGetValue(k, out var old) && old.Own == own && Equal(old.Values, arr)) return false;
         double sum = 0;
         foreach (var x in arr) sum += x;

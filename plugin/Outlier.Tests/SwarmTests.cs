@@ -64,5 +64,14 @@ public class SwarmTests
     }
 
     [Fact]
+    public void CrowdedShortStripSpreadsUpAndDown()
+    {
+        // second review: on a 28-unit row (reach 9) the clubs on our figure all went to the same spot above the line;
+        // by least overlap in all they take turns above and below, and one goes under ours once both sides are full
+        var offs = Swarm.Offsets(Enumerable.Repeat(100f, 6).ToArray(), 9f, 100f);
+        Assert.Equal(new[] { -9f, 9f, -9f, 9f, 0f, -9f }, offs);
+    }
+
+    [Fact]
     public void EmptyIsEmpty() => Assert.Empty(Swarm.Offsets(new float[0], 18f, null));
 }

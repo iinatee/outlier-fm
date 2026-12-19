@@ -135,6 +135,7 @@ internal static class CompColour
         Keep(Fm.Request(row, path, sink));
         long d = Stopwatch.GetTimestamp() - a;
         _frameAsks++;
+        _askSum += d;
         if (d > _askMax) { _askMax = d; _askMaxPath = path; }
     }
 
@@ -315,7 +316,7 @@ internal static class CompColour
 
     // 0.7.73: one frame of compcolour took 28.4 ms in Nathan's 0.7.72 run (20.6 ms in 0.7.71) and its log can't say
     // where: a frame over 4 ms now logs its parts (cap 3).
-    private static long _tCache, _tCheck, _tRead, _tRelist, _tLook, _tPaint, _tRecheck, _tSrc, _askMax;
+    private static long _tCache, _tCheck, _tRead, _tRelist, _tLook, _tPaint, _tRecheck, _tSrc, _askMax, _askSum;
     private static int _frameAsks, _gc0;
     private static string _askMaxPath;
     private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
@@ -326,7 +327,7 @@ internal static class CompColour
     public static void Tick(float now)
     {
         long start = Stopwatch.GetTimestamp();
-        _tCache = _tCheck = _tRead = _tRelist = _tLook = _tPaint = _tRecheck = _tSrc = _askMax = 0;
+        _tCache = _tCheck = _tRead = _tRelist = _tLook = _tPaint = _tRecheck = _tSrc = _askMax = _askSum = 0;
         _frameAsks = 0; _askMaxPath = null; _gc0 = GameGc();
         try { Tick2(now); }
         finally
@@ -334,7 +335,7 @@ internal static class CompColour
             long all = Stopwatch.GetTimestamp() - start;
             if (Ms(all) > 4.0 && _slowNotes < 3)
                 Line(ref _slowNotes, 3, $"slow frame {Ms(all):0.0} ms: cache {Ms(_tCache):0.0}, new tables {Ms(_tCheck):0.0}, rows asked {Ms(_tRead):0.0}, relist {Ms(_tRelist):0.0}, look {Ms(_tLook):0.0}, paint {Ms(_tPaint):0.0}, recheck {Ms(_tRecheck):0.0} ({Tables.Count} tables)"
-                    + $"; in the rows asked: FM's row list {Ms(_tSrc):0.0}, {_frameAsks} asks{(_askMaxPath != null ? $", the slowest '{_askMaxPath}' {Ms(_askMax):0.0}" : "")}; game GC +{GcDelta()}");
+                    + $"; in the rows asked: FM's row list {Ms(_tSrc):0.0}, {_frameAsks} asks taking {Ms(_askSum):0.0} in all (the rows' and the cells'){(_askMaxPath != null ? $", the slowest '{_askMaxPath}' {Ms(_askMax):0.0}" : "")}; game GC +{GcDelta()}");
         }
     }
 

@@ -51,8 +51,12 @@ internal static class Projection
         // 0.7.81: the panel's version when the last 1 s check found the plot in place with FM's drawing out of sight (0: none)
         public uint CheckVer;
         // 0.7.84: on Team Analytics (one dot a club; its pizzas are our team's): scatters give LeagueFigures the clubs'
-        // figures, pizzas take them
+        // figures, pizzas take them. Set wherever Elig is (Classify; second review: two of the three places left it
+        // false, so scatters not yet drawn were never waited for)
         public bool Team;
+        // 0.7.84 (second review): when this pizza was first ready to draw (laid out, on its page) since it was last
+        // drawn: the wait for the page's scatters counts from here, not from when the chart was first heard of
+        public float ReadyAt = -1f;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
@@ -125,7 +129,7 @@ internal static class Projection
         if (Charts.TryGetValue(key, out var p))
         {
             // hidden before it was on screen, now drawn: elsewhere than the analytics = FM's (given back next frame)
-            if (p.Early && p.Plot == null && p.Elig < 0 && ch.panel != null) p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;
+            if (p.Early && p.Plot == null && p.Elig < 0 && ch.panel != null) Classify(p);
             // a known chart: FM keeps drawing underneath, out of sight (the chart hidden, its own children out of the
             // layout), so FM's data and label updates keep coming as in 0.7.62
             return true;
@@ -176,7 +180,7 @@ internal static class Projection
         if (p.Spider != null && PerfTable.Is(p.Spider)) { p.Elig = 0; return; }   // the profile's Performance Data pizza: PerfTable's
         if (ch.panel != null)
         {
-            p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;
+            Classify(p);
             if (p.Elig == 0) return;   // on screen somewhere else: FM's own chart
         }
         HideChart(p);
@@ -209,6 +213,13 @@ internal static class Projection
 
     // Under the Data Hub's tab switch, and not in Key Findings, Outlier's own views, or one of FM's cards.
     private static bool Eligible(VisualElement chart, out VisualElement tile) => Eligible(chart, out tile, out _);
+
+    // Where a chart is: Outlier's to draw (Elig) and on Team Analytics (Team), both from the one walk up.
+    private static void Classify(P p)
+    {
+        p.Elig = Eligible(p.Chart, out _, out bool team) ? (sbyte)1 : (sbyte)0;
+        p.Team = team;
+    }
 
     // team: inside Team Analytics' grid (#ScalableBindableGridLayoutElement_TeamAnalysis in FM 27.2.1)
     private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team)
@@ -299,6 +310,7 @@ internal static class Projection
                     // one Outlier hides or draws too, 30 s after it left the screen (FM's drawing given back first);
                     // they were kept up to the 200 cap, each looked at every frame and holding its whole old page.
                     if (p.Off < 0f) p.Off = now;
+                    p.ReadyAt = -1f;   // its wait for the page's scatters starts again when it is back
                     if (p.Early) p.EarlyAt = now;   // the 3 s hold counts only on screen
                     if (now - p.Since > 30f && now - p.Off > 30f)
                     {
@@ -308,11 +320,7 @@ internal static class Projection
                     continue;
                 }
                 p.Off = -1f;
-                if (p.Elig < 0)   // first frame on screen: where is it? (0.7.84: and is it on Team Analytics?)
-                {
-                    p.Elig = Eligible(ch, out _, out bool tm) ? (sbyte)1 : (sbyte)0;
-                    p.Team = tm;
-                }
+                if (p.Elig < 0) Classify(p);   // first frame on screen: where is it? (0.7.84: and is it on Team Analytics?)
                 // hidden before it was on screen: once it is, only the analytics stay hidden (any frame, no budget)
                 if (p.Early && p.Plot == null)
                 {
@@ -387,7 +395,7 @@ internal static class Projection
                 }
                 if (!p.Dirty || work >= 1) continue;   // 0.7.62: one chart a frame (was 2)
                 var lr = ch.layout;
-                if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
+                if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) { p.ReadyAt = -1f; continue; }   // not laid out yet
                 if (!Eligible(ch, out var tile, out bool team) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
                     if (Touched(p)) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
@@ -401,9 +409,14 @@ internal static class Projection
                 if (Captions.Settling(ch)) { pending = true; continue; }
                 // 0.7.84 (review): a Team Analytics pizza waits (up to 1 s from first sight) for the page's scatters on
                 // screen, whose clubs' figures it takes: drawn once with them, not on FM's figures and then again
-                if (p.Spider != null && team && now - p.FirstSeen < 1f && TeamScatterPending()) { pending = true; continue; }
+                if (p.Spider != null && team)
+                {
+                    if (p.ReadyAt < 0f) p.ReadyAt = now;
+                    if (now - p.ReadyAt < 1f && TeamScatterPending()) { pending = true; continue; }
+                }
                 work++;
                 p.Team = team;
+                p.ReadyAt = -1f;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
                 if (p.Plot != null && !p.Faded)
                 {
@@ -434,13 +447,30 @@ internal static class Projection
     {
         if (_lfSeenAt < 0f) _lfSeenAt = now;
         if (now - _lfSeenAt < 1f && TeamScatterPending()) return;
+        float waited = now - _lfSeenAt;
         _lfSeenAt = -1f;
         _lfVer = LeagueFigures.Version;
+        int again = 0;
         foreach (var kv in Charts)
         {
             var q = kv.Value;
-            if (q.Spider != null && q.Team && q.Plot != null) q.Dirty = true;
+            if (q.Spider != null && q.Team && q.Plot != null) { q.Dirty = true; again++; }
         }
+        // second review: how many team pizzas the clubs' figures drew again (0 once the first draws waited for them)
+        if (_refigureNotes < 12 && (again > 0 || _refigureNotes < 4))
+        {
+            _refigureNotes++;
+            Out.Line($"projection: the clubs' figures changed ({LeagueFigures.Count} measures kept): {again} team pizza(s) already drawn are drawn again (after {waited * 1000f:0} ms for the page's scatters)");
+        }
+    }
+
+    private static int _refigureNotes;
+
+    private static float Mean(float[] v)
+    {
+        double sum = 0; int k = 0;
+        foreach (var x in v) if (!float.IsNaN(x) && !float.IsInfinity(x)) { sum += x; k++; }
+        return k == 0 ? float.NaN : (float)(sum / k);
     }
 
     // A Team Analytics scatter on screen (displayed and laid out), not drawn yet or to be drawn again, and not given back.
@@ -667,7 +697,9 @@ internal static class Projection
         for (int i = 0; i < xs.Length; i++) { xs[i] = sc.Points[i].V.x; ys[i] = sc.Points[i].V.y; }
         bool fx = xNamed && LeagueFigures.Feed(scope, sc.XLabel, xs, ours.x);
         bool fy = yNamed && LeagueFigures.Feed(scope, sc.YLabel, ys, ours.y);
-        if ((fx || fy) && _feedNotes++ < 6) Out.Line($"leaguefigures: from the scatter '{sc.YLabel}' against '{sc.XLabel}' ('{scope}', {xs.Length} clubs): {(fy ? "y" : "")}{(fx ? (fy ? " and x" : "x") : "")} kept ({LeagueFigures.Count} measures kept)");
+        // second review: FM's own axis means (the dashed lines, the scatter view's AVG) beside the clubs' mean, to see they agree
+        if ((fx || fy) && _feedNotes++ < 6) Out.Line($"leaguefigures: from the scatter '{sc.YLabel}' against '{sc.XLabel}' ('{scope}', {xs.Length} clubs): {(fy ? "y" : "")}{(fx ? (fy ? " and x" : "x") : "")} kept ({LeagueFigures.Count} measures kept); "
+            + $"FM's means x {sc.XM:0.###} y {sc.YM:0.###}, the clubs' x {Mean(xs):0.###} y {Mean(ys):0.###}");
     }
 
     private static void Build(P p, VisualElement tile)

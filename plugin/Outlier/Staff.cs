@@ -78,21 +78,30 @@ internal static class Staff
     private static readonly List<object> Keep = new();
     // 0.7.84 (F11, 19 Dec run): the box grows to the panel's foot but its rows were 28 units each, so about a third of
     // it sat empty under the coaching chart (more under recruitment's 4 measures and medical's 2). The strip rows now
-    // grow (28 to 64 units) and stack clubs on the same figure up and down from the line, so each dot shows; where the
-    // room left still holds it, a club-by-club table ranks the league on the department's average (FitTable, again
-    // whenever the box changes size).
+    // grow (28 to 64 units) and stack clubs on the same figure up and down from the line, so each dot shows; where it
+    // leaves less of the box empty, a club-by-club table ranks the league on the department's average (StaffFit
+    // chooses; FitTable, again whenever the box changes size). The box shows once it is fitted (at most half a second
+    // after it is made), so the rows are never seen filling it and then shrinking for the table.
     private static VisualElement _table, _headRow, _subLbl, _scaleRow;
+    private static readonly List<VisualElement> _rows = new();   // the strip rows
     private static List<(Club Club, float Avg)> _rankList;
-    private static int _stripRows, _tableCols = -1, _flips, _fitNotes;
-    private static Vector2 _fitSize;
-    private const float RowMin = 28f, RowMax = 64f, RowWithTable = 32f, EntryH = 19f, EntryMin = 240f, ColGap = 24f;
+    private static StaffFit.Fit _fit;
+    private static bool _fitDone, _shown;
+    private static int _flips, _seenFrames;
+    private static float _builtAt;
+    private static Vector2 _fitSize, _seenSize;
+    private static string _deptTitle = "";
+    private static readonly HashSet<string> FitLogged = new();
+    private const float ShowWait = 0.5f;
 
     // Everything Build made, let go (the panel left the screen, or a build starts again).
     private static void Forget()
     {
         _table = _headRow = _subLbl = _scaleRow = null;
+        _rows.Clear();
         _rankList = null;
-        _stripRows = 0; _tableCols = -1; _flips = 0; _fitSize = Vector2.zero;
+        _fit = default; _fitDone = false; _flips = 0; _seenFrames = 0;
+        _fitSize = _seenSize = Vector2.zero;
         Ticks.Clear();
     }
 
@@ -129,7 +138,7 @@ internal static class Staff
     public static void Tick(float now)
     {
         TickAxis();
-        FitTable();
+        FitTable(now);
         if (_cont == null || now < _next) return;
         _next = now + 0.1f;
         try
@@ -284,7 +293,11 @@ internal static class Staff
         }
         _root.Clear();
         Forget();
+        _shown = false;
+        _builtAt = Time.realtimeSinceStartup;
+        _root.style.visibility = Visibility.Hidden;   // shown once fitted (FitTable)
         var d = rd.D;
+        _deptTitle = d.Title;
         var head = Row(_root);
         _headRow = head;
         head.style.alignItems = Align.Center;
@@ -320,9 +333,10 @@ internal static class Staff
 
             var r = Row(_root);
             r.style.alignItems = Align.Center;
-            r.style.minHeight = RowMin; r.style.maxHeight = RowMax;
+            r.style.minHeight = StaffFit.RowMin; r.style.maxHeight = StaffFit.RowMax;
             r.style.flexGrow = 1; r.style.flexShrink = 0;
-            bool first = _stripRows++ == 0;   // (a measure with no figures has no row)
+            bool first = _rows.Count == 0;   // (a measure with no figures has no row)
+            _rows.Add(r);
             r.style.marginTop = first ? 10 : 0;
             r.style.borderTopWidth = first ? 0 : 1; r.style.borderTopColor = Hex(0x222C38);
             var nm = Lbl(r, d.Measures[m].Name, 12.5f, Soft);
@@ -369,12 +383,12 @@ internal static class Staff
             for (int m = 0; m < d.Measures.Length; m++) { float v = Figure(c, m); if (!float.IsNaN(v)) { sum += v; k++; } }
             if (k > 0) avgs.Add((c, sum / k));
         }
-        if (_stripRows > 0 && avgs.Count >= 2)
+        if (_rows.Count > 0 && avgs.Count >= 2)
         {
             _rankList = avgs.OrderByDescending(x => x.Avg).ThenBy(x => x.Club.Name).ToList();
             _table = new VisualElement();
-            _table.style.flexShrink = 0;
-            _table.style.marginTop = 14;
+            _table.style.flexGrow = 1; _table.style.flexShrink = 0;   // its entries take what the rows leave (StaffFit)
+            _table.style.marginTop = StaffFit.TableTop;
             _table.style.display = DisplayStyle.None;
             _root.Add(_table);
         }
@@ -386,102 +400,144 @@ internal static class Staff
         return float.IsNaN(h) ? 0f : h + e.resolvedStyle.marginTop + e.resolvedStyle.marginBottom;
     }
 
-    // Fits the box to its room once laid out, again whenever its size changes: the strip rows grow from 28 to 64 units,
-    // and the club-by-club table (1 to 3 columns, as many as the width takes) goes in when it leaves less of the box
-    // empty than the rows alone would, with each strip row still 32 units or more (three dots can stack). Equal: no
-    // table (the strips have the room). A box whose size followed the table's (never seen) would make the choice go back
-    // and forth: after 4 changes of mind it stays without the table, which always fits (the rows' old 28 units each).
-    private static float TableNeed(int cols) => 14f + 18f + 6f + (_rankList.Count + cols - 1) / cols * EntryH + 4f;   // margin, title, gap, rows, spare
-
-    private static void FitTable()
+    // Fits the box to its room once laid out (a size held two frames: FM lays the panel out over a few), again whenever
+    // its size changes: StaffFit chooses the club-by-club table (or none) and the rows keep RowWithTable beside one. A
+    // box whose size followed the table's (never seen) would make the choice go back and forth: after 4 changes of mind
+    // it stays without the table, which always fits.
+    private static void FitTable(float now)
     {
-        if (_table == null || _rankList == null || _root == null || _table.panel == null) return;
+        if (_root == null) return;
         try
         {
+            if (_root.panel == null) return;
             var box = _root.layout;
-            if (float.IsNaN(box.width) || float.IsNaN(box.height) || box.width <= 0f || box.height <= 0f) return;
-            if (Mathf.Abs(box.width - _fitSize.x) < 1f && Mathf.Abs(box.height - _fitSize.y) < 1f) return;
-            _fitSize = new Vector2(box.width, box.height);
-            var cr = _root.contentRect;
-            float used = Tall(_headRow) + Tall(_subLbl) + 10f + _stripRows * RowMin + Tall(_scaleRow);
-            float free = cr.height - used;
-            int maxCols = Mathf.Clamp(Mathf.FloorToInt((cr.width + ColGap) / (EntryMin + ColGap)), 0, 3);
-            float grow = _stripRows * (RowMax - RowMin);
-            int want = 0;
-            float best = Mathf.Max(0f, free - grow);   // empty with no table
-            for (int k = 1; k <= maxCols; k++)
+            if (float.IsNaN(box.width) || float.IsNaN(box.height) || box.width <= 0f || box.height <= 0f)
             {
-                float need = TableNeed(k);
-                if (need > free - _stripRows * (RowWithTable - RowMin)) continue;
-                float empty = Mathf.Max(0f, free - need - grow);
-                if (empty < best - 0.5f || want > 0 && Mathf.Abs(empty - best) <= 0.5f) { best = empty; want = k; }
+                if (!_shown && now - _builtAt > ShowWait) Show();
+                return;
             }
-            if (_flips > 4) want = 0;
-            if (_fitNotes++ < 6)
-                Out.Line($"staff: box {box.width:0}x{box.height:0}, {_stripRows} strip rows, {free:0} units under them at their least; "
-                    + (want > 0 ? $"club-by-club table in {want} column(s) ({TableNeed(want):0} units), {best:0} left empty"
-                                : $"no club-by-club table ({(maxCols == 0 ? "too narrow" : $"in 1 column it needs {TableNeed(1):0}")}), {best:0} left empty"));
-            if (want == _tableCols) return;
-            if (_tableCols >= 0) _flips++;
-            _tableCols = want;
-            _table.Clear();
-            if (want == 0) { _table.style.display = DisplayStyle.None; return; }
-            FillTable(want, (_rankList.Count + want - 1) / want);
-            _table.style.display = DisplayStyle.Flex;
+            var size = new Vector2(box.width, box.height);
+            if (Mathf.Abs(size.x - _seenSize.x) >= 1f || Mathf.Abs(size.y - _seenSize.y) >= 1f) { _seenSize = size; _seenFrames = 0; }
+            if (++_seenFrames < 2)
+            {
+                if (!_shown && now - _builtAt > ShowWait) Show();
+                return;
+            }
+            if (Mathf.Abs(size.x - _fitSize.x) < 1f && Mathf.Abs(size.y - _fitSize.y) < 1f) { if (!_shown) Show(); return; }
+            _fitSize = size;
+            if (_table == null || _rankList == null) { Show(); return; }   // nothing to fit: the rows have the box
+            var cr = _root.contentRect;
+            float used = Tall(_headRow) + Tall(_subLbl) + 10f + _rows.Count * StaffFit.RowMin + Tall(_scaleRow);
+            float free = cr.height - used;
+            var fit = StaffFit.Choose(free, cr.width, _rows.Count, _rankList.Count);
+            if (_flips > 4 && fit.Table) fit = new StaffFit.Fit(0, 0, 0, Mathf.Max(0f, free - _rows.Count * (StaffFit.RowMax - StaffFit.RowMin)));
+            bool same = _fitDone && fit.Cols == _fit.Cols && fit.PerCol == _fit.PerCol && fit.Shown == _fit.Shown;
+            double ms = 0;
+            if (!same)
+            {
+                if (_fitDone) _flips++;
+                _fit = fit; _fitDone = true;
+                _table.Clear();
+                foreach (var r in _rows) r.style.minHeight = fit.Table ? StaffFit.RowWithTable : StaffFit.RowMin;
+                if (fit.Table)
+                {
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    FillTable(fit, cr.width);
+                    ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    _table.style.display = DisplayStyle.Flex;
+                }
+                else _table.style.display = DisplayStyle.None;
+            }
+            // one line per department and size (second review: 6 lines a session left recruitment and medical out)
+            string line = $"staff: {_deptTitle} box {box.width:0}x{box.height:0} ({cr.width:0} wide inside), {_rows.Count} strip rows, {free:0} units under them at their least; "
+                + (fit.Table ? $"club-by-club table, {fit.Cols} column(s) of {fit.PerCol}, {fit.Shown} of {_rankList.Count} clubs{(same ? "" : $", made in {ms:0.0} ms")}"
+                             : "no club-by-club table")
+                + $", {fit.Empty:0} units left empty{(_flips > 4 ? " (size kept changing: no table)" : "")}";
+            if (FitLogged.Count < 24 && FitLogged.Add(line)) Out.Line(line);
+            Show();
         }
         catch (Exception e)
         {
             if (_notes++ < 30) Out.Line("staff: table not fitted: " + e.Message);
             _table = null;
+            Show();
         }
     }
 
-    private static void FillTable(int cols, int per)
+    private static void Show()
     {
-        int n = _rankList.Count;
+        _shown = true;
+        try { if (_root != null) _root.style.visibility = Visibility.Visible; } catch { }
+    }
+
+    // The table: per entries in each of cols columns, the league's top (ours in the last place when it would be left
+    // out). An empty slot keeps the columns' rows level. Over StaffFit.BarFrom a column's bar takes its spare width.
+    private static void FillTable(StaffFit.Fit fit, float width)
+    {
+        int n = _rankList.Count, cols = fit.Cols, per = fit.PerCol;
+        var shown = _rankList.Take(fit.Shown).ToList();
+        int ownAt = _rankList.FindIndex(x => x.Club.Own);
+        bool ownAdded = fit.Shown < n && ownAt >= fit.Shown && shown.Count > 0;
+        if (ownAdded) shown[shown.Count - 1] = _rankList[ownAt];
+        _table.style.maxHeight = StaffFit.TableHeight(per, StaffFit.EntryMax);
         var title = Row(_table);
         title.style.alignItems = Align.Center;
-        title.style.height = 18; title.style.flexShrink = 0;
+        title.style.height = StaffFit.TitleH; title.style.flexShrink = 0;
         var acc = new VisualElement();
         acc.style.width = 3; acc.style.height = 12; acc.style.marginRight = 8;
         acc.style.backgroundColor = Hex(0x9DB9DA);
         title.Add(acc);
         var cap = Lbl(title, "CLUB BY CLUB", 11.5f, Muted);
-        cap.style.letterSpacing = 1f;
-        Lbl(title, "ranked on each club's average of the figures above", 12, Muted).style.marginLeft = 10;
+        cap.style.letterSpacing = 1f; cap.style.flexShrink = 0;
+        string what = shown.Count >= n ? "ranked on each club's average of the figures above"
+            : $"the top {(ownAdded ? shown.Count - 1 : shown.Count)} of {n} on each club's average of the figures above{(ownAdded ? ", and ours" : "")}";
+        var sub = Lbl(title, what, 12, Muted);
+        sub.style.marginLeft = 10; sub.style.flexShrink = 1;
+        sub.style.overflow = Overflow.Hidden; sub.style.whiteSpace = WhiteSpace.NoWrap; sub.style.textOverflow = TextOverflow.Ellipsis;
         var grid = Row(_table);
-        grid.style.marginTop = 6;
+        grid.style.marginTop = StaffFit.GridTop;
+        grid.style.flexGrow = 1;
+        float colW = StaffFit.ColWidth(width, cols);
+        bool bars = colW >= StaffFit.BarFrom;
         for (int c = 0; c < cols; c++)
         {
             var col = new VisualElement();
             col.style.flexGrow = 1; col.style.flexBasis = 0; col.style.flexShrink = 1;
-            col.style.marginLeft = c == 0 ? 0 : ColGap;
+            col.style.marginLeft = c == 0 ? 0 : StaffFit.ColGap;
             grid.Add(col);
-            for (int i = c * per; i < Math.Min(n, (c + 1) * per); i++)
+            for (int slot = 0; slot < per; slot++)
             {
-                var (club, avg) = _rankList[i];
-                int place = 1 + _rankList.Count(x => x.Avg > avg + 1e-4f);
-                Color band = Charts.Band(n <= 1 ? 0.5f : 1f - (place - 1f) / (n - 1f));
                 var e = Row(col);
-                e.style.height = EntryH; e.style.flexShrink = 0;
+                e.style.flexGrow = 1; e.style.flexShrink = 0;
+                e.style.minHeight = StaffFit.EntryMin; e.style.maxHeight = StaffFit.EntryMax;
                 e.style.alignItems = Align.Center;
                 e.style.paddingLeft = 4; e.style.paddingRight = 4;
+                int i = c * per + slot;
+                if (i >= shown.Count) continue;
+                var (club, avg) = shown[i];
+                int place = 1 + _rankList.Count(x => x.Avg > avg + 1e-4f);
+                Color band = Charts.Band(n <= 1 ? 0.5f : 1f - (place - 1f) / (n - 1f));
                 if (club.Own) { e.style.backgroundColor = new Color(Pop.r, Pop.g, Pop.b, 0.12f); Radius(e, 3); }
                 var rk = Lbl(e, place.ToString(), 12, Muted);
                 rk.style.width = 22; rk.style.flexShrink = 0; rk.style.unityTextAlign = TextAnchor.MiddleRight;
                 var nm = Lbl(e, club.Name == "" ? "-" : club.Name, 12.5f, club.Own ? Pop : Soft, club.Own);
-                nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.minWidth = 120; nm.style.marginLeft = 8;
+                nm.style.marginLeft = 8; nm.style.minWidth = 90; nm.style.flexShrink = 1;
                 nm.style.overflow = Overflow.Hidden; nm.style.whiteSpace = WhiteSpace.NoWrap; nm.style.textOverflow = TextOverflow.Ellipsis;
-                var bar = new VisualElement();
-                bar.style.width = 90; bar.style.minWidth = 30; bar.style.flexShrink = 1;
-                bar.style.height = 6; bar.style.marginLeft = 8;
-                bar.style.backgroundColor = Track; Radius(bar, 3);
-                var fill = new VisualElement();
-                fill.style.height = 6;
-                fill.style.width = new Length(Mathf.Clamp01((avg - 1f) / 19f) * 100f, LengthUnit.Percent);
-                fill.style.backgroundColor = band; Radius(fill, 3);
-                bar.Add(fill);
-                e.Add(bar);
+                if (bars)
+                {
+                    nm.style.width = Mathf.Min(180f, colW * 0.42f);
+                    var bar = new VisualElement();
+                    bar.style.flexGrow = 1; bar.style.minWidth = 40; bar.style.flexShrink = 1;
+                    bar.style.height = 6; bar.style.marginLeft = 10; bar.style.marginRight = 10;
+                    bar.style.backgroundColor = Track; Radius(bar, 3);
+                    var fill = new VisualElement();
+                    fill.style.height = 6;
+                    fill.style.width = new Length(Mathf.Clamp01((avg - 1f) / 19f) * 100f, LengthUnit.Percent);
+                    fill.style.backgroundColor = band; Radius(fill, 3);
+                    bar.Add(fill);
+                    e.Add(bar);
+                }
+                else nm.style.flexGrow = 1;
                 var vl = Lbl(e, avg.ToString("0.0"), 12.5f, band, true);
                 vl.style.width = 40; vl.style.flexShrink = 0; vl.style.unityTextAlign = TextAnchor.MiddleRight;
             }

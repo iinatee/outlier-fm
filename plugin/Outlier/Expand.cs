@@ -1627,6 +1627,14 @@ internal static class Expand
         DropAsks();
     }
 
+    // The least and most of the finite values (NaN, NaN when there are none).
+    private static (float Lo, float Hi) Span(IEnumerable<float> vs)
+    {
+        float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+        foreach (var v in vs) { if (float.IsNaN(v) || float.IsInfinity(v)) continue; if (v < lo) lo = v; if (v > hi) hi = v; }
+        return lo > hi ? (float.NaN, float.NaN) : (lo, hi);
+    }
+
     private static Sc ReadScatter(FMScatterChart ch, bool names)
     {
         var data = ch.ChartData;
@@ -1661,8 +1669,10 @@ internal static class Expand
         }
         catch (Exception e) { Note("expand: quadrants: " + e.Message); }
 
-        sc.XLo = sc.Pts.Min(p => p.V.x); sc.XHi = sc.Pts.Max(p => p.V.x);
-        sc.YLo = sc.Pts.Min(p => p.V.y); sc.YHi = sc.Pts.Max(p => p.V.y);
+        // 0.7.84 (second review): from the dots with numbers (Min gives NaN when any is NaN: a score of 50, a range of
+        // nothing under "League" labels)
+        (sc.XLo, sc.XHi) = Span(sc.Pts.Select(p => p.V.x));
+        (sc.YLo, sc.YHi) = Span(sc.Pts.Select(p => p.V.y));
         var byX = sc.Pts.OrderByDescending(p => p.V.x).ToList();
         var byY = sc.Pts.OrderByDescending(p => p.V.y).ToList();
         for (int i = 0; i < byX.Count; i++) byX[i].RankX = i + 1;
@@ -2741,6 +2751,7 @@ internal static class Expand
         public Stat S;
         public int Rank = -1, N;
         public bool Here;
+        public bool Pizza;   // from a pizza: its direction is FM's own flag, not read from the name
     }
 
     private static List<PoolItem> _pool;
@@ -2749,7 +2760,10 @@ internal static class Expand
     private static bool _poolTeam;
     private static bool _poolStopNoted;
 
-    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("Against|Conceded|Faced|Lost|Foul|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // A graph's axis gives no direction, so it is read from the name. Second review: "Fouls Against" (fouls won, higher
+    // better: Key Findings' "Fouls won / game") matched "Against" and "Foul"; a pizza's measure of the same name (FM's
+    // own flag) is preferred to this in the pool (FinishPool).
+    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("(?<!Fouls )Against|Conceded|Faced|Lost|Foul(?!s Against|s Won|ed)|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static string Key(string s)
     {
@@ -2812,7 +2826,7 @@ internal static class Expand
         if (mm == null) return;
         b.Read++;
         if (mm.Stats != null)
-            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.League ? st.Rank : -1, N = st.League ? st.N : 0 });
+            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.League ? st.Rank : -1, N = st.League ? st.N : 0, Pizza = true });
         else if (mm.Scatter != null && b.Team)
         {
             var sc = mm.Scatter;
@@ -2854,10 +2868,11 @@ internal static class Expand
     {
         // FM set a chart's numbers while they were read a frame at a time: read again (Prepare starts it a second later)
         if (b.Gen != _dataGen) return;
-        // One entry per measure; a ranked (scatter) entry wins over an unranked one of the same name.
+        // One entry per measure; a ranked entry wins over an unranked one of the same name, and of ranked ones a pizza's
+        // (0.7.84: it has the clubs' figures too, with FM's own direction where a graph's is read from its name).
         var dedup = new List<PoolItem>();
         foreach (var g in b.List.GroupBy(i => Key(i.S.Name)))
-            dedup.Add(g.OrderByDescending(i => i.Rank > 0).First());
+            dedup.Add(g.OrderByDescending(i => i.Rank > 0).ThenByDescending(i => i.Pizza).First());
         _pool = dedup;
         _poolGrid = b.Grid.Pointer;
         _poolTeam = b.Team;
@@ -2953,7 +2968,7 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        var key = Lbl(legend, TipWho != null ? FmChartKey : ScoreKey, 12, Soft);   // 0.7.84 (review): a player's pizza has no clubs' figures
+        var key = Lbl(legend, TipWho != null ? FmChartKey : KeyFor(stats), 12, Soft);   // 0.7.84 (reviews): the key for these measures
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;

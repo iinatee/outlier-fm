@@ -663,7 +663,8 @@ internal static class KeyFindings
         Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
-        Lbl(legend, ScoreKey, 12, Soft).style.marginRight = 4;
+        var shownStats = new[] { m.General, m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
+        Lbl(legend, KeyFor(shownStats), 12, Soft).style.marginRight = 4;
         foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
         LegendLine(legend, "Average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
@@ -732,7 +733,10 @@ internal static class KeyFindings
         // team's three strongest and three weakest measures by score (0 = league worst, 100 = best).
         if (teamStats.Count >= 6) Extremes(right, teamStats);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
-        var how = Lbl(right, "Slices run from the league's worst club at the centre to its best at the edge, flipped where lower is better; where FM gives no club-by-club figures, along FM's own chart range. The white arc is the average.", 12, Muted);
+        // second review: what the slices are measured against, as it is for these measures
+        var how = Lbl(right, teamStats.Any(x => x.League)
+            ? "Slices run from the league's worst club at the centre to its best at the edge, flipped where lower is better; a measure whose average is marked FM (no clubs' figures matched it) runs along FM's own chart range. The white arc is the average."
+            : "Slices run along FM's own chart range for each measure, flipped where lower is better. The league's worst and best clubs are used once Team Analytics has been opened since the last Continue, match or save. The white arc is FM's average.", 12, Muted);
         how.style.whiteSpace = WhiteSpace.Normal;
 
         yield return true;
@@ -1074,9 +1078,13 @@ internal static class KeyFindings
 
     private static void Extremes(VisualElement p, List<Stat> stats)
     {
-        // 0.7.84: with six or more measures scored against the clubs' own figures, only those (an FM chart-range score
-        // is not on the same scale)
-        var from = stats.Count(x => x.League) >= 6 ? stats.Where(x => x.League) : stats;
+        // 0.7.84 (reviews): scores on one scale only (an FM chart-range score is not on the clubs' scale): the larger
+        // group's (equal: the clubs'), named in the heading; strongest and weakest never share a measure
+        int lg = stats.Count(x => x.League);
+        bool clubs = lg >= stats.Count - lg;
+        string scale = clubs ? " AGAINST THE CLUBS" : " ON FM'S CHART RANGE";
+        var from = stats.Where(x => x.League == clubs).ToList();
+        int top = Math.Min(3, (from.Count + 1) / 2), bottom = Math.Min(3, from.Count / 2);
         var scored = from.Select(x => (x.Short != null && x.Short.Length > 0 ? x.Short : x.Name, Score: Mathf.RoundToInt(x.T * 100))).OrderByDescending(x => x.Score).ToList();
         void Line(string label, IEnumerable<(string, int Score)> items)
         {
@@ -1100,10 +1108,10 @@ internal static class KeyFindings
                 b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
             }
         }
-        var head = Lbl(p, "BEST AND WORST MEASURES · SCORE / 100", 11, Muted);
+        var head = Lbl(p, "BEST AND WORST MEASURES · SCORE / 100" + scale, 11, Muted);
         head.style.letterSpacing = 1f; head.style.marginTop = 12;
-        Line("Strongest", scored.Take(3));
-        Line("Weakest", Enumerable.Reverse(scored).Take(3));
+        Line("Strongest", scored.Take(top));
+        Line("Weakest", Enumerable.Reverse(scored).Take(bottom));
     }
 
     private static void Section(VisualElement p, string name, string chip, string text, bool rule)
@@ -1574,15 +1582,20 @@ internal static class KeyFindings
         { (Hex(0xFFD60A), "90+"), (Hex(0x4ED67E), "65\u201389"), (Hex(0x3CC4F5), "35\u201364"), (Hex(0x8478E0), "Under 35") };
     internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
     internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100) club.";
-    // 0.7.84: FM's pizza gives no clubs' figures, only its own comparison figure and chart scale (not the league's range)
-    internal const string FmScoreNote = "FM gives no club-by-club figures for this measure: the score places the value on FM's own chart range, which is not the league's worst and best.";
+    // 0.7.84: FM's pizza gives no clubs' figures, only its own comparison figure and chart scale (not the league's range).
+    // Second review: worded as what Outlier did, not as what FM has (FM has the clubs' figures on Team Analytics; Outlier
+    // had not read them since the last Continue, match or save, or none matched this value or name)
+    internal const string FmScoreNote = "No clubs' figures matched this measure (Outlier reads them from Team Analytics' graphs): the score places the value on FM's own chart range, not between the league's worst and best club.";
     // 0.7.84 (review): the same for a pizza that isn't our team's (a player's, a group of our players): no clubs in it
     internal const string FmChartNote = "Score: where the value sits on FM's own chart range for this measure (0 = its low end, 100 = its high end).";
     internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the average.";
     // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is AvgText's and RangeText's
-    internal const string ScoreKey = "Score (0 = league's worst, 100 = best; FM = FM's own figures)";
-    // a tile view of a pizza that isn't our team's (all its figures are FM's)
+    internal const string ScoreKey = "Score (0 = league's worst, 100 = best; averages marked FM: FM's own chart range)";
+    // a view whose scores are all on FM's own chart range (a player's pizza, or ours before the clubs' figures are read)
     internal const string FmChartKey = "Score (0 to 100 across FM's own chart range)";
+
+    // The key for the measures a view shows (second review: the league's key showed where no score was the league's).
+    internal static string KeyFor(IEnumerable<Stat> stats) => stats != null && stats.Any(x => x != null && x.League) ? ScoreKey : FmChartKey;
 
     // The average a measure is scored against, marked FM's when it is (tables).
     internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : s.OwnAvg ? "\u2013" : "FM " + Num(s.Comp);
@@ -1610,7 +1623,7 @@ internal static class KeyFindings
         {
             info.Row("League average", Num(s.Comp));
             if (range) info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
-            if (s.Rank > 0 && s.N > 0) info.Row("League rank", $"{Tip.Ord(s.Rank)} of {s.N}");
+            if (s.Rank > 0 && s.N > 0) info.Row("League rank", $"{Tip.Ord(s.Rank)} of {s.N}", Charts.Band(s.N <= 1 ? 1f : 1f - (s.Rank - 1f) / (s.N - 1f)));   // coloured as before 0.7.84
         }
         else
         {

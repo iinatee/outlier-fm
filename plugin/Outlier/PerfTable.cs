@@ -180,7 +180,7 @@ internal static class PerfTable
             var r = Row(table, false);
             Cell(r, KeyFindings.Nice(s), 13, Soft, 0, TextAnchor.MiddleLeft, false);
             Cell(r, KeyFindings.Num(s.Subj), 13.5f, Text, 72, TextAnchor.MiddleRight, false).style.unityFontStyleAndWeight = FontStyle.Bold;
-            Cell(r, KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);
+            Cell(r, s.OwnAvg ? "\u2013" : KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave no average
             var c = new VisualElement();
             c.style.width = 34;
             c.style.alignItems = Align.Center;
@@ -191,7 +191,7 @@ internal static class PerfTable
             dot.style.width = 8; dot.style.height = 8;
             dot.style.borderTopLeftRadius = 4; dot.style.borderTopRightRadius = 4; dot.style.borderBottomLeftRadius = 4; dot.style.borderBottomRightRadius = 4;
             dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Blue : Orange;
-            c.Add(dot);
+            if (!s.OwnAvg) c.Add(dot);   // above or below an average FM gave (none: no dot)
         }
         if (_notes++ < 6) Out.Line($"perftable: profile Performance Data shown as a table, {stats.Count} rows, chart {ch.contentRect}");
         AttachPizza(ch, stats);
@@ -345,7 +345,9 @@ internal static class PerfTable
         box.style.display = DisplayStyle.Flex;
         box.Clear();
         pz.Keep.Clear();
-        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep);
+        // 0.7.84 (second review): a player's figures, so the tip's first row is "Value" (it named our club) and its note
+        // says the score is on FM's own chart range
+        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep, who: "Value");
         if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 

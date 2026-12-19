@@ -128,6 +128,7 @@ public class LeagueFiguresTests
         Assert.False(LeagueFigures.Feed(Scope, " ", Shots, 25.5f));
         Assert.False(LeagueFigures.Feed(null, null, Shots, 25.5f));
         Assert.False(LeagueFigures.Feed(Scope, "Shots per Game", Shots, float.NaN));
+        Assert.False(LeagueFigures.Feed(Scope, "Shots per Game", Shots, 99f));   // ours is not one of the clubs given
         Assert.Equal(0, LeagueFigures.Count);
         Assert.False(LeagueFigures.TryGet(Scope, "Shots per Game", 2f, false, out _));
     }

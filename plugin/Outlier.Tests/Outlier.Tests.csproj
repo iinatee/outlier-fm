@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/Swarm.cs" Link="Plugin/Swarm.cs" />
+    <Compile Include="../Outlier/StaffFit.cs" Link="Plugin/StaffFit.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />

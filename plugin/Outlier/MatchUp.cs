@@ -94,7 +94,7 @@ internal static class MatchUp
         FoundH = new(StringComparer.OrdinalIgnoreCase), FoundA = new(StringComparer.OrdinalIgnoreCase),
         LastH = new(StringComparer.OrdinalIgnoreCase), LastA = new(StringComparer.OrdinalIgnoreCase);
     private static bool _haveLast, _newsSettled;
-    private static int _agree, _holds, _holdNotes;
+    private static int _agree, _holds, _holdNotes, _elseNotes;
     private static float _fixtureAt;
     private static List<Pick> _showH, _showA;
     private static int _outVer, _fillOut = -1, _showOut = -1, _showRanks = -1, _ranks, _newsNotes, _newsLines, _scanFails;
@@ -448,7 +448,8 @@ internal static class MatchUp
                 var rated = homeKnown ? _rankH : _rankA;
                 _scope.text = $"no league data for {un} · data score vs {League.Scope} peers";
                 FillSide(Sides[0], kn, homeKnown ? hc : ac, true, rated, soloShow, homeKnown ? _xiH : _xiA, rows);
-                FillSide(Sides[1], "", homeKnown ? hc : ac, true, rated, soloShow?.Skip(rows).ToList(), null, rows, more: true);
+                // second review: the second column is headed too (a bare right-hand column reads as the other side's)
+                FillSide(Sides[1], kn + " \u00b7 continued", homeKnown ? hc : ac, true, rated, soloShow?.Skip(rows).ToList(), null, rows, more: true);
                 Note($"{hn} v {an}: {un} not in the league read: {kn}'s players in two columns of {rows} ({Count(rated, soloShow)}), {room:0} units free");
             }
             else
@@ -567,6 +568,14 @@ internal static class MatchUp
                    + (missed != null ? $"; not one of the team's league players: {string.Join(" | ", missed)}" : "")
                    + (ties > 0 ? $" ({ties} name(s) two players share)" : "")
                    + (unsure != null ? $"; {unsure.Count} row icon(s) with two kinds at once, not used" : "");
+        // second review: FM's news panel still on another match (no heading names either side) is no read of this one's:
+        // two such reads would agree on nobody out and settle the panel before this match's news came
+        if (teams == 0 && unknown != null)
+        {
+            if (_holds++ < 10) _newsUntil = Math.Max(_newsUntil, now + 0.35f);
+            if (_elseNotes++ < 3) Out.Line($"matchup: {hn} v {an}: FM's team news is still another match's ({string.Join(" | ", unknown)}): read again");
+            return;
+        }
         bool same = FoundH.SetEquals(OutH) && FoundA.SetEquals(OutA);
         bool asLast = _haveLast && FoundH.SetEquals(LastH) && FoundA.SetEquals(LastA);
         LastH.Clear(); LastH.UnionWith(FoundH);

@@ -56,7 +56,7 @@ internal static class Finance
         _hookVer = _alignVer = 0;   // 0.7.78: the new block is walked and lined up at once
         _alignAt = 0;
         _step = 0;   // 0.7.83: then set up a step a frame (OpenStep)
-        _gridContent = _wageChart = null; _wageFactor = double.NaN; _wageFactorAt = _wageTryAt = 0; _wageTries = 0; _wageNotes = 0;
+        _gridContent = _wageChart = null; _wageFactor = double.NaN; _wageFactorAt = _wageTryAt = 0; _wageTries = 0;   // (its notes count for the session)
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
@@ -379,7 +379,9 @@ internal static class Finance
             {
                 double ratio = Math.Abs(money / last);
                 double c = Math.Abs(Math.Log(ratio)) <= Math.Abs(Math.Log(ratio / 1000.0)) ? 1.0 : 1000.0;
-                if (Math.Abs(Math.Log(ratio / c)) <= Math.Log(1.5)) f = c;
+                // second review: within 10% (FM prints 2 or 3 figures, "£33.2K"), so another line of the chart (a budget)
+                // is not taken for the spending
+                if (Math.Abs(Math.Log(ratio / c)) <= Math.Log(1.1)) f = c;
             }
             if (_wageNotes++ < 6) Out.Line($"finance: wage spending printed '{txt}' = {money}, chart's last point {last} -> "
                 + (double.IsNaN(f) ? "no factor (no hover values)" : $"factor {f}"));
