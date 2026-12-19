@@ -235,9 +235,14 @@ def patch(bundle, name):
     return reg
 
 
+# The screen shapes Outlier is built for (docs/release-16x9.md). FM keeps 945 UI units of height, so 21:9 (3440 x 1440)
+# is 2257.5 units wide with 27-column card grids, and 16:9 is 1680 wide with FM's own 20. Patches read ctx.aspect.
+ASPECTS = ('21:9', '16:9')
+
+
 class Ctx:
-    def __init__(self, env, src):
-        self.env, self.src = env, src
+    def __init__(self, env, src, aspect='21:9'):
+        self.env, self.src, self.aspect = env, src, aspect
         self.objs = objects_by_name(env)
 
     def tree(self, name):
@@ -258,16 +263,18 @@ def bundles(patches=None):
     return out
 
 
-def run(src, out, log=print):
-    """read the bundles from folder src, run the patches, write the changed bundles to folder out.
-    Returns the names of the bundles written. A bundle none of whose patches changed anything isn't written."""
+def run(src, out, log=print, aspect='21:9'):
+    """read the bundles from folder src, run the patches for the screen shape aspect ('21:9' or '16:9'), write the
+    changed bundles to folder out. Returns the names of the bundles written. A bundle none of whose patches changed
+    anything isn't written."""
+    if aspect not in ASPECTS: raise ValueError(f'unknown screen shape {aspect!r}: one of {", ".join(ASPECTS)}')
     os.makedirs(out, exist_ok=True)
     written = []
     for b in bundles():
         path = os.path.join(src, b)
         if not os.path.exists(path):
             log(f'SKIP: {b} not found'); continue
-        env = load(src, b); ctx = Ctx(env, src); changed = 0
+        env = load(src, b); ctx = Ctx(env, src, aspect); changed = 0
         for bb, name, fn in PATCHES:
             if bb != b: continue
             try:

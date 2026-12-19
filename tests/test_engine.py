@@ -42,3 +42,19 @@ def test_builders_match_fm_encoding():
 def test_registry_lists_bundles_in_order():
     fake = [(E.GLOBAL, 'x', None), (E.GAMEWORLD, 'y', None), (E.GLOBAL, 'z', None)]
     assert E.bundles(fake) == [E.GLOBAL, E.GAMEWORLD]
+
+
+def test_run_rejects_unknown_aspect(tmp_path):
+    import pytest
+    out = tmp_path / 'out'
+    with pytest.raises(ValueError):
+        E.run(str(tmp_path), str(out), log=lambda m: None, aspect='4:3')
+    assert not out.exists()          # refused before anything was written
+
+
+def test_ctx_carries_aspect():
+    class Env:
+        objects = []
+    assert E.Ctx(Env(), 'src').aspect == '21:9'
+    assert E.Ctx(Env(), 'src', aspect='16:9').aspect == '16:9'
+    assert E.ASPECTS == ('21:9', '16:9')

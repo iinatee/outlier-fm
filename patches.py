@@ -1,8 +1,9 @@
 """Outlier's layout patches, and the command line for running them.
 
 Usage:
-  python patches.py patch <folder with FM's bundles> <output folder>
-      Runs every patch below on copies read from the first folder; writes the changed bundles to the second.
+  python patches.py patch <folder with FM's bundles> <output folder> [--aspect 16:9]
+      Runs every patch below on copies read from the first folder; writes the changed bundles to the second. The screen
+      shape is 21:9 unless --aspect says 16:9 (docs/release-16x9.md).
   python patches.py check <folder with FM's bundles>
       Reads, re-saves and re-reads FM's four interface bundles (in a temporary folder) to show the engine can write them.
   python patches.py list
@@ -1461,8 +1462,10 @@ import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedul
 
 
 def main(argv):
+    aspect = '21:9'
+    if len(argv) >= 2 and argv[-2] == '--aspect': aspect, argv = argv[-1], argv[:-2]
     if len(argv) == 3 and argv[0] == 'patch':
-        written = run(argv[1], argv[2])
+        written = run(argv[1], argv[2], aspect=aspect)
         print(f'{len(written)} bundle(s) written')
     elif len(argv) == 2 and argv[0] == 'check':
         res = roundtrip(argv[1])
