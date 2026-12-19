@@ -81,6 +81,10 @@ internal static class CompColour
         public int Frames, Painted;
         public bool Logged, Done;          // Done: the "settled" line written (0.7.70)
         public int Gen;                    // 0.7.78: bumped when FM gives the table new rows (older answers are dropped)
+        // 0.7.80: the source list's wrappers kept, so the frame's read finds the same wrapper (Il2CppInterop's weak cache)
+        // instead of making two new ones; NextLook = when a still table's cells are next read (0.1 s apart)
+        public Il2CppSystem.Collections.IList SrcObj; public Il2CppSystem.Collections.ICollection SrcCol;
+        public float NextLook;
     }
     private static bool _force;
     private static readonly Dictionary<IntPtr, T> Tables = new();
@@ -332,7 +336,9 @@ internal static class CompColour
             try
             {
                 if (t.Table.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
-                if (t.Table.resolvedStyle.display == DisplayStyle.None) continue;
+                // 0.7.80: one flag read in the game, not the resolved style (a new wrapper every frame); a table under a
+                // hidden ancestor (a tab page FM hid) is skipped too: none of its cells can be seen
+                if (!t.Table.areAncestorsAndSelfDisplayed) continue;
                 long r0 = Stopwatch.GetTimestamp();
                 Read(t, TableFill.Budget(ReadMs));
                 _tRead += Stopwatch.GetTimestamp() - r0;
@@ -421,8 +427,11 @@ internal static class CompColour
     {
         Il2CppSystem.Collections.IList src = null;
         try { src = t.List?.SourceData; } catch { }
-        int n = Fm.N(src);
-        if (src == null || n == 0) return;
+        if (src == null) return;
+        // 0.7.80: the count through the kept collection wrapper (Fm.N casts, a new wrapper every frame)
+        if (t.SrcCol == null || src.Pointer != t.SrcObj?.Pointer) { t.SrcObj = src; t.SrcCol = src.Cast<Il2CppSystem.Collections.ICollection>(); }
+        int n = t.SrcCol.Count;
+        if (n == 0) return;
         if (src.Pointer != t.Src || n != t.Count)
         {
             t.Src = src.Pointer; t.Count = n; t.Next = 0; t.Rows = Math.Min(n, 150);
@@ -559,7 +568,10 @@ internal static class CompColour
         }
         long t1 = Stopwatch.GetTimestamp();
         _tLook += t1 - t0;
-        bool due = now < t.Hot || t.Frames % 6 == 0;
+        // 0.7.80: while nothing moves, cells are read every 0.1 s, not every sixth frame (each look reads every competition
+        // cell's text: at 180 fps 30 times a second, 2-6 MB of strings a minute on a still screen); every frame while hot
+        bool due = now < t.Hot || now >= t.NextLook;
+        if (due) t.NextLook = now + 0.1f;
         if (force || found || due) Paint(t, now, force, until);
         long t2 = Stopwatch.GetTimestamp();
         _tPaint += t2 - t1;

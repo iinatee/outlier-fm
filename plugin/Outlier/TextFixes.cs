@@ -22,12 +22,10 @@ internal static class TextFixes
     private static int _notes;
     private static void Note(string s) { if (_notes++ < 12) Out.Line("textfix: " + s); }
 
-    public static void Notice(VisualElement e)
+    // 0.7.80: the census hands over the text element and its text, read once for all its checks
+    public static void Notice(TextElement te, string raw)
     {
-        var te = e.TryCast<TextElement>();
-        if (te == null) return;
-        string raw = te.text;
-        if (string.IsNullOrEmpty(raw) || raw.Length > 200) return;
+        if (te == null || string.IsNullOrEmpty(raw) || raw.Length > 200) return;
         // A1214-D12 attempt 2 (dump B31-d12-pos): "(2nd)" is its own SIText (#text5) after the league link, margin 0.
         if (raw.Length <= 8 && raw[0] == '(' && Pos.IsMatch(raw))
         {

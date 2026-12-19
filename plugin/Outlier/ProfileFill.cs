@@ -34,19 +34,10 @@ internal static class ProfileFill
     private static readonly List<object> Keep = new();
     private static readonly List<VisualElement> Hidden = new();
 
-    public static bool Wants(VisualElement e) => Wants(e, e.name);
-
-    // 0.7.78 (code sweep 18 Dec): the census reads an element's name once and hands it to every check
-    public static bool Wants(VisualElement e, string name)
-    {
-        if (name != "text") return false;
-        try
-        {
-            var t = e.TryCast<TextElement>();
-            return t != null && t.text != null && t.text.StartsWith(Sentence, StringComparison.Ordinal);
-        }
-        catch { return false; }
-    }
+    // 0.7.78 (code sweep 18 Dec): the census reads an element's name once and hands it to every check; 0.7.80: and its
+    // text (null when it isn't a text element), read once for every check that wants it
+    public static bool Wants(string name, string text) =>
+        name == "text" && text != null && text.StartsWith(Sentence, StringComparison.Ordinal);
 
     public static void Notice(VisualElement text)
     {

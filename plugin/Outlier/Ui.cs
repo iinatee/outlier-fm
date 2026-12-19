@@ -8,6 +8,17 @@ namespace Outlier;
 // every visual change (style, layout, text, transform) per panel.
 internal static class Ui
 {
+    // 0.7.80: FM's panels' wrappers held for the session. Every element.panel read goes through Il2CppInterop's weak cache
+    // (one wrapper per address); with the panel's wrapper alive, those reads (many modules check a remembered element's
+    // panel every frame) find it there instead of making a new finalizable wrapper each time.
+    private static readonly System.Collections.Generic.List<IPanel> Panels = new();
+    public static void Hold(IPanel p)
+    {
+        if (p == null) return;
+        foreach (var x in Panels) if (x.Pointer == p.Pointer) return;
+        if (Panels.Count < 8) Panels.Add(p);
+    }
+
     private static BaseVisualElementPanel P(VisualElement e)
     {
         try { return e?.panel?.TryCast<BaseVisualElementPanel>(); } catch { return null; }

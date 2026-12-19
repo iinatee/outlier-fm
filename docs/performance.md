@@ -42,6 +42,7 @@ budget.
 | Charts | rebuilt only when their values change, not on every repaint |
 | .NET collections (0.7.79) | paced: a small collection each MB allocated (at most every 0.1 s, non-blocking), so none carries several MB of wrappers |
 | Garbage from the frame loop (0.7.79) | none: part calls are delegates made once |
+| Screen census garbage (0.7.80) | the last walk's element wrappers held, so the next walk reuses them; display read as two flags; no walk by age while nothing changed (one at least every 30 s) |
 
 Every IL2CPP wrapper the plugin makes (an element, a value FM hands back, a callback) has a finalizer, so a .NET
 collection has to carry every wrapper made since the last one. Left to the runtime, collections came every few MB and
