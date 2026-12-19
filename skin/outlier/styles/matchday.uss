@@ -24,6 +24,11 @@
     padding: 8px 12px;
 }
 
+/* Team News opposition panel: FM caps the predicted pitch at 300; it fills its 4x10 panel up to 480 */
+#TeamNewsPanel_PredictedFormation .team-news-predicted-formation-pitch {
+    max-height: 480px;
+}
+
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #frame {
     width: 100%;
     background-color: var(--olr-base);
@@ -125,21 +130,22 @@
 }
 
 /* Shot and pass maps on the match's own screens: the line naming the match ("FC... */
-#MatchExperienceGridHuman .olr-vis-fixture,
-#HalfTimeReport .olr-vis-fixture,
-#FullTimeReport .olr-vis-fixture {
+.olr-matchscr .olr-vis-fixture {
   display: none;
 }
 
 /* Half/full time: FM paints the game's background picture (here the live stadiu... */
-#HalfTimeReport #Card-frame > #Border,
-#FullTimeReport #Card-frame > #Border {
+.olr-matchrep #Card-frame > #Border {
   background-color: rgb(11, 16, 22);
 }
 
-#HalfTimeReport #Card-frame > #Header,
-#FullTimeReport #Card-frame > #Header {
+.olr-matchrep #Card-frame > #Header {
   display: none;
+}
+
+/* Half-time: FM pads the grid 8 at the top (half time only), so the 15 rows overran it by ~1 px and scrolled (Nathan 15 Dec 23:29) */
+#HalfTimeReport #GridSafeArea.material-reset.material-reset.material-reset {
+  padding-top: 4px;
 }
 
 /* In-match league table rows: the club column takes the row's spare width, so c... */
@@ -197,15 +203,17 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
+/* Team News sheet (Nathan 23:56 "larger to fit the tile"): starters' names and numbers 20 px (rows 38, matchday.py) */
+.olr-tn-xi.olr-tn-xi {
+  font-size: 20px;
+}
 /* Nathan 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
 .olr-lt-list .cell-medium.cell-medium {
   min-height: 22px;
 }
 
 /* Match stats (in-match tile, half/full-time team stats, the stats drop-down):... */
-#MatchExperienceGridHuman .tile-states-stats_row,
-#HalfTimeReport .tile-states-stats_row,
-#FullTimeReport .tile-states-stats_row,
+.olr-matchscr .tile-states-stats_row.tile-states-stats_row.tile-states-stats_row,
 .olr-stats-drop .tile-states-stats_row.tile-states-stats_row {
   border-width: 1px;
   border-color: var(--olr-border);
@@ -227,9 +235,7 @@
 }
 
 /* Shot maps on the match screens: the "FC Groningen Analysis" caption under the... */
-#MatchExperienceGridHuman #Analysis-Frame > .tactics-report-pitch-name,
-#HalfTimeReport #Analysis-Frame > .tactics-report-pitch-name,
-#FullTimeReport #Analysis-Frame > .tactics-report-pitch-name {
+.olr-matchscr #Analysis-Frame > .tactics-report-pitch-name.tactics-report-pitch-name.tactics-report-pitch-name {
   display: none;
 }
 

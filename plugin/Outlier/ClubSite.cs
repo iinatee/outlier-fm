@@ -21,7 +21,6 @@ internal static class ClubSite
     private static float _next, _repinAt;
     private static string _sig;
     private static int _notes;
-    private static bool _harvestLogged;
 
     // Fallback when FM's table cells give no names: the club's squad from the table's own binding
     // (tactic.SquadPlayers), read directly. Works for clubs outside the user's league too.
@@ -44,7 +43,7 @@ internal static class ClubSite
         if (news == null) return;
         Unmount();
         _first = firstTeam; _news = news; _host = parent;
-        _lastRect = default; _sig = null; _next = 0; _harvestLogged = false;
+        _lastRect = default; _sig = null; _next = 0;
         _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles); _firstSeen = UnityEngine.Time.realtimeSinceStartup;
         _root = new VisualElement { name = RootName };
         _root.style.position = Position.Absolute;
@@ -82,9 +81,10 @@ internal static class ClubSite
             if (now < _next) return;
             _next = now + (_directState == 1 || _directState == 2 ? 0.25f : 2f);
             if (!League.Ready) return;
-            var players = Harvest();
-            if (players.Count < 3) players = DirectRead(now);
-            else _next = now + 2f;
+            // 0.7.78 (code sweep 18 Dec): FM's table cells are no longer searched for names first. In every run they
+            // matched none (FM's names carry colour tags), and each search walked up to 4,000 elements every 2 s
+            // while the club page was open (frames of 17-21 ms); the players come from the table's own list.
+            var players = DirectRead(now);
             string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads + "#" + Mathf.Round(_lastRect.width);
             if (sig == _sig) return;
             _sig = sig;
@@ -106,37 +106,6 @@ internal static class ClubSite
         _lastRect = r;
         _root.style.left = r.x; _root.style.top = r.y; _root.style.width = r.width; _root.style.height = r.height;
         if (_root.hierarchy.parent != null && _host.hierarchy.IndexOf(_root) != _host.hierarchy.childCount - 1) _root.BringToFront();
-    }
-
-    private static List<League.Known> Harvest()
-    {
-        var list = new List<League.Known>();
-        var seen = new HashSet<League.Known>();
-        var stack = new Stack<(VisualElement, int)>();
-        stack.Push((_first, 0));
-        int visited = 0, texts = 0;
-        var sample = new List<string>();
-        while (stack.Count > 0 && visited < 4000)
-        {
-            var (e, d) = stack.Pop();
-            visited++;
-            if (e == null || d > 40) continue;
-            var t = e.TryCast<TextElement>();
-            if (t != null)
-            {
-                string s = Fm.Text(t.text ?? "").Trim();
-                texts++;
-                if (sample.Count < 12 && s.Length > 0) sample.Add(s.Length > 30 ? s.Substring(0, 30) : s);
-                if (s.Length > 2 && League.ByName.TryGetValue(s.ToLowerInvariant(), out var k) && seen.Add(k)) list.Add(k);
-            }
-            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
-        }
-        if (!_harvestLogged && _notes++ < 10)
-        {
-            _harvestLogged = true;
-            Out.Line($"clubsite: harvest {visited} elements, {texts} texts, {list.Count} matched ({League.ByName.Count} league names); sample: {string.Join(" | ", sample)}");
-        }
-        return list;
     }
 
     private static void Build(List<League.Known> players)
@@ -168,9 +137,11 @@ internal static class ClubSite
         head.style.backgroundColor = Hex(0x1A222D);
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
         // Fixed widths from the panel's width, the same in every row (flex shares let content shift them per row).
-        float avail = (float.IsNaN(_lastRect.width) ? 420f : _lastRect.width) - 28f - 20f - 4f - (42 + 40 + 52);
-        float nameW = Mathf.Max(90f, Mathf.Floor(avail * 0.56f)), bestW = Mathf.Max(80f, Mathf.Floor(avail - nameW));
-        H(head, "POS", 42, false); H(head, "PLAYER", nameW, false); H(head, "MINS", 40, true); H(head, "SCORE", 52, true); H(head, "BEST", bestW, false).style.paddingLeft = 10;
+        // 0.7.72: the name cell also holds the player hover icon (IconW), so it takes a larger share and SCORE is narrower
+        // (its badge is 32 wide): at the 424-wide panel the name keeps ~125 px, as wide as the longest short form needs.
+        float avail = (float.IsNaN(_lastRect.width) ? 420f : _lastRect.width) - 28f - 20f - 4f - (42 + 40 + 44);
+        float nameW = Mathf.Max(110f, Mathf.Floor(avail * 0.62f)), bestW = Mathf.Max(80f, Mathf.Floor(avail - nameW));
+        H(head, "POS", 42, false); H(head, "PLAYER", nameW, false).style.paddingLeft = IconW; H(head, "MINS", 40, true); H(head, "SCORE", 44, true); H(head, "BEST", bestW, false).style.paddingLeft = 10;
 
         int scored = 0;
         foreach (var k in players)
@@ -193,11 +164,13 @@ internal static class ClubSite
             string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
             Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
 
-            Fill(Lbl(Cell(r, nameW, false), League.ShortForm(k.Name), 12.5f, Text, true));
+            var score = tpl == null ? null : League.Score(tpl, k.Values);
+            var nc = Cell(r, nameW, false);
+            Icon(nc, k, tpl, trusted, score);
+            Fill(Lbl(nc, League.ShortForm(k.Name), 12.5f, Text, true));
             Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
 
-            var sc = Cell(r, 52, true);
-            var score = tpl == null ? null : League.Score(tpl, k.Values);
+            var sc = Cell(r, 44, true);
             if (score != null && trusted) { scored++; Badge(sc, score.Value.score.ToString(), Band(score.Value.score), Deep, 32, 18, 11.5f); }
             else Lbl(sc, "-", 12, Muted);
 
@@ -226,6 +199,50 @@ internal static class ClubSite
         note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
         if (_notes++ < 10) Out.Line($"clubsite: built {players.Count} players ({scored} scored), panel {_lastRect}");
+    }
+
+    // Nathan 22:40 (15 Dec, club overview): "Add a player hover on this screen". FM's player hover icon beside each name,
+    // as in Key Findings (PlayerIcon: FM's own card, bound under this screen's view). Rows with no FM player keep a spacer
+    // so the names line up.
+    private const float IconW = 30f;   // PlayerIcon's 22 px holder + its 8 px margin (left as FM's icon is in Key Findings: the same holder moves between screens)
+    private static int _iconNotes;
+    private static void Icon(VisualElement cell, League.Known k, League.Template tpl, bool trusted, (int score, int counted)? score)
+    {
+        Il2CppSystem.Object obj = null;
+        try { obj = k.Src?.Get(); } catch { }
+        VisualElement h = null;
+        if (obj != null)
+        {
+            var kk = k;
+            h = PlayerIcon.For(cell, obj, () => ClubTip(kk, tpl, trusted, score));
+        }
+        if (h != null) return;
+        if (_iconNotes++ < 2) Out.Line($"clubsite: no hover icon for {k.Name} ({(obj == null ? "no FM player" : "icon not made")})");
+        var gap = new VisualElement();
+        gap.style.width = IconW; gap.style.flexShrink = 0;
+        cell.Add(gap);
+    }
+
+    // Outlier's player tip: shown by the icon only if FM's own card can't be.
+    private static Tip.Info ClubTip(League.Known k, League.Template tpl, bool trusted, (int score, int counted)? score)
+    {
+        int nm = League.Measures.Length;
+        float pos = k.Values[nm], mins = k.Values[nm + 1];
+        var i = new Tip.Info { Title = k.Name, Accent = Family(tpl) };
+        string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
+        i.Row("Position", pn != "" ? $"{pn} \u00b7 {tpl?.Name}" : tpl?.Name ?? "-");
+        i.Row("Minutes", float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString());
+        if (score != null && trusted) i.Row("Data score", $"{score.Value.score} / 100", Band(score.Value.score));
+        if (trusted && tpl != null)
+            foreach (var mi in KeyMeasures(tpl))
+            {
+                float v = k.Values[mi];
+                if (float.IsNaN(v) || float.IsInfinity(v)) continue;
+                var pc = League.Pct(tpl, mi, v);
+                i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
+            }
+        i.Note = trusted ? $"Percentiles against {tpl?.Name.ToLowerInvariant()} peers in {League.Scope}" : $"Under {League.MinMinutes} minutes: too few to rate";
+        return i;
     }
 
     private static List<League.Known> DirectRead(float now)
@@ -304,7 +321,7 @@ internal static class ClubSite
             var src = Sources.Dequeue();
             var row = new float[fields.Length];
             for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
-            var kn = new League.Known { Name = "", Values = row };
+            var kn = new League.Known { Name = "", Values = row, Src = src };
             Direct.Add(kn);
             for (int f = 0; f < fields.Length; f++)
             {

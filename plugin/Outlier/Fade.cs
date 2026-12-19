@@ -118,18 +118,19 @@ internal static class Fade
     private static void PanelPostfix(VisualElement element)
     {
         try { ProcTime.Opened(element); } catch { }
+        try { ScreenTime.Opened(element, "screen"); } catch { }   // 0.7.64: background reads pause, the fill is timed
         // A1214-L16: the Continue/Processing card is shown at once (a fade from 0 there only delays the first look,
         // and FM may stall frames while it processes, holding the card faint).
         bool proc = false;
         try { proc = ProcTime.Contains(element); } catch { }
         try { if (!proc && In(element, 0.16f)) _panels++; } catch { }
         try { Finance.Look(element); } catch { }
-        try { NavGeo.Opened(element); } catch { }
         try { Slots.Watch(element); } catch { }
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
     {
+        try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
         try
         {
@@ -153,6 +154,7 @@ internal static class Fade
             if (Shown.Count > 400) Shown.Clear();
             Shown[key] = index;
             if (!known || was == index) return;
+            try { ScreenTime.Opened(__instance.hierarchy[index], "tab page"); } catch { }
             if (In(__instance.hierarchy[index], 0.14f)) _tabs++;
         }
         catch { }
@@ -243,7 +245,7 @@ internal static class Fade
     private static void Summary()
     {
         float now = Time.realtimeSinceStartup;
-        if (now < _sumAt || _panels + _tabs + _cards + Kinds.Count == 0 || _notes >= 12) return;
+        if (now < _sumAt || _panels + _tabs + _cards + Kinds.Count == 0 || _notes >= 5) return;   // 0.7.64: 5 (was 12; log budget)
         _sumAt = now + 60f;
         _notes++;
         Out.Line($"fade: {_panels} screens/popups, {_tabs} tab pages, {_cards} cards faded in so far; floating: " + (Kinds.Count == 0 ? "none" : string.Join(", ", System.Linq.Enumerable.Select(Kinds, kv => kv.Key + " " + kv.Value))));

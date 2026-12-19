@@ -943,6 +943,30 @@ def ui_trees():
                 i = [k['rid'] for k in kids].index(chart[0]); kids.insert(i + 1 if after else i, {'rid': a})
             t.save(); print('data hub: scatter tiles name their axes')
         else: print('SKIP: scatter tile layout', len(title), len(chart))
+    # Flat zone maps (ZoneMapTile_4x4: Defensive Actions and the other zone maps). FM sizes the pitch area inline (176 tall,
+    # no shrink, stretched, 8 below), which no stylesheet rule can change, so the values move to ultrawide.uss
+    # (olr-zone-area). There, when the plugin hides the competition line (Nathan 15 Dec 20:08: "the graph extended to fill
+    # the additional space"), the area and FM's picture take its room and plugin 0.7.70 spreads FM's zones over the picture.
+    # Checked first: the area is the picture's grandparent and its inline rule is FM's four values, used by it alone.
+    if 'ZoneMapTile_4x4' in objs:
+        t = Tree(objs['ZoneMapTile_4x4'])
+        pic = [rid for rid, r in t.refs.items() if 'zonalmap_pitch-flat-288px' in ((r.get('data') or {}).get('m_Classes') or [])]
+        area = t.refs[t.refs[pic[0]]['data']['m_Parent']['rid']]['data']['m_Parent']['rid'] if len(pic) == 1 else None
+        ri = t.refs[area]['data'].get('m_RuleIndex', -1) if area in t.refs else -1
+        sh = next((x for x in env.objects if x.path_id == t.tt['inlineSheet']['m_PathID']), None) if ri >= 0 else None
+        st = sh.read_typetree() if sh is not None else None
+        props = {p['m_Id']: p['m_Values'] for p in st['m_Rules'][ri]['m_Properties']} if st else {}
+        def px(pid):
+            v = props.get(pid) or []
+            return st['dimensions'][v[0]['valueIndex']] if len(v) == 1 and v[0]['m_ValueType'] == 3 else None
+        shared = sum(1 for r in t.refs.values() if (r.get('data') or {}).get('m_RuleIndex') == ri)
+        # 131087 height, 131085 flex-shrink, 131074 align-self, 131090 margin-bottom (fmui.PROPERTY_NAMES)
+        if (st and set(props) == {131087, 131085, 131074, 131090} and px(131087) == {'unit': 1, 'value': 176.0}
+                and px(131090) == {'unit': 1, 'value': 8.0} and shared == 1):
+            d = t.refs[area]['data']
+            d['m_RuleIndex'] = -1; d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-zone-area']
+            t.save(); print('data hub: flat zone map pitch area sized by the stylesheet')
+        else: print('SKIP: flat zone map pitch area is not the layout this was written for', len(pic), ri, sorted(props))
     if 'ScatterChartPlayerTeamSimpleGeometryTooltip' in objs and 'ScatterChartPlayerTeamGeometryTooltip' in objs:
         t = Tree(objs['ScatterChartPlayerTeamSimpleGeometryTooltip']); g = Tree(objs['ScatterChartPlayerTeamGeometryTooltip'])
         comp = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName', '').endswith('ComponentElement')]
@@ -990,9 +1014,15 @@ def ui_trees():
         if n == 2: t.save(); print('data hub: key findings radars larger, extended summary')
         else: print('SKIP: SpiderGraph-hero layout', n)
     # Team and Player Analytics: FM works out how many tiles fit on a row as the width over 312, the tile alone, but each tile
-    # also takes a gap of about 20 beside it, so at some widths the last tile of every row hangs off the right edge (on a
-    # 3440 screen, 7 to a row where 6.7 fit). The count now uses the tile and its gap (332), and the tiles stretch to fill
-    # the row, so a row is always as wide as the page and never wider.
+    # also takes a gap of 15.75 beside it (its right margin), so at some widths the last tile of every row hangs off the right
+    # edge (on a 3440 screen, 7 to a row where 6.7 fit). StretchElements does not widen the tiles (the row's list keeps the
+    # tiles' own width; measured in Nathan's 15 Dec 18:49 shots), so with 332 a 3440 row of 6 ended 184 screen px short of
+    # the scroll bar. The page is about 2,193 wide there (3,342 px at 1.524 px per unit): 348 keeps 6 a row and 6 x (348 +
+    # 15.75) = 2,182.5 fits with about 10 to spare (350 would leave 1.5 short with the last margin; Data's 15 Dec 19:04 note).
+    DH_TILE = 348.0
+    # The grid is tagged olr-dh-rows: its rows are as tall as their tallest tile (content-driven, unlike the Set Piece page's
+    # fixed grid), so a chart that only grows into free space gets none there. ultrawide.uss sizes hidden-caption scatter
+    # charts in these rows by this tag (Nathan's 21:12 log: Player Analytics charts stayed 110 with the line hidden).
     for blk in ('TeamAnalyticsBlock_20x8', 'PlayerAnalyticsBlock_20x8'):
         if blk not in objs: print('SKIP: no', blk); continue
         t = Tree(objs[blk]); n = 0
@@ -1001,11 +1031,12 @@ def ui_trees():
             if d.get('m_FullTypeName', '').endswith('GridSelector'):
                 x = t.sd(r)['data']
                 if x.get('DynamicColumnsNumber') == 1 and x.get('FixedElementSize') == 312.0:
-                    x['FixedElementSize'] = 332.0; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
+                    x['FixedElementSize'] = DH_TILE; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
+                    if 'olr-dh-rows' not in (d.get('m_Classes') or []): d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-dh-rows']
             if d.get('m_FullTypeName', '').endswith('SIScrollView'):
                 x = t.sd(r)['data']             # Team's page moved 450 per wheel notch (top to bottom in one); Player's uses the default
                 if x.get('mouseWheelScrollSize') == 450.0: x['mouseWheelScrollSize'] = 0.0; x['mouseWheelScrollSize_UxmlAttributeFlags'] = 0
-        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page')
+        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page (tiles %g), grid tagged olr-dh-rows' % DH_TILE)
         else: print('SKIP:', blk, 'grid layout', n)
     if STAT_PANELS: stat_bars(objs, Tree)
     # 7. Squad Planner: columns can be resized and moved by dragging their headers, as on the Squad screen, and spread to fill the

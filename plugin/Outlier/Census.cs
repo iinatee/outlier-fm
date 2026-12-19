@@ -15,22 +15,53 @@ internal static class Census
 {
     private static readonly List<VisualElement> Roots = new();
     private static float _tipAt;
-    private static Stack<(VisualElement, int)> _walk;
+    private static Stack<(VisualElement, int, int)> _walk;   // element, depth, next child to push (-1: not checked yet)
+    private static int _wideNotes;
     private static readonly List<string> Found = new();
     private static string _last;
     private static float _next;
     private static int _lines;
-    private const int PerFrame = 60, MaxLines = 25;
+    private const int PerFrame = 60, MaxLines = 5;   // 0.7.64: 5 screen lines (was 8; log budget)
+    private static uint _hv;
+    private static float _hvAt;
+    private static int _slowNotes, _matchSlow;
+    // 0.7.79: a walk when FM changed the screen's elements (checked every 2 s), one more 2.5 s after such a walk (FM fills
+    // text a few frames after it adds an element), and otherwise every 8 s as before (FM shows some panels by changing
+    // their display, which doesn't change the element count; a longer wait would delay what Outlier does to them).
+    private const float FollowUp = 2.5f, MaxAge = 8f;
+    private static float _followAt = -1f;
+    private static string _why;
+    private static int _walkElems, _walkFrames;
+    private static double _walkMs;
+    private static int _walkNotes, _walksHier, _walksFollow, _walksAge, _walksSum, _walkElemsSum, _sumNotes;
+    private static double _walkMsSum;
+    private static float _sumAt = -1f;
+    // set by the walk when it meets a match report tile: only then are elements checked for the report row's class
+    public static bool InMatchReport;
+    // 0.7.80: the last walk's element wrappers are held until the next walk ends. Il2CppInterop keeps one wrapper per element
+    // address in a weak cache, so the next walk's child reads find these instead of making a new finalizable wrapper for
+    // every element of every walk (0.7.79 run: ~380 B an element a walk, 13-56 MB a minute, the most garbage of any part).
+    // Holding them also keeps those elements' addresses from being reused until the next walk has replaced them.
+    private static List<VisualElement> _held = new(), _holding = new();
+    // 0.7.80: an age walk only when something on screen changed since the last walk began (panel.version counts every
+    // style, layout, text and hierarchy change); whatever the version says, a walk once 30 s have passed since the last
+    // one began (safety net: with the 8 s age and the 2 s checks it comes 30-40 s after the last walk)
+    private const float AgeForce = 30f;
+    private static uint _pv;
+    private static float _walkAt = -1f;
+    private static int _walksAgeSkipped;
+    private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
 
     public static void Seen(VisualElement e)
     {
         if (e == null) return;
         try
         {
-            var r = e.panel?.visualTree;
+            var p = e.panel;
+            var r = p?.visualTree;
             if (r == null) return;
             foreach (var x in Roots) if (x.Pointer == r.Pointer) return;
-            if (Roots.Count < 4) Roots.Add(r);
+            if (Roots.Count < 4) { Roots.Add(r); Ui.Hold(p); Expand.WatchClicks(r); }
         }
         catch { }
     }
@@ -45,33 +76,127 @@ internal static class Census
         if (Roots.Count == 0) return;
         try
         {
+            bool match = MatchMode.Live;
             if (_walk == null)
             {
-                if (now < _next) return;
-                _next = now + 2f;
-                _walk = new Stack<(VisualElement, int)>();
-                foreach (var r in Roots) _walk.Push((r, 0));
+                // 0.7.79: a follow-up falls due 2.5 s after a change walk, between the 2 s checks (never in a match)
+                bool followDue = !match && _followAt > 0 && now >= _followAt;
+                bool check = now >= _next;
+                if (!check && !followDue) return;
+                // 0.7.62: in a match, a walk at most every 10 s, looking only for the match's Key Statistics tables
+                if (check) _next = now + (match ? 10f : 2f);
+                // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s); 0.7.79: and one follow-up walk
+                uint hv = 0, pv = 0;
+                foreach (var r in Roots) { hv = unchecked(hv * 31 + Ui.HierVer(r)); pv = unchecked(pv * 31 + Ui.Ver(r)); }
+                bool changed = hv == 0 || hv != _hv;
+                bool follow = !changed && followDue;
+                bool aged = !changed && !follow && now - _hvAt >= MaxAge;
+                // 0.7.80: nothing at all changed on screen since the last walk began: the age walk would find what that one did
+                if (aged && pv != 0 && pv == _pv && _walkAt >= 0 && now - _walkAt < AgeForce) { _hvAt = now; _walksAgeSkipped++; return; }
+                if (!changed && !follow && !aged) return;
+                _hv = hv; _pv = pv; _walkAt = now;
+                // the 8 s fallback counts from the last walk that wasn't a follow-up, and a follow-up leaves the 2 s check
+                // times as they were, so every walk 0.7.78 made is still made (code review)
+                if (!follow) _hvAt = now;
+                _followAt = changed && !match ? now + FollowUp : -1f;
+                _why = changed ? "change" : follow ? "follow-up" : "age";
+                if (changed) _walksHier++; else if (follow) _walksFollow++; else _walksAge++;
+                _walk = new Stack<(VisualElement, int, int)>();
+                _holding.Clear();
+                foreach (var r in Roots) _walk.Push((r, 0, -1));
                 Found.Clear();
+                InMatchReport = false;
+                _walkElems = 0; _walkFrames = 0; _walkMs = 0;
             }
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : 1250);   // 0.25 ms a frame in a match, else 0.8
+            // 0.7.65 (B63 match minute 3: "worst 14.37 ms (census 14.4)"; slow checks of 3 to 28 ms on elements of every
+            // kind): in a match the census only hands tables to TableHeads, which looks at one a frame; the slowest check
+            // of a frame is logged with the garbage collections that ran meanwhile (3 lines kept for matches).
+            int gc0 = GC.CollectionCount(0), ig0 = GameGc();
+            double worst = 0;
+            VisualElement worstE = null;
             for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
             {
-                var (e, d) = _walk.Pop();
+                if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
+                var (e, d, k) = _walk.Pop();
                 if (e == null || d > 60) continue;
-                if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
-                if (e.name != null && e.name.StartsWith("olr-")) continue;
-                Note(e);
-                for (int i = e.hierarchy.childCount - 1; i >= 0; i--) _walk.Push((e.hierarchy[i], d + 1));
+                if (k >= 0) { PushKids(e, e.hierarchy, d, k, -1, t0, cap); continue; }   // a wide element's children, resumed
+                _holding.Add(e);
+                // 0.7.80: two flags read in the game instead of the resolved style (a new finalizable wrapper per element);
+                // the walk never enters a hidden element, so "it and its ancestors are displayed" is its own display. An
+                // element FM added in this very frame reads as hidden until its first layout: FM adding it changed the
+                // hierarchy version, so the next check walks again (a change walk out of a match also has a follow-up).
+                if (!e.areAncestorsAndSelfDisplayed || !e.visible) continue;
+                string nm = e.name ?? "";
+                if (nm.StartsWith("olr-", StringComparison.Ordinal)) continue;
+                _walkElems++;
+                long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (match) { if (e.TryCast<StreamedTable>() != null) TableHeads.Hand(e); }
+                else Note(e, nm);
+                double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (nms > worst) { worst = nms; worstE = e; }
+                var h = e.hierarchy;   // 0.7.80: read once (each read is a new boxed struct in the game and a wrapper here)
+                int kids = h.childCount;
+                if (kids > 400 && _wideNotes++ < 2) Out.Line($"census: #{nm} [{Fm.Cls(e)}] has {kids} children: pushed a few at a time");
+                if (d < 60) PushKids(e, h, d, kids - 1, kids, t0, cap);   // 0.7.80: deeper children are never looked at: not even wrapped
+            }
+            _walkFrames++;
+            _walkMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            if (worst > 2 && (match ? _matchSlow++ < 3 : _slowNotes++ < 6))
+            {
+                int ig = GameGc();
+                Out.Line($"census: {(match ? "match " : "")}slow check {worst:0.0} ms on #{worstE?.name} [{Fm.Cls(worstE)}]; .NET GC +{GC.CollectionCount(0) - gc0}, game GC {(ig >= 0 && ig0 >= 0 ? "+" + (ig - ig0) : "?")}");
             }
             if (_walk.Count > 0) return;
             _walk = null;
+            // 0.7.80: this walk's wrappers are the held ones now; the walk before's are let go
+            (_held, _holding) = (_holding, _held);
+            _holding.Clear();
+            WalkDone(now);
+            if (match) return;   // no screen line for the match's table-only walk
             Found.Sort(StringComparer.Ordinal);
             string sig = string.Join(" | ", Found);
             if (sig == _last || _lines >= MaxLines) return;
             _last = sig;
             _lines++;
-            Out.Line("census: " + (sig.Length > 600 ? sig.Substring(0, 600) + " …" : sig));
+            Out.Line("census: " + (sig.Length > 360 ? sig.Substring(0, 360) + " …" : sig));
         }
-        catch (Exception ex) { _walk = null; if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
+        catch (Exception ex)
+        {
+            _walk = null;
+            // 0.7.80 (code review): the cut walk's wrappers (the screen as it is now) are held in place of the last walk's,
+            // and the next age check walks again instead of taking the screen as already seen
+            if (_holding.Count > 0) { (_held, _holding) = (_holding, _held); _holding.Clear(); }
+            _pv = 0;
+            if (_lines++ < MaxLines) Out.Line("census: " + ex.Message);
+        }
+    }
+
+    // 0.7.79: what a walk cost (the first few walks, then a summary every 10 minutes, 3 at most)
+    private static void WalkDone(float now)
+    {
+        _walksSum++; _walkElemsSum += _walkElems; _walkMsSum += _walkMs;
+        if (_walkNotes < 3) { _walkNotes++; Out.Line($"census: walk ({_why}) of {_walkElems} elements in {_walkMs:0.0} ms over {_walkFrames} frames ({_held.Count} wrappers held for the next walk)"); }
+        if (_sumAt < 0) _sumAt = now;
+        if (now - _sumAt < 600f) return;
+        if (_sumNotes++ < 3)
+            Out.Line($"census: last {(now - _sumAt) / 60f:0} min: {_walksSum} walks ({_walksHier} on a change, {_walksFollow} follow-ups, {_walksAge} by age; {_walksAgeSkipped} age walks skipped, nothing had changed), {(_walksSum > 0 ? _walkElemsSum / _walksSum : 0)} elements and {(_walksSum > 0 ? _walkMsSum / _walksSum : 0):0.0} ms a walk, {_held.Count} element wrappers held");
+        _sumAt = now; _walksSum = _walkElemsSum = _walksHier = _walksFollow = _walksAge = _walksAgeSkipped = 0; _walkMsSum = 0;
+    }
+
+    // 0.7.75 (Nathan's B75 run: "Outlier's previous frame 115.0 ms (census 110.7)" in the game world, "census 19.3" in a
+    // match, with no element check over 2 ms): every child of an element was pushed at once, an interop call each
+    // (~4 us), outside the frame's time check, so an element with thousands of children cost a whole frame. Children are
+    // now pushed within the frame's time (checked every 32), the rest resumed on a later frame.
+    private static void PushKids(VisualElement e, VisualElement.Hierarchy h, int d, int k, int count, long t0, long cap)
+    {
+        int n = 0, c = count >= 0 ? count : h.childCount;   // 0.7.80: the caller's count (-1: resuming, read it again)
+        if (k >= c) k = c - 1;   // FM took children away since the last frame
+        for (; k >= 0; k--)
+        {
+            if ((++n & 31) == 0 && System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) { _walk.Push((e, d, k)); return; }
+            _walk.Push((h[k], d + 1, -1));
+        }
     }
 
     // Skin thread 00:15: a one-shot dump of an open nav dropdown (Tactics menu, settings menu) so the
@@ -122,23 +247,33 @@ internal static class Census
         for (int i = 0; i < e.hierarchy.childCount; i++) Dump(e.hierarchy[i], d + 1, max);
     }
 
-    private static void Note(VisualElement e)
+    private static void Note(VisualElement e, string nm)
     {
-        if (e.name == "FirstTeam") ClubSite.Notice(e);
-        else if (e.name == "SelectedRightPlayerSwitch") Compare.Notice(e);
-        else if (ProfileFill.Wants(e)) ProfileFill.Notice(e);
-        else if (Finance.Wants(e)) Finance.Notice(e);
-        else if (Staff.Wants(e)) Staff.Notice(e);
+        // 0.7.78 (code sweep 18 Dec): the element's name read once (each read is a call into the game and a new string;
+        // the checks below read it about ten times an element); 0.7.79: read by the walk, which needs it too
+        if (!InMatchReport && (nm == "OlrKits" || nm.IndexOf("MatchReport", StringComparison.Ordinal) >= 0)) InMatchReport = true;
+        // 0.7.80: a text element's wrapper and text are read once here and handed to the checks that want them (ProfileFill
+        // read the text twice and TextFixes a third time, each read a new string and each cast a new wrapper)
+        var te = e.TryCast<TextElement>();
+        string txt = te?.text;
+        if (nm == "FirstTeam") ClubSite.Notice(e);
+        else if (nm == "FixtureTeamBody") MatchUp.Notice(e);   // 0.7.82
+        else if (nm == "SelectedRightPlayerSwitch") Compare.Notice(e);
+        else if (ProfileFill.Wants(nm, txt)) ProfileFill.Notice(e);
+        else if (Finance.Wants(nm)) Finance.Notice(e);
+        else if (Staff.Wants(nm)) Staff.Notice(e);
         else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
-        else if (Kits.Wants(e)) Kits.Notice(e);
-        else if (ChipWrap.Wants(e)) ChipWrap.Notice(e);
-        else if (SignColour.Wants(e)) SignColour.Notice(e);
-        else TextFixes.Notice(e);
-        if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
+        else if (Kits.Wants(e, nm)) Kits.Notice(e);
+        else if (ChipWrap.Wants(e, nm)) ChipWrap.Notice(e);
+        else if (SignColour.Wants(nm)) SignColour.Notice(e);
+        else if (te != null) TextFixes.Notice(te, txt);
+        // 0.7.79: the class is looked for only while the one-shot diagnostic still wants a list (a call into the game and a
+        // new game string for every element of every walk, for good, after its one block was written)
+        if (LtDiag.Wanted && e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
-        string type;
-        try { type = e.GetIl2CppType().Name; } catch { type = "?"; }
-        if (type == "StreamedTable") TableHeads.Notice(e);
+        // 0.7.59: a type check, not a reflection name lookup per element
+        bool streamed = e.TryCast<StreamedTable>() != null;
+        if (streamed) TableHeads.Notice(e);
         if (Found.Count >= 40 || _lines >= MaxLines) return;
         var g = e.TryCast<ScalableBindableGridLayoutElement>();
         if (g != null)
@@ -148,9 +283,8 @@ internal static class Census
             Found.Add($"grid {set ?? "?"} #{e.name} {Size(e)}");
             return;
         }
-        string nm = e.name ?? "";
-        bool table = type.Contains("Table") || type.Contains("ListView") || type.Contains("Grid")
-                     || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
+        string type = streamed ? "StreamedTable" : "?";
+        bool table = streamed || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
         if (!table) return;
         var r = e.layout;
         if (float.IsNaN(r.width) || r.width < 400 || r.height < 150) return;

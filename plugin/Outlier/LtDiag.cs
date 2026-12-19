@@ -10,17 +10,20 @@ namespace Outlier;
 // (#RowContent in LiveTableRow) are only as wide as their content. For the first list with class
 // olr-lt-list on each screen, logs the chain from the list down to the first row's #RowContent:
 // type, name, classes, layout width, resolved flex settings, and which of width / minWidth / flexGrow
-// are set inline. Read-only. Logged 1 s after the list is found, once per list, at most 8 blocks.
+// are set inline. Read-only. Logged 1 s after the list is found, once per list, at most 1 block (0.7.61: 2, was 8; 0.7.62: 1;
+// ~5 KB of the 50 KB session log; layout dumps on request cover the rest).
 internal static class LtDiag
 {
     private static VisualElement _list;
     private static float _at;
     private static readonly HashSet<IntPtr> Done = new();
-    private static int _blocks;
+    private static int _blocks, _misses;
+    // 0.7.79: false once its one block is written (the census stops looking for the list's class)
+    public static bool Wanted => _blocks < 1 && _misses < 2;
 
     public static void Notice(VisualElement e)
     {
-        if (_blocks >= 8 || Done.Contains(e.Pointer) || (_list != null && _list.Pointer == e.Pointer)) return;
+        if (_blocks >= 1 || Done.Contains(e.Pointer) || (_list != null && _list.Pointer == e.Pointer)) return;
         _list = e;
         _at = Time.realtimeSinceStartup + 1f;
     }
@@ -33,7 +36,7 @@ internal static class LtDiag
         Done.Add(list.Pointer);
         if (list.panel == null) return;
         var path = new List<VisualElement>();
-        if (!Find(list, path, 0)) { Out.Line($"ltdiag: no #RowContent under the olr-lt-list (list {Describe(list)})"); return; }
+        if (!Find(list, path, 0)) { if (_misses++ < 2) Out.Line($"ltdiag: no #RowContent under the olr-lt-list (list {Describe(list)})"); return; }
         var sb = new StringBuilder();
         sb.Append($"ltdiag: block {++_blocks}, {path.Count} elements from the list to #RowContent");
         foreach (var e in path) sb.Append("\n    ").Append(Describe(e));

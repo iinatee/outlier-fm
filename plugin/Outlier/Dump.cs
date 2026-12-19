@@ -31,7 +31,8 @@ internal static class Dump
     private const float Every = 1.5f;
     private const int MaxElements = 6000, MaxBytes = 2_000_000, MaxMatches = 6;
 
-    private sealed class Req { public string Id, Sel; public int Up; public bool All; public bool Waiting; }
+    private sealed class Req { public string Id, Sel; public int Up; public bool All; public bool Waiting; public float At; }
+    private const float GiveUpAfter = 600f;   // 0.7.78 (code sweep 18 Dec): a request not met in 10 min is dropped (each pass walks the whole UI)
 
     private static readonly List<Req> Pending = new();
     private static readonly HashSet<string> Done = new();
@@ -39,20 +40,32 @@ internal static class Dump
     private static float _next;
     private static int _notes;
 
+    private static System.Threading.Timer _reader;
+    private static volatile string _fileBody, _readError;
+
     public static void Tick(float now)
     {
         if (now < _next) return;
         _next = now + Every;
-        string file = Path.Combine(Out.Dir, "dump-requests.txt");
+        // 0.7.56: the file is read on a background timer (no disk access on the game's thread); compared here.
+        _reader ??= new System.Threading.Timer(_ =>
+        {
+            try
+            {
+                string file = Path.Combine(Out.Dir, "dump-requests.txt");
+                if (!File.Exists(file)) { _fileBody = null; return; }
+                using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var sr = new StreamReader(fs);
+                _fileBody = sr.ReadToEnd();
+            }
+            catch (Exception e) { _readError = e.Message; }
+        }, null, 0, 1500);
         try
         {
-            // 0.7.40 (Gate B11: a second request a minute later was never read although the mtime changed):
-            // the file is tiny, so its CONTENT is compared every pass instead of trusting the timestamp.
-            if (File.Exists(file))
+            if (_readError != null) { var m = _readError; _readError = null; throw new IOException(m); }
+            string body = _fileBody;
+            if (body != null)
             {
-                string body;
-                using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var sr = new StreamReader(fs)) body = sr.ReadToEnd();
                 // read once the content has stayed the same for one pass (never a half-written line)
                 if (body != _body) { if (body == _seen) { _body = body; Read(body); } else _seen = body; }
             }
@@ -70,7 +83,8 @@ internal static class Dump
             catch (Exception e) { Note($"dump: {r.Id}: search failed: {e.Message}"); Pending.RemoveAt(i); continue; }
             if (hits.Count == 0)
             {
-                if (!r.Waiting) { r.Waiting = true; Note($"dump: {r.Id}: '{r.Sel}' not on screen yet, waiting"); }
+                if (!r.Waiting) { r.Waiting = true; r.At = now; Note($"dump: {r.Id}: '{r.Sel}' not on screen yet, waiting"); }
+                else if (now - r.At > GiveUpAfter) { Pending.RemoveAt(i); Done.Add(r.Id); Note($"dump: {r.Id}: '{r.Sel}' never came on screen in {GiveUpAfter / 60f:0} min; dropped"); continue; }
                 if (r.Sel == "pointer") Pending.RemoveAt(i); // the mouse moment has passed
                 continue;
             }

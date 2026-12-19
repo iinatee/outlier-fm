@@ -74,6 +74,7 @@ internal static class Expand
         if (sw == null || sw.name != SwitchName) return;
         if (_switch != null && _switch.Pointer == sw.Pointer) return;
         Close("new Data Hub");
+        DropNames();
         _root?.RemoveFromHierarchy();
         _root = null;
         _elsewhere = false;
@@ -140,17 +141,79 @@ internal static class Expand
     private static readonly HashSet<IntPtr> NotInCard = new();
     private static float _cardAt;
 
+    // 0.7.63 (B59: "expand" 92 ms and 58 ms on opening a player's profile, 13 "matched no tile" cards in one session):
+    // FM builds a card for many pizzas that are simply part of a page (the profile's attribute pizza, Key Findings'
+    // tiles), and every one of them sent Outlier through the whole screen, up to 3 times, looking for an analytics
+    // grid. FM opens a tile's card for a click on that tile, so a card is now looked at only if a left click came
+    // in the 2 s before it, and the click's own element says which tile and grid (walking up from it, nothing is
+    // searched). Any other card is FM's and is left alone at once.
+    private const float ClickWindow = 2f;
+    private static VisualElement _downEl;
+    private static float _downAt = -100f;
+    private static int _skipped;
+    private static readonly HashSet<IntPtr> ClickRoots = new();
+    private static readonly Dictionary<IntPtr, (VisualElement Grid, VisualElement Tile)> Clicks = new();
+
+    // From Census.Seen: every panel Outlier meets (at most 4) gets one root listener that remembers the last left click.
+    internal static void WatchClicks(VisualElement root)
+    {
+        if (root == null || ClickRoots.Contains(root.Pointer)) return;
+        ClickRoots.Add(root.Pointer);
+        try
+        {
+            Action<PointerDownEvent> down = e =>
+            {
+                try
+                {
+                    if (e.button != 0) return;
+                    _downEl = e.target?.TryCast<VisualElement>();
+                    _downAt = Time.realtimeSinceStartup;
+                }
+                catch { }
+            };
+            var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+            HookKeep.Add(down); HookKeep.Add(dd);
+            root.RegisterCallback<PointerDownEvent>(dd, TrickleDown.TrickleDown);
+            Note($"expand: watching clicks on #{root.name} (a tile's card is recognised by the click that opened it)");
+        }
+        catch (Exception e) { Note("expand: click watch: " + e.Message); }
+    }
+
     private static void NoticeCard(VisualElement card)
     {
         if (card == null || Cards.ContainsKey(card.Pointer)) return;
+        float now = Time.realtimeSinceStartup;
+        // a card built with no click just before it is part of a page, not a tile's card (until the first click is
+        // seen, every card is looked at as before: the click watch may not be on its panel)
+        if ((_downEl == null || now - _downAt > ClickWindow) && _downAt > 0f) { _skipped++; return; }
         if (Cards.Count > 40) Cards.Clear();
-        Cards[card.Pointer] = (card, Time.realtimeSinceStartup);
+        Cards[card.Pointer] = (card, now);
+    }
+
+    // The tile and grid under the last click: the nearest tile container above the clicked element (as Tiles() finds
+    // a tile from its chart) and the grid around it: the Data Hub's shown grid when the tile is in it, else the
+    // outermost GridSelector above the tile (the one the old whole-screen search took). Nulls if the click wasn't
+    // on a tile in a grid.
+    private static (VisualElement Grid, VisualElement Tile) Clicked(VisualElement el)
+    {
+        VisualElement tile = null, grid = null;
+        var shown = ShownGrid();
+        int up = 0;
+        for (var a = el; a != null && up < 120; a = a.hierarchy.parent, up++)
+        {
+            if (a.name == RootName || a.name == "olr-keyfindings") return (null, null);
+            if (tile == null) { if (a.name == "layout-tile-base-container") tile = a; continue; }
+            if (shown != null && a.Pointer == shown.Pointer) return (shown, tile);
+            if (a.TryCast<GridSelector>() != null) grid = a;
+        }
+        return (grid, tile);
     }
 
     // From the scatter postfix and KeyFindings.Notice (spider charts): a chart inside one of FM's cards.
     public static void NoticeChart(VisualElement chart)
     {
         if (chart == null || NotInCard.Contains(chart.Pointer)) return;
+        Census.Seen(chart);   // 0.7.63: its panel's clicks are watched from the first chart on
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
             if (a.name == RootName || a.name == "olr-keyfindings") break;
@@ -177,6 +240,11 @@ internal static class Expand
         return false;
     }
 
+    private static uint _readHv;
+    private static float _readHvAt;
+
+    // Cards that came just after a click (NoticeCard): the click's tile is checked against the card's chart; the click's
+    // grid is searched only if that tile doesn't match, once per card.
     private static void TryCards(float now)
     {
         List<IntPtr> drop = null;
@@ -186,66 +254,46 @@ internal static class Expand
             try
             {
                 if (card.panel == null || now - at > 15f) { (drop ??= new()).Add(kv.Key); continue; }
-                var grid = ShownGrid();
-                if (grid != null && IsAncestor(card, _switch)) continue;
+                if (_switch != null && IsAncestor(card, _switch)) { (drop ??= new()).Add(kv.Key); continue; }   // a card inside the Data Hub's own pages
+                if (!Clicks.TryGetValue(kv.Key, out var hit))
+                {
+                    hit = _downEl != null && _downEl.panel != null && at - _downAt <= ClickWindow ? Clicked(_downEl) : (null, null);
+                    // no click seen yet this session (the click watch not on this panel): the Data Hub's shown grid,
+                    // searched for the card's chart as before 0.7.63
+                    if (hit.Tile == null && _downAt <= 0f) { var sg = ShownGrid(); if (sg != null) hit = (sg, null); }
+                    if (Clicks.Count > 40) Clicks.Clear();
+                    Clicks[kv.Key] = hit;
+                }
+                if (hit.Grid == null || (hit.Tile == null && _downAt > 0f)) { (drop ??= new()).Add(kv.Key); continue; }   // the click wasn't on an analytics tile
                 if (!Displayed(card, null)) continue;
                 var chart = ChartIn(card);
-                if (chart == null) continue; // FM fills the card a frame or two later
-                var tile = grid == null ? null : Match(grid, chart);
+                if (chart == null) { if (now - at > 1.5f) (drop ??= new()).Add(kv.Key); continue; } // FM fills the card a frame or two later; a card with no chart by 1.5 s is not an analytics card (0.7.59: was polled for 15 s)
+                (drop ??= new()).Add(kv.Key);   // decided now, either way
+                var grid = hit.Grid;
+                if (grid.panel == null) continue;
+                string want = Fingerprint(chart);
+                var c0 = want == null || hit.Tile == null ? null : ChartIn(hit.Tile);
+                var tile = c0 != null && Fingerprint(c0) == want ? hit.Tile : Match(grid, chart);
                 if (tile == null)
                 {
-                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other
-                    // analytics grids open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
-                    var (g2, t2, pin) = Elsewhere(card, chart);
-                    if (t2 != null) { UseContext(pin); grid = g2; tile = t2; }
-                }
-                if (tile == null)
-                {
-                    if (now - at > 2f) { (drop ??= new()).Add(kv.Key); Note($"expand: FM card with a {chart.GetType().Name} matched no tile{(grid != null ? " on #" + grid.name : "")}; left as FM's"); }
+                    Note($"expand: FM card with a {chart.GetType().Name} matched no tile on #{grid.name}; left as FM's");
                     continue;
                 }
-                (drop ??= new()).Add(kv.Key);
+                var shown = ShownGrid();
+                if (shown == null || grid.Pointer != shown.Pointer)
+                {
+                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other analytics grids
+                    // open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
+                    var pin = PinFor(grid);
+                    Note($"expand: card's tile found from the click in a {grid.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0})");
+                    UseContext(pin);
+                }
                 Open(grid, tile, card);
                 break;
             }
             catch (Exception e) { (drop ??= new()).Add(kv.Key); Note("expand: card: " + e.Message); }
         }
-        if (drop != null) foreach (var k in drop) Cards.Remove(k);
-    }
-
-    // An analytics grid outside the Data Hub (FM's GridSelector of analytics tiles) with a tile showing the
-    // card's chart, and the block our view should cover: the analytics panel around the grid.
-    private static (VisualElement Grid, VisualElement Tile, VisualElement Pin) Elsewhere(VisualElement card, VisualElement chart)
-    {
-        var top = card.panel?.visualTree;
-        if (top == null) return (null, null, null);
-        var tbr = top.worldBound;
-        var stack = new Stack<VisualElement>();
-        stack.Push(top);
-        int seen = 0;
-        while (stack.Count > 0 && seen < 30000)
-        {
-            var e = stack.Pop();
-            seen++;
-            if (e == null || e.Pointer == card.Pointer || (_root != null && e.Pointer == _root.Pointer)) continue;
-            if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
-            // FM parks hidden pages far off screen (x -49957 seen 23:10): skip them and everything in them.
-            var wb = e.worldBound;
-            if (!float.IsNaN(wb.width) && wb.width > 0 && (wb.xMax < tbr.xMin - 4 || wb.xMin > tbr.xMax + 4 || wb.yMax < tbr.yMin - 4 || wb.yMin > tbr.yMax + 4)) continue;
-            if (e.TryCast<GridSelector>() != null)
-            {
-                var t = Match(e, chart);
-                if (t != null)
-                {
-                    var pin = PinFor(e);
-                    Note($"expand: card's tile found in a {e.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0}, {seen} elements looked at)");
-                    return (e, t, pin);
-                }
-                continue;
-            }
-            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push(e.hierarchy[i]);
-        }
-        return (null, null, null);
+        if (drop != null) foreach (var k in drop) { Cards.Remove(k); Clicks.Remove(k); }
     }
 
     // The analytics panel around a grid: the outermost ancestor (up to 6 levels) still well inside the screen.
@@ -269,6 +317,7 @@ internal static class Expand
     {
         if (pin == null || (_switch != null && _switch.Pointer == pin.Pointer)) return;
         Close("other analytics panel");
+        DropNames();
         _root?.RemoveFromHierarchy();
         _root = null;
         _switch = pin;
@@ -279,6 +328,12 @@ internal static class Expand
 
     private static bool _elsewhere;
     internal static VisualElement DataHubSwitch => _elsewhere ? null : _switch;
+
+    // 0.7.64: Outlier's opened-tile view is up (the visuals band hides under it).
+    internal static bool ViewUp
+    {
+        get { try { return _tile != null && _root != null && _root.panel != null && _root.style.display.value == DisplayStyle.Flex; } catch { return false; } }
+    }
 
     private static VisualElement ChartIn(VisualElement root)
     {
@@ -325,8 +380,11 @@ internal static class Expand
         return sb.ToString();
     }
 
+    private static int _skipNoted, _skipNotes;
+
     public static void Tick(float now)
     {
+        if (_skipped >= _skipNoted + 10 && _skipNotes < 3) { _skipNotes++; _skipNoted = _skipped; Note($"expand: {_skipped} FM cards so far came with no click just before them (part of a page): left alone, nothing searched"); }
         TickOrphan(now);
         try { CheckFit(); } catch { _fitNoted = true; }
         if (_switch == null)
@@ -339,6 +397,7 @@ internal static class Expand
         {
             DropCard(now);
             Close("Data Hub left the screen");
+            DropNames();
             _root?.RemoveFromHierarchy();
             _root = null;
             _switch = _host = null;
@@ -381,6 +440,10 @@ internal static class Expand
         Place();
         if (now < _readAt) return;
         _readAt = now + (_sig == null ? 0.3f : 2f);
+        // 0.7.59: once built, read FM's tiles again only when the screen's elements changed (or every 10 s)
+        bool names = _nameDue;
+        _nameDue = false;
+        if (_sig != null && !names && !Ui.Changed(Ui.HierVer(_grid), ref _readHv, now, ref _readHvAt, 10f)) return;
         var m = Read(_tile);
         if (m == null) return;
         if (m.Sig == _sig) return;
@@ -392,24 +455,38 @@ internal static class Expand
 
     private static int _events;
 
+    // 0.7.78 (code sweep 18 Dec): one set of listeners for every grid, finding its grid from the event. Each grid used to
+    // get its own closures (kept for good in HookKeep), and they held that visit's analytics page, and everything under
+    // it, for the rest of the session: one page more on every Data Hub visit.
+    private static EventCallback<PointerDownEvent> _gridDown;
+    private static EventCallback<PointerUpEvent> _gridUp;
+    private static EventCallback<ClickEvent> _gridClick;
+    private static int _hookNotes;
+
+    private static VisualElement GridOf(UnityEngine.UIElements.EventBase e) { try { return e.currentTarget?.TryCast<VisualElement>(); } catch { return null; } }
+
     private static void Hook(VisualElement grid)
     {
         Hooked[grid.Pointer] = grid;
         try
         {
-            Action<PointerDownEvent> down = e => { try { OnDown(grid, e); } catch (Exception ex) { Note("expand: down: " + ex.Message); } };
-            Action<PointerUpEvent> up = e => { try { OnUp(grid, e); } catch (Exception ex) { Note("expand: up: " + ex.Message); } };
-            Action<ClickEvent> click = e => { try { if (Supported(grid, e.target) != null) e.StopImmediatePropagation(); } catch { } };
-            var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
-            var ud = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
-            var cd = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
-            HookKeep.Add(down); HookKeep.Add(up); HookKeep.Add(click); HookKeep.Add(dd); HookKeep.Add(ud); HookKeep.Add(cd);
-            grid.RegisterCallback<PointerDownEvent>(dd, TrickleDown.TrickleDown);
-            grid.RegisterCallback<PointerUpEvent>(ud, TrickleDown.TrickleDown);
-            grid.RegisterCallback<ClickEvent>(cd, TrickleDown.TrickleDown);
-            Out.Line($"expand: listening for tile clicks on #{grid.name}");
+            if (_gridDown == null)
+            {
+                Action<PointerDownEvent> down = e => { try { var g = GridOf(e); if (g != null) OnDown(g, e); } catch (Exception ex) { Note("expand: down: " + ex.Message); } };
+                Action<PointerUpEvent> up = e => { try { var g = GridOf(e); if (g != null) OnUp(g, e); } catch (Exception ex) { Note("expand: up: " + ex.Message); } };
+                Action<ClickEvent> click = e => { try { var g = GridOf(e); if (g != null && Supported(g, e.target) != null) e.StopImmediatePropagation(); } catch { } };
+                var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+                var ud = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
+                var cd = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
+                HookKeep.Add(down); HookKeep.Add(up); HookKeep.Add(click); HookKeep.Add(dd); HookKeep.Add(ud); HookKeep.Add(cd);
+                _gridDown = dd; _gridUp = ud; _gridClick = cd;
+            }
+            grid.RegisterCallback<PointerDownEvent>(_gridDown, TrickleDown.TrickleDown);
+            grid.RegisterCallback<PointerUpEvent>(_gridUp, TrickleDown.TrickleDown);
+            grid.RegisterCallback<ClickEvent>(_gridClick, TrickleDown.TrickleDown);
+            if (_hookNotes++ < 4) Out.Line($"expand: listening for tile clicks on #{grid.name}");   // 0.7.78: capped (was a line per visit)
         }
-        catch (Exception e) { Out.Line($"expand: could not listen on #{grid.name}: {e.GetType().Name}: {e.Message}"); }
+        catch (Exception e) { if (_hookNotes++ < 4) Out.Line($"expand: could not listen on #{grid.name}: {e.GetType().Name}: {e.Message}"); }
     }
 
     private static void OnDown(VisualElement grid, PointerDownEvent e)
@@ -466,7 +543,22 @@ internal static class Expand
 
     // Every tile with a chart Outlier draws: the nearest tile container around each chart (FM nests the
     // analytics tiles inside one big block tile, so the outermost container is the whole block).
+    // 0.7.78 (code sweep 18 Dec): one walk a frame: a build asked for the list two or three times (bar, pool, match).
+    private static List<VisualElement> _tilesNow;
+    private static IntPtr _tilesNowGrid;
+    private static int _tilesFrame = -1;
+
     private static List<VisualElement> Tiles(VisualElement grid)
+    {
+        int frame = Time.frameCount;
+        if (_tilesNow != null && frame == _tilesFrame && grid.Pointer == _tilesNowGrid) return _tilesNow;
+        _tilesNow = TilesNow(grid);
+        _tilesFrame = frame;
+        _tilesNowGrid = grid.Pointer;
+        return _tilesNow;
+    }
+
+    private static List<VisualElement> TilesNow(VisualElement grid)
     {
         var list = new List<VisualElement>();
         var seen = new HashSet<IntPtr>();
@@ -519,7 +611,7 @@ internal static class Expand
         }
         _root.style.display = DisplayStyle.Flex;
         if (!switching) { Fade.In(_root, 0.16f); _fadedTile = tile.Pointer; }
-        Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
+        if (_openNotes++ < 6) Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
     }
 
     // Where our view goes when it replaces a card: beside the card's full-screen layer (not inside it,
@@ -765,14 +857,18 @@ internal static class Expand
     // (its .HasSIClickable class) on the name and on its small button wrapper, once per header.
     private static IntPtr _tabsMarked;
 
+    private static VisualElement _header;
     private static VisualElement Header()
     {
+        // 0.7.59: found once while it stays attached (the search climbs to large ancestors)
+        if (_header != null && _header.panel != null) return _header;
+        _header = null;
         int up = 0;
         for (var a = _switch?.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
         {
             VisualElement h = null;
             try { h = a.Q("ReportHeader", (string)null); } catch { }
-            if (h != null) return h;
+            if (h != null) return _header = h;
         }
         return null;
     }
@@ -923,7 +1019,7 @@ internal static class Expand
             _lastRect = r;
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
-            Note($"expand: pinned to {r} in #{parent.name}");
+            if (_pinNotes++ < 4) Note($"expand: pinned to {r} in #{parent.name}");
         }
     }
 
@@ -938,7 +1034,13 @@ internal static class Expand
         var axes = new List<string>();
         foreach (var t in Walk(tile))
         {
-            if (!Displayed(t, tile)) continue;
+            if (!Displayed(t, tile))
+            {
+                // 0.7.78 (code sweep 18 Dec): Captions hides FM's competition line (#Title, olr-scatter-caption) when every
+                // tile shows the same one; the opened tile still names its competition in the bar
+                if (m.Comp == "" && CaptionHidden(t, tile)) { string ct = TextOf(t); if (!string.IsNullOrWhiteSpace(ct)) m.Comp = Clean(ct); }
+                continue;
+            }
             scatter ??= t.TryCast<FMScatterChart>();
             spider ??= t.TryCast<FMSpiderChart>();
             string txt = TextOf(t);
@@ -977,8 +1079,22 @@ internal static class Expand
         return m;
     }
 
-    private static readonly Dictionary<IntPtr, (string Raw, string Name)> NameCache = new();
+    // 0.7.78 (code sweep 18 Dec): each entry keeps its reference, so FM can't free it and hand its address to another
+    // team or player while the name is cached; an unanswered ask is repeated twice, 4 s apart; the cache and the
+    // asks are dropped with each Data Hub visit and capped.
+    private sealed class NameHit { public string Raw, Name; public DynamicReference Ref; public float At; public int Asks; }
+    private static readonly Dictionary<IntPtr, NameHit> NameCache = new();
     private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
+    private static readonly List<float> HandleAt = new();   // when each ask in Handles was made (same order)
+    private static bool _nameDue;   // an asked name arrived: read the tile again soon (past the 10 s gate)
+
+    private static void DropNames()
+    {
+        NameCache.Clear();
+        Fm.Release(Handles);
+        HandleAt.Clear();
+        _nameDue = false;
+    }
 
     private static Sc ReadScatter(FMScatterChart ch)
     {
@@ -1026,7 +1142,9 @@ internal static class Expand
     // field called something with "name", else asked for through FM's bindings (answers arrive later).
     private static (string Raw, string Name) NameOf(DynamicReference r)
     {
-        if (NameCache.TryGetValue(r.Pointer, out var hit)) return hit;
+        float now = Time.realtimeSinceStartup;
+        if (NameCache.TryGetValue(r.Pointer, out var hit) && (hit.Name != null || hit.Asks >= 3 || now - hit.At < 4f))
+            return (hit.Raw, hit.Name);
         string raw = null, name = null;
         try
         {
@@ -1040,37 +1158,63 @@ internal static class Expand
             }
         }
         catch { }
-        if (!string.IsNullOrWhiteSpace(name)) { NameCache[r.Pointer] = (raw, name); return (raw, name); }
-        NameCache[r.Pointer] = (null, null);
-        Ask(r);
+        if (NameCache.Count > 3000) { DropNames(); hit = null; }
+        if (!string.IsNullOrWhiteSpace(name)) { NameCache[r.Pointer] = new NameHit { Raw = raw, Name = name, Ref = r, At = now }; return (raw, name); }
+        if (hit == null) { hit = new NameHit { Ref = r }; NameCache[r.Pointer] = hit; }
+        hit.At = now;
+        hit.Asks++;
+        Ask(r, hit);
         return (null, null);
     }
 
-    private static void Ask(DynamicReference r)
+    private static void Ask(DynamicReference r, NameHit hit)
     {
         var key = r.Pointer;
+        float asked = Time.realtimeSinceStartup;
         bool done = false, person = false;
         foreach (var path in new[] { "Player.Name", "Person.Name", "Name", "Team.Name" })
         {
             bool isPerson = path.StartsWith("P");
             try
             {
-                Handles.Add(Fm.Request(Fm.AsTyped(r), path, v =>
+                var h = Fm.Request(Fm.AsTyped(r), path, v =>
                 {
                     // A player's own name wins over his club's, whichever answers first (Player Analytics).
                     if (v == null || person || (done && !isPerson)) return;
                     string s = null;
                     try { s = v.AsString(); } catch { }
                     if (string.IsNullOrWhiteSpace(s)) return;
+                    // an answer for a visit already dropped is ignored (its address may name someone else now)
+                    if (!NameCache.TryGetValue(key, out var cur) || cur != hit) return;
                     done = true;
                     person = isPerson;
-                    NameCache[key] = (s.IndexOf('\x02') >= 0 ? s : null, Fm.Text(s));
-                    _readAt = 0; // pick the name up on the next tick
-                }));
+                    hit.Raw = s.IndexOf('\x02') >= 0 ? s : null;
+                    hit.Name = Fm.Text(s);
+                    // 0.7.78: picked up by a read a quarter of a second on, so names arriving together make one read
+                    float soon = Time.realtimeSinceStartup + 0.25f;
+                    if (_readAt > soon) _readAt = soon;
+                    _nameDue = true;
+                });
+                Handles.Add(h);
+                HandleAt.Add(asked);
             }
             catch { }
         }
-        if (Handles.Count > 600) Fm.Release(Handles);
+        // 0.7.78: only asks older than 10 s are let go (a newer one may not be answered yet; letting it go lost the name
+        // for good), and the oldest beyond 3,000
+        if (Handles.Count > 600)
+        {
+            int n = 0;
+            while (n < HandleAt.Count && asked - HandleAt[n] > 10f) n++;
+            if (Handles.Count - n > 3000) n = Handles.Count - 3000;
+            if (n > 0)
+            {
+                var old = Handles.GetRange(0, n);
+                Handles.RemoveRange(0, n);
+                HandleAt.RemoveRange(0, n);
+                Fm.Release(old);
+            }
+        }
     }
 
     private static void DumpRef(DynamicReference r)
@@ -1132,7 +1276,9 @@ internal static class Expand
         centre.style.flexShrink = 0;
         string comp = CompText(m.Comp);
         if (comp == "") comp = CompText(GridComp());
-        if (comp != "") _lastComp = comp; else comp = _lastComp;
+        // 0.7.78: the last tile's competition stands in only on the same grid (it was kept across screens and saves)
+        if (comp != "") { _lastComp = comp; _lastCompGrid = _grid?.Pointer ?? IntPtr.Zero; }
+        else if (_grid != null && _lastCompGrid == _grid.Pointer) comp = _lastComp;
         if (comp != "")
         {
             var cl = Lbl(centre, comp, 14, Text, true);
@@ -1154,10 +1300,11 @@ internal static class Expand
             _body.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.In(_body, 0.2f, 0.3f);
         }
-        Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
+        if (_builtNotes++ < 6) Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
     }
 
     private static string _lastComp = "";
+    private static IntPtr _lastCompGrid;
     private static IntPtr _fadedTile;
 
     // FM writes the competition line as "Eredivisie, This Season" on some tiles and leaves it off others.
@@ -1180,11 +1327,19 @@ internal static class Expand
             {
                 if (t.name != "Title") continue;
                 string txt = TextOf(t);
-                if (!string.IsNullOrWhiteSpace(txt) && Displayed(t, _grid)) return txt;
+                if (!string.IsNullOrWhiteSpace(txt) && (Displayed(t, _grid) || CaptionHidden(t, _grid))) return txt;
             }
         }
         catch (Exception e) { Note("expand: comp: " + e.Message); }
         return "";
+    }
+
+    // FM's competition line hidden by Captions alone: the #Title itself is out of the layout, everything above it shown.
+    private static bool CaptionHidden(VisualElement t, VisualElement top)
+    {
+        if (t.name != "Title" || !t.ClassListContains("olr-scatter-caption")) return false;
+        var p = t.hierarchy.parent;
+        return p != null && Displayed(p, top);
     }
 
     private static void Go(int step)
@@ -1806,7 +1961,7 @@ internal static class Expand
     private static bool _fitNoted;
     internal static void CheckFit()
     {
-        if (_fitNoted || _fitTable == null || _fitTable.panel == null) return;
+        if (_fitNoted || _notes >= 80 || _fitTable == null || _fitTable.panel == null) return;   // 0.7.78: no walk once notes stop
         var tb = _fitTable.layout; var bb = _fitBox.layout;
         if (float.IsNaN(tb.height) || tb.height < 10 || float.IsNaN(bb.height) || bb.height < 10) return;
         _fitNoted = true;
@@ -1984,6 +2139,10 @@ internal static class Expand
         if (s.StartsWith("Performing ", StringComparison.OrdinalIgnoreCase)) s = s.Substring(11);
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s.Substring(1) : s;
     }
+
+    // 0.7.64 (B61 log 50.3 KB, over the 50 KB budget; expand's 76 lines were 8.1 KB): the lines that repeat with every
+    // opened tile have their own caps, so they no longer spend the rest's.
+    private static int _openNotes, _pinNotes, _builtNotes;
 
     private static void Note(string s)
     {

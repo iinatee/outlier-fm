@@ -401,17 +401,26 @@ _TONE_PATHS = (b'TitlebarBackgroundColour',)  # club and nation only; competitio
 _TONED_HEADERS_GW = ('NewsStoryHeaderDynamicBackground',)
 
 
-def _tone_headers(ctx, names, uid):
+def _tone_headers(ctx, names, uid, paths=_TONE_PATHS):
     done = []
     for name in names:
         t = ctx.tree(name)
         if not t: print(f'SKIP: toned headers: {name} not found'); continue
         if t.with_class('olr-hdr-tone'): continue
         grads = [rid for rid, r in t.refs.items() if isinstance((t.sd(r) or {}).get('data', {}).get('BindGradientFunc'), dict)
-                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in _TONE_PATHS)]
+                 and any(c in bytes(t.sd(r)['data']['BindGradientFunc']['m_inputs']['m_variable']['m_argumentBytes'] or []) for c in paths)]
         if not grads: print(f'SKIP: toned headers: no colour gradient in {name}'); continue
+        donor = None
+        try: t.plain_ve()
+        except StopIteration:   # e.g. ClubSiteHeader holds no plain VisualElement to copy: borrow one from a sibling header
+            for other in names:
+                d = ctx.tree(other) if other != name else None
+                try: donor = d and (d.plain_ve(), d); break
+                except StopIteration: continue
+            if not donor: print(f'SKIP: toned headers: no element to copy for {name}'); continue
+            src, d = donor; t.plain_ve = lambda: src
         for k, g in enumerate(grads):
-            veil, _ = t.add_ve(g, ['olr-hdr-tone'], 'OlrHeaderTone', uid + 10 * k)
+            veil, _ = t.add_ve(g, ['olr-hdr-tone'], 'OlrHeaderTone', uid + 10 * k, sd_template=donor and donor[1].sd(donor[0]))
             t.refs[g]['data'].setdefault('m_Children', []).insert(0, {'rid': veil})
         t.save(); done.append(f'{name} {len(grads)}')
     return ', '.join(done) or None
@@ -425,3 +434,100 @@ def club_headers_toned(ctx):
 @patch(GAMEWORLD, 'Inbox story headers: club / nation colour kept, toned down by a slate veil (competition colour full)')
 def story_headers_toned(ctx):
     return _tone_headers(ctx, _TONED_HEADERS_GW, 1760000101)
+
+
+# Report and site headers (A1215-L29). 13 Dec 21:50 they became a fixed slate gradient (patches.report_headers_slate) so
+# Roda's yellow band went. Nathan 15 Dec 22:40: "I didn't want ALL club colours gone; particularly on the club page. All
+# club-specific highlighting should stay, just be muted. Like they are when the player is hovered." So FM's club / nation
+# gradient stays and gets the hover banner's veil. Competition headers are not in the list (full colour, 14 Dec 08:20).
+REPORT_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
+                  'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
+                  'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
+                  'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
+                  'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
+
+
+@patch(GAMEWORLD, 'Report and site headers: club / nation colour kept, muted by the hover banner veil')
+def report_headers_toned(ctx):
+    # A1215-L31: the team report header (the Data Hub's top) tints with the club's SECOND colour (Roda: black, so nothing
+    # showed, Nathan 22:59); it takes the title-bar colour like every other header and the hover banner
+    o = ctx.objs.get('TeamReportHeader')
+    if o:
+        tt = o.read_typetree(); n = 0
+        old, new = b'\x01!Team.Teamcontainer.SecondaryColor', b'\x01+Team.Teamcontainer.TitlebarBackgroundColour'
+        for r in tt['references']['RefIds']:
+            f = (r.get('data') or {}).get('BindGradientFunc')
+            b = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or []) if isinstance(f, dict) else b''
+            if b.count(old) == 1 and b[0] == 2:    # 2 args; arg 1 = int32 record size, then type name, then the path
+                import struct
+                nb = bytearray(b.replace(old, new)); size = struct.unpack_from('<i', nb, 1)[0]
+                struct.pack_into('<i', nb, 1, size + len(new) - len(old))
+                f['m_inputs']['m_variable']['m_argumentBytes'] = list(nb); n += 1
+        if n == 1: o.save_typetree(tt)
+        else: print('SKIP: team report header colour binding not found once', n)
+    return _tone_headers(ctx, REPORT_HEADERS, 1760000201, (b'TitlebarBackgroundColour', b'SecondaryColor'))
+
+
+# Club screens (A1215-L31, Nathan 22:59: "Club colours should be back when on club pages"). Club > Overview and the other
+# ClubScreen pages have no header: FM's club colour was the club picture behind them, which Outlier's backdrop covers.
+# A band of FM's club-colour gradient (ClubSiteHeader's, bound to club.TitlebarBackgroundColour, left to right as on the
+# hover banner) goes over the backdrop, under the content, fading out downwards (child .olr-bd = the backdrop's wash).
+@patch(GAMEWORLD, 'Club screens: muted club-colour band at the top, over the backdrop')
+def club_screen_band(ctx):
+    t, src = ctx.tree('ClubScreen'), ctx.tree('ClubSiteHeader')
+    if not t or not src or t.with_class('olr-club-band'): print('SKIP: club band: templates not found'); return None
+    g = [r for r in src.refs.values() if b'club.TitlebarBackgroundColour' in bytes(((src.sd(r) or {}).get('data', {}).get('BindGradientFunc') or {}).get('m_inputs', {}).get('m_variable', {}).get('m_argumentBytes') or [])]
+    frame = t.named('Card-frame')
+    if len(g) != 1 or len(frame) != 1: print('SKIP: club band: gradient or frame not found once'); return None
+    kids = t.refs[frame[0]]['data']['m_Children']
+    at = [i for i, k in enumerate(kids) if 'olr-bd' in (t.refs[k['rid']]['data'].get('m_Classes') or [])]
+    if len(at) != 1: print('SKIP: club band: backdrop not found'); return None
+    sd = copy.deepcopy(src.sd(g[0])); d = sd['data']
+    d['GradientDirection'] = 10; d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
+    band, _ = t.add_ve(frame[0], ['olr-club-band'], 'OlrClubBand', 1760000301, type_name=g[0]['data']['m_FullTypeName'], sd_template=sd)
+    fade, _ = t.add_ve(band, ['olr-bd'], 'OlrClubBandFade', 1760000311)
+    t.refs[band]['data']['m_Children'].append({'rid': fade})
+    kids.insert(at[0] + 1, {'rid': band})
+    t.save(); return 'band under the club screen content'
+
+
+# ---------------------------------------------------------------- hover card block titles in capitals (Look, A1215-L28)
+# Nathan 15 Dec 22:40: "Make all of the headings upper-case? ie Happiness." The tile titles (FORM, CONTRACT) are FM's
+# SIText with TextCase 1 (upper); the three block titles (Coach Report / Scout Report, Positional Ability, Happiness) are
+# TextCase 0. USS can't change case, so the property is set here. cards.uss gives them the tile titles' 14 px.
+_UPPER_TITLES = {'CoachScoutReportTooltipBlock': ('CoachTitle', 'ScoutTitle'),
+                 'PlayerHappinessTooltipBlock': ('title-text',), 'PlayerPositionalAbilityTooltipBlock': ('title-text',)}
+
+
+@patch(GAMEWORLD, 'Hover card: block titles in capitals like the tile titles')
+def hover_titles_upper(ctx):
+    done = []
+    for name, ids in _UPPER_TITLES.items():
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: hover titles: {name} not found'); continue
+        n = 0
+        for el in ids:
+            hits = [r for r in t.named(el) if 'SIText' in (t.refs[r]['data'].get('m_FullTypeName') or '')]
+            if len(hits) != 1: print(f'SKIP: hover titles: {name} #{el} found {len(hits)}'); continue
+            sd = t.sd(t.refs[hits[0]])['data']
+            if 'TextCase' not in sd: print(f'SKIP: hover titles: {name} #{el} has no TextCase'); continue
+            sd['TextCase'] = 1; sd['TextCase_UxmlAttributeFlags'] = 1; n += 1
+        if n: t.save(); done.append(f'{name} {n}')
+    return ', '.join(done) or None
+
+
+# ---------------------------------------------------------------- hover card attribute columns boxed (Look, A1215-L32)
+# Nathan 15 Dec 22:59: "box off the attributes properly". FM's hover attribute block (PlayerAttributesTooltipBlock) is one
+# panel: Technical + Set Pieces | Mental | Physical (+ Goalkeeping) columns (outfielder and goalkeeper versions) and the
+# Info column (#RightBlock). Each column gets olr-attr-col; cards.uss boxes it as an inset panel.
+@patch(GAMEWORLD, 'Hover card: attribute columns and the Info column boxed')
+def hover_attr_columns(ctx):
+    t = ctx.tree('PlayerAttributesTooltipBlock')
+    if not t or t.with_class('olr-attr-col'): print('SKIP: hover attribute columns: template not found'); return None
+    cols = [k for side in ('Outfielder', 'Goalkeeper') for r in t.named(side)
+            if (t.refs[r]['data'].get('m_FullTypeName') or '').endswith('.VisualElement') and 'row-direction-normal' in (t.refs[r]['data'].get('m_Classes') or [])
+            for k in t.children(r)]
+    info = t.named('RightBlock')
+    if len(cols) != 6 or len(info) != 1: print('SKIP: hover attribute columns: not the layout this was written for', len(cols), len(info)); return None
+    for k in cols + info: t.add_class(k, 'olr-attr-col')
+    t.save(); return '%d columns + Info' % len(cols)

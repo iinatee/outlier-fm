@@ -394,19 +394,48 @@ def finances_budget_tiles(ctx):
     return f'{n} tiles' if n else None
 
 
-@patch(TILE_LAYOUTS, 'Finances: budget column 5 wide')
+# 21:9 (v1.0 audit, 19 Dec 0.7.79 dump v1fina): the right column was the three budgets at 6x2 over FFP at 6x4, and the FFP
+# tile drew one line of text in 312 px of tile. The column is pinned 6 wide; every slot is exactly the size of the
+# template it should draw (FM picks the template from the slot size): wage budget 6x4 (FM's hero tile: available and
+# spending side by side over its wage spending history chart, club.FinanceWageExpenditureHistory), FFP 6x2 on its 4x2
+# template (FM's own size for it in the Standard layout; the three tiles its picker offers all have a 4x2).
+# Graphs 14 wide (the only growable tile in every row: 21 at 3440, 14 at 20 columns, so the column fits at 16:9 too).
+FIN_PLAN = {'TransferBudget': (14, 0, 6, 2, (4, 2)), 'ScoutingBudget': (14, 2, 6, 2, (4, 2)),
+            'WageBudget': (14, 4, 6, 4, (6, 4)), 'FinancesFfp': (14, 8, 6, 2, (4, 2))}
+FIN_GRAPHS = (0, 0, 14, 10)        # FinancesOverviewGraphs: location; its min width is the same 14, max stays FM's 100
+
+
+@patch(TILE_LAYOUTS, 'Finances: budgets pinned 6 wide, wage budget 6x4 with its chart, FFP 6x2')
 def finances_layout(ctx):
-    """Club Finances: the budgets and FFP column was 4 of 20 columns and cut "Continental Club Competitions"; it is 5."""
+    """Club Finances (Large): FM's budgets and FFP column was 4 of 20 columns and cut "Continental Club Competitions"."""
     o = ctx.objs.get('ClubFinancesCardGridComposition-Large')
     if not o: print('SKIP: no ClubFinancesCardGridComposition-Large'); return None
     tt = o.read_typetree(); gcs = {g['m_elementID']: g for g in tt['m_gridComponents']}
-    want = {'TransferBudget', 'ScoutingBudget', 'WageBudget', 'FinancesFfp', 'FinancesOverviewGraphs'}
-    if set(gcs) != want: print('SKIP: Finances layout is not the one this was written for'); return None
-    for k in want - {'FinancesOverviewGraphs'}:
-        gcs[k]['m_location']['x'] = 15; gcs[k]['m_location']['width'] = 5; gcs[k]['m_maxSize']['x'] = 6
-    g = gcs['FinancesOverviewGraphs']; g['m_location']['width'] = 15; g['m_minSize']['x'] = min(g['m_minSize']['x'], 15)
+    want = set(FIN_PLAN) | {'FinancesOverviewGraphs'}
+    if set(gcs) != want or len(tt['m_gridComponents']) != len(want):
+        print('SKIP: Finances layout is not the one this was written for'); return None
+    byid = {x.path_id: x for x in ctx.env.objects}
+    confs = {}
+    for eid, (x, y, w, h, cfg) in FIN_PLAN.items():
+        g = gcs[eid]; picked = []
+        if not g['m_configDescriptions']: print(f'SKIP: {eid} has no tile descriptions'); return None
+        for ptr in g['m_configDescriptions']:
+            d = byid.get(ptr['m_PathID'])
+            c = next((c for c in d.read_typetree()['<Configurations>k__BackingField']
+                      if (c['Size']['x'], c['Size']['y']) == cfg), None) if d else None
+            if c is None: print(f'SKIP: {eid} has a tile without a {cfg[0]}x{cfg[1]} template'); return None
+            picked.append(copy.deepcopy(c))
+        confs[eid] = picked
+    for eid, (x, y, w, h, cfg) in FIN_PLAN.items():
+        g = gcs[eid]
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        g['m_gridElementConfigs'] = confs[eid]
+    g = gcs['FinancesOverviewGraphs']; x, y, w, h = FIN_GRAPHS
+    g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+    g['m_minSize']['x'] = min(g['m_minSize']['x'], w)
     o.save_typetree(tt)
-    return 'budgets 5 wide'
+    return 'budgets 6x2, wage budget 6x4, FFP 6x2 (pinned); graphs 14 and growing'
 
 
 # ---------------------------------------------------------------- Club > Staff
@@ -826,7 +855,7 @@ def fixture_match_report(ctx):
     if not content or not stats: return None
     kids = [k for k in t.children(content) if not t.refs[k]['data'].get('m_FullTypeName', '').endswith('Component')]
     if len(kids) != 3 or kids[2] != stats: print('SKIP: match report content not as expected'); return None
-    n = _tag(t, kids[0], 'olr-mr-hide') + _tag(t, kids[1], 'olr-mr-hide') + _tag(t, stats, 'olr-mr-stats')
+    n = _tag(t, kids[0], 'olr-hide') + _tag(t, kids[1], 'olr-hide') + _tag(t, stats, 'olr-mr-stats')
     lst = _one(t, 'Stats', 'match report')      # inline align-self: center (USS can't beat it): width 100% instead
     if not lst: return None
     n += _tag(t, lst, 'olr-mr-row')

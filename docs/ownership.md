@@ -42,7 +42,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 
 | Owner | Patches |
 |---|---|
-| Look | `all_bookmarks`, `nav_tiles`, `attribute_bands`, `attribute_colours`, `tactics_header_slate`, `report_headers_slate`, `frame_backdrop_gameworld`, `frame_backdrop_global`, `plain_backdrop_gameworld`, `plain_backdrop_global`, `hover_card_tag`, `player_card_layouts`, `player_card_bindings`, `form_card`, `form_tiles_cards` |
+| Look | `all_bookmarks`, `nav_tiles`, `attribute_bands`, `attribute_colours`, `tactics_header_slate`, `report_headers_toned`, `frame_backdrop_gameworld`, `frame_backdrop_global`, `plain_backdrop_gameworld`, `plain_backdrop_global`, `hover_card_tag`, `player_card_layouts`, `player_card_bindings`, `form_card`, `form_tiles_cards` |
 | Data | `datahub_verdicts`, `datahub_scatter_dots` |
 | Screens | every other patch: `tile_rows_grow`, `player_search_bar_grow`, `club_site_transfer_halves`, `portal_fixture_time`, `tile_bottom_rows_spread`, `table_fixes`, `table_views_rebuilt`, `ultrawide_*`, `profile_*`, `portal_league_and_stats`, `fixtures_boxed`, `club_overview_cards` |
 

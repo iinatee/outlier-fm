@@ -40,7 +40,7 @@
     --layout-surfaces-modal-surface: var(--olr-raised);
     --layout-surfaces-modules-modal: var(--olr-raised);
     --layout-modules-tiles-interaction-surface-default: var(--olr-raised);
-    --layout-modules-tiles-interaction-surface-hover: var(--olr-hover);
+    --layout-modules-tiles-interaction-surface-hover: var(--olr-hover-soft);
     --layout-modules-tiles-interaction-surface-pressed: var(--olr-raised-2);
     --internal-design-system-surface-frame-background: var(--olr-deep);
 
@@ -122,7 +122,7 @@
     /* ---- Tables. FM: odd rows 6% white, hover 10%, selected 35% lilac, focus cell purple. */
     --data-tables-background-odd: rgba(227, 232, 238, 0.045);
     --data-tables-background-accent: rgba(227, 232, 238, 0.045);
-    --data-tables-background-hover: rgba(227, 232, 238, 0.09);
+    --data-tables-background-hover: rgba(227, 232, 238, 0.06);
     --data-tables-background-selected: rgba(122, 150, 184, 0.24);
     --data-tables-background-focus-cell: var(--olr-hover);
     --data-tables-border: var(--olr-line);
@@ -133,13 +133,13 @@
     /* ---- Controls: inputs, dropdown fields and secondary buttons. FM's are white washes at 14-20%; on slate they get
        a solid raised surface and a slate outline. */
     --core-controls-surface-pc-default: var(--olr-raised-2);
-    --core-controls-surface-pc-hover: var(--olr-hover);
+    --core-controls-surface-pc-hover: var(--olr-hover-soft);
     --core-controls-surface-pc-pressed: var(--olr-raised);
     --core-controls-border-pc-default: var(--olr-border-strong);
     --core-controls-border-pc-hover: var(--olr-border-strong);
     --core-controls-border-pc-pressed: var(--olr-border-strong);
     --layout-ui-core-controls-surface-pc-default: var(--olr-raised-2);
-    --layout-ui-core-controls-surface-pc-hover: var(--olr-hover);
+    --layout-ui-core-controls-surface-pc-hover: var(--olr-hover-soft);
     --layout-ui-core-controls-surface-pc-pressed: var(--olr-raised);
     --layout-ui-core-controls-border-pc-default: var(--olr-border-strong);
     --layout-ui-core-controls-border-pc-hover: var(--olr-border-strong);
@@ -147,7 +147,7 @@
     --layout-ui-core-controls-icon-default: var(--olr-text);
     --layout-ui-core-controls-text-default: var(--olr-text);
     --theme-core-base-surface-base-default: var(--olr-raised-2);
-    --theme-core-base-surface-base-hover: var(--olr-hover);
+    --theme-core-base-surface-base-hover: var(--olr-hover-soft);
     --theme-core-base-surface-base-pressed: var(--olr-raised);
     --theme-core-base-border-base-default: var(--olr-border-strong);
     --theme-core-base-border-soft-default: var(--olr-border-strong);
@@ -155,12 +155,12 @@
     --buttons-primary-border-default: rgba(0, 0, 0, 0);
     --buttons-toggle-active-base-background: var(--olr-hover);
     --buttons-toggle-active-base-surface: var(--olr-hover);
-    --buttons-toggle-active-base-hover: var(--olr-hover);
+    --buttons-toggle-active-base-hover: var(--olr-hover-soft);
     --buttons-toggle-active-base-border: var(--olr-border-strong);
     --buttons-toggle-notactive-border: var(--olr-border-strong);
     --buttons-toggle-notactive-border-hover: #536379;
-    --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.06);
-    --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.06);
+    --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.045);
+    --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.045);
     --buttons-text-default: var(--olr-text);
     --buttons-global-icon-surface: var(--olr-text);
     --interaction-input-field-active-surface-default: var(--olr-raised);
@@ -181,7 +181,7 @@
     --colours-feature-tactics-base-60: var(--olr-base);
     --colours-feature-tactics-base-80: var(--olr-deep);
     --interaction-tactics-surface-default: var(--olr-hover);
-    --interaction-tactics-surface-hover: var(--olr-action-hover);
+    --interaction-tactics-surface-hover: var(--olr-action);
     --pitch-tile-default-background: #1D4A3E;
     --visualiser-pitch-thematic-background: #1D4A3E;
 

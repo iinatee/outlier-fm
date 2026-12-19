@@ -349,6 +349,21 @@
     padding-right: 14px;
 }
 
+/* Nathan 15 Dec 20:08 "tidying/boxing": the league table (header + rows) boxed in place of FM's 8 px bottom padding */
+.olr-portal-table.olr-portal-table.olr-portal-table {
+    padding: 2px 6px;
+    margin-bottom: 2px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
+
+/* FM's 20 px header keeps 24 px figure cells: Pld..Form sat 2 px low, their underline clipped (B23-s17-bn-table) */
+.olr-portal-table .data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default {
+    height: 20px;
+}
+
 .olr-portal-stats #MainFrame {
     align-items: center;
 }
@@ -485,3 +500,11 @@
 .league-table-top-play-off-color-group.league-table-top-play-off-color-group.league-table-top-play-off-color-group { background-color: #2EC4B6; } /* promotion play-off: teal */
 .league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group { background-color: #F2D04C; } /* relegation play-off: yellow */
 .league-table-relegated-color-group.league-table-relegated-color-group.league-table-relegated-color-group { background-color: #E5484D; } /* relegated: red */
+/* Line-up slot with no player: amber chip so "None Selected" reads at a glance (Nathan 15 Dec 23:25) */
+.olr-none-sel {
+    color: #F2B84B;
+    -unity-font-style: bold;
+    background-color: rgba(242, 184, 75, 0.14);
+    border-radius: 3px;
+    padding-right: 6px;
+}
