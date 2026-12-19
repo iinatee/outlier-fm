@@ -64,7 +64,48 @@ internal static class Loans
         public int Teams = -1, TeamsDone, Want, Got;
         public float Started, Last;
         public bool Done;
+        public int Queued;   // 0.7.78: players waiting in ToAsk (the read is not done while any wait)
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
+    }
+
+    // 0.7.78 (code sweep 18 Dec): a division's players are asked for from Tick, within 1.5 ms a frame (at least one).
+    // They were all asked inside FM's answer, up to 30 teams x 45 players x 6 asks: 8,100 asks in one frame.
+    private static readonly Queue<(Div D, TypedValue X)> ToAsk = new();
+    private const double AskMs = 1.5;
+
+    private static void AskSome()
+    {
+        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * AskMs / 1000.0);
+        bool first = true;
+        while (ToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
+        {
+            first = false;
+            var (dd, x) = ToAsk.Dequeue();
+            dd.Queued--;
+            if (dd.Done || !Divs.TryGetValue(dd.Name, out var cur) || cur != dd) continue;   // that read is over or dropped
+            AskPlayer(dd, x);
+        }
+    }
+
+    // The screen left, or another save loaded: unfinished division reads stop (their asks let go) and start afresh
+    // next time, and so do finished ones over 10 min old (read again on the next visit, never while one is on screen);
+    // with a new save, every one goes (they are another save's).
+    private static void DropDivs(bool all)
+    {
+        float now = Time.realtimeSinceStartup;
+        foreach (var dv in Divs.Values.ToList())
+        {
+            if (!all && dv.Done && now - dv.Started <= 600f) continue;
+            Fm.Release(dv.Handles);
+            Divs.Remove(dv.Name);
+        }
+        ToAsk.Clear();
+    }
+
+    public static void NewSave()
+    {
+        DropDivs(true);
+        _next = 0;
     }
 
     private static VisualElement _sum, _chart;
@@ -117,11 +158,12 @@ internal static class Loans
 
     public static void Tick(float now)
     {
+        if (ToAsk.Count > 0) AskSome();
         if (now < _next) return;
         _next = now + 0.4f;
         if (_sum != null && _sum.panel == null) _sum = null;
         if (_chart != null && _chart.panel == null) _chart = null;
-        if (_sum == null && _chart == null) { if (_count != -1) { Fm.Release(Handles); Fm.Release(SelHandles); Rows.Clear(); _count = -1; _table = null; } return; }
+        if (_sum == null && _chart == null) { if (_count != -1) { Fm.Release(Handles); Fm.Release(SelHandles); Rows.Clear(); _count = -1; _table = null; DropDivs(false); } return; }
         try { Run(now); } catch (Exception e) { Note(e.Message); }
     }
 
@@ -537,7 +579,7 @@ internal static class Loans
         if (p.Div == "") return null;
         if (Divs.TryGetValue(p.Div, out var d))
         {
-            if (!d.Done && (d.Teams >= 0 && d.TeamsDone >= d.Teams && (d.Got >= d.Want || now - d.Last > 1.2f) || now - d.Started > 10f)) { d.Done = true; Fm.Release(d.Handles); Note($"division {d.Name}: {d.Players.Count} players read in {now - d.Started:0.0} s"); _next = 0; }
+            if (!d.Done && (d.Teams >= 0 && d.TeamsDone >= d.Teams && d.Queued <= 0 && (d.Got >= d.Want || now - d.Last > 1.2f) || now - d.Started > 20f)) { d.Done = true; Fm.Release(d.Handles); Note($"division {d.Name}: {d.Players.Count} players read in {now - d.Started:0.0} s"); _next = 0; }
             return d;
         }
         d = new Div { Name = p.Div, Started = now };
@@ -553,30 +595,19 @@ internal static class Loans
             {
                 var t = Fm.AsTyped(teams[i]);
                 if (t == null) { dd.TeamsDone++; continue; }
+                bool gotTeam = false;
                 Fm.Request(t, "Players", pv =>
                 {
+                    if (gotTeam || dd.Done) return;   // 0.7.78: a team's list counted once (FM may answer again)
+                    gotTeam = true;
                     var pl = Fm.AsList(pv);
                     int np = Math.Min(Fm.N(pl), 45);
                     for (int j = 0; j < np; j++)
                     {
                         var x = Fm.AsTyped(pl[j]);
                         if (x == null) continue;
-                        int idx = dd.Players.Count;
-                        dd.Players.Add((float.NaN, float.NaN));
-                        dd.Want++;
-                        bool gotR = false, gotA = false;
-                        foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
-                            Fm.Request(x, path, rv => { var r = Fm.Num(rv); if (gotR || r == null || double.IsNaN(r.Value)) return; gotR = true; dd.Last = Time.realtimeSinceStartup; dd.Players[idx] = ((float)r.Value, dd.Players[idx].Apps); if (gotA) dd.Got++; }).Also(dd.Handles);
-                        foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })
-                            Fm.Request(x, path, av =>
-                            {
-                                if (gotA || av == null) return;
-                                var a = Fm.Num(av);
-                                float f = a != null && !double.IsNaN(a.Value) ? (float)a.Value : float.NaN;
-                                if (float.IsNaN(f)) { try { var s = Fm.Text(av.AsString() ?? ""); int k = 0; while (k < s.Length && char.IsDigit(s[k])) k++; if (k > 0) f = float.Parse(s.Substring(0, k), CultureInfo.InvariantCulture); } catch { } }
-                                if (float.IsNaN(f)) return;
-                                gotA = true; dd.Last = Time.realtimeSinceStartup; dd.Players[idx] = (dd.Players[idx].Rating, f); if (gotR) dd.Got++;
-                            }).Also(dd.Handles);
+                        ToAsk.Enqueue((dd, x));   // asked from Tick, a few a frame
+                        dd.Queued++;
                     }
                     dd.TeamsDone++;
                     dd.Last = Time.realtimeSinceStartup;
@@ -585,6 +616,28 @@ internal static class Loans
             }
         }).Also(d.Handles);
         return d;
+    }
+
+    // One division player's rating and appearances (the first of each that answers).
+    private static void AskPlayer(Div dd, TypedValue x)
+    {
+        int idx = dd.Players.Count;
+        dd.Players.Add((float.NaN, float.NaN));
+        dd.Want++;
+        dd.Last = Time.realtimeSinceStartup;
+        bool gotR = false, gotA = false;
+        foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
+            Fm.Request(x, path, rv => { var r = Fm.Num(rv); if (gotR || r == null || double.IsNaN(r.Value)) return; gotR = true; dd.Last = Time.realtimeSinceStartup; dd.Players[idx] = ((float)r.Value, dd.Players[idx].Apps); if (gotA) dd.Got++; }).Also(dd.Handles);
+        foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })
+            Fm.Request(x, path, av =>
+            {
+                if (gotA || av == null) return;
+                var a = Fm.Num(av);
+                float f = a != null && !double.IsNaN(a.Value) ? (float)a.Value : float.NaN;
+                if (float.IsNaN(f)) { try { var s = Fm.Text(av.AsString() ?? ""); int k = 0; while (k < s.Length && char.IsDigit(s[k])) k++; if (k > 0) f = float.Parse(s.Substring(0, k), CultureInfo.InvariantCulture); } catch { } }
+                if (float.IsNaN(f)) return;
+                gotA = true; dd.Last = Time.realtimeSinceStartup; dd.Players[idx] = (dd.Players[idx].Rating, f); if (gotR) dd.Got++;
+            }).Also(dd.Handles);
     }
 
     private static void Also(this (Bindings.Key, Bindings.ValueChangedCallback) h, List<(Bindings.Key, Bindings.ValueChangedCallback)> list) => list.Add(h);

@@ -52,6 +52,8 @@ internal static class Out
         }
     }
 
+    private static int _writeErrors;   // the writer thread only
+
     private static void Do(string name, string text, bool append)
     {
         try
@@ -59,7 +61,7 @@ internal static class Out
             var p = Path.IsPathRooted(name) ? name : Path.Combine(Dir, name);
             if (append) File.AppendAllText(p, text); else File.WriteAllText(p, text);
         }
-        catch (Exception e) { Plugin.L.LogInfo($"could not write {name}: {e.Message}"); }
+        catch (Exception e) { if (_writeErrors++ < 6) Plugin.L.LogInfo($"could not write {name}: {e.Message}"); }   // 0.7.78: capped (a locked file failed every line)
     }
 
     public static void Line(string s)

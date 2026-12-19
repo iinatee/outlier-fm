@@ -63,6 +63,7 @@ internal static class Staff
         public readonly Queue<Club> ToAsk = new();
         public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
         public float Started, Done = -1;
+        public int Empties;   // 0.7.78: empty reads in a row before this one (spaces the next try)
         public bool TeamsKnown;
         public string OwnName = "";
     }
@@ -77,6 +78,17 @@ internal static class Staff
     private static readonly List<object> Keep = new();
 
     public static bool Wants(VisualElement e) => e.name == "AttributeDropdown";
+    public static bool Wants(string name) => name == "AttributeDropdown";   // 0.7.78: the census's one read of the name
+
+    // 0.7.78 (code sweep 18 Dec): another save loaded: the last save's staff reads go (kept up to 10 min before)
+    public static void NewSave()
+    {
+        foreach (var r in Cache.Values) { try { Fm.Release(r.Handles); } catch { } }
+        Cache.Clear();
+        _cur = null;
+        _built = false;
+        _next = 0;
+    }
 
     public static void Notice(VisualElement dropdown)
     {
@@ -111,16 +123,22 @@ internal static class Staff
                 _built = false;
                 if (_notes++ < 30) Out.Line($"staff: {d.Key} comparison");
             }
-            if (!Cache.TryGetValue(d.Key, out var rd) || (rd.Done >= 0 && now - rd.Done > 600f))
+            // 0.7.78: an empty read is tried again after 30 s, then 60, 120... up to 10 min (it was kept 10 min)
+            if (!Cache.TryGetValue(d.Key, out var rd) || (rd.Done >= 0 && now - rd.Done > (rd.Clubs.Count == 0 ? Math.Min(600f, 30f * (1 << Math.Min(rd.Empties, 5))) : 600f)))
             {
+                int empties = rd == null ? 0 : rd.Clubs.Count == 0 ? rd.Empties + 1 : 0;
                 if (rd != null) Fm.Release(rd.Handles);
                 rd = Start(d, now);
                 if (rd == null) return;
+                rd.Empties = empties;
                 Cache[d.Key] = rd;
                 _built = false;
             }
             _cur = rd;
-            if (rd.Done < 0) { Pump(rd, now); if (!_built) { Build(rd, loading: true); _built = true; } return; }
+            // 0.7.78 (code sweep 18 Dec): when Pump finished the read in this tick it cleared _built, and the old line
+            // then built the LOADING view again and marked it built, so "Reading every club's staff…" stayed for good.
+            // Now a read that finishes here goes straight on to the chart.
+            if (rd.Done < 0) { Pump(rd, now); if (rd.Done < 0) { if (!_built) { Build(rd, loading: true); _built = true; } return; } }
             if (!_built || _root == null || _root.panel == null) { Build(rd, loading: false); _built = true; }
         }
         catch (Exception e) { if (_notes++ < 30) Out.Line("staff: " + e.Message); }

@@ -16,6 +16,8 @@ namespace Outlier;
 internal static class MatchMode
 {
     public static bool Live { get; private set; }
+    public static float EndedAt { get; private set; } = -1000f;   // 0.7.78: when the last match ended (realtimeSinceStartup)
+    public static bool Hooked { get; private set; }   // 0.7.78: FM's match start is watched (Live can be trusted)
     private static MatchPlaybackController _ctl;
     private static float _checkAt, _since, _minuteAt;
     private static int _notes, _minuteNotes;
@@ -49,6 +51,7 @@ internal static class MatchMode
         try
         {
             h.Patch(AccessTools.Method(typeof(MatchPlaybackController), "Start"), postfix: new HarmonyMethod(typeof(MatchMode), nameof(StartPostfix)));
+            Hooked = true;
             Out.Line("match: watching for FM's match (while one is on, Outlier runs only its match work)");
         }
         catch (Exception e) { Out.Line("match: could not watch FM's match; game-world work keeps running in matches: " + e.Message); return; }
@@ -85,6 +88,7 @@ internal static class MatchMode
         if (!Live) return;
         Live = false;
         _ctl = null;
+        EndedAt = Time.realtimeSinceStartup;
         if (_notes++ < 20)
             Out.Line($"match: off ({why}) after {(Time.realtimeSinceStartup - _since) / 60f:0.0} min; whole match: {Whole.Text()}");
     }

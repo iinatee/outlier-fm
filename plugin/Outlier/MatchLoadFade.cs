@@ -89,8 +89,31 @@ internal static class MatchLoadFade
     private static string Since() => _box == null ? "no box yet" : $"+{(Now - _shownAt) * 1000f:0} ms";
 
     private static void OcNote(string s) { if (_ocNotes++ < OpenCloseCap) Out.Line(s); }
-    private static void OpenPrefix() { try { OcNote($"mload: FM opens a loading screen ({Since()})"); } catch { } }
-    private static void ClosePrefix() { try { OcNote($"mload: FM closes a loading screen ({Since()})"); } catch { } }
+    private static float _loadOpenAt = -1f;   // 0.7.78: when the loading screen now up opened outside a match
+    private static void OpenPrefix()
+    {
+        try { OcNote($"mload: FM opens a loading screen ({Since()})"); } catch { }
+        // only while FM's match start is watched: without it a match's loading screen would pass for a save loading
+        try { if (MatchMode.Hooked && !MatchMode.Live && _loadOpenAt < 0f) _loadOpenAt = Now; } catch { }
+    }
+    private static void ClosePrefix()
+    {
+        try { OcNote($"mload: FM closes a loading screen ({Since()})"); } catch { }
+        // 0.7.78 (code sweep 18 Dec): a loading screen that closes outside a match, and not just after one, ends a save
+        // loading (or the way back to the start screen): what Outlier read from the last save goes, and is read again.
+        // (FM's loading screen also opens round a match: it closes once the match is on, and again as it ends.)
+        float opened = _loadOpenAt;
+        _loadOpenAt = -1f;
+        try
+        {
+            if (opened < 0f || MatchMode.Live || Now - MatchMode.EndedAt < 60f) return;
+            League.NewSave(opened);
+            Squad.NewSave(opened);
+            Loans.NewSave();
+            Staff.NewSave();
+        }
+        catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }
+    }
     private static void MatchClosePrefix() { try { Note($"mload: the match asks to close its loading screen ({Since()})"); } catch { } }
 
     // The match loading box: FM's LoadMatchProgressPanel (Look's backdrop .olr-mload-bg inside). Looked at afresh on

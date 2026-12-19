@@ -31,7 +31,8 @@ internal static class Dump
     private const float Every = 1.5f;
     private const int MaxElements = 6000, MaxBytes = 2_000_000, MaxMatches = 6;
 
-    private sealed class Req { public string Id, Sel; public int Up; public bool All; public bool Waiting; }
+    private sealed class Req { public string Id, Sel; public int Up; public bool All; public bool Waiting; public float At; }
+    private const float GiveUpAfter = 600f;   // 0.7.78 (code sweep 18 Dec): a request not met in 10 min is dropped (each pass walks the whole UI)
 
     private static readonly List<Req> Pending = new();
     private static readonly HashSet<string> Done = new();
@@ -82,7 +83,8 @@ internal static class Dump
             catch (Exception e) { Note($"dump: {r.Id}: search failed: {e.Message}"); Pending.RemoveAt(i); continue; }
             if (hits.Count == 0)
             {
-                if (!r.Waiting) { r.Waiting = true; Note($"dump: {r.Id}: '{r.Sel}' not on screen yet, waiting"); }
+                if (!r.Waiting) { r.Waiting = true; r.At = now; Note($"dump: {r.Id}: '{r.Sel}' not on screen yet, waiting"); }
+                else if (now - r.At > GiveUpAfter) { Pending.RemoveAt(i); Done.Add(r.Id); Note($"dump: {r.Id}: '{r.Sel}' never came on screen in {GiveUpAfter / 60f:0} min; dropped"); continue; }
                 if (r.Sel == "pointer") Pending.RemoveAt(i); // the mouse moment has passed
                 continue;
             }

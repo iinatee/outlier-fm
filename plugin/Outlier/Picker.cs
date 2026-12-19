@@ -102,6 +102,11 @@ internal static class Picker
         public float HideAt;
         public float FirstAt, BoundAt, Next, GoneAt, EmptyAt, ScrollAt, RowEndAt, BtnMissAt, BtnTryAt, CopyAt, ReadAt, ForcedUntil;
         public int Hides, FromShown, FromRaw, Unnamed;
+        public int ReReads;    // 0.7.78: reads for missing names (at most 10, then the band keeps what it has)
+        public float OnSince;  // 0.7.78: since when the page has been on screen with the band not ready (from the latest copy)
+        // 0.7.78 (code sweep 18 Dec): this picker's callbacks, kept with it (in the shared list they held every old
+        // grid's picker, and its page, for the rest of the session)
+        public readonly List<object> Keep = new();
         public List<Cat> Cats;
         public string NamesSig;
         // the band
@@ -160,11 +165,20 @@ internal static class Picker
         foreach (var p in ByGrid.Values)
         {
             if (p.HideIndex >= 0 && now - p.HideAt > 0.5f) PageBound(p);
+            // 0.7.78 (code sweep 18 Dec): the band's watchdog. FM's Choose Visuals button is hidden from the copy on; a
+            // band that can't be placed in 20 s on screen gives it back (it stayed hidden, with no way to choose visuals).
+            // The clock starts again with each copy of FM's picker and whenever the band is ready (a band rebuilt later
+            // gets its own 20 s).
+            if (p.Failed || p.BandReady || p.Compact || p.CopyAt <= 0 || !PageOn(p)) p.OnSince = 0f;
+            else if (p.OnSince <= 0f || p.OnSince < p.CopyAt) p.OnSince = now;
+            else if (now - p.OnSince > 20f) { Fail(p, $"{p.Tab}: the band could not be placed in 20 s on screen; FM's Choose Visuals button given back"); continue; }
             if (!p.Failed && !p.BandReady && !p.Compact && now >= p.Next && p.FirstAt > 0)
             {
                 bool live = false;
                 try { live = p.Grid.panel != null; } catch { }
-                if (live)
+                // 0.7.78 (code sweep 18 Dec): every 0.04 s only for the page on screen (or one not found yet); a hidden
+                // page's picker was stepped that often for as long as it stayed hidden
+                if (live && (p.Page == null || PageOn(p)))
                 {
                     p.Next = now + 0.04f;
                     try { Step(p, p.Tab, now); }
@@ -293,7 +307,8 @@ internal static class Picker
         // them after 12 s), every 3 s too, taking a new read only when it has more names.
         bool live = Live(p);
         if (!live && now < p.ReadWait) return;   // 0.7.68: the copy is walked at most every 0.1 s (steps run every 0.04 s)
-        if (!live || p.Unnamed > 0 && now >= p.ReadAt)
+        if (!live) p.ReReads = 0;
+        if (!live || p.Unnamed > 0 && now >= p.ReadAt && p.ReReads++ < 10)   // 0.7.78: at most 10 reads for missing names
         {
             p.ReadAt = now + 3f;
             p.ReadWait = now + 0.1f;
@@ -973,7 +988,7 @@ internal static class Picker
         var md = DelegateSupport.ConvertDelegate<EventCallback<PointerMoveEvent>>(move);
         var ld = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(leave);
         var cd = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
-        Keep.Add(move); Keep.Add(leave); Keep.Add(click); Keep.Add(md); Keep.Add(ld); Keep.Add(cd);
+        p.Keep.Add(move); p.Keep.Add(leave); p.Keep.Add(click); p.Keep.Add(md); p.Keep.Add(ld); p.Keep.Add(cd);
         band.RegisterCallback<PointerMoveEvent>(md);
         band.RegisterCallback<PointerLeaveEvent>(ld);
         band.RegisterCallback<ClickEvent>(cd);
@@ -1092,7 +1107,9 @@ internal static class Picker
         {
             // no tiles on (every visual off: FM shows its "no visuals" message): the band keeps its bottom
             if (!float.IsNaN(p.Rest)) return p.Rest;
-            try { var g = p.Grid.worldBound; if (!float.IsNaN(g.yMin) && g.height > 10f) top = g.yMin; } catch { }
+            // 0.7.78 (code sweep 18 Dec): the grid's top whatever its height (with every visual off it is nearly empty;
+            // the 10-unit minimum left the band unplaced and FM's button hidden, so no visual could be turned back on)
+            try { var g = p.Grid.worldBound; if (!float.IsNaN(g.yMin)) top = g.yMin; } catch { }
             if (float.IsNaN(top)) return float.NaN;
         }
         top += off;
@@ -1672,7 +1689,7 @@ internal static class Picker
         panel.Add(head);
         p.Title = KeyFindings.Lbl(head, "", 12.5f, KeyFindings.Text, true);
         p.Title.style.flexGrow = 1;
-        var done = KeyFindings.ChipButton(head, "Done", false, () => { CloseStrip(p); p.Sig = null; p.Next = 0; }, Keep);
+        var done = KeyFindings.ChipButton(head, "Done", false, () => { CloseStrip(p); p.Sig = null; p.Next = 0; }, p.Keep);
         done.style.height = 24; done.style.paddingLeft = 14; done.style.paddingRight = 14;
         p.List = new VisualElement();
         p.List.style.flexDirection = FlexDirection.Row; p.List.style.flexWrap = Wrap.Wrap;
@@ -1723,7 +1740,7 @@ internal static class Picker
                 else { p.Open = gi; PlaceStrip(p); }
                 p.Sig = null;
                 p.Next = 0;
-            }, Keep);
+            }, p.Keep);
             b.style.height = 26; b.style.fontSize = 12.5f; b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.marginLeft = 6;
         }
     }
@@ -1743,7 +1760,7 @@ internal static class Picker
         {
             string name = it.Name, cname = cat.Name;
             bool v = Val(it.Cb);
-            var t = KeyFindings.ChipButton(p.List, it.Short, v, () => { ToggleByName(p, cname, name); p.Next = 0; }, Keep);
+            var t = KeyFindings.ChipButton(p.List, it.Short, v, () => { ToggleByName(p, cname, name); p.Next = 0; }, p.Keep);
             t.style.width = 300; t.style.height = 30; t.style.marginLeft = 0; t.style.marginRight = 8; t.style.marginBottom = 8;
             t.style.unityTextAlign = TextAnchor.MiddleLeft; t.style.paddingLeft = 12; t.style.fontSize = 12.5f;
         }

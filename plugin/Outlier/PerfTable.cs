@@ -23,7 +23,7 @@ internal static class PerfTable
 
     // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
     private const string RadarCls = "olr-pf-radar";
-    private static readonly Dictionary<IntPtr, bool> Radar = new();
+    private static readonly Held<bool> Radar = new(120f, 500);   // 0.7.78: holds each chart (Held.cs)
 
     public static bool Is(FMSpiderChart ch)
     {
@@ -34,13 +34,13 @@ internal static class PerfTable
 
     private static bool IsRadar(FMSpiderChart ch)
     {
-        if (Radar.TryGetValue(ch.Pointer, out var r)) return r;
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        if (Radar.TryGet(ch.Pointer, now, out var r)) return r;
         r = false;
         var e = ch.hierarchy.parent;
         for (int i = 0; i < 6 && e != null; i++, e = e.hierarchy.parent)
             if (e.ClassListContains(RadarCls)) { r = true; break; }
-        if (Radar.Count > 500) Radar.Clear();
-        Radar[ch.Pointer] = r;
+        Radar.Set(ch.Pointer, ch, r, now);
         return r;
     }
 
@@ -145,6 +145,7 @@ internal static class PerfTable
 
     public static void Tick()
     {
+        Radar.Sweep(UnityEngine.Time.realtimeSinceStartup);   // 0.7.78: profile charts let go by time
         PlacePizzas();
         if (Pending.Count == 0) return;
         var list = new List<FMSpiderChart>(Pending.Values);

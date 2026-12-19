@@ -21,7 +21,6 @@ internal static class ClubSite
     private static float _next, _repinAt;
     private static string _sig;
     private static int _notes;
-    private static bool _harvestLogged;
 
     // Fallback when FM's table cells give no names: the club's squad from the table's own binding
     // (tactic.SquadPlayers), read directly. Works for clubs outside the user's league too.
@@ -44,7 +43,7 @@ internal static class ClubSite
         if (news == null) return;
         Unmount();
         _first = firstTeam; _news = news; _host = parent;
-        _lastRect = default; _sig = null; _next = 0; _harvestLogged = false;
+        _lastRect = default; _sig = null; _next = 0;
         _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles); _firstSeen = UnityEngine.Time.realtimeSinceStartup;
         _root = new VisualElement { name = RootName };
         _root.style.position = Position.Absolute;
@@ -82,9 +81,10 @@ internal static class ClubSite
             if (now < _next) return;
             _next = now + (_directState == 1 || _directState == 2 ? 0.25f : 2f);
             if (!League.Ready) return;
-            var players = Harvest();
-            if (players.Count < 3) players = DirectRead(now);
-            else _next = now + 2f;
+            // 0.7.78 (code sweep 18 Dec): FM's table cells are no longer searched for names first. In every run they
+            // matched none (FM's names carry colour tags), and each search walked up to 4,000 elements every 2 s
+            // while the club page was open (frames of 17-21 ms); the players come from the table's own list.
+            var players = DirectRead(now);
             string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads + "#" + Mathf.Round(_lastRect.width);
             if (sig == _sig) return;
             _sig = sig;
@@ -106,37 +106,6 @@ internal static class ClubSite
         _lastRect = r;
         _root.style.left = r.x; _root.style.top = r.y; _root.style.width = r.width; _root.style.height = r.height;
         if (_root.hierarchy.parent != null && _host.hierarchy.IndexOf(_root) != _host.hierarchy.childCount - 1) _root.BringToFront();
-    }
-
-    private static List<League.Known> Harvest()
-    {
-        var list = new List<League.Known>();
-        var seen = new HashSet<League.Known>();
-        var stack = new Stack<(VisualElement, int)>();
-        stack.Push((_first, 0));
-        int visited = 0, texts = 0;
-        var sample = new List<string>();
-        while (stack.Count > 0 && visited < 4000)
-        {
-            var (e, d) = stack.Pop();
-            visited++;
-            if (e == null || d > 40) continue;
-            var t = e.TryCast<TextElement>();
-            if (t != null)
-            {
-                string s = Fm.Text(t.text ?? "").Trim();
-                texts++;
-                if (sample.Count < 12 && s.Length > 0) sample.Add(s.Length > 30 ? s.Substring(0, 30) : s);
-                if (s.Length > 2 && League.ByName.TryGetValue(s.ToLowerInvariant(), out var k) && seen.Add(k)) list.Add(k);
-            }
-            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
-        }
-        if (!_harvestLogged && _notes++ < 10)
-        {
-            _harvestLogged = true;
-            Out.Line($"clubsite: harvest {visited} elements, {texts} texts, {list.Count} matched ({League.ByName.Count} league names); sample: {string.Join(" | ", sample)}");
-        }
-        return list;
     }
 
     private static void Build(List<League.Known> players)

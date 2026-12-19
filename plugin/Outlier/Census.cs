@@ -172,15 +172,18 @@ internal static class Census
 
     private static void Note(VisualElement e)
     {
-        if (e.name == "FirstTeam") ClubSite.Notice(e);
-        else if (e.name == "SelectedRightPlayerSwitch") Compare.Notice(e);
-        else if (ProfileFill.Wants(e)) ProfileFill.Notice(e);
-        else if (Finance.Wants(e)) Finance.Notice(e);
-        else if (Staff.Wants(e)) Staff.Notice(e);
+        // 0.7.78 (code sweep 18 Dec): the element's name read once (each read is a call into the game and a new string;
+        // the checks below read it about ten times an element)
+        string nm = e.name ?? "";
+        if (nm == "FirstTeam") ClubSite.Notice(e);
+        else if (nm == "SelectedRightPlayerSwitch") Compare.Notice(e);
+        else if (ProfileFill.Wants(e, nm)) ProfileFill.Notice(e);
+        else if (Finance.Wants(nm)) Finance.Notice(e);
+        else if (Staff.Wants(nm)) Staff.Notice(e);
         else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
-        else if (Kits.Wants(e)) Kits.Notice(e);
-        else if (ChipWrap.Wants(e)) ChipWrap.Notice(e);
-        else if (SignColour.Wants(e)) SignColour.Notice(e);
+        else if (Kits.Wants(e, nm)) Kits.Notice(e);
+        else if (ChipWrap.Wants(e, nm)) ChipWrap.Notice(e);
+        else if (SignColour.Wants(nm)) SignColour.Notice(e);
         else TextFixes.Notice(e);
         if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
@@ -196,7 +199,6 @@ internal static class Census
             Found.Add($"grid {set ?? "?"} #{e.name} {Size(e)}");
             return;
         }
-        string nm = e.name ?? "";
         string type = streamed ? "StreamedTable" : "?";
         bool table = streamed || nm.IndexOf("table", StringComparison.OrdinalIgnoreCase) >= 0;
         if (!table) return;

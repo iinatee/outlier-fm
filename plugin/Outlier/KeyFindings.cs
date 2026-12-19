@@ -116,7 +116,13 @@ internal static class KeyFindings
             }));
         }
         catch { }
-        if (NameHandles.Count > 1500) Fm.Release(NameHandles);
+        // 0.7.78: only the older asks go (the newest may not be answered yet)
+        if (NameHandles.Count > 1500)
+        {
+            var old = NameHandles.GetRange(0, NameHandles.Count - 400);
+            NameHandles.RemoveRange(0, NameHandles.Count - 400);
+            Fm.Release(old);
+        }
     }
 
     private sealed class Finding
@@ -189,7 +195,7 @@ internal static class KeyFindings
             _sig = m.Sig;
             StartBuild(m);
         }
-        catch (Exception e) { Note("keyfindings: " + e); }
+        catch (Exception e) { Note("keyfindings: " + e.GetType().Name + ": " + Hover.FirstLine(e.Message)); }   // 0.7.78: one line, not the stack
     }
 
     // Our screen is not put inside FM's grid (FM lays out the grid's children itself) or inside the
@@ -207,6 +213,7 @@ internal static class KeyFindings
         Census.Seen(host);
         _sig = null; _stable = 0; _scatterLogged = false;
         _next = 0;
+        _asked = false;   // 0.7.78 (code sweep 18 Dec): our team asked again on each visit (first asked at the title screen, or another save's)
         // A new grid (FM rebuilds the Data Hub when you come back to it) must be pinned afresh,
         // even when the switch rectangle is the same as last time.
         _lastRect = default;
@@ -551,7 +558,7 @@ internal static class KeyFindings
         _next2 = null;
         _stepMs = _content != null && _content.childCount == 0 ? 3.5 : 2.5;
         _steps = Build(m).GetEnumerator();
-        RunSteps();
+        // 0.7.78 (code sweep 18 Dec): the first step runs on the next frame (Tick), not in the frame that read FM's tiles
     }
 
     private static void RunSteps()
@@ -1233,17 +1240,26 @@ internal static class KeyFindings
         string Pct(float[] all, float v)
         {
             int below = 0, eq = 0;
-            foreach (var a in all) { if (a < v - 1e-6f) below++; else if (Mathf.Abs(a - v) <= 1e-6f) eq++; }
-            int pc = Mathf.Clamp(Mathf.RoundToInt(100f * (below + 0.5f * eq) / Mathf.Max(1, all.Length)), 0, 100);
+            foreach (var a in all) { if (a < v - 1e-6f) below++; else if (Math.Abs(a - v) <= 1e-6f) eq++; }
+            float share = 100f * (below + 0.5f * eq) / Math.Max(1, all.Length);
+            int pc = Math.Clamp((int)Math.Round((double)share), 0, 100);   // as Mathf.RoundToInt, without the call
             return Tip.Ord(pc) + " percentile";
         }
+        // 0.7.78 (code sweep 18 Dec): the hover's search is plain float sums. Rect, Vector2 and Mathf members are calls
+        // into the game, about 13 a dot on every frame of a hover; now 4 a frame (the plot's rectangle), whatever the dots.
+        float[] px = points.Select(q => q.P.x).ToArray(), py = points.Select(q => q.P.y).ToArray();
+        bool[] owns = points.Select(q => q.Pt.Own).ToArray();
         Tip.Add(plot, tipScope, (lp, r) =>
         {
+            float rx = r.x, ry = r.y, rw = r.width, rh = r.height, lx = lp.x, ly = lp.y;
+            float ix = Math.Max(DotReach + 1.75f, 0.06f * rw), iy = Math.Max(DotReach + 1.75f, 0.06f * rh);
+            float sw = Math.Max(0f, rw - 2f * ix), sh = Math.Max(0f, rh - 2f * iy);
             int best = -1; float bd = 10f;
-            for (int i = 0; i < points.Count; i++)
+            for (int i = 0; i < px.Length; i++)
             {
-                float d = Vector2.Distance(At(r, points[i].P), lp);
-                if (d < bd || (Mathf.Abs(d - bd) < 0.5f && points[i].Pt.Own)) { bd = d; best = i; }
+                float dx = rx + ix + sw * px[i] - lx, dy = ry + iy + sh * (1f - py[i]) - ly;
+                float d = MathF.Sqrt(dx * dx + dy * dy);
+                if (d < bd || (Math.Abs(d - bd) < 0.5f && owns[i])) { bd = d; best = i; }
             }
             if (best != hot) { hot = best; plot.MarkDirtyRepaint(); }
             hotFrame = Time.frameCount;
@@ -1253,7 +1269,9 @@ internal static class KeyFindings
             if (!string.IsNullOrEmpty(pt.Player) && !string.IsNullOrEmpty(pt.Team)) info.Row("Club", pt.Team, pt.Own ? Pop : Text);
             info.Row(yName, $"{Num(pt.V.y)}  \u00b7  {Pct(ys, pt.V.y)}");
             info.Row(xName, $"{Num(pt.V.x)}  \u00b7  {Pct(xs, pt.V.x)}");
-            int same = points.Count(q => Vector2.Distance(At(r, q.P), At(r, points[best].P)) < 3f) - 1;
+            float cx = sw * px[best], cy = sh * (1f - py[best]);
+            int same = -1;
+            for (int i = 0; i < px.Length; i++) { float dx = sw * px[i] - cx, dy = sh * (1f - py[i]) - cy; if (dx * dx + dy * dy < 9f) same++; }
             info.Note = $"Percentiles among the {points.Count} on this chart" + (same > 0 ? $"; {same} more on the same spot." : ".");
             return info;
         });
@@ -1774,7 +1792,7 @@ internal static class KeyFindings
     {
         if (_asked || Fm.B == null) return;
         _asked = true;
-        try { Fm.Once("human.Team.Name", v => { _team = Fm.Text(v?.AsString() ?? ""); _sig = null; }); }
+        try { Fm.Once("human.Team.Name", v => { string t = Fm.Text(v?.AsString() ?? ""); if (string.IsNullOrWhiteSpace(t) || t == _team) return; _team = t; _sig = null; }); }
         catch (Exception e) { Note("keyfindings: team name: " + e.Message); }
     }
 

@@ -49,15 +49,17 @@ internal static class Finance
         _clubAt = 0;
         _lineFactor = double.NaN;
         _factorAt = 0;
-        Pies.Clear();
+        ClearPies();
         Tipped.Clear();
         Keep.Clear();
         Margins.Clear();
+        _hookVer = _alignVer = 0;   // 0.7.78: the new block is walked and lined up at once
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
 
     public static bool Wants(VisualElement e) => e.name == BlockName;
+    public static bool Wants(string name) => name == BlockName;   // 0.7.78: the census's one read of the name
 
     // Census finds the block within about two seconds; that left the donut space empty at first
     // (Nathan 22:13). When FM opens a screen, look for the block straight away, a few times a second
@@ -217,9 +219,11 @@ internal static class Finance
         _next = now + 0.3f;
         try
         {
-            if (_block.panel == null) { _block = null; Pies.Clear(); return; }
-            HookCharts();
-            AlignCharts(now);
+            if (_block.panel == null) { _block = null; ClearPies(); return; }
+            // 0.7.78 (code sweep 18 Dec): the block is walked only when FM has changed the screen (each walk looked at
+            // every element of the finance overview, three times a second while it was open)
+            if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts();
+            if (now >= _alignAt && Ui.Changed(Ui.Ver(_block), ref _alignVer, now, ref _alignVerAt, 3f)) AlignCharts(now);
             // Nathan 22:13: "the space should at least be there" while it loads. The donut boxes (same size
             // as the finished ones) go in as soon as the screen is seen, before FM's club binding answers.
             Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true);
@@ -514,6 +518,15 @@ internal static class Finance
     }
 
     private static readonly Dictionary<string, PieState> Pies = new();
+    private static uint _hookVer, _alignVer;
+    private static float _hookVerAt, _alignVerAt;
+
+    // 0.7.78 (code sweep 18 Dec): a pie's asks to FM go with it (they were dropped still bound, answering for good)
+    private static void ClearPies()
+    {
+        foreach (var p in Pies.Values) { try { Fm.Release(p.Handles); } catch { } }
+        Pies.Clear();
+    }
 
     private static void Pie(string kind, string prop, string slotName, string frameName, string caption, float now, bool placeOnly = false)
     {
@@ -521,6 +534,7 @@ internal static class Finance
         {
             var host = Slot(slotName, frameName, kind);
             if (host == null) return;
+            if (st != null) Fm.Release(st.Handles);   // 0.7.78: the old pie's asks let go
             st = new PieState { Kind = kind, Caption = caption, Host = host };
             Pies[kind] = st;
             BuildPie(st, loading: true);

@@ -68,31 +68,44 @@ internal static class LayoutGuard
 
         var moved = new List<string>();
         var failed = new List<string>();
+        var unchecked_ = new List<string>();
         foreach (var src in match)
         {
             string name = Path.GetFileName(src), dst = Path.Combine(dest, name);
+            byte[] before;
+            string sha;
             try
             {
-                byte[] before = File.ReadAllBytes(src);
-                string sha = Sha(before);
+                before = File.ReadAllBytes(src);
+                sha = Sha(before);
                 // dest is a new folder, so nothing can be overwritten; on one drive this is a rename
                 File.Move(src, dst, false);
-                bool ok = !File.Exists(src) && File.Exists(dst) && Sha(File.ReadAllBytes(dst)) == sha;
-                if (!ok)
-                {
-                    failed.Add(name);
-                    log($"guard: WARNING {name}: after the move the copy in {dest} does not match the original " +
-                        $"(source still there: {File.Exists(src)})");
-                    continue;
-                }
-                moved.Add(name);
-                log($"guard: moved {name} ({before.Length} bytes, sha256 {sha.Substring(0, 12)}) from {customDir} to {dest}");
             }
             catch (Exception e)
             {
                 failed.Add(name);
                 log($"guard: could not move {name}: {e.Message}; left in place");
+                continue;
             }
+            // 0.7.78 (code sweep 18 Dec): the check has its own try. A read-back that failed used to log "left in place"
+            // for a file that had been moved.
+            bool ok;
+            try { ok = !File.Exists(src) && File.Exists(dst) && Sha(File.ReadAllBytes(dst)) == sha; }
+            catch (Exception e)
+            {
+                unchecked_.Add(name);
+                log($"guard: moved {name} to {dest}, but the copy could not be read back to check it: {e.Message}");
+                continue;
+            }
+            if (!ok)
+            {
+                failed.Add(name);
+                log($"guard: WARNING {name}: after the move the copy in {dest} does not match the original " +
+                    $"(source still there: {File.Exists(src)})");
+                continue;
+            }
+            moved.Add(name);
+            log($"guard: moved {name} ({before.Length} bytes, sha256 {sha.Substring(0, 12)}) from {customDir} to {dest}");
         }
 
         try
@@ -102,16 +115,17 @@ internal static class LayoutGuard
             sb.AppendLine("FM saves a whole match layout after a tile is swapped on a match screen, and that saved copy replaces Outlier's match layout.");
             sb.AppendLine($"From: {customDir}");
             foreach (var m in moved) sb.AppendLine("Moved: " + m);
-            foreach (var f in failed) sb.AppendLine("Not moved (left in place): " + f);
+            foreach (var u in unchecked_) sb.AppendLine("Moved (the copy could not be read back to check it): " + u);
+            foreach (var f in failed) sb.AppendLine("Not moved, or the copy did not match (see the log): " + f);
             sb.AppendLine("Nothing was deleted. To use one again, close FM and copy it back into the folder above;");
             sb.AppendLine("the plugin moves saved match layouts aside again at the next start while this guard is in place.");
             File.WriteAllText(Path.Combine(dest, Note), sb.ToString());
         }
         catch (Exception e) { log($"guard: could not write {Note}: {e.Message}"); }
 
-        log($"guard: {moved.Count} of {match.Length} saved match layout(s) moved aside to {dest}" +
-            $"{(failed.Count > 0 ? $", {failed.Count} left in place" : "")}; {others} other saved layout(s) left alone");
-        return moved.Count;
+        log($"guard: {moved.Count + unchecked_.Count} of {match.Length} saved match layout(s) moved aside to {dest}" +
+            $"{(unchecked_.Count > 0 ? $" ({unchecked_.Count} not read back)" : "")}{(failed.Count > 0 ? $", {failed.Count} not moved or not matching" : "")}; {others} other saved layout(s) left alone");
+        return moved.Count + unchecked_.Count;
     }
 
     private static string Sha(byte[] b) => Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant();

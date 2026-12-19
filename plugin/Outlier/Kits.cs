@@ -22,7 +22,9 @@ internal static class Kits
 
     // 0.7.39 (A1214-D08 attempt 2, B10: no "kits:" line at all, so no element named OlrKits was ever met): the
     // match report block FM names #MatchReport is the anchor now; the remapper is also accepted by its class.
-    public static bool Wants(VisualElement e) => e.name == "OlrKits" || e.name == "MatchReport"
+    public static bool Wants(VisualElement e) => Wants(e, e.name);
+    // 0.7.78: the census's one read of the name
+    public static bool Wants(VisualElement e, string name) => name == "OlrKits" || name == "MatchReport"
         || e.ClassListContains("olr-mr-row") && Fm.Cls(e).Contains("BindingRemapper");
 
     public static void Notice(VisualElement tile)

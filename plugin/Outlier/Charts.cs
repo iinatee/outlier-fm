@@ -241,6 +241,8 @@ internal static class Charts
                 bool hot = HotUntil.TryGetValue(kv.Key, out var hu) && now < hu;
                 if (!hot && !fit) continue;
                 if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
+                // 0.7.78 (code sweep 18 Dec): a chart shown as Outlier's table, or hidden, has no labels anyone sees
+                if (PerfTable.Is(kv.Value) || kv.Value.resolvedStyle.visibility == Visibility.Hidden) continue;
                 int n = Colour(kv.Value);
                 if (n > 0 && hot && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
                 bool turn = count <= 3 || ((my - _fitCursor + count) % count) < 3;

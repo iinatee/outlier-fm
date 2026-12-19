@@ -55,8 +55,13 @@ internal static class FixtureStats
     private static void Note(string s) { if (_notes++ < 60) Out.Line("fixturestats: " + s); }
 
     // Census: an element named PlayerEvents whose row also holds the #Background rating pill.
+    // 0.7.78 (code sweep 18 Dec): off. In every run its search found no per-match figures (only the rating FM shows
+    // already), so it never drew anything, and the search itself sent about 580 asks in one frame (frames of 56-96 ms).
+    private const bool Enabled = false;
+
     public static bool Wants(VisualElement e)
     {
+        if (!Enabled) return false;
         if (e.name != "PlayerEvents") return false;
         var row = e.hierarchy.parent;
         if (row == null) return false;
@@ -84,7 +89,7 @@ internal static class FixtureStats
 
     public static void Tick(float now)
     {
-        if (Rows.Count == 0 || now < _next) return;
+        if (!Enabled || Rows.Count == 0 || now < _next) return;
         _next = now + 0.4f;
         Prune(false);
         if (Rows.Count == 0) return;

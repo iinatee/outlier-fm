@@ -61,7 +61,7 @@ internal static class ZoneMaps
     private static readonly string[] PitchClasses = { "zonalmap_pitch-flat-288px", "zonalmap_pitch-432px", "zonalmap_pitch-zoom-188px", "zonalmap_pitch-zoom-thematic-large" };
     private static readonly string[] IntensityClass = { "", "zone-map-bar-intensity-1", "zone-map-bar-intensity-2", "zone-map-bar-intensity-3", "zone-map-bar-intensity-4", "zone-map-bar-intensity-5", "zone-map-bar-intensity-6", "zone-map-bar-intensity-7", "zone-map-bar-intensity-8" };
     private static readonly Dictionary<IntPtr, Z> Maps = new();
-    private static readonly HashSet<IntPtr> Rejected = new();
+    private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each list (Held.cs)
     private static int _errNotes, _drawNotes, _backNotes, _sumNotes, _classNotes;
 
     // Outlier's colours (KeyFindings' palette, Charts' bands)
@@ -119,8 +119,8 @@ internal static class ZoneMaps
     private static void See(VisualElement list, Kind k)
     {
         var key = list.Pointer;
-        if (Rejected.Contains(key)) return;
         float now = Time.realtimeSinceStartup;
+        if (Rejected.Contains(key, now)) return;
         if (Maps.TryGetValue(key, out var z))
         {
             // FM bound it again (new data, a tile refilled): read again at once; FM's stays out of sight
@@ -134,7 +134,7 @@ internal static class ZoneMaps
         }
         var pitch = PitchOf(list, k);
         // a layout Outlier doesn't know, or (already on screen) outside the Data Hub's analytics: FM's stays
-        if (pitch == null || (list.panel != null && !Eligible(list))) { Reject(key); return; }
+        if (pitch == null || (list.panel != null && !Eligible(list))) { Reject(key, list); return; }
         if (Maps.Count > 60) Prune();
         z = new Z
         {
@@ -146,10 +146,9 @@ internal static class ZoneMaps
         Captions.Seen(pitch, k == Kind.Box ? "box" : "flat");   // 0.7.68: its tile's competition line
     }
 
-    private static void Reject(IntPtr key)
+    private static void Reject(IntPtr key, VisualElement el)
     {
-        if (Rejected.Count > 2000) Rejected.Clear();
-        Rejected.Add(key);
+        Rejected.Set(key, el, true, Time.realtimeSinceStartup);
     }
 
     // FM's picture out of sight (Outlier's plot inside it sets its own visibility) and FM's bars too (opacity: FM's rows
@@ -238,6 +237,7 @@ internal static class ZoneMaps
 
     public static void Tick(float now)
     {
+        Rejected.Sweep(now);   // 0.7.78: turned-down lists let go by time, whatever screen is up
         if (Maps.Count == 0) return;
         bool pending = false, worked = false;
         List<IntPtr> dead = null;
@@ -276,7 +276,7 @@ internal static class ZoneMaps
                     {
                         // bound before it was on screen, and it turns out to be elsewhere: FM's
                         GiveBack(z);
-                        Reject(kv.Key);
+                        Reject(kv.Key, z.List);
                         (dead ??= new()).Add(kv.Key);
                         continue;
                     }

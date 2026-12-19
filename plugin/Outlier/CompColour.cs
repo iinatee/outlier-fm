@@ -80,6 +80,7 @@ internal static class CompColour
         public float Sx = float.NaN, Sy = float.NaN, Hot, BoundAt, TextAt = -1f;
         public int Frames, Painted;
         public bool Logged, Done;          // Done: the "settled" line written (0.7.70)
+        public int Gen;                    // 0.7.78: bumped when FM gives the table new rows (older answers are dropped)
     }
     private static bool _force;
     private static readonly Dictionary<IntPtr, T> Tables = new();
@@ -316,6 +317,11 @@ internal static class CompColour
         _tCache = b - a;
         if (Pending.Count > 0) Check(now);
         _tCheck = Stopwatch.GetTimestamp() - b;
+        // 0.7.65: let FM's bindings go once nothing was asked for 5 s (before, they went the moment the count passed
+        // 400, which could drop answers FM had not sent yet). 0.7.78: checked before the early return below, so they
+        // also go once no table is on screen (they were kept until the next table came).
+        if (_asks != _asksSeen) { _asksSeen = _asks; _lastAsk = now; }
+        if (Handles.Count > 400 && now - _lastAsk > 5f) Fm.Release(Handles);
         if (Tables.Count == 0) return;
         bool force = _force;
         _force = false;
@@ -335,10 +341,6 @@ internal static class CompColour
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Line(ref _errNotes, 2, "dropped a table: " + e.Message); }
         }
         if (dead != null) foreach (var d in dead) Tables.Remove(d);
-        if (_asks != _asksSeen) { _asksSeen = _asks; _lastAsk = now; }
-        // 0.7.65: let FM's bindings go once nothing was asked for 5 s (before, they went the moment the count passed
-        // 400, which could drop answers FM had not sent yet)
-        if (Handles.Count > 400 && now - _lastAsk > 5f) Fm.Release(Handles);
     }
 
     // Tables FM has just bound: a Competition column? Their headers can come a frame or two after the bind; a
@@ -424,6 +426,7 @@ internal static class CompColour
         if (src.Pointer != t.Src || n != t.Count)
         {
             t.Src = src.Pointer; t.Count = n; t.Next = 0; t.Rows = Math.Min(n, 150);
+            t.Gen++;
             t.First.Clear(); t.ColourAsked.Clear(); t.StageSeen.Clear(); t.StageVer = -1;
             t.Hot = Time.realtimeSinceStartup + 1.5f;
         }
@@ -463,9 +466,12 @@ internal static class CompColour
     {
         if (row == null) return;
         string name = null, stage = null;
+        // 0.7.78 (code sweep 18 Dec): an answer about the table's old rows came in after FM gave it new ones: its row
+        // number now points at another row, whose competition's colour would have been taken (and kept) as this one's.
+        int gen = t.Gen;
         void Got()
         {
-            if (name == null) return;
+            if (name == null || gen != t.Gen) return;
             if (!t.First.ContainsKey(name)) t.First[name] = i;
             if (stage != null && stage != name && t.StageSeen.Add((name, stage))) t.StageVer = -1;
         }
@@ -768,6 +774,9 @@ internal static class CompColour
     // recycled row's old bar goes in the same frame its new name comes).
     private static void Paint(T t, float now, bool force, long until)
     {
+        // 0.7.78 (code sweep 18 Dec): a new colour repaints every cell; cells the time budget leaves for the next frame
+        // are marked unread, so they are painted then (the force flag lasts one frame, and they were skipped for good).
+        if (force) foreach (var r0 in t.RowList) foreach (var c0 in r0.Cells) c0.Raw = null;
         int cells = 0;
         foreach (var r in t.RowList)
         {

@@ -110,6 +110,9 @@ internal static class Sections
     {
         foreach (var st in States.Values) { try { st.Bar?.RemoveFromHierarchy(); Fm.Release(st.Handles); } catch { } }
         States.Clear();
+        // 0.7.78 (code sweep 18 Dec): the page and tile caches go too (they held every old Data Hub page for the session)
+        GridOf.Clear();
+        ItemCache.Clear();
     }
 
     // The page's analytics grid: a visible GridSelector under (or named) PlayerAnalytics / TeamAnalysis.

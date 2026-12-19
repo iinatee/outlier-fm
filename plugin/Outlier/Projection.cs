@@ -45,12 +45,12 @@ internal static class Projection
         public float CheckAt; public bool Dirty = true; public float Since; public string Sig;
         public List<object> Keep = new(); public readonly List<VisualElement> Hidden = new();
         // 0.7.63 (Nathan 23:05 "a weird flash"): FM's drawing hidden from the first moment Outlier knows the chart
-        public bool Early, Caught, Repainted, Faded, Counted, GivenBack; public sbyte Elig = -1; public float FirstSeen, EarlyAt; public string Via = "";
+        public bool Early, Caught, Repainted, Faded, Counted, GivenBack; public sbyte Elig = -1; public float FirstSeen, EarlyAt, Off = -1f, ParkAt; public string Via = "";
         // FM's own inline visibility on the chart before Outlier first hid it, put back when Outlier lets go
         public bool VisSaved; public StyleKeyword VisKw = StyleKeyword.Null; public Visibility VisVal;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
-    private static readonly HashSet<IntPtr> Rejected = new();
+    private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
     // separate log budgets: a repeating line must never spend another's (0.7.59's pizza lines never printed)
     private static int _errNotes, _pizzaNotes, _smallNotes, _scatterNotes, _valueNotes, _built, _sumNotes, _holdNotes;
 
@@ -115,7 +115,7 @@ internal static class Projection
     {
         if (MatchMode.Live) return true;   // in a match Outlier draws no analytics graph: FM's own always
         var key = ch.Pointer;
-        if (Rejected.Contains(key)) return true;
+        if (Rejected.Contains(key, Time.realtimeSinceStartup)) return true;
         if (Charts.TryGetValue(key, out var p))
         {
             // hidden before it was on screen, now drawn: elsewhere than the analytics = FM's (given back next frame)
@@ -128,7 +128,7 @@ internal static class Projection
         // during drawing only applies from the next frame) and FM draws again, out of sight, next frame; elsewhere,
         // never asked again
         if (ch.panel == null) return true;
-        if (!Eligible(ch, out _)) { Rejected.Add(key); if (Rejected.Count > 2000) Rejected.Clear(); return true; }
+        if (!Eligible(ch, out _)) { Rejected.Set(key, ch, true, Time.realtimeSinceStartup); return true; }
         p = See(ch, sc, sp, "draw", false);
         if (p == null || !p.Early) return true;
         p.Caught = true;
@@ -141,8 +141,8 @@ internal static class Projection
     {
         if (MatchMode.Live) return null;   // nothing hidden in a match (Outlier's game-world work is off there)
         var key = ch.Pointer;
-        if (Rejected.Contains(key)) return null;
         float now = Time.realtimeSinceStartup;
+        if (Rejected.Contains(key, now)) return null;
         if (Charts.TryGetValue(key, out var p))
         {
             if (data)
@@ -265,6 +265,7 @@ internal static class Projection
 
     public static void Tick(float now)
     {
+        Rejected.Sweep(now);   // 0.7.78: turned-down charts let go by time, whatever screen is up
         if (Charts.Count == 0) return;
         int work = 0;
         bool pending = false;
@@ -277,16 +278,37 @@ internal static class Projection
                 var ch = p.Chart;
                 if (ch.panel == null)
                 {
-                    // detached: forget it after a while (FM may re-attach a recycled tile); one Outlier hides or draws
-                    // is kept (the size cap prunes it, giving FM's drawing back first)
-                    if (now - p.Since > 30f && !p.Early && p.Plot == null) (dead ??= new()).Add(kv.Key);
+                    // detached: forget it after a while (FM may re-attach a recycled tile). 0.7.78 (code sweep 18 Dec):
+                    // one Outlier hides or draws too, 30 s after it left the screen (FM's drawing given back first);
+                    // they were kept up to the 200 cap, each looked at every frame and holding its whole old page.
+                    if (p.Off < 0f) p.Off = now;
+                    if (p.Early) p.EarlyAt = now;   // the 3 s hold counts only on screen
+                    if (now - p.Since > 30f && now - p.Off > 30f)
+                    {
+                        if (Touched(p)) { try { Drop(p); } catch { } }
+                        (dead ??= new()).Add(kv.Key);
+                    }
                     continue;
                 }
+                p.Off = -1f;
                 if (p.Elig < 0) p.Elig = Eligible(ch, out _) ? (sbyte)1 : (sbyte)0;   // first frame on screen: where is it?
                 // hidden before it was on screen: once it is, only the analytics stay hidden (any frame, no budget)
                 if (p.Early && p.Plot == null)
                 {
-                    if (p.Elig == 0) { Drop(p); Reject(kv.Key, ref dead); continue; }
+                    if (p.Elig == 0) { Drop(p); Reject(kv.Key, p.Chart, ref dead); continue; }
+                    // 0.7.78 (code sweep 18 Dec): the 3 s hold counts only once the chart is laid out (one on a page or
+                    // section not shown yet was given back to FM before Outlier could draw it, so FM's showed first when it
+                    // came on). Until then it is kept hidden, looked at four times a second, and is not waited for.
+                    if (p.ParkAt > 0f && now < p.ParkAt) { p.EarlyAt = now; continue; }
+                    var le = ch.layout;
+                    if (float.IsNaN(le.width) || le.width < 1f || le.height < 1f)
+                    {
+                        p.EarlyAt = now;
+                        p.ParkAt = now + 0.25f;
+                        HideChart(p);
+                        continue;
+                    }
+                    p.ParkAt = 0f;
                     // FM may set the chart's visibility itself (its data arriving): kept hidden until Outlier's is drawn
                     HideChart(p);
                     if (p.Caught && !p.Repainted)
@@ -323,7 +345,12 @@ internal static class Projection
                 {
                     p.CheckAt = now + 1f;
                     if (p.Plot == null && p.Sig == $"small:{ch.layout.width:0}x{ch.layout.height:0}") { }   // too small, unchanged: FM's stays
-                    else if (p.Plot == null) { if (p.Early) { p.Dirty = true; p.CheckAt = now + 0.1f; } }   // no data yet: asked again soon
+                    else if (p.Plot == null)
+                    {
+                        if (p.Early) { p.Dirty = true; p.CheckAt = now + 0.1f; }   // no data yet: asked again soon
+                        // 0.7.78 (code sweep 18 Dec): too small before, a new size now (its tile grew): tried again
+                        else if (p.Sig != null && p.Sig.StartsWith("small:", StringComparison.Ordinal) && p.Elig == 1) p.Dirty = true;
+                    }
                     else if (p.Plot.hierarchy.parent == null || p.Plot.hierarchy.parent.Pointer != ch.Pointer) p.Dirty = true;
                     else if (p.Spider != null && (Mathf.Abs(p.Plot.style.width.value.value - ch.layout.width) > 1f || Mathf.Abs(p.Plot.style.height.value.value - ch.layout.height) > 1f)) p.Dirty = true;   // resized
                     else
@@ -338,7 +365,7 @@ internal static class Projection
                 if (!Eligible(ch, out var tile) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
                     if (Touched(p)) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
-                    Reject(kv.Key, ref dead);
+                    Reject(kv.Key, p.Chart, ref dead);
                     continue;
                 }
                 // 0.7.69: a graph whose line Captions has not looked for yet (first seen before it was in its tile: the
@@ -367,11 +394,10 @@ internal static class Projection
         Summary(now, pending);
     }
 
-    private static void Reject(IntPtr key, ref List<IntPtr> dead)
+    private static void Reject(IntPtr key, VisualElement ch, ref List<IntPtr> dead)
     {
         (dead ??= new()).Add(key);
-        Rejected.Add(key);
-        if (Rejected.Count > 2000) Rejected.Clear();
+        Rejected.Set(key, ch, true, Time.realtimeSinceStartup);
     }
 
     private static void BuildPizza(P p, VisualElement tile)

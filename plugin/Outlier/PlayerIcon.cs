@@ -491,6 +491,9 @@ internal static class PlayerIcon
         foreach (var ic in Icons.Values)
         {
             if (ic.Holder?.panel == null || ic.BoundAt <= 0 || now - ic.BoundAt < 0.5f) continue;   // FM settles bindings over a few frames
+            // 0.7.78 (code sweep 18 Dec): a card waiting to be made again (its view went) or showing Outlier's tip is no
+            // test of the binding; counted, a return visit before the check could hide every icon for the session.
+            if (ic.Empty || Stale.Contains(ic)) continue;
             shown++;
             var tip = ic.Tip ?? (ic.Tip = FindTip(ic.Card));
             if (tip == null) { why ??= "no Tooltip in the clone"; continue; }
@@ -509,7 +512,7 @@ internal static class PlayerIcon
             }
             catch (Exception e) { why ??= e.Message; }
         }
-        if (shown == 0) return;   // not on screen yet: look again when it is
+        if (shown == 0) { _checkAt = now + 0.5f; return; }   // not on screen yet: look again when it is (0.7.78: twice a second, not every frame)
         _checked = true;
         Out.Line($"playericon: {bound} of {shown} cards bound to their player ({sample}){(why != null ? "; first miss: " + why : "")}");
         // Nothing bound at all: FM's card can't be reached this way; hide every icon rather than show dead ones.

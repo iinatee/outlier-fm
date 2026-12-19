@@ -111,8 +111,11 @@ internal static class League
 
     public static int? Pct(Template t, int measure, float v)
     {
+        // 0.7.78 (code sweep 18 Dec): a field FM answered with no number is stored as -infinity: no percentile for it
+        // (it came out as the 0th and pulled the player's data score down)
+        if (float.IsNaN(v) || float.IsInfinity(v)) return null;
         if (World.Ready) { var w = World.Pct(t, measure, v); if (w != null) return w; }
-        if (float.IsNaN(v) || !Dist.TryGetValue(t, out var d)) return null;
+        if (!Dist.TryGetValue(t, out var d)) return null;
         var a = d[measure];
         if (a == null || a.Length < 5) return null;
         int below = 0, eq = 0;
@@ -221,6 +224,7 @@ internal static class League
                     float now = UnityEngine.Time.realtimeSinceStartup;
                     if (now < _nextReadAt) return;   // a late answer to an earlier ask
                     _stage = Stage.Teams;
+                    _beganAt = now;
                     _next = now + (_readAt < 0 ? 20 : 0);
                 });
                 break;
@@ -294,13 +298,23 @@ internal static class League
         });
     }
 
+    // 0.7.78 (code sweep 18 Dec): players are asked for within 2 ms a frame (performance.md: no frame more than 2 ms
+    // slower; at least one player a frame), not 15 a frame: each player is about 19 asks, about 50 us each, so 15 a
+    // frame made frames of 14 ms (0.7.77 in game). The next player is asked only if the last one's cost still fits.
+    private const double IssueMs = 2.0;
+    private static long _playerTicks;   // what the last player cost (Stopwatch ticks)
+
     private static void IssueSome()
     {
         var fields = Fields;
         int gen = _gen;
-        int end = Math.Min(Players.Count, _cursor + 15);
-        for (int i = _cursor; i < end; i++)
+        long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * IssueMs / 1000.0);
+        int end = _cursor;
+        for (int i = _cursor; i < Players.Count; i++)
         {
+            long t0 = Stopwatch.GetTimestamp();
+            if (i > _cursor && t0 + _playerTicks > until) break;
+            end = i + 1;
             var row = new float[fields.Length];
             for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
             Rows.Add(row);
@@ -335,8 +349,42 @@ internal static class League
                 }
                 catch { _answered++; }
             }
+            _playerTicks = Stopwatch.GetTimestamp() - t0;
         }
         _cursor = end >= Players.Count ? -2 : end;
+    }
+
+    // 0.7.78 (code sweep 18 Dec): FM's loading screen closed outside a match (a save loaded, or back at the start screen).
+    // The last save's league is dropped and read again for this one, as after a fresh start; it was kept up to 30 min,
+    // so another save's players stood in as the peers (and as our own squad).
+    // openedAt: when that loading screen opened. A read begun after it is the new save's (FM can answer for the new
+    // career while its loading screen is still up), and is kept.
+    private static int _saveNotes;
+    private static float _beganAt = -1f, _dataBeganAt = -1f;   // when the read under way, and the read published, began
+    public static void NewSave(float openedAt)
+    {
+        bool dataOld = Dist.Count > 0 && _dataBeganAt < openedAt;
+        bool readOld = _stage != Stage.WaitCareer && _beganAt < openedAt;
+        if (dataOld)
+        {
+            Dist.Clear(); ByName.Clear();
+            // the competition name goes too, unless the read kept below (this save's) has already asked for it
+            if (readOld || _stage != Stage.Players) Competition = "";
+            Reads++;
+        }
+        if (!dataOld && !readOld && !(_stage == Stage.WaitCareer && _readAt >= 0 && _dataBeganAt < openedAt)) return;
+        if (readOld || _stage == Stage.WaitCareer)
+        {
+            // the last save's read (under way, or the next one due in up to 30 min): stopped, and started again for this
+            // save as after a fresh start
+            _gen++;   // answers to the read in progress are dropped
+            Fm.Release(Handles);
+            _stage = Stage.WaitCareer;
+            _next = 0; _nextReadAt = 0; _readAt = -1; _failures = 0;
+            _cursor = -1; _teamsPending = -1; _teamsAsked = 0; _issued = _answered = 0; _seenAnswers = -1;
+            Players.Clear(); Rows.Clear(); Names.Clear();
+        }
+        if (_saveNotes++ < 4) Out.Line($"league: FM loaded a save (its loading screen closed): {(dataOld ? "the last save's league dropped" : "no league data from the last save")}, {(readOld || _stage == Stage.WaitCareer ? "read again for this one" : "the read under way is this save's")}");
     }
 
     private static void Finish()
@@ -361,6 +409,7 @@ internal static class League
         bool partial = _teamsPending > 0;
         _failures = 0;
         _nextReadAt = now + (partial ? PartialEvery : ReadEvery);
+        _dataBeganAt = _beganAt;
         Dist.Clear();
         foreach (var t in Templates)
         {

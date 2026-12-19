@@ -117,7 +117,7 @@ internal static class Hover
             }
             Timing(_card);
         }
-        catch (Exception e) { Note("hover: " + e); }
+        catch (Exception e) { Note("hover: " + e.GetType().Name + ": " + FirstLine(e.Message)); }   // 0.7.78: one line, not the stack
     }
 
     private static void Close()
@@ -294,7 +294,8 @@ internal static class Hover
     {
         TickWatch(now);
         if (_veil == null) return;
-        if (_veil.panel == null) { _veil = null; return; }
+        // 0.7.78 (code sweep 18 Dec): its opacity back before letting it go (FM can put the same frame up again)
+        if (_veil.panel == null) { Show(_veil); _veil = null; return; }
         if (_fadeFrom >= 0)
         {
             float t = Mathf.Clamp01((now - _fadeFrom) / FadeTime);
@@ -921,7 +922,7 @@ internal static class Hover
     // 0.7.69: a failed read is one short line (an IL2CPP exception's message carries its whole stack: 8 lines each in
     // the 0.7.68 log), with its own cap.
     private static int _readNotes;
-    private static string FirstLine(string s)
+    internal static string FirstLine(string s)
     {
         if (string.IsNullOrEmpty(s)) return "";
         int i = s.IndexOfAny(new[] { '\r', '\n' });
