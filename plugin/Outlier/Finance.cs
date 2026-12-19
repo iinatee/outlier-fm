@@ -372,7 +372,8 @@ internal static class Finance
     {
         var root = el.panel?.visualTree;
         if (root == null) return;
-        if (_marker == null || _marker.panel == null || _marker.hierarchy.parent == null || _marker.panel != el.panel)
+        if (_marker == null || _marker.panel == null || _marker.hierarchy.parent == null || _marker.panel != el.panel
+            || _markerDot == null || _markerDot.hierarchy.parent == null)   // 0.7.81: a dot taken off alone came back never
         {
             _marker?.RemoveFromHierarchy();
             _markerDot?.RemoveFromHierarchy();
@@ -404,10 +405,12 @@ internal static class Finance
         }
         else _markerDot.style.display = DisplayStyle.None;
         // 0.7.81 (code review): moved to the front only when something else has come after them (each move counts as a
-        // hierarchy change, and the two moved past each other on every hovered frame)
+        // hierarchy change, and the two moved past each other on every hovered frame). The tip's box, which Show puts
+        // last right after this, may stay above them.
         var rh = root.hierarchy;
-        int rn = rh.childCount;
-        if (rn < 2 || rh[rn - 2]?.Pointer != _marker.Pointer || rh[rn - 1]?.Pointer != _markerDot.Pointer)
+        int rn = rh.childCount, end = rn;
+        if (rn > 0) { var last = rh[rn - 1]; if (last != null && last.Pointer == Tip.BoxPtr) end = rn - 1; }
+        if (end < 2 || rh[end - 2]?.Pointer != _marker.Pointer || rh[end - 1]?.Pointer != _markerDot.Pointer)
         {
             _marker.BringToFront();
             _markerDot.BringToFront();
@@ -826,7 +829,8 @@ internal static class Finance
     // skin's own rules for these charts rely on) instead of a walk of every element of the block with a cast each: the
     // 0.7.80 run's Finances screen opened in a 13.8 ms frame (four walks), and the charts were lined up by a walk every
     // 0.5 s while anything on screen moved. A block whose query finds no chart is walked as before.
-    private static int _chartNotes;
+    private static bool _chartClassNoted;
+    private static int _chartWalkNotes;
 
     private static List<(VisualElement El, SILineChart Lc)> LineCharts()
     {
@@ -847,10 +851,10 @@ internal static class Finance
         catch { list.Clear(); }
         if (list.Count > 0)
         {
-            if (_chartNotes++ < 2) Out.Line($"finance: {list.Count} line charts found by FM's class");
+            if (!_chartClassNoted) { _chartClassNoted = true; Out.Line($"finance: {list.Count} line charts found by FM's class"); }
             return list;
         }
-        if (_chartNotes++ < 2) Out.Line("finance: no line chart by FM's class; the block is walked");
+        if (_chartWalkNotes++ < 2) Out.Line("finance: no line chart by FM's class; the block is walked");
         foreach (var e in Walk(_block))
         {
             SILineChart lc = null;

@@ -86,7 +86,7 @@ internal static class Loans
         {
             first = false;
             var (row, p) = RowAsk.Dequeue();
-            try { Ask(row, p); } catch (Exception e) { Note("a loanee's asks failed: " + e.Message); }   // 0.7.81 (code review)
+            try { Ask(row, p); } catch (Exception e) { if (_askFailNotes++ < 2) Out.Line("loans: a loanee's asks failed: " + e.Message); }   // 0.7.81 (code review)
         }
         if (RowAsk.Count == 0) { _askedAt = Time.realtimeSinceStartup; _next = 0; }   // the 3 s wait counts from the last row's asks
     }
@@ -140,7 +140,7 @@ internal static class Loans
     // panel shows (his name is asked again only when it is another player; it was asked every 0.6 s)
     private static int _gotVer, _sumVer = -1;
     private static Il2CppSystem.Object _selObj;
-    private static int _notes;
+    private static int _notes, _askFailNotes;
     private static readonly List<object> Keep = new();
     private const float MinPeerApps = 5f;
 
@@ -159,7 +159,7 @@ internal static class Loans
     // starter, cup = squad player, a domestic or continental cup keeper = impact sub, back-up = fringe, emergency back-up
     // one below it. Rungs that share a word with a higher one are checked first (B Team Regular, Emergency Back-Up,
     // Domestic Cup Goalkeeper, Breakthrough Prospect).
-    internal const int TopRung = 10;
+    internal const int TopRung = 9;
 
     internal static int Level(string s)
     {
@@ -177,17 +177,17 @@ internal static class Loans
         if (!space) sb.Append(' ');
         string w = sb.ToString();
         bool Has(string x) => w.Contains(x, StringComparison.Ordinal);
-        if (Has(" star ") || Has(" key player ")) return 10;
-        if (Has(" important ")) return 9;
-        if (Has(" team regular ") && !Has(" first team ")) return 3;   // B Team / Reserve / U21 Team Regular
-        if (Has(" first choice ") || Has(" regular ") || Has(" first team ")) return 8;
-        if (Has(" domestic cup ") || Has(" continental cup ")) return 6;
-        if (Has(" cup ") || Has(" squad ") || Has(" rotation ")) return 7;
-        if (Has(" impact ")) return 6;
-        if (Has(" emergency ")) return 4;
-        if (Has(" fringe ") || Has(" backup ") || Has(" back up ")) return 5;
-        if (Has(" breakthrough ")) return 4;
-        if (Has(" future ") || Has(" youngster ") || Has(" prospect ") || Has(" young ")) return 3;
+        if (Has(" star ") || Has(" key player ")) return 9;
+        if (Has(" important ")) return 8;
+        if (Has(" team regular ") && !Has(" first team ")) return 2;   // B Team / Reserve / U21 Team Regular
+        if (Has(" first choice ") || Has(" regular ") || Has(" first team ")) return 7;
+        if (Has(" domestic cup ") || Has(" continental cup ")) return 5;
+        if (Has(" cup ") || Has(" squad ") || Has(" rotation ")) return 6;
+        if (Has(" impact ")) return 5;
+        if (Has(" emergency ")) return 3;
+        if (Has(" fringe ") || Has(" backup ") || Has(" back up ")) return 4;
+        if (Has(" breakthrough ")) return 3;
+        if (Has(" future ") || Has(" youngster ") || Has(" prospect ") || Has(" young ")) return 2;
         if (Has(" not needed ") || Has(" surplus ")) return 1;
         return 0;
     }

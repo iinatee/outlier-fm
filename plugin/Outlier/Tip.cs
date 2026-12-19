@@ -286,6 +286,9 @@ internal static class Tip
 
     internal static bool Showing(IntPtr el) => el != IntPtr.Zero && _boxShown && _shownFor == el;
 
+    // 0.7.81: the tip's box (Show keeps it last in its panel's root; Finance's marker sits just under it)
+    internal static IntPtr BoxPtr { get { try { return _box == null ? IntPtr.Zero : _box.Pointer; } catch { return IntPtr.Zero; } } }
+
     private static void Hide()
     {
         if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
