@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime;
 
 namespace Outlier;
 
@@ -14,6 +15,10 @@ namespace Outlier;
 // already running, to its end (tens to hundreds of ms). Non-blocking, it does nothing while one runs and is tried
 // again 0.1 s later; otherwise the gen0 collection runs as before (the runtime may make it a gen1 or start a
 // background gen2, as it does with its own). Timed as the part "gc"; perf.tsv counts every collection by generation.
+// 0.7.83 (0.7.82 in game, 19 Dec: one paced collection the runtime made a full blocking gen2 took 41.5 ms, while the
+// league was read after the save loaded): the runtime is asked for sustained low latency, under which it runs gen2
+// collections in the background (alongside the game) and blocks for a full one only when memory runs short. It
+// covers only the plugins' .NET runtime, not the game's own collector.
 internal static class GcPace
 {
     private const long Step = 1L << 20;       // bytes made since the last collection before one is run
@@ -40,6 +45,9 @@ internal static class GcPace
         {
             _count = c; _base = made;
             _w0 = c; _w1 = GC.CollectionCount(1); _w2 = GC.CollectionCount(2);
+            var was = GCSettings.LatencyMode;
+            try { GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency; } catch { }
+            Out.Line($"gc: latency mode {GCSettings.LatencyMode} (was {was}; {(GCSettings.IsServerGC ? "server" : "workstation")} collector)");
             return;
         }
         // the runtime collected on its own (its budget ran out between two of these checks)
