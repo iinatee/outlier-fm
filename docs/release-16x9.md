@@ -1,0 +1,94 @@
+# Outlier for 16:9: what changes and why
+
+Nathan's remit (18 Dec 2026, 23:03): "create the model in a 21:9 aspect ratio first, and then analyse and optimise the
+files for a separate 16:9 release." This is the analysis. The plan that carries it out is
+[superpowers/plans/2026-12-19-16x9-release.md](superpowers/plans/2026-12-19-16x9-release.md).
+
+## The two screens
+
+FM keeps 945 UI units of height at every resolution, so the width in UI units depends only on the shape of the screen:
+
+| Screen | UI width | Card grid (pitch 82.03, gap 15.75) | Match grid |
+|---|---|---|---|
+| 21:9, 3440 x 1440 | 2257.5 | 27 columns | 38 columns |
+| 16:9, 2560 x 1440 or 1920 x 1080 | 1680 | 20 columns | about 28 columns |
+
+FM's own Large layouts are drawn for 20 columns, so at 16:9 they fill the screen exactly. Everything Outlier sized for
+the 577 extra units of a 21:9 screen has to fit in 20 columns again.
+
+## What was checked (19 Dec, offline, on the built bundles of commit 4ecec9d and FM 27.2.1's originals)
+
+### Card layouts (ui-tileslayouts)
+
+Outlier changes 119 compositions. FM grows each tile from its minimum width (m_minSize) and gives spare columns out evenly, so a layout fits 20
+columns when every row's minimum widths add up to 20 or less. 113 do. Six don't:
+
+| Layout | Row minimum | Why | 16:9 decision |
+|---|---|---|---|
+| Fixture Schedule (CalendarToolFixturesGridComposition-Large) | 27 | list 13 + match card 6 + report column 8 | list 10, card 6, report 4x5 and previous meetings 4x4 on their 4x4 templates |
+| Competition overview (CompetitionSiteLeagueComposition - Large) | 26 | block 22 + fixtures / stats column 4 | FM's layout: the block's largest template is 20x8 and fills the 20 columns alone |
+| Competition Stages (CompetitionStagesCardStagesGridComposition-Large) | 26 | table 10 + fixtures 6 + results 6 + stats 4 | table 10x10, fixtures 6x6, results 6x4, player stats 4x8, rules 4x2 (news, ins and outs left out) |
+| Medical Centre (MedicalCentreCurrentInjuriesReportGridComposition-Large) | 26 | injuries 18 + column 8 | injuries 12x10 (FM ships a 12x8 template for it) + the same column of 8 |
+| Processing card (ProcessingCardGridComposition) | 24 | 24-column pop-up | the first 20 columns: messages, news and calendar, top and next fixtures, league table |
+| Squad Atmosphere (SquadAtmosphereCardComposition-Large) | 24 | FM's own data puts Promises and Feedback in the same slot | no change: FM's original has the same overlap |
+
+The match-day layouts (in match, half time, full time, past match, Team News) are already a 20-column core with optional
+8-column slices that FM adds only when there is room, and formation tiles that may grow into spare columns
+(matchday.py). At 16:9 the slices drop out by design. They still need a look in game.
+
+### Table views (ui-tableviews)
+
+Outlier changes 44 of FM's 843 table views. FM's own views rank their columns (m_priority 0 = always shown, higher
+numbers are dropped first when the table runs out of width; FM's code has GetPriorityFilteredColumns). The views
+Outlier rebuilt for 21:9 set every column to priority 0, so none can be dropped. Their minimum widths add up to more
+than a 16:9 table has:
+
+| Views | Minimum widths | 21:9 table | 16:9 table (estimate) |
+|---|---|---|---|
+| Squad, First Team (7 views) | 1,387 to 1,672 | about 2,170 | about 1,590 |
+| Player Search results (7 views) | 300 to 1,926 | about 1,930 or more | about 1,350 |
+| Tactics, team selection (4 views) | 1,100 to 1,495 | about 1,560 (both pitches about 1,200) | about 980 (both pitches about 620) |
+| Recruitment focus, Squad Planner, Loans, Training (4 views) | 900 to 1,636 | full or half page | 577 less |
+
+16:9 decision: the same column sets, but every column after each view's core gets a rank in order of importance, so
+FM drops the least useful ones first at whatever width it has. The core (priority 0) is small enough for any width.
+The small fixes (save list dates, fixture times, league table form, stage tables, finance breakdown, match-day tables)
+fit as they are.
+
+### Skin sheets and pictures
+
+- Around The World: the four columns are fixed at 640 (feature) + 360 (More Stories, minimum) + 342 (transfers) + 760
+  (competition hub), which can't fit 1,680. 16:9 decision: the hub keeps a minimum and shares the room with More Stories.
+  Exact widths are set in game.
+- Supporter Profile band (ultrawide.uss, 4ecec9d): written for the Large tile grown to 19 of 27 columns. At 16:9 the
+  tile is 12 of 20 wide; the band rule is checked in game and left out if it crowds the numbers.
+- Backdrop pictures: the loading-screen art (olr-art-RC) and the in-game grid (olr-grid-RC) are drawn at 3440 x 1440
+  and laid out as quarters and halves of the screen, so a 16:9 screen squeezes them to 74% of their width (round points
+  become ovals). 16:9 decision: the same pictures drawn at 2560 x 1440 by tools_backdrop.py.
+- Washes (olr-backdrop, olr-bd-wash) scale and crop: fine at any shape. The match-loading backdrop (.olr-mload-bg, 2,260
+  wide, centred) is cropped at the sides at 16:9: fine.
+- Other fixed widths in the sheets (Player Stats picker 560, Loans side panel 360, profile side 450, club info 380, set
+  piece pitch 500, Squad Planner pitch 580, dialogs and drop-downs) sit beside growable content and fit 1,680; checked
+  in game with the rest.
+
+### Plugin
+
+The plugin is the same file for both releases. Its views are flex layouts that take the width they are given; fixed
+pieces are names (236 to 250), values and small boxes. Key Findings says it was sized for 2,260 x 700 and is checked at
+16:9 in game. Anything that needs changing is changed in the plugin for both screens.
+
+## How the 16:9 release is built
+
+- One code base. engine.run takes the screen shape (aspect '21:9' or '16:9'); patches with a 16:9 plan read ctx.aspect.
+- The skin folder for 16:9 is the 21:9 folder plus a declared list of differences (variants.py): replaced files (the
+  2560 x 1440 pictures) and rule edits. At 21:9 the list is empty, so the 21:9 skin is byte-for-byte what it was.
+- installer.py installs either shape (--aspect, default 21:9; a packaged variant.json sets the default). The release
+  workflow builds two installers: outlier-installer.exe (21:9) and outlier-installer-16x9.exe.
+- Tests lint the 16:9 build as they lint the 21:9 one: every composition's rows fit 20 columns, the rebuilt table views
+  rank their columns, the 16:9 skin passes the performance, ownership and specificity checks.
+
+## What only the game can show
+
+The 16:9 table widths, the Around The World widths, the Supporter band, the match-day screens at about 28 columns, the
+processing card's fit on screen and the plugin's views all need FM running in a 16:9 window on the test save. That run
+changes FM's display setting on Nathan's PC and puts it back afterwards, so it is asked for first.
