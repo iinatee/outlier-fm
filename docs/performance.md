@@ -40,6 +40,15 @@ budget.
 | Plugin log, per session | 50 KB, every repeating line capped |
 | League-wide reads (when turned on) | spread over frames, no frame more than 2 ms slower; cached, not re-read per screen |
 | Charts | rebuilt only when their values change, not on every repaint |
+| .NET collections (0.7.79) | paced: a gen0 collection each MB allocated (at most every 0.1 s), never a large one in a frame |
+| Garbage from the frame loop (0.7.79) | none: part calls are delegates made once |
+
+Every IL2CPP wrapper the plugin makes (an element, a value FM hands back, a callback) has a finalizer, so a .NET
+collection has to carry every wrapper made since the last one. Left to the runtime, collections came every few MB and
+took 7-24 ms in whichever frame tipped them (0.7.78, 19 Dec). `GcPace.cs` runs a small gen0 collection once 1 MB has
+been allocated, so no frame carries a large one. perf.tsv shows the minute's collections (`net_gc`, `net_gc_paced`,
+`net_gc_paced_ms_max`) and which parts allocated (`alloc_mb`, `alloc_top_kb`); a slow frame's log line names the part a
+collection ran in.
 
 ## Logs
 

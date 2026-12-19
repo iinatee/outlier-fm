@@ -24,8 +24,10 @@ internal static class Kits
     // match report block FM names #MatchReport is the anchor now; the remapper is also accepted by its class.
     public static bool Wants(VisualElement e) => Wants(e, e.name);
     // 0.7.78: the census's one read of the name
+    // 0.7.79: the row class is looked for only below a match report tile the census walk has met (the check was a call
+    // into the game and a new game string for every element of every screen); the report's rows are all inside it
     public static bool Wants(VisualElement e, string name) => name == "OlrKits" || name == "MatchReport"
-        || e.ClassListContains("olr-mr-row") && Fm.Cls(e).Contains("BindingRemapper");
+        || Census.InMatchReport && e.ClassListContains("olr-mr-row") && Fm.Cls(e).Contains("BindingRemapper");
 
     public static void Notice(VisualElement tile)
     {

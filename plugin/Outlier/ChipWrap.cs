@@ -28,7 +28,12 @@ internal static class ChipWrap
 
     public static bool Wants(VisualElement e) => Wants(e, e.name);
     // 0.7.78: the census's one read of the name
-    public static bool Wants(VisualElement e, string name) => name == "Label" && e.parent != null && e.parent.ClassListContains("data_display-string-thematic-accent");
+    public static bool Wants(VisualElement e, string name)
+    {
+        if (name != "Label") return false;
+        var p = e.parent;   // 0.7.79: read once (each read is a call into the game and a new wrapper)
+        return p != null && p.ClassListContains("data_display-string-thematic-accent");
+    }
 
     public static void Notice(VisualElement label)
     {

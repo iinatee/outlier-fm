@@ -14,56 +14,74 @@ namespace Outlier;
 
 internal static class Probe
 {
+    // 0.7.79: every part's call is a delegate made once. The lambdas here made a closure and ~40 delegates every frame
+    // (about 150 KB a second of garbage, enough on its own to bring on a .NET collection every half minute, and a
+    // collection tipped by them landed outside every part's time: 0.7.78's 20.6 ms frame with no part over 2 ms).
+    private static readonly Action<float> PMatch = MatchMode.Tick, PGc = GcPace.Tick, PData = Data.Tick,
+        PKeyFindings = t => { KeyFindings.AskTeam(); KeyFindings.Tick(t); }, PPerfTable = t => PerfTable.Tick(),
+        PLeague = League.Tick, PWorld = World.Tick, PSquad = Squad.Tick, PPop = ScatterPop.Tick, PPlayerIcon = PlayerIcon.Tick,
+        PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = Slots.Tick, PFormations = Formations.Tick,
+        PLoans = Loans.Tick, PFixtureStats = FixtureStats.Tick, PClubSite = ClubSite.Tick, PCompare = Compare.Tick,
+        PProfileFill = ProfileFill.Tick, PChartTint = Charts.Tick, PTip = Tip.Tick, PExpand = Expand.Tick,
+        PCaptions = Captions.Tick, PProjection = Projection.Tick, PZones = ZoneMaps.Tick, PFinance = Finance.Tick,
+        PStaff = Staff.Tick, PProcTime = ProcTime.Tick, PCompColour = CompColour.Tick, PScreenFill = ScreenTime.Tick,
+        PHover = Hover.Tick, PMatchCard = MatchCard.Tick, PCensus = Census.Tick, PTableHeads = TableHeads.Tick,
+        PMload = MatchLoadFade.Tick, PFade = t => Fade.Tick(), PLtDiag = LtDiag.Tick, PDump = Dump.Tick, PRelease = t => Fm.Pump(),
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer);
+
     public static void Tick()
     {
         float t = Time.realtimeSinceStartup;
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
-        Run("match", () => MatchMode.Tick(t));
-        // 0.7.66: before a career, compile Outlier ahead (its own time, outside the parts' frame accounting)
-        try { Warm.Tick(!MatchMode.Live && League.BeforeCareer); } catch { }
+        Run("match", PMatch, t);
+        // 0.7.79: .NET collections paced (GcPace): a small one at the start of the frame, not a large one in any part
+        Run("gc", PGc, t);
+        // 0.7.66: before a career, compile Outlier ahead (0.7.79: timed as its own part, "warm", in perf.tsv; kept out of the
+        // slow-frame lines, which are for the career and would otherwise be used up on the start screen)
+        Run("warm", PWarm, t, false);
         if (!MatchMode.Live)
         {
             // the game world (0.7.62: none of this runs during a match; Nathan 22:32 "still jittery")
-            if (Data.Enabled) Run("data", () => Data.Tick(t));
-            Run("keyfindings", () => { KeyFindings.AskTeam(); KeyFindings.Tick(t); });
-            Run("perftable", PerfTable.Tick);
-            Run("league", () => League.Tick(t));
-            if (World.Enabled) Run("world", () => World.Tick(t));
-            Run("squad", () => Squad.Tick(t));
-            Run("pop", () => ScatterPop.Tick(t));
-            Run("playericon", () => PlayerIcon.Tick(t));
-            Run("sections", () => { Picker.Frame(); Sections.Tick(t); });
-            Run("slots", () => Slots.Tick(t));
-            Run("formations", () => Formations.Tick(t));
-            Run("loans", () => Loans.Tick(t));
-            Run("fixturestats", () => FixtureStats.Tick(t));
-            Run("clubsite", () => ClubSite.Tick(t));
-            Run("compare", () => Compare.Tick(t));
-            Run("profilefill", () => ProfileFill.Tick(t));
-            Run("charttint", () => Charts.Tick(t));
-            Run("tip", () => Tip.Tick(t));
-            Run("expand", () => Expand.Tick(t));
-            Run("captions", () => Captions.Tick(t));   // 0.7.68: before Projection, which waits on it
-            Run("projection", () => Projection.Tick(t));
-            Run("zones", () => ZoneMaps.Tick(t));
-            Run("finance", () => Finance.Tick(t));
-            Run("staff", () => Staff.Tick(t));
-            Run("proctime", () => ProcTime.Tick(t));
-            Run("compcolour", () => CompColour.Tick(t));
-            Run("screenfill", () => ScreenTime.Tick(t));
+            if (Data.Enabled) Run("data", PData, t);
+            Run("keyfindings", PKeyFindings, t);
+            Run("perftable", PPerfTable, t);
+            Run("league", PLeague, t);
+            if (World.Enabled) Run("world", PWorld, t);
+            Run("squad", PSquad, t);
+            Run("pop", PPop, t);
+            Run("playericon", PPlayerIcon, t);
+            Run("sections", PSections, t);
+            Run("slots", PSlots, t);
+            Run("formations", PFormations, t);
+            Run("loans", PLoans, t);
+            Run("fixturestats", PFixtureStats, t);
+            Run("clubsite", PClubSite, t);
+            Run("compare", PCompare, t);
+            Run("profilefill", PProfileFill, t);
+            Run("charttint", PChartTint, t);
+            Run("tip", PTip, t);
+            Run("expand", PExpand, t);
+            Run("captions", PCaptions, t);   // 0.7.68: before Projection, which waits on it
+            Run("projection", PProjection, t);
+            Run("zones", PZones, t);
+            Run("finance", PFinance, t);
+            Run("staff", PStaff, t);
+            Run("proctime", PProcTime, t);
+            Run("compcolour", PCompColour, t);
+            Run("screenfill", PScreenFill, t);
         }
         // match work, and what both need: the player hover card (on a hover only), the match's Key Statistics headers,
         // the census (in a match: those tables only, 0.25 ms a frame), the match loading box, fades already running,
         // layout dumps on request, binding releases
-        Run("hover", () => Hover.Tick(t));
-        Run("matchcard", () => MatchCard.Tick(t));
-        Run("census", () => Census.Tick(t));
-        Run("tableheads", () => TableHeads.Tick(t));
-        Run("mload", () => MatchLoadFade.Tick(t));
-        Run("fade", Fade.Tick);
-        Run("ltdiag", () => LtDiag.Tick(t));
-        Run("dump", () => Dump.Tick(t));
-        Run("release", Fm.Pump);
+        Run("hover", PHover, t);
+        Run("matchcard", PMatchCard, t);
+        Run("census", PCensus, t);
+        Run("tableheads", PTableHeads, t);
+        Run("mload", PMload, t);
+        Run("fade", PFade, t);
+        Run("ltdiag", PLtDiag, t);
+        Run("dump", PDump, t);
+        Run("release", PRelease, t);
     }
 
     private static readonly Dictionary<string, int> Errors = new();
@@ -71,15 +89,48 @@ internal static class Probe
     // 0.7.56 (Nathan 19:34 "something is causing gameplay to stutter very occasionally"): every part is timed;
     // a frame where Outlier's own work passes 4 ms logs its slowest parts, and a game frame over 80 ms logs
     // whether Outlier was busy in it and whether a garbage collection ran (.NET side and the game's IL2CPP side).
-    private static readonly List<(string Part, double Ms)> FrameParts = new();
+    // 0.7.79: each part's .NET allocation and the .NET collections inside it are counted too (perf.tsv; a slow frame's
+    // line names the part a collection ran in and how long its pause was), and the frame's part list is copied, not
+    // turned into text, unless a line is written.
+    private static readonly List<(string Part, double Ms)> FrameParts = new(), PrevParts = new();
     private static double _frameMs;
     private static int _spikeNotes, _hitchNotes, _matchSpikeNotes, _matchHitchNotes;
     private static float _spikeAt, _hitchAt;
     private static double _lastPluginMs;
-    private static string _lastTop = "";
     private static int _g0 = -1, _g1, _g2, _ig = -1;
+    private static int _gcFrame0;
+    private static string _gcPart;
+    private static readonly Func<string> TopNow = () => Top(FrameParts);
 
-    public static void BeginFrame() { FrameParts.Clear(); _frameMs = 0; }
+    public static void BeginFrame() { FrameParts.Clear(); _frameMs = 0; _gcFrame0 = GC.CollectionCount(0); _gcPart = null; }
+
+    // "census 1.2, league 0.8": a frame's three slowest parts of 0.3 ms or more
+    private static string Top(List<(string Part, double Ms)> parts)
+    {
+        if (parts.Count == 0) return "";
+        var sorted = new List<(string Part, double Ms)>(parts);
+        sorted.Sort((x, y) => y.Ms.CompareTo(x.Ms));
+        var sb = new StringBuilder();
+        for (int i = 0; i < sorted.Count && i < 3; i++)
+        {
+            if (sorted[i].Ms < 0.3) break;
+            if (sb.Length > 0) sb.Append(", ");
+            sb.Append(sorted[i].Part).Append(' ').Append(sorted[i].Ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
+        }
+        return sb.ToString();
+    }
+
+    // the last .NET collection's pause (ms), for a log line only
+    private static string LastPause()
+    {
+        try
+        {
+            var info = GC.GetGCMemoryInfo(GCKind.Any);
+            var p = info.PauseDurations;
+            return p.Length > 0 ? $"{p[0].TotalMilliseconds:0.0} ms pause, gen{info.Generation}" : "";
+        }
+        catch { return ""; }
+    }
 
     public static void EndFrame()
     {
@@ -90,29 +141,35 @@ internal static class Probe
         int ig = -1;
         try { ig = Il2CppSystem.GC.CollectionCount(0); } catch { }
         bool m = MatchMode.Live;
-        if (m) MatchMode.Frame(dt, _lastPluginMs, _frameMs, FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}")));
+        if (m) MatchMode.Frame(dt, _lastPluginMs, _frameMs, TopNow);
         // separate budgets in and out of matches, so the game world can't use up the match's lines (B59)
         if (_g0 >= 0 && dt > 0.08f && (m ? _matchHitchNotes < 15 : _hitchNotes < 14) && now - _hitchAt > 1f)
         {
             if (m) _matchHitchNotes++; else _hitchNotes++;
             _hitchAt = now;
-            Out.Line($"perf: {(m ? "match " : "")}hitch {dt * 1000:0} ms; Outlier's previous frame {_lastPluginMs:0.0} ms ({_lastTop}); .NET GC +{g0 - _g0}/{g1 - _g1}/{g2 - _g2}, game GC {(ig >= 0 && _ig >= 0 ? "+" + (ig - _ig) : "?")}");
+            Out.Line($"perf: {(m ? "match " : "")}hitch {dt * 1000:0} ms; Outlier's previous frame {_lastPluginMs:0.0} ms ({Top(PrevParts)}); .NET GC +{g0 - _g0}/{g1 - _g1}/{g2 - _g2}, game GC {(ig >= 0 && _ig >= 0 ? "+" + (ig - _ig) : "?")}");
         }
         _g0 = g0; _g1 = g1; _g2 = g2; _ig = ig;
         _lastPluginMs = _frameMs;
-        _lastTop = FrameParts.Count == 0 ? "" : string.Join(", ", FrameParts.OrderByDescending(p => p.Ms).Take(3).Where(p => p.Ms >= 0.3).Select(p => $"{p.Part} {p.Ms:0.0}"));
+        PrevParts.Clear();
+        PrevParts.AddRange(FrameParts);
         if ((m ? _frameMs > 1 && _matchSpikeNotes < 8 : _frameMs > 4 && _spikeNotes < 10) && now - _spikeAt > 2f)
         {
             if (m) _matchSpikeNotes++; else _spikeNotes++;
             _spikeAt = now;
-            Out.Line($"perf: {(m ? "match: " : "")}Outlier frame {_frameMs:0.0} ms: {_lastTop}");
+            int gcs = g0 - _gcFrame0;
+            string gc = gcs <= 0 ? "; no .NET collection" :
+                $"; .NET collection +{gcs}{(_gcPart != null ? " in " + _gcPart : " outside the parts")} ({LastPause()})";
+            Out.Line($"perf: {(m ? "match: " : "")}Outlier frame {_frameMs:0.0} ms: {Top(FrameParts)}{gc}");
         }
     }
 
-    private static void Run(string what, Action a)
+    private static void Run(string what, Action<float> a, float t, bool inFrame = true)
     {
         long t0 = Stopwatch.GetTimestamp();
-        try { a(); }
+        long b0 = GC.GetAllocatedBytesForCurrentThread();
+        int c0 = GC.CollectionCount(0);
+        try { a(t); }
         catch (Exception e)
         {
             Errors.TryGetValue(what, out int n);
@@ -120,9 +177,14 @@ internal static class Probe
             if (n <= 3 || n % 5000 == 0) Out.Line($"tick error in {what} (#{n}): {e.GetType().Name}: {e.Message}{(e.InnerException != null ? " / " + e.InnerException.Message : "")}");
         }
         double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
-        _frameMs += ms;
-        if (ms >= 0.3) FrameParts.Add((what, ms));
-        Perf.Part(what, ms);   // 0.7.63: the minute's perf.tsv line (Outlier's time per part)
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - b0;
+        if (GC.CollectionCount(0) != c0) _gcPart ??= what;
+        if (inFrame)
+        {
+            _frameMs += ms;
+            if (ms >= 0.3) FrameParts.Add((what, ms));
+        }
+        Perf.Part(what, ms, bytes);   // 0.7.63: the minute's perf.tsv line (Outlier's time per part); 0.7.79: and its allocation
     }
 
     public static void Safe(string what, Action a)

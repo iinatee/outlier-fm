@@ -17,6 +17,8 @@ namespace Outlier;
 //   other part that had a frame over 2 ms). The parts are Probe's (one per module) and the sub-parts some modules
 //   time themselves ("hover-measure", "hover-build", "kf-build"). So a minute in game says where Outlier's time went without
 //   spending the log's 50 KB budget.
+//   0.7.79: then .NET collections in the minute (all, and those GcPace ran) with the longest paced one in ms, the MB of
+//   .NET memory Outlier's parts allocated, and the five parts that allocated most (KB).
 // It writes one warning line to probe.log only when Outlier's own work breaks
 // its budget (docs/performance.md), at most once per 10 minutes.
 internal static class Perf
@@ -39,7 +41,7 @@ internal static class Perf
     // 0.7.63: Outlier's own cost per frame (Runner.Update) and per part, for the minute's perf.tsv line.
     private static readonly float[] Costs = new float[Cap];
     private static readonly float[] CostSorted = new float[Cap];
-    private sealed class Acc { public double Total, Max, Frame; }
+    private sealed class Acc { public double Total, Max, Frame; public long Bytes; }
     private static readonly System.Collections.Generic.Dictionary<string, Acc> Parts = new();
 
     public static long Now() => Stopwatch.GetTimestamp();
@@ -59,6 +61,15 @@ internal static class Perf
     }
 
     public static void PartSince(string what, long t0) => Part(what, Ms(Stopwatch.GetTimestamp() - t0));
+
+    // 0.7.79: a part's time and the .NET memory it allocated (Probe.Run), for perf.tsv's alloc columns
+    public static void Part(string what, double ms, long bytes)
+    {
+        if (!Parts.TryGetValue(what, out var a)) Parts[what] = a = new Acc();
+        a.Total += ms;
+        a.Frame += ms;
+        a.Bytes += bytes;
+    }
 
     public static void Chart(long start)
     {
@@ -118,11 +129,12 @@ internal static class Perf
                     _file = Path.Combine(Out.Dir, "perf.tsv");
                     Out.File_(_file, $"# Outlier {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm}\n" +
                         "time\tframes\tfps_p50\tframe_ms_p95\tframe_ms_max\thitches_100ms\tchart_draws\tchart_ms_total\tchart_ms_max\tupdate_ms_max" +
-                        "\toutlier_ms_avg\toutlier_ms_p95\toutlier_ms_max\tframes_over_2ms\tframes_over_4ms\ttop_parts\n");
+                        "\toutlier_ms_avg\toutlier_ms_p95\toutlier_ms_max\tframes_over_2ms\tframes_over_4ms\ttop_parts" +
+                        "\tnet_gc\tnet_gc_paced\tnet_gc_paced_ms_max\talloc_mb\talloc_top_kb\n");
                 }
-                Out.Append(_file, string.Format(c, "{0:HH:mm:ss}\t{1}\t{2:0}\t{3:0.0}\t{4:0}\t{5}\t{6}\t{7:0.00}\t{8:0.00}\t{9:0.000}\t{10:0.000}\t{11:0.00}\t{12:0.0}\t{13}\t{14}\t{15}\n",
+                Out.Append(_file, string.Format(c, "{0:HH:mm:ss}\t{1}\t{2:0}\t{3:0.0}\t{4:0}\t{5}\t{6}\t{7:0.00}\t{8:0.00}\t{9:0.000}\t{10:0.000}\t{11:0.00}\t{12:0.0}\t{13}\t{14}\t{15}\t{16}\t{17}\n",
                     DateTime.Now, _n, p50 > 0 ? 1f / p50 : 0, p95 * 1000, max * 1000, hitches, _draws, chartMs, chartMax, updMax,
-                    costSum / _n, cP95, cMax, over2, over4, top));
+                    costSum / _n, cP95, cMax, over2, over4, top, GcPace.Window(), Alloc(c)));
 
                 bool over = chartMax > ChartDrawMsMax || (_draws > 0 && chartMs / _draws > ChartDrawMsAvg) || updMax > UpdateMsMax;
                 if (over && t - _lastWarn > 600f)
@@ -137,6 +149,22 @@ internal static class Perf
         _n = 0; _draws = 0; _drawTicks = 0; _drawMaxTicks = 0; _updMaxTicks = 0;
         Parts.Clear();
         _windowStart = t;
+    }
+
+    // 0.7.79: "1.9<TAB>census 812 league 410 ...": MB the parts allocated in the minute, then the five that allocated most (KB)
+    private static string Alloc(CultureInfo c)
+    {
+        long all = 0;
+        var list = new System.Collections.Generic.List<(string K, long B)>();
+        foreach (var kv in Parts) { all += kv.Value.Bytes; if (kv.Value.Bytes >= 1024) list.Add((kv.Key, kv.Value.Bytes)); }
+        list.Sort((x, y) => y.B.CompareTo(x.B));
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < list.Count && i < 5; i++)
+        {
+            if (sb.Length > 0) sb.Append(' ');
+            sb.Append(list[i].K).Append(' ').Append((list[i].B / 1024).ToString(c));
+        }
+        return (all / 1048576.0).ToString("0.0", c) + "\t" + (sb.Length == 0 ? "-" : sb.ToString());
     }
 
     // "census 41.2/0.9 expand 30.5/22.1 ...": the parts with the most time in the minute (total ms / worst frame ms),

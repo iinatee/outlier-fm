@@ -18,6 +18,8 @@ internal static class LtDiag
     private static float _at;
     private static readonly HashSet<IntPtr> Done = new();
     private static int _blocks, _misses;
+    // 0.7.79: false once its one block is written (the census stops looking for the list's class)
+    public static bool Wanted => _blocks < 1 && _misses < 2;
 
     public static void Notice(VisualElement e)
     {

@@ -25,6 +25,19 @@ internal static class Census
     private static uint _hv;
     private static float _hvAt;
     private static int _slowNotes, _matchSlow;
+    // 0.7.79: a walk when FM changed the screen's elements (checked every 2 s), one more 2.5 s after such a walk (FM fills
+    // text a few frames after it adds an element), and otherwise every 8 s as before (FM shows some panels by changing
+    // their display, which doesn't change the element count; a longer wait would delay what Outlier does to them).
+    private const float FollowUp = 2.5f, MaxAge = 8f;
+    private static float _followAt = -1f;
+    private static string _why;
+    private static int _walkElems, _walkFrames;
+    private static double _walkMs;
+    private static int _walkNotes, _walksHier, _walksFollow, _walksAge, _walksSum, _walkElemsSum, _sumNotes;
+    private static double _walkMsSum;
+    private static float _sumAt = -1f;
+    // set by the walk when it meets a match report tile: only then are elements checked for the report row's class
+    public static bool InMatchReport;
     private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
 
     public static void Seen(VisualElement e)
@@ -56,13 +69,22 @@ internal static class Census
                 if (now < _next) return;
                 // 0.7.62: in a match, a walk at most every 10 s, looking only for the match's Key Statistics tables
                 _next = now + (match ? 10f : 2f);
-                // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s for text-only changes)
+                // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s); 0.7.79: and one follow-up walk
                 uint hv = 0;
                 foreach (var r in Roots) hv = unchecked(hv * 31 + Ui.HierVer(r));
-                if (!Ui.Changed(hv, ref _hv, now, ref _hvAt, 8f)) return;
+                bool changed = hv == 0 || hv != _hv;
+                bool follow = !changed && _followAt > 0 && now >= _followAt;
+                bool aged = !changed && !follow && now - _hvAt >= MaxAge;
+                if (!changed && !follow && !aged) return;
+                _hv = hv; _hvAt = now;
+                _followAt = changed ? now + FollowUp : -1f;
+                _why = changed ? "change" : follow ? "follow-up" : "age";
+                if (changed) _walksHier++; else if (follow) _walksFollow++; else _walksAge++;
                 _walk = new Stack<(VisualElement, int, int)>();
                 foreach (var r in Roots) _walk.Push((r, 0, -1));
                 Found.Clear();
+                InMatchReport = false;
+                _walkElems = 0; _walkFrames = 0; _walkMs = 0;
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : 1250);   // 0.25 ms a frame in a match, else 0.8
             // 0.7.65 (B63 match minute 3: "worst 14.37 ms (census 14.4)"; slow checks of 3 to 28 ms on elements of every
@@ -77,17 +99,23 @@ internal static class Census
                 var (e, d, k) = _walk.Pop();
                 if (e == null || d > 60) continue;
                 if (k >= 0) { PushKids(e, d, k, t0, cap); continue; }   // a wide element's children, resumed
-                if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
-                if (e.name != null && e.name.StartsWith("olr-")) continue;
+                // 0.7.79: the element's style and name read once each (each read is a call into the game and a new wrapper)
+                var rs = e.resolvedStyle;
+                if (rs.display == DisplayStyle.None || rs.visibility == Visibility.Hidden) continue;
+                string nm = e.name ?? "";
+                if (nm.StartsWith("olr-", StringComparison.Ordinal)) continue;
+                _walkElems++;
                 long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (match) { if (e.TryCast<StreamedTable>() != null) TableHeads.Hand(e); }
-                else Note(e);
+                else Note(e, nm);
                 double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 if (nms > worst) { worst = nms; worstE = e; }
                 int kids = e.hierarchy.childCount;
-                if (kids > 400 && _wideNotes++ < 2) Out.Line($"census: #{e.name} [{Fm.Cls(e)}] has {kids} children: pushed a few at a time");
+                if (kids > 400 && _wideNotes++ < 2) Out.Line($"census: #{nm} [{Fm.Cls(e)}] has {kids} children: pushed a few at a time");
                 PushKids(e, d, kids - 1, t0, cap);
             }
+            _walkFrames++;
+            _walkMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             if (worst > 2 && (match ? _matchSlow++ < 3 : _slowNotes++ < 6))
             {
                 int ig = GameGc();
@@ -95,6 +123,7 @@ internal static class Census
             }
             if (_walk.Count > 0) return;
             _walk = null;
+            WalkDone(now);
             if (match) return;   // no screen line for the match's table-only walk
             Found.Sort(StringComparer.Ordinal);
             string sig = string.Join(" | ", Found);
@@ -104,6 +133,18 @@ internal static class Census
             Out.Line("census: " + (sig.Length > 360 ? sig.Substring(0, 360) + " …" : sig));
         }
         catch (Exception ex) { _walk = null; if (_lines++ < MaxLines) Out.Line("census: " + ex.Message); }
+    }
+
+    // 0.7.79: what a walk cost (the first few walks, then a summary every 10 minutes, 3 at most)
+    private static void WalkDone(float now)
+    {
+        _walksSum++; _walkElemsSum += _walkElems; _walkMsSum += _walkMs;
+        if (_walkNotes < 3) { _walkNotes++; Out.Line($"census: walk ({_why}) of {_walkElems} elements in {_walkMs:0.0} ms over {_walkFrames} frames"); }
+        if (_sumAt < 0) _sumAt = now;
+        if (now - _sumAt < 600f) return;
+        if (_sumNotes++ < 3)
+            Out.Line($"census: last {(now - _sumAt) / 60f:0} min: {_walksSum} walks ({_walksHier} on a change, {_walksFollow} follow-ups, {_walksAge} by age), {(_walksSum > 0 ? _walkElemsSum / _walksSum : 0)} elements and {(_walksSum > 0 ? _walkMsSum / _walksSum : 0):0.0} ms a walk");
+        _sumAt = now; _walksSum = _walkElemsSum = _walksHier = _walksFollow = _walksAge = 0; _walkMsSum = 0;
     }
 
     // 0.7.75 (Nathan's B75 run: "Outlier's previous frame 115.0 ms (census 110.7)" in the game world, "census 19.3" in a
@@ -170,11 +211,11 @@ internal static class Census
         for (int i = 0; i < e.hierarchy.childCount; i++) Dump(e.hierarchy[i], d + 1, max);
     }
 
-    private static void Note(VisualElement e)
+    private static void Note(VisualElement e, string nm)
     {
         // 0.7.78 (code sweep 18 Dec): the element's name read once (each read is a call into the game and a new string;
-        // the checks below read it about ten times an element)
-        string nm = e.name ?? "";
+        // the checks below read it about ten times an element); 0.7.79: read by the walk, which needs it too
+        if (!InMatchReport && (nm == "OlrKits" || nm.IndexOf("MatchReport", StringComparison.Ordinal) >= 0)) InMatchReport = true;
         if (nm == "FirstTeam") ClubSite.Notice(e);
         else if (nm == "SelectedRightPlayerSwitch") Compare.Notice(e);
         else if (ProfileFill.Wants(e, nm)) ProfileFill.Notice(e);
@@ -185,7 +226,9 @@ internal static class Census
         else if (ChipWrap.Wants(e, nm)) ChipWrap.Notice(e);
         else if (SignColour.Wants(nm)) SignColour.Notice(e);
         else TextFixes.Notice(e);
-        if (e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
+        // 0.7.79: the class is looked for only while the one-shot diagnostic still wants a list (a call into the game and a
+        // new game string for every element of every walk, for good, after its one block was written)
+        if (LtDiag.Wanted && e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
         // 0.7.59: a type check, not a reflection name lookup per element
         bool streamed = e.TryCast<StreamedTable>() != null;

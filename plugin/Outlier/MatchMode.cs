@@ -29,11 +29,12 @@ internal static class MatchMode
         public double OutSum, OutMax, HitchMax, OutBeforeHitchMax;
         public string OutMaxTop = "";
         public void Clear() { Frames = Hitches = 0; OutSum = OutMax = HitchMax = OutBeforeHitchMax = 0; OutMaxTop = ""; }
-        public void Add(float dt, double prevOutMs, double outMs, string top)
+        // 0.7.79: the frame's slowest parts as text only for a new worst frame (it was made every frame)
+        public void Add(float dt, double prevOutMs, double outMs, Func<string> top)
         {
             Frames++;
             OutSum += outMs;
-            if (outMs > OutMax) { OutMax = outMs; OutMaxTop = top; }
+            if (outMs > OutMax) { OutMax = outMs; OutMaxTop = top(); }
             if (dt > 0.08f)
             {
                 Hitches++;
@@ -105,7 +106,7 @@ internal static class MatchMode
     }
 
     // From Probe.EndFrame while a match is on: dt = the game frame that just ended, prevOutMs = Outlier's work in it.
-    public static void Frame(float dt, double prevOutMs, double outMs, string top)
+    public static void Frame(float dt, double prevOutMs, double outMs, Func<string> top)
     {
         if (!Live) return;
         Minute.Add(dt, prevOutMs, outMs, top);
