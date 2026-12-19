@@ -56,8 +56,15 @@ internal static class MatchUp
     private static Label _scope;
     private static readonly SideUi[] Sides = new SideUi[2];
     private static bool _shell;
-    private static string _fillSig, _sizeSig, _whySig, _hn, _an, _rawH, _rawA, _nameH, _nameA;
+    private static string _hn, _an, _rawH, _rawA, _nameH, _nameA;
     private static Color _colH, _colA;
+    private static uint _rgbH, _rgbA;   // FM's colour for each name (0: none, the text colour)
+    // what the panel last showed and how it was sized, kept as plain fields (compared each look without making strings)
+    private static bool _shown, _filled, _sized;
+    private static string _fillH, _fillA, _whyH, _whyA;
+    private static int _fillReads, _fillRows, _sizeRows, _whyReads, _whyFit, _whyListed;
+    private static uint _fillRgbH, _fillRgbA;
+    private static float _sizeRowH, _rejectedAt;
     // FM's parts of #HasData (held: read each look without new wrappers) and what lies under them (their bottom margins,
     // the switch's and #HasData's bottom border and padding), read once a visit: FM's styles there don't change
     private static readonly List<VisualElement> Kids = new();
@@ -66,20 +73,21 @@ internal static class MatchUp
     private static List<League.Known> _homeP, _awayP;
     private static List<Pick> _rankH, _rankA;
     private static int? _xiH, _xiA;
-    private static int _teamsRead = -1, _reads = -1, _notes, _fails;
+    private static int _teamsRead = -1, _reads = -1, _notes, _failNotes, _fails, _mounts;
     private static uint _ver;
     private static float _next, _lookAt, _checkAt;
 
     private static readonly Regex Tag = new("<[^>]*>");
     private static readonly Regex Colour = new("<color=\"?#([0-9A-Fa-f]{6})");
 
-    private static void Note(string s) { if (_notes++ < 12) Out.Line("matchup: " + s); }
+    private static void Note(string s) { if (_notes++ < 16) Out.Line("matchup: " + s); }
 
     // From the census walk: an element named FixtureTeamBody (FM's grid tile on the Fixture Schedule).
     public static void Notice(VisualElement tile)
     {
         if (_tile != null && _tile.Pointer == tile.Pointer) return;
-        if (_rejected != null && _rejected.Pointer == tile.Pointer) return;
+        // a tile turned down is looked at again after 10 s (FM might not have made its parts yet)
+        if (_rejected != null && _rejected.Pointer == tile.Pointer && Time.realtimeSinceStartup - _rejectedAt < 10f) return;
         if (_fails >= 3) return;   // stopped for the session (logged)
         var has = tile.Q("HasData", (string)null);
         var sw = has?.hierarchy.parent;
@@ -92,6 +100,7 @@ internal static class MatchUp
         {
             // without the ratings and key events switches a played match can't be told from an upcoming one: nothing added
             _rejected = tile;   // held: its address can't be reused while it is remembered
+            _rejectedAt = Time.realtimeSinceStartup;
             Note($"FM's team body is not as expected (ratings {ratings != null}, key events {events != null}, team names {home != null && away != null}): no match-up");
             return;
         }
@@ -103,7 +112,7 @@ internal static class MatchUp
         _root.style.display = DisplayStyle.None;
         _root.style.flexShrink = 0;
         hh.Add(_root);
-        Note($"panel added under the team news ({Kids.Count} parts of FM's above it)");
+        if (_mounts++ < 3) Note($"panel added under the team news ({Kids.Count} parts of FM's above it)");
     }
 
     private static void Unmount()
@@ -114,7 +123,9 @@ internal static class MatchUp
         _scope = null;
         Sides[0] = Sides[1] = null;
         _shell = false;
-        _fillSig = _sizeSig = _whySig = _hn = _an = _rawH = _rawA = _nameH = _nameA = null;
+        _hn = _an = _rawH = _rawA = _nameH = _nameA = _fillH = _fillA = _whyH = _whyA = null;
+        _rgbH = _rgbA = 0;
+        _shown = _filled = _sized = false;
         Kids.Clear(); _kidMargin = null; _inset = float.NaN;
         _homeP = _awayP = null; _rankH = _rankA = null; _xiH = _xiA = null;
         _teamsRead = _reads = -1;
@@ -124,7 +135,7 @@ internal static class MatchUp
     private static void Fail(Exception e)
     {
         _fails++;
-        Note($"stopped: {e.Message}{(_fails >= 3 ? " (3 errors: no match-up for the rest of this session)" : "")}");
+        if (_failNotes++ < 3) Out.Line($"matchup: stopped: {e.Message}{(_fails >= 3 ? " (3 errors: no match-up for the rest of this session)" : "")}");
         Unmount();
     }
 
@@ -138,8 +149,10 @@ internal static class MatchUp
             if (ver == 0 || now >= _checkAt)
             {
                 _checkAt = now + 2f;
-                // (FM changing #HasData's own parts, never seen, starts the panel again at the next census walk)
-                if (_tile.panel == null || _has.panel == null || _root.hierarchy.parent == null || _has.hierarchy.childCount != Kids.Count + 1) { Unmount(); return; }
+                // (FM changing #HasData's own parts or the elements read here, never seen, starts the panel again at the
+                // next census walk: Unmount forgets the tile)
+                if (_tile.panel == null || _has.panel == null || _root.hierarchy.parent == null || _has.hierarchy.childCount != Kids.Count + 1
+                    || _ratings.panel == null || _events.panel == null || _home.panel == null || _away.panel == null) { Unmount(); return; }
             }
             if (!Made()) { MakeSome(); return; }
             // looked at again when anything on the screen changed (each frame, so a played match's ratings never show
@@ -283,11 +296,11 @@ internal static class MatchUp
     {
         // an upcoming match: FM shows neither the ratings nor the key events
         if (!Shown(_has) || Shown(_ratings) || Shown(_events) || !League.Ready) { Hide(); return; }
-        string hn = Name(_home, ref _rawH, ref _nameH, ref _colH), an = Name(_away, ref _rawA, ref _nameA, ref _colA);
+        string hn = Name(_home, ref _rawH, ref _nameH, ref _colH, ref _rgbH), an = Name(_away, ref _rawA, ref _nameA, ref _colA, ref _rgbA);
         Color hc = _colH, ac = _colA;
         if (hn.Length == 0 || an.Length == 0) { Hide(); return; }
         float room = Room();
-        if (float.IsNaN(room)) return;   // not laid out yet: the next look
+        if (float.IsNaN(room)) { Hide(); return; }   // the tile can't be measured (not laid out yet): the next look
         // matched to the league's teams, ranked and averaged again only when the names or the league read change
         if (hn != _hn || an != _an || League.Reads != _teamsRead)
         {
@@ -304,10 +317,9 @@ internal static class MatchUp
         if (_homeP == null && _awayP == null || rows < MinRows)
         {
             Hide();
-            string why = $"{hn}|{an}|{League.Reads}|{fit}|{listed}";
-            if (why != _whySig)
+            if (hn != _whyH || an != _whyA || League.Reads != _whyReads || fit != _whyFit || listed != _whyListed)
             {
-                _whySig = why;
+                _whyH = hn; _whyA = an; _whyReads = League.Reads; _whyFit = fit; _whyListed = listed;
                 Note(_homeP == null && _awayP == null ? $"{hn} v {an}: neither team is in the league read ({League.ByTeam.Count} teams)"
                     : fit < MinRows ? $"{hn} v {an}: only {room:0} units free under FM's team news, too few for the match-up"
                     : $"{hn} v {an}: under {MinRows} rated players a side ({League.MinMinutes}+ minutes)");
@@ -315,28 +327,41 @@ internal static class MatchUp
             return;
         }
         float rowH = Mathf.Min(RowMax, (boxH - Fixed) / rows);
-        string fill = $"{hn}|{an}|{League.Reads}|{rows}|{hc}|{ac}";
-        if (fill != _fillSig)
+        if (!_filled || hn != _fillH || an != _fillA || League.Reads != _fillReads || rows != _fillRows || _rgbH != _fillRgbH || _rgbA != _fillRgbA)
         {
-            _fillSig = fill;
+            _filled = true;
+            _fillH = hn; _fillA = an; _fillReads = League.Reads; _fillRows = rows; _fillRgbH = _rgbH; _fillRgbA = _rgbA;
             _scope.text = $"data score vs {League.Scope} peers";
             FillSide(Sides[0], hn, hc, _homeP != null, _rankH, _xiH, rows);
             FillSide(Sides[1], an, ac, _awayP != null, _rankA, _xiA, rows);
             Note($"{hn} v {an}: {rows} rows a side ({(_rankH != null ? _rankH.Count + " rated" : "no data")} / {(_rankA != null ? _rankA.Count + " rated" : "no data")}), {room:0} units free");
         }
         // sizes only when they change (a refill keeps them; a new room or row count resizes in place)
-        string size = $"{rows}|{rowH:0.0}";
-        if (size != _sizeSig)
+        if (!_sized || rows != _sizeRows || Mathf.Abs(rowH - _sizeRowH) >= 0.05f)
         {
-            _sizeSig = size;
+            _sized = true;
+            _sizeRows = rows; _sizeRowH = rowH;
             _root.style.height = Fixed + rows * rowH;
             foreach (var s in Sides)
                 for (int i = 0; i < rows && i < s.Rows.Count; i++) s.Rows[i].Row.style.height = rowH;
         }
-        _root.style.display = DisplayStyle.Flex;   // no change (and no cost to the screen) when already shown
+        Show();
     }
 
-    private static void Hide() => _root.style.display = DisplayStyle.None;
+    // Written only when it changes: each write of a style value makes a new game object and wrapper, even the same value.
+    private static void Show()
+    {
+        if (_shown) return;
+        _shown = true;
+        _root.style.display = DisplayStyle.Flex;
+    }
+
+    private static void Hide()
+    {
+        if (!_shown) return;
+        _shown = false;
+        _root.style.display = DisplayStyle.None;
+    }
 
     private static void FillSide(SideUi s, string name, Color col, bool known, List<Pick> ranked, int? xi, int rows)
     {
@@ -378,25 +403,26 @@ internal static class MatchUp
     }
 
     // The name as last read, worked out again only when FM's text changed.
-    private static string Name(TextElement t, ref string lastRaw, ref string name, ref Color col)
+    private static string Name(TextElement t, ref string lastRaw, ref string name, ref Color col, ref uint rgb)
     {
         string raw = t?.text ?? "";
         if (raw == lastRaw && name != null) return name;
         lastRaw = raw;
-        name = TeamName(raw, out col);
+        name = TeamName(raw, out col, out rgb);
         return name;
     }
 
     // The team's name as FM's card shows it (tags off) and the colour FM gives it there (the human's team stands out);
     // a colour too dark for Outlier's box falls back to the text colour.
-    private static string TeamName(string raw, out Color col)
+    private static string TeamName(string raw, out Color col, out uint used)
     {
         col = Text;
+        used = 0;
         var m = Colour.Match(raw);
         if (m.Success && uint.TryParse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
         {
             var c = Hex(rgb);
-            if (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b >= 0.35f) col = c;
+            if (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b >= 0.35f) { col = c; used = rgb | 0x1000000u; }
         }
         return Fm.Text(Tag.Replace(raw, "")).Trim();
     }
