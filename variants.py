@@ -14,8 +14,16 @@ import os, re
 ASPECTS = ('21:9', '16:9')                 # the same as engine.ASPECTS (engine needs UnityPy; this must not)
 OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose files replace the skin folder's
 
-# (sheet, selector, {property: value or None} or None), applied in order. Values are filled in by the 16:9 tasks.
-USS_EDITS = {'21:9': [], '16:9': []}
+# (sheet, selector, {property: value or None} or None), applied in order.
+USS_EDITS = {'21:9': [], '16:9': [
+    # Around The World: 21:9's four columns need 2,168 units at their least (feature 670, More Stories 360, transfers
+    # 342, competition hub 760, gaps 36) and the 16:9 page is 577.5 units narrower. The hub keeps the width of FM's
+    # four-column league table (330) and shares what is left with More Stories (least 200): 1,578 at their least.
+    # Exact widths are checked in game at 16:9 (plan task 7).
+    ('styles/rework.uss', '.olr-atw-stories.olr-atw-stories.olr-atw-stories', {'min-width': '200px'}),
+    ('styles/rework.uss', '.olr-atw-hub.olr-atw-hub.olr-atw-hub',
+     {'width': None, 'min-width': '330px', 'flex-grow': '1', 'flex-shrink': '1'}),
+]}
 
 
 def _check(aspect):

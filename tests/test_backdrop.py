@@ -1,0 +1,60 @@
+"""tools_backdrop.py draws the backdrop pictures for a screen size: today's 21:9 files at 3440 x 1440 (the default), the
+16:9 release's tiles at 2560 x 1440 (skin/variants/16x9). Pixels are compared, not file bytes (zlib versions differ)."""
+import os, subprocess, sys
+
+import numpy as np
+import pytest
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOL = os.path.join(ROOT, 'tools_backdrop.py')
+TILES = [f'olr-{k}-{r}{c}.png' for k in ('art', 'grid') for r in range(2) for c in range(4)]
+
+
+def _draw(out, *args):
+    return subprocess.run([sys.executable, TOOL, str(out), *args], capture_output=True, text=True)
+
+
+def _same(a, b):
+    with Image.open(a) as x, Image.open(b) as y:
+        return x.size == y.size and x.mode == y.mode and np.array_equal(np.asarray(x), np.asarray(y))
+
+
+def test_default_size_draws_the_21x9_pictures(tmp_path):
+    assert _draw(tmp_path).returncode == 0
+    for name in TILES + ['olr-backdrop.png', 'olr-bd-wash.png']:
+        assert _same(tmp_path / name, os.path.join(ROOT, 'skin', 'outlier', 'assets', name)), name
+
+
+def test_16x9_size_draws_the_16x9_tiles(tmp_path):
+    r = _draw(tmp_path, '--size', '2560x1440')
+    assert r.returncode == 0, r.stderr
+    for name in TILES:
+        assert _same(tmp_path / name, os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets', name)), name
+    # the washes don't depend on the screen: drawn the same at any size
+    for name in ('olr-backdrop.png', 'olr-bd-wash.png'):
+        assert _same(tmp_path / name, os.path.join(ROOT, 'skin', 'outlier', 'assets', name)), name
+
+
+def test_16x9_marks_keep_their_size_and_cells_stay_square(tmp_path):
+    """the points and the outlier are drawn at the same pixel size on a 1440-tall screen whatever its width, and the art
+    grid's columns follow the width so its cells stay square (24 at 3440, 18 at 2560)"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('tb', TOOL)
+    tb = importlib.util.module_from_spec(spec)
+    sys_argv = sys.argv
+    try:
+        sys.argv = [TOOL, str(tmp_path), '--size', '2560x1440']
+        spec.loader.exec_module(tb)
+    finally:
+        sys.argv = sys_argv
+    assert (tb.W, tb.H) == (2560, 1440)
+    assert tb.k == 1440 / 1080
+    assert tb.cols == 18 and abs(tb.W / tb.cols - tb.H / tb.rows) < 3
+
+
+@pytest.mark.parametrize('size', ['2560', '2560x', 'x1440', '2561x1440', '2560x1441', '0x0', 'axb'])
+def test_a_size_the_tiles_cant_split_is_refused(tmp_path, size):
+    r = _draw(tmp_path, '--size', size)
+    assert r.returncode != 0
+    assert not any(tmp_path.iterdir())

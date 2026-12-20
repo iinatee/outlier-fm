@@ -79,3 +79,99 @@ def test_edit_must_match_exactly_one_rule(tmp_path, monkeypatch, sheet):
 
 def test_declared_16x9_edits_apply_to_the_real_skin():
     V.skin(SKIN, '16:9')          # raises if a declared selector is gone or doubled
+
+
+# ---- the 16:9 skin itself (plan task 5): the same checks the 21:9 skin passes, and pictures drawn for the screen
+
+def _materialise(tmp_path, aspect):
+    root = tmp_path / 'outlier'
+    for rel, data in V.skin(SKIN, aspect).items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+    return root
+
+
+def test_16x9_skin_within_budget(tmp_path):
+    import perf_budget as pb
+    _, fails = pb.check_skin(str(_materialise(tmp_path, '16:9')))
+    assert fails == []
+
+
+def test_16x9_skin_single_owner(tmp_path):
+    import tools_ownership as TO
+    assert TO.new_clashes(str(_materialise(tmp_path, '16:9'))) == []
+
+
+def test_21x9_skin_single_owner():
+    import tools_ownership as TO
+    assert TO.new_clashes(SKIN) == []
+
+
+def test_16x9_skin_specificity_stable():
+    import tools_specificity as TS
+    for rel, data in V.skin(SKIN, '16:9').items():
+        if rel.endswith('.uss'):
+            css = data.decode('utf-8')
+            assert TS.rewrite(css) == css, rel
+
+
+def _png_size(data):
+    assert data[:8] == b'\x89PNG\r\n\x1a\n'
+    return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+
+
+def test_16x9_pictures_are_screen_shaped():
+    """the eight art and eight grid tiles are quarters and halves of a 2560 x 1440 screen, drawn for it (not the 21:9
+    pictures squeezed to 74% of their width), and the 21:9 pictures stay 860 x 720"""
+    over = os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets')
+    wide, narrow = V.skin(SKIN, '21:9'), V.skin(SKIN, '16:9')
+    for kind in ('art', 'grid'):
+        for r in range(2):
+            for c in range(4):
+                rel = f'assets/olr-{kind}-{r}{c}.png'
+                assert os.path.isfile(os.path.join(over, f'olr-{kind}-{r}{c}.png')), rel
+                assert _png_size(narrow[rel]) == (640, 720), rel
+                assert _png_size(wide[rel]) == (860, 720), rel
+    # the washes scale and crop at any shape: one file for both
+    for rel in ('assets/olr-backdrop.png', 'assets/olr-bd-wash.png'):
+        assert narrow[rel] == wide[rel]
+        assert not os.path.exists(os.path.join(over, os.path.basename(rel)))
+
+
+def _rule(css, selector):
+    import re
+    hits = [m.group(2) for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', V._masked(css)) if V._norm(m.group(1)) == selector]
+    assert len(hits) == 1, selector
+    return {k.strip(): v.strip() for k, _, v in (d.partition(':') for d in hits[0].split(';')) if k.strip()}
+
+
+def _px(v):
+    assert v.endswith('px'), v
+    return float(v[:-2])
+
+
+ATW = '.olr-atw-{0}.olr-atw-{0}.olr-atw-{0}'
+FEATURE_W = 2 * 312 + 16 + 2 * 14 + 2   # two of FM's large news tiles (.news-tile-size_large 312) and the 16 between, padding, border
+PAGE_LOSS = 2257.5 - 1680               # the page is this much narrower at 16:9 (FM keeps 945 units of height)
+
+
+def _atw_least(css):
+    """the least width Around The World's row of columns takes: each column's width or least width, the gaps between"""
+    gap = _px(_rule(css, ATW.format('col'))['margin-right'])
+    stories, transfers, hub = (_rule(css, ATW.format(k)) for k in ('stories', 'transfers', 'hub'))
+    least = lambda r: _px(r.get('min-width') or r['width'])
+    return FEATURE_W + least(stories) + least(transfers) + least(hub) + 3 * gap
+
+
+def test_16x9_atw_columns_fit_the_narrower_page():
+    """21:9's row fits its page in game (A5 audit: Around The World full, nothing cut), so a 16:9 row whose least width
+    is at most 21:9's less the 577.5 units the page loses fits too; the hub keeps a least width and shares the rest"""
+    wide = V.skin(SKIN, '21:9')['styles/rework.uss'].decode()
+    narrow = V.skin(SKIN, '16:9')['styles/rework.uss'].decode()
+    assert _atw_least(narrow) <= _atw_least(wide) - PAGE_LOSS
+    hub = _rule(narrow, ATW.format('hub'))
+    assert 'width' not in hub and _px(hub['min-width']) >= 4 * 82   # FM's 4xN league table: four card columns
+    assert hub['flex-grow'] == '1' and hub['flex-shrink'] == '1'
+    assert _rule(narrow, ATW.format('stories'))['flex-grow'] == '1'
+    assert _rule(wide, ATW.format('hub'))['width'] == '760px'          # 21:9 untouched

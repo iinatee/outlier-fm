@@ -115,6 +115,9 @@ def set_pieces_global(ctx):
 
 # ---------------------------------------------------------------- Around The World
 ATW_FIXTURE_WIDTH = 215.0   # FM: 164px cut "Go Ahead Ea..."; 228 cut the last card at the edge (A5 F4): 10 x 215 = 2150 of the 2154 strip
+# 16:9: the strip is 577.5 units shorter (1,576): 215 would leave a third of an eighth card at the edge; 7 x 226 = 1,582
+# puts the eighth card past the edge and the seventh's body ends at 1,574 (its 8 px margin is the part cut)
+ATW_FIXTURE_WIDTH_169 = 226.0
 
 
 @patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
@@ -122,7 +125,7 @@ def around_the_world(ctx):
     """Portal > Around The World. FM shows a feature story with two tiles, More Stories, Transfer news and a Competition
     Hub of two leagues, with dividers between columns and the screen's own title repeated. Now: the repeated title goes,
     each column is a boxed card, More Stories takes the spare width and the Competition Hub keeps FM's two leagues.
-    Today's Top Fixtures cards are 228px wide so club names show whole. (13 Dec 21:00: a 2 x 2 hub of four leagues was
+    Today's Top Fixtures cards are 215 units wide (226 at 16:9) so club names show whole. (13 Dec 21:00: a 2 x 2 hub of four leagues was
     tried and collapsed More Stories: FM lays out at about 1.5x, so 3,440 screen px are only ~2,290 layout px.)"""
     n = 0
     t = ctx.tree('NewsAroundTheWorldBlock_Large')
@@ -144,12 +147,13 @@ def around_the_world(ctx):
         n += _tag(t, r, 'olr-atw-comp')
     t.save()
 
+    width = ATW_FIXTURE_WIDTH_169 if ctx.aspect == '16:9' else ATW_FIXTURE_WIDTH
     t = ctx.tree('NewsAroundTheWorldSiteHeader')
     if t:
         fl = _one(t, 'TodaysFixturesList', 'Around The World header')
         if fl:
             sd = t.sd(t.refs[fl])['data']
-            if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = ATW_FIXTURE_WIDTH; n += 1
+            if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = width; n += 1
             else: print('SKIP: Top Fixtures width is not 164', sd.get('FixedElementSize'))
             t.save()
     # A1214-S16 (dump B20-s16-strip2): News Home / For You headers carry the same 164 px strip ("Go Ahead Ea...")
@@ -158,7 +162,7 @@ def around_the_world(ctx):
         fl = _one(t, 'TodaysFixturesList', hn) if t else None
         if not fl: continue
         sd = t.sd(t.refs[fl])['data']
-        if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = ATW_FIXTURE_WIDTH; n += 1; t.save()
+        if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = width; n += 1; t.save()
         else: print(f'SKIP: {hn} fixtures width is not 164', sd.get('FixedElementSize'))
     t = ctx.tree('NewsFixtureListItem')
     if t:

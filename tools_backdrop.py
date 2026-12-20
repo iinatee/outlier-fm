@@ -7,14 +7,35 @@ Two layers (Nathan 13 Dec 20:05: the single 1024 px picture looked blurry stretc
   so each stays inside the perf budget (images at most 1024 px). Transparent apart from the marks, so they stay small.
 menus.py places the tiles (olr-art) over the wash; menus.uss sizes them to quarters and halves of the screen.
 
-python tools_backdrop.py skin/outlier/assets"""
-import os, random, sys
+python tools_backdrop.py skin/outlier/assets                                 (21:9: 3440 x 1440, the default)
+python tools_backdrop.py <folder> --size 2560x1440                           (16:9: the tiles in skin/variants/16x9/assets)
+
+A screen size changes only the tiles (olr-art, olr-grid): the marks keep their pixel size on a 1440-tall screen and the
+art grid's columns follow the width so its cells stay square. The washes (olr-backdrop, olr-bd-wash) scale and crop, so
+they are the same at any size; the 16:9 release keeps the 21:9 files of them."""
+import os, random, re, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H, S = 3440, 1440, 2          # Nathan's screen; marks drawn at 2x and reduced for smooth edges
 COLS, ROWS = 4, 2
 WASH = (1024, 429)
+
+
+def _size(argv):
+    """(W, H) from '--size WxH' (default 3440 x 1440); a size the tiles can't split evenly, or whose tiles would pass
+    the perf budget's 1024 px, is refused before anything is written"""
+    if '--size' not in argv: return 3440, 1440
+    i = argv.index('--size')
+    m = re.fullmatch(r'(\d+)x(\d+)', argv[i + 1] if i + 1 < len(argv) else '')
+    w, h = (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+    if w <= 0 or h <= 0 or w % COLS or h % ROWS or w // COLS > 1024 or h // ROWS > 1024:
+        sys.exit(f'tools_backdrop: --size must be WxH with W a multiple of {COLS} and H of {ROWS}, '
+                 f'each tile at most 1024 px (got {argv[i + 1] if i + 1 < len(argv) else "nothing"})')
+    return w, h
+
+
+W, H = _size(sys.argv)
+S = 2                            # marks drawn at 2x and reduced for smooth edges
 out = sys.argv[1]
 random.seed(27)
 
@@ -30,8 +51,9 @@ Image.fromarray(np.clip(wash, 0, 255).astype(np.uint8), 'RGB').save(os.path.join
 # ---- the marks, on transparent
 img = Image.new('RGBA', (W * S, H * S), (0, 0, 0, 0))
 d = ImageDraw.Draw(img, 'RGBA')
-k = W / 2580                      # sizes were designed on a 2580 px canvas (the earlier backdrop)
-cols, rows = 24, 10
+k = H / 1080                      # sizes were designed on a 2580 x 1080 canvas (the earlier backdrop): 4/3 at 1440 tall
+rows = 10
+cols = round(W * rows / H)        # square cells: 24 at 3440, 18 at 2560
 for i in range(cols + 1):
     x = round(W * S * i / cols); a = 10 + int(14 * max(0.0, 1 - abs(i / cols - 0.75) / 0.45))
     d.rectangle([x - S // 2, 0, x + S // 2 - 1, H * S], fill=(227, 232, 238, a))
