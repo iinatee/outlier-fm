@@ -6,8 +6,8 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Small FM text fixes found by Gate's A5 audit (v1.0, 14 Dec). Run from the census walk (every visible element,
-// every 2 s); each check is a cheap string test first. Logged as "textfix:".
+// Small FM text fixes found by Gate's A5 audit (v1.0, 14 Dec). Run from the census walk (every shown element, on
+// each walk); each check is a cheap string test first. Logged as "textfix:".
 //  * A1214-D11: Youth Setup's B Team tile reads "Average Age 0 years old": FM's team.AverageAge is 0 for the B team
 //    (the U19 tile, same template, is right). The plugin averages the ages of the tile's team.Players and writes
 //    that figure instead. Nothing is written if the ages can't be read.
@@ -22,12 +22,10 @@ internal static class TextFixes
     private static int _notes;
     private static void Note(string s) { if (_notes++ < 12) Out.Line("textfix: " + s); }
 
-    public static void Notice(VisualElement e)
+    // 0.7.80: the census hands over the text element and its text, read once for all its checks
+    public static void Notice(TextElement te, string raw)
     {
-        var te = e.TryCast<TextElement>();
-        if (te == null) return;
-        string raw = te.text;
-        if (string.IsNullOrEmpty(raw) || raw.Length > 200) return;
+        if (te == null || string.IsNullOrEmpty(raw) || raw.Length > 200) return;
         // A1214-D12 attempt 2 (dump B31-d12-pos): "(2nd)" is its own SIText (#text5) after the league link, margin 0.
         if (raw.Length <= 8 && raw[0] == '(' && Pos.IsMatch(raw))
         {
@@ -109,7 +107,16 @@ internal static class TextFixes
                         double sum = 0; foreach (var y in ages) sum += y;
                         string s = Math.Round(sum / ages.Count).ToString("0");
                         Ages[key] = s;
-                        Note($"average age 0 (FM's team.AverageAge) -> {s}, from {ages.Count} of {n} players");
+                        // 0.7.80 (code review): written here, on the answer, not on the census's next look at the tile
+                        // (a still screen is now walked only every 30-40 s); a tile FM has since changed is left alone
+                        bool put = false;
+                        try
+                        {
+                            var cur = te.panel != null ? te.text ?? "" : "";
+                            if (cur.Length < 20 && cur.StartsWith("0 ") && cur.EndsWith(" old", StringComparison.OrdinalIgnoreCase)) { te.text = s + cur.Substring(1); put = true; }
+                        }
+                        catch { }
+                        Note($"average age 0 (FM's team.AverageAge) -> {s}, from {ages.Count} of {n} players{(put ? "" : "; the tile no longer shows it")}");
                         Fm.Release(Handles);
                     }
                 }));

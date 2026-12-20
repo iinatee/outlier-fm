@@ -111,6 +111,8 @@ internal static class Charts
         bool fmDraws = true;
         try
         {
+            // 0.7.63: a Data Hub analytics pizza Outlier draws (or is about to): nothing of FM's, nothing of ours here
+            if (!Projection.SpiderMayDraw(__instance)) { Perf.Chart(t0); return false; }
             KeyFindings.Notice(__instance);
             var c = Build(__instance);
             if (c != null && !c.Muted) { Mute(__instance); c.Muted = true; }
@@ -127,6 +129,7 @@ internal static class Charts
         try
         {
             if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
+            if (Projection.Owns(__instance)) return;   // 0.7.63: hidden, Outlier's own plot draws it
             if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
@@ -186,7 +189,7 @@ internal static class Charts
     // #Value text itself (an inline colour on the text beats the colour it inherits).
     private static readonly Dictionary<IntPtr, FMSpiderChart> Live = new();
     private static float _tintAt;
-    private static int _tintNotes, _lateNotes;
+    private static int _tintNotes, _lateNotes, _fitCursor;
     private static readonly Dictionary<IntPtr, VisualElement> ValueEls = new(); // label -> its #Value text (found once)
 
     // FM created or refilled the labels (first show, player switch, picker): build our slice colours from the data
@@ -196,6 +199,8 @@ internal static class Charts
         long t0 = Perf.Now();
         try
         {
+            Projection.Spider(__instance);
+            Expand.SpiderData(__instance);   // 0.7.83: new numbers for the Data Hub view's related measures
             if (Build(__instance) == null) return;
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
@@ -204,8 +209,14 @@ internal static class Charts
         finally { Perf.Chart(t0); }
     }
 
+    // 0.7.56 (stutter): the every-frame colour check runs only for 1.5 s after FM (re)fills a chart's labels,
+    // which is when FM sets its own colours; after that charts are checked with the 0.5 s pass.
+    private static readonly Dictionary<IntPtr, float> HotUntil = new();
+
     private static void ColourNow(FMSpiderChart ch)
     {
+        if (HotUntil.Count > 400) HotUntil.Clear();
+        HotUntil[ch.Pointer] = Time.realtimeSinceStartup + 1.5f;
         try { Colour(ch); } catch { }
     }
 
@@ -217,15 +228,26 @@ internal static class Charts
         bool fit = now >= _tintAt;
         if (fit) _tintAt = now + 0.5f;
         List<IntPtr> dead = null;
+        // 0.7.59 (B54 charttint 8.1 ms): label fitting is spread, at most 3 charts per 0.5 s pass (round robin), plus
+        // charts FM has just refilled; charts Outlier draws whole (Projection) are skipped.
+        int idx = 0, fits = 0, count = Live.Count;
+        if (fit) _fitCursor = count == 0 ? 0 : (_fitCursor + 3) % count;
         foreach (var kv in Live)
         {
+            int my = idx++;
             try
             {
                 if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (Projection.Owns(kv.Value)) continue;
+                bool hot = HotUntil.TryGetValue(kv.Key, out var hu) && now < hu;
+                if (!hot && !fit) continue;
                 if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
+                // 0.7.78 (code sweep 18 Dec): a chart shown as Outlier's table, or hidden, has no labels anyone sees
+                if (PerfTable.Is(kv.Value) || kv.Value.resolvedStyle.visibility == Visibility.Hidden) continue;
                 int n = Colour(kv.Value);
-                if (n > 0 && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
-                if (fit) TintLabels(kv.Value);
+                if (n > 0 && hot && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
+                bool turn = count <= 3 || ((my - _fitCursor + count) % count) < 3;
+                if (fit && (turn || hot) && fits < 6) { fits++; TintLabels(kv.Value); }
             }
             catch { (dead ??= new()).Add(kv.Key); }
         }
@@ -309,7 +331,6 @@ internal static class Charts
     private static readonly Dictionary<IntPtr, Fit> Fits = new();
     private static readonly HashSet<string> FitWarned = new();
     private static int _fitNotes;
-    private static bool _fitDumped;
 
     private static void FitLabels(FMSpiderChart ch)
     {
@@ -413,18 +434,12 @@ internal static class Charts
             if ((outL > 0.5f || outR > 0.5f || outT > 14f || outB > 14f) && FitWarned.Add("out:" + name.text))
                 Out.Line($"charts: label '{name.text}' outside its chart by L{outL:0.0} R{outR:0.0} T{outT:0.0} B{outB:0.0} px");
         }
-        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 12)
+        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 4)
             Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shrunk} font-scaled");
-        if (!_fitDumped && stacked > 0 && ch.resolvedStyle.visibility == Visibility.Visible && ch.resolvedStyle.opacity > 0.5f)
-        {
-            _fitDumped = true;
-            Outlier.Dump.Now("spider-fit", ch);
-        }
     }
 
     // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.
     private static readonly HashSet<IntPtr> Unclipped = new();
-    private static bool _labelDumped;
     private static void Unclip(VisualElement e, int depth)
     {
         if (e == null || depth > 4) return;
@@ -452,7 +467,6 @@ internal static class Charts
                 e.style.whiteSpace = WhiteSpace.NoWrap;
                 e.style.flexShrink = 0;
                 e.style.maxWidth = new StyleLength(StyleKeyword.None);
-                if (!_labelDumped && e.name == "Label") { _labelDumped = true; var root = e; for (int up = 0; up < 3 && root.hierarchy.parent != null; up++) root = root.hierarchy.parent; Outlier.Dump.Now("spider-label", root); }
             }
         }
         for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
@@ -810,8 +824,9 @@ internal static class Charts
 
         double? subj = Field(a, b, "SubjectStatValue"), comp = Field(a, b, "ComparisonStatValue"), lo = Field(a, b, "MinStatValue"), hi = Field(a, b, "MaxStatValue");
         info.Row("Value", KeyFindings.Num(subj.HasValue ? (float)subj.Value : dp.StatValue));
-        if (comp.HasValue) info.Row("League average", KeyFindings.Num((float)comp.Value));
-        if (lo.HasValue && hi.HasValue) info.Row("League range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
+        // 0.7.84: FM's comparison figure and chart scale, named as FM's (not the league's: KeyFindings.FmScoreNote)
+        if (comp.HasValue) info.Row("FM's average", KeyFindings.Num((float)comp.Value));
+        if (lo.HasValue && hi.HasValue) info.Row("FM's chart range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
         info.Row("Score", $"{Mathf.RoundToInt(c.Len[best] * 100)} / 100");
         bool neg = dp.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
         if (neg) info.Note = "Lower is better: the slice is flipped.";
@@ -822,7 +837,7 @@ internal static class Charts
 
     private static void Log(FMSpiderChart chart, Chart c)
     {
-        if (c.Logged || _logged >= 3) return;  // 0.7.29: 3 (was 16, 31 KB a session)
+        if (c.Logged || _logged >= 1) return;  // 0.7.29: 3 (was 16, 31 KB a session); 0.7.62: 1 (log budget)
         c.Logged = true;
         _logged++;
         var dps = chart.m_dataSeriesList[0].DataPoints;

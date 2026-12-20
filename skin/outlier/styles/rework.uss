@@ -93,8 +93,7 @@
     padding: 14px;
 }
 
-.olr-atw-main.olr-atw-main.olr-atw-main,
-.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+.olr-atw-main.olr-atw-main.olr-atw-main {
     flex-grow: 1;
 }
 
@@ -109,6 +108,7 @@
 
 /* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
 .olr-atw-stories.olr-atw-stories.olr-atw-stories {
+    flex-grow: 1;
     min-width: 360px;
     flex-shrink: 1;
 }
@@ -227,8 +227,7 @@
 }
 
 /* The department's role list and the board's feedback as two boxes */
-.olr-stf-jobs.olr-stf-jobs.olr-stf-jobs,
-.olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+.olr-stf-jobs.olr-stf-jobs.olr-stf-jobs {
     padding: 8px 12px;
     border-width: 1px;
     border-color: var(--olr-border);
@@ -237,9 +236,12 @@
 }
 
 .olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+    padding: 10px 12px;
     margin-top: 12px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
 }
 
 /* ---------------------------------------------------------------- Club Finances */
@@ -356,10 +358,6 @@
     margin-right: 12px;
 }
 
-.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
-    margin-top: 0;
-}
-
 /* ---------------------------------------------------------------- Competition... */
 .olr-ps-left.olr-ps-left.olr-ps-left {
     width: 560px;
@@ -438,15 +436,6 @@
 /* Player profile: just enough scroll room at the bottom that the attributes' bo... */
 .olr-pr-grid .unity-scroll-view__content-container.unity-scroll-view__content-container.unity-scroll-view__content-container {
     padding-bottom: 4px;
-}
-
-/* Finances: the breakdown tables boxed off beside their pies (Nathan 22:13) */
-.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
-    padding: 6px 8px;
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
 }
 
 /* Player profile: tile titles centred and bigger (Nathan 22:13) */
@@ -616,9 +605,14 @@
     margin-top: 10px;
 }
 
-/* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (n... */
+/* Finances breakdown tables boxed off beside their pies (Nathan 22:13); 23:22 "The headers": FM pads the values (n... */
 .olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    margin-top: 0;
     padding: 6px 4px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
 }
 
 .olr-fin-table .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular {
@@ -639,7 +633,6 @@
 }
 
 /* Fixture Schedule match report: stats only, full width */
-.olr-mr-hide.olr-mr-hide.olr-mr-hide { display: none; }
 .olr-mr-stats.olr-mr-stats.olr-mr-stats { flex-grow: 1; padding: 4px 16px 8px 16px; }
 .olr-mr-row.olr-mr-row.olr-mr-row { width: 100%; align-items: stretch; }
 .olr-mr-row > .body-sm.body-sm.body-sm { -unity-text-align: middle-center; }
@@ -654,16 +647,22 @@
 #JobName.olr-stf-name.olr-stf-name { width: auto; min-width: auto; flex-shrink: 0; white-space: nowrap; }
 
 /* Club Profile (A1214-S05) */
-.olr-cp-box.olr-cp-box.olr-cp-box,
-.olr-cp-kit.olr-cp-kit.olr-cp-kit {
+.olr-cp-box.olr-cp-box.olr-cp-box {
     padding: 8px 12px;
+    margin-bottom: 12px;
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
     background-color: rgba(11, 16, 22, 0.35);
 }
-.olr-cp-kit.olr-cp-kit.olr-cp-kit { margin-right: 12px; padding: 8px; }
-.olr-cp-box.olr-cp-box.olr-cp-box { margin-bottom: 12px; }
+.olr-cp-kit.olr-cp-kit.olr-cp-kit {
+    padding: 8px;
+    margin-right: 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: rgba(11, 16, 22, 0.35);
+}
 .olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
 #ClubInfoBlock.olr-cp-info.olr-cp-info { width: 380px; min-width: 380px; }
 #SeasonTicketPriceFrameText.olr-cp-label.olr-cp-label { white-space: nowrap; text-overflow: ellipsis; }

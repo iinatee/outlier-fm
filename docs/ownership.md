@@ -42,7 +42,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 
 | Owner | Patches |
 |---|---|
-| Look | `all_bookmarks`, `nav_tiles`, `attribute_bands`, `attribute_colours`, `tactics_header_slate`, `report_headers_slate`, `frame_backdrop_gameworld`, `frame_backdrop_global`, `plain_backdrop_gameworld`, `plain_backdrop_global`, `hover_card_tag`, `player_card_layouts`, `player_card_bindings`, `form_card`, `form_tiles_cards` |
+| Look | `all_bookmarks`, `nav_tiles`, `attribute_bands`, `attribute_colours`, `tactics_header_slate`, `report_headers_toned`, `frame_backdrop_gameworld`, `frame_backdrop_global`, `plain_backdrop_gameworld`, `plain_backdrop_global`, `hover_card_tag`, `player_card_layouts`, `player_card_bindings`, `form_card`, `form_tiles_cards` |
 | Data | `datahub_verdicts`, `datahub_scatter_dots` |
 | Screens | every other patch: `tile_rows_grow`, `player_search_bar_grow`, `club_site_transfer_halves`, `portal_fixture_time`, `tile_bottom_rows_spread`, `table_fixes`, `table_views_rebuilt`, `ultrawide_*`, `profile_*`, `portal_league_and_stats`, `fixtures_boxed`, `club_overview_cards` |
 
@@ -63,7 +63,7 @@ every patch); copy helpers instead.
 | Portal, squad, club, staff, finances, loans, youth, competitions, fixtures, set pieces, Around The World screens | Screens | |
 | Player profile layout (tiles, sizes, header facts) | Screens | The Performance Data view inside it is Data's |
 | Match day: Team News, Team Talk, in-match, HT, FT, past match, meetings | Screens | |
-| Table views (column sets, widths) | Screens | Nathan's own saved views are his: never edit |
+| Table views (column sets, widths) | Screens | Nathan's own saved views: never edit |
 | Data Hub, Key Findings, pizzas, scatters, Expand views, picker | Data | |
 | Every `#Olr*` slot's **contents** | Data | The slot's size, place and box belong to the owner who made it (below) |
 | Plugin diagnostics (layout dumps, `navgeo`, `menudiag`, `ltdiag`) | Data | Anyone may ask for a dump through Gate |

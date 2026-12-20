@@ -39,8 +39,9 @@ def fm(tmp_path, monkeypatch):
     for n in (A, B, 'other.bundle'): (lay / n).write_bytes(b'original ' + n.encode())
     cat, crc_at = make_catalog([A, B, 'other.bundle'])
     (game / I.CATALOG).write_bytes(cat)
-    targets = [A, B]
-    def run(src, out, log=print):
+    targets = [A, B]; aspects = []
+    def run(src, out, log=print, aspect='21:9'):
+        aspects.append(aspect)
         written = []
         for b in targets:
             data = open(os.path.join(src, b), 'rb').read()
@@ -49,7 +50,7 @@ def fm(tmp_path, monkeypatch):
     fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[])
     monkeypatch.setattr(I, 'patcher', lambda: fake)
     monkeypatch.setattr(I, 'ARGS', ['--yes', '--skins-dir', str(skins)])
-    return types.SimpleNamespace(skins=str(skins), game=str(game), lay=lay, cat=cat, crc_at=crc_at, targets=targets)
+    return types.SimpleNamespace(skins=str(skins), game=str(game), lay=lay, cat=cat, crc_at=crc_at, targets=targets, aspects=aspects)
 
 
 def crc(game, at): return struct.unpack('<I', open(os.path.join(game, I.CATALOG), 'rb').read()[at:at + 4])[0]
@@ -120,3 +121,60 @@ def test_dropping_a_patch_restores_its_bundle(fm):
     I.install(fm.skins, fm.game)
     assert (fm.lay / B).read_bytes() == b'original ' + B.encode()
     assert crc(fm.game, fm.crc_at[B]) == 0xAABBCCDD and crc(fm.game, fm.crc_at[A]) == 0
+
+
+def test_switch_shape_and_back(fm, tmp_path, monkeypatch):
+    import variants as V
+    over = tmp_path / 'variants' / '16x9' / 'assets'; over.mkdir(parents=True)
+    (over / 'only-16x9.png').write_bytes(b'16:9 picture')
+    real = V.skin
+    monkeypatch.setattr(I.variants, 'skin', lambda base, aspect: real(base, aspect, overlays=str(tmp_path / 'variants')))
+    before = {n: sha(fm.lay / n) for n in os.listdir(fm.lay)}
+    skin = os.path.join(fm.skins, 'outlier'); bdir = os.path.join(fm.skins, 'outlier-backup')
+
+    I.install(fm.skins, fm.game, aspect='16:9')
+    st = I.load_state(bdir)
+    assert st['aspect'] == '16:9' and fm.aspects[-1] == '16:9'
+    assert open(os.path.join(skin, 'assets', 'only-16x9.png'), 'rb').read() == b'16:9 picture'
+    for rel, h in st['skin_files'].items(): assert sha(os.path.join(skin, *rel.split('/'))) == h
+    assert (fm.lay / A).read_bytes() == b'original ' + A.encode() + b' +patched'      # from the backup, once
+
+    I.install(fm.skins, fm.game, aspect='21:9')
+    st = I.load_state(bdir)
+    assert st['aspect'] == '21:9' and fm.aspects[-1] == '21:9'
+    assert not os.path.exists(os.path.join(skin, 'assets', 'only-16x9.png'))           # a 16:9-only file goes
+    assert 'assets/only-16x9.png' not in st['skin_files']
+    assert (fm.lay / A).read_bytes() == b'original ' + A.encode() + b' +patched'
+
+    I.uninstall(fm.skins, fm.game)
+    assert not os.path.exists(skin)
+    assert {n: sha(fm.lay / n) for n in os.listdir(fm.lay)} == before
+
+
+def test_aspect_comes_from_the_option_then_the_package(monkeypatch, tmp_path):
+    monkeypatch.setattr(I, 'ARGS', ['--aspect', '16:9'])
+    assert I.chosen_aspect() == '16:9'
+    monkeypatch.setattr(I, 'ARGS', [])
+    monkeypatch.setattr(I, 'here', lambda *p: os.path.join(str(tmp_path), *p))
+    assert I.chosen_aspect() == '21:9'                                                  # nothing packaged
+    (tmp_path / 'variant.json').write_text('{"aspect": "16:9"}')
+    assert I.chosen_aspect() == '16:9'
+    monkeypatch.setattr(I, 'ARGS', ['--aspect', '4:3'])
+    with pytest.raises(SystemExit):
+        I.chosen_aspect()
+
+
+def test_a_shape_switch_is_asked_first(fm, monkeypatch):
+    """the other shape's installer run on an install (say after a game update) asks before switching (review)"""
+    I.install(fm.skins, fm.game, aspect='21:9')
+    asked = []
+    monkeypatch.setattr(I, 'ask', lambda q, d='y': asked.append(q) or False)
+    I.install(fm.skins, fm.game, aspect='16:9')
+    assert asked and '16:9' in asked[0]
+    assert I.load_state(os.path.join(fm.skins, 'outlier-backup'))['aspect'] == '21:9'
+
+
+def test_an_unknown_shape_is_refused_before_anything_is_written(fm):
+    with pytest.raises(SystemExit):
+        I.install(fm.skins, fm.game, aspect='4:3')
+    assert not os.path.exists(os.path.join(fm.skins, 'outlier-backup'))

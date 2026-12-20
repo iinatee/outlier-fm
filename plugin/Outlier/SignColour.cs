@@ -14,6 +14,7 @@ internal static class SignColour
     private static int _notes;
 
     public static bool Wants(VisualElement e) => e.name == "ProjectionsValue";
+    public static bool Wants(string name) => name == "ProjectionsValue";   // 0.7.78: the census's one read of the name
 
     public static void Notice(VisualElement e)
     {

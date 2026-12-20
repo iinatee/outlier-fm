@@ -1,7 +1,7 @@
 """Outlier's bundle patching engine.
 
 Reads FM27's interface bundles with UnityPy, lets named patches change them, and writes the result. The machinery comes
-from Nathan's ctrl27-ultrawide patcher (his own code, MIT): the two UnityPy fixes for saving these files, the element Tree
+from Nathan's ctrl27-ultrawide patcher (Nathan's own code, MIT): the two UnityPy fixes for saving these files, the element Tree
 helper and the builders for visual-function arguments, byte-exact with FM's.
 
 Patches themselves live in patches.py. Every patch finds its targets by name and prints SKIP when something it looks for
@@ -235,9 +235,14 @@ def patch(bundle, name):
     return reg
 
 
+# The screen shapes Outlier is built for (docs/release-16x9.md). FM keeps 945 UI units of height, so 21:9 (3440 x 1440)
+# is 2257.5 units wide with 27-column card grids, and 16:9 is 1680 wide with FM's own 20. Patches read ctx.aspect.
+ASPECTS = ('21:9', '16:9')
+
+
 class Ctx:
-    def __init__(self, env, src):
-        self.env, self.src = env, src
+    def __init__(self, env, src, aspect='21:9'):
+        self.env, self.src, self.aspect = env, src, aspect
         self.objs = objects_by_name(env)
 
     def tree(self, name):
@@ -258,23 +263,31 @@ def bundles(patches=None):
     return out
 
 
-def run(src, out, log=print):
-    """read the bundles from folder src, run the patches, write the changed bundles to folder out.
-    Returns the names of the bundles written. A bundle none of whose patches changed anything isn't written."""
+class Unused(str):
+    """What a patch returns when it has nothing to do at this screen shape (e.g. 16:9's table ranks at 21:9). Logged as
+    a plain line, not a SKIP: nothing is wrong, and the installer's user reads these lines."""
+
+
+def run(src, out, log=print, aspect='21:9'):
+    """read the bundles from folder src, run the patches for the screen shape aspect ('21:9' or '16:9'), write the
+    changed bundles to folder out. Returns the names of the bundles written. A bundle none of whose patches changed
+    anything isn't written."""
+    if aspect not in ASPECTS: raise ValueError(f'unknown screen shape {aspect!r}: one of {", ".join(ASPECTS)}')
     os.makedirs(out, exist_ok=True)
     written = []
     for b in bundles():
         path = os.path.join(src, b)
         if not os.path.exists(path):
             log(f'SKIP: {b} not found'); continue
-        env = load(src, b); ctx = Ctx(env, src); changed = 0
+        env = load(src, b); ctx = Ctx(env, src, aspect); changed = 0
         for bb, name, fn in PATCHES:
             if bb != b: continue
             try:
                 done = fn(ctx)
             except Exception as e:                 # one broken patch must not stop the others
                 log(f'SKIP: {name}: {e!r}'); continue
-            if done: log(f'{name}: {done}'); changed += 1
+            if isinstance(done, Unused): log(f'{name}: {done}')
+            elif done: log(f'{name}: {done}'); changed += 1
             else: log(f'SKIP: {name}: nothing changed')
         if changed:
             save(env, os.path.join(out, b)); written.append(b); log(f'wrote {b}')

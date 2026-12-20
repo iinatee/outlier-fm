@@ -47,10 +47,24 @@
 }
 
 /* Conversation replies: every option you can pick is a visible button: a light... */
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.24);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-width: 1px;
+  border-color: var(--olr-accent);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
 #SpeakToOptionalActionButton #SimpleButton #DataContainer,
 #SpeakToOptionalActionButton #GenericDropdown,
 #SpeakToMeetingAnswerActionButton #GenericDropdown,
@@ -63,13 +77,6 @@
   border-width: 1px;
   border-color: rgba(255, 255, 255, 0.24);
   border-radius: 6px;
-}
-
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
-  margin-bottom: 6px;
 }
 
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary:hover:enabled,
@@ -86,8 +93,6 @@
   border-color: rgba(255, 255, 255, 0.5);
 }
 
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
 #SpeakToOptionalActionButton #SimpleButton #DataContainer.speakto-button-interaction-button-choices-primary {
   border-color: var(--olr-accent);
 }
@@ -216,6 +221,13 @@
   align-self: stretch;
 }
 
+/* Squad Planner position cards: the position at the card's top on one line. FM's .body-xs-strong lets text wrap and the
+   label is only as wide as its text, so "D (C)" broke across two lines on a card with room to spare (16:9 checks 1-2) */
+#player-indicator-top > .body-xs-strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Average rating pills and form bars: the darker the green, the better (the ski... */
 :root {
   --data-average-rating-surface-7-8: #3f8a56;
@@ -235,15 +247,61 @@
   background-color: #23874b;
 }
 
-/* Data Hub scatter tiles: the stat on each axis (layout patch), the vertical ax... */
-.olr-scatter-caption {
-  margin-bottom: 4px;
-}
-
+/* Data Hub scatter tiles: the stat on each axis (layout patch); the caption keeps FM's inline 8 below it */
 .olr-scatter-chart {
   flex-shrink: 0;
   height: 110px;
   margin-bottom: 2px;
+}
+
+/* Nathan 15 Dec 20:08: same-competition line hidden by the plugin (olr-nocaption): chart grows into free space, max FM's 132 */
+.olr-nocaption .olr-scatter-chart {
+  flex-grow: 1;
+  max-height: 132px;
+}
+
+/* Team/Player Analytics rows (olr-dh-rows) size to their tallest tile, no free space: 132 outright (the line frees 26.4) */
+.olr-dh-rows .olr-nocaption .olr-scatter-chart {
+  min-height: 132px;
+}
+
+/* v1.0 21:9: every analytics row fills the page (FM's full rows stopped 23 short, the short last row ~750 short): a row's
+   list view is at least the row (FM's inline grow 0 can't be beaten), FM's tiles grow (inline 1) up to 719.5 = two
+   columns above, so rows of 1-3 line up. Lists inside the tiles (zone maps) keep their own width (third rule) */
+.olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view {
+  min-width: 100%;
+}
+
+.olr-dh-rows .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+  max-width: 719.5px;
+}
+
+.olr-dh-rows .virtualised-list__item .virtualised-list__view.virtualised-list__view.virtualised-list__view {
+  min-width: 0;
+}
+
+/* First Contacts box map, line hidden: picture +24.3 tall at FM's 216:188 (FM's zones are placed in %, so they scale) */
+.olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
+  width: 244px;
+  height: 212px;
+}
+
+/* Flat zone maps (ZoneMapTile_4x4, Defensive Actions): FM's inline pitch area, moved here by the layout patch */
+.olr-zone-area {
+  height: 176px;
+  flex-shrink: 0;
+  align-self: stretch;
+  margin-bottom: 8px;
+}
+
+/* line hidden: area +26.4, picture fills it at FM's 280:176; FM's zones stay 47 wide, plugin 0.7.70 spreads them: ship together */
+.olr-nocaption .olr-zone-area {
+  height: 202px;
+}
+
+.olr-nocaption .zonalmap_pitch-flat-288px.zonalmap_pitch-flat-288px.zonalmap_pitch-flat-288px {
+  width: 321px;
+  height: 202px;
 }
 
 .olr-scatter-axis {
@@ -268,4 +326,24 @@
 .olr-scatter-tip .olr-scatter-tip__stat {
   margin-right: 16px;
   max-width: 320px;
+}
+
+/* v1.0 21:9: Club > Supporters, Supporter Profile (FM's tile grows to 19 of 27 columns; its five numbers stopped at
+   1064 of 1887, half the tile empty). The numbers become one band across the tile, centred on the share chart's
+   height, values 22 (dump v1sup1, 19 Dec) */
+#numeric-values-container {
+  flex-grow: 1;
+  align-self: center;
+  justify-content: space-around;
+}
+
+#numeric-values-container > #left-side,
+#numeric-values-container > #right-side {
+  flex-grow: 1;
+  flex-direction: row;
+  justify-content: space-around;
+}
+
+#numeric-values-container .body-large-16px-bold {
+  font-size: 22px;
 }

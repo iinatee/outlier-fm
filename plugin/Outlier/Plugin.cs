@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.7.54";
+    public const string Version = "0.7.89";
 
     internal static ManualLogSource L;
 
@@ -23,17 +23,40 @@ public class Plugin : BasePlugin
         L = Log;
         L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
         Out.Start();
+        try { InstallCheck.Start(Application.dataPath); }
+        catch (Exception e) { Out.Line("install: check not started: " + e.Message); }
+        // first, before FM builds any grid: saved match layouts would replace Outlier's (Nathan 14 Dec 20:26)
+        try { LayoutGuardFm.AtStart(); }
+        catch (Exception e) { Out.Line("guard: could not run, saved match layouts left in place: " + e); }
         var h = new Harmony(Guid);
+        try { LayoutGuardFm.Install(h); }
+        catch (Exception e) { Out.Line("guard: could not install its log hooks: " + e); }
         try { Charts.Install(h); }
         catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
         try { Expand.Install(h); }
         catch (Exception e) { Out.Line("expand: could not install: " + e); }
+        try { MatchMode.Install(h); }
+        catch (Exception e) { Out.Line("match install: " + e.Message); }
+        try { MatchLoadFade.Install(h); }
+        catch (Exception e) { Out.Line("mload: could not install: " + e); }
+        // HeatProbe (0.7.58) did its job in B54; team heat maps wait until after v1.0 (Nathan 14 Dec 20:26), so it no
+        // longer runs on the match screen.
+        try { Projection.Install(h); }
+        catch (Exception e) { Out.Line("projection: could not install: " + e); }
+        try { ZoneMaps.Install(h); }
+        catch (Exception e) { Out.Line("zones: could not install, FM's zone maps stay: " + e.Message); }
         try { Hover.Install(h); }
         catch (Exception e) { Out.Line("hover: could not install: " + e); }
+        try { MatchCard.Install(h); }
+        catch (Exception e) { Out.Line("matchcard: could not install; FM's in-match player panel stays: " + e.Message.Split('\n')[0]); }
         try { Finance.Install(h); }
         catch (Exception e) { Out.Line("finance: could not install axis years: " + e); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
+        try { ScreenTime.Install(h); }
+        catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
+        try { CompColour.Install(h); }
+        catch (Exception e) { Out.Line("compcolour: could not install, tables found by the census only: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();
@@ -51,9 +74,11 @@ public class Runner : MonoBehaviour
     private void Update()
     {
         long t0 = Perf.Now();
-        try { Probe.Tick(); }
+        // 0.7.79: BeginFrame inside the try (an exception there reached Unity's Update every frame)
+        try { Probe.BeginFrame(); Probe.Tick(); }
         catch (Exception e) { if (_errors++ < 5) Out.Line("tick error: " + e.Message); }
         Perf.Update(t0);
+        try { Probe.EndFrame(); } catch { }
         Perf.Frame();
     }
 }

@@ -1,8 +1,9 @@
 """Outlier's layout patches, and the command line for running them.
 
 Usage:
-  python patches.py patch <folder with FM's bundles> <output folder>
-      Runs every patch below on copies read from the first folder; writes the changed bundles to the second.
+  python patches.py patch <folder with FM's bundles> <output folder> [--aspect 16:9]
+      Runs every patch below on copies read from the first folder; writes the changed bundles to the second. The screen
+      shape is 21:9 unless --aspect says 16:9 (docs/release-16x9.md).
   python patches.py check <folder with FM's bundles>
       Reads, re-saves and re-reads FM's four interface bundles (in a temporary folder) to show the engine can write them.
   python patches.py list
@@ -68,25 +69,32 @@ def all_bookmarks(ctx):
     o = ctx.objs.get('SecondaryNavigationBar')
     if not o: print('SKIP: SecondaryNavigationBar not found'); return None
     tt = o.read_typetree(); n = 0
+    # 16:9 check (20 Dec, S4): on the 1,680-unit page every bookmark ran past the window's edge (after "Shortlists" on the
+    # Portal, "Finances" on Squad) with no way to reach the rest. At 16:9 FM's own count stays, with its "(+N)" menu for
+    # the rest. The slot below is tagged at both shapes; only 21:9's stylesheet makes it take the bar's free width (at
+    # 16:9 it hugs the bookmarks beside their "(+N)", as in FM's own bar: variants.py).
+    whole = ctx.aspect != '16:9'
     for r in tt['references']['RefIds']:
         d = r.get('data') or {}
         if d.get('name') == 'BookmarksList' and isinstance(d.get('Binding'), dict):
-            d['Binding']['m_kind'] = 1
-            d['Binding']['m_direct']['Path']['m_path'] = 'gameworldsubtabsandbookmarks.CurrentSelectedBookmarksList'
+            if whole:
+                d['Binding']['m_kind'] = 1
+                d['Binding']['m_direct']['Path']['m_path'] = 'gameworldsubtabsandbookmarks.CurrentSelectedBookmarksList'
             n += 1
     if not n: print('SKIP: BookmarksList not found in SecondaryNavigationBar'); return None
-    o.save_typetree(tt)
+    if whole: o.save_typetree(tt)
     # The bookmarks area sits in an unnamed SIVisible (showbookmarks) that hugs its content, so the area could never take the
     # bar's free width: on a wide screen the bookmarks stopped short with dead space after the menu button, and on a busy
     # screen the last bookmark was cut. The class lets the stylesheet make that slot fill the bar (chrome.uss).
     from engine import Tree
     t = Tree(o); area = t.with_class('tile-mockups-navigation-hi-res-bookmarks-secondary-nav')
-    if len(area) != 1: print('SKIP: bookmarks area not found once in SecondaryNavigationBar'); return f'{n} list'
+    # (at 16:9 nothing was changed when the slot can't be tagged: no change reported)
+    if len(area) != 1: print('SKIP: bookmarks area not found once in SecondaryNavigationBar'); return f'{n} list' if whole else None
     slot = t.refs[area[0]]['data']['m_Parent']['rid']
     if t.sd(t.refs[slot])['data'].get('Binding', {}).get('m_direct', {}).get('Path', {}).get('m_path') != 'showbookmarks':
-        print('SKIP: bookmarks slot is not the showbookmarks SIVisible'); return f'{n} list'
+        print('SKIP: bookmarks slot is not the showbookmarks SIVisible'); return f'{n} list' if whole else None
     t.add_class(slot, 'olr-bookmarks-slot'); t.save()
-    return f'{n} list, slot tagged'
+    return f'{n} list, slot tagged' if whole else 'slot tagged (16:9: FM\'s own count of bookmarks and its "(+N)" menu)'
 
 
 @patch(TILE_LAYOUTS, 'Tiles: Player Search and club site bottom bars fill the width')
@@ -95,7 +103,7 @@ def player_search_bar_grow(ctx):
     Shortlists, Budgets, Focuses) had a fixed width, so on Nathan's 3440 screen it stopped about 170 px short of the right
     edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen. The club site's Show Tiles row
     (Fixture Schedule ... Facts) stopped the same 170 px short (seen 13 Dec 05:35). Staff Search's bottom bar (All Staff,
-    Job Board, Staff Search: 12 of the 38 columns his screen fits) and a scout report's bottom tiles (Performance Data,
+    Job Board, Staff Search: 12 of the 38 columns Nathan's screen fits) and a scout report's bottom tiles (Performance Data,
     Form, Season Stats: 16 columns) are the same fixed single row, found by a scan of every Large layout (13 Dec)."""
     n = 0
     for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC',
@@ -143,6 +151,30 @@ def portal_fixture_time(ctx):
             c['m_columnMetadata']['m_widthOverride'] = 62.0; c['m_columnMetadata']['m_minWidthOverride'] = 62.0; n += 1
     if n != 1: print('SKIP: Time column not found once'); return None
     o.save_typetree(tt); return 'Time 62px'
+
+
+PORTAL_LT = ['position', 'inf', 'team-short-name', 'games-played', 'games-won', 'games-drawn', 'games-won-on-pens',
+             'games-lost-on-pens', 'games-lost', 'goals-for', 'goals-against', 'goal-difference', 'points']
+
+
+@patch(TABLE_VIEWS, 'Portal overview: league table gains Form, figures spread over the row')
+def portal_league_view(ctx):
+    """Portal > Overview league table (Nathan 15 Dec 18:18, "This section ... does nothing"). The team column took all the
+    spare width, so about 230 px sat empty between the names and Pld. FM's Form column (last five results, as in the
+    competition's own table; same cell factory) now closes the row, and the figures are 40-44 px instead of 32-36, so the
+    row reads edge to edge with roughly 90 px left after the longest name. Works full or sparse: the table always has every
+    team, and Form is simply empty before a team's first match. Form is the first column FM drops if the table is ever too
+    narrow (priority 9, desktop breakpoints like W/D/L). Conditions, order and breakpoints are otherwise FM's."""
+    V = _Views(ctx); PV = 'PortalLeagueTableTableViewSettings'
+    if PV not in V.views: print('SKIP: no', PV); return None
+    have = [c['m_columnID'] for c in V.views[PV][1]['m_tableView']['m_tableConfig']]
+    if have != PORTAL_LT: print('SKIP: portal league table is not the layout this was written for:', have); return None
+    size = {'team-short-name': (150, 120), 'games-played': (40, 36), 'goal-difference': (44, 36), 'points': (44, 40)}
+    cols = [V.col(c, *size.get(c, (40, 28) if c.startswith(('games-', 'goals-')) else (None, None)), frm=PV) for c in have]
+    form = V.col('form', 68, 56, 4, frm='CompetitionLeagueTableViewSettings')
+    form['m_columnMetadata']['m_priority'] = 9
+    V.setview(PV, cols + [form])
+    return 'Form added, figures 40-44 px'
 
 
 BOTTOM_BARS = ('StaffSearchReportBottomBarGridComposition', 'UnemployedStaffSearchReportBottomBarGridComposition')
@@ -209,19 +241,183 @@ class _Views:
         o, tt = self.views[v]; tt['m_tableView']['m_tableConfig'] = cols; o.save_typetree(tt); self.changed.append(v)
 
 
-@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists')
+STAFF_WIDTHS = {'portrait-name': (225.0, 120.0), 'team': (100.0, 80.0), 'clubjob': (185.0, 100.0),
+                'internationaljob': (185.0, 100.0)}
+STAFF_ATTRIBUTE_WIDTH = (46.0, 40.0)
+
+
+def staff_list_widths(views):
+    """Club > Staff lists (Coaching, Medical, Mental, Scouting and Contract views, club and national team; 20 Dec run,
+    dumps v1-0787/n1stc and n1stf). FM gives these columns no widths, so they take their defaults from FM's staff table
+    factory (name 120, team 100, job 128, every attribute 100) scaled to the table. At 21:9 the Coaching view's nine
+    attributes then took 78 units each for a 28-unit badge and cut the names to four or five letters (93 units of
+    1,015). Widths from the texts, measured with FM's font (ABC Social): longest name in the lists 183.5 units plus 36
+    for the picture and gaps; jobs up to "Head of Youth Development" 169 seen ("Under 23s Goalkeeping Coach" would be
+    183); "Senior Squad" 79.4 plus 16 of margins. Name 225, team 100 and job 185 keep those whole in the Contract view
+    too, whose other columns keep FM's widths; the attribute headers ("TCo",
+    "Mot") about 25. FM still scales the whole set to the table's width (the growth is left unset), so spare width
+    spreads over every column as before; the minimums are at or above the factory's. Returns the views changed.
+    views: {name: (object, typetree)} as _Views keeps them."""
+    changed = []
+    for v in sorted(views):
+        if not v.startswith('NonPlayerStaffListTable'): continue
+        o, tt = views[v]
+        for c in tt['m_tableView']['m_tableConfig']:
+            m, cid = c['m_columnMetadata'], c['m_columnID']
+            if cid in STAFF_WIDTHS: m['m_widthOverride'], m['m_minWidthOverride'] = STAFF_WIDTHS[cid]
+            elif cid.endswith('attribute'): m['m_widthOverride'], m['m_minWidthOverride'] = STAFF_ATTRIBUTE_WIDTH
+        o.save_typetree(tt); changed.append(v)
+    return changed
+
+
+# ---- Squad screen (First Team table), both aspects. FM shares a table's width out as fmtable.py says (read from FM
+# 27.2.1's own code, checked to the unit against the 16:9 dumps c2sqr and c2sqc). The table's column area is about 1,823
+# units at 21:9 (the table tile is 23 of the 27 grid columns) and 1,248 at 16:9 (16 of 20); with the tile maximised, about
+# 2,152 and 1,577. Every width below is what the column's longest text needs on Nathan's Larger text scaling (FM's fonts
+# measured: cell text ABC Social 14 x 1.16 plus 8.7, headers ABC Social Condensed 12 plus 10.5), from the 16:9 checks of
+# 20 Dec: "Domestic Cup Goalkeeper" 193, "Surplus to Requirements" 182, "Very Unhappy" with its icon 129, "Exceptional"
+# with its icon 112, "( Secondary Social Group )" cut at 200, the risk pill "Increased" cut at 100, a position like
+# "WB/M (L), AM (LC)" 137, and the longest names in the test save ("Aleksandar Spasojević" 214 with the picture). The
+# columns grow with the table in proportion (grow weight -1), so spare width spreads over every column instead of
+# opening a gap after the name. Each view ranks its columns (aspect169.RANKS, at both aspects): where a table is
+# narrower than the view, the least useful columns are left out instead of every column being squeezed.
+# The 0.7.88 run (20 Dec, both aspects) found the rest: FM's expiry cell (ExpiryDateCell) puts a 16-unit clock and a
+# 4-unit gap before the date and 4 after it inside its 8 of padding, so a date needs its text plus 32: "30/6/2034" 108,
+# the widest ("30/10/2030") 115; 95 showed "30/6/20...". The Contract view's headers "Wage Of Offered Contract" and
+# "Expiry Date Of Offered Contract" (ABC Social Condensed 12 plus 10.5) need 127 and 152. Media Handling up to
+# "Outspoken, Volatile, Confrontational" 263. Mins/Gm showed FM's raw number ("76.55555..."): Mins, a whole number,
+# takes its place. Injuries (FM's view): the injury's icon and "A moderate ankle ligament sprain" 268.
+SQUAD_NAME = 216.0
+EXPIRES = 116.0
+PLANNER_NAME = 200.0
+_SQUAD_HEAD = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', SQUAD_NAME, 200)]
+SQUAD_VIEWS = {   # view: [(column, width, minimum)]
+    # General Info is the one to leave selected: who they are, whether they're ready, how they're doing, whether
+    # they're settled and what they cost. The other views go deeper on one subject. Where the table is narrower than
+    # the view, Happiness goes first (the Dynamics view keeps it): at 21:9 it is the one column left out, as the rest
+    # need 1,774 of the 1,776.5 units (whole expiry dates took 21 of the 23 spare). Expires is the next to go, so the
+    # 21:9 width (from the tile grid, not a dump) is to be measured in game; test_squad_tables keeps 2 units either side.
+    'FirstTeamTableGeneralInfo': _SQUAD_HEAD + [('position', 140, 120), ('assistant-opinion-best-role', 62, 56),
+        ('age', 45, 40), ('scout-opinion-current-ability', 80, 76), ('scout-opinion-potential-ability', 80, 76),
+        ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 46, 40), ('average-rating', 60, 56),
+        ('stats-overall-appearances', 55, 50), ('goals', 42, 40), ('expected-goals', 50, 46),
+        ('stats-overall-assists', 46, 42), ('expected-assists', 50, 46), ('playing-time', 196, 180),
+        ('hierarchy-overall-happiness', 130, 116), ('wage', 100, 95), ('contract-expiry-date', EXPIRES, 110),
+        ('transfer-value', 150, 140)],
+    'FirstTeamTableSelectionInfo': _SQUAD_HEAD + [('position', 140, 120), ('condition-icon', 44, 40),
+        ('match-sharpness', 44, 40), ('morale-icon-only', 44, 36), ('overall-injury-risk', 108, 100), ('form', 80, 64),
+        ('last-five-matches-rating', 80, 70), ('average-rating', 60, 56), ('stats-overall-appearances', 55, 50),
+        ('goals', 46, 42), ('stats-overall-assists', 46, 42), ('stats-player-of-the-match', 50, 44),
+        ('stats-minutes', 60, 54), ('playing-time-happiness', 140, 130), ('tactical-effectiveness-gauge', 80, 70),
+        ('yellow-cards', 44, 40)],
+    'FirstTeamTableContract': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('playing-time', 196, 180),
+        ('contract-status', 120, 110), ('wage', 100, 95), ('contract-expiry-date', EXPIRES, 110),
+        ('transfer-value', 150, 140), ('min-fee-release-clause', 145, 130), ('yearly-wage-rise-clause', 100, 90),
+        ('contract-offered-wage', 127, 116), ('contract-offered-expiry-date', 152, 116)],
+    'FirstTeamTableDevelopment': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('personality', 150, 140),
+        ('ability-progress-small', 150, 120), ('scout-opinion-current-ability', 80, 76),
+        ('scout-opinion-potential-ability', 80, 76), ('training-rating', 90, 80), ('training-additional-focus', 166, 150),
+        ('recent-training-changes', 150, 110), ('training-load-small', 100, 90), ('assistant-opinion-best-role', 62, 56)],
+    'FirstTeamTablePlayingTime': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('playing-time', 196, 180),
+        ('actual-playing-time', 196, 180), ('future-playing-time', 196, 180), ('playing-time-happiness', 140, 130),
+        ('stats-overall-appearances', 55, 50), ('stats-starting-appearances', 50, 44), ('stats-minutes', 60, 54),
+        ('promises-count', 60, 54), ('form', 80, 64), ('average-rating', 60, 56)],
+    'FirstTeamTableDynamics': _SQUAD_HEAD + [('age', 45, 40), ('nation-small', 70, 64), ('personality', 150, 140),
+        ('morale', 116, 104), ('hierarchy', 200, 180), ('social-group', 212, 190), ('hierarchy-overall-happiness', 130, 116),
+        ('promises-count', 60, 54), ('media-handling', 270, 190), ('playing-time-happiness', 140, 130)],
+    'FirstTeamTableTransfer': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('transfer-status', 160, 130),
+        ('loan-status', 160, 130), ('asking-price', 90, 80), ('transfer-value', 150, 140), ('wage', 100, 95),
+        ('contract-expiry-date', EXPIRES, 110), ('contract-transfer-options', 180, 150), ('agent', 170, 150)],
+}
+# FM's own squad views keep their columns and FM's ranks; their widths change. Every one: the position picker 110
+# (FM's 150 holds "WB (R)" and its arrow in 105) and the name SQUAD_NAME (FM's 200 cut the longest names at both
+# aspects). Reports, Injuries and Risk Assessment: each column as wide as its texts ("Below Average" 114 where FM gave
+# 80, "Jumping Reach" 119 in FM's 120 before it was squeezed to 110, the risk pill "Increased", a recurring injury
+# "Recurring tight groin" 154). Mental attributes 58 instead of 64, so the fourteen of them leave the name its width
+# at 16:9. FM's views keep growth -1 (every column grows in proportion).
+FM_SQUAD_COMMON = {'position-dropdown': (110, 100), 'portrait-name': (SQUAD_NAME, 200)}
+FM_SQUAD_WIDTHS = {   # view: {column: (width, minimum)}
+    'FirstTeamTableReports': {'assistant-opinion-player-style': (92, 84), 'assistant-opinion-best-position': (70, 60),
+        'assistant-opinion-best-role': (62, 56), 'age': (45, 40), 'scout-opinion-current-ability': (80, 76),
+        'scout-opinion-potential-ability': (80, 76), 'tactical-effectiveness-gauge': (84, 76),
+        'scouted-strongest-area-of-game': (122, 116), 'scouted-weakest-area-of-game': (122, 116),
+        'condition-icon': (40, 36), 'fatigue-icon': (48, 44), 'injury-susceptibility-small': (118, 110)},
+    'FirstTeamTableInjuries': {'position': (140, 120), 'injury': (270, 250), 'injury-date-small': (95, 90),
+        'injury-time-missed': (84, 80), 'condition-icon': (40, 36), 'match-sharpness': (40, 36),
+        'injury-susceptibility-small': (118, 110), 'fatigue-icon': (48, 44), 'match-load-small': (92, 84),
+        'training-load-small': (92, 84), 'injury-risklevel': (108, 100), 'recurring-injury': (160, 150)},
+    'FirstTeamTableRiskAssessment': {'position': (140, 120), 'match-load-small': (92, 84),
+        'training-load-small': (92, 84), 'injury-susceptibility-small': (118, 110), 'condition-icon': (40, 36),
+        'match-sharpness': (40, 36), 'overall-injury-risk': (108, 100), 'fatigue-icon': (48, 44),
+        'recurring-injury': (160, 150)},
+}
+FM_SQUAD_ATTRIBUTES = {'FirstTeamTableAttributesMental': (58, 32)}
+
+
+def fm_squad_view(v):
+    """True for FM's own First Team views on the squad screen (not the ones Outlier rebuilds, the phone layouts, the
+    short home-grown list or the hidden-attributes view)."""
+    return (v.startswith('FirstTeamTable') and v not in SQUAD_VIEWS and not v.endswith(('-PhoneLandscape', '-Short'))
+            and v != 'FirstTeamTableHidden')
+
+
+def squad_fm_widths(views):
+    """Widths for FM's own squad views (FM_SQUAD_COMMON, FM_SQUAD_WIDTHS, FM_SQUAD_ATTRIBUTES); columns, order, growth
+    and ranks stay FM's. Returns the views changed. views: {name: (object, typetree)} as _Views keeps them."""
+    changed = []
+    for v in sorted(views):
+        if not fm_squad_view(v): continue
+        o, tt = views[v]
+        want = dict(FM_SQUAD_COMMON, **FM_SQUAD_WIDTHS.get(v, {}))
+        n = 0
+        for c in tt['m_tableView']['m_tableConfig']:
+            m, cid = c['m_columnMetadata'], c['m_columnID']
+            w = want.get(cid) or (FM_SQUAD_ATTRIBUTES.get(v) if cid.startswith('attribute-') else None)
+            if w:
+                m['m_widthOverride'], m['m_minWidthOverride'] = float(w[0]), float(w[1]); n += 1
+        missing = set(FM_SQUAD_WIDTHS.get(v, {})) - {c['m_columnID'] for c in tt['m_tableView']['m_tableConfig']}
+        if missing: print(f'SKIP: {v} has no column {sorted(missing)}')
+        if n:
+            o.save_typetree(tt); changed.append(v)
+    return changed
+
+
+PLANNER_OTHER_VIEWS = ('RecruitmentSquadPlannerTableFormOverall', 'RecruitmentSquadPlannerTableReports')
+
+
+def planner_name_widths(views):
+    """The Squad Planner's other two views (Form and Reports in its view list) keep FM's columns; their name column gets
+    PLANNER_NAME, as the Planning view's does (FM's 138 scaled to about 180 at 16:9 would still cut the longest names).
+    Returns the views changed. views: {name: (object, typetree)} as _Views keeps them."""
+    changed = []
+    for v in PLANNER_OTHER_VIEWS:
+        if v not in views: print('SKIP: view not found', v); continue
+        o, tt = views[v]
+        named = [c for c in tt['m_tableView']['m_tableConfig'] if c['m_columnID'] == 'name-playingtime']
+        if len(named) != 1: print(f'SKIP: {v} has {len(named)} name-playingtime columns'); continue
+        m = named[0]['m_columnMetadata']; m['m_widthOverride'], m['m_minWidthOverride'] = PLANNER_NAME, 190.0
+        o.save_typetree(tt); changed.append(v)
+    return changed
+
+
+@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists, staff lists, FM squad views')
 def table_fixes(ctx):
     """Columns that were cut short or missing on smaller tables (see docs/CHANGES.md). From ctrl27-ultrawide."""
     V = _Views(ctx); views, col, setview = V.views, V.col, V.setview
     copy = _copy
     SP = 'RecruitmentSquadPlannerTable'
-    setview(SP, [col('drag-column-icon-position', frm=SP), col('inf-squad-planner', frm=SP), col('name-playingtime', frm=SP),
+    # The name column held FM's 138 (169 at 21:9, 140 at 16:9: "Juan Fernando Tr...", "Domestic Cup Goalkee...",
+    # "Thabiso Bartl..." in the 0.7.88 run). Its cell needs the name (14 px) plus 34 (padding and the report icon) and,
+    # under it, the agreed playing time (12 px) plus 28: "Aleksandar Spasojevic" 193, "Hot Prospect for the Future" 192.
+    setview(SP, [col('drag-column-icon-position', frm=SP), col('inf-squad-planner', frm=SP),
+        col('name-playingtime', PLANNER_NAME, 190, frm=SP),
         col('age', 60, 60, -1), col('scouted-best-position-and-short-role-and-widget', 180, 160, frm=SP),
         col('ip-star-range-for-squad-planner-season', frm=SP), col('potential-ability-stars', 100, 100, -1),
-        col('contract-expiry-date', 100, 100, -1), col('wage', 95, 90, -1), col('transfer-value', 170, 160, frm=SP),
+        col('contract-expiry-date', EXPIRES, 110, -1), col('wage', 95, 90, -1), col('transfer-value', 170, 160, frm=SP),
         col('tactical-effectiveness-gauge-for-position-and-tactic', 85, 80, frm=SP), col('remove-column', frm=SP)])
     # (Position, Expires, Wage and Effectiveness are as narrow as their contents allow, so the player's name has room in the
     #  half-width Position view: about 70px more than before.)
+    V.changed += planner_name_widths(views)
     # Recruitment Focus > Overview (A5 E3/S28): the columns were stretched ~1.6x over 1,745px, leaving a ~190px gap after
     # Club. Ability, potential, wage and expiry (from the focus General Info view) fill it at natural widths instead.
     RF, RG = 'RecruitmentFocusPlayerPoolTableOverview', 'RecruitmentFocusPlayerPoolTableGeneralInfo'
@@ -229,7 +425,7 @@ def table_fixes(ctx):
         col('age', 50, 50, frm=RF), col('club-icon-only-small', frm=RF), col('scouted-best-position-and-role', 180, 160, frm=RF),
         col('scout-opinion-current-ability', 110, 100, frm=RG), col('scout-opinion-potential-ability', 110, 100, frm=RG),
         col('tactical-effectiveness-gauge', 100, 90, frm=RF), col('club-and-division', 170, 150, frm=RF),
-        col('wage', 110, 100, frm=RG), col('contract-expiry-date', 110, 100, frm=RG), col('transfer-value', 160, 150, frm=RF),
+        col('wage', 110, 100, frm=RG), col('contract-expiry-date', EXPIRES, 110, frm=RG), col('transfer-value', 160, 150, frm=RF),
         col('recommendation-short-text', 140, 140, frm=RF), col('recommendation-grade-only', frm=RF)])
     # Medical Centre > Risk Assessment 8x4 (A5 S29, dump B31-s35-risk): the zero-width columns shared 608 px as 196/313/98 and
     # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
@@ -240,7 +436,7 @@ def table_fixes(ctx):
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
-        col('club-icon-only-small', frm='SearchResultsTableContract'), col('contract-expiry-date', 110, 100, -1),
+        col('club-icon-only-small', frm='SearchResultsTableContract'), col('contract-expiry-date', EXPIRES, 110, -1),
         col('scouting-costs', frm=ST), col('transfer-value', frm=ST), col('scouted-min-wage', frm=ST), col('scouted-max-wage', frm=ST),
         col('scout-opinion-current-ability', frm=ST), col('scout-opinion-potential-ability', frm=ST),
         col('tactical-effectiveness-gauge', frm='SearchResultsTableScoutPosition'),
@@ -286,14 +482,18 @@ def table_fixes(ctx):
                 # A1214-L12b (dump B19-l12-load): 170 left the name 258 of a 470 list; date text ~111 + padding fits 130
                 c['m_columnMetadata']['m_widthOverride'] = 130.0; c['m_columnMetadata']['m_minWidthOverride'] = 130.0
         o.save_typetree(tt); V.changed.append(v)
+    V.changed += staff_list_widths(views)
+    V.changed += squad_fm_widths(views)
     return f'{len(set(V.changed))} views' if V.changed else None
 
 
 @patch(TABLE_VIEWS, 'Tables: Tactics, Squad and Player Search views rebuilt for 21:9')
 def table_views_rebuilt(ctx):
-    """FM's built-in views on the most-used screens, rebuilt for a 21:9 window: each keeps the columns that belong to its
-    screen, every column wide enough for its contents, the player's name (and position) take the spare width, and every
-    column is always shown (priority 0). Your own custom views are stored in your save and are unchanged. From ctrl27-ultrawide."""
+    """FM's built-in views on the most-used screens, rebuilt: each keeps the columns that belong to its screen, every
+    column wide enough for its contents. Tactics and Player Search: the player's name (and position) take the spare width
+    and every column is shown at 21:9 (ranked at 16:9 only, aspect169). Squad: every column grows with the table in
+    proportion and the columns are ranked at both aspects (SQUAD_VIEWS, aspect169). Your own custom views are stored in
+    your save and are unchanged. From ctrl27-ultrawide."""
     V = _Views(ctx); views, setview = V.views, V.setview
     col = V.col
     def mk(cid, w, mn=None, gw=0.0, frm=None):
@@ -346,41 +546,10 @@ def table_views_rebuilt(ctx):
         ('fatigue-icon', 44, 40), ('overall-injury-risk', 96, 80), ('match-load', 84, 70), ('training-load-small', 105, 100),
         ('injury-susceptibility-small', 105, 100), ('injury-time-missed', 110, 90),
         ('stats-games-misssed-in-a-row', 60, 50), ('recurring-injury', 200, 120, 1.0)])
-    # ---- Squad screen (First Team table): each view sticks to its subject; name and position grow into the spare width.
-    #      Every column is kept (no priorities): the widths add up to less than the table's width in a 21:9 window.
-    head = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', 200, 180, 2.0)]
-    # General Info is the one to leave selected: who they are (position, best role, age, ability, potential), whether they're
-    # ready (condition, sharpness, morale), how they're doing (rating, apps, goals, xG, assists, xA), whether they're settled (playing time,
-    # happiness) and what they cost (wage, expiry, value). The other views go deeper on one subject.
-    build('FirstTeamTableGeneralInfo', head + [('position', 120, 110, 1.0), ('assistant-opinion-best-role', 80, 70),
-        ('age', 45, 40), ('scout-opinion-current-ability', 85, 85), ('scout-opinion-potential-ability', 85, 85),
-        ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 40, 36), ('average-rating', 70, 60),
-        ('stats-overall-appearances', 55, 50), ('goals', 42, 40), ('expected-goals', 50, 46), ('stats-overall-assists', 42, 40),
-        ('expected-assists', 50, 46), ('playing-time', 150, 140), ('hierarchy-overall-happiness', 95, 90),
-        ('wage', 100, 95), ('contract-expiry-date', 110, 105), ('transfer-value', 140, 135)])
-    build('FirstTeamTableSelectionInfo', head + [('position', 150, 130, 1.0), ('condition-icon', 50, 44), ('match-sharpness', 50, 44),
-        ('morale-icon-only', 46, 36), ('overall-injury-risk', 100, 90), ('form', 90, 64), ('last-five-matches-rating', 100, 90),
-        ('average-rating', 80, 70), ('stats-overall-appearances', 60, 50), ('goals', 50, 44), ('stats-overall-assists', 50, 44),
-        ('stats-player-of-the-match', 60, 50), ('stats-minutes', 70, 60), ('playing-time-happiness', 150, 130),
-        ('tactical-effectiveness-gauge', 80, 70), ('yellow-cards', 50, 44)])
-    build('FirstTeamTableContract', head + [('age', 50, 45), ('position', 140, 120, 1.0), ('playing-time', 170, 150),
-        ('contract-status', 130, 110), ('wage', 110, 100), ('contract-expiry-date', 120, 110), ('transfer-value', 150, 140),
-        ('min-fee-release-clause', 160, 110), ('yearly-wage-rise-clause', 130, 100), ('contract-offered-wage', 150, 120),
-        ('contract-offered-expiry-date', 150, 120)])
-    build('FirstTeamTableDevelopment', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('personality', 160, 140),
-        ('ability-progress-small', 150, 120), ('scout-opinion-current-ability', 90, 90), ('scout-opinion-potential-ability', 90, 90),
-        ('training-rating', 110, 100), ('training-additional-focus', 160, 140), ('recent-training-changes', 110, 90),
-        ('training-load-small', 110, 105), ('assistant-opinion-best-role', 110, 100)])
-    build('FirstTeamTablePlayingTime', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('playing-time', 170, 150),
-        ('actual-playing-time', 170, 150), ('future-playing-time', 170, 150), ('playing-time-happiness', 150, 130),
-        ('stats-overall-appearances', 60, 50), ('stats-starting-appearances', 60, 50), ('stats-minutes-per-game', 80, 70),
-        ('promises-count', 80, 70), ('form', 90, 64), ('average-rating', 80, 70)])
-    build('FirstTeamTableDynamics', head + [('age', 50, 45), ('nation-small', 80, 70), ('personality', 160, 140),
-        ('morale', 100, 90), ('hierarchy', 200, 170), ('social-group', 200, 170), ('hierarchy-overall-happiness', 110, 90),
-        ('promises-count', 70, 60), ('media-handling', 180, 120, 1.0), ('playing-time-happiness', 150, 130)])
-    build('FirstTeamTableTransfer', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('transfer-status', 130, 110),
-        ('loan-status', 130, 110), ('asking-price', 110, 100), ('transfer-value', 150, 140), ('wage', 110, 100),
-        ('contract-expiry-date', 120, 110), ('contract-transfer-options', 180, 150), ('agent', 180, 150)])
+    # ---- Squad screen (First Team table): each view sticks to its subject (SQUAD_VIEWS: widths from the texts, every
+    #      column grows in proportion, aspect169 ranks the columns at both aspects).
+    for v, spec in SQUAD_VIEWS.items():
+        build(v, [(cid, w, mn, -1.0) for cid, w, mn in spec])
     # ---- Player Search / Player Database results: the full-width alternates (club and nation names, position and role,
     #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
     sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
@@ -519,7 +688,7 @@ def tactics_header_slate(ctx):
 
 
 # ---------------------------------------------------------------- ctrl27-ultrawide (Nathan's add-on), carried in whole
-# ultrawide_port.py is his patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
+# ultrawide_port.py is Nathan's patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
 # and writes it with save(); here both are pointed at the bundle Outlier already has open. Steps Outlier does itself
 # (tables, bookmarks, tile rows, attribute colours) run again there and change nothing the second time.
 def _ultrawide(ctx, step):
@@ -527,6 +696,8 @@ def _ultrawide(ctx, step):
     import ultrawide_port as uw
     uw.SRC, uw.OUT = ctx.src, None
     uw.STAT_PANELS = uw.KEY_FINDINGS_FOLD = False      # the Data Hub plugin draws the pizzas in FM's own charts
+    uw.ALL_BOOKMARKS = ctx.aspect != '16:9'            # 16:9 check (S4): FM's own count of bookmarks at 16:9 (all_bookmarks)
+    uw.PLANNER_XI_NARROW = ctx.aspect == '16:9'        # 0.7.88 run: the planner's first XI table at 16:9 keeps five columns
     uw.load = lambda name: ctx.env
     uw.save = lambda env, name: None
     out = io.StringIO()
@@ -918,8 +1089,47 @@ def profile_height_row(ctx):
     return 'Height row'
 
 
+@patch(GLOBAL, 'Player profile: attribute columns boxed')
+def profile_attr_columns(ctx):
+    """Nathan 15 Dec 22:59: "box off the attributes properly - and on the player overview". The profile's attribute table
+    (AttributesTableTemplate: #Outfielder and #Goalkeeper, three columns each: Technical with Set Pieces, Mental, Physical
+    with height, goalkeeping and feet) had its columns loose in one panel. Each column gets Look's olr-attr-col (cards.uss:
+    inset panel, 1 px line, 5 px corners, 2/6 padding, as the hover card's) and is stretched so the three boxes share one
+    height. FM's gap between the columns stays between the boxes."""
+    t = ctx.tree('AttributesTableTemplate')
+    if not t or t.with_class('olr-attr-col'): print('SKIP: profile attribute columns: template not found'); return None
+    sides = t.named('Outfielder') + t.named('Goalkeeper')
+    sides = [s for s in sides if t.refs[s]['data'].get('m_FullTypeName') == 'UnityEngine.UIElements.VisualElement'
+             and any(c.startswith('frames-player-attributes') for c in t.refs[s]['data'].get('m_Classes') or [])]
+    cols = [c for s in sides for c in t.children(s)]
+    if len(sides) != 2 or len(cols) != 6 or any('flex-basis-0' not in (t.refs[c]['data'].get('m_Classes') or []) for c in cols):
+        print('SKIP: profile attribute columns: not the layout this was written for', len(sides), len(cols)); return None
+    for c in cols:
+        t.add_class(c, 'align-self-stretch'); t.add_class(c, 'olr-attr-col')
+    t.save()
+    return '6 columns boxed'
+
+
+@patch(GAMEWORLD, 'Line-up slots: "None Selected" stands out')
+def none_selected_slots(ctx):
+    """Nathan 15 Dec 23:25: "It should be clearer when a position is 'None selected'". A line-up slot with no player
+    (PlayerCell, and PlayerCellInMatch in match) shows FM's "None Selected" text (the invalid side of #playerValidSwitch)
+    in the same plain grey as a name. The text is tagged olr-none-sel; screens.uss marks it as a warning chip."""
+    n = 0; seen = []
+    for name in ('PlayerCell', 'PlayerCellInMatch'):
+        t = ctx.tree(name)
+        if not t: continue
+        sw = t.named('playerValidSwitch')
+        txt = [k for k in (t.children(sw[0]) if len(sw) == 1 else [])
+               if t.refs[k]['data'].get('m_FullTypeName') == 'SI.Bindable.SIText'
+               and (t.sd(t.refs[k]) or {}).get('data', {}).get('DebugDisplay') == 'None Selected']
+        if len(txt) != 1: print(f'SKIP: {name} "None Selected" text not found'); continue
+        n += t.add_class(txt[0], 'olr-none-sel'); t.save(); seen.append(name)
+    return f'{n} texts tagged in ' + ', '.join(seen) if n else None
+
+
 # The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
-# contract, Actions); his club with reputation, personality, media description and agreed playing time; and the coach's
+# contract, Actions); the player's club with reputation, personality, media description and agreed playing time; and the coach's
 # verdict with current and potential ability.
 HEADER_FACTS = [('Reputation', None), ('Personality', 'person.Personality'),
                 ('Media Description', 'person.MediaDescription'), ('Playing Time', 'person.FullContract.AgreedPlayingTime.DisplayValue')]
@@ -1187,6 +1397,27 @@ def portal_league_and_stats(ctx):
     t.save(); return 'league table and player stats tagged'
 
 
+@patch(GAMEWORLD, 'Portal overview: league table boxed inside its tile, header on one line')
+def portal_league_table_box(ctx):
+    """Portal > Overview league table (Nathan 15 Dec 20:08, "the table just needs a little tidying/boxing"). The header and
+    rows sat loose in the tile's box between the competition drop-down and the legend, and the header was ragged: FM's
+    .table-header-height-20px leaves the figure header cells (Pld ... Form) 24 px tall, so their labels sat 2 px below Pos
+    and Team and their underline was clipped, leaving a line under Pos and Team only (dumps B23-s17-bn-table, p3-fx). The
+    league stage's table wrapper (its only child is the StreamedTable) gets olr-portal-table; screens.uss boxes it in the
+    place of FM's bottom padding (the section keeps its height) and gives its header cells the header's 20 px."""
+    t = ctx.tree('PortalAdaptiveContentBlock')
+    if t is None: print('SKIP: PortalAdaptiveContentBlock not found'); return None
+    def cls(r): return (t.refs[r].get('data') or {}).get('m_Classes') or []
+    def is_table(r): return (t.refs[r].get('data') or {}).get('m_FullTypeName', '').endswith('.StreamedTable')
+    lg = t.named('2_League')
+    wrap = [g for l in lg for c in t.children(l) for g in t.children(c)
+            if 'padding-bottom-global-padding-regular' in cls(g) and [k for k in t.children(g) if is_table(k)]]
+    if len(lg) != 1 or len(wrap) != 1 or len(t.children(wrap[0])) != 1:
+        print('SKIP: portal league table wrapper not found once', len(lg), len(wrap)); return None
+    t.add_class(wrap[0], 'olr-portal-table')
+    t.save(); return 'league table wrapper tagged'
+
+
 @patch(GAMEWORLD, 'Fixtures & Results: each fixture boxed')
 def fixtures_boxed(ctx):
     """Competition > Fixtures & Results: each day's fixtures were loose rows on one big panel with FM's alternate-row
@@ -1285,52 +1516,9 @@ def nav_tiles(ctx):
     return ', '.join(done) or None
 
 
-# ---------------------------------------------------------------- report headers: slate, not a full club-colour band
-
-# Nathan 13 Dec 21:50: "Why are some screens completely dark and some screens yellow - pick one or the other". The yellow
-# band across the top of player, staff and team reports (and the club / nation site headers) is an SIGradient whose
-# colours FM binds to the club's title-bar colour (Roda: yellow) in code, so no stylesheet reaches it. Each becomes the
-# fixed gradient FM uses elsewhere (StaticSIGradientColours) in Outlier's raised slates; the club's colour stays as an
-# accent in the header stripe and crests.
-SLATE_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
-                 'TeamReportHeader', 'ClubSiteHeader', 'NationSiteHeader', 'NationalTeamSiteHeader', 'ScoutingReportPlayerInfoBlock_Nx1',
-                 'ClubInfoReportBlock', 'NationInfoReportBlock', 'SeasonPreview_ClubHeaderBlock',
-                 # Portal > News Home and the other news sites (B1 audit 14 Dec: yellow club wash behind 'News Home')
-                 'NewsHomeSiteHeader', 'NewsClubSiteHeader', 'NewsForYouSiteHeader', 'NewsAroundTheWorldSiteHeader',
-                 'NewsNationSiteHeader', 'NewsTransfersHubSiteHeader')
-# competition headers keep their colours (Nathan 14 Dec 08:20, reverses A1214-L07)
-
-
-@patch(GAMEWORLD, 'Report and site headers: slate instead of a full club-colour band')
-def report_headers_slate(ctx):
-    import copy
-    src = ctx.objs.get('TacticalPlannerHeader')
-    tmpl = None
-    if src:
-        for r in src.read_typetree()['references']['RefIds']:
-            f = (r.get('data') or {}).get('BindGradientFunc')
-            if isinstance(f, dict) and f['m_target']['m_guid'] == STATIC_GRADIENT: tmpl = f; break
-    if tmpl is None: print('SKIP: report headers: static gradient template not found'); return None
-    b = bytearray(tmpl['m_inputs']['m_variable']['m_argumentBytes'])
-    at = [i + len(_COLOR_ARG) for i in range(len(b)) if b[i:i + len(_COLOR_ARG)] == _COLOR_ARG]
-    if len(at) != 2: print('SKIP: report headers: static gradient arguments changed'); return None
-    for i, colour in zip(at, (_rgba('#25303E'), _rgba('#1A222D'))): b[i:i + 16] = colour
-    done = []
-    for name in SLATE_HEADERS:
-        o = ctx.objs.get(name)
-        if not o: print(f'SKIP: report headers: {name} not found'); continue
-        tt = o.read_typetree(); n = 0
-        for r in tt['references']['RefIds']:
-            d = r.get('data') or {}
-            f = d.get('BindGradientFunc')
-            if not isinstance(f, dict) or f['m_target']['m_guid'] == STATIC_GRADIENT: continue
-            args = bytes(f['m_inputs']['m_variable']['m_argumentBytes'] or [])
-            if b'TitlebarBackgroundColour' not in args and b'SecondaryColor' not in args: continue
-            new = copy.deepcopy(tmpl); new['m_inputs']['m_variable']['m_argumentBytes'] = list(b)
-            d['BindGradientFunc'] = new; n += 1
-        if n: o.save_typetree(tt); done.append(f'{name} {n}')
-        else: print(f'SKIP: report headers: no club gradient in {name}')
-    return ', '.join(done) or None
+# ---------------------------------------------------------------- report headers: club colour kept, muted
+# The report and site headers (player, staff, team, club, nation, news) are toned like the hover card banner, not slated:
+# menus.report_headers_toned (Nathan 15 Dec 22:40, A1215-L29).
 
 
 # ---------------------------------------------------------------- in-game backdrop (club colour as an accent)
@@ -1417,11 +1605,15 @@ def club_overview_cards(ctx):
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup, Finances)
+import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
+patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
+patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it
 
 
 def main(argv):
+    aspect, argv = _aspect(argv)
     if len(argv) == 3 and argv[0] == 'patch':
-        written = run(argv[1], argv[2])
+        written = run(argv[1], argv[2], aspect=aspect)
         print(f'{len(written)} bundle(s) written')
     elif len(argv) == 2 and argv[0] == 'check':
         res = roundtrip(argv[1])
@@ -1431,6 +1623,21 @@ def main(argv):
         if not PATCHES: print('no patches')
     else:
         sys.exit(__doc__)
+
+
+def _aspect(argv):
+    """(screen shape, the other arguments): --aspect 16:9 (or --aspect=16:9) may stand anywhere; 21:9 without it"""
+    aspect, rest, i = '21:9', [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '--aspect':
+            if i + 1 == len(argv): sys.exit('--aspect needs a screen shape (21:9 or 16:9)')
+            aspect, i = argv[i + 1], i + 2
+        elif a.startswith('--aspect='):
+            aspect, i = a.split('=', 1)[1], i + 1
+        else:
+            rest.append(a); i += 1
+    return aspect, rest
 
 
 if __name__ == '__main__':

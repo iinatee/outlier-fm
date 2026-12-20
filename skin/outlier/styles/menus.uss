@@ -1,10 +1,7 @@
 /* Outlier's loading screens, main menu and processing card (menus.py places the parts). Magenta = data only. */
 
 /* ================================================================ backdrop
-   assets/olr-backdrop.png (tools_backdrop.py): the deep slate wash, with the sharp layer (.olr-art, below) carrying a
-   faint grid, a scatter plot on the right and one magenta point standing apart. It is drawn by the screen's root (.olr-load, .olr-loadgame); FM's own picture element is taken out.
-   13 Dec 05:48 in game: tinting FM's picture (--unity-image-tint-color) left the neon picture showing on Loading Game,
-   so the picture is faded to nothing. */
+   assets/olr-backdrop.png wash (root: .olr-load, .olr-loadgame) + sharp .olr-art tiles; FM's picture faded out. */
 .olr-load-picture.olr-load-picture.olr-load-picture {
     opacity: 0;
 }
@@ -156,7 +153,7 @@
     letter-spacing: 7px;
 }
 
-/* menu tiles: solid slate cards with an outline; the Load Most Recent tile keeps its club-coloured picture, softer */
+/* menu tiles: solid slate cards with an outline */
 .layout-tile-base-container.startscreenVar.startscreenVar.startscreenVar {
     background-color: rgba(22, 30, 40, 0.94);
     border-radius: 6px;
@@ -176,8 +173,9 @@
     border-radius: 6px;
 }
 
-.startScreenTile .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border:hover {
-    border-color: var(--olr-accent);
+/* L25: outline ignores the mouse; lit from its button's hover */
+.startScreenTile .layout-tile-interaction-button.layout-tile-interaction-button:hover .surfaces-card-tile-border.surfaces-card-tile-border {
+    border-color: var(--olr-hover-edge);
 }
 
 /* 13 Dec 16:00 Nathan: the start screen "lacks the same theme as the rest of the skin". FM's coloured pictures in the
@@ -359,9 +357,7 @@
     color: rgba(220, 228, 238, 0.75);
 }
 
-/* ================================================================ injury return pills (everywhere FM shows them)
-   menus.py injury_pills: FM's bright status badges become soft Outlier pills sized to their text, on one line
-   (Nathan 13 Dec 21:50: "9 days - 4 weeks" wrapped out of the pill). Short = back within a day, mid = within 8 days. */
+/* ================================================================ injury return pills (menus.injury_pills) */
 .olr-inj-short, .olr-inj-mid, .olr-inj-long {
     flex-direction: row;
     flex-shrink: 0;

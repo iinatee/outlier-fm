@@ -23,7 +23,7 @@ internal static class PerfTable
 
     // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
     private const string RadarCls = "olr-pf-radar";
-    private static readonly Dictionary<IntPtr, bool> Radar = new();
+    private static readonly Held<bool> Radar = new(120f, 500);   // 0.7.78: holds each chart (Held.cs)
 
     public static bool Is(FMSpiderChart ch)
     {
@@ -34,13 +34,13 @@ internal static class PerfTable
 
     private static bool IsRadar(FMSpiderChart ch)
     {
-        if (Radar.TryGetValue(ch.Pointer, out var r)) return r;
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        if (Radar.TryGet(ch.Pointer, now, out var r)) return r;
         r = false;
         var e = ch.hierarchy.parent;
         for (int i = 0; i < 6 && e != null; i++, e = e.hierarchy.parent)
             if (e.ClassListContains(RadarCls)) { r = true; break; }
-        if (Radar.Count > 500) Radar.Clear();
-        Radar[ch.Pointer] = r;
+        Radar.Set(ch.Pointer, ch, r, now);
         return r;
     }
 
@@ -145,6 +145,7 @@ internal static class PerfTable
 
     public static void Tick()
     {
+        Radar.Sweep(UnityEngine.Time.realtimeSinceStartup);   // 0.7.78: profile charts let go by time
         PlacePizzas();
         if (Pending.Count == 0) return;
         var list = new List<FMSpiderChart>(Pending.Values);
@@ -179,7 +180,7 @@ internal static class PerfTable
             var r = Row(table, false);
             Cell(r, KeyFindings.Nice(s), 13, Soft, 0, TextAnchor.MiddleLeft, false);
             Cell(r, KeyFindings.Num(s.Subj), 13.5f, Text, 72, TextAnchor.MiddleRight, false).style.unityFontStyleAndWeight = FontStyle.Bold;
-            Cell(r, KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);
+            Cell(r, s.OwnAvg ? "\u2013" : KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave no average
             var c = new VisualElement();
             c.style.width = 34;
             c.style.alignItems = Align.Center;
@@ -190,7 +191,7 @@ internal static class PerfTable
             dot.style.width = 8; dot.style.height = 8;
             dot.style.borderTopLeftRadius = 4; dot.style.borderTopRightRadius = 4; dot.style.borderBottomLeftRadius = 4; dot.style.borderBottomRightRadius = 4;
             dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Blue : Orange;
-            c.Add(dot);
+            if (!s.OwnAvg) c.Add(dot);   // above or below an average FM gave (none: no dot)
         }
         if (_notes++ < 6) Out.Line($"perftable: profile Performance Data shown as a table, {stats.Count} rows, chart {ch.contentRect}");
         AttachPizza(ch, stats);
@@ -344,7 +345,9 @@ internal static class PerfTable
         box.style.display = DisplayStyle.Flex;
         box.Clear();
         pz.Keep.Clear();
-        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep);
+        // 0.7.84 (second review): a player's figures, so the tip's first row is "Value" (it named our club) and its note
+        // says the score is on FM's own chart range
+        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep, who: "Value");
         if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 

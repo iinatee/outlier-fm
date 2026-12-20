@@ -4,7 +4,7 @@ skin/outlier/styles/rework.uss (classes olr-sp-*, olr-atw-*, olr-fx2-*, olr-cmp-
 
 Every patch finds its targets by name, checks it is looking at the layout it was written for and prints SKIP otherwise.
 """
-from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Tree, patch, arg, vs
+from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Tree, Unused, patch, arg, vs
 import copy, struct
 
 # Copied from patches.py (this module is imported by patches.py, so it can't import from it without registering every
@@ -115,6 +115,13 @@ def set_pieces_global(ctx):
 
 # ---------------------------------------------------------------- Around The World
 ATW_FIXTURE_WIDTH = 215.0   # FM: 164px cut "Go Ahead Ea..."; 228 cut the last card at the edge (A5 F4): 10 x 215 = 2150 of the 2154 strip
+# 16:9: the strip is 577.5 units shorter (1,576): 215 would leave a third of an eighth card at the edge; 7 x 226 = 1,582
+# puts the eighth card past the edge and the seventh's body ends at 1,574 (its 8 px margin is the part cut)
+ATW_FIXTURE_WIDTH_169 = 226.0
+# 16:9 check 2 (20 Dec, S9, dump c2atw): Around The World's own header has no scroll buttons beside the strip, so its
+# strip is the header's whole 1,655.5 units (News Home's is 1,576): 226 showed 7 cards and a third of an eighth.
+# 7 x 237 = 1,659: the seventh card's body ends at 1,651 and the eighth starts past the edge.
+ATW_SITE_FIXTURE_WIDTH_169 = 237.0
 
 
 @patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
@@ -122,7 +129,8 @@ def around_the_world(ctx):
     """Portal > Around The World. FM shows a feature story with two tiles, More Stories, Transfer news and a Competition
     Hub of two leagues, with dividers between columns and the screen's own title repeated. Now: the repeated title goes,
     each column is a boxed card, More Stories takes the spare width and the Competition Hub keeps FM's two leagues.
-    Today's Top Fixtures cards are 228px wide so club names show whole. (13 Dec 21:00: a 2 x 2 hub of four leagues was
+    Today's Top Fixtures cards are 215 units wide (at 16:9: 226 on News Home and For You, 237 here, where the strip is
+    wider) so club names show whole and the strip ends on a whole card. (13 Dec 21:00: a 2 x 2 hub of four leagues was
     tried and collapsed More Stories: FM lays out at about 1.5x, so 3,440 screen px are only ~2,290 layout px.)"""
     n = 0
     t = ctx.tree('NewsAroundTheWorldBlock_Large')
@@ -144,12 +152,14 @@ def around_the_world(ctx):
         n += _tag(t, r, 'olr-atw-comp')
     t.save()
 
+    width = ATW_FIXTURE_WIDTH_169 if ctx.aspect == '16:9' else ATW_FIXTURE_WIDTH
     t = ctx.tree('NewsAroundTheWorldSiteHeader')
     if t:
         fl = _one(t, 'TodaysFixturesList', 'Around The World header')
         if fl:
             sd = t.sd(t.refs[fl])['data']
-            if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = ATW_FIXTURE_WIDTH; n += 1
+            own = ATW_SITE_FIXTURE_WIDTH_169 if ctx.aspect == '16:9' else ATW_FIXTURE_WIDTH
+            if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = own; n += 1
             else: print('SKIP: Top Fixtures width is not 164', sd.get('FixedElementSize'))
             t.save()
     # A1214-S16 (dump B20-s16-strip2): News Home / For You headers carry the same 164 px strip ("Go Ahead Ea...")
@@ -158,7 +168,7 @@ def around_the_world(ctx):
         fl = _one(t, 'TodaysFixturesList', hn) if t else None
         if not fl: continue
         sd = t.sd(t.refs[fl])['data']
-        if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = ATW_FIXTURE_WIDTH; n += 1; t.save()
+        if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = width; n += 1; t.save()
         else: print(f'SKIP: {hn} fixtures width is not 164', sd.get('FixedElementSize'))
     t = ctx.tree('NewsFixtureListItem')
     if t:
@@ -206,10 +216,28 @@ def competitions_theme(ctx):
 
 
 # ---------------------------------------------------------------- Fixture Schedule
+# 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
+# A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
+# (tile: x, y, width, height, max width) at 21:9 (27 columns)
+FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
+                 'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
+FIXTURES_SIDE = (8, 4)          # the template the match report and previous meetings draw at 21:9
+# 16:9 (20 columns, docs/release-16x9.md): the list keeps 10 (its columns need ~663 UI px), the match card its 6, and the
+# report and previous meetings stack in a column of 4 on their 4x4 templates (FM ships 2x1, 2x2, 4x2, 4x4, 8x4). Pinned.
+# FM's 4x4 match report is only FixtureInfo (the match card's header again, which Outlier hides in the 8x4), so at 16:9 the
+# report's 4x4 slot draws the 8x4 template Outlier rebuilt (match stats across the tile in the clubs' colours). 16:9 check
+# 2 (20 Dec, S10, dump c2fsr): FM drew MatchReportTile_4x4 although the slot's config named the 8x4 template: it takes the
+# template from the tile description's configuration of the slot's size. So at 16:9 the description's 4x4 entry names the
+# 8x4 template as well. FM's own layouts use this tile at 4x2 and 2x2 only (27.2.1: 11 slots), so no FM screen changes.
+FIXTURES_PLAN_169 = {'CalendarFixtures': (0, 0, 10, 9), 'FixtureTeamBody': (10, 0, 6, 9),
+                     'MatchReport': (16, 0, 4, 5), 'PreviousMeetings': (16, 5, 4, 4)}
+FIXTURES_SIDE_169 = (4, 4)
+
+
 @patch(TILE_LAYOUTS, 'Fixture Schedule: narrower list, match card, and a full match report with stats')
 def fixture_schedule_layout(ctx):
     """Portal > Calendar > Fixtures. Nathan 23:21: "Improve the detail of the match report on the side of the fixture
-    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on his
+    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on Nathan's
     screenshot: this grid fits 27 columns (pitch ~125 screen px); FM's list grew to ~17 with Opposition and Competition
     stretched far apart. Now: list 12 (fixed), match card 6 (grows into any spare column), and a right column of 8 with
     FM's large Match Report tile (score, scorers, and match stats: shots, on target, xG, corners... as bars) over the
@@ -220,19 +248,30 @@ def fixture_schedule_layout(ctx):
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'FixtureTeamBody', 'PreviousMeetings', 'MatchReport', 'CalendarFixtures'}:
         print('SKIP: Fixture Schedule layout is not the one this was written for'); return None
-    # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
-    # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
-    plan = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
-            'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
+    if ctx.aspect == '16:9':
+        plan, side = {k: (x, y, w, h, w) for k, (x, y, w, h) in FIXTURES_PLAN_169.items()}, FIXTURES_SIDE_169
+    else:
+        plan, side = FIXTURES_PLAN, FIXTURES_SIDE
     for k, (x, y, w, h, mx) in plan.items():
         c = g[k]; c['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
         c['m_minSize'] = {'x': w, 'y': h}; c['m_maxSize'] = {'x': mx, 'y': h}
     for k, desc in (('MatchReport', 'MatchReportTileDescription'), ('PreviousMeetings', 'PreviousMeetingsTileDescription')):
         _, d = _desc(ctx, desc)
-        big = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if (c['Size']['x'], c['Size']['y']) == (8, 4)]
-        if not big: print('SKIP: no 8x4 template for', desc); return None
-        g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
+        confs = (d or {}).get('<Configurations>k__BackingField', [])
+        sized = {}
+        for c in confs: sized.setdefault((c['Size']['x'], c['Size']['y']), c)   # the first of a size, as FM lists them
+        if side not in sized: print(f'SKIP: no {side[0]}x{side[1]} template for', desc); return None
+        cfg = copy.deepcopy(sized[side])
+        if k == 'MatchReport' and side != FIXTURES_SIDE:
+            if FIXTURES_SIDE not in sized: print('SKIP: no 8x4 template for', desc); return None
+            cfg['AssetRef'] = copy.deepcopy(sized[FIXTURES_SIDE]['AssetRef'])
+            sized[side]['AssetRef'] = copy.deepcopy(sized[FIXTURES_SIDE]['AssetRef'])    # what FM reads (see above)
+            ctx.objs[desc].save_typetree(d)
+        g[k]['m_gridElementConfigs'] = [cfg]
     o.save_typetree(tt)
+    if ctx.aspect == '16:9':
+        return ('list 10, card 6, match report 4x5 (on the 8x4 stats template, its description\'s 4x4 entry too) + previous '
+                'meetings 4x4 (20 columns)')
     return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
 
 
@@ -394,19 +433,48 @@ def finances_budget_tiles(ctx):
     return f'{n} tiles' if n else None
 
 
-@patch(TILE_LAYOUTS, 'Finances: budget column 5 wide')
+# 21:9 (v1.0 audit, 19 Dec 0.7.79 dump v1fina): the right column was the three budgets at 6x2 over FFP at 6x4, and the FFP
+# tile drew one line of text in 312 px of tile. The column is pinned 6 wide; every slot is exactly the size of the
+# template it should draw (FM picks the template from the slot size): wage budget 6x4 (FM's hero tile: available and
+# spending side by side over its wage spending history chart, club.FinanceWageExpenditureHistory), FFP 6x2 on its 4x2
+# template (FM's own size for it in the Standard layout; the three tiles its picker offers all have a 4x2).
+# Graphs 14 wide (the only growable tile in every row: 21 at 3440, 14 at 20 columns, so the column fits at 16:9 too).
+FIN_PLAN = {'TransferBudget': (14, 0, 6, 2, (4, 2)), 'ScoutingBudget': (14, 2, 6, 2, (4, 2)),
+            'WageBudget': (14, 4, 6, 4, (6, 4)), 'FinancesFfp': (14, 8, 6, 2, (4, 2))}
+FIN_GRAPHS = (0, 0, 14, 10)        # FinancesOverviewGraphs: location; its min width is the same 14, max stays FM's 100
+
+
+@patch(TILE_LAYOUTS, 'Finances: budgets pinned 6 wide, wage budget 6x4 with its chart, FFP 6x2')
 def finances_layout(ctx):
-    """Club Finances: the budgets and FFP column was 4 of 20 columns and cut "Continental Club Competitions"; it is 5."""
+    """Club Finances (Large): FM's budgets and FFP column was 4 of 20 columns and cut "Continental Club Competitions"."""
     o = ctx.objs.get('ClubFinancesCardGridComposition-Large')
     if not o: print('SKIP: no ClubFinancesCardGridComposition-Large'); return None
     tt = o.read_typetree(); gcs = {g['m_elementID']: g for g in tt['m_gridComponents']}
-    want = {'TransferBudget', 'ScoutingBudget', 'WageBudget', 'FinancesFfp', 'FinancesOverviewGraphs'}
-    if set(gcs) != want: print('SKIP: Finances layout is not the one this was written for'); return None
-    for k in want - {'FinancesOverviewGraphs'}:
-        gcs[k]['m_location']['x'] = 15; gcs[k]['m_location']['width'] = 5; gcs[k]['m_maxSize']['x'] = 6
-    g = gcs['FinancesOverviewGraphs']; g['m_location']['width'] = 15; g['m_minSize']['x'] = min(g['m_minSize']['x'], 15)
+    want = set(FIN_PLAN) | {'FinancesOverviewGraphs'}
+    if set(gcs) != want or len(tt['m_gridComponents']) != len(want):
+        print('SKIP: Finances layout is not the one this was written for'); return None
+    byid = {x.path_id: x for x in ctx.env.objects}
+    confs = {}
+    for eid, (x, y, w, h, cfg) in FIN_PLAN.items():
+        g = gcs[eid]; picked = []
+        if not g['m_configDescriptions']: print(f'SKIP: {eid} has no tile descriptions'); return None
+        for ptr in g['m_configDescriptions']:
+            d = byid.get(ptr['m_PathID'])
+            c = next((c for c in d.read_typetree()['<Configurations>k__BackingField']
+                      if (c['Size']['x'], c['Size']['y']) == cfg), None) if d else None
+            if c is None: print(f'SKIP: {eid} has a tile without a {cfg[0]}x{cfg[1]} template'); return None
+            picked.append(copy.deepcopy(c))
+        confs[eid] = picked
+    for eid, (x, y, w, h, cfg) in FIN_PLAN.items():
+        g = gcs[eid]
+        g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        g['m_gridElementConfigs'] = confs[eid]
+    g = gcs['FinancesOverviewGraphs']; x, y, w, h = FIN_GRAPHS
+    g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
+    g['m_minSize']['x'] = min(g['m_minSize']['x'], w)
     o.save_typetree(tt)
-    return 'budgets 5 wide'
+    return 'budgets 6x2, wage budget 6x4, FFP 6x2 (pinned); graphs 14 and growing'
 
 
 # ---------------------------------------------------------------- Club > Staff
@@ -599,6 +667,8 @@ def competition_site_more(ctx):
     across the screen. Nathan 21:50: "show more information"; 23:13: improve the display and use of space. A fixed
     column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 22 columns
     and takes any spare. Fixed places (not optional slices, which FM adds after measuring and made the page jump)."""
+    if ctx.aspect == '16:9':      # the block's largest template is 20x8: at 20 columns FM's own layout fills the screen
+        return Unused('21:9 only (at 16:9 FM\'s own 20-column block fills the screen)')
     o = ctx.objs.get('CompetitionSiteLeagueComposition - Large')
     if not o: print('SKIP: CompetitionSiteLeagueComposition - Large not found'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']
@@ -684,10 +754,14 @@ LOAN_VIEW = 'PlayerLoansCompactTable'          # the screen's default view
 # and 2,170 px of columns, so FM squeezed every column to its minimum and dates, wages, divisions and happiness were cut.
 # The set now fits in ~1,760 px at full width: the Loan Report button column goes (the report panel beside the list has
 # the same button) and so does the parent contract column; counts and icons are narrow.
-LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 250, 230),
+# 0.7.89: the loan's end date is drawn by FM's expiry cell (the factory gives both expiry columns the same template, with
+# its clock), so it takes the squad views' width: a date like "28/12/2033" needed 112.5 of the 112 it had. The name gives
+# the 4 units (246 still leaves the longest name, 214 with its picture, 32 spare), so the set's total is unchanged.
+EXPIRES = 116.0                                 # patches.EXPIRES: the clock and the widest date ("30/10/2040" 114.9)
+LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 246, 230),
              ('position', LOAN_VIEW, 140, 130), ('age', LOAN_VIEW, 44, 40), ('club', LOAN_VIEW, 170, 160),
              ('club-division', LOAN_VIEW, 210, 200), ('ability-progress', LOAN_VIEW, 70, 64),
-             ('wage', 'PlayerLoansContractTable', 104, 100), ('loan-contract-expirydate', LOAN_VIEW, 112, 108),
+             ('wage', 'PlayerLoansContractTable', 104, 100), ('loan-contract-expirydate', LOAN_VIEW, EXPIRES, 110),
              ('transfer-value', 'PlayerLoansContractTable', 150, 146), ('loan-happiness', LOAN_VIEW, 124, 120),
              ('loan-apps', LOAN_VIEW, 46, 44), ('loan-goals', LOAN_VIEW, 46, 44), ('loan-assists', LOAN_VIEW, 46, 44),
              ('match-sharpness', 'PlayerLoansFitnessTable', 64, 60), ('form', LOAN_VIEW, 84, 80),
@@ -697,7 +771,7 @@ LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 2
 @patch(TABLE_VIEWS, 'Loans: one column set that fits the width (wage, value, match sharpness; nothing cut)')
 def loans_table_more(ctx):
     """Squad > Loans, Compact view (ctrl27-ultrawide's column set, see patches.table_fixes). Nathan 22:25: "Overhaul the
-    loan management screen", 22:36: still cramped and cut. The view is rebuilt from LOAN_COLS: each loanee shows his
+    loan management screen", 22:36: still cramped and cut. The view is rebuilt from LOAN_COLS: each loanee shows their
     wage, value and match sharpness (from FM's own Contract and Fitness loan views) beside the loan facts, every column
     at a width its contents fit."""
     views = {}
@@ -720,7 +794,7 @@ def loans_table_more(ctx):
         cols.append(c)
     views[LOAN_VIEW][1]['m_tableView']['m_tableConfig'] = cols
     views[LOAN_VIEW][0].save_typetree(views[LOAN_VIEW][1])
-    return f'{len(cols)} columns, ~{sum(w or 0 for _, _, w, _ in LOAN_COLS)} px'
+    return f'{len(cols)} columns, ~{sum(w or 0 for _, _, w, _ in LOAN_COLS):.0f} px'
 
 
 LOAN_SUGGEST_PLAN = {'Suggestions': (0, 0, 12, 9, 100), 'PortalPlayerReport': (12, 0, 4, 3, 6),
@@ -779,7 +853,7 @@ def loans_panels(ctx):
                 elif d.get('m_FullTypeName', '').endswith('BindingRemapper'):
                     n += _tag(t, r, 'olr-hide')          # "Form - Last 5": the plugin's loan chart shows it (23:06)
                 elif r != t.children(body)[0]: n += _tag(t, r, 'olr-loan-sec')
-            # the selected loanee's Outlier chart (plugin) under his name
+            # the selected loanee's Outlier chart (plugin) under the loanee's name
             slot, _ = t.add_ve(body, ['olr-loan-chart'], 'OlrLoanChart', 973100)
             t.refs[body]['data']['m_Children'].insert(1, {'rid': slot}); n += 1
             t.save()
@@ -791,7 +865,7 @@ def loans_panels(ctx):
 # ---------------------------------------------------------------- Finances: breakdown table columns
 # (column, width, min width, grow) in layout px. Nathan 23:22 ("Fix these columns", "The headers"): FM's widths (item 250,
 # total 142, % 85, last month ~85 = ~560 px) don't fit the ~415 px the table has beside its pie, so FM squeezed the columns,
-# cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from his shot (1.525 x):
+# cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from Nathan's shot (1.525 x):
 # header "Total Percentage" ~112 px, "Match Day Income" ~131, "£424,257" ~62, arrow + "-91.6%" ~64. Sum 412.
 # 14 Dec (A1214-S03, dump s03-fin-item): item 134 cut "Non-Football Costs", "Director Emoluments" (~164 needed).
 # Pie slot 340 -> 324 and box sides 4 give the table 440; total 82 ("£954,169" ~62). Sum 440.
@@ -826,7 +900,7 @@ def fixture_match_report(ctx):
     if not content or not stats: return None
     kids = [k for k in t.children(content) if not t.refs[k]['data'].get('m_FullTypeName', '').endswith('Component')]
     if len(kids) != 3 or kids[2] != stats: print('SKIP: match report content not as expected'); return None
-    n = _tag(t, kids[0], 'olr-mr-hide') + _tag(t, kids[1], 'olr-mr-hide') + _tag(t, stats, 'olr-mr-stats')
+    n = _tag(t, kids[0], 'olr-hide') + _tag(t, kids[1], 'olr-hide') + _tag(t, stats, 'olr-mr-stats')
     lst = _one(t, 'Stats', 'match report')      # inline align-self: center (USS can't beat it): width 100% instead
     if not lst: return None
     n += _tag(t, lst, 'olr-mr-row')
@@ -1247,6 +1321,10 @@ MEDICAL_TILES = {'RiskAssessment': ('SquadInjuryRiskAssessmentTileDescription', 
                  'RecentlyReturned': ('SquadRecentlyReturnedTileDescription', 18, 4, 8, 4),
                  'InjuryPlayerSummary': ('SquadInjuryPlayerSummaryTileDescription', 18, 8, 4, 2),
                  'SeasonSummary': ('SquadInjurySeasonSummaryTileDescription', 22, 8, 4, 2)}
+MEDICAL_BLOCK = (0, 0, 18, 10)
+# 16:9 (20 columns): the injuries block 12 wide (FM ships a 12x8 template for it) beside the same column of 8
+MEDICAL_BLOCK_169 = (0, 0, 12, 10)
+MEDICAL_TILES_169 = {k: (d, x - 6, y, w, h) for k, (d, x, y, w, h) in MEDICAL_TILES.items()}
 
 
 @patch(TILE_LAYOUTS, 'Medical Centre: injuries table beside a column of medical tiles')
@@ -1260,15 +1338,17 @@ def medical_centre_layout(ctx):
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
     if set(g) != {'MedicalCentreCurrentInjuriesBlock'} | set(MEDICAL_TILES):
         print('SKIP: Medical Centre layout is not the one this was written for'); return None
+    wide = ctx.aspect != '16:9'
+    bx, by_, bw, bh = MEDICAL_BLOCK if wide else MEDICAL_BLOCK_169
     b = g['MedicalCentreCurrentInjuriesBlock']
-    b['m_location'] = {'x': 0, 'y': 0, 'width': 18, 'height': 10}
-    b['m_minSize'] = {'x': 18, 'y': 10}; b['m_maxSize'] = {'x': 18, 'y': 10}
-    for k, (desc, x, y, w, h) in MEDICAL_TILES.items():
+    b['m_location'] = {'x': bx, 'y': by_, 'width': bw, 'height': bh}
+    b['m_minSize'] = {'x': bw, 'y': bh}; b['m_maxSize'] = {'x': bw, 'y': bh}
+    for k, (desc, x, y, w, h) in (MEDICAL_TILES if wide else MEDICAL_TILES_169).items():
         c = _component(ctx, desc, x, y, w, h)
         if c is None: return None
         c['m_elementID'] = k; g[k].update(c)
     o.save_typetree(tt)
-    return 'injuries 18x10 + risk 8x4, returned 8x4, summaries 4x2'
+    return f'injuries {bw}x{bh} + risk 8x4, returned 8x4, summaries 4x2'
 
 
 # (A5 S31 Stages rows: FixedElementSize 24 -> 30 on StagesBlock_LeagueTableGenericTemplate built but did not change the
@@ -1358,6 +1438,10 @@ def club_history_layout(ctx):
 STAGES_PLAN = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (16, 0, 6, 6, (6, 6)),
                'PlayerStats': (22, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (22, 8, 4, 2, (4, 2)),
                'CompetitionSiteInsAndOuts': (10, 6, 8, 4, (8, 4)), 'News': (18, 6, 4, 4, (4, 4))}
+# 16:9 (20 columns): the table keeps its 10, fixtures 6x6 over results (6 wide, on the 4x4 template: FM ships no 6x4),
+# player stats 4x8 over the rules 4x2. Ins and outs and the news tile are left out.
+STAGES_PLAN_169 = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (10, 6, 6, 4, (4, 4)),
+                   'PlayerStats': (16, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (16, 8, 4, 2, (4, 2))}
 
 
 @patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 26 columns')
@@ -1376,9 +1460,10 @@ def stages_layout(ctx):
     for ptr in (es.read_typetree()['m_gridElementDescriptions'] if es else []):
         d = next(x for x in ctx.env.objects if x.path_id == ptr['m_PathID']).read_typetree()
         descs[d['<ID>k__BackingField']] = (ptr, d)
-    if set(STAGES_PLAN) - set(descs): print('SKIP: Stages tile set lacks', set(STAGES_PLAN) - set(descs)); return None
+    plan = STAGES_PLAN_169 if ctx.aspect == '16:9' else STAGES_PLAN
+    if set(plan) - set(descs): print('SKIP: Stages tile set lacks', set(plan) - set(descs)); return None
     by = {g['m_elementID']: g for g in gcs}; out = []
-    for eid, (x, y, w, h, cfg) in STAGES_PLAN.items():
+    for eid, (x, y, w, h, cfg) in plan.items():
         ptr, d = descs[eid]
         g = copy.deepcopy(by.get(eid) or by['Fixtures'])
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
@@ -1392,8 +1477,9 @@ def stages_layout(ctx):
     tt['m_gridComponents'] = out
     old = {p['m_elementID']: p for p in tt['m_placementBindings']}
     tt['m_placementBindings'] = [old.get(e) or {'m_elementID': e, 'm_optionalConditions': [], 'm_optionalConfigConditions': []}
-                                 for e in STAGES_PLAN] if tt['m_placementBindings'] else []
+                                 for e in plan] if tt['m_placementBindings'] else []
     o.save_typetree(tt)
+    if ctx.aspect == '16:9': return 'table 10, fixtures 6x6 over results 6x4, player stats 4x8 over rules 4x2 = 20 columns'
     return 'table 10, fixtures + results 6x6, ins and outs 8x4, news 4x4, player stats 4x8, rules 4x2 = 26 columns'
 
 

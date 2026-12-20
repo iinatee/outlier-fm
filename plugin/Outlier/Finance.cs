@@ -43,21 +43,27 @@ internal static class Finance
     public static void Notice(VisualElement block)
     {
         if (block == null) return;
+        if (block.name == WageCardName) { NoticeWageCard(block); return; }   // 0.7.86 (L5)
         if (_block != null && _block.Pointer == block.Pointer) return;
         _block = block;
         _club = null;
         _clubAt = 0;
         _lineFactor = double.NaN;
         _factorAt = 0;
-        Pies.Clear();
+        ClearPies();
         Tipped.Clear();
         Keep.Clear();
         Margins.Clear();
+        _hookVer = _alignVer = 0;   // 0.7.78: the new block is walked and lined up at once
+        _alignAt = 0;
+        _step = 0;   // 0.7.83: then set up a step a frame (OpenStep)
+        _gridContent = _wageChart = null; _wageTryAt = 0; _wageTries = 0;   // (its notes count for the session)
         _next = 0;
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
 
-    public static bool Wants(VisualElement e) => e.name == BlockName;
+    public static bool Wants(VisualElement e) => Wants(e.name);
+    public static bool Wants(string name) => name == BlockName || name == WageCardName;   // 0.7.78: the census's one read of the name
 
     // Census finds the block within about two seconds; that left the donut space empty at first
     // (Nathan 22:13). When FM opens a screen, look for the block straight away, a few times a second
@@ -71,6 +77,7 @@ internal static class Finance
         _look = screen;
         _lookUntil = Time.realtimeSinceStartup + 3f;
         _lookAt = 0;
+        _lookHv = 0;
     }
 
     private static void TickLook(float now)
@@ -79,12 +86,20 @@ internal static class Finance
         if (now > _lookUntil || _look.panel == null) { _look = null; return; }
         if (now < _lookAt) return;
         _lookAt = now + 0.1f;
+        // 0.7.81: the block can only come with a change to the screen's elements, so the screen is searched again only
+        // after one (every screen FM opened was searched ten times a second for 3 s: 40-90 ms a minute in the 0.7.80
+        // run while moving between screens, 0.6 ms of the frame Loans opened)
+        uint hv = Ui.HierVer(_look);
+        if (hv != 0 && hv == _lookHv) return;
+        _lookHv = hv;
         VisualElement b = null;
         try { b = _look.Q(BlockName, (string)null); } catch { }
         if (b == null) return;
         _look = null;
         Notice(b);
     }
+
+    private static uint _lookHv;
 
     // ---- FM's axis labels carry their year; the four plots line up (rework thread for Nathan 21:50:
     // "Can't see years, the charts aren't aligned properly") ------------------------------------------
@@ -150,11 +165,9 @@ internal static class Finance
         if (now < _alignAt) return;
         _alignAt = now + 0.5f;
         var charts = new List<(VisualElement El, SILineChart Lc, float Base)>();
-        foreach (var e in Walk(_block))
+        foreach (var (e, lc) in LineCharts())
         {
             if (!IsFinanceChart(e)) continue;
-            var lc = e.TryCast<SILineChart>();
-            if (lc == null) continue;
             float x0 = PlotLeft(e, lc);
             if (float.IsNaN(x0)) continue;
             Margins.TryGetValue(e.Pointer, out var mine);
@@ -194,11 +207,22 @@ internal static class Finance
             if (series != null && series.Count > 0)
             {
                 var locs = series[0].DataPointLocations;
-                if (locs != null && locs.Count > 1)
+                int n = locs?.Count ?? 0;
+                if (n > 1)
                 {
-                    float minX = float.MaxValue;
-                    for (int i = 0; i < locs.Count; i++) minX = Mathf.Min(minX, locs[i].x);
-                    if (minX > -2 && minX < el.layout.width) return el.LocalToWorld(new Vector2(minX, 0)).x;
+                    // 0.7.83: the line's ends only (a series runs left to right, or right to left): every point was read,
+                    // some 60 calls into the game a chart, each time the screen changed
+                    float a = locs[0].x, b = locs[n - 1].x;
+                    float minX;
+                    if (float.IsNaN(a) || float.IsNaN(b))
+                    {
+                        // an end without a value (never seen): every point, as before
+                        minX = float.MaxValue;
+                        for (int i = 0; i < n; i++) { float x = locs[i].x; if (!float.IsNaN(x)) minX = Mathf.Min(minX, x); }
+                    }
+                    else minX = Mathf.Min(a, b);
+                    float w = el.layout.width;
+                    if (minX > -2 && minX < w) return el.LocalToWorld(new Vector2(minX, 0)).x;
                 }
             }
             var o = lc.Origin;
@@ -217,9 +241,13 @@ internal static class Finance
         _next = now + 0.3f;
         try
         {
-            if (_block.panel == null) { _block = null; Pies.Clear(); return; }
-            HookCharts();
-            AlignCharts(now);
+            if (_block.panel == null) { _block = null; ClearPies(); return; }
+            if (_step < Steps) { OpenStep(now); _next = now; return; }   // the next step at the next frame
+            // 0.7.78 (code sweep 18 Dec): the block is walked only when FM has changed the screen (each walk looked at
+            // every element of the finance overview, three times a second while it was open)
+            if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts();
+            HookWageChart(now);
+            if (now >= _alignAt && Ui.Changed(Ui.Ver(_block), ref _alignVer, now, ref _alignVerAt, 3f)) AlignCharts(now);
             // Nathan 22:13: "the space should at least be there" while it loads. The donut boxes (same size
             // as the finished ones) go in as soon as the screen is seen, before FM's club binding answers.
             Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true);
@@ -238,21 +266,149 @@ internal static class Finance
         catch (Exception e) { if (_notes++ < 20) Out.Line("finance: " + e.Message); }
     }
 
+    // 0.7.83: a newly seen block is set up a step a frame: FM's charts answer the mouse, the plots line up, each donut's
+    // box goes in, then the club binding is looked for (0.7.82 in game, 19 Dec: all of it, with each donut's box made
+    // twice, took one frame of 6.2 ms on opening Finances). The steps' times are logged once a session.
+    private const int Steps = 5;
+    private static int _step, _stepNotes;
+    private static readonly double[] StepMs = new double[Steps];
+
+    private static void OpenStep(float now)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        switch (_step)
+        {
+            case 0: if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts(); break;
+            case 1: if (Ui.Changed(Ui.Ver(_block), ref _alignVer, now, ref _alignVerAt, 3f)) AlignCharts(now); break;
+            case 2: Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true); break;
+            case 3: Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now, placeOnly: true); break;
+            default:
+                if (_club == null && now >= _clubAt)
+                {
+                    _clubAt = now + 0.5f;
+                    _club = Fm.Context(_block, "club", out var where);
+                    if (_notes++ < 20) Out.Line(_club == null ? "finance: no club binding above the block yet" : $"finance: club from {where}");
+                }
+                break;
+        }
+        StepMs[_step] = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (++_step == Steps && _stepNotes++ < 3)
+            Out.Line($"finance: set up a step a frame: charts {StepMs[0]:0.00} ms, lining up {StepMs[1]:0.00} ms, income box {StepMs[2]:0.00} ms, expenditure box {StepMs[3]:0.00} ms, club {StepMs[4]:0.00} ms");
+    }
+
     // ---- FM's line charts answer the mouse ------------------------------------------------------------
 
     private static void HookCharts()
     {
-        foreach (var e in Walk(_block))
+        foreach (var (e, lc) in LineCharts())
         {
-            SILineChart lc;
-            try { lc = e.TryCast<SILineChart>(); } catch { lc = null; }
-            if (lc == null || Tipped.Contains(e.Pointer)) continue;
+            if (Tipped.Contains(e.Pointer)) continue;
             Tipped.Add(e.Pointer);
             var el = e;
             string title = ChartTitle(el);
             Tip.Add(el, (lp, r) => LineTip(el, lc, title, lp, r));
             if (_notes++ < 20) Out.Line($"finance: hover values on '{title}' (#{el.name})");
         }
+    }
+
+    // 0.7.84 (F6, 19 Dec run): the wage budget tile (6x4 since B79) holds FM's wage chart, which showed FM's dot on hover
+    // but no value. It sits in its own tile of the same grid, outside the graphs block: found from the grid's content (a
+    // chart whose parent is FM's wage budget tile, #tile-states-wage-budget-...), given the same hover values, and not
+    // lined up with the block's charts. Looked for every 0.5 s while missing (20 tries; again after FM makes it anew).
+    // 0.7.85 (0.7.84 run): its points are not the weekly figure printed beside it ('£1.2M p/w' against a last point of
+    // 3,797,716), so 0.7.84's check against that figure gave no values at all. The chart binds
+    // club.FinanceWageExpenditureHistory, which FM's own recruitment wage card (RecruitmentWageBudgetCardExpenditure-
+    // GraphBlock) draws under "Expenditure: This month (including bonuses)": one point a month, the wage costs paid in
+    // it. Its money is the finance charts' own (the factor proved on the balance chart, LineFactor), so the tip says
+    // what each point is: the month and its wage costs, bonuses included.
+    private static VisualElement _gridContent, _wageChart;
+    private static float _wageTryAt;
+    private static int _wageTries, _wageNotes;
+    internal const string WageTitle = "Wage costs (incl. bonuses)";
+
+    private static void HookWageChart(float now)
+    {
+        if (_wageChart != null && _wageChart.panel != null) return;
+        if (_wageTries >= 20 || now < _wageTryAt) return;
+        _wageTries++;
+        _wageTryAt = now + 0.5f;
+        if (_gridContent == null || _gridContent.panel == null)
+        {
+            _gridContent = null;
+            for (var a = _block.hierarchy.parent; a != null; a = a.hierarchy.parent)
+                if (a.name == "GridLayoutElementContent") { _gridContent = a; break; }
+            if (_gridContent == null) { if (_wageTries == 20 && _wageNotes++ < 3) Out.Line("finance: no tile grid above the graphs block: the wage chart has no hover values"); return; }
+        }
+        var q = UQueryExtensions.Query(_gridContent).Class("fm-budget-chart").ToList();
+        int n = q?.Count ?? 0;
+        for (int i = 0; i < n; i++)
+        {
+            var e = q[i];
+            string pn = e?.hierarchy.parent?.name;
+            if (e == null || pn == null || !pn.StartsWith("tile-states-wage-budget", StringComparison.Ordinal)) continue;
+            SILineChart lc = null;
+            try { lc = e.TryCast<SILineChart>(); } catch { }
+            if (lc == null) continue;
+            _wageChart = e;
+            _wageTries = 0;   // FM making the tile anew is looked for again
+            if (!Tipped.Add(e.Pointer)) return;
+            var el = e;
+            Tip.Add(el, (lp, r) => LineTip(el, lc, WageTitle, lp, r));
+            if (_wageNotes++ < 3) Out.Line($"finance: hover values on the wage budget tile's chart (#{pn}): a month's wage costs, bonuses included, {WageLast(lc)}");
+            return;
+        }
+        if (_wageTries == 20 && _wageNotes++ < 3) Out.Line($"finance: no wage budget chart in the tile grid ({n} budget charts there)");
+    }
+
+    // 0.7.86 (0.7.85 run, L5: FM's hover dot only): the wage budget tile's card (RecruitmentWageBudgetCard) draws the same
+    // wage history, larger, under "Expenditure / This month (including bonuses)": its chart (.fm-budget-wage-graph, the only
+    // one in FM's templates, in the card's #frames-transfer-budget-graph) gets the tile chart's hover values. Found by the
+    // census (a click on the tile opens the card; the census looks 0.15 s after a click); a card FM fills a few frames
+    // later is found by the census's next walk.
+    private const string WageCardName = "frames-transfer-budget-graph";
+    private static VisualElement _wageCardChart;
+    private static IntPtr _wageCard;   // the card whose chart has them (review: not looked into again at each walk)
+    private static int _cardNotes;
+
+    private static void NoticeWageCard(VisualElement card)
+    {
+        if (card.Pointer == _wageCard && _wageCardChart != null && _wageCardChart.panel != null) return;
+        VisualElement e = null;
+        try { e = card.Q(null, "fm-budget-wage-graph"); } catch { }
+        if (e == null) return;
+        if (_wageCardChart != null && _wageCardChart.Pointer == e.Pointer && _wageCardChart.panel != null) { _wageCard = card.Pointer; return; }   // has them
+        SILineChart lc = null;
+        try { lc = e.TryCast<SILineChart>(); } catch { }
+        if (lc == null) { if (_cardNotes++ < 3) Out.Line("finance: the wage budget card's chart is not a line chart: no hover values"); return; }
+        _wageCardChart = e;
+        _wageCard = card.Pointer;
+        // (review: not put in Tipped, the overview's own list: an address FM gives again later would leave one of the
+        // overview's charts without values)
+        var el = e;
+        Tip.Add(el, (lp, r) => LineTip(el, lc, WageTitle, lp, r));
+        if (_cardNotes++ < 3) Out.Line($"finance: hover values on the wage budget card's chart: a month's wage costs, bonuses included, {WageLast(lc)}");
+    }
+
+    // For the log: the chart's last point and the one before, with their labels (to set beside FM's "This month (including
+    // bonuses)" figure on the recruitment wage card).
+    private static string WageLast(SILineChart lc)
+    {
+        try
+        {
+            var series = lc.m_series;
+            var pts = series != null && series.Count > 0 ? series[0]?.DataPoints : null;
+            if (pts == null || pts.Count == 0) return "no points yet";
+            var sb = new System.Text.StringBuilder($"{series.Count} line(s), {pts.Count} points, last ");
+            int shown = 0;
+            for (int i = pts.Count - 1; i >= 0 && shown < 2; i--)
+            {
+                if (!pts[i].HasValue) continue;
+                if (shown++ > 0) sb.Append(", before it ");
+                sb.Append(pts[i].Value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append(" ('").Append(Fm.Text(pts[i].Label ?? "").Trim()).Append("')");
+            }
+            return sb.ToString();
+        }
+        catch (Exception e) { return "points not read: " + e.Message; }
     }
 
     private static string ChartTitle(VisualElement el)
@@ -267,8 +423,9 @@ internal static class Finance
 
     private static VisualElement _marker, _markerDot;
     private static int _markerFrame = -10;
+    private static IntPtr _markerFor;   // 0.7.81: the chart the marker was last drawn for
 
-    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r)
+    private static Tip.Info LineTip(VisualElement el, SILineChart lc, string title, Vector2 lp, Rect r, double factor = double.NaN, string amount = "Amount")
     {
         var series = lc.m_series;
         if (series == null || series.Count == 0) return null;
@@ -306,7 +463,7 @@ internal static class Finance
         float step = n > 1 ? Mathf.Abs(X(n - 1) - X(0)) / (n - 1) : 40f;
         if (bd > Mathf.Max(step * 0.75f, 14f)) return null;
 
-        double f = LineFactor();
+        double f = double.IsNaN(factor) ? LineFactor() : factor;
         var p = pts[best];
         var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Hex(0xE07B39) : title == "Income" ? Charts.BandGreen : Hex(0x9DB9DA) };
         string lab = WithYear(pts, best);
@@ -320,10 +477,10 @@ internal static class Finance
             var dp = pk[best];
             if (!dp.HasValue) continue;
             double v = dp.Value * f;
-            info.Row(series.Count > 1 ? (k == 0 ? "Amount" : "Line " + (k + 1)) : "Amount", Cash(v), v < 0 ? Hex(0xE0605A) : Text);
+            info.Row(series.Count > 1 ? (k == 0 ? amount : "Line " + (k + 1)) : amount, Cash(v), v < 0 ? Hex(0xE0605A) : Text);
             shown++;
         }
-        if (shown == 0) info.Row("Amount", "no figure yet");
+        if (shown == 0) info.Row(amount, "no figure yet");
 
         // marker on that month
         float ly = locOk ? locs[best].y : float.NaN;
@@ -362,7 +519,8 @@ internal static class Finance
     {
         var root = el.panel?.visualTree;
         if (root == null) return;
-        if (_marker == null || _marker.panel == null || _marker.hierarchy.parent == null || _marker.panel != el.panel)
+        if (_marker == null || _marker.panel == null || _marker.hierarchy.parent == null || _marker.panel != el.panel
+            || _markerDot == null || _markerDot.hierarchy.parent == null)   // 0.7.81: a dot taken off alone came back never
         {
             _marker?.RemoveFromHierarchy();
             _markerDot?.RemoveFromHierarchy();
@@ -393,14 +551,25 @@ internal static class Finance
             _markerDot.style.display = DisplayStyle.Flex;
         }
         else _markerDot.style.display = DisplayStyle.None;
-        _marker.BringToFront();
-        _markerDot.BringToFront();
+        // 0.7.81 (code review): moved to the front only when something else has come after them (each move counts as a
+        // hierarchy change, and the two moved past each other on every hovered frame). The tip's box, which Show puts
+        // last right after this, may stay above them.
+        var rh = root.hierarchy;
+        int rn = rh.childCount, end = rn;
+        if (rn > 0) { var last = rh[rn - 1]; if (last != null && last.Pointer == Tip.BoxPtr) end = rn - 1; }
+        if (end < 2 || rh[end - 2]?.Pointer != _marker.Pointer || rh[end - 1]?.Pointer != _markerDot.Pointer)
+        {
+            _marker.BringToFront();
+            _markerDot.BringToFront();
+        }
         _markerFrame = Time.frameCount;
+        _markerFor = el.Pointer;
     }
 
     private static void TickMarker()
     {
         if (_marker == null || Time.frameCount - _markerFrame <= 1) return;
+        if (Tip.Showing(_markerFor)) return;   // 0.7.81: the mouse is still on the chart (Tip skips still frames)
         if (_marker.style.display.value != DisplayStyle.None) _marker.style.display = DisplayStyle.None;
         if (_markerDot != null && _markerDot.style.display.value != DisplayStyle.None) _markerDot.style.display = DisplayStyle.None;
     }
@@ -409,6 +578,9 @@ internal static class Finance
     private static double LineFactor()
     {
         if (!double.IsNaN(_lineFactor)) return _lineFactor;
+        // 0.7.86 (review): no overview to read it from (the wage budget card shown without it): 1, as while FM's figures
+        // are missing, without a walk of nothing and its log line every 2 s
+        if (_block == null || _block.panel == null) return 1;
         if (Time.realtimeSinceStartup < _factorAt) return 1;
         _factorAt = Time.realtimeSinceStartup + 2f;   // not every hovered frame while FM's figures are missing
         double f = 1;
@@ -497,6 +669,8 @@ internal static class Finance
         public VisualElement Host, Canvas;
         public int Period = -1, Version = -1;
         public bool Asked, Built;
+        public bool ShowsLoading;      // 0.7.83: what the box shows: loading, for this period
+        public int ShownPeriod = -1;
         public float AskedAt;
         public int Want, Got;
         public List<Item> Items = new();
@@ -505,7 +679,8 @@ internal static class Finance
 
         public void TickHot()
         {
-            if (Hot >= 0 && Time.frameCount - HotFrame > 1 && Canvas != null)
+            // 0.7.81: kept while the tip still shows for the donut (Tip skips still frames)
+            if (Hot >= 0 && Time.frameCount - HotFrame > 1 && Canvas != null && !Tip.Showing(Canvas))
             {
                 Hot = -1;
                 try { Canvas.MarkDirtyRepaint(); } catch { }
@@ -514,6 +689,15 @@ internal static class Finance
     }
 
     private static readonly Dictionary<string, PieState> Pies = new();
+    private static uint _hookVer, _alignVer;
+    private static float _hookVerAt, _alignVerAt;
+
+    // 0.7.78 (code sweep 18 Dec): a pie's asks to FM go with it (they were dropped still bound, answering for good)
+    private static void ClearPies()
+    {
+        foreach (var p in Pies.Values) { try { Fm.Release(p.Handles); } catch { } }
+        Pies.Clear();
+    }
 
     private static void Pie(string kind, string prop, string slotName, string frameName, string caption, float now, bool placeOnly = false)
     {
@@ -521,6 +705,7 @@ internal static class Finance
         {
             var host = Slot(slotName, frameName, kind);
             if (host == null) return;
+            if (st != null) Fm.Release(st.Handles);   // 0.7.78: the old pie's asks let go
             st = new PieState { Kind = kind, Caption = caption, Host = host };
             Pies[kind] = st;
             BuildPie(st, loading: true);
@@ -538,7 +723,8 @@ internal static class Finance
             st.Asked = true;
             st.AskedAt = now;
             Ask(st, prop + Periods[_period]);
-            BuildPie(st, loading: true);
+            // 0.7.83: the box made a moment ago already shows this period loading (it was made twice in one frame)
+            if (!st.ShowsLoading || st.ShownPeriod != _period) BuildPie(st, loading: true);
             return;
         }
         if (!st.Built && (st.Want > 0 && st.Got >= st.Want || now - st.AskedAt > 2.5f))
@@ -552,12 +738,10 @@ internal static class Finance
     // The rework's container when it is there; otherwise our own row at the end of FM's frame.
     private static VisualElement Slot(string slotName, string frameName, string kind)
     {
+        // 0.7.81: found by name in the game (one query each), not by a walk of the block
         VisualElement slot = null, frame = null;
-        foreach (var e in Walk(_block))
-        {
-            if (e.name == slotName) { slot = e; break; }
-            if (e.name == frameName && frame == null) frame = e;
-        }
+        try { slot = _block.Q(slotName, (string)null); } catch { }
+        if (slot == null) { try { frame = _block.Q(frameName, (string)null); } catch { } }
         string ours = "olr-fin-pie-" + kind;
         if (slot != null)
         {
@@ -611,6 +795,8 @@ internal static class Finance
     private static void BuildPie(PieState st, bool loading)
     {
         var host = st.Host;
+        st.ShowsLoading = loading;
+        st.ShownPeriod = _period;
         host.Clear();
         // 21:50 in game: the card gives about 200 px; the 0.7.4 layout (caption, two chip rows, 168 px donut)
         // ran past its bottom and cut legend names. Now: one chip row, 150 px donut, top six + the rest,
@@ -793,6 +979,45 @@ internal static class Finance
     }
 
     // ---- helpers -------------------------------------------------------------------------------------
+
+    // 0.7.81: FM's line charts in the block, from one query in the game (FM gives each its "silinechart" class, which the
+    // skin's own rules for these charts rely on) instead of a walk of every element of the block with a cast each: the
+    // 0.7.80 run's Finances screen opened in a 13.8 ms frame (four walks), and the charts were lined up by a walk every
+    // 0.5 s while anything on screen moved. A block whose query finds no chart is walked as before.
+    private static bool _chartClassNoted;
+    private static int _chartWalkNotes;
+
+    private static List<(VisualElement El, SILineChart Lc)> LineCharts()
+    {
+        var list = new List<(VisualElement El, SILineChart Lc)>();
+        try
+        {
+            var q = UQueryExtensions.Query(_block).Class("silinechart").ToList();
+            int n = q?.Count ?? 0;
+            for (int i = 0; i < n; i++)
+            {
+                var e = q[i];
+                if (e == null) continue;
+                SILineChart lc = null;
+                try { lc = e.TryCast<SILineChart>(); } catch { }
+                if (lc != null) list.Add((e, lc));
+            }
+        }
+        catch { list.Clear(); }
+        if (list.Count > 0)
+        {
+            if (!_chartClassNoted) { _chartClassNoted = true; Out.Line($"finance: {list.Count} line charts found by FM's class"); }
+            return list;
+        }
+        if (_chartWalkNotes++ < 2) Out.Line("finance: no line chart by FM's class; the block is walked");
+        foreach (var e in Walk(_block))
+        {
+            SILineChart lc = null;
+            try { lc = e.TryCast<SILineChart>(); } catch { }
+            if (lc != null) list.Add((e, lc));
+        }
+        return list;
+    }
 
     internal static IEnumerable<VisualElement> Walk(VisualElement e, int depth = 0)
     {

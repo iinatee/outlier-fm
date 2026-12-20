@@ -114,12 +114,15 @@ internal static class ScatterPop
             if (el != null && IsAncestor(el, _tip)) { me = xs.Count - 1; best = -1; }
             else if (best >= 0)
             {
-                float d = Mathf.Abs(p.Value.x - x) + Mathf.Abs(p.Value.y - y);
+                float d = Math.Abs(p.Value.x - x) + Math.Abs(p.Value.y - y);
                 if (d < best) { best = d; me = xs.Count - 1; }
             }
         }
         if (me >= 0) try { own = HasClass(els[me], "scattergraph_simple_geometry_highlighted", 0); } catch { }
-        int px = Pct(xs, x), py = Pct(ys, y);
+        // 0.7.78 (code sweep 18 Dec): the point's own values, not the pop-up's rounded text ("0.34" for 0.335 put the
+        // player above their own value and a point or two too high)
+        float vx = me >= 0 ? xs[me] : x, vy = me >= 0 ? ys[me] : y;
+        int px = Pct(xs, vx), py = Pct(ys, vy);
 
         // The frame: FM's element that paints the pop-up's background, else the content itself.
         VisualElement frame = content;
@@ -210,7 +213,7 @@ internal static class ScatterPop
     {
         if (all.Count == 0) return 50;
         int below = 0, ties = 0;
-        foreach (var a in all) { if (a < v - 1e-5f) below++; else if (Mathf.Abs(a - v) <= 1e-5f) ties++; }
+        foreach (var a in all) { if (a < v - 1e-5f) below++; else if (Math.Abs(a - v) <= 1e-5f) ties++; }
         return Mathf.Clamp(Mathf.RoundToInt((below + ties * 0.5f) / all.Count * 100f), 0, 100);
     }
 

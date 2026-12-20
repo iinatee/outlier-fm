@@ -42,3 +42,52 @@ def test_builders_match_fm_encoding():
 def test_registry_lists_bundles_in_order():
     fake = [(E.GLOBAL, 'x', None), (E.GAMEWORLD, 'y', None), (E.GLOBAL, 'z', None)]
     assert E.bundles(fake) == [E.GLOBAL, E.GAMEWORLD]
+
+
+def test_run_rejects_unknown_aspect(tmp_path):
+    import pytest
+    out = tmp_path / 'out'
+    with pytest.raises(ValueError):
+        E.run(str(tmp_path), str(out), log=lambda m: None, aspect='4:3')
+    assert not out.exists()          # refused before anything was written
+
+
+def test_the_command_line_takes_the_shape_anywhere(monkeypatch):
+    import pytest
+    got = []
+    monkeypatch.setattr(patches, 'run', lambda src, out, aspect: got.append((src, out, aspect)) or [])
+    for argv in (['patch', 'a', 'b', '--aspect', '16:9'], ['--aspect', '16:9', 'patch', 'a', 'b'],
+                 ['patch', '--aspect', '16:9', 'a', 'b'], ['patch', 'a', 'b', '--aspect=16:9'], ['patch', 'a', 'b']):
+        patches.main(argv)
+    assert got == [('a', 'b', '16:9')] * 4 + [('a', 'b', '21:9')]
+    for argv in (['patch', 'a', 'b', '--aspect'], ['patch', 'a', '--aspect', '16:9']):
+        with pytest.raises(SystemExit): patches.main(argv)      # no shape given / no output folder: nothing runs
+    assert len(got) == 5
+
+
+def test_ctx_carries_aspect():
+    class Env:
+        objects = []
+    assert E.Ctx(Env(), 'src').aspect == '21:9'
+    assert E.Ctx(Env(), 'src', aspect='16:9').aspect == '16:9'
+    assert E.ASPECTS == ('21:9', '16:9')
+
+
+def test_a_patch_unused_at_this_shape_is_not_a_skip(tmp_path, monkeypatch):
+    """a patch with nothing to do at this screen shape says so in a plain line: the installer's user reads these, and a
+    SKIP there reads as something wrong (review, 20 Dec)"""
+    import engine
+    src = tmp_path / 'src'; src.mkdir()
+    b = 'a.bundle'
+    (src / b).write_bytes(b'')
+
+    class Env:
+        objects = []
+    monkeypatch.setattr(engine, 'load', lambda s, n: Env())
+    monkeypatch.setattr(engine, 'PATCHES', [(b, 'shape only', lambda ctx: engine.Unused('16:9 only')),
+                                            (b, 'nothing', lambda ctx: None)])
+    lines = []
+    assert engine.run(str(src), str(tmp_path / 'out'), log=lines.append) == []
+    assert 'shape only: 16:9 only' in lines
+    assert 'SKIP: nothing: nothing changed' in lines
+    assert not any(l.startswith('SKIP: shape only') for l in lines)

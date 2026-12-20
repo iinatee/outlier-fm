@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for the plugin's pure logic: files with no Unity or FM types, compiled in here directly (the plugin itself
+       needs FM's interop DLLs, which are not in the repo). Run: dotnet test plugin/Outlier.Tests -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
+    <Compile Include="../Outlier/Swarm.cs" Link="Plugin/Swarm.cs" />
+    <Compile Include="../Outlier/StaffFit.cs" Link="Plugin/StaffFit.cs" />
+    <Compile Include="../Outlier/YouthRank.cs" Link="Plugin/YouthRank.cs" />
+    <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
+    <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+    <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

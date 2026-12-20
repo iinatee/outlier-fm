@@ -6,8 +6,8 @@ using SI.Core;
 namespace Outlier;
 
 // Our first-team squad against the league (data kit "Squad · data view", approved 13 Dec 04:58):
-// per player the weighted data score for his best position, the two measures he stands out in,
-// and his weakest weighted measure. Read once the league read is ready, and again after each re-read.
+// per player the weighted data score for their best position, the two measures they stand out in,
+// and their weakest weighted measure. Read once the league read is ready, and again after each re-read.
 internal static class Squad
 {
     public sealed class Player
@@ -30,23 +30,50 @@ internal static class Squad
     private static readonly List<Player> Reading = new();
     private static int _leagueSeen = -1, _issued, _answered;
     private static float _deadline, _next, _quiet;
-    private static int _seen = -1;
+    private static int _seen = -1, _gen;   // _gen: the read in progress (0.7.78: answers to an older read are dropped)
     private static bool _busy;
+
+    // 0.7.78 (code sweep 18 Dec): another save loaded: the last save's squad goes (its players are gone with it) and is
+    // read again once the league is (League.NewSave).
+    private static float _startedAt = -1f;   // when the read under way (or the last one) began
+    public static void NewSave(float openedAt)
+    {
+        if (_startedAt >= openedAt) return;   // read after that loading screen opened: this save's squad
+        _gen++;
+        _busy = false;
+        Fm.Release(Handles);
+        Reading.Clear();
+        Sources.Clear();
+        if (Players.Count > 0) { Players.Clear(); Version++; }
+        _leagueSeen = -1;
+        _next = 0;
+    }
+
+    // What the read is doing (0.7.64, for "screenfill:").
+    public static string State => !_busy ? "idle" : Sources.Count > 0 ? $"asking, {Sources.Count} players to go" : $"waiting for answers {_answered}/{_issued}";
+    private static float _lastTick = -1f;
 
     public static void Tick(float now)
     {
-        if (now < _next) return;
+        float dt = _lastTick >= 0 ? now - _lastTick : 0f;
+        _lastTick = now;
+        if (now < _next) { if (_busy && Sources.Count > 0 && Calm.Busy) _deadline += dt; return; }
         _next = now + 0.5f;
         try
         {
             if (!_busy)
             {
                 if (!League.Ready || League.Reads == _leagueSeen) return;
+                if (!Calm.MayRead("the squad")) return;   // 0.7.64: not while FM fills a screen
                 _leagueSeen = League.Reads;
                 Start(now);
                 return;
             }
-            if (Sources.Count > 0) { IssueSome(); _next = now; _quiet = now; return; }
+            if (Sources.Count > 0)
+            {
+                if (!Calm.MayRead("the squad")) { _deadline += dt; return; }
+                IssueSome(); _next = now; _quiet = now; return;
+            }
             if (_answered != _seen) { _seen = _answered; _quiet = now; }
             if (_answered < _issued && now < _deadline && now - _quiet < 4f) return;
             Finish();
@@ -57,14 +84,17 @@ internal static class Squad
     private static void Start(float now)
     {
         _busy = true;
+        _startedAt = now;
         _deadline = now + 20;
         Reading.Clear();
         _issued = _answered = 0;
         _seen = -1;
         Sources.Clear();
         _issued++;
+        int gen = ++_gen;
         Fm.Once(Club + ".Players", v =>
         {
+            if (gen != _gen) return;
             _answered++;
             var l = Fm.AsList(v);
             int n = Math.Min(Fm.N(l), 70);
@@ -82,8 +112,13 @@ internal static class Squad
     private static void IssueSome()
     {
         var fields = League.Fields;
-        for (int k = 0; k < 6 && Sources.Count > 0; k++)
+        // 0.7.78 (code sweep 18 Dec): within 2 ms a frame (at least one player), not 6 players (about 150 asks, 7.1 ms in
+        // the 0.7.77 run) a frame; the next player only if the last one's cost still fits
+        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * 2.0 / 1000.0);
+        for (int k = 0; Sources.Count > 0; k++)
         {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (k > 0 && t0 + _playerTicks > until) break;
             var src = Sources.Dequeue();
             var p = new Player { Values = new float[fields.Length] };
             try { p.Obj = src.Get(); } catch { }
@@ -101,7 +136,7 @@ internal static class Squad
             Ask(src, "Name", tv => { p.Raw = tv?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); });
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
             // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33);
-            // they live on his season stats row. Several paths are asked; the first number wins.
+            // they live on the player's season stats row. Several paths are asked; the first number wins.
             foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
                 Ask(src, path, tv => { var x = Fm.Num(tv); if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Rating)) { p.Rating = (float)x.Value; p.RatingFrom = path; } });
             foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })
@@ -111,18 +146,21 @@ internal static class Squad
                     if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Apps)) { p.Apps = (float)x.Value; p.AppsFrom = path; }
                     else if (p.AppsText == "" && tv != null) { try { var t = Fm.Text(tv.AsString() ?? ""); if (t.Length > 0 && t.Length < 12 && char.IsDigit(t[0])) { p.AppsText = t; p.AppsFrom = path; } } catch { } }
                 });
+            _playerTicks = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
         }
     }
+    private static long _playerTicks;   // what the last player cost (Stopwatch ticks)
 
     private static void Ask(TypedValue src, string path, Action<TypedValue> sink)
     {
         _issued++;
         bool done = false;
+        int gen = _gen;
         try
         {
             Handles.Add(Fm.Request(src, path, v =>
             {
-                if (done) return;
+                if (done || gen != _gen) return;
                 done = true;
                 _answered++;
                 try { sink(v); } catch { }

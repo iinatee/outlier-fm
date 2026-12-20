@@ -8,12 +8,20 @@
     height: 88px;
     min-height: 88px;
     padding-bottom: 0;
+    width: auto;
+    max-width: none;
+    align-self: stretch;
 }
 
 /* FM's 56px graph frame takes the cards' height */
 .olr-fc-frame.olr-fc-frame.olr-fc-frame {
     height: auto;
     min-height: 0;
+    flex-grow: 1;       /* L32: cards share the tile's width, not FM's fixed 580px */
+    flex-shrink: 1;
+    width: auto;
+    min-width: 0;
+    max-width: none;
 }
 
 /* Compact cards (4x2/4x4): score over rating */
@@ -40,6 +48,7 @@
 .olr-tip .olr-fc-list--compact.olr-fc-list--compact.olr-fc-list--compact {
     height: 96px;
     min-height: 96px;
+    margin-right: -16px;    /* over FM's gap for the stats strip, hidden here */
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc.olr-fc.olr-fc {
@@ -56,6 +65,7 @@
 
 .olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
     display: flex;
+    margin: 0 3px;      /* L28: the two badges no longer touch */
 }
 
 .olr-tip .olr-fc-list--compact .olr-fc-teams.olr-fc-teams {
@@ -138,23 +148,32 @@
     justify-content: center;
 }
 
-/* Hover card boxes (Nathan 14 Dec 00:10): tiles + blocks; Coach Report/attributes cell wrappers. Inner frames flat. */
+/* Hover card boxes (Nathan 14 Dec 00:10): tiles + blocks; Coach Report/attributes cell wrappers. Inner frames flat.
+   L28 (15 Dec 22:40 "slightly less flat"): boxes sit a step above the card surface with a soft top sheen and a lit top edge. */
 .olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
-    background-color: rgba(29, 38, 50, 0.85);
+    background-color: rgba(40, 51, 66, 0.92);
+    background-image: url("assets/olr-sheen.png");
+    -unity-background-scale-mode: stretch-to-fill;
     border-radius: 6px;
 }
 .olr-tip .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
-    background-color: rgba(37, 48, 62, 0.9);
+    background-color: rgba(48, 61, 78, 0.95);
 }
 .olr-tip .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
     border-width: 1px;
     border-color: var(--olr-border);
+    border-top-color: #4E5D70;
+    border-bottom-color: #222B37;
     border-radius: 6px;
 }
 .olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container {
-    background-color: rgba(29, 38, 50, 0.85);
+    background-color: rgba(40, 51, 66, 0.92);
+    background-image: url("assets/olr-sheen.png");
+    -unity-background-scale-mode: stretch-to-fill;
     border-width: 1px;
     border-color: var(--olr-border);
+    border-top-color: #4E5D70;
+    border-bottom-color: #222B37;
     border-radius: 6px;
     padding: 0;
 }
@@ -171,9 +190,13 @@
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #CoachScoutReportBlock .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
-    background-color: rgba(29, 38, 50, 0.85);
+    background-color: rgba(40, 51, 66, 0.92);
+    background-image: url("assets/olr-sheen.png");
+    -unity-background-scale-mode: stretch-to-fill;
     border-width: 1px;
     border-color: var(--olr-border);
+    border-top-color: #4E5D70;
+    border-bottom-color: #222B37;
     border-radius: 6px;
 }
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block {
@@ -181,21 +204,33 @@
     justify-content: center;
 }
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
-    padding: 4px;
+    padding: 2px 4px;
 }
-/* 14 Dec polish (Nathan's 00:39 shot): block titles (Coach Report, Positional Ability, Happiness) in the tiles' accent;
-   injury name wraps instead of "A moderate ..."; no scrollbar beside Season Stats' 4 rows (SIScrollView sets display inline: hide by opacity/width, Reviewer B4). */
+/* L32: each attribute column and Info boxed as an inset panel (menus.hover_attr_columns) */
+.olr-attr-col.olr-attr-col {
+    background-color: rgba(14, 20, 28, 0.32);
+    border-width: 1px;
+    border-color: var(--olr-line);
+    border-radius: 5px;
+    padding: 2px 6px;
+}
+/* Hover polish: accent block titles; injury name wraps; no scrollbar by Season Stats (opacity/width: SIScrollView sets display inline). */
 .olr-tip #CoachTitle.thematic-md.thematic-md,
 .olr-tip #ScoutTitle.thematic-md.thematic-md,
 .olr-tip #title-text.thematic-md.thematic-md {
     color: var(--olr-accent);
+    font-size: var(--thematic-sm-size);     /* L27: same 14px as the tile titles (FORM, FITNESS) */
+}
+/* L27: trait icon beside "1 trait" (FM's column puts it on a line of its own; the icon already has a right margin) */
+.olr-tip #TraitsBlock {
+    flex-direction: row;
+    align-items: center;
 }
 .olr-tip #VisibleInjury .tifo-h.content-ellipsis.content-ellipsis {
     white-space: normal;
     font-size: 15px;
 }
-.olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical,
-.olr-tip .siscrollview--vertical-scroller.siscrollview--vertical-scroller.siscrollview--vertical-scroller {
+.olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical {
     opacity: 0;
     width: 0;
     min-width: 0;

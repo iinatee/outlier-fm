@@ -1,6 +1,6 @@
 """Nathan's ctrl27-ultrawide layout patches (patch_bundles.py), carried into Outlier.
 
-Reused from his own add-on (github.com/iinatee/ctrl27-ultrawide), with its class names moved from ctrl- to olr-. Nothing
+Reused from Nathan's own add-on (github.com/iinatee/ctrl27-ultrawide), with its class names moved from ctrl- to olr-. Nothing
 here comes from CTRL 27. Outlier's patches.py runs these steps on the bundle it has open (load/save are pointed at it),
 so this file is not run on its own. Steps written for CTRL 27's own templates (its hover card and form card) find nothing
 on FM's files and say SKIP.
@@ -29,6 +29,22 @@ SRC = OUT = None   # set by patch()
 # skin-built stat panels (pizzas and rows) and the Key Findings fold that depended on them are switched off.
 STAT_PANELS = True
 KEY_FINDINGS_FOLD = True
+# every bookmark in the header bar (step 3 of ui_trees); Outlier's 16:9 build keeps FM's own count and its "(+N)" menu
+ALL_BOOKMARKS = True
+# Squad Planner, Position view: the first XI table's columns (FM's table factory widths, shared out to the table's width).
+# 21:9 (1,239 units of columns): thirteen, the name 226 (with player of the match awards too it had 214, a unit short of
+# the test save's longest name: 159 after the 55 of portrait and gaps). Outlier's 16:9 build (about 665 units) takes the
+# second list: the thirteen would leave the name 122 (about eight letters); these five (590 at the factory's widths)
+# leave it 225.
+PLANNER_XI_COLUMNS = (
+    'portrait-name', 'assistant-opinion-current-ability-in-selected-ip-role',
+    'assistant-opinion-current-ability-in-selected-oop-role', 'tactical-effectiveness-role-suitability',
+    'tactical-effectiveness-gauge', 'form', 'last-five-matches-rating', 'average-rating', 'stats-overall-appearances',
+    'goals', 'expected-goals', 'stats-overall-assists', 'expected-assists')
+PLANNER_XI_COLUMNS_NARROW = (
+    'portrait-name', 'assistant-opinion-current-ability-in-selected-ip-role',
+    'assistant-opinion-current-ability-in-selected-oop-role', 'tactical-effectiveness-gauge', 'average-rating')
+PLANNER_XI_NARROW = False
 
 BUNDLES = ('ui-tableviews_assets_all.bundle', 'ui-tileslayouts_assets_all.bundle',
            'ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle',
@@ -644,7 +660,7 @@ def ui_trees():
     # 2. (Removed) The tactics-pitch profile preview stays on FM's own name bar, where hovering the player's silhouette brings it up.
     #    Moving it to the whole card stopped it appearing at all.
     # 3. Header bookmarks: show every bookmark, not just the first few
-    if 'SecondaryNavigationBar' in objs:
+    if ALL_BOOKMARKS and 'SecondaryNavigationBar' in objs:
         o = objs['SecondaryNavigationBar']; tt = o.read_typetree()
         for r in tt['references']['RefIds']:
             d = (r.get('data') or {})
@@ -777,7 +793,7 @@ def ui_trees():
         else: print('SKIP: player hover card is not the layout this was written for')
     else: print('SKIP: no', tip_name)
     # 9. Player hover card: Left Foot and Right Foot rows, always in that order, in place of Preferred Foot. The card's Preferred Foot
-    #    row has a setter per preferred foot (the left foot's strength if the player prefers his left, otherwise the right foot's) for
+    #    row has a setter per preferred foot (the left foot's strength if the player prefers the left, otherwise the right foot's) for
     #    the bars, and the foot's name as text. The row becomes Left Foot (both setters read the left foot) and a copy of it Right Foot;
     #    each row's text is that foot's strength word.
     if tip_name in objs:
@@ -943,6 +959,30 @@ def ui_trees():
                 i = [k['rid'] for k in kids].index(chart[0]); kids.insert(i + 1 if after else i, {'rid': a})
             t.save(); print('data hub: scatter tiles name their axes')
         else: print('SKIP: scatter tile layout', len(title), len(chart))
+    # Flat zone maps (ZoneMapTile_4x4: Defensive Actions and the other zone maps). FM sizes the pitch area inline (176 tall,
+    # no shrink, stretched, 8 below), which no stylesheet rule can change, so the values move to ultrawide.uss
+    # (olr-zone-area). There, when the plugin hides the competition line (Nathan 15 Dec 20:08: "the graph extended to fill
+    # the additional space"), the area and FM's picture take its room and plugin 0.7.70 spreads FM's zones over the picture.
+    # Checked first: the area is the picture's grandparent and its inline rule is FM's four values, used by it alone.
+    if 'ZoneMapTile_4x4' in objs:
+        t = Tree(objs['ZoneMapTile_4x4'])
+        pic = [rid for rid, r in t.refs.items() if 'zonalmap_pitch-flat-288px' in ((r.get('data') or {}).get('m_Classes') or [])]
+        area = t.refs[t.refs[pic[0]]['data']['m_Parent']['rid']]['data']['m_Parent']['rid'] if len(pic) == 1 else None
+        ri = t.refs[area]['data'].get('m_RuleIndex', -1) if area in t.refs else -1
+        sh = next((x for x in env.objects if x.path_id == t.tt['inlineSheet']['m_PathID']), None) if ri >= 0 else None
+        st = sh.read_typetree() if sh is not None else None
+        props = {p['m_Id']: p['m_Values'] for p in st['m_Rules'][ri]['m_Properties']} if st else {}
+        def px(pid):
+            v = props.get(pid) or []
+            return st['dimensions'][v[0]['valueIndex']] if len(v) == 1 and v[0]['m_ValueType'] == 3 else None
+        shared = sum(1 for r in t.refs.values() if (r.get('data') or {}).get('m_RuleIndex') == ri)
+        # 131087 height, 131085 flex-shrink, 131074 align-self, 131090 margin-bottom (fmui.PROPERTY_NAMES)
+        if (st and set(props) == {131087, 131085, 131074, 131090} and px(131087) == {'unit': 1, 'value': 176.0}
+                and px(131090) == {'unit': 1, 'value': 8.0} and shared == 1):
+            d = t.refs[area]['data']
+            d['m_RuleIndex'] = -1; d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-zone-area']
+            t.save(); print('data hub: flat zone map pitch area sized by the stylesheet')
+        else: print('SKIP: flat zone map pitch area is not the layout this was written for', len(pic), ri, sorted(props))
     if 'ScatterChartPlayerTeamSimpleGeometryTooltip' in objs and 'ScatterChartPlayerTeamGeometryTooltip' in objs:
         t = Tree(objs['ScatterChartPlayerTeamSimpleGeometryTooltip']); g = Tree(objs['ScatterChartPlayerTeamGeometryTooltip'])
         comp = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName', '').endswith('ComponentElement')]
@@ -990,9 +1030,15 @@ def ui_trees():
         if n == 2: t.save(); print('data hub: key findings radars larger, extended summary')
         else: print('SKIP: SpiderGraph-hero layout', n)
     # Team and Player Analytics: FM works out how many tiles fit on a row as the width over 312, the tile alone, but each tile
-    # also takes a gap of about 20 beside it, so at some widths the last tile of every row hangs off the right edge (on a
-    # 3440 screen, 7 to a row where 6.7 fit). The count now uses the tile and its gap (332), and the tiles stretch to fill
-    # the row, so a row is always as wide as the page and never wider.
+    # also takes a gap of 15.75 beside it (its right margin), so at some widths the last tile of every row hangs off the right
+    # edge (on a 3440 screen, 7 to a row where 6.7 fit). StretchElements does not widen the tiles (the row's list keeps the
+    # tiles' own width; measured in Nathan's 15 Dec 18:49 shots), so with 332 a 3440 row of 6 ended 184 screen px short of
+    # the scroll bar. The page is about 2,193 wide there (3,342 px at 1.524 px per unit): 348 keeps 6 a row and 6 x (348 +
+    # 15.75) = 2,182.5 fits with about 10 to spare (350 would leave 1.5 short with the last margin; Data's 15 Dec 19:04 note).
+    DH_TILE = 348.0
+    # The grid is tagged olr-dh-rows: its rows are as tall as their tallest tile (content-driven, unlike the Set Piece page's
+    # fixed grid), so a chart that only grows into free space gets none there. ultrawide.uss sizes hidden-caption scatter
+    # charts in these rows by this tag (Nathan's 21:12 log: Player Analytics charts stayed 110 with the line hidden).
     for blk in ('TeamAnalyticsBlock_20x8', 'PlayerAnalyticsBlock_20x8'):
         if blk not in objs: print('SKIP: no', blk); continue
         t = Tree(objs[blk]); n = 0
@@ -1001,11 +1047,12 @@ def ui_trees():
             if d.get('m_FullTypeName', '').endswith('GridSelector'):
                 x = t.sd(r)['data']
                 if x.get('DynamicColumnsNumber') == 1 and x.get('FixedElementSize') == 312.0:
-                    x['FixedElementSize'] = 332.0; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
+                    x['FixedElementSize'] = DH_TILE; x['StretchElements'] = 1; x['StretchElements_UxmlAttributeFlags'] = 1; n += 1
+                    if 'olr-dh-rows' not in (d.get('m_Classes') or []): d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-dh-rows']
             if d.get('m_FullTypeName', '').endswith('SIScrollView'):
                 x = t.sd(r)['data']             # Team's page moved 450 per wheel notch (top to bottom in one); Player's uses the default
                 if x.get('mouseWheelScrollSize') == 450.0: x['mouseWheelScrollSize'] = 0.0; x['mouseWheelScrollSize_UxmlAttributeFlags'] = 0
-        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page')
+        if n == 1: t.save(); print('data hub:', blk, 'rows fit the page (tiles %g), grid tagged olr-dh-rows' % DH_TILE)
         else: print('SKIP:', blk, 'grid layout', n)
     if STAT_PANELS: stat_bars(objs, Tree)
     # 7. Squad Planner: columns can be resized and moved by dragging their headers, as on the Squad screen, and spread to fill the
@@ -1042,9 +1089,9 @@ def ui_trees():
                         print('squad planner: view dropdown keeps the chosen view')
         # Position view, under the table: a check on the current first XI, and the squad's position issues, side by side.
         # - The first XI (the active tactic's picked players, Team.Tactic.FirstTeamPlayers, as FM's Match Squad tile lists them)
-        #   in a table built like that tile's: how well each plays his In and Out of Possession roles (the assistant's star
-        #   rating in the selected role), his role suitability and overall effectiveness in the tactic, then his form, last five
-        #   ratings, season average, appearances, goals, xG, assists, xA and player of the match awards. Weak roles and poor form show as low stars, short gauges and red ratings;
+        #   in a table built like that tile's: how well each plays their In and Out of Possession roles (the assistant's star
+        #   rating in the selected role), their role suitability and overall effectiveness in the tactic, then their form, last five
+        #   ratings, season average, appearances, goals, xG, assists and xA (PLANNER_XI_COLUMNS; five of them at 16:9). Weak roles and poor form show as low stars, short gauges and red ratings;
         #   any column sorts by clicking its header. (This replaced a row of the full squad plan's position cards, which
         #   repeated FM's own Full Squad view.)
         # - The issues are the list on FM's Squad Planner portal tile (SquadPlannerTile_8x4): its heading (the count of issues),
@@ -1075,11 +1122,8 @@ def ui_trees():
             xd = t.sd(t.refs[xi])['data']
             xd['Binding']['m_kind'] = 1; xd['Binding']['m_direct']['Path']['m_path'] = 'Team.Tactic.FirstTeamPlayers'
             xd['InitFunction']['m_target']['m_guid'] = '07913d3a50d1722459665dca2bf524a3'
-            xd['InitFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(string_list_arg([
-                'portrait-name', 'assistant-opinion-current-ability-in-selected-ip-role',
-                'assistant-opinion-current-ability-in-selected-oop-role', 'tactical-effectiveness-role-suitability',
-                'tactical-effectiveness-gauge', 'form', 'last-five-matches-rating', 'average-rating', 'stats-overall-appearances',
-                'goals', 'expected-goals', 'stats-overall-assists', 'expected-assists', 'stats-player-of-the-match']))
+            xd['InitFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(string_list_arg(list(
+                PLANNER_XI_COLUMNS_NARROW if PLANNER_XI_NARROW else PLANNER_XI_COLUMNS)))
             # (no Picked column: FM's picked-position dropdown needs the Tactics screen's context and stayed empty here)
             xd.update({'ResizeColumnWidthsToFit': 1, 'ResizeColumnWidthsToFit_UxmlAttributeFlags': 1, 'DisableSorting': 0, 'name': 'CtrlFirstXITable',
                        'pickingMode': 0, 'SetIgnorePickingMode': 0})     # the tile's copy ignored the mouse; here headers sort and names open profiles

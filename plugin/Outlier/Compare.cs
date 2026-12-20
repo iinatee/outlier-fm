@@ -10,7 +10,7 @@ namespace Outlier;
 
 // Player comparison (template OnThePitchComparisonMainBlock), Statistics tab: Outlier's data
 // comparison on top of FM's lists, as on the data kit's comparison board. Two percentile pizzas
-// (each player against his own position's peers in the user's league) either side of a table of the
+// (each player against their own position's peers in the user's league) either side of a table of the
 // measures that count for either player, with both data scores.
 internal static class Compare
 {

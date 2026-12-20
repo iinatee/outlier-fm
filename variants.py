@@ -1,0 +1,136 @@
+"""The skin folder for each screen shape Outlier is built for (docs/release-16x9.md).
+
+21:9 is skin/outlier exactly. 16:9 is skin/outlier with two kinds of declared change:
+- files in skin/variants/16x9/ replace (or add to) the files at the same path, e.g. the backdrop pictures drawn for a
+  16:9 screen;
+- USS_EDITS change single rules: each names a sheet, the rule's selector exactly as written there (whitespace and
+  comments aside) and the properties to set (None removes one); None instead of the properties drops the rule.
+An edit whose selector isn't in its sheet exactly once raises ValueError, so a renamed rule can't ship unedited.
+
+Used by the installer (and its selftest) and by the tests. Needs only the standard library.
+"""
+import os, re
+
+ASPECTS = ('21:9', '16:9')                 # the same as engine.ASPECTS (engine needs UnityPy; this must not)
+# the shapes whose installer is attached to a published release (release.yml): 16:9 joins once it has been checked in
+# game at 16:9 (plan task 7); until then it is built and tested, not shipped
+RELEASED = ('21:9',)
+OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose files replace the skin folder's
+
+# (sheet, selector, {property: value or None} or None), applied in order.
+USS_EDITS = {'21:9': [], '16:9': [
+    # Around The World: 21:9's four columns need 2,168 units at their least (feature 670, More Stories 360, transfers
+    # 342, competition hub 760, gaps 36) and the 16:9 page is 577.5 units narrower. The hub keeps the width of FM's
+    # four-column league table (330) and shares what is left with More Stories (least 200): 1,578 at their least.
+    # Exact widths are checked in game at 16:9 (plan task 7).
+    ('styles/rework.uss', '.olr-atw-stories.olr-atw-stories.olr-atw-stories', {'min-width': '200px'}),
+    ('styles/rework.uss', '.olr-atw-hub.olr-atw-hub.olr-atw-hub',
+     {'width': None, 'min-width': '330px', 'flex-grow': '1', 'flex-shrink': '1'}),
+    # 16:9 checks 1-2 (20 Dec, S7): Squad Planner > Full Squad View. 21:9's 330-unit position cards overlapped at 16:9
+    # (GK / D (C) / DM) and cut the ST card at the pitch's edge; FM's own cards (about 208) cut names at 108.5 units
+    # ("Aleksandar Spaso...") with 55 units between card columns. The pitch's six lines are 262-263 units apart at 16:9
+    # (dump c2spl: 1,573-unit pitch, slot 261.6, D (C) at 263.4), so 240-unit cards leave about 23 between columns (26
+    # between rows) and give a name 140 units (240 less the numbers' 20.1 and the stars' 79.6): the test save's longest
+    # player names measure 136.4 and 132.9 at the cards' 12 px.
+    ('styles/ultrawide.uss', '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container',
+     {'max-width': '240px', 'width': '240px'}),
+    # 16:9 check (20 Dec, S8): Club > Supporters. The one-band Supporter Profile needs the 19 columns FM's tile grows to at
+    # 21:9 (4ecec9d said so): at 16:9 "Social media followers" broke across lines and "High" ran into "The Board". FM's
+    # own layout of the five numbers.
+    ('styles/ultrawide.uss', '#numeric-values-container', None),
+    ('styles/ultrawide.uss', '#numeric-values-container > #left-side, #numeric-values-container > #right-side', None),
+    ('styles/ultrawide.uss', '#numeric-values-container .body-large-16px-bold', None),
+    # 16:9 check (20 Dec, S4): FM's own count of bookmarks stays at 16:9 (patches.all_bookmarks), so its "(+N)", the number
+    # of bookmarks the bar leaves to the menu beside it, shows again (21:9 lists them all and hides it).
+    ('styles/chrome.uss', '#BookmarksText', None),
+    # 16:9 check 2 (20 Dec, S4, dump c2bkm): FM fits that count to its own fixed width for the layout, not to the bar
+    # (GameWorldTabsAndBookmarksModule.UpdateMaxBookmarks measures each label against the breakpoint's width), so 21:9's
+    # list, which takes the bar's free width, left 188 units on Squad Planner (list 599.4, its four bookmarks 411.2) and
+    # about 500 on the Portal empty between the last bookmark and its "(+9)". At 16:9 the bar is laid out as FM's own:
+    # the section tabs take the free width (FM's .flex-grow-class on them) and the bookmarks' slot hugs the bookmarks,
+    # the "(+N)" and the menu button at the bar's right end. The tabs still never shrink.
+    ('styles/chrome.uss', '#SecondaryNavigationBarTabs', {'flex-grow': '1'}),
+    ('styles/chrome.uss', '.olr-bookmarks-slot.olr-bookmarks-slot', None),
+    # 16:9 check 2 (20 Dec, S6, dump c2pps): Portal > Overview Player Stats. 21:9's one line per stat (label 340 units,
+    # then the player, then the value) needs about 380 units; at 16:9 the list is 335 wide, so the labels ran 32 units
+    # out on the left and the players had no width at all. FM's own two lines (label over the player, value beside
+    # them), the label in Outlier's colour; the list scrolls through the ten as FM's does.
+    ('styles/screens.uss', '.olr-portal-stats #LeftFrame', None),
+    ('styles/screens.uss', '.olr-portal-stats #Subtitle',
+     {'width': None, 'flex-shrink': None, 'margin-left': None, 'margin-right': None}),
+    ('styles/screens.uss', '.olr-portal-stats #PlayerFrame', None),
+]}
+
+
+def _check(aspect):
+    if aspect not in ASPECTS: raise ValueError(f'unknown screen shape {aspect!r}: one of {", ".join(ASPECTS)}')
+
+
+def _walk(root):
+    out = {}
+    for d, _, names in os.walk(root):
+        for n in names:
+            p = os.path.join(d, n)
+            with open(p, 'rb') as f: out[os.path.relpath(p, root).replace(os.sep, '/')] = f.read()
+    return out
+
+
+_COMMENT = re.compile(r'/\*.*?\*/', re.S)
+
+
+def _norm(sel):
+    return ' '.join(_COMMENT.sub(' ', sel).split())
+
+
+def _masked(css):
+    """css with every comment blanked to spaces, so rule positions match the original"""
+    return _COMMENT.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), css)
+
+
+def _set(body, prop, value):
+    """body with prop set to value, removed (value None) or appended"""
+    decl = re.compile(r'(?<![\w-])' + re.escape(prop) + r'\s*:[^;}]*;?')
+    if value is None:
+        return re.sub(r'(\n[ \t]*|[ \t]*)(?<![\w-])' + re.escape(prop) + r'\s*:[^;}]*;?', '', body, count=1)
+    if decl.search(body):
+        return decl.sub(lambda m: f'{prop}: {value};', body, count=1)
+    trail = re.search(r'\s*$', body).group(0); core = body[:len(body) - len(trail)]
+    if '\n' in body:
+        indents = re.findall(r'\n([ \t]*)\S', body)
+        return core + f'\n{indents[-1] if indents else "    "}{prop}: {value};' + trail
+    return core + f' {prop}: {value};' + trail
+
+
+def edit(css, selector, props):
+    """css with the one rule whose selector is selector changed as props says (None drops the rule)"""
+    hits = [m for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', _masked(css)) if _norm(m.group(1)) == _norm(selector)]
+    if len(hits) != 1: raise ValueError(f'{selector!r}: {len(hits)} rules (need exactly 1)')
+    m = hits[0]
+    if props is None:                       # from the selector's first character to the brace, and its line end
+        start = m.start(1) + len(m.group(1)) - len(m.group(1).lstrip())
+        end = m.end() + (1 if css[m.end():m.end() + 1] == '\n' else 0)
+        return css[:start] + css[end:]
+    body = css[m.start(2):m.end(2)]
+    if '/*' in body: raise ValueError(f'{selector!r}: a comment inside the rule; edit it by hand')
+    for prop in props:      # the later of two declarations wins, so editing only one could change nothing
+        if len(re.findall(r'(?<![\w-])' + re.escape(prop) + r'\s*:', body)) > 1:
+            raise ValueError(f'{selector!r}: {prop} is declared more than once in the rule')
+    for prop, value in props.items(): body = _set(body, prop, value)
+    return css[:m.start(2)] + body + css[m.end(2):]
+
+
+def skin(base, aspect, overlays=None):
+    """{relative path: bytes} of the skin folder for aspect. base is the 21:9 folder (skin/outlier); overlays is the
+    folder holding the per-shape folders (default: skin/variants beside base)."""
+    _check(aspect)
+    files = _walk(base)
+    sub = OVERLAY_DIRS.get(aspect)
+    if sub:
+        over = os.path.join(overlays or os.path.join(os.path.dirname(os.path.abspath(base)), 'variants'), sub)
+        # a package without its shape's files would install the other shape's pictures: refused, not silent
+        if not os.path.isdir(over): raise ValueError(f'{over}: the {aspect} files are missing')
+        files.update(_walk(over))
+    for sheet, selector, props in USS_EDITS.get(aspect, []):
+        if sheet not in files: raise ValueError(f'{sheet}: not in the skin')
+        files[sheet] = edit(files[sheet].decode('utf-8'), selector, props).encode('utf-8')
+    return files

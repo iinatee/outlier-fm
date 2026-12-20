@@ -10,8 +10,9 @@ namespace Outlier;
 
 // Empty slots the skin puts in FM's screens for plugin views (rework thread, 13 Dec 22:5x):
 // #OlrFaIpChart / #OlrFaOopChart (Data Hub > Formation Analysis) and #OlrLoanSummary / #OlrLoanChart
-// (Squad > Loans). Looked for in a screen or tab page for 3 s after it opens (Fade's panel and page
-// hooks), so nothing walks the whole interface on a timer.
+// (Squad > Loans), and since 0.7.85 FM's #recommendationsOverview (Youth Setup) and the skin's #CtrlPlannerIssues
+// (Squad Planner). Looked for in a screen or tab page for 3 s after it opens (Fade's panel and page hooks), so nothing
+// walks the whole interface on a timer.
 internal static class Slots
 {
     private static readonly List<(VisualElement Root, float Until)> Roots = new();
@@ -38,6 +39,8 @@ internal static class Slots
             Find(r, "OlrFaOopChart", e => Formations.Slot(e, false));
             Find(r, "OlrLoanSummary", Loans.SummarySlot);
             Find(r, "OlrLoanChart", Loans.ChartSlot);
+            Find(r, "recommendationsOverview", Youth.Slot);   // 0.7.85: Youth Setup's First Team Candidates (FM's own name)
+            Find(r, "CtrlPlannerIssues", Planner.Slot);       // 0.7.85: Squad Planner's issues column (the skin's)
         }
     }
 
@@ -45,8 +48,9 @@ internal static class Slots
     {
         VisualElement e = null;
         try { e = root.name == name ? root : root.Q(name, (string)null); } catch { }
-        if (e != null) { try { found(e); } catch (Exception ex) { Out.Line($"slots: #{name}: {ex.Message}"); } }
+        if (e != null) { try { found(e); } catch (Exception ex) { if (_errNotes++ < 6) Out.Line($"slots: #{name}: {Hover.FirstLine(ex.Message)}"); } }   // 0.7.78: capped
     }
+    private static int _errNotes, _clickNotes;
 
     // The FM table nearest above/around a slot: the first ancestor (up to 6 levels) whose subtree holds one.
     internal static StreamedListView TableNear(VisualElement slot, string name = null)
@@ -147,7 +151,7 @@ internal static class Slots
     {
         el.AddToClassList("HasSIClickable");
         el.pickingMode = PickingMode.Position;
-        Action<PointerDownEvent> h = e => { try { if (e.button == 0) a(); } catch (Exception ex) { Out.Line("slots: click " + ex.Message); } };
+        Action<PointerDownEvent> h = e => { try { if (e.button == 0) a(); } catch (Exception ex) { if (_clickNotes++ < 6) Out.Line("slots: click " + Hover.FirstLine(ex.Message)); } };
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(h);
         keep.Add(h); keep.Add(d);
         el.RegisterCallback(d);

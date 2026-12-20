@@ -48,6 +48,7 @@ internal static class Expand
         public bool Own;
         public string Name = "", Raw;
         public int RankX, RankY;
+        public DynamicReference Ref;   // 0.7.83: its name is to be asked for (queued by the read, then let go)
     }
 
     private sealed class Sc
@@ -74,6 +75,10 @@ internal static class Expand
         if (sw == null || sw.name != SwitchName) return;
         if (_switch != null && _switch.Pointer == sw.Pointer) return;
         Close("new Data Hub");
+        DropNames();
+        DropTiles();
+        _prepGrid = null;
+        _gridSeen = IntPtr.Zero;
         _root?.RemoveFromHierarchy();
         _root = null;
         _elsewhere = false;
@@ -129,6 +134,13 @@ internal static class Expand
             var e = (VisualElement)__instance;
             for (int i = 0; i < 60 && e != null; i++, e = e.hierarchy.parent)
             {
+                // 0.7.83: a chart on the grid whose tiles are found ahead got new numbers: its tiles' data and measures are
+                // looked at again
+                if (_watchGrid != IntPtr.Zero && e.Pointer == _watchGrid)
+                {
+                    if (_chartPtrs.Contains(__instance.Pointer)) DataSet();
+                    else MarkStale(__instance.Pointer);   // a chart the walk didn't meet
+                }
                 if (e.name == RootName || e.name == "olr-expand" || e.name == "olr-keyfindings") return;
                 if (e.name == SwitchName) { if (_switch == null || _switch.Pointer != e.Pointer) Note("expand: Data Hub switch found from a scatter chart"); NoticeSwitch(e); return; }
             }
@@ -136,21 +148,109 @@ internal static class Expand
         catch { }
     }
 
+    // 0.7.83 (second review): from Charts (FM made or refilled a pizza's labels, which it does for new numbers): a pizza on
+    // the grid whose tiles are found ahead got numbers, so the tiles' data and the measures read from them are looked at
+    // again (only scatter data was noticed: a change to pizzas alone left old numbers in the related measures). A pizza the
+    // walk didn't meet is looked for above (it may be a tile the list lacks).
+    internal static void SpiderData(FMSpiderChart ch)
+    {
+        try
+        {
+            if (_watchGrid == IntPtr.Zero || ch == null) return;
+            var cp = ch.Pointer;
+            if (_chartPtrs.Contains(cp)) { DataSet(); Refilled[cp] = _dataGen; return; }
+            IntPtr sw = _switch != null ? _switch.Pointer : IntPtr.Zero;
+            int up = 0;
+            for (var a = ch.hierarchy.parent; a != null && up < 60; a = a.hierarchy.parent, up++)
+            {
+                var ap = a.Pointer;
+                if (ap == _watchGrid) { MarkStale(cp); return; }
+                if (ap == sw) return;   // the grids are under the Data Hub switch: past it, not on the grid
+            }
+        }
+        catch { }   // never in the way of the pizza's own colouring (Charts, the same hook)
+    }
+
     private static readonly Dictionary<IntPtr, (VisualElement El, float At)> Cards = new();
     private static readonly HashSet<IntPtr> NotInCard = new();
     private static float _cardAt;
 
+    // 0.7.63 (B59: "expand" 92 ms and 58 ms on opening a player's profile, 13 "matched no tile" cards in one session):
+    // FM builds a card for many pizzas that are simply part of a page (the profile's attribute pizza, Key Findings'
+    // tiles), and every one of them sent Outlier through the whole screen, up to 3 times, looking for an analytics
+    // grid. FM opens a tile's card for a click on that tile, so a card is now looked at only if a left click came
+    // in the 2 s before it, and the click's own element says which tile and grid (walking up from it, nothing is
+    // searched). Any other card is FM's and is left alone at once.
+    private const float ClickWindow = 2f;
+    private static VisualElement _downEl;
+    private static float _downAt = -100f;
+    // 0.7.86 (L2): when the last left click came (realtimeSinceStartup; -100 before the first): the census looks for a
+    // changed screen soon after it
+    internal static float LastClickAt => _downAt;
+    private static int _skipped;
+    private static readonly HashSet<IntPtr> ClickRoots = new();
+    private static readonly Dictionary<IntPtr, (VisualElement Grid, VisualElement Tile)> Clicks = new();
+
+    // From Census.Seen: every panel Outlier meets (at most 4) gets one root listener that remembers the last left click.
+    internal static void WatchClicks(VisualElement root)
+    {
+        if (root == null || ClickRoots.Contains(root.Pointer)) return;
+        ClickRoots.Add(root.Pointer);
+        try
+        {
+            Action<PointerDownEvent> down = e =>
+            {
+                try
+                {
+                    if (e.button != 0) return;
+                    _downEl = e.target?.TryCast<VisualElement>();
+                    _downAt = Time.realtimeSinceStartup;
+                }
+                catch { }
+            };
+            var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+            HookKeep.Add(down); HookKeep.Add(dd);
+            root.RegisterCallback<PointerDownEvent>(dd, TrickleDown.TrickleDown);
+            Note($"expand: watching clicks on #{root.name} (a tile's card is recognised by the click that opened it)");
+        }
+        catch (Exception e) { Note("expand: click watch: " + e.Message); }
+    }
+
     private static void NoticeCard(VisualElement card)
     {
         if (card == null || Cards.ContainsKey(card.Pointer)) return;
+        float now = Time.realtimeSinceStartup;
+        // a card built with no click just before it is part of a page, not a tile's card (until the first click is
+        // seen, every card is looked at as before: the click watch may not be on its panel)
+        if ((_downEl == null || now - _downAt > ClickWindow) && _downAt > 0f) { _skipped++; return; }
         if (Cards.Count > 40) Cards.Clear();
-        Cards[card.Pointer] = (card, Time.realtimeSinceStartup);
+        Cards[card.Pointer] = (card, now);
+    }
+
+    // The tile and grid under the last click: the nearest tile container above the clicked element (as Tiles() finds
+    // a tile from its chart) and the grid around it: the Data Hub's shown grid when the tile is in it, else the
+    // outermost GridSelector above the tile (the one the old whole-screen search took). Nulls if the click wasn't
+    // on a tile in a grid.
+    private static (VisualElement Grid, VisualElement Tile) Clicked(VisualElement el)
+    {
+        VisualElement tile = null, grid = null;
+        var shown = ShownGrid();
+        int up = 0;
+        for (var a = el; a != null && up < 120; a = a.hierarchy.parent, up++)
+        {
+            if (a.name == RootName || a.name == "olr-keyfindings") return (null, null);
+            if (tile == null) { if (a.name == "layout-tile-base-container") tile = a; continue; }
+            if (shown != null && a.Pointer == shown.Pointer) return (shown, tile);
+            if (a.TryCast<GridSelector>() != null) grid = a;
+        }
+        return (grid, tile);
     }
 
     // From the scatter postfix and KeyFindings.Notice (spider charts): a chart inside one of FM's cards.
     public static void NoticeChart(VisualElement chart)
     {
         if (chart == null || NotInCard.Contains(chart.Pointer)) return;
+        Census.Seen(chart);   // 0.7.63: its panel's clicks are watched from the first chart on
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
             if (a.name == RootName || a.name == "olr-keyfindings") break;
@@ -177,6 +277,11 @@ internal static class Expand
         return false;
     }
 
+    private static uint _readHv;
+    private static float _readHvAt;
+
+    // Cards that came just after a click (NoticeCard): the click's tile is checked against the card's chart; the click's
+    // grid is searched only if that tile doesn't match, once per card.
     private static void TryCards(float now)
     {
         List<IntPtr> drop = null;
@@ -186,66 +291,46 @@ internal static class Expand
             try
             {
                 if (card.panel == null || now - at > 15f) { (drop ??= new()).Add(kv.Key); continue; }
-                var grid = ShownGrid();
-                if (grid != null && IsAncestor(card, _switch)) continue;
+                if (_switch != null && IsAncestor(card, _switch)) { (drop ??= new()).Add(kv.Key); continue; }   // a card inside the Data Hub's own pages
+                if (!Clicks.TryGetValue(kv.Key, out var hit))
+                {
+                    hit = _downEl != null && _downEl.panel != null && at - _downAt <= ClickWindow ? Clicked(_downEl) : (null, null);
+                    // no click seen yet this session (the click watch not on this panel): the Data Hub's shown grid,
+                    // searched for the card's chart as before 0.7.63
+                    if (hit.Tile == null && _downAt <= 0f) { var sg = ShownGrid(); if (sg != null) hit = (sg, null); }
+                    if (Clicks.Count > 40) Clicks.Clear();
+                    Clicks[kv.Key] = hit;
+                }
+                if (hit.Grid == null || (hit.Tile == null && _downAt > 0f)) { (drop ??= new()).Add(kv.Key); continue; }   // the click wasn't on an analytics tile
                 if (!Displayed(card, null)) continue;
                 var chart = ChartIn(card);
-                if (chart == null) continue; // FM fills the card a frame or two later
-                var tile = grid == null ? null : Match(grid, chart);
+                if (chart == null) { if (now - at > 1.5f) (drop ??= new()).Add(kv.Key); continue; } // FM fills the card a frame or two later; a card with no chart by 1.5 s is not an analytics card (0.7.59: was polled for 15 s)
+                (drop ??= new()).Add(kv.Key);   // decided now, either way
+                var grid = hit.Grid;
+                if (grid.panel == null) continue;
+                string want = Fingerprint(chart);
+                var c0 = want == null || hit.Tile == null ? null : ChartOf(hit.Tile);
+                var tile = c0 != null && Fingerprint(c0) == want ? hit.Tile : Match(grid, chart);
                 if (tile == null)
                 {
-                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other
-                    // analytics grids open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
-                    var (g2, t2, pin) = Elsewhere(card, chart);
-                    if (t2 != null) { UseContext(pin); grid = g2; tile = t2; }
-                }
-                if (tile == null)
-                {
-                    if (now - at > 2f) { (drop ??= new()).Add(kv.Key); Note($"expand: FM card with a {chart.GetType().Name} matched no tile{(grid != null ? " on #" + grid.name : "")}; left as FM's"); }
+                    Note($"expand: FM card with a {chart.GetType().Name} matched no tile on #{grid.name}; left as FM's");
                     continue;
                 }
-                (drop ??= new()).Add(kv.Key);
+                var shown = ShownGrid();
+                if (shown == null || grid.Pointer != shown.Pointer)
+                {
+                    // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other analytics grids
+                    // open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
+                    var pin = PinFor(grid);
+                    Note($"expand: card's tile found from the click in a {grid.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0})");
+                    UseContext(pin);
+                }
                 Open(grid, tile, card);
                 break;
             }
             catch (Exception e) { (drop ??= new()).Add(kv.Key); Note("expand: card: " + e.Message); }
         }
-        if (drop != null) foreach (var k in drop) Cards.Remove(k);
-    }
-
-    // An analytics grid outside the Data Hub (FM's GridSelector of analytics tiles) with a tile showing the
-    // card's chart, and the block our view should cover: the analytics panel around the grid.
-    private static (VisualElement Grid, VisualElement Tile, VisualElement Pin) Elsewhere(VisualElement card, VisualElement chart)
-    {
-        var top = card.panel?.visualTree;
-        if (top == null) return (null, null, null);
-        var tbr = top.worldBound;
-        var stack = new Stack<VisualElement>();
-        stack.Push(top);
-        int seen = 0;
-        while (stack.Count > 0 && seen < 30000)
-        {
-            var e = stack.Pop();
-            seen++;
-            if (e == null || e.Pointer == card.Pointer || (_root != null && e.Pointer == _root.Pointer)) continue;
-            if (e.resolvedStyle.display == DisplayStyle.None || e.resolvedStyle.visibility == Visibility.Hidden) continue;
-            // FM parks hidden pages far off screen (x -49957 seen 23:10): skip them and everything in them.
-            var wb = e.worldBound;
-            if (!float.IsNaN(wb.width) && wb.width > 0 && (wb.xMax < tbr.xMin - 4 || wb.xMin > tbr.xMax + 4 || wb.yMax < tbr.yMin - 4 || wb.yMin > tbr.yMax + 4)) continue;
-            if (e.TryCast<GridSelector>() != null)
-            {
-                var t = Match(e, chart);
-                if (t != null)
-                {
-                    var pin = PinFor(e);
-                    Note($"expand: card's tile found in a {e.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0}, {seen} elements looked at)");
-                    return (e, t, pin);
-                }
-                continue;
-            }
-            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push(e.hierarchy[i]);
-        }
-        return (null, null, null);
+        if (drop != null) foreach (var k in drop) { Cards.Remove(k); Clicks.Remove(k); }
     }
 
     // The analytics panel around a grid: the outermost ancestor (up to 6 levels) still well inside the screen.
@@ -269,6 +354,10 @@ internal static class Expand
     {
         if (pin == null || (_switch != null && _switch.Pointer == pin.Pointer)) return;
         Close("other analytics panel");
+        DropNames();
+        DropTiles();
+        _prepGrid = null;
+        _gridSeen = IntPtr.Zero;
         _root?.RemoveFromHierarchy();
         _root = null;
         _switch = pin;
@@ -279,6 +368,12 @@ internal static class Expand
 
     private static bool _elsewhere;
     internal static VisualElement DataHubSwitch => _elsewhere ? null : _switch;
+
+    // 0.7.64: Outlier's opened-tile view is up (the visuals band hides under it).
+    internal static bool ViewUp
+    {
+        get { try { return _tile != null && _root != null && _root.panel != null && _root.style.display.value == DisplayStyle.Flex; } catch { return false; } }
+    }
 
     private static VisualElement ChartIn(VisualElement root)
     {
@@ -299,7 +394,7 @@ internal static class Expand
         if (want == null) return null;
         foreach (var t in Tiles(grid))
         {
-            var c = ChartIn(t);
+            var c = ChartOf(t);
             if (c != null && Fingerprint(c) == want) return t;
         }
         return null;
@@ -325,8 +420,11 @@ internal static class Expand
         return sb.ToString();
     }
 
+    private static int _skipNoted, _skipNotes;
+
     public static void Tick(float now)
     {
+        if (_skipped >= _skipNoted + 10 && _skipNotes < 3) { _skipNotes++; _skipNoted = _skipped; Note($"expand: {_skipped} FM cards so far came with no click just before them (part of a page): left alone, nothing searched"); }
         TickOrphan(now);
         try { CheckFit(); } catch { _fitNoted = true; }
         if (_switch == null)
@@ -339,6 +437,10 @@ internal static class Expand
         {
             DropCard(now);
             Close("Data Hub left the screen");
+            DropNames();
+            DropTiles();
+            _prepGrid = null;
+            _gridSeen = IntPtr.Zero;
             _root?.RemoveFromHierarchy();
             _root = null;
             _switch = _host = null;
@@ -367,49 +469,148 @@ internal static class Expand
         if (_closing > 0) { Closing(now); return; }
         if (_closeAsked) { _closeAsked = false; Back(now); }
         TickTab(now);
-        if (_tile == null) return;
-        if (_card != null && (_card.panel == null || !Displayed(_card, null))) { Close("FM's card closed"); return; }
-        if (_tile.panel == null || _grid.panel == null || !Displayed(_grid, _host))
+        if (_tile == null) { Prepare(now); return; }
+        // 0.7.83: nothing changed in the view's panel or the grid's since the last frame's checks (a still screen) and
+        // nothing is queued: the checks and the pinning wait, for up to half a second (they ran every frame: 72 to 79 ms
+        // and about 3 MB a minute with a tile open and the mouse still, 19 Dec)
+        uint pv = Ui.Ver(_root), gv = Ui.Ver(_grid);
+        bool still = pv != 0 && pv == _stillVer && gv == _stillGridVer && now < _stillUntil && Idle();
+        CountStill(now, still);
+        if (!still)
         {
-            // Nathan 22:13: the Data Hub tabs must work from a tile. A tab click now reaches FM's tab bar
-            // (the invisible card layer lets it through); FM switches page, and our view and FM's card go.
-            DropCard(now);
-            Close("tile or tab no longer shown");
-            return;
+            if (_card != null && (_card.panel == null || !Displayed(_card, null))) { Close("FM's card closed"); return; }
+            if (_tile.panel == null || _grid.panel == null || !Displayed(_grid, _host))
+            {
+                // Nathan 22:13: the Data Hub tabs must work from a tile. A tab click now reaches FM's tab bar
+                // (the invisible card layer lets it through); FM switches page, and our view and FM's card go.
+                DropCard(now);
+                Close("tile or tab no longer shown");
+                return;
+            }
+            Enforce(now);
         }
-        Enforce(now);
-        Place();
-        if (now < _readAt) return;
+        // 0.7.83: one heavy step a frame. The frame that puts the view up (FM's card layer let through) does no more; the
+        // tile is read in a frame of its own and the view built in the next; rows, name asks and link texts are made a
+        // little a frame, in frames that did none of these (19 Dec: one frame of 34 ms on opening a Player Analytics tile)
+        if (_openedNow) { _openedNow = false; Settle(now); return; }
+        if (_buildNext != null) { var b = _buildNext; _buildNext = null; Build(b); Settle(now); return; }
+        // 0.7.83 (fourth review): a tile never read since it opened (reads every 0.3 s) is given back to FM after 1.5 s:
+        // the view had nothing to show and no bar, and stayed over the page until the tab changed
+        if (_sig == null && now - _openedAt >= 1.5f) { GiveUp(); return; }
+        if (ReadNow(now)) { if (!still) Settle(now); return; }
+        if (still) return;
+        if (!Place()) Work();
+        Settle(now);
+    }
+
+    private static uint _stillVer, _stillGridVer;
+    private static float _stillUntil, _builtAt, _missingAt;
+    private static double _readMs;
+    private static Model _buildNext;   // read in the last frame, built in this one
+
+    private static bool Idle() => LinkQ.Count == 0 && RowQ.Count == 0 && AskQ.Count == 0 && !_namesDue && !_openedNow && _buildNext == null;
+
+    // After the frame's own changes, so they don't count as a change in the next frame.
+    private static void Settle(float now)
+    {
+        _stillVer = Ui.Ver(_root);
+        _stillGridVer = Ui.Ver(_grid);
+        _stillUntil = now + 0.5f;
+    }
+
+    // 0.7.83 (review): how many frames with a tile open skipped the checks, logged each minute a tile stays open (first 4).
+    private static int _frames, _stillFrames, _stillNotes;
+    private static float _countFrom;
+
+    private static void CountStill(float now, bool still)
+    {
+        _frames++;
+        if (still) _stillFrames++;
+        if (now - _countFrom < 60f) return;
+        if (_stillNotes++ < 4) Out.Line($"expand: with a tile open, {_stillFrames} of {_frames} frames in the last {now - _countFrom:0} s skipped the checks (nothing changed on screen)");
+        _frames = _stillFrames = 0;
+        _countFrom = now;
+    }
+
+    // The tile's own numbers and names, read again: 0.3 s after opening, then when FM's elements changed, a name came in,
+    // names are missing (every 4 s for 15 s after the build) or every 10 s. New numbers are built in the next frame; names
+    // that came in are written into the view at once. True when the tile was read.
+    private static bool ReadNow(float now)
+    {
+        if (now < _readAt) return false;
         _readAt = now + (_sig == null ? 0.3f : 2f);
+        // 0.7.59: once built, read FM's tiles again only when the screen's elements changed (or every 10 s)
+        bool names = _nameDue;
+        _nameDue = false;
+        // 0.7.83: while names are missing, read again every 4 s for 15 s after the build, so unanswered asks are repeated
+        // (they were repeated only when the screen changed, or after 10 s)
+        if (!names && _m?.Scatter != null && now - _builtAt < 15f && now >= _missingAt && _m.Scatter.Pts.Exists(q => q.Name == ""))
+        {
+            names = true;
+            _missingAt = now + 4f;
+        }
+        if (_sig != null && !names && !Ui.Changed(Ui.HierVer(_grid), ref _readHv, now, ref _readHvAt, 10f)) return false;
+        long r0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var m = Read(_tile);
-        if (m == null) return;
-        if (m.Sig == _sig) return;
+        _readMs = Ms(r0);
+        if (m == null || m.Sig == _sig) return true;
+        // 0.7.83: names arriving for the points on show are written into the view (it used to be built again)
+        if (_sig != null && SamePoints(_m, m)) { _sig = m.Sig; Rename(m); return true; }
         _sig = m.Sig;
-        Build(m);
+        _buildNext = m;
+        return true;
+    }
+
+    private static double Ms(long t0) => (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+    private static float _openedAt;
+    private static int _giveUpNotes;
+
+    private static void GiveUp()
+    {
+        var t = _tile;
+        bool card = _card != null;
+        if (t != null) GaveUp[t.Pointer] = (t, _dataGen);
+        if (_giveUpNotes++ < 4) Note($"expand: a tile opened but couldn't be read in 1.5 s: given back to FM ({(card ? "FM's card shown" : "its next click goes to FM")})");
+        Close("tile could not be read");
     }
 
     // ---- catching the click (works only if FM hasn't acted on it first; the card route covers the rest) ----
 
     private static int _events;
 
+    // 0.7.78 (code sweep 18 Dec): one set of listeners for every grid, finding its grid from the event. Each grid used to
+    // get its own closures (kept for good in HookKeep), and they held that visit's analytics page, and everything under
+    // it, for the rest of the session: one page more on every Data Hub visit.
+    private static EventCallback<PointerDownEvent> _gridDown;
+    private static EventCallback<PointerUpEvent> _gridUp;
+    private static EventCallback<ClickEvent> _gridClick;
+    private static int _hookNotes;
+
+    private static VisualElement GridOf(UnityEngine.UIElements.EventBase e) { try { return e.currentTarget?.TryCast<VisualElement>(); } catch { return null; } }
+
     private static void Hook(VisualElement grid)
     {
         Hooked[grid.Pointer] = grid;
         try
         {
-            Action<PointerDownEvent> down = e => { try { OnDown(grid, e); } catch (Exception ex) { Note("expand: down: " + ex.Message); } };
-            Action<PointerUpEvent> up = e => { try { OnUp(grid, e); } catch (Exception ex) { Note("expand: up: " + ex.Message); } };
-            Action<ClickEvent> click = e => { try { if (Supported(grid, e.target) != null) e.StopImmediatePropagation(); } catch { } };
-            var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
-            var ud = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
-            var cd = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
-            HookKeep.Add(down); HookKeep.Add(up); HookKeep.Add(click); HookKeep.Add(dd); HookKeep.Add(ud); HookKeep.Add(cd);
-            grid.RegisterCallback<PointerDownEvent>(dd, TrickleDown.TrickleDown);
-            grid.RegisterCallback<PointerUpEvent>(ud, TrickleDown.TrickleDown);
-            grid.RegisterCallback<ClickEvent>(cd, TrickleDown.TrickleDown);
-            Out.Line($"expand: listening for tile clicks on #{grid.name}");
+            if (_gridDown == null)
+            {
+                Action<PointerDownEvent> down = e => { try { var g = GridOf(e); if (g != null) OnDown(g, e); } catch (Exception ex) { Note("expand: down: " + ex.Message); } };
+                Action<PointerUpEvent> up = e => { try { var g = GridOf(e); if (g != null) OnUp(g, e); } catch (Exception ex) { Note("expand: up: " + ex.Message); } };
+                Action<ClickEvent> click = e => { try { var g = GridOf(e); if (g != null && Supported(g, e.target) != null) e.StopImmediatePropagation(); } catch { } };
+                var dd = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+                var ud = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
+                var cd = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
+                HookKeep.Add(down); HookKeep.Add(up); HookKeep.Add(click); HookKeep.Add(dd); HookKeep.Add(ud); HookKeep.Add(cd);
+                _gridDown = dd; _gridUp = ud; _gridClick = cd;
+            }
+            grid.RegisterCallback<PointerDownEvent>(_gridDown, TrickleDown.TrickleDown);
+            grid.RegisterCallback<PointerUpEvent>(_gridUp, TrickleDown.TrickleDown);
+            grid.RegisterCallback<ClickEvent>(_gridClick, TrickleDown.TrickleDown);
+            if (_hookNotes++ < 4) Out.Line($"expand: listening for tile clicks on #{grid.name}");   // 0.7.78: capped (was a line per visit)
         }
-        catch (Exception e) { Out.Line($"expand: could not listen on #{grid.name}: {e.GetType().Name}: {e.Message}"); }
+        catch (Exception e) { if (_hookNotes++ < 4) Out.Line($"expand: could not listen on #{grid.name}: {e.GetType().Name}: {e.Message}"); }
     }
 
     private static void OnDown(VisualElement grid, PointerDownEvent e)
@@ -441,7 +642,7 @@ internal static class Expand
         {
             if (a.Pointer == grid.Pointer) break;
             if (IsControl(a)) return null;
-            if (a.name == "layout-tile-base-container") return KindOf(a) != 0 ? a : null;
+            if (a.name == "layout-tile-base-container") return KindFast(a) != 0 ? a : null;
         }
         return null;
     }
@@ -464,23 +665,404 @@ internal static class Expand
         return c == null ? 0 : c.TryCast<FMScatterChart>() != null ? 1 : 2;
     }
 
-    // Every tile with a chart Outlier draws: the nearest tile container around each chart (FM nests the
-    // analytics tiles inside one big block tile, so the outermost container is the whole block).
+    // 0.7.83 (review): the same from the tiles found ahead, while the tile's chart is still there with data (a click asked
+    // three times, each a walk of the whole tile with two type checks an element); else as above.
+    private static int KindFast(VisualElement tile)
+    {
+        if (GivenBack(tile)) return 0;
+        try { if (_tileInfo.TryGetValue(tile.Pointer, out var ti) && StillDrawn(ti)) return ti.Kind; }
+        catch { }
+        return KindOf(tile);
+    }
+
+    // A tile's chart with data: the one found ahead while it is still there with data, else looked for in the tile.
+    private static VisualElement ChartOf(VisualElement tile)
+    {
+        if (GivenBack(tile)) return null;
+        try { if (_tileInfo.TryGetValue(tile.Pointer, out var ti) && StillDrawn(ti)) return ti.Chart; }
+        catch { }
+        return ChartIn(tile);
+    }
+
+    // 0.7.83 (fourth review): a tile opened but never readable is given back to FM (GiveUp): its clicks and its card are
+    // FM's until FM sets numbers on the grid again. The entry holds the tile, so its address can't pass to another.
+    private static readonly Dictionary<IntPtr, (VisualElement Tile, int Gen)> GaveUp = new();
+    private static bool GivenBack(VisualElement tile) => GaveUp.Count > 0 && GaveUp.TryGetValue(tile.Pointer, out var g) && g.Gen == _dataGen;
+
+    // A tile found with a chart Outlier draws, its chart still there with its points (no numbers changed on the grid since
+    // the last look), or still readable (they did).
+    private static bool StillDrawn(TileInfo ti) => ti.Kind != 0 && ti.Chart.panel != null && (_tilesGen == _dataGen ? HasPoints(ti) : HasData(ti));
+
+    // ---- 0.7.83 (review): the shown grid's tiles, found ahead ----------------------------------------------------------
+    //
+    // Opening a tile needs the grid's tiles in order (the bar's "n of N", Previous and Next) and, on Team Analytics, the
+    // other tiles' measures (Pool). Both were found in the frame that built the view: a walk of the whole grid with two
+    // type checks an element, then a read of every tile. Now, while a Data Hub page shows and no tile is open, the walk is
+    // made a millisecond a frame (from a second after the page appears; a chart's own parts are not walked), then the
+    // measures a tile a frame. Before use the list is checked: the same grid, as many tile boxes, every tile and its chart
+    // still there, each tile shown or hidden as it was, no empty chart filled since (and, after FM set a chart's numbers,
+    // every chart's data); it is then put in the order the tiles sit in now. If anything differs, the grid is walked at
+    // once, as before.
+
+    private sealed class TileInfo
+    {
+        public VisualElement Tile;
+        public FMScatterChart Sc;   // the tile's chart with data (with Kind 0: its first chart)
+        public FMSpiderChart Sp;
+        public int Kind;            // 1 scatter, 2 spider, 0 no chart with data
+        public bool Shown;
+        public readonly List<(FMScatterChart Sc, FMSpiderChart Sp)> All = new();   // every chart met in the box
+        public VisualElement Chart => Sc != null ? Sc : Sp;
+    }
+
+    // Readable as the view reads it (exact; a pizza's subject numbers looked at).
+    private static bool HasData(TileInfo ti) => ti.Sc != null ? ScatterHasData(ti.Sc) : ti.Sp != null && SpiderValid(ti.Sp);
+    // Its points still there (a few calls).
+    private static bool HasPoints(TileInfo ti) => ti.Sc != null ? ScatterHasData(ti.Sc) : ti.Sp != null && SpiderHasPoints(ti.Sp);
+    private static bool ScatterHasData(FMScatterChart sc) { var d = sc.ChartData?.DataPoints; return d != null && d.Count > 0; }
+
+    private static bool SpiderHasPoints(FMSpiderChart sp)
+    {
+        var series = sp.m_dataSeriesList;
+        if (series == null || series.Count == 0) return false;
+        var d = series[0]?.DataPoints;
+        return d != null && d.Count >= 3;
+    }
+
+    // 0.7.83 (second review): what decides whether KeyFindings.Stats reads a pizza (at least 3 points, each a record with
+    // a subject number), without reading the rest of each measure (names and the other four numbers: about four times
+    // the calls).
+    private static bool SpiderValid(FMSpiderChart sp)
+    {
+        try
+        {
+            var series = sp.m_dataSeriesList;
+            if (series == null || series.Count == 0) return false;
+            var dps = series[0]?.DataPoints;
+            int n = dps == null ? 0 : dps.Count;
+            if (n < 3) return false;
+            for (int i = 0; i < n; i++)
+            {
+                var r = dps[i]?._DataRef_k__BackingField?.TryCast<Record>();
+                if (r == null || Charts.Field(r, null, "SubjectStatValue") == null) return false;
+            }
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private sealed class TileScan
+    {
+        public VisualElement Grid;
+        public readonly Stack<VisualElement> Stack = new();
+        public readonly List<TileInfo> Found = new();
+        public readonly Dictionary<IntPtr, TileInfo> ByTile = new();
+        public readonly HashSet<IntPtr> Charts = new();
+        public readonly List<VisualElement> ChartEls = new();   // held: an address in Charts can't pass to a new chart
+        public int Seen, Frames, Gen;
+        public long Boxes;
+        public double Ms, Max;
+    }
+
+    private static TileScan _scan;                   // the walk under way (no tile open)
+    private static List<TileInfo> _tileAll;          // every tile box with a chart, as last found
+    private static List<VisualElement> _tiles;       // the tiles with a chart Outlier draws, shown, in order
+    private static readonly Dictionary<IntPtr, TileInfo> _tileInfo = new();
+    private static IntPtr _tilesGrid, _watchGrid;
+    private static HashSet<IntPtr> _chartPtrs = new();   // every chart met in the last walk
+    private static List<VisualElement> _chartEls = new();   // the same charts, held
+    private static long _tilesBoxes;
+    private static int _tilesVer, _tilesGen, _tilesHeld = -1, _dataGen, _scanNotes, _poolNotes, _prepFails;
+    // Charts on the grid that got numbers but weren't met by the walk the list came from (a chart put in a box, or a tile
+    // the list lacks), with the data count when it happened: the list is looked for again until a walk that began after
+    // the mark is done (one that met the chart, or began after it and so found it gone).
+    private static readonly Dictionary<IntPtr, int> StaleCharts = new();
+
+    // 0.7.83 (fourth review): pizzas the walk met that FM filled again since, with the data count then. The data look
+    // reads these exactly (a refill can leave a pizza with its points but a gap where a number was, which the view
+    // can't read); the rest only by their point counts.
+    private static readonly Dictionary<IntPtr, int> Refilled = new();
+    private static int _gridFills;   // chart fills seen on the watched grid (the log's evidence of how often FM fills)
+
+    private static void MarkStale(IntPtr chart)
+    {
+        _dataGen++;
+        _gridFills++;
+        _dirtyAt = Time.realtimeSinceStartup;
+        StaleCharts[chart] = _dataGen;
+    }
+
+    private static void DataSet()
+    {
+        _dataGen++;
+        _gridFills++;
+        _dirtyAt = Time.realtimeSinceStartup;
+    }
+    private static float _dirtyAt;
+
+    private static TileScan NewScan(VisualElement grid)
+    {
+        var s = new TileScan { Grid = grid, Boxes = Boxes(grid), Gen = _dataGen };
+        s.Stack.Push(grid);
+        _watchGrid = grid.Pointer;
+        return s;
+    }
+
+    // The tile boxes in a grid (FM's own query, no walk of ours), as one number from their count and addresses: a box
+    // added, taken away or swapped for another changes it; the same boxes in another order don't.
+    private static long Boxes(VisualElement grid)
+    {
+        try
+        {
+            var list = UQueryExtensions.Query(grid).Name("layout-tile-base-container").ToList();
+            int n = list.Count;
+            long h = n;
+            for (int i = 0; i < n; i++)
+            {
+                var b = list[i];
+                // each address mixed, then summed: the same boxes give the same number in any order (Order sorts them)
+                ulong x = b == null ? 0UL : unchecked((ulong)b.Pointer.ToInt64() * 0x9E3779B97F4A7C15UL);
+                h = unchecked(h + (long)(x ^ (x >> 29)));
+            }
+            return h;
+        }
+        catch { return -1; }
+    }
+
+    // Walks on until the budget is spent (looked at every 8 elements; 0: no budget). True once the walk is done.
+    private static bool ScanStep(TileScan s, double budgetMs)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        long stop = budgetMs > 0 ? t0 + (long)(budgetMs * System.Diagnostics.Stopwatch.Frequency / 1000.0) : long.MaxValue;
+        int k = 0;
+        while (s.Stack.Count > 0 && s.Seen < 40000)
+        {
+            if ((++k & 7) == 0 && System.Diagnostics.Stopwatch.GetTimestamp() > stop) break;
+            var e = s.Stack.Pop();
+            s.Seen++;
+            var sc = e.TryCast<FMScatterChart>();
+            var sp = sc == null ? e.TryCast<FMSpiderChart>() : null;
+            if (sc == null && sp == null)
+            {
+                var h = e.hierarchy;
+                for (int i = h.childCount - 1; i >= 0; i--) { var c = h[i]; if (c != null) s.Stack.Push(c); }   // in screen order
+                continue;
+            }
+            // a chart (its own parts hold no tiles); the clock looked at again after it (a pizza's check reads its records)
+            if (s.Charts.Add(e.Pointer)) s.ChartEls.Add(e);
+            Found(s, e, sc, sp, sc != null ? ScatterHasData(sc) : SpiderValid(sp));
+            if (System.Diagnostics.Stopwatch.GetTimestamp() > stop) break;
+        }
+        double ms = Ms(t0);
+        s.Frames++;
+        s.Ms += ms;
+        if (ms > s.Max) s.Max = ms;
+        return s.Stack.Count == 0 || s.Seen >= 40000;
+    }
+
+    // A chart met in the walk. Its tile is the nearest tile box above it (FM nests the analytics tiles inside one big block
+    // tile, so the outermost box is the whole block); a tile's first chart with data is its chart.
+    private static void Found(TileScan s, VisualElement chart, FMScatterChart sc, FMSpiderChart sp, bool data)
+    {
+        VisualElement tile = null;
+        for (var a = chart.hierarchy.parent; a != null && a.Pointer != s.Grid.Pointer; a = a.hierarchy.parent)
+            if (a.name == "layout-tile-base-container") { tile = a; break; }
+        if (tile == null) return;
+        if (s.ByTile.TryGetValue(tile.Pointer, out var ti))
+        {
+            ti.All.Add((sc, sp));
+            if (ti.Kind == 0 && data) { ti.Sc = sc; ti.Sp = sp; ti.Kind = sc != null ? 1 : 2; }
+            return;
+        }
+        ti = new TileInfo { Tile = tile, Sc = sc, Sp = sp, Kind = !data ? 0 : sc != null ? 1 : 2, Shown = tile.areAncestorsAndSelfDisplayed };
+        ti.All.Add((sc, sp));
+        s.ByTile[tile.Pointer] = ti;
+        s.Found.Add(ti);
+    }
+
+    // The order the tiles sit in: rows (bands of 20 units by their top), then left to right.
+    private static List<TileInfo> Order(IEnumerable<TileInfo> tiles)
+    {
+        var keyed = new List<(TileInfo T, float Y, float X)>();
+        foreach (var ti in tiles) { var wb = ti.Tile.worldBound; keyed.Add((ti, Mathf.Round(wb.y / 20f), wb.x)); }
+        return keyed.OrderBy(k => k.Y).ThenBy(k => k.X).Select(k => k.T).ToList();
+    }
+
+    private static void FinishScan(TileScan s, string how)
+    {
+        // 0.7.83 (fourth review): a walk over several frames recorded each tile's display when it met it; read again
+        // (one call a tile), and a tile whose chart went from it since isn't offered (the next look walks again)
+        if (s.Frames > 1)
+            foreach (var t in s.Found)
+            {
+                t.Shown = t.Tile.areAncestorsAndSelfDisplayed;
+                if (t.Kind != 0 && t.Chart.panel == null) t.Kind = 0;
+            }
+        var order = Order(s.Found.Where(t => t.Kind != 0 && t.Shown));
+        // the same tiles with the same charts in the same order: the measures read from them (Pool) still hold
+        bool same = _tiles != null && _tilesGrid == s.Grid.Pointer && order.Count == _tiles.Count;
+        for (int i = 0; same && i < order.Count; i++)
+            same = order[i].Tile.Pointer == _tiles[i].Pointer && _tileInfo.TryGetValue(order[i].Tile.Pointer, out var was) && was.Chart.Pointer == order[i].Chart.Pointer;
+        _tileAll = s.Found;
+        _tileInfo.Clear();
+        foreach (var ti in s.Found) _tileInfo[ti.Tile.Pointer] = ti;
+        _chartPtrs = s.Charts;
+        _chartEls = s.ChartEls;
+        _tiles = order.Select(t => t.Tile).ToList();
+        _tilesGrid = s.Grid.Pointer;
+        _watchGrid = s.Grid.Pointer;
+        _tilesBoxes = s.Boxes;
+        _tilesGen = s.Gen;
+        // marks this walk settles: made before it began, or for a chart it met (numbers set after it met them are
+        // the data look's: _tilesGen is the walk's start)
+        if (StaleCharts.Count > 0)
+            foreach (var kv in StaleCharts.ToList())
+                if (kv.Value <= s.Gen || s.Charts.Contains(kv.Key)) StaleCharts.Remove(kv.Key);
+        // refills before the walk began: its own exact read is newer
+        if (Refilled.Count > 0)
+            foreach (var kv in Refilled.ToList())
+                if (kv.Value <= s.Gen) Refilled.Remove(kv.Key);
+        _tilesHeld = Time.frameCount;
+        if (!same) _tilesVer++;
+        if (_scanNotes++ < 8)
+            Out.Line($"expand: {_tiles.Count} tiles found on #{s.Grid.name} {how} ({s.Seen} elements, {s.Frames} frame(s), {s.Ms:0.0} ms, at most {s.Max:0.0} ms a frame{(s.Found.Count > _tiles.Count ? $"; {s.Found.Count - _tiles.Count} other tile box(es) with a chart hidden or empty" : "")}; {_gridFills} chart fill(s) seen on the page so far)");
+    }
+
+    private static void DropTiles()
+    {
+        _scan = null;
+        _poolBuild = null;
+        _tiles = null;
+        _tileAll = null;
+        _tileInfo.Clear();
+        _chartPtrs = new HashSet<IntPtr>();
+        _chartEls = new List<VisualElement>();
+        StaleCharts.Clear();
+        Refilled.Clear();
+        GaveUp.Clear();
+        _gridFills = 0;
+        _tilesGrid = _watchGrid = IntPtr.Zero;
+        _tilesHeld = -1;
+        _pool = null;
+        _poolGrid = IntPtr.Zero;
+        _poolBuilds = 0;
+    }
+
+    // Every tile with a chart Outlier draws, in the order they sit: the list found ahead when it still holds, else the grid
+    // walked now.
     private static List<VisualElement> Tiles(VisualElement grid)
     {
-        var list = new List<VisualElement>();
-        var seen = new HashSet<IntPtr>();
-        foreach (var e in Walk(grid))
+        if (TilesHold(grid)) return _tiles;
+        // 0.7.83 (second review): a walk under way for this grid is finished rather than started again, when no numbers
+        // changed on the grid since it began and its boxes are the same
+        var s = _scan != null && _scan.Grid.Pointer == grid.Pointer && _scan.Gen == _dataGen && Boxes(grid) == _scan.Boxes ? _scan : NewScan(grid);
+        ScanStep(s, 0);
+        FinishScan(s, s == _scan ? "at once (walk under way finished)" : "at once");
+        _scan = null;
+        return _tiles;
+    }
+
+    private static bool TilesHold(VisualElement grid)
+    {
+        if (_tiles == null || _tileAll == null || _tilesGrid != grid.Pointer || StaleCharts.Count > 0) return false;
+        if (_tilesHeld == Time.frameCount && _tilesGen == _dataGen) return true;
+        try
         {
-            if (e.TryCast<FMScatterChart>() == null && e.TryCast<FMSpiderChart>() == null) continue;
-            VisualElement tile = null;
-            for (var a = e.hierarchy.parent; a != null && a.Pointer != grid.Pointer; a = a.hierarchy.parent)
-                if (a.name == "layout-tile-base-container") { tile = a; break; }
-            if (tile == null || !seen.Add(tile.Pointer)) continue;
-            if (!Displayed(tile, grid) || KindOf(tile) == 0) continue;
-            list.Add(tile);
+            if (Boxes(grid) != _tilesBoxes) return false;
+            bool data = _tilesGen != _dataGen;   // FM set a chart's numbers on this grid since: every tile's points looked at
+            foreach (var ti in _tileAll)
+            {
+                if (ti.Tile.panel == null || ti.Chart.panel == null) return false;
+                if (ti.Tile.areAncestorsAndSelfDisplayed != ti.Shown) return false;
+                if (ti.Kind == 0)
+                {
+                    // a box with no readable chart: any of its charts readable now (exact; such boxes are few)
+                    foreach (var (sc, sp) in ti.All) if (sc != null ? ScatterHasData(sc) : SpiderValid(sp)) return false;
+                }
+                else if (data && (ti.Sp != null && Refilled.ContainsKey(ti.Sp.Pointer) ? !SpiderValid(ti.Sp) : !HasPoints(ti))) return false;
+            }
+            Refilled.Clear();   // every refilled pizza a tile draws from was read exactly above
+            _tiles = Order(_tileAll.Where(t => t.Kind != 0 && t.Shown)).Select(t => t.Tile).ToList();
+            _tilesGen = _dataGen;
+            _tilesHeld = Time.frameCount;
+            return true;
         }
-        return list.OrderBy(t => Mathf.Round(t.worldBound.y / 20f)).ThenBy(t => t.worldBound.x).ToList();
+        catch { return false; }
+    }
+
+    private static VisualElement _prepGrid;
+    private static IntPtr _gridSeen;
+    private static float _prepAt, _gridSeenAt, _prepLookAt;
+    private static uint _prepVer, _noGridVer;
+
+    // No tile open: the shown grid's tiles are found ahead, then (Team Analytics) their measures, a little a frame. Once
+    // ready, looked at again only when something on the page changed (at most every 2 s) or FM set a chart's numbers.
+    private static void Prepare(float now)
+    {
+        if (_elsewhere) return;
+        try
+        {
+            // 0.7.83 (second review): work for a page no longer shown (Data Hub pages are hidden, not taken away) stops
+            if (_scan != null)
+            {
+                if (_scan.Grid.panel == null || !_scan.Grid.areAncestorsAndSelfDisplayed) { _scan = null; return; }
+                if (ScanStep(_scan, 1.0)) { FinishScan(_scan, "ahead"); _scan = null; }
+                return;
+            }
+            if (_poolBuild != null)
+            {
+                if (_poolBuild.Grid.panel == null || !_poolBuild.Grid.areAncestorsAndSelfDisplayed || _poolBuild.Ver != _tilesVer)
+                {
+                    // stopped for a page put out of sight: not one of the page's five reads ahead
+                    if (_poolBuild.Grid.panel != null && _poolBuild.Ver == _tilesVer && _poolBuilds > 0) _poolBuilds--;
+                    _poolBuild = null;
+                    return;
+                }
+                if (PoolStep(_poolBuild, 1.0)) { FinishPool(_poolBuild, "ahead"); _poolBuild = null; }
+                return;
+            }
+            if (now < _prepAt) return;
+            _prepAt = now + 0.5f;
+            var g = _prepGrid;
+            if (g == null || g.panel == null || !g.areAncestorsAndSelfDisplayed)
+            {
+                // a page with no analytics grid (Key Findings and the rest): looked at again only once something changed
+                uint sv = Ui.Ver(_switch);
+                if (_prepGrid == null && sv != 0 && sv == _noGridVer) return;
+                g = ShownGrid();
+                if (g != null && !g.areAncestorsAndSelfDisplayed) g = null;   // the Data Hub itself hidden (another screen up)
+                _prepGrid = g;
+                _noGridVer = g == null ? sv : 0u;
+            }
+            if (g == null) return;
+            if (g.Pointer != _gridSeen)
+            {
+                // a new page: a second to settle first (a list already made for it, by a tile opened at once, is kept)
+                if (_tilesGrid != g.Pointer) DropTiles();
+                _gridSeen = g.Pointer; _gridSeenAt = now; _prepVer = 0;
+                return;
+            }
+            if (now - _gridSeenAt < 1f) return;
+            uint v = Ui.Ver(g);
+            if (_tiles == null || _tilesGrid != g.Pointer || _dataGen != _tilesGen || (v != _prepVer && now >= _prepLookAt))
+            {
+                _prepVer = v;
+                _prepLookAt = now + 2f;
+                if (!TilesHold(g)) { _scan = NewScan(g); return; }
+            }
+            bool team = g.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);   // the Data Hub's own page here
+            if (!PoolHolds(g, team) && now - _dirtyAt >= 1f && !g.name.EndsWith("PlayerAnalytics") && PoolMayBuild())
+            {
+                _poolBuild = NewPool(g, team);
+                _poolBuilds++;
+            }
+        }
+        catch (Exception e)
+        {
+            _scan = null;
+            _poolBuild = null;
+            if (_prepFails++ < 3) Note("expand: finding the tiles ahead: " + e.Message);
+        }
     }
 
     // ---- open / close / pin ---------------------------------------------------------------
@@ -500,6 +1082,16 @@ internal static class Expand
         _tile = tile;
         _sig = null;
         _readAt = 0;
+        _openedNow = true;
+        _openedAt = Time.realtimeSinceStartup;
+        _buildNext = null;
+        _frames = _stillFrames = 0;
+        _countFrom = Time.realtimeSinceStartup;
+        DropLinks();
+        DropRows();
+        DropAsks();
+        AnsweredBy.Clear();   // 0.7.83 (review): the log's count of answers is this tile's
+        long o0 = System.Diagnostics.Stopwatch.GetTimestamp();
         _lastRect = default;
         if (_root == null) MakeRoot();
         VisualElement parent = _host;
@@ -519,7 +1111,7 @@ internal static class Expand
         }
         _root.style.display = DisplayStyle.Flex;
         if (!switching) { Fade.In(_root, 0.16f); _fadedTile = tile.Pointer; }
-        Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")}");
+        if (_openNotes++ < 6) Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")} in {Ms(o0):0.0} ms");
     }
 
     // Where our view goes when it replaces a card: beside the card's full-screen layer (not inside it,
@@ -590,6 +1182,13 @@ internal static class Expand
         _canvas = null;
         _m = null;
         Keep.Clear();
+        NameCells.Clear();
+        DropLinks();
+        DropRows();
+        DropAsks();
+        _buildNext = null;
+        DotNames.Clear();
+        _namesDue = false;
         Note("expand: closed (" + why + ")");
     }
 
@@ -765,14 +1364,18 @@ internal static class Expand
     // (its .HasSIClickable class) on the name and on its small button wrapper, once per header.
     private static IntPtr _tabsMarked;
 
+    private static VisualElement _header;
     private static VisualElement Header()
     {
+        // 0.7.59: found once while it stays attached (the search climbs to large ancestors)
+        if (_header != null && _header.panel != null) return _header;
+        _header = null;
         int up = 0;
         for (var a = _switch?.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
         {
             VisualElement h = null;
             try { h = a.Q("ReportHeader", (string)null); } catch { }
-            if (h != null) return h;
+            if (h != null) return _header = h;
         }
         return null;
     }
@@ -923,24 +1526,48 @@ internal static class Expand
             _lastRect = r;
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
-            Note($"expand: pinned to {r} in #{parent.name}");
+            if (_pinNotes++ < 4) Note($"expand: pinned to {r} in #{parent.name}");
         }
     }
 
     // ---- reading the tile ------------------------------------------------------------------
 
-    private static Model Read(VisualElement tile)
+    // names: false for the other tiles' measures (Pool), which never show names (0.7.83: each of their points' names was
+    // asked for, hundreds of asks in the frame that built the view)
+    // team: the tile is on Team Analytics (null: the open view's grid says; the pool read ahead passes its own grid's)
+    private static Model Read(VisualElement tile, bool names = true, bool? team = null)
     {
         var m = new Model();
         FMScatterChart scatter = null;
         FMSpiderChart spider = null;
         string xAxis = "", yAxis = "";
         var axes = new List<string>();
-        foreach (var t in Walk(tile))
+        // 0.7.83 (review): one pass in screen order, each element's display looked at once (a hidden element's branch is
+        // left whole); every element used to look at all its ancestors' display up to the tile, many times over in a deep
+        // tile, on every read
+        var stack = new Stack<VisualElement>(64);
+        stack.Push(tile);
+        int looked = 0;
+        while (stack.Count > 0 && looked++ < 20000)
         {
-            if (!Displayed(t, tile)) continue;
-            scatter ??= t.TryCast<FMScatterChart>();
-            spider ??= t.TryCast<FMSpiderChart>();
+            var t = stack.Pop();
+            if (t.Pointer != tile.Pointer && t.resolvedStyle.display == DisplayStyle.None)
+            {
+                // 0.7.78 (code sweep 18 Dec): Captions hides FM's competition line (#Title, olr-scatter-caption) when every
+                // tile shows the same one; the opened tile still names its competition in the bar (its parent is shown:
+                // hidden branches are never entered)
+                if (m.Comp == "" && t.name == "Title" && t.ClassListContains("olr-scatter-caption")) { string ct = TextOf(t); if (!string.IsNullOrWhiteSpace(ct)) m.Comp = Clean(ct); }
+                continue;
+            }
+            var th = t.hierarchy;
+            for (int i = th.childCount - 1; i >= 0; i--) { var c = th[i]; if (c != null) stack.Push(c); }
+            // 0.7.83: no casts once the scatter is found (the view uses it over any spider); the spider looked for
+            // only until one is found
+            if (scatter == null)
+            {
+                scatter = t.TryCast<FMScatterChart>();
+                if (scatter == null && spider == null) spider = t.TryCast<FMSpiderChart>();
+            }
             string txt = TextOf(t);
             if (txt == null) continue;
             if (t.name == "title-text" && m.Caption == "") m.Caption = Clean(txt).Replace("★", "").Trim();
@@ -960,27 +1587,58 @@ internal static class Expand
         var sig = new StringBuilder().Append(tile.Pointer.ToString()).Append('|').Append(m.Caption).Append('|').Append(m.Summary.Length).Append('|').Append(m.Chip);
         if (scatter != null)
         {
-            var sc = ReadScatter(scatter);
+            var sc = ReadScatter(scatter, names);
             if (sc == null) return null;
             sc.XLabel = xAxis; sc.YLabel = yAxis;
             m.Scatter = sc;
-            sig.Append("|sc").Append(sc.Pts.Count).Append('|').Append(sc.Pts.Count(p => p.Name != ""));
+            // 0.7.83: the names themselves count (the number named didn't change when one name replaced another)
+            int nh = 17;
+            foreach (var p in sc.Pts) nh = unchecked(nh * 31 + (p.Name ?? "").GetHashCode()) ^ (p.Raw ?? "").Length;
+            sig.Append("|sc").Append(sc.Pts.Count).Append('|').Append(sc.Pts.Count(p => p.Name != "")).Append('|').Append(nh);
         }
         else if (spider != null)
         {
             m.Stats = KeyFindings.Stats(spider);
             if (m.Stats == null || m.Stats.Count < 3) return null;
+            // 0.7.84: our team's pizza: the clubs' own figures where Team Analytics' scatters gave them (and the view is
+            // made again when more of them come)
+            int lf = (team ?? TeamGrid) ? KeyFindings.ApplyLeague(m.Stats, Captions.LineOf(spider), "tile '" + m.Caption + "'") : 0;
             foreach (var s in m.Stats) sig.Append('|').Append(s.Subj.ToString("R", CultureInfo.InvariantCulture));
+            sig.Append("|lf").Append(lf);
         }
         else return null;
         m.Sig = sig.ToString();
         return m;
     }
 
-    private static readonly Dictionary<IntPtr, (string Raw, string Name)> NameCache = new();
+    // 0.7.78 (code sweep 18 Dec): each entry keeps its reference, so FM can't free it and hand its address to another
+    // team or player while the name is cached; an unanswered ask is repeated twice, 4 s apart; the cache and the
+    // asks are dropped with each Data Hub visit and capped.
+    private sealed class NameHit { public string Raw, Name; public DynamicReference Ref; public float At; public int Asks; }
+    private static readonly Dictionary<IntPtr, NameHit> NameCache = new();
     private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
+    private static readonly List<float> HandleAt = new();   // when each ask in Handles was made (same order)
+    private static bool _nameDue;   // an asked name arrived: read the tile again soon (past the 10 s gate)
 
-    private static Sc ReadScatter(FMScatterChart ch)
+    private static void DropNames()
+    {
+        NameCache.Clear();
+        AnsweredBy.Clear();
+        Fm.Release(Handles);
+        HandleAt.Clear();
+        _nameDue = false;
+        DropAsks();
+    }
+
+    // The least and most of the finite values (NaN, NaN when there are none).
+    private static (float Lo, float Hi) Span(IEnumerable<float> vs)
+    {
+        float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
+        foreach (var v in vs) { if (float.IsNaN(v) || float.IsInfinity(v)) continue; if (v < lo) lo = v; if (v > hi) hi = v; }
+        return lo > hi ? (float.NaN, float.NaN) : (lo, hi);
+    }
+
+    private static Sc ReadScatter(FMScatterChart ch, bool names)
     {
         var data = ch.ChartData;
         var pts = data?.DataPoints;
@@ -992,12 +1650,13 @@ internal static class Expand
             if (p == null) continue;
             var pt = new Pt { V = p.Value };
             try { pt.Own = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
-            var r = p.DataRef;
+            var r = names ? p.DataRef : null;
             if (r != null)
             {
                 if (!_refsDumped) { _refsDumped = true; DumpRef(r); }
-                var (raw, name) = NameOf(r);
+                var (raw, name, due) = NameCached(r);
                 pt.Raw = raw; pt.Name = name ?? "";
+                if (due) pt.Ref = r;
             }
             sc.Pts.Add(pt);
         }
@@ -1013,21 +1672,138 @@ internal static class Expand
         }
         catch (Exception e) { Note("expand: quadrants: " + e.Message); }
 
-        sc.XLo = sc.Pts.Min(p => p.V.x); sc.XHi = sc.Pts.Max(p => p.V.x);
-        sc.YLo = sc.Pts.Min(p => p.V.y); sc.YHi = sc.Pts.Max(p => p.V.y);
+        // 0.7.84 (second review): from the dots with numbers (Min gives NaN when any is NaN: a score of 50, a range of
+        // nothing under "League" labels)
+        (sc.XLo, sc.XHi) = Span(sc.Pts.Select(p => p.V.x));
+        (sc.YLo, sc.YHi) = Span(sc.Pts.Select(p => p.V.y));
         var byX = sc.Pts.OrderByDescending(p => p.V.x).ToList();
         var byY = sc.Pts.OrderByDescending(p => p.V.y).ToList();
         for (int i = 0; i < byX.Count; i++) byX[i].RankX = i + 1;
         for (int i = 0; i < byY.Count; i++) byY[i].RankY = i + 1;
+        // 0.7.83 (review): names not known yet are asked for in later frames, a few a frame (AskStep): ours first, then the
+        // league table from its top. The model keeps no references.
+        if (names)
+        {
+            foreach (var p in sc.Pts.Where(q => q.Ref != null).OrderByDescending(q => q.Own).ThenBy(q => _sortByX ? q.RankX : q.RankY))
+                if (AskQd.Add(p.Ref.Pointer)) AskQ.Enqueue(p.Ref);
+            foreach (var p in sc.Pts) p.Ref = null;
+        }
         return sc;
+    }
+
+    // 0.7.83 (review): a point's name from the cache only (null until known), and whether it is to be asked for: never
+    // asked, or unanswered 4 s after the last ask (at most 3 asks). Asking (the record's fields read, then one ask of ~50 us
+    // or more) was done for every point in the frame that read the tile: 80 asks on a Player Analytics tile.
+    private static (string Raw, string Name, bool Due) NameCached(DynamicReference r)
+    {
+        if (!NameCache.TryGetValue(r.Pointer, out var hit)) return (null, null, true);
+        if (hit.Name != null) return (hit.Raw, hit.Name, false);
+        return (null, null, hit.Asks < 3 && Time.realtimeSinceStartup - hit.At >= 4f);
+    }
+
+    private static readonly Queue<DynamicReference> AskQ = new();
+    private static readonly HashSet<IntPtr> AskQd = new();
+    private static int _askFrames, _asksMade, _askNotes;
+    private static double _askMs, _askMax;
+
+    // The queued names asked for until 1 ms has gone (at least one a frame).
+    private static void AskStep()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        float now = Time.realtimeSinceStartup;
+        int made = 0;
+        while (AskQ.Count > 0 && (made == 0 || sw.Elapsed.TotalMilliseconds < 1.0))
+        {
+            var r = AskQ.Dequeue();
+            AskQd.Remove(r.Pointer);
+            made++;
+            try
+            {
+                var (_, name) = NameOf(r);
+                // a name in the record itself: picked up by a read a quarter of a second on, as FM's answers are
+                if (name != null) { _nameDue = true; if (_readAt > now + 0.25f) _readAt = now + 0.25f; }
+            }
+            catch { }
+        }
+        double ms = sw.Elapsed.TotalMilliseconds;
+        _askFrames++;
+        _asksMade += made;
+        _askMs += ms;
+        if (ms > _askMax) _askMax = ms;
+        if (AskQ.Count > 0) return;
+        if (_askNotes++ < 6) Out.Line($"expand: {_asksMade} name(s) on '{_m?.Caption}' asked for over {_askFrames} frame(s), {_askMs:0.0} ms in all, at most {_askMax:0.0} ms a frame");
+        _askFrames = _asksMade = 0;
+        _askMs = _askMax = 0;
+    }
+
+    private static void DropAsks()
+    {
+        AskQ.Clear();
+        AskQd.Clear();
+        _askFrames = _asksMade = 0;
+        _askMs = _askMax = 0;
+    }
+
+    // ---- 0.7.83 (review): work made a little a frame after the build ------------------------------------------------
+    //
+    // One kind a frame, until ~1 ms has gone (at least one item): the rows of the first screenful, then the name asks and
+    // the other rows in turn, then the link texts. Never in a frame that read the tile, built the view or placed its
+    // labels (Tick).
+
+    private static readonly List<Action> RowQ = new();
+    private static int _rowFirst, _rowFrames, _rowsMade, _rowNotes, _rowFails;
+    private static double _rowMs, _rowMax;
+
+    private static bool _rowTurn;
+
+    private static void Work()
+    {
+        // 0.7.83 (second review): after the first screenful the other rows and the name asks take turns a frame each (the
+        // table stopped at its first screenful until every name was asked for)
+        if (RowQ.Count > 0 && AskQ.Count > 0 && _rowFirst == 0) _rowTurn = !_rowTurn;
+        if (RowQ.Count > 0 && (_rowFirst > 0 || AskQ.Count == 0 || _rowTurn)) { MakeRows(); return; }
+        if (AskQ.Count > 0) { AskStep(); return; }
+        MakeLinks();
+    }
+
+    private static void MakeRows()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int i = 0;
+        while (i < RowQ.Count && (i == 0 || sw.Elapsed.TotalMilliseconds < 1.0))
+        {
+            var a = RowQ[i++];
+            try { a(); } catch (Exception e) { if (_rowFails++ < 3) Note("expand: row: " + e.Message); }
+        }
+        RowQ.RemoveRange(0, Math.Min(i, RowQ.Count));
+        _rowFirst = Math.Max(0, _rowFirst - i);
+        double ms = sw.Elapsed.TotalMilliseconds;
+        _rowFrames++;
+        _rowsMade += i;
+        _rowMs += ms;
+        if (ms > _rowMax) _rowMax = ms;
+        if (RowQ.Count > 0) return;
+        if (_rowNotes++ < 6) Out.Line($"expand: {_rowsMade} row(s) on '{_m?.Caption}' made over {_rowFrames} frame(s) after the build, {_rowMs:0.0} ms in all, at most {_rowMax:0.0} ms a frame");
+        DropRows();
+    }
+
+    private static void DropRows()
+    {
+        RowQ.Clear();
+        _rowFirst = 0;
+        _rowFrames = _rowsMade = 0;
+        _rowMs = _rowMax = 0;
     }
 
     // A point's team or player name: a link string in its record (FM's "\x01<data>\x02Name\x01"), else a
     // field called something with "name", else asked for through FM's bindings (answers arrive later).
     private static (string Raw, string Name) NameOf(DynamicReference r)
     {
-        if (NameCache.TryGetValue(r.Pointer, out var hit)) return hit;
+        float now = Time.realtimeSinceStartup;
+        if (NameCache.TryGetValue(r.Pointer, out var hit) && (hit.Name != null || hit.Asks >= 3 || now - hit.At < 4f))
+            return (hit.Raw, hit.Name);
         string raw = null, name = null;
+        bool hasPlayer = false, hasPerson = false, hasTeam = false;
         try
         {
             foreach (var kv in r)
@@ -1036,41 +1812,81 @@ internal static class Expand
                 try { s = kv.Value?.AsString(); } catch { }
                 if (string.IsNullOrEmpty(s)) continue;
                 if (s.IndexOf('\x02') >= 0) { raw = s; name = Fm.Text(s); break; }
-                if (name == null && Fm.PropName(kv.Key).ToLowerInvariant().Contains("name")) name = Fm.Text(s);
+                string k = Fm.PropName(kv.Key);
+                // 0.7.83: a filled reference gives text (its type's name), an empty one none: Player in Player
+                // Analytics, Team in Team Analytics (dumped 14 to 19 Dec)
+                if (k == "Player") hasPlayer = true;
+                else if (k == "Person") hasPerson = true;
+                else if (k == "Team") hasTeam = true;
+                if (name == null && k.ToLowerInvariant().Contains("name")) name = Fm.Text(s);
             }
         }
         catch { }
-        if (!string.IsNullOrWhiteSpace(name)) { NameCache[r.Pointer] = (raw, name); return (raw, name); }
-        NameCache[r.Pointer] = (null, null);
-        Ask(r);
+        if (NameCache.Count > 3000) { DropNames(); hit = null; }
+        if (!string.IsNullOrWhiteSpace(name)) { NameCache[r.Pointer] = new NameHit { Raw = raw, Name = name, Ref = r, At = now }; return (raw, name); }
+        if (hit == null) { hit = new NameHit { Ref = r }; NameCache[r.Pointer] = hit; }
+        hit.At = now;
+        hit.Asks++;
+        // 0.7.83: the first ask is for the filled reference's name only (four asks a point made the opening frame 5 to
+        // 6 ms longer); a repeat, or a record with none of them filled, asks all four as before
+        string[] paths = hit.Asks > 1 ? AllNamePaths
+            : hasPlayer ? PlayerName : hasPerson ? PersonName : hasTeam ? TeamName : AllNamePaths;
+        Ask(r, hit, paths);
         return (null, null);
     }
 
-    private static void Ask(DynamicReference r)
+    private static readonly string[] AllNamePaths = { "Player.Name", "Person.Name", "Name", "Team.Name" };
+    private static readonly string[] PlayerName = { "Player.Name" }, PersonName = { "Person.Name" }, TeamName = { "Team.Name" };
+
+    private static void Ask(DynamicReference r, NameHit hit, string[] paths)
     {
         var key = r.Pointer;
+        float asked = Time.realtimeSinceStartup;
         bool done = false, person = false;
-        foreach (var path in new[] { "Player.Name", "Person.Name", "Name", "Team.Name" })
+        foreach (var path in paths)
         {
             bool isPerson = path.StartsWith("P");
             try
             {
-                Handles.Add(Fm.Request(Fm.AsTyped(r), path, v =>
+                var h = Fm.Request(Fm.AsTyped(r), path, v =>
                 {
-                    // A player's own name wins over his club's, whichever answers first (Player Analytics).
+                    // A player's own name wins over the club's, whichever answers first (Player Analytics).
                     if (v == null || person || (done && !isPerson)) return;
                     string s = null;
                     try { s = v.AsString(); } catch { }
                     if (string.IsNullOrWhiteSpace(s)) return;
+                    // an answer for a visit already dropped is ignored (its address may name someone else now)
+                    if (!NameCache.TryGetValue(key, out var cur) || cur != hit) return;
                     done = true;
                     person = isPerson;
-                    NameCache[key] = (s.IndexOf('\x02') >= 0 ? s : null, Fm.Text(s));
-                    _readAt = 0; // pick the name up on the next tick
-                }));
+                    AnsweredBy[path] = AnsweredBy.TryGetValue(path, out var c) ? c + 1 : 1;
+                    hit.Raw = s.IndexOf('\x02') >= 0 ? s : null;
+                    hit.Name = Fm.Text(s);
+                    // 0.7.78: picked up by a read a quarter of a second on, so names arriving together make one read
+                    float soon = Time.realtimeSinceStartup + 0.25f;
+                    if (_readAt > soon) _readAt = soon;
+                    _nameDue = true;
+                });
+                Handles.Add(h);
+                HandleAt.Add(asked);
             }
             catch { }
         }
-        if (Handles.Count > 600) Fm.Release(Handles);
+        // 0.7.78: only asks older than 10 s are let go (a newer one may not be answered yet; letting it go lost the name
+        // for good), and the oldest beyond 3,000
+        if (Handles.Count > 600)
+        {
+            int n = 0;
+            while (n < HandleAt.Count && asked - HandleAt[n] > 10f) n++;
+            if (Handles.Count - n > 3000) n = Handles.Count - 3000;
+            if (n > 0)
+            {
+                var old = Handles.GetRange(0, n);
+                Handles.RemoveRange(0, n);
+                HandleAt.RemoveRange(0, n);
+                Fm.Release(old);
+            }
+        }
     }
 
     private static void DumpRef(DynamicReference r)
@@ -1101,12 +1917,21 @@ internal static class Expand
 
     private static void Build(Model m)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         _m = m;
         _bar.Clear();
         _body.Clear();
         _canvas = null;
         Keep.Clear();
+        NameCells.Clear();
+        DropLinks();
+        DropRows();
         _placed = default;
+        _namesDue = false;
+        DotNames.Clear();
+        _builtAt = Time.realtimeSinceStartup;
+        _missingAt = _builtAt + 4f;
+        _allNamedNoted = false;
 
         // Top bar: Back, Previous, Next (top left, Nathan's green boxes), then what this is.
         var tiles = Tiles(_grid);
@@ -1132,7 +1957,9 @@ internal static class Expand
         centre.style.flexShrink = 0;
         string comp = CompText(m.Comp);
         if (comp == "") comp = CompText(GridComp());
-        if (comp != "") _lastComp = comp; else comp = _lastComp;
+        // 0.7.78: the last tile's competition stands in only on the same grid (it was kept across screens and saves)
+        if (comp != "") { _lastComp = comp; _lastCompGrid = _grid?.Pointer ?? IntPtr.Zero; }
+        else if (_grid != null && _lastCompGrid == _grid.Pointer) comp = _lastComp;
         if (comp != "")
         {
             var cl = Lbl(centre, comp, 14, Text, true);
@@ -1154,11 +1981,179 @@ internal static class Expand
             _body.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.In(_body, 0.2f, 0.3f);
         }
-        Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}");
+        if (_builtNotes++ < 6) Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}: read {_readMs:0.0} ms, built in {sw.Elapsed.TotalMilliseconds:0.0} ms, {RowQ.Count} row(s) and {AskQ.Count} name ask(s) to follow");
     }
 
     private static string _lastComp = "";
+    private static IntPtr _lastCompGrid;
     private static IntPtr _fadedTile;
+
+    // ---- 0.7.83: the league table's names -------------------------------------------------------------
+    //
+    // Each name in THE LEAGUE is FM's own link text (click opens the profile, hover shows FM's card), and each takes
+    // long to make: the view made them all in one frame, and made the whole view again when FM's answers to the name
+    // asks came in (19 Dec, 0.7.82: a frame of 34 ms with 29 players; 15 Dec: 49 ms with 62). Now every name is plain
+    // text at first (in FM's text font), names that come in later are written into that text, and the link texts
+    // replace the plain ones a few a frame, top down.
+
+    private sealed class NameSlot
+    {
+        public Pt P;
+        public VisualElement Cell;
+        public Label Plain;           // the plain text, until the link replaces it
+        public string Shown, Linked;  // the plain text's words; the link string made
+        public bool Queued;
+        public bool NoLink;           // 0.7.83: plain text only (the left box's table of our players)
+    }
+
+    private static readonly List<NameSlot> NameCells = new();   // in the table's order
+    private static readonly List<NameSlot> LinkQ = new();
+    private static bool _openedNow;
+    private static int _linkNotes, _linkFrames, _linksMade;
+    private static double _linkMs, _linkMax;
+
+    private static bool Linkable(Pt p) => !string.IsNullOrEmpty(p.Raw) && p.Raw.IndexOf('\x02') >= 0;
+    private static int _linkFails;
+
+    // One name: FM's link text where the point has a link string, else plain text. False when nothing was to be made.
+    // A link that fails leaves the plain name in its place (and the error goes to the caller's log line).
+    private static bool MakeLink(NameSlot slot)
+    {
+        if (slot.Cell.panel == null || (slot.Plain == null && slot.Linked == slot.P.Raw)) return false;
+        var p = slot.P;
+        slot.Cell.Clear();
+        if (Linkable(p))
+        {
+            try
+            {
+                Fill(NameLink(slot.Cell, p.Raw, Words(p), 13, p.Own ? Pop : Text, p.Own));
+                slot.Plain = null;
+                slot.Linked = p.Raw;
+                return true;
+            }
+            catch
+            {
+                slot.Cell.Clear();
+                PlainName(slot);
+                throw;
+            }
+        }
+        PlainName(slot);
+        return true;
+    }
+
+    private static void PlainName(NameSlot slot)
+    {
+        var p = slot.P;
+        var l = Lbl(slot.Cell, Words(p), 13, p.Own ? Pop : Text, p.Own);
+        l.AddToClassList("sitext");
+        l.style.unityTextAlign = TextAnchor.MiddleLeft;
+        Fill(l);
+        slot.Plain = l;
+        slot.Shown = Words(p);
+        slot.Linked = null;
+    }
+    private static string Words(Pt p) => p.Name == "" ? "-" : p.Name;
+
+    private static void NameSlotIn(VisualElement cell, Pt p, bool link = true)
+    {
+        var l = Lbl(cell, Words(p), 13, p.Own ? Pop : Text, p.Own);
+        l.AddToClassList("sitext");   // FM's text font, as the link text that replaces it
+        l.style.unityTextAlign = TextAnchor.MiddleLeft;
+        Fill(l);
+        var slot = new NameSlot { P = p, Cell = cell, Plain = l, Shown = Words(p), NoLink = !link };
+        NameCells.Add(slot);
+        if (link && Linkable(p)) { slot.Queued = true; LinkQ.Add(slot); }
+    }
+
+    private static void DropLinks()
+    {
+        foreach (var q in LinkQ) q.Queued = false;
+        LinkQ.Clear();
+        _linkFrames = _linksMade = 0;
+        _linkMs = _linkMax = 0;
+    }
+
+    // The same tile's same points (values, ours, axes, averages, FM's notes): only their names may differ.
+    private static bool SamePoints(Model a, Model b)
+    {
+        var x = a?.Scatter; var y = b?.Scatter;
+        if (x == null || y == null) return false;
+        if (a.Caption != b.Caption || a.Summary != b.Summary || a.Chip != b.Chip || a.Comp != b.Comp) return false;
+        if (x.XLabel != y.XLabel || x.YLabel != y.YLabel || x.XM != y.XM || x.YM != y.YM) return false;
+        if (x.Pts.Count != y.Pts.Count || x.Quads.Count != y.Quads.Count) return false;
+        for (int i = 0; i < x.Pts.Count; i++)
+            if (x.Pts[i].V != y.Pts[i].V || x.Pts[i].Own != y.Pts[i].Own) return false;
+        for (int i = 0; i < x.Quads.Count; i++)
+            if (x.Quads[i] != y.Quads[i]) return false;
+        return true;
+    }
+
+    // Names that came in: written into the points on show (the graph's hover tip reads them), the plain texts,
+    // and the names beside the dots (placed again on the next tick); their link texts queued.
+    private static void Rename(Model m)
+    {
+        var shown = _m.Scatter.Pts;
+        var read = m.Scatter.Pts;
+        bool any = false;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            var p = shown[i];
+            if (p.Name == read[i].Name && p.Raw == read[i].Raw) continue;
+            p.Name = read[i].Name;
+            p.Raw = read[i].Raw;
+            any = true;
+        }
+        if (!any) return;
+        _namesDue = true;   // 0.7.83: only the names beside the dots are placed again (Place)
+        foreach (var slot in NameCells)
+        {
+            var p = slot.P;
+            if (slot.Plain != null && slot.Shown != Words(p)) { slot.Shown = Words(p); slot.Plain.text = slot.Shown; }
+            if (slot.NoLink) continue;
+            bool stale = slot.Plain != null ? Linkable(p) : slot.Linked != p.Raw;
+            if (stale && !slot.Queued) { slot.Queued = true; LinkQ.Add(slot); }
+        }
+        if (!_allNamedNoted && shown.TrueForAll(q => q.Name != ""))
+        {
+            _allNamedNoted = true;
+            if (_namedNotes++ < 6)
+                Out.Line($"expand: all {shown.Count} names on '{_m.Caption}' in {Time.realtimeSinceStartup - _builtAt:0.0} s after the build (answered by {Answers()})");
+        }
+    }
+
+    private static bool _allNamedNoted;
+    private static int _namedNotes;
+    // 0.7.83: which name path answered, for the log (Player.Name in Player Analytics, Team.Name in Team Analytics)
+    private static readonly Dictionary<string, int> AnsweredBy = new();
+    private static string Answers() => AnsweredBy.Count == 0 ? "the records themselves" : string.Join(", ", AnsweredBy.Select(kv => $"{kv.Key} {kv.Value}"));
+
+    // The queued link texts, until 1 ms has gone (at least one a frame). 0.7.83: 1 ms (was 2), and a link that fails is
+    // dropped from the queue and logged (it was made again every frame).
+    private static void MakeLinks()
+    {
+        if (LinkQ.Count == 0) return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int i = 0, made = 0;
+        while (i < LinkQ.Count && (made == 0 || sw.Elapsed.TotalMilliseconds < 1.0))
+        {
+            var slot = LinkQ[i++];
+            slot.Queued = false;
+            try { if (MakeLink(slot)) made++; }
+            catch (Exception e) { if (_linkFails++ < 3) Note("expand: name link: " + e.Message); }
+        }
+        LinkQ.RemoveRange(0, i);
+        double ms = sw.Elapsed.TotalMilliseconds;
+        _linkFrames++;
+        _linksMade += made;
+        _linkMs += ms;
+        if (ms > _linkMax) _linkMax = ms;
+        if (LinkQ.Count > 0) return;
+        if (_linksMade > 0 && _linkNotes++ < 6)
+            Out.Line($"expand: {_linksMade} name link(s) on '{_m?.Caption}' made over {_linkFrames} frame(s), {_linkMs:0.0} ms in all, at most {_linkMax:0.0} ms a frame ({_m?.Scatter?.Pts.Count(q => q.Name != "") ?? 0} of {_m?.Scatter?.Pts.Count ?? 0} named)");
+        _linkFrames = _linksMade = 0;
+        _linkMs = _linkMax = 0;
+    }
 
     // FM writes the competition line as "Eredivisie, This Season" on some tiles and leaves it off others.
     // One form everywhere: "Eredivisie · This Season".
@@ -1180,11 +2175,19 @@ internal static class Expand
             {
                 if (t.name != "Title") continue;
                 string txt = TextOf(t);
-                if (!string.IsNullOrWhiteSpace(txt) && Displayed(t, _grid)) return txt;
+                if (!string.IsNullOrWhiteSpace(txt) && (Displayed(t, _grid) || CaptionHidden(t, _grid))) return txt;
             }
         }
         catch (Exception e) { Note("expand: comp: " + e.Message); }
         return "";
+    }
+
+    // FM's competition line hidden by Captions alone: the #Title itself is out of the layout, everything above it shown.
+    private static bool CaptionHidden(VisualElement t, VisualElement top)
+    {
+        if (t.name != "Title" || !t.ClassListContains("olr-scatter-caption")) return false;
+        var p = t.hierarchy.parent;
+        return p != null && Displayed(p, top);
     }
 
     private static void Go(int step)
@@ -1267,23 +2270,40 @@ internal static class Expand
 
     // ---- scatter view --------------------------------------------------------------------------
 
+    // Player Analytics: each dot a player, several of them ours.
+    private static bool PlayerGrid => _grid != null && _grid.name.EndsWith("PlayerAnalytics");
+    // 0.7.84: Team Analytics in the Data Hub (#ScalableBindableGridLayoutElement_TeamAnalysis): each dot a club, its
+    // pizzas our team's
+    private static bool TeamGrid => _grid != null && !_elsewhere && _grid.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);
+
     private static void BuildScatter(Model m)
     {
         var sc = m.Scatter;
-        var own = sc.Pts.FirstOrDefault(p => p.Own);
+        var owns = sc.Pts.Where(p => p.Own).ToList();
+        // our team (Team Analytics): one point. 0.7.83: Player Analytics marks several of our players, and the box showed
+        // the first one's numbers as "OURS" (19 Dec, 3 to 5 ours on each tile): they get a table of their own
+        var own = owns.Count == 1 ? owns[0] : null;
+        bool players = owns.Count > 1 || PlayerGrid;
 
-        // Left: what FM's analyst says, and our two numbers with ranks.
+        // Left: what FM's analyst says, and our numbers with ranks.
         var left = Box(_body, "SUMMARY", 540);   // 0.7.30 (A1214-D05): 420 cut measure names
         if (m.Summary != "") Para(left, m.Summary, 14, Text).style.marginTop = 12;
-        if (own != null)
+        if (players)
+        {
+            if (owns.Count > 0) OurPlayers(left, sc, owns);
+            Quadrants(left, sc, owns.Count > 0);
+            Spacer(left);
+        }
+        else if (own == null) { Quadrants(left, sc, false); Spacer(left); }
+        else
         {
             var t = Table(left, 14);
-            THead(t, ("OURS", 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
+            THead(t, (Marked(1).ToUpperInvariant(), 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
             TRow(t, false, (Short(sc.YLabel), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
             TRow(t, false, (Short(sc.XLabel), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
         // Related measures from the other tiles (same Choose Visuals category first), as score bars.
-        if (own != null && sc.Pts.Count(p => p.Own) == 1)
+        if (!players && own != null)
         {
             var rel = Related(m, 14).Where(i => !i.Here && Key(i.S.Name) != Key(sc.XLabel) && Key(i.S.Name) != Key(sc.YLabel)).Take(12).ToList();
             if (rel.Count > 0)
@@ -1295,29 +2315,34 @@ internal static class Expand
                 rsv.style.flexGrow = 1;
                 rsv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
                 left.Add(rsv);
-                foreach (var it in rel)
+                // 0.7.83 (review): made in the frames after the build (Work), with the league table's first screenful
+                var box = rsv.contentContainer;
+                foreach (var it0 in rel)
                 {
-                    var st = it.S;
-                    int scv = Score(st);
-                    var r = Row(rsv.contentContainer);
-                    r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
-                    var nl = Lbl(r, Nice(st), 12, Soft);
-                    nl.style.width = 250; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;   // whole names (A1214-D05)
-                    var vl = Lbl(r, Num(st.Subj), 12, Charts.Band(st.T), true);
-                    vl.style.width = 52; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.flexShrink = 0;
-                    var bar = Slots.Bar(r, scv / 100f, Charts.Band(st.T), 7, Track);
-                    bar.style.flexGrow = 1; bar.style.marginLeft = 10; bar.style.marginRight = 8;
-                    // 0.7.31 (A1214-D06): one kind of figure in the column: league rank, or a dash where FM gives
-                    // no rank (the bar and the hover tip still give its score).
-                    var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : "\u2013", 12, it.Rank > 0 ? Charts.Band(st.T) : Muted, true);
-                    rk.style.width = 40; rk.style.unityTextAlign = TextAnchor.MiddleRight; rk.style.flexShrink = 0;
-                    var ss = it;
-                    Tip.Add(r, (_, __) => MeasureTip(ss));
+                    var it = it0;
+                    RowQ.Add(() =>
+                    {
+                        var st = it.S;
+                        int scv = Score(st);
+                        var r = Row(box);
+                        r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+                        var nl = Lbl(r, Nice(st), 12, Soft);
+                        nl.style.width = 250; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;   // whole names (A1214-D05)
+                        var vl = Lbl(r, Num(st.Subj), 12, Charts.Band(st.T), true);
+                        vl.style.width = 52; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.flexShrink = 0;
+                        var bar = Slots.Bar(r, scv / 100f, Charts.Band(st.T), 7, Track);
+                        bar.style.flexGrow = 1; bar.style.marginLeft = 10; bar.style.marginRight = 8;
+                        // 0.7.31 (A1214-D06): one kind of figure in the column: league rank, or a dash where FM gives
+                        // no rank (the bar and the hover tip still give its score).
+                        var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : "\u2013", 12, it.Rank > 0 ? Charts.Band(st.T) : Muted, true);
+                        rk.style.width = 40; rk.style.unityTextAlign = TextAnchor.MiddleRight; rk.style.flexShrink = 0;
+                        Tip.Add(r, (_, __) => MeasureTip(it));
+                    });
                 }
+                _rowFirst += rel.Count;
             }
-            else { var sp = new VisualElement(); sp.style.flexGrow = 1; left.Add(sp); }
+            else Spacer(left);
         }
-        else { var sp = new VisualElement(); sp.style.flexGrow = 1; left.Add(sp); }
         var how = Para(left, "Each dot is a " + (_grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
         how.style.marginTop = 12;
 
@@ -1328,7 +2353,8 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        Swatch(legend, Pop, own != null ? "Us" : "Selected", true);
+        // 0.7.83 (review): named for what they are (it said "Selected" for Player Analytics' several players of ours)
+        if (owns.Count > 0) Swatch(legend, Pop, Marked(owns.Count), true);
         Swatch(legend, Hex(0x8A95A5), "Others", false);
         var dl = new VisualElement(); dl.style.width = 18; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.5f); dl.style.marginLeft = 18; dl.style.marginRight = 7;
         legend.Add(dl);
@@ -1367,16 +2393,89 @@ internal static class Expand
         var t2 = Table(sv.contentContainer, 0);
         THead(t2, ("#", 34, true), ("NAME", 0, false), ("Y", 74, true), ("X", 74, true));
         int n = sc.Pts.Count;
-        var order = _sortByX ? sc.Pts.OrderBy(p => p.RankX) : sc.Pts.OrderBy(p => p.RankY);
-        foreach (var p in order)
+        bool byX = _sortByX;
+        var order = (byX ? sc.Pts.OrderBy(p => p.RankX) : sc.Pts.OrderBy(p => p.RankY)).ToList();
+        // 0.7.83 (review): the rows are made in the frames after the build, a little a frame, the first screenful first
+        // (made in the build's frame, 80 of them on a Player Analytics tile)
+        foreach (var p0 in order)
         {
-            var r = TRowEl(t2, p.Own);
-            Cell(r, (_sortByX ? p.RankX : p.RankY).ToString(), 34, true, Muted);
+            var p = p0;
+            RowQ.Add(() =>
+            {
+                var r = TRowEl(t2, p.Own);
+                Cell(r, (byX ? p.RankX : p.RankY).ToString(), 34, true, Muted);
+                NameSlotIn(CellBox(r, 0, false), p);
+                // Values in their band colour (by place in the league on that axis); the sorted column bold.
+                Cell(r, Num(p.V.y), 74, true, Dim(RankColour(p.RankY, n), !byX), !byX);
+                Cell(r, Num(p.V.x), 74, true, Dim(RankColour(p.RankX, n), byX), byX);
+            });
+        }
+        _rowFirst += Math.Min(order.Count, 24);
+    }
+
+    // 0.7.83 (review): what the highlighted dots are. On the Data Hub they are ours (our team on Team Analytics, our players
+    // on Player Analytics); elsewhere (a player's profile) the screen marks its own subject, who may be at any club.
+    private static string Marked(int count) => _elsewhere ? "Selected"
+        : PlayerGrid ? (count == 1 ? "Our player" : "Our players")
+        : count == 1 ? "Us" : "Ours";
+
+    private static void Spacer(VisualElement parent) { var sp = new VisualElement(); sp.style.flexGrow = 1; parent.Add(sp); }
+
+    // 0.7.83: our players on the graph (Player Analytics), each with both numbers and their league ranks, in the order
+    // the league table is sorted. Names as plain text (they come in as FM answers; the league table has the links).
+    private static void OurPlayers(VisualElement left, Sc sc, List<Pt> owns)
+    {
+        int n = sc.Pts.Count;
+        var h = Lbl(left, owns.Count == 1 ? Marked(1).ToUpperInvariant() : $"{Marked(owns.Count).ToUpperInvariant()}  ·  {owns.Count}", 10.5f, Muted, true);
+        h.style.letterSpacing = 1f; h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
+        var t = Table(left, 0);
+        THead(t, ("NAME", 0, false), ("Y", 62, true), ("RANK", 72, true), ("X", 62, true), ("RANK", 72, true));
+        foreach (var p in _sortByX ? owns.OrderBy(q => q.RankX) : owns.OrderBy(q => q.RankY))
+        {
+            var r = TRowEl(t, false);
+            NameSlotIn(CellBox(r, 0, false), p, link: false);
+            Cell(r, Num(p.V.y), 62, true, RankColour(p.RankY, n), true);
+            Cell(r, $"{Tip.Ord(p.RankY)}/{n}", 72, true, RankColour(p.RankY, n));
+            Cell(r, Num(p.V.x), 62, true, RankColour(p.RankX, n), true);
+            Cell(r, $"{Tip.Ord(p.RankX)}/{n}", 72, true, RankColour(p.RankX, n));
+        }
+    }
+
+    // A point's quadrant, as FM numbers them (DrawScatter): 0 lower left, 1 upper left, 2 lower right, 3 upper right of the
+    // league averages.
+    private static int Zone(Pt p, Sc sc) => p.V.y >= sc.YM ? (p.V.x >= sc.XM ? 3 : 1) : (p.V.x >= sc.XM ? 2 : 0);
+
+    // 0.7.83: how the dots spread over FM's four quadrants (FM's notes in the graph's corners), FM's best first, with how
+    // many of them are ours.
+    private static void Quadrants(VisualElement left, Sc sc, bool ours)
+    {
+        if (sc.Quads.Count != 4 || sc.Quads.All(q => string.IsNullOrWhiteSpace(q.X) && string.IsNullOrWhiteSpace(q.Y))) return;
+        int hi = sc.Quads.Max(q => q.Score), lo = sc.Quads.Min(q => q.Score);
+        var h = Lbl(left, "BY QUADRANT", 10.5f, Muted, true);
+        h.style.letterSpacing = 1f; h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
+        var t = Table(left, 0);
+        string who = PlayerGrid ? "PLAYERS" : "TEAMS";
+        string mine = _elsewhere ? "SELECTED" : "OURS";
+        float mw = _elsewhere ? 80 : 60;
+        if (ours) THead(t, ("FM'S QUADRANT", 0, false), (who, 76, true), (mine, mw, true));
+        else THead(t, ("FM'S QUADRANT", 0, false), (who, 76, true));
+        foreach (var q in sc.Quads.OrderByDescending(q => q.Score))
+        {
+            int all = 0, mineN = 0;
+            foreach (var p in sc.Pts) if (Zone(p, sc) == q.Zone) { all++; if (p.Own) mineN++; }
+            Color col = q.Score == hi && hi != lo ? Charts.BandGreen : q.Score == lo && hi != lo ? Charts.BandViolet : Soft;
+            var r = TRowEl(t, false);
             var nc = CellBox(r, 0, false);
-            Fill(NameLink(nc, p.Raw, p.Name == "" ? "-" : p.Name, 13, p.Own ? Pop : Text, p.Own));
-            // Values in their band colour (by place in the league on that axis); the sorted column bold.
-            Cell(r, Num(p.V.y), 74, true, Dim(RankColour(p.RankY, n), !_sortByX), !_sortByX);
-            Cell(r, Num(p.V.x), 74, true, Dim(RankColour(p.RankX, n), _sortByX), _sortByX);
+            var dot = new VisualElement();
+            dot.style.width = 8; dot.style.height = 8; dot.style.marginRight = 8; dot.style.flexShrink = 0;
+            dot.style.backgroundColor = col;
+            Radius(dot, 4);
+            nc.Add(dot);
+            string note = string.Join("  ·  ", new[] { q.Y, q.X }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            var nl = Lbl(nc, note, 12.5f, col);
+            Fill(nl);
+            Cell(r, all.ToString(CultureInfo.InvariantCulture), 76, true, Soft);
+            if (ours) Cell(r, mineN.ToString(CultureInfo.InvariantCulture), mw, true, mineN > 0 ? Pop : Muted, mineN > 0);
         }
     }
 
@@ -1484,18 +2583,34 @@ internal static class Expand
     }
 
     // Labels (axis numbers, names, quadrant notes) need the canvas size: placed from Update once it is
-    // laid out, and again whenever it changes size.
-    private static void Place()
+    // laid out, and again whenever it changes size. 0.7.83: names that came in later only place the names beside the
+    // dots again (every label was made again); the time is logged for the first few. True when it placed anything.
+    private static bool _namesDue;
+    private static readonly List<VisualElement> DotNames = new();
+    private static int _placeNotes;
+
+    private static bool Place()
     {
-        if (_canvas == null || _m == null || _canvas.panel == null) return;
+        if (_canvas == null || _m == null || _canvas.panel == null) return false;
         var r = _canvas.contentRect;
-        if (float.IsNaN(r.width) || r.width < 50 || r.height < 50) return;
+        if (float.IsNaN(r.width) || r.width < 50 || r.height < 50) return false;
         var size = r.size;
-        if (Mathf.Abs(size.x - _placed.x) < 1 && Mathf.Abs(size.y - _placed.y) < 1) return;
-        _placed = size;
-        _canvas.Clear();
-        if (_m.Scatter != null) PlaceScatter(_canvas, r, _m.Scatter);
-        else PlaceSpider(_canvas, r, _m.Stats);
+        bool resized = Mathf.Abs(size.x - _placed.x) >= 1 || Mathf.Abs(size.y - _placed.y) >= 1;
+        if (!resized && !(_namesDue && _m.Scatter != null)) return false;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        _namesDue = false;
+        if (resized)
+        {
+            _placed = size;
+            _canvas.Clear();
+            DotNames.Clear();
+            if (_m.Scatter != null) PlaceScatter(_canvas, r, _m.Scatter);
+            else PlaceSpider(_canvas, r, _m.Stats);
+        }
+        else PlaceNames(_canvas, r, _m.Scatter);
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (_placeNotes++ < 6) Out.Line($"expand: {(resized ? "labels placed" : "names beside the dots placed again")} on '{_m.Caption}' in {ms:0.0} ms ({DotNames.Count} names shown)");
+        return true;
     }
 
     private static void PlaceScatter(VisualElement canvas, Rect r, Sc sc)
@@ -1544,8 +2659,19 @@ internal static class Expand
             }
         }
 
-        // Names beside the dots, ours first; a name that would overlap one already placed (or a corner note)
-        // is left to the hover tip.
+        PlaceNames(canvas, r, sc);
+    }
+
+    // Names beside the dots, ours first; a name that would overlap one already placed (or a corner note) is left to the
+    // hover tip. Those placed before are taken away first.
+    private static void PlaceNames(VisualElement canvas, Rect r, Sc sc)
+    {
+        foreach (var old in DotNames) old.RemoveFromHierarchy();
+        DotNames.Clear();
+        var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
+        var (ylo, yhi, _) = Axis(sc.YLo, sc.YHi);
+        var pr = Plot(r);
+        Vector2 At(float x, float y) => new(pr.x + pr.width * (x - xlo) / (xhi - xlo), pr.yMax - pr.height * (y - ylo) / (yhi - ylo));
         var taken = new List<Rect>();
         if (sc.Quads.Count == 4)
             foreach (var q in sc.Quads)
@@ -1578,6 +2704,7 @@ internal static class Expand
             if (spot == null) continue;
             taken.Add(spot.Value);
             var l = Abs(canvas, pt.Name, size, pt.Own ? Pop : Soft, spot.Value.x, spot.Value.y, spot.Value.width);
+            DotNames.Add(l);
             l.style.overflow = Overflow.Visible;
             l.style.textOverflow = TextOverflow.Clip;
             if (pt.Own) l.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -1627,14 +2754,20 @@ internal static class Expand
         public Stat S;
         public int Rank = -1, N;
         public bool Here;
+        public bool Pizza;   // from a pizza: its direction is FM's own flag, not read from the name
     }
 
     private static List<PoolItem> _pool;
     private static IntPtr _poolGrid;
-    private static int _poolCount;
-    private static float _poolAt;
+    private static int _poolVer, _poolGen, _poolBuilds;
+    private static bool _poolTeam;
+    private static bool _poolStopNoted;
 
-    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("Against|Conceded|Faced|Lost|Foul|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // A graph's axis gives no direction, so it is read from the name. Second review: "Fouls Against" (fouls won, higher
+    // better: Key Findings' "Fouls won / game") matched "Against" and "Foul"; third review: "Fouls Drawn" and "Fouls
+    // Suffered" (fouls won too) as well. A pizza's measure of the same name (FM's own flag) is preferred to this in the
+    // pool (FinishPool).
+    private static readonly System.Text.RegularExpressions.Regex LowerBetter = new("(?<!Fouls )Against|Conceded|Faced|Lost|Foul(?!s Against|s Won|s Drawn|s Suffered|ed)|Error|Mistake|PPDA|Opposition|Allowed|Offside|Card", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     private static string Key(string s)
     {
@@ -1643,65 +2776,146 @@ internal static class Expand
         return sb.ToString();
     }
 
+    // 0.7.83 (review): the measures are read a tile a frame while the page shows and no tile is open (Prepare), and kept
+    // while the same tiles show the same numbers (FM setting a chart's numbers on the grid makes them read again); a tile
+    // opened before they are ready reads them all at once, as before. Their categories are looked up when used (the page's
+    // categories may come after the read).
+    private sealed class PoolBuild
+    {
+        public VisualElement Grid;
+        public List<VisualElement> Tiles;
+        // 0.7.84 (review): our team's Team Analytics on the Data Hub: its pizzas get the clubs' figures and its graphs'
+        // dots are the league's clubs. Any other grid's graphs (a profile's) may plot players: they are left out.
+        public bool Team;
+        public int Next, Read, Scat, Ver, Gen, Frames;
+        public double Ms, Max;
+        public readonly List<PoolItem> List = new();
+    }
+
+    private static PoolBuild _poolBuild;   // under way (no tile open)
+
+    private static PoolBuild NewPool(VisualElement grid, bool team) => new() { Grid = grid, Team = team, Tiles = new List<VisualElement>(_tiles), Ver = _tilesVer, Gen = _dataGen };
+
+    private static bool PoolHolds(VisualElement grid, bool team) => _pool != null && _poolGrid == grid.Pointer && _poolTeam == team && _poolVer == _tilesVer && _poolGen == _dataGen;
+
+    // At most 5 reads ahead for one page: if FM keeps setting its charts' numbers, they are read when a tile opens instead.
+    private static bool PoolMayBuild()
+    {
+        if (_poolBuilds < 5) return true;
+        if (!_poolStopNoted) { _poolStopNoted = true; Note("expand: FM set this page's chart numbers again after 5 reads ahead: the other tiles' measures are read when a tile opens"); }
+        return false;
+    }
+
+    // Tiles read until the budget is spent (at least one; 0: no budget). True once every tile is read.
+    private static bool PoolStep(PoolBuild b, double budgetMs)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (b.Next < b.Tiles.Count)
+        {
+            PoolTile(b, b.Tiles[b.Next++]);
+            if (budgetMs > 0 && Ms(t0) >= budgetMs) break;
+        }
+        double ms = Ms(t0);
+        b.Frames++;
+        b.Ms += ms;
+        if (ms > b.Max) b.Max = ms;
+        return b.Next >= b.Tiles.Count;
+    }
+
+    private static void PoolTile(PoolBuild b, VisualElement t)
+    {
+        Model mm = null;
+        // 0.7.84 (review): the pool read ahead has no open view, so the build says whether these are our team's pizzas
+        try { mm = Read(t, names: false, team: b.Team); } catch { }
+        if (mm == null) return;
+        b.Read++;
+        if (mm.Stats != null)
+            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.League ? st.Rank : -1, N = st.League ? st.N : 0, Pizza = true });
+        else if (mm.Scatter != null && b.Team)
+        {
+            var sc = mm.Scatter;
+            var own = sc.Pts.Where(p => p.Own).ToList();
+            if (own.Count != 1 || sc.Pts.Count < 4) return;
+            b.Scat++;
+            var o = own[0];
+            for (int axis = 0; axis < 2; axis++)
+            {
+                string label = axis == 0 ? sc.YLabel : sc.XLabel;
+                if (string.IsNullOrWhiteSpace(label)) continue;
+                bool neg = LowerBetter.IsMatch(label);
+                float v = axis == 0 ? o.V.y : o.V.x;
+                if (float.IsNaN(v) || float.IsInfinity(v)) continue;
+                // 0.7.84: from the scatter's own dots, so the clubs' figures (Stat.League): their mean, worst and best, and
+                // our rank (clubs level with ours share it, as LeagueFigures ranks); a dot with no number is left out
+                double sum = 0;
+                int better = 0, k = 0;
+                foreach (var p in sc.Pts)
+                {
+                    float x = axis == 0 ? p.V.y : p.V.x;
+                    if (float.IsNaN(x) || float.IsInfinity(x)) continue;
+                    sum += x;
+                    k++;
+                    if (neg ? x < v : x > v) better++;
+                }
+                if (k < 4) continue;
+                var st = new Stat
+                {
+                    Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)(sum / k),
+                    Min = axis == 0 ? sc.YLo : sc.XLo, Max = axis == 0 ? sc.YHi : sc.XHi, League = true, Rank = 1 + better, N = k,
+                };
+                b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.Rank, N = k });
+            }
+        }
+    }
+
+    private static void FinishPool(PoolBuild b, string how)
+    {
+        // FM set a chart's numbers while they were read a frame at a time: read again (Prepare starts it a second later)
+        if (b.Gen != _dataGen) return;
+        // One entry per measure; a ranked entry wins over an unranked one of the same name, and of ranked ones a pizza's
+        // (0.7.84: it has the clubs' figures too, with FM's own direction where a graph's is read from its name).
+        var dedup = new List<PoolItem>();
+        foreach (var g in b.List.GroupBy(i => Key(i.S.Name)))
+            dedup.Add(g.OrderByDescending(i => i.Rank > 0).ThenByDescending(i => i.Pizza).First());
+        _pool = dedup;
+        _poolGrid = b.Grid.Pointer;
+        _poolTeam = b.Team;
+        _poolVer = b.Ver;
+        _poolGen = b.Gen;
+        if (_poolNotes++ < 8) Out.Line($"expand: pooled {dedup.Count} measures from {b.Read} of {b.Tiles.Count} tiles ({b.Scat} scatters ranked) {how}: {b.Frames} frame(s), {b.Ms:0.0} ms, at most {b.Max:0.0} ms a frame; {_gridFills} chart fill(s) seen on the page so far");
+    }
+
     private static List<PoolItem> Pool()
     {
         if (_grid == null) return new List<PoolItem>();
-        var tiles = Tiles(_grid);
-        float now = Time.realtimeSinceStartup;
-        if (_pool != null && _poolGrid == _grid.Pointer && _poolCount == tiles.Count && now - _poolAt < 20f)
+        Tiles(_grid);   // checks the tiles found ahead (or finds them now)
+        bool team = TeamGrid;
+        if (!PoolHolds(_grid, team))
         {
-            foreach (var it in _pool) it.Here = false;
-            return _pool;
+            // 0.7.83 (second review): a read under way for these same tiles and numbers is finished rather than started again
+            var b = _poolBuild != null && _poolBuild.Grid.Pointer == _grid.Pointer && _poolBuild.Team == team && _poolBuild.Ver == _tilesVer && _poolBuild.Gen == _dataGen ? _poolBuild : NewPool(_grid, team);
+            PoolStep(b, 0);
+            FinishPool(b, b == _poolBuild ? "at once (read under way finished)" : "at once");
+            _poolBuild = null;
         }
-        var list = new List<PoolItem>();
-        int read = 0, scat = 0;
-        foreach (var t in tiles)
-        {
-            Model mm = null;
-            try { mm = Read(t); } catch { }
-            if (mm == null) continue;
-            read++;
-            string cat = Sections.CategoryFor(_grid, mm.Caption);
-            if (mm.Stats != null)
-                foreach (var st in mm.Stats) list.Add(new PoolItem { Tile = mm.Caption, Cat = cat, S = st });
-            else if (mm.Scatter != null)
-            {
-                var sc = mm.Scatter;
-                var own = sc.Pts.Where(p => p.Own).ToList();
-                if (own.Count != 1 || sc.Pts.Count < 4) continue;
-                scat++;
-                var o = own[0];
-                int n = sc.Pts.Count;
-                foreach (var (label, v, mean, lo, hi, rank) in new[] { (sc.YLabel, o.V.y, sc.YM, sc.YLo, sc.YHi, o.RankY), (sc.XLabel, o.V.x, sc.XM, sc.XLo, sc.XHi, o.RankX) })
-                {
-                    if (string.IsNullOrWhiteSpace(label)) continue;
-                    bool neg = LowerBetter.IsMatch(label);
-                    var st = new Stat { Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = mean, Min = lo, Max = hi };
-                    list.Add(new PoolItem { Tile = mm.Caption, Cat = cat, S = st, Rank = neg ? n - rank + 1 : rank, N = n });
-                }
-            }
-        }
-        // One entry per measure; a ranked (scatter) entry wins over an unranked one of the same name.
-        var dedup = new List<PoolItem>();
-        foreach (var g in list.GroupBy(i => Key(i.S.Name)))
-            dedup.Add(g.OrderByDescending(i => i.Rank > 0).First());
-        _pool = dedup; _poolGrid = _grid.Pointer; _poolCount = tiles.Count; _poolAt = now;
-        Note($"expand: pooled {dedup.Count} measures from {read} of {tiles.Count} tiles ({scat} scatters ranked)");
+        if (_pool == null) return new List<PoolItem>();
+        foreach (var it in _pool) { it.Here = false; it.Cat = Sections.CategoryFor(_grid, it.Tile); }
         return _pool;
     }
 
     // The opened tile's measures first, then the same category's from the other tiles, then the rest, up to max.
     private static List<PoolItem> Related(Model m, int max)
     {
-        var pool = Pool();
+        // 0.7.83: on Player Analytics a tile's "ours" is a different player from tile to tile: other tiles' numbers would
+        // mix players, so only the tile's own measures
+        var pool = PlayerGrid ? new List<PoolItem>() : Pool();
         string cat = Sections.CategoryFor(_grid, m.Caption);
         var here = new List<PoolItem>();
+        // 0.7.84: a measure's rank is its own (Stat.League: the clubs' figures matched it, value and all); it is no longer
+        // borrowed from another tile's measure of the same name, whose figures may be another day's
         if (m.Stats != null)
             foreach (var s in m.Stats)
-            {
-                var hit = pool.FirstOrDefault(i => Key(i.S.Name) == Key(s.Name));
-                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = hit?.Rank ?? -1, N = hit?.N ?? 0, Here = true });
-            }
+                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = s.League ? s.Rank : -1, N = s.League ? s.N : 0, Here = true });
         var keys = new HashSet<string>(here.Select(i => Key(i.S.Name)));
         var others = pool.Where(i => !keys.Contains(Key(i.S.Name)) && i.Tile != m.Caption).ToList();
         var same = cat == null ? new List<PoolItem>() : others.Where(i => i.Cat == cat).ToList();
@@ -1727,22 +2941,27 @@ internal static class Expand
         sv.style.flexGrow = 1; sv.style.marginTop = 10;
         sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         left.Add(sv);
-        foreach (var it in items.OrderByDescending(i => Score(i.S)))
+        // 0.7.83 (review): both tables' rows are made in the frames after the build, a little a frame (Work)
+        var lbox = sv.contentContainer;
+        foreach (var it0 in items.OrderByDescending(i => Score(i.S)))
         {
-            var s = it.S;
-            int sc = Score(s);
-            var r = Row(sv.contentContainer);
-            r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
-            // Whole names (Nathan's no-truncation rule): a long one wraps to a second line.
-            var nl = Lbl(r, Nice(s), 12, it.Here ? Text : Soft, it.Here);
-            nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
-            nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
-            var bar = Slots.Bar(r, sc / 100f, Charts.Band(s.T), 8, Track);
-            bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
-            var sl = Lbl(r, sc.ToString(CultureInfo.InvariantCulture), 12.5f, Charts.Band(s.T), true);
-            sl.style.width = 30; sl.style.unityTextAlign = TextAnchor.MiddleRight; sl.style.flexShrink = 0;
-            var ss = it; 
-            Tip.Add(r, (_, __) => MeasureTip(ss));
+            var it = it0;
+            RowQ.Add(() =>
+            {
+                var s = it.S;
+                int sc = Score(s);
+                var r = Row(lbox);
+                r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+                // Whole names (Nathan's no-truncation rule): a long one wraps to a second line.
+                var nl = Lbl(r, Nice(s), 12, it.Here ? Text : Soft, it.Here);
+                nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
+                nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
+                var bar = Slots.Bar(r, sc / 100f, Charts.Band(s.T), 8, Track);
+                bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
+                var sl = Lbl(r, sc.ToString(CultureInfo.InvariantCulture), 12.5f, Charts.Band(s.T), true);
+                sl.style.width = 30; sl.style.unityTextAlign = TextAnchor.MiddleRight; sl.style.flexShrink = 0;
+                Tip.Add(r, (_, __) => MeasureTip(it));
+            });
         }
         // (0.7.28: no footnote. Nathan 00:39 on "Bold: this tile...": jargon. The score scale is in the
         // middle panel's key; this tile's own measures are grouped first in the table on the right.)
@@ -1753,7 +2972,10 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        Lbl(legend, "Score (0 = league's worst, 100 = best)", 12, Soft).style.marginRight = 4;
+        var key = Lbl(legend, KeyFor(stats, clubs: TipWho == null), 12, Soft);   // 0.7.84 (reviews): the key for these measures
+        key.style.marginRight = 4;
+        key.style.flexShrink = 1;
+        key.style.whiteSpace = WhiteSpace.Normal;
         foreach (var (c, w) in ScoreBands) Swatch(legend, c, w, false);
         _canvas = new VisualElement { name = "olr-expand-pizza" };
         _canvas.style.flexGrow = 1;
@@ -1769,34 +2991,39 @@ internal static class Expand
         var t = Table(right, 12);
         THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 56, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
         string group = null;
-        foreach (var it in items)
+        foreach (var it0 in items)
         {
+            var it = it0;
             string g = it.Here ? "THIS TILE" : (cat != null && it.Cat == cat ? "MORE " + cat.ToUpperInvariant() : "OTHER DATA HUB TILES");
-            if (g != group)
+            string head = g != group ? g : null;
+            group = g;
+            RowQ.Add(() =>
             {
-                group = g;
-                var gh = Row(t);
-                gh.style.height = 21; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
-                gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(0x222C38);
-                gh.style.backgroundColor = Hex(0x171F29);
-                gh.style.flexShrink = 0;
-                var gl = Lbl(gh, g, 10.5f, Muted, true); gl.style.letterSpacing = 1f;
-            }
-            var s = it.S;
-            var r = TRowEl(t, false);
-            r.style.height = 23; r.style.flexShrink = 0;
-            var nc = CellBox(r, 0, false);
-            var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
-            Fill(nl);
-            Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
-            Cell(r, Num(s.Comp), 56, true, Muted);
-            Cell(r, $"{Num(Mathf.Min(s.Min, s.Max))} – {Num(Mathf.Max(s.Min, s.Max))}", 104, true, Muted);
-            Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
-            var pc = CellBox(r, 58, true);
-            Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
-            var ss = it;
-            Tip.Add(r, (_, __) => MeasureTip(ss));
+                if (head != null)
+                {
+                    var gh = Row(t);
+                    gh.style.height = 21; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
+                    gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(0x222C38);
+                    gh.style.backgroundColor = Hex(0x171F29);
+                    gh.style.flexShrink = 0;
+                    var gl = Lbl(gh, head, 10.5f, Muted, true); gl.style.letterSpacing = 1f;
+                }
+                var s = it.S;
+                var r = TRowEl(t, false);
+                r.style.height = 23; r.style.flexShrink = 0;
+                var nc = CellBox(r, 0, false);
+                var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
+                Fill(nl);
+                Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
+                Cell(r, AvgText(s), 56, true, Muted);
+                Cell(r, RangeText(s), 104, true, Muted);
+                Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
+                var pc = CellBox(r, 58, true);
+                Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
+                Tip.Add(r, (_, __) => MeasureTip(it));
+            });
         }
+        _rowFirst = RowQ.Count;   // all of both tables show at once
         _fitTable = t; _fitBox = right; _fitNoted = false;
     }
 
@@ -1806,7 +3033,7 @@ internal static class Expand
     private static bool _fitNoted;
     internal static void CheckFit()
     {
-        if (_fitNoted || _fitTable == null || _fitTable.panel == null) return;
+        if (_fitNoted || _notes >= 80 || _fitTable == null || _fitTable.panel == null || RowQ.Count > 0) return;   // 0.7.78: no walk once notes stop; 0.7.83: once its rows are all made
         var tb = _fitTable.layout; var bb = _fitBox.layout;
         if (float.IsNaN(tb.height) || tb.height < 10 || float.IsNaN(bb.height) || bb.height < 10) return;
         _fitNoted = true;
@@ -1825,8 +3052,7 @@ internal static class Expand
 
     private static Tip.Info MeasureTip(PoolItem it)
     {
-        var i = StatTip(it.S);
-        if (it.Rank > 0) i.Row("League rank", $"{Tip.Ord(it.Rank)} of {it.N}", RankColour(it.Rank, it.N));
+        var i = StatTip(it.S, TipWho);   // 0.7.84: with the league rank when the figures are the clubs' own
         if (!it.Here && it.Tile != "") i.Row("From the tile", it.Tile);
         return i;
     }
@@ -1837,7 +3063,7 @@ internal static class Expand
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------
@@ -1984,6 +3210,10 @@ internal static class Expand
         if (s.StartsWith("Performing ", StringComparison.OrdinalIgnoreCase)) s = s.Substring(11);
         return s.Length > 0 ? char.ToUpperInvariant(s[0]) + s.Substring(1) : s;
     }
+
+    // 0.7.64 (B61 log 50.3 KB, over the 50 KB budget; expand's 76 lines were 8.1 KB): the lines that repeat with every
+    // opened tile have their own caps, so they no longer spend the rest's.
+    private static int _openNotes, _pinNotes, _builtNotes;
 
     private static void Note(string s)
     {
