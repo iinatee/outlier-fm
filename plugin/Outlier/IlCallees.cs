@@ -102,12 +102,15 @@ internal static class IlCallees
         string n;
         AssemblyName[] refs;
         try { n = a.GetName().Name ?? ""; refs = a.GetReferencedAssemblies(); } catch { return false; }
-        return InteropAssembly(n, Array.ConvertAll(refs, r => r.Name));
+        return InteropAssembly(n, RefNames(refs));
     }
 
-    // The same by name and references (0.7.88 review: tested both ways, so a change that made every assembly answer no,
-    // which would quietly turn the interop warm-up off, fails a test): references Il2CppInterop.Runtime and is not one of
-    // Il2CppInterop's or BepInEx's own
+    // The simple names of an assembly's references ("Il2CppInterop.Runtime": Name, not FullName with its version and key)
+    public static string[] RefNames(AssemblyName[] refs) => refs == null ? null : Array.ConvertAll(refs, r => r?.Name);
+
+    // The same by name and references' names (0.7.88 reviews: tested both ways, with RefNames, so a change that made every
+    // assembly answer no, which would quietly turn the interop warm-up off, fails a test): references
+    // Il2CppInterop.Runtime and is not one of Il2CppInterop's or BepInEx's own
     public static bool InteropAssembly(string name, string[] refs)
     {
         if (string.IsNullOrEmpty(name) || refs == null) return false;

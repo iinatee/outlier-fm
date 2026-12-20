@@ -122,4 +122,21 @@ public class IlCalleesTests
         Assert.False(IlCallees.InteropAssembly("", new[] { "Il2CppInterop.Runtime" }));
         Assert.False(IlCallees.InteropAssembly("FM.UI", null));
     }
+
+    [Fact]
+    public void ReferencesCountByTheirSimpleNames()
+    {
+        // GetReferencedAssemblies gives full names (version, culture, key): only the simple name is compared
+        var refs = new[]
+        {
+            new AssemblyName("Il2Cppmscorlib, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"),
+            new AssemblyName("Il2CppInterop.Runtime, Version=1.4.6.0, Culture=neutral, PublicKeyToken=null"),
+        };
+        Assert.Equal(new[] { "Il2Cppmscorlib", "Il2CppInterop.Runtime" }, IlCallees.RefNames(refs));
+        Assert.True(IlCallees.InteropAssembly("FM.UI", IlCallees.RefNames(refs)));
+        Assert.Null(IlCallees.RefNames(null));
+        // and an assembly that doesn't reference it (this test's own) answers no through the Assembly overload
+        Assert.False(IlCallees.InteropAssembly(typeof(IlCalleesTests).Assembly, null));
+        Assert.False(IlCallees.InteropAssembly(typeof(IlCalleesTests).Assembly, typeof(IlCalleesTests).Assembly));
+    }
 }

@@ -294,7 +294,8 @@ def test_4x4_match_prediction_rows_fit_their_tile():
     so a row of about 355 lost its position and percentage at both edges. Only the 4x4 names its prediction
     #MatchPreviewTileMatchPrediction; its bar is made narrower, as the 8x4's is, so the widest row fits: position 32.2
     and its gap 3.9, crest 15.8 and its gap 3.9 (dump B31-s35-pred), the name's fixed 140, the bar and its margins, and
-    "100%" (40.5 at 14 px, plus the 1.9 the dump's "45%" carries over its text). Both shapes: the tile is as wide."""
+    the percentage (FM's box is 35, inline; counted here as "100%" would need, 40.5 at 14 px plus the 1.9 the dump's
+    "45%" carries over its text, so the bound holds either way). Both shapes: the tile is as wide."""
     for aspect in V.ASPECTS:
         css = V.skin(SKIN, aspect)['styles/matchday.uss'].decode()
         bar = _rule(css, PREDICTION_BAR)

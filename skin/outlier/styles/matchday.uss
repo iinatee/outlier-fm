@@ -108,8 +108,10 @@
    dump c2fsr) lays each prediction row out at its content's width, about 355 units (position 36.1, crest 19.7, name
    140, bar 100 with 11.8 either side, percentage 35), and centres it, so positions and percentages were cut at both
    edges. UI Toolkit doesn't narrow a box sized by its content to its parent (dump B23-s17-tn-form), so the 4x4's bar is
-   narrower instead, as the 8x4's is (.olr-mp-left, below): rows about 279, 286 with "100%". Only the 4x4 names its
-   prediction #MatchPreviewTileMatchPrediction; the bar's fill is a share of its width, so it still reads true. */
+   narrower instead, as the 8x4's is (.olr-mp-left, below): rows about 279 (the percentage keeps FM's 35-unit box).
+   Only the 4x4 names its prediction #MatchPreviewTileMatchPrediction (the Fixture Schedule at 21:9 uses the 8x5, so
+   it is unchanged there; FM's other 4x4 preview, in its FMC match preparation card, gets the same bars at both shapes);
+   the bar's fill is a share of its width, so it still reads true. */
 #MatchPreviewTileMatchPrediction .progress-bar-track.progress-bar-track {
   max-width: 36px;
   margin-left: 6px;

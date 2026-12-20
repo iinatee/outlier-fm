@@ -409,10 +409,11 @@ internal static class KeyFindings
         if (r != _lastRect || (drift && now >= _repinAt))
         {
             _repinAt = now + 0.25f;
-            // 0.7.88 (review): a new width is laid out for at the next look, not at the next slow one (5 s once settled)
+            // 0.7.88 (reviews): a new width is laid out for within a tenth of a second, not at the next slow look (5 s once
+            // settled); a width that keeps changing (a window being resized) looks at most ten times a second
             int step = WidthStep();
             _lastRect = r;
-            if (WidthStep() != step) _next = 0f;
+            if (WidthStep() != step) _next = Mathf.Min(_next, now + 0.1f);
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
             if (_notes < 50) Note($"keyfindings: pinned to {r}");
