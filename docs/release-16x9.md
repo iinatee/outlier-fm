@@ -61,7 +61,8 @@ fit as they are.
   (competition hub), which can't fit 1,680. 16:9 decision: the hub keeps a minimum and shares the room with More Stories.
   Exact widths are set in game.
 - Supporter Profile band (ultrawide.uss, 4ecec9d): written for the Large tile grown to 19 of 27 columns. At 16:9 the
-  tile is 12 of 20 wide; the band rule is checked in game and left out if it crowds the numbers.
+  tile is 12 of 20 wide; the band rule is checked in game and left out if it crowds the numbers (it did: left out, see
+  below).
 - Backdrop pictures: the loading-screen art (olr-art-RC) and the in-game grid (olr-grid-RC) are drawn at 3440 x 1440
   and laid out as quarters and halves of the screen, so a 16:9 screen squeezes them to 74% of their width (round points
   become ovals). 16:9 decision: the same pictures drawn at 2560 x 1440 by tools_backdrop.py.
@@ -94,3 +95,28 @@ pieces are names (236 to 250), values and small boxes. Key Findings says it was 
 The 16:9 table widths, the Around The World widths, the Supporter band, the match-day screens at about 28 columns, the
 processing card's fit on screen and the plugin's views all need FM running in a 16:9 window on the test save. That run
 changes FM's display setting on Nathan's PC and puts it back afterwards, so it is asked for first.
+
+## In-game check 1 (20 Dec 2026) and what it changed
+
+FM in a 1920 x 1080 window on the test save, 22 screens. Fitted well: Team and Player Analytics (four tiles a row),
+Tactics, the processing card, News, Training, the Staff overview, the upcoming-fixture match-up, the squad General Info,
+Selection, Transfer, Development and Tactical views (General Info drops its happiness column first, as ranked), the
+player hover card.
+
+Changed for 16:9 since (check 2 confirms them):
+
+| Finding | 16:9 change |
+|---|---|
+| The bookmark bar listed every bookmark and ran past the window's edge, with no way to reach the rest | FM's own count of bookmarks, with its "(+N)" and menu (patches.all_bookmarks and the port leave FM's binding; chrome.uss's rule hiding "(+N)" is dropped) |
+| Squad Planner, Full Squad View: the 330-unit position cards overlapped and the striker's card was cut | FM's own card width (the ultrawide.uss rule is dropped) |
+| Club > Supporters: the one-band numbers broke across lines and "High" ran into "The Board" | FM's own layout of the five numbers (the three band rules are dropped) |
+| Youth Setup: two columns of 450 units cut names and loan clubs | the plugin measures the texts and uses one column when two can't hold a whole row (0.7.87, both screens) |
+
+Still to measure and fix (dumps in check 2): Key Findings' profile tables, chips, pizza labels and scatter axis title;
+the Staff boxes (the medical box's width followed its content) and FM's staff list beside them; squad Contract and
+Reports names, and the last column of Reports, Injuries and Risk Assessment; Portal Overview's Player Stats labels,
+fixture names and league table; Around The World's Top Fixtures strip (seven cards and a sliver: the strip is about
+1,668 units, not 1,576) and More Stories titles; the Fixture Schedule's past-fixture report (FM drew its own 4x4 match
+header in the report's slot: FM picks a slot's template by size, not by the slot's asset), Previous Meetings and
+prediction values; the Tactics selection list scrolling sideways; the Medical Centre's Returning column. Competition
+overview names are cut in FM's own layout.
