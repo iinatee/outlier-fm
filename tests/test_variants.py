@@ -282,3 +282,26 @@ def test_16x9_bookmarks_sit_beside_their_count_at_the_bars_end():
                          '.tile-mockups-navigation-hi-res-bookmarks-secondary-nav')
     assert area['flex-shrink'] == '1' and area['min-width'] == '0' and area['overflow'] == 'hidden'
 
+
+
+PREDICTION_BAR = '#MatchPreviewTileMatchPrediction .progress-bar-track.progress-bar-track'
+
+
+def test_4x4_match_prediction_rows_fit_their_tile():
+    """16:9 checks 1-2 (20 Dec, S10): FM's 4x4 match preview (the Fixture Schedule's 4-column slot; its main container is
+    287.9 units, dump c2fsr) lays each prediction row out at its content's width and centres it, and UI Toolkit doesn't
+    narrow a box sized by its content to its parent (dump B23-s17-tn-form: the Form block 301.1 in a 255.9-unit half),
+    so a row of about 355 lost its position and percentage at both edges. Only the 4x4 names its prediction
+    #MatchPreviewTileMatchPrediction; its bar is made narrower, as the 8x4's is, so the widest row fits: position 32.2
+    and its gap 3.9, crest 15.8 and its gap 3.9 (dump B31-s35-pred), the name's fixed 140, the bar and its margins, and
+    "100%" (40.5 at 14 px, plus the 1.9 the dump's "45%" carries over its text). Both shapes: the tile is as wide."""
+    for aspect in V.ASPECTS:
+        css = V.skin(SKIN, aspect)['styles/matchday.uss'].decode()
+        bar = _rule(css, PREDICTION_BAR)
+        assert _rule(css, '#MatchPrediction .olr-mp-team.olr-mp-team.olr-mp-team')['width'] == '140px'
+        row = 32.2 + 3.9 + 15.8 + 3.9 + 140 + _px(bar['margin-left']) + _px(bar['max-width']) + _px(bar['margin-right']) \
+            + 40.5 + 1.9
+        assert row <= 287.9, (aspect, row)
+        assert _px(bar['max-width']) >= 30                                  # still a bar to read
+        assert _has_rule(css, '#MatchPreviewTileMatchPrediction') == 0      # capping the template alone changed nothing
+        assert _rule(css, '.olr-mp-left .progress-bar-track.progress-bar-track') == {'max-width': '60px'}   # 8x4 as before

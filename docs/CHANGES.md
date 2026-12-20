@@ -272,9 +272,10 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
   the width it has (plugin 0.7.88); the staff box stretches to FM's LoRes panel; Portal Overview's Player Stats on FM's
   two lines, its league table and fixture list give names the room the figures don't use; Full Squad View cards 240
   wide and their position line on one line at both shapes; Around The World's strip ends on a whole card; the Fixture
-  Schedule's past fixture on the stats template and its prediction never wider than its tile; the Medical Centre's
-  injuries show when each player is back; the bookmark bar laid out as FM's own. The skin's budget
-  (`perf_budget.py`) rose to 850 selectors and 160,000 bytes: the skin is at 801 and 150.7 KB, 31 KB of it comments.
+  Schedule's past fixture on the stats template and its prediction's bars narrower in the 4x4 tile, so each row
+  fits; the Medical Centre's injuries show when each player is back; the bookmark bar laid out as FM's own. The skin's
+  budget (`perf_budget.py`) rose to 820 selectors and 155,000 bytes (about 2.5% over what the skin has: 801 and
+  151.0 KB, 31 KB of it comments).
 
 ## v1.0 tables (20 Dec 2026, `ui-tableviews`; [release-16x9.md](release-16x9.md) "Tables by FM's own rules")
 

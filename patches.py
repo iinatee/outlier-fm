@@ -285,7 +285,9 @@ SQUAD_NAME = 216.0
 _SQUAD_HEAD = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', SQUAD_NAME, 200)]
 SQUAD_VIEWS = {   # view: [(column, width, minimum)]
     # General Info is the one to leave selected: who they are, whether they're ready, how they're doing, whether
-    # they're settled and what they cost. The other views go deeper on one subject.
+    # they're settled and what they cost. The other views go deeper on one subject. Where the table is narrower than
+    # the view, Happiness goes first (the Dynamics view keeps it): at 21:9 it is the one column left out, as the rest
+    # need 1,753 of the 1,776 units.
     'FirstTeamTableGeneralInfo': _SQUAD_HEAD + [('position', 140, 120), ('assistant-opinion-best-role', 62, 56),
         ('age', 45, 40), ('scout-opinion-current-ability', 80, 76), ('scout-opinion-potential-ability', 80, 76),
         ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 46, 40), ('average-rating', 60, 56),

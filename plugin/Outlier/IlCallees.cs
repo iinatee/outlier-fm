@@ -100,10 +100,19 @@ internal static class IlCallees
     {
         if (a == null || a == self) return false;
         string n;
-        try { n = a.GetName().Name ?? ""; } catch { return false; }
-        if (n.StartsWith("Il2CppInterop", StringComparison.Ordinal) || n.StartsWith("BepInEx", StringComparison.Ordinal)) return false;
-        try { return Array.Exists(a.GetReferencedAssemblies(), r => r.Name == "Il2CppInterop.Runtime"); }
-        catch { return false; }
+        AssemblyName[] refs;
+        try { n = a.GetName().Name ?? ""; refs = a.GetReferencedAssemblies(); } catch { return false; }
+        return InteropAssembly(n, Array.ConvertAll(refs, r => r.Name));
+    }
+
+    // The same by name and references (0.7.88 review: tested both ways, so a change that made every assembly answer no,
+    // which would quietly turn the interop warm-up off, fails a test): references Il2CppInterop.Runtime and is not one of
+    // Il2CppInterop's or BepInEx's own
+    public static bool InteropAssembly(string name, string[] refs)
+    {
+        if (string.IsNullOrEmpty(name) || refs == null) return false;
+        if (name.StartsWith("Il2CppInterop", StringComparison.Ordinal) || name.StartsWith("BepInEx", StringComparison.Ordinal)) return false;
+        return Array.IndexOf(refs, "Il2CppInterop.Runtime") >= 0;
     }
 
     // The type handles PrepareMethod needs for a method of a generic type (null for a plain type).

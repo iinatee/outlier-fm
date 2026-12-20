@@ -360,20 +360,30 @@ internal static class KeyFindings
         return l;
     }
 
+    // Whether a ruler can measure: on the screen and styled (laid out once)
+    private static bool Ready(Label ruler)
+    {
+        try { return ruler != null && ruler.panel != null && !float.IsNaN(ruler.layout.width); }
+        catch { return false; }
+    }
+
     // A text's width in the screen's font, measured on a ruler once it is styled (a bold one measures with the regular
     // face: 6% more, as MatchUp's titles), else estimated (PizzaLabels.TextW, which runs wide).
-    private static float TextNeed(Label ruler, string s, float size, bool bold)
+    private static float TextNeed(Label ruler, string s, float size, bool bold) => TextNeed(ruler, Ready(ruler), s, size, bold);
+
+    // 0.7.88 (review): with the ruler's readiness looked at once for a list of texts
+    private static float TextNeed(Label ruler, bool ready, string s, float size, bool bold)
     {
         if (string.IsNullOrEmpty(s)) return 0f;
-        try
+        if (ready)
         {
-            if (ruler != null && ruler.panel != null && !float.IsNaN(ruler.layout.width))
+            try
             {
                 float w = ruler.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
                 if (!float.IsNaN(w) && !float.IsInfinity(w) && w > 0f) { _measured++; return Mathf.Ceil(w * (bold ? 1.06f : 1f) + 1f); }
             }
+            catch { }
         }
-        catch { }
         _estimated++;
         return PizzaLabels.TextW(s, size);
     }
@@ -399,7 +409,10 @@ internal static class KeyFindings
         if (r != _lastRect || (drift && now >= _repinAt))
         {
             _repinAt = now + 0.25f;
+            // 0.7.88 (review): a new width is laid out for at the next look, not at the next slow one (5 s once settled)
+            int step = WidthStep();
             _lastRect = r;
+            if (WidthStep() != step) _next = 0f;
             var s = _root.style;
             s.left = r.x; s.top = r.y; s.width = r.width; s.height = r.height;
             if (_notes < 50) Note($"keyfindings: pinned to {r}");
@@ -838,7 +851,8 @@ internal static class KeyFindings
         if (teamStats.Count >= 3)
         {
             float nameNeed = 0f;
-            foreach (var st in teamStats) nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerStat, Nice(st), 13f, false));
+            bool ready = Ready(_rulerStat);
+            foreach (var st in teamStats) nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerStat, ready, Nice(st), 13f, false));
             int tables = (split > 0 ? 1 : 0) + (split < teamStats.Count ? 1 : 0);
             float profileW;
             (profileW, tcols) = KfFit.Profile(cw, tables, nameNeed);
@@ -1027,8 +1041,15 @@ internal static class KeyFindings
         // the table's inside: the content less the panel's 20 + 20 padding and 1 + 1 border and the table's 1 + 1 border;
         // the player column: its 12 + 12 padding and left border, FM's hover icon (22 and 8) and the longest name
         var players = Squad.Players.ToArray();   // a copy: Squad may refill its list while this waits a frame
+        // 0.7.88 (review): the names measured 20 a step, so a big squad's can be spread over frames (the build stops a
+        // frame's work at 2.5 ms between steps); the ruler looked at once, so every name is measured the same way
         float nameNeed = 0f;
-        foreach (var pl0 in players) nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerName, pl0.Name, 13.5f, true));
+        bool ready = Ready(_rulerName);
+        for (int i = 0; i < players.Length; i++)
+        {
+            nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerName, ready, players[i].Name, 13.5f, true));
+            if (i % 20 == 19) yield return true;
+        }
         var set = KfFit.Squad(contentW > 0f ? contentW - 44f : 0f, 25f + 30f + nameNeed);
         if (set.Steps.Length > 0) layout.Add($"squad data view for names up to {nameNeed:0}: {set.Steps}");
         yield return true;

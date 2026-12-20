@@ -21,7 +21,7 @@ public class KfFitTests
         Assert.Equal(perRow, KfFit.PerRow(n, width));
         int rows = (n + perRow - 1) / perRow;
         float panel = (width - (perRow - 1) * KfFit.Gap) / perRow;
-        if (width > 0f && n > 1) Assert.True(panel >= KfFit.MinFinding || rows == 1 && perRow == n && panel >= KfFit.MinFinding, $"{panel}");
+        if (width > 0f && n > 1) Assert.True(panel >= KfFit.MinFinding, $"{panel} in {rows} row(s)");
     }
 
     [Fact]

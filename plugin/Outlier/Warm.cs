@@ -108,7 +108,7 @@ internal static class Warm
         {
             StartExercise();   // first: a quick career load still finds it done
             try { Collect(); }
-            catch (Exception e) { _finished = true; Out.Line("warm: could not list Outlier's methods: " + e.Message); return; }
+            catch (Exception e) { _finished = true; Release(); Out.Line("warm: could not list Outlier's methods: " + e.Message); return; }
         }
         if (_next < _todo.Count)
         {
@@ -141,8 +141,19 @@ internal static class Warm
         if (ex == null) return;   // the youth code's thread is still at it (a few milliseconds): the line waits
         _finished = true;
         Out.Line($"warm: {_done} of Outlier's methods, then {_doneInterop} interop methods they call and {_doneCctor} of their types' static constructors " +
-                 $"(compiled, not run) compiled ahead in {_ms:0} ms ({_interopMs:0} of them for the interop code) over {_frames} frames ({_failed} of Outlier's " +
+                 $"compiled ahead (not run) in {_ms:0} ms ({_interopMs:0} of them for the interop code) over {_frames} frames ({_failed} of Outlier's " +
                  $"and {_failedInterop} interop could not be; {_generic} generic calls left; IL not read to its end in {_shortIl}; slowest {_worst:0.0} ms: {_worstName}); " + ex);
+        Release();
+    }
+
+    // 0.7.88 (review): once done, the list and the sets that built it are let go (a few thousand entries kept for the session)
+    private static void Release()
+    {
+        _todo = null;
+        SeenCallee.Clear(); SeenCallee.TrimExcess();
+        SeenType.Clear(); SeenType.TrimExcess();
+        InteropAsm.Clear(); InteropAsm.TrimExcess();
+        Found.Clear(); Found.TrimExcess();
     }
 
     // 0.7.87 (0.7.86 run, Y2): compiling a method ahead leaves out the generic code it calls for Outlier's own value types

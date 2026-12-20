@@ -107,4 +107,19 @@ public class IlCalleesTests
         Assert.False(IlCallees.InteropAssembly(typeof(IlCallees).Assembly, typeof(IlCallees).Assembly));
         Assert.False(IlCallees.InteropAssembly(null, typeof(IlCallees).Assembly));
     }
+
+    [Fact]
+    public void AnAssemblyIl2CppInteropMadeCountsByItsReferences()
+    {
+        // FM's and Unity's code as Il2CppInterop wraps it (names and references as in fm-libs-2721)
+        Assert.True(IlCallees.InteropAssembly("FM.UI", new[] { "Il2Cppmscorlib", "Il2CppInterop.Runtime", "UnityEngine.UIElementsModule" }));
+        Assert.True(IlCallees.InteropAssembly("UnityEngine.UIElementsModule", new[] { "Il2CppInterop.Runtime" }));
+        // Il2CppInterop's and BepInEx's own assemblies reference it too, and are not wrapped game code
+        Assert.False(IlCallees.InteropAssembly("Il2CppInterop.HarmonySupport", new[] { "Il2CppInterop.Runtime" }));
+        Assert.False(IlCallees.InteropAssembly("BepInEx.Unity.IL2CPP", new[] { "Il2CppInterop.Runtime" }));
+        // plain .NET
+        Assert.False(IlCallees.InteropAssembly("System.Private.CoreLib", new string[0]));
+        Assert.False(IlCallees.InteropAssembly("", new[] { "Il2CppInterop.Runtime" }));
+        Assert.False(IlCallees.InteropAssembly("FM.UI", null));
+    }
 }
