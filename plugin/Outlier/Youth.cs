@@ -252,20 +252,26 @@ internal static class Youth
         }
         if (TeamAsk.Count + ToAsk.Count + LoanAsk.Count > 0)
         {
-            long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * AskMs / 1000.0);
+            long t0 = Stopwatch.GetTimestamp(), until = t0 + (long)(Stopwatch.Frequency * AskMs / 1000.0);
             bool first = true;
             while (TeamAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (tr, t) = TeamAsk.Dequeue(); AskTeam(tr, t); }
             // 0.7.86 (L4): the club's loanees before the youth players (two asks each, against eight): LoanWait counts
             // from the start of the read, so they are asked first
             while (LoanAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (lr, x) = LoanAsk.Dequeue(); AskLoan(lr, x); }
             while (ToAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (r, x) = ToAsk.Dequeue(); Ask(r, x); }
+            Step("asking FM", t0);
         }
         bool listed = _teamsWanted >= 0 && _teamsDone >= _teamsWanted && TeamAsk.Count == 0 && ToAsk.Count == 0;
         bool answered = listed && _answered >= Reads.Count;
         bool none = _teamsWanted < 0 && _fallbackAsked && _empty >= 2;   // neither list has a team
         // 0.7.86 (L4): and the loans in (every loanee named, with a club or FM's word that there is none), or LoanWait over
         bool loans = _loansWanted >= 0 && LoanAsk.Count == 0 && _loansAnswered >= _loansWanted || now - _startedAt > LoanWait;
-        if ((answered && now - _lastAns > 0.3f || listed && now - _lastAns > 1.5f) && loans || none || now - _startedAt > ReadFor) Finish(now);
+        if ((answered && now - _lastAns > 0.3f || listed && now - _lastAns > 1.5f) && loans || none || now - _startedAt > ReadFor)
+        {
+            long t1 = Stopwatch.GetTimestamp();
+            Finish(now);
+            Step("the read's end", t1);
+        }
     }
 
     private static void Ask(Read r, TypedValue x)
@@ -394,15 +400,20 @@ internal static class Youth
         public Label Place, Team, Age, Apps, Rating;
         public string Raw, Name;
         public bool On, Ranked;
-        public float H = -1f;
+        public float H = -1f, NameB = YouthRank.CellBasis[1], TeamB = YouthRank.CellBasis[2];
         public Color RatCol, TeamCol;
     }
-    private sealed class ColUi { public VisualElement Col; public readonly List<RowUi> Rows = new(); }
+    private sealed class ColUi
+    {
+        public VisualElement Col;
+        public Label HName, HTeam;   // the heads of the name and team cells (their widths follow the fit's)
+        public float NameB = YouthRank.CellBasis[1], TeamB = YouthRank.CellBasis[2];
+        public readonly List<RowUi> Rows = new();
+    }
 
-    // the cells: width to start from, share of the room left over (a wide row spreads its columns evenly, never one
-    // wide gap between the name and the figures), right-aligned
-    private static readonly (string Head, float Basis, float Grow, bool Right)[] Cells =
-        { ("#", 28f, 0f, true), ("Player", 150f, 3f, false), ("Team", 80f, 2f, false), ("Age", 36f, 1f, true), ("Apps", 52f, 1f, true), ("Av Rat", 56f, 1f, true) };
+    // the cells' heads and alignment (their widths and shares of a row's spare width: YouthRank.CellBasis, CellGrow)
+    private static readonly (string Head, bool Right)[] Cells =
+        { ("#", true), ("Player", false), ("Team", false), ("Age", true), ("Apps", true), ("Av Rat", true) };
 
     private static VisualElement _host, _inner, _sw, _has, _none, _vp, _view, _cc, _box, _chips;
     private static StreamedListView _list;
@@ -432,6 +443,13 @@ internal static class Youth
 
     public static void Tick(float now)
     {
+        _steps = 0;
+        try { Steps(now); }
+        finally { if (_steps > 0) SlowFrame(); }
+    }
+
+    private static void Steps(float now)
+    {
         if (_reading) Pump(now);
         if (_host == null) return;
         if (_want && !_reading && Pending())   // never in a frame the read asks FM (second review: 1.5 + 1.2 ms)
@@ -442,8 +460,42 @@ internal static class Youth
         if (now < _next) return;
         _next = now < _fastUntil ? 0f : now + 0.25f;
         if (_host.panel == null) { Detach(); return; }
+        long t0 = Stopwatch.GetTimestamp();
         try { Layout(now); }
         catch (Exception e) { Fail("layout", e); }
+        Step("looking at FM's panel", t0);
+    }
+
+    // 0.7.87 (0.7.86 run, Y2: the youth part took 4.0 ms in one frame at the first visit, and which step was not known): a
+    // frame whose youth steps take over SlowMs is named in the log, step by step, each marked when it was that step's first
+    // run this session (6 lines a session). Plain arrays: no generic code of its own to compile in a game frame.
+    private const double SlowMs = 2.0;
+    private const int MaxSteps = 8;
+    private static readonly string[] StepWhat = new string[MaxSteps];
+    private static readonly double[] StepMs = new double[MaxSteps];
+    private static readonly bool[] StepFirst = new bool[MaxSteps];
+    private static readonly HashSet<string> StepsRun = new(StringComparer.Ordinal);
+    private static int _steps, _slowNotes;
+
+    private static void Step(string what, long t0)
+    {
+        if (_steps >= MaxSteps) return;
+        StepWhat[_steps] = what; StepMs[_steps] = Ms(t0); StepFirst[_steps] = StepsRun.Add(what);
+        _steps++;
+    }
+
+    private static void SlowFrame()
+    {
+        if (_slowNotes >= 6) return;
+        double sum = 0;
+        for (int i = 0; i < _steps; i++) sum += StepMs[i];
+        if (sum <= SlowMs) return;
+        _slowNotes++;
+        var sb = new System.Text.StringBuilder($"youth: slow frame, {sum:0.0} ms in its steps: ");
+        for (int i = 0; i < _steps; i++)
+            sb.Append(i > 0 ? ", " : "").Append(StepWhat[i]).Append(' ').Append(StepMs[i].ToString("0.0", CultureInfo.InvariantCulture))
+              .Append(" ms").Append(StepFirst[i] ? " (first run)" : "");
+        Out.Line(sb.ToString());
     }
 
     // An error leaves FM's panel as FM made it; after three, the panel is off for the session.
@@ -474,6 +526,7 @@ internal static class Youth
         _want = _boxOn = _filledOnce = false;
         _boxH = -1f;
         _fit = default;
+        DropRulers();
     }
 
     private static void RestoreSw()
@@ -514,8 +567,9 @@ internal static class Youth
             _sw = _has = _none = _vp = _view = _cc = null; _list = null;
             _inner = _host.hierarchy.childCount > 0 ? _host.hierarchy[0] : null;
             if (_inner == null) { if (Tell(now)) Unmeasured(now, "the panel has no column"); return; }
-            // a box left from an earlier visit of the same elements goes (one box, ever)
+            // a box left from an earlier visit of the same elements goes (one box, ever), and its measuring labels
             try { _inner.Q("OlrYouthTeams", (string)null)?.RemoveFromHierarchy(); } catch { }
+            try { for (int i = 0; i < 4; i++) { var left = _inner.Q(RulerName, (string)null); if (left == null) break; left.RemoveFromHierarchy(); } } catch { }
         }
         if (_sw == null || _sw.panel == null)
         {
@@ -524,7 +578,7 @@ internal static class Youth
             for (int i = 0; i < _inner.hierarchy.childCount && _sw == null; i++)
             {
                 var c = _inner.hierarchy[i];
-                if (c.name == "OlrYouthTeams") continue;
+                if (c.name == "OlrYouthTeams" || c.name == RulerName) continue;
                 if (c.ClassListContains("bindable-switch-element") || c.Q("HasCandidates", (string)null) != null || c.Q("NoCandidates", (string)null) != null) _sw = c;
             }
             if (_sw == null) { if (Tell(now)) Unmeasured(now, $"no switch among the column's {_inner.hierarchy.childCount} children"); return; }
@@ -555,6 +609,7 @@ internal static class Youth
         }
         else { if (Tell(now)) Unmeasured(now, $"neither case shown (list {(_has != null ? "made" : "none")}, line {(_none != null ? "made" : "none")})"); return; }   // FM has not made the case yet
         _measured = true;
+        Rulers();   // 0.7.87: made early, so they have their style by the time a read is in
         float room = Mathf.Floor(innerH - top - needed - Gap);
         string What() => rows > 0 ? $"{rows} recommendation{(rows == 1 ? "" : "s")} (rows {part:0.0} units)" : $"no staff recommendations (FM's line {part:0.0} units)";
         if (!YouthRank.Fits(room))
@@ -579,14 +634,112 @@ internal static class Youth
         // new read is in, then is filled again in place.
         if (!_done || _reading && !_boxOn) { _want = false; return; }
         if (_total == 0) { Off("none read", "no youth team players read"); return; }   // (a read again says if that changed)
+        // 0.7.87 (Y1, S3): the widths the names and team cells of the lines the box can show need, measured before the fit (a
+        // box already showing keeps its figures and sizes until then: a frame or two)
+        if (!Need(now, YouthRank.MostShown(room, _lines.Count))) { if (!_boxOn) _want = false; return; }
         _want = true;
         _needed = needed; _room = room; _width = width;
-        var fit = YouthRank.Fit(width, room, _lines.Count);
-        if (_fitVer != _ver || fit.Cols != _fit.Cols || fit.Per != _fit.Per || fit.Shown != _fit.Shown || Mathf.Abs(fit.RowH - _fit.RowH) > 0.05f)
+        var fit = YouthRank.Fit(width, room, _lines.Count, _needN, _needT);
+        if (_fitVer != _ver || fit.Cols != _fit.Cols || fit.Per != _fit.Per || fit.Shown != _fit.Shown || Mathf.Abs(fit.RowH - _fit.RowH) > 0.05f
+            || Mathf.Abs(fit.NameW - _fit.NameW) > 0.25f || Mathf.Abs(fit.TeamW - _fit.TeamW) > 0.25f)
         {
             _fit = fit; _fitVer = _ver; _stamp++;
         }
         if (_boxOn || _filledOnce && _fillStamp == _stamp) Apply();   // a box coming back shows once filled for its size
+    }
+
+    // ---------------------------------------------------------------- 0.7.87: the widths the texts need (Y1, S3)
+
+    // Two hidden labels in FM's column, in the box's type sizes (names 12.5, team cells 12): the longest few names and team
+    // cells of the lines the box can show (YouthRank.Longest) are measured on them (a label measures a text in its own font
+    // and size once UI Toolkit has given it its style, a frame after it is made). Measured again when the read or the lines
+    // change. Not measured within NeedWait: the cells' usual widths, as in 0.7.86.
+    private const string RulerName = "OlrYouthRuler";
+    private const float NeedWait = 1f, NameSize = 12.5f, TeamSize = 12f;
+    private static Label _rulerN, _rulerT;
+    private static float _needN = float.NaN, _needT = float.NaN, _needSince = -1f;
+    private static int _needVer = -1, _needMost = -1, _needNotes;
+
+    // True once the widths for this read and these lines are known (NaN widths: not measured, Fit's usual widths).
+    private static bool Need(float now, int most)
+    {
+        if (_needVer == _ver && _needMost == most) return true;
+        if (_needSince < 0f) _needSince = now;
+        if (Rulers() && Ready(_rulerN, NameSize) && Ready(_rulerT, TeamSize))
+        {
+            var (nw, nl) = Widest(_rulerN, YouthRank.Longest(_lines, most, p => p.Name));
+            var (tw, tl) = Widest(_rulerT, YouthRank.Longest(_lines, most, p => YouthRank.TeamCell(p, _club)));
+            if (nw > 0f && tw > 0f)
+            {
+                // a little over the measure: the cell's own rounding never brings the ellipsis back
+                _needN = Mathf.Ceil(nw * 1.03f + 2f); _needT = Mathf.Ceil(tw * 1.03f + 2f);
+                _needVer = _ver; _needMost = most; _needSince = -1f;
+                if (_needNotes++ < 4) Note($"the {most} lines the box can show: names up to {nw:0.0} units ('{nl}'), team cells up to {tw:0.0} ('{tl}')");
+                return true;
+            }
+        }
+        if (now - _needSince < NeedWait) return false;
+        _needN = _needT = float.NaN;
+        _needVer = _ver; _needMost = most; _needSince = -1f;
+        if (_needNotes++ < 4) Note($"names and team cells not measured in {NeedWait:0} s: the cells' usual widths");
+        return true;
+    }
+
+    private static (float W, string Text) Widest(Label ruler, List<string> texts)
+    {
+        float w = 0f;
+        string at = "";
+        foreach (var t in texts)
+        {
+            float x = ruler.MeasureTextSize(t, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            if (!float.IsNaN(x) && x > w) { w = x; at = t; }
+        }
+        return (w, at);
+    }
+
+    private static bool Ready(Label l, float size)
+    {
+        try { return l.panel != null && Mathf.Abs(l.resolvedStyle.fontSize - size) < 0.01f; }
+        catch { return false; }
+    }
+
+    // True when both labels are in FM's column (made now when not: measured from a later look; the wait for a measure
+    // under way goes on).
+    private static bool Rulers()
+    {
+        if (_rulerN != null && _rulerN.panel != null && _rulerT != null && _rulerT.panel != null) return true;
+        RemoveRulers();
+        if (_inner == null || _inner.panel == null) return false;
+        _rulerN = Ruler(NameSize);
+        _rulerT = Ruler(TeamSize);
+        return false;
+    }
+
+    // Out of the column's flow, never drawn, never under the mouse; its own text stays empty (texts are measured by value).
+    private static Label Ruler(float size)
+    {
+        var l = Lbl(_inner, "", size, Text);
+        l.name = RulerName;
+        var st = l.style;
+        st.position = Position.Absolute; st.left = 0; st.top = 0;
+        st.visibility = Visibility.Hidden;
+        st.whiteSpace = WhiteSpace.NoWrap;
+        return l;
+    }
+
+    private static void RemoveRulers()
+    {
+        try { _rulerN?.RemoveFromHierarchy(); } catch { }
+        try { _rulerT?.RemoveFromHierarchy(); } catch { }
+        _rulerN = _rulerT = null;
+    }
+
+    // With the box (a visit's end, or FM's column made again): the labels, and what they measured, go.
+    private static void DropRulers()
+    {
+        RemoveRulers();
+        _needVer = _needMost = -1;
+        _needSince = -1f;
     }
 
     // FM's switch makes only the case it shows (HasCandidates or NoCandidates): looked for at each look, and what was
@@ -682,9 +835,11 @@ internal static class Youth
         long t0 = Stopwatch.GetTimestamp(), until = t0 + (long)(Stopwatch.Frequency * BuildMs / 1000.0);
         if (_part < Parts)
         {
+            string what = _part == 0 ? "the box's frame" : "a column";
             if (_part == 0) Shell(); else Column(_part - 1);
             _part++;
             _makeMs += Ms(t0);
+            Step(what, t0);
             return;
         }
         bool first = true;
@@ -694,9 +849,10 @@ internal static class Youth
                 first = false;
                 Cols[c].Rows.Add(MakeRow(Cols[c]));
             }
-        if (!first) { _makeMs += Ms(t0); return; }   // rows made in this frame: the fill starts in the next
+        if (!first) { _makeMs += Ms(t0); Step("making rows", t0); return; }   // rows made in this frame: the fill starts in the next
         // a fill starts again from the top when what it fills changes part way (a read or a size)
-        if (_fillIdx == 0 || _fillPass != _stamp) { _fillPass = _stamp; _fillIdx = 0; FillTop(); }
+        bool top = _fillIdx == 0 || _fillPass != _stamp;
+        if (top) { _fillPass = _stamp; _fillIdx = 0; FillTop(); }
         int all = Cols[0].Rows.Count + Cols[1].Rows.Count;
         while (_fillIdx < all && (first || Stopwatch.GetTimestamp() < until))
         {
@@ -705,15 +861,17 @@ internal static class Youth
         }
         _fillMs += Ms(t0);
         _fillFrames++;
-        if (_fillIdx < all) return;
+        if (_fillIdx < all) { Step(top ? "filling (title and chips too)" : "filling", t0); return; }
         _fillStamp = _fillPass;
         _fillIdx = 0;
         if (_fills++ < 4)
             Note($"box {(_filledOnce ? "filled again" : "made and filled")}: {_fit.Shown} of {_total} players in {_fit.Cols} column(s) of {_fit.Per} rows of {_fit.RowH:0.0}, " +
+                 $"names {_fit.NameW:0} and team cells {_fit.TeamW:0} units wide{(float.IsNaN(_needN) ? " (usual widths: texts not measured)" : "")}, " +
                  $"{_makeMs:0.0} ms making, {_fillMs:0.0} ms filling over {_fillFrames} frame(s)");
         _makeMs = _fillMs = 0; _fillFrames = 0;
         _filledOnce = true;
         Apply();
+        Step(top ? "filling (title and chips too), shown" : "filling, shown", t0);
     }
 
     private static double Ms(long t0) => (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
@@ -775,22 +933,23 @@ internal static class Youth
         var head = Row(col);
         var hs = head.style;
         hs.height = YouthRank.HeadH; hs.flexShrink = 0; hs.alignItems = Align.Center;
-        hs.paddingLeft = 6; hs.paddingRight = 6;
+        hs.paddingLeft = YouthRank.RowPad; hs.paddingRight = YouthRank.RowPad;
         hs.borderBottomWidth = 1; hs.borderBottomColor = new Color(1f, 1f, 1f, 0.08f);
+        var heads = new Label[Cells.Length];
         for (int i = 0; i < Cells.Length; i++)
         {
-            var l = Lbl(head, Cells[i].Head, 11, Muted);
-            Cell(l, i);
+            heads[i] = Lbl(head, Cells[i].Head, 11, Muted);
+            Cell(heads[i], i);
         }
-        Cols[c] = new ColUi { Col = col };
+        Cols[c] = new ColUi { Col = col, HName = heads[1], HTeam = heads[2] };
     }
 
     private static void Cell(VisualElement l, int i)
     {
-        var (_, basis, grow, right) = Cells[i];
+        bool right = Cells[i].Right;
         var st = l.style;
-        st.flexBasis = basis; st.flexGrow = grow; st.flexShrink = 1; st.minWidth = 0;
-        if (i > 0) st.marginLeft = 10;
+        st.flexBasis = YouthRank.CellBasis[i]; st.flexGrow = YouthRank.CellGrow[i]; st.flexShrink = 1; st.minWidth = 0;
+        if (i > 0) st.marginLeft = YouthRank.CellGap;
         if (l is TextElement || l.ClassListContains("unity-text-element"))
         {
             st.overflow = Overflow.Hidden; st.whiteSpace = WhiteSpace.NoWrap; st.textOverflow = TextOverflow.Ellipsis;
@@ -804,7 +963,7 @@ internal static class Youth
         var row = Row(c.Col);
         var st = row.style;
         st.height = YouthRank.RowMin; st.flexShrink = 0; st.alignItems = Align.Center;
-        st.paddingLeft = 6; st.paddingRight = 6;
+        st.paddingLeft = YouthRank.RowPad; st.paddingRight = YouthRank.RowPad;
         st.display = DisplayStyle.None;
         if (c.Rows.Count % 2 == 1) { st.backgroundColor = new Color(1f, 1f, 1f, 0.03f); Radius(row, 3); }
         r.Row = row;
@@ -856,6 +1015,15 @@ internal static class Youth
         if (Cols[1].Col.style.display.value != c2 || Cols[1].Col.style.display.keyword != StyleKeyword.Undefined) Cols[1].Col.style.display = c2;
         var c1 = _fit.Cols >= 1 ? DisplayStyle.Flex : DisplayStyle.None;
         if (Cols[0].Col.style.display.value != c1 || Cols[0].Col.style.display.keyword != StyleKeyword.Undefined) Cols[0].Col.style.display = c1;
+        // 0.7.87 (Y1, S3): the name and team heads at the fit's widths
+        for (int c = 0; c < 2; c++) Widths(Cols[c].HName, Cols[c].HTeam, ref Cols[c].NameB, ref Cols[c].TeamB);
+    }
+
+    // The name and team cells at the fit's widths (written only when they change: each style write makes a game object).
+    private static void Widths(VisualElement name, VisualElement team, ref float nb, ref float tb)
+    {
+        if (_fit.NameW > 0f && Mathf.Abs(nb - _fit.NameW) > 0.25f) { name.style.flexBasis = _fit.NameW; nb = _fit.NameW; }
+        if (_fit.TeamW > 0f && Mathf.Abs(tb - _fit.TeamW) > 0.25f) { team.style.flexBasis = _fit.TeamW; tb = _fit.TeamW; }
     }
 
     // Row slot i of the two columns' rows: the line it shows (or hidden).
@@ -874,6 +1042,7 @@ internal static class Youth
         var p = line.P;
         bool ranked = line.Place > 0;
         if (Mathf.Abs(r.H - _fit.RowH) > 0.05f) { r.Row.style.height = _fit.RowH; r.H = _fit.RowH; }
+        Widths(r.NameCell, r.Team, ref r.NameB, ref r.TeamB);   // 0.7.87 (Y1, S3)
         Set(r.Place, ranked ? line.Place.ToString(CultureInfo.InvariantCulture) : "");
         if (r.Raw != p.Raw || r.Name != p.Name || r.Ranked != ranked)
         {

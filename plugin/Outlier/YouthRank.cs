@@ -214,11 +214,30 @@ internal static class YouthRank
     internal const float Fixed = 2f * (Border + PadV) + TitleH + TeamsH + HeadH;
     internal const float MinHeight = Fixed + MinRows * RowMin;
 
+    // The row's cells: #, Player, Team, Age, Apps, Av Rat. 0.7.87 (0.7.86 run, Y1: "B → Fortuna Düssel..." cut while Age,
+    // Apps and Av Rat had room; 16:9 check, S3: two columns of 450 units cut names and loan clubs): the name and team
+    // cells start from the width their longest text needs (Youth measures it in game, in the box's own type), the figures
+    // from widths that hold their heads and values, and what a row has left over is shared out by CellGrow (a wide row
+    // spreads its columns evenly, never one wide gap between the name and the figures). Two columns only where each can
+    // hold a row at those widths; CellBasis[1] and [2] are the text cells' widths when nothing could be measured.
+    internal static readonly float[] CellBasis = { 28f, 150f, 80f, 36f, 52f, 56f };
+    internal static readonly float[] CellGrow = { 0f, 3f, 2f, 1f, 1f, 1f };
+    internal const float CellGap = 10f, RowPad = 6f;
+
+    // The width a row needs with its name and team cells at these widths (padding, gaps and the figures' cells included).
+    internal static float RowNeed(float nameW, float teamW)
+    {
+        float w = 2f * RowPad + (CellBasis.Length - 1) * CellGap + nameW + teamW;
+        for (int i = 0; i < CellBasis.Length; i++) if (i != 1 && i != 2) w += CellBasis[i];
+        return w;
+    }
+
     internal readonly struct Layout
     {
         public readonly int Cols, Per, Shown;
-        public readonly float RowH;
-        public Layout(int cols, int per, int shown, float rowH) { Cols = cols; Per = per; Shown = shown; RowH = rowH; }
+        public readonly float RowH, NameW, TeamW;
+        public Layout(int cols, int per, int shown, float rowH, float nameW, float teamW)
+        { Cols = cols; Per = per; Shown = shown; RowH = rowH; NameW = nameW; TeamW = teamW; }
     }
 
     // Room for the box at all: its fixed parts and MinRows rows (the same test Fit makes).
@@ -230,17 +249,82 @@ internal static class YouthRank
         return avail <= 0f ? 0 : (int)Math.Floor(avail / RowMin + 1e-4f);
     }
 
-    internal static Layout Fit(float boxW, float boxH, int n)
+    // The most lines the box can show (two columns of as many rows as fit): the lines whose texts are measured for Fit.
+    internal static int MostShown(float boxH, int n)
     {
+        int per = RowsFor(boxH);
+        return n <= 0 || per < MinRows ? 0 : Math.Min(n, 2 * per);
+    }
+
+    // nameW, teamW: the widths the longest name and team cell of the MostShown lines need (NaN: not measured, the
+    // CellBasis widths and the 0.7.86 rule, two columns from ColMinW).
+    internal static Layout Fit(float boxW, float boxH, int n, float nameW = float.NaN, float teamW = float.NaN)
+    {
+        bool measured = nameW > 0f && teamW > 0f;   // NaN is never > 0
+        float nw = measured ? nameW : CellBasis[1], tw = measured ? teamW : CellBasis[2];
         int perMax = RowsFor(boxH);
-        if (n <= 0 || perMax < MinRows) return new Layout(0, 0, 0, 0f);
+        if (n <= 0 || perMax < MinRows) return new Layout(0, 0, 0, 0f, nw, tw);
         float w = boxW - 2f * (Border + PadH);
-        int cols = n >= 2 && w >= 2f * ColMinW + ColGap ? 2 : 1;
+        float least = measured ? Math.Max(ColMinW, RowNeed(nw, tw)) : ColMinW;
+        int cols = n >= 2 && w >= 2f * least + ColGap ? 2 : 1;
         int shown = Math.Min(n, cols * perMax);
         int per = (shown + cols - 1) / cols;
         float rowH = Math.Max(RowMin, Math.Min(RowMax, (boxH - Fixed) / per));
-        return new Layout(cols, per, shown, rowH);
+        return new Layout(cols, per, shown, rowH, nw, tw);
     }
 
     internal static float Used(Layout f) => Fixed + f.Per * f.RowH;
+
+    // The texts most likely to be the widest among the first `count` lines: the k longest (by length; each text once).
+    // Youth measures only these (a measure is a call into the game's text engine).
+    internal static List<string> Longest(IReadOnlyList<Line> lines, int count, Func<P, string> text, int k = 4)
+    {
+        var all = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int n = lines == null ? 0 : Math.Min(count, lines.Count);
+        for (int i = 0; i < n; i++)
+        {
+            var p = lines[i].P;
+            if (p == null) continue;
+            string s = text(p) ?? "";
+            if (s.Length > 0 && seen.Add(s)) all.Add(s);
+        }
+        all.Sort((a, b) => b.Length != a.Length ? b.Length.CompareTo(a.Length) : string.CompareOrdinal(a, b));
+        if (all.Count > k) all.RemoveRange(k, all.Count - k);
+        return all;
+    }
+
+    // 0.7.87 (0.7.86 run, Y2: the youth part took 4.0 / 4.3 ms in one frame at the first Youth Setup visit of a session,
+    // 1.8 at a later one): the read's end ranks and marks with lists and maps of this file's own value types (Line,
+    // Loanee), whose code .NET compiles on first use, there in a game frame (offline, with this file's methods compiled
+    // ahead as Warm does: 17 ms the first time, 0.1 ms after). Warm runs this once at FM's start screen on made-up players,
+    // as many as a club's youth teams and loans (so the code that grows lists and maps and sorts long lists runs too),
+    // so that code is compiled before a career loads. Pure: touches nothing of FM's. Returns a count (so nothing is
+    // optimised away).
+    internal static int Exercise()
+    {
+        var c = CultureInfo.InvariantCulture;
+        var ps = new List<P>();
+        for (int i = 0; i < 40; i++)
+            ps.Add(new P
+            {
+                Name = "P" + i, Raw = i % 2 == 0 ? "\x01k" + i + "\x02P" + i + "\x01" : "", Team = i < 20 ? "C U19s" : "C U18s",
+                Age = 16 + i % 6, Apps = i % 9, AppsText = (i % 9).ToString(c), Rating = i % 7 == 0 ? float.NaN : 6.5f + i % 5 * 0.1f,
+            });
+        var loans = new List<Loanee>(30);
+        for (int i = 0; i < 30; i++) loans.Add(new Loanee(i % 3 == 0 ? "" : "\x01k" + (i * 2) + "\x02P" + (i * 2) + "\x01", "P" + (i * 2), "L" + i));
+        var (byLink, byName) = MarkLoans(ps, loans);
+        var noLink = new List<Loanee>(1) { new Loanee("", "P3", "N") };
+        var (_, byName2) = MarkLoans(ps, noLink);   // the by-name path
+        var lines = Table(ps);
+        int ranked = lines.Count(l => l.Place > 0), sum = 0;
+        foreach (var l in lines) sum += l.Place;
+        var (age, rating, onLoan) = TeamSums(ps);
+        var names = Longest(lines, lines.Count, p => p.Name);
+        var teams = Longest(lines, lines.Count, p => TeamCell(p, "C"));
+        string s = TeamFacts(3, onLoan, age, rating) + RatingText(lines[0].P.Rating) + Tag("C U19s", "C");
+        var f = Fit(1000f, 400f, lines.Count, 100f, 100f);
+        float x = Apps("12 (3)") + Rating("6.92") + MinGames(ps) + RowNeed(100f, 100f) + f.Per + Used(f) + MostShown(400f, lines.Count);
+        return byLink + byName + byName2 + ranked + sum + names.Count + teams.Count + s.Length + (Fits(400f) ? 1 : 0) + (int)x;
+    }
 }

@@ -75,7 +75,21 @@ internal static class Warm
             if (Stopwatch.GetTimestamp() > until) return;
         }
         _finished = true;
-        Out.Line($"warm: {_done} of Outlier's methods compiled ahead in {_ms:0} ms over {_frames} frames ({_failed} could not be; slowest {_worst:0.0} ms: {_worstName})");
+        Out.Line($"warm: {_done} of Outlier's methods compiled ahead in {_ms:0} ms over {_frames} frames ({_failed} could not be; slowest {_worst:0.0} ms: {_worstName})" + Exercise());
+    }
+
+    // 0.7.87 (0.7.86 run, Y2): compiling a method ahead leaves out the generic code it calls for Outlier's own value types
+    // (lists and maps of a struct), which .NET compiles on first use: the youth table's read end took 4.0 / 4.3 ms in a
+    // frame at the first Youth Setup visit. Pure code that does so is run once here, on made-up data, at the start screen.
+    private static string Exercise()
+    {
+        long a = Stopwatch.GetTimestamp();
+        try
+        {
+            YouthRank.Exercise();
+            return $"; youth table code run once in {(Stopwatch.GetTimestamp() - a) * 1000.0 / Stopwatch.Frequency:0.0} ms";
+        }
+        catch (Exception e) { return "; youth table code not run: " + e.Message; }
     }
 
     // For the log when a career loads before the work is done.

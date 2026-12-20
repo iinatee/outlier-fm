@@ -201,3 +201,27 @@ def test_16x9_atw_columns_fit_the_narrower_page():
     assert hub['flex-grow'] == '1' and hub['flex-shrink'] == '1'
     assert _rule(narrow, ATW.format('stories'))['flex-grow'] == '1'
     assert _rule(wide, ATW.format('hub'))['width'] == '760px'          # 21:9 untouched
+
+
+def _has_rule(css, selector):
+    import re
+    return sum(1 for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', V._masked(css)) if V._norm(m.group(1)) == selector)
+
+
+def test_16x9_drops_the_21x9_only_planner_and_supporters_rules():
+    """16:9 check (20 Dec): the Full Squad View's 330-unit cards overlapped (S7) and the Supporter Profile band, made for
+    the 19 columns its tile has at 21:9, broke its numbers (S8). 21:9 keeps them; 16:9 has FM's own"""
+    wide = V.skin(SKIN, '21:9')['styles/ultrawide.uss'].decode()
+    narrow = V.skin(SKIN, '16:9')['styles/ultrawide.uss'].decode()
+    for sel in ('.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container',
+                '#numeric-values-container',
+                '#numeric-values-container > #left-side, #numeric-values-container > #right-side',
+                '#numeric-values-container .body-large-16px-bold'):
+        assert _has_rule(wide, sel) == 1, sel
+        assert _has_rule(narrow, sel) == 0, sel
+    # the rest of the sheet is untouched: the planner's other rules and the Data Hub rows stay
+    for sel in ('.olr-sp-row-namebox', '.olr-planner-issues',
+                '.olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view'):
+        assert _has_rule(narrow, sel) == 1, sel
+    assert '330px' not in narrow and 'numeric-values-container {' not in narrow
+

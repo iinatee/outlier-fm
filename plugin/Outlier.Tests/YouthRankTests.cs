@@ -389,4 +389,119 @@ public class YouthRankTests
         Assert.Equal(7.0, (double)rating, 3);
         Assert.Equal(1, onLoan);
     }
+
+    // 0.7.87 (0.7.86 run, Y1; 16:9 check, S3): the name and team cells take the width their longest texts need, and two
+    // columns only where each holds a row at those widths.
+    [Fact]
+    public void RowNeed_AddsThePaddingGapsAndFigures()
+    {
+        // 6 + 6 padding, 5 gaps of 10, # 28, Age 36, Apps 52, Av Rat 56 = 234, then the two text cells
+        Assert.Equal(234f + 150f + 80f, YouthRank.RowNeed(150f, 80f));
+        Assert.Equal(234f + 161f + 190f, YouthRank.RowNeed(161f, 190f));
+    }
+
+    [Fact]
+    public void Fit_Measured_TwoColumnsAt219_OneAt169()
+    {
+        // 21:9 (0.7.86 run: 437 x 1,360 under FM's list, 70 players): columns of (1,360 - 26 - 24) / 2 = 655 hold a row of
+        // 234 + 161 + 190 = 585, so two columns, with the measured widths
+        var f = YouthRank.Fit(1360f, 437f, 70, 161f, 190f);
+        Assert.Equal(2, f.Cols); Assert.Equal(13, f.Per); Assert.Equal(26, f.Shown);
+        Assert.Equal(161f, f.NameW); Assert.Equal(190f, f.TeamW);
+        // 16:9 (16:9 check: 436 x 950): columns of 450 can't hold 585, so one column of 13 (none cut)
+        var g = YouthRank.Fit(950f, 436f, 70, 161f, 190f);
+        Assert.Equal(1, g.Cols); Assert.Equal(13, g.Per); Assert.Equal(13, g.Shown);
+        Assert.True(950f - 26f >= YouthRank.RowNeed(g.NameW, g.TeamW));
+        // the same box with short texts keeps two columns of 420 (the 0.7.86 rule stands as the least)
+        Assert.Equal(2, YouthRank.Fit(950f, 436f, 70, 60f, 40f).Cols);
+    }
+
+    [Fact]
+    public void Fit_Measured_TwoColumnsExactlyFromTheRowsNeed()
+    {
+        float need = YouthRank.RowNeed(200f, 220f);   // 654: over ColMinW, so it decides
+        float box = 2f * need + YouthRank.ColGap + 2f * (YouthRank.Border + YouthRank.PadH);
+        Assert.Equal(2, YouthRank.Fit(box, 430f, 40, 200f, 220f).Cols);
+        Assert.Equal(1, YouthRank.Fit(box - 0.5f, 430f, 40, 200f, 220f).Cols);
+        // under ColMinW, ColMinW decides (as before 0.7.87)
+        Assert.Equal(2, YouthRank.Fit(890f, 430f, 40, 60f, 40f).Cols);
+        Assert.Equal(1, YouthRank.Fit(889f, 430f, 40, 60f, 40f).Cols);
+    }
+
+    [Fact]
+    public void Fit_NotMeasured_TheUsualWidthsAndRule()
+    {
+        var f = YouthRank.Fit(1360f, 430f, 40);
+        Assert.Equal(YouthRank.CellBasis[1], f.NameW); Assert.Equal(YouthRank.CellBasis[2], f.TeamW);
+        Assert.Equal(2, f.Cols);
+        // one width missing counts as not measured
+        var g = YouthRank.Fit(950f, 430f, 40, float.NaN, 190f);
+        Assert.Equal(YouthRank.CellBasis[1], g.NameW); Assert.Equal(YouthRank.CellBasis[2], g.TeamW);
+        Assert.Equal(2, g.Cols);
+        Assert.Equal(0, YouthRank.Fit(1360f, 120f, 40, 161f, 190f).Cols);   // too short: nothing, measured or not
+    }
+
+    [Fact]
+    public void Fit_Measured_RowsNeverOverflowTheBox()
+    {
+        for (float w = 600f; w <= 1500f; w += 37f)
+        for (float h = 120f; h <= 700f; h += 23f)
+        for (int n = 1; n <= 60; n += 7)
+        {
+            var f = YouthRank.Fit(w, h, n, 161f, 190f);
+            if (f.Cols == 0) continue;
+            Assert.True(YouthRank.Used(f) <= h + 0.01f, $"w {w} h {h} n {n}: {YouthRank.Used(f)}");
+            if (f.Cols == 2) Assert.True((w - 26f - YouthRank.ColGap) / 2f >= YouthRank.RowNeed(161f, 190f) - 0.01f, $"w {w}");
+        }
+    }
+
+    [Fact]
+    public void MostShown_TwoColumnsOfTheRowsThatFit()
+    {
+        // 437 tall: (437 - 96) / 26 = 13 rows; two columns of them: 26
+        Assert.Equal(26, YouthRank.MostShown(437f, 70));
+        Assert.Equal(20, YouthRank.MostShown(437f, 20));
+        Assert.Equal(0, YouthRank.MostShown(120f, 70));
+        Assert.Equal(0, YouthRank.MostShown(437f, 0));
+        // never fewer than Fit shows
+        for (float h = 170f; h <= 700f; h += 11f)
+        for (int n = 1; n <= 60; n += 5)
+            Assert.True(YouthRank.MostShown(h, n) >= YouthRank.Fit(1360f, h, n).Shown);
+    }
+
+    [Fact]
+    public void Longest_TheLongestTextsOfTheFirstLines_EachOnce()
+    {
+        var lines = YouthRank.Table(new[]
+        {
+            Pl("Al", 7.4f, 5), Pl("Bartholomew Smith", 7.3f, 5), Pl("Cy", 7.2f, 5), Pl("Dominic Calvert-Lewin", 7.1f, 5),
+            Pl("Ed", 7.0f, 5), Pl("Fernando Llorente Torres", 6.0f, 5),
+        });
+        // the first five lines: the longest four, longest first (equal lengths by text)
+        Assert.Equal(new[] { "Dominic Calvert-Lewin", "Bartholomew Smith", "Al", "Cy" }, YouthRank.Longest(lines, 5, p => p.Name).ToArray());
+        Assert.Equal(new[] { "Fernando Llorente Torres", "Dominic Calvert-Lewin" }, YouthRank.Longest(lines, 99, p => p.Name, 2).ToArray());
+        // each text once (team cells repeat), empty texts left out
+        Assert.Equal(new[] { "B" }, YouthRank.Longest(lines, 6, p => p.Team).ToArray());
+        Assert.Empty(YouthRank.Longest(lines, 6, p => ""));
+        Assert.Empty(YouthRank.Longest(null, 6, p => p.Name));
+    }
+
+    [Fact]
+    public void Longest_LoanClubsAreTheTeamCellsText()
+    {
+        var a = Pl("A", 7.3f, 8); a.Loan = true; a.LoanClub = "Fortuna Düsseldorf";
+        var b = Pl("B", 7.0f, 8, team: "Club U19s"); b.Loan = true; b.LoanClub = "SC Paderborn 07";
+        var lines = YouthRank.Table(new[] { a, b, Pl("C", 6.9f, 8) });
+        Assert.Equal(new[] { "B \u2192 Fortuna Düsseldorf", "U19s \u2192 SC Paderborn 07", "B" },
+                     YouthRank.Longest(lines, 3, p => YouthRank.TeamCell(p, "Club")).ToArray());
+    }
+
+    // 0.7.87 (Y2): Warm runs it at FM's start screen; it must run cleanly and give the same answer each time.
+    [Fact]
+    public void Exercise_RunsAndIsRepeatable()
+    {
+        int a = YouthRank.Exercise();
+        Assert.True(a > 0);
+        Assert.Equal(a, YouthRank.Exercise());
+    }
 }

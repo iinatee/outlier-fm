@@ -69,14 +69,19 @@ def all_bookmarks(ctx):
     o = ctx.objs.get('SecondaryNavigationBar')
     if not o: print('SKIP: SecondaryNavigationBar not found'); return None
     tt = o.read_typetree(); n = 0
+    # 16:9 check (20 Dec, S4): on the 1,680-unit page every bookmark ran past the window's edge (after "Shortlists" on the
+    # Portal, "Finances" on Squad) with no way to reach the rest. At 16:9 FM's own count stays, with its "(+N)" menu for
+    # the rest; the slot below still lets the list take the bar's free width.
+    whole = ctx.aspect != '16:9'
     for r in tt['references']['RefIds']:
         d = r.get('data') or {}
         if d.get('name') == 'BookmarksList' and isinstance(d.get('Binding'), dict):
-            d['Binding']['m_kind'] = 1
-            d['Binding']['m_direct']['Path']['m_path'] = 'gameworldsubtabsandbookmarks.CurrentSelectedBookmarksList'
+            if whole:
+                d['Binding']['m_kind'] = 1
+                d['Binding']['m_direct']['Path']['m_path'] = 'gameworldsubtabsandbookmarks.CurrentSelectedBookmarksList'
             n += 1
     if not n: print('SKIP: BookmarksList not found in SecondaryNavigationBar'); return None
-    o.save_typetree(tt)
+    if whole: o.save_typetree(tt)
     # The bookmarks area sits in an unnamed SIVisible (showbookmarks) that hugs its content, so the area could never take the
     # bar's free width: on a wide screen the bookmarks stopped short with dead space after the menu button, and on a busy
     # screen the last bookmark was cut. The class lets the stylesheet make that slot fill the bar (chrome.uss).
@@ -87,7 +92,7 @@ def all_bookmarks(ctx):
     if t.sd(t.refs[slot])['data'].get('Binding', {}).get('m_direct', {}).get('Path', {}).get('m_path') != 'showbookmarks':
         print('SKIP: bookmarks slot is not the showbookmarks SIVisible'); return f'{n} list'
     t.add_class(slot, 'olr-bookmarks-slot'); t.save()
-    return f'{n} list, slot tagged'
+    return f'{n} list, slot tagged' if whole else 'slot tagged (16:9: FM\'s own count of bookmarks and its "(+N)" menu)'
 
 
 @patch(TILE_LAYOUTS, 'Tiles: Player Search and club site bottom bars fill the width')
@@ -552,6 +557,7 @@ def _ultrawide(ctx, step):
     import ultrawide_port as uw
     uw.SRC, uw.OUT = ctx.src, None
     uw.STAT_PANELS = uw.KEY_FINDINGS_FOLD = False      # the Data Hub plugin draws the pizzas in FM's own charts
+    uw.ALL_BOOKMARKS = ctx.aspect != '16:9'            # 16:9 check (S4): FM's own count of bookmarks at 16:9 (all_bookmarks)
     uw.load = lambda name: ctx.env
     uw.save = lambda env, name: None
     out = io.StringIO()

@@ -29,6 +29,8 @@ SRC = OUT = None   # set by patch()
 # skin-built stat panels (pizzas and rows) and the Key Findings fold that depended on them are switched off.
 STAT_PANELS = True
 KEY_FINDINGS_FOLD = True
+# every bookmark in the header bar (step 3 of ui_trees); Outlier's 16:9 build keeps FM's own count and its "(+N)" menu
+ALL_BOOKMARKS = True
 
 BUNDLES = ('ui-tableviews_assets_all.bundle', 'ui-tileslayouts_assets_all.bundle',
            'ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle',
@@ -644,7 +646,7 @@ def ui_trees():
     # 2. (Removed) The tactics-pitch profile preview stays on FM's own name bar, where hovering the player's silhouette brings it up.
     #    Moving it to the whole card stopped it appearing at all.
     # 3. Header bookmarks: show every bookmark, not just the first few
-    if 'SecondaryNavigationBar' in objs:
+    if ALL_BOOKMARKS and 'SecondaryNavigationBar' in objs:
         o = objs['SecondaryNavigationBar']; tt = o.read_typetree()
         for r in tt['references']['RefIds']:
             d = (r.get('data') or {})

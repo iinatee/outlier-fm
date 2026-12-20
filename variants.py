@@ -26,6 +26,15 @@ USS_EDITS = {'21:9': [], '16:9': [
     ('styles/rework.uss', '.olr-atw-stories.olr-atw-stories.olr-atw-stories', {'min-width': '200px'}),
     ('styles/rework.uss', '.olr-atw-hub.olr-atw-hub.olr-atw-hub',
      {'width': None, 'min-width': '330px', 'flex-grow': '1', 'flex-shrink': '1'}),
+    # 16:9 check (20 Dec, S7): Squad Planner > Full Squad View. 21:9's 330-unit position cards overlap at 16:9 (GK / D (C)
+    # / DM) and the ST card is cut at the pitch's edge; FM's own cards (its max-width 220) are drawn for this page.
+    ('styles/ultrawide.uss', '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container', None),
+    # 16:9 check (20 Dec, S8): Club > Supporters. The one-band Supporter Profile needs the 19 columns FM's tile grows to at
+    # 21:9 (4ecec9d said so): at 16:9 "Social media followers" broke across lines and "High" ran into "The Board". FM's
+    # own layout of the five numbers.
+    ('styles/ultrawide.uss', '#numeric-values-container', None),
+    ('styles/ultrawide.uss', '#numeric-values-container > #left-side, #numeric-values-container > #right-side', None),
+    ('styles/ultrawide.uss', '#numeric-values-container .body-large-16px-bold', None),
 ]}
 
 
