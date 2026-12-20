@@ -361,6 +361,11 @@ internal static class Staff
             _root = new VisualElement { name = RootName };
             _root.style.flexGrow = 1;
             _root.style.flexShrink = 0;
+            // 0.7.88 (16:9 check 2, S2, dump c2stm): as wide as FM's panel, whatever it holds. At 1920 x 1080 FM uses its
+            // LoRes comparison template, whose panel lines its children up at the start (the skin stretches only the
+            // usual one's), so the box took its content's width: 445 with one column of clubs, 481 (past the tile) with
+            // two, and the table went back and forth until it was dropped.
+            _root.style.alignSelf = Align.Stretch;
             _root.style.marginTop = 14;
             _root.style.paddingLeft = 14; _root.style.paddingRight = 14; _root.style.paddingTop = 12; _root.style.paddingBottom = 12;
             _root.style.backgroundColor = Hex(0x141B24);
@@ -480,8 +485,8 @@ internal static class Staff
 
     // Fits the box to its room once laid out (a size held two frames: FM lays the panel out over a few), again whenever
     // its size changes: StaffFit chooses the club-by-club table (or none) and the rows keep RowWithTable beside one. A
-    // box whose size followed the table's (never seen) would make the choice go back and forth: after 4 changes of mind
-    // it stays without the table, which always fits. Third review: a box not laid out yet is not shown early (its
+    // box whose size followed the table's (16:9 check 2, before the box was stretched to its panel) makes the choice go
+    // back and forth: after 4 changes of mind it stays without the table, which always fits. Third review: a box not laid out yet is not shown early (its
     // first layout would show the rows unfitted), a change of width alone fills the table again (its bars and name
     // widths follow the column width), and a few frames after each fit one line gives the heights UI Toolkit made,
     // against StaffFit's (it predicts Yoga's flex rule; FM's own layout engine is checked by this line).

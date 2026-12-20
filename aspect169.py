@@ -189,3 +189,44 @@ def rank_columns(ctx):
         o.save_typetree(tt)
         done += 1
     return f'{done} views' if done else None
+
+
+# ---- 16:9 only: column widths where FM's share at 16:9 cut a name beside columns wider than what they hold (16:9 check 2,
+# Portal > Overview at 1,680 units: the league table's row is 329 units wide, the fixture list's 364.9). Neither table has
+# a selection column, every column is ranked 0 or dropped at 16:9 either way, and the name column is the only one with a
+# grow weight above 0, so it takes the spare (fmtable; tests/test_aspect169.py). {view: {column: (width, minimum)}}
+WIDTHS_NAME = "16:9: the Portal's league table and fixture list give their names the room the figures don't use"
+WIDTHS_169 = {
+    # "Roda JC Kerkrade" needs 128.6 beside its badge's 20.1 and had 147.9 (dump c2plt): Pld, GD and Pts hold one to
+    # three characters and give up 4 or 5 units each, so the name column has 158
+    'PortalLeagueTableTableViewSettings': {'games-played': (36.0, 32.0), 'goal-difference': (40.0, 36.0),
+                                           'points': (40.0, 36.0)},
+    # club names cut at 90 units ("FC Groning...", "Bayern Mü..."; dump c2pfx) while Venue held "H" in 50 and Result
+    # "2 - 0" in 68: each column as wide as its contents and header need (the check's screenshot: dates up to 60 units,
+    # result 49, competition 58 with "UCL"), the club column the rest: 130, names up to about 110 whole
+    'PortalFixtureScheduleTableViewSettings': {'date': (66.0, 66.0), 'club': (100.0, 85.0), 'venue': (42.0, 42.0),
+                                               'result': (56.0, 56.0), 'comp': (70.0, 66.0)},
+}
+
+
+def widths_169(ctx):
+    """At 16:9, each view in WIDTHS_169 gets the listed columns' width and minimum (everything else as built). A view
+    missing one of its listed columns is left as it is."""
+    if ctx.aspect != '16:9':
+        from engine import Unused
+        return Unused('16:9 only (21:9 has the room)')
+    done = 0
+    for v, widths in WIDTHS_169.items():
+        o = ctx.objs.get(v)
+        if not o:
+            print('SKIP: view not found', v); continue
+        tt = o.read_typetree()
+        cols = {c['m_columnID']: c for c in tt['m_tableView']['m_tableConfig']}
+        if not set(widths) <= set(cols):
+            print(f'SKIP: {v!r} has no {sorted(set(widths) - set(cols))}'); continue
+        for cid, (w, mn) in widths.items():
+            m = cols[cid]['m_columnMetadata']
+            m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn)
+        o.save_typetree(tt)
+        done += 1
+    return f'{done} views' if done else None

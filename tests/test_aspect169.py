@@ -111,4 +111,89 @@ def test_registered_after_every_table_view_patch():
     import engine
     import patches  # noqa: F401  (registers every patch, aspect169 last)
     names = [n for b, n, _ in engine.PATCHES if b == engine.TABLE_VIEWS]
-    assert names[-1] == A.NAME
+    assert names[-2:] == [A.NAME, A.WIDTHS_NAME]
+
+
+# ---- 16:9 widths (WIDTHS_169): the Portal's league table and fixture list at 16:9 (check 2 dumps c2plt, c2pfx)
+
+# The two views as built (views.py on the 16:9 bundle, 20 Dec): (id, width, min, grow, priority, breakpoints)
+PORTAL_LT_169 = [('position', 0, 0, 0, 0, -1), ('inf', 44, 44, 0, 4, 4), ('team-short-name', 150, 120, 1, 0, -1),
+                 ('games-played', 40, 36, 0, 0, -1), ('games-won', 40, 28, 0, 1, 4), ('games-drawn', 40, 28, 0, 3, 4),
+                 ('games-won-on-pens', 40, 28, 0, 5, 4), ('games-lost-on-pens', 40, 28, 0, 6, 4),
+                 ('games-lost', 40, 28, 0, 2, 4), ('goals-for', 40, 28, 0, 7, -1), ('goals-against', 40, 28, 0, 8, -1),
+                 ('goal-difference', 44, 36, 0, 0, -1), ('points', 44, 40, 0, 0, -1), ('form', 68, 56, 0, 9, 4)]
+PORTAL_FX_169 = [('tv', 0, 0, 0, 1, 4), ('date', 0, 0, 0, 0, -1), ('time', 62, 62, 0, 2, -1), ('club', 0, 0, 1, 0, -1),
+                 ('venue', 0, 0, 0, 0, -1), ('result', 0, 0, 0, 0, -1), ('comp', 75, 0, 0, 0, -1)]
+# FM's factories (ui-tablefactories): CompetitionLeagueTableFactory, FixtureListElementTableFactory {id: (default, min, auto)}
+LEAGUE_FACTORY = {'position': (55.0, 50.0, True), 'team-short-name': (45.0, 45.0, True), 'games-played': (32.0, 32.0, True),
+                  'games-won': (32.0, 32.0, True), 'goal-difference': (32.0, 32.0, True), 'points': (32.0, 32.0, True),
+                  'form': (80.0, 80.0, True), 'inf': (60.0, 50.0, True)}
+FIXTURE_FACTORY = {'date': (75.0, 75.0, True), 'club': (120.0, 85.0, True), 'venue': (50.0, 50.0, False),
+                   'result': (75.0, 75.0, True), 'comp': (85.0, 75.0, True), 'tv': (30.0, 30.0, False),
+                   'time': (45.0, 45.0, True)}
+LEAGUE_ROW_169, FIXTURE_ROW_169 = 329.0, 364.9   # the rows' widths in the dumps (no selection column in either)
+
+
+def _view_cfg(spec):
+    return [{'m_columnID': i, 'm_columnMetadata': {'m_widthOverride': float(w), 'm_minWidthOverride': float(mn),
+                                                   'm_growWeight': float(g), 'm_priority': p,
+                                                   'm_applicableBreakpoints': bp}} for i, w, mn, g, p, bp in spec]
+
+
+def _laid_out(cfg, factory, area):
+    import fmtable
+    cols = fmtable.columns(cfg, factory)
+    return fmtable.share(fmtable.kept(cols, area, selection=False), area, selection=False)
+
+
+class _CfgView(_View):
+    def __init__(self, name, spec):
+        self.tt = {'m_Name': name, 'm_tableView': {'m_tableConfig': _view_cfg(spec)}}
+        self.saved = None
+
+
+def test_portal_widths_at_16x9_only():
+    objs = {'PortalLeagueTableTableViewSettings': _CfgView('lt', PORTAL_LT_169),
+            'PortalFixtureScheduleTableViewSettings': _CfgView('fx', PORTAL_FX_169)}
+    r = A.widths_169(_Ctx('21:9', objs))
+    assert isinstance(r, engine.Unused)
+    assert all(o.saved is None for o in objs.values())
+    assert A.widths_169(_Ctx('16:9', objs)) == '2 views'
+    for v, widths in A.WIDTHS_169.items():
+        got = {c['m_columnID']: c['m_columnMetadata'] for c in objs[v].saved['m_tableView']['m_tableConfig']}
+        for cid, (w, mn) in widths.items():
+            assert (got[cid]['m_widthOverride'], got[cid]['m_minWidthOverride']) == (w, mn)
+        # the other columns as built
+        before = {c['m_columnID']: c['m_columnMetadata'] for c in objs[v].tt['m_tableView']['m_tableConfig']}
+        assert all(got[c] == before[c] for c in got if c not in widths)
+
+
+def test_portal_widths_model_the_dumps_before_the_change():
+    # FM's share before the change: the dumps' cells to the unit (c2plt team 147.9; c2pfx date 68.3, club 109.4)
+    lt = _laid_out(_view_cfg(PORTAL_LT_169), LEAGUE_FACTORY, LEAGUE_ROW_169)
+    assert (lt['position'], lt['team-short-name']) == (54.0, 148.0)
+    fx = _laid_out(_view_cfg(PORTAL_FX_169), FIXTURE_FACTORY, FIXTURE_ROW_169)
+    assert (fx['date'], fx['club']) == (68.0, 109.0)
+    assert set(fx) == {'date', 'club', 'venue', 'result', 'comp'}   # tv and time left out at 16:9
+
+
+def _changed(spec, widths):
+    out = []
+    for i, w, mn, g, p, bp in spec:
+        if i in widths: w, mn = widths[i]
+        out.append((i, w, mn, g, p, bp))
+    return out
+
+
+def test_portal_names_whole_at_16x9():
+    lt = _laid_out(_view_cfg(_changed(PORTAL_LT_169, A.WIDTHS_169['PortalLeagueTableTableViewSettings'])),
+                   LEAGUE_FACTORY, LEAGUE_ROW_169)
+    assert lt['team-short-name'] - 20.1 >= 128.6 + 1   # "Roda JC Kerkrade" (c2plt) beside its badge
+    assert min(lt['games-played'], lt['goal-difference'], lt['points']) >= 36   # one to three characters, "Pld" "GD" "Pts"
+    assert sum(lt.values()) <= LEAGUE_ROW_169
+    fx = _laid_out(_view_cfg(_changed(PORTAL_FX_169, A.WIDTHS_169['PortalFixtureScheduleTableViewSettings'])),
+                   FIXTURE_FACTORY, FIXTURE_ROW_169)
+    assert set(fx) == {'date', 'club', 'venue', 'result', 'comp'}
+    assert fx['club'] - 19.3 >= 106.0 + 1   # "PSV Eindhoven" at 14 px (cut to "PSV Eindh..." in the check)
+    assert (fx['date'], fx['result'], fx['comp']) == (66.0, 56.0, 70.0)   # their contents: 60, 49, 58 (69 with "KNVB")
+    assert sum(fx.values()) <= FIXTURE_ROW_169

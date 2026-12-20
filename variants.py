@@ -38,6 +38,14 @@ USS_EDITS = {'21:9': [], '16:9': [
     # 16:9 check (20 Dec, S4): FM's own count of bookmarks stays at 16:9 (patches.all_bookmarks), so its "(+N)", the number
     # of bookmarks the bar leaves to the menu beside it, shows again (21:9 lists them all and hides it).
     ('styles/chrome.uss', '#BookmarksText', None),
+    # 16:9 check 2 (20 Dec, S6, dump c2pps): Portal > Overview Player Stats. 21:9's one line per stat (label 340 units,
+    # then the player, then the value) needs about 380 units; at 16:9 the list is 335 wide, so the labels ran 32 units
+    # out on the left and the players had no width at all. FM's own two lines (label over the player, value beside
+    # them), the label in Outlier's colour; the list scrolls through the ten as FM's does.
+    ('styles/screens.uss', '.olr-portal-stats #LeftFrame', None),
+    ('styles/screens.uss', '.olr-portal-stats #Subtitle',
+     {'width': None, 'flex-shrink': None, 'margin-left': None, 'margin-right': None}),
+    ('styles/screens.uss', '.olr-portal-stats #PlayerFrame', None),
 ]}
 
 
