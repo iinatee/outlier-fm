@@ -10,13 +10,15 @@ At 16:9 each of those views keeps a core at 0: who the player is and the figures
 where FM ranked the view). The other columns are ranked, least useful first: what FM's own view of the same name ranks
 lowest; then what a sibling view of the same table shows as its subject; the view's own subject last. An added column
 sits just before the FM column it belongs with (expected goals before goals). Columns FM shows at different breakpoints
-in each other's place (club name or club badge, recommendation in words or as a grade) are ranked alike. The 21:9 build
-is not touched.
+in each other's place (club name or club badge, recommendation in words or as a grade) are ranked alike.
+
+The squad screen's views (FirstTeamTable...) are ranked at 21:9 too: their table is about 1,823 units wide there (the
+squad tile takes 23 of 27 grid columns) and General Info needs about 1,927 with every column whole, so at 21:9 it leaves
+out happiness instead of squeezing every column (fmtable.py, tests/test_squad_tables.py). The other views keep FM's
+order at 21:9.
 
 patches.py registers rank_columns last (not at import), so it runs after every patch that builds these views."""
-from engine import Unused
-
-NAME = 'Tables (16:9): columns ranked so a narrower table drops the least useful first'
+NAME = 'Tables: columns ranked so a narrower table drops the least useful first (squad at both aspects, the rest at 16:9)'
 
 _SQUAD = ('position-dropdown', 'inf-team', 'portrait-name')
 _TACTIC_DROP = ('match-load', 'overall-injury-risk', 'fatigue-icon', 'expected-assists', 'overall-assists',
@@ -25,7 +27,7 @@ _TACTIC_DROP = ('match-load', 'overall-injury-risk', 'fatigue-icon', 'expected-a
 
 # view: (core, drop). core never dropped; drop least useful first.
 RANKS = {
-    # ---- Squad, First Team (the table is about 1,590 units wide at 16:9)
+    # ---- Squad, First Team (column area about 1,248 at 16:9, 1,577 with the tile maximised; 21:9 about 1,823 and 2,152)
     'FirstTeamTableGeneralInfo': (
         _SQUAD + ('position', 'age', 'scout-opinion-current-ability', 'scout-opinion-potential-ability',
                   'condition-icon', 'match-sharpness', 'morale-icon-only', 'average-rating', 'stats-overall-appearances',
@@ -47,16 +49,16 @@ RANKS = {
                   'scout-opinion-potential-ability', 'training-rating'),
         ('assistant-opinion-best-role', 'training-load-small', 'recent-training-changes', 'training-additional-focus')),
     'FirstTeamTablePlayingTime': (
-        _SQUAD + ('age', 'position', 'playing-time', 'actual-playing-time', 'future-playing-time',
-                  'playing-time-happiness', 'stats-overall-appearances'),
-        ('average-rating', 'form', 'stats-minutes-per-game', 'stats-starting-appearances', 'promises-count')),
+        _SQUAD + ('age', 'position', 'playing-time', 'actual-playing-time', 'playing-time-happiness',
+                  'stats-overall-appearances'),
+        ('promises-count', 'stats-minutes-per-game', 'stats-starting-appearances', 'form', 'average-rating',
+         'future-playing-time')),
     'FirstTeamTableDynamics': (
-        _SQUAD + ('personality', 'morale', 'hierarchy', 'social-group', 'hierarchy-overall-happiness',
-                  'promises-count'),
-        ('media-handling', 'age', 'nation-small', 'playing-time-happiness')),
+        _SQUAD + ('personality', 'morale', 'hierarchy', 'social-group', 'hierarchy-overall-happiness'),
+        ('media-handling', 'age', 'nation-small', 'promises-count', 'playing-time-happiness')),
     'FirstTeamTableTransfer': (
         _SQUAD + ('age', 'position', 'transfer-status', 'loan-status', 'asking-price', 'transfer-value'),
-        ('contract-expiry-date', 'wage', 'agent', 'contract-transfer-options')),
+        ('contract-transfer-options', 'agent', 'contract-expiry-date', 'wage')),
     # ---- Player Search results (about 1,350 wide at 16:9; FM ranks none of these views)
     'SearchResultsTableOverview': (
         ('inf-recruitment', 'portrait-name', 'club-player-search', 'scouted-best-position-and-role', 'age',
@@ -162,13 +164,17 @@ def priorities(core, drop):
     return p
 
 
+BOTH_ASPECTS = tuple(v for v in RANKS if v.startswith('FirstTeamTable'))   # the squad screen's views
+
+
 def rank_columns(ctx):
-    """At 16:9 each view in RANKS gets its columns ranked (order, widths and everything else as built for 21:9). A view
-    whose columns aren't exactly its core and drop order (a column added, renamed or twice) is left as it is."""
-    if ctx.aspect != '16:9':
-        return Unused('16:9 only (FM\'s own column order at 21:9)')
+    """Each view in RANKS gets its columns ranked at 16:9, and the squad views (BOTH_ASPECTS) at 21:9 too (order, widths
+    and everything else as built). A view whose columns aren't exactly its core and drop order (a column added, renamed
+    or twice) is left as it is."""
+    names = list(RANKS) if ctx.aspect == '16:9' else list(BOTH_ASPECTS)
     done = 0
-    for v, (core, drop) in RANKS.items():
+    for v in names:
+        core, drop = RANKS[v]
         o = ctx.objs.get(v)
         if not o:
             print('SKIP: view not found', v); continue

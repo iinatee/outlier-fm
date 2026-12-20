@@ -55,6 +55,9 @@ FM drops the least useful ones first at whatever width it has. The core (priorit
 The small fixes (save list dates, fixture times, league table form, stage tables, finance breakdown, match-day tables)
 fit as they are.
 
+The table widths above were estimates. The squad table was measured on 20 Dec: 1,823 units at 21:9 and 1,248 at 16:9
+(2,152 and 1,577 with the tile maximised); see "Tables by FM's own rules" below.
+
 ### Skin sheets and pictures
 
 - Around The World: the four columns are fixed at 640 (feature) + 360 (More Stories, minimum) + 342 (transfers) + 760
@@ -143,3 +146,45 @@ values (FM's tiles); Competitions cut names in FM's own layout, as at 21:9. Not 
 attribute views, the loading art, Team News and a match.
 
 16:9 joins variants.RELEASED only after a check 3 passes with these fixed.
+
+## Tables by FM's own rules (20 Dec 2026, offline; checked in game at check 3)
+
+How FM 27.2.1 lays out a table's columns was read from its code (the streamed table's column filter and width share,
+and the grid breakpoint test) and written as `fmtable.py`. It gives FM's own widths to the unit in the 16:9 dumps of
+the squad Reports and Contract views (c2sqr, c2sqc) and in FM's own staff lists at both shapes (n1stc at 21:9, c2stfl
+at 16:9). In short: a tick column of 44 comes first; columns ranked 0 are always shown, then ranked columns are kept
+in rank order while they fit; columns FM marks as fixed keep their width; if any column has a growth weight, the spare
+width goes by weight; otherwise every column is scaled in proportion to its width, held at its minimum, and no minimum
+counts above 44. A column whose breakpoints leave out FM's "Large" one (Nathan's Information Display setting) is not
+built.
+
+Measured row widths: squad 1,823 at 21:9 and 1,248 at 16:9 (2,152 and 1,577 maximised); Club > Staff list 1,015 and 769.
+
+**Squad (both shapes).** Every column has a width from its longest text on Nathan's Larger text scaling (name 216 for
+"Aleksandar Spasojević" with the picture, position 140, playing time 196 for "Domestic Cup Goalkeeper", happiness 130,
+the risk pill 108, social group 212) and grows with the table in proportion, so spare width spreads over every column
+instead of opening a gap after the name. Each view ranks its columns at both shapes. What each view leaves out
+(`tests/test_squad_tables.py`, also checked on the built bundles):
+
+| View | 16:9 | 16:9 maximised | 21:9 | 21:9 maximised |
+|---|---|---|---|---|
+| General Info | best role, playing time, happiness, wage, expiry, value | happiness, expiry, value | happiness | nothing |
+| Selection Info | player of the match, minutes, playing time happiness, tactical fit | nothing | nothing | nothing |
+| Contract | playing time, yearly rise, offered wage and expiry | offered wage and expiry | nothing | nothing |
+| Development | additional focus, recent changes, training load | best role | nothing | nothing |
+| Playing Time | future, minutes a game, promises, form, average rating | starts, minutes a game, promises | nothing | nothing |
+| Dynamics | age, nation, promises, media handling, playing time happiness | media handling | nothing | nothing |
+| Transfer | wage, expiry, transfer options, agent | transfer options | nothing | nothing |
+
+No shown column is ever below its width and every name keeps 216 or more, at any table width from 1,240 to 2,300.
+FM's own squad views keep FM's columns, order and ranks and get the position menu 110 and the name 216; Reports,
+Injuries and Risk Assessment also get widths from their texts ("Natural Fitness" 117, "Recurring tight groin" 154),
+and the mental attributes 58. FM's Hidden view (hidden attributes, likely only with the In-Game Editor) keeps FM's
+widths: names 222 at 21:9 but 149 at 16:9 (all 23 columns at about 48): to look at in check 3 before changing.
+
+**Club > Staff lists.** At 21:9 every club list keeps every name and job whole. At 16:9 Coaching drops the team and keeps
+names up to 161 units of text (the longest coaching name in the test save is 133); Medical, Mental, Scouting and
+Contract keep every name. The national-team views (seen only when managing a nation) still squeeze every column:
+Contract (national) shows names 162 at 21:9 (FM's own 103).
+
+Check 3 confirms these by dumping the squad table's header and rows at both shapes, normal and maximised.

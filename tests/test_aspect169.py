@@ -66,13 +66,19 @@ def test_loans_ranks_cover_the_loans_column_set():
     assert sorted(core + drop) == sorted(c for c, *_ in R.LOAN_COLS)
 
 
-def test_nothing_changes_at_21x9():
-    class Untouchable(dict):
-        def get(self, *a):
-            raise AssertionError('the 21:9 build must not read the views')
-        __getitem__ = items = get
-    done = A.rank_columns(_Ctx('21:9', Untouchable()))
-    assert isinstance(done, engine.Unused)      # said as such, not a SKIP: nothing is wrong at 21:9
+def test_only_the_squad_views_are_ranked_at_21x9():
+    """the squad table is narrower than General Info's columns at 21:9 too (tests/test_squad_tables.py); the other
+    views keep FM's order there and are not read"""
+    assert A.BOTH_ASPECTS == tuple(v for v in VIEWS if v.startswith('FirstTeamTable'))
+
+    class OnlySquad(dict):
+        def get(self, k, *a):
+            assert k.startswith('FirstTeamTable'), f'the 21:9 build read {k}'
+            return dict.get(self, k, *a)
+    objs = OnlySquad({v: _View(v, list(A.RANKS[v][0]) + list(A.RANKS[v][1])) for v in A.BOTH_ASPECTS})
+    assert A.rank_columns(_Ctx('21:9', objs)) == f'{len(A.BOTH_ASPECTS)} views'
+    gi = _prios(objs['FirstTeamTableGeneralInfo'])
+    assert gi['portrait-name'] == 0 and gi['hierarchy-overall-happiness'] == max(gi.values())
 
 
 def test_ranks_each_view_at_16x9_and_keeps_its_order(monkeypatch):

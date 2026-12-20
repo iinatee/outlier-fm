@@ -269,7 +269,108 @@ def staff_list_widths(views):
     return changed
 
 
-@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists, staff lists')
+# ---- Squad screen (First Team table), both aspects. FM shares a table's width out as fmtable.py says (read from FM
+# 27.2.1's own code, checked to the unit against the 16:9 dumps c2sqr and c2sqc). The table's column area is about 1,823
+# units at 21:9 (the table tile is 23 of the 27 grid columns) and 1,248 at 16:9 (16 of 20); with the tile maximised, about
+# 2,152 and 1,577. Every width below is what the column's longest text needs on Nathan's Larger text scaling (FM's fonts
+# measured: cell text ABC Social 14 x 1.16 plus 8.7, headers ABC Social Condensed 12 plus 10.5), from the 16:9 checks of
+# 20 Dec: "Domestic Cup Goalkeeper" 193, "Surplus to Requirements" 182, "Very Unhappy" with its icon 129, "Exceptional"
+# with its icon 112, "( Secondary Social Group )" cut at 200, the risk pill "Increased" cut at 100, a position like
+# "WB/M (L), AM (LC)" 137, and the longest names in the test save ("Aleksandar Spasojević" 214 with the picture). The
+# columns grow with the table in proportion (grow weight -1), so spare width spreads over every column instead of
+# opening a gap after the name. Each view ranks its columns (aspect169.RANKS, at both aspects): where a table is
+# narrower than the view, the least useful columns are left out instead of every column being squeezed.
+SQUAD_NAME = 216.0
+_SQUAD_HEAD = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', SQUAD_NAME, 200)]
+SQUAD_VIEWS = {   # view: [(column, width, minimum)]
+    # General Info is the one to leave selected: who they are, whether they're ready, how they're doing, whether
+    # they're settled and what they cost. The other views go deeper on one subject.
+    'FirstTeamTableGeneralInfo': _SQUAD_HEAD + [('position', 140, 120), ('assistant-opinion-best-role', 62, 56),
+        ('age', 45, 40), ('scout-opinion-current-ability', 80, 76), ('scout-opinion-potential-ability', 80, 76),
+        ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 46, 40), ('average-rating', 60, 56),
+        ('stats-overall-appearances', 55, 50), ('goals', 42, 40), ('expected-goals', 50, 46),
+        ('stats-overall-assists', 46, 42), ('expected-assists', 50, 46), ('playing-time', 196, 180),
+        ('hierarchy-overall-happiness', 130, 116), ('wage', 100, 95), ('contract-expiry-date', 95, 90),
+        ('transfer-value', 150, 140)],
+    'FirstTeamTableSelectionInfo': _SQUAD_HEAD + [('position', 140, 120), ('condition-icon', 44, 40),
+        ('match-sharpness', 44, 40), ('morale-icon-only', 44, 36), ('overall-injury-risk', 108, 100), ('form', 80, 64),
+        ('last-five-matches-rating', 80, 70), ('average-rating', 60, 56), ('stats-overall-appearances', 55, 50),
+        ('goals', 46, 42), ('stats-overall-assists', 46, 42), ('stats-player-of-the-match', 50, 44),
+        ('stats-minutes', 60, 54), ('playing-time-happiness', 140, 130), ('tactical-effectiveness-gauge', 80, 70),
+        ('yellow-cards', 44, 40)],
+    'FirstTeamTableContract': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('playing-time', 196, 180),
+        ('contract-status', 120, 110), ('wage', 100, 95), ('contract-expiry-date', 95, 90), ('transfer-value', 150, 140),
+        ('min-fee-release-clause', 145, 130), ('yearly-wage-rise-clause', 100, 90), ('contract-offered-wage', 100, 95),
+        ('contract-offered-expiry-date', 95, 90)],
+    'FirstTeamTableDevelopment': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('personality', 150, 140),
+        ('ability-progress-small', 150, 120), ('scout-opinion-current-ability', 80, 76),
+        ('scout-opinion-potential-ability', 80, 76), ('training-rating', 90, 80), ('training-additional-focus', 166, 150),
+        ('recent-training-changes', 150, 110), ('training-load-small', 100, 90), ('assistant-opinion-best-role', 62, 56)],
+    'FirstTeamTablePlayingTime': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('playing-time', 196, 180),
+        ('actual-playing-time', 196, 180), ('future-playing-time', 196, 180), ('playing-time-happiness', 140, 130),
+        ('stats-overall-appearances', 55, 50), ('stats-starting-appearances', 50, 44), ('stats-minutes-per-game', 80, 70),
+        ('promises-count', 60, 54), ('form', 80, 64), ('average-rating', 60, 56)],
+    'FirstTeamTableDynamics': _SQUAD_HEAD + [('age', 45, 40), ('nation-small', 70, 64), ('personality', 150, 140),
+        ('morale', 116, 104), ('hierarchy', 200, 180), ('social-group', 212, 190), ('hierarchy-overall-happiness', 130, 116),
+        ('promises-count', 60, 54), ('media-handling', 180, 120), ('playing-time-happiness', 140, 130)],
+    'FirstTeamTableTransfer': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('transfer-status', 160, 130),
+        ('loan-status', 160, 130), ('asking-price', 90, 80), ('transfer-value', 150, 140), ('wage', 100, 95),
+        ('contract-expiry-date', 95, 90), ('contract-transfer-options', 180, 150), ('agent', 170, 150)],
+}
+# FM's own squad views keep their columns and FM's ranks; their widths change. Every one: the position picker 110
+# (FM's 150 holds "WB (R)" and its arrow in 105) and the name SQUAD_NAME (FM's 200 cut the longest names at both
+# aspects). Reports, Injuries and Risk Assessment: each column as wide as its texts ("Below Average" 114 where FM gave
+# 80, "Jumping Reach" 119 in FM's 120 before it was squeezed to 110, the risk pill "Increased", a recurring injury
+# "Recurring tight groin" 154). Mental attributes 58 instead of 64, so the fourteen of them leave the name its width
+# at 16:9. FM's views keep growth -1 (every column grows in proportion).
+FM_SQUAD_COMMON = {'position-dropdown': (110, 100), 'portrait-name': (SQUAD_NAME, 200)}
+FM_SQUAD_WIDTHS = {   # view: {column: (width, minimum)}
+    'FirstTeamTableReports': {'assistant-opinion-player-style': (92, 84), 'assistant-opinion-best-position': (70, 60),
+        'assistant-opinion-best-role': (62, 56), 'age': (45, 40), 'scout-opinion-current-ability': (80, 76),
+        'scout-opinion-potential-ability': (80, 76), 'tactical-effectiveness-gauge': (84, 76),
+        'scouted-strongest-area-of-game': (122, 116), 'scouted-weakest-area-of-game': (122, 116),
+        'condition-icon': (40, 36), 'fatigue-icon': (48, 44), 'injury-susceptibility-small': (118, 110)},
+    'FirstTeamTableInjuries': {'position': (140, 120), 'injury': (220, 200), 'injury-date-small': (95, 90),
+        'injury-time-missed': (84, 80), 'condition-icon': (40, 36), 'match-sharpness': (40, 36),
+        'injury-susceptibility-small': (118, 110), 'fatigue-icon': (48, 44), 'match-load-small': (92, 84),
+        'training-load-small': (92, 84), 'injury-risklevel': (108, 100), 'recurring-injury': (160, 150)},
+    'FirstTeamTableRiskAssessment': {'position': (140, 120), 'match-load-small': (92, 84),
+        'training-load-small': (92, 84), 'injury-susceptibility-small': (118, 110), 'condition-icon': (40, 36),
+        'match-sharpness': (40, 36), 'overall-injury-risk': (108, 100), 'fatigue-icon': (48, 44),
+        'recurring-injury': (160, 150)},
+}
+FM_SQUAD_ATTRIBUTES = {'FirstTeamTableAttributesMental': (58, 32)}
+
+
+def fm_squad_view(v):
+    """True for FM's own First Team views on the squad screen (not the ones Outlier rebuilds, the phone layouts, the
+    short home-grown list or the hidden-attributes view)."""
+    return (v.startswith('FirstTeamTable') and v not in SQUAD_VIEWS and not v.endswith(('-PhoneLandscape', '-Short'))
+            and v != 'FirstTeamTableHidden')
+
+
+def squad_fm_widths(views):
+    """Widths for FM's own squad views (FM_SQUAD_COMMON, FM_SQUAD_WIDTHS, FM_SQUAD_ATTRIBUTES); columns, order, growth
+    and ranks stay FM's. Returns the views changed. views: {name: (object, typetree)} as _Views keeps them."""
+    changed = []
+    for v in sorted(views):
+        if not fm_squad_view(v): continue
+        o, tt = views[v]
+        want = dict(FM_SQUAD_COMMON, **FM_SQUAD_WIDTHS.get(v, {}))
+        n = 0
+        for c in tt['m_tableView']['m_tableConfig']:
+            m, cid = c['m_columnMetadata'], c['m_columnID']
+            w = want.get(cid) or (FM_SQUAD_ATTRIBUTES.get(v) if cid.startswith('attribute-') else None)
+            if w:
+                m['m_widthOverride'], m['m_minWidthOverride'] = float(w[0]), float(w[1]); n += 1
+        missing = set(FM_SQUAD_WIDTHS.get(v, {})) - {c['m_columnID'] for c in tt['m_tableView']['m_tableConfig']}
+        if missing: print(f'SKIP: {v} has no column {sorted(missing)}')
+        if n:
+            o.save_typetree(tt); changed.append(v)
+    return changed
+
+
+@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists, staff lists, FM squad views')
 def table_fixes(ctx):
     """Columns that were cut short or missing on smaller tables (see docs/CHANGES.md). From ctrl27-ultrawide."""
     V = _Views(ctx); views, col, setview = V.views, V.col, V.setview
@@ -347,14 +448,17 @@ def table_fixes(ctx):
                 c['m_columnMetadata']['m_widthOverride'] = 130.0; c['m_columnMetadata']['m_minWidthOverride'] = 130.0
         o.save_typetree(tt); V.changed.append(v)
     V.changed += staff_list_widths(views)
+    V.changed += squad_fm_widths(views)
     return f'{len(set(V.changed))} views' if V.changed else None
 
 
 @patch(TABLE_VIEWS, 'Tables: Tactics, Squad and Player Search views rebuilt for 21:9')
 def table_views_rebuilt(ctx):
-    """FM's built-in views on the most-used screens, rebuilt for a 21:9 window: each keeps the columns that belong to its
-    screen, every column wide enough for its contents, the player's name (and position) take the spare width, and every
-    column is always shown (priority 0). Your own custom views are stored in your save and are unchanged. From ctrl27-ultrawide."""
+    """FM's built-in views on the most-used screens, rebuilt: each keeps the columns that belong to its screen, every
+    column wide enough for its contents. Tactics and Player Search: the player's name (and position) take the spare width
+    and every column is shown at 21:9 (ranked at 16:9 only, aspect169). Squad: every column grows with the table in
+    proportion and the columns are ranked at both aspects (SQUAD_VIEWS, aspect169). Your own custom views are stored in
+    your save and are unchanged. From ctrl27-ultrawide."""
     V = _Views(ctx); views, setview = V.views, V.setview
     col = V.col
     def mk(cid, w, mn=None, gw=0.0, frm=None):
@@ -407,41 +511,10 @@ def table_views_rebuilt(ctx):
         ('fatigue-icon', 44, 40), ('overall-injury-risk', 96, 80), ('match-load', 84, 70), ('training-load-small', 105, 100),
         ('injury-susceptibility-small', 105, 100), ('injury-time-missed', 110, 90),
         ('stats-games-misssed-in-a-row', 60, 50), ('recurring-injury', 200, 120, 1.0)])
-    # ---- Squad screen (First Team table): each view sticks to its subject; name and position grow into the spare width.
-    #      Every column is kept (no priorities): the widths add up to less than the table's width in a 21:9 window.
-    head = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', 200, 180, 2.0)]
-    # General Info is the one to leave selected: who they are (position, best role, age, ability, potential), whether they're
-    # ready (condition, sharpness, morale), how they're doing (rating, apps, goals, xG, assists, xA), whether they're settled (playing time,
-    # happiness) and what they cost (wage, expiry, value). The other views go deeper on one subject.
-    build('FirstTeamTableGeneralInfo', head + [('position', 120, 110, 1.0), ('assistant-opinion-best-role', 80, 70),
-        ('age', 45, 40), ('scout-opinion-current-ability', 85, 85), ('scout-opinion-potential-ability', 85, 85),
-        ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 40, 36), ('average-rating', 70, 60),
-        ('stats-overall-appearances', 55, 50), ('goals', 42, 40), ('expected-goals', 50, 46), ('stats-overall-assists', 42, 40),
-        ('expected-assists', 50, 46), ('playing-time', 150, 140), ('hierarchy-overall-happiness', 95, 90),
-        ('wage', 100, 95), ('contract-expiry-date', 110, 105), ('transfer-value', 140, 135)])
-    build('FirstTeamTableSelectionInfo', head + [('position', 150, 130, 1.0), ('condition-icon', 50, 44), ('match-sharpness', 50, 44),
-        ('morale-icon-only', 46, 36), ('overall-injury-risk', 100, 90), ('form', 90, 64), ('last-five-matches-rating', 100, 90),
-        ('average-rating', 80, 70), ('stats-overall-appearances', 60, 50), ('goals', 50, 44), ('stats-overall-assists', 50, 44),
-        ('stats-player-of-the-match', 60, 50), ('stats-minutes', 70, 60), ('playing-time-happiness', 150, 130),
-        ('tactical-effectiveness-gauge', 80, 70), ('yellow-cards', 50, 44)])
-    build('FirstTeamTableContract', head + [('age', 50, 45), ('position', 140, 120, 1.0), ('playing-time', 170, 150),
-        ('contract-status', 130, 110), ('wage', 110, 100), ('contract-expiry-date', 120, 110), ('transfer-value', 150, 140),
-        ('min-fee-release-clause', 160, 110), ('yearly-wage-rise-clause', 130, 100), ('contract-offered-wage', 150, 120),
-        ('contract-offered-expiry-date', 150, 120)])
-    build('FirstTeamTableDevelopment', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('personality', 160, 140),
-        ('ability-progress-small', 150, 120), ('scout-opinion-current-ability', 90, 90), ('scout-opinion-potential-ability', 90, 90),
-        ('training-rating', 110, 100), ('training-additional-focus', 160, 140), ('recent-training-changes', 110, 90),
-        ('training-load-small', 110, 105), ('assistant-opinion-best-role', 110, 100)])
-    build('FirstTeamTablePlayingTime', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('playing-time', 170, 150),
-        ('actual-playing-time', 170, 150), ('future-playing-time', 170, 150), ('playing-time-happiness', 150, 130),
-        ('stats-overall-appearances', 60, 50), ('stats-starting-appearances', 60, 50), ('stats-minutes-per-game', 80, 70),
-        ('promises-count', 80, 70), ('form', 90, 64), ('average-rating', 80, 70)])
-    build('FirstTeamTableDynamics', head + [('age', 50, 45), ('nation-small', 80, 70), ('personality', 160, 140),
-        ('morale', 100, 90), ('hierarchy', 200, 170), ('social-group', 200, 170), ('hierarchy-overall-happiness', 110, 90),
-        ('promises-count', 70, 60), ('media-handling', 180, 120, 1.0), ('playing-time-happiness', 150, 130)])
-    build('FirstTeamTableTransfer', head + [('age', 50, 45), ('position', 150, 130, 1.0), ('transfer-status', 130, 110),
-        ('loan-status', 130, 110), ('asking-price', 110, 100), ('transfer-value', 150, 140), ('wage', 110, 100),
-        ('contract-expiry-date', 120, 110), ('contract-transfer-options', 180, 150), ('agent', 180, 150)])
+    # ---- Squad screen (First Team table): each view sticks to its subject (SQUAD_VIEWS: widths from the texts, every
+    #      column grows in proportion, aspect169 ranks the columns at both aspects).
+    for v, spec in SQUAD_VIEWS.items():
+        build(v, [(cid, w, mn, -1.0) for cid, w, mn in spec])
     # ---- Player Search / Player Database results: the full-width alternates (club and nation names, position and role,
     #      recommendation in words) rather than FM's icon-only ones, and the columns each view's title promises.
     sh = [('inf-recruitment', 50, 47), ('portrait-name', 220, 180, 2.0)]
@@ -1496,7 +1569,7 @@ def club_overview_cards(ctx):
 import menus  # noqa: E402,F401  (loading, main menu and processing screens register their patches)
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup, Finances)
-import aspect169  # noqa: E402  (16:9 only: the rebuilt tables rank their columns)
+import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 
 

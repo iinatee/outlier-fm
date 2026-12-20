@@ -254,7 +254,8 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
   (injuries 12 and the column of 8), the processing card (the first 20 columns); Competition overview keeps FM's
   20-wide block.
 - Tables (`aspect169.py`): the 22 table views Outlier rebuilt for 21:9 rank their columns, so a narrower table drops the
-  least useful first (names always stay).
+  least useful first (names always stay); since 20 Dec also the five club staff lists (the team goes first), and the
+  seven squad views at both shapes (see v1.0 tables below).
 - Backdrop (`tools_backdrop.py --size 2560x1440`): the loading screens' art and the in-game grid are drawn for the
   screen (640 x 720 tiles) instead of the 21:9 pictures squeezed to 74% of their width; points stay round, grid cells
   square.
@@ -265,6 +266,21 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 - To check in game at 16:9 before it ships: every changed screen (plan task 7), and the 21:9-only rules in
   `ultrawide.uss` that depend on width: Squad Planner's Full Squad View position cards (330 wide), the Supporter
   Profile band, Training's feedback buttons (340).
+
+## v1.0 tables (20 Dec 2026, `ui-tableviews`; [release-16x9.md](release-16x9.md) "Tables by FM's own rules")
+
+- FM's column layout read from FM 27.2.1's code and written as `fmtable.py` (which columns are kept, how the width is
+  shared, the breakpoint test), checked to the unit against the 16:9 dumps and FM's own staff lists at both shapes.
+  Tests: `tests/test_fmtable.py`, `tests/test_squad_tables.py`.
+- Club > Staff lists (`patches.staff_list_widths`, N1 from the 0.7.87 run): FM gave the columns no widths, so they took
+  the staff table factory's (name 120, every attribute 100) scaled to the table; at 21:9 Coaching cut names to four or
+  five letters beside 78-unit attribute columns. Name 225, team 100, job 185, attributes 46, from the texts. At 16:9 the
+  team goes first.
+- Squad (`patches.SQUAD_VIEWS`, `aspect169.RANKS`, both shapes): the seven rebuilt views get widths from their texts,
+  grow in proportion (their growth weights gave all spare width to the name and position, opening a gap after the name
+  on a wide table) and rank their columns at 21:9 too (General Info leaves out happiness at 21:9). FM's own squad views
+  (`patches.squad_fm_widths`): position menu 110 and name 216 everywhere, and widths from the texts for Reports,
+  Injuries and Risk Assessment (Reports cut "Natural Fitn..." at 16:9) and the mental attributes.
 
 ## Plugin (`plugin/`, Data)
 
