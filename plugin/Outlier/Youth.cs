@@ -228,7 +228,9 @@ internal static class Youth
         Handles.Add(Fm.Request(x, "LoanReport.LoanClub.Name", v =>
         {
             if (g != _gen || lr.Clubbed) return;
-            lr.Clubbed = true; lr.Club = NameOf(v);   // "" (FM gave none): the row says "on loan"
+            var s = NameOf(v);
+            if (s.Length == 0) return;   // not answered yet, as names (review of 0.7.86); LoanWait bounds the wait
+            lr.Clubbed = true; lr.Club = s;
             LoanCheck(lr);
         }));
     }
@@ -253,9 +255,10 @@ internal static class Youth
             long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * AskMs / 1000.0);
             bool first = true;
             while (TeamAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (tr, t) = TeamAsk.Dequeue(); AskTeam(tr, t); }
-            while (ToAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (r, x) = ToAsk.Dequeue(); Ask(r, x); }
-            // 0.7.86 (L4): the club's loanees after the youth players, in what is left of the frame's time
+            // 0.7.86 (L4): the club's loanees before the youth players (two asks each, against eight): LoanWait counts
+            // from the start of the read, so they are asked first
             while (LoanAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (lr, x) = LoanAsk.Dequeue(); AskLoan(lr, x); }
+            while (ToAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (r, x) = ToAsk.Dequeue(); Ask(r, x); }
         }
         bool listed = _teamsWanted >= 0 && _teamsDone >= _teamsWanted && TeamAsk.Count == 0 && ToAsk.Count == 0;
         bool answered = listed && _answered >= Reads.Count;
@@ -356,9 +359,13 @@ internal static class Youth
         var loanees = new List<YouthRank.Loanee>(LoanReads.Count);
         foreach (var lr in LoanReads) if (lr.Named) loanees.Add(new YouthRank.Loanee(lr.Raw, lr.Name, lr.Club));
         var (byLink, byName) = YouthRank.MarkLoans(all, loanees);
+        int named = 0;
+        foreach (var lr in LoanReads) if (lr.Named) named++;
+        string how = byName > 0 ? $" ({byName} by name: no link matched)" : byLink > 0 ? " (by link)" : "";
         string loanLine = _loansWanted < 0 ? $"FM's loans list not answered in {now - _startedAt:0.0} s: nobody marked as on loan"
-            : $"{byLink + byName} out on loan ({(byName > 0 ? $"{byName} by name: no link matched" : "by link")}; FM's loans list {_loansWanted}, " +
-              $"{_loansAnswered} with their loan club{(_loansNote.Length > 0 ? "; " + _loansNote : "")})";
+            : $"{byLink + byName} out on loan{how}; FM's loans list {_loansWanted}, {named} named, {_loansAnswered} with their loan club" +
+              (_loansAnswered < _loansWanted ? $" (the rest not answered in {now - _startedAt:0.0} s)" : "") +
+              (_loansNote.Length > 0 ? "; " + _loansNote : "");
         _lines = YouthRank.Table(all);
         _ranked = _lines.Count(l => l.Place > 0);
         _min = YouthRank.MinGames(all);

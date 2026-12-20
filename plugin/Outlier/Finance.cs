@@ -367,19 +367,23 @@ internal static class Finance
     // later is found by the census's next walk.
     private const string WageCardName = "frames-transfer-budget-graph";
     private static VisualElement _wageCardChart;
+    private static IntPtr _wageCard;   // the card whose chart has them (review: not looked into again at each walk)
     private static int _cardNotes;
 
     private static void NoticeWageCard(VisualElement card)
     {
+        if (card.Pointer == _wageCard && _wageCardChart != null && _wageCardChart.panel != null) return;
         VisualElement e = null;
         try { e = card.Q(null, "fm-budget-wage-graph"); } catch { }
         if (e == null) return;
-        if (_wageCardChart != null && _wageCardChart.Pointer == e.Pointer && _wageCardChart.panel != null) return;   // has them
+        if (_wageCardChart != null && _wageCardChart.Pointer == e.Pointer && _wageCardChart.panel != null) { _wageCard = card.Pointer; return; }   // has them
         SILineChart lc = null;
         try { lc = e.TryCast<SILineChart>(); } catch { }
         if (lc == null) { if (_cardNotes++ < 3) Out.Line("finance: the wage budget card's chart is not a line chart: no hover values"); return; }
         _wageCardChart = e;
-        Tipped.Add(e.Pointer);
+        _wageCard = card.Pointer;
+        // (review: not put in Tipped, the overview's own list: an address FM gives again later would leave one of the
+        // overview's charts without values)
         var el = e;
         Tip.Add(el, (lp, r) => LineTip(el, lc, WageTitle, lp, r));
         if (_cardNotes++ < 3) Out.Line($"finance: hover values on the wage budget card's chart: a month's wage costs, bonuses included, {WageLast(lc)}");
@@ -574,6 +578,9 @@ internal static class Finance
     private static double LineFactor()
     {
         if (!double.IsNaN(_lineFactor)) return _lineFactor;
+        // 0.7.86 (review): no overview to read it from (the wage budget card shown without it): 1, as while FM's figures
+        // are missing, without a walk of nothing and its log line every 2 s
+        if (_block == null || _block.panel == null) return 1;
         if (Time.realtimeSinceStartup < _factorAt) return 1;
         _factorAt = Time.realtimeSinceStartup + 2f;   // not every hovered frame while FM's figures are missing
         double f = 1;

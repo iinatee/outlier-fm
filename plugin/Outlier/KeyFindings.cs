@@ -36,9 +36,10 @@ internal static class KeyFindings
     private static float _next;
     // 0.7.86 (L1): when Key Findings last came into view (-1: not timing), for the build's log line; and the inputs of the
     // last look (a change looks again at once)
-    private static float _shownAt = -1f;
-    private static int _seenSquad = -1, _seenLens = -1;
-    private static bool _seenLf;
+    // 0.7.86: when Key Findings came into view (until a build answers it, or the looks settle with none), and the view-on
+    // time of the build that answers it (logged with "built")
+    private static float _shownAt = -1f, _buildShownAt = -1f;
+    private static int _seenSquad = -1, _seenLens = -1, _seenLf = -1;
     private static int _notes;
     private static readonly List<object> Keep = new();
 
@@ -209,28 +210,31 @@ internal static class KeyFindings
                 // 0.7.86 (0.7.85 run, L1: the clubs' figures came 3-5 s after coming back from Team Analytics): shown
                 // again, FM's tiles are read at once and then every half second until they settle, as on a first visit.
                 // The slow look (every 5 s once settled) is never carried over from before the tab was left.
-                if (on && !_lookOn) { _next = 0f; _stable = 0; _shownAt = now; }
-                else if (!on) _shownAt = -1f;
+                if (on && !_lookOn) { _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
+                else if (!on) { _shownAt = -1f; _buildShownAt = -1f; }
                 _lookOn = on;
                 _lookVer = Ui.Ver(_grid);   // after this look's own changes
             }
             if (!on) return;
             if (_steps != null) RunSteps();
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens, the
-            // clubs' figures kept or dropped): look now, not at the next slow look
-            if (Squad.Version != _seenSquad || League.LensVersion != _seenLens || (LeagueFigures.Count > 0) != _seenLf) _next = 0f;
+            // clubs' figures kept, changed or dropped): look now, not at the next slow look
+            if (Squad.Version != _seenSquad || League.LensVersion != _seenLens || LeagueFigures.Version != _seenLf) _next = 0f;
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
             Squad.Relens();
-            _seenSquad = Squad.Version; _seenLens = League.LensVersion; _seenLf = LeagueFigures.Count > 0;
+            _seenSquad = Squad.Version; _seenLens = League.LensVersion; _seenLf = LeagueFigures.Version;
             var m = Harvest();
             // 0.7.86 (L1): FM's tiles not drawn yet (none of them could be read): look again in half a second, not 5 s
             if (m == null) { _next = now + 0.5f; return; }
             // fourth review: and whether any clubs' figures are kept (the explainer says so; a visit to Team Analytics that
             // matched none of these measures changed no figure here)
-            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0) + "|lf" + (LeagueFigures.Count > 0 ? 1 : 0);
-            if (m.Sig == _sig) { _stable++; return; }
+            // 0.7.86 (review): the clubs' figures by their version: a second Team Analytics visit that kept more measures,
+            // or other values, draws the screen again (their count only said whether any were kept)
+            m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0) + "|lf" + LeagueFigures.Version;
+            // settled with no build: coming into view needed none, and a later build is not timed from it
+            if (m.Sig == _sig) { if (++_stable >= 2) _shownAt = -1f; return; }
             _stable = 0;
             _sig = m.Sig;
             StartBuild(m);
@@ -672,6 +676,10 @@ internal static class KeyFindings
 
     private static void StartBuild(Model m)
     {
+        // 0.7.86 (review): the view-on time goes with the build that answers it, or with one that replaces it unfinished
+        if (_shownAt >= 0f) _buildShownAt = _shownAt;
+        else if (_steps == null) _buildShownAt = -1f;
+        _shownAt = -1f;
         // a build still running is dropped with its unfinished content
         _steps = null;
         _next2?.RemoveFromHierarchy();
@@ -863,11 +871,11 @@ internal static class KeyFindings
             Fade.In(content, 0.15f, 0f);
         }
         if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
-        // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (a build within 30 s of it)
+        // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (the build that answered it)
         string after = "";
-        float since = Time.realtimeSinceStartup - _shownAt;
-        if (_shownAt >= 0f && since < 30f) after = $"; {since:0.0} s after Key Findings came into view";
-        _shownAt = -1f;
+        float since = Time.realtimeSinceStartup - _buildShownAt;
+        if (_buildShownAt >= 0f && since < 30f) after = $"; {since:0.0} s after Key Findings came into view";
+        _buildShownAt = -1f;
         Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))}){(live ? "" : ", swapped in whole")}{after}");
     }
 

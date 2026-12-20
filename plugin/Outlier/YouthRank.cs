@@ -33,8 +33,10 @@ internal static class YouthRank
     }
 
     // Marks the youth players out on loan: the same link as a loanee's (FM's link names the person). Only when no link at
-    // all matched (FM wrote the two lists' links another way), the same name, where neither list has that name twice.
-    // Returns how many were found each way.
+    // all matched, the same name where a link can't tell (one of the two names came without FM's link) and neither list
+    // has that name twice: two linked names with other links are two people (review of 0.7.86: a youth player and a
+    // senior loanee who share a name, in a club with no youth player on loan, were marked). Returns how many were found
+    // each way.
     internal static (int ByLink, int ByName) MarkLoans(IList<P> youth, IEnumerable<Loanee> loans)
     {
         var byRaw = new Dictionary<string, Loanee>(StringComparer.Ordinal);
@@ -42,7 +44,7 @@ internal static class YouthRank
         var twice = new HashSet<string>(StringComparer.Ordinal);
         foreach (var l in loans)
         {
-            if (l.Name.Length == 0) continue;
+            if (string.IsNullOrEmpty(l.Name)) continue;   // default(Loanee) too
             if (Linked(l.Raw)) byRaw[l.Raw] = l;
             if (!byName.TryAdd(l.Name, l)) twice.Add(l.Name);
         }
@@ -52,15 +54,16 @@ internal static class YouthRank
             if (p == null) continue;
             p.Loan = false; p.LoanClub = "";
             if (!Linked(p.Raw) || !byRaw.TryGetValue(p.Raw, out var l)) continue;
-            p.Loan = true; p.LoanClub = l.Club; link++;
+            p.Loan = true; p.LoanClub = l.Club ?? ""; link++;
         }
         if (link > 0 || byName.Count == 0) return (link, 0);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var p in youth) if (p != null && !seen.Add(p.Name)) twice.Add(p.Name);
+        foreach (var p in youth) if (p != null && !string.IsNullOrEmpty(p.Name) && !seen.Add(p.Name)) twice.Add(p.Name);
         foreach (var p in youth)
         {
-            if (p == null || p.Name.Length == 0 || twice.Contains(p.Name) || !byName.TryGetValue(p.Name, out var l)) continue;
-            p.Loan = true; p.LoanClub = l.Club; name++;
+            if (p == null || string.IsNullOrEmpty(p.Name) || twice.Contains(p.Name) || !byName.TryGetValue(p.Name, out var l)) continue;
+            if (Linked(p.Raw) && Linked(l.Raw)) continue;   // both linked, other links: someone else
+            p.Loan = true; p.LoanClub = l.Club ?? ""; name++;
         }
         return (0, name);
     }

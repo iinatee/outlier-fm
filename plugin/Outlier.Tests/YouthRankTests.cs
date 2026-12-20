@@ -243,17 +243,99 @@ public class YouthRankTests
     [Fact]
     public void MarkLoans_ByName_OnlyWhenNoLinkMatched_AndTheNameIsUnique()
     {
+        // the loans list gave plain names (no link to compare): the same name, where neither list has it twice
         var gee = Linked("AQAAAGVl", "Jack Gee");
         var twinA = Pl("Sam Lee", 7f, 5);
         var twinB = Pl("Sam Lee", 6f, 4);
         var youth = new List<YouthRank.P> { gee, twinA, twinB };
-        var loans = new[] { new YouthRank.Loanee(Link("BBBBBBBB", "Jack Gee"), "Jack Gee", "SC Paderborn 07"),
+        var loans = new[] { new YouthRank.Loanee("Jack Gee", "Jack Gee", "SC Paderborn 07"),
                             new YouthRank.Loanee("Sam Lee", "Sam Lee", "VVV-Venlo") };
         Assert.Equal((0, 1), YouthRank.MarkLoans(youth, loans));
         Assert.True(gee.Loan);
         Assert.Equal("SC Paderborn 07", gee.LoanClub);
         Assert.False(twinA.Loan);
         Assert.False(twinB.Loan);
+    }
+
+    [Fact]
+    public void MarkLoans_NamesakesWithOtherLinks_AreTwoPeople()
+    {
+        // review of 0.7.86: no youth player on loan, and a senior loanee shares a youth player's name. Both names carry
+        // FM's link and the links differ: someone else, whether or not any link matched.
+        var bell = Linked("AQAAAHh4", "Tom Bell");
+        var youth = new List<YouthRank.P> { bell };
+        var loans = new[] { new YouthRank.Loanee(Link("AQAAAHp6", "Tom Bell"), "Tom Bell", "Fortuna Sittard") };
+        Assert.Equal((0, 0), YouthRank.MarkLoans(youth, loans));
+        Assert.False(bell.Loan);
+        Assert.Equal("", bell.LoanClub);
+    }
+
+    [Fact]
+    public void MarkLoans_ByName_YouthPlainAndLoaneeLinked()
+    {
+        var gee = Pl("Jack Gee", 7.33f, 8);
+        var youth = new List<YouthRank.P> { gee };
+        var loans = new[] { new YouthRank.Loanee(Link("AQAAAGVl", "Jack Gee"), "Jack Gee", "SC Paderborn 07") };
+        Assert.Equal((0, 1), YouthRank.MarkLoans(youth, loans));
+        Assert.True(gee.Loan);
+        Assert.Equal("SC Paderborn 07", gee.LoanClub);
+    }
+
+    [Fact]
+    public void MarkLoans_ByName_NotWhenTheLoansListHasTheNameTwice()
+    {
+        var gee = Pl("Jack Gee", 7.33f, 8);
+        var youth = new List<YouthRank.P> { gee };
+        var loans = new[] { new YouthRank.Loanee("Jack Gee", "Jack Gee", "SC Paderborn 07"),
+                            new YouthRank.Loanee("Jack Gee", "Jack Gee", "Fortuna Sittard") };
+        Assert.Equal((0, 0), YouthRank.MarkLoans(youth, loans));
+        Assert.False(gee.Loan);
+    }
+
+    [Fact]
+    public void MarkLoans_TheLinkWrittenBeforeTheName_IsALink()
+    {
+        // FM's other way of carrying the link: its base64 straight before the name (Fm.Text reads both)
+        string raw = "AQAAAGVlAAAA/wAAJack Gee";
+        var gee = Pl("Jack Gee", 7.33f, 8);
+        gee.Raw = raw;
+        var other = Pl("Tom Bell", 6.9f, 6);
+        other.Raw = "AQAAAHh4AAAA/wAATom Bell";
+        var youth = new List<YouthRank.P> { gee, other };
+        var loans = new[] { new YouthRank.Loanee(raw, "Jack Gee", "SC Paderborn 07"),
+                            new YouthRank.Loanee("AQAAAHp6AAAA/wAATom Bell", "Tom Bell", "Fortuna Sittard") };
+        Assert.Equal((1, 0), YouthRank.MarkLoans(youth, loans));
+        Assert.True(gee.Loan);
+        Assert.False(other.Loan);   // the same name with another link before it: someone else
+    }
+
+    [Fact]
+    public void MarkLoans_EmptyEntries_DoNotThrow()
+    {
+        var gee = Linked("AQAAAGVl", "Jack Gee");
+        var youth = new List<YouthRank.P> { null!, gee };
+        var loans = new[] { default(YouthRank.Loanee), new YouthRank.Loanee(null!, null!, null!),
+                            new YouthRank.Loanee(gee.Raw, "Jack Gee", null!) };
+        Assert.Equal((1, 0), YouthRank.MarkLoans(youth, loans));
+        Assert.True(gee.Loan);
+        Assert.Equal("", gee.LoanClub);
+        Assert.Equal("B \u2192 on loan", YouthRank.TeamCell(gee, "Roda JC Kerkrade"));
+    }
+
+    [Fact]
+    public void Table_KeepsAPlayerOutOnLoanRanked()
+    {
+        // the table ranks every youth player's season, a loanee's at the loan club too (the team cell says where)
+        var a = Pl("A", 7.0f, 5);
+        var gee = Linked("AQAAAGVl", "Jack Gee", 7.33f, 8);
+        var b = Pl("B", 6.8f, 6);
+        var c = Pl("C", 6.5f, 4);
+        YouthRank.MarkLoans(new List<YouthRank.P> { a, gee, b, c },
+                            new[] { new YouthRank.Loanee(gee.Raw, "Jack Gee", "SC Paderborn 07") });
+        var lines = YouthRank.Table(new[] { a, gee, b, c });
+        Assert.Same(gee, lines[0].P);
+        Assert.Equal(1, lines[0].Place);
+        Assert.True(lines[0].P.Loan);
     }
 
     [Fact]
@@ -294,5 +376,17 @@ public class YouthRankTests
         var (_, r2, l2) = YouthRank.TeamSums(new[] { loanee });
         Assert.True(float.IsNaN(r2));
         Assert.Equal(1, l2);
+    }
+
+    [Fact]
+    public void TeamSums_ALoaneeWithNoAgeIsStillCountedOnLoan()
+    {
+        var a = Pl("A", 7.0f, 5, age: 18f);
+        var loanee = Pl("L", 8.0f, 9, age: float.NaN);
+        loanee.Loan = true;
+        var (age, rating, onLoan) = YouthRank.TeamSums(new[] { a, loanee, null! });
+        Assert.Equal(18.0, (double)age, 3);
+        Assert.Equal(7.0, (double)rating, 3);
+        Assert.Equal(1, onLoan);
     }
 }

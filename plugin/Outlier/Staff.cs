@@ -74,7 +74,11 @@ internal static class Staff
 
     private static VisualElement _drop, _cont, _root;
     private static Dept _dept;
-    private static uint _deptVer;   // 0.7.86: the panel's version when the department was last looked for (0: look)
+    // 0.7.86: the panel's version when the department was last looked for (0: look), and what that look found (null: no
+    // heading shown; review: the last department found had been used then)
+    private static uint _deptVer;
+    private static Dept _deptSeen;
+    private static IntPtr _seenDrop;   // 0.7.86 (review): the dropdown "panel seen" was logged for (once each)
     // 0.7.86 (L2): a read is pumped every frame, asking for about this long (at least one ask a frame; Youth's budget)
     private const double AskMs = 1.5;
     private static int _pumpFrame = -1;
@@ -139,11 +143,14 @@ internal static class Staff
         if (!hasData) return;   // some other dropdown called AttributeDropdown
         _drop = dropdown;
         _cont = cont;
-        _dept = null;
+        _dept = _deptSeen = null;
         _deptVer = 0;
         _built = false;
         _next = 0;
-        // 0.7.86 (L2): how long after the last click (a tab's or the screen's) the census found the panel
+        // 0.7.86 (L2): how long after the last click (a tab's or the screen's) the census found the panel; once a
+        // dropdown (the census may find it again before the box is made, and the lines share one cap)
+        if (dropdown.Pointer == _seenDrop) return;
+        _seenDrop = dropdown.Pointer;
         float since = Time.realtimeSinceStartup - Expand.LastClickAt;
         if (_notes++ < 30) Out.Line("staff: comparison panel seen" + (since >= 0f && since < 30f ? $" ({since:0.00} s after the last click)" : ""));
     }
@@ -155,23 +162,24 @@ internal static class Staff
         if (_cont == null) return;
         if (now < _next)
         {
-            // 0.7.86 (L2): the read the panel shows is pumped every frame between the 0.1 s looks, and once complete its
-            // chart is made in the same frame (the look below), not at the next look
+            // 0.7.86 (L2): the read the panel shows is pumped every frame between the 0.1 s looks; once complete, its chart
+            // is made at a look in the next frame (review: not in the frame that asked and let the read go, 8.5 ms in the
+            // 0.7.85 run with the chart), not at the next 0.1 s look
             var cur = _cur;
             if (cur == null || cur.Done >= 0) return;
             try { Pump(cur, now); } catch (Exception e) { if (_notes++ < 30) Out.Line("staff: " + e.Message); return; }
-            if (cur.Done < 0) return;
+            if (cur.Done >= 0) _next = 0f;
+            return;
         }
         _next = now + 0.1f;
         try
         {
-            if (_cont.panel == null) { _cont = _drop = null; _root = null; _cur = null; Forget(); return; }
+            if (_cont.panel == null) { _cont = _drop = null; _root = null; DropUnfinished(_cur); _cur = null; _seenDrop = IntPtr.Zero; Forget(); return; }
             // 0.7.86: the department looked for again only when something in the panel changed since the last look (a
             // walk of FM's panel every 0.1 s while it showed: ~55 ms a minute in the 0.7.85 run)
             uint pv = Ui.Ver(_cont);
-            Dept d;
-            if (pv != 0 && pv == _deptVer && _dept != null) d = _dept;
-            else { d = WhichDept(); _deptVer = Ui.Ver(_cont); }
+            if (pv == 0 || pv != _deptVer) { _deptSeen = WhichDept(); _deptVer = Ui.Ver(_cont); }
+            var d = _deptSeen;
             if (d == null) return;
             if (_dept != d)
             {
@@ -190,14 +198,31 @@ internal static class Staff
                 Cache[d.Key] = rd;
                 _built = false;
             }
+            if (_cur != rd) DropUnfinished(_cur);
             _cur = rd;
             // 0.7.78 (code sweep 18 Dec): when Pump finished the read in this tick it cleared _built, and the old line
             // then built the LOADING view again and marked it built, so "Reading every club's staff…" stayed for good.
-            // Now a read that finishes here goes straight on to the chart.
-            if (rd.Done < 0) { Pump(rd, now); if (rd.Done < 0) { if (!_built) { Build(rd, loading: true); _built = true; } return; } }
+            // 0.7.86 (review): a read that finishes here is drawn at the next frame's look, not with this frame's asks.
+            if (rd.Done < 0)
+            {
+                Pump(rd, now);
+                if (rd.Done >= 0) { _next = 0f; return; }
+                if (!_built) { Build(rd, loading: true); _built = true; }
+                return;
+            }
             if (!_built || _root == null || _root.panel == null) { Build(rd, loading: false); _built = true; }
         }
         catch (Exception e) { if (_notes++ < 30) Out.Line("staff: " + e.Message); }
+    }
+
+    // 0.7.86 (review): only the shown read is pumped, so a read left unfinished (another department chosen, or the panel
+    // gone) timed out half-asked when shown again after 12 s, and was kept for 10 minutes: it is let go, and read again
+    private static void DropUnfinished(Read rd)
+    {
+        if (rd == null || rd.Done >= 0) return;
+        try { Fm.Release(rd.Handles); } catch { }
+        if (Cache.TryGetValue(rd.D.Key, out var c) && c == rd) Cache.Remove(rd.D.Key);
+        if (_notes++ < 30) Out.Line($"staff: {rd.D.Key} read left unfinished after {Time.realtimeSinceStartup - rd.Started:0.0} s: let go (read again when shown)");
     }
 
     // Which department this panel is showing: FM shows one of three headings.
