@@ -643,8 +643,10 @@ internal static class Staff
         title.Add(acc);
         var cap = Lbl(title, "CLUB BY CLUB", 11.5f, Muted);
         cap.style.letterSpacing = 1f; cap.style.flexShrink = 0;
-        // (0.7.88 16:9 check: "...of the figures above" ran past the 420-unit box; the short form fits it, about 270
-        //  units with ", and ours", beside the 100-unit caption)
+        // (0.7.88 16:9 check: the long form, "...on each club's average of the figures above", was cut with an ellipsis
+        //  at "...of the figure". The short form needs at most 269 units, "top 10 of 24 on each club's average, and ours"
+        //  measured in FM's ABC Social at 12 px on Larger text, beside the 99-unit caption; the club-by-club list sits
+        //  under the figures it averages.)
         string what = shown.Count >= n ? "ranked on each club's average"
             : $"top {(ownAdded ? shown.Count - 1 : shown.Count)} of {n} on each club's average{(ownAdded ? ", and ours" : "")}";
         var sub = Lbl(title, what, 12, Muted);

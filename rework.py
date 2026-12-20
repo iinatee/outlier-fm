@@ -754,10 +754,14 @@ LOAN_VIEW = 'PlayerLoansCompactTable'          # the screen's default view
 # and 2,170 px of columns, so FM squeezed every column to its minimum and dates, wages, divisions and happiness were cut.
 # The set now fits in ~1,760 px at full width: the Loan Report button column goes (the report panel beside the list has
 # the same button) and so does the parent contract column; counts and icons are narrow.
-LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 250, 230),
+# 0.7.89: the loan's end date is drawn by FM's expiry cell (the factory gives both expiry columns the same template, with
+# its clock), so it takes the squad views' width: a date like "28/12/2033" needed 112.5 of the 112 it had. The name gives
+# the 4 units (246 still leaves the longest name, 214 with its picture, 32 spare), so the set's total is unchanged.
+EXPIRES = 116.0                                 # patches.EXPIRES: the clock and the widest date ("30/10/2040" 114.9)
+LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 246, 230),
              ('position', LOAN_VIEW, 140, 130), ('age', LOAN_VIEW, 44, 40), ('club', LOAN_VIEW, 170, 160),
              ('club-division', LOAN_VIEW, 210, 200), ('ability-progress', LOAN_VIEW, 70, 64),
-             ('wage', 'PlayerLoansContractTable', 104, 100), ('loan-contract-expirydate', LOAN_VIEW, 112, 108),
+             ('wage', 'PlayerLoansContractTable', 104, 100), ('loan-contract-expirydate', LOAN_VIEW, EXPIRES, 110),
              ('transfer-value', 'PlayerLoansContractTable', 150, 146), ('loan-happiness', LOAN_VIEW, 124, 120),
              ('loan-apps', LOAN_VIEW, 46, 44), ('loan-goals', LOAN_VIEW, 46, 44), ('loan-assists', LOAN_VIEW, 46, 44),
              ('match-sharpness', 'PlayerLoansFitnessTable', 64, 60), ('form', LOAN_VIEW, 84, 80),
@@ -790,7 +794,7 @@ def loans_table_more(ctx):
         cols.append(c)
     views[LOAN_VIEW][1]['m_tableView']['m_tableConfig'] = cols
     views[LOAN_VIEW][0].save_typetree(views[LOAN_VIEW][1])
-    return f'{len(cols)} columns, ~{sum(w or 0 for _, _, w, _ in LOAN_COLS)} px'
+    return f'{len(cols)} columns, ~{sum(w or 0 for _, _, w, _ in LOAN_COLS):.0f} px'
 
 
 LOAN_SUGGEST_PLAN = {'Suggestions': (0, 0, 12, 9, 100), 'PortalPlayerReport': (12, 0, 4, 3, 6),

@@ -13,7 +13,7 @@ sits just before the FM column it belongs with (expected goals before goals). Co
 in each other's place (club name or club badge, recommendation in words or as a grade) are ranked alike.
 
 The squad screen's views (FirstTeamTable...) are ranked at 21:9 too: their table is about 1,823 units wide there (the
-squad tile takes 23 of 27 grid columns) and General Info needs about 1,927 with every column whole, so at 21:9 it leaves
+squad tile takes 23 of 27 grid columns) and General Info needs about 1,950 with every column whole, so at 21:9 it leaves
 out happiness instead of squeezing every column (fmtable.py, tests/test_squad_tables.py). The other views keep FM's
 order at 21:9.
 

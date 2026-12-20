@@ -92,6 +92,17 @@ def test_outlier_views_at_every_width_in_between():
             check(cols, float(area))
 
 
+def test_21x9_views_keep_their_columns_two_units_either_side():
+    """the 21:9 width comes from the tile grid (82.03 a grid column: 0.7 off the Squad Planner's 27-column tile in dump
+    v1spl1) and the tile's edges measured at 16:9, not from a 21:9 dump of this table. Each view keeps the same columns 2
+    units either side of it: General Info has 2.5 to spare once Happiness is out, and Expires would go next."""
+    for v in P.SQUAD_VIEWS:
+        cols = outlier_columns(v)
+        for area in (AREAS['21:9'] - 2.0, AREAS['21:9'] + 2.0):
+            got = check(cols, area)
+            assert {c.id for c in cols} - set(got) == LEFT_OUT[v]['21:9'], (v, area)
+
+
 def test_spare_width_spreads_over_every_column():
     """no gap opens after the name: the 21:9 General Info name stays within a few units of its width"""
     got = T.layout(outlier_columns('FirstTeamTableGeneralInfo'), AREAS['21:9'])
@@ -215,3 +226,7 @@ def test_expiry_dates_have_room_for_the_clock():
         for c, w, _ in spec:
             if c in ('contract-expiry-date', 'contract-offered-expiry-date'):
                 assert w >= P.EXPIRES, (v, c, w)
+    # Loans: FM's factory draws the loan's end date with the same cell (and its clock)
+    import rework as R
+    assert R.EXPIRES == P.EXPIRES
+    assert [w for c, _, w, _ in R.LOAN_COLS if c == 'loan-contract-expirydate'] == [P.EXPIRES]

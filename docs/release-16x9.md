@@ -236,15 +236,22 @@ Coaches line under its icons, the Tactics tile's formation name.
 
 | Finding (shape) | Change |
 |---|---|
-| Expires cut (both) | FM's expiry cell puts a 16-unit clock and a 4-unit gap before the date and 4 after it inside 8 of padding: a date needs its text plus 32 ("30/6/2034" 108, the widest 115). Every expiry column Outlier sizes is 116 (squad views, Squad Planner, Recruitment focus, Player Search scouting) |
+| Expires cut (both) | FM's expiry cell puts a 16-unit clock and a 4-unit gap before the date and 4 after it inside 8 of padding: a date needs its text plus 32 ("30/6/2034" 108, the widest 115). Every expiry column Outlier sizes is at least 116: 116 in the squad views, the Squad Planner, Recruitment focus, Player Search's scouting view and Loans (FM draws a loan's end date with the same cell; "28/12/2033" needed 112.5 of the 112 it had, and the name gives the 4 units), 120 in Player Search's other views |
 | Contract headers "Wage Of Offered Co...", "Expiry Date Of Offe..." (21:9) | 127 and 152, from the header texts |
 | Media Handling cut (21:9) | 270: "Outspoken, Volatile, Confrontational" needs 263 |
 | Injuries' injury cut (21:9) | 270 with its icon: "A moderate ankle ligament sprain" needs 268. At 16:9 the view now leaves out fatigue too |
 | Mins/Gm showed FM's raw number ("76.55555...") | the Playing Time view shows Mins (whole minutes) in its place |
 | Squad Planner names (both) | The Planning view's name column 200 (FM's 138): the name plus 34 and the playing time under it plus 28 ("Aleksandar Spasojevic" 193, "Hot Prospect for the Future" 192); its Form and Reports views too. At 16:9 the Planning view leaves out wage, value, expiry and the effectiveness gauge (ranked); the first XI table keeps five columns (name, the two role ratings, the gauge, average rating), the name 225 at about 665 units; 21:9 keeps thirteen (player of the match awards left out so the longest name is whole) |
 | Portal fixture dates (16:9) | date 72 (the widest short date needs 71.6), venue 38 ("H" needs 26), result 54; the club keeps 130 |
-| Medical box subtitle (16:9) | the short form, "top 14 of 18 on each club's average" (about 270 units with ", and ours") |
+| Medical box subtitle (16:9) | the short form, "top 14 of 18 on each club's average" (at most 269 units with ", and ours", measured in FM's font; the long form was cut at "...of the figure") |
 
 Measured at check 4 before changing (the evidence offline doesn't settle them): the Club > Staff medical and coaching
 lists' widths at 16:9, the Medical Centre's Returning chip, the Fixture Schedule's competition column and the 4x4 match
 preview's club names.
+
+Also at check 4, at 21:9: the squad table's own width. It comes from the tile grid (82.03 units a grid column, 0.7 off
+the Squad Planner's 27-column tile) and the tile's edges measured at 16:9, not from a 21:9 dump, and General Info keeps
+2.5 units to spare once Happiness is out, so its Expires is the next column to go (tests/test_squad_tables.py keeps the
+same columns 2 units either side). Check that General Info shows Expires whole, Dynamics its Media Handling and Contract
+both offered-contract columns, and dump the table to measure it. Watch the Playing Time column too: 196 holds "Domestic
+Cup Goalkeeper" (193), the longest squad status in the test save, but "Hot Prospect for the Future" would need 200.

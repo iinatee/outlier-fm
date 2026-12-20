@@ -286,7 +286,7 @@ def staff_list_widths(views):
 # the widest ("30/10/2030") 115; 95 showed "30/6/20...". The Contract view's headers "Wage Of Offered Contract" and
 # "Expiry Date Of Offered Contract" (ABC Social Condensed 12 plus 10.5) need 127 and 152. Media Handling up to
 # "Outspoken, Volatile, Confrontational" 263. Mins/Gm showed FM's raw number ("76.55555..."): Mins, a whole number,
-# takes its place. Injuries (FM's view): the injury's icon and "A moderate ankle ligament sprain" 269.
+# takes its place. Injuries (FM's view): the injury's icon and "A moderate ankle ligament sprain" 268.
 SQUAD_NAME = 216.0
 EXPIRES = 116.0
 PLANNER_NAME = 200.0
@@ -295,7 +295,8 @@ SQUAD_VIEWS = {   # view: [(column, width, minimum)]
     # General Info is the one to leave selected: who they are, whether they're ready, how they're doing, whether
     # they're settled and what they cost. The other views go deeper on one subject. Where the table is narrower than
     # the view, Happiness goes first (the Dynamics view keeps it): at 21:9 it is the one column left out, as the rest
-    # need 1,753 of the 1,776 units.
+    # need 1,774 of the 1,776.5 units (whole expiry dates took 21 of the 23 spare). Expires is the next to go, so the
+    # 21:9 width (from the tile grid, not a dump) is to be measured in game; test_squad_tables keeps 2 units either side.
     'FirstTeamTableGeneralInfo': _SQUAD_HEAD + [('position', 140, 120), ('assistant-opinion-best-role', 62, 56),
         ('age', 45, 40), ('scout-opinion-current-ability', 80, 76), ('scout-opinion-potential-ability', 80, 76),
         ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 46, 40), ('average-rating', 60, 56),
@@ -381,6 +382,24 @@ def squad_fm_widths(views):
     return changed
 
 
+PLANNER_OTHER_VIEWS = ('RecruitmentSquadPlannerTableFormOverall', 'RecruitmentSquadPlannerTableReports')
+
+
+def planner_name_widths(views):
+    """The Squad Planner's other two views (Form and Reports in its view list) keep FM's columns; their name column gets
+    PLANNER_NAME, as the Planning view's does (FM's 138 scaled to about 180 at 16:9 would still cut the longest names).
+    Returns the views changed. views: {name: (object, typetree)} as _Views keeps them."""
+    changed = []
+    for v in PLANNER_OTHER_VIEWS:
+        if v not in views: print('SKIP: view not found', v); continue
+        o, tt = views[v]
+        named = [c for c in tt['m_tableView']['m_tableConfig'] if c['m_columnID'] == 'name-playingtime']
+        if len(named) != 1: print(f'SKIP: {v} has {len(named)} name-playingtime columns'); continue
+        m = named[0]['m_columnMetadata']; m['m_widthOverride'], m['m_minWidthOverride'] = PLANNER_NAME, 190.0
+        o.save_typetree(tt); changed.append(v)
+    return changed
+
+
 @patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists, staff lists, FM squad views')
 def table_fixes(ctx):
     """Columns that were cut short or missing on smaller tables (see docs/CHANGES.md). From ctrl27-ultrawide."""
@@ -398,15 +417,7 @@ def table_fixes(ctx):
         col('tactical-effectiveness-gauge-for-position-and-tactic', 85, 80, frm=SP), col('remove-column', frm=SP)])
     # (Position, Expires, Wage and Effectiveness are as narrow as their contents allow, so the player's name has room in the
     #  half-width Position view: about 70px more than before.)
-    # The planner's other two views (Form and Reports in its view list) keep FM's columns; their name column gets the
-    # same width (FM's 138 scaled to about 180 at 16:9 would still cut the longest names).
-    for v in ('RecruitmentSquadPlannerTableFormOverall', 'RecruitmentSquadPlannerTableReports'):
-        if v not in views: print('SKIP: view not found', v); continue
-        o, tt = views[v]
-        named = [c for c in tt['m_tableView']['m_tableConfig'] if c['m_columnID'] == 'name-playingtime']
-        if len(named) != 1: print(f'SKIP: {v} has {len(named)} name-playingtime columns'); continue
-        m = named[0]['m_columnMetadata']; m['m_widthOverride'], m['m_minWidthOverride'] = PLANNER_NAME, 190.0
-        o.save_typetree(tt); V.changed.append(v)
+    V.changed += planner_name_widths(views)
     # Recruitment Focus > Overview (A5 E3/S28): the columns were stretched ~1.6x over 1,745px, leaving a ~190px gap after
     # Club. Ability, potential, wage and expiry (from the focus General Info view) fill it at natural widths instead.
     RF, RG = 'RecruitmentFocusPlayerPoolTableOverview', 'RecruitmentFocusPlayerPoolTableGeneralInfo'
