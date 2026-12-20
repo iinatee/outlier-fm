@@ -229,7 +229,7 @@ Log: Fm Skin/workflow/dumps/v1-169-b169c/. No screenshots kept.
 
 Also new at 16:9: Squad Planner names cut in both Position view tables ("Thabiso Bartl..."); the Club > Staff medical
 list cut a name ("Geoffrey Van Overschel...") and the coaching list a job ("Head of Youth Developm..."); the medical
-box's subtitle ran past the box. FM's own tiles, left as they are: Competitions hub tables, the Staff overview's
+box's subtitle was cut ("...average of the figure..."). FM's own tiles, left as they are: Competitions hub tables, the Staff overview's
 Coaches line under its icons, the Tactics tile's formation name.
 
 ## Fixed for check 4 (20 Dec 2026, offline; plugin 0.7.89)
@@ -246,8 +246,9 @@ Coaches line under its icons, the Tactics tile's formation name.
 | Medical box subtitle (16:9) | the short form, "top 14 of 18 on each club's average" (at most 269 units with ", and ours", measured in FM's font; the long form was cut at "...of the figure") |
 
 Measured at check 4 before changing (the evidence offline doesn't settle them): the Club > Staff medical and coaching
-lists' widths at 16:9, the Medical Centre's Returning chip, the Fixture Schedule's competition column and the 4x4 match
-preview's club names.
+lists' widths at 16:9, the Medical Centre's Returning chip and its cut Injury Details and Target Match (the table's
+six columns already add up to its 934.5 units, so one of them has to give), the Fixture Schedule's competition column
+and the 4x4 match preview's club names.
 
 Also at check 4, at 21:9: the squad table's own width. It comes from the tile grid (82.03 units a grid column, 0.7 off
 the Squad Planner's 27-column tile) and the tile's edges measured at 16:9, not from a 21:9 dump, and General Info keeps
