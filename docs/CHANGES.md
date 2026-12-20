@@ -234,6 +234,35 @@ screens didn't.
   10 graphs) no longer leaves two empty slots and full rows reach the page edge (they stopped 23 units short). Lists
   inside the tiles keep their own width.
 
+## 16:9 release (19-20 Dec 2026, [release-16x9.md](release-16x9.md), plan docs/superpowers/plans/2026-12-19-16x9-release.md; not yet checked in game)
+
+A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page is 1,680 units wide and card grids have
+20 columns instead of 27). The 21:9 build is unchanged: all eight bundles hash as before and the 21:9 skin is
+`skin/outlier` byte for byte.
+
+- Build: the screen shape is a build input (`engine.run(..., aspect)`, `ctx.aspect`, `patches.py --aspect`).
+- Skin per shape (`variants.py`): 16:9 is `skin/outlier` plus declared file replacements (`skin/variants/16x9/`) and rule
+  edits; an edit that can't find its one rule stops the build.
+- Installer: `--aspect 21:9 | 16:9`, else the shape it was packaged with (`variant.json`), else 21:9; the shape is
+  recorded, and switching shapes removes the files only the other shape has. Two installers per release:
+  `outlier-installer.exe` (21:9) and `outlier-installer-16x9.exe` (16:9); each self-test names its shape.
+- Card layouts that fit 20 columns (`rework.py`, `menus.py`): Fixture Schedule (list 10, card 6, match report and
+  previous meetings 4), Competition Stages (table 10, fixtures over results, player stats over rules), Medical Centre
+  (injuries 12 and the column of 8), the processing card (the first 20 columns); Competition overview keeps FM's
+  20-wide block.
+- Tables (`aspect169.py`): the 22 table views Outlier rebuilt for 21:9 rank their columns, so a narrower table drops the
+  least useful first (names always stay).
+- Backdrop (`tools_backdrop.py --size 2560x1440`): the loading screens' art and the in-game grid are drawn for the
+  screen (640 x 720 tiles) instead of the 21:9 pictures squeezed to 74% of their width; points stay round, grid cells
+  square.
+- Around The World (`variants.USS_EDITS`): the competition hub keeps the width of FM's four-column league table (330)
+  and shares the rest with More Stories (least 200) instead of a fixed 760, so the four columns fit the narrower page.
+- Today's Top Fixtures strip (News Home, For You, Around The World): cards 226 wide at 16:9, so seven whole cards end
+  at the strip's edge (21:9 keeps 215).
+- To check in game at 16:9 before it ships: every changed screen (plan task 7), and the 21:9-only rules in
+  `ultrawide.uss` that depend on width: Squad Planner's Full Squad View position cards (330 wide), the Supporter
+  Profile band, Training's feedback buttons (340).
+
 ## Plugin (`plugin/`, Data)
 
 | Version | Change |

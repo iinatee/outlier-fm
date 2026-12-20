@@ -4,19 +4,23 @@ A dark, data-first skin for Football Manager 27, built for 21:9 (3440 × 1440) f
 
 The idea is in the name: the interface stays quiet, and colour is kept for the data that stands out.
 
-**Status:** Phase 2, the skeleton. The skin folder loads on its own (no other skin needed) and defines Outlier's palette,
-but doesn't restyle anything yet, so FM looks like its default. The installer and the layout patcher work; there are no
-layout patches yet. Checked in-game and on FM's untouched files on 12 Dec 2026: see [docs/verification.md](docs/verification.md).
+**Status:** working towards v1.0 (December 2026). The skin restyles FM's screens, the installer patches FM's screen
+layouts, tile layouts and table views, and the Outlier plugin (`plugin/`, for BepInEx 6) adds the data views. Every
+change is listed in [docs/CHANGES.md](docs/CHANGES.md). Built and checked in game on a 3440 × 1440 screen (FM 27.2.1); a
+separate 16:9 build is being prepared ([docs/release-16x9.md](docs/release-16x9.md)) and is checked in game before it ships.
 
 ## What's here
 
 | Path | What it is |
 |---|---|
-| `skin/outlier/` | The skin folder: `skin.json`, `main.uss` (imports the other sheets in order), `styles/theme.uss` (Outlier's variables) |
+| `skin/outlier/` | The skin folder: `skin.json`, `main.uss` (imports the other sheets in order), `styles/` (theme, chrome, cards, screens, Data Hub, match day...), `assets/` |
+| `skin/variants/16x9/` | Files the 16:9 build uses in place of the 21:9 ones (the backdrop pictures drawn for 2560 × 1440) |
+| `variants.py` | The skin folder for each screen shape: 21:9 is `skin/outlier` exactly; 16:9 adds the files above and a few declared rule edits |
 | `engine.py` | The bundle patching engine: UnityPy fixes for saving FM's bundles, the template `Tree` helper, visual-function argument builders, the patch registry and runner, and a read/save/read check |
-| `patches.py` | Outlier's layout patches (none yet) and the command line: `patch`, `check`, `list` |
-| `installer.py` | The Windows installer: install or update, uninstall, `--selftest` |
-| `tests/` | Installer tests on a fake FM folder, and byte checks for the argument builders |
+| `patches.py`, `rework.py`, `menus.py`, `matchday.py`, `ultrawide_port.py`, `aspect169.py` | Outlier's layout patches (screens, card layouts, loading and processing screens, match day, the 16:9 table ranks) and the command line: `patch`, `check`, `list` |
+| `installer.py` | The Windows installer: install or update, uninstall, `--selftest`, `--aspect 21:9` or `16:9` |
+| `plugin/` | The Outlier plugin (C#, BepInEx 6 IL2CPP) and its unit tests |
+| `tests/` | Installer tests on a fake FM folder, layout and skin lints for both screen shapes, byte checks for the argument builders |
 | `docs/identity.md` | Name, palette, attribute scale, percentile bands, typography |
 | `docs/CHANGES.md` | Every change the skin makes, by screen and file |
 | `docs/verification.md` | What has been checked in-game and on FM's files, with hashes of the untouched files |
@@ -26,12 +30,17 @@ The patching machinery comes from Nathan's own [ctrl27-ultrawide](https://github
 ## Install
 
 1. Close Football Manager 27.
-2. Run `outlier-installer.exe` (from the Releases page) and choose **Install or update**.
+2. From the Releases page, run the installer for your screen's shape and choose **Install or update**:
+   - `outlier-installer.exe` for a 21:9 screen (built and checked on 3440 × 1440),
+   - `outlier-installer-16x9.exe` for a 16:9 screen (2560 × 1440 or 1920 × 1080: FM keeps the same layout at both).
 3. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom).
+
+Changed screen? Run the other installer: it replaces the skin and the patched files with the other shape's (or run
+either with `--aspect 21:9` or `--aspect 16:9`).
 
 The installer:
 - copies the skin folder to `Documents\Sports Interactive\Football Manager 27\skins\outlier\`
-- backs up each interface file it patches, patches it and puts the result in the game (none in this version)
+- backs up each interface file it patches, patches it for your screen's shape and puts the result in the game
 - turns off the load-time CRC check in `catalog.bin` for the files it replaced, and only those, so FM starts at full speed
 
 Backups and a record of every file it wrote, with SHA-256 hashes, go to `skins\outlier-backup\`.

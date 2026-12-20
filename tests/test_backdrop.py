@@ -2,8 +2,9 @@
 16:9 release's tiles at 2560 x 1440 (skin/variants/16x9). Pixels are compared, not file bytes (zlib versions differ)."""
 import os, subprocess, sys
 
-import numpy as np
 import pytest
+
+pytest.importorskip('numpy')            # the tool's own need; the release workflow's tests run without it
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +18,7 @@ def _draw(out, *args):
 
 def _same(a, b):
     with Image.open(a) as x, Image.open(b) as y:
-        return x.size == y.size and x.mode == y.mode and np.array_equal(np.asarray(x), np.asarray(y))
+        return x.size == y.size and x.mode == y.mode and x.tobytes() == y.tobytes()
 
 
 def test_default_size_draws_the_21x9_pictures(tmp_path):
