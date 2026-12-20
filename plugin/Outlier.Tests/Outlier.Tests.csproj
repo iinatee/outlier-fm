@@ -14,6 +14,7 @@
     <Compile Include="../Outlier/StaffFit.cs" Link="Plugin/StaffFit.cs" />
     <Compile Include="../Outlier/YouthRank.cs" Link="Plugin/YouthRank.cs" />
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
+    <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
