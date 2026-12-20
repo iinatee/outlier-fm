@@ -15,6 +15,7 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q tests
       - run: python installer.py --selftest
+      - run: python installer.py --selftest --aspect 16:9
       # the plugin's pure C# parts (no FM libraries needed): league figures, the staff strip's dot placement
       - uses: actions/setup-dotnet@v4
         with:
