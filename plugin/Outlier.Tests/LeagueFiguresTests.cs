@@ -102,6 +102,10 @@ public class LeagueFiguresTests
         // a tag's own words never join the text: only what FM draws counts
         Assert.False(LeagueFigures.Knows("<style=\"Norml\">This Season</style>", "Shots per Game"));
         Assert.Equal("", LeagueFigures.Norm("<color=\"#FFFFFF\"></color>"));
+        // code review: a '<' that opens no tag is text ("a < b > c" keeps b; "x<5" keeps 5)
+        Assert.Equal("abc", LeagueFigures.Norm("a < b > c"));
+        Assert.Equal("x5", LeagueFigures.Norm("x<5"));
+        Assert.Equal("shots", LeagueFigures.Norm("<font=\"Inter SDF\">Shots</font>"));
     }
 
     [Fact]

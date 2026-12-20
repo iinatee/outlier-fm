@@ -64,7 +64,7 @@ internal static class MatchUp
     // and a continued column's title are each picked from texts longest first, the first that fits its label once laid
     // out (FitStep), looked at in the frames after a fill (_fitLooks) until it fits or the shortest shows
     private static string[] _scopeLadder, _moreLadder;
-    private static int _scopeStep, _moreStep, _fitLooks, _fitNotes;
+    private static int _scopeStep, _moreStep, _fitLooks, _fitNotes, _fitFrame = -1;
     private static readonly SideUi[] Sides = new SideUi[2];
     private static string _hn, _an, _rawH, _rawA, _nameH, _nameA;
     private static Color _colH, _colA;
@@ -497,6 +497,7 @@ internal static class MatchUp
         if (!same) step = 0;
         if (l != null && l.text != texts[step]) l.text = texts[step];
         _fitLooks = 10;
+        _fitFrame = Time.frameCount;
     }
 
     // True while the label should be looked at again: not laid out yet, or a shorter text was just put in (its layout
@@ -504,6 +505,8 @@ internal static class MatchUp
     private static bool FitStep(Label l, string[] ladder, ref int step, float slack)
     {
         if (l == null || ladder == null || step >= ladder.Length - 1) return false;
+        // code review: not in the frame a text went in (its layout is the old text's until FM lays the panel out)
+        if (Time.frameCount == _fitFrame) return true;
         float w = l.layout.width;
         if (float.IsNaN(w) || w <= 0) return true;
         float need = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * slack;
@@ -511,6 +514,7 @@ internal static class MatchUp
         if (_fitNotes++ < 6) Note($"'{l.text}' needs {need:0} of {w:0} units: '{ladder[step + 1]}'");
         step++;
         l.text = ladder[step];
+        _fitFrame = Time.frameCount;
         return true;
     }
 
@@ -524,6 +528,7 @@ internal static class MatchUp
 
     private static void Hide()
     {
+        _fitLooks = 0;   // code review: a hidden panel has nothing to fit (the looks ran every frame until the next fill)
         if (!_shown) return;
         _shown = false;
         _root.style.display = DisplayStyle.None;

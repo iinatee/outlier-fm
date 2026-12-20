@@ -92,6 +92,7 @@ internal static class MatchMode
         _ctl = null;
         EndedAt = Time.realtimeSinceStartup;
         try { KeyFindings.DropLeague("a match ended"); } catch { }   // 0.7.84
+        try { Youth.Stale("a match ended"); } catch { }   // 0.7.85: FM plays the day's other games with it
         if (_notes++ < 20)
             Out.Line($"match: off ({why}) after {(Time.realtimeSinceStartup - _since) / 60f:0.0} min; whole match: {Whole.Text()}");
     }

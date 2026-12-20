@@ -8,13 +8,15 @@ namespace Outlier;
 // The Youth Setup overview's youth table (Youth.cs, 0.7.85): FM's First Team Candidates list is the staff's
 // recommendations, often one or two players in a panel 570 units tall (0.7.82 run: one row, ~510 units empty). Under a
 // short list, the room left shows the club's youth teams' players this season, best average rating first, with each
-// team's size, age and average rating above them. Who counts: a rating and three games or more; while fewer than four
-// players have three games (early in a season), everyone with a game. Pure C#, tested without Unity (Outlier.Tests).
+// team's size, age and average rating above them. Who is ranked: a rating and three games or more; while fewer than
+// four players have three games (early in a season), everyone with a game. The rest of the youth players follow,
+// greyed and unranked (most games first), so a sparse season still fills the box (Nathan 14 Dec 15:22: layouts must
+// work full or sparse). Pure C#, tested without Unity (Outlier.Tests).
 internal static class YouthRank
 {
     internal sealed class P
     {
-        public string Name = "", Team = "", AppsText = "";
+        public string Name = "", Raw = "", Team = "", AppsText = "";
         public float Age = float.NaN, Apps = float.NaN, Rating = float.NaN;
     }
 
@@ -26,14 +28,48 @@ internal static class YouthRank
     internal static int MinGames(IEnumerable<P> all)
         => all.Count(p => Played(p) && p.Apps >= MinApps) >= MinPlayers ? MinApps : 1;
 
+    // Best average rating first, as the table shows it (two decimals): equal ratings, more games first, then by name.
     internal static List<P> Rank(IEnumerable<P> all)
     {
         var list = all.Where(Played).ToList();
         int min = MinGames(list);
         return list.Where(p => p.Apps >= min)
-                   .OrderByDescending(p => p.Rating).ThenByDescending(p => p.Apps).ThenBy(p => p.Name, StringComparer.Ordinal)
+                   .OrderByDescending(p => Shown(p.Rating)).ThenByDescending(p => p.Apps).ThenBy(p => p.Name, StringComparer.Ordinal)
                    .ToList();
     }
+
+    private static double Shown(float r) => Math.Round((double)r, 2, MidpointRounding.AwayFromZero);
+
+    // One line of the table: a ranked player and their place (equal ratings share it: 1, 2, 2, 4), or, after the ranked,
+    // a youth player not ranked yet (place 0: fewer games, or none), most games first, then rating, then name.
+    internal readonly struct Line
+    {
+        public readonly P P;
+        public readonly int Place;
+        public Line(P p, int place) { P = p; Place = place; }
+    }
+
+    internal static List<Line> Table(IEnumerable<P> all)
+    {
+        var named = all.Where(p => p != null && !string.IsNullOrEmpty(p.Name)).ToList();
+        var ranked = Rank(named);
+        var lines = new List<Line>(named.Count);
+        int place = 0;
+        double last = double.NaN;
+        for (int i = 0; i < ranked.Count; i++)
+        {
+            double r = Shown(ranked[i].Rating);
+            if (i == 0 || r != last) { place = i + 1; last = r; }
+            lines.Add(new Line(ranked[i], place));
+        }
+        var inTable = new HashSet<P>(ranked);
+        foreach (var p in named.Where(p => !inTable.Contains(p))
+                               .OrderByDescending(p => Num(p.Apps)).ThenByDescending(p => Num(p.Rating)).ThenBy(p => p.Name, StringComparer.Ordinal))
+            lines.Add(new Line(p, 0));
+        return lines;
+    }
+
+    private static float Num(float f) => float.IsNaN(f) ? 0f : f;
 
     // FM's appearances as it writes them: "12 (3)" is 12 starts and 3 as a substitute (15 games), "-" none.
     internal static float Apps(string s)
@@ -57,11 +93,13 @@ internal static class YouthRank
         return r;
     }
 
-    // A youth team's name without its club's: "Roda JC Kerkrade U19s" -> "U19s" (never empty).
+    // A youth team's name without its club's: "Roda JC Kerkrade U19s" -> "U19s" (never empty: "Youth team" for a team
+    // FM gave no name).
     internal static string Tag(string team, string club)
     {
         team = team?.Trim() ?? "";
         club = club?.Trim() ?? "";
+        if (team.Length == 0) return "Youth team";
         if (club.Length > 0 && team.Length > club.Length + 1 && team.StartsWith(club + " ", StringComparison.Ordinal))
         {
             string t = team.Substring(club.Length + 1).Trim();
@@ -70,21 +108,23 @@ internal static class YouthRank
         return team;
     }
 
-    internal static string TeamLine(string tag, int players, float avgAge, float avgRating)
+    // A team's chip, after its tag: its players, their average age and the average rating of those who have played.
+    internal static string TeamFacts(int players, float avgAge, float avgRating)
     {
         var c = CultureInfo.InvariantCulture;
-        string s = $"{tag}: {players} players";
-        if (!float.IsNaN(avgAge)) s += ", average age " + avgAge.ToString("0.0", c);
-        if (!float.IsNaN(avgRating)) s += ", average rating " + avgRating.ToString("0.00", c);
+        string s = players == 1 ? "1 player" : $"{players} players";
+        if (!float.IsNaN(avgAge)) s += " \u00b7 avg age " + avgAge.ToString("0.0", c);
+        if (!float.IsNaN(avgRating)) s += " \u00b7 avg rating " + avgRating.ToString("0.00", c);
         return s;
     }
 
-    // The table in a box: its title, the teams' line and the column heads, then rows of RowMin to RowMax, in two even
-    // columns only where one would not hold everyone and the box is wide enough for two of ColMinW.
-    internal const float TitleH = 28f, TeamsH = 22f, HeadH = 20f, Pad = 6f;
+    // The box (Youth.cs, the house look of the match-up's KEY PLAYERS box): a 1-unit border and 10 / 12 units of padding
+    // around a title row (16 + 8), the teams' chips (22 + 8) and the column heads (20), then rows of RowMin to RowMax, in
+    // two even columns where the box is wide enough for two of ColMinW and one column would not hold every line.
+    internal const float Border = 1f, PadV = 10f, PadH = 12f, TitleH = 24f, TeamsH = 30f, HeadH = 20f;
     internal const float RowMin = 26f, RowMax = 34f, ColMinW = 420f, ColGap = 24f;
     internal const int MinRows = 3;
-    internal const float Fixed = TitleH + TeamsH + HeadH + Pad;
+    internal const float Fixed = 2f * (Border + PadV) + TitleH + TeamsH + HeadH;
     internal const float MinHeight = Fixed + MinRows * RowMin;
 
     internal readonly struct Layout
@@ -94,15 +134,24 @@ internal static class YouthRank
         public Layout(int cols, int per, int shown, float rowH) { Cols = cols; Per = per; Shown = shown; RowH = rowH; }
     }
 
-    internal static Layout Fit(float w, float h, int n)
+    // Room for the box at all: its fixed parts and MinRows rows (the same test Fit makes).
+    internal static bool Fits(float boxH) => RowsFor(boxH) >= MinRows;
+
+    private static int RowsFor(float boxH)
     {
-        float avail = h - Fixed;
-        int perMax = avail <= 0f ? 0 : (int)Math.Floor(avail / RowMin + 1e-4f);
+        float avail = boxH - Fixed;
+        return avail <= 0f ? 0 : (int)Math.Floor(avail / RowMin + 1e-4f);
+    }
+
+    internal static Layout Fit(float boxW, float boxH, int n)
+    {
+        int perMax = RowsFor(boxH);
         if (n <= 0 || perMax < MinRows) return new Layout(0, 0, 0, 0f);
+        float w = boxW - 2f * (Border + PadH);
         int cols = n > perMax && w >= 2f * ColMinW + ColGap ? 2 : 1;
         int shown = Math.Min(n, cols * perMax);
         int per = (shown + cols - 1) / cols;
-        float rowH = Math.Max(RowMin, Math.Min(RowMax, avail / per));
+        float rowH = Math.Max(RowMin, Math.Min(RowMax, (boxH - Fixed) / per));
         return new Layout(cols, per, shown, rowH);
     }
 

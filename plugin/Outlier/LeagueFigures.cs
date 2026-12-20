@@ -51,14 +51,21 @@ internal static class LeagueFigures
         for (int i = 0; i < s.Length; i++)
         {
             char ch = s[i];
-            if (ch == '<')
-            {
-                int end = s.IndexOf('>', i + 1);
-                if (end > i) { i = end; continue; }
-            }
+            if (ch == '<' && TagEnd(s, i) is int end) { i = end; continue; }
             if (char.IsLetterOrDigit(ch) || ch == '%') sb.Append(char.ToLowerInvariant(ch));
         }
         return sb.ToString();
+    }
+
+    // FM's text tags ("<color=#..>", "<link=..>", "</style>"): '<' then a letter, '/' or '#', up to the next '>' (code
+    // review: "a < b > c" or "x<5" is text, not a tag). The '>' index, or null.
+    private static int? TagEnd(string s, int i)
+    {
+        if (i + 1 >= s.Length) return null;
+        char c = s[i + 1];
+        if (!char.IsLetter(c) && c != '/' && c != '#') return null;
+        int end = s.IndexOf('>', i + 2);
+        return end > i ? end : null;
     }
 
     private static string KeyOf(string scope, string label)

@@ -73,11 +73,51 @@ public class YouthRankTests
         Assert.Equal("Jong PSV", YouthRank.Tag("Jong PSV", "PSV"));
         Assert.Equal("Ajax U21", YouthRank.Tag("Ajax U21", ""));
         Assert.Equal("Ajax", YouthRank.Tag("Ajax", "Ajax"));   // never an empty tag
+        Assert.Equal("Youth team", YouthRank.Tag("", "Ajax"));
+        Assert.Equal("Youth team", YouthRank.Tag(null, "Ajax"));
+    }
+
+    [Fact]
+    public void EqualShownRatings_RankedOnTheShownValue_MoreGamesFirst()
+    {
+        // 7.504 and 7.496 both show as 7.50: the one with more games comes first
+        var all = new[] { Pl("A", 7.504f, 4), Pl("B", 7.496f, 9), Pl("C", 7.2f, 5), Pl("D", 7.1f, 3) };
+        Assert.Equal(new[] { "B", "A", "C", "D" }, Names(YouthRank.Rank(all)));
+    }
+
+    [Fact]
+    public void Table_EqualRatingsSharePlaces()
+    {
+        var all = new[] { Pl("A", 7.5f, 8), Pl("B", 7.5f, 5), Pl("C", 7.2f, 6), Pl("D", 7.2f, 3), Pl("E", 6.9f, 4) };
+        var t = YouthRank.Table(all);
+        Assert.Equal(new[] { "A", "B", "C", "D", "E" }, t.Select(l => l.P.Name).ToArray());
+        Assert.Equal(new[] { 1, 1, 3, 3, 5 }, t.Select(l => l.Place).ToArray());
+    }
+
+    [Fact]
+    public void Table_UnrankedFollowGreyed_MostGamesFirst()
+    {
+        // four with 3+ games: the minimum is 3, so A (2 games) and the rest follow unranked
+        var all = new[] { Pl("R1", 7.0f, 5), Pl("R2", 6.8f, 4), Pl("R3", 7.2f, 3), Pl("R4", 6.5f, 6),
+                          Pl("A", 7.9f, 2), Pl("Nil", float.NaN, 0), Pl("Bench", 0f, 0), Pl("One", 6.1f, 1), Pl("Unknown", float.NaN, float.NaN),
+                          Pl("", 7.0f, 9) };
+        var t = YouthRank.Table(all);
+        Assert.Equal(new[] { "R3", "R1", "R2", "R4", "A", "One", "Bench", "Nil", "Unknown" }, t.Select(l => l.P.Name).ToArray());
+        Assert.Equal(new[] { 1, 2, 3, 4, 0, 0, 0, 0, 0 }, t.Select(l => l.Place).ToArray());
+    }
+
+    [Fact]
+    public void Table_NoGamesYet_EveryoneUnrankedByName()
+    {
+        var t = YouthRank.Table(new[] { Pl("Cas", float.NaN, 0), Pl("Ali", float.NaN, 0), Pl("Bo", 0f, 0) });
+        Assert.Equal(new[] { "Ali", "Bo", "Cas" }, t.Select(l => l.P.Name).ToArray());
+        Assert.All(t, l => Assert.Equal(0, l.Place));
     }
 
     [Fact]
     public void Fit_OneColumnWhileItHoldsEveryone()
     {
+        // 430 tall: (430 - 96) / 26 = 12 rows at least
         var f = YouthRank.Fit(1360f, 430f, 8);
         Assert.Equal(1, f.Cols); Assert.Equal(8, f.Per); Assert.Equal(8, f.Shown);
         Assert.Equal(YouthRank.RowMax, f.RowH);
@@ -86,9 +126,8 @@ public class YouthRankTests
     [Fact]
     public void Fit_TwoEvenColumnsWhenWideAndLong()
     {
-        // 430 tall: (430 - 28 title - 22 teams - 20 head - 6) / 26 = 13 rows at least
         var f = YouthRank.Fit(1360f, 430f, 40);
-        Assert.Equal(2, f.Cols); Assert.Equal(13, f.Per); Assert.Equal(26, f.Shown);
+        Assert.Equal(2, f.Cols); Assert.Equal(12, f.Per); Assert.Equal(24, f.Shown);
         Assert.InRange(f.RowH, YouthRank.RowMin, YouthRank.RowMax);
         var g = YouthRank.Fit(1360f, 430f, 20);
         Assert.Equal(2, g.Cols); Assert.Equal(10, g.Per); Assert.Equal(20, g.Shown);
@@ -99,7 +138,10 @@ public class YouthRankTests
     public void Fit_NarrowBoxKeepsOneColumn()
     {
         var f = YouthRank.Fit(700f, 430f, 40);
-        Assert.Equal(1, f.Cols); Assert.Equal(13, f.Per); Assert.Equal(13, f.Shown);
+        Assert.Equal(1, f.Cols); Assert.Equal(12, f.Per); Assert.Equal(12, f.Shown);
+        // two columns from a box of 2 x 420 + 24 inside its border and padding (2 x 13)
+        Assert.Equal(2, YouthRank.Fit(890f, 430f, 40).Cols);
+        Assert.Equal(1, YouthRank.Fit(889f, 430f, 40).Cols);
     }
 
     [Fact]
@@ -116,18 +158,22 @@ public class YouthRankTests
     }
 
     [Fact]
-    public void Fit_TooShortForThreeRows_ShowsNothing()
+    public void Fit_TooShortForThreeRows_ShowsNothing_AndFitsAgrees()
     {
+        Assert.Equal(96f, YouthRank.Fixed);
+        Assert.Equal(YouthRank.Fixed + 3 * YouthRank.RowMin, YouthRank.MinHeight);
         Assert.Equal(0, YouthRank.Fit(1360f, 120f, 30).Cols);
-        Assert.True(YouthRank.MinHeight <= 160f);
         Assert.NotEqual(0, YouthRank.Fit(1360f, YouthRank.MinHeight, 30).Cols);
+        Assert.Equal(0, YouthRank.Fit(1360f, YouthRank.MinHeight - 0.5f, 30).Cols);
+        for (float h = 100f; h <= 300f; h += 0.25f)
+            Assert.Equal(YouthRank.Fits(h), YouthRank.Fit(1360f, h, 30).Cols > 0);
     }
 
     [Fact]
-    public void TeamLine_ReadsAsAFact()
+    public void TeamFacts_ReadAsAFact()
     {
-        Assert.Equal("U19s: 34 players, average age 17.1, average rating 6.95",
-                     YouthRank.TeamLine("U19s", 34, 17.06f, 6.951f));
-        Assert.Equal("B: 36 players, average age 19.4", YouthRank.TeamLine("B", 36, 19.4f, float.NaN));
+        Assert.Equal("34 players \u00b7 avg age 17.1 \u00b7 avg rating 6.95", YouthRank.TeamFacts(34, 17.06f, 6.951f));
+        Assert.Equal("36 players \u00b7 avg age 19.4", YouthRank.TeamFacts(36, 19.4f, float.NaN));
+        Assert.Equal("1 player", YouthRank.TeamFacts(1, float.NaN, float.NaN));
     }
 }

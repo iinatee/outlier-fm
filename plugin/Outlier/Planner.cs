@@ -8,13 +8,15 @@ namespace Outlier;
 // wide). With no issues the column held FM's heading and one line over about 314 empty units. Now, while FM shows its
 // no-issues line (and not its list), the column steps aside: the First XI table takes the whole width and its title
 // carries FM's heading ("First XI: Role Fit and Form · No position issues"). When FM lists issues, the column is back.
+// Code review: looked at every frame for a second after the screen opens (the column showed for up to 0.3 s first), and
+// a column stepped aside is put back before its elements are let go (FM may show them again).
 internal static class Planner
 {
     private static VisualElement _box, _has, _none, _plan;
     private static TextElement _title, _heading;
     private static string _base;
     private static bool _collapsed;
-    private static float _next;
+    private static float _next, _fastUntil;
     private static int _notes;
 
     private static void Note(string s) { if (_notes++ < 20) Out.Line("planner: " + s); }
@@ -31,11 +33,13 @@ internal static class Planner
         _title = _plan?.Q(null, "olr-planner-plan__title")?.TryCast<TextElement>();
         _base = _title?.text;
         _next = 0;
+        _fastUntil = UnityEngine.Time.realtimeSinceStartup + 1f;
         if (_none == null || _title == null || string.IsNullOrEmpty(_base)) Note($"issues column found without its parts (no-issues line {_none != null}, title {_title != null})");
     }
 
     private static void Forget()
     {
+        if (_collapsed) { try { Back(); } catch { } }
         _box = _has = _none = _plan = null;
         _title = _heading = null;
         _base = null; _collapsed = false;
@@ -44,7 +48,7 @@ internal static class Planner
     public static void Tick(float now)
     {
         if (_box == null || now < _next) return;
-        _next = now + 0.3f;
+        _next = now < _fastUntil ? 0f : now + 0.3f;
         if (_box.panel == null) { Forget(); return; }
         if (_none == null || _title == null || string.IsNullOrEmpty(_base)) return;
         bool none = _none.resolvedStyle.display == DisplayStyle.Flex && (_has == null || _has.resolvedStyle.display == DisplayStyle.None);
@@ -60,10 +64,15 @@ internal static class Planner
         }
         else
         {
-            _box.style.display = StyleKeyword.Null;
-            if (_plan != null) _plan.style.marginRight = StyleKeyword.Null;
-            _title.text = _base;
+            Back();
             Note("position issues listed: the column is back");
         }
+    }
+
+    private static void Back()
+    {
+        _box.style.display = StyleKeyword.Null;
+        if (_plan != null) _plan.style.marginRight = StyleKeyword.Null;
+        if (_title != null && _base != null) _title.text = _base;
     }
 }

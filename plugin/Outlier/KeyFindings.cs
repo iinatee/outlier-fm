@@ -388,11 +388,12 @@ internal static class KeyFindings
             var f = new Finding();
             foreach (var t in Walk(tile))
             {
-                if (t.name == "title-text" && f.Title == "") f.Title = Clean(TextOf(t));
-                else if (t.name == "Label" && f.Chip == "" && Under(t, tile, "HasPerformanceValue") && Displayed(t, tile)) f.Chip = Chip(TextOf(t));
-                else if (t.name == "text" && f.Summary == "" && !Under(t, tile, "empty-content") && Displayed(t, tile)) f.Summary = Clean(TextOf(t));
-                else if (f.Competition == "" && (t.ClassListContains("tifo-h") || t.name == "Title")) f.Competition = Clean(TextOf(t));
-                else if (t.name == "CtrlAxis" && scatter != null)
+                string tn = t.name;   // code review (0.7.85): read once (each read is a call into the game and a new string)
+                if (tn == "title-text" && f.Title == "") f.Title = Clean(TextOf(t));
+                else if (tn == "Label" && f.Chip == "" && Under(t, tile, "HasPerformanceValue") && Displayed(t, tile)) f.Chip = Chip(TextOf(t));
+                else if (tn == "text" && f.Summary == "" && !Under(t, tile, "empty-content") && Displayed(t, tile)) f.Summary = Clean(TextOf(t));
+                else if (f.Competition == "" && (t.ClassListContains("tifo-h") || tn == "Title")) f.Competition = Clean(TextOf(t));
+                else if (tn == "CtrlAxis" && scatter != null)
                 {
                     f.Scatter ??= new Scatter();
                     string txt = Clean(TextOf(t));
@@ -401,9 +402,11 @@ internal static class KeyFindings
                     else if (f.Scatter.YLabel == "") f.Scatter.YLabel = txt;
                     else f.Scatter.XLabel = txt;
                 }
-                else if (spider != null && string.IsNullOrEmpty(t.name) && (f.Texts == null || f.Texts.Count < 12))
+                else if (spider != null && string.IsNullOrEmpty(tn) && (f.Texts == null || f.Texts.Count < 12)
+                         && (t.ClassListContains("sitext") || t.ClassListContains("unity-text-element")))
                 {
-                    // 0.7.85: an unnamed text of a team tile, kept in case it is the tile's line (see below)
+                    // 0.7.85: an unnamed text of a team tile, kept in case it is the tile's line (see below). Code review: a
+                    // text's class first (FM's texts carry .sitext: all 1,653 in the v1 dumps), not a cast of every element
                     var te = t.TryCast<TextElement>();
                     string s = te == null ? null : Clean(TextOf(t));
                     if (!string.IsNullOrEmpty(s) && Displayed(t, tile)) (f.Texts ??= new()).Add(s);
