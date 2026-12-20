@@ -53,6 +53,18 @@ replaced it since, and removes the skin's files (any file you added to the skin 
 
 Outlier patches **FM's untouched files**. If another add-on's patches are in the game, the installer says so and asks first.
 
+## The plugin (data views)
+
+The Outlier plugin (`plugin/Outlier`, C# for BepInEx 6) draws the data views: Key Findings, the Data Hub pizzas and
+scatters, hover cards, squad data, the Fixture Schedule match-up and more (the Plugin table in
+[docs/CHANGES.md](docs/CHANGES.md)). It is built and checked against BepInEx 6.0.0-be.791 (Unity IL2CPP, win-x64) on
+FM 27.2.1. The installer doesn't install it, and releases don't include it yet.
+
+To build it, copy `BepInEx\core\*.dll` and `BepInEx\interop\*.dll` from a game folder where BepInEx has run once into a
+folder of your own (FM's files are never committed here), then run
+`dotnet build plugin/Outlier -c Release -p:FmLibs=<that folder>` (.NET SDK 6 or later). Put the built `Outlier.dll` in
+`BepInEx\plugins\` while FM is closed. `dotnet test plugin/Outlier.Tests` runs its unit tests without any game files.
+
 ## Developing
 
 Needs Python 3.10+ and `pip install -r requirements.txt pytest`.
