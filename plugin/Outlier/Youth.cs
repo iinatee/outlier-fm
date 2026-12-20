@@ -421,7 +421,7 @@ internal static class Youth
     private static Label _scope;
     private static readonly ColUi[] Cols = new ColUi[2];
     private static int _part, _stamp, _fillStamp = -1, _fillPass = -1, _fillIdx, _fitVer = -1, _chipsVer = -1, _fills, _fillFrames;
-    private static bool _want, _changed, _boxOn, _filledOnce, _fresh, _broken, _measured, _toldUnmeasured;
+    private static bool _want, _changed, _boxOn, _filledOnce, _fresh, _broken, _measured, _toldUnmeasured, _rulersMadeOnce;
     private static float _next, _fastUntil, _attachedAt, _needed, _room, _width, _swH = -1f, _boxH = -1f;
     private static double _fillMs, _makeMs;
     private static YouthRank.Layout _fit;
@@ -466,21 +466,28 @@ internal static class Youth
         _next = now < _fastUntil ? 0f : now + 0.25f;
         if (_host.panel == null) { Detach(); return; }
         long t0 = Stopwatch.GetTimestamp();
-        try { Layout(now); }
+        try { Layout(now, ref t0); }
         catch (Exception e) { Fail("layout", e); }
-        Step("looking at FM's panel", t0);
+        Step("looking at FM's panel", t0);   // 0.7.88: what is left of the look after the parts it marks itself
     }
 
     // 0.7.87 (0.7.86 run, Y2: the youth part took 4.0 ms in one frame at the first visit, and which step was not known): a
     // frame whose youth steps take over SlowMs is named in the log, step by step, each marked when it was that step's first
     // run this session (6 lines a session). Plain arrays: no generic code of its own to compile in a game frame.
     private const double SlowMs = 2.0;
-    private const int MaxSteps = 8;
+    private const int MaxSteps = 12;   // 0.7.88: 12 (the look marks up to three parts of its own)
     private static readonly string[] StepWhat = new string[MaxSteps];
     private static readonly double[] StepMs = new double[MaxSteps];
     private static readonly bool[] StepFirst = new bool[MaxSteps];
     private static readonly HashSet<string> StepsRun = new(StringComparer.Ordinal);
     private static int _steps, _slowNotes;
+
+    // 0.7.88 (Y2): a part of the look named on its own; the look's own step counts from here
+    private static void Mark(string what, ref long t)
+    {
+        Step(what, t);
+        t = Stopwatch.GetTimestamp();
+    }
 
     private static void Step(string what, long t0)
     {
@@ -561,7 +568,7 @@ internal static class Youth
         Note($"FM's panel not measured after {now - _attachedAt:0.0} s: {what}");
     }
 
-    private static void Layout(float now)
+    private static void Layout(float now, ref long t)
     {
         if (!_host.areAncestorsAndSelfDisplayed) return;   // another view of the youth block: nothing to do until it shows
         if (_inner == null || _inner.panel == null)
@@ -598,7 +605,10 @@ internal static class Youth
         string key;
         if (_has != null && _has.areAncestorsAndSelfDisplayed)
         {
-            if (!Rows(out needed, out rows, out part))   // rows not there or not laid out yet: the next look
+            bool finding = _vp == null || _vp.panel == null;
+            bool laidOut = Rows(out needed, out rows, out part);
+            if (finding) Mark("finding FM's list rows", ref t);   // 0.7.88 (Y2): its first run meets FM's list type
+            if (!laidOut)   // rows not there or not laid out yet: the next look
             {
                 if (Tell(now)) Unmeasured(now, $"FM's list: viewport {(_vp != null ? _vp.layout.height.ToString("0.0") : "none")}, content {(_cc != null ? "found" : "none")}, " +
                                 $"#View {(_view != null ? _view.layout.height.ToString("0.0") : "none")}, {rows} rows of {part:0.0}, table {_has.layout.height:0.0}");
@@ -615,7 +625,16 @@ internal static class Youth
         }
         else { if (Tell(now)) Unmeasured(now, $"neither case shown (list {(_has != null ? "made" : "none")}, line {(_none != null ? "made" : "none")})"); return; }   // FM has not made the case yet
         _measured = true;
+        bool making = !(On(_rulerS) && On(_rulerL) && On(_rulerT));
         Rulers();   // 0.7.87: made early, so they have had UI Toolkit's style pass by the time a read is in
+        if (making)
+        {
+            Mark("making the measuring labels", ref t);
+            // 0.7.88 (Y2: the first visit's look took 3.1 / 4.5 ms in the 0.7.87 runs, the labels' first making and the
+            // read's start in one frame): the session's first making has a frame of its own; the next look, in the next
+            // frame, goes on from here
+            if (!_rulersMadeOnce) { _rulersMadeOnce = true; _next = 0f; return; }
+        }
         float room = Mathf.Floor(innerH - top - needed - Gap);
         string What() => rows > 0 ? $"{rows} recommendation{(rows == 1 ? "" : "s")} (rows {part:0.0} units)" : $"no staff recommendations (FM's line {part:0.0} units)";
         if (!YouthRank.Fits(room))
@@ -633,7 +652,10 @@ internal static class Youth
         // the panel shows: once FM has finished filling the screen)
         bool old = _done && (_stale || _fresh && now - _readAt > Refresh);
         if (!_reading && (!_done || old) && (_fresh || !_done || !Calm.Busy))
+        {
             Start(now, !_done ? "first visit" : _stale ? "after a Continue or a match" : $"last read {now - _readAt:0} s ago");
+            Mark("starting the read", ref t);
+        }
         _fresh = false;
         // second review: the box shows only the latest figures. On a visit, FM's panel stays as it is while a read is under
         // way (never the last read's figures first, then the new ones); a box already showing keeps its figures until the

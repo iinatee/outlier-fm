@@ -108,6 +108,9 @@ internal static class Probe
     // frame's: a hitch line counts those between the two (0.7.79, code review: counted from frame end to frame end, it also
     // took in this frame's own paced collection, which runs after the hitch)
     private static int _b0 = -1, _b1, _b2, _bi = -1, _p0 = -1, _p1, _p2, _pi = -1;
+    // 0.7.88: the collection counts at this frame's start, for a part's own slow-frame line (Census.SlowFrame)
+    public static int FrameNetGc0 => _b0;
+    public static int FrameGameGc0 => _bi;
     private static string _gcPart;
     private static readonly Func<string> TopNow = () => Top(FrameParts);
 
@@ -174,7 +177,11 @@ internal static class Probe
             int gcs = GC.CollectionCount(0) - _b0;
             string gc = gcs <= 0 ? "; no .NET collection" :
                 $"; .NET collection +{gcs}{(_gcPart != null ? " in " + _gcPart : " outside the parts")} ({LastPause()})";
-            Out.Line($"perf: {(m ? "match: " : "")}Outlier frame {_frameMs:0.0} ms: {Top(FrameParts)}{gc}");
+            // 0.7.88 (P1: the 26.2 ms census frame's line could not say whether the game's own collector ran in it)
+            int ig = -1;
+            try { ig = Il2CppSystem.GC.CollectionCount(0); } catch { }
+            string game = _bi >= 0 && ig >= 0 ? $", game GC +{ig - _bi}" : "";
+            Out.Line($"perf: {(m ? "match: " : "")}Outlier frame {_frameMs:0.0} ms: {Top(FrameParts)}{gc}{game}");
         }
     }
 

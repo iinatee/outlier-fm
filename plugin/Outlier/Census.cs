@@ -74,7 +74,46 @@ internal static class Census
         catch { }
     }
 
+    // 0.7.88 (P1, 16:9 check 2: "perf: Outlier frame 26.2 ms: census 26.0; no .NET collection" in the frame the census first
+    // saw Youth Setup, with no element check over 2 ms logged and the census's allocation that minute in line with its
+    // time): a census frame over SlowFrameMs names where its time went: before the walk's elements (a new walk's start),
+    // the checks (Note), the element reads and child pushes around them (the slowest, on which element), and after them
+    // (a walk's end), with the collections that ran in the frame (.NET and the game's). Each element's time comes from the
+    // timestamps the walk takes anyway (no new ones in the loop). 4 lines a session out of a match, 2 in one.
+    private const double SlowFrameMs = 3.0;
+    private static int _frameNotes, _matchFrameNotes, _fElems, _fRestKids;
+    private static long _fLoopAt, _fLoopEnd, _fChecks, _fRest, _fRestMax;
+    private static VisualElement _fRestE;
+
     public static void Tick(float now)
+    {
+        long a = System.Diagnostics.Stopwatch.GetTimestamp();
+        _fLoopAt = _fLoopEnd = _fChecks = _fRest = _fRestMax = 0; _fRestE = null; _fRestKids = -1; _fElems = 0;
+        TickBody(now);
+        long b = System.Diagnostics.Stopwatch.GetTimestamp();
+        if ((b - a) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > SlowFrameMs) SlowFrame(a, b);
+    }
+
+    private static void SlowFrame(long a, long b)
+    {
+        bool match = MatchMode.Live;
+        if (match ? _matchFrameNotes++ >= 2 : _frameNotes++ >= 4) return;
+        static double F(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        string on = "";
+        if (_fRestE != null)
+        {
+            string nm = "?", cls = "?";
+            try { nm = _fRestE.name ?? ""; cls = Fm.Cls(_fRestE); } catch { }
+            on = $" (the slowest {F(_fRestMax):0.0} ms, on #{nm} [{cls}]{(_fRestKids >= 0 ? $" with {_fRestKids} children" : "")})";
+        }
+        int game = GameGc(), game0 = Probe.FrameGameGc0, net0 = Probe.FrameNetGc0;
+        Out.Line($"census: {(match ? "match " : "")}slow frame {F(b - a):0.0} ms: before the elements {F((_fLoopAt > 0 ? _fLoopAt : b) - a):0.0}, " +
+                 $"checks {F(_fChecks):0.0}, element reads and child pushes {F(_fRest):0.0}{on}, after them {(_fLoopEnd > 0 ? F(b - _fLoopEnd) : 0):0.0}; " +
+                 $"{_fElems} elements{(_fLoopAt > 0 && _walk == null ? " (the walk's last frame)" : "")}; in the frame .NET GC " +
+                 $"{(net0 >= 0 ? "+" + (GC.CollectionCount(0) - net0) : "?")}, game GC {(game >= 0 && game0 >= 0 ? "+" + (game - game0) : "?")}");
+    }
+
+    private static void TickBody(float now)
     {
         if (Roots.Count == 0 && now >= _tipAt)
         {
@@ -128,10 +167,19 @@ internal static class Census
             double worst = 0;
             VisualElement worstE = null;
             int perFrame = match ? PerFrameMatch : PerFrame;
+            _fLoopAt = t0;
+            long prev = 0, prevNote = 0;   // 0.7.88: the element before's start and its check's time (SlowFrame)
+            VisualElement prevE = null;
+            int prevKids = -1;
             for (int n = 0; n < perFrame && _walk.Count > 0; n++)
             {
-                if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
+                long ts = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (prev != 0) Rest(ts - prev - prevNote, prevE, prevKids);
+                prev = 0;
+                if (ts - t0 > cap) break;
+                prev = ts; prevNote = 0; prevKids = -1;
                 var (e, d, k) = _walk.Pop();
+                prevE = e;
                 if (e == null || d > 60) continue;
                 if (k >= 0) { PushKids(e, e.hierarchy, d, k, -1, t0, cap); continue; }   // a wide element's children, resumed
                 _holding.Add(e);
@@ -146,13 +194,18 @@ internal static class Census
                 long n0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (match) { if (e.TryCast<StreamedTable>() != null) TableHeads.Hand(e); }
                 else Note(e, nm);
-                double nms = (System.Diagnostics.Stopwatch.GetTimestamp() - n0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                long n1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                prevNote = n1 - n0; _fChecks += prevNote; _fElems++;
+                double nms = prevNote * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 if (nms > worst) { worst = nms; worstE = e; }
                 var h = e.hierarchy;   // 0.7.80: read once (each read is a new boxed struct in the game and a wrapper here)
                 int kids = h.childCount;
+                prevKids = kids;
                 if (kids > 400 && _wideNotes++ < 2) Out.Line($"census: #{nm} [{Fm.Cls(e)}] has {kids} children: pushed a few at a time");
                 if (d < 60) PushKids(e, h, d, kids - 1, kids, t0, cap);   // 0.7.80: deeper children are never looked at: not even wrapped
             }
+            if (prev != 0) Rest(System.Diagnostics.Stopwatch.GetTimestamp() - prev - prevNote, prevE, prevKids);
+            _fLoopEnd = System.Diagnostics.Stopwatch.GetTimestamp();
             _walkFrames++;
             _walkMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             if (worst > 2 && (match ? _matchSlow++ < 3 : _slowNotes++ < 6))
@@ -183,6 +236,13 @@ internal static class Census
             _pv = 0;
             if (_lines++ < MaxLines) Out.Line("census: " + ex.Message);
         }
+    }
+
+    // 0.7.88: an element's time outside its check (its reads, and its children pushed or resumed), for SlowFrame
+    private static void Rest(long ticks, VisualElement e, int kids)
+    {
+        _fRest += ticks;
+        if (ticks > _fRestMax) { _fRestMax = ticks; _fRestE = e; _fRestKids = kids; }
     }
 
     // 0.7.79: what a walk cost (the first few walks, then a summary every 10 minutes, 3 at most)
