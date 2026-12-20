@@ -12,6 +12,9 @@ Used by the installer (and its selftest) and by the tests. Needs only the standa
 import os, re
 
 ASPECTS = ('21:9', '16:9')                 # the same as engine.ASPECTS (engine needs UnityPy; this must not)
+# the shapes whose installer is attached to a published release (release.yml): 16:9 joins once it has been checked in
+# game at 16:9 (plan task 7); until then it is built and tested, not shipped
+RELEASED = ('21:9',)
 OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose files replace the skin folder's
 
 # (sheet, selector, {property: value or None} or None), applied in order.
@@ -76,6 +79,9 @@ def edit(css, selector, props):
         return css[:start] + css[end:]
     body = css[m.start(2):m.end(2)]
     if '/*' in body: raise ValueError(f'{selector!r}: a comment inside the rule; edit it by hand')
+    for prop in props:      # the later of two declarations wins, so editing only one could change nothing
+        if len(re.findall(r'(?<![\w-])' + re.escape(prop) + r'\s*:', body)) > 1:
+            raise ValueError(f'{selector!r}: {prop} is declared more than once in the rule')
     for prop, value in props.items(): body = _set(body, prop, value)
     return css[:m.start(2)] + body + css[m.end(2):]
 
@@ -88,7 +94,9 @@ def skin(base, aspect, overlays=None):
     sub = OVERLAY_DIRS.get(aspect)
     if sub:
         over = os.path.join(overlays or os.path.join(os.path.dirname(os.path.abspath(base)), 'variants'), sub)
-        if os.path.isdir(over): files.update(_walk(over))
+        # a package without its shape's files would install the other shape's pictures: refused, not silent
+        if not os.path.isdir(over): raise ValueError(f'{over}: the {aspect} files are missing')
+        files.update(_walk(over))
     for sheet, selector, props in USS_EDITS.get(aspect, []):
         if sheet not in files: raise ValueError(f'{sheet}: not in the skin')
         files[sheet] = edit(files[sheet].decode('utf-8'), selector, props).encode('utf-8')

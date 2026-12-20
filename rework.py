@@ -4,7 +4,7 @@ skin/outlier/styles/rework.uss (classes olr-sp-*, olr-atw-*, olr-fx2-*, olr-cmp-
 
 Every patch finds its targets by name, checks it is looking at the layout it was written for and prints SKIP otherwise.
 """
-from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Tree, patch, arg, vs
+from engine import GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, Tree, Unused, patch, arg, vs
 import copy, struct
 
 # Copied from patches.py (this module is imported by patches.py, so it can't import from it without registering every
@@ -218,6 +218,9 @@ FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 
 FIXTURES_SIDE = (8, 4)          # the template the match report and previous meetings draw at 21:9
 # 16:9 (20 columns, docs/release-16x9.md): the list keeps 10 (its columns need ~663 UI px), the match card its 6, and the
 # report and previous meetings stack in a column of 4 on their 4x4 templates (FM ships 2x1, 2x2, 4x2, 4x4, 8x4). Pinned.
+# FM's 4x4 match report is only FixtureInfo (the match card's header again, which Outlier hides in the 8x4), so at 16:9 the
+# report's 4x4 slot config draws the 8x4 template Outlier rebuilt (match stats across the tile in the clubs' colours). FM
+# does the same itself: 1,256 of its own slot configs carry a size other than their template's (review, 20 Dec).
 FIXTURES_PLAN_169 = {'CalendarFixtures': (0, 0, 10, 9), 'FixtureTeamBody': (10, 0, 6, 9),
                      'MatchReport': (16, 0, 4, 5), 'PreviousMeetings': (16, 5, 4, 4)}
 FIXTURES_SIDE_169 = (4, 4)
@@ -246,11 +249,17 @@ def fixture_schedule_layout(ctx):
         c['m_minSize'] = {'x': w, 'y': h}; c['m_maxSize'] = {'x': mx, 'y': h}
     for k, desc in (('MatchReport', 'MatchReportTileDescription'), ('PreviousMeetings', 'PreviousMeetingsTileDescription')):
         _, d = _desc(ctx, desc)
-        big = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if (c['Size']['x'], c['Size']['y']) == side]
-        if not big: print(f'SKIP: no {side[0]}x{side[1]} template for', desc); return None
-        g[k]['m_gridElementConfigs'] = [copy.deepcopy(big[0])]
+        confs = (d or {}).get('<Configurations>k__BackingField', [])
+        sized = {}
+        for c in confs: sized.setdefault((c['Size']['x'], c['Size']['y']), c)   # the first of a size, as FM lists them
+        if side not in sized: print(f'SKIP: no {side[0]}x{side[1]} template for', desc); return None
+        cfg = copy.deepcopy(sized[side])
+        if k == 'MatchReport' and side != FIXTURES_SIDE:
+            if FIXTURES_SIDE not in sized: print('SKIP: no 8x4 template for', desc); return None
+            cfg['AssetRef'] = copy.deepcopy(sized[FIXTURES_SIDE]['AssetRef'])
+        g[k]['m_gridElementConfigs'] = [cfg]
     o.save_typetree(tt)
-    if ctx.aspect == '16:9': return 'list 10, card 6, match report 4x5 + previous meetings 4x4 (20 columns)'
+    if ctx.aspect == '16:9': return 'list 10, card 6, match report 4x5 (on the 8x4 stats template) + previous meetings 4x4 (20 columns)'
     return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
 
 
@@ -647,7 +656,7 @@ def competition_site_more(ctx):
     column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 22 columns
     and takes any spare. Fixed places (not optional slices, which FM adds after measuring and made the page jump)."""
     if ctx.aspect == '16:9':      # the block's largest template is 20x8: at 20 columns FM's own layout fills the screen
-        print('16:9: Competition overview keeps FM\'s 20-column block'); return None
+        return Unused('21:9 only (at 16:9 FM\'s own 20-column block fills the screen)')
     o = ctx.objs.get('CompetitionSiteLeagueComposition - Large')
     if not o: print('SKIP: CompetitionSiteLeagueComposition - Large not found'); return None
     tt = o.read_typetree(); gcs = tt['m_gridComponents']

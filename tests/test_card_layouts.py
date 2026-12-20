@@ -1,7 +1,8 @@
 """Lint for Outlier's card-screen tile layouts in rework.py (no bundles needed). Facts: project memory fm-grid-growth.md
-(FM grows tiles from m_minSize, spare columns shared among growable tiles, caps honoured; FM picks a tile's template
-from its slot size) and the B47 crash (two growable tiles stacked in one column)."""
-import os, sys
+(FM grows tiles from m_minSize, spare columns shared among growable tiles, caps honoured), the B47 crash (two growable
+tiles stacked in one column), and templates: a slot draws the template its config names (FM's own slot configs often
+carry another size than their template's), and the plans keep that the largest template that fits the slot."""
+import copy, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import rework as R
@@ -103,7 +104,59 @@ def test_169_plans_use_templates_the_tiles_ship():
         for t, x, y, w, h, cfg in tiles:
             if cfg is None: continue
             assert cfg[0] <= w and cfg[1] <= h, f'{name}: {t} template {cfg} is bigger than its {w}x{h} slot'
-            if t in SHIPPED_169: assert cfg in SHIPPED_169[t], f'{name}: {t} has no {cfg} template'
+            if t in SHIPPED_169:
+                assert cfg in SHIPPED_169[t], f'{name}: {t} has no {cfg} template'
+                # the size FM would pick for the slot too, so the tile draws the same whichever way FM chooses
+                assert _best(SHIPPED_169[t], w, h) == cfg, f'{name}: a {w}x{h} slot fits {_best(SHIPPED_169[t], w, h)}, not {cfg}'
+
+
+class _Obj:
+    """a stand-in for one object in the tile layouts bundle"""
+    def __init__(self, path_id, tt):
+        self.path_id, self.tt, self.saved = path_id, tt, None
+
+    def read_typetree(self):
+        return copy.deepcopy(self.saved if self.saved is not None else self.tt)
+
+    def save_typetree(self, tt):
+        self.saved = copy.deepcopy(tt)
+
+
+class _Ctx:
+    def __init__(self, aspect, objs):
+        self.aspect, self.objs = aspect, objs
+
+
+def _fixture_objs():
+    """the Fixture Schedule composition and the two tile descriptions it draws, as FM 27.2.1 ships their sizes"""
+    def desc(pid, tag):
+        return _Obj(pid, {'<Configurations>k__BackingField': [
+            {'Description': {'m_FileID': 0, 'm_PathID': pid}, 'Size': {'x': w, 'y': h}, 'Type': 0,
+             'AssetRef': {'m_AssetGUID': f'{tag}{w}{h}', 'm_SubObjectName': '', 'm_SubObjectType': ''}}
+            for w, h in ((8, 4), (4, 4), (4, 2), (2, 2), (2, 1))]})
+    comp = {'m_gridComponents': [{'m_elementID': k, 'm_gridElementConfigs': []}
+                                 for k in ('CalendarFixtures', 'FixtureTeamBody', 'MatchReport', 'PreviousMeetings')]}
+    return {'CalendarToolFixturesGridComposition-Large': _Obj(1, comp),
+            'MatchReportTileDescription': desc(2, 'report'), 'PreviousMeetingsTileDescription': desc(3, 'meetings')}
+
+
+def _drawn(objs, tile):
+    g = {c['m_elementID']: c for c in objs['CalendarToolFixturesGridComposition-Large'].saved['m_gridComponents']}
+    (cfg,) = g[tile]['m_gridElementConfigs']
+    return (cfg['Size']['x'], cfg['Size']['y']), cfg['AssetRef']['m_AssetGUID']
+
+
+def test_fixture_schedule_match_report_draws_the_stats_template_at_both_shapes():
+    """FM's 4x4 match report is only FixtureInfo (the match card's header again); Outlier's stats are in the 8x4 template.
+    At 16:9 the report's slot keeps the 4x4 size and draws the 8x4 template; previous meetings keep FM's 4x4."""
+    want = {'21:9': {'MatchReport': ((8, 4), 'report84'), 'PreviousMeetings': ((8, 4), 'meetings84')},
+            '16:9': {'MatchReport': ((4, 4), 'report84'), 'PreviousMeetings': ((4, 4), 'meetings44')}}
+    for aspect, tiles in want.items():
+        objs = _fixture_objs()
+        assert R.fixture_schedule_layout(_Ctx(aspect, objs)), aspect
+        for tile, drawn in tiles.items(): assert _drawn(objs, tile) == drawn, (aspect, tile)
+        assert objs['MatchReportTileDescription'].saved is None      # FM's own templates and sizes stay as they are
+        assert objs['MatchReportTileDescription'].tt['<Configurations>k__BackingField'][1]['AssetRef']['m_AssetGUID'] == 'report44'
 
 
 def test_169_processing_card_is_the_21x9_card_cut_to_20_columns():

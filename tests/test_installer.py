@@ -162,3 +162,19 @@ def test_aspect_comes_from_the_option_then_the_package(monkeypatch, tmp_path):
     monkeypatch.setattr(I, 'ARGS', ['--aspect', '4:3'])
     with pytest.raises(SystemExit):
         I.chosen_aspect()
+
+
+def test_a_shape_switch_is_asked_first(fm, monkeypatch):
+    """the other shape's installer run on an install (say after a game update) asks before switching (review)"""
+    I.install(fm.skins, fm.game, aspect='21:9')
+    asked = []
+    monkeypatch.setattr(I, 'ask', lambda q, d='y': asked.append(q) or False)
+    I.install(fm.skins, fm.game, aspect='16:9')
+    assert asked and '16:9' in asked[0]
+    assert I.load_state(os.path.join(fm.skins, 'outlier-backup'))['aspect'] == '21:9'
+
+
+def test_an_unknown_shape_is_refused_before_anything_is_written(fm):
+    with pytest.raises(SystemExit):
+        I.install(fm.skins, fm.game, aspect='4:3')
+    assert not os.path.exists(os.path.join(fm.skins, 'outlier-backup'))

@@ -20,9 +20,12 @@ def _files(root):
 
 
 def _skin(tmp_path, sheet):
+    """a skin folder with one sheet and an empty 16:9 folder beside it; bytes, so the same on Windows (whose text mode
+    would write \\r\\n and break the exact comparisons below)"""
     base = tmp_path / 'skin' / 'outlier'; (base / 'styles').mkdir(parents=True)
-    (base / 'skin.json').write_text('{"Name": "Outlier"}')
-    (base / 'styles' / 'a.uss').write_text(sheet)
+    (tmp_path / 'skin' / 'variants' / '16x9').mkdir(parents=True)
+    (base / 'skin.json').write_bytes(b'{"Name": "Outlier"}')
+    (base / 'styles' / 'a.uss').write_bytes(sheet.encode('utf-8'))
     return base
 
 
@@ -35,6 +38,11 @@ def test_aspects_match_the_engine():
     assert V.ASPECTS == engine.ASPECTS
 
 
+def test_released_shapes():
+    """21:9 ships; 16:9 ships only after its in-game check (plan task 7), when RELEASED gains it"""
+    assert set(V.RELEASED) <= set(V.ASPECTS) and '21:9' in V.RELEASED
+
+
 def test_unknown_aspect_raises():
     with pytest.raises(ValueError):
         V.skin(SKIN, '4:3')
@@ -43,7 +51,7 @@ def test_unknown_aspect_raises():
 def test_16x9_overlay_replaces_files(tmp_path, monkeypatch):
     base = _skin(tmp_path, '.x { width: 1px; }\n')
     over = tmp_path / 'skin' / 'variants' / '16x9'; (over / 'assets').mkdir(parents=True)
-    (over / 'skin.json').write_text('{"Name": "Outlier", "x": 1}')
+    (over / 'skin.json').write_bytes(b'{"Name": "Outlier", "x": 1}')
     (over / 'assets' / 'new.png').write_bytes(b'png')
     monkeypatch.setattr(V, 'USS_EDITS', {'16:9': []})
     got = V.skin(str(base), '16:9')
@@ -73,6 +81,24 @@ def test_edit_can_drop_a_whole_rule(tmp_path, monkeypatch):
 def test_edit_must_match_exactly_one_rule(tmp_path, monkeypatch, sheet):
     base = _skin(tmp_path, sheet)
     monkeypatch.setattr(V, 'USS_EDITS', {'16:9': [('styles/a.uss', '.a', {'width': '1px'})]})
+    with pytest.raises(ValueError):
+        V.skin(str(base), '16:9')
+
+
+def test_a_missing_16x9_folder_raises(tmp_path, monkeypatch):
+    """a 16:9 package without skin/variants would install the 21:9 pictures squeezed: refused, not silent (review)"""
+    base = _skin(tmp_path, '.a { color: red; }\n')
+    (tmp_path / 'skin' / 'variants' / '16x9').rmdir()
+    monkeypatch.setattr(V, 'USS_EDITS', {'16:9': []})
+    assert V.skin(str(base), '21:9')                      # 21:9 needs no folder of its own
+    with pytest.raises(ValueError):
+        V.skin(str(base), '16:9')
+
+
+def test_a_property_declared_twice_in_the_rule_raises(tmp_path, monkeypatch):
+    """the later of two declarations wins in USS, so setting only the first would change nothing: refused (review)"""
+    base = _skin(tmp_path, '.a { width: 1px; width: 2px; }\n')
+    monkeypatch.setattr(V, 'USS_EDITS', {'16:9': [('styles/a.uss', '.a', {'width': '3px'})]})
     with pytest.raises(ValueError):
         V.skin(str(base), '16:9')
 

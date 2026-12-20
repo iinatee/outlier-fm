@@ -1464,8 +1464,7 @@ patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, 
 
 
 def main(argv):
-    aspect = '21:9'
-    if len(argv) >= 2 and argv[-2] == '--aspect': aspect, argv = argv[-1], argv[:-2]
+    aspect, argv = _aspect(argv)
     if len(argv) == 3 and argv[0] == 'patch':
         written = run(argv[1], argv[2], aspect=aspect)
         print(f'{len(written)} bundle(s) written')
@@ -1477,6 +1476,21 @@ def main(argv):
         if not PATCHES: print('no patches')
     else:
         sys.exit(__doc__)
+
+
+def _aspect(argv):
+    """(screen shape, the other arguments): --aspect 16:9 (or --aspect=16:9) may stand anywhere; 21:9 without it"""
+    aspect, rest, i = '21:9', [], 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '--aspect':
+            if i + 1 == len(argv): sys.exit('--aspect needs a screen shape (21:9 or 16:9)')
+            aspect, i = argv[i + 1], i + 2
+        elif a.startswith('--aspect='):
+            aspect, i = a.split('=', 1)[1], i + 1
+        else:
+            rest.append(a); i += 1
+    return aspect, rest
 
 
 if __name__ == '__main__':

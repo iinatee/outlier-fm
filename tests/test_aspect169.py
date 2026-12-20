@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import aspect169 as A
+import engine
 import rework as R
 
 # the column each view's rows are named by (identity is always shown)
@@ -68,7 +69,8 @@ def test_nothing_changes_at_21x9():
         def get(self, *a):
             raise AssertionError('the 21:9 build must not read the views')
         __getitem__ = items = get
-    assert A.rank_columns(_Ctx('21:9', Untouchable())) is None
+    done = A.rank_columns(_Ctx('21:9', Untouchable()))
+    assert isinstance(done, engine.Unused)      # said as such, not a SKIP: nothing is wrong at 21:9
 
 
 def test_ranks_each_view_at_16x9_and_keeps_its_order(monkeypatch):

@@ -263,6 +263,11 @@ def bundles(patches=None):
     return out
 
 
+class Unused(str):
+    """What a patch returns when it has nothing to do at this screen shape (e.g. 16:9's table ranks at 21:9). Logged as
+    a plain line, not a SKIP: nothing is wrong, and the installer's user reads these lines."""
+
+
 def run(src, out, log=print, aspect='21:9'):
     """read the bundles from folder src, run the patches for the screen shape aspect ('21:9' or '16:9'), write the
     changed bundles to folder out. Returns the names of the bundles written. A bundle none of whose patches changed
@@ -281,7 +286,8 @@ def run(src, out, log=print, aspect='21:9'):
                 done = fn(ctx)
             except Exception as e:                 # one broken patch must not stop the others
                 log(f'SKIP: {name}: {e!r}'); continue
-            if done: log(f'{name}: {done}'); changed += 1
+            if isinstance(done, Unused): log(f'{name}: {done}')
+            elif done: log(f'{name}: {done}'); changed += 1
             else: log(f'SKIP: {name}: nothing changed')
         if changed:
             save(env, os.path.join(out, b)); written.append(b); log(f'wrote {b}')

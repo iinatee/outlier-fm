@@ -14,6 +14,8 @@ in each other's place (club name or club badge, recommendation in words or as a 
 is not touched.
 
 patches.py registers rank_columns last (not at import), so it runs after every patch that builds these views."""
+from engine import Unused
+
 NAME = 'Tables (16:9): columns ranked so a narrower table drops the least useful first'
 
 _SQUAD = ('position-dropdown', 'inf-team', 'portrait-name')
@@ -140,7 +142,7 @@ def rank_columns(ctx):
     """At 16:9 each view in RANKS gets its columns ranked (order, widths and everything else as built for 21:9). A view
     whose columns aren't exactly its core and drop order (a column added, renamed or twice) is left as it is."""
     if ctx.aspect != '16:9':
-        return None
+        return Unused('16:9 only (FM\'s own column order at 21:9)')
     done = 0
     for v, (core, drop) in RANKS.items():
         o = ctx.objs.get(v)

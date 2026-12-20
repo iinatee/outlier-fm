@@ -30,13 +30,13 @@ The patching machinery comes from Nathan's own [ctrl27-ultrawide](https://github
 ## Install
 
 1. Close Football Manager 27.
-2. From the Releases page, run the installer for your screen's shape and choose **Install or update**:
-   - `outlier-installer.exe` for a 21:9 screen (built and checked on 3440 × 1440),
-   - `outlier-installer-16x9.exe` for a 16:9 screen (2560 × 1440 or 1920 × 1080: FM keeps the same layout at both).
+2. From the Releases page, run `outlier-installer.exe` and choose **Install or update**. It is built for 21:9 screens
+   (made and checked on 3440 × 1440).
 3. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom).
 
-Changed screen? Run the other installer: it replaces the skin and the patched files with the other shape's (or run
-either with `--aspect 21:9` or `--aspect 16:9`).
+**16:9 screens** (2560 × 1440 or 1920 × 1080: FM keeps the same layout at both): a separate build, released as
+`outlier-installer-16x9.exe` once it has been checked in game. Changing screens later? Run the other shape's installer:
+it asks, then replaces the skin and the patched files with that shape's. Other shapes (16:10, 32:9) aren't built for.
 
 The installer:
 - copies the skin folder to `Documents\Sports Interactive\Football Manager 27\skins\outlier\`
@@ -59,7 +59,7 @@ Needs Python 3.10+ and `pip install -r requirements.txt pytest`.
 
 - `python -m pytest -q tests` runs the tests.
 - `python patches.py check <folder>` reads, re-saves and re-reads copies of FM's four interface bundles, to show the engine can write them.
-- `python patches.py patch <bundles folder> <output folder>` runs the patches on copies.
+- `python patches.py patch <bundles folder> <output folder> [--aspect 16:9]` runs the patches on copies (for 21:9 unless `--aspect` says 16:9).
 - `python installer.py --skins-dir <...> --game-dir <...>` runs the installer against chosen folders.
 
 Work on copies of FM's bundles, made while FM is closed. Never commit FM's files.

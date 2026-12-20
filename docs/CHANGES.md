@@ -237,17 +237,20 @@ screens didn't.
 ## 16:9 release (19-20 Dec 2026, [release-16x9.md](release-16x9.md), plan docs/superpowers/plans/2026-12-19-16x9-release.md; not yet checked in game)
 
 A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page is 1,680 units wide and card grids have
-20 columns instead of 27). The 21:9 build is unchanged: all eight bundles hash as before and the 21:9 skin is
-`skin/outlier` byte for byte.
+20 columns instead of 27). The 21:9 build is unchanged by this work: all eight bundles hash as they did before it
+(tile layouts 0381b649, from 0.7.85's Continue card) and the 21:9 skin is `skin/outlier` byte for byte.
 
-- Build: the screen shape is a build input (`engine.run(..., aspect)`, `ctx.aspect`, `patches.py --aspect`).
+- Build: the screen shape is a build input (`engine.run(..., aspect)`, `ctx.aspect`, `patches.py --aspect`). A patch
+  with nothing to do at a shape says so in a plain line (`engine.Unused`), not a SKIP.
 - Skin per shape (`variants.py`): 16:9 is `skin/outlier` plus declared file replacements (`skin/variants/16x9/`) and rule
   edits; an edit that can't find its one rule stops the build.
 - Installer: `--aspect 21:9 | 16:9`, else the shape it was packaged with (`variant.json`), else 21:9; the shape is
-  recorded, and switching shapes removes the files only the other shape has. Two installers per release:
-  `outlier-installer.exe` (21:9) and `outlier-installer-16x9.exe` (16:9); each self-test names its shape.
+  recorded, and switching shapes asks first, then removes the files only the other shape has. Two installers:
+  `outlier-installer.exe` (21:9) and `outlier-installer-16x9.exe` (16:9); each self-test names its shape. The release
+  attaches the 16:9 one only once 16:9 is in `variants.RELEASED` (after task 7's check in game).
 - Card layouts that fit 20 columns (`rework.py`, `menus.py`): Fixture Schedule (list 10, card 6, match report and
-  previous meetings 4), Competition Stages (table 10, fixtures over results, player stats over rules), Medical Centre
+  previous meetings 4; the report's slot draws Outlier's 8x4 stats template, since FM's 4x4 one only repeats the match
+  card's header), Competition Stages (table 10, fixtures over results, player stats over rules), Medical Centre
   (injuries 12 and the column of 8), the processing card (the first 20 columns); Competition overview keeps FM's
   20-wide block.
 - Tables (`aspect169.py`): the 22 table views Outlier rebuilt for 21:9 rank their columns, so a narrower table drops the

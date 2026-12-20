@@ -32,9 +32,10 @@ def test_16x9_size_draws_the_16x9_tiles(tmp_path):
     assert r.returncode == 0, r.stderr
     for name in TILES:
         assert _same(tmp_path / name, os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets', name)), name
-    # the washes don't depend on the screen: drawn the same at any size
-    for name in ('olr-backdrop.png', 'olr-bd-wash.png'):
-        assert _same(tmp_path / name, os.path.join(ROOT, 'skin', 'outlier', 'assets', name)), name
+    # the washes don't depend on the screen: the 21:9 files serve 16:9, so drawing straight into the 16:9 folder adds
+    # nothing there but its tiles
+    assert sorted(os.listdir(tmp_path)) == sorted(TILES)
+    assert sorted(os.listdir(os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets'))) == sorted(TILES)
 
 
 def test_16x9_marks_keep_their_size_and_cells_stay_square(tmp_path):

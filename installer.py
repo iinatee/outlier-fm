@@ -338,7 +338,13 @@ def remove_catalog(game, bdir, st):
 # ---------------------------------------------------------------- main
 def install(skins, game, aspect=None):
     aspect = aspect or chosen_aspect()
+    if aspect not in variants.ASPECTS:      # before anything is written
+        raise SystemExit(f'Unknown screen shape {aspect!r}: use {" or ".join(variants.ASPECTS)}.')
     bdir = os.path.join(skins, BACKUP_FOLDER); os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
+    was = st.get('aspect')
+    if was and was != aspect:               # e.g. the 21:9 installer run again after a game update on a 16:9 install
+        say(f'Outlier is installed for a {was} screen. This puts in the {aspect} build instead.')
+        if not ask(f'  Switch to {aspect}?', 'y'): return bdir
     say(f'Installing (for a {aspect} screen)...')
     others = other_patchers(game)
     if others and patcher().bundles():
@@ -375,7 +381,7 @@ def main():
         say('Football Manager 27 wasn\'t found in your Steam libraries.')
         game = ask_folder('the Football Manager 27 game folder', lambda p: os.path.isdir(os.path.join(p, LAYOUT_SUBDIR)))
         if not game: return
-    say(f'Skins: {skins}'); say(f'Game:  {game}'); say(f'Screen shape: {chosen_aspect()}'); say()
+    say(f'Skins: {skins}'); say(f'Game:  {game}'); say()
 
     if '--install' in ARGS: choice = '1'
     elif '--uninstall' in ARGS: choice = '2'
