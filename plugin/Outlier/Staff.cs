@@ -61,6 +61,10 @@ internal static class Staff
         public Dept D;
         public readonly List<Club> Clubs = new();
         public readonly Queue<Club> ToAsk = new();
+        // 0.7.86 (L2): a club's people, asked from Pump (they were asked in the answer to the club's list: up to ~95
+        // requests at once for coaching)
+        public readonly Queue<(Club C, TypedValue P, float[] V)> PeopleToAsk = new();
+        public double AskMsMax;   // 0.7.86: the most one frame's asking took
         public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
         public float Started, Done = -1;
         public int Empties;   // 0.7.78: empty reads in a row before this one (spaces the next try)
@@ -70,6 +74,10 @@ internal static class Staff
 
     private static VisualElement _drop, _cont, _root;
     private static Dept _dept;
+    private static uint _deptVer;   // 0.7.86: the panel's version when the department was last looked for (0: look)
+    // 0.7.86 (L2): a read is pumped every frame, asking for about this long (at least one ask a frame; Youth's budget)
+    private const double AskMs = 1.5;
+    private static int _pumpFrame = -1;
     private static readonly Dictionary<string, Read> Cache = new();
     private static Read _cur;
     private static bool _built;
@@ -132,21 +140,38 @@ internal static class Staff
         _drop = dropdown;
         _cont = cont;
         _dept = null;
+        _deptVer = 0;
         _built = false;
         _next = 0;
-        if (_notes++ < 30) Out.Line("staff: comparison panel seen");
+        // 0.7.86 (L2): how long after the last click (a tab's or the screen's) the census found the panel
+        float since = Time.realtimeSinceStartup - Expand.LastClickAt;
+        if (_notes++ < 30) Out.Line("staff: comparison panel seen" + (since >= 0f && since < 30f ? $" ({since:0.00} s after the last click)" : ""));
     }
 
     public static void Tick(float now)
     {
         TickAxis();
         FitTable(now);
-        if (_cont == null || now < _next) return;
+        if (_cont == null) return;
+        if (now < _next)
+        {
+            // 0.7.86 (L2): the read the panel shows is pumped every frame between the 0.1 s looks, and once complete its
+            // chart is made in the same frame (the look below), not at the next look
+            var cur = _cur;
+            if (cur == null || cur.Done >= 0) return;
+            try { Pump(cur, now); } catch (Exception e) { if (_notes++ < 30) Out.Line("staff: " + e.Message); return; }
+            if (cur.Done < 0) return;
+        }
         _next = now + 0.1f;
         try
         {
             if (_cont.panel == null) { _cont = _drop = null; _root = null; _cur = null; Forget(); return; }
-            var d = WhichDept();
+            // 0.7.86: the department looked for again only when something in the panel changed since the last look (a
+            // walk of FM's panel every 0.1 s while it showed: ~55 ms a minute in the 0.7.85 run)
+            uint pv = Ui.Ver(_cont);
+            Dept d;
+            if (pv != 0 && pv == _deptVer && _dept != null) d = _dept;
+            else { d = WhichDept(); _deptVer = Ui.Ver(_cont); }
             if (d == null) return;
             if (_dept != d)
             {
@@ -214,18 +239,34 @@ internal static class Staff
         return rd;
     }
 
-    // Two clubs a tick, so the reads are spread out.
+    // 0.7.86 (0.7.85 run, L2: two clubs every 0.1 s made a read take 1.0-1.1 s, and each club's people were all asked in
+    // the answer to its list): every frame while a read runs, clubs and then people are asked for about AskMs (at least
+    // one ask a frame), so a read takes a few tenths of a second and no frame asks more than about a millisecond's worth.
     private static void Pump(Read rd, float now)
     {
-        for (int k = 0; k < 2 && rd.ToAsk.Count > 0; k++) Ask(rd, rd.ToAsk.Dequeue());
-        bool all = rd.TeamsKnown && rd.ToAsk.Count == 0 && rd.Clubs.All(c => c.ListDone && c.Got >= c.Want);
+        if (_pumpFrame != Time.frameCount)
+        {
+            _pumpFrame = Time.frameCount;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            long until = t0 + (long)(System.Diagnostics.Stopwatch.Frequency * AskMs / 1000.0);
+            bool first = true;
+            while (rd.ToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until)) { first = false; Ask(rd, rd.ToAsk.Dequeue()); }
+            while (rd.PeopleToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until)) { first = false; AskPerson(rd, rd.PeopleToAsk.Dequeue()); }
+            if (!first)
+            {
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (ms > rd.AskMsMax) rd.AskMsMax = ms;
+            }
+        }
+        bool all = rd.TeamsKnown && rd.ToAsk.Count == 0 && rd.PeopleToAsk.Count == 0;
+        if (all) foreach (var c in rd.Clubs) if (!c.ListDone || c.Got < c.Want) { all = false; break; }
         bool late = now - rd.Started > 12f;
         if (!all && !late) return;
         rd.Done = now;
         Fm.Release(rd.Handles);
         foreach (var c in rd.Clubs) c.Own = c.Name != "" && c.Name == rd.OwnName;
         int people = rd.Clubs.Sum(c => c.People.Count);
-        if (_notes++ < 30) Out.Line($"staff: {rd.D.Key} read in {now - rd.Started:0.0} s{(all ? "" : " (timed out)")}: {rd.Clubs.Count} clubs, {people} staff, ours '{rd.OwnName}' found {rd.Clubs.Any(c => c.Own)}");
+        if (_notes++ < 30) Out.Line($"staff: {rd.D.Key} read in {now - rd.Started:0.0} s{(all ? "" : " (timed out)")}: {rd.Clubs.Count} clubs, {people} staff, ours '{rd.OwnName}' found {rd.Clubs.Any(c => c.Own)}; asking took at most {rd.AskMsMax:0.0} ms a frame");
         _built = false;
     }
 
@@ -245,26 +286,36 @@ internal static class Staff
                 var vals = new float[d.Measures.Length];
                 for (int m = 0; m < vals.Length; m++) vals[m] = float.NaN;
                 c.People.Add(vals);
-                for (int m = 0; m < d.Measures.Length; m++)
-                {
-                    int mi = m;
-                    bool got = false;
-                    try
-                    {
-                        rd.Handles.Add(Fm.Request(person, d.Measures[m].Prop, x =>
-                        {
-                            if (got) return;
-                            got = true;
-                            c.Got++;
-                            var num = Fm.Num(x);
-                            if (num.HasValue && num.Value >= 1 && num.Value <= 20) vals[mi] = (float)num.Value;
-                        }));
-                    }
-                    catch { c.Got++; }
-                }
+                // 0.7.86: asked from Pump (a person FM gave no value for counts as answered, as before)
+                if (person == null) { c.Got += d.Measures.Length; continue; }
+                rd.PeopleToAsk.Enqueue((c, person, vals));
             }
             c.ListDone = true;
         }));
+    }
+
+    // One person's measures for the department being read.
+    private static void AskPerson(Read rd, (Club C, TypedValue P, float[] V) w)
+    {
+        var d = rd.D;
+        var (c, person, vals) = w;
+        for (int m = 0; m < d.Measures.Length; m++)
+        {
+            int mi = m;
+            bool got = false;
+            try
+            {
+                rd.Handles.Add(Fm.Request(person, d.Measures[m].Prop, x =>
+                {
+                    if (got) return;
+                    got = true;
+                    c.Got++;
+                    var num = Fm.Num(x);
+                    if (num.HasValue && num.Value >= 1 && num.Value <= 20) vals[mi] = (float)num.Value;
+                }));
+            }
+            catch { c.Got++; }
+        }
     }
 
     // A club's figure: the average of its best three at that measure.

@@ -34,6 +34,11 @@ internal static class KeyFindings
     private static bool _scatterLogged, _tilesDumped;
     private static int _stable;
     private static float _next;
+    // 0.7.86 (L1): when Key Findings last came into view (-1: not timing), for the build's log line; and the inputs of the
+    // last look (a change looks again at once)
+    private static float _shownAt = -1f;
+    private static int _seenSquad = -1, _seenLens = -1;
+    private static bool _seenLf;
     private static int _notes;
     private static readonly List<object> Keep = new();
 
@@ -201,17 +206,27 @@ internal static class KeyFindings
                 on = Displayed(_grid, _host);
                 _root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
                 if (on) Enforce(now);
+                // 0.7.86 (0.7.85 run, L1: the clubs' figures came 3-5 s after coming back from Team Analytics): shown
+                // again, FM's tiles are read at once and then every half second until they settle, as on a first visit.
+                // The slow look (every 5 s once settled) is never carried over from before the tab was left.
+                if (on && !_lookOn) { _next = 0f; _stable = 0; _shownAt = now; }
+                else if (!on) _shownAt = -1f;
                 _lookOn = on;
                 _lookVer = Ui.Ver(_grid);   // after this look's own changes
             }
             if (!on) return;
             if (_steps != null) RunSteps();
+            // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens, the
+            // clubs' figures kept or dropped): look now, not at the next slow look
+            if (Squad.Version != _seenSquad || League.LensVersion != _seenLens || (LeagueFigures.Count > 0) != _seenLf) _next = 0f;
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
             Squad.Relens();
+            _seenSquad = Squad.Version; _seenLens = League.LensVersion; _seenLf = LeagueFigures.Count > 0;
             var m = Harvest();
-            if (m == null) return;
+            // 0.7.86 (L1): FM's tiles not drawn yet (none of them could be read): look again in half a second, not 5 s
+            if (m == null) { _next = now + 0.5f; return; }
             // fourth review: and whether any clubs' figures are kept (the explainer says so; a visit to Team Analytics that
             // matched none of these measures changed no figure here)
             m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0) + "|lf" + (LeagueFigures.Count > 0 ? 1 : 0);
@@ -848,7 +863,12 @@ internal static class KeyFindings
             Fade.In(content, 0.15f, 0f);
         }
         if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
-        Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))}){(live ? "" : ", swapped in whole")}");
+        // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (a build within 30 s of it)
+        string after = "";
+        float since = Time.realtimeSinceStartup - _shownAt;
+        if (_shownAt >= 0f && since < 30f) after = $"; {since:0.0} s after Key Findings came into view";
+        _shownAt = -1f;
+        Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))}){(live ? "" : ", swapped in whole")}{after}");
     }
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------

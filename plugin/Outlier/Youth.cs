@@ -43,7 +43,11 @@ internal static class Youth
         public readonly string[] AppsText = new string[3];
         public readonly bool[] GotApps = new bool[3], GotRating = new bool[3];
     }
-    private sealed class TeamSum { public string Tag = ""; public int Players; public float Age = float.NaN, Rating = float.NaN; }
+    private sealed class TeamSum { public string Tag = ""; public int Players, OnLoan; public float Age = float.NaN, Rating = float.NaN; }
+    // 0.7.86 (0.7.85 run, L4: a youth player out on loan was listed under his youth team with the loan club's games): the
+    // club's players out on loan, as FM's loans tiles bind them (Club.PlayersOutOnLoan), each one's name (with FM's link,
+    // which names the person) and loan club
+    private sealed class LoanRead { public string Raw = "", Name = "", Club = ""; public bool Named, Clubbed, Counted; }
 
     // all competitions this season first (FM's combined row), as Loans asks them
     private static readonly string[] RatingPaths = { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" };
@@ -57,6 +61,13 @@ internal static class Youth
     private static readonly List<Read> Reads = new();
     private static readonly Queue<(TeamRead T, TypedValue X)> TeamAsk = new();
     private static readonly Queue<(Read R, TypedValue X)> ToAsk = new();
+    private static readonly List<LoanRead> LoanReads = new();
+    private static readonly Queue<(LoanRead L, TypedValue X)> LoanAsk = new();
+    private static int _loansWanted = -1, _loansAnswered;   // -1: FM's loans list not answered yet
+    private static string _loansNote = "";
+    // the youth table waits at most this long from the read's start for the loans (else it shows without the marks)
+    private const float LoanWait = 2f;
+    private const int MaxLoans = 150;
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     private static string _club = "", _source = "";
     private static int _gen, _teamsWanted = -1, _teamsDone, _answered, _empty;
@@ -98,8 +109,10 @@ internal static class Youth
         _gen++;   // answers to an earlier read are let go (each callback holds the read's number)
         Fm.Release(Handles);
         TeamAsk.Clear(); ToAsk.Clear(); Reads.Clear(); Teams.Clear();
+        LoanAsk.Clear(); LoanReads.Clear();
         _reading = false; _fallbackAsked = _fallbackNow = false;
         _teamsWanted = -1; _teamsDone = _answered = _empty = 0;
+        _loansWanted = -1; _loansAnswered = 0; _loansNote = "";
     }
 
     private static void Start(float now, string why)
@@ -109,6 +122,7 @@ internal static class Youth
         _reading = true; _stale = false; _startedAt = _lastAns = now; _source = "";
         Fm.Once(ClubTeam + ".Name", v => { if (g == _gen) { var s = NameOf(v); if (s.Length > 0) _club = s; } });
         Fm.Once(ClubTeam + ".Club.YouthTeams", v => { if (g == _gen) GotTeams(v, "YouthTeams"); });
+        Fm.Once(ClubTeam + ".Club.PlayersOutOnLoan", v => { if (g == _gen) GotLoans(v); });   // 0.7.86 (L4)
         Note($"reading the youth teams ({why})");
     }
 
@@ -179,6 +193,52 @@ internal static class Youth
         }));
     }
 
+    // 0.7.86 (L4): FM's list of the club's players out on loan: each one's name and loan club asked from Pump
+    private static void GotLoans(TypedValue v)
+    {
+        if (!_reading || _loansWanted >= 0) return;
+        var l = Fm.AsList(v);
+        int n = Math.Min(Fm.N(l), MaxLoans);
+        _loansWanted = n;
+        if (l == null) _loansNote = $"FM's loans list read as {Fm.Cls(v?.Get())}";
+        for (int i = 0; i < n; i++)
+        {
+            var x = Fm.AsTyped(l[i]);
+            if (x == null) { _loansWanted--; continue; }
+            var lr = new LoanRead();
+            LoanReads.Add(lr);
+            LoanAsk.Enqueue((lr, x));
+        }
+        _lastAns = Now;
+    }
+
+    private static void AskLoan(LoanRead lr, TypedValue x)
+    {
+        int g = _gen;
+        Handles.Add(Fm.Request(x, "Name", v =>
+        {
+            if (g != _gen || lr.Named) return;
+            string raw;
+            try { raw = v?.AsString() ?? ""; } catch { return; }
+            var s = Fm.Text(raw);
+            if (s.Length == 0 || s.StartsWith("FM.", StringComparison.Ordinal)) return;
+            lr.Named = true; lr.Raw = raw; lr.Name = s;
+            LoanCheck(lr);
+        }));
+        Handles.Add(Fm.Request(x, "LoanReport.LoanClub.Name", v =>
+        {
+            if (g != _gen || lr.Clubbed) return;
+            lr.Clubbed = true; lr.Club = NameOf(v);   // "" (FM gave none): the row says "on loan"
+            LoanCheck(lr);
+        }));
+    }
+
+    private static void LoanCheck(LoanRead lr)
+    {
+        _lastAns = Now;
+        if (!lr.Counted && lr.Named && lr.Clubbed) { lr.Counted = true; _loansAnswered++; }
+    }
+
     private static void Pump(float now)
     {
         // ".Club.Teams" (every team of the club) where YouthTeams gives nothing; the first team is left out by name
@@ -188,17 +248,21 @@ internal static class Youth
             int g = _gen;
             Fm.Once(ClubTeam + ".Club.Teams", v => { if (g == _gen) GotTeams(v, "Teams"); });
         }
-        if (TeamAsk.Count + ToAsk.Count > 0)
+        if (TeamAsk.Count + ToAsk.Count + LoanAsk.Count > 0)
         {
             long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * AskMs / 1000.0);
             bool first = true;
             while (TeamAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (tr, t) = TeamAsk.Dequeue(); AskTeam(tr, t); }
             while (ToAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (r, x) = ToAsk.Dequeue(); Ask(r, x); }
+            // 0.7.86 (L4): the club's loanees after the youth players, in what is left of the frame's time
+            while (LoanAsk.Count > 0 && (first || Stopwatch.GetTimestamp() < until)) { first = false; var (lr, x) = LoanAsk.Dequeue(); AskLoan(lr, x); }
         }
         bool listed = _teamsWanted >= 0 && _teamsDone >= _teamsWanted && TeamAsk.Count == 0 && ToAsk.Count == 0;
         bool answered = listed && _answered >= Reads.Count;
         bool none = _teamsWanted < 0 && _fallbackAsked && _empty >= 2;   // neither list has a team
-        if (answered && now - _lastAns > 0.3f || listed && now - _lastAns > 1.5f || none || now - _startedAt > ReadFor) Finish(now);
+        // 0.7.86 (L4): and the loans in (every loanee named, with a club or FM's word that there is none), or LoanWait over
+        bool loans = _loansWanted >= 0 && LoanAsk.Count == 0 && _loansAnswered >= _loansWanted || now - _startedAt > LoanWait;
+        if ((answered && now - _lastAns > 0.3f || listed && now - _lastAns > 1.5f) && loans || none || now - _startedAt > ReadFor) Finish(now);
     }
 
     private static void Ask(Read r, TypedValue x)
@@ -288,6 +352,13 @@ internal static class Youth
             if (!byTeam.TryGetValue(r.T, out var list)) byTeam[r.T] = list = new List<YouthRank.P>();
             list.Add(r.P);
         }
+        // 0.7.86 (L4): who of them is out on loan (their games and rating are the loan club's)
+        var loanees = new List<YouthRank.Loanee>(LoanReads.Count);
+        foreach (var lr in LoanReads) if (lr.Named) loanees.Add(new YouthRank.Loanee(lr.Raw, lr.Name, lr.Club));
+        var (byLink, byName) = YouthRank.MarkLoans(all, loanees);
+        string loanLine = _loansWanted < 0 ? $"FM's loans list not answered in {now - _startedAt:0.0} s: nobody marked as on loan"
+            : $"{byLink + byName} out on loan ({(byName > 0 ? $"{byName} by name: no link matched" : "by link")}; FM's loans list {_loansWanted}, " +
+              $"{_loansAnswered} with their loan club{(_loansNote.Length > 0 ? "; " + _loansNote : "")})";
         _lines = YouthRank.Table(all);
         _ranked = _lines.Count(l => l.Place > 0);
         _min = YouthRank.MinGames(all);
@@ -297,20 +368,15 @@ internal static class Youth
         {
             if (t.Players <= 0 || Skip(t)) continue;
             var ps = byTeam.TryGetValue(t, out var l) ? l : new List<YouthRank.P>();
-            var ages = ps.Where(p => !float.IsNaN(p.Age)).Select(p => p.Age).ToList();
-            var rated = ps.Where(p => !float.IsNaN(p.Rating) && p.Rating > 0f && !float.IsNaN(p.Apps) && p.Apps >= 1f).Select(p => p.Rating).ToList();
-            Sums.Add(new TeamSum
-            {
-                Tag = YouthRank.Tag(t.Name, _club), Players = t.Players,
-                Age = ages.Count > 0 ? ages.Average() : float.NaN, Rating = rated.Count > 0 ? rated.Average() : float.NaN,
-            });
+            var (age, rating, onLoan) = YouthRank.TeamSums(ps);   // 0.7.86: the rating of those who played for the club
+            Sums.Add(new TeamSum { Tag = YouthRank.Tag(t.Name, _club), Players = t.Players, OnLoan = onLoan, Age = age, Rating = rating });
         }
         _ver++;
         _next = 0;   // the panel looks at the new read in this frame
         var first = _lines.Count > 0 && _lines[0].Place > 0 ? _lines[0].P : null;
         Note($"read {Reads.Count} players of {Teams.Count} teams from {(_source.Length > 0 ? _source : "no list")} in {now - _startedAt:0.0} s " +
              $"({_answered} answered): {_total} listed ({string.Join(", ", Sums.Select(s => $"'{s.Tag}' {s.Players}"))}), {_ranked} ranked ({_min}+ games)" +
-             (first != null ? $", first {first.Name} {first.Rating:0.00} ({first.AppsText}, {YouthRank.Tag(first.Team, _club)})" : ""));
+             (first != null ? $", first {first.Name} {first.Rating:0.00} ({first.AppsText}, {YouthRank.TeamCell(first, _club)})" : "") + "; " + loanLine);
     }
 
     // ---------------------------------------------------------------- the panel
@@ -322,7 +388,7 @@ internal static class Youth
         public string Raw, Name;
         public bool On, Ranked;
         public float H = -1f;
-        public Color RatCol;
+        public Color RatCol, TeamCol;
     }
     private sealed class ColUi { public VisualElement Col; public readonly List<RowUi> Rows = new(); }
 
@@ -744,14 +810,19 @@ internal static class Youth
         r.Apps = Lbl(row, "", 12, Soft); Cell(r.Apps, 4);
         r.Rating = Lbl(row, "", 12.5f, Muted, true); Cell(r.Rating, 5);
         r.RatCol = Muted;
+        r.TeamCol = Soft;
         return r;
     }
 
     // The title's line, the teams' chips (made again when the read changes) and the second column on or off.
     private static void FillTop()
     {
+        // 0.7.86 (L4): says what a loan row's figures are, when the box shows one
+        bool loanShown = false;
+        for (int i = 0; i < _fit.Shown && i < _lines.Count && !loanShown; i++) loanShown = _lines[i].P.Loan;
         string scope = _ranked == 0 ? "no youth team games yet this season"
             : $"average rating, all competitions \u00b7 ranked from {_min} game{(_min == 1 ? "" : "s")}" +
+              (loanShown ? " \u00b7 \u2192 out on loan: the loan club's games" : "") +
               (_ranked < _fit.Shown ? " \u00b7 greyed: fewer games" : "") +
               (_fit.Shown < _total ? $" \u00b7 {_fit.Shown} of {_total} shown" : "");
         if (_scope.text != scope) _scope.text = scope;
@@ -770,7 +841,7 @@ internal static class Youth
                 Radius(chip, 4);
                 var tag = Lbl(chip, s.Tag, 12, Text, true);
                 tag.style.flexShrink = 0; tag.style.marginRight = 8;
-                var facts = Lbl(chip, YouthRank.TeamFacts(s.Players, s.Age, s.Rating), 12, Soft);
+                var facts = Lbl(chip, YouthRank.TeamFacts(s.Players, s.OnLoan, s.Age, s.Rating), 12, Soft);
                 Clip(facts);
             }
         }
@@ -805,7 +876,9 @@ internal static class Youth
             r.Raw = p.Raw; r.Name = p.Name;
         }
         r.Ranked = ranked;
-        Set(r.Team, YouthRank.Tag(p.Team, _club));
+        Set(r.Team, YouthRank.TeamCell(p, _club));   // 0.7.86 (L4): "B -> SC Paderborn 07" for a player out on loan
+        Color tc = p.Loan ? LoanCol : Soft;
+        if (tc != r.TeamCol) { r.Team.style.color = tc; r.TeamCol = tc; }
         Set(r.Age, float.IsNaN(p.Age) ? "-" : p.Age.ToString("0", CultureInfo.InvariantCulture));
         Set(r.Apps, p.AppsText.Length > 0 ? p.AppsText : float.IsNaN(p.Apps) ? "-" : p.Apps.ToString("0", CultureInfo.InvariantCulture));
         Set(r.Rating, YouthRank.RatingText(p.Rating));   // the text the places are given on
@@ -816,4 +889,7 @@ internal static class Youth
     }
 
     private static void Set(Label l, string s) { if (l.text != s) l.text = s; }
+
+    // 0.7.86 (L4): a loan row's team cell (the box's accent: apart from the grey of the other cells and from the rating bands)
+    private static readonly Color LoanCol = Hex(0x9DB9DA);
 }

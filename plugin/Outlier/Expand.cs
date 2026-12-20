@@ -184,6 +184,9 @@ internal static class Expand
     private const float ClickWindow = 2f;
     private static VisualElement _downEl;
     private static float _downAt = -100f;
+    // 0.7.86 (L2): when the last left click came (realtimeSinceStartup; -100 before the first): the census looks for a
+    // changed screen soon after it
+    internal static float LastClickAt => _downAt;
     private static int _skipped;
     private static readonly HashSet<IntPtr> ClickRoots = new();
     private static readonly Dictionary<IntPtr, (VisualElement Grid, VisualElement Tile)> Clicks = new();

@@ -18,6 +18,81 @@ internal static class YouthRank
     {
         public string Name = "", Raw = "", Team = "", AppsText = "";
         public float Age = float.NaN, Apps = float.NaN, Rating = float.NaN;
+        // 0.7.86 (0.7.85 run, L4: Jack Gee, 'B', 8 games and 7.33, all for SC Paderborn): out on loan, so the games and
+        // rating are the loan club's (LoanClub: its name, "" when FM gave none)
+        public bool Loan;
+        public string LoanClub = "";
+    }
+
+    // 0.7.86 (L4): one of the club's players out on loan, as FM's loans list gives them (Raw: the name with FM's link,
+    // which names the person).
+    internal readonly struct Loanee
+    {
+        public readonly string Raw, Name, Club;
+        public Loanee(string raw, string name, string club) { Raw = raw ?? ""; Name = name ?? ""; Club = club ?? ""; }
+    }
+
+    // Marks the youth players out on loan: the same link as a loanee's (FM's link names the person). Only when no link at
+    // all matched (FM wrote the two lists' links another way), the same name, where neither list has that name twice.
+    // Returns how many were found each way.
+    internal static (int ByLink, int ByName) MarkLoans(IList<P> youth, IEnumerable<Loanee> loans)
+    {
+        var byRaw = new Dictionary<string, Loanee>(StringComparer.Ordinal);
+        var byName = new Dictionary<string, Loanee>(StringComparer.Ordinal);
+        var twice = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var l in loans)
+        {
+            if (l.Name.Length == 0) continue;
+            if (Linked(l.Raw)) byRaw[l.Raw] = l;
+            if (!byName.TryAdd(l.Name, l)) twice.Add(l.Name);
+        }
+        int link = 0, name = 0;
+        foreach (var p in youth)
+        {
+            if (p == null) continue;
+            p.Loan = false; p.LoanClub = "";
+            if (!Linked(p.Raw) || !byRaw.TryGetValue(p.Raw, out var l)) continue;
+            p.Loan = true; p.LoanClub = l.Club; link++;
+        }
+        if (link > 0 || byName.Count == 0) return (link, 0);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in youth) if (p != null && !seen.Add(p.Name)) twice.Add(p.Name);
+        foreach (var p in youth)
+        {
+            if (p == null || p.Name.Length == 0 || twice.Contains(p.Name) || !byName.TryGetValue(p.Name, out var l)) continue;
+            p.Loan = true; p.LoanClub = l.Club; name++;
+        }
+        return (0, name);
+    }
+
+    // A name FM wrote with its link data ("\x01<link>\x02<name>\x01", or the link's base64 straight before the name, as
+    // Fm.Text reads them): the link names the person, so two such strings are the same person only if equal.
+    private static bool Linked(string raw)
+        => !string.IsNullOrEmpty(raw) && (raw.IndexOf('\x02') >= 0 || raw.Length >= 12 &&
+           (raw.StartsWith("BAAAA", StringComparison.Ordinal) || raw.StartsWith("AwAAA", StringComparison.Ordinal) ||
+            raw.StartsWith("AgAAA", StringComparison.Ordinal) || raw.StartsWith("AQAAA", StringComparison.Ordinal)));
+
+    // The team cell: the youth team's tag, and for a player out on loan "-> the loan club" ("on loan" when FM gave no club).
+    internal static string TeamCell(P p, string club)
+    {
+        string tag = Tag(p.Team, club);
+        return p.Loan ? tag + " \u2192 " + (p.LoanClub.Length > 0 ? p.LoanClub : "on loan") : tag;
+    }
+
+    // 0.7.86 (L4): a team's chip figures: every player's age, and the rating of those who played for the club's teams this
+    // season (a player out on loan played for the loan club), with how many are out on loan.
+    internal static (float Age, float Rating, int OnLoan) TeamSums(IEnumerable<P> players)
+    {
+        double age = 0, rat = 0;
+        int na = 0, nr = 0, loan = 0;
+        foreach (var p in players)
+        {
+            if (p == null) continue;
+            if (!float.IsNaN(p.Age)) { age += p.Age; na++; }
+            if (p.Loan) { loan++; continue; }
+            if (Played(p)) { rat += p.Rating; nr++; }
+        }
+        return (na > 0 ? (float)(age / na) : float.NaN, nr > 0 ? (float)(rat / nr) : float.NaN, loan);
     }
 
     internal const int MinApps = 3, MinPlayers = 4;
@@ -114,11 +189,13 @@ internal static class YouthRank
         return team;
     }
 
-    // A team's chip, after its tag: its players, their average age and the average rating of those who have played.
-    internal static string TeamFacts(int players, float avgAge, float avgRating)
+    // A team's chip, after its tag: its players (0.7.86: and how many are out on loan), their average age and the average
+    // rating of those who have played for the club's teams.
+    internal static string TeamFacts(int players, int onLoan, float avgAge, float avgRating)
     {
         var c = CultureInfo.InvariantCulture;
         string s = players == 1 ? "1 player" : $"{players} players";
+        if (onLoan > 0) s += $" \u00b7 {onLoan} on loan";
         if (!float.IsNaN(avgAge)) s += " \u00b7 avg age " + avgAge.ToString("0.0", c);
         if (!float.IsNaN(avgRating)) s += " \u00b7 avg rating " + avgRating.ToString("0.00", c);
         return s;

@@ -21,7 +21,15 @@ internal static class Census
     private static string _last;
     private static float _next;
     private static int _lines;
-    private const int PerFrame = 60, MaxLines = 5;   // 0.7.64: 5 screen lines (was 8; log budget)
+    // 0.7.86 (0.7.85 run, L2: a walk of ~5000 elements took 85-95 frames, at 60 a frame and 0.12-0.19 ms a frame, so the
+    // staff box came 1.3-2.2 s after a Staff tab opened): up to 200 elements a frame out of a match, still within the
+    // 0.8 ms a frame (about a third of a second a walk); 60 in a match, as before (0.25 ms a frame there)
+    private const int PerFrame = 200, PerFrameMatch = 60, MaxLines = 5;   // 0.7.64: 5 screen lines (was 8; log budget)
+    // 0.7.86 (L2): a look for a changed screen 0.15 s and 0.6 s after each left click (FM builds a tab or a screen in the
+    // frames after the click), between the 2 s checks (out of a match)
+    private static float _clickAt = -100f;
+    private static int _clickLooks = 2;
+    private static readonly float[] ClickLooks = { 0.15f, 0.6f };
     private static uint _hv;
     private static float _hvAt;
     private static int _slowNotes, _matchSlow;
@@ -81,8 +89,12 @@ internal static class Census
             {
                 // 0.7.79: a follow-up falls due 2.5 s after a change walk, between the 2 s checks (never in a match)
                 bool followDue = !match && _followAt > 0 && now >= _followAt;
+                float click = Expand.LastClickAt;
+                if (click > _clickAt) { _clickAt = click; _clickLooks = 0; }
+                bool clickDue = !match && _clickLooks < ClickLooks.Length && now >= _clickAt + ClickLooks[_clickLooks];
                 bool check = now >= _next;
-                if (!check && !followDue) return;
+                if (!check && !followDue && !clickDue) return;
+                if (clickDue) _clickLooks++;
                 // 0.7.62: in a match, a walk at most every 10 s, looking only for the match's Key Statistics tables
                 if (check) _next = now + (match ? 10f : 2f);
                 // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s); 0.7.79: and one follow-up walk
@@ -99,7 +111,7 @@ internal static class Census
                 // times as they were, so every walk 0.7.78 made is still made (code review)
                 if (!follow) _hvAt = now;
                 _followAt = changed && !match ? now + FollowUp : -1f;
-                _why = changed ? "change" : follow ? "follow-up" : "age";
+                _why = changed ? (clickDue && !check ? "change after a click" : "change") : follow ? "follow-up" : "age";
                 if (changed) _walksHier++; else if (follow) _walksFollow++; else _walksAge++;
                 _walk = new Stack<(VisualElement, int, int)>();
                 _holding.Clear();
@@ -115,7 +127,8 @@ internal static class Census
             int gc0 = GC.CollectionCount(0), ig0 = GameGc();
             double worst = 0;
             VisualElement worstE = null;
-            for (int n = 0; n < PerFrame && _walk.Count > 0; n++)
+            int perFrame = match ? PerFrameMatch : PerFrame;
+            for (int n = 0; n < perFrame && _walk.Count > 0; n++)
             {
                 if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
                 var (e, d, k) = _walk.Pop();

@@ -43,6 +43,7 @@ internal static class Finance
     public static void Notice(VisualElement block)
     {
         if (block == null) return;
+        if (block.name == WageCardName) { NoticeWageCard(block); return; }   // 0.7.86 (L5)
         if (_block != null && _block.Pointer == block.Pointer) return;
         _block = block;
         _club = null;
@@ -61,8 +62,8 @@ internal static class Finance
         if (_notes++ < 20) Out.Line("finance: overview block seen");
     }
 
-    public static bool Wants(VisualElement e) => e.name == BlockName;
-    public static bool Wants(string name) => name == BlockName;   // 0.7.78: the census's one read of the name
+    public static bool Wants(VisualElement e) => Wants(e.name);
+    public static bool Wants(string name) => name == BlockName || name == WageCardName;   // 0.7.78: the census's one read of the name
 
     // Census finds the block within about two seconds; that left the donut space empty at first
     // (Nathan 22:13). When FM opens a screen, look for the block straight away, a few times a second
@@ -357,6 +358,31 @@ internal static class Finance
             return;
         }
         if (_wageTries == 20 && _wageNotes++ < 3) Out.Line($"finance: no wage budget chart in the tile grid ({n} budget charts there)");
+    }
+
+    // 0.7.86 (0.7.85 run, L5: FM's hover dot only): the wage budget tile's card (RecruitmentWageBudgetCard) draws the same
+    // wage history, larger, under "Expenditure / This month (including bonuses)": its chart (.fm-budget-wage-graph, the only
+    // one in FM's templates, in the card's #frames-transfer-budget-graph) gets the tile chart's hover values. Found by the
+    // census (a click on the tile opens the card; the census looks 0.15 s after a click); a card FM fills a few frames
+    // later is found by the census's next walk.
+    private const string WageCardName = "frames-transfer-budget-graph";
+    private static VisualElement _wageCardChart;
+    private static int _cardNotes;
+
+    private static void NoticeWageCard(VisualElement card)
+    {
+        VisualElement e = null;
+        try { e = card.Q(null, "fm-budget-wage-graph"); } catch { }
+        if (e == null) return;
+        if (_wageCardChart != null && _wageCardChart.Pointer == e.Pointer && _wageCardChart.panel != null) return;   // has them
+        SILineChart lc = null;
+        try { lc = e.TryCast<SILineChart>(); } catch { }
+        if (lc == null) { if (_cardNotes++ < 3) Out.Line("finance: the wage budget card's chart is not a line chart: no hover values"); return; }
+        _wageCardChart = e;
+        Tipped.Add(e.Pointer);
+        var el = e;
+        Tip.Add(el, (lp, r) => LineTip(el, lc, WageTitle, lp, r));
+        if (_cardNotes++ < 3) Out.Line($"finance: hover values on the wage budget card's chart: a month's wage costs, bonuses included, {WageLast(lc)}");
     }
 
     // For the log: the chart's last point and the one before, with their labels (to set beside FM's "This month (including
