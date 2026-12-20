@@ -377,10 +377,11 @@ internal sealed class TextMeasure
     // The labels were made again: the wait starts again.
     internal void Restart(float now) { if (_ver >= 0) _since = now; }
 
-    // A look waiting for the widths: true once the wait is over.
-    internal bool Look(float now)
+    // A look waiting for the widths: true once the wait is over. hold: the labels can't be used now (Youth: a read is
+    // asking FM), so the wait starts again from this look.
+    internal bool Look(float now, bool hold = false)
     {
-        if (now - _last > Gap) _since = now;
+        if (hold || now - _last > Gap) _since = now;
         _last = now;
         return now - _since >= Wait;
     }

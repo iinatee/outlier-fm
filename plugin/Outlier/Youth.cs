@@ -460,11 +460,8 @@ internal static class Youth
             try { Work(); }
             catch (Exception e) { Fail("build", e); return; }
         }
-        if (!_reading)
-        {
-            try { Measure(now); }
-            catch (Exception e) { Fail("measure", e); return; }
-        }
+        try { Measure(now, _reading); }   // while a read asks FM: the widths kept from before only (no call into the game)
+        catch (Exception e) { Fail("measure", e); return; }
         if (now < _next) return;
         _next = now < _fastUntil ? 0f : now + 0.25f;
         if (_host.panel == null) { Detach(); return; }
@@ -692,7 +689,7 @@ internal static class Youth
             Texts.Start(_ver, most, YouthRank.Texts(_lines, most, p => p.Name), YouthRank.Texts(_lines, most, p => YouthRank.TeamCell(p, _club)), now);
             _jobFrames = 0; _jobMs = 0;
         }
-        bool over = Texts.Look(now);
+        bool over = Texts.Look(now, _reading);   // a read asking FM holds the wait (the labels are not used then)
         if (Texts.Done)
         {
             (_needN, _needT) = Texts.Widths();
@@ -715,17 +712,16 @@ internal static class Youth
     }
 
     // Each frame: a few texts of the measuring under way (MeasureMs; texts measured before are taken as they were). Once
-    // done, the panel looks at the widths at once. Only while the panel's looks wait for them (not while it is away).
-    private static void Measure(float now)
+    // done, the panel looks at the widths at once. Only while the panel's looks wait for them (not while it is away);
+    // keptOnly (a read is asking FM): only the widths kept from before, no label measured.
+    private static void Measure(float now, bool keptOnly)
     {
         if (!Texts.Pending || now - Texts.LastLook > TextMeasure.Gap) return;
         if (_frame == _finishFrame || _frame == _workFrame) return;   // the frame has had its work
         long t0 = Stopwatch.GetTimestamp();
         _measureUntil = t0 + (long)(Stopwatch.Frequency * MeasureMs / 1000.0);
-        _rulersReady = Rulers();
-        Texts.Step(MeasureOn, MeasureTime);
-        _jobFrames++;
-        _jobMs += Ms(t0);
+        _rulersReady = !keptOnly && Rulers();
+        if (Texts.Step(MeasureOn, MeasureTime) > 0) { _jobFrames++; _jobMs += Ms(t0); }   // the frames that measured or took kept widths
         if (Texts.Done) _next = 0;
         Step("measuring names and team cells", t0);
     }
@@ -1001,15 +997,19 @@ internal static class Youth
             heads[i] = Lbl(head, Cells[i].Head, 11, Muted);
             Cell(heads[i], i);
         }
-        Cols[c] = new ColUi { Col = col, HName = heads[1], HTeam = heads[2] };
+        Cols[c] = new ColUi { Col = col, HName = heads[1], HTeam = heads[2], NameB = Basis(1), TeamB = Basis(2) };
     }
+
+    // A cell's width to start from: the fit's for the name and team cells (second code review: cells made at the widths
+    // they will have need no second style write), else YouthRank.CellBasis.
+    private static float Basis(int i) => i == 1 && _fit.NameW > 0f ? _fit.NameW : i == 2 && _fit.TeamW > 0f ? _fit.TeamW : YouthRank.CellBasis[i];
 
     private static void Cell(VisualElement l, int i)
     {
         bool right = Cells[i].Right;
         var st = l.style;
         // only the name and team cells give way when a row is short (code review: never the figures)
-        st.flexBasis = YouthRank.CellBasis[i]; st.flexGrow = YouthRank.CellGrow[i]; st.flexShrink = i == 1 || i == 2 ? 1 : 0; st.minWidth = 0;
+        st.flexBasis = Basis(i); st.flexGrow = YouthRank.CellGrow[i]; st.flexShrink = i == 1 || i == 2 ? 1 : 0; st.minWidth = 0;
         if (i > 0) st.marginLeft = YouthRank.CellGap;
         if (l is TextElement || l.ClassListContains("unity-text-element"))
         {
@@ -1033,6 +1033,7 @@ internal static class Youth
         r.NameCell.style.flexDirection = FlexDirection.Row; r.NameCell.style.alignItems = Align.Center; r.NameCell.style.overflow = Overflow.Hidden;
         row.Add(r.NameCell); Cell(r.NameCell, 1);
         r.Team = Lbl(row, "", 12, Soft); Cell(r.Team, 2);
+        r.NameB = Basis(1); r.TeamB = Basis(2);
         r.Age = Lbl(row, "", 12, Soft); Cell(r.Age, 3);
         r.Apps = Lbl(row, "", 12, Soft); Cell(r.Apps, 4);
         r.Rating = Lbl(row, "", 12.5f, Muted, true); Cell(r.Rating, 5);
@@ -1076,12 +1077,13 @@ internal static class Youth
         if (Cols[1].Col.style.display.value != c2 || Cols[1].Col.style.display.keyword != StyleKeyword.Undefined) Cols[1].Col.style.display = c2;
         var c1 = _fit.Cols >= 1 ? DisplayStyle.Flex : DisplayStyle.None;
         if (Cols[0].Col.style.display.value != c1 || Cols[0].Col.style.display.keyword != StyleKeyword.Undefined) Cols[0].Col.style.display = c1;
-        // 0.7.87 (Y1, S3): the name and team heads at the fit's widths, and the rows in the same frame (code review: a box
-        // filled again in place keeps its columns lined up while the fill goes down the rows)
+        // 0.7.87 (Y1, S3): the name and team heads at the fit's widths; in a box filled again in place, the rows on show too,
+        // in the same frame (code review: its columns stay lined up while the fill goes down the rows). A hidden box's rows
+        // get theirs as they are filled (FillAt), before it shows.
         for (int c = 0; c < 2; c++)
         {
             Widths(Cols[c].HName, Cols[c].HTeam, ref Cols[c].NameB, ref Cols[c].TeamB);
-            foreach (var r in Cols[c].Rows) Widths(r.NameCell, r.Team, ref r.NameB, ref r.TeamB);
+            if (_boxOn) foreach (var r in Cols[c].Rows) if (r.On) Widths(r.NameCell, r.Team, ref r.NameB, ref r.TeamB);
         }
     }
 

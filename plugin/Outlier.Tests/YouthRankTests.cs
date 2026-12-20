@@ -658,6 +658,15 @@ public class YouthRankTests
         Assert.False(r.Look(1f));
         Assert.False(r.Look(1.5f));
         Assert.True(r.Look(1.75f));
+        // a look held (a read asking FM): the wait starts again from it, so a read never uses the wait up
+        var h = new TextMeasure();
+        h.Start(1, 26, new[] { "A" }, new[] { "T" }, 0f);
+        Assert.False(h.Look(0.25f));
+        for (float t = 0.5f; t <= 3f; t += 0.25f) Assert.False(h.Look(t, hold: true));
+        Assert.Equal(3f, h.LastLook);
+        Assert.False(h.Look(3.25f));
+        Assert.False(h.Look(3.75f));
+        Assert.True(h.Look(4f));
         // no measuring under way: Restart changes nothing
         var s = new TextMeasure();
         s.Restart(3f);
@@ -691,6 +700,14 @@ public class YouthRankTests
         Assert.True(m.Done);
         Assert.Equal("Name 100".Length * 7f, m.NameW);   // the longest are "Name 100" to "Name 551"
         Assert.Equal("Name 100", m.NameText);
+        // more texts than a kind keeps: the kept widths were let go part way, so the same texts again are measured again
+        // (none would be, were they all kept); the box's lines are a few dozen texts, far under the bound
+        int again = 0;
+        m.Start(2, names.Length, names, new[] { "B" }, 1f);
+        m.Step((k, t) => { again++; return t.Length * 7f; }, Always);
+        Assert.True(m.Done);
+        Assert.True(again > 0);
+        Assert.Equal("Name 100".Length * 7f, m.NameW);
     }
 
     // 0.7.87 (Y2): Warm runs it at FM's start screen; it must run cleanly and give the same answer each time.
