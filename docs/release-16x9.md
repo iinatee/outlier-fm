@@ -120,3 +120,26 @@ fixture names and league table; Around The World's Top Fixtures strip (seven car
 header in the report's slot: FM picks a slot's template by size, not by the slot's asset), Previous Meetings and
 prediction values; the Tactics selection list scrolling sideways; the Medical Centre's Returning column. Competition
 overview names are cut in FM's own layout.
+
+## In-game check 2 (20 Dec 2026, plugin 0.7.87 and the check 1 changes)
+
+FM in a 1920 x 1080 window on the test save, then put back to 21:9 (FM's display and every replaced file, read back).
+
+| Check 1 finding | Check 2 |
+|---|---|
+| Youth Setup: two columns cut names and loan clubs | Verified: one column of 13, every name and loan club whole ("names 158 and team cells 152 units wide") |
+| Bookmark bar ran past the window's edge | Verified on the Portal and Squad: FM's four bookmarks, its "(+9)" and its menu, nothing cut. FM's own count leaves about 500 units of empty bar before "(+9)" on the Portal |
+| Squad Planner, Full Squad View: cards overlapped, the striker's card was cut | Partly: no overlap and the striker's card is inside the pitch, but in FM's card width (about 208 units) Outlier's name cell (108.5) cuts longer names and "D (C)" wraps |
+| Club > Supporters: numbers broke across lines, "High" ran into "The Board" | Verified: each number on one line, "High" clear |
+
+Measured for the next fixes (layout dumps of each screen): Key Findings (summary chips over their text, profile table
+labels, pizza labels, the squad data view's names and last column), the Staff boxes (the medical box still changed width
+until it dropped its table) and FM's coaching list (names cut to one or two letters), squad Contract and Reports,
+Portal Overview (Player Stats labels sit 32.4 units left of their row; fixture and league names), Around The World,
+the Fixture Schedule's past fixture (FM's small match header with empty space under it, Previous Meetings, prediction
+values), the Tactics selection list and the Medical Centre (Returning column; empty area under a short injury list).
+Loans fitted but for one status ("Slightly Hap..."); the Recruitment overview's quick tiles along the top cut their
+values (FM's tiles); Competitions cut names in FM's own layout, as at 21:9. Not yet seen at 16:9: Home-Grown, the
+attribute views, the loading art, Team News and a match.
+
+16:9 joins variants.RELEASED only after a check 3 passes with these fixed.
