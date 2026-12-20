@@ -16,6 +16,7 @@ internal static class Planner
     private static TextElement _title, _heading;
     private static string _base;
     private static bool _collapsed;
+    private static int _noneLooks;
     private static float _next, _fastUntil;
     private static int _notes;
 
@@ -42,7 +43,7 @@ internal static class Planner
         if (_collapsed) { try { Back(); } catch { } }
         _box = _has = _none = _plan = null;
         _title = _heading = null;
-        _base = null; _collapsed = false;
+        _base = null; _collapsed = false; _noneLooks = 0;
     }
 
     public static void Tick(float now)
@@ -52,6 +53,9 @@ internal static class Planner
         if (_box.panel == null) { Forget(); return; }
         if (_none == null || _title == null || string.IsNullOrEmpty(_base)) return;
         bool none = _none.resolvedStyle.display == DisplayStyle.Flex && (_has == null || _has.resolvedStyle.display == DisplayStyle.None);
+        // stepped aside once the no-issues line has shown in two looks running (FM binds its two lines one at a time)
+        _noneLooks = none ? _noneLooks + 1 : 0;
+        if (none && !_collapsed && _noneLooks < 2) return;
         if (none == _collapsed) return;
         _collapsed = none;
         if (none)

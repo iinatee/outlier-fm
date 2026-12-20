@@ -402,11 +402,10 @@ internal static class KeyFindings
                     else if (f.Scatter.YLabel == "") f.Scatter.YLabel = txt;
                     else f.Scatter.XLabel = txt;
                 }
-                else if (spider != null && string.IsNullOrEmpty(tn) && (f.Texts == null || f.Texts.Count < 12)
-                         && (t.ClassListContains("sitext") || t.ClassListContains("unity-text-element")))
+                else if (spider != null && string.IsNullOrEmpty(tn) && (f.Texts == null || f.Texts.Count < 12))
                 {
-                    // 0.7.85: an unnamed text of a team tile, kept in case it is the tile's line (see below). Code review: a
-                    // text's class first (FM's texts carry .sitext: all 1,653 in the v1 dumps), not a cast of every element
+                    // 0.7.85: an unnamed text of a team tile, kept in case it is the tile's line (see below). (Second review:
+                    // the cast stays first: it fails without a call into the game, a class test makes one with a string.)
                     var te = t.TryCast<TextElement>();
                     string s = te == null ? null : Clean(TextOf(t));
                     if (!string.IsNullOrEmpty(s) && Displayed(t, tile)) (f.Texts ??= new()).Add(s);

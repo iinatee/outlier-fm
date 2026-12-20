@@ -212,7 +212,7 @@ internal static class MatchUp
             // bound a frame after the fixture's names came within the 0.1 s gap, and a still screen made the next look 2 s
             // later: the previous fixture's outs for up to 2 s)
             bool due = ver == 0 ? now >= _next : ver != _ver || League.Reads != _reads || now - _lookAt >= 2f
-                       || _news != null && now < _newsUntil && now - _newsAt >= 0.1f || _fitLooks > 0;
+                       || _news != null && now < _newsUntil && now - _newsAt >= 0.1f || _fitLooks > 0 && _shown;   // code review: fit looks only while shown
             if (!due) return;
             _next = now + 0.25f; _lookAt = now; _reads = League.Reads;
             Look(now, ver);
@@ -528,7 +528,6 @@ internal static class MatchUp
 
     private static void Hide()
     {
-        _fitLooks = 0;   // code review: a hidden panel has nothing to fit (the looks ran every frame until the next fill)
         if (!_shown) return;
         _shown = false;
         _root.style.display = DisplayStyle.None;

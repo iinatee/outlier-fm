@@ -68,7 +68,7 @@ internal static class Youth
     private static readonly List<TeamSum> Sums = new();
     private static int _ver, _ranked, _total, _min = YouthRank.MinApps;
 
-    private static int _notes, _fails;
+    private static int _notes, _fails, _failNotes;
     private static void Note(string s) { if (_notes++ < 40) Out.Line("youth: " + s); }
     private static float Now => Time.realtimeSinceStartup;
 
@@ -268,12 +268,14 @@ internal static class Youth
         // first with appearances; a player FM named but gave no figures is listed unranked
         var all = new List<YouthRank.P>();
         var byTeam = new Dictionary<TeamRead, List<YouthRank.P>>();
-        bool firstTeamIn = _source == "Teams" && _club.Length > 0;
+        // ".Club.Teams" lists the first team too, known by its name (the club's): a team whose name never came, or every
+        // team when the club's name never came, is left out (second review: never the first team as a youth team)
+        bool viaTeams = _source == "Teams";
+        bool Skip(TeamRead t) => viaTeams && (_club.Length == 0 || t.Name.Length == 0 || t.Name == _club);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var r in Reads)
         {
-            if (!r.Named) continue;
-            if (firstTeamIn && r.T.Name == _club) continue;   // ".Club.Teams" lists the first team too: its name is the club's
+            if (!r.Named || Skip(r.T)) continue;
             if (!seen.Add(r.P.Raw.Length > 0 ? r.P.Raw : r.P.Name + "\u0001" + r.T.Name)) continue;   // once, in the first team listing them
             int k = -1;
             for (int i = 0; i < 3 && k < 0; i++) if (r.GotApps[i] && !float.IsNaN(r.Rating[i])) k = i;
@@ -293,7 +295,7 @@ internal static class Youth
         Sums.Clear();
         foreach (var t in Teams)
         {
-            if (t.Players <= 0 || firstTeamIn && t.Name == _club) continue;
+            if (t.Players <= 0 || Skip(t)) continue;
             var ps = byTeam.TryGetValue(t, out var l) ? l : new List<YouthRank.P>();
             var ages = ps.Where(p => !float.IsNaN(p.Age)).Select(p => p.Age).ToList();
             var rated = ps.Where(p => !float.IsNaN(p.Rating) && p.Rating > 0f && !float.IsNaN(p.Apps) && p.Apps >= 1f).Select(p => p.Rating).ToList();
@@ -334,8 +336,8 @@ internal static class Youth
     private static Label _scope;
     private static readonly ColUi[] Cols = new ColUi[2];
     private static int _part, _stamp, _fillStamp = -1, _fillPass = -1, _fillIdx, _fitVer = -1, _chipsVer = -1, _fills, _fillFrames;
-    private static bool _want, _changed, _boxOn, _filledOnce, _fresh, _broken;
-    private static float _next, _fastUntil, _needed, _room, _width, _swH = -1f, _boxH = -1f;
+    private static bool _want, _changed, _boxOn, _filledOnce, _fresh, _broken, _measured, _toldUnmeasured;
+    private static float _next, _fastUntil, _attachedAt, _needed, _room, _width, _swH = -1f, _boxH = -1f;
     private static double _fillMs, _makeMs;
     private static YouthRank.Layout _fit;
     private static string _why = "", _offWhy = "";
@@ -347,6 +349,8 @@ internal static class Youth
         Detach();
         _host = ro;
         _fresh = true;
+        _measured = _toldUnmeasured = false;
+        _attachedAt = Now;
         _next = 0;
         _fastUntil = Now + FastFor;   // looked at every frame for a second (FM lays the list out over a few frames)
         _why = _offWhy = "";
@@ -357,7 +361,7 @@ internal static class Youth
     {
         if (_reading) Pump(now);
         if (_host == null) return;
-        if (_want && Pending())
+        if (_want && !_reading && Pending())   // never in a frame the read asks FM (second review: 1.5 + 1.2 ms)
         {
             try { Work(); }
             catch (Exception e) { Fail("build", e); return; }
@@ -372,7 +376,7 @@ internal static class Youth
     // An error leaves FM's panel as FM made it; after three, the panel is off for the session.
     private static void Fail(string where, Exception e)
     {
-        Note($"{where}: {e.GetType().Name}: {Hover.FirstLine(e.Message)}");
+        if (_failNotes++ < 6) Out.Line($"youth: {where}: {e.GetType().Name}: {Hover.FirstLine(e.Message)}");   // its own budget (second review)
         try { Detach(); } catch { }
         if (++_fails >= 3) { _broken = true; Note("left off for the session after three errors"); }
     }
@@ -391,7 +395,7 @@ internal static class Youth
     private static void DropBox()
     {
         try { _box?.RemoveFromHierarchy(); } catch { }
-        _box = _chips = null; _scope = null;
+        _box = _chips = _grid = null; _scope = null;
         Cols[0] = Cols[1] = null;
         _part = 0; _fillStamp = _fillPass = -1; _fillIdx = 0; _fitVer = -1; _chipsVer = -1;
         _want = _boxOn = _filledOnce = false;
@@ -416,6 +420,16 @@ internal static class Youth
         if (key != _offWhy) { _offWhy = key; Note("FM's panel as it is: " + why); }
     }
 
+    // Second review: a visit that cannot measure FM's panel says so once (after 2 s), naming what it found. Tell first:
+    // the line is made (and FM's sizes read for it) only when it is written.
+    private static bool Tell(float now) => !_measured && !_toldUnmeasured && now - _attachedAt >= 2f;
+
+    private static void Unmeasured(float now, string what)
+    {
+        _toldUnmeasured = true;
+        Note($"FM's panel not measured after {now - _attachedAt:0.0} s: {what}");
+    }
+
     private static void Layout(float now)
     {
         if (!_host.areAncestorsAndSelfDisplayed) return;   // another view of the youth block: nothing to do until it shows
@@ -426,7 +440,7 @@ internal static class Youth
             DropBox();
             _sw = _has = _none = _vp = _view = _cc = null; _list = null;
             _inner = _host.hierarchy.childCount > 0 ? _host.hierarchy[0] : null;
-            if (_inner == null) return;
+            if (_inner == null) { if (Tell(now)) Unmeasured(now, "the panel has no column"); return; }
             // a box left from an earlier visit of the same elements goes (one box, ever)
             try { _inner.Q("OlrYouthTeams", (string)null)?.RemoveFromHierarchy(); } catch { }
         }
@@ -440,28 +454,34 @@ internal static class Youth
                 if (c.name == "OlrYouthTeams") continue;
                 if (c.ClassListContains("bindable-switch-element") || c.Q("HasCandidates", (string)null) != null || c.Q("NoCandidates", (string)null) != null) _sw = c;
             }
-            if (_sw == null) return;
+            if (_sw == null) { if (Tell(now)) Unmeasured(now, $"no switch among the column's {_inner.hierarchy.childCount} children"); return; }
         }
         Case();
         float innerH = _host.layout.height - _inner.layout.y, top = _sw.layout.y, width = _inner.layout.width;
-        if (float.IsNaN(innerH) || innerH <= 0f || float.IsNaN(width) || width <= 0f || float.IsNaN(top)) return;
+        if (float.IsNaN(innerH) || innerH <= 0f || float.IsNaN(width) || width <= 0f || float.IsNaN(top)) { if (Tell(now)) Unmeasured(now, $"sizes {innerH} x {width}, switch at {top}"); return; }
         // the height FM's list needs: its header and rows as FM lays them out, or the no-recommendations line
         float needed, part;
         int rows = 0;
         string key;
         if (_has != null && _has.areAncestorsAndSelfDisplayed)
         {
-            if (!Rows(out needed, out rows, out part)) return;   // rows not there or not laid out yet: the next look
+            if (!Rows(out needed, out rows, out part))   // rows not there or not laid out yet: the next look
+            {
+                if (Tell(now)) Unmeasured(now, $"FM's list: viewport {(_vp != null ? _vp.layout.height.ToString("0.0") : "none")}, content {(_cc != null ? "found" : "none")}, " +
+                                $"#View {(_view != null ? _view.layout.height.ToString("0.0") : "none")}, {rows} rows of {part:0.0}, table {_has.layout.height:0.0}");
+                return;
+            }
             key = "has " + rows;
         }
         else if (_none != null && _none.areAncestorsAndSelfDisplayed)
         {
             part = TextNeed(_none);
-            if (float.IsNaN(part) || part <= 0f) return;
+            if (float.IsNaN(part) || part <= 0f) { if (Tell(now)) Unmeasured(now, $"FM's no-recommendations line measures {part}"); return; }
             needed = part + 10f;
             key = "none";
         }
-        else return;   // FM has not made the case yet
+        else { if (Tell(now)) Unmeasured(now, $"neither case shown (list {(_has != null ? "made" : "none")}, line {(_none != null ? "made" : "none")})"); return; }   // FM has not made the case yet
+        _measured = true;
         float room = Mathf.Floor(innerH - top - needed - Gap);
         string What() => rows > 0 ? $"{rows} recommendation{(rows == 1 ? "" : "s")} (rows {part:0.0} units)" : $"no staff recommendations (FM's line {part:0.0} units)";
         if (!YouthRank.Fits(room))
@@ -481,7 +501,11 @@ internal static class Youth
         if (!_reading && (!_done || old) && (_fresh || !_done || !Calm.Busy))
             Start(now, !_done ? "first visit" : _stale ? "after a Continue or a match" : $"last read {now - _readAt:0} s ago");
         _fresh = false;
-        if (_done && _total == 0) { Off("none read", "no youth team players read"); return; }   // (a read again says if that changed)
+        // second review: the box shows only the latest figures. On a visit, FM's panel stays as it is while a read is under
+        // way (never the last read's figures first, then the new ones); a box already showing keeps its figures until the
+        // new read is in, then is filled again in place.
+        if (!_done || _reading && !_boxOn) { _want = false; return; }
+        if (_total == 0) { Off("none read", "no youth team players read"); return; }   // (a read again says if that changed)
         _want = true;
         _needed = needed; _room = room; _width = width;
         var fit = YouthRank.Fit(width, room, _lines.Count);
@@ -489,7 +513,7 @@ internal static class Youth
         {
             _fit = fit; _fitVer = _ver; _stamp++;
         }
-        if (_filledOnce) Apply();
+        if (_boxOn || _filledOnce && _fillStamp == _stamp) Apply();   // a box coming back shows once filled for its size
     }
 
     // FM's switch makes only the case it shows (HasCandidates or NoCandidates): looked for at each look, and what was
@@ -560,7 +584,8 @@ internal static class Youth
         if (_sw == null || _box == null) return;
         if (!_changed) { _sw.style.flexShrink = 0; _changed = true; }
         if (Mathf.Abs(_swH - _needed) > 0.5f) { _sw.style.height = _needed; _swH = _needed; }
-        if (Mathf.Abs(_boxH - _room) > 0.5f) { _box.style.height = _room; _boxH = _room; }
+        float h = _fit.Cols > 0 ? Mathf.Min(_room, Mathf.Ceil(YouthRank.Used(_fit))) : _room;   // a few players: as tall as their rows
+        if (Mathf.Abs(_boxH - h) > 0.5f) { _box.style.height = h; _boxH = h; }
         if (!_boxOn)
         {
             _box.style.display = DisplayStyle.Flex;
@@ -571,7 +596,7 @@ internal static class Youth
 
     // ---------------------------------------------------------------- making and filling the box, a little a frame
 
-    private static bool Pending() => _part < 2 || !RowsMade() || _fillStamp != _stamp;
+    private static bool Pending() => _part < Parts || !RowsMade() || _fillStamp != _stamp;
 
     private static bool RowsMade()
     {
@@ -582,9 +607,9 @@ internal static class Youth
     private static void Work()
     {
         long t0 = Stopwatch.GetTimestamp(), until = t0 + (long)(Stopwatch.Frequency * BuildMs / 1000.0);
-        if (_part < 2)
+        if (_part < Parts)
         {
-            if (_part == 0) Shell(); else Grid();
+            if (_part == 0) Shell(); else Column(_part - 1);
             _part++;
             _makeMs += Ms(t0);
             return;
@@ -657,30 +682,34 @@ internal static class Youth
         cs.height = 22; cs.marginBottom = YouthRank.TeamsH - 22; cs.alignItems = Align.Center; cs.flexShrink = 0; cs.overflow = Overflow.Hidden;
     }
 
-    // The two columns and their heads (the second shown only when the table takes two).
-    private static void Grid()
+    // A column and its head, one a frame (the second shown only when the table takes two; second review: both in one
+    // frame took about 1.2 ms).
+    private const int Parts = 3;
+    private static VisualElement _grid;
+
+    private static void Column(int c)
     {
-        var grid = Row(_box);
-        grid.style.flexGrow = 1; grid.style.minHeight = 0;
-        for (int c = 0; c < 2; c++)
+        if (c == 0)
         {
-            var col = new VisualElement();
-            var st = col.style;
-            st.flexGrow = 1; st.flexBasis = 0; st.minWidth = 0; st.flexShrink = 1;
-            st.marginLeft = c == 0 ? 0 : YouthRank.ColGap;
-            grid.Add(col);
-            var head = Row(col);
-            var hs = head.style;
-            hs.height = YouthRank.HeadH; hs.flexShrink = 0; hs.alignItems = Align.Center;
-            hs.paddingLeft = 6; hs.paddingRight = 6;
-            hs.borderBottomWidth = 1; hs.borderBottomColor = new Color(1f, 1f, 1f, 0.08f);
-            for (int i = 0; i < Cells.Length; i++)
-            {
-                var l = Lbl(head, Cells[i].Head, 11, Muted);
-                Cell(l, i);
-            }
-            Cols[c] = new ColUi { Col = col };
+            _grid = Row(_box);
+            _grid.style.flexGrow = 1; _grid.style.minHeight = 0;
         }
+        var col = new VisualElement();
+        var st = col.style;
+        st.flexGrow = 1; st.flexBasis = 0; st.minWidth = 0; st.flexShrink = 1;
+        st.marginLeft = c == 0 ? 0 : YouthRank.ColGap;
+        _grid.Add(col);
+        var head = Row(col);
+        var hs = head.style;
+        hs.height = YouthRank.HeadH; hs.flexShrink = 0; hs.alignItems = Align.Center;
+        hs.paddingLeft = 6; hs.paddingRight = 6;
+        hs.borderBottomWidth = 1; hs.borderBottomColor = new Color(1f, 1f, 1f, 0.08f);
+        for (int i = 0; i < Cells.Length; i++)
+        {
+            var l = Lbl(head, Cells[i].Head, 11, Muted);
+            Cell(l, i);
+        }
+        Cols[c] = new ColUi { Col = col };
     }
 
     private static void Cell(VisualElement l, int i)
@@ -721,8 +750,7 @@ internal static class Youth
     // The title's line, the teams' chips (made again when the read changes) and the second column on or off.
     private static void FillTop()
     {
-        string scope = !_done ? "reading the youth teams\u2026"
-            : _ranked == 0 ? "no youth team games yet this season"
+        string scope = _ranked == 0 ? "no youth team games yet this season"
             : $"average rating, all competitions \u00b7 ranked from {_min} game{(_min == 1 ? "" : "s")}" +
               (_ranked < _fit.Shown ? " \u00b7 greyed: fewer games" : "") +
               (_fit.Shown < _total ? $" \u00b7 {_fit.Shown} of {_total} shown" : "");
@@ -780,7 +808,7 @@ internal static class Youth
         Set(r.Team, YouthRank.Tag(p.Team, _club));
         Set(r.Age, float.IsNaN(p.Age) ? "-" : p.Age.ToString("0", CultureInfo.InvariantCulture));
         Set(r.Apps, p.AppsText.Length > 0 ? p.AppsText : float.IsNaN(p.Apps) ? "-" : p.Apps.ToString("0", CultureInfo.InvariantCulture));
-        Set(r.Rating, float.IsNaN(p.Rating) || p.Rating <= 0f ? "-" : p.Rating.ToString("0.00", CultureInfo.InvariantCulture));
+        Set(r.Rating, YouthRank.RatingText(p.Rating));   // the text the places are given on
         // ranked: the band of the player's place among the ranked (Outlier's four bands); unranked: muted
         Color col = ranked ? Charts.Band(_ranked <= 1 ? 0.5f : 1f - (line.Place - 1f) / (_ranked - 1f)) : Muted;
         if (col != r.RatCol) { r.Rating.style.color = col; r.RatCol = col; }

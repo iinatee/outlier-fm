@@ -86,6 +86,20 @@ public class YouthRankTests
     }
 
     [Fact]
+    public void Table_PlacesFollowTheRatingAsShown()
+    {
+        // second review: 7.015f shows as "7.02" (the float's own digits), so it ties with 7.02 and the one with more
+        // games comes first; a 7.01 with more games stays below both
+        var all = new[] { Pl("A", 7.015f, 4), Pl("B", 7.02f, 5), Pl("C", 7.01f, 9), Pl("D", 6.5f, 3) };
+        var t = YouthRank.Table(all);
+        Assert.Equal(new[] { "B", "A", "C", "D" }, t.Select(l => l.P.Name).ToArray());
+        Assert.Equal(new[] { 1, 1, 3, 4 }, t.Select(l => l.Place).ToArray());
+        Assert.Equal("7.02", YouthRank.RatingText(7.015f));
+        Assert.Equal("-", YouthRank.RatingText(float.NaN));
+        Assert.Equal("-", YouthRank.RatingText(0f));
+    }
+
+    [Fact]
     public void Table_EqualRatingsSharePlaces()
     {
         var all = new[] { Pl("A", 7.5f, 8), Pl("B", 7.5f, 5), Pl("C", 7.2f, 6), Pl("D", 7.2f, 3), Pl("E", 6.9f, 4) };
@@ -115,12 +129,15 @@ public class YouthRankTests
     }
 
     [Fact]
-    public void Fit_OneColumnWhileItHoldsEveryone()
+    public void Fit_TwoColumnsOnAWideBox_EvenForAFew()
     {
-        // 430 tall: (430 - 96) / 26 = 12 rows at least
+        // 430 tall: (430 - 96) / 26 = 12 rows at least; 8 players in two columns of 4 (never one column 1,334 wide)
         var f = YouthRank.Fit(1360f, 430f, 8);
-        Assert.Equal(1, f.Cols); Assert.Equal(8, f.Per); Assert.Equal(8, f.Shown);
+        Assert.Equal(2, f.Cols); Assert.Equal(4, f.Per); Assert.Equal(8, f.Shown);
         Assert.Equal(YouthRank.RowMax, f.RowH);
+        Assert.True(YouthRank.Used(f) < 430f);   // the box is as tall as its rows
+        var one = YouthRank.Fit(1360f, 430f, 1);
+        Assert.Equal(1, one.Cols); Assert.Equal(1, one.Per);
     }
 
     [Fact]

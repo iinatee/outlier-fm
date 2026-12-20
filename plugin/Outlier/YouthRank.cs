@@ -38,7 +38,13 @@ internal static class YouthRank
                    .ToList();
     }
 
-    private static double Shown(float r) => Math.Round((double)r, 2, MidpointRounding.AwayFromZero);
+    // A rating as the table shows it ("6.92"): places are given on this same text (second review: rounding the float
+    // one way to rank and another to show put a 7.02 below a 7.02 on different places).
+    internal static string RatingText(float r)
+        => float.IsNaN(r) || r <= 0f ? "-" : r.ToString("0.00", CultureInfo.InvariantCulture);
+
+    private static double Shown(float r)
+        => double.TryParse(RatingText(r), NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? d : 0d;
 
     // One line of the table: a ranked player and their place (equal ratings share it: 1, 2, 2, 4), or, after the ranked,
     // a youth player not ranked yet (place 0: fewer games, or none), most games first, then rating, then name.
@@ -120,7 +126,8 @@ internal static class YouthRank
 
     // The box (Youth.cs, the house look of the match-up's KEY PLAYERS box): a 1-unit border and 10 / 12 units of padding
     // around a title row (16 + 8), the teams' chips (22 + 8) and the column heads (20), then rows of RowMin to RowMax, in
-    // two even columns where the box is wide enough for two of ColMinW and one column would not hold every line.
+    // two even columns wherever the box is wide enough for two of ColMinW (second review: one column across a wide box
+    // put a name some 800 units from its figures). The box is as tall as its rows (Used), at most the room.
     internal const float Border = 1f, PadV = 10f, PadH = 12f, TitleH = 24f, TeamsH = 30f, HeadH = 20f;
     internal const float RowMin = 26f, RowMax = 34f, ColMinW = 420f, ColGap = 24f;
     internal const int MinRows = 3;
@@ -148,7 +155,7 @@ internal static class YouthRank
         int perMax = RowsFor(boxH);
         if (n <= 0 || perMax < MinRows) return new Layout(0, 0, 0, 0f);
         float w = boxW - 2f * (Border + PadH);
-        int cols = n > perMax && w >= 2f * ColMinW + ColGap ? 2 : 1;
+        int cols = n >= 2 && w >= 2f * ColMinW + ColGap ? 2 : 1;
         int shown = Math.Min(n, cols * perMax);
         int per = (shown + cols - 1) / cols;
         float rowH = Math.Max(RowMin, Math.Min(RowMax, (boxH - Fixed) / per));
