@@ -148,15 +148,22 @@ def _drawn(objs, tile):
 
 def test_fixture_schedule_match_report_draws_the_stats_template_at_both_shapes():
     """FM's 4x4 match report is only FixtureInfo (the match card's header again); Outlier's stats are in the 8x4 template.
-    At 16:9 the report's slot keeps the 4x4 size and draws the 8x4 template; previous meetings keep FM's 4x4."""
+    At 16:9 the report's slot keeps the 4x4 size and draws the 8x4 template; previous meetings keep FM's 4x4. 16:9 check 2
+    (S10): FM takes the template from the description's entry for the slot's size, so at 16:9 that entry names the 8x4
+    template too; every other entry, and both descriptions at 21:9, stay FM's"""
     want = {'21:9': {'MatchReport': ((8, 4), 'report84'), 'PreviousMeetings': ((8, 4), 'meetings84')},
             '16:9': {'MatchReport': ((4, 4), 'report84'), 'PreviousMeetings': ((4, 4), 'meetings44')}}
     for aspect, tiles in want.items():
         objs = _fixture_objs()
         assert R.fixture_schedule_layout(_Ctx(aspect, objs)), aspect
         for tile, drawn in tiles.items(): assert _drawn(objs, tile) == drawn, (aspect, tile)
-        assert objs['MatchReportTileDescription'].saved is None      # FM's own templates and sizes stay as they are
-        assert objs['MatchReportTileDescription'].tt['<Configurations>k__BackingField'][1]['AssetRef']['m_AssetGUID'] == 'report44'
+        assert objs['PreviousMeetingsTileDescription'].saved is None
+        report = objs['MatchReportTileDescription']
+        if aspect == '21:9':
+            assert report.saved is None                                  # FM's own templates and sizes stay as they are
+            continue
+        got = {(c['Size']['x'], c['Size']['y']): c['AssetRef']['m_AssetGUID'] for c in report.saved['<Configurations>k__BackingField']}
+        assert got == {(8, 4): 'report84', (4, 4): 'report84', (4, 2): 'report42', (2, 2): 'report22', (2, 1): 'report21'}
 
 
 def test_169_processing_card_is_the_21x9_card_cut_to_20_columns():
@@ -214,3 +221,15 @@ def test_top_fixtures_cards_at_16x9_end_at_the_strip_edge():
     whole, sliver = _strip(R.ATW_FIXTURE_WIDTH_169, STRIP_169)
     assert whole == 7 and not sliver
     assert R.ATW_FIXTURE_WIDTH_169 >= R.ATW_FIXTURE_WIDTH     # names had room at 215: no less at 16:9
+
+
+STRIP_ATW_169 = 1655.5              # Around The World's own header at 16:9 (dump c2atw: no scroll buttons, x 12.3)
+
+
+def test_around_the_world_strip_at_16x9_ends_on_a_whole_card():
+    """16:9 check 2 (20 Dec, S9): Around The World's strip is wider than News Home's, so News Home's 226 left 7 cards and
+    a third of an eighth there. Its own width ends the strip on a whole card"""
+    assert _strip(R.ATW_FIXTURE_WIDTH_169, STRIP_ATW_169) == (7, True)      # what check 2 showed: a sliver
+    assert _strip(R.ATW_SITE_FIXTURE_WIDTH_169, STRIP_ATW_169) == (7, False)
+    assert 7 * R.ATW_SITE_FIXTURE_WIDTH_169 - CARD_GAP <= STRIP_ATW_169      # the seventh card's body inside the strip
+    assert R.ATW_SITE_FIXTURE_WIDTH_169 >= R.ATW_FIXTURE_WIDTH

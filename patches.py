@@ -71,7 +71,8 @@ def all_bookmarks(ctx):
     tt = o.read_typetree(); n = 0
     # 16:9 check (20 Dec, S4): on the 1,680-unit page every bookmark ran past the window's edge (after "Shortlists" on the
     # Portal, "Finances" on Squad) with no way to reach the rest. At 16:9 FM's own count stays, with its "(+N)" menu for
-    # the rest; the slot below still lets the list take the bar's free width.
+    # the rest. The slot below is tagged at both shapes; only 21:9's stylesheet makes it take the bar's free width (at
+    # 16:9 it hugs the bookmarks beside their "(+N)", as in FM's own bar: variants.py).
     whole = ctx.aspect != '16:9'
     for r in tt['references']['RefIds']:
         d = r.get('data') or {}

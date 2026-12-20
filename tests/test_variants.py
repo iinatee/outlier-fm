@@ -208,13 +208,12 @@ def _has_rule(css, selector):
     return sum(1 for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', V._masked(css)) if V._norm(m.group(1)) == selector)
 
 
-def test_16x9_drops_the_21x9_only_planner_and_supporters_rules():
-    """16:9 check (20 Dec): the Full Squad View's 330-unit cards overlapped (S7) and the Supporter Profile band, made for
-    the 19 columns its tile has at 21:9, broke its numbers (S8). 21:9 keeps them; 16:9 has FM's own"""
+def test_16x9_drops_the_21x9_only_supporters_rules():
+    """16:9 check (20 Dec, S8): the Supporter Profile band, made for the 19 columns its tile has at 21:9, broke its
+    numbers. 21:9 keeps it; 16:9 has FM's own"""
     wide = V.skin(SKIN, '21:9')['styles/ultrawide.uss'].decode()
     narrow = V.skin(SKIN, '16:9')['styles/ultrawide.uss'].decode()
-    for sel in ('.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container',
-                '#numeric-values-container',
+    for sel in ('#numeric-values-container',
                 '#numeric-values-container > #left-side, #numeric-values-container > #right-side',
                 '#numeric-values-container .body-large-16px-bold'):
         assert _has_rule(wide, sel) == 1, sel
@@ -223,7 +222,32 @@ def test_16x9_drops_the_21x9_only_planner_and_supporters_rules():
     for sel in ('.olr-sp-row-namebox', '.olr-planner-issues',
                 '.olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view'):
         assert _has_rule(narrow, sel) == 1, sel
-    assert '330px' not in narrow and 'numeric-values-container {' not in narrow
+    assert 'numeric-values-container {' not in narrow
+
+
+CARD = '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container'
+
+
+def test_16x9_full_squad_cards_fit_the_pitch_and_the_names():
+    """16:9 checks 1-2 (20 Dec, S7, dump c2spl): 21:9's 330-unit cards overlapped at 16:9 and FM's own (208.3) cut names
+    at 108.5 units with 55 units between card columns. At 16:9 the pitch's six lines are 262.2 units apart (1,573.3 / 6;
+    D (C) sits at 263.4), so a card leaves a gutter to the next column's and still gives the save's longest names room:
+    the numbers column takes 20.1 and the stars 79.6 of the card (c2spl)"""
+    wide = _rule(V.skin(SKIN, '21:9')['styles/ultrawide.uss'].decode(), CARD)
+    narrow = _rule(V.skin(SKIN, '16:9')['styles/ultrawide.uss'].decode(), CARD)
+    assert wide == {'max-width': '330px', 'width': '330px'}               # 21:9 untouched
+    assert narrow['width'] == narrow['max-width']
+    card = _px(narrow['width'])
+    assert 1573.3 / 6 - card >= 20                                        # a gutter between columns, as 21:9's ~30
+    assert card - 20.1 - 79.6 >= 136.4 + 2                                # "Aleksandar Spasojević" at 12 px, whole
+
+
+def test_full_squad_card_position_stays_on_one_line():
+    """16:9 checks 1-2 (20 Dec, S7): FM's .body-xs-strong sets white-space normal and the card's position label is only
+    as wide as its text, so "D (C)" broke across two lines with room to spare. Both shapes keep it on one line"""
+    for aspect in V.ASPECTS:
+        rule = _rule(V.skin(SKIN, aspect)['styles/ultrawide.uss'].decode(), '#player-indicator-top > .body-xs-strong')
+        assert rule == {'flex-shrink': '0', 'white-space': 'nowrap'}, aspect
 
 
 def test_16x9_shows_fms_count_of_the_bookmarks_left_to_the_menu():
@@ -233,8 +257,28 @@ def test_16x9_shows_fms_count_of_the_bookmarks_left_to_the_menu():
     narrow = V.skin(SKIN, '16:9')['styles/chrome.uss'].decode()
     assert _has_rule(wide, '#BookmarksText') == 1
     assert _has_rule(narrow, '#BookmarksText') == 0
-    for sel in ('.olr-bookmarks-slot.olr-bookmarks-slot', '#BookmarksList',
+    for sel in ('#BookmarksList',
                 '#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button, '
                 '#BookmarksPopupWidget.bookmarks-button.bookmarks-button'):
         assert _has_rule(narrow, sel) == 1, sel
+
+
+def test_16x9_bookmarks_sit_beside_their_count_at_the_bars_end():
+    """16:9 check 2 (20 Dec, S4, dump c2bkm): FM fits its count of bookmarks to its own fixed width for the layout, not
+    to the bar (GameWorldTabsAndBookmarksModule.UpdateMaxBookmarks measures each label against the breakpoint's width),
+    so a list that took the bar's free width left 188 units on Squad Planner (list 599.4, its four bookmarks 411.2) and
+    about 500 on the Portal empty between the last bookmark and its "(+9)". 21:9, which lists every bookmark, keeps the
+    list filling the bar; at 16:9 the section tabs take the free width, as in FM's own bar (their .flex-grow-class),
+    and the bookmarks' slot hugs the bookmarks, the "(+N)" and the menu button"""
+    wide = V.skin(SKIN, '21:9')['styles/chrome.uss'].decode()
+    narrow = V.skin(SKIN, '16:9')['styles/chrome.uss'].decode()
+    assert _rule(wide, '#SecondaryNavigationBarTabs') == {'flex-grow': '0', 'flex-shrink': '0'}
+    assert _rule(wide, '.olr-bookmarks-slot.olr-bookmarks-slot')['flex-grow'] == '1'
+    assert _rule(narrow, '#SecondaryNavigationBarTabs') == {'flex-grow': '1', 'flex-shrink': '0'}   # never squeezed
+    assert _has_rule(narrow, '.olr-bookmarks-slot.olr-bookmarks-slot') == 0
+    # the bookmarks area still gives way rather than push the bar past the window's edge on a crowded screen
+    area = _rule(narrow, '.tile-mockups-navigation-hi-res-bookmarks-secondary-nav'
+                         '.tile-mockups-navigation-hi-res-bookmarks-secondary-nav'
+                         '.tile-mockups-navigation-hi-res-bookmarks-secondary-nav')
+    assert area['flex-shrink'] == '1' and area['min-width'] == '0' and area['overflow'] == 'hidden'
 

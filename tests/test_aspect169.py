@@ -158,8 +158,9 @@ def test_portal_widths_at_16x9_only():
     r = A.widths_169(_Ctx('21:9', objs))
     assert isinstance(r, engine.Unused)
     assert all(o.saved is None for o in objs.values())
-    assert A.widths_169(_Ctx('16:9', objs)) == '2 views'
-    for v, widths in A.WIDTHS_169.items():
+    assert A.widths_169(_Ctx('16:9', objs)) == '2 views'          # the injuries view isn't given here (SKIP)
+    for v in objs:
+        widths = A.WIDTHS_169[v]
         got = {c['m_columnID']: c['m_columnMetadata'] for c in objs[v].saved['m_tableView']['m_tableConfig']}
         for cid, (w, mn) in widths.items():
             assert (got[cid]['m_widthOverride'], got[cid]['m_minWidthOverride']) == (w, mn)
@@ -197,3 +198,46 @@ def test_portal_names_whole_at_16x9():
     assert fx['club'] - 19.3 >= 106.0 + 1   # "PSV Eindhoven" at 14 px (cut to "PSV Eindh..." in the check)
     assert (fx['date'], fx['result'], fx['comp']) == (66.0, 56.0, 70.0)   # their contents: 60, 49, 58 (69 with "KNVB")
     assert sum(fx.values()) <= FIXTURE_ROW_169
+
+
+# ---- 16:9 widths: Medical Centre > Current Injuries (check 2 dump c2med: 934.5 units with FM's selection column)
+# FM's view as shipped (unchanged by the 21:9 build): one column id twice for other Information Display sizes
+INJURIES = [('portrait-name-playingtime', 384, 384, -1, 0, 6), ('portrait-name-playingtime', 140, 140, -1, 0, 25),
+            ('injury-detailed', 280, 280, -1, 0, 6), ('injury-detailed-no-image', 170, 170, -1, 0, 25),
+            ('injury-severity', 140, 140, -1, 0, 6), ('injury-severity-small', 94, 94, -1, 0, 1),
+            ('Injury-treatment', 120, 120, -1, 0, 6), ('Injury-treatment-small', 100, 100, -1, 0, 25),
+            ('injury-target-return-fixture', 180, 180, -1, 0, 6), ('injury-duration', 150, 150, -1, 0, 30),
+            ('injury-duration', 96, 96, -1, 0, 1)]
+INJURIES_ROW_169 = 934.5
+
+
+def _injuries(cfg):
+    import fmtable
+    cols = fmtable.columns(cfg, {})
+    return fmtable.share(fmtable.kept(cols, INJURIES_ROW_169), INJURIES_ROW_169)
+
+
+def test_injury_widths_change_only_what_fm_builds_at_large():
+    objs = {'SquadCurrentInjuriesLargeTable': _CfgView('inj', INJURIES)}
+    assert A.widths_169(_Ctx('16:9', objs)) == '1 views'
+    want = A.WIDTHS_169['SquadCurrentInjuriesLargeTable']
+    for before, after in zip(objs['SquadCurrentInjuriesLargeTable'].tt['m_tableView']['m_tableConfig'],
+                             objs['SquadCurrentInjuriesLargeTable'].saved['m_tableView']['m_tableConfig']):
+        m = after['m_columnMetadata']
+        if before['m_columnMetadata']['m_applicableBreakpoints'] & 4:        # built at Large
+            assert (m['m_widthOverride'], m['m_minWidthOverride']) == want[after['m_columnID']]
+        else:                                                                 # Standard / Small entries as FM ships them
+            assert m == before['m_columnMetadata']
+
+
+def test_injuries_at_16x9_show_when_each_player_is_back():
+    # FM's share before the change: the dump's columns to the unit (c2med: 272, 199, 99, 85, 128, 107)
+    old = _injuries(_view_cfg(INJURIES))
+    assert list(old.values()) == [272.0, 199.0, 99.0, 85.0, 128.0, 107.0]
+    new = _injuries(_view_cfg(_changed(INJURIES, A.WIDTHS_169['SquadCurrentInjuriesLargeTable'])))
+    assert new['injury-duration'] >= 120                       # "11 days - 4 weeks" in its pill (102.6 at 12 px)
+    assert new['portrait-name-playingtime'] - 78.7 >= 159.2 + 4   # the save's longest name at 14 px, after the portrait
+    assert new['injury-target-return-fixture'] > old['injury-target-return-fixture']
+    for c in ('injury-detailed', 'injury-severity', 'Injury-treatment'):
+        assert new[c] == old[c]
+    assert sum(new.values()) <= INJURIES_ROW_169 - 44

@@ -104,6 +104,14 @@
   margin-bottom: 2px;
 }
 
+/* 16:9 check 1 (20 Dec, S10): FM's 4x4 match preview (the Fixture Schedule's 4-column slot, 288 units inside) centres
+   the prediction at its own width, about 355 units (position 36, crest 20, name 140, bar 100 and its margins, 35), so
+   the positions and percentages were cut off at both edges. It is never wider than its tile: the bars give way (FM's
+   bars shrink, the texts don't), so names and percentages stay whole. Wider tiles are unchanged. */
+#MatchPreviewTileMatchPrediction {
+  max-width: 100%;
+}
+
 /* Match Stats drop-down (in match, under the stats button); history: git log */
 .olr-stats-drop.olr-stats-drop {
   margin-top: 60px;

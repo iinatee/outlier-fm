@@ -118,6 +118,10 @@ ATW_FIXTURE_WIDTH = 215.0   # FM: 164px cut "Go Ahead Ea..."; 228 cut the last c
 # 16:9: the strip is 577.5 units shorter (1,576): 215 would leave a third of an eighth card at the edge; 7 x 226 = 1,582
 # puts the eighth card past the edge and the seventh's body ends at 1,574 (its 8 px margin is the part cut)
 ATW_FIXTURE_WIDTH_169 = 226.0
+# 16:9 check 2 (20 Dec, S9, dump c2atw): Around The World's own header has no scroll buttons beside the strip, so its
+# strip is the header's whole 1,655.5 units (News Home's is 1,576): 226 showed 7 cards and a third of an eighth.
+# 7 x 237 = 1,659: the seventh card's body ends at 1,651 and the eighth starts past the edge.
+ATW_SITE_FIXTURE_WIDTH_169 = 237.0
 
 
 @patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
@@ -125,7 +129,8 @@ def around_the_world(ctx):
     """Portal > Around The World. FM shows a feature story with two tiles, More Stories, Transfer news and a Competition
     Hub of two leagues, with dividers between columns and the screen's own title repeated. Now: the repeated title goes,
     each column is a boxed card, More Stories takes the spare width and the Competition Hub keeps FM's two leagues.
-    Today's Top Fixtures cards are 215 units wide (226 at 16:9) so club names show whole. (13 Dec 21:00: a 2 x 2 hub of four leagues was
+    Today's Top Fixtures cards are 215 units wide (at 16:9: 226 on News Home and For You, 237 here, where the strip is
+    wider) so club names show whole and the strip ends on a whole card. (13 Dec 21:00: a 2 x 2 hub of four leagues was
     tried and collapsed More Stories: FM lays out at about 1.5x, so 3,440 screen px are only ~2,290 layout px.)"""
     n = 0
     t = ctx.tree('NewsAroundTheWorldBlock_Large')
@@ -153,7 +158,8 @@ def around_the_world(ctx):
         fl = _one(t, 'TodaysFixturesList', 'Around The World header')
         if fl:
             sd = t.sd(t.refs[fl])['data']
-            if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = width; n += 1
+            own = ATW_SITE_FIXTURE_WIDTH_169 if ctx.aspect == '16:9' else ATW_FIXTURE_WIDTH
+            if sd.get('FixedElementSize') == 164.0: sd['FixedElementSize'] = own; n += 1
             else: print('SKIP: Top Fixtures width is not 164', sd.get('FixedElementSize'))
             t.save()
     # A1214-S16 (dump B20-s16-strip2): News Home / For You headers carry the same 164 px strip ("Go Ahead Ea...")
@@ -219,8 +225,10 @@ FIXTURES_SIDE = (8, 4)          # the template the match report and previous mee
 # 16:9 (20 columns, docs/release-16x9.md): the list keeps 10 (its columns need ~663 UI px), the match card its 6, and the
 # report and previous meetings stack in a column of 4 on their 4x4 templates (FM ships 2x1, 2x2, 4x2, 4x4, 8x4). Pinned.
 # FM's 4x4 match report is only FixtureInfo (the match card's header again, which Outlier hides in the 8x4), so at 16:9 the
-# report's 4x4 slot config draws the 8x4 template Outlier rebuilt (match stats across the tile in the clubs' colours). FM
-# does the same itself: 1,256 of its own slot configs carry a size other than their template's (review, 20 Dec).
+# report's 4x4 slot draws the 8x4 template Outlier rebuilt (match stats across the tile in the clubs' colours). 16:9 check
+# 2 (20 Dec, S10, dump c2fsr): FM drew MatchReportTile_4x4 although the slot's config named the 8x4 template: it takes the
+# template from the tile description's configuration of the slot's size. So at 16:9 the description's 4x4 entry names the
+# 8x4 template as well. FM's own layouts use this tile at 4x2 and 2x2 only (27.2.1: 11 slots), so no FM screen changes.
 FIXTURES_PLAN_169 = {'CalendarFixtures': (0, 0, 10, 9), 'FixtureTeamBody': (10, 0, 6, 9),
                      'MatchReport': (16, 0, 4, 5), 'PreviousMeetings': (16, 5, 4, 4)}
 FIXTURES_SIDE_169 = (4, 4)
@@ -257,9 +265,13 @@ def fixture_schedule_layout(ctx):
         if k == 'MatchReport' and side != FIXTURES_SIDE:
             if FIXTURES_SIDE not in sized: print('SKIP: no 8x4 template for', desc); return None
             cfg['AssetRef'] = copy.deepcopy(sized[FIXTURES_SIDE]['AssetRef'])
+            sized[side]['AssetRef'] = copy.deepcopy(sized[FIXTURES_SIDE]['AssetRef'])    # what FM reads (see above)
+            ctx.objs[desc].save_typetree(d)
         g[k]['m_gridElementConfigs'] = [cfg]
     o.save_typetree(tt)
-    if ctx.aspect == '16:9': return 'list 10, card 6, match report 4x5 (on the 8x4 stats template) + previous meetings 4x4 (20 columns)'
+    if ctx.aspect == '16:9':
+        return ('list 10, card 6, match report 4x5 (on the 8x4 stats template, its description\'s 4x4 entry too) + previous '
+                'meetings 4x4 (20 columns)')
     return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
 
 

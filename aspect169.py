@@ -195,7 +195,10 @@ def rank_columns(ctx):
 # Portal > Overview at 1,680 units: the league table's row is 329 units wide, the fixture list's 364.9). Neither table has
 # a selection column, every column is ranked 0 or dropped at 16:9 either way, and the name column is the only one with a
 # grow weight above 0, so it takes the spare (fmtable; tests/test_aspect169.py). {view: {column: (width, minimum)}}
-WIDTHS_NAME = "16:9: the Portal's league table and fixture list give their names the room the figures don't use"
+# A view can list one column id twice for different Information Display sizes (breakpoint masks): only the entries FM
+# builds at Large (Nathan's setting, flag 4) are changed.
+WIDTHS_NAME = ("16:9: the Portal's league table and fixture list give their names the room the figures don't use; the "
+               "Medical Centre's injuries show when each player is back")
 WIDTHS_169 = {
     # "Roda JC Kerkrade" needs 128.6 beside its badge's 20.1 and had 147.9 (dump c2plt): Pld, GD and Pts hold one to
     # three characters and give up 4 or 5 units each, so the name column has 158
@@ -206,27 +209,41 @@ WIDTHS_169 = {
     # result 49, competition 58 with "UCL"), the club column the rest: 130, names up to about 110 whole
     'PortalFixtureScheduleTableViewSettings': {'date': (66.0, 66.0), 'club': (100.0, 85.0), 'venue': (42.0, 42.0),
                                                'result': (56.0, 56.0), 'comp': (70.0, 66.0)},
+    # Medical Centre > Current Injuries (16:9 checks 1-2, S12, dump c2med): the table is 934.5 units with FM's selection
+    # column, and FM's own widths (all grow -1, so scaled to the room: x 0.71) left Returning 106.5, cutting its
+    # "11 days - 4 weeks" (102.6 at 12 px in a pill: 120 needed) while Player had 272 for names that start 78.7 in
+    # (portrait) and need up to 159 ("Aleksandar Spasojevic" at 14 px). Player gives 27 to Returning and Target Match;
+    # Injury Details, Severity and Treatment keep what they had. The widths sum to the room, so FM keeps them.
+    'SquadCurrentInjuriesLargeTable': {'portrait-name-playingtime': (245.0, 245.0), 'injury-detailed': (199.0, 199.0),
+                                       'injury-severity': (99.0, 99.0), 'Injury-treatment': (85.0, 85.0),
+                                       'injury-target-return-fixture': (138.0, 138.0),
+                                       'injury-duration': (124.0, 124.0)},
 }
 
 
 def widths_169(ctx):
-    """At 16:9, each view in WIDTHS_169 gets the listed columns' width and minimum (everything else as built). A view
-    missing one of its listed columns is left as it is."""
+    """At 16:9, each view in WIDTHS_169 gets the listed columns' width and minimum (everything else as built), on the
+    entries FM builds at the Large breakpoint. A view missing one of its listed columns at Large is left as it is."""
     if ctx.aspect != '16:9':
         from engine import Unused
         return Unused('16:9 only (21:9 has the room)')
+    from fmtable import applies
     done = 0
     for v, widths in WIDTHS_169.items():
         o = ctx.objs.get(v)
         if not o:
             print('SKIP: view not found', v); continue
         tt = o.read_typetree()
-        cols = {c['m_columnID']: c for c in tt['m_tableView']['m_tableConfig']}
+        cols = {}
+        for c in tt['m_tableView']['m_tableConfig']:
+            if applies(c['m_columnMetadata'].get('m_applicableBreakpoints', -1)):
+                cols.setdefault(c['m_columnID'], []).append(c)
         if not set(widths) <= set(cols):
             print(f'SKIP: {v!r} has no {sorted(set(widths) - set(cols))}'); continue
         for cid, (w, mn) in widths.items():
-            m = cols[cid]['m_columnMetadata']
-            m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn)
+            for c in cols[cid]:
+                m = c['m_columnMetadata']
+                m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn)
         o.save_typetree(tt)
         done += 1
     return f'{done} views' if done else None

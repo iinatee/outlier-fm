@@ -221,6 +221,13 @@
   align-self: stretch;
 }
 
+/* Squad Planner position cards: the position at the card's top on one line. FM's .body-xs-strong lets text wrap and the
+   label is only as wide as its text, so "D (C)" broke across two lines on a card with room to spare (16:9 checks 1-2) */
+#player-indicator-top > .body-xs-strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Average rating pills and form bars: the darker the green, the better (the ski... */
 :root {
   --data-average-rating-surface-7-8: #3f8a56;

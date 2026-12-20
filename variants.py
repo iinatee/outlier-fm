@@ -26,9 +26,14 @@ USS_EDITS = {'21:9': [], '16:9': [
     ('styles/rework.uss', '.olr-atw-stories.olr-atw-stories.olr-atw-stories', {'min-width': '200px'}),
     ('styles/rework.uss', '.olr-atw-hub.olr-atw-hub.olr-atw-hub',
      {'width': None, 'min-width': '330px', 'flex-grow': '1', 'flex-shrink': '1'}),
-    # 16:9 check (20 Dec, S7): Squad Planner > Full Squad View. 21:9's 330-unit position cards overlap at 16:9 (GK / D (C)
-    # / DM) and the ST card is cut at the pitch's edge; FM's own cards (its max-width 220) are drawn for this page.
-    ('styles/ultrawide.uss', '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container', None),
+    # 16:9 checks 1-2 (20 Dec, S7): Squad Planner > Full Squad View. 21:9's 330-unit position cards overlapped at 16:9
+    # (GK / D (C) / DM) and cut the ST card at the pitch's edge; FM's own cards (about 208) cut names at 108.5 units
+    # ("Aleksandar Spaso...") with 55 units between card columns. The pitch's six lines are 262-263 units apart at 16:9
+    # (dump c2spl: 1,573-unit pitch, slot 261.6, D (C) at 263.4), so 240-unit cards leave about 23 between columns (26
+    # between rows) and give a name 140 units (240 less the numbers' 20.1 and the stars' 79.6): the test save's longest
+    # player names measure 136.4 and 132.9 at the cards' 12 px.
+    ('styles/ultrawide.uss', '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container',
+     {'max-width': '240px', 'width': '240px'}),
     # 16:9 check (20 Dec, S8): Club > Supporters. The one-band Supporter Profile needs the 19 columns FM's tile grows to at
     # 21:9 (4ecec9d said so): at 16:9 "Social media followers" broke across lines and "High" ran into "The Board". FM's
     # own layout of the five numbers.
@@ -38,6 +43,14 @@ USS_EDITS = {'21:9': [], '16:9': [
     # 16:9 check (20 Dec, S4): FM's own count of bookmarks stays at 16:9 (patches.all_bookmarks), so its "(+N)", the number
     # of bookmarks the bar leaves to the menu beside it, shows again (21:9 lists them all and hides it).
     ('styles/chrome.uss', '#BookmarksText', None),
+    # 16:9 check 2 (20 Dec, S4, dump c2bkm): FM fits that count to its own fixed width for the layout, not to the bar
+    # (GameWorldTabsAndBookmarksModule.UpdateMaxBookmarks measures each label against the breakpoint's width), so 21:9's
+    # list, which takes the bar's free width, left 188 units on Squad Planner (list 599.4, its four bookmarks 411.2) and
+    # about 500 on the Portal empty between the last bookmark and its "(+9)". At 16:9 the bar is laid out as FM's own:
+    # the section tabs take the free width (FM's .flex-grow-class on them) and the bookmarks' slot hugs the bookmarks,
+    # the "(+N)" and the menu button at the bar's right end. The tabs still never shrink.
+    ('styles/chrome.uss', '#SecondaryNavigationBarTabs', {'flex-grow': '1'}),
+    ('styles/chrome.uss', '.olr-bookmarks-slot.olr-bookmarks-slot', None),
     # 16:9 check 2 (20 Dec, S6, dump c2pps): Portal > Overview Player Stats. 21:9's one line per stat (label 340 units,
     # then the player, then the value) needs about 380 units; at 16:9 the list is 335 wide, so the labels ran 32 units
     # out on the left and the players had no width at all. FM's own two lines (label over the player, value beside

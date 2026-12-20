@@ -147,6 +147,27 @@ attribute views, the loading art, Team News and a match.
 
 16:9 joins variants.RELEASED only after a check 3 passes with these fixed.
 
+## Fixed for check 3 (20 Dec 2026, offline, from the check 2 dumps; checked in game at check 3)
+
+| Check 2 finding | Change | Measured on |
+|---|---|---|
+| Key Findings: chips over their text, profile table labels and pizza labels cut, the squad data view's names about six letters and its last column cut | Plugin 0.7.88 lays the page out for the width it has: finding panels a row so each keeps 430 units (five at 21:9 as before, three and two at 16:9); the team profile takes the width its pizza and tables need; value columns narrowed; the summary at least 480; the squad data view gives up columns (template, apps, then narrower numbers and texts, then key measures) until the longest name is whole; row 1 at least 410 high; the extremes chips wrap beside their label | c2kf, c2kfp |
+| Staff: the medical box went 445 / 481 units wide, then dropped its table; FM's coaching list cut names to one or two letters | At 1920 x 1080 FM uses its LoRes staff template, whose panel lines its children up at the start: the box now stretches to the panel itself (21:9 unchanged). The staff lists get widths from their texts (the team goes first at 16:9) | c2stm, c2staff, c2stfl |
+| Squad: Contract names, "Natural Fitn..." in Reports | Widths from the texts and ranked columns (see "Tables by FM's own rules") | c2sqc, c2sqr |
+| Portal Overview: Player Stats labels 32.4 units out on the left, fixture and league names cut | Player Stats keeps FM's two lines (label over the player); the league table's Pld, GD and Pts give 4-5 units each so the longest club name is whole; the fixture list's date, venue, result and competition are as wide as their contents and the club column has 130 (was 109) | c2pps, c2plt, c2pfx |
+| Squad Planner, Full Squad View: names cut in FM's 208-unit cards ("Aleksandar Spaso..."), "D (C)" broke across two lines | Cards 240 wide: the pitch's six lines are 262 units apart, so about 23 stay between card columns and a name gets 140 (the save's longest measure 136.4). The position line stays on one line at both shapes (FM's .body-xs-strong lets it wrap) | c2spl |
+| Around The World: seven cards and a third of an eighth in Today's Top Fixtures | This strip has no scroll buttons beside it, so it is 1,655.5 units (News Home's is 1,576): its cards are 237 wide there, seven whole cards (News Home and For You keep 226) | c2atw |
+| Fixture Schedule, past fixture: FM's small match header with empty space under it | FM draws the template its tile description gives for the slot's size, not the slot's own: MatchReportTileDescription's 4x4 entry now points at Outlier's 8x4 stats template too. FM's own layouts use that tile only at 4x2 and 2x2, so no FM screen changes | c2fsr |
+| Fixture Schedule, next fixture: prediction positions and percentages cut at both edges | FM centres the prediction at its own width (about 355 units) in a 288-unit tile: it is now never wider than its tile, and FM's bars give way (they shrink, the names and percentages don't) | c2fsr |
+| Medical Centre: "Returning" cut, a large empty area under four injuries | The injuries table at Large: name 245, injury 199, severity 99, treatment 85, target return 138, duration 124, so the return date is whole. Only the columns FM builds at Large change (the view lists some columns twice, for other breakpoints) | c2med |
+| Bookmark bar: about 500 units empty before "(+9)" on the Portal, 188 on Squad Planner | FM fits its count to its own fixed width for the layout (it measures each label: UpdateMaxBookmarks), not to the bar. The section tabs now take the free width, as in FM's own bar, and the bookmarks sit beside their "(+N)" and the menu at the bar's right end | c2bkm |
+
+Left as FM has them, with the reason: the Tactics selection list scrolls sideways because the dumped list is the test
+save's own custom view (23 columns resized by hand, 1,682.6 units in a 1,109.5-unit viewport); Outlier's own views are
+ranked at 16:9. More Stories headlines end in "..." where a headline is longer than FM's 312-unit news tile column (they
+are sentences; the competition hub is already at its least, 330). The empty area under a short injury list and
+Previous Meetings' partly shown last row are FM's lists: they fill and scroll with more rows.
+
 ## Tables by FM's own rules (20 Dec 2026, offline; checked in game at check 3)
 
 How FM 27.2.1 lays out a table's columns was read from its code (the streamed table's column filter and width share,
