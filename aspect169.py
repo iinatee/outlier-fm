@@ -127,6 +127,30 @@ RANKS = {
     'IndividualTrainingDetailedViewTable': (
         ('portrait-name-job', 'portrait-name-position', 'position', 'training-rating'),
         ('age', 'match-sharpness', 'condition-icon', 'training-happiness', 'training-workload')),
+    # ---- Club > Staff lists (about 725 units wide at 16:9; widths from table_fixes): the person, the job and the figures
+    #      the view is named for stay; the team ("Senior Squad" for nearly everyone) goes first. FM ranks none of these.
+    'NonPlayerStaffListTableCoachingAttributes': (
+        ('portrait-name', 'clubjob', 'attackingcoachingattribute', 'defendingcoachingattribute',
+         'goalkeepingcoachingattribute', 'fitnesscoachingattribute', 'possessioncoachingattribute',
+         'setpiecescoachingattribute', 'tacticalcoachingattribute', 'technicalcoachingattribute',
+         'workingwithyoungstersattribute'),
+        ('team',)),
+    'NonPlayerStaffListTableMedicalAttributes': (
+        ('portrait-name', 'clubjob', 'physiotherapyattribute', 'sportsscienceattribute', 'adaptabilityattribute',
+         'motivatingattribute'),
+        ('team',)),
+    'NonPlayerStaffListTableMentalAttributes': (
+        ('portrait-name', 'clubjob', 'adaptabilityattribute', 'authorityattribute', 'determinationattribute',
+         'motivatingattribute', 'peoplemanagementattribute', 'tacticalknowledgeattribute', 'negotiatingattribute'),
+        ('team',)),
+    'NonPlayerStaffListTableScoutingAttributes': (
+        ('portrait-name', 'clubjob', 'analysingdataattribute', 'judgingplayerabilityattribute',
+         'judgingplayerpotentialattribute', 'judgingstaffabilityattribute'),
+        ('team',)),
+    'NonPlayerStaffListTableContract': (
+        ('portrait-name', 'clubjob', 'context-contract-type', 'context-contract-wage-no-border',
+         'context-contract-expiry-date-small'),
+        ('team', 'nationality', 'fpt', 'age')),
 }
 
 

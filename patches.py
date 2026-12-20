@@ -240,7 +240,36 @@ class _Views:
         o, tt = self.views[v]; tt['m_tableView']['m_tableConfig'] = cols; o.save_typetree(tt); self.changed.append(v)
 
 
-@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists')
+STAFF_WIDTHS = {'portrait-name': (225.0, 120.0), 'team': (100.0, 80.0), 'clubjob': (185.0, 100.0),
+                'internationaljob': (185.0, 100.0)}
+STAFF_ATTRIBUTE_WIDTH = (46.0, 40.0)
+
+
+def staff_list_widths(views):
+    """Club > Staff lists (Coaching, Medical, Mental, Scouting and Contract views, club and national team; 20 Dec run,
+    dumps v1-0787/n1stc and n1stf). FM gives these columns no widths, so they take their defaults from FM's staff table
+    factory (name 120, team 100, job 128, every attribute 100) scaled to the table. At 21:9 the Coaching view's nine
+    attributes then took 78 units each for a 28-unit badge and cut the names to four or five letters (93 units of
+    1,015). Widths from the texts, measured with FM's font (ABC Social): longest name in the lists 183.5 units plus 36
+    for the picture and gaps; jobs up to "Head of Youth Development" 169 seen ("Under 23s Goalkeeping Coach" would be
+    183); "Senior Squad" 79.4 plus 16 of margins. Name 225, team 100 and job 185 keep those whole in the Contract view
+    too, whose other columns keep FM's widths; the attribute headers ("TCo",
+    "Mot") about 25. FM still scales the whole set to the table's width (the growth is left unset), so spare width
+    spreads over every column as before; the minimums are at or above the factory's. Returns the views changed.
+    views: {name: (object, typetree)} as _Views keeps them."""
+    changed = []
+    for v in sorted(views):
+        if not v.startswith('NonPlayerStaffListTable'): continue
+        o, tt = views[v]
+        for c in tt['m_tableView']['m_tableConfig']:
+            m, cid = c['m_columnMetadata'], c['m_columnID']
+            if cid in STAFF_WIDTHS: m['m_widthOverride'], m['m_minWidthOverride'] = STAFF_WIDTHS[cid]
+            elif cid.endswith('attribute'): m['m_widthOverride'], m['m_minWidthOverride'] = STAFF_ATTRIBUTE_WIDTH
+        o.save_typetree(tt); changed.append(v)
+    return changed
+
+
+@patch(TABLE_VIEWS, 'Tables: column sets for Squad Planner, scout reports, training, loans, in-match tactics, save lists, staff lists')
 def table_fixes(ctx):
     """Columns that were cut short or missing on smaller tables (see docs/CHANGES.md). From ctrl27-ultrawide."""
     V = _Views(ctx); views, col, setview = V.views, V.col, V.setview
@@ -317,6 +346,7 @@ def table_fixes(ctx):
                 # A1214-L12b (dump B19-l12-load): 170 left the name 258 of a 470 list; date text ~111 + padding fits 130
                 c['m_columnMetadata']['m_widthOverride'] = 130.0; c['m_columnMetadata']['m_minWidthOverride'] = 130.0
         o.save_typetree(tt); V.changed.append(v)
+    V.changed += staff_list_widths(views)
     return f'{len(set(V.changed))} views' if V.changed else None
 
 

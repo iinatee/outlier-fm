@@ -20,7 +20,9 @@ VIEWS = (['FirstTeamTable' + v for v in ('GeneralInfo', 'SelectionInfo', 'Contra
          + ['TacticTeamSelectionTableView' + v for v in ('OverviewSelectionInfo', 'PossessionSelectionInfo',
                                                          'BothSelectionInfo', 'OverviewFitness')]
          + ['RecruitmentFocusPlayerPoolTableOverview', 'RecruitmentSquadPlannerTable', 'PlayerLoansCompactTable',
-            'IndividualTrainingDetailedViewTable'])
+            'IndividualTrainingDetailedViewTable']
+         + ['NonPlayerStaffListTable' + v for v in ('CoachingAttributes', 'MedicalAttributes', 'MentalAttributes',
+                                                    'ScoutingAttributes', 'Contract')])
 
 
 class _View:
