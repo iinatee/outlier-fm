@@ -51,7 +51,7 @@ RANKS = {
     'FirstTeamTablePlayingTime': (
         _SQUAD + ('age', 'position', 'playing-time', 'actual-playing-time', 'playing-time-happiness',
                   'stats-overall-appearances'),
-        ('promises-count', 'stats-minutes-per-game', 'stats-starting-appearances', 'form', 'average-rating',
+        ('promises-count', 'stats-minutes', 'stats-starting-appearances', 'form', 'average-rating',
          'future-playing-time')),
     'FirstTeamTableDynamics': (
         _SQUAD + ('personality', 'morale', 'hierarchy', 'social-group', 'hierarchy-overall-happiness'),
@@ -205,10 +205,12 @@ WIDTHS_169 = {
     'PortalLeagueTableTableViewSettings': {'games-played': (36.0, 32.0), 'goal-difference': (40.0, 36.0),
                                            'points': (40.0, 36.0)},
     # club names cut at 90 units ("FC Groning...", "Bayern Mü..."; dump c2pfx) while Venue held "H" in 50 and Result
-    # "2 - 0" in 68: each column as wide as its contents and header need (the check's screenshot: dates up to 60 units,
-    # result 49, competition 58 with "UCL"), the club column the rest: 130, names up to about 110 whole
-    'PortalFixtureScheduleTableViewSettings': {'date': (66.0, 66.0), 'club': (100.0, 85.0), 'venue': (42.0, 42.0),
-                                               'result': (56.0, 56.0), 'comp': (70.0, 66.0)},
+    # "2 - 0" in 68: each column as wide as its contents and header need (the check's screenshot: result 49,
+    # competition 58 with "UCL", 69 with "KNVB"), the club column the rest: 130, names up to about 110 whole. The date
+    # cell (ShortestDateNoBorderCell) is its text after a 4-unit margin: 66 cut "23/10/33" (66.4) in check 3, and the
+    # widest ("09/09/40") needs 71.6. Venue's "H" needs 26 (8-unit margins), so it gives 4 and Result 2 to the date.
+    'PortalFixtureScheduleTableViewSettings': {'date': (72.0, 72.0), 'club': (100.0, 85.0), 'venue': (38.0, 38.0),
+                                               'result': (54.0, 54.0), 'comp': (70.0, 66.0)},
     # Medical Centre > Current Injuries (16:9 checks 1-2, S12, dump c2med): the table is 934.5 units with FM's selection
     # column, and FM's own widths (all grow -1, so scaled to the room: x 0.71) left Returning 106.5, cutting its
     # "11 days - 4 weeks" (102.6 at 12 px in a pill: 120 needed) while Player had 272 for names that start 78.7 in

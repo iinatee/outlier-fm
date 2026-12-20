@@ -281,7 +281,15 @@ def staff_list_widths(views):
 # columns grow with the table in proportion (grow weight -1), so spare width spreads over every column instead of
 # opening a gap after the name. Each view ranks its columns (aspect169.RANKS, at both aspects): where a table is
 # narrower than the view, the least useful columns are left out instead of every column being squeezed.
+# The 0.7.88 run (20 Dec, both aspects) found the rest: FM's expiry cell (ExpiryDateCell) puts a 16-unit clock and a
+# 4-unit gap before the date and 4 after it inside its 8 of padding, so a date needs its text plus 32: "30/6/2034" 108,
+# the widest ("30/10/2030") 115; 95 showed "30/6/20...". The Contract view's headers "Wage Of Offered Contract" and
+# "Expiry Date Of Offered Contract" (ABC Social Condensed 12 plus 10.5) need 127 and 152. Media Handling up to
+# "Outspoken, Volatile, Confrontational" 263. Mins/Gm showed FM's raw number ("76.55555..."): Mins, a whole number,
+# takes its place. Injuries (FM's view): the injury's icon and "A moderate ankle ligament sprain" 269.
 SQUAD_NAME = 216.0
+EXPIRES = 116.0
+PLANNER_NAME = 200.0
 _SQUAD_HEAD = [('position-dropdown', 110, 100), ('inf-team', 50, 47), ('portrait-name', SQUAD_NAME, 200)]
 SQUAD_VIEWS = {   # view: [(column, width, minimum)]
     # General Info is the one to leave selected: who they are, whether they're ready, how they're doing, whether
@@ -293,7 +301,7 @@ SQUAD_VIEWS = {   # view: [(column, width, minimum)]
         ('condition-icon', 40, 36), ('match-sharpness', 40, 36), ('morale-icon-only', 46, 40), ('average-rating', 60, 56),
         ('stats-overall-appearances', 55, 50), ('goals', 42, 40), ('expected-goals', 50, 46),
         ('stats-overall-assists', 46, 42), ('expected-assists', 50, 46), ('playing-time', 196, 180),
-        ('hierarchy-overall-happiness', 130, 116), ('wage', 100, 95), ('contract-expiry-date', 95, 90),
+        ('hierarchy-overall-happiness', 130, 116), ('wage', 100, 95), ('contract-expiry-date', EXPIRES, 110),
         ('transfer-value', 150, 140)],
     'FirstTeamTableSelectionInfo': _SQUAD_HEAD + [('position', 140, 120), ('condition-icon', 44, 40),
         ('match-sharpness', 44, 40), ('morale-icon-only', 44, 36), ('overall-injury-risk', 108, 100), ('form', 80, 64),
@@ -302,23 +310,23 @@ SQUAD_VIEWS = {   # view: [(column, width, minimum)]
         ('stats-minutes', 60, 54), ('playing-time-happiness', 140, 130), ('tactical-effectiveness-gauge', 80, 70),
         ('yellow-cards', 44, 40)],
     'FirstTeamTableContract': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('playing-time', 196, 180),
-        ('contract-status', 120, 110), ('wage', 100, 95), ('contract-expiry-date', 95, 90), ('transfer-value', 150, 140),
-        ('min-fee-release-clause', 145, 130), ('yearly-wage-rise-clause', 100, 90), ('contract-offered-wage', 100, 95),
-        ('contract-offered-expiry-date', 95, 90)],
+        ('contract-status', 120, 110), ('wage', 100, 95), ('contract-expiry-date', EXPIRES, 110),
+        ('transfer-value', 150, 140), ('min-fee-release-clause', 145, 130), ('yearly-wage-rise-clause', 100, 90),
+        ('contract-offered-wage', 127, 116), ('contract-offered-expiry-date', 152, 116)],
     'FirstTeamTableDevelopment': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('personality', 150, 140),
         ('ability-progress-small', 150, 120), ('scout-opinion-current-ability', 80, 76),
         ('scout-opinion-potential-ability', 80, 76), ('training-rating', 90, 80), ('training-additional-focus', 166, 150),
         ('recent-training-changes', 150, 110), ('training-load-small', 100, 90), ('assistant-opinion-best-role', 62, 56)],
     'FirstTeamTablePlayingTime': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('playing-time', 196, 180),
         ('actual-playing-time', 196, 180), ('future-playing-time', 196, 180), ('playing-time-happiness', 140, 130),
-        ('stats-overall-appearances', 55, 50), ('stats-starting-appearances', 50, 44), ('stats-minutes-per-game', 80, 70),
+        ('stats-overall-appearances', 55, 50), ('stats-starting-appearances', 50, 44), ('stats-minutes', 60, 54),
         ('promises-count', 60, 54), ('form', 80, 64), ('average-rating', 60, 56)],
     'FirstTeamTableDynamics': _SQUAD_HEAD + [('age', 45, 40), ('nation-small', 70, 64), ('personality', 150, 140),
         ('morale', 116, 104), ('hierarchy', 200, 180), ('social-group', 212, 190), ('hierarchy-overall-happiness', 130, 116),
-        ('promises-count', 60, 54), ('media-handling', 180, 120), ('playing-time-happiness', 140, 130)],
+        ('promises-count', 60, 54), ('media-handling', 270, 190), ('playing-time-happiness', 140, 130)],
     'FirstTeamTableTransfer': _SQUAD_HEAD + [('age', 45, 40), ('position', 140, 120), ('transfer-status', 160, 130),
         ('loan-status', 160, 130), ('asking-price', 90, 80), ('transfer-value', 150, 140), ('wage', 100, 95),
-        ('contract-expiry-date', 95, 90), ('contract-transfer-options', 180, 150), ('agent', 170, 150)],
+        ('contract-expiry-date', EXPIRES, 110), ('contract-transfer-options', 180, 150), ('agent', 170, 150)],
 }
 # FM's own squad views keep their columns and FM's ranks; their widths change. Every one: the position picker 110
 # (FM's 150 holds "WB (R)" and its arrow in 105) and the name SQUAD_NAME (FM's 200 cut the longest names at both
@@ -333,7 +341,7 @@ FM_SQUAD_WIDTHS = {   # view: {column: (width, minimum)}
         'scout-opinion-potential-ability': (80, 76), 'tactical-effectiveness-gauge': (84, 76),
         'scouted-strongest-area-of-game': (122, 116), 'scouted-weakest-area-of-game': (122, 116),
         'condition-icon': (40, 36), 'fatigue-icon': (48, 44), 'injury-susceptibility-small': (118, 110)},
-    'FirstTeamTableInjuries': {'position': (140, 120), 'injury': (220, 200), 'injury-date-small': (95, 90),
+    'FirstTeamTableInjuries': {'position': (140, 120), 'injury': (270, 250), 'injury-date-small': (95, 90),
         'injury-time-missed': (84, 80), 'condition-icon': (40, 36), 'match-sharpness': (40, 36),
         'injury-susceptibility-small': (118, 110), 'fatigue-icon': (48, 44), 'match-load-small': (92, 84),
         'training-load-small': (92, 84), 'injury-risklevel': (108, 100), 'recurring-injury': (160, 150)},
@@ -379,13 +387,26 @@ def table_fixes(ctx):
     V = _Views(ctx); views, col, setview = V.views, V.col, V.setview
     copy = _copy
     SP = 'RecruitmentSquadPlannerTable'
-    setview(SP, [col('drag-column-icon-position', frm=SP), col('inf-squad-planner', frm=SP), col('name-playingtime', frm=SP),
+    # The name column held FM's 138 (169 at 21:9, 140 at 16:9: "Juan Fernando Tr...", "Domestic Cup Goalkee...",
+    # "Thabiso Bartl..." in the 0.7.88 run). Its cell needs the name (14 px) plus 34 (padding and the report icon) and,
+    # under it, the agreed playing time (12 px) plus 28: "Aleksandar Spasojevic" 193, "Hot Prospect for the Future" 192.
+    setview(SP, [col('drag-column-icon-position', frm=SP), col('inf-squad-planner', frm=SP),
+        col('name-playingtime', PLANNER_NAME, 190, frm=SP),
         col('age', 60, 60, -1), col('scouted-best-position-and-short-role-and-widget', 180, 160, frm=SP),
         col('ip-star-range-for-squad-planner-season', frm=SP), col('potential-ability-stars', 100, 100, -1),
-        col('contract-expiry-date', 100, 100, -1), col('wage', 95, 90, -1), col('transfer-value', 170, 160, frm=SP),
+        col('contract-expiry-date', EXPIRES, 110, -1), col('wage', 95, 90, -1), col('transfer-value', 170, 160, frm=SP),
         col('tactical-effectiveness-gauge-for-position-and-tactic', 85, 80, frm=SP), col('remove-column', frm=SP)])
     # (Position, Expires, Wage and Effectiveness are as narrow as their contents allow, so the player's name has room in the
     #  half-width Position view: about 70px more than before.)
+    # The planner's other two views (Form and Reports in its view list) keep FM's columns; their name column gets the
+    # same width (FM's 138 scaled to about 180 at 16:9 would still cut the longest names).
+    for v in ('RecruitmentSquadPlannerTableFormOverall', 'RecruitmentSquadPlannerTableReports'):
+        if v not in views: print('SKIP: view not found', v); continue
+        o, tt = views[v]
+        named = [c for c in tt['m_tableView']['m_tableConfig'] if c['m_columnID'] == 'name-playingtime']
+        if len(named) != 1: print(f'SKIP: {v} has {len(named)} name-playingtime columns'); continue
+        m = named[0]['m_columnMetadata']; m['m_widthOverride'], m['m_minWidthOverride'] = PLANNER_NAME, 190.0
+        o.save_typetree(tt); V.changed.append(v)
     # Recruitment Focus > Overview (A5 E3/S28): the columns were stretched ~1.6x over 1,745px, leaving a ~190px gap after
     # Club. Ability, potential, wage and expiry (from the focus General Info view) fill it at natural widths instead.
     RF, RG = 'RecruitmentFocusPlayerPoolTableOverview', 'RecruitmentFocusPlayerPoolTableGeneralInfo'
@@ -393,7 +414,7 @@ def table_fixes(ctx):
         col('age', 50, 50, frm=RF), col('club-icon-only-small', frm=RF), col('scouted-best-position-and-role', 180, 160, frm=RF),
         col('scout-opinion-current-ability', 110, 100, frm=RG), col('scout-opinion-potential-ability', 110, 100, frm=RG),
         col('tactical-effectiveness-gauge', 100, 90, frm=RF), col('club-and-division', 170, 150, frm=RF),
-        col('wage', 110, 100, frm=RG), col('contract-expiry-date', 110, 100, frm=RG), col('transfer-value', 160, 150, frm=RF),
+        col('wage', 110, 100, frm=RG), col('contract-expiry-date', EXPIRES, 110, frm=RG), col('transfer-value', 160, 150, frm=RF),
         col('recommendation-short-text', 140, 140, frm=RF), col('recommendation-grade-only', frm=RF)])
     # Medical Centre > Risk Assessment 8x4 (A5 S29, dump B31-s35-risk): the zero-width columns shared 608 px as 196/313/98 and
     # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
@@ -404,7 +425,7 @@ def table_fixes(ctx):
     ST = 'SearchResultsTableScoutTransfer'
     setview(ST, [col('inf-recruitment', frm=ST), col('portrait-name', frm=ST), col('age', frm=ST),
         col('scouted-best-position', 90, 80, -1), col('club-player-search', frm='SearchResultsTableContract'),
-        col('club-icon-only-small', frm='SearchResultsTableContract'), col('contract-expiry-date', 110, 100, -1),
+        col('club-icon-only-small', frm='SearchResultsTableContract'), col('contract-expiry-date', EXPIRES, 110, -1),
         col('scouting-costs', frm=ST), col('transfer-value', frm=ST), col('scouted-min-wage', frm=ST), col('scouted-max-wage', frm=ST),
         col('scout-opinion-current-ability', frm=ST), col('scout-opinion-potential-ability', frm=ST),
         col('tactical-effectiveness-gauge', frm='SearchResultsTableScoutPosition'),
@@ -665,6 +686,7 @@ def _ultrawide(ctx, step):
     uw.SRC, uw.OUT = ctx.src, None
     uw.STAT_PANELS = uw.KEY_FINDINGS_FOLD = False      # the Data Hub plugin draws the pizzas in FM's own charts
     uw.ALL_BOOKMARKS = ctx.aspect != '16:9'            # 16:9 check (S4): FM's own count of bookmarks at 16:9 (all_bookmarks)
+    uw.PLANNER_XI_NARROW = ctx.aspect == '16:9'        # 0.7.88 run: the planner's first XI table at 16:9 keeps five columns
     uw.load = lambda name: ctx.env
     uw.save = lambda env, name: None
     out = io.StringIO()

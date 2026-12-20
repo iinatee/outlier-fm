@@ -54,8 +54,8 @@ LEFT_OUT = {
         '16:9': {'training-additional-focus', 'recent-training-changes', 'training-load-small'},
         '16:9 maximised': {'assistant-opinion-best-role'}, '21:9': set(), '21:9 maximised': set()},
     'FirstTeamTablePlayingTime': {
-        '16:9': {'future-playing-time', 'stats-minutes-per-game', 'promises-count', 'form', 'average-rating'},
-        '16:9 maximised': {'stats-starting-appearances', 'stats-minutes-per-game', 'promises-count'}, '21:9': set(),
+        '16:9': {'future-playing-time', 'stats-minutes', 'promises-count', 'form', 'average-rating'},
+        '16:9 maximised': {'stats-starting-appearances', 'stats-minutes', 'promises-count'}, '21:9': set(),
         '21:9 maximised': set()},
     'FirstTeamTableDynamics': {
         '16:9': {'age', 'nation-small', 'promises-count', 'media-handling', 'playing-time-happiness'},
@@ -138,7 +138,7 @@ FM_FACTORY = {
     'injury-risklevel': (100, 100), 'recurring-injury': (100, 100), 'overall-injury-risk': (100, 100)}
 FM_LEFT_OUT = {
     'FirstTeamTableReports': {'16:9': {'fatigue-icon', 'injury-susceptibility-small'}},
-    'FirstTeamTableInjuries': {'16:9': {'match-load-small', 'training-load-small', 'injury-risklevel',
+    'FirstTeamTableInjuries': {'16:9': {'fatigue-icon', 'match-load-small', 'training-load-small', 'injury-risklevel',
                                         'recurring-injury'},
                                '16:9 maximised': {'recurring-injury'}},
     'FirstTeamTableRiskAssessment': {'16:9': {'recurring-injury'}},
@@ -205,3 +205,13 @@ def test_a_missing_column_is_reported(capsys):
     v = _View('FirstTeamTableReports', [('position-dropdown', 0, 0, 15), ('portrait-name', 0, 0, 30)])
     P.squad_fm_widths({'FirstTeamTableReports': (v, v.read_typetree())})
     assert 'SKIP: FirstTeamTableReports has no column' in capsys.readouterr().out
+
+
+def test_expiry_dates_have_room_for_the_clock():
+    """FM's ExpiryDateCell: 8 of padding, a 16-unit clock, a 4-unit gap, the date and a 4-unit margin (0.7.88 run:
+    "30/6/20..." at 95). The widest date ("30/10/2030", 82.9 at 14 px on Larger text) needs 114.9."""
+    assert P.EXPIRES >= 114.9
+    for v, spec in P.SQUAD_VIEWS.items():
+        for c, w, _ in spec:
+            if c in ('contract-expiry-date', 'contract-offered-expiry-date'):
+                assert w >= P.EXPIRES, (v, c, w)

@@ -196,7 +196,8 @@ def test_portal_names_whole_at_16x9():
                    FIXTURE_FACTORY, FIXTURE_ROW_169)
     assert set(fx) == {'date', 'club', 'venue', 'result', 'comp'}
     assert fx['club'] - 19.3 >= 106.0 + 1   # "PSV Eindhoven" at 14 px (cut to "PSV Eindh..." in the check)
-    assert (fx['date'], fx['result'], fx['comp']) == (66.0, 56.0, 70.0)   # their contents: 60, 49, 58 (69 with "KNVB")
+    assert (fx['date'], fx['result'], fx['comp']) == (72.0, 54.0, 70.0)   # their contents: 71.6, 49, 58 (69 with "KNVB")
+    assert fx['venue'] >= 26.0                                                # "H" between 8-unit margins
     assert sum(fx.values()) <= FIXTURE_ROW_169
 
 

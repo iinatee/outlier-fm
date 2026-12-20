@@ -193,7 +193,7 @@ instead of opening a gap after the name. Each view ranks its columns at both sha
 | Selection Info | player of the match, minutes, playing time happiness, tactical fit | nothing | nothing | nothing |
 | Contract | playing time, yearly rise, offered wage and expiry | offered wage and expiry | nothing | nothing |
 | Development | additional focus, recent changes, training load | best role | nothing | nothing |
-| Playing Time | future, minutes a game, promises, form, average rating | starts, minutes a game, promises | nothing | nothing |
+| Playing Time | future, minutes, promises, form, average rating | starts, minutes, promises | nothing | nothing |
 | Dynamics | age, nation, promises, media handling, playing time happiness | media handling | nothing | nothing |
 | Transfer | wage, expiry, transfer options, agent | transfer options | nothing | nothing |
 
@@ -209,3 +209,42 @@ Contract keep every name. The national-team views (seen only when managing a nat
 Contract (national) shows names 162 at 21:9 (FM's own 103).
 
 Check 3 confirms these by dumping the squad table's header and rows at both shapes, normal and maximised.
+
+## In-game check 3 (20 Dec 2026 17:37-17:44, plugin 0.7.88 and the check 2 changes)
+
+FM in a 1920 x 1080 window on the test save, then put back to 21:9 (FM's display and all 24 replaced files, read back).
+Log: Fm Skin/workflow/dumps/v1-169-b169c/. No screenshots kept.
+
+| Check 2 finding | Check 3 |
+|---|---|
+| Key Findings | Verified: three and two panels, chips beside their text, pizza labels whole, the squad data view's names up to 169 units whole |
+| Staff box | Verified: 450 x 528, one column (medical club by club: one column of 14 of 18) |
+| Bookmark bar | Verified on the Portal and Squad Planner |
+| Squad Contract and Reports | Verified: names whole ("Natural Fitness" whole). New: the Expires date cut ("30/6/20...") in General Info, Contract and Transfer |
+| Full Squad View | Verified: cards, names and "D (C)" on one line |
+| Around The World | Verified: seven whole cards |
+| Fixture Schedule | Verified: the past fixture on the 8x4 stats template; the 4x4 prediction rows whole. New: Competition cut ("UEFA Champions Lea...") and the 4x4 preview's club names ("FC Groning...") |
+| Portal Overview | Partly: Player Stats on two lines and league names whole; the fixture list cut "Bayern Münc..." and its dates ("23/10/...") |
+| Medical Centre | Partly: Returning text whole, but the longest chip's right edge clipped; Injury Details and Target Match cut |
+
+Also new at 16:9: Squad Planner names cut in both Position view tables ("Thabiso Bartl..."); the Club > Staff medical
+list cut a name ("Geoffrey Van Overschel...") and the coaching list a job ("Head of Youth Developm..."); the medical
+box's subtitle ran past the box. FM's own tiles, left as they are: Competitions hub tables, the Staff overview's
+Coaches line under its icons, the Tactics tile's formation name.
+
+## Fixed for check 4 (20 Dec 2026, offline; plugin 0.7.89)
+
+| Finding (shape) | Change |
+|---|---|
+| Expires cut (both) | FM's expiry cell puts a 16-unit clock and a 4-unit gap before the date and 4 after it inside 8 of padding: a date needs its text plus 32 ("30/6/2034" 108, the widest 115). Every expiry column Outlier sizes is 116 (squad views, Squad Planner, Recruitment focus, Player Search scouting) |
+| Contract headers "Wage Of Offered Co...", "Expiry Date Of Offe..." (21:9) | 127 and 152, from the header texts |
+| Media Handling cut (21:9) | 270: "Outspoken, Volatile, Confrontational" needs 263 |
+| Injuries' injury cut (21:9) | 270 with its icon: "A moderate ankle ligament sprain" needs 268. At 16:9 the view now leaves out fatigue too |
+| Mins/Gm showed FM's raw number ("76.55555...") | the Playing Time view shows Mins (whole minutes) in its place |
+| Squad Planner names (both) | The Planning view's name column 200 (FM's 138): the name plus 34 and the playing time under it plus 28 ("Aleksandar Spasojevic" 193, "Hot Prospect for the Future" 192); its Form and Reports views too. At 16:9 the Planning view leaves out wage, value, expiry and the effectiveness gauge (ranked); the first XI table keeps five columns (name, the two role ratings, the gauge, average rating), the name 225 at about 665 units; 21:9 keeps thirteen (player of the match awards left out so the longest name is whole) |
+| Portal fixture dates (16:9) | date 72 (the widest short date needs 71.6), venue 38 ("H" needs 26), result 54; the club keeps 130 |
+| Medical box subtitle (16:9) | the short form, "top 14 of 18 on each club's average" (about 270 units with ", and ours") |
+
+Measured at check 4 before changing (the evidence offline doesn't settle them): the Club > Staff medical and coaching
+lists' widths at 16:9, the Medical Centre's Returning chip, the Fixture Schedule's competition column and the 4x4 match
+preview's club names.

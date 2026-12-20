@@ -31,6 +31,20 @@ STAT_PANELS = True
 KEY_FINDINGS_FOLD = True
 # every bookmark in the header bar (step 3 of ui_trees); Outlier's 16:9 build keeps FM's own count and its "(+N)" menu
 ALL_BOOKMARKS = True
+# Squad Planner, Position view: the first XI table's columns (FM's table factory widths, shared out to the table's width).
+# 21:9 (1,239 units of columns): thirteen, the name 226 (with player of the match awards too it had 214, a unit short of
+# the test save's longest name: 159 after the 55 of portrait and gaps). Outlier's 16:9 build (about 665 units) takes the
+# second list: the thirteen would leave the name 122 (about eight letters); these five (590 at the factory's widths)
+# leave it 225.
+PLANNER_XI_COLUMNS = (
+    'portrait-name', 'assistant-opinion-current-ability-in-selected-ip-role',
+    'assistant-opinion-current-ability-in-selected-oop-role', 'tactical-effectiveness-role-suitability',
+    'tactical-effectiveness-gauge', 'form', 'last-five-matches-rating', 'average-rating', 'stats-overall-appearances',
+    'goals', 'expected-goals', 'stats-overall-assists', 'expected-assists')
+PLANNER_XI_COLUMNS_NARROW = (
+    'portrait-name', 'assistant-opinion-current-ability-in-selected-ip-role',
+    'assistant-opinion-current-ability-in-selected-oop-role', 'tactical-effectiveness-gauge', 'average-rating')
+PLANNER_XI_NARROW = False
 
 BUNDLES = ('ui-tableviews_assets_all.bundle', 'ui-tileslayouts_assets_all.bundle',
            'ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle',
@@ -1077,7 +1091,7 @@ def ui_trees():
         # - The first XI (the active tactic's picked players, Team.Tactic.FirstTeamPlayers, as FM's Match Squad tile lists them)
         #   in a table built like that tile's: how well each plays their In and Out of Possession roles (the assistant's star
         #   rating in the selected role), their role suitability and overall effectiveness in the tactic, then their form, last five
-        #   ratings, season average, appearances, goals, xG, assists, xA and player of the match awards. Weak roles and poor form show as low stars, short gauges and red ratings;
+        #   ratings, season average, appearances, goals, xG, assists and xA (PLANNER_XI_COLUMNS; five of them at 16:9). Weak roles and poor form show as low stars, short gauges and red ratings;
         #   any column sorts by clicking its header. (This replaced a row of the full squad plan's position cards, which
         #   repeated FM's own Full Squad view.)
         # - The issues are the list on FM's Squad Planner portal tile (SquadPlannerTile_8x4): its heading (the count of issues),
@@ -1108,11 +1122,8 @@ def ui_trees():
             xd = t.sd(t.refs[xi])['data']
             xd['Binding']['m_kind'] = 1; xd['Binding']['m_direct']['Path']['m_path'] = 'Team.Tactic.FirstTeamPlayers'
             xd['InitFunction']['m_target']['m_guid'] = '07913d3a50d1722459665dca2bf524a3'
-            xd['InitFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(string_list_arg([
-                'portrait-name', 'assistant-opinion-current-ability-in-selected-ip-role',
-                'assistant-opinion-current-ability-in-selected-oop-role', 'tactical-effectiveness-role-suitability',
-                'tactical-effectiveness-gauge', 'form', 'last-five-matches-rating', 'average-rating', 'stats-overall-appearances',
-                'goals', 'expected-goals', 'stats-overall-assists', 'expected-assists', 'stats-player-of-the-match']))
+            xd['InitFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(string_list_arg(list(
+                PLANNER_XI_COLUMNS_NARROW if PLANNER_XI_NARROW else PLANNER_XI_COLUMNS)))
             # (no Picked column: FM's picked-position dropdown needs the Tactics screen's context and stayed empty here)
             xd.update({'ResizeColumnWidthsToFit': 1, 'ResizeColumnWidthsToFit_UxmlAttributeFlags': 1, 'DisableSorting': 0, 'name': 'CtrlFirstXITable',
                        'pickingMode': 0, 'SetIgnorePickingMode': 0})     # the tile's copy ignored the mouse; here headers sort and names open profiles
