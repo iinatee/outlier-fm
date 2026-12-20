@@ -87,10 +87,11 @@ def all_bookmarks(ctx):
     # screen the last bookmark was cut. The class lets the stylesheet make that slot fill the bar (chrome.uss).
     from engine import Tree
     t = Tree(o); area = t.with_class('tile-mockups-navigation-hi-res-bookmarks-secondary-nav')
-    if len(area) != 1: print('SKIP: bookmarks area not found once in SecondaryNavigationBar'); return f'{n} list'
+    # (at 16:9 nothing was changed when the slot can't be tagged: no change reported)
+    if len(area) != 1: print('SKIP: bookmarks area not found once in SecondaryNavigationBar'); return f'{n} list' if whole else None
     slot = t.refs[area[0]]['data']['m_Parent']['rid']
     if t.sd(t.refs[slot])['data'].get('Binding', {}).get('m_direct', {}).get('Path', {}).get('m_path') != 'showbookmarks':
-        print('SKIP: bookmarks slot is not the showbookmarks SIVisible'); return f'{n} list'
+        print('SKIP: bookmarks slot is not the showbookmarks SIVisible'); return f'{n} list' if whole else None
     t.add_class(slot, 'olr-bookmarks-slot'); t.save()
     return f'{n} list, slot tagged' if whole else 'slot tagged (16:9: FM\'s own count of bookmarks and its "(+N)" menu)'
 

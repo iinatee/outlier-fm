@@ -35,6 +35,9 @@ USS_EDITS = {'21:9': [], '16:9': [
     ('styles/ultrawide.uss', '#numeric-values-container', None),
     ('styles/ultrawide.uss', '#numeric-values-container > #left-side, #numeric-values-container > #right-side', None),
     ('styles/ultrawide.uss', '#numeric-values-container .body-large-16px-bold', None),
+    # 16:9 check (20 Dec, S4): FM's own count of bookmarks stays at 16:9 (patches.all_bookmarks), so its "(+N)", the number
+    # of bookmarks the bar leaves to the menu beside it, shows again (21:9 lists them all and hides it).
+    ('styles/chrome.uss', '#BookmarksText', None),
 ]}
 
 

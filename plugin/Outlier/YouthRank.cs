@@ -275,9 +275,9 @@ internal static class YouthRank
 
     internal static float Used(Layout f) => Fixed + f.Per * f.RowH;
 
-    // The texts most likely to be the widest among the first `count` lines: the k longest (by length; each text once).
-    // Youth measures only these (a measure is a call into the game's text engine).
-    internal static List<string> Longest(IReadOnlyList<Line> lines, int count, Func<P, string> text, int k = 4)
+    // Every text among the first `count` lines, each once, longest first (equal lengths by text): Youth measures them
+    // in that order, a few a frame, so the likely widest are measured first.
+    internal static List<string> Texts(IReadOnlyList<Line> lines, int count, Func<P, string> text)
     {
         var all = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -290,7 +290,6 @@ internal static class YouthRank
             if (s.Length > 0 && seen.Add(s)) all.Add(s);
         }
         all.Sort((a, b) => b.Length != a.Length ? b.Length.CompareTo(a.Length) : string.CompareOrdinal(a, b));
-        if (all.Count > k) all.RemoveRange(k, all.Count - k);
         return all;
     }
 
@@ -320,11 +319,132 @@ internal static class YouthRank
         int ranked = lines.Count(l => l.Place > 0), sum = 0;
         foreach (var l in lines) sum += l.Place;
         var (age, rating, onLoan) = TeamSums(ps);
-        var names = Longest(lines, lines.Count, p => p.Name);
-        var teams = Longest(lines, lines.Count, p => TeamCell(p, "C"));
+        var names = Texts(lines, lines.Count, p => p.Name);
+        var teams = Texts(lines, lines.Count, p => TeamCell(p, "C"));
         string s = TeamFacts(3, onLoan, age, rating) + RatingText(lines[0].P.Rating) + Tag("C U19s", "C");
-        var f = Fit(1000f, 400f, lines.Count, 100f, 100f);
+        var tm = new TextMeasure();
+        tm.Start(1, lines.Count, names, teams, 0f);
+        int went = tm.Step((k, t) => t.Length * 7f + k, () => true) + (tm.Look(0.1f) ? 1 : 0);
+        var (tmn, tmt) = tm.Widths();
+        var f = Fit(1000f, 400f, lines.Count, tmn, tmt);
         float x = Apps("12 (3)") + Rating("6.92") + MinGames(ps) + RowNeed(100f, 100f) + f.Per + Used(f) + MostShown(400f, lines.Count);
-        return byLink + byName + byName2 + ranked + sum + names.Count + teams.Count + s.Length + (Fits(400f) ? 1 : 0) + (int)x;
+        return byLink + byName + byName2 + ranked + sum + names.Count + teams.Count + s.Length + (Fits(400f) ? 1 : 0) + (int)x + went;
+    }
+}
+
+
+// 0.7.87 (code review): the measuring of the youth box's texts as pure logic (Youth gives it the measures, from hidden
+// labels in FM's column): the texts of the lines the box can show, names twice (kind 0: FM's name style; 1: a plain label)
+// and team cells once (kind 2), a few a frame, each text's width kept for the session; the wait for the labels, ended
+// after Wait seconds of looks (a look more than Gap after the last starts the wait again: looks broken off by a read or
+// the panel going are no reason to give up at once).
+internal sealed class TextMeasure
+{
+    internal const float Wait = 1f, Gap = 0.5f;
+    internal const int KeptMax = 512;
+    internal const float NotReady = -1f;    // what a measure gives when its label has not had its style yet
+    private readonly Dictionary<string, float>[] _kept =
+        { new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal) };
+    private readonly List<string> _names = new(), _teams = new();
+    private int _ver = -1, _most = -1, _at, _bad;
+    private float _since = -1f, _last = -1f;
+    internal float NameS, NameL, Team;      // the widest so far: names in FM's name style, plain; team cells
+    internal string NameSText = "", NameLText = "", TeamText = "";
+
+    internal int Count => _names.Count + _teams.Count;
+    internal float LastLook => _last;
+    internal int At => _at;
+    internal int Bad => _bad;
+    internal bool For(int ver, int most) => _ver >= 0 && _ver == ver && _most == most;
+    internal bool Done => _ver >= 0 && _at >= Count && _bad == 0;
+    internal bool Pending => _ver >= 0 && !Done;
+    internal float NameW => Math.Max(NameS, NameL);
+    internal string NameText => NameS >= NameL ? NameSText : NameLText;
+
+    // A new measuring, for a read (ver) and the lines the box can show (most).
+    internal void Start(int ver, int most, IEnumerable<string> names, IEnumerable<string> teams, float now)
+    {
+        _ver = ver; _most = most;
+        _names.Clear(); if (names != null) _names.AddRange(names);
+        _teams.Clear(); if (teams != null) _teams.AddRange(teams);
+        Pass();
+        _since = _last = now;
+    }
+
+    // No measuring under way (the widths kept per text stay).
+    internal void Stop() { _ver = _most = -1; _since = _last = -1f; }
+
+    // The labels were made again: the wait starts again.
+    internal void Restart(float now) { if (_ver >= 0) _since = now; }
+
+    // A look waiting for the widths: true once the wait is over.
+    internal bool Look(float now)
+    {
+        if (now - _last > Gap) _since = now;
+        _last = now;
+        return now - _since >= Wait;
+    }
+
+    private void Pass()
+    {
+        _at = _bad = 0;
+        NameS = NameL = Team = 0f;
+        NameSText = NameLText = TeamText = "";
+    }
+
+    // Goes through texts while more() says there is time (one at least), measuring with measure(kind, text) those not
+    // kept; stops at a label not ready. Texts measured as nothing are tried again on the next call. Returns the texts gone
+    // through.
+    internal int Step(Func<int, string, float> measure, Func<bool> more)
+    {
+        if (!Pending) return 0;
+        if (_at >= Count) Pass();
+        int went = 0;
+        while (_at < Count && (went == 0 || more()))
+        {
+            if (_at < _names.Count)
+            {
+                string s = _names[_at];
+                float a = Get(0, s, measure), b = Get(1, s, measure);
+                if (a == NotReady || b == NotReady) break;
+                if (float.IsNaN(a) || float.IsNaN(b)) _bad++;
+                else
+                {
+                    if (a > NameS) { NameS = a; NameSText = s; }
+                    if (b > NameL) { NameL = b; NameLText = s; }
+                }
+            }
+            else
+            {
+                string s = _teams[_at - _names.Count];
+                float t = Get(2, s, measure);
+                if (t == NotReady) break;
+                if (float.IsNaN(t)) _bad++;
+                else if (t > Team) { Team = t; TeamText = s; }
+            }
+            _at++; went++;
+        }
+        return went;
+    }
+
+    private float Get(int kind, string s, Func<int, string, float> measure)
+    {
+        var kept = _kept[kind];
+        if (kept.TryGetValue(s, out var w)) return w;
+        w = measure(kind, s);
+        if (w == NotReady) return NotReady;
+        if (float.IsNaN(w) || float.IsInfinity(w) || w <= 0f) return float.NaN;
+        if (kept.Count >= KeptMax) kept.Clear();
+        kept[s] = w;
+        return w;
+    }
+
+    // The cells' widths from what was found, a little over the measure (the cell's own rounding never brings the ellipsis
+    // back); NaN for both when no name or no team cell was measured (Fit's usual widths).
+    internal (float Name, float Team) Widths()
+    {
+        float nw = NameW, tw = Team;
+        if (!(nw > 0f && tw > 0f)) return (float.NaN, float.NaN);
+        return ((float)Math.Ceiling(nw * 1.03f + 2f), (float)Math.Ceiling(tw * 1.03f + 2f));
     }
 }

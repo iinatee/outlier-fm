@@ -225,3 +225,16 @@ def test_16x9_drops_the_21x9_only_planner_and_supporters_rules():
         assert _has_rule(narrow, sel) == 1, sel
     assert '330px' not in narrow and 'numeric-values-container {' not in narrow
 
+
+def test_16x9_shows_fms_count_of_the_bookmarks_left_to_the_menu():
+    """16:9 check (20 Dec, S4): at 16:9 the bar keeps FM's own count of bookmarks (patches.all_bookmarks), so FM's "(+N)"
+    beside the menu must show again; 21:9 lists every bookmark and hides it. The bookmarks' other rules stay"""
+    wide = V.skin(SKIN, '21:9')['styles/chrome.uss'].decode()
+    narrow = V.skin(SKIN, '16:9')['styles/chrome.uss'].decode()
+    assert _has_rule(wide, '#BookmarksText') == 1
+    assert _has_rule(narrow, '#BookmarksText') == 0
+    for sel in ('.olr-bookmarks-slot.olr-bookmarks-slot', '#BookmarksList',
+                '#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button, '
+                '#BookmarksPopupWidget.bookmarks-button.bookmarks-button'):
+        assert _has_rule(narrow, sel) == 1, sel
+

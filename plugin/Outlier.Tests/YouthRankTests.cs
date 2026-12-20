@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Outlier;
@@ -470,30 +471,226 @@ public class YouthRankTests
     }
 
     [Fact]
-    public void Longest_TheLongestTextsOfTheFirstLines_EachOnce()
+    public void Texts_EveryTextOfTheFirstLines_LongestFirst_EachOnce()
     {
         var lines = YouthRank.Table(new[]
         {
             Pl("Al", 7.4f, 5), Pl("Bartholomew Smith", 7.3f, 5), Pl("Cy", 7.2f, 5), Pl("Dominic Calvert-Lewin", 7.1f, 5),
             Pl("Ed", 7.0f, 5), Pl("Fernando Llorente Torres", 6.0f, 5),
         });
-        // the first five lines: the longest four, longest first (equal lengths by text)
-        Assert.Equal(new[] { "Dominic Calvert-Lewin", "Bartholomew Smith", "Al", "Cy" }, YouthRank.Longest(lines, 5, p => p.Name).ToArray());
-        Assert.Equal(new[] { "Fernando Llorente Torres", "Dominic Calvert-Lewin" }, YouthRank.Longest(lines, 99, p => p.Name, 2).ToArray());
+        // the first five lines: all of them, longest first (equal lengths by text); the sixth is not among them
+        Assert.Equal(new[] { "Dominic Calvert-Lewin", "Bartholomew Smith", "Al", "Cy", "Ed" }, YouthRank.Texts(lines, 5, p => p.Name).ToArray());
+        Assert.Equal(new[] { "Fernando Llorente Torres", "Dominic Calvert-Lewin", "Bartholomew Smith", "Al", "Cy", "Ed" },
+                     YouthRank.Texts(lines, 99, p => p.Name).ToArray());
         // each text once (team cells repeat), empty texts left out
-        Assert.Equal(new[] { "B" }, YouthRank.Longest(lines, 6, p => p.Team).ToArray());
-        Assert.Empty(YouthRank.Longest(lines, 6, p => ""));
-        Assert.Empty(YouthRank.Longest(null, 6, p => p.Name));
+        Assert.Equal(new[] { "B" }, YouthRank.Texts(lines, 6, p => p.Team).ToArray());
+        Assert.Empty(YouthRank.Texts(lines, 6, p => ""));
+        Assert.Empty(YouthRank.Texts(lines, 0, p => p.Name));
+        Assert.Empty(YouthRank.Texts(null, 6, p => p.Name));
     }
 
     [Fact]
-    public void Longest_LoanClubsAreTheTeamCellsText()
+    public void Texts_LoanClubsAreTheTeamCellsText()
     {
         var a = Pl("A", 7.3f, 8); a.Loan = true; a.LoanClub = "Fortuna Düsseldorf";
         var b = Pl("B", 7.0f, 8, team: "Club U19s"); b.Loan = true; b.LoanClub = "SC Paderborn 07";
         var lines = YouthRank.Table(new[] { a, b, Pl("C", 6.9f, 8) });
         Assert.Equal(new[] { "B \u2192 Fortuna Düsseldorf", "U19s \u2192 SC Paderborn 07", "B" },
-                     YouthRank.Longest(lines, 3, p => YouthRank.TeamCell(p, "Club")).ToArray());
+                     YouthRank.Texts(lines, 3, p => YouthRank.TeamCell(p, "Club")).ToArray());
+    }
+
+    // 0.7.87 (code review): the youth box's text measuring (TextMeasure), with made-up measures.
+    private static readonly Func<bool> Always = () => true, Never = () => false;
+
+    private static Func<int, string, float> Rec(List<(int, string)> calls, Func<int, string, float> w) => (k, t) =>
+    {
+        calls.Add((k, t));
+        return w(k, t);
+    };
+
+    [Fact]
+    public void TextMeasure_NamesTwice_TeamCellsOnce_TheWidestOfEach()
+    {
+        var calls = new List<(int, string)>();
+        var m = new TextMeasure();
+        m.Start(1, 26, new[] { "Dominic Calvert-Lewin", "Al" }, new[] { "B \u2192 SC Paderborn 07", "B" }, 0f);
+        Assert.True(m.Pending);
+        Assert.False(m.Done);
+        // FM's name style (kind 0) a little narrower than a plain label (kind 1) here: the wider counts
+        int went = m.Step(Rec(calls, (k, t) => t.Length * (k == 0 ? 6f : k == 1 ? 6.5f : 6.2f)), Always);
+        Assert.Equal(4, went);
+        Assert.True(m.Done);
+        Assert.False(m.Pending);
+        Assert.Equal(new[] { (0, "Dominic Calvert-Lewin"), (1, "Dominic Calvert-Lewin"), (0, "Al"), (1, "Al"), (2, "B \u2192 SC Paderborn 07"), (2, "B") },
+                     calls.ToArray());
+        Assert.Equal(21 * 6f, m.NameS);
+        Assert.Equal(21 * 6.5f, m.NameL);
+        Assert.Equal(21 * 6.5f, m.NameW);
+        Assert.Equal("Dominic Calvert-Lewin", m.NameText);
+        const string loan = "B \u2192 SC Paderborn 07";
+        Assert.Equal(loan.Length * 6.2f, m.Team);
+        Assert.Equal("B \u2192 SC Paderborn 07", m.TeamText);
+        // a little over the measure, whole units
+        var (nw, tw) = m.Widths();
+        Assert.Equal((float)Math.Ceiling(21 * 6.5f * 1.03f + 2f), nw);
+        Assert.Equal((float)Math.Ceiling(loan.Length * 6.2f * 1.03f + 2f), tw);
+        Assert.True(nw >= m.NameW + 2f && tw >= m.Team + 2f);
+        Assert.Equal(0, m.Step(Rec(calls, (k, t) => 1f), Always));   // done: nothing more measured
+    }
+
+    [Fact]
+    public void TextMeasure_EachTextMeasuredOnceASession()
+    {
+        var calls = new List<(int, string)>();
+        var m = new TextMeasure();
+        var w = Rec(calls, (k, t) => t.Length * 7f);
+        m.Start(1, 26, new[] { "Ann", "Bo" }, new[] { "B" }, 0f);
+        m.Step(w, Always);
+        Assert.Equal(5, calls.Count);
+        // a new read (or other lines): only the new texts are measured; the kept ones still count for the widest
+        m.Start(2, 26, new[] { "Carla", "Ann" }, new[] { "B", "U19s" }, 5f);
+        Assert.False(m.Done);
+        m.Step(w, Always);
+        Assert.True(m.Done);
+        Assert.Equal(new[] { (0, "Carla"), (1, "Carla"), (2, "U19s") }, calls.Skip(5).ToArray());
+        Assert.Equal(35f, m.NameW);
+        Assert.Equal(28f, m.Team);
+        // the same texts again, after the box went (Stop): nothing measured, done at once
+        m.Stop();
+        Assert.False(m.Pending);
+        m.Start(2, 26, new[] { "Carla", "Ann" }, new[] { "B", "U19s" }, 9f);
+        m.Step(w, Always);
+        Assert.True(m.Done);
+        Assert.Equal(8, calls.Count);
+    }
+
+    [Fact]
+    public void TextMeasure_WaitsForTheLabels()
+    {
+        var m = new TextMeasure();
+        m.Start(1, 26, new[] { "Ann" }, new[] { "B" }, 0f);
+        Assert.Equal(0, m.Step((k, t) => TextMeasure.NotReady, Always));
+        Assert.False(m.Done);
+        Assert.Equal(0, m.At);
+        // ready for names, not yet for team cells: the names are kept, the team cell waits
+        Assert.Equal(1, m.Step((k, t) => k == 2 ? TextMeasure.NotReady : 30f, Always));
+        Assert.False(m.Done);
+        Assert.Equal(1, m.At);
+        Assert.Equal(1, m.Step((k, t) => 12f, Always));
+        Assert.True(m.Done);
+        Assert.Equal((33f, 15f), m.Widths());   // ceil(30 x 1.03 + 2) and ceil(12 x 1.03 + 2)
+    }
+
+    [Fact]
+    public void TextMeasure_ATextMeasuredAsNothingIsTriedAgain()
+    {
+        var calls = new List<(int, string)>();
+        var m = new TextMeasure();
+        m.Start(1, 26, new[] { "Ann", "Bo" }, new[] { "B" }, 0f);
+        bool broken = true;
+        var w = Rec(calls, (k, t) => t == "Bo" && k == 1 && broken ? float.NaN : t.Length * 7f);
+        Assert.Equal(3, m.Step(w, Always));
+        Assert.False(m.Done);   // one width missing: never the widest of the rest
+        Assert.Equal(1, m.Bad);
+        Assert.True(m.Pending);
+        broken = false;
+        m.Step(w, Always);   // a new pass: only the one that failed is measured again
+        Assert.True(m.Done);
+        Assert.Equal(0, m.Bad);
+        Assert.Equal(new[] { (0, "Ann"), (1, "Ann"), (0, "Bo"), (1, "Bo"), (2, "B"), (1, "Bo") }, calls.ToArray());
+        Assert.Equal(21f, m.NameW);
+        // NaN, infinity, zero and less are all nothing
+        foreach (var bad in new[] { float.NaN, float.PositiveInfinity, 0f, -3f })
+        {
+            var n = new TextMeasure();
+            n.Start(1, 26, new[] { "Zed" }, new[] { "Q" }, 0f);
+            n.Step((k, t) => bad, Always);
+            Assert.False(n.Done);
+            Assert.Equal(2, n.Bad);
+        }
+    }
+
+    [Fact]
+    public void TextMeasure_AFewAFrame_OneAtLeast()
+    {
+        var m = new TextMeasure();
+        m.Start(1, 26, new[] { "A", "B", "C" }, new[] { "T" }, 0f);
+        int frames = 0;
+        while (!m.Done && frames < 10) { Assert.Equal(1, m.Step((k, t) => 9f, Never)); frames++; }
+        Assert.Equal(4, frames);
+        int calls = 0;
+        var n = new TextMeasure();
+        n.Start(1, 26, new[] { "A", "B", "C" }, new[] { "T" }, 0f);
+        Assert.Equal(2, n.Step((k, t) => 9f, () => ++calls < 2));
+    }
+
+    [Fact]
+    public void TextMeasure_TheWaitEndsAfterWaitSecondsOfLooks_ABreakStartsItAgain()
+    {
+        var m = new TextMeasure();
+        m.Start(1, 26, new[] { "A" }, new[] { "T" }, 10f);
+        Assert.False(m.Look(10f));
+        Assert.False(m.Look(10.25f));
+        Assert.False(m.Look(10.5f));
+        Assert.False(m.Look(10.75f));
+        Assert.True(m.Look(11f));
+        // looks broken off for longer than Gap (a read, the panel away): the wait starts again from the next look
+        var n = new TextMeasure();
+        n.Start(1, 26, new[] { "A" }, new[] { "T" }, 0f);
+        Assert.False(n.Look(0.25f));
+        Assert.Equal(0.25f, n.LastLook);   // Youth measures only while looks wait (within Gap of the last)
+        Assert.False(n.Look(5f));
+        Assert.False(n.Look(5.25f));
+        Assert.False(n.Look(5.5f));
+        Assert.False(n.Look(5.75f));
+        Assert.True(n.Look(6f));
+        // a look every 0.25 s (the panel's pace) is no break; looks 0.75 s apart are
+        var g = new TextMeasure();
+        g.Start(1, 26, new[] { "A" }, new[] { "T" }, 0f);
+        Assert.False(g.Look(0.75f));
+        Assert.False(g.Look(1.5f));
+        Assert.False(g.Look(2.25f));
+        // the labels made again: the wait starts again then
+        var r = new TextMeasure();
+        r.Start(1, 26, new[] { "A" }, new[] { "T" }, 0f);
+        Assert.False(r.Look(0.5f));
+        r.Restart(0.75f);
+        Assert.False(r.Look(1f));
+        Assert.False(r.Look(1.5f));
+        Assert.True(r.Look(1.75f));
+        // no measuring under way: Restart changes nothing
+        var s = new TextMeasure();
+        s.Restart(3f);
+        Assert.False(s.Pending);
+    }
+
+    [Fact]
+    public void TextMeasure_NoTexts_DoneAtOnce_UsualWidths()
+    {
+        var m = new TextMeasure();
+        m.Start(1, 26, Array.Empty<string>(), null, 0f);
+        Assert.True(m.Done);
+        Assert.True(float.IsNaN(m.Widths().Name) && float.IsNaN(m.Widths().Team));
+        // names only (no team cell text): the usual widths too, never a team cell of nothing
+        var n = new TextMeasure();
+        n.Start(1, 26, new[] { "Ann" }, Array.Empty<string>(), 0f);
+        n.Step((k, t) => 20f, Always);
+        Assert.True(n.Done);
+        Assert.True(float.IsNaN(n.Widths().Name));
+        Assert.False(new TextMeasure().Pending);
+        Assert.False(new TextMeasure().Done);
+    }
+
+    [Fact]
+    public void TextMeasure_KeepsAtMostKeptMaxWidthsAKind()
+    {
+        var m = new TextMeasure();
+        var names = Enumerable.Range(0, TextMeasure.KeptMax + 40).Select(i => "Name " + i).ToArray();
+        m.Start(1, names.Length, names, new[] { "B" }, 0f);
+        m.Step((k, t) => t.Length * 7f, Always);
+        Assert.True(m.Done);
+        Assert.Equal("Name 100".Length * 7f, m.NameW);   // the longest are "Name 100" to "Name 551"
+        Assert.Equal("Name 100", m.NameText);
     }
 
     // 0.7.87 (Y2): Warm runs it at FM's start screen; it must run cleanly and give the same answer each time.

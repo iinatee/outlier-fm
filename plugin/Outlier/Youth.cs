@@ -385,7 +385,8 @@ internal static class Youth
             Sums.Add(new TeamSum { Tag = YouthRank.Tag(t.Name, _club), Players = t.Players, OnLoan = onLoan, Age = age, Rating = rating });
         }
         _ver++;
-        _next = 0;   // the panel looks at the new read in this frame
+        _next = 0;   // the panel looks at the new read in this frame (its texts are measured from the next)
+        _finishFrame = _frame;
         var first = _lines.Count > 0 && _lines[0].Place > 0 ? _lines[0].P : null;
         Note($"read {Reads.Count} players of {Teams.Count} teams from {(_source.Length > 0 ? _source : "no list")} in {now - _startedAt:0.0} s " +
              $"({_answered} answered): {_total} listed ({string.Join(", ", Sums.Select(s => $"'{s.Tag}' {s.Players}"))}), {_ranked} ranked ({_min}+ games)" +
@@ -444,6 +445,7 @@ internal static class Youth
     public static void Tick(float now)
     {
         _steps = 0;
+        _frame++;
         try { Steps(now); }
         finally { if (_steps > 0) SlowFrame(); }
     }
@@ -454,8 +456,14 @@ internal static class Youth
         if (_host == null) return;
         if (_want && !_reading && Pending())   // never in a frame the read asks FM (second review: 1.5 + 1.2 ms)
         {
+            _workFrame = _frame;
             try { Work(); }
             catch (Exception e) { Fail("build", e); return; }
+        }
+        if (!_reading)
+        {
+            try { Measure(now); }
+            catch (Exception e) { Fail("measure", e); return; }
         }
         if (now < _next) return;
         _next = now < _fastUntil ? 0f : now + 0.25f;
@@ -569,7 +577,7 @@ internal static class Youth
             if (_inner == null) { if (Tell(now)) Unmeasured(now, "the panel has no column"); return; }
             // a box left from an earlier visit of the same elements goes (one box, ever), and its measuring labels
             try { _inner.Q("OlrYouthTeams", (string)null)?.RemoveFromHierarchy(); } catch { }
-            try { for (int i = 0; i < 4; i++) { var left = _inner.Q(RulerName, (string)null); if (left == null) break; left.RemoveFromHierarchy(); } } catch { }
+            try { for (int i = 0; i < 8; i++) { var left = _inner.Q(RulerName, (string)null); if (left == null) break; left.RemoveFromHierarchy(); } } catch { }
         }
         if (_sw == null || _sw.panel == null)
         {
@@ -584,7 +592,8 @@ internal static class Youth
             if (_sw == null) { if (Tell(now)) Unmeasured(now, $"no switch among the column's {_inner.hierarchy.childCount} children"); return; }
         }
         Case();
-        float innerH = _host.layout.height - _inner.layout.y, top = _sw.layout.y, width = _inner.layout.width;
+        // the box's width: the column's inside (code review: its padding and border, if FM gives it any, are not the box's)
+        float innerH = _host.layout.height - _inner.layout.y, top = _sw.layout.y, width = _inner.contentRect.width;
         if (float.IsNaN(innerH) || innerH <= 0f || float.IsNaN(width) || width <= 0f || float.IsNaN(top)) { if (Tell(now)) Unmeasured(now, $"sizes {innerH} x {width}, switch at {top}"); return; }
         // the height FM's list needs: its header and rows as FM lays them out, or the no-recommendations line
         float needed, part;
@@ -609,7 +618,7 @@ internal static class Youth
         }
         else { if (Tell(now)) Unmeasured(now, $"neither case shown (list {(_has != null ? "made" : "none")}, line {(_none != null ? "made" : "none")})"); return; }   // FM has not made the case yet
         _measured = true;
-        Rulers();   // 0.7.87: made early, so they have their style by the time a read is in
+        Rulers();   // 0.7.87: made early, so they have had UI Toolkit's style pass by the time a read is in
         float room = Mathf.Floor(innerH - top - needed - Gap);
         string What() => rows > 0 ? $"{rows} recommendation{(rows == 1 ? "" : "s")} (rows {part:0.0} units)" : $"no staff recommendations (FM's line {part:0.0} units)";
         if (!YouthRank.Fits(room))
@@ -650,96 +659,147 @@ internal static class Youth
 
     // ---------------------------------------------------------------- 0.7.87: the widths the texts need (Y1, S3)
 
-    // Two hidden labels in FM's column, in the box's type sizes (names 12.5, team cells 12): the longest few names and team
-    // cells of the lines the box can show (YouthRank.Longest) are measured on them (a label measures a text in its own font
-    // and size once UI Toolkit has given it its style, a frame after it is made). Measured again when the read or the lines
-    // change. Not measured within NeedWait: the cells' usual widths, as in 0.7.86.
+    // Every name and team cell of the lines the box can show (YouthRank.Texts, longest first) is measured on hidden labels
+    // in FM's column, in the box's type sizes. Names on two, the wider counting: one made as a name with a link is shown
+    // (FM's text element with its .sitext style, KeyFindings.NameLink) and a plain label (a name with no link is one);
+    // team cells on a plain label, as they are shown. A label measures in its own font only once UI Toolkit's style and
+    // layout pass has reached it (code review: inline values are in its style at once, the font it inherits only after
+    // that pass), so a label counts as ready once its layout is no longer NaN. A few texts a frame (MeasureMs), never in
+    // the frame a read ends or the box is built in, and each text once a session (its width is kept). Measured again when
+    // the read or the lines change (TextMeasure: the pure part). Not measured within TextMeasure.Wait of looks waiting for
+    // them: the cells' usual widths, as in 0.7.86.
     private const string RulerName = "OlrYouthRuler";
-    private const float NeedWait = 1f, NameSize = 12.5f, TeamSize = 12f;
-    private static Label _rulerN, _rulerT;
-    private static float _needN = float.NaN, _needT = float.NaN, _needSince = -1f;
-    private static int _needVer = -1, _needMost = -1, _needNotes;
+    private const float NameSize = 12.5f, TeamSize = 12f;
+    private const double MeasureMs = 0.5;
+    private static TextElement _rulerS, _rulerL, _rulerT;
+    private static float _needN = float.NaN, _needT = float.NaN;
+    private static int _needVer = -1, _needMost = -1, _needNotes, _frame, _finishFrame = -1, _workFrame = -1, _jobFrames;
+    private static double _jobMs;
+    private static readonly TextMeasure Texts = new();
+    // the measure Texts is given (static: no new delegate each frame)
+    private static bool _rulersReady;
+    private static long _measureUntil;
+    private static readonly Func<int, string, float> MeasureOn = (kind, s) => !_rulersReady ? TextMeasure.NotReady
+        : MeasureText(kind == 0 ? _rulerS : kind == 1 ? _rulerL : _rulerT, s);
+    private static readonly Func<bool> MeasureTime = () => Stopwatch.GetTimestamp() < _measureUntil;
 
     // True once the widths for this read and these lines are known (NaN widths: not measured, Fit's usual widths).
     private static bool Need(float now, int most)
     {
         if (_needVer == _ver && _needMost == most) return true;
-        if (_needSince < 0f) _needSince = now;
-        if (Rulers() && Ready(_rulerN, NameSize) && Ready(_rulerT, TeamSize))
+        if (!Texts.For(_ver, most))
         {
-            var (nw, nl) = Widest(_rulerN, YouthRank.Longest(_lines, most, p => p.Name));
-            var (tw, tl) = Widest(_rulerT, YouthRank.Longest(_lines, most, p => YouthRank.TeamCell(p, _club)));
-            if (nw > 0f && tw > 0f)
-            {
-                // a little over the measure: the cell's own rounding never brings the ellipsis back
-                _needN = Mathf.Ceil(nw * 1.03f + 2f); _needT = Mathf.Ceil(tw * 1.03f + 2f);
-                _needVer = _ver; _needMost = most; _needSince = -1f;
-                if (_needNotes++ < 4) Note($"the {most} lines the box can show: names up to {nw:0.0} units ('{nl}'), team cells up to {tw:0.0} ('{tl}')");
-                return true;
-            }
+            Texts.Start(_ver, most, YouthRank.Texts(_lines, most, p => p.Name), YouthRank.Texts(_lines, most, p => YouthRank.TeamCell(p, _club)), now);
+            _jobFrames = 0; _jobMs = 0;
         }
-        if (now - _needSince < NeedWait) return false;
+        bool over = Texts.Look(now);
+        if (Texts.Done)
+        {
+            (_needN, _needT) = Texts.Widths();
+            _needVer = _ver; _needMost = most;
+            if (_needNotes++ < 4)
+                Note($"the {most} lines the box can show: names up to {Texts.NameW:0.0} units ('{Texts.NameText}'; {Texts.NameS:0.0} in FM's name " +
+                     $"style, {Texts.NameL:0.0} plain), team cells up to {Texts.Team:0.0} ('{Texts.TeamText}'); {Texts.Count} texts over {_jobFrames} " +
+                     $"frame(s), {_jobMs:0.00} ms{(float.IsNaN(_needN) ? ": no widths, the cells' usual ones" : "")}");
+            return true;
+        }
+        if (!over) return false;
         _needN = _needT = float.NaN;
-        _needVer = _ver; _needMost = most; _needSince = -1f;
-        if (_needNotes++ < 4) Note($"names and team cells not measured in {NeedWait:0} s: the cells' usual widths");
+        _needVer = _ver; _needMost = most;
+        string got = $"{Texts.At} of {Texts.Count} texts{(Texts.Bad > 0 ? $", {Texts.Bad} measured as nothing" : "")}";
+        Texts.Stop();   // given up: no more measuring for this read and these lines
+        if (_needNotes++ < 4)
+            Note($"names and team cells not measured in {TextMeasure.Wait:0} s ({got}, " +
+                 $"labels {(On(_rulerS) && On(_rulerL) && On(_rulerT) ? (_rulersReady ? "ready" : "not styled yet") : "not in FM's column")}): the cells' usual widths");
         return true;
     }
 
-    private static (float W, string Text) Widest(Label ruler, List<string> texts)
+    // Each frame: a few texts of the measuring under way (MeasureMs; texts measured before are taken as they were). Once
+    // done, the panel looks at the widths at once. Only while the panel's looks wait for them (not while it is away).
+    private static void Measure(float now)
     {
-        float w = 0f;
-        string at = "";
-        foreach (var t in texts)
+        if (!Texts.Pending || now - Texts.LastLook > TextMeasure.Gap) return;
+        if (_frame == _finishFrame || _frame == _workFrame) return;   // the frame has had its work
+        long t0 = Stopwatch.GetTimestamp();
+        _measureUntil = t0 + (long)(Stopwatch.Frequency * MeasureMs / 1000.0);
+        _rulersReady = Rulers();
+        Texts.Step(MeasureOn, MeasureTime);
+        _jobFrames++;
+        _jobMs += Ms(t0);
+        if (Texts.Done) _next = 0;
+        Step("measuring names and team cells", t0);
+    }
+
+    // A text's width on a label (NaN: measured as nothing, or the measure failed).
+    private static float MeasureText(TextElement ruler, string s)
+    {
+        try
         {
-            float x = ruler.MeasureTextSize(t, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
-            if (!float.IsNaN(x) && x > w) { w = x; at = t; }
+            float w = ruler.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+            return float.IsNaN(w) || float.IsInfinity(w) || w <= 0f ? float.NaN : w;
         }
-        return (w, at);
+        catch { return float.NaN; }
     }
 
-    private static bool Ready(Label l, float size)
-    {
-        try { return l.panel != null && Mathf.Abs(l.resolvedStyle.fontSize - size) < 0.01f; }
-        catch { return false; }
-    }
-
-    // True when both labels are in FM's column (made now when not: measured from a later look; the wait for a measure
-    // under way goes on).
+    // True when the three labels are in FM's column and have had UI Toolkit's style and layout pass. Made when not there
+    // (ready from a later frame; a wait under way starts again then).
     private static bool Rulers()
     {
-        if (_rulerN != null && _rulerN.panel != null && _rulerT != null && _rulerT.panel != null) return true;
+        if (On(_rulerS) && On(_rulerL) && On(_rulerT)) return Ready(_rulerS) && Ready(_rulerL) && Ready(_rulerT);
         RemoveRulers();
         if (_inner == null || _inner.panel == null) return false;
-        _rulerN = Ruler(NameSize);
-        _rulerT = Ruler(TeamSize);
+        _rulerS = Ruler(NameSize, true);
+        _rulerL = Ruler(NameSize, false);
+        _rulerT = Ruler(TeamSize, false);
+        Texts.Restart(Now);
         return false;
     }
 
-    // Out of the column's flow, never drawn, never under the mouse; its own text stays empty (texts are measured by value).
-    private static Label Ruler(float size)
+    private static bool On(VisualElement e) => e != null && e.panel != null;
+
+    private static bool Ready(VisualElement e)
     {
-        var l = Lbl(_inner, "", size, Text);
-        l.name = RulerName;
-        var st = l.style;
+        try { return !float.IsNaN(e.layout.width); }
+        catch { return false; }
+    }
+
+    // Out of the column's flow, never drawn, never under the mouse; its own text stays empty (texts are measured by value).
+    // si: FM's text element with its .sitext style and the weight NameLink gives it (a plain label inherits its weight, as
+    // the box's plain labels do).
+    private static TextElement Ruler(float size, bool si)
+    {
+        TextElement t = null;
+        if (si) { try { t = new SIText(); } catch { t = null; } }
+        if (t == null) t = new Label("");
+        if (si) { t.AddToClassList("sitext"); t.style.unityFontStyleAndWeight = FontStyle.Normal; }
+        t.name = RulerName;
+        t.pickingMode = PickingMode.Ignore;
+        var st = t.style;
+        st.fontSize = size;
+        st.marginLeft = 0; st.marginRight = 0; st.marginTop = 0; st.marginBottom = 0;
+        st.paddingLeft = 0; st.paddingRight = 0; st.paddingTop = 0; st.paddingBottom = 0;
         st.position = Position.Absolute; st.left = 0; st.top = 0;
         st.visibility = Visibility.Hidden;
         st.whiteSpace = WhiteSpace.NoWrap;
-        return l;
+        _inner.Add(t);
+        return t;
     }
 
     private static void RemoveRulers()
     {
-        try { _rulerN?.RemoveFromHierarchy(); } catch { }
+        try { _rulerS?.RemoveFromHierarchy(); } catch { }
+        try { _rulerL?.RemoveFromHierarchy(); } catch { }
         try { _rulerT?.RemoveFromHierarchy(); } catch { }
-        _rulerN = _rulerT = null;
+        _rulerS = _rulerL = _rulerT = null;
     }
 
-    // With the box (a visit's end, or FM's column made again): the labels, and what they measured, go.
+    // With the box (a visit's end, or FM's column made again): the labels go, and what was found for this read and its
+    // lines (the widths kept per text stay: a text measures the same all session).
     private static void DropRulers()
     {
         RemoveRulers();
         _needVer = _needMost = -1;
-        _needSince = -1f;
+        Texts.Stop();
     }
 
     // FM's switch makes only the case it shows (HasCandidates or NoCandidates): looked for at each look, and what was
@@ -948,7 +1008,8 @@ internal static class Youth
     {
         bool right = Cells[i].Right;
         var st = l.style;
-        st.flexBasis = YouthRank.CellBasis[i]; st.flexGrow = YouthRank.CellGrow[i]; st.flexShrink = 1; st.minWidth = 0;
+        // only the name and team cells give way when a row is short (code review: never the figures)
+        st.flexBasis = YouthRank.CellBasis[i]; st.flexGrow = YouthRank.CellGrow[i]; st.flexShrink = i == 1 || i == 2 ? 1 : 0; st.minWidth = 0;
         if (i > 0) st.marginLeft = YouthRank.CellGap;
         if (l is TextElement || l.ClassListContains("unity-text-element"))
         {
@@ -1015,8 +1076,13 @@ internal static class Youth
         if (Cols[1].Col.style.display.value != c2 || Cols[1].Col.style.display.keyword != StyleKeyword.Undefined) Cols[1].Col.style.display = c2;
         var c1 = _fit.Cols >= 1 ? DisplayStyle.Flex : DisplayStyle.None;
         if (Cols[0].Col.style.display.value != c1 || Cols[0].Col.style.display.keyword != StyleKeyword.Undefined) Cols[0].Col.style.display = c1;
-        // 0.7.87 (Y1, S3): the name and team heads at the fit's widths
-        for (int c = 0; c < 2; c++) Widths(Cols[c].HName, Cols[c].HTeam, ref Cols[c].NameB, ref Cols[c].TeamB);
+        // 0.7.87 (Y1, S3): the name and team heads at the fit's widths, and the rows in the same frame (code review: a box
+        // filled again in place keeps its columns lined up while the fill goes down the rows)
+        for (int c = 0; c < 2; c++)
+        {
+            Widths(Cols[c].HName, Cols[c].HTeam, ref Cols[c].NameB, ref Cols[c].TeamB);
+            foreach (var r in Cols[c].Rows) Widths(r.NameCell, r.Team, ref r.NameB, ref r.TeamB);
+        }
     }
 
     // The name and team cells at the fit's widths (written only when they change: each style write makes a game object).
