@@ -225,7 +225,12 @@ internal static class Projection
         p.Team = team;
     }
 
-    // team: inside Team Analytics' grid (#ScalableBindableGridLayoutElement_TeamAnalysis in FM 27.2.1)
+    // The Data Hub pages whose graphs are of clubs: Team Analytics (#ScalableBindableGridLayoutElement_TeamAnalysis in FM
+    // 27.2.1) and Set Piece Analysis (_SetPieceAnalysis; 0.9.8: until then its clubs were drawn as players, "Kerkrade among
+    // the 18 here", with other graphs than the same tiles have on Team Analytics).
+    internal static bool TeamPage(string grid) => grid.EndsWith("_TeamAnalysis", StringComparison.Ordinal) || grid.EndsWith("_SetPieceAnalysis", StringComparison.Ordinal);
+
+    // team: inside such a page's grid
     private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team)
     {
         tile = null;
@@ -236,7 +241,7 @@ internal static class Projection
             if (n == "olr-expand" || n == "olr-keyfindings" || n.EndsWith("_KeyFindings", StringComparison.Ordinal)) return false;
             if (a.TryCast<BaseCardTemplateImpl>() != null) return false;
             if (tile == null && n == "layout-tile-base-container") tile = a;
-            if (n.EndsWith("_TeamAnalysis", StringComparison.Ordinal)) team = true;
+            if (TeamPage(n)) team = true;
             if (n == SwitchName) return true;
         }
         return false;

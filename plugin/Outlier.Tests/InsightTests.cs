@@ -268,4 +268,15 @@ public class InsightTests
         plan.Players = false;
         Assert.DoesNotContain(InsightScene.Build(plan, w, h).Texts, t => t.Who != null);
     }
+
+    // 0.9.8: a long measure where less is better keeps its whole name on a strip (the arrow in place of the words).
+    [Fact]
+    public void AStripsLongNameIsNotCut()
+    {
+        var plan = Insight.Choose("Goalkeeping", "Opposition Crosses from Set Pieces per Game", "Save Percentage (%)", false, Clubs(4, 70, i => i, i => 60 + i));
+        Assert.Equal(Insight.Kind.Strips, plan.Kind);
+        var t = InsightScene.Build(plan, 288f, 156f).Texts.Single(q => q.S.StartsWith("Opposition crosses"));
+        Assert.EndsWith("\u2193", t.S);
+        Assert.True(InsightScene.WidthOf(t.S, t.Size) <= t.Max);
+    }
 }

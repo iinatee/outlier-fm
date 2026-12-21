@@ -1189,6 +1189,9 @@ internal static class KeyFindings
         pin.Bar.style.borderBottomWidth = 1; pin.Bar.style.borderBottomColor = Line;
         pin.Bar.style.display = DisplayStyle.None;
         SquadHead(pin.Bar, set);
+        // the group's heading in a window of its own, foot down: the next group's heading pushes it up and out (TickPin)
+        pin.Clip.style.height = PinGroupH; pin.Clip.style.overflow = Overflow.Hidden; pin.Clip.style.justifyContent = Justify.FlexEnd;
+        pin.Bar.Add(pin.Clip);
         // what follows the key measures, for each group's row (their names sit over the key measures' columns)
         float rest = 0;
         bool afterKey = false;
@@ -1206,7 +1209,8 @@ internal static class KeyFindings
                 first = false;
                 var g = GroupRow(t, set, group, rest);
                 g.style.marginTop = done == 1 ? 0 : 10;
-                var copy = GroupRow(pin.Bar, set, group, rest);
+                var copy = GroupRow(pin.Clip, set, group, rest);
+                copy.style.flexShrink = 0;
                 copy.style.display = DisplayStyle.None;
                 pin.Groups.Add((g, copy));
             }
@@ -1361,6 +1365,8 @@ internal static class KeyFindings
     private sealed class PinnedHead
     {
         public VisualElement Table, Bar;
+        public readonly VisualElement Clip = new();
+        public float ClipH = PinGroupH;
         public readonly List<(VisualElement Row, VisualElement Copy)> Groups = new();
         public int Shown = -1;
         public bool On;
@@ -1401,6 +1407,10 @@ internal static class KeyFindings
                 q.Groups[cur].Copy.style.display = DisplayStyle.Flex;
                 q.Shown = cur;
             }
+            // the next group's own heading has reached this one: this one gives way
+            float next = cur + 1 < q.Groups.Count ? at + q.Groups[cur + 1].Row.layout.y - PinHeadH : PinGroupH;
+            float ch = Mathf.Clamp(next, 0f, PinGroupH);
+            if (Mathf.Abs(ch - q.ClipH) > 0.1f) { q.ClipH = ch; q.Clip.style.height = ch; }
             var rb = _root.worldBound;
             var s = q.Bar.style;
             s.left = tb.x - rb.x; s.top = vb.y - rb.y; s.width = w;

@@ -1059,7 +1059,7 @@ internal static class Expand
                 _prepLookAt = now + 2f;
                 if (!TilesHold(g)) { _scan = NewScan(g); return; }
             }
-            bool team = g.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);   // the Data Hub's own page here
+            bool team = Projection.TeamPage(g.name);   // the Data Hub's own page here
             if (!PoolHolds(g, team) && now - _dirtyAt >= 1f && !g.name.EndsWith("PlayerAnalytics") && PoolMayBuild())
             {
                 _poolBuild = NewPool(g, team);
@@ -1196,7 +1196,7 @@ internal static class Expand
         DropRows();
         DropAsks();
         _buildNext = null;
-        DotNames.Clear();
+        DotNames.Clear(); DotIcons.Clear();
         _namesDue = false;
         Note("expand: closed (" + why + ")");
     }
@@ -1965,7 +1965,7 @@ internal static class Expand
         DropRows();
         _placed = default;
         _namesDue = false;
-        DotNames.Clear();
+        DotNames.Clear(); DotIcons.Clear();
         _builtAt = Time.realtimeSinceStartup;
         _missingAt = _builtAt + 4f;
         _allNamedNoted = false;
@@ -2314,11 +2314,11 @@ internal static class Expand
     // ---- scatter view --------------------------------------------------------------------------
 
     // Player Analytics: each dot a player, several of them ours.
-    private static bool Players => PlayerGrid || _elsewhere && _grid != null && !_grid.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);
+    private static bool Players => PlayerGrid || _elsewhere && _grid != null && !Projection.TeamPage(_grid.name);
     private static bool PlayerGrid => _grid != null && _grid.name.EndsWith("PlayerAnalytics");
     // 0.7.84: Team Analytics in the Data Hub (#ScalableBindableGridLayoutElement_TeamAnalysis): each dot a club, its
     // pizzas our team's
-    private static bool TeamGrid => _grid != null && !_elsewhere && _grid.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);
+    private static bool TeamGrid => _grid != null && !_elsewhere && Projection.TeamPage(_grid.name);
 
     private static void BuildScatter(Model m)
     {
@@ -2676,7 +2676,7 @@ internal static class Expand
     // laid out, and again whenever it changes size. 0.7.83: names that came in later only place the names beside the
     // dots again (every label was made again); the time is logged for the first few. True when it placed anything.
     private static bool _namesDue;
-    private static readonly List<VisualElement> DotNames = new();
+    private static readonly List<VisualElement> DotNames = new(), DotIcons = new();
     private static int _placeNotes;
 
     private static bool Place()
@@ -2693,7 +2693,7 @@ internal static class Expand
         {
             _placed = size;
             _canvas.Clear();
-            DotNames.Clear();
+            DotNames.Clear(); DotIcons.Clear();
             if (_m.Scatter != null) PlaceScatter(_canvas, r, _m.Scatter);
             else PlaceSpider(_canvas, r, _m.Stats);
         }
@@ -2782,7 +2782,7 @@ internal static class Expand
     private static void PlaceNames(VisualElement canvas, Rect r, Sc sc)
     {
         foreach (var old in DotNames) old.RemoveFromHierarchy();
-        DotNames.Clear();
+        DotNames.Clear(); DotIcons.Clear();
         var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
         var (ylo, yhi, _) = AxisY(sc);
         var pr = Plot(r);
@@ -2799,7 +2799,7 @@ internal static class Expand
             var c = At(pt.V.x, pt.V.y);
             float size = pt.Own ? 13.5f : 12f;
             // Nathan 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
-            float w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10), h = size * 1.35f;
+            float w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10) + (Players ? PlayerIcon.Room : 0f), h = size * 1.35f;
             Rect? spot = null;
             foreach (var cand in new[]
             {
@@ -2816,13 +2816,24 @@ internal static class Expand
             }
             if (spot == null) continue;
             taken.Add(spot.Value);
-            var l = Abs(canvas, pt.Name, size, pt.Own ? _tint.Ink : Soft, spot.Value.x, spot.Value.y, spot.Value.width);
-            DotNames.Add(l);
-            l.style.overflow = Overflow.Visible;
-            l.style.textOverflow = TextOverflow.Clip;
-            if (pt.Own) l.style.unityFontStyleAndWeight = FontStyle.Bold;
-            l.style.unityTextAlign = spot.Value.x < c.x ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
-            if (spot.Value.y > c.y + 4 || spot.Value.yMax < c.y - 4) l.style.unityTextAlign = TextAnchor.MiddleCenter;
+            // a row: the player hover icon (0.9.8; the lists and the tile's own graph have it), then the name, against the dot
+            var row = Row(canvas);
+            row.style.position = Position.Absolute;
+            row.style.left = spot.Value.x; row.style.top = spot.Value.y; row.style.width = spot.Value.width; row.style.height = h;
+            row.style.alignItems = Align.Center;
+            bool over = spot.Value.y > c.y + 4 || spot.Value.yMax < c.y - 4;
+            row.style.justifyContent = over ? Justify.Center : spot.Value.x < c.x ? Justify.FlexEnd : Justify.FlexStart;
+            row.pickingMode = PickingMode.Ignore;
+            DotNames.Add(row);
+            if (Players)
+            {
+                string who = pt.Name;
+                var icon = PlayerIcon.ForName(row, () => who, pt.Own);
+                if (icon != null) { icon.style.height = h; DotIcons.Add(icon); }
+            }
+            var l = Lbl(row, pt.Name, size, pt.Own ? _tint.Ink : Soft, pt.Own);
+            l.style.whiteSpace = WhiteSpace.NoWrap;
+            l.style.flexShrink = 0;
         }
     }
 
@@ -2833,6 +2844,12 @@ internal static class Expand
         var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
         var (ylo, yhi, _) = AxisY(sc);
         var pr = Plot(r);
+        // over a name's hover icon FM's card shows, not the dot's figures
+        foreach (var ic in DotIcons)
+        {
+            var ib = ic.worldBound;
+            if (ib.width > 0f && ib.Contains(_canvas.LocalToWorld(lp))) return null;
+        }
         Pt best = null; float bd = 16f;
         foreach (var pt in sc.Pts)
         {

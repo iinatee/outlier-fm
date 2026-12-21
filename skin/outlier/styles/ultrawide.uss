@@ -280,10 +280,11 @@
   min-width: 0;
 }
 
-/* First Contacts box map, line hidden: picture +24.3 tall at FM's 216:188 (FM's zones are placed in %, so they scale) */
+/* First Contacts box map, line hidden: picture + gap = 24.3 more than FM's, at FM's 216:188 (its zones are in %) */
 .olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
-  width: 244px;
-  height: 212px;
+  width: 235px;
+  height: 204px;
+  margin-bottom: 8px;
 }
 
 /* Flat zone maps (ZoneMapTile_4x4, Defensive Actions): FM's inline pitch area, moved here by the layout patch */

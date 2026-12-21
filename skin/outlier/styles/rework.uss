@@ -487,11 +487,9 @@
     flex-basis: 0;
     min-height: 0;
     overflow: hidden;
-    padding: 12px 14px;
-    border-width: 1px;
+    padding: 12px 0 0 0;
+    border-top-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
 }
 
 .olr-fa-preview.olr-fa-preview.olr-fa-preview {
@@ -533,11 +531,6 @@
     flex-grow: 0;
     flex-basis: auto;
     margin-bottom: 6px;
-    padding: 4px 8px;
-    border-width: 1px;
-    border-color: var(--olr-line);
-    border-radius: 4px;
-    background-color: rgba(227, 232, 238, 0.04);
     align-items: center;
 }
 
@@ -553,10 +546,6 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    padding: 4px 8px;
-    border-width: 1px;
-    border-color: var(--olr-line);
-    border-radius: 4px;
 }
 
 .olr-fa-table.olr-fa-table.olr-fa-table {

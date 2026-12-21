@@ -45,6 +45,8 @@
    Every Data Hub tab: a graph is its title under a thin line, on the page itself. No outline, title band or fill of its
    own, so a row of six reads as one table of graphs. The pointer over one still lights it (it opens). FM's plot ground
    (olr-plot) goes with it. The popped-out tiles elsewhere keep their look (character.uss). */
+#DataHubTabsContent .siblock-border.siblock-border.siblock-border,
+#DataHubTabsContent .border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour,
 #DataHubTabsContent .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
   border-left-width: 0;
   border-right-width: 0;
@@ -52,6 +54,16 @@
   border-top-width: 1px;
   border-top-color: rgb(47, 59, 74);
   border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+}
+
+/* Last Match: the grey plates behind its charts, and the outline round the momentum chart's key */
+#DataHubTabsContent .graph_datavis_accent_background.graph_datavis_accent_background.graph_datavis_accent_background {
+  background-color: rgba(0, 0, 0, 0);
+}
+
+#DataHubTabsContent #home-away-graph-legend.border-width-no-bottom-1.border-width-no-bottom-1 {
+  border-width: 0;
 }
 
 #DataHubTabsContent .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {

@@ -449,7 +449,9 @@ internal static class InsightScene
             float mean = k == 0 ? p.MeanY : p.MeanX, lo = p.Dots.Min(v), hi = p.Dots.Max(v), y0 = a.Y + rh * k;
             if (hi - lo < 1e-6f) hi = lo + 1;
             float X(float q) { float t = (q - lo) / (hi - lo); if (flip) t = 1 - t; return a.X + inset + (a.W - 2 * inset) * t; }
-            Put(s, a.X, y0, name + (flip ? " (lower is better)" : ""), fs - 0.5f, CMuted, -1, false, a.W - 50);
+            string said = name + (flip ? " (lower is better)" : "");
+            if (flip && WidthOf(said, fs - 0.5f) > a.W - 50) said = name + " \u2193";   // as Key Findings marks it
+            Put(s, a.X, y0, said, fs - 0.5f, CMuted, -1, false, a.W - 50);
             Put(s, a.R, y0, Insight.Fmt(v(o), Insight.Dp(v(o))), fs, p.Ink, 1, true);
             float cy = y0 + fs * LineH + (rh - fs * LineH) / 2f, reach = Math.Max(0, (rh - fs * LineH) / 2f - 5f);
             Line(s, a.X, cy, a.R, cy, CTrack, 1f, 2);

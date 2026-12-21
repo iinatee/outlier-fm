@@ -869,11 +869,11 @@ internal static class Picker
     // and a tick. Chips line up in columns (the order Nathan approved, left to right then down, as before), the room
     // left over widens every column alike, each section's count sits at its right edge, and a last box holds Select
     // all / Deselect all with the count over every visual. Chip padding as 0.7.67's, so the names keep 11.5 px.
-    private const float Bd = 1f, PadX = 6f, PadTop = 5f, PadBot = 6f, HeadH = 12f, HeadGap = 4f, RowGap = 2f, ColGap = 5f, SecGap = 6f;
+    private const float Bd = 1f, PadX = 6f, PadTop = 0f, PadBot = 0f, HeadH = 12f, HeadGap = 4f, RowGap = 2f, ColGap = 5f, SecGap = 6f;
     private const float ChipPadL = 5f, MarkW = 9f, MarkGap = 5f, ChipPadR = 5f, HeadFont = 9.5f;
     private static readonly (float Font, int Rows, float MinH)[] Tries =
     {
-        (11.5f, 2, 18f), (11.5f, 3, 16f), (10.5f, 3, 15f), (11.5f, 4, 15f), (10.5f, 4, 14f),
+        (11.5f, 2, 18f), (11.5f, 3, 15.5f), (10.5f, 3, 14f), (11.5f, 4, 15f), (10.5f, 4, 14f),
     };
     private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
 
@@ -1060,6 +1060,9 @@ internal static class Picker
         float top = TabsBottom(p);
         top = float.IsNaN(top) ? sb.yMin + 2f * k : top + 4f * k;
         top = Mathf.Clamp(top, sb.yMin - 30f * k, sb.yMin + 2f * k);
+        // 0.9.8: and never over the page's header, whose fill ends at the host's top (0.9.5's run: the groups, without a
+        // box round them now, had their titles against its edge)
+        top = Mathf.Max(top, cb.yMin + 4f * k);
         float rest = RestTop(p);
         if (float.IsNaN(rest)) return new Rect(0, 0, float.NaN, 0);
         float bottom = rest - 6f * k;
@@ -1218,7 +1221,7 @@ internal static class Picker
     // chip; the section is at least as wide as its header.
     private static Plan MakePlan(P p, float W, float H)
     {
-        float fixedH = 2 * Bd + PadTop + HeadH + HeadGap + PadBot;
+        float fixedH = PadTop + HeadH + HeadGap + PadBot;
         var secs = Layout(p);
         int n = secs.Count;
         int total = p.Cats.Sum(c => c.Items.Count);
