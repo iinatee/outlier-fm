@@ -76,4 +76,59 @@ public class OfferFiguresTests
     [Theory]
     [InlineData(1, "1st")] [InlineData(2, "2nd")] [InlineData(3, "3rd")] [InlineData(4, "4th")] [InlineData(11, "11th")] [InlineData(12, "12th")] [InlineData(13, "13th")] [InlineData(21, "21st")] [InlineData(22, "22nd")] [InlineData(111, "111th")]
     public void Places(int n, string want) => Assert.Equal(want, OfferFigures.Nth(n));
+
+    [Theory]
+    [InlineData("5 years (Oct 2033 - Jun 2038)", 2033 * 12 + 9, 2038 * 12 + 5)]
+    [InlineData("1 year (January 2034 \u2013 December 2034)", 2034 * 12, 2034 * 12 + 11)]
+    public void Length_reads_the_contracts_months(string text, int from, int to)
+    {
+        Assert.True(OfferFigures.Length(text, out int a, out int b));
+        Assert.Equal((from, to), (a, b));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("5 years")]
+    [InlineData("5 years (Xyz 2033 - Jun 2038)")]
+    [InlineData("5 years (Jun 2038 - Oct 2033)")]
+    public void Length_refuses_what_it_cannot_read(string text) => Assert.False(OfferFigures.Length(text, out _, out _));
+
+    [Fact]
+    public void Seasons_start_with_what_is_left_and_rise_each_year()
+    {
+        var s = OfferFigures.Seasons(12000, 10, 2033 * 12 + 9, 2038 * 12 + 5);
+        Assert.Equal(new[] { "33/34", "34/35", "35/36", "36/37", "37/38" }, s.ConvertAll(x => x.Season).ToArray());
+        Assert.Equal(12000 * 9 * 52 / 12.0, s[0].Cost, 3);          // October to June
+        Assert.Equal(13200 * 52.0, s[1].Cost, 3);
+        Assert.Equal(12000 * 1.4641, s[4].Weekly, 3);
+    }
+
+    [Fact]
+    public void Seasons_follow_the_year_where_contracts_end_in_december()
+    {
+        var s = OfferFigures.Seasons(1000, double.NaN, 2034 * 12 + 6, 2035 * 12 + 11);
+        Assert.Equal(new[] { "2034", "2035" }, s.ConvertAll(x => x.Season).ToArray());
+        Assert.Equal(26000, s[0].Cost, 3);
+        Assert.Equal(52000, s[1].Cost, 3);
+    }
+
+    [Theory]
+    [InlineData(850, "£850")]
+    [InlineData(33500, "£33.5K")]
+    [InlineData(125000, "£125K")]
+    [InlineData(1200000, "£1.2M")]
+    [InlineData(999600, "£1M")]
+    [InlineData(138000000, "£138M")]
+    public void Short_writes_amounts_as_FM_does(double v, string text) => Assert.Equal(text, OfferFigures.Short(v, "£"));
+
+    [Fact]
+    public void Sign_and_percent_and_axis()
+    {
+        Assert.Equal("£", OfferFigures.Sign("£33,500 p/w"));
+        Assert.Equal("", OfferFigures.Sign("None"));
+        Assert.Equal(10, OfferFigures.Percent("10%"));
+        Assert.True(double.IsNaN(OfferFigures.Percent("None")));
+        Assert.Equal(100000, OfferFigures.AxisTop(88000));
+        Assert.Equal(40000, OfferFigures.AxisTop(33500));
+    }
 }
