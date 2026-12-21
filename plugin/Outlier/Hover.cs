@@ -707,12 +707,12 @@ internal static class Hover
         yield return true;
 
         // Rows of the template, in measure order.
-        var rows = new List<(string Label, float V, int? P, int W)>();
+        var rows = new List<(string Label, float V, int? P, int W, int I)>();
         for (int i = 0; i < nm; i++)
         {
             if (w.W[i] == 0) continue;
             float v = values[i];
-            rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), w.W[i]));
+            rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), w.W[i], i));
         }
         res.Desc += $", {rows.Count} measures";
 
@@ -731,7 +731,8 @@ internal static class Hover
         body.Add(canvas);
         string peerText = Guards.PeerPhrase(peers, t.Name.ToLowerInvariant(), League.Scope, League.MinMinutes);
         Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
-            i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText));
+            i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText,
+                Guards.Median(League.Spread(t, rows[i].I))));
         yield return true;
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
@@ -774,7 +775,23 @@ internal static class Hover
                 var ns = n.style;
                 ns.flexGrow = 1;
                 if (r.W >= 3) ns.color = Text;
-                if (few)
+                // 0.8.1 (WTS idea 6): every peer as a dot, the median as a tick, the player in magenta. The name keeps
+                // 150 (the longest, "Interceptions / 90", needs about 120) and the strip takes what is left; a row too
+                // narrow for it (a 16:9 profile) draws nothing there.
+                var spread = League.Spread(t, r.I);
+                if (spread != null && Guards.Strip(spread, r.V, League.Measures[r.I].LowerIsBetter, out var dots, out var med, out var me))
+                {
+                    ns.flexGrow = 0; ns.width = 150; ns.flexShrink = 1;
+                    var strip = new VisualElement();
+                    var sts = strip.style;
+                    sts.flexGrow = 1; sts.flexShrink = 1; sts.flexBasis = 0; sts.minWidth = 0;
+                    sts.height = Math.Min(rowH, 14f); sts.marginLeft = 8; sts.marginRight = 10;
+                    strip.pickingMode = PickingMode.Ignore;
+                    tr.Add(strip);
+                    DistStrip(strip, dots, med, me, keep);
+                    if (_stripNotes++ < 2) Note2($"hover: peer strips in the data rows ({dots.Length} {t.Short} peers for {League.Measures[r.I].Label}, median at {med:0.00}, player at {me:0.00} of the strip)");
+                }
+                else if (few)
                 {
                     // name, then the percentile bar filling the middle of the row
                     ns.flexGrow = 0; ns.width = 150; ns.flexShrink = 0;
@@ -807,6 +824,60 @@ internal static class Hover
             }
             yield return true;
         }
+    }
+
+    private static int _stripNotes;
+
+    // One row's peer strip (Guards.Strip places, 0..1 with better to the right): a faint line, the stretch between the
+    // median and the player tinted blue (better than the median) or orange (worse), the peers as small slate dots, the
+    // median as a tick and the player as a magenta dot. Under 40 units wide it draws nothing.
+    private static void DistStrip(VisualElement e, float[] dots, float med, float me, List<object> keep)
+    {
+        var blue = new Color(0.231f, 0.608f, 0.910f, 0.55f);    // #3B9BE8, Outlier's better side
+        var orange = new Color(0.878f, 0.482f, 0.224f, 0.55f);  // #E07B39, the worse side
+        var dot = new Color(0.541f, 0.584f, 0.647f, 0.6f);      // #8A95A5
+        var pop = new Color(1f, 0.373f, 0.682f, 1f);            // #FF5FAE, the player
+        KeyFindings.Paint(e, (p, rc) =>
+        {
+            float w = rc.width, hh = rc.height;
+            if (w < 40f || hh < 6f) return;
+            const float pad = 4f;
+            float y = hh / 2f, span = w - 2 * pad;
+            float X(float t) => pad + t * span;
+            p.fillColor = Track;
+            p.BeginPath(); p.MoveTo(new Vector2(pad, y - 1f)); p.LineTo(new Vector2(w - pad, y - 1f)); p.LineTo(new Vector2(w - pad, y + 1f)); p.LineTo(new Vector2(pad, y + 1f)); p.ClosePath(); p.Fill();
+            if (me >= 0f)
+            {
+                float a = X(Math.Min(med, me)), b = X(Math.Max(med, me));
+                if (b - a >= 1f)
+                {
+                    p.fillColor = me >= med ? blue : orange;
+                    p.BeginPath(); p.MoveTo(new Vector2(a, y - 2f)); p.LineTo(new Vector2(b, y - 2f)); p.LineTo(new Vector2(b, y + 2f)); p.LineTo(new Vector2(a, y + 2f)); p.ClosePath(); p.Fill();
+                }
+            }
+            // the peers as small diamonds in ONE path and one fill (a circle each was ~600 arcs a card), one per
+            // half unit: peers on the same spot are one dot
+            p.fillColor = dot;
+            p.BeginPath();
+            float last = float.NegativeInfinity;
+            foreach (var d in dots)
+            {
+                float x = Mathf.Round(X(d) * 2f) / 2f;
+                if (x == last) continue;
+                last = x;
+                p.MoveTo(new Vector2(x, y - 2f)); p.LineTo(new Vector2(x + 2f, y)); p.LineTo(new Vector2(x, y + 2f)); p.LineTo(new Vector2(x - 2f, y)); p.ClosePath();
+            }
+            p.Fill();
+            p.strokeColor = Soft; p.lineWidth = 1.5f;
+            p.BeginPath(); p.MoveTo(new Vector2(X(med), y - Math.Min(5f, y))); p.LineTo(new Vector2(X(med), y + Math.Min(5f, y))); p.Stroke();
+            if (me >= 0f)
+            {
+                p.fillColor = Deep;
+                p.BeginPath(); p.Arc(new Vector2(X(me), y), 4.6f, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
+                p.fillColor = pop;
+                p.BeginPath(); p.Arc(new Vector2(X(me), y), 3.6f, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
+            }
+        }, keep);
     }
 
     private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
@@ -872,12 +943,13 @@ internal static class Hover
     }
 
     // Hover tip for a percentile slice: the measure, the player's value and percentile among the peers.
-    internal static Tip.Info PctTip(string label, float? value, int? p, string peers)
+    internal static Tip.Info PctTip(string label, float? value, int? p, string peers, float median = float.NaN)
     {
         var info = new Tip.Info { Title = label, Accent = p == null ? Hex(0x3E4C5E) : Band(p.Value) };
         var col = p == null ? Text : Band(p.Value);
         if (value.HasValue) info.Row("Value", float.IsNaN(value.Value) || float.IsInfinity(value.Value) ? "-" : Num(value.Value), col);
         info.Row("Percentile", p == null ? "-" : Tip.Ord(p.Value) + " percentile", col);
+        if (!float.IsNaN(median)) info.Row("Peer median", Num(median));
         if (!string.IsNullOrEmpty(peers)) info.Note = "Against " + peers;
         return info;
     }

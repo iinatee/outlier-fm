@@ -103,6 +103,13 @@ internal static class League
     private static readonly Dictionary<Template, float[][]> Dist = new();
     public static int Peers(Template t) => World.Ready ? World.Peers(t) : Dist.TryGetValue(t, out var d) ? d.Max(a => a?.Length ?? 0) : 0;
     public static bool Ready => Dist.Count > 0;
+    // 0.8.1 (WTS idea 6): the sorted peer values behind a measure's percentile (the strip in the data strip's rows).
+    // Null while the all-league scope is in use (its peers are weighted, so a dot each would mislead) or none read.
+    public static float[] Spread(Template t, int measure)
+    {
+        if (World.Ready || t == null || !Dist.TryGetValue(t, out var d) || measure < 0 || measure >= d.Length) return null;
+        return d[measure];
+    }
     public static string Competition = "";
     public static int Reads;
     // Who the percentiles are against: the home league until every league is read (World), then all of them.

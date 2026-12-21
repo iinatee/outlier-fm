@@ -91,4 +91,59 @@ public class GuardsTests
         Assert.Equal("50 centre-back peers in Eredivisie (300+ min)", Guards.PeerPhrase(50, "centre-back", "Eredivisie", 300));
         Assert.Equal("30 winger peers in the league (300+ min)", Guards.PeerPhrase(30, "winger", "", 300));
     }
+
+    // 0.8.1 (WTS idea 6): the peer strip's places.
+    [Fact]
+    public void TheStripPutsPeersMedianAndPlayerOnTheRange()
+    {
+        var peers = new float[] { 0f, 1f, 2f, 3f, 4f };
+        Assert.True(Guards.Strip(peers, 4f, false, out var d, out var med, out var me));
+        Assert.Equal(new[] { 0f, 0.25f, 0.5f, 0.75f, 1f }, d);
+        Assert.Equal(0.5f, med);
+        Assert.Equal(1f, me);
+    }
+
+    [Fact]
+    public void LowerIsBetterTurnsTheStripRound()
+    {
+        var peers = new float[] { 0f, 1f, 2f, 3f, 4f };
+        Assert.True(Guards.Strip(peers, 1f, true, out var d, out var med, out var me));
+        Assert.Equal(1f, d[0]);
+        Assert.Equal(0f, d[4]);
+        Assert.Equal(0.5f, med);
+        Assert.Equal(0.75f, me);    // fewer conceded than the median: right of it, the better side
+    }
+
+    [Fact]
+    public void APlayerOutsideThePeersWidensTheRange()
+    {
+        var peers = new float[] { 2f, 2f, 3f, 4f, 4f };
+        Assert.True(Guards.Strip(peers, 6f, false, out var d, out _, out var me));
+        Assert.Equal(1f, me);
+        Assert.Equal(0f, d[0]);
+        Assert.Equal(0.5f, d[4], 0.001f);
+    }
+
+    [Fact]
+    public void AMissingValueOrTooFewPeersOrOneValue()
+    {
+        var peers = new float[] { 1f, 1f, 1f, 1f, 1f };
+        Assert.True(Guards.Strip(peers, float.NaN, false, out var d, out var med, out var me));
+        Assert.Equal(-1f, me);
+        Assert.All(d, x => Assert.Equal(0.5f, x));
+        Assert.Equal(0.5f, med);
+        Assert.False(Guards.Strip(new float[] { 1f, 2f, 3f, 4f }, 2f, false, out _, out _, out _));
+        Assert.False(Guards.Strip(null, 2f, false, out _, out _, out _));
+        Assert.True(Guards.Strip(new float[] { 1f, 2f, 3f, 4f, 5f }, float.NegativeInfinity, false, out _, out _, out me));
+        Assert.Equal(-1f, me);
+    }
+
+    [Fact]
+    public void MedianOfOddEvenAndEmpty()
+    {
+        Assert.Equal(3f, Guards.Median(new float[] { 1f, 2f, 3f, 4f, 9f }));
+        Assert.Equal(2.5f, Guards.Median(new float[] { 1f, 2f, 3f, 4f }));
+        Assert.True(float.IsNaN(Guards.Median(new float[0])));
+        Assert.True(float.IsNaN(Guards.Median(null)));
+    }
 }

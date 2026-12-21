@@ -41,6 +41,39 @@ internal static class Guards
         return $"{peers} {template} peers in {where} ({minMinutes}+ min)" + (tag.Length > 0 ? " \u00b7 " + tag : "");
     }
 
+    // ---- a peer distribution strip (0.8.1, WTS idea 6) ----
+    // Places on a 0..1 strip, better to the right (a lower-is-better measure is turned round): every peer, the
+    // median and the player. The range is the peers' and the player's lowest to highest; all equal = the middle.
+    // Returns false (nothing to draw) for fewer than TooFewPeers peers. player is -1 when the value is missing.
+    public static bool Strip(float[] sorted, float value, bool lowerBetter, out float[] peers, out float median, out float player)
+    {
+        peers = null; median = player = -1f;
+        if (sorted == null || sorted.Length < TooFewPeers) return false;
+        bool has = !float.IsNaN(value) && !float.IsInfinity(value);
+        float lo = sorted[0], hi = sorted[sorted.Length - 1];
+        if (has) { if (value < lo) lo = value; if (value > hi) hi = value; }
+        float span = hi - lo;
+        float At(float x)
+        {
+            float t = span > 1e-6f ? (x - lo) / span : 0.5f;
+            if (t < 0f) t = 0f; else if (t > 1f) t = 1f;
+            return lowerBetter ? 1f - t : t;
+        }
+        peers = new float[sorted.Length];
+        for (int i = 0; i < sorted.Length; i++) peers[i] = At(sorted[i]);
+        median = At(Median(sorted));
+        if (has) player = At(value);
+        return true;
+    }
+
+    // The middle value of a sorted array (the mean of the two middle ones for an even count); NaN when empty.
+    public static float Median(float[] sorted)
+    {
+        if (sorted == null || sorted.Length == 0) return float.NaN;
+        int n = sorted.Length;
+        return n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2f;
+    }
+
     // ---- a part that keeps failing ----
     public sealed class FailCount
     {
