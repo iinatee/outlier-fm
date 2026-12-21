@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer);
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t);
 
     public static void Tick()
     {
@@ -52,6 +52,7 @@ internal static class Probe
             Run("keyfindings", PKeyFindings, t);
             Run("perftable", PPerfTable, t);
             Run("league", PLeague, t);
+            Run("inputs", PInputs, t);   // 0.8.1: two looks at FM's input actions (WTS idea 23), nothing bound
             if (World.Enabled) Run("world", PWorld, t);
             Run("squad", PSquad, t);
             Run("pop", PPop, t);
