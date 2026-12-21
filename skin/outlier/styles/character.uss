@@ -64,7 +64,7 @@
 
 /* Goal Analysis > Assists: FM caps the summary at 73px, and with two lines in it only the heading gave way, down to nothing
    ("Summary" on top of the first line). The heading keeps its height; there is free room below. */
-#DataHubTabsContent #SummaryText {
+#AssistScoringFrame #SummaryText {
   flex-shrink: 0;
 }
 
