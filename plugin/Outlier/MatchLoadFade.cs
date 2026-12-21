@@ -99,6 +99,7 @@ internal static class MatchLoadFade
     private static void ClosePrefix()
     {
         try { OcNote($"mload: FM closes a loading screen ({Since()})"); } catch { }
+        try { Launch.LoadingClosed(); } catch { }   // 0.10.9: the first one is the start menu coming up
         // 0.7.78 (code sweep 18 Dec): a loading screen that closes outside a match, and not just after one, ends a save
         // loading (or the way back to the start screen): what Outlier read from the last save goes, and is read again.
         // (FM's loading screen also opens round a match: it closes once the match is on, and again as it ends.)
