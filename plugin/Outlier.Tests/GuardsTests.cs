@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Outlier;
 using Xunit;
 
@@ -145,5 +146,24 @@ public class GuardsTests
         Assert.Equal(2.5f, Guards.Median(new float[] { 1f, 2f, 3f, 4f }));
         Assert.True(float.IsNaN(Guards.Median(new float[0])));
         Assert.True(float.IsNaN(Guards.Median(null)));
+    }
+
+    // 0.8.1 (WTS idea 7): best and weakest, the Squad Data view's rule.
+    [Fact]
+    public void BestIsTheHighestAndWeakestTheLowestWeightedTwoOrMore()
+    {
+        var m = new List<(string, int, int)> { ("xA", 100, 3), ("Shots", 23, 2), ("Tackles", 5, 1), ("xG", 100, 1) };
+        var bw = Guards.BestWeakest(m);
+        Assert.NotNull(bw);
+        Assert.Equal(("xA", 100, "Shots", 23), bw.Value);   // the tie at 100 goes to the heavier weight; Tackles is weight 1
+    }
+
+    [Fact]
+    public void NoLineWhenItWouldNameOneMeasureTwiceOrThereIsTooLittle()
+    {
+        Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("Save %", 95, 3), ("Clean sheets", 90, 1) }));
+        Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("Save %", 90, 3) }));
+        Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("A", 50, 1), ("B", 40, 1) }));
+        Assert.Null(Guards.BestWeakest(null));
     }
 }

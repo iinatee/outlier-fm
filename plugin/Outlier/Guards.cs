@@ -74,6 +74,23 @@ internal static class Guards
         return n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2f;
     }
 
+    // ---- best and weakest in one line (0.8.1, WTS idea 7) ----
+    // The same rule as the Squad Data view's "stands out" and "weak spot": best = highest percentile (a heavier weight
+    // breaks a tie), weakest = lowest percentile among the measures weighted 2 or more. Null when there are fewer than
+    // two measures with a percentile, or both would name the same measure.
+    public static (string Best, int BestP, string Weak, int WeakP)? BestWeakest(IList<(string Label, int P, int W)> m)
+    {
+        if (m == null || m.Count < 2) return null;
+        int bi = -1, wi = -1;
+        for (int i = 0; i < m.Count; i++)
+        {
+            if (bi < 0 || m[i].P > m[bi].P || (m[i].P == m[bi].P && m[i].W > m[bi].W)) bi = i;
+            if (m[i].W >= 2 && (wi < 0 || m[i].P < m[wi].P)) wi = i;
+        }
+        if (bi < 0 || wi < 0 || bi == wi) return null;
+        return (m[bi].Label, m[bi].P, m[wi].Label, m[wi].P);
+    }
+
     // ---- a part that keeps failing ----
     public sealed class FailCount
     {

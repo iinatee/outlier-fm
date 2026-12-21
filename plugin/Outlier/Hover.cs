@@ -669,13 +669,15 @@ internal static class Hover
     internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f)
     {
         var r = new FillResult();
-        foreach (var _ in FillSteps(s, values, keep, h, r)) { }
+        foreach (var _ in FillSteps(s, values, keep, h, r, false)) { }
         return r.Desc;
     }
 
     // The strip in steps: header, pizza, then each column's rows a few at a time. Each step adds to the fixed-height
     // strip only, so nothing on the card moves while it fills.
-    internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res)
+    // takeaway: the hover card's header (FM's card is 1,156 units wide at 21:9 and 16:9) has room for the best and
+    // weakest measure beside the caption; the profile's narrower box does not, so it leaves them to the rows.
+    internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true)
     {
         int nm = League.Measures.Length;
         float pos = values[nm], mins = values[nm + 1];
@@ -697,13 +699,48 @@ internal static class Hover
         var cs0 = cap.style;
         cs0.letterSpacing = 0.8f;
         cs0.flexGrow = 1;
+        // 0.8.1 (WTS idea 7): the takeaway before the chart: "BEST xA 100 · WEAKEST Shots 23", under the same lens as
+        // the score. Left out where the header would run short of room (estimated from the characters: caption at
+        // ~6.9 units each, this at ~6.4, the score block ~140, of the ~1,100 the strip has).
+        if (takeaway && score != null && mins >= League.MinMinutes)
+        {
+            var pm = new List<(string Label, int P, int W)>();
+            for (int i = 0; i < nm; i++)
+            {
+                if (w.W[i] == 0) continue;
+                float v = values[i];
+                var pc = float.IsInfinity(v) ? null : League.Pct(t, i, v);
+                if (pc != null) pm.Add((League.Measures[i].Label, pc.Value, w.W[i]));
+            }
+            var bw = Guards.BestWeakest(pm);
+            if (bw != null)
+            {
+                var b = bw.Value;
+                float est = cap.text.Length * 6.9f + (14 + b.Best.Length + b.Weak.Length + 9) * 6.4f + 14 + 140;
+                if (est <= 1040f)
+                {
+                    var tk = Row(head);
+                    var tks = tk.style;
+                    tks.flexShrink = 0; tks.marginRight = 16; tks.alignItems = Align.Center;
+                    void Part(string text, Color col, bool bold, float gap)
+                    {
+                        var l = Lbl(tk, text, 11, col, bold);
+                        var ls = l.style; ls.whiteSpace = WhiteSpace.NoWrap; ls.marginRight = gap;
+                    }
+                    Part("BEST", Muted, false, 5); Part($"{b.Best} {b.BestP}", Band(b.BestP), true, 12);
+                    Part("WEAKEST", Muted, false, 5); Part($"{b.Weak} {b.WeakP}", Band(b.WeakP), true, 0);
+                    res.Desc += $", best {b.Best} {b.BestP}, weakest {b.Weak} {b.WeakP}";
+                }
+                else if (_takeNotes++ < 3) Note2($"hover: best/weakest left out of the header (caption {cap.text.Length} characters, estimated {est:0} of 1040)");
+            }
+        }
         if (score != null && mins >= League.MinMinutes)
         {
             Lbl(head, "DATA SCORE", 11, Muted).style.marginRight = 8;
             Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
         }
         else Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12, Muted);
-        res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers{(tag.Length > 0 ? " (" + tag + ")" : "")}, score {score?.score.ToString() ?? "-"}";
+        res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers{(tag.Length > 0 ? " (" + tag + ")" : "")}, score {score?.score.ToString() ?? "-"}" + res.Desc;
         yield return true;
 
         // Rows of the template, in measure order.
@@ -826,7 +863,7 @@ internal static class Hover
         }
     }
 
-    private static int _stripNotes;
+    private static int _stripNotes, _takeNotes;
 
     // One row's peer strip (Guards.Strip places, 0..1 with better to the right): a faint line, the stretch between the
     // median and the player tinted blue (better than the median) or orange (worse), the peers as small slate dots, the
