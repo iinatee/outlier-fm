@@ -107,7 +107,8 @@ internal static class ScaleUi
 
     private static Stack<VisualElement> _walk;
     private static bool _paint;
-    private static float _againAt;
+    private static float _againAt, _lookedAt;
+    private static int _idle;              // looks in a row that found no old colour
     private static uint _hv;
     private static int _walked, _swapped, _walkNotes;
     private static double _walkMs;
@@ -115,6 +116,7 @@ internal static class ScaleUi
     private static void Repaint()
     {
         Charts.Recolour();
+        _idle = 0;
         Begin(true);
     }
 
@@ -127,14 +129,18 @@ internal static class ScaleUi
     }
 
     // Screens Outlier keeps while they are out of sight come back in the colours they had: looked through again when FM has
-    // changed the screen (only in a session where the colours were changed).
+    // changed the screen (only in a session where the colours were changed). 0.10.7: once two looks have found nothing, only
+    // after a click, or every 15 s: each look reads some 15,000 elements, and the .NET memory that takes had to be collected
+    // (0.10.3 run: 61 MB in a minute).
     private static void Again(float now)
     {
         _againAt = now + 1f;
         uint hv = 0;
         foreach (var r in _roots) hv = unchecked(hv * 31 + Ui.HierVer(r));
         if (hv != 0 && hv == _hv) return;
+        if (_idle >= 2 && now - _lookedAt < 15f && (now - Expand.LastClickAt > 4f || now - _lookedAt < 3f)) return;
         _hv = hv;
+        _lookedAt = now;
         Begin(false);
     }
 
@@ -158,6 +164,7 @@ internal static class ScaleUi
         _walkMs += (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
         if (_walk.Count > 0) return;
         _walk = null;
+        if (!_paint) _idle = _swapped == 0 ? _idle + 1 : 0;
         if (_walkNotes++ < 6) Out.Line($"scale: {(_paint ? "recoloured" : "looked through again")}: {_walked} elements, {_swapped} colours swapped, {_walkMs:0} ms");
     }
 

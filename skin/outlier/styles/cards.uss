@@ -241,3 +241,7 @@
     opacity: 0;
     background-color: rgba(0, 0, 0, 0);
 }
+/* 0.10.7: the player comparison's attribute chart in full colour (FM dims it to 0.72) */
+.player-comparison-spider-graph.player-comparison-spider-graph {
+    opacity: 1;
+}

@@ -284,7 +284,7 @@ internal static class Youth
             try { raw = v?.AsString() ?? ""; } catch { return; }
             var s = Fm.Text(raw);
             if (s.Length == 0 || s.StartsWith("FM.", StringComparison.Ordinal)) return;
-            r.Named = true; r.P.Name = s; r.P.Raw = raw;
+            r.Named = true; r.P.Name = s; r.P.Raw = raw; r.P.Who = x;
             Check(r);
         }));
         Handles.Add(Fm.Request(x, "Age", v =>
@@ -667,7 +667,7 @@ internal static class Youth
         if (!Need(now, YouthRank.MostShown(room, _lines.Count))) { if (!_boxOn) _want = false; return; }
         _want = true;
         _needed = needed; _room = room; _width = width;
-        var fit = YouthRank.Fit(width, room, _lines.Count, _needN, _needT);
+        var fit = YouthRank.Fit(width, room, _lines.Count, _needN + YouthRank.NameRoom, _needT);
         if (_fitVer != _ver || _ratVer != Ratings.Version || fit.Cols != _fit.Cols || fit.Per != _fit.Per || fit.Shown != _fit.Shown || Mathf.Abs(fit.RowH - _fit.RowH) > 0.05f
             || Mathf.Abs(fit.NameW - _fit.NameW) > 0.25f || Mathf.Abs(fit.TeamW - _fit.TeamW) > 0.25f)
         {
@@ -1137,6 +1137,14 @@ internal static class Youth
         if (r.Raw != p.Raw || r.Name != p.Name || r.Ranked != ranked)
         {
             r.NameCell.Clear();
+            Il2CppSystem.Object who = null;
+            try { who = (p.Who as TypedValue)?.Get(); } catch { }
+            if (PlayerIcon.For(r.NameCell, who, () => new Tip.Info { Title = p.Name, Note = "FM's player card isn't available here." }, FaceSize.Small, Faces.Id(p.Raw, p.Name)) == null)
+            {
+                var gap = new VisualElement();   // no player to show: the names stay in line
+                gap.style.width = YouthRank.NameRoom; gap.style.flexShrink = 0;
+                r.NameCell.Add(gap);
+            }
             var n = NameLink(r.NameCell, p.Raw, p.Name, 12.5f, ranked ? Text : Soft);
             Fill(n);
             r.Raw = p.Raw; r.Name = p.Name;

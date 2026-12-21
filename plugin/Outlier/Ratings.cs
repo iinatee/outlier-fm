@@ -25,7 +25,8 @@ internal static class Ratings
     internal static int MinMinutes { get; private set; }
     internal static int Version { get; private set; }
 
-    internal static void Clear() { if (_pct == null) return; _pct = null; Players = 0; Version++; }
+    // No league to compare with. The version moves even when there was none: what waits for the read (CellColour) stops waiting.
+    internal static void Clear() { _pct = null; Players = 0; Version++; }
 
     internal static void Read(IReadOnlyCollection<(float Rating, float Minutes)> all)
     {

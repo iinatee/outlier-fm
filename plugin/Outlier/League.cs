@@ -262,7 +262,7 @@ internal static class League
     private static float _lastTick = -1;
 
     // 0.10.7: the first read since a save was loaded is on its way (its numbers come within a minute or so)
-    public static bool Coming => _dataBeganAt < 0 && _stage != Stage.WaitCareer;
+    public static bool Coming => Dist.Count == 0 && _failures == 0 && _stage != Stage.WaitCareer;
 
     // 0.7.66: no career read yet (FM's start screen or a save loading): Warm compiles Outlier ahead meanwhile.
     public static bool BeforeCareer => _readAt < 0 && _stage == Stage.WaitCareer;
@@ -509,6 +509,7 @@ internal static class League
             // FM gave (almost) nothing: never publish it (that showed "0 peers" everywhere); keep an earlier read if
             // there is one, and try again: 1, 2, 4 ... minutes, at most every 30
             _failures++;
+            if (!Ratings.Ready) Ratings.Clear();   // 0.10.7: FM's own colours until a read works
             float wait = Math.Min(RetryAfter * (1 << Math.Min(_failures - 1, 5)), ReadEvery);
             _nextReadAt = now + wait;
             if (_failNotes++ < 6)

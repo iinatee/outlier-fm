@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
+[Collection("the scale")]   // one static state, shared with ScaleTests: never at the same time
 public class RatingsTests : IDisposable
 {
     public RatingsTests() => Dispose();
@@ -51,6 +52,9 @@ public class RatingsTests : IDisposable
         var early = League(60).Select(x => (x.Item1, 180f)).ToList();
         Ratings.Read(early);
         Assert.Equal(90, Ratings.MinMinutes); Assert.Equal(60, Ratings.Players);
+        int none = Ratings.Version;
+        Ratings.Read(new List<(float, float)>());                   // a read that ranks nobody is news too: pills waiting for it go back to FM's colours
+        Assert.True(Ratings.Version > none);
         int v = Ratings.Version;
         Ratings.Read(early.Take(12).ToList());   // too few to rank against
         Assert.False(Ratings.Ready); Assert.Null(Ratings.Pct(7f)); Assert.True(Ratings.Version > v);

@@ -27,7 +27,7 @@ internal static class CellColour
         public VisualElement Box;      // a rating's pill; null: an attribute, whose text has the colour
         public TextElement Te;
         public string Raw;
-        public bool On;
+        public bool On = true;         // what an earlier look left on it goes with the first Paint
         public int Gone;               // a pill outside a table: checks in a row that found it off the panel
     }
     // FM's cell of a column and what was found in it
@@ -235,13 +235,15 @@ internal static class CellColour
             if (e == null) continue;
             if (!t.Slots.TryGetValue(e.Pointer, out var s)) t.Slots[e.Pointer] = s = new Slot { E = e };
             if (s.Cells.Count > 0 && (t.Frames + i) % 5 == 0 && s.Cells[0].Te.panel == null) { s.Cells.Clear(); s.Tries = 0; s.NextTry = 0; }   // FM built the cell's content again
-            if (s.Cells.Count == 0)
+            if (s.Cells.Count == 0 || col.Attr && s.Cells.Count == 1 && s.Tries < 8)   // an attribute's cell has a text for each side, one of them shown
             {
                 // FM puts a cell's content in after the cell: looked for again, less and less often
-                if (t.Frames < s.NextTry) continue;
-                if (Stopwatch.GetTimestamp() > until) return false;
-                s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10);
-                Find(s, col.Attr);
+                if (t.Frames >= s.NextTry)
+                {
+                    if (Stopwatch.GetTimestamp() > until) return false;
+                    s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10);
+                    Find(s, col.Attr);
+                }
             }
             foreach (var c in s.Cells) if (Paint(c)) t.Coloured++;
         }
@@ -255,7 +257,7 @@ internal static class CellColour
         for (int i = 0; i < all.Count; i++)
         {
             var te = all[i]?.TryCast<TextElement>();
-            if (te != null) s.Cells.Add(new Cell { Te = te });
+            if (te != null && !s.Cells.Exists(x => x.Te.Pointer == te.Pointer)) s.Cells.Add(new Cell { Te = te });
         }
     }
 

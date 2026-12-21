@@ -6,6 +6,7 @@ using Xunit;
 namespace Outlier.Tests;
 
 // The scale is one static state, as in the game: each test starts from the default.
+[Collection("the scale")]
 public class ScaleTests : IDisposable
 {
     private static Scale.Ramp A => Scale.Attributes;
@@ -228,4 +229,9 @@ public class ScaleTests : IDisposable
             Assert.Equal(new[] { 0, 0, 1, 1, 1, 2, 2, 2 }, Enumerable.Range(0, 8).Select(i => { uint c = r.Plain(i); return Scale.GradeOf((byte)(c >> 16), (byte)(c >> 8), (byte)c); }));
         Assert.Equal(-1, Scale.GradeOf(227, 232, 238));
     }
+
+    // One match's rating keeps FM's bands (an average goes by its percentile, RatingsTests)
+    [Theory]
+    [InlineData(5.9f, 0), InlineData(6f, 2), InlineData(6.99f, 2), InlineData(7f, 4), InlineData(8f, 6), InlineData(9f, 7), InlineData(10f, 7), InlineData(float.NaN, 0)]
+    public void A_match_rating_has_its_step(float r, int step) => Assert.Equal(A.At(step), Scale.Match(r));
 }
