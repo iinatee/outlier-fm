@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.10.8";
+    public const string Version = "0.10.10";
 
     internal static ManualLogSource L;
 
@@ -23,6 +23,7 @@ public class Plugin : BasePlugin
         L = Log;
         L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
         Out.Start();
+        try { Launch.Begin(); } catch (Exception e) { Out.Line("launch: " + e.Message); }
         try { InstallCheck.Start(Application.dataPath); }
         catch (Exception e) { Out.Line("install: check not started: " + e.Message); }
         // first, before FM builds any grid: saved match layouts would replace Outlier's (Nathan 14 Dec 20:26)
@@ -75,6 +76,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
         if (Settings.On("CompetitionColours")) try { CompColour.Install(h); }
         catch (Exception e) { Out.Line("compcolour: could not install, tables found by the census only: " + e.Message); }
+        if (Settings.On("RatingColours")) try { CellColour.Install(h); }   // 0.10.7
+        catch (Exception e) { Out.Line("cellcolour: could not install, tables found by the census only: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

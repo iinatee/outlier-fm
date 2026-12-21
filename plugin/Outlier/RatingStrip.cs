@@ -12,7 +12,7 @@ namespace Outlier;
 
 // 0.10.9 (WTS idea 20, Nathan 21 Dec 22:08 "All five, in the doc's order"): a player's last 20 match ratings as a strip
 // of small bars inside Outlier's "Avg Rating" row on the profile (#OlrAvgRating, patches.py), between the label and FM's
-// rating. Each bar's height and colour is its rating (KeyFindings.RatingCol, the rating colours of the Data Hub); an
+// rating. Each bar's height and colour is its rating (KeyFindings.MatchCol, one match's five bands); an
 // unrated match is a flat grey tick. Hover a bar: that match (date, teams, rating) and the strip's average, last five,
 // best and worst. Figures are FM's own: Player.Form.PlayerFormFixturesList, the list behind FM's Performance > Form
 // chart (MatchRating, Fixture.FixtureDate, Fixture.hometeam.Name / awayteam.Name). Read paced (Idle), re-read when the
@@ -203,7 +203,7 @@ internal static class RatingStrip
             var bar = new VisualElement();
             bar.pickingMode = PickingMode.Ignore;
             if (float.IsNaN(m.Rating)) { bar.style.height = 1; bar.style.backgroundColor = Hex(0x4A5666); }
-            else { bar.style.height = RatingForm.Height(m.Rating, H); bar.style.backgroundColor = RatingCol(m.Rating); Radius(bar, 1.5f); }
+            else { bar.style.height = RatingForm.Height(m.Rating, H); bar.style.backgroundColor = MatchCol(m.Rating); Radius(bar, 1.5f); }
             slot.Add(bar);
             _strip.Add(slot);
         }
@@ -221,7 +221,7 @@ internal static class RatingStrip
         var sum = RatingForm.Sum(_order);
         var t = new Tip.Info { Title = $"Last {_order.Count} matches", Accent = Hex(0x9DB9DA) };
         string teams = m.Home != "" || m.Away != "" ? $"{m.Home} v {m.Away}" : "";
-        t.Row(m.Date != "" ? m.Date : $"Match {i + 1}", float.IsNaN(m.Rating) ? "no rating" : RatingForm.Fmt(m.Rating), float.IsNaN(m.Rating) ? Muted : RatingCol(m.Rating));
+        t.Row(m.Date != "" ? m.Date : $"Match {i + 1}", float.IsNaN(m.Rating) ? "no rating" : RatingForm.Fmt(m.Rating), float.IsNaN(m.Rating) ? Muted : MatchCol(m.Rating));
         if (teams != "") t.Row("", teams, Soft);
         t.Row($"Average of the {sum.Rated} rated", RatingForm.Fmt(sum.Avg), float.IsNaN(sum.Avg) ? Muted : RatingCol(sum.Avg));
         t.Row("Last five", RatingForm.Fmt(sum.Last5), float.IsNaN(sum.Last5) ? Muted : RatingCol(sum.Last5));

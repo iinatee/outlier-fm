@@ -42,6 +42,7 @@ internal static class Settings
         new("HoverCard", "The data section Outlier adds under FM's player hover card (data score, strip, pizza).", "hover"),
         new("KeyFindings", "Data Hub > Key Findings as Outlier's screen (with the squad data board). Off: FM's Key Findings tiles.", "keyfindings", "squad"),
         new("CompetitionColours", "The competition colour bar on fixture tables.", "compcolour"),
+        new("RatingColours", "FM's average ratings coloured by their percentile among your league's players, and the attributes on a player comparison by their value. Off: FM's own, by the whole number and by who is ahead.", "cellcolour"),
         new("DataHubGraphs", "Outlier's statistical graphs on the Data Hub's scatter tiles (0.9.0). Off: the two measures as Outlier's plain scatter."),
         new("ZoneMaps", "Outlier's zone maps in the Data Hub (Defensive Actions, Set Piece First Contacts). Off: FM's.", "zones"),
         new("FormationAnalysis", "Outlier's charts on Data Hub > Formation Analysis.", "formations"),
@@ -57,6 +58,7 @@ internal static class Settings
         new("NextOpposition", "How they line up, on a team report's Overview (the next opposition's above all): the team's shapes this season with and without the ball, the clear-cut chances they make and let in a 90 in each, and a few lines in plain words, in the space right of the lowest tiles. Off: FM's tiles only.", "oppshape"),   // 0.10.5 (WTS idea 18)
         new("RatingStrip", "A player's last 20 match ratings as small bars in the Avg Rating row of the profile, each in its rating's colour, with the match, the average, the last five, best and worst on hover. Off: the row shows the average only.", "ratingstrip"),   // 0.10.9 (WTS idea 20)
         new("MenuDetails", "Details on drop-down menus: our squad size, injuries, loans, budgets and next match beside their rows in the main menus, why a row is greyed out in contract and transfer talks, your offer and the wage now in a list of amounts, and the clicked name on top of a right-click menu. Off: the menus' names only.", "menus"),
+        new("LeagueLeaders", "The league's per-90 leaders under the league table on a competition's Overview (only the league Outlier reads, the managed club's): with the ball (xG, xA, key passes, progressive passes, dribbles) and without it (tackles, interceptions, possession won, pressures, headers won), players with 300+ minutes, the top five on hover. Shown only where the space under the table holds two rows or more. Off: FM's page as it is.", "compleaders"),   // 0.10.9 (WTS idea 19)
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
@@ -81,6 +83,10 @@ internal static class Settings
             v.On = cfg.Bind("Views", v.Key, true, v.Desc).Value;
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
         }
+        Launch.Skip = cfg.Bind("Launch", "SkipIntroVideos", true,
+            "Move FM's start-up videos on by themselves, as a mouse click does: only the ones FM lets you skip (the licences video plays in full), " +
+            "and only once they have been seen through on this PC. FM starts loading its menu after them, so the menu is up sooner. " +
+            "Off: FM plays them all. Each launch is timed either way, in outlier-probe\\launch.tsv.").Value;
         RunOnUnknownFm = cfg.Bind("Safety", "RunOnUnknownFmVersion", false,
             "Run the plugin on an FM version it wasn't made for (" + string.Join(", ", KnownFm) + "). Off by default: after an FM update " +
             "the plugin stays off and FM shows its own views until an Outlier release for that version.").Value;

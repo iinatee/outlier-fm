@@ -334,11 +334,13 @@ internal static class Census
         else if (nm == "FixtureTeamBody") { if (Settings.On("MatchUp")) MatchUp.Notice(e); }   // 0.7.82
         else if (nm == "SelectedRightPlayerSwitch") { if (Settings.On("Comparison")) Compare.Notice(e); }
         else if (ProfileFill.Wants(nm, txt)) ProfileFill.Notice(e);
+        else if (CellColour.Wants(nm)) { if (Settings.On("RatingColours")) CellColour.Notice(e); }   // 0.10.7
         else if (Finance.Wants(nm)) { if (Settings.On("Finances")) Finance.Notice(e); }
         else if (Contracts.Wants(nm)) { if (Settings.On("ContractsTimeline")) Contracts.Notice(e); }   // 0.10.1
         else if (FinanceWages.Wants(nm)) { if (Settings.On("Finances")) FinanceWages.Notice(e); }   // 0.10.2
         else if (OppShape.Wants(nm)) { if (Settings.On("NextOpposition")) OppShape.Notice(e); }   // 0.10.5
         else if (RatingStrip.Wants(nm)) { if (Settings.On("RatingStrip")) RatingStrip.Notice(e); }   // 0.10.9
+        else if (CompLeaders.Wants(nm)) { if (Settings.On("LeagueLeaders")) CompLeaders.Notice(e); }   // 0.10.9
         else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);
@@ -350,8 +352,9 @@ internal static class Census
         if (LtDiag.Wanted && e.ClassListContains("olr-lt-list")) LtDiag.Notice(e);
         // 0.7.29: menudiag's automatic dumps (29 KB a session) retired; any role asks Dump.cs instead.
         // 0.7.59: a type check, not a reflection name lookup per element
-        bool streamed = e.TryCast<StreamedTable>() != null;
-        if (streamed) TableHeads.Notice(e);
+        var st = e.TryCast<StreamedTable>();
+        bool streamed = st != null;
+        if (streamed) { TableHeads.Notice(e); CellColour.Track(st); }
         if (Found.Count >= 40 || _lines >= MaxLines) return;
         var g = e.TryCast<ScalableBindableGridLayoutElement>();
         if (g != null)

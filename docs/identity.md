@@ -39,21 +39,23 @@ Three roles get colour, and they never overlap:
 | 14–15 | `--olr-attr-14` | `#8CC63A` | 8.2:1 | 6.5:1 |
 | 16–19 and 20 | `--olr-attr-16`, `-20` | `#18B85C` | 6.4:1 | 5.1:1 |
 
-**Percentiles, scores and the verdicts drawn from them: "Full gradient".** The steps lie evenly about 50.
+**Percentiles, scores and the verdicts drawn from them: "Full gradient".** Nathan's limits (21 Dec 22:59: "I want them pretty even"), so that the best stands alone.
 
 | Range | Colour | On base |
 |---|---|---|
-| Under 10 | `#EC4650` | 4.4:1 |
-| 10–24 | `#F0632F` | 5.2:1 |
-| 25–39 | `#F58F2A` | 7.1:1 |
-| 40–49 | `#F9B52B` | 9.3:1 |
-| 50–59 | `#E8CF2E` | 10.7:1 |
-| 60–74 | `#94C43A` | 8.2:1 |
-| 75–89 | `#43B649` | 6.4:1 |
-| 90+ | `#14CC73` | 7.9:1 |
+| 0–14 | `#EC4650` | 4.4:1 |
+| 15–29 | `#F0632F` | 5.2:1 |
+| 30–44 | `#F58F2A` | 7.1:1 |
+| 45–59 | `#F9B52B` | 9.3:1 |
+| 60–74 | `#E8CF2E` | 10.7:1 |
+| 75–89 | `#94C43A` | 8.2:1 |
+| 90–99 | `#43B649` | 6.4:1 |
+| 100 | `#14CC73` | 7.9:1 |
 
-A verdict in words takes one of four of these: worse (under 10), about average (40–49), better (75–89), much better (90+): `--olr-band-low`, `-middle`, `-good`, `-top`. Badge text is `--olr-band-ink` on all of them. Every variable has washes at 16, 26 and 40% (`-a16`, `-a26`, `-a40`). Every figure is printed, so colour is never the only signal, and one look is made for colour-blind players (orange to blue).
+A verdict in words takes one of four of these: worse (as 0–14), about average (as 45–59), better (as 90–99), much better (as 100): `--olr-band-low`, `-middle`, `-good`, `-top`. Badge text is `--olr-band-ink` on all of them. Every variable has washes at 16, 26 and 40% (`-a16`, `-a26`, `-a40`). Every figure is printed, so colour is never the only signal, and one look is made for colour-blind players (orange to blue).
 
+- **A percentile** is the share of the *other* players (or clubs) below, equals counting half (`Scale.Percentile`): 100 is the best alone, two level at the top are 99.
+- **An average rating** has the colour of its percentile among the league's players with 300 minutes or more (90 early in a season; `Ratings.cs`, `KeyFindings.RatingCol`), FM's own rating pills too (`CellColour.cs`). One match's or a training rating keeps the five fixed bands (`KeyFindings.MatchCol`).
 - **One source:** `plugin/Outlier/Scale.cs`. `python tools/scale_uss.py` writes `styles/scale.uss`, `scale-swatches.uss` and `scale-bands.uss` from it; never edit those by hand.
 - **FM's own colours follow:** its red-to-green variables and the classes that judge something in a fixed colour are pointed at the scale. Colours that only name a category stay: cards, competitions, league places, positions, staff jobs, bibs, sponsors, pie slices, set-piece routines, club colours.
 - **Not judged, so not on the scale:** attribute rows marked Key and Preferable, a neutral relationship and a zone's share of the pitch are slate or steel; the player's own dot on a strip is white.

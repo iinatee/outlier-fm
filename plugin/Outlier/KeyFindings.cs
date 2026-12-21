@@ -780,8 +780,11 @@ internal static class KeyFindings
         _next2 = null;
         _stepMs = _content != null && _content.childCount == 0 ? 3.5 : 2.5;
         _steps = Build(m).GetEnumerator();
+        _stepNo = 0;
         // 0.7.78 (code sweep 18 Dec): the first step runs on the next frame (Tick), not in the frame that read FM's tiles
     }
+
+    private static int _stepNo, _slowSteps;
 
     private static void RunSteps()
     {
@@ -790,6 +793,7 @@ internal static class KeyFindings
         while (_steps != null)
         {
             bool more;
+            long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
             try { more = _steps.MoveNext(); }
             catch (Exception e)
             {
@@ -801,6 +805,10 @@ internal static class KeyFindings
                 _sig = null;   // try again at the next look
                 return;
             }
+            // 0.10.7: the 0.10.3 run had one step of 39 ms whose cause its log can't tell
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - s0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            _stepNo++;
+            if (ms > 12 && _slowSteps++ < 6) Out.Line($"keyfindings: slow build step {_stepNo}: {ms:0.0} ms ({_next2?.childCount ?? -1} parts built)");
             if (!more) { _steps = null; break; }
             if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
         }
@@ -1112,8 +1120,10 @@ internal static class KeyFindings
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
-    // a match rating: the good band from 7.5, the middle one from 7.0
-    internal static Color RatingCol(float r) { uint c = Scale.Rating(r); return c == 0 ? Soft : Hex(c); }
+    // An average rating: the band of its percentile among the league's players (Ratings, 0.10.7); plain until the league is read.
+    internal static Color RatingCol(float r) { var p = Ratings.Pct(r); return p == null ? Soft : Hex(Scale.Band(p.Value)); }
+    // One match's rating: FM's bands, below 6, 6, 7, 8 and 9 up.
+    internal static Color MatchCol(float r) => Hex(Scale.Match(r));
     internal static Color Band(int p) => Hex(Scale.Band(p));
 
     internal static Color Family(League.Template t) => t?.Short switch
@@ -1467,7 +1477,7 @@ internal static class KeyFindings
         i.Row("Position", string.IsNullOrEmpty(p.Pos) ? p.Template?.Name ?? "-" : $"{p.Pos} \u00b7 {p.Template?.Name}");
         if (!float.IsNaN(p.Age)) i.Row("Age", Whole(p.Age));
         i.Row("Minutes", Whole(p.Minutes));
-        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture));
+        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture) + (Ratings.Pct(p.Rating) is int rp ? $"  \u00b7  {Tip.Ord(rp)} percentile" : ""), RatingCol(p.Rating));
         if (p.Score != null && trusted) i.Row("Data score", $"{p.Score.Value} / 100", Band(p.Score.Value));
         if (trusted && p.Template != null)
             foreach (var mi in KeyMeasures(p.Template))
@@ -1793,14 +1803,7 @@ internal static class KeyFindings
         int hotFrame = -10;
         string yName = string.IsNullOrEmpty(sc.YLabel) ? "Y" : sc.YLabel, xName = string.IsNullOrEmpty(sc.XLabel) ? "X" : sc.XLabel;
         float[] ys = sc.Points.Select(q => q.V.y).ToArray(), xs = sc.Points.Select(q => q.V.x).ToArray();
-        string Pct(float[] all, float v)
-        {
-            int below = 0, eq = 0;
-            foreach (var a in all) { if (a < v - 1e-6f) below++; else if (Math.Abs(a - v) <= 1e-6f) eq++; }
-            float share = 100f * (below + 0.5f * eq) / Math.Max(1, all.Length);
-            int pc = Math.Clamp((int)Math.Round((double)share), 0, 100);   // as Mathf.RoundToInt, without the call
-            return Tip.Ord(pc) + " percentile";
-        }
+        string Pct(float[] all, float v) => Tip.Ord(Scale.Percentile(all, v, near: 1e-6f)) + " percentile";
         // 0.7.78 (code sweep 18 Dec): the hover's search is plain float sums. Rect, Vector2 and Mathf members are calls
         // into the game, about 13 a dot on every frame of a hover; now 4 a frame (the plot's rectangle), whatever the dots.
         float[] px = points.Select(q => q.P.x).ToArray(), py = points.Select(q => q.P.y).ToArray();
