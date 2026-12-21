@@ -1,0 +1,633 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using SI.Bindable;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// 0.10.1 (WTS idea 13, Nathan 21 Dec 22:08 "All five, in the doc's order"): a wage timeline on Recruitment > Contracts, the
+// planning view FM lacks. Each player FM's contracts table lists, with their wage in this season and the next four, a gold
+// ENDS chip in the season their contract ends, and FM's end date; under them, per season, the wage bill of the players
+// listed, the club's wage budget (this season and next, where FM gives one), the room left, players under contract and
+// contracts ending. Header and totals stay put while the players scroll.
+//
+// Two chips beside FM's Filter button switch between Outlier's timeline and FM's own table (FM's table is only hidden while
+// the timeline shows; the choice is kept in outlier.cfg). Figures: ContractPlan. Read only: every figure is FM's own,
+// read from the table's own list (FullContract.*) and the block's club.
+// Anything that fails puts FM's table back for the session and logs one line.
+internal static class Contracts
+{
+    private const string TileName = "RecruitmentContractsTable";   // the tile's name in FM's Contracts card
+    public static bool Wants(string nm) => nm == TileName;
+
+    // Which shows: Outlier's timeline (true) or FM's table. Settings reads and stores it ([Contracts] Opens).
+    internal static bool Timeline = true;
+    internal static Action<bool> Store;
+
+    private sealed class P
+    {
+        public TypedValue Src;
+        public Il2CppSystem.Object Obj;
+        public string Raw = "", WageText = "";
+        public double WageNum = double.NaN;
+        public readonly ContractPlan.Deal D = new();
+        public int Got;
+    }
+
+    private const int Asks = 12;          // a player's asks (Ask)
+    private const double AskMs = 1.0;      // within the frame's background budget (Idle), at least a player a granted frame
+    private const double BuildMs = 1.5;    // rows made a frame
+    private const int MaxPlayers = 120;
+
+    private static VisualElement _tile, _block, _switch, _panel, _chips, _chipRow, _list, _head, _foot, _cap, _status;
+    private static StreamedListView _table;
+    private static IntPtr _src;
+    private static int _count = -1, _setupTries, _notes, _gotVer, _builtVer = -1;
+    private static float _next, _askedAt, _builtAt;
+    private static bool _broken, _revealed, _clubAsked, _dateAsked;
+    private static readonly List<P> Rows = new();
+    private static readonly Queue<P> ToAsk = new();
+    private static readonly Queue<Action> ToBuild = new();
+    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new(), ClubHandles = new();
+    private static readonly List<object> Keep = new();
+
+    // the club's budget and FM's own figures (for the log's cross-check)
+    private static double _b0 = double.NaN, _b1 = double.NaN;
+    private static string _b0Text = "", _bShort = "", _spendShort = "";
+    // the game's date: this season's end year (0 not known)
+    private static int _thisEndGame;
+    private static string _dateSeen = "";
+
+    private static void Note(string s) { if (_notes++ < 30) Out.Line("contracts: " + s); }
+
+    // From the census walk: FM's contracts table tile.
+    public static void Notice(VisualElement tile)
+    {
+        if (_broken) return;
+        if (_tile != null && _tile.Pointer == tile.Pointer && _tile.panel != null) return;
+        Drop();
+        _tile = tile;
+        _next = 0;
+        Note("Contracts table tile found");
+    }
+
+    private static void Drop(bool keepTile = false)
+    {
+        var tile = _tile;
+        Fm.Release(Handles);
+        Fm.Release(ClubHandles);
+        Rows.Clear(); ToAsk.Clear(); ToBuild.Clear(); Keep.Clear();
+        try { _panel?.RemoveFromHierarchy(); } catch { }
+        try { _chips?.RemoveFromHierarchy(); } catch { }
+        _tile = _block = _switch = _panel = _chips = _chipRow = _list = _head = _foot = _cap = _status = null;
+        _table = null;
+        _src = IntPtr.Zero; _count = -1; _setupTries = 0; _builtVer = -1;
+        _revealed = _clubAsked = false;
+        _b0 = _b1 = double.NaN; _b0Text = _bShort = _spendShort = "";
+        if (keepTile) { _tile = tile; _next = 0; }
+    }
+
+    public static void Tick(float now)
+    {
+        if (_tile == null) return;
+        try
+        {
+            if (_tile.panel == null) { Drop(); return; }
+            // FM made the tile again at the same address: set up again on the new one
+            if (_panel != null && _panel.panel == null) { Note("the block was made again: set up again"); Drop(true); return; }
+            if (ToAsk.Count > 0 && Idle.Take(now, out long until)) AskSome(until);
+            if (ToBuild.Count > 0) BuildSome();
+            if (now < _next) return;
+            _next = now + 0.25f;
+            if (_panel == null && !Setup(now)) return;
+            if (!Timeline) return;
+            // FM's switch shows itself again (a rebind): hidden again under the timeline
+            if (_switch.resolvedStyle.display != DisplayStyle.None) { _switch.style.display = DisplayStyle.None; Note("FM showed its table again: hidden under the timeline"); }
+            Read(now);
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // A fault: FM's table back, Outlier's off for the session.
+    private static void Fail(Exception e)
+    {
+        _broken = true;
+        try { if (_switch != null) _switch.style.display = StyleKeyword.Null; } catch { }
+        try { _panel?.RemoveFromHierarchy(); } catch { }
+        try { _chips?.RemoveFromHierarchy(); } catch { }
+        Out.Line("contracts: off for this session, FM's table shown: " + Hover.FirstLine(e.Message));
+        Fm.Release(Handles); Fm.Release(ClubHandles);
+        _tile = null;
+    }
+
+    // ---- setting up on FM's block ------------------------------------------------------------------------------------
+
+    private static bool Setup(float now)
+    {
+        _table = FindTable(_tile, 0);
+        if (_table == null)
+        {
+            if (++_setupTries >= 40) { Note("no table in the tile after 10 s: nothing added"); _tile = null; }
+            return false;
+        }
+        _switch = _table.hierarchy.parent;        // FM's switch between the table and its phone layout
+        _block = _switch?.hierarchy.parent;      // the block's body: title row, switch, speak-to actions
+        if (_switch == null || _block == null) { Note("the table has no block around it: nothing added"); _tile = null; return false; }
+
+        _panel = new VisualElement { name = "olr-contracts" };
+        var ps = _panel.style;
+        ps.flexGrow = 1; ps.flexShrink = 1; ps.minHeight = 0; ps.alignSelf = Align.Stretch;
+        ps.flexDirection = FlexDirection.Column;
+        ps.backgroundColor = Hex(0x141B24);
+        Radius(_panel, 6);
+        ps.paddingLeft = 12; ps.paddingRight = 12; ps.paddingTop = 10; ps.paddingBottom = 10;
+        ps.marginTop = 4;
+        ps.overflow = Overflow.Hidden;
+        ps.display = DisplayStyle.None;
+        int at = _block.hierarchy.IndexOf(_switch);
+        _block.hierarchy.Insert(at + 1, _panel);
+
+        _cap = Row(_panel);
+        _cap.style.alignItems = Align.Center; _cap.style.flexShrink = 0; _cap.style.marginBottom = 8;
+        _head = Row(_panel);
+        _head.style.flexShrink = 0;
+        var sv = new ScrollView(ScrollViewMode.Vertical);
+        sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.minHeight = 0;
+        SlimScroll(sv);
+        _panel.Add(sv);
+        _list = sv.contentContainer;
+        _status = Lbl(_list, "Reading the contracts...", 12, Muted);
+        _status.style.marginTop = 10; _status.style.marginLeft = 4;
+        _foot = new VisualElement();
+        _foot.style.flexShrink = 0;
+        _panel.Add(_foot);
+
+        Chips();
+        Apply();
+        Note($"timeline added under FM's table in its block ({_block.hierarchy.childCount} parts); opens on {(Timeline ? "Outlier's timeline" : "FM's table")}");
+        return true;
+    }
+
+    private static StreamedListView FindTable(VisualElement e, int d)
+    {
+        if (e == null || d > 12) return null;
+        var t = e.TryCast<StreamedListView>();
+        if (t != null && e.name == "table") return t;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var r = FindTable(e.hierarchy[i], d + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    // The two chips, beside FM's Filter button (the title row's right-hand group), or in a row of their own over the table.
+    private static void Chips()
+    {
+        VisualElement host = null;
+        int at = _block.hierarchy.IndexOf(_switch);
+        var title = at > 0 ? _block.hierarchy[at - 1] : null;
+        if (title != null) host = WithClass(title, "justify-content-end", 0);
+        _chipRow = new VisualElement { name = "olr-contracts-chips" };
+        _chipRow.style.flexDirection = FlexDirection.Row; _chipRow.style.alignItems = Align.Center;
+        _chipRow.style.marginRight = 10; _chipRow.style.flexShrink = 0;
+        if (host != null) { host.hierarchy.Insert(0, _chipRow); _chips = _chipRow; }
+        else
+        {
+            _chips = new VisualElement();
+            _chips.style.flexDirection = FlexDirection.Row; _chips.style.justifyContent = Justify.FlexEnd;
+            _chips.style.alignSelf = Align.Stretch; _chips.style.marginBottom = 4;
+            _chips.Add(_chipRow);
+            _block.hierarchy.Insert(at, _chips);
+            Note("FM's title row has no right-hand group: the chips have a row of their own");
+        }
+        DrawChips();
+    }
+
+    private static VisualElement WithClass(VisualElement e, string cls, int d)
+    {
+        if (e == null || d > 3) return null;
+        if (e.ClassListContains(cls)) return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var r = WithClass(e.hierarchy[i], cls, d + 1);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private static void DrawChips()
+    {
+        _chipRow.Clear();
+        ChipButton(_chipRow, "Wage timeline", Timeline, () => Choose(true), Keep);
+        ChipButton(_chipRow, "FM's table", !Timeline, () => Choose(false), Keep);
+    }
+
+    private static void Choose(bool timeline)
+    {
+        try { Pick(timeline); } catch (Exception e) { Fail(e); }
+    }
+
+    private static void Pick(bool timeline)
+    {
+        if (Timeline == timeline) return;
+        Timeline = timeline;
+        try { Store?.Invoke(timeline); } catch { }
+        DrawChips();
+        Apply();
+        _next = 0;
+        Note(timeline ? "Outlier's timeline chosen" : "FM's table chosen");
+    }
+
+    private static void Apply()
+    {
+        if (_panel == null) return;
+        if (Timeline) _switch.style.display = DisplayStyle.None; else _switch.style.display = StyleKeyword.Null;
+        _panel.style.display = Timeline ? DisplayStyle.Flex : DisplayStyle.None;
+        if (Timeline && !_revealed) { _revealed = true; Fade.Reveal(_panel, 0.16f); }
+    }
+
+    // ---- reading -------------------------------------------------------------------------------------------------------
+
+    private static void Read(float now)
+    {
+        if (!_clubAsked) AskClub();
+        if (!_dateAsked) AskDate();
+        Il2CppSystem.Collections.IList src = null;
+        try { src = _table.SourceData; } catch { }
+        if (src == null) return;   // FM has not bound its table yet
+        int n = Fm.N(src);
+        IntPtr ptr = src == null ? IntPtr.Zero : src.Pointer;
+        if (ptr != _src || n != _count)
+        {
+            _src = ptr; _count = n; _builtVer = -1;
+            Fm.Release(Handles);
+            Rows.Clear(); ToAsk.Clear(); ToBuild.Clear();
+            for (int i = 0; i < Math.Min(n, MaxPlayers); i++)
+            {
+                var row = Fm.AsTyped(src[i]);
+                if (row == null) continue;
+                var p = new P { Src = row };
+                try { p.Obj = row.Get(); } catch { }
+                Rows.Add(p);
+                ToAsk.Enqueue(p);
+            }
+            _askedAt = float.PositiveInfinity;
+            _gotVer++;
+            if (n > MaxPlayers) Note($"{n} players listed: the first {MaxPlayers} read");
+            Note($"reading {Rows.Count} contracts");
+            return;
+        }
+        if (ToAsk.Count > 0) return;
+        bool all = Rows.All(p => p.Got >= Asks);
+        if (!all && now - _askedAt < 3f) return;
+        if (_builtVer == _gotVer) return;
+        if (_builtVer >= 0 && now - _builtAt < 2f) return;   // a late answer: drawn again at most every 2 s
+        _builtVer = _gotVer;
+        _builtAt = now;
+        Build();
+    }
+
+    private static void AskSome(long until)
+    {
+        bool first = true;
+        while (ToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
+        {
+            first = false;
+            Ask(ToAsk.Dequeue());
+        }
+        if (ToAsk.Count == 0) { _askedAt = Time.realtimeSinceStartup; _next = 0; }
+    }
+
+    private static void Req(P p, string path, Action<TypedValue> sink)
+    {
+        bool done = false;
+        Handles.Add(Fm.Request(p.Src, path, v =>
+        {
+            if (done) return;
+            done = true; p.Got++; _gotVer++;
+            try { sink(v); } catch { }
+        }));
+    }
+
+    private static string Str(TypedValue v) { try { return Fm.Text(v?.AsString() ?? ""); } catch { return ""; } }
+    private static double Dbl(TypedValue v) { var x = Fm.Num(v); return x == null || double.IsInfinity(x.Value) ? double.NaN : x.Value; }
+    private static bool Yes(TypedValue v)
+    {
+        var x = Fm.Num(v);
+        if (x != null && !double.IsNaN(x.Value)) return x.Value != 0;
+        return Str(v).Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static readonly string[] NextWages = { "FullContract.WageNextSeason", "FullContract.WageTwoSeasonsTime", "FullContract.WageThreeSeasonsTime", "FullContract.WageFourSeasonsTime" };
+
+    private static void Ask(P p)
+    {
+        var d = p.D;
+        Req(p, "Name", v => { p.Raw = v?.AsString() ?? ""; d.Name = Fm.Text(p.Raw); if (d.Name != "") Out.AddPrivate(new[] { d.Name }); });
+        Req(p, "Age", v => d.Age = (float)Dbl(v));
+        Req(p, "FullContract.Wage", v =>
+        {
+            p.WageNum = Dbl(v);
+            d.Wage[0] = p.WageNum;
+            if (p.WageText == "") { var s = Str(v); if (!double.IsNaN(ContractPlan.ParseMoney(s).Value) && s.Any(ch => !char.IsDigit(ch) && ch != '.' && ch != ',')) p.WageText = s; }
+        });
+        Req(p, "FullContract.Wage.DisplayValue", v => { var s = Str(v); if (s != "") p.WageText = s; });
+        for (int k = 0; k < NextWages.Length; k++) { int kk = k + 1; Req(p, NextWages[k], v => d.Wage[kk] = Dbl(v)); }
+        Req(p, "FullContract.EndDateShortText", v => { var s = Str(v); if (s != "") d.Ends = s; });
+        Req(p, "FullContract.HasAgreedRenewal", v => d.Renewed = Yes(v));
+        Req(p, "FullContract.WillLeaveAtEndOfContract", v => d.Leaving |= Yes(v));
+        Req(p, "FullContract.SetForRelease", v => d.Leaving |= Yes(v));
+    }
+
+    private static void AskClub()
+    {
+        _clubAsked = true;
+        var club = Fm.Context(_table, "club", out var where);
+        if (club == null) { Note("no club above the tile: no budget line"); return; }
+        void Q(string path, Action<TypedValue> sink)
+        {
+            bool done = false;
+            ClubHandles.Add(Fm.Request(club, path, v => { if (done) return; done = true; _gotVer++; try { sink(v); } catch { } }));
+        }
+        Q("WageBudget", v => _b0 = Dbl(v));
+        Q("WageBudget.DisplayValue", v => _b0Text = Str(v));
+        Q("WageBudgetNextSeason", v => _b1 = Dbl(v));
+        Q("WagesData.CurrentWageBudgetValueWithShortText", v => _bShort = Str(v));
+        Q("WagesData.CurrentWageTotalValueWithShortText", v => _spendShort = Str(v));
+        Note($"club from {where}");
+    }
+
+    // The game's date, for this season's years: the first path that gives a day and month wins.
+    private static void AskDate()
+    {
+        _dateAsked = true;   // once a session (the season moves on with it: a new save reads it again, NewSave)
+        foreach (var path in new[] { "game.CurrentGameDate", "game.CurrentGameDateString" })
+        {
+            var pth = path;
+            Fm.Once(pth, v =>
+            {
+                string s = Str(v);
+                var (y, m) = ContractPlan.ParseDate(s);
+                if (_dateSeen == "") _dateSeen = $"{pth} '{s}'";
+                if (_thisEndGame == 0 && y > 0 && m > 0) { _thisEndGame = ContractPlan.SeasonEnd(y, m); _dateSeen = $"{pth} '{s}'"; _gotVer++; }
+            });
+        }
+    }
+
+    public static void NewSave() { _dateAsked = false; _thisEndGame = 0; _dateSeen = ""; }
+
+    // ---- drawing -------------------------------------------------------------------------------------------------------
+
+    private static string _sym = "£", _unit = "";
+    private static ContractPlan.Result _res;
+    private static List<P> _order;
+
+    private static void Build()
+    {
+        var deals = Rows.Select(p => p.D).ToList();
+        // FM's number to money: the most common factor between a wage's number and its text
+        var votes = new Dictionary<double, int>();
+        string sym = null, unit = null;
+        foreach (var p in Rows)
+        {
+            var (s, money, u) = ContractPlan.ParseMoney(p.WageText);
+            if (sym == null && s != null) sym = s;
+            if (unit == null && u != "") unit = u;
+            double f = ContractPlan.Factor(p.WageNum, money);
+            if (!double.IsNaN(f)) votes[f] = votes.TryGetValue(f, out var c) ? c + 1 : 1;
+        }
+        double factor = votes.Count == 0 ? 1 : votes.OrderByDescending(kv => kv.Value).First().Key;
+        _sym = sym ?? "£"; _unit = unit ?? "";
+        _res = ContractPlan.Work(deals, _thisEndGame, factor);
+        _order = Rows.Where(p => p.D.Name != "").ToList();
+        _order.Sort((a, b) => ContractPlan.Order(a.D, b.D));
+
+        // the budget in the wages' money and unit
+        var (bs, bMoney, bUnit) = ContractPlan.ParseMoney(_b0Text != "" ? _b0Text : _bShort);
+        double bf = ContractPlan.Factor(_b0, bMoney);
+        if (double.IsNaN(bf)) bf = factor;
+        double conv = 1;
+        double py = ContractPlan.PerYear(_unit), bpy = ContractPlan.PerYear(bUnit);
+        if (py > 0 && bpy > 0) conv = bpy / py;
+        double budget0 = !double.IsNaN(_b0) ? _b0 * bf * conv : bMoney * conv;
+        double budget1 = !double.IsNaN(_b1) ? _b1 * bf * conv : double.NaN;
+
+        DrawCaption();
+        DrawHead();
+        _list.Clear();
+        _status = null;
+        if (_order.Count == 0) { _status = Lbl(_list, "No contracts to show for these players.", 12, Muted); _status.style.marginTop = 10; }
+        foreach (var p0 in _order) { var p = p0; ToBuild.Enqueue(() => DrawRow(p)); }
+        DrawFoot(budget0, budget1);
+
+        int wagesAnswered = Rows.Count(p => !double.IsNaN(p.D.Wage[1]));
+        Note($"timeline: {_order.Count} players; money factor {factor.ToString(CultureInfo.InvariantCulture)} ({votes.Values.Sum()} of {Rows.Count} wages checked against FM's text, e.g. '{Rows.Select(p => p.WageText).FirstOrDefault(t => t != "")}'), unit '{_unit}'; "
+            + $"next season's wage answered for {wagesAnswered}; end season by wages {_res.ByWage}, by date {_res.ByDate}, not known {_res.Unknown}; wages and date agree {_res.Agree}, differ {_res.Disagree}; carried {_res.Carried}; "
+            + $"this season ends {(_res.ThisEnd > 0 ? _res.ThisEnd.ToString(CultureInfo.InvariantCulture) : "?")} (from {(_res.ThisEndFrom == "" ? "nothing" : _res.ThisEndFrom)}; game date {(_dateSeen == "" ? "not answered" : _dateSeen)}); "
+            + $"bill {string.Join(" / ", _res.Bill.Select(b => ContractPlan.Money(b, _sym)))}; budget {ContractPlan.Money(budget0, _sym)} / {ContractPlan.Money(budget1, _sym)} (FM's '{_b0Text}' '{_bShort}', number {_b0}, next {_b1}); FM's own spend '{_spendShort}'");
+    }
+
+    private static void BuildSome()
+    {
+        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * BuildMs / 1000.0);
+        bool first = true;
+        while (ToBuild.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
+        {
+            first = false;
+            ToBuild.Dequeue()();
+        }
+    }
+
+    // column widths: name, age, ends, (five seasons share the rest), share of this season's bill
+    private const float NameW = 290, AgeW = 48, EndsW = 118, ShareW = 128, RowH = 30;
+    private static readonly Color Gold = Hex(0xFFD60A), Seg = Hex(0x223040), SegCarried = Hex(0x1B2633), Accent = Hex(0x9DB9DA);
+
+    private static VisualElement Cell(VisualElement row, float w, bool right)
+    {
+        var c = new VisualElement();
+        c.style.flexDirection = FlexDirection.Row;
+        c.style.alignItems = Align.Center;
+        c.style.justifyContent = right ? Justify.FlexEnd : Justify.FlexStart;
+        c.style.overflow = Overflow.Hidden;
+        if (w > 0) { c.style.width = w; c.style.flexShrink = 0; } else { c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 96; }
+        c.pickingMode = PickingMode.Ignore;
+        row.Add(c);
+        return c;
+    }
+
+    private static void H(VisualElement row, string text, float w, bool right)
+    {
+        var c = Cell(row, w, right);
+        if (right) c.style.paddingRight = 8;
+        var l = Lbl(c, text, 10.5f, Muted, true);
+        l.style.letterSpacing = 0.8f;
+    }
+
+    private static void DrawCaption()
+    {
+        _cap.Clear();
+        var accent = new VisualElement();
+        accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
+        accent.style.backgroundColor = Accent;
+        _cap.Add(accent);
+        var t = Lbl(_cap, "WAGE TIMELINE", 12, Muted, true);
+        t.style.letterSpacing = 1.2f;
+        t.style.flexGrow = 1;
+        string unit = _unit != "" ? " " + _unit : "";
+        Lbl(_cap, $"Wages{unit} as FM gives them, a season at a time  \u00b7  totals are for the players listed", 11, Muted);
+    }
+
+    private static void DrawHead()
+    {
+        _head.Clear();
+        _head.style.height = 26; _head.style.alignItems = Align.Center;
+        _head.style.paddingLeft = 8; _head.style.paddingRight = 8 + Gutter;
+        _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = Line;
+        H(_head, "PLAYER", NameW, false);
+        H(_head, "AGE", AgeW, true);
+        H(_head, "CONTRACT ENDS", EndsW, false);
+        for (int k = 0; k < ContractPlan.Seasons; k++) H(_head, ContractPlan.SeasonName(k, _res.ThisEnd).ToUpperInvariant(), 0, true);
+        H(_head, "SHARE NOW", ShareW, true);
+    }
+
+    private static void DrawRow(P p)
+    {
+        if (_list == null) return;
+        var d = p.D;
+        var r = Row(_list);
+        r.style.height = RowH; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+        r.style.paddingLeft = 8; r.style.paddingRight = 8;
+        r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
+        r.pickingMode = PickingMode.Position;
+
+        var nc = Cell(r, NameW, false);
+        nc.pickingMode = PickingMode.Position;
+        if (p.Obj != null) PlayerIcon.For(nc, p.Obj, () => RowTip(p));
+        var nl = NameLink(nc, p.Raw, d.Name, 12.5f, Text, true);
+        Fill(nl);
+        Lbl(Cell(r, AgeW, true), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8;
+        Lbl(Cell(r, EndsW, false), d.Ends != "" ? d.Ends : "-", 12, d.EndSeason == 0 ? Text : Soft);
+
+        for (int k = 0; k < ContractPlan.Seasons; k++)
+        {
+            var c = Cell(r, 0, true);
+            c.style.height = RowH;
+            double w = d.Shown[k];
+            if (double.IsNaN(w)) continue;
+            bool startHere = k == 0, endHere = k == d.EndSeason;
+            var seg = new VisualElement();
+            seg.style.flexGrow = 1; seg.style.height = 22;
+            seg.style.flexDirection = FlexDirection.Row; seg.style.alignItems = Align.Center; seg.style.justifyContent = Justify.FlexEnd;
+            seg.style.backgroundColor = d.Carried[k] ? SegCarried : Seg;
+            seg.style.paddingRight = endHere ? 4 : 8; seg.style.paddingLeft = 6;   // the wage's right edge where the heading's is
+            seg.style.marginLeft = startHere ? 4 : 0;
+            seg.style.marginRight = endHere ? 4 : 0;
+            if (startHere) { seg.style.borderTopLeftRadius = 4; seg.style.borderBottomLeftRadius = 4; }
+            if (endHere) { seg.style.borderTopRightRadius = 4; seg.style.borderBottomRightRadius = 4; }
+            seg.pickingMode = PickingMode.Ignore;
+            c.Add(seg);
+            if (endHere)
+            {
+                string chip = d.Renewed ? "RENEWED" : d.Leaving ? "LEAVING" : "ENDS";
+                var b = new VisualElement();
+                b.style.height = 16; b.style.paddingLeft = 6; b.style.paddingRight = 6; b.style.marginRight = 8; b.style.flexShrink = 0;
+                b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
+                b.style.backgroundColor = d.Renewed ? Hex(0x33475E) : Gold;
+                Radius(b, 3);
+                b.pickingMode = PickingMode.Ignore;
+                seg.Add(b);
+                Lbl(b, chip, 9.5f, d.Renewed ? Text : Deep, true).style.letterSpacing = 0.6f;
+                // the chip first, the wage after it at the right
+                var spacer = new VisualElement(); spacer.style.flexGrow = 1; spacer.pickingMode = PickingMode.Ignore;
+                seg.Insert(0, spacer);
+            }
+            var wl = Lbl(seg, ContractPlan.Money(w, _sym), 12, d.Carried[k] ? Muted : Text);
+            wl.style.unityTextAlign = TextAnchor.MiddleRight;
+            wl.style.flexShrink = 0;
+        }
+
+        var sc = Cell(r, ShareW, true);
+        sc.style.paddingRight = 8;
+        double bill = _res.Bill[0];
+        double sh = !double.IsNaN(d.Shown[0]) && bill > 0 ? d.Shown[0] / bill : double.NaN;
+        if (!double.IsNaN(sh))
+        {
+            var bar = Slots.Bar(sc, (float)sh / 0.2f, Accent, 6, Track);   // full bar = a fifth of the bill
+            bar.style.width = 56; bar.style.marginRight = 8; bar.style.flexShrink = 0;
+            var pl = Lbl(sc, (sh * 100).ToString(sh < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%", 12, Soft);
+            pl.style.width = 40; pl.style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+        else Lbl(sc, "-", 12, Muted);
+        Tip.Add(r, (_, __) => RowTip(p));
+    }
+
+    private static Tip.Info RowTip(P p)
+    {
+        var d = p.D;
+        var i = new Tip.Info { Title = d.Name, Accent = Gold };
+        if (d.Ends != "") i.Row("Contract ends", d.Ends);
+        if (d.EndSeason >= 0 && d.EndSeason < ContractPlan.Later) i.Row("Last season", ContractPlan.SeasonName(d.EndSeason, _res.ThisEnd));
+        if (d.Renewed) i.Row("Renewal", "Agreed");
+        if (d.Leaving) i.Row("At the end", "Leaving");
+        for (int k = 0; k < ContractPlan.Seasons; k++)
+            if (!double.IsNaN(d.Shown[k])) i.Row(ContractPlan.SeasonName(k, _res.ThisEnd), ContractPlan.Money(d.Shown[k], _sym) + (d.Carried[k] ? " (FM gives none: the season before's)" : ""), d.Carried[k] ? Muted : Text);
+        if (_unit != "") i.Note = "Wages " + _unit + ", as FM gives them for each season of the contract";
+        return i;
+    }
+
+    private static void DrawFoot(double budget0, double budget1)
+    {
+        _foot.Clear();
+        _foot.style.borderTopWidth = 1; _foot.style.borderTopColor = Line;
+        _foot.style.paddingTop = 4;
+        var budgets = new[] { budget0, budget1, double.NaN, double.NaN, double.NaN };
+
+        VisualElement FootRow(string label)
+        {
+            var r = Row(_foot);
+            r.style.height = 24; r.style.alignItems = Align.Center;
+            r.style.paddingLeft = 8; r.style.paddingRight = 8 + Gutter;
+            var l = Lbl(Cell(r, NameW + AgeW + EndsW, false), label, 10.5f, Muted, true);
+            l.style.letterSpacing = 0.8f;
+            return r;
+        }
+        void Value(VisualElement r, string text, Color col, bool bold = false)
+        {
+            var c = Cell(r, 0, true);
+            c.style.paddingRight = 8;
+            Lbl(c, text, 12, col, bold).style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+
+        var bill = FootRow("WAGE BILL");
+        for (int k = 0; k < ContractPlan.Seasons; k++) Value(bill, _res.Under[k] > 0 ? ContractPlan.Money(_res.Bill[k], _sym) : "-", Text, true);
+        Cell(bill, ShareW, true);
+
+        bool anyBudget = !double.IsNaN(budget0) || !double.IsNaN(budget1);
+        if (anyBudget)
+        {
+            var bud = FootRow("CLUB WAGE BUDGET");
+            for (int k = 0; k < ContractPlan.Seasons; k++) Value(bud, double.IsNaN(budgets[k]) ? "-" : ContractPlan.Money(budgets[k], _sym), double.IsNaN(budgets[k]) ? Muted : Soft);
+            Cell(bud, ShareW, true);
+            var room = FootRow("ROOM IN THE BUDGET");
+            for (int k = 0; k < ContractPlan.Seasons; k++)
+            {
+                if (double.IsNaN(budgets[k]) || _res.Under[k] == 0) { Value(room, "-", Muted); continue; }
+                double left = budgets[k] - _res.Bill[k];
+                Value(room, left >= 0 ? ContractPlan.Money(left, _sym) + " spare" : ContractPlan.Money(-left, _sym) + " over", left >= 0 ? Hex(Scale.Good) : Hex(Scale.Low), true);
+            }
+            Cell(room, ShareW, true);
+        }
+        var under = FootRow("UNDER CONTRACT");
+        for (int k = 0; k < ContractPlan.Seasons; k++) Value(under, _res.Under[k].ToString(CultureInfo.InvariantCulture), Soft);
+        Cell(under, ShareW, true);
+        var end = FootRow("CONTRACTS ENDING");
+        for (int k = 0; k < ContractPlan.Seasons; k++) Value(end, _res.Ending[k].ToString(CultureInfo.InvariantCulture), _res.Ending[k] > 0 ? Gold : Muted, _res.Ending[k] > 0);
+        Cell(end, ShareW, true);
+    }
+}

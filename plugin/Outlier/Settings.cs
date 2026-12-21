@@ -53,6 +53,7 @@ internal static class Settings
         new("SquadPlanner", "The First XI check and position issues under Squad Planner's position table.", "planner"),
         new("Staff", "The 'against the league' box on the Staff tabs.", "staff"),
         new("Finances", "Outlier's finance charts and graph axis years.", "finance"),
+        new("ContractsTimeline", "Outlier's wage timeline on Recruitment > Contracts: each player's wage this season and the next four, the season their contract ends, and the wage bill against the club's wage budget. Two chips switch between it and FM's table. Off: FM's table only.", "contracts"),   // 0.10.1 (WTS idea 13)
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("ColourKey", "The colour key in FM's header, and the panel it opens to change the colours of attributes and statistics. Off: no key; the colours saved under [Colours] still apply."),
@@ -88,6 +89,11 @@ internal static class Settings
             "), then any step of its own as <lowest attribute value>=<swatch 1-" + Scale.Swatches.Length + ">, as in: classic, 20=8, 1=2");
         if (!Scale.Load(scale.Value)) Out.Line($"settings: [Colours] Scale '{scale.Value}' only partly understood: read as '{Scale.Save()}'");
         ScaleUi.Store = v => scale.Value = v;
+        // 0.10.1: which Recruitment > Contracts opens on, as last chosen with its chips
+        var opens = cfg.Bind("Contracts", "Opens", "timeline",
+            "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
+        Contracts.Timeline = !string.Equals(opens.Value?.Trim(), "table", StringComparison.OrdinalIgnoreCase);
+        Contracts.Store = t => opens.Value = t ? "timeline" : "table";
         Loaded = true;
         var off = new List<string>();
         foreach (var v in Views) if (!v.On) off.Add(v.Key);

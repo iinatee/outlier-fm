@@ -23,6 +23,7 @@
     <Compile Include="../Outlier/InsightScene.cs" Link="Plugin/InsightScene.cs" />
     <Compile Include="../Outlier/Scale.cs" Link="Plugin/Scale.cs" />
     <Compile Include="../Outlier/PointNames.cs" Link="Plugin/PointNames.cs" />
+    <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
