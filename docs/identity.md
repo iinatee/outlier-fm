@@ -25,26 +25,39 @@ Three roles get colour, and they never overlap:
 | `--olr-muted` | `#8A95A5` | Labels on base and raised only (about 3.8:1 on hover) |
 | `--olr-pop` | `#FF5FAE` | Data highlight only (6.0:1 on base). Magenta: the one hue the attribute scale leaves free. Since 0.9.4 what is ours on the Data Hub's graphs takes the club's own colour; this is the fallback |
 
-## The scale: attributes, percentiles, ratings, verdicts (Nathan, 21 Dec 2026)
+## The two scales: attributes, and percentiles (Nathan, 21 Dec 2026)
 
-"Can attribute and statistic colours be reworked throughout the game such that they follow a fairly standard RAG gradient, pleasing on the eye and on theme with the rest of the skin." This replaces the 12 Dec scale (gold, mint, sky, indigo), kept as the preset "Original Outlier". Classic is the default (Nathan's pick).
+"Can attribute and statistic colours be reworked throughout the game such that they follow a fairly standard RAG gradient, pleasing on the eye and on theme with the rest of the skin." This replaces the 12 Dec scale (gold, mint, sky, indigo), kept as the look "Original Outlier". The first version, Classic, was rejected in the game ("the colours wash out"): eight pale steps of nearly one lightness. Nathan then chose five strong colours for attributes and the full gradient for the Data Hub, with percentiles split into eight.
 
-| Range | Variable | Classic | On base | On raised 2 |
+**Attributes, FM's own ratings and words: "Clear".** Neighbouring colours are at least 9 apart (OKLab x 100; Classic had 5.5), none is pale.
+
+| Range | Variable | Colour | On base | On raised 2 |
 |---|---|---|---|---|
-| 1–4 | `--olr-attr-1` | `#EE5958` | 5.0:1 | 3.9:1 |
-| 5–7 | `--olr-attr-5` | `#F5774F` | 6.1:1 | 4.9:1 |
-| 8–9 | `--olr-attr-8` | `#FA9749` | 7.7:1 | 6.1:1 |
-| 10–11 | `--olr-attr-10` | `#FABB41` | 9.8:1 | 7.8:1 |
-| 12–13 | `--olr-attr-12` | `#E2D552` | 11.1:1 | 8.8:1 |
-| 14–15 | `--olr-attr-14` | `#B8D85C` | 10.4:1 | 8.3:1 |
-| 16–19 | `--olr-attr-16` | `#77D163` | 8.9:1 | 7.1:1 |
-| 20 | `--olr-attr-20` | `#66F0A6` | 11.7:1 | 9.3:1 |
+| 1–4 and 5–7 | `--olr-attr-1`, `-5` | `#F04B54` | 4.7:1 | 3.7:1 |
+| 8–9 | `--olr-attr-8` | `#F4812F` | 6.4:1 | 5.1:1 |
+| 10–11 and 12–13 | `--olr-attr-10`, `-12` | `#F9B52B` | 9.3:1 | 7.4:1 |
+| 14–15 | `--olr-attr-14` | `#8CC63A` | 8.2:1 | 6.5:1 |
+| 16–19 and 20 | `--olr-attr-16`, `-20` | `#18B85C` | 6.4:1 | 5.1:1 |
 
-Each step also has washes at 16, 26 and 40% (`-a16`, `-a26`, `-a40`) for fills. Percentile bands are steps of the same scale, thresholds unchanged: under 35 = the 1–4 step, 35–64 = 10–11, 65–89 = 16–19, 90+ = 20 (`--olr-band-low`, `-middle`, `-good`, `-top`). Badge text is `--olr-band-ink` on all of them. Every figure is printed, so colour is never the only signal, and one preset is made for colour-blind players (orange to blue).
+**Percentiles, scores and the verdicts drawn from them: "Full gradient".** The steps lie evenly about 50.
 
-- **One source:** `plugin/Outlier/Scale.cs`. `python tools/scale_uss.py` writes `styles/scale.uss` and `styles/scale-swatches.uss` from it; never edit those by hand.
-- **FM's own colours follow:** its red-to-green variables and the classes that judge something in a fixed colour are pointed at the scale. Colours that only name a category stay: cards, competitions, league places, positions, bibs, sponsors, pie slices, set-piece routines, club colours.
-- **In game:** the colour key in the header opens a panel with five presets and 24 swatches for any one step. Saved in `outlier.cfg`, `[Colours] Scale`.
+| Range | Colour | On base |
+|---|---|---|
+| Under 10 | `#EC4650` | 4.4:1 |
+| 10–24 | `#F0632F` | 5.2:1 |
+| 25–39 | `#F58F2A` | 7.1:1 |
+| 40–49 | `#F9B52B` | 9.3:1 |
+| 50–59 | `#E8CF2E` | 10.7:1 |
+| 60–74 | `#94C43A` | 8.2:1 |
+| 75–89 | `#43B649` | 6.4:1 |
+| 90+ | `#14CC73` | 7.9:1 |
+
+A verdict in words takes one of four of these: worse (under 10), about average (40–49), better (75–89), much better (90+): `--olr-band-low`, `-middle`, `-good`, `-top`. Badge text is `--olr-band-ink` on all of them. Every variable has washes at 16, 26 and 40% (`-a16`, `-a26`, `-a40`). Every figure is printed, so colour is never the only signal, and one look is made for colour-blind players (orange to blue).
+
+- **One source:** `plugin/Outlier/Scale.cs`. `python tools/scale_uss.py` writes `styles/scale.uss`, `scale-swatches.uss` and `scale-bands.uss` from it; never edit those by hand.
+- **FM's own colours follow:** its red-to-green variables and the classes that judge something in a fixed colour are pointed at the scale. Colours that only name a category stay: cards, competitions, league places, positions, staff jobs, bibs, sponsors, pie slices, set-piece routines, club colours.
+- **Not judged, so not on the scale:** attribute rows marked Key and Preferable, a neutral relationship and a zone's share of the pitch are slate or steel; the player's own dot on a strip is white.
+- **The key** stands at the end of the Data Hub's tabs, on the pages that show scores, and nowhere else (Nathan: "I only wanted the key shown in data hub settings - where it's relevant"). Its Colours button opens the panel: Data Hub or Attributes, four looks, 24 swatches for any one step. Saved in `outlier.cfg`, `[Colours] Attributes` and `Percentiles`.
 
 ## Club colours
 

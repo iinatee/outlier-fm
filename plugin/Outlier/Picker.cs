@@ -1083,7 +1083,7 @@ internal static class Picker
     {
         bool stale = p.Tabs == null || p.Tabs.Count == 0;
         if (!stale) foreach (var t in p.Tabs) if (t.panel == null) { stale = true; break; }
-        if (stale) p.Tabs = FindTabs(p);
+        if (stale) p.Tabs = HubTabs(p.BandHost);
         float y = float.NaN;
         foreach (var t in p.Tabs)
         {
@@ -1097,14 +1097,15 @@ internal static class Picker
 
     // FM's Data Hub tab buttons (TeamReportHeader #DataHub > ButtonGroup #TabButtons > SIButton .buttongroup__button),
     // the ones shown (the report header's other ButtonGroup is hidden on the Data Hub).
-    private static List<VisualElement> FindTabs(P p)
+    // host: the tab switch's parent, #content-container (also for the colour key beside the tabs, ScaleUi)
+    internal static List<VisualElement> HubTabs(VisualElement host)
     {
         var list = new List<VisualElement>();
         VisualElement header = null;
         int up = 0;
         // #ReportHeader is the band host's sibling (GridSafeArea > #ReportHeader, #content-container): looked for
         // among the children of the host's ancestors only (a query down from the page would walk every tile)
-        for (var a = p.BandHost; a != null && up < 4 && header == null; a = a.hierarchy.parent, up++)
+        for (var a = host; a != null && up < 4 && header == null; a = a.hierarchy.parent, up++)
             for (int i = 0; i < a.hierarchy.childCount; i++)
             {
                 var c = a.hierarchy[i];

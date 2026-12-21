@@ -335,11 +335,12 @@ internal static class Census
         else if (nm == "SelectedRightPlayerSwitch") { if (Settings.On("Comparison")) Compare.Notice(e); }
         else if (ProfileFill.Wants(nm, txt)) ProfileFill.Notice(e);
         else if (Finance.Wants(nm)) { if (Settings.On("Finances")) Finance.Notice(e); }
+        else if (Contracts.Wants(nm)) { if (Settings.On("ContractsTimeline")) Contracts.Notice(e); }   // 0.10.1
+        else if (FinanceWages.Wants(nm)) { if (Settings.On("Finances")) FinanceWages.Notice(e); }   // 0.10.2
         else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);
         else if (ChipWrap.Wants(e, nm)) ChipWrap.Notice(e);
-        else if (ScaleUi.Wants(nm)) { if (Settings.On("ColourKey")) ScaleUi.Notice(e); }   // 0.10.0
         else if (SignColour.Wants(nm)) SignColour.Notice(e);
         else if (te != null) TextFixes.Notice(te, txt);
         // 0.7.79: the class is looked for only while the one-shot diagnostic still wants a list (a call into the game and a

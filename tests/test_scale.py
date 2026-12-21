@@ -19,9 +19,13 @@ def test_sheets_are_up_to_date():
 
 
 def test_every_choice_has_its_class():
-    froms, presets, swatches = scale_uss.read()
-    s, w = css('scale.uss'), css('scale-swatches.uss')
-    for key, *_ in presets[1:]: assert f'.olr-scale-{key} {{' in s
+    froms, presets, swatches, (attr, pct) = scale_uss.read()
+    s, w, d = css('scale.uss'), css('scale-swatches.uss'), css('scale-bands.uss')
+    assert attr != pct
+    for key, *_ in presets:
+        assert (f'.olr-scale-{key} {{' in s) == (key != attr) and (f'.olr-data-{key} {{' in d) == (key != pct)
+    for b in range(4):
+        for i in range(len(swatches)): assert d.count(f'.olr-b{b}-c{i:02d} {{') == 1
     for f in froms:
         for i in range(len(swatches)): assert w.count(f'.olr-a{f}-c{i:02d} {{') == 1
 
@@ -37,9 +41,9 @@ def test_every_variable_used_is_defined():
     assert not {v: n for v, n in used.items() if v not in defined}
 
 
-def test_scale_is_imported_last_but_one():
+def test_scale_is_imported_just_before_character():
     order = re.findall(r'@import url\("styles/([\w-]+)\.uss"\)', open(os.path.join(HERE, 'skin', 'outlier', 'main.uss'), encoding='utf-8').read())
-    assert order[-3:] == ['scale', 'scale-swatches', 'character']
+    assert order[-4:] == ['scale', 'scale-swatches', 'scale-bands', 'character']
 
 
 def test_only_scale_sets_the_scale():

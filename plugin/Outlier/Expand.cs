@@ -3194,7 +3194,6 @@ internal static class Expand
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;
-        ScaleUi.BandKey(legend);
         _canvas = new VisualElement { name = "olr-expand-pizza" };
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 6;

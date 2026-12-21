@@ -62,6 +62,12 @@
 /* The big blocks (Goal Analysis, Data Insights, Last Match's result) have 1px and 12px corners inline in FM's template,
    which no sheet changes: the colours above take the box away, the plugin (HubBlocks) squares the line's ends. */
 
+/* Goal Analysis > Assists: FM caps the summary at 73px, and with two lines in it only the heading gave way, down to nothing
+   ("Summary" on top of the first line). The heading keeps its height; there is free room below. */
+#AssistScoringFrame #SummaryText {
+  flex-shrink: 0;
+}
+
 /* Last Match: the grey plates behind its charts, and the outline round the momentum chart's key */
 #DataHubTabsContent .graph_datavis_accent_background.graph_datavis_accent_background.graph_datavis_accent_background {
   background-color: rgba(0, 0, 0, 0);
