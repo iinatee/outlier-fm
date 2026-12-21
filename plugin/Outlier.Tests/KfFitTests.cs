@@ -103,4 +103,56 @@ public class KfFitTests
         Assert.Equal(KfFit.KeyW, n.KeyCell);
         Assert.True(n.Fixed + 204f <= 1647f);
     }
+
+    // Nathan 21 Dec 23:02, his picture: HOLDING MIDS pushed up against the column heads with CENTRAL MIDS right under it.
+    // Goalkeepers 3 rows, defenders 5, midfielders 2, as SquadTable stacks them (heads 30, heading 28, rows 34, gap 12).
+    private static readonly float[] Tops = { 30f, 30f + 28f + 3 * 34f + 12f, 30f + 2 * 28f + 8 * 34f + 2 * 12f };
+    private const float PinFoot = KfFit.PinHeadH + KfFit.PinGroupH;
+
+    [Fact]
+    public void OnePinnedHeadingAtATimeWholeAndNeverOnTopOfTheNext()
+    {
+        int last = 0;
+        for (float at = 0f; at > -600f; at -= 1f)
+        {
+            int cur = KfFit.PinnedGroup(at, Tops);
+            Assert.InRange(cur, last, last + 1);   // in order, none skipped
+            last = cur;
+            // the next group's own heading (shown, as it isn't the pinned one) is well below the pinned heading, with some
+            // of the pinned group's last row readable between them
+            if (cur + 1 < Tops.Length) Assert.True(at + Tops[cur + 1] > PinFoot + KfFit.GroupGap, $"at {at}: next heading at {at + Tops[cur + 1]}");
+            // and no player of the group before is readable under a heading that isn't theirs: at most the foot of a row
+            if (cur > 0) Assert.True(at + Tops[cur] - KfFit.GroupGap <= PinFoot + KfFit.SwapFoot, $"at {at}: the group before ends at {at + Tops[cur] - KfFit.GroupGap}");
+        }
+        Assert.Equal(2, last);
+    }
+
+    [Fact]
+    public void PinnedGroupIsTheSameScrollingBack()
+    {
+        Assert.Equal(0, KfFit.PinnedGroup(0f, Tops));
+        float swap = PinFoot + KfFit.GroupGap + KfFit.SwapFoot - Tops[1];
+        Assert.Equal(1, KfFit.PinnedGroup(swap, Tops));
+        Assert.Equal(0, KfFit.PinnedGroup(swap + 0.5f, Tops));
+        Assert.Equal(0, KfFit.PinnedGroup(-500f, new[] { 30f }));
+    }
+
+    // Lines between the table's parts: at the left edge of the key measures, the season's figures, STANDS OUT and WEAK SPOT.
+    [Theory]
+    [InlineData(2208f, false)]
+    [InlineData(1627.3f, false)]
+    [InlineData(2208f, true)]
+    public void RulesStandAtThePartsLeftEdges(float avail, bool template)
+    {
+        var s = KfFit.Squad(avail, 254f, template: template);
+        float total = System.Math.Max(avail, s.Fixed + 254f), x = 0f;
+        var left = new System.Collections.Generic.Dictionary<string, float>();
+        foreach (var c in s.Cols) { left[c.Id] = x; x += c.Id == "player" ? total - s.Fixed : c.W; }
+        var at = KfFit.Rules(s).Select(r => total - r).OrderBy(v => v).ToList();
+        var want = new System.Collections.Generic.List<string> { "key", "age", "top" };
+        if (s.W("top") >= KfFit.NoteW) want.Add("low");
+        if (s.Has("template")) want.Add("template");
+        Assert.Equal(want.Count, at.Count);
+        for (int i = 0; i < want.Count; i++) Assert.Equal(left[want[i]], at[i], 0.01f);
+    }
 }

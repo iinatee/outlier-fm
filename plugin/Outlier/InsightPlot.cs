@@ -242,7 +242,7 @@ internal static class InsightPlot
 
     // ---- drawing ---------------------------------------------------------------------------------------------------
 
-    // The player hover icon left of a name of ours, on the graph's own plate where the name has one.
+    // The player hover icon (in a row of ours, the player's picture before it) left of a name of ours, on the graph's own plate where the name has one.
     private static void Icon(G g, InsightScene.Txt t)
     {
         string who = t.Who;
@@ -250,12 +250,14 @@ internal static class InsightPlot
         var box = new VisualElement();
         var s = box.style;
         s.position = Position.Absolute;
-        s.left = t.X - InsightScene.IconW; s.top = t.Y; s.width = InsightScene.IconW; s.height = th;
+        float room = InsightScene.IconW + FaceSize.Room(t.Face);
+        s.left = t.X - room; s.top = t.Y; s.width = room; s.height = th;
+        s.flexDirection = FlexDirection.Row;
         s.alignItems = Align.Center; s.justifyContent = Justify.Center;
         box.pickingMode = PickingMode.Ignore;
         if (t.Plate) s.backgroundColor = KeyFindings.Hex(InsightScene.CBack, 0.82f);
         g.Inner.Add(box);
-        var icon = PlayerIcon.ForName(box, () => who, true, g.Scope);
+        var icon = PlayerIcon.ForName(box, () => who, true, g.Scope, t.Face);
         if (icon == null) return;
         icon.style.marginRight = 0;
         icon.style.height = th;   // rows on a tile are 15.5 apart: no icon reaches into the next row

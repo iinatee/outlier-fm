@@ -2175,12 +2175,12 @@ internal static class Expand
     }
     private static string Words(Pt p) => p.Name == "" ? "-" : p.Name;
 
-    private static void NameSlotIn(VisualElement cell, Pt p, bool link = true)
+    private static void NameSlotIn(VisualElement cell, Pt p, bool link = true, float face = FaceSize.Row)
     {
         if (Players)   // 0.9.9: another club's player's profile too (the list had no icons there)
         {
-            // 21 Dec: the hover icon beside every player's name; the name in a box of its own (MakeLink clears that box)
-            PlayerIcon.ForName(cell, () => p.Name, p.Own);
+            // 21 Dec: the player's picture and the hover icon before every player's name; the name in a box of its own (MakeLink clears that box)
+            PlayerIcon.ForName(cell, () => p.Name, p.Own, face: face, raw: () => p.Raw);
             var box = Row(cell);
             box.style.flexGrow = 1; box.style.flexShrink = 1; box.style.flexBasis = 0; box.style.minWidth = 0;
             box.style.alignItems = Align.Center;
@@ -2413,7 +2413,7 @@ internal static class Expand
         bool players = owns.Count > 1 || PlayerGrid;
 
         // Left: what FM's analyst says, and our numbers with ranks.
-        var left = Box(_body, "SUMMARY", 540);   // 0.7.30 (A1214-D05): 420 cut measure names
+        var left = Box(_body, "SUMMARY", players ? 560 : 540);   // 0.7.30 (A1214-D05): 420 cut measure names; 0.10.8: the players' pictures
         if (m.Summary != "") Para(left, m.Summary, 14, Text).style.marginTop = 12;
         if (players)
         {
@@ -2490,10 +2490,11 @@ internal static class Expand
             centre = new VisualElement();
             centre.style.flexGrow = 1; centre.style.flexBasis = 0; centre.style.minWidth = 0;
             centre.style.flexDirection = wide > 1950f ? FlexDirection.Row : FlexDirection.Column;
+            Divider(_body, 14);   // 0.10.8: the view's parts side by side have a thin line between them
             _body.Add(centre);
             var gb = Box(centre, plan.Head.ToUpperInvariant(), 0);
-            gb.style.marginLeft = 14;
-            if (centre.style.flexDirection.value == FlexDirection.Column) { gb.style.marginRight = 14; gb.style.marginBottom = 14; }
+            if (centre.style.flexDirection.value == FlexDirection.Column) gb.style.marginBottom = 14;
+            else Divider(centre, 14);
             var graph = new VisualElement { name = "olr-expand-insight" };
             graph.style.flexGrow = 1;
             graph.style.marginTop = 10;
@@ -2502,8 +2503,8 @@ internal static class Expand
         }
 
         // Centre: the graph, as big as the tab allows.
+        if (centre == _body) Divider(_body, 14);
         var mid = Box(centre, (sc.YLabel + "  vs  " + sc.XLabel).ToUpperInvariant(), 0);
-        mid.style.marginLeft = 14; mid.style.marginRight = 14;
         var legend = Row(mid);
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
@@ -2522,6 +2523,7 @@ internal static class Expand
         Tip.Add(_canvas, (lp, r) => ScatterTip(sc, lp, r));
 
         // Right: every team (or player) in order, ours highlighted, names as FM links.
+        Divider(_body, 14);
         var right = Box(_body, "THE LEAGUE", TeamGrid ? 460 : 500)   /* players' names are longer */;
         var sortRow = Row(right);
         sortRow.style.alignItems = Align.Center;
@@ -2566,7 +2568,7 @@ internal static class Expand
                 var r = TRowEl(t2, p.Own);
                 r.style.height = rowH; r.style.flexShrink = 0;
                 Cell(r, (byX ? p.RankX : p.RankY).ToString(), 34, true, Muted);
-                NameSlotIn(CellBox(r, 0, false), p);
+                NameSlotIn(CellBox(r, 0, false), p, face: rowH < 30 ? FaceSize.Small : FaceSize.Row);
                 // Values in their band colour (by place in the league on that axis); the sorted column bold.
                 Cell(r, Num(p.V.y), 74, true, Dim(RankColour(p.RankY, n), !byX), !byX);
                 Cell(r, Num(p.V.x), 74, true, Dim(RankColour(p.RankX, n), byX), byX);
@@ -3191,8 +3193,8 @@ internal static class Expand
         // (0.7.28: no footnote. Nathan 00:39 on "Bold: this tile...": jargon. The score scale is in the
         // middle panel's key; this tile's own measures are grouped first in the table on the right.)
 
+        Divider(_body, 14);
         var mid = Box(_body, extra > 0 ? $"PROFILE · {stats.Count} MEASURES" : "PROFILE", 0);
-        mid.style.marginLeft = 14; mid.style.marginRight = 14;
         var legend = Row(mid);
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
@@ -3211,6 +3213,7 @@ internal static class Expand
         // wider panel, no per-row source label (the group header says where rows come from), compact rows
         // sized so 18 measures + 3 group headers fit the ~540 px body without scrolling. The full name and
         // source tile are in each row's hover tip too.
+        Divider(_body, 14);
         var right = Box(_body, "EVERY MEASURE", 720);
         var t = Table(right, 12);
         THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 56, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
