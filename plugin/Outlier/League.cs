@@ -490,10 +490,13 @@ internal static class League
         if (_saveNotes++ < 4) Out.Line($"league: FM loaded a save (its loading screen closed): {(dataOld ? "the last save's league dropped" : "no league data from the last save")}, {(readOld || _stage == Stage.WaitCareer ? "read again for this one" : "the read under way is this save's")}");
     }
 
+    private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+
     private static void Finish()
     {
         _gen++;   // this read is over: any answer still on its way is dropped
         float now = UnityEngine.Time.realtimeSinceStartup;
+        long f0 = Stopwatch.GetTimestamp();   // 0.8.2: what finishing costs (0.8.1 run: 3.6-4.0 ms in one frame)
         int nm = Measures.Length, posI = nm, minI = nm + 1;
         Fm.Release(Handles);
         int placed = Rows.Count(r => !float.IsInfinity(r[posI]) && !float.IsNaN(r[posI]));
@@ -526,6 +529,7 @@ internal static class League
             }
             Dist[t] = d;
         }
+        long f1 = Stopwatch.GetTimestamp();
         ByName.Clear(); ByTeam.Clear();
         for (int i = 0; i < Rows.Count && i < Names.Count; i++)
         {
@@ -543,8 +547,10 @@ internal static class League
         // 0.8.1 (WTS idea 25): these names stay out of the logs unless [Privacy] NamesInLogs is on
         if (!Out.Names) Out.AddPrivate(Names.Where(n => !string.IsNullOrEmpty(n)).SelectMany(n => new[] { n, ShortForm(n) }).Concat(_teamNames));
         Reads++;
+        long f2 = Stopwatch.GetTimestamp();
         Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms ({teams}{(partial ? $", {_teamsPending} gave none: next read in {PartialEvery / 60f:0} min" : "")}); peers " +
-                 string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")));
+                 string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")) +
+                 $"; finishing {Ms(f2 - f0):0.0} ms (peer lists {Ms(f1 - f0):0.0}, names {Ms(f2 - f1):0.0})");
         if (_teamNoteReads++ < 2)
             Out.Line($"league: teams {ByTeam.Count} named of {_teamNames.Length}: " + string.Join(", ", ByTeam.Select(kv => $"{kv.Value[0].Team} {kv.Value.Count}")));
         var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();
