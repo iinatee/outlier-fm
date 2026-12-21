@@ -264,13 +264,29 @@ internal static class Compare
             r.style.height = 19; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
-            Cell(r, 60, Num(lv), 12.5f, lp != null ? Band(lp.Value) : lWins ? Text : Soft, TextAnchor.MiddleLeft).style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
+            var lcell = Cell(r, 60, Num(lv), 12.5f, lp != null ? Band(lp.Value) : lWins ? Text : Soft, TextAnchor.MiddleLeft);
+            lcell.style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
+            Edge(lcell, lWins, rWins, true);
             var lc = Box(r, 40); if (lp != null) Badge(lc, lp.Value.ToString(), Band(lp.Value), Deep, 30, 16, 10.5f);
             string lab = League.Measures[i].Label + (League.Measures[i].Label.EndsWith("%") || League.Measures[i].Label == "Clean sheets" ? "" : " / 90");
             Cell(r, 0, lab, 12, Hex(0xC9D1DB), TextAnchor.MiddleCenter);
             var rc = Box(r, 40); if (rp != null) Badge(rc, rp.Value.ToString(), Band(rp.Value), Deep, 30, 16, 10.5f);
-            Cell(r, 60, Num(rv), 12.5f, rp != null ? Band(rp.Value) : rWins ? Text : Soft, TextAnchor.MiddleRight).style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
+            var rcell = Cell(r, 60, Num(rv), 12.5f, rp != null ? Band(rp.Value) : rWins ? Text : Soft, TextAnchor.MiddleRight);
+            rcell.style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;
+            Edge(rcell, rWins, lWins, false);
         }
+    }
+
+    // 0.8.1 (WTS idea 16, mock-up v2's colours): each row reads across: a blue edge on the better player's value, an
+    // orange one on the other's (none on a tie or a missing value). An inner 3-unit edge on the outer side, so the
+    // value's text and the band colour it carries stay as they were.
+    private static void Edge(Label cell, bool wins, bool loses, bool left)
+    {
+        if (!wins && !loses) return;
+        var c = wins ? Hex(0x3B9BE8) : Hex(0xE07B39);
+        var st = cell.style;
+        if (left) { st.borderLeftWidth = 3; st.borderLeftColor = c; st.paddingLeft = 6; }
+        else { st.borderRightWidth = 3; st.borderRightColor = c; st.paddingRight = 6; }
     }
 
     private static string Num(float v) => float.IsInfinity(v) ? "-" : KeyFindings.Num(v);
