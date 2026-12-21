@@ -19,6 +19,7 @@ internal static class Inputs
     public static void Tick(float now)
     {
         Keep(now);
+        Watch();
         if (_looks >= 2 || now < _at) return;
         if (_looks == 1 && !League.Ready) return;   // the second look waits for a career
         _looks++;
@@ -130,6 +131,34 @@ internal static class Inputs
                 Out.Line($"inputs: mouse side buttons {what}: {string.Join(", ", done)}; now {Short(_cont.ToString() ?? "")} | {Short(_cancel.ToString() ?? "")}");
         }
         catch (Exception e) { Out.Line("inputs: binding the mouse side buttons failed: " + Settings.FirstLine(e.Message)); _cont = _cancel = null; }
+    }
+
+    // 0.9.3: Nathan's forward side button did nothing in 0.9.2, even with FM's own Navigation/Forward binding on it. So
+    // every press Unity sees is logged (a few of each): the mouse side buttons, and keyboard keys (some mouse software
+    // sends a key, such as Browser Forward, in place of the button). Key names only, never typed text.
+    private static int _fwdSeen, _backSeen, _keysSeen;
+    private static void Watch()
+    {
+        if (_fwdSeen + _backSeen + _keysSeen >= 30) return;
+        var m = Mouse.current;
+        if (m != null)
+        {
+            if (m.forwardButton.wasPressedThisFrame && _fwdSeen++ < 8)
+                Out.Line($"inputs: mouse FORWARD side button pressed (seen by FM's input){(_cont != null ? "; Continue is on it" : "")}");
+            if (m.backButton.wasPressedThisFrame && _backSeen++ < 8)
+                Out.Line($"inputs: mouse BACK side button pressed (seen by FM's input){(_cancel != null ? "; FM's back (Cancel) is on it" : "")}");
+        }
+        var k = Keyboard.current;
+        if (k == null || !k.anyKey.wasPressedThisFrame || _keysSeen >= 14) return;
+        var keys = k.allKeys;
+        for (int i = 0; i < keys.Count; i++)
+        {
+            var key = keys[i];
+            if (key == null || !key.wasPressedThisFrame) continue;
+            _keysSeen++;
+            Out.Line($"inputs: key pressed: {key.name}");
+            break;
+        }
     }
 
     // Every 10 s once bound: put back anything FM took away.
