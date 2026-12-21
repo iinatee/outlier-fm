@@ -339,6 +339,7 @@ internal static class Census
         else if (FinanceWages.Wants(nm)) { if (Settings.On("Finances")) FinanceWages.Notice(e); }   // 0.10.2
         else if (OppShape.Wants(nm)) { if (Settings.On("NextOpposition")) OppShape.Notice(e); }   // 0.10.5
         else if (RatingStrip.Wants(nm)) { if (Settings.On("RatingStrip")) RatingStrip.Notice(e); }   // 0.10.9
+        else if (CompLeaders.Wants(nm)) { if (Settings.On("LeagueLeaders")) CompLeaders.Notice(e); }   // 0.10.9
         else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);

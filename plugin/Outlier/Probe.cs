@@ -24,7 +24,7 @@ internal static class Probe
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => Slots.Tick(t),
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), POppShape = t => OppShape.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), POppShape = t => OppShape.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t),
@@ -70,6 +70,7 @@ internal static class Probe
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("oppshape", POppShape, t);   // 0.10.5: how they line up, on a team report's Overview
             Run("ratingstrip", PRatingStrip, t);   // 0.10.9: the last 20 ratings on a player's profile
+            Run("compleaders", PCompLeaders, t);   // 0.10.9: the league's per-90 leaders under a competition's table
             Run("matchup", PMatchUp, t);
             Run("compare", PCompare, t);
             Run("profilefill", PProfileFill, t);
