@@ -40,6 +40,7 @@ internal static class TextFixes
             if (f != raw) { te.text = f; Note($"league position spaced: '{Dump.Plain(f)}'"); }
             return;
         }
+        if (raw.EndsWith("/90 Minutes", StringComparison.Ordinal) && te.ClassListContains("olr-ps-chip-text")) { te.text = MenuFacts.Per90(raw) ?? raw; return; }   // the stat picker: one line a name
         if (raw.StartsWith("Select a player to view their individual training", StringComparison.OrdinalIgnoreCase)) { FirstRow(te); return; }
         if (raw.Length < 20 && raw.StartsWith("0 ") && raw.EndsWith(" old", StringComparison.OrdinalIgnoreCase)) Age(te, raw);
     }

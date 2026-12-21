@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.10.11";
+    public const string Version = "0.10.12";
 
     internal static ManualLogSource L;
 
@@ -69,6 +69,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("matchcard: could not install; FM's in-match player panel stays: " + e.Message.Split('\n')[0]); }
         if (Settings.On("Finances")) try { Finance.Install(h); }
         catch (Exception e) { Out.Line("finance: could not install axis years: " + e); }
+        if (Settings.On("MenuDetails")) try { Menus.Install(h); } catch (Exception e) { Out.Line("menus: " + e.Message); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }

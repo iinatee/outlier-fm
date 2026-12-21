@@ -1,0 +1,523 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using SI.Bindable;
+using SI.Core;
+using SI.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// Drop-down menus with details (Nathan 21 Dec 23:02 "They often lack detail/where to click", 23:07 "New style with details").
+// The look is USS (chrome.uss "Menus"); this adds what a sheet can't, on the menus that are open and nothing else:
+//  * the main menu bar: our club's figures at the right of their rows (MenuFacts.Of), read when the menu opens;
+//  * a menu in contract or transfer talks: why a row is greyed out (FM's own reason, or that the clause is already in the
+//    offer), and in a list of amounts the offer as it stands and the wage now;
+//  * any drop-down: the choice FM ticks in bold, the row whose side menu is open kept lit;
+//  * a right-click menu: the name that was clicked, at the top.
+// Nothing here acts on a menu: labels ignore the mouse, and all of it goes when the menu closes (FM uses rows again).
+// A fault takes it away for the session. Off in matches. [Views] MenuDetails.
+internal static class Menus
+{
+    private const string Team = "game.GameCurrentManagerClubTeam";
+    private const float Edge = 14f, ArrowEdge = 30f, Gap = 28f, HeadH = 30f;
+
+    private sealed class RowRef
+    {
+        public VisualElement El, Right, Left;
+        public TextElement Text;
+        public SIDropdown Child;
+        public Label Fact;
+        public string Shown = "", ReasonFor, Reason;
+        public bool On, Open;
+    }
+
+    private sealed class Open
+    {
+        public FloatingElement F;
+        public VisualElement Root, Anchor, View, List;
+        public float Since, Next;
+        public bool Context, Nav, Talks, Money, Sorted;
+        public string Parent = "", Offer = "", Now = "";
+        public readonly Dictionary<IntPtr, RowRef> Rows = new();
+        public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
+        // what is put back when the menu closes
+        public Label Head;
+        public VisualElement Padded, Widened;
+        public StyleLength MinWas;
+        public int Widens;
+    }
+
+    private static readonly List<Open> Opened = new();
+    private static bool _broken;
+    private static int _notes, _said;
+    private static void Note(string s) { if (_notes++ < 40) Out.Line("menus: " + s); }
+
+    // ---- opening and closing -------------------------------------------------------------------------------------------
+
+    public static void Install(Harmony h)
+    {
+        int n = 0;
+        foreach (var m in typeof(FloatingElement).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly))
+        {
+            if (m.Name == "Show") { h.Patch(m, postfix: new HarmonyMethod(typeof(Menus), nameof(ShowPostfix))); n++; }
+            else if (m.Name == "Hide") { h.Patch(m, prefix: new HarmonyMethod(typeof(Menus), nameof(HidePrefix))); n++; }
+        }
+        Out.Line($"menus: details on drop-down and right-click menus ({n} hooks)");
+    }
+
+    private static void ShowPostfix(FloatingElement __instance)
+    {
+        if (_broken || MatchMode.Live) return;
+        try
+        {
+            var root = __instance.Root;
+            if (root == null) return;
+            foreach (var o in Opened) if (o.Root.Pointer == root.Pointer) return;
+            if (Opened.Count > 12) CloseAll();
+            Opened.Add(new Open { F = __instance, Root = root, Since = Time.realtimeSinceStartup });
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    private static void HidePrefix(FloatingElement __instance)
+    {
+        if (Opened.Count == 0) return;
+        try
+        {
+            var root = __instance.Root;
+            if (root == null) return;
+            for (int i = Opened.Count - 1; i >= 0; i--)
+                if (Opened[i].Root.Pointer == root.Pointer) { Close(Opened[i]); Opened.RemoveAt(i); }
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    private static void Close(Open o)
+    {
+        Fm.Release(o.Handles);
+        if (o.Nav && _said < 4) { _said++; Note("main menu closed; our figures: " + Answered()); }
+        foreach (var r in o.Rows.Values)
+            try
+            {
+                r.Fact?.RemoveFromHierarchy();
+                if (r.On) r.El.RemoveFromClassList("olr-menu-on");
+                if (r.Open) r.El.RemoveFromClassList("olr-menu-open");
+            }
+            catch { }
+        o.Rows.Clear();
+        try { o.Head?.RemoveFromHierarchy(); } catch { }
+        try { if (o.Padded != null) o.Padded.style.paddingTop = StyleKeyword.Null; } catch { }
+        try { if (o.Widened != null) o.Widened.style.minWidth = o.MinWas; } catch { }
+    }
+
+    private static void CloseAll()
+    {
+        foreach (var o in Opened) Close(o);
+        Opened.Clear();
+    }
+
+    private static void Fail(Exception e)
+    {
+        _broken = true;
+        try { CloseAll(); } catch { }
+        Opened.Clear();
+        Fm.Release(ClubHandles);
+        Out.Line("menus: details off for this session: " + Hover.FirstLine(e.ToString()));
+    }
+
+    public static void NewSave() { Fm.Release(ClubHandles); _club = _before = null; _clubAt = -99; }
+
+    // ---- while a menu is open ------------------------------------------------------------------------------------------
+
+    public static void Tick(float now)
+    {
+        if (Opened.Count == 0) return;
+        try
+        {
+            if (MatchMode.Live) { CloseAll(); return; }
+            for (int i = Opened.Count - 1; i >= 0; i--)
+            {
+                var o = Opened[i];
+                // FM can take a menu away with its screen, without Hide
+                if (now - o.Since > 0.5f && (o.Root.panel == null || !o.F.IsVisible)) { Close(o); Opened.RemoveAt(i); continue; }
+                if (now < o.Next || o.Root.panel == null) continue;
+                o.Next = now + (now - o.Since < 0.6f ? 0.05f : 0.12f);
+                if (!o.Sorted && !Sort(o, now)) { if (now - o.Since > 1.5f) { Close(o); Opened.RemoveAt(i); } continue; }
+                if (o.Context) Heading(o, now); else Work(o, now);
+            }
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // What kind of menu this is, once FM has filled it. False: not filled yet, or not a menu (a tooltip, a card).
+    private static bool Sort(Open o, float now)
+    {
+        // tooltips and cards come through here too: only a menu's own list near the top is looked into
+        var box = Find(o.F.ContentContainer, 4, 4, e => e.ClassListContains("si-dropdown__binding-root") || e.ClassListContains("cascading-menu") || e.ClassListContains("cascading-menu__folder"));
+        var first = box == null ? null : Find(box, 14, 12, e => e.ClassListContains("sub-dropdown-content-container") || e.ClassListContains("cascading-menu__folder__entry"));
+        if (first == null) return false;
+        o.View = first.hierarchy.parent;
+        o.Anchor = AnchorOf(o.F);
+        o.Context = first.ClassListContains("cascading-menu__folder__entry");
+        if (o.Context)
+        {
+            // a side menu of a right-click menu has no heading: its anchor is a row, not an element
+            o.Sorted = true;
+            if (o.Anchor == null) o.Since = now - 10f;
+            return true;
+        }
+        for (var e = o.View; e != null && o.List == null; e = e.hierarchy.parent) if (e.TryCast<StreamedDropdownList>() != null) o.List = e;
+        for (var e = o.Anchor; e != null; e = e.hierarchy.parent)
+        {
+            string nm = e.name ?? "";
+            if (nm == "MainNavigationBar") { o.Nav = true; break; }
+            if (nm.Contains("Negotiation") || nm.Contains("Transfer Offer")) { o.Talks = true; break; }
+            // a side menu: it is of its parent's kind
+            bool side = false;
+            foreach (var p in Opened)
+                if (p != o && p.Rows.TryGetValue(e.Pointer, out var row)) { o.Nav = p.Nav; o.Talks = p.Talks; o.Parent = TextOf(row); if (o.Anchor != null && p.Talks) o.Anchor = p.Anchor; side = true; break; }
+            if (side) break;
+        }
+        o.Sorted = true;
+        if (o.Nav) AskClub(now, o.Parent == "Planner");
+        return true;
+    }
+
+    private static VisualElement AnchorOf(FloatingElement f)
+    {
+        try { return f.m_target?.TryCast<FloatingElement.VisualElementAnchorTarget>()?.Target; } catch { return null; }
+    }
+
+    // deep: levels still to go down; wide: children looked at in each element
+    private static VisualElement Find(VisualElement e, int deep, int wide, Func<VisualElement, bool> yes)
+    {
+        if (e == null || deep < 0) return null;
+        if (yes(e)) return e;
+        int n = Math.Min(e.hierarchy.childCount, wide);
+        for (int i = 0; i < n; i++) { var r = Find(e.hierarchy[i], deep - 1, wide, yes); if (r != null) return r; }
+        return null;
+    }
+
+    // The first text showing in an element, in reading order.
+    private static TextElement FirstText(VisualElement e, int d = 0)
+    {
+        if (e == null || d > 12 || e.name == "Tooltip" || e.name == "olr-menu-fact" || e.name == "ChildDropdown") return null;
+        if (e.resolvedStyle.display == DisplayStyle.None) return null;
+        var t = e.TryCast<TextElement>();
+        if (t != null && !string.IsNullOrWhiteSpace(t.text)) return t;
+        for (int i = 0; i < e.hierarchy.childCount; i++) { var r = FirstText(e.hierarchy[i], d + 1); if (r != null) return r; }
+        return null;
+    }
+
+    private static string TextOf(RowRef r) => r.Text == null ? "" : Dump.Plain(r.Text.text);
+
+    private static RowRef Ref(Open o, VisualElement el)
+    {
+        if (!o.Rows.TryGetValue(el.Pointer, out var r))
+        {
+            r = new RowRef { El = el };
+            for (int i = 0; i < el.hierarchy.childCount; i++)
+            {
+                var c = el.hierarchy[i];
+                if (c.name == "LeftIconIndicator") r.Left = c;
+                else if (c.name == "RightIconIndicator") r.Right = c;
+                else if (c.name == "ChildDropdown") r.Child = c.TryCast<SIDropdown>();
+            }
+            o.Rows[el.Pointer] = r;
+        }
+        // FM fills a row again when the list scrolls or changes, sometimes with another text element
+        if (r.Text == null || r.Text.panel == null || string.IsNullOrWhiteSpace(r.Text.text)) r.Text = FirstText(el);
+        return r;
+    }
+
+    private static void Work(Open o, float now)
+    {
+        if (o.View == null || o.View.panel == null) { o.Sorted = false; return; }
+        var rows = new List<RowRef>();
+        var names = new List<string>();
+        for (int i = 0; i < o.View.hierarchy.childCount && rows.Count < 60; i++)
+        {
+            var el = o.View.hierarchy[i];
+            if (!el.ClassListContains("sub-dropdown-content-container") || el.resolvedStyle.display == DisplayStyle.None) continue;
+            var r = Ref(o, el);
+            string t = TextOf(r);
+            if (t == "") continue;
+            rows.Add(r); names.Add(t);
+        }
+        if (rows.Count == 0) return;
+
+        if (o.Talks && !o.Money && o.Offer == "" && MenuFacts.IsMoney(names)) StartMoney(o);
+        int offer = o.Money ? MenuFacts.Same(names, o.Offer) : -1, wage = o.Money ? MenuFacts.Nearest(names, o.Now) : -1;
+
+        var facts = new string[rows.Count];
+        bool arrows = false;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var r = rows[i];
+            string f = "";
+            if (o.Nav) f = ClubWords(MenuFacts.Of(o.Parent, names, names[i]), now);
+            else if (o.Money) f = i == offer ? (i == wage ? $"Your offer, now on {MenuFacts.Bare(o.Now)}" : "Your offer") : i == wage ? "Now on " + MenuFacts.Bare(o.Now) : "";
+            else if (o.Talks && r.Text != null && !r.Text.enabledInHierarchy) f = Why(o, r, names[i]);
+            facts[i] = f;
+            arrows |= r.Right != null && r.Right.ClassListContains("indicator-arrow");
+            Class(r.El, "olr-menu-on", ref r.On, i == offer || r.Left != null && r.Left.ClassListContains("indicator-tick"));
+            Class(r.El, "olr-menu-open", ref r.Open, r.Child != null && r.El.panel != null && r.Child.resolvedStyle.display != DisplayStyle.None && r.Child.IsOpen);
+        }
+
+        float need = 0;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            Show(rows[i], facts[i], arrows ? ArrowEdge : Edge);
+            if (facts[i] == "" || rows[i].Text == null) continue;
+            float left = rows[i].Text.worldBound.x - rows[i].El.worldBound.x;
+            if (float.IsNaN(left)) continue;
+            need = Mathf.Max(need, left + Measure(rows[i].Text) + Gap + Measure(rows[i].Fact) + (arrows ? ArrowEdge : Edge));
+        }
+        if (need > 0) Widen(o, o.List, need);
+    }
+
+    private static void Class(VisualElement e, string cls, ref bool was, bool on)
+    {
+        if (on == was) return;
+        was = on;
+        if (on) e.AddToClassList(cls); else e.RemoveFromClassList(cls);
+    }
+
+    private static void Show(RowRef r, string fact, float right)
+    {
+        if (fact == r.Shown && (r.Fact == null || r.Fact.panel != null)) { if (r.Fact != null && fact != "") r.Fact.style.right = right; return; }
+        r.Shown = fact;
+        if (fact == "") { if (r.Fact != null) r.Fact.style.display = DisplayStyle.None; return; }
+        if (r.Fact == null)
+        {
+            r.Fact = Lbl(r.El, fact, 13, Muted);
+            r.Fact.name = "olr-menu-fact";
+            var s = r.Fact.style;
+            s.position = Position.Absolute; s.top = 0; s.bottom = 0;
+            s.unityTextAlign = TextAnchor.MiddleRight; s.whiteSpace = WhiteSpace.NoWrap;
+        }
+        else if (r.Fact.panel == null) r.El.Add(r.Fact);
+        r.Fact.text = fact;
+        r.Fact.style.right = right;
+        r.Fact.style.display = DisplayStyle.Flex;
+    }
+
+    private static float Measure(TextElement t) => t == null ? 0 : t.MeasureTextSize(t.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+
+    // Room for the facts: FM keeps its list's least width inline (the widest row's). It may write it again while the menu
+    // is open, so it is looked at each time, 20 times at most.
+    private static void Widen(Open o, VisualElement el, float need)
+    {
+        if (el == null || o.Widens >= 20) return;
+        need = Mathf.Ceil(need);
+        float w = el.layout.width;
+        if (float.IsNaN(w) || w >= need - 0.5f) return;
+        if (o.Widened == null) { o.Widened = el; o.MinWas = el.style.minWidth; }
+        el.style.minWidth = need;
+        o.Widens++;
+        if (o.Widens == 1) Note($"{(o.Context ? "right-click" : o.Nav ? "main" : "talks")} menu widened {w:0} -> {need:0}");
+    }
+
+    // ---- contract and transfer talks -----------------------------------------------------------------------------------
+
+    private static void StartMoney(Open o)
+    {
+        o.Money = true;
+        // the field the list opened from: its amount (a plain number while it is being typed in)
+        o.Offer = "-";
+        foreach (var t in Texts(o.Anchor, 60))
+        {
+            string s = Dump.Plain(t.text);
+            if (!double.IsNaN(ContractPlan.ParseMoney(s).Value)) { o.Offer = s; break; }
+        }
+        var who = Fm.Context(o.Anchor, "person", out _, true) ?? Fm.Context(o.Anchor, "player", out _, true);
+        if (who != null)
+            o.Handles.Add(Fm.Request(who, "FullContract.Wage.DisplayValue", v =>
+            {
+                string s = Fm.Text(v?.AsString() ?? "") ?? "";
+                if (!double.IsNaN(ContractPlan.ParseMoney(s).Value)) { o.Now = s; o.Next = 0; }
+            }));
+        Note($"amounts: offer '{o.Offer}', the person {(who == null ? "not found" : "found")}");
+    }
+
+    private static List<TextElement> Texts(VisualElement from, int most)
+    {
+        var l = new List<TextElement>();
+        void Go(VisualElement e, int d)
+        {
+            if (e == null || d > 30 || l.Count >= most || e.resolvedStyle.display == DisplayStyle.None) return;
+            var t = e.TryCast<TextElement>();
+            if (t != null && !string.IsNullOrWhiteSpace(t.text)) l.Add(t);
+            for (int i = 0; i < e.hierarchy.childCount; i++) Go(e.hierarchy[i], d + 1);
+        }
+        Go(from, 0);
+        return l;
+    }
+
+    private static readonly string[] ReasonPaths = { "InvalidOrDisabledReason", "PropertyValue.InvalidOrDisabledReason", "PropertyValue.BaseComponentData.InvalidOrDisabledReason" };
+
+    private static string Why(Open o, RowRef r, string name)
+    {
+        if (r.ReasonFor == name) return r.Reason;
+        r.ReasonFor = name;
+        r.Reason = InOffer(o, name) ? "Already in the offer" : "Not available";
+        var row = Fm.Context(r.Text, "row", out _, false, o.Root);
+        if (row != null)
+            foreach (var p in ReasonPaths)
+                o.Handles.Add(Fm.Request(row, p, v =>
+                {
+                    string s = MenuFacts.Reason(Fm.Text(v?.AsString() ?? ""));
+                    if (s == "" || r.ReasonFor != name) return;
+                    r.Reason = s; o.Next = 0;
+                }));
+        return r.Reason;
+    }
+
+    // Whether the clause stands among the terms: the menu's page has its name outside the menu.
+    private static bool InOffer(Open o, string name)
+    {
+        VisualElement page = null;
+        for (var e = o.Anchor; e != null; e = e.hierarchy.parent)
+        {
+            string nm = e.name ?? "";
+            if (nm.Contains("Negotiation") || nm.Contains("Transfer Offer")) { page = e; break; }
+        }
+        return page != null && Texts(page, 250).Any(t => Dump.Plain(t.text) == name);
+    }
+
+    // ---- right-click menus ---------------------------------------------------------------------------------------------
+
+    private static void Heading(Open o, float now)
+    {
+        if (o.Head != null) { Widen(o, o.View, 16 + Measure(o.Head) + 16); return; }
+        if (now - o.Since > 0.4f) return;   // nothing to call it
+        var names = new List<string>();
+        for (int i = 0; i < o.View.hierarchy.childCount && i < 20; i++)
+        {
+            var t = FirstText(o.View.hierarchy[i]);
+            if (t != null) names.Add(Dump.Plain(t.text));
+        }
+        if (names.Count == 0) return;
+        var hit = Clicked(o);
+        string head = hit == null ? "" : MenuFacts.Heading(Dump.Plain(hit.text), IsLink(hit.text), names);
+        if (head == "") { o.Since = now - 10f; Note("right-click menu: no name under the click, no heading"); return; }
+        var box = o.F.ContentContainer;
+        if (box == null) return;
+        o.Head = HeadLabel(head);
+        box.hierarchy.Add(o.Head);
+        box.style.paddingTop = HeadH;
+        o.Padded = box;
+        Note("right-click menu: heading added");
+    }
+
+    private static Label HeadLabel(string text)
+    {
+        var l = Lbl(new VisualElement(), text, 12, Soft, true);
+        l.RemoveFromHierarchy();
+        l.name = "olr-menu-head";
+        var s = l.style;
+        s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = 0; s.height = HeadH;
+        s.paddingLeft = 16; s.letterSpacing = 0.8f;
+        s.unityTextAlign = TextAnchor.MiddleLeft; s.whiteSpace = WhiteSpace.NoWrap;
+        s.borderBottomWidth = 1; s.borderBottomColor = Hex(0xE3E8EE, 0.10f);
+        return l;
+    }
+
+    private static bool IsLink(string raw) => raw != null && (raw.IndexOf('\x02') >= 0 || raw.Contains("<link") || Fm.Text(raw) != raw && raw.StartsWith("BAAAA"));
+
+    // The text under the click: what the menu was opened on, or its only text.
+    private static TextElement Clicked(Open o)
+    {
+        var all = Texts(o.Anchor, 40);
+        if (all.Count == 1) return all[0];
+        Vector2? at = null;
+        try
+        {
+            var p = o.F.m_target?.TryCast<FloatingElement.VisualElementAnchorTarget>()?.Point;
+            if (p != null && p.HasValue) at = p.Value;
+        }
+        catch { }
+        if (at == null) return null;
+        // the point is the panel's, or the element's own
+        foreach (var q in new[] { at.Value, at.Value + o.Anchor.worldBound.position })
+            foreach (var t in all) if (t.worldBound.Contains(q)) return t;
+        return null;
+    }
+
+    // ---- our club's figures --------------------------------------------------------------------------------------------
+
+    private static MenuFacts.Club _club, _before;
+    private static float _clubAt = -99;
+    private static bool _ending;
+    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> ClubHandles = new();
+
+    // The figure as just read; for the first half second after asking, the last one read (so a menu opens complete).
+    private static string ClubWords(MenuFacts.Fact f, float now)
+    {
+        if (f == MenuFacts.Fact.None || _club == null) return "";
+        string s = MenuFacts.Words(f, _club);
+        return s == "" && _before != null && now - _clubAt < 0.5f ? MenuFacts.Words(f, _before) : s;
+    }
+
+    private static void AskClub(float now, bool ending)
+    {
+        if (now - _clubAt < 2f && (_ending || !ending)) return;
+        _clubAt = now; _ending = ending;
+        Fm.Release(ClubHandles);
+        if (_club != null) _before = _club;
+        var c = _club = new MenuFacts.Club();
+        Fm.Once(Team, v =>
+        {
+            var team = Fm.Rewrap(v);
+            if (team == null || _club != c) return;
+            void Q(string path, Action<TypedValue> sink) => ClubHandles.Add(Fm.Request(team, path, x => { if (x != null && _club == c) sink(x); }));
+            void N(string path, Action<int> set) => Q(path, x => { var d = Fm.Num(x); if (d is >= 0 and < 1000) set((int)d.Value); });
+            void S(string path, Action<string> set) => Q(path, x => { string s = Fm.Text(x.AsString() ?? "") ?? ""; if (s != "" && !s.StartsWith("FM.") && !s.StartsWith("SI.")) set(s); });
+            void M(string path, Action<string> set) => S(path, s => { var m = ContractPlan.ParseMoney(s); if (m.Sym is { Length: 1 } && !double.IsNaN(m.Value)) set(s); });
+            N("PlayerCount", x => c.Players = x);
+            N("CurrentInjuryListCount", x => c.Injured = x);
+            N("Club.PlayersOutOnLoanCount", x => c.OnLoan = x);
+            S("NextFixture.TeamOpponent.Name", x => c.Opponent = x);
+            S("NextMatchDaysText", x => c.When = x);
+            foreach (var p in new[] { "Club.TransferBudget.DisplayValue", "Club.TransferBudget" }) M(p, x => c.Transfer = x);
+            foreach (var p in new[] { "Manager.ScoutingInfo.ScoutingBudget.DisplayValue", "Manager.ScoutingInfo.ScoutingBudget" }) M(p, x => c.Scouting = x);
+            if (ending) AskEnding(team, c, Q);
+        });
+    }
+
+    // Our own players' contract ends (players on loan to us left out): counted once every one has answered.
+    private static void AskEnding(TypedValue team, MenuFacts.Club c, Action<string, Action<TypedValue>> q)
+    {
+        (int, int, int) today = default;
+        var ends = new Dictionary<int, string>();
+        var loan = new Dictionary<int, bool>();
+        int n = -1;
+        void Count()
+        {
+            if (n <= 0 || ends.Count < n || loan.Count < n || today.Item1 == 0) return;
+            c.Ending = MenuFacts.EndingThisSeason(ends.Where(e => !loan[e.Key]).Select(e => e.Value).ToList(), today);
+        }
+        Fm.Once("game.CurrentGameDate", v => { if (_club != c) return; today = ContractPlan.GameDate(v?.AsString() ?? ""); Count(); });
+        q("Players", v =>
+        {
+            if (n >= 0) return;
+            var l = Fm.AsList(v);
+            n = Math.Min(Fm.N(l), 80);
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                var p = Fm.AsTyped(l[i]);
+                if (p == null) { n = -2; return; }
+                ClubHandles.Add(Fm.Request(p, "FullContract.EndDateShortText", x => { if (x == null) return; ends[k] = Fm.Text(x.AsString() ?? "") ?? ""; Count(); }));
+                ClubHandles.Add(Fm.Request(p, "IsLoanIn", x => { if (x == null) return; string s = x.AsString() ?? ""; loan[k] = s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1"; Count(); }));
+            }
+        });
+    }
+
+    // For the log of a test run: which of the club's figures answered (no names).
+    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget '{_club.Transfer}', scouting budget '{_club.Scouting}', contracts ending {_club.Ending}";
+}

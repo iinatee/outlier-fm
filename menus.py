@@ -143,6 +143,56 @@ def injury_pills(ctx):
     return 'short / mid / long'
 
 
+# ---------------------------------------------------------------- the settings (gear) menu
+# FM draws a line over six of its fifteen rows, two of them between single rows (New Career Game | Preferences | Add New
+# Manager, Hall of Fame | Game Status). Four lines are left, so the rows fall into groups (Nathan 21 Dec 23:07, "New style
+# with details"): save, load and quit | new career, preferences | managers, leagues, detail | records | links out.
+FM_GEAR_DIVIDERS = [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0]
+GEAR_DIVIDERS = [0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0]
+
+
+@patch(DATA_COLLECTIONS, 'Settings menu: rows in five groups (four lines, FM six)')
+def gear_menu_groups(ctx):
+    o = ctx.objs.get('FMMenuDropdownDataCollection')
+    if not o: print('SKIP: settings menu: collection missing'); return None
+    tt = o.read_typetree()
+    col = [r['data'] for r in tt['references']['RefIds'] if r['data'].get('m_name') == 'ShowDivider']
+    if len(col) != 1 or [int(x) for x in col[0]['m_rows']] != FM_GEAR_DIVIDERS:
+        print('SKIP: settings menu: rows changed'); return None
+    col[0]['m_rows'] = [type(x)(y) for x, y in zip(col[0]['m_rows'], GEAR_DIVIDERS)]
+    o.save_typetree(tt)
+    return '6 -> 4 lines'
+
+
+def _tag(t, rid, *classes):
+    return sum(t.add_class(rid, c) for c in classes)
+
+
+FILTER_ROW = 24.0   # FM's own is 30: the squad screen's 21 tick boxes ran off the bottom of the screen
+
+
+@patch(GAMEWORLD, 'Filter menus: closer rows, group headings, the whole row ticks its box')
+def filter_menu(ctx):
+    """The Filter pop-up of about 35 player and staff tables (Nathan's shot, 21 Dec 23:24): FilterPanel lists
+    FilterRulePanel (heading, list), whose rows are FilterRuleWidget (tick box, name). Only the box itself took a click.
+    The styles are chrome.uss .olr-check-*; here the row pitch, the classes, and names that let the click through."""
+    group, row = ctx.tree('FilterRulePanel'), ctx.tree('FilterRuleWidget')
+    if not group or not row: print('SKIP: filter menus: FilterRulePanel or FilterRuleWidget missing'); return None
+
+    def of(t, kind): return [x for x, e in t.refs.items() if ((e.get('data') or {}).get('m_FullTypeName') or '').endswith('.' + kind)]
+    parts = [of(group, 'BindingExpect'), of(group, 'SIText'), of(group, 'StreamedObjectList'), of(row, 'BindingExpect'), of(row, 'SIText')]
+    if any(len(p) != 1 for p in parts): print('SKIP: filter menus: found', [len(p) for p in parts]); return None
+    box, head, items, line, name = (p[0] for p in parts)
+    sd = group.sd(group.refs[items])['data']; text = row.sd(row.refs[name])['data']
+    if sd.get('FixedElementSize') not in (0.0, FILTER_ROW): print('SKIP: filter menus: rows now', sd.get('FixedElementSize')); return None
+    n = _tag(group, box, 'olr-check-group') + _tag(group, head, 'olr-check-head') + _tag(row, line, 'olr-check-row')
+    if sd['FixedElementSize'] != FILTER_ROW: sd['FixedElementSize'] = FILTER_ROW; sd['FixedElementSize_UxmlAttributeFlags'] = 1; n += 1
+    if text.get('pickingMode') != 1: text['pickingMode'] = 1; text['pickingMode_UxmlAttributeFlags'] = 1; n += 1
+    if not n: return None
+    group.save(); row.save()
+    return 'rows 30 -> 24, 3 classes, names let the click through'
+
+
 @patch(GAMEWORLD, 'Processing card: injuries list fits')
 def processing_injuries(ctx):
     done = []

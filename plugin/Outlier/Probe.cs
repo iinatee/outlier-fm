@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PLaunch = t => Launch.Tick(t);
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t);
 
     public static void Tick()
     {
@@ -70,13 +70,14 @@ internal static class Probe
             Run("contracts", PContracts, t);   // 0.10.1: the wage timeline on Recruitment > Contracts
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("oppshape", POppShape, t);   // 0.10.5: how they line up, on a team report's Overview
-            Run("negotiation", PNegotiation, t);   // 0.10.11: the figures beside the terms of a contract or transfer
+            Run("negotiation", PNegotiation, t);   // 0.10.12: the figures beside the terms of a contract or transfer
             Run("ratingstrip", PRatingStrip, t);   // 0.10.9: the last 20 ratings on a player's profile
             Run("compleaders", PCompLeaders, t);   // 0.10.9: the league's per-90 leaders under a competition's table
             Run("matchup", PMatchUp, t);
             Run("compare", PCompare, t);
             Run("profilefill", PProfileFill, t);
             Run("charttint", PChartTint, t);
+            Run("menus", PMenus, t);   // the details on open drop-down and right-click menus
             Run("tip", PTip, t);
             Run("expand", PExpand, t);
             Run("captions", PCaptions, t);   // 0.7.68: before Projection, which waits on it

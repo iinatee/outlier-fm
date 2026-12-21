@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace Outlier;
+
+// The words at the right of drop-down menu rows (Menus.cs puts them there). No game types here (tests).
+// Nathan 21 Dec 23:02 "They often lack detail/where to click"; 23:07 "New style with details".
+// Every fact is a figure FM gave; a row whose figure is not known shows nothing. Rows are known by FM's English names, so
+// in another language the menus keep the new look without the facts.
+internal static class MenuFacts
+{
+    internal enum Fact { None, Players, OnLoan, Injured, NextMatch, TransferBudget, ScoutingBudget, Ending }
+
+    // What our club's figures are now ("" or -1: not known).
+    internal sealed class Club
+    {
+        public int Players = -1, OnLoan = -1, Injured = -1, Ending = -1;
+        public string Opponent = "", When = "", Transfer = "", Scouting = "";
+    }
+
+    // The fact a row of the main menu bar shows. parent: the row the side menu opened from ("" for a menu under the bar);
+    // rows: the menu's row names. "Overview" and "First Team" are in several menus, so what is beside them decides.
+    internal static Fact Of(string parent, ICollection<string> rows, string row)
+    {
+        bool top = string.IsNullOrEmpty(parent);
+        switch (row)
+        {
+            case "First Team": return top && rows.Contains("Loans") ? Fact.Players : Fact.None;
+            case "Loans": return top && rows.Contains("First Team") ? Fact.OnLoan : Fact.None;
+            case "Medical Centre": return parent == "First Team" ? Fact.Injured : Fact.None;
+            case "Fixture Schedule": return parent == "First Team" ? Fact.NextMatch : Fact.None;
+            case "Overview": return top && rows.Contains("Player Database") ? Fact.TransferBudget : Fact.None;
+            case "Scouting": return top && rows.Contains("Player Database") ? Fact.ScoutingBudget : Fact.None;
+            case "Contracts": return parent == "Planner" ? Fact.Ending : Fact.None;
+            default: return Fact.None;
+        }
+    }
+
+    internal static string Words(Fact f, Club c)
+    {
+        switch (f)
+        {
+            case Fact.Players: return c.Players < 0 ? "" : c.Players == 1 ? "1 player" : c.Players.ToString(CultureInfo.InvariantCulture) + " players";
+            case Fact.OnLoan: return c.OnLoan < 0 ? "" : c.OnLoan == 0 ? "none out" : c.OnLoan.ToString(CultureInfo.InvariantCulture) + " out";
+            case Fact.Injured: return c.Injured < 0 ? "" : c.Injured == 0 ? "none injured" : c.Injured.ToString(CultureInfo.InvariantCulture) + " injured";
+            case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : c.Opponent + " " + char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
+            case Fact.TransferBudget: return c.Transfer == "" ? "" : c.Transfer + " to spend";
+            case Fact.ScoutingBudget: return c.Scouting == "" ? "" : c.Scouting + " left";
+            case Fact.Ending: return c.Ending < 0 ? "" : c.Ending == 0 ? "none end this season" : c.Ending == 1 ? "1 ends this season" : c.Ending.ToString(CultureInfo.InvariantCulture) + " end this season";
+            default: return "";
+        }
+    }
+
+    // How many contracts end in the season of the game's date. -1 when the date or any player's end date is not known: a
+    // count that leaves someone out would be wrong.
+    internal static int EndingThisSeason(IReadOnlyCollection<string> ends, (int Year, int Month, int Day) today)
+    {
+        if (today.Year == 0 || ends.Count == 0) return -1;
+        int season = ContractPlan.SeasonEnd(today.Year, today.Month), n = 0;
+        foreach (var e in ends)
+        {
+            var (y, m) = ContractPlan.ParseDate(e);
+            if (y == 0 || m == 0) return -1;
+            if (ContractPlan.SeasonEnd(y, m) == season) n++;
+        }
+        return n;
+    }
+
+    // ---- lists of money (a wage, a fee) ----
+
+    // Whether a menu is a list of amounts: three rows or more, each one money and nothing else.
+    internal static bool IsMoney(IReadOnlyList<string> rows) =>
+        rows.Count >= 3 && rows.All(r => { var m = ContractPlan.ParseMoney(r); return m.Sym is { Length: 1 } && !double.IsNaN(m.Value) && (m.Unit == "" || ContractPlan.PerYear(m.Unit) > 0); });
+
+    // The row holding exactly this amount, -1 when none does.
+    internal static int Same(IReadOnlyList<string> rows, string amount)
+    {
+        double v = ContractPlan.ParseMoney(amount).Value;
+        if (double.IsNaN(v)) return -1;
+        for (int i = 0; i < rows.Count; i++) if (Math.Abs(ContractPlan.ParseMoney(rows[i]).Value - v) < 0.5) return i;
+        return -1;
+    }
+
+    // The row nearest an amount paid by the same period (a wage a week against a list of weekly wages), -1 when the periods
+    // differ, or when the amount lies outside the rows by more than the last step (the list may be scrolled).
+    internal static int Nearest(IReadOnlyList<string> rows, string amount)
+    {
+        var now = ContractPlan.ParseMoney(amount);
+        if (double.IsNaN(now.Value) || rows.Count < 2) return -1;
+        double per = ContractPlan.PerYear(now.Unit);
+        var v = rows.Select(r => ContractPlan.ParseMoney(r)).ToList();
+        if (per <= 0 || v.Any(x => ContractPlan.PerYear(x.Unit) != per)) return -1;
+        double lo = v.Min(x => x.Value), hi = v.Max(x => x.Value);
+        if (now.Value < lo || now.Value > hi) return -1;
+        int best = 0;
+        for (int i = 1; i < v.Count; i++) if (Math.Abs(v[i].Value - now.Value) < Math.Abs(v[best].Value - now.Value)) best = i;
+        return best;
+    }
+
+    // "£45.5K p/w" -> "£45.5K"
+    internal static string Bare(string amount)
+    {
+        string u = ContractPlan.ParseMoney(amount).Unit;
+        amount = (amount ?? "").Trim();
+        return u != "" && amount.EndsWith(u, StringComparison.Ordinal) ? amount.Substring(0, amount.Length - u.Length).TrimEnd() : amount;
+    }
+
+    // ---- why a row is greyed out ----
+
+    // FM's own reason, short enough for a menu; "" when it is not one.
+    internal static string Reason(string s)
+    {
+        s = (s ?? "").Trim().TrimEnd('.');
+        if (s.Length < 3 || s.Length > 60 || s.StartsWith("FM.") || s.StartsWith("SI.") || s.Contains('{') || !s.Any(char.IsLetter)) return "";
+        return s;
+    }
+
+    // ---- the name at the top of a right-click menu ----
+
+    // The clicked words as a heading (upper case, as every pop-up's), only when they are a name: FM made them a link, or the
+    // menu's own rows use them ("Ajax" and "Ajax Overview"). A figure or a word such as "Good" in a player's row is not one.
+    internal static string Heading(string clicked, bool link, IEnumerable<string> rows)
+    {
+        clicked = (clicked ?? "").Trim();
+        if (clicked.Length < 2 || clicked.Length > 48 || clicked.Count(char.IsLetter) < 2) return "";
+        if (!link && !rows.Any(r => Holds(r, clicked))) return "";
+        return clicked.ToUpper(CultureInfo.InvariantCulture);
+    }
+
+    // The words stand in the row as whole words.
+    private static bool Holds(string row, string words)
+    {
+        int i = (row ?? "").IndexOf(words, StringComparison.Ordinal);
+        if (i < 0 || row.Length == words.Length) return false;
+        int j = i + words.Length;
+        return (i == 0 || !char.IsLetterOrDigit(row[i - 1])) && (j == row.Length || !char.IsLetterOrDigit(row[j]));
+    }
+
+    // "Distance/90 Minutes" -> "Distance/90": the stat picker's names on one line. Null when there is nothing to shorten.
+    internal static string Per90(string s)
+    {
+        const string tail = "/90 Minutes";
+        return s != null && s.Length > tail.Length && s.EndsWith(tail, StringComparison.Ordinal) ? s.Substring(0, s.Length - 8) : null;
+    }
+}
