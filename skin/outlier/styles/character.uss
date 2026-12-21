@@ -53,9 +53,14 @@
   border-bottom-width: 0;
   border-top-width: 1px;
   border-top-color: rgb(47, 59, 74);
+  border-left-color: rgba(0, 0, 0, 0);
+  border-right-color: rgba(0, 0, 0, 0);
+  border-bottom-color: rgba(0, 0, 0, 0);
   border-radius: 0;
   background-color: rgba(0, 0, 0, 0);
 }
+/* The big blocks (Goal Analysis, Data Insights, Last Match's result) have 1px and 12px corners inline in FM's template,
+   which no sheet changes: the colours above take the box away, the plugin (HubBlocks) squares the line's ends. */
 
 /* Last Match: the grey plates behind its charts, and the outline round the momentum chart's key */
 #DataHubTabsContent .graph_datavis_accent_background.graph_datavis_accent_background.graph_datavis_accent_background {

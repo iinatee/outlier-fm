@@ -27,7 +27,8 @@ internal static class Expand
 {
     private const string RootName = "olr-expand";
     private const string SwitchName = "DataHubTabsContent";
-    private static readonly string[] GridNames = { "ScalableBindableGridLayoutElement_TeamAnalysis", "ScalableBindableGridLayoutElement_PlayerAnalytics" };
+    private static readonly string[] GridNames = { "ScalableBindableGridLayoutElement_TeamAnalysis", "ScalableBindableGridLayoutElement_PlayerAnalytics",
+        "ScalableBindableGridLayoutElement_SetPieceAnalysis" };   // 0.9.9: its graphs opened FM's own pop-up
 
     private static VisualElement _switch, _host, _root, _bar, _body;
     private static VisualElement _grid, _tile, _pendingGrid, _pendingTile, _downTile;
@@ -2169,7 +2170,7 @@ internal static class Expand
 
     private static void NameSlotIn(VisualElement cell, Pt p, bool link = true)
     {
-        if (PlayerGrid)
+        if (Players)   // 0.9.9: another club's player's profile too (the list had no icons there)
         {
             // 21 Dec: the hover icon beside every player's name; the name in a box of its own (MakeLink clears that box)
             PlayerIcon.ForName(cell, () => p.Name, p.Own);

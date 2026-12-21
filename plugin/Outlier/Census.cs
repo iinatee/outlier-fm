@@ -329,6 +329,7 @@ internal static class Census
         // read the text twice and TextFixes a third time, each read a new string and each cast a new wrapper)
         var te = e.TryCast<TextElement>();
         string txt = te?.text;
+        if (HubBlocks.Wants(nm)) HubBlocks.Notice(e);   // 0.9.9
         if (nm == "FirstTeam") { if (Settings.On("ClubOverview")) ClubSite.Notice(e); }   // 0.8.0: outlier.cfg
         else if (nm == "FixtureTeamBody") { if (Settings.On("MatchUp")) MatchUp.Notice(e); }   // 0.7.82
         else if (nm == "SelectedRightPlayerSwitch") { if (Settings.On("Comparison")) Compare.Notice(e); }
