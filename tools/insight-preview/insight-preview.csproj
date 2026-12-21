@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws the plugin's Data Hub graphs (Insight, InsightScene) to an HTML page from a figures file, without the game.
+       dotnet run -p tools/insight-preview figures.json out.html  (format: Program.cs) -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../plugin/Outlier/Insight.cs" />
+    <Compile Include="../../plugin/Outlier/InsightScene.cs" />
+    <Compile Include="../../plugin/Outlier/Swarm.cs" />
+  </ItemGroup>
+</Project>

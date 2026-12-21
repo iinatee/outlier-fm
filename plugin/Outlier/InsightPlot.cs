@@ -1,0 +1,459 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// 0.9.0: Insight's graphs in the game (Data Hub tiles through Projection, Key Findings' panels, Expand's opened tile).
+//
+// Mount puts a graph into an element of Outlier's and keeps it right: FM answers names a moment after the figures, and
+// the clubs' other figures (ClubFigures) and the league's players (League) come from elsewhere, so the graph waits up to
+// Wait seconds for what it needs, shows once, and is laid out again in place when more comes or its size changes.
+// On a tile, FM's verdict and sentence judge the scatter Outlier no longer shows: the same two texts carry the graph's own
+// (Chrome), FM's two axis names step aside (the graph names its own) and the graph takes their room. Release gives all of
+// it back. Nothing here is on during a match (Projection isn't either). Logged as "insight:".
+internal static class InsightPlot
+{
+    private const float Wait = 1.2f, LookEvery = 0.25f;
+    internal const string View = "DataHubGraphs";
+
+    internal sealed class Source
+    {
+        public string Title = "", XLabel = "", YLabel = "", Scope = "";
+        public bool Team;
+        public Func<List<Insight.Pt>> Read;   // the figures and the names known by now
+    }
+
+    private sealed class G
+    {
+        public VisualElement Host, Inner, Lit;
+        public Source Src;
+        public Chrome Ch;
+        public Insight.Plan Plan;
+        public InsightScene.Scene Scene;
+        public float From = -1f, LookAt;
+        public bool Shown, Complete, Seen;
+        public long Sig = long.MinValue, Data;
+        public float W, H;
+        public int Hot = -1, HotFrame;
+        public readonly List<object> Keep = new();
+    }
+
+    private static readonly List<G> Graphs = new();
+    private static int _notes, _errNotes, _limitNotes;
+
+    internal static bool On => Settings.On(View);
+
+    // ---- the figures -----------------------------------------------------------------------------------------------
+
+    internal static Source FromScatter(KeyFindings.Scatter sc, string title, string scope, bool team) => new()
+    {
+        Title = title ?? "", XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = scope ?? "", Team = team,
+        Read = () => sc.Points.Select(p => Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = !team ? p.Name : string.IsNullOrEmpty(p.Player) ? p.Team : null }, p.Team, team)).ToList(),
+    };
+
+    // A player's 90s from the league read, when that name is the league's and at the same club.
+    internal static Insight.Pt Named(Insight.Pt p, string club, bool team)
+    {
+        if (team || string.IsNullOrEmpty(p.Name) || !League.ByName.TryGetValue(p.Name.ToLowerInvariant(), out var k)) return p;
+        if (!string.IsNullOrEmpty(club) && !string.IsNullOrEmpty(k.Team) && League.TeamKey(club) != League.TeamKey(k.Team)) return p;
+        float min = k.Values != null && k.Values.Length > 0 ? k.Values[^1] : float.NaN;   // Minutes is the last field
+        if (Insight.Ok(min) && min > 0) p.Played = min / 90f;
+        return p;
+    }
+
+    // The points with everything other tiles know about their clubs. Complete: nothing more is expected.
+    private static List<Insight.Pt> Points(Source s, out bool complete)
+    {
+        var pts = s.Read();
+        string need = Insight.Needs(s.Title, s.XLabel, s.YLabel, s.Team);
+        int named = pts.Count(p => !string.IsNullOrEmpty(p.Name));
+        bool ours = pts.All(p => !p.Own || !string.IsNullOrEmpty(p.Name));
+        if (s.Team && named > 0 && s.Scope != "")
+        {
+            var by = pts.Where(p => !string.IsNullOrEmpty(p.Name)).ToList();
+            ClubFigures.Feed(s.Scope, s.XLabel, by.Select(p => (p.Name, p.X)));
+            ClubFigures.Feed(s.Scope, s.YLabel, by.Select(p => (p.Name, p.Y)));
+            foreach (var p in by)
+            {
+                p.Played = ClubFigures.Games(s.Scope, p.Name);
+                if (need != null) p.Joined = ClubFigures.Get(s.Scope, need, p.Name);
+            }
+        }
+        int joined = need == null ? pts.Count : pts.Count(p => Insight.Ok(p.Joined)), played = pts.Count(p => Insight.Ok(p.Played));
+        complete = ours && named >= pts.Count * 9 / 10 && joined >= pts.Count * 9 / 10 && (played >= pts.Count * 7 / 10 || !Insight.IsRate(s.XLabel) && !Insight.IsRate(s.YLabel));
+        return pts;
+    }
+
+    // The plan from what is known now (null: the plain scatter).
+    internal static Insight.Plan PlanNow(Source s) => On ? Insight.Choose(s.Title, s.XLabel, s.YLabel, s.Team, Points(s, out _)) : null;
+
+    // ---- mounting --------------------------------------------------------------------------------------------------
+
+    // False: no Insight graph for these figures (the caller draws the plain scatter). host: Outlier's own element.
+    internal static bool Mount(VisualElement host, Source src, VisualElement tipScope, Chrome chrome = null)
+    {
+        if (!On) return false;
+        var plan = Insight.Choose(src.Title, src.XLabel, src.YLabel, src.Team, Points(src, out _));
+        if (plan == null) return false;
+        var g = new G { Host = host, Src = src, Ch = chrome, Plan = plan };
+        g.Inner = Layer(host);
+        g.Lit = Layer(host);
+        g.Inner.style.opacity = 0f;
+        KeyFindings.Paint(g.Inner, (p, r) => Draw(p, r, g.Scene), g.Keep);
+        KeyFindings.Paint(g.Lit, (p, r) => DrawLit(p, r, g), g.Keep);
+        Tip.Add(host, tipScope, (lp, r) => Hover(g, lp, r));
+        Graphs.Add(g);
+        chrome?.Room();
+        chrome?.Hush();
+        return true;
+    }
+
+    private static VisualElement Layer(VisualElement host)
+    {
+        var e = new VisualElement();
+        e.style.position = Position.Absolute;
+        e.style.left = 0; e.style.top = 0; e.style.right = 0; e.style.bottom = 0;
+        e.pickingMode = PickingMode.Ignore;
+        host.Add(e);
+        return e;
+    }
+
+    // The graph in this element goes (its tile's texts are given back by Projection, which keeps the tile's Chrome: new
+    // figures on the same tile put a new graph under the same texts).
+    internal static void Release(VisualElement host)
+    {
+        if (host == null) return;
+        for (int i = Graphs.Count - 1; i >= 0; i--)
+            if (Graphs[i].Host.Pointer == host.Pointer) Graphs.RemoveAt(i);
+    }
+
+    internal static Insight.Plan PlanOf(VisualElement chart)
+    {
+        if (chart == null) return null;
+        foreach (var g in Graphs) if (g.Ch != null && g.Ch.Chart.Pointer == chart.Pointer) return g.Plan;
+        return null;
+    }
+
+    internal static Color ChipColour(Insight.Plan p) => float.IsNaN(p.Score) ? Charts.BandBlue : Charts.Band(p.Score);
+
+    // ---- each frame ------------------------------------------------------------------------------------------------
+
+    internal static void Tick(float now)
+    {
+        if (Graphs.Count == 0) return;
+        bool worked = false;
+        for (int i = Graphs.Count - 1; i >= 0; i--)
+        {
+            var g = Graphs[i];
+            try
+            {
+                if (g.Hot >= 0 && Time.frameCount - g.HotFrame > 1 && !Tip.Showing(g.Host)) { g.Hot = -1; g.Lit.MarkDirtyRepaint(); }
+                if (now < g.LookAt) continue;
+                if (g.Host.panel == null)
+                {
+                    // a tile taken off the screen may come back whole (Projection releases it when it lets go of the chart)
+                    if (g.Ch == null && g.Seen) Graphs.RemoveAt(i);
+                    else g.LookAt = now + 1f;
+                    continue;
+                }
+                g.Seen = true;
+                if (worked) continue;   // one graph a frame
+                g.LookAt = now + (g.Shown ? LookEvery : 0.05f);
+                if (g.Shown) g.Ch?.Keep(g.Plan);
+                worked = Refresh(g, now);
+            }
+            catch (Exception e)
+            {
+                if (_errNotes++ < 8) Out.Line($"insight: '{g.Src.Title}': {Settings.FirstLine(e.Message)}");
+                g.LookAt = now + 5f;
+                if (!g.Shown) { g.Shown = true; g.Inner.style.opacity = StyleKeyword.Null; g.Ch?.Restore(); }
+            }
+        }
+    }
+
+    // True when it did real work (a layout), not only looked.
+    private static bool Refresh(G g, float now)
+    {
+        var r = g.Host.contentRect;
+        float w = r.width, h = r.height;
+        if (float.IsNaN(w) || w < 60 || h < 40) return false;   // not laid out yet
+        if (g.From < 0f) g.From = now;
+        bool sized = Math.Abs(w - g.W) > 1f || Math.Abs(h - g.H) > 1f;
+        // more may have come: names, the other tiles' figures, the league's players
+        long sig = unchecked(ClubFigures.Version * 1_000_003L + League.Reads);
+        if (g.Complete && g.Sig == sig && !sized && g.Shown) return false;
+        var pts = Points(g.Src, out bool complete);
+        long full = unchecked(sig * 31 + pts.Count(p => !string.IsNullOrEmpty(p.Name)));
+        bool ready = complete || now - g.From > Wait;
+        if (!ready) return false;
+        if (g.Shown && !sized && g.Sig == (complete ? sig : full)) return false;
+        g.Complete = complete;
+        // the feeds above may have moved the version on: the sig is taken after them
+        sig = unchecked(ClubFigures.Version * 1_000_003L + League.Reads);
+        g.Sig = complete ? sig : unchecked(sig * 31 + pts.Count(p => !string.IsNullOrEmpty(p.Name)));
+        // the same names, games and other figures as drawn: another tile's figures moved the version on, nothing to redo
+        long data = 17;
+        foreach (var p in pts) data = unchecked(((data * 31 + (p.Name ?? "").GetHashCode()) * 31 + p.Played.GetHashCode()) * 31 + p.Joined.GetHashCode());
+        if (g.Shown && !sized && data == g.Data) return false;
+        g.Data = data;
+        g.W = w; g.H = h;
+        var plan = Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) ?? g.Plan;
+        var scene = InsightScene.Build(plan, w, h);
+        if (scene == null) return false;
+        g.Plan = plan;
+        g.Scene = scene;
+        g.Hot = -1;
+        g.Inner.Clear();
+        foreach (var t in scene.Texts) Text(g.Inner, t, w);
+        g.Inner.MarkDirtyRepaint();
+        g.Lit.MarkDirtyRepaint();
+        g.Ch?.Keep(plan, true);
+        if (!g.Shown)
+        {
+            g.Shown = true;
+            g.Inner.style.opacity = StyleKeyword.Null;
+            Fade.In(g.Inner, 0.15f);
+            if (_notes++ < 40)
+                Out.Line($"insight: '{g.Src.Title}' ({g.Src.YLabel} / {g.Src.XLabel}, {(g.Src.Team ? "clubs" : "players")} {pts.Count}, ours {pts.Count(p => p.Own)}): {plan.Kind}{(plan.Kind == Insight.Kind.Funnel ? plan.Limits ? " with limits" : " without limits" : "")}, {w:0}x{h:0}, {(now - g.From) * 1000f:0} ms{(complete ? "" : " (not everything came)")}; played known {pts.Count(p => Insight.Ok(p.Played))}, joined {pts.Count(p => Insight.Ok(p.Joined))}");
+            if (g.Src.Team && _limitNotes < 2 && pts.Any(p => Insight.Ok(p.Played)))
+            {
+                _limitNotes++;
+                Out.Line($"insight: games played worked out from the per-game figures ('{g.Src.Scope}'): " + string.Join(", ", pts.Where(p => Insight.Ok(p.Played)).GroupBy(p => (int)p.Played).OrderBy(q => q.Key).Select(q => $"{q.Key} games: {q.Count()} clubs")));
+            }
+        }
+        return true;
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------------------------
+
+    private static void Text(VisualElement host, InsightScene.Txt t, float w)
+    {
+        var l = KeyFindings.Lbl(host, t.S, t.Size, KeyFindings.Hex(t.Rgb), t.Bold);
+        var s = l.style;
+        s.position = Position.Absolute;
+        s.top = t.Y;
+        s.height = t.Size * InsightScene.LineH;
+        s.whiteSpace = WhiteSpace.NoWrap;
+        bool cut = t.Max < InsightScene.WidthOf(t.S, t.Size, t.Bold) - 0.5f;
+        if (t.Align < 0) { s.left = t.X; s.unityTextAlign = TextAnchor.MiddleLeft; if (cut) s.width = t.Max; }
+        else if (t.Align > 0) { s.right = w - t.X; s.unityTextAlign = TextAnchor.MiddleRight; if (cut) s.width = t.Max; }
+        else { s.left = t.X - 150f; s.width = 300f; s.unityTextAlign = TextAnchor.MiddleCenter; }
+        if (cut) KeyFindings.Clip(l);
+    }
+
+    private static void Draw(Painter2D p, Rect r, InsightScene.Scene s)
+    {
+        if (s == null) return;
+        foreach (var q in s.Shapes)
+        {
+            var c = KeyFindings.Hex(q.Rgb, q.A);
+            switch (q.Op)
+            {
+                case InsightScene.Op.Rect:
+                    p.fillColor = c;
+                    Box(p, q.X, q.Y, q.W, q.H);
+                    p.Fill();
+                    break;
+                case InsightScene.Op.Circle:
+                    p.fillColor = c;
+                    p.BeginPath(); p.Arc(new Vector2(q.X, q.Y), q.W, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
+                    break;
+                case InsightScene.Op.Ring:
+                    p.strokeColor = c; p.lineWidth = q.Width;
+                    p.BeginPath(); p.Arc(new Vector2(q.X, q.Y), q.W, Angle.Degrees(0), Angle.Degrees(360)); p.Stroke();
+                    break;
+                case InsightScene.Op.Dash:
+                    p.strokeColor = c; p.lineWidth = q.Width;
+                    KeyFindings.Dashed(p, new Vector2(q.X, q.Y), new Vector2(q.W, q.H));
+                    break;
+                case InsightScene.Op.Area:
+                case InsightScene.Op.Line:
+                    p.BeginPath();
+                    if (q.Pts != null)
+                    {
+                        p.MoveTo(new Vector2(q.Pts[0], q.Pts[1]));
+                        for (int i = 2; i < q.Pts.Length; i += 2) p.LineTo(new Vector2(q.Pts[i], q.Pts[i + 1]));
+                    }
+                    else { p.MoveTo(new Vector2(q.X, q.Y)); p.LineTo(new Vector2(q.W, q.H)); }
+                    if (q.Op == InsightScene.Op.Area) { p.ClosePath(); p.fillColor = c; p.Fill(); }
+                    else { p.strokeColor = c; p.lineWidth = q.Width; p.Stroke(); }
+                    break;
+            }
+        }
+    }
+
+    private static void Box(Painter2D p, float x, float y, float w, float h)
+    {
+        p.BeginPath();
+        p.MoveTo(new Vector2(x, y)); p.LineTo(new Vector2(x + w, y)); p.LineTo(new Vector2(x + w, y + h)); p.LineTo(new Vector2(x, y + h));
+        p.ClosePath();
+    }
+
+    // What the mouse is on: a ring round a dot, a light wash over a column or a row. On its own layer, so the graph itself is
+    // not drawn again as the mouse moves.
+    private static void DrawLit(Painter2D p, Rect r, G g)
+    {
+        if (g.Scene == null || g.Hot < 0 || g.Hot >= g.Scene.Hits.Count) return;
+        var t = g.Scene.Hits[g.Hot];
+        if (t.R > 0)
+        {
+            p.strokeColor = Color.white; p.lineWidth = 1.5f;
+            p.BeginPath(); p.Arc(new Vector2(t.X, t.Y), t.Own ? 8.5f : 7f, Angle.Degrees(0), Angle.Degrees(360)); p.Stroke();
+        }
+        else { p.fillColor = new Color(1f, 1f, 1f, 0.09f); Box(p, t.X, t.Y, t.W, t.H); p.Fill(); }
+    }
+
+    private static Tip.Info Hover(G g, Vector2 lp, Rect r)
+    {
+        g.HotFrame = Time.frameCount;
+        int hit = -1;
+        if (g.Scene != null && g.Shown) hit = InsightScene.At(g.Scene, lp.x - r.x, lp.y - r.y);
+        if (hit != g.Hot) { g.Hot = hit; g.Lit.MarkDirtyRepaint(); }
+        if (hit < 0) return null;
+        var t = g.Scene.Hits[hit];
+        var info = new Tip.Info { Title = t.Title, Accent = t.Own ? KeyFindings.Pop : KeyFindings.Dot, Note = t.Note == "" ? null : t.Note };
+        foreach (var (l, v) in t.Rows) info.Row(l, v);
+        return info;
+    }
+
+    // ---- the tile's own texts --------------------------------------------------------------------------------------
+
+    // FM's verdict, sentence and axis names on a scatter tile, while Outlier's graph is on it. FM may set its texts again (new
+    // figures on the same tile): what it sets is kept as FM's and Outlier's goes back over it.
+    internal sealed class Chrome
+    {
+        public readonly VisualElement Chart;
+        private readonly VisualElement _panel;                 // #scatter_chart: its height is the skin's, taller while the axis names are away
+        private readonly List<VisualElement> _axes = new();
+        private readonly TextElement _chip, _take;
+        private readonly VisualElement _chipBox, _thumb;
+        private string _fmChip, _fmTake, _ourChip, _ourTake;
+        private uint _ver;
+        private bool _roomy, _hushed;
+        private float _tall = -1f;
+        private bool _thumbHid;
+        private StyleKeyword _thumbKw;   // kept in parts, as Projection keeps the chart's visibility
+        private DisplayStyle _thumbVal;
+
+        private Chrome(VisualElement chart, VisualElement panel, List<VisualElement> axes, TextElement chip, VisualElement thumb, TextElement take)
+        {
+            Chart = chart; _panel = panel; _axes = axes; _chip = chip; _thumb = thumb; _take = take; _chipBox = chip?.hierarchy.parent;
+        }
+
+        // Null when the tile is not laid out as the skin's scatter tile (then only the graph is drawn).
+        internal static Chrome Of(VisualElement chart, VisualElement tile)
+        {
+            VisualElement panel = null;
+            for (var a = chart.hierarchy.parent; a != null && a.Pointer != tile?.Pointer; a = a.hierarchy.parent) if (a.name == "scatter_chart") { panel = a; break; }
+            var col = panel?.hierarchy.parent;
+            if (col == null) return null;
+            var axes = new List<VisualElement>();
+            TextElement chip = null, take = null;
+            VisualElement thumb = null;
+            for (int i = 0; i < col.hierarchy.childCount; i++)
+            {
+                var c = col.hierarchy[i];
+                if (c.Pointer == panel.Pointer) continue;
+                if (c.ClassListContains("olr-scatter-axis")) axes.Add(c);
+                else if (c.name == "text") take ??= c.TryCast<TextElement>();
+                else if (chip == null)
+                {
+                    var hv = c.name == "HasPerformanceValue" ? c : c.Q("HasPerformanceValue", (string)null);
+                    chip = hv?.Q("Label", (string)null)?.TryCast<TextElement>();
+                    thumb = hv?.Q("ThumbsUp", (string)null);
+                }
+            }
+            return new Chrome(chart, panel, axes, chip, thumb, take);
+        }
+
+        internal void Room()
+        {
+            if (_roomy || _axes.Count != 2) return;
+            if (_tall < 0f)   // measured once, before Outlier changes anything (a layout read later may be Outlier's own)
+            {
+                float extra = 0f, was = _panel.layout.height;
+                foreach (var a in _axes) { float h = a.layout.height; extra += float.IsNaN(h) || h < 1f ? 18f : h; }
+                _tall = (float.IsNaN(was) || was < 60f ? 132f : was) + extra;
+            }
+            foreach (var a in _axes) a.style.display = DisplayStyle.None;
+            _panel.style.maxHeight = _tall; _panel.style.height = _tall;
+            _roomy = true;
+        }
+
+        // FM's verdict and sentence out of sight (their room kept) until the graph's own are ready
+        internal void Hush()
+        {
+            _hushed = true;
+            if (_chipBox != null) { _chipBox.style.visibility = Visibility.Hidden; _chip.style.visibility = Visibility.Hidden; }
+            if (_take != null) _take.style.visibility = Visibility.Hidden;
+        }
+
+        private void Unhush()
+        {
+            if (!_hushed) return;
+            _hushed = false;
+            if (_chipBox != null) { _chipBox.style.visibility = StyleKeyword.Null; _chip.style.visibility = StyleKeyword.Null; }
+            if (_take != null) _take.style.visibility = StyleKeyword.Null;
+        }
+
+        internal void Keep(Insight.Plan p, bool force = false)
+        {
+            uint v = Ui.Ver(Chart);
+            if (!force && v != 0 && v == _ver) return;
+            Put(_chip, p.Chip, ref _fmChip, ref _ourChip);
+            Put(_take, p.Take, ref _fmTake, ref _ourTake);
+            if (force && _chipBox != null)
+            {
+                var c = ChipColour(p);
+                var line = new Color(c.r, c.g, c.b, 0.55f);
+                var s = _chipBox.style;
+                s.backgroundColor = new Color(c.r, c.g, c.b, 0.14f);
+                s.borderLeftColor = line; s.borderRightColor = line; s.borderTopColor = line; s.borderBottomColor = line;
+            }
+            if (_thumb != null)
+            {
+                var d = _thumb.style.display;
+                if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _thumbKw = d.keyword; _thumbVal = d.value; _thumbHid = true; _thumb.style.display = DisplayStyle.None; }
+            }
+            if (force) Unhush();
+            _ver = Ui.Ver(Chart);
+        }
+
+        private static void Put(TextElement e, string ours, ref string fm, ref string last)
+        {
+            if (e == null || string.IsNullOrEmpty(ours)) return;
+            string shown = e.text ?? "";
+            if (shown == ours) { last = ours; return; }
+            if (shown != last) fm = shown;   // FM's own (the first time, or set again since)
+            e.text = ours;
+            last = ours;
+        }
+
+        internal void Restore()
+        {
+            try
+            {
+                Unhush();
+                if (_chip != null && _fmChip != null && _chip.text == _ourChip) _chip.text = _fmChip;
+                if (_take != null && _fmTake != null && _take.text == _ourTake) _take.text = _fmTake;
+                if (_chipBox != null)
+                {
+                    var s = _chipBox.style;
+                    s.backgroundColor = StyleKeyword.Null;
+                    s.borderLeftColor = StyleKeyword.Null; s.borderRightColor = StyleKeyword.Null; s.borderTopColor = StyleKeyword.Null; s.borderBottomColor = StyleKeyword.Null;
+                }
+                if (_thumbHid) { _thumbHid = false; _thumb.style.display = _thumbKw == StyleKeyword.Undefined ? new StyleEnum<DisplayStyle>(_thumbVal) : new StyleEnum<DisplayStyle>(_thumbKw); }
+                if (_roomy)
+                {
+                    foreach (var a in _axes) a.style.display = StyleKeyword.Null;
+                    _panel.style.maxHeight = StyleKeyword.Null; _panel.style.height = StyleKeyword.Null;
+                    _roomy = false;
+                }
+            }
+            catch (Exception e) { if (_errNotes++ < 8) Out.Line("insight: could not give the tile's texts back: " + Settings.FirstLine(e.Message)); }
+        }
+    }
+}

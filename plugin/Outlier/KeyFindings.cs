@@ -589,6 +589,7 @@ internal static class KeyFindings
     // ended, the game moving on (Continue). Team Analytics reads them again.
     internal static void DropLeague(string why)
     {
+        ClubFigures.Clear();   // 0.9.0: the same figures kept club by club
         int n = LeagueFigures.Count;
         if (n == 0) return;
         LeagueFigures.Clear();
@@ -946,13 +947,17 @@ internal static class KeyFindings
                     row2.style.marginTop = i == 0 ? 8 : KfFit.Gap;
                 }
                 var f = m.Others[i];
-                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), Heading(f), f.Chip.Replace(" than average", ""));
+                // 0.9.0: a scatter's panel shows Insight's graph and its own verdict (FM's judged the scatter)
+                var src = f.Scatter == null ? null : InsightPlot.FromScatter(f.Scatter, f.Title, f.Competition, f.Scatter.Points.Count(q => q.Own) == 1 && f.Scatter.Points.All(q => string.IsNullOrEmpty(q.Player)));
+                var plan = src == null ? null : InsightPlot.PlanNow(src);
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
                 if (i % perRow > 0) p.style.marginLeft = KfFit.Gap;
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
                 p.Add(body);
-                if (f.Scatter != null) ScatterBody(body, f.Scatter, f);
+                if (plan != null) InsightBody(body, src, plan);
+                else if (f.Scatter != null) ScatterBody(body, f.Scatter, f);
                 else if (FindingsAsPizza && f.Stats.Count >= 3) FindingPizza(body, f.Stats);
                 else Bars(body, f.Stats);
             }
@@ -1588,6 +1593,19 @@ internal static class KeyFindings
     // the plot by surname away from other dots, a key says what pink means, and FM's own sentence under the
     // plot says what the verdict chip is based on.
     private static readonly List<(VisualElement Plot, List<(Vector2 P, SPt Pt)> Pts, Rect Done)> ScatterLabels = new();
+
+    private static void InsightBody(VisualElement body, InsightPlot.Source src, Insight.Plan plan)
+    {
+        var plot = new VisualElement { name = "olr-kf-insight" };
+        plot.style.flexGrow = 1;
+        plot.style.backgroundColor = Hex(0x1A222D);
+        Radius(plot, 4);
+        body.Add(plot);
+        InsightPlot.Mount(plot, src, null);
+        var why = Lbl(body, plan.Take, 11.5f, Soft);
+        why.style.whiteSpace = WhiteSpace.Normal;
+        why.style.marginTop = 6;
+    }
 
     private static void ScatterBody(VisualElement body, Scatter sc, Finding f)
     {
@@ -2302,7 +2320,7 @@ internal static class KeyFindings
         p.Fill();
     }
 
-    private static void Dashed(Painter2D p, Vector2 a, Vector2 b)
+    internal static void Dashed(Painter2D p, Vector2 a, Vector2 b)
     {
         float len = Vector2.Distance(a, b);
         if (len < 1) return;

@@ -59,6 +59,8 @@ internal static class Projection
         public float ReadyAt = -1f;
         // third review: marked by Refigure (the clubs' figures changed): its next build says whether it was drawn again
         public bool Refig;
+        // 0.9.0: the tile's own texts while Insight's graph is on it (one per chart, whatever its graphs)
+        public InsightPlot.Chrome Chrome;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
@@ -610,7 +612,7 @@ internal static class Projection
     private static void Hold(P p)
     {
         if (p.Early && p.Plot == null) return;   // already held
-        if (p.Plot != null) { try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
+        if (p.Plot != null) { InsightPlot.Release(p.Plot); p.Chrome?.Restore(); try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
         try { HideChart(p); } catch { }
         HideFm(p);
         p.Early = true; p.EarlyAt = Time.realtimeSinceStartup;
@@ -620,7 +622,7 @@ internal static class Projection
     private static void Drop(P p)
     {
         p.Early = false;
-        if (p.Plot != null) { try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
+        if (p.Plot != null) { InsightPlot.Release(p.Plot); p.Chrome?.Restore(); try { p.Plot.RemoveFromHierarchy(); } catch { } p.Plot = null; }
         foreach (var e in p.Hidden) { try { e.style.display = StyleKeyword.Null; } catch { } }
         p.Hidden.Clear();
         try
@@ -676,7 +678,8 @@ internal static class Projection
             var (e, d) = st.Pop();
             if (e.Pointer == ch.Pointer || d > 14) continue;
             var te = e.TryCast<TextElement>();
-            if (te != null && !string.IsNullOrWhiteSpace(te.text) && e.resolvedStyle.display != DisplayStyle.None)
+            // 0.9.0: the skin's axis titles count while Outlier's graph has them out of the layout (InsightPlot.Chrome)
+            if (te != null && !string.IsNullOrWhiteSpace(te.text) && (e.resolvedStyle.display != DisplayStyle.None || e.ClassListContains("olr-scatter-axis")))
             {
                 string t = Dump.Plain(te.text).Trim();
                 if (e.ClassListContains("olr-scatter-axis--x")) { sc.XLabel = t; xc = true; }
@@ -716,6 +719,12 @@ internal static class Projection
             + $"FM's means x {sc.XM:0.###} y {sc.YM:0.###}, the clubs' x {Mean(xs):0.###} y {Mean(ys):0.###}");
     }
 
+    private static string TitleOf(VisualElement tile)
+    {
+        var t = tile?.Q("title-text", (string)null)?.TryCast<TextElement>();
+        return t == null ? "" : Dump.Plain(t.text ?? "").Replace("\u2605", "").Trim();
+    }
+
     private static void Build(P p, VisualElement tile)
     {
         p.Dirty = false;
@@ -733,16 +742,18 @@ internal static class Projection
         var (xNamed, yNamed) = AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name
         if (p.Team) Feed(ch, sc, xNamed, yNamed);
         // 0.7.62: FM sets the same data again on a relayout; unchanged data and size = nothing to redo
-        var lr = ch.layout;
         double ph = 0;
         foreach (var pt in sc.Points) ph = ph * 1.000003 + pt.V.x * 31.0 + pt.V.y + (pt.Own ? 7 : 0);
-        string sig = $"{lr.width:0}x{lr.height:0}|{sc.YLabel}|{sc.XLabel}|{sc.Points.Count}|{ph:R}|{own}";
+        // 0.9.0: not the size: the plot stretches with its chart and lays itself out again (ScatterPlot, InsightPlot), and
+        // Insight's graph makes its chart taller, which would come back here as a new size
+        string sig = $"{sc.YLabel}|{sc.XLabel}|{sc.Points.Count}|{ph:R}|{own}";
         if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
         {
             HideChart(p);
             return;
         }
         p.Sig = sig;
+        InsightPlot.Release(p.Plot);
         p.Plot?.RemoveFromHierarchy();
         for (int i = ch.hierarchy.childCount - 1; i >= 0; i--)
             if (ch.hierarchy[i].name == Name) ch.hierarchy[i].RemoveFromHierarchy();
@@ -755,7 +766,10 @@ internal static class Projection
         plot.style.borderTopLeftRadius = 4; plot.style.borderTopRightRadius = 4; plot.style.borderBottomLeftRadius = 4; plot.style.borderBottomRightRadius = 4;
         plot.pickingMode = PickingMode.Ignore;   // clicks still reach FM's tile (it opens the tile view)
         ch.hierarchy.Add(plot);
-        KeyFindings.ScatterPlot(plot, sc, tile ?? ch.hierarchy.parent?.hierarchy.parent);
+        // 0.9.0: the graph that answers the tile's question (Insight), where the tile names both measures; else the plain plot
+        var scope = tile ?? ch.hierarchy.parent?.hierarchy.parent;
+        bool insight = xNamed && yNamed && InsightPlot.Mount(plot, InsightPlot.FromScatter(sc, TitleOf(tile), Captions.LineOf(ch), p.Team), scope, p.Chrome ??= InsightPlot.Chrome.Of(ch, tile));
+        if (!insight) { p.Chrome?.Restore(); KeyFindings.ScatterPlot(plot, sc, scope); }
         HideChart(p);
         p.Plot = plot;
         _built++;

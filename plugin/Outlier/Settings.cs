@@ -42,6 +42,7 @@ internal static class Settings
         new("HoverCard", "The data section Outlier adds under FM's player hover card (data score, strip, pizza).", "hover"),
         new("KeyFindings", "Data Hub > Key Findings as Outlier's screen (with the squad data board). Off: FM's Key Findings tiles.", "keyfindings", "squad"),
         new("CompetitionColours", "The competition colour bar on fixture tables.", "compcolour"),
+        new("DataHubGraphs", "Outlier's statistical graphs on the Data Hub's scatter tiles (0.9.0). Off: the two measures as Outlier's plain scatter."),
         new("ZoneMaps", "Outlier's zone maps in the Data Hub (Defensive Actions, Set Piece First Contacts). Off: FM's.", "zones"),
         new("FormationAnalysis", "Outlier's charts on Data Hub > Formation Analysis.", "formations"),
         new("MatchCard", "Outlier's player card in matches, in place of FM's in-match player panel.", "matchcard"),

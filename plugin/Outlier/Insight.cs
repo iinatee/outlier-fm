@@ -1,0 +1,488 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Outlier;
+
+// 0.9.0 (Nathan 21 Dec 19:35: "assess the suitability of the current graphs in the data hub provided by FM, and set about
+// replacing them with more contextually relevant statistical data graphs, in outlier's style").
+//
+// FM draws nearly every Data Hub tile as the same scatter of two measures, with no axis names on the tile. Until now
+// Outlier drew that same scatter in its own style. This picks the graph that answers the tile's question instead, from
+// the same figures (nothing is made up; a graph that lacks what it needs falls back to one that doesn't):
+//  * Funnel: a success rate against how many tries it rests on, with the 95% limits around the league's rate. A rate
+//    inside the limits is no different from the league's; one outside is a real strength or weakness.
+//  * Mirror: for and against, a column up and a column down for every club, ordered by the difference.
+//  * Columns: one figure worked out from the two (or joined from another tile), every club ranked.
+//  * Map: two measures that say how a team plays, not how well: named corners, both axes named.
+//  * Pairs: our players one a row, their two measures as percentiles of the players on the graph (or, for a measure and
+//    its expected figure, both on one scale).
+//  * Strips: one of ours among few (keepers): a strip of dots for each measure.
+// Pure C# (no Unity or FM types): plugin/Outlier.Tests/InsightTests.cs.
+internal static class Insight
+{
+    internal enum Kind { Funnel, Mirror, Columns, Map, Pairs, Strips }
+
+    internal sealed class Pt
+    {
+        public float X, Y;
+        public bool Own;
+        public string Name;          // club (Team) or player; null until FM answers
+        public float Played = float.NaN;   // games (a club's figures are per game) or minutes / 90 (a player's per 90)
+        public float Joined = float.NaN;   // the other tile's measure asked for by Needs(), for this club
+    }
+
+    internal sealed class Bar { public string Name; public bool Own; public float V, Up, Down; public int Rank; }
+    internal sealed class Dot { public string Name; public bool Own; public float X, Y; public float Z = float.NaN; }
+    internal sealed class Pair { public string Name; public float A, B; public int PctA, PctB; }
+
+    internal sealed class Plan
+    {
+        public Kind Kind;
+        public string Head = "";       // what is drawn, on the graph's top line
+        public string Value = "";      // ours, at the right of that line
+        public string Chip = "";       // in place of FM's verdict
+        public string Take = "";       // in place of FM's sentence
+        public float Score = float.NaN;    // 0..1, the chip's band colour; NaN: a style, not a grade
+        public string XName = "", YName = "";
+        public bool LowerBetter;
+        public List<Bar> Bars = new();
+        public List<Dot> Dots = new();
+        public List<Pair> Pairs = new();
+        public float Mean = float.NaN;     // Columns: league average; Funnel: the league's rate (0..100)
+        public bool Limits;                // Funnel: X is a count of tries, limits drawn
+        public string[] Corners;           // Map: top left, top right, bottom left, bottom right
+        public bool FlipX, FlipY;          // Map: drawn with less of the measure to the right / up
+        public float MeanX = float.NaN, MeanY = float.NaN;
+        public bool SameScale;             // Pairs: A and B on one raw scale (measure and expected)
+        public string AName = "", BName = "";
+        public string UpName = "", DownName = "";
+    }
+
+    internal const double Z95 = 1.96;
+
+    // ---- reading FM's labels ---------------------------------------------------------------------------------------
+
+    private static readonly Regex RateRe = new(@"%|\bRatio\b|\bRate\b|\bPercentage\b", RegexOptions.IgnoreCase);
+    private static readonly Regex TriesRe = new(@"Attempted|\bShots\b(?! On Target)", RegexOptions.IgnoreCase);
+    private static readonly Regex DoneRe = new(@"Completed|\bWon\b", RegexOptions.IgnoreCase);
+    private static readonly Regex LessRe = new(@"(?<!Fouls )\bAgainst\b|Conceded|Faced|\bLost\b|Error|Mistake|Opposition|\bFouls\b(?! (Against|Won|Drawn|Suffered))|\bOpp\b", RegexOptions.IgnoreCase);
+    private static readonly Regex UnitRe = new(@"\s*(per (game|90( minutes)?|match)|/ ?(90|gm|game))\s*", RegexOptions.IgnoreCase);
+
+    internal static bool IsRate(string l) => !string.IsNullOrEmpty(l) && RateRe.IsMatch(l);
+    internal static bool Lower(string l) => !string.IsNullOrEmpty(l) && LessRe.IsMatch(l);
+    private static bool Has(string l, string part) => l != null && l.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+
+    // "Tackles Won Ratio (%)" -> "Tackles won %"; "Expected Goals Against per Game" -> "xGA"
+    internal static string Tidy(string l)
+    {
+        if (string.IsNullOrWhiteSpace(l)) return "";
+        string s = UnitRe.Replace(l, " ").Trim();
+        s = Regex.Replace(s, @"\([^)]*yards?[^)]*\)", "", RegexOptions.IgnoreCase);
+        bool rate = IsRate(s);
+        s = Regex.Replace(s, @"\(%\)|\b(Completion )?(Ratio|Rate|Percentage)\b|%", " ", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"Non[- ]Penalty Expected Goals", "npxG", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"Expected Goals Against", "xGA", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"Expected Goals", "xG", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"Expected Assists", "xA", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s+", " ").Trim();
+        if (rate) s += " %";
+        // sentence case, short forms and one-letter-lower names (xG, npxG) kept
+        var w = s.Split(' ');
+        for (int i = 0; i < w.Length; i++)
+        {
+            if (w[i].Length == 0 || w[i].Skip(1).Any(char.IsUpper)) continue;
+            w[i] = i == 0 ? char.ToUpperInvariant(w[i][0]) + w[i].Substring(1) : w[i].ToLowerInvariant();
+        }
+        return string.Join(" ", w);
+    }
+
+    private static string Title(string t) => (t ?? "").ToLowerInvariant();
+
+    // The measure another tile must give (its FM label), or null: what the best graph for this tile needs beyond its own.
+    internal static string Needs(string title, string xl, string yl, bool team)
+    {
+        if (!team) return null;
+        string a = xl ?? "", b = yl ?? "";
+        if ((Has(a, "Blocks") && Has(b, "Clearances")) || (Has(b, "Blocks") && Has(a, "Clearances"))) return "Shots Faced per Game";
+        if (Title(title).StartsWith("goalkeeping") && (Has(a, "Conceded") || Has(b, "Conceded"))) return "Expected Goals Against per Game";
+        return null;
+    }
+
+    // ---- the choice ------------------------------------------------------------------------------------------------
+
+    internal static Plan Choose(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all)
+    {
+        if (string.IsNullOrWhiteSpace(xl) || string.IsNullOrWhiteSpace(yl) || all == null) return null;
+        var pts = all.Where(p => Ok(p.X) && Ok(p.Y)).ToList();
+        if (pts.Count < 6) return null;
+        int own = pts.Count(p => p.Own);
+        if (own == 0 || (team && own != 1)) return null;   // nobody of ours: the plain scatter
+        bool xr = IsRate(xl), yr = IsRate(yl);
+
+        // a rate and the tries (or successes) behind it
+        if (xr != yr)
+        {
+            string rate = xr ? xl : yl, vol = xr ? yl : xl;
+            bool done = !TriesRe.IsMatch(vol) && DoneRe.IsMatch(vol) && SameThing(rate, vol);
+            if (TriesRe.IsMatch(vol) && !Has(vol, "Expected") && TriesOf(rate, vol) || done) return FunnelOf(pts, rate, vol, xr, done, team);
+        }
+        if (team)
+        {
+            var t = TeamPlan(title, xl, yl, pts);
+            if (t != null) return t;
+            return MapOf(title, xl, yl, pts);
+        }
+        if (own == 1 && pts.Count <= 30) return StripsOf(xl, yl, pts);
+        return PairsOf(xl, yl, pts);
+    }
+
+    private static bool SameThing(string a, string b)
+    {
+        foreach (var w in new[] { "Tackle", "Header", "Cross", "Pass", "Dribble", "Save" }) if (Has(a, w) && Has(b, w)) return true;
+        return false;
+    }
+
+    // the tries are the ones the rate is worked out from (a keeper's passing % says nothing about the shots faced)
+    private static bool TriesOf(string rate, string vol)
+    {
+        if (Has(rate, "Conversion")) return Has(vol, "Shot") && Has(rate, "Opposition") == (Has(vol, "Faced") || Has(vol, "Opposition"));
+        if (Has(rate, "Save")) return Has(vol, "Faced");
+        if (Has(rate, "On Target")) return Has(vol, "Shot") && !Has(vol, "Faced");
+        return SameThing(rate, vol);
+    }
+
+    private static Plan TeamPlan(string title, string xl, string yl, List<Pt> pts)
+    {
+        bool X(string s) => Has(xl, s);
+        bool Y(string s) => Has(yl, s);
+
+        // expected goals for and against
+        if ((X("Expected Goals") && Y("Expected Goals")) && X("Against") != Y("Against"))
+            return MirrorOf(pts, X("Against"), "Expected goals for and against", Tidy(X("Against") ? yl : xl), Tidy(X("Against") ? xl : yl), "a game", "expected goals", 2);
+        if (X("Set piece goals") && Y("Set piece goals") && X("against") != Y("against"))
+            return MirrorOf(pts, X("against"), "Set piece goals for and against", "Scored", "Conceded", "", "set piece goals", 0);
+
+        // the same measure for us and for opponents: our share of the two
+        if (X("Opposition") != Y("Opposition") && Key(Strip(xl, "Opposition")) == Key(Strip(yl, "Opposition")))
+        {
+            bool xo = X("Opposition");
+            string what = Tidy(xo ? yl : xl).ToLowerInvariant();
+            return ColumnsOf(pts, p => { float us = xo ? p.Y : p.X, op = xo ? p.X : p.Y; return us + op > 0 ? 100f * us / (us + op) : float.NaN; },
+                "Our share of " + what + " in our games", "%", false, 0, (v, r) => $"We play {v} of the {what} in our games; an even game is 50%.");
+        }
+
+        // goals against the chances they came from
+        if ((X("Goals per") && !X("Expected") && Y("Expected Goals") && !Y("Against")) || (Y("Goals per") && !Y("Expected") && X("Expected Goals") && !X("Against")))
+        {
+            bool gx = X("Goals per") && !X("Expected");
+            return ColumnsOf(pts, p => gx ? p.X - p.Y : p.Y - p.X, "Goals minus npxG a game", "+", false, 2,
+                (v, r) => $"Goals (penalties included) run {v} a game against the chances created. Big gaps rarely last a season.");
+        }
+
+        // chance quality per set piece delivery
+        if ((X("Expected Set Piece Assists") && Y("Crosses from Set Pieces")) || (Y("Expected Set Piece Assists") && X("Crosses from Set Pieces")))
+        {
+            bool ex = X("Expected Set Piece Assists");
+            bool opp = X("Opposition") || Y("Opposition");
+            return ColumnsOf(pts, p => { float e = ex ? p.X : p.Y, c = ex ? p.Y : p.X; return c > 0 ? 10f * e / c : float.NaN; },
+                opp ? "xA allowed per 10 set piece crosses" : "xA per 10 set piece crosses", "", opp, 2,
+                (v, r) => opp ? $"Opponents get {v} expected assists from every 10 set piece crosses against us." : $"Every 10 set piece crosses are worth {v} expected assists to us.");
+        }
+
+        // blocks and clearances count how much defending a side has to do: blocks for each shot faced say how well
+        if ((X("Blocks") && Y("Clearances")) || (Y("Blocks") && X("Clearances")))
+        {
+            bool bx = X("Blocks");
+            if (Joined(pts))
+                return ColumnsOf(pts, p => p.Joined > 0 ? 100f * (bx ? p.X : p.Y) / p.Joined : float.NaN, "Blocks per 100 shots faced", "", false, 1,
+                    (v, r) => $"{v} blocks for every 100 shots faced. Counting blocks alone punishes sides that rarely have to defend.");
+        }
+
+        // conceded against the chances allowed
+        if (Title(title).StartsWith("goalkeeping") && (X("Conceded") || Y("Conceded")))
+        {
+            bool cx = X("Conceded");
+            if (Joined(pts))
+                return ColumnsOf(pts, p => p.Joined - (cx ? p.X : p.Y), "Goals prevented a game (xGA minus conceded)", "+", false, 2,
+                    (v, r) => $"{v} goals a game against the chances we allow. Above zero, the keeper is saving more than expected.");
+            if (X("Shots Faced") || Y("Shots Faced"))
+                return ColumnsOf(pts, p => { float c = cx ? p.X : p.Y, s = cx ? p.Y : p.X; return s > 0 ? 100f * c / s : float.NaN; }, "Goals conceded per 100 shots faced", "", true, 1,
+                    (v, r) => $"{v} goals conceded for every 100 shots faced.");
+        }
+        return null;
+    }
+
+    // enough clubs have the other tile's figure, ours among them
+    private static bool Joined(List<Pt> pts) => pts.Count(p => Ok(p.Joined)) >= Math.Max(6, pts.Count * 9 / 10) && pts.Where(p => p.Own).All(p => Ok(p.Joined));
+
+    // ---- each graph ------------------------------------------------------------------------------------------------
+
+    private static Plan FunnelOf(List<Pt> pts, string rate, string vol, bool rateX, bool volIsDone, bool team)
+    {
+        float R(Pt p) => rateX ? p.X : p.Y;
+        float V(Pt p) => rateX ? p.Y : p.X;
+        bool lower = Lower(rate);
+        // tries in all: per game (or per 90) times games (or 90s) played
+        float Tries(Pt p)
+        {
+            float per = volIsDone ? (R(p) > 0 ? V(p) * 100f / R(p) : float.NaN) : V(p);
+            return Ok(p.Played) && p.Played > 0 ? per * p.Played : float.NaN;
+        }
+        var plan = new Plan { Kind = Kind.Funnel, LowerBetter = lower, YName = Tidy(rate) };
+        var known = pts.Where(p => Ok(Tries(p)) && Tries(p) >= 1f).ToList();
+        plan.Limits = known.Count >= Math.Max(6, pts.Count * 7 / 10) && pts.Where(p => p.Own).Any(p => known.Contains(p));
+        string noun = Noun(vol);
+        if (plan.Limits)
+        {
+            double tries = known.Sum(p => (double)Tries(p)), good = known.Sum(p => Tries(p) * R(p) / 100.0);
+            plan.Mean = (float)(100.0 * good / tries);
+            plan.XName = char.ToUpperInvariant(noun[0]) + noun.Substring(1) + " this season";
+            foreach (var p in known)
+                plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = Tries(p), Y = R(p), Z = ZOf(R(p), plan.Mean, Tries(p)) });
+        }
+        else
+        {
+            plan.Mean = pts.Average(p => R(p));
+            plan.XName = Tidy(vol) + (team ? " a game" : " per 90");
+            foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = V(p), Y = R(p) });
+        }
+        plan.Head = plan.YName + (team ? "" : " of our players");
+        var ours = plan.Dots.Where(d => d.Own).ToList();
+        float Good(Dot d) => lower ? -d.Z : d.Z;
+        int Rank(Dot d) => 1 + plan.Dots.Count(o => lower ? o.Y < d.Y : o.Y > d.Y);
+        if (team)
+        {
+            var o = ours[0];
+            int rank = Rank(o);
+            plan.Value = Fmt(o.Y, 1) + "%";
+            plan.Score = Place(rank, plan.Dots.Count);
+            if (plan.Limits)
+            {
+                double g = Good(o);
+                bool real = Math.Abs(g) >= Z95;
+                plan.Chip = real ? (g > 0 ? "Clearly better than the league" : "Clearly worse than the league") : "In line with the league";
+                plan.Score = real ? (g > 0 ? 0.95f : 0.1f) : 0.5f;
+                plan.Take = $"{Ord(rank)} of {plan.Dots.Count} at {plan.Value} from {Fmt(o.X, 0)} {noun}. " +
+                            (real ? "That is more than chance usually explains." : "That is within normal variation, so don't read much into it yet.");
+            }
+            else
+            {
+                plan.Chip = $"{Ord(rank)} of {plan.Dots.Count}";
+                plan.Take = $"{plan.Value} against a league average of {Fmt(plan.Mean, 1)}%.";
+            }
+            return plan;
+        }
+        var best = ours.OrderByDescending(d => plan.Limits ? Good(d) : lower ? -d.Y : d.Y).First();
+        plan.Value = "League " + Fmt(plan.Mean, 0) + "%";
+        if (plan.Limits)
+        {
+            int up = ours.Count(d => Good(d) >= Z95), down = ours.Count(d => Good(d) <= -Z95);
+            var worst = ours.OrderBy(Good).First();
+            var pick = up > 0 ? best : down > 0 ? worst : best;
+            plan.Chip = up > 0 ? $"{Short(best.Name)} clearly better" : down > 0 ? $"{Short(worst.Name)} clearly worse" : "None clear of the average";
+            plan.Score = up > 0 ? 0.95f : down > 0 ? 0.1f : 0.5f;
+            plan.Take = $"{Short(pick.Name)} {Fmt(pick.Y, 0)}% from about {Fmt(pick.X, 0)} {noun}. " +
+                        (up + down > 0 ? $"{Count(up + down)} of our {ours.Count} beyond what chance usually explains." : "All of ours are within normal variation.");
+        }
+        else
+        {
+            int rank = Rank(best);
+            plan.Chip = $"{Short(best.Name)} {Ord(rank)} of {plan.Dots.Count}";
+            plan.Score = Place(rank, plan.Dots.Count);
+            plan.Take = $"{Short(best.Name)} leads ours at {Fmt(best.Y, 0)}%; the average is {Fmt(plan.Mean, 0)}%.";
+        }
+        return plan;
+    }
+
+    // How far a rate (0..100) from n tries is from the league's, in standard errors.
+    internal static float ZOf(float rate, float mean, float n)
+    {
+        double p = mean / 100.0, se = Math.Sqrt(Math.Max(1e-9, p * (1 - p)) / Math.Max(1f, n));
+        return (float)((rate / 100.0 - p) / se);
+    }
+
+    // The 95% limits around the league's rate (0..100) at n tries, kept within 0..100.
+    internal static (float Lo, float Hi) LimitsAt(float mean, float n)
+    {
+        double p = mean / 100.0, w = Z95 * Math.Sqrt(Math.Max(0, p * (1 - p)) / Math.Max(1e-3f, n));
+        return ((float)(100 * Math.Max(0, p - w)), (float)(100 * Math.Min(1, p + w)));
+    }
+
+    private static Plan MirrorOf(List<Pt> pts, bool xAgainst, string head, string up, string down, string unit, string what, int dp)
+    {
+        var plan = new Plan { Kind = Kind.Mirror, Head = head, UpName = up, DownName = down };
+        foreach (var p in pts)
+        {
+            float f = xAgainst ? p.Y : p.X, a = xAgainst ? p.X : p.Y;
+            plan.Bars.Add(new Bar { Name = p.Name, Own = p.Own, Up = f, Down = a, V = f - a });
+        }
+        RankBars(plan);
+        var o = plan.Bars.First(b => b.Own);
+        plan.Value = Signed(o.V, dp);
+        plan.Take = $"{Fmt(o.Up, dp)} {what} for and {Fmt(o.Down, dp)} against{(unit == "" ? "" : " " + unit)}: {Ord(plan.Bars.Count(b => b.Up > o.Up) + 1)} going forward, {Ord(plan.Bars.Count(b => b.Down < o.Down) + 1)} at the back.";
+        return plan;
+    }
+
+    // unit: "%", "+" (signed) or "" (a plain figure)
+    private static Plan ColumnsOf(List<Pt> pts, Func<Pt, float> f, string head, string unit, bool lower, int dp, Func<string, int, string> take)
+    {
+        var plan = new Plan { Kind = Kind.Columns, Head = head, LowerBetter = lower };
+        foreach (var p in pts) { float v = f(p); if (Ok(v)) plan.Bars.Add(new Bar { Name = p.Name, Own = p.Own, V = v }); }
+        if (plan.Bars.Count < 6 || !plan.Bars.Any(b => b.Own)) return null;
+        plan.Mean = plan.Bars.Average(b => b.V);
+        RankBars(plan);
+        var o = plan.Bars.First(b => b.Own);
+        plan.Value = unit == "+" ? Signed(o.V, dp) : Fmt(o.V, dp) + unit;
+        plan.Take = take(plan.Value, o.Rank);
+        return plan;
+    }
+
+    // best first; clubs level share a rank
+    private static void RankBars(Plan plan)
+    {
+        plan.Bars = (plan.LowerBetter ? plan.Bars.OrderBy(b => b.V) : plan.Bars.OrderByDescending(b => b.V)).ThenBy(b => b.Name ?? "", StringComparer.Ordinal).ToList();
+        foreach (var b in plan.Bars) b.Rank = 1 + plan.Bars.Count(o => plan.LowerBetter ? o.V < b.V : o.V > b.V);
+        var own = plan.Bars.First(b => b.Own);
+        int level = plan.Bars.Count(b => b.V == own.V);
+        plan.Chip = $"{(level > 1 ? "Joint " : "")}{Ord(own.Rank)} of {plan.Bars.Count}";
+        plan.Score = Place(own.Rank, plan.Bars.Count);
+    }
+
+    private static Plan MapOf(string title, string xl, string yl, List<Pt> pts)
+    {
+        var plan = new Plan
+        {
+            Kind = Kind.Map, Head = Tidy(yl) + " and " + LowerFirst(Tidy(xl)), XName = Tidy(xl), YName = Tidy(yl),
+            MeanX = pts.Average(p => p.X), MeanY = pts.Average(p => p.Y),
+        };
+        bool X(string s) => Has(xl, s);
+        bool Y(string s) => Has(yl, s);
+        bool ppda = X("Passes Per Defensive Action") || Y("Passes Per Defensive Action"), line = X("Line Height") || Y("Line Height");
+        if (ppda && line)
+        {
+            // fewer passes allowed = more pressing: drawn to the right (or up) so the top right corner is the high press
+            bool px = X("Passes Per Defensive Action");
+            plan.FlipX = px; plan.FlipY = !px;
+            plan.Head = "How high and how hard we press";
+            if (px) { plan.XName = "Presses harder (PPDA)"; plan.YName = "Higher line"; plan.Corners = new[] { "High line, stands off", "High press", "Deep block", "Presses from deep" }; }
+            else { plan.YName = "Presses harder (PPDA)"; plan.XName = "Higher line"; plan.Corners = new[] { "Presses from deep", "High press", "Deep block", "High line, stands off" }; }
+        }
+        else if ((X("Dribbles") && Y("Possession Lost")) || (Y("Dribbles") && X("Possession Lost")))
+        {
+            bool lx = X("Possession Lost");
+            plan.FlipX = lx; plan.FlipY = !lx;
+            plan.Head = "Carrying the ball and keeping it";
+            if (lx) { plan.XName = "Loses it less"; plan.YName = "Dribbles more"; plan.Corners = new[] { "Direct, loose", "Carries and keeps it", "Few carries, loose", "Safe, few carries" }; }
+            else { plan.YName = "Loses it less"; plan.XName = "Dribbles more"; plan.Corners = new[] { "Safe, few carries", "Carries and keeps it", "Few carries, loose", "Direct, loose" }; }
+        }
+        else if ((X("Blocks") && Y("Clearances")) || (Y("Blocks") && X("Clearances")))
+        {
+            plan.Head = "How much last-ditch defending we do";
+            plan.Corners = X("Blocks") ? new[] { "Clears its lines", "Under siege", "Rarely tested", "Blocks shots" } : new[] { "Blocks shots", "Under siege", "Rarely tested", "Clears its lines" };
+        }
+        foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = p.X, Y = p.Y });
+        var o = plan.Dots.First(d => d.Own);
+        bool right = plan.FlipX ? o.X < plan.MeanX : o.X >= plan.MeanX, top = plan.FlipY ? o.Y < plan.MeanY : o.Y >= plan.MeanY;
+        int ry = 1 + plan.Dots.Count(d => d.Y > o.Y), rx = 1 + plan.Dots.Count(d => d.X > o.X);
+        plan.Take = $"{Tidy(yl)} {Fmt(o.Y, Dp(o.Y))} ({High(ry, plan.Dots.Count)}), {LowerFirst(Tidy(xl))} {Fmt(o.X, Dp(o.X))} ({High(rx, plan.Dots.Count)}).";
+        plan.Chip = plan.Corners != null ? plan.Corners[(top ? 0 : 2) + (right ? 1 : 0)] : "Our style against the league";
+        return plan;
+    }
+
+    private static Plan PairsOf(string xl, string yl, List<Pt> pts)
+    {
+        // a measure and its expected figure: "Assists per 90" and "Expected Assists per 90"
+        bool same = Has(xl, "Expected") != Has(yl, "Expected") && ExpectedOf(xl) == ExpectedOf(yl);
+        bool swap = same && Has(yl, "Expected");   // A is the measure itself, B its expected figure
+        var plan = new Plan
+        {
+            Kind = Kind.Pairs, SameScale = same,
+            AName = Tidy(swap ? xl : yl), BName = Tidy(swap ? yl : xl),
+        };
+        bool la = Lower(swap ? xl : yl), lb = Lower(swap ? yl : xl);
+        float A(Pt p) => swap ? p.X : p.Y;
+        float B(Pt p) => swap ? p.Y : p.X;
+        var aa = pts.Select(A).ToArray();
+        var bb = pts.Select(B).ToArray();
+        foreach (var p in pts.Where(q => q.Own))
+            plan.Pairs.Add(new Pair { Name = p.Name, A = A(p), B = B(p), PctA = Pct(aa, A(p), la), PctB = Pct(bb, B(p), lb) });
+        plan.Pairs = (same ? plan.Pairs.OrderByDescending(p => p.A - p.B) : plan.Pairs.OrderByDescending(p => p.PctA + p.PctB)).ThenBy(p => p.Name ?? "", StringComparer.Ordinal).ToList();
+        var best = plan.Pairs[0];
+        if (same)
+        {
+            plan.Head = $"{plan.AName} against {plan.BName} per 90";
+            plan.Chip = $"{Short(best.Name)} {Signed(best.A - best.B, 2)}";
+            plan.Score = Pct(pts.Select(p => A(p) - B(p)).ToArray(), best.A - best.B, false) / 100f;
+            plan.Take = $"{Short(best.Name)} {Fmt(best.A, 2)} per 90 from {Fmt(best.B, 2)} expected. Big gaps tend to close over time.";
+        }
+        else
+        {
+            plan.Head = "Percentile among the " + pts.Count + " players here";
+            plan.Score = (best.PctA + best.PctB) / 200f;
+            plan.Chip = $"{Short(best.Name)} our best";
+            plan.Take = $"{Short(best.Name)}: {LowerFirst(plan.AName)} {Ord(best.PctA)} percentile, {LowerFirst(plan.BName)} {Ord(best.PctB)}.";
+        }
+        return plan;
+    }
+
+    private static Plan StripsOf(string xl, string yl, List<Pt> pts)
+    {
+        var plan = new Plan { Kind = Kind.Strips, YName = Tidy(yl), XName = Tidy(xl), MeanX = pts.Average(p => p.X), MeanY = pts.Average(p => p.Y) };
+        foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = p.X, Y = p.Y });
+        var o = plan.Dots.First(d => d.Own);
+        bool lx = Lower(xl), ly = Lower(yl);
+        plan.FlipX = lx; plan.FlipY = ly;   // the better end is always on the right
+        int rx = 1 + plan.Dots.Count(d => lx ? d.X < o.X : d.X > o.X), ry = 1 + plan.Dots.Count(d => ly ? d.Y < o.Y : d.Y > o.Y);
+        plan.Head = $"{Short(o.Name)} among the {pts.Count} here";
+        plan.Chip = $"{Ord(ry)} and {Ord(rx)} of {pts.Count}";
+        plan.Score = (Place(rx, pts.Count) + Place(ry, pts.Count)) / 2f;
+        plan.Take = $"{plan.YName} {Fmt(o.Y, Dp(o.Y))} ({Ord(ry)}), {LowerFirst(plan.XName)} {Fmt(o.X, Dp(o.X))} ({Ord(rx)}).";
+        return plan;
+    }
+
+    // ---- small things ----------------------------------------------------------------------------------------------
+
+    internal static bool Ok(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+    internal static float Place(int rank, int n) => n <= 1 ? 1f : 1f - (rank - 1f) / (n - 1f);
+
+    // percentile among the values, ties halved; the better end is 100 when lower is better too
+    internal static int Pct(float[] all, float v, bool lower)
+    {
+        int below = 0, eq = 0;
+        foreach (var a in all) { if (a == v) eq++; else if (lower ? a > v : a < v) below++; }
+        return Math.Clamp((int)Math.Round(100.0 * (below + 0.5 * eq) / Math.Max(1, all.Length)), 0, 100);
+    }
+
+    internal static string Fmt(float v, int dp) => v.ToString(dp == 0 ? "0" : dp == 1 ? "0.0" : "0.00", CultureInfo.InvariantCulture);
+    internal static string Signed(float v, int dp) { string s = Fmt(Math.Abs(v), dp); return s.Trim('0', '.') == "" ? s : (v < 0 ? "\u2212" : "+") + s; }
+    internal static int Dp(float v) => Math.Abs(v) >= 100 ? 0 : Math.Abs(v) >= 10 ? 1 : 2;
+
+    internal static string Ord(int n)
+    {
+        int h = n % 100, t = n % 10;
+        return n + (h >= 11 && h <= 13 ? "th" : t == 1 ? "st" : t == 2 ? "nd" : t == 3 ? "rd" : "th");
+    }
+
+    private static string High(int rank, int n) => rank == 1 ? "highest" : rank == n ? "lowest" : rank <= (n + 1) / 2 ? Ord(rank) + " highest" : Ord(n + 1 - rank) + " lowest";
+
+    private static string Count(int n) => n switch { 1 => "One", 2 => "Two", 3 => "Three", 4 => "Four", 5 => "Five", _ => n.ToString(CultureInfo.InvariantCulture) };
+
+    // a player's last name, as the plot's own labels use
+    internal static string Short(string n) => string.IsNullOrWhiteSpace(n) ? "Ours" : n.Trim().Split(' ').Last();
+
+    internal static string LowerFirst(string s) => string.IsNullOrEmpty(s) || (s.Length > 1 && (char.IsUpper(s[1]) || char.IsLower(s[0]))) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1);
+
+    private static string Noun(string vol)
+    {
+        foreach (var (k, n) in new[] { ("Tackle", "tackles"), ("Header", "headers"), ("Cross", "crosses"), ("Pass", "passes"), ("Dribble", "dribbles"), ("Shots Faced", "shots faced"), ("Shot", "shots"), ("Save", "saves") })
+            if (Has(vol, k)) return n;
+        return "attempts";
+    }
+
+    private static string Strip(string l, string w) => Regex.Replace(l ?? "", w, "", RegexOptions.IgnoreCase);
+    internal static string Key(string l) => new((l ?? "").Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+    private static string ExpectedOf(string l) => Key(UnitRe.Replace(Strip(Strip(Strip(l, "Non[- ]Penalty"), "Expected"), "Open[- ]Play"), " "));
+}

@@ -65,6 +65,7 @@ internal static class Expand
         public List<Stat> Stats;
         public Sc Scatter;
         public string Sig;
+        public Color? ChipCol;   // 0.9.0: the verdict is Insight's graph's own (its colour goes with it)
     }
 
     // ---- finding the Data Hub ---------------------------------------------------------
@@ -1557,6 +1558,9 @@ internal static class Expand
                 // tile shows the same one; the opened tile still names its competition in the bar (its parent is shown:
                 // hidden branches are never entered)
                 if (m.Comp == "" && t.name == "Title" && t.ClassListContains("olr-scatter-caption")) { string ct = TextOf(t); if (!string.IsNullOrWhiteSpace(ct)) m.Comp = Clean(ct); }
+                // 0.9.0: the axis names step aside while Insight's graph is on the tile (InsightPlot.Chrome)
+                else if (t.name == "CtrlAxis" && t.ClassListContains("olr-scatter-axis--x")) xAxis = Clean(TextOf(t) ?? "");
+                else if (t.name == "CtrlAxis" && t.ClassListContains("olr-scatter-axis--y")) yAxis = Clean(TextOf(t) ?? "");
                 continue;
             }
             var th = t.hierarchy;
@@ -1584,6 +1588,8 @@ internal static class Expand
         if (yAxis == "" && axes.Count > 0) yAxis = axes[0];
         if (xAxis == "" && axes.Count > 1) xAxis = axes[1];
 
+        // 0.9.0: a tile with Insight's graph: its verdict and sentence, whatever FM's texts hold at this moment
+        if (InsightPlot.PlanOf(scatter) is { } plan) { m.Chip = plan.Chip; m.Summary = plan.Take; m.ChipCol = InsightPlot.ChipColour(plan); }
         var sig = new StringBuilder().Append(tile.Pointer.ToString()).Append('|').Append(m.Caption).Append('|').Append(m.Summary.Length).Append('|').Append(m.Chip);
         if (scatter != null)
         {
@@ -1966,7 +1972,7 @@ internal static class Expand
             cl.style.marginRight = 14;
             cl.style.letterSpacing = 0.4f;
         }
-        if (m.Chip != "") Verdict(centre, m.Chip);
+        if (m.Chip != "") Verdict(centre, m.Chip, m.ChipCol);
         var rh = new VisualElement(); rh.style.flexGrow = 1; rh.style.flexBasis = 0; _bar.Add(rh);
 
         TipWho = _grid != null && (_elsewhere || _grid.name.EndsWith("PlayerAnalytics")) ? "Value" : null;
@@ -2217,10 +2223,10 @@ internal static class Expand
         return b;
     }
 
-    private static void Verdict(VisualElement parent, string text)
+    private static void Verdict(VisualElement parent, string text, Color? col = null)
     {
         string t = text.ToLowerInvariant();
-        Color dot = t.Contains("much better") ? Charts.BandGold : t.Contains("better") ? Charts.BandGreen : t.Contains("worse") ? Charts.BandViolet : Charts.BandBlue;
+        Color dot = col ?? (t.Contains("much better") ? Charts.BandGold : t.Contains("better") ? Charts.BandGreen : t.Contains("worse") ? Charts.BandViolet : Charts.BandBlue);
         var chip = Row(parent);
         chip.style.alignItems = Align.Center;
         chip.style.flexShrink = 0;
@@ -2346,8 +2352,36 @@ internal static class Expand
         var how = Para(left, "Each dot is a " + (_grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
         how.style.marginTop = 12;
 
+        // 0.9.0: the tile's graph (Insight) first, FM's two measures beside it with every name; one above the other where the
+        // middle is too narrow for both. A map is those two measures already: the plain graph alone, as before.
+        var src = _elsewhere ? null : new InsightPlot.Source
+        {
+            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid,
+            // the model in place when asked: names arrive in it after the build
+            Read = () => (_m?.Scatter ?? sc).Pts.Select(p => InsightPlot.Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = p.Name == "" ? null : p.Name }, null, TeamGrid)).ToList(),
+        };
+        var plan = src == null ? null : InsightPlot.PlanNow(src);
+        VisualElement centre = _body;
+        if (plan != null && plan.Kind != Insight.Kind.Map)
+        {
+            // the panel's width, not the tab's: the tab has no size yet on the first tile opened (the side boxes take 1000)
+            float wide = _grid?.panel?.visualTree.layout.width ?? 0f;
+            centre = new VisualElement();
+            centre.style.flexGrow = 1; centre.style.flexBasis = 0; centre.style.minWidth = 0;
+            centre.style.flexDirection = wide > 1950f ? FlexDirection.Row : FlexDirection.Column;
+            _body.Add(centre);
+            var gb = Box(centre, plan.Head.ToUpperInvariant(), 0);
+            gb.style.marginLeft = 14;
+            if (centre.style.flexDirection.value == FlexDirection.Column) { gb.style.marginRight = 14; gb.style.marginBottom = 14; }
+            var graph = new VisualElement { name = "olr-expand-insight" };
+            graph.style.flexGrow = 1;
+            graph.style.marginTop = 10;
+            gb.Add(graph);
+            InsightPlot.Mount(graph, src, null);
+        }
+
         // Centre: the graph, as big as the tab allows.
-        var mid = Box(_body, (sc.YLabel + "  vs  " + sc.XLabel).ToUpperInvariant(), 0);
+        var mid = Box(centre, (sc.YLabel + "  vs  " + sc.XLabel).ToUpperInvariant(), 0);
         mid.style.marginLeft = 14; mid.style.marginRight = 14;
         var legend = Row(mid);
         legend.style.alignItems = Align.Center;
