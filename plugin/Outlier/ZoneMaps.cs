@@ -17,7 +17,7 @@ namespace Outlier;
 //   compare at a glance; anything else against 100%), over Outlier's own pitch lines;
 // - in the box (FirstContactZoneMapTile: "Set Piece First Contacts"), each zone of the penalty area is filled, on
 //   Outlier's half pitch (laid out as FM's picture: goal line at the top, halfway line and centre circle low down);
-// both in the colour FM's own intensity (1-8) has in Outlier (violet, blue, green, gold: the scale datahub-graphs.uss
+// both in the colour FM's own intensity (1-8) has in Outlier (Scale, as datahub-graphs.uss
 // gives FM's bars), with FM's figure on a chip. Each zone's place, figure and intensity are read from FM's own zone
 // list as FM lays it out (ZoneMapSegmentSmall rows: SIStyleSetter > bar > SIText). FM's pitch picture and bars are
 // out of sight from the moment FM binds the list (visibility on the picture, opacity on the bars, so FM's layout is
