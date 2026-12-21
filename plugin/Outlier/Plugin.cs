@@ -23,6 +23,7 @@ public class Plugin : BasePlugin
         L = Log;
         L.LogInfo($"Outlier {Version} loaded (Unity {Application.unityVersion}, FM {Application.version})");
         Out.Start();
+        try { Launch.Begin(); } catch (Exception e) { Out.Line("launch: " + e.Message); }
         try { InstallCheck.Start(Application.dataPath); }
         catch (Exception e) { Out.Line("install: check not started: " + e.Message); }
         // first, before FM builds any grid: saved match layouts would replace Outlier's (Nathan 14 Dec 20:26)

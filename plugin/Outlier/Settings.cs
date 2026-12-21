@@ -79,6 +79,10 @@ internal static class Settings
             v.On = cfg.Bind("Views", v.Key, true, v.Desc).Value;
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
         }
+        Launch.Skip = cfg.Bind("Launch", "SkipIntroVideos", true,
+            "Move FM's start-up videos on by themselves, as a mouse click does: only the ones FM lets you skip (the licences video plays in full), " +
+            "and only once they have been seen through on this PC. FM starts loading its menu after them, so the menu is up sooner. " +
+            "Off: FM plays them all. Each launch is timed either way, in outlier-probe\\launch.tsv.").Value;
         RunOnUnknownFm = cfg.Bind("Safety", "RunOnUnknownFmVersion", false,
             "Run the plugin on an FM version it wasn't made for (" + string.Join(", ", KnownFm) + "). Off by default: after an FM update " +
             "the plugin stays off and FM shows its own views until an Outlier release for that version.").Value;

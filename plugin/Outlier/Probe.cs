@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t);
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PLaunch = t => Launch.Tick(t);
 
     public static void Tick()
     {
@@ -39,6 +39,7 @@ internal static class Probe
         Idle.BeginFrame(t);   // 0.8.0: this frame's budget for background reads
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
         Run("match", PMatch, t);
+        Run("launch", PLaunch, t);   // 0.10.9: FM's start-up clips; nothing once they are over
         // 0.7.79: .NET collections paced (GcPace): a small one at the start of the frame, not a large one in any part
         Run("gc", PGc, t);
         // 0.7.66: before a career, compile Outlier ahead (0.7.79: timed as its own part, "warm", in perf.tsv; kept out of the
