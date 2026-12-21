@@ -110,19 +110,19 @@
 /* ---------------------------------------------------------------- one sheet
    .olr-neg-on is put on the page's grid by the plugin once its sheet lies behind the tiles; without the plugin FM's own
    boxes stay. Everything below is under it, so it reaches these pages only. An element's id beats FM's own rules, which
-   are two or three classes strong; where FM gave no id the class is written twice. */
-.olr-neg-on.olr-neg-on .border-color-layout-modules-block-border-colour,
-.olr-neg-on.olr-neg-on .olr-neg-head { border-color: rgba(0, 0, 0, 0); }
-.olr-neg-on.olr-neg-on .olr-neg-notes .border-color-layout-modules-block-border-colour,
-.olr-neg-on.olr-neg-on .frames-terms-block-top-bar,
-.olr-neg-on.olr-neg-on .transfer-offer-tabgroup,
-.olr-neg-on.olr-neg-on .panel-transfer-types-type-transfer { background-color: rgba(0, 0, 0, 0); }
+   are two or three classes strong; where FM gave no id its class is written three times (tools_specificity.py). */
+.olr-neg-on .border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour,
+.olr-neg-on .olr-neg-head { border-color: rgba(0, 0, 0, 0); }
+.olr-neg-on .olr-neg-notes .border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour,
+.olr-neg-on .frames-terms-block-top-bar.frames-terms-block-top-bar.frames-terms-block-top-bar,
+.olr-neg-on .transfer-offer-tabgroup.transfer-offer-tabgroup.transfer-offer-tabgroup,
+.olr-neg-on .panel-transfer-types-type-transfer.panel-transfer-types-type-transfer.panel-transfer-types-type-transfer { background-color: rgba(0, 0, 0, 0); }
 
 /* the bar over the terms: the header above already has the club and the player. Its title starts on the rows' line. */
-.olr-neg-on.olr-neg-on .frames-terms-block-top-bar { padding: 12px 20px 4px 20px; height: auto; min-height: 0; }
+.olr-neg-on .frames-terms-block-top-bar.frames-terms-block-top-bar.frames-terms-block-top-bar { padding: 12px 20px 4px 20px; height: auto; min-height: 0; }
 .olr-neg-on .frames-terms-block-top-bar #navigation-browser_tab-label-default { padding-left: 0; }
 .olr-neg-on .frames-terms-block-top-bar #Title,
-.olr-neg-on.olr-neg-on .frames-terms-block-top-bar .min-height-20 { margin-left: 0; }
+.olr-neg-on .frames-terms-block-top-bar .min-height-20.min-height-20.min-height-20 { margin-left: 0; }
 .olr-neg-on .frames-terms-block-top-bar #club-icon,
 .olr-neg-on .frames-terms-block-top-bar #club-icon-visible,
 .olr-neg-on .frames-terms-block-top-bar #subtitle-frame,
@@ -132,11 +132,11 @@
    TransferRoom's name */
 .olr-neg-on #top-header-frame .frames-terms-block-top-bar { padding: 0 20px 0 20px; }
 .olr-neg-on #top-header-frame #navigation-browser_tab-label-default { height: auto; }
-.olr-neg-on #curr-prev-offer-dropdown-visible-switch .si-dropdown,
+.olr-neg-on #curr-prev-offer-dropdown-visible-switch #inputs-combobox-default-default-disabled,
 .olr-neg-on #transfer-room-logo { margin-top: 12px; }
-.olr-neg-on.olr-neg-on .transfer-offer-tabgroup { padding: 14px 20px 6px 20px; }
-.olr-neg-on.olr-neg-on .panel-transfer-types-type-transfer { padding: 4px 20px 0 20px; }
-.olr-neg-on.olr-neg-on .frames-contract-negotiations-contract-terms { padding: 6px 20px 0 20px; }
+.olr-neg-on .transfer-offer-tabgroup.transfer-offer-tabgroup.transfer-offer-tabgroup { padding: 14px 20px 6px 20px; }
+.olr-neg-on .panel-transfer-types-type-transfer.panel-transfer-types-type-transfer.panel-transfer-types-type-transfer { padding: 4px 20px 0 20px; }
+.olr-neg-on .frames-contract-negotiations-contract-terms.frames-contract-negotiations-contract-terms.frames-contract-negotiations-contract-terms { padding: 6px 20px 0 20px; }
 /* the last button of a line ends where the lines end */
 .olr-neg-on #add-clause-dropdown,
 .olr-neg-on #terms-block-top-bar #add-bonus-dropdown { padding-right: 0; }
@@ -210,12 +210,12 @@
 .olr-neg-on #MainFrame #RightFrame { flex-shrink: 0; }
 
 /* ---------------------------------------------------------------- under the terms: the notes and the foot */
-.olr-neg-on.olr-neg-on .olr-neg-notes { height: 198px; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--olr-line); padding: 8px 20px 0 20px; }
+.olr-neg-on .olr-neg-notes { height: 198px; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--olr-line); padding: 8px 20px 0 20px; }
 .olr-neg-on #TransferOfferOtherInformation_Horizontal { background-color: rgba(0, 0, 0, 0); border-width: 0; }
 .olr-neg-on #ContainerActions { height: 64px; flex-grow: 0; flex-shrink: 0; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on #ContainerActions .transfer-offer-action-footer { height: 64px; flex-shrink: 0; padding: 0 20px; background-color: rgba(0, 0, 0, 0); }
 /* Reset stands in the same strip */
-.olr-neg-on .frames-contract-negotiations-contract-terms .padding-top-global-padding-extra-large { height: 64px; flex-shrink: 0; padding-top: 0; padding-bottom: 0; justify-content: center; }
+.olr-neg-on .frames-contract-negotiations-contract-terms .padding-top-global-padding-extra-large.padding-top-global-padding-extra-large.padding-top-global-padding-extra-large { height: 64px; flex-shrink: 0; padding-top: 0; padding-bottom: 0; justify-content: center; }
 /* offering a player to clubs: its two choices in one row beside the buttons */
 .olr-neg-on #offer-to-clubs-visible { padding: 0 0 0 12px; justify-content: center; }
 .olr-neg-on #offer-to-clubs-frame { flex-grow: 0; flex-direction: row; align-items: center; }

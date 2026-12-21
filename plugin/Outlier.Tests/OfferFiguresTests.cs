@@ -199,8 +199,8 @@ public class OfferFiguresTests
     {
         Assert.Null(OfferFigures.NameSize(120, 350, 14));           // "Appearance Fee"
         Assert.Equal(12f, OfferFigures.NameSize(400, 350, 14));     // "Winning the Champions League (Excludes Current Season)"
-        Assert.Equal(12f, OfferFigures.NameSize(690, 350, 14));     // the longest FM has: 591 of 630 at 12
-        Assert.Equal(11f, OfferFigures.NameSize(780, 350, 14));
+        Assert.Equal(12f, OfferFigures.NameSize(690, 350, 14));     // 591 of 612 at 12
+        Assert.Equal(11f, OfferFigures.NameSize(770, 350, 14));     // the longest FM has, by its letters: 605 of 612 at 11
         Assert.Equal(10.5f, OfferFigures.NameSize(2000, 350, 14));
         Assert.Null(OfferFigures.NameSize(float.NaN, 350, 14));
         Assert.Null(OfferFigures.NameSize(400, 350, float.NaN));    // not laid out yet

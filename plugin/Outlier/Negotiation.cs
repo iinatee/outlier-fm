@@ -327,7 +327,7 @@ internal static class Negotiation
         public readonly List<VisualElement> Fields = new();   // what holds each of its fields, shown or not
         public string Text;
         public float Room = -1f;
-        public bool Small;
+        public float Small;   // the size it was given, 0: FM's own
         public int Shown = -1;
     }
     private static readonly Dictionary<IntPtr, TermRow> RowsOf = new();
@@ -386,13 +386,19 @@ internal static class Negotiation
         if (row.Frame == null) return;
         string text = row.Name.text ?? "";
         float room = row.Frame.layout.width;
-        if (float.IsNaN(room) || room < 40f || (text == row.Text && Mathf.Abs(room - row.Room) < 1f)) return;
-        if (row.Small)
+        if (float.IsNaN(room) || room < 40f) return;
+        if (text == row.Text && Mathf.Abs(room - row.Room) < 1f)
+        {
+            // where the words break badly it still takes a third line: a little smaller, until it has two
+            if (row.Small > 9.5f && row.Name.layout.height > 38.5f) row.Name.style.fontSize = row.Small -= 0.5f;
+            return;
+        }
+        if (row.Small > 0f)
         {
             // measured at FM's own size, which is back at the next look
             var s = row.Name.style;
             s.fontSize = StyleKeyword.Null; s.whiteSpace = StyleKeyword.Null; s.width = StyleKeyword.Null;
-            row.Small = false; row.Text = null;
+            row.Small = 0f; row.Text = null;
             return;
         }
         row.Text = text; row.Room = room;
@@ -400,7 +406,7 @@ internal static class Negotiation
         if (OfferFigures.NameSize(need, room, size) is not { } small) return;
         var st = row.Name.style;
         st.fontSize = small; st.whiteSpace = WhiteSpace.Normal; st.width = Mathf.Floor(room);
-        row.Small = true;
+        row.Small = small;
     }
 
     // ---- reading -------------------------------------------------------------------------------------------------------

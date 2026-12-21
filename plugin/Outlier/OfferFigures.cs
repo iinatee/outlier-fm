@@ -277,7 +277,7 @@ internal static class OfferFigures
     public static float? NameSize(float need, float room, float size)
     {
         if (!(need > room) || !(size > 0f) || !(room > 0f)) return null;
-        foreach (float s in new[] { 12f, 11f }) if (need * s / size <= room * 1.8f) return Math.Min(s, size);
+        foreach (float s in new[] { 12f, 11f }) if (need * s / size <= room * 1.75f) return Math.Min(s, size);
         return Math.Min(10.5f, size);
     }
 }
