@@ -291,7 +291,13 @@ internal static class League
                 break;
 
             case Stage.Players:
-                if (_cursor >= 0) { Probe.Safe("league players", IssueSome); return; }
+                if (_cursor >= 0)
+                {
+                    // 0.8.0: within the frame's background budget (Idle), on idle frames only; the clock waits meanwhile
+                    if (!Idle.Take(t, out _until)) { _deadline += dt; return; }
+                    Probe.Safe("league players", IssueSome);
+                    return;
+                }
                 _next = t + 0.5f;
                 if (_cursor == -1)
                 {
@@ -372,12 +378,13 @@ internal static class League
     // frame made frames of 14 ms (0.7.77 in game). The next player is asked only if the last one's cost still fits.
     private const double IssueMs = 2.0;
     private static long _playerTicks;   // what the last player cost (Stopwatch ticks)
+    private static long _until;         // 0.8.0: the frame's background budget (Idle.Take)
 
     private static void IssueSome()
     {
         var fields = Fields;
         int gen = _gen;
-        long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * IssueMs / 1000.0);
+        long until = Math.Min(Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * IssueMs / 1000.0), _until);
         int end = _cursor;
         for (int i = _cursor; i < Players.Count; i++)
         {

@@ -352,7 +352,7 @@ internal static class Formations
         note.style.marginTop = 5;
         note.style.whiteSpace = WhiteSpace.NoWrap; note.style.overflow = Overflow.Hidden; note.style.textOverflow = TextOverflow.Ellipsis;
         Highlight(s);
-        Fade.In(box, 0.18f, 0.3f);
+        Fade.Reveal(box, 0.18f, 0.3f);
         if (_notes++ < 30) Out.Line($"formations: {(s.Ip ? "IP" : "OOP")} view, {order.Count} formations ({ok.Count} with {MinMinutes:0}+ min), {rated.Count} rated measures ({Found.Count} hidden figures), showing {sm?.Short}: " +
             string.Join(", ", order.Take(4).Select(f => $"'{f.Name}' {f.Min:0}' st {f.Starts} g {f.Games} ccc {f.Ccc}")));
     }

@@ -1,5 +1,5 @@
 """Install / update / uninstall on a fake FM folder. Bundles are stand-in bytes; the patcher is replaced by a fake one."""
-import hashlib, os, struct, sys, types
+import hashlib, os, re, struct, sys, types
 
 import pytest
 
@@ -50,7 +50,14 @@ def fm(tmp_path, monkeypatch):
     fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[])
     monkeypatch.setattr(I, 'patcher', lambda: fake)
     monkeypatch.setattr(I, 'ARGS', ['--yes', '--skins-dir', str(skins)])
-    return types.SimpleNamespace(skins=str(skins), game=str(game), lay=lay, cat=cat, crc_at=crc_at, targets=targets, aspects=aspects)
+    # the fake game is FM 'TEST', whose own files are the stand-ins above
+    version = ['TEST']
+    known = {'TEST': {n: sha(lay / n) for n in (A, B, 'other.bundle')}}
+    known['TEST']['catalog.bin'] = sha(game / I.CATALOG)
+    monkeypatch.setattr(I.fmversions, 'KNOWN', known)
+    monkeypatch.setattr(I, 'fm_version', lambda g: version[0])
+    return types.SimpleNamespace(skins=str(skins), game=str(game), lay=lay, cat=cat, crc_at=crc_at, targets=targets, aspects=aspects,
+                                 version=version, known=known)
 
 
 def crc(game, at): return struct.unpack('<I', open(os.path.join(game, I.CATALOG), 'rb').read()[at:at + 4])[0]
@@ -89,6 +96,9 @@ def test_game_update_is_backed_up_and_patched(fm):
     I.install(fm.skins, fm.game)
     (fm.lay / A).write_bytes(b'updated A')                                  # FM update replaced the bundle and catalog
     cat2, crc2 = make_catalog([A, B, 'other.bundle', 'new.bundle']); (fm.lay.parent / 'catalog.bin').write_bytes(cat2)
+    # an Outlier release made for the new build (WTS idea 4: an older one refuses it, see the next test)
+    fm.version[0] = 'TEST2'
+    fm.known['TEST2'] = dict(fm.known['TEST'], **{A: sha(fm.lay / A), 'catalog.bin': sha(os.path.join(fm.game, I.CATALOG))})
     I.install(fm.skins, fm.game)
     assert (fm.lay / A).read_bytes() == b'updated A +patched'
     assert crc(fm.game, crc2[A]) == 0 and crc(fm.game, crc2['new.bundle']) == 0xAABBCCDD
@@ -178,3 +188,88 @@ def test_an_unknown_shape_is_refused_before_anything_is_written(fm):
     with pytest.raises(SystemExit):
         I.install(fm.skins, fm.game, aspect='4:3')
     assert not os.path.exists(os.path.join(fm.skins, 'outlier-backup'))
+
+
+# ---- FM version check (WTS idea 4, 21 Dec 2026) ----
+def snapshot(fm):
+    files = {}
+    for root in (fm.skins, fm.game):
+        for d, _, fs in os.walk(root):
+            for f in fs: files[os.path.join(d, f)] = sha(os.path.join(d, f))
+    return files
+
+
+def test_an_unknown_fm_version_is_refused_before_anything_is_written(fm):
+    fm.version[0] = '27.9.9.1'
+    before = snapshot(fm)
+    with pytest.raises(SystemExit) as e:
+        I.install(fm.skins, fm.game)
+    assert 'Nothing was changed' in str(e.value)
+    assert snapshot(fm) == before and not os.path.exists(os.path.join(fm.skins, 'outlier-backup'))
+
+
+def test_an_unreadable_version_is_refused(fm):
+    fm.version[0] = None
+    with pytest.raises(SystemExit):
+        I.install(fm.skins, fm.game)
+    assert not os.path.exists(os.path.join(fm.skins, 'outlier'))
+
+
+def test_a_game_update_on_the_same_version_number_is_refused(fm, capsys):
+    """Steam replaced a bundle (or another add-on patched it): the file is named and nothing is written"""
+    I.install(fm.skins, fm.game)
+    (fm.lay / A).write_bytes(b'updated A')
+    cat2, _ = make_catalog([A, B, 'other.bundle', 'new.bundle']); (fm.lay.parent / 'catalog.bin').write_bytes(cat2)
+    before = snapshot(fm)
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        I.install(fm.skins, fm.game)
+    out = capsys.readouterr().out
+    assert A in out and 'catalog.bin' in out and B not in out             # B is still Outlier's patch of FM's own file
+    assert snapshot(fm) == before
+
+
+def test_an_earlier_install_is_updated_on_a_known_version(fm):
+    """the files in the game are Outlier's own patches: their backups are FM's originals, so an update goes ahead"""
+    I.install(fm.skins, fm.game)
+    assert I.check_game(fm.game, os.path.join(fm.skins, 'outlier-backup'),
+                        I.load_state(os.path.join(fm.skins, 'outlier-backup')), [A, B]) == []
+    I.install(fm.skins, fm.game)
+    assert (fm.lay / A).read_bytes() == b'original ' + A.encode() + b' +patched'
+
+
+def test_a_changed_backup_is_not_trusted(fm):
+    I.install(fm.skins, fm.game)
+    open(os.path.join(fm.skins, 'outlier-backup', 'originals', B), 'wb').write(b'something else')
+    off = I.check_game(fm.game, os.path.join(fm.skins, 'outlier-backup'),
+                       I.load_state(os.path.join(fm.skins, 'outlier-backup')), [A, B])
+    assert len(off) == 1 and B in off[0]
+
+
+def test_any_fm_version_installs_anyway(fm, monkeypatch):
+    fm.version[0] = '27.9.9.1'
+    monkeypatch.setattr(I, 'ARGS', I.ARGS + ['--any-fm-version'])
+    I.install(fm.skins, fm.game)
+    assert (fm.lay / A).read_bytes().endswith(b'+patched')
+
+
+def test_uninstall_needs_no_known_version(fm):
+    I.install(fm.skins, fm.game)
+    fm.version[0] = '27.9.9.1'
+    I.uninstall(fm.skins, fm.game)
+    assert (fm.lay / A).read_bytes() == b'original ' + A.encode()
+
+
+def test_the_plugin_knows_the_same_fm_versions():
+    import fmversions, re
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier', 'Settings.cs')).read()
+    m = re.search(r'KnownFm\s*=\s*\{([^}]*)\}', src)
+    assert m and sorted(re.findall(r'"([^"]+)"', m.group(1))) == sorted(fmversions.KNOWN)
+
+
+def test_known_versions_cover_every_patched_bundle():
+    import engine, patches, fmversions  # noqa: F401
+    for v, files in fmversions.KNOWN.items():
+        assert set(engine.bundles()) <= set(files), v
+        assert 'catalog.bin' in files
+        for h in files.values(): assert re.fullmatch(r'[0-9a-f]{64}', h)

@@ -35,12 +35,10 @@ internal static class Slots
         {
             var (r, until) = Roots[i];
             if (now > until || r.panel == null) { Roots.RemoveAt(i); continue; }
-            Find(r, "OlrFaIpChart", e => Formations.Slot(e, true));
-            Find(r, "OlrFaOopChart", e => Formations.Slot(e, false));
-            Find(r, "OlrLoanSummary", Loans.SummarySlot);
-            Find(r, "OlrLoanChart", Loans.ChartSlot);
-            Find(r, "recommendationsOverview", Youth.Slot);   // 0.7.85: Youth Setup's First Team Candidates (FM's own name)
-            Find(r, "CtrlPlannerIssues", Planner.Slot);       // 0.7.85: Squad Planner's issues column (the skin's)
+            if (Settings.On("FormationAnalysis")) { Find(r, "OlrFaIpChart", e => Formations.Slot(e, true)); Find(r, "OlrFaOopChart", e => Formations.Slot(e, false)); }   // 0.8.0: outlier.cfg
+            if (Settings.On("Loans")) { Find(r, "OlrLoanSummary", Loans.SummarySlot); Find(r, "OlrLoanChart", Loans.ChartSlot); }
+            if (Settings.On("YouthSetup")) Find(r, "recommendationsOverview", Youth.Slot);   // 0.7.85: Youth Setup's First Team Candidates (FM's own name)
+            if (Settings.On("SquadPlanner")) Find(r, "CtrlPlannerIssues", Planner.Slot);       // 0.7.85: Squad Planner's issues column (the skin's)
         }
     }
 

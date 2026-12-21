@@ -20,7 +20,7 @@ internal static class Probe
     // Each is a lambda, not the method itself: a lambda's body is compiled when its part first runs, inside Run's try,
     // so a module that fails to load (an FM update changing a type it uses) still stops only its own part.
     private static readonly Action<float> PMatch = t => MatchMode.Tick(t), PGc = t => GcPace.Tick(t), PData = t => Data.Tick(t),
-        PKeyFindings = t => { KeyFindings.AskTeam(); KeyFindings.Tick(t); }, PPerfTable = t => PerfTable.Tick(),
+        PTeam = t => KeyFindings.AskTeam(), PKeyFindings = t => KeyFindings.Tick(t), PPerfTable = t => PerfTable.Tick(),
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => Slots.Tick(t),
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
@@ -36,6 +36,7 @@ internal static class Probe
     public static void Tick()
     {
         float t = Time.realtimeSinceStartup;
+        Idle.BeginFrame(t);   // 0.8.0: this frame's budget for background reads
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
         Run("match", PMatch, t);
         // 0.7.79: .NET collections paced (GcPace): a small one at the start of the frame, not a large one in any part
@@ -47,6 +48,7 @@ internal static class Probe
         {
             // the game world (0.7.62: none of this runs during a match; Nathan 22:32 "still jittery")
             if (Data.Enabled) Run("data", PData, t);
+            Run("team", PTeam, t);   // 0.8.0: our club's name (scatters mark it) asked apart from Key Findings, which may be off
             Run("keyfindings", PKeyFindings, t);
             Run("perftable", PPerfTable, t);
             Run("league", PLeague, t);
@@ -187,6 +189,7 @@ internal static class Probe
 
     private static void Run(string what, Action<float> a, float t, bool inFrame = true)
     {
+        if (Settings.PartOff(what)) return;   // 0.8.0: switched off in outlier.cfg, or stopped after repeated failures
         long t0 = Stopwatch.GetTimestamp();
         long b0 = GC.GetAllocatedBytesForCurrentThread();
         int c0 = GC.CollectionCount(0);
@@ -196,6 +199,9 @@ internal static class Probe
             Errors.TryGetValue(what, out int n);
             Errors[what] = ++n;
             if (n <= 3 || n % 5000 == 0) Out.Line($"tick error in {what} (#{n}): {e.GetType().Name}: {e.Message}{(e.InnerException != null ? " / " + e.InnerException.Message : "")}");
+            // 0.8.0 (WTS idea 3): a part failing again and again stops, instead of throwing every frame
+            if (Settings.Failed(what, t))
+                Out.Line($"settings: {what} stopped for this session after {Settings.FailLimit} errors in {Settings.FailWindow:0} s (last: {Settings.FirstLine(e.Message)}); FM's own view shows once FM rebuilds that screen");
         }
         double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
         long bytes = GC.GetAllocatedBytesForCurrentThread() - b0;

@@ -21,7 +21,12 @@ namespace Outlier;
 // element alone, if anything else changes the opacity while it runs.
 internal static class Fade
 {
-    private sealed class Run { public VisualElement El; public float Start, Dur; public float Last, From; }
+    private sealed class Run
+    {
+        public VisualElement El; public float Start, Dur; public float Last, From;
+        // 0.8.0 (WTS idea 1, settle gate): held at From until laid out and still, then faded
+        public bool Settling; public int Still; public float[] Prev; public float Sig = float.NaN;
+    }
 
     private static readonly List<Run> Runs = new();
     private const int MaxRuns = 16;
@@ -124,7 +129,7 @@ internal static class Fade
         bool proc = false;
         try { proc = ProcTime.Contains(element); } catch { }
         try { if (!proc && In(element, 0.16f)) _panels++; } catch { }
-        try { Finance.Look(element); } catch { }
+        try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
     }
 
@@ -190,17 +195,33 @@ internal static class Fade
         for (int i = Runs.Count - 1; i >= 0; i--) if (Runs[i].El.Pointer == el.Pointer) Runs.RemoveAt(i);
     }
 
+    // 0.8.0: Transitions off in outlier.cfg: no fade starts (callers then show at once, as when Fade has no room)
+    public static bool Enabled = true;
+
+    // ---- reveal when ready (0.8.0, WTS idea 1) ----
+    // For Outlier's own panels: the panel stays at its starting opacity until it is laid out and has kept the same place,
+    // size and children's sizes for one whole frame (measured on two frames in a row), then fades in. So a panel that
+    // FM's layout or its own build is still moving or growing is never seen moving. The hold is capped at SettleCap
+    // (the panel then fades in anyway, and one line says so). FM's own screens, cards and pop-ups don't wait (In).
+    private const float SettleCap = 0.25f;
+    private static int _settled, _capped, _capNotes;
+    private static float _heldSum;
+
+    public static bool Reveal(VisualElement el, float dur, float from = 0f) => In(el, dur, from, true);
+
     // Start a fade-in. False when the element is unsuitable or already has an opacity of its own.
-    public static bool In(VisualElement el, float dur, float from = 0f)
+    public static bool In(VisualElement el, float dur, float from = 0f) => In(el, dur, from, false);
+
+    private static bool In(VisualElement el, float dur, float from, bool settle)
     {
-        if (el == null) return false;
+        if (el == null || !Enabled) return false;
         if (el.style.opacity.keyword != StyleKeyword.Null) return false;
         if (el.name != null && (el.name == "olr-tip" || el.name.StartsWith("olr-fin-marker"))) return false;
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         if (Runs.Count >= MaxRuns) return false;
         from = Mathf.Clamp01(from);
         el.style.opacity = from;
-        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = dur, Last = from, From = from });
+        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = dur, Last = from, From = from, Settling = settle });
         return true;
     }
 
@@ -226,6 +247,11 @@ internal static class Fade
                     var lh = r.El.layout.height;
                     if (!float.IsNaN(lh) && lh > 0 && lh < MinFloatH) { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); FloatRuns.Remove(r.El.Pointer); Runs.RemoveAt(i); continue; }
                 }
+                if (r.Settling)
+                {
+                    if (r.El.panel == null) { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); Runs.RemoveAt(i); continue; }
+                    if (!Settled(r, now)) continue;   // still held at From
+                }
                 float t = Mathf.Clamp01((now - r.Start) / r.Dur);
                 if (t >= 1f || r.El.panel == null)
                 {
@@ -242,12 +268,44 @@ internal static class Fade
         }
     }
 
+    // One frame of the hold: true once the panel may fade (its clock then starts from now).
+    private static bool Settled(Run r, float now)
+    {
+        var rect = r.El.worldBound;
+        var box = new[] { rect.x, rect.y, rect.width, rect.height };
+        // the children's sizes: a panel that keeps its box while its content still grows is not still yet
+        float sig = r.El.hierarchy.childCount;
+        int n = Math.Min(r.El.hierarchy.childCount, 40);
+        for (int k = 0; k < n; k++)
+        {
+            var l = r.El.hierarchy[k].layout;
+            if (!float.IsNaN(l.width) && !float.IsNaN(l.height)) sig += l.width * 0.001f + l.height;
+        }
+        float held = now - r.Start;
+        bool go = Guards.SettleStep(r.Prev, r.Sig, box, sig, ref r.Still, held, SettleCap, out string why);
+        r.Prev = box;
+        r.Sig = sig;
+        if (!go) return false;
+        if (why == "still") _settled++;
+        else
+        {
+            _capped++;
+            if (_capNotes++ < 5) Out.Line($"fade: #{r.El.name} {why.Substring(5)} after {SettleCap * 1000:0} ms; faded in anyway");
+        }
+        _heldSum += held;
+        r.Settling = false;
+        r.Start = now;
+        return true;
+    }
+
     private static void Summary()
     {
         float now = Time.realtimeSinceStartup;
         if (now < _sumAt || _panels + _tabs + _cards + Kinds.Count == 0 || _notes >= 5) return;   // 0.7.64: 5 (was 12; log budget)
         _sumAt = now + 60f;
         _notes++;
-        Out.Line($"fade: {_panels} screens/popups, {_tabs} tab pages, {_cards} cards faded in so far; floating: " + (Kinds.Count == 0 ? "none" : string.Join(", ", System.Linq.Enumerable.Select(Kinds, kv => kv.Key + " " + kv.Value))));
+        int held = _settled + _capped;
+        Out.Line($"fade: {_panels} screens/popups, {_tabs} tab pages, {_cards} cards faded in so far; floating: " + (Kinds.Count == 0 ? "none" : string.Join(", ", System.Linq.Enumerable.Select(Kinds, kv => kv.Key + " " + kv.Value)))
+            + (held == 0 ? "" : $"; Outlier panels held until still: {held} ({_heldSum * 1000 / held:0} ms on average, {_capped} hit the {SettleCap * 1000:0} ms cap)"));
     }
 }

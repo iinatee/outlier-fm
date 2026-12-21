@@ -298,7 +298,7 @@ internal static class KeyFindings
         _rulerName = Ruler(13.5f, true);
         _rulerStat = Ruler(13f, false);
         _host.hierarchy.Add(_root);
-        Fade.In(_root, 0.16f);
+        Fade.Reveal(_root, 0.16f);
         Out.Line($"keyfindings: Outlier screen mounted over #{_switch.name} ({_switch.GetType().Name}) in #{_host.name} ({_host.GetType().Name}); FM's {_grid.hierarchy.childCount} Key Findings tiles hidden under it");
     }
 
@@ -975,7 +975,7 @@ internal static class KeyFindings
         {
             // complete: shown whole, faded in (at once if Fade has no room)
             content.style.opacity = new StyleFloat(StyleKeyword.Null);
-            Fade.In(content, 0.15f, 0f);
+            Fade.Reveal(content, 0.15f, 0f);
         }
         if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
         // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (the build that answered it)

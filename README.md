@@ -45,8 +45,12 @@ The installer:
 
 Backups and a record of every file it wrote, with SHA-256 hashes, go to `skins\outlier-backup\`.
 
-**After a game update** or Steam's "Verify integrity of game files", run the installer again: it backs up FM's new files
-and patches those.
+**Your FM version.** Each release is made for the FM 27 builds listed in `fmversions.py` (now 27.2.1.2536568). Before
+writing anything, the installer reads the game's version and checks that every file it replaces is FM's own copy for that
+version (or Outlier's earlier patch of it). If not, it says which file differs and stops, with nothing changed.
+
+**After a game update** or Steam's "Verify integrity of game files", FM's files are no longer the ones this release was
+made for: wait for the Outlier release for the new FM build and run that (Uninstall always works).
 
 **Uninstall:** run the installer and choose **Uninstall**. It puts back each original file it replaced, if the game hasn't
 replaced it since, and removes the skin's files (any file you added to the skin folder stays).
@@ -64,6 +68,14 @@ To build it, copy `BepInEx\core\*.dll` and `BepInEx\interop\*.dll` from a game f
 folder of your own (FM's files are never committed here), then run
 `dotnet build plugin/Outlier -c Release -p:FmLibs=<that folder>` (.NET SDK 6 or later). Put the built `Outlier.dll` in
 `BepInEx\plugins\` while FM is closed. `dotnet test plugin/Outlier.Tests` runs its unit tests without any game files.
+
+**Settings** (from 0.8.0): `BepInEx\config\outlier.cfg`, written with every switch on the first time FM starts with the
+plugin. Each view has a switch under `[Views]` (HoverCard, KeyFindings, CompetitionColours, ZoneMaps, FormationAnalysis,
+MatchCard, FixtureStats, MatchUp, Loans, YouthSetup, SquadPlanner, Staff, Finances, ClubOverview, Comparison,
+Transitions): `false` means FM shows its own screen there. Changes take effect the next time FM starts. The plugin runs
+only on the FM builds it was made for (`Settings.KnownFm`, the same list as `fmversions.py`); on any other it stays off
+and logs why, unless `[Safety] RunOnUnknownFmVersion = true`. A view whose code fails 20 times within 30 seconds stops
+for the rest of the session (one `settings:` line in the log) instead of failing every frame.
 
 ## Developing
 

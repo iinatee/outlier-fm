@@ -346,7 +346,7 @@ internal static class ZoneMaps
                 if (sig == z.Sig && z.Plot != null && z.Plot.hierarchy.parent != null) continue;
                 z.Sig = sig;
                 Draw(z, zones);
-                if (!z.Faded) { z.Faded = true; Fade.In(z.Plot, FadeIn); }
+                if (!z.Faded) { z.Faded = true; Fade.Reveal(z.Plot, FadeIn); }
                 if (!z.Counted)
                 {
                     z.Counted = true;

@@ -14,13 +14,19 @@ Running it again after a game update backs up the game's new files and patches t
 Screen shape: Outlier is built for 21:9 (3440 x 1440) or 16:9 (docs/release-16x9.md). Each release's installer is
 packaged with its shape (variant.json beside it; none means 21:9), and --aspect 16:9 or --aspect 21:9 overrides it.
 
+FM version: Install stops before writing anything unless the game is an FM build this release was made for, with FM's
+own copy of every file it replaces (fmversions.py). After a Steam update, wait for an Outlier release for that build (or
+uninstall: that always works).
+
 Options (mainly for testing):  --skins-dir <FM27 skins folder>  --game-dir <FM27 install folder>
                                --install | --uninstall  (skip the menu)   --yes  (no questions)
                                --aspect 21:9 | 16:9  (screen shape)
+                               --any-fm-version  (install on a build or files not in fmversions.py: untested)
                                --selftest  (check the packaged installer and exit)
 """
 import hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
 
+import fmversions
 import variants
 
 VERSION = '0.1.0'
@@ -30,6 +36,7 @@ BACKUP_FOLDER = 'outlier-backup'
 GAME_FOLDER = 'Football Manager 27'
 LAYOUT_SUBDIR = os.path.join('fm_Data', 'StreamingAssets', 'aa', 'StandaloneWindows64')
 CATALOG = os.path.join('fm_Data', 'StreamingAssets', 'aa', 'catalog.bin')
+GAME_SETTINGS = os.path.join('fm_Data', 'globalgamemanagers')        # holds FM's version (PlayerSettings.bundleVersion)
 ARGS = sys.argv[1:]
 
 
@@ -335,12 +342,57 @@ def remove_catalog(game, bdir, st):
     st.pop('catalog', None); st.pop('catalog_unchecked', None)
 
 
+# ---------------------------------------------------------------- FM version (WTS idea 4, 21 Dec 2026)
+def fm_version(game):
+    """FM's version as the game reports it (e.g. 27.2.1.2536568), or None when it can't be read"""
+    try:
+        import UnityPy
+        env = UnityPy.load(os.path.join(game, GAME_SETTINGS))
+        for o in env.objects:
+            if o.type.name == 'PlayerSettings':
+                v = o.read_typetree(check_read=False).get('bundleVersion')    # FM 27's PlayerSettings reads 4 bytes short
+                if v: return str(v)
+    except Exception:
+        pass
+    return None
+
+
+def check_game(game, bdir, st, targets):
+    """[] when this release was made for the game as it is; else what isn't (nothing is written either way).
+    A file counts as FM's own when it is, or when it is Outlier's earlier patch of it and the backup is FM's own."""
+    known = fmversions.KNOWN
+    ver = fm_version(game)
+    if ver not in known:
+        return [f'FM reports version {ver or "(not readable)"}; this Outlier release is made for FM {", ".join(known)}.']
+    want, off = known[ver], []
+    def ours(path, recorded, backup):
+        return recorded == sha(path) and os.path.exists(backup) and sha(backup) == want.get(os.path.basename(backup))
+    for b in targets:
+        cur = os.path.join(game, LAYOUT_SUBDIR, b)
+        if not os.path.exists(cur): off.append(f'{b} is missing.'); continue
+        if b not in want: off.append(f'{b} has no known original for FM {ver}.'); continue
+        if sha(cur) != want[b] and not ours(cur, st['patched'].get(b), os.path.join(bdir, 'originals', b)):
+            off.append(f'{b} is not FM {ver}\'s own file (a game update, Verify, or another add-on changed it).')
+    cat = os.path.join(game, CATALOG)
+    if targets and os.path.exists(cat) and 'catalog.bin' in want:
+        if sha(cat) != want['catalog.bin'] and not ours(cat, st.get('catalog'), os.path.join(bdir, 'originals', 'catalog.bin')):
+            off.append(f'catalog.bin is not FM {ver}\'s own file.')
+    return off
+
+
 # ---------------------------------------------------------------- main
 def install(skins, game, aspect=None):
     aspect = aspect or chosen_aspect()
     if aspect not in variants.ASPECTS:      # before anything is written
         raise SystemExit(f'Unknown screen shape {aspect!r}: use {" or ".join(variants.ASPECTS)}.')
-    bdir = os.path.join(skins, BACKUP_FOLDER); os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
+    bdir = os.path.join(skins, BACKUP_FOLDER)
+    off = check_game(game, bdir, load_state(bdir), patcher().bundles())
+    if off:                                 # before anything is written
+        say('This Outlier release doesn\'t match your game:'); [say('  ' + o) for o in off]
+        if '--any-fm-version' not in ARGS:
+            raise SystemExit('Nothing was changed. Use the Outlier release made for your FM version (or Uninstall).')
+        say('  --any-fm-version: installing anyway (untested on this game).')
+    os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
     was = st.get('aspect')
     if was and was != aspect:               # e.g. the 21:9 installer run again after a game update on a 16:9 install
         say(f'Outlier is installed for a {was} screen. This puts in the {aspect} build instead.')
@@ -412,8 +464,10 @@ def selftest():
     with open(os.path.join(skin_source(), 'skin.json')) as f: assert json.load(f)['Name'] == NAME
     assert sorted(variants.skin(skin_source(), '21:9')) == files, 'the 21:9 skin is not the packaged folder'
     shapes = {a: len(variants.skin(skin_source(), a)) for a in variants.ASPECTS}       # raises if an edit can't apply
+    for v, files_ in fmversions.KNOWN.items():
+        assert set(eng.bundles()) <= set(files_), f'fmversions.py has no original for a patched bundle on FM {v}'
     say(f'selftest ok: {NAME} {VERSION}, UnityPy {UnityPy.__version__}, {len(files)} skin files, {len(eng.PATCHES)} patches, '
-        f'installs for {chosen_aspect()} (skin files per shape: {shapes})')
+        f'installs for {chosen_aspect()} (skin files per shape: {shapes}), FM {", ".join(fmversions.KNOWN)}')
 
 
 if __name__ == '__main__':

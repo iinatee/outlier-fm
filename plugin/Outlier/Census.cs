@@ -329,13 +329,13 @@ internal static class Census
         // read the text twice and TextFixes a third time, each read a new string and each cast a new wrapper)
         var te = e.TryCast<TextElement>();
         string txt = te?.text;
-        if (nm == "FirstTeam") ClubSite.Notice(e);
-        else if (nm == "FixtureTeamBody") MatchUp.Notice(e);   // 0.7.82
-        else if (nm == "SelectedRightPlayerSwitch") Compare.Notice(e);
+        if (nm == "FirstTeam") { if (Settings.On("ClubOverview")) ClubSite.Notice(e); }   // 0.8.0: outlier.cfg
+        else if (nm == "FixtureTeamBody") { if (Settings.On("MatchUp")) MatchUp.Notice(e); }   // 0.7.82
+        else if (nm == "SelectedRightPlayerSwitch") { if (Settings.On("Comparison")) Compare.Notice(e); }
         else if (ProfileFill.Wants(nm, txt)) ProfileFill.Notice(e);
-        else if (Finance.Wants(nm)) Finance.Notice(e);
-        else if (Staff.Wants(nm)) Staff.Notice(e);
-        else if (FixtureStats.Wants(e)) FixtureStats.Notice(e);
+        else if (Finance.Wants(nm)) { if (Settings.On("Finances")) Finance.Notice(e); }
+        else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
+        else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);
         else if (ChipWrap.Wants(e, nm)) ChipWrap.Notice(e);
         else if (SignColour.Wants(nm)) SignColour.Notice(e);

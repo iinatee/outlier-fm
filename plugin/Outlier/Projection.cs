@@ -424,7 +424,7 @@ internal static class Projection
                 {
                     // the first plot: faded in (FM's chart was never shown); later rebuilds swap in place
                     p.Faded = true;
-                    Fade.In(p.Plot, FadeIn);
+                    Fade.Reveal(p.Plot, FadeIn);
                     Count(p, now);
                 }
             }

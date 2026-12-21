@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx;
+using BepInEx.Configuration;
+
+namespace Outlier;
+
+// 0.8.0 (WTS ideas 3 and 4, Nathan 21 Dec: "make the proposed changes & apply"): BepInEx\config\outlier.cfg.
+//
+// One switch per Outlier view. A view switched off is never set up: its hooks are not installed and its part is not
+// ticked, so FM shows its own screen there (every view here draws over or beside FM's, and hides FM's only from its own
+// code). The file is read once, when FM starts; a change needs an FM restart. The file is written with every switch on
+// the first time, so it lists them all with their descriptions.
+//
+// Two more things live here:
+//  * a part that keeps failing (FailLimit exceptions within FailWindow seconds) stops for the rest of the session, with
+//    one log line, instead of throwing every frame (not the few parts the rest stand on: Core). What it had already
+//    drawn stays until FM next rebuilds that screen. Isolated exceptions (an element FM removed mid-frame) change
+//    nothing, as before.
+//  * the FM versions this build was made and checked on. On any other version the plugin stays off (FM's own views),
+//    unless [Safety] RunOnUnknownFmVersion is true.
+//
+// Views left out on purpose (their code is shared with other views, so one can't be off alone yet): the pizzas, the Data
+// Hub's tile views / visuals band / plots, and the Continue card (its hooks also run the match loading fade).
+internal static class Settings
+{
+    // The builds Outlier was made and checked on (Application.version). 27.2.1 since 15 Dec 2026.
+    public static readonly string[] KnownFm = { "27.2.1.2536568" };
+
+    public sealed class View
+    {
+        public readonly string Key, Desc;
+        public readonly string[] Parts;
+        public bool On = true;
+        public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
+    }
+
+    // Keys are what the file shows; Parts are Probe's part names for the view's per-frame work.
+    public static readonly View[] Views =
+    {
+        new("HoverCard", "The data section Outlier adds under FM's player hover card (data score, strip, pizza).", "hover"),
+        new("KeyFindings", "Data Hub > Key Findings as Outlier's screen (with the squad data board). Off: FM's Key Findings tiles.", "keyfindings", "squad"),
+        new("CompetitionColours", "The competition colour bar on fixture tables.", "compcolour"),
+        new("ZoneMaps", "Outlier's zone maps in the Data Hub (Defensive Actions, Set Piece First Contacts). Off: FM's.", "zones"),
+        new("FormationAnalysis", "Outlier's charts on Data Hub > Formation Analysis.", "formations"),
+        new("MatchCard", "Outlier's player card in matches, in place of FM's in-match player panel.", "matchcard"),
+        new("FixtureStats", "Player stats on the line-ups of Portal > Calendar > Fixtures match cards.", "fixturestats"),
+        new("MatchUp", "The key players match-up box on an upcoming match in Fixture Schedule.", "matchup"),
+        new("Loans", "Outlier's loan summary and chart on Squad > Loans.", "loans"),
+        new("YouthSetup", "Outlier's youth table on Squad > Youth Setup.", "youth"),
+        new("SquadPlanner", "The First XI check and position issues under Squad Planner's position table.", "planner"),
+        new("Staff", "The 'against the league' box on the Staff tabs.", "staff"),
+        new("Finances", "Outlier's finance charts and graph axis years.", "finance"),
+        new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
+        new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
+        new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
+    };
+
+    private static readonly Dictionary<string, View> ByKey = new();
+    private static readonly HashSet<string> OffParts = new();
+    public static bool RunOnUnknownFm;
+    public static string Path_ = "";
+    public static bool Loaded;
+
+    public static void Load()
+    {
+        foreach (var v in Views) ByKey[v.Key] = v;
+        Path_ = Path.Combine(Paths.ConfigPath, "outlier.cfg");
+        var cfg = new ConfigFile(Path_, true);
+        foreach (var v in Views)
+        {
+            v.On = cfg.Bind("Views", v.Key, true, v.Desc).Value;
+            if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
+        }
+        RunOnUnknownFm = cfg.Bind("Safety", "RunOnUnknownFmVersion", false,
+            "Run the plugin on an FM version it wasn't made for (" + string.Join(", ", KnownFm) + "). Off by default: after an FM update " +
+            "the plugin stays off and FM shows its own views until an Outlier release for that version.").Value;
+        Loaded = true;
+        var off = new List<string>();
+        foreach (var v in Views) if (!v.On) off.Add(v.Key);
+        Out.Line(off.Count == 0
+            ? $"settings: all {Views.Length} views on (outlier.cfg)"
+            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count} other views on");
+    }
+
+    // IL2CPP exception messages carry the whole stack: the first line only
+    public static string FirstLine(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        int i = s.IndexOf('\n');
+        return (i < 0 ? s : s.Substring(0, i)).TrimEnd('\r');
+    }
+
+    // Unknown keys count as on (a part that isn't a view, or Load not run).
+    public static bool On(string key) => !ByKey.TryGetValue(key, out var v) || v.On;
+
+    public static bool KnownVersion(string v) => Array.IndexOf(KnownFm, v) >= 0;
+
+    // Probe asks before each part runs.
+    public static bool PartOff(string part) => OffParts.Count > 0 && OffParts.Contains(part);
+
+    // ---- a part that keeps failing ----
+    public const int FailLimit = 20;
+    public const float FailWindow = 30f;
+    private static readonly Dictionary<string, Guards.FailCount> Fails = new();
+
+    // Parts the rest stand on (match state, paced collections, compile-ahead, fades already running, binding releases,
+    // the screen timer, dumps): never switched off by failures, only logged as before.
+    private static readonly HashSet<string> Core = new() { "match", "gc", "warm", "fade", "release", "screenfill", "dump" };
+
+    // A part threw. True when it has now failed FailLimit times within FailWindow seconds: it is switched off.
+    public static bool Failed(string part, float now)
+    {
+        if (Core.Contains(part)) return false;
+        if (!Fails.TryGetValue(part, out var f)) Fails[part] = f = new Guards.FailCount(FailLimit, FailWindow);
+        if (!f.Add(now)) return false;
+        OffParts.Add(part);
+        Fails.Remove(part);
+        return true;
+    }
+}

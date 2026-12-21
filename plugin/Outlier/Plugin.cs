@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.7.89";
+    public const string Version = "0.8.0";
 
     internal static ManualLogSource L;
 
@@ -28,6 +28,22 @@ public class Plugin : BasePlugin
         // first, before FM builds any grid: saved match layouts would replace Outlier's (Nathan 14 Dec 20:26)
         try { LayoutGuardFm.AtStart(); }
         catch (Exception e) { Out.Line("guard: could not run, saved match layouts left in place: " + e); }
+        // 0.8.0 (WTS ideas 3 and 4): outlier.cfg's switches, and only on an FM version this build was made for
+        try { Settings.Load(); }
+        catch (Exception e) { Out.Line("settings: outlier.cfg not read, every view on: " + Settings.FirstLine(e.Message)); }
+        string fm = Application.version;
+        if (!Settings.KnownVersion(fm))
+        {
+            if (!Settings.RunOnUnknownFm)
+            {
+                string why = $"FM {fm} is not a version this Outlier build was made for ({string.Join(", ", Settings.KnownFm)}): the plugin stays off and FM shows its own views. To run it anyway, set RunOnUnknownFmVersion = true in {Settings.Path_}";
+                Out.Line("version: " + why);
+                L.LogWarning(why);
+                return;
+            }
+            Out.Line($"version: FM {fm} is not a version this build was made for ({string.Join(", ", Settings.KnownFm)}); running anyway (RunOnUnknownFmVersion = true)");
+        }
+        Fade.Enabled = Settings.On("Transitions");
         var h = new Harmony(Guid);
         try { LayoutGuardFm.Install(h); }
         catch (Exception e) { Out.Line("guard: could not install its log hooks: " + e); }
@@ -43,19 +59,19 @@ public class Plugin : BasePlugin
         // longer runs on the match screen.
         try { Projection.Install(h); }
         catch (Exception e) { Out.Line("projection: could not install: " + e); }
-        try { ZoneMaps.Install(h); }
+        if (Settings.On("ZoneMaps")) try { ZoneMaps.Install(h); }
         catch (Exception e) { Out.Line("zones: could not install, FM's zone maps stay: " + e.Message); }
-        try { Hover.Install(h); }
+        if (Settings.On("HoverCard")) try { Hover.Install(h); }
         catch (Exception e) { Out.Line("hover: could not install: " + e); }
-        try { MatchCard.Install(h); }
+        if (Settings.On("MatchCard")) try { MatchCard.Install(h); }
         catch (Exception e) { Out.Line("matchcard: could not install; FM's in-match player panel stays: " + e.Message.Split('\n')[0]); }
-        try { Finance.Install(h); }
+        if (Settings.On("Finances")) try { Finance.Install(h); }
         catch (Exception e) { Out.Line("finance: could not install axis years: " + e); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
-        try { CompColour.Install(h); }
+        if (Settings.On("CompetitionColours")) try { CompColour.Install(h); }
         catch (Exception e) { Out.Line("compcolour: could not install, tables found by the census only: " + e.Message); }
         try
         {

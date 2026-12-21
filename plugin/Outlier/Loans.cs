@@ -439,7 +439,7 @@ internal static class Loans
             }
             if (attention.Count > 10) Lbl(line, $"+{attention.Count - 10} more", 11.5f, Muted);
         }
-        Fade.In(box, 0.2f, 0.3f);
+        Fade.Reveal(box, 0.2f, 0.3f);
         var unk = ps.Where(p => p.Status == "Unknown").Take(4).Select(p => $"{p.Name}: agreed '{p.Agreed}' actual '{p.Actual}' apps {p.Apps}");
         if (unk.Any()) Note("unknown status: " + string.Join("; ", unk));
         Note($"summary: {ps.Count} loanees, " + string.Join(", ", ps.GroupBy(p => p.Status).Select(g => $"{g.Key} {g.Count()}")) +
@@ -594,7 +594,7 @@ internal static class Loans
         Big(orow, F0(p.Goals), "goals");
         Big(orow, F0(p.Assists), "assists");
         Big(orow, p.Apps > 0 ? (((float.IsNaN(p.Goals) ? 0 : p.Goals) + (float.IsNaN(p.Assists) ? 0 : p.Assists)) / p.Apps).ToString("0.00", CultureInfo.InvariantCulture) : "-", "G+A / game");
-        Fade.In(box, 0.18f, 0.3f);
+        Fade.Reveal(box, 0.18f, 0.3f);
         Note($"player panel: {p.Name} {st}, rating {F2(p.Rating)} last5 {F2(p.Last5)}, percentile {(pct < 0 ? "-" : pct.ToString())} of {n} in '{p.Div}'");
     }
 

@@ -72,6 +72,8 @@ internal static class Squad
             if (Sources.Count > 0)
             {
                 if (!Calm.MayRead("the squad")) { _deadline += dt; return; }
+                // 0.8.0: within the frame's background budget (Idle), shared with the league read; else the next frame
+                if (!Idle.Take(now, out _until)) { _deadline += dt; _next = now; return; }
                 IssueSome(); _next = now; _quiet = now; return;
             }
             if (_answered != _seen) { _seen = _answered; _quiet = now; }
@@ -108,13 +110,14 @@ internal static class Squad
 
     // Bindings are made from Update, a few players a frame.
     private static readonly Queue<TypedValue> Sources = new();
+    private static long _until;   // 0.8.0: the frame's background budget (Idle.Take)
 
     private static void IssueSome()
     {
         var fields = League.Fields;
         // 0.7.78 (code sweep 18 Dec): within 2 ms a frame (at least one player), not 6 players (about 150 asks, 7.1 ms in
         // the 0.7.77 run) a frame; the next player only if the last one's cost still fits
-        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * 2.0 / 1000.0);
+        long until = Math.Min(System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * 2.0 / 1000.0), _until);
         for (int k = 0; Sources.Count > 0; k++)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();

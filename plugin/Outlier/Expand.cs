@@ -1110,7 +1110,7 @@ internal static class Expand
             parent.hierarchy.Add(_root);
         }
         _root.style.display = DisplayStyle.Flex;
-        if (!switching) { Fade.In(_root, 0.16f); _fadedTile = tile.Pointer; }
+        if (!switching) { Fade.Reveal(_root, 0.16f); _fadedTile = tile.Pointer; }
         if (_openNotes++ < 6) Note($"expand: opened a tile from #{grid.name}{(card != null ? $" in place of FM's card (our view in #{parent.name} {parent.GetType().Name})" : "")} in {Ms(o0):0.0} ms");
     }
 
@@ -1979,7 +1979,7 @@ internal static class Expand
             _fadedTile = _tile.Pointer;
             Fade.Cancel(_body);
             _body.style.opacity = new StyleFloat(StyleKeyword.Null);
-            Fade.In(_body, 0.2f, 0.3f);
+            Fade.Reveal(_body, 0.2f, 0.3f);
         }
         if (_builtNotes++ < 6) Out.Line($"expand: built '{m.Caption}' ({(m.Scatter != null ? $"scatter, {m.Scatter.Pts.Count} points, {m.Scatter.Pts.Count(p => p.Name != "")} named, {m.Scatter.Pts.Count(p => p.Own)} ours" : $"pizza, {m.Stats.Count} measures")}), tile {idx + 1} of {tiles.Count}: read {_readMs:0.0} ms, built in {sw.Elapsed.TotalMilliseconds:0.0} ms, {RowQ.Count} row(s) and {AskQ.Count} name ask(s) to follow");
     }

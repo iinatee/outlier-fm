@@ -416,7 +416,7 @@ internal static class Sections
             st.Sig = null;
             _pickAt = Time.unscaledTime;
             _next = 0;
-            Fade.In(st.Grid, 0.16f, 0.3f);
+            Fade.Reveal(st.Grid, 0.16f, 0.3f);
         }, Keep);
         b.style.height = 26;
         b.style.fontSize = 12.5f;

@@ -894,7 +894,7 @@ internal static class Youth
         {
             _box.style.display = DisplayStyle.Flex;
             _boxOn = true;
-            Fade.In(_box, 0.18f, 0f);
+            Fade.Reveal(_box, 0.18f, 0f);
         }
     }
 

@@ -246,7 +246,7 @@ internal static class Picker
             {
                 var par = p.Band.hierarchy.parent;
                 if (par != null && par.hierarchy.IndexOf(p.Band) != par.hierarchy.childCount - 1) p.Band.BringToFront();
-                if (fade) Fade.In(p.Band, 0.14f);
+                if (fade) Fade.Reveal(p.Band, 0.14f);
             }
             else { Fade.Cancel(p.Band); p.Band.style.opacity = new StyleFloat(StyleKeyword.Null); }
         }
