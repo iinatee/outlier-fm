@@ -74,6 +74,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("screenfill: could not install: " + e); }
         if (Settings.On("CompetitionColours")) try { CompColour.Install(h); }
         catch (Exception e) { Out.Line("compcolour: could not install, tables found by the census only: " + e.Message); }
+        if (Settings.On("RatingColours")) try { CellColour.Install(h); }   // 0.10.7
+        catch (Exception e) { Out.Line("cellcolour: could not install, tables found by the census only: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

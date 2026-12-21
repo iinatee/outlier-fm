@@ -208,14 +208,7 @@ internal static class ScatterPop
         parent.hierarchy.Insert(at + 1, sub);
     }
 
-    // Percentile of v among all: below + half of the ties, over n.
-    private static int Pct(List<float> all, float v)
-    {
-        if (all.Count == 0) return 50;
-        int below = 0, ties = 0;
-        foreach (var a in all) { if (a < v - 1e-5f) below++; else if (Math.Abs(a - v) <= 1e-5f) ties++; }
-        return Mathf.Clamp(Mathf.RoundToInt((below + ties * 0.5f) / all.Count * 100f), 0, 100);
-    }
+    private static int Pct(List<float> all, float v) => Scale.Percentile(all, v, near: 1e-5f);
 
     private static float? Parse(string s)
     {

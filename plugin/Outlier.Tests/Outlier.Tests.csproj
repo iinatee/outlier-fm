@@ -22,6 +22,7 @@
     <Compile Include="../Outlier/ClubInk.cs" Link="Plugin/ClubInk.cs" />
     <Compile Include="../Outlier/InsightScene.cs" Link="Plugin/InsightScene.cs" />
     <Compile Include="../Outlier/Scale.cs" Link="Plugin/Scale.cs" />
+    <Compile Include="../Outlier/Ratings.cs" Link="Plugin/Ratings.cs" />
     <Compile Include="../Outlier/PointNames.cs" Link="Plugin/PointNames.cs" />
     <Compile Include="../Outlier/BackRule.cs" Link="Plugin/BackRule.cs" />
     <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />

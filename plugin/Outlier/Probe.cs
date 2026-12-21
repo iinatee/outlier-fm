@@ -27,7 +27,7 @@ internal static class Probe
         PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), POppShape = t => OppShape.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
-        PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t),
+        PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
@@ -81,6 +81,7 @@ internal static class Probe
             Run("staff", PStaff, t);
             Run("proctime", PProcTime, t);
             Run("compcolour", PCompColour, t);
+            Run("cellcolour", PCellColour, t);   // 0.10.7: average ratings by percentile, attributes on the comparison
             Run("screenfill", PScreenFill, t);
         }
         // match work, and what both need: the player hover card (on a hover only), the match's Key Statistics headers,

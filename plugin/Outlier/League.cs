@@ -117,6 +117,8 @@ internal static class League
     public const string PositionField = "BestSinglePositionMask";
     public const string MinutesField = "Minutes";
     public const int MinMinutes = 300;
+    // 0.10.7: every player's average rating, for Ratings (the path that answered for our squad); the league read only
+    private const string RatingField = "SeasonStatsSelectedCompetitionsData.AverageRating";
 
     // Per template, per measure: sorted values of peers with 300+ minutes.
     private static readonly Dictionary<Template, float[][]> Dist = new();
@@ -146,9 +148,7 @@ internal static class League
         if (a == null || a.Length < 5) return null;
         int below = 0, eq = 0;
         foreach (var x in a) { if (x < v) below++; else if (x == v) eq++; }
-        double p = (below + 0.5 * eq) / a.Length;
-        if (Measures[measure].LowerIsBetter) p = 1 - p;
-        return (int)Math.Round(100 * p);
+        return Scale.Percentile(below, eq, a.Length, Measures[measure].LowerIsBetter);
     }
 
     // Peers come from t (the player's own position); weights from w (default: the same template).
@@ -260,6 +260,9 @@ internal static class League
     public static string[] Fields => Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
 
     private static float _lastTick = -1;
+
+    // 0.10.7: the first read since a save was loaded is on its way (its numbers come within a minute or so)
+    public static bool Coming => _dataBeganAt < 0 && _stage != Stage.WaitCareer;
 
     // 0.7.66: no career read yet (FM's start screen or a save loading): Warm compiles Outlier ahead meanwhile.
     public static bool BeforeCareer => _readAt < 0 && _stage == Stage.WaitCareer;
@@ -408,7 +411,7 @@ internal static class League
 
     private static void IssueSome()
     {
-        var fields = Fields;
+        var fields = Fields.Append(RatingField).ToArray();
         int gen = _gen;
         long until = Math.Min(Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * IssueMs / 1000.0), _until);
         int end = _cursor;
@@ -470,7 +473,7 @@ internal static class League
         bool readOld = _stage != Stage.WaitCareer && _beganAt < openedAt;
         if (dataOld)
         {
-            Dist.Clear(); ByName.Clear(); ByTeam.Clear();
+            Dist.Clear(); ByName.Clear(); ByTeam.Clear(); Ratings.Clear();
             // the competition name goes too, unless the read kept below (this save's) has already asked for it
             if (readOld || _stage != Stage.Players) Competition = "";
             Reads++;
@@ -529,6 +532,9 @@ internal static class League
             }
             Dist[t] = d;
         }
+        var rated = new List<(float, float)>(Rows.Count);
+        foreach (var r in Rows) rated.Add((r[minI + 1], r[minI]));
+        Ratings.Read(rated);
         long f1 = Stopwatch.GetTimestamp();
         ByName.Clear(); ByTeam.Clear();
         for (int i = 0; i < Rows.Count && i < Names.Count; i++)
@@ -551,6 +557,8 @@ internal static class League
         Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms ({teams}{(partial ? $", {_teamsPending} gave none: next read in {PartialEvery / 60f:0} min" : "")}); peers " +
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")) +
                  $"; finishing {Ms(f2 - f0):0.0} ms (peer lists {Ms(f1 - f0):0.0}, names {Ms(f2 - f1):0.0})");
+        if (_teamNoteReads < 2)
+            Out.Line(Ratings.Ready ? $"league: average ratings ranked among {Ratings.Players} players with {Ratings.MinMinutes}+ minutes: {Ratings.Span()}" : $"league: average ratings not ranked: under {Ratings.MinPlayers} players with a rating and 90 minutes");
         if (_teamNoteReads++ < 2)
             Out.Line($"league: teams {ByTeam.Count} named of {_teamNames.Length}: " + string.Join(", ", ByTeam.Select(kv => $"{kv.Value[0].Team} {kv.Value.Count}")));
         var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();

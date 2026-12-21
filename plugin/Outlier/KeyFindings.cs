@@ -1111,8 +1111,10 @@ internal static class KeyFindings
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
-    // a match rating: the good band from 7.5, the middle one from 7.0
-    internal static Color RatingCol(float r) { uint c = Scale.Rating(r); return c == 0 ? Soft : Hex(c); }
+    // An average rating: the band of its percentile among the league's players (Ratings, 0.10.7); plain until the league is read.
+    internal static Color RatingCol(float r) { var p = Ratings.Pct(r); return p == null ? Soft : Hex(Scale.Band(p.Value)); }
+    // One match's rating: FM's bands, below 6, 6, 7, 8 and 9 up.
+    internal static Color MatchCol(float r) => Hex(Scale.Match(r));
     internal static Color Band(int p) => Hex(Scale.Band(p));
 
     internal static Color Family(League.Template t) => t?.Short switch
@@ -1453,7 +1455,7 @@ internal static class KeyFindings
         i.Row("Position", string.IsNullOrEmpty(p.Pos) ? p.Template?.Name ?? "-" : $"{p.Pos} \u00b7 {p.Template?.Name}");
         if (!float.IsNaN(p.Age)) i.Row("Age", Whole(p.Age));
         i.Row("Minutes", Whole(p.Minutes));
-        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture));
+        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture) + (Ratings.Pct(p.Rating) is int rp ? $"  \u00b7  {Tip.Ord(rp)} percentile" : ""), RatingCol(p.Rating));
         if (p.Score != null && trusted) i.Row("Data score", $"{p.Score.Value} / 100", Band(p.Score.Value));
         if (trusted && p.Template != null)
             foreach (var mi in KeyMeasures(p.Template))
@@ -1779,14 +1781,7 @@ internal static class KeyFindings
         int hotFrame = -10;
         string yName = string.IsNullOrEmpty(sc.YLabel) ? "Y" : sc.YLabel, xName = string.IsNullOrEmpty(sc.XLabel) ? "X" : sc.XLabel;
         float[] ys = sc.Points.Select(q => q.V.y).ToArray(), xs = sc.Points.Select(q => q.V.x).ToArray();
-        string Pct(float[] all, float v)
-        {
-            int below = 0, eq = 0;
-            foreach (var a in all) { if (a < v - 1e-6f) below++; else if (Math.Abs(a - v) <= 1e-6f) eq++; }
-            float share = 100f * (below + 0.5f * eq) / Math.Max(1, all.Length);
-            int pc = Math.Clamp((int)Math.Round((double)share), 0, 100);   // as Mathf.RoundToInt, without the call
-            return Tip.Ord(pc) + " percentile";
-        }
+        string Pct(float[] all, float v) => Tip.Ord(Scale.Percentile(all, v, near: 1e-6f)) + " percentile";
         // 0.7.78 (code sweep 18 Dec): the hover's search is plain float sums. Rect, Vector2 and Mathf members are calls
         // into the game, about 13 a dot on every frame of a hover; now 4 a frame (the plot's rectangle), whatever the dots.
         float[] px = points.Select(q => q.P.x).ToArray(), py = points.Select(q => q.P.y).ToArray();

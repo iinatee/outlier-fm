@@ -560,11 +560,7 @@ internal static class Loans
         {
             var peers = div.Players.Where(x => x.Apps >= MinPeerApps && x.Rating > 0).Select(x => x.Rating).ToList();
             n = peers.Count;
-            if (n >= 10)
-            {
-                float below = peers.Count(r => r < p.Rating - 0.001f), ties = peers.Count(r => Mathf.Abs(r - p.Rating) <= 0.001f);
-                pct = Mathf.Clamp(Mathf.RoundToInt(100f * (below + ties / 2f) / n), 0, 100);
-            }
+            if (n >= 10) pct = Scale.Percentile(peers, p.Rating, near: 0.001f);
         }
         if (p.Div != "" && p.Rating > 0)
         {

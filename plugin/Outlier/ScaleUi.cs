@@ -271,8 +271,10 @@ internal static class ScaleUi
     }
 
     private const float KeyH = 34f, KeyGap = 28f, KeyEdge = 20f, Caption = 58f, Point = 2.5f, Small = 1.3f, Button = 74f;
+    // the last step is 100 alone (0.10.7): no length on the ruler, so a block of its own a little apart from it
+    private const float BestGap = 5f, Best = 24f, BestSmall = 12f;
     // the width each form needs: the button; colours and button; with the figures; with the caption
-    private static readonly float[] Widths = { Button, 100 * Small + 18 + Button, 100 * Point + 18 + Button, Caption + 100 * Point + 18 + Button };
+    private static readonly float[] Widths = { Button, 100 * Small + BestGap + BestSmall + 18 + Button, 100 * Point + BestGap + Best + 18 + Button, Caption + 100 * Point + BestGap + Best + 18 + Button };
 
     private static void ShowKey(bool on)
     {
@@ -299,28 +301,31 @@ internal static class ScaleUi
         }
         if (wide >= 1)
         {
-            // a ruler from 0 to 100: each step as long as the points it covers, the figure where it starts under its edge
+            // a ruler from 0 to 99: each step as long as the points it covers, the figure where it starts under its edge; then 100
             float pt = wide == 1 ? Small : Point;
             var r = Percent;
             var ruler = new VisualElement();
-            ruler.style.width = 100 * pt; ruler.style.height = wide == 1 ? 8 : 26; ruler.style.flexShrink = 0;
+            float best = wide == 1 ? BestSmall : Best;
+            ruler.style.width = 100 * pt + BestGap + best; ruler.style.height = wide == 1 ? 8 : 26; ruler.style.flexShrink = 0;
             ruler.pickingMode = PickingMode.Ignore;
             k.Add(ruler);
             for (int i = 0; i < Scale.Steps; i++)
             {
-                float x = r.From[i] * pt, to = (i + 1 < Scale.Steps ? r.From[i + 1] : 100) * pt;
+                bool alone = i == Scale.Steps - 1;
+                float x = r.From[i] * pt + (alone ? BestGap : 0f), to = alone ? x + best : r.From[i + 1] * pt;
                 var bar = new VisualElement();
                 var bs = bar.style;
                 bs.position = Position.Absolute; bs.left = x; bs.top = 0; bs.height = 8;
-                bs.width = to - x - (i + 1 < Scale.Steps ? 1f : 0f);
+                bs.width = to - x - (i < Scale.Steps - 2 ? 1f : 0f);
                 bs.backgroundColor = Hex(r.At(i));
                 bar.pickingMode = PickingMode.Ignore;
-                Ends(bar, i, Scale.Steps); bs.marginLeft = 0;
+                if (alone) Ends(bar, 0, 1); else Ends(bar, i, Scale.Steps - 1);
+                bs.marginLeft = 0;
                 ruler.Add(bar); Bars.Add(bar);
                 if (wide < 2 || i == 0) continue;
                 var l = Lbl(ruler, r.From[i].ToString(), 11.5f, Soft);
                 var ls = l.style;
-                ls.position = Position.Absolute; ls.left = x - 13f; ls.width = 26; ls.top = 11; ls.height = 15;
+                ls.position = Position.Absolute; ls.left = (alone ? x + best / 2f : x) - 13f; ls.width = 26; ls.top = 11; ls.height = 15;
                 ls.unityTextAlign = TextAnchor.MiddleCenter; ls.whiteSpace = WhiteSpace.NoWrap;
                 ls.marginLeft = 0; ls.marginRight = 0; ls.paddingLeft = 0; ls.paddingRight = 0;
             }
@@ -413,7 +418,7 @@ internal static class ScaleUi
             int step = i;
             var b = Swatch(strip, Hex(_ramp.At(i)), bw, 34, _step == i, () => { _step = _step == step ? -1 : step; _again = true; });
             if (i > 0) b.style.marginLeft = gap;
-            var l = Lbl(b, pct && i == 0 ? "0\u20139" : _ramp.Names[i], 13, Ink, true); l.style.whiteSpace = WhiteSpace.NoWrap;
+            var l = Lbl(b, _ramp.Names[i], 13, Ink, true); l.style.whiteSpace = WhiteSpace.NoWrap;
         }
 
         if (_step >= 0)
@@ -425,7 +430,7 @@ internal static class ScaleUi
             _body.Add(box);
             var row = Row(box);
             row.style.alignItems = Align.Center; row.style.height = 24;
-            Lbl(row, $"Colour for {_ramp.Names[_step].Replace("Under", "under")}", 13, Text).style.flexGrow = 1;
+            Lbl(row, $"Colour for {_ramp.Names[_step]}", 13, Text).style.flexGrow = 1;
             if (_ramp.Own(_step) >= 0) ChipButton(row, $"Back to {_ramp.Base.Name}", false, () => Pick(() => _ramp.Set(_step, -1)), PopKeep);
             const float g2 = 5f, sw = (Inner - 26f - 11 * g2) / 12f;
             for (int r = 0; r < 2; r++)

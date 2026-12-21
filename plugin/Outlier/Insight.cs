@@ -525,13 +525,8 @@ internal static class Insight
     internal static bool Ok(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
     internal static float Place(int rank, int n) => n <= 1 ? 1f : 1f - (rank - 1f) / (n - 1f);
 
-    // percentile among the values, ties halved; the better end is 100 when lower is better too
-    internal static int Pct(float[] all, float v, bool lower)
-    {
-        int below = 0, eq = 0;
-        foreach (var a in all) { if (a == v) eq++; else if (lower ? a > v : a < v) below++; }
-        return Math.Clamp((int)Math.Round(100.0 * (below + 0.5 * eq) / Math.Max(1, all.Length)), 0, 100);
-    }
+    // percentile among the values; the better end is 100 when lower is better too
+    internal static int Pct(float[] all, float v, bool lower) => Scale.Percentile(all, v, lower);
 
     internal static string Fmt(float v, int dp) => v.ToString(dp == 0 ? "0" : dp == 1 ? "0.0" : "0.00", CultureInfo.InvariantCulture);
     internal static string Signed(float v, int dp) { string s = Fmt(Math.Abs(v), dp); return s.Trim('0', '.') == "" ? s : (v < 0 ? "\u2212" : "+") + s; }
