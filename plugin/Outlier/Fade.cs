@@ -273,9 +273,10 @@ internal static class Fade
     {
         var rect = r.El.worldBound;
         var box = new[] { rect.x, rect.y, rect.width, rect.height };
-        // the children's sizes: a panel that keeps its box while its content still grows is not still yet
+        // the children's sizes: a panel that keeps its box while its content still grows is not still yet (the first 8:
+        // each is two calls into the game, about 4 us each, for every held panel every frame)
         float sig = r.El.hierarchy.childCount;
-        int n = Math.Min(r.El.hierarchy.childCount, 40);
+        int n = Math.Min(r.El.hierarchy.childCount, 8);
         for (int k = 0; k < n; k++)
         {
             var l = r.El.hierarchy[k].layout;
