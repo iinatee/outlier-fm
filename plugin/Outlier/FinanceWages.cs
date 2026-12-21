@@ -154,7 +154,8 @@ internal static class FinanceWages
     private static void Req(R r, string path, Action<TypedValue> sink)
     {
         bool done = false;
-        Handles.Add(Fm.Request(r.Src, path, v => { if (done) return; done = true; r.Got++; _gotVer++; try { sink(v); } catch { } }));
+        bool got = false;   // 0.10.6: a value after a first null answer is still taken (as Contracts.Req)
+        Handles.Add(Fm.Request(r.Src, path, v => { if (got) return; if (!done) { done = true; r.Got++; } if (v == null) return; got = true; _gotVer++; try { sink(v); } catch { } }));
     }
 
     private static string Str(TypedValue v) { try { return Fm.Text(v?.AsString() ?? ""); } catch { return ""; } }
@@ -193,13 +194,16 @@ internal static class FinanceWages
             double t = !double.IsNaN(r.Num) ? r.Num * factor : ContractPlan.ParseMoney(r.Text).Value;
             r.L.Total = double.IsNaN(t) ? 0 : t;
         }
-        var groups = WageMix.Mix(Rows.Where(r => r.L.Name != "").Select(r => r.L));
+        var lines = Rows.Where(r => r.L.Name != "").Select(r => r.L).ToList();
+        var totals = lines.Where(l => WageMix.IsTotal(l, lines)).ToList();   // 0.10.6: FM's own "Overall" row is left out
+        var groups = WageMix.Mix(lines);
         double all = groups.Sum(g => g.Total);
         int players = groups.Sum(g => g.Players);
         Draw(groups, all, players, sym, unit);
         Note($"built: {Rows.Count} types, {players} players, basic bill {ContractPlan.Money(all, sym)}{(unit != "" ? " " + unit : "")}; factor {factor.ToString(CultureInfo.InvariantCulture)} ({votes.Values.Sum()} rows checked against FM's text, e.g. '{Rows.Select(r => r.Text).FirstOrDefault(t => t != "")}'); "
             + string.Join(", ", groups.Select(g => $"{g.Name} {g.Players} / {(g.Share * 100).ToString("0", CultureInfo.InvariantCulture)}%"))
-            + (Rows.Any(r => r.L.Name != "" && WageMix.GroupOf(r.L.Name) == 4) ? "; in Others: " + string.Join(", ", Rows.Where(r => r.L.Name != "" && WageMix.GroupOf(r.L.Name) == 4).Select(r => r.L.Name)) : ""));
+            + (lines.Any(l => !totals.Contains(l) && WageMix.GroupOf(l.Name) == 4) ? "; in Others: " + string.Join(", ", lines.Where(l => !totals.Contains(l) && WageMix.GroupOf(l.Name) == 4).Select(l => $"{l.Name} ({l.Players})")) : "")
+            + (totals.Count > 0 ? "; left out as FM's total: " + string.Join(", ", totals.Select(l => $"{l.Name} ({l.Players} players, {ContractPlan.Money(l.Total, sym)})")) : "; no total row found"));
     }
 
     private static void Draw(List<WageMix.Group> groups, double all, int players, string sym, string unit)

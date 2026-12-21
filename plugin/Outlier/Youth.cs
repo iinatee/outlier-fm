@@ -284,7 +284,7 @@ internal static class Youth
             try { raw = v?.AsString() ?? ""; } catch { return; }
             var s = Fm.Text(raw);
             if (s.Length == 0 || s.StartsWith("FM.", StringComparison.Ordinal)) return;
-            r.Named = true; r.P.Name = s; r.P.Raw = raw;
+            r.Named = true; r.P.Name = s; r.P.Raw = raw; r.P.Who = x;
             Check(r);
         }));
         Handles.Add(Fm.Request(x, "Age", v =>
@@ -420,7 +420,7 @@ internal static class Youth
     private static StreamedListView _list;
     private static Label _scope;
     private static readonly ColUi[] Cols = new ColUi[2];
-    private static int _part, _stamp, _fillStamp = -1, _fillPass = -1, _fillIdx, _fitVer = -1, _chipsVer = -1, _fills, _fillFrames;
+    private static int _part, _stamp, _fillStamp = -1, _fillPass = -1, _fillIdx, _fitVer = -1, _ratVer = -1, _chipsVer = -1, _fills, _fillFrames;
     private static bool _want, _changed, _boxOn, _filledOnce, _fresh, _broken, _measured, _toldUnmeasured, _rulersMadeOnce;
     private static float _next, _fastUntil, _attachedAt, _needed, _room, _width, _swH = -1f, _boxH = -1f;
     private static double _fillMs, _makeMs;
@@ -667,11 +667,11 @@ internal static class Youth
         if (!Need(now, YouthRank.MostShown(room, _lines.Count))) { if (!_boxOn) _want = false; return; }
         _want = true;
         _needed = needed; _room = room; _width = width;
-        var fit = YouthRank.Fit(width, room, _lines.Count, _needN, _needT);
-        if (_fitVer != _ver || fit.Cols != _fit.Cols || fit.Per != _fit.Per || fit.Shown != _fit.Shown || Mathf.Abs(fit.RowH - _fit.RowH) > 0.05f
+        var fit = YouthRank.Fit(width, room, _lines.Count, _needN + YouthRank.NameRoom, _needT);
+        if (_fitVer != _ver || _ratVer != Ratings.Version || fit.Cols != _fit.Cols || fit.Per != _fit.Per || fit.Shown != _fit.Shown || Mathf.Abs(fit.RowH - _fit.RowH) > 0.05f
             || Mathf.Abs(fit.NameW - _fit.NameW) > 0.25f || Mathf.Abs(fit.TeamW - _fit.TeamW) > 0.25f)
         {
-            _fit = fit; _fitVer = _ver; _stamp++;
+            _fit = fit; _fitVer = _ver; _ratVer = Ratings.Version; _stamp++;
         }
         if (_boxOn || _filledOnce && _fillStamp == _stamp) Apply();   // a box coming back shows once filled for its size
     }
@@ -1137,6 +1137,14 @@ internal static class Youth
         if (r.Raw != p.Raw || r.Name != p.Name || r.Ranked != ranked)
         {
             r.NameCell.Clear();
+            Il2CppSystem.Object who = null;
+            try { who = (p.Who as TypedValue)?.Get(); } catch { }
+            if (PlayerIcon.For(r.NameCell, who, () => new Tip.Info { Title = p.Name, Note = "FM's player card isn't available here." }, FaceSize.Small, Faces.Id(p.Raw, p.Name)) == null)
+            {
+                var gap = new VisualElement();   // no player to show: the names stay in line
+                gap.style.width = YouthRank.NameRoom; gap.style.flexShrink = 0;
+                r.NameCell.Add(gap);
+            }
             var n = NameLink(r.NameCell, p.Raw, p.Name, 12.5f, ranked ? Text : Soft);
             Fill(n);
             r.Raw = p.Raw; r.Name = p.Name;
@@ -1148,8 +1156,9 @@ internal static class Youth
         Set(r.Age, float.IsNaN(p.Age) ? "-" : p.Age.ToString("0", CultureInfo.InvariantCulture));
         Set(r.Apps, p.AppsText.Length > 0 ? p.AppsText : float.IsNaN(p.Apps) ? "-" : p.Apps.ToString("0", CultureInfo.InvariantCulture));
         Set(r.Rating, YouthRank.RatingText(p.Rating));   // the text the places are given on
-        // ranked: the band of the player's place among the ranked (Outlier's four bands); unranked: muted
-        Color col = ranked ? Charts.Band(_ranked <= 1 ? 0.5f : 1f - (line.Place - 1f) / (_ranked - 1f)) : Muted;
+        // ranked: as every average rating (0.10.7: it was the place among our own youth, so a figure had another colour here
+        // than on the player's page); unranked: muted
+        Color col = ranked ? RatingCol(p.Rating) : Muted;
         if (col != r.RatCol) { r.Rating.style.color = col; r.RatCol = col; }
         if (!r.On) { r.Row.style.display = DisplayStyle.Flex; r.On = true; }
     }

@@ -259,6 +259,7 @@ internal static class Charts
         {
             var el = labels[i]?.m_element;
             if (el == null) continue;
+            if (sc != null && sc.Kind == Kind.Attribute && Pair(el, ref changed)) continue;
             Color col;
             if (sc != null && sc.Fill != null && i < sc.Fill.Length) col = sc.Fill[i];
             else if (sc != null && sc.Kind == Kind.Attribute) continue;
@@ -278,6 +279,33 @@ internal static class Charts
             else TintTexts(el, col, 0);
         }
         return changed;
+    }
+
+    // 0.10.7 (Nathan 21 Dec 22:59 "Attributes should be coloured on player comparison"): a comparison's label holds two
+    // numbers, #subject_Value and #comparison_Value: each in its own attribute's colour (they shared the slice's).
+    private static readonly Dictionary<IntPtr, (TextElement A, TextElement B)> Pairs = new();
+
+    private static bool Pair(VisualElement el, ref int changed)
+    {
+        if (!Pairs.TryGetValue(el.Pointer, out var p) || p.A != null && p.A.panel == null)
+        {
+            if (Pairs.Count > 400) Pairs.Clear();
+            p = (Named(el, "subject_Value", 0)?.TryCast<TextElement>(), Named(el, "comparison_Value", 0)?.TryCast<TextElement>());
+            if (p.A == null && el.hierarchy.childCount == 0) return false;   // FM fills the label later: looked for again
+            Pairs[el.Pointer] = p;
+        }
+        if (p.A == null || p.B == null) return false;
+        Own(p.A, ref changed); Own(p.B, ref changed);
+        return true;
+    }
+
+    private static void Own(TextElement t, ref int changed)
+    {
+        float v = Ratings.Parse(t.text);
+        if (!(v >= 1f && v <= 20f)) return;
+        var col = AttrColour(v);
+        var cur = t.style.color;
+        if (cur.keyword != StyleKeyword.Undefined || cur.value != col) { t.style.color = col; changed++; }
     }
 
     // Every 0.5 s on analysis pizzas: keep labels whole (Unclip) and inside the chart (FitLabels).

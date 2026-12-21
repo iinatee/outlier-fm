@@ -434,6 +434,8 @@ internal static class Loans
                 tag.style.backgroundColor = Hex(0x1A222D);
                 KeyFindings.Border(tag, 1, new Color(c.r, c.g, c.b, 0.55f));
                 KeyFindings.Radius(tag, 4);
+                var who = p;
+                PlayerIcon.For(tag, Got(p.Src), () => new Tip.Info { Title = who.Name, Note = "FM's player card isn't available here." }, FaceSize.Tiny, Faces.Id(p.Raw, p.Name));
                 NameLink(tag, p.Raw, p.Name, 12, Text, true);
                 Lbl(tag, "  " + string.Join(", ", why), 11.5f, c);
             }
@@ -445,6 +447,8 @@ internal static class Loans
         Note($"summary: {ps.Count} loanees, " + string.Join(", ", ps.GroupBy(p => p.Status).Select(g => $"{g.Key} {g.Count()}")) +
              $"; first: {ps[0].Name} agreed '{ps[0].Agreed}' actual '{ps[0].Actual}' apps {ps[0].Apps} rating {F2(ps[0].Rating)} last5 {F2(ps[0].Last5)} happy '{ps[0].Happy}' div '{ps[0].Div}'");
     }
+
+    private static Il2CppSystem.Object Got(TypedValue v) { try { return v?.Get(); } catch { return null; } }
 
     private static string Short(string s) => string.IsNullOrEmpty(s) ? "unknown" : s;
 
@@ -560,11 +564,7 @@ internal static class Loans
         {
             var peers = div.Players.Where(x => x.Apps >= MinPeerApps && x.Rating > 0).Select(x => x.Rating).ToList();
             n = peers.Count;
-            if (n >= 10)
-            {
-                float below = peers.Count(r => r < p.Rating - 0.001f), ties = peers.Count(r => Mathf.Abs(r - p.Rating) <= 0.001f);
-                pct = Mathf.Clamp(Mathf.RoundToInt(100f * (below + ties / 2f) / n), 0, 100);
-            }
+            if (n >= 10) pct = Scale.Percentile(peers, p.Rating, near: 0.001f);
         }
         if (p.Div != "" && p.Rating > 0)
         {

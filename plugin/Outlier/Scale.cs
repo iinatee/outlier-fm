@@ -49,11 +49,14 @@ internal static class Scale
     // ---- the two scales --------------------------------------------------------------------------------------------
     // 0.10.3 (Nathan 21 Dec 22:28: the five colours for attributes, "option C for the data hub, and split the percentiles into
     // 8. This will be particularly useful for player comparisons"): attributes and percentiles are coloured, and changed in the
-    // game, each on their own. The percentile steps lie evenly about 50, narrower at the two ends and next to the middle.
+    // game, each on their own.
+    // 0.10.7 (Nathan 21 Dec 22:59: "100th percentile should stand out from 90th percentile ... I want them pretty even: 0-14,
+    // 15-29, 30-44, 45-59, 60-74, 75-89, 90-99, 100. With the same colours"): his limits; see Percentile for who is the 100th.
 
     // step -> the lowest value it colours; the scale's own look
     private static readonly int[] AttrFrom = { 1, 5, 8, 10, 12, 14, 16, 20 };
-    private static readonly int[] PctFrom = { 0, 10, 25, 40, 50, 60, 75, 90 };
+    private static readonly int[] PctFrom = { 0, 15, 30, 45, 60, 75, 90, 100 };
+    private static readonly int[] PctFromOld = { 0, 10, 25, 40, 50, 60, 75, 90 };   // until 0.10.6, in a line saved then
     private const string AttrLook = "clear", PctLook = "gradient";
 
     internal static readonly Ramp Attributes, Percentiles;
@@ -62,6 +65,7 @@ internal static class Scale
     internal sealed class Ramp
     {
         private readonly int _first;                 // this scale's first number in _stepOf
+        private readonly int[] _was;                 // the limits a line in outlier.cfg may still name (null: never moved)
         internal readonly int[] From;
         internal readonly string[] Names;            // how the key names each step
         internal readonly Preset Default;
@@ -69,7 +73,7 @@ internal static class Scale
         private readonly int[] _own = { -1, -1, -1, -1, -1, -1, -1, -1 };   // step -> swatch, -1: the preset's
         private readonly uint[] _now = new uint[Steps];
 
-        internal Ramp(int first, int[] from, string[] names, string look) { _first = first; From = from; Names = names; Base = Default = Find(look); Apply(); }
+        internal Ramp(int first, int[] from, string[] names, string look, int[] was = null) { _first = first; _was = was; From = from; Names = names; Base = Default = Find(look); Apply(); }
 
         internal int Own(int step) => _own[step];
         internal bool Edited => _own.Any(o => o >= 0);
@@ -112,11 +116,13 @@ internal static class Scale
             var parts = (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
             Array.Fill(_own, -1);
             Base = Default;
+            // one limit only the old scale had: the whole line was written by it
+            bool old = _was != null && parts.Any(p => int.TryParse(p.Split('=')[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int f) && Array.IndexOf(From, f) < 0 && Array.IndexOf(_was, f) >= 0);
             for (int k = 0; k < parts.Count; k++)
             {
                 if (k == 0 && !parts[k].Contains('=')) { var b = Find(parts[k]); if (b != null) Base = b; else ok = false; continue; }
                 var kv = parts[k].Split('=');
-                int step = kv.Length == 2 && int.TryParse(kv[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from) ? Array.IndexOf(From, from) : -1;
+                int step = kv.Length == 2 && int.TryParse(kv[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from) ? Array.IndexOf(old ? _was : From, from) : -1;
                 if (step >= 0 && int.TryParse(kv[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sw) && sw >= 1 && sw <= Swatches.Length) _own[step] = sw - 1;
                 else ok = false;
             }
@@ -139,7 +145,7 @@ internal static class Scale
     {
         foreach (uint c in Fixed) _stepOf[c] = -1;
         Attributes = new Ramp(0, AttrFrom, new[] { "1\u20134", "5\u20137", "8\u20139", "10\u201311", "12\u201313", "14\u201315", "16\u201319", "20" }, AttrLook);
-        Percentiles = new Ramp(Steps, PctFrom, new[] { "Under 10", "10\u201324", "25\u201339", "40\u201349", "50\u201359", "60\u201374", "75\u201389", "90+" }, PctLook);
+        Percentiles = new Ramp(Steps, PctFrom, new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, PctLook, PctFromOld);
     }
 
     // The colour, moved by a hair's breadth (1 in 255 of one channel) while another step has it in this session.
@@ -179,8 +185,31 @@ internal static class Scale
     internal static uint SlightlyLow => Percentiles.At(2);
     internal static uint SlightlyGood => Percentiles.At(5);
 
-    // A match rating out of 10. 0: no colour (below 7.0 it stays text, as before).
-    internal static uint Rating(float r) => r >= 7.5f ? Good : r >= 7.0f ? Mid : 0;
+    // One match's rating out of 10, in FM's five bands (an average rating goes by its percentile: Ratings).
+    internal static uint Match(float r) => Attributes.At(!(r >= 6f) ? 0 : r < 7f ? 2 : r < 8f ? 4 : r < 9f ? 6 : 7);
+
+    // ---- percentiles -----------------------------------------------------------------------------------------------
+    // 0.10.7: the one way a percentile is worked out: how many of the OTHERS a figure beats, ties halved, so the best of a
+    // group is the 100th and the worst the 0th whatever its size. Before, it was the share of the group below it, itself
+    // counted half: the best of 27 strikers came out as the 98th and nobody could ever have the 100th's colour. 100 is kept
+    // for the best alone: second of 400 is the 99th, not rounded up.
+    // below, level: how many of the group's n figures are lower than this one, and equal to it (itself among them).
+    // level 0: the figure is not one of the group's, and stands between the two it falls between.
+    internal static int Percentile(int below, int level, int n, bool lowerIsBetter = false)
+    {
+        if (n <= 1) return 50;
+        if (lowerIsBetter) below = n - below - level;
+        double p = (level > 0 ? below + (level - 1) / 2.0 : below - 0.5) / (n - 1);
+        return p >= 1 ? 100 : Math.Clamp((int)Math.Round(100 * p, MidpointRounding.ToEven), 0, 99);
+    }
+
+    // near: how far apart two figures may be and still be level
+    internal static int Percentile(IEnumerable<float> all, float v, bool lowerIsBetter = false, float near = 0f)
+    {
+        int below = 0, level = 0, n = 0;
+        foreach (float a in all) { n++; if (MathF.Abs(a - v) <= near) level++; else if (a < v) below++; }
+        return Percentile(below, level, n, lowerIsBetter);
+    }
 
     // FM's own grade of a stat, read from the colour FM gives its number. FM may take that colour from the skin's
     // variables, so the scales' colours are looked for first (-1: not one of them; the caller then goes by hue).

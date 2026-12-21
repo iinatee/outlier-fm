@@ -62,6 +62,8 @@ static string Svg(InsightScene.Scene s, float w, float h)
         {
             float cx = t.X - InsightScene.IconW / 2, cy = t.Y + t.Size * InsightScene.LineH / 2;
             if (t.Plate) o.Append($"<rect x='{t.X - InsightScene.IconW}' y='{t.Y}' width='{InsightScene.IconW}' height='{t.Size * InsightScene.LineH}' fill='#{InsightScene.CBack:X6}' fill-opacity='0.82'/>");
+            // the player's picture before it, in a row of ours (Faces): its empty circle
+            if (t.Face > 0f) o.Append($"<circle cx='{t.X - FaceSize.RowRoom(t.Face) + t.Face / 2}' cy='{cy}' r='{t.Face / 2}' fill='#fff' fill-opacity='0.12'/>");
             o.Append($"<circle cx='{cx}' cy='{cy - 2.5f}' r='2.8' fill='#8A95A5'/><path d='M{cx - 4.9f} {cy + 5.7f} a4.9 4.9 0 0 1 9.8 0 z' fill='#8A95A5'/>");
         }
         o.Append($"<text x='{t.X}' y='{t.Y + t.Size * 1.02f}' font-size='{t.Size}' fill='#{t.Rgb:X6}' {(t.Bold ? "font-weight='700'" : "")} text-anchor='{(t.Align < 0 ? "start" : t.Align > 0 ? "end" : "middle")}'>{WebUtility.HtmlEncode(t.S)}</text>");

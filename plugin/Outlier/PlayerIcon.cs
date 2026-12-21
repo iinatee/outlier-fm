@@ -32,12 +32,19 @@ internal static class PlayerIcon
     private static int _seq, _made, _shows;
     private static readonly List<object> Keep = new();
 
+    // 0.10.8 (Nathan 21 Dec 22:59: "I want the small player image shown on the player row, like it is in the squad screen. The
+    // hover icon needs to be the same as it is there too"): the icon is FM's own, by FM's style class for it, at the size and
+    // spacing of FM's squad table (12 in a 16 hot spot, 2 before the name); a player's row has the player's picture before
+    // it (Faces), as there.
+    //
     // 0.9.4 (Nathan 21 Dec 21:09: "I don't like how big the player hover icon is, and that isn't present NEARLY enough
     // throughout the data hub"): the icon is a small bare glyph and can stand beside any number of names, the same player's
     // as often as needed. FM's card (a whole template of player report tiles) is made only when an icon is first hovered,
     // the way MatchCard makes its card on a click, and the last MaxCards are kept; before, every icon on screen had its own
     // from the start, and one player could have only one icon (it moved from list to list).
-    internal const float Size = 14f, Gap = 6f, Room = Size + Gap;   // what a name cell sets aside for it
+    internal const float Size = 16f, Gap = 2f, Room = Size + Gap;   // what a name cell sets aside for it
+    private const float GlyphSize = 12f;
+    private const string FmIcon = "ui-concepts-object-preview_small";
     private const int MaxCards = 12;
 
     private sealed class Icon
@@ -82,13 +89,13 @@ internal static class PlayerIcon
 
     private static readonly Color Idle = KeyFindings.Hex(0x8A95A5), HotC = KeyFindings.Hex(0xE3E8EE);
 
-    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null) =>
-        player == null ? null : Make(parent, player, null, fallback);
-
-    // For a name whose player isn't in hand: found on the first hover. An icon whose player can't be found shows the
-    // fallback tip.
-    public static VisualElement For(VisualElement parent, Func<Il2CppSystem.Object> find, Func<Tip.Info> fallback) =>
-        find == null ? null : Make(parent, null, find, fallback);
+    // face: the size of the player's picture before the icon (0: none), kept under id (Faces.Id).
+    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null, float face = 0f, string id = null)
+    {
+        if (player == null) return null;
+        if (face > 0f && id != null) Faces.Add(parent, face, () => id, () => player);
+        return Make(parent, player, null, fallback);
+    }
 
     // ---- a name's player -----------------------------------------------------------------------------------------------
     //
@@ -104,8 +111,11 @@ internal static class PlayerIcon
 
     // An icon for a name on the Data Hub. name is asked for at the hover: it may still be on its way when the row is made.
     // scope: as Tip.Add's (FM's tile, whose button lies over the graph the icon is in).
-    internal static VisualElement ForName(VisualElement parent, Func<string> name, bool own, VisualElement scope = null) =>
-        Make(parent, null, () => Player(name(), own), () => TipFor(name(), own), scope);
+    internal static VisualElement ForName(VisualElement parent, Func<string> name, bool own, VisualElement scope = null, float face = 0f, Func<string> raw = null)
+    {
+        if (face > 0f) Faces.Add(parent, face, () => Faces.Id(raw?.Invoke(), name(), own), () => Player(name(), own));
+        return Make(parent, null, () => Player(name(), own), () => TipFor(name(), own), scope);
+    }
 
     private static Il2CppSystem.Object Player(string name, bool own)
     {
@@ -139,22 +149,25 @@ internal static class PlayerIcon
             var ic = new Icon { Player = player, Find = find, Fallback = fallback, MadeAt = Time.realtimeSinceStartup };
             var holder = new VisualElement { name = "olr-player-icon" };
             var s = holder.style;
-            s.width = Size; s.height = Size + 6; s.flexShrink = 0; s.marginRight = Gap;   // taller than the glyph: easy to hit
+            s.width = Size; s.height = Size + 6; s.flexShrink = 0; s.marginRight = Gap;   // taller than the icon: easy to hit
+            s.alignItems = Align.Center; s.justifyContent = Justify.Center;
             holder.AddToClassList("HasSIClickable");
             ic.Holder = holder;
 
-            // The glyph: head and shoulders, no ring (it stands beside every name, so it stays quiet until hovered).
+            // FM's icon by its class: FM's sheets give it the picture, and its quiet look until hovered (Light). Where they
+            // don't, a head and shoulders is drawn, as before 0.10.8.
             var glyph = new VisualElement();
             glyph.pickingMode = PickingMode.Ignore;
-            glyph.style.position = Position.Absolute;
-            glyph.style.left = 0; glyph.style.top = 0; glyph.style.right = 0; glyph.style.bottom = 0;
+            glyph.AddToClassList(FmIcon);
+            glyph.style.width = GlyphSize; glyph.style.height = GlyphSize; glyph.style.flexShrink = 0;
             holder.Add(glyph);
             ic.Glyph = glyph;
             KeyFindings.Paint(glyph, (p, r) =>
             {
+                if (HasPicture(glyph)) return;
                 var c = r.center;
-                float R = Size / 2f - 1f;
-                p.fillColor = ic.Hot ? HotC : Idle;
+                float R = GlyphSize / 2f;
+                p.fillColor = HotC;
                 p.BeginPath(); p.Arc(new Vector2(c.x, c.y - R * 0.42f), R * 0.46f, 0f, 360f); p.Fill();
                 p.BeginPath();
                 p.Arc(new Vector2(c.x, c.y + R * 0.95f), R * 0.82f, 180f, 360f);
@@ -183,6 +196,18 @@ internal static class PlayerIcon
             Out.Line("playericon: " + e.GetType().Name + ": " + e.Message);
             return null;
         }
+    }
+
+    // FM's icon is at 65% until hovered (its sheet's own values, with its 0.15 s between them).
+    private static void Light(Icon ic) { if (ic.Hot) ic.Glyph.style.opacity = 1f; else ic.Glyph.style.opacity = StyleKeyword.Null; }
+
+    private static int _iconNotes;
+    private static bool HasPicture(VisualElement glyph)
+    {
+        bool has = false;
+        try { var b = glyph.resolvedStyle.backgroundImage; has = b.texture != null || b.sprite != null || b.vectorImage != null; } catch { }
+        if (_iconNotes++ < 1) Out.Line(has ? "playericon: FM's own icon" : "playericon: FM's sheets gave no icon; Outlier's drawn");
+        return has;
     }
 
     // The icon's card from FM's template, on its first hover (or its first since the card was dropped): bound under the
@@ -271,22 +296,28 @@ internal static class PlayerIcon
 
     private static bool Load()
     {
-        // By reflection: the extension class's other overloads name Addressables types, which this build
-        // doesn't reference (the game has them at run time).
-        System.Reflection.MethodInfo load = null;
+        _vta = LoadTemplate(ContentGuid, Keep);
+        if (_vta == null) { _failed = true; Out.Line("playericon: FM's player card template did not load"); return false; }
+        Out.Line("playericon: FM's player card template loaded");
+        return true;
+    }
+
+    // One of FM's templates by its GUID, with its load handle kept (null: not loaded). By reflection: the extension class's
+    // other overloads name Addressables types, which this build doesn't reference (the game has them at run time).
+    internal static VisualTreeAsset LoadTemplate(string guid, List<object> keep)
+    {
         foreach (var m in typeof(SI.Core.VisualTreeAssetExtensions).GetMethods())
         {
             if (m.Name != "LoadVisualTreeAsset") continue;
             var ps = m.GetParameters();
-            if (ps.Length == 2 && ps[0].ParameterType == typeof(string)) { load = m; break; }
+            if (ps.Length != 2 || ps[0].ParameterType != typeof(string)) continue;
+            var args = new object[] { guid, null };
+            var vta = m.Invoke(null, args) as VisualTreeAsset;
+            keep.Add(args[1]);
+            return vta;
         }
-        if (load == null) { _failed = true; Out.Line("playericon: no LoadVisualTreeAsset(string, out handle)"); return false; }
-        var args = new object[] { ContentGuid, null };
-        _vta = load.Invoke(null, args) as VisualTreeAsset;
-        Keep.Add(args[1]);
-        if (_vta == null) { _failed = true; Out.Line("playericon: FM's player card template did not load"); return false; }
-        Out.Line("playericon: FM's player card template loaded");
-        return true;
+        Out.Line("playericon: no LoadVisualTreeAsset(string, out handle)");
+        return null;
     }
 
     // FM's own manipulator (now on the icon) shows the card; if it hasn't after a moment, ask the frame directly.
@@ -295,7 +326,7 @@ internal static class PlayerIcon
         float now = Time.realtimeSinceStartup;
         ic.Hot = true;
         ic.EnterAt = now;
-        ic.Glyph.MarkDirtyRepaint();
+        Light(ic);
         if (ic.Empty) return;
         if (ic.Card == null) { _want = ic; return; }   // made from Tick once the pointer has rested on it: sweeping down a list makes none
         if (Carded.Remove(ic)) Carded.Add(ic);   // the last one hovered goes last
@@ -551,7 +582,7 @@ internal static class PlayerIcon
     {
         ic.Hot = false;
         ic.EnterAt = 0;
-        ic.Glyph.MarkDirtyRepaint();
+        Light(ic);
         var vis = Tooltip.s_visuals;
         if (vis == null || ic.Tip == null) return;
         try { if (vis.ActiveTooltip != null && vis.ActiveTooltip.Pointer == ic.Tip.Pointer) vis.DelayedHide(); } catch { }

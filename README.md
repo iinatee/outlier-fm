@@ -72,7 +72,7 @@ folder of your own (FM's files are never committed here), then run
 **Settings** (from 0.8.0): `BepInEx\config\outlier.cfg`, written with every switch on the first time FM starts with the
 plugin. Each view has a switch under `[Views]` (HoverCard, KeyFindings, CompetitionColours, ZoneMaps, FormationAnalysis,
 MatchCard, FixtureStats, MatchUp, Loans, YouthSetup, SquadPlanner, Staff, Finances, ClubOverview, Comparison,
-Transitions): `false` means FM shows its own screen there. Changes take effect the next time FM starts. The plugin runs
+Transitions, RatingColours, PlayerPictures and others, each with a line in the file on what it does): `false` means FM shows its own screen there. Changes take effect the next time FM starts. The plugin runs
 only on the FM builds it was made for (`Settings.KnownFm`, the same list as `fmversions.py`); on any other it stays off
 and logs why, unless `[Safety] RunOnUnknownFmVersion = true`. A view whose code fails 20 times within 30 seconds stops
 for the rest of the session (one `settings:` line in the log) instead of failing every frame. `[Privacy] NamesInLogs`

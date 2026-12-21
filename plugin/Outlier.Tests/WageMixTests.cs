@@ -70,4 +70,48 @@ public class WageMixTests
         Assert.Equal(0, g[0].Total);
         Assert.Equal(0, g[0].Share);
     }
+
+    // 0.10.6: the run of 0.10.3 counted FM's own "Overall" row (103 players, £1,025,021) as a type
+    [Fact]
+    public void FMs_overall_row_is_not_a_type()
+    {
+        var lines = new List<WageMix.Line>
+        {
+            new() { Name = "Star Player", Players = 8, Total = 517000 },
+            new() { Name = "Squad Player", Players = 18, Total = 335000 },
+            new() { Name = "Fringe Player", Players = 9, Total = 53900 },
+            new() { Name = "Hot Prospect for the Future", Players = 68, Total = 119121 },
+            new() { Name = "Overall", Players = 103, Total = 1025021 },
+        };
+        var g = WageMix.Mix(lines);
+        Assert.Equal(4, g.Count);
+        Assert.Equal(103, g.Sum(x => x.Players));
+        Assert.Equal(1025021, g.Sum(x => x.Total), 3);
+        Assert.Equal(517000 / 1025021.0, g[0].Share, 6);
+        Assert.DoesNotContain(g, x => x.Name == "Others");
+    }
+
+    [Fact]
+    public void A_total_row_is_found_by_its_sums_in_any_language()
+    {
+        var lines = new List<WageMix.Line>
+        {
+            new() { Name = "Star Player", Players = 2, Total = 2000 },
+            new() { Name = "Squad Player", Players = 3, Total = 1500 },
+            new() { Name = "Gesamt", Players = 5, Total = 3501 },
+        };
+        Assert.True(WageMix.IsTotal(lines[2], lines));
+        Assert.False(WageMix.IsTotal(lines[0], lines));
+        Assert.Equal(5, WageMix.Mix(lines).Sum(x => x.Players));
+        // a real type that happens to have as many players as the rest, but not their wages, stays
+        var other = new List<WageMix.Line>
+        {
+            new() { Name = "Star Player", Players = 2, Total = 2000 },
+            new() { Name = "Squad Player", Players = 3, Total = 1500 },
+            new() { Name = "Not Needed", Players = 5, Total = 900 },
+        };
+        Assert.False(WageMix.IsTotal(other[2], other));
+        Assert.Equal(10, WageMix.Mix(other).Sum(x => x.Players));
+        Assert.True(WageMix.IsTotal(new WageMix.Line { Name = "<b>Overall</b>", Players = 1, Total = 1 }, other));
+    }
 }

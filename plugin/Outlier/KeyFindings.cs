@@ -52,6 +52,7 @@ internal static class KeyFindings
     internal static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     internal static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
     internal static readonly Color RowLine = Hex(0x1C2530);   // between rows: just enough to follow one across
+    internal static readonly Color Divide = Hex(0x27323F);    // between the parts of a screen that stand side by side
     internal static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5);
     internal static readonly Color Track = Hex(0x1F2935), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
 
@@ -779,8 +780,11 @@ internal static class KeyFindings
         _next2 = null;
         _stepMs = _content != null && _content.childCount == 0 ? 3.5 : 2.5;
         _steps = Build(m).GetEnumerator();
+        _stepNo = 0;
         // 0.7.78 (code sweep 18 Dec): the first step runs on the next frame (Tick), not in the frame that read FM's tiles
     }
+
+    private static int _stepNo, _slowSteps;
 
     private static void RunSteps()
     {
@@ -789,6 +793,7 @@ internal static class KeyFindings
         while (_steps != null)
         {
             bool more;
+            long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
             try { more = _steps.MoveNext(); }
             catch (Exception e)
             {
@@ -800,6 +805,10 @@ internal static class KeyFindings
                 _sig = null;   // try again at the next look
                 return;
             }
+            // 0.10.7: the 0.10.3 run had one step of 39 ms whose cause its log can't tell
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - s0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            _stepNo++;
+            if (ms > 12 && _slowSteps++ < 6) Out.Line($"keyfindings: slow build step {_stepNo}: {ms:0.0} ms ({_next2?.childCount ?? -1} parts built)");
             if (!more) { _steps = null; break; }
             if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > cap) break;
         }
@@ -863,7 +872,7 @@ internal static class KeyFindings
 
         var left = Panel(row1, "TEAM PROFILE", "Attacking and defending", null);
         left.style.flexGrow = 1.6f;
-        left.style.marginRight = 16;
+        Divider(row1, KfFit.RowGap);
         // 0.7.88: the tables' names whole (16:9: 85 units for up to 125): where the 1.6 : 1 split leaves them less, the
         // profile takes the width its pizza and tables need and the value columns narrow; the summary has the rest
         var tcols = KfFit.WideCols;
@@ -968,8 +977,8 @@ internal static class KeyFindings
                 var src = f.Scatter == null ? null : InsightPlot.FromScatter(f.Scatter, f.Title, f.Competition, f.Scatter.Points.Count(q => q.Own) == 1 && f.Scatter.Points.All(q => string.IsNullOrEmpty(q.Player)));
                 var plan = src == null ? null : InsightPlot.PlanNow(src);
                 if (src != null) src.Named = true;
+                if (i % perRow > 0) Divider(row2, KfFit.Gap);
                 var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Head : Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
-                if (i % perRow > 0) p.style.marginLeft = KfFit.Gap;
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
@@ -1051,8 +1060,8 @@ internal static class KeyFindings
         bool ready = Ready(_rulerName);
         float nameNeed = 0f;
         foreach (var l in lists) foreach (var e in l.Top) nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerName, ready, e.Name, 13.5f, true));
-        const float pad = SectionPad, rankW = 20f, valueW = 58f, gap = 10f;
-        float need = pad * 2 + 2 + rankW + PlayerIcon.Room + nameNeed + gap + valueW;
+        const float pad = SectionPad, rankW = 14f, valueW = 44f, gap = 8f;   // 0.10.8: the picture's room comes from here, so 21:9 still holds the eight in a row
+        float need = pad * 2 + 2 + rankW + FaceSize.RowRoom(FaceSize.Small) + nameNeed + gap + valueW;
         int perRow = Leaders.PerRow(lists.Count, contentW, need, KfFit.Gap);
         if (perRow < lists.Count) layout.Add($"leaders {perRow} a row (names up to {nameNeed:0})");
         yield return true;
@@ -1082,7 +1091,7 @@ internal static class KeyFindings
             b.style.flexGrow = 1; b.style.flexBasis = 0; b.style.minWidth = need;
             Section(b);
             b.style.paddingBottom = 6;
-            if (i % perRow > 0) b.style.marginLeft = KfFit.Gap;
+            if (i % perRow > 0) Divider(row, KfFit.Gap);
             row.Add(b);
             var hl = Lbl(b, head, 11, Muted);
             hl.style.letterSpacing = 1f; hl.style.marginBottom = 6;
@@ -1094,7 +1103,7 @@ internal static class KeyFindings
                 r.style.height = 26; r.style.alignItems = Align.Center;
                 var rk = Lbl(r, (k + 1).ToString(), 12, Muted);
                 rk.style.width = rankW; rk.style.flexShrink = 0;
-                PlayerIcon.For(r, p.Obj, () => PlayerTip(p));
+                PlayerIcon.For(r, p.Obj, () => PlayerTip(p), FaceSize.Small, Faces.Id(p.Raw, p.Name));
                 var nm = NameLink(r, p.Raw, p.Name, 13.5f, k == 0 ? Text : Soft, k == 0);
                 nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.minWidth = 0;
                 string vt = mi == -1 ? Whole(e.V) : mi == -2 ? e.V.ToString("0.00", CultureInfo.InvariantCulture) : mi == -3 ? Whole(e.V) : e.V.ToString("0.00", CultureInfo.InvariantCulture);
@@ -1111,8 +1120,10 @@ internal static class KeyFindings
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
-    // a match rating: the good band from 7.5, the middle one from 7.0
-    internal static Color RatingCol(float r) { uint c = Scale.Rating(r); return c == 0 ? Soft : Hex(c); }
+    // An average rating: the band of its percentile among the league's players (Ratings, 0.10.7); plain until the league is read.
+    internal static Color RatingCol(float r) { var p = Ratings.Pct(r); return p == null ? Soft : Hex(Scale.Band(p.Value)); }
+    // One match's rating: FM's bands, below 6, 6, 7, 8 and 9 up.
+    internal static Color MatchCol(float r) => Hex(Scale.Match(r));
     internal static Color Band(int p) => Hex(Scale.Band(p));
 
     internal static Color Family(League.Template t) => t?.Short switch
@@ -1162,8 +1173,8 @@ internal static class KeyFindings
         lensNote.style.unityTextAlign = TextAnchor.MiddleRight;
         LensChips(top, Keep);
 
-        // the table's inside: the content less the section's padding; the player column: its 12 + 12 padding, the hover
-        // icon and the longest name
+        // the table's inside: the content less the section's padding; the player column: its 12 + 12 padding, the
+        // picture, the hover icon and the longest name
         var players = Squad.Players.ToArray();   // a copy: Squad may refill its list while this waits a frame
         // 0.7.88 (review): the names measured 20 a step, so a big squad's can be spread over frames (the build stops a
         // frame's work at 2.5 ms between steps); the ruler looked at once, so every name is measured the same way
@@ -1175,7 +1186,7 @@ internal static class KeyFindings
             if (i % 20 == 19) yield return true;
         }
         // 21 Dec: TEMPLATE only repeats the group's heading unless a lens is on
-        var set = KfFit.Squad(contentW > 0f ? contentW - 2f * SectionPad : 0f, 24f + PlayerIcon.Room + nameNeed, template: League.Lens != null);
+        var set = KfFit.Squad(contentW > 0f ? contentW - 2f * SectionPad : 0f, 24f + FaceSize.RowRoom(FaceSize.Row) + nameNeed, template: League.Lens != null);
         if (set.Steps.Length > 0) layout.Add($"squad data view for names up to {nameNeed:0}: {set.Steps}");
         yield return true;
 
@@ -1192,9 +1203,8 @@ internal static class KeyFindings
         pin.Bar.style.borderBottomWidth = 1; pin.Bar.style.borderBottomColor = Line;
         pin.Bar.style.display = DisplayStyle.None;
         SquadHead(pin.Bar, set);
-        // the group's heading in a window of its own, foot down: the next group's heading pushes it up and out (TickPin)
-        pin.Clip.style.height = PinGroupH; pin.Clip.style.overflow = Overflow.Hidden; pin.Clip.style.justifyContent = Justify.FlexEnd;
-        pin.Bar.Add(pin.Clip);
+        // under them the heading of the group whose rows are on top (TickPin)
+        pin.Bar.Add(pin.Heads);
         // what follows the key measures, for each group's row (their names sit over the key measures' columns)
         float rest = 0;
         bool afterKey = false;
@@ -1211,9 +1221,8 @@ internal static class KeyFindings
                 group = p.Template;
                 first = false;
                 var g = GroupRow(t, set, group, rest);
-                g.style.marginTop = done == 1 ? 0 : 10;
-                var copy = GroupRow(pin.Clip, set, group, rest);
-                copy.style.flexShrink = 0;
+                if (done > 1) { g.style.marginTop = KfFit.GroupGap; g.style.borderTopWidth = 1; g.style.borderTopColor = Line; }
+                var copy = GroupRow(pin.Heads, set, group, rest);
                 copy.style.display = DisplayStyle.None;
                 pin.Groups.Add((g, copy));
             }
@@ -1244,7 +1253,7 @@ internal static class KeyFindings
                         var c1 = SquadCell(r, 0, false);
                         c1.style.alignItems = Align.Center;
                         var pp = p;
-                        PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp));   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
+                        PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp), FaceSize.Row, Faces.Id(p.Raw, p.Name));   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
                         Fill(NameLink(c1, p.Raw, p.Name, 13.5f, Text, true));
                         break;
                     }
@@ -1280,7 +1289,7 @@ internal static class KeyFindings
                         if (!trusted)
                         {
                             float w = col.W;
-                            if (col.W < 260f && set.Has("low")) { w += set.W("low"); lowTaken = true; }
+                            if (col.W < KfFit.NoteW && set.Has("low")) { w += set.W("low"); lowTaken = true; }
                             Fill(Lbl(SquadCell(r, w, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686)));
                             break;
                         }
@@ -1317,6 +1326,8 @@ internal static class KeyFindings
                 }
             }
         }
+        Rules(t, set);
+        Rules(pin.Bar, set);
         var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate.", 12, Muted);
         note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
@@ -1326,7 +1337,7 @@ internal static class KeyFindings
     private static void SquadHead(VisualElement parent, KfFit.SquadSet set)
     {
         var head = Row(parent);
-        head.style.height = 30;
+        head.style.height = KfFit.PinHeadH;
         foreach (var col in set.Cols)
         {
             var (h, right) = SquadHeads[col.Id];
@@ -1338,11 +1349,26 @@ internal static class KeyFindings
         }
     }
 
+    // The thin lines between the table's parts (KfFit.Rules), the same through the pinned heads and the rows.
+    private static void Rules(VisualElement host, KfFit.SquadSet set)
+    {
+        foreach (float right in KfFit.Rules(set))
+        {
+            var l = new VisualElement();
+            l.pickingMode = PickingMode.Ignore;
+            var s = l.style;
+            s.position = Position.Absolute; s.right = right; s.top = 6; s.bottom = 0; s.width = 1;
+            s.backgroundColor = Divide;
+            host.Add(l);
+        }
+    }
+
     // A group's heading: its name, and its key measures' names over their columns.
     private static VisualElement GroupRow(VisualElement parent, KfFit.SquadSet set, League.Template group, float rest)
     {
         var g = Row(parent);
-        g.style.height = 28;
+        g.style.height = KfFit.PinGroupH;
+        g.style.flexShrink = 0;
         g.style.alignItems = Align.Center;
         var gn = Row(g);
         gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = set.W("pos") + KfFit.PlayerMin;
@@ -1368,16 +1394,15 @@ internal static class KeyFindings
     private sealed class PinnedHead
     {
         public VisualElement Table, Bar;
-        public readonly VisualElement Clip = new();
-        public float ClipH = PinGroupH;
+        public readonly VisualElement Heads = new();
         public readonly List<(VisualElement Row, VisualElement Copy)> Groups = new();
-        public int Shown = -1;
+        public readonly List<float> Tops = new();
+        public int Shown = -1;     // the group whose heading is pinned (-1: none), its own row hidden in the table
         public bool On;
         public float At = float.NaN, W = float.NaN;
     }
     private static PinnedHead _pin, _pinNext;
     private static int _pinNotes;
-    private const float PinHeadH = 30f, PinGroupH = 28f;
 
     // The build is complete: its heads take over from the last build's.
     private static void SwapPin()
@@ -1399,24 +1424,23 @@ internal static class KeyFindings
         if (float.IsNaN(at) || float.IsNaN(w) || w < 100f || (at == q.At && w == q.W)) return;
         q.At = at; q.W = w;
         // from the head's first covered line to where only the last row is left under it
-        bool on = at < 0f && at + h > PinHeadH + PinGroupH + 34f;
+        bool on = at < 0f && at + h > KfFit.PinHeadH + KfFit.PinGroupH + 34f;
+        int cur = -1;
         if (on)
         {
-            int cur = 0;
-            for (int i = 1; i < q.Groups.Count; i++) if (at + q.Groups[i].Row.layout.y <= PinHeadH) cur = i; else break;
-            if (cur != q.Shown && cur < q.Groups.Count)
-            {
-                if (q.Shown >= 0) q.Groups[q.Shown].Copy.style.display = DisplayStyle.None;
-                q.Groups[cur].Copy.style.display = DisplayStyle.Flex;
-                q.Shown = cur;
-            }
-            // the next group's own heading has reached this one: this one gives way
-            float next = cur + 1 < q.Groups.Count ? at + q.Groups[cur + 1].Row.layout.y - PinHeadH : PinGroupH;
-            float ch = Mathf.Clamp(next, 0f, PinGroupH);
-            if (Mathf.Abs(ch - q.ClipH) > 0.1f) { q.ClipH = ch; q.Clip.style.height = ch; }
+            q.Tops.Clear();
+            foreach (var g in q.Groups) q.Tops.Add(g.Row.layout.y);
+            cur = KfFit.PinnedGroup(at, q.Tops);
             var rb = _root.worldBound;
             var s = q.Bar.style;
             s.left = tb.x - rb.x; s.top = vb.y - rb.y; s.width = w;
+        }
+        if (cur != q.Shown && cur < q.Groups.Count)
+        {
+            // one heading at a time: the pinned one, or the group's own in the table
+            if (q.Shown >= 0) { q.Groups[q.Shown].Copy.style.display = DisplayStyle.None; q.Groups[q.Shown].Row.style.visibility = StyleKeyword.Null; }
+            if (cur >= 0) { q.Groups[cur].Copy.style.display = DisplayStyle.Flex; q.Groups[cur].Row.style.visibility = Visibility.Hidden; }
+            q.Shown = cur;
         }
         if (on == q.On) return;
         q.On = on;
@@ -1453,7 +1477,7 @@ internal static class KeyFindings
         i.Row("Position", string.IsNullOrEmpty(p.Pos) ? p.Template?.Name ?? "-" : $"{p.Pos} \u00b7 {p.Template?.Name}");
         if (!float.IsNaN(p.Age)) i.Row("Age", Whole(p.Age));
         i.Row("Minutes", Whole(p.Minutes));
-        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture));
+        if (!float.IsNaN(p.Rating) && p.Rating > 0) i.Row("Average rating", p.Rating.ToString("0.00", CultureInfo.InvariantCulture) + (Ratings.Pct(p.Rating) is int rp ? $"  \u00b7  {Tip.Ord(rp)} percentile" : ""), RatingCol(p.Rating));
         if (p.Score != null && trusted) i.Row("Data score", $"{p.Score.Value} / 100", Band(p.Score.Value));
         if (trusted && p.Template != null)
             foreach (var mi in KeyMeasures(p.Template))
@@ -1779,14 +1803,7 @@ internal static class KeyFindings
         int hotFrame = -10;
         string yName = string.IsNullOrEmpty(sc.YLabel) ? "Y" : sc.YLabel, xName = string.IsNullOrEmpty(sc.XLabel) ? "X" : sc.XLabel;
         float[] ys = sc.Points.Select(q => q.V.y).ToArray(), xs = sc.Points.Select(q => q.V.x).ToArray();
-        string Pct(float[] all, float v)
-        {
-            int below = 0, eq = 0;
-            foreach (var a in all) { if (a < v - 1e-6f) below++; else if (Math.Abs(a - v) <= 1e-6f) eq++; }
-            float share = 100f * (below + 0.5f * eq) / Math.Max(1, all.Length);
-            int pc = Math.Clamp((int)Math.Round((double)share), 0, 100);   // as Mathf.RoundToInt, without the call
-            return Tip.Ord(pc) + " percentile";
-        }
+        string Pct(float[] all, float v) => Tip.Ord(Scale.Percentile(all, v, near: 1e-6f)) + " percentile";
         // 0.7.78 (code sweep 18 Dec): the hover's search is plain float sums. Rect, Vector2 and Mathf members are calls
         // into the game, about 13 a dot on every frame of a hover; now 4 a frame (the plot's rectangle), whatever the dots.
         float[] px = points.Select(q => q.P.x).ToArray(), py = points.Select(q => q.P.y).ToArray();
@@ -2400,6 +2417,21 @@ internal static class KeyFindings
     {
         p.style.borderTopWidth = 1; p.style.borderTopColor = Line;
         p.style.paddingLeft = SectionPad; p.style.paddingRight = SectionPad; p.style.paddingTop = 12;
+    }
+
+    // Nathan 21 Dec 23:02: "I think I need dividers in screens such as this - without looking tiled". Parts side by side in
+    // a row have one thin line in the gap between them, short of the parts' own top line and foot, so nothing closes into a
+    // box. It takes the gap's place: call it between the two parts, with no margins of their own there.
+    internal static VisualElement Divider(VisualElement row, float gap)
+    {
+        var d = new VisualElement();
+        d.pickingMode = PickingMode.Ignore;
+        var s = d.style;
+        s.width = 1; s.flexShrink = 0; s.alignSelf = Align.Stretch;
+        s.marginLeft = (gap - 1f) / 2f; s.marginRight = (gap - 1f) / 2f; s.marginTop = 14; s.marginBottom = 8;
+        s.backgroundColor = Divide;
+        row.Add(d);
+        return d;
     }
 
     internal static void TableGround(VisualElement t)

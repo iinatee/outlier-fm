@@ -97,14 +97,14 @@ def fm_vars():
 # or yellow (cards, bibs, sponsors, pie slices, training units, competitions, league places) are not here on purpose.
 TEXT, FILL, TINT, EDGE = 'color', 'background-color', '-unity-background-image-tint-color', 'border-color'
 RULES = [
-    (TEXT, 20, '', 'very-positive-text-colour coaching-rating-elite-text-colour coaching-rating-elite happiness-delighted-text-colour relationship-with-you-text-colour-very-close general-performance-much-better job-security-secure-text training-improvement-very-good-color'),
-    (TEXT, 16, '', 'coaching-rating-outstanding-text-colour coaching-rating-outstanding player-interest-green squad-dynamics-pro-con-positive-text club-vision-text-colour-positive fitness-test-result-text-colour-pass transfer-overview-open-text transfer-status-category-available finances-projection-text-color-positive injury-risk-text-colour-none work-permit-accept-colour scouting-pros-text team-report-form-win thematic-accent-green happiness-very-happy-text-colour'),
-    (TEXT, 14, '', 'positive-text-colour coaching-rating-very-good-text-colour coaching-rating-very-good relationship-with-you-text-colour-acquaintance relationship-with-you-text-colour-close general-performance-better job-security-stable-text player-interest-lime club-vision-text-colour-slightly-positive thematic-accent-lime happiness-happy-text-colour'),
-    (TEXT, 12, '', 'coaching-rating-good-text-colour coaching-rating-good training-improvement-good-color'),
+    (TEXT, 20, '', 'very-positive-text-colour coaching-rating-elite-text-colour coaching-rating-elite happiness-delighted-text-colour relationship-with-you-text-colour-very-close general-performance-much-better job-security-secure-text training-improvement-very-good-color training-improvement-superb-color'),
+    (TEXT, 16, '', 'coaching-rating-outstanding-text-colour coaching-rating-outstanding player-interest-green squad-dynamics-pro-con-positive-text club-vision-text-colour-positive fitness-test-result-text-colour-pass transfer-overview-open-text transfer-status-category-available finances-projection-text-color-positive injury-risk-text-colour-none work-permit-accept-colour scouting-pros-text team-report-form-win thematic-accent-green'),
+    (TEXT, 14, '', 'positive-text-colour coaching-rating-very-good-text-colour coaching-rating-very-good relationship-with-you-text-colour-acquaintance relationship-with-you-text-colour-close general-performance-better job-security-stable-text player-interest-lime club-vision-text-colour-slightly-positive thematic-accent-lime happiness-very-happy-text-colour'),
+    (TEXT, 12, '', 'happiness-happy-text-colour coaching-rating-good-text-colour coaching-rating-good training-improvement-good-color'),
     (TEXT, 10, '', 'happiness-content-text-colour coaching-rating-average-text-colour coaching-rating-average relationship-with-you-text-colour-distant general-performance-average job-security-insecure-text player-interest-yellow club-vision-text-colour-neutral fitness-test-result-text-colour-partial-pass squad-dynamics-pro-con-neutral-text transfer-overview-restrict-text team-report-form-draw thematic-accent-yellow'),
     (TEXT, 8, '', 'negative-text-colour coaching-rating-competent-text-colour coaching-rating-competent training-improvement-poor-color happiness-unhappy-text-colour relationship-with-you-text-colour-adversary general-performance-worse job-security-very-insecure-text player-interest-orange club-vision-text-colour-slightly-negative thematic-accent-orange'),
     (TEXT, 5, '', 'coaching-rating-reasonable-text-colour coaching-rating-reasonable training-improvement-very-poor-color'),
-    (TEXT, 1, '', 'happiness-very-unhappy-text-colour very-negative-text-colour coaching-rating-unsuited-text-colour coaching-rating-unsuited general-performance-much-worse player-interest-red squad-dynamics-pro-con-negative-text fitness-test-result-text-colour-fail injury-severity-text-colour-major transfer-overview-closed-text transfer-status-category-unavailable finances-projection-text-color-negative training-improvement-terrible-color work-permit-decline-colour emoticon-text-colour-negative scouting-cons-text thematic-accent-red'),
+    (TEXT, 1, '', 'happiness-very-unhappy-text-colour very-negative-text-colour coaching-rating-unsuited-text-colour coaching-rating-unsuited general-performance-much-worse player-interest-red squad-dynamics-pro-con-negative-text fitness-test-result-text-colour-fail injury-severity-text-colour-major transfer-overview-closed-text transfer-status-category-unavailable finances-projection-text-color-negative team-report-form-defeat training-improvement-terrible-color work-permit-decline-colour emoticon-text-colour-negative scouting-cons-text thematic-accent-red'),
     (TINT, 20, '', 'very-positive-background-image-tint-colour relationship-with-you-icon-colour-very-close general-performance-icon-much-better opinion-of-you-icon-colour-very-close team-comparison-rating-best-thumb-colour position-attribute-rating-label-natural'),
     (TINT, 16, '', 'thumbs-up-background-image-tint-colour pro-item finance_arrow_up fitness-test-result-image-colour-pass work-permit-accept-colour thematic-accent-green'),
     (TINT, 14, '', 'relationship-with-you-icon-colour-acquaintance relationship-with-you-icon-colour-close general-performance-icon-better thematic-accent-lime'),
@@ -115,32 +115,54 @@ RULES = [
     (TEXT, 16, '', 'tactical-effectiveness-text-9'), (TEXT, 14, '', 'tactical-effectiveness-text-8'), (TEXT, 12, '', 'tactical-effectiveness-text-7'),
     (TEXT, 10, '', 'tactical-effectiveness-text-5 tactical-effectiveness-text-6'), (TEXT, 8, '', 'tactical-effectiveness-text-4'),
     (TEXT, 5, '', 'tactical-effectiveness-text-3'), (TEXT, 1, '', 'tactical-effectiveness-text-1 tactical-effectiveness-text-2'),
-    (FILL, 20, 'a40', 'happiness-delighted-colour'), (FILL, 16, 'a40', 'happiness-very-happy-colour'), (FILL, 14, 'a40', 'happiness-happy-colour'),
+    (FILL, 20, 'a40', 'happiness-delighted-colour'), (FILL, 14, 'a40', 'happiness-very-happy-colour'), (FILL, 12, 'a40', 'happiness-happy-colour'),
     (FILL, 10, 'a40', 'happiness-content-colour'), (FILL, 8, 'a40', 'happiness-unhappy-colour'), (FILL, 1, 'a40', 'happiness-very-unhappy-colour'),
-    (FILL, 16, 'a16', 'injury-risk-background-colour-none club-vision-background-colour-positive fitness-test-result-background-colour-pass recruitment-player-scouted-grade-header--has-report atmosphere-background-color-6 atmosphere-background-color-7'),
+    (FILL, 16, 'a16', 'injury-risk-background-colour-none club-vision-background-colour-positive fitness-test-result-background-colour-pass recruitment-player-scouted-grade-header--has-report atmosphere-background-color-6 atmosphere-background-color-7 tactical-effectiveness-breakdown-advice-colour-positive'),
     (FILL, 14, 'a16', 'injury-risk-background-colour-low club-vision-background-colour-slightly-positive atmosphere-background-color-4 atmosphere-background-color-5'),
     (FILL, 10, 'a16', 'club-vision-background-colour-neutral position-depth-and-quality-colour-average'),
     (FILL, 8, 'a16', 'club-vision-background-colour-slightly-negative atmosphere-background-color-2 atmosphere-background-color-3'),
-    (FILL, 1, 'a16', 'club-vision-background-colour-negative fitness-test-result-background-colour-fail atmosphere-background-color-0 atmosphere-background-color-1'),
+    (FILL, 1, 'a16', 'club-vision-background-colour-negative fitness-test-result-background-colour-fail atmosphere-background-color-0 atmosphere-background-color-1 emoticon-background-colour-negative grades-background-colour-very-disappointed position-depth-and-quality-colour-bad tactical-effectiveness-breakdown-advice-colour-negative'),
     (TINT, 16, 'a16', 'position-depth-image-color--good'), (TINT, 10, 'a16', 'position-depth-image-color--average'), (TINT, 1, 'a16', 'position-depth-image-color--bad'),
     (FILL, 10, 'a40', 'match-outcome-chip-draw'),
     (FILL, 16, '', 'team-report-goal-analysis-goal-times-scoring'), (FILL, 1, '', 'team-report-goal-analysis-goal-times-conceding'),
+    (EDGE, 1, '', 'border-red border-light-red'), (EDGE, 5, '', 'border-red-orange'), (EDGE, 8, '', 'border-orange'), (EDGE, 12, '', 'border-yellow'),
+    (EDGE, 14, '', 'border-yellow-green'), (EDGE, 16, '', 'border-green'), (EDGE, 20, '', 'border-dark-green'),
 ]
+# 0.10.7: the classes FM names after a colour and gives a value by code (words such as "Excellent" on Dynamics, whose deep
+# green could hardly be read; progress bars; intensity)
+WORDS = (('red', 1), ('orange', 8), ('orange_yellow', 10), ('yellow', 12), ('light_green', 14), ('green', 16), ('dark_green', 20))
+RULES += [(TEXT, n, '', w) for w, n in WORDS] + [(FILL, n, '', f'siprogress-{w} tactical-intensity-{w}') for w, n in WORDS]
+GAUGE = (('red', 1), ('red_orange', 5), ('orange', 8), ('yellow_orange', 10), ('yellow', 12), ('yellow_green', 14), ('green', 16), ('dark_green', 20))
+PROMISE = (('red', 1), ('orange', 8), ('orange_yellow', 10), ('yellow', 12), ('light_green', 14), ('dark_green', 20))
 # rules with more than a class: (selector, declarations)
 MORE = [
-    ('.siradialgauge-siradialgauge-dark_green', '--current-colour', 16, ''),
-    ('.siradialgauge-siradialgauge-red', '--current-colour', 1, ''),
     ('.injury-risk-siradialgauge-colour-none', '--current-colour', 16, ''),
     ('.injury-risk-siradialgauge-colour-low', '--current-colour', 14, ''),
-    ('.promise-progress-dark_green.sitext', TEXT, 16, ''), ('.promise-progress-red.sitext', TEXT, 1, ''),
-    ('.promise-progress-dark_green.unity-image', TINT, 16, ''), ('.promise-progress-red.unity-image', TINT, 1, ''),
+    ('.squad-dynamics-pro-con-positive .unity-image', TINT, 16, ''),
+    ('.tactical-effectiveness-breakdown-advice-colour-positive .sitext', TEXT, 16, ''), ('.tactical-effectiveness-breakdown-advice-colour-negative .sitext', TEXT, 1, ''),
     ('.staff-limit-increased .sitext', TEXT, 16, ''), ('.staff-limit-decreased .sitext', TEXT, 1, ''),
     ('.nation-site-team-rankings-positive-gradient', '--start-colour', 16, 'a26'), ('.nation-site-team-rankings-negative-gradient', '--start-colour', 1, 'a26'),
     ('.speech-bubble-positive-gradient', '--start-colour', 16, 'a40'), ('.speech-bubble-positive-gradient', '--end-colour', 16, 'a16'),
     ('.speech-bubble-minor-warning-gradient', '--start-colour', 14, 'a40'), ('.speech-bubble-minor-warning-gradient', '--end-colour', 14, 'a16'),
     ('.speech-bubble-major-warning-gradient', '--start-colour', 8, 'a40'), ('.speech-bubble-major-warning-gradient', '--end-colour', 8, 'a16'),
     ('.speech-bubble-negative-gradient', '--start-colour', 1, 'a40'), ('.speech-bubble-negative-gradient', '--end-colour', 1, 'a16'),
-] + [('.data_display-graphs-bar_chart-bar.form_bar_range_' + r, FILL, n, '') for r, n in (('0_to_59', 1), ('60_to_70', 10), ('70_to_80', 14), ('80_to_90', 16), ('90_to_100', 20))]
+] + [('.data_display-graphs-bar_chart-bar.form_bar_range_' + r, FILL, n, '') for r, n in (('0_to_59', 1), ('60_to_70', 10), ('70_to_80', 14), ('80_to_90', 16), ('90_to_100', 20))] \
+  + [(f'.siradialgauge-siradialgauge-{w}', '--current-colour', n, '') for w, n in GAUGE] \
+  + [(f'.promise-progress-{w}{kind}', prop, n, '') for w, n in PROMISE for kind, prop in (('.sitext', TEXT), ('.unity-image', TINT))]
+
+# 0.10.7: the morale faces (tools/faces.py draws them): (face, step, the size-less name of FM's older class). FM's are
+# pictures in fixed colours, "Satisfied" a violet one
+FACES = (('1', 1, 'very-unhappy'), ('2', 8, 'unhappy'), ('neutral', 10, 'unknown'), ('3', 12, 'dissatisfied'), ('4', 14, 'satisfied'), ('5', 20, 'delighted'))
+
+
+def faces():
+    out = []
+    for f, n, word in FACES:
+        big = [f'.scaling-icons-morale-happiness-{f}-size-{s}-filled-false' for s in ('medium-24px', 'large-32px')] + [f'.scaling-icons-morale-morale-{word}']
+        small = [f'.scaling-icons-morale-happiness-{f}-size-small-16px-filled-false']
+        for sels, px in ((small, 32), (big, 64)):
+            out.append(',\n'.join(boosted(s) for s in sels) + f' {{ background-image: url("assets/olr-face-{f[0]}-{px}.png"); {TINT}: var(--olr-attr-{n}); }}')
+    return out
 
 
 def boosted(sel):
@@ -168,6 +190,8 @@ def sheets():
     more = {}
     for sel, prop, n, w in MORE: more.setdefault(sel, []).append(f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""});')
     for sel, d in more.items(): a.append(boosted(sel) + ' { ' + ' '.join(d) + ' }')
+    a.append('/* the morale faces, white pictures in the colour of their step */')
+    a += faces()
     a.append("/* The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */")
     for p in presets:
         if p[0] != attr: a.append(f'/* {p[1]} */\n' + block(f'.olr-scale-{p[0]}', steps(p)))

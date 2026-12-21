@@ -193,11 +193,13 @@ internal static class OppShape
 
     private static void ListOf(string path, List<Row> into)
     {
-        bool done = false;
+        bool done = false, got = false;
         Handles.Add(Fm.Request(_team, path, v =>
         {
-            if (done) return;
-            done = true; _listsIn++; _gotVer++;
+            if (got) return;
+            if (!done) { done = true; _listsIn++; }
+            if (v == null) return;
+            got = true; _gotVer++;
             var l = Fm.AsList(v);
             int n = Fm.N(l);
             for (int i = 0; i < Math.Min(n, 16); i++)
@@ -216,7 +218,8 @@ internal static class OppShape
         void Q(string path, Action<TypedValue> sink)
         {
             bool done = false;
-            Handles.Add(Fm.Request(r.Src, path, v => { if (done) return; done = true; r.Got++; _gotVer++; try { sink(v); } catch { } }));
+            bool got = false;   // a value after a first null answer is still taken (as Contracts.Req)
+            Handles.Add(Fm.Request(r.Src, path, v => { if (got) return; if (!done) { done = true; r.Got++; } if (v == null) return; got = true; _gotVer++; try { sink(v); } catch { } }));
         }
         float F(TypedValue v) { var x = Fm.Num(v); return x == null || double.IsInfinity(x.Value) ? float.NaN : (float)x.Value; }
         Q("FormationType", v => { var t = Fm.Text(v?.AsString() ?? ""); if (t != "" && !t.StartsWith("FM.") && !t.StartsWith("SI.")) r.S.Name = t; });

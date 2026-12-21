@@ -264,7 +264,9 @@ public class InsightTests
         Assert.Equal(Insight.Kind.Pairs, plan.Kind);
         var who = InsightScene.Build(plan, w, h).Texts.Where(t => t.Who != null).ToList();
         Assert.Equal(names.OrderBy(n => n), who.Select(t => t.Who).OrderBy(n => n));
-        Assert.All(who, t => Assert.True(t.Align == -1 && t.X - InsightScene.IconW >= 0f));
+        // 0.10.8: and his picture before it, no taller than the row on a tile
+        Assert.All(who, t => Assert.True(t.Align == -1 && t.Face > 0f && t.X - FaceSize.RowRoom(t.Face) >= 0f));
+        Assert.All(who, t => Assert.Equal(h > 200f ? FaceSize.Small : FaceSize.Tiny, t.Face));
         plan.Players = false;
         Assert.DoesNotContain(InsightScene.Build(plan, w, h).Texts, t => t.Who != null);
     }

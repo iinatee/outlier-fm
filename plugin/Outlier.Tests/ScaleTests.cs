@@ -6,6 +6,7 @@ using Xunit;
 namespace Outlier.Tests;
 
 // The scale is one static state, as in the game: each test starts from the default.
+[Collection("the scale")]
 public class ScaleTests : IDisposable
 {
     private static Scale.Ramp A => Scale.Attributes;
@@ -18,13 +19,47 @@ public class ScaleTests : IDisposable
     [InlineData(12, 4)] [InlineData(13, 4)] [InlineData(14, 5)] [InlineData(15, 5)] [InlineData(16, 6)] [InlineData(19, 6)] [InlineData(20, 7)]
     public void Attributes_fall_in_their_steps(int v, int step) => Assert.Equal(step, A.Step(v));
 
-    // Nathan 21 Dec 22:28: "split the percentiles into 8. This will be particularly useful for player comparisons"
+    // Nathan 21 Dec 22:59: "I want them pretty even: 0-14, 15-29, 30-44, 45-59, 60-74, 75-89, 90-99, 100. With the same colours."
     [Fact]
-    public void Percentiles_have_eight_bands_even_about_50()
+    public void Percentiles_have_Nathans_eight_bands()
     {
-        Assert.Equal(new[] { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7 }, new[] { 0, 9, 10, 24, 25, 39, 40, 49, 50, 59, 60, 74, 75, 89, 90, 100 }.Select(p => P.Step(p)));
-        Assert.Equal(8, Enumerable.Range(0, 8).Select(i => Scale.Band(P.From[i])).Distinct().Count());
-        for (int i = 1; i < 8; i++) Assert.Equal(100, P.From[i] + P.From[8 - i]);
+        Assert.Equal(new[] { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7 }, new[] { 0, 14, 15, 29, 30, 44, 45, 59, 60, 74, 75, 89, 90, 99, 100 }.Select(p => P.Step(p)));
+        Assert.Equal(new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, P.Names);
+        Assert.Equal(new uint[] { 0xEC4650, 0xF0632F, 0xF58F2A, 0xF9B52B, 0xE8CF2E, 0x94C43A, 0x43B649, 0x14CC73 }, Enumerable.Range(0, 8).Select(P.Plain));
+        Assert.NotEqual(Scale.Band(99), Scale.Band(100));
+    }
+
+    // "100th percentile should stand out from 90th percentile": 100 is the best of the group and nobody else, however small
+    // or large the group is (each figure's place among the others, not its share of the group: that put the best of 27 at 98).
+    [Theory]
+    [InlineData(17)] [InlineData(27)] [InlineData(50)] [InlineData(400)]
+    public void Only_the_best_of_a_group_is_the_100th(int n)
+    {
+        var pct = Enumerable.Range(0, n).Select(below => Scale.Percentile(below, 1, n)).ToArray();
+        Assert.Equal(0, pct[0]); Assert.Equal(100, pct[n - 1]); Assert.InRange(pct[n - 2], 90, 99); Assert.Equal(50, pct[(n - 1) / 2], 3.5);
+        for (int i = 1; i < n; i++) Assert.True(pct[i] >= pct[i - 1]);
+        // where less is better the order turns round
+        Assert.Equal(pct.Reverse(), Enumerable.Range(0, n).Select(below => Scale.Percentile(below, 1, n, true)));
+    }
+
+    [Fact]
+    public void Percentile_of_ties_of_an_outsider_and_of_one_alone()
+    {
+        Assert.Equal(new[] { 25, 75 }, new[] { Scale.Percentile(0, 2, 3), Scale.Percentile(1, 2, 3) });   // two level: halfway over both places
+        Assert.Equal(50, Scale.Percentile(0, 20, 20));      // all level
+        Assert.Equal(95, Scale.Percentile(18, 2, 20), 3.0); // two level at the top: neither is the best
+        // a figure that is not one of the group's (a loan player's, the average): between its neighbours, 0 and 100 outside them
+        Assert.Equal(new[] { 0, 5, 45, 95, 100 }, new[] { 0, 1, 5, 10, 11 }.Select(below => Scale.Percentile(below, 0, 11)));
+        Assert.Equal(50, Scale.Percentile(0, 1, 1)); Assert.Equal(50, Scale.Percentile(0, 0, 0));
+    }
+
+    [Fact]
+    public void Percentile_of_a_value_among_a_list()
+    {
+        var all = new[] { 6.4f, 6.8f, 7.0f, 7.0f, 7.9f };
+        Assert.Equal(new[] { 0, 25, 62, 100 }, new[] { 6.4f, 6.8f, 7.0f, 7.9f }.Select(v => Scale.Percentile(all, v)));
+        Assert.Equal(new[] { 100, 75, 38, 0 }, new[] { 6.4f, 6.8f, 7.0f, 7.9f }.Select(v => Scale.Percentile(all, v, true)));
+        Assert.Equal(100, Scale.Percentile(all, 7.8999996f, near: 1e-5f));
     }
 
     [Fact]
@@ -46,19 +81,18 @@ public class ScaleTests : IDisposable
         {
             P.Choose(p.Key);
             Assert.Equal(4, new[] { Scale.Low, Scale.Mid, Scale.Good, Scale.Top }.Distinct().Count());
-            Assert.Equal(new uint[] { 0, Scale.Mid, Scale.Good }, new[] { 6.9f, 7.0f, 7.5f }.Select(Scale.Rating));
         }
     }
 
     [Fact]
     public void The_two_scales_are_changed_apart()
     {
-        uint attr = Scale.Attr(20), pct = Scale.Band(95);
+        uint attr = Scale.Attr(20), pct = Scale.Band(100);
         P.Choose("cb"); P.Set(7, 3);
-        Assert.Equal(attr, Scale.Attr(20)); Assert.NotEqual(pct, Scale.Band(95)); Assert.Equal(Scale.Band(95), Scale.Live(pct));
+        Assert.Equal(attr, Scale.Attr(20)); Assert.NotEqual(pct, Scale.Band(100)); Assert.Equal(Scale.Band(100), Scale.Live(pct));
         A.Choose("old");
-        Assert.Equal(Scale.Attr(20), Scale.Live(attr)); Assert.Equal(Scale.Band(95), Scale.Live(pct));
-        Assert.Equal("old", A.Save()); Assert.Equal("cb, 90=4", P.Save());
+        Assert.Equal(Scale.Attr(20), Scale.Live(attr)); Assert.Equal(Scale.Band(100), Scale.Live(pct));
+        Assert.Equal("old", A.Save()); Assert.Equal("cb, 100=4", P.Save());
         Assert.Equal(new[] { "olr-scale-old", "olr-data-cb", "olr-b3-c03" }, Scale.Classes());
     }
 
@@ -130,6 +164,11 @@ public class ScaleTests : IDisposable
     [InlineData("nonsense", "clear")] [InlineData("classic", "clear")] [InlineData("gradient, 3=4", "gradient")] [InlineData("old, 20=99", "old")] [InlineData("cb, 20", "cb")] [InlineData("20=x, cb", "clear")]
     public void A_line_not_understood_leaves_the_preset(string line, string kept) { Assert.False(A.Load(line)); Assert.Equal(kept, A.Save()); }
 
+    // a choice saved before 0.10.7 names the steps by their old limits (0, 10, 25, 40, 50, 60, 75, 90)
+    [Theory]
+    [InlineData("cb, 10=4, 40=2", "cb, 15=4, 45=2")] [InlineData("gradient, 50=4, 75=2, 90=1", "gradient, 60=4, 90=2, 100=1")] [InlineData("gradient, 45=4, 90=1", "gradient, 45=4, 90=1")]
+    public void An_older_saved_choice_keeps_its_steps(string line, string now) { Assert.True(P.Load(line)); Assert.Equal(now, P.Save()); }
+
     [Fact]
     public void Empty_line_is_the_default()
     {
@@ -190,4 +229,9 @@ public class ScaleTests : IDisposable
             Assert.Equal(new[] { 0, 0, 1, 1, 1, 2, 2, 2 }, Enumerable.Range(0, 8).Select(i => { uint c = r.Plain(i); return Scale.GradeOf((byte)(c >> 16), (byte)(c >> 8), (byte)c); }));
         Assert.Equal(-1, Scale.GradeOf(227, 232, 238));
     }
+
+    // One match's rating keeps FM's bands (an average goes by its percentile, RatingsTests)
+    [Theory]
+    [InlineData(5.9f, 0), InlineData(6f, 2), InlineData(6.99f, 2), InlineData(7f, 4), InlineData(8f, 6), InlineData(9f, 7), InlineData(10f, 7), InlineData(float.NaN, 0)]
+    public void A_match_rating_has_its_step(float r, int step) => Assert.Equal(A.At(step), Scale.Match(r));
 }

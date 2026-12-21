@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Outlier;
 
@@ -11,6 +12,21 @@ internal static class WageMix
     internal static readonly string[] Groups = { "Key players", "Rotation", "Back-ups", "Prospects", "Others" };
 
     // FM's player type -> group. Read as whole words (tags dropped, anything not a letter a space), as Loans.Level does.
+    // Lower-case words of a name, tags and punctuation gone: "<b>Overall</b>" -> "overall".
+    private static string Words(string s)
+    {
+        var sb = new System.Text.StringBuilder();
+        bool tag = false, space = true;
+        foreach (char ch in s ?? "")
+        {
+            if (ch == '<') { tag = true; continue; }
+            if (tag) { if (ch == '>') tag = false; continue; }
+            if (char.IsLetter(ch)) { sb.Append(char.ToLowerInvariant(ch)); space = false; }
+            else if (!space) { sb.Append(' '); space = true; }
+        }
+        return sb.ToString().Trim();
+    }
+
     internal static int GroupOf(string type)
     {
         if (string.IsNullOrEmpty(type)) return 4;
@@ -53,12 +69,33 @@ internal static class WageMix
 
     // The groups that have players or wages, in Groups' order, with their share of the whole. Types with no players and
     // no wage are left out of their group's list.
+    // 0.10.6 (run 0.10.3, 21 Dec 22:5x): FM's wage table ends with its own total row, "Overall" (103 players, £1,025,021),
+    // which was counted as a player type (Others 50%, every share halved). A total row is one named as a total, or one
+    // whose players and wages are the sum of all the other rows' (within 1%), so another language's name is caught too.
+    internal static bool IsTotal(Line l, IReadOnlyList<Line> all)
+    {
+        if (l == null) return false;
+        string n = Words(l.Name);
+        if (n is "overall" or "total" or "totals" or "all" or "all players") return true;
+        int players = 0, rows = 0; double wages = 0;
+        foreach (var o in all)
+        {
+            if (o == null || ReferenceEquals(o, l)) continue;
+            rows++; players += Math.Max(0, o.Players);
+            if (!double.IsNaN(o.Total) && o.Total > 0) wages += o.Total;
+        }
+        if (rows < 2 || l.Players <= 0 || players != l.Players) return false;
+        double t = double.IsNaN(l.Total) ? 0 : l.Total;
+        return wages > 0 && Math.Abs(t - wages) <= wages * 0.01;
+    }
+
     internal static List<Group> Mix(IEnumerable<Line> lines)
     {
         var g = new Group[Groups.Length];
         for (int i = 0; i < g.Length; i++) g[i] = new Group { Index = i, Name = Groups[i] };
         double all = 0;
-        foreach (var l in lines)
+        var list = lines.Where(l => l != null).ToList();
+        foreach (var l in list.Where(l => !IsTotal(l, list)).ToList())
         {
             if (l == null) continue;
             double t = double.IsNaN(l.Total) || l.Total < 0 ? 0 : l.Total;

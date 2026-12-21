@@ -21,7 +21,7 @@ internal static class Staff
 {
     private const string RootName = "olr-staff-chart";
 
-    internal sealed class Dept   // 0.10.6: and the staff contract page (Negotiation.cs)
+    internal sealed class Dept   // 0.10.11: and the staff contract page (Negotiation.cs)
     {
         public string Key, Sub, Title;
         public (string Name, string Prop)[] Measures;

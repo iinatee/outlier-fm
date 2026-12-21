@@ -22,16 +22,16 @@ internal static class Probe
     private static readonly Action<float> PMatch = t => MatchMode.Tick(t), PGc = t => GcPace.Tick(t), PData = t => Data.Tick(t),
         PTeam = t => KeyFindings.AskTeam(), PKeyFindings = t => KeyFindings.Tick(t), PPerfTable = t => PerfTable.Tick(),
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
-        PPlayerIcon = t => PlayerIcon.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => Slots.Tick(t),
+        PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => Slots.Tick(t),
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), POppShape = t => OppShape.Tick(t), PNegotiation = t => Negotiation.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), POppShape = t => OppShape.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
-        PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t),
+        PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t);
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PLaunch = t => Launch.Tick(t);
 
     public static void Tick()
     {
@@ -39,6 +39,7 @@ internal static class Probe
         Idle.BeginFrame(t);   // 0.8.0: this frame's budget for background reads
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
         Run("match", PMatch, t);
+        Run("launch", PLaunch, t);   // 0.10.9: FM's start-up clips; nothing once they are over
         // 0.7.79: .NET collections paced (GcPace): a small one at the start of the frame, not a large one in any part
         Run("gc", PGc, t);
         // 0.7.66: before a career, compile Outlier ahead (0.7.79: timed as its own part, "warm", in perf.tsv; kept out of the
@@ -57,6 +58,7 @@ internal static class Probe
             Run("squad", PSquad, t);
             Run("pop", PPop, t);
             Run("playericon", PPlayerIcon, t);
+            Run("faces", PFaces, t);
             Run("sections", PSections, t);
             Run("slots", PSlots, t);
             Run("formations", PFormations, t);
@@ -68,7 +70,9 @@ internal static class Probe
             Run("contracts", PContracts, t);   // 0.10.1: the wage timeline on Recruitment > Contracts
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("oppshape", POppShape, t);   // 0.10.5: how they line up, on a team report's Overview
-            Run("negotiation", PNegotiation, t);   // 0.10.6: the figures beside the terms of a contract or transfer
+            Run("negotiation", PNegotiation, t);   // 0.10.11: the figures beside the terms of a contract or transfer
+            Run("ratingstrip", PRatingStrip, t);   // 0.10.9: the last 20 ratings on a player's profile
+            Run("compleaders", PCompLeaders, t);   // 0.10.9: the league's per-90 leaders under a competition's table
             Run("matchup", PMatchUp, t);
             Run("compare", PCompare, t);
             Run("profilefill", PProfileFill, t);
@@ -82,6 +86,7 @@ internal static class Probe
             Run("staff", PStaff, t);
             Run("proctime", PProcTime, t);
             Run("compcolour", PCompColour, t);
+            Run("cellcolour", PCellColour, t);   // 0.10.7: average ratings by percentile, attributes on the comparison
             Run("screenfill", PScreenFill, t);
         }
         // match work, and what both need: the player hover card (on a hover only), the match's Key Statistics headers,
