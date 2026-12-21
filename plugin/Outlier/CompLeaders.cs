@@ -31,6 +31,10 @@ internal static class CompLeaders
     private const float FixedH = Rule + PadTop + CapH + CapGap + HeadH;
     private const float MinW = 480f, ColGap = 24f, MeasW = 88f, ValW = 40f, PerChar = 6.6f;
     private const int MaxRows = 5, MinRows = 2, TipTop = 5;
+    // 0.10.8 (Nathan 21 Dec 22:59, "the small player image shown on the player row"): picture and hover icon before the
+    // name; the tight size, as the rows are 20 high
+    private const float Face = FaceSize.Tiny;
+    private static readonly float Who = FaceSize.RowRoom(Face);
 
     private static VisualElement _block, _col, _box, _root, _body;
     private static TypedValue _comp;
@@ -259,7 +263,7 @@ internal static class CompLeaders
             return;
         }
         var own = new HashSet<string>(Squad.Players.Select(p => p.Name).Where(n => !string.IsNullOrEmpty(n)));
-        float nameW = tableW - MeasW - ValW - PlayerIcon.Room - 8f;
+        float nameW = tableW - MeasW - ValW - Who - 8f;
 
         _body.Clear();
         var cap = KeyFindings.Row(_body);
@@ -349,10 +353,10 @@ internal static class CompLeaders
         Il2CppSystem.Object obj = null;
         try { obj = k?.Src?.Get(); } catch { }
         VisualElement h = null;
-        if (obj != null) h = PlayerIcon.For(cell, obj, () => BoardTip(label, mi, top));
+        if (obj != null) h = PlayerIcon.For(cell, obj, () => BoardTip(label, mi, top), Face, Faces.Id(null, k.Name));
         if (h != null) return h;
-        var gap = new VisualElement();
-        gap.style.width = PlayerIcon.Room; gap.style.flexShrink = 0;
+        var gap = new VisualElement();   // no FM player: the names still line up
+        gap.style.width = Who; gap.style.flexShrink = 0;
         cell.Add(gap);
         return null;
     }
