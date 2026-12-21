@@ -24,6 +24,7 @@ internal static class ScaleUi
 
     private static readonly List<VisualElement> _roots = new();
     private static readonly List<string> _on = new();     // the classes the roots have now
+    private static readonly HashSet<string> _told = new();
     private static float _rootsAt;
     private static int _notes, _version = 1, _colourNotes;
     private static bool _changed;                         // the colours were changed in this session (not only read at start)
@@ -40,17 +41,21 @@ internal static class ScaleUi
             if (r == null || _roots.Exists(x => x.Pointer == r.Pointer)) continue;
             if (_roots.Count >= 16) _roots.RemoveAll(x => x.panel == null);
             _roots.Add(r);
-            foreach (string c in _on) Class(r, c, true);
         }
+        // Looked at again each time: FM can put an element with sheets of its own under a root after the root was found, and
+        // that element would show the skin's own colours. Nothing to do with the first preset unchanged (no classes).
+        if (_on.Count == 0) return;
+        foreach (var r in _roots) if (r.panel != null) foreach (string c in _on) Class(r, c, true);
     }
 
     // On the panel's root, and on the first elements under it that bring sheets of their own: the skin's variables are set
     // where its sheet is, and a class above that element would lose to them.
     private static void Class(VisualElement root, string c, bool on)
     {
-        int sheets = 0;
+        int sheets = 0, seen = 0;
         void Down(VisualElement e, int d)
         {
+            if (++seen > 500) return;
             bool own = false;
             try { own = e.styleSheets.count > 0; } catch { }
             if (own) sheets++;
@@ -62,7 +67,7 @@ internal static class ScaleUi
         }
         try { Down(root, 0); }
         catch (Exception e) { Note("scale: class " + c + ": " + Settings.FirstLine(e.Message)); }
-        if (on && _colourNotes++ < 4) Note($"scale: {c} on #{root.name} ({sheets} elements with sheets near it)");
+        if (on && _colourNotes < 6 && _told.Add(root.name + " " + c + " " + sheets)) { _colourNotes++; Note($"scale: {c} on #{root.name} ({sheets} elements with sheets among the first {seen})"); }
     }
 
     private static void Classes()
