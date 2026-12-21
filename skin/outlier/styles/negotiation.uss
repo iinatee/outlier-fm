@@ -1,0 +1,105 @@
+/* Contract and transfer talks as one sheet (negotiation.py lays the tiles out; the plugin's Negotiation.cs draws the
+   figures). Outlier's own classes: olr-neg-*. FM's terms are reached through the pages' own ids. */
+
+/* ---------------------------------------------------------------- the header: picture, name, facts, warnings */
+.olr-neg-head-root,
+.olr-neg-scope {
+    flex-grow: 1;
+    align-self: stretch;
+}
+
+.olr-neg-head {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    overflow: hidden;
+    padding-left: 24px;
+    padding-right: 20px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 9px;
+}
+
+/* the picture stands on the band's lower edge, as on the player's own page */
+.olr-neg-pic {
+    width: 128px;
+    height: 128px;
+    align-self: flex-end;
+    flex-shrink: 0;
+    margin-right: 22px;
+}
+
+.olr-neg-who {
+    width: 380px;
+    flex-shrink: 0;
+    justify-content: center;
+}
+
+.olr-neg-name.olr-neg-name.olr-neg-name {
+    -unity-font-definition: var(--thematic-md-family);
+    font-size: 34px;
+    color: var(--olr-text);
+    white-space: nowrap;
+}
+
+.olr-neg-line {
+    flex-direction: row;
+    margin-top: 4px;
+}
+
+.olr-neg-sub.olr-neg-sub.olr-neg-sub {
+    font-size: 16px;
+    color: var(--olr-text);
+    margin-right: 16px;
+    white-space: nowrap;
+}
+
+.olr-neg-facts {
+    flex-direction: row;
+    flex-grow: 1;
+    align-items: center;
+}
+
+.olr-neg-fact {
+    height: 64px;
+    justify-content: center;
+    padding-left: 26px;
+    padding-right: 26px;
+    border-left-width: 1px;
+    border-left-color: var(--olr-line);
+}
+
+.olr-neg-label.olr-neg-label.olr-neg-label {
+    font-size: 14px;
+    color: var(--olr-soft);
+    white-space: nowrap;
+}
+
+.olr-neg-value.olr-neg-value.olr-neg-value {
+    font-size: 18px;
+    color: var(--olr-text);
+    margin-top: 4px;
+    white-space: nowrap;
+}
+
+.olr-neg-warnings {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.olr-neg-warning {
+    margin-left: 12px;
+}
+
+/* ---------------------------------------------------------------- the terms */
+#contract-negotiation-grid-layout #wage-term,
+#contract-negotiation-grid-layout #loyalty-bonus-term,
+#contract-negotiation-grid-layout #agent-fee-term {
+    flex-grow: 0;
+}
+
+/* every money field as wide as the longest offer ("£36,500 p..." was cut off) */
+#contract-negotiation-grid-layout #inputs-combobox-controls-default {
+    width: 252px;
+}
