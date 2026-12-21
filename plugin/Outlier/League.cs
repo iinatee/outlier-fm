@@ -61,6 +61,25 @@ internal static class League
 
     private static Template T(string n, string s, int mask, params int[] w) => new() { Name = n, Short = s, Mask = mask, W = w };
 
+    // 0.8.1 (WTS idea 8): role lenses, Outlier's own weights (measures in the order above: xG Sh xA KP Cr | Prog Drb Pas
+    // Pas% | Press PossW Tck Int Hdr Hdr% | xGP Sv% CS). Lenses only: mask 0, so no player's peers are ever a role and
+    // percentiles stay against the player's own position. Provisional, for Nathan to tune like the position board.
+    public static readonly Template[] Roles =
+    {
+        T("Ball-playing CB", "BPD", 0,      0,0,0,1,0, 3,1,2,3, 1,2,2,2,2,2, 0,0,0),
+        T("Stopper", "STP", 0,              0,0,0,0,0, 0,0,0,1, 2,2,3,3,3,3, 0,0,0),
+        T("Wing-back", "WB", 0,             0,0,2,2,3, 2,2,1,1, 2,1,2,1,0,0, 0,0,0),
+        T("Deep playmaker", "DLP", 0,       0,0,1,2,0, 3,0,3,3, 1,1,1,1,0,0, 0,0,0),
+        T("Ball-winner", "BWM", 0,          0,0,0,0,0, 1,0,1,1, 3,3,3,3,1,1, 0,0,0),
+        T("Box-to-box", "B2B", 0,           1,1,1,1,0, 2,1,1,1, 2,2,2,1,1,0, 0,0,0),
+        T("Playmaker", "AP", 0,             1,1,3,3,1, 3,2,1,1, 0,0,0,0,0,0, 0,0,0),
+        T("Inside forward", "IF", 0,        3,3,2,2,0, 1,3,0,0, 1,0,0,0,0,0, 0,0,0),
+        T("Target forward", "TF", 0,        2,2,1,1,0, 0,0,1,1, 1,0,0,0,3,3, 0,0,0),
+        T("Poacher", "POA", 0,              3,3,1,0,0, 0,1,0,0, 0,0,0,0,1,0, 0,0,0),
+        T("Pressing forward", "PF", 0,      2,2,1,1,0, 0,1,0,0, 3,3,2,1,0,0, 0,0,0),
+    };
+    public static bool IsRole(Template t) => t != null && System.Array.IndexOf(Roles, t) >= 0;
+
     // Measures lens (Nathan 13 Dec 17:12: "switch which positional data is listed", e.g. an attacker's
     // defensive stats). null = each player's own position. Only the measures and weights change:
     // percentiles stay against the player's own position peers. Set from chips on the comparison panel

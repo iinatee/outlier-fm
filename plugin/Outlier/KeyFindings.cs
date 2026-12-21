@@ -1954,6 +1954,19 @@ internal static class KeyFindings
         cap.style.marginRight = 4;
         Chip(row, "Own position", null, keep);
         foreach (var t in League.Templates) if (t.Short != "GK") Chip(row, t.Short, t, keep);
+        // 0.8.1 (WTS idea 8): one chip for the role lenses; each click moves to the next role, after the last back to
+        // the player's own position (one chip, so the row grows by one button, not eleven)
+        bool onRole = League.IsRole(League.Lens);
+        ChipButton(row, onRole ? $"Role: {League.Lens.Name}" : "Roles", onRole, () =>
+        {
+            try
+            {
+                int i = System.Array.IndexOf(League.Roles, League.Lens);
+                League.SetLens(i + 1 < League.Roles.Length ? League.Roles[i + 1] : null);
+                Poke();
+            }
+            catch (Exception e) { Note("lens: " + e.Message); }
+        }, keep);
         return row;
     }
 
@@ -1986,7 +1999,9 @@ internal static class KeyFindings
 
     // TEMPLATE column: the player's own template, plus the lens while one is on ("Centre-back · as DM").
     private static string TemplateText(League.Template t) =>
-        t == null ? "-" : League.Lens == null || League.Lens == t ? t.Name : $"{t.Name} \u00b7 as {League.Lens.Short}";
+        t == null ? "-" : League.Lens == null || League.Lens == t ? t.Name
+            // a role cut "Attacking mid · as BWM" in the 170 column: the short forms then ("AM · as BWM")
+            : League.IsRole(League.Lens) ? $"{t.Short} \u00b7 as {League.Lens.Short}" : $"{t.Name} \u00b7 as {League.Lens.Short}";
 
     // Look again on the next tick (the lens changed).
     internal static void Poke() { _next = 0; }
