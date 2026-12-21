@@ -157,9 +157,9 @@ public class YouthRankTests
     {
         var f = YouthRank.Fit(700f, 430f, 40);
         Assert.Equal(1, f.Cols); Assert.Equal(12, f.Per); Assert.Equal(12, f.Shown);
-        // two columns from a box of 2 x 420 + 24 inside its border and padding (2 x 13)
-        Assert.Equal(2, YouthRank.Fit(890f, 430f, 40).Cols);
-        Assert.Equal(1, YouthRank.Fit(889f, 430f, 40).Cols);
+        // two columns from a box of 2 x 464 + 24 inside its border and padding (2 x 13): 420, and 44 for the pictures (0.10.8)
+        Assert.Equal(2, YouthRank.Fit(978f, 430f, 40).Cols);
+        Assert.Equal(1, YouthRank.Fit(977f, 430f, 40).Cols);
     }
 
     [Fact]
@@ -405,7 +405,8 @@ public class YouthRankTests
     public void Fit_Measured_TwoColumnsAt219_OneAt169()
     {
         // 21:9 (0.7.86 run: 437 x 1,360 under FM's list, 70 players): columns of (1,360 - 26 - 24) / 2 = 655 hold a row of
-        // 234 + 161 + 190 = 585, so two columns, with the measured widths
+        // 234 + 161 + 190 = 585, and of 629 with the picture and icon before the name (0.10.8), so two columns
+        Assert.Equal(2, YouthRank.Fit(1360f, 437f, 70, 161f + YouthRank.NameRoom, 190f).Cols);
         var f = YouthRank.Fit(1360f, 437f, 70, 161f, 190f);
         Assert.Equal(2, f.Cols); Assert.Equal(13, f.Per); Assert.Equal(26, f.Shown);
         Assert.Equal(161f, f.NameW); Assert.Equal(190f, f.TeamW);
@@ -413,8 +414,8 @@ public class YouthRankTests
         var g = YouthRank.Fit(950f, 436f, 70, 161f, 190f);
         Assert.Equal(1, g.Cols); Assert.Equal(13, g.Per); Assert.Equal(13, g.Shown);
         Assert.True(950f - 26f >= YouthRank.RowNeed(g.NameW, g.TeamW));
-        // the same box with short texts keeps two columns of 420 (the 0.7.86 rule stands as the least)
-        Assert.Equal(2, YouthRank.Fit(950f, 436f, 70, 60f, 40f).Cols);
+        // a wider box with short texts has two columns of the least width
+        Assert.Equal(2, YouthRank.Fit(980f, 436f, 70, 60f, 40f).Cols);
     }
 
     [Fact]
@@ -425,8 +426,8 @@ public class YouthRankTests
         Assert.Equal(2, YouthRank.Fit(box, 430f, 40, 200f, 220f).Cols);
         Assert.Equal(1, YouthRank.Fit(box - 0.5f, 430f, 40, 200f, 220f).Cols);
         // under ColMinW, ColMinW decides (as before 0.7.87)
-        Assert.Equal(2, YouthRank.Fit(890f, 430f, 40, 60f, 40f).Cols);
-        Assert.Equal(1, YouthRank.Fit(889f, 430f, 40, 60f, 40f).Cols);
+        Assert.Equal(2, YouthRank.Fit(978f, 430f, 40, 60f, 40f).Cols);
+        Assert.Equal(1, YouthRank.Fit(977f, 430f, 40, 60f, 40f).Cols);
     }
 
     [Fact]
@@ -436,7 +437,7 @@ public class YouthRankTests
         Assert.Equal(YouthRank.CellBasis[1], f.NameW); Assert.Equal(YouthRank.CellBasis[2], f.TeamW);
         Assert.Equal(2, f.Cols);
         // one width missing counts as not measured
-        var g = YouthRank.Fit(950f, 430f, 40, float.NaN, 190f);
+        var g = YouthRank.Fit(980f, 430f, 40, float.NaN, 190f);
         Assert.Equal(YouthRank.CellBasis[1], g.NameW); Assert.Equal(YouthRank.CellBasis[2], g.TeamW);
         Assert.Equal(2, g.Cols);
         Assert.Equal(0, YouthRank.Fit(1360f, 120f, 40, 161f, 190f).Cols);   // too short: nothing, measured or not

@@ -59,6 +59,7 @@ internal static class Settings
         new("MenuDetails", "Details on drop-down menus: our squad size, injuries, loans, budgets and next match beside their rows in the main menus, why a row is greyed out in contract and transfer talks, your offer and the wage now in a list of amounts, and the clicked name on top of a right-click menu. Off: the menus' names only.", "menus"),
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
+        new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),

@@ -52,6 +52,39 @@ internal static class KfFit
 
     // ---- the squad data view
 
+    // Its pinned heads while it scrolls (Nathan 21 Dec 23:02: a group's heading stood crammed against the column heads, the
+    // next group's right under it). Which group's heading is pinned under the column heads: the last one whose own heading
+    // has come up to where the rows left above it show no text any more (they end a gap above it, and the last SwapFoot
+    // units of a row are its foot). From there the pinned heading is the new group's and that group's own heading in the
+    // table is hidden: there is one heading at a time, always whole, never two under each other.
+    // tops: each group heading's place in the table; at: the table's top against the top of the view (negative: scrolled).
+    public const float PinHeadH = 30f, PinGroupH = 28f, GroupGap = 12f, SwapFoot = 9f;
+    public static int PinnedGroup(float at, IReadOnlyList<float> tops)
+    {
+        int cur = 0;
+        for (int i = 1; i < tops.Count; i++)
+            if (at + tops[i] <= PinHeadH + PinGroupH + GroupGap + SwapFoot) cur = i; else break;
+        return cur;
+    }
+
+    // Where the thin lines between the table's parts go, from its right edge: before the key measures, before the season's
+    // figures, before STANDS OUT and before WEAK SPOT (not where STANDS OUT is so narrow that an unrated player's note
+    // runs over both) and TEMPLATE. The parts are set apart by lines, not by boxes (Nathan 21 Dec 23:02).
+    public const float NoteW = 260f;
+    public static List<float> Rules(SquadSet set)
+    {
+        var at = new List<float>();
+        float right = 0f;
+        for (int i = set.Cols.Count - 1; i > 0; i--)
+        {
+            right += set.Cols[i].W;
+            string id = set.Cols[i].Id, before = set.Cols[i - 1].Id;
+            if (id == "low" && before == "top" && set.Cols[i - 1].W < NoteW) continue;
+            if (id == "key" || before == "key" || id == "top" || id == "low" || id == "template") at.Add(right);
+        }
+        return at;
+    }
+
     public const float KeyW = 128f;   // one key measure: value, percentile bar and percentile
     public const float PlayerMin = 120f;
 

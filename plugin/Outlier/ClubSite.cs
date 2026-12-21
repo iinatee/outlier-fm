@@ -140,8 +140,9 @@ internal static class ClubSite
         // 0.7.72: the name cell also holds the player hover icon (IconW), so it takes a larger share and SCORE is narrower
         // (its badge is 32 wide): at the 424-wide panel the name keeps ~125 px, as wide as the longest short form needs.
         float avail = (float.IsNaN(_lastRect.width) ? 420f : _lastRect.width) - 28f - 20f - 4f - (42 + 40 + 44);
-        float nameW = Mathf.Max(110f, Mathf.Floor(avail * 0.62f)), bestW = Mathf.Max(80f, Mathf.Floor(avail - nameW));
-        H(head, "POS", 42, false); H(head, "PLAYER", nameW, false).style.paddingLeft = IconW; H(head, "MINS", 40, true); H(head, "SCORE", 44, true); H(head, "BEST", bestW, false).style.paddingLeft = 10;
+        // 0.10.8: and the player's picture: the name keeps its 125 where BEST still has 76 (a badge and a short name)
+        float nameW = Mathf.Max(110f, Mathf.Floor(Mathf.Max(avail * 0.62f, Mathf.Min(avail - 76f, IconW + 125f)))), bestW = Mathf.Max(76f, Mathf.Floor(avail - nameW));
+        H(head, "POS", 42, false); H(head, "PLAYER", nameW, false); H(head, "MINS", 40, true); H(head, "SCORE", 44, true); H(head, "BEST", bestW, false).style.paddingLeft = 10;
 
         int scored = 0;
         foreach (var k in players)
@@ -204,7 +205,7 @@ internal static class ClubSite
     // Nathan 22:40 (15 Dec, club overview): "Add a player hover on this screen". FM's player hover icon beside each name,
     // as in Key Findings (PlayerIcon: FM's own card, bound under this screen's view). Rows with no FM player keep a spacer
     // so the names line up.
-    private const float IconW = PlayerIcon.Room;
+    private static readonly float IconW = FaceSize.RowRoom(FaceSize.Small);
     private static int _iconNotes;
     private static void Icon(VisualElement cell, League.Known k, League.Template tpl, bool trusted, (int score, int counted)? score)
     {
@@ -214,7 +215,7 @@ internal static class ClubSite
         if (obj != null)
         {
             var kk = k;
-            h = PlayerIcon.For(cell, obj, () => ClubTip(kk, tpl, trusted, score));
+            h = PlayerIcon.For(cell, obj, () => ClubTip(kk, tpl, trusted, score), FaceSize.Small, Faces.Id(null, k.Name));
         }
         if (h != null) return;
         if (_iconNotes++ < 2) Out.Line($"clubsite: no hover icon for {k.Name} ({(obj == null ? "no FM player" : "icon not made")})");

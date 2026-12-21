@@ -37,7 +37,8 @@ internal static class MatchUp
 
     private sealed class RowUi
     {
-        public VisualElement Row, Pill, Best, Badge;
+        public VisualElement Row, Pill, Who, Best, Badge;
+        public League.Known Shown;   // whose picture and hover icon Who holds
         public Label Pos, Name, Measure, Pct, Score;
     }
 
@@ -341,6 +342,9 @@ internal static class MatchUp
         Radius(r.Pill, 3);
         r.Row.Add(r.Pill);
         r.Pos = Lbl(r.Pill, "", 10f, Hex(0xF2F5F8), true);
+
+        r.Who = Row(r.Row);
+        r.Who.style.alignItems = Align.Center; r.Who.style.flexShrink = 0;
 
         var mid = new VisualElement();
         var mst = mid.style;
@@ -769,6 +773,14 @@ internal static class MatchUp
             r.Pill.style.backgroundColor = Family(p.Tpl);
             r.Pos.text = p.Pos.Length > 0 ? p.Pos : p.Tpl.Short;
             r.Name.text = League.ShortForm(p.K.Name);
+            if (!ReferenceEquals(r.Shown, p.K))
+            {
+                r.Shown = p.K;
+                r.Who.Clear();
+                Il2CppSystem.Object who = null;
+                try { who = p.K.Src?.Get(); } catch { }
+                PlayerIcon.For(r.Who, who, () => new Tip.Info { Title = p.K.Name, Accent = Family(p.Tpl), Note = "FM's player card isn't available here." }, FaceSize.Small, Faces.Id(null, p.K.Name));
+            }
             var (m, pct) = Best(p);
             r.Best.style.display = m >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (m >= 0)
