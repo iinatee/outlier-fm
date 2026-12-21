@@ -18,6 +18,7 @@
     <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />
     <Compile Include="../Outlier/Leaders.cs" Link="Plugin/Leaders.cs" />
     <Compile Include="../Outlier/Insight.cs" Link="Plugin/Insight.cs" />
+    <Compile Include="../Outlier/ClubFigures.cs" Link="Plugin/ClubFigures.cs" />
     <Compile Include="../Outlier/InsightScene.cs" Link="Plugin/InsightScene.cs" />
   </ItemGroup>
   <ItemGroup>

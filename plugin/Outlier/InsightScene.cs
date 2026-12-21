@@ -68,6 +68,23 @@ internal static class InsightScene
         return s;
     }
 
+    // The hit under a point: the nearest dot within reach (ours first when level), else the box it is in. -1: none.
+    internal static int At(Scene s, float x, float y)
+    {
+        int best = -1; float bd = float.MaxValue;
+        for (int i = 0; i < s.Hits.Count; i++)
+        {
+            var t = s.Hits[i];
+            if (t.R > 0)
+            {
+                float dx = t.X - x, dy = t.Y - y, d = MathF.Sqrt(dx * dx + dy * dy) - (t.Own ? 0.5f : 0f);
+                if (d < t.R && d < bd) { bd = d; best = i; }
+            }
+            else if (x >= t.X && x < t.X + t.W && y >= t.Y && y < t.Y + t.H) return i;
+        }
+        return best;
+    }
+
     private readonly struct Box
     {
         public readonly float X, Y, W, H;

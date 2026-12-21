@@ -35,7 +35,7 @@ internal static class Insight
     }
 
     internal sealed class Bar { public string Name; public bool Own; public float V, Up, Down; public int Rank; }
-    internal sealed class Dot { public string Name; public bool Own; public float X, Y; public float Z = float.NaN; public int Src; }
+    internal sealed class Dot { public string Name; public bool Own; public float X, Y; public float Z = float.NaN; }
     internal sealed class Pair { public string Name; public float A, B; public int PctA, PctB; }
 
     internal sealed class Plan
@@ -284,7 +284,7 @@ internal static class Insight
             var pick = up > 0 ? best : down > 0 ? worst : best;
             plan.Chip = up > 0 ? $"{Short(best.Name)} clearly better" : down > 0 ? $"{Short(worst.Name)} clearly worse" : "None clear of the average";
             plan.Score = up > 0 ? 0.95f : down > 0 ? 0.1f : 0.5f;
-            plan.Take = $"{Short(pick.Name)} {Fmt(pick.Y, 0)}% from {Fmt(pick.X, 0)} {noun}. " +
+            plan.Take = $"{Short(pick.Name)} {Fmt(pick.Y, 0)}% from about {Fmt(pick.X, 0)} {noun}. " +
                         (up + down > 0 ? $"{Count(up + down)} of our {ours.Count} beyond what chance usually explains." : "All of ours are within normal variation.");
         }
         else
