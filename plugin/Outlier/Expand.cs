@@ -56,7 +56,6 @@ internal static class Expand
         public readonly List<Pt> Pts = new();
         public float XLo, XHi, YLo, YHi, XM, YM;
         public string XLabel = "", YLabel = "";
-        public IntPtr OwnKey;     // 0.9.4: the first marked point's record, for its club's colour
         public bool LowX, LowY;   // less is better on that axis (from its name)
         public readonly List<(int Zone, string X, string Y, int Score)> Quads = new();
     }
@@ -1682,7 +1681,6 @@ internal static class Expand
             var r = names ? p.DataRef : null;
             if (r != null)
             {
-                if (pt.Own && sc.OwnKey == IntPtr.Zero) sc.OwnKey = r.Pointer;
                 if (!_refsDumped) { _refsDumped = true; DumpRef(r); }
                 var (raw, name, due) = NameCached(r);
                 pt.Raw = raw; pt.Name = name ?? "";
@@ -1949,7 +1947,7 @@ internal static class Expand
     private static ClubTint.Tint TintOf(Sc sc)
     {
         var own = sc?.Pts.Find(p => p.Own);
-        return own == null ? ClubTint.Ours : ClubTint.Of(TeamGrid, own.Name, sc.OwnKey);
+        return own == null ? ClubTint.Ours : TeamGrid ? ClubTint.For(own.Name) : ClubTint.Ours;
     }
 
     private static void Build(Model m)
@@ -2065,7 +2063,7 @@ internal static class Expand
         {
             try
             {
-                Fill(NameLink(slot.Cell, p.Raw, Words(p), 13, p.Own ? _tint.Ink : Text, p.Own));
+                Fill(NameLink(slot.Cell, p.Raw, Words(p), 13, p.Own ? _tint.Ink : Text, p.Own, p.Own ? _tint.InkRgb : null));
                 slot.Plain = null;
                 slot.Linked = p.Raw;
                 return true;
@@ -2316,6 +2314,7 @@ internal static class Expand
     // ---- scatter view --------------------------------------------------------------------------
 
     // Player Analytics: each dot a player, several of them ours.
+    private static bool Players => PlayerGrid || _elsewhere && _grid != null && !_grid.name.EndsWith("_TeamAnalysis", StringComparison.Ordinal);
     private static bool PlayerGrid => _grid != null && _grid.name.EndsWith("PlayerAnalytics");
     // 0.7.84: Team Analytics in the Data Hub (#ScalableBindableGridLayoutElement_TeamAnalysis): each dot a club, its
     // pizzas our team's
@@ -2388,7 +2387,7 @@ internal static class Expand
             }
             else Spacer(left);
         }
-        var how = Para(left, "Each dot is a " + (_grid != null && _grid.name.EndsWith("PlayerAnalytics") ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
+        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
         how.style.marginTop = 12;
 
         // 0.9.0: the tile's graph (Insight) first, FM's two measures beside it with every name; one above the other where the
@@ -2440,7 +2439,7 @@ internal static class Expand
         Tip.Add(_canvas, (lp, r) => ScatterTip(sc, lp, r));
 
         // Right: every team (or player) in order, ours highlighted, names as FM links.
-        var right = Box(_body, "THE LEAGUE", 460);
+        var right = Box(_body, "THE LEAGUE", TeamGrid ? 460 : 500)   /* players' names are longer */;
         var sortRow = Row(right);
         sortRow.style.alignItems = Align.Center;
         sortRow.style.marginTop = 10;
@@ -2502,10 +2501,9 @@ internal static class Expand
         _buildNext = _m;
     }
 
-    // 0.7.83 (review): what the highlighted dots are. On the Data Hub they are ours (our team on Team Analytics, our players
-    // on Player Analytics); elsewhere (a player's profile) the screen marks its own subject, who may be at any club.
-    private static string Marked(int count) => _elsewhere ? "Selected"
-        : PlayerGrid ? (count == 1 ? "Our player" : "Our players")
+    // 0.7.83 (review): what the highlighted dots are. They are ours: our team on Team Analytics, our
+    // players on Player Analytics, and (0.9.6, seen in game) our players on another club's player's profile too.
+    private static string Marked(int count) => Players ? (count == 1 ? "Our player" : "Our players")
         : count == 1 ? "Us" : "Ours";
 
     private static void Spacer(VisualElement parent) { var sp = new VisualElement(); sp.style.flexGrow = 1; parent.Add(sp); }
@@ -2543,9 +2541,9 @@ internal static class Expand
         var h = Lbl(left, "BY QUADRANT", 10.5f, Muted, true);
         h.style.letterSpacing = 1f; h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
         var t = Table(left, 0);
-        string who = PlayerGrid ? "PLAYERS" : "TEAMS";
-        string mine = _elsewhere ? "SELECTED" : "OURS";
-        float mw = _elsewhere ? 80 : 60;
+        string who = Players ? "PLAYERS" : "TEAMS";
+        string mine = "OURS";
+        float mw = 60;
         if (ours) THead(t, ("FM'S QUADRANT", 0, false), (who, 76, true), (mine, mw, true));
         else THead(t, ("FM'S QUADRANT", 0, false), (who, 76, true));
         foreach (var q in sc.Quads.OrderByDescending(q => q.Score))
@@ -2585,10 +2583,13 @@ internal static class Expand
     // Plot geometry inside the canvas: room for the axis numbers left and below.
     private const float PL = 70, PR = 28, PT = 30, PB = 48;
 
-    private static (float lo, float hi, float step) Axis(float lo, float hi)
+    // 0.9.6: room above and below the dots for FM's quadrant notes, which stand in the corners (they lay over dots there)
+    private static (float lo, float hi, float step) AxisY(Sc sc) => Axis(sc.YLo, sc.YHi, sc.Quads.Count == 4 ? 0.2f : 0.08f);
+
+    private static (float lo, float hi, float step) Axis(float lo, float hi, float room = 0.08f)
     {
         if (hi - lo < 1e-6f) { lo -= 1; hi += 1; }
-        float pad = (hi - lo) * 0.08f;
+        float pad = (hi - lo) * room;
         lo -= pad; hi += pad;
         float raw = (hi - lo) / 6f;
         float mag = Mathf.Pow(10, Mathf.Floor(Mathf.Log10(raw)));
@@ -2602,7 +2603,7 @@ internal static class Expand
     private static void DrawScatter(VisualElement canvas, Sc sc)
     {
         var (xlo, xhi, xs) = Axis(sc.XLo, sc.XHi);
-        var (ylo, yhi, ys) = Axis(sc.YLo, sc.YHi);
+        var (ylo, yhi, ys) = AxisY(sc);
         var best = sc.Quads.Count == 4 ? sc.Quads.OrderByDescending(q => q.Score).First().Zone : -1;
         var worst = sc.Quads.Count == 4 ? sc.Quads.OrderBy(q => q.Score).First().Zone : -1;
         Paint(canvas, (p, rect) =>
@@ -2720,18 +2721,20 @@ internal static class Expand
     private static void PlaceScatter(VisualElement canvas, Rect r, Sc sc)
     {
         var (xlo, xhi, xs) = Axis(sc.XLo, sc.XHi);
-        var (ylo, yhi, ys) = Axis(sc.YLo, sc.YHi);
+        var (ylo, yhi, ys) = AxisY(sc);
         var pr = Plot(r);
         Vector2 At(float x, float y) => new(pr.x + pr.width * (x - xlo) / (xhi - xlo), pr.yMax - pr.height * (y - ylo) / (yhi - ylo));
 
         for (float x = xlo; x <= xhi + xs * 0.01f; x += xs)
         {
+            if (x < 0 && sc.XLo >= 0) continue;   // 0.9.6: no figures under nothing for a measure that has none
             var a = At(x, ylo);
             var l = Abs(canvas, Tick(x, xs), 11.5f, Muted, a.x - 40, pr.yMax + 6, 80);
             l.style.unityTextAlign = TextAnchor.UpperCenter;
         }
         for (float y = ylo; y <= yhi + ys * 0.01f; y += ys)
         {
+            if (y < 0 && sc.YLo >= 0) continue;
             var a = At(xlo, y);
             var l = Abs(canvas, Tick(y, ys), 11.5f, Muted, pr.x - 66, a.y - 8, 58);
             l.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -2781,7 +2784,7 @@ internal static class Expand
         foreach (var old in DotNames) old.RemoveFromHierarchy();
         DotNames.Clear();
         var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
-        var (ylo, yhi, _) = Axis(sc.YLo, sc.YHi);
+        var (ylo, yhi, _) = AxisY(sc);
         var pr = Plot(r);
         Vector2 At(float x, float y) => new(pr.x + pr.width * (x - xlo) / (xhi - xlo), pr.yMax - pr.height * (y - ylo) / (yhi - ylo));
         var taken = new List<Rect>();
@@ -2828,7 +2831,7 @@ internal static class Expand
     private static Tip.Info ScatterTip(Sc sc, Vector2 lp, Rect r)
     {
         var (xlo, xhi, _) = Axis(sc.XLo, sc.XHi);
-        var (ylo, yhi, _) = Axis(sc.YLo, sc.YHi);
+        var (ylo, yhi, _) = AxisY(sc);
         var pr = Plot(r);
         Pt best = null; float bd = 16f;
         foreach (var pt in sc.Pts)
