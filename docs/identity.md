@@ -23,7 +23,7 @@ Three roles get colour, and they never overlap:
 | `--olr-text` | `#E3E8EE` | Main text (13.6:1 on base) |
 | `--olr-soft` | `#A9B3C0` | Secondary text (7.9:1 on base) |
 | `--olr-muted` | `#8A95A5` | Labels on base and raised only (about 3.8:1 on hover) |
-| `--olr-pop` | `#FF5FAE` | Data highlight only (6.0:1 on base). Magenta: the one hue the attribute scale leaves free |
+| `--olr-pop` | `#FF5FAE` | Data highlight only (6.0:1 on base). Magenta: the one hue the attribute scale leaves free. Since 0.9.4 what is ours on the Data Hub's graphs takes the club's own colour; this is the fallback |
 
 ## Attribute scale (1–20), decided by Nathan 12 Dec 2026
 

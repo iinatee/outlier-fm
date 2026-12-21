@@ -25,6 +25,7 @@ internal static class InsightPlot
         public bool Team;
         public bool Named;   // the panel round the graph has the graph's name as its own heading
         public Func<List<Insight.Pt>> Read;   // the figures and the names known by now
+        public Func<ClubTint.Tint> Tint = () => ClubTint.Ours;   // 0.9.4: the colour of what is marked as ours
     }
 
     private sealed class G
@@ -52,7 +53,7 @@ internal static class InsightPlot
 
     internal static Source FromScatter(KeyFindings.Scatter sc, string title, string scope, bool team) => new()
     {
-        Title = title ?? "", XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = scope ?? "", Team = team,
+        Title = title ?? "", XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = scope ?? "", Team = team, Tint = () => KeyFindings.TintOf(sc),
         Read = () => sc.Points.Select(p => Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = !team ? p.Name : string.IsNullOrEmpty(p.Player) ? p.Team : null }, p.Team, team)).ToList(),
     };
 
@@ -176,6 +177,9 @@ internal static class InsightPlot
         }
     }
 
+    // Moves when anything a graph may be waiting for has come: other tiles' figures, the league's players, club colours.
+    private static long Now() => unchecked((ClubFigures.Version * 1_000_003L + League.Reads) * 1_009L + ClubTint.Version);
+
     // True when it did real work (a layout), not only looked.
     private static bool Refresh(G g, float now)
     {
@@ -185,24 +189,27 @@ internal static class InsightPlot
         if (g.From < 0f) g.From = now;
         bool sized = Math.Abs(w - g.W) > 1f || Math.Abs(h - g.H) > 1f;
         // more may have come: names, the other tiles' figures, the league's players
-        long sig = unchecked(ClubFigures.Version * 1_000_003L + League.Reads);
+        long sig = Now();
         if (g.Complete && g.Sig == sig && !sized && g.Shown) return false;
+        var tint = g.Src.Tint();
         var pts = Points(g.Src, out bool complete);
+        complete &= tint.Settled;
         long full = unchecked(sig * 31 + pts.Count(p => !string.IsNullOrEmpty(p.Name)));
         bool ready = complete || now - g.From > Wait;
         if (!ready) return false;
         if (g.Shown && !sized && g.Sig == (complete ? sig : full)) return false;
         g.Complete = complete;
         // the feeds above may have moved the version on: the sig is taken after them
-        sig = unchecked(ClubFigures.Version * 1_000_003L + League.Reads);
+        sig = Now();
         g.Sig = complete ? sig : unchecked(sig * 31 + pts.Count(p => !string.IsNullOrEmpty(p.Name)));
         // the same names, games and other figures as drawn: another tile's figures moved the version on, nothing to redo
-        long data = 17;
+        long data = 17 + tint.MarkRgb;
         foreach (var p in pts) data = unchecked(((data * 31 + (p.Name ?? "").GetHashCode()) * 31 + p.Played.GetHashCode()) * 31 + p.Joined.GetHashCode());
         if (g.Shown && !sized && data == g.Data) return false;
         g.Data = data;
         g.W = w; g.H = h;
         var plan = Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) ?? g.Plan;
+        plan.Mark = tint.MarkRgb; plan.Ink = tint.InkRgb;
         var scene = InsightScene.Build(plan, w, h, g.Src.Named);
         if (scene == null) return false;
         g.Plan = plan;
@@ -324,7 +331,7 @@ internal static class InsightPlot
         if (hit != g.Hot) { g.Hot = hit; g.Lit.MarkDirtyRepaint(); }
         if (hit < 0) return null;
         var t = g.Scene.Hits[hit];
-        var info = new Tip.Info { Title = t.Title, Accent = t.Own ? KeyFindings.Pop : KeyFindings.Dot, Note = t.Note == "" ? null : t.Note };
+        var info = new Tip.Info { Title = t.Title, Accent = t.Own ? KeyFindings.Hex(g.Plan.Mark) : KeyFindings.Dot, Note = t.Note == "" ? null : t.Note };
         foreach (var (l, v) in t.Rows) info.Row(l, v);
         return info;
     }

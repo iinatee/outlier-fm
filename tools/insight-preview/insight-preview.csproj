@@ -4,6 +4,7 @@
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable></PropertyGroup>
   <ItemGroup>
     <Compile Include="../../plugin/Outlier/Insight.cs" />
+    <Compile Include="../../plugin/Outlier/ClubInk.cs" />
     <Compile Include="../../plugin/Outlier/InsightScene.cs" />
     <Compile Include="../../plugin/Outlier/Swarm.cs" />
   </ItemGroup>

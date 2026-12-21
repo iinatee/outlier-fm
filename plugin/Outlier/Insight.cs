@@ -64,6 +64,7 @@ internal static class Insight
         public string AUnit = "", BUnit = "";      // Pairs: after the raw figure ("per 90")
         public string ATip = "", BTip = "";        // Pairs: the measure as FM counts it, for the hover
         public string UpName = "", DownName = "";
+        public uint Mark = ClubInk.None, Ink = ClubInk.None;   // 0.9.4: our club's colour for dots and columns, and for text
     }
 
     internal const double Z95 = 1.96;

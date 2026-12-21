@@ -112,13 +112,14 @@ internal static class KeyFindings
         Poke();
     }
 
-    private static void AskNames(SI.Bindable.DynamicReference r)
+    private static void AskNames(SI.Bindable.DynamicReference r, bool mine)
     {
         var key = r.Pointer;
         if (PtNames.ContainsKey(key)) return;
         if (PtNames.Count > 4000) PtNames.Clear();
         PtNames[key] = (null, null);
         var tv = Fm.AsTyped(r);
+        if (mine && Expand.DataHubSwitch == null) try { ClubTint.LearnPlayer(key, tv); } catch { }   // 0.9.4: marked in their own club's colour
         try
         {
             NameHandles.Add(Fm.Request(tv, "Player.Name", v =>
@@ -133,6 +134,7 @@ internal static class KeyFindings
                 string n = Fm.Text(v?.AsString() ?? "");
                 if (string.IsNullOrWhiteSpace(n)) return;
                 PtNames[key] = (PtNames.TryGetValue(key, out var o) ? o.P : null, n);
+                if (mine) ClubTint.Learn(n, tv);
                 PokeNames();
             }));
         }
@@ -590,6 +592,7 @@ internal static class KeyFindings
     internal static void DropLeague(string why)
     {
         ClubFigures.Clear();   // 0.9.0: the same figures kept club by club
+        ClubTint.Stale();      // 0.9.4: another save, another club
         int n = LeagueFigures.Count;
         if (n == 0) return;
         LeagueFigures.Clear();
@@ -676,10 +679,20 @@ internal static class KeyFindings
             try { mine = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             if (mine) own++;
             var pt = new SPt { V = p.Value, Own = mine };
-            try { var r = p.DataRef; if (r != null) { pt.Key = r.Pointer; AskNames(r); } } catch { }
+            try { var r = p.DataRef; if (r != null) { pt.Key = r.Pointer; AskNames(r, mine); } } catch { }
             sc.Points.Add(pt);
         }
         return sc.Points.Count > 0;
+    }
+
+    // 0.9.4: the colour a scatter's own points are marked with (ClubTint).
+    internal static ClubTint.Tint TintOf(Scatter sc)
+    {
+        SPt own = null;
+        foreach (var p in sc.Points) if (p.Own) { own = p; break; }
+        if (own == null) return ClubTint.Ours;
+        string team = own.Team;
+        return ClubTint.Of(!string.IsNullOrEmpty(team) && string.IsNullOrEmpty(own.Player), team, own.Key);
     }
 
     private static bool HasClass(VisualElement e, string cls, int depth)
@@ -1593,7 +1606,7 @@ internal static class KeyFindings
     // answers the mouse (name, club, both values with their percentile among the dots), ours are named on
     // the plot by surname away from other dots, a key says what pink means, and FM's own sentence under the
     // plot says what the verdict chip is based on.
-    private static readonly List<(VisualElement Plot, List<(Vector2 P, SPt Pt)> Pts, Rect Done)> ScatterLabels = new();
+    private static readonly List<(VisualElement Plot, List<(Vector2 P, SPt Pt)> Pts, Rect Done, Scatter Sc)> ScatterLabels = new();
 
     private static void InsightBody(VisualElement body, InsightPlot.Source src, Insight.Plan plan)
     {
@@ -1628,7 +1641,8 @@ internal static class KeyFindings
         foot.style.marginTop = 4;
         var key = Row(foot);
         key.style.alignItems = Align.Center;
-        KeyDot(key, Pop, "Ours");
+        var tint = TintOf(sc);
+        OursDots.Add((KeyDot(key, tint.Mark, "Ours"), sc));
         KeyDot(key, Dot, "Others in the league");
         var dl = new VisualElement(); dl.style.width = 14; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.45f); dl.style.marginLeft = 10; dl.style.marginRight = 5;
         key.Add(dl);
@@ -1670,7 +1684,7 @@ internal static class KeyFindings
                     if (pt.Own != (pass == 1)) continue;
                     var c = At(r, v);
                     bool h = i == hot;
-                    p.fillColor = pt.Own ? Pop : new Color(Dot.r, Dot.g, Dot.b, hot >= 0 && !h ? 0.45f : 0.8f);
+                    p.fillColor = pt.Own ? TintOf(sc).Mark : new Color(Dot.r, Dot.g, Dot.b, hot >= 0 && !h ? 0.45f : 0.8f);
                     p.BeginPath();
                     p.Arc(c, pt.Own ? 5.5f : h ? 5.5f : 4f, Angle.Degrees(0), Angle.Degrees(360));
                     p.Fill();
@@ -1715,8 +1729,8 @@ internal static class KeyFindings
             hotFrame = Time.frameCount;
             if (best < 0) return null;
             var pt = points[best].Pt;
-            var info = new Tip.Info { Title = pt.Name ?? (pt.Own ? "Ours" : "Another player"), Accent = pt.Own ? Pop : Dot };
-            if (!string.IsNullOrEmpty(pt.Player) && !string.IsNullOrEmpty(pt.Team)) info.Row("Club", pt.Team, pt.Own ? Pop : Text);
+            var info = new Tip.Info { Title = pt.Name ?? (pt.Own ? "Ours" : "Another player"), Accent = pt.Own ? TintOf(sc).Mark : Dot };
+            if (!string.IsNullOrEmpty(pt.Player) && !string.IsNullOrEmpty(pt.Team)) info.Row("Club", pt.Team, pt.Own ? TintOf(sc).Ink : Text);
             info.Row(yName, $"{Num(pt.V.y)}  \u00b7  {Pct(ys, pt.V.y)}");
             info.Row(xName, $"{Num(pt.V.x)}  \u00b7  {Pct(xs, pt.V.x)}");
             float cx = sw * px[best], cy = sh * (1f - py[best]);
@@ -1727,7 +1741,7 @@ internal static class KeyFindings
         });
         // un-highlight once the mouse leaves (the tip stops asking): TickScatters
         ScatterHot.Add((plot, () => hotFrame, () => { if (hot >= 0) { hot = -1; plot.MarkDirtyRepaint(); } }));
-        ScatterLabels.Add((plot, points, default));
+        ScatterLabels.Add((plot, points, default, sc));
     }
 
     private static readonly List<(VisualElement Plot, Func<int> Frame, System.Action Clear)> ScatterHot = new();
@@ -1744,7 +1758,10 @@ internal static class KeyFindings
         return new(r.x + ix + Mathf.Max(0f, r.width - 2f * ix) * v.x, r.y + iy + Mathf.Max(0f, r.height - 2f * iy) * (1f - v.y));
     }
 
-    private static void KeyDot(VisualElement row, Color c, string text)
+    private static readonly List<(VisualElement Dot, Scatter Sc)> OursDots = new();   // the keys' dots in our colour
+    private static int _tintVer;
+
+    private static VisualElement KeyDot(VisualElement row, Color c, string text)
     {
         var d = new VisualElement();
         d.style.width = 8; d.style.height = 8; d.style.marginRight = 5; d.style.marginLeft = 8;
@@ -1752,6 +1769,7 @@ internal static class KeyFindings
         Radius(d, 4);
         row.Add(d);
         Lbl(row, text, 11, Muted);
+        return d;
     }
 
     // Each frame: drop highlights the mouse has left, and name our dots once the plot has a size. 0.7.68: a plot whose
@@ -1766,9 +1784,23 @@ internal static class KeyFindings
             if (Time.frameCount - frame() > 1 && !Tip.Showing(plot)) clear();   // 0.7.81: Tip skips still frames
         }
         bool look = Time.frameCount % 6 == 0;
+        // 0.9.4: a club's colour came in or changed: the dots drawn again, their names and the keys' dots recoloured
+        if (_tintVer != ClubTint.Version)
+        {
+            _tintVer = ClubTint.Version;
+            foreach (var (plot, _, _, sc) in ScatterLabels)
+            {
+                if (plot.panel == null) continue;
+                plot.MarkDirtyRepaint();
+                for (int k = 0; k < plot.hierarchy.childCount; k++)
+                    if (plot.hierarchy[k].name == NameTag) plot.hierarchy[k].style.color = TintOf(sc).Ink;
+            }
+            OursDots.RemoveAll(q => q.Dot.panel == null);
+            foreach (var (dot, sc) in OursDots) dot.style.backgroundColor = TintOf(sc).Mark;
+        }
         for (int i = ScatterLabels.Count - 1; i >= 0; i--)
         {
-            var (plot, pts, done) = ScatterLabels[i];
+            var (plot, pts, done, sc) = ScatterLabels[i];
             if (plot.panel == null) { ScatterLabels.RemoveAt(i); continue; }
             bool placed = done.width > 0;
             if (placed && !look) continue;
@@ -1785,8 +1817,8 @@ internal static class KeyFindings
                 bool named = pts.All(q => !q.Pt.Own || !string.IsNullOrEmpty(q.Pt.Name));
                 if (!named && Time.frameCount - LabelWait(plot) < 180) continue;   // names still arriving
             }
-            ScatterLabels[i] = (plot, pts, r);
-            PlaceNames(plot, pts, r);
+            ScatterLabels[i] = (plot, pts, r, sc);
+            PlaceNames(plot, pts, r, TintOf(sc).Ink);
         }
     }
 
@@ -1799,7 +1831,7 @@ internal static class KeyFindings
         return f;
     }
 
-    private static void PlaceNames(VisualElement plot, List<(Vector2 P, SPt Pt)> pts, Rect r)
+    private static void PlaceNames(VisualElement plot, List<(Vector2 P, SPt Pt)> pts, Rect r, Color ink)
     {
         Vector2 At(Vector2 v) => ScatterAt(r, v);
         var dots = pts.Select(q => At(q.P)).ToList();
@@ -1829,7 +1861,7 @@ internal static class KeyFindings
             }
             if (spot == null) continue;   // no clear spot: the name is in the hover tip
             taken.Add(spot.Value);
-            var l = Lbl(plot, shortName, 12, Pop, true);
+            var l = Lbl(plot, shortName, 12, ink, true);
             l.name = NameTag;
             l.pickingMode = PickingMode.Ignore;
             l.style.position = Position.Absolute;
@@ -2092,6 +2124,70 @@ internal static class KeyFindings
     private static void Chip(VisualElement row, string text, League.Template t, List<object> keep) =>
         ChipButton(row, text, League.Lens == t, () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } }, keep);
 
+    // 0.9.4 (Nathan 21 Dec 21:09: "Can the attached scroll wheel be fixed in the data hub"): a list's scroll bar as a thin
+    // slate line at its right edge, in place of Unity's own grey bar with arrow buttons (the game gives a plain ScrollView
+    // no style). The list keeps Gutter clear for it, so it never lies on a figure and nothing moves when it comes or goes.
+    internal const float Gutter = 12f;
+
+    internal static void SlimScroll(ScrollView sv)
+    {
+        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        sv.contentContainer.style.paddingRight = Gutter;
+        try
+        {
+            var bar = sv.verticalScroller;
+            Bare(bar);
+            var s = bar.style;
+            s.position = Position.Absolute; s.top = 0; s.bottom = 0; s.right = 0;
+            s.width = 6; s.minWidth = 6; s.maxWidth = 6;
+            foreach (var b in new VisualElement[] { bar.lowButton, bar.highButton }) if (b != null) b.style.display = DisplayStyle.None;
+            var slider = bar.slider;
+            if (slider == null) return;
+            Bare(slider);
+            slider.style.flexGrow = 1; slider.style.width = 6; slider.style.minWidth = 6;
+            // the slider's own boxes: full width, no room of their own
+            foreach (var n in new[] { "unity-slider__input", "unity-base-field__input", "unity-base-slider__input", "unity-base-slider__drag-container" })
+            {
+                var e = slider.Q((string)null, n);
+                if (e == null) continue;
+                Bare(e);
+                e.style.flexGrow = 1; e.style.width = 6; e.style.minWidth = 6;
+            }
+            var track = slider.Q("unity-tracker", (string)null);
+            if (track != null)
+            {
+                Bare(track);
+                track.style.backgroundColor = Hex(0x1F2935);
+                track.style.position = Position.Absolute;
+                track.style.left = 0; track.style.width = 6; track.style.top = 0; track.style.bottom = 0; track.style.height = StyleKeyword.Auto;
+                Radius(track, 3);
+            }
+            var edge = slider.Q("unity-dragger-border", (string)null);
+            if (edge != null) edge.style.display = DisplayStyle.None;
+            var grip = slider.Q("unity-dragger", (string)null);
+            if (grip != null)
+            {
+                Bare(grip);
+                grip.style.left = 0; grip.style.width = 6; grip.style.minWidth = 6;
+                grip.style.backgroundColor = Hex(0x4A5A6E);
+                Radius(grip, 3);
+                Tip.Hot(grip, Hex(0x4A5A6E), Hex(0x6E829C), Hex(0x4A5A6E), Hex(0x6E829C));
+            }
+        }
+        catch (Exception e) { Note("scroll bar left as it is: " + e.Message); }
+    }
+
+    // No background, picture, border, margin or padding of Unity's.
+    private static void Bare(VisualElement e)
+    {
+        var s = e.style;
+        s.backgroundColor = new Color(0, 0, 0, 0);
+        s.backgroundImage = new StyleBackground(StyleKeyword.None);
+        s.borderLeftWidth = 0; s.borderRightWidth = 0; s.borderTopWidth = 0; s.borderBottomWidth = 0;
+        s.marginLeft = 0; s.marginRight = 0; s.marginTop = 0; s.marginBottom = 0;
+        s.paddingLeft = 0; s.paddingRight = 0; s.paddingTop = 0; s.paddingBottom = 0;
+    }
+
     // A small Outlier toggle button (lens chips, view switches).
     internal static Button ChipButton(VisualElement row, string text, bool on, System.Action a, List<object> keep)
     {
@@ -2340,6 +2436,7 @@ internal static class KeyFindings
     private static bool _asked;
     public static void AskTeam()
     {
+        ClubTint.Tick();
         if (_asked || Fm.B == null) return;
         _asked = true;
         try { Fm.Once("human.Team.Name", v => { string t = Fm.Text(v?.AsString() ?? ""); if (string.IsNullOrWhiteSpace(t) || t == _team) return; _team = t; _sig = null; }); }

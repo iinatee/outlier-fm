@@ -56,6 +56,7 @@ internal static class Expand
         public readonly List<Pt> Pts = new();
         public float XLo, XHi, YLo, YHi, XM, YM;
         public string XLabel = "", YLabel = "";
+        public IntPtr OwnKey;     // 0.9.4: the first marked point's record, for its club's colour
         public bool LowX, LowY;   // less is better on that axis (from its name)
         public readonly List<(int Zone, string X, string Y, int Score)> Quads = new();
     }
@@ -495,6 +496,12 @@ internal static class Expand
         // tile is read in a frame of its own and the view built in the next; rows, name asks and link texts are made a
         // little a frame, in frames that did none of these (19 Dec: one frame of 34 ms on opening a Player Analytics tile)
         if (_openedNow) { _openedNow = false; Settle(now); return; }
+        // 0.9.4: the club's colour came after the view was built
+        if (_buildNext == null && _sig != null && _m?.Scatter != null && _tintSeen != ClubTint.Version)
+        {
+            _tintSeen = ClubTint.Version;
+            if (TintOf(_m.Scatter).InkRgb != _tintBuilt) _buildNext = _m;
+        }
         if (_buildNext != null) { var b = _buildNext; _buildNext = null; Build(b); Settle(now); return; }
         // 0.7.83 (fourth review): a tile never read since it opened (reads every 0.3 s) is given back to FM after 1.5 s:
         // the view had nothing to show and no bar, and stayed over the page until the tab changed
@@ -508,6 +515,7 @@ internal static class Expand
     private static uint _stillVer, _stillGridVer;
     private static float _stillUntil, _builtAt, _missingAt;
     private static double _readMs;
+    private static int _tintSeen;
     private static Model _buildNext;   // read in the last frame, built in this one
 
     private static bool Idle() => LinkQ.Count == 0 && RowQ.Count == 0 && AskQ.Count == 0 && !_namesDue && !_openedNow && _buildNext == null;
@@ -1676,6 +1684,7 @@ internal static class Expand
             var r = names ? p.DataRef : null;
             if (r != null)
             {
+                if (pt.Own && sc.OwnKey == IntPtr.Zero) sc.OwnKey = r.Pointer;
                 if (!_refsDumped) { _refsDumped = true; DumpRef(r); }
                 var (raw, name, due) = NameCached(r);
                 pt.Raw = raw; pt.Name = name ?? "";
@@ -1934,11 +1943,21 @@ internal static class Expand
     private static Model _m;
     private static Vector2 _placed;
     private static bool _sortByX;
+    private static ClubTint.Tint _tint = ClubTint.Ours;   // 0.9.4: what is marked as ours in the opened tile
+    private static uint _tintBuilt;                        // its colour when the view was built
+
+    private static ClubTint.Tint TintOf(Sc sc)
+    {
+        var own = sc?.Pts.Find(p => p.Own);
+        return own == null ? ClubTint.Ours : ClubTint.Of(TeamGrid, own.Name, sc.OwnKey);
+    }
 
     private static void Build(Model m)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         _m = m;
+        _tint = TintOf(m.Scatter);
+        _tintBuilt = _tint.InkRgb;
         _bar.Clear();
         _body.Clear();
         _canvas = null;
@@ -2046,7 +2065,7 @@ internal static class Expand
         {
             try
             {
-                Fill(NameLink(slot.Cell, p.Raw, Words(p), 13, p.Own ? Pop : Text, p.Own));
+                Fill(NameLink(slot.Cell, p.Raw, Words(p), 13, p.Own ? _tint.Ink : Text, p.Own));
                 slot.Plain = null;
                 slot.Linked = p.Raw;
                 return true;
@@ -2065,7 +2084,7 @@ internal static class Expand
     private static void PlainName(NameSlot slot)
     {
         var p = slot.P;
-        var l = Lbl(slot.Cell, Words(p), 13, p.Own ? Pop : Text, p.Own);
+        var l = Lbl(slot.Cell, Words(p), 13, p.Own ? _tint.Ink : Text, p.Own);
         l.AddToClassList("sitext");
         l.style.unityTextAlign = TextAnchor.MiddleLeft;
         Fill(l);
@@ -2077,7 +2096,7 @@ internal static class Expand
 
     private static void NameSlotIn(VisualElement cell, Pt p, bool link = true)
     {
-        var l = Lbl(cell, Words(p), 13, p.Own ? Pop : Text, p.Own);
+        var l = Lbl(cell, Words(p), 13, p.Own ? _tint.Ink : Text, p.Own);
         l.AddToClassList("sitext");   // FM's text font, as the link text that replaces it
         l.style.unityTextAlign = TextAnchor.MiddleLeft;
         Fill(l);
@@ -2125,6 +2144,7 @@ internal static class Expand
             any = true;
         }
         if (!any) return;
+        _tintSeen = -1;     // 0.9.4: a name may tell which club it is
         _namesDue = true;   // 0.7.83: only the names beside the dots are placed again (Place)
         foreach (var slot in NameCells)
         {
@@ -2333,7 +2353,7 @@ internal static class Expand
                 rh.style.letterSpacing = 1f; rh.style.marginTop = 14; rh.style.marginBottom = 4;
                 var rsv = new ScrollView(ScrollViewMode.Vertical);
                 rsv.style.flexGrow = 1;
-                rsv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+                SlimScroll(rsv);
                 left.Add(rsv);
                 // 0.7.83 (review): made in the frames after the build (Work), with the league table's first screenful
                 var box = rsv.contentContainer;
@@ -2402,7 +2422,7 @@ internal static class Expand
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
         // 0.7.83 (review): named for what they are (it said "Selected" for Player Analytics' several players of ours)
-        if (owns.Count > 0) Swatch(legend, Pop, Marked(owns.Count), true);
+        if (owns.Count > 0) Swatch(legend, _tint.Mark, Marked(owns.Count), true);
         Swatch(legend, Hex(0x8A95A5), "Others", false);
         var dl = new VisualElement(); dl.style.width = 18; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.5f); dl.style.marginLeft = 18; dl.style.marginRight = 7;
         legend.Add(dl);
@@ -2426,20 +2446,26 @@ internal static class Expand
         sortRow.style.flexWrap = Wrap.Wrap;
         foreach (var sb2 in new[]
         {
-            ChipButton(sortRow, "Y  " + ShortY(sc), !_sortByX, () => { _sortByX = false; _sig = null; _readAt = 0; }, Keep),
-            ChipButton(sortRow, "X  " + ShortX(sc), _sortByX, () => { _sortByX = true; _sig = null; _readAt = 0; }, Keep),
+            ChipButton(sortRow, "Y  " + ShortY(sc), !_sortByX, () => Sort(false), Keep),
+            ChipButton(sortRow, "X  " + ShortX(sc), _sortByX, () => Sort(true), Keep),
         })
         {
             sb2.style.flexShrink = 0;   // long measure names stay inside their chip (they wrap to a second line instead)
             sb2.style.marginTop = 3; sb2.style.marginBottom = 3;
         }
+        // 0.9.4 (Nathan 21:09): the headers stay put above the list; a league's clubs all fit at 21:9 without scrolling
+        var heads = Table(right, 10);
+        heads.style.marginRight = Gutter;
+        heads.style.borderBottomLeftRadius = 0; heads.style.borderBottomRightRadius = 0;
+        THead(heads, ("#", 34, true), ("NAME", 0, false), ("Y", 74, true), ("X", 74, true));
         var sv = new ScrollView(ScrollViewMode.Vertical);
-        sv.style.flexGrow = 1;
-        sv.style.marginTop = 10;
-        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.flexBasis = 0;
+        SlimScroll(sv);
         right.Add(sv);
         var t2 = Table(sv.contentContainer, 0);
-        THead(t2, ("#", 34, true), ("NAME", 0, false), ("Y", 74, true), ("X", 74, true));
+        t2.style.borderTopWidth = 0;
+        t2.style.borderTopLeftRadius = 0; t2.style.borderTopRightRadius = 0;
+        float rowH = sc.Pts.Count <= 20 ? 26 : 30;
         int n = sc.Pts.Count;
         bool byX = _sortByX;
         var order = (byX ? sc.Pts.OrderBy(p => p.RankX) : sc.Pts.OrderBy(p => p.RankY)).ToList();
@@ -2451,6 +2477,7 @@ internal static class Expand
             RowQ.Add(() =>
             {
                 var r = TRowEl(t2, p.Own);
+                r.style.height = rowH; r.style.flexShrink = 0;
                 Cell(r, (byX ? p.RankX : p.RankY).ToString(), 34, true, Muted);
                 NameSlotIn(CellBox(r, 0, false), p);
                 // Values in their band colour (by place in the league on that axis); the sorted column bold.
@@ -2459,6 +2486,15 @@ internal static class Expand
             });
         }
         _rowFirst += Math.Min(order.Count, 24);
+    }
+
+    // 0.9.4: the figures on show, in the other order, built in the next frame. (The tile used to be marked unread to be read
+    // again, and Tick gives a tile unread 1.5 s after opening back to FM: any later click ended in FM's own pop-up.)
+    private static void Sort(bool byX)
+    {
+        if (_m == null || _sortByX == byX) return;
+        _sortByX = byX;
+        _buildNext = _m;
     }
 
     // 0.7.83 (review): what the highlighted dots are. On the Data Hub they are ours (our team on Team Analytics, our players
@@ -2523,7 +2559,7 @@ internal static class Expand
             var nl = Lbl(nc, note, 12.5f, col);
             Fill(nl);
             Cell(r, all.ToString(CultureInfo.InvariantCulture), 76, true, Soft);
-            if (ours) Cell(r, mineN.ToString(CultureInfo.InvariantCulture), mw, true, mineN > 0 ? Pop : Muted, mineN > 0);
+            if (ours) Cell(r, mineN.ToString(CultureInfo.InvariantCulture), mw, true, mineN > 0 ? _tint.Ink : Muted, mineN > 0);
         }
     }
 
@@ -2604,7 +2640,7 @@ internal static class Expand
                 float rr = pt.Own ? 9f : 6.5f;
                 p.fillColor = Deep;
                 p.BeginPath(); p.Arc(c, rr + 2f, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
-                p.fillColor = pt.Own ? Pop : Hex(0x8A95A5);
+                p.fillColor = pt.Own ? _tint.Mark : Hex(0x8A95A5);
                 p.BeginPath(); p.Arc(c, rr, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
                 if (pt.Own)
                 {
@@ -2661,6 +2697,21 @@ internal static class Expand
         return true;
     }
 
+    // Where a quadrant's two notes go: in its corner, no wider than half the graph (0.9.4: beside the tile's own graph the
+    // left and right notes ran through each other); one too long for that takes a second line.
+    private const float QuadSize = 12.5f;
+    private static Rect QuadBox((int Zone, string X, string Y, int Score) q, Rect pr)
+    {
+        bool upper = q.Zone == 1 || q.Zone == 3, rightSide = q.Zone == 2 || q.Zone == 3;
+        float most = Mathf.Max(60f, pr.width / 2f - 20f);
+        float wy = q.Y.Length * QuadSize * 0.65f + 6f, wx = q.X.Length * QuadSize * 0.57f + 6f;
+        float w = Mathf.Min(most, Mathf.Max(wy, wx));
+        // a wrapped line ends at a word, so a line holds a little less than its width
+        int Lines(float t) => t <= most ? 1 : Mathf.CeilToInt(t / (most * 0.88f));
+        float h = (Lines(wy) + Lines(wx)) * QuadSize * 1.4f + 2f;
+        return new Rect(rightSide ? pr.xMax - 12 - w : pr.x + 12, upper ? pr.y + 10 : pr.yMax - 10 - h, w, h);
+    }
+
     private static void PlaceScatter(VisualElement canvas, Rect r, Sc sc)
     {
         var (xlo, xhi, xs) = Axis(sc.XLo, sc.XHi);
@@ -2696,14 +2747,22 @@ internal static class Expand
                 Color col = q.Score == hi && hi != lo ? Charts.BandGreen : q.Score == lo && hi != lo ? Charts.BandViolet : Soft;
                 var box = new VisualElement();
                 box.style.position = Position.Absolute;
-                box.style.width = 260;
+                var at = QuadBox(q, pr);
+                box.style.width = at.width;
                 box.pickingMode = PickingMode.Ignore;
-                box.style.left = rightSide ? pr.xMax - 272 : pr.x + 12;
-                box.style.top = upper ? pr.y + 10 : pr.yMax - 50;
+                box.style.left = at.x;
+                box.style.top = at.y;
+                box.style.height = at.height;
+                box.style.justifyContent = upper ? Justify.FlexStart : Justify.FlexEnd;
                 box.style.alignItems = rightSide ? Align.FlexEnd : Align.FlexStart;
                 canvas.Add(box);
-                Lbl(box, q.Y, 12.5f, col, true).style.unityTextAlign = rightSide ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
-                Lbl(box, q.X, 12.5f, col).style.unityTextAlign = rightSide ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
+                foreach (var (note, bold) in new[] { (q.Y, true), (q.X, false) })
+                {
+                    var l = Lbl(box, note, QuadSize, col, bold);
+                    l.style.unityTextAlign = rightSide ? TextAnchor.UpperRight : TextAnchor.UpperLeft;
+                    l.style.whiteSpace = WhiteSpace.Normal;
+                    l.style.maxWidth = at.width;
+                }
             }
         }
 
@@ -2724,9 +2783,7 @@ internal static class Expand
         if (sc.Quads.Count == 4)
             foreach (var q in sc.Quads)
             {
-                bool upper = q.Zone == 1 || q.Zone == 3, rightSide = q.Zone == 2 || q.Zone == 3;
-                float w = Mathf.Max(q.X.Length, q.Y.Length) * 12.5f * 0.56f + 8;
-                taken.Add(new Rect(rightSide ? pr.xMax - 12 - w : pr.x + 12, upper ? pr.y + 10 : pr.yMax - 50, w, 36));
+                taken.Add(QuadBox(q, pr));
             }
         foreach (var pt in sc.Pts.OrderByDescending(q => q.Own))
         {
@@ -2751,7 +2808,7 @@ internal static class Expand
             }
             if (spot == null) continue;
             taken.Add(spot.Value);
-            var l = Abs(canvas, pt.Name, size, pt.Own ? Pop : Soft, spot.Value.x, spot.Value.y, spot.Value.width);
+            var l = Abs(canvas, pt.Name, size, pt.Own ? _tint.Ink : Soft, spot.Value.x, spot.Value.y, spot.Value.width);
             DotNames.Add(l);
             l.style.overflow = Overflow.Visible;
             l.style.textOverflow = TextOverflow.Clip;
@@ -2777,7 +2834,7 @@ internal static class Expand
         }
         if (best == null) return null;
         int n = sc.Pts.Count;
-        var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? Pop : Hex(0x8A95A5) };
+        var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? _tint.Mark : Hex(0x8A95A5) };
         info.Row(ShortY(sc), $"{Num(best.V.y)}  ·  {Tip.Ord(best.RankY)} of {n}");
         info.Row(ShortX(sc), $"{Num(best.V.x)}  ·  {Tip.Ord(best.RankX)} of {n}");
         info.Note = $"League average {Num(sc.YM)} and {Num(sc.XM)}";
@@ -2987,7 +3044,7 @@ internal static class Expand
         if (m.Summary != "") Para(left, m.Summary, 13.5f, Text).style.marginTop = 10;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1; sv.style.marginTop = 10;
-        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        SlimScroll(sv);
         left.Add(sv);
         // 0.7.83 (review): both tables' rows are made in the frames after the build, a little a frame (Work)
         var lbox = sv.contentContainer;
@@ -3157,7 +3214,7 @@ internal static class Expand
         r.style.alignItems = Align.Center;
         r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
         r.style.paddingLeft = 4; r.style.paddingRight = 4;
-        if (own) r.style.backgroundColor = new Color(Pop.r, Pop.g, Pop.b, 0.10f);
+        if (own) r.style.backgroundColor = _tint.Wash(0.10f);
         return r;
     }
 

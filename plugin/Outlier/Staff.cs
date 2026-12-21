@@ -675,10 +675,10 @@ internal static class Staff
                 var (club, avg) = shown[i];
                 int place = 1 + _rankList.Count(x => x.Avg > avg + 1e-4f);
                 Color band = Charts.Band(n <= 1 ? 0.5f : 1f - (place - 1f) / (n - 1f));
-                if (club.Own) { e.style.backgroundColor = new Color(Pop.r, Pop.g, Pop.b, 0.12f); Radius(e, 3); }
+                if (club.Own) { e.style.backgroundColor = ClubTint.Ours.Wash(0.12f); Radius(e, 3); }
                 var rk = Lbl(e, place.ToString(), 12, Muted);
                 rk.style.width = 22; rk.style.flexShrink = 0; rk.style.unityTextAlign = TextAnchor.MiddleRight;
-                var nm = Lbl(e, club.Name == "" ? "-" : club.Name, 12.5f, club.Own ? Pop : Soft, club.Own);
+                var nm = Lbl(e, club.Name == "" ? "-" : club.Name, 12.5f, club.Own ? ClubTint.Ours.Ink : Soft, club.Own);
                 nm.style.marginLeft = 8; nm.style.minWidth = 90; nm.style.flexShrink = 1;
                 nm.style.overflow = Overflow.Hidden; nm.style.whiteSpace = WhiteSpace.NoWrap; nm.style.textOverflow = TextOverflow.Ellipsis;
                 if (bars)
@@ -758,7 +758,7 @@ internal static class Staff
             var c = ownAt.Value;
             p.fillColor = Deep;
             p.BeginPath(); p.Arc(c, 9f, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
-            p.fillColor = Pop;
+            p.fillColor = ClubTint.Ours.Mark;
             p.BeginPath(); p.Arc(c, 6.5f, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
             p.strokeColor = Color.white;
             p.lineWidth = 1.5f;
@@ -773,8 +773,8 @@ internal static class Staff
         if (near.Count == 0) return null;
         float v0 = near[0].V;
         var here = figs.Where(x => Mathf.Abs(XOf(r, x.V) - XOf(r, v0)) <= 4f).OrderByDescending(x => x.Club.Own).ThenBy(x => x.Club.Name).ToList();
-        var info = new Tip.Info { Title = title, Accent = here.Any(x => x.Club.Own) ? Pop : Hex(0x8A95A5) };
-        foreach (var (c, v) in here.Take(6)) info.Row(c.Name == "" ? "-" : c.Name, v.ToString("0.0"), c.Own ? Pop : Text);
+        var info = new Tip.Info { Title = title, Accent = here.Any(x => x.Club.Own) ? ClubTint.Ours.Mark : Hex(0x8A95A5) };
+        foreach (var (c, v) in here.Take(6)) info.Row(c.Name == "" ? "-" : c.Name, v.ToString("0.0"), c.Own ? ClubTint.Ours.Ink : Text);
         if (here.Count > 6) info.Row($"and {here.Count - 6} more", "");
         info.Note = $"League average {avg:0.0}. Best three staff at it, out of 20.";
         return info;

@@ -25,6 +25,7 @@ foreach (var t in doc.GetProperty("tiles").EnumerateArray())
     var plan = Insight.Choose(title, t.GetProperty("x").GetString(), t.GetProperty("y").GetString(), t.GetProperty("team").GetBoolean(), pts);
     if (plan == null) { Console.WriteLine($"{title}: no plan (the plain scatter)"); continue; }
     Console.WriteLine($"{title}: {plan.Kind} | {plan.Head} | {plan.Value} | {plan.Chip} | {plan.Take}");
+    if (t.TryGetProperty("club", out var cc)) { uint c = Convert.ToUInt32(cc.GetString(), 16); plan.Mark = ClubInk.Lift(c, ClubInk.MarkRatio); plan.Ink = ClubInk.Lift(c, ClubInk.InkRatio); }   // our club's colour, "FFDD00"
     bool big = t.TryGetProperty("big", out var b) && b.GetBoolean();
     float tw = big ? 560 : w, th = big ? 560 : h;
     var col = "#" + InsightScene.Band(float.IsNaN(plan.Score) ? 0.5f : plan.Score).ToString("X6");
