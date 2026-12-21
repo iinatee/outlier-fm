@@ -120,7 +120,6 @@ internal static class KeyFindings
         if (PtNames.Count > 4000) PtNames.Clear();
         PtNames[key] = (null, null);
         var tv = Fm.AsTyped(r);
-        if (mine && Expand.DataHubSwitch == null) try { ClubTint.LearnPlayer(key, tv); } catch { }   // 0.9.4: marked in their own club's colour
         try
         {
             NameHandles.Add(Fm.Request(tv, "Player.Name", v =>
@@ -696,7 +695,7 @@ internal static class KeyFindings
         foreach (var p in sc.Points) if (p.Own) { own = p; break; }
         if (own == null) return ClubTint.Ours;
         string team = own.Team;
-        return ClubTint.Of(!string.IsNullOrEmpty(team) && string.IsNullOrEmpty(own.Player), team, own.Key);
+        return string.IsNullOrEmpty(own.Player) ? ClubTint.For(team) : ClubTint.Ours;
     }
 
     private static bool HasClass(VisualElement e, string cls, int depth)
@@ -2291,7 +2290,15 @@ internal static class KeyFindings
     // player card, as on FM's screens). FM's name strings carry the link data ("\x01<data>\x02Name\x01");
     // an SIText with embedded links turns that into FM's own link with its click and hover. Plain label
     // when the string has no link data.
-    internal static TextElement NameLink(VisualElement parent, string raw, string clean, float size, Color col, bool bold = false)
+    // 0.9.6: FM writes a link's words in a text style with a colour of its own (white), over the element's: the colour goes
+    // round the words themselves ("\x01<link data>\x02<words>\x01").
+    private static string Inked(string raw, uint c)
+    {
+        int a = raw.IndexOf('\x02'), b = raw.IndexOf('\x01', a + 1);
+        return b <= a + 1 ? raw : raw.Substring(0, a + 1) + "<color=#" + c.ToString("X6") + ">" + raw.Substring(a + 1, b - a - 1) + "</color>" + raw.Substring(b);
+    }
+
+    internal static TextElement NameLink(VisualElement parent, string raw, string clean, float size, Color col, bool bold = false, uint? ink = null)
     {
         if (string.IsNullOrEmpty(raw) || raw.IndexOf('\x02') < 0) return Lbl(parent, clean, size, col, bold);
         SI.Bindable.SIText t = null;
@@ -2307,7 +2314,7 @@ internal static class KeyFindings
             t.style.paddingLeft = 0; t.style.paddingRight = 0; t.style.paddingTop = 0; t.style.paddingBottom = 0;
             t.style.unityTextAlign = TextAnchor.MiddleLeft;
             parent.Add(t);
-            t.SetText(raw);
+            t.SetText(ink is { } c ? Inked(raw, c) : raw);
             return t;
         }
         catch (Exception e)

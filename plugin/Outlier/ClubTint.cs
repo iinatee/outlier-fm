@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Outlier;
 
 // 0.9.4: the club's own colour for what is marked as ours on Outlier's graphs (dots, columns, names, rows): the managed
-// club's in the Data Hub, else the club a graph marks. FM is asked for the colour of its header stripe, then the club's
+// club's for our players (FM marks ours on other clubs' profiles too, seen 21 Dec), the club's own for a club. FM is asked for the colour of its header stripe, then the club's
 // first and second colours (ClubInk picks and lightens); until an answer comes, Outlier's pink. A Tint is one object for as
 // long as its club is known: what is drawn reads it each time, what is built with it is built again when Version moves.
 // Logged as "clubtint:".
@@ -30,10 +30,8 @@ internal static class ClubTint
     private static readonly string[] Paths = { "Teamcontainer.TitlebarBackgroundColour", "Club.PrimaryColor", "Club.SecondaryColor" };
     private const float Wait = 1f, Again = 5f;
 
-    private static readonly Tint _none = new() { Settled = true };
     private static readonly Tint _ours = new();
     private static readonly Dictionary<string, Tint> ByClub = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<IntPtr, string> ClubOf = new();   // a marked player's record -> their club (outside the Data Hub)
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     private static readonly List<Tint> Open = new();
     private static bool _stale = true;
@@ -45,13 +43,6 @@ internal static class ClubTint
 
     // A club by name: its own colour once a graph has marked it (Learn), else the managed club's.
     internal static Tint For(string club) => !string.IsNullOrEmpty(club) && ByClub.TryGetValue(club, out var t) && (t.Any || !t.Settled) ? t : _ours;
-
-    // What a graph's own points are marked with. team: the point is a club (its name); else a player, ours in the Data Hub.
-    internal static Tint Of(bool team, string club, IntPtr key)
-        => team ? For(club) : Expand.DataHubSwitch != null ? _ours : Player(key);
-
-    // The player a screen outside the Data Hub marks: their own club's colour, never ours by mistake.
-    internal static Tint Player(IntPtr key) => ClubOf.TryGetValue(key, out var c) && ByClub.TryGetValue(c, out var t) ? t : _none;
 
     // The managed club may have changed (a save loaded, the game moved on): asked again, the colours kept meanwhile.
     internal static void Stale() { _stale = true; _tries = 0; }
@@ -80,24 +71,6 @@ internal static class ClubTint
         var t = new Tint { Club = club };
         ByClub[club] = t;
         Ask(t, record, "Team.");
-    }
-
-    // A player marked on a screen that isn't the Data Hub (a profile).
-    internal static void LearnPlayer(IntPtr key, TypedValue record)
-    {
-        if (ClubOf.Count > 500) ClubOf.Clear();
-        if (record == null || !ClubOf.TryAdd(key, "")) return;
-        Handles.Add(Fm.Request(record, "Player.Club.Name", v =>
-        {
-            string n = Fm.Text(v?.AsString() ?? "");
-            if (string.IsNullOrWhiteSpace(n)) return;
-            ClubOf[key] = n;
-            Version++;
-            if (ByClub.ContainsKey(n)) return;
-            var t = new Tint { Club = n };
-            ByClub[n] = t;
-            Ask(t, record, "Player.");
-        }));
     }
 
     private static void Ask(Tint t, TypedValue from, string root)
