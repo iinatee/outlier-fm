@@ -28,6 +28,7 @@
     <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />
+    <Compile Include="../Outlier/MenuFacts.cs" Link="Plugin/MenuFacts.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />

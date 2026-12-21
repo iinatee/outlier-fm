@@ -143,6 +143,27 @@ def injury_pills(ctx):
     return 'short / mid / long'
 
 
+# ---------------------------------------------------------------- the settings (gear) menu
+# FM draws a line over six of its fifteen rows, two of them between single rows (New Career Game | Preferences | Add New
+# Manager, Hall of Fame | Game Status). Four lines are left, so the rows fall into groups (Nathan 21 Dec 23:07, "New style
+# with details"): save, load and quit | new career, preferences | managers, leagues, detail | records | links out.
+FM_GEAR_DIVIDERS = [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0]
+GEAR_DIVIDERS = [0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0]
+
+
+@patch(DATA_COLLECTIONS, 'Settings menu: rows in five groups (four lines, FM six)')
+def gear_menu_groups(ctx):
+    o = ctx.objs.get('FMMenuDropdownDataCollection')
+    if not o: print('SKIP: settings menu: collection missing'); return None
+    tt = o.read_typetree()
+    col = [r['data'] for r in tt['references']['RefIds'] if r['data'].get('m_name') == 'ShowDivider']
+    if len(col) != 1 or [int(x) for x in col[0]['m_rows']] != FM_GEAR_DIVIDERS:
+        print('SKIP: settings menu: rows changed'); return None
+    col[0]['m_rows'] = [type(x)(y) for x, y in zip(col[0]['m_rows'], GEAR_DIVIDERS)]
+    o.save_typetree(tt)
+    return '6 -> 4 lines'
+
+
 @patch(GAMEWORLD, 'Processing card: injuries list fits')
 def processing_injuries(ctx):
     done = []

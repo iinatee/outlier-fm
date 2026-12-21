@@ -226,6 +226,7 @@
 .floating-element.floating-element.floating-element {
     background-color: var(--olr-raised-2);
     border-color: var(--olr-border-strong);
+    border-radius: 6px;
 }
 
 /* ---- Dropdown lists: raised panel, rows light on hover. */
@@ -254,54 +255,51 @@
     background-color: var(--olr-hover-lit);
 }
 
-/* nav menu items: same hover as every other menu row (L25) */
-.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
-    background-color: var(--olr-hover-lit);
-}
-
-.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:active:enabled {
-    background-color: var(--olr-action);
-}
-
-/* Drop-downs: outlined tiles; nav rows fixed 30px, tile #EntryKindSwitch 26px. */
-#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
-    width: 183px;
-    min-width: 183px;
-    max-width: 183px;
-    padding-left: 12px;
-    padding-right: 8px;
-}
-#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default,
-.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
-    height: 28px;
-    min-height: 28px;
-    max-height: 28px;
-    margin-top: 2px;
-    margin-bottom: 2px;
-    margin-left: 6px;
-    margin-right: 6px;
-    background-color: rgba(29, 38, 50, 0.55);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 5px;
-    align-items: center;
-}
-.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item {
-    background-color: var(--olr-raised-2);
-    border-width: 2px 6px 2px 6px;
-    border-color: var(--olr-raised-2);
+/* Menus (Nathan 21 Dec 23:07, "New style with details"): one panel, no box round each row; the row under the mouse lights
+   across the full width with a bright left edge. The 3px edge is always there (clear until lit), so nothing moves. Row
+   heights and text places are FM's own list pitches (30 for drop-downs, 32 for right-click and section menus). */
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item,
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 0 3px;
+    border-color: rgba(0, 0, 0, 0);
     border-radius: 0;
 }
-/* hover/open: row lights (L24: match tile view picker rows have no tile); nav rows' tile covers it */
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item {
+    padding: 2px 6px 2px 3px;
+}
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    margin: 0;
+    padding: 0 7px 0 4px;
+    align-items: center;
+}
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {
+    padding: 0 15px 0 16px;
+}
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover,
-.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted {
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted,
+.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.olr-menu-open,
+.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover,
+.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
+#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
     background-color: var(--olr-hover-lit);
+    border-left-color: var(--olr-accent);
 }
-.sub-dropdown-content-container.virtualised-list__item.virtualised-list__item:hover #EntryKindSwitch,
-.sub-dropdown-content-container.visual-highlighted.visual-highlighted.visual-highlighted #EntryKindSwitch {
-    background-color: var(--olr-hover-lit);
-    border-color: var(--olr-hover-edge);
+/* the same item inside a row that lights: one band, one edge */
+.virtualised-list__item #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
+    background-color: rgba(0, 0, 0, 0);
+    border-left-color: rgba(0, 0, 0, 0);
 }
+/* the choice in force (Menus.cs marks the row FM ticks) */
+.olr-menu-on #text.sitext.sitext {
+    -unity-font-style: bold;
+}
+/* nav rows: FM's 32px item laid over the tick and arrow margins, the text at 14 */
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
     margin: -3px -28px 0 -24px;
     padding: 0;
@@ -312,47 +310,34 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     flex-grow: 1;
     height: 26px;
     justify-content: center;
-    padding: 0 30px 0 13px;
-    background-color: rgba(29, 38, 50, 0.55);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 5px;
+    padding: 0 31px 0 14px;
 }
 .sub-dropdown-content-container > #RightIconIndicator.indicator.indicator {
     margin-right: 8px;
 }
-.fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row:hover,
-#navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
-.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover {
-    background-color: var(--olr-hover-lit);
-    border-color: var(--olr-hover-edge);
-}
-
-/* L30 gear menu: tile fills its row (195px, -8px over the indicator margin), no lit ring; gaps = row borders */
+/* settings menu: the row lights, FM's 195px item in it is clear; lines between groups (menus.py keeps four of FM's six) */
 .fm-menu-dropdown-row.fm-menu-dropdown-row.fm-menu-dropdown-row {
-    height: 30px;
-    min-height: 30px;
-    max-height: 30px;
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
     margin: 0 -8px 0 0;
-    padding-left: 14px;
+    padding-left: 11px;
     padding-right: 10px;
-    background-color: rgba(29, 38, 50, 0.55);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 5px;
+    background-color: rgba(0, 0, 0, 0);
     align-items: center;
 }
 .fm-menu-dropdown #ShowDividerVisible {
-    margin-right: -8px;
-    padding: 2px 8px 6px 8px;
-    background-color: var(--olr-raised-2);
+    margin: 0 0 0 8px;
 }
-
-/* L25: menu separators: FM's 2px lilac-white line -> a slate hairline inset like the rows */
-.cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator {
+/* a group's first row in a right-click menu: FM's 2px lilac line -> a slate hairline */
+.cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator {
     border-top-width: 1px;
     border-top-color: var(--olr-line);
-    margin: 3px 6px;
+}
+/* room above the first row and under the last */
+.floating-element > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root,
+.floating-element .cascading-menu__folder.cascading-menu__folder.cascading-menu__folder {
+    margin: 5px 0;
 }
 
 /* ---- Bookmarks: compact text tabs sharing the bar. */
