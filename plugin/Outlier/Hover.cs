@@ -867,11 +867,11 @@ internal static class Hover
 
     // One row's peer strip (Guards.Strip places, 0..1 with better to the right): a faint line, the stretch between the
     // median and the player tinted in the scale's good (better than the median) or low (worse), the peers as small slate dots, the
-    // median as a tick and the player as a magenta dot. Under 40 units wide it draws nothing.
+    // median as a tick and the player as a white dot. Under 40 units wide it draws nothing.
     private static void DistStrip(VisualElement e, float[] dots, float med, float me, List<object> keep)
     {
         var dot = new Color(0.541f, 0.584f, 0.647f, 0.6f);      // #8A95A5
-        var pop = new Color(1f, 0.373f, 0.682f, 1f);            // #FF5FAE, the player
+        var pop = Text;                                         // the player: white, so the dot never reads as good or bad
         KeyFindings.Paint(e, (p, rc) =>
         {
             float w = rc.width, hh = rc.height;

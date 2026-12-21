@@ -8,8 +8,9 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // 0.10.0 (Nathan 21 Dec 21:48: "I also want the ability to customise these in game. The key should also be more present."):
-// the colour key in FM's header, on every screen, and the panel a click on it opens: a preset for the whole scale, a
-// swatch for any one step, and back to the preset. The choice is kept in outlier.cfg ([Colours] Scale).
+// the colour key beside the Data Hub's tabs (0.10.3) and the panel its Colours button opens: for the percentiles and for the
+// attributes, each a preset for the whole scale, a swatch for any one step, and back to the preset. The choices are kept in
+// outlier.cfg ([Colours] Attributes, Percentiles).
 //
 // A choice reaches everything at once:
 //  * FM's own numbers and Outlier's skin rules read the scale's USS variables; classes on the panels' roots set them (Scale.Classes);
@@ -18,7 +19,7 @@ namespace Outlier;
 internal static class ScaleUi
 {
     private static readonly Color Ink = Hex(0x0B1016), Panel = Hex(0x1D2632), Edge = Hex(0x4A5A6E), Quiet = Hex(0x141B24);
-    internal static Action<string> Store;   // Settings: writes the line to outlier.cfg
+    internal static Action<bool, string> Store;   // Settings: writes the line to outlier.cfg (true: the percentiles' scale)
 
     // ---- the classes -----------------------------------------------------------------------------------------------
 
@@ -93,6 +94,7 @@ internal static class ScaleUi
             bool first = _version == 1 && !_changed;
             _version = Scale.Version;
             Classes();
+            for (int i = 0; i < Bars.Count; i++) Bars[i].style.backgroundColor = Hex(Percent.At(i));
             if (!first || _pop != null) { _changed = true; Repaint(); }
         }
         if (_walk != null) Walk();
@@ -186,82 +188,149 @@ internal static class ScaleUi
         return true;
     }
 
-    // ---- the key in the header -------------------------------------------------------------------------------------
+    // ---- the key beside the Data Hub's tabs ------------------------------------------------------------------------
+    // 0.10.3 (Nathan 21 Dec 22:19: "The key does not belong on the top like that"; 22:20: "I only wanted the key shown in data
+    // hub settings - where it's relevant"): the header's strip on every screen is gone. The percentiles' scale and the Colours button
+    // stand at the end of the Data Hub's row of tabs, on the pages that judge figures by them, in one place for all of them
+    // (the keys Key Findings, the squad table and opened tiles each had are gone too).
 
-    private static VisualElement _bar, _key;    // FM's right-hand group, and the key as its first child
+    private static VisualElement _host, _key;             // #GridSafeArea, which holds the page's header and its content; the key
+    private static List<VisualElement> _tabs;
     private static readonly List<object> KeyKeep = new(), PopKeep = new();
-    private static int _keyWide = -1;
+    private static readonly List<VisualElement> Bars = new();
     private static float _keyAt;
-    private const float FullFrom = 2000f, StripFrom = 1500f;   // the bar's width in UI units: figures, colours only, less
+    private static int _keyWide = -1;
+    private static Vector2 _keyPos = new(-1f, -1f);
+    private static bool _keyOn;
 
-    internal static bool Wants(string nm) => nm == "RightAlignedContainer";
-    internal static void Notice(VisualElement e)   // from the census
-    {
-        if (e.hierarchy.parent?.name != "MainNavigationBar" || _bar != null && _bar.Pointer == e.Pointer) return;
-        if (_bar != null && _bar.panel != null && _bar.areAncestorsAndSelfDisplayed) return;   // one key, on the bar in use
-        _bar = e; _keyWide = -1; _keyAt = 0f;
-    }
+    // Last Match, Formation Analysis and Goal Analysis have nothing by score
+    private static readonly string[] Without = { "_LastMatch", "_FormationAnalysis", "_GoalAnalysis" };
 
     private static void TickKey(float now)
     {
-        if (_bar == null || now < _keyAt) return;
-        _keyAt = now + 1f;
-        if (_bar.panel == null) { _key?.RemoveFromHierarchy(); _bar = _key = null; Close(); return; }
-        float w = _bar.panel.visualTree.layout.width;
-        if (float.IsNaN(w) || w < 100f) return;
-        int wide = w >= FullFrom ? 2 : w >= StripFrom ? 1 : 0;
-        if (wide == _keyWide && _key?.hierarchy.parent != null && _key.hierarchy.parent.Pointer == _bar.Pointer) return;
-        _keyWide = wide;
-        _key?.RemoveFromHierarchy();
-        KeyKeep.Clear();
-        _key = MakeKey(wide);
-        _bar.hierarchy.Insert(0, _key);
-        Note($"scale: colour key in the header ({(wide == 2 ? "with figures" : wide == 1 ? "colours only" : "small")}, bar {w:0} wide)");
+        if (now < _keyAt) return;
+        _keyAt = now + 0.15f;
+        if (!Settings.On("ColourKey")) return;
+        VisualElement sw = Expand.DataHubSwitch, content = null, host = null;
+        try
+        {
+            if (sw != null && sw.panel != null && !MatchMode.Live && sw.areAncestorsAndSelfDisplayed) { content = sw.hierarchy.parent; host = content?.hierarchy.parent; }
+            if (host != null)
+                for (int i = 0; i < sw.hierarchy.childCount; i++)
+                {
+                    var page = sw.hierarchy[i];
+                    if (page.resolvedStyle.display == DisplayStyle.None) continue;
+                    foreach (string no in Without) if (page.name != null && page.name.EndsWith(no, StringComparison.Ordinal)) { host = null; break; }
+                    if (host == null) break;
+                }
+        }
+        catch { host = null; }
+        if (host == null) { ShowKey(false); return; }
+        if (_host == null || _host.Pointer != host.Pointer || _key?.panel == null)
+        {
+            Close();
+            _key?.RemoveFromHierarchy();
+            _host = host; _key = null; _tabs = null; _keyWide = -1; _keyOn = false; _keyPos = new(-1f, -1f);
+        }
+        Place(content);
+    }
+
+    // Right of the last tab, on the tabs' middle line. Without room for all of it: no caption, then only the colours and the
+    // button, then only the button.
+    private static void Place(VisualElement content)
+    {
+        bool stale = _tabs == null || _tabs.Count == 0;
+        if (!stale) foreach (var t in _tabs) if (t.panel == null) { stale = true; break; }
+        if (stale) _tabs = Picker.HubTabs(content);
+        float right = float.NaN, top = 0f, bottom = 0f;
+        foreach (var t in _tabs)
+        {
+            var r = t.worldBound;
+            if (float.IsNaN(r.xMax) || r.width < 4f || r.height < 4f) continue;
+            if (float.IsNaN(right) || r.xMax > right) { right = r.xMax; top = r.yMin; bottom = r.yMax; }
+        }
+        if (float.IsNaN(right)) { ShowKey(false); return; }   // FM has not laid the tabs out yet
+        var a = _host.WorldToLocal(new Vector2(right, (top + bottom) / 2f));
+        float room = _host.layout.width - a.x - KeyGap - KeyEdge;
+        int wide = room >= Widths[3] ? 3 : room >= Widths[2] ? 2 : room >= Widths[1] ? 1 : room >= Widths[0] ? 0 : -1;
+        if (wide < 0) { ShowKey(false); if (_keyWide != -2) { _keyWide = -2; Note($"scale: no room for the colour key beside the tabs ({room:0} units)"); } return; }
+        if (wide != _keyWide || _key == null)
+        {
+            Close();
+            _key?.RemoveFromHierarchy();
+            KeyKeep.Clear();
+            _keyWide = wide; _keyOn = false;
+            _key = MakeKey(wide);
+            _host.hierarchy.Add(_key);
+            Tip.Font(content, _key);
+            Note($"scale: colour key beside the Data Hub's tabs (form {wide} of 3, {room:0} units of room, tabs' middle at {a.y:0})");
+        }
+        var at = new Vector2(KeyEdge, a.y - KeyH / 2f);
+        if ((at - _keyPos).sqrMagnitude > 0.25f) { _keyPos = at; _key.style.right = at.x; _key.style.top = at.y; }
+        ShowKey(true);
+    }
+
+    private const float KeyH = 34f, KeyGap = 28f, KeyEdge = 20f, Caption = 58f, Point = 2.5f, Small = 1.3f, Button = 74f;
+    // the width each form needs: the button; colours and button; with the figures; with the caption
+    private static readonly float[] Widths = { Button, 100 * Small + 18 + Button, 100 * Point + 18 + Button, Caption + 100 * Point + 18 + Button };
+
+    private static void ShowKey(bool on)
+    {
+        if (_key == null || on == _keyOn) return;
+        _keyOn = on;
+        if (!on) Close();
+        _key.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+        if (on) Fade.Reveal(_key, 0.14f); else Fade.Cancel(_key);
     }
 
     private static VisualElement MakeKey(int wide)
     {
+        Bars.Clear();
         var k = new VisualElement { name = "olr-key" };
         var s = k.style;
-        s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.flexShrink = 0;
-        s.height = 28; s.paddingLeft = 9; s.paddingRight = 9; s.marginRight = 14;
-        s.backgroundColor = Quiet;
-        Border(k, 1, Hex(0x3A4757)); Radius(k, 5);
-        Tip.Hot(k, Quiet, Hex(0x223040), Hex(0x3A4757), Hex(0x7A92B4));
-        var cap = Lbl(k, "KEY", 11, Soft, true);
-        cap.style.letterSpacing = 1f; cap.style.marginRight = 8;
-        for (int i = 0; i < Scale.Steps; i++)
+        s.position = Position.Absolute; s.height = KeyH; s.width = Widths[wide];
+        s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.justifyContent = Justify.FlexEnd;
+        s.display = DisplayStyle.None;
+        k.pickingMode = PickingMode.Ignore;
+        if (wide == 3)
         {
-            var b = Block(k, i, wide == 2 ? 0 : wide == 1 ? 13 : 7, wide == 2 ? 18 : 14, wide == 2 ? Scale.Names[i] : null, 11f);
-            Ends(b, i, Scale.Steps);
+            var cap = Lbl(k, "SCORE", 11, Soft, true);
+            cap.style.letterSpacing = 1f; cap.style.width = 58; cap.style.flexShrink = 0;
         }
-        Slots.Click(k, () => { if (_pop == null) _open = true; else Close(); }, KeyKeep);
-        Tip.Add(k, (_, __) => _pop != null ? null : KeyTip());
+        if (wide >= 1)
+        {
+            // a ruler from 0 to 100: each step as long as the points it covers, the figure where it starts under its edge
+            float pt = wide == 1 ? Small : Point;
+            var r = Percent;
+            var ruler = new VisualElement();
+            ruler.style.width = 100 * pt; ruler.style.height = wide == 1 ? 8 : 26; ruler.style.flexShrink = 0;
+            ruler.pickingMode = PickingMode.Ignore;
+            k.Add(ruler);
+            for (int i = 0; i < Scale.Steps; i++)
+            {
+                float x = r.From[i] * pt, to = (i + 1 < Scale.Steps ? r.From[i + 1] : 100) * pt;
+                var bar = new VisualElement();
+                var bs = bar.style;
+                bs.position = Position.Absolute; bs.left = x; bs.top = 0; bs.height = 8;
+                bs.width = to - x - (i + 1 < Scale.Steps ? 1f : 0f);
+                bs.backgroundColor = Hex(r.At(i));
+                bar.pickingMode = PickingMode.Ignore;
+                Ends(bar, i, Scale.Steps); bs.marginLeft = 0;
+                ruler.Add(bar); Bars.Add(bar);
+                if (wide < 2 || i == 0) continue;
+                var l = Lbl(ruler, r.From[i].ToString(), 11.5f, Soft);
+                var ls = l.style;
+                ls.position = Position.Absolute; ls.left = x - 13f; ls.width = 26; ls.top = 11; ls.height = 15;
+                ls.unityTextAlign = TextAnchor.MiddleCenter; ls.whiteSpace = WhiteSpace.NoWrap;
+                ls.marginLeft = 0; ls.marginRight = 0; ls.paddingLeft = 0; ls.paddingRight = 0;
+            }
+        }
+        var b = ChipButton(k, "Colours", false, () => { if (_pop == null) _open = true; else _shut = true; }, KeyKeep);
+        b.style.width = Button; b.style.height = 26; b.style.fontSize = 12.5f; b.style.marginLeft = wide >= 1 ? 18 : 0; b.style.flexShrink = 0;
         return k;
     }
 
-    private static Tip.Info KeyTip()
-    {
-        var i = new Tip.Info { Title = "Colour key", Accent = Hex(Scale.Good), Note = "Click to change the colours." };
-        for (int k = Scale.Steps - 1; k >= 0; k--) i.Row(Words(k), Scale.Names[k], Hex(Scale.At(k)));
-        return i;
-    }
-
-    private static string Words(int step) => step switch { 7 => "Elite", 6 => "Excellent", 5 => "Very good", 4 => "Good", 3 => "Average", 2 => "Below average", 1 => "Weak", _ => "Poor" };
-
-    // One step as a block of its colour, its figures in dark on it.
-    private static VisualElement Block(VisualElement parent, int step, float w, float h, string text, float size)
-    {
-        var b = new VisualElement();
-        var s = b.style;
-        if (w > 0f) s.width = w; else { s.paddingLeft = 6; s.paddingRight = 6; s.minWidth = 28; }
-        s.height = h; s.flexShrink = 0; s.alignItems = Align.Center; s.justifyContent = Justify.Center;
-        s.backgroundColor = Hex(Scale.At(step));
-        b.pickingMode = PickingMode.Ignore;
-        parent.Add(b);
-        if (text != null) { var l = Lbl(b, text, size, Ink, true); l.style.whiteSpace = WhiteSpace.NoWrap; }
-        return b;
-    }
+    private static Scale.Ramp Percent => Scale.Percentiles;
 
     // a row of blocks reads as one bar: a hairline between them, round at its two ends
     private static void Ends(VisualElement b, int i, int n)
@@ -272,21 +341,13 @@ internal static class ScaleUi
         if (i == n - 1) { s.borderTopRightRadius = 3; s.borderBottomRightRadius = 3; }
     }
 
-    // The percentile bands as one bar, for the head of a table or graph (Key Findings, squad data, tile views).
-    internal static VisualElement BandKey(VisualElement parent, float left = 12f)
-    {
-        var r = Row(parent);
-        r.style.flexShrink = 0; r.style.marginLeft = left; r.style.alignItems = Align.Center;
-        for (int i = 0; i < 4; i++) Ends(Block(r, Scale.BandStep(i), 0, 18, Scale.BandNames[i], 11.5f), i, 4);
-        return r;
-    }
-
     // ---- the panel -------------------------------------------------------------------------------------------------
 
     private static VisualElement _cover, _pop, _body;
     private static bool _open, _again, _shut;
     private static int _step = -1;
-    private const float PopW = 500f, Pad = 16f, Inner = PopW - 2 * Pad - 2f;
+    private static Scale.Ramp _ramp = Scale.Percentiles;   // the scale being looked at: the Data Hub's own first
+    private const float PopW = 520f, Pad = 18f, Inner = PopW - 2 * Pad - 2f;
 
     private static void TickPop()
     {
@@ -300,7 +361,7 @@ internal static class ScaleUi
     internal static void Close()
     {
         _pop?.RemoveFromHierarchy(); _cover?.RemoveFromHierarchy();
-        _pop = _cover = _body = null; _step = -1; _again = false;
+        _pop = _cover = _body = null; _step = -1; _again = false; _ramp = Scale.Percentiles;
     }
 
     private static void Open()
@@ -318,7 +379,7 @@ internal static class ScaleUi
         _pop = new VisualElement { name = "olr-key-panel" };
         var s = _pop.style;
         s.position = Position.Absolute; s.width = PopW;
-        s.paddingLeft = Pad; s.paddingRight = Pad; s.paddingTop = 14; s.paddingBottom = Pad;
+        s.paddingLeft = Pad; s.paddingRight = Pad; s.paddingTop = 16; s.paddingBottom = 16;
         s.backgroundColor = Panel;
         Border(_pop, 1, Edge); Radius(_pop, 8);
         Tip.Font(_key, _pop);   // the panel's root has no theme, so no font
@@ -335,83 +396,111 @@ internal static class ScaleUi
         _body?.RemoveFromHierarchy();
         _body = new VisualElement();
         _pop.Add(_body);
+        bool pct = _ramp == Scale.Percentiles;
         var head = Row(_body);
-        head.style.alignItems = Align.Center; head.style.justifyContent = Justify.SpaceBetween;
-        Lbl(head, "COLOUR KEY", 15, Text, true);
-        ChipButton(head, "Close", false, () => _shut = true, PopKeep);
+        head.style.alignItems = Align.Center;
+        Lbl(head, "COLOURS", 15, Text, true).style.flexGrow = 1;
+        Tab(head, "Data Hub", Scale.Percentiles);
+        Tab(head, "Attributes", Scale.Attributes);
+        ChipButton(head, "Close", false, () => _shut = true, PopKeep).style.marginLeft = 16;
+        Line(14);
 
-        Cap("ATTRIBUTES  \u00b7  CLICK ONE TO CHANGE IT", 12);
+        Cap(pct ? "PERCENTILES AND SCORES" : "ATTRIBUTES", _step >= 0 ? "" : "Click a colour to change it", 14);
         var strip = Row(_body);
-        const float gap = 4f, bw = (Inner - 7 * gap) / 8f;
+        const float gap = 3f, bw = (Inner - 7 * gap) / 8f;
         for (int i = 0; i < Scale.Steps; i++)
         {
             int step = i;
-            var b = Swatch(strip, Hex(Scale.At(i)), bw, 30, _step == i, () => { _step = _step == step ? -1 : step; _again = true; });
+            var b = Swatch(strip, Hex(_ramp.At(i)), bw, 34, _step == i, () => { _step = _step == step ? -1 : step; _again = true; });
             if (i > 0) b.style.marginLeft = gap;
-            var l = Lbl(b, Scale.Names[i], 13, Ink, true); l.style.whiteSpace = WhiteSpace.NoWrap;
+            var l = Lbl(b, pct && i == 0 ? "0\u20139" : _ramp.Names[i], 13, Ink, true); l.style.whiteSpace = WhiteSpace.NoWrap;
         }
 
         if (_step >= 0)
         {
-            var row = Row(_body);
-            row.style.alignItems = Align.Center; row.style.marginTop = 12;
-            Lbl(row, $"New colour for {Scale.Names[_step]}", 13, Text).style.flexGrow = 1;
-            if (Scale.Own(_step) >= 0) ChipButton(row, $"Back to {Scale.Base.Name}", false, () => Pick(() => Scale.Set(_step, -1)), PopKeep);
-            const float g2 = 5f, sw = (Inner - 11 * g2) / 12f;
+            var box = new VisualElement();
+            var bs = box.style;
+            bs.marginTop = 10; bs.paddingLeft = 12; bs.paddingRight = 12; bs.paddingTop = 10; bs.paddingBottom = 12; bs.backgroundColor = Quiet;
+            Border(box, 1, Thin); Radius(box, 6);
+            _body.Add(box);
+            var row = Row(box);
+            row.style.alignItems = Align.Center; row.style.height = 24;
+            Lbl(row, $"Colour for {_ramp.Names[_step].Replace("Under", "under")}", 13, Text).style.flexGrow = 1;
+            if (_ramp.Own(_step) >= 0) ChipButton(row, $"Back to {_ramp.Base.Name}", false, () => Pick(() => _ramp.Set(_step, -1)), PopKeep);
+            const float g2 = 5f, sw = (Inner - 26f - 11 * g2) / 12f;
             for (int r = 0; r < 2; r++)
             {
-                var line = Row(_body);
+                var line = Row(box);
                 line.style.marginTop = r == 0 ? 8 : g2;
                 for (int c = 0; c < 12; c++)
                 {
                     int k = r * 12 + c;
-                    var b = Swatch(line, Hex(Scale.Swatches[k]), sw, 26, Scale.Own(_step) == k, () => Pick(() => Scale.Set(_step, k)));
+                    var b = Swatch(line, Hex(Scale.Swatches[k]), sw, 24, _ramp.Own(_step) == k, () => Pick(() => _ramp.Set(_step, k)));
                     if (c > 0) b.style.marginLeft = g2;
                 }
             }
         }
 
-        Cap("PERCENTILES AND SCORES", 16);
-        var bands = Row(_body);
-        for (int i = 0; i < 4; i++)
+        Cap("LOOK", _ramp.Edited ? $"Click {_ramp.Base.Name} to undo your changes to it" : "", 16);
+        const float cg = 8f, cw = (Inner - cg) / 2f;
+        VisualElement pair = null;
+        for (int n = 0; n < Scale.Presets.Length; n++)
         {
-            var b = Block(bands, Scale.BandStep(i), (Inner - 3 * gap) / 4f, 24, Scale.BandNames[i], 13);
-            Radius(b, 4);
-            if (i > 0) b.style.marginLeft = gap;
-        }
-
-        Cap("LOOK", 16);
-        foreach (var p in Scale.Presets)
-        {
-            var preset = p;
-            bool on = Scale.Base == p;
-            var line = Row(_body);
-            line.style.alignItems = Align.Center; line.style.height = 32; line.style.marginBottom = 4;
-            line.style.paddingLeft = 10; line.style.paddingRight = 10;
-            Color bg = on ? Hex(0x33475E) : Quiet, bd = on ? Hex(0x9DB9DA) : Hex(0x2F3B4A);
-            line.style.backgroundColor = bg;
-            Border(line, 1, bd); Radius(line, 5);
-            Slots.Click(line, () => Pick(() => Scale.Choose(preset.Key)), PopKeep);
-            Tip.Hot(line, bg, on ? Hex(0x3E5672) : Hex(0x223040), bd, Hex(0x9DB9DA));
-            var n = Lbl(line, p.Name + (on && Scale.Edited ? "  (changed)" : ""), 13.5f, on ? Text : Soft, on);
-            n.style.flexGrow = 1;
+            var preset = Scale.Presets[n];
+            bool on = _ramp.Base == preset;
+            if (n % 2 == 0) { pair = Row(_body); if (n > 0) pair.style.marginTop = cg; }
+            var card = new VisualElement();
+            var cs = card.style;
+            cs.width = cw; cs.flexShrink = 0; cs.paddingLeft = 12; cs.paddingRight = 12; cs.paddingTop = 9; cs.paddingBottom = 12;
+            if (n % 2 == 1) cs.marginLeft = cg;
+            Color bg = on ? Hex(0x2A3A4D) : Quiet, bd = on ? Hex(0x9DB9DA) : Thin;
+            cs.backgroundColor = bg;
+            Border(card, 1, bd); Radius(card, 6);
+            pair.Add(card);
+            Slots.Click(card, () => Pick(() => _ramp.Choose(preset.Key)), PopKeep);
+            Tip.Hot(card, bg, on ? Hex(0x33475E) : Hex(0x1C2735), bd, Hex(0x9DB9DA));
+            var name = Row(card);
+            name.style.alignItems = Align.Center; name.style.height = 20;
+            var nl = Lbl(name, preset.Name, 13.5f, on ? Text : Soft, on); nl.style.flexGrow = 1; nl.style.whiteSpace = WhiteSpace.NoWrap;
+            if (on) Lbl(name, _ramp.Edited ? "Changed" : "In use", 11.5f, Hex(0x9DB9DA)).style.whiteSpace = WhiteSpace.NoWrap;
+            var bar = Row(card);
+            bar.style.marginTop = 7;
             for (int i = 0; i < Scale.Steps; i++)
             {
                 var b = new VisualElement();
-                b.style.width = 20; b.style.height = 12; b.style.backgroundColor = Hex(p.Rgb[i]);
+                b.style.flexGrow = 1; b.style.height = 8; b.style.backgroundColor = Hex(preset.Rgb[i]);
                 b.pickingMode = PickingMode.Ignore;
-                line.Add(b);
+                bar.Add(b);
                 Ends(b, i, Scale.Steps);
             }
         }
-        var foot = Lbl(_body, Scale.Edited ? $"Click {Scale.Base.Name} to undo every change to it. Your colours are saved as you pick them." : "Your choice is saved as you pick it.", 12, Muted);
-        foot.style.marginTop = 6; foot.style.whiteSpace = WhiteSpace.Normal;
     }
 
-    private static void Cap(string text, float top)
+    private static readonly Color Thin = Hex(0x2F3B4A);
+
+    // Data Hub or Attributes: which of the two scales the panel shows
+    private static void Tab(VisualElement head, string text, Scale.Ramp ramp)
     {
-        var l = Lbl(_body, text, 11, Muted, true);
-        l.style.letterSpacing = 1f; l.style.marginTop = top; l.style.marginBottom = 7;
+        var b = ChipButton(head, text, _ramp == ramp, () => { _ramp = ramp; _step = -1; _again = true; }, PopKeep);
+        b.style.height = 26; b.style.fontSize = 12.5f; b.style.paddingLeft = 12; b.style.paddingRight = 12;
+    }
+
+    private static void Line(float top)
+    {
+        var l = new VisualElement();
+        l.style.height = 1; l.style.marginTop = top; l.style.backgroundColor = Thin;
+        l.style.marginLeft = -Pad; l.style.marginRight = -Pad;
+        l.pickingMode = PickingMode.Ignore;
+        _body.Add(l);
+    }
+
+    private static void Cap(string text, string hint, float top)
+    {
+        var row = Row(_body);
+        row.style.alignItems = Align.Center; row.style.marginTop = top; row.style.marginBottom = 8; row.style.height = 16;
+        var l = Lbl(row, text, 11, Muted, true);
+        l.style.letterSpacing = 1f; l.style.flexGrow = 1;
+        if (hint != "") Lbl(row, hint, 12, Muted).style.whiteSpace = WhiteSpace.NoWrap;
     }
 
     private static VisualElement Swatch(VisualElement parent, Color c, float w, float h, bool on, Action click)
@@ -431,7 +520,7 @@ internal static class ScaleUi
     private static void Pick(Action a)
     {
         a();
-        try { Store?.Invoke(Scale.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
+        try { Store?.Invoke(_ramp == Scale.Percentiles, _ramp.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
         _again = true;
     }
 

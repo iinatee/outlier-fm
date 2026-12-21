@@ -809,7 +809,6 @@ internal static class KeyFindings
         // says its own scale under its caption
         var shownStats = new[] { m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
         Lbl(legend, KeyFor(shownStats), 12, Soft).style.marginRight = 4;
-        ScaleUi.BandKey(legend);
         LegendLine(legend, "Average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
     }
@@ -1308,12 +1307,8 @@ internal static class KeyFindings
                 }
             }
         }
-        var keyRow = Row(panel);   // 0.10.0: the bands' colours shown, not named in words
-        keyRow.style.alignItems = Align.Center; keyRow.style.marginTop = 10;
-        Lbl(keyRow, "Percentiles", 12, Soft);
-        ScaleUi.BandKey(keyRow);
-        var note = Lbl(keyRow, $"Grey minutes: under {League.MinMinutes}, too few to rate.", 12, Muted);
-        note.style.marginLeft = 18; note.style.flexShrink = 1;
+        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate.", 12, Muted);
+        note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
         _pinNext = pin;
     }
@@ -2450,7 +2445,7 @@ internal static class KeyFindings
         chip.style.flexShrink = 0;
         if (string.IsNullOrEmpty(text)) { chip.style.display = DisplayStyle.None; return chip; }
         string t = text.ToLowerInvariant();
-        Color dot = t.Contains("better") ? Charts.BandGood : t.Contains("worse") ? Charts.BandLow : Muted;
+        Color dot = t.Contains("much better") ? Charts.BandTop : t.Contains("better") ? Charts.BandGood : t.Contains("worse") ? Charts.BandLow : Muted;
         chip.style.alignSelf = Align.FlexStart;
         chip.style.alignItems = Align.Center;
         chip.style.paddingTop = 4; chip.style.paddingBottom = 4;   // 21 Dec: a dot and its words, no box

@@ -68,7 +68,7 @@ internal static class Charts
     private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
     // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
-    // "I want these colours used for the data hub"): 90+, 65+, 35+ and below, on the stat's place between the
+    // "I want these colours used for the data hub"), on the stat's place between the
     // league's lowest and highest (FM's min/max for the chart). 0.10.0: from Scale, red to green, changeable in game.
     internal static Color BandTop => Hex(Scale.Top);
     internal static Color BandGood => Hex(Scale.Good);
@@ -167,8 +167,8 @@ internal static class Charts
         if (sat < 0.2f || v < 0.2f) return TintLevel;
         float deg = h * 360f;
         if (deg >= 90f && deg <= 200f) return BandGood;
-        if (deg >= 50f && deg < 90f) return Hex(Scale.At(5));
-        if (deg >= 22f && deg < 50f) return Hex(Scale.At(2));
+        if (deg >= 50f && deg < 90f) return Hex(Scale.SlightlyGood);
+        if (deg >= 22f && deg < 50f) return Hex(Scale.SlightlyLow);
         if (deg < 22f || deg >= 300f) return BandLow;
         return TintLevel;
     }

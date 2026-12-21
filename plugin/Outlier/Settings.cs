@@ -56,7 +56,7 @@ internal static class Settings
         new("ContractsTimeline", "Outlier's wage timeline on Recruitment > Contracts: each player's wage this season and the next four, the season their contract ends, and the wage bill against the club's wage budget. Two chips switch between it and FM's table. Off: FM's table only.", "contracts"),   // 0.10.1 (WTS idea 13)
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
-        new("ColourKey", "The colour key in FM's header, and the panel it opens to change the colours of attributes and statistics. Off: no key; the colours saved under [Colours] still apply."),
+        new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
     };
@@ -83,12 +83,11 @@ internal static class Settings
         Out.Names = cfg.Bind("Privacy", "NamesInLogs", false,
             "Let player, staff and club names into Outlier's logs and screen dumps (for fixing Outlier). Off by default: names " +
             "Outlier has read are replaced by [name] in the logs, and screen dumps and the league sample file are not written.").Value;
-        // 0.10.0: the scale of attributes and statistics, as chosen in the colour key's panel
-        var scale = cfg.Bind("Colours", "Scale", Scale.Presets[0].Key,
-            "The colours of attributes and statistics. Changed in the game: click the colour key in the header. A preset (" + string.Join(", ", System.Linq.Enumerable.Select(Scale.Presets, p => p.Key)) +
-            "), then any step of its own as <lowest attribute value>=<swatch 1-" + Scale.Swatches.Length + ">, as in: classic, 20=8, 1=2");
-        if (!Scale.Load(scale.Value)) Out.Line($"settings: [Colours] Scale '{scale.Value}' only partly understood: read as '{Scale.Save()}'");
-        ScaleUi.Store = v => scale.Value = v;
+        // 0.10.3: the two scales, as chosen in the Data Hub's colour panel (0.10.0 had one, "Scale": no longer read)
+        string looks = string.Join(", ", System.Linq.Enumerable.Select(Scale.Presets, p => p.Key));
+        var attr = Colours(cfg, "Attributes", Scale.Attributes, $"The colours of attributes and of FM's own ratings and words. Changed in the game: Data Hub, the Colours button at the end of the tabs. A look ({looks}), then any step of its own as <lowest attribute value>=<swatch 1-{Scale.Swatches.Length}>, as in: clear, 20=8, 1=2");
+        var pct = Colours(cfg, "Percentiles", Scale.Percentiles, $"The colours of percentiles and scores, in the Data Hub and wherever a player's statistics are compared. Changed in the same place, written the same way with the lowest percentile of a step, as in: gradient, 90=8, 0=2");
+        ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else attr.Value = v; };
         // 0.10.1: which Recruitment > Contracts opens on, as last chosen with its chips
         var opens = cfg.Bind("Contracts", "Opens", "timeline",
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
@@ -101,6 +100,13 @@ internal static class Settings
             ? $"settings: all {Views.Length} views on (outlier.cfg)"
             : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count} other views on")
             + (Out.Names ? "; names in logs" : "; names kept out of the logs, no screen dumps"));
+    }
+
+    private static ConfigEntry<string> Colours(ConfigFile cfg, string key, Scale.Ramp ramp, string about)
+    {
+        var e = cfg.Bind("Colours", key, ramp.Default.Key, about);
+        if (!ramp.Load(e.Value)) Out.Line($"settings: [Colours] {key} '{e.Value}' only partly understood: read as '{ramp.Save()}'");
+        return e;
     }
 
     // IL2CPP exception messages carry the whole stack: the first line only

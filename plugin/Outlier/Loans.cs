@@ -23,7 +23,7 @@ namespace Outlier;
 // #OlrLoanSummary (above the list): counts by status, average rating, games and goal involvements, and
 // who needs attention. #OlrLoanChart (in the selected player's report): their status and why, agreed vs
 // actual playing time on FM's ladder, loan rating vs last five (trend), and their rating's percentile among
-// players with 5+ games in the loan club's division (band colours 90+ / 65-89 / 35-64 / under 35).
+// players with 5+ games in the loan club's division (coloured by percentile, Scale).
 internal static class Loans
 {
     private sealed class P
@@ -197,7 +197,7 @@ internal static class Loans
     {
         "On track" => Hex(Scale.Good),
         "Behind" => Hex(Scale.Mid),
-        "At risk" => Hex(Scale.At(1)),
+        "At risk" => Hex(Scale.SlightlyLow),
         "Not playing" => Hex(Scale.Low),
         _ => Muted,
     };
@@ -531,7 +531,7 @@ internal static class Loans
         {
             var fl = Row(box);
             fl.style.marginTop = 6; fl.style.flexWrap = Wrap.Wrap;
-            foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(Scale.At(1)), 0, 20, 10);
+            foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(Scale.SlightlyLow), 0, 20, 10);
             for (int i = 0; i < fl.childCount; i++) fl[i].style.marginRight = 6;
         }
 

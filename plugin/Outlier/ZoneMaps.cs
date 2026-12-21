@@ -17,8 +17,8 @@ namespace Outlier;
 //   compare at a glance; anything else against 100%), over Outlier's own pitch lines;
 // - in the box (FirstContactZoneMapTile: "Set Piece First Contacts"), each zone of the penalty area is filled, on
 //   Outlier's half pitch (laid out as FM's picture: goal line at the top, halfway line and centre circle low down);
-// both in the colour FM's own intensity (1-8) has in Outlier (Scale, as datahub-graphs.uss
-// gives FM's bars), with FM's figure on a chip. Each zone's place, figure and intensity are read from FM's own zone
+// the box in the colour FM's own intensity (1-8) has in Outlier (Scale: a share of balls won), the bars in steel
+// (0.10.3: where the play is, not how good it is), with FM's figure on a chip. Each zone's place, figure and intensity are read from FM's own zone
 // list as FM lays it out (ZoneMapSegmentSmall rows: SIStyleSetter > bar > SIText). FM's pitch picture and bars are
 // out of sight from the moment FM binds the list (visibility on the picture, opacity on the bars, so FM's layout is
 // kept), and Outlier's plot sits inside the picture. Values are printed, so there is no hover tip (Nathan 13 Dec
@@ -68,7 +68,7 @@ internal static class ZoneMaps
     private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     private static readonly Color Surface = Hex(0x0F151D, 0.55f), LineCol = Hex(0x3E4C5E, 0.95f), Track = new(1f, 1f, 1f, 0.035f);
     private static readonly Color ChipBg = Hex(0x0F151D, 0.92f), ChipText = Hex(0xE3E8EE), Goal = Hex(0xA9B3C0, 0.85f);
-    private static Color BarColour(int k) => Hex(ZoneText.Band(k), ZoneText.BarAlpha(k));
+    private static Color BarColour(int k) => Hex(ZoneText.Share(k), 0.92f);
     private static Color FillColour(int k) => Hex(ZoneText.Band(k), ZoneText.FillAlpha(k));
 
     public static void Install(Harmony h)
@@ -820,11 +820,13 @@ internal static class ZoneText
         return t >= 0.85f ? 8 : t >= 0.55f ? 6 : t >= 0.3f ? 4 : 2;
     }
 
-    // FM's intensity 1-8 as Outlier shows it, two to a band of the scale (as datahub-graphs.uss)
-    internal static uint Band(int k) => k <= 2 ? Scale.Low : k <= 4 ? Scale.Mid : k <= 6 ? Scale.Good : Scale.Top;
+    // FM's intensity 1-8 on the scale's eight steps
+    internal static uint Band(int k) => Scale.Percentiles.At(k - 1);
 
-    // solid enough for a bar on the flat pitch, the upper step of each pair stronger
-    internal static float BarAlpha(int k) => k >= 7 ? (k >= 8 ? 0.9f : 0.62f) : (k % 2 == 0 ? 0.85f : 0.55f);
+    // A bar on the flat pitch is a zone's share of one whole, which is neither good nor bad (0.10.0's run: the biggest share
+    // of Possession Lost was the best green under "Performing below an average level"): steel, lighter the larger the share.
+    private static readonly uint[] Steel = { 0x43566F, 0x4C627F, 0x577091, 0x647FA3, 0x728FB6, 0x82A0C8, 0x94B2DA, 0xA8C5EC };
+    internal static uint Share(int k) => Steel[Math.Clamp(k, 1, 8) - 1];
 
     // lighter as a fill in the box
     internal static float FillAlpha(int k) => k switch { <= 1 => 0.16f, 2 => 0.26f, 3 => 0.24f, 4 => 0.36f, 5 => 0.32f, 6 => 0.46f, 7 => 0.5f, _ => 0.66f };
