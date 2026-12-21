@@ -82,4 +82,54 @@ public class PointNamesTests
         b.Of((IntPtr)1, "other", out bool isNew);
         Assert.True(isNew);
     }
+
+    private static PointNames<int> Equal(int cap = 3000) => new(cap, 1500, _ => { }, (a, b) => (string)a == (string)b);
+
+    [Fact]
+    public void A_page_shown_again_asks_nothing_though_fm_made_new_records()
+    {
+        // 0.10.0 run: 25 tiles, 1,400 dots, new records at every visit, 17 to 23 ms a tile for the asks
+        var b = Equal();
+        int id = 1, asked = 0;
+        for (int visit = 0; visit < 6; visit++)
+            for (int i = 0; i < 1400; i++)
+            {
+                string player = "p" + i % 380;
+                var w = b.Of((IntPtr)id++, player, out bool isNew, () => 1 + i % 380);
+                if (isNew) { asked++; w.Player = player; }
+                Assert.Equal(player, w.Player);
+            }
+        Assert.Equal(380, asked);
+        Assert.True(b.Count <= 3000);
+    }
+
+    [Fact]
+    public void Records_that_only_share_a_hash_stay_apart()
+    {
+        var b = Equal();
+        var one = b.Of((IntPtr)1, "one", out _, () => 5);
+        var two = b.Of((IntPtr)2, "two", out bool isNew, () => 5);
+        Assert.True(isNew);
+        Assert.NotSame(one, two);
+    }
+
+    [Fact]
+    public void After_forgetting_an_equal_record_is_asked_about_again()
+    {
+        var b = Equal();
+        var one = b.Of((IntPtr)1, "one", out _, () => 5);
+        b.Forget();
+        Assert.NotSame(one, b.Of((IntPtr)2, "one", out bool isNew, () => 5));
+        Assert.True(isNew);
+        Assert.Same(one, b.Of((IntPtr)1, "one", out _, () => 5));   // the drawn graph's own record keeps its entry
+    }
+
+    [Fact]
+    public void One_player_read_for_ever_does_not_fill_the_book()
+    {
+        var b = Equal(100);
+        for (int i = 1; i < 5000; i++) Assert.Equal(i > 1, !IsNew(b, i));
+        Assert.True(b.Count <= 100, b.Count.ToString());
+        static bool IsNew(PointNames<int> b, int i) { b.Of((IntPtr)i, "one", out bool n, () => 5); return n; }
+    }
 }
