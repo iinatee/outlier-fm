@@ -52,7 +52,7 @@ internal static class Settings
         new("YouthSetup", "Outlier's youth table on Squad > Youth Setup.", "youth"),
         new("SquadPlanner", "The First XI check and position issues under Squad Planner's position table.", "planner"),
         new("Staff", "The 'against the league' box on the Staff tabs.", "staff"),
-        new("Finances", "Outlier's finance charts and graph axis years.", "finance"),
+        new("Finances", "Outlier's finance charts and graph axis years, and the wages by squad status bar on Finances > Wages.", "finance", "financewages"),
         new("ContractsTimeline", "Outlier's wage timeline on Recruitment > Contracts: each player's wage this season and the next four, the season their contract ends, and the wage bill against the club's wage budget. Two chips switch between it and FM's table. Off: FM's table only.", "contracts"),   // 0.10.1 (WTS idea 13)
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),

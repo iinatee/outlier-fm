@@ -336,6 +336,7 @@ internal static class Census
         else if (ProfileFill.Wants(nm, txt)) ProfileFill.Notice(e);
         else if (Finance.Wants(nm)) { if (Settings.On("Finances")) Finance.Notice(e); }
         else if (Contracts.Wants(nm)) { if (Settings.On("ContractsTimeline")) Contracts.Notice(e); }   // 0.10.1
+        else if (FinanceWages.Wants(nm)) { if (Settings.On("Finances")) FinanceWages.Notice(e); }   // 0.10.2
         else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);
