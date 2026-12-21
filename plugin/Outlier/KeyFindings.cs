@@ -95,14 +95,13 @@ internal static class KeyFindings
     {
         public Vector2 V;
         public bool Own;
-        public IntPtr Key;
-        public string Player => PtNames.TryGetValue(Key, out var n) ? n.P : null;
-        public string Team => PtNames.TryGetValue(Key, out var n) ? n.T : null;
+        public PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)>.Who Who;
+        public string Player => Who?.Player;
+        public string Team => Who?.Team;
         public string Name => !string.IsNullOrEmpty(Player) ? Player : Team;
     }
 
-    private static readonly Dictionary<IntPtr, (string P, string T)> PtNames = new();
-    private static readonly List<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> NameHandles = new();
+    private static readonly PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> PtNames = new(3000, 1500, Fm.Release);
 
     private static float _namePokeAt;
     private static void PokeNames()
@@ -113,40 +112,33 @@ internal static class KeyFindings
         Poke();
     }
 
-    private static void AskNames(SI.Bindable.DynamicReference r, bool mine)
+    // The point's names: asked for when FM's record of it is first seen (PointNames).
+    private static PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)>.Who AskNames(SI.Bindable.DynamicReference r, bool mine)
     {
-        var key = r.Pointer;
-        if (PtNames.ContainsKey(key)) return;
-        if (PtNames.Count > 4000) PtNames.Clear();
-        PtNames[key] = (null, null);
-        var tv = Fm.AsTyped(r);
+        var who = PtNames.Of(r.Pointer, r, out bool isNew);
+        if (!isNew) return who;
         try
         {
-            NameHandles.Add(Fm.Request(tv, "Player.Name", v =>
+            var tv = Fm.AsTyped(r);
+            PtNames.Asked(who, Fm.Request(tv, "Player.Name", v =>
             {
                 string n = Fm.Text(v?.AsString() ?? "");
                 if (string.IsNullOrWhiteSpace(n)) return;
-                PtNames[key] = (n, PtNames.TryGetValue(key, out var o) ? o.T : null);
+                who.Player = n;
                 PlayerIcon.Known(n, r);
                 PokeNames();
             }));
-            NameHandles.Add(Fm.Request(tv, "Team.Name", v =>
+            PtNames.Asked(who, Fm.Request(tv, "Team.Name", v =>
             {
                 string n = Fm.Text(v?.AsString() ?? "");
                 if (string.IsNullOrWhiteSpace(n)) return;
-                PtNames[key] = (PtNames.TryGetValue(key, out var o) ? o.P : null, n);
+                who.Team = n;
                 if (mine) ClubTint.Learn(n, tv);
                 PokeNames();
             }));
         }
         catch { }
-        // 0.7.78: only the older asks go (the newest may not be answered yet)
-        if (NameHandles.Count > 1500)
-        {
-            var old = NameHandles.GetRange(0, NameHandles.Count - 400);
-            NameHandles.RemoveRange(0, NameHandles.Count - 400);
-            Fm.Release(old);
-        }
+        return who;
     }
 
     private sealed class Finding
@@ -682,7 +674,7 @@ internal static class KeyFindings
             try { mine = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             if (mine) own++;
             var pt = new SPt { V = p.Value, Own = mine };
-            try { var r = p.DataRef; if (r != null) { pt.Key = r.Pointer; AskNames(r, mine); } } catch { }
+            try { var r = p.DataRef; if (r != null) pt.Who = AskNames(r, mine); } catch { }
             sc.Points.Add(pt);
         }
         return sc.Points.Count > 0;
