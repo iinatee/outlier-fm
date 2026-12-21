@@ -292,7 +292,8 @@ internal static class CompColour
     }
 
     // From TableHeads (the census walk): a table the bind hook missed.
-    public static void Track(StreamedTable st) => Track(st, Time.realtimeSinceStartup, true);
+    // 0.8.2: nothing to track (or log) while [Views] CompetitionColours is off (0.8.1 run A still logged "found").
+    public static void Track(StreamedTable st) { if (!Settings.PartOff("compcolour")) Track(st, Time.realtimeSinceStartup, true); }
 
     private static void Track(StreamedTable st, float boundAt, bool census = false)
     {
