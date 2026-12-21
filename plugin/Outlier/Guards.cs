@@ -75,6 +75,28 @@ internal static class Guards
     }
 
     // ---- best and weakest in one line (0.8.1, WTS idea 7) ----
+    // 0.9.6: the Squad Data "stands out" (top two: highest percentile, a heavier weight breaks a tie, then measure
+    // order) and "weak spot" (lowest percentile among weights 2+, first in measure order), as plain loops over arrays.
+    // The LINQ it replaces (OrderByDescending/ThenByDescending over value tuples) was compiled on first use: the
+    // squad read's finishing frame spent 7.3 ms in scoring 33 players (0.9.2 run).
+    public static void StandOut(string[] label, int[] pct, int[] w, int n, List<(string, int)> top, List<(string, int)> low)
+    {
+        int a = -1, b = -1;
+        for (int i = 0; i < n; i++)
+        {
+            if (a < 0 || Before(pct, w, i, a)) { b = a; a = i; }
+            else if (b < 0 || Before(pct, w, i, b)) b = i;
+        }
+        if (a >= 0) top.Add((label[a], pct[a]));
+        if (b >= 0) top.Add((label[b], pct[b]));
+        int lo = -1;
+        for (int i = 0; i < n; i++) if (w[i] >= 2 && (lo < 0 || pct[i] < pct[lo])) lo = i;
+        if (lo >= 0) low.Add((label[lo], pct[lo]));
+    }
+
+    // i ranks before j (i comes later in measure order than j when this is asked, so a full tie keeps j first)
+    private static bool Before(int[] pct, int[] w, int i, int j) => pct[i] > pct[j] || (pct[i] == pct[j] && w[i] > w[j]);
+
     // The same rule as the Squad Data view's "stands out" and "weak spot": best = highest percentile (a heavier weight
     // breaks a tie), weakest = lowest percentile among the measures weighted 2 or more. Null when there are fewer than
     // two measures with a percentile, or both would name the same measure.

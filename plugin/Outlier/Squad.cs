@@ -215,22 +215,31 @@ internal static class Squad
             if (p.Template == null) continue;
             var w = League.View(p.Template);
             p.Score = League.Score(p.Template, p.Values, w)?.score;
-            var pcts = new List<(string, int, int)>();
+            int k = 0;
             for (int i = 0; i < nm; i++)
             {
-                if (w.W[i] == 0) continue;
+                if (w.W[i] == 0 || k >= _lab.Length) continue;
                 var pc = League.Pct(p.Template, i, p.Values[i]);
-                if (pc != null) pcts.Add((League.Measures[i].Label, pc.Value, w.W[i]));
+                if (pc != null) { _lab[k] = League.Measures[i].Label; _pc[k] = pc.Value; _wt[k] = w.W[i]; k++; }
             }
-            p.Top = pcts.OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).Take(2).Select(x => (x.Item1, x.Item2)).ToList();
-            p.Low = pcts.Where(x => x.Item3 >= 2).OrderBy(x => x.Item2).Take(1).Select(x => (x.Item1, x.Item2)).ToList();
+            Guards.StandOut(_lab, _pc, _wt, k, p.Top, p.Low);
         }
-        var order = League.Templates.ToList();
-        var sorted = Players.OrderBy(p => p.Template == null ? 99 : order.IndexOf(p.Template))
-            .ThenByDescending(p => p.Minutes >= League.MinMinutes ? 1 : 0)
-            .ThenByDescending(p => p.Score ?? -1).ToList();
-        Players.Clear();
-        Players.AddRange(sorted);
+        // position (the templates' order), then 300+ minutes first, then score; ties keep the read's order
+        var rank = new Dictionary<Player, int>();
+        for (int i = 0; i < Players.Count; i++) rank[Players[i]] = i;
+        Players.Sort((x, y) =>
+        {
+            int c = TemplateIndex(x).CompareTo(TemplateIndex(y));
+            if (c != 0) return c;
+            c = (y.Minutes >= League.MinMinutes ? 1 : 0).CompareTo(x.Minutes >= League.MinMinutes ? 1 : 0);
+            if (c != 0) return c;
+            c = (y.Score ?? -1).CompareTo(x.Score ?? -1);
+            return c != 0 ? c : rank[x].CompareTo(rank[y]);
+        });
         Version++;
     }
+
+    private static readonly string[] _lab = new string[64];
+    private static readonly int[] _pc = new int[64], _wt = new int[64];
+    private static int TemplateIndex(Player p) => p.Template == null ? 99 : Array.IndexOf(League.Templates, p.Template);
 }

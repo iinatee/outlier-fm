@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Outlier;
 using Xunit;
 
@@ -180,5 +182,24 @@ public class GuardsTests
         Assert.Equal("teams [name], [name].", Guards.Scrub("teams AZ, Ajax.", names));
         Assert.Equal("nothing here", Guards.Scrub("nothing here", names));
         Assert.Equal("x", Guards.Scrub("x", null));
+    }
+
+    [Fact]
+    public void StandOut_matches_the_linq_rule_it_replaced()
+    {
+        var rnd = new Random(7);
+        for (int run = 0; run < 2000; run++)
+        {
+            int n = rnd.Next(0, 9);
+            var lab = new string[n]; var pc = new int[n]; var w = new int[n];
+            var xs = new List<(string, int, int)>();
+            for (int i = 0; i < n; i++) { lab[i] = "m" + i; pc[i] = rnd.Next(0, 6) * 20; w[i] = rnd.Next(1, 4); xs.Add((lab[i], pc[i], w[i])); }
+            var top = new List<(string, int)>(); var low = new List<(string, int)>();
+            Guards.StandOut(lab, pc, w, n, top, low);
+            var top0 = xs.OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).Take(2).Select(x => (x.Item1, x.Item2)).ToList();
+            var low0 = xs.Where(x => x.Item3 >= 2).OrderBy(x => x.Item2).Take(1).Select(x => (x.Item1, x.Item2)).ToList();
+            Assert.Equal(top0, top);
+            Assert.Equal(low0, low);
+        }
     }
 }

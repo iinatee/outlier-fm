@@ -134,12 +134,12 @@ internal static class Inputs
     }
 
     // 0.9.3: Nathan's forward side button did nothing in 0.9.2, even with FM's own Navigation/Forward binding on it. So
-    // every press Unity sees is logged (a few of each): the mouse side buttons, and keyboard keys (some mouse software
-    // sends a key, such as Browser Forward, in place of the button). Key names only, never typed text.
-    private static int _fwdSeen, _backSeen, _keysSeen;
+    // every side button press Unity sees is logged (8 of each). 0.9.6: the keyboard key names 0.9.3 logged are gone (the
+    // 0.9.4 run answered the question: both buttons reach FM; they recorded what was typed).
+    private static int _fwdSeen, _backSeen;
     private static void Watch()
     {
-        if (_fwdSeen + _backSeen + _keysSeen >= 30) return;
+        if (_fwdSeen >= 8 && _backSeen >= 8) return;
         var m = Mouse.current;
         if (m != null)
         {
@@ -147,17 +147,6 @@ internal static class Inputs
                 Out.Line($"inputs: mouse FORWARD side button pressed (seen by FM's input){(_cont != null ? "; Continue is on it" : "")}");
             if (m.backButton.wasPressedThisFrame && _backSeen++ < 8)
                 Out.Line($"inputs: mouse BACK side button pressed (seen by FM's input){(_cancel != null ? "; FM's back (Cancel) is on it" : "")}");
-        }
-        var k = Keyboard.current;
-        if (k == null || !k.anyKey.wasPressedThisFrame || _keysSeen >= 14) return;
-        var keys = k.allKeys;
-        for (int i = 0; i < keys.Count; i++)
-        {
-            var key = keys[i];
-            if (key == null || !key.wasPressedThisFrame) continue;
-            _keysSeen++;
-            Out.Line($"inputs: key pressed: {key.name}");
-            break;
         }
     }
 
