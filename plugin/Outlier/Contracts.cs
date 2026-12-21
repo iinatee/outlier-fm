@@ -13,8 +13,8 @@ namespace Outlier;
 // 0.10.1 (WTS idea 13, Nathan 21 Dec 22:08 "All five, in the doc's order"): a wage timeline on Recruitment > Contracts, the
 // planning view FM lacks. Each player FM's contracts table lists, with their wage in this season and the next four, a gold
 // ENDS chip in the season their contract ends, and FM's end date; under them, per season, the wage bill of the players
-// listed, the club's wage budget (this season and next, where FM gives one), the room left, players under contract and
-// contracts ending. Header and totals stay put while the players scroll.
+// listed, the club's wage budget (this season and next, where FM gives one) and the listed players' share of it, players
+// under contract and contracts ending. Header and totals stay put while the players scroll.
 //
 // Two chips beside FM's Filter button switch between Outlier's timeline and FM's own table (FM's table is only hidden while
 // the timeline shows; the choice is kept in outlier.cfg). Figures: ContractPlan. Read only: every figure is FM's own,
@@ -417,6 +417,9 @@ internal static class Contracts
         if (py > 0 && bpy > 0) conv = bpy / py;
         double budget0 = !double.IsNaN(_b0) ? _b0 * bf * conv : bMoney * conv;
         double budget1 = !double.IsNaN(_b1) ? _b1 * bf * conv : double.NaN;
+        // FM's "Next season's budget: Not yet announced" is a 0, not a budget of nothing
+        if (!(budget0 > 0)) budget0 = double.NaN;
+        if (!(budget1 > 0)) budget1 = double.NaN;
 
         DrawCaption();
         DrawHead();
@@ -480,7 +483,9 @@ internal static class Contracts
         t.style.letterSpacing = 1.2f;
         t.style.flexGrow = 1;
         string unit = _unit != "" ? " " + _unit : "";
-        Lbl(_cap, $"Wages{unit} as FM gives them, a season at a time  \u00b7  totals are for the players listed", 11, Muted);
+        // FM's own club-wide figures beside ours (the timeline's totals are the listed players' only)
+        string club = _spendShort != "" && _bShort != "" ? $"  \u00b7  whole club now {_spendShort} of a {_bShort} budget (FM)" : "";
+        Lbl(_cap, $"Wages{unit} as FM gives them, a season at a time  \u00b7  totals are for the players listed{club}", 11, Muted);
     }
 
     private static void DrawHead()
@@ -614,14 +619,15 @@ internal static class Contracts
             var bud = FootRow("CLUB WAGE BUDGET");
             for (int k = 0; k < ContractPlan.Seasons; k++) Value(bud, double.IsNaN(budgets[k]) ? "-" : ContractPlan.Money(budgets[k], _sym), double.IsNaN(budgets[k]) ? Muted : Soft);
             Cell(bud, ShareW, true);
-            var room = FootRow("ROOM IN THE BUDGET");
+            // the budget is the whole club's, the bill only the listed players': their share of it, not a "room left"
+            var share = FootRow("LISTED PLAYERS' SHARE");
             for (int k = 0; k < ContractPlan.Seasons; k++)
             {
-                if (double.IsNaN(budgets[k]) || _res.Under[k] == 0) { Value(room, "-", Muted); continue; }
-                double left = budgets[k] - _res.Bill[k];
-                Value(room, left >= 0 ? ContractPlan.Money(left, _sym) + " spare" : ContractPlan.Money(-left, _sym) + " over", left >= 0 ? Hex(Scale.Good) : Hex(Scale.Low), true);
+                if (double.IsNaN(budgets[k]) || _res.Under[k] == 0) { Value(share, "-", Muted); continue; }
+                double f = _res.Bill[k] / budgets[k];
+                Value(share, (f * 100).ToString("0", CultureInfo.InvariantCulture) + "% of the budget", f > 1 ? Hex(Scale.Low) : Soft, f > 1);
             }
-            Cell(room, ShareW, true);
+            Cell(share, ShareW, true);
         }
         var under = FootRow("UNDER CONTRACT");
         for (int k = 0; k < ContractPlan.Seasons; k++) Value(under, _res.Under[k].ToString(CultureInfo.InvariantCulture), Soft);
