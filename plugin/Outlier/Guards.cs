@@ -91,6 +91,46 @@ internal static class Guards
         return (m[bi].Label, m[bi].P, m[wi].Label, m[wi].P);
     }
 
+    // ---- names out of the logs (0.8.1, WTS idea 25) ----
+    // Each of names (longest first, so "Jong Ajax" goes before "Ajax") replaced by "[name]" where it stands as a whole
+    // word: no letter or digit just before or after, so "AZ" never hits inside "HAZARD".
+    public static string Scrub(string s, string[] names)
+    {
+        if (string.IsNullOrEmpty(s) || names == null || names.Length == 0) return s;
+        System.Text.StringBuilder sb = null;
+        string cur = s;
+        foreach (var n in names)
+        {
+            if (string.IsNullOrEmpty(n) || n.Length > cur.Length) continue;
+            int at = cur.IndexOf(n, System.StringComparison.Ordinal);
+            if (at < 0) continue;
+            sb ??= new System.Text.StringBuilder(cur.Length);
+            sb.Clear();
+            int from = 0;
+            while (at >= 0)
+            {
+                int end = at + n.Length;
+                bool whole = (at == 0 || !char.IsLetterOrDigit(cur[at - 1])) && (end >= cur.Length || !char.IsLetterOrDigit(cur[end]));
+                if (whole) { sb.Append(cur, from, at - from).Append("[name]"); from = end; }
+                at = cur.IndexOf(n, whole ? end : at + 1, System.StringComparison.Ordinal);
+            }
+            if (from == 0) continue;
+            sb.Append(cur, from, cur.Length - from);
+            cur = sb.ToString();
+        }
+        return cur;
+    }
+
+    // The list Scrub takes: distinct, at least 2 characters, longest first.
+    public static string[] NameList(IEnumerable<string> names)
+    {
+        var set = new HashSet<string>();
+        foreach (var n in names) { var t = n?.Trim(); if (t != null && t.Length >= 2) set.Add(t); }
+        var a = new List<string>(set);
+        a.Sort((x, y) => y.Length != x.Length ? y.Length.CompareTo(x.Length) : string.CompareOrdinal(x, y));
+        return a.ToArray();
+    }
+
     // ---- a part that keeps failing ----
     public sealed class FailCount
     {

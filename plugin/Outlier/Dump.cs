@@ -91,6 +91,14 @@ internal static class Dump
             Note($"dump: dump-requests.txt was last written before this FM started ({Since.ToLocalTime():dd MMM HH:mm}): its requests are not run (write it again to run them)");
         }
         if (Pending.Count == 0) return;
+        // 0.8.1: no names in files unless asked for: the requests are dropped before any search of the screen
+        if (!Out.Names)
+        {
+            Note($"dump: {Pending.Count} request(s) not run: [Privacy] NamesInLogs is off in outlier.cfg");
+            foreach (var r0 in Pending) Done.Add(r0.Id);
+            Pending.Clear();
+            return;
+        }
 
         List<VisualElement> roots = Roots();
         if (roots.Count == 0) return;
@@ -240,6 +248,8 @@ internal static class Dump
 
     private static void Write(Req r, List<VisualElement> hits)
     {
+        // 0.8.1 (WTS idea 25): a dump is FM's screen text, names and all: only with [Privacy] NamesInLogs on
+        if (!Out.Names) { Out.Line($"dump: {r.Id} not written: [Privacy] NamesInLogs is off in outlier.cfg"); return; }
         var sb = new StringBuilder();
         sb.Append($"Outlier {Plugin.Version} layout dump '{r.Id}' ({r.Sel}{(r.Up > 0 ? " up=" + r.Up : "")}) {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
         sb.Append($"Screen {Screen.width}x{Screen.height}. Units are UI Toolkit px (world). inline{{...}} = set in code/UXML inline style (beats USS).\n");

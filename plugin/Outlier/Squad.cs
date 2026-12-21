@@ -185,6 +185,7 @@ internal static class Squad
         }
         Players.Clear();
         Players.AddRange(Reading.Where(p => !string.IsNullOrEmpty(p.Name)));
+        if (!Out.Names) Out.AddPrivate(Players.Select(p => p.Name));   // 0.8.1: out of the logs (WTS idea 25)
         Reading.Clear();
         Rescore();
         Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); scored {Players.Count(p => p.Score != null)}; " +

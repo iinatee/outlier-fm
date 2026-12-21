@@ -166,4 +166,19 @@ public class GuardsTests
         Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("A", 50, 1), ("B", 40, 1) }));
         Assert.Null(Guards.BestWeakest(null));
     }
+
+    // 0.8.1 (WTS idea 25): names out of the logs.
+    [Fact]
+    public void ScrubTakesOutWholeNamesLongestFirst()
+    {
+        var names = Guards.NameList(new[] { "Ajax", "Jong Ajax", "AZ", "N. Capobianco", "Nicola Capobianco", " ", null, "A" });
+        Assert.Equal(new[] { "Nicola Capobianco", "N. Capobianco", "Jong Ajax", "Ajax", "AZ" }, names);
+        Assert.Equal("hover: built for [name]: AM, 22 peers", Guards.Scrub("hover: built for Nicola Capobianco: AM, 22 peers", names));
+        Assert.Equal("[name] 1-0 [name], [name] next", Guards.Scrub("Jong Ajax 1-0 Ajax, AZ next", names));
+        Assert.Equal("HAZARD and Ajaxx stay", Guards.Scrub("HAZARD and Ajaxx stay", names));
+        Assert.Equal("AZAjax", Guards.Scrub("AZAjax", names));   // run together: neither is a whole word
+        Assert.Equal("teams [name], [name].", Guards.Scrub("teams AZ, Ajax.", names));
+        Assert.Equal("nothing here", Guards.Scrub("nothing here", names));
+        Assert.Equal("x", Guards.Scrub("x", null));
+    }
 }

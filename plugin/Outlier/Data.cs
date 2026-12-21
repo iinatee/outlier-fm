@@ -156,7 +156,7 @@ internal static class Data
         Out.Line($"data: league read finished: {_answered}/{_issued} answers in {Sw.ElapsedMilliseconds} ms for {Rows.Count} players");
         var sb = new StringBuilder(string.Join("\t", Fields) + "\n");
         foreach (var r in Rows) sb.Append(string.Join("\t", Fields.Select(c => r.GetValueOrDefault(c, "")))).Append('\n');
-        Out.File_("league-sample.tsv", sb.ToString());
+        if (Out.Names) Out.File_("league-sample.tsv", sb.ToString());   // 0.8.1: names only with [Privacy] NamesInLogs on
         foreach (var c in Fields)
         {
             var vals = Rows.Select(r => r.GetValueOrDefault(c)).Where(x => !string.IsNullOrEmpty(x)).ToList();

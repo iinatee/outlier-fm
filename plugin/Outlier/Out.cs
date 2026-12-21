@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -64,8 +65,26 @@ internal static class Out
         catch (Exception e) { if (_writeErrors++ < 6) Plugin.L.LogInfo($"could not write {name}: {e.Message}"); }   // 0.7.78: capped (a locked file failed every line)
     }
 
+    // 0.8.1 (WTS idea 25): with [Privacy] NamesInLogs false (the default) every log line has the names Outlier has read
+    // (league players, short forms, teams; the squad) taken out, and dumps of FM's screens and the league sample file
+    // are not written. Nathan's test runs set it true in outlier.cfg.
+    public static bool Names = true;
+    private static volatile string[] _private = System.Array.Empty<string>();
+    private static readonly HashSet<string> PrivateSet = new();
+    public static void AddPrivate(IEnumerable<string> names)
+    {
+        if (Names) return;
+        lock (PrivateSet)
+        {
+            int before = PrivateSet.Count;
+            foreach (var n in names) if (!string.IsNullOrWhiteSpace(n)) PrivateSet.Add(n.Trim());
+            if (PrivateSet.Count != before) _private = Guards.NameList(PrivateSet);
+        }
+    }
+
     public static void Line(string s)
     {
+        if (!Names) s = Guards.Scrub(s, _private);
         Plugin.L.LogInfo(s);
         Q.Enqueue(("probe.log", $"[{DateTime.Now:HH:mm:ss.fff}] {s}\n", true));
         Wake.Set();

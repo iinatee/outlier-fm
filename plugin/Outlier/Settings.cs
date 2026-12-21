@@ -76,12 +76,16 @@ internal static class Settings
         RunOnUnknownFm = cfg.Bind("Safety", "RunOnUnknownFmVersion", false,
             "Run the plugin on an FM version it wasn't made for (" + string.Join(", ", KnownFm) + "). Off by default: after an FM update " +
             "the plugin stays off and FM shows its own views until an Outlier release for that version.").Value;
+        Out.Names = cfg.Bind("Privacy", "NamesInLogs", false,
+            "Let player, staff and club names into Outlier's logs and screen dumps (for fixing Outlier). Off by default: names " +
+            "Outlier has read are replaced by [name] in the logs, and screen dumps and the league sample file are not written.").Value;
         Loaded = true;
         var off = new List<string>();
         foreach (var v in Views) if (!v.On) off.Add(v.Key);
-        Out.Line(off.Count == 0
+        Out.Line((off.Count == 0
             ? $"settings: all {Views.Length} views on (outlier.cfg)"
-            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count} other views on");
+            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count} other views on")
+            + (Out.Names ? "; names in logs" : "; names kept out of the logs, no screen dumps"));
     }
 
     // IL2CPP exception messages carry the whole stack: the first line only

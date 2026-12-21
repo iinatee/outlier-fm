@@ -540,6 +540,8 @@ internal static class League
             if (!ByTeam.TryGetValue(tk, out var list)) ByTeam[tk] = list = new List<Known>();
             list.Add(k);
         }
+        // 0.8.1 (WTS idea 25): these names stay out of the logs unless [Privacy] NamesInLogs is on
+        if (!Out.Names) Out.AddPrivate(Names.Where(n => !string.IsNullOrEmpty(n)).SelectMany(n => new[] { n, ShortForm(n) }).Concat(_teamNames));
         Reads++;
         Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms ({teams}{(partial ? $", {_teamsPending} gave none: next read in {PartialEvery / 60f:0} min" : "")}); peers " +
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")));
