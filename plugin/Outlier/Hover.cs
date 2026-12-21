@@ -691,7 +691,9 @@ internal static class Hover
         hs.alignItems = Align.Center;
         hs.marginBottom = 6;
         string lens = w != t ? $" · {w.Short} MEASURES" : "";
-        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} PEERS · {League.Scope.ToUpperInvariant()} · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
+        // 0.8.1 (WTS idea 5): a peer group under 20 says so beside its count (GK had 17 in the 0.7.89 run)
+        string tag = Guards.SampleTag(peers);
+        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} PEERS{(tag.Length > 0 ? ", " + tag.ToUpperInvariant() : "")} · {League.Scope.ToUpperInvariant()} · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
         var cs0 = cap.style;
         cs0.letterSpacing = 0.8f;
         cs0.flexGrow = 1;
@@ -701,7 +703,7 @@ internal static class Hover
             Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
         }
         else Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12, Muted);
-        res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers, score {score?.score.ToString() ?? "-"}";
+        res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers{(tag.Length > 0 ? " (" + tag + ")" : "")}, score {score?.score.ToString() ?? "-"}";
         yield return true;
 
         // Rows of the template, in measure order.
@@ -727,7 +729,7 @@ internal static class Hover
         var cvs = canvas.style;
         cvs.width = 300 * kw; cvs.height = h; cvs.flexShrink = 0;
         body.Add(canvas);
-        string peerText = $"{peers} {t.Name.ToLowerInvariant()} peers in {League.Scope} ({League.MinMinutes}+ min)";
+        string peerText = Guards.PeerPhrase(peers, t.Name.ToLowerInvariant(), League.Scope, League.MinMinutes);
         Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText));
         yield return true;

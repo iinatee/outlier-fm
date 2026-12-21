@@ -1256,7 +1256,7 @@ internal static class KeyFindings
                 var pc = League.Pct(p.Template, mi, v);
                 i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
             }
-        i.Note = trusted ? $"Percentiles against {p.Template?.Name.ToLowerInvariant()} peers in {League.Scope}" : $"Under {League.MinMinutes} minutes: too few to rate";
+        i.Note = trusted ? (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Name.ToLowerInvariant(), League.Scope, League.MinMinutes) : $"Percentiles against position peers in {League.Scope}") : $"Under {League.MinMinutes} minutes: too few to rate";
         return i;
     }
 

@@ -72,4 +72,23 @@ public class GuardsTests
         var f = new Guards.FailCount(20, 30f);
         for (int i = 0; i < 200; i++) Assert.False(f.Add(i * 2f));   // one every 2 s: 15 in any 30 s
     }
+
+    // 0.8.1 (WTS idea 5): how solid a percentile is.
+    [Theory]
+    [InlineData(0, "too few peers")]
+    [InlineData(4, "too few peers")]
+    [InlineData(5, "small sample")]
+    [InlineData(17, "small sample")]
+    [InlineData(19, "small sample")]
+    [InlineData(20, "")]
+    [InlineData(450, "")]
+    public void PeerGroupsUnderTwentyAreFlagged(int peers, string tag) => Assert.Equal(tag, Guards.SampleTag(peers));
+
+    [Fact]
+    public void ThePeerPhraseNamesCountLeagueMinutesAndTag()
+    {
+        Assert.Equal("17 goalkeeper peers in Eredivisie (300+ min) \u00b7 small sample", Guards.PeerPhrase(17, "goalkeeper", "Eredivisie", 300));
+        Assert.Equal("50 centre-back peers in Eredivisie (300+ min)", Guards.PeerPhrase(50, "centre-back", "Eredivisie", 300));
+        Assert.Equal("30 winger peers in the league (300+ min)", Guards.PeerPhrase(30, "winger", "", 300));
+    }
 }

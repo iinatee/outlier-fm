@@ -26,6 +26,21 @@ internal static class Guards
 
     private static bool Close(float a, float b) => System.Math.Abs(a - b) < 0.5f;
 
+    // ---- how solid a percentile is (0.8.1, WTS idea 5) ----
+    // Under TooFewPeers a measure gets no percentile at all (League.Pct); under SmallPeers it gets one, flagged.
+    public const int SmallPeers = 20, TooFewPeers = 5;
+
+    // "" when the peer group is big enough, else the words to show beside the peer count.
+    public static string SampleTag(int peers) => peers < TooFewPeers ? "too few peers" : peers < SmallPeers ? "small sample" : "";
+
+    // "17 goalkeeper peers in Eredivisie (300+ min) · small sample": the comparison under a pizza or in a tip.
+    public static string PeerPhrase(int peers, string template, string scope, int minMinutes)
+    {
+        string tag = SampleTag(peers);
+        string where = string.IsNullOrEmpty(scope) ? "the league" : scope;
+        return $"{peers} {template} peers in {where} ({minMinutes}+ min)" + (tag.Length > 0 ? " \u00b7 " + tag : "");
+    }
+
     // ---- a part that keeps failing ----
     public sealed class FailCount
     {

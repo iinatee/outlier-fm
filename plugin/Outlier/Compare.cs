@@ -230,7 +230,7 @@ internal static class Compare
         var idx = measures.Where(i => w.W[i] > 0).ToList();
         var slices = idx.Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
         Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f,
-            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, $"{t.Name.ToLowerInvariant()} peers in {League.Scope}"));
+            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t), t.Name.ToLowerInvariant(), League.Scope, League.MinMinutes)));
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)
