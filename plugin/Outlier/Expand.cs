@@ -116,7 +116,19 @@ internal static class Expand
                 postfix: new HarmonyLib.HarmonyMethod(typeof(Expand), nameof(ScatterPostfix)));
         }
         catch (Exception e) { Out.Line("expand: could not watch scatter data: " + e.Message); }
-        Out.Line("expand: watching FM's cards");
+        // 0.9.9: a name clicked in our view, before FM acts on it (LinkPrefix)
+        int links = 0;
+        foreach (var t in new[] { typeof(EmbeddedDataHandler.TeamReferenceDataHandler), typeof(EmbeddedDataHandler.ClubReferenceDataHandler),
+            typeof(EmbeddedDataHandler.PersonReferenceClickedHandler), typeof(EmbeddedDataHandler.GenericClickedHandler), typeof(EmbeddedDataHandler.DataReferenceHandlerBase) })
+            try
+            {
+                var m = HarmonyLib.AccessTools.DeclaredMethod(t, "HandleClicked");
+                if (m == null) continue;
+                h.Patch(m, prefix: new HarmonyLib.HarmonyMethod(typeof(Expand), nameof(LinkPrefix)));
+                links++;
+            }
+            catch (Exception e) { Out.Line($"expand: could not watch clicks on names ({t.Name}): {Settings.FirstLine(e.Message)}"); }
+        Out.Line($"expand: watching FM's cards; clicks on names watched in {links} place(s)");
     }
 
     private static void CardPostfix(BaseCardTemplateImpl __instance)
@@ -128,6 +140,7 @@ internal static class Expand
     private static void ScatterPostfix(FMScatterChart __instance)
     {
         try { NoticeChart(__instance); } catch { }
+        try { ClubTint.Watch(__instance); } catch { }
         // 0.7.37 (D07, B7): the Data Hub's switch was only ever found from a SPIDER chart (KeyFindings.Notice).
         // Opened straight onto Player Analytics (scatters only) nothing drew a spider, so the switch, the
         // section bar, the picker and tile expansion never started. Scatter charts now find it too.
@@ -427,6 +440,7 @@ internal static class Expand
     public static void Tick(float now)
     {
         if (_skipped >= _skipNoted + 10 && _skipNotes < 3) { _skipNotes++; _skipNoted = _skipped; Note($"expand: {_skipped} FM cards so far came with no click just before them (part of a page): left alone, nothing searched"); }
+        if (Links.Count > 0) SendLinks(now);
         TickOrphan(now);
         try { CheckFit(); } catch { _fitNoted = true; }
         if (_switch == null)
@@ -1137,6 +1151,67 @@ internal static class Expand
             if (wb.width >= tb.width * 0.9f && wb.height >= tb.height * 0.9f) { layer = a; break; }
         }
         return layer?.hierarchy.parent ?? layer;
+    }
+
+    // ---- 0.9.9: a name clicked in an opened tile (run 0.9.8: FM's back arrow then showed the Portal with FM's own pop-up on it) ----
+    //
+    // Our view stands in for FM's card, which stays open unseen under it. FM keeps an open card in its page history, so a page
+    // opened from the view was entered after the card, and Back put the card up again over the wrong page. The click now
+    // waits a frame or two: FM's card is closed first, as "All tiles" does, then the same click goes on from the Data Hub's
+    // own page, and Back returns there.
+    private sealed class Link { public EmbeddedDataHandler.DataReferenceHandlerBase Handler; public Record Data; public Bindings.Key View; }
+    private static readonly List<Link> Links = new();
+    private static float _linkAt;
+    private static int _linkFree, _linkHeld;
+    private static bool _linkPass;
+
+    private static bool LinkPrefix(EmbeddedDataHandler.DataReferenceHandlerBase __instance, EmbeddedDataClickedEvent evt)
+    {
+        if (_linkPass || _tile == null || _card == null || MatchMode.Live) return true;
+        try
+        {
+            var rec = evt?.Record;
+            if (rec == null || __instance == null || _card.panel == null || !ViewUp) return true;
+            foreach (var l in Links) if (l.Handler.Pointer == __instance.Pointer) return false;   // the base method of the same click
+            // the event is FM's pooled one, emptied after the click: its record is kept as a copy
+            var copy = new Record();
+            foreach (var kv in rec) copy.Add(kv.Key, kv.Value);
+            var view = evt.ViewKey;
+            // the card's own view goes with the card: the page under it answers for the click
+            foreach (var e in new[] { _switch, _host })
+                try { var v = BindingUtils.GetViewKey(e); if (v.IsValid()) { view = v; break; } } catch { }
+            if (Links.Count == 0) { _linkAt = Time.realtimeSinceStartup; _linkFree = 0; }
+            Links.Add(new Link { Handler = __instance, Data = copy, View = view });
+            _closeAsked = true;
+            return false;
+        }
+        catch (Exception e) { Note("expand: click on a name left to FM: " + Settings.FirstLine(e.Message)); return true; }
+    }
+
+    // Sends the kept click on once FM's card has gone (or after 1.5 s, whatever became of it).
+    private static void SendLinks(float now)
+    {
+        bool open = _closeAsked || _closing > 0 || _tile != null && _card != null;
+        if (open && now - _linkAt < 1.5f) { _linkFree = 0; return; }
+        if (_linkFree++ < 1) return;   // the frame after: FM has noted the card's closing
+        var send = Links.ToArray();
+        Links.Clear();
+        _linkPass = true;
+        try
+        {
+            foreach (var l in send)
+            {
+                EmbeddedDataClickedEvent evt = null;
+                try { evt = SI.Core.EventBase<EmbeddedDataClickedEvent>.GetPooled(); } catch { }
+                evt ??= new EmbeddedDataClickedEvent();
+                evt.Record = l.Data;
+                evt.ViewKey = l.View;
+                l.Handler.HandleClicked(evt);
+            }
+            if (_linkHeld++ < 6) Out.Line($"expand: click on a name sent on {(now - _linkAt) * 1000f:0} ms later, {(open ? "FM's card still open" : "FM's card closed first")} ({string.Join(", ", send.Select(l => l.Handler.GetType().Name))})");
+        }
+        catch (Exception e) { Note("expand: click on a name could not be sent on: " + Settings.FirstLine(e.Message)); }
+        finally { _linkPass = false; }
     }
 
     // Back: ask FM's card to close (as clicking outside it does); if it won't, give FM's card back.
@@ -2793,26 +2868,36 @@ internal static class Expand
             {
                 taken.Add(QuadBox(q, pr));
             }
+        // 0.9.9: ours are always named, at the spot that covers least (among 80 players no spot was ever free of every dot, so
+        // only strangers had names); where the dots are many the others are named only beside their dot, where it is clear whose
+        // the name is.
+        bool many = sc.Pts.Count > 30;
+        var dots = sc.Pts.Select(o => (P: At(o.V.x, o.V.y), Pt: o)).ToList();
         foreach (var pt in sc.Pts.OrderByDescending(q => q.Own))
         {
             if (pt.Name == "") continue;
             var c = At(pt.V.x, pt.V.y);
-            float size = pt.Own ? 13.5f : 12f;
+            float size = pt.Own ? 13.5f : 12f, g = pt.Own ? 17f : 12f;   // clear of the dot (ours: and its ring)
             // Nathan 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
             float w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10) + (Players ? PlayerIcon.Room : 0f), h = size * 1.35f;
             Rect? spot = null;
-            foreach (var cand in new[]
+            float least = pt.Own ? float.MaxValue : 1f;
+            var spots = new List<Rect> { new(c.x + g, c.y - h / 2, w, h), new(c.x - g - w, c.y - h / 2, w, h) };
+            if (pt.Own || !many) { spots.Add(new(c.x - w / 2, c.y - g - h, w, h)); spots.Add(new(c.x - w / 2, c.y + g, w, h)); }
+            if (pt.Own)
             {
-                new Rect(c.x + 12, c.y - h / 2, w, h), new Rect(c.x - 12 - w, c.y - h / 2, w, h),
-                new Rect(c.x - w / 2, c.y - 12 - h, w, h), new Rect(c.x - w / 2, c.y + 12, w, h),
-            })
+                spots.Add(new(c.x + 11, c.y - h - 9, w, h)); spots.Add(new(c.x + 11, c.y + 9, w, h));
+                spots.Add(new(c.x - 11 - w, c.y - h - 9, w, h)); spots.Add(new(c.x - 11 - w, c.y + 9, w, h));
+            }
+            foreach (var cand in spots)
             {
                 if (cand.x < pr.x + 2 || cand.xMax > pr.xMax - 2 || cand.y < pr.y + 2 || cand.yMax > pr.yMax - 2) continue;
-                if (taken.Any(t => t.Overlaps(cand))) continue;
                 // 0.7.31 (A1214-D06): a whole dot (radius ~7) counts, not only its centre.
-                if (sc.Pts.Any(o => o != pt && cand.Overlaps(DotRect(At(o.V.x, o.V.y))))) continue;
-                spot = cand;
-                break;
+                float cost = taken.Count(t => t.Overlaps(cand)) * 60f;
+                foreach (var (p, o) in dots) if (o != pt && cand.Overlaps(DotRect(p))) cost += o.Own ? 60f : 6f;
+                if (cost >= least) continue;
+                least = cost; spot = cand;
+                if (cost == 0f) break;
             }
             if (spot == null) continue;
             taken.Add(spot.Value);
@@ -2821,9 +2906,11 @@ internal static class Expand
             row.style.position = Position.Absolute;
             row.style.left = spot.Value.x; row.style.top = spot.Value.y; row.style.width = spot.Value.width; row.style.height = h;
             row.style.alignItems = Align.Center;
-            bool over = spot.Value.y > c.y + 4 || spot.Value.yMax < c.y - 4;
+            bool over = Mathf.Abs(spot.Value.x + w / 2 - c.x) < 1f;   // above or below the dot; else against it
             row.style.justifyContent = over ? Justify.Center : spot.Value.x < c.x ? Justify.FlexEnd : Justify.FlexStart;
             row.pickingMode = PickingMode.Ignore;
+            // ours may lie over other dots: a plate of the graph's ground keeps it readable
+            if (pt.Own && least > 0f) { row.style.backgroundColor = Hex(0x141B24, 0.85f); Radius(row, 3); }
             DotNames.Add(row);
             if (Players)
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Outlier;
 
@@ -50,6 +51,7 @@ internal static class ClubTint
     // Each frame (with the team's name): asks what is due, settles what has waited long enough.
     internal static void Tick()
     {
+        if (Charts.Count > 0) try { PaintFm(Time.realtimeSinceStartup); } catch (Exception e) { Charts.Clear(); if (_notes++ < 12) Out.Line("clubtint: FM's own graphs left pink: " + Settings.FirstLine(e.Message)); }
         if (!_stale && Open.Count == 0 && (_ours.Any || _tries >= 6)) return;
         if (Fm.B == null) return;
         float now = Time.realtimeSinceStartup;
@@ -72,6 +74,50 @@ internal static class ClubTint
         ByClub[club] = t;
         Ask(t, record, "Team.");
     }
+
+    // ---- FM's own small scatters (a player's Performance Data): Outlier does not draw those, and the skin marks our players in
+    // its pink, a style sheet's one colour for every club. Their dots get the club's here, once FM has made them (0.9.9).
+    private static readonly List<(FM.UI.FMScatterChart Chart, float Until)> Charts = new();
+    private static readonly List<VisualElement> Painted = new();
+    private static float _paintAt;
+
+    internal static void Watch(FM.UI.FMScatterChart ch)
+    {
+        if (ch == null || Expand.DataHubSwitch != null) return;
+        float until = Time.realtimeSinceStartup + 4f;
+        for (int i = 0; i < Charts.Count; i++) if (Charts[i].Chart.Pointer == ch.Pointer) { Charts[i] = (Charts[i].Chart, until); return; }
+        if (Charts.Count < 40) Charts.Add((ch, until));
+    }
+
+    private static void PaintFm(float now)
+    {
+        if (now < _paintAt) return;
+        _paintAt = now + 0.2f;
+        for (int i = Painted.Count - 1; i >= 0; i--)
+        {
+            var e = Painted[i];
+            if (e.panel == null) Painted.RemoveAt(i);
+            else if (!e.ClassListContains(OwnDot)) { e.style.backgroundColor = StyleKeyword.Null; Painted.RemoveAt(i); }   // FM gave the dot to another
+        }
+        for (int i = Charts.Count - 1; i >= 0; i--)
+        {
+            var (ch, until) = Charts[i];
+            if (now > until) { Charts.RemoveAt(i); continue; }
+            if (ch.panel == null || !_ours.Any) continue;
+            var pts = ch.ChartData?.DataPoints;
+            if (pts == null) continue;
+            for (int k = 0; k < pts.Count; k++)
+            {
+                VisualElement dot = null;
+                try { var e = pts[k]?.ChartPoint?.m_element; if (e != null) dot = e.ClassListContains(OwnDot) ? e : e.Q((string)null, OwnDot); } catch { }
+                if (dot == null || Painted.Exists(q => q.Pointer == dot.Pointer)) continue;
+                dot.style.backgroundColor = _ours.Mark;
+                Painted.Add(dot);
+            }
+        }
+    }
+
+    private const string OwnDot = "scattergraph_simple_geometry_highlighted";
 
     private static void Ask(Tint t, TypedValue from, string root)
     {
