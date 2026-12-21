@@ -15,6 +15,8 @@ namespace Outlier;
 // right, in place of one of FM's small tiles, the figures the decision turns on:
 //  * contract: the squad's wages by playing time with the offer among them, what the contract costs each season, and the
 //    player beside our own players of the position; the wage budget along the bottom;
+//  * the promises before it: the same wages, who else has the playing time asked for, the comparison;
+//  * a staff contract: wages in the department by job, the cost by season, the attributes beside ours in the same job;
 //  * transfer: the fee against the player's value, our budget and the Director of Football's opening bid, the player's wage
 //    among ours, the same comparison; the transfer budget along the bottom.
 // Read only. The terms are read off FM's own fields a few times a second, so the figures follow the offer as it is changed;
@@ -24,13 +26,19 @@ namespace Outlier;
 internal static class Negotiation
 {
     private const string ContractTile = "Contract Negotiation Other Info Block", TransferTile = "Transfer Offer Information Block";
-    private const string ContractTerms = "Contract Negotiation Contents Block", TransferTerms = "Transfer Offer Terms Block";
+    private const string ContractTerms = "Contract Negotiation Contents Block", PromiseTerms = "Contract Negotiation Promises Block", TransferTerms = "Transfer Offer Terms Block";
+    private const string PlayerHeader = "ContractNegotiationPlayerHeaderWithPatience", StaffHeader = "Non-Player Header", TransferHeader = "Transfer Offer Status Block";
     private const float MinW = 900f, MinH = 520f, FootH = 64f, LeftW = 460f, Pad = 24f, PlotW = LeftW - 2 * Pad;
     private const int MaxRungs = 8, MaxPeers = 3, Measures = 5;
 
     public static bool Wants(string nm) => nm == ContractTile || nm == TransferTile;
 
     private static readonly Color Heading = Hex(0x9DB9DA), Steel = Hex(0x4F6C8E), Bar = Hex(0x6F89A8), Mark = Hex(0x8FA6C2), Join = Hex(0x4A5A6E), Mine = Hex(0x9DB9DA, 0.09f), Hair = Hex(0xE3E8EE, 0.08f), Ink = Hex(0x0B1016);
+
+    private enum Page { Contract, Promises, Staff, Transfer }
+    private static Page _page;
+    private static bool Transfer => _page == Page.Transfer;
+    private static bool HasOffer => _page is Page.Contract or Page.Staff;   // a wage is being offered; else the present one is shown
 
     // ---- one part of the panel: what it shows as text (Key), and how it is drawn when that has changed
     private sealed class Part
@@ -49,7 +57,9 @@ internal static class Negotiation
         public float[] Values;
         public float Age = float.NaN, Rating = float.NaN;
         public League.Template T;
-        public int Asked, Got;
+        public int Asked, Got, Late;   // Late: answers that came again after the first (FM may answer empty first)
+        public float Changed;
+        public float[] Attrs;          // a staff member's measures, for every department (Staff.Depts, in order)
         public float Minutes => Values == null ? float.NaN : Values[League.Measures.Length + 1];
         public bool Rated => Minutes >= League.MinMinutes;
     }
@@ -63,16 +73,18 @@ internal static class Negotiation
     }
 
     private static VisualElement _tile, _terms, _head, _grid, _host, _root, _sheet;
-    private static bool _contract, _broken, _hid;
+    private static bool _broken, _shown;
+    private static readonly List<VisualElement> Tiles = new();   // the pages' tiles in the tree: a contract's promises and terms, one shown
     private static readonly List<Part> Parts = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new(), PayHandles = new();
     private static readonly List<VisualElement> Hidden = new();
-    private static float _next, _since, _talkAt, _askedAt;
+    private static float _next, _since, _talkAt, _askedAt, _goneAt;
     private static int _notes;
     private static string _noteKey = "";
 
     // what the page shows now
     private static Person _who;
+    private static string _promisedBy = "", _promised = "";   // the playing time asked for on the promises page, for the contract page after it
     private static string _status = "", _wage = "", _loyalty = "", _agent = "", _length = "", _rise = "", _cost = "", _now = "", _average = "", _before = "", _after = "";
     private static string _fee = "", _value = "", _budget = "", _feeCost = "", _club = "", _bid = "", _bidder = "";
     private static bool _loan, _buying = true;
@@ -82,17 +94,20 @@ internal static class Negotiation
     public static void Notice(VisualElement tile)
     {
         if (_broken) return;
-        if (_tile != null && _tile.Pointer == tile.Pointer && _tile.panel != null) return;
-        // both pages of a contract's talks can be in the tree: the one with no size yet waits its turn
-        if (_tile != null && _tile.panel != null && _root != null && _root.worldBound.width > 1) return;
-        Drop();
-        _tile = tile;
-        _contract = tile.name == ContractTile;
-        _since = Time.realtimeSinceStartup;
-        _next = 0;
+        foreach (var t in Tiles) if (t.Pointer == tile.Pointer) return;
+        Tiles.RemoveAll(t => { try { return t.panel == null; } catch { return true; } });
+        if (Tiles.Count < 8) Tiles.Add(tile);
     }
 
-    public static void NewSave() { Drop(); Pays.Clear(); PayAsk.Clear(); Fm.Release(PayHandles); _paysOf = -1; }
+    // The tile on screen now (a page of the same talks that isn't shown has no size)
+    private static VisualElement Shown()
+    {
+        if (_tile != null && _tile.panel != null && _tile.worldBound.width > 1) return _tile;
+        foreach (var t in Tiles) if (t.panel != null && t.worldBound.width > 1) return t;
+        return null;
+    }
+
+    public static void NewSave() { Drop(); Tiles.Clear(); Pays.Clear(); PayAsk.Clear(); Fm.Release(PayHandles); _paysOf = -1; }
 
     private static void Drop()
     {
@@ -103,7 +118,8 @@ internal static class Negotiation
         foreach (var h in Hidden) try { h.style.display = StyleKeyword.Null; } catch { }
         Hidden.Clear(); Parts.Clear(); Spots.Clear();
         _tile = _terms = _head = _grid = _host = _root = _sheet = null;
-        _who = null; _hid = false; _placed = default; _noteKey = "";
+        _who = null; _shown = false; _placed = default; _noteKey = "";
+        _dept = null; _deptOf = ""; _crewGen++; _crewAt = -1; _crewIn = false; Crew.Clear(); CrewAsk.Clear();
         _status = _wage = _loyalty = _agent = _length = _rise = _cost = _now = _average = _before = _after = "";
         _fee = _value = _budget = _feeCost = _club = _bid = _bidder = "";
         _loan = false; _buying = true;
@@ -111,14 +127,24 @@ internal static class Negotiation
 
     public static void Tick(float now)
     {
-        if (_tile == null) return;
+        if (Tiles.Count == 0) return;
         try
         {
-            if (_tile.panel == null) { Drop(); return; }
-            AskPays(now);
+            if (_tile != null) { if (_page == Page.Staff) AskCrew(now); else AskPays(now); }
             if (now < _next) return;
             _next = now + 0.25f;
-            if (_root != null && (_root.panel == null || _sheet.panel == null)) { var t = _tile; bool c = _contract; Drop(); _tile = t; _contract = c; _since = now; return; }
+            var tile = Shown();
+            if (tile == null)
+            {
+                if (_tile != null) { Drop(); _goneAt = now; }
+                else if (now - _goneAt > 3f) _promisedBy = "";   // the talks are over, not just between two of their pages
+                return;
+            }
+            if (_tile == null || _tile.Pointer != tile.Pointer || (_root != null && (_root.panel == null || _sheet.panel == null)))
+            {
+                Drop();
+                _tile = tile; _since = now;
+            }
             if (!Place(now)) return;
             Read(now);
             if (now - _since < 0.3f) return;   // FM's fields fill in over the first moments
@@ -132,7 +158,7 @@ internal static class Negotiation
                 _next = 0;   // the next part in the next frame
                 return;
             }
-            if (!_hid) Show();
+            if (!_shown) Reveal();
         }
         catch (Exception e)
         {
@@ -159,7 +185,7 @@ internal static class Negotiation
         var r = _tile.layout;
         if (float.IsNaN(r.width) || r.width < MinW || r.height < MinH)
         {
-            if (_root == null && now - _since > 5f && _noteKey != "small") { _noteKey = "small"; Note($"{(_contract ? "contract" : "transfer")} tile is {r.width:0}x{r.height:0}: FM's own layout, nothing added"); }
+            if (_root == null && now - _since > 5f && _noteKey != "small") { _noteKey = "small"; Note($"{_tile.name} is {r.width:0}x{r.height:0}: FM's own layout, nothing added"); }
             return false;
         }
         if (_grid == null)
@@ -167,19 +193,21 @@ internal static class Negotiation
             var g = _tile.hierarchy.parent;
             for (int up = 0; g != null && up < 4; up++, g = g.hierarchy.parent)
             {
-                var t = Child(g, _contract ? ContractTerms : TransferTerms);
+                var t = Child(g, _tile.name == TransferTile ? TransferTerms : ContractTerms) ?? Child(g, PromiseTerms);
                 if (t == null) continue;
                 _grid = g; _terms = t;
-                _head = Child(g, _contract ? "ContractNegotiationPlayerHeaderWithPatience" : "Transfer Offer Status Block");
+                _head = Child(g, PlayerHeader) ?? Child(g, StaffHeader) ?? Child(g, TransferHeader);
+                _page = t.name == TransferTerms ? Page.Transfer : t.name == PromiseTerms ? Page.Promises : _head?.name == StaffHeader ? Page.Staff : Page.Contract;
                 break;
             }
             if (_grid == null || _head == null) { if (_noteKey != "grid") { _noteKey = "grid"; Note($"the terms {(_terms == null ? "not found" : "found")}, the header {(_head == null ? "not found" : "found")}"); } _grid = null; return false; }
             _host = _grid.hierarchy.parent;
             if (_host == null) { _grid = null; return false; }
         }
-        if (_root == null) Mount();
         Rect a = _head.layout, b = _terms.layout, g0 = _grid.layout;
         if (float.IsNaN(a.width) || float.IsNaN(b.width) || a.width < MinW) return false;
+        if (_root == null) Mount();
+        HideOwn();
         float x = Mathf.Min(a.xMin, b.xMin), y = a.yMin, x1 = Mathf.Max(a.xMax, r.xMax), y1 = Mathf.Max(b.yMax, r.yMax);
         var sheet = new Rect(g0.x + x, g0.y + y, x1 - x, y1 - y);
         if (sheet != _placed)
@@ -193,7 +221,7 @@ internal static class Negotiation
             foot.left = 0; foot.right = 0; foot.bottom = 0; foot.height = FootH;
             var line = _sheet.hierarchy[2].style;
             line.left = 0; line.right = 0; line.top = a.yMax - y; line.height = 1;
-            Note($"{(_contract ? "contract" : "transfer")} sheet {sheet.width:0}x{sheet.height:0} at {sheet.x:0},{sheet.y:0}; figures {r.width:0}x{r.height:0}");
+            Note($"{_page} sheet {sheet.width:0}x{sheet.height:0} at {sheet.x:0},{sheet.y:0}; figures {r.width:0}x{r.height:0}");
         }
         return true;
     }
@@ -219,7 +247,6 @@ internal static class Negotiation
         var foot = Block(_sheet, Hex(0x1A232E));
         foot.style.borderTopWidth = 1; foot.style.borderTopColor = Line;
         Block(_sheet, Line);
-        _sheet.style.display = DisplayStyle.None;
         _host.hierarchy.Insert(_host.hierarchy.IndexOf(_grid), _sheet);
 
         _root = new VisualElement { name = "olr-negotiation" };
@@ -235,21 +262,14 @@ internal static class Negotiation
         var bottom = KeyFindings.Row(_root);
         bottom.style.height = FootH; bottom.style.flexShrink = 0; bottom.style.alignItems = Align.Center;
         bottom.style.paddingLeft = Pad; bottom.style.paddingRight = 20;
-        if (_contract)
-        {
-            Add(left, LadderKey, LadderDraw);
-            Add(left, SeasonKey, SeasonDraw);
-            Add(right, TableKey, TableDraw);
-            Add(bottom, WageFootKey, WageFootDraw, true);
-        }
-        else
-        {
-            Add(left, FeeKey, FeeDraw);
-            Add(left, LadderKey, LadderDraw);
-            Add(right, TableKey, TableDraw);
-            Add(bottom, FeeFootKey, FeeFootDraw, true);
-        }
+        if (Transfer) Add(left, FeeKey, FeeDraw);
+        Add(left, LadderKey, LadderDraw);
+        if (HasOffer) Add(left, SeasonKey, SeasonDraw);
+        if (_page == Page.Promises) Add(left, SameKey, SameDraw);
+        if (_page == Page.Staff) Add(right, CrewKey, CrewDraw); else Add(right, TableKey, TableDraw);
+        if (Transfer) Add(bottom, FeeFootKey, FeeFootDraw, true); else Add(bottom, WageFootKey, WageFootDraw, true);
         _tile.hierarchy.Add(_root);
+        _grid.AddToClassList("olr-neg-on");   // negotiation.uss: the tiles give up their own boxes for the sheet
     }
 
     private static VisualElement Col(VisualElement parent, float w)
@@ -271,22 +291,25 @@ internal static class Negotiation
         Parts.Add(new Part { Box = box, Key = key, Draw = draw });
     }
 
-    // All parts drawn: FM's own contents of the tile go, the sheet comes, once.
-    private static void Show()
+    // FM's own contents of the tile, which come a moment after the tile itself
+    private static void HideOwn()
     {
-        _hid = true;
         for (int i = 0; i < _tile.hierarchy.childCount; i++)
         {
             var c = _tile.hierarchy[i];
-            if (c.Pointer == _root.Pointer) continue;
+            if (c.Pointer == _root.Pointer || c.style.display.value == DisplayStyle.None) continue;
             c.style.display = DisplayStyle.None;
             Hidden.Add(c);
         }
-        _grid.AddToClassList("olr-neg-on");
-        _sheet.style.display = DisplayStyle.Flex;
+    }
+
+    // All parts drawn for the first time: they come together.
+    private static void Reveal()
+    {
+        _shown = true;
         _root.style.opacity = 1;
         Fade.Reveal(_root, 0.16f);
-        Note($"shown: wage {_wage}, length {_length}, rise {_rise}, status {_status}, cost {_cost} / {_now} / {_average}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_feeCost}, bid {_bid}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages, {Pays.Count(p => !double.IsNaN(p.Rank))} ranked");
+        Note($"{_page} shown: wage {_wage}, length {_length}, rise {_rise}, status {_status}, cost {_cost} / {_now} / {_average}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_feeCost}, bid {_bid}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages, {Pays.Count(p => !double.IsNaN(p.Rank))} ranked; staff {_dept?.Key ?? "-"} {Crew.Count}");
     }
 
     // ---- reading -------------------------------------------------------------------------------------------------------
@@ -317,6 +340,16 @@ internal static class Negotiation
         return "";
     }
 
+    // What a row of the terms has in its drop-down field: FM's label comes first, the field's own text is "#text"
+    private static string Chosen(string term)
+    {
+        var row = Spot(_terms, term);
+        if (row == null) return "";
+        foreach (var s in TextsIn(row.Q("text", (string)null))) return s;
+        foreach (var s in TextsIn(row).Skip(1)) return s;
+        return "";
+    }
+
     private static string Fig(string name)
     {
         foreach (var s in TextsIn(Spot(_head, name))) return s;
@@ -336,14 +369,23 @@ internal static class Negotiation
         string name = "";
         foreach (var s in TextsIn(Spot(_head, "olr-neg-who"))) { name = s; break; }
         if (name != "" && (_who == null || _who.Name != name)) { if (!Out.Names) Out.AddPrivate(new[] { name }); AskWho(name, now); }
-        if (_contract)
+        if (!Transfer) { _cost = Fig("olr-fig-cost"); _now = Fig("olr-fig-now"); _average = Fig("olr-fig-average"); _before = Fig("olr-fig-before"); _after = Fig("olr-fig-after"); }
+        if (_page == Page.Promises)
+        {
+            _wage = Fact("olr-fact-wage");
+            _status = Chosen("playing-time-promise");
+            if (_status != "" && _who != null) { _promisedBy = _who.Name; _promised = _status; }
+            return;
+        }
+        if (HasOffer)
         {
             _wage = MoneyIn(Spot(_terms, "wage-term"));
             _loyalty = MoneyIn(Spot(_terms, "loyalty-bonus-term"));
             _agent = MoneyIn(Spot(_terms, "agent-fee-term"));
             _length = "";
             foreach (var s in TextsIn(Spot(_terms, "contract-length-term"))) if (OfferFigures.Length(s, out _, out _)) { _length = s; break; }
-            _cost = Fig("olr-fig-cost"); _now = Fig("olr-fig-now"); _average = Fig("olr-fig-average"); _before = Fig("olr-fig-before"); _after = Fig("olr-fig-after");
+            if (_page == Page.Staff) { _status = Chosen("primary-job-term"); if (_status == "") _status = _job; }
+            else if (_who != null && _promisedBy == _who.Name) _status = _promised;
             _rise = Fig("olr-fig-rise");
             if (double.IsNaN(OfferFigures.Percent(_rise)))
             {
@@ -362,6 +404,8 @@ internal static class Negotiation
         _feeCost = _loan ? "" : MoneyIn(Spot(_terms, "Text_TransferCostValue"));
         _budget = MoneyIn(Spot(_head, "olr-fig-budget"));
         if (_budget == "") _budget = MoneyIn(Spot(_head, "olr-fig-budget-buyer"));
+        _buying = !Squad.Players.Any(p => p.Name == name) && !On(Spot(_terms, "offer-to-clubs-visible"));
+        if (!_buying) _budget = "";
         if (now >= _talkAt) { _talkAt = now + 1f; ReadBid(); }
     }
 
@@ -399,7 +443,7 @@ internal static class Negotiation
         Spots.Clear();
         var fields = League.Fields;
         var w = _who = new Person { Name = name, Values = Enumerable.Repeat(float.NaN, fields.Length).ToArray() };
-        _status = "";
+        _status = _job = "";
         _askedAt = now;
         var from = Spot(_head, "olr-neg-head");
         string where = null;
@@ -410,16 +454,25 @@ internal static class Negotiation
         {
             w.Asked++;
             bool done = false;
-            try { Handles.Add(Fm.Request(src, path, v => { if (!done) { done = true; w.Got++; } try { sink(v); } catch { } })); } catch { w.Got++; }
+            try { Handles.Add(Fm.Request(src, path, v => { if (!done) { done = true; w.Got++; } else w.Late++; w.Changed = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { w.Got++; }
+        }
+        if (_page == Page.Staff)
+        {
+            w.Attrs = Enumerable.Repeat(float.NaN, Staff.Depts.Sum(d => d.Measures.Length)).ToArray();
+            int at = 0;
+            foreach (var d in Staff.Depts) foreach (var m in d.Measures) { int ai = at++; Q(m.Prop, v => { if (Fm.Num(v) is { } x && x >= 1 && x <= 20) w.Attrs[ai] = (float)x; }); }
+            Q("JobString", v => { var s = Words(v); if (s != "") _job = s; });
+            Note($"person from {where}: {w.Asked} asked");
+            return;
         }
         for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
         foreach (var p in Ratings) Q(p, v => { var x = Fm.Num(v); if (x != null && !double.IsNaN(x.Value) && float.IsNaN(w.Rating)) w.Rating = (float)x.Value; });
         // the playing time on offer; without one, the present contract's
-        if (_contract)
+        if (_page == Page.Contract)
             foreach (var p in new[] { "ContractEditSession.agreedplayingtime.DisplayValue", "ContractEditSession.agreedplayingtime", "PreContractPromisesEditSession.agreedplayingtime.DisplayValue", "PreContractPromisesEditSession.agreedplayingtime" })
-                Q(p, v => { var s = Words(v); if (s != "") { Note($"playing time from {p}"); _status = s; } });
-        Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (_status == "" && s != "") _status = s; });
+                Q(p, v => { var s = Words(v); if (s != "" && _promisedBy != name) { Note($"playing time from {p}"); _status = s; } });
+        if (_page != Page.Promises) Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (_status == "" && s != "") _status = s; });
         Note($"player from {where}: {w.Asked} asked");
     }
 
@@ -430,10 +483,13 @@ internal static class Negotiation
         return s.Length is 0 or > 40 || s.StartsWith("FM.") || s.StartsWith("SI.") || s.StartsWith("Il2Cpp") || s.All(c => char.IsDigit(c) || c is '-' or '.') ? "" : s;
     }
 
+    private const float Quiet = 0.25f;   // answers may come empty first and right a moment later: draw once they have settled
     private static bool WhoReady(float now)
     {
         if (_who == null) return false;
         if (_who.Got < _who.Asked && now - _askedAt < 2.5f) return false;
+        if (now - _who.Changed < Quiet) return false;
+        if (_who.Values == null) return true;
         if (_who.T == null) { float p = _who.Values[League.Measures.Length]; if (!float.IsNaN(p) && !float.IsInfinity(p)) _who.T = League.For((int)p); }
         return true;
     }
@@ -443,7 +499,7 @@ internal static class Negotiation
     private static readonly List<Pay> Pays = new();
     private static readonly Queue<Pay> PayAsk = new();
     private static int _paysOf = -1, _payVer;
-    private static float _paysAt;
+    private static float _paysAt, _payChanged;
 
     private static void AskPays(float now)
     {
@@ -465,18 +521,108 @@ internal static class Negotiation
             void Q(string path, Action<TypedValue> sink)
             {
                 bool done = false;
-                try { PayHandles.Add(Fm.Request(src, path, v => { if (done) return; done = true; x.Got++; _payVer++; try { sink(v); } catch { } })); } catch { x.Got++; }
+                try { PayHandles.Add(Fm.Request(src, path, v => { if (!done) { done = true; x.Got++; } _payVer++; _payChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { x.Got++; }
             }
-            Q("FullContract.Wage.DisplayValue", v => x.Wage = Fm.Text(v?.AsString() ?? "") ?? "");
-            Q("FullContract.AgreedPlayingTime.DisplayValue", v => x.Status = Words(v));
+            Q("FullContract.Wage.DisplayValue", v => { var s = Fm.Text(v?.AsString() ?? "") ?? ""; if (OfferFigures.Money(s, out _, out _)) x.Wage = s; });
+            Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (s != "") x.Status = s; });
             Q("FullContract.AgreedPlayingTime.SortValue", v => { var n = Fm.Num(v); if (n != null) x.Rank = n.Value; });
         }
     }
 
-    private static bool PaysReady(float now) => PayAsk.Count == 0 && Pays.Count > 0 && (Pays.All(p => p.Got >= 3) || now - _paysAt > 4f);
+    private static bool PaysReady(float now) => PayAsk.Count == 0 && Pays.Count > 0 && now - _payChanged > Quiet && (Pays.All(p => p.Got >= 3) || now - _paysAt > 4f);
 
     private static string PayOf(string name) => Pays.FirstOrDefault(p => p.Name == name)?.Wage ?? "";
     private static string StatusOf(string name) => Pays.FirstOrDefault(p => p.Name == name)?.Status ?? "";
+
+    // ---- our staff, for a staff contract: their jobs and wages, then the measures of the job's own department ----------------
+
+    private sealed class Mate
+    {
+        public string Name = "", Job = "", Wage = "";
+        public int Dept, Asked, Got;
+        public TypedValue Src;
+        public float[] Attrs;   // of its department, null until asked
+        public float Mean { get { var v = Attrs?.Where(x => !float.IsNaN(x)).ToList(); return v == null || v.Count == 0 ? float.NaN : v.Average(); } }
+    }
+
+    private static readonly List<Mate> Crew = new();
+    private static readonly Queue<(Mate M, bool Measures)> CrewAsk = new();
+    private static int _crewGen, _crewVer, _lists;
+    private static float _crewAt = -1, _crewChanged, _measuresAt;
+    private static bool _crewIn;
+    private static Staff.Dept _dept;
+    private static string _deptOf = "", _job = "";   // _deptOf: the job the department was found for
+
+    private static void AskCrew(float now)
+    {
+        if (_crewGen != _crewAsked)
+        {
+            _crewAsked = _crewGen; _crewAt = now; _lists = 0;
+            int gen = _crewGen;
+            for (int d = 0; d < Staff.Depts.Length; d++)
+            {
+                int di = d; bool had = false;
+                Fm.Once("game.GameCurrentManagerClubTeam." + Staff.Depts[d].Sub + ".StaffSubGroupPersonList", v =>
+                {
+                    var list = Fm.AsList(v);
+                    if (gen != _crewGen || had || list == null) return;
+                    had = true; _lists++;
+                    for (int i = 0; i < Fm.N(list) && i < 80; i++)
+                    {
+                        var m = new Mate { Dept = di, Src = Fm.AsTyped(list[i]) };
+                        if (m.Src == null) continue;
+                        Crew.Add(m); CrewAsk.Enqueue((m, false));
+                    }
+                });
+            }
+        }
+        if (CrewAsk.Count == 0 || !Idle.Take(now, out long until)) return;
+        bool first = true;
+        while (CrewAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
+        {
+            first = false;
+            var (m, measures) = CrewAsk.Dequeue();
+            void Q(string path, Action<TypedValue> sink)
+            {
+                bool done = false;
+                m.Asked++;
+                try { Handles.Add(Fm.Request(m.Src, path, v => { if (!done) { done = true; m.Got++; } _crewVer++; _crewChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { m.Got++; }
+            }
+            if (measures)
+            {
+                var ms = Staff.Depts[m.Dept].Measures;
+                for (int i = 0; i < ms.Length; i++) { int mi = i; Q(ms[i].Prop, v => { if (Fm.Num(v) is { } x && x >= 1 && x <= 20) m.Attrs[mi] = (float)x; }); }
+                continue;
+            }
+            Q("Name", v => { var s = Fm.Text(v?.AsString() ?? "") ?? ""; if (s != "") { m.Name = s; if (!Out.Names) Out.AddPrivate(new[] { s }); } });
+            Q("JobString", v => { var s = Words(v); if (s != "") m.Job = s; });
+            Q("FullContract.Wage.DisplayValue", v => { var s = Fm.Text(v?.AsString() ?? "") ?? ""; if (OfferFigures.Money(s, out _, out _)) m.Wage = s; });
+        }
+    }
+    private static int _crewAsked = -1;
+
+    // Everyone's job and wage is in and the department of the job on offer is known; its people's measures are asked then.
+    private static bool CrewReady(float now)
+    {
+        if (!_crewIn)
+        {
+            if (_crewAt < 0 || (_lists < Staff.Depts.Length && now - _crewAt < 3f) || CrewAsk.Count > 0) return false;
+            if (now - _crewChanged < Quiet || (Crew.Any(m => m.Got < m.Asked) && now - _crewAt < 5f)) return false;
+            _crewIn = true;
+        }
+        if (_status == "" || _deptOf == _status) return _dept != null;
+        _deptOf = _status;
+        int at = OfferFigures.Department(_status, Crew.Select(m => (m.Job, m.Dept)));
+        _dept = Staff.Depts[at];
+        _measuresAt = now;
+        foreach (var m in Crew) if (m.Dept == at && m.Attrs == null) { m.Attrs = Enumerable.Repeat(float.NaN, _dept.Measures.Length).ToArray(); CrewAsk.Enqueue((m, true)); }
+        Note($"staff: {Crew.Count} read, {Crew.Count(m => m.Wage != "")} wages; the job is in {_dept.Key}, with {Crew.Count(m => m.Job == _status)} of ours in it");
+        return true;
+    }
+
+    private static bool MeasuresReady(float now) => CrewReady(now) && CrewAsk.Count == 0 && now - _crewChanged > Quiet && (Crew.All(m => m.Got >= m.Asked) || now - _measuresAt > 4f);
+
+    private static List<Mate> Mates() => _dept == null ? new() : Crew.Where(m => ReferenceEquals(Staff.Depts[m.Dept], _dept) && m.Name != _who?.Name && m.Name != "").ToList();
 
     // ---- drawing helpers -------------------------------------------------------------------------------------------------
 
@@ -563,24 +709,28 @@ internal static class Negotiation
     private static string LadderKey()
     {
         float now = Time.realtimeSinceStartup;
+        if (_page == Page.Staff) return _who == null || !CrewReady(now) ? "wait" : $"{_wage}|{_status}|{_who.Name}|{_dept.Key}";
         if (!PaysReady(now) || !WhoReady(now)) return "wait";
         return $"{_wage}|{_status}|{_who.Name}|{_paysOf}|{_payVer}|{_loan}";
     }
 
     private static void LadderDraw(VisualElement box)
     {
-        string title = _contract ? "Wages by playing time" : "Wage in your squad";
-        if (LadderKey() == "wait") { Head(box, title, "", ""); Empty(box, "Reading the squad's wages"); return; }
-        var others = Pays.Where(p => p.Name != _who.Name).ToList();
+        bool staff = _page == Page.Staff;
+        string title = staff ? "Wages by job" : Transfer ? "Wage in your squad" : "Wages by playing time", mineIs = HasOffer ? "Offer " : "Now ";
+        if (LadderKey() == "wait") { Head(box, title, "", ""); Empty(box, staff ? "Reading our staff's wages" : "Reading the squad's wages"); return; }
+        var others = staff ? Mates().Select(m => (m.Name, Status: m.Job, m.Wage, Rank: double.NaN)).ToList()
+                           : Pays.Where(p => p.Name != _who.Name).Select(p => (p.Name, p.Status, p.Wage, p.Rank)).ToList();
         var amounts = OfferFigures.SamePeriod(others.Select(p => p.Wage).ToList(), out string unit, out _);
         bool has = OfferFigures.Money(_wage, out double offer, out string mine) && (mine == unit || others.Count == 0);
         _sign = OfferFigures.Sign(others.Select(p => p.Wage).Append(_wage).FirstOrDefault(s => OfferFigures.Sign(s) != "") ?? "");
         var rungs = OfferFigures.Ladder(others.Select((p, i) => (p.Name, p.Status, double.IsNaN(p.Rank) ? (double?)null : p.Rank, amounts[i])), _status, MaxRungs);
         Head(box, title, "", (_sign + " " + Period(unit)).Trim());
-        if (rungs.Count == 0 || rungs.All(r => r.Wages.Count == 0)) { Empty(box, "FM gives no wages for the squad here"); return; }
+        if (rungs.Count == 0 || rungs.All(r => r.Wages.Count == 0)) { Empty(box, staff ? "FM gives no wages for our staff here" : "FM gives no wages for the squad here"); return; }
 
-        const float L = 132f, R = 54f, Top = 22f;
-        float h = Mathf.Clamp((_contract ? 216f : 226f) / rungs.Count, 24f, 40f), foot = Top + h * rungs.Count;
+        float L = staff ? 172f : 132f;
+        const float R = 54f, Top = 22f;
+        float h = Mathf.Clamp((Transfer ? 226f : 216f) / rungs.Count, 24f, 40f), foot = Top + h * rungs.Count;
         var (end, steps) = OfferFigures.Axis(Math.Max(has ? offer : 0, rungs.SelectMany(r => r.Wages).Max(w => w.Wage)));
         float X(double v) => L + (float)(v / end) * (PlotW - L - R - 10);
         var plot = Plot(box, PlotW, foot + 26, g =>
@@ -610,7 +760,7 @@ internal static class Negotiation
             At(plot, double.IsNaN(r.Average) ? "-" : Str(r.Average), 14, Text, false, PlotW - 6, y, R, TextAnchor.MiddleRight);
             if (r.Mine && has)
             {
-                string text = (_contract ? "Offer " : "Now ") + Str(offer);
+                string text = mineIs + Str(offer);
                 float w = text.Length * 7.9f + 8, x = X(offer);
                 // above the row (the first one shares that line with "Average"), or where rows are low, beside the dot
                 if (i == 0 || h >= 34) At(plot, text, 14, Color.white, true, Mathf.Clamp(x, L + w / 2 - 10, PlotW - w / 2 - (i == 0 ? 64 : 0)), i == 0 ? -2 : y - h / 2 - 4, w, TextAnchor.MiddleCenter);
@@ -629,11 +779,11 @@ internal static class Negotiation
             if (i < 0 || i >= rungs.Count) return null;
             var r = rungs[i];
             var t = new Tip.Info { Title = r.Name, Accent = r.Mine ? Pop : Heading };
-            if (r.Mine && has) t.Row(_contract ? "This offer" : _who.Name + " now", Str(offer), Pop);
+            if (r.Mine && has) t.Row(HasOffer ? "This offer" : _who.Name + " now", Str(offer), Pop);
             foreach (var w in r.Wages.OrderByDescending(w => w.Wage).Take(10)) t.Row(w.Who, Str(w.Wage));
             if (r.Wages.Count > 1) t.Row("Average", Str(r.Average));
             if (r.Wages.Count > 10) t.Note = $"and {r.Wages.Count - 10} more";
-            else if (r.Wages.Count == 0) t.Note = "Nobody else in the squad has this playing time";
+            else if (r.Wages.Count == 0) t.Note = staff ? "Nobody else of our staff has this job" : "Nobody else in the squad has this playing time";
             else if (r.Mine && has && r.Wages.Count > 1) { var p = OfferFigures.Place(r.Wages.Select(w => w.Wage).ToList(), offer); t.Note = $"{OfferFigures.Nth(p.Place)} highest of {p.Of}"; }
             return t;
         });
@@ -753,13 +903,112 @@ internal static class Negotiation
         Thin(box);
     }
 
+    // ---- who else has the playing time asked for --------------------------------------------------------------------------------
+
+    private const int MaxSame = 6;
+
+    private static string SameKey()
+    {
+        float now = Time.realtimeSinceStartup;
+        return !PaysReady(now) || _who == null ? "wait" : $"{_status}|{_who.Name}|{_paysOf}|{_payVer}";
+    }
+
+    private static void SameDraw(VisualElement box)
+    {
+        if (SameKey() == "wait" || _status == "") return;
+        Thin(box);
+        var all = Pays.Where(p => p.Status == _status && p.Name != _who.Name).Select(p => (Pay: p, Man: Squad.Players.FirstOrDefault(q => q.Name == p.Name))).Where(x => x.Man != null)
+            .OrderByDescending(x => x.Man.Template != null && x.Man.Template == _who.T).ThenByDescending(x => x.Man.Minutes).ToList();
+        Head(box, "Already " + _status, all.Count.ToString(), all.Count == 1 ? "player" : "players");
+        if (all.Count == 0) { Empty(box, "Nobody else in the squad has this playing time"); return; }
+        foreach (var (pay, man) in all.Take(all.Count > MaxSame ? MaxSame - 1 : MaxSame))
+        {
+            var r = KeyFindings.Row(box);
+            r.style.height = 32; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+            r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(0xE3E8EE, 0.06f);
+            Fill(Lbl(r, man.Name, 15, Text));
+            void Cell(string text, float w, Color c) { var l = Lbl(r, text, 14.5f, c); l.style.width = w; l.style.flexShrink = 0; l.style.unityTextAlign = TextAnchor.MiddleRight; }
+            Cell(man.Template?.Short ?? "", 44, Soft);
+            Cell(float.IsNaN(man.Minutes) || man.Minutes <= 0 ? "-" : man.Minutes.ToString("0", CultureInfo.InvariantCulture) + " mins", 92, Soft);
+            Cell(OfferFigures.Money(pay.Wage, out var v, out _) ? OfferFigures.Short(v, OfferFigures.Sign(pay.Wage)) : "-", 66, Text);
+            var q = man;
+            Tip.Add(r, (_, __) => PlayerTip(q));
+        }
+        if (all.Count > MaxSame) { var l = Lbl(box, $"and {all.Count - MaxSame + 1} more", 13.5f, Muted); l.style.marginTop = 7; }
+    }
+
+    // ---- the staff member beside ours in the same job -----------------------------------------------------------------------------
+
+    private static string CrewKey()
+    {
+        float now = Time.realtimeSinceStartup;
+        return !WhoReady(now) || !MeasuresReady(now) ? "wait" : $"{_who.Name}|{_who.Got}|{_who.Late}|{_wage}|{_status}|{_crewVer}|{Scale.Version}";
+    }
+
+    private static void CrewDraw(VisualElement box)
+    {
+        if (CrewKey() == "wait") { Head(box, "Comparison", "", ""); Empty(box, "Reading our staff"); return; }
+        string me = OfferFigures.Surname(_who.Name);
+        int from = 0;
+        foreach (var d in Staff.Depts) { if (ReferenceEquals(d, _dept)) break; from += d.Measures.Length; }
+        int n = _dept.Measures.Length;
+        var mine = new float[n];
+        Array.Copy(_who.Attrs, from, mine, 0, n);
+        var dept = Mates();
+        var peers = dept.Where(m => m.Job == _status && !float.IsNaN(m.Mean)).OrderByDescending(m => m.Mean).Take(MaxPeers).ToList();
+        var cols = new List<(string Name, string Sub, string Wage, float[] V, Mate M)> { (me, "This offer", _wage, mine, null) };
+        foreach (var p in peers) cols.Add((OfferFigures.Surname(p.Name), p.Job, p.Wage, p.Attrs, p));
+        var best = Enumerable.Range(0, n).Select(i => dept.Where(m => m.Attrs != null && !float.IsNaN(m.Attrs[i])).OrderByDescending(m => m.Attrs[i]).FirstOrDefault()).ToArray();
+        if (dept.Count > peers.Count) cols.Add(("Our best", "In " + _dept.Title, "", best.Select((b, i) => b == null ? float.NaN : b.Attrs[i]).ToArray(), null));
+        Head(box, peers.Count > 0 ? $"{me} and ours in the same job" : $"{me} and our {_dept.Title} staff", "", "Attributes, 1 to 20");
+
+        var head = Line_(box, 50, true);
+        First(head, "");
+        for (int i = 0; i < cols.Count; i++)
+        {
+            var c = Cell(head, i == 0, true);
+            if (i == 0) { c.style.borderTopWidth = 3; c.style.borderTopColor = Pop; }
+            foreach (var l in new[] { Lbl(c, cols[i].Name, 18, Color.white), Lbl(c, cols[i].Sub, 12.5f, Muted) })
+            {
+                Clip(l); l.style.maxWidth = new StyleLength(new Length(100, LengthUnit.Percent));
+                if (l.parent.hierarchy.IndexOf(l) == 0) l.AddToClassList("olr-neg-heading");
+            }
+        }
+        void Line2(string label, Action<VisualElement, int> fill, Func<Tip.Info> tip)
+        {
+            var r = Line_(box, 42, false);
+            First(r, label);
+            for (int i = 0; i < cols.Count; i++) fill(Cell(r, i == 0, false), i);
+            if (tip != null) Tip.Add(r, (_, __) => tip());
+        }
+        Line2("Wage", (c, i) => Lbl(c, OfferFigures.Money(cols[i].Wage, out var v, out _) ? OfferFigures.Short(v, OfferFigures.Sign(cols[i].Wage)) : "-", 15, Text), null);
+        for (int k = 0; k < n; k++)
+        {
+            int m = k;
+            Line2(_dept.Measures[m].Name, (c, i) =>
+            {
+                float x = cols[i].V[m];
+                Lbl(c, float.IsNaN(x) ? "-" : x.ToString("0", CultureInfo.InvariantCulture), 16.5f, float.IsNaN(x) ? Soft : Hex(Scale.Attr(x)), true);
+            }, () =>
+            {
+                var t = new Tip.Info { Title = _dept.Measures[m].Name, Accent = Heading };
+                if (!float.IsNaN(mine[m])) t.Row(_who.Name, mine[m].ToString("0"), Hex(Scale.Attr(mine[m])));
+                foreach (var o in dept.Where(o => o.Attrs != null && !float.IsNaN(o.Attrs[m])).OrderByDescending(o => o.Attrs[m]).Take(6)) t.Row($"{o.Name}, {o.Job}", o.Attrs[m].ToString("0"), Hex(Scale.Attr(o.Attrs[m])));
+                var p = OfferFigures.Place(dept.Where(o => o.Attrs != null && !float.IsNaN(o.Attrs[m])).Select(o => (double)o.Attrs[m]).ToList(), mine[m]);
+                if (!float.IsNaN(mine[m])) t.Note = $"{OfferFigures.Nth(p.Place)} of {p.Of} with ours";
+                return t;
+            });
+        }
+        if (peers.Count == 0) { var l = Lbl(box, "Nobody of ours has this job now.", 13, Muted); l.style.marginTop = 10; }
+    }
+
     // ---- the comparison -----------------------------------------------------------------------------------------------------
 
     private static string TableKey()
     {
         float now = Time.realtimeSinceStartup;
         if (!WhoReady(now)) return "wait";
-        return $"{_who.Name}|{_who.Got}|{(_contract ? _wage : _wage + _club)}|{Squad.Version}|{League.Reads}|{League.LensVersion}|{Scale.Version}|{(PaysReady(now) ? _payVer : -1)}";
+        return $"{_who.Name}|{_who.Got}|{_who.Late}|{_wage}|{(Transfer ? _club : "")}|{Squad.Version}|{League.Reads}|{League.LensVersion}|{Scale.Version}|{(PaysReady(now) ? _payVer : -1)}";
     }
 
     private static readonly Dictionary<string, string> Long = new()
@@ -787,7 +1036,7 @@ internal static class Negotiation
         var t = _who.T;
         string me = OfferFigures.Surname(_who.Name);
         if (t == null) { Head(box, me, "", ""); Empty(box, "FM has no statistics to compare for this player"); return; }
-        var cols = new List<Column> { new() { Name = me, Sub = _contract ? "This offer" : _club, Wage = _wage, Age = _who.Age, Rating = _who.Rating, Minutes = _who.Minutes, Values = _who.Values } };
+        var cols = new List<Column> { new() { Name = me, Sub = HasOffer ? "This offer" : Transfer ? _club : "Now", Wage = _wage, Age = _who.Age, Rating = _who.Rating, Minutes = _who.Minutes, Values = _who.Values } };
         foreach (var p in Squad.Players.Where(p => p.Template == t && p.Name != _who.Name && p.Minutes > 0).OrderByDescending(p => p.Minutes).Take(MaxPeers))
         {
             var q = p;
@@ -914,13 +1163,20 @@ internal static class Negotiation
         if (soft != "") Lbl(foot, soft, 14.5f, Soft).style.marginLeft = 5;
     }
 
-    private static string WageFootKey() => $"{_cost}|{_now}|{_average}|{_before}|{_after}|{_status}|{Scale.Version}";
+    private static string WageFootKey() => $"{_cost}|{_now}|{_average}|{_before}|{_after}|{_wage}|{_status}|{Scale.Version}";
 
     private static void WageFootDraw(VisualElement box)
     {
-        Sum(box, "Cost", _cost);
-        Sum(box, "Now", _now);
-        Sum(box, _status == "" ? "Average" : _status + " average", _average);
+        if (_page == Page.Promises)
+        {
+            // nothing is offered yet: what a deal has to fit in
+            if (_before != "") Sum(box, "Wage budget left", _before);
+            if (_who != null && _wage != "") Sum(box, "Wage now", _wage);
+            return;
+        }
+        if (_cost != "") Sum(box, "Cost", _cost);
+        if (_now != "") Sum(box, "Now", _now);
+        if (_average != "") Sum(box, _status == "" || _page == Page.Staff ? "Average" : _status + " average", _average);
         // what is left after the deal, out of what is left before it; a deal cheaper than the present one frees some
         if (!OfferFigures.Money(_before, out double b, out _) || !OfferFigures.Money(_after, out double a, out _) || a > 1.5 * b)
         {
@@ -937,10 +1193,10 @@ internal static class Negotiation
     private static void FeeFootDraw(VisualElement box)
     {
         bool budget = OfferFigures.Money(_budget, out double b, out _), cost = Fee(out double f);
+        if (!budget) return;   // FM's own foot, to the left, has what the offer costs
         Sum(box, "Transfer budget", _budget);
-        if (_loan || !budget || !cost) return;
+        if (_loan || !cost) return;
         _sign = OfferFigures.Sign(_budget);
-        Sum(box, "This offer", _feeCost != "" ? _feeCost : _fee);
         if (f <= b) Meter(box, "", new[] { (f, Pop), (b - f, Steel) }, Str(b - f), "left after it");
         else Meter(box, "", new[] { (b, Steel), (f - b, Hex(Scale.Low)) }, Str(f - b), "short");
     }

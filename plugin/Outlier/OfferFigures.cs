@@ -216,6 +216,21 @@ internal static class OfferFigures
         return all;
     }
 
+    // ---- which department a staff job belongs to (0 coaching, 1 recruitment, 2 medical: Staff.Depts)
+
+    // Where our own staff have that job; for a job nobody has, by its words in English; else coaching.
+    public static int Department(string job, IEnumerable<(string Job, int Dept)> ours)
+    {
+        var n = new int[3];
+        foreach (var (j, d) in ours) if (d >= 0 && d < n.Length && string.Equals(j, job, StringComparison.OrdinalIgnoreCase)) n[d]++;
+        int best = Array.IndexOf(n, Math.Max(n[0], Math.Max(n[1], n[2])));
+        if (n[best] > 0) return best;
+        string s = (job ?? "").ToLowerInvariant();
+        foreach (var w in new[] { "scout", "recruit", "analyst", "director", "loan" }) if (s.Contains(w)) return 1;
+        foreach (var w in new[] { "physio", "doctor", "medical", "medicine", "sports scien", "sport scien" }) if (s.Contains(w)) return 2;
+        return 0;
+    }
+
     // ---- labels on one line of marks
 
     // Labels centred on their marks, kept inside the width: the row each goes to (0 next to the line) and its left edge.

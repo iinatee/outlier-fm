@@ -21,13 +21,13 @@ internal static class Staff
 {
     private const string RootName = "olr-staff-chart";
 
-    private sealed class Dept
+    internal sealed class Dept   // 0.10.6: and the staff contract page (Negotiation.cs)
     {
         public string Key, Sub, Title;
         public (string Name, string Prop)[] Measures;
     }
 
-    private static readonly Dept[] Depts =
+    internal static readonly Dept[] Depts =
     {
         new Dept { Key = "coaching", Sub = "StaffCoachingSubGroup", Title = "coaching", Measures = new[]
         {

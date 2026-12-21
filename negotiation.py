@@ -11,13 +11,16 @@ the same columns crash FM (B47).
 """
 from engine import GLOBAL, GAMEWORLD, TILE_LAYOUTS, Tree, Unused, patch
 import copy
+import struct
 
 # The page beside the talks panel is 23 columns by 10 rows at 3440 x 1440 (pitch 82.03 UI units, gap 15.75).
 COLS_21_9, ROWS = 23, 10
 HEADER, TERMS, DATA = 'ContractNegotiationPlayerHeaderWithPatience', 'Contract Negotiation Contents Block', 'Contract Negotiation Other Info Block'
 CONTRACT_PLAN = {HEADER: (0, 0, 23, 2), TERMS: (0, 2, 10, 8), DATA: (10, 2, 13, 8)}
 PROMISES = 'Contract Negotiation Promises Block'
-PROMISES_PLAN = {HEADER: (0, 0, 23, 2), PROMISES: (0, 2, 23, 8)}
+PROMISES_PLAN = {HEADER: (0, 0, 23, 2), PROMISES: (0, 2, 10, 8), DATA: (10, 2, 13, 8)}
+STAFF_HEADER = 'Non-Player Header'
+STAFF_PLAN = {STAFF_HEADER: (0, 0, 23, 2), TERMS: (0, 2, 10, 8), DATA: (10, 2, 13, 8)}
 
 
 def _pin(component, slot):
@@ -25,6 +28,14 @@ def _pin(component, slot):
     component['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
     component['m_minSize'] = {'x': w, 'y': h}; component['m_maxSize'] = {'x': w, 'y': h}
     component['m_isOptional'] = 0
+
+
+def _sizes(o, widths, h=2):
+    """let a block fill slots of these widths and h rows (FM takes the largest template that fits a tile's slot)"""
+    tt = o.read_typetree(); sizes = tt['<Configurations>k__BackingField']
+    for w in widths:
+        if not any(c['Size'] == {'x': w, 'y': h} for c in sizes): c = copy.deepcopy(sizes[0]); c['Size'] = {'x': w, 'y': h}; sizes.append(c)
+    o.save_typetree(tt)
 
 
 def _one_sheet(ctx, first, older, plan, more=None):
@@ -43,6 +54,11 @@ def _one_sheet(ctx, first, older, plan, more=None):
     out = []
     for element, slot in plan.items():
         g = copy.deepcopy(have[element]); _pin(g, slot); out.append(g)
+        if element == DATA:
+            # this tile can also hold a clickable Club Vision tile, which has larger sizes: the plain block only
+            keep = next(d for d in g['m_configDescriptions'] if d['m_PathID'] == ctx.objs['ContractNegotiationOtherInfoBlockDescription'].path_id)
+            g['m_configDescriptions'] = [keep]
+            g['m_gridElementConfigs'] = [c for c in g['m_gridElementConfigs'] if c['Description'] == keep]
     ta['m_gridComponents'] = out
     ta['m_layoutPreset'] = copy.deepcopy(tb['m_layoutPreset'])
     ta['m_validator'] = {'m_FileID': 0, 'm_PathID': 0}
@@ -54,11 +70,21 @@ def _one_sheet(ctx, first, older, plan, more=None):
 @patch(TILE_LAYOUTS, 'Contract talks: one sheet (header, terms, data)')
 def contract_layouts(ctx):
     if ctx.aspect != '21:9': return Unused('21:9 only so far')
+    older = 'ContractNegotiationGridComposition_Large'
+    # the promises page's own set of tiles lacks the block the figures are drawn on; the staff header has no size two rows high
+    known, block = ctx.objs.get('ContractNegotiationPromisesGridElementSet'), ctx.objs.get('ContractNegotiationOtherInfoBlockDescription')
+    staff = ctx.objs.get('RecruitmentNonPlayerHeaderBlockDescription')
+    if not known or not block or not staff: print('SKIP: contract layouts: tile sets not found'); return None
+    st = known.read_typetree()
+    if not any(d['m_PathID'] == block.path_id for d in st['m_gridElementDescriptions']):
+        st['m_gridElementDescriptions'].append({'m_FileID': 0, 'm_PathID': block.path_id}); known.save_typetree(st)
+    _sizes(staff, (12, 16, 23))
     done = [n for n, args in {
-        'terms': ('ContractNegotiationGridComposition_Large-FMC', 'ContractNegotiationGridComposition_Large', CONTRACT_PLAN),
-        'promises': ('ContractNegotiationPromisesGridComposition_Large-FMC', 'ContractNegotiationPromisesGridComposition_Large', PROMISES_PLAN),
+        'terms': ('ContractNegotiationGridComposition_Large-FMC', older, CONTRACT_PLAN),
+        'promises': ('ContractNegotiationPromisesGridComposition_Large-FMC', 'ContractNegotiationPromisesGridComposition_Large', PROMISES_PLAN, older),
+        'staff': ('ContractNegotiationGridComposition_Large-NonPlayer-FMC', older, STAFF_PLAN),
     }.items() if _one_sheet(ctx, *args)]
-    return ', '.join(done) or None
+    return ', '.join(done) if len(done) == 3 else None
 
 
 # ---------------------------------------------------------------- the header
@@ -107,7 +133,7 @@ def _label_of(t, shown):
     return None
 
 
-UID = 1770000000
+UID, SUID = 1770000000, 1772000000
 
 
 def _tree(ctx, name):
@@ -120,17 +146,18 @@ def _tree(ctx, name):
 class _Parts:
     """where the header's parts come from: FM's own templates"""
     NAMES = ('TransferOfferStatusBlock', 'RecruitmentPlayerHeader', 'ContractNegotiationOtherInfoBlock_4x2', 'PlayerReportTile_4x4',
-             'ContractTermsBlock', 'PlayerInfoInterestExpectations', 'ContractNegotiationWageBudgetImpactBlock_4x2', 'RecruitmentBudgetsTile_4x2')
+             'ContractTermsBlock', 'PlayerInfoInterestExpectations', 'ContractNegotiationWageBudgetImpactBlock_4x2', 'RecruitmentBudgetsTile_4x2',
+             'RecruitmentNonPlayerHeader')
 
     def __init__(self, ctx):
         self.t = {n: _tree(ctx, n) for n in self.NAMES}
         self.missing = [n for n, t in self.t.items() if t is None]
         if self.missing: return
-        self.status, self.rec, self.info, self.tile = (self.t[n] for n in self.NAMES[:4])
+        self.status, self.rec, self.info, self.tile = (self.t[n] for n in self.NAMES[:4]); self.staff = self.t[self.NAMES[-1]]
 
     def text(self, path):
         for t in self.t.values():
-            r = _text_of(t, path)
+            r = _text_of(t, path) or next(iter(t.named(path)), None)
             if r: return t, r
         return None
 
@@ -152,14 +179,16 @@ def _figures(t, parent, parts, names, uid):
     return box
 
 
-def _header(t, root, parts, facts, uid):
-    """Outlier's header under root (emptied): the club's colour behind the player's picture, name, position, age and
-    nation, then the facts (label, path of the text). Everything is FM's own binding. Returns the band, for more."""
+def _header(t, root, parts, facts, uid, job=False):
+    """Outlier's header under root (emptied): the club's colour behind the person's picture, name, position (or job), age
+    and nation, then the facts (label, path or element name of the text). Everything is FM's own binding. Returns the
+    band, for more."""
     info, status, tile, rec = parts.info, parts.status, parts.tile, parts.rec
     band, remap = status.named('Header'), info.named('block-remapper')
     pic = [r for r, x in tile.refs.items() if (x.get('data') or {}).get('m_TemplateAlias') == 'thumbnails-alt-person-picture']
     nation = status.named('NationalityRow')
     name, pos, age = _text_of(rec, 'player.name'), _text_of(tile, 'Person.PositionCombinedString'), _label_of(tile, '99 Years old ')
+    first = (parts.staff, parts.staff.named('Text_Role')[0]) if job else (tile, pos)
     if not (len(band) == len(pic) == len(remap) == len(nation) == 1 and name and pos and age): return None
     t.refs[root]['data']['m_Children'] = []
     t.add_class(root, 'olr-neg-head-root')
@@ -176,7 +205,7 @@ def _header(t, root, parts, facts, uid):
     who = _box(t, b, ['olr-neg-who'], 'olr-neg-who', uid + 30)
     _copy(t, rec, name, who, uid + 40, classes=['olr-neg-name'])
     line = _box(t, who, ['olr-neg-line'], 'olr-neg-line', uid + 50)
-    _copy(t, tile, pos, line, uid + 60, classes=['olr-neg-sub'])
+    _copy(t, *first, line, uid + 60, classes=['olr-neg-sub'])
     _copy(t, tile, age, line, uid + 70, classes=['olr-neg-sub'])
     _copy(t, status, status.children(nation[0])[1], line, uid + 75, classes=['olr-neg-nation'])
     box = _box(t, b, ['olr-neg-facts'], 'olr-neg-facts', uid + 80)
@@ -220,6 +249,63 @@ def contract_header(ctx):
     return f'picture, name, {len(CONTRACT_FACTS)} facts, {w} warnings'
 
 
+STAFF_FACTS = (('Reputation', 'RepString'), ('Wage', 'Person.FullContract.Wage.DisplayValue'), ('Contract Expires', 'Person.FullContract.EndDateShortText'))
+
+
+@patch(GLOBAL, 'Staff contract talks: header with picture, job and key facts')
+def staff_header(ctx):
+    """FM's staff header for these pages (only its own -FMC layouts use it, never shown on PC): the player's header, with
+    the job for the position."""
+    if ctx.aspect != '21:9': return Unused('21:9 only so far')
+    t, parts = ctx.tree('RecruitmentNonPlayerHeader'), _Parts(ctx)
+    if t is None or parts.missing: print('SKIP: staff header:', parts.missing); return None
+    root = t.with_class('siblock')
+    if len(root) != 1: print('SKIP: staff header is not the layout this was written for'); return None
+    b = _header(t, root[0], parts, STAFF_FACTS, SUID, job=True)
+    if b is None: print('SKIP: staff header parts not found'); return None
+    _figures(t, b, parts, CONTRACT_FIGURES, SUID + 600)
+    t.refs[root[0]]['data']['m_Classes'] = ['olr-neg-head-root', 'flex-grow-class']
+    t.save()
+    return f'picture, name, job, {len(STAFF_FACTS)} facts'
+
+
+# ---------------------------------------------------------------- the terms' own headings
+def _heading(t, rid):
+    """capitals (USS can't change case) and the class negotiation.uss sets the headings by"""
+    d = t.sd(t.refs[rid])['data']
+    if 'TextCase' not in d: return 0
+    d['TextCase'] = 1; d['TextCase_UxmlAttributeFlags'] = 1
+    t.add_class(rid, 'olr-neg-h')
+    return 1
+
+
+@patch(GLOBAL, 'Contract and transfer talks: section headings in capitals, footer in the sheet\'s colours')
+def section_headings(ctx):
+    from rework import STATIC_GRADIENT
+    if ctx.aspect != '21:9': return Unused('21:9 only so far')
+    done = []
+    for name, shown in (('ContractTermsBlock', ('Bonuses & Clauses',)), ('ContractPromisesBlock', ('Promises', 'Additional Promises')),
+                        ('TransferOfferInformationBlock', ('Director of Football Notes', 'Director of Football Key Considerations')),
+                        ('TransferOfferTermsBlock', None)):
+        t = ctx.tree(name)
+        if not t: print(f'SKIP: headings: {name} not found'); return None
+        n = 0
+        for rid, r in list(t.refs.items()):
+            if (r.get('data') or {}).get('m_FullTypeName') != 'SI.Bindable.SIText' or not t.sd(r): continue
+            text, name_ = t.sd(r)['data'].get('DebugDisplay'), t.sd(r)['data'].get('name') or ''
+            if text in shown if shown else ('heading-md' in r['data'].get('m_Classes', []) and name_.endswith('-title')): n += _heading(t, rid)
+        # the purple band behind Undo and Revert: two colours written into the layout
+        for r in t.R:
+            f = (r.get('data') or {}).get('BindGradientFunc') if name == 'TransferOfferTermsBlock' else None
+            if not isinstance(f, dict) or f['m_target']['m_guid'] != STATIC_GRADIENT: continue
+            b = bytearray(f['m_inputs']['m_variable']['m_argumentBytes']); k = b'SI.VisualScripting.ColorVisualArg'
+            at = [i + len(k) for i in range(len(b)) if b[i:i + len(k)] == k]
+            for i in at: b[i:i + 16] = struct.pack('<4f', 0x1A / 255, 0x23 / 255, 0x2E / 255, 1.0)
+            f['m_inputs']['m_variable']['m_argumentBytes'] = list(b); done.append(f'footer {len(at)} colours')
+        t.save(); done.append(f'{name} {n}')
+    return ', '.join(done)
+
+
 # ---------------------------------------------------------------- the transfer page
 OFFER, OFFER_TERMS, OFFER_DATA = 'Transfer Offer Status Block', 'Transfer Offer Terms Block', 'Transfer Offer Information Block'
 TRANSFER_PLAN = {OFFER: (0, 0, 23, 2), OFFER_TERMS: (0, 2, 10, 8), OFFER_DATA: (10, 2, 13, 8)}
@@ -234,10 +320,7 @@ def transfer_layouts(ctx):
     # FM takes the largest template that fits a tile's slot: the header's block has none lower than 8 rows
     d = ctx.objs.get('TransferOfferStatusBlockDescription')
     if not d: print('SKIP: no TransferOfferStatusBlockDescription'); return None
-    dt = d.read_typetree(); sizes = dt['<Configurations>k__BackingField']
-    for w in (12, 16, 23):
-        if not any(c['Size'] == {'x': w, 'y': 2} for c in sizes): c = copy.deepcopy(sizes[0]); c['Size'] = {'x': w, 'y': 2}; sizes.append(c)
-    d.save_typetree(dt)
+    _sizes(d, (12, 16, 23))
     done = [n for n in ('TransferOfferToolGridComposition-Large-FMC', 'TransferOfferToolLoanOutGridComposition-Large-FMC',
                         'TransferOfferToolNoWorkPermitGridComposition-Large') if _one_sheet(ctx, n, older, TRANSFER_PLAN, 'TransferOfferToolGridComposition-Standard')]
     return f'{len(done)} of 3 layouts' if len(done) == 3 else None
