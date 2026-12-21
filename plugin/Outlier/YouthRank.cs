@@ -22,6 +22,7 @@ internal static class YouthRank
         // rating are the loan club's (LoanClub: its name, "" when FM gave none)
         public bool Loan;
         public string LoanClub = "";
+        public object Who;   // FM's player (Youth's: the picture and the hover icon before the name)
     }
 
     // 0.7.86 (L4): one of the club's players out on loan, as FM's loans list gives them (Raw: the name with FM's link,
@@ -209,7 +210,8 @@ internal static class YouthRank
     // two even columns wherever the box is wide enough for two of ColMinW (second review: one column across a wide box
     // put a name some 800 units from its figures). The box is as tall as its rows (Used), at most the room.
     internal const float Border = 1f, PadV = 10f, PadH = 12f, TitleH = 24f, TeamsH = 30f, HeadH = 20f;
-    internal const float RowMin = 26f, RowMax = 34f, ColMinW = 420f, ColGap = 24f;
+    internal const float RowMin = 26f, RowMax = 34f, ColMinW = 420f + NameRoom, ColGap = 24f;
+    internal const float NameRoom = 44f;   // 0.10.8: the player's picture and the hover icon before each name (FaceSize.RowRoom(Small))
     internal const int MinRows = 3;
     internal const float Fixed = 2f * (Border + PadV) + TitleH + TeamsH + HeadH;
     internal const float MinHeight = Fixed + MinRows * RowMin;
@@ -220,7 +222,7 @@ internal static class YouthRank
     // from widths that hold their heads and values, and what a row has left over is shared out by CellGrow (a wide row
     // spreads its columns evenly, never one wide gap between the name and the figures). Two columns only where each can
     // hold a row at those widths; CellBasis[1] and [2] are the text cells' widths when nothing could be measured.
-    internal static readonly float[] CellBasis = { 28f, 150f, 80f, 36f, 52f, 56f };
+    internal static readonly float[] CellBasis = { 28f, 150f + NameRoom, 80f, 36f, 52f, 56f };
     internal static readonly float[] CellGrow = { 0f, 3f, 2f, 1f, 1f, 1f };
     internal const float CellGap = 10f, RowPad = 6f;
 

@@ -22,9 +22,9 @@ internal static class InsightScene
     }
 
     // Align: -1 X is the left edge, 0 the middle, 1 the right edge. Y is the top of a box Size * 1.35 tall. Max: the width it may take.
-    internal struct Txt { public float X, Y, Size, Max; public int Align; public uint Rgb; public bool Bold; public string S; public bool Own; public bool Plate; public string Who; }   // Plate: the graph's own colour behind it, so no line runs through it. Who: a player's full name, whose hover icon stands in the IconW left of the text's own box
+    internal struct Txt { public float X, Y, Size, Max; public int Align; public uint Rgb; public bool Bold; public string S; public bool Own; public bool Plate; public string Who; public float Face; }   // Plate: the graph's own colour behind it, so no line runs through it. Who: a player's full name, whose hover icon stands in the IconW left of the text's own box; Face: the size of the picture before that (0: none)
 
-    internal const float IconW = 18f;   // 0.9.5: room for the player hover icon beside a name
+    internal const float IconW = FaceSize.Icon;   // 0.9.5: room for the player hover icon beside a name
 
     internal sealed class Hit
     {
@@ -402,7 +402,8 @@ internal static class InsightScene
         float rowMin = big ? 24f : 15.5f;
         int rows = Math.Min(p.Pairs.Count, Math.Max(1, (int)(a.H / rowMin)));
         float rh = Math.Min(a.H / rows, big ? 44f : 22f);
-        float iw = p.Players ? IconW : 0f;
+        float face = !p.Players ? 0f : rh >= 24f ? FaceSize.Small : FaceSize.Tiny;   // a player's row starts with the player's picture
+        float iw = p.Players ? FaceSize.RowRoom(face) : 0f;
         float nameW = iw + Math.Min(a.W * 0.34f, p.Pairs.Take(rows).Max(q => WidthOf(Insight.Short(q.Name), fs)) + 8);
         float valW = p.SameScale ? WidthOf("+0.00", fs, true) + 4 : WidthOf("100 | 100", fs) + 4;
         float x0 = a.X + nameW + 5, x1 = a.R - valW - 6;
@@ -413,7 +414,7 @@ internal static class InsightScene
         {
             var q = p.Pairs[i];
             float cy = a.Y + rh * (i + 0.5f), va = p.SameScale ? q.A : q.PctA, vb = p.SameScale ? q.B : q.PctB, r = big ? 6f : 4.2f;
-            s.Texts.Add(new Txt { X = a.X + iw, Y = cy - fs * LineH / 2, S = Insight.Short(q.Name), Size = fs, Rgb = CText, Align = -1, Max = nameW - iw, Who = iw > 0f && !string.IsNullOrEmpty(q.Name) ? q.Name : null });
+            s.Texts.Add(new Txt { X = a.X + iw, Y = cy - fs * LineH / 2, S = Insight.Short(q.Name), Size = fs, Rgb = CText, Align = -1, Max = nameW - iw, Who = iw > 0f && !string.IsNullOrEmpty(q.Name) ? q.Name : null, Face = face });
             s.Hits.Add(new Hit
             {
                 X = a.X, Y = cy - rh / 2, W = a.W, H = rh, Own = true, Title = q.Name ?? "Ours", Shape = s.Shapes.Count,

@@ -540,7 +540,7 @@ internal static class Contracts
 
         var nc = Cell(r, NameW, false);
         nc.pickingMode = PickingMode.Position;
-        var icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => RowTip(p)) : null;
+        var icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => RowTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
         var nl = NameLink(nc, p.Raw, d.Name, 12.5f, Text, true);
         Fill(nl);
         Lbl(Cell(r, AgeW, true), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8;

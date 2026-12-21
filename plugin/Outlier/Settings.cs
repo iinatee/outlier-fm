@@ -57,6 +57,7 @@ internal static class Settings
         new("NextOpposition", "How they line up, on a team report's Overview (the next opposition's above all): the team's shapes this season with and without the ball, the clear-cut chances they make and let in a 90 in each, and a few lines in plain words, in the space right of the lowest tiles. Off: FM's tiles only.", "oppshape"),   // 0.10.5 (WTS idea 18)
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
+        new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
