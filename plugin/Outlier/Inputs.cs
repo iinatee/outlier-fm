@@ -39,5 +39,37 @@ internal static class Inputs
             Out.Line($"inputs: {(sideButton ? "SIDE BUTTON " : "")}{text}");
         }
         Out.Line($"inputs: look {_looks}{(_looks == 2 ? " (career loaded)" : "")}: {n} enabled actions, {shown} shown above, {side} on the mouse's side buttons");
+        if (_looks == 2) BindBack(list);
     }
+
+    // 0.9.1 (WTS idea 23, Nathan 21 Dec 20:43: "Back button presses Continue"). The 0.8.1 run found FM's Continue is
+    // Navigation/Continue [pad North, Space], the forward side button is FM's Navigation/Forward, and nothing uses the
+    // back side button. So the back button joins Continue's bindings, through FM's own GameInputManager.AddRuntimeBinding:
+    // in memory for this session only, never written to FM's key settings. Once, after the career look; skipped if the
+    // back button is already bound to anything (FM or the player may have bound it).
+    public const string BackPath = "<Mouse>/backButton";
+    private static void BindBack(Il2CppSystem.Collections.Generic.List<InputAction> list)
+    {
+        if (!Settings.On("MouseBackContinue")) return;
+        InputAction cont = null;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var a = list[i];
+            if (a == null) continue;
+            string text = a.ToString() ?? "";
+            if (text.IndexOf("Mouse/back", StringComparison.OrdinalIgnoreCase) >= 0)
+            { Out.Line($"inputs: the mouse back button is already bound ({Short(text)}): left as it is"); return; }
+            if (cont == null && string.Equals(a.name, "Continue", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(a.actionMap?.name, "Navigation", StringComparison.OrdinalIgnoreCase)) cont = a;
+        }
+        if (cont == null) { Out.Line("inputs: no Navigation/Continue action found: the mouse back button is not bound"); return; }
+        try
+        {
+            int idx = FM.Input.GameInputManager.AddRuntimeBinding(cont, BackPath);
+            Out.Line($"inputs: mouse back button now presses Continue (binding {idx}): {Short(cont.ToString() ?? "")}");
+        }
+        catch (Exception e) { Out.Line("inputs: binding the mouse back button to Continue failed: " + e.Message); }
+    }
+
+    private static string Short(string s) => s.Length > 160 ? s.Substring(0, 160) + "..." : s;
 }
