@@ -13,8 +13,8 @@ internal static class HubBlocks
     private const string Hub = "DataHubTabsContent", Block = "border-color-layout-modules-block-border-colour";
     private static int _notes;
 
-    // FM's names for them (Fixture: Last Match); every other element costs these two comparisons only
-    public static bool Wants(string name) => name == "Frame" || name == "Fixture";
+    // FM's names for them (Fixture and NoData: Last Match); every other element costs these comparisons only
+    public static bool Wants(string name) => name is "Frame" or "AssistScoringFrame" or "Fixture" or "NoData";
 
     public static void Notice(VisualElement e)
     {
