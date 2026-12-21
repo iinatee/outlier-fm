@@ -950,7 +950,8 @@ internal static class KeyFindings
                 // 0.9.0: a scatter's panel shows Insight's graph and its own verdict (FM's judged the scatter)
                 var src = f.Scatter == null ? null : InsightPlot.FromScatter(f.Scatter, f.Title, f.Competition, f.Scatter.Points.Count(q => q.Own) == 1 && f.Scatter.Points.All(q => string.IsNullOrEmpty(q.Player)));
                 var plan = src == null ? null : InsightPlot.PlanNow(src);
-                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
+                if (src != null) src.Named = true;
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Head : Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
                 if (i % perRow > 0) p.style.marginLeft = KfFit.Gap;
                 var body = new VisualElement();
                 body.style.flexGrow = 1;

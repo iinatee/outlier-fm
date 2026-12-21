@@ -56,6 +56,7 @@ internal static class Expand
         public readonly List<Pt> Pts = new();
         public float XLo, XHi, YLo, YHi, XM, YM;
         public string XLabel = "", YLabel = "";
+        public bool LowX, LowY;   // less is better on that axis (from its name)
         public readonly List<(int Zone, string X, string Y, int Score)> Quads = new();
     }
 
@@ -1596,6 +1597,9 @@ internal static class Expand
             var sc = ReadScatter(scatter, names);
             if (sc == null) return null;
             sc.XLabel = xAxis; sc.YLabel = yAxis;
+            // 0.9.2: first is best where less is better too (the league's lowest expected goals against said 18th of 18)
+            sc.LowX = LowerBetter.IsMatch(xAxis); sc.LowY = LowerBetter.IsMatch(yAxis);
+            if (sc.LowX || sc.LowY) Places(sc);
             m.Scatter = sc;
             // 0.7.83: the names themselves count (the number named didn't change when one name replaced another)
             int nh = 17;
@@ -1644,6 +1648,19 @@ internal static class Expand
         return lo > hi ? (float.NaN, float.NaN) : (lo, hi);
     }
 
+    // Every point's place on each axis, the best first; one without a number last.
+    private static void Places(Sc sc)
+    {
+        static float At(float v, bool low) => float.IsNaN(v) ? float.PositiveInfinity : low ? v : -v;
+        int i = 0;
+        foreach (var p in sc.Pts.OrderBy(p => At(p.V.x, sc.LowX)).ToList()) p.RankX = ++i;
+        i = 0;
+        foreach (var p in sc.Pts.OrderBy(p => At(p.V.y, sc.LowY)).ToList()) p.RankY = ++i;
+    }
+
+    private static string ShortX(Sc sc) => Short(sc.XLabel) + (sc.LowX ? " \u2193" : "");
+    private static string ShortY(Sc sc) => Short(sc.YLabel) + (sc.LowY ? " \u2193" : "");
+
     private static Sc ReadScatter(FMScatterChart ch, bool names)
     {
         var data = ch.ChartData;
@@ -1682,10 +1699,7 @@ internal static class Expand
         // nothing under "League" labels)
         (sc.XLo, sc.XHi) = Span(sc.Pts.Select(p => p.V.x));
         (sc.YLo, sc.YHi) = Span(sc.Pts.Select(p => p.V.y));
-        var byX = sc.Pts.OrderByDescending(p => p.V.x).ToList();
-        var byY = sc.Pts.OrderByDescending(p => p.V.y).ToList();
-        for (int i = 0; i < byX.Count; i++) byX[i].RankX = i + 1;
-        for (int i = 0; i < byY.Count; i++) byY[i].RankY = i + 1;
+        Places(sc);
         // 0.7.83 (review): names not known yet are asked for in later frames, a few a frame (AskStep): ours first, then the
         // league table from its top. The model keeps no references.
         if (names)
@@ -2305,8 +2319,8 @@ internal static class Expand
         {
             var t = Table(left, 14);
             THead(t, (Marked(1).ToUpperInvariant(), 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
-            TRow(t, false, (Short(sc.YLabel), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
-            TRow(t, false, (Short(sc.XLabel), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
+            TRow(t, false, (ShortY(sc), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
+            TRow(t, false, (ShortX(sc), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
         // Related measures from the other tiles (same Choose Visuals category first), as score bars.
         if (!players && own != null)
@@ -2356,7 +2370,7 @@ internal static class Expand
         // middle is too narrow for both. A map is those two measures already: the plain graph alone, as before.
         var src = _elsewhere ? null : new InsightPlot.Source
         {
-            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid,
+            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid, Named = true,
             // the model in place when asked: names arrive in it after the build
             Read = () => (_m?.Scatter ?? sc).Pts.Select(p => InsightPlot.Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = p.Name == "" ? null : p.Name }, null, TeamGrid)).ToList(),
         };
@@ -2412,8 +2426,8 @@ internal static class Expand
         sortRow.style.flexWrap = Wrap.Wrap;
         foreach (var sb2 in new[]
         {
-            ChipButton(sortRow, "Y  " + Short(sc.YLabel), !_sortByX, () => { _sortByX = false; _sig = null; _readAt = 0; }, Keep),
-            ChipButton(sortRow, "X  " + Short(sc.XLabel), _sortByX, () => { _sortByX = true; _sig = null; _readAt = 0; }, Keep),
+            ChipButton(sortRow, "Y  " + ShortY(sc), !_sortByX, () => { _sortByX = false; _sig = null; _readAt = 0; }, Keep),
+            ChipButton(sortRow, "X  " + ShortX(sc), _sortByX, () => { _sortByX = true; _sig = null; _readAt = 0; }, Keep),
         })
         {
             sb2.style.flexShrink = 0;   // long measure names stay inside their chip (they wrap to a second line instead)
@@ -2524,7 +2538,7 @@ internal static class Expand
     private static string Short(string label)
     {
         if (string.IsNullOrEmpty(label)) return "";
-        return label.Replace(" per Game", " / game").Replace(" Per Game", " / game").Replace(" per 90", " / 90").Replace("Ratio (%)", "%").Replace("(%)", "%");
+        return label.Replace("/90 Minutes", " / 90").Replace(" / 90 Minutes", " / 90").Replace(" per Game", " / game").Replace(" Per Game", " / game").Replace(" per 90", " / 90").Replace("Ratio (%)", "%").Replace("(%)", "%");
     }
 
     // Plot geometry inside the canvas: room for the axis numbers left and below.
@@ -2764,8 +2778,8 @@ internal static class Expand
         if (best == null) return null;
         int n = sc.Pts.Count;
         var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? Pop : Hex(0x8A95A5) };
-        info.Row(Short(sc.YLabel), $"{Num(best.V.y)}  ·  {Tip.Ord(best.RankY)} of {n}");
-        info.Row(Short(sc.XLabel), $"{Num(best.V.x)}  ·  {Tip.Ord(best.RankX)} of {n}");
+        info.Row(ShortY(sc), $"{Num(best.V.y)}  ·  {Tip.Ord(best.RankY)} of {n}");
+        info.Row(ShortX(sc), $"{Num(best.V.x)}  ·  {Tip.Ord(best.RankX)} of {n}");
         info.Note = $"League average {Num(sc.YM)} and {Num(sc.XM)}";
         return info;
     }

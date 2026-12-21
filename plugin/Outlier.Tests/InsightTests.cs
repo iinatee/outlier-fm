@@ -134,12 +134,93 @@ public class InsightTests
     [InlineData("Average Defensive Line Height per game (Yards)", "Average defensive line height")]
     public void Labels_are_tidied(string raw, string tidy) => Assert.Equal(tidy, Insight.Tidy(raw));
 
+    // the labels exactly as FM 27.2.1 has them (0.9.0's run, 21 Dec)
+    [Theory]
+    [InlineData("Blocks/90 Minutes", "Blocks")]
+    [InlineData("Distance Covered / 90 Minutes", "Distance covered")]
+    [InlineData("High Intensity Sprints/90 Minutes", "High intensity sprints")]
+    [InlineData("Final Third Passes For per game", "Final third passes for")]
+    [InlineData("Expected Goals per Shot", "xG per shot")]
+    public void Units_are_taken_off_whole(string raw, string tidy) => Assert.Equal(tidy, Insight.Tidy(raw));
+
+    [Theory]
+    [InlineData("Pitch Tilt", "Final Third Passes For per game", "Final Third Passes Against per game", "Share of the final third passes", false)]
+    [InlineData("Passing Dynamics", "Passes Completed", "Passes Completed Against", "Share of the completed passes", true)]
+    public void The_same_measure_for_both_sides_becomes_our_share(string title, string x, string y, string head, bool style)
+    {
+        var p = Insight.Choose(title, x, y, true, Clubs(150, 50, i => 100 + i, i => 100));
+        Assert.Equal((Insight.Kind.Columns, head, "75.0%", 50f), (p.Kind, p.Head, p.Value, p.Base));
+        Assert.Equal("1st of 18", p.Chip);
+        Assert.Equal(style, float.IsNaN(p.Score));
+        Assert.Contains("150 to 50", p.Take);
+    }
+
+    [Fact]
+    public void Possession_is_won_minus_lost_and_shooting_has_a_good_corner()
+    {
+        var p = Insight.Choose("Possession", "Possession Lost per Game", "Possession Won per Game", true, Clubs(87, 82.5f, i => 90 + i, i => 82));
+        Assert.Equal(("\u22124.5", "1st of 18"), (p.Value, p.Chip));
+        var q = Insight.Choose("Shooting", "Expected Goals per Shot", "Shots on Target per Game", true, Clubs(.2f, 12.5f, i => .1f, i => 4 + i * .1f));
+        Assert.Equal("Many good chances", q.Chip);
+        Assert.True(q.Score > 0.9f);
+    }
+
+    [Fact]
+    public void A_lone_keeper_is_judged_by_name_on_the_shots_he_faced()
+    {
+        var p = Insight.Choose("Goalkeeping", "Saves/90 Minutes", "Save Percentage (%)", false, Clubs(3.5f, 91.3f, i => 3 + i % 4, i => 70 + i % 3, 6));
+        Assert.Equal(Insight.Kind.Funnel, p.Kind);
+        Assert.StartsWith("Roda ", p.Chip);
+        Assert.Equal("91.3%", p.Value);
+        Assert.Contains("shots on target faced", p.Take);
+        Assert.DoesNotContain("our 1", p.Take);
+    }
+
+    private static List<Insight.Pt> Players(float own1x, float own1y, float own2x, float own2y) => Enumerable.Range(0, 60).Select(i => new Insight.Pt
+        { X = i == 0 ? own1x : i == 1 ? own2x : 10 + i, Y = i == 0 ? own1y : i == 1 ? own2y : 10 + i, Own = i < 2, Name = "A Player" + i, Played = 6 }).ToList();
+
+    [Fact]
+    public void Nobody_is_called_the_best_below_the_average_and_losing_the_ball_less_is_named_for_what_it_is()
+    {
+        var p = Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(80, 5, 81, 6));
+        Assert.Equal("None of ours above average", p.Chip);
+        Assert.Equal("Keeping the ball", p.BName);
+        Assert.DoesNotContain("possession lost", p.Take);
+        Assert.Equal("Player0 leads ours", Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(5, 90, 81, 6)).Chip);
+    }
+
+    [Fact]
+    public void Goals_and_xG_written_short_share_one_scale() =>
+        Assert.True(Insight.Choose("Scoring", "Non Penalty xG/90 Minutes", "Goals/90 Minutes", false, Players(1, 2, 3, 4)).SameScale);
+
+    // Our dot anywhere on the graph, corners included: its name is there, inside the graph, off the dot itself.
+    [Fact]
+    public void Our_dot_always_has_its_name_beside_it()
+    {
+        foreach (var (title, xl, yl) in new[] { ("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)"), ("Pressing Intensity", "Opposition Passes Per Defensive Action", "Average Defensive Line Height per game (Yards)") })
+            for (int gx = 0; gx <= 6; gx++)
+                for (int gy = 0; gy <= 6; gy++)
+                {
+                    var pts = Clubs(10 + gx * 2, 60 + gy * 5, i => 10 + i * 12f / 17, i => 60 + i * 7 % 17 * 30f / 17);
+                    pts[0].Name = "Roda JC Kerkrade";
+                    var s = InsightScene.Build(Insight.Choose(title, xl, yl, true, pts), 328, 163);
+                    var t = Assert.Single(s.Texts, q => q.Own);
+                    float l = t.Align < 0 ? t.X : t.Align > 0 ? t.X - t.Max : t.X - t.Max / 2;
+                    Assert.InRange(l, 0, 328 - t.Max);
+                    var dot = s.Shapes.Last(q => q.Op == InsightScene.Op.Ring);
+                    Assert.False(dot.X > l - 2 && dot.X < l + t.Max + 2 && dot.Y > t.Y - 2 && dot.Y < t.Y + t.Size * InsightScene.LineH + 2, $"{title} {gx},{gy}");
+                }
+    }
+
+    [Fact]
+    public void The_run_ahead_draws_every_kind() => Assert.True(Insight.Exercise() > 100);
+
     public static IEnumerable<object[]> Every() => new[]
     {
         ("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)", true), ("Goal Output", "Expected Goals Against per Game", "Non Penalty Expected Goals per 90", true),
         ("Movement", "Possession Lost per Game", "Dribbles Per Game", true), ("Set Piece Attacking Efficiency", "Crosses from Set Pieces per Game", "Expected Set Piece Assists per game", true),
-        ("Assisting", "Expected Assists per 90", "Key Passes per 90", false), ("Something new", "Unheard Of per Game", "Other Thing", true),
-    }.SelectMany(t => new[] { (325f, 110f), (325f, 132f), (560f, 440f), (900f, 700f) }.Select(z => new object[] { t.Item1, t.Item2, t.Item3, t.Item4, z.Item1, z.Item2 }));
+        ("Assisting", "Expected Assists per 90", "Key Passes per 90", false), ("Pitch Tilt", "Final Third Passes For per game", "Final Third Passes Against per game", true), ("Shooting", "Expected Goals per Shot", "Shots on Target per Game", true), ("Something new", "Unheard Of per Game", "Other Thing", true),
+    }.SelectMany(t => new[] { (325f, 110f), (325f, 132f), (560f, 440f), (558f, 569f), (900f, 700f) }.Select(z => new object[] { t.Item1, t.Item2, t.Item3, t.Item4, z.Item1, z.Item2 }));
 
     [Theory]
     [MemberData(nameof(Every))]
@@ -147,7 +228,12 @@ public class InsightTests
     {
         var pts = Clubs(20, 95, i => 3 + i, i => 30 + 3 * i);
         for (int i = 0; i < 20; i++) pts.Add(new Insight.Pt { X = 9 + i * .3f, Y = 50 + i, Name = "Extra " + i, Played = 6 });
-        var s = InsightScene.Build(Insight.Choose(title, x, y, team, pts), w, h);
+        var plan = Insight.Choose(title, x, y, team, pts);
+        foreach (bool named in new[] { false, true }) Inside(InsightScene.Build(plan, w, h, named), w, h);
+    }
+
+    private static void Inside(InsightScene.Scene s, float w, float h)
+    {
         Assert.NotEmpty(s.Hits);
         void In(float v, float max) => Assert.InRange(v, -0.5f, max + 0.5f);
         foreach (var q in s.Shapes)

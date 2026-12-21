@@ -26,9 +26,9 @@ foreach (var t in doc.GetProperty("tiles").EnumerateArray())
     if (plan == null) { Console.WriteLine($"{title}: no plan (the plain scatter)"); continue; }
     Console.WriteLine($"{title}: {plan.Kind} | {plan.Head} | {plan.Value} | {plan.Chip} | {plan.Take}");
     bool big = t.TryGetProperty("big", out var b) && b.GetBoolean();
-    float tw = big ? 560 : w, th = big ? 440 : h;
+    float tw = big ? 560 : w, th = big ? 560 : h;
     var col = "#" + InsightScene.Band(float.IsNaN(plan.Score) ? 0.5f : plan.Score).ToString("X6");
-    sb.Append($"<div class=t style='width:{tw}px'><div class=h>{WebUtility.HtmlEncode(title.ToUpperInvariant())}</div>{Svg(InsightScene.Build(plan, tw, th), tw, th)}" +
+    sb.Append($"<div class=t style='width:{tw}px'><div class=h>{WebUtility.HtmlEncode(title.ToUpperInvariant())}</div>{Svg(InsightScene.Build(plan, tw, th, big), tw, th)}" +
               $"<div class=c style='color:#E3E8EE;border-color:{col}99;background:{col}24'>{WebUtility.HtmlEncode(plan.Chip)}</div><div class=k>{WebUtility.HtmlEncode(plan.Take)}</div></div>");
 }
 File.WriteAllText(args[1], sb.Append("</div>").ToString());
@@ -53,6 +53,10 @@ static string Svg(InsightScene.Scene s, float w, float h)
         });
     }
     foreach (var t in s.Texts)
+    {
+        // the plate behind our names, as InsightPlot colours the label's own background
+        if (t.Plate) o.Append($"<rect x='{(t.Align < 0 ? t.X : t.Align > 0 ? t.X - t.Max : t.X - t.Max / 2)}' y='{t.Y}' width='{t.Max}' height='{t.Size * InsightScene.LineH}' rx='2' fill='#{InsightScene.CBack:X6}' fill-opacity='0.82'/>");
         o.Append($"<text x='{t.X}' y='{t.Y + t.Size * 1.02f}' font-size='{t.Size}' fill='#{t.Rgb:X6}' {(t.Bold ? "font-weight='700'" : "")} text-anchor='{(t.Align < 0 ? "start" : t.Align > 0 ? "end" : "middle")}'>{WebUtility.HtmlEncode(t.S)}</text>");
+    }
     return o.Append("</svg>").ToString();
 }

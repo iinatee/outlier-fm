@@ -23,6 +23,7 @@ internal static class InsightPlot
     {
         public string Title = "", XLabel = "", YLabel = "", Scope = "";
         public bool Team;
+        public bool Named;   // the panel round the graph has the graph's name as its own heading
         public Func<List<Insight.Pt>> Read;   // the figures and the names known by now
     }
 
@@ -42,7 +43,8 @@ internal static class InsightPlot
     }
 
     private static readonly List<G> Graphs = new();
-    private static int _notes, _errNotes, _limitNotes;
+    private static int _errNotes, _limitNotes;
+    private static readonly HashSet<string> Noted = new();
 
     internal static bool On => Settings.On(View);
 
@@ -201,7 +203,7 @@ internal static class InsightPlot
         g.Data = data;
         g.W = w; g.H = h;
         var plan = Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) ?? g.Plan;
-        var scene = InsightScene.Build(plan, w, h);
+        var scene = InsightScene.Build(plan, w, h, g.Src.Named);
         if (scene == null) return false;
         g.Plan = plan;
         g.Scene = scene;
@@ -216,12 +218,13 @@ internal static class InsightPlot
             g.Shown = true;
             g.Inner.style.opacity = StyleKeyword.Null;
             Fade.In(g.Inner, 0.15f);
-            if (_notes++ < 40)
+            if (Noted.Count < 150 && Noted.Add($"{g.Src.Title}|{g.Src.XLabel}|{w:0}"))   // each tile once a size, so a page seen again hides none
                 Out.Line($"insight: '{g.Src.Title}' ({g.Src.YLabel} / {g.Src.XLabel}, {(g.Src.Team ? "clubs" : "players")} {pts.Count}, ours {pts.Count(p => p.Own)}): {plan.Kind}{(plan.Kind == Insight.Kind.Funnel ? plan.Limits ? " with limits" : " without limits" : "")}, {w:0}x{h:0}, {(now - g.From) * 1000f:0} ms{(complete ? "" : " (not everything came)")}; played known {pts.Count(p => Insight.Ok(p.Played))}, joined {pts.Count(p => Insight.Ok(p.Joined))}");
-            if (g.Src.Team && _limitNotes < 2 && pts.Any(p => Insight.Ok(p.Played)))
+            if (g.Src.Team && _limitNotes < 3 && pts.Any(p => Insight.Ok(p.Played)))
             {
                 _limitNotes++;
-                Out.Line($"insight: games played worked out from the per-game figures ('{g.Src.Scope}'): " + string.Join(", ", pts.Where(p => Insight.Ok(p.Played)).GroupBy(p => (int)p.Played).OrderBy(q => q.Key).Select(q => $"{q.Key} games: {q.Count()} clubs")));
+                Out.Line($"insight: games played worked out from the per-game figures ('{g.Src.Scope}'): " + string.Join(", ", pts.Where(p => Insight.Ok(p.Played)).GroupBy(p => (int)p.Played).OrderBy(q => q.Key).Select(q => $"{q.Key} games: {q.Count()} clubs")) +
+                    $"; not known for {pts.Count(p => !Insight.Ok(p.Played))}{(ClubFigures.Odd == "" ? "" : "; left aside: " + ClubFigures.Odd)}");
             }
         }
         return true;
@@ -237,10 +240,17 @@ internal static class InsightPlot
         s.top = t.Y;
         s.height = t.Size * InsightScene.LineH;
         s.whiteSpace = WhiteSpace.NoWrap;
-        bool cut = t.Max < InsightScene.WidthOf(t.S, t.Size, t.Bold) - 0.5f;
+        bool cut = !t.Plate && t.Max < InsightScene.WidthOf(t.S, t.Size, t.Bold) - 0.5f;
         if (t.Align < 0) { s.left = t.X; s.unityTextAlign = TextAnchor.MiddleLeft; if (cut) s.width = t.Max; }
         else if (t.Align > 0) { s.right = w - t.X; s.unityTextAlign = TextAnchor.MiddleRight; if (cut) s.width = t.Max; }
+        else if (t.Plate) { s.left = t.X - t.Max / 2; s.width = t.Max; s.unityTextAlign = TextAnchor.MiddleCenter; }
         else { s.left = t.X - 150f; s.width = 300f; s.unityTextAlign = TextAnchor.MiddleCenter; }
+        if (t.Plate)
+        {
+            s.backgroundColor = KeyFindings.Hex(InsightScene.CBack, 0.82f);
+            s.paddingLeft = 2; s.paddingRight = 2;
+            s.borderTopLeftRadius = 2; s.borderTopRightRadius = 2; s.borderBottomLeftRadius = 2; s.borderBottomRightRadius = 2;
+        }
         if (cut) KeyFindings.Clip(l);
     }
 
@@ -334,6 +344,7 @@ internal static class InsightPlot
         private uint _ver;
         private bool _roomy, _hushed;
         private float _tall = -1f;
+        private const float Gap = 6f;
         private bool _thumbHid;
         private StyleKeyword _thumbKw;   // kept in parts, as Projection keeps the chart's visibility
         private DisplayStyle _thumbVal;
@@ -379,7 +390,8 @@ internal static class InsightPlot
                 _tall = (float.IsNaN(was) || was < 60f ? 132f : was) + extra;
             }
             foreach (var a in _axes) a.style.display = DisplayStyle.None;
-            _panel.style.maxHeight = _tall; _panel.style.height = _tall;
+            _panel.style.maxHeight = _tall - Gap; _panel.style.height = _tall - Gap;
+            _panel.style.marginBottom = Gap;   // 0.9.2: the verdict chip stood against the graph's edge
             _roomy = true;
         }
 
@@ -416,7 +428,7 @@ internal static class InsightPlot
             if (_thumb != null)
             {
                 var d = _thumb.style.display;
-                if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _thumbKw = d.keyword; _thumbVal = d.value; _thumbHid = true; _thumb.style.display = DisplayStyle.None; }
+                if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _thumbKw = d.keyword; _thumbVal = d.value; _thumbHid = true; _thumb.style.display = DisplayStyle.None; if (_chip != null) _chip.style.marginLeft = 7.9f; }   // the room FM leaves left of the thumb, now left of the words
             }
             if (force) Unhush();
             _ver = Ui.Ver(Chart);
@@ -445,10 +457,11 @@ internal static class InsightPlot
                     s.backgroundColor = StyleKeyword.Null;
                     s.borderLeftColor = StyleKeyword.Null; s.borderRightColor = StyleKeyword.Null; s.borderTopColor = StyleKeyword.Null; s.borderBottomColor = StyleKeyword.Null;
                 }
-                if (_thumbHid) { _thumbHid = false; _thumb.style.display = _thumbKw == StyleKeyword.Undefined ? new StyleEnum<DisplayStyle>(_thumbVal) : new StyleEnum<DisplayStyle>(_thumbKw); }
+                if (_thumbHid) { _thumbHid = false; if (_chip != null) _chip.style.marginLeft = StyleKeyword.Null; _thumb.style.display = _thumbKw == StyleKeyword.Undefined ? new StyleEnum<DisplayStyle>(_thumbVal) : new StyleEnum<DisplayStyle>(_thumbKw); }
                 if (_roomy)
                 {
                     foreach (var a in _axes) a.style.display = StyleKeyword.Null;
+                    _panel.style.marginBottom = StyleKeyword.Null;
                     _panel.style.maxHeight = StyleKeyword.Null; _panel.style.height = StyleKeyword.Null;
                     _roomy = false;
                 }

@@ -44,6 +44,16 @@ public class ClubFiguresTests : IDisposable
         Assert.True(float.IsNaN(ClubFigures.Games(S, "B")));
     }
 
+    [Fact]
+    public void One_odd_figure_among_many_does_not_hide_the_games()
+    {
+        Season(i => i % 3 == 0 ? 6 : 7);
+        foreach (var m in new[] { "Blocks per Game", "Clearances per Game", "Fouls per Game" }) ClubFigures.Feed(S, m, Enumerable.Range(0, 18).Select(i => ("Club " + i, (float)(11 + i) / (i % 3 == 0 ? 6 : 7))).ToList());
+        ClubFigures.Feed(S, "Dribbles Per Game", new[] { ("Club 1", 10.217f), ("Club 3", 8.331f) });
+        Assert.Equal((7f, 6f), (ClubFigures.Games(S, "Club 1"), ClubFigures.Games(S, "Club 3")));
+        Assert.Equal("dribblespergame 2", ClubFigures.Odd);
+    }
+
     [Theory]
     [InlineData("Shots per Game", true)]
     [InlineData("Dribbles Per Game", true)]
