@@ -959,7 +959,10 @@ internal static class KeyFindings
         }
 
         if (Squad.Players.Count > 0)
+        {
+            foreach (var _ in SquadBoards(content, cw, layout)) yield return true;
             foreach (var _ in SquadTable(content, cw, layout)) yield return true;
+        }
         _layoutNote = layout.Count == 0 ? "" : $"; at {cw:0} units: {string.Join("; ", layout)} ({_measured} texts measured, {_estimated} estimated)";
 
         if (!live)
@@ -985,6 +988,103 @@ internal static class KeyFindings
         _buildShownAt = -1f;
         Out.Line($"keyfindings: built: team pizza {teamStats.Count} slices, {m.Others.Count} finding panels ({string.Join(", ", m.Others.Select(o => o.Title + (o.Scatter != null ? " [scatter]" : "")))}){(live ? "" : ", swapped in whole")}{after}{_layoutNote}");
     }
+
+    // ---- squad leader boards (0.8.1, WTS idea 12) ---------------------------------------
+    // Top three of the squad on eight boards: minutes, average rating, data score and five per-90 measures. The rating,
+    // score and per-90 boards count only players with League.MinMinutes or more (as the squad table rates them). A
+    // board as wide as its longest name needs; as many a row as fit (Leaders.PerRow: 21:9 one row, 16:9 two of four).
+    private static readonly (string Head, int Measure)[] Boards =
+    {
+        ("MINUTES", -1), ("AVERAGE RATING", -2), ("DATA SCORE", -3),
+        ("XG / 90", 0), ("XA / 90", 2), ("KEY PASSES / 90", 3), ("PROG. PASSES / 90", 5), ("TACKLES / 90", 11),
+    };
+
+    private static IEnumerable<bool> SquadBoards(VisualElement parent, float contentW, List<string> layout)
+    {
+        var players = Squad.Players.ToArray();
+        var lists = new List<(string Head, List<Leaders.Entry> Top, Dictionary<Leaders.Entry, Squad.Player> Who, int Measure)>();
+        foreach (var (head, mi) in Boards)
+        {
+            var who = new Dictionary<Leaders.Entry, Squad.Player>();
+            foreach (var p in players)
+            {
+                bool trusted = p.Minutes >= League.MinMinutes;
+                float v = mi == -1 ? p.Minutes
+                    : !trusted ? float.NaN
+                    : mi == -2 ? (p.Rating > 0f ? p.Rating : float.NaN)
+                    : mi == -3 ? (p.Score != null ? p.Score.Value : float.NaN)
+                    : p.Values[mi];
+                who[new Leaders.Entry { Name = p.Name, V = v, Minutes = p.Minutes }] = p;
+            }
+            var top = Leaders.Top(who.Keys, 3);
+            string h = mi == -3 && League.Lens != null ? $"DATA SCORE AS {League.Lens.Short}" : head;
+            if (top.Count > 0) lists.Add((h, top, who, mi));
+        }
+        if (lists.Count == 0) yield break;
+        yield return true;
+
+        bool ready = Ready(_rulerName);
+        float nameNeed = 0f;
+        foreach (var l in lists) foreach (var e in l.Top) nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerName, ready, e.Name, 13.5f, true));
+        const float pad = 18f, rankW = 20f, valueW = 58f, gap = 10f;
+        float need = pad * 2 + 2 + rankW + nameNeed + gap + valueW;
+        int perRow = Leaders.PerRow(lists.Count, contentW, need, KfFit.Gap);
+        if (perRow < lists.Count) layout.Add($"leaders {perRow} a row (names up to {nameNeed:0})");
+        yield return true;
+
+        var bar = Row(parent);
+        bar.style.marginTop = 14;
+        bar.style.height = 24;
+        bar.style.alignItems = Align.Center;
+        var acc = new VisualElement();
+        acc.style.width = 3; acc.style.height = 12; acc.style.marginLeft = 2; acc.style.marginRight = 8;
+        acc.style.backgroundColor = Hex(0x9DB9DA);
+        bar.Add(acc);
+        var cap = Lbl(bar, "SQUAD LEADERS", 12, Muted);
+        cap.style.letterSpacing = 1.2f;
+        Lbl(bar, $"Top three in the squad \u00b7 rating, score and per-90 boards count {League.MinMinutes}+ minutes", 12, Muted).style.marginLeft = 14;
+
+        VisualElement row = null;
+        for (int i = 0; i < lists.Count; i++)
+        {
+            if (i % perRow == 0)
+            {
+                row = Row(parent);
+                row.style.marginTop = i == 0 ? 8 : KfFit.Gap;
+            }
+            var (head, top, who, mi) = lists[i];
+            var b = new VisualElement();
+            b.style.flexGrow = 1; b.style.flexBasis = 0; b.style.minWidth = need;
+            b.style.backgroundColor = Base;
+            Border(b, 1, Line);
+            Radius(b, 8);
+            b.style.paddingLeft = pad; b.style.paddingRight = pad; b.style.paddingTop = 12; b.style.paddingBottom = 10;
+            if (i % perRow > 0) b.style.marginLeft = KfFit.Gap;
+            row.Add(b);
+            var hl = Lbl(b, head, 11, Muted);
+            hl.style.letterSpacing = 1f; hl.style.marginBottom = 6;
+            for (int k = 0; k < top.Count; k++)
+            {
+                var e = top[k];
+                var p = who[e];
+                var r = Row(b);
+                r.style.height = 26; r.style.alignItems = Align.Center;
+                if (k > 0) { r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38); }
+                var rk = Lbl(r, (k + 1).ToString(), 12, Muted);
+                rk.style.width = rankW; rk.style.flexShrink = 0;
+                var nm = NameLink(r, p.Raw, p.Name, 13.5f, k == 0 ? Text : Soft, k == 0);
+                nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.minWidth = 0;
+                string vt = mi == -1 ? Whole(e.V) : mi == -2 ? e.V.ToString("0.00", CultureInfo.InvariantCulture) : mi == -3 ? Whole(e.V) : e.V.ToString("0.00", CultureInfo.InvariantCulture);
+                Color vc = mi == -3 ? Band((int)e.V) : mi == -2 ? (e.V >= 7.5f ? Hex(0x4ED67E) : e.V >= 7.0f ? Hex(0x3CC4F5) : Soft) : Text;
+                var vl = Lbl(r, vt, 13.5f, vc, true);
+                vl.style.width = valueW; vl.style.flexShrink = 0; vl.style.marginLeft = gap; vl.style.unityTextAlign = TextAnchor.MiddleRight;
+            }
+            yield return true;
+        }
+        if (_boardNotes++ < 2) Out.Line($"keyfindings: squad leaders: {lists.Count} boards, {perRow} a row, each at least {need:0} wide (names up to {nameNeed:0}, {(ready ? "measured" : "estimated")})");
+    }
+
+    private static int _boardNotes;
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
