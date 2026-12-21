@@ -414,6 +414,17 @@
     background-color: rgba(255, 255, 255, 0.03);
 }
 
+/* FM puts each stat chip in a NavigatableVisualElement (.navigatable-no-cursor): the wrapper must take the third of
+   the row. 33% on the chip alone made it a third of its own wrapper, so names wrapped letter by letter and overlapped
+   (FM runner, 21 Dec: Eredivisie > Player Stats, dump r1chips: wrapper 183, chip 60, text 21 wide). */
+.olr-ps-types .unity-radio-button-group__container > .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
+    width: 33%;
+}
+
+.olr-ps-types .navigatable-no-cursor > .unity-radio-button.unity-radio-button.unity-radio-button {
+    width: 100%;
+}
+
 .olr-ps-types .unity-radio-button.unity-radio-button.unity-radio-button:hover {
     background-color: rgba(255, 255, 255, 0.08);
 }
