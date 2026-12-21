@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace Outlier;
+
+// WTS idea 20 (Nathan 21 Dec 22:08 "All five, in the doc's order"): the figures of the last-20 rating strip on a player's
+// profile (RatingStrip.cs draws it), from FM's own form list (Player.Form.PlayerFormFixturesList: MatchRating and the
+// fixture's date and teams). No game types here (tests).
+internal static class RatingForm
+{
+    internal const int Max = 20;
+
+    internal sealed class Match
+    {
+        public float Rating = float.NaN;   // NaN: no rating (an unused sub, a match not rated)
+        public long DateKey;               // FM's date struct number (Data1): later is larger; 0 not known
+        public int Index;                  // place in FM's list
+        public string Date = "", Home = "", Away = "";
+    }
+
+    // FM's rating as a 1-10 figure: 0 or less is none; a figure over 10.5 is taken as tenths (70 -> 7.0).
+    internal static float Norm(double v)
+    {
+        if (double.IsNaN(v) || double.IsInfinity(v) || v <= 0) return float.NaN;
+        if (v > 10.5) v /= 10.0;
+        if (v > 10.5) return float.NaN;
+        return (float)Math.Round(v, 2);
+    }
+
+    // The number in FM's date text 'GameDate { Data1 = 266540813, ... }' (0 when not one).
+    internal static long DateKey(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return 0;
+        int i = s.IndexOf("Data1", StringComparison.Ordinal);
+        if (i < 0) return 0;
+        i += 5;
+        while (i < s.Length && (s[i] == ' ' || s[i] == '=' || s[i] == ':')) i++;
+        int j = i;
+        while (j < s.Length && char.IsDigit(s[j])) j++;
+        return j > i && long.TryParse(s.Substring(i, j - i), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
+    }
+
+    // Oldest first, newest last, at most Max: by FM's dates where every match has one, else in FM's list order as given
+    // (newestFirst: FM's list starts with the latest match).
+    internal static List<Match> Order(IEnumerable<Match> matches, bool newestFirst)
+    {
+        var l = matches.Where(m => m != null).ToList();
+        if (l.Count > 0 && l.All(m => m.DateKey > 0)) l = l.OrderBy(m => m.DateKey).ThenBy(m => m.Index).ToList();
+        else { l = l.OrderBy(m => m.Index).ToList(); if (newestFirst) l.Reverse(); }
+        if (l.Count > Max) l = l.Skip(l.Count - Max).ToList();
+        return l;
+    }
+
+    internal static float Average(IEnumerable<Match> l)
+    {
+        var r = l.Where(m => !float.IsNaN(m.Rating)).Select(m => m.Rating).ToList();
+        return r.Count == 0 ? float.NaN : r.Average();
+    }
+
+    // A bar's height in the strip (h high): 5.0 and below a stub of 3, 9.0 and above the whole height.
+    internal static float Height(float rating, float h)
+    {
+        if (float.IsNaN(rating)) return 0;
+        float f = Math.Clamp((rating - 5f) / 4f, 0f, 1f);
+        return 3f + f * (h - 3f);
+    }
+
+    // The strip's summary: rated matches, their average, the last five's against it, best and worst.
+    internal static (int Rated, float Avg, float Last5, float Best, float Worst) Sum(List<Match> ordered)
+    {
+        var rated = ordered.Where(m => !float.IsNaN(m.Rating)).ToList();
+        if (rated.Count == 0) return (0, float.NaN, float.NaN, float.NaN, float.NaN);
+        var last5 = rated.Skip(Math.Max(0, rated.Count - 5)).ToList();
+        return (rated.Count, rated.Average(m => m.Rating), last5.Average(m => m.Rating), rated.Max(m => m.Rating), rated.Min(m => m.Rating));
+    }
+
+    internal static string Fmt(float v) => float.IsNaN(v) ? "-" : v.ToString("0.00", CultureInfo.InvariantCulture);
+}
