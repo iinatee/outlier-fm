@@ -38,9 +38,12 @@ internal static class InsightScene
     internal sealed class Scene { public readonly List<Shape> Shapes = new(); public readonly List<Txt> Texts = new(); public readonly List<Hit> Hits = new(); }
 
     internal const uint CText = 0xE3E8EE, CBack = 0x0F151D, CSoft = 0xA9B3C0, CMuted = 0x8A95A5, CBar = 0x566579, CTrack = 0x263240,
-        CBlue = 0x3B9BE8, COrange = 0xE07B39, CGold = 0xFFD60A, CGreen = 0x4ED67E, CSky = 0x3CC4F5, CViolet = 0x8478E0, CWhite = 0xFFFFFF;
+        CWhite = 0xFFFFFF, CRange = 0x7F9BB8;   // CRange: the funnel's normal range, not a judgement
 
-    internal static uint Band(float t) => t >= 0.9f ? CGold : t >= 0.65f ? CGreen : t >= 0.35f ? CSky : CViolet;
+    // judgements: the scale's bands (0.10.0)
+    internal static uint CGood => Scale.Good;
+    internal static uint CLow => Scale.Low;
+    internal static uint Band(float t) => Scale.Band(t);
 
     // Width of a text, a little over FM's font (ABC Social) so nothing is cut.
     internal static float WidthOf(string s, float size, bool bold = false) => (s ?? "").Length * size * (bold ? 0.66f : 0.57f) + 2f;   // 0.9.2: measured on 0.9.0's shots (0.65 and 0.56)
@@ -153,15 +156,15 @@ internal static class InsightScene
             var b = p.Bars[i];
             float cy = a.Y + rh * (i + 0.5f), al = b.Own ? 1f : 0.5f;
             s.Hits.Add(MirrorHit(p, b, a.X - 4, cy - rh / 2, a.W + 8, rh, s.Shapes.Count));
-            Rect(s, zero - b.Down * k, cy - bh / 2, Math.Max(0.5f, b.Down * k - 0.5f), bh, COrange, al);
-            Rect(s, zero + 0.5f, cy - bh / 2, Math.Max(0.5f, b.Up * k - 0.5f), bh, CBlue, al);
+            Rect(s, zero - b.Down * k, cy - bh / 2, Math.Max(0.5f, b.Down * k - 0.5f), bh, CLow, al);
+            Rect(s, zero + 0.5f, cy - bh / 2, Math.Max(0.5f, b.Up * k - 0.5f), bh, CGood, al);
             Put(s, zero - b.Down * k - 4, cy - f * LineH / 2, Whole(p) ? Insight.Fmt(b.Down, 0) : Insight.Fmt(b.Down, 2), f, CMuted, 1);
             Put(s, zero + b.Up * k + 4, cy - f * LineH / 2, Whole(p) ? Insight.Fmt(b.Up, 0) : Insight.Fmt(b.Up, 2), f, CMuted, -1);
             Put(s, a.R, cy - f * LineH / 2, Insight.Signed(b.V, Whole(p) ? 0 : 2), f, b.Own ? CText : CSoft, 1, true);
         }
         Line(s, zero, a.Y, zero, a.B, CWhite, 0.35f, 1);
-        float y = h - fs * LineH - 6, x = Key(s, a.X, y, fs - 0.5f, COrange, p.DownName);
-        Key(s, x, y, fs - 0.5f, CBlue, p.UpName);
+        float y = h - fs * LineH - 6, x = Key(s, a.X, y, fs - 0.5f, CLow, p.DownName);
+        Key(s, x, y, fs - 0.5f, CGood, p.UpName);
         Put(s, a.R, y, "Difference", fs - 0.5f, CMuted, 1);
     }
 
@@ -200,13 +203,13 @@ internal static class InsightScene
             if (b.Own) Rect(s, cx - slot / 2, a.Y - 1, slot, a.H + 2, p.Mark, 0.26f);
             float hu = b.Up * k, hd = b.Down * k;
             s.Hits.Add(MirrorHit(p, b, cx - slot / 2, a.Y, slot, a.H, s.Shapes.Count));
-            Rect(s, cx - bw / 2, zero - hu, bw, Math.Max(0.5f, hu - 0.5f), CBlue, al);
-            Rect(s, cx - bw / 2, zero + 0.5f, bw, Math.Max(0.5f, hd - 0.5f), COrange, al);
+            Rect(s, cx - bw / 2, zero - hu, bw, Math.Max(0.5f, hu - 0.5f), CGood, al);
+            Rect(s, cx - bw / 2, zero + 0.5f, bw, Math.Max(0.5f, hd - 0.5f), CLow, al);
         }
         Line(s, a.X, zero, a.R, zero, CWhite, 0.35f, 1);
         float y = h - fs * LineH - (big ? 6 : 2), x = a.X;
-        x = Key(s, x, y, fs - 0.5f, CBlue, p.UpName);
-        x = Key(s, x, y, fs - 0.5f, COrange, p.DownName);
+        x = Key(s, x, y, fs - 0.5f, CGood, p.UpName);
+        x = Key(s, x, y, fs - 0.5f, CLow, p.DownName);
         string order = "Best difference first";
         if (x + WidthOf(order, fs - 0.5f) < a.R) Put(s, a.R, y, order, fs - 0.5f, CMuted, 1);
     }
@@ -275,16 +278,16 @@ internal static class InsightScene
                 if (l >= ylo) { loP.Add(X(v)); loP.Add(Y(l)); }
             }
             for (int i = under.Count - 2; i >= 0; i -= 2) { area.Add(under[i]); area.Add(under[i + 1]); }
-            s.Shapes.Add(new Shape { Op = Op.Area, Pts = area.ToArray(), Rgb = CSky, A = 0.09f });
-            if (hiP.Count > 3) s.Shapes.Add(new Shape { Op = Op.Line, Pts = hiP.ToArray(), Rgb = CSky, A = 0.5f, Width = 1 });
-            if (loP.Count > 3) s.Shapes.Add(new Shape { Op = Op.Line, Pts = loP.ToArray(), Rgb = CSky, A = 0.5f, Width = 1 });
+            s.Shapes.Add(new Shape { Op = Op.Area, Pts = area.ToArray(), Rgb = CRange, A = 0.09f });
+            if (hiP.Count > 3) s.Shapes.Add(new Shape { Op = Op.Line, Pts = hiP.ToArray(), Rgb = CRange, A = 0.5f, Width = 1 });
+            if (loP.Count > 3) s.Shapes.Add(new Shape { Op = Op.Line, Pts = loP.ToArray(), Rgb = CRange, A = 0.5f, Width = 1 });
         }
         Dash(s, a.X, Y(p.Mean), a.R, Y(p.Mean), CWhite, 0.45f);
         Dots(s, p, d => X(d.X), d => Y(d.Y), a, fs, big, d =>
         {
             if (d.Own) return p.Mark;
             if (!Insight.Ok(d.Z) || Math.Abs(d.Z) < Insight.Z95) return CMuted;
-            return d.Z > 0 != p.LowerBetter ? CGreen : COrange;
+            return d.Z > 0 != p.LowerBetter ? CGood : CLow;
         }, d =>
         {
             var r = new List<(string, string)> { (p.YName, Insight.Fmt(d.Y, 1) + "%"), ("League", Insight.Fmt(p.Mean, 1) + "%"), (p.XName, Insight.Fmt(d.X, p.Limits ? 0 : 1)) };
@@ -293,7 +296,7 @@ internal static class InsightScene
         });
         float y = h - fs * LineH - (big ? 6 : 2);
         Put(s, full.R, y, p.XName + " \u2192", fs - 0.5f, CMuted, 1);
-        if (p.Limits) { Rect(s, full.X, y + fs * 0.3f, 10, fs * 0.7f, CSky, 0.3f); Put(s, full.X + 14, y, "Normal range", fs - 0.5f, CMuted, -1); }
+        if (p.Limits) { Rect(s, full.X, y + fs * 0.3f, 10, fs * 0.7f, CRange, 0.3f); Put(s, full.X + 14, y, "Normal range", fs - 0.5f, CMuted, -1); }
         else Put(s, full.X, y, "- - Average " + Insight.Fmt(p.Mean, 0) + "%", fs - 0.5f, CMuted, -1);
     }
 
@@ -419,7 +422,7 @@ internal static class InsightScene
                     : new() { (p.ATip + p.AUnit, $"{Insight.Fmt(q.A, Insight.Dp(q.A))}  \u00b7  {Insight.Ord(q.PctA)} percentile"), (p.BTip + p.BUnit, $"{Insight.Fmt(q.B, Insight.Dp(q.B))}  \u00b7  {Insight.Ord(q.PctB)} percentile") },
             });
             Rect(s, x0, cy - 1.5f, x1 - x0, 3, CTrack, 1f);
-            uint ca = p.SameScale ? (q.A >= q.B ? CBlue : COrange) : Band(q.PctA / 100f), cb = p.SameScale ? CSoft : Band(q.PctB / 100f);
+            uint ca = p.SameScale ? (q.A >= q.B ? CGood : CLow) : Band(q.PctA / 100f), cb = p.SameScale ? CSoft : Band(q.PctB / 100f);
             Line(s, X(va), cy, X(vb), cy, p.SameScale ? ca : CSoft, 0.55f, 2);
             s.Shapes.Add(new Shape { Op = Op.Circle, X = X(vb), Y = cy, W = r, Rgb = CBack, A = 1f });
             s.Shapes.Add(new Shape { Op = Op.Ring, X = X(vb), Y = cy, W = r - 0.6f, Rgb = cb, A = 1f, Width = 1.6f });

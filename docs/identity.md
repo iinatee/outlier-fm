@@ -1,7 +1,7 @@
 # Outlier identity
 
 Decided: name **Outlier**, class prefix `.olr-`, variable prefix `--olr-`.
-Decided: the attribute colours (Nathan's own scale) and the percentile bands. Proposed, awaiting sign-off: everything else below.
+Decided: the attribute colours and the percentile bands, red to green since 21 Dec 2026 (0.10.0). Proposed, awaiting sign-off: everything else below.
 
 ## Colour roles
 
@@ -25,37 +25,26 @@ Three roles get colour, and they never overlap:
 | `--olr-muted` | `#8A95A5` | Labels on base and raised only (about 3.8:1 on hover) |
 | `--olr-pop` | `#FF5FAE` | Data highlight only (6.0:1 on base). Magenta: the one hue the attribute scale leaves free. Since 0.9.4 what is ours on the Data Hub's graphs takes the club's own colour; this is the fallback |
 
-## Attribute scale (1–20), decided by Nathan 12 Dec 2026
+## The scale: attributes, percentiles, ratings, verdicts (Nathan, 21 Dec 2026)
 
-Nathan's colours, sampled from the attribute numbers in a screenshot Nathan sent. Text colour only, no border or background colours.
+"Can attribute and statistic colours be reworked throughout the game such that they follow a fairly standard RAG gradient, pleasing on the eye and on theme with the rest of the skin." This replaces the 12 Dec scale (gold, mint, sky, indigo), kept as the preset "Original Outlier". Classic is the default (Nathan's pick).
 
-| Tier | Range | Variable | Value | On base | On raised 2 |
-|---|---|---|---|---|---|
-| Elite | 20 | `--olr-attr-20` | `#FFD60A` | 11.9:1 | 9.5:1 |
-| Outstanding | 16–19 | `--olr-attr-16` | `#F2D878` | 11.9:1 | 9.5:1 |
-| Very good | 14–15 | `--olr-attr-14` | `#4ED67E` | 9.0:1 | 7.2:1 |
-| Good | 12–13 | `--olr-attr-12` | `#7AEECA` | 11.9:1 | 9.5:1 |
-| Average | 10–11 | `--olr-attr-10` | `#3CC4F5` | 8.3:1 | 6.6:1 |
-| Competent | 8–9 | `--olr-attr-8` | `#288CFF` | 5.0:1 | 4.0:1 |
-| Reasonable | 5–7 | `--olr-attr-5` | `#8478E0` | 4.6:1 | 3.7:1 |
-| Unsuited | 1–4 | `--olr-attr-1` | `#7A85A3` | 4.6:1 | 3.6:1 |
+| Range | Variable | Classic | On base | On raised 2 |
+|---|---|---|---|---|
+| 1–4 | `--olr-attr-1` | `#EE5958` | 5.0:1 | 3.9:1 |
+| 5–7 | `--olr-attr-5` | `#F5774F` | 6.1:1 | 4.9:1 |
+| 8–9 | `--olr-attr-8` | `#FA9749` | 7.7:1 | 6.1:1 |
+| 10–11 | `--olr-attr-10` | `#FABB41` | 9.8:1 | 7.8:1 |
+| 12–13 | `--olr-attr-12` | `#E2D552` | 11.1:1 | 8.8:1 |
+| 14–15 | `--olr-attr-14` | `#B8D85C` | 10.4:1 | 8.3:1 |
+| 16–19 | `--olr-attr-16` | `#77D163` | 8.9:1 | 7.1:1 |
+| 20 | `--olr-attr-20` | `#66F0A6` | 11.7:1 | 9.3:1 |
 
-Reasonable and unsuited are lightened from the sampled `#695DC9` and `#525C7A` (3.2:1 and 2.5:1 on base), keeping the hue. Nathan chose this on 12 Dec 2026.
+Each step also has washes at 16, 26 and 40% (`-a16`, `-a26`, `-a40`) for fills. Percentile bands are steps of the same scale, thresholds unchanged: under 35 = the 1–4 step, 35–64 = 10–11, 65–89 = 16–19, 90+ = 20 (`--olr-band-low`, `-middle`, `-good`, `-top`). Badge text is `--olr-band-ink` on all of them. Every figure is printed, so colour is never the only signal, and one preset is made for colour-blind players (orange to blue).
 
-Very good is shifted slightly greener (hue 161° to 151°) than the sampled `#7CF0CC`, so it separates from good. Nathan's call, 12 Dec 2026.
-
-## Percentile bands, decided by Nathan 12 Dec 2026
-
-The brief's 4 thresholds, one attribute colour each, so a colour means the same in both places:
-
-| Band | Range | Value | Badge text |
-|---|---|---|---|
-| Top | 90+ | `#FFD60A` (elite) | `--olr-deep` |
-| Good | 65–89 | `#4ED67E` (very good) | `--olr-deep` |
-| Middle | 35–64 | `#3CC4F5` (average) | `--olr-deep` |
-| Low | under 35 | `#8478E0` (reasonable) | `--olr-deep` (5.0:1) |
-
-Every badge prints its number, so colour is never the only signal.
+- **One source:** `plugin/Outlier/Scale.cs`. `python tools/scale_uss.py` writes `styles/scale.uss` and `styles/scale-swatches.uss` from it; never edit those by hand.
+- **FM's own colours follow:** its red-to-green variables and the classes that judge something in a fixed colour are pointed at the scale. Colours that only name a category stay: cards, competitions, league places, positions, bibs, sponsors, pie slices, set-piece routines, club colours.
+- **In game:** the colour key in the header opens a panel with five presets and 24 swatches for any one step. Saved in `outlier.cfg`, `[Colours] Scale`.
 
 ## Club colours
 

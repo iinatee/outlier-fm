@@ -6,6 +6,7 @@
     <Compile Include="../../plugin/Outlier/Insight.cs" />
     <Compile Include="../../plugin/Outlier/ClubInk.cs" />
     <Compile Include="../../plugin/Outlier/InsightScene.cs" />
+    <Compile Include="../../plugin/Outlier/Scale.cs" />
     <Compile Include="../../plugin/Outlier/Swarm.cs" />
   </ItemGroup>
 </Project>

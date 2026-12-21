@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t);
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t);
 
     public static void Tick()
     {
@@ -83,6 +83,7 @@ internal static class Probe
         // match work, and what both need: the player hover card (on a hover only), the match's Key Statistics headers,
         // the census (in a match: those tables only, 0.25 ms a frame), the match loading box, fades already running,
         // layout dumps on request, binding releases
+        Run("scale", PScale, t);   // 0.10.0: the colour scale and its key
         Run("hover", PHover, t);
         Run("matchcard", PMatchCard, t);
         Run("census", PCensus, t);

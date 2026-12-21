@@ -21,6 +21,7 @@
     <Compile Include="../Outlier/ClubFigures.cs" Link="Plugin/ClubFigures.cs" />
     <Compile Include="../Outlier/ClubInk.cs" Link="Plugin/ClubInk.cs" />
     <Compile Include="../Outlier/InsightScene.cs" Link="Plugin/InsightScene.cs" />
+    <Compile Include="../Outlier/Scale.cs" Link="Plugin/Scale.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />

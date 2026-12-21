@@ -228,25 +228,6 @@
   white-space: nowrap;
 }
 
-/* Average rating pills and form bars: the darker the green, the better (the ski... */
-:root {
-  --data-average-rating-surface-7-8: #3f8a56;
-  --data-average-rating-surface-8-9: #23683b;
-  --data-average-rating-surface-9-10: #0f4d28;
-}
-
-.data_display-graphs-bar_chart-bar.form_bar_range_70_to_80.form_bar_range_70_to_80.form_bar_range_70_to_80 {
-  background-color: #6cc48a;
-}
-
-.data_display-graphs-bar_chart-bar.form_bar_range_80_to_90.form_bar_range_80_to_90.form_bar_range_80_to_90 {
-  background-color: #3ea866;
-}
-
-.data_display-graphs-bar_chart-bar.form_bar_range_90_to_100.form_bar_range_90_to_100.form_bar_range_90_to_100 {
-  background-color: #23874b;
-}
-
 /* Data Hub scatter tiles: the stat on each axis (layout patch); the caption keeps FM's inline 8 below it */
 .olr-scatter-chart {
   flex-shrink: 0;

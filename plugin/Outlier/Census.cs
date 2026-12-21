@@ -338,6 +338,7 @@ internal static class Census
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);
         else if (ChipWrap.Wants(e, nm)) ChipWrap.Notice(e);
+        else if (ScaleUi.Wants(nm)) { if (Settings.On("ColourKey")) ScaleUi.Notice(e); }   // 0.10.0
         else if (SignColour.Wants(nm)) SignColour.Notice(e);
         else if (te != null) TextFixes.Notice(te, txt);
         // 0.7.79: the class is looked for only while the one-shot diagnostic still wants a list (a call into the game and a

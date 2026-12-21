@@ -1,0 +1,189 @@
+"""Writes the skin's red-to-green scale (styles/scale.uss, styles/scale-swatches.uss) from plugin/Outlier/Scale.cs, so the
+skin and the plugin can never disagree on a colour. Run after changing a colour there:
+
+    python tools/scale_uss.py            # writes both sheets
+    python tools/scale_uss.py --check    # exits 1 when they are out of date (tests/test_scale.py)
+
+scale.uss: the eight steps as variables, each with the washes FM's fills need; FM's own red-to-green variables pointed at
+them; the classes FM colours with fixed values or a palette colour; and one class per preset. scale-swatches.uss: one class
+per step and swatch, put on the game's root element by the plugin when a step is given its own colour."""
+import os, re, sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SOURCE = os.path.join(HERE, 'plugin', 'Outlier', 'Scale.cs')
+STYLES = os.path.join(HERE, 'skin', 'outlier', 'styles')
+sys.path.insert(0, HERE)
+import tools_specificity
+WASHES = (16, 26, 40)                       # the alpha of a step's fills, in percent
+BANDS = ('low', 'middle', 'good', 'top')
+
+
+def read(path=SOURCE):
+    cs = open(path, encoding='utf-8').read()
+    froms = [int(x) for x in re.search(r'int\[\] From = \{([^}]*)\}', cs).group(1).split(',')]
+    rag = [int(x) for x in re.search(r'RagBands = \{([^}]*)\}', cs).group(1).split(',')]
+    presets = []
+    for key, name, bands, cols in re.findall(r'new\("(\w+)", "([^"]+)", (RagBands|new\[\] \{[^}]*\}), ((?:0x[0-9A-F]{6}(?:, )?){8})\)', cs):
+        presets.append((key, name, rag if bands == 'RagBands' else [int(x) for x in re.findall(r'\d+', bands)], re.findall(r'0x([0-9A-F]{6})', cols)))
+    swatches = re.findall(r'0x([0-9A-F]{6})', re.search(r'uint\[\] Swatches =\s*\{(.*?)\};', cs, re.S).group(1))
+    assert len(froms) == 8 and len(presets) == cs.count('new("') and len(swatches) == 24, 'Scale.cs not read as expected'
+    return froms, presets, swatches
+
+
+def wash(hexa, pct):
+    r, g, b = (int(hexa[i:i + 2], 16) for i in (0, 2, 4))
+    return f'rgba({r}, {g}, {b}, {pct / 100:.2f})'
+
+
+def step_vars(frm, hexa):
+    return [f'--olr-attr-{frm}: #{hexa};'] + [f'--olr-attr-{frm}-a{w}: {wash(hexa, w)};' for w in WASHES]
+
+
+def band_vars(froms, bands):
+    out = []
+    for name, step in zip(BANDS, bands):
+        out.append(f'--olr-band-{name}: var(--olr-attr-{froms[step]});')
+        out += [f'--olr-band-{name}-a{w}: var(--olr-attr-{froms[step]}-a{w});' for w in WASHES]
+    return out
+
+
+# FM's ten-step scale (1 worst) on ours, by the first attribute value of the step
+TEN = (1, 5, 8, 10, 10, 12, 12, 14, 16, 20)
+
+
+def fm_vars():
+    v = lambda n, a=None: f'var(--olr-attr-{n}{"-a%d" % a if a else ""})'
+    out = []
+    add = lambda name, value: out.append(f'{name}: {value};')
+    for i, n in enumerate(TEN, 1):
+        add(f'--colours-linear-scale-strong-{i}', v(n))
+        add(f'--colours-linear-scale-strong-{i}-alpha-16', v(n, 16))
+        add(f'--colours-linear-scale-soft-{i}', v(n, 26))
+        add(f'--colours-data-linear-scale-strong-ondark-{i}', v(n))
+        add(f'--colours-data-linear-scale-soft-ondark-{i}', v(n, 26))
+    for i in (1, 2, 4, 7, 8, 10):
+        add(f'--colours-linear-scale-strong-{i}-alpha-26', v(TEN[i - 1], 26))
+    add('--colours-linear-scale-strong-5-alpha-35', v(20, 40))      # FM's own value for these two is its best green
+    add('--colours-linear-scale-strong-5-alpha-80', v(20))
+    for i in (1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 19, 20):   # the older scale of twenty
+        add(f'--colours-linear-scale-{i}', v(TEN[(i - 1) // 2]))
+    for i in (1, 3, 6, 10, 12, 13, 16, 20):
+        add(f'--colours-linear-scale-{i}-alpha-16', v(TEN[(i - 1) // 2], 16))
+    good, low = 'var(--olr-band-good)', 'var(--olr-band-low)'
+    add('--communication-feedback-positive', good)
+    add('--communication-status-positive', good)
+    add('--communication-feedback-negative', low)
+    for word, n in (('unsuited', 1), ('reasonable', 5), ('competent', 8), ('average', 10), ('good', 12), ('very-good', 14), ('outstanding', 16), ('elite', 20)):
+        for fam in ('status', 'communication'):
+            add(f'--{fam}-coaching-adjective-ratings-{word}-text', v(n))
+            add(f'--{fam}-coaching-adjective-ratings-{word}-surface', v(n, 16))
+    for colour, n in (('red', 1), ('orange', 8), ('yellow', 10), ('lime', 14), ('green', 16)):
+        add(f'--theme-color-{colour}-soft-soft', v(n))
+        add(f'--theme-color-{colour}-soft-surface', v(n, 26))
+    for rng, n in (('0-6', 1), ('6-7', 8), ('7-8', 12), ('8-9', 16), ('9-10', 20)):
+        add(f'--data-average-rating-surface-{rng}', v(n, 40))
+    for word, n in (('bad', 1), ('good', 14), ('excellent', 20)):
+        add(f'--colours-data-ratings-average-rating-{word}', v(n))
+    for rng, n in (('1-5', 1), ('6-10', 8), ('11-15', 12), ('16-20', 16), ('1', 1), ('2', 8), ('3', 12), ('4', 16)):
+        add(f'--data-player-stats-{rng}', v(n))
+    # heat maps: the more, the greener
+    for name, value in (('1-low', v(1, 16)), ('2', v(1, 40)), ('3', v(8)), ('4', v(10)), ('5', v(14)), ('6-high', v(20))):
+        add(f'--colours-heat-maps-arrow-{name}', value)
+    return out
+
+
+# FM's classes with a fixed or palette colour that judge something, by step. Category colours that happen to be red, green
+# or yellow (cards, bibs, sponsors, pie slices, training units, competitions, league places) are not here on purpose.
+TEXT, FILL, TINT, EDGE = 'color', 'background-color', '-unity-background-image-tint-color', 'border-color'
+RULES = [
+    (TEXT, 20, '', 'very-positive-text-colour coaching-rating-elite-text-colour coaching-rating-elite happiness-delighted-text-colour relationship-with-you-text-colour-very-close general-performance-much-better job-security-secure-text training-improvement-very-good-color'),
+    (TEXT, 16, '', 'coaching-rating-outstanding-text-colour coaching-rating-outstanding player-interest-green squad-dynamics-pro-con-positive-text club-vision-text-colour-positive fitness-test-result-text-colour-pass transfer-overview-open-text transfer-status-category-available finances-projection-text-color-positive injury-risk-text-colour-none work-permit-accept-colour scouting-pros-text team-report-form-win thematic-accent-green'),
+    (TEXT, 14, '', 'positive-text-colour coaching-rating-very-good-text-colour coaching-rating-very-good happiness-very-happy-text-colour relationship-with-you-text-colour-acquaintance relationship-with-you-text-colour-close general-performance-better job-security-stable-text player-interest-lime club-vision-text-colour-slightly-positive thematic-accent-lime'),
+    (TEXT, 12, '', 'coaching-rating-good-text-colour coaching-rating-good training-improvement-good-color'),
+    (TEXT, 10, '', 'coaching-rating-average-text-colour coaching-rating-average happiness-happy-text-colour relationship-with-you-text-colour-distant general-performance-average job-security-insecure-text player-interest-yellow club-vision-text-colour-neutral fitness-test-result-text-colour-partial-pass squad-dynamics-pro-con-neutral-text transfer-overview-restrict-text team-report-form-draw thematic-accent-yellow'),
+    (TEXT, 8, '', 'negative-text-colour coaching-rating-competent-text-colour coaching-rating-competent training-improvement-poor-color'),
+    (TEXT, 5, '', 'coaching-rating-reasonable-text-colour coaching-rating-reasonable happiness-unhappy-text-colour relationship-with-you-text-colour-adversary general-performance-worse job-security-very-insecure-text player-interest-orange club-vision-text-colour-slightly-negative training-improvement-very-poor-color thematic-accent-orange'),
+    (TEXT, 1, '', 'very-negative-text-colour coaching-rating-unsuited-text-colour coaching-rating-unsuited general-performance-much-worse player-interest-red squad-dynamics-pro-con-negative-text fitness-test-result-text-colour-fail injury-severity-text-colour-major transfer-overview-closed-text transfer-status-category-unavailable finances-projection-text-color-negative training-improvement-terrible-color work-permit-decline-colour emoticon-text-colour-negative scouting-cons-text thematic-accent-red'),
+    (TINT, 20, '', 'very-positive-background-image-tint-colour relationship-with-you-icon-colour-very-close general-performance-icon-much-better opinion-of-you-icon-colour-very-close team-comparison-rating-best-thumb-colour position-attribute-rating-label-natural'),
+    (TINT, 16, '', 'thumbs-up-background-image-tint-colour pro-item finance_arrow_up fitness-test-result-image-colour-pass work-permit-accept-colour thematic-accent-green'),
+    (TINT, 14, '', 'relationship-with-you-icon-colour-acquaintance relationship-with-you-icon-colour-close general-performance-icon-better thematic-accent-lime'),
+    (TINT, 10, '', 'relationship-with-you-icon-colour-distant general-performance-icon-average fitness-test-result-image-colour-partial-pass squad-dynamics-pro-con-neutral thematic-accent-yellow'),
+    (TINT, 5, '', 'relationship-with-you-icon-colour-adversary general-performance-icon-worse injury-availability-image-colour-light-training thematic-accent-orange'),
+    (TINT, 1, '', 'very-negative-background-image-tint-colour thumbs-down-background-image-tint-colour con-item finance_arrow_down relationship-with-you-icon-colour-rival general-performance-icon-much-worse fitness-test-result-image-colour-fail squad-dynamics-pro-con-negative injury-severity-image-colour-major injury-availability-image-colour-out work-permit-decline-colour thematic-accent-red'),
+    (TEXT, 20, '', 'position-attribute-rating-label-natural tactical-effectiveness-text-10'),
+    (TEXT, 16, '', 'tactical-effectiveness-text-9'), (TEXT, 14, '', 'tactical-effectiveness-text-8'), (TEXT, 12, '', 'tactical-effectiveness-text-7'),
+    (TEXT, 10, '', 'tactical-effectiveness-text-5 tactical-effectiveness-text-6'), (TEXT, 8, '', 'tactical-effectiveness-text-4'),
+    (TEXT, 5, '', 'tactical-effectiveness-text-3'), (TEXT, 1, '', 'tactical-effectiveness-text-1 tactical-effectiveness-text-2'),
+    (FILL, 20, 'a40', 'happiness-delighted-colour'), (FILL, 14, 'a40', 'happiness-very-happy-colour'), (FILL, 10, 'a40', 'happiness-happy-colour'),
+    (FILL, 5, 'a40', 'happiness-unhappy-colour'), (FILL, 1, 'a40', 'happiness-very-unhappy-colour'),
+    (FILL, 16, 'a16', 'injury-risk-background-colour-none club-vision-background-colour-positive fitness-test-result-background-colour-pass recruitment-player-scouted-grade-header--has-report atmosphere-background-color-6 atmosphere-background-color-7'),
+    (FILL, 14, 'a16', 'injury-risk-background-colour-low club-vision-background-colour-slightly-positive atmosphere-background-color-4 atmosphere-background-color-5'),
+    (FILL, 10, 'a16', 'club-vision-background-colour-neutral position-depth-and-quality-colour-average'),
+    (FILL, 5, 'a16', 'club-vision-background-colour-slightly-negative atmosphere-background-color-2 atmosphere-background-color-3'),
+    (FILL, 1, 'a16', 'club-vision-background-colour-negative fitness-test-result-background-colour-fail atmosphere-background-color-0 atmosphere-background-color-1'),
+    (TINT, 16, 'a16', 'position-depth-image-color--good'), (TINT, 10, 'a16', 'position-depth-image-color--average'), (TINT, 1, 'a16', 'position-depth-image-color--bad'),
+    (FILL, 10, 'a40', 'match-outcome-chip-draw'),
+    (FILL, 16, '', 'team-report-goal-analysis-goal-times-scoring'), (FILL, 1, '', 'team-report-goal-analysis-goal-times-conceding'),
+]
+# rules with more than a class: (selector, declarations)
+MORE = [
+    ('.siradialgauge-siradialgauge-dark_green', '--current-colour', 16, ''),
+    ('.siradialgauge-siradialgauge-red', '--current-colour', 1, ''),
+    ('.injury-risk-siradialgauge-colour-none', '--current-colour', 16, ''),
+    ('.injury-risk-siradialgauge-colour-low', '--current-colour', 14, ''),
+    ('.promise-progress-dark_green.sitext', TEXT, 16, ''), ('.promise-progress-red.sitext', TEXT, 1, ''),
+    ('.promise-progress-dark_green.unity-image', TINT, 16, ''), ('.promise-progress-red.unity-image', TINT, 1, ''),
+    ('.staff-limit-increased .sitext', TEXT, 16, ''), ('.staff-limit-decreased .sitext', TEXT, 1, ''),
+    ('.nation-site-team-rankings-positive-gradient', '--start-colour', 16, 'a26'), ('.nation-site-team-rankings-negative-gradient', '--start-colour', 1, 'a26'),
+    ('.speech-bubble-positive-gradient', '--start-colour', 16, 'a40'), ('.speech-bubble-positive-gradient', '--end-colour', 16, 'a16'),
+    ('.speech-bubble-minor-warning-gradient', '--start-colour', 14, 'a40'), ('.speech-bubble-minor-warning-gradient', '--end-colour', 14, 'a16'),
+    ('.speech-bubble-major-warning-gradient', '--start-colour', 5, 'a40'), ('.speech-bubble-major-warning-gradient', '--end-colour', 5, 'a16'),
+    ('.speech-bubble-negative-gradient', '--start-colour', 1, 'a40'), ('.speech-bubble-negative-gradient', '--end-colour', 1, 'a16'),
+] + [('.data_display-graphs-bar_chart-bar.form_bar_range_' + r, FILL, n, '') for r, n in (('0_to_59', 1), ('60_to_70', 10), ('70_to_80', 14), ('80_to_90', 16), ('90_to_100', 20))]
+
+
+def boosted(sel):
+    """FM's rule of the same specificity wins over the skin's, so a class is repeated: once is enough over a rule of one
+    class, which all of RULES are; selectors of more parts go through tools_specificity.py like the other sheets"""
+    return sel + sel if re.fullmatch(r'\.[\w-]+', sel) else tools_specificity.boost(sel)
+
+
+def sheets():
+    froms, presets, swatches = read()
+    head = '/* Written by tools/scale_uss.py from plugin/Outlier/Scale.cs: change the colours there, not here.\n'
+    a = [head + '   The red-to-green scale of every attribute, rating and statistic (Nathan 21 Dec 2026), as eight steps by the lowest\n'
+         '   attribute value of each, with washes at 16, 26 and 40%. Bands are the percentile bands: under 35, 35-64, 65-89, 90+. */']
+    block = lambda sel, lines: sel + ' {\n' + '\n'.join('    ' + l for l in lines) + '\n}'
+    key, name, bands, cols = presets[0]
+    a.append(block(':root', [l for f, c in zip(froms, cols) for l in step_vars(f, c)] + band_vars(froms, bands)))
+    a.append("/* FM's own red-to-green variables */\n" + block(':root', fm_vars()))
+    by = {}
+    for prop, n, w, names in RULES:
+        by.setdefault((prop, n, w), []).extend('.' + c for c in names.split())
+    a.append('/* FM\'s classes that judge something in a fixed colour */')
+    for (prop, n, w), sels in by.items():
+        a.append(',\n'.join(boosted(s) for s in sels) + ' { ' + f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""}); ' + '}')
+    more = {}
+    for sel, prop, n, w in MORE: more.setdefault(sel, []).append(f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""});')
+    for sel, d in more.items(): a.append(boosted(sel) + ' { ' + ' '.join(d) + ' }')
+    a.append("/* The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */")
+    for key, name, b, cols in presets[1:]:
+        a.append(f'/* {name} */\n' + block(f'.olr-scale-{key}', [l for f, c in zip(froms, cols) for l in step_vars(f, c)] + (band_vars(froms, b) if b != bands else [])))
+    s = [head + '   One step in one swatch: .olr-a<lowest value of the step>-c<swatch>. Only on the root element, only when chosen in game. */']
+    for f in froms:
+        for i, c in enumerate(swatches):
+            s.append(f'.olr-a{f}-c{i:02d} {{ ' + ' '.join(step_vars(f, c)) + ' }')
+    return {'scale.uss': '\n'.join(a) + '\n', 'scale-swatches.uss': '\n'.join(s) + '\n'}
+
+
+if __name__ == '__main__':
+    stale = []
+    for name, css in sheets().items():
+        p = os.path.join(STYLES, name)
+        old = open(p, encoding='utf-8').read() if os.path.exists(p) else None
+        if old == css: continue
+        stale.append(name)
+        if '--check' not in sys.argv:
+            with open(p, 'w', encoding='utf-8', newline='\n') as f: f.write(css)
+    print('out of date: ' if '--check' in sys.argv and stale else 'written: ' if stale else 'up to date', ', '.join(stale))
+    sys.exit(1 if '--check' in sys.argv and stale else 0)

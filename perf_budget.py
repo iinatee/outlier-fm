@@ -28,10 +28,13 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 155_000,     # all .uss files together (13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
-                                      # 31 KB of it the comments that record each rule's measurements; about 2.5% headroom)
+    'sheet_bytes_total': 221_000,     # all .uss files together (13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
+                                      # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
+                                      # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start)
     'sheet_bytes_each': 40_000,       # any one sheet
-    'selectors_total': 820,           # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801)
+    'selectors_total': 1_190,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+                                      # scale: 1165, of which 196 are single classes only the root element can have: Unity
+                                      # finds rules by class, so no other element is ever checked against them)
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3

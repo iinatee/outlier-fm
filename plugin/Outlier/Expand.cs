@@ -2268,7 +2268,7 @@ internal static class Expand
     private static void Verdict(VisualElement parent, string text, Color? col = null)
     {
         string t = text.ToLowerInvariant();
-        Color dot = col ?? (t.Contains("much better") ? Charts.BandGold : t.Contains("better") ? Charts.BandGreen : t.Contains("worse") ? Charts.BandViolet : Charts.BandBlue);
+        Color dot = col ?? (t.Contains("much better") ? Charts.BandTop : t.Contains("better") ? Charts.BandGood : t.Contains("worse") ? Charts.BandLow : Charts.BandMid);
         var chip = Row(parent);
         chip.style.alignItems = Align.Center;
         chip.style.flexShrink = 0;
@@ -2550,7 +2550,7 @@ internal static class Expand
         {
             int all = 0, mineN = 0;
             foreach (var p in sc.Pts) if (Zone(p, sc) == q.Zone) { all++; if (p.Own) mineN++; }
-            Color col = q.Score == hi && hi != lo ? Charts.BandGreen : q.Score == lo && hi != lo ? Charts.BandViolet : Soft;
+            Color col = q.Score == hi && hi != lo ? Charts.BandGood : q.Score == lo && hi != lo ? Charts.BandLow : Soft;
             var r = TRowEl(t, false);
             var nc = CellBox(r, 0, false);
             var dot = new VisualElement();
@@ -2623,8 +2623,8 @@ internal static class Expand
                 p.fillColor = new Color(col.r, col.g, col.b, 0.06f);
                 p.BeginPath(); p.MoveTo(new Vector2(x0, y0)); p.LineTo(new Vector2(x1, y0)); p.LineTo(new Vector2(x1, y1)); p.LineTo(new Vector2(x0, y1)); p.ClosePath(); p.Fill();
             }
-            Quad(best, Charts.BandGreen);
-            Quad(worst, Charts.BandViolet);
+            Quad(best, Charts.BandGood);
+            Quad(worst, Charts.BandLow);
             // grid
             p.strokeColor = new Color(1, 1, 1, 0.06f);
             p.lineWidth = 1;
@@ -2752,7 +2752,7 @@ internal static class Expand
             foreach (var q in sc.Quads)
             {
                 bool upper = q.Zone == 1 || q.Zone == 3, rightSide = q.Zone == 2 || q.Zone == 3;
-                Color col = q.Score == hi && hi != lo ? Charts.BandGreen : q.Score == lo && hi != lo ? Charts.BandViolet : Soft;
+                Color col = q.Score == hi && hi != lo ? Charts.BandGood : q.Score == lo && hi != lo ? Charts.BandLow : Soft;
                 var box = new VisualElement();
                 box.style.position = Position.Absolute;
                 var at = QuadBox(q, pr);
@@ -3106,7 +3106,7 @@ internal static class Expand
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;
-        foreach (var (c, w) in ScoreBands) Swatch(legend, c, w, false);
+        ScaleUi.BandKey(legend);
         _canvas = new VisualElement { name = "olr-expand-pizza" };
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 6;

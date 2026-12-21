@@ -255,7 +255,7 @@ internal static class MatchLoadFade
         float f = rs / _rs0;
         if (Math.Abs(f - 1f) < 0.005f) f = 1f;
         if (Math.Abs(f - _applied) < 0.001f) return;
-        _box.style.scale = f == 1f ? new StyleScale(StyleKeyword.Null) : new StyleScale(new Scale(new Vector3(f, f, 1f)));
+        _box.style.scale = f == 1f ? new StyleScale(StyleKeyword.Null) : new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(f, f, 1f)));
         Note($"mload: FM's UI scale changed under the box ({1f / _rs0:0.###} -> {1f / rs:0.###} screen px per unit, seen at the {via}, {Since()}); the box is held at its size: scale {f:0.###}");
         _applied = f;
     }

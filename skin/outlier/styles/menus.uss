@@ -313,7 +313,7 @@
 }
 
 .olr-warn-icon.olr-warn-icon.olr-warn-icon {
-    -unity-background-image-tint-color: var(--olr-attr-20);
+    -unity-background-image-tint-color: var(--olr-attr-10);
 }
 
 .startScreenTile .tile-title-color.tile-title-color.tile-title-color {
@@ -377,12 +377,12 @@
     font-size: 12px;
 }
 
-.olr-inj-short { background-color: rgba(78, 214, 126, 0.14); border-color: rgba(78, 214, 126, 0.45); }
-.olr-inj-short > .body-sm.body-sm.body-sm { color: #7AEECA; }
-.olr-inj-mid { background-color: rgba(157, 185, 218, 0.12); border-color: rgba(157, 185, 218, 0.40); }
-.olr-inj-mid > .body-sm.body-sm.body-sm { color: #C9D7E8; }
-.olr-inj-long { background-color: rgba(224, 112, 112, 0.14); border-color: rgba(224, 112, 112, 0.45); }
-.olr-inj-long > .body-sm.body-sm.body-sm { color: #F2A7A7; }
+.olr-inj-short { background-color: var(--olr-attr-16-a16); border-color: var(--olr-attr-16-a40); }
+.olr-inj-short > .body-sm.body-sm.body-sm { color: var(--olr-attr-16); }
+.olr-inj-mid { background-color: var(--olr-attr-10-a16); border-color: var(--olr-attr-10-a40); }
+.olr-inj-mid > .body-sm.body-sm.body-sm { color: var(--olr-attr-10); }
+.olr-inj-long { background-color: var(--olr-attr-1-a16); border-color: var(--olr-attr-1-a40); }
+.olr-inj-long > .body-sm.body-sm.body-sm { color: var(--olr-attr-1); }
 
 /* Processing card: the Current Injuries tile drops its colour legend and sets the return line smaller, so five or six
    injured players show without scrolling (the tile is 4 x 4 at most there). */

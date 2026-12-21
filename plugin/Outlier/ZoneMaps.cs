@@ -820,8 +820,8 @@ internal static class ZoneText
         return t >= 0.85f ? 8 : t >= 0.55f ? 6 : t >= 0.3f ? 4 : 2;
     }
 
-    // FM's intensity 1-8 as Outlier shows it (datahub-graphs.uss: 1-2 violet, 3-4 blue, 5-6 green, 7-8 gold)
-    internal static uint Band(int k) => k <= 2 ? 0x8478E0u : k <= 4 ? 0x3CC4F5u : k <= 6 ? 0x4ED67Eu : 0xFFD60Au;
+    // FM's intensity 1-8 as Outlier shows it, two to a band of the scale (as datahub-graphs.uss)
+    internal static uint Band(int k) => k <= 2 ? Scale.Low : k <= 4 ? Scale.Mid : k <= 6 ? Scale.Good : Scale.Top;
 
     // solid enough for a bar on the flat pitch, the upper step of each pair stronger
     internal static float BarAlpha(int k) => k >= 7 ? (k >= 8 ? 0.9f : 0.62f) : (k % 2 == 0 ? 0.85f : 0.55f);

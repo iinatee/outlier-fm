@@ -42,7 +42,7 @@ internal static class Hover
 
     private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     private static readonly Color Deep = Hex(0x0F151D), Line = Hex(0x2B3644), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
-    private static Color Band(int p) => p >= 90 ? Hex(0xFFD60A) : p >= 65 ? Hex(0x4ED67E) : p >= 35 ? Hex(0x3CC4F5) : Hex(0x8478E0);
+    private static Color Band(int p) => Hex(Scale.Band(p));
 
     public static void Install(Harmony h)
     {
@@ -866,12 +866,10 @@ internal static class Hover
     private static int _stripNotes, _takeNotes;
 
     // One row's peer strip (Guards.Strip places, 0..1 with better to the right): a faint line, the stretch between the
-    // median and the player tinted blue (better than the median) or orange (worse), the peers as small slate dots, the
+    // median and the player tinted in the scale's good (better than the median) or low (worse), the peers as small slate dots, the
     // median as a tick and the player as a magenta dot. Under 40 units wide it draws nothing.
     private static void DistStrip(VisualElement e, float[] dots, float med, float me, List<object> keep)
     {
-        var blue = new Color(0.231f, 0.608f, 0.910f, 0.55f);    // #3B9BE8, Outlier's better side
-        var orange = new Color(0.878f, 0.482f, 0.224f, 0.55f);  // #E07B39, the worse side
         var dot = new Color(0.541f, 0.584f, 0.647f, 0.6f);      // #8A95A5
         var pop = new Color(1f, 0.373f, 0.682f, 1f);            // #FF5FAE, the player
         KeyFindings.Paint(e, (p, rc) =>
@@ -888,7 +886,7 @@ internal static class Hover
                 float a = X(Math.Min(med, me)), b = X(Math.Max(med, me));
                 if (b - a >= 1f)
                 {
-                    p.fillColor = me >= med ? blue : orange;
+                    p.fillColor = Hex(me >= med ? Scale.Good : Scale.Low, 0.55f);
                     p.BeginPath(); p.MoveTo(new Vector2(a, y - 2f)); p.LineTo(new Vector2(b, y - 2f)); p.LineTo(new Vector2(b, y + 2f)); p.LineTo(new Vector2(a, y + 2f)); p.ClosePath(); p.Fill();
                 }
             }

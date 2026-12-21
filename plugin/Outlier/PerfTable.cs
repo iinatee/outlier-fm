@@ -19,7 +19,7 @@ internal static class PerfTable
 
     private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     private static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Line = Hex(0x222C38), Head = Hex(0x1A222D);
-    private static readonly Color Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Even = Hex(0x8A95A5);
+    private static readonly Color Even = Hex(0x8A95A5);
 
     // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
     private const string RadarCls = "olr-pf-radar";
@@ -44,12 +44,7 @@ internal static class PerfTable
         return r;
     }
 
-    private static Color Attr(float v)
-    {
-        int n = Mathf.RoundToInt(v);
-        return n >= 20 ? Hex(0xFFD60A) : n >= 16 ? Hex(0xF2D878) : n >= 14 ? Hex(0x4ED67E) : n >= 12 ? Hex(0x7AEECA)
-             : n >= 10 ? Hex(0x3CC4F5) : n >= 8 ? Hex(0x288CFF) : n >= 5 ? Hex(0x8478E0) : Hex(0x7A85A3);
-    }
+    private static Color Attr(float v) => Hex(Scale.Attr(v));
 
     private static void ApplyRadar(FMSpiderChart ch)
     {
@@ -190,7 +185,7 @@ internal static class PerfTable
             var dot = new VisualElement();
             dot.style.width = 8; dot.style.height = 8;
             dot.style.borderTopLeftRadius = 4; dot.style.borderTopRightRadius = 4; dot.style.borderBottomLeftRadius = 4; dot.style.borderBottomRightRadius = 4;
-            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Blue : Orange;
+            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Charts.BandGood : Charts.BandLow;
             if (!s.OwnAvg) c.Add(dot);   // above or below an average FM gave (none: no dot)
         }
         if (_notes++ < 6) Out.Line($"perftable: profile Performance Data shown as a table, {stats.Count} rows, chart {ch.contentRect}");

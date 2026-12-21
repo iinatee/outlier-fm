@@ -55,6 +55,7 @@ internal static class Settings
         new("Finances", "Outlier's finance charts and graph axis years.", "finance"),
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
+        new("ColourKey", "The colour key in FM's header, and the panel it opens to change the colours of attributes and statistics. Off: no key; the colours saved under [Colours] still apply."),
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
     };
@@ -81,6 +82,12 @@ internal static class Settings
         Out.Names = cfg.Bind("Privacy", "NamesInLogs", false,
             "Let player, staff and club names into Outlier's logs and screen dumps (for fixing Outlier). Off by default: names " +
             "Outlier has read are replaced by [name] in the logs, and screen dumps and the league sample file are not written.").Value;
+        // 0.10.0: the scale of attributes and statistics, as chosen in the colour key's panel
+        var scale = cfg.Bind("Colours", "Scale", Scale.Presets[0].Key,
+            "The colours of attributes and statistics. Changed in the game: click the colour key in the header. A preset (" + string.Join(", ", System.Linq.Enumerable.Select(Scale.Presets, p => p.Key)) +
+            "), then any step of its own as <lowest attribute value>=<swatch 1-" + Scale.Swatches.Length + ">, as in: classic, 20=8, 1=2");
+        if (!Scale.Load(scale.Value)) Out.Line($"settings: [Colours] Scale '{scale.Value}' only partly understood: read as '{Scale.Save()}'");
+        ScaleUi.Store = v => scale.Value = v;
         Loaded = true;
         var off = new List<string>();
         foreach (var v in Views) if (!v.On) off.Add(v.Key);

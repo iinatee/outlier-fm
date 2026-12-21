@@ -465,7 +465,7 @@ internal static class Finance
 
         double f = double.IsNaN(factor) ? LineFactor() : factor;
         var p = pts[best];
-        var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Hex(0xE07B39) : title == "Income" ? Charts.BandGreen : Hex(0x9DB9DA) };
+        var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Charts.BandLow : title == "Income" ? Charts.BandGood : Hex(0x9DB9DA) };
         string lab = WithYear(pts, best);
         if (!string.IsNullOrWhiteSpace(lab)) info.Row("When", lab);
         int shown = 0;
@@ -477,7 +477,7 @@ internal static class Finance
             var dp = pk[best];
             if (!dp.HasValue) continue;
             double v = dp.Value * f;
-            info.Row(series.Count > 1 ? (k == 0 ? amount : "Line " + (k + 1)) : amount, Cash(v), v < 0 ? Hex(0xE0605A) : Text);
+            info.Row(series.Count > 1 ? (k == 0 ? amount : "Line " + (k + 1)) : amount, Cash(v), v < 0 ? Charts.BandLow : Text);
             shown++;
         }
         if (shown == 0) info.Row(amount, "no figure yet");

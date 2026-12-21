@@ -63,31 +63,20 @@ internal static class Charts
 
     private static readonly Color Disc = Hex(0x0F151D);     // centre hub + gaps (--olr-deep)
     private static readonly Color Track = Hex(0x1F2935);
-    private static readonly Color Blue = Hex(0x3B9BE8);
-    private static readonly Color Orange = Hex(0xE07B39);
     private static readonly Color Even = Hex(0x8A95A5);     // FM grades it neither better nor worse
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
     private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
     // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
-    // "I want these colours used for the data hub"): gold 90+, green 65+, blue 35+, violet below, on the
-    // stat's place between the league's lowest and highest (FM's min/max for the chart).
-    internal static readonly Color BandGold = Hex(0xFFD60A), BandGreen = Hex(0x4ED67E), BandBlue = Hex(0x3CC4F5), BandViolet = Hex(0x8478E0);
-    internal static Color Band(float t) => t >= 0.9f ? BandGold : t >= 0.65f ? BandGreen : t >= 0.35f ? BandBlue : BandViolet;
+    // "I want these colours used for the data hub"): 90+, 65+, 35+ and below, on the stat's place between the
+    // league's lowest and highest (FM's min/max for the chart). 0.10.0: from Scale, red to green, changeable in game.
+    internal static Color BandTop => Hex(Scale.Top);
+    internal static Color BandGood => Hex(Scale.Good);
+    internal static Color BandMid => Hex(Scale.Mid);
+    internal static Color BandLow => Hex(Scale.Low);
+    internal static Color Band(float t) => Hex(Scale.Band(t));
 
-    // Nathan's attribute scale (docs/identity.md).
-    private static Color AttrColour(float v)
-    {
-        int r = Mathf.RoundToInt(v);
-        if (r >= 20) return Hex(0xFFD60A);
-        if (r >= 16) return Hex(0xF2D878);
-        if (r >= 14) return Hex(0x4ED67E);
-        if (r >= 12) return Hex(0x7AEECA);
-        if (r >= 10) return Hex(0x3CC4F5);
-        if (r >= 8) return Hex(0x288CFF);
-        if (r >= 5) return Hex(0x8478E0);
-        return Hex(0x7A85A3);
-    }
+    private static Color AttrColour(float v) => Hex(Scale.Attr(v));
 
     public static void Install(Harmony h)
     {
@@ -164,23 +153,23 @@ internal static class Charts
         catch { }
     }
 
-    // FM paints each label's number in its own grade colours (lime, green, orange, red). Nathan 13 Dec
-    // 17:31: Data Hub graphs in Outlier's colours. The number keeps FM's grade, in Outlier's language:
-    // better = blue (light blue when only slightly), worse = orange (light orange when only slightly),
-    // level = text white. The number element is found once by its graded (saturated) colour and
-    // remembered, because after the first tint its colour is ours.
+    // FM paints each label's number in its own grade colours (lime, green, orange, red). The number keeps FM's grade in the
+    // scale's bands: better = good, worse = low, slightly either way = the steps between, level = text white. The number
+    // element is found once by its graded (saturated) colour and remembered, because after the first tint its colour is ours.
     private static readonly HashSet<IntPtr> ValueTexts = new();
-    private static readonly Color TintBetter = Hex(0x3B9BE8), TintBetterMild = Hex(0x8CC4F2), TintWorse = Hex(0xE07B39), TintWorseMild = Hex(0xF0A878), TintLevel = Hex(0xE3E8EE);
+    private static readonly Color TintLevel = Hex(0xE3E8EE);
 
     private static Color Tint(Color32 g)
     {
+        int own = Scale.GradeOf(g.r, g.g, g.b);
+        if (own >= 0) return own == 0 ? BandLow : own == 1 ? BandMid : BandGood;
         Color.RGBToHSV(g, out float h, out float sat, out float v);
         if (sat < 0.2f || v < 0.2f) return TintLevel;
         float deg = h * 360f;
-        if (deg >= 90f && deg <= 200f) return TintBetter;
-        if (deg >= 50f && deg < 90f) return TintBetterMild;
-        if (deg >= 22f && deg < 50f) return TintWorseMild;
-        if (deg < 22f || deg >= 300f) return TintWorse;
+        if (deg >= 90f && deg <= 200f) return BandGood;
+        if (deg >= 50f && deg < 90f) return Hex(Scale.At(5));
+        if (deg >= 22f && deg < 50f) return Hex(Scale.At(2));
+        if (deg < 22f || deg >= 300f) return BandLow;
         return TintLevel;
     }
 
@@ -631,12 +620,28 @@ internal static class Charts
         Color32 g;
         try { g = chart.GetLabelGradedColour(d); }
         catch { return Even; }
+        int own = Scale.GradeOf(g.r, g.g, g.b);
+        if (own >= 0) return own == 0 ? BandLow : own == 1 ? BandMid : BandGood;
         Color.RGBToHSV(g, out float h, out float s, out float v);
         if (s < 0.2f || v < 0.2f) return Even;
         float deg = h * 360f;
-        if (deg >= 65f && deg <= 200f) return BandGreen;
-        if (deg < 45f || deg >= 300f) return BandViolet;
-        return BandBlue;
+        if (deg >= 65f && deg <= 200f) return BandGood;
+        if (deg < 45f || deg >= 300f) return BandLow;
+        return BandMid;
+    }
+
+    // 0.10.0: the colours changed in game: every pizza's slices and numbers again
+    internal static void Recolour()
+    {
+        Seen.Clear();
+        foreach (var kv in Live)
+            try
+            {
+                if (kv.Value.panel == null) continue;
+                if (!Projection.Owns(kv.Value)) { Build(kv.Value); ColourNow(kv.Value); }
+                kv.Value.MarkDirtyRepaint();
+            }
+            catch { }
     }
 
     private static float Scaled(float v, float lo, float hi, bool neg)

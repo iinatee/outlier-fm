@@ -53,7 +53,7 @@ internal static class KeyFindings
     internal static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
     internal static readonly Color RowLine = Hex(0x1C2530);   // between rows: just enough to follow one across
     internal static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5);
-    internal static readonly Color Track = Hex(0x1F2935), Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
+    internal static readonly Color Track = Hex(0x1F2935), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
 
     // ---- model --------------------------------------------------------------
     internal sealed class Stat
@@ -817,7 +817,7 @@ internal static class KeyFindings
         // says its own scale under its caption
         var shownStats = new[] { m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
         Lbl(legend, KeyFor(shownStats), 12, Soft).style.marginRight = 4;
-        foreach (var (c, w) in ScoreBands) LegendSwatch(legend, c, w);
+        ScaleUi.BandKey(legend);
         LegendLine(legend, "Average");
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
     }
@@ -1097,7 +1097,7 @@ internal static class KeyFindings
                 var nm = NameLink(r, p.Raw, p.Name, 13.5f, k == 0 ? Text : Soft, k == 0);
                 nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.minWidth = 0;
                 string vt = mi == -1 ? Whole(e.V) : mi == -2 ? e.V.ToString("0.00", CultureInfo.InvariantCulture) : mi == -3 ? Whole(e.V) : e.V.ToString("0.00", CultureInfo.InvariantCulture);
-                Color vc = mi == -3 ? Band((int)e.V) : mi == -2 ? (e.V >= 7.5f ? Hex(0x4ED67E) : e.V >= 7.0f ? Hex(0x3CC4F5) : Soft) : Text;
+                Color vc = mi == -3 ? Band((int)e.V) : mi == -2 ? RatingCol(e.V) : Text;
                 var vl = Lbl(r, vt, 13.5f, vc, true);
                 vl.style.width = valueW; vl.style.flexShrink = 0; vl.style.marginLeft = gap; vl.style.unityTextAlign = TextAnchor.MiddleRight;
             }
@@ -1110,7 +1110,9 @@ internal static class KeyFindings
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
-    internal static Color Band(int p) => p >= 90 ? Hex(0xFFD60A) : p >= 65 ? Hex(0x4ED67E) : p >= 35 ? Hex(0x3CC4F5) : Hex(0x8478E0);
+    // a match rating: the good band from 7.5, the middle one from 7.0
+    internal static Color RatingCol(float r) { uint c = Scale.Rating(r); return c == 0 ? Soft : Hex(c); }
+    internal static Color Band(int p) => Hex(Scale.Band(p));
 
     internal static Color Family(League.Template t) => t?.Short switch
     {
@@ -1261,7 +1263,7 @@ internal static class KeyFindings
                     {
                         float rt = p.Rating;
                         Lbl(SquadCell(r, col.W, true), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
-                            rt >= 7.5f ? Hex(0x4ED67E) : rt >= 7.0f ? Hex(0x3CC4F5) : Soft, true);
+                            RatingCol(rt), true);
                         break;
                     }
                     case "score":
@@ -1314,8 +1316,12 @@ internal static class KeyFindings
                 }
             }
         }
-        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentiles: gold 90+, green 65\u201389, blue 35\u201364, violet under 35.", 12, Muted);
-        note.style.marginTop = 10;
+        var keyRow = Row(panel);   // 0.10.0: the bands' colours shown, not named in words
+        keyRow.style.alignItems = Align.Center; keyRow.style.marginTop = 10;
+        Lbl(keyRow, "Percentiles", 12, Soft);
+        ScaleUi.BandKey(keyRow);
+        var note = Lbl(keyRow, $"Grey minutes: under {League.MinMinutes}, too few to rate.", 12, Muted);
+        note.style.marginLeft = 18; note.style.flexShrink = 1;
         note.style.whiteSpace = WhiteSpace.Normal;
         _pinNext = pin;
     }
@@ -1618,7 +1624,7 @@ internal static class KeyFindings
             var dc = new VisualElement(); dc.style.width = cols.D; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
             float d = s.T - s.TC;
-            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Muted : d > 0 ? Charts.BandGreen : Charts.BandViolet;
+            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Muted : d > 0 ? Charts.BandGood : Charts.BandLow;
             if (!s.OwnAvg) dc.Add(dot);   // third review: FM gave no average, so no above or below (it showed "level")
         }
         return t;
@@ -2054,9 +2060,7 @@ internal static class KeyFindings
         }
     }
 
-    // One wording for the colour bands everywhere (Nathan 21:14: "make sure their names are all the same").
-    internal static readonly (Color C, string W)[] ScoreBands =
-        { (Hex(0xFFD60A), "90+"), (Hex(0x4ED67E), "65\u201389"), (Hex(0x3CC4F5), "35\u201364"), (Hex(0x8478E0), "Under 35") };
+    // The colour bands have one wording everywhere (Nathan 21:14: "make sure their names are all the same"): Scale.BandNames.
     internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
     internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100) club.";
     // 0.7.84: FM's pizza gives no clubs' figures, only its own comparison figure and chart scale (not the league's range).
@@ -2454,7 +2458,7 @@ internal static class KeyFindings
         chip.style.flexShrink = 0;
         if (string.IsNullOrEmpty(text)) { chip.style.display = DisplayStyle.None; return chip; }
         string t = text.ToLowerInvariant();
-        Color dot = t.Contains("better") ? Charts.BandGreen : t.Contains("worse") ? Charts.BandViolet : Muted;
+        Color dot = t.Contains("better") ? Charts.BandGood : t.Contains("worse") ? Charts.BandLow : Muted;
         chip.style.alignSelf = Align.FlexStart;
         chip.style.alignItems = Align.Center;
         chip.style.paddingTop = 4; chip.style.paddingBottom = 4;   // 21 Dec: a dot and its words, no box
@@ -2465,16 +2469,6 @@ internal static class KeyFindings
         chip.Add(d);
         Lbl(chip, text, 13, Text);
         return chip;
-    }
-
-    private static void LegendSwatch(VisualElement parent, Color c, string text)
-    {
-        var sw = new VisualElement();
-        sw.style.width = 12; sw.style.height = 12; sw.style.marginLeft = 18; sw.style.marginRight = 7;
-        sw.style.backgroundColor = c;
-        Radius(sw, 2);
-        parent.Add(sw);
-        Lbl(parent, text, 12, Soft);
     }
 
     private static void LegendLine(VisualElement parent, string text)

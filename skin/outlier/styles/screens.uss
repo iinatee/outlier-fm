@@ -224,7 +224,7 @@
     height: 90.91%;
     border-width: 2px;
     border-radius: 3px;
-    border-color: rgb(247, 186, 8);
+    border-color: var(--olr-attr-10);
 }
 
 .squad-planner-data-point-negative.squad-planner-data-point-negative.squad-planner-data-point-negative {
@@ -236,7 +236,7 @@
     height: 90.91%;
     border-width: 2px;
     border-radius: 3px;
-    border-color: rgb(241, 44, 44);
+    border-color: var(--olr-attr-1);
 }
 
 .squad-planner-data-point-positive.squad-planner-data-point-positive.squad-planner-data-point-positive {
@@ -248,10 +248,10 @@
     height: 90.91%;
     border-width: 2px;
     border-radius: 3px;
-    border-color: rgb(101, 228, 57);
+    border-color: var(--olr-attr-16);
 }
 
-/* Attribute colours: Nathan's scale (theme.uss), players and staff alike. With... */
+/* Attribute colours: the red-to-green scale (scale.uss), players and staff alike. With... */
 .olr-attr-1 { color: var(--olr-attr-1); }
 .olr-attr-5 { color: var(--olr-attr-5); }
 .olr-attr-8 { color: var(--olr-attr-8); }

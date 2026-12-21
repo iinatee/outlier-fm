@@ -1,46 +1,30 @@
-/* Outlier: Data Hub graphs in the percentile-band colours (Nathan 13 Dec 19:54: "I want these colours used for
-   the data hub", pointing at the hover card's data panel). The bands, as in the hover card, KF screen and pizzas:
-     gold   #FFD60A  top (90+ / much better)
-     green  #4ED67E  good (65+ / better)
-     blue   #3CC4F5  middle (35+ / level)
-     violet #8478E0  low (below 35 / worse)
-   Two-sided charts (scoring v conceding, for v against) use green for ours and violet for theirs.
-   Intensity ramps run violet -> blue -> green -> gold. Written by the plugin thread; selectors are FM's own
-   classes (ui-styles_assets_default + templates). Run tools_specificity.py on it like the other sheets.
-   Imported after datahub-look.uss, so the verdict chips here replace its blue/orange.
-   Not touched: Last Match two-team charts keep club colours (Nathan chose, 13 Dec 19:49). */
-
-/* Heat maps (FMHeatMap palette + key). */
-:root {
-    --colours-heat-maps-arrow-1-low: rgba(132, 120, 224, 0.18);
-    --colours-heat-maps-arrow-2: rgba(132, 120, 224, 0.55);
-    --colours-heat-maps-arrow-3: rgb(60, 196, 245);
-    --colours-heat-maps-arrow-4: rgb(78, 214, 126);
-    --colours-heat-maps-arrow-5: rgb(190, 222, 90);
-    --colours-heat-maps-arrow-6-high: rgb(255, 214, 10);
-}
+/* Outlier: Data Hub graphs in the percentile bands of the red-to-green scale (scale.uss), as in the hover card, Key
+   Findings and the pizzas: top 90+, good 65+, middle 35+, low below. Two-sided charts (scoring v conceding, for v against)
+   use good for ours and low for theirs. Selectors are FM's own classes; run tools_specificity.py on it like the others.
+   Imported after datahub-look.uss, so the verdict words here replace its blue/orange.
+   Not judgements, so not on the scale: the set-piece pie's three routines, and Last Match's two teams (club colours). */
 
 /* Zone bars (Team Analytics zone maps, set-piece first contacts): intensity 1-8. */
-.zone-map-bar-intensity-1.zone-map-bar-intensity-1.zone-map-bar-intensity-1 { background-color: rgba(132, 120, 224, 0.1); }
-.zone-map-bar-intensity-2.zone-map-bar-intensity-2.zone-map-bar-intensity-2 { background-color: rgba(132, 120, 224, 0.22); }
-.zone-map-bar-intensity-3.zone-map-bar-intensity-3.zone-map-bar-intensity-3 { background-color: rgba(60, 196, 245, 0.18); }
-.zone-map-bar-intensity-4.zone-map-bar-intensity-4.zone-map-bar-intensity-4 { background-color: rgba(60, 196, 245, 0.3); }
-.zone-map-bar-intensity-5.zone-map-bar-intensity-5.zone-map-bar-intensity-5 { background-color: rgba(78, 214, 126, 0.26); }
-.zone-map-bar-intensity-6.zone-map-bar-intensity-6.zone-map-bar-intensity-6 { background-color: rgba(78, 214, 126, 0.4); }
-.zone-map-bar-intensity-7.zone-map-bar-intensity-7.zone-map-bar-intensity-7 { background-color: rgba(255, 214, 10, 0.42); }
-.zone-map-bar-intensity-8.zone-map-bar-intensity-8.zone-map-bar-intensity-8 { background-color: rgba(255, 214, 10, 0.62); }
+.zone-map-bar-intensity-1.zone-map-bar-intensity-1.zone-map-bar-intensity-1 { background-color: var(--olr-band-low-a16); }
+.zone-map-bar-intensity-2.zone-map-bar-intensity-2.zone-map-bar-intensity-2 { background-color: var(--olr-band-low-a26); }
+.zone-map-bar-intensity-3.zone-map-bar-intensity-3.zone-map-bar-intensity-3 { background-color: var(--olr-band-middle-a16); }
+.zone-map-bar-intensity-4.zone-map-bar-intensity-4.zone-map-bar-intensity-4 { background-color: var(--olr-band-middle-a26); }
+.zone-map-bar-intensity-5.zone-map-bar-intensity-5.zone-map-bar-intensity-5 { background-color: var(--olr-band-good-a16); }
+.zone-map-bar-intensity-6.zone-map-bar-intensity-6.zone-map-bar-intensity-6 { background-color: var(--olr-band-good-a26); }
+.zone-map-bar-intensity-7.zone-map-bar-intensity-7.zone-map-bar-intensity-7 { background-color: var(--olr-band-top-a26); }
+.zone-map-bar-intensity-8.zone-map-bar-intensity-8.zone-map-bar-intensity-8 { background-color: var(--olr-band-top-a40); }
 .zonemap-label-background.zonemap-label-background.zonemap-label-background { background-color: rgb(15, 21, 29); }
 
 /* Goal Analysis, Positions boxes. */
 .team-report-goal-analysis-positions-item-goals-scoring.team-report-goal-analysis-positions-item-goals-scoring.team-report-goal-analysis-positions-item-goals-scoring {
-    background-color: rgba(78, 214, 126, 0.3);
-    border-color: rgb(78, 214, 126);
+    background-color: var(--olr-band-good-a26);
+    border-color: var(--olr-band-good);
     border-width: 1px;
     border-radius: 4px;
 }
 .team-report-goal-analysis-positions-item-goals-conceding.team-report-goal-analysis-positions-item-goals-conceding.team-report-goal-analysis-positions-item-goals-conceding {
-    background-color: rgba(132, 120, 224, 0.32);
-    border-color: rgb(132, 120, 224);
+    background-color: var(--olr-band-low-a26);
+    border-color: var(--olr-band-low);
     border-width: 1px;
     border-radius: 4px;
 }
@@ -51,21 +35,17 @@
     border-radius: 4px;
 }
 
-/* Goal Times bars. */
-.team-report-goal-analysis-goal-times-scoring.team-report-goal-analysis-goal-times-scoring.team-report-goal-analysis-goal-times-scoring { background-color: rgb(78, 214, 126); }
-.team-report-goal-analysis-goal-times-conceding.team-report-goal-analysis-goal-times-conceding.team-report-goal-analysis-goal-times-conceding { background-color: rgb(132, 120, 224); }
-
 /* Goal Areas and shot maps. */
-.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data { background-color: rgba(78, 214, 126, 0.24); }
-.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent { background-color: rgba(132, 120, 224, 0.28); }
+.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data { background-color: var(--olr-band-good-a26); }
+.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent { background-color: var(--olr-band-low-a26); }
 .data_display-graph-shotmap-data.data_display-graph-shotmap-data.data_display-graph-shotmap-data { border-color: rgb(62, 76, 94); }
 .data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout { border-color: rgb(62, 76, 94); }
-.shot-map-string.body-language-very-positive-text-colour.body-language-very-positive-text-colour.body-language-very-positive-text-colour { color: rgb(78, 214, 126); }
-.shot-map-string.general-performance-much-worse.general-performance-much-worse.general-performance-much-worse { color: rgb(170, 160, 240); }
+.shot-map-string.body-language-very-positive-text-colour.body-language-very-positive-text-colour.body-language-very-positive-text-colour { color: var(--olr-band-good); }
+.shot-map-string.general-performance-much-worse.general-performance-much-worse.general-performance-much-worse { color: var(--olr-band-low); }
 
 /* Formation Analysis: clear-cut chances for / against. */
-#ip-data-text { color: rgb(78, 214, 126); }
-#oop-data-text { color: rgb(132, 120, 224); }
+#ip-data-text { color: var(--olr-band-good); }
+#oop-data-text { color: var(--olr-band-low); }
 .team-report-formation-circle.team-report-formation-circle.team-report-formation-circle { background-color: rgb(169, 179, 192); }
 
 /* Set Pieces routine pie chart and legend. */
@@ -88,7 +68,7 @@
 }
 
 /* Verdicts (classes from the datahub_verdicts patch): their words in their band's colour, no box (Nathan 21 Dec: less
-   "tile-y"): much better gold, better green, level blue, worse violet. */
+   "tile-y"): much better top, better good, level middle, worse low. */
 .olr-verdict-bg-better2,
 .olr-verdict-bg-better1,
 .olr-verdict-bg-even,
@@ -109,19 +89,19 @@
     border-width: 0;
 }
 .olr-verdict-text-better2 {
-    color: rgb(255, 214, 10);
-    -unity-background-image-tint-color: rgb(255, 214, 10);
+    color: var(--olr-band-top);
+    -unity-background-image-tint-color: var(--olr-band-top);
 }
 .olr-verdict-text-better1 {
-    color: rgb(78, 214, 126);
-    -unity-background-image-tint-color: rgb(78, 214, 126);
+    color: var(--olr-band-good);
+    -unity-background-image-tint-color: var(--olr-band-good);
 }
 .olr-verdict-text-even {
-    color: rgb(60, 196, 245);
-    -unity-background-image-tint-color: rgb(60, 196, 245);
+    color: var(--olr-band-middle);
+    -unity-background-image-tint-color: var(--olr-band-middle);
 }
 .olr-verdict-text-worse1,
 .olr-verdict-text-worse2 {
-    color: rgb(150, 139, 232);
-    -unity-background-image-tint-color: rgb(150, 139, 232);
+    color: var(--olr-band-low);
+    -unity-background-image-tint-color: var(--olr-band-low);
 }

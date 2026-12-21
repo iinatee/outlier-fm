@@ -25,15 +25,15 @@
     margin-bottom: 0;
 }
 
-/* Training ability chart (GraphColour green/red/grey SIGradient): faint Outlier washes, not FM's 35% grass green. */
+/* Training ability chart (GraphColour green/red/grey SIGradient): faint washes of the scale, not FM's 35% grass green. */
 .gradient-training-overview-green.gradient-training-overview-green.gradient-training-overview-green {
-    --start-colour: rgba(78, 214, 126, 0.16);
-    --end-colour: rgba(78, 214, 126, 0.02);
+    --start-colour: var(--olr-attr-16-a16);
+    --end-colour: rgba(0, 0, 0, 0);
 }
 
 .gradient-training-overview-red.gradient-training-overview-red.gradient-training-overview-red {
-    --start-colour: rgba(226, 104, 104, 0.16);
-    --end-colour: rgba(226, 104, 104, 0.02);
+    --start-colour: var(--olr-attr-1-a16);
+    --end-colour: rgba(0, 0, 0, 0);
 }
 
 .gradient-training-overview-grey.gradient-training-overview-grey.gradient-training-overview-grey {

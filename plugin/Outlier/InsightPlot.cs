@@ -142,7 +142,7 @@ internal static class InsightPlot
         return null;
     }
 
-    internal static Color ChipColour(Insight.Plan p) => float.IsNaN(p.Score) ? Charts.BandBlue : Charts.Band(p.Score);
+    internal static Color ChipColour(Insight.Plan p) => float.IsNaN(p.Score) ? Charts.BandMid : Charts.Band(p.Score);
 
     // ---- each frame ------------------------------------------------------------------------------------------------
 
@@ -180,7 +180,7 @@ internal static class InsightPlot
     }
 
     // Moves when anything a graph may be waiting for has come: other tiles' figures, the league's players, club colours.
-    private static long Now() => unchecked((ClubFigures.Version * 1_000_003L + League.Reads) * 1_009L + ClubTint.Version);
+    private static long Now() => unchecked((ClubFigures.Version * 1_000_003L + League.Reads) * 1_009L + ClubTint.Version + 7_919L * Scale.Version);
 
     // True when it did real work (a layout), not only looked.
     private static bool Refresh(G g, float now)
@@ -205,7 +205,7 @@ internal static class InsightPlot
         sig = Now();
         g.Sig = complete ? sig : unchecked(sig * 31 + pts.Count(p => !string.IsNullOrEmpty(p.Name)));
         // the same names, games and other figures as drawn: another tile's figures moved the version on, nothing to redo
-        long data = 17 + tint.MarkRgb;
+        long data = 17 + tint.MarkRgb + 1_000_003L * Scale.Version;
         foreach (var p in pts) data = unchecked(((data * 31 + (p.Name ?? "").GetHashCode()) * 31 + p.Played.GetHashCode()) * 31 + p.Joined.GetHashCode());
         if (g.Shown && !sized && data == g.Data) return false;
         g.Data = data;
@@ -289,7 +289,7 @@ internal static class InsightPlot
         if (s == null) return;
         foreach (var q in s.Shapes)
         {
-            var c = KeyFindings.Hex(q.Rgb, q.A);
+            var c = KeyFindings.Hex(Scale.Live(q.Rgb), q.A);
             switch (q.Op)
             {
                 case InsightScene.Op.Rect:

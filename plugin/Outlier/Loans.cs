@@ -195,10 +195,10 @@ internal static class Loans
 
     private static Color StatusCol(string st) => st switch
     {
-        "On track" => Hex(0x4ED67E),
-        "Behind" => Hex(0xF2C14E),
-        "At risk" => Hex(0xE07B39),
-        "Not playing" => Hex(0xE05A5A),
+        "On track" => Hex(Scale.Good),
+        "Behind" => Hex(Scale.Mid),
+        "At risk" => Hex(Scale.At(1)),
+        "Not playing" => Hex(Scale.Low),
         _ => Muted,
     };
 
@@ -413,7 +413,7 @@ internal static class Loans
         if (attention.Count == 0)
         {
             Caption(colC, "NEEDS ATTENTION");
-            Lbl(colC, "Every loan is on track.", 13, Hex(0x4ED67E));
+            Lbl(colC, "Every loan is on track.", 13, Hex(Scale.Good));
         }
         else
         {
@@ -531,7 +531,7 @@ internal static class Loans
         {
             var fl = Row(box);
             fl.style.marginTop = 6; fl.style.flexWrap = Wrap.Wrap;
-            foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(0xE07B39), 0, 20, 10);
+            foreach (var f in p.Flags) Badge(fl, f.ToUpperInvariant(), Hex(0x2A1E16), Hex(Scale.At(1)), 0, 20, 10);
             for (int i = 0; i < fl.childCount; i++) fl[i].style.marginRight = 6;
         }
 
@@ -550,7 +550,7 @@ internal static class Loans
             if (p.Rating > 0)
             {
                 float d = p.Last5 - p.Rating;
-                var tc = d > 0.1f ? Hex(0x4ED67E) : d < -0.1f ? Hex(0xE07B39) : Soft;
+                var tc = d > 0.1f ? Hex(Scale.Good) : d < -0.1f ? Hex(Scale.Low) : Soft;
                 Big(rr, (d >= 0 ? "+" : "") + d.ToString("0.00", CultureInfo.InvariantCulture), d > 0.1f ? "improving" : d < -0.1f ? "falling" : "steady", tc);
             }
         }

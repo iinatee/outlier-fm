@@ -277,13 +277,13 @@ internal static class Compare
         }
     }
 
-    // 0.8.1 (WTS idea 16, mock-up v2's colours): each row reads across: a blue edge on the better player's value, an
-    // orange one on the other's (none on a tie or a missing value). An inner 3-unit edge on the outer side, so the
+    // 0.8.1 (WTS idea 16, mock-up v2's colours): each row reads across: an edge in the scale's good on the better player's
+    // value, in its low on the other's (none on a tie or a missing value). An inner 3-unit edge on the outer side, so the
     // value's text and the band colour it carries stay as they were.
     private static void Edge(Label cell, bool wins, bool loses, bool left)
     {
         if (!wins && !loses) return;
-        var c = wins ? Hex(0x3B9BE8) : Hex(0xE07B39);
+        var c = Hex(wins ? Scale.Good : Scale.Low);
         var st = cell.style;
         if (left) { st.borderLeftWidth = 3; st.borderLeftColor = c; st.paddingLeft = 6; }
         else { st.borderRightWidth = 3; st.borderRightColor = c; st.paddingRight = 6; }

@@ -319,8 +319,8 @@ internal static class Formations
             nameCell.style.flexGrow = 1.1f; nameCell.style.flexBasis = 0; nameCell.style.minWidth = 0; nameCell.style.alignItems = Align.Center; nameCell.style.paddingLeft = 6;
             var nl = Lbl(nameCell, f.Name == "" ? "Formation " + (f.Index + 1) : f.Name, 12.5f, isRated ? Text : Soft, true);
             nl.style.flexShrink = 1; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
-            if (f == best) Flag(nameCell, "BEST", Hex(0x4ED67E));
-            else if (f == worst) Flag(nameCell, "WORST", Hex(0xE07B39));
+            if (f == best) Flag(nameCell, "BEST", Hex(Scale.Good));
+            else if (f == worst) Flag(nameCell, "WORST", Hex(Scale.Low));
 
             var minCell = Row(r);
             minCell.style.flexGrow = 0.9f; minCell.style.flexBasis = 0; minCell.style.minWidth = 0; minCell.style.alignItems = Align.Center; minCell.style.paddingLeft = 6; minCell.style.paddingRight = 10;

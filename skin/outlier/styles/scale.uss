@@ -1,0 +1,541 @@
+/* Written by tools/scale_uss.py from plugin/Outlier/Scale.cs: change the colours there, not here.
+   The red-to-green scale of every attribute, rating and statistic (Nathan 21 Dec 2026), as eight steps by the lowest
+   attribute value of each, with washes at 16, 26 and 40%. Bands are the percentile bands: under 35, 35-64, 65-89, 90+. */
+:root {
+    --olr-attr-1: #EE5958;
+    --olr-attr-1-a16: rgba(238, 89, 88, 0.16);
+    --olr-attr-1-a26: rgba(238, 89, 88, 0.26);
+    --olr-attr-1-a40: rgba(238, 89, 88, 0.40);
+    --olr-attr-5: #F5774F;
+    --olr-attr-5-a16: rgba(245, 119, 79, 0.16);
+    --olr-attr-5-a26: rgba(245, 119, 79, 0.26);
+    --olr-attr-5-a40: rgba(245, 119, 79, 0.40);
+    --olr-attr-8: #FA9749;
+    --olr-attr-8-a16: rgba(250, 151, 73, 0.16);
+    --olr-attr-8-a26: rgba(250, 151, 73, 0.26);
+    --olr-attr-8-a40: rgba(250, 151, 73, 0.40);
+    --olr-attr-10: #FABB41;
+    --olr-attr-10-a16: rgba(250, 187, 65, 0.16);
+    --olr-attr-10-a26: rgba(250, 187, 65, 0.26);
+    --olr-attr-10-a40: rgba(250, 187, 65, 0.40);
+    --olr-attr-12: #E2D552;
+    --olr-attr-12-a16: rgba(226, 213, 82, 0.16);
+    --olr-attr-12-a26: rgba(226, 213, 82, 0.26);
+    --olr-attr-12-a40: rgba(226, 213, 82, 0.40);
+    --olr-attr-14: #B8D85C;
+    --olr-attr-14-a16: rgba(184, 216, 92, 0.16);
+    --olr-attr-14-a26: rgba(184, 216, 92, 0.26);
+    --olr-attr-14-a40: rgba(184, 216, 92, 0.40);
+    --olr-attr-16: #77D163;
+    --olr-attr-16-a16: rgba(119, 209, 99, 0.16);
+    --olr-attr-16-a26: rgba(119, 209, 99, 0.26);
+    --olr-attr-16-a40: rgba(119, 209, 99, 0.40);
+    --olr-attr-20: #66F0A6;
+    --olr-attr-20-a16: rgba(102, 240, 166, 0.16);
+    --olr-attr-20-a26: rgba(102, 240, 166, 0.26);
+    --olr-attr-20-a40: rgba(102, 240, 166, 0.40);
+    --olr-band-low: var(--olr-attr-1);
+    --olr-band-low-a16: var(--olr-attr-1-a16);
+    --olr-band-low-a26: var(--olr-attr-1-a26);
+    --olr-band-low-a40: var(--olr-attr-1-a40);
+    --olr-band-middle: var(--olr-attr-10);
+    --olr-band-middle-a16: var(--olr-attr-10-a16);
+    --olr-band-middle-a26: var(--olr-attr-10-a26);
+    --olr-band-middle-a40: var(--olr-attr-10-a40);
+    --olr-band-good: var(--olr-attr-16);
+    --olr-band-good-a16: var(--olr-attr-16-a16);
+    --olr-band-good-a26: var(--olr-attr-16-a26);
+    --olr-band-good-a40: var(--olr-attr-16-a40);
+    --olr-band-top: var(--olr-attr-20);
+    --olr-band-top-a16: var(--olr-attr-20-a16);
+    --olr-band-top-a26: var(--olr-attr-20-a26);
+    --olr-band-top-a40: var(--olr-attr-20-a40);
+}
+/* FM's own red-to-green variables */
+:root {
+    --colours-linear-scale-strong-1: var(--olr-attr-1);
+    --colours-linear-scale-strong-1-alpha-16: var(--olr-attr-1-a16);
+    --colours-linear-scale-soft-1: var(--olr-attr-1-a26);
+    --colours-data-linear-scale-strong-ondark-1: var(--olr-attr-1);
+    --colours-data-linear-scale-soft-ondark-1: var(--olr-attr-1-a26);
+    --colours-linear-scale-strong-2: var(--olr-attr-5);
+    --colours-linear-scale-strong-2-alpha-16: var(--olr-attr-5-a16);
+    --colours-linear-scale-soft-2: var(--olr-attr-5-a26);
+    --colours-data-linear-scale-strong-ondark-2: var(--olr-attr-5);
+    --colours-data-linear-scale-soft-ondark-2: var(--olr-attr-5-a26);
+    --colours-linear-scale-strong-3: var(--olr-attr-8);
+    --colours-linear-scale-strong-3-alpha-16: var(--olr-attr-8-a16);
+    --colours-linear-scale-soft-3: var(--olr-attr-8-a26);
+    --colours-data-linear-scale-strong-ondark-3: var(--olr-attr-8);
+    --colours-data-linear-scale-soft-ondark-3: var(--olr-attr-8-a26);
+    --colours-linear-scale-strong-4: var(--olr-attr-10);
+    --colours-linear-scale-strong-4-alpha-16: var(--olr-attr-10-a16);
+    --colours-linear-scale-soft-4: var(--olr-attr-10-a26);
+    --colours-data-linear-scale-strong-ondark-4: var(--olr-attr-10);
+    --colours-data-linear-scale-soft-ondark-4: var(--olr-attr-10-a26);
+    --colours-linear-scale-strong-5: var(--olr-attr-10);
+    --colours-linear-scale-strong-5-alpha-16: var(--olr-attr-10-a16);
+    --colours-linear-scale-soft-5: var(--olr-attr-10-a26);
+    --colours-data-linear-scale-strong-ondark-5: var(--olr-attr-10);
+    --colours-data-linear-scale-soft-ondark-5: var(--olr-attr-10-a26);
+    --colours-linear-scale-strong-6: var(--olr-attr-12);
+    --colours-linear-scale-strong-6-alpha-16: var(--olr-attr-12-a16);
+    --colours-linear-scale-soft-6: var(--olr-attr-12-a26);
+    --colours-data-linear-scale-strong-ondark-6: var(--olr-attr-12);
+    --colours-data-linear-scale-soft-ondark-6: var(--olr-attr-12-a26);
+    --colours-linear-scale-strong-7: var(--olr-attr-12);
+    --colours-linear-scale-strong-7-alpha-16: var(--olr-attr-12-a16);
+    --colours-linear-scale-soft-7: var(--olr-attr-12-a26);
+    --colours-data-linear-scale-strong-ondark-7: var(--olr-attr-12);
+    --colours-data-linear-scale-soft-ondark-7: var(--olr-attr-12-a26);
+    --colours-linear-scale-strong-8: var(--olr-attr-14);
+    --colours-linear-scale-strong-8-alpha-16: var(--olr-attr-14-a16);
+    --colours-linear-scale-soft-8: var(--olr-attr-14-a26);
+    --colours-data-linear-scale-strong-ondark-8: var(--olr-attr-14);
+    --colours-data-linear-scale-soft-ondark-8: var(--olr-attr-14-a26);
+    --colours-linear-scale-strong-9: var(--olr-attr-16);
+    --colours-linear-scale-strong-9-alpha-16: var(--olr-attr-16-a16);
+    --colours-linear-scale-soft-9: var(--olr-attr-16-a26);
+    --colours-data-linear-scale-strong-ondark-9: var(--olr-attr-16);
+    --colours-data-linear-scale-soft-ondark-9: var(--olr-attr-16-a26);
+    --colours-linear-scale-strong-10: var(--olr-attr-20);
+    --colours-linear-scale-strong-10-alpha-16: var(--olr-attr-20-a16);
+    --colours-linear-scale-soft-10: var(--olr-attr-20-a26);
+    --colours-data-linear-scale-strong-ondark-10: var(--olr-attr-20);
+    --colours-data-linear-scale-soft-ondark-10: var(--olr-attr-20-a26);
+    --colours-linear-scale-strong-1-alpha-26: var(--olr-attr-1-a26);
+    --colours-linear-scale-strong-2-alpha-26: var(--olr-attr-5-a26);
+    --colours-linear-scale-strong-4-alpha-26: var(--olr-attr-10-a26);
+    --colours-linear-scale-strong-7-alpha-26: var(--olr-attr-12-a26);
+    --colours-linear-scale-strong-8-alpha-26: var(--olr-attr-14-a26);
+    --colours-linear-scale-strong-10-alpha-26: var(--olr-attr-20-a26);
+    --colours-linear-scale-strong-5-alpha-35: var(--olr-attr-20-a40);
+    --colours-linear-scale-strong-5-alpha-80: var(--olr-attr-20);
+    --colours-linear-scale-1: var(--olr-attr-1);
+    --colours-linear-scale-3: var(--olr-attr-5);
+    --colours-linear-scale-4: var(--olr-attr-5);
+    --colours-linear-scale-5: var(--olr-attr-8);
+    --colours-linear-scale-6: var(--olr-attr-8);
+    --colours-linear-scale-7: var(--olr-attr-10);
+    --colours-linear-scale-8: var(--olr-attr-10);
+    --colours-linear-scale-9: var(--olr-attr-10);
+    --colours-linear-scale-10: var(--olr-attr-10);
+    --colours-linear-scale-11: var(--olr-attr-12);
+    --colours-linear-scale-12: var(--olr-attr-12);
+    --colours-linear-scale-15: var(--olr-attr-14);
+    --colours-linear-scale-16: var(--olr-attr-14);
+    --colours-linear-scale-17: var(--olr-attr-16);
+    --colours-linear-scale-19: var(--olr-attr-20);
+    --colours-linear-scale-20: var(--olr-attr-20);
+    --colours-linear-scale-1-alpha-16: var(--olr-attr-1-a16);
+    --colours-linear-scale-3-alpha-16: var(--olr-attr-5-a16);
+    --colours-linear-scale-6-alpha-16: var(--olr-attr-8-a16);
+    --colours-linear-scale-10-alpha-16: var(--olr-attr-10-a16);
+    --colours-linear-scale-12-alpha-16: var(--olr-attr-12-a16);
+    --colours-linear-scale-13-alpha-16: var(--olr-attr-12-a16);
+    --colours-linear-scale-16-alpha-16: var(--olr-attr-14-a16);
+    --colours-linear-scale-20-alpha-16: var(--olr-attr-20-a16);
+    --communication-feedback-positive: var(--olr-band-good);
+    --communication-status-positive: var(--olr-band-good);
+    --communication-feedback-negative: var(--olr-band-low);
+    --status-coaching-adjective-ratings-unsuited-text: var(--olr-attr-1);
+    --status-coaching-adjective-ratings-unsuited-surface: var(--olr-attr-1-a16);
+    --communication-coaching-adjective-ratings-unsuited-text: var(--olr-attr-1);
+    --communication-coaching-adjective-ratings-unsuited-surface: var(--olr-attr-1-a16);
+    --status-coaching-adjective-ratings-reasonable-text: var(--olr-attr-5);
+    --status-coaching-adjective-ratings-reasonable-surface: var(--olr-attr-5-a16);
+    --communication-coaching-adjective-ratings-reasonable-text: var(--olr-attr-5);
+    --communication-coaching-adjective-ratings-reasonable-surface: var(--olr-attr-5-a16);
+    --status-coaching-adjective-ratings-competent-text: var(--olr-attr-8);
+    --status-coaching-adjective-ratings-competent-surface: var(--olr-attr-8-a16);
+    --communication-coaching-adjective-ratings-competent-text: var(--olr-attr-8);
+    --communication-coaching-adjective-ratings-competent-surface: var(--olr-attr-8-a16);
+    --status-coaching-adjective-ratings-average-text: var(--olr-attr-10);
+    --status-coaching-adjective-ratings-average-surface: var(--olr-attr-10-a16);
+    --communication-coaching-adjective-ratings-average-text: var(--olr-attr-10);
+    --communication-coaching-adjective-ratings-average-surface: var(--olr-attr-10-a16);
+    --status-coaching-adjective-ratings-good-text: var(--olr-attr-12);
+    --status-coaching-adjective-ratings-good-surface: var(--olr-attr-12-a16);
+    --communication-coaching-adjective-ratings-good-text: var(--olr-attr-12);
+    --communication-coaching-adjective-ratings-good-surface: var(--olr-attr-12-a16);
+    --status-coaching-adjective-ratings-very-good-text: var(--olr-attr-14);
+    --status-coaching-adjective-ratings-very-good-surface: var(--olr-attr-14-a16);
+    --communication-coaching-adjective-ratings-very-good-text: var(--olr-attr-14);
+    --communication-coaching-adjective-ratings-very-good-surface: var(--olr-attr-14-a16);
+    --status-coaching-adjective-ratings-outstanding-text: var(--olr-attr-16);
+    --status-coaching-adjective-ratings-outstanding-surface: var(--olr-attr-16-a16);
+    --communication-coaching-adjective-ratings-outstanding-text: var(--olr-attr-16);
+    --communication-coaching-adjective-ratings-outstanding-surface: var(--olr-attr-16-a16);
+    --status-coaching-adjective-ratings-elite-text: var(--olr-attr-20);
+    --status-coaching-adjective-ratings-elite-surface: var(--olr-attr-20-a16);
+    --communication-coaching-adjective-ratings-elite-text: var(--olr-attr-20);
+    --communication-coaching-adjective-ratings-elite-surface: var(--olr-attr-20-a16);
+    --theme-color-red-soft-soft: var(--olr-attr-1);
+    --theme-color-red-soft-surface: var(--olr-attr-1-a26);
+    --theme-color-orange-soft-soft: var(--olr-attr-8);
+    --theme-color-orange-soft-surface: var(--olr-attr-8-a26);
+    --theme-color-yellow-soft-soft: var(--olr-attr-10);
+    --theme-color-yellow-soft-surface: var(--olr-attr-10-a26);
+    --theme-color-lime-soft-soft: var(--olr-attr-14);
+    --theme-color-lime-soft-surface: var(--olr-attr-14-a26);
+    --theme-color-green-soft-soft: var(--olr-attr-16);
+    --theme-color-green-soft-surface: var(--olr-attr-16-a26);
+    --data-average-rating-surface-0-6: var(--olr-attr-1-a40);
+    --data-average-rating-surface-6-7: var(--olr-attr-8-a40);
+    --data-average-rating-surface-7-8: var(--olr-attr-12-a40);
+    --data-average-rating-surface-8-9: var(--olr-attr-16-a40);
+    --data-average-rating-surface-9-10: var(--olr-attr-20-a40);
+    --colours-data-ratings-average-rating-bad: var(--olr-attr-1);
+    --colours-data-ratings-average-rating-good: var(--olr-attr-14);
+    --colours-data-ratings-average-rating-excellent: var(--olr-attr-20);
+    --data-player-stats-1-5: var(--olr-attr-1);
+    --data-player-stats-6-10: var(--olr-attr-8);
+    --data-player-stats-11-15: var(--olr-attr-12);
+    --data-player-stats-16-20: var(--olr-attr-16);
+    --data-player-stats-1: var(--olr-attr-1);
+    --data-player-stats-2: var(--olr-attr-8);
+    --data-player-stats-3: var(--olr-attr-12);
+    --data-player-stats-4: var(--olr-attr-16);
+    --colours-heat-maps-arrow-1-low: var(--olr-attr-1-a16);
+    --colours-heat-maps-arrow-2: var(--olr-attr-1-a40);
+    --colours-heat-maps-arrow-3: var(--olr-attr-8);
+    --colours-heat-maps-arrow-4: var(--olr-attr-10);
+    --colours-heat-maps-arrow-5: var(--olr-attr-14);
+    --colours-heat-maps-arrow-6-high: var(--olr-attr-20);
+}
+/* FM's classes that judge something in a fixed colour */
+.very-positive-text-colour.very-positive-text-colour,
+.coaching-rating-elite-text-colour.coaching-rating-elite-text-colour,
+.coaching-rating-elite.coaching-rating-elite,
+.happiness-delighted-text-colour.happiness-delighted-text-colour,
+.relationship-with-you-text-colour-very-close.relationship-with-you-text-colour-very-close,
+.general-performance-much-better.general-performance-much-better,
+.job-security-secure-text.job-security-secure-text,
+.training-improvement-very-good-color.training-improvement-very-good-color,
+.position-attribute-rating-label-natural.position-attribute-rating-label-natural,
+.tactical-effectiveness-text-10.tactical-effectiveness-text-10 { color: var(--olr-attr-20); }
+.coaching-rating-outstanding-text-colour.coaching-rating-outstanding-text-colour,
+.coaching-rating-outstanding.coaching-rating-outstanding,
+.player-interest-green.player-interest-green,
+.squad-dynamics-pro-con-positive-text.squad-dynamics-pro-con-positive-text,
+.club-vision-text-colour-positive.club-vision-text-colour-positive,
+.fitness-test-result-text-colour-pass.fitness-test-result-text-colour-pass,
+.transfer-overview-open-text.transfer-overview-open-text,
+.transfer-status-category-available.transfer-status-category-available,
+.finances-projection-text-color-positive.finances-projection-text-color-positive,
+.injury-risk-text-colour-none.injury-risk-text-colour-none,
+.work-permit-accept-colour.work-permit-accept-colour,
+.scouting-pros-text.scouting-pros-text,
+.team-report-form-win.team-report-form-win,
+.thematic-accent-green.thematic-accent-green,
+.tactical-effectiveness-text-9.tactical-effectiveness-text-9 { color: var(--olr-attr-16); }
+.positive-text-colour.positive-text-colour,
+.coaching-rating-very-good-text-colour.coaching-rating-very-good-text-colour,
+.coaching-rating-very-good.coaching-rating-very-good,
+.happiness-very-happy-text-colour.happiness-very-happy-text-colour,
+.relationship-with-you-text-colour-acquaintance.relationship-with-you-text-colour-acquaintance,
+.relationship-with-you-text-colour-close.relationship-with-you-text-colour-close,
+.general-performance-better.general-performance-better,
+.job-security-stable-text.job-security-stable-text,
+.player-interest-lime.player-interest-lime,
+.club-vision-text-colour-slightly-positive.club-vision-text-colour-slightly-positive,
+.thematic-accent-lime.thematic-accent-lime,
+.tactical-effectiveness-text-8.tactical-effectiveness-text-8 { color: var(--olr-attr-14); }
+.coaching-rating-good-text-colour.coaching-rating-good-text-colour,
+.coaching-rating-good.coaching-rating-good,
+.training-improvement-good-color.training-improvement-good-color,
+.tactical-effectiveness-text-7.tactical-effectiveness-text-7 { color: var(--olr-attr-12); }
+.coaching-rating-average-text-colour.coaching-rating-average-text-colour,
+.coaching-rating-average.coaching-rating-average,
+.happiness-happy-text-colour.happiness-happy-text-colour,
+.relationship-with-you-text-colour-distant.relationship-with-you-text-colour-distant,
+.general-performance-average.general-performance-average,
+.job-security-insecure-text.job-security-insecure-text,
+.player-interest-yellow.player-interest-yellow,
+.club-vision-text-colour-neutral.club-vision-text-colour-neutral,
+.fitness-test-result-text-colour-partial-pass.fitness-test-result-text-colour-partial-pass,
+.squad-dynamics-pro-con-neutral-text.squad-dynamics-pro-con-neutral-text,
+.transfer-overview-restrict-text.transfer-overview-restrict-text,
+.team-report-form-draw.team-report-form-draw,
+.thematic-accent-yellow.thematic-accent-yellow,
+.tactical-effectiveness-text-5.tactical-effectiveness-text-5,
+.tactical-effectiveness-text-6.tactical-effectiveness-text-6 { color: var(--olr-attr-10); }
+.negative-text-colour.negative-text-colour,
+.coaching-rating-competent-text-colour.coaching-rating-competent-text-colour,
+.coaching-rating-competent.coaching-rating-competent,
+.training-improvement-poor-color.training-improvement-poor-color,
+.tactical-effectiveness-text-4.tactical-effectiveness-text-4 { color: var(--olr-attr-8); }
+.coaching-rating-reasonable-text-colour.coaching-rating-reasonable-text-colour,
+.coaching-rating-reasonable.coaching-rating-reasonable,
+.happiness-unhappy-text-colour.happiness-unhappy-text-colour,
+.relationship-with-you-text-colour-adversary.relationship-with-you-text-colour-adversary,
+.general-performance-worse.general-performance-worse,
+.job-security-very-insecure-text.job-security-very-insecure-text,
+.player-interest-orange.player-interest-orange,
+.club-vision-text-colour-slightly-negative.club-vision-text-colour-slightly-negative,
+.training-improvement-very-poor-color.training-improvement-very-poor-color,
+.thematic-accent-orange.thematic-accent-orange,
+.tactical-effectiveness-text-3.tactical-effectiveness-text-3 { color: var(--olr-attr-5); }
+.very-negative-text-colour.very-negative-text-colour,
+.coaching-rating-unsuited-text-colour.coaching-rating-unsuited-text-colour,
+.coaching-rating-unsuited.coaching-rating-unsuited,
+.general-performance-much-worse.general-performance-much-worse,
+.player-interest-red.player-interest-red,
+.squad-dynamics-pro-con-negative-text.squad-dynamics-pro-con-negative-text,
+.fitness-test-result-text-colour-fail.fitness-test-result-text-colour-fail,
+.injury-severity-text-colour-major.injury-severity-text-colour-major,
+.transfer-overview-closed-text.transfer-overview-closed-text,
+.transfer-status-category-unavailable.transfer-status-category-unavailable,
+.finances-projection-text-color-negative.finances-projection-text-color-negative,
+.training-improvement-terrible-color.training-improvement-terrible-color,
+.work-permit-decline-colour.work-permit-decline-colour,
+.emoticon-text-colour-negative.emoticon-text-colour-negative,
+.scouting-cons-text.scouting-cons-text,
+.thematic-accent-red.thematic-accent-red,
+.tactical-effectiveness-text-1.tactical-effectiveness-text-1,
+.tactical-effectiveness-text-2.tactical-effectiveness-text-2 { color: var(--olr-attr-1); }
+.very-positive-background-image-tint-colour.very-positive-background-image-tint-colour,
+.relationship-with-you-icon-colour-very-close.relationship-with-you-icon-colour-very-close,
+.general-performance-icon-much-better.general-performance-icon-much-better,
+.opinion-of-you-icon-colour-very-close.opinion-of-you-icon-colour-very-close,
+.team-comparison-rating-best-thumb-colour.team-comparison-rating-best-thumb-colour,
+.position-attribute-rating-label-natural.position-attribute-rating-label-natural { -unity-background-image-tint-color: var(--olr-attr-20); }
+.thumbs-up-background-image-tint-colour.thumbs-up-background-image-tint-colour,
+.pro-item.pro-item,
+.finance_arrow_up.finance_arrow_up,
+.fitness-test-result-image-colour-pass.fitness-test-result-image-colour-pass,
+.work-permit-accept-colour.work-permit-accept-colour,
+.thematic-accent-green.thematic-accent-green { -unity-background-image-tint-color: var(--olr-attr-16); }
+.relationship-with-you-icon-colour-acquaintance.relationship-with-you-icon-colour-acquaintance,
+.relationship-with-you-icon-colour-close.relationship-with-you-icon-colour-close,
+.general-performance-icon-better.general-performance-icon-better,
+.thematic-accent-lime.thematic-accent-lime { -unity-background-image-tint-color: var(--olr-attr-14); }
+.relationship-with-you-icon-colour-distant.relationship-with-you-icon-colour-distant,
+.general-performance-icon-average.general-performance-icon-average,
+.fitness-test-result-image-colour-partial-pass.fitness-test-result-image-colour-partial-pass,
+.squad-dynamics-pro-con-neutral.squad-dynamics-pro-con-neutral,
+.thematic-accent-yellow.thematic-accent-yellow { -unity-background-image-tint-color: var(--olr-attr-10); }
+.relationship-with-you-icon-colour-adversary.relationship-with-you-icon-colour-adversary,
+.general-performance-icon-worse.general-performance-icon-worse,
+.injury-availability-image-colour-light-training.injury-availability-image-colour-light-training,
+.thematic-accent-orange.thematic-accent-orange { -unity-background-image-tint-color: var(--olr-attr-5); }
+.very-negative-background-image-tint-colour.very-negative-background-image-tint-colour,
+.thumbs-down-background-image-tint-colour.thumbs-down-background-image-tint-colour,
+.con-item.con-item,
+.finance_arrow_down.finance_arrow_down,
+.relationship-with-you-icon-colour-rival.relationship-with-you-icon-colour-rival,
+.general-performance-icon-much-worse.general-performance-icon-much-worse,
+.fitness-test-result-image-colour-fail.fitness-test-result-image-colour-fail,
+.squad-dynamics-pro-con-negative.squad-dynamics-pro-con-negative,
+.injury-severity-image-colour-major.injury-severity-image-colour-major,
+.injury-availability-image-colour-out.injury-availability-image-colour-out,
+.work-permit-decline-colour.work-permit-decline-colour,
+.thematic-accent-red.thematic-accent-red { -unity-background-image-tint-color: var(--olr-attr-1); }
+.happiness-delighted-colour.happiness-delighted-colour { background-color: var(--olr-attr-20-a40); }
+.happiness-very-happy-colour.happiness-very-happy-colour { background-color: var(--olr-attr-14-a40); }
+.happiness-happy-colour.happiness-happy-colour,
+.match-outcome-chip-draw.match-outcome-chip-draw { background-color: var(--olr-attr-10-a40); }
+.happiness-unhappy-colour.happiness-unhappy-colour { background-color: var(--olr-attr-5-a40); }
+.happiness-very-unhappy-colour.happiness-very-unhappy-colour { background-color: var(--olr-attr-1-a40); }
+.injury-risk-background-colour-none.injury-risk-background-colour-none,
+.club-vision-background-colour-positive.club-vision-background-colour-positive,
+.fitness-test-result-background-colour-pass.fitness-test-result-background-colour-pass,
+.recruitment-player-scouted-grade-header--has-report.recruitment-player-scouted-grade-header--has-report,
+.atmosphere-background-color-6.atmosphere-background-color-6,
+.atmosphere-background-color-7.atmosphere-background-color-7 { background-color: var(--olr-attr-16-a16); }
+.injury-risk-background-colour-low.injury-risk-background-colour-low,
+.club-vision-background-colour-slightly-positive.club-vision-background-colour-slightly-positive,
+.atmosphere-background-color-4.atmosphere-background-color-4,
+.atmosphere-background-color-5.atmosphere-background-color-5 { background-color: var(--olr-attr-14-a16); }
+.club-vision-background-colour-neutral.club-vision-background-colour-neutral,
+.position-depth-and-quality-colour-average.position-depth-and-quality-colour-average { background-color: var(--olr-attr-10-a16); }
+.club-vision-background-colour-slightly-negative.club-vision-background-colour-slightly-negative,
+.atmosphere-background-color-2.atmosphere-background-color-2,
+.atmosphere-background-color-3.atmosphere-background-color-3 { background-color: var(--olr-attr-5-a16); }
+.club-vision-background-colour-negative.club-vision-background-colour-negative,
+.fitness-test-result-background-colour-fail.fitness-test-result-background-colour-fail,
+.atmosphere-background-color-0.atmosphere-background-color-0,
+.atmosphere-background-color-1.atmosphere-background-color-1 { background-color: var(--olr-attr-1-a16); }
+.position-depth-image-color--good.position-depth-image-color--good { -unity-background-image-tint-color: var(--olr-attr-16-a16); }
+.position-depth-image-color--average.position-depth-image-color--average { -unity-background-image-tint-color: var(--olr-attr-10-a16); }
+.position-depth-image-color--bad.position-depth-image-color--bad { -unity-background-image-tint-color: var(--olr-attr-1-a16); }
+.team-report-goal-analysis-goal-times-scoring.team-report-goal-analysis-goal-times-scoring { background-color: var(--olr-attr-16); }
+.team-report-goal-analysis-goal-times-conceding.team-report-goal-analysis-goal-times-conceding { background-color: var(--olr-attr-1); }
+.siradialgauge-siradialgauge-dark_green.siradialgauge-siradialgauge-dark_green { --current-colour: var(--olr-attr-16); }
+.siradialgauge-siradialgauge-red.siradialgauge-siradialgauge-red { --current-colour: var(--olr-attr-1); }
+.injury-risk-siradialgauge-colour-none.injury-risk-siradialgauge-colour-none { --current-colour: var(--olr-attr-16); }
+.injury-risk-siradialgauge-colour-low.injury-risk-siradialgauge-colour-low { --current-colour: var(--olr-attr-14); }
+.promise-progress-dark_green.sitext.sitext.sitext { color: var(--olr-attr-16); }
+.promise-progress-red.sitext.sitext.sitext { color: var(--olr-attr-1); }
+.promise-progress-dark_green.unity-image.unity-image.unity-image { -unity-background-image-tint-color: var(--olr-attr-16); }
+.promise-progress-red.unity-image.unity-image.unity-image { -unity-background-image-tint-color: var(--olr-attr-1); }
+.staff-limit-increased .sitext.sitext.sitext { color: var(--olr-attr-16); }
+.staff-limit-decreased .sitext.sitext.sitext { color: var(--olr-attr-1); }
+.nation-site-team-rankings-positive-gradient.nation-site-team-rankings-positive-gradient { --start-colour: var(--olr-attr-16-a26); }
+.nation-site-team-rankings-negative-gradient.nation-site-team-rankings-negative-gradient { --start-colour: var(--olr-attr-1-a26); }
+.speech-bubble-positive-gradient.speech-bubble-positive-gradient { --start-colour: var(--olr-attr-16-a40); --end-colour: var(--olr-attr-16-a16); }
+.speech-bubble-minor-warning-gradient.speech-bubble-minor-warning-gradient { --start-colour: var(--olr-attr-14-a40); --end-colour: var(--olr-attr-14-a16); }
+.speech-bubble-major-warning-gradient.speech-bubble-major-warning-gradient { --start-colour: var(--olr-attr-5-a40); --end-colour: var(--olr-attr-5-a16); }
+.speech-bubble-negative-gradient.speech-bubble-negative-gradient { --start-colour: var(--olr-attr-1-a40); --end-colour: var(--olr-attr-1-a16); }
+.data_display-graphs-bar_chart-bar.form_bar_range_0_to_59.form_bar_range_0_to_59.form_bar_range_0_to_59 { background-color: var(--olr-attr-1); }
+.data_display-graphs-bar_chart-bar.form_bar_range_60_to_70.form_bar_range_60_to_70.form_bar_range_60_to_70 { background-color: var(--olr-attr-10); }
+.data_display-graphs-bar_chart-bar.form_bar_range_70_to_80.form_bar_range_70_to_80.form_bar_range_70_to_80 { background-color: var(--olr-attr-14); }
+.data_display-graphs-bar_chart-bar.form_bar_range_80_to_90.form_bar_range_80_to_90.form_bar_range_80_to_90 { background-color: var(--olr-attr-16); }
+.data_display-graphs-bar_chart-bar.form_bar_range_90_to_100.form_bar_range_90_to_100.form_bar_range_90_to_100 { background-color: var(--olr-attr-20); }
+/* The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */
+/* Soft */
+.olr-scale-soft {
+    --olr-attr-1: #DB7775;
+    --olr-attr-1-a16: rgba(219, 119, 117, 0.16);
+    --olr-attr-1-a26: rgba(219, 119, 117, 0.26);
+    --olr-attr-1-a40: rgba(219, 119, 117, 0.40);
+    --olr-attr-5: #E38F74;
+    --olr-attr-5-a16: rgba(227, 143, 116, 0.16);
+    --olr-attr-5-a26: rgba(227, 143, 116, 0.26);
+    --olr-attr-5-a40: rgba(227, 143, 116, 0.40);
+    --olr-attr-8: #E8A776;
+    --olr-attr-8-a16: rgba(232, 167, 118, 0.16);
+    --olr-attr-8-a26: rgba(232, 167, 118, 0.26);
+    --olr-attr-8-a40: rgba(232, 167, 118, 0.40);
+    --olr-attr-10: #EBC57D;
+    --olr-attr-10-a16: rgba(235, 197, 125, 0.16);
+    --olr-attr-10-a26: rgba(235, 197, 125, 0.26);
+    --olr-attr-10-a40: rgba(235, 197, 125, 0.40);
+    --olr-attr-12: #DED88A;
+    --olr-attr-12-a16: rgba(222, 216, 138, 0.16);
+    --olr-attr-12-a26: rgba(222, 216, 138, 0.26);
+    --olr-attr-12-a40: rgba(222, 216, 138, 0.40);
+    --olr-attr-14: #BBD78A;
+    --olr-attr-14-a16: rgba(187, 215, 138, 0.16);
+    --olr-attr-14-a26: rgba(187, 215, 138, 0.26);
+    --olr-attr-14-a40: rgba(187, 215, 138, 0.40);
+    --olr-attr-16: #8BCE90;
+    --olr-attr-16-a16: rgba(139, 206, 144, 0.16);
+    --olr-attr-16-a26: rgba(139, 206, 144, 0.26);
+    --olr-attr-16-a40: rgba(139, 206, 144, 0.40);
+    --olr-attr-20: #87EEB0;
+    --olr-attr-20-a16: rgba(135, 238, 176, 0.16);
+    --olr-attr-20-a26: rgba(135, 238, 176, 0.26);
+    --olr-attr-20-a40: rgba(135, 238, 176, 0.40);
+}
+/* Vivid */
+.olr-scale-vivid {
+    --olr-attr-1: #FB3D42;
+    --olr-attr-1-a16: rgba(251, 61, 66, 0.16);
+    --olr-attr-1-a26: rgba(251, 61, 66, 0.26);
+    --olr-attr-1-a40: rgba(251, 61, 66, 0.40);
+    --olr-attr-5: #FD7234;
+    --olr-attr-5-a16: rgba(253, 114, 52, 0.16);
+    --olr-attr-5-a26: rgba(253, 114, 52, 0.26);
+    --olr-attr-5-a40: rgba(253, 114, 52, 0.40);
+    --olr-attr-8: #FF9D36;
+    --olr-attr-8-a16: rgba(255, 157, 54, 0.16);
+    --olr-attr-8-a26: rgba(255, 157, 54, 0.26);
+    --olr-attr-8-a40: rgba(255, 157, 54, 0.40);
+    --olr-attr-10: #FFC41A;
+    --olr-attr-10-a16: rgba(255, 196, 26, 0.16);
+    --olr-attr-10-a26: rgba(255, 196, 26, 0.26);
+    --olr-attr-10-a40: rgba(255, 196, 26, 0.40);
+    --olr-attr-12: #E7E232;
+    --olr-attr-12-a16: rgba(231, 226, 50, 0.16);
+    --olr-attr-12-a26: rgba(231, 226, 50, 0.26);
+    --olr-attr-12-a40: rgba(231, 226, 50, 0.40);
+    --olr-attr-14: #ADE434;
+    --olr-attr-14-a16: rgba(173, 228, 52, 0.16);
+    --olr-attr-14-a26: rgba(173, 228, 52, 0.26);
+    --olr-attr-14-a40: rgba(173, 228, 52, 0.40);
+    --olr-attr-16: #5CDA51;
+    --olr-attr-16-a16: rgba(92, 218, 81, 0.16);
+    --olr-attr-16-a26: rgba(92, 218, 81, 0.26);
+    --olr-attr-16-a40: rgba(92, 218, 81, 0.40);
+    --olr-attr-20: #3FFF8E;
+    --olr-attr-20-a16: rgba(63, 255, 142, 0.16);
+    --olr-attr-20-a26: rgba(63, 255, 142, 0.26);
+    --olr-attr-20-a40: rgba(63, 255, 142, 0.40);
+}
+/* Colour-blind safe */
+.olr-scale-cb {
+    --olr-attr-1: #D55B2D;
+    --olr-attr-1-a16: rgba(213, 91, 45, 0.16);
+    --olr-attr-1-a26: rgba(213, 91, 45, 0.26);
+    --olr-attr-1-a40: rgba(213, 91, 45, 0.40);
+    --olr-attr-5: #E37C3A;
+    --olr-attr-5-a16: rgba(227, 124, 58, 0.16);
+    --olr-attr-5-a26: rgba(227, 124, 58, 0.26);
+    --olr-attr-5-a40: rgba(227, 124, 58, 0.40);
+    --olr-attr-8: #E7A054;
+    --olr-attr-8-a16: rgba(231, 160, 84, 0.16);
+    --olr-attr-8-a26: rgba(231, 160, 84, 0.26);
+    --olr-attr-8-a40: rgba(231, 160, 84, 0.40);
+    --olr-attr-10: #E6C686;
+    --olr-attr-10-a16: rgba(230, 198, 134, 0.16);
+    --olr-attr-10-a26: rgba(230, 198, 134, 0.26);
+    --olr-attr-10-a40: rgba(230, 198, 134, 0.40);
+    --olr-attr-12: #C3D7E6;
+    --olr-attr-12-a16: rgba(195, 215, 230, 0.16);
+    --olr-attr-12-a26: rgba(195, 215, 230, 0.26);
+    --olr-attr-12-a40: rgba(195, 215, 230, 0.40);
+    --olr-attr-14: #89C6EE;
+    --olr-attr-14-a16: rgba(137, 198, 238, 0.16);
+    --olr-attr-14-a26: rgba(137, 198, 238, 0.26);
+    --olr-attr-14-a40: rgba(137, 198, 238, 0.40);
+    --olr-attr-16: #55A8ED;
+    --olr-attr-16-a16: rgba(85, 168, 237, 0.16);
+    --olr-attr-16-a26: rgba(85, 168, 237, 0.26);
+    --olr-attr-16-a40: rgba(85, 168, 237, 0.40);
+    --olr-attr-20: #3C8CF0;
+    --olr-attr-20-a16: rgba(60, 140, 240, 0.16);
+    --olr-attr-20-a26: rgba(60, 140, 240, 0.26);
+    --olr-attr-20-a40: rgba(60, 140, 240, 0.40);
+}
+/* Original Outlier */
+.olr-scale-old {
+    --olr-attr-1: #7A85A3;
+    --olr-attr-1-a16: rgba(122, 133, 163, 0.16);
+    --olr-attr-1-a26: rgba(122, 133, 163, 0.26);
+    --olr-attr-1-a40: rgba(122, 133, 163, 0.40);
+    --olr-attr-5: #8478E0;
+    --olr-attr-5-a16: rgba(132, 120, 224, 0.16);
+    --olr-attr-5-a26: rgba(132, 120, 224, 0.26);
+    --olr-attr-5-a40: rgba(132, 120, 224, 0.40);
+    --olr-attr-8: #288CFF;
+    --olr-attr-8-a16: rgba(40, 140, 255, 0.16);
+    --olr-attr-8-a26: rgba(40, 140, 255, 0.26);
+    --olr-attr-8-a40: rgba(40, 140, 255, 0.40);
+    --olr-attr-10: #3CC4F5;
+    --olr-attr-10-a16: rgba(60, 196, 245, 0.16);
+    --olr-attr-10-a26: rgba(60, 196, 245, 0.26);
+    --olr-attr-10-a40: rgba(60, 196, 245, 0.40);
+    --olr-attr-12: #7AEECA;
+    --olr-attr-12-a16: rgba(122, 238, 202, 0.16);
+    --olr-attr-12-a26: rgba(122, 238, 202, 0.26);
+    --olr-attr-12-a40: rgba(122, 238, 202, 0.40);
+    --olr-attr-14: #4ED67E;
+    --olr-attr-14-a16: rgba(78, 214, 126, 0.16);
+    --olr-attr-14-a26: rgba(78, 214, 126, 0.26);
+    --olr-attr-14-a40: rgba(78, 214, 126, 0.40);
+    --olr-attr-16: #F2D878;
+    --olr-attr-16-a16: rgba(242, 216, 120, 0.16);
+    --olr-attr-16-a26: rgba(242, 216, 120, 0.26);
+    --olr-attr-16-a40: rgba(242, 216, 120, 0.40);
+    --olr-attr-20: #FFD60A;
+    --olr-attr-20-a16: rgba(255, 214, 10, 0.16);
+    --olr-attr-20-a26: rgba(255, 214, 10, 0.26);
+    --olr-attr-20-a40: rgba(255, 214, 10, 0.40);
+    --olr-band-low: var(--olr-attr-5);
+    --olr-band-low-a16: var(--olr-attr-5-a16);
+    --olr-band-low-a26: var(--olr-attr-5-a26);
+    --olr-band-low-a40: var(--olr-attr-5-a40);
+    --olr-band-middle: var(--olr-attr-10);
+    --olr-band-middle-a16: var(--olr-attr-10-a16);
+    --olr-band-middle-a26: var(--olr-attr-10-a26);
+    --olr-band-middle-a40: var(--olr-attr-10-a40);
+    --olr-band-good: var(--olr-attr-14);
+    --olr-band-good-a16: var(--olr-attr-14-a16);
+    --olr-band-good-a26: var(--olr-attr-14-a26);
+    --olr-band-good-a40: var(--olr-attr-14-a40);
+    --olr-band-top: var(--olr-attr-20);
+    --olr-band-top-a16: var(--olr-attr-20-a16);
+    --olr-band-top-a26: var(--olr-attr-20-a26);
+    --olr-band-top-a40: var(--olr-attr-20-a40);
+}

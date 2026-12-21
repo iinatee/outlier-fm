@@ -1,8 +1,7 @@
-/* Data Hub look (mock-up v2, approved 13 Dec 2026). One pair of colours for "compared with the league": blue
-   #3B9BE8 better than average, orange #E07B39 worse, slate at average. The pizzas and rows use it (datahub.uss), and
-   so do the verdict chips and scatter plots here. The classes come from the datahub_verdicts patch, which renames FM's
-   red..green classes in DataAnalysisPerformanceDataCollection by level: worse2, worse1, even, better1, better2, none.
-   The verdicts' colours are in datahub-graphs.uss. */
+/* Data Hub look. "Compared with the league" is said in the bands of the red-to-green scale (scale.uss): good better than
+   average, low worse, slate at average. The classes come from the datahub_verdicts patch, which renames FM's red..green
+   classes in DataAnalysisPerformanceDataCollection by level: worse2, worse1, even, better1, better2, none. The verdicts'
+   colours are in datahub-graphs.uss. */
 
 .olr-verdict-bg-none {
   background-color: rgba(0, 0, 0, 0);
@@ -33,9 +32,9 @@
 
 .siscatterchart.siscatterchart.siscatterchart {
   --axis-colour: rgba(169, 179, 192, 0.5);
-  --positive-text-colour: rgb(59, 155, 232);
+  --positive-text-colour: var(--olr-band-good);
   --neutral-text-colour: rgb(169, 179, 192);
-  --negative-text-colour: rgb(224, 123, 57);
+  --negative-text-colour: var(--olr-band-low);
 }
 
 /* your team (or player): magenta, the colour Outlier keeps for "this one", with a slate ring against overlaps */
