@@ -5,7 +5,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import negotiation as N
 
-PLANS = {'terms': N.CONTRACT_PLAN, 'promises': N.PROMISES_PLAN}
+PLANS = {'terms': N.CONTRACT_PLAN, 'promises': N.PROMISES_PLAN, 'transfer': N.TRANSFER_PLAN}
 
 
 def test_plans_fill_the_page_without_overlap():

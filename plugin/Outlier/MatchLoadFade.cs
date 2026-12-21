@@ -120,6 +120,7 @@ internal static class MatchLoadFade
             Staff.NewSave();
             Youth.NewSave();
             Contracts.NewSave();
+            Negotiation.NewSave();
         }
         catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }
     }

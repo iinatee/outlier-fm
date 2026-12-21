@@ -131,4 +131,59 @@ public class OfferFiguresTests
         Assert.Equal(100000, OfferFigures.AxisTop(88000));
         Assert.Equal(40000, OfferFigures.AxisTop(33500));
     }
+
+    [Fact]
+    public void Axis_gives_a_round_top_and_its_steps()
+    {
+        Assert.Equal((30e6, 3), OfferFigures.Axis(27e6));
+        Assert.Equal((60e6, 6), OfferFigures.Axis(51e6));
+        Assert.Equal((1.0, 4), OfferFigures.Axis(0));
+    }
+
+    [Theory]
+    [InlineData("p/w", 52)] [InlineData("p/m", 12)] [InlineData("p/a", 1)] [InlineData("P/W", 52)]
+    public void Pay_periods_in_a_year(string unit, double n) => Assert.Equal(n, OfferFigures.PerYear(unit));
+
+    [Fact]
+    public void An_unknown_pay_period_has_no_yearly_cost() => Assert.True(double.IsNaN(OfferFigures.PerYear("per fortnight")));
+
+    private static (string, string, double?, double?) P(string who, string status, double? rank, double? wage) => (who, status, rank, wage);
+
+    [Fact]
+    public void Ladder_keeps_FMs_order_of_playing_times_whichever_way_it_counts()
+    {
+        foreach (int sign in new[] { 1, -1 })
+        {
+            // the Impact Subs earn more than the Squad Players: still below them
+            var l = OfferFigures.Ladder(new[] { P("a", "Impact Sub", 5 * sign, 30), P("b", "Star Player", 1 * sign, 90), P("c", "Squad Player", 4 * sign, 25),
+                                                P("d", "Star Player", 1 * sign, 70), P("e", "Regular Starter", 3 * sign, 45), P("f", "", null, 10), P("g", "Squad Player", 4 * sign, null) }, "Regular Starter", 9);
+            Assert.Equal(new[] { "Star Player", "Regular Starter", "Squad Player", "Impact Sub" }, l.ConvertAll(r => r.Name).ToArray());
+            Assert.Equal(80, l[0].Average);
+            Assert.True(l[1].Mine);
+            Assert.Single(l[2].Wages);
+        }
+    }
+
+    [Fact]
+    public void Ladder_without_FMs_order_goes_by_average_and_always_holds_the_offer()
+    {
+        var l = OfferFigures.Ladder(new[] { P("a", "X", null, 10), P("b", "Y", null, 30), P("c", "Z", null, 20) }, "X", 2);
+        Assert.Equal(new[] { "Y", "X" }, l.ConvertAll(r => r.Name).ToArray());
+        var alone = OfferFigures.Ladder(new[] { P("a", "X", null, 10) }, "Star Player", 5);
+        Assert.True(alone[0].Mine && alone[0].Wages.Count == 0 && double.IsNaN(alone[0].Average));
+    }
+
+    [Fact]
+    public void Labels_that_would_touch_go_up_a_row_and_stay_inside()
+    {
+        var at = OfferFigures.Labels(new[] { (200f, 60f), (230f, 80f), (10f, 90f), (390f, 40f) }, 400f, 8f);
+        Assert.Equal((0, 170f), at[0]);
+        Assert.Equal(1, at[1].Row);
+        Assert.Equal((0, 0f), at[2]);
+        Assert.Equal((0, 360f), at[3]);
+    }
+
+    [Theory]
+    [InlineData("Mauricio Reyna", "Reyna")] [InlineData("Jan van den Berg", "van den Berg")] [InlineData("Gilberto", "Gilberto")] [InlineData("", "")] [InlineData("Ana da Silva", "da Silva")]
+    public void Surnames_keep_their_small_words(string name, string want) => Assert.Equal(want, OfferFigures.Surname(name));
 }

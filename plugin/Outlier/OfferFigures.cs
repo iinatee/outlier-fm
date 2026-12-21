@@ -157,13 +157,97 @@ internal static class OfferFigures
         return m.Success ? m.Groups[1].Value : "";
     }
 
-    // The end of an axis that holds max: the next of 1, 2, 2.5, 5 or 10 times a power of ten, in four equal steps
-    public static double AxisTop(double max)
+    // The end of an axis that holds max, a round figure, and the equal steps it is cut into (3 to 6)
+    public static double AxisTop(double max) => Axis(max).Top;
+    public static (double Top, int Steps) Axis(double max)
     {
-        if (double.IsNaN(max) || max <= 0) return 1;
+        if (double.IsNaN(max) || max <= 0) return (1, 4);
         double p = Math.Pow(10, Math.Floor(Math.Log10(max)));
-        foreach (double k in new[] { 1, 2, 4, 5, 8, 10 }) if (max <= k * p * 1.0001) return k * p;
-        return 10 * p;
+        foreach (var (k, n) in new[] { (1.0, 4), (2.0, 4), (3.0, 3), (4.0, 4), (5.0, 5), (6.0, 6), (8.0, 4), (10.0, 5) }) if (max <= k * p * 1.0001) return (k * p, n);
+        return (10 * p, 5);
+    }
+
+    // Weeks, months or years paid for in a year, from the period in FM's text ("p/w"); NaN for one Outlier doesn't know
+    public static double PerYear(string unit)
+    {
+        string u = (unit ?? "").Replace(" ", "").Replace(".", "").ToLowerInvariant();
+        return u switch { "p/w" or "pw" or "/w" => 52, "p/m" or "pm" or "/m" => 12, "p/a" or "pa" or "p/y" or "/y" => 1, _ => double.NaN };
+    }
+
+    // ---- wages by playing time
+
+    public sealed class Rung
+    {
+        public string Name = "";
+        public double Average = double.NaN, Rank = double.NaN;   // Rank: FM's own order of playing times, where it gave one
+        public bool Mine;
+        public readonly List<(string Who, double Wage)> Wages = new();
+    }
+
+    // The squad's wages grouped by agreed playing time, the most important first: FM's own order when it gave one for every
+    // group (either way round: the end with the higher wages is the top), else by average wage. The offer's own group is
+    // there even when nobody else has it. At most max groups: the lowest paid go, never the offer's.
+    public static List<Rung> Ladder(IEnumerable<(string Who, string Status, double? Rank, double? Wage)> squad, string mine, int max)
+    {
+        var by = new Dictionary<string, Rung>();
+        foreach (var (who, status, rank, wage) in squad)
+        {
+            if (string.IsNullOrWhiteSpace(status) || wage is not { } w || double.IsNaN(w)) continue;
+            if (!by.TryGetValue(status, out var r)) by[status] = r = new Rung { Name = status };
+            r.Wages.Add((who, w));
+            if (rank is { } k && !double.IsNaN(k)) r.Rank = k;
+        }
+        foreach (var r in by.Values) { double sum = 0; foreach (var (_, w) in r.Wages) sum += w; r.Average = sum / r.Wages.Count; }
+        var all = new List<Rung>(by.Values);
+        all.Sort((a, b) => b.Average.CompareTo(a.Average));
+        if (all.Count > 1 && all.TrueForAll(r => !double.IsNaN(r.Rank)))
+        {
+            int up = 0;
+            for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++) up += all[i].Rank.CompareTo(all[j].Rank);
+            int dir = up >= 0 ? -1 : 1;
+            all.Sort((a, b) => dir * a.Rank.CompareTo(b.Rank));
+        }
+        if (!string.IsNullOrWhiteSpace(mine))
+        {
+            if (!by.TryGetValue(mine, out var me)) { me = new Rung { Name = mine }; all.Insert(0, me); }
+            me.Mine = true;
+        }
+        for (int i = all.Count - 1; i >= 0 && all.Count > max; i--) if (!all[i].Mine) all.RemoveAt(i);
+        return all;
+    }
+
+    // ---- labels on one line of marks
+
+    // Labels centred on their marks, kept inside the width: the row each goes to (0 next to the line) and its left edge.
+    // The first ones given get the first row.
+    public static (int Row, float Left)[] Labels(IReadOnlyList<(float X, float W)> marks, float width, float gap)
+    {
+        var at = new (int Row, float Left)[marks.Count];
+        for (int i = 0; i < marks.Count; i++)
+        {
+            float left = Math.Max(0, Math.Min(marks[i].X - marks[i].W / 2, width - marks[i].W));
+            int row = 0;
+            for (bool clash = true; clash; )
+            {
+                clash = false;
+                for (int j = 0; j < i; j++)
+                    if (at[j].Row == row && left < at[j].Left + marks[j].W + gap && at[j].Left < left + marks[i].W + gap) { row++; clash = true; break; }
+            }
+            at[i] = (row, left);
+        }
+        return at;
+    }
+
+    // ---- names
+
+    // The name a column is headed with: the last one, with the small words before it ("van den Berg")
+    public static string Surname(string name)
+    {
+        var w = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (w.Length < 2) return name?.Trim() ?? "";
+        int i = w.Length - 1;
+        while (i > 1 && char.IsLower(w[i - 1][0])) i--;
+        return string.Join(' ', w, i, w.Length - i);
     }
 
     public static string Nth(int n)
