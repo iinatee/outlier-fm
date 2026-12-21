@@ -56,7 +56,7 @@ internal static class Settings
         new("ClubOverview", "The squad data panel on the club overview.", "clubsite"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
-        new("MouseBackContinue", "The mouse's back side button presses Continue, as Space does (for this session; FM's own key settings are not changed). Off: the button does nothing in FM."),
+        new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
     };
 
     private static readonly Dictionary<string, View> ByKey = new();
