@@ -762,8 +762,7 @@ internal static class Projection
         plot.style.position = Position.Absolute;
         plot.style.left = 0; plot.style.top = 0; plot.style.right = 0; plot.style.bottom = 0;
         plot.style.visibility = Visibility.Visible;   // FM's chart is hidden; this child shows regardless
-        plot.style.backgroundColor = (Color)new Color32(0x1A, 0x22, 0x2D, 0xFF);
-        plot.style.borderTopLeftRadius = 4; plot.style.borderTopRightRadius = 4; plot.style.borderBottomLeftRadius = 4; plot.style.borderBottomRightRadius = 4;
+        // 0.9.5: no ground of its own, the graph stands on the page (less "tile-y")
         plot.pickingMode = PickingMode.Ignore;   // clicks still reach FM's tile (it opens the tile view)
         ch.hierarchy.Add(plot);
         // 0.9.0: the graph that answers the tile's question (Insight), where the tile names both measures; else the plain plot

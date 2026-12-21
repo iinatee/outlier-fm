@@ -1505,8 +1505,6 @@ internal static class Expand
         s.backgroundColor = Deep;
         s.overflow = Overflow.Hidden;
         s.paddingLeft = 10; s.paddingRight = 10; s.paddingTop = 8; s.paddingBottom = 12;
-        Border(_root, 1, Line);
-        Radius(_root, 8);
         Tip.Font(_host, _root);
         _bar = Row(_root);
         _bar.style.height = 40;
@@ -1852,6 +1850,7 @@ internal static class Expand
         }
         catch { }
         if (NameCache.Count > 3000) { DropNames(); hit = null; }
+        if (hasPlayer && !string.IsNullOrWhiteSpace(name)) PlayerIcon.Known(name, r);
         if (!string.IsNullOrWhiteSpace(name)) { NameCache[r.Pointer] = new NameHit { Raw = raw, Name = name, Ref = r, At = now }; return (raw, name); }
         if (hit == null) { hit = new NameHit { Ref = r }; NameCache[r.Pointer] = hit; }
         hit.At = now;
@@ -1891,6 +1890,7 @@ internal static class Expand
                     AnsweredBy[path] = AnsweredBy.TryGetValue(path, out var c) ? c + 1 : 1;
                     hit.Raw = s.IndexOf('\x02') >= 0 ? s : null;
                     hit.Name = Fm.Text(s);
+                    if (isPerson) PlayerIcon.Known(hit.Name, r);
                     // 0.7.78: picked up by a read a quarter of a second on, so names arriving together make one read
                     float soon = Time.realtimeSinceStartup + 0.25f;
                     if (_readAt > soon) _readAt = soon;
@@ -2096,6 +2096,16 @@ internal static class Expand
 
     private static void NameSlotIn(VisualElement cell, Pt p, bool link = true)
     {
+        if (PlayerGrid)
+        {
+            // 21 Dec: the hover icon beside every player's name; the name in a box of its own (MakeLink clears that box)
+            PlayerIcon.ForName(cell, () => p.Name, p.Own);
+            var box = Row(cell);
+            box.style.flexGrow = 1; box.style.flexShrink = 1; box.style.flexBasis = 0; box.style.minWidth = 0;
+            box.style.alignItems = Align.Center;
+            box.style.overflow = Overflow.Hidden;
+            cell = box;
+        }
         var l = Lbl(cell, Words(p), 13, p.Own ? _tint.Ink : Text, p.Own);
         l.AddToClassList("sitext");   // FM's text font, as the link text that replaces it
         l.style.unityTextAlign = TextAnchor.MiddleLeft;
@@ -2264,10 +2274,7 @@ internal static class Expand
         var chip = Row(parent);
         chip.style.alignItems = Align.Center;
         chip.style.flexShrink = 0;
-        chip.style.paddingLeft = 12; chip.style.paddingRight = 14; chip.style.height = 30;
-        chip.style.backgroundColor = new Color(dot.r, dot.g, dot.b, 0.14f);
-        Border(chip, 1, new Color(dot.r, dot.g, dot.b, 0.55f));
-        Radius(chip, 4);
+        chip.style.height = 30;   // 21 Dec: a dot and its words, no box
         var d = new VisualElement();
         d.style.width = 8; d.style.height = 8; d.style.marginRight = 8;
         d.style.backgroundColor = dot;
@@ -2281,10 +2288,8 @@ internal static class Expand
         var p = new VisualElement();
         if (width > 0) { p.style.width = width; p.style.flexShrink = 0; }
         else { p.style.flexGrow = 1; p.style.flexBasis = 0; p.style.minWidth = 200; }
-        p.style.backgroundColor = Base;
-        Border(p, 1, Line);
-        Radius(p, 8);
-        p.style.paddingLeft = 18; p.style.paddingRight = 18; p.style.paddingTop = 14; p.style.paddingBottom = 16;
+        Section(p);   // 21 Dec: part of one sheet, under a thin line (KeyFindings.Section)
+        p.style.paddingBottom = 8;
         p.style.overflow = Overflow.Hidden;
         parent.Add(p);
         var top = Row(p);
@@ -3109,7 +3114,6 @@ internal static class Expand
                     var gh = Row(t);
                     gh.style.height = 21; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
                     gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(0x222C38);
-                    gh.style.backgroundColor = Hex(0x171F29);
                     gh.style.flexShrink = 0;
                     var gl = Lbl(gh, head, 10.5f, Muted, true); gl.style.letterSpacing = 1f;
                 }
@@ -3178,10 +3182,7 @@ internal static class Expand
         var t = new VisualElement();
         t.style.marginTop = marginTop;
         t.style.flexShrink = 0;
-        Border(t, 1, Hex(0x2B3644));
-        Radius(t, 6);
-        t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
+        TableGround(t);
         parent.Add(t);
         return t;
     }
@@ -3191,7 +3192,7 @@ internal static class Expand
         var h = Row(t);
         h.style.height = 28;
         h.style.alignItems = Align.Center;
-        h.style.backgroundColor = Hex(0x1A222D);
+        h.style.borderBottomWidth = 1; h.style.borderBottomColor = Line;
         h.style.paddingLeft = 4; h.style.paddingRight = 4;
         foreach (var c in cols)
         {

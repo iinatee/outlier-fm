@@ -877,8 +877,8 @@ internal static class Picker
     };
     private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
 
-    private static readonly Color SecBg = KeyFindings.Hex(0x121922), SecLine = KeyFindings.Hex(0x2B3644);
-    private static readonly Color OnBg = KeyFindings.Hex(0x26364A), OnHotBg = KeyFindings.Hex(0x31455E);
+    private static readonly Color SecLine = KeyFindings.Hex(0x2B3644);
+    private static readonly Color OnBg = new(0f, 0f, 0f, 0f), OnHotBg = KeyFindings.Hex(0x1A2430);
     private static readonly Color OffBg = new(0f, 0f, 0f, 0f), OffHotBg = KeyFindings.Hex(0x1A2430);
     private static readonly Color OnText = KeyFindings.Hex(0xE3E8EE), OffText = KeyFindings.Hex(0x8A95A5), OffHotText = KeyFindings.Hex(0xBAC3CF), DimText = KeyFindings.Hex(0x4F5A68);
     private static readonly Color Ring = KeyFindings.Hex(0x4A5568), HotRing = KeyFindings.Hex(0x7A8899), DimRing = KeyFindings.Hex(0x323C49);
@@ -1282,9 +1282,8 @@ internal static class Picker
         var box = new VisualElement();
         box.pickingMode = PickingMode.Ignore;
         box.style.position = Position.Absolute;
-        box.style.backgroundColor = SecBg;
-        KeyFindings.Border(box, Bd, SecLine);
-        KeyFindings.Radius(box, 6);
+        // 21 Dec (Nathan: less "tile-y"): a group is its name over its ticks, a thin rule at its left; no box, no fill
+        box.style.borderLeftWidth = Bd; box.style.borderLeftColor = SecLine;
         p.Body.Add(box);
         sec.Box = box;
         sec.Name = Head(box, title.ToUpperInvariant(), HeadCol);
@@ -1445,7 +1444,7 @@ internal static class Picker
         }
     }
 
-    // A chip's look for its state. A visual: on = filled row, light name, filled square with a tick; off = no box,
+    // A chip's look for its state. A visual: on = light name, filled square with a tick (no filled row since 21 Dec); off =
     // muted name, empty square. Select all / Deselect all: outlined buttons, dimmed when they would do nothing.
     // Hover lightens.
     private static void Paint(Chip c)

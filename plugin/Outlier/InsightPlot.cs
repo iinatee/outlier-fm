@@ -41,6 +41,8 @@ internal static class InsightPlot
         public float W, H;
         public int Hot = -1, HotFrame;
         public readonly List<object> Keep = new();
+        public VisualElement Scope;   // FM's tile
+        public readonly List<(Rect At, VisualElement Icon)> Icons = new();   // where the player hover icons are: over them FM's card shows, not the graph's tip
     }
 
     private static readonly List<G> Graphs = new();
@@ -101,7 +103,7 @@ internal static class InsightPlot
         if (!On) return false;
         var plan = Insight.Choose(src.Title, src.XLabel, src.YLabel, src.Team, Points(src, out _));
         if (plan == null) return false;
-        var g = new G { Host = host, Src = src, Ch = chrome, Plan = plan };
+        var g = new G { Host = host, Scope = tipScope, Src = src, Ch = chrome, Plan = plan };
         g.Inner = Layer(host);
         g.Lit = Layer(host);
         g.Inner.style.opacity = 0f;
@@ -216,7 +218,8 @@ internal static class InsightPlot
         g.Scene = scene;
         g.Hot = -1;
         g.Inner.Clear();
-        foreach (var t in scene.Texts) Text(g.Inner, t, w);
+        g.Icons.Clear();
+        foreach (var t in scene.Texts) { Text(g.Inner, t, w); if (t.Who != null) Icon(g, t); }
         g.Inner.MarkDirtyRepaint();
         g.Lit.MarkDirtyRepaint();
         g.Ch?.Keep(plan, true);
@@ -238,6 +241,26 @@ internal static class InsightPlot
     }
 
     // ---- drawing ---------------------------------------------------------------------------------------------------
+
+    // The player hover icon left of a name of ours, on the graph's own plate where the name has one.
+    private static void Icon(G g, InsightScene.Txt t)
+    {
+        string who = t.Who;
+        float th = t.Size * InsightScene.LineH;
+        var box = new VisualElement();
+        var s = box.style;
+        s.position = Position.Absolute;
+        s.left = t.X - InsightScene.IconW; s.top = t.Y; s.width = InsightScene.IconW; s.height = th;
+        s.alignItems = Align.Center; s.justifyContent = Justify.Center;
+        box.pickingMode = PickingMode.Ignore;
+        if (t.Plate) s.backgroundColor = KeyFindings.Hex(InsightScene.CBack, 0.82f);
+        g.Inner.Add(box);
+        var icon = PlayerIcon.ForName(box, () => who, true, g.Scope);
+        if (icon == null) return;
+        icon.style.marginRight = 0;
+        icon.style.height = th;   // rows on a tile are 15.5 apart: no icon reaches into the next row
+        g.Icons.Add((new Rect(t.X - InsightScene.IconW, t.Y, InsightScene.IconW, th), icon));
+    }
 
     private static void Text(VisualElement host, InsightScene.Txt t, float w)
     {
@@ -327,7 +350,10 @@ internal static class InsightPlot
     {
         g.HotFrame = Time.frameCount;
         int hit = -1;
-        if (g.Scene != null && g.Shown) hit = InsightScene.At(g.Scene, lp.x - r.x, lp.y - r.y);
+        var at = new Vector2(lp.x - r.x, lp.y - r.y);
+        bool icon = false;
+        foreach (var q in g.Icons) if (q.At.Contains(at)) { icon = true; PlayerIcon.Over(q.Icon); break; }
+        if (g.Scene != null && g.Shown && !icon) hit = InsightScene.At(g.Scene, lp.x - r.x, lp.y - r.y);
         if (hit != g.Hot) { g.Hot = hit; g.Lit.MarkDirtyRepaint(); }
         if (hit < 0) return null;
         var t = g.Scene.Hits[hit];
@@ -427,15 +453,14 @@ internal static class InsightPlot
             if (force && _chipBox != null)
             {
                 var c = ChipColour(p);
-                var line = new Color(c.r, c.g, c.b, 0.55f);
-                var s = _chipBox.style;
-                s.backgroundColor = new Color(c.r, c.g, c.b, 0.14f);
-                s.borderLeftColor = line; s.borderRightColor = line; s.borderTopColor = line; s.borderBottomColor = line;
+                // 0.9.5: words in their band's colour, no box round them (Nathan 21 Dec 21:09: less "tile-y")
+                _chipBox.style.backgroundColor = Color.clear;
+                _chip.style.color = c;
             }
             if (_thumb != null)
             {
                 var d = _thumb.style.display;
-                if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _thumbKw = d.keyword; _thumbVal = d.value; _thumbHid = true; _thumb.style.display = DisplayStyle.None; if (_chip != null) _chip.style.marginLeft = 7.9f; }   // the room FM leaves left of the thumb, now left of the words
+                if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _thumbKw = d.keyword; _thumbVal = d.value; _thumbHid = true; _thumb.style.display = DisplayStyle.None; if (_chip != null) _chip.style.marginLeft = 0f; }   // the words start where the sentence under them does
             }
             if (force) Unhush();
             _ver = Ui.Ver(Chart);
@@ -460,9 +485,8 @@ internal static class InsightPlot
                 if (_take != null && _fmTake != null && _take.text == _ourTake) _take.text = _fmTake;
                 if (_chipBox != null)
                 {
-                    var s = _chipBox.style;
-                    s.backgroundColor = StyleKeyword.Null;
-                    s.borderLeftColor = StyleKeyword.Null; s.borderRightColor = StyleKeyword.Null; s.borderTopColor = StyleKeyword.Null; s.borderBottomColor = StyleKeyword.Null;
+                    _chipBox.style.backgroundColor = StyleKeyword.Null;
+                    _chip.style.color = StyleKeyword.Null;
                 }
                 if (_thumbHid) { _thumbHid = false; if (_chip != null) _chip.style.marginLeft = StyleKeyword.Null; _thumb.style.display = _thumbKw == StyleKeyword.Undefined ? new StyleEnum<DisplayStyle>(_thumbVal) : new StyleEnum<DisplayStyle>(_thumbKw); }
                 if (_roomy)

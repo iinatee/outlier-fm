@@ -22,7 +22,9 @@ internal static class InsightScene
     }
 
     // Align: -1 X is the left edge, 0 the middle, 1 the right edge. Y is the top of a box Size * 1.35 tall. Max: the width it may take.
-    internal struct Txt { public float X, Y, Size, Max; public int Align; public uint Rgb; public bool Bold; public string S; public bool Own; public bool Plate; }   // Plate: the graph's own colour behind it, so no line runs through it
+    internal struct Txt { public float X, Y, Size, Max; public int Align; public uint Rgb; public bool Bold; public string S; public bool Own; public bool Plate; public string Who; }   // Plate: the graph's own colour behind it, so no line runs through it. Who: a player's full name, whose hover icon stands in the IconW left of the text's own box
+
+    internal const float IconW = 18f;   // 0.9.5: room for the player hover icon beside a name
 
     internal sealed class Hit
     {
@@ -35,7 +37,7 @@ internal static class InsightScene
 
     internal sealed class Scene { public readonly List<Shape> Shapes = new(); public readonly List<Txt> Texts = new(); public readonly List<Hit> Hits = new(); }
 
-    internal const uint CText = 0xE3E8EE, CBack = 0x1A222D, CSoft = 0xA9B3C0, CMuted = 0x8A95A5, CBar = 0x566579, CTrack = 0x263240,
+    internal const uint CText = 0xE3E8EE, CBack = 0x0F151D, CSoft = 0xA9B3C0, CMuted = 0x8A95A5, CBar = 0x566579, CTrack = 0x263240,
         CBlue = 0x3B9BE8, COrange = 0xE07B39, CGold = 0xFFD60A, CGreen = 0x4ED67E, CSky = 0x3CC4F5, CViolet = 0x8478E0, CWhite = 0xFFFFFF;
 
     internal static uint Band(float t) => t >= 0.9f ? CGold : t >= 0.65f ? CGreen : t >= 0.35f ? CSky : CViolet;
@@ -50,7 +52,7 @@ internal static class InsightScene
         if (p == null || w < 120 || h < 70) return null;
         var s = new Scene();
         bool big = w >= 420 && h >= 220;
-        float fs = big ? 13f : 11f, pad = big ? 14f : 8f;
+        float fs = big ? 13f : 11f, pad = big ? 4f : 2f;   // 0.9.5: no ground of its own, so it lines up with the heading and the verdict
         // opened, with a named row a club: the rows say it all, no top line
         if (named && big && (p.Kind is Insight.Kind.Mirror or Insight.Kind.Columns))
         {
@@ -352,7 +354,7 @@ internal static class InsightScene
         foreach (var q in spots.Where(q => q.D.Own && !string.IsNullOrEmpty(q.D.Name)).OrderByDescending(q => own > 1 && Insight.Short(q.D.Name) == about ? 1 : 0).ThenByDescending(q => Insight.Ok(q.D.Z) ? Math.Abs(q.D.Z) : 0f))
         {
             string n = own == 1 ? q.D.Name : Insight.Short(q.D.Name);
-            float w = WidthOf(n, fs, true) + 4, ht = fs * LineH, g = ro + 4;
+            float iw = p.Players ? IconW : 0f, w = WidthOf(n, fs, true) + 4 + iw, ht = fs * LineH, g = ro + 4;
             bool must = order++ == 0;
             float least = must ? float.MaxValue : 1f;
             (float X, float Y, int Side)? at = null;
@@ -378,7 +380,9 @@ internal static class InsightScene
             }
             if (at is not { } b) continue;
             taken.Add(new Box(b.X, b.Y, w, ht));
-            s.Texts.Add(new Txt { X = b.Side < 0 ? b.X : b.Side > 0 ? b.X + w : b.X + w / 2, Y = b.Y, S = n, Size = fs, Rgb = p.Ink, Bold = true, Align = b.Side, Max = w, Own = true, Plate = true });
+            // with an icon the text is always laid out from its left, after the icon
+            if (iw > 0f) s.Texts.Add(new Txt { X = b.X + iw, Y = b.Y, S = n, Size = fs, Rgb = p.Ink, Bold = true, Align = -1, Max = w - iw, Own = true, Plate = true, Who = q.D.Name });
+            else s.Texts.Add(new Txt { X = b.Side < 0 ? b.X : b.Side > 0 ? b.X + w : b.X + w / 2, Y = b.Y, S = n, Size = fs, Rgb = p.Ink, Bold = true, Align = b.Side, Max = w, Own = true, Plate = true });
         }
     }
 
@@ -395,7 +399,8 @@ internal static class InsightScene
         float rowMin = big ? 24f : 15.5f;
         int rows = Math.Min(p.Pairs.Count, Math.Max(1, (int)(a.H / rowMin)));
         float rh = Math.Min(a.H / rows, big ? 44f : 22f);
-        float nameW = Math.Min(a.W * 0.34f, p.Pairs.Take(rows).Max(q => WidthOf(Insight.Short(q.Name), fs)) + 8);
+        float iw = p.Players ? IconW : 0f;
+        float nameW = iw + Math.Min(a.W * 0.34f, p.Pairs.Take(rows).Max(q => WidthOf(Insight.Short(q.Name), fs)) + 8);
         float valW = p.SameScale ? WidthOf("+0.00", fs, true) + 4 : WidthOf("100 | 100", fs) + 4;
         float x0 = a.X + nameW + 5, x1 = a.R - valW - 6;
         float hi = p.SameScale ? Math.Max(1e-6f, p.Pairs.Max(q => Math.Max(q.A, q.B))) * 1.03f : 100f, lo = p.SameScale ? Math.Min(0f, p.Pairs.Min(q => Math.Min(q.A, q.B))) : 0f;
@@ -405,7 +410,7 @@ internal static class InsightScene
         {
             var q = p.Pairs[i];
             float cy = a.Y + rh * (i + 0.5f), va = p.SameScale ? q.A : q.PctA, vb = p.SameScale ? q.B : q.PctB, r = big ? 6f : 4.2f;
-            Put(s, a.X, cy - fs * LineH / 2, Insight.Short(q.Name), fs, CText, -1, false, nameW);
+            s.Texts.Add(new Txt { X = a.X + iw, Y = cy - fs * LineH / 2, S = Insight.Short(q.Name), Size = fs, Rgb = CText, Align = -1, Max = nameW - iw, Who = iw > 0f && !string.IsNullOrEmpty(q.Name) ? q.Name : null });
             s.Hits.Add(new Hit
             {
                 X = a.X, Y = cy - rh / 2, W = a.W, H = rh, Own = true, Title = q.Name ?? "Ours", Shape = s.Shapes.Count,

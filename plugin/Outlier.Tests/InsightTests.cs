@@ -250,4 +250,22 @@ public class InsightTests
         }
         Assert.All(s.Hits, q => Assert.InRange(q.Shape, 0, s.Shapes.Count - 1));
     }
+
+    // 0.9.5: a player of ours has the hover icon left of his name (his full name on it), clear of the graph's left edge; clubs have none.
+    [Theory]
+    [InlineData(325f, 150f)]
+    [InlineData(560f, 560f)]
+    public void OurPlayersCarryTheHoverIcon(float w, float h)
+    {
+        var names = new[] { "Joshua Schwirten", "Michael Breij", "Brian Koglin" };
+        var pts = new List<Insight.Pt>();
+        for (int i = 0; i < 40; i++) pts.Add(new Insight.Pt { X = 1 + i * 7 % 40 / 10f, Y = 1 + i * 11 % 40 / 10f, Own = i < 3, Name = i < 3 ? names[i] : "Player " + i });
+        var plan = Insight.Choose("Tackling", "Tackles Won/90 Minutes", "Interceptions/90 Minutes", false, pts);
+        Assert.Equal(Insight.Kind.Pairs, plan.Kind);
+        var who = InsightScene.Build(plan, w, h).Texts.Where(t => t.Who != null).ToList();
+        Assert.Equal(names.OrderBy(n => n), who.Select(t => t.Who).OrderBy(n => n));
+        Assert.All(who, t => Assert.True(t.Align == -1 && t.X - InsightScene.IconW >= 0f));
+        plan.Players = false;
+        Assert.DoesNotContain(InsightScene.Build(plan, w, h).Texts, t => t.Who != null);
+    }
 }

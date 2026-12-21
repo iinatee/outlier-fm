@@ -41,6 +41,7 @@ internal static class Insight
     internal sealed class Plan
     {
         public Kind Kind;
+        public bool Players;           // the names are players (not clubs): FM's player card can be asked for them
         public string Head = "";       // what is drawn, on the graph's top line
         public string Value = "";      // ours, at the right of that line
         public string Chip = "";       // in place of FM's verdict
@@ -124,6 +125,13 @@ internal static class Insight
     // ---- the choice ------------------------------------------------------------------------------------------------
 
     internal static Plan Choose(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all)
+    {
+        var p = Pick(title, xl, yl, team, all);
+        if (p != null) p.Players = !team;
+        return p;
+    }
+
+    private static Plan Pick(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all)
     {
         if (string.IsNullOrWhiteSpace(xl) || string.IsNullOrWhiteSpace(yl) || all == null) return null;
         xl = Long(xl); yl = Long(yl);

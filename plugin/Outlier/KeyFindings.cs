@@ -51,6 +51,7 @@ internal static class KeyFindings
     // ---- colours (docs/identity.md, mock-up v2) -----------------------------
     internal static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
     internal static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
+    internal static readonly Color RowLine = Hex(0x1C2530);   // between rows: just enough to follow one across
     internal static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5);
     internal static readonly Color Track = Hex(0x1F2935), Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
 
@@ -127,6 +128,7 @@ internal static class KeyFindings
                 string n = Fm.Text(v?.AsString() ?? "");
                 if (string.IsNullOrWhiteSpace(n)) return;
                 PtNames[key] = (n, PtNames.TryGetValue(key, out var o) ? o.T : null);
+                PlayerIcon.Known(n, r);
                 PokeNames();
             }));
             NameHandles.Add(Fm.Request(tv, "Team.Name", v =>
@@ -224,6 +226,7 @@ internal static class KeyFindings
             }
             if (!on) return;
             if (_steps != null) RunSteps();
+            TickPin();
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens, the
             // clubs' figures kept, changed or dropped): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens || LeagueFigures.Version != _seenLf) _next = 0f;
@@ -323,6 +326,7 @@ internal static class KeyFindings
         Out.Line("keyfindings: unmounted (" + why + ")");
         _grid = _root = _content = _switch = _host = _head = _sv = _next2 = null;
         _rulerName = _rulerStat = null;
+        _pin = _pinNext = null;
         _steps = null;
         _sig = null;
     }
@@ -977,6 +981,7 @@ internal static class KeyFindings
             }
         }
 
+        _pinNext = null;
         if (Squad.Players.Count > 0)
         {
             foreach (var _ in SquadBoards(content, cw, layout)) yield return true;
@@ -999,6 +1004,7 @@ internal static class KeyFindings
             content.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.Reveal(content, 0.15f, 0f);
         }
+        SwapPin();
         if (keepStart > 0 && keepStart <= Keep.Count) Keep.RemoveRange(0, keepStart);
         // 0.7.86 (L1): how long after Key Findings came into view the screen was complete (the build that answered it)
         string after = "";
@@ -1045,8 +1051,8 @@ internal static class KeyFindings
         bool ready = Ready(_rulerName);
         float nameNeed = 0f;
         foreach (var l in lists) foreach (var e in l.Top) nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerName, ready, e.Name, 13.5f, true));
-        const float pad = 18f, rankW = 20f, valueW = 58f, gap = 10f;
-        float need = pad * 2 + 2 + rankW + nameNeed + gap + valueW;
+        const float pad = SectionPad, rankW = 20f, valueW = 58f, gap = 10f;
+        float need = pad * 2 + 2 + rankW + PlayerIcon.Room + nameNeed + gap + valueW;
         int perRow = Leaders.PerRow(lists.Count, contentW, need, KfFit.Gap);
         if (perRow < lists.Count) layout.Add($"leaders {perRow} a row (names up to {nameNeed:0})");
         yield return true;
@@ -1074,10 +1080,8 @@ internal static class KeyFindings
             var (head, top, who, mi) = lists[i];
             var b = new VisualElement();
             b.style.flexGrow = 1; b.style.flexBasis = 0; b.style.minWidth = need;
-            b.style.backgroundColor = Base;
-            Border(b, 1, Line);
-            Radius(b, 8);
-            b.style.paddingLeft = pad; b.style.paddingRight = pad; b.style.paddingTop = 12; b.style.paddingBottom = 10;
+            Section(b);
+            b.style.paddingBottom = 6;
             if (i % perRow > 0) b.style.marginLeft = KfFit.Gap;
             row.Add(b);
             var hl = Lbl(b, head, 11, Muted);
@@ -1088,9 +1092,9 @@ internal static class KeyFindings
                 var p = who[e];
                 var r = Row(b);
                 r.style.height = 26; r.style.alignItems = Align.Center;
-                if (k > 0) { r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38); }
                 var rk = Lbl(r, (k + 1).ToString(), 12, Muted);
                 rk.style.width = rankW; rk.style.flexShrink = 0;
+                PlayerIcon.For(r, p.Obj, () => PlayerTip(p));
                 var nm = NameLink(r, p.Raw, p.Name, 13.5f, k == 0 ? Text : Soft, k == 0);
                 nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.minWidth = 0;
                 string vt = mi == -1 ? Whole(e.V) : mi == -2 ? e.V.ToString("0.00", CultureInfo.InvariantCulture) : mi == -3 ? Whole(e.V) : e.V.ToString("0.00", CultureInfo.InvariantCulture);
@@ -1129,11 +1133,9 @@ internal static class KeyFindings
     private static IEnumerable<bool> SquadTable(VisualElement parent, float contentW, List<string> layout)
     {
         var panel = new VisualElement();
-        panel.style.marginTop = 12;
-        panel.style.backgroundColor = Base;
-        Border(panel, 1, Line);
-        Radius(panel, 8);
-        panel.style.paddingLeft = 20; panel.style.paddingRight = 20; panel.style.paddingTop = 14; panel.style.paddingBottom = 16;
+        panel.style.marginTop = 20;
+        Section(panel);
+        panel.style.paddingBottom = 16;
         parent.Add(panel);
         var top = Row(panel);
         top.style.justifyContent = Justify.SpaceBetween;
@@ -1158,8 +1160,8 @@ internal static class KeyFindings
         lensNote.style.unityTextAlign = TextAnchor.MiddleRight;
         LensChips(top, Keep);
 
-        // the table's inside: the content less the panel's 20 + 20 padding and 1 + 1 border and the table's 1 + 1 border;
-        // the player column: its 12 + 12 padding and left border, FM's hover icon (22 and 8) and the longest name
+        // the table's inside: the content less the section's padding; the player column: its 12 + 12 padding, the hover
+        // icon and the longest name
         var players = Squad.Players.ToArray();   // a copy: Squad may refill its list while this waits a frame
         // 0.7.88 (review): the names measured 20 a step, so a big squad's can be spread over frames (the build stops a
         // frame's work at 2.5 ms between steps); the ruler looked at once, so every name is measured the same way
@@ -1170,29 +1172,24 @@ internal static class KeyFindings
             nameNeed = Mathf.Max(nameNeed, TextNeed(_rulerName, ready, players[i].Name, 13.5f, true));
             if (i % 20 == 19) yield return true;
         }
-        var set = KfFit.Squad(contentW > 0f ? contentW - 44f : 0f, 25f + 30f + nameNeed);
+        // 21 Dec: TEMPLATE only repeats the group's heading unless a lens is on
+        var set = KfFit.Squad(contentW > 0f ? contentW - 2f * SectionPad : 0f, 24f + PlayerIcon.Room + nameNeed, template: League.Lens != null);
         if (set.Steps.Length > 0) layout.Add($"squad data view for names up to {nameNeed:0}: {set.Steps}");
         yield return true;
 
+        // 21 Dec 21:09 (Nathan: "This screen should also be neater as a whole"): the table is its rows on the sheet: no
+        // outline, no column rules, no filled bands; the column heads and the group's measure names stay in view while its
+        // rows scroll (Pin below).
         var t = new VisualElement();
-        Border(t, 1, Hex(0x2B3644));
-        Radius(t, 6);
-        t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
         panel.Add(t);
-
-        var head = Row(t);
-        head.style.height = 30;
-        head.style.backgroundColor = Hex(0x1A222D);
-        for (int i = 0; i < set.Cols.Count; i++)
-        {
-            var col = set.Cols[i];
-            var (h, right) = SquadHeads[col.Id];
-            if (col.Id == "key" && set.KeyN < 4) h = "KEY MEASURES  \u00b7  VALUE AND PERCENTILE";   // three: the long one is cut
-            var c = SquadCell(head, col.W, right, i == 0);
-            var l = Lbl(c, h, 11, Muted);
-            l.style.letterSpacing = 0.8f;
-        }
+        var pin = new PinnedHead { Table = t, Bar = new VisualElement { name = "olr-squad-pinned" } };
+        SquadHead(t, set);
+        // the same heads again over the scroll view, shown while the table's own are scrolled past
+        pin.Bar.style.position = Position.Absolute;
+        pin.Bar.style.backgroundColor = Deep;
+        pin.Bar.style.borderBottomWidth = 1; pin.Bar.style.borderBottomColor = Line;
+        pin.Bar.style.display = DisplayStyle.None;
+        SquadHead(pin.Bar, set);
         // what follows the key measures, for each group's row (their names sit over the key measures' columns)
         float rest = 0;
         bool afterKey = false;
@@ -1208,38 +1205,16 @@ internal static class KeyFindings
             {
                 group = p.Template;
                 first = false;
-                var g = Row(t);
-                g.style.height = 24;
-                g.style.alignItems = Align.Center;
-                g.style.backgroundColor = Hex(0x111821);
-                g.style.borderTopWidth = 1; g.style.borderTopColor = Hex(0x222C38);
-                var gc = Row(g);
-                gc.style.width = set.W("pos"); gc.style.flexShrink = 0; gc.style.paddingLeft = 12; gc.style.alignItems = Align.Center;
-                var bar = new VisualElement();
-                bar.style.width = 3; bar.style.height = 12; bar.style.marginRight = 8;
-                bar.style.backgroundColor = Family(group);
-                gc.Add(bar);
-                var gl = Lbl(gc, (group?.Name ?? "Other").ToUpperInvariant() + "S", 10.5f, Hex(0x7D889A), true);
-                gl.style.letterSpacing = 1f;
-                gl.style.flexShrink = 0;
-                var gn = new VisualElement();
-                gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = KfFit.PlayerMin;
-                g.Add(gn);
-                // The key measures' names, over their columns.
-                var gk = Row(g);
-                gk.style.width = set.W("key"); gk.style.flexShrink = 0;
-                foreach (var mi in KeyMeasures(group, set.KeyN))
-                {
-                    var kc = Row(gk);
-                    kc.style.width = KeyW; kc.style.flexShrink = 0; kc.style.paddingLeft = 12; kc.style.paddingRight = 6;
-                    Clip(Lbl(kc, League.Measures[mi].Label + (League.Measures[mi].Label.EndsWith("%") || League.Measures[mi].Label == "Clean sheets" ? "" : " / 90"), 10.5f, Hex(0x9AA6B6)));
-                }
-                var gr = new VisualElement(); gr.style.width = rest; gr.style.flexShrink = 0; g.Add(gr);
+                var g = GroupRow(t, set, group, rest);
+                g.style.marginTop = done == 1 ? 0 : 10;
+                var copy = GroupRow(pin.Bar, set, group, rest);
+                copy.style.display = DisplayStyle.None;
+                pin.Groups.Add((g, copy));
             }
             bool trusted = p.Minutes >= League.MinMinutes;
             var r = Row(t);
-            r.style.height = 36;
-            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+            r.style.height = 34;
+            r.style.borderTopWidth = 1; r.style.borderTopColor = RowLine;
             bool lowTaken = false;   // an unrated player's note spans STANDS OUT and WEAK SPOT where STANDS OUT is narrow
             for (int ci = 0; ci < set.Cols.Count; ci++)
             {
@@ -1248,21 +1223,19 @@ internal static class KeyFindings
                 {
                     case "pos":
                     {
-                        // Position pill
-                        var c0 = SquadCell(r, col.W, false, true);
-                        var pill = new VisualElement();
-                        pill.style.minWidth = 44; pill.style.height = 22; pill.style.paddingLeft = 6; pill.style.paddingRight = 6;
-                        pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
-                        pill.style.backgroundColor = Family(p.Template);
-                        Radius(pill, 4);
-                        c0.Add(pill);
-                        var pl = Lbl(pill, string.IsNullOrEmpty(p.Pos) ? p.Template?.Short ?? "-" : p.Pos, 11.5f, Hex(0xF2F5F8), true);
-                        Clip(pl);
+                        // the position after its family's colour (a filled pill a row made a column of blocks)
+                        var c0 = SquadCell(r, col.W, false);
+                        var mark = new VisualElement();
+                        mark.style.width = 3; mark.style.height = 14; mark.style.marginRight = 8; mark.style.flexShrink = 0;
+                        mark.style.backgroundColor = Family(p.Template);
+                        Radius(mark, 1.5f);
+                        c0.Add(mark);
+                        Clip(Lbl(c0, string.IsNullOrEmpty(p.Pos) ? p.Template?.Short ?? "-" : p.Pos, 12.5f, Soft, true));
                         break;
                     }
                     case "player":
                     {
-                        var c1 = SquadCell(r, 0, false, false);
+                        var c1 = SquadCell(r, 0, false);
                         c1.style.alignItems = Align.Center;
                         var pp = p;
                         PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp));   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
@@ -1270,27 +1243,27 @@ internal static class KeyFindings
                         break;
                     }
                     case "key":
-                        KeyCells(SquadCell(r, col.W, false, false), p, trusted, set.KeyN);
+                        KeyCells(SquadCell(r, col.W, false), p, trusted, set.KeyN, set.KeyCell);
                         break;
                     case "age":
-                        Lbl(SquadCell(r, col.W, true, false), Whole(p.Age), 13, Soft);
+                        Lbl(SquadCell(r, col.W, true), Whole(p.Age), 13, Soft);
                         break;
                     case "apps":
-                        Lbl(SquadCell(r, col.W, true, false), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
+                        Lbl(SquadCell(r, col.W, true), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
                         break;
                     case "mins":
-                        Lbl(SquadCell(r, col.W, true, false), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
+                        Lbl(SquadCell(r, col.W, true), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
                         break;
                     case "rating":
                     {
                         float rt = p.Rating;
-                        Lbl(SquadCell(r, col.W, true, false), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
+                        Lbl(SquadCell(r, col.W, true), float.IsNaN(rt) || float.IsInfinity(rt) || rt <= 0 ? "-" : rt.ToString("0.00", CultureInfo.InvariantCulture), 13.5f,
                             rt >= 7.5f ? Hex(0x4ED67E) : rt >= 7.0f ? Hex(0x3CC4F5) : Soft, true);
                         break;
                     }
                     case "score":
                     {
-                        var c6 = SquadCell(r, col.W, false, false);
+                        var c6 = SquadCell(r, col.W, false);
                         c6.style.justifyContent = Justify.Center;
                         if (p.Score != null && trusted) Badge(c6, p.Score.Value.ToString(), Band(p.Score.Value), Deep, 38, 22, 13);
                         else Lbl(c6, "-", 13, Muted);
@@ -1302,16 +1275,16 @@ internal static class KeyFindings
                         {
                             float w = col.W;
                             if (col.W < 260f && set.Has("low")) { w += set.W("low"); lowTaken = true; }
-                            Fill(Lbl(SquadCell(r, w, false, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686)));
+                            Fill(Lbl(SquadCell(r, w, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686)));
                             break;
                         }
-                        var c7 = SquadCell(r, col.W, false, false);
+                        var c7 = SquadCell(r, col.W, false);
                         foreach (var (label, pct) in p.Top.Take(set.TopN))
                         {
                             var it = Row(c7);
                             it.style.alignItems = Align.Center;
                             it.style.width = set.TopItem;
-                            Badge(it, pct.ToString(), Band(pct), Deep, 30, 18, 11);
+                            Figure(it, pct);
                             var il = Lbl(it, label, 12.5f, Hex(0xC9D1DB));
                             il.style.marginLeft = 7;
                             Fill(il);
@@ -1321,11 +1294,11 @@ internal static class KeyFindings
                     case "low":
                     {
                         if (lowTaken) break;
-                        var c8 = SquadCell(r, col.W, false, false);
+                        var c8 = SquadCell(r, col.W, false);
                         if (!trusted) break;
                         foreach (var (label, pct) in p.Low)
                         {
-                            Badge(c8, pct.ToString(), Band(pct), Deep, 30, 18, 11);
+                            Figure(c8, pct);
                             var il = Lbl(c8, label, 12.5f, Soft);
                             il.style.marginLeft = 7;
                             Fill(il);
@@ -1333,14 +1306,117 @@ internal static class KeyFindings
                         break;
                     }
                     case "template":
-                        Fill(Lbl(SquadCell(r, col.W, false, false), TemplateText(p.Template), 12.5f, Soft));
+                        Fill(Lbl(SquadCell(r, col.W, false), TemplateText(p.Template), 12.5f, Soft));
                         break;
                 }
             }
         }
-        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentile badges: gold 90+, green 65\u201389, blue 35\u201364, violet under 35.", 12, Muted);
+        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate. Percentiles: gold 90+, green 65\u201389, blue 35\u201364, violet under 35.", 12, Muted);
         note.style.marginTop = 10;
         note.style.whiteSpace = WhiteSpace.Normal;
+        _pinNext = pin;
+    }
+
+    private static void SquadHead(VisualElement parent, KfFit.SquadSet set)
+    {
+        var head = Row(parent);
+        head.style.height = 30;
+        foreach (var col in set.Cols)
+        {
+            var (h, right) = SquadHeads[col.Id];
+            if (col.Id == "key" && set.KeyN < 4) h = "KEY MEASURES  \u00b7  VALUE AND PERCENTILE";   // three: the long one is cut
+            var c = SquadCell(head, col.W, right);
+            if (col.Id == "score") c.style.justifyContent = Justify.Center;   // over its badges
+            var l = Lbl(c, h, 11, Muted);
+            l.style.letterSpacing = 0.8f;
+        }
+    }
+
+    // A group's heading: its name, and its key measures' names over their columns.
+    private static VisualElement GroupRow(VisualElement parent, KfFit.SquadSet set, League.Template group, float rest)
+    {
+        var g = Row(parent);
+        g.style.height = 28;
+        g.style.alignItems = Align.Center;
+        var gn = Row(g);
+        gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = set.W("pos") + KfFit.PlayerMin;
+        gn.style.paddingLeft = 12; gn.style.alignItems = Align.Center;
+        var gl = Lbl(gn, (group?.Name ?? "Other").ToUpperInvariant() + "S", 11.5f, Hex(0x9DB9DA), true);
+        gl.style.letterSpacing = 1f;
+        gl.style.flexShrink = 0;
+        var gk = Row(g);
+        gk.style.width = set.W("key"); gk.style.flexShrink = 0;
+        foreach (var mi in KeyMeasures(group, set.KeyN))
+        {
+            var kc = Row(gk);
+            kc.style.width = set.KeyCell; kc.style.flexShrink = 0; kc.style.paddingLeft = 12; kc.style.paddingRight = 6;
+            Clip(Lbl(kc, League.Measures[mi].Label + (League.Measures[mi].Label.EndsWith("%") || League.Measures[mi].Label == "Clean sheets" ? "" : " / 90"), 11f, Hex(0x9AA6B6)));
+        }
+        var gr = new VisualElement(); gr.style.width = rest; gr.style.flexShrink = 0; g.Add(gr);
+        return g;
+    }
+
+    // Nathan 21 Dec 21:09: "The attached column headers need to freeze when scrolling down." UI Toolkit has no sticky
+    // position and moving the real heads would trail the scroll by a frame, so a copy sits over the scroll view and shows
+    // while the table's own heads are above it: the column heads, and the heading of the group whose rows are at the top.
+    private sealed class PinnedHead
+    {
+        public VisualElement Table, Bar;
+        public readonly List<(VisualElement Row, VisualElement Copy)> Groups = new();
+        public int Shown = -1;
+        public bool On;
+        public float At = float.NaN, W = float.NaN;
+    }
+    private static PinnedHead _pin, _pinNext;
+    private static int _pinNotes;
+    private const float PinHeadH = 30f, PinGroupH = 28f;
+
+    // The build is complete: its heads take over from the last build's.
+    private static void SwapPin()
+    {
+        _pin?.Bar.RemoveFromHierarchy();
+        _pin = _pinNext;
+        _pinNext = null;
+        if (_pin != null) _root.Add(_pin.Bar);
+    }
+
+    // Each frame Key Findings shows: three rectangles read; nothing is set unless the table moved.
+    private static void TickPin()
+    {
+        var q = _pin;
+        if (q == null || q.Table.panel == null) return;
+        var tb = q.Table.worldBound;
+        var vb = _sv.worldBound;
+        float at = tb.y - vb.y, w = tb.width, h = tb.height;
+        if (float.IsNaN(at) || float.IsNaN(w) || w < 100f || (at == q.At && w == q.W)) return;
+        q.At = at; q.W = w;
+        // from the head's first covered line to where only the last row is left under it
+        bool on = at < 0f && at + h > PinHeadH + PinGroupH + 34f;
+        if (on)
+        {
+            int cur = 0;
+            for (int i = 1; i < q.Groups.Count; i++) if (at + q.Groups[i].Row.layout.y <= PinHeadH) cur = i; else break;
+            if (cur != q.Shown && cur < q.Groups.Count)
+            {
+                if (q.Shown >= 0) q.Groups[q.Shown].Copy.style.display = DisplayStyle.None;
+                q.Groups[cur].Copy.style.display = DisplayStyle.Flex;
+                q.Shown = cur;
+            }
+            var rb = _root.worldBound;
+            var s = q.Bar.style;
+            s.left = tb.x - rb.x; s.top = vb.y - rb.y; s.width = w;
+        }
+        if (on == q.On) return;
+        q.On = on;
+        q.Bar.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+        if (on && _pinNotes++ < 2) Out.Line($"keyfindings: squad heads pinned ({q.Groups.Count} groups, {w:0} wide)");
+    }
+
+    // A percentile as a figure in its band's colour (badges are kept for the score).
+    private static void Figure(VisualElement parent, int pct)
+    {
+        var l = Lbl(parent, pct.ToString(), 13, Band(pct), true);
+        l.style.width = 24; l.style.flexShrink = 0; l.style.unityTextAlign = TextAnchor.MiddleRight;
     }
 
     // Nathan 13 Dec 20:42: use the empty space in the squad table. Each player's key measures for their
@@ -1379,40 +1455,39 @@ internal static class KeyFindings
         return i;
     }
 
-    private static void KeyCells(VisualElement cell, Squad.Player p, bool trusted, int n)
+    private static void KeyCells(VisualElement cell, Squad.Player p, bool trusted, int n, float cellW)
     {
         cell.style.paddingLeft = 0; cell.style.paddingRight = 0;
         foreach (var mi in KeyMeasures(p.Template, n))
         {
             var k = Row(cell);
-            k.style.width = KeyW; k.style.flexShrink = 0; k.style.alignItems = Align.Center;
+            k.style.width = cellW; k.style.flexShrink = 0; k.style.alignItems = Align.Center;
             k.style.paddingLeft = 12; k.style.paddingRight = 6;
             float v = p.Values[mi];
             bool has = !float.IsNaN(v) && !float.IsInfinity(v);
             int? pc = trusted && has ? League.Pct(p.Template, mi, v) : null;
-            var vl = Lbl(k, has ? Num(v) : "-", 13, !trusted ? Hex(0x6B7686) : pc != null ? Band(pc.Value) : Text, trusted);
+            // nobody's figure for a player who hasn't played (it read 0.0 all along the row)
+            var vl = Lbl(k, has && p.Minutes > 0 ? Num(v) : "-", 13, !trusted ? Hex(0x6B7686) : pc != null ? Band(pc.Value) : Text, trusted);
             vl.style.width = 40; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.marginRight = 8;
+            if (pc == null) continue;   // no percentile, no empty bar
             var track = new VisualElement();
-            track.style.width = 44; track.style.height = 5; track.style.backgroundColor = Track; track.style.flexShrink = 0;
+            track.style.width = 44 + (cellW - KeyW); track.style.height = 4; track.style.backgroundColor = Track; track.style.flexShrink = 0;
             Radius(track, 2);
             k.Add(track);
-            if (pc != null)
-            {
-                var fill = new VisualElement();
-                fill.style.position = Position.Absolute; fill.style.left = 0; fill.style.top = 0; fill.style.bottom = 0;
-                fill.style.width = new StyleLength(new Length(Mathf.Max(pc.Value, 4), LengthUnit.Percent));
-                fill.style.backgroundColor = Band(pc.Value);
-                Radius(fill, 2);
-                track.Add(fill);
-                var pl = Lbl(k, pc.Value.ToString(), 11, Band(pc.Value), true);
-                pl.style.marginLeft = 6; pl.style.width = 22;
-            }
+            var fill = new VisualElement();
+            fill.style.position = Position.Absolute; fill.style.left = 0; fill.style.top = 0; fill.style.bottom = 0;
+            fill.style.width = new StyleLength(new Length(Mathf.Max(pc.Value, 4), LengthUnit.Percent));
+            fill.style.backgroundColor = Band(pc.Value);
+            Radius(fill, 2);
+            track.Add(fill);
+            var pl = Lbl(k, pc.Value.ToString(), 11.5f, Muted);   // the value and the bar carry the colour
+            pl.style.marginLeft = 6; pl.style.width = 22;
         }
     }
 
     private static string Whole(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.RoundToInt(v).ToString(CultureInfo.InvariantCulture);
 
-    private static VisualElement SquadCell(VisualElement row, float w, bool right, bool firstCol)
+    private static VisualElement SquadCell(VisualElement row, float w, bool right)
     {
         var c = new VisualElement();
         c.style.flexDirection = FlexDirection.Row;
@@ -1421,7 +1496,6 @@ internal static class KeyFindings
         c.style.paddingLeft = 12; c.style.paddingRight = 12;
         c.style.overflow = Overflow.Hidden;
         if (w > 0) { c.style.width = w; c.style.flexShrink = 0; } else { c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 120; }
-        if (!firstCol) { c.style.borderLeftWidth = 1; c.style.borderLeftColor = Hex(0x1D2630); }
         row.Add(c);
         return c;
     }
@@ -1510,15 +1584,11 @@ internal static class KeyFindings
         var t = new VisualElement();
         t.style.flexGrow = 1;
         t.style.flexBasis = 0;
-        Border(t, 1, Hex(0x2B3644));
-        Radius(t, 6);
-        t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
+        TableGround(t);
         parent.Add(t);
         var head = Row(t);
-        head.style.height = 26;
+        head.style.height = 28;
         head.style.alignItems = Align.Center;
-        head.style.backgroundColor = Hex(0x1A222D);
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
         var h1 = Lbl(head, title, 11, Muted); h1.style.flexGrow = 1; h1.style.letterSpacing = 1f;
         var h2 = Lbl(head, "VALUE", 11, Muted); h2.style.width = cols.V; h2.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -1530,7 +1600,7 @@ internal static class KeyFindings
             r.style.height = 32;
             r.style.alignItems = Align.Center;
             r.style.borderTopWidth = 1;
-            r.style.borderTopColor = Hex(0x222C38);
+            r.style.borderTopColor = RowLine;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
             // Nathan 21:19: values in their band colour.
@@ -1612,8 +1682,6 @@ internal static class KeyFindings
     {
         var plot = new VisualElement { name = "olr-kf-insight" };
         plot.style.flexGrow = 1;
-        plot.style.backgroundColor = Hex(0x1A222D);
-        Radius(plot, 4);
         body.Add(plot);
         InsightPlot.Mount(plot, src, null);
         var why = Lbl(body, plan.Take, 11.5f, Soft);
@@ -1629,8 +1697,6 @@ internal static class KeyFindings
         if (!string.IsNullOrEmpty(sc.YLabel)) Lbl(wrap, sc.YLabel + " \u2191", 11, Muted).style.marginBottom = 4;
         var plot = new VisualElement { name = "olr-kf-scatter" };
         plot.style.flexGrow = 1;
-        plot.style.backgroundColor = Hex(0x1A222D);
-        Radius(plot, 4);
         wrap.Add(plot);
         ScatterPlot(plot, sc, null);
 
@@ -2308,15 +2374,30 @@ internal static class KeyFindings
         e.style.borderTopColor = c; e.style.borderBottomColor = c; e.style.borderLeftColor = c; e.style.borderRightColor = c;
     }
 
+    // Nathan 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat". Outlier's Data Hub screens are one
+    // sheet: a section is its heading under a thin line, with room round it, no box and no fill of its own. A table inside a
+    // section keeps a soft ground of its own (his 13 Dec rule: a table inside a larger part is set apart), without an outline.
+    internal const float SectionPad = 12f;
+    internal static void Section(VisualElement p)
+    {
+        p.style.borderTopWidth = 1; p.style.borderTopColor = Line;
+        p.style.paddingLeft = SectionPad; p.style.paddingRight = SectionPad; p.style.paddingTop = 12;
+    }
+
+    internal static void TableGround(VisualElement t)
+    {
+        Radius(t, 6);
+        t.style.overflow = Overflow.Hidden;
+        t.style.backgroundColor = Hex(0x141B24);
+    }
+
     private static VisualElement Panel(VisualElement row, string caption, string heading, string chip)
     {
         var p = new VisualElement();
         p.style.flexGrow = 1;
         p.style.flexBasis = 0;
-        p.style.backgroundColor = Base;
-        Border(p, 1, Line);
-        Radius(p, 8);
-        p.style.paddingLeft = 20; p.style.paddingRight = 20; p.style.paddingTop = 14; p.style.paddingBottom = 14;
+        Section(p);
+        p.style.paddingBottom = 14;
         p.style.overflow = Overflow.Hidden;
         row.Add(p);
         var top = Row(p);
@@ -2359,10 +2440,7 @@ internal static class KeyFindings
         Color dot = t.Contains("better") ? Charts.BandGreen : t.Contains("worse") ? Charts.BandViolet : Muted;
         chip.style.alignSelf = Align.FlexStart;
         chip.style.alignItems = Align.Center;
-        chip.style.paddingLeft = 10; chip.style.paddingRight = 12; chip.style.paddingTop = 5; chip.style.paddingBottom = 5;
-        chip.style.backgroundColor = new Color(dot.r, dot.g, dot.b, 0.14f);
-        Border(chip, 1, new Color(dot.r, dot.g, dot.b, 0.55f));
-        Radius(chip, 4);
+        chip.style.paddingTop = 4; chip.style.paddingBottom = 4;   // 21 Dec: a dot and its words, no box
         var d = new VisualElement();
         d.style.width = 8; d.style.height = 8; d.style.marginRight = 8;
         d.style.backgroundColor = dot;

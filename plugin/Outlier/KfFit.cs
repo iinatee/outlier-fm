@@ -69,6 +69,7 @@ internal static class KfFit
         public int KeyN;      // key measures shown
         public int TopN;      // STANDS OUT items shown
         public float TopItem; // each STANDS OUT item's width
+        public float KeyCell = KeyW;   // each key measure's width
         public string Steps;  // what was given up, for the log ("" : nothing)
 
         public bool Has(string id) => Cols.Exists(c => c.Id == id);
@@ -82,7 +83,9 @@ internal static class KfFit
     // the panel's head), APPS goes (MINS stays), AGE, MINS, AV RAT and SCORE narrow to their headers, STANDS OUT's two
     // items and WEAK SPOT narrow to their texts (the measures' names are at most "Interceptions"), STANDS OUT shows its
     // first item only, and the key measures go from five to four, then three.
-    public static SquadSet Squad(float avail, float playerNeed, int keyN = 5)
+    // template false (21 Dec: no lens on, so the column only repeated each group's heading): it isn't there to begin with,
+    // and on a wide screen its room goes to the measures and the two verdict columns, not to a gap after the names.
+    public static SquadSet Squad(float avail, float playerNeed, int keyN = 5, bool template = true)
     {
         var w = new Dictionary<string, float>
         {
@@ -90,6 +93,7 @@ internal static class KfFit
             ["score"] = 86f, ["top"] = 400f, ["low"] = 230f, ["template"] = 170f,
         };
         var order = new List<string> { "pos", "player", "key", "age", "apps", "mins", "rating", "score", "top", "low", "template" };
+        if (!template) { order.Remove("template"); w.Remove("template"); }
         var set = new SquadSet { KeyN = keyN, TopN = 2, TopItem = 196f };
         var gave = new List<string>();
         float need = Math.Max(playerNeed, PlayerMin);
@@ -111,6 +115,13 @@ internal static class KfFit
             if (Fits()) break;
             act();
             gave.Add(what);
+        }
+        if (!template && gave.Count == 0 && avail > 0f)
+        {
+            float spare = Math.Max(0f, avail - Sum() - need);
+            float key = Math.Min(26f, spare * 0.4f / keyN), item = Math.Min(24f, spare * 0.2f / 2f), low = Math.Min(30f, spare * 0.1f);
+            set.KeyCell = KeyW + key; w["key"] = keyN * set.KeyCell;
+            set.TopItem += item; w["top"] += 2f * item; w["low"] += low;
         }
         set.Cols = order.ConvertAll(id => new Col(id, id == "player" ? 0f : w[id]));
         set.Steps = string.Join(", ", gave);

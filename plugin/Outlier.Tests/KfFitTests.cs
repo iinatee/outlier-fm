@@ -88,4 +88,19 @@ public class KfFitTests
         var none = KfFit.Squad(0f, 204f);   // width not known: all of them
         Assert.Equal(11, none.Cols.Count);
     }
+
+    // 21 Dec: without a lens TEMPLATE is not there, and a wide screen's room goes to the measures, never past the table.
+    [Fact]
+    public void SquadWithoutTemplateSpreadsTheRoom()
+    {
+        var s = KfFit.Squad(2228f, 220f, template: false);
+        Assert.False(s.Has("template"));
+        Assert.Equal("", s.Steps);
+        Assert.True(s.KeyCell > KfFit.KeyW);
+        Assert.Equal(s.KeyN * s.KeyCell, s.W("key"), 0.01f);
+        Assert.True(s.Fixed + 220f <= 2228f);
+        var n = KfFit.Squad(1647f, 204f, template: false);   // 16:9: gives way as before
+        Assert.Equal(KfFit.KeyW, n.KeyCell);
+        Assert.True(n.Fixed + 204f <= 1647f);
+    }
 }

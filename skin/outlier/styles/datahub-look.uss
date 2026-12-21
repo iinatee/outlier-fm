@@ -2,57 +2,7 @@
    #3B9BE8 better than average, orange #E07B39 worse, slate at average. The pizzas and rows use it (datahub.uss), and
    so do the verdict chips and scatter plots here. The classes come from the datahub_verdicts patch, which renames FM's
    red..green classes in DataAnalysisPerformanceDataCollection by level: worse2, worse1, even, better1, better2, none.
-   The fill goes wherever FM put its own (same footprint as before); the outline goes on the chip itself. */
-
-.olr-verdict-bg-worse2 {
-  background-color: rgba(224, 123, 57, 0.24);
-}
-
-.olr-verdict-bg-worse2.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-worse2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-  border-width: 1px;
-  border-color: rgba(224, 123, 57, 0.75);
-}
-
-.olr-verdict-bg-worse1 {
-  background-color: rgba(224, 123, 57, 0.12);
-}
-
-.olr-verdict-bg-worse1.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-worse1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-  border-width: 1px;
-  border-color: rgba(224, 123, 57, 0.5);
-}
-
-.olr-verdict-bg-even {
-  background-color: rgb(37, 48, 62);
-}
-
-.olr-verdict-bg-even.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-even > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-  border-width: 1px;
-  border-color: rgb(62, 76, 94);
-}
-
-.olr-verdict-bg-better1 {
-  background-color: rgba(59, 155, 232, 0.12);
-}
-
-.olr-verdict-bg-better1.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-better1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-  border-width: 1px;
-  border-color: rgba(59, 155, 232, 0.5);
-}
-
-.olr-verdict-bg-better2 {
-  background-color: rgba(59, 155, 232, 0.24);
-}
-
-.olr-verdict-bg-better2.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-better2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-  border-width: 1px;
-  border-color: rgba(59, 155, 232, 0.75);
-}
+   The verdicts' colours are in datahub-graphs.uss. */
 
 .olr-verdict-bg-none {
   background-color: rgba(0, 0, 0, 0);
@@ -64,66 +14,21 @@
   border-color: rgba(0, 0, 0, 0);
 }
 
-.olr-verdict-text-worse2 {
-  color: rgb(227, 232, 238);
-  -unity-background-image-tint-color: rgb(227, 232, 238);
-}
-
-.olr-verdict-text-worse1 {
-  color: rgb(227, 232, 238);
-  -unity-background-image-tint-color: rgb(227, 232, 238);
-}
-
-.olr-verdict-text-even {
-  color: rgb(227, 232, 238);
-  -unity-background-image-tint-color: rgb(227, 232, 238);
-}
-
-.olr-verdict-text-better1 {
-  color: rgb(227, 232, 238);
-  -unity-background-image-tint-color: rgb(227, 232, 238);
-}
-
-.olr-verdict-text-better2 {
-  color: rgb(227, 232, 238);
-  -unity-background-image-tint-color: rgb(227, 232, 238);
-}
-
 .olr-verdict-text-none {
   color: rgb(169, 179, 192);
   -unity-background-image-tint-color: rgb(169, 179, 192);
 }
 
-/* scatter plots: one neutral slate field whatever the verdict (the chip says it), so the dots carry the reading */
+/* scatter plots: no ground of their own whatever the verdict (21 Dec, "one sheet, not tiles": character.uss) */
 
-.olr-plot-worse2 {
-  --start-colour: rgb(37, 48, 62);
-  --end-colour: rgb(22, 30, 40);
-}
-
-.olr-plot-worse1 {
-  --start-colour: rgb(37, 48, 62);
-  --end-colour: rgb(22, 30, 40);
-}
-
-.olr-plot-even {
-  --start-colour: rgb(37, 48, 62);
-  --end-colour: rgb(22, 30, 40);
-}
-
-.olr-plot-better1 {
-  --start-colour: rgb(37, 48, 62);
-  --end-colour: rgb(22, 30, 40);
-}
-
-.olr-plot-better2 {
-  --start-colour: rgb(37, 48, 62);
-  --end-colour: rgb(22, 30, 40);
-}
-
+.olr-plot-worse2,
+.olr-plot-worse1,
+.olr-plot-even,
+.olr-plot-better1,
+.olr-plot-better2,
 .olr-plot-none {
-  --start-colour: rgb(37, 48, 62);
-  --end-colour: rgb(22, 30, 40);
+  --start-colour: rgba(0, 0, 0, 0);
+  --end-colour: rgba(0, 0, 0, 0);
 }
 
 .siscatterchart.siscatterchart.siscatterchart {
@@ -139,3 +44,4 @@
   border-color: rgb(29, 38, 50);
   border-width: 2px;
 }
+

@@ -13,8 +13,8 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 var doc = JsonDocument.Parse(File.ReadAllText(args[0])).RootElement;
 float w = doc.GetProperty("w").GetSingle(), h = doc.GetProperty("h").GetSingle();
 var sb = new StringBuilder("<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#0F151D;color:#E3E8EE;font-family:'Inter','DejaVu Sans',sans-serif;width:" + (doc.TryGetProperty("page", out var pg) ? pg.GetInt32() : 1480) + "px}" +
-    ".g{display:flex;flex-wrap:wrap;gap:14px;padding:18px}.t{background:#161E28;border:1px solid #2F3B4A;border-radius:6px;padding:10px 11px;box-sizing:content-box}.h{font-size:11px;letter-spacing:.6px;color:#9DB9DA;font-weight:700;margin-bottom:8px}" +
-    ".c{display:inline-block;margin-top:8px;font-size:12px;padding:3px 10px;border-radius:3px;border:1px solid}.k{font-size:12px;color:#A9B3C0;margin-top:7px;line-height:1.35;height:33px}.n{padding:16px 18px 0;font-size:14px;color:#A9B3C0}svg{display:block;background:#1A222D;border-radius:4px}</style>");
+    ".g{display:flex;flex-wrap:wrap;gap:14px;padding:18px}.t{border-top:1px solid #2F3B4A;padding:10px 11px;box-sizing:content-box}.h{font-size:11px;letter-spacing:.6px;color:#9DB9DA;font-weight:700;margin-bottom:8px}" +
+    ".c{display:inline-block;margin-top:8px;font-size:12px;font-weight:700}.k{font-size:12px;color:#A9B3C0;margin-top:7px;line-height:1.35;height:33px}.n{padding:16px 18px 0;font-size:14px;color:#A9B3C0}svg{display:block}</style>");
 sb.Append("<div class=n>" + WebUtility.HtmlEncode(doc.GetProperty("note").GetString()) + "</div><div class=g>");
 foreach (var t in doc.GetProperty("tiles").EnumerateArray())
 {
@@ -30,7 +30,7 @@ foreach (var t in doc.GetProperty("tiles").EnumerateArray())
     float tw = big ? 560 : w, th = big ? 560 : h;
     var col = "#" + InsightScene.Band(float.IsNaN(plan.Score) ? 0.5f : plan.Score).ToString("X6");
     sb.Append($"<div class=t style='width:{tw}px'><div class=h>{WebUtility.HtmlEncode(title.ToUpperInvariant())}</div>{Svg(InsightScene.Build(plan, tw, th, big), tw, th)}" +
-              $"<div class=c style='color:#E3E8EE;border-color:{col}99;background:{col}24'>{WebUtility.HtmlEncode(plan.Chip)}</div><div class=k>{WebUtility.HtmlEncode(plan.Take)}</div></div>");
+              $"<div class=c style='color:{col}'>{WebUtility.HtmlEncode(plan.Chip)}</div><div class=k>{WebUtility.HtmlEncode(plan.Take)}</div></div>");
 }
 File.WriteAllText(args[1], sb.Append("</div>").ToString());
 
@@ -57,6 +57,13 @@ static string Svg(InsightScene.Scene s, float w, float h)
     {
         // the plate behind our names, as InsightPlot colours the label's own background
         if (t.Plate) o.Append($"<rect x='{(t.Align < 0 ? t.X : t.Align > 0 ? t.X - t.Max : t.X - t.Max / 2)}' y='{t.Y}' width='{t.Max}' height='{t.Size * InsightScene.LineH}' rx='2' fill='#{InsightScene.CBack:X6}' fill-opacity='0.82'/>");
+        // the player hover icon, as PlayerIcon draws it
+        if (t.Who != null)
+        {
+            float cx = t.X - InsightScene.IconW / 2, cy = t.Y + t.Size * InsightScene.LineH / 2;
+            if (t.Plate) o.Append($"<rect x='{t.X - InsightScene.IconW}' y='{t.Y}' width='{InsightScene.IconW}' height='{t.Size * InsightScene.LineH}' fill='#{InsightScene.CBack:X6}' fill-opacity='0.82'/>");
+            o.Append($"<circle cx='{cx}' cy='{cy - 2.5f}' r='2.8' fill='#8A95A5'/><path d='M{cx - 4.9f} {cy + 5.7f} a4.9 4.9 0 0 1 9.8 0 z' fill='#8A95A5'/>");
+        }
         o.Append($"<text x='{t.X}' y='{t.Y + t.Size * 1.02f}' font-size='{t.Size}' fill='#{t.Rgb:X6}' {(t.Bold ? "font-weight='700'" : "")} text-anchor='{(t.Align < 0 ? "start" : t.Align > 0 ? "end" : "middle")}'>{WebUtility.HtmlEncode(t.S)}</text>");
     }
     return o.Append("</svg>").ToString();

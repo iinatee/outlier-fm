@@ -87,44 +87,41 @@
     height: 12px;
 }
 
-/* Verdict chips (classes from the datahub_verdicts patch): much better gold, better green, level blue, worse violet. */
-.olr-verdict-bg-better2 {
-    background-color: rgba(255, 214, 10, 0.22);
+/* Verdicts (classes from the datahub_verdicts patch): their words in their band's colour, no box (Nathan 21 Dec: less
+   "tile-y"): much better gold, better green, level blue, worse violet. */
+.olr-verdict-bg-better2,
+.olr-verdict-bg-better1,
+.olr-verdict-bg-even,
+.olr-verdict-bg-worse1,
+.olr-verdict-bg-worse2 {
+    background-color: rgba(0, 0, 0, 0);
 }
 .olr-verdict-bg-better2.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-better2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-    border-width: 1px;
-    border-color: rgba(255, 214, 10, 0.8);
-}
-.olr-verdict-bg-better1 {
-    background-color: rgba(78, 214, 126, 0.16);
-}
+.olr-verdict-bg-better2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
 .olr-verdict-bg-better1.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-better1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-    border-width: 1px;
-    border-color: rgba(78, 214, 126, 0.6);
-}
-.olr-verdict-bg-even {
-    background-color: rgba(60, 196, 245, 0.12);
-}
+.olr-verdict-bg-better1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
 .olr-verdict-bg-even.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-even > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-    border-width: 1px;
-    border-color: rgba(60, 196, 245, 0.45);
-}
-.olr-verdict-bg-worse1 {
-    background-color: rgba(132, 120, 224, 0.16);
-}
+.olr-verdict-bg-even > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
 .olr-verdict-bg-worse1.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
-.olr-verdict-bg-worse1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-    border-width: 1px;
-    border-color: rgba(132, 120, 224, 0.55);
-}
-.olr-verdict-bg-worse2 {
-    background-color: rgba(132, 120, 224, 0.28);
-}
+.olr-verdict-bg-worse1 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
 .olr-verdict-bg-worse2.data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent,
 .olr-verdict-bg-worse2 > .data_display-string-thematic-accent.data_display-string-thematic-accent.data_display-string-thematic-accent {
-    border-width: 1px;
-    border-color: rgba(132, 120, 224, 0.8);
+    border-width: 0;
+}
+.olr-verdict-text-better2 {
+    color: rgb(255, 214, 10);
+    -unity-background-image-tint-color: rgb(255, 214, 10);
+}
+.olr-verdict-text-better1 {
+    color: rgb(78, 214, 126);
+    -unity-background-image-tint-color: rgb(78, 214, 126);
+}
+.olr-verdict-text-even {
+    color: rgb(60, 196, 245);
+    -unity-background-image-tint-color: rgb(60, 196, 245);
+}
+.olr-verdict-text-worse1,
+.olr-verdict-text-worse2 {
+    color: rgb(150, 139, 232);
+    -unity-background-image-tint-color: rgb(150, 139, 232);
 }

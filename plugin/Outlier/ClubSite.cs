@@ -204,7 +204,7 @@ internal static class ClubSite
     // Nathan 22:40 (15 Dec, club overview): "Add a player hover on this screen". FM's player hover icon beside each name,
     // as in Key Findings (PlayerIcon: FM's own card, bound under this screen's view). Rows with no FM player keep a spacer
     // so the names line up.
-    private const float IconW = 30f;   // PlayerIcon's 22 px holder + its 8 px margin (left as FM's icon is in Key Findings: the same holder moves between screens)
+    private const float IconW = PlayerIcon.Room;
     private static int _iconNotes;
     private static void Icon(VisualElement cell, League.Known k, League.Template tpl, bool trusted, (int score, int counted)? score)
     {

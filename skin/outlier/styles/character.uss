@@ -40,3 +40,31 @@
     --start-colour: rgba(227, 232, 238, 0.08);
     --end-colour: rgba(227, 232, 238, 0.01);
 }
+
+/* ---- one sheet, not tiles (Nathan 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat") ----
+   Every Data Hub tab: a graph is its title under a thin line, on the page itself. No outline, title band or fill of its
+   own, so a row of six reads as one table of graphs. The pointer over one still lights it (it opens). FM's plot ground
+   (olr-plot) goes with it. The popped-out tiles elsewhere keep their look (character.uss). */
+#DataHubTabsContent .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+  border-left-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+  border-top-width: 1px;
+  border-top-color: rgb(47, 59, 74);
+  border-radius: 0;
+}
+
+#DataHubTabsContent .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 0;
+}
+
+#DataHubTabsContent .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
+  background-color: rgba(227, 232, 238, 0.03);
+}
+
+#DataHubTabsContent .tile-title-frame.tile-title-frame.tile-title-frame {
+  background-color: rgba(0, 0, 0, 0);
+  border-bottom-width: 0;
+  margin-bottom: 0;
+}
