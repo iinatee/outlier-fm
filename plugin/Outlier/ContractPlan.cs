@@ -13,7 +13,9 @@ namespace Outlier;
 //  * FM's own wages by season (FullContract.Wage, WageNextSeason, WageTwoSeasonsTime ...): a season with a wage followed by
 //    one with none (0) is the last.
 //  * the end date FM prints (FullContract.EndDateShortText): its year (and month, when it has one) against the season now.
-// The wages win when they show an end; otherwise the date does. The season now comes from the game's date when FM gives
+// 0.10.6: the date wins when it is known (FM's own figure, the one its table shows; the run of 0.10.3 had no wage numbers at
+// all); otherwise the wages do. Wages are FM's numbers, or the money in FM's own text where the number does not answer
+// (Contracts.cs). The season now comes from the game's date when FM gives
 // one, or from the contracts themselves (a contract whose wages end in season k and whose date ends in year Y puts this
 // season's end in Y - k).
 internal static class ContractPlan
@@ -44,6 +46,8 @@ internal static class ContractPlan
     internal static (int Year, int Month) ParseDate(string s)
     {
         if (string.IsNullOrWhiteSpace(s)) return (0, 0);
+        var gd = GameDate(s);
+        if (gd.Year > 0) return (gd.Year, gd.Month);
         var nums = new List<string>();
         var cur = new System.Text.StringBuilder();
         foreach (char ch in s)
@@ -66,6 +70,26 @@ internal static class ContractPlan
             for (int i = 0; i < 12; i++) if (low.Contains(MonthNames[i], StringComparison.Ordinal)) { month = i + 1; break; }
         }
         return (year, month);
+    }
+
+    // 0.10.6 (run 0.10.3: game.CurrentGameDate answered 'GameDate { Data1 = 266540813, Type = FmdateSiDate }' on Thu 6/10/2033):
+    // FM's date struct as its text. Data1 holds the year from bit 17 and the day of the year (1-366) in bits 8-16
+    // (266540813 = 2033 << 17 | 279 << 8 | 13, and 6 October is day 279 of 2033). (0, 0, 0) when the text is not one,
+    // or the figures are not a real date.
+    internal static (int Year, int Month, int Day) GameDate(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return (0, 0, 0);
+        int i = s.IndexOf("Data1", StringComparison.Ordinal);
+        if (i < 0) return (0, 0, 0);
+        i += 5;
+        while (i < s.Length && (s[i] == ' ' || s[i] == '=' || s[i] == ':')) i++;
+        int j = i;
+        while (j < s.Length && char.IsDigit(s[j])) j++;
+        if (j == i || !long.TryParse(s.Substring(i, j - i), NumberStyles.Integer, CultureInfo.InvariantCulture, out long v) || v <= 0) return (0, 0, 0);
+        int year = (int)(v >> 17), doy = (int)((v >> 8) & 0x1FF);
+        if (year < 1900 || year > 2300 || doy < 1 || doy > (DateTime.IsLeapYear(year) ? 366 : 365)) return (0, 0, 0);
+        var d = new DateTime(year, 1, 1).AddDays(doy - 1);
+        return (d.Year, d.Month, d.Day);
     }
 
     // The year a season ends in for a date in it: from July on, the season that ends next year (contracts run to 30 June).
@@ -198,8 +222,9 @@ internal static class ContractPlan
             int byDate = -1;
             if (d.EndYear > 0 && r.ThisEnd > 0) byDate = Math.Clamp(d.EndYear - r.ThisEnd, 0, Later);
             bool wagesEnd = d.ByWages >= 0 && d.ByWages < Later;
-            if (wagesEnd) { d.EndSeason = d.ByWages; r.ByWage++; }
-            else if (byDate >= 0) { d.EndSeason = byDate; r.ByDate++; }
+            // 0.10.6: the contract's own end date first (FM's figure, as in its table); the wages only where it is not known
+            if (byDate >= 0) { d.EndSeason = byDate; r.ByDate++; }
+            else if (wagesEnd) { d.EndSeason = d.ByWages; r.ByWage++; }
             else if (d.ByWages == Later) { d.EndSeason = Later; r.ByWage++; }
             else { d.EndSeason = -1; r.Unknown++; }
             if (wagesEnd && byDate >= 0) { if (byDate == d.ByWages) r.Agree++; else r.Disagree++; }

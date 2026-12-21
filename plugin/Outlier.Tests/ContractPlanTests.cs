@@ -196,4 +196,37 @@ public class ContractPlanTests
         deals.Sort(ContractPlan.Order);
         Assert.Equal(new[] { "V", "X", "Y", "Z", "W" }, deals.ConvertAll(d => d.Name).ToArray());
     }
+
+    // 0.10.6: the run of 0.10.3 (Thu 6/10/2033) answered game.CurrentGameDate as FM's date struct
+    [Fact]
+    public void FMs_packed_game_date_is_read()
+    {
+        Assert.Equal((2033, 10, 6), ContractPlan.GameDate("GameDate { Data1 = 266540813, Type = FmdateSiDate }"));
+        Assert.Equal((2033, 10), ContractPlan.ParseDate("GameDate { Data1 = 266540813, Type = FmdateSiDate }"));
+        Assert.Equal(2034, ContractPlan.SeasonEnd(2033, 10));
+        // 1 Jan and 31 Dec, a leap year's day 366
+        Assert.Equal((2034, 1, 1), ContractPlan.GameDate($"GameDate {{ Data1 = {(2034L << 17) | (1 << 8)}, Type = FmdateSiDate }}"));
+        Assert.Equal((2036, 12, 31), ContractPlan.GameDate($"GameDate {{ Data1 = {(2036L << 17) | (366 << 8) | 9}, Type = FmdateSiDate }}"));
+        Assert.Equal((0, 0, 0), ContractPlan.GameDate($"GameDate {{ Data1 = {(2035L << 17) | (366 << 8)} }}"));   // 2035 has 365 days
+        Assert.Equal((0, 0, 0), ContractPlan.GameDate("GameDate { Data1 = 0 }"));
+        Assert.Equal((0, 0, 0), ContractPlan.GameDate("30/6/2036"));
+        Assert.Equal((2036, 6), ContractPlan.ParseDate("30/6/2036"));
+    }
+
+    [Fact]
+    public void The_contracts_date_wins_over_the_wages()
+    {
+        var deals = new List<ContractPlan.Deal>
+        {
+            D("A", "30/6/2036", 1000, 1000, 0, 0, 0),   // wages say 2034/35, FM's date says 2035/36
+            D("B", "", 900, 900, 0, 0, 0),              // no date: the wages decide (2034/35)
+        };
+        var r = ContractPlan.Work(deals, 2034, 1);
+        Assert.Equal(2, deals[0].EndSeason);
+        Assert.Equal(1, deals[1].EndSeason);
+        Assert.Equal(1, r.ByDate);
+        Assert.Equal(1, r.ByWage);
+        Assert.Equal(1, r.Disagree);
+        Assert.Equal(new[] { 1000.0, 1000, 1000, double.NaN, double.NaN }, deals[0].Shown);   // the third season carried
+    }
 }

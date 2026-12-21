@@ -33,18 +33,21 @@ internal static class Contracts
     {
         public TypedValue Src;
         public Il2CppSystem.Object Obj;
-        public string Raw = "", WageText = "";
-        public double WageNum = double.NaN;
+        public string Raw = "";
+        // 0.10.6: per season, FM's number and FM's text ("£17.25K p/w"). In the 0.10.3 run no wage number answered (the
+        // contract's wages are not plain numbers), only the text: the text's money is used where the number is missing.
+        public readonly double[] Num = { double.NaN, double.NaN, double.NaN, double.NaN, double.NaN };
+        public readonly string[] Txt = { "", "", "", "", "" };
         public readonly ContractPlan.Deal D = new();
         public int Got;
     }
 
-    private const int Asks = 12;          // a player's asks (Ask)
+    private const int Asks = 16;          // a player's asks (Ask)
     private const double AskMs = 1.0;      // within the frame's background budget (Idle), at least a player a granted frame
     private const double BuildMs = 1.5;    // rows made a frame
     private const int MaxPlayers = 120;
 
-    private static VisualElement _tile, _block, _switch, _panel, _chips, _chipRow, _list, _head, _foot, _cap, _status;
+    private static VisualElement _tile, _block, _switch, _panel, _chips, _chipRow, _list, _head, _foot, _cap, _status, _view;
     private static StreamedListView _table;
     private static IntPtr _src;
     private static int _count = -1, _setupTries, _notes, _gotVer, _builtVer = -1;
@@ -84,7 +87,7 @@ internal static class Contracts
         Rows.Clear(); ToAsk.Clear(); ToBuild.Clear(); Keep.Clear();
         try { _panel?.RemoveFromHierarchy(); } catch { }
         try { _chips?.RemoveFromHierarchy(); } catch { }
-        _tile = _block = _switch = _panel = _chips = _chipRow = _list = _head = _foot = _cap = _status = null;
+        _tile = _block = _switch = _panel = _chips = _chipRow = _list = _head = _foot = _cap = _status = _view = null;
         _table = null;
         _src = IntPtr.Zero; _count = -1; _setupTries = 0; _builtVer = -1;
         _revealed = _clubAsked = false;
@@ -161,6 +164,7 @@ internal static class Contracts
         SlimScroll(sv);
         _panel.Add(sv);
         _list = sv.contentContainer;
+        _view = sv.contentViewport;
         _status = Lbl(_list, "Reading the contracts...", 12, Muted);
         _status.style.marginTop = 10; _status.style.marginLeft = 4;
         _foot = new VisualElement();
@@ -304,13 +308,17 @@ internal static class Contracts
         if (ToAsk.Count == 0) { _askedAt = Time.realtimeSinceStartup; _next = 0; }
     }
 
+    // 0.10.6: FM may answer null first and the value a moment later (Slots.Num waits for it): the first answer counts the
+    // ask as in, and a value that comes after a null is still taken (a rebuild follows, at most every 2 s).
     private static void Req(P p, string path, Action<TypedValue> sink)
     {
-        bool done = false;
+        bool counted = false, got = false;
         Handles.Add(Fm.Request(p.Src, path, v =>
         {
-            if (done) return;
-            done = true; p.Got++; _gotVer++;
+            if (got) return;
+            if (!counted) { counted = true; p.Got++; }
+            if (v == null) return;
+            got = true; _gotVer++;
             try { sink(v); } catch { }
         }));
     }
@@ -324,21 +332,25 @@ internal static class Contracts
         return Str(v).Equals("true", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static readonly string[] NextWages = { "FullContract.WageNextSeason", "FullContract.WageTwoSeasonsTime", "FullContract.WageThreeSeasonsTime", "FullContract.WageFourSeasonsTime" };
+    private static readonly string[] WagePaths = { "FullContract.Wage", "FullContract.WageNextSeason", "FullContract.WageTwoSeasonsTime", "FullContract.WageThreeSeasonsTime", "FullContract.WageFourSeasonsTime" };
+
+    private static bool LooksMoney(string s) => s != "" && !double.IsNaN(ContractPlan.ParseMoney(s).Value) && s.Any(ch => !char.IsDigit(ch) && ch != '.' && ch != ',' && ch != '-');
 
     private static void Ask(P p)
     {
         var d = p.D;
         Req(p, "Name", v => { p.Raw = v?.AsString() ?? ""; d.Name = Fm.Text(p.Raw); if (d.Name != "") Out.AddPrivate(new[] { d.Name }); });
         Req(p, "Age", v => d.Age = (float)Dbl(v));
-        Req(p, "FullContract.Wage", v =>
+        for (int k = 0; k < WagePaths.Length; k++)
         {
-            p.WageNum = Dbl(v);
-            d.Wage[0] = p.WageNum;
-            if (p.WageText == "") { var s = Str(v); if (!double.IsNaN(ContractPlan.ParseMoney(s).Value) && s.Any(ch => !char.IsDigit(ch) && ch != '.' && ch != ',')) p.WageText = s; }
-        });
-        Req(p, "FullContract.Wage.DisplayValue", v => { var s = Str(v); if (s != "") p.WageText = s; });
-        for (int k = 0; k < NextWages.Length; k++) { int kk = k + 1; Req(p, NextWages[k], v => d.Wage[kk] = Dbl(v)); }
+            int kk = k;
+            Req(p, WagePaths[k], v =>
+            {
+                p.Num[kk] = Dbl(v);
+                if (p.Txt[kk] == "") { var s = Str(v); if (LooksMoney(s)) p.Txt[kk] = s; }
+            });
+            Req(p, WagePaths[k] + ".DisplayValue", v => { var s = Str(v); if (s != "") p.Txt[kk] = s; });
+        }
         Req(p, "FullContract.EndDateShortText", v => { var s = Str(v); if (s != "") d.Ends = s; });
         Req(p, "FullContract.HasAgreedRenewal", v => d.Renewed = Yes(v));
         Req(p, "FullContract.WillLeaveAtEndOfContract", v => d.Leaving |= Yes(v));
@@ -395,23 +407,35 @@ internal static class Contracts
         var votes = new Dictionary<double, int>();
         string sym = null, unit = null;
         foreach (var p in Rows)
-        {
-            var (s, money, u) = ContractPlan.ParseMoney(p.WageText);
-            if (sym == null && s != null) sym = s;
-            if (unit == null && u != "") unit = u;
-            double f = ContractPlan.Factor(p.WageNum, money);
-            if (!double.IsNaN(f)) votes[f] = votes.TryGetValue(f, out var c) ? c + 1 : 1;
-        }
-        double factor = votes.Count == 0 ? 1 : votes.OrderByDescending(kv => kv.Value).First().Key;
+            for (int k = 0; k < ContractPlan.Seasons; k++)
+            {
+                var (s, money, u) = ContractPlan.ParseMoney(p.Txt[k]);
+                if (sym == null && s != null) sym = s;
+                if (unit == null && u != "") unit = u;
+                double f = ContractPlan.Factor(p.Num[k], money);
+                if (!double.IsNaN(f)) votes[f] = votes.TryGetValue(f, out var c) ? c + 1 : 1;
+            }
+        double factor = votes.Count == 0 ? double.NaN : votes.OrderByDescending(kv => kv.Value).First().Key;
+        // each season's wage in money: FM's number times the factor where both are known, else the money in FM's text
+        int fromNum = 0, fromText = 0;
+        foreach (var p in Rows)
+            for (int k = 0; k < ContractPlan.Seasons; k++)
+            {
+                double num = p.Num[k], txt = ContractPlan.ParseMoney(p.Txt[k]).Value;
+                if (!double.IsNaN(num) && !double.IsNaN(factor)) { p.D.Wage[k] = num * factor; fromNum++; }
+                else if (!double.IsNaN(txt)) { p.D.Wage[k] = txt; fromText++; }
+                else if (!double.IsNaN(num) && double.IsNaN(factor) && num == 0) p.D.Wage[k] = 0;
+                else p.D.Wage[k] = double.NaN;
+            }
         _sym = sym ?? "£"; _unit = unit ?? "";
-        _res = ContractPlan.Work(deals, _thisEndGame, factor);
+        _res = ContractPlan.Work(deals, _thisEndGame, 1);
         _order = Rows.Where(p => p.D.Name != "").ToList();
         _order.Sort((a, b) => ContractPlan.Order(a.D, b.D));
 
         // the budget in the wages' money and unit
         var (bs, bMoney, bUnit) = ContractPlan.ParseMoney(_b0Text != "" ? _b0Text : _bShort);
         double bf = ContractPlan.Factor(_b0, bMoney);
-        if (double.IsNaN(bf)) bf = factor;
+        if (double.IsNaN(bf)) bf = double.IsNaN(factor) ? 1 : factor;
         double conv = 1;
         double py = ContractPlan.PerYear(_unit), bpy = ContractPlan.PerYear(bUnit);
         if (py > 0 && bpy > 0) conv = bpy / py;
@@ -430,7 +454,10 @@ internal static class Contracts
         DrawFoot(budget0, budget1);
 
         int wagesAnswered = Rows.Count(p => !double.IsNaN(p.D.Wage[1]));
-        Note($"timeline: {_order.Count} players; money factor {factor.ToString(CultureInfo.InvariantCulture)} ({votes.Values.Sum()} of {Rows.Count} wages checked against FM's text, e.g. '{Rows.Select(p => p.WageText).FirstOrDefault(t => t != "")}'), unit '{_unit}'; "
+        var f0 = Rows.FirstOrDefault();
+        if (f0 != null)
+            Note($"first row's answers: numbers {string.Join(" / ", f0.Num.Select(x => x.ToString(CultureInfo.InvariantCulture)))}; texts '{string.Join("' / '", f0.Txt)}'; ends '{f0.D.Ends}'");
+        Note($"timeline: {_order.Count} players; money factor {(double.IsNaN(factor) ? "none" : factor.ToString(CultureInfo.InvariantCulture))} ({votes.Values.Sum()} numbers checked against FM's text, e.g. '{Rows.Select(p => p.Txt[0]).FirstOrDefault(t => t != "")}'), unit '{_unit}'; wages from numbers {fromNum}, from FM's text {fromText}; "
             + $"next season's wage answered for {wagesAnswered}; end season by wages {_res.ByWage}, by date {_res.ByDate}, not known {_res.Unknown}; wages and date agree {_res.Agree}, differ {_res.Disagree}; carried {_res.Carried}; "
             + $"this season ends {(_res.ThisEnd > 0 ? _res.ThisEnd.ToString(CultureInfo.InvariantCulture) : "?")} (from {(_res.ThisEndFrom == "" ? "nothing" : _res.ThisEndFrom)}; game date {(_dateSeen == "" ? "not answered" : _dateSeen)}); "
             + $"bill {string.Join(" / ", _res.Bill.Select(b => ContractPlan.Money(b, _sym)))}; budget {ContractPlan.Money(budget0, _sym)} / {ContractPlan.Money(budget1, _sym)} (FM's '{_b0Text}' '{_bShort}', number {_b0}, next {_b1}); FM's own spend '{_spendShort}'");
@@ -513,7 +540,7 @@ internal static class Contracts
 
         var nc = Cell(r, NameW, false);
         nc.pickingMode = PickingMode.Position;
-        if (p.Obj != null) PlayerIcon.For(nc, p.Obj, () => RowTip(p));
+        var icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => RowTip(p)) : null;
         var nl = NameLink(nc, p.Raw, d.Name, 12.5f, Text, true);
         Fill(nl);
         Lbl(Cell(r, AgeW, true), float.IsNaN(d.Age) ? "-" : ((int)d.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8;
@@ -569,7 +596,16 @@ internal static class Contracts
             pl.style.width = 40; pl.style.unityTextAlign = TextAnchor.MiddleRight;
         }
         else Lbl(sc, "-", 12, Muted);
-        Tip.Add(r, (_, __) => RowTip(p));
+        // 0.10.6 (run 0.10.3): a row scrolled out of the list still took the mouse (its tip showed over the Clauses tile
+        // below), and the row's tip lay over FM's player card on the icon: only the part of a row inside the list's view,
+        // and not its icon, shows the row's tip
+        Tip.Add(r, (lp, __) =>
+        {
+            var w = r.LocalToWorld(lp);
+            if (_view == null || !_view.worldBound.Contains(w)) return null;
+            if (icon != null && icon.worldBound.Contains(w)) return null;
+            return RowTip(p);
+        });
     }
 
     private static Tip.Info RowTip(P p)
