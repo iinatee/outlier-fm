@@ -66,6 +66,8 @@ internal static class ClubTint
     }
 
     // A club a graph marks, from its point's record.
+    internal static bool Knows(string club) => ByClub.ContainsKey(club);
+
     internal static void Learn(string club, TypedValue record)
     {
         if (string.IsNullOrEmpty(club) || record == null || ByClub.ContainsKey(club)) return;

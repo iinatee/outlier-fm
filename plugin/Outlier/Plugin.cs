@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.10.3";
+    public const string Version = "0.10.4";
 
     internal static ManualLogSource L;
 
@@ -49,6 +49,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("guard: could not install its log hooks: " + e); }
         try { Charts.Install(h); }
         catch (Exception e) { Out.Line("charts: could not install, FM's radars stay: " + e); }
+        try { BackTo.Install(h); } catch (Exception e) { Out.Line("back: " + e.Message); }
         try { Expand.Install(h); }
         catch (Exception e) { Out.Line("expand: could not install: " + e); }
         try { MatchMode.Install(h); }

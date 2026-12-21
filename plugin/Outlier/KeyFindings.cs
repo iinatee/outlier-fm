@@ -101,7 +101,9 @@ internal static class KeyFindings
         public string Name => !string.IsNullOrEmpty(Player) ? Player : Team;
     }
 
-    private static readonly PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> PtNames = new(3000, 1500, Fm.Release);
+    private static readonly PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> PtNames = new(3000, 1500, Fm.Release,
+        (a, b) => { try { return ((SI.Bindable.DynamicReference)a).Equals((Il2CppSystem.Object)(SI.Bindable.DynamicReference)b); } catch { return false; } });
+    private static int _namesFor = -1, _namesAsked, _nameNotes;
 
     private static float _namePokeAt;
     private static void PokeNames()
@@ -115,8 +117,16 @@ internal static class KeyFindings
     // The point's names: asked for when FM's record of it is first seen (PointNames).
     private static PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)>.Who AskNames(SI.Bindable.DynamicReference r, bool mine)
     {
-        var who = PtNames.Of(r.Pointer, r, out bool isNew);
-        if (!isNew) return who;
+        // the league read anew (a day played, a season turned): players may have moved club, so names are asked for again
+        if (_namesFor != League.Reads) { _namesFor = League.Reads; PtNames.Forget(); }
+        var who = PtNames.Of(r.Pointer, r, out bool isNew, () => { try { return r.GetHashCode(); } catch { return 0; } });
+        if ((_namesAsked + PtNames.Shared) % 1000 == 999 && _nameNotes++ < 12) Out.Line($"names: {_namesAsked} dots' names asked for, {PtNames.Shared} known from an equal record");
+        if (!isNew)
+        {
+            if (mine && !string.IsNullOrEmpty(who.Team) && !ClubTint.Knows(who.Team)) ClubTint.Learn(who.Team, Fm.AsTyped(r));   // once a club; first seen as another's dot
+            return who;
+        }
+        _namesAsked++;
         try
         {
             var tv = Fm.AsTyped(r);

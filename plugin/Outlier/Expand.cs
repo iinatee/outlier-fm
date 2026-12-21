@@ -89,6 +89,9 @@ internal static class Expand
         _host = sw.hierarchy.parent;
         _hookAt = 0;
         Note($"expand: Data Hub tab switch found (in #{_host?.name})");
+        // 0.10.4: back from a page opened out of the Data Hub: on the tab it was left on
+        int tab = BackTo.TakeTab(Time.realtimeSinceStartup);
+        if (tab >= 0 && tab != ShownIndex()) { _pendingTab = tab; Note($"expand: back on the Data Hub: page {tab} is selected again"); }
     }
 
     // ---- FM's own popup (0.7.0 in game: FM opened its card before our click catch saw anything) ----
@@ -1533,6 +1536,10 @@ internal static class Expand
             _tabWant = -1;
         }
     }
+
+    // For BackTo: the tab showing while the Data Hub is on screen (-1: it is not), and whether one of its tiles is open.
+    internal static int TabOnScreen() { try { return _switch != null && _switch.panel != null && !_elsewhere ? ShownIndex() : -1; } catch { return -1; } }
+    internal static bool TileOpen => _tile != null && !_elsewhere;
 
     private static int ShownIndex()
     {
