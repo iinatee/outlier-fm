@@ -175,6 +175,7 @@ internal static class Squad
     private static void Finish()
     {
         _busy = false;
+        long f0 = System.Diagnostics.Stopwatch.GetTimestamp();   // 0.8.2: what finishing costs (0.8.1 run: 8.3 ms in one frame)
         Fm.Release(Handles);
         int nm = League.Measures.Length;
         foreach (var p in Reading)
@@ -187,8 +188,11 @@ internal static class Squad
         Players.AddRange(Reading.Where(p => !string.IsNullOrEmpty(p.Name)));
         if (!Out.Names) Out.AddPrivate(Players.Select(p => p.Name));   // 0.8.1: out of the logs (WTS idea 25)
         Reading.Clear();
+        long f1 = System.Diagnostics.Stopwatch.GetTimestamp();
         Rescore();
-        Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); scored {Players.Count(p => p.Score != null)}; " +
+        long f2 = System.Diagnostics.Stopwatch.GetTimestamp();
+        double ms(long d) => d * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); finishing {ms(f2 - f0):0.0} ms (templates and names {ms(f1 - f0):0.0}, scores {ms(f2 - f1):0.0}); scored {Players.Count(p => p.Score != null)}; " +
                  string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} ({p.RatingFrom}) apps {p.Apps}/{p.AppsText} ({p.AppsFrom})")));
     }
 
