@@ -35,10 +35,11 @@ BUDGET = {
                                       # the classes FM names after a colour and the morale faces: 243.3 KB;
                                       # contract and transfer talks as one sheet: 10.5 KB)
     'sheet_bytes_each': 40_000,       # any one sheet
-    'selectors_total': 1_370,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_470,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
-                                      # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too)
+                                      # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
+                                      # contract and transfer talks: 1456, the new ones by ids those pages alone have)
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3

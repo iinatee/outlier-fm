@@ -57,6 +57,7 @@ internal static class Negotiation
         public float[] Values;
         public float Age = float.NaN, Rating = float.NaN;
         public League.Template T;
+        public Il2CppSystem.Object Obj;   // FM's player, for the small picture and the hover card
         public int Asked, Got, Late;   // Late: answers that came again after the first (FM may answer empty first)
         public float Changed;
         public float[] Attrs;          // a staff member's measures, for every department (Staff.Depts, in order)
@@ -120,6 +121,7 @@ internal static class Negotiation
         _tile = _terms = _head = _grid = _host = _root = _sheet = null;
         _who = null; _shown = false; _placed = default; _noteKey = "";
         _dept = null; _deptOf = ""; _crewGen++; _crewAt = -1; _crewIn = false; Crew.Clear(); CrewAsk.Clear();
+        RowsOf.Clear(); _termLists = null;
         _status = _wage = _loyalty = _agent = _length = _rise = _cost = _now = _average = _before = _after = "";
         _fee = _value = _budget = _feeCost = _club = _bid = _bidder = "";
         _loan = false; _buying = true;
@@ -146,6 +148,7 @@ internal static class Negotiation
                 _tile = tile; _since = now;
             }
             if (!Place(now)) return;
+            Rows();
             Read(now);
             if (now - _since < 0.3f) return;   // FM's fields fill in over the first moments
             foreach (var p in Parts)
@@ -312,6 +315,94 @@ internal static class Negotiation
         Note($"{_page} shown: wage {_wage}, length {_length}, rise {_rise}, status {_status}, cost {_cost} / {_now} / {_average}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_feeCost}, bid {_bid}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages, {Pays.Count(p => !double.IsNaN(p.Rank))} ranked; staff {_dept?.Key ?? "-"} {Crew.Count}");
     }
 
+    // ---- the rows of bonuses, fees and clauses ---------------------------------------------------------------------------------
+
+    // FM's rows are all 38 high and a name keeps one size, so a long one ("Bonus upon winning UEFA Champions League Player of
+    // the Season (Excludes Current Season)") was cut off or ran into the next row. Such a name goes on two smaller lines, with
+    // a width of its own: a text that is only squeezed by its neighbours isn't laid out again.
+    private sealed class TermRow
+    {
+        public VisualElement Row, Frame;
+        public TextElement Name;
+        public readonly List<VisualElement> Fields = new();   // what holds each of its fields, shown or not
+        public string Text;
+        public float Room = -1f;
+        public bool Small;
+        public int Shown = -1;
+    }
+    private static readonly Dictionary<IntPtr, TermRow> RowsOf = new();
+    private static List<VisualElement> _termLists;
+    private static readonly HashSet<string> Holders = new() { "button-1-visible", "button-2-visible", "left-right-list-visible", "value-list-visible", "secondary-value-list-visible", "cash-list-visible" };
+
+    private static void Rows()
+    {
+        if (_page == Page.Promises) return;
+        if (_termLists == null)
+        {
+            _termLists = new();
+            var scope = Transfer ? _terms.Q("transfer-offer-contents", (string)null) : _terms;
+            foreach (var n in Transfer ? new[] { "fees-list", "clauses-list" } : new[] { "add-on-list" })
+                if (scope?.Q(n, (string)null)?.Q("View", (string)null) is { } v) _termLists.Add(v);
+        }
+        foreach (var v in _termLists)
+            for (int i = 0; i < v.hierarchy.childCount; i++)
+            {
+                var e = v.hierarchy[i];
+                if (!RowsOf.TryGetValue(e.Pointer, out var row))
+                {
+                    row = new TermRow { Row = e, Name = e.Q("primary-text", (string)null)?.TryCast<TextElement>() };
+                    if (row.Name == null) continue;   // still being made
+                    row.Frame = row.Name.hierarchy.parent?.hierarchy.parent;
+                    Fields(e, row.Fields, 0);
+                    RowsOf[e.Pointer] = row;
+                }
+                Fit(row);
+            }
+    }
+
+    private static void Fields(VisualElement e, List<VisualElement> into, int depth)
+    {
+        if (depth > 14) return;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var c = e.hierarchy[i];
+            if (Holders.Contains(c.name)) into.Add(c); else Fields(c, into, depth + 1);
+        }
+    }
+
+    private static void Fit(TermRow row)
+    {
+        // two fields in one row ("10 games", "£1K"): the drop-down takes only what it needs, the amount keeps its place
+        var shown = row.Fields.Where(f => f.layout.width > 1f).ToList();
+        if (shown.Count != row.Shown)
+        {
+            row.Shown = shown.Count;
+            var main = shown.LastOrDefault(f => f.Q("inputs-combobox-controls-default", (string)null) != null) ?? shown.LastOrDefault();
+            foreach (var f in shown)
+                if (f.Q("SelectionField", (string)null) is { } field) field.style.width = f.Pointer == main.Pointer ? StyleKeyword.Null : StyleKeyword.Auto;
+            row.Room = -1f;
+            return;   // the room is known once that is laid out
+        }
+        if (row.Frame == null) return;
+        string text = row.Name.text ?? "";
+        float room = row.Frame.layout.width;
+        if (float.IsNaN(room) || room < 40f || (text == row.Text && Mathf.Abs(room - row.Room) < 1f)) return;
+        if (row.Small)
+        {
+            // measured at FM's own size, which is back at the next look
+            var s = row.Name.style;
+            s.fontSize = StyleKeyword.Null; s.whiteSpace = StyleKeyword.Null; s.width = StyleKeyword.Null;
+            row.Small = false; row.Text = null;
+            return;
+        }
+        row.Text = text; row.Room = room;
+        float size = row.Name.resolvedStyle.fontSize, need = row.Name.MeasureTextSize(text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+        if (OfferFigures.NameSize(need, room, size) is not { } small) return;
+        var st = row.Name.style;
+        st.fontSize = small; st.whiteSpace = WhiteSpace.Normal; st.width = Mathf.Floor(room);
+        row.Small = true;
+    }
+
     // ---- reading -------------------------------------------------------------------------------------------------------
 
     // The texts under an element, in order (hidden ones too)
@@ -450,6 +541,7 @@ internal static class Negotiation
         var src = from == null ? null : Fm.Context(from, "person", out where, true) ?? Fm.Context(from, "player", out where, true);
         src ??= Fm.Context(_tile, "player", out where, true);
         if (src == null) { Note("no player above the header: no statistics"); return; }
+        try { w.Obj = src.Get(); } catch { }
         void Q(string path, Action<TypedValue> sink)
         {
             w.Asked++;
@@ -926,13 +1018,14 @@ internal static class Negotiation
             var r = KeyFindings.Row(box);
             r.style.height = 32; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
             r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(0xE3E8EE, 0.06f);
+            var q = man;
+            var icon = PlayerIcon.For(r, man.Obj, () => PlayerTip(q), FaceSize.Row, Faces.Id(man.Raw, man.Name));   // as on FM's squad screen
             Fill(Lbl(r, man.Name, 15, Text));
             void Cell(string text, float w, Color c) { var l = Lbl(r, text, 14.5f, c); l.style.width = w; l.style.flexShrink = 0; l.style.unityTextAlign = TextAnchor.MiddleRight; }
             Cell(man.Template?.Short ?? "", 44, Soft);
             Cell(float.IsNaN(man.Minutes) || man.Minutes <= 0 ? "-" : man.Minutes.ToString("0", CultureInfo.InvariantCulture) + " mins", 92, Soft);
             Cell(OfferFigures.Money(pay.Wage, out var v, out _) ? OfferFigures.Short(v, OfferFigures.Sign(pay.Wage)) : "-", 66, Text);
-            var q = man;
-            Tip.Add(r, (_, __) => PlayerTip(q));
+            if (icon == null) Tip.Add(r, (_, __) => PlayerTip(q));
         }
         if (all.Count > MaxSame) { var l = Lbl(box, $"and {all.Count - MaxSame + 1} more", 13.5f, Muted); l.style.marginTop = 7; }
     }
@@ -1026,7 +1119,7 @@ internal static class Negotiation
         public string Name = "", Sub = "", Wage = "";
         public float Age, Rating, Minutes;
         public float[] Values;
-        public Func<Tip.Info> Tip;
+        public Squad.Player Man;   // one of ours: his picture and hover card stand over his name
         public bool Rated => Minutes >= League.MinMinutes;
     }
 
@@ -1039,23 +1132,29 @@ internal static class Negotiation
         var cols = new List<Column> { new() { Name = me, Sub = HasOffer ? "This offer" : Transfer ? _club : "Now", Wage = _wage, Age = _who.Age, Rating = _who.Rating, Minutes = _who.Minutes, Values = _who.Values } };
         foreach (var p in Squad.Players.Where(p => p.Template == t && p.Name != _who.Name && p.Minutes > 0).OrderByDescending(p => p.Minutes).Take(MaxPeers))
         {
-            var q = p;
-            cols.Add(new Column { Name = OfferFigures.Surname(p.Name), Sub = StatusOf(p.Name), Wage = PayOf(p.Name), Age = p.Age, Rating = p.Rating, Minutes = p.Minutes, Values = p.Values, Tip = () => PlayerTip(q) });
+            cols.Add(new Column { Name = OfferFigures.Surname(p.Name), Sub = StatusOf(p.Name), Wage = PayOf(p.Name), Age = p.Age, Rating = p.Rating, Minutes = p.Minutes, Values = p.Values, Man = p });
         }
         Head(box, cols.Count > 1 ? $"{me} and our {Group(t)}" : me, "", "Per 90, with percentile");
 
         bool tall = cols.Count > 3 && cols.Any(c => c.Sub.Length > 15);   // "Breakthrough Prospect" goes on two lines
-        var head = Line_(box, tall ? 64 : 50, true);
+        bool faces = cols.Count > 1;
+        var head = Line_(box, (tall ? 64 : 50) + (faces ? 26 : 0), true);
         First(head, "");
         for (int i = 0; i < cols.Count; i++)
         {
             var c = Cell(head, i == 0, true);
             if (i == 0) { c.style.borderTopWidth = 3; c.style.borderTopColor = Pop; }
+            if (faces)
+            {
+                var top = KeyFindings.Row(c);
+                top.style.height = 24; top.style.flexShrink = 0; top.style.alignItems = Align.Center; top.style.marginBottom = 2;
+                if (cols[i].Man is not { } q) PlayerIcon.For(top, _who.Obj, null, FaceSize.Row, Faces.Id(null, _who.Name));
+                else if (PlayerIcon.For(top, q.Obj, () => PlayerTip(q), FaceSize.Row, Faces.Id(q.Raw, q.Name)) == null) { c.pickingMode = PickingMode.Position; Tip.Add(c, (_, __) => PlayerTip(q)); }
+            }
             var n = Lbl(c, cols[i].Name, 18, Color.white); n.AddToClassList("olr-neg-heading"); Clip(n); n.style.maxWidth = new StyleLength(new Length(100, LengthUnit.Percent));
             var s = Lbl(c, cols[i].Sub, 12.5f, Muted);
             if (tall) { s.style.whiteSpace = WhiteSpace.Normal; s.style.unityTextAlign = TextAnchor.UpperRight; } else Clip(s);
             s.style.maxWidth = new StyleLength(new Length(100, LengthUnit.Percent));
-            if (cols[i].Tip is { } tip) { c.pickingMode = PickingMode.Position; Outlier.Tip.Add(c, (_, __) => tip()); }
         }
         string F(float v, string f) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : v.ToString(f, CultureInfo.InvariantCulture);
         Row_(box, "Data score", cols, (cell, c) =>
@@ -1064,7 +1163,7 @@ internal static class Negotiation
             if (sc is { } s) Badge(cell, s.score.ToString(), Band(s.score), Ink, 40, 25, 17); else Lbl(cell, "-", 15, Soft);
         });
         Row_(box, "Wage", cols, (cell, c) => Lbl(cell, OfferFigures.Money(c.Wage, out var v, out _) ? OfferFigures.Short(v, OfferFigures.Sign(c.Wage)) : "-", 15, Text));
-        Row_(box, "Average rating", cols, (cell, c) => Lbl(cell, c.Rating > 0 ? F(c.Rating, "0.00") : "-", 15, Text));
+        Row_(box, "Average rating", cols, (cell, c) => Lbl(cell, c.Rating > 0 ? F(c.Rating, "0.00") : "-", 15, c.Rating > 0 ? KeyFindings.RatingCol(c.Rating) : Soft));
         Row_(box, "Minutes", cols, (cell, c) => Lbl(cell, F(c.Minutes, "0"), 15, Text));
         Row_(box, "Age", cols, (cell, c) => Lbl(cell, F(c.Age, "0"), 15, Text));
         foreach (int m in KeyMeasures(t, Measures))
@@ -1127,9 +1226,10 @@ internal static class Negotiation
         return c;
     }
 
+    private const float RowH = 40f;   // ten rows, the pictures' head on two lines and a note: 40 + 90 + 400 + 26 of the column's 576
     private static VisualElement Row_(VisualElement box, string label, List<Column> cols, Action<VisualElement, Column> fill)
     {
-        var r = Line_(box, 42, false);
+        var r = Line_(box, RowH, false);
         First(r, label);
         for (int i = 0; i < cols.Count; i++) fill(Cell(r, i == 0, false), cols[i]);
         return r;

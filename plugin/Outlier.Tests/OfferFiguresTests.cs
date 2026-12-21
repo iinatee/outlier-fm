@@ -186,4 +186,23 @@ public class OfferFiguresTests
     [Theory]
     [InlineData("Mauricio Reyna", "Reyna")] [InlineData("Jan van den Berg", "van den Berg")] [InlineData("Gilberto", "Gilberto")] [InlineData("", "")] [InlineData("Ana da Silva", "da Silva")]
     public void Surnames_keep_their_small_words(string name, string want) => Assert.Equal(want, OfferFigures.Surname(name));
+
+    [Theory]
+    // ours with that very job decide, whatever the job is called; else its words; else coaching
+    [InlineData("Head Performance Analyst", 0)] [InlineData("Scout", 1)] [InlineData("Head Physio", 2)] [InlineData("Sports Scientist", 2)]
+    [InlineData("Director of Football", 1)] [InlineData("Goalkeeping Coach", 0)] [InlineData("", 0)]
+    public void A_job_is_compared_in_its_own_department(string job, int want)
+        => Assert.Equal(want, OfferFigures.Department(job, new[] { ("Coach", 0), ("Head Performance Analyst", 0), ("Scout", 1) }));
+
+    [Fact]
+    public void A_long_bonus_name_goes_on_two_lines_a_short_one_stays()
+    {
+        Assert.Null(OfferFigures.NameSize(120, 350, 14));           // "Appearance Fee"
+        Assert.Equal(12f, OfferFigures.NameSize(400, 350, 14));     // "Winning the Champions League (Excludes Current Season)"
+        Assert.Equal(12f, OfferFigures.NameSize(690, 350, 14));     // the longest FM has: 591 of 630 at 12
+        Assert.Equal(11f, OfferFigures.NameSize(780, 350, 14));
+        Assert.Equal(10.5f, OfferFigures.NameSize(2000, 350, 14));
+        Assert.Null(OfferFigures.NameSize(float.NaN, 350, 14));
+        Assert.Null(OfferFigures.NameSize(400, 350, float.NaN));    // not laid out yet
+    }
 }

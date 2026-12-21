@@ -271,4 +271,13 @@ internal static class OfferFigures
         string end = t is >= 11 and <= 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
         return n.ToString(CultureInfo.InvariantCulture) + end;
     }
+
+    // The size at which a name goes on two lines of a row 38 high, or null where it fits on one at the size it has. Its width
+    // at a smaller size is in proportion; a line rarely breaks at its very end, so not all of the second counts.
+    public static float? NameSize(float need, float room, float size)
+    {
+        if (!(need > room) || !(size > 0f) || !(room > 0f)) return null;
+        foreach (float s in new[] { 12f, 11f }) if (need * s / size <= room * 1.8f) return Math.Min(s, size);
+        return Math.Min(10.5f, size);
+    }
 }
