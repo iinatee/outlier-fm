@@ -773,6 +773,15 @@ def _tile(ctx, desc_name, w, h):
     return (d, copy.deepcopy(c[0])) if c else (d, None)
 
 
+def _wide_banner(ctx):
+    """FM's hover-card banner comes in one size, 10 x 2: the same banner at the card's full 14 columns"""
+    import copy
+    d, wide = _tile(ctx, 'PlayerReportHeaderTooltipDescription', 14, 2); _, own = _tile(ctx, 'PlayerReportHeaderTooltipDescription', 10, 2)
+    if wide or not own: return
+    tt = d.read_typetree(); wide = copy.deepcopy(own); wide['Size'] = {'x': 14, 'y': 2}
+    tt['<Configurations>k__BackingField'].append(wide); d.save_typetree(tt)
+
+
 def _place(tt, template, plan, ctx):
     """lay out a composition: plan = [(element id, description name, x, y, w, h)]. Existing elements move; missing ones are
     added (copied from template, an existing entry). Anything not in the plan is removed. Returns the descriptions used."""
@@ -804,11 +813,11 @@ def _allow(ctx, set_name, descs):
     if n: s.save_typetree(ts)
 
 
-# Nathan's old hover card (CTRL 27 + ctrl27-ultrawide): banner and the recommendation with CA/PA across the top; the
+# Nathan's old hover card (CTRL 27 + ctrl27-ultrawide): the player overview across the top (overview.py, with the ability
+# and the report's verdict in its last row since 22 Dec, so the Coach Report panel went); the
 # attribute table (best role's key attributes highlighted) with positional ability and contract beside it; Form, Season
 # Stats and Career Stats along the bottom with happiness and fitness. Rebuilt from FM's own tiles, 14 columns.
-TIP_PLAN = (('PlayerReportHeaderTooltip', 'PlayerReportHeaderTooltipDescription', 0, 0, 10, 2),
-            ('CoachScoutReportBlock', 'CoachScoutReportTooltipBlockDescription', 10, 0, 4, 2),
+TIP_PLAN = (('PlayerReportHeaderTooltip', 'PlayerReportHeaderTooltipDescription', 0, 0, 14, 2),
             ('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription', 0, 2, 10, 4),
             ('PlayerPositionalTooltip', 'PlayerPositionalAbilityTooltipBlockDescription', 10, 2, 4, 2),
             ('PlayerContract', 'PlayerContractTileDescription', 10, 4, 4, 2),
@@ -845,7 +854,7 @@ def player_card_layouts(ctx):
     o = ctx.objs.get('PlayerReportTooltipGridComposition')
     if o:
         tt = o.read_typetree(); tmpl = next(g for g in tt['m_gridComponents'] if g['m_elementID'] == 'CoachScoutReportBlock')
-        used = _place(tt, tmpl, TIP_PLAN, ctx)
+        _wide_banner(ctx); used = _place(tt, tmpl, TIP_PLAN, ctx)
         if used:
             o.save_typetree(tt); _allow(ctx, 'PlayerReportTooltipGridElementSet', used); done.append('hover card 14x8')
     else: print('SKIP: no PlayerReportTooltipGridComposition')
@@ -1127,84 +1136,6 @@ def none_selected_slots(ctx):
         if len(txt) != 1: print(f'SKIP: {name} "None Selected" text not found'); continue
         n += t.add_class(txt[0], 'olr-none-sel'); t.save(); seen.append(name)
     return f'{n} texts tagged in ' + ', '.join(seen) if n else None
-
-
-# The profile header as Nathan's old profile had it: three cards. The player (name, positions, nationality, caps, value,
-# contract, Actions); the player's club with reputation, personality, media description and agreed playing time; and the coach's
-# verdict with current and potential ability.
-HEADER_FACTS = [('Reputation', None), ('Personality', 'person.Personality'),
-                ('Media Description', 'person.MediaDescription'), ('Playing Time', 'person.FullContract.AgreedPlayingTime.DisplayValue')]
-
-
-@patch(GLOBAL, 'Player profile header: three cards, as Nathan\'s old profile')
-def profile_header_facts(ctx):
-    """FM's wide profile header (report-player-banner-max) is one row: name block, status flags and Actions, then club,
-    nation, value and contract, and the scout's ability stars, split by dividers. It is regrouped into three cards
-    (styles/profile.uss): the player (name block, nation and caps, value and contract, Actions), the club card (FM's club
-    section with four facts under it, label and value per line) and the report card (the coach's one-line verdict,
-    Player.ClubCoachReport.ScoutedGradeInfo.GradeString, over FM's ability stars). The dividers go. Values are FM's own
-    text properties; reputation uses the text function FM's own profile Info column uses."""
-    t = ctx.tree('report-player-banner-max'); gw = ctx.other(GAMEWORLD)
-    if not t or 'PlayerAttributesLargeBlock' not in gw: print('SKIP: report-player-banner-max not found'); return None
-    from engine import Tree
-    lb = Tree(gw['PlayerAttributesLargeBlock']); rep = lb.named('PlayerReputationText')
-    root, dash = t.named('report-player-banner-max'), t.named('DashedString')
-    names = [rid for rid, r in t.refs.items() if t.sd(r) and (t.sd(r)['data'].get('TextBinding') or {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'person.Name']
-    if len(root) != 1 or len(dash) != 1 or len(names) != 1 or len(rep) != 1 or t.with_class('olr-hdr-card'):
-        print('SKIP: profile header is not the layout this was written for'); return None
-    kids = t.children(root[0])
-    if len(kids) != 3: print('SKIP: profile header has', len(kids), 'parts'); return None
-    name_blk, actions_blk, right = kids
-    rk = t.children(right)
-    def alias(r): return t.refs[r]['data'].get('m_TemplateAlias')
-    def has_alias(r, a): return any(alias(x) == a for x in _subtree(t, r))
-    club = [r for r in rk if has_alias(r, 'PlayerReportHeaderMaxTeamSection')]
-    nation = [r for r in rk if has_alias(r, 'nation-cell-medium-bold')]
-    money = [r for r in rk if any((t.sd(t.refs[x]) or {}).get('data', {}).get('TextBinding', {}).get('m_direct', {}).get('Path', {}).get('m_path', '')
-                                  .lower() == 'person.transfervaluerange.transfervaluerangestring' for x in _subtree(t, r))]
-    scout = [r for r in rk if has_alias(r, 'PlayerReportHeaderScoutSection')]
-    divs = [r for r in rk if alias(r) == 'layout-divider-solid-vertical']
-    if not (len(club) == len(nation) == len(money) == len(scout) == 1) or len(divs) + 4 != len(rk) or not t.named('FrameActions'):
-        print('SKIP: profile header right side not as expected'); return None
-    def move(r, parent, cls=None):
-        old = t.refs[r]['data']['m_Parent']['rid']
-        t.refs[old]['data']['m_Children'] = [c for c in t.refs[old]['data']['m_Children'] if c['rid'] != r]
-        t.refs[r]['data']['m_Parent'] = {'rid': parent}; t.refs[parent]['data']['m_Children'].append({'rid': r})
-        if cls: t.add_class(r, cls)
-    def value(parent, uid, path, cls):
-        rid = t.clone(t, names[0], parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
-        d['TextBinding']['m_direct']['Path']['m_path'] = path; d['DebugDisplay'] = path.split('.')[-1]; d['name'] = ''
-        t.refs[parent]['data']['m_Children'].append({'rid': rid}); return rid
-    def card(uid, cls, name):
-        c, _ = t.add_ve(root[0], ['olr-hdr-card', cls], name, uid); return c
-    c1 = card(1730000001, 'olr-hdr-card-player', 'OlrHeaderPlayer')
-    c2 = card(1730000003, 'olr-hdr-card-club', 'OlrHeaderClub')
-    c3 = card(1730000005, 'olr-hdr-card-report', 'OlrHeaderReport')
-    t.refs[root[0]]['data']['m_Children'] = []
-    for c in (c1, c2, c3): t.refs[root[0]]['data']['m_Children'].append({'rid': c})
-    t.add_class(root[0], 'olr-hdr-root')     # FM fixes the banner at 92px with 16px top padding: profile.uss gives the cards room
-    # card 1: name block | nation and caps / value and contract | status flags and Actions
-    move(name_blk, c1, 'olr-hdr-name')
-    mid, _ = t.add_ve(c1, ['olr-hdr-player-facts'], '', 1730000011); t.refs[c1]['data']['m_Children'].append({'rid': mid})
-    move(nation[0], mid, 'olr-hdr-nation'); move(money[0], mid, 'olr-hdr-money')
-    t.refs[actions_blk]['data']['m_Parent'] = {'rid': c1}; t.refs[c1]['data']['m_Children'].append({'rid': actions_blk}); t.add_class(actions_blk, 'olr-hdr-actions')
-    # card 2: club, then the facts
-    move(club[0], c2, 'olr-hdr-club')
-    facts, _ = t.add_ve(c2, ['olr-hdr-facts'], 'OlrHeaderFacts', 1730000021); t.refs[c2]['data']['m_Children'].append({'rid': facts})
-    for i, (lab, path) in enumerate(HEADER_FACTS):
-        u = 1730000101 + i * 10
-        line, _ = t.add_ve(facts, ['olr-hdr-line'], '', u); t.refs[facts]['data']['m_Children'].append({'rid': line})
-        _static_label(t, t, dash[0], line, u + 1, lab, 'olr-hdr-label')
-        if path: value(line, u + 2, path, 'olr-hdr-value')
-        else:
-            r = t.clone(lb, rep[0], line, u + 2, classes=['olr-hdr-value']); t.sd(t.refs[r])['data']['name'] = ''
-            t.refs[line]['data']['m_Children'].append({'rid': r})
-    # card 3: the verdict over the ability stars
-    value(c3, 1730000201, 'person.ClubCoachReport.ScoutedGradeInfo.GradeString', 'olr-hdr-verdict')
-    move(scout[0], c3, 'olr-hdr-scout')
-    dropped = _drop(t, [x for d in divs for x in _subtree(t, d)] + [right])
-    t.save()
-    return 'player, club (%d facts) and report cards%s' % (len(HEADER_FACTS), '' if dropped else ', dividers left detached')
 
 
 # ---------------------------------------------------------------- command line
@@ -1640,6 +1571,7 @@ import navigation  # noqa: E402,F401  (FM's pages regrouped; the main pages list
 import loading  # noqa: E402,F401  (the other loading screens and the passing move; after menus.py)
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
+import overview  # noqa: E402,F401  (the player's overview: the profile's header and the top of the pop-up)
 import bubbles  # noqa: E402,F401  (rating and injury risk bubbles in one size: after every patch that copies one)
 import hands  # noqa: E402,F401  (no hand cursor over headings that can't be clicked; after the pop-up's own patches)
 import pitch  # noqa: E402,F401  (the players on the Tactics pitch)

@@ -144,9 +144,6 @@
 .olr-tip .tile-title-color.tile-title-color {
     color: var(--olr-accent);
 }
-/* even ~12px text insets; banner framed to its full cell (00:24) */
-.olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block,
-.olr-tip #CoachScoutReportBlock .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
     background-color: var(--olr-flat);
     border-width: 1px;
@@ -154,9 +151,15 @@
     border-top-color: var(--olr-border);
     border-radius: 6px;
 }
+/* the player overview along the top draws its own two cards (overview.uss) */
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block {
-    overflow: hidden;
-    justify-content: center;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+.olr-tip #OlrFacts {
+    background-color: var(--olr-flat);
+    border-color: var(--olr-flat-edge);
+    border-top-color: var(--olr-border);
 }
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
     padding: 0 4px;
@@ -174,8 +177,6 @@
     padding: 2px 6px;
 }
 /* Hover polish: accent block titles; no scrollbar by Season Stats (opacity/width: SIScrollView sets display inline). */
-.olr-tip #CoachTitle.thematic-md.thematic-md,
-.olr-tip #ScoutTitle.thematic-md.thematic-md,
 .olr-tip #title-text.thematic-md.thematic-md {
     color: var(--olr-accent);
     font-size: var(--thematic-sm-size);     /* L27: same 14px as the tile titles (FORM, FITNESS) */

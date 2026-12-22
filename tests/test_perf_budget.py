@@ -58,3 +58,10 @@ def test_large_image_caught(tmp_path):
     (tmp_path / 'big.png').write_bytes(png)
     _, fails = pb.check_skin(str(tmp_path))
     assert any('2048x16' in f for f in fails)
+
+
+def test_of_a_switchs_two_sides_the_larger_counts():
+    def el(rid, kind, *kids): return {'rid': rid, 'data': {'m_FullTypeName': kind, 'm_Children': [{'rid': k} for k in kids]}}
+    side = [el(3, 'V'), el(4, 'V', 5, 6), el(5, 'V'), el(6, 'V'), {'rid': 7, 'data': {'name': 'a record, no element'}}]
+    assert pb.made([el(1, 'V', 2), el(2, 'SI.Bindable.BindableSwitchElement', 3, 4)] + side) == 5
+    assert pb.made([el(1, 'V', 2), el(2, 'V', 3, 4)] + side) == 6

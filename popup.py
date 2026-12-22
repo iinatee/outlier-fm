@@ -87,7 +87,9 @@ def _cut(t, rid):
     kids = t.refs[_parent(t, rid)]['data']['m_Children']; kids.remove({'rid': rid})
     gone = set()
     for r in _under(t, rid):
-        d = t.refs[r]['data']; gone |= {r, d['m_SerializedData']['rid']}
+        d = t.refs[r]['data']; gone.add(r)
+        if 'm_SerializedData' in d: gone.add(d['m_SerializedData']['rid'])
+        else: gone |= {x['rid'] for x in t.R if (x.get('data') or {}).get('uxmlAssetId') == d['m_Id']}      # one of a ComponentElement's components
         gone |= {o['m_SerializedData']['rid'] for o in d.get('m_SerializedDataOverride') or []}
     t.R[:] = [r for r in t.R if r['rid'] not in gone]
     for g in gone: t.refs.pop(g, None)

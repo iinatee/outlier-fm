@@ -391,7 +391,7 @@ internal static class Hover
     private static int _boxNotes;
     private static readonly (string Name, int X, int Y, int W, int H)[] Layout =
     {
-        ("banner", 0, 0, 10, 2), ("coach report", 10, 0, 4, 2), ("attributes", 0, 2, 10, 4),
+        ("banner", 0, 0, 14, 2), ("attributes", 0, 2, 10, 4),
         ("positional ability", 10, 2, 4, 2), ("contract", 10, 4, 4, 2), ("form", 0, 6, 4, 2),
         ("season stats", 4, 6, 4, 2), ("career stats", 8, 6, 2, 2), ("happiness", 10, 6, 2, 2), ("fitness", 12, 6, 2, 2),
     };

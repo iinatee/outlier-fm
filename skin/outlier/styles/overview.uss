@@ -1,0 +1,141 @@
+/* The player overview (overview.py): the profile's header and the top of the player pop-up. One set of rules for both. */
+.olr-ov-head.olr-ov-head.olr-ov-head {
+  height: 180px;
+  padding: 8px 12px;
+  align-items: stretch;
+}
+
+.olr-ov-card {
+  margin-right: 10px;
+  background-color: rgba(11, 16, 22, 0.62);
+  border-width: 1px;
+  border-color: rgba(157, 185, 218, 0.22);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.olr-ov-who {
+  width: 370px;
+  min-width: 330px;
+  padding: 8px 12px 0 14px;
+}
+
+/* face and shirt: lower when the name above them takes two lines */
+.olr-ov-fit {
+  max-height: 100%;
+}
+
+.olr-ov-says {
+  width: 280px;
+  min-width: 266px;
+  margin-right: 0;
+  padding: 10px 14px 12px 14px;
+}
+
+.olr-ov-facts {
+  flex-direction: row;
+  flex-grow: 1;
+  flex-basis: 0;
+  min-width: 1040px;
+  padding: 6px 0;
+}
+
+/* the rows: pairs of label and value */
+.olr-ov-col {
+  flex-grow: 1;
+  flex-basis: 0;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.olr-ov-col-2 {
+  border-left-width: 1px;
+  border-color: rgba(227, 232, 238, 0.12);
+}
+
+.olr-ov-row,
+.olr-ov-half,
+.olr-ov-cell {
+  flex-direction: row;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 0;
+}
+
+/* a pair takes half its row: by a share, not by what is left, so the short lines stand under each other */
+.olr-ov-half,
+.olr-ov-cell {
+  flex-basis: 50%;
+}
+
+.olr-ov-a {
+  flex-basis: 45%;
+}
+
+.olr-ov-b {
+  flex-basis: 55%;
+}
+
+.olr-ov-band {
+  background-color: rgba(157, 185, 218, 0.075);
+  border-radius: 4px;
+}
+
+.olr-ov-cell {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.olr-ov-next {
+  margin: 6px 0;
+  border-left-width: 1px;
+  border-color: rgba(227, 232, 238, 0.2);
+}
+
+.olr-ov-label {
+  flex-shrink: 0;
+  margin-right: 10px;
+  font-size: 13px;
+  color: rgb(169, 179, 192);
+  -unity-text-align: middle-left;
+  white-space: nowrap;
+}
+
+.olr-ov-value {
+  flex-shrink: 1;
+  min-width: 0;
+  font-size: 14px;
+  -unity-text-align: middle-right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.olr-tip .olr-ov-value {
+  font-size: 13px;
+}
+
+/* the nation, in FM's cell, as the other values */
+.olr-ov-cell .body-md-strong {
+  -unity-font-style: normal;
+}
+
+.olr-ov-verdict {
+  max-width: 250px;
+  margin-top: 4px;
+  font-size: 14px;
+  -unity-font-style: bold;
+}
+
+.olr-ov-end {
+  margin-top: auto;
+}
+
+/* the pop-up's last row, across both columns */
+.olr-ov-last {
+  margin: 0 10px;
+  border-top-width: 1px;
+  border-color: rgba(227, 232, 238, 0.14);
+}

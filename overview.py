@@ -1,0 +1,440 @@
+"""The player overview, as Nathan's old skin had it (22 Dec 2026 22:18: "I really like this overview from my old skin, in place of
+what we've currently got. Just appropriated for what we're already using."; 22:25 he chose "Build both" for the drawing). Two places:
+ * the head of a player's profile (FM's report-player-banner-max, the widest of its three; PlayerReportHeader holds it): the
+   player with face and shirt | the facts in pairs, two columns of six rows | the coach's or scout's verdict, the badges, Actions;
+ * the top of the player pop-up (report-player-banner-tooltip), across the whole card: the player | the facts | current and
+   potential ability in words, which the Coach Report panel beside it had (patches.TIP_PLAN gives the banner its room).
+The arrangement is a drawing of our own; every element is one of FM's, with FM's own data.
+
+Rules:
+ * no field is empty. FM leaves some facts out (another club's player has no condition, a free agent no contract, an academy
+   player no last club): such a pair has a stand-in, and FM's switch shows one of the two. It makes a side only when that side is
+   first shown, so the stand-ins cost nothing;
+ * FM says what may be seen: `player.CanViewPlayerInjuryRisk` is its own test for one's own players;
+ * a value never proves itself by being missing: "No" and "None" stand only where FM says so.
+
+Styles: overview.uss (.olr-ov-*). Sizes of single elements are written into the templates (pitch.Inline), which costs the
+sheets nothing. Imported by patches.py before bubbles.py (one size for the rating bubbles) and hands.py."""
+import copy
+import struct
+
+from engine import ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
+from negotiation import _bare, _box, _copy, _kind, _parent, _texts, _text_of
+from pitch import Inline, _instance, _twin
+from popup import Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
+from rework import _move
+
+UID = 1801000001
+# FM's templates placed here: name, guid
+STARS = ('data_display-cell-ability-regular', '1c6c8a603915545449e9c1bd5b0fe4b5')
+REPUTATION = ('stats-star ratings', '5eeba5af816c3414b9fea75685b55852')
+CREST = ('TeamIcon16px', 'd9b908477f5ff52439fe723da17affc4')
+RATING = ('data_display-average_rating-default-default', 'dbe831f2ed7f2d1498569acdc084c280')
+TRAINING = ('PlayerTrainingRatingCell', '78b3665b091e4254fb8596aa65153335')
+# FM's type numbers for a name handed down
+TYPES = {'team': 1145176088, 'localteam': 1145176088, 'report': 1315196500, 'player': 1145176065, 'person': 1145176065,
+         'human': 1145176065, 'nation': 1145176074, 'starrating': 1398035015}
+
+
+# ---------------------------------------------------------------- visual-function arguments
+def _args(b):
+    """[(type, payload)] of FM's argument bytes"""
+    out, i = [], 1
+    for _ in range(b[0]):
+        n = int.from_bytes(b[i:i + 4], 'little'); body = b[i + 4:i + 4 + n]; i += 4 + n
+        size = shift = k = 0
+        while True:
+            c = body[k]; k += 1; size |= (c & 0x7f) << shift; shift += 7
+            if not c & 0x80: break
+        out.append((body[k:k + size], body[k + size:]))
+    if i != len(b): raise Unexpected('arguments')
+    return out
+
+
+def _bytes(args): return bytes([len(args)]) + b''.join(arg(tn, p) for tn, p in args)
+def _said(d): return ((d.get('TextBinding') or {}).get('m_direct') or {}).get('Path', {}).get('m_path')
+def _asked(t, rid): return bytes(_fn(_data(t, rid)['Binding'])['m_argumentBytes'] or [])
+def _path(t, rid): return ((_data(t, rid).get('Binding') or {}).get('m_direct') or {}).get('Path', {}).get('m_path')
+def _reads(t, rid): return bytes(_fn(_data(t, rid)['TextBinding'])['m_argumentBytes'] or []) if _kind(t, rid) == 'SIText' and t.sd(t.refs[rid]) else b''
+def _fn(d): return d.get('m_visualFunction', d)['m_inputs']['m_variable']
+
+
+def _swap_arg(b, tn, payload, nth=0):
+    """argument bytes b with the nth argument of type tn given another payload"""
+    args = _args(b); at = [i for i, (t, _) in enumerate(args) if t == tn]
+    if nth >= len(at): raise Unexpected(f'no {tn.decode()}')
+    args[at[nth]] = (tn, payload); return _bytes(args)
+
+
+def _format(fmt, *values):
+    """FM's format function: text with places for values, "[%date#1-short]"; a value is a path, or (path, FM's word for its kind)"""
+    lot = bytes([len(values)])
+    for i, v in enumerate(values):
+        path, kind = v if isinstance(v, tuple) else (v, None)
+        lot += b'\x01' + vs(path.encode()) + b'\x01' + vs(str(i + 1).encode()) + (b'\x01' + vs(kind.encode()) if kind else b'\x00') + b'\x00'
+    return _bytes([(STR_T, b'\x01' + vs(fmt.encode())), (TL_T, lot)])
+
+
+# ---------------------------------------------------------------- building
+HALF, CELL, ROW, LABEL, VALUE = 'olr-ov-half', 'olr-ov-cell', 'olr-ov-row', 'olr-ov-label', 'olr-ov-value'
+
+
+class Build:
+    """puts FM's own elements together in template t. Elements are copied from FM's files as they came, which are never saved."""
+
+    def __init__(self, ctx, t):
+        self.t, self.uid = t, UID; gw, gl = ctx.other(GAMEWORLD), ctx.other(GLOBAL)
+        def tree(objs, name):
+            if name not in objs: raise Unexpected(f'no {name}')
+            return Tree(objs[name])
+        self.head, self.tip = tree(gl, 'report-player-banner-max'), tree(gl, 'report-player-banner-tooltip')
+        self.scout, self.interest = tree(gl, 'PlayerReportHeaderScoutSection'), tree(gl, 'PlayerTransferInterestBlock')
+        self.loan, self.risk = tree(gw, 'TransferStatusValueInfoItem'), tree(gw, 'PlayerConditionTooltipBlock')
+        self.fit, self.sharp, self.morale = (tree(gw, 'Player%sCell' % n) for n in ('Fitness', 'Sharpness', 'Morale'))
+        self.shirts, self.frame = tree(gw, 'PlayerKitSalesItemRow'), tree(gw, 'PlayerReportHeader')
+        # one of each kind to copy
+        self.like_text = (self.head, _only((r for r, d in _texts(self.head) if _said(d) == 'person.Name'), 'name'))
+        self.like_words = (self.head, _only(self.head.named('DashedString'), 'fixed text'))
+        self.like_map = (self.head, next(r for r in self.head.refs if _kind(self.head, r) == 'BindingRemapper'))
+        self.like_switch = (self.head, _only((r for r in self.head.refs if _kind(self.head, r) == 'BindableSwitchElement'), 'switch'))
+        self.like_filled = (self.tip, _only((r for r in self.tip.refs if _kind(self.tip, r) == 'BindableSwitchElement'
+                                             and b'InternationalCapsAndGoalsString' in _asked(self.tip, r)), 'switch on a text'))
+        self.like_count = (self.interest, _only(self.interest.named('InterestedClubcSwitchElement'), 'switch on a number'))
+
+    def _id(self): self.uid += 1; return self.uid
+
+    def box(self, parent, *classes, name='', at=None): return _box(self.t, parent, list(classes), name, self._id(), at)
+
+    def _one(self, like, parent, classes, name=''):
+        rid = _bare(self.t, *like, parent, self._id(), list(classes)); _data(self.t, rid)['name'] = name; return rid
+
+    def text(self, parent, path, *classes):
+        """FM's text at path"""
+        rid = self._one(self.like_text, parent, classes); d = _data(self.t, rid)
+        d['TextBinding']['m_direct']['Path']['m_path'] = path; d['DebugDisplay'] = path.split('.')[-1]
+        _set(self.t, rid, IgnoreEmbeddedDataStyling=1); return rid
+
+    def words(self, parent, fmt, *classes, values=()):
+        """text of our own, with FM's values in it"""
+        rid = self._one(self.like_words, parent, classes); d = _data(self.t, rid)
+        _fn(d['TextBinding'])['m_argumentBytes'] = list(_format(fmt, *values)); d['DebugDisplay'] = fmt; return rid
+
+    def names(self, parent, *classes, name='', **maps):
+        """what is in it finds these names: team='localteam'"""
+        rid = self._one(self.like_map, parent, classes, name); d = _data(self.t, rid); like = d['Mappings'][0]; d['Mappings'] = []
+        for k, path in maps.items():
+            m = copy.deepcopy(like); m['from'] = k; m['to'] = {'m_path': path}; m['type'] = {'id': TYPES.get(k, 0)}; d['Mappings'].append(m)
+        return rid
+
+    def _either(self, rid, inner):
+        return tuple(self.box(rid, *inner) for _ in range(2))
+
+    def when(self, parent, path, *classes, inner=(HALF,), name=''):
+        """FM's switch: (what shows when path is false or missing, what shows when it is there)"""
+        rid = self._one(self.like_switch, parent, classes or (HALF,), name)
+        b = _data(self.t, rid)['Binding']; b['m_direct']['Path']['m_path'] = path; return self._either(rid, inner)
+
+    def filled(self, parent, path, *classes, inner=(HALF,)):
+        """the same, by whether FM's text at path says anything"""
+        rid = self._one(self.like_filled, parent, classes or (HALF,)); f = _fn(_data(self.t, rid)['Binding'])
+        f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))); return self._either(rid, inner)
+
+    def count(self, parent, path, op, k, *classes, inner=(HALF,)):
+        """the same, by a number: path op k (op: 2 equal, 4 more than)"""
+        rid = self._one(self.like_count, parent, classes or (HALF,)); f = _fn(_data(self.t, rid)['Binding']); b = bytes(f['m_argumentBytes'])
+        for tn, v in ((ENUM_T, struct.pack('<i', op)), (INT_T, struct.pack('<i', k)), (GP_T, b'\x01' + vs(path.encode()))): b = _swap_arg(b, tn, v)
+        f['m_argumentBytes'] = list(b); return self._either(rid, inner)
+
+    def place(self, parent, template, *classes):
+        """one of FM's templates"""
+        like = next(r for r, x in self.t.refs.items() if (x.get('data') or {}).get('m_TemplateAlias') and not self.t.children(r))
+        return _instance(self.t, parent, like, *template, self._id(), classes)
+
+    def cell(self, parent, label, value=None, *classes, values=None, second=False):
+        """a pair: its label, and its value if that is plain text (FM's path, or with values words of our own). second: it stands
+        second in its row, with the short line before it. Returns the pair's box"""
+        c = self.box(parent, CELL)
+        if second or self.t.children(parent)[0] != c: self.t.add_class(c, 'olr-ov-next')
+        self.words(c, label, LABEL)
+        if value: (self.words(c, value, VALUE, *classes, values=values) if values is not None else self.text(c, value, VALUE, *classes))
+        return c
+
+    def row(self, column):
+        r = self.box(column, ROW)
+        if self.t.children(column).index(r) % 2: self.t.add_class(r, 'olr-ov-band')
+        return r
+
+    def icon(self, parent, src, path, was, new):
+        """FM's 16-unit icon for a value, before its words"""
+        like = next(r for r in src.refs if _kind(src, r) == 'SIImage'); rid = self._one((src, like), parent, ['game-concepts-size-small', 'margin-right-4'])
+        f = _fn(_data(self.t, rid)['Binding']); b = _swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))
+        if was != new: b = _swap_arg(b, STR_T, b'\x01' + vs(new.encode()))
+        f['m_argumentBytes'] = list(b); return rid
+
+    def own(self, parent, src, like, path, *classes):
+        """a copy of one of FM's texts whose words come through a function of FM's, for another value"""
+        rid = self._one((src, like), parent, classes); f = _fn(_data(self.t, rid)['TextBinding'])
+        f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))); return rid
+
+
+# ---------------------------------------------------------------- the pairs, the same in both places
+SOFT = 'global-text-secondary'
+OWN = 'player.CanViewPlayerInjuryRisk'
+
+
+def _born(b, row):
+    b.cell(row, 'Age', '[%number#1] years old', values=['person.Age'])
+    b.cell(row, 'Born', '[%date#1-short]', values=['person.DateOfBirth'])
+
+
+def _caps(b, row):
+    b.cell(row, 'Caps / goals', '[%number#1] / [%number#2]', values=['person.PlayerNationalTeamAppearances', 'person.PlayerNationalTeamGoals'])
+
+
+def _value(b, row): return b.cell(row, 'Value', 'person.TransferValueRange.TransferValueRangeString')
+
+
+def _contract(b, row):
+    none, has = b.when(row, 'person.FullContract.IsValid')
+    b.cell(none, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(none, 'Season assists', 'person.ClubAssistsThisSeason')
+    b.cell(has, 'Wage', 'person.FullContract.Wage.DisplayValue'); b.cell(has, 'Expires', 'person.FullContract.EndDateDescription')
+
+
+def _status(b, row):
+    """transfer and loan status, in the colour FM has for each"""
+    like = _only((r for r in b.loan.refs if _kind(b.loan, r) == 'SIStyleSetter'), 'status colour')
+    for label, kind in (('Transfer', 'TransferStatusDetails'), ('Loan', 'LoanStatusDetails')):
+        words = f'person.{kind}.TransferStatusDescription.Text'; second = label == 'Loan'
+        none, says = b.filled(row, words); b.cell(none, label, 'Not known', SOFT, values=(), second=second)
+        setter = b._one((b.loan, like), b.cell(says, label, second=second), ['flex-shrink-class']); f = _fn(_data(b.t, setter)['BindFunction'])
+        f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(f'person.{kind}.TransferStatusCategory'.encode())))
+        b.text(setter, words, VALUE)
+
+
+def _club(b, parent, team, *classes):
+    """crest and name"""
+    n = b.names(parent, 'row-direction-normal', 'align-items-center', 'flex-shrink-class', team=team, binding=team)
+    b.place(n, CREST, 'flex-no-shrink-class'); b.text(n, 'team.Name', *(classes or (VALUE,))); return n
+
+
+def _playing_time(b, parent, second=False):
+    """agreed playing time; the parent club of a player on loan; the league when no playing time was agreed"""
+    here, away = b.when(parent, 'person.IsAwayFromContractClub')
+    _club(b, b.cell(away, 'Parent club', second=second), 'person.FullContract.MainTeam')
+    none, says = b.filled(here, 'person.FullContract.AgreedPlayingTime.DisplayValue')
+    b.cell(none, 'League', 'teamtodisplay.MainDivision.Name', second=second)
+    b.cell(says, 'Playing time', 'person.FullContract.AgreedPlayingTime.DisplayValue', second=second)
+
+
+def _home_grown(b, row, team, words=True, other=('Height', 'person.Height')):
+    """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words and its date are asked for first; both are
+    in FM's tables but in none of its templates, so each has a plain answer behind it"""
+    n = b.names(row, HALF, team=team); rule = 'person.HomegrownCurrentRule.'; label = 'Home-grown'
+    def is_at(parent, k): return b.count(parent, rule + 'HomegrownCurrentProgressStatus', 2, k)
+    rest, done = is_at(n, 0)
+    if words:                                                                       # room for FM's words
+        plain, says = b.filled(done, 'person.HomeGrownStatusText')
+        b.cell(says, label, 'person.HomeGrownStatusText', second=True)
+    else: plain = done
+    b.cell(plain, label, 'Yes', values=(), second=True)
+    rest, soon = is_at(rest, 1)
+    plain, date = b.filled(soon, 'person.HomeGrownDueDateString')
+    b.cell(plain, label, '[%number#1] / [%number#2] days', values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
+    b.cell(date, label, 'person.HomeGrownDueDateString', second=True)
+    rest, no = is_at(rest, 2)
+    b.cell(no, label, 'No', values=(), second=True); b.cell(rest, *other, second=True)
+
+
+def _uneven(b, column):
+    """the first of each two pairs in the column takes less, the second more (olr-ov-a, -b)"""
+    t = b.t; todo = [column]
+    while todo:
+        r = todo.pop(); kids = t.children(r); todo += kids
+        if len(kids) == 2 and _kind(t, r) != 'BindableSwitchElement' and all({CELL, HALF} & set(_classes(t, k)) for k in kids):
+            for k, c in zip(kids, 'ab'): t.add_class(k, 'olr-ov-' + c)
+
+
+def _last_move(b, row, short=False):
+    """last club and fee; a player who never moved, or moved for nothing: this season's appearances, the day the player joined"""
+    none, club = b.when(row, 'person.LastClub')
+    b.cell(none, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(club, 'Last club', 'person.LastClub.Name')
+    none, paid = b.count(row, 'person.LastTransferFee', 4, 0)
+    b.cell(paid, 'Fee' if short else 'Last fee', '[%cash#1-roundsmall]', values=[('person.LastTransferFee', 'cash')], second=True)
+    if short: b.cell(none, 'Height', 'person.Height', second=True); return
+    free, has = b.when(none, 'person.FullContract.IsValid')
+    b.cell(free, 'Height', 'person.Height', second=True); b.cell(has, 'Joined', '[%date#1-short]', values=['person.ClubJoinDate'], second=True)
+
+
+def _ratings(b, row):
+    others, own = b.when(row, OWN)
+    b.cell(others, 'Season appearances', 'person.ClubAppearancesThisSeason')
+    c = b.cell(own, 'Training rating'); b.place(b.names(c, team='localteam', binding='person'), TRAINING)
+    c = b.cell(row, 'Average rating'); b.place(b.names(c, team='person.PrimaryClubTeam', binding='person.AverageRating'), RATING)
+
+
+def _stars(b, half, words=False, second=False, labels=('Current ability', 'Potential ability')):
+    for label, which in zip(labels, ('Current', 'Potential')):
+        info = f'report.Scouted{which}AbilityInfo'; c = b.cell(half, label, second=second)
+        b.place(b.names(c, 'flex-no-shrink-class', starrating=info + '.StarRange'), STARS)
+        if words: b.text(c, info + '.ShortString', VALUE, 'margin-left-8')
+
+
+def _reported(b, parent, *classes, inner=(HALF,)):
+    """FM's three cases: (not scouted, scouted, one of the club's own players, whom the coach reports on)"""
+    scout, coach = b.when(parent, 'report.UseCoachReportLayout', *classes, inner=inner)
+    not_yet, scouted = b.when(scout, 'report.HasScoutedInfo', *classes, inner=inner)
+    return not_yet, scouted, coach
+
+
+def _report_names(b, parent, *classes, name=''):
+    return b.names(parent, *classes, name=name, team='human.team', report='person.PlayerReportForContextTeam', player='person')
+
+
+# ---------------------------------------------------------------- the profile
+@patch(GLOBAL, 'Player profile header: the player, the facts in pairs, the verdict')
+def profile(ctx):
+    """FM's row of parts and dividers goes. Kept as FM's own: the name with its squad number, the nation (a link), the value with
+    its explanation under the mouse, the badges, Actions, and the Scout button of a player who hasn't been scouted."""
+    t = _open(ctx, 'report-player-banner-max'); b = Build(ctx, t)
+    root = _only((r for r in t.named('report-player-banner-max') if t.children(r)), 'header'); old = t.children(root)
+    if len(old) != 3: raise Unexpected(f'{len(old)} parts')
+    ink = Inline(ctx, t); t.add_class(root, 'olr-ov-head')
+    text = _text_of(t, 'person.Name'); name = _parent(t, text)
+    nation = _parent(t, _only(_instances(t, 'nation-cell-medium-bold'), 'nation'))
+    value = _parent(t, _parent(t, _text_of(t, 'person.transfervaluerange.TransferValueRangeString')))
+    flags = _parent(t, _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges')); actions = _only(t.named('FrameActions'), 'Actions')
+    # the player
+    who = b.box(root, 'olr-ov-card', 'olr-ov-who', name='OlrPlayer'); _move(t, name, who)
+    _set(t, text, IgnoreEmbeddedDataStyling=1); _dress(t, text, ['global-text-primary', 'margin-right-global-gap-regular', 'fm-universe-20px', 'content-wrap']); t.refs[text]['data']['m_RuleIndex'] = -1
+    t.add_class(name, 'flex-no-shrink-class'); ink.put(name, max_width=342.0)
+    body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
+    about = b.box(body, 'flex-grow-class', 'align-self-stretch')
+    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), max_width=124.0, margin_top=4.0)
+    ink.put(b.text(about, 'person.Personality', 'body-md', SOFT), max_width=124.0, margin_top=3.0)
+    _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
+    ink.put(_only(_instances(t, 'PersonPicture'), 'picture'), width=99.0, height=126.0)
+    _, has = b.when(body, 'hasContract', 'flex-no-shrink-class', 'olr-ov-fit', inner=())
+    shirt = b._one((b.shirts, _only((r for r in b.shirts.refs if _kind(b.shirts, r) == 'FMTacticsShirt'), 'shirt')), has, ())
+    for k, path in (('OutfieldKitDataBinding', 'localteam.KitHome'), ('GoalkeeperKitDataBinding', 'localteam.KitHomeGK'), ('IsGoalkeeper', 'person.IsGoalkeeper'),
+                    ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', 'person.ShirtName')):
+        _data(t, shirt)[k]['m_path'] = path
+    ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
+    # the facts
+    facts = b.names(root, 'olr-ov-card', 'olr-ov-facts', name='OlrFacts', player='person')
+    left, right = (b.box(facts, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
+    row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, ['flex-shrink-class']); _caps(b, row)
+    _born(b, b.row(left)); _contract(b, b.row(left))
+    row = b.row(left); _move(t, value, b.cell(row, 'Value')); b.cell(row, 'Interested clubs', 'person.AllInterestedClubsCount')
+    button, = t.children(value); icon, words, _ = t.children(button)
+    _cut(t, icon); _dress(t, button, ['empty-button', 'row-direction-normal', 'align-items-center']); t.refs[button]['data']['m_RuleIndex'] = -1
+    _dress(t, words, [VALUE]); _set(t, words, IgnoreEmbeddedDataStyling=1)
+    _status(b, b.row(left))
+    ability = _report_names(b, b.row(left), HALF); not_yet, scouted, coach = _reported(b, ability)
+    for label in ('Current ability', 'Potential ability'): b.cell(not_yet, label, 'Not scouted', SOFT, values=())
+    _stars(b, scouted); _stars(b, coach)
+    row = b.row(right); free, has = b.when(row, 'hasContract')
+    b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), 'teamtodisplay'); _playing_time(b, has, True)
+    row = b.row(right); c = b.cell(row, 'Reputation'); b.place(b.names(c, 'flex-no-shrink-class', starrating='person.PlayerWorldReputationStarRating'), REPUTATION)
+    _home_grown(b, row, 'localteam')
+    _last_move(b, b.row(right)); _ratings(b, b.row(right))
+    others, own = b.when(b.row(right), OWN)
+    b.cell(others, 'Height', 'person.Height'); b.cell(others, 'Preferred foot', 'person.Footedness.PreferredFootString')
+    fit = _only((r for r, d in _texts(b.fit)), 'sharpness')
+    c = b.cell(own, 'Condition'); c = b.box(c, 'row-direction-normal', 'align-items-center')
+    b.icon(c, b.fit, 'person.Condition', 'IconLargeStyle', 'IconSmallStyle'); b.text(c, 'person.ConditionString', VALUE)
+    c = b.cell(own, 'Sharpness'); c = b.box(c, 'row-direction-normal', 'align-items-center')
+    b.icon(c, b.sharp, 'person.Sharpness', 'SmallIconStyle', 'SmallIconStyle'); b.own(c, b.fit, fit, 'person.SharpnessStatusDescription', VALUE)
+    others, own = b.when(b.row(right), OWN)
+    b.cell(others, 'Media description', 'person.MediaDescription')
+    c = b.names(b.cell(own, 'Morale'), 'row-direction-normal', 'align-items-center', team='localteam')
+    b.icon(c, b.morale, 'person.Morale', 'AssetStyle', 'Happiness'); b.text(c, 'person.MoraleString', VALUE)
+    c = b.cell(own, 'Injury risk')
+    _dress(t, _copy(t, b.risk, _only((r for r in b.risk.refs if b'Player.InjuryRiskLevel' in _reads(b.risk, r)), 'injury risk'), c, b._id()), [VALUE])
+    _uneven(b, right)
+    # the verdict
+    says = b.box(root, 'olr-ov-card', 'olr-ov-says', name='OlrVerdict'); r = _report_names(b, says, name='OlrReport')
+    title = _only((x for x in b.scout.refs if b'report.ReportTitle' in _reads(b.scout, x)), 'heading')
+    _set(t, b.own(r, b.scout, title, 'report.ReportTitle', 'tile-title-color', 'condensed-xs-regular'), TextCase=1)
+    not_yet, scouted, coach = _reported(b, r, 'olr-ov-line', inner=('olr-ov-line',))
+    b.text(not_yet, 'report.NoScoutedInfoString', 'olr-ov-verdict', SOFT)
+    for side in (scouted, coach): b.text(side, 'report.ScoutedGradeInfo.GradeString', 'olr-ov-verdict')
+    _move(t, flags, says); _dress(t, flags, ['margin-top-10'])
+    end = b.box(says, 'row-direction-normal', 'align-items-center', 'olr-ov-end')
+    _, may = b.when(end, 'person.CanViewCoachScoutReport', 'flex-no-shrink-class', inner=())
+    ask, _, _ = _reported(b, _report_names(b, may), 'flex-no-shrink-class', inner=())
+    club = _only((r for r in b.scout.refs if _kind(b.scout, r) == 'BindableSwitchElement' and _path(b.scout, r) == 'team.IsClub'), 'Scout button')
+    _copy(t, b.scout, club, ask, b._id())
+    _move(t, actions, end)
+    for part in old: _cut(t, part)
+    ink.save(); t.save(); return '3 cards'
+
+
+@patch(GAMEWORLD, 'Player profile header: its picture stands in the card, not beside it')
+def profile_picture(ctx):
+    """FM's header has the picture before the banner, for all three of its widths. The widest, whose banner has the picture in it
+    now, goes without: FM's own switches for the width (the two around the banners), round the picture as well."""
+    t = _open(ctx, 'PlayerReportHeader'); frame = _only(t.named('PersonPictureFrame'), 'picture'); row = _parent(t, frame)
+    small, standard = (_only(t.named(n), n) for n in ('UseSmall', 'UseStandard'))
+    if t.children(standard)[0] not in _instances(t, 'report-player-banner-max') or t.children(small)[0] != standard: raise Unexpected('widths')
+    phone = _only(t.named('PhoneSwitch'), 'phone'); at = t.children(row).index(frame); uid = UID + 900
+    ink = Inline(ctx, t); n = 0
+    def level(like, parent, place=None):
+        nonlocal n; n += 10
+        return _bare(t, t, like, parent, uid + n, ['align-self-end'], 'OlrPicture', place)
+    a = level(phone, row, at); c = level(small, a); d = level(standard, c)
+    _box(t, d, [], 'OlrNoPicture', uid + 1)                                          # the widest
+    _move(t, frame, d)
+    for parent in (c, a): _twin(t, frame, parent, uid + 100 + parent)
+    ink.save(); t.save(); return 'the two narrower widths keep it beside'
+
+
+# ---------------------------------------------------------------- the pop-up
+@patch(GLOBAL, 'Player pop-up: the player, the facts in pairs, the ability in words')
+def tooltip(ctx):
+    """The same pairs across the whole card. Opened from Outlier's icon the card isn't handed the manager (popup.roles_in_reach), so
+    the banner takes manager and team from the game. For a player other than one's own the last row is the scout's: the verdict
+    with the stars, or FM's words for why there is none."""
+    t = _open(ctx, 'report-player-banner-tooltip'); b = Build(ctx, t)
+    top = _only((r for r in t.refs if _kind(t, r) == 'BindingRemapper' and _kind(t, _parent(t, r)) == 'BindingExpect'), 'names')
+    tint, = t.children(top)
+    if _kind(t, tint) != 'SIGradient': raise Unexpected('no tint')
+    maps = _data(t, top)['Mappings']; like = next(m for m in maps if m['from'] == 'localteam')
+    for k, path in (('human', 'game.GameCurrentManager'), ('player', 'person')):
+        m = copy.deepcopy(like); m['from'] = k; m['to'] = {'m_path': path}; m['type'] = {'id': TYPES[k]}; maps.append(m)
+    ink = Inline(ctx, t)
+    veil = t.with_class('olr-hdr-tone'); row = _only((k for k in t.children(tint) if k not in veil), 'banner row')
+    picture, words = t.children(row); parts = [k for k in t.children(words) if _kind(t, k) == 'VisualElement']
+    face = _only(_instances(t, 'PersonPicture'), 'picture')
+    number = _parent(t, _parent(t, _only(_instances(t, 'data_display-player-report-header-squad-number'), 'squad number')))
+    nation = _only((r for r in t.refs if _kind(t, r) == 'ComponentElement' and 'default-cell-start' in _classes(t, r)), 'nation')
+    # what FM's team finder (words) covers now: the player's card and the facts
+    _move(t, words, top); _move(t, tint, words)
+    _dress(t, words, ['row-direction-normal', 'flex-grow-class', 'align-self-stretch'])
+    _dress(t, tint, ['olr-ov-card', 'flex-no-shrink-class']); ink.put(tint, width=300.0)
+    _dress(t, row, ['row-direction-normal', 'flex-grow-class', 'align-items-end']); t.refs[row]['data']['m_RuleIndex'] = -1
+    ink.put(face, width=99.0, height=126.0, margin_left=6.0, flex_shrink=0)
+    about = b.box(row, 'align-self-stretch', 'justify-content-center'); ink.put(about, width=184.0, margin_left=4.0)
+    name = b.text(about, 'person.Name', 'fm-universe-regular-18px', 'white'); ink.put(name, width=184.0)
+    line = b.box(about, 'row-direction-normal', 'align-items-center'); ink.put(line, margin_top=3.0)
+    _move(t, number, line); b.text(line, 'person.PositionCombinedString', 'body-sm', 'white')
+    free, has = b.when(about, 'hasContract', 'align-self-stretch', inner=())
+    b.words(free, 'Free agent', 'body-md', SOFT)
+    club = _club(b, has, 'TeamToDisplay', 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
+    # the facts
+    facts = b.box(words, 'olr-ov-card', 'flex-grow-class', name='OlrFacts'); ink.put(facts, margin_right=0.0, padding_top=4.0, padding_bottom=4.0)
+    cols = b.box(facts, 'row-direction-normal'); ink.put(cols, flex_grow=4, flex_basis=0.0)
+    left, right = (b.box(cols, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
+    row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, []); _dress(t, _only((r for r, d in _texts(t) if _said(d) == 'Nation.ThreeLetterName'), 'nation code'), [VALUE]); t.refs[nation]['data']['m_RuleIndex'] = -1; _caps(b, row)
+    _born(b, b.row(left)); _contract(b, b.row(left)); row = b.row(left); _value(b, row); _home_grown(b, row, 'localteam', False, ('Interested clubs', 'person.AllInterestedClubsCount'))
+    _playing_time(b, b.row(right)); _status(b, b.row(right)); row = b.row(right); _last_move(b, row, True)
+    ink.put(t.children(row)[0], flex_basis=271.0, flex_grow=0, flex_shrink=0)                # the longest club names
+    _ratings(b, b.row(right))
+    last = b.box(facts, ROW, 'olr-ov-last')
+    r = _report_names(b, last, HALF); none, some = b.when(r, 'report')
+    b.cell(none, 'Report', 'No report on this player', SOFT, values=())
+    not_yet, scouted, coach = _reported(b, some)
+    b.cell(not_yet, 'Scout report', 'report.NoScoutedInfoString', SOFT)
+    c = b.box(scouted, CELL); b.text(c, 'report.ScoutedGradeInfo.GradeString', VALUE); short = ('Ability', 'Potential')
+    _stars(b, b.box(scouted, HALF), second=True, labels=short); _stars(b, coach, words=True, labels=short)
+    for part in parts: _cut(t, part)
+    ink.save(); t.save(); return 'the player and %d rows' % (len(t.with_class(ROW)))

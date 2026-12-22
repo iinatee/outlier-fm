@@ -27,14 +27,14 @@ EDGES = ('top', 'right', 'bottom', 'left')
 UID = 1790001000
 
 # style properties by Unity's ids (tools: fmui.PROPERTY_NAMES)
-PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-direction': 131083, 'flex-grow': 131084,
+PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-basis': 131082, 'flex-direction': 131083, 'flex-grow': 131084,
          'flex-shrink': 131085, 'height': 131087, 'justify-content': 131088, 'left': 131089, 'margin-bottom': 131090,
          'margin-left': 131091, 'margin-right': 131092, 'margin-top': 131093, 'max-height': 131094, 'max-width': 131095,
          'min-height': 131096, 'min-width': 131097, 'position': 131102, 'right': 131103, 'top': 131104, 'width': 131105,
          'border-bottom-width': 131076, 'border-left-width': 131077, 'border-right-width': 131078, 'border-top-width': 131079,
          'border-bottom-color': 458758, 'border-left-color': 458761, 'border-right-color': 458762, 'border-top-color': 458763,
          'border-bottom-left-radius': 458759, 'border-bottom-right-radius': 458760, 'border-top-left-radius': 458764,
-         'border-top-right-radius': 458765, 'padding-left': 131099, 'padding-right': 131100,
+         'border-top-right-radius': 458765, 'padding-bottom': 131098, 'padding-left': 131099, 'padding-right': 131100, 'padding-top': 131101,
          '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767}
 
 

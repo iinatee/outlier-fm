@@ -20,7 +20,7 @@ What it measures, and why it costs FM time:
 - Transitions. Animated properties repaint every frame while they run; Outlier only ever sets them to 0s.
 - Images. Every background image is decoded and uploaded to the GPU; large ones cost load time and memory.
 - Patched bundles (optional): file size growth and the number of elements each template gains. Every element added to a
-  template is built, styled and laid out each time that screen opens.
+  template is built, styled and laid out each time that screen opens (of a switch's two sides, the one that shows).
 
 A budget is a ceiling, not a target. Raising one is a deliberate change: edit BUDGET below in the same commit as the
 change that needs it, and say why in the commit message.
@@ -61,12 +61,19 @@ BUDGET = {
     'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
                                       # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
-    'template_growth_total': 400,     # elements all templates may gain together (13 Dec: 58)
+    'template_growth_total': 440,     # elements all templates may gain together (13 Dec: 58; 22 Dec: 233, and the player overview's
+                                      # 187, which stand in place of other templates' own: see REPLACES)
 }
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 
+
+# Templates that may gain more, since what they gain stands in place of other templates' elements, which this count can't see
+# (counted with every template inside them, on the test save's players, 22 Dec): the profile's header is 262 elements for a
+# player of one's own where FM's is 253, 241 for one not scouted (232); the pop-up's top 181 where FM's banner and Coach
+# Report panel are 118 and a tile's frame.
+REPLACES = {'report-player-banner-max': 130, 'report-player-banner-tooltip': 62}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
@@ -171,6 +178,19 @@ def check_skin(skin):
     return summary, fails
 
 
+def made(records):
+    """how many of a template's elements FM makes: a BindableSwitchElement makes a side only when it is first shown, so of its
+    two sides only the larger counts (the player overview's facts each have a stand-in, for players without them)"""
+    by = {r['rid']: r['data'] for r in records if 'm_Children' in (r.get('data') or {})}
+
+    def count(rid):
+        kids = [count(k['rid']) for k in by[rid]['m_Children'] if k['rid'] in by]
+        one_side = (by[rid].get('m_FullTypeName') or '').endswith('.BindableSwitchElement') and len(kids) == 2
+        return 1 + (max(kids) if one_side else sum(kids))
+    held = {k['rid'] for d in by.values() for k in d['m_Children']}
+    return sum(count(r) for r in by if r not in held)
+
+
 def template_elements(path):
     """{template name: element count} for every VisualTreeAsset in a bundle (needs UnityPy)"""
     import UnityPy
@@ -180,8 +200,7 @@ def template_elements(path):
         try: tt = o.read_typetree()
         except Exception: continue
         if 'references' not in tt or 'm_Usings' not in tt: continue
-        out[tt.get('m_Name') or str(o.path_id)] = sum(
-            1 for r in tt['references']['RefIds'] if 'm_Children' in (r.get('data') or {}))
+        out[tt.get('m_Name') or str(o.path_id)] = made(tt['references']['RefIds'])
     return out
 
 
@@ -205,8 +224,8 @@ def check_bundles(orig_dir, patched_dir):
                          + ', '.join(f'{k} {v:+d}' for k, v in sorted(grown.items(), key=lambda x: -x[1])[:8]))
             if tot > b['template_growth_total']: fails.append(f'{fn}: templates gained {tot} elements, budget {b["template_growth_total"]}')
             for k, v in grown.items():
-                if v > b['template_growth_elements']:
-                    fails.append(f'{fn}: {k} gained {v} elements, budget {b["template_growth_elements"]}')
+                most = REPLACES.get(k, b['template_growth_elements'])
+                if v > most: fails.append(f'{fn}: {k} gained {v} elements, budget {most}')
     return lines, fails
 
 
