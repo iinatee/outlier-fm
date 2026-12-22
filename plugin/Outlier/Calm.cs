@@ -148,6 +148,7 @@ internal static class ScreenTime
     {
         try
         {
+            try { CompPage.Bound(__instance); } catch { }
             float now = Time.realtimeSinceStartup;
             if (_root != null) { Adopt(__instance, now); return; }
             // bound before the screen's open is announced: kept for a moment

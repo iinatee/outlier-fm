@@ -215,6 +215,28 @@ def competitions_theme(ctx):
     return f'{n} changes' if n else None
 
 
+@patch(GAMEWORLD, "Competitions: the Objective is written in by the plugin, so it can't hold up the page")
+def competitions_objective(ctx):
+    """Portal > Competitions stood empty for 1.2 to 1.8 seconds (Nathan, 22 Dec 01:36). FM answers a page's questions in order,
+    and by elimination the slow one is each column's Objective, among the first asked. The text that asks for it gives way to an
+    empty place (olr-cmp-objective); the plugin (CompPage.cs) asks ahead of time and writes the text in. Only this page has the
+    line. Without the plugin the line shows its label alone."""
+    t = ctx.tree('CompetitionBoardExpectationsLine')
+    if not t: print('SKIP: no CompetitionBoardExpectationsLine'); return None
+    if t.named('olr-cmp-objective'): return None
+    row, value = _one(t, 'BoardExpectations', 'Objective line'), _one(t, 'Value', 'Objective line')
+    if not row or not value: return None
+    if 'TeamsBoardExpectationsInCompString' not in str(t.sd(t.refs[value])['data'].get('TextBinding')) or value not in t.children(row):
+        print('SKIP: the Objective line is not as expected'); return None
+    rid, _ = t.add_ve(row, [], 'olr-cmp-objective', 880210)
+    kids = t.refs[row]['data']['m_Children']
+    kids[t.children(row).index(value)] = {'rid': rid}
+    gone = t.refs[value]['data']['m_SerializedData']['rid']
+    t.R[:] = [r for r in t.R if r['rid'] not in (value, gone)]
+    t.save()
+    return '1 line'
+
+
 # ---------------------------------------------------------------- Fixture Schedule
 # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
 # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6

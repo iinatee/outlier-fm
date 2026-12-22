@@ -130,6 +130,7 @@ internal static class Fade
         // and FM may stall frames while it processes, holding the card faint).
         bool proc = false;
         try { proc = ProcTime.Contains(element); } catch { }
+        try { if (!proc) CompPage.Opened(element); } catch { }   // 0.10.14: Portal > Competitions' columns are held until they are filled
         // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
         try { if (!proc && (Negotiation.Opened(element) || In(element, 0.16f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
