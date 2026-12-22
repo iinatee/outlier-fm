@@ -1032,7 +1032,7 @@ internal static class KeyFindings
                 p.Add(body);
                 if (plan != null) InsightBody(body, src, plan);
                 else if (f.Scatter != null) ScatterBody(body, f.Scatter, f);
-                else if (FindingsAsPizza && f.Stats.Count >= 3) FindingPizza(body, f.Stats);
+                else if (FindingsAsPizza && f.Stats.Count >= 3) FindingPizza(body, f.Stats, KfFit.PanelW(perRow, cw));
                 else Bars(body, f.Stats);
             }
         }
@@ -1700,13 +1700,20 @@ internal static class KeyFindings
 
     // One finding as a pizza: slice = place in its range (band colour), white arc = the average (Stat.League says whose),
     // value and short name at each slice; the hover tip has the rest.
-    private static void FindingPizza(VisualElement body, List<Stat> stats)
+    private static void FindingPizza(VisualElement body, List<Stat> stats, float panel)
     {
         body.style.alignItems = Align.Center;
         body.style.justifyContent = Justify.Center;
         // Names only: the value shows when the slice is hovered (Nathan 13 Dec 20:24).
         const float R = 100, labelW = 140;
         float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 18;
+        if (panel > 0f && panel < KfFit.OwnSize)
+        {
+            float room = panel - 16f;   // the names may stand in the panel's own padding, not at its edge
+            var c = new Vector2(room / 2, h / 2); var inner = new Rect(0, 0, room, h);
+            float r = PizzaLabels.FitNames(c, inner, 70f, R, LabelPad, stats.Select(ShortNice).ToArray(), 12f, out var wrap, out bool ok, out _);
+            if (ok) { PizzaWithLabels(Canvas(body, room, h), stats, c, r, labelW, 0f, 12f, 0f, Keep, inner, null, wrap, "Ours"); return; }
+        }
         var canvas = Canvas(body, w, h);
         // 0.7.84 (review): a group of our players, not the team: no clubs' figures, so the tips say whose and that the
         // score is on FM's own chart range

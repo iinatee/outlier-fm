@@ -87,6 +87,7 @@ internal static class Picker
     private sealed class Plan
     {
         public float Font, ChipH, Height, Used;
+        public bool Snug;
         public int Rows;
         public List<float[]> Cols;
         public float[] SecW;
@@ -871,9 +872,12 @@ internal static class Picker
     // all / Deselect all with the count over every visual. Chip padding as 0.7.67's, so the names keep 11.5 px.
     private const float Bd = 1f, PadX = 6f, PadTop = 0f, PadBot = 0f, HeadH = 12f, HeadGap = 4f, RowGap = 2f, ColGap = 5f, SecGap = 6f;
     private const float ChipPadL = 5f, MarkW = 9f, MarkGap = 5f, ChipPadR = 5f, HeadFont = 9.5f;
-    private static readonly (float Font, int Rows, float MinH)[] Tries =
+    // Snug: beside the main page list the band is 196 narrower. The chips have no box, so their own padding and the gap between them
+    // give way before the names get smaller (team: 2,041 for 2,002) or the band becomes the compact strip (player: 1,604 for 1,561).
+    private const float SnugL = 3f, SnugR = 2f, SnugGap = 3f, SnugSec = 4f;
+    private static readonly (float Font, int Rows, float MinH, bool Snug)[] Tries =
     {
-        (11.5f, 2, 18f), (11.5f, 3, 15.5f), (10.5f, 3, 14f), (11.5f, 4, 15f), (10.5f, 4, 14f),
+        (11.5f, 2, 18f, false), (11.5f, 3, 15.5f, false), (11.5f, 3, 15.5f, true), (10.5f, 3, 14f, false), (10.5f, 3, 14f, true), (11.5f, 4, 15f, false), (10.5f, 4, 14f, false), (10.5f, 4, 14f, true),
     };
     private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
 
@@ -1203,7 +1207,7 @@ internal static class Picker
         return w;
     }
 
-    private static float ChipW(P p, string s, float font) => ChipPadL + MarkW + MarkGap + TextW(p, s, font) + ChipPadR;
+    private static float ChipW(P p, string s, float font, bool snug) => (snug ? SnugL + SnugR : ChipPadL + ChipPadR) + MarkW + MarkGap + TextW(p, s, font);
 
     // A section's header: its name, then its count at the right edge (room for "n/n" with the widest count).
     private static float HeadW(P p, string title, int n) => TextW(p, title.ToUpperInvariant(), HeadFont) + 12f + TextW(p, $"{n}/{n}", HeadFont);
@@ -1226,8 +1230,9 @@ internal static class Picker
         var secs = Layout(p);
         int n = secs.Count;
         int total = p.Cats.Sum(c => c.Items.Count);
-        foreach (var (font, rows, minH) in Tries)
+        foreach (var (font, rows, minH, snug) in Tries)
         {
+            float gap = snug ? SnugGap : ColGap;
             float ch = (H - fixedH - (rows - 1) * RowGap) / rows;
             if (ch < minH) continue;
             ch = Mathf.Min(ch, 21f);
@@ -1239,17 +1244,17 @@ internal static class Picker
                 var names = secs[k].Names;
                 int nc = Math.Max(1, (names.Count + rows - 1) / rows);
                 var arr = new float[nc];
-                for (int i = 0; i < names.Count; i++) arr[i % nc] = Mathf.Max(arr[i % nc], ChipW(p, names[i], font));
-                float w = 2 * Bd + 2 * PadX + arr.Sum() + (nc - 1) * ColGap;
+                for (int i = 0; i < names.Count; i++) arr[i % nc] = Mathf.Max(arr[i % nc], ChipW(p, names[i], font, snug));
+                float w = 2 * Bd + 2 * PadX + arr.Sum() + (nc - 1) * gap;
                 bool action = k == n - 1;
                 w = Mathf.Max(w, 2 * Bd + 2 * PadX + HeadW(p, secs[k].Title, action ? total : names.Count));
                 cols.Add(arr);
                 secW[k] = w;
                 used += w;
             }
-            used += (n - 1) * SecGap;
+            used += (n - 1) * (snug ? SnugSec : SecGap);
             if (used > W) continue;
-            return new Plan { Font = font, Rows = rows, ChipH = ch, Cols = cols, SecW = secW, Used = used, Height = fixedH + rows * ch + (rows - 1) * RowGap };
+            return new Plan { Snug = snug, Font = font, Rows = rows, ChipH = ch, Cols = cols, SecW = secW, Used = used, Height = fixedH + rows * ch + (rows - 1) * RowGap };
         }
         return null;
     }
@@ -1353,6 +1358,7 @@ internal static class Picker
         bs.left = area.x; bs.top = y; bs.width = area.width; bs.height = plan.Height;
         // the room left over goes to the visuals' columns alike (not the Select all box), so the sections fill the
         // band edge to edge with every column of a section the same width
+        float colGap = plan.Snug ? SnugGap : ColGap, padL = plan.Snug ? SnugL : ChipPadL, padR = plan.Snug ? SnugR : ChipPadR;
         int ncols = 0;
         for (int k = 0; k < p.Secs.Count; k++) if (!p.Secs[k].Action) ncols += plan.Cols[k].Length;
         float add = ncols > 0 ? Mathf.Max(0f, area.width - plan.Used) / ncols : 0f;
@@ -1370,10 +1376,10 @@ internal static class Picker
             sec.Count.style.width = Mathf.Max(0f, w - 2 * Bd - 2 * PadX);
             // the columns over the section's inner width, each widened alike by what is left
             int nc = cw.Length;
-            float inner = w - 2 * Bd - 2 * PadX - (nc - 1) * ColGap;
+            float inner = w - 2 * Bd - 2 * PadX - (nc - 1) * colGap;
             float extra = nc > 0 ? Mathf.Max(0f, inner - cw.Sum()) / nc : 0f;
             var lefts = new float[nc];
-            for (int c = 1; c < nc; c++) lefts[c] = lefts[c - 1] + cw[c - 1] + extra + ColGap;
+            for (int c = 1; c < nc; c++) lefts[c] = lefts[c - 1] + cw[c - 1] + extra + colGap;
             for (int i = 0; i < sec.Chips.Count; i++)
             {
                 var chip = sec.Chips[i];
@@ -1403,14 +1409,14 @@ internal static class Picker
                 }
                 else
                 {
-                    ms.left = ChipPadL;
+                    ms.left = padL;
                     ms.top = (plan.ChipH - MarkW) / 2f;
-                    ts.left = ChipPadL + MarkW + MarkGap;
-                    ts.width = Mathf.Max(0f, colW - ChipPadL - MarkW - MarkGap - ChipPadR);
+                    ts.left = padL + MarkW + MarkGap;
+                    ts.width = Mathf.Max(0f, colW - padL - MarkW - MarkGap - padR);
                 }
                 Paint(chip);
             }
-            x += w + SecGap;
+            x += w + (plan.Snug ? SnugSec : SecGap);
         }
         CountAll(p);
     }

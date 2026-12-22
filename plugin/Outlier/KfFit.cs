@@ -10,9 +10,11 @@ internal static class KfFit
 {
     // ---- the findings: panels a row
 
-    // The 21:9 screen's five finding panels are 437 units wide, and a pizza's side names fit in that (at 16:9 five
-    // panels of 322 cut them, and the scatter's axis name ran into its key).
-    public const float MinFinding = 430f;
+    // The 21:9 screen's five finding panels were 437 units wide, and a pizza's side names fit in that. Beside the main page
+    // list (Rail.cs) they are 398: under OwnSize a pizza is fitted to its panel, its longest names on two lines where that
+    // keeps it larger (FindingPizza). At 16:9 five panels of 322 are too narrow for either: three and two.
+    public const float MinFinding = 390f, OwnSize = 430f;
+    public static float PanelW(int perRow, float width) => width <= 0f ? 0f : (width - (perRow - 1) * Gap) / perRow;
     public const float Gap = 16f;   // between panels and between rows of panels
 
     // How many finding panels share a row, for content this wide: all of them where each keeps MinFinding; else as few

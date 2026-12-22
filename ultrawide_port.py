@@ -1035,7 +1035,10 @@ def ui_trees():
     # tiles' own width; measured in Nathan's 15 Dec 18:49 shots), so with 332 a 3440 row of 6 ended 184 screen px short of
     # the scroll bar. The page is about 2,193 wide there (3,342 px at 1.524 px per unit): 348 keeps 6 a row and 6 x (348 +
     # 15.75) = 2,182.5 fits with about 10 to spare (350 would leave 1.5 short with the last margin; Data's 15 Dec 19:04 note).
-    DH_TILE = 348.0
+    # Beside the main page list (navigation.py) the rows are 1,994 wide (the page's 2,061 less 35 of the grid's edges, 24 of the
+    # block's and 8 for the scroll bar): 348 gave five and an empty strip of 175. Five of 378 fill it, also where FM lays a tile
+    # out 4 wider than asked (dump v1pz1: 352.4 for 348): 5 x (382.4 + 15.75) = 1,991.
+    DH_TILE = 378.0
     # The grid is tagged olr-dh-rows: its rows are as tall as their tallest tile (content-driven, unlike the Set Piece page's
     # fixed grid), so a chart that only grows into free space gets none there. ultrawide.uss sizes hidden-caption scatter
     # charts in these rows by this tag (Nathan's 21:12 log: Player Analytics charts stayed 110 with the line hidden).

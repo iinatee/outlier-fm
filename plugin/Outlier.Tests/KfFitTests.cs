@@ -6,12 +6,14 @@ using Xunit;
 // inside) and the 21:9 screen's (content about 2,252, squad table 2,208).
 public class KfFitTests
 {
-    private const float W169 = 1671.3f, W219 = 2252f;
+    private const float W169 = 1671.3f, W219 = 2252f, WList = 2054f;
 
     [Theory]
     [InlineData(5, W219, 5)]    // 21:9: five in a row, as before (437 each)
     [InlineData(5, W169, 3)]    // 16:9: three and two (322 each cut the pizzas' names)
-    [InlineData(4, W169, 2)]    // two and two, not three and one
+    [InlineData(5, WList, 5)]   // 21:9 beside the main page list: five of 398, the pizzas fitted to them
+    [InlineData(4, W169, 4)]    // 406 each
+    [InlineData(6, WList, 3)]
     [InlineData(6, W219, 3)]    // six at 21:9 (362 each) would cut names too: three and three
     [InlineData(3, W169, 3)]
     [InlineData(1, W169, 1)]
@@ -24,10 +26,23 @@ public class KfFitTests
         if (width > 0f && n > 1) Assert.True(panel >= KfFit.MinFinding, $"{panel} in {rows} row(s)");
     }
 
-    [Fact]
-    public void ProfileKeepsTheWideSplitAt21x9()
+    [Theory]
+    [InlineData("Shots on target ↓|Penalties saved %|Interceptions|Headers won|Shots on target|Clearances")]
+    [InlineData("xA|Shots on target|Prog. passes|Pass %|Key passes|Assists|Dribbles")]
+    [InlineData("Goals|Shots on target|On target %|npxG|Prog. passes|Pass %")]
+    [InlineData("Penalties saved %|Saves|Save %|Clean sheets")]
+    public void APizzaFitsThePanelBesideThePageList(string names)
     {
-        var (w, cols) = KfFit.Profile(W219, 2, 137.1f);
+        float room = KfFit.PanelW(5, WList) - 16f; const float h = 256f;
+        var c = new UnityEngine.Vector2(room / 2, h / 2);
+        float r = PizzaLabels.FitNames(c, new UnityEngine.Rect(0, 0, room, h), 70f, 100f, 8f, names.Split('|'), 12f, out _, out bool ok, out _);
+        Assert.True(ok && r >= 88f, $"{ok} {r}");
+    }
+
+    [Theory] [InlineData(W219)] [InlineData(WList)]
+    public void ProfileKeepsTheWideSplitAt21x9(float width)
+    {
+        var (w, cols) = KfFit.Profile(width, 2, 137.1f);
         Assert.Equal(0f, w);
         Assert.Equal(KfFit.WideCols, cols);
     }
