@@ -1,0 +1,548 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+using static Outlier.ManagerPlan;
+
+namespace Outlier;
+
+// Draws a manager's page: the four panels under the header and the four boxes in it, from what ManagerPlan says. Only plain
+// elements with their styles set here, so the same code is laid out in FM's layout engine outside the game
+// (Fm Skin/screens/manager/engine-check).
+internal static class ManagerDraw
+{
+    // What only the plugin can add: a badge, a name that opens its page, FM's own words for what a manager is known for.
+    internal interface IExtras
+    {
+        void Badge(VisualElement at, float size, object tag);
+        TextElement Name(VisualElement at, object tag, string text, float size, Color col, bool bold);
+        void Known(VisualElement at, object tag);
+        uint Attribute(double v);
+        void Flag(VisualElement at);
+        void Click(VisualElement at, Action what);
+    }
+
+    internal const float PadX = 18, PadY = 12, Side = 26, Pitch_ = 222;
+    private static readonly Color Ink = Hex(0xFFFFFF), Body = Hex(0xE3E8EE), Soft_ = Hex(0xA9B4C2), Quiet = Hex(0x8E9AAA), Title = Hex(0xB9C7D8),
+        Accent = Hex(0x9DB9DA), Orange = Hex(0xE0A34A), Stripe = Hex(0xE3E8EE, .035f), Hair = Hex(0xE3E8EE, .05f), Rule = Hex(0xE3E8EE, .12f), Edge = Hex(0xE3E8EE, .11f);
+
+    // ---- a panel -------------------------------------------------------------------------------------------------------------
+
+    internal static VisualElement Panel(VisualElement parent, float x, float width, float height)
+    {
+        var p = new VisualElement { name = "olr-manager-panel" };
+        var s = p.style;
+        s.position = Position.Absolute; s.left = x; s.top = 0; s.width = width; s.height = height;
+        s.backgroundColor = Base;
+        s.paddingLeft = PadX; s.paddingRight = PadX; s.paddingTop = PadY; s.paddingBottom = PadY;
+        s.overflow = Overflow.Hidden;
+        Radius(p, 8); Border(p, 1, Edge);
+        parent.Add(p);
+        return p;
+    }
+
+    internal static void Fill(VisualElement panel, List<Bit> bits, bool own, IExtras x)
+    {
+        panel.Clear();
+        foreach (var b in bits) Part(panel, b, own, x);
+    }
+
+    private static void Part(VisualElement at, Bit b, bool own, IExtras x)
+    {
+        switch (b.Kind)
+        {
+            case K.Head: Heading(at, b.A, b.B, 15, 26, 5); break;
+            case K.Gap: Box(at).style.height = b.Height; break;
+            case K.Sub: { var l = Lbl(Box(at, 22), b.A.ToUpperInvariant(), 11, Quiet, true); l.style.letterSpacing = .6f; Middle(l, 22); break; }
+            case K.Attrs: Attributes(at, b.Attrs, own ? 28 : 26, x); break;
+            case K.Roles: Roles(at, b.Attrs); break;
+            case K.Rows: foreach (var r in b.Rows) Fact(at, r[0], r[1], own ? 26 : 24); break;
+            case K.Figures: Figures(at, b); break;
+            case K.Pitches: Pitches(at, b.A, b.B); break;
+            case K.Lines: Lines(at, b); break;
+            case K.Jobs: Jobs(at, b, x); break;
+            case K.Feats: Feats(at, b, own); break;
+            case K.Ties: Ties(at, b, x); break;
+            case K.Known: Known(at, b, x); break;
+            case K.Ladder: Ladder(at, b); break;
+            case K.Text: Story(at, b); break;
+            case K.Split:
+            {
+                var r = Row(at);
+                if (b.Fill) { r.style.flexGrow = 1; r.style.flexShrink = 1; r.style.flexBasis = 0; r.style.minHeight = 0; } else r.style.flexShrink = 0;
+                foreach (var (side, bits) in new[] { (0, b.Left), (1, b.Right) })
+                {
+                    var c = new VisualElement();
+                    c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
+                    if (side == 1) c.style.marginLeft = own ? 18 : Side;
+                    r.Add(c);
+                    foreach (var k in bits) Part(c, k, own, x);
+                }
+                break;
+            }
+        }
+    }
+
+    private static VisualElement Box(VisualElement at, float height = 0)
+    {
+        var e = new VisualElement();
+        e.style.flexShrink = 0;
+        e.pickingMode = PickingMode.Ignore;
+        if (height > 0) e.style.height = height;
+        at.Add(e);
+        return e;
+    }
+
+    // One line of text, in the middle of a height, never wrapped
+    private static TextElement Middle(TextElement l, float height)
+    {
+        l.style.height = height; l.style.unityTextAlign = TextAnchor.MiddleLeft; l.style.whiteSpace = WhiteSpace.NoWrap; l.style.flexShrink = 0;
+        return l;
+    }
+
+    private static Label Heading(VisualElement at, string text, string right, float size, float height, float after)
+    {
+        var r = Row(at);
+        r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.marginBottom = after;
+        if (after > 0) { r.style.borderBottomWidth = 1; r.style.borderBottomColor = Rule; }
+        var l = Lbl(r, text.ToUpperInvariant(), size, Title);
+        l.AddToClassList("thematic-sm");   // FM's condensed face for headings
+        l.style.whiteSpace = WhiteSpace.NoWrap; l.style.flexShrink = 0;
+        if (string.IsNullOrEmpty(right)) return l;
+        var b = Lbl(r, right, 12, Quiet);
+        b.style.marginLeft = StyleKeyword.Auto; b.style.paddingLeft = 12;
+        Clip(b);
+        return b;
+    }
+
+    // ---- the parts --------------------------------------------------------------------------------------------------------------
+
+    private static void Attributes(VisualElement at, List<Attr> all, float height, IExtras x)
+    {
+        int i = 0;
+        foreach (var a in all)
+        {
+            var r = Row(at);
+            r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 6; r.style.paddingRight = 6;
+            Radius(r, 3);
+            if (a.Key) { r.style.backgroundColor = Hex(0x9DB9DA, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 4; }
+            else if (i % 2 == 0) r.style.backgroundColor = Stripe;
+            i++;
+            KeyFindings.Fill(Lbl(r, a.Name, 13, Body));
+            var v = Lbl(r, a.Text != "" ? a.Text : Whole(a.Value), 13.5f, double.IsNaN(a.Value) ? Body : Hex(x.Attribute(a.Value)), true);
+            v.style.marginLeft = 6; v.style.flexShrink = 0;
+        }
+    }
+
+    private static void Roles(VisualElement at, List<Attr> roles)
+    {
+        var r = Row(at);
+        r.style.height = 26; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.overflow = Overflow.Hidden;
+        foreach (var a in roles)
+        {
+            float part = Ring(a.Value);
+            var g = new VisualElement();
+            g.style.width = 14; g.style.height = 14; g.style.marginRight = 7; g.style.flexShrink = 0;
+            g.pickingMode = PickingMode.Ignore;
+            Paint(g, (p, box) =>
+            {
+                p.fillColor = Hex(0x3A4A5D);
+                p.BeginPath(); p.Arc(box.center, 7, 0f, 360f); p.ClosePath(); p.Fill();
+                p.fillColor = Hex(Green);
+                p.BeginPath();
+                if (part < .999f) p.MoveTo(box.center);
+                p.Arc(box.center, 7, -90f, -90f + 360f * part); p.ClosePath(); p.Fill();
+            }, new List<object>());
+            r.Add(g);
+            var l = Lbl(r, a.Name, 13, Body);
+            l.style.marginRight = 20; Clip(l);
+        }
+    }
+
+    private static void Fact(VisualElement at, string what, string value, float height)
+    {
+        var r = Row(at);
+        r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+        var a = Lbl(r, what, 13, Quiet);
+        a.style.width = Math.Max(0, 122); a.style.flexShrink = 0;
+        KeyFindings.Fill(Lbl(r, value, 13, Body));
+    }
+
+    // Figures side by side, each under what it is
+    private static void Figures(VisualElement at, Bit b)
+    {
+        var r = Row(at);
+        r.style.flexShrink = 0;
+        for (int i = 0; i < b.Rows.Count; i++) Figure(r, b.Rows[i][0], b.Rows[i][1], b.Big ? 18 : 14, b.Big ? 28 : 23, 1, i == 0);
+    }
+
+    private static VisualElement Figure(VisualElement row, string what, string value, float size, float height, float share, bool first)
+    {
+        var c = new VisualElement();
+        c.pickingMode = PickingMode.Ignore;
+        c.style.flexGrow = share; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
+        if (!first) c.style.marginLeft = 12;
+        row.Add(c);
+        var a = Middle(Lbl(c, what, 11.5f, Quiet), 18); Cut(a);
+        var v = Middle(Lbl(c, value, size, Ink, true), height); Cut(v);
+        return c;
+    }
+
+    private static void Cut(TextElement l) { l.style.overflow = Overflow.Hidden; l.style.textOverflow = TextOverflow.Ellipsis; }
+
+    private static void Pitches(VisualElement at, string with, string without)
+    {
+        var r = Row(at);
+        r.style.flexShrink = 0;
+        foreach (var (name, what, col, side) in new[] { (with, "In possession", Accent, 0), (without, "Out of possession", Orange, 1) })
+        {
+            var c = new VisualElement();
+            c.pickingMode = PickingMode.Ignore;
+            c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
+            if (side == 1) c.style.marginLeft = Side;
+            r.Add(c);
+            var p = Box(c, Pitch_);
+            p.style.backgroundColor = Hex(0x1B2733);
+            Radius(p, 5); Border(p, 1, Hex(0xE3E8EE, .10f));
+            var men = ManagerPlan.Pitch(name);
+            var ink = col;
+            Paint(p, (g, box) =>
+            {
+                g.strokeColor = Hex(0xE3E8EE, .12f); g.lineWidth = 1;
+                g.BeginPath(); g.MoveTo(new Vector2(box.center.x, box.yMin)); g.LineTo(new Vector2(box.center.x, box.yMax)); g.Stroke();
+                g.BeginPath(); g.Arc(box.center, 22, 0f, 360f); g.ClosePath(); g.Stroke();
+                void Dot(float px, float py, Color k)
+                {
+                    g.fillColor = k; g.BeginPath(); g.Arc(new Vector2(box.xMin + px * box.width, box.yMin + py * box.height), 6.5f, 0f, 360f); g.ClosePath(); g.Fill();
+                }
+                if (men.Count == 0) return;
+                Dot(.06f, .5f, Hex(0x8592A3));
+                foreach (var (px, py) in men) Dot(px, py, ink);
+            }, new List<object>());
+            var n = Middle(Lbl(c, name == "" ? "-" : name, 13, Body, true), 24); Cut(n);
+            Middle(Lbl(c, what, 11.5f, Quiet), 16);
+        }
+    }
+
+    // A list that takes the room left, or shows so many rows and scrolls
+    private static VisualElement List(VisualElement at, Bit b, float row, int rows)
+    {
+        if (!b.Fill && (b.Most == 0 || rows <= b.Most)) return at;
+        var sv = new ScrollView(ScrollViewMode.Vertical);
+        if (b.Fill) { sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.flexBasis = 0; sv.style.minHeight = 0; }
+        else { sv.style.height = row * b.Most; sv.style.flexShrink = 0; }
+        SlimScroll(sv);
+        at.Add(sv);
+        return sv.contentContainer;
+    }
+
+    private static VisualElement Line(VisualElement list, int i, float height)
+    {
+        var r = Row(list);
+        r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 6; r.style.paddingRight = 6;
+        Radius(r, 3);
+        if (i % 2 == 1) r.style.backgroundColor = Stripe;
+        return r;
+    }
+
+    private static bool None(VisualElement at, Bit b, int n)
+    {
+        if (n > 0) return false;
+        if (b.A != "") Middle(Lbl(at, b.A, 13, Quiet), 26);
+        return true;
+    }
+
+    private static void Lines(VisualElement at, Bit b)
+    {
+        if (None(at, b, b.Rows.Count)) return;
+        b.Fill = true;
+        var list = List(at, b, 27, b.Rows.Count);
+        foreach (var t in b.Rows)
+        {
+            var r = Row(list);
+            r.style.height = 27; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+            Bullet(r, Hex(b.Ink));
+            KeyFindings.Fill(Lbl(r, t[0], 13, Body));
+        }
+    }
+
+    private static void Bullet(VisualElement r, Color c)
+    {
+        var d = new VisualElement();
+        d.style.width = 6; d.style.height = 6; d.style.marginRight = 9; d.style.flexShrink = 0; d.style.backgroundColor = c;
+        d.pickingMode = PickingMode.Ignore;
+        Radius(d, 3);
+        r.Add(d);
+    }
+
+    private static void Jobs(VisualElement at, Bit b, IExtras x)
+    {
+        if (None(at, b, b.Rows.Count)) return;
+        var list = List(at, b, 27, b.Rows.Count);
+        for (int i = 0; i < b.Rows.Count; i++)
+        {
+            var j = b.Rows[i];
+            var r = Line(list, i, 27);
+            var y = Lbl(r, j[0], 13, Soft_); y.style.width = 54; y.style.flexShrink = 0;
+            var c = Box(r); c.style.width = 27; c.style.flexDirection = FlexDirection.Row;
+            x.Badge(c, FaceSize.Small, b.Tags[i]);
+            KeyFindings.Fill(x.Name(r, b.Tags[i], j[1], 13, Body, true));
+            var role = Lbl(r, j[2], 13, Soft_); role.style.marginLeft = 10; role.style.flexShrink = 0;
+        }
+    }
+
+    // A year, what happened, and a figure at the right with what goes with it
+    private static void Feats(VisualElement at, Bit b, bool own)
+    {
+        if (None(at, b, b.Rows.Count)) return;
+        float h = own ? 29 : 27;
+        var list = List(at, b, h, b.Rows.Count);
+        for (int i = 0; i < b.Rows.Count; i++)
+        {
+            var f = b.Rows[i];
+            var r = Line(list, i, h);
+            var y = Lbl(r, f[0], 13, Soft_); y.style.width = 58; y.style.flexShrink = 0;
+            KeyFindings.Fill(Lbl(r, f[1], 13, Body));
+            if (f[3] != "") { var t = Lbl(r, f[3], 13, Hex(0xE8C468)); t.style.marginLeft = 10; t.style.flexShrink = 0; }
+            if (f[2] != "") { var v = Lbl(r, f[2], 13, Soft_); v.style.marginLeft = 10; v.style.flexShrink = 0; }
+        }
+    }
+
+    private static void Ties(VisualElement at, Bit b, IExtras x)
+    {
+        if (None(at, b, b.Rows.Count)) return;
+        var list = List(at, b, 29, b.Rows.Count);
+        for (int i = 0; i < b.Rows.Count; i++)
+        {
+            var r = Line(list, i, 29);
+            x.Badge(r, FaceSize.Small, b.Tags[i]);
+            KeyFindings.Fill(x.Name(r, b.Tags[i], b.Rows[i][0], 13, Body, true));
+            var t = Lbl(r, b.Rows[i][1], 13, Soft_); t.style.marginLeft = 10; t.style.flexShrink = 0;
+        }
+    }
+
+    private static void Known(VisualElement at, Bit b, IExtras x)
+    {
+        if (None(at, b, b.Tags.Count)) return;
+        var list = List(at, b, 33, b.Tags.Count);
+        foreach (var t in b.Tags)
+        {
+            var r = Row(list);
+            r.style.height = 33; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hair;
+            Bullet(r, Hex(Green));
+            x.Known(r, t);
+        }
+    }
+
+    private static void Ladder(VisualElement at, Bit b)
+    {
+        var n = Middle(Lbl(at, b.A, 13, Ink, true), 22); Cut(n);
+        if (b.Most >= 0)
+        {
+            var r = Row(at);
+            r.style.flexShrink = 0; r.style.marginTop = 7; r.style.marginBottom = 7;
+            for (int i = 0; i < Badges; i++)
+            {
+                var s = new VisualElement();
+                s.style.height = 7; s.style.flexGrow = 1; s.style.flexShrink = 1; s.style.flexBasis = 0; if (i > 0) s.style.marginLeft = 4;
+                s.style.backgroundColor = i < b.Most ? Accent : Hex(0x2A3646);
+                Radius(s, 2);
+                r.Add(s);
+            }
+        }
+        if (b.B != "") { var t = Middle(Lbl(at, b.B, 12, Soft_), 20); Cut(t); }
+    }
+
+    private static void Story(VisualElement at, Bit b)
+    {
+        var list = List(at, b, 20, 1);
+        var l = Lbl(list, b.A, 13, Hex(0xD5DCE4));
+        l.style.whiteSpace = WhiteSpace.Normal;
+    }
+
+    // ---- the header ------------------------------------------------------------------------------------------------------------
+
+    internal const float BoxH = 158, Portrait = 148;
+
+    internal sealed class HeadFacts
+    {
+        public string Name = "", Role = "", Nation = "", Born = "", Reputation = "", Caps = "";
+        public object Club;
+        public string League = "", Place = "", Points = "", Diff = "", Played = "";
+        public bool Career, CanSwitch;
+        public Action Switch;
+        public float ActionsX, ActionsY, ActionsW = 112;   // where FM's own Actions button goes, in the first box
+    }
+
+    // The four boxes over the club's colour. x: where each starts and how wide it is, in the layer.
+    internal static void Header(VisualElement layer, (float X, float W)[] x, float top, Facts f, HeadFacts h, IExtras ex)
+    {
+        layer.Clear();
+        Who(HeadBox(layer, x[0], top), x[0], top, f, h, ex);
+        JobBox(HeadBox(layer, x[1], top), f, h, ex);
+        RecordBox(HeadBox(layer, x[2], top), f, h, ex);
+        NowBox(HeadBox(layer, x[3], top), f, h);
+    }
+
+    private static VisualElement HeadBox(VisualElement layer, (float X, float W) at, float top)
+    {
+        var b = new VisualElement { name = "olr-manager-box" };
+        var s = b.style;
+        s.position = Position.Absolute; s.left = at.X; s.width = at.W; s.top = top; s.height = BoxH;
+        s.backgroundColor = Hex(0x090D13, .36f);
+        s.paddingLeft = 18; s.paddingRight = 18; s.paddingTop = 9; s.paddingBottom = 9;
+        s.overflow = Overflow.Hidden;
+        b.pickingMode = PickingMode.Ignore;
+        Radius(b, 8); Border(b, 1, Hex(0xE3E8EE, .17f));
+        layer.Add(b);
+        return b;
+    }
+
+    private static VisualElement Second(VisualElement box, float top, float gap)
+    {
+        var r = Row(box);
+        r.pickingMode = PickingMode.Ignore;
+        r.style.marginTop = top; r.style.paddingTop = gap; r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0xE3E8EE, .14f); r.style.flexShrink = 0;
+        return r;
+    }
+
+    private static readonly Color HeadLabel = Hex(0xB7C0CC);
+
+    private static VisualElement Fig(VisualElement row, string what, string value, float size, float height, float share, bool first)
+    {
+        var c = Figure(row, what, value, size, height, share, first);
+        c.hierarchy[0].style.color = HeadLabel;
+        return c;
+    }
+
+    private static void Who(VisualElement b, (float X, float W) at, float top, Facts f, HeadFacts h, IExtras ex)
+    {
+        var n = Middle(Lbl(b, h.Name, NameFit(h.Name, at.W - 38), Ink), 32); n.AddToClassList("thematic-sm"); Cut(n);
+        var role = Middle(Lbl(b, h.Role, 14, Hex(0xC77DFF)), 22); Cut(role);
+        var r = Row(b);
+        r.style.height = 23; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+        ex.Flag(r);
+        void T(string s, Color c) { if (s != "") { var l = Lbl(r, s, 13.5f, c); l.style.marginRight = 9; l.style.whiteSpace = WhiteSpace.NoWrap; } }
+        T(h.Nation, Body);
+        double age = f.Num("Age");
+        T(age > 0 ? Whole(age) + " years old" : "", Body);
+        T(h.Born == "" ? "" : "(" + h.Born + ")", Soft_);
+        var two = Second(b, 9, 9);
+        two.style.height = 48; two.style.alignItems = Align.Center;
+        h.ActionsX = at.X + 19; h.ActionsY = top + 1 + 9 + 32 + 22 + 23 + 9 + 1 + 9;
+        var room = Box(two); room.style.width = h.ActionsW + 20;   // FM's own Actions button stands here
+        Fig(two, "Reputation", h.Reputation, 13.5f, 21, 1, true);
+        Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, 13.5f, 21, 1.25f, false);
+    }
+
+    // The name as large as its box takes, in FM's condensed face (its letters are about 0.46 of the size wide).
+    internal static float NameFit(string name, float width) => Math.Max(16, Math.Min(25, width / Math.Max(1, (name ?? "").Length) / .5f));
+
+    private static void JobBox(VisualElement b, Facts f, HeadFacts h, IExtras ex)
+    {
+        Heading(b, "Job and contract", "", 13.5f, 20, 0).style.color = Hex(0xC3CEDB);
+        string team = f.Team, c = f.Contract;
+        var r = Row(b);
+        r.style.height = 50; r.style.marginTop = 6; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+        r.pickingMode = PickingMode.Ignore;
+        if (team == "")
+        {
+            Middle(Lbl(r, f.Settled ? "Without a club" : "", 17, Ink, true), 26);
+        }
+        else
+        {
+            var badge = Box(r); badge.style.width = 57; badge.style.height = 44; badge.style.flexDirection = FlexDirection.Row; badge.style.alignItems = Align.Center;
+            ex.Badge(badge, FaceSize.Large, h.Club);
+            var t = new VisualElement();
+            t.style.flexGrow = 1; t.style.flexShrink = 1; t.style.flexBasis = 0; t.style.minWidth = 0;
+            t.pickingMode = PickingMode.Ignore;
+            r.Add(t);
+            var name = ex.Name(t, h.Club, team, 17, Ink, true); Middle(name, 26); Cut(name);
+            double days = f.Nation ? double.NaN : f.Num("CurrentClubDaysInCharge");
+            string since = Since(f.Text(c + "PrimaryJob.DisplayValue"), days, f.Today);
+            var s = Middle(Lbl(t, since, 13, Hex(0xC9D2DC)), 20); Cut(s);
+        }
+        var two = Second(b, 7, 7);
+        Fig(two, "Wage", V(f, c + "Wage.DisplayValue"), 14.5f, 24, 1.05f, true);
+        Fig(two, "Contract ends", V(f, c + "EndDateShortText"), 14.5f, 24, 1.05f, false);
+        Fig(two, "Time left", V(f, c + "ContractTimeRemainingDecription"), 14.5f, 24, 1.3f, false);
+        Fig(two, "Clubs managed", Whole(f.Num("NumberOfClubsManaged")), 14.5f, 24, .9f, false);
+    }
+
+    private static void RecordBox(VisualElement b, Facts f, HeadFacts h, IExtras ex)
+    {
+        var rec = RecordOf(f, h.Career);
+        string here = f.Team == "" ? "" : (f.Nation ? "with " : "at ") + f.Team;
+        var l = Heading(b, "Record", h.Career ? "Whole career" : here, 13.5f, 20, 0);
+        l.style.color = HeadLabel;
+        if (h.CanSwitch)
+        {
+            // the other record, one click away
+            var o = Lbl(l.hierarchy.parent, h.Career ? here : "Whole career", 12, Accent);
+            o.style.marginLeft = 14; o.style.whiteSpace = WhiteSpace.NoWrap; Clip(o);
+            ex.Click(o, h.Switch);
+        }
+        float[] share = { .8f, 1.35f, .8f, 1.25f };
+        var one = Row(b);
+        one.pickingMode = PickingMode.Ignore; one.style.marginTop = 6; one.style.flexShrink = 0;
+        Fig(one, "Games", rec.Games, 18, 28, share[0], true);
+        var w = Fig(one, "Won, drawn, lost", "", 12, 17, share[1], false);
+        w.hierarchy[1].RemoveFromHierarchy();
+        var n = Row(w);
+        n.style.justifyContent = Justify.SpaceBetween; n.style.height = 17; n.style.flexShrink = 0;
+        foreach (var (v, c) in new[] { (rec.Win, Win), (rec.Draw, ManagerPlan.Draw), (rec.Loss, Loss) }) Middle(Lbl(n, v, 12.5f, Hex(c), true), 17);
+        var bar = Row(w);
+        bar.style.height = 8; bar.style.marginTop = 2; bar.style.flexShrink = 0;
+        int k = 0;
+        foreach (var (v, c) in new[] { (rec.W, 0x3DBE5Au), (rec.D, 0x8592A3u), (rec.L, 0xE5484Du) })
+        {
+            if (v <= 0) continue;
+            var s = new VisualElement();
+            s.style.flexGrow = (float)v; s.style.flexShrink = 1; s.style.flexBasis = 0; s.style.backgroundColor = Hex(c);
+            if (k++ > 0) s.style.marginLeft = 2;
+            Radius(s, 2);
+            bar.Add(s);
+        }
+        Fig(one, "Win rate", rec.Rate, 18, 28, share[2], false);
+        var g = Fig(one, "Goals a game", rec.For, 18, 28, share[3], false);
+        if (rec.For != "-")
+        {
+            var first = g.hierarchy[1]; first.RemoveFromHierarchy();
+            var line = Row(g); line.style.height = 28; line.style.alignItems = Align.Center; line.style.flexShrink = 0;
+            line.Add(first); first.style.flexShrink = 0;
+            var to = Lbl(line, "to", 12, HeadLabel); to.style.marginLeft = 6; to.style.marginRight = 6;
+            Middle(Lbl(line, rec.Against, 18, Ink, true), 28);
+        }
+        var two = Second(b, 6, 6);
+        bool club = h.Career || !f.Nation;
+        Fig(two, club ? "League titles" : "Trophies", club ? rec.Titles : rec.Cups, 18, 28, share[0], true);
+        Fig(two, club ? "Cups" : "", club ? rec.Cups : "", 18, 28, share[1], false);
+        Fig(two, club ? "Promoted" : "", rec.Up, 18, 28, share[2], false);
+        Fig(two, club ? "Relegated" : "", rec.Down, 18, 28, share[3], false);
+    }
+
+    private static void NowBox(VisualElement b, Facts f, HeadFacts h)
+    {
+        Heading(b, f.Team == "" ? "The club now" : f.Team + " now", h.League, 13.5f, 20, 0).style.color = h.League == "" ? Hex(0xC3CEDB) : HeadLabel;
+        var one = Row(b);
+        one.pickingMode = PickingMode.Ignore; one.style.marginTop = 6; one.style.flexShrink = 0;
+        Fig(one, "Position", h.Place, 18, 28, 1, true);
+        Fig(one, "Points", h.Points, 18, 28, 1, false);
+        Fig(one, "Goal difference", h.Diff, 18, 28, 1, false);
+        var two = Second(b, 6, 6);
+        var form = Fig(two, "Last five", "", 12, 28, 2, true);
+        form.hierarchy[1].RemoveFromHierarchy();
+        var r = Row(form);
+        r.style.height = 28; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+        foreach (char c in f.Form)
+        {
+            var t = Lbl(r, c.ToString(), 11, Hex(0x0E141B), true);
+            t.style.width = 24; t.style.height = 22; t.style.marginRight = 4; t.style.flexShrink = 0; t.style.unityTextAlign = TextAnchor.MiddleCenter;
+            t.style.backgroundColor = Hex(c == 'W' ? 0x3DBE5Au : c == 'D' ? 0x8592A3u : 0xE5484Du);
+            Radius(t, 3);
+        }
+        Fig(two, "Played", h.Played, 18, 28, 1, false);
+    }
+}

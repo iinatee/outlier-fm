@@ -197,7 +197,7 @@ internal static class Faces
 
     private static bool Put(VisualElement e, Face f, float size)
     {
-        var tex = f.Tex?[FaceSize.Kind(size)];
+        var tex = f.Tex == null ? null : f.Tex[Math.Min(FaceSize.Kind(size), f.Tex.Length - 1)];
         if (tex == null) { if (f.State == St.Ready) f.State = St.Wanted; return false; }   // Unity let it go: fetched again
         e.Clear();
         e.style.overflow = StyleKeyword.Null;   // the element's own round corners cut its picture: no mask needed
@@ -506,7 +506,7 @@ internal static class Faces
             if (_copied) { s.LookAt = now; return false; }   // one a frame: the next has it
             _copied = true;
             Sw.Restart();
-            var made = Make(img, fm, out string how);
+            var made = Make(img, fm, s.For.Crest ? FaceSize.Badges : FaceSize.All, out string how);
             double ms = Sw.Elapsed.TotalMilliseconds;
             _copyMs += ms;
             if (ms > _copyMax) _copyMax = ms;
@@ -564,15 +564,15 @@ internal static class Faces
     // The picture at each of the rows' sizes. FM's image makes them itself, as for its own rows (its filter sharpens small
     // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, the full
     // picture it shows is scaled down here (Copy).
-    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, out string how)
+    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, float[] sizes, out string how)
     {
-        var all = new Texture2D[FaceSize.All.Length];
+        var all = new Texture2D[sizes.Length];
         how = "";
         try
         {
             for (int i = 0; i < all.Length; i++)
             {
-                int px = FaceSize.Px(FaceSize.All[i], _scale > 0f ? _scale : 1.5f);
+                int px = FaceSize.Px(sizes[i], _scale > 0f ? _scale : 1.5f);
                 if (i == 0) how = "full " + Copied(img);
                 if (fm != null && !_noAsk)
                     try { fm.m_contentPixelSize = new Vector2(px, px); fm.RebuildForLayout(); }

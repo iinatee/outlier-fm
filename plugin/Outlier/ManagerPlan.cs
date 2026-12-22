@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Outlier;
+
+// What a manager's page says (ManagerPage.cs reads it from FM, ManagerDraw.cs draws it): the sections of its four columns
+// and the words and figures in each, worked out from FM's answers. Free of Unity and FM types so Outlier.Tests checks it.
+//
+// Nathan 22 Dec 2026 19:01: "Just completely overhaul the screen to display everything about a manager that I could want to
+// know"; the drawing he approved at 19:13 is Fm Skin/screens/manager/v3-*.png.
+internal static class ManagerPlan
+{
+    internal const uint Win = 0x4CC26A, Draw = 0xC9D2DC, Loss = 0xF07067, Green = 0x4CC26A, Red = 0xE5605A;
+
+    internal sealed class Attr { public string Name = "", Text = ""; public double Value = double.NaN; public bool Key; }
+    internal sealed class Job { public string Years = "", Club = "", Role = ""; public object Tag; }
+    internal sealed class Season { public string Year = "", Club = "", League = "", Place = "", Trophies = "", Awards = ""; }
+    internal sealed class Feat { public string Text = ""; public int Year, Category; }
+    internal sealed class Tie { public string Name = "", Text = ""; public double Value = double.NaN; public object Tag; }
+
+    // FM's answers, by the path each was asked for: as text and as a number.
+    internal sealed class Facts
+    {
+        public bool Own;                  // your own profile
+        public bool Settled, AllIn;       // the first figures, and the slower ones, are in: what is still missing won't come
+        public readonly Dictionary<string, string> T = new();
+        public readonly Dictionary<string, double> N = new();
+        public List<Attr> Coaching = new(), Mental = new(), Knowledge = new();
+        public List<Attr> Roles = new();
+        public List<Attr> Tends = new(), TendsNot = new();
+        public List<Job> Career = new();
+        public List<Season> Seasons = new();
+        public List<Feat> Feats = new();
+        public List<Tie> Ties = new();
+        public List<object> Known = new();
+        public List<char> Form = new();
+        public (int Year, int Month, int Day) Today, Born;
+        public bool Nation;               // the job is with a national team
+
+        public string Text(string path) => T.TryGetValue(path, out var s) ? s ?? "" : "";
+        public double Num(string path) => N.TryGetValue(path, out var v) ? v : double.NaN;
+        public string Contract => Nation ? "NationalTeamContract." : "FullContract.";
+        public string Team => Text(Contract + "MainTeam.Name");
+    }
+
+    // ---- the parts of a column --------------------------------------------------------------------------------------------
+
+    internal enum K { Head, Sub, Attrs, Roles, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split }
+
+    internal sealed class Bit
+    {
+        public K Kind;
+        public string A = "", B = "";
+        public bool Big, Fill;                    // Fill: takes the room left and scrolls
+        public uint Ink;
+        public float Height;                      // Gap, Text
+        public int Most;                          // rows shown before the list scrolls (0: all)
+        public List<string[]> Rows = new();
+        public List<object> Tags = new();
+        public List<Attr> Attrs;
+        public List<Bit> Left, Right;
+
+        public void Write(StringBuilder s)
+        {
+            s.Append((int)Kind).Append('|').Append(A).Append('|').Append(B).Append('|').Append(Most).Append('|');
+            foreach (var r in Rows) { foreach (var c in r) s.Append(c).Append('\t'); s.Append('\n'); }
+            foreach (var t in Tags) s.Append(t == null ? '0' : '1');
+            if (Attrs != null) foreach (var a in Attrs) s.Append(a.Name).Append(a.Text).Append(a.Value.ToString("0.#", CultureInfo.InvariantCulture)).Append(a.Key);
+            if (Left != null) foreach (var b in Left) b.Write(s);
+            if (Right != null) foreach (var b in Right) b.Write(s);
+        }
+    }
+
+    // Everything a column shows, as one text: it is drawn again only when this changed.
+    internal static string Sign(List<Bit> column) { var s = new StringBuilder(512); foreach (var b in column) b.Write(s); return s.ToString(); }
+
+    private static Bit Head(string a, string b = "") => new() { Kind = K.Head, A = a, B = b };
+    private static Bit Gap(float h) => new() { Kind = K.Gap, Height = h };
+    private static Bit Figures(bool big, params string[][] cells) => new() { Kind = K.Figures, Big = big, Rows = cells.ToList() };
+    private static Bit Rows(IEnumerable<string[]> rows) => new() { Kind = K.Rows, Rows = rows.ToList() };
+    private static Bit Split(List<Bit> a, List<Bit> b) => new() { Kind = K.Split, Left = a, Right = b };
+
+    // The columns' widths in cells of FM's grid (27 across).
+    internal static int[] Cells(bool own) => own ? new[] { 6, 8, 7, 6 } : new[] { 7, 7, 7, 6 };
+
+    internal static List<Bit>[] Columns(Facts f) => f.Own ? Own(f) : Other(f);
+
+    private static List<Bit>[] Other(Facts f)
+    {
+        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Concat(f.Knowledge).Any(x => x.Key) ? "Edge line = key for the job" : ""), Abilities(f) };
+        var roles = Best(f.Roles, 3);
+        if (roles.Count > 0) { a.Add(Gap(15)); a.Add(Head("Suited to")); a.Add(new Bit { Kind = K.Roles, Attrs = roles }); }
+        a.Add(Gap(15)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
+
+        var b = new List<Bit> { Head("How they play") };
+        b.Add(new Bit { Kind = K.Pitches, A = f.Text("PreferredFormationString"), B = f.Text("PreferredOutOfPossessionFormationString") });
+        b.Add(Gap(9));
+        b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("Mentality", V(f, "PreferredMentality")), Cell("Pressing", V(f, "PreferredPressing")), Cell("Marking", V(f, "PreferredMarking"))));
+        b.Add(Gap(15)); b.Add(Head("Tendencies"));
+        b.Add(new Bit
+        {
+            Kind = K.Split, Fill = true,
+            Left = new() { new Bit { Kind = K.Sub, A = "Tends to" }, Lines(f.Tends, Green, f) },
+            Right = new() { new Bit { Kind = K.Sub, A = "Tends not to" }, Lines(f.TendsNot, Red, f) },
+        });
+
+        var c = Deals(f, 15);
+        var (left, right) = SetPieces(f);
+        if (left.Count + right.Count > 0) { c.Add(Gap(15)); c.Add(Head("Set pieces")); c.Add(Split(new() { Rows(left) }, new() { Rows(right) })); }
+        string bond = V(f, "RelationshipWithHuman.RelationshipString"), opinion = f.Text("RelationshipWithHuman.OpinionOfHuman");
+        c.Add(Gap(15)); c.Add(Head("With you"));
+        c.Add(Rows(new[] { new[] { "Relationship", bond } }.Concat(opinion == "" ? Array.Empty<string[]>() : new[] { new[] { "Opinion", opinion } })));
+        Story(f, c, 15);
+
+        var d = new List<Bit> { Head("Career", f.Career.Count == 0 ? "" : Count(f.Num("NumberOfClubsManaged"), "club managed", "clubs managed")) };
+        d.Add(new Bit { Kind = K.Jobs, Most = 9, Rows = f.Career.Select(j => new[] { j.Years, j.Club, j.Role }).ToList(), Tags = f.Career.Select(j => j.Tag).ToList(), A = f.Settled ? "Nothing on record" : "" });
+        Honours(f, d, 15);
+        return new[] { a, b, c, d };
+    }
+
+    private static List<Bit>[] Own(Facts f)
+    {
+        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Any(x => x.Key) ? "Edge line = key for the job" : ""), Abilities(f) };
+        a.Add(Gap(17)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
+        var far = new List<string[]>();
+        void Far(string what, string v) { if (v != "" && v != "-") far.Add(new[] { what, v }); }
+        Far("Longest spell", First(f.Text("LongestTimeAtClub"), f.Text("ClubManagedLongestPeriod")));
+        Far("Nations managed", Whole(f.Num("NumberOfNationsManaged")));
+        Far("Earned", Cash(f, "HumanTotalCareerEarnings"));
+        double days = f.Num("HumanTotalGameDays");
+        Far("Time in game", days > 0 ? Count(days, "day", "days") : "");
+        if (far.Count > 0) { a.Add(Gap(17)); a.Add(Head("So far")); a.Add(Rows(far)); }
+
+        var b = new List<Bit> { Head("How you play") };
+        b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("In possession", V(f, "PreferredFormationString")), Cell("Out of possession", V(f, "PreferredOutOfPossessionFormationString"))));
+        b.Add(Gap(17)); b.Add(Head("Known for", f.Known.Count > 0 ? f.Known.Count.ToString(CultureInfo.InvariantCulture) : ""));
+        b.Add(new Bit { Kind = K.Known, Fill = true, Tags = f.Known.ToList(), A = f.Settled ? "Nothing yet" : "" });
+
+        var c = Deals(f, 17);
+        c.Add(Gap(17)); c.Add(Head("Closest relationships", f.Ties.Count > 7 ? $"{f.Ties.Count} people" : ""));
+        c.Add(new Bit { Kind = K.Ties, Most = 7, Rows = f.Ties.Select(t => new[] { t.Name, t.Text }).ToList(), Tags = f.Ties.Select(t => t.Tag).ToList(), A = f.AllIn ? "None yet" : "" });
+        Story(f, c, 17);
+
+        var clubs = f.Seasons.Select(s => s.Club).Where(x => x != "").Distinct().ToList();
+        var d = new List<Bit> { Head("Season by season", clubs.Count == 1 ? clubs[0] : "") };
+        d.Add(new Bit { Kind = K.Feats, Most = 9, Rows = f.Seasons.Select(s => new[] { s.Year, SeasonText(s, clubs.Count > 1), Place(s.Place), Haul(s) }).ToList(), A = f.Settled ? "No season yet" : "" });
+        Honours(f, d, 17);
+        return new[] { a, b, c, d };
+    }
+
+    private static Bit Abilities(Facts f)
+    {
+        var left = new List<Bit> { new() { Kind = K.Sub, A = "Coaching" }, new() { Kind = K.Attrs, Attrs = f.Coaching } };
+        var right = new List<Bit> { new() { Kind = K.Sub, A = "Mental" }, new() { Kind = K.Attrs, Attrs = f.Mental } };
+        if (f.Knowledge.Count > 0) { right.Add(new() { Kind = K.Sub, A = "Knowledge" }); right.Add(new() { Kind = K.Attrs, Attrs = f.Knowledge }); }
+        string badge = f.Text("CoachingBadges.CoachingQualificationBadgeString");
+        if (f.Own && badge != "")
+        {
+            int level = Level(f.Num("CoachingBadges.CoachingQualificationBadgeID"));
+            string study = f.Num("CoachingBadges.IsTakingCoachingCourse") > 0 ? f.Text("CoachingBadges.CoachingQualificationStudyString") : "";
+            right.Add(Gap(14)); right.Add(new() { Kind = K.Sub, A = "Qualification" });
+            right.Add(new() { Kind = K.Ladder, A = badge, B = study != "" ? study : level == Badges ? "The highest there is" : "", Most = level });
+        }
+        return Split(left, right);
+    }
+
+    internal const int Badges = 7;   // FM's ladder: National C, B, A, Continental C, B, A, Pro
+    internal static int Level(double id) => id >= 0 && id <= Badges ? (int)id : -1;   // -1: no ladder drawn
+
+    private static List<string[]> Person(Facts f)
+    {
+        var l = new List<string[]>();
+        void Add(string what, string v) { if (v != "") l.Add(new[] { what, v }); }
+        Add("Personality", V(f, "Personality"));
+        if (!f.Own) Add("With the media", V(f, "MediaHandling"));
+        Add("Languages", V(f, "LanguagesSpokenText"));
+        Add("Born", string.Join(", ", new[] { f.Text("CityOfBirth.Name"), f.Text("NationOfBirth.Name") }.Where(x => x != "")));
+        if (!f.Own) Add("Qualification", V(f, "CoachingBadges.CoachingQualificationBadgeString"));
+        string clubs = f.Text("FavouredClubs.FavouredClubsListString");
+        Add(clubs.Contains(',') ? "Favoured clubs" : "Favoured club", clubs);
+        if (!f.Own)
+        {
+            double soon = f.Num("ShortTermPlanListCount"), later = f.Num("LongTermPlanListCount");
+            if (!double.IsNaN(soon) || !double.IsNaN(later)) Add("Plans", Plans(Math.Max(0, Or0(soon)), Math.Max(0, Or0(later))));
+        }
+        return l;
+    }
+
+    internal static string Plans(double soon, double later) =>
+        soon + later <= 0 ? "No plans for the future" : string.Join(", ", new[] { soon > 0 ? $"{soon:0} short-term" : "", later > 0 ? $"{later:0} long-term" : "" }.Where(x => x != ""));
+
+    private static List<Bit> Deals(Facts f, float gap) => new()
+    {
+        Head("Transfers", "Whole career"),
+        // FM names a manager's sums from the seller's side: "In" is what was paid for the players bought
+        Figures(true, Cell("Bought", W(f, "NumberOfPlayersBought")), Cell("Spent", M(f, "TotalTransferFeesIn")), Cell("Sold", W(f, "NumberOfPlayersSold")), Cell("Received", M(f, "TotalTransferFeesOut"))),
+        Gap(8),
+        Figures(false, Cell("Record signing", M(f, "HighestFeeSpent")), Cell("Record sale", M(f, "HighestFeeReceived")), Cell("Agent fees", M(f, "TotalAgentFees")), Cell("Released", W(f, "NumberOfPlayersReleased"))),
+        Gap(gap),
+        Head("Hall of fame", "Best place reached"),
+        Figures(true, Cell("By nationality", R(f, "HighestNationalityRanking")), Cell("In the nation", R(f, "HighestNationRanking")), Cell("On the continent", R(f, "HighestContinentRanking")), Cell("In the world", R(f, "HighestWorldRanking"))),
+    };
+
+    private static (List<string[]> Left, List<string[]> Right) SetPieces(Facts f)
+    {
+        List<string[]> Of(params (string What, string Path)[] l) => l.Select(x => new[] { x.What, f.Text(x.Path) }).Where(x => x[1] != "").ToList();
+        if (f.Text("HasSetPiecePreferences") != "" && f.Num("HasSetPiecePreferences") == 0) return (new(), new());
+        return (Of(("Delivery", "SetPieceDeliveryPreferenceString"), ("Aim for", "SetPieceAimForPreferenceString"), ("Attackers", "SetPieceAttackingNumbersPreferenceString"), ("Line", "SetPieceDefensiveLinePreferenceString")),
+                Of(("Marking", "SetPieceMarkingPreferenceString"), ("Posts", "SetPiecePostDefencePreferenceString"), ("Defenders", "SetPieceDefensiveNumbersPreferenceString")));
+    }
+
+    private static void Story(Facts f, List<Bit> c, float gap)
+    {
+        string body = string.Join("\n", new[] { f.Text("PlayerBiographyDescriptionHeader"), f.Text("PlayerBiographyDescriptionBody") }.Where(x => x != "")).Trim();
+        if (body == "" && f.AllIn) return;
+        c.Add(Gap(gap)); c.Add(Head("Biography")); c.Add(new Bit { Kind = K.Text, A = body, Fill = true });
+    }
+
+    private static void Honours(Facts f, List<Bit> d, float gap)
+    {
+        d.Add(Gap(gap)); d.Add(Head("Honours", Tally(f)));
+        d.Add(new Bit { Kind = K.Feats, Fill = true, Rows = Grouped(f.Feats).Select(x => new[] { x.Year > 0 ? x.Year.ToString(CultureInfo.InvariantCulture) : "", x.Text, x.Times > 1 ? "x" + x.Times : "", "" }).ToList(), A = f.AllIn ? "None yet" : "" });
+    }
+
+    internal static string Tally(Facts f) => string.Join(", ", new[]
+    {
+        Count(f.Num("CareerMilestonesSummary.MilestoneAwardCount"), "award", "awards"),
+        Count(f.Num("CareerMilestonesSummary.MilestoneHonoursCount"), "honour", "honours"),
+        Count(f.Num("CareerMilestonesSummary.MilestoneLandmarksCount"), "landmark", "landmarks"),
+    }.Where(x => x != ""));
+
+    // The same honour once, with its last year and how often: "2032 Premier League winners x5". Transfers are no honour.
+    internal const int Transfers = 2;
+    internal static List<(int Year, string Text, int Times)> Grouped(IEnumerable<Feat> feats) => feats
+        .Where(x => x.Category != Transfers && x.Text != "")
+        .Select(x => (Text: Undated(x.Text, out int y), Year: x.Year > 0 ? x.Year : y))
+        .Where(x => x.Text != "")
+        .GroupBy(x => x.Text, StringComparer.OrdinalIgnoreCase)
+        .Select(g => (Year: g.Max(x => x.Year), g.First().Text, Times: g.Count()))
+        .OrderByDescending(x => x.Year).ThenByDescending(x => x.Times).ToList();
+
+    // "2031/32 Premier League winners" and "Premier League winners (2032)": the words, and the year the season ended.
+    private static readonly Regex Before = new(@"^\s*(\d{4})(?:\s*[/-]\s*(\d{2,4}))?\s*[:,-]?\s+"), After = new(@"[\s,(]+(\d{4})(?:\s*[/-]\s*(\d{2,4}))?\)?\s*$");
+    internal static string Undated(string s, out int year)
+    {
+        year = 0;
+        s = (s ?? "").Trim();
+        foreach (var rx in new[] { Before, After })
+        {
+            var m = rx.Match(s);
+            if (!m.Success || m.Length >= s.Length) continue;
+            year = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            string to = m.Groups[2].Value;
+            if (to.Length == 4) year = int.Parse(to, CultureInfo.InvariantCulture);
+            else if (to.Length == 2) { int e = int.Parse(to, CultureInfo.InvariantCulture); year = year / 100 * 100 + e + (e < year % 100 ? 100 : 0); }
+            return (s.Substring(0, m.Index) + s.Substring(m.Index + m.Length)).Trim();
+        }
+        return s;
+    }
+
+    private static Bit Lines(List<Attr> l, uint ink, Facts f) =>
+        new() { Kind = K.Lines, Ink = ink, Rows = l.Where(x => x.Text != "").Select(x => new[] { x.Text }).ToList(), A = f.Settled ? "Nothing noted" : "" };
+
+    internal static List<Attr> Best(List<Attr> roles, int n) => roles.Where(r => r.Name != "" && r.Value > 0).GroupBy(r => r.Name).Select(g => g.First()).OrderByDescending(r => r.Value).Take(n).ToList();
+
+    // How full a role's ring is: FM's figure for it is out of 20 as attributes are, or a share of a hundred.
+    internal static float Ring(double v) => double.IsNaN(v) || v <= 0 ? 0f : (float)Math.Min(1, v <= 1 ? v : v <= 20 ? v / 20 : v / 100);
+
+    private static string SeasonText(Season s, bool club) => club && s.Club != "" ? s.Club + (s.League == "" ? "" : ", " + s.League) : s.League;
+    private static string Haul(Season s)
+    {
+        string t = s.Trophies.Trim();
+        if (t == "" || t == "0" || t == "-") return "";
+        return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? Count(n, "trophy", "trophies") : t;
+    }
+    internal static string Place(string s) => int.TryParse((s ?? "").Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n > 0 ? OppLeague.Ordinal(n) : "" : s ?? "";
+
+    // ---- the header's boxes ------------------------------------------------------------------------------------------------
+
+    internal sealed class Record { public string Games = "", Win = "", Draw = "", Loss = "", Rate = "", For = "", Against = "", Titles = "", Cups = "", Up = "", Down = ""; public double W, D, L; }
+
+    // At this club (or with this nation), or in the whole career.
+    internal static Record RecordOf(Facts f, bool career)
+    {
+        string Games(string what) => (career ? "Total" : f.Nation ? "CurrentNationTotal" : "CurrentClubTotal") + what;
+        var r = new Record();
+        double g = f.Num(Games("GamesPlayed")), w = f.Num(Games("GamesWon")), d = f.Num(Games("GamesDrawn")), l = f.Num(Games("GamesLost"));
+        double gf = f.Num(Games("GoalsFor")), ga = f.Num(Games("GoalsAgainst"));
+        r.Games = Fig(f, g); r.Win = Fig(f, w); r.Draw = Fig(f, d); r.Loss = Fig(f, l);
+        r.W = Or0(w); r.D = Or0(d); r.L = Or0(l);
+        double played = r.W + r.D + r.L;
+        r.Rate = played > 0 ? Math.Round(r.W / played * 100).ToString("0", CultureInfo.InvariantCulture) + "%" : f.Settled ? "-" : "";
+        r.For = Per(gf, g); r.Against = Per(ga, g);
+        r.Cups = Fig(f, f.Num(career ? "TotalCupsWins" : f.Nation ? "CurrentNationTotalCupWins" : "CurrentClubTotalCupWins"));
+        string club = career ? "ClubTotal" : "CurrentClubTotal";
+        if (career || !f.Nation)
+        {
+            r.Titles = Fig(f, f.Num(club + "LeagueWins")); r.Up = Fig(f, f.Num(club + "NoPromotions")); r.Down = Fig(f, f.Num(club + "NoRelegations"));
+        }
+        return r;
+    }
+
+    internal static string Per(double goals, double games) => goals >= 0 && games > 0 ? (goals / games).ToString("0.00", CultureInfo.InvariantCulture) : "-";
+
+    // "Manager since 2019, 13 yrs 9 mths": counted back from today by the days in charge.
+    internal static string Since(string role, double days, (int Year, int Month, int Day) today)
+    {
+        if (role == "") role = "Manager";
+        if (!(days >= 0) || today.Year == 0) return role;
+        var now = new DateTime(today.Year, today.Month, today.Day);
+        if (days > (now - new DateTime(1900, 1, 1)).TotalDays) return role;
+        var from = now.AddDays(-Math.Round(days));
+        return $"{role} since {from.Year}, {Span(from, now)}";
+    }
+
+    internal static string Span(DateTime from, DateTime to)
+    {
+        int m = (to.Year - from.Year) * 12 + to.Month - from.Month - (to.Day < from.Day ? 1 : 0);
+        if (m < 1) { int d = Math.Max(0, (int)(to - from).TotalDays); return d == 1 ? "1 day" : d + " days"; }
+        string y = m >= 12 ? m / 12 == 1 ? "1 yr" : m / 12 + " yrs" : "", mm = m % 12 == 0 ? "" : m % 12 == 1 ? "1 mth" : m % 12 + " mths";
+        return (y + " " + mm).Trim();
+    }
+
+    internal static string Date((int Year, int Month, int Day) d) => d.Year == 0 ? "" : $"{d.Day}/{d.Month}/{d.Year}";
+    internal static string Diff(double v) => double.IsNaN(v) ? "-" : v > 0 ? "+" + Whole0(v) : Whole0(v);
+
+    // ---- formations ------------------------------------------------------------------------------------------------------------
+
+    // Where the ten stand, in shares of the pitch from their own goal (X) and from the left (Y), from FM's name for it:
+    // "4-2-3-1 DM AM Wide", "4-4-2 2DM", "5-2-1-2 WB". None where the name has no lines that make ten ("Custom").
+    private static readonly Regex Shape = new(@"(?<!\d)\d(?:\s*-\s*\d){2,5}(?!\d)");
+    internal static List<(float X, float Y)> Pitch(string name)
+    {
+        var all = new List<(float, float)>();
+        var m = Shape.Match(name ?? "");
+        if (!m.Success) return all;
+        var n = m.Value.Split('-').Select(x => int.Parse(x.Trim(), CultureInfo.InvariantCulture)).ToArray();
+        if (n.Sum() != 10) return all;
+        string words = " " + name.Substring(m.Index + m.Length).ToUpperInvariant() + " ";
+        bool narrow = words.Contains("NARROW"), wide = words.Contains("WIDE"), wb = words.Contains(" WB");
+        int two = words.Contains("2DM") || words.Contains("2 DM") ? 2 : words.Contains(" DM") ? 1 : 0;
+        float[] x = n.Length switch { 3 => new[] { .22f, .53f, .84f }, 4 => new[] { .22f, .42f, .64f, .86f }, 5 => new[] { .20f, .37f, .53f, .70f, .87f }, _ => Enumerable.Range(0, n.Length).Select(i => .18f + i * .70f / (n.Length - 1)).ToArray() };
+        for (int i = 0; i < n.Length; i++)
+        {
+            var ys = Across(n[i], i > 0 && i < n.Length - 1 && narrow, wide && n[i] == 3 && i >= n.Length - 2);
+            for (int k = 0; k < ys.Length; k++)
+            {
+                float px = x[i];
+                bool flank = k == 0 || k == ys.Length - 1;
+                if (i == 0 && n[i] == 5 && flank) px += wb ? .14f : .07f;                    // wing backs ahead of the three
+                if (i == 1 && n.Length == 3 && two > 0 && n[i] >= 3)                          // some of a flat midfield sit deep
+                    px += two == 2 ? flank && n[i] > 2 ? .07f : -.11f : k == ys.Length / 2 && n[i] % 2 == 1 ? -.12f : .04f;
+                all.Add((px, ys[k]));
+            }
+        }
+        return all;
+    }
+
+    private static float[] Across(int n, bool narrow, bool wide) => n switch
+    {
+        1 => new[] { .5f },
+        2 => new[] { .36f, .64f },
+        3 => narrow ? new[] { .32f, .5f, .68f } : wide ? new[] { .15f, .5f, .85f } : new[] { .25f, .5f, .75f },
+        4 => narrow ? new[] { .26f, .42f, .58f, .74f } : new[] { .13f, .38f, .62f, .87f },
+        5 => new[] { .1f, .3f, .5f, .7f, .9f },
+        _ => Enumerable.Range(0, n).Select(i => .08f + i * .84f / Math.Max(1, n - 1)).ToArray(),
+    };
+
+    // ---- words and figures -----------------------------------------------------------------------------------------------------
+
+    private static string[] Cell(string what, string v) => new[] { what, v };
+    private static string First(params string[] all) => all.FirstOrDefault(x => !string.IsNullOrEmpty(x)) ?? "";
+    private static double Or0(double v) => double.IsNaN(v) ? 0 : v;
+    private static string Fig(Facts f, double v) => double.IsNaN(v) ? f.Settled ? "-" : "" : Whole0(v);
+    private static string Whole0(double v) => Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture);
+    internal static string Whole(double v) => double.IsNaN(v) ? "" : Whole0(v);
+    internal static string Count(double v, string one, string many) => double.IsNaN(v) ? "" : Whole0(v) + " " + (Math.Round(v) == 1 ? one : many);
+
+    // A text FM gives; "-" once it is clear that it gives none.
+    internal static string V(Facts f, string path) => f.Text(path) is var s && s != "" ? s : f.Settled ? "-" : "";
+    private static string Late(Facts f) => f.AllIn ? "-" : "";
+    private static string W(Facts f, string path) => Whole(f.Num(path)) is var s && s != "" ? s : Late(f);
+    private static string R(Facts f, string path)
+    {
+        double v = f.Num(path);
+        if (v > 0) return OppLeague.Ordinal((int)Math.Round(v));
+        string s = f.Text(path);
+        return double.IsNaN(v) && s != "" ? s : Late(f);
+    }
+    private static string M(Facts f, string path) => Cash(f, path) is var s && s != "" ? s : Late(f);
+
+    // FM hands these sums over bare or as it writes them. A bare one gets the sign of the manager's wage, and the rate
+    // between FM's own money and the one shown.
+    internal static string Cash(Facts f, string path)
+    {
+        string s = f.Text(path);
+        double v = f.Num(path);
+        if (double.IsNaN(v)) return s.Any(char.IsDigit) ? s : "";
+        string wage = f.Text(f.Contract + "Wage.DisplayValue");
+        string sign = OfferFigures.Sign(wage);
+        double rate = OfferFigures.Money(wage, out double shown, out _) ? Rate(f.Num(f.Contract + "Wage"), shown) : 1;
+        return TransferPlan.Money(v * rate, sign == "" ? "\u00a3" : sign);
+    }
+
+    // The wage is shown a week, a month or a year, whichever FM keeps it in: that much of the difference is not the rate.
+    internal static double Rate(double number, double shown)
+    {
+        if (!(number > 0) || !(shown > 0)) return 1;
+        double best = 1, near = double.MaxValue;
+        foreach (double p in new[] { 1, 52, 1 / 52.0, 12, 1 / 12.0, 52 / 12.0, 12 / 52.0 })
+        {
+            double x = shown / number / p, d = Math.Abs(Math.Log(x));
+            if (d < near) { near = d; best = x; }
+        }
+        return near < 0.08 ? 1 : best;   // texts carry three figures
+    }
+}
