@@ -945,16 +945,25 @@ internal static class Negotiation
         if (!_answered) return null;
         bool squad = PaysReady && Squad.Players.Count > 0;
         if (!squad && now - _openedAt < 4f) return null;
-        string of = $"{Sources(squad)}|{_fee}|{_total}|{_value}|{_budget}|{_length}|{_rise}|{_end}|{_bonus}|{_agent}|{_average}|{_nextTime}|{_high}";
+        string of = $"{Sources(squad)}|{_fee}|{_total}|{_value}|{_budget}|{_length}|{_rise}|{_end}|{_bonus}|{_agent}|{_average}|{_nextTime}|{_high}|{OverBudget}";
         if (of == _dealOf) return _dealKey;
         Weigh(squad);
         if (Waits) _verdict = new();   // one that changed as the score came in would be no verdict
         _dealOf = of;
-        return _dealKey = $"{_verdict.Word}|{Scale.Version}|{_high}|" + string.Join("|", Facts.Select(l => $"{l.Label},{l.Fact},{l.Word},{(int)l.Tone},{l.Dot:0.000},{l.Lo:0.00},{l.Hi:0.00},{string.Join(";", l.Ticks.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))},{string.Join(";", l.Tip.Select(t => t.Value))}"));
+        return _dealKey = $"{_verdict.Word}|{OverBudget}|{Scale.Version}|{_high}|" + string.Join("|", Facts.Select(l => $"{l.Label},{l.Fact},{l.Word},{(int)l.Tone},{l.Dot:0.000},{l.Lo:0.00},{l.Hi:0.00},{string.Join(";", l.Ticks.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))},{string.Join(";", l.Tip.Select(t => t.Value))}"));
     }
 
+    // Said beside the verdict, which stays about what the deal is worth (Nathan 22 Dec 2026 22:45: "Show both"). A bid counts
+    // what it takes of the transfer budget now; its wage isn't agreed yet, so the wage budget has no say before the contract.
+    private static bool OverBudget => _kind switch
+    {
+        Kind.Transfer => _buying && _spend.Breaks,
+        Kind.Contract => _wages.Breaks || (_spend.Breaks && BudgetRule.Same(_spend, _left)),
+        _ => false,
+    };
+
     private static void DealDraw(VisualElement box) =>
-        DealView.Verdict(box, _kind == Kind.Promises ? "Can You Keep These Promises?" : "Is It Worth It?", _verdict, Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
+        DealView.Verdict(box, _kind == Kind.Promises ? "Can You Keep These Promises?" : "Is It Worth It?", _verdict, OverBudget ? "Over Budget" : "", Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
 
     private static double Amount(string s) => OfferFigures.Money(s, out double v, out _) ? v : double.NaN;
 
