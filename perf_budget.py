@@ -58,10 +58,13 @@ BUDGET = {
     'image_bytes_total': 2_000_000,   # all images in the skin
     'image_px_each': 1024,            # longest side of any one image
     'bundle_growth_pct': 3.0,         # patched bundle file size vs FM's original
+    'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
+                                      # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
     'template_growth_total': 400,     # elements all templates may gain together (13 Dec: 58)
 }
 
+PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 
 
@@ -191,7 +194,9 @@ def check_bundles(orig_dir, patched_dir):
         so, sp = os.path.getsize(o), os.path.getsize(p)
         pct = 100.0 * (sp - so) / so
         lines.append(f'{fn}: {so} -> {sp} bytes ({pct:+.2f}%)')
-        if pct > b['bundle_growth_pct']: fails.append(f'{fn} grew {pct:.2f}%, budget {b["bundle_growth_pct"]}%')
+        if fn == PAGE_MAP:
+            if sp - so > b['page_map_growth_bytes']: fails.append(f'{fn} grew {sp - so} bytes, budget {b["page_map_growth_bytes"]}')
+        elif pct > b['bundle_growth_pct']: fails.append(f'{fn} grew {pct:.2f}%, budget {b["bundle_growth_pct"]}%')
         if 'visualtreeassets' in fn:
             a, c = template_elements(o), template_elements(p)
             grown = {k: c.get(k, 0) - a.get(k, 0) for k in set(a) | set(c) if c.get(k, 0) != a.get(k, 0)}
