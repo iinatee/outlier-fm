@@ -109,6 +109,44 @@ public class OppPlanTests
         Assert.Equal(size, OppPlan.NameSize(name, width, bold));
     }
 
+    [Theory]
+    // 0.10.14 at 21:9: the panel 722 wide, each table 338; name cells 160 with the ball, 174 without, less 4
+    [InlineData("4-4-2 Diamond Narrow", 156f, true, 13f, false)]   // bold would be 177: white regular at 13
+    [InlineData("4-4-2 Diamond Narrow", 156f, false, 13f, false)]
+    [InlineData("4-4-2 2DM", 170f, true, 13f, true)]
+    [InlineData("4-2-3-1 DM AM Wide", 170f, true, 13f, true)]       // 159 bold
+    [InlineData("4-2-3-1 DM AM Narrow", 156f, false, 13f, false)]
+    [InlineData("4-1-2-1-2 DM AM Narrow", 156f, false, 11f, false)] // 22 letters: 158 at 12, 145 at 11
+    [InlineData("4-1-2-1-2 DM AM Narrow", 170f, true, 12f, false)]
+    [InlineData("A very long formation name indeed", 120f, true, 11f, false)]   // the smallest; the cell cuts it, the tip has it
+    public void A_formation_name_gets_its_size_and_weight(string name, float width, bool top, float size, bool bold)
+    {
+        Assert.Equal((size, bold), OppPlan.NameFit(name, width, top));
+    }
+
+    [Fact]
+    public void Names_in_one_table_differ_in_size_only_when_one_does_not_fit()
+    {
+        // a top row never gets bold at a smaller size than the rows under it
+        foreach (var n in new[] { "4-4-2 Diamond Narrow", "4-4-2 2DM", "4-2-3-1 DM AM Wide", "5-2-1-2 DM AM" })
+            foreach (var w in new[] { 140f, 156f, 170f, 200f })
+            {
+                var (size, bold) = OppPlan.NameFit(n, w, true);
+                var (rest, _) = OppPlan.NameFit(n, w, false);
+                Assert.Equal(rest, size);
+                if (bold) Assert.Equal(OppPlan.RowText, size);
+            }
+    }
+
+    [Fact]
+    public void TextSize_takes_the_first_size_that_fits_else_the_last()
+    {
+        Assert.Equal(13f, OppPlan.TextSize("Most in 4-4-2 2DM (2.00 a 90), least in 4-2-3-1 DM AM Wide (0.52)", 544f, false, 13f, 12f, 11f));
+        Assert.Equal(11f, OppPlan.TextSize("Most in 4-2-3-1 DM AM Narrow (2.00 a 90), least in 4-4-2 Diamond Narrow (0.52)", 544f, false, 13f, 12f, 11f));
+        Assert.Equal(11f, OppPlan.TextSize(new string('x', 200), 544f, false, 13f, 12f, 11f));
+        Assert.Equal(13f, OppPlan.TextSize("", 10f, true, 13f));
+    }
+
     [Fact]
     public void FreeRight_finds_the_space_right_of_the_lowest_row()
     {

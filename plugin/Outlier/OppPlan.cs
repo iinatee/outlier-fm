@@ -102,6 +102,28 @@ internal static class OppPlan
         return n * per * 12f <= width ? 12f : 11f;
     }
 
+    // 0.10.14 (the page as drawn, Nathan's pick 22 Dec 01:36 "Build it as drawn": "How they line up" a size larger): the
+    // first of the sizes a text fits its width at, at FM's 0.6 em a character in regular and 0.68 in bold (FM's
+    // "4-4-2 Diamond Narrow" at body-md 14 measured 160 units in Nathan's shot: 0.57 em), else the last size (the cell then
+    // cuts it and the tip has it whole).
+    internal static float TextSize(string text, float width, bool bold, params float[] sizes)
+    {
+        float per = bold ? 0.68f : 0.6f;
+        int n = (text ?? "").Length;
+        foreach (var z in sizes) if (n * per * z <= width) return z;
+        return sizes.Length > 0 ? sizes[sizes.Length - 1] : 12f;
+    }
+
+    internal const float RowText = 13f;
+
+    // A formation's name in its table: 13 regular; the top row (the shape they use most) in bold where bold fits at 13,
+    // else white in regular weight at the rows' size, so the names of one table never differ in size for the weight.
+    internal static (float Size, bool Bold) NameFit(string name, float width, bool top)
+    {
+        if (top && (name ?? "").Length * 0.68f * RowText <= width) return (RowText, true);
+        return (TextSize(name, width, false, RowText, 12f, 11f), false);
+    }
+
     // The rated shape with the most chances a 90 (ties: more minutes, then name).
     internal static Shape Most(List<Shape> rated) =>
         rated.OrderByDescending(x => x.Per90).ThenByDescending(x => x.Min).ThenBy(x => x.Name, StringComparer.Ordinal).FirstOrDefault();

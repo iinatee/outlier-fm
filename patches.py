@@ -1606,6 +1606,7 @@ import menus  # noqa: E402,F401  (loading, main menu and processing screens regi
 import matchday  # noqa: E402,F401  (match day screens register their patches)
 import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup, Finances)
 import negotiation  # noqa: E402,F401  (contract and transfer talks)
+import opposition  # noqa: E402,F401  (the next opposition's overview: its two rows of tiles lined up)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it
