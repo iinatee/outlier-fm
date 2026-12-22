@@ -190,7 +190,7 @@ internal static class ManagerPlan
         b.Add(new Bit { Kind = K.Pitches, A = f.Text("PreferredFormationString"), B = f.Text("PreferredOutOfPossessionFormationString") });
         b.Add(Gap(9));
         b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("Mentality", V(f, "PreferredMentality")), Cell("Pressing", V(f, "PreferredPressing")), Cell("Marking", V(f, "PreferredMarking"))));
-        b[^1].Shares = new[] { 1.45f, 1.1f, 1.3f, .7f };   // "Control Possession", "Much More Often"
+        b[^1].Shares = new[] { 1.5f, 1.18f, 1.38f, .65f };   // "Control Possession", "Much More Often"
         b.Add(Gap(15)); b.Add(Head("Tendencies"));
         b.Add(new Bit
         {

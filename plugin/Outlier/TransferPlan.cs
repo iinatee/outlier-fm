@@ -166,7 +166,7 @@ internal static class TransferPlan
 
     internal const float RowH = 34, TitleH = 38, HeadH = 28, Gap = 36;
     internal const float PadL = 4, PadR = 14;      // a row's own space at its ends (the scroll bar is in the right one)
-    private const float NameMin = 190, ClubMin = 150;
+    private const float NameMin = 165, ClubMin = 130;   // every column fits both lists beside the main page list (1,656 wide)
 
     // A list's columns and their widths in width units; player and club share what the rest leaves. Where they'd be cut, the
     // least needed columns go first. stats: FM shows this season's figures for the players.
