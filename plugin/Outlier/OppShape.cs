@@ -13,7 +13,7 @@ namespace Outlier;
 
 // "How they might line up" down the right of a team report's Overview (the next opposition's above all).
 // 0.10.5 (WTS idea 18) to 0.10.16: "How they line up", the team's shapes this season, right of the page's lowest row.
-// 0.10.17 (Nathan 22 Dec 20:31 on 0.10.16: "Jittery load. I don't like the unused block in the middle of the screen.
+// 0.10.18 (Nathan 22 Dec 20:31 on 0.10.16: "Jittery load. I don't like the unused block in the middle of the screen.
 // Redraw the screen and give me an idea of how they might line up"; 20:42 "Build it as drawn": Fm Skin/screens/opposition/
 // v2-overview-before-and-after.png): the page's tiles end at column 21 (opposition.py) and this is the 6 x 8 column after
 // them, top to bottom:
@@ -26,7 +26,9 @@ namespace Outlier;
 //    used most with the ball (share of minutes, starts, clear-cut chances made a 90) and without it (chances let in a 90).
 // Loading (Nathan: "Jittery load"; "these screens should all be instant"): the page FM opens is held until this is built
 // (Fade.Await, PageReveal.PartCap at most), the asks go out at once (Idle.ForPage), nothing fades on its own inside the held
-// page, and what was read for a team is kept for the session: the page again is drawn in its first frames.
+// page, and what was read for a team is kept for the session: the page again is drawn in its first frames. Should FM answer
+// later than the page can be held, the column stands in its place with its caption from the page's first frame, then with
+// the passing move (Loader), and its contents come in softly once: no empty column, nothing that jumps.
 // Shown only where the free column is at least MinW x MinH (none at 16:9); a fault takes it away for the session.
 // [Views] NextOpposition. Log: "oppshape:".
 internal static class OppShape
@@ -46,10 +48,14 @@ internal static class OppShape
     // what the column draws, kept for the session by team
     private sealed class Facts
     {
-        public string Team = "", Expected = "";
+        public string Team = "", Expected = "", From = "";   // From: which of FM's two expected elevens this is
         public readonly List<Man> Eleven = new();
         public readonly List<OppPlan.Shape> With = new(), Without = new();
-        public bool ElevenIn => Eleven.Count >= 11 && Eleven.Take(11).All(m => Spots.Line(m.Pos).Row >= 0 && m.Shown != "");
+        // the men with a place and a name; Whole: all eleven (what the reading waits for); ElevenIn: enough to draw (a place
+        // FM leaves without a player is left out of the pitch)
+        public List<Man> Men => Eleven.Take(11).Where(m => Spots.Line(m.Pos).Row >= 0 && m.Shown != "").ToList();
+        public bool Whole => Men.Count == 11;
+        public bool ElevenIn => Men.Count >= 9;
         public string Sig() => string.Join("|", new[] { Team, Expected }
             .Concat(Eleven.Take(11).Select(m => $"{m.Pos},{m.No},{m.Shirt},{m.Name},{m.Hurt},{m.Why}"))
             .Concat(With.Select(s => $"w{s.Name},{s.Min},{s.Starts},{s.Ccc}")).Concat(Without.Select(s => $"o{s.Name},{s.Min},{s.Ccc}")));
@@ -60,11 +66,13 @@ internal static class OppShape
     private static TypedValue _team, _ours;
     private static ClubAsk _a;
     private static ClubAsk.Place _at;
-    private static Facts _f;
+    private static Facts _f, _shown;             // what is being read; what is on screen (the session's reading, or _f)
     private static string _drawn;                 // the facts on screen (Facts.Sig), null before the first build
     private static int _notes, _state, _builds, _tintVer = -1;   // _state: 0 nothing asked, 1 asked, 2 settled, -1 no room, -2 no team
-    private static float _since, _next, _builtAt, _noRoomSince = -1f;
-    private static bool _broken, _done, _oursAsked;
+    private static float _since, _next, _askedAt, _noRoomSince = -1f;
+    private static bool _broken, _done, _oursAsked, _framed, _waiting, _second;
+    private static int _read;                     // the answers in when they were last looked at (ClubAsk.Version)
+    private const float FrameAt = 0.25f, WaitAt = 0.6f;   // after the page's opening: the empty frame (the page is still held), the passing move
     private static Rect _rect;
     private static readonly List<object> Keep = new();
     private static readonly List<(VisualElement Disc, Label No)> Discs = new();
@@ -88,8 +96,8 @@ internal static class OppShape
     {
         _a?.End(); _a = null; _at = null;
         try { _root?.RemoveFromHierarchy(); } catch { }
-        _tile = _grid = _host = _root = _body = null; _team = _ours = null; _f = null; _drawn = null;
-        _state = 0; _builds = 0; _rect = default; _done = _oursAsked = false; _noRoomSince = -1f; _tintVer = -1;
+        _tile = _grid = _host = _root = _body = null; _team = _ours = null; _f = _shown = null; _drawn = null;
+        _state = 0; _builds = _read = 0; _rect = default; _done = _oursAsked = _framed = _waiting = _second = false; _noRoomSince = -1f; _tintVer = -1;
         Keep.Clear(); Discs.Clear();
     }
 
@@ -106,6 +114,7 @@ internal static class OppShape
             if (_root != null && _root.panel == null) { var t = _tile; Drop(); _tile = t; return; }
             if (!Place(now)) return;
             Read(now);
+            if (_drawn == null) Waiting(now);
             if (_drawn != null && _tintVer != ClubTint.Version) Recolour();
         }
         catch (Exception e)
@@ -162,9 +171,9 @@ internal static class OppShape
             _rect = rect;
             _root.style.left = rect.x; _root.style.top = rect.y; _root.style.width = rect.width; _root.style.height = rect.height;
             Note($"placed at {rect.x:0},{rect.y:0} {rect.width:0}x{rect.height:0} right of the tiles ({tiles.Count} tiles)");
-            if (moved && _f != null && _drawn != null) Build(_f, now);   // a resize: drawn again for the new height
+            if (moved && _shown != null) Build(_shown, now);   // a resize: drawn again for the new height
         }
-        if (_drawn != null) _root.style.display = DisplayStyle.Flex;
+        if (_drawn != null || _framed) _root.style.display = DisplayStyle.Flex;
         return true;
     }
 
@@ -179,10 +188,24 @@ internal static class OppShape
         s.paddingLeft = PadX; s.paddingRight = PadX; s.paddingTop = PadY; s.paddingBottom = PadY;
         s.overflow = Overflow.Hidden;
         s.display = DisplayStyle.None;   // until drawn
+        s.flexDirection = FlexDirection.Column;
+        var cap = Row(_root);
+        cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.flexShrink = 0;
+        var t = Lbl(cap, "HOW THEY MIGHT LINE UP", 14, Soft, true);
+        t.style.letterSpacing = 1.2f; t.style.flexGrow = 1;
+        Lbl(cap, "FM's expected team", 12, Muted).style.flexShrink = 0;
         _body = new VisualElement();
-        _body.style.flexGrow = 1;
+        _body.style.flexGrow = 1; _body.style.flexDirection = FlexDirection.Column;
         _root.Add(_body);
         _host.hierarchy.Add(_root);
+    }
+
+    // Nothing to draw yet: the frame with its caption by the time the held page is shown, the passing move if it goes on.
+    private static void Waiting(float now)
+    {
+        if (_state < 0) { if (_framed) { _framed = false; _root.style.display = DisplayStyle.None; } return; }
+        if (!_framed && now - _since > FrameAt) { _framed = true; _root.style.display = DisplayStyle.Flex; }
+        if (!_waiting && now - _since > WaitAt) { _waiting = true; Loader.Wait(_body, "Reading their expected team\u2026", 264f, true); }
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------
@@ -208,15 +231,25 @@ internal static class OppShape
             Start(where, now);
             return;
         }
-        if (_state != 1 || _a == null) return;
-        if (!_a.Empty) return;
+        if (_a == null || !_a.Empty) return;
+        // answers that came after it was drawn (an injury's name, a late figure): drawn again where they change anything
+        if (_state == 2 && _read != _a.Version) { _read = _a.Version; if (_drawn != _f.Sig() && (_f.Whole || !_shown.ElevenIn)) { Build(_f, now); if (_f.Team != "") Seen[_f.Team] = _f; } }
+        if (_state != 1) return;
+        if (!_second && _f.From == "" && now - _askedAt > 0.2f)
+        {
+            _second = true;
+            Expected("ExpectedTactic");
+            Note("no expected eleven from the team report after 0.2 s: the team's own expected one asked too");
+            return;
+        }
         // in: everything asked, or the eleven and the shapes with nothing more coming, or 2 s
-        if (!_a.Settled(now, _f.ElevenIn && _f.With.Count + _f.Without.Count > 0, 2f)) return;
-        _state = 2;
-        if (_f.Team != "") Seen[_f.Team] = _f;
-        Note($"in after {now - _since:0.00} s ({_a.Count} asks; still open: {_a.Missing}): eleven {(_f.ElevenIn ? "in" : $"not in ({_f.Eleven.Count} rows)")}, "
+        if (!_a.Settled(now, _f.Whole && _f.With.Count + _f.Without.Count > 0, 2f)) return;
+        _state = 2; _read = _a.Version;
+        if (_f.Team != "" && _f.ElevenIn) Seen[_f.Team] = _f;
+        Note($"in after {now - _since:0.00} s ({_a.Count} asks; still open: {_a.Missing}): eleven {(_f.ElevenIn ? "in, from " + _f.From : $"not in ({_f.Eleven.Count} rows)")}, "
             + $"expected {(_f.Expected != "" ? _f.Expected : "-")}, {_f.With.Count} shapes with the ball, {_f.Without.Count} without");
-        if (_drawn != _f.Sig()) Build(_f, now);
+        // this session's earlier reading stays on screen if FM gave no eleven this time
+        if (_drawn != _f.Sig() && (_f.ElevenIn || _shown == null || !_shown.ElevenIn)) Build(_f, now);
         else _done = true;
     }
 
@@ -235,31 +268,43 @@ internal static class OppShape
             // read before: drawn at once, and again only if what comes now differs
             if (_drawn == null && Seen.TryGetValue(s, out var old) && f == _f) { Note($"{s}: drawn from this session's reading"); Build(old, Time.realtimeSinceStartup); }
         });
-        _a.Text(_team, "TeamReportExpectedTactic.FormationType", s => f.Expected = s, true, _at);
-        _a.List(_team, "TeamReportExpectedTactic.Players", rows =>
+        Expected("TeamReportExpectedTactic");
+        _a.List(_team, "ExpectedFormations.FormationsUsed.InPossessionFormations", rows => Shapes(rows, f.With, true), true, null, 16);
+        _a.List(_team, "ExpectedFormations.FormationsUsed.OutPossessionFormations", rows => Shapes(rows, f.Without, false), true, null, 16);
+        _state = 1; _askedAt = now;
+        Note($"team from {where}, {(_ours != null ? "with" : "WITHOUT")} the team the report is for: expected eleven and formations asked");
+    }
+
+    // FM's expected shape and eleven. of: TeamReportExpectedTactic (FM's own Expected team tile), or ExpectedTactic, which
+    // needs one thing less and is asked only if FM gives the first no players. The first that has an eleven is kept.
+    // A row's Position is FM's position number: its tactics panel turns the same list's numbers into places with
+    // FMPositionHelper.PosMaskToPosID, whose bits are Spots' (left and right of the middle too).
+    private static void Expected(string of)
+    {
+        var f = _f; var a = _a;
+        a.Text(_team, of + ".FormationType", s => { if (f.Expected == "") f.Expected = s; }, true, _at);
+        a.List(_team, of + ".Players", rows =>
         {
+            if (rows.Count < 11 || f.From != "" && f.From != of) return;
+            f.From = of;
             f.Eleven.Clear();
             foreach (var row in rows.Take(11))
             {
                 var m = new Man();
                 f.Eleven.Add(m);
-                _a.Ask(row, "Position", v => m.Pos = Spot(v), true, _at);
-                _a.Text(row, "Player.ShirtName", s => m.Shirt = s, true, _at);
-                _a.Text(row, "Player.Name", s => m.Name = s, true, _at);
-                _a.Num(row, "Player.SquadNumber", n => m.No = (int)n, true, _at);
+                a.Ask(row, "Position", v => m.Pos = Spot(v), true, _at);
+                a.Text(row, "Player.ShirtName", s => m.Shirt = s, true, _at);
+                a.Text(row, "Player.Name", s => m.Name = s, true, _at);
+                a.Num(row, "Player.SquadNumber", n => m.No = (int)n, true, _at);
                 var r0 = row;
-                _a.Ask(row, "Player.IsInjured", v =>
+                a.Ask(row, "Player.IsInjured", v =>
                 {
                     if (!ClubAsk.Yes(v) || m.Hurt) return;
                     m.Hurt = true;
-                    _a?.Text(r0, "Player.CurrentInjury.InjuryDescription", s => m.Why = s, true, _at);
+                    a.Text(r0, "Player.CurrentInjury.InjuryDescription", s => m.Why = s, true, _at);
                 }, true, _at);
             }
         }, true, _at, 16);
-        _a.List(_team, "ExpectedFormations.FormationsUsed.InPossessionFormations", rows => Shapes(rows, f.With, true), true, null, 16);
-        _a.List(_team, "ExpectedFormations.FormationsUsed.OutPossessionFormations", rows => Shapes(rows, f.Without, false), true, null, 16);
-        _state = 1;
-        Note($"team from {where}, {(_ours != null ? "with" : "WITHOUT")} the team the report is for: expected eleven and formations asked");
     }
 
     // FM answers the expected eleven only where it finds the team, the team the report is for and the side of the ball by
@@ -304,19 +349,14 @@ internal static class OppShape
     {
         if (_body == null) return;
         _body.Clear(); Keep.Clear(); Discs.Clear();
-        _body.style.flexDirection = FlexDirection.Column;
+        _shown = f;
         float w = _rect.width - 2 * PadX - 2f;   // the border's 1 a side
         var with = OppPlan.Order(f.With);
         var without = OppPlan.Order(f.Without);
-        var men = f.Eleven.Take(11).ToList();
+        var men = f.Men;
         bool pitch = f.ElevenIn;
 
-        // the caption, and the shape they are expected in with its share of their minutes this season
-        var cap = Row(_body);
-        cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.flexShrink = 0;
-        var t = Lbl(cap, "HOW THEY MIGHT LINE UP", 14, Soft, true);
-        t.style.letterSpacing = 1.2f; t.style.flexGrow = 1;
-        Lbl(cap, "FM's expected team", 12, Muted).style.flexShrink = 0;
+        // the shape they are expected in with its share of their minutes this season (the caption is Mount's)
         string shape = f.Expected != "" ? f.Expected : with.Count > 0 ? with[0].Name : "";
         var share = with.FirstOrDefault(s => s.Name == shape);
         var sl = Row(_body);
@@ -365,11 +405,11 @@ internal static class OppShape
         var gap = new VisualElement(); gap.style.height = TableGap; gap.style.flexShrink = 0; _body.Add(gap);
         Table(_body, "WITHOUT THE BALL", without, false, nameW, shown);
 
-        _drawn = f.Sig(); _builds++; _builtAt = now;
+        _drawn = f.Sig(); _builds++;
         _tintVer = ClubTint.Version;
         _root.style.display = DisplayStyle.Flex;
         // inside FM's held page it comes with the page; a late one (past the hold) comes in softly
-        if (!_done && now - _since > 0.5f) Fade.Reveal(_root, 0.16f);
+        if (!_done && now - _since > 0.5f) Fade.Reveal(_body, 0.16f);
         _done = true;
         Note($"drawn ({_builds}) {now - _since:0.00} s after the page: {f.Team}, {(pitch ? $"eleven {string.Join(" ", men.Select(m => $"{Spots.Name(m.Pos)}:{m.Shown}{(m.Hurt ? "*" : "")}"))}" : "no eleven")}; "
             + $"pitch {w:0}x{ph:0}; {with.Count} / {without.Count} shapes ({shown} a table){(doubts != "" ? "; " + doubts : "")}");

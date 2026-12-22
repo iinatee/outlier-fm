@@ -32,7 +32,7 @@ internal static class OppPlan
         return l;
     }
 
-    // v2 (0.10.17, opposition.py): the free column right of every tile, from the top tile's top to the lowest tile's foot, in
+    // v2 (0.10.18, opposition.py): the free column right of every tile, from the top tile's top to the lowest tile's foot, in
     // the grid's units. It starts one of the grid's gaps (between two tiles side by side: 15.75 at 21:9) after the tiles'
     // right end and ends at the grid's width less its margin (its first tile's left), so it lines up with FM's cells.
     // Null when narrower than minWidth or lower than minHeight (16:9: FM's 20 columns are all taken).

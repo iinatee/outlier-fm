@@ -147,7 +147,7 @@ public class OppPlanTests
         Assert.Equal(13f, OppPlan.TextSize("", 10f, true, 13f));
     }
 
-    // ---- v2 (0.10.17): the free column and the line-up ----------------------------------------------------------------
+    // ---- v2 (0.10.18): the free column and the line-up ----------------------------------------------------------------
 
     private static float Col(int c) => 11.3f + 82.03f * c;
     private static float Cells(int n) => 82.03f * n - 15.75f;

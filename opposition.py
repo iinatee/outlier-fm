@@ -5,7 +5,7 @@ Imported at the end of patches.py. The rest of the page is the plugin's (OppPage
 FM's own page and tiles. At 21:9 the page is 27 columns wide and FM grows its 20-column layout from the tiles' minimum
 sizes, sharing the spare columns out evenly; what no tile can take stays empty at the row's right end (fm-grid-growth).
 
-v2 (0.10.17, Nathan's 0.10.16 note: "I don't like the unused block in the middle of the screen. Redraw the screen and give
+v2 (0.10.18, Nathan's 0.10.16 note: "I don't like the unused block in the middle of the screen. Redraw the screen and give
 me an idea of how they might line up"): Upcoming Match is held at its template's 12 columns (it grew to 18, with FM's
 contents ending at about 12 and an empty block after them), Manager Information over Notable Players stays 9 x 2 + 2
 beside it, and the bottom row is News 6 | Fixture Schedule 6 | General Performance 9 under them. Both rows end at column

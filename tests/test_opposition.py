@@ -1,4 +1,4 @@
-"""The next opposition's overview (opposition.py), v2 (0.10.17): FM's growth rule (test_match_layouts' model of it,
+"""The next opposition's overview (opposition.py), v2 (0.10.18): FM's growth rule (test_match_layouts' model of it,
 fm-grid-growth) gives Upcoming Match 12 | the right column 9 on top and News 6 | Fixture Schedule 6 | General Performance 9
 below at 21:9, both rows ending at column 21 with the last 6 free for OppShape's line-up; and at 16:9 both rows fill FM's
 20 columns. FM picks each tile's template as the closest configuration that fits its slot (GetApproximateConfig): every
