@@ -11,8 +11,10 @@ entries, and FM does the rest itself: opening pages, conditions, lit tabs, names
 team's and the unemployed manager's maps, which share FM's lists, are left as they are.
 """
 import copy
+import json
+import struct
 
-from engine import GAMEWORLD, GLOBAL_NAV, arg, load, objects_by_name, patch
+from engine import GAMEWORLD, GLOBAL_NAV, STR_T, TL_T, Tree, Unused, arg, drop_records, patch, vs
 
 CLUB_MAP = 'ClubManagerGlobalNavigationMap'
 
@@ -212,7 +214,10 @@ def full_plan(objs):
 
 @patch(GLOBAL_NAV, 'Navigation: 19 main pages on one level, the others as their tabs (club managers)')
 def page_groups(ctx):
+    if ctx.aspect != '21:9': return Unused('FM\'s own page groups at 16:9 (no room for the list beside FM\'s 20 columns of tiles)')
     objs = ctx.objs
+    try: _bars(ctx.other(GAMEWORLD))
+    except LookupError as e: print(f'SKIP: page groups: no list to show them in: {e}'); return None
     if CLUB_MAP not in objs: print(f'SKIP: {CLUB_MAP} not found'); return None
     pages, lists = full_plan(objs)
     omap = objs[CLUB_MAP]; tmap = omap.read_typetree(); like = objs[P]; base = like.read_typetree()
@@ -251,3 +256,121 @@ def _preload(ab, path_id, more):
         new = old + [m for m in more if m not in old]
         c['preloadIndex'], c['preloadSize'] = len(t), len(new); t.extend(new); return
     raise LookupError('the map is not in its bundle\'s contents')
+
+
+# ---------------------------------------------------------------- the list down the left, one bar along the top
+#
+# FM's title bar (OverviewTitleBar) is two rows: PrimaryNavigationBar, which holds MenuBar (the main pages), and under it
+# SecondaryNavigationBar (the page's name, its tabs, the bookmarks). The two inner bars change places: the page's name and
+# tabs go in the top row where the main pages were, and MenuBar hangs from the title bar down the left edge (.olr-rail).
+# FM's own ButtonGroup keeps opening the pages and lighting the open one; it now has 19 buttons instead of 6.
+#
+# FM counts a ButtonGroup's buttons by their place among its children (ButtonGroup.AddOption, IndexOf), and that number is
+# the map's main page number. So a group's heading may not be a child of its own: it sits in one holder with the first button.
+
+MB, PB, SB, OB = 'MenuBar', 'PrimaryNavigationBar', 'SecondaryNavigationBar', 'OverviewTitleBar'
+TAB = 'navigation-tab-portal-default'
+KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
+         'Players': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
+
+
+def _tab_button(t, src, parent, name, guid, index, text_id, text):
+    """a copy of FM's main page button src, for another page; the keyboard shortcuts stay with FM's own six"""
+    rid = t.clone(t, src, parent, 1763400001); el = t.refs[rid]['data']; el['m_SerializedDataOverride'] = []
+    t.sd(t.refs[rid])['data']['name'] = name
+    for o in t.refs[src]['data']['m_SerializedDataOverride']:
+        rec = copy.deepcopy(t.refs[o['m_SerializedData']['rid']]); d = rec['data']; kind = rec['type']['class'].split('/')[0]
+        if kind == 'SIImage' or (kind == 'SIButton' and name not in KEEPS.values()): continue       # the list has no pictures
+        if kind == 'BindingVariables':
+            v = {x['m_name']: x['m_scopeValue'] for x in d['ValueVariables']}
+            ref = json.loads(v['tabpanel']['m_serializedData']); ref['m_value']['m_AssetGUID'] = guid
+            v['tabpanel']['m_serializedData'] = json.dumps(ref, separators=(',', ':')); v['tabindex']['m_serializedData'] = f'Int|{index}|'
+        if kind == 'SIText':
+            f = d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']
+            f['m_argumentBytes'] = list(b'\x01' + arg(b'SI.VisualScripting.GenericVisualArg`1[SI.Translation.TranslationID]', struct.pack('<i', text_id) + b'\x00'))
+            d['DebugDisplay'] = text
+        rec['rid'] = t.rid(); t.R.append(rec); t.refs[rec['rid']] = rec
+        el['m_SerializedDataOverride'].append({'m_ElementId': o['m_ElementId'], 'm_ElementIdsPath': list(o['m_ElementIdsPath']), 'm_SerializedData': {'rid': rec['rid']}})
+    return rid
+
+
+def _swap(t, rid, old, new, guid):
+    """the template instance rid shows another template"""
+    el = t.refs[rid]['data']; own = [o['m_SerializedData']['rid'] for o in el['m_SerializedDataOverride']]
+    el['m_TemplateAlias'] = new; el['m_SerializedDataOverride'] = []; el['m_AttributeOverrides'] = []
+    d = t.sd(t.refs[rid])['data']; d['templateId'] = new; d['name'] = new
+    t.R[:] = [r for r in t.R if r['rid'] not in own]
+    for r in own: t.refs.pop(r)
+    u = next(x for x in t.tt['m_Usings'] if x['alias'] == old); u['alias'], u['path'] = new, guid
+    t.tt['m_Usings'].sort(key=lambda x: x['alias'])
+
+
+def _one(t, rids, what):
+    if len(rids) != 1: raise LookupError(f'{what} found {len(rids)} times')
+    return rids[0]
+
+
+def _bars(objs):
+    """the four title bar templates and the elements in them that change; a LookupError when FM has changed them. Both halves
+    ask it, like full_plan"""
+    for n in (MB, PB, SB, OB):
+        if n not in objs: raise LookupError(f'{n} not found')
+    b = {n: Tree(objs[n]) for n in (MB, PB, SB, OB)}; m, p, s, o = (b[n] for n in (MB, PB, SB, OB))
+    b['group'] = _one(m, m.named('ManagingClubButtons'), 'the club buttons')
+    b['fm'] = {m.sd(m.refs[k])['data']['name']: k for k in m.children(b['group'])}
+    if set(b['fm']) != set(KEEPS.values()): raise LookupError(f"the club buttons are now {sorted(b['fm'])}")
+    b['inner'] = _one(p, p.named(MB), 'the main pages in the top row'); b['lower'] = _one(o, o.named(SB), 'the second row')
+    b['guids'] = {u['alias']: u['path'] for t in (p, o) for u in t.tt['m_Usings']}
+    b['name'] = next((r for r in s.named('ClubName') if s.sd(s.refs[r])['data'].get('TextBinding', {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'club.Name'), None); b['fixed'] = _one(s, s.named('BookmarksText'), 'the bookmark count text')
+    if b['name'] is None: raise LookupError('the club name text not found')
+    b['badge'] = _one(p, p.named('ClubBadgeStyleSetter'), 'the club badge')
+    b['crest'] = _one(p, p.named('BindingSetter_NavHistoryIcon'), 'the badge box'); b['back'] = _one(p, p.named('BackForwardVisible'), 'the back button')
+    if p.refs[b['back']]['data']['m_Parent'] != p.refs[b['crest']]['data']['m_Parent']: raise LookupError('the back button is not beside the badge')
+    # FM cuts the title bar off at its own height with an inline rule, which no stylesheet can undo; the list hangs below it
+    b['bar'] = _one(o, o.named('TitleBarBindingRoot'), 'the title bar'); i = o.refs[b['bar']]['data']['m_RuleIndex']
+    sheet = objs[OB].assets_file.objects[o.tt['inlineSheet']['m_PathID']].read_typetree()
+    if i < 0 or len(sheet['m_Rules'][i]['m_Properties']) != 1: raise LookupError("the title bar's own style has changed")
+    return b
+
+
+def _heading(m, s, like, holder, text):
+    """a group's name: a copy of FM's bookmark count (its text format function), with fixed words"""
+    rid = m.clone(s, like, holder, 1763400101, classes=['olr-rail-title']); d = m.sd(m.refs[rid])['data']
+    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(text.encode())) + arg(TL_T, b'\x00'))
+    d['DebugDisplay'] = text; d['name'] = ''; d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
+    return rid
+
+
+@patch(GAMEWORLD, "Navigation: the main pages in a list down the left, the page's name and tabs in one top bar")
+def side_list(ctx):
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    try: pages, _ = full_plan(ctx.other(GLOBAL_NAV)); b = _bars(ctx.objs)
+    except LookupError as e: print(f'SKIP: side list: {e}'); return None
+    m, p, s, o = (b[n] for n in (MB, PB, SB, OB)); group = b['group']
+
+    # the 19 buttons
+    first = {sec[0][0]: title for title, sec in SECTIONS}; kids, holder = [], None
+    for i, (key, label, guid, _) in enumerate(pages):
+        own, name = KEEPS.get(key), KEEPS.get(key) or f'Olr{key}Button'
+        if key in first:
+            holder, _sd = m.add_ve(group, ['olr-rail-group'], '', 1763400001)
+            h = _heading(m, s, b['fixed'], holder, first[key]); button = _tab_button(m, b['fm'][own or 'SquadButton'], holder, name, guid, i, label, key)
+            m.refs[holder]['data']['m_Children'] = [{'rid': h}, {'rid': button}]; kids.append(holder)
+        else: kids.append(_tab_button(m, b['fm'][own or 'SquadButton'], group, name, guid, i, label, key))
+    old = m.children(group); m.refs[group]['data']['m_Children'] = [{'rid': k} for k in kids]
+    gone = old + [x['m_SerializedData']['rid'] for k in old for x in m.refs[k]['data']['m_SerializedDataOverride']]
+    if not drop_records(m, gone): print("SKIP: side list: FM's six buttons are still in use"); return None
+
+    # the bars change places; the badge comes first, with the club's name, above the list
+    _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
+    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
+    ch = p.refs[p.refs[b['crest']]['data']['m_Parent']['rid']]['data']['m_Children']
+    ch.remove({'rid': b['crest']}); ch.insert(ch.index({'rid': b['back']}), {'rid': b['crest']})
+    p.add_class(b['crest'], 'olr-crest')
+    club = p.refs[b['badge']]['data']['m_Parent']['rid']; p.add_class(club, 'olr-crest-club')
+    label = p.clone(s, b['name'], club, 1763400201, classes=['olr-crest-name']); p.sd(p.refs[label])['data']['name'] = ''
+    p.refs[club]['data']['m_Children'].append({'rid': label})
+    for r in m.R:                                   # words as written, not in capitals (also for a nation and when out of work)
+        if r['type']['class'] == 'SIText/UxmlSerializedData' and 'TextCase' in r['data']: r['data'].update(TextCase=0, TextCase_UxmlAttributeFlags=1)
+    for t in (m, p, o): t.save()
+    return f'{len(pages)} main pages in {len(SECTIONS)} groups'
