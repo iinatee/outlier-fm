@@ -283,7 +283,7 @@ internal static class Rail
         {
             if (!Up(e)) return;
             all.Add(e);
-            if (e.Q(null, "secondary-navigation-tab-text")?.TryCast<TextElement>()?.text == name) hit = e;
+            if (e.Q(null, "secondary-navigation-tab-text")?.TryCast<TextElement>()?.text?.StartsWith(name, StringComparison.Ordinal) == true) hit ??= e;
         }));
         return Submit(hit ?? (at >= 0 && at < all.Count ? all[at] : null));
     }
