@@ -493,6 +493,15 @@ def table_fixes(ctx):
     return f'{len(set(V.changed))} views' if V.changed else None
 
 
+# the Tactics table's columns that show only where there is room at 21:9, first in first (at 16:9 aspect169 ranks them all)
+TACTIC_SPARE = {
+    'TacticTeamSelectionTableViewOverviewSelectionInfo': ('match-load', 'stats-last-match-rating'),
+    'TacticTeamSelectionTableViewPossessionSelectionInfo': ('match-load', 'stats-last-match-rating'),
+    'TacticTeamSelectionTableViewBothSelectionInfo': ('morale-icon-only', 'stats-overall-appearances', 'match-load',
+                                                      'stats-last-match-rating'),
+}
+
+
 @patch(TABLE_VIEWS, 'Tables: Tactics, Squad and Player Search views rebuilt for 21:9')
 def table_views_rebuilt(ctx):
     """FM's built-in views on the most-used screens, rebuilt: each keeps the columns that belong to its screen, every
@@ -525,33 +534,41 @@ def table_views_rebuilt(ctx):
         setview(v, [mk(*x, frm=v) for x in spec])
     # ---- Tactics (team selection): what you pick a side on. Fitness, form, risk and this season's output stay; playing-time
     #      happiness, cards, player of the match, minutes, win ratio, training load and time missed (squad matters) go.
-    # A1214-S07 (A2 shot 11): the table runs ~30 px short, so name (min 140) was squeezed to "N. Capobia..." (needs ~165 with
-    # its icon and arrow). Name 175/165 (B10: 180 left ~29 spare); positions, match load, Av Rat and PI give back the
-    # width. Risk stays 100: at 92 "Increased" was cut (B10/06).
-    sel_tail = [('player-instructions', 32, 32), ('name', 175, 165, 1.0), ('positions', 110, 100), ('inf-team', 50, 40),
-        ('tactical-effectiveness-gauge', 80, 70), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 50, 44),
-        ('morale-icon-only', 46, 40), ('overall-injury-risk', 100, 96), ('form-with-value', 110, 110), ('average-rating', 60, 56),
+    # Beside the page list (0.10.20) the table's columns have about 1,515 units with one pitch (Nathan's screenshot of
+    # 22 Dec, 22:18) and an estimated 1,000 with both; the widths before added up to 1,654 and 1,191, so FM squeezed every
+    # column. The widths now are what the cells need, measured in that screenshot: role 69, position 62, five stars 71,
+    # the effectiveness gauge 61, "WB/M (L), AM (LC)" 108. The name (165 with its icon and arrow) takes what is spare.
+    # Ranked columns (TACTIC_SPARE) come in when there is room, such as with the pitch folded away: the last match's
+    # rating is in Form's bars already. Risk stays 100: at 92 "Increased" was cut (B10/06). tests/test_tactic_tables.py
+    sel_tail = [('player-instructions', 32, 32), ('name', 170, 165, 1.0), ('positions', 114, 100), ('inf-team', 50, 40),
+        ('tactical-effectiveness-gauge', 66, 64), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 44),
+        ('morale-icon-only', 44, 40), ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 58, 56),
         ('stats-overall-appearances', 55, 50), ('overall-goals', 44, 40), ('expected-goals', 50, 46), ('overall-assists', 44, 40), ('expected-assists', 50, 46),
         ('match-load', 64, 60), ('stats-last-match-rating', 92, 80)]
-    build('TacticTeamSelectionTableViewOverviewSelectionInfo', [('overview-position', 80, 60), ('ip-role', 92, 80), ('oop-role', 92, 80),
-        ('tactic-ability', 90, 80)] + sel_tail)
-    build('TacticTeamSelectionTableViewPossessionSelectionInfo', [('picked-position', 80, 60), ('picked-role', 92, 80),
-        ('role-ability', 90, 80)] + sel_tail)
-    # Both (two pitches, In and Out of Possession side by side) leaves the table about 1,200 wide, not the ~1,560 the shared
-    # columns need, so names were cut to an initial and every heading shortened. Its own set: both picked positions, ability
-    # and fit, readiness (condition, sharpness, fatigue, morale, risk, match load), form and appearances. Goals, xG, natural positions
-    # and player instructions are on the single-pitch views.
-    build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 80, 76), ('oop-position', 80, 76),
-        ('tactic-ability', 90, 80), ('name', 160, 150, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 80, 70),
+    build('TacticTeamSelectionTableViewOverviewSelectionInfo', [('overview-position', 64, 60), ('ip-role', 70, 68), ('oop-role', 70, 68),
+        ('tactic-ability', 84, 80)] + sel_tail)
+    build('TacticTeamSelectionTableViewPossessionSelectionInfo', [('picked-position', 64, 60), ('picked-role', 70, 68),
+        ('role-ability', 84, 80)] + sel_tail)
+    # Both (two pitches, In and Out of Possession side by side) has its own set: both picked positions, ability and fit,
+    # readiness (condition, sharpness, fatigue, morale, risk, match load), form and appearances. Goals, xG, natural
+    # positions and player instructions are on the single-pitch views.
+    build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 64, 60), ('oop-position', 64, 60),
+        ('tactic-ability', 84, 80), ('name', 165, 160, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 66, 64),
         ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 40), ('morale-icon-only', 40, 36),
-        ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 64, 56),
-        ('stats-overall-appearances', 55, 50), ('match-load', 70, 64),
+        ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 58, 56),
+        ('stats-overall-appearances', 55, 50), ('match-load', 64, 60),
         ('stats-last-match-rating', 92, 80)])
-    build('TacticTeamSelectionTableViewOverviewFitness', [('overview-position', 80, 60), ('ip-role', 92, 80), ('oop-role', 92, 80),
-        ('name', 200, 150, 2.0), ('positions', 140, 100, 1.0), ('inf-team', 50, 40), ('condition', 44, 40), ('sharpness', 44, 40),
-        ('fatigue-icon', 44, 40), ('overall-injury-risk', 100, 96), ('match-load', 84, 70), ('training-load-small', 105, 100),
-        ('injury-susceptibility-small', 105, 100), ('injury-time-missed', 110, 90),
-        ('stats-games-misssed-in-a-row', 60, 50), ('recurring-injury', 200, 120, 1.0)])
+    build('TacticTeamSelectionTableViewOverviewFitness', [('overview-position', 64, 60), ('ip-role', 70, 68), ('oop-role', 70, 68),
+        ('name', 175, 165, 2.0), ('positions', 120, 100, 1.0), ('inf-team', 50, 40), ('condition', 44, 40), ('sharpness', 44, 40),
+        ('fatigue-icon', 44, 40), ('overall-injury-risk', 100, 96), ('match-load', 72, 70), ('training-load-small', 100, 100),
+        ('injury-susceptibility-small', 100, 100), ('injury-time-missed', 96, 90),
+        ('stats-games-misssed-in-a-row', 56, 50), ('recurring-injury', 180, 120, 1.0)])
+    for v, spare in TACTIC_SPARE.items():
+        if v not in views: continue
+        o, tt = views[v]
+        for c in tt['m_tableView']['m_tableConfig']:
+            if c['m_columnID'] in spare: c['m_columnMetadata']['m_priority'] = spare.index(c['m_columnID']) + 1
+        o.save_typetree(tt)
     # ---- Squad screen (First Team table): each view sticks to its subject (SQUAD_VIEWS: widths from the texts, every
     #      column grows in proportion, aspect169 ranks the columns at both aspects).
     for v, spec in SQUAD_VIEWS.items():
