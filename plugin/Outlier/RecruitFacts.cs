@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// The recruitment pages (Targets, Scouting, Squad Planner, Deals; Nathan 22 Dec 2026 22:28 "a complete recruitment overhaul",
+// 22:44 "Build it as drawn"): what is known, free of Unity and FM types. RecruitRead.cs fills it from FM, RecruitRule.cs says
+// what follows from it, and the four plan files draw it. docs/superpowers/specs/2026-12-22-recruitment-overhaul-design.md
+//
+// Known* and *In: FM has answered. Until then a page says nothing about that part, never "none".
+
+[Flags] internal enum By { None = 0, Scouts = 1, Focus = 2, Shortlist = 4, Data = 8, Plan = 16 }
+
+// A player, ours or one found
+internal sealed class Prospect
+{
+    public readonly Named P = new(), Club = new();
+    public string Id = "", Words = "", Group = "", League = "";    // Words: FM's words for the positions; Group: the data's (CB, W...)
+    public int Mask;                                               // the best position, as FM's bit for it
+    public By By;
+    public double Age = double.NaN, Mins = double.NaN, Wage = double.NaN, Lo = double.NaN, Hi = double.NaN;   // Lo, Hi: the transfer value
+    public string WageText = "", ValueText = "", Grade = "", Report = "";
+    public (int Year, int Month, int Day) End;
+    public DealRule.Stars Now, Could;                              // FM's stars: ability now and what it may become
+    public int Score = -1, Peers, Days = -1, Suitors = -1;         // Days: since the last report; Suitors: clubs watching
+    public int[] Pct = Array.Empty<int>(), W = Array.Empty<int>(); // percentile a measure (-1 none), and the position's weights
+    public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
+    public object Tag;                                             // FM's player, for RecruitRead
+
+    public bool Known => P.Is;
+    public string Last => RecruitRule.Last(P.Name);
+    public double Value => double.IsNaN(Lo) ? Hi : double.IsNaN(Hi) ? Lo : (Lo + Hi) / 2;
+    public bool HasData => Score >= 0;
+}
+
+// A position of our tactic
+internal sealed class Need
+{
+    public int Mask, Places = 1;                                   // Places: how many play there
+    public Posn.Spot At;
+    public DealRule.Stars Level;                                   // FM's, for the position
+    public string Title = "", Body = "";                           // FM's own analysis of it, in the hint
+    public readonly List<Prospect> Own = new(), Targets = new();   // best first
+    public double Stars = double.NaN;                              // the level in stars
+    public double Urgency;
+    public int State;                                              // 3 needed most, 2 needed, 1 could be stronger, 0 well covered
+    public string Why = "";
+}
+
+internal sealed class Hunt { public string Name = "", Where = "", Who = "", State = ""; public int Found = -1, Near = -1; public bool Struggling, Done; }
+internal sealed class Spotter { public readonly Named P = new(); public string Job = "", On = ""; public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }
+
+// A deal under way
+internal sealed class Dealing
+{
+    public readonly Prospect P = new();
+    public readonly Named Club = new();
+    public bool In, Answer;                                        // Answer: it waits for ours
+    public string Fee = "", FeeMore = "", Kind = "", Status = "", Offer = "", Talks = "";   // Offer, Talks: FM's links to them
+    public double Sum = double.NaN;
+}
+
+// A club that looks for a player like ours (TransferRoom)
+internal sealed class Wanted { public readonly Named Club = new(); public string Words = "", As = "", Fits = ""; public int Mask, Count = -1; }
+
+internal sealed class Purse
+{
+    public string Sign = "", Per = "";
+    public double Transfer = double.NaN, Wages = double.NaN, Scouting = double.NaN, ScoutedThisMonth = double.NaN, ScoutedThisSeason = double.NaN;
+    public string Window = ""; public double WindowDays = double.NaN;
+    public double KeepsPercent = double.NaN;                       // of a sale
+    // with every deal under way done, as FM works them out
+    public double InCost = double.NaN, OutGain = double.NaN, After = double.NaN, InWages = double.NaN, OutWages = double.NaN, WagesAfter = double.NaN;
+    public string Range = "";                                      // the scouting range's name
+}
+
+internal sealed class Recruiting
+{
+    public string Club = "", Formation = "", Season = "";
+    public (int Year, int Month, int Day) Today;
+    public readonly Purse Purse = new();
+    public readonly List<Prospect> Own = new(), Found = new();     // Found: one entry a player, whoever found him or her
+    public readonly List<Need> Needs = new();
+    public readonly List<Hunt> Hunts = new();
+    public readonly List<Spotter> Scouts = new();
+    public readonly List<Dealing> Deals = new();
+    public readonly List<Wanted> Wanted = new();
+    public int WantedAll = -1, LeagueDeals = -1; public double LeagueSpent = double.NaN;
+    public bool OwnIn, FoundIn, HuntsIn, ScoutsIn, DealsIn, WantedIn, ListIn;
+    public readonly List<PlanBook.Entry> Plan = new();             // planned signings
+
+    public Need Of(string key) => Needs.FirstOrDefault(n => n.At.Key == key);
+    public Need NeedOf(Prospect p) => Needs.FirstOrDefault(n => n.Targets.Contains(p) || n.Own.Contains(p));
+    public bool Planned(Prospect p) => Plan.Any(e => e.Same(p));
+}
+
+// What is chosen on the pages
+internal sealed class RecruitView
+{
+    public string Pos = "", Sel = "";                              // the position, the player (Id)
+    public By From = By.None;                                      // None: all
+    public int Against;                                            // which of ours the pizza is over
+    public bool ByStars;                                           // the plot's scale
+}
+
+// The positions of a pitch, by FM's bits for them
+internal static class Posn
+{
+    internal sealed class Spot { public int Mask; public string Key = "", Pill = "", Title = "", Group = "", Many = "", One = ""; public float X, Y; public uint Ink; }
+
+    private const uint Gk = 0x7C4A8C, Back = 0x2F6FA8, Wide = 0x3F7D3F, Mid = 0x2F7F78, Att = 0x8A6A1C, Str = 0xA1532F;
+    private static Spot S(int mask, string key, string pill, string title, string one, string many, string group, float x, float y, uint ink) =>
+        new() { Mask = mask, Key = key, Pill = pill, Title = title, One = one, Many = many, Group = group, X = x, Y = y, Ink = ink };
+
+    internal static readonly Spot[] All =
+    {
+        S(1, "GK", "GK", "Goalkeeper", "goalkeeper", "goalkeepers", "GK", 0, 0, Gk),
+        S(4, "DR", "D (R)", "Right-back", "right-back", "right-backs", "FB", 1, 1, Back), S(16, "DC", "D (C)", "Centre-back", "centre-back", "centre-backs", "CB", 0, 1, Back),
+        S(8, "DL", "D (L)", "Left-back", "left-back", "left-backs", "FB", -1, 1, Back),
+        S(32, "WBR", "WB (R)", "Right wing-back", "right wing-back", "right wing-backs", "FB", 1, 1.6f, Wide), S(64, "WBL", "WB (L)", "Left wing-back", "left wing-back", "left wing-backs", "FB", -1, 1.6f, Wide),
+        S(128, "DM", "DM", "Defensive midfield", "defensive midfielder", "defensive midfielders", "DM", 0, 2, Wide),
+        S(256, "MR", "M (R)", "Right midfield", "right midfielder", "right midfielders", "W", 1, 3, Mid), S(1024, "MC", "M (C)", "Central midfield", "central midfielder", "central midfielders", "CM", 0, 3, Mid),
+        S(512, "ML", "M (L)", "Left midfield", "left midfielder", "left midfielders", "W", -1, 3, Mid),
+        S(2048, "AMR", "AM (R)", "Right wing", "right winger", "right wingers", "W", 1, 4, Att), S(8192, "AMC", "AM (C)", "Attacking midfield", "attacking midfielder", "attacking midfielders", "AM", 0, 4, Att),
+        S(4096, "AML", "AM (L)", "Left wing", "left winger", "left wingers", "W", -1, 4, Att), S(16384, "ST", "ST (C)", "Striker", "striker", "strikers", "ST", 0, 5, Str),
+    };
+
+    internal static Spot Of(int mask) { foreach (var s in All) if ((s.Mask & mask) != 0) return s; return null; }
+    internal static Spot Named(string key) { foreach (var s in All) if (s.Key == key) return s; return null; }
+
+    // FM's words ("D/WB (L)", "DM, M (RL)", "AM (C), ST (C)", "GK") and Outlier's own short ones ("DC", "WBL"): the bits of
+    // all of them. 0: not read (another language)
+    internal static int Parse(string words)
+    {
+        int m = 0;
+        foreach (string part in (words ?? "").ToUpperInvariant().Split(','))
+        {
+            string p = part.Trim(), sides = "";
+            int a = p.IndexOf('('), b = p.IndexOf(')');
+            if (a >= 0) { sides = p.Substring(a + 1, Math.Max(0, (b < 0 ? p.Length : b) - a - 1)); p = p.Substring(0, a); }
+            foreach (string l0 in p.Split('/'))
+            {
+                string l = l0.Trim(), s = sides;
+                if (Named(l) is { } own) { m |= own.Mask; continue; }
+                if (l == "") continue;
+                if (l is "S" or "F" or "CF" or "STC") { m |= 16384; continue; }
+                if (l is "AM" or "M" or "D" && s == "") s = "C";
+                if (l == "ST") { m |= 16384; continue; }
+                foreach (char c in s) if (Named(l + c) is { } x) m |= x.Mask;
+            }
+        }
+        return m;
+    }
+
+    // The first position named: FM puts the best one first
+    internal static int First(string words)
+    {
+        foreach (string part in (words ?? "").Split(',')) { int m = Parse(part); if (m != 0) return Lowest(m); }
+        return 0;
+    }
+    private static int Lowest(int m) => m & -m;
+
+    // Which of the tactic's positions someone belongs to: the one nearest on the pitch to the best position. A goalkeeper is
+    // only ever one. all: every position the player can play, for a tie between two near ones.
+    internal static Need Nearest(IEnumerable<Need> needs, int mask, int all = 0)
+    {
+        var me = Of(mask);
+        if (me == null) return null;
+        Need best = null; float least = float.MaxValue;
+        foreach (var n in needs)
+        {
+            if ((n.At.Mask == 1) != (me.Mask == 1)) continue;
+            float d = Math.Abs(n.At.Y - me.Y) + 2 * Math.Abs(n.At.X - me.X);
+            if (d > 0 && (n.At.Mask & all) != 0) d *= 0.5f;
+            if (d < least - 0.001f) { least = d; best = n; }
+        }
+        return best;
+    }
+}
