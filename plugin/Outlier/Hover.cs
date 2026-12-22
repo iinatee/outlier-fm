@@ -69,7 +69,7 @@ internal static class Hover
     // A card being read: its section and the values asked for.
     private sealed class Card
     {
-        public VisualElement Host, Section, Grid, Box; public Label Placeholder;
+        public VisualElement Host, Section, Grid, Box; public Label Placeholder; public VisualElement Waiting;
         public float[] Values;
         public int Asked, Got;
         public float Since, FmShowAt, ShownAt = -1f, BuiltAt = -1f;
@@ -205,7 +205,9 @@ internal static class Hover
         // Placeholder while the numbers arrive (and while the league read finishes).
         card.Grid = grid;
         card.Section = Section(host, card.Full);
-        card.Placeholder = Lbl(card.Section, card.Full ? "Reading player data…" : "OUTLIER DATA · reading your league, ready in a moment", 11, Muted);
+        // 0.10.18: with the passing move over it where the strip has its full height
+        if (card.Full) (card.Waiting, card.Placeholder) = Loader.Wait(card.Section, "Reading player data…", 220f, true);
+        else card.Waiting = card.Placeholder = Lbl(card.Section, "OUTLIER DATA · reading your league, ready in a moment", 11, Muted);
         HideUntilSettled(host, now);
         Measure(card);
         if (_notes < 8) { var who = Fm.Text(Fm.Describe(player)); Note($"hover: card for {who.Substring(0, Math.Min(120, who.Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}"); }
@@ -641,7 +643,7 @@ internal static class Hover
         c.BuiltAt = now;
         try
         {
-            c.Placeholder?.RemoveFromHierarchy();
+            c.Waiting?.RemoveFromHierarchy();
             c.Box.style.opacity = new StyleFloat(StyleKeyword.Null);
             Fade.In(c.Box, FadeTime, 0f);   // at once if Fade has no room
         }

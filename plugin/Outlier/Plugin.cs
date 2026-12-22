@@ -45,6 +45,7 @@ public class Plugin : BasePlugin
             Out.Line($"version: FM {fm} is not a version this build was made for ({string.Join(", ", Settings.KnownFm)}); running anyway (RunOnUnknownFmVersion = true)");
         }
         Fade.Enabled = Settings.On("Transitions");
+        Loader.On = Settings.On("LoadingAnimation");
         var h = new Harmony(Guid);
         try { LayoutGuardFm.Install(h); }
         catch (Exception e) { Out.Line("guard: could not install its log hooks: " + e); }

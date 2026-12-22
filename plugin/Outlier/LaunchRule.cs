@@ -14,6 +14,9 @@ internal static class LaunchRule
     internal static bool MayMoveOn(int clip, IReadOnlyList<bool> skippable, bool seenOnce) =>
         seenOnce && clip >= 0 && clip < skippable.Count && skippable[clip];
 
+    // The film that stays up until FM has loaded: the last of the list (0.10.18, BootScreen)
+    internal static bool Last(int clip, int count) => count > 1 && clip == count - 1;
+
     internal const string Header = "started\tversion\tskip_on\tmoved_on\tplugin_s\tvideos_s\tvideos_end_s\tmenu_s\tclips";
 
     // One launch as a row of launch.tsv. Every time is in seconds since FM's process started; -1: not seen.
