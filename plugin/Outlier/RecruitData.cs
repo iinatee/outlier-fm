@@ -30,6 +30,7 @@ internal static class RecruitData
     // switch never showed). It serves players, staff and shortlists; its two switches between the player table and a shortlist's
     // (club, national team) tell which.
     private const string Main = "main-container", Filters = "search-top-section-visible", Shortlist = "shortlist-top-section-visible";
+    private const string Table = "playertable";
     private static readonly string[] Tables = { "BindableSwitchElement-ClubTeam-IsShortlist", "BindableSwitchElement-NationalTeam-IsShortlist" };
     private const float Head = 28f, TitleH = 36f, Pad = 12f, RowPad = 6f, SideW = 522f, Gap = 14f, FieldH = 33f, FontSize = 15f;
 
@@ -50,7 +51,7 @@ internal static class RecruitData
     private static bool _comparing;
 
     // FM's page
-    private static VisualElement _root, _frame, _head, _left;
+    private static VisualElement _root, _frame, _head, _own, _left;
     private static readonly List<VisualElement> Hidden = new();       // FM's parts the list stands in for
     private static readonly List<StreamedListView> Lists = new();
     private static IntPtr _list;                  // FM's rows when last looked at
@@ -61,7 +62,8 @@ internal static class RecruitData
     private static Il2CppSystem.Collections.IList _from;               // FM's rows whose names are still to be asked, from _next on
     private static int _next;
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> NameHandles = new();
-    private static bool _said;
+    private static bool _said, _bySight;
+    private static float _playersAt;               // since when the page shows the players and waits for its place; -1 = not
     private static int _named, _nameAsks;
     private static float _namedAt;
 
@@ -90,7 +92,7 @@ internal static class RecruitData
 
     // ---- FM opens the page -----------------------------------------------------------------------------------------------
 
-    public static bool Wants(string nm) => nm == Tables[0] || nm == Tables[1];
+    public static bool Wants(string nm) => nm == Table || nm == Tables[0] || nm == Tables[1];     // the table too: more than one way to find the page
 
     // Asked for every switch FM turns while it fills a page
     public static void Turned(VisualElement turner)
@@ -105,37 +107,32 @@ internal static class RecruitData
         VisualElement root = null;
         var a = turner.hierarchy.parent;
         for (int up = 0; up < 16 && a != null; up++, a = a.hierarchy.parent) if (a.name == Main) { root = a; break; }
+        if (root != null && turner.name == Table && root.Q(Filters, (string)null) == null) return;     // another of FM's player tables
         if (root == null || _left != null && _left.Pointer == root.Pointer) return;
         if (_root == null || _root.Pointer != root.Pointer)
         {
             Drop();
-            _root = root; _mountedAt = Time.realtimeSinceStartup; _goneAt = -1f; _look = 0f; _said = false;
+            _root = root; _mountedAt = Time.realtimeSinceStartup; _goneAt = -1f; _look = 0f; _playersAt = -1f; _said = _bySight = false;
         }
         if (_bar != null) return;
         try { if (Players()) Mount(); }
         catch (Exception e) { Fail(e); }
     }
 
-    // The page as it stands shows the players' table: not staff, and not a shortlist
+    // The page as it stands shows the players' table: not staff, and not a shortlist. FM makes a side of a switch only when it
+    // is first shown, so a side's place among the children says nothing (0.10.17 to 0.10.20 went by it, took the players for
+    // staff, and the switch never showed): it goes by what the switches show, and failing that by the table itself on screen.
     private static bool Players()
     {
-        foreach (var nm in Tables)
-        {
-            var sw = _root.Q(nm, (string)null)?.TryCast<BindableSwitchElement>();
-            if (sw == null || !sw.IsVisible(0) || sw.IsVisible(1)) continue;
-            bool seen = true;
-            VisualElement e = sw;
-            for (var up = e.hierarchy.parent; seen && up != null && e.Pointer != _root.Pointer; e = up, up = up.hierarchy.parent)
-            {
-                if (up.TryCast<BindableSwitchElement>() is { } outer) seen = outer.IsVisible(outer.hierarchy.IndexOf(e));
-                else if (up.TryCast<SIVisible>() is { } part) seen = part.Value;
-            }
-            if (seen) return true;
-        }
-        return false;
+        string club = States(Tables[0]), nation = States(Tables[1]);
+        if (club is "0/0/1/" or "0/0/" || nation is "0/1/1/" or "0/1/") return Lit(_root.Q(club is "0/0/1/" or "0/0/" ? Tables[0] : Tables[1], (string)null));
+        // seen once: it stays until another table is there in its place (the list itself hides FM's)
+        if (_bySight) return _bySight = !Seen("nonplayertable") && !Seen("playertableshortlist");
+        return _bySight = Seen(Table);
     }
 
-    // for the log: which side each switch above a table shows, from the inside out
+    // Which sides each switch above a table shows, from the inside out: shortlist?/national team?/players? (the last not at FM's
+    // smallest size, where #playertablevisible tells)
     private static string States(string nm)
     {
         var e = _root.Q(nm, (string)null);
@@ -146,13 +143,43 @@ internal static class RecruitData
         return s;
     }
 
+    // Nothing of FM's between it and the page is off (Outlier's own hiding aside)
+    private static bool Lit(VisualElement e)
+    {
+        for (; e != null && e.Pointer != _root.Pointer; e = e.hierarchy.parent)
+            if (e.TryCast<SIVisible>() is { } part && !part.Value) return false;
+        return true;
+    }
+
+    // A table of FM's laid out at a table's size (the players', a shortlist's and the staff's have names of their own)
+    private static bool Seen(string name)
+    {
+        var found = _root.Query<VisualElement>(name, (string)null).ToList();
+        for (int i = 0; i < found.Count; i++)
+        {
+            var r = found[i].worldBound;
+            if (!(r.width > 300 && r.height > 100)) continue;
+            bool on = true;
+            for (var e = found[i]; on && e != null && e.Pointer != _root.Pointer; e = e.hierarchy.parent) on = e.resolvedStyle.display != DisplayStyle.None;
+            if (on) return true;
+        }
+        return false;
+    }
+
     private static void Mount()
     {
         if (_bar != null) return;
         var filters = _root.Q(Filters, (string)null);
         _frame = filters?.Q("clear-filter-enabled", (string)null)?.hierarchy.parent?.hierarchy.parent;     // "Filters" at the left, FM's three buttons at the right
-        if (_frame == null) return;                     // not made yet: looked for again (Tick)
-        _head = _frame.hierarchy.childCount > 1 ? _frame.hierarchy[0] : null;
+        if (_frame == null)
+        {
+            if (_playersAt < 0 || Time.realtimeSinceStartup - _playersAt < 1.5f) return;      // not made yet: looked for again (Tick)
+            // not FM's row as known: a row of its own above the page
+            _frame = _own = new VisualElement { name = "olr-recruit-row" };
+            _own.style.flexDirection = FlexDirection.Row; _own.style.flexShrink = 0; _own.style.marginBottom = 10;
+            _root.hierarchy.Insert(0, _own);
+        }
+        _head = _own == null && _frame.hierarchy.childCount > 1 ? _frame.hierarchy[0] : null;
         if (_head != null) _head.style.display = DisplayStyle.None;       // the switch stands where its one word did
         _bar = new VisualElement();
         _bar.style.flexDirection = FlexDirection.Row;
@@ -160,7 +187,7 @@ internal static class RecruitData
         _bar.style.alignItems = Align.Center; _bar.style.flexShrink = 1; _bar.style.minWidth = 0; _bar.style.marginRight = 12;
         _frame.hierarchy.Insert(0, _bar);
         Show();
-        Note($"Player Database found, the switch is on it{(Open ? ", the data list shown" : "")}");
+        Note($"Player Database found ({(_bySight ? "by its table" : States(Tables[0]) + ", " + States(Tables[1]))}), the switch is {(_own == null ? "in FM's row" : "in a row of its own")}{(Open ? ", the data list shown" : "")}");
     }
 
     // The same page turned to staff or a shortlist: FM's as it was; the switch comes back with the players
@@ -181,11 +208,11 @@ internal static class RecruitData
         ClearPage();
         if (Open)
         {
-            bool after = false;
+            bool after = _root.Q(Filters, (string)null) == null;
             for (int i = 0; i < _root.hierarchy.childCount; i++)
             {
                 var c = _root.hierarchy[i];
-                if (c.name == Filters) after = true; else if (after && c.name != Shortlist) Hidden.Add(c);     // the table, and the tiles under it
+                if (c.name == Filters) after = true; else if (c.name == "olr-recruit-row") continue; else if (after && c.name != Shortlist) Hidden.Add(c);     // the table, and the tiles under it
             }
             foreach (var e in Hidden) e.style.display = DisplayStyle.None;
             _page = new VisualElement { name = "olr-recruit" };
@@ -226,12 +253,12 @@ internal static class RecruitData
         foreach (var e in Hidden) try { e.style.display = StyleKeyword.Null; } catch { }
         Hidden.Clear();
         if (_head != null) try { _head.style.display = StyleKeyword.Null; } catch { }
-        foreach (var e in new[] { _bar, _page }) try { e?.RemoveFromHierarchy(); } catch { }
+        foreach (var e in new[] { _bar, _page, _own }) try { e?.RemoveFromHierarchy(); } catch { }
         ClearPage();
         BarKeep.Clear();
         Fm.Release(NameHandles); _from = null;
         Lists.Clear(); _list = IntPtr.Zero; _listN = -1; _listKnown = false; _search = false;
-        _root = _frame = _head = _bar = null;
+        _root = _frame = _head = _own = _bar = null;
         RecruitStore.ScopeGone();
     }
 
@@ -275,11 +302,11 @@ internal static class RecruitData
                 if (!Players())
                 {
                     if (!_said && now - _mountedAt > 4f) { _said = true; Note("FM's search page is open without the players' table (staff or a shortlist): left as it is; " + string.Join(", ", Tables.Select(States))); }
-                    if (_said) _mountedAt = now;
+                    _playersAt = -1f;
                     return;
                 }
+                if (_playersAt < 0) _playersAt = now;
                 Mount();
-                if (_bar == null && now - _mountedAt > 4f) { Note("FM's filter bar is not the one this was made for: page left as it is"); _left = _root; Drop(); }
                 return;
             }
             if (RecruitStore.Broken) { _left = _root; Drop(); return; }
@@ -295,7 +322,7 @@ internal static class RecruitData
     {
         if (!Players()) { Unmount(); return; }
         if (Lists.Count == 0)
-            foreach (var nm in new[] { "playertable" })
+            foreach (var nm in new[] { Table })
             {
                 var found = _root.Query<VisualElement>(nm, (string)null).ToList();
                 for (int i = 0; i < found.Count; i++) if (found[i].TryCast<StreamedListView>() is { } l) { Lists.Add(l); RecruitStore.ScopeOf(l); }
