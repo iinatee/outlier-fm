@@ -165,8 +165,7 @@ internal static class Contracts
         _panel.Add(sv);
         _list = sv.contentContainer;
         _view = sv.contentViewport;
-        _status = Lbl(_list, "Reading the contracts...", 12, Muted);
-        _status.style.marginTop = 10; _status.style.marginLeft = 4;
+        Loader.Wait(_list, "Reading the contracts…", 264f, false);   // 0.10.18; the rows' first drawing clears the list
         _foot = new VisualElement();
         _foot.style.flexShrink = 0;
         _panel.Add(_foot);

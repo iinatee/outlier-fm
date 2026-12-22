@@ -70,6 +70,7 @@ internal static class Settings
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
+        new("LoadingAnimation", "The small passing move (three passes and a goal) on Outlier's panels that are still reading and on the loading screens. Off: the words only."),   // 0.10.18
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("SmoothScreens", "A screen FM opens appears once, filled, with one fade: it stays out of sight for the few frames FM needs to fill it, about a third of a second at most (0.6 s where the game itself stalls). Off: it is there at once and fills in view. Goes with Transitions."),   // 0.10.17
         new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
@@ -95,6 +96,8 @@ internal static class Settings
             "Move FM's start-up videos on by themselves, as a mouse click does: only the ones FM lets you skip (the licences video plays in full), " +
             "and only once they have been seen through on this PC. FM starts loading its menu after them, so the menu is up sooner. " +
             "Off: FM plays them all. Each launch is timed either way, in outlier-probe\\launch.tsv.").Value;
+        BootScreen.On = cfg.Bind("Launch", "OutlierStartScreen", true,
+            "Outlier's loading screen over FM's last start-up film, while FM loads its menu. Off: FM's film.").Value;
         RunOnUnknownFm = cfg.Bind("Safety", "RunOnUnknownFmVersion", false,
             "Run the plugin on an FM version it wasn't made for (" + string.Join(", ", KnownFm) + "). Off by default: after an FM update " +
             "the plugin stays off and FM shows its own views until an Outlier release for that version.").Value;

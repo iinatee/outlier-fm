@@ -16,6 +16,8 @@ public class LaunchRuleTests
     [Fact] public void Nothing_moves_on_until_the_clips_have_been_seen_through_once() => Assert.False(LaunchRule.MayMoveOn(0, Fm, false));
     [Theory] [InlineData(-1)] [InlineData(4)]
     public void Outside_the_list_nothing_moves_on(int clip) => Assert.False(LaunchRule.MayMoveOn(clip, Fm, true));
+    [Theory] [InlineData(0, 4, false)] [InlineData(2, 4, false)] [InlineData(3, 4, true)] [InlineData(0, 1, false)] [InlineData(-1, 0, false)]
+    public void Only_the_last_film_is_the_one_fm_loads_behind(int clip, int count, bool yes) => Assert.Equal(yes, LaunchRule.Last(clip, count));
     [Fact] public void No_list_nothing_moves_on() => Assert.False(LaunchRule.MayMoveOn(0, new bool[0], true));
 
     [Fact]

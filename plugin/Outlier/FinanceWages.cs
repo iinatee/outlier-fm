@@ -1232,8 +1232,8 @@ internal static class FinanceWages
         HeadRow(_left, cols.Select(c => (c.Item1.ToUpperInvariant(), c.Item2, c.Item3)).ToArray());
         if (list == null || list.Count == 0)
         {
-            var msg = Lbl(_left, list == null ? "Reading the club's players and their contracts..." : "No player of the club has this squad status in FM.", 12, Muted);
-            msg.style.marginTop = 10; msg.style.marginLeft = 6;
+            if (list == null) Loader.Wait(_left, "Reading the club's players and their contracts…", 264f, false);   // 0.10.18
+            else { var msg = Lbl(_left, "No player of the club has this squad status in FM.", 12, Muted); msg.style.marginTop = 10; msg.style.marginLeft = 6; }
         }
         else
         {
