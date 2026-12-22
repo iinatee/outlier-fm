@@ -32,6 +32,7 @@
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
     <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />
     <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
+    <Compile Include="../Outlier/TransferPlan.cs" Link="Plugin/TransferPlan.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />

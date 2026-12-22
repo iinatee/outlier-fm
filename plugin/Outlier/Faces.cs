@@ -25,10 +25,14 @@ namespace Outlier;
 // then asked for its own copy at each of the sizes Outlier's rows have, in whole points of the screen (FaceSize.Px).
 //
 // Until the picture comes (or where there is none) the circle holds a quiet head and shoulders.
+//
+// 0.10.14: club badges the same way (Crest), from FM's template TeamIcon24px: a row that names a club has its badge as FM's
+// own rows do. Kept a club, so a list of 50 deals fetches each club's once.
 internal static class Faces
 {
     private const string Guid = "a3126e03e5bea6348ba86f23b5c5d7de";   // FM's PersonPicture
-    private const int MaxLive = 8;       // FM templates fetching at once
+    private const string CrestGuid = "3d16f4ed68aaefd46a59beaafd3e2066";   // FM's TeamIcon24px
+    private const int MaxLive = 12;      // FM templates fetching at once
     private const int MaxKept = 3000;    // players kept (about 11 KB each); past it all are let go and fetched as asked for
     private const float Large = 160f;    // FM's image off screen, in units: over FM's 128 points, so it shows its full picture
     private const float Settle = 0.25f;  // an image must stay the same this long (FM makes it to its new size after 0.1 s)
@@ -42,6 +46,7 @@ internal static class Faces
         public Texture2D[] Tex;   // one a size (FaceSize.All)
         public int Tries;
         public float RetryAt, At;
+        public bool Crest;        // a club's badge, not a player
     }
 
     private sealed class Slot
@@ -49,6 +54,7 @@ internal static class Faces
         public VisualElement El;
         public float Size;
         public bool Boxed;           // its size is in whole points of the screen
+        public bool Crest;
         public Func<string> Id;
         public Func<Il2CppSystem.Object> Find;
         public VisualElement View;   // the scrolling list it is in, if any
@@ -69,9 +75,9 @@ internal static class Faces
     private static readonly List<Slot> Waiting = new();
     private static readonly List<Source> Live = new();
     private static readonly List<object> Keep = new();
-    private static VisualTreeAsset _vta;
-    private static bool _failed;
-    private static int _at, _errors, _firsts, _sums;
+    private static VisualTreeAsset _vta, _crests;
+    private static bool _failed, _noCrests;
+    private static int _at, _errors, _firsts, _crestFirsts, _sums;
     // for the log: one line a batch
     private static int _done, _none;
     private static double _startMs, _startMax;
@@ -94,19 +100,31 @@ internal static class Faces
     internal static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find)
     {
         if (parent == null || size <= 0f || !Settings.On("PlayerPictures")) return null;
-        var e = new VisualElement { name = "olr-face" };
+        return Add(parent, size, id, find, false);
+    }
+
+    // A club's badge in a row: its shape as it is, nothing behind it, and an empty place where FM has none. find: FM's team.
+    internal static VisualElement Crest(VisualElement parent, float size, string raw, string name, Func<Il2CppSystem.Object> find)
+    {
+        string id = Id(raw, name);
+        return parent == null || size <= 0f || id == null ? null : Add(parent, size, () => "c" + id, find, true);
+    }
+
+    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest)
+    {
+        var e = new VisualElement { name = crest ? "olr-crest" : "olr-face" };
         e.pickingMode = PickingMode.Ignore;
         var s = e.style;
         s.flexShrink = 0;
-        s.backgroundColor = new Color(1f, 1f, 1f, 0.12f);   // FM's own ground for it (colours-alpha-light-12)
+        if (!crest) s.backgroundColor = new Color(1f, 1f, 1f, 0.12f);   // FM's own ground for it (colours-alpha-light-12)
         bool boxed = Scale(parent);
-        Box(e, size);
+        Box(e, size, crest);
         parent.Add(e);
         // one made for another screen scale is shown until its new one is there
         bool shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && f.Tex != null && Put(e, f, size);
         if (shown && f.State == St.Ready) return e;
-        if (!shown) Blank(e, size);
-        if (!_failed) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Id = id, Find = find });
+        if (!shown && !crest) Blank(e, size);
+        if (!_failed && !(crest && _noCrests)) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Crest = crest, Id = id, Find = find });
         return e;
     }
 
@@ -131,12 +149,12 @@ internal static class Faces
         return true;
     }
 
-    private static void Box(VisualElement e, float size)
+    private static void Box(VisualElement e, float size, bool crest)
     {
         float w = FaceSize.Width(size, _scale);
         var s = e.style;
         s.width = w; s.height = w; s.marginRight = FaceSize.Pad(size, _scale);
-        KeyFindings.Radius(e, w / 2f);
+        if (!crest) KeyFindings.Radius(e, w / 2f);
     }
 
     private static string SafeId(Func<string> id) { try { return id?.Invoke(); } catch { return null; } }
@@ -212,13 +230,13 @@ internal static class Faces
         {
             if (_at >= Waiting.Count) _at = 0;
             var s = Waiting[_at];
-            if (Gone(s, now)) { Waiting.RemoveAt(_at); continue; }
+            if (Gone(s, now) || (s.Crest && _noCrests)) { Waiting.RemoveAt(_at); continue; }
             _at++;
             if (s.OffAt >= 0f) continue;
-            if (!s.Boxed && Scale(s.El)) { s.Boxed = true; Box(s.El, s.Size); }
+            if (!s.Boxed && Scale(s.El)) { s.Boxed = true; Box(s.El, s.Size, s.Crest); }
             string id = SafeId(s.Id);
             if (id == null) continue;
-            if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now }; }
+            if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now, Crest = s.Crest }; }
             if (f.State == St.Ready && Put(s.El, f, s.Size)) { Waiting.RemoveAt(--_at); continue; }
             if (f.State == St.None && now >= f.RetryAt && f.Tries < 3) f.State = St.Wanted;
             // one a frame; the rows on screen first, the rest of a list while nothing on screen is waiting
@@ -265,8 +283,9 @@ internal static class Faces
         VisualElement el = null;
         try
         {
-            if (_vta == null && !Load()) return;
-            var tree = _vta.Instantiate();
+            var vta = s.Crest ? Crests() : _vta;
+            if (vta == null && (s.Crest || !Load())) { if (s.Crest) f.State = St.None; return; }
+            var tree = (vta ?? _vta).Instantiate();
             var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
             el = wrapped.Item1 ?? tree;
             el.pickingMode = PickingMode.Ignore;
@@ -279,7 +298,7 @@ internal static class Faces
             Bindings.Key key;
             if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrface"));
             else { var span = Fm.Span("olrface" + (++_seq)); key = Fm.B.Create(ref span); }
-            var pspan = Fm.Span("person");
+            var pspan = Fm.Span(s.Crest ? "team" : "person");   // the name FM's template takes it by
             Fm.B.Set(ref key, ref pspan, Fm.AsTyped(who));
             wrapped.Item2?.Bind(ref key);
             Live.Add(new Source { For = f, El = el, Root = wrapped.Item2, At = now });
@@ -346,7 +365,7 @@ internal static class Faces
                 s.For.State = St.Ready;
                 _done++;
             }
-            if (_firsts++ < 3) Out.Line($"faces: a picture in {(now - s.At) * 1000f:0} ms ({how}; {_scale:0.000} points a unit; FM's '{seen}')");
+            if (s.For.Crest ? _crestFirsts++ < 2 : _firsts++ < 3) Out.Line($"faces: a {(s.For.Crest ? "badge" : "picture")} in {(now - s.At) * 1000f:0} ms ({how}; {_scale:0.000} points a unit; FM's '{seen}')");
             Drop(s);
             return true;
         }
@@ -474,6 +493,15 @@ internal static class Faces
         _failed = true;
         Out.Line("faces: FM's player picture template did not load; rows keep the plain circle");
         return false;
+    }
+
+    private static VisualTreeAsset Crests()
+    {
+        if (_crests != null || _noCrests) return _crests;
+        try { _crests = PlayerIcon.LoadTemplate(CrestGuid, Keep); } catch (Exception e) { Error("badge template", e); }
+        _noCrests = _crests == null;
+        Out.Line(_noCrests ? "faces: FM's club badge template did not load; rows name the club only" : "faces: FM's club badge template loaded");
+        return _crests;
     }
 
     private static void Summary()
