@@ -3,7 +3,8 @@ hard to comprehend what 2/6 is when it's out of 20."
 
 FM hands its screens each foot as a number up to 20 (Footedness.LeftFootedness and RightFootedness) and FootednessDataCollection
 squeezes it into six steps (up to 4, 8, 11, 14, 17, 20), drawn as six bars. Here the bars make way for the number itself, coloured as an
-attribute of that value is; FM's word for the foot stays where FM has one.
+attribute of that value is. FM's word for the foot stays where FM has one, bold and in the number's colour (Nathan, 22 Dec 22:13: "Colour
+the word as well as attribute and embolden it").
 - FootednessStepperWithBorderCell: the profile's attribute page, the info and compact blocks, the comparison, the Tactics pitch's tooltip
 - PlayerAttributesTooltipBlock: the player pop-up
 - FootednessTile_4x2: the Footedness tile
@@ -13,6 +14,7 @@ import copy
 from engine import BOOL_T, DATA_COLLECTIONS, GAMEWORLD, KEY_T, STR_T, arg, asset_arg, patch, path_vf_arg, vs
 from negotiation import _bare, _kind, _parent
 from popup import Unexpected, _cut, _data, _only, _open, _set, _swap
+from rework import _move
 
 ATTRIBUTES = '6ca49d57d37736844bf51500ea465cca'    # FM's NonPlayerAttributeDataCollection: the colour class of an attribute's value
 FM_STEPS = [4, 8, 11, 14, 17, 20]
@@ -22,6 +24,7 @@ FILL = 'data_display-graphs-stepper-step_indicator-type-checked-size-small-'
 BANDS = ((4, FILL + 'very-high'), (7, FILL + 'high'), (9, 'contract-negotiations-tab-value-changed-icon-medium-circle'),
          (11, FILL + 'above-average'), (13, FILL + 'below-average'), (15, FILL + 'low'), (20, FILL + 'very-low'))
 UID = 1791001000
+PLAIN = ('global-text-primary',)                    # a colour of the word's own would hide the number's
 
 
 def _number(t, src, text, parent, uid, path, classes=()):
@@ -35,6 +38,11 @@ def _number(t, src, text, parent, uid, path, classes=()):
     n = _bare(t, *text, box, uid + 1, ['content-no-wrap', 'body-md-strong'], 'OlrFootNumberText')
     _data(t, n)['TextBinding']['m_direct']['Path']['m_path'] = path
     return box
+
+
+def _word(t, word, box, old, new):
+    """FM's word for the foot in front of the number, in its colour"""
+    _swap(t, word, [*PLAIN, *old], new); _move(t, word, box, 0)
 
 
 def _steppers(t, n):
@@ -51,9 +59,10 @@ def _text_at(t, path):
 def cell(ctx):
     src, t = _open(ctx, 'TacticsPositionCombined'), _open(ctx, 'FootednessStepperWithBorderCell')
     bars, = _steppers(t, 1); word = _text_at(t, 'footednessString')
-    _number(t, src, (t, word), _parent(t, word), UID, 'footednessValue', ['margin-left-8', 'flex-no-shrink-class'])
+    box = _number(t, src, (t, word), _parent(t, word), UID, 'footednessValue', ['row-direction-normal', 'flex-no-shrink-class'])
+    _word(t, word, box, ['body-md'], ['body-md-strong', 'margin-right-8'])
     _cut(t, bars); t.save()
-    return 'number after the word'
+    return 'word and number, one colour'
 
 
 @patch(GAMEWORLD, 'Player pop-up: each foot as a number out of 20')
@@ -77,7 +86,9 @@ def tile(ctx):
     bars = _steppers(t, 2)
     for n, side in enumerate(('Left', 'Right')):
         word = _text_at(t, 'Player.Footedness.%sFootednessString' % side)
-        _number(t, src, (t, word), _parent(t, word), UID + 200 + 10 * n, 'Player.Footedness.%sFootedness' % side)
+        classes = [c for c in t.refs[_parent(t, word)]['data']['m_Classes'] if c.startswith('states-foot')]      # which side it aligns to
+        box = _number(t, src, (t, word), _parent(t, word), UID + 200 + 10 * n, 'Player.Footedness.%sFootedness' % side, classes)
+        _word(t, word, box, [], [])
     for r in bars: _cut(t, r)
     t.save()
     return 'both feet'
