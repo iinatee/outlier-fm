@@ -36,6 +36,7 @@
     <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
     <Compile Include="../Outlier/WageTable.cs" Link="Plugin/WageTable.cs" />
     <Compile Include="../Outlier/TransferPlan.cs" Link="Plugin/TransferPlan.cs" />
+    <Compile Include="../Outlier/RecruitPlan.cs" Link="Plugin/RecruitPlan.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />
