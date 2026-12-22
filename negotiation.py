@@ -23,15 +23,16 @@ from engine import GLOBAL, GAMEWORLD, TILE_LAYOUTS, Tree, Unused, patch
 import copy
 import struct
 
-# The page beside the talks panel is 23 columns by 10 rows at 3440 x 1440 (pitch 82.03 UI units, gap 16.4).
+# The page beside the talks panel is 21 columns by 10 rows at 3440 x 1440 with the main page list (navigation.py) at its
+# left; 23 before it (pitch 82.03 UI units, gap 16.4). A pinned layout wider than the page would not be drawn whole.
 REPORT, INFO, WAGE, TERMS = 'PortalPlayerReport', 'Contract Negotiation Other Info Block', 'Wage Budget Impact Block', 'Contract Negotiation Contents Block'
 BUDGETS, PLAYING, PROMISES = 'RecruitmentBudgets', 'Playing Time', 'Contract Negotiation Promises Block'
 OFFER, OFFER_TERMS = 'Transfer Offer Status Block', 'Transfer Offer Terms Block'
 # FM keeps two rows for its transfer budget card, empty except when a player from another club signs: its lines are in the wage
 # budget card here (wage_card)
-CONTRACT_PLAN = {REPORT: (0, 0, 5, 4), INFO: (0, 4, 5, 2), WAGE: (0, 6, 5, 4), TERMS: (5, 0, 18, 10)}
-PROMISES_PLAN = {REPORT: (0, 0, 5, 4), PLAYING: (0, 4, 5, 4), BUDGETS: (0, 8, 5, 2), PROMISES: (5, 0, 18, 10)}
-TRANSFER_PLAN = {OFFER: (0, 0, 7, 8), BUDGETS: (0, 8, 7, 2), OFFER_TERMS: (7, 0, 16, 10)}
+CONTRACT_PLAN = {REPORT: (0, 0, 5, 4), INFO: (0, 4, 5, 2), WAGE: (0, 6, 5, 4), TERMS: (5, 0, 16, 10)}
+PROMISES_PLAN = {REPORT: (0, 0, 5, 4), PLAYING: (0, 4, 5, 4), BUDGETS: (0, 8, 5, 2), PROMISES: (5, 0, 16, 10)}
+TRANSFER_PLAN = {OFFER: (0, 0, 7, 8), BUDGETS: (0, 8, 7, 2), OFFER_TERMS: (7, 0, 14, 10)}
 
 
 def _write_layout(ctx, first, older, plan, larger=None):

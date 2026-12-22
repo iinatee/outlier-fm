@@ -22,7 +22,10 @@ internal static class TalksRule
 
     // from this width on there is room for the verdict beside the table: a divider's gap, then the panel
     public const float Wide = 1000f, Apart = 47f;
-    public static float Panel(float width) => (float)System.Math.Round(width * 0.34f);
+    public static float Panel(float width) => (float)System.Math.Round(width * (width < Broad ? 0.36f : 0.34f));
+    // beside the main page list (Rail.cs) the pages are narrower: the transfer page's table leaves out the minutes, so that the names
+    // keep their room
+    public const float Broad = 1300f, Minutes = 1200f;
     // the height of a fact: they fill the place, but don't drift apart
     public static float Fact(float height, int facts) => facts <= 0 ? Row : System.Math.Clamp((height - Line - Head) / facts, 26f, 40f);
 

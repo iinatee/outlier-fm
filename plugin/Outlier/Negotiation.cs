@@ -890,9 +890,15 @@ internal static class Negotiation
     // (as wide as what is in them, but "At Wolverhampton Wanderers" is cut before a player's name is: the names get all the rest)
     private static readonly (string, float)[] Columns = { ("Age", 0), ("Ability", 0), ("Playing Time", -150), ("Wage", 0), ("Minutes", 0), ("Rating", 0), ("Data Score", 0) };
 
+    private const int MinutesAt = 4;
+    private static readonly (string, float)[] Fewer = Columns.Where((_, i) => i != MinutesAt).Select(c => c.Item2 < 0 ? (c.Item1, -109f) : c).ToArray();
+    private static bool Narrow => _deal != null && _place.layout.width < TalksRule.Minutes;
+
     private static void TableDraw(VisualElement box)
     {
-        Squad_.Show(box, _title, _right, "Player", Columns, People, _nobody);
+        bool narrow = Narrow;
+        Squad_.Show(box, _title, _right, "Player", narrow ? Fewer : Columns,
+            narrow ? People.Select(p => new DealView.Entry { Picture = p.Picture, Name = p.Name, Cells = p.Cells.Where((_, i) => i != MinutesAt).ToArray() }).ToList() : People, _nobody);
         Fit(People.Count + (_nobody == "" ? 0 : 1), _deal == null ? 0 : _kind == Kind.Contract ? 4 : 5);
     }
 

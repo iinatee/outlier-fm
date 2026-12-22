@@ -59,6 +59,10 @@
     border-color: rgba(0, 0, 0, 0);
 }
 
+.olr-rail-fact.olr-rail-fact {
+    -unity-font-definition: var(--body-md-family);
+}
+
 .olr-rail .portal-text.portal-text {
     -unity-font-definition: var(--body-md-family);
     font-size: 15px;

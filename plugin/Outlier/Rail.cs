@@ -169,7 +169,7 @@ internal static class Rail
     {
         var l = KeyFindings.Lbl(at, "", size, Muted);
         l.pickingMode = PickingMode.Ignore;
-        l.style.position = Position.Absolute;
+        l.style.position = Position.Absolute; l.AddToClassList("olr-rail-fact");
         l.style.unityTextAlign = TextAnchor.MiddleRight; l.style.whiteSpace = WhiteSpace.NoWrap;
         return l;
     }
@@ -205,7 +205,7 @@ internal static class Rail
                 var old = tab.Q("olr-tab-figure", (string)null)?.TryCast<Label>();
                 var tag = old ?? Tag(tab, 11f);
                 tag.name = "olr-tab-figure";
-                tag.style.right = 1; tag.style.top = 9; tag.style.unityTextAlign = TextAnchor.UpperRight;
+                tag.style.right = 1; tag.style.top = 3; tag.style.bottom = 0;
                 TabTags[e.Pointer] = t = (name, tag);
             }
             var f = t.Name.text switch { "Medical Centre" => MenuFacts.Fact.Injured, "Loans" => MenuFacts.Fact.OnLoan, _ => MenuFacts.Fact.None };
