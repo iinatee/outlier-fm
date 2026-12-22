@@ -719,6 +719,7 @@ internal static class FinanceWages
         bool same = _pDone != null && sign == _pSign;
         _pSign = sign;
         if (!same) _pDone = done;
+        if (!same) foreach (var p in done) if (p.Obj != null) Faces.Fetch(p.Raw, p.Pay.Name, () => p.Obj, false);   // a group opens with its pictures
         _pSym = sym ?? _sym; _pUnit = unit;
         if (_pFinishes++ == 0)
         {
