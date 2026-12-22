@@ -65,10 +65,11 @@ internal static class Guards
 
     // The line over a player's data: "DATA · 439 MIN · AGAINST 50 CENTRE-BACKS IN YOUR LEAGUE (EREDIVISIE)". lens: another
     // position's measures, its short name. A long league name stands without "their league", so that the line stays one line.
-    public static string DataCaption(string pos, string lens, int minutes, int peers, string league, bool ours)
+    // titled: "DATA" stands before the line as a title of its own.
+    public static string DataCaption(string pos, string lens, int minutes, int peers, string league, bool ours, bool titled = false)
     {
         string tag = SampleTag(peers), where = string.IsNullOrEmpty(league) ? InLeague("", ours) : league.Length > 24 ? league : $"{InLeague("", ours)} ({league})";
-        return ($"Data{(string.IsNullOrEmpty(lens) ? "" : $" \u00b7 {lens} measures")} \u00b7 {(minutes < 0 ? "-" : minutes.ToString())} min \u00b7 against {peers} {Group(pos, peers)} in {where}" +
+        return ($"{(titled ? "" : "Data \u00b7 ")}{(string.IsNullOrEmpty(lens) ? "" : $"{lens} measures \u00b7 ")}{(minutes < 0 ? "-" : minutes.ToString())} min \u00b7 against {peers} {Group(pos, peers)} in {where}" +
                 (tag.Length > 0 ? ", " + tag : "")).ToUpperInvariant();
     }
 

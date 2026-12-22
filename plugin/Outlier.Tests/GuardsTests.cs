@@ -101,6 +101,8 @@ public class GuardsTests
     public void TheDataCaptionSaysWhoThePlayerIsAgainst()
     {
         Assert.Equal("DATA \u00b7 439 MIN \u00b7 AGAINST 50 CENTRE-BACKS IN YOUR LEAGUE (EREDIVISIE)", Guards.DataCaption("CB", "", 439, 50, "Eredivisie", true));
+        Assert.Equal("439 MIN \u00b7 AGAINST 50 CENTRE-BACKS IN YOUR LEAGUE (EREDIVISIE)", Guards.DataCaption("CB", "", 439, 50, "Eredivisie", true, true));   // "DATA" beside it as a title
+        Assert.Equal("ST MEASURES \u00b7 900 MIN \u00b7 AGAINST 40 ATTACKING MIDS IN YOUR LEAGUE (EREDIVISIE)", Guards.DataCaption("AM", "ST", 900, 40, "Eredivisie", true, true));
         Assert.Equal("DATA \u00b7 439 MIN \u00b7 AGAINST 48 CENTRE-BACKS IN THEIR LEAGUE (PREMIER LEAGUE)", Guards.DataCaption("CB", null, 439, 48, "Premier League", false));
         Assert.Equal("DATA \u00b7 ST MEASURES \u00b7 - MIN \u00b7 AGAINST 17 ATTACKING MIDS IN YOUR LEAGUE, SMALL SAMPLE", Guards.DataCaption("AM", "ST", -1, 17, "", true));
         // a long name says which league it is by itself
@@ -112,7 +114,7 @@ public class GuardsTests
     [Theory]
     [InlineData("AM", "Eredivisie", true)] [InlineData("AM", "Premier League", false)] [InlineData("CB", "Sky Bet Championship", false)]
     public void TheDataCaptionLeavesRoomForTheTakeaway(string pos, string league, bool ours) =>
-        Assert.True(Guards.DataCaption(pos, "", 1439, 50, league, ours).Length * 6.9f + 460f <= 1040f);
+        Assert.True(40f + Guards.DataCaption(pos, "", 1439, 50, league, ours, true).Length * 6.9f + 460f <= 1040f);
 
     // 0.8.1 (WTS idea 6): the peer strip's places.
     [Fact]

@@ -34,6 +34,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 | `styles/screens.uss`, `rework.uss`, `profile.uss`, `ultrawide.uss`, `matchday.uss` | Screens |
 | `styles/datahub-look.uss`, `datahub-graphs.uss` | Data |
 | `menus.py` | Look |
+| `popup.py` (the player pop-up) | Look |
 | `rework.py`, `matchday.py`, `ultrawide_port.py` | Screens |
 | `plugin/` (all of it), plugin releases in project files | Data |
 | `patches.py` | Shared file, owned **per patch** (next table). Gate owns the module header and helpers. |
@@ -57,7 +58,7 @@ every patch); copy helpers instead.
 | Colours, tokens, palette, attribute and position colours | Look | Palette changes need Nathan |
 | Header, nav tiles, bookmarks, tabs, dropdown and gear menus | Look | |
 | Backdrop, `#Card-frame` wash, report headers | Look | Club colour as accent only |
-| Player hover card (pop-up): layout, boxes, padding, borders | Look | The plugin inserts **nothing** visual in it |
+| Player hover card (pop-up): layout, boxes, padding, borders | Look | The plugin inserts **nothing** visual in it, only its data panel under it (Data), in the tiles' own look |
 | Tooltips' frame and fade | Look | Data's own tooltip content (`Tip.cs`) follows Look's tokens |
 | Loading, main menu, processing card, photosensitivity warning | Look | |
 | Portal, squad, club, staff, finances, loans, youth, competitions, fixtures, set pieces, Around The World screens | Screens | |

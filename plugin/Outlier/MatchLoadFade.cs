@@ -123,6 +123,7 @@ internal static class MatchLoadFade
             Staff.NewSave();
             Youth.NewSave();
             Contracts.NewSave();
+            TransferHistory.NewSave();
             Negotiation.NewSave();
             Menus.NewSave();
             CompPage.NewSave();
