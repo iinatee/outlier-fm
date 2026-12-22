@@ -15,6 +15,9 @@ namespace Outlier;
 //  * Squad opens on First Team and Scouting on Scout Reports (they open on FM's overview tiles otherwise). FM has a
 //    setting for this (its start pages); a choice made there wins.
 //  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
+//  * Our club's figures, muted at the right of their rows and after two of the tabs (they were beside the rows of FM's
+//    drop-down menus): players, next match, budgets, contracts ending; injured and out on loan. Placed over free room, so
+//    nothing moves when one arrives; the whole of it is in the row's tooltip.
 //  * The last pages visited, under the list. FM keeps them for its Back button; a click asks FM to go back to one.
 // Without the list in FM's files (the old bars), nothing here does anything.
 internal static class Rail
@@ -62,6 +65,7 @@ internal static class Rail
     {
         _history = __instance;
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
+        Menus.Turned();
     }
 
     // Every screen FM opens comes by here before its first frame (Fade.PanelPostfix).
@@ -85,6 +89,7 @@ internal static class Rail
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
         _on = false;
+        Facts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
     }
 
@@ -116,6 +121,7 @@ internal static class Rail
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
             LoneTab();
+            Figures();
         }
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
     }
@@ -129,6 +135,82 @@ internal static class Rail
         _tabs.Query(null, "streamed-list-view-item").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (e.style.display != DisplayStyle.None) n++; }));
         var v = n == 1 ? Visibility.Hidden : Visibility.Visible;
         if (_tabs.style.visibility != v) _tabs.style.visibility = v;
+    }
+
+    // ---- our club's figures ------------------------------------------------------------------------------------------
+
+    private sealed class Row { public MenuFacts.Fact[] Facts; public string[] What; public VisualElement Frame; public TextElement Name; public Label Tag; }
+    private static readonly List<Row> Rows = new();
+    private static readonly Dictionary<IntPtr, (TextElement Name, Label Tag)> TabTags = new();
+    private static readonly Color Muted = new(0.56f, 0.61f, 0.67f);
+
+    private static void Facts()
+    {
+        Rows.Clear(); TabTags.Clear();
+        void Put(string button, MenuFacts.Fact[] facts, params string[] what)
+        {
+            var frame = _rail.Q(button, (string)null)?.Q(null, "olr-nav-main");
+            var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
+            if (name == null) { Note(button + " was not found: no figure there"); return; }
+            var tag = Tag(frame, 12f);
+            tag.style.right = 10; tag.style.top = 0; tag.style.bottom = 0;
+            var r = new Row { Facts = facts, What = what, Frame = frame, Name = name, Tag = tag };
+            Rows.Add(r);
+            Tip.Add(frame, _rail, (_, __) => Info(r));
+        }
+        Put("SquadButton", new[] { MenuFacts.Fact.Players, MenuFacts.Fact.Injured, MenuFacts.Fact.OnLoan }, "Squad", "Injuries", "On loan");
+        Put("OlrFixturesButton", new[] { MenuFacts.Fact.NextMatch }, "Next match");
+        Put("OlrScoutingButton", new[] { MenuFacts.Fact.ScoutingBudget }, "Scouting budget");
+        Put("OlrPlannerButton", new[] { MenuFacts.Fact.Ending }, "Contracts");
+        Put("OlrTransfersButton", new[] { MenuFacts.Fact.TransferBudget }, "Transfer budget");
+    }
+
+    private static Label Tag(VisualElement at, float size)
+    {
+        var l = KeyFindings.Lbl(at, "", size, Muted);
+        l.pickingMode = PickingMode.Ignore;
+        l.style.position = Position.Absolute;
+        l.style.unityTextAlign = TextAnchor.MiddleRight; l.style.whiteSpace = WhiteSpace.NoWrap;
+        return l;
+    }
+
+    private static Tip.Info Info(Row r)
+    {
+        var i = new Tip.Info { Title = r.Name.text };
+        for (int k = 0; k < r.Facts.Length; k++) { string s = Menus.Beside(r.Facts[k], true); if (s != "") i.Row(r.What[k], s); }
+        return i.Rows.Count > 0 ? i : null;
+    }
+
+    private static void Say(Label l, string s) { if (l.text != s) l.text = s; }
+
+    private static void Figures()
+    {
+        foreach (var r in Rows)
+        {
+            string s = Menus.Beside(r.Facts[0], false);
+            // a name in another language may need the room
+            float free = r.Frame.layout.width - 20f - r.Name.layout.width - 8f;
+            Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f > free ? "" : s);
+        }
+        if (_tabs == null) return;
+        _tabs.Query(null, "secondary-navigation-tab-text").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
+        {
+            if (!TabTags.TryGetValue(e.Pointer, out var t))
+            {
+                var name = e.TryCast<TextElement>();
+                VisualElement tab = e;
+                while (tab != null && !tab.ClassListContains("olr-nav-sub")) tab = tab.hierarchy.parent;
+                if (name == null || tab == null) return;
+                if (TabTags.Count > 120) TabTags.Clear();
+                var old = tab.Q("olr-tab-figure", (string)null)?.TryCast<Label>();
+                var tag = old ?? Tag(tab, 11f);
+                tag.name = "olr-tab-figure";
+                tag.style.right = 1; tag.style.top = 9; tag.style.unityTextAlign = TextAnchor.UpperRight;
+                TabTags[e.Pointer] = t = (name, tag);
+            }
+            var f = t.Name.text switch { "Medical Centre" => MenuFacts.Fact.Injured, "Loans" => MenuFacts.Fact.OnLoan, _ => MenuFacts.Fact.None };
+            Say(t.Tag, f == MenuFacts.Fact.None ? "" : Menus.Beside(f, false));
+        }));
     }
 
     // FM's own words for each page it can go back to (PanelHistoryManager.ComposeRowLabel), the newest first, each once.

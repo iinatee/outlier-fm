@@ -109,8 +109,8 @@
 
 #MainNavigationBar .olr-nav-sub.olr-nav-sub {
     height: 53px;
-    margin: 0 2px;
-    padding: 3px 7px 0 7px;
+    margin: 0;
+    padding: 3px 13px 0 13px;    /* a figure (injured, out on loan) stands in the right one: Rail.cs */
     background-color: rgba(0, 0, 0, 0);
     border-width: 0 0 3px 0;
     border-color: rgba(0, 0, 0, 0);
