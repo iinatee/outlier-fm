@@ -86,7 +86,7 @@ public class RecruitRuleTests
         Assert.Equal("76, best of 4", rows[0].Fact); Assert.Equal("Better", rows[0].Word);
         Assert.Equal("Scout first", rows[1].Word);
         Assert.Equal("\u00a36.8M over", rows[2].Word); Assert.Equal(DealRule.Tone.Bad, rows[2].Tone);
-        Assert.Equal("To June 2035", rows[4].Fact); Assert.Equal("Ends soon", rows[4].Word);
+        Assert.Equal("To June 2035", rows[4].Fact); Assert.Equal("Some time left", rows[4].Word);
         var bare = Recruits.Sparse();
         rows = RecruitRule.Worth(bare.Of("ST"), bare.Found[0], bare.Purse, bare.Today);
         Assert.All(rows.Where(r => r.Label != "Ability"), r => Assert.Equal(DealRule.Tone.None, r.Tone));
@@ -167,7 +167,9 @@ public class RecruitRuleTests
     {
         Assert.Equal("Open", RecruitRule.Window((2033, 8, 31), (2033, 7, 1), (2033, 8, 31), 0, "2"));             // the last day
         Assert.Equal("Closed", RecruitRule.Window((2033, 9, 1), (2033, 7, 1), (2033, 8, 31), 5, "Open"));
-        Assert.Equal("Closed", RecruitRule.Window((2033, 12, 31), (2034, 1, 1), (2034, 1, 31), double.NaN, ""));   // the next one is still to come
+        Assert.Equal("Opens 1 January", RecruitRule.Window((2033, 12, 30), (2034, 1, 1), (2034, 1, 31), double.NaN, ""));
+        Assert.Equal(2, RecruitRule.Days((2033, 12, 30), (2034, 1, 1), (2034, 1, 31), 99)); Assert.Equal(30, RecruitRule.Days((2034, 1, 1), (2034, 1, 1), (2034, 1, 31), 99));
+        Assert.True(double.IsNaN(RecruitRule.Days((2034, 2, 1), (2034, 1, 1), (2034, 1, 31), 99))); Assert.Equal(99, RecruitRule.Days(default, (2034, 1, 1), (2034, 1, 31), 99));
         Assert.Equal("Closing soon", RecruitRule.Window((2033, 9, 1), default, default, 3, "Closing soon"));
         Assert.Equal("Open", RecruitRule.Window(default, default, default, 3, "2"));                               // a bare number is no word
         Assert.Equal("", RecruitRule.Window(default, default, default, double.NaN, ""));

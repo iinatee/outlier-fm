@@ -38,6 +38,7 @@ internal sealed class RecruitRead
     private int _ownOpen, _dealLists;
     private float _ownAt = -1f, _planAt, _settledAt = -1f;
     private string _manager = "", _status = "";
+    private double _windowLeft = double.NaN;
     private (int, int, int) _windowFrom, _windowTo;
     private static int _notes;
 
@@ -205,7 +206,7 @@ internal sealed class RecruitRead
         var p = F.Purse; var a = _a; const string deals = "TransferActivity.";
         a.Text(_club, "Name", s => { F.Club = s; Whose(); });
         a.Text(_human, "Name", s => { _manager = s; Whose(); });
-        Fm.Once("game.CurrentGameDate", v => { if (_over || ContractPlan.GameDate(v?.AsString() ?? "") is not { Year: > 0 } d) return; F.Today = d; Version++; });
+        Fm.Once("game.CurrentGameDate", v => { if (_over || ContractPlan.GameDate(v?.AsString() ?? "") is not { Year: > 0 } d) return; F.Today = d; Window(); Version++; });
         a.Text(_club, "WageBudget.DisplayValue", Sign);
         Cash(_club, "TransferBudget", d => p.Transfer = d);
         Wage(_club, "RemainingWageBudgetWithText", "RemainingWageBudget", d => p.Wages = d);
@@ -220,7 +221,7 @@ internal sealed class RecruitRead
             a.Text(_team, "Manager.ScoutingInfo.ScoutingRangeEntry.ShortString", s => p.Range = s, true, at);
         });
         const string window = "TransferWindowData.";
-        a.Num(_human, window + "TransferWindowDaysRemaining", n => { p.WindowDays = n; Window(); });
+        a.Num(_human, window + "TransferWindowDaysRemaining", n => { _windowLeft = n; Window(); });
         a.Text(_human, window + "TransferWindowStatus", s => { _status = s; Window(); });
         Date(_human, window + "StartDate", d => { _windowFrom = d; Window(); });
         Date(_human, window + "EndDate", d => { _windowTo = d; Window(); });
@@ -239,7 +240,11 @@ internal sealed class RecruitRead
         a.Text(_team, "Tactic.FormationNameNoWords", s => F.Formation = s);
     }
     private void Whose() { if (F.Club != "" && _manager != "") Career = _manager + "|" + F.Club; }
-    private void Window() { F.Purse.Window = RecruitRule.Window(F.Today, _windowFrom, _windowTo, F.Purse.WindowDays, _status); }
+    private void Window()
+    {
+        F.Purse.WindowDays = RecruitRule.Days(F.Today, _windowFrom, _windowTo, _windowLeft);
+        F.Purse.Window = RecruitRule.Window(F.Today, _windowFrom, _windowTo, _windowLeft, _status);
+    }
 
     // ---- our own -------------------------------------------------------------------------------------------------------------------------------
 

@@ -273,7 +273,7 @@ internal static class Rail
     // Presses a row of the list, by its button's name; false when there is no list or no such row.
     internal static bool Press(string button) => Submit(_rail?.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail?.Q(button, (string)null));
 
-    // Presses a tab of the open main page: the one of this name, else (the game in another language) the one at this place.
+    // Presses a tab of the open main page: the one of this name, else (the game in another language) the one at this place (-1: none).
     internal static bool PressTab(string name, int at)
     {
         _tabs ??= _bar?.Q("SecondaryTabsList", (string)null);
@@ -285,7 +285,7 @@ internal static class Rail
             all.Add(e);
             if (e.Q(null, "secondary-navigation-tab-text")?.TryCast<TextElement>()?.text == name) hit = e;
         }));
-        return Submit(hit ?? (at < all.Count ? all[at] : null));
+        return Submit(hit ?? (at >= 0 && at < all.Count ? all[at] : null));
     }
 
     private static bool Submit(VisualElement part)

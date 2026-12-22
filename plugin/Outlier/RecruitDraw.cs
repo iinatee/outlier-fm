@@ -43,7 +43,7 @@ internal static class RecruitDraw
     // A heading; returns its width
     internal static float Head2(Bx p, float x, float y, string s)
     {
-        float w = Wide(s, 17, true) * 0.88f + 6;                 // FM's condensed face
+        float w = Wide(s, 17, true) * 0.76f + 6;                 // FM's condensed face: 0.66 of the other in the game (Nathan's picture, 22 Dec 22:13)
         p.Add(new Bx { X = x, Y = y, W = w, H = 25, Text = s, Size = 17, Ink = White, Bold = true, Narrow = true });
         return w;
     }

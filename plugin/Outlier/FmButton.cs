@@ -84,6 +84,7 @@ internal sealed class FmButton
                 return false;
             }
             var made = Press(_holder, 0);
+            if (made != null && !Named(made, now)) return false;
             if (made != null) { Fit(made); if (_made++ == 0) Note($"the first of FM's is there after {(now - _at) * 1000:0} ms"); return true; }
             return now - _at > Wait && Instead("FM makes no button for it now");
         }
@@ -112,9 +113,36 @@ internal sealed class FmButton
             var s = a.style;
             s.width = _w; s.height = _h; s.minWidth = 0; s.minHeight = 0; s.maxWidth = _w; s.maxHeight = _h;
             s.marginLeft = 0; s.marginRight = 0; s.marginTop = 0; s.marginBottom = 0; s.flexGrow = 0; s.flexShrink = 0;
+            s.paddingLeft = 0; s.paddingRight = 0; s.paddingTop = 0; s.paddingBottom = 0;      // FM's style for a button also lands on what holds it, and moved it to the side
         }
-        b.style.justifyContent = Justify.Center;
+        var f = b.style;
+        f.position = Position.Absolute; f.left = 0; f.top = 0; f.right = 0; f.bottom = 0; f.width = StyleKeyword.Auto; f.height = StyleKeyword.Auto;      // inside its holder's border
+        f.paddingLeft = 4; f.paddingRight = 4;
+        f.justifyContent = Justify.Center; f.alignItems = Align.Center;
         _holder.style.opacity = 1;
+    }
+
+    // Its words are there. As drawn: no picture before them; where FM's own don't fit, Outlier's for the same thing.
+    private bool Named(VisualElement b, float now)
+    {
+        TextElement words = null;
+        void In(VisualElement e, int d)
+        {
+            if (e.name is "Icon" or "margin") e.style.display = DisplayStyle.None;
+            else if (words == null && e.ClassListContains("action-text")) words = e.TryCast<TextElement>();
+            for (int i = 0; d < 14 && i < e.hierarchy.childCount; i++) In(e.hierarchy[i], d + 1);
+        }
+        In(b, 0);
+        if (words == null) return true;
+        if (string.IsNullOrEmpty(words.text)) return now - _at > 2 * Wait;
+        float wide = words.MeasureTextSize(words.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+        if (!(wide > 1)) return now - _at > 2 * Wait;                // not given its size yet
+        if (wide <= _w - 12) return true;
+        Note($"'{words.text}' is {wide:0} wide, its place {_w:0}: '{_act.Text}' instead");
+        words.style.display = DisplayStyle.None;
+        var l = Fill(Lbl(b, _act.Text, 13, Color.white));
+        l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
+        return true;
     }
 
     // FM's menu for the player, as its Actions button opens it

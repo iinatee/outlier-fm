@@ -67,8 +67,9 @@ public class RecruitPagesTests
         foreach (var (name, page) in Recruits.Pages(w, h))
             foreach (var (b, _, _, path) in All(page, 0, 0, name))
             {
+                if (b.Act != null && Sheet.Wide(b.Act.Text, 13, false) * 0.94f > b.W - 10) bad.Add($"{path}: the button {b.Act.Text} in {b.W:0}");      // stands in where FM's own words are too long
                 if (string.IsNullOrEmpty(b.Text) || b.Link != null || b.Text.StartsWith("VriendenLoterij")) continue;     // a name: as much as fits
-                float wide = Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? 0.85f : 0.94f);
+                float wide = Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? 0.72f : 0.94f);      // FM's condensed face is 0.60 to 0.68 of it by its own metrics, 0.66 in the game
                 if (b.Wrap ? wide / b.W > Math.Floor(b.H / (b.Size * 1.3f)) : wide > b.W + 0.5f) bad.Add($"{path}: {wide:0} in {b.W:0}");
             }
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));

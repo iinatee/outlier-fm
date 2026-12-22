@@ -90,7 +90,7 @@ internal static class TargetsPlan
     // ---- everyone found for the position -----------------------------------------------------------------------------------------------
 
     // Player, Found by, Age, Club, Ability, Score, Scouts, Among yours, Value, Wage, Ends
-    private static (float X, float W)[] Cols(float w) => Columns(w - 8, 8, 222, 92, 30, -1.05f, 88, 40, 46, 150, -1, 56, 41);
+    private static (float X, float W)[] Cols(float w) => Columns(w - 8, 8, 222, 92, 30, -1, 88, 40, 46, 142, 108, 56, 41);
     private static readonly (string Name, sbyte Align)[] Heads = { ("Player", -1), ("Found by", -1), ("Age", 1), ("Club", -1), ("Ability", -1), ("Score", 1), ("Scouts", 0), ("Among your players", -1), ("Value", 1), ("Wage", 1), ("Ends", 1) };
 
     // how high the list would be with everyone in it

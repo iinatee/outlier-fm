@@ -46,9 +46,18 @@ internal static class RecruitRule
     internal static string Window((int Year, int Month, int Day) today, (int Year, int Month, int Day) from, (int Year, int Month, int Day) to, double left, string status)
     {
         static int N((int Year, int Month, int Day) d) => d.Year * 10000 + d.Month * 100 + d.Day;
-        if (today.Year > 0 && from.Year > 0 && to.Year > 0) return N(today) >= N(from) && N(today) <= N(to) ? "Open" : "Closed";
+        if (today.Year > 0 && from.Year > 0 && to.Year > 0)
+            return N(today) > N(to) ? "Closed" : N(today) >= N(from) ? "Open" : from.Month is >= 1 and <= 12 ? $"Opens {from.Day} {Months[from.Month]}" : "Closed";
         if (status != "" && !status.Any(char.IsDigit)) return status;
         return double.IsNaN(left) ? "" : left > 0 ? "Open" : "Closed";
+    }
+
+    // The days beside it: to the window's end while it is open, else to its opening
+    internal static double Days((int Year, int Month, int Day) today, (int Year, int Month, int Day) from, (int Year, int Month, int Day) to, double left)
+    {
+        static DateTime? D((int Year, int Month, int Day) d) { try { return d.Year > 0 ? new DateTime(d.Year, d.Month, d.Day) : null; } catch { return null; } }
+        if (D(today) is not { } t || D(from) is not { } a || D(to) is not { } b) return left;
+        return t > b ? double.NaN : (t < a ? a - t : b - t).TotalDays;
     }
 
     // FM's bits for the positions of an eleven, as the pages know them: left and right of the middle are the middle's
@@ -297,7 +306,7 @@ internal static class RecruitRule
         }
         int left = Gap(today, p.End);
         if (p.End.Year == 0) Add("Contract", "Not known", "", Tone.None);
-        else Add("Contract", $"To {MonthYear(p.End)}", left <= 21 ? "Ends soon" : left <= 33 ? "Some time left" : "Long", left <= 21 ? Tone.Good : left <= 33 ? Tone.Fair : Tone.Weak);
+        else Add("Contract", $"To {MonthYear(p.End)}", left <= 12 ? "Ends soon" : left <= 24 ? "Some time left" : "Long", left <= 12 ? Tone.Good : left <= 24 ? Tone.Fair : Tone.Weak);
         if (double.IsNaN(p.Mins)) Add("Minutes", "Not known", "", Tone.None);
         else Add("Minutes", $"{Sheet.N(p.Mins)} this season", p.Mins >= 600 ? "Plays regularly" : p.Mins > 0 ? "Plays some" : "Hasn\u2019t played", p.Mins >= 600 ? Tone.Good : p.Mins > 0 ? Tone.Fair : Tone.Weak);
         var age = Age(p.Age, p.Group != "" ? p.Group : n.At.Group, p.Could.Known && p.Now.Known ? p.Could.Value - p.Now.Value : double.NaN, false);

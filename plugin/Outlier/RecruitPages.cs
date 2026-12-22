@@ -115,6 +115,7 @@ internal static class RecruitPages
     {
         if (now < _pollAt) return;
         _pollAt = now + 0.1f;
+        if (_tabNext != null && (now > _tabUntil || Rail.PressTab(_tabNext, -1))) _tabNext = null;
         if (_root?.panel == null) return;
         _menu ??= _root.Q("MenuBody", (string)null); _report ??= _root.Q("ReportBody", (string)null);
         foreach (var body in new[] { _menu, _report })
@@ -421,6 +422,12 @@ internal static class RecruitPages
                 case "go":
                     if (!(of == "Players" ? Rail.Press("OlrPlayersButton") : of == "History" && Rail.PressTab("Transfer History", 1))) Note($"no way to {of} in the page list");
                     return;
+                case "act":                                               // FM makes no button for it here: its own page then
+                    bool range = of == RecruitDraw.Do.Range.ToString(Sheet.Inv);
+                    if (Rail.PressTab(_tabNext = range ? "Scouting Range" : "Recruitment Focus", -1)) { _tabNext = null; return; }
+                    _tabUntil = Time.realtimeSinceStartup + 2f;
+                    if (!Rail.Press("OlrScoutingButton")) { _tabNext = null; Note("no way to Scouting in the page list"); }
+                    return;
                 case "pos": case "need": Position(of); break;
                 case "sel": V.Sel = of; V.Against = 0; break;
                 case "judge":
@@ -444,6 +451,9 @@ internal static class RecruitPages
         }
         catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
     }
+
+    private static string _tabNext;                         // a tab of a main page FM is still opening
+    private static float _tabUntil;
 
     private static void Position(string key) { V.Pos = key; V.Sel = ""; V.From = By.None; V.Against = 0; }
 
