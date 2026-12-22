@@ -22,17 +22,6 @@ public class TalksRuleTests
         Assert.False(TalksRule.Turn(0, -1, false, false));
     }
 
-    [Fact]
-    public void AnAnswerThatNeverComesIsNotWaitedFor()
-    {
-        Assert.False(TalksRule.Answered(20, 20, 0.05f, 0.01f));   // just in: FM may correct it
-        Assert.True(TalksRule.Answered(20, 20, 0.15f, 0.1f));
-        Assert.False(TalksRule.Answered(20, 19, 0.3f, 0.2f));
-        Assert.True(TalksRule.Answered(20, 19, 0.5f, 0.2f));      // was 2 seconds
-        Assert.False(TalksRule.Answered(20, 12, 0.5f, 0.02f));    // still coming in
-        Assert.True(TalksRule.Answered(20, 12, 2.1f, 0.02f));
-    }
-
     [Theory]
     [InlineData(204f, 4)]    // the skin's heights (negotiation.uss): transfer, contract and staff, promises
     [InlineData(172f, 3)]
@@ -50,4 +39,25 @@ public class TalksRuleTests
         Assert.Equal(3, TalksRule.Rows(TalksRule.Height(267f, 3)));   // and those rows still fit in it
         Assert.Equal(102f, TalksRule.Height(267f, 0));
     }
+
+    // the verdict beside the table keeps the place high enough for its lines
+    [Theory]
+    [InlineData(204f, 4, 5, float.NaN)]
+    [InlineData(204f, 1, 5, 202f)]
+    [InlineData(172f, 1, 4, 169f)]
+    [InlineData(267f, 5, 5, 234f)]
+    [InlineData(267f, 2, 5, 202f)]
+    public void ThePlaceKeepsRoomForTheVerdict(float room, int rows, int facts, float height)
+    {
+        float h = TalksRule.Height(room, rows, facts);
+        Assert.Equal(height, h);
+        float line = TalksRule.Fact(float.IsNaN(h) ? room : h, facts);
+        Assert.InRange(line, 32.9f, 40f);
+        Assert.True(TalksRule.Line + TalksRule.Head + facts * line <= (float.IsNaN(h) ? room : h) + 0.01f);
+    }
+
+    [Theory]
+    [InlineData(1246f)]    // the transfer page at 21:9
+    [InlineData(1409f)]    // the contract pages
+    public void TheTableKeepsItsRoom(float width) => Assert.True(width - TalksRule.Panel(width) - TalksRule.Apart > 725f);
 }

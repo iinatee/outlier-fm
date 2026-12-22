@@ -38,8 +38,10 @@
 
 /* ---------------------------------------------------------------- the player's report and the staff report */
 /* as FM has them, for the other screens these cards are on */
-.olr-nr-pic { width: 82px; height: 82px; border-radius: 78px; background-color: rgba(230, 230, 250, 0.12); }
+.margin-right-global-gap-large.olr-nr-pic { width: 82px; height: 82px; border-radius: 78px; background-color: rgba(230, 230, 250, 0.12); }
 .olr-nr-line #AgeEtc { flex-grow: 1; }
+.olr-nr-row { height: 32px; padding: 8px; border-radius: 2px; }
+.olr-nr-odd { background-color: rgba(255, 255, 255, 0.04); }
 .olr-neg-tool .olr-nr-band.olr-nr-band.olr-nr-band { height: 100px; align-self: stretch; align-items: center; flex-shrink: 9; margin: -6px -12px 8px -12px; padding: 0 12px 0 14px; overflow: hidden; }
 .olr-neg-tool .olr-nr-pic.olr-nr-pic.olr-nr-pic { width: 96px; height: 96px; max-width: 96px; max-height: 100%; align-self: flex-end; flex-shrink: 0; margin: 0 14px 0 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); }
 /* a height of its own (the name and two lines of 24): FM's boxes in it grow, and would push the last line out of the band */
@@ -47,23 +49,31 @@
 .olr-neg-tool .olr-nr-name.olr-nr-name.olr-nr-name { font-size: 21px; }
 .olr-nr-hover { margin-left: 7px; }
 .olr-neg-tool .olr-nr-line.olr-nr-line.olr-nr-line { height: 24px; margin: 0; align-items: center; justify-content: flex-start; }
-.olr-neg-tool .olr-nr-mark { margin-left: 8px; align-items: center; }
+/* the rest of the line, so the country stands right after the positions (FM's own puts it at the line's end) */
+.olr-neg-tool .olr-nr-mark { flex-grow: 1; margin-left: 8px; align-items: flex-start; justify-content: center; }
 .olr-neg-tool .olr-nr-line #AgeEtc { flex-grow: 0; flex-shrink: 0; }
 .olr-neg-tool .olr-nr-body #layout-divider-solid-horizontal-3 { display: none; }
-.olr-neg-tool .olr-nr-list #data_display-cell-icon-string-transfer-value-unpacked { padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-tool .olr-nr-list #data_display-cell-icon-string-transfer-value-unpacked { margin: 2px 0 0 -4px; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+
+/* facts two by two, a caption over each figure */
+.olr-neg-tool .olr-neg-facts.olr-neg-facts.olr-neg-facts { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-self: stretch; }
+.olr-neg-tool .olr-neg-fact.olr-neg-fact.olr-neg-fact { width: 50%; height: 50px; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-tool .olr-neg-fact .sitext.sitext.sitext { font-size: 16px; -unity-font-style: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
+.olr-neg-tool .olr-neg-fact .olr-neg-cap.olr-neg-cap.olr-neg-cap { height: 19px; font-size: 13px; color: var(--olr-soft); -unity-font-style: normal; }
+.olr-neg-fact #CellButton { height: 24px; }
+.olr-neg-tool .olr-neg-fact #IconStyleSetter,
+.olr-neg-tool .olr-neg-fact #SIStyleSetter_IconStyle { display: none; }
 
 /* ------------------------------------------------ the transfer card */
 .olr-neg-band.olr-neg-band.olr-neg-band { height: 104px; flex-shrink: 0; align-items: center; padding: 0 20px; overflow: hidden; }
 .olr-neg-band .olr-neg-pic { width: 100px; height: 100px; align-self: flex-end; flex-shrink: 0; margin-right: 18px; }
-.olr-neg-band #primary-text { font-size: 21px; }
+.olr-neg-band .cell-large #primary-text { font-size: 21px; }
 .olr-neg-band #AgeAndPosition { font-size: 14px; color: var(--olr-text); margin-top: 3px; margin-left: 8px; }
 /* FM's hover icon behind the name, as on the contract pages */
 .olr-neg-band .justify-content-start.justify-content-start.justify-content-start { flex-direction: row-reverse; justify-content: flex-end; }
 .olr-neg-on #ContentFrame { padding: 11px 20px 6px 20px; }
-/* FM's gaps closed up a little: the director's notes then stand under the rows without scrolling */
-#TransferStatusHeading,
-#PlayerInfoHeading { margin-bottom: 4px; }
-.olr-neg-on #DividerHorizontal1 { margin-top: 8px; margin-bottom: 8px; }
+/* the club and the country under the name and the age */
+.olr-neg-from { flex-direction: row; align-items: center; margin: 4px 0 0 8px; }
 .olr-neg-on #comments-list .padding-vertical-global-padding-small { padding-top: 1px; padding-bottom: 1px; }
 .olr-neg-on #TransferOfferInfoBlock { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
 .olr-neg-on #TransferOfferOtherInformation_Horizontal { padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
