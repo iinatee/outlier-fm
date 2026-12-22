@@ -65,7 +65,7 @@
 }
 
 .olr-rail #DropdownStyleSetter,
-.olr-rail .navigation-chip {
+.olr-rail .navigation-chip.navigation-chip.navigation-chip {
     display: none;
 }
 
