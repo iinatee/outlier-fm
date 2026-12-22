@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// 0.10.15: what a club's page and its history show, as read from FM (ClubPage, ClubHistory), and the reading of FM's own texts and
+// 0.10.16: what a club's page and its history show, as read from FM (ClubPage, ClubHistory), and the reading of FM's own texts and
 // numbers. Anything FM doesn't say stays as it is here: NaN, 0 or "". No Unity or FM types (tests: ClubPlanTests.cs).
 
 internal sealed class Kit { public uint Back, Fore; }
@@ -57,7 +57,7 @@ internal sealed class Trophy
     public int Last => WonIn.Count > 0 ? WonIn.Max() : 0;
 }
 
-internal sealed class Season { public int Level, Place, Teams, Fate; public string Year = "", Comp = "", CompShort = ""; }
+internal sealed class LeagueYear { public int Level, Place, Teams, Fate; public string Year = "", Comp = "", CompShort = ""; }
 
 internal sealed class ClubFacts
 {
@@ -84,7 +84,7 @@ internal sealed class ClubFacts
     public readonly List<Move> In = new(), Out = new();
     public int InN = -1, OutN = -1;
     public string InSum = "", OutSum = "";
-    public readonly List<Season> Seasons = new();
+    public readonly List<LeagueYear> Seasons = new();
     public string Crowd = "", Tickets = "", Owner = "", Training = "", Youth = "", Recruits = "";
 }
 
@@ -99,7 +99,7 @@ internal sealed class HistoryFacts
     public int Founded, Now, Began;            // Began: the year you took charge (0: not yours)
     public bool Mine;                          // Trophies: your time only
     public readonly List<Trophy> Honours = new();
-    public readonly List<Season> Seasons = new(), Other = new();
+    public readonly List<LeagueYear> Seasons = new(), Other = new();
     public string OtherName = "";
     public bool CanCompare;
     public readonly List<Mark> Marks = new();

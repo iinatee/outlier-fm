@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// 0.10.15: one reading of a club for its page (ClubPage) or its history (ClubHistory): what is still to be asked of FM, what
+// 0.10.16: one reading of a club for its page (ClubPage) or its history (ClubHistory): what is still to be asked of FM, what
 // was, and when the page has all it waits for (Answers). Asks are queued and sent within a frame's budget; an answer is taken
 // whenever it comes, and Version tells the page that something is new.
 //
@@ -158,13 +158,13 @@ internal sealed class ClubAsk
         }, most: 40);
 
     // The league places of the last seasons (the pages draw twenty)
-    internal static void Seasons(ClubAsk a, TypedValue club, List<Season> into, bool counts = true, Place at = null, Action known = null) =>
+    internal static void Seasons(ClubAsk a, TypedValue club, List<LeagueYear> into, bool counts = true, Place at = null, Action known = null) =>
         a.List(club, "LeagueHistory", rows =>
         {
             into.Clear();
             foreach (var r in rows.Skip(Math.Max(0, rows.Count - 26)))
             {
-                var s = new Season();
+                var s = new LeagueYear();
                 into.Add(s);
                 a.Num(r, "Level", n => s.Level = (int)n, counts, at);
                 a.Num(r, "LeaguePosition", n => s.Place = (int)n, counts, at);

@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Outlier;
 
-// 0.10.15 (Nathan 22 Dec 2026: "The WTS skin also has a great club overview and history screens ... All of this should be done
+// 0.10.16 (Nathan 22 Dec 2026: "The WTS skin also has a great club overview and history screens ... All of this should be done
 // without compromising performance"): a page drawn as plain boxes, each at its own place in the one it stands in. ClubView makes
 // FM's elements of it; tools/club-preview draws the same tree as a page to look at and lays it out with Yoga, so what is
 // checked without the game is what the game gets. No Unity or FM types here (tests: plugin/Outlier.Tests/ClubPlanTests.cs).

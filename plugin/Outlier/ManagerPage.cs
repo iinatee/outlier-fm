@@ -1,0 +1,884 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using SI.Bindable;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+using static Outlier.ManagerPlan;
+
+namespace Outlier;
+
+// A manager's profile, your own and every other manager's (Nathan 22 Dec 2026 19:01: "Just completely overhaul the screen to
+// display everything about a manager that I could want to know"; 19:08: "There's so much empty space in the club-coloured
+// header. I want that used."; 19:11: "Rearrange the existing information - box it off maybe - and then use the additional
+// space to expand on there."). He approved the drawing v3 at 19:13.
+//
+// Two parts, both from one reading of the manager (Man):
+//  * the header, on every tab of a manager: FM's portrait, club colour and Actions button stay; its words are out of sight
+//    and four boxes stand in their place;
+//  * the overview (NonPlayerAttributes, or MyProfileAttributesBlock on your own): FM's tiles stay in the page, unseen, and
+//    four panels cover them.
+// FM shows the same pages for scouts, coaches and physios: whether the person is a manager is asked first, and theirs are
+// left alone. Under 1,850 units wide (16:9) FM's page is left alone as well.
+//
+// The figures an opening page waits for are asked at once (Core), what FM works out over a whole career after them (More);
+// a column is drawn again only when what it shows has changed. A manager read once is kept until the next Continue, and your
+// own is read ahead. The names FM asks by, and the values each needs beside it (contexts), are from its own code (27.2.1).
+//
+// Read only. On a fault FM's own page is shown. [Views] ManagerProfile.
+internal static class ManagerPage
+{
+    private const string HeadName = "report-non-player-full-header-max-type-player", OtherTile = "NonPlayerAttributes", OwnTile = "MyProfileAttributesBlock";
+    private const float Wide = 1850, HoldCap = 0.6f, CoreCap = 0.6f, MoreCap = 3f, AskWho = 0.4f;
+    private const string Us = "game.GameCurrentManager";
+
+    private static bool _broken;
+    private static int _notes, _told;
+    private static void Note(string s) { if (_notes++ < 30) Out.Line("managerpage: " + s); }
+
+    public static bool Wants(string nm) => nm is HeadName or OtherTile or OwnTile;
+
+    public static void Notice(VisualElement e)
+    {
+        if (_broken || MatchMode.Live) return;
+        try
+        {
+            if (e.name == HeadName) { if (_head?.El.Pointer != e.Pointer) { DropHead(); _head = new Head { El = e, At = Time.realtimeSinceStartup }; } }
+            else if (_page?.Tile.Pointer != e.Pointer)
+            {
+                // a tile of the same name elsewhere (the portal can hold one): only the one in a page's grid is taken
+                VisualElement grid = null;
+                for (var a = e.hierarchy.parent; a != null && grid == null; a = a.hierarchy.parent) if (a.name == "GridLayoutElementContent") grid = a;
+                if (grid?.hierarchy.parent == null) return;
+                if (_page != null && _page.Tile.panel != null && _page.Tile.areAncestorsAndSelfDisplayed) return;
+                DropPage();
+                _page = new Page { Tile = e, Grid = grid, Own = e.name == OwnTile, At = Time.realtimeSinceStartup };
+            }
+        }
+        catch (Exception x) { Fail(x); }
+    }
+
+    private static void Fail(Exception e)
+    {
+        _broken = true;
+        try { DropPage(); } catch { }
+        try { DropHead(); } catch { }
+        try { foreach (var m in Men) m.Close(); Men.Clear(); } catch { }
+        Out.Line("managerpage: off for this session, FM's pages shown: " + Hover.FirstLine(e.Message));
+    }
+
+    public static void NewSave()
+    {
+        try { DropPage(); DropHead(); } catch { }
+        foreach (var m in Men) m.Close();
+        Men.Clear();
+        _human = _humanTeam = null; _askedHuman = -100f; _aheadDone = false;
+    }
+
+    // A Continue: games were played and money spent.
+    public static void Stale() { foreach (var m in Men) m.Old = true; _human = _humanTeam = null; _aheadDone = false; _askedHuman = -100f; }
+
+    public static void Tick(float now)
+    {
+        if (_broken) return;
+        try
+        {
+            if (_page == null && _head == null)
+            {
+                try { Ahead(now); } catch (Exception e) { _aheadDone = true; Note("not read ahead: " + Hover.FirstLine(e.Message)); }
+                return;
+            }
+            if (_human == null) AskHuman(now);
+            if (_head != null) Look(_head, now);
+            if (_page != null) Look(_page, now);
+            Man a = _head?.Who, b = _page?.Who;
+            a?.Tick(now, true);
+            if (b != null && b != a) b.Tick(now, true);
+            if (_head != null) Show(_head, now);
+            if (_page != null) Show(_page, now);
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // ---- who it is ---------------------------------------------------------------------------------------------------------------
+
+    private static TypedValue _human, _humanTeam;
+    private static float _askedHuman = -100f;
+
+    // You, and your club's first team: several of a manager's figures are FM's "to you", asked with these two beside them.
+    private static void AskHuman(float now)
+    {
+        if (now - _askedHuman < 1f) return;
+        _askedHuman = now;
+        Fm.Once(Us + ".Club.MainTeam", v => { if (v?.Get() != null) _humanTeam = Fm.Rewrap(v); });
+        Fm.Once(Us, v => { if (v?.Get() != null) _human = Fm.Rewrap(v); });
+    }
+
+    private abstract class Part
+    {
+        public float At, NextWho;
+        public IntPtr Seen;
+        public Man Who;
+        public Il2CppSystem.Object Next;
+        public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Asks = new();
+        public float GoneAt = -1f;
+        public abstract void Someone(float now);   // another person: what is drawn is not theirs
+        public abstract VisualElement From { get; }
+    }
+
+    // The person FM shows here now: read from the page's own bindings five times a second, as its arrows go to the next one.
+    // FM may hand the same person over in another object: only someone else is read anew.
+    private static void Person(Part p, float now)
+    {
+        if (p.Next != null) { var next = p.Next; p.Next = null; Open(p, next, now); return; }
+        // games were played since this was read: read again, what is on screen stays until then
+        if (p.Who is { Old: true, CoreAt: >= 0 } && Calm.MayRead("managerpage")) { Open(p, p.Who.Obj, now, true); return; }
+        if (now < p.NextWho) return;
+        p.NextWho = p.Who == null ? now : now + 0.2f;
+        var o = Fm.Context(p.From, "person", out _, true)?.Get();
+        if (o == null || o.Pointer == p.Seen) return;
+        p.Seen = o.Pointer;
+        string id = p.Who?.F.Text("UniqueId") ?? "";
+        if (id == "") { Open(p, o, now); return; }
+        Fm.Release(p.Asks);
+        p.Asks.Add(Fm.Request(Fm.AsTyped(o), "UniqueId", v =>
+        {
+            string s = v == null ? "" : Fm.Text(v.AsString() ?? "");
+            if (s != "" && s != id && p.Seen == o.Pointer) p.Next = o;
+        }));
+    }
+
+    private static void Open(Part p, Il2CppSystem.Object who, float now, bool same = false)
+    {
+        var other = p == _head ? _page?.Who : _head?.Who;
+        p.Who = other is { Old: false, Closed: false } && other.Ptr == who.Pointer ? other : Man.Open(who, now, false);
+        if (!same) p.Someone(now);
+    }
+
+    // ---- one manager -------------------------------------------------------------------------------------------------------------
+
+    private static readonly List<Man> Men = new();   // read this session, the last ones; your own among them
+
+    private sealed class Man
+    {
+        public IntPtr Ptr;
+        public Il2CppSystem.Object Obj;
+        public TypedValue Src;
+        public Facts F = new();
+        public Man Before;             // the same manager read before, shown until this reading is in
+        public bool Old, Closed, Early;
+        public bool? IsManager;
+        public int Version;
+        public float OpenedAt, CoreAt = -1f, MoreAt = -1f;
+        public string Raw = "", ClubRaw = "";
+        public Il2CppSystem.Object Club;
+        public TypedValue ClubSrc, Nation;
+        public double Place = double.NaN, Points = double.NaN, Diff = double.NaN, Played = double.NaN;
+
+        private readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> _handles = new();
+        private readonly Queue<Action> _ask = new();
+        private readonly Answers _core = new("managerpage"), _more = new("managerpage.more");
+        private readonly List<object> _keep = new();
+        private readonly Dictionary<string, int> _lists = new();
+        private Bindings.Key _scope;
+        private bool _started, _moreAsked, _attrs;
+        private TypedValue _job;
+
+        public static Man Open(Il2CppSystem.Object who, float now, bool early)
+        {
+            var m = new Man { Ptr = who.Pointer, Obj = who, Src = Fm.AsTyped(who), OpenedAt = now, Early = early };
+            Men.RemoveAll(x => x.Closed && x.CoreAt < 0);
+            Men.Add(m);
+            if (Men.Count > 8)
+            {
+                var gone = Men.FirstOrDefault(x => x != m && x != _head?.Who && x != _page?.Who);
+                if (gone != null) { gone.Close(); Men.Remove(gone); }
+            }
+            return m;
+        }
+
+        // What it says stays; FM is no longer listened to.
+        public void Close() { Closed = true; Fm.Release(_handles); _ask.Clear(); }
+
+        // The facts to draw from: this reading's once it is in, else an earlier one's.
+        public Man Shown => Before != null && MoreAt < 0 ? Before : CoreAt >= 0 ? this : null;
+
+        private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, bool scoped = true)
+        {
+            string kind = path;
+            count?.Sent(kind);
+            bool first = true;
+            void Came(TypedValue v)
+            {
+                if (first) { first = false; count?.In(kind); }
+                if (v == null || Closed) return;
+                try { sink(v); } catch (Exception e) { Note($"{path}: {Hover.FirstLine(e.Message)}"); }
+                Version++;
+            }
+            _ask.Enqueue(() =>
+            {
+                try { _handles.Add(Fm.Request(from, path, Came, scoped ? _scope : default)); }
+                catch (Exception e) { if (first) { first = false; count?.In(kind); } Note($"{path} not asked: {Hover.FirstLine(e.Message)}"); }
+            });
+        }
+
+        private void Both(string path, Answers count) => Req(Src, path, v =>
+        {
+            F.T[path] = Str(v);
+            var n = Fm.Num(v);
+            if (n != null && !double.IsNaN(n.Value) && !double.IsInfinity(n.Value)) F.N[path] = n.Value; else F.N.Remove(path);
+        }, count);
+
+        private void List(string path, Action<Il2CppSystem.Collections.IList> sink, Answers count) => Req(Src, path, v =>
+        {
+            var l = Fm.AsList(v);
+            if (l == null) return;
+            int n = Fm.N(l);
+            if (_lists.TryGetValue(path, out int was) && was == n) return;   // the same list again
+            _lists[path] = n;
+            sink(l);
+        }, count);
+
+        private static string Str(TypedValue v)
+        {
+            try { string s = Fm.Text(v?.AsString() ?? "") ?? ""; return s.StartsWith("{") || s.StartsWith("SI.") || s.StartsWith("Il2Cpp") ? "" : s; } catch { return ""; }
+        }
+
+        public void Tick(float now, bool waited)
+        {
+            if (Closed) return;
+            if (!_started)
+            {
+                if (_human == null) return;
+                _started = true;
+                Start();
+            }
+            if (_ask.Count > 0)
+            {
+                long until = 0;
+                if (waited && CoreAt < 0 && Shown == null) until = Idle.ForPage();
+                else if (!Idle.Take(now, out until)) return;
+                do _ask.Dequeue()(); while (_ask.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
+            }
+            if (!_attrs && (_job != null || now - OpenedAt > 0.3f)) Abilities();
+            if (_ask.Count > 0 || !_attrs) return;
+            if (CoreAt < 0)
+            {
+                bool enough = F.Text("Name") != "" && (F.Coaching.Count > 0 && F.Coaching.All(a => a.Name != "") || F.Own && now - OpenedAt > 0.3f);
+                if (!_core.Settled(now, enough, CoreCap)) return;
+                CoreAt = now; F.Settled = true; Version++;
+                if (_told < 6) { _told++; Note($"{(F.Own ? "you" : "a manager")} read{(Early ? " ahead" : "")} in {(now - OpenedAt) * 1000:0} ms; not answered: {_core.Missing()}"); }
+                return;
+            }
+            if (!_moreAsked) { _moreAsked = true; More(); return; }
+            if (MoreAt < 0 && _more.Settled(now, false, MoreCap))
+            {
+                MoreAt = now; F.AllIn = true; Version++;
+                if (_told < 12)
+                {
+                    _told++;
+                    Note($"the rest in {(now - CoreAt) * 1000:0} ms: {F.Feats.Count} milestones, {F.Ties.Count} people, {F.Career.Count} jobs, {F.Seasons.Count} seasons, {F.Known.Count} known for; club {(double.IsNaN(Place) ? "not in its table" : "in its table")}; not answered: {_more.Missing()}");
+                }
+            }
+        }
+
+        // The values FM's own pages set beside the person (their UXML): you, your team, both genders, every kind.
+        private Bindings.Key ScopeWith(TypedValue job)
+        {
+            var b = BindingUtils.BuildRequest(Fm.B, Src).AddContext(Fm.Span("person"), Src).AddContext(Fm.Span("human"), _human);
+            if (_humanTeam != null) b = b.AddContext(Fm.Span("team"), _humanTeam);
+            TypedValue Num(int v) { var t = TypedValue.Create(v); _keep.Add(t); return t; }
+            b = b.AddContext(Fm.Span("gender"), Num(2)).AddContext(Fm.Span("milestoneid"), Num(-1)).AddContext(Fm.Span("type"), Num(-1));
+            if (job != null) b = b.AddContext(Fm.Span("jobtype"), job);
+            return b.Root;
+        }
+
+        private void Start()
+        {
+            _keep.Add(_human); _keep.Add(_humanTeam);
+            try { _scope = ScopeWith(null); } catch (Exception e) { Note("asked without FM's contexts: " + Hover.FirstLine(e.Message)); _scope = default; }
+            Req(Src, "UniqueId", v =>
+            {
+                string id = Str(v);
+                if (id == "" || F.Text("UniqueId") == id) return;
+                F.T["UniqueId"] = id;
+                Before = Men.LastOrDefault(m => m != this && !m.Old && m.MoreAt >= 0 && m.F.Text("UniqueId") == id);
+            }, _core);
+            foreach (var flag in Flags)
+                Req(Src, flag, v =>
+                {
+                    bool on = Fm.Num(v) is { } n && !double.IsNaN(n) ? n != 0 : Str(v).Equals("true", StringComparison.OrdinalIgnoreCase);
+                    F.N[flag] = on ? 1 : 0;
+                    F.Nation = F.Num("IsManagingNationalTeam") > 0 && !(F.Num("IsManagingClub") > 0) && !(F.Num("IsClubManager") > 0) && !(F.Num("IsCurrentHuman") > 0 && F.Text("FullContract.MainTeam.Name") != "");
+                    if (flag == "IsCurrentHuman" && on) F.Own = true;
+                    if (on) IsManager = true; else if (IsManager == null && Flags.All(F.N.ContainsKey)) IsManager = false;
+                }, _core);
+            Req(Src, "JobType", v => { if (_job == null && v.Get() != null) { _job = Fm.Rewrap(v); _keep.Add(_job); } }, _core);
+            Req(Src, "Name", v => { Raw = v.AsString() ?? ""; F.T["Name"] = Fm.Text(Raw); if (F.Text("Name") != "") Out.AddPrivate(new[] { F.Text("Name") }); }, _core);
+            foreach (var path in Core) Both(path, _core);
+            Req(Src, "DateOfBirth", v => F.Born = TransferPlan.DateOf(Str(v)), _core);
+            Req(Src, "Nation", v => { if (v.Get() != null) Nation = Fm.Rewrap(v); }, _core);
+            foreach (bool nation in new[] { false, true })
+            {
+                string c = nation ? "NationalTeamContract." : "FullContract.";
+                Req(Src, c + "MainTeam", v =>
+                {
+                    if (v.Get() == null || nation != F.Nation && Club != null) return;
+                    Club = v.Get(); ClubSrc = Fm.Rewrap(v);
+                }, nation ? null : _core);
+                Req(Src, c + "MainTeam.Name", v => { string raw = v.AsString() ?? ""; F.T[c + "MainTeam.Name"] = Fm.Text(raw); if (!nation || F.Nation) ClubRaw = raw; }, nation ? null : _core);
+                foreach (var path in Terms) Both(c + path, nation ? null : _core);
+            }
+            Fm.Once("game.CurrentGameDate", v => { F.Today = ContractPlan.GameDate(v?.AsString()); Version++; });
+            Tendencies("TendenciesTendsTo", F.Tends); Tendencies("TendenciesTendsNotTo", F.TendsNot);
+            foreach (var kind in new[] { "Managerial", "Coaching", "Scouting", "Medical" })
+                List($"StaffRoles.{kind}StaffRoles", l => Rows(l, 12, row =>
+                {
+                    var a = new Attr(); F.Roles.Add(a);
+                    Req(row, "JobString", v => a.Name = Str(v), _core);
+                    Req(row, "PropertyValue", v => a.Value = Fm.Num(v) ?? double.NaN, _core);
+                }), _core);
+            List("StaffHistory", l =>
+            {
+                F.Career.Clear();
+                Rows(l, 40, row =>
+                {
+                    var j = new Job(); var t = new Link(); j.Tag = t; F.Career.Add(j);
+                    Req(row, "DateYearsRangeShort", v => j.Years = Str(v), _core);
+                    Req(row, "Team", v => t.Obj = v.Get(), _core);
+                    Req(row, "Team.Name", v => { t.Raw = v.AsString() ?? ""; j.Club = t.Name = Fm.Text(t.Raw); }, _core);
+                    // FM's column writes the job itself or a record of it
+                    Req(row, "ContextJob", v => { string s = Str(v); if (s != "" && s.Any(char.IsLetter)) j.Role = s; }, _core);
+                    Req(row, "ContextJob.JobString", v => { string s = Str(v); if (s != "") j.Role = s; }, null);
+                    Req(row, "ContextJob.DisplayValue", v => { string s = Str(v); if (s != "") j.Role = s; }, null);
+                });
+            }, _core);
+            List("ManagerKnownFor", l => { F.Known.Clear(); for (int i = 0, n = Math.Min(Fm.N(l), 60); i < n; i++) if (l[i] != null) F.Known.Add(l[i]); }, _core);
+            List("JobHistory", l =>
+            {
+                F.Seasons.Clear();
+                Rows(l, 60, row =>
+                {
+                    var s = new Season(); F.Seasons.Add(s);
+                    void T(string path, Action<string> into) => Req(row, path, v => into(Str(v)), _core);
+                    T("ManagerHistoryYear", x => s.Year = x); T("ManagerHistoryPosition", x => s.Place = x); T("ManagerHistoryTrophies", x => s.Trophies = x); T("ManagerHistoryAwards", x => s.Awards = x);
+                    Named(row, "ManagerHistoryTeam", x => s.Club = x); Named(row, "ManagerHistoryLeague", x => s.League = x);
+                });
+            }, _core);
+        }
+
+        // A club or competition: its name, or the text FM gives for it
+        private void Named(TypedValue row, string path, Action<string> into)
+        {
+            bool named = false;
+            Req(row, path, v => { string s = Str(v); if (!named && s != "" && s.Any(char.IsLetter) && !s.Contains("Reference")) into(s); }, _core);
+            Req(row, path + ".Name", v => { string s = Str(v); if (s != "") { named = true; into(s); } }, null);
+        }
+
+        private void Rows(Il2CppSystem.Collections.IList l, int most, Action<TypedValue> each)
+        {
+            for (int i = 0, n = Math.Min(Fm.N(l), most); i < n; i++) { var row = Fm.AsTyped(l[i]); if (row != null) { _keep.Add(row); each(row); } }
+        }
+
+        private void Tendencies(string path, List<Attr> into) => List(path, l =>
+        {
+            into.Clear();
+            Rows(l, 40, row => { var a = new Attr(); into.Add(a); Req(row, "DisplayString", v => a.Text = Str(v), _core); });
+        }, _core);
+
+        // The attributes are asked with the job they are looked at for: FM marks the ones it needs.
+        private void Abilities()
+        {
+            _attrs = true;
+            if (_job != null) try { _scope = ScopeWith(_job); } catch { }
+            foreach (var (path, into) in new[] { ("AttributesCoaching", F.Coaching), ("AttributesCoachingMental", F.Mental), ("AttributesCoachingKnowledge", F.Knowledge) })
+                List(path, l =>
+                {
+                    into.Clear();
+                    Rows(l, 12, row =>
+                    {
+                        var a = new Attr(); into.Add(a);
+                        Req(row, "Name", v => a.Name = Str(v), _core);
+                        Req(row, "PropertyValue", v => a.Value = Fm.Num(v) ?? double.NaN, _core);
+                        Req(row, "DisplayString", v => a.Text = Str(v), _core);
+                        Req(row, "AttributeHighlightCategory", v => a.Key = Fm.Num(v) == 2, _core);
+                    });
+                }, _core);
+        }
+
+        private void More()
+        {
+            foreach (var path in Later) Both(path, _more);
+            List("CareerMilestones.MilestoneList", l =>
+            {
+                F.Feats.Clear();
+                Rows(l, 150, row =>
+                {
+                    var x = new Feat { Category = -1 }; F.Feats.Add(x);
+                    Req(row, "MilestoneString", v => x.Text = Str(v).Replace('\n', ' '), _more);
+                    Req(row, "MilestoneCategory", v => x.Category = (int)(Fm.Num(v) ?? -1), _more);
+                    Req(row, "MilestoneDate", v => x.Year = TransferPlan.DateOf(Str(v)).Year, _more);
+                });
+            }, _more);
+            if (F.Own) List("HumanRelationshipPeopleCombinedList", l =>
+            {
+                _ties.Clear();
+                Rows(l, 60, row =>
+                {
+                    var t = new Tie(); var at = new Link { Person = true }; t.Tag = at; _ties.Add(t);
+                    try { at.Obj = row.Get(); } catch { }
+                    Req(row, "Name", v => { at.Raw = v.AsString() ?? ""; t.Name = at.Name = Fm.Text(at.Raw); if (t.Name != "") Out.AddPrivate(new[] { t.Name }); Sort(); }, _more);
+                    Req(row, "RelationshipWithHuman.RelationshipString", v => { t.Text = Str(v); Sort(); }, _more);
+                    Req(row, "RelationshipWithHuman.RelationshipValue", v => { t.Value = Fm.Num(v) ?? double.NaN; Sort(); }, _more);
+                });
+            }, _more);
+            if (ClubSrc == null) return;
+            Req(ClubSrc, "Division.Name", v => F.T["League"] = Str(v), _more, false);
+            Req(ClubSrc, "RecentFormValuesAllComps", v =>
+            {
+                var l = Fm.AsList(v);
+                if (l == null) return;
+                F.Form = Results(l);
+            }, _more, false);
+            bool have = false;
+            Req(ClubSrc, "Division.CurrentStage.LeagueTable", v =>
+            {
+                var l = Fm.AsList(v);
+                if (l == null || have || Fm.N(l) == 0) return;
+                have = true;
+                Rows(l, 40, row => Req(row, "Team.Name", n =>
+                {
+                    if (!string.Equals(Str(n), F.Team, StringComparison.OrdinalIgnoreCase) || !double.IsNaN(Place)) return;
+                    Req(row, "TablePosition", x => Place = Fm.Num(x) ?? double.NaN, _more, false);
+                    Req(row, "LeaguePoints", x => Points = Fm.Num(x) ?? double.NaN, _more, false);
+                    Req(row, "LeagueGoalDifference", x => Diff = Fm.Num(x) ?? double.NaN, _more, false);
+                    Req(row, "LeagueGamesPlayed", x => Played = Fm.Num(x) ?? double.NaN, _more, false);
+                }, _more, false));
+            }, _more, false);
+        }
+
+        private readonly List<Tie> _ties = new();
+        private void Sort() => F.Ties = _ties.Where(t => t.Name != "" && t.Text != "").OrderByDescending(t => double.IsNaN(t.Value) ? double.MinValue : t.Value).ToList();
+
+        // The last five, oldest first as FM's own row has them
+        private static List<char> Results(Il2CppSystem.Collections.IList l)
+        {
+            var all = new List<char>();
+            for (int i = 0, n = Math.Min(Fm.N(l), 5); i < n; i++)
+            {
+                char r = '?';
+                try { r = OppLeague.Result(l[i].ToString()); } catch { }
+                if (r == '?') try { var x = Fm.Num(Fm.AsTyped(l[i])); if (x != null) r = OppLeague.Result((int)Math.Round(x.Value)); } catch { }
+                if (r == '?') try { r = OppLeague.Result(l[i].Unbox<int>()); } catch { }
+                if (r != '?') all.Add(r);
+            }
+            return all;
+        }
+    }
+
+    private sealed class Link { public Il2CppSystem.Object Obj; public string Raw = "", Name = ""; public bool Person; }
+
+    private static readonly string[] Flags = { "IsClubManager", "IsManagingClub", "IsManagingNationalTeam", "IsCurrentHuman" };
+    private static readonly string[] Terms = { "Wage", "Wage.DisplayValue", "EndDateShortText", "ContractTimeRemainingDecription", "PrimaryJob.DisplayValue" };
+
+    private static readonly string[] Core =
+    {
+        "Age", "Nation.ThreeLetterName", "JobString", "InternationalCapsAndGoalsString", "Personality", "MediaHandling", "LanguagesSpokenText", "CityOfBirth.Name", "NationOfBirth.Name",
+        "CoachingBadges.CoachingQualificationBadgeString", "CoachingBadges.CoachingQualificationBadgeID", "CoachingBadges.CoachingQualificationStudyString", "CoachingBadges.IsTakingCoachingCourse",
+        "FavouredClubs.FavouredClubsListString", "ShortTermPlanListCount", "LongTermPlanListCount",
+        "PreferredFormationString", "PreferredOutOfPossessionFormationString", "MostLikelyTacticalStyle", "PreferredMentality", "PreferredPressing", "PreferredMarking",
+        "CurrentClubDaysInCharge", "CurrentClubTotalGamesPlayed", "CurrentClubTotalGamesWon", "CurrentClubTotalGamesDrawn", "CurrentClubTotalGamesLost", "CurrentClubTotalGoalsFor", "CurrentClubTotalGoalsAgainst",
+        "CurrentClubTotalLeagueWins", "CurrentClubTotalCupWins", "CurrentClubTotalNoPromotions", "CurrentClubTotalNoRelegations",
+        "CurrentNationTotalGamesPlayed", "CurrentNationTotalGamesWon", "CurrentNationTotalGamesDrawn", "CurrentNationTotalGamesLost", "CurrentNationTotalGoalsFor", "CurrentNationTotalGoalsAgainst", "CurrentNationTotalCupWins",
+        "NumberOfPlayersBought", "NumberOfPlayersSold", "NumberOfPlayersReleased", "HasSetPiecePreferences", "SetPieceDeliveryPreferenceString", "SetPieceAimForPreferenceString", "SetPieceAttackingNumbersPreferenceString",
+        "SetPieceDefensiveLinePreferenceString", "SetPieceMarkingPreferenceString", "SetPiecePostDefencePreferenceString", "SetPieceDefensiveNumbersPreferenceString",
+        "RelationshipWithHuman.RelationshipString", "RelationshipWithHuman.OpinionOfHuman",
+        "CareerMilestonesSummary.MilestoneAwardCount", "CareerMilestonesSummary.MilestoneHonoursCount", "CareerMilestonesSummary.MilestoneLandmarksCount",
+    };
+
+    // Over the whole career, or long texts: asked once the page has the rest
+    private static readonly string[] Later =
+    {
+        "TotalTransferFeesIn", "TotalTransferFeesOut", "HighestFeeSpent", "HighestFeeReceived", "TotalAgentFees",
+        "HighestNationalityRanking", "HighestNationRanking", "HighestContinentRanking", "HighestWorldRanking", "NumberOfClubsManaged", "NumberOfNationsManaged",
+        "TotalGamesPlayed", "TotalGamesWon", "TotalGamesDrawn", "TotalGamesLost", "TotalGoalsFor", "TotalGoalsAgainst", "ClubTotalLeagueWins", "TotalCupsWins", "ClubTotalNoPromotions", "ClubTotalNoRelegations",
+        "LongestTimeAtClub", "ClubManagedLongestPeriod", "HumanTotalCareerEarnings", "HumanTotalGameDays", "PlayerBiographyDescriptionHeader", "PlayerBiographyDescriptionBody",
+    };
+
+    // ---- your own, before you open it -------------------------------------------------------------------------------------------
+
+    private static bool _aheadDone;
+    private static float _aheadNext;
+    private static Man _ahead;
+
+    private static void Ahead(float now)
+    {
+        if (_aheadDone || now < _aheadNext || !Settings.On("ManagerProfile")) return;
+        if (_ahead == null || _ahead.Closed)
+        {
+            _aheadNext = now + 0.25f;
+            if (League.BeforeCareer || !League.Ready || MatchMode.Live || !Calm.MayRead("managerpage", 6f)) return;
+            if (_human == null) { AskHuman(now); return; }
+            _ahead = Man.Open(_human.Get(), now, true);
+            _ahead.F.Own = true;
+            return;
+        }
+        if (!Calm.MayRead("managerpage")) return;
+        _ahead.Tick(now, false);
+        if (_ahead.MoreAt < 0 && now - _ahead.OpenedAt < 30f) return;
+        _ahead.Close();
+        _ahead = null; _aheadDone = true;
+    }
+
+    // ---- the page ---------------------------------------------------------------------------------------------------------------
+
+    private sealed class Page : Part
+    {
+        public VisualElement Tile, Grid, Layer;
+        public bool Own, Left, Held;
+        public float W, H;
+        public Man Drawn; public int DrawnVersion = -1;
+        public float DrawnAt;
+        public readonly VisualElement[] Panels = new VisualElement[4];
+        public readonly string[] Signs = new string[4];
+        public Extras Ex;
+        public int Colours;
+        public override VisualElement From => Tile;
+        public override void Someone(float now)
+        {
+            At = now; Drawn = null; DrawnVersion = -1;
+            if (Layer != null) Fade.Hold(Layer, () => Drawn != null, HoldCap + 0.2f, 0.1f);
+        }
+    }
+    private static Page _page;
+
+    private static void DropPage()
+    {
+        var p = _page;
+        _page = null;
+        if (p == null) return;
+        try { p.Layer?.RemoveFromHierarchy(); } catch { }
+        try { p.Grid.style.visibility = StyleKeyword.Null; } catch { }
+        p.Ex?.Drop();
+        Fm.Release(p.Asks);
+        Done(p.Who);
+    }
+
+    private static void Done(Man m) { if (m != null && _head?.Who != m && _page?.Who != m) m.Close(); }
+
+    private static void Look(Page p, float now)
+    {
+        // gone from its grid: another page is in it now. Off the screen with it: FM may bring both back as they are
+        if (p.Tile.panel == null)
+        {
+            if (p.GoneAt < 0) p.GoneAt = now;
+            if (p.Grid.panel != null || now - p.GoneAt > 20f) DropPage();
+            return;
+        }
+        p.GoneAt = -1f;
+        if (p.Left || !p.Grid.areAncestorsAndSelfDisplayed) return;
+        var was = p.Who;
+        Person(p, now);
+        if (p.Who == null) { if (now - p.At > 2f) Leave(p, "FM's page names no person"); return; }
+        if (was != p.Who) Done(was);
+        if (p.Own) { p.Who.F.Own = true; p.Who.IsManager = true; }
+        // FM's tiles out of sight while it is asked whether this is a manager
+        if (!p.Held && p.Layer == null) { p.Held = true; Fade.Hold(p.Grid, () => _page != p || p.Left || p.Layer != null, AskWho, 0.1f); }
+        if (p.Who.IsManager == false) Leave(p, null);
+    }
+
+    private static void Leave(Page p, string why)
+    {
+        if (why != null) Note(why + ": left as it is");
+        p.Left = true;
+        try { p.Layer?.RemoveFromHierarchy(); } catch { }
+        p.Layer = null;
+        try { p.Grid.style.visibility = StyleKeyword.Null; } catch { }
+        var m = p.Who; p.Who = null;
+        Done(m);
+    }
+
+    private static void Show(Page p, float now)
+    {
+        if (_page != p || p.Left || p.Tile.panel == null || p.Who?.IsManager != true) return;
+        var r = p.Grid.layout;
+        if (float.IsNaN(r.width) || r.width < 100) return;
+        if (r.width < Wide) { Leave(p, $"the page is {r.width:0} units wide, under {Wide:0}"); return; }
+        if (p.Layer == null || Math.Abs(p.W - r.width) > 1 || Math.Abs(p.H - r.height) > 1) Mount(p, r);
+        var m = p.Who.Shown;
+        if (m == null) return;
+        if (p.Drawn == m && p.DrawnVersion == m.Version && p.Colours == Outlier.Scale.Version) return;
+        // later answers come a few at a time: gathered, and one column a frame
+        if (p.Drawn == m && now - p.DrawnAt < 0.12f) return;
+        bool first = p.Drawn == null;
+        var cols = Columns(m.F);
+        bool all = true;
+        for (int i = 0; i < 4; i++)
+        {
+            string sign = Sign(cols[i]) + Outlier.Scale.Version;
+            if (sign == p.Signs[i]) continue;
+            if (!first && !all) { p.DrawnVersion = -1; return; }   // the next one in the next frame
+            ManagerDraw.Fill(p.Panels[i], cols[i], m.F.Own, p.Ex);
+            p.Signs[i] = sign;
+            all = first;
+        }
+        p.Drawn = m; p.DrawnVersion = m.Version; p.Colours = Outlier.Scale.Version; p.DrawnAt = now;
+        if (first && _told < 14) { _told++; Note($"page shown {(now - p.At) * 1000:0} ms after FM's{(m != p.Who ? ", read before" : "")}; {p.W:0} x {p.H:0}"); }
+    }
+
+    private static void Mount(Page p, Rect r)
+    {
+        try { p.Layer?.RemoveFromHierarchy(); } catch { }
+        p.Ex?.Drop();
+        p.W = r.width; p.H = r.height;
+        p.Ex = new Extras(p.Grid);
+        p.Grid.style.visibility = Visibility.Hidden;
+        var l = p.Layer = new VisualElement { name = "olr-manager" };
+        l.style.position = Position.Absolute; l.style.left = r.x; l.style.top = r.y; l.style.width = r.width; l.style.height = r.height;
+        l.pickingMode = PickingMode.Ignore;
+        p.Grid.hierarchy.parent.hierarchy.Add(l);
+        var x = Places(p.Own, r.width);
+        for (int i = 0; i < 4; i++) { p.Panels[i] = ManagerDraw.Panel(l, x[i].X, x[i].W, r.height); p.Signs[i] = null; }
+        p.Drawn = null; p.DrawnVersion = -1;
+        Fade.Hold(l, () => p.Drawn != null, HoldCap + 0.2f, 0.12f);
+    }
+
+    // Where the columns stand, on FM's own grid: 27 cells, 15.75 between
+    internal static (float X, float W)[] Places(bool own, float width)
+    {
+        var cells = Cells(own);
+        var all = new (float, float)[4];
+        float pitch = (width + 15.75f) / 27f, x = 0;
+        for (int i = 0; i < 4; i++) { all[i] = (x, cells[i] * pitch - 15.75f); x += cells[i] * pitch; }
+        return all;
+    }
+
+    // ---- the header -------------------------------------------------------------------------------------------------------------
+
+    private sealed class Head : Part
+    {
+        public VisualElement El, Body, Actions, Layer;
+        public readonly List<VisualElement> Hidden = new();
+        public bool Left, Career;
+        public float W;
+        public Man Drawn; public int DrawnVersion = -1; public string Signed; public float DrawnAt;
+        public Extras Ex;
+        public int Looks;                 // how often the reputation, FM's own words, was looked for
+        public float BtnW = 112, BtnH = 32;
+        public override VisualElement From => El;
+        public override void Someone(float now)
+        {
+            At = now; Drawn = null; DrawnVersion = -1; Signed = null; Left = Career = false; Looks = 0;
+            if (Layer != null) Fade.Hold(Layer, () => Drawn != null, HoldCap + 0.2f, 0.1f);
+        }
+    }
+    private static Head _head;
+
+    private static void DropHead()
+    {
+        var h = _head;
+        _head = null;
+        if (h == null) return;
+        Restore(h);
+        Fm.Release(h.Asks);
+        Done(h.Who);
+    }
+
+    private static void Restore(Head h)
+    {
+        try { h.Layer?.RemoveFromHierarchy(); } catch { }
+        h.Layer = null;
+        foreach (var e in h.Hidden) try { e.style.display = StyleKeyword.Null; } catch { }
+        h.Hidden.Clear();
+        if (h.Actions != null) try { h.Actions.style.position = StyleKeyword.Null; h.Actions.style.left = StyleKeyword.Null; h.Actions.style.top = StyleKeyword.Null; h.Actions.style.marginRight = StyleKeyword.Null; } catch { }
+        if (h.Body != null) try { h.Body.pickingMode = PickingMode.Position; } catch { }
+        h.Ex?.Drop();
+        h.Drawn = null; h.DrawnVersion = -1; h.Signed = null;
+    }
+
+    private static void Look(Head h, float now)
+    {
+        if (h.El.panel == null) { if (h.GoneAt < 0) h.GoneAt = now; if (now - h.GoneAt > 20f) DropHead(); return; }
+        h.GoneAt = -1f;
+        if (!h.El.areAncestorsAndSelfDisplayed) return;
+        var was = h.Who;
+        Person(h, now);
+        if (was != h.Who) Done(was);
+        if (h.Who?.IsManager == false && !h.Left) { h.Left = true; Restore(h); }
+    }
+
+    private static void Show(Head h, float now)
+    {
+        if (_head != h || h.Left || h.El.panel == null || h.Who?.IsManager != true) return;
+        var m = h.Who.Shown;
+        if (m == null) return;
+        float w = h.El.worldBound.width, page = h.El.panel.visualTree.worldBound.width;
+        if (float.IsNaN(w) || w < 100) return;
+        if (page < Wide + 59) { if (h.Layer != null) Restore(h); return; }
+        if (h.Layer == null || Math.Abs(h.W - w) > 1) { Restore(h); if (!MountHead(h, w)) { h.Left = true; return; } }
+        // FM writes the reputation a moment after it shows the header
+        if (h.Drawn == m && h.Looks is > 0 and < 12 && now - h.DrawnAt > 0.25f) h.DrawnVersion = -1;
+        if (h.Drawn == m && (h.DrawnVersion == m.Version || now - h.DrawnAt < 0.12f)) return;
+        h.DrawnVersion = m.Version; h.DrawnAt = now;
+        DrawHead(h, m, page);
+        h.Drawn = m;
+    }
+
+    private static bool MountHead(Head h, float w)
+    {
+        h.Body = h.El.Q("report-player-full-header-max-body", (string)null);
+        var frame = h.Body?.Q("FrameActions", (string)null);
+        if (h.Body == null || frame == null) { Note("FM's header is not the one this was made for: left as it is"); return false; }
+        h.Actions = frame.hierarchy.parent;
+        for (int i = 0; i < h.Body.hierarchy.childCount; i++) { var c = h.Body.hierarchy[i]; if (c.Pointer != h.Actions.Pointer) h.Hidden.Add(c); }
+        for (int i = 0; i < h.Actions.hierarchy.childCount; i++) { var c = h.Actions.hierarchy[i]; if (c.Pointer != frame.Pointer) h.Hidden.Add(c); }
+        var btn = frame.layout;
+        if (btn.width is > 40 and < 260 && btn.height is > 12 and < 60) { h.BtnW = btn.width; h.BtnH = btn.height; }
+        foreach (var e in h.Hidden) e.style.display = DisplayStyle.None;
+        h.Body.pickingMode = PickingMode.Ignore;
+        h.W = w;
+        h.Ex = new Extras(h.El);
+        var l = h.Layer = new VisualElement { name = "olr-manager-header" };
+        l.style.position = Position.Absolute; l.style.left = 0; l.style.right = 0; l.style.top = 0; l.style.bottom = 0;
+        l.pickingMode = PickingMode.Ignore;
+        h.El.hierarchy.Insert(0, l);
+        Fade.In(l, 0.12f);
+        return true;
+    }
+
+    private static void DrawHead(Head h, Man m, float page)
+    {
+        var f = m.F;
+        var at = h.El.worldBound;
+        // the boxes stand over the panels below: the page's own 29.5 from each side
+        var x = Places(f.Own, page - 59f);
+        for (int i = 0; i < 4; i++) x[i] = (x[i].X + 29.5f - at.x, x[i].W);
+        float from = ManagerDraw.Portrait - at.x;
+        x[0] = (from, x[0].X + x[0].W - from);
+        float top = Mathf.Max(0, (at.height - ManagerDraw.BoxH) / 2f);
+        string rep = "";
+        try { rep = Fm.Text(h.El.Q("ManagersRepString", (string)null)?.TryCast<TextElement>()?.text ?? ""); } catch { }
+        h.Looks = rep != "" ? 0 : h.Looks + 1;
+        double clubs = f.Num("NumberOfClubsManaged");
+        var d = new ManagerDraw.HeadFacts
+        {
+            Name = f.Text("Name"), Role = f.Text("JobString") != "" ? f.Text("JobString") : "Manager", Nation = f.Text("Nation.ThreeLetterName"), Born = Date(f.Born), Reputation = rep == "" && h.Looks >= 12 ? "-" : rep, ActionsW = h.BtnW,
+            Caps = f.Text("InternationalCapsAndGoalsString"), Club = m.Club == null ? null : new Link { Obj = m.Club, Raw = m.ClubRaw, Name = f.Team },
+            League = f.Text("League"), Place = double.IsNaN(m.Place) ? f.AllIn ? "-" : "" : OppLeague.Ordinal((int)m.Place),
+            Points = double.IsNaN(m.Points) ? f.AllIn ? "-" : "" : Whole(m.Points), Diff = double.IsNaN(m.Diff) ? f.AllIn ? "-" : "" : ManagerPlan.Diff(m.Diff), Played = double.IsNaN(m.Played) ? f.AllIn ? "-" : "" : Whole(m.Played),
+            Career = h.Career, CanSwitch = f.Team != "" && (clubs > 1 || f.Num("NumberOfNationsManaged") > 0 && clubs > 0) && f.Num("TotalGamesPlayed") > 0,
+        };
+        d.Switch = () => { if (_head != h) return; h.Career = !h.Career; h.DrawnVersion = -1; h.DrawnAt = 0; h.Signed = null; };
+        string sign = string.Join("|", new[] { d.Name, d.Role, d.Nation, d.Born, d.Reputation, d.Caps, d.League, d.Place, d.Points, d.Diff, d.Played, d.Career.ToString(), d.CanSwitch.ToString(), f.Team, (d.Club != null).ToString(), (m.Nation != null).ToString(),
+            new string(f.Form.ToArray()), f.Settled.ToString(), f.Today.ToString() }.Concat(Header_.Select(f.Text)).Concat(Terms.Select(t => f.Text(f.Contract + t))));
+        if (sign == h.Signed) return;
+        h.Signed = sign;
+        h.Ex.Drop(); h.Ex = new Extras(h.El) { Nation = m.Nation };
+        ManagerDraw.Header(h.Layer, x, top, f, d, h.Ex);
+        // FM's own Actions button, in the first box
+        var body = h.Body.worldBound;
+        var s = h.Actions.style;
+        s.position = Position.Absolute; s.marginRight = 0;
+        s.left = at.x + d.ActionsX - body.x; s.top = at.y + d.ActionsY - body.y + (38 - h.BtnH) / 2;
+    }
+    private static readonly string[] Header_ = Core.Where(p => p.StartsWith("Current") || p == "Age").Concat(Later.Where(p => p.StartsWith("Total") && !p.Contains("Fees") || p.StartsWith("ClubTotal") || p.StartsWith("NumberOf"))).ToArray();
+
+    // ---- what only FM can give ----------------------------------------------------------------------------------------------------
+
+    private sealed class Extras : ManagerDraw.IExtras
+    {
+        private readonly VisualElement _at;
+        private readonly List<object> _keep = new();
+        private readonly List<IBindingRoot> _bound = new();
+        private readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> _asks = new();
+        private readonly List<SIImage> _images = new();
+        public TypedValue Nation;
+        public Extras(VisualElement at) { _at = at; }
+
+        public void Drop()
+        {
+            foreach (var b in _bound) try { b?.Unbind(true); } catch { }
+            foreach (var i in _images) try { i.ClearImage(); } catch { }
+            Fm.Release(_asks);
+            _bound.Clear(); _images.Clear(); _keep.Clear();
+        }
+
+        public uint Attribute(double v) => Outlier.Scale.Attr((float)v);
+        public void Click(VisualElement at, Action what) => Slots.Click(at, what, _keep);
+
+        public void Badge(VisualElement at, float size, object tag)
+        {
+            if (tag is not Link { Obj: not null } t) return;
+            if (t.Person) Faces.Add(at, size, () => Faces.Id(t.Raw, t.Name), () => t.Obj);
+            else if (t.Name != "") Faces.Crest(at, size, t.Raw, t.Name, () => t.Obj);
+        }
+
+        public TextElement Name(VisualElement at, object tag, string text, float size, Color col, bool bold)
+        {
+            uint ink = ((uint)Math.Round(col.r * 255) << 16) | ((uint)Math.Round(col.g * 255) << 8) | (uint)Math.Round(col.b * 255);
+            return NameLink(at, (tag as Link)?.Raw, text, size, col, bold, ink);
+        }
+
+        // FM's own cell for it: the words are FM's, in the game's language
+        private static VisualTreeAsset _known;
+        private static bool _noKnown;
+        private static readonly List<object> KeepKnown = new();
+        private static int _seq;
+        public void Known(VisualElement at, object tag)
+        {
+            if (_noKnown || tag is not Il2CppSystem.Object item) return;
+            try
+            {
+                if (_known == null) _known = PlayerIcon.LoadTemplate("5fa9ee6a33a560748a1685269003e9d0", KeepKnown);
+                if (_known == null) { _noKnown = true; Note("no words for what a manager is known for: FM's cell did not load"); return; }
+                var tree = _known.Instantiate();
+                var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
+                var bind = wrapped.Item2;
+                var el = wrapped.Item1 ?? tree;
+                el.style.flexGrow = 1; el.style.flexShrink = 1; el.style.flexBasis = 0; el.style.minWidth = 0;
+                at.Add(el);
+                var view = BindingUtils.GetViewKey(_at);
+                Bindings.Key key;
+                if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrknown"));
+                else { var span = Fm.Span("olrknown" + (++_seq)); key = Fm.B.Create(ref span); }
+                var name = Fm.Span("binding");
+                Fm.B.Set(ref key, ref name, Fm.AsTyped(item));
+                bind?.Bind(ref key);
+                _bound.Add(bind);
+                var text = el.Q("text", (string)null);
+                if (text != null) { text.style.fontSize = 13; text.style.color = Hex(0xD5DCE4); }
+            }
+            catch (Exception e) { _noKnown = true; Note("known for: " + Hover.FirstLine(e.Message)); }
+        }
+
+        // The nation's flag by the steps FM's own takes: its ObjectLookupData names the picture, FM's image loads it
+        private static bool _noFlag;
+        public void Flag(VisualElement at)
+        {
+            if (_noFlag || Nation == null) return;
+            var i = new SIImage();
+            i.pickingMode = PickingMode.Ignore;
+            i.style.width = 18; i.style.height = 13; i.style.marginRight = 8; i.style.flexShrink = 0;
+            i.scaleMode = ScaleMode.ScaleToFit;
+            at.Add(i);
+            _images.Add(i);
+            bool set = false;
+            _asks.Add(Fm.Request(Nation, "ObjectLookupData", v =>
+            {
+                if (set || v == null) return;
+                try
+                {
+                    var of = BindableWidgetUtils.GetDynamicReference(v);
+                    if (of == null) return;
+                    string id = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(of, FM.Graphics.GraphicsUtils.ResourceType.Nation, "", false, out _);
+                    if (string.IsNullOrEmpty(id)) { i.style.display = DisplayStyle.None; return; }
+                    set = true;
+                    i.SetImage(id, null);
+                }
+                catch (Exception e) { _noFlag = true; Note("flag: " + Hover.FirstLine(e.Message)); }
+            }));
+        }
+    }
+}

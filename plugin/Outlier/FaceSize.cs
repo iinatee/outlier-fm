@@ -10,12 +10,13 @@ internal static class FaceSize
     public const float Row = 24f;     // FM's on the squad screen
     public const float Small = 20f;   // in rows under 30 high, and where a name has little room
     public const float Tiny = 14f;    // in a tile's graph (FM has a 14 of its own for tight cells)
+    public const float Large = 44f;   // 0.10.15: a club's badge in a manager's header (badges only: a player's picture is not kept this large)
     public const float Icon = 18f;    // the hover icon after it: 16 and 2 before the name (PlayerIcon.Room)
 
     // The three sizes, and which of them a picture asked for at this size is.
     public static readonly float[] All = { Row, Small, Tiny };
-    // 0.10.15: the club pages' own (ClubPlan, ClubHistoryPlan). A picture is made in one of these only once a page asks for it.
-    public static readonly float[] More = { 16f, 28f, 34f, 40f, 52f, 88f };
+    // 0.10.15: the club pages' own (ClubPlan, ClubHistoryPlan), and Large. A picture is made in one of these only once a page asks for it.
+    public static readonly float[] More = { 16f, 28f, 34f, 40f, 52f, 88f, Large };
     public static float At(int kind) => kind < All.Length ? All[kind] : More[kind - All.Length];
     public static int Kind(float size) => Array.IndexOf(More, size) is >= 0 and var i ? All.Length + i : size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
 

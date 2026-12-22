@@ -23,7 +23,7 @@ internal static class Clubs
     private static Game G(string opp, string pic, string score, bool home, string comp, string cpic, string day) => new() { Opp = W(opp, pic), Score = score, Home = home, Comp = W(comp, cpic), Day = day, Result = ClubRead.Result(score) };
     private static Move V(string n, string pic, string club, string cpic, string fee) => new() { P = W(n, pic), Club = W(club, cpic), Shown = fee };
     private static Trophy T(string n, string pic, string won, string second = "") { var a = ClubRead.Years(won); var b = ClubRead.Years(second); return new Trophy { Comp = W(n, pic), Won = a.Count, WonIn = a, Second = b.Count, SecondIn = b }; }
-    private static IEnumerable<Season> Finish(string comp, string sh, params int[] at) => at.Select((p, i) => new Season { Level = 1, Place = p, Teams = 18, Comp = comp, CompShort = sh, Year = $"{2013 + i}/{(14 + i) % 100:00}" });
+    private static IEnumerable<LeagueYear> Finish(string comp, string sh, params int[] at) => at.Select((p, i) => new LeagueYear { Level = 1, Place = p, Teams = 18, Comp = comp, CompShort = sh, Year = $"{2013 + i}/{(14 + i) % 100:00}" });
 
     internal static ClubFacts Big()
     {
@@ -57,10 +57,10 @@ internal static class Clubs
     private static IEnumerable<Trophy> Honours() => new[] {
         T("Champions League", "i_ucl", "2032/33"), T("Eredivisie", "i_ed", "1956 (as Rapid JC Heerlen), 2028, 2033", "1959, 1995, 2032"), T("KNVB Beker", "i_knvb", "1997, 2000, 2031", "1976, 1988, 2030"),
         T("UEFA Super Cup", "i_sc", "2033"), T("Johan Cruijff Schaal", "i_jcs", "2028, 2033", "1997, 2000, 2031"), T("Keuken Kampioen Divisie", "i_ed", "1973, 1983, 2027", "2015, 2024") };
-    private static IEnumerable<Season> Seasons()
+    private static IEnumerable<LeagueYear> Seasons()
     {
         var at = new (int L, int P, int F)[] { (1, 18, 2), (2, 3, 1), (1, 14, 0), (1, 17, 0), (1, 16, 2), (2, 12, 0), (2, 16, 0), (2, 7, 0), (2, 4, 0), (2, 14, 0), (2, 2, 0), (2, 11, 0), (2, 7, 0), (2, 1, 1), (1, 1, 0), (1, 5, 0), (1, 5, 0), (1, 5, 0), (1, 2, 0), (1, 1, 0) };
-        return at.Select((q, i) => new Season { Level = q.L, Place = q.P, Fate = q.F, Teams = q.L == 1 ? 18 : 20, Year = $"{2013 + i}/{(14 + i) % 100:00}", Comp = q.L == 1 ? "Eredivisie" : "Keuken Kampioen Divisie", CompShort = q.L == 1 ? "ED" : "KKD" });
+        return at.Select((q, i) => new LeagueYear { Level = q.L, Place = q.P, Fate = q.F, Teams = q.L == 1 ? 18 : 20, Year = $"{2013 + i}/{(14 + i) % 100:00}", Comp = q.L == 1 ? "Eredivisie" : "Keuken Kampioen Divisie", CompShort = q.L == 1 ? "ED" : "KKD" });
     }
 
     internal static ClubFacts Small()
@@ -113,7 +113,7 @@ internal static class Clubs
     {
         var f = new HistoryFacts { Club = W("Marske"), Founded = 1956, Now = 2027, CanCompare = true, Since = "24/6/2026" };
         f.Honours.Add(T("North Riding Senior Cup", "", "", "2019"));
-        f.Seasons.Add(new Season { Level = 7, Place = 3, Teams = 20, Year = "2024/25", Comp = "Northern Premier League Division One East", CompShort = "NPL East" }); f.Seasons.Add(new Season { Level = 7, Place = 14, Teams = 20, Year = "2025/26", Comp = "Northern Premier League Division One East", CompShort = "NPL East" });
+        f.Seasons.Add(new LeagueYear { Level = 7, Place = 3, Teams = 20, Year = "2024/25", Comp = "Northern Premier League Division One East", CompShort = "NPL East" }); f.Seasons.Add(new LeagueYear { Level = 7, Place = 14, Teams = 20, Year = "2025/26", Comp = "Northern Premier League Division One East", CompShort = "NPL East" });
         f.Marks.Add(new Mark { Icon = "game-concepts-trophy_large", What = "Highest finish" }); f.Bosses.Add(new Boss { P = W("Carl Jarrett"), From = "24/6/2026" });
         return f;
     }

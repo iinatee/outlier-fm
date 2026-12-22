@@ -60,6 +60,13 @@ public class FaceSizeTests
     }
 
     [Fact]
+    public void ThePagesOwnSizesAreKeptApartFromTheRows()
+    {
+        for (int i = 0; i < FaceSize.All.Length + FaceSize.More.Length; i++) Assert.Equal(i, FaceSize.Kind(FaceSize.At(i)));
+        Assert.Contains(FaceSize.Large, FaceSize.More);
+    }
+
+    [Fact]
     public void TheRowsRoomIsThePictureItsSpaceAndTheIcon()
     {
         Assert.Equal(24f + 8f + 18f, FaceSize.RowRoom(FaceSize.Row));

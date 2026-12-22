@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// 0.10.15: a club's page as Nathan approved it (22 Dec 19:11 "Build both as drawn"; 19:13: "The data screen should be for the
+// 0.10.16: a club's page as Nathan approved it (22 Dec 19:11 "Build both as drawn"; 19:13: "The data screen should be for the
 // team's listed players, ordered by position. player rows need hovers next to them. Transfers need to be cleaner."), from
 // what FM says of the club. No Unity or FM types here (tests: ClubPlanTests.cs; pictures: tools/club-preview).
 //
@@ -404,9 +404,9 @@ internal static class ClubPlan
 // The league places of past seasons: a band a division, the top of each its first place.
 internal static class LeagueGraph
 {
-    private static List<Season> Shown(IReadOnlyList<Season> all, int most) => all.Where(s => s.Place > 0).Skip(Math.Max(0, all.Count(s => s.Place > 0) - most)).ToList();
-    private static string Said(IEnumerable<Season> s) => string.Join(",", s.Select(q => q == null ? "" : $"{q.Level}.{q.Place}.{q.Teams}.{q.Fate}"));
-    private static uint Ink(Season s) => s.Fate == 1 ? Win : s.Fate == 2 ? Loss : s.Place == 1 && s.Level <= 1 ? Gold : Before;
+    private static List<LeagueYear> Shown(IReadOnlyList<LeagueYear> all, int most) => all.Where(s => s.Place > 0).Skip(Math.Max(0, all.Count(s => s.Place > 0) - most)).ToList();
+    private static string Said(IEnumerable<LeagueYear> s) => string.Join(",", s.Select(q => q == null ? "" : $"{q.Level}.{q.Place}.{q.Teams}.{q.Fate}"));
+    private static uint Ink(LeagueYear s) => s.Fate == 1 ? Win : s.Fate == 2 ? Loss : s.Place == 1 && s.Level <= 1 ? Gold : Before;
     internal static string ShortYear(string y)
     {
         var m = System.Text.RegularExpressions.Regex.Match(y ?? "", @"(\d{2})?(\d{2})\s*/\s*(?:\d{2})?(\d{2})");
@@ -420,13 +420,13 @@ internal static class LeagueGraph
         public float Band => (B - T) / Levels.Count;
         public float Y(int level, int place) { float t = T + Levels.IndexOf(level) * Band; return t + Pad + (Band - 2 * Pad) * (place - 1) / Math.Max(1, Teams[level] - 1); }
     }
-    private static Grid Of(List<Season> s, float l, float t, float r, float b, float pad, float padX, IEnumerable<Season> with = null)
+    private static Grid Of(List<LeagueYear> s, float l, float t, float r, float b, float pad, float padX, IEnumerable<LeagueYear> with = null)
     {
         var all = with == null ? s : s.Concat(with).ToList();
         var levels = all.Select(q => q.Level).Distinct().OrderBy(q => q).ToList();
         return new Grid { L = l, T = t, R = r, B = b, N = s.Count, Levels = levels, Pad = pad, PadX = padX, Teams = levels.ToDictionary(k => k, k => all.Where(q => q.Level == k).Max(q => Math.Max(q.Teams, q.Place))) };
     }
-    private static void Bands(Bx t, Grid g, List<Season> s, float x, float y, float size)
+    private static void Bands(Bx t, Grid g, List<LeagueYear> s, float x, float y, float size)
     {
         for (int i = 0; i < g.Levels.Count; i++)
         {
@@ -437,7 +437,7 @@ internal static class LeagueGraph
         }
     }
 
-    internal static void Small(Bx t, IReadOnlyList<Season> all, float x, float y, float w, float h)
+    internal static void Small(Bx t, IReadOnlyList<LeagueYear> all, float x, float y, float w, float h)
     {
         var s = Shown(all, 20);
         float left = Math.Clamp(s.Max(q => Wide(q.CompShort, 12, true)) + 12, 30, 104);
@@ -452,7 +452,7 @@ internal static class LeagueGraph
         int step = Math.Max(1, (int)Math.Ceiling(s.Count * 58f / (w - left)));
         for (int i = s.Count - 1; i >= 0; i -= step) T(t, x + Math.Min(g.X(i) - 24, w - 48), y + h - 18, 48, ShortYear(s[i].Year), 11.5f, Soft, false, 0);
     }
-    private static void Tips(Bx t, Grid g, List<Season> s, float x, float y, float h)
+    private static void Tips(Bx t, Grid g, List<LeagueYear> s, float x, float y, float h)
     {
         float step = s.Count < 2 ? 40 : g.X(1) - g.X(0);
         for (int i = 0; i < s.Count; i++)
@@ -467,10 +467,10 @@ internal static class LeagueGraph
     internal static string Ordinal(int p) => p + (p % 100 is 11 or 12 or 13 ? "th" : (p % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
     // The history page's: places written in the dots; from the season you took charge in the club's colour; another club's line behind
-    internal static void Large(Bx t, IReadOnlyList<Season> all, float x, float y, float w, float h, int began, uint accent, IReadOnlyList<Season> other)
+    internal static void Large(Bx t, IReadOnlyList<LeagueYear> all, float x, float y, float w, float h, int began, uint accent, IReadOnlyList<LeagueYear> other)
     {
         var s = Shown(all, 20);
-        var o = other == null ? new List<Season>() : s.Select(q => other.FirstOrDefault(z => z.Year == q.Year && z.Place > 0)).ToList();
+        var o = other == null ? new List<LeagueYear>() : s.Select(q => other.FirstOrDefault(z => z.Year == q.Year && z.Place > 0)).ToList();
         float left = Math.Clamp(s.Max(q => Wide(q.CompShort, 13, true)) + 14, 40, 114), bottom = h - 26;
         var g = Of(s, left, 6, w, bottom, 16, 24, o.Where(q => q != null));
         Bands(t, g, s.Concat(o.Where(q => q != null)).ToList(), x, y, 13);

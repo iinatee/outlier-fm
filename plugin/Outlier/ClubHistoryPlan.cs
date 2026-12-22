@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// 0.10.15: Club > Club History as Nathan approved it (22 Dec 19:11), from what FM says of the club. No Unity or FM types here
+// 0.10.16: Club > Club History as Nathan approved it (22 Dec 19:11), from what FM says of the club. No Unity or FM types here
 // (tests: ClubPlanTests.cs; pictures: tools/club-preview).
 internal static class ClubHistoryPlan
 {

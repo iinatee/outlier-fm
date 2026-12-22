@@ -1,11 +1,13 @@
 """Contract and transfer talks (thread "Rework the negotiation screens"; the design Nathan picked on 22 Dec 2026: "this tidied
-version of FM's own page"). Imported at the end of patches.py; styles in skin/outlier/styles/negotiation.uss, the small notes
-and the squad table drawn by the plugin's Negotiation.cs.
+version of FM's own page", and that evening's for "the player info on the left presented cleaner"). Imported at the end of
+patches.py; styles in skin/outlier/styles/negotiation.uss, the small notes, the squad table and the verdict drawn by the plugin's
+Negotiation.cs.
 
 FM's own page: the same cards, places, order and buttons. What changes here:
  * the left cards are a little wider or narrower, so the offer has the room (layouts);
- * the player's picture stands in a band of the club's colour, FM's hover icon beside the name;
- * places FM leaves empty are kept for the plugin (olr-neg-squad, olr-neg-over, olr-neg-frees). They are part of the
+ * the player's picture stands in a band of the club's colour, FM's hover icon beside the name; under it FM's facts two by two,
+   each a small caption over its figure, with FM's ability stars on the transfer card too;
+ * places FM leaves empty are kept for the plugin (olr-neg-squad, olr-neg-over, olr-neg-frees, olr-neg-score). They are part of the
    template, with their height set by the skin, so nothing moves when they are filled;
  * FM's own "Adjust Budgets" button, which it only has on pages a PC never shows, on the card at the bottom left.
 Every class the skin needs is written into the templates (olr-neg-on on the talks' own blocks, olr-neg-tool on the page for the
@@ -138,6 +140,19 @@ def _texts(t):
         if _kind(t, rid) == 'SIText' and t.sd(r): yield rid, t.sd(r)['data']
 
 
+def _move(t, rid, parent, at=None):
+    """take an element from where it is in the template and put it under parent (last, or at a place)"""
+    old = t.refs[_parent(t, rid)]['data']; old['m_Children'] = [k for k in old['m_Children'] if k['rid'] != rid]
+    kids = t.refs[parent]['data']['m_Children']; kids.insert(len(kids) if at is None else at, {'rid': rid})
+    t.refs[rid]['data']['m_Parent'] = {'rid': parent}
+    return rid
+
+
+def _off(t, rid):
+    """take an element, and what is in it, off the page"""
+    old = t.refs[_parent(t, rid)]['data']; old['m_Children'] = [k for k in old['m_Children'] if k['rid'] != rid]
+
+
 def _text_of(t, path):
     """the first text bound straight to path"""
     for rid, d in _texts(t):
@@ -146,12 +161,19 @@ def _text_of(t, path):
     return None
 
 
+def _under(t, rid, above):
+    while rid in t.refs and (t.refs[rid].get('data') or {}).get('m_Parent'):
+        if rid == above: return True
+        rid = _parent(t, rid)
+    return False
+
+
 def _label_of(t, shown): return next((rid for rid, d in _texts(t) if d.get('DebugDisplay') == shown), None)
 def _parent(t, rid): return t.refs[rid]['data']['m_Parent']['rid']
 
 
 # inline properties by Unity's ids (tools: fmui.PROPERTY_NAMES)
-WIDTH, HEIGHT, GROW, SHRINK, JUSTIFY = 131105, 131087, 131084, 131085, 131088
+WIDTH, HEIGHT, GROW, SHRINK, FLOW = 131105, 131087, 131084, 131085, 131083
 PADDING, RADIUS, FILL, OPACITY = 262151, 262147, 458752, 458767
 
 
@@ -186,7 +208,7 @@ def _map(t, rid, name, path, kind=None):
     d['Mappings'] = [m]
 
 
-CLUB_TYPE = 1145176067   # FM's own type id of a club
+CLUB_TYPE, STARS_TYPE = 1145176067, 1398035015   # FM's own type ids of a club and of a star rating
 
 
 def _tint(ctx, t, parent, uid, path, classes):
@@ -270,11 +292,20 @@ def report_card(ctx):
             for r in marks: t.add_class(r, 'olr-nr-mark')
             age = t.named('AgeEtc')
             # the skin gives other screens these back (negotiation.uss, "as FM has them")
-            if len(age) != 1 or not _free(ctx, t, {side: (WIDTH, HEIGHT, FILL, RADIUS), age[0]: (GROW,), lines[0]: (JUSTIFY,)}): return None
+            if len(age) != 1 or not _free(ctx, t, {side: (WIDTH, HEIGHT, FILL, RADIUS), age[0]: (GROW,)}): return None
         lst = [r for r in t.children(body) if _kind(t, r) == 'VisualElement' and r != band][-1]
         rows = [r for r in t.children(lst) if _kind(t, r) == 'VisualElement']
         if len(rows) not in (3, 5): print('SKIP: report card has', len(rows), 'rows'); return None
         t.add_class(lst, 'olr-nr-list')
+        if player:   # its facts two by two, with a place for the data score (Outlier's) in the middle
+            caps = [next((r for r, d in _texts(t) if _under(t, r, x)), None) for x in rows]; image = t.named('ContractImage')
+            if None in caps or len(image) != 1: print('SKIP: report card rows not as expected'); return None
+            if not _free(ctx, t, {lst: (FLOW,), **{r: (HEIGHT, PADDING, RADIUS, FILL) for r in rows}}): return None
+            t.add_class(lst, 'olr-neg-facts'); t.add_class(image[0], 'olr-nb-extra')
+            for i, (r, c) in enumerate(zip(rows, caps)):
+                for k in ['olr-nr-row', 'olr-neg-fact'] + (['olr-nr-odd'] if i % 2 else []): t.add_class(r, k)
+                t.add_class(c, 'olr-neg-cap')
+            _box(t, lst, ['olr-neg-fact', 'olr-neg-only'], 'olr-neg-score', uid + 200, at=t.children(lst).index(rows[3]))
         if _tint(ctx, t, band, uid, path, ['olr-neg-only']) is None: print('SKIP: no club colour to copy'); return None
         if player:
             if len(hover) != 1: print('SKIP: no hover icon to copy'); return None
@@ -291,8 +322,9 @@ def _scope(t):
 
 
 _N = 'negotiation.ContractNegotiation'
-# FM's name for it: the budget left before the deal, and with it; the yearly rise
-CONTRACT_FIGURES = (('olr-fig-before', _N + 'RemainingWageBudget'), ('olr-fig-after', _N + 'RemainingWageBudgetWithContract'), ('olr-fig-rise', _N + 'YearlyWageRise'))
+# FM's name for it: the budget left before the deal, and with it; the yearly rise; what players with that playing time earn
+CONTRACT_FIGURES = (('olr-fig-before', _N + 'RemainingWageBudget'), ('olr-fig-after', _N + 'RemainingWageBudgetWithContract'), ('olr-fig-rise', _N + 'YearlyWageRise'),
+                    ('olr-fig-average', _N + 'AverageWageForPlayingTime'))
 
 
 def _figures(ctx, t, parent, names, uid):
@@ -411,29 +443,56 @@ def contract_cards(ctx):
 
 @patch(GLOBAL, 'Transfer talks: the player\'s card')
 def transfer_card(ctx):
-    """FM's card: the picture without its circle, larger, on the club's colour. Rows, order and words are FM's."""
+    """FM's card: the picture without its circle, larger, on the club's colour, with the club and the country in the band; under it
+    FM's own facts two by two, each with its label over it, and FM's ability stars from its player report; then the director's
+    notes, which have the room to stand in full."""
+    from menus import _dash, _label
     t, tile = ctx.tree('TransferOfferStatusBlock'), _tree(ctx, 'PlayerReportTile_4x4')
-    head, name = t.named('Header') if t else [], t.named('PlayerNameFrame') if t else []
-    old = [r for r in t.named('PlayerPortrait')] if t else []
-    pic = [r for r in tile.refs if 'thumbn' in ((tile.refs[r].get('data') or {}).get('m_TemplateAlias') or '')] if tile else []
-    if not (len(head) == len(name) == len(old) == len(pic) == 1): print('SKIP: transfer card is not the layout this was written for'); return None
-    t.add_class(_scope(t), 'olr-neg-on'); t.add_class(head[0], 'olr-neg-band')
-    d = t.refs[head[0]]['data']; d['m_Children'] = [k for k in d['m_Children'] if k['rid'] != old[0]]
-    _copy(t, tile, pic[0], head[0], TUID, ['olr-neg-pic'], 0)
-    rows = [t.named(n) for n in ('ClubRow', 'NationalityRow', 'PositionsRow', 'WageRow', 'ContractExpiryRow', 'TransferValueRow', 'TransferStatusRow')]
-    if any(len(r) != 1 for r in rows): print('SKIP: transfer card rows not found'); return None
-    for r in rows: t.add_class(r[0], 'olr-neg-kv')
-    frame, notes = t.named('ContentFrame'), ctx.tree('TransferOfferInformationBlock')
+    dash, dash_at = _dash(ctx.objs)
+    if not t or not tile or dash is None: print('SKIP: transfer card not found'); return None
+    one = {n: t.named(n) for n in ('Header', 'PlayerNameFrame', 'PlayerPortrait', 'ContentFrame', 'TransferStatusFrame', 'TransferStatusHeading', 'TransferStatusRow', 'Frame_InterestedClubs',
+                                   'DividerHorizontal1', 'PlayerInfoHeading', 'PlayerInfoContent', 'ClubRow', 'NationalityRow', 'PositionsRow', 'WageRow', 'ContractExpiryRow', 'TransferValueRow')}
+    pic = [r for r in tile.refs if 'thumbn' in ((tile.refs[r].get('data') or {}).get('m_TemplateAlias') or '')]
+    if any(len(r) != 1 for r in one.values()) or len(pic) != 1: print('SKIP: transfer card is not the layout this was written for'); return None
+    one = {n: r[0] for n, r in one.items()}
+    pairs = {n: t.children(one[n]) for n in ('ClubRow', 'NationalityRow', 'PositionsRow', 'WageRow', 'ContractExpiryRow', 'TransferValueRow')}   # label, figure
+    # FM's star ratings: the label, the rating's template, what it shows
+    ratings, club = [r for r in tile.refs if (tile.refs[r].get('data') or {}).get('m_TemplateAlias') == 'stats-star-ratings'], tile.named('ClubBindingRemapper')
+    stars = list(zip((_label_of(tile, 'Current Ability'), _label_of(tile, 'Potential Ability')), ratings, ('Person.CurrentAbilityStarRange', 'Person.PotentialAbilityStarRange')))
+    if any(len(k) != 2 or _kind(t, k[0]) != 'SIText' for k in pairs.values()) or len(ratings) != 2 or None in stars[0] + stars[1] or len(club) != 1: print('SKIP: transfer card rows not found'); return None
     # (the frame under the picture keeps FM's own "fill the card": without it FM's engine gives the rows no height at all)
-    if len(frame) != 1 or not _free(ctx, t, {**{r[0]: (HEIGHT,) for r in rows}, head[0]: (HEIGHT,)}): return None
+    if not _free(ctx, t, {**{one[n]: (HEIGHT,) for n in list(pairs) + ['TransferStatusRow']}, one['Header']: (HEIGHT,)}): return None
+    t.add_class(_scope(t), 'olr-neg-on'); t.add_class(one['Header'], 'olr-neg-band')
+    _off(t, one['PlayerPortrait'])
+    _copy(t, tile, pic[0], one['Header'], TUID, ['olr-neg-pic'], 0)
+    home = _box(t, one['PlayerNameFrame'], ['olr-neg-from'], 'olr-neg-from', TUID + 60)
+    for n in ('ClubRow', 'NationalityRow'): _move(t, pairs[n][1], home)
+    # the facts
+    facts = one['PlayerInfoContent']; t.refs[facts]['data']['m_Classes'] = ['olr-neg-facts']
+    clubs = _box(t, facts, [], 'olr-neg-interest', TUID + 70)
+    _label(t, dash, dash_at, clubs, TUID + 80, 'Interest', ['olr-neg-cap']); _move(t, one['Frame_InterestedClubs'], clubs)
+    _move(t, one['TransferStatusHeading'], one['TransferStatusRow'], 0)
+    able = []
+    for i, (label, rating, path) in enumerate(stars):
+        r = _box(t, facts, [], 'olr-neg-able', TUID + 90 + 30 * i); able.append(r)
+        _copy(t, tile, label, r, TUID + 95 + 30 * i)
+        m = _bare(t, tile, club[0], r, TUID + 100 + 30 * i, [], 'olr-neg-stars'); _map(t, m, 'starrating', path, STARS_TYPE)
+        _copy(t, tile, rating, m, TUID + 105 + 30 * i)
+    order = [one[n] for n in ('TransferValueRow', 'WageRow', 'ContractExpiryRow', 'PositionsRow', 'TransferStatusRow')] + [clubs] + able
+    for r in order: _move(t, r, facts); t.refs[r]['data']['m_Classes'] = ['olr-neg-fact']
+    caps = [pairs[n][0] for n in ('TransferValueRow', 'WageRow', 'ContractExpiryRow', 'PositionsRow')] + [one['TransferStatusHeading']]
+    caps += [next(r for r, _ in _texts(t) if _under(t, r, a)) for a in able]
+    for r in caps: t.refs[r]['data']['m_Classes'] = ['olr-neg-cap']
+    for n in ('ClubRow', 'NationalityRow', 'TransferStatusFrame', 'DividerHorizontal1', 'PlayerInfoHeading'): _off(t, one[n])
     # the notes under them
+    notes = ctx.tree('TransferOfferInformationBlock')
     inner, over = notes.named('TransferOfferOtherInformation_Horizontal'), notes.named('title-area-frame')
     titles = notes.named('offer-information-title') + notes.named('offer-information-title-2')
     if len(inner) != 1 or len(over) != 1 or len(titles) != 2: print('SKIP: transfer notes are not the layout this was written for'); return None
     if not _free(ctx, notes, {inner[0]: (PADDING,), over[0]: (OPACITY,)}): return None
     for r in titles: notes.add_class(r, 'olr-neg-notes')
     notes.save(); t.save()
-    return f'picture on the band, {len(rows)} rows, notes'
+    return f'picture, club and country on the band, {len(order)} facts, notes'
 
 
 @patch(GLOBAL, 'Transfer talks: the offer, with a place for the squad table')

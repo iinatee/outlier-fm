@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.15: a club's own page, any club's (Nathan 22 Dec 18:58: "The WTS skin also has a great club overview and history
+// 0.10.16: a club's own page, any club's (Nathan 22 Dec 18:58: "The WTS skin also has a great club overview and history
 // screens ... All of this should be done without compromising performance"; 19:11 "Build both as drawn"; 19:13 the listed
 // players on data, hover icons on every player row, cleaner transfers). ClubPlan says what goes where, ClubView draws it,
 // ClubStage puts it in FM's page's place. Here: what is asked of FM, and when.

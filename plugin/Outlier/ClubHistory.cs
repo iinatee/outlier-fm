@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.15: Club > Club History as Nathan approved it (22 Dec 19:11 "Build both as drawn"): trophies, titles, records, the best
+// 0.10.16: Club > Club History as Nathan approved it (22 Dec 19:11 "Build both as drawn"): trophies, titles, records, the best
 // eleven, the league places and the managers on one page. ClubHistoryPlan says what goes where; the rest works as the club's own
 // page does (ClubPage): your club is read before the page is opened, another's as it opens. "All of FM's records" shows FM's
 // page, with a way back. Read only. [Views] ClubHistory.

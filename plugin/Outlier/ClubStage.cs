@@ -6,7 +6,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.15: Outlier's page in the place of one of FM's (a club's page, its history). FM's own stays where it is, out of sight: its
+// 0.10.16: Outlier's page in the place of one of FM's (a club's page, its history). FM's own stays where it is, out of sight: its
 // parts go on filling, and it comes back whole when Outlier's can't be shown, or when asked for ("All of FM's records").
 //
 // FM's page is an image, #Card-frame, that holds its heading (#Header) and its tiles (#GridSafeArea) one under the other. Outlier's

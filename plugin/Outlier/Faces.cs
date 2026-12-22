@@ -207,7 +207,7 @@ internal static class Faces
 
     private static bool Put(VisualElement e, Face f, float size)
     {
-        var tex = f.Tex?[FaceSize.Kind(size)];
+        var tex = f.Tex == null ? null : f.Tex[Math.Min(FaceSize.Kind(size), f.Tex.Length - 1)];
         if (tex == null) { if (f.State == St.Ready) f.State = St.Wanted; return false; }   // Unity let it go: fetched again
         e.Clear();
         e.style.overflow = StyleKeyword.Null;   // the element's own round corners cut its picture: no mask needed

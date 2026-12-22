@@ -11,7 +11,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.15: the elements of a page drawn as boxes (Bx, ClubScene.cs). Every element has its place and size written on it, so FM's
+// 0.10.16: the elements of a page drawn as boxes (Bx, ClubScene.cs). Every element has its place and size written on it, so FM's
 // layout has nothing to work out. A page is shown tile by tile: what a tile says is compared with what it said before, and only one
 // that changed is made again, out of sight and a few elements at a time (Pump), then put in the old one's place in one frame.
 internal sealed class ClubView
