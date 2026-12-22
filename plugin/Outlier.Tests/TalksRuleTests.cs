@@ -61,4 +61,19 @@ public class TalksRuleTests
     [InlineData(1245f, 725f)]    // the contract pages
     [InlineData(1409f, 725f)]    // and without the page list
     public void TheTableKeepsItsRoom(float width, float room) => Assert.True(width - TalksRule.Panel(width) - TalksRule.Apart > room);
+
+    [Fact]
+    public void AContractOfYourOwnPlayerDoesNotWaitForTheBuyersCard()
+    {
+        Assert.True(TalksRule.Waits(forBuying: true, known: false, ours: false, since: 0.1f));   // whose player it is isn't known yet
+        Assert.False(TalksRule.Waits(true, true, ours: true, 0.12f));                            // 0.10.17 to 0.10.20: 2.5 s
+        Assert.True(TalksRule.Waits(true, true, ours: false, 0.12f));
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    public void NoPlaceHoldsAPageForLong(bool forBuying, bool known, bool ours) => Assert.False(TalksRule.Waits(forBuying, known, ours, 0.5f));
 }

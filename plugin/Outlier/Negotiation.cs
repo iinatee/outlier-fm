@@ -66,6 +66,7 @@ internal static class Negotiation
         public PeerPool Pool;              // null: being read, the score comes in a moment
         public Il2CppSystem.Object Obj;   // FM's player, for the picture and the hover card
         public Answers Asks;
+        public bool Faced;                // the picture was asked for
         public float At, Ready;
         public readonly double[] StarHalves = { double.NaN, double.NaN, double.NaN, double.NaN };   // now: least, most; one day: least, most
         public DealRule.Stars Stars => new(StarHalves[0], StarHalves[1]);
@@ -250,11 +251,14 @@ internal static class Negotiation
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
             Read(now);
             _answered = WhoReady(now);
+            // their picture is on its way while the page is still held; your own players' are there already (Faces.Yours)
+            if (_who is { Faced: false, Raw: not "", Obj: not null } w) { w.Faced = true; Faces.Now(_place, w.Id, () => w.Obj); }
             for (int i = Awaited.Count - 1; i >= 0; i--)
                 if (Spot(Awaited[i].Under, Awaited[i].Name) is { } box) { Part_(box, Awaited[i].Key, Awaited[i].Draw); Awaited.RemoveAt(i); }
             float tall = _place.layout.height;
             if (tall > _tall) _tall = tall;
-            bool all = Awaited.Count == 0;
+            bool all = true;
+            foreach (var a in Awaited) all &= !TalksRule.Waits(a.Name == Spent, _answered, Ours, now - _openedAt);
             foreach (var p in Parts)
             {
                 string k = p.Key();
