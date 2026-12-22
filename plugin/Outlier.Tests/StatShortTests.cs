@@ -5,8 +5,9 @@ public class StatShortTests
 {
     [Theory]
     // FM's General Performance pizza on a team report's Overview (Nathan's 0.10.12 shot of FC Groningen)
-    [InlineData("Pass Completion Ratio (%)", "Pass Completion %")]
-    [InlineData("Shots On Target Ratio (%)", "Shots On Target %")]
+    [InlineData("Pass Completion Ratio (%)", "Pass %")]
+    [InlineData("Shots On Target Ratio (%)", "On Target %")]
+    [InlineData("Shots on Target Ratio (%)", "On Target %")]
     [InlineData("Tackles Won Ratio (%)", "Tackles Won %")]
     [InlineData("Shots per Game", "Shots/Game")]
     [InlineData("Goals per Game", "Goals/Game")]
@@ -16,6 +17,8 @@ public class StatShortTests
     [InlineData("Expected Goals per 90", "xG/90")]
     [InlineData("Expected Assists per 90 Minutes", "xA/90")]
     [InlineData("Expected Goals Prevented", "xG Prevented")]
+    [InlineData("Headers Won Ratio (%)", "Headers Won %")]
+    [InlineData("Pass Completion %", "Pass Completion %")]
     // FM's own short labels, and words with none of the phrases, stay as they are
     [InlineData("Psn W/Gm", "Psn W/Gm")]
     [InlineData("OpPPDA", "OpPPDA")]

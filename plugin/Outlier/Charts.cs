@@ -351,6 +351,9 @@ internal static class Charts
     private const float MinFont = 11f;
     private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; public string Full, Short; }
     private static readonly Dictionary<IntPtr, Fit> Fits = new();
+    // 0.10.14 (the next opposition's Overview as drawn, Nathan's pick 22 Dec 01:36): the charts where a label took the short
+    // form; every other label of such a chart takes it too, so one pizza reads in one set of terms (StatShort).
+    private static readonly HashSet<IntPtr> ShortCharts = new();
     private static readonly HashSet<string> FitWarned = new();
     private static int _fitNotes;
 
@@ -361,6 +364,8 @@ internal static class Charts
         var cb = ch.worldBound;
         if (float.IsNaN(cb.width) || cb.width < 40) return;
         if (Fits.Count > 4000) Fits.Clear();
+        if (ShortCharts.Count > 200) ShortCharts.Clear();
+        bool allShort = ShortCharts.Contains(ch.Pointer);
         int stacked = 0, shrunk = 0, shortened = 0;
         for (int i = 0; i < labels.Count; i++)
         {
@@ -398,6 +403,12 @@ internal static class Charts
                 int side = dir == FlexDirection.RowReverse ? -1 : dir == FlexDirection.Row ? 1 : 0;
                 f = new Fit { Side = side, X = el.layout.x, Y = el.layout.y };
                 Fits[root.Pointer] = f;
+            }
+            // 0.10.14: another label of this chart is in the short terms: this one too (measured again next tick)
+            if (allShort && f.Short == null && f.Font <= 0)
+            {
+                string full = name.text ?? "", sh = StatShort.Short(full);
+                if (sh.Length > 0 && sh != full) { f.Full = full; f.Short = sh; name.text = sh; shortened++; continue; }
             }
 
             // Room between the anchor and the chart edge(s), in world px.
@@ -448,7 +459,7 @@ internal static class Charts
                 if (f.Short == null && f.Font <= 0)
                 {
                     string full = name.text ?? "", sh = StatShort.Short(full);
-                    if (sh.Length > 0 && sh != full) { f.Full = full; f.Short = sh; name.text = sh; shortened++; continue; }
+                    if (sh.Length > 0 && sh != full) { f.Full = full; f.Short = sh; name.text = sh; shortened++; ShortCharts.Add(ch.Pointer); allShort = true; continue; }
                 }
                 float cur = name.resolvedStyle.fontSize;
                 float target = Mathf.Max(MinFont, Mathf.Floor(cur * textRoom / textW * 2f) / 2f);

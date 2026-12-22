@@ -9,6 +9,9 @@ namespace Outlier;
 // name does not fit its room even stacked, Charts.FitLabels puts this shorter form of FM's words before it scales the
 // font: the terms FM's own short labels use (xG, xGA, NPxG, xA, "%" for "Ratio (%)", "/90", "/Game"). A name with none
 // of these phrases is kept as it is. No game types here (tests).
+// 0.10.14 (the next opposition's Overview as drawn, Nathan's pick 22 Dec 01:36 "Build it as drawn"): once one label of a
+// pizza takes the short form, every label of that pizza does (Charts.FitLabels), so the chart reads in one set of terms;
+// the three ratios FM spells out in full get the drawing's shorter names (Pass %, On Target %, Tackles Won %).
 internal static class StatShort
 {
     private static readonly (string Long, string Short)[] Rules =
@@ -18,6 +21,9 @@ internal static class StatShort
         ("Expected Goals Against", "xGA"),
         ("Expected Goals", "xG"),
         ("Expected Assists", "xA"),
+        ("Pass Completion Ratio (%)", "Pass %"),
+        ("Shots On Target Ratio (%)", "On Target %"),
+        ("Shots on Target Ratio (%)", "On Target %"),
         (" Ratio (%)", " %"),
         (" (%)", " %"),
         (" per 90 Minutes", "/90"),

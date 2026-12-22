@@ -77,6 +77,16 @@ internal static class ClubTint
         Ask(t, record, "Team.");
     }
 
+    // A club from its team (a Team value FM handed over, as the next opposition's team report): asked as our own is (0.10.14).
+    internal static void LearnTeam(string club, TypedValue team)
+    {
+        if (string.IsNullOrEmpty(club) || team == null || ByClub.ContainsKey(club)) return;
+        if (ByClub.Count > 200) ByClub.Clear();
+        var t = new Tint { Club = club };
+        ByClub[club] = t;
+        Ask(t, team, "");
+    }
+
     // ---- FM's own small scatters (a player's Performance Data): Outlier does not draw those, and the skin marks our players in
     // its pink, a style sheet's one colour for every club. Their dots get the club's here, once FM has made them (0.9.9).
     private static readonly List<(FM.UI.FMScatterChart Chart, float Until)> Charts = new();
