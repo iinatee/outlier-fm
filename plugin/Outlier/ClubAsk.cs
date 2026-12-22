@@ -5,6 +5,7 @@ using System.Linq;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Outlier;
 
@@ -117,21 +118,28 @@ internal sealed class ClubAsk
         return B(c.r) << 16 | B(c.g) << 8 | B(c.b);
     }
 
-    // A value FM handed over, kept as the kind it is: a number stays one (a season is looked up by it)
-    internal static TypedValue Keep(TypedValue v)
+    // "No club": FM's pages set the club compared with to nothing, but it has to be there
+    private static TypedValue Nothing() { try { if (TypedValue.s_nullValue is { } n) return n; } catch { } return new ReferenceTypedValue(); }
+
+    // The place one of FM's own elements asks from
+    internal static Place PlaceIn(VisualElement e)
     {
-        if (v == null) return null;
-        try { if (v.TryCast<NumericTypedValue>() != null) return TypedValue.Create((int)Math.Round(Number(v))); } catch { }
-        return Fm.Rewrap(v);
+        if (e == null) return null;
+        var k = Fm.Scope(e, out _);
+        return k.IsValid() ? new Place { Key = k } : null;
     }
 
-    internal static Place PlaceOf(TypedValue club, TypedValue team, TypedValue year, bool? with = null)
+    internal static Place PlaceOf(TypedValue club, TypedValue team, TypedValue year, bool? with = null, TypedValue other = null)
     {
         var p = new Place();
         var b = BindingUtils.BuildRequest(Fm.B, club);
         void Set(string name, TypedValue v) { if (v == null) return; p.Held.Add(v); b = b.AddContext(Fm.Span(name), v); }
         Set("club", club); Set("teamcontainer", club); Set("team", team); Set("year", year);
-        Set("leaguetabletype", TypedValue.Create(0));
+        // What else FM looks for by name before it sends an ask (tools/fm-names/reference-contexts.txt); the values are those of its own pages
+        Set("human", ClubOurs.Human); Set("newscontextteam", team);
+        Set("leaguetabletype", TypedValue.Create(0)); Set("transfertype", TypedValue.Create(0)); Set("gender", TypedValue.Create(2)); Set("number", TypedValue.Create(12));
+        Set("previousamount", TypedValue.Create(5)); Set("futureamount", TypedValue.Create(5)); Set("fixturepadding", TypedValue.Create(false)); Set("yearindex", TypedValue.Create(0));
+        Set("comparisonclub", other ?? Nothing());
         if (with is { } w) Set("inpossession", TypedValue.Create(w));
         p.Key = b.Root;
         return p;
@@ -158,9 +166,11 @@ internal sealed class ClubAsk
         }, most: 40);
 
     // The league places of the last seasons (the pages draw twenty)
-    internal static void Seasons(ClubAsk a, TypedValue club, List<LeagueYear> into, bool counts = true, Place at = null, Action known = null) =>
+    internal static void Seasons(ClubAsk a, TypedValue club, List<LeagueYear> into, bool counts = true, Place at = null, Action known = null, string how = null) =>
         a.List(club, "LeagueHistory", rows =>
         {
+            if (rows.Count == 0 || how != null && into.Count > 0) return;
+            if (_ways++ < 4) Out.Line($"{a._page}: {rows.Count} league places, asked {how ?? "with no club to compare with"}");
             into.Clear();
             foreach (var r in rows.Skip(Math.Max(0, rows.Count - 26)))
             {
@@ -177,6 +187,8 @@ internal sealed class ClubAsk
             known?.Invoke();
         }, counts, at, 400);
 
+    private static int _ways;
+
     internal static void Colours(ClubAsk a, TypedValue club, Action<uint?> sink)
     {
         var c = new uint?[3];
@@ -189,12 +201,12 @@ internal sealed class ClubAsk
 internal static class ClubOurs
 {
     private const string Path = "game.GameCurrentManagerClubTeam";
-    internal static TypedValue Club;
+    internal static TypedValue Club, Human;
     private static bool _asked, _stale;
     private static float _at, _next;
     private static int _tries;
 
-    internal static void NewSave() { Club = null; _asked = _stale = false; _tries = 0; }
+    internal static void NewSave() { Club = Human = null; _asked = _stale = false; _tries = 0; }
     internal static void Stale() { _stale = true; _tries = 0; }   // a new job comes with a Continue
 
     internal static bool Is(TypedValue club) { try { return Club != null && club != null && Club.Equals(club); } catch { return false; } }
@@ -209,6 +221,7 @@ internal static class ClubOurs
         if ((Club == null || _stale) && !_asked && _tries < 3)
         {
             _asked = true; _at = now; _tries++;
+            Fm.Once("game.GameCurrentManager", v => { if (v?.Get() != null) Human = Fm.Rewrap(v); });
             Fm.Once(Path + ".Club", v => { if (v?.Get() == null) return; Club = Fm.Rewrap(v); _asked = _stale = false; });
         }
         return Club != null && !_stale && !_asked;

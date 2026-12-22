@@ -16,6 +16,19 @@ internal sealed class Game
     public Named Opp = new(), Comp = new();
     public string Day = "", Score = "";        // Score: ours first
     public bool Home, Neutral;
+    // as FM gives a match: both sides; Side() makes the rest of it for one of them
+    public Named One, Two;
+    public double OneN = double.NaN, TwoN = double.NaN;
+    public bool Over;
+    public void Side(Func<string, bool> us)
+    {
+        if (One == null || !One.Is || !Two.Is) return;
+        Home = us(One.Name) || !us(Two.Name);
+        Opp = Home ? Two : One;
+        if (!Over || double.IsNaN(OneN) || double.IsNaN(TwoN)) return;
+        double a = Home ? OneN : TwoN, b = Home ? TwoN : OneN;
+        Score = $"{a:0} - {b:0}"; Result = Math.Sign(a - b);
+    }
     public int Result;                         // 1 won, 0 drawn, -1 lost, 2 not known
     public string Place => Neutral ? "N" : Home ? "H" : "A";
 }
@@ -44,7 +57,7 @@ internal sealed class Eleven
 
 internal sealed class Person { public string Role = "", Line = "", Big = "", Small = ""; public Named P = new(); public bool Player = true; }
 internal sealed class Leader { public string What = "", Value = ""; public Named P = new(); public uint? Ink; }
-internal sealed class Story { public string Title = "", Age = ""; public object Row; }
+internal sealed class Story { public string Title = "", Age = ""; public bool Opens; }
 internal sealed class Move { public Named P = new(), Club = new(); public double Fee = double.NaN; public bool Loan; public string Shown = ""; }
 
 internal sealed class Trophy
@@ -66,7 +79,7 @@ internal sealed class ClubFacts
     public string Founded = "", Status = "", Reputation = "", Finances = "", Mood = "", Ground = "", Holds = "";
     public Kit[] Kits = new Kit[3];
     public uint? Colour;
-    public bool Ours;
+    public bool Ours, Home, Links = true;      // Home: on Club > Overview, with the way to FM's page; Links: FM's page behind has the links
     // the season
     public Named League = new();
     public string Place = "", Media = "";
@@ -85,7 +98,7 @@ internal sealed class ClubFacts
     public int InN = -1, OutN = -1;
     public string InSum = "", OutSum = "";
     public readonly List<LeagueYear> Seasons = new();
-    public string Crowd = "", Tickets = "", Owner = "", Training = "", Youth = "", Recruits = "";
+    public string Crowd = "", Tickets = "", Owner = "", Training = "", Youth = "", Business = "";
 }
 
 internal sealed class Boss { public Named P = new(); public string From = "", To = ""; public double Pct = double.NaN; public int W = -1, D = -1, L = -1, Won = -1; public int Games => W < 0 ? -1 : W + Math.Max(0, D) + Math.Max(0, L); }
@@ -154,13 +167,10 @@ internal static class ClubRead
     internal static List<Trophy> Cabinet(IEnumerable<Trophy> all, int since = 0) =>
         all.Where(t => since > 0 ? t.WonIn.Any(y => y >= since) : t.Won > 0).ToList();
 
-    // "2 - 0" as the club has it: FM writes the home side first
-    internal static string Ours(string score, bool home)
-    {
-        var m = Regex.Match(score ?? "", @"(\d+)\s*[-\u2013:]\s*(\d+)");
-        if (!m.Success) return (score ?? "").Trim();
-        return home ? $"{m.Groups[1].Value} - {m.Groups[2].Value}" : $"{m.Groups[2].Value} - {m.Groups[1].Value}";
-    }
+    // "Superb training facilities": the heading says which
+    internal static string Facility(string s) => s.Contains('{') ? "" : Regex.Replace(s, @"\s+((training|youth|corporate)\s+)?facilities$", "", RegexOptions.IgnoreCase);
+
+    // "2 - 0", the club's own goals first
     internal static int Result(string ours)
     {
         var m = Regex.Match(ours ?? "", @"(\d+) - (\d+)");

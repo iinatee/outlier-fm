@@ -22,6 +22,7 @@ internal sealed class ClubStage
     public VisualElement Card, Host, Found;  // Found: the part of FM's page it was known by
     public ClubView View;
     public float W, H;
+    public bool Home;                        // Club > Overview, your own club's
 
     public ClubStage(string name, Action<string> clicked) { _name = name; _clicked = clicked; }
 
@@ -33,6 +34,23 @@ internal sealed class ClubStage
         int up = 0;
         for (var a = e; a != null && up < 40; a = a.hierarchy.parent, up++) if (a.name == "Card-frame") return a;
         return null;
+    }
+
+    // 0.10.17: FM's sheets give #Card-frame a material of its own (-unity-material, for its background picture), and in Unity 6.3 every
+    // element inside takes it on: it paints whatever picture was drawn last over all plain colours, lines and shapes. FM's own parts of the
+    // page carry the class that ends it (.material-reset), and so must all of Outlier's.
+    internal static void Into(VisualElement card, VisualElement e)
+    {
+        e.AddToClassList("material-reset");
+        try { e.style.unityMaterial = new StyleMaterialDefinition(StyleKeyword.None); } catch { }
+        card.hierarchy.Add(e);
+    }
+
+    internal static bool Showing(VisualElement e)
+    {
+        if (e?.panel == null) return false;
+        for (var a = e; a != null; a = a.hierarchy.parent) if (a.resolvedStyle.display == DisplayStyle.None) return false;
+        return true;
     }
 
     // The room FM's page has; false until FM has laid it out.
@@ -47,6 +65,8 @@ internal sealed class ClubStage
     {
         Leave();
         for (int i = 0; i < card.hierarchy.childCount; i++) if (card.hierarchy[i].name is "Header" or "GridSafeArea") _fm.Add(card.hierarchy[i]);
+        // Club > Overview holds one part without a name
+        if (_fm.Count == 0 && Home) for (int i = 0; i < card.hierarchy.childCount; i++) _fm.Add(card.hierarchy[i]);
         if (_fm.Count == 0) return false;
         Card = card; Found = found; W = w; H = h;
         Host = new VisualElement { name = _name };
@@ -55,7 +75,7 @@ internal sealed class ClubStage
         s.backgroundColor = Hex(0x0E141B);
         View = new ClubView(_name + "-view", _clicked);
         Host.Add(View.Root);
-        card.hierarchy.Add(Host);
+        Into(card, Host);
         ShowFm(false);
         return true;
     }
@@ -74,14 +94,14 @@ internal sealed class ClubStage
         ShowFm(true);
         _back = new VisualElement { name = _name + "-back" };
         var s = _back.style;
-        s.position = Position.Absolute; s.right = 24; s.bottom = 20; s.height = 32;
+        s.position = Position.Absolute; s.right = 16; s.top = 1; s.height = 24;   // in the gap over FM's tiles
         s.paddingLeft = 16; s.paddingRight = 16; s.justifyContent = Justify.Center;
         s.backgroundColor = Hex(0x1E2733);
         Border(_back, 1, Hex(0x3A4655));
         Radius(_back, 6);
-        Lbl(_back, back, 14, Hex(0xE8ECF1), true);
+        Lbl(_back, back, 13, Hex(0xE8ECF1), true);
         Slots.Click(_back, () => { try { Return(); } catch { } }, _keep);
-        Card.hierarchy.Add(_back);
+        Into(Card, _back);
     }
 
     public void Return()
@@ -133,8 +153,8 @@ internal sealed class ClubWatch
         _page = null;
         var root = Named(element, _root, 0);
         if (root == null) return null;
-        if (root.Q(_part, (string)null) is { } p) { _straight = true; hold(element); return p; }
-        if (Fm.Context(root, _context, out _, false, root.hierarchy.parent) == null) return null;
+        if (element.Q(_part, (string)null) is { } p) { _straight = true; hold(element); return p; }
+        if (_context != null && Fm.Context(root, _context, out _, false, root.hierarchy.parent) == null) return null;
         _page = element; _at = Time.realtimeSinceStartup; _looks = 0;
         _held = !_straight;
         if (_held) hold(element);

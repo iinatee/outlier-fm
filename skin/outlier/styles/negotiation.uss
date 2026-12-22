@@ -32,7 +32,7 @@
 /* the budgets: name over amount, side by side, the button under them */
 .olr-neg-tool .olr-nb-list { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
 .olr-neg-tool .olr-nb-extra { display: none; }
-.olr-neg-tool .olr-nb-item.olr-nb-item.olr-nb-item { width: 33%; height: 54px; margin: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+.olr-neg-tool .olr-nb-item.olr-nb-item.olr-nb-item { width: 33%; height: 68px; margin: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
 .olr-neg-tool .olr-nb-item #Frame { flex-direction: column; align-items: flex-start; }
 .olr-neg-tool .olr-nb-item .heading-md.heading-md.heading-md { font-size: 13px; color: var(--olr-soft); -unity-font-style: normal; margin: 0; }
 
