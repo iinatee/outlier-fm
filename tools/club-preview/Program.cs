@@ -50,7 +50,6 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Badge != null) o.Append(Pic(b.Badge, "c"));
     if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
     if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
-    if (b.News is string n) o.Append($"<b class=nw>{WebUtility.HtmlEncode(n)}</b>");
     if (b.Icon != null) o.Append("<svg class=hi viewBox='0 0 16 22' fill='#9AA6B5'><circle cx='8' cy='7' r='3.2'/><path d='M2 16.5c0-3.3 2.500-5 6-5s6 1.700 6 5z'/></svg>");
     if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }

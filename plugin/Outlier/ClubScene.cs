@@ -28,7 +28,6 @@ internal sealed class Bx
     public string Style;                       // one of FM's icon classes: fills the box
     public string Art;                         // one of Outlier's own pictures (ClubArt)
     public Kit Shirt;                          // a shirt in a kit's colours: fills the box
-    public object News;                        // FM's row for a news story: fills the box
     public Action<IPen> Draw;
     public string Sig;                         // what the drawing depends on and no other field of the tile says (ClubView makes only changed tiles again)
     public string Do;                          // what a click does (the page's Clicked)

@@ -148,6 +148,7 @@ internal static class Fade
     {
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
+        try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
         try { if (Negotiation.Turned(__instance, index)) return; } catch { }   // 0.10.13: the talks' next page is held until it is complete

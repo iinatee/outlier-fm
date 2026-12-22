@@ -24,7 +24,7 @@ internal static class ClubHistory
         public readonly HistoryFacts F = new();
         public readonly ClubAsk A = new("clubhistory");
         public TypedValue Club, Team;
-        public bool Complete, BestTried, Clubs;
+        public bool Complete, BestTried, Clubs, Again;
         public float From;
         public int Built = -1;
         public readonly List<Option> Options = new();
@@ -45,6 +45,8 @@ internal static class ClubHistory
         ("HighestTransferFeePaid", "Highest fee paid", "game-concepts-transfer-in_large"), ("HighestTransferFeeReceived", "Highest fee received", "game-concepts-transfer-out_large"),
     };
 
+    // #ClubHistoryCard is FM's whole page, not a part of it: #Card-frame, which Outlier's stands in, is inside (0.10.16 looked above it)
+    private static VisualElement CardIn(VisualElement e) => e.name == "Card-frame" ? e : e.Q("Card-frame", (string)null);
     private static readonly ClubWatch Watch = new("ElementBindingRoot", "teamcontainer", "ClubHistoryCard");
     private static readonly ClubStage Stage = new("olr-history", Clicked);
     private static Reading _r, _next, _own;
@@ -72,7 +74,6 @@ internal static class ClubHistory
         if (_left != null && _left.Pointer == tile.Pointer) return;
         if (Stage.On && Stage.Found.Pointer == tile.Pointer) { _shown = _r != null && Stage.View.Any && !Stage.View.Busy; return; }
         if (_found != null && _found.Pointer == tile.Pointer) return;
-        if (ClubStage.CardOf(tile) == null) { _left = tile; return; }
         Drop();
         _found = tile; _openedAt = Time.realtimeSinceStartup; _shown = false; _look = 0;
     }
@@ -120,11 +121,11 @@ internal static class ClubHistory
     private static void Page(float now)
     {
         if (_found.panel == null) { if (now - _openedAt > 2f) Drop(); return; }
-        var card = ClubStage.CardOf(_found);
-        if (card == null) { Drop(); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) Drop(); return; }
+        var card = CardIn(_found);
+        if (card == null) { if (now - _openedAt > 2f) LeaveToFm("FM's page has no #Card-frame: left as it is"); return; }
+        if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) LeaveToFm("FM never laid its page out: left as it is"); return; }
         if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown"); return; }
-        var club = Fm.Rewrap(Fm.Context(_found, "teamcontainer", out _));
+        var club = Fm.Rewrap(Fm.Context(card, "teamcontainer", out _));
         if (club?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no club behind the page: FM's shown"); return; }
         var found = _found;
         if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
@@ -161,7 +162,7 @@ internal static class ClubHistory
         if (now >= _look)
         {
             _look = now + 0.3f;
-            var club = Fm.Rewrap(Fm.Context(Stage.Found, "teamcontainer", out _));
+            var club = Fm.Rewrap(Fm.Context(Stage.Card, "teamcontainer", out _));
             if (club?.Get() != null && _r != null && !Same(club, _r.Club)) { Stage.Return(); Begin(club, now); }
             if (!Stage.Away && ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
             {
@@ -170,6 +171,7 @@ internal static class ClubHistory
             }
         }
         if (_r == null) return;
+        Again(_r, now);
         Step(_r, now, !_r.Complete);
         if (_next != null && Step(_next, now, false) && _next.A.AllInOr(now - _next.From > 3f) && !Stage.View.Busy)
         {
@@ -206,17 +208,11 @@ internal static class ClubHistory
             if (waited) r.A.Pump(Idle.ForPage());
             else if (Idle.Take(now, out long until)) r.A.Pump(until);
         }
+        Elevens(r);
         if (!r.Complete)
         {
             bool late = now - r.From > Cap + 0.3f && waited;
-            if (!late && !r.A.Settled(now, r.F.Club.Is, Cap)) return false;
-            // no eleven without a season named: FM's own choice for all time has a number of its own
-            if (!r.BestTried)
-            {
-                r.BestTried = true;
-                var all = r.Options.Find(o => o.Year != null && ClubRead.YearOf(o.Text) == 0);
-                if (!r.Bests[""].Known && all != null) { Best(r, "", all.Year); if (!late) return false; }
-            }
+            if (!late && !r.A.Settled(now, r.F.Club.Is && r.BestTried, Cap)) return false;
             r.Complete = true; r.A.Version++;
         }
         if (!r.Clubs && r.A.Empty && r.Team != null) { r.Clubs = true; Others(r); }
@@ -238,6 +234,7 @@ internal static class ClubHistory
         ClubAsk.Colours(a, club, x => f.Colour = x);
         ClubAsk.Honours(a, club, f.Honours);
         ClubAsk.Seasons(a, club, f.Seasons);
+        ClubAsk.Seasons(a, club, f.Seasons, false, ClubAsk.PlaceOf(club, null, null, other: club), how: "with itself to compare with");
         foreach (var (path, what, icon) in Kinds)
         {
             var m = new Mark { Icon = icon, What = what };
@@ -259,7 +256,19 @@ internal static class ClubHistory
                 a.Num(row, "TotalHonours", n => b.Won = (int)n);
             }
         }, most: 40);
-        a.List(club, "AllTimeBestXI.AllTimeBestXISeasonList", rows =>
+        r.Bests[""] = new Eleven();
+        // the day FM's own records of managers begin: the game's first
+        Fm.Once("game.GameStartDate", v => { f.Since = ClubRead.Day(ClubAsk.Str(v)); a.Version++; });
+        return r;
+    }
+
+    // FM's best eleven needs the team and a year: none, 0, is all time, as its own page has it
+    private static void Elevens(Reading r)
+    {
+        if (r.BestTried || r.Team == null) return;
+        r.BestTried = true;
+        var a = r.A; var all = TypedValue.Create(0);
+        a.List(r.Club, "AllTimeBestXI.AllTimeBestXISeasonList", rows =>
         {
             r.Options.Clear();
             foreach (var row in rows)
@@ -267,19 +276,25 @@ internal static class ClubHistory
                 var o = new Option();
                 r.Options.Add(o);
                 a.Text(row, "DisplayValue", s => o.Text = s);
-                a.Ask(row, "PropertyValue", v => o.Year = ClubAsk.Keep(v));
+                a.Ask(row, "PropertyValue", v => o.Year = Fm.Rewrap(v));
             }
-        });
-        Best(r, "", null);
-        // the day FM's own records of managers begin: the game's first
-        Fm.Once("game.GameStartDate", v => { f.Since = ClubRead.Day(ClubAsk.Str(v)); a.Version++; });
-        return r;
+        }, at: ClubAsk.PlaceOf(r.Club, r.Team, all));
+        Best(r, "", all);
+    }
+
+    // As ClubPage.Again: the league places from FM's own chart, if FM didn't answer Outlier's ask
+    private static void Again(Reading r, float now)
+    {
+        if (r.Again || !r.A.Empty || now - r.From < 0.35f) return;
+        r.Again = true;
+        if (r.F.Seasons.Count == 0 && ClubAsk.PlaceIn(Stage.Card.Q((string)null, "fm-league-history-chart")) is { } chart)
+            ClubAsk.Seasons(r.A, r.Club, r.F.Seasons, true, chart, how: "from FM's page");
     }
 
     private static void Best(Reading r, string season, TypedValue year)
     {
         var e = r.Bests[season] = new Eleven();
-        var at = year == null ? r.A.At : ClubAsk.PlaceOf(r.Club, r.Team, year);
+        var at = ClubAsk.PlaceOf(r.Club, r.Team, year);
         var a = r.A;
         a.List(r.Club, "AllTimeBestXI.AllTimeBestXITeam", rows =>
         {
