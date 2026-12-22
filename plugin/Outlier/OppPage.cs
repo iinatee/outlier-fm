@@ -20,8 +20,16 @@ namespace Outlier;
 //    1 s at most; a club whose badge hasn't come by then has a bar in its colour instead;
 //  * Upcoming Match's summary on one line under the rule (its heading on the left);
 //  * Manager Information's two rows in the same four columns, the first 200 wide;
-//  * Notable Players in three columns (200, 200, the rest), each caption, icon and figure on one line;
+//  * Notable Players in three equal columns, each caption, icon and figure on one line;
 //  * Fixture Schedule's rows with the competition's badge only (no name), so the clubs' names are whole.
+// 0.10.15 (Nathan 22 Dec 18:51 on 0.10.14: "Bugged"; his picture): FM's columns carry an inline "flex: 1 0 0", whose
+// basis 0 beat the widths given here, so "Preferred Formation", "Top Goalscorer" and "Most Assists" had no width and ran
+// one letter a line: fixed columns now get their basis and least width too. The club's cell in a fixture row grew
+// (flex-grow), and Unity then gives a growing cell's contents the row's own height (6 units): the names lost their top
+// half; the cell is given a width instead. FM answers a league table only with the table type its own cards give
+// (binding variable leaguetabletype 0): "Both sides" asked without it and got nothing. Each changed part is looked at
+// once FM has laid it out: one that came out with no width or height has FM's own look put back, with a line in the log.
+// All of it checked with FM's layout engine on FM's templates: Fm Skin/tools/page-sim/tiles (opp_check.py).
 // "How they line up" in the bottom right is OppShape's. Everything here is inline on FM's own elements or Outlier's own;
 // nothing is moved out of FM's hierarchy. Each part is tried for 10 s after the page opens and gives up with one line
 // (FM's own look kept there); a part that throws is off for the session ("opppage:" in the log). [Views] NextOpposition.
@@ -50,6 +58,7 @@ internal static class OppPage
         _anchor = _grid = null;
         _mgr = _notable = _summary = _listed = false;
         _fixHidden = _fixRows = 0; _fixAt = 0;
+        Watches.Clear();
     }
 
     public static void Tick(float now)
@@ -73,9 +82,20 @@ internal static class OppPage
         if (!_notable) _notable = Part("notable", () => { var t = Tile("NotablePlayers", "Notable"); return t != null && Notable(t); }, late);
         if (!_summary) _summary = Part("summary", () => up != null && Summary(up), late);
         if (now >= _fixAt) { _fixAt = now + 1f; Part("fixtures", () => { var t = Tile("FixtureSchedule", "Fixture"); if (t != null) Fixtures(t); return true; }, false); }
+        try { CheckSizes(now); } catch (Exception e) { Note("sizes: not looked at: " + Hover.FirstLine(e.Message)); }
         if (!Broken.Contains("both") && up != null)
             try { Both.Tick(now, up, late); }
             catch (Exception e) { Broken.Add("both"); Both.Drop(); Note("both sides: off for this session: " + Hover.FirstLine(e.Message)); }
+        // every frame while the page is being put together (FM's answers come a frame or two apart), then 4 a second
+        if (!_mgr || !_notable || !_summary || Both.Busy || Unchecked(now)) _next = now;
+    }
+
+    // a watched element not yet laid out (3 s at most: a row FM never shows stays unlooked-at)
+    private static bool Unchecked(float now)
+    {
+        if (now - _since > 3f) return false;
+        foreach (var l in Watches.Values) foreach (var w in l) if (!w.Ok) return true;
+        return false;
     }
 
     // A part: done (true), not yet (false), or given up after 10 s (true, with a line). One that throws is off for the session.
@@ -129,14 +149,15 @@ internal static class OppPage
             return true;
         }
         col.style.alignSelf = Align.Stretch;
-        Columns(a, new[] { FirstCol }, ColGap);
-        Columns(b, new[] { FirstCol }, ColGap);
+        Watch("manager", col, "frame", Unset.AlignSelf);
+        Columns("manager", a, new[] { FirstCol }, ColGap);
+        Columns("manager", b, new[] { FirstCol }, ColGap);
         Note("manager: both rows in four columns");
         return true;
     }
 
     // A row's children in columns: the first ones at the given widths, the rest sharing what is left equally.
-    private static void Columns(VisualElement row, float[] widths, float gap)
+    private static void Columns(string part, VisualElement row, float[] widths, float gap)
     {
         row.style.alignSelf = Align.Stretch;
         row.style.flexDirection = FlexDirection.Row;
@@ -147,12 +168,15 @@ internal static class OppPage
             var c = row.hierarchy[i];
             c.style.marginLeft = 0;
             c.style.marginRight = i < n - 1 ? gap : 0;
-            if (i < widths.Length) { c.style.width = widths[i]; c.style.flexGrow = 0; c.style.flexShrink = 0; }
+            // FM's own columns carry an inline "flex: 1 0 0": a width alone loses to that basis 0 (0.10.14's fault)
+            if (i < widths.Length) { c.style.width = widths[i]; c.style.flexBasis = widths[i]; c.style.minWidth = widths[i]; c.style.flexGrow = 0; c.style.flexShrink = 0; }
             else { c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0; }
+            Watch(part, c, $"column {i + 1}", Unset.Columns);
         }
+        Watch(part, row, "row", Unset.Row);
     }
 
-    // ---- Notable Players: three columns, each caption, icon and figure on one line ------------------------------------
+    // ---- Notable Players: three equal columns, each caption, icon and figure on one line ------------------------------
     // TeamReportNotablePlayersBlock: #Frame row > three #Frame columns, each [#Frame (#PlayerN picture and name), caption,
     // #Frame (icon, figure)]. The column becomes a wrapping row: the picture and name take its first line, the caption,
     // icon and figure the second.
@@ -171,7 +195,8 @@ internal static class OppPage
         }
         if (row == null) { Note("notable: FM's three columns not found: FM's own look kept"); return true; }
         row.hierarchy.parent.style.alignSelf = Align.Stretch;
-        Columns(row, new[] { FirstCol, FirstCol }, 10f);
+        Watch("notable", row.hierarchy.parent, "frame", Unset.AlignSelf);
+        Columns("notable", row, Array.Empty<float>(), 10f);
         for (int i = 0; i < 3; i++)
         {
             var c = row.hierarchy[i];
@@ -179,10 +204,13 @@ internal static class OppPage
             c.style.flexWrap = Wrap.Wrap;
             c.style.alignItems = Align.Center;
             c.style.alignContent = Align.FlexStart;
+            Watch("notable", c, $"column {i + 1}", Unset.Wrapping);
             c.hierarchy[0].style.width = Length.Percent(100);
+            Watch("notable", c.hierarchy[0], $"column {i + 1}'s player", Unset.Width);
             var cap = c.hierarchy[1];
             cap.style.marginRight = 8;
             cap.style.flexShrink = 0;
+            Watch("notable", cap, $"column {i + 1}'s caption", Unset.Caption);
         }
         Note("notable: three columns, caption and figure on one line");
         return true;
@@ -207,27 +235,125 @@ internal static class OppPage
     }
 
     // ---- Fixture Schedule: the competition's badge only -------------------------------------------------------------
-    // FixtureRowWide: #Container > [#FixtureDate, #CompRemapper (CompCell: badge, #primary-text), #BindableSwitchElement_IsClub
-    // (the club), #FixtureVenueShort, #ResultSwitch]. Rows are made again as the list scrolls: looked at each second.
+    // FixtureRowWide: #Container > [#FixtureDate (inline width 100), #CompRemapper (inline 200; CompCell: badge,
+    // #primary-text), #BindableSwitchElement_IsClub (inline 160; the club), #FixtureVenueShort, #ResultSwitch]; the row
+    // shrinks them all together to the tile. The competition's cell becomes as wide as its badge and the club's is given
+    // what that frees, so it shrinks with the row as FM's own does. Not flex-grow: Unity gives a growing cell's contents
+    // the row's own height (6 units) and the names were cut (0.10.14). Rows are made again as the list scrolls: each
+    // second, rows not yet changed are.
+    private const float CompW = 26f;   // the competition's badge (16) and FM's gap after it
+
+    private static float Inline(StyleLength s, float otherwise) => s.keyword == StyleKeyword.Undefined && s.value.unit == LengthUnit.Pixel && s.value.value > 0 ? s.value.value : otherwise;
+
     private static void Fixtures(VisualElement tile)
     {
         var comps = UQueryExtensions.Query(tile).Name("CompRemapper").ToList();
-        int n = comps?.Count ?? 0, hid = 0;
+        int n = comps?.Count ?? 0, done = 0;
         for (int i = 0; i < n; i++)
         {
             var r = comps[i];
+            if (r.ClassListContains(FixDone)) continue;
             var t = r.Q("primary-text", (string)null);
-            if (t == null) continue;
-            if (t.resolvedStyle.display != DisplayStyle.None) { t.style.display = DisplayStyle.None; hid++; }
-            var club = r.hierarchy.parent?.Q("BindableSwitchElement_IsClub", (string)null);
-            if (club != null && club.style.flexGrow.value != 1f) { club.style.flexGrow = 1; club.style.flexShrink = 1; club.style.minWidth = 0; }
+            var row = r.hierarchy.parent;
+            var club = row?.Q("BindableSwitchElement_IsClub", (string)null);
+            if (t == null || club == null || club.hierarchy.parent != row) continue;   // FixtureRowWide's cells only
+            float cw = Inline(r.style.width, 200f), kw = Inline(club.style.width, 160f);
+            t.style.display = DisplayStyle.None;
+            r.style.width = CompW; r.style.flexBasis = CompW; r.style.flexShrink = 0;
+            club.style.width = kw + cw - CompW;
+            r.AddToClassList(FixDone);
+            Watch("fixtures", t, "competition's name", Unset.Display);
+            Watch("fixtures", r, "competition's cell", Unset.CompCell);
+            Watch("fixtures", club, "club's cell", Unset.Width);
+            // the name's letters: 0.10.14's grown cell left its text 4.6 units high
+            var name = club.Q("ClubLink", (string)null)?.Q("primary-text", (string)null);
+            if (name != null) Watch("fixtures", name, "club's name", null, 8f);
+            done++;
         }
-        if (hid > 0)
+        if (done > 0)
         {
-            _fixHidden += hid;
-            if (_fixRows == 0) Note($"fixtures: the competition's badge only on {n} rows");
+            _fixHidden += done;
+            if (_fixRows == 0) Note($"fixtures: the competition's badge only on {done} rows");
             _fixRows = n;
         }
+    }
+
+    // ---- FM's own look back where a change came out with no width or height ---------------------------------------
+    // Each element a part changes is watched with what to unset. Once FM has laid the page out (the element's width is a
+    // number), one that is shown with a width or height under 1 unit puts the whole part back to FM's own look, and the
+    // part is off for the page (and the session: the same templates would come out the same).
+    private const string FixDone = "olr-opp-fx";
+    private enum Unset { None, Columns, Row, AlignSelf, Wrapping, Width, Caption, Display, CompCell }
+    private sealed class Watched { public VisualElement El; public string What; public Unset How; public float MinH = 1f, BadAt; public bool Ok; }
+    private static readonly Dictionary<string, List<Watched>> Watches = new();
+
+    private static void Watch(string part, VisualElement el, string what, Unset? how, float minH = 1f)
+    {
+        if (!Watches.TryGetValue(part, out var l)) Watches[part] = l = new List<Watched>();
+        l.Add(new Watched { El = el, What = what, How = how ?? Unset.None, MinH = minH });
+    }
+
+    // Looked at only once FM has laid the element and its parent out with a size (Census can start a page before FM's
+    // first layout), and a fault must still be there 0.15 s later (a grid that is still settling is not one).
+    private static void CheckSizes(float now)
+    {
+        List<string> back = null;
+        foreach (var kv in Watches)
+        {
+            foreach (var w in kv.Value)
+            {
+                if (w.Ok || w.El == null) continue;
+                if (w.El.panel == null) { w.Ok = true; continue; }
+                var L = w.El.layout;
+                if (float.IsNaN(L.width) || float.IsNaN(L.height)) continue;   // not laid out yet
+                var P = w.El.hierarchy.parent?.layout ?? default;
+                if (float.IsNaN(P.width) || P.width < 1f || P.height < 1f) continue;
+                if (!Shown(w.El)) continue;
+                if (L.width >= 1f && L.height >= w.MinH) { w.Ok = true; w.BadAt = 0; continue; }
+                if (w.BadAt <= 0f) { w.BadAt = now; continue; }
+                if (now - w.BadAt < 0.15f) continue;
+                (back ??= new List<string>()).Add(kv.Key);
+                Note($"{kv.Key}: the {w.What} came out {L.width:0.#} x {L.height:0.#}: FM's own look put back");
+                break;
+            }
+        }
+        if (back == null) return;
+        foreach (var part in back) { PutBack(part); Broken.Add(part); }
+    }
+
+    private static bool Shown(VisualElement e)
+    {
+        for (var a = e; a != null; a = a.hierarchy.parent)
+            if (a.resolvedStyle.display == DisplayStyle.None) return false;
+        return true;
+    }
+
+    private static void PutBack(string part)
+    {
+        if (!Watches.TryGetValue(part, out var l)) return;
+        foreach (var w in l)
+        {
+            if (w.El == null) continue;
+            try
+            {
+                var s = w.El.style;
+                switch (w.How)
+                {
+                    case Unset.Columns:
+                        s.width = StyleKeyword.Null; s.flexBasis = StyleKeyword.Null; s.minWidth = StyleKeyword.Null; s.flexGrow = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null;
+                        s.marginLeft = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; break;
+                    case Unset.Row: s.alignSelf = StyleKeyword.Null; s.flexDirection = StyleKeyword.Null; s.justifyContent = StyleKeyword.Null; break;
+                    case Unset.AlignSelf: s.alignSelf = StyleKeyword.Null; break;
+                    case Unset.Wrapping: s.flexDirection = StyleKeyword.Null; s.flexWrap = StyleKeyword.Null; s.alignItems = StyleKeyword.Null; s.alignContent = StyleKeyword.Null; break;
+                    case Unset.Width: s.width = StyleKeyword.Null; break;
+                    case Unset.Caption: s.marginRight = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; break;
+                    case Unset.Display: s.display = StyleKeyword.Null; break;
+                    case Unset.CompCell: s.width = StyleKeyword.Null; s.flexBasis = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; w.El.RemoveFromClassList(FixDone); break;
+                }
+            }
+            catch { }
+        }
+        Watches.Remove(part);
     }
 
     // ---- Both sides in the league -----------------------------------------------------------------------------------
@@ -235,13 +361,15 @@ internal static class OppPage
     {
         private const string Ours = "game.GameCurrentManagerClubTeam.";
         private static VisualElement _info, _root, _divider;
-        private static TypedValue _opp;
+        private static TypedValue _opp, _ourTeam;
         private static int _state;   // 0 look for FM's frame, 1 asked, 2 table rows' names asked, 3 rows asked, 4 built, -1 nothing to show
         private static float _at;
         private static int _builtTint = -1;
         private static string _oppName = "", _ourName = "", _div = "";
         private static int _gotNames, _rowsAsked, _rowsIn, _ownTable, _gen;   // _ownTable: 0 theirs only, 1 ours asked, 2 ours in
-        private static Il2CppSystem.Collections.IList _table, _ownList;
+        private static List<Il2CppSystem.Object> _table, _ownList;
+        private static readonly Answers Figs = new("opp-both");   // the two rows' figures: on as soon as they have settled
+        private static bool _typeLogged;
         private static bool _learned;
         private static readonly List<TypedValue> Rows = new();
         private static readonly List<string> RowNames = new(), RowRaw = new();
@@ -250,7 +378,7 @@ internal static class OppPage
         private static readonly Club UsClub = new(), ThemClub = new();
         private static VisualElement _warm;   // out of sight in the frame: the badges are fetched there while the figures come
         private static float _builtAt;        // when the block was first built (0: not yet)
-        private static bool _badgesDone;      // both badges in or replaced by bars: the block may be seen
+        private static bool _badgesDone;      // both badges in or replaced by bars
         private static bool _sameTable = true, _listsIn, _oursFormIn, _theirFormIn, _logged;
         private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
 
@@ -259,7 +387,7 @@ internal static class OppPage
             Fm.Release(Handles);
             try { _root?.RemoveFromHierarchy(); _divider?.RemoveFromHierarchy(); } catch { }
             try { _warm?.RemoveFromHierarchy(); } catch { }
-            _info = _root = _divider = _warm = null; _opp = null; _table = _ownList = null; _learned = false;
+            _info = _root = _divider = _warm = null; _opp = _ourTeam = null; _table = _ownList = null; _learned = false; Figs.Clear();
             UsClub.Reset(); ThemClub.Reset(); _builtAt = 0; _badgesDone = false;
             _state = 0; _at = 0; _builtTint = -1;
             _oppName = _ourName = _div = "";
@@ -273,6 +401,8 @@ internal static class OppPage
         {
             s.Name = ""; s.Pos = s.Played = s.Won = s.Drawn = s.Lost = s.Points = -1; s.Gd = int.MinValue; s.For = s.Against = -1; s.Form.Clear();
         }
+
+        internal static bool Busy => _state >= 0 && _state < 4;
 
         internal static void Tick(float now, VisualElement up, bool late)
         {
@@ -324,10 +454,11 @@ internal static class OppPage
             if (_state == 3)
             {
                 Warm();
-                if (_rowsIn < 16 && now - _at < 3f) return;   // 8 figures a side
+                // 8 figures a side: on once they have settled (one FM never answers no longer holds the block 3 s)
+                if (!Figs.Settled(now, Us.HasRow && Them.HasRow, 3f)) return;
                 if (!Us.HasRow || !Them.HasRow)
                 {
-                    Note($"both sides: league rows without figures (ours {Us.HasRow}, theirs {Them.HasRow}): nothing shown");
+                    Note($"both sides: league rows without figures (ours {Us.HasRow}, theirs {Them.HasRow}; missing {Figs.Missing()}): nothing shown");
                     _state = -1; return;
                 }
                 Build(now);
@@ -337,7 +468,7 @@ internal static class OppPage
             {
                 // our club's and their club's colours come in later (ClubTint): built again once, when they change
                 if (_builtTint != ClubTint.Version && now - _at > 0.5f) Build(now);
-                BadgesIn();   // where nothing holds the block (Fade.Hold refused it), its bars still come in time
+                BadgesIn();   // a badge that hasn't come in BadgeWait: its bar
                 Keep();
             }
         }
@@ -351,25 +482,31 @@ internal static class OppPage
                 _oppName = n; Them.Name = n;
             }));
             Handles.Add(Fm.Request(_opp, "Division.Name", v => { string n = Fm.Text(v?.AsString() ?? "").Trim(); if (n != "") _div = n; }));
+            // FM's own league table cards (OnThePitchLeagueTableCard, ClubSiteTile_8x4) bind this path under the binding
+            // variable leaguetabletype = 0 (the whole table): asked with it, and without it as before; the first list wins.
             bool tableDone = false;
-            Handles.Add(Fm.Request(_opp, "Division.CurrentStage.LeagueTable", v =>
+            void Took(TypedValue v, string how)
             {
                 if (tableDone) return;
-                var l = Fm.AsList(v);
+                var l = Items(v, "their league table " + how);
                 if (l == null) { _listsIn = true; return; }
                 tableDone = true; _table = l; _listsIn = true;
-            }));
+                Note($"both sides: their league table came {how}: {l.Count} rows");
+            }
+            Handles.Add(Typed(_opp, "Division.CurrentStage.LeagueTable", v => Took(v, "with FM's table type")));
+            Handles.Add(Fm.Request(_opp, "Division.CurrentStage.LeagueTable", v => Took(v, "without a table type")));
             Handles.Add(Fm.Request(_opp, "RecentFormValues", v => { if (_theirFormIn || v == null) return; _theirFormIn = Form(v, Them); }));
             Fm.Once(Ours + "Name", v => { string n = Fm.Text(v?.AsString() ?? "").Trim(); if (n != "") { _ourName = n; Us.Name = n; } });
+            Fm.Once("game.GameCurrentManagerClubTeam", v => { try { _ourTeam = Fm.Rewrap(v); } catch { } });   // a source for asks made later
             Fm.Once(Ours + "RecentFormValues", v => { if (_oursFormIn || v == null) return; _oursFormIn = Form(v, Us); });
         }
 
         // FM's form items into W/D/L (OppLeague.Result); the first item is described once in the log for the record.
         private static bool Form(TypedValue v, OppLeague.Side s)
         {
-            var l = Fm.AsList(v);
+            var l = Items(v, "form of " + (s == Us ? "ours" : "theirs"));
             if (l == null) return false;
-            int n = Fm.N(l);
+            int n = l.Count;
             s.Form.Clear();
             for (int i = 0; i < Math.Min(n, 10); i++)
             {
@@ -384,11 +521,48 @@ internal static class OppPage
             return true;
         }
 
-        private static void AskNames(Il2CppSystem.Collections.IList table, float now)
+        // A path asked as FM's league table cards ask it: under the binding variable leaguetabletype = 0 (the whole table).
+        private static readonly List<Il2CppSystem.Object> Owners = new();
+        private static (Bindings.Key, Bindings.ValueChangedCallback) Typed(TypedValue src, string path, Action<TypedValue> sink)
+        {
+            var owner = new Il2CppSystem.Object();
+            Owners.Add(owner);
+            var cb = Fm.Cb((k, v) => { try { sink(v); } catch (Exception e) { Note($"both sides: {path}: {Hover.FirstLine(e.Message)}"); } });
+            var key = BindingUtils.BuildRequest(Fm.B, src).AddContext(Fm.Span("leaguetabletype"), TypedValue.Create(0)).Bind(Fm.Span(path), owner, cb);
+            return (key, cb);
+        }
+
+        // FM's list in any form it comes in (a list, or anything that can be walked); what it was, once, when neither.
+        private static List<Il2CppSystem.Object> Items(TypedValue v, string what)
+        {
+            if (v == null) return null;
+            Il2CppSystem.Object o = null;
+            try { o = v.Get(); } catch { }
+            if (o == null) return null;
+            var l = o.TryCast<Il2CppSystem.Collections.IList>();
+            var out_ = new List<Il2CppSystem.Object>();
+            if (l != null)
+            {
+                int n = Fm.N(l);
+                for (int i = 0; i < n; i++) out_.Add(l[i]);
+                return out_;
+            }
+            var en = o.TryCast<Il2CppSystem.Collections.IEnumerable>();
+            if (en != null)
+            {
+                var it = en.GetEnumerator();
+                while (it.MoveNext() && out_.Count < 200) out_.Add(it.Current);
+                return out_;
+            }
+            if (!_typeLogged) { _typeLogged = true; string t = "?"; try { t = o.GetIl2CppType().FullName; } catch { } Note($"both sides: {what} came as {t}, not a list"); }
+            return null;
+        }
+
+        private static void AskNames(List<Il2CppSystem.Object> table, float now)
         {
             Rows.Clear(); RowNames.Clear(); RowRaw.Clear();
             int gen = ++_gen;   // a late answer from a table asked before is not taken
-            int n = Math.Min(Fm.N(table), 40);
+            int n = Math.Min(table.Count, 40);
             _gotNames = 0; _rowsAsked = 0;
             for (int i = 0; i < n; i++)
             {
@@ -398,7 +572,7 @@ internal static class OppPage
                 Rows.Add(row); RowNames.Add(""); RowRaw.Add("");
                 _rowsAsked++;
                 bool done = false;
-                Handles.Add(Fm.Request(row, "Team.Name", v =>
+                Handles.Add(Typed(row, "Team.Name", v =>
                 {
                     if (done || gen != _gen) return;
                     done = true; _gotNames++;
@@ -426,14 +600,16 @@ internal static class OppPage
                 if (us >= 0) { Figures(Rows[us], Us); TeamOf(us, UsClub); _state = 3; _at = now; Note($"both sides: {_ourName} {Ordinal(us)} and {_oppName} {Ordinal(them)} in the same table of {_rowsAsked}"); return true; }
                 // not in their league: ours
                 _sameTable = false; _ownTable = 1;
-                Fm.Once(Ours + "Division.CurrentStage.LeagueTable", v =>
+                void Own(TypedValue v)
                 {
                     if (_ownTable != 1) return;
-                    var l = Fm.AsList(v);
+                    var l = Items(v, "our league table");
                     if (l == null) return;
                     _ownTable = 2;
                     _ownList = l;   // its rows asked on the next tick
-                });
+                }
+                Fm.Once(Ours + "Division.CurrentStage.LeagueTable", Own);
+                if (_ourTeam != null) Handles.Add(Typed(_ourTeam, "Division.CurrentStage.LeagueTable", Own));   // asked from a tick, not an answer
                 _state = 2; _at = now; _gotNames = 0; _rowsAsked = 1;   // waits for our table (3 s)
                 return false;
             }
@@ -465,7 +641,7 @@ internal static class OppPage
         {
             c.Raw = RowRaw[i]; c.Name = RowNames[i];
             bool done = false;
-            Handles.Add(Fm.Request(Rows[i], "Team", v => { if (done || v == null) return; done = true; try { c.Team = v.Get(); } catch { } }));
+            Handles.Add(Typed(Rows[i], "Team", v => { if (done || v == null) return; done = true; try { c.Team = v.Get(); } catch { } }));
         }
 
         // Each badge asked for once its team is in, in a place out of sight in the frame: by the time the block is built it
@@ -496,7 +672,7 @@ internal static class OppPage
             try { var b = e.style.backgroundImage; return b.keyword == StyleKeyword.Undefined && b.value.texture != null; } catch { return false; }
         }
 
-        // The block may be shown: each badge is in, or has had its time (then its bar goes in its place, still unseen).
+        // Each badge is in, or has had its time (then its bar goes in its place).
         private static bool BadgesIn()
         {
             if (_builtAt <= 0f || _badgesDone) return true;
@@ -510,7 +686,7 @@ internal static class OppPage
             if (all)
             {
                 _badgesDone = true;
-                Note($"both sides: shown after {waited * 1000f:0} ms; badges: {(UsClub.Bar ? "bar" : "FM's")} for {UsClub.Name}, {(ThemClub.Bar ? "bar" : "FM's")} for {ThemClub.Name}");
+                Note($"both sides: badges settled {waited * 1000f:0} ms after the block was shown: {(UsClub.Bar ? "bar" : "FM's")} for {UsClub.Name}, {(ThemClub.Bar ? "bar" : "FM's")} for {ThemClub.Name}");
             }
             return all;
         }
@@ -521,10 +697,15 @@ internal static class OppPage
             c.Bar = true;
             try { c.Crest?.RemoveFromHierarchy(); } catch { }
             c.Crest = null;
-            var s = c.Slot.style;
-            s.width = 4; s.height = 18;
+            // in the badge's own slot (24 x 24), so the name beside it doesn't move
+            var bar = new VisualElement { name = "olr-opp-bar" };
+            bar.pickingMode = PickingMode.Ignore;
+            var s = bar.style;
+            s.width = 4; s.height = 18; s.flexShrink = 0;
             s.backgroundColor = c == UsClub ? _ourInk : _theirInk;
-            Radius(c.Slot, 2);
+            Radius(bar, 2);
+            c.Slot.style.justifyContent = Justify.Center;
+            c.Slot.Add(bar);
             if (!_badgesDone) Note($"both sides: {why} for {c.Name}: a bar in its colour instead");
         }
 
@@ -533,7 +714,8 @@ internal static class OppPage
             void Q(string path, Action<TypedValue> sink)
             {
                 bool done = false;
-                Handles.Add(Fm.Request(row, path, v => { if (done) return; done = true; _rowsIn++; if (v == null) return; try { sink(v); } catch { } }));
+                Figs.Sent(path);
+                Handles.Add(Typed(row, path, v => { if (done) return; done = true; _rowsIn++; Figs.In(path); if (v == null) return; try { sink(v); } catch { } }));
             }
             int I(TypedValue v) { var x = Fm.Num(v); return x == null ? -1 : (int)Math.Round(x.Value); }
             Q("TablePosition", v => s.Pos = I(v));
@@ -554,7 +736,7 @@ internal static class OppPage
 
         // ---- drawing ------------------------------------------------------------------------------------------------
         private const float MinW = 300f;
-        private const float BadgeWait = 1f;   // seconds the block waits for the clubs' badges
+        private const float BadgeWait = 1f;   // seconds a club's badge has before its bar goes in its slot
         private static Color _ourInk, _theirInk;
         private static readonly Color Neutral = Hex(0x9DB9DA), Win = Hex(0x3FA35B), Draw = Hex(0x7D8898), Loss = Hex(0xD9534F), Chip = Hex(0x0E141B);
 
@@ -603,8 +785,9 @@ internal static class OppPage
             {
                 _state = 4;
                 _builtAt = Time.realtimeSinceStartup;
-                // out of sight until both badges are in (BadgeWait at most): nothing moves once it is seen
-                if (!Fade.Hold(_root, BadgesIn, BadgeWait + 0.5f, 0.16f)) { BadgesIn(); Fade.Reveal(_root, 0.16f); }
+                // shown at once (Nathan 22 Dec: "these screens should all be instant"); each badge goes into its fixed
+                // slot when it comes, a bar in the club's colour after BadgeWait where none has: nothing moves
+                BadgesIn(); Fade.Reveal(_root, 0.12f);
                 Note($"both sides: built: {Us.Name} {OppLeague.Ordinal(Us.Pos)} {OppLeague.Pts(Us)} {OppLeague.Record(Us)} form {new string(Us.Form.ToArray())}; "
                      + $"{Them.Name} {OppLeague.Ordinal(Them.Pos)} {OppLeague.Pts(Them)} {OppLeague.Record(Them)} form {new string(Them.Form.ToArray())}; {lines.Count} lines a game; "
                      + $"frame {_info.layout.width:0} wide");

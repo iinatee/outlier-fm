@@ -48,6 +48,7 @@ internal static class OppShape
     private static TypedValue _team;
     private static int _notes, _gotVer, _builtVer = -1, _state;   // 0 nothing asked, 1 lists asked, 2 rows asked, -1 no room yet, -2 no team: nothing more until the tile goes
     private static float _next, _askedAt, _builtAt, _since;
+    private static readonly Still Quiet = new();
     private static bool _broken, _shown, _hidden;
     private static Rect _rect;
     private static readonly List<Row> With = new(), Without = new();
@@ -73,7 +74,7 @@ internal static class OppShape
         With.Clear(); Without.Clear(); ToAsk.Clear();
         try { _root?.RemoveFromHierarchy(); } catch { }
         _tile = _grid = _host = _root = null; _team = null;
-        _state = 0; _listsIn = 0; _builtVer = -1; _rect = default; _shown = false; _hidden = false;
+        _state = 0; _listsIn = 0; _builtVer = -1; _rect = default; _shown = false; _hidden = false; Quiet.Clear();
     }
 
     public static void Tick(float now)
@@ -90,7 +91,8 @@ internal static class OppShape
                 if (ToAsk.Count == 0) { _askedAt = now; _next = 0; }
             }
             if (now < _next) return;
-            _next = now + 0.25f;
+            // every frame until it is built (FM's answers come a frame or two apart: Nathan 22 Dec, "instant"), then 4 a second
+            _next = now + (_builtVer < 0 && _state >= 0 ? 0f : 0.25f);
             if (_root != null && _root.panel == null) { var t = _tile; Drop(); _tile = t; return; }
             if (!Place()) return;
             Read(now);
@@ -196,7 +198,8 @@ internal static class OppShape
         }
         if (ToAsk.Count > 0) return;
         bool all = With.Concat(Without).All(r => r.Got >= Asks);
-        if (!all && now - _askedAt < 3f) return;
+        // all in, or nothing more has come for a few frames (a figure FM never answers no longer holds it 3 s), or 3 s
+        if (!all && now - _askedAt < 3f && !(_gotVer > 0 && Quiet.Look(_gotVer, now))) return;
         if (_builtVer == _gotVer) return;
         if (_builtVer >= 0 && now - _builtAt < 2f) return;
         _builtVer = _gotVer; _builtAt = now;
@@ -269,8 +272,11 @@ internal static class OppShape
         var sizes = new List<string>();
         var points = OppPlan.Points(with, without);
         // shapes a table: up to 4, fewer where the panel is lower, never under 2; the "+N more" line's room is kept only
-        // when a table has more shapes than fit
-        float rest = _rect.height - PadH - CapH - HeadH - SpacerH - RuleH - PointH * points.Count;
+        // when a table has more shapes than fit. On a panel too low for two shapes a table and every point, the last
+        // points go (the panel hides what overflows it: checked in tools/page-sim/tiles, opp_check.py shape-short)
+        float Rest() => _rect.height - PadH - CapH - HeadH - SpacerH - RuleH - PointH * points.Count;
+        while (points.Count > 1 && Rest() - MoreH < 2 * RowH) points.RemoveAt(points.Count - 1);
+        float rest = Rest();
         int shown = Math.Clamp((int)(rest / RowH), 2, MaxShown);
         if (Math.Max(with.Count, without.Count) > shown) shown = Math.Clamp((int)((rest - MoreH) / RowH), 2, MaxShown);
         Table(left, "WITH THE BALL", with, true, colW - MinCol - StartsCol - CccCol, sizes, shown);
