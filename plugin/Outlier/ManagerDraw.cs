@@ -20,7 +20,7 @@ internal static class ManagerDraw
         void Known(VisualElement at, object tag);
         uint Attribute(double v);
         void Flag(VisualElement at);
-        void Click(VisualElement at, Action what);
+        void Click(VisualElement at, Action what);   // lit under the mouse
     }
 
     internal const float PadX = 13, PadY = 12, Side = 20, Pitch_ = 222;
@@ -52,13 +52,13 @@ internal static class ManagerDraw
     {
         switch (b.Kind)
         {
-            case K.Head: { var l = Heading(at, b.A, b.B, 15, 26, 5); if (b.Do != null && b.B != "") { l.style.color = Accent; x.Click(l, b.Do); } break; }
+            case K.Head: { var l = Heading(at, b.A, b.B, 15, 26, 5); if (b.Do != null && b.Rows.Count > 0) Views(l.hierarchy.parent, b, x); break; }
             case K.Eleven: Eleven(at, b, x); break;
             case K.Gap: Box(at).style.height = b.Height; break;
             case K.Sub: { var l = Lbl(Box(at, 22), b.A.ToUpperInvariant(), 11, Quiet, true); l.style.letterSpacing = .6f; Middle(l, 22); break; }
-            case K.Attrs: Attributes(at, b.Attrs, own ? 28 : 26, x); break;
+            case K.Attrs: Attributes(at, b.Attrs, 26, x); break;
             case K.Roles: Roles(at, b.Attrs); break;
-            case K.Rows: foreach (var r in b.Rows) Fact(at, r[0], r[1], own ? 26 : 24); break;
+            case K.Rows: foreach (var r in b.Rows) Fact(at, r[0], r[1], 24); break;
             case K.Figures: Figures(at, b); break;
             case K.Pitches: Pitches(at, b.A, b.B); break;
             case K.Lines: Lines(at, b); break;
@@ -157,6 +157,24 @@ internal static class ManagerDraw
         return b;
     }
 
+    // The two views of a panel, side by side at the right of its heading: the one shown filled, the other a button
+    private static void Views(VisualElement heading, Bit b, IExtras x)
+    {
+        var g = Row(heading);
+        g.style.marginLeft = StyleKeyword.Auto; g.style.height = 22; g.style.flexShrink = 0;
+        g.style.backgroundColor = Hex(0x111920); g.style.overflow = Overflow.Hidden;
+        Radius(g, 5); Border(g, 1, Hex(0x9DB9DA, .45f));
+        foreach (var v in b.Rows)
+        {
+            bool on = v[1] == "on";
+            var c = Box(g);
+            c.style.height = 20; c.style.paddingLeft = 11; c.style.paddingRight = 11; c.style.flexShrink = 0;
+            if (on) c.style.backgroundColor = Hex(0x9DB9DA, .30f);
+            var l = Middle(Lbl(c, v[0], 12.5f, on ? Ink : Body, true), 20); l.style.whiteSpace = WhiteSpace.NoWrap;
+            if (!on) x.Click(c, b.Do);
+        }
+    }
+
     // ---- the parts --------------------------------------------------------------------------------------------------------------
 
     private static void Attributes(VisualElement at, List<Attr> all, float height, IExtras x)
@@ -204,10 +222,10 @@ internal static class ManagerDraw
     private static void Fact(VisualElement at, string what, string value, float height)
     {
         var r = Row(at);
-        r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+        r.style.minHeight = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
         var a = Lbl(r, what, 13, Quiet);
         a.style.width = 110; a.style.flexShrink = 0;
-        KeyFindings.Fill(Lbl(r, value, 13, Body));
+        Whole_(Lbl(r, value, 13, Body));   // nine languages take two lines
     }
 
     // Figures side by side, each under what it is
@@ -413,7 +431,7 @@ internal static class ManagerDraw
 
     // ---- the header ------------------------------------------------------------------------------------------------------------
 
-    internal const float BoxH = 158, Portrait = 148;
+    internal const float BoxH = 158, Portrait = 148, Edges = 14;   // from the page's own left edge: beside the page list that is not the screen's
 
     internal sealed class HeadFacts
     {
@@ -482,8 +500,8 @@ internal static class ManagerDraw
         two.style.height = 48; two.style.alignItems = Align.Center;
         h.ActionsX = at.X + 19; h.ActionsY = top + 1 + 9 + 32 + 22 + 23 + 9 + 1 + 9;
         var room = Box(two); room.style.width = h.ActionsW + 20;   // FM's own Actions button stands here
-        Fig(two, "Reputation", h.Reputation, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1.5f : 1, true);
-        Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1 : 1.25f, false);
+        Fig(two, "Reputation", h.Reputation, 13.5f, 21, 1, true);
+        if (!f.Own) Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, 13.5f, 21, 1.4f, false);
     }
 
     // The name as large as its box takes, in FM's condensed face (its letters are about 0.46 of the size wide).

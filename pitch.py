@@ -6,7 +6,8 @@ PositionIndicatorDetails in it (In Possession, Out of Possession, Both, and FM's
  * where a player is picked, FM's round player picture stands where the shirt was; an empty place keeps FM's shirt. The shirt's
    button (player instructions) and the mark of swapped wings come along, and a player who can't play is faded as the shirt was;
  * the injury / ban mark sits on the picture's upper right edge, off the face;
- * the name starts at the left. After it two footprints, left and right, in the attribute scale's colour for each foot, as the
+ * the name starts at the left, in bold: FM's regular strokes are little over a pixel wide at this size and look blurred
+   (Nathan, 22 Dec 22:13: "Names look blurry"). After it two footprints, left and right, in the attribute scale's colour for each foot, as the
    bars on the player's profile are; under the mouse FM's own footedness lines (the word and the number out of 20).
 The player's own hover card stays on the name. Everything is set in the templates: no style rule is added.
 Not changed: the shirt FM draws under the mouse while a player is dragged, and the narrow pitch's unnamed shirts.
@@ -34,7 +35,7 @@ PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-di
          'border-bottom-color': 458758, 'border-left-color': 458761, 'border-right-color': 458762, 'border-top-color': 458763,
          'border-bottom-left-radius': 458759, 'border-bottom-right-radius': 458760, 'border-top-left-radius': 458764,
          'border-top-right-radius': 458765, 'padding-left': 131099, 'padding-right': 131100,
-         '-unity-text-align': 65546, 'background-color': 458752, 'opacity': 458767}
+         '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767}
 
 
 class Inline:
@@ -63,7 +64,7 @@ class Inline:
             ri = d['m_RuleIndex'] = len(self.st['m_Rules']) - 1
         rule = self.st['m_Rules'][ri]
         for k, v in props.items():
-            pid = PROPS['-unity-text-align' if k == 'text_align' else k.replace('_', '-')]
+            pid = PROPS[{'text_align': '-unity-text-align', 'font_style': '-unity-font-style-and-weight'}.get(k, k.replace('_', '-'))]
             rule['m_Properties'] = [p for p in rule['m_Properties'] if p['m_Id'] != pid]
             rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [self._value(v)]})
         return rid
@@ -170,14 +171,14 @@ def _name(ctx, t, src, style):
     switch = _parent(t, _parent(t, text)); row = _parent(t, switch)
     if _kind(t, switch) != 'BindableSwitchElement' or _data(t, row)['name'] != 'PlayerIndexRemapper': raise Unexpected('name elsewhere')
     like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias'))
-    style.put(text, text_align='middle-left'); style.put(switch, margin_right=0.0)
+    style.put(text, text_align='middle-left', font_style='bold'); style.put(switch, margin_right=0.0)
     seen = _when(t, src, row, UID + 100, 'OlrFeetShown')
     style.put(seen, justify_content='center', flex_shrink=0)
     feet = _box(t, seen, ['row-direction-normal'], 'OlrFeet', UID + 110)
-    style.put(feet, align_items='center', height=18.0, padding_right=4.0, padding_left=1.0)
+    style.put(feet, align_items='center', height=18.0, padding_right=3.0, padding_left=0.0)
     for n, side in enumerate(('Left', 'Right')): _foot(t, src, style, feet, UID + 120 + 10 * n, side)
     tip = _bare(t, src, src.named('RoleNameTooltip')[0], feet, UID + 150, [], 'OlrFeetTip')
-    who = _person(t, src, tip, UID + 160, 'Person'); style.put(who, width=230.0)
+    who = _person(t, src, tip, UID + 160, 'Person'); style.put(who, width=264.0)
     _instance(t, who, like, *WORDS, UID + 170, ['align-self-stretch-class'])
 
 
