@@ -25,11 +25,19 @@ namespace Outlier;
 // own headings. The page is taken over as FM first fills it (Turned), before it is drawn, and fades in once, complete; for
 // another season the old lists stay until the new ones are ready.
 //
+// 0.10.15 (Nathan 22 Dec 18:51: "takes a second to load - these screens should all be instant"): his log had FM's lists in
+// after 10 ms and the page 0.98 s later, waiting for a goal count and a rating FM never sent. Three things now:
+//  * the page is built once FM has stopped answering (Answers), not after a fixed wait;
+//  * goals, ratings and the other season figures are asked for in FM's own scope (Page.Scope), where it finds the club and
+//    the season it needs for them;
+//  * what was read is kept (Past), and our club's season is read once the career has loaded and again after a Continue
+//    (Ahead): a page whose rows are known is drawn from that as it opens. FM is asked again behind it all the same.
+//
 // Read only. Where FM's lists don't come, or on a fault, FM's own page is shown. [Views] TransferHistory.
 internal static class TransferHistory
 {
     private const string InSwitch = "BindableSwitchElement_HasTransfersInList", OutSwitch = "BindableSwitchElement_HasTransferOutList";
-    private const float HoldCap = 1.5f, AnswerCap = 0.9f, FontSize = 14f;
+    private const float HoldCap = 1.5f, AnswerCap = 0.9f, LateGap = 0.25f, FadeAfter = 0.2f, FontSize = 14f;
 
     private static readonly Color Name = Hex(0xF1F4F8), ClubC = Hex(0xCDD5DE), Quiet = Hex(0x919EAE), None_ = Hex(0x5F6D7E),
         Hair = Hex(0xE3E8EE, 0.05f), Rule = Hex(0xE3E8EE, 0.16f), Split = Hex(0xE3E8EE, 0.10f), Hover_ = Hex(0x26313F);
@@ -41,7 +49,6 @@ internal static class TransferHistory
         public Il2CppSystem.Object Person, Team;
         public string Raw = "", ClubRaw = "", Worth = "", Board = "";
         public double Best = double.NaN, Yellow = double.NaN, Red = double.NaN;
-        public int Got;
         public bool Asked, More;       // More: what only the tip shows
         public readonly Deal D = new();
         public VisualElement El, Icon;
@@ -60,8 +67,14 @@ internal static class TransferHistory
         public string InText = "", OutText = "", Sym = "\u00a3";
         public double Factor = 1;
         public bool Stats = true, Built, Complete, Told, Drawn, Sums;   // Drawn: every row made, laid out next; Sums: a profit came since they were shown
-        public float StartedAt, BuiltAt, AskedAt = float.PositiveInfinity;
+        public float StartedAt, BuiltAt;
         public int Version, BuiltVersion;
+        public readonly Answers In = new("transferhistory");
+        public Bindings.Key Scope;    // where FM finds the club and the season its players' figures are for
+        public string Facts = "";      // what is drawn
+        public bool Known, Ahead;      // the facts of an earlier reading; of the one ahead of the page
+        public bool MoreAsked;         // what only the tips show
+        public int Arrivals;
         public VisualElement El, Old;     // Old: the same page's lists before, on screen until the new ones are ready
         public readonly Dictionary<Part, Vector2> At = new();   // where they were scrolled to
         public readonly Dictionary<Part, List<R>> Order = new();   // each list's rows as they stand
@@ -74,7 +87,11 @@ internal static class TransferHistory
     private static Page _page, _next;
     private static bool _broken, _dirty;
     private static float _mountedAt, _rowsAt, _goneAt = -1f, _look, _width, _height;
-    private static int _notes, _pages;
+    private static int _notes, _pages, _scopes;
+
+    // What was read before, newest last: another page with the same rows starts from it
+    private sealed class Past { public int Arrivals; public List<R> Rows; public bool Ahead, Stale; }
+    private static readonly List<Past> Before = new();
     // the order chosen for each list, for the session
     private static readonly Dictionary<Part, (Col Col, bool Down)> Order = new()
     {
@@ -206,6 +223,7 @@ internal static class TransferHistory
     {
         if (p == null) return;
         Fm.Release(p.Handles);
+        foreach (var r in p.Rows) r.El = r.Icon = null;   // the rows' facts may be kept (Before), what was drawn is not
         p.ToAsk.Clear(); p.ToDraw.Clear(); p.Later.Clear();
         foreach (var e in new[] { p.El, p.Old }) try { e?.RemoveFromHierarchy(); } catch { }
     }
@@ -217,15 +235,36 @@ internal static class TransferHistory
         Out.Line("transferhistory: off for this session, FM's page shown: " + Hover.FirstLine(e.Message));
     }
 
-    public static void NewSave() => Drop();
+    // Another career: nothing read before is of use.
+    public static void NewSave()
+    {
+        Drop();
+        Release(_aheadPage);
+        Before.Clear();
+        _aheadPage = null; _aheadTeam = _aheadYear = null; _aheadScope = default; if (_ahead != Off) _ahead = 0; _aheadStale = false;
+    }
+
+    // A Continue: deals, appearances and ratings may be others now.
+    public static void Stale()
+    {
+        _aheadStale = true;
+        foreach (var b in Before) b.Stale = true;
+    }
 
     // ---- each frame ------------------------------------------------------------------------------------------------------
 
     public static void Tick(float now)
     {
-        if (_root == null || _broken) return;
+        if (_broken) return;
         try
         {
+            if (_root == null)
+            {
+                // a fault here costs the reading ahead, not the page
+                try { if (_ahead != Off) Ahead(now); }
+                catch (Exception e) { AheadDone("off for this session: " + Hover.FirstLine(e.Message)); _ahead = Off; }
+                return;
+            }
             if (_root.panel == null)
             {
                 // off the screen: FM may bring the same page back, so it is kept for a while as it is
@@ -239,28 +278,37 @@ internal static class TransferHistory
             {
                 // while the page is out of sight, or another season is awaited, more than a background read may take
                 bool waited = !p.Complete;
-                if (p.ToAsk.Count > 0)
-                {
-                    long until = 0;
-                    if (waited || Idle.Take(now, out until))
-                    {
-                        if (waited) until = Until(5);
-                        do Ask(p, p.ToAsk.Dequeue()); while (p.ToAsk.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
-                        if (p.ToAsk.Count == 0) p.AskedAt = now;
-                    }
-                }
-                if (p.ToDraw.Count > 0)
-                {
-                    long until = Until(waited ? 5 : 1.5);
-                    do p.ToDraw.Dequeue()(); while (p.ToDraw.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
-                }
+                if (p.ToAsk.Count > 0 && (!p.Known || p.Complete)) Asks(p, now, waited);
+                Draw(p, waited);
             }
             if (!_dirty && now < _look) return;
-            _look = now + (_page is not { Complete: true } || _next != null ? 0.03f : 0.25f);
+            _look = _page is not { Complete: true } || _next != null ? now : now + 0.1f;   // every frame until the page is there
             _dirty = false;
             Look(now);
+            // built in this look: its rows too, and on screen, in the same frame where they fit
+            if ((_next ?? _page) is { Built: true, Complete: false, Old: null } b && b.ToDraw.Count > 0)
+            {
+                Draw(b, true);
+                if (b.ToDraw.Count == 0) Look(now);
+            }
         }
         catch (Exception e) { Fail(e); }
+    }
+
+    private static void Draw(Page p, bool waited)
+    {
+        if (p.ToDraw.Count == 0) return;
+        long until = Until(waited ? 12 : 1.5);
+        do p.ToDraw.Dequeue()(); while (p.ToDraw.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
+    }
+
+    // The rows still to be asked for: at once where the page waits for them, else within Idle's budget.
+    private static void Asks(Page p, float now, bool waited)
+    {
+        long until = 0;
+        if (!waited && !Idle.Take(now, out until)) return;
+        if (waited) until = Idle.ForPage();
+        do Ask(p, p.ToAsk.Dequeue()); while (p.ToAsk.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
     }
 
     private static long Until(double ms) => System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * ms / 1000.0);
@@ -317,14 +365,16 @@ internal static class TransferHistory
             _next = new Page { Sign = sign, InText = inText, OutText = outText, StartedAt = now, From = new object[] { a, b }, Stats = stats };
             Take(_next, ni == 0 ? null : a, true);
             Take(_next, no == 0 ? null : b, false);
-            if (_next.ToAsk.Count == 0) _next.AskedAt = now;
+            _next.Arrivals = _next.Rows.Count(r => r.D.In);
+            _next.Known = Recall(_next);
+            _next.Scope = ScopeOf(_next.Arrivals > 0 ? _in : _out);
             _dirty = true;
-            return;
+            if (!_next.Known) return;
         }
         var p = _next ?? _page;
         if (!p.Built)
         {
-            bool answered = p.ToAsk.Count == 0 && (p.Rows.All(r => r.Got >= Asks) || now - p.AskedAt > AnswerCap);
+            bool answered = p.Known || p.ToAsk.Count == 0 && p.In.Settled(now, p.Rows.All(r => r.D.Name != ""), AnswerCap);
             float w = _body.layout.width, h = _body.layout.height;
             if (!answered || float.IsNaN(w) || w < 300 || h < 150) return;
             _width = w; _height = h;
@@ -347,13 +397,23 @@ internal static class TransferHistory
             _page = p; _next = null;
             Figures(p);
             Told(p, now);
-            if (p.ToAsk.Count == 0) foreach (var r in p.Rows) if (!r.More) p.ToAsk.Enqueue(r);
+            Keep(p, false);
             return;
+        }
+        if (!p.MoreAsked && p.ToAsk.Count == 0)
+        {
+            p.MoreAsked = true;
+            foreach (var r in p.Rows) if (!r.More) p.ToAsk.Enqueue(r);
         }
         if (p.Sums) Figures(p);
         // the window's size changed, or an answer came late: the lists again
         bool sized = Math.Abs(_body.layout.width - _width) > 2 || Math.Abs(_body.layout.height - _height) > 2;
-        if (!sized && (p.Version == p.BuiltVersion || now - p.BuiltAt < 1.5f)) return;
+        if (!sized)
+        {
+            if (p.Version == p.BuiltVersion || now - p.BuiltAt < LateGap || p.ToAsk.Count > 0 && p.Known) return;
+            p.BuiltVersion = p.Version; p.BuiltAt = now;
+            if (FactsOf(p) == p.Facts) return;   // FM said the same again
+        }
         p.Old = p.El;
         p.At.Clear();
         foreach (var (part, l) in p.Lists) p.At[part] = l.View.scrollOffset;
@@ -387,22 +447,172 @@ internal static class TransferHistory
         }
     }
 
-    // ---- a deal's facts: the paths of FM's own columns (RecruitmentFeedbackTableFactory) -------------------------------------
+    // ---- what was read before, and ahead of the page --------------------------------------------------------------------------
 
-    private const int Asks = 14;
+    // The facts of the same rows, read before: the page can be drawn from them. False when they are others, or older than
+    // the last Continue.
+    private static bool Recall(Page p)
+    {
+        for (int b = Before.Count - 1; b >= 0; b--)
+        {
+            var past = Before[b];
+            if (past.Stale || past.Arrivals != p.Arrivals || past.Rows.Count != p.Rows.Count || p.Rows.Count == 0) continue;
+            bool same = true;
+            for (int i = 0; i < p.Rows.Count && same; i++) same = past.Rows[i].Src.Equals(p.Rows[i].Src);
+            if (!same) continue;
+            for (int i = 0; i < p.Rows.Count; i++) Copy(past.Rows[i], p.Rows[i]);
+            p.Ahead = past.Ahead;
+            return true;
+        }
+        return false;
+    }
+
+    private static void Copy(R a, R b)
+    {
+        b.Person = a.Person; b.Team = a.Team;
+        b.Raw = a.Raw; b.ClubRaw = a.ClubRaw; b.Worth = a.Worth; b.Board = a.Board;
+        b.Best = a.Best; b.Yellow = a.Yellow; b.Red = a.Red;
+        Deal x = a.D, y = b.D;
+        y.Loan = x.Loan; y.Date = x.Date; y.DateText = x.DateText; y.Name = x.Name; y.Pos = x.Pos; y.Club = x.Club;
+        y.Age = x.Age; y.Apps = x.Apps; y.Subs = x.Subs; y.Goals = x.Goals; y.Assists = x.Assists; y.Rating = x.Rating;
+        y.Fee = x.Fee; y.Potential = x.Potential; y.Profit = x.Profit;
+    }
+
+    private static void Keep(Page p, bool ahead)
+    {
+        if (p.Rows.Count == 0 || p.Rows.Any(r => r.D.Name == "")) return;
+        foreach (var b in Before) if (ReferenceEquals(b.Rows, p.Rows)) return;
+        for (int i = Before.Count - 1; i >= 0; i--)
+        {
+            var b = Before[i];
+            if (b.Stale || b.Arrivals == p.Arrivals && b.Rows.Count == p.Rows.Count && b.Rows[0].Src.Equals(p.Rows[0].Src)) Before.RemoveAt(i);
+        }
+        if (Before.Count >= 6) Before.RemoveAt(0);
+        Before.Add(new Past { Arrivals = p.Arrivals, Rows = p.Rows, Ahead = ahead });
+    }
+
+    // Everything a row shows
+    private static string FactsOf(Page p)
+    {
+        var sb = new System.Text.StringBuilder(p.Rows.Count * 80);
+        foreach (var r in p.Rows)
+        {
+            var d = r.D;
+            sb.Append(d.Loan).Append('|').Append(d.Date).Append('|').Append(d.DateText).Append('|').Append(d.Name).Append('|').Append(d.Pos).Append('|').Append(d.Club)
+              .Append('|').Append(d.Age).Append('|').Append(d.Apps).Append('|').Append(d.Subs).Append('|').Append(d.Goals).Append('|').Append(d.Assists).Append('|').Append(d.Rating)
+              .Append('|').Append(d.Fee).Append('|').Append(r.Person != null).Append(r.Team != null).Append(';');
+        }
+        return sb.ToString();
+    }
+
+    private static Bindings.Key ScopeOf(VisualElement at)
+    {
+        var scope = Fm.Scope(at, out string found, "team", "year");
+        if (_scopes++ < 4) Note($"the players' figures are asked for in FM's scope: {found}");
+        return scope;
+    }
+
+    // Our club's season, read once the career has loaded and again after a Continue, in quiet moments. FM's own tile for it
+    // (TransferHistoryInCell) sets the same two: the club, and its division's current year.
+    private const int Off = 5;
+    private static int _ahead;                     // 0 not read, 1 the club and year asked, 2 the lists, 3 their rows, 4 done
+    private static bool _aheadStale;
+    private static float _aheadAt, _aheadNext;
+    private static int _aheadNotes;
+    private static TypedValue _aheadTeam, _aheadYear;
+    private static Bindings.Key _aheadScope;
+    private static Il2CppSystem.Collections.IList _aheadIn, _aheadOut;
+    private static bool _gotIn, _gotOut;
+    private static Page _aheadPage;
+    private const string OurTeam = "game.GameCurrentManagerClubTeam", Season_ = "Club.DomesticDivision.SeasonTransferInfo.";
+
+    private static void Ahead(float now)
+    {
+        if (_ahead == 4)
+        {
+            if (!_aheadStale) return;
+            _ahead = 0;
+        }
+        if (now < _aheadNext || !Settings.On("TransferHistory")) return;
+        if (_ahead == 0)
+        {
+            _aheadNext = now + 0.25f;
+            if (League.BeforeCareer || !League.Ready || MatchMode.Live || !Calm.MayRead("transfers", 5f)) return;
+            _ahead = 1; _aheadAt = now; _aheadStale = false;
+            _aheadIn = _aheadOut = null; _gotIn = _gotOut = false;
+            TypedValue team = null;
+            Fm.Once(OurTeam, v => team = Fm.Rewrap(v));
+            Fm.Once(OurTeam + ".Club.DomesticDivision.CurrentYear.PropertyValue", v =>
+            {
+                if (_ahead != 1 || team?.Get() == null || v?.Get() == null) return;
+                var year = Fm.Rewrap(v);
+                // made anew each time: FM may have cleared one nothing is asked from any more
+                _aheadScope = BindingUtils.BuildRequest(Fm.B, team).AddContext(Fm.Span("team"), team).AddContext(Fm.Span("year"), year).Root;
+                _aheadTeam = team; _aheadYear = year;   // held for as long as the scope is
+                _ahead = 2;
+            });
+            return;
+        }
+        if (_ahead < 3 && now - _aheadAt > 6f)
+        {
+            AheadDone($"FM gave no {(_ahead == 1 ? "club and season" : $"list ({(_gotIn ? "arrivals only" : _gotOut ? "departures only" : "neither")})")}");
+            return;
+        }
+        if (_ahead == 1 || !Calm.MayRead("transfers")) return;
+        if (_ahead == 2)
+        {
+            if (_aheadPage == null)
+            {
+                _aheadPage = new Page { Scope = _aheadScope };
+                void List(string which, Action<Il2CppSystem.Collections.IList> sink) =>
+                    _aheadPage.Handles.Add(Fm.Request(_aheadTeam, Season_ + which, v => { if (Fm.AsList(v) is { } l) sink(l); }, _aheadScope));
+                List("SeasonTransfersInPlayers", l => { _aheadIn = l; _gotIn = true; });
+                List("SeasonTransfersOutPlayers", l => { _aheadOut = l; _gotOut = true; });
+                return;
+            }
+            if (!_gotIn || !_gotOut) return;
+            _aheadPage.StartedAt = now;
+            Take(_aheadPage, _aheadIn, true);
+            _aheadPage.Arrivals = _aheadPage.Rows.Count;
+            Take(_aheadPage, _aheadOut, false);
+            _ahead = 3;
+            return;
+        }
+        var p = _aheadPage;
+        if (p.ToAsk.Count > 0) { Asks(p, now, false); return; }
+        if (!p.In.Settled(now, p.Rows.All(r => r.D.Name != ""), 3f)) return;
+        Keep(p, true);
+        AheadDone($"{p.Arrivals} in and {p.Rows.Count - p.Arrivals} out in {(now - p.StartedAt) * 1000:0} ms; not answered: {p.In.Missing()}");
+    }
+
+    private static void AheadDone(string said)
+    {
+        if (_aheadNotes++ < 4) Note("read ahead: " + said);
+        Release(_aheadPage);
+        _aheadPage = null; _aheadIn = _aheadOut = null;
+        _ahead = 4;
+    }
+
+    // ---- a deal's facts: the paths of FM's own columns (RecruitmentFeedbackTableFactory) -------------------------------------
 
     private static void Req(Page p, R r, string path, Action<TypedValue> sink, bool counts = true)
     {
-        bool asked = false, got = false;
-        p.Handles.Add(Fm.Request(r.Src, path, v =>
+        bool asked = false;
+        if (counts) p.In.Sent(path);
+        void Came(TypedValue v)
         {
-            if (got) return;
-            if (!asked && counts) { asked = true; r.Got++; }
-            if (v == null) return;   // FM may answer nothing first
-            got = true;
+            if (!asked && counts) { asked = true; p.In.In(path); }
+            if (v == null) return;   // FM may answer nothing first, and again when the season in its scope changes
             if (counts) p.Version++;
             try { sink(v); } catch { }
-        }));
+        }
+        try { p.Handles.Add(Fm.Request(r.Src, path, Came, p.Scope)); }
+        catch (Exception e) when (p.Scope.IsValid())
+        {
+            Note($"{path} could not be asked for in FM's scope, asked without: {Hover.FirstLine(e.Message)}");
+            p.Scope = default;
+            p.Handles.Add(Fm.Request(r.Src, path, Came));
+        }
     }
 
     private static string Str(TypedValue v) { try { return Fm.Text(v?.AsString() ?? ""); } catch { return ""; } }
@@ -429,7 +639,7 @@ internal static class TransferHistory
         Req(p, r, "Player.Goals", v => d.Goals = Num(v));
         Req(p, r, "Player.OverallAssists.PropertyValue", v => d.Assists = Num(v));
         Req(p, r, "Player.AverageRating", v => d.Rating = Num(v));
-        Req(p, r, "Profit", v => { d.Profit = Num(v); p.Sums = true; }, false);
+        Req(p, r, "Profit", v => { d.Profit = Num(v); p.Sums = true; });
     }
 
     private static void AskMore(Page p, R r)
@@ -452,7 +662,7 @@ internal static class TransferHistory
 
     private static void Build(Page p)
     {
-        p.Built = true; p.BuiltVersion = p.Version; p.BuiltAt = Time.realtimeSinceStartup;
+        p.Built = true; p.BuiltVersion = p.Version; p.BuiltAt = Time.realtimeSinceStartup; p.Facts = FactsOf(p);
         var all = p.Rows.Select(r => r.D).ToList();
         (p.Factor, p.Sym, _) = Scale(all, p.InText, p.OutText);
 
@@ -460,7 +670,7 @@ internal static class TransferHistory
         el.name = "olr-transfer-lists";
         el.style.position = Position.Absolute;
         el.style.left = 0; el.style.right = 0; el.style.top = 0; el.style.bottom = 0;
-        if (p.Old != null) el.style.visibility = Visibility.Hidden; else Fade.Hold(el, () => p.Complete, HoldCap, 0.14f);
+        if (p.Old != null) el.style.visibility = Visibility.Hidden; else Fade.Hold(el, () => p.Complete, HoldCap, p.BuiltAt - p.StartedAt < FadeAfter ? 0.001f : 0.14f);
 
         const float line = 51;
         var arrivals = Of(p, Part.In); var sold = Of(p, Part.Sold); var loans = Of(p, Part.Loan);
@@ -719,7 +929,7 @@ internal static class TransferHistory
         int N(Func<Deal, bool> f) => d.Count(f);
         var (_, _, ok) = Scale(d, p.InText, p.OutText);
         Note($"{N(x => x.In)} in, {N(x => x.Part == Part.Sold)} sold, {N(x => x.Part == Part.Loan)} on loan in {(now - p.StartedAt) * 1000:0} ms ({(now - _mountedAt) * 1000:0} ms after the page was found); " +
-             $"answers {p.Rows.Count(r => r.Got >= Asks)} of {p.Rows.Count} rows; dates {N(x => x.Date.Year > 0)}, names {N(x => x.Name != "")}, clubs {N(x => x.Club != "")}, positions {N(x => x.Pos != "")} (e.g. '{d.FirstOrDefault(x => x.Pos != "")?.Pos}'), " +
-             $"apps {N(x => x.Apps > 0)}, ratings {N(x => x.Rating > 0)}, fees {N(x => x.Fee >= 0)}, profits {N(x => !double.IsNaN(x.Profit) && x.Profit != 0)} (lowest {d.Where(x => !double.IsNaN(x.Profit)).Select(x => x.Profit).DefaultIfEmpty(0).Min():0}); factor {p.Factor} ({(ok ? "FM's sums agree" : "not checked")}); figures {(p.Stats ? "shown" : "left out as FM does")}; {_width:0} x {_height:0}");
+             $"{(p.Known ? p.Ahead ? "read ahead" : "read before" : $"not answered: {p.In.Missing()}")}; dates {N(x => x.Date.Year > 0)}, names {N(x => x.Name != "")}, clubs {N(x => x.Club != "")}, positions {N(x => x.Pos != "")} (e.g. '{d.FirstOrDefault(x => x.Pos != "")?.Pos}'), " +
+             $"apps {N(x => x.Apps > 0)}, goals {N(x => !double.IsNaN(x.Goals))}, ratings {N(x => x.Rating > 0)}, fees {N(x => x.Fee >= 0)}, profits {N(x => !double.IsNaN(x.Profit) && x.Profit != 0)} (lowest {d.Where(x => !double.IsNaN(x.Profit)).Select(x => x.Profit).DefaultIfEmpty(0).Min():0}); factor {p.Factor} ({(ok ? "FM's sums agree" : "not checked")}); figures {(p.Stats ? "shown" : "left out as FM does")}; {_width:0} x {_height:0}");
     }
 }

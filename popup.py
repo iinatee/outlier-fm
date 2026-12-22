@@ -131,6 +131,21 @@ def banner(ctx):
     t.save(); return 'fills its tile, %d names' % len(names)
 
 
+@patch(GLOBAL, 'Tiles that open a page: an arrow after the title')
+def open_arrow(ctx):
+    """Nathan 22 Dec: "Tiles that you can interact with should be visually different than others". FM's own small arrow (the one
+    after "See all news") stands behind the title in the one frame all of FM's tiles share. It is out of the layout, by a class
+    of FM's, until a sheet shows it: so far the player pop-up's (cards.uss, .olr-tip .olr-go), where every tile opens a page and
+    every panel that doesn't is a block, which has no such frame. For the rest of the game: 1,198 of FM's 1,250 uses of the
+    frame give its button something to do; the 52 others (Top Fixtures, Data Hub, agent report ...) would need a class."""
+    t = _open(ctx, 'tile-figma-base-template')
+    title = _only(t.named('title-text'), 'title'); scroller = _parent(t, title); frame = _parent(t, scroller)
+    if _kind(t, scroller) != 'AutoScroller' or 'tile-title-frame' not in _classes(t, frame) or t.children(frame)[-1] != scroller:
+        raise Unexpected('title frame')
+    _box(t, frame, ['ui-concepts-chevron-right_small', 'align-self-centre', 'no-icon', 'olr-go'], 'OlrGo', 1760005001)
+    t.save(); return 'arrow ready'
+
+
 # ---------------------------------------------------------------- attributes
 @patch(GAMEWORLD, 'Player pop-up: attributes, traits and info as one panel')
 def attributes(ctx):

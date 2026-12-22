@@ -21,6 +21,11 @@ namespace Outlier;
 //  * The columns are held out of sight until they are all filled, then fade in once (Fade.Hold, HoldCap at the longest).
 //    [Views] CompetitionsPage switches this off; the objectives are written in either way.
 //
+// 0.10.15 (Nathan 22 Dec 18:51: this page is "Good", the others "should all be instant"; his log: names and tables full after
+// 78 ms, shown after 459): FM binds the page's tables before it announces the page, so none were counted and the page sat out
+// the wait for one that stands still half filled. They are kept from before now (Early). An objective FM gives no answer to
+// is asked for twice, not for ever.
+//
 // Read only.
 internal static class CompPage
 {
@@ -42,12 +47,14 @@ internal static class CompPage
     private sealed class Spot { public VisualElement El; public Label Text; public Aim Of; }
 
     // ---- one competition's objective for a team
-    private sealed class Aim { public TypedValue Comp, Team; public string Text; public bool Stale; }
+    private sealed class Aim { public TypedValue Comp, Team; public string Text; public bool Stale; public int Tries; }
     private static readonly List<Aim> Aims = new();
 
     // ---- the ask in hand (one at a time: each keeps FM's core busy)
     private static int _ask;              // counts the asks, so a late answer to a dropped one is known
     private static bool _asking;
+    private static Aim _asked;
+    private const int MaxTries = 2;
     private static Il2CppSystem.Object _owner;
     private static float _askedAt;
 
@@ -72,6 +79,11 @@ internal static class CompPage
         _openedAt = Time.realtimeSinceStartup;
         _next = 0; _shown = _held = false;
         Find();
+        while (Early.Count > 0)
+        {
+            var (l, at) = Early.Dequeue();
+            if (_openedAt - at < 1f) try { Bound(l); } catch { }
+        }
     }
 
     private static VisualElement Named(VisualElement e, int depth)
@@ -85,15 +97,24 @@ internal static class CompPage
     // ScreenTime's hook for every table FM fills: the page's are kept, to know when they are full
     public static void Bound(StreamedListView l)
     {
-        if (_panel == null || _shown || Lists.Count >= 40) return;
+        if (_panel == null || _shown)
+        {
+            // the page's own may come before the page is announced
+            Early.Enqueue((l, Time.realtimeSinceStartup));
+            if (Early.Count > 40) Early.Dequeue();
+            return;
+        }
+        if (Lists.Count >= 40) return;
         foreach (var t in Lists) if (t.T.Pointer == l.Pointer) return;
         int up = 0;
         for (VisualElement a = l; a != null && up < 80; a = a.hierarchy.parent, up++)
             if (a.Pointer == _panel.Pointer) { Lists.Add(new TableFill(l)); return; }
     }
 
+    private static readonly Queue<(StreamedListView L, float At)> Early = new();
+
     // a Continue: the board may think otherwise now
-    public static void Stale() { foreach (var a in Aims) a.Stale = true; }
+    public static void Stale() { foreach (var a in Aims) { a.Stale = true; a.Tries = 0; } }
 
     public static void NewSave()
     {
@@ -114,7 +135,7 @@ internal static class CompPage
         if (_broken) return;
         try
         {
-            if (_asking && now - _askedAt > AskCap) { _asking = false; _ask++; Note("FM gave no answer to an objective in time"); }
+            if (_asking && now - _askedAt > AskCap) { _asking = false; _ask++; if (_asked != null) _asked.Tries++; Note("FM gave no answer to an objective in time"); }
             if (_panel != null) Page(now);
             if (_panel == null) Ahead(now);
         }
@@ -150,7 +171,7 @@ internal static class CompPage
         if (_grid == null) { Find(); if (_grid == null) { if (now - _openedAt > 6f) Leave(); return; } }
         if (now >= _next)
         {
-            _next = now + (_shown ? 0.25f : 0.03f);
+            _next = _shown ? now + 0.25f : now;
             if (!_shown || now - _shownAt < 8f) Places();
             if (!_shown) Look(now);
         }
@@ -264,14 +285,14 @@ internal static class CompPage
     private static void AskForPage(float now)
     {
         if (_asking) return;
-        var next = Spots.FirstOrDefault(s => s.Of != null && s.Of.Text == null && On(s.El)) ?? (Calm.Busy ? null : Spots.FirstOrDefault(s => s.Of is { Stale: true } && On(s.El)));
+        var next = Spots.FirstOrDefault(s => s.Of is { Text: null, Tries: < MaxTries } && On(s.El)) ?? (Calm.Busy ? null : Spots.FirstOrDefault(s => s.Of is { Stale: true, Tries: < MaxTries } && On(s.El)));
         if (next != null) Ask(next.Of, Objective, now);
     }
 
     private static void Ask(Aim a, string path, float now)
     {
         int me = ++_ask;
-        _asking = true; _askedAt = now;
+        _asking = true; _askedAt = now; _asked = a;
         bool page = _panel != null;
         BindingUtils.BuildRequest(Fm.B, a.Comp).AddContext(Fm.Span("team"), a.Team).BindOneShot(Fm.Span(path), _owner ??= new Il2CppSystem.Object(), Fm.Cb((k, v) =>
         {
@@ -309,12 +330,12 @@ internal static class CompPage
             return;
         }
         if (now - _teamAt < 0.7f) return;
-        if (Aims.FirstOrDefault(a => a.Text == null) is { } next) { Ask(next, Objective, now); return; }
+        if (Aims.FirstOrDefault(a => a.Text == null && a.Tries < MaxTries) is { } next) { Ask(next, Objective, now); return; }
         if (Aims.Count == 0) { _ahead = now - _teamAt > 30f; return; }
         // one Status line for comparison: it is the other figure only this page asks for
-        if (_statusMs < 0) { _statusMs = 0; Ask(Aims[0], Status, now); return; }
+        if (_statusMs < 0) { _statusMs = 0; Ask(Aims.FirstOrDefault(a => a.Text != null) ?? Aims[0], Status, now); return; }
         _ahead = true;
         Fm.Release(Handles);
-        Note($"read ahead: {Took.Count} objectives, one at a time: {string.Join(", ", Took.Select(m => m.ToString("0")))} ms; a status {_statusMs:0} ms");
+        Note($"read ahead: {Took.Count} objectives, one at a time: {string.Join(", ", Took.Select(m => m.ToString("0")))} ms, {Aims.Count(a => a.Text == null)} FM gives no answer to; a status {_statusMs:0} ms");
     }
 }
