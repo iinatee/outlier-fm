@@ -467,6 +467,9 @@ internal static class Faces
         if (_errors >= 12 && !_failed) { _failed = true; Out.Line("faces: stopped after 12 errors; rows keep the plain circle"); }
     }
 
+    // FM's own picture part, for one shown larger than a row's (RecruitData)
+    internal static VisualTreeAsset Template() => !_failed && (_vta != null || Load()) ? _vta : null;
+
     private static int _crestErrors;
     private static void CrestError(string what, Exception e)
     {

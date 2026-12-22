@@ -82,6 +82,8 @@ internal static class TransferPlan
 
     // FM's grade by its number (GradesDataCollection: 0 unknown, 1 F to 12 A+), or as it writes it; "" for none.
     private static readonly string[] Letters = { "", "F", "E", "D", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+" };
+    internal static int GradeAt(string letters) => Math.Max(0, Array.IndexOf(Letters, letters ?? ""));
+
     internal static string Grade(string s)
     {
         s = (s ?? "").Trim();

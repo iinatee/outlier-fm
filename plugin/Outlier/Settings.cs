@@ -57,6 +57,7 @@ internal static class Settings
         new("ContractsTimeline", "Outlier's wage timeline on Recruitment > Contracts: each player's wage this season and the next four, the season their contract ends, and the wage bill against the club's wage budget. Two chips switch between it and FM's table. Off: FM's table only.", "contracts"),   // 0.10.1 (WTS idea 13)
         new("TransferHistory", "Recruitment > Transfers > Transfer History as three lists: arrivals, players sold and released, and players out on loan, each sorted by its headings, with the season's balance and profit on sales. Off: FM's two lists.", "transferhistory"),
         new("ManagerProfile", "A manager's profile, your own and every other manager's: the header's space used for the job and contract, the record, and how the club stands; and under it attributes, playing style, tendencies, transfers, hall of fame, career and honours on one page. On screens as wide as 21:9 only. Off: FM's pages.", "managerpage"),   // 0.10.15
+        new("RecruitmentData", "Recruitment > Player Database: a switch beside FM's Edit Search to Outlier's data list: the players of up to five leagues with a data score and per-90 figures, coloured by percentile among their position in their own league, with a player's pizza, similar players and a comparison beside it. Its leagues are read ahead in the background. Off: FM's page only, nothing read ahead.", "recruitdata"),   // 0.10.15
         new("NextOpposition", "How they line up, on a team report's Overview (the next opposition's above all): the team's shapes this season with and without the ball, the clear-cut chances they make and let in a 90 in each, and a few lines in plain words, in the space right of the lowest tiles; and the rest of the next opposition's Overview tidied: both sides in the league (place, points, results, points and goals a game) in Upcoming Match, Manager Information and Notable Players in columns, Fixture Schedule's competitions by badge. Off: FM's tiles only (the tiles' widths are the skin's).", "oppshape", "opppage"),   // 0.10.5 (WTS idea 18); 0.10.14 the page as drawn
         new("Negotiation", "In contract and transfer talks: the small table of the player beside ours of the position (a staff member beside ours in the job), the notes beside FM's terms (against the present wage and contract, the fee against the player's value, a bonus in all) and what the deal does to the budget; the page appears once, complete. Off: FM's page without them.", "negotiation"),   // 0.10.12, new in 0.10.13
         new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view."),   // 0.10.14
@@ -107,6 +108,10 @@ internal static class Settings
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
         Contracts.Timeline = !string.Equals(opens.Value?.Trim(), "table", StringComparison.OrdinalIgnoreCase);
         Contracts.Store = t => opens.Value = t ? "timeline" : "table";
+        // 0.10.15: FM's page or the data list on Recruitment > Player Database, as last chosen with the switch
+        var list = cfg.Bind("Recruitment", "Opens", "database", "What Recruitment > Player Database opens on: database (FM's own) or data (Outlier's data list). Changed in the game with the switch above it.");
+        RecruitData.Open = string.Equals(list.Value?.Trim(), "data", StringComparison.OrdinalIgnoreCase);
+        RecruitData.Store = d => list.Value = d ? "data" : "database";
         Loaded = true;
         var off = new List<string>();
         foreach (var v in Views) if (!v.On) off.Add(v.Key);
