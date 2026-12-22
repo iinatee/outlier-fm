@@ -75,7 +75,7 @@ internal static class ManagerDraw
                 foreach (var (side, bits) in new[] { (0, b.Left), (1, b.Right) })
                 {
                     var c = new VisualElement();
-                    c.style.flexGrow = b.Shares?[side] ?? 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
+                    c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
                     if (side == 1) c.style.marginLeft = own ? 18 : Side;
                     r.Add(c);
                     foreach (var k in bits) Part(c, k, own, x);
@@ -117,10 +117,11 @@ internal static class ManagerDraw
             p.Add(m);
             var face = Row(m); face.style.height = 28; face.style.flexShrink = 0; face.style.paddingLeft = FaceSize.Gap(28);   // the picture alone in the middle
             x.Badge(face, 28, b.Tags[i]);
-            var name = x.Name(m, b.Tags[i], b.Rows[i][0], 12.5f, Ink, true); Middle(name, 17); Cut(name); name.style.maxWidth = Length.Percent(100);
+            var name = x.Name(m, b.Tags[i], b.Rows[i][0], 12, Ink, true); Middle(name, 17); Cut(name); name.style.maxWidth = Length.Percent(100);
             var line = Row(m); line.style.height = 15; line.style.flexShrink = 0;
-            if (b.Rows[i][1] != "") { var v = Middle(Lbl(line, b.Rows[i][1], 11.5f, Accent, true), 15); v.style.marginRight = 6; }
-            Middle(Lbl(line, b.Rows[i][2], 11.5f, Soft_), 15);
+            int n = 0;
+            foreach (var (t, c) in new[] { (b.Rows[i][1], Accent), (b.Rows[i][2], Body), (b.Rows[i][4], Hex(0xE8C468)) })
+                if (t != "") { var v = Middle(Lbl(line, t, 11.5f, c, true), 15); if (n++ > 0) v.style.marginLeft = 9; }
         }
     }
 
@@ -301,10 +302,16 @@ internal static class ManagerDraw
         foreach (var t in b.Rows)
         {
             var r = Row(list);
-            r.style.height = 27; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+            r.style.minHeight = 27; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingTop = 3; r.style.paddingBottom = 3;
             Bullet(r, Hex(b.Ink));
-            KeyFindings.Fill(Lbl(r, t[0], 13, Body));
+            Whole_(Lbl(r, t[0], 13, Body));
         }
+    }
+
+    // All of a text in the width left, on a second line where it needs one
+    private static void Whole_(TextElement l)
+    {
+        l.style.whiteSpace = WhiteSpace.Normal; l.style.flexGrow = 1; l.style.flexShrink = 1; l.style.flexBasis = 0; l.style.minWidth = 0;
     }
 
     private static void Bullet(VisualElement r, Color c)
@@ -346,7 +353,7 @@ internal static class ManagerDraw
             // a milestone can be a whole sentence: it takes two lines, and the row grows with it
             r.style.height = StyleKeyword.Auto; r.style.minHeight = h; r.style.paddingTop = 3; r.style.paddingBottom = 3;
             var what = Lbl(r, f[1], 13, Body);
-            what.style.whiteSpace = WhiteSpace.Normal; what.style.flexGrow = 1; what.style.flexShrink = 1; what.style.flexBasis = 0; what.style.minWidth = 0;
+            Whole_(what);
             if (f[3] != "") { var t = Lbl(r, f[3], 13, Hex(0xE8C468)); t.style.marginLeft = 10; t.style.flexShrink = 0; }
             if (f[2] != "") { var v = Lbl(r, f[2], 13, Soft_); v.style.marginLeft = 10; v.style.flexShrink = 0; }
         }

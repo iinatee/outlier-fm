@@ -259,7 +259,6 @@ public class ManagerPlanTests
         Assert.Equal("keeper", e[0].Name);
         var striker = e.Single(x => x.Name == "p9");
         Assert.Equal((60d, 20d, 7.2), (striker.Games, striker.Goals, Math.Round(striker.Rating, 2)));
-        Assert.Equal("60 games, 20 goals", striker.Line);
     }
 
     [Fact]

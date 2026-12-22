@@ -67,7 +67,7 @@ internal static class ManagerPlan
         public List<object> Tags = new();
         public List<Attr> Attrs;
         public List<Bit> Left, Right;
-        public float[] Shares;                    // Figures, Split: how wide each is beside the others
+        public float[] Shares;                    // Figures: how wide each is beside the others
         public Action Do;                         // Head: what a click on its right end does
 
         public void Write(StringBuilder s)
@@ -112,8 +112,8 @@ internal static class ManagerPlan
             l.Add(new Bit { Kind = K.Lines, A = f.Eleven == null ? "Reading the best eleven of each season" : "FM has no best eleven for the seasons they were in charge".Replace("they were", f.Own ? "you were" : "they were") });
             return l;
         }
-        l.Add(new Bit { Kind = K.Text, A = (f.Own ? "The best of your players, " : "The best of their players, ") + (f.Led.Count > 1 ? f.Led[0] + " to " + f.Led[^1] : f.Led.FirstOrDefault() ?? "") });
-        l.Add(new Bit { Kind = K.Eleven, Fill = true, Rows = f.Eleven.Select(s => new[] { s.Name, s.Rating > 0 ? s.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "", s.Line, s.Spot.ToString(CultureInfo.InvariantCulture) }).ToList(), Tags = f.Eleven.Select(s => s.Tag).ToList() });
+        l.Add(new Bit { Kind = K.Text, A = (f.Own ? "The best of your players, " : "The best of their players, ") + (f.Led.Count > 1 ? f.Led[0] + " to " + f.Led[^1] : f.Led.FirstOrDefault() ?? "") + ". Average rating, games and goals." });
+        l.Add(new Bit { Kind = K.Eleven, Fill = true, Rows = f.Eleven.Select(s => new[] { s.Name, s.Rating > 0 ? s.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "", s.Games > 0 ? s.Games.ToString("0", CultureInfo.InvariantCulture) : "", s.Spot.ToString(CultureInfo.InvariantCulture), s.Goals > 0 ? s.Goals.ToString("0", CultureInfo.InvariantCulture) : "" }).ToList(), Tags = f.Eleven.Select(s => s.Tag).ToList() });
         return l;
     }
 
@@ -122,7 +122,7 @@ internal static class ManagerPlan
     // the seasons they were in charge, put together. A player who was in no season's eleven can't be in it.
 
     internal sealed class Pick { public string Key = "", Name = "", Season = ""; public int Spot; public double Rating = double.NaN, Games = double.NaN, Goals = double.NaN; public object Tag; }
-    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals; public object Tag; public string Line => Games > 0 ? $"{Games:0} {(Games == 1 ? "game" : "games")}" + (Goals > 0 ? $", {Goals:0} {(Goals == 1 ? "goal" : "goals")}" : "") : ""; }
+    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals; public object Tag; }
 
     internal static List<Star> BestEleven(List<Pick> picks)
     {
@@ -195,7 +195,6 @@ internal static class ManagerPlan
         b.Add(new Bit
         {
             Kind = K.Split, Fill = true,
-            Shares = Halves(f.Tends, f.TendsNot),
             Left = new() { new Bit { Kind = K.Sub, A = "Tends to" }, Lines(f.Tends, Green, f) },
             Right = new() { new Bit { Kind = K.Sub, A = "Tends not to" }, Lines(f.TendsNot, Red, f) },
         });
@@ -395,14 +394,6 @@ internal static class ManagerPlan
             return (s.Substring(0, m.Index) + s.Substring(m.Index + m.Length)).Trim();
         }
         return s;
-    }
-
-    // The side with the longer lines gets more of the width, so that none is cut short beside an empty half
-    internal static float[] Halves(List<Attr> a, List<Attr> b)
-    {
-        float Long(List<Attr> l) => Math.Max(16, l.Count == 0 ? 0 : l.Max(x => x.Text.Length));
-        float x = Long(a), y = Long(b), part = Math.Clamp(x / (x + y), .36f, .64f);
-        return new[] { part, 1 - part };
     }
 
     private static Bit Lines(List<Attr> l, uint ink, Facts f) =>
