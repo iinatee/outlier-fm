@@ -33,7 +33,7 @@ internal static class ScoutingPlan
     private static void Cover(Bx page, Recruiting f, float x, float y, float w, float h)
     {
         var t = Panel(page, "cover", x, y, w, h, "Are the Scouts Finding Who You Need?", "reports by position, most urgent first");
-        if (f.Needs.Count == 0) { T(t, Pad, 80, w - Pad * 2, f.OwnIn ? "No positions to go by yet" : "Reading your squad\u2026", 13.5f, Mute, false, 0); return; }
+        if (f.Needs.Count == 0) { T(t, Pad, 80, w - Pad * 2, f.OwnIn ? "No positions to go by yet" : Wait(f, "Reading your squad\u2026"), 13.5f, Mute, false, 0); return; }
         int n = f.Needs.Count; const float gap = 10;
         float iw = w - 2 - 12 * 2, bw = (float)Math.Floor((iw - gap * (n - 1)) / n), at = 12, bh = h - 2 - 50 - 12;
         foreach (var q in f.Needs)
@@ -45,7 +45,7 @@ internal static class ScoutingPlan
             int room = Math.Max(1, (int)((bw - 22) / 31)), show = r.Count <= room ? r.Count : room - 1;
             for (int i = 0; i < show; i++) Grade(b, 10 + i * 31, 53, r[i].Grade);
             if (r.Count > show) T(b, 10 + show * 31, 44, 34, $"+{r.Count - show}", 13, Soft);
-            if (r.Count == 0) T(b, 10, 43.5f, bw - 22, f.FoundIn ? "No reports" : "Reading\u2026", 13, Mute);
+            if (r.Count == 0) T(b, 10, 43.5f, bw - 22, f.FoundIn ? "No reports" : f.Done ? "Not known" : "Reading\u2026", 13, Mute);
             string s = bad ? "Needed, and nobody found" : q.State == 3 ? "Needed most" : q.State == 2 ? "Needed" : q.State == 1 ? "Could be stronger" : "Well covered";
             if (Wide(s, 13) > bw - 22) s = bad ? "Nobody found" : s;
             T(b, 10, bh - 28, bw - 22, s, 13, bad ? Loss : q.State >= 2 ? 0xF0C674u : Soft);
@@ -65,7 +65,7 @@ internal static class ScoutingPlan
         if (bare.Count == 0) bare = f.Needs.Where(n => n.State >= 2).Take(2).ToList();
         bool any = f.HuntsIn && f.Hunts.All(q => q.Mask == 0) && bare.Count > 0;
         float tip = any ? 92 : 0, room = h - 2 - top - 10 - (any ? tip + 10 : 0);
-        if (f.Hunts.Count == 0) T(t, Pad, top + 18, iw, f.HuntsIn ? "No focus is set. The scouts bring you nobody new." : "Reading the focuses\u2026", 13.5f, f.HuntsIn ? Amber : Mute);
+        if (f.Hunts.Count == 0) T(t, Pad, top + 18, iw, f.HuntsIn ? "No focus is set. The scouts bring you nobody new." : Wait(f, "Reading the focuses\u2026"), 13.5f, f.HuntsIn ? Amber : Mute);
         var into = t; float at = top, ax = Pad;
         if (f.Hunts.Count * rh > room) { into = t.Add(new Bx { X = Pad, Y = top, W = iw + 8, H = room, Scrolls = true }); at = 0; ax = 0; }
         foreach (var q in f.Hunts)
@@ -100,7 +100,7 @@ internal static class ScoutingPlan
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
         if (all.Count == 0)
         {
-            T(t, px, top + (h - top) / 2 - 40, iw, f.FoundIn ? "No reports yet" : "Reading the reports\u2026", 15, f.FoundIn ? White : Mute, true, 0);
+            T(t, px, top + (h - top) / 2 - 40, iw, f.FoundIn ? "No reports yet" : Wait(f, "Reading the reports\u2026"), 15, f.FoundIn ? White : Mute, true, 0);
             if (f.FoundIn) T(t, px, top + (h - top) / 2 - 14, iw, "Set a focus, or send a scout to a player, and the reports land here.", 13.5f, Soft, false, 0);
             return;
         }
@@ -139,7 +139,7 @@ internal static class ScoutingPlan
         string[] heads = { "Name", "Abi", "Pot", "Working on" };
         for (int i = 0; i < 4; i++) Label(t, Pad + c[i].X, 55, c[i].W, heads[i], (sbyte)(i is 1 or 2 ? 1 : -1));
         t.Add(new Bx { X = Pad, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
-        if (f.Scouts.Count == 0) T(t, Pad, top + 14, iw, f.ScoutsIn ? "You have no scouts" : "Reading your scouts\u2026", 13.5f, f.ScoutsIn ? Amber : Mute);
+        if (f.Scouts.Count == 0) T(t, Pad, top + 14, iw, f.ScoutsIn ? "You have no scouts" : Wait(f, "Reading your scouts\u2026"), 13.5f, f.ScoutsIn ? Amber : Mute);
         float at = top, ax = Pad; var into = t;
         if (f.Scouts.Count * rh > room) { into = t.Add(new Bx { X = Pad, Y = top, W = iw + 8, H = room, Scrolls = true }); at = 0; ax = 0; }
         foreach (var s in f.Scouts)

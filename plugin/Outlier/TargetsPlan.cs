@@ -38,7 +38,7 @@ internal static class TargetsPlan
         if (n == null)
         {
             var t = Panel(page, "list", x, y, mid + Space + RightW, body, null);
-            Nothing(t, f.OwnIn ? "No players to go by yet" : "Reading your squad\u2026", f.OwnIn ? "The positions come from your tactic and your players. They show here once FM has them." : "It takes a moment after a save has loaded.");
+            Nothing(t, f.OwnIn ? "No players to go by yet" : Wait(f, "Reading your squad\u2026"), f.OwnIn ? "The positions come from your tactic and your players. They show here once FM has them." : "It takes a moment after a save has loaded.");
             return page;
         }
         // the plot takes what a short list leaves
@@ -62,7 +62,7 @@ internal static class TargetsPlan
     {
         var t = Panel(page, "needs", x, y, w, h, "Where You Need Players");
         T(t, Pad, 36, w - Pad * 2, f.Formation != "" ? $"Your {f.Formation}, most urgent first" : "By your own players, most urgent first", 13, Soft);
-        if (f.Needs.Count == 0) { T(t, Pad, 72, w - Pad * 2, f.OwnIn ? "No players yet" : "Reading your squad\u2026", 13, Mute); return; }
+        if (f.Needs.Count == 0) { T(t, Pad, 72, w - Pad * 2, f.OwnIn ? "No players yet" : Wait(f, "Reading your squad\u2026"), 13, Mute); return; }
         const float top = 66;
         float room = h - 2 - top - 6, rh = Math.Clamp((float)Math.Floor(room / f.Needs.Count), 58, 96), at = top;
         var into = t;
@@ -136,7 +136,7 @@ internal static class TargetsPlan
         float room = h - 2 - under - 8;
         if (list.Count == 0)
         {
-            if (!f.FoundIn) { T(t, px, under + room / 2 - 10, iw, "Reading what your scouts and the data have found\u2026", 14, Soft, false, 0); return; }
+            if (!f.FoundIn) { T(t, px, under + room / 2 - 10, iw, Wait(f, "Reading what your scouts and the data have found\u2026"), 14, Soft, false, 0); return; }
             float my = under + Math.Max(10, room / 2 - 66);
             T(t, px, my, iw, "Nobody is on your radar for this position", 16, White, true, 0);
             t.Add(new Bx { X = px + iw / 2 - 260, Y = my + 30, W = 520, H = 40, Text = n.State >= 2 ? "It needs someone. Set a focus and the scouts\u2019 finds land here." : "It can wait. Set a focus and the scouts\u2019 finds land here.", Size = 13.5f, Ink = Soft, Wrap = true, Align = 0 });

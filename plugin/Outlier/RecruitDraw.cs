@@ -104,6 +104,9 @@ internal static class RecruitDraw
         });
     }
 
+    // What a part says while it is read, and once it is clear that FM won't answer: never that there is none
+    internal static string Wait(Recruiting f, string reading) => f.Done ? "FM gave no answer here" : reading;
+
     // ---- names ------------------------------------------------------------------------------------------------------------------------
 
     // A name as it fits: whole, or "J. F. van der Laan" for a long one

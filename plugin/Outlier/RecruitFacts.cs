@@ -27,6 +27,7 @@ internal sealed class Prospect
     public int[] Pct = Array.Empty<int>(), W = Array.Empty<int>(); // percentile a measure (-1 none), and the position's weights
     public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
     public object Tag;                                             // FM's player, for RecruitRead
+    public string NoData = "";                                     // why there is no score, where it is known: "Too few minutes"
 
     public bool Known => P.Is;
     public string Last => RecruitRule.Last(P.Name);
@@ -48,7 +49,7 @@ internal sealed class Need
     public string Why = "";
 }
 
-internal sealed class Hunt { public int Mask;                  // the positions it looks for, 0: any
+internal sealed class Hunt { public int Mask = -1;             // the positions it looks for, 0: any, -1: not known
     public string Name = "", Where = "", Who = "", State = ""; public int Found = -1, Near = -1; public bool Struggling, Done;
 }
 internal sealed class Spotter { public readonly Named P = new(); public string Job = "", On = ""; public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }
@@ -92,6 +93,7 @@ internal sealed class Recruiting
     public readonly List<Wanted> Wanted = new();
     public int WantedAll = -1, LeagueDeals = -1; public double LeagueSpent = double.NaN;
     public bool OwnIn, FoundIn, HuntsIn, ScoutsIn, DealsIn, WantedIn, ListIn;
+    public bool Done;                                              // read to the end: what isn't in by now FM didn't answer
     public readonly List<PlanBook.Entry> Plan = new();             // planned signings
 
     public Need Of(string key) => Needs.FirstOrDefault(n => n.At.Key == key);

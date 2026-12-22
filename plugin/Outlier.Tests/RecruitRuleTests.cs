@@ -161,4 +161,56 @@ public class RecruitRuleTests
     [Theory]
     [InlineData("Elvis van der Laan", "van der Laan")] [InlineData("Renzo", "Renzo")] [InlineData("Jacob Peter H\u00f6dl", "H\u00f6dl")] [InlineData("", "")]
     public void LastNames(string name, string last) => Assert.Equal(last, RecruitRule.Last(name));
+
+    [Fact]
+    public void TheWindowIsReadFromItsDatesBeforeAnythingElse()
+    {
+        Assert.Equal("Open", RecruitRule.Window((2033, 8, 31), (2033, 7, 1), (2033, 8, 31), 0, "2"));             // the last day
+        Assert.Equal("Closed", RecruitRule.Window((2033, 9, 1), (2033, 7, 1), (2033, 8, 31), 5, "Open"));
+        Assert.Equal("Closed", RecruitRule.Window((2033, 12, 31), (2034, 1, 1), (2034, 1, 31), double.NaN, ""));   // the next one is still to come
+        Assert.Equal("Closing soon", RecruitRule.Window((2033, 9, 1), default, default, 3, "Closing soon"));
+        Assert.Equal("Open", RecruitRule.Window(default, default, default, 3, "2"));                               // a bare number is no word
+        Assert.Equal("", RecruitRule.Window(default, default, default, double.NaN, ""));
+    }
+
+    [Theory]
+    [InlineData(1, 1)] [InlineData(16, 16)] [InlineData(0x8000, 16384)] [InlineData(0x10000, 16384)] [InlineData(2, 0)] [InlineData(16384 | 0x8000, 16384)] [InlineData(0, 0)]
+    public void FmsBitsForTheMiddleAreOnePosition(int fm, int ours) => Assert.Equal(ours, RecruitRule.Base(fm));
+
+    [Fact]
+    public void ThePlannersElevenGivesThePositions()
+    {
+        (int, double, double, string, string) R(int m, double lo, double hi, string t = "") => (m, lo, hi, t, "");
+        var eleven = new[] { R(1, 6, 6), R(16, 5, 7, "Good"), R(16, 7, 9), R(16, double.NaN, double.NaN), R(32, 4, 4), R(64, 4, 4), R(128, 2, 2), R(1024, 5, 5), R(1024, 5, 5), R(8192, 8, 8), R(0x8000, 6, 6) };
+        var f = new Recruiting();
+        Assert.True(RecruitRule.FromPlan(f, eleven));
+        Assert.Equal(8, f.Needs.Count); Assert.Equal(11, f.Needs.Sum(n => n.Places));
+        Assert.Equal(3, f.Of("DC").Places); Assert.Equal(3.5, f.Of("DC").Level.Value, 2); Assert.Equal("Good", f.Of("DC").Title);   // of the two FM judged
+        Assert.NotNull(f.Of("ST"));
+        Assert.False(RecruitRule.FromPlan(new Recruiting(), eleven.Take(10).ToList()));                 // ten are no eleven
+        Assert.False(RecruitRule.FromPlan(new Recruiting(), eleven.Skip(1).Append(R(16, 1, 1)).ToList()));   // nor one without a goalkeeper
+        Assert.False(RecruitRule.FromPlan(new Recruiting(), Array.Empty<(int, double, double, string, string)>()));
+    }
+
+    [Fact]
+    public void StarsFmIsUnsureOfAreNoJudgement()
+    {
+        Assert.False(RecruitRule.Sure(1, 9).Known); Assert.True(RecruitRule.Sure(4, 8).Known); Assert.False(RecruitRule.Sure(double.NaN, 6).Known);
+    }
+
+    [Theory]
+    [InlineData(2033, 7, 20, false, "Open", 2033)] [InlineData(2033, 10, 9, false, "Closed", 2033)]       // January's window is this season's
+    [InlineData(2034, 1, 5, false, "Open", 2033)] [InlineData(2034, 3, 1, false, "Closed", 2034)] [InlineData(2034, 6, 30, false, "Closed", 2034)]
+    [InlineData(2034, 3, 1, true, "Closed", 2034)] [InlineData(2034, 9, 1, true, "Closed", 2035)] [InlineData(2034, 9, 1, true, "Open", 2034)]
+    public void APlannedPlayerJoinsWithTheNextWindow(int y, int m, int d, bool byYear, string window, int season) => Assert.Equal(season, RecruitRule.PlanFrom((y, m, d), byYear, window));
+
+    [Fact]
+    public void WhatFmDidntAnswerIsSaidAsThat()
+    {
+        var f = new Recruiting();
+        Assert.Equal("Reading\u2026", RecruitDraw.Wait(f, "Reading\u2026"));
+        f.Done = true;
+        Assert.DoesNotContain("Reading", RecruitDraw.Wait(f, "Reading\u2026"));
+        Assert.DoesNotContain("No ", RecruitDraw.Wait(f, "Reading\u2026"));
+    }
 }

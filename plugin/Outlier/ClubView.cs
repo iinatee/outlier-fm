@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes;
@@ -22,6 +23,8 @@ internal sealed class ClubView
         public VisualElement El;
         public readonly List<object> Keep = new();
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
+        public readonly List<FmButton> Buttons = new();        // FM's own
+        public readonly List<(string Pick, VisualElement El, VisualElement Bar)> Picks = new();
         public ScrollView Scroll;
         public float At;           // where the list was scrolled to
         public int AtLooks;
@@ -34,6 +37,8 @@ internal sealed class ClubView
     private readonly Dictionary<string, Tile> _shown = new();
     private readonly List<(string Key, Tile T)> _making = new();   // in the page's order
     private readonly List<Tile> _scrolling = new();
+    private readonly List<(Tile T, FmButton B)> _buttons = new();  // still to come from FM
+    private HashSet<string> _picked = new();                       // the rows that are the chosen ones
     public int Made;                                               // elements, for the log
 
     public ClubView(string name, Action<string> clicked)
@@ -65,6 +70,28 @@ internal sealed class ClubView
             t.Left.Enqueue((null, b));
             _making.Add((b.Key, t));
         }
+        // a tile this page is without goes once the others are there
+        _over = _shown.Keys.Where(k => !page.Kids.Exists(b => b.Key == k)).ToList();
+        for (int i = _making.Count - 1; i >= 0; i--) if (!page.Kids.Exists(b => b.Key == _making[i].Key)) { Drop(_making[i].T); _making.RemoveAt(i); }
+        if (_making.Count == 0) Clear();
+        // another row chosen: nothing is made again for it
+        _picked = new HashSet<string>((page.Pick ?? "").Split('\n'));
+        foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
+    }
+
+    private List<string> _over = new();
+    private void Clear()
+    {
+        foreach (string k in _over) if (_shown.Remove(k, out var t)) Drop(t);
+        _over.Clear();
+    }
+
+    private const uint PickFill = 0x2B3D52, PickBar = 0xF0479E;
+    private void Mark(string key, VisualElement el, VisualElement bar)
+    {
+        bool on = _picked.Contains(key);
+        el.style.backgroundColor = on ? Hex(PickFill) : new Color(0, 0, 0, 0);
+        bar.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     // Some of what is still to be made. True when nothing is left.
@@ -77,6 +104,11 @@ internal sealed class ClubView
             if (++t.AtLooks < 3) continue;
             t.Scroll.scrollOffset = new Vector2(0, t.At);
             _scrolling.RemoveAt(i);
+        }
+        if (_buttons.Count > 0)
+        {
+            float now = Time.realtimeSinceStartup;
+            for (int i = _buttons.Count - 1; i >= 0; i--) if (_buttons[i].B.Look(now)) _buttons.RemoveAt(i);
         }
         if (_making.Count == 0) return true;
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
@@ -100,7 +132,9 @@ internal sealed class ClubView
             _shown[key] = t;
             if (Stopwatch.GetTimestamp() >= until) break;
         }
-        return _making.Count == 0;
+        if (_making.Count > 0) return false;
+        Clear();
+        return true;
     }
 
     public void Dispose()
@@ -115,6 +149,7 @@ internal sealed class ClubView
     {
         t.Left.Clear();
         _scrolling.Remove(t);
+        if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
         try { t.El?.RemoveFromHierarchy(); } catch { }
     }
 
@@ -134,6 +169,9 @@ internal sealed class ClubView
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore);
         if (b.Sig != null) s.Append('g').Append(b.Sig);
         if (b.Do != null) s.Append('d').Append(b.Do);
+        if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
+        if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
+        if (b.Pick != null) s.Append('P').Append(b.Pick);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
         if (b.Kids != null) foreach (var k in b.Kids) Sign(s, k);
         s.Append(']');
@@ -173,6 +211,16 @@ internal sealed class ClubView
             Tip.Add(e, (_, __) => info);
         }
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => _do(act), t.Keep); }
+        if (b.Stars.Known) DealView.Stars(e, b.Stars);
+        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
+        if (b.Pick != null)
+        {
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            var bs = bar.style; bs.position = Position.Absolute; bs.left = 0; bs.top = 0; bs.bottom = 0; bs.width = 3; bs.backgroundColor = Hex(PickBar);
+            e.Add(bar);
+            t.Picks.Add((b.Pick, e, bar));
+            Mark(b.Pick, e, bar);
+        }
         if (b.Lit) Lit(t, e, b);
         if (b.Kids == null) return;
         var home = e;
@@ -235,11 +283,12 @@ internal sealed class ClubView
         e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
     }
 
-    private static void Lit(Tile t, VisualElement e, Bx b)
+    private void Lit(Tile t, VisualElement e, Bx b)
     {
         bool words = b.Text != null;
         Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : Hex(0xFFFFFF, 0.08f);
-        void Set(bool on) { try { if (words) e.style.color = on ? lit : rest; else e.style.backgroundColor = on ? lit : rest; } catch { } }
+        string pick = b.Pick;
+        void Set(bool on) { try { if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
         var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);

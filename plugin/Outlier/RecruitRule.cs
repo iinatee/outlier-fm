@@ -42,6 +42,43 @@ internal static class RecruitRule
     // months from one date to the other
     internal static int Gap((int Year, int Month, int Day) from, (int Year, int Month, int Day) to) => from.Year <= 0 || to.Year <= 0 ? int.MaxValue : (to.Year - from.Year) * 12 + to.Month - from.Month;
 
+    // The transfer window in a word: by its dates, or by the days left of it. status: FM's own word for it, where it is one
+    internal static string Window((int Year, int Month, int Day) today, (int Year, int Month, int Day) from, (int Year, int Month, int Day) to, double left, string status)
+    {
+        static int N((int Year, int Month, int Day) d) => d.Year * 10000 + d.Month * 100 + d.Day;
+        if (today.Year > 0 && from.Year > 0 && to.Year > 0) return N(today) >= N(from) && N(today) <= N(to) ? "Open" : "Closed";
+        if (status != "" && !status.Any(char.IsDigit)) return status;
+        return double.IsNaN(left) ? "" : left > 0 ? "Open" : "Closed";
+    }
+
+    // FM's bits for the positions of an eleven, as the pages know them: left and right of the middle are the middle's
+    internal static int Base(int mask)
+    {
+        int m = mask & 0x7FFD;
+        if ((mask & (0x8000 | 0x10000)) != 0) m |= 16384;
+        return m;
+    }
+
+    // The tactic from FM's planner: its eleven positions, two or three of one together. False: these are not an eleven's positions
+    internal static bool FromPlan(Recruiting f, IReadOnlyList<(int Mask, double Lo, double Hi, string Title, string Body)> rows)
+    {
+        var l = rows.Select(r => (R: r, At: Posn.Of(Base(r.Mask)))).Where(r => r.At != null).ToList();
+        if (l.Count != 11 || l.Count(r => r.At.Mask == 1) != 1) return false;
+        f.Needs.Clear();
+        foreach (var g in l.GroupBy(r => r.At.Mask))
+        {
+            var with = g.Where(r => new Stars(r.R.Lo, r.R.Hi).Known).ToList();
+            var n = new Need { Mask = g.Key, At = g.First().At, Places = g.Count() };
+            if (with.Count > 0) n.Level = new Stars(with.Average(r => r.R.Lo), with.Average(r => r.R.Hi));
+            n.Title = g.Select(r => r.R.Title).FirstOrDefault(s => s != "") ?? ""; n.Body = g.Select(r => r.R.Body).FirstOrDefault(s => s != "") ?? "";
+            f.Needs.Add(n);
+        }
+        return true;
+    }
+
+    // Stars FM is unsure of over more than two are no judgement yet
+    internal static Stars Sure(double lo, double hi) => Math.Abs(hi - lo) > 4 ? default : new Stars(lo, hi);
+
     // ---- the positions we need ----------------------------------------------------------------------------------------------------
 
     // Best first: FM's stars, then what it may become, then the data score
@@ -223,7 +260,7 @@ internal static class RecruitRule
 
         var ours = n.Own.Where(o => !o.LoanOut).ToList();
         var data = Among(n, p, false);
-        if (!p.HasData) Add("Data score", "No match figures", "", Tone.None);
+        if (!p.HasData) Add("Data score", p.NoData != "" ? p.NoData : "No match figures", "", Tone.None);
         else
         {
             var x = Quality(p.Score, ours.Where(o => o.HasData).Select(o => (double)o.Score).ToList(), p.League, "", false);
@@ -293,6 +330,14 @@ internal static class RecruitRule
     internal static bool ByYear(IReadOnlyList<Prospect> own) { var e = own.Where(p => p.End.Year > 0).ToList(); return e.Count > 0 && e.Count(p => p.End.Month >= 10) * 2 > e.Count; }
     internal static int First((int Year, int Month, int Day) today, bool byYear) => byYear || today.Month >= 7 ? today.Year : today.Year - 1;
     internal static string SeasonName(int year, bool byYear) => byYear ? year.ToString(Inv) : $"{year}/{(year + 1) % 100:00}";
+
+    // The first season a player planned now can be with us: this one while a window of it is still to come, else the next
+    internal static int PlanFrom((int Year, int Month, int Day) today, bool byYear, string window)
+    {
+        int now = First(today, byYear);
+        bool winter = byYear ? today.Month < 7 : today.Month >= 7 || today.Month == 1;
+        return window == "Open" || winter ? now : now + 1;
+    }
 
     // The season (its first year) someone's contract is the last of
     internal static int LastSeason((int Year, int Month, int Day) end, bool byYear) => byYear || end.Month >= 8 ? end.Year : end.Year - 1;

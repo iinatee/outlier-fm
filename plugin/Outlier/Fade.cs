@@ -141,7 +141,7 @@ internal static class Fade
         // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
-        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element)); } catch { }
+        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element)); } catch { }
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
@@ -153,6 +153,7 @@ internal static class Fade
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
+        try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
         try { if (Negotiation.Turned(__instance, index)) return; } catch { }   // 0.10.13: the talks' next page is held until it is complete

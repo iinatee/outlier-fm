@@ -138,7 +138,8 @@ internal sealed class ClubAsk
         return k.IsValid() ? new Place { Key = k } : null;
     }
 
-    internal static Place PlaceOf(TypedValue club, TypedValue team, TypedValue year, bool? with = null, TypedValue other = null)
+    // more: names only one page's asks need (the recruitment pages')
+    internal static Place PlaceOf(TypedValue club, TypedValue team, TypedValue year, bool? with = null, TypedValue other = null, params (string Name, TypedValue Value)[] more)
     {
         var p = new Place();
         var b = BindingUtils.BuildRequest(Fm.B, club);
@@ -158,6 +159,7 @@ internal sealed class ClubAsk
         Set("previousamount", TypedValue.Create(5)); Set("futureamount", TypedValue.Create(5)); Set("fixturepadding", TypedValue.Create(false)); Set("yearindex", TypedValue.Create(0));
         Set("comparisonclub", other ?? Nothing());
         if (with is { } w) Set("inpossession", TypedValue.Create(w));
+        foreach (var (name, value) in more) Set(name, value);
         p.Key = b.Root;
         return p;
     }
@@ -273,12 +275,25 @@ internal static class ClubOurs
         _next = now + 0.25f;
         if (League.BeforeCareer || !League.Ready || MatchMode.Live || !Calm.MayRead(who, 5f)) return false;
         if (_asked && now - _at > 6f) _asked = false;
-        if ((Club == null || _stale) && !_asked && _tries < 3)
-        {
-            _asked = true; _at = now; _tries++;
-            Person();
-            Fm.Once(Path + ".Club", v => { if (v?.Get() == null) return; Club = Fm.Rewrap(v); _asked = _stale = false; });
-        }
+        Look(now);
         return Club != null && !_stale && !_asked;
+    }
+
+    private static void Look(float now)
+    {
+        if (Club != null && !_stale || _asked || _tries >= 3) return;
+        _asked = true; _at = now; _tries++;
+        Person();
+        Fm.Once(Path + ".Club", v => { if (v?.Get() == null) return; Club = Fm.Rewrap(v); _asked = _stale = false; });
+    }
+
+    // The same for a page that is open and waits for it (0.10.22): asked at once, whatever FM is doing
+    internal static bool Now(float now)
+    {
+        if (League.BeforeCareer || MatchMode.Live) return false;
+        if (_asked && now - _at > 1f) _asked = false;
+        Look(now);
+        if (Team == null || Human == null) Who(now);
+        return Club != null && Team != null && Human != null && !_stale;
     }
 }

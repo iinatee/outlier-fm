@@ -29,7 +29,7 @@ internal static class SeasonsPlan
     private static void Seasons_(Bx page, Recruiting f, float x, float y, float w, float h)
     {
         var t = Panel(page, "seasons", x, y, w, h, null);
-        if (f.Needs.Count == 0) { T(t, 20, h / 2 - 12, w - 42, f.OwnIn ? "No players yet" : "Reading your squad\u2026", 15, f.OwnIn ? White : Mute, true, 0); return; }
+        if (f.Needs.Count == 0) { T(t, 20, h / 2 - 12, w - 42, f.OwnIn ? "No players yet" : Wait(f, "Reading your squad\u2026"), 15, f.OwnIn ? White : Mute, true, 0); return; }
         bool byYear = ByYear(f.Own); int first = First(f.Today.Year > 0 ? f.Today : (f.Own.Where(p => p.End.Year > 0).Select(p => p.End.Year).DefaultIfEmpty(2026).Min(), 7, 1), byYear);
         const float px = 12; float iw = w - 2 - px * 2, rx = px + GroupW + 8, rw = iw - GroupW - 8;
         var c = Columns(rw, 8, 206, 78, 62, -1, -1, -1, -1, -1);

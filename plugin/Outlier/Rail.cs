@@ -264,6 +264,44 @@ internal static class Rail
         }));
     }
 
+    // ---- pages opened from Outlier's own (0.10.22) -------------------------------------------------------------------
+
+    // Presses a row of the list, by its button's name; false when there is no list or no such row.
+    internal static bool Press(string button) => Submit(_rail?.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail?.Q(button, (string)null));
+
+    // Presses a tab of the open main page: the one of this name, else (the game in another language) the one at this place.
+    internal static bool PressTab(string name, int at)
+    {
+        _tabs ??= _bar?.Q("SecondaryTabsList", (string)null);
+        if (_tabs == null) return false;
+        var all = new List<VisualElement>(); VisualElement hit = null;
+        _tabs.Query(null, "olr-nav-sub").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
+        {
+            if (!Up(e)) return;
+            all.Add(e);
+            if (e.Q(null, "secondary-navigation-tab-text")?.TryCast<TextElement>()?.text == name) hit = e;
+        }));
+        return Submit(hit ?? (at < all.Count ? all[at] : null));
+    }
+
+    private static bool Submit(VisualElement part)
+    {
+        SIButton b = null;
+        int up = 0;
+        for (var e = part; e != null && b == null && up < 8; e = e.hierarchy.parent, up++) b = e.TryCast<SIButton>();
+        b ??= Under(part, 0);
+        if (b == null) return false;
+        b.Submit();
+        return true;
+    }
+    private static SIButton Under(VisualElement e, int d)
+    {
+        if (e == null || d > 8) return null;
+        if (e.TryCast<SIButton>() is { } b) return b;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (Under(e.hierarchy[i], d + 1) is { } x) return x;
+        return null;
+    }
+
     // FM's own words for each page it can go back to (PanelHistoryManager.ComposeRowLabel), the newest first, each once.
     private static void Recent()
     {

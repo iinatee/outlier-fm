@@ -40,7 +40,7 @@ internal static class DealsPlan
     {
         var t = Panel(page, key, x, y, w, h, title, null, f.DealsIn ? l.Count : -1);
         const float px = 12; float iw = w - 2 - px * 2, top = Title + Labels;
-        if (l.Count == 0) { T(t, Pad, Title + 6, iw, !f.DealsIn ? "Reading your deals\u2026" : into ? "No offer is out. Make one from Targets, and it shows here." : "No offer for one of your players.", 13.5f, !f.DealsIn ? Mute : Soft); return; }
+        if (l.Count == 0) { T(t, Pad, Title + 6, iw, !f.DealsIn ? Wait(f, "Reading your deals\u2026") : into ? "No offer is out. Make one from Targets, and it shows here." : "No offer for one of your players.", 13.5f, !f.DealsIn ? Mute : Soft); return; }
         var c = Columns(iw - 16, 12, 262, 58, -1, 122, 142, 66, 128, -1.25f, 92);
         for (int i = 0; i < c.Length; i++) Label(t, px + 8 + c[i].X, Title - 1, c[i].W, i == 2 ? into ? "From" : "To" : Heads[i].Name, Heads[i].Align);
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
@@ -76,7 +76,7 @@ internal static class DealsPlan
     {
         var t = Panel(page, "looking", x, y, w, h, "Clubs Looking for Players Like Yours", null, f.WantedIn && f.WantedAll >= 0 ? f.WantedAll : -1);
         const float px = 14, top = 74, rh = 30; float iw = w - 2 - px * 2;
-        if (f.Wanted.Count == 0) { T(t, px, 56, iw, f.WantedIn ? "None at the moment" : "Asking TransferRoom\u2026", 13.5f, f.WantedIn ? Soft : Mute); return; }
+        if (f.Wanted.Count == 0) { T(t, px, 56, iw, f.WantedIn ? "None at the moment" : Wait(f, "Asking TransferRoom\u2026"), 13.5f, f.WantedIn ? Soft : Mute); return; }
         var c = Columns(iw, 10, -1, 60, 130, 128);
         Label(t, px + c[0].X, 50, c[0].W, "Club"); Label(t, px + c[1].X, 50, c[1].W, "Wants"); Label(t, px + c[2].X, 50, c[2].W, "To be a"); Label(t, px + c[3].X, 50, c[3].W, "Yours that fit", 1);
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
@@ -102,7 +102,7 @@ internal static class DealsPlan
         bool known = f.Own.Any(p => p.Suitors >= 0);
         var t = Panel(page, "followed", x, y, w, h, "Your Players Other Clubs Want", null, known ? l.Count : -1);
         const float px = 14, top = 74, rh = 30; float iw = w - 2 - px * 2;
-        if (l.Count == 0) { T(t, px, 56, iw, known ? "No club is after one of your players" : "Reading your squad\u2026", 13.5f, known ? Soft : Mute); return; }
+        if (l.Count == 0) { T(t, px, 56, iw, known ? "No club is after one of your players" : Wait(f, "Reading your squad\u2026"), 13.5f, known ? Soft : Mute); return; }
         var c = Columns(iw, 10, -1, 60, 148, 66, 74);
         string[] heads = { "Player", "", "Value", "Ends", "Clubs" };
         for (int i = 0; i < 5; i++) Label(t, px + c[i].X, 50, c[i].W, heads[i], (sbyte)(i < 2 ? -1 : 1));
@@ -166,7 +166,7 @@ internal static class DealsPlan
         }
         if (f.LeagueDeals >= 0 && at + 90 < h)
         {
-            Head3(t, Pad, at, iw, "This season in your league"); at += 24;
+            Head3(t, Pad, at, iw, "This window in your league"); at += 24;
             Pair(t, Pad, at, iw, "Transfers", N(f.LeagueDeals)); at += 30;
             if (!double.IsNaN(f.LeagueSpent)) { Pair(t, Pad, at, iw, "Spent", M(f.LeagueSpent)); at += 30; }
         }
