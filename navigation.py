@@ -14,7 +14,7 @@ import copy
 import json
 import struct
 
-from engine import GAMEWORLD, GLOBAL_NAV, STR_T, TL_T, Tree, Unused, arg, drop_records, patch, vs
+from engine import GAMEWORLD, GLOBAL, GLOBAL_NAV, STR_T, TL_T, Tree, Unused, arg, drop_records, patch, subtree, vs
 
 CLUB_MAP = 'ClubManagerGlobalNavigationMap'
 
@@ -22,6 +22,9 @@ P, S, T, R, G, C = 'PortalSubtabs', 'SquadSubtabs', 'TacticsSubtabs', 'Recruitme
 
 # FM's own words, by their number in its language files, so that they follow the game's language
 HOME, MORE, BUDGETS, FIXTURES = 14167, 23937, 4467, 45713
+# FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
+# give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
+YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
 
 
 def menu(label, *pages):
@@ -52,10 +55,10 @@ TEAM = (
     ('Training', 40024, (G, 'Overview'), (P, 'Calendar', 'Training (Tab)'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
      (G, 'Intensity'), (G, 'Tactical Effectiveness'), (G, 'Coach Assignments')),
     ('DataHub', None, (T, 'Data Hub')),
-    ('Youth', None, (S, 'Youth Setup', 'Overview'), (S, 'Youth Setup', 'Youth Candidates')),
+    ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), (S, 'Youth Setup', 'Youth Candidates')),
 )
 TRANSFERS = (
-    ('Players', None, (R, 'Player Database')),
+    ('Players', PLAYER_DATABASE, (R, 'Player Database')),
     ('Shortlists', None, (R, 'Club Shortlist')),
     ('Scouting', None, (R, 'Scouting ', 'Scout Reports'), (R, 'Overview (Club)'), (R, 'Scouting ', 'Recruitment Focus (Club)'),
      (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities'), (R, 'Scouting ', 'Not Interested List')),
@@ -109,6 +112,15 @@ class Lists:
         k = [x for x in self.kids(where, e[0]) if x['name'] == sub]
         if len(k) != 1: raise LookupError(f'{where}: {name!r} > {sub!r} found {len(k)} times')
         return k[0]
+
+    def with_values(self):
+        """the names (by number) that FM fills in with a team, club or player"""
+        out = set()
+        for tt, refs in self.t.values():
+            for e in list(tt['m_submenus']) + [r['data'] for r in refs.values() if r.get('data') and 'PropertyValue' in r['data']]:
+                v = e['PropertyValue']
+                if v.get('m_translationArgs'): out.add(v['m_displayValue']['GameID'])
+        return out
 
     def ref_type(self):
         """how FM records a page that sits in a drop-down"""
@@ -207,6 +219,7 @@ def full_plan(objs):
         guid = panel_of(main)
         if guid not in PANELS: raise LookupError(f'{key}: page {guid} not known')
         if guid in ptrs and ptrs[guid]['m_PathID'] != PANELS[guid]: raise LookupError(f"{key}: FM's page object moved")
+        if label in lists.with_values(): raise LookupError(f'{key}: its name {label} needs a value')
         out.append((key, label, guid, nodes))
     if len({g for _, _, g, _ in out}) != len(out): raise LookupError('two main pages share a page')
     return out, lists
@@ -270,6 +283,7 @@ def _preload(ab, path_id, more):
 
 MB, PB, SB, OB = 'MenuBar', 'PrimaryNavigationBar', 'SecondaryNavigationBar', 'OverviewTitleBar'
 TAB = 'navigation-tab-portal-default'
+MARK_H = 20                          # a bookmark's row (FM's list places its rows by this, not by a stylesheet)
 KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
          'Players': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
 
@@ -323,6 +337,10 @@ def _bars(objs):
     b['guids'] = {u['alias']: u['path'] for t in (p, o) for u in t.tt['m_Usings']}
     b['name'] = next((r for r in s.named('ClubName') if s.sd(s.refs[r])['data'].get('TextBinding', {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'club.Name'), None); b['fixed'] = _one(s, s.named('BookmarksText'), 'the bookmark count text')
     if b['name'] is None: raise LookupError('the club name text not found')
+    b['marks'] = _one(s, [r for r, x in s.refs.items() if (s.sd(x) or {}).get('data', {}).get('Binding', {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'showbookmarks'], 'the bookmarks')
+    b['marks list'] = _one(s, s.named('BookmarksList'), 'the list of bookmarks'); b['marks menu'] = _one(s, s.named('BookmarksPopupWidget'), 'the bookmarks menu')
+    b['marks keys'] = _one(s, [r for r in subtree(s, b['marks']) if s.refs[r]['data']['m_FullTypeName'].endswith('.ContextShortcutsElement')], 'the bookmarks shortcut')
+    b['marks root'] = _one(m, m.named('MenuBarBindingExpect'), 'the main pages\' holder')
     b['badge'] = _one(p, p.named('ClubBadgeStyleSetter'), 'the club badge')
     b['crest'] = _one(p, p.named('BindingSetter_NavHistoryIcon'), 'the badge box'); b['back'] = _one(p, p.named('BackForwardVisible'), 'the back button')
     if p.refs[b['back']]['data']['m_Parent'] != p.refs[b['crest']]['data']['m_Parent']: raise LookupError('the back button is not beside the badge')
@@ -330,6 +348,10 @@ def _bars(objs):
     b['bar'] = _one(o, o.named('TitleBarBindingRoot'), 'the title bar'); i = o.refs[b['bar']]['data']['m_RuleIndex']
     sheet = objs[OB].assets_file.objects[o.tt['inlineSheet']['m_PathID']].read_typetree()
     if i < 0 or len(sheet['m_Rules'][i]['m_Properties']) != 1: raise LookupError("the title bar's own style has changed")
+    # FM gives half of the free room to search, date and Continue with an inline rule too (flex-grow); the tabs need it
+    b['right'] = _one(p, p.named('RightAlignedContainer'), 'search, date and Continue'); i = p.refs[b['right']]['data']['m_RuleIndex']
+    sheet = objs[PB].assets_file.objects[p.tt['inlineSheet']['m_PathID']].read_typetree()
+    if i < 0 or [q['m_Id'] for q in sheet['m_Rules'][i]['m_Properties']] != [131084]: raise LookupError("the right end's own style has changed")
     return b
 
 
@@ -339,6 +361,60 @@ def _heading(m, s, like, holder, text):
     d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(text.encode())) + arg(TL_T, b'\x00'))
     d['DebugDisplay'] = text; d['name'] = ''; d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
     return rid
+
+
+def _graft(t, src, rid, parent, uid_start, classes=None):
+    """copy element rid of tree src, with all it holds (components too, which Tree.clone can't copy), to the end of parent"""
+    recs = {}
+    def take(r):
+        if r in recs or r not in src.refs: return
+        recs[r] = copy.deepcopy(src.refs[r]); d = recs[r].get('data') or {}
+        for k in d.get('m_Children', []) + d.get('m_components', []) + ([d['m_SerializedData']] if 'm_SerializedData' in d else []): take(k['rid'])
+    take(rid)
+    rids = {r: t.rid() for r in recs}; uids = {x['data']['m_Id']: t.uid(uid_start) for x in recs.values() if 'm_Id' in (x.get('data') or {})}
+    for r, x in recs.items():
+        d = x['data']; x['rid'] = rids[r]
+        for k in d.get('m_Children', []) + d.get('m_components', []): k['rid'] = rids[k['rid']]
+        if d.get('m_SerializedData', {}).get('rid') in rids: d['m_SerializedData'] = {'rid': rids[d['m_SerializedData']['rid']]}
+        if 'm_Parent' in d: d['m_Parent'] = {'rid': rids.get(d['m_Parent']['rid'], parent)}
+        for k in ('m_Id', 'm_ParentId', 'uxmlAssetId'):
+            if d.get(k) in uids: d[k] = uids[d[k]]
+        if d.get('m_RuleIndex', -1) != -1: raise LookupError('the bookmarks have styles of their own')
+        t.R.append(x); t.refs[x['rid']] = x
+    new = rids[rid]
+    if classes is not None: t.refs[new]['data']['m_Classes'] = classes
+    t.refs[parent]['data'].setdefault('m_Children', []).append({'rid': new})
+    return new
+
+
+def _bookmarks(b):
+    """FM's bookmarks, from the top bar to the end of the list (Nathan, 22 Dec 22:05: "Bookmarks can move from the top to the
+    side similar to how they show in my FM 24 skin"): a heading with FM's own menu for choosing and ordering them, and one
+    row each. The list, its rows, drag and drop and the keyboard shortcut stay FM's; the top bar's own copy goes."""
+    m, s = b[MB], b[SB]; src = s.refs[b['marks']]['data']
+    # the two values its rows need, with FM's defaults (without the second no bookmark can be dragged to another place)
+    need = next(x['data']['Parameters'] for x in s.R if any(q.get('name') == 'bookmark-drag-key' for q in (x.get('data') or {}).get('Parameters', [])))
+    m.sd(m.refs[b['marks root']])['data']['Parameters'] += [copy.deepcopy(q) for q in need if q['name'] in ('showbookmarks', 'bookmark-drag-key')]
+    keep = src['m_Children']; src['m_Children'] = []                             # its holder without the row it held
+    holder = _graft(m, s, b['marks'], b['marks root'], 1763400301, ['olr-rail-marks']); src['m_Children'] = keep
+    head, _sd = m.add_ve(holder, ['olr-rail-marks-head'], '', 1763400301); m.refs[holder]['data']['m_Children'].append({'rid': head})
+    m.refs[head]['data']['m_Children'] = [{'rid': _heading(m, s, b['fixed'], head, 'Bookmarks')}]
+    menu_ = _graft(m, s, b['marks menu'], head, 1763400301)
+    c = m.refs[menu_]['data']['m_Classes']; c[c.index('ui-concepts-chevron-down_small')] = 'ui-concepts-cog_small'
+    m.sd(m.refs[menu_])['data']['Anchor'] = 0                                    # beside the button, up from its foot
+    keys = _graft(m, s, b['marks keys'], holder, 1763400301, ['olr-rail-marks-list'])
+    for r in subtree(m, keys):
+        if m.refs[r]['data']['m_FullTypeName'].rsplit('.', 1)[-1] in ('NavigationFocusser', 'ComponentElement'): m.add_class(r, 'olr-rail-marks-list')
+    lst = next(r for r in subtree(m, keys) if m.sd(m.refs[r]) and m.sd(m.refs[r])['data'].get('name') == 'BookmarksList')
+    m.sd(m.refs[lst])['data'].update(Direction=0, ScrollViewMode=0, DynamicElements=0, FixedElementSize=float(MARK_H))
+    v = m.sd(m.refs[lst])['data']['Binding']; v['m_kind'] = 1; v['m_direct']['Path']['m_path'] = 'gameworldsubtabsandbookmarks.CurrentSelectedBookmarksList'   # all of them
+    # the setter that gives the row a least width per screen size goes
+    wide = m.refs[lst]['data']['m_Parent']['rid']; up = m.refs[wide]['data']['m_Parent']['rid']; kids = m.refs[up]['data']['m_Children']
+    if m.children(wide) != [lst]: raise LookupError('the list of bookmarks is not alone in its holder')
+    kids[kids.index({'rid': wide})] = {'rid': lst}; m.refs[lst]['data']['m_Parent'] = {'rid': up}; m.refs[wide]['data']['m_Children'] = []
+    old = s.refs[b['marks']]['data']['m_Parent']['rid']; s.refs[old]['data']['m_Children'].remove({'rid': b['marks']})
+    gone = subtree(s, b['marks']); gone += [c['rid'] for r in gone for c in ((s.sd(s.refs[r]) or {}).get('data', {}).get('m_components') or [])]
+    if not drop_records(m, [wide]) or not drop_records(s, gone): raise LookupError('the bookmarks are still in use in the top bar')
 
 
 @patch(GAMEWORLD, "Navigation: the main pages in a list down the left, the page's name and tabs in one top bar")
@@ -364,6 +440,7 @@ def side_list(ctx):
     # the bars change places; the badge comes first, with the club's name, above the list
     _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
     o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
+    p.refs[b['right']]['data']['m_RuleIndex'] = -1
     ch = p.refs[p.refs[b['crest']]['data']['m_Parent']['rid']]['data']['m_Children']
     ch.remove({'rid': b['crest']}); ch.insert(ch.index({'rid': b['back']}), {'rid': b['crest']})
     p.add_class(b['crest'], 'olr-crest')
@@ -372,5 +449,31 @@ def side_list(ctx):
     p.refs[club]['data']['m_Children'].append({'rid': label})
     for r in m.R:                                   # words as written, not in capitals (also for a nation and when out of work)
         if r['type']['class'] == 'SIText/UxmlSerializedData' and 'TextCase' in r['data']: r['data'].update(TextCase=0, TextCase_UxmlAttributeFlags=1)
-    for t in (m, p, o): t.save()
-    return f'{len(pages)} main pages in {len(SECTIONS)} groups'
+    _bookmarks(b)
+    for t in (m, p, s, o): t.save()
+    return f'{len(pages)} main pages in {len(SECTIONS)} groups, the bookmarks under them'
+
+
+@patch(GAMEWORLD, "Set Piece Analysis: its four graphs fill the row")
+def set_piece_row(ctx):
+    """four tiles of 312 left the right third of the row empty (Nathan's shots, 22 Dec 22:13). The row is 2,030 wide beside the
+    page list: 4 x (480 + 15.75) = 1,983. 21:9 only: at 16:9 four of these would not fit"""
+    if ctx.aspect != '21:9': return Unused("FM's tile width at 16:9")
+    t = ctx.tree('TeamReportSetPiecesAnalyticsBlock_20x4')
+    x = [r['data'] for r in t.R if (r.get('data') or {}).get('FixedElementSize') == 312.0] if t else []
+    if len(x) != 1: print('SKIP: Set Piece Analysis row found', len(x)); return None
+    x[0]['FixedElementSize'] = 480.0; t.save()
+    return 'tiles of 480'
+
+
+@patch(GLOBAL, "Club header: the line between Nickname and Reputation")
+def club_header(ctx):
+    """FM stacks the nickname and the line after it, so "Nickname" runs into "Reputation". The holder gets the row classes the
+    header's other holders have"""
+    t = ctx.tree('ClubSiteHeaderTemplate')
+    nick = t.named('Nickname') if t else []
+    if len(nick) != 1: print('SKIP: club header nickname found', len(nick)); return None
+    up = t.refs[nick[0]]['data']['m_Parent']['rid']
+    if t.refs[up]['data']['m_FullTypeName'].rsplit('.', 1)[-1] != 'SIVisible': print('SKIP: club header has changed'); return None
+    for c in ('align-self-stretch', 'align-items-center', 'row-direction-normal'): t.add_class(up, c)
+    t.save(); return 'in one row'

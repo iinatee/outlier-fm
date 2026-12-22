@@ -18,16 +18,20 @@ namespace Outlier;
 //  * Our club's figures, muted at the right of their rows and after two of the tabs (they were beside the rows of FM's
 //    drop-down menus): players, next match, budgets, contracts ending; injured and out on loan. Placed over free room, so
 //    nothing moves when one arrives; the whole of it is in the row's tooltip.
-//  * The last pages visited, under the list. FM keeps them for its Back button; a click asks FM to go back to one.
+//  * The bookmarks are FM's own list, under the main pages (navigation.py). It takes the height that is left and scrolls; when
+//    its rows need less, it gets just that.
+//  * The last pages visited, under the bookmarks when there is room for two or more. FM keeps them for its Back button; a
+//    click asks FM to go back to one. (Never shown up to 0.10.20: the room was measured under an element that filled the list.)
 // Without the list in FM's files (the old bars), nothing here does anything.
 internal static class Rail
 {
-    private const float BarH = 56f, RowH = 23f, TitleH = 34f, LookEvery = 0.25f;
+    private const float BarH = 56f, RowH = 20f, TitleH = 24f, MarkTop = 6f, MarkHead = 27f, MarkH = 20f, LookEvery = 0.25f;
     private const int Most = 5;
-    private static VisualElement _bar, _rail, _holder, _recent, _tabs;
+    private static VisualElement _bar, _rail, _holder, _recent, _tabs, _pages, _marks, _list, _nameEnd;
+    private static float _free = -1f, _want = -1f;   // _want: the bookmarks' own height, -1 while they fill what is left
     private static bool _on, _told;
     private static float _lookAt, _height = -1f, _recentAt = -1f;
-    private static int _notes;
+    private static int _notes, _parts;   // _parts: looks for what stands in the list, -1 once found
     private static PanelHistoryManager _history;
     private static readonly List<(string Label, int Index)> Shown = new();
 
@@ -84,13 +88,29 @@ internal static class Rail
 
     private static void Take(VisualElement bar, VisualElement rail)
     {
-        _bar = bar; _rail = rail; _recent = null; _tabs = null; _height = -1f; Shown.Clear();
+        _bar = bar; _rail = rail; _recent = null; _tabs = null; _height = _free = _want = -1f; Shown.Clear();
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
-        _on = false;
-        Facts();
+        _on = false; _parts = 0; Rows.Clear(); TabTags.Clear();
+        Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
+    }
+
+    // What stands in the list. After a match FM puts its title bar up again and fills it a moment later (22 Dec: the list lost
+    // its figures there), so this is asked again at every look until all of it is there.
+    private static void Parts()
+    {
+        if (_parts < 0 || _rail == null) return;
+        _parts++;
+        bool last = _parts > 120;
+        _pages = _rail.Q("employed-switch", (string)null); _marks = _rail.Q(null, "olr-rail-marks"); _list = _marks?.Q("BookmarksList", (string)null);
+        if (!last && (_pages == null || _list == null || _rail.Q("OlrTransfersButton", (string)null)?.Q(null, "portal-text") == null)) return;
+        if (_parts > 1) Note($"the list was filled after {_parts} looks");
+        _parts = -1;
+        var name = _bar.Q(null, "main-nav-secondary-bar"); _nameEnd = name == null || name.hierarchy.childCount < 2 ? null : name.hierarchy[name.hierarchy.childCount - 1];
+        if (_pages == null || _list == null) Note("the bookmarks were not found under the pages: no recent pages");
+        Facts();
     }
 
     private static void Set()
@@ -116,11 +136,13 @@ internal static class Rail
         {
             _lookAt = now + LookEvery;
             Set();
-            if (_rail.panel == null) { _rail = null; _bar = null; _recent = null; _tabs = null; return; }
+            if (_rail.panel == null) { _rail = _bar = _recent = _tabs = _pages = _marks = _list = _nameEnd = null; return; }
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
+            Parts();
             LoneTab();
+            if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
         }
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
@@ -135,6 +157,35 @@ internal static class Rail
         _tabs.Query(null, "streamed-list-view-item").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (e.style.display != DisplayStyle.None) n++; }));
         var v = n == 1 ? Visibility.Hidden : Visibility.Visible;
         if (_tabs.style.visibility != v) _tabs.style.visibility = v;
+        if (_nameEnd != null && _nameEnd.style.visibility != v) _nameEnd.style.visibility = v;   // the line between the name and its tabs
+    }
+
+    // How high the bookmarks are and what that leaves for the last pages. True when the room for those changed.
+    private static bool Room()
+    {
+        if (_pages == null || _list == null || _height < 0f) return false;
+        float room = _height - 2f - _pages.layout.height - MarkTop, list = _list.layout.height;
+        if (float.IsNaN(room) || float.IsNaN(list)) return false;
+        float want = 0f;
+        if (_marks.resolvedStyle.display != DisplayStyle.None)
+        {
+            int n = 0;
+            _list.Query("BookmarkButton", (string)null).ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (Up(e) && e.layout.height > 1f) n++; }));
+            float all = _list.Q("unity-content-container", (string)null)?.layout.height ?? 0f;
+            if (n == 0) want = room;   // not there yet: a list made too low to show a row might never make one
+            else want = MarkHead + RailRoom.Rows(n, float.IsNaN(all) ? 0f : all, list, MarkH);
+        }
+        var (own, free) = RailRoom.Share(room, want, TitleH, RowH);
+        if (own ? Math.Abs(_want - want) > 0.5f : _want >= 0f)
+        {
+            _want = own ? want : -1f;
+            _marks.style.flexGrow = own ? 0f : 1f;
+            _marks.style.flexBasis = own ? new StyleLength(StyleKeyword.Auto) : new StyleLength(0f);
+            _marks.style.height = own ? new StyleLength(want) : new StyleLength(StyleKeyword.Auto);
+        }
+        if (Math.Abs(free - _free) < 0.5f) return false;
+        _free = free;
+        return true;
     }
 
     // ---- our club's figures ------------------------------------------------------------------------------------------
@@ -217,11 +268,9 @@ internal static class Rail
     private static void Recent()
     {
         var m = _history;
-        if (m == null || _rail?.panel == null) return;
+        if (m == null || _rail?.panel == null || _pages == null) return;
         var rows = new List<(string, int)>();
-        // no more than fit under the list at this interface size
-        float free = _height - (_rail.hierarchy.childCount > 0 ? _rail.hierarchy[0].layout.yMax : 0f) - TitleH;
-        int most = float.IsNaN(free) ? 0 : Math.Min(Most, (int)(free / RowH));
+        int most = RailRoom.Recent(_free, TitleH, RowH, Most);   // no more than fit under the bookmarks
         try
         {
             var list = m.m_history;
@@ -246,7 +295,8 @@ internal static class Rail
         if (_recent == null)
         {
             _recent = new VisualElement { name = "olr-rail-recent" };
-            _rail.Add(_recent);
+            _recent.style.alignSelf = Align.Stretch; _recent.style.flexShrink = 0f;
+            _marks.hierarchy.parent.hierarchy.Add(_recent);
         }
         _recent.Clear();
         if (Shown.Count == 0) return;

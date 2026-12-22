@@ -23,13 +23,15 @@
     top: 56px;
     width: 196px;
     height: 889px;                 /* 945 less the bar; Rail.cs sets it at other interface sizes */
-    padding: 4px 8px 0 8px;
+    padding: 2px 8px 0 8px;
     background-color: #121922;
     border-right-width: 1px;
     border-color: var(--olr-panel-edge);
 }
 
 .olr-rail #employed-switch {
+    flex-grow: 0;                  /* what is left is the bookmarks', then the last pages' */
+    flex-shrink: 0;
     justify-content: flex-start;
 }
 
@@ -41,18 +43,19 @@
 }
 
 .olr-rail-title {
-    margin: 14px 0 4px 15px;
+    height: 16px;
+    margin: 6px 0 2px 11px;
     font-size: 12px;
     color: var(--olr-muted);
 }
 
 .olr-rail #buttons-button-navigation-default {
-    height: 31px;
+    height: 26px;                  /* 19 rows and 13 bookmarks fill the list's height: 2 + 4 x 24 + 19 x 26 + 33 + 13 x 20 = 885 */
     align-items: stretch;
 }
 
 .olr-rail .olr-nav-main {
-    height: 29px;
+    height: 25px;
     margin: 0;
     padding: 0 10px;
     background-color: rgba(0, 0, 0, 0);
@@ -73,9 +76,82 @@
     display: none;
 }
 
+/* ---- the bookmarks, under the main pages: FM's own list, its rows 20 high (navigation.py, MARK_H) */
+.olr-rail-marks {
+    flex-grow: 1;                  /* Rail.cs makes it as high as its rows when there is room for the last pages below */
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    align-self: stretch;
+    margin-top: 6px;
+    border-top-width: 1px;
+    border-color: var(--olr-border);
+}
+
+.olr-rail-marks-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.olr-rail-marks-head .olr-rail-title {
+    margin: 0 0 0 11px;
+}
+
+.olr-rail-marks-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    align-self: stretch;
+}
+
+.olr-rail #BookmarksList {
+    translate: 0 0;
+}
+
+.olr-rail #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
+    width: 24px;
+    height: 20px;
+    margin: 0 2px 0 0;
+}
+
+/* the same words as chrome.uss's, so that its hover still wins */
+#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button {
+    height: 20px;
+    margin: 0;
+    padding: 0 4px 0 10px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+    justify-content: flex-start;
+}
+
+#BookmarksList .bookmark-label {
+    font-size: 13px;
+}
+
+/* where a dragged bookmark would land: a line above its row, not beside it */
+#BookmarksList .bookmark-drop-indicator {
+    left: 0;
+    right: 0;
+    top: -1px;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+}
+
+/* FM's panel for choosing bookmarks opens beside its button, up from the button's foot: its 64 under it would push it off the top */
+.bookmark-edit-panel.bookmark-edit-panel {
+    margin-bottom: 0;
+}
+
 /* ---- the club's badge and name above the list */
 .olr-crest.olr-crest {
-    width: 184px;
+    width: auto;                   /* a long club name pushes the back button along */
+    min-width: 184px;
     margin: 0 8px 0 4px;
     justify-content: flex-start;
 }
@@ -86,7 +162,7 @@
 }
 
 .olr-crest-name {
-    width: 126px;
+    max-width: 240px;
     margin-left: 8px;
     font-size: 14px;
     white-space: nowrap;
@@ -106,9 +182,42 @@
     align-items: center;
 }
 
-#MainNavigationBar #EntityGradient,
-#MainNavigationBar .olr-bookmarks-slot {
+/* Search, the date and Continue keep their full size at the right end whatever stands left of them: the badge and name keep
+   theirs, and the tabs take what is between. Tabs that don't fit go into FM's own "more" menu. (0.10.20: up to 8 tabs beside
+   the bookmarks pushed Continue off the screen.) */
+#NavForegroundStyleSetter,
+#GlobalNavigationTutorialAnchor,
+#MainNavigationBar #SecondaryNavigationBarTabs {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+#MainNavigationBar #RightAlignedContainer,
+.olr-crest {
+    flex-shrink: 0;
+}
+
+/* the tabs start right after the page's name and are cut at the end of their room, before FM's "more" menu */
+#SecondaryNavigationTabs {
+    align-self: stretch;
+    flex-shrink: 1;
+    justify-content: flex-start;
+}
+
+#SecondaryTabsList {
+    flex-shrink: 1;
+    overflow: hidden;
+}
+
+#MainNavigationBar #EntityGradient {
     display: none;
+}
+
+/* the page's name: FM's box is 144 wide with the name at its right end, which left a hole before a short one */
+#MainNavigationBar .main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default {
+    width: auto;
 }
 
 #MainNavigationBar .olr-nav-sub.olr-nav-sub {
@@ -128,7 +237,7 @@
 /* ---- the last pages, under the list (Rail.cs) */
 .olr-rail-recent.olr-rail-recent {
     margin: 0;
-    padding: 0 4px 0 15px;
+    padding: 0 4px 0 11px;
     font-size: 13px;
     color: var(--olr-muted);
     -unity-text-align: middle-left;

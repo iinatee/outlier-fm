@@ -3216,7 +3216,7 @@ internal static class Expand
         Divider(_body, 14);
         var right = Box(_body, "EVERY MEASURE", 720);
         var t = Table(right, 12);
-        THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 56, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
+        THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
         string group = null;
         foreach (var it0 in items)
         {
@@ -3241,7 +3241,7 @@ internal static class Expand
                 var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
                 Fill(nl);
                 Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
-                Cell(r, AvgText(s), 56, true, Muted);
+                Cell(r, AvgText(s), 66, true, Muted);
                 Cell(r, RangeText(s), 104, true, Muted);
                 Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
                 var pc = CellBox(r, 58, true);
