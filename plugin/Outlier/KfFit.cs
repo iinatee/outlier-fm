@@ -70,7 +70,11 @@ internal static class KfFit
     // Where the thin lines between the table's parts go, from its right edge: before the key measures, before the season's
     // figures, before STANDS OUT and before WEAK SPOT (not where STANDS OUT is so narrow that an unrated player's note
     // runs over both) and TEMPLATE. The parts are set apart by lines, not by boxes (Nathan 21 Dec 23:02).
+    // The one before AGE stands a little right of that column's edge (0.10.13; Nathan 21 Dec 23:56: "2nd divider from the
+    // left could be slightly to the right"): a last percentile of 100 ended 4 units before the edge, while the word AGE
+    // starts 20 after it (AGE's column less its 12 of padding and the word's 24). Now both are 12 away.
     public const float NoteW = 260f;
+    public static float AgeRule(float ageW) => Math.Max(0f, (ageW - 40f) / 2f);
     public static List<float> Rules(SquadSet set)
     {
         var at = new List<float>();
@@ -80,7 +84,8 @@ internal static class KfFit
             right += set.Cols[i].W;
             string id = set.Cols[i].Id, before = set.Cols[i - 1].Id;
             if (id == "low" && before == "top" && set.Cols[i - 1].W < NoteW) continue;
-            if (id == "key" || before == "key" || id == "top" || id == "low" || id == "template") at.Add(right);
+            if (before == "key") at.Add(right - AgeRule(set.Cols[i].W));
+            else if (id == "key" || id == "top" || id == "low" || id == "template") at.Add(right);
         }
         return at;
     }

@@ -17,14 +17,21 @@ namespace Outlier;
 // texture of Outlier's own and the template goes. The copy is kept for the session, so a list sorted or opened again has
 // its pictures at once, and a picture outlives the FM screen it was fetched on.
 //
+// Sharpness (0.10.13; Nathan 21 Dec 23:56: "The headshots/images need to be higher resolution"). FM never shows a small
+// picture from its full image: SI.UI.Image makes a copy of it, filtered and sharpened, of exactly the points it fills on
+// the screen (GetResampleSize: up to 128, and where the full image is at least twice that; else the full image is shown).
+// Off screen our template's image was laid out 8 units wide, so the copy taken from it was 12 x 12 points for a circle of
+// 37 (his log: "texture 12x12 kept at 12x12"). Now FM's image is given a size at which it shows its full picture, and is
+// then asked for its own copy at each of the sizes Outlier's rows have, in whole points of the screen (FaceSize.Px).
+//
 // Until the picture comes (or where there is none) the circle holds a quiet head and shoulders.
 internal static class Faces
 {
     private const string Guid = "a3126e03e5bea6348ba86f23b5c5d7de";   // FM's PersonPicture
-    private const int MaxLive = 6;       // FM templates fetching at once
-    private const int MaxKept = 3000;    // players kept (about 6 KB a picture); past it all are let go and fetched as asked for
-    private const int MaxPx = 64;        // a picture's side in pixels at most
-    private const float Settle = 0.4f;  // an image must stay the same this long (FM draws it large first, then to size)
+    private const int MaxLive = 8;       // FM templates fetching at once
+    private const int MaxKept = 3000;    // players kept (about 11 KB each); past it all are let go and fetched as asked for
+    private const float Large = 160f;    // FM's image off screen, in units: over FM's 128 points, so it shows its full picture
+    private const float Settle = 0.25f;  // an image must stay the same this long (FM makes it to its new size after 0.1 s)
     private const float GiveUp = 6f;     // no image by then: none for now
 
     private enum St { Wanted, Loading, Ready, None }
@@ -32,7 +39,7 @@ internal static class Faces
     private sealed class Face
     {
         public St State;
-        public Texture2D Tex;
+        public Texture2D[] Tex;   // one a size (FaceSize.All)
         public int Tries;
         public float RetryAt, At;
     }
@@ -40,6 +47,8 @@ internal static class Faces
     private sealed class Slot
     {
         public VisualElement El;
+        public float Size;
+        public bool Boxed;           // its size is in whole points of the screen
         public Func<string> Id;
         public Func<Il2CppSystem.Object> Find;
         public VisualElement View;   // the scrolling list it is in, if any
@@ -53,7 +62,7 @@ internal static class Faces
         public VisualElement El;
         public IBindingRoot Root;
         public float At, Since, LookAt;
-        public IntPtr Seen;
+        public string Seen;
     }
 
     private static readonly Dictionary<string, Face> Known = new();
@@ -88,14 +97,46 @@ internal static class Faces
         var e = new VisualElement { name = "olr-face" };
         e.pickingMode = PickingMode.Ignore;
         var s = e.style;
-        s.width = size; s.height = size; s.flexShrink = 0; s.marginRight = FaceSize.Gap(size);
-        KeyFindings.Radius(e, size / 2f);
+        s.flexShrink = 0;
         s.backgroundColor = new Color(1f, 1f, 1f, 0.12f);   // FM's own ground for it (colours-alpha-light-12)
+        bool boxed = Scale(parent);
+        Box(e, size);
         parent.Add(e);
-        if (Known.TryGetValue(SafeId(id) ?? "", out var f) && f.State == St.Ready && Put(e, f)) return e;
-        Blank(e, size);
-        if (!_failed) Waiting.Add(new Slot { El = e, Id = id, Find = find });
+        // one made for another screen scale is shown until its new one is there
+        bool shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && f.Tex != null && Put(e, f, size);
+        if (shown && f.State == St.Ready) return e;
+        if (!shown) Blank(e, size);
+        if (!_failed) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Id = id, Find = find });
         return e;
+    }
+
+    // Points of the screen a unit where Outlier's rows are (1.52 at 3440 wide), read from any row on a panel. Another one
+    // (the window or FM's scale changed) means pictures of another size: all are fetched again as they are asked for.
+    private static float _scale;
+    private static int _scales;
+    private static bool Scale(VisualElement on)
+    {
+        if (on?.panel == null) return false;
+        float k = on.scaledPixelsPerPoint;
+        if (float.IsNaN(k) || k < 0.2f || k > 8f) return false;
+        if (Mathf.Abs(k - _scale) < 0.002f) return true;
+        if (_scales >= 12) return false;   // rows on panels of different scales: the last one stays
+        _scales++;
+        if (_scale > 0f)
+        {
+            foreach (var f in Known.Values) if (f.State == St.Ready) { f.State = St.Wanted; f.Tries = 0; }
+            Out.Line($"faces: {_scale:0.000} to {k:0.000} points a unit; pictures are made again");
+        }
+        _scale = k;
+        return true;
+    }
+
+    private static void Box(VisualElement e, float size)
+    {
+        float w = FaceSize.Width(size, _scale);
+        var s = e.style;
+        s.width = w; s.height = w; s.marginRight = FaceSize.Pad(size, _scale);
+        KeyFindings.Radius(e, w / 2f);
     }
 
     private static string SafeId(Func<string> id) { try { return id?.Invoke(); } catch { return null; } }
@@ -118,13 +159,14 @@ internal static class Faces
         }
     }
 
-    private static bool Put(VisualElement e, Face f)
+    private static bool Put(VisualElement e, Face f, float size)
     {
-        if (f.Tex == null) { f.State = St.Wanted; return false; }   // Unity let it go: fetched again
+        var tex = f.Tex?[FaceSize.Kind(size)];
+        if (tex == null) { if (f.State == St.Ready) f.State = St.Wanted; return false; }   // Unity let it go: fetched again
         e.Clear();
         e.style.overflow = StyleKeyword.Null;   // the element's own round corners cut its picture: no mask needed
-        e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(f.Tex));
-        if (f.Tex.width != f.Tex.height) e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
+        e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(tex));
+        if (tex.width != tex.height) e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
         return true;
     }
 
@@ -134,6 +176,16 @@ internal static class Faces
     {
         foreach (var s in Live) if (s.At < openedAt) s.For.State = St.None;
         Forget(f => f.At < openedAt);
+        foreach (var t in Old) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
+        Old.Clear();
+    }
+
+    // Pictures of another screen scale: rows made before may still show them, so they go with the save.
+    private static readonly List<Texture2D> Old = new();
+
+    private static void Destroy(Texture2D[] all)
+    {
+        if (all != null) foreach (var t in all) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
     }
 
     private static void Forget(Func<Face, bool> which)
@@ -143,7 +195,7 @@ internal static class Faces
         foreach (var id in gone)
         {
             var f = Known[id];
-            if (f.Tex != null) try { UnityEngine.Object.Destroy(f.Tex); } catch { }
+            Destroy(f.Tex);
             f.Tex = null;
             Known.Remove(id);
         }
@@ -152,7 +204,8 @@ internal static class Faces
     public static void Tick(float now)
     {
         if (_failed || (Waiting.Count == 0 && Live.Count == 0 && _batchAt < 0f)) return;
-        for (int i = Live.Count - 1; i >= 0; i--) if (Look(Live[i], now)) Live.RemoveAt(i);
+        _copied = false;
+        for (int i = 0; i < Live.Count; i++) if (Look(Live[i], now)) Live.RemoveAt(i--);
         bool started = false;
         // a slice a frame: a list of 300 rows is gone through in 12 frames
         for (int n = Math.Min(25, Waiting.Count); n > 0 && Waiting.Count > 0; n--)
@@ -162,10 +215,11 @@ internal static class Faces
             if (Gone(s, now)) { Waiting.RemoveAt(_at); continue; }
             _at++;
             if (s.OffAt >= 0f) continue;
+            if (!s.Boxed && Scale(s.El)) { s.Boxed = true; Box(s.El, s.Size); }
             string id = SafeId(s.Id);
             if (id == null) continue;
             if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now }; }
-            if (f.State == St.Ready && Put(s.El, f)) { Waiting.RemoveAt(--_at); continue; }
+            if (f.State == St.Ready && Put(s.El, f, s.Size)) { Waiting.RemoveAt(--_at); continue; }
             if (f.State == St.None && now >= f.RetryAt && f.Tries < 3) f.State = St.Wanted;
             // one a frame; the rows on screen first, the rest of a list while nothing on screen is waiting
             if (started || f.State != St.Wanted || Live.Count >= MaxLive || !(OnScreen(s) || (Live.Count == 0 && !Calm.Busy))) continue;
@@ -199,7 +253,7 @@ internal static class Faces
 
     private static readonly Stopwatch Sw = new();
 
-    // FM's template for one player, off screen at the size the rows show it, bound under the view the row is in.
+    // FM's template for one player, off screen, bound under the view the row is in.
     private static void Start(Slot s, Face f, float now)
     {
         f.Tries++;
@@ -216,9 +270,9 @@ internal static class Faces
             var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
             el = wrapped.Item1 ?? tree;
             el.pickingMode = PickingMode.Ignore;
-            tree.style.width = FaceSize.Row; tree.style.height = FaceSize.Row;
+            tree.style.width = Large; tree.style.height = Large;
             el.style.position = Position.Absolute;
-            el.style.width = FaceSize.Row; el.style.height = FaceSize.Row;
+            el.style.width = Large; el.style.height = Large;
             PlayerIcon.Stash(s.El.panel).Add(el);
             Bindings.Key view = default;
             try { view = BindingUtils.GetViewKey(s.El.hierarchy.parent ?? s.El); } catch { }
@@ -260,9 +314,16 @@ internal static class Faces
             if (now < s.LookAt) return false;
             s.LookAt = now + 0.05f;
             var img = Picture(s.El, 0);
-            var seen = img == null ? IntPtr.Zero : img.sprite != null ? img.sprite.Pointer : img.image.Pointer;
-            if (seen != s.Seen) { s.Seen = seen; s.Since = now; }
-            if (seen == IntPtr.Zero)
+            var fm = img?.TryCast<SI.UI.Image>();
+            // FM's name for the picture: the image itself is another one each time FM makes it to a new size
+            string seen = img == null ? null : fm?.m_imageAddressableID ?? "";
+            if (seen != s.Seen)
+            {
+                s.Seen = seen; s.Since = now;
+                // whatever FM's layout gives it: at this size it shows its full picture
+                if (img != null) { img.style.width = Large; img.style.height = Large; img.style.flexShrink = 0; }
+            }
+            if (seen == null)
             {
                 if (now - s.At < GiveUp) return false;
                 None(s.For, now);
@@ -270,10 +331,22 @@ internal static class Faces
                 return true;
             }
             if (now - s.Since < Settle) return false;
-            s.For.Tex = Copy(img, out string how);
-            s.For.State = s.For.Tex != null ? St.Ready : St.None;
-            _done++;
-            if (_firsts++ < 2) Out.Line($"faces: a picture in {(now - s.At) * 1000f:0} ms ({how}; FM's '{img.TryCast<SI.UI.Image>()?.m_imageAddressableID}')");
+            if (_copied) { s.LookAt = now; return false; }   // one a frame: the next has it
+            _copied = true;
+            Sw.Restart();
+            var made = Make(img, fm, out string how);
+            double ms = Sw.Elapsed.TotalMilliseconds;
+            _copyMs += ms;
+            if (ms > _copyMax) _copyMax = ms;
+            if (made == null) None(s.For, now);
+            else
+            {
+                if (s.For.Tex != null) foreach (var t in s.For.Tex) Old.Add(t);
+                s.For.Tex = made;
+                s.For.State = St.Ready;
+                _done++;
+            }
+            if (_firsts++ < 3) Out.Line($"faces: a picture in {(now - s.At) * 1000f:0} ms ({how}; {_scale:0.000} points a unit; FM's '{seen}')");
             Drop(s);
             return true;
         }
@@ -306,9 +379,48 @@ internal static class Faces
         return null;
     }
 
-    // A copy of the image as shown, on the graphics card (FM's own can't be read, and goes with its element). A large one is
-    // halved until it is at most twice the size wanted, so nothing of it is skipped.
-    private static Texture2D Copy(UnityEngine.UIElements.Image img, out string how)
+    private static bool _copied, _noAsk;
+    private static double _copyMs, _copyMax;
+    private static int _small;   // pictures with fewer points than their circle: soft ones, for the log
+
+    // The picture at each of the rows' sizes. FM's image makes them itself, as for its own rows (its filter sharpens small
+    // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, the full
+    // picture it shows is scaled down here (Copy).
+    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, out string how)
+    {
+        var all = new Texture2D[FaceSize.All.Length];
+        how = "";
+        try
+        {
+            for (int i = 0; i < all.Length; i++)
+            {
+                int px = FaceSize.Px(FaceSize.All[i], _scale > 0f ? _scale : 1.5f);
+                if (i == 0) how = "full " + Copied(img);
+                if (fm != null && !_noAsk)
+                    try { fm.m_contentPixelSize = new Vector2(px, px); fm.RebuildForLayout(); }
+                    catch (Exception e) { _noAsk = true; Error("FM's own copy", e); }
+                if (img.sprite == null && img.image == null) { Destroy(all); how += ", then none"; return null; }
+                how += ", " + Copied(img);
+                all[i] = Copy(img, px);
+                if (all[i] == null) { Destroy(all); return null; }
+                how += $" kept at {all[i].width}x{all[i].height}";
+                if (i == 0 && Math.Max(all[i].width, all[i].height) < px) _small++;
+            }
+            return all;
+        }
+        catch { Destroy(all); throw; }
+    }
+
+    private static string Copied(UnityEngine.UIElements.Image img)
+    {
+        var sp = img.sprite;
+        if (sp != null) return $"sprite {sp.rect.width:0}x{sp.rect.height:0}";
+        return img.image != null ? $"{img.image.width}x{img.image.height}" : "none";
+    }
+
+    // A copy of the image as shown, at most px points a side, on the graphics card (FM's own can't be read, and goes with its
+    // element). A large one is halved until it is at most twice the size wanted, so nothing of it is skipped.
+    private static Texture2D Copy(UnityEngine.UIElements.Image img, int px)
     {
         Texture src;
         var part = new Rect(0f, 0f, 1f, 1f);
@@ -326,9 +438,8 @@ internal static class Faces
             if (uv.width > 0.01f && uv.height > 0.01f) part = uv;
         }
         float w = src.width * part.width, h = src.height * part.height;
-        how = $"{(sp != null ? "sprite" : "texture")} {w:0}x{h:0}";
         if (w < 1f || h < 1f) return null;
-        var (tw, th) = FaceSize.Fit(w, h, MaxPx);
+        var (tw, th) = FaceSize.Fit(w, h, px);
         var steps = FaceSize.Steps(w, h, tw, th);
         var before = RenderTexture.active;
         RenderTexture last = null;
@@ -347,7 +458,6 @@ internal static class Faces
                 name = "olr-face", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
             };
             Graphics.CopyTexture(last, tex);
-            how += $" kept at {tw}x{th}";
             return tex;
         }
         finally
@@ -369,9 +479,9 @@ internal static class Faces
     private static void Summary()
     {
         int n = _done + _none;
-        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched, {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}); {Known.Count} known, {Waiting.Count} rows still waiting");
-        _done = _none = 0;
-        _startMs = _startMax = 0;
+        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched, {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting");
+        _done = _none = _small = 0;
+        _startMs = _startMax = _copyMs = _copyMax = 0;
         _batchAt = -1f;
     }
 }

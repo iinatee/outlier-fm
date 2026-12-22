@@ -33,6 +33,32 @@ public class FaceSizeTests
         }
     }
 
+    // On the screen a picture is a whole number of points wide, and with its space it takes the room rows set aside.
+    [Theory]
+    [InlineData(24f, 1.5236f, 37)]
+    [InlineData(20f, 1.5236f, 30)]
+    [InlineData(14f, 1.5236f, 21)]
+    [InlineData(24f, 1f, 24)]
+    [InlineData(14f, 2.2854f, 32)]
+    public void APictureFillsWholePointsOfTheScreen(float size, float scale, int px)
+    {
+        Assert.Equal(px, FaceSize.Px(size, scale));
+        Assert.Equal(px, FaceSize.Width(size, scale) * scale, 0.001f);
+        Assert.Equal(FaceSize.Room(size), FaceSize.Width(size, scale) + FaceSize.Pad(size, scale), 0.001f);
+        Assert.InRange(FaceSize.Width(size, scale), size - 0.5f / scale - 0.001f, size + 0.5f / scale + 0.001f);
+    }
+
+    [Fact]
+    public void BeforeTheScaleIsKnownAPictureHasItsOwnSize()
+    {
+        foreach (float size in FaceSize.All)
+        {
+            Assert.Equal(size, FaceSize.Width(size, 0f));
+            Assert.Equal(FaceSize.Gap(size), FaceSize.Pad(size, 0f));
+            Assert.Equal(size, FaceSize.All[FaceSize.Kind(size)]);
+        }
+    }
+
     [Fact]
     public void TheRowsRoomIsThePictureItsSpaceAndTheIcon()
     {

@@ -3,14 +3,26 @@ using System.Collections.Generic;
 
 namespace Outlier;
 
-// The sizes a player's picture goes through on its way into Outlier's own small copy (Faces). Pure, so it is tested
-// without the game.
+// The sizes of a player's picture in Outlier's rows, and the ones it goes through on its way into Outlier's own copies
+// (Faces). Pure, so it is tested without the game.
 internal static class FaceSize
 {
     public const float Row = 24f;     // FM's on the squad screen
     public const float Small = 20f;   // in rows under 30 high, and where a name has little room
     public const float Tiny = 14f;    // in a tile's graph (FM has a 14 of its own for tight cells)
     public const float Icon = 18f;    // the hover icon after it: 16 and 2 before the name (PlayerIcon.Room)
+
+    // The three sizes, and which of them a picture asked for at this size is.
+    public static readonly float[] All = { Row, Small, Tiny };
+    public static int Kind(float size) => size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
+
+    // A picture is sharp only where one of its points falls on one of the screen's, so it is shown a whole number of the
+    // screen's points wide (24 units at 21:9 are 36.6 points: rows would show it 36 or 37 wide by where they stand, a copy
+    // of 37 squeezed in some of them). Px: how many points; Width: that in units, for the element; Pad: the space after it,
+    // so that the two take the room set aside whatever the rounding. scale: points a unit (0: not known yet).
+    public static int Px(float size, float scale) => scale > 0f ? Math.Max(1, (int)Math.Round(size * scale)) : 0;
+    public static float Width(float size, float scale) => scale > 0f ? Px(size, scale) / scale : size;
+    public static float Pad(float size, float scale) => Room(size) - Width(size, scale);
 
     public static float Gap(float size) => size >= Row ? 8f : size >= Small ? 6f : 4f;
     // the picture and the space after it; and with the hover icon, what a row sets aside before the name
