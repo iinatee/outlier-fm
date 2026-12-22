@@ -13,6 +13,7 @@ namespace Outlier;
 internal static class NavGeo
 {
     private static VisualElement _top;
+    internal static VisualElement Top => _top;   // the root of the panel FM's screens are in
     private static string _screen = "?", _last;
     private static readonly List<float> Due = new();
     private static int _lines;

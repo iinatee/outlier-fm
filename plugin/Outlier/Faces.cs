@@ -33,6 +33,7 @@ namespace Outlier;
 // 0.10.15: not one badge came in the game from FM's template TeamIcon24px (bound to the team off screen, no picture in 6 s).
 // They are asked for by the steps FM's own badge takes (its function DatabaseObjectWithColourReplacementFallback): the club's
 // ObjectLookupData gives the picture's name, its three colours fill in a badge FM draws itself, and FM's image loads it.
+// And a page read ahead has its pictures fetched ahead too (Fetch): FM takes half a second over each, Outlier under 1 ms.
 internal static class Faces
 {
     private const string Guid = "a3126e03e5bea6348ba86f23b5c5d7de";   // FM's PersonPicture
@@ -52,6 +53,7 @@ internal static class Faces
         public int Tries;
         public float RetryAt, At;
         public bool Crest;        // a club's badge, not a player
+        public bool Early;        // asked for before a row was there (Fetch)
     }
 
     private sealed class Slot
@@ -209,6 +211,7 @@ internal static class Faces
     internal static void NewSave(float openedAt)
     {
         foreach (var s in Live) if (s.At < openedAt) s.For.State = St.None;
+        Soon.Clear();
         Forget(f => f.At < openedAt);
         foreach (var t in Old) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
         Old.Clear();
@@ -235,9 +238,38 @@ internal static class Faces
         }
     }
 
+    // ---- before its row is there: a page read ahead opens with its pictures too -------------------------------------------------
+
+    private const int MaxSoon = 4;       // of these fetching at once
+    private static readonly Queue<(string Id, Func<Il2CppSystem.Object> Find, bool Crest)> Soon = new();
+    private static int _early;
+
+    // raw, name: as the row will give them. Fetched in quiet moments, after whatever a row on screen waits for.
+    internal static void Fetch(string raw, string name, Func<Il2CppSystem.Object> find, bool crest)
+    {
+        string id = Id(raw, name);
+        if (id == null || (!crest && !Settings.On("PlayerPictures"))) return;
+        if (crest) id = "c" + id;
+        if (!Known.ContainsKey(id)) Soon.Enqueue((id, find, crest));
+    }
+
+    private static void Next(float now)
+    {
+        var panel = NavGeo.Top?.panel;
+        if (panel == null) return;
+        var at = PlayerIcon.Stash(panel);
+        if (!Scale(at)) return;
+        var (id, find, crest) = Soon.Dequeue();
+        if (Known.ContainsKey(id) || (crest && _noCrests)) return;
+        if (Known.Count >= MaxKept) Forget(_ => true);
+        var f = Known[id] = new Face { At = now, Crest = crest, Early = true };
+        var s = new Slot { El = at, Crest = crest, Find = find };
+        if (crest) StartCrest(s, f, now); else Start(s, f, now);
+    }
+
     public static void Tick(float now)
     {
-        if (_failed || (Waiting.Count == 0 && Live.Count == 0 && _batchAt < 0f)) return;
+        if (_failed || (Waiting.Count == 0 && Live.Count == 0 && Soon.Count == 0 && _batchAt < 0f)) return;
         _copied = false;
         for (int i = 0; i < Live.Count; i++) if (Look(Live[i], now)) Live.RemoveAt(i--);
         int faces = 0, crests = 0, liveCrests = 0;   // started this frame; fetching
@@ -263,7 +295,8 @@ internal static class Faces
             if (s.Crest) { crests++; liveCrests++; StartCrest(s, f, now); }
             else { faces++; Start(s, f, now); }
         }
-        if (Live.Count == 0 && _batchAt >= 0f && now - _batchAt > 2f) Summary();
+        if (Soon.Count > 0 && faces + crests == 0 && Live.Count < MaxSoon && !Calm.Busy && !MatchMode.Live) Next(now);
+        if (Live.Count == 0 && Soon.Count == 0 && _batchAt >= 0f && now - _batchAt > 2f) Summary();
     }
 
     // A row out of the screen for a minute is let go (lists are made again on each visit and sort).
@@ -421,7 +454,12 @@ internal static class Faces
         b.Set = true;
     }
 
-    private static void None(Face f, float now) { f.State = St.None; f.RetryAt = now + 20f; _none++; }
+    private static void None(Face f, float now)
+    {
+        _none++;
+        if (f.Early) { f.Early = false; f.State = St.Wanted; f.Tries = 0; return; }   // its row asks again, from its own place
+        f.State = St.None; f.RetryAt = now + 20f;
+    }
 
     private static void Error(string what, Exception e)
     {
@@ -479,6 +517,7 @@ internal static class Faces
                 s.For.Tex = made;
                 s.For.State = St.Ready;
                 _done++;
+                if (s.For.Early) { s.For.Early = false; _early++; }
             }
             if (s.For.Crest ? _crestFirsts++ < 2 : _firsts++ < 3) Out.Line($"faces: a {(s.For.Crest ? "badge" : "picture")} in {(now - s.At) * 1000f:0} ms ({how}; {_scale:0.000} points a unit; FM's '{seen}')");
             Drop(s);
@@ -618,8 +657,8 @@ internal static class Faces
     private static void Summary()
     {
         int n = _done + _none;
-        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched, {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting");
-        _done = _none = _small = 0;
+        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched ({_early} before their rows), {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting");
+        _done = _none = _small = _early = 0;
         _startMs = _startMax = _copyMs = _copyMax = 0;
         _batchAt = -1f;
     }

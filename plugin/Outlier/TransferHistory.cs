@@ -582,6 +582,11 @@ internal static class TransferHistory
         if (p.ToAsk.Count > 0) { Asks(p, now, false); return; }
         if (!p.In.Settled(now, p.Rows.All(r => r.D.Name != ""), 3f)) return;
         Keep(p, true);
+        foreach (var r in p.Rows)
+        {
+            Faces.Fetch(r.Raw, r.D.Name, () => r.Person, false);
+            Faces.Fetch(r.ClubRaw, r.D.Club, () => r.Team, true);
+        }
         AheadDone($"{p.Arrivals} in and {p.Rows.Count - p.Arrivals} out in {(now - p.StartedAt) * 1000:0} ms; not answered: {p.In.Missing()}");
     }
 
