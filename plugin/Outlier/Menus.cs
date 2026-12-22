@@ -198,7 +198,7 @@ internal static class Menus
         Out.Line("menus: details off for this session: " + Hover.FirstLine(e.ToString()));
     }
 
-    public static void NewSave() { Fm.Release(ClubHandles); _club = _before = null; _clubAt = -99; _asks = 0; _stale = false; Later.Clear(); }
+    public static void NewSave() { Fm.Release(ClubHandles); _club = _before = null; _clubAt = -99; _asks = 0; _stale = false; _settle = null; Later.Clear(); }
 
     // ---- while a menu is open ------------------------------------------------------------------------------------------
 
@@ -208,6 +208,7 @@ internal static class Menus
             try
             {
                 for (int i = 0; i < 6 && Later.Count > 0; i++) Later.Dequeue()();
+                if (_settle != null && Later.Count == 0 && now - _clubAt > 4f) { var s = _settle; _settle = null; s(); }
                 if (Opened.Count == 0) ReadAhead(now);
             }
             catch (Exception e) { Fail(e); }
@@ -737,29 +738,50 @@ internal static class Menus
             S("NextMatchDaysText", x => c.When = x);
             foreach (var p in new[] { "Club.WageBudget.DisplayValue", "Club.WagesData.CurrentWageBudgetValueWithShortText" }) S(p, x => c.Symbol = ContractPlan.ParseMoney(x).Sym ?? c.Symbol);
             M("Club.TransferBudget", x => c.Transfer = x);
-            M("Manager.ScoutingInfo.ScoutingBudget", x => c.Scouting = x);
+            // 0.10.15: this never answered from our team as FM hands it over (0.10.13 and 0.10.14: NaN), while FM's own tiles show
+            // it from the club's main team: both are asked, and each step, so that the log names the one that stays empty
+            _scout.Clear();
+            foreach (var from in new[] { "Club.MainTeam.Manager", "Manager" })
+            {
+                foreach (var step in new[] { from, from + ".ScoutingInfo", from + ".ScoutingInfo.ScoutingBudget" })
+                    ClubHandles.Add(Fm.Request(team, step, x => { if (_club == c && (x != null || !_scout.ContainsKey(step))) _scout[step] = x != null; }));
+                M(from + ".ScoutingInfo.ScoutingBudget", x => c.Scouting = x);
+            }
             AskEnding(team, c, Q);
         });
     }
 
     // Our own players' contract ends (players on loan to us left out): counted once every one has answered.
     // 0.10.14: a player on loan to us is not waited for (he may have no contract of ours to read).
+    // 0.10.15: 0.10.14's log has 33 players and not one usable answer to "on loan to us?", so an empty answer is a no, and so is none at
+    // all after 4 s (_settle). A later yes still counts; the log says how many were which.
+    private static Action _settle;
+    private static readonly Dictionary<string, bool> _scout = new();
     private static int _odd;
     private static string _ending = "";
     private static void AskEnding(TypedValue team, MenuFacts.Club c, Action<string, Action<TypedValue>> q)
     {
         (int, int, int) today = default;
+        _settle = null;
         var ends = new Dictionary<int, string>();
         var loan = new Dictionary<int, bool>();
-        int n = -1;
+        int n = -1, nothing = 0;
         void Count()
         {
             var ours = loan.Where(e => !e.Value).Select(e => e.Key).ToList();
             var known = ours.Where(ends.ContainsKey).Select(k => ends[k]).ToList();
-            _ending = $"{n} players, {loan.Count} asked about a loan, {ours.Count} ours, {known.Count} end dates ({known.Count(e => ContractPlan.ParseDate(e) is { Item1: > 0, Item2: > 0 })} read), today {(today.Item1 == 0 ? "not known" : "known")}";
+            _ending = $"{n} players, {loan.Count} answered about a loan ({nothing} with nothing), {ours.Count} ours, {ends.Count} with a date, {known.Count} end dates ({known.Count(e => ContractPlan.ParseDate(e) is { Item1: > 0, Item2: > 0 })} read), today {(today.Item1 == 0 ? "not known" : "known")}";
             if (n <= 0 || loan.Count < n || known.Count < ours.Count || today.Item1 == 0) return;
             c.Ending = MenuFacts.EndingThisSeason(known, today);
         }
+        _settle = () =>
+        {
+            if (_club != c || n <= 0) return;
+            int silent = 0;
+            for (int k = 0; k < n; k++) if (loan.TryAdd(k, false)) silent++;
+            Count();
+            _ending += $", {silent} not answered at all";
+        };
         Fm.Once("game.CurrentGameDate", v => { if (_club != c) return; today = ContractPlan.GameDate(v?.AsString() ?? ""); Count(); });
         q("Players", v =>
         {
@@ -775,12 +797,17 @@ internal static class Menus
                 {
                     if (_club != c) return;
                     ClubHandles.Add(Fm.Request(p, "FullContract.EndDateShortText", x => { if (x == null) return; ends[k] = Fm.Text(x.AsString() ?? "") ?? ""; Count(); }));
-                    ClubHandles.Add(Fm.Request(p, "IsLoanIn", x => { if (x == null) return; string s = x.AsString() ?? ""; loan[k] = s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1"; Count(); }));
+                    ClubHandles.Add(Fm.Request(p, "IsLoanIn", x =>
+                    {
+                        if (x == null) { nothing++; loan.TryAdd(k, false); }
+                        else { string s = x.AsString() ?? ""; loan[k] = s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1"; }
+                        Count();
+                    }));
                 });
             }
         });
     }
 
     // For the log of a test run: which of the club's figures answered (no names).
-    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}, contracts ending {_club.Ending}" + (_club.Ending < 0 ? $" ({_ending})" : "");
+    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}{(double.IsNaN(_club.Scouting) ? " (" + string.Join(", ", _scout.Select(e => e.Key + (e.Value ? " there" : " empty"))) + ")" : "")}, contracts ending {_club.Ending}" + (_club.Ending < 0 ? $" ({_ending})" : "");
 }
