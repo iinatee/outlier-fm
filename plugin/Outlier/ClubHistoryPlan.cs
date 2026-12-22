@@ -47,7 +47,8 @@ internal static class ClubHistoryPlan
             T(t, 16, cy + ch / 2 + 42, iw - 32, mine ? "No trophies in your time yet" : "No trophies yet", 15, Txt, true, 0);
         }
         var leagues = Leagues(f);
-        const float gap = 12, cab = 300;
+        const float gap = 12;
+        float cab = iw > 1300 ? 300 : 276;
         int big = Math.Min(3, won.Count), small = Math.Min(3, won.Count - big);
         for (int i = 0; i < big; i++)
         {
@@ -263,9 +264,10 @@ internal static class ClubHistoryPlan
         float iw = w - 2;
         if (f.Since != "") T(t, 160, 9, iw - 176, "FM's records start on " + f.Since, 13, Soft, false, 1);
         if (f.Bosses.Count == 0) { T(t, 16, h / 2 + 4, iw - 32, "FM has no past managers for this club", 14, Soft, false, 0); return; }
-        float hy = HeadH + 5, cWon = iw - 16 - 60, cRate = cWon - 176, cWdl = cRate - 128, cGames = cWdl - 58, cDays = 262;
+        bool tight = iw < 860;     // beside the main page list: the days in charge need the room
+        float hy = HeadH + 5, cWon = iw - 16 - 60, cRate = cWon - (tight ? 152 : 176), cWdl = cRate - (tight ? 114 : 128), cGames = cWdl - (tight ? 50 : 58), cDays = tight ? 224 : 262;
         T(t, 16, hy, 90, "Manager", 11.5f, Mute); T(t, cDays, hy, 90, "In charge", 11.5f, Mute);
-        T(t, cGames, hy, 52, "Games", 11.5f, Mute, false, 1); T(t, cWdl, hy, 106, "W-D-L", 11.5f, Mute, false, 1); T(t, cRate, hy, 90, "Win rate", 11.5f, Mute); T(t, cWon - 6, hy, 66, "Trophies", 11.5f, Mute, false, 1);
+        T(t, cGames, hy, 52, "Games", 11.5f, Mute, false, 1); T(t, cWdl, hy, tight ? 98 : 106, "W-D-L", 11.5f, Mute, false, 1); T(t, cRate, hy, 90, "Win rate", 11.5f, Mute); T(t, cWon - 6, hy, 66, "Trophies", 11.5f, Mute, false, 1);
         const float row = 42;
         float from = hy + 20, room = h - 2 - from - 2;
         bool more = f.Bosses.Count * row > room;
@@ -278,7 +280,7 @@ internal static class ClubHistoryPlan
             T(view, 62, mid - 10, cDays - 72, m.P.Name, 14, Txt, true, -1, m.P);
             T(view, cDays, mid - 9, cGames - cDays - 4, m.From + (m.To == "" ? " to now" : " to " + m.To), 13, Soft);
             T(view, cGames, mid - 9, 46, m.Games < 0 ? "-" : m.Games.ToString(Inv), 13, Txt, false, 1);
-            T(view, cWdl, mid - 9, 106, m.Games < 0 ? "-" : $"{m.W}-{Math.Max(0, m.D)}-{Math.Max(0, m.L)}", 13, Txt, false, 1);
+            T(view, cWdl, mid - 9, tight ? 98 : 106, m.Games < 0 ? "-" : $"{m.W}-{Math.Max(0, m.D)}-{Math.Max(0, m.L)}", 13, Txt, false, 1);
             double pct = m.Games > 0 ? 100.0 * m.W / m.Games : m.Pct;
             view.Add(new Bx { X = cRate, Y = mid - 3.5f, W = 90, H = 7, Fill = Deep, Round = 3 });
             if (pct > 1) view.Add(new Bx { X = cRate, Y = mid - 3.5f, W = 90 * (float)Math.Min(1, pct / 100), H = 7, Fill = Steel, Round = 3 });

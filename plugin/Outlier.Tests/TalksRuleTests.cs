@@ -57,7 +57,8 @@ public class TalksRuleTests
     }
 
     [Theory]
-    [InlineData(1246f)]    // the transfer page at 21:9
-    [InlineData(1409f)]    // the contract pages
-    public void TheTableKeepsItsRoom(float width) => Assert.True(width - TalksRule.Panel(width) - TalksRule.Apart > 725f);
+    [InlineData(1081f, 640f)]    // the transfer page at 21:9 (no minutes: 68 less to show)
+    [InlineData(1245f, 725f)]    // the contract pages
+    [InlineData(1409f, 725f)]    // and without the page list
+    public void TheTableKeepsItsRoom(float width, float room) => Assert.True(width - TalksRule.Panel(width) - TalksRule.Apart > room);
 }

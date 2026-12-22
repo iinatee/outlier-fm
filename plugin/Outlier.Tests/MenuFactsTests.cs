@@ -40,6 +40,13 @@ public class MenuFactsTests
         Assert.Equal("none injured", MenuFacts.Words(Fact_.Injured, c));
         Assert.Equal("1 ends this season", MenuFacts.Words(Fact_.Ending, c));
         Assert.Equal("FC Groningen in 3 days", MenuFacts.Words(Fact_.NextMatch, c));
+        Assert.Equal("in 3 days", MenuFacts.Short(Fact_.NextMatch, c));
+        Assert.Equal("33 players", MenuFacts.Short(Fact_.Players, c));
+        Assert.Equal("4", MenuFacts.Short(Fact_.OnLoan, c));
+        Assert.Equal("", MenuFacts.Short(Fact_.Injured, c));
+        Assert.Equal("1 ending", MenuFacts.Short(Fact_.Ending, c));
+        Assert.Equal("£9.17M", MenuFacts.Short(Fact_.TransferBudget, c));
+        Assert.Equal("", MenuFacts.Short(Fact_.TransferBudget, new MenuFacts.Club()));
         Assert.Equal("£9.17M to spend", MenuFacts.Words(Fact_.TransferBudget, c));
     }
 

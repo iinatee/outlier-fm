@@ -21,7 +21,8 @@ internal static class ClubPlan
         var page = new Bx { W = w, H = h };
         Banner(page, f, w);
         float y = 124, low = h - 14, top = (float)Math.Round((low - y - Gap) * 0.516f), y2 = y + top + Gap, bottom = low - y2;
-        float c1 = SideX, w1 = 430, w3 = 456, x4 = w - SideX - w3, x3 = x4 - Gap - w3, x2 = c1 + w1 + Gap, w2 = x3 - Gap - x2;
+        // (beside the main page list the page is 2,061 wide: the side tiles give some of their room, or the two pitches would lose all of it)
+        float give = Math.Clamp((2250 - w) / 190, 0, 1), c1 = SideX, w1 = 430 - 32 * give, w3 = 456 - 24 * give, x4 = w - SideX - w3, x3 = x4 - Gap - w3, x2 = c1 + w1 + Gap, w2 = x3 - Gap - x2;
         Season(page, f, c1, y, w1, top);
         People(page, f, c1, y2, w1, bottom);
         float news = 119;
@@ -175,6 +176,7 @@ internal static class ClubPlan
         if (e.Said != "") T(t, 150, 9, r - 160, e.Said, 13, Soft, false, 1);
         const float lh = 62;
         float lw = iw / 3;
+        bool tight = lw < 265;     // beside the main page list: the figure stands over the name's end, not beside it
         for (int i = 0; i < 3; i++)
         {
             if (i > 0) t.Add(new Bx { X = i * lw, Y = HeadH + 10, W = 1, H = lh - 20, Fill = Line, FillA = 0.12f });
@@ -182,10 +184,11 @@ internal static class ClubPlan
             if (l == null) continue;
             float lx = i * lw + 16, vw = l.Value == "" ? 0 : Math.Max(34, Wide(l.Value, l.Ink != null ? 15 : 19, true) + (l.Ink != null ? 14 : 4));
             if (l.P.Is) t.Add(new Bx { X = lx, Y = HeadH + 11, W = 40, H = 40, Face = l.P });
-            T(t, lx + 52, HeadH + 11, lw - 84 - vw, l.What, 12, Soft);
-            if (l.P.Is) Player(t, lx + 52, HeadH + 41, lw - 88 - vw, l.P, 0, 14, true);
+            float ww = lw - 84 - vw;
+            T(t, lx + 52, HeadH + 11, ww, Wide(l.What, 12) > ww ? l.What.Replace("Best average", "Average") : l.What, 12, Soft);
+            if (l.P.Is) Player(t, lx + 52, HeadH + 41, lw - (tight ? 80 : 88 + vw), l.P, 0, 14, true);
             else T(t, lx + 52, HeadH + 31, lw - 84, "Nobody yet", 14, Mute);
-            if (vw > 0) T(t, (i + 1) * lw - 16 - vw, HeadH + (l.Ink != null ? 20 : 17), vw, l.Value, l.Ink != null ? 15 : 19, l.Ink ?? White, true, 1).Plate = l.Ink != null;
+            if (vw > 0) T(t, (i + 1) * lw - 16 - vw, HeadH + (l.Ink != null ? 20 : 17) - (tight ? 11 : 0), vw, l.Value, l.Ink != null ? 15 : 19, l.Ink ?? White, true, 1).Plate = l.Ink != null;
         }
         Hair(t, 0, HeadH + lh, iw, 0.12f);
         float py = HeadH + lh + 10, ph = h - 2 - py - 24 - 14;
@@ -216,7 +219,7 @@ internal static class ClubPlan
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i]; var (ax, ay, aw) = at[i];
-            float cx = side ? (1 - ay) * iw : ax * iw, cy = side ? ax * ih : ay * ih, room = side ? 112 : Math.Min(112, aw * iw);
+            float cx = side ? (1 - ay) * iw : ax * iw, cy = side ? ax * ih : ay * ih, room = side ? 112 : Math.Clamp(aw * iw, 74, 112);
             float ty = Math.Clamp(cy - block / 2, 3, ih - block - 3);
             cx = Math.Clamp(cx, room / 2 + 2, iw - room / 2 - 2);
             bool gk = (m.In | m.Out) % 2 == 1;
@@ -276,7 +279,7 @@ internal static class ClubPlan
         var men = Shown(f).Men.OrderBy(m => Spots.Order(m.In != 0 ? m.In : m.Out)).ToList();
         if (men.Count == 0) { T(t, 16, h / 2 - 5, iw - 32, "No team to show yet", 14, Soft, false, 0); return; }
         const float cPos = 14, cName = 66, headY = HeadH + 3;
-        float cPct = iw - 14 - 34, cBest = cPct - 94, cScore = cBest - 50;
+        float cPct = iw - 14 - 34, cBest = cPct - 86, cScore = cBest - 44;
         T(t, cPos, headY, 40, "Pos", 11.5f, Mute); T(t, cName, headY, 90, "Player", 11.5f, Mute);
         T(t, cScore, headY, 44, "Score", 11.5f, Mute); T(t, cBest, headY, 90, "Best at", 11.5f, Mute); T(t, cPct - 6, headY, 40, "Pct.", 11.5f, Mute, false, 1);
         float from = headY + 19, row = Math.Min(30, (h - 2 - from - 3) / Math.Max(11, men.Count));
@@ -402,7 +405,7 @@ internal static class ClubPlan
         for (int i = 0; i < 6; i++)
         {
             float fx = 16 + i % 3 * cw, fy = h - 2 - foot + 10 + i / 3 * 51;
-            T(t, fx, fy, cw - 6, facts[i].Item1, 12, Soft);
+            T(t, fx, fy, cw - 4, facts[i].Item1, Wide(facts[i].Item1, 12) > cw - 4 ? 11.5f : 12, Soft);
             string v = Or(facts[i].Item2);
             T(t, fx, fy + 19, cw - 6, v, Wide(v, 14) > cw - 6 ? 12.5f : 14, Txt);
         }

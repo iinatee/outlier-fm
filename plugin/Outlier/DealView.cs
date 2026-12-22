@@ -199,12 +199,12 @@ internal static class DealView
             for (int i = 0; i < 5; i++)
             {
                 var s = new VisualElement { pickingMode = PickingMode.Ignore };
-                s.style.width = 16; s.style.height = 5; s.style.marginRight = i == 4 ? 10 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
+                s.style.width = width < 460 ? 12 : 16; s.style.height = 5; s.style.marginRight = i == 4 ? 10 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
                 Radius(s, 2.5f);
                 right.Add(s);
             }
         if (v.Word != "") Line(right, v.Word, v.Steps > 0 ? 16 : 14, Tint(v.Tone), v.Steps > 0);
-        float labels = lines.Any(l => l.Label.Length > 8) ? 88 : 62, strip = Mathf.Clamp(width * 0.24f, 100, 150);
+        float labels = lines.Any(l => l.Label.Length > 8) ? 88 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
         foreach (var l in lines)
         {
             var r = Row(all);

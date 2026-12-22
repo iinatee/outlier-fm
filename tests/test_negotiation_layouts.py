@@ -6,7 +6,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import negotiation as N
 
-COLUMNS, ROWS = 23, 10
+COLUMNS, ROWS = 21, 10   # beside the talks panel and the main page list
 PLANS = {'terms': N.CONTRACT_PLAN, 'promises': N.PROMISES_PLAN, 'transfer': N.TRANSFER_PLAN}   # a staff member's terms use the first
 
 

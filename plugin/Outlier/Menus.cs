@@ -697,6 +697,16 @@ internal static class Menus
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> ClubHandles = new();
 
     // The figure as just read; while FM answers a new reading (2 s at most), the last one.
+    // for the main page list (Rail.cs): the figures as they stand, and that they are due for another reading
+    internal static string Beside(MenuFacts.Fact f, bool whole)
+    {
+        if (_club == null) return "";
+        string Of(MenuFacts.Club c) => whole ? MenuFacts.Words(f, c) : MenuFacts.Short(f, c);
+        string s = Of(_club);
+        return s == "" && _before != null && Time.realtimeSinceStartup - _clubAt < 2f ? Of(_before) : s;
+    }
+    internal static void Turned() => _stale = true;
+
     private static string ClubWords(MenuFacts.Fact f, float now) =>
         _club == null ? "" : MenuFacts.Words(f, _club, now - _clubAt < 2f ? _before : null);
 

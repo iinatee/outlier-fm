@@ -67,6 +67,25 @@ internal static class MenuFacts
         }
     }
 
+    // The same figures beside the main pages in the list down the left (Rail.cs), which has room for a word or two; the
+    // whole of it is in the row's tooltip.
+    internal static string Short(Fact f, Club c)
+    {
+        switch (f)
+        {
+            case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
+            case Fact.TransferBudget: return Cash(c.Transfer, c.Symbol);
+            case Fact.ScoutingBudget: return Cash(c.Scouting, c.Symbol);
+            case Fact.Ending: return c.Ending <= 0 ? "" : c.Ending.ToString(CultureInfo.InvariantCulture) + " ending";
+            case Fact.Injured: return Count(c.Injured);
+            case Fact.OnLoan: return Count(c.OnLoan);
+            default: return Words(f, c);
+        }
+    }
+
+    // beside a tab: only what there is to see there
+    private static string Count(int n) => n <= 0 ? "" : n.ToString(CultureInfo.InvariantCulture);
+
     // How many contracts end in the season of the game's date. -1 when the date or any player's end date is not known: a
     // count that leaves someone out would be wrong.
     internal static int EndingThisSeason(IReadOnlyCollection<string> ends, (int Year, int Month, int Day) today)
