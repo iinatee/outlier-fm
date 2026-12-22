@@ -7,7 +7,7 @@ PositionIndicatorDetails in it (In Possession, Out of Possession, Both, and FM's
    button (player instructions) and the mark of swapped wings come along, and a player who can't play is faded as the shirt was;
  * the injury / ban mark sits on the picture's upper right edge, off the face;
  * the name starts at the left. After it two footprints, left and right, in the attribute scale's colour for each foot, as the
-   bars on the player's profile are; under the mouse FM's own footedness lines (words and bars).
+   bars on the player's profile are; under the mouse FM's own footedness lines (the word and the number out of 20).
 The player's own hover card stays on the name. Everything is set in the templates: no style rule is added.
 Not changed: the shirt FM draws under the mouse while a player is dragged, and the narrow pitch's unnamed shirts.
 
@@ -18,9 +18,9 @@ from popup import Unexpected, _data, _only, _open, _set
 from rework import _move
 
 FACE, FACE_TOP = 34.0, 2.0        # the shirt was 34 with 3 above; the last 4 of it are behind the card, as the shirt's were
-FEET = '106526b643a418c4c8e20bbdcd5ca56d'          # FM's FootednessDataCollection: six steps up to 20, each with its fill class
+FEET = '106526b643a418c4c8e20bbdcd5ca56d'          # FM's FootednessDataCollection: a fill class by value, in the attribute scale's bands (feet.py)
 PICTURE = ('PersonPicture', 'a3126e03e5bea6348ba86f23b5c5d7de')     # FM's person picture; its class below is FM's round frame
-WORDS = ('PlayerReportFootednessBlock', '3f591a652b2cd804289c9f32994df90f')         # each foot in words, with its bar
+WORDS = ('PlayerReportFootednessBlock', '3f591a652b2cd804289c9f32994df90f')         # each foot in words, with its number
 GROUND, RING = (0.137, 0.180, 0.235, 1.0), (0.788, 0.839, 0.894, 0.75)              # slate behind the picture; its edge
 EDGES = ('top', 'right', 'bottom', 'left')
 UID = 1790001000
@@ -160,7 +160,8 @@ def _foot(t, src, style, parent, uid, side):
         _vf(t, p, b'\x06' + arg(KEY_T, b'\x00') + asset_arg(FEET) + arg(STR_T, b'\x01' + vs(b'StyleClass')) + arg(BOOL_T, b'\x00')
             + path_vf_arg(path) + arg(BOOL_T, b'\x00'))
         _set(t, p, pickingMode=1)
-        style.put(p, width=w, height=h, flex_shrink=0, margin_top=1.0 if n else 0.0, **{'border_%s_radius' % c: v for c, v in r.items()})
+        style.put(p, width=w, height=h, flex_shrink=0, margin_top=1.0 if n else 0.0, **{'border_%s_width' % e: 0.0 for e in EDGES},
+                  **{'border_%s_radius' % c: v for c, v in r.items()})
 
 
 def _name(ctx, t, src, style):
