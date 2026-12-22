@@ -220,7 +220,7 @@ public class InsightTests
         ("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)", true), ("Goal Output", "Expected Goals Against per Game", "Non Penalty Expected Goals per 90", true),
         ("Movement", "Possession Lost per Game", "Dribbles Per Game", true), ("Set Piece Attacking Efficiency", "Crosses from Set Pieces per Game", "Expected Set Piece Assists per game", true),
         ("Assisting", "Expected Assists per 90", "Key Passes per 90", false), ("Pitch Tilt", "Final Third Passes For per game", "Final Third Passes Against per game", true), ("Shooting", "Expected Goals per Shot", "Shots on Target per Game", true), ("Something new", "Unheard Of per Game", "Other Thing", true),
-    }.SelectMany(t => new[] { (325f, 110f), (325f, 132f), (560f, 440f), (558f, 569f), (900f, 700f) }.Select(z => new object[] { t.Item1, t.Item2, t.Item3, t.Item4, z.Item1, z.Item2 }));
+    }.SelectMany(t => new[] { (325f, 110f), (325f, 132f), (560f, 440f), (558f, 569f), (452f, 600f), (353f, 132f), (900f, 700f) }.Select(z => new object[] { t.Item1, t.Item2, t.Item3, t.Item4, z.Item1, z.Item2 }));
 
     [Theory]
     [MemberData(nameof(Every))]
@@ -255,6 +255,7 @@ public class InsightTests
     [Theory]
     [InlineData(325f, 150f)]
     [InlineData(560f, 560f)]
+    [InlineData(452f, 600f)]
     public void OurPlayersCarryTheHoverIcon(float w, float h)
     {
         var names = new[] { "Joshua Schwirten", "Michael Breij", "Brian Koglin" };

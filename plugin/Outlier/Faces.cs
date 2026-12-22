@@ -208,7 +208,9 @@ internal static class Faces
     private static bool Put(VisualElement e, Face f, float size)
     {
         var tex = f.Tex == null ? null : f.Tex[Math.Min(FaceSize.Kind(size), f.Tex.Length - 1)];
-        if (tex == null) { if (f.State == St.Ready) f.State = St.Wanted; return false; }   // Unity let it go: fetched again
+        // Unity let it go, or it was made without this size: fetched again, from the first try on. (The second asks for the badge of a
+        // club's successor, which none has: Arsenal's was missing in Arteta's header for that, 0.10.16 to 0.10.20.)
+        if (tex == null) { if (f.State == St.Ready) { f.State = St.Wanted; f.Tries = 0; } return false; }
         e.Clear();
         e.style.overflow = StyleKeyword.Null;   // the element's own round corners cut its picture: no mask needed
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(tex));
