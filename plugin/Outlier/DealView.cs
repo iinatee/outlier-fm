@@ -8,8 +8,8 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // What Outlier draws on the talks pages (drawings v6, Nathan's pick of 22 Dec 2026 19:04): the player beside ours of the
-// position with FM's own ability stars, the verdict with the facts it comes from, the key figures over them, and the wage budget
-// after the deal. Negotiation.cs says what stands in them and where; DealRule.cs judges.
+// position with FM's own ability stars, the verdict with the facts it comes from, the key figures over them, and what the deal
+// does to the budgets. Negotiation.cs says what stands in them and where; DealRule.cs judges.
 //
 // Every text is in FM's own font (its class "sitext" on the box: what is in it inherits it).
 internal static class DealView
@@ -309,27 +309,58 @@ internal static class DealView
 
     private static string Figured(string value, int? pct) => pct is { } p ? $"{value}  \u00b7  {Tip.Ord(p)}" : value;
 
-    // ---- the wage budget after the deal ---------------------------------------------------------------------------------------
+    // ---- what the deal does to a budget -----------------------------------------------------------------------------------------
 
-    internal static void After(VisualElement box, string amount, float share, float before, string change, Color col, bool over)
+    // On a contract's card: what is left now, what this deal takes or gives, what is left after it, and the same as a bar
+    internal static void Budget(VisualElement box, BudgetRule.Impact i, Color bad, Color good)
     {
         var all = Sheet(box);
-        all.style.marginTop = 8; all.style.marginLeft = 10; all.style.marginRight = 10;
-        var head = Head(all, 20);
-        Line(head, "After this deal", 14, Soft);
-        Line(head, amount, 14, over ? col : Color.white, true);
-        var rail = new VisualElement();
-        rail.style.height = 5; rail.style.marginTop = 5; rail.style.marginBottom = 5; rail.style.backgroundColor = Step;
-        Radius(rail, 2.5f);
-        all.Add(rail);
-        void Part(float at, float w, Color c, float top, float h)
+        all.style.marginTop = 4; all.style.marginLeft = 10; all.style.marginRight = 10; all.style.marginBottom = 8; all.style.flexShrink = 0;
+        var row = Row(all);
+        void Col(string label, string value, Color c, Align at)
         {
-            var e = Bit(rail, 0, top, 0, h, c, h > 5 ? 0 : 2.5f);
-            e.style.left = new StyleLength(new Length(at * 100, LengthUnit.Percent));
-            e.style.width = w < 0 ? new StyleLength(2f) : new StyleLength(new Length(w * 100, LengthUnit.Percent));
+            var e = new VisualElement();
+            e.style.flexGrow = 1; e.style.flexBasis = 0; e.style.alignItems = at;
+            row.Add(e);
+            Line(e, label, 13, Soft).style.height = 19;
+            Line(e, value, 16, c, true).style.height = 22;
         }
-        if (share > 0) Part(0, share, Range, 0, 5);
-        if (before is > 0 and < 0.995f) Part(before, -1, Color.white, -2, 9);
-        if (change != "") Line(all, change, 13, over ? col : Muted);
+        Col("Left now", i.NowText, Text, Align.FlexStart);
+        Col("This deal", i.ByText, i.Frees ? good : Text, Align.Center);
+        Col(i.Over ? "Over budget by" : "Left after", i.ThenText, i.Over ? bad : Color.white, Align.FlexEnd);
+        Bar(all, i, bad, good, 6).style.marginTop = 6;
+    }
+
+    // Under a budget on the transfer page, where FM has what is left now: the bar, then what is left after it
+    internal static void Budget(VisualElement box, BudgetRule.Impact i, string words, Func<Tip.Info> tip, Color bad, Color good)
+    {
+        if (!i.Known) return;
+        var all = Sheet(box);
+        all.style.marginTop = -3; all.style.marginRight = 14;   // FM's amount has room of its own under it
+        Bar(all, i, bad, good, 4);
+        var row = Row(all);
+        row.style.height = 18; row.style.marginTop = 1; row.style.alignItems = Align.Center;
+        Line(row, i.ThenText, 14, i.Over ? bad : i.Frees ? good : Color.white, true).style.marginRight = 5;
+        Line(row, words, 13, i.Over ? bad : Soft);
+        Tip.Add(all, (mouse, area) => tip());
+    }
+
+    // what is left, then this deal's part: taken from it, given back, or gone beyond the budget
+    private static VisualElement Bar(VisualElement parent, BudgetRule.Impact i, Color bad, Color good, float high)
+    {
+        var rail = new VisualElement();
+        rail.style.height = high; rail.style.flexDirection = FlexDirection.Row; rail.style.overflow = Overflow.Hidden; rail.style.backgroundColor = Step;
+        Radius(rail, high / 2);
+        parent.Add(rail);
+        void Part(float share, Color c, float gap)
+        {
+            if (share <= 0) return;
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.flexGrow = share; e.style.flexBasis = 0; e.style.backgroundColor = c; e.style.marginLeft = gap;
+            rail.Add(e);
+        }
+        Part(i.Left, Range, 0);
+        Part(i.Part, i.Over ? bad : i.Frees ? good : Pop, i.Left > 0 ? 2 : 0);
+        return rail;
     }
 }

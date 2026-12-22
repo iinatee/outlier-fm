@@ -31,6 +31,7 @@
     <Compile Include="../Outlier/PointNames.cs" Link="Plugin/PointNames.cs" />
     <Compile Include="../Outlier/OfferFigures.cs" Link="Plugin/OfferFigures.cs" />
     <Compile Include="../Outlier/BackRule.cs" Link="Plugin/BackRule.cs" />
+    <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />

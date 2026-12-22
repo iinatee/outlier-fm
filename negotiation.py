@@ -7,7 +7,8 @@ FM's own page: the same cards, places, order and buttons. What changes here:
  * the left cards are a little wider or narrower, so the offer has the room (layouts);
  * the player's picture stands in a band of the club's colour, FM's hover icon beside the name; under it FM's facts two by two,
    each a small caption over its figure, with FM's ability stars on the transfer card too;
- * places FM leaves empty are kept for the plugin (olr-neg-squad, olr-neg-over, olr-neg-frees, olr-neg-score). They are part of the
+ * places FM leaves empty are kept for the plugin (olr-neg-squad, olr-neg-over, olr-neg-frees, olr-neg-spent, olr-neg-score,
+   olr-nb-after-transfer, olr-nb-after-wage). They are part of the
    template, with their height set by the skin, so nothing moves when they are filled;
  * FM's own "Adjust Budgets" button, which it only has on pages a PC never shows, on the card at the bottom left.
 Every class the skin needs is written into the templates (olr-neg-on on the talks' own blocks, olr-neg-tool on the page for the
@@ -267,8 +268,10 @@ def budgets_card(ctx):
     if len(extra) != 8: print('SKIP: recruitment budgets card has', len(extra), 'parts to hide, not 8'); return None
     for r in extra: t.add_class(r, 'olr-nb-extra')
     if _adjust(ctx, t, lst, RUID, ['olr-neg-only']) is None: print('SKIP: no adjust budgets button to copy'); return None
+    # under the transfer and the wage budget: what the offer leaves of it (filled by the plugin on the transfer page)
+    for i, n in enumerate(('olr-nb-after-transfer', 'olr-nb-after-wage')): _box(t, rows[i], ['olr-neg-only', 'align-self-stretch'], n, RUID + 60 + 5 * i)
     t.save()
-    return '3 budgets, 1 button'
+    return '3 budgets, 1 button, 2 places'
 
 
 @patch(GAMEWORLD, 'Talks pages: the player report with a band of the club\'s colour')
@@ -324,7 +327,11 @@ def _scope(t):
 _N = 'negotiation.ContractNegotiation'
 # FM's name for it: the budget left before the deal, and with it; the yearly rise; what players with that playing time earn
 CONTRACT_FIGURES = (('olr-fig-before', _N + 'RemainingWageBudget'), ('olr-fig-after', _N + 'RemainingWageBudgetWithContract'), ('olr-fig-rise', _N + 'YearlyWageRise'),
-                    ('olr-fig-average', _N + 'AverageWageForPlayingTime'))
+                    ('olr-fig-average', _N + 'AverageWageForPlayingTime'),
+                    # what the new contract takes of the wage budget and what the present one does; for a player from another club the
+                    # transfer budget, what the deal takes of it now, what is left then, and what it costs later
+                    ('olr-fig-takes', _N + 'WageBudgetContribution'), ('olr-fig-present', _N + 'ExistingWageContribution'), ('olr-fig-funds', _N + 'CurrentTransferBudget'),
+                    ('olr-fig-fees', _N + 'TransferCostCurrentSeason'), ('olr-fig-left', _N + 'RemainingTransferBudget'), ('olr-fig-later', _N + 'TransferCostFuture'))
 
 
 def _figures(ctx, t, parent, names, uid):
@@ -419,20 +426,24 @@ def contract_cards(ctx):
     if not mine or not theirs or title is None or len(hide) != 1 or len(box) != 1: print('SKIP: budget cards are not the layout this was written for'); return None
     # (free to shrink: with a transfer's lines under them the rows close up a little)
     if not _free(ctx, wage, {box[0]: (PADDING, OPACITY, SHRINK), wage.named('title-area-frame')[0]: (PADDING, OPACITY)}): return None
-    # one list of rows
+    # one list of rows. The plugin puts those away that say the same as what it draws over them (by these names)
+    def named(t, r, name): t.sd(t.refs[r])['data']['name'] = name
     lst = _box(wage, box[0], ['olr-neg-list'], 'olr-neg-list', UID + 3000, at=0)
+    for r, n in zip(mine, ('olr-nb-cost', 'olr-nb-present', 'olr-nb-average', 'olr-nb-remaining')): named(wage, r, n)
     for i, r in enumerate(mine):
         old = wage.refs[_parent(wage, r)]['data']; old['m_Children'] = [k for k in old['m_Children'] if k['rid'] != r]
         d = wage.refs[r]['data']; d['m_Parent'] = {'rid': lst}; d['m_Classes'] = ['olr-neg-kv'] + (['olr-neg-odd'] if i % 2 else [])
         wage.refs[lst]['data']['m_Children'].append({'rid': r})
-    _box(wage, box[0], ['olr-neg-frees'], 'olr-neg-frees', UID + 3010, at=1)
+    _box(wage, box[0], ['olr-neg-frees'], 'olr-neg-frees', UID + 3010, at=0)
     # a player from another club: what his signing takes from the transfer budget
     # (in a box of its own, which the skin takes off the staff page: FM has no such card there)
     far = _box(wage, box[0], ['olr-neg-far', 'margin-bottom-global-gap-regular'], 'olr-neg-far', UID + 3015, at=2)
     away = _bare(wage, cond, hide[0], far, UID + 3020, ['olr-neg-away'], 'olr-neg-away')
     wage.sd(wage.refs[away])['data']['Binding']['m_direct']['Path']['m_path'] = 'player.IsAtTeam'
     _copy(wage, cost, title, away, UID + 3030, ['olr-neg-sub'])
-    for i, r in enumerate(theirs): _copy(wage, cost, r, away, UID + 3040 + 10 * i, ['olr-neg-kv'] + (['olr-neg-odd'] if i % 2 else []))
+    _box(wage, away, ['olr-neg-spent'], 'olr-neg-spent', UID + 3035)
+    for i, (r, n) in enumerate(zip(theirs, ('olr-nb-fees', 'olr-nb-funds', 'olr-nb-left', 'olr-nb-later'))):
+        named(wage, _copy(wage, cost, r, away, UID + 3040 + 10 * i, ['olr-neg-kv'] + (['olr-neg-odd'] if i % 2 else [])), n)
     if _adjust(ctx, wage, box[0], UID + 3100, []) is None: print('SKIP: no adjust budgets button to copy'); return None
     # what is left of FM's own frames is empty
     keep = {lst, far} | {r for r in wage.children(box[0]) if 'olr-neg-frees' in (wage.refs[r]['data'].get('m_Classes') or []) or _kind(wage, r) == 'SIButton'}
@@ -504,7 +515,8 @@ def transfer_offer(ctx):
     bars = [r for r in t.with_class('frames-terms-block-top-bar')] if t else []
     cost = t.named('Text_TransferCostValue') if t else []
     club = info.named('ClubBindingRemapper') if info else []; budget = _label_of(money, '\u00a3118.3M') if money else None
-    if not (len(body) == len(foot) == len(bars) == len(cost) == len(club) == 1) or budget is None:
+    sales = _tree(ctx, 'TransferBudgetTile_4x4'); kept = sales.named('RevenueValue') if sales else []
+    if not (len(body) == len(foot) == len(bars) == len(cost) == len(club) == len(kept) == 1) or budget is None:
         print('SKIP: transfer offer is not the layout this was written for'); return None
     t.add_class(_scope(t), 'olr-neg-on')
     page = t.named('transfer-offer-contents')
@@ -521,11 +533,12 @@ def transfer_offer(ctx):
     ends = [r for n in ('Text_TransferCostValue', 'Text_LoanCostValue', 'Text_TotalCostValue') for r in t.named(n)]
     if len(ends) != 3: print('SKIP: the costs under the offer not found'); return None
     for r in ends: t.add_class(r, 'olr-neg-end')
-    # our transfer budget, for the plugin (the buying club's too, should the first not answer)
+    # our transfer budget, for the plugin (the buying club's too, should the first not answer), and the part of a sale it gets
     box = _box(t, body[0], ['olr-neg-figures'], 'olr-neg-figures', TUID + 230)
     for i, (name, path) in enumerate((('olr-fig-budget', 'human.Club'), ('olr-fig-budget-buyer', 'transferoffer.BuyingTeam.Club'))):
         r = _bare(t, info, club[0], box, TUID + 240 + 20 * i, ['olr-neg-figure'], name); _map(t, r, 'club', path)
         _copy(t, money, budget, r, TUID + 245 + 20 * i, ['olr-neg-figure'])
+        if i == 0: t.sd(t.refs[_copy(t, sales, kept[0], r, TUID + 250, ['olr-neg-figure'])])['data']['name'] = 'olr-fig-keeps'
     if _who(ctx, t, box, TUID + 300) is None: print('SKIP: no scope to copy'); return None
     # the purple band behind Undo and Revert: two colours written into the layout
     n = 0
