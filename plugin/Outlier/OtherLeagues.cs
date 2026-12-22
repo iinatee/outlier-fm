@@ -99,10 +99,49 @@ internal static class OtherLeagues
         return $"Reading the {Guards.Group(t?.Short)} in {Guards.InLeague(n, false)}\u2026";
     }
 
+    // 0.10.15: a whole league, every position, for the recruitment data list (RecruitStore). Read after whatever a page is
+    // waiting for, the same way; a league partly read already has only the rest asked for. from: a player FM has in it, by the
+    // first of Paths.
+    private static readonly List<Other> Whole = new();
+    internal static bool Awaited;   // the list is on screen and waits for one: not held back while FM is busy
+
+    internal static void ReadWhole(string name, TypedValue from)
+    {
+        if (string.IsNullOrEmpty(name) || from == null) return;
+        if (!Leagues.TryGetValue(name, out var l))
+        {
+            if (Leagues.Count >= MostLeagues)
+            {
+                // not the ones being read or listed: a place is made by the first of the others
+                string old = Leagues.Keys.FirstOrDefault(k => Leagues[k] != _job && !Whole.Contains(Leagues[k]));
+                if (old == null) return;
+                Wanted.RemoveAll(x => x.L == Leagues[old]);
+                Leagues.Remove(old);
+            }
+            Leagues[name] = l = new Other { Name = name, Path = Paths[0], From = from, Pool = new PeerPool(name, false) };
+        }
+        if (!Whole.Contains(l)) Whole.Add(l);
+    }
+
+    internal static void NoLonger(string name) => Whole.RemoveAll(l => PeerPool.Same(l.Name, name));
+
+    private static bool All(Other l) => League.Templates.All(t => l.Pool.Has(t.Short));
+
+    // Players and their figures once every position is read; failed: FM gave too little of it lately
+    internal static (List<(TypedValue P, float[] Row)> Players, PeerPool Pool)? Of(string name, out bool failed)
+    {
+        failed = false;
+        if (!Leagues.TryGetValue(name, out var l)) return null;
+        if (All(l)) return (l.Players, l.Pool);
+        failed = Time.realtimeSinceStartup - l.FailedAt < 60f;
+        return null;
+    }
+
     // Our league was read again, or another save loaded: read anew when next looked at.
     internal static void Stale()
     {
         End();
+        Whole.Clear();
         Leagues.Clear();
         Wanted.Clear();
     }
@@ -147,8 +186,8 @@ internal static class OtherLeagues
     {
         if (_job == null)
         {
-            if (Wanted.Count == 0) return;
-            _job = Wanted[0].L;
+            _job = Wanted.Count > 0 ? Wanted[0].L : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && now - l.FailedAt >= 60f);
+            if (_job == null || Wanted.Count == 0 && (MatchMode.Live || !Awaited && !Calm.MayRead("whole leagues"))) { _job = null; return; }
             _began = _last = now; _issued = _answered = _seen = 0;
             if (_job.Indexed) Figures(); else Index();
         }
@@ -242,6 +281,7 @@ internal static class OtherLeagues
         _issued = _answered = _seen = 0;
         foreach (var x in Wanted) if (x.L == _job && !_job.Pool.Has(x.T.Short)) _jobTs.Add(x.T);
         Wanted.RemoveAll(x => x.L == _job);
+        if (Whole.Contains(_job)) foreach (var t in League.Templates) if (!_job.Pool.Has(t.Short) && !_jobTs.Contains(t)) _jobTs.Add(t);
         foreach (var (p, row) in _job.Players)
         {
             if (!_jobTs.Exists(t => Counts(row, t))) continue;

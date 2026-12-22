@@ -81,6 +81,8 @@ public class Plugin : BasePlugin
         // 0.10.13: the league's limits as last read, so that ratings have their colours before this session's league read
         try { var f = System.IO.Path.Combine(Out.Dir, Ratings.File); if (System.IO.File.Exists(f)) Ratings.Load(System.IO.File.ReadAllText(f)); }
         catch (Exception e) { Out.Line("ratings: the last session's limits not read: " + e.Message); }
+        if (Settings.On("RatingColours")) try { RatingInk.Install(h); }   // 0.10.15: before CellColour, which rests while this works
+        catch (Exception e) { Out.Line("ratingink: could not install, ratings are coloured after FM's, as before: " + e.Message); }
         if (Settings.On("RatingColours")) try { CellColour.Install(h); }   // 0.10.7
         catch (Exception e) { Out.Line("cellcolour: could not install, tables found by the census only: " + e.Message); }
         try

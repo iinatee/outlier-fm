@@ -10,11 +10,13 @@ internal static class FaceSize
     public const float Row = 24f;     // FM's on the squad screen
     public const float Small = 20f;   // in rows under 30 high, and where a name has little room
     public const float Tiny = 14f;    // in a tile's graph (FM has a 14 of its own for tight cells)
+    public const float Large = 44f;   // 0.10.15: a club's badge in a manager's header (badges only: a player's picture is not kept this large)
     public const float Icon = 18f;    // the hover icon after it: 16 and 2 before the name (PlayerIcon.Room)
 
     // The three sizes, and which of them a picture asked for at this size is.
     public static readonly float[] All = { Row, Small, Tiny };
-    public static int Kind(float size) => size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
+    public static readonly float[] Badges = { Row, Small, Tiny, Large };
+    public static int Kind(float size) => size > (Row + Large) / 2f ? 3 : size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
 
     // A picture is sharp only where one of its points falls on one of the screen's, so it is shown a whole number of the
     // screen's points wide (24 units at 21:9 are 36.6 points: rows would show it 36 or 37 wide by where they stand, a copy

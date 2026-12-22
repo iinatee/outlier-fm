@@ -542,7 +542,7 @@ internal static class League
         var rated = new List<(float, float)>(Rows.Count);
         foreach (var r in Rows) rated.Add((r[minI + 1], r[minI]));
         string limits = Ratings.Save();
-        Ratings.Read(rated);
+        Ratings.Read(rated, now: !RatingInk.On);   // 0.10.15: colours on screen stay; the next page has the new limits
         if (Ratings.Save() != limits) Out.File_(Ratings.File, Ratings.Save());   // 0.10.13: the next session starts with them
         long f1 = Stopwatch.GetTimestamp();
         ByName.Clear(); ByTeam.Clear();

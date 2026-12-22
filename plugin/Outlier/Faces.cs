@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using SI.Bindable;
+using SI.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -26,13 +28,17 @@ namespace Outlier;
 //
 // Until the picture comes (or where there is none) the circle holds a quiet head and shoulders.
 //
-// 0.10.14: club badges the same way (Crest), from FM's template TeamIcon24px: a row that names a club has its badge as FM's
-// own rows do. Kept a club, so a list of 50 deals fetches each club's once.
+// 0.10.14: club badges too (Crest): a row that names a club has its badge as FM's own rows do. Kept a club, so a list of 50
+// deals fetches each club's once.
+// 0.10.15: not one badge came in the game from FM's template TeamIcon24px (bound to the team off screen, no picture in 6 s).
+// They are asked for by the steps FM's own badge takes (its function DatabaseObjectWithColourReplacementFallback): the club's
+// ObjectLookupData gives the picture's name, its three colours fill in a badge FM draws itself, and FM's image loads it.
+// And a page read ahead has its pictures fetched ahead too (Fetch): FM takes half a second over each, Outlier under 1 ms.
 internal static class Faces
 {
     private const string Guid = "a3126e03e5bea6348ba86f23b5c5d7de";   // FM's PersonPicture
-    private const string CrestGuid = "3d16f4ed68aaefd46a59beaafd3e2066";   // FM's TeamIcon24px
     private const int MaxLive = 12;      // FM templates fetching at once
+    private const int MaxCrests = 30;    // badges fetching at once: an image and five asks each, no template
     private const int MaxKept = 3000;    // players kept (about 11 KB each); past it all are let go and fetched as asked for
     private const float Large = 160f;    // FM's image off screen, in units: over FM's 128 points, so it shows its full picture
     private const float Settle = 0.25f;  // an image must stay the same this long (FM makes it to its new size after 0.1 s)
@@ -47,6 +53,7 @@ internal static class Faces
         public int Tries;
         public float RetryAt, At;
         public bool Crest;        // a club's badge, not a player
+        public bool Early;        // asked for before a row was there (Fetch)
     }
 
     private sealed class Slot
@@ -69,15 +76,26 @@ internal static class Faces
         public IBindingRoot Root;
         public float At, Since, LookAt;
         public string Seen;
+        public Badge Of;   // a club's
+    }
+
+    // What FM has answered about a club's badge.
+    private sealed class Badge
+    {
+        public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Asks = new();
+        public SI.Bindable.SIImage Img;
+        public string Id;                     // FM's name for its picture
+        public bool Recolour, Set;
+        public readonly Color32?[] Colours = new Color32?[3];
     }
 
     private static readonly Dictionary<string, Face> Known = new();
     private static readonly List<Slot> Waiting = new();
     private static readonly List<Source> Live = new();
     private static readonly List<object> Keep = new();
-    private static VisualTreeAsset _vta, _crests;
-    private static bool _failed, _noCrests;
-    private static int _at, _errors, _firsts, _crestFirsts, _sums;
+    private static VisualTreeAsset _vta;
+    private static bool _failed, _noCrests;   // _noCrests: badges alone given up
+    private static int _at, _errors, _firsts, _crestFirsts, _crestNone, _sums;
     // for the log: one line a batch
     private static int _done, _none;
     private static double _startMs, _startMax;
@@ -179,7 +197,7 @@ internal static class Faces
 
     private static bool Put(VisualElement e, Face f, float size)
     {
-        var tex = f.Tex?[FaceSize.Kind(size)];
+        var tex = f.Tex == null ? null : f.Tex[Math.Min(FaceSize.Kind(size), f.Tex.Length - 1)];
         if (tex == null) { if (f.State == St.Ready) f.State = St.Wanted; return false; }   // Unity let it go: fetched again
         e.Clear();
         e.style.overflow = StyleKeyword.Null;   // the element's own round corners cut its picture: no mask needed
@@ -193,6 +211,7 @@ internal static class Faces
     internal static void NewSave(float openedAt)
     {
         foreach (var s in Live) if (s.At < openedAt) s.For.State = St.None;
+        Soon.Clear();
         Forget(f => f.At < openedAt);
         foreach (var t in Old) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
         Old.Clear();
@@ -219,12 +238,42 @@ internal static class Faces
         }
     }
 
+    // ---- before its row is there: a page read ahead opens with its pictures too -------------------------------------------------
+
+    private const int MaxSoon = 4;       // of these fetching at once
+    private static readonly Queue<(string Id, Func<Il2CppSystem.Object> Find, bool Crest)> Soon = new();
+    private static int _early;
+
+    // raw, name: as the row will give them. Fetched in quiet moments, after whatever a row on screen waits for.
+    internal static void Fetch(string raw, string name, Func<Il2CppSystem.Object> find, bool crest)
+    {
+        string id = Id(raw, name);
+        if (id == null || (!crest && !Settings.On("PlayerPictures"))) return;
+        if (crest) id = "c" + id;
+        if (!Known.ContainsKey(id)) Soon.Enqueue((id, find, crest));
+    }
+
+    private static void Next(float now)
+    {
+        var panel = NavGeo.Top?.panel;
+        if (panel == null) return;
+        var at = PlayerIcon.Stash(panel);
+        if (!Scale(at)) return;
+        var (id, find, crest) = Soon.Dequeue();
+        if (Known.ContainsKey(id) || (crest && _noCrests)) return;
+        if (Known.Count >= MaxKept) Forget(_ => true);
+        var f = Known[id] = new Face { At = now, Crest = crest, Early = true };
+        var s = new Slot { El = at, Crest = crest, Find = find };
+        if (crest) StartCrest(s, f, now); else Start(s, f, now);
+    }
+
     public static void Tick(float now)
     {
-        if (_failed || (Waiting.Count == 0 && Live.Count == 0 && _batchAt < 0f)) return;
+        if (_failed || (Waiting.Count == 0 && Live.Count == 0 && Soon.Count == 0 && _batchAt < 0f)) return;
         _copied = false;
         for (int i = 0; i < Live.Count; i++) if (Look(Live[i], now)) Live.RemoveAt(i--);
-        bool started = false;
+        int faces = 0, crests = 0, liveCrests = 0;   // started this frame; fetching
+        foreach (var l in Live) if (l.Of != null) liveCrests++;
         // a slice a frame: a list of 300 rows is gone through in 12 frames
         for (int n = Math.Min(25, Waiting.Count); n > 0 && Waiting.Count > 0; n--)
         {
@@ -239,12 +288,15 @@ internal static class Faces
             if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now, Crest = s.Crest }; }
             if (f.State == St.Ready && Put(s.El, f, s.Size)) { Waiting.RemoveAt(--_at); continue; }
             if (f.State == St.None && now >= f.RetryAt && f.Tries < 3) f.State = St.Wanted;
-            // one a frame; the rows on screen first, the rest of a list while nothing on screen is waiting
-            if (started || f.State != St.Wanted || Live.Count >= MaxLive || !(OnScreen(s) || (Live.Count == 0 && !Calm.Busy))) continue;
-            started = true;
-            Start(s, f, now);
+            // one a frame (four badges, which cost less); the rows on screen first, the rest of a list while nothing on screen
+            // is waiting
+            if (f.State != St.Wanted || (s.Crest ? crests >= 4 || liveCrests >= MaxCrests : faces >= 1 || Live.Count - liveCrests >= MaxLive)) continue;
+            if (!(OnScreen(s) || (Live.Count == 0 && !Calm.Busy))) continue;
+            if (s.Crest) { crests++; liveCrests++; StartCrest(s, f, now); }
+            else { faces++; Start(s, f, now); }
         }
-        if (Live.Count == 0 && _batchAt >= 0f && now - _batchAt > 2f) Summary();
+        if (Soon.Count > 0 && faces + crests == 0 && Live.Count < MaxSoon && !Calm.Busy && !MatchMode.Live) Next(now);
+        if (Live.Count == 0 && Soon.Count == 0 && _batchAt >= 0f && now - _batchAt > 2f) Summary();
     }
 
     // A row out of the screen for a minute is let go (lists are made again on each visit and sort).
@@ -283,9 +335,8 @@ internal static class Faces
         VisualElement el = null;
         try
         {
-            var vta = s.Crest ? Crests() : _vta;
-            if (vta == null && (s.Crest || !Load())) { if (s.Crest) f.State = St.None; return; }
-            var tree = (vta ?? _vta).Instantiate();
+            if (_vta == null && !Load()) return;
+            var tree = _vta.Instantiate();
             var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
             el = wrapped.Item1 ?? tree;
             el.pickingMode = PickingMode.Ignore;
@@ -298,7 +349,7 @@ internal static class Faces
             Bindings.Key key;
             if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrface"));
             else { var span = Fm.Span("olrface" + (++_seq)); key = Fm.B.Create(ref span); }
-            var pspan = Fm.Span(s.Crest ? "team" : "person");   // the name FM's template takes it by
+            var pspan = Fm.Span("person");
             Fm.B.Set(ref key, ref pspan, Fm.AsTyped(who));
             wrapped.Item2?.Bind(ref key);
             Live.Add(new Source { For = f, El = el, Root = wrapped.Item2, At = now });
@@ -309,19 +360,121 @@ internal static class Faces
             None(f, now);
             Error("fetch", e);
         }
+        Started(now);
+    }
+    private static int _seq;
+
+    private static void Started(float now)
+    {
         double ms = Sw.Elapsed.TotalMilliseconds;
         if (_batchAt < 0f) _batchAt = now;
         _startMs += ms;
         if (ms > _startMax) _startMax = ms;
     }
-    private static int _seq;
 
-    private static void None(Face f, float now) { f.State = St.None; f.RetryAt = now + 20f; _none++; }
+    // A club's badge: FM's image off screen, and what FM draws the badge from. Asked from the row's own scope, as FM's rows do.
+    private static void StartCrest(Slot s, Face f, float now)
+    {
+        f.Tries++;
+        f.State = St.Loading;
+        Il2CppSystem.Object team = null;
+        try { team = s.Find?.Invoke(); } catch { }
+        if (team == null) { None(f, now); return; }
+        Sw.Restart();
+        var b = new Badge();
+        VisualElement el = null;
+        try
+        {
+            b.Img = new SI.Bindable.SIImage();
+            b.Img.pickingMode = PickingMode.Ignore;
+            var i = b.Img.style;
+            i.width = Large; i.height = Large; i.flexShrink = 0;
+            b.Img.scaleMode = ScaleMode.ScaleToFit;
+            el = new VisualElement { name = "olr-crest-fetch" };
+            el.pickingMode = PickingMode.Ignore;
+            el.style.position = Position.Absolute;
+            el.style.width = Large; el.style.height = Large;
+            el.Add(b.Img);
+            PlayerIcon.Stash(s.El.panel).Add(el);
+            var from = Fm.AsTyped(team);
+            var scope = Fm.Scope(s.El.hierarchy.parent ?? s.El, out _);
+            // a club that no longer exists has its successor's (the second try)
+            string club = "ClubForObjectLookupData." + (f.Tries == 2 ? "NewClubForExtinctClub." : "");
+            b.Asks.Add(Fm.Request(from, club + "ObjectLookupData", v => { try { Named(b, v); } catch (Exception e) { CrestError("badge's name", e); } }, scope));
+            for (int c = 0; c < 3; c++)
+            {
+                int at = c;
+                b.Asks.Add(Fm.Request(from, club + ColourOf[c], v => { try { if (v != null) b.Colours[at] = Rgb(v); } catch (Exception e) { CrestError("badge's colour", e); } }, scope));
+            }
+            Live.Add(new Source { For = f, El = el, At = now, Of = b });
+        }
+        catch (Exception e)
+        {
+            try { el?.RemoveFromHierarchy(); } catch { }
+            Fm.Release(b.Asks);
+            None(f, now);
+            CrestError("badge", e);
+        }
+        Started(now);
+    }
+    private static readonly string[] ColourOf = { "PrimaryColor", "SecondaryColor", "TertiaryColor" };
+
+    // Read at once: FM can use the value it hands over for something else later.
+    private static void Named(Badge b, TypedValue v)
+    {
+        if (v == null || b.Id != null) return;
+        var of = SI.Bindable.BindableWidgetUtils.GetDynamicReference(v);
+        if (of == null) return;
+        // the club's own badge (resource type 0), as FM's function asks for it. In this order: naming the picture is what tells
+        // whether it is one to colour in.
+        string id = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(of, (FM.Graphics.GraphicsUtils.ResourceType)0, "", false, out _);
+        b.Recolour = FM.UI.DatabaseObjectImageHelpers.RequiresRecolouring(of);
+        if (!string.IsNullOrEmpty(id)) b.Id = id;
+    }
+
+    private static Color32 Rgb(TypedValue v)
+    {
+        SI.VisualScripting.TypedValueVisualFunctionLibrary.GetRGBTypedValuesAsColor32(v, v, v, out var red, out _, out _);
+        return red;
+    }
+
+    // Once FM has named the picture, and given the colours where it wants them, its image loads it.
+    private static void Dress(Source s, float now)
+    {
+        var b = s.Of;
+        if (b.Set || b.Id == null) return;
+        if (b.Recolour)
+        {
+            if (b.Colours.Any(c => c == null) && now - s.At < 1.5f) return;
+            Color32 Of(int i) => b.Colours[i] ?? new Color32(255, 255, 255, 255);
+            b.Img.SetupImageRecolouring(Of(0), Of(1), Of(2));
+        }
+        else b.Img.ClearRecolouring();
+        b.Img.SetImage(b.Id, null);
+        b.Set = true;
+    }
+
+    private static void None(Face f, float now)
+    {
+        _none++;
+        if (f.Early) { f.Early = false; f.State = St.Wanted; f.Tries = 0; return; }   // its row asks again, from its own place
+        f.State = St.None; f.RetryAt = now + 20f;
+    }
 
     private static void Error(string what, Exception e)
     {
         if (_errors++ < 4) Out.Line($"faces: {what}: {e.GetType().Name}: {Settings.FirstLine(e.Message)}");
         if (_errors >= 12 && !_failed) { _failed = true; Out.Line("faces: stopped after 12 errors; rows keep the plain circle"); }
+    }
+
+    // FM's own picture part, for one shown larger than a row's (RecruitData)
+    internal static VisualTreeAsset Template() => !_failed && (_vta != null || Load()) ? _vta : null;
+
+    private static int _crestErrors;
+    private static void CrestError(string what, Exception e)
+    {
+        if (_crestErrors++ < 4) Out.Line($"faces: {what}: {e.GetType().Name}: {Settings.FirstLine(e.Message)}");
+        if (_crestErrors >= 12 && !_noCrests) { _noCrests = true; Out.Line("faces: badges stopped after 12 errors; rows name the club only"); }
     }
 
     // A template fetching: true when it is finished with (its image copied, or none came).
@@ -331,7 +484,8 @@ internal static class Faces
         {
             if (s.El.panel == null) { s.For.State = St.Wanted; s.For.Tries--; Drop(s); return true; }   // its panel went: again elsewhere
             if (now < s.LookAt) return false;
-            s.LookAt = now + 0.05f;
+            s.LookAt = now + (s.Of != null ? 0.02f : 0.05f);
+            if (s.Of != null) Dress(s, now);
             var img = Picture(s.El, 0);
             var fm = img?.TryCast<SI.UI.Image>();
             // FM's name for the picture: the image itself is another one each time FM makes it to a new size
@@ -345,15 +499,17 @@ internal static class Faces
             if (seen == null)
             {
                 if (now - s.At < GiveUp) return false;
+                if (s.Of != null && _crestNone++ < 4)
+                    Out.Line($"faces: no badge for a club (try {s.For.Tries}): " + (s.Of.Id == null ? "FM did not say which picture it is" : $"FM's '{s.Of.Id}' did not load{(s.Of.Set ? "" : ", never asked for")}") + $"; {s.Of.Colours.Count(c => c != null)} of 3 colours{(s.Of.Recolour ? ", needed" : "")}");
                 None(s.For, now);
                 Drop(s);
                 return true;
             }
-            if (now - s.Since < Settle) return false;
+            if (s.Of == null && now - s.Since < Settle) return false;   // a badge's image has had its size from the start
             if (_copied) { s.LookAt = now; return false; }   // one a frame: the next has it
             _copied = true;
             Sw.Restart();
-            var made = Make(img, fm, out string how);
+            var made = Make(img, fm, s.For.Crest ? FaceSize.Badges : FaceSize.All, out string how);
             double ms = Sw.Elapsed.TotalMilliseconds;
             _copyMs += ms;
             if (ms > _copyMax) _copyMax = ms;
@@ -364,6 +520,7 @@ internal static class Faces
                 s.For.Tex = made;
                 s.For.State = St.Ready;
                 _done++;
+                if (s.For.Early) { s.For.Early = false; _early++; }
             }
             if (s.For.Crest ? _crestFirsts++ < 2 : _firsts++ < 3) Out.Line($"faces: a {(s.For.Crest ? "badge" : "picture")} in {(now - s.At) * 1000f:0} ms ({how}; {_scale:0.000} points a unit; FM's '{seen}')");
             Drop(s);
@@ -373,7 +530,7 @@ internal static class Faces
         {
             None(s.For, now);
             Drop(s);
-            Error("picture", e);
+            if (s.Of != null) CrestError("badge's picture", e); else Error("picture", e);
             return true;
         }
     }
@@ -381,6 +538,11 @@ internal static class Faces
     private static void Drop(Source s)
     {
         try { s.Root?.Unbind(true); } catch { }
+        if (s.Of != null)
+        {
+            Fm.Release(s.Of.Asks);
+            try { s.Of.Img?.ClearImage(); } catch { }   // the rows have their own copy
+        }
         try { s.El.RemoveFromHierarchy(); } catch { }
     }
 
@@ -405,15 +567,15 @@ internal static class Faces
     // The picture at each of the rows' sizes. FM's image makes them itself, as for its own rows (its filter sharpens small
     // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, the full
     // picture it shows is scaled down here (Copy).
-    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, out string how)
+    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, float[] sizes, out string how)
     {
-        var all = new Texture2D[FaceSize.All.Length];
+        var all = new Texture2D[sizes.Length];
         how = "";
         try
         {
             for (int i = 0; i < all.Length; i++)
             {
-                int px = FaceSize.Px(FaceSize.All[i], _scale > 0f ? _scale : 1.5f);
+                int px = FaceSize.Px(sizes[i], _scale > 0f ? _scale : 1.5f);
                 if (i == 0) how = "full " + Copied(img);
                 if (fm != null && !_noAsk)
                     try { fm.m_contentPixelSize = new Vector2(px, px); fm.RebuildForLayout(); }
@@ -495,20 +657,11 @@ internal static class Faces
         return false;
     }
 
-    private static VisualTreeAsset Crests()
-    {
-        if (_crests != null || _noCrests) return _crests;
-        try { _crests = PlayerIcon.LoadTemplate(CrestGuid, Keep); } catch (Exception e) { Error("badge template", e); }
-        _noCrests = _crests == null;
-        Out.Line(_noCrests ? "faces: FM's club badge template did not load; rows name the club only" : "faces: FM's club badge template loaded");
-        return _crests;
-    }
-
     private static void Summary()
     {
         int n = _done + _none;
-        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched, {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting");
-        _done = _none = _small = 0;
+        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched ({_early} before their rows), {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting");
+        _done = _none = _small = _early = 0;
         _startMs = _startMax = _copyMs = _copyMax = 0;
         _batchAt = -1f;
     }

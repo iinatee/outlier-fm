@@ -24,7 +24,7 @@ internal static class Probe
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), POtherLeagues = t => OtherLeagues.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => Slots.Tick(t),
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t),
@@ -71,6 +71,8 @@ internal static class Probe
             Run("contracts", PContracts, t);   // 0.10.1: the wage timeline on Recruitment > Contracts
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
+            Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
+            Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
             Run("oppshape", POppShape, t);   // 0.10.5: how they line up, on a team report's Overview
             Run("opppage", POppPage, t);   // 0.10.14: the rest of that Overview tidied, both sides in the league
             Run("negotiation", PNegotiation, t);   // 0.10.12: the figures beside the terms of a contract or transfer
@@ -280,7 +282,11 @@ internal static class Fm
 
     // Read a path relative to a value FM handed us (e.g. one player from a list).
     // Returns a handle so the binding can be released once answered.
-    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink)
+    // scope: the binding scope to ask from (Scope below). Some figures need more than the value they are read from: a player's
+    // Goals and AverageRating need the team and the year of the page. FM looks for those by name from the ask upwards, and an
+    // ask that lacks one is never sent, so it is never answered either (27.2.1, Bindings.GetContextInfo). An ask with no scope
+    // stands alone and has none of them.
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default)
     {
         var owner = new Il2CppSystem.Object();
         IntPtr me = IntPtr.Zero;
@@ -294,8 +300,27 @@ internal static class Fm
         Owned[me] = new object[] { owner, act, cb };
         Waiting[me] = System.Diagnostics.Stopwatch.GetTimestamp();
         if (Waiting.Count > _pruneAt) Prune();
-        var key = BindingUtils.Request(B, source, path, owner, cb);
+        var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, owner, cb) : BindingUtils.Request(B, source, path, owner, cb);
         return (key, cb);
+    }
+
+    // The scope FM's own rows inside an element are read in (for Request), and which of the named values can be found from it.
+    public static Bindings.Key Scope(UnityEngine.UIElements.VisualElement e, out string found, params string[] names)
+    {
+        var has = new List<string>();
+        Bindings.Key key = default;
+        try
+        {
+            key = BindingUtils.GetViewKey(e);
+            foreach (var name in names)
+            {
+                var span = Span(name);
+                if (key.IsValid() && B.FindContext(ref key, ref span).IsValid()) has.Add(name);
+            }
+        }
+        catch (Exception x) { Out.Line($"scope: {Settings.FirstLine(x.Message)}"); }
+        found = has.Count == 0 ? "none" : string.Join(", ", has);
+        return key;
     }
 
     // 0.7.64: Outlier's requests FM has not answered yet, with when each was asked (for "screenfill:" and "calm:").

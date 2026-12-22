@@ -972,6 +972,7 @@ internal static class Hover
                 {
                     float a0 = -90 + i * step + 0.8f, a1 = -90 + (i + 1) * step - 0.8f;
                     Sector(p, c, r0, R, a0, a1, Track);
+                    if (slices[i].P == null) continue;      // no figure: no wedge, not a red one
                     Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ps[i], 3) / 100f, a0, a1, Band(ps[i]));
                 }
                 p.strokeColor = new Color(1, 1, 1, 0.35f);

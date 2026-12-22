@@ -8,7 +8,7 @@ with room to spare beside them: FM gives every column of a tile an equal share, 
 Only FM's own style classes and one of Outlier's (olr-sp-box-head: a thin line under a row, 8 above it), so the style
 sheets don't grow. Text widths measured with FM's font at Text Scaling "Larger" (Fm Skin/tools/fm-textwidth): the tile's
 inside is 288 units wide at 21:9; "Done Deals" 69, "Foreign Import" 90, "Total Spent" 68; "Incoming Manager" 115 and
-"Outgoing Manager" 114, each with its number (13 for two figures) 8 after it.
+"Outgoing Manager" 114, each with its number (19 for two figures) 4 after it: 276 together, laid out with FM's own layout engine.
 
     python transfers.py <folder with the table views and gameworld bundles> <output folder>
         runs only this module's patches (to add them to bundles that already hold the others)
@@ -32,6 +32,7 @@ VIEW_COLUMNS = 'CompetitionSiteInsAndOutsTransfersTable_CompSiteViewSettings'   
 COLUMNS = (('person-name', 196, 144), ('to-club-shortname', 84, 64))
 
 LINE = 'olr-sp-box-head'
+ONE_LINE = 'content-no-wrap'     # FM's; its heading style lets a figure break ("£4 / 70 / M")
 SPREAD = ['row-direction-normal', 'justify-content-space-between', 'align-self-stretch-class', 'flex-no-shrink-class']
 
 
@@ -67,7 +68,11 @@ def _forget(t, keep_root):
 @patch(GAMEWORLD, 'Ins and Outs tile: every label whole')
 def ins_and_outs(ctx):
     """Three figures side by side as wide as their words, a thin line, then the two manager counts on one line, each number
-    after its label. The five icons go: they took the room the words need."""
+    after its label. The five icons go: they took the room the words need.
+
+    The rows and cells are FM's own boxes used again, so the sizes FM wrote into them go too (m_RuleIndex): "33% wide" on the
+    columns, 34 high with 12 under it on the cells. No class beats those; 0.10.14 kept them and had every figure in a third
+    of the tile."""
     t = ctx.tree(INS_AND_OUTS)
     if not t: print('SKIP: no', INS_AND_OUTS); return None
     main = t.named('main-container')
@@ -89,12 +94,14 @@ def ins_and_outs(ctx):
     top, bottom, third = cols
     figures = [(cells[0][0], 'Done Deals'), (cells[1][0], 'Foreign import'), (cells[2][0], 'Total spent')]
     managers = [(cells[0][1], 'Incoming Manager'), (cells[1][1], 'Outgoing Manager')]
+    for rid in cols + [cell for cell, _ in figures + managers]: t.refs[rid]['data']['m_RuleIndex'] = -1
     order = [(cell, rows(cell, what)) for cell, what in figures] + [(cell, rows(cell, what)[::-1]) for cell, what in managers]
     for i, (cell, both) in enumerate(order):
         _put(t, cell, both)
         t.refs[cell]['data']['m_Classes'] = [] if i < 3 else ['row-direction-normal', 'align-items-center']
         for r in both: t.refs[r]['data']['m_Classes'] = ['row-direction-normal']
-        if i >= 3: t.add_class(both[0], 'margin-right-global-gap-regular')
+        if i >= 3: t.add_class(both[0], 'margin-right-global-gap-small')
+        for k in t.children(both[i >= 3]): t.add_class(k, ONE_LINE)
     _put(t, top, [c for c, _ in figures]); _put(t, bottom, [c for c, _ in managers])
     t.refs[top]['data']['m_Classes'] = SPREAD + [LINE]
     t.refs[bottom]['data']['m_Classes'] = SPREAD + ['margin-top-12']

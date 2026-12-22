@@ -29,6 +29,7 @@ internal static class Ratings
 
     private static int[] _pct;                                  // by the rating in hundredths, 0.00 to 10.00
     private static int[] _from = Ordinary;
+    private static int[] _next;                                 // a new read's limits, waiting for the next screen (Adopt)
     internal static bool Ready => _pct != null;
     internal static int Players { get; private set; }
     internal static int MinMinutes { get; private set; }
@@ -37,7 +38,9 @@ internal static class Ratings
     // No league to compare with: no percentiles to name. The limits stay, so the colours do.
     internal static void Clear() { _pct = null; Players = 0; Version++; }
 
-    internal static void Read(IReadOnlyCollection<(float Rating, float Minutes)> all)
+    // now: false leaves the colours on screen as they are until Adopt (0.10.15, Nathan 22 Dec 18:51: ratings "change colours.
+    // They need to be instant": the read ends some seconds after a save loads, and moved a rating near a limit then).
+    internal static void Read(IReadOnlyCollection<(float Rating, float Minutes)> all, bool now = true)
     {
         foreach (int least in Minutes)
         {
@@ -54,10 +57,22 @@ internal static class Ratings
             for (int h = 0, below = 0; h <= 1000; below += at[h], h++) pct[h] = Scale.Percentile(below, at[h], n);
             var from = new int[Ordinary.Length];
             for (int i = 0; i < from.Length; i++) { int p = Scale.Percentiles.From[i + 1], h = Array.FindIndex(pct, x => x >= p); from[i] = h < 0 ? 1001 : h; }
-            _pct = pct; _from = from; Players = n; MinMinutes = least; Version++;
+            _pct = pct; _next = from; Players = n; MinMinutes = least;
+            if (now) Adopt();
             return;
         }
         Clear();
+    }
+
+    internal static bool Waiting => _next != null;
+    // The last read's limits from here on: FM is opening another page (RatingInk.Turn). True when a colour can differ.
+    internal static bool Adopt()
+    {
+        if (_next == null) return false;
+        bool moved = !_next.AsSpan().SequenceEqual(_from);
+        _from = _next; _next = null;
+        if (moved) Version++;
+        return moved;
     }
 
     private static int Hundredths(float r) => r > 0f && r <= 10f ? (int)Math.Round(r * 100.0, MidpointRounding.AwayFromZero) : -1;
@@ -78,7 +93,7 @@ internal static class Ratings
     // ---- kept for the next session ("6.56 6.68 6.77 6.88 7.00 7.20 8.38"): the colours are right before the league is read
 
     internal const string File = "ratings.txt";
-    internal static string Save() => string.Join(" ", Array.ConvertAll(_from, F));
+    internal static string Save() => string.Join(" ", Array.ConvertAll(_next ?? _from, F));
     internal static bool Load(string line)
     {
         var parts = (line ?? "").Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -90,10 +105,10 @@ internal static class Ratings
             from[i] = (int)Math.Round(f * 100.0, MidpointRounding.AwayFromZero);
             if (from[i] < 100 || from[i] > 1001 || i > 0 && from[i] < from[i - 1]) return false;
         }
-        _from = from; Version++;
+        _from = from; _next = null; Version++;
         return true;
     }
-    internal static void Forget() { _from = Ordinary; Clear(); }   // tests
+    internal static void Forget() { _from = Ordinary; _next = null; Clear(); }   // tests
 
     private static string F(int h) => (h / 100f).ToString("0.00", CultureInfo.InvariantCulture);
 
