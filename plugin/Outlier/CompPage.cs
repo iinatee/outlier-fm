@@ -29,7 +29,7 @@ internal static class CompPage
     private const float HoldCap = 2.5f, WaitAfter = 0.6f, AskCap = 6f;
 
     // ---- the page on show
-    private static VisualElement _panel, _grid, _wait;
+    private static VisualElement _panel, _grid, _heldEl, _wait;   // FM's page, its columns, what is held out of sight, the words shown meanwhile
     private static PageFill _fill;
     private static float _openedAt, _next, _shownAt;
     private static bool _shown, _held;
@@ -105,7 +105,7 @@ internal static class CompPage
     private static void Leave()
     {
         try { _wait?.RemoveFromHierarchy(); } catch { }
-        _panel = _grid = _wait = null;
+        _panel = _grid = _heldEl = _wait = null;
         Names.Clear(); Lists.Clear(); Spots.Clear();
     }
 
@@ -132,7 +132,15 @@ internal static class CompPage
     private static void Find()
     {
         _grid = _panel.Q(Grid, (string)null);
-        if (_grid != null && Settings.On("CompetitionsPage")) _held = Fade.Hold(_grid, Ready, HoldCap, 0.16f);
+        if (_grid == null || !Settings.On("CompetitionsPage")) return;
+        // an element FM has given an opacity of its own can't be held: then the one around it
+        int up = 0;
+        for (var e = _grid; e != null && up < 6; e = e.hierarchy.parent, up++)
+        {
+            if (Fade.Hold(e, Ready, HoldCap, 0.16f)) { _heldEl = e; _held = true; return; }
+            if (e.Pointer == _panel.Pointer) break;
+        }
+        Note("the columns could not be held: they fill in view");
     }
 
     private static void Page(float now)
@@ -183,7 +191,7 @@ internal static class CompPage
             if (_pages++ < 8)
                 Note($"{(_held ? "shown" : "filled (not held)")} after {(now - _openedAt) * 1000:0} ms{(go ? "" : ", at the cap")}: {named} of {columns} names by {(_fill.NamedAt < 0 ? -1 : (_fill.NamedAt - _openedAt) * 1000):0} ms, {full} of {lists} lists, {rows} rows; objectives ready {Spots.Count(s => s.Of?.Text != null)} of {Spots.Count}");
         }
-        else if (_held && _wait == null && now - _openedAt > WaitAfter && _grid.hierarchy.parent is { } box)
+        else if (_held && _wait == null && now - _openedAt > WaitAfter && _heldEl.hierarchy.parent is { } box)
         {
             // a long wait says so, instead of an empty screen
             _wait = new VisualElement { name = "olr-cmp-wait", pickingMode = PickingMode.Ignore };
