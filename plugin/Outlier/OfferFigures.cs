@@ -10,8 +10,6 @@ namespace Outlier;
 // compared only with others in the same period, so nothing here depends on the period's name or the game's language.
 internal static class OfferFigures
 {
-    public enum Side { Below, Inside, Above }
-
     private static readonly Regex Tag = new("<[^>]*>");
     // sign or letters before the digits, the digits with their separators, then a magnitude letter that ends a word
     private const string Amount = @"(?<cur>[^\d\s\-–—]{0,4})\s?(?<num>\d[\d.,]*)(?<mag>\p{L}*)";
@@ -84,12 +82,6 @@ internal static class OfferFigures
         for (int i = 0; i < others.Count; i++) if (others[i] > offer) above++;
         return (above + 1, others.Count + 1);
     }
-
-    // Per cent above (or below) an average, null without one
-    public static int? Against(double offer, double avg) =>
-        double.IsNaN(offer) || double.IsNaN(avg) || avg <= 0 ? null : (int)Math.Round((offer / avg - 1) * 100, MidpointRounding.AwayFromZero);
-
-    public static Side Against(double fee, double lo, double hi) => fee < lo ? Side.Below : fee > hi ? Side.Above : Side.Inside;
 
     private static readonly Regex Term = new(@"(\p{L}{3})\p{L}*\.?\s+(\d{4})\s*[-\u2013]\s*(\p{L}{3})\p{L}*\.?\s+(\d{4})", RegexOptions.CultureInvariant);
     private const string Months = "janfebmaraprmayjunjulaugsepoctnovdec";
@@ -174,48 +166,6 @@ internal static class OfferFigures
         return u switch { "p/w" or "pw" or "/w" => 52, "p/m" or "pm" or "/m" => 12, "p/a" or "pa" or "p/y" or "/y" => 1, _ => double.NaN };
     }
 
-    // ---- wages by playing time
-
-    public sealed class Rung
-    {
-        public string Name = "";
-        public double Average = double.NaN, Rank = double.NaN;   // Rank: FM's own order of playing times, where it gave one
-        public bool Mine;
-        public readonly List<(string Who, double Wage)> Wages = new();
-    }
-
-    // The squad's wages grouped by agreed playing time, the most important first: FM's own order when it gave one for every
-    // group (either way round: the end with the higher wages is the top), else by average wage. The offer's own group is
-    // there even when nobody else has it. At most max groups: the lowest paid go, never the offer's.
-    public static List<Rung> Ladder(IEnumerable<(string Who, string Status, double? Rank, double? Wage)> squad, string mine, int max)
-    {
-        var by = new Dictionary<string, Rung>();
-        foreach (var (who, status, rank, wage) in squad)
-        {
-            if (string.IsNullOrWhiteSpace(status) || wage is not { } w || double.IsNaN(w)) continue;
-            if (!by.TryGetValue(status, out var r)) by[status] = r = new Rung { Name = status };
-            r.Wages.Add((who, w));
-            if (rank is { } k && !double.IsNaN(k)) r.Rank = k;
-        }
-        foreach (var r in by.Values) { double sum = 0; foreach (var (_, w) in r.Wages) sum += w; r.Average = sum / r.Wages.Count; }
-        var all = new List<Rung>(by.Values);
-        all.Sort((a, b) => b.Average.CompareTo(a.Average));
-        if (all.Count > 1 && all.TrueForAll(r => !double.IsNaN(r.Rank)))
-        {
-            int up = 0;
-            for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++) up += all[i].Rank.CompareTo(all[j].Rank);
-            int dir = up >= 0 ? -1 : 1;
-            all.Sort((a, b) => dir * a.Rank.CompareTo(b.Rank));
-        }
-        if (!string.IsNullOrWhiteSpace(mine))
-        {
-            if (!by.TryGetValue(mine, out var me)) { me = new Rung { Name = mine }; all.Insert(0, me); }
-            me.Mine = true;
-        }
-        for (int i = all.Count - 1; i >= 0 && all.Count > max; i--) if (!all[i].Mine) all.RemoveAt(i);
-        return all;
-    }
-
     // ---- which department a staff job belongs to (0 coaching, 1 recruitment, 2 medical: Staff.Depts)
 
     // Where our own staff have that job; for a job nobody has, by its words in English; else coaching.
@@ -231,27 +181,121 @@ internal static class OfferFigures
         return 0;
     }
 
-    // ---- labels on one line of marks
+    // ---- one person under two spellings
 
-    // Labels centred on their marks, kept inside the width: the row each goes to (0 next to the line) and its left edge.
-    // The first ones given get the first row.
-    public static (int Row, float Left)[] Labels(IReadOnlyList<(float X, float W)> marks, float width, float gap)
+    // FM gives a player three handles, and not every screen has them all: the number it keeps them under, the link in their
+    // name, and the name, in full on one screen and short on another. The first one both sides have decides. Without either,
+    // the names must be the same words, whatever their accents, capitals and hyphens.
+    public static bool SamePerson((string Unique, string Id, string Name) a, (string Unique, string Id, string Name) b)
     {
-        var at = new (int Row, float Left)[marks.Count];
-        for (int i = 0; i < marks.Count; i++)
-        {
-            float left = Math.Max(0, Math.Min(marks[i].X - marks[i].W / 2, width - marks[i].W));
-            int row = 0;
-            for (bool clash = true; clash; )
-            {
-                clash = false;
-                for (int j = 0; j < i; j++)
-                    if (at[j].Row == row && left < at[j].Left + marks[j].W + gap && at[j].Left < left + marks[i].W + gap) { row++; clash = true; break; }
-            }
-            at[i] = (row, left);
-        }
-        return at;
+        if (!string.IsNullOrEmpty(a.Unique) && !string.IsNullOrEmpty(b.Unique)) return a.Unique == b.Unique;
+        if (Linked(a.Id) && Linked(b.Id)) return a.Id == b.Id;
+        string x = Bare(a.Name), y = Bare(b.Name);
+        return x != "" && x == y;
     }
+
+    private static bool Linked(string id) => id != null && id.StartsWith("l:", StringComparison.Ordinal);
+
+    private static string Bare(string name)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char c in (name ?? "").Normalize(System.Text.NormalizationForm.FormD))
+            if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+        return sb.ToString();
+    }
+
+    // ---- the notes beside the terms
+
+    public static string Plain(string text) => Clean(text ?? "");
+
+    // "10%" and nothing else: among a contract's clauses only the yearly rise is one
+    public static bool BarePercent(string text) => Regex.IsMatch(Clean(text ?? ""), @"^\d+(?:[.,]\d+)?\s*%$");
+
+    // "a week" for "p/w"; "" for a period Outlier doesn't know
+    public static string Period(string unit) => PerYear(unit) switch { 52 => "a week", 12 => "a month", 1 => "a year", _ => "" };
+
+    // the offer beside the present wage: "£9K less", "£2.5K more", "The same as now"; "" when they can't be compared
+    public static string Change(string now, string offer)
+    {
+        if (!Money(now, out double a, out string ua) || !Money(offer, out double b, out string ub) || ua != ub || a <= 0 || b <= 0) return "";
+        if (Math.Abs(a - b) < 0.5) return "The same as now";
+        return $"{Short(Math.Abs(b - a), Sign(offer))} {(b > a ? "more" : "less")}";
+    }
+
+    private static readonly Regex Day = new(@"^(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})$", RegexOptions.CultureInvariant);
+
+    // the month a contract ends in, from FM's short date ("30/6/2036", "6/30/2036", "2036-06-30"), in months from year 0. A
+    // day over 12 says which number is the month; without one the date is left alone. 0 when unknown.
+    public static int EndMonth(string date)
+    {
+        var m = Day.Match(Clean(date ?? ""));
+        if (!m.Success) return 0;
+        int a = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), b = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), c = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+        int year, month;
+        if (a > 31) { year = a; month = b; }
+        else if (a > 12 && b <= 12) { year = c; month = b; }
+        else if (b > 12 && a <= 12) { year = c; month = a; }
+        else if (a == b) { year = c; month = a; }
+        else return 0;
+        if (year < 100) year += 2000;
+        return month is < 1 or > 12 || year < 1000 ? 0 : year * 12 + month - 1;
+    }
+
+    // how much longer the contract on offer ("5 years (Oct 2033 - Jun 2038)") is than one that ends on the date: "2 years longer",
+    // "6 months shorter", "" when they end together or one of them can't be read
+    public static string Longer(string length, string end)
+    {
+        int now = EndMonth(end);
+        if (now == 0 || !Length(length, out _, out int to) || to == now) return "";
+        int d = Math.Abs(to - now);
+        string much = d % 12 == 0 ? Count(d / 12, "year") : d < 12 ? Count(d, "month") : (d / 12.0).ToString("0.#", CultureInfo.InvariantCulture) + " years";
+        return $"{much} {(to > now ? "longer" : "shorter")}";
+    }
+
+    private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
+
+    // what "£1K" for each of "10 games" comes to: "£10K"; "" for any other choice
+    public static string InAll(string times, string amount)
+    {
+        var m = Regex.Match(Clean(times ?? ""), @"^(\d{1,3})\s+(?:games|appearances|matches)$", RegexOptions.IgnoreCase);
+        if (!m.Success || !Money(amount, out double v, out _) || v <= 0) return "";
+        int n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        return n > 1 ? Short(v * n, Sign(amount)) : "";
+    }
+
+    // the day the next transfer window opens, out of the director of football's note ("... in the next transfer window starting
+    // on Wednesday 4th January 2034."): "4 January 2034"; "" for any other text
+    public static string WindowDate(string text)
+    {
+        var m = Regex.Match(Clean(text ?? ""), @"transfer window (?:starting|opening|starts|opens) on (?:\p{L}+,? )?(\d{1,2})(?:st|nd|rd|th)?(?: of)? (\p{L}{3,}),? (\d{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return m.Success ? $"{m.Groups[1].Value} {m.Groups[2].Value} {m.Groups[3].Value}" : "";
+    }
+
+    public enum Left { Fits, Frees, Over }
+
+    // what a deal does to the wage budget left: frees some of it, goes over what is left, or fits
+    public static (string Amount, Left State) Budget(string before, string after)
+    {
+        if (!Money(Minus(before, out bool under), out double b, out string ub) || !Money(Minus(after, out bool over), out double a, out string ua) || ua != ub) return ("", Left.Fits);
+        if (under) b = -b;
+        if (over) a = -a;
+        double by = a < 0 ? -a : a - b;
+        if (by < 0.5) return ("", Left.Fits);
+        return ($"{Short(by, Sign(Minus(after, out _)))} {Period(ua)}".Trim(), a < 0 ? Left.Over : Left.Frees);
+    }
+
+    private static string Minus(string text, out bool minus)
+    {
+        string s = Clean(text ?? "");
+        minus = Regex.IsMatch(s, @"^\D{0,3}[-\u2212\u2013]\D{0,3}\d");
+        return minus ? Regex.Replace(s, @"^(\D{0,3})[-\u2212\u2013]", "$1") : s;
+    }
+
+    // ---- success rates FM leaves empty
+
+    // For players at other clubs FM answers some success rates with 0 while it counts successes ("5.1 headers won a game, 0%"):
+    // such a rate is unknown, not 0.
+    public static float Rate(float rate, float won) => rate <= 0f && won > 0f ? float.NaN : rate;
 
     // ---- names
 
@@ -270,14 +314,5 @@ internal static class OfferFigures
         int t = n % 100;
         string end = t is >= 11 and <= 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
         return n.ToString(CultureInfo.InvariantCulture) + end;
-    }
-
-    // The size at which a name goes on two lines of a row 38 high, or null where it fits on one at the size it has. Its width
-    // at a smaller size is in proportion; a line rarely breaks at its very end, so not all of the second counts.
-    public static float? NameSize(float need, float room, float size)
-    {
-        if (!(need > room) || !(size > 0f) || !(room > 0f)) return null;
-        foreach (float s in new[] { 12f, 11f }) if (need * s / size <= room * 1.75f) return Math.Min(s, size);
-        return Math.Min(10.5f, size);
     }
 }

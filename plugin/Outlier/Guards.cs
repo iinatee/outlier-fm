@@ -26,6 +26,14 @@ internal static class Guards
 
     private static bool Close(float a, float b) => System.Math.Abs(a - b) < 0.5f;
 
+    // ---- hold until complete (0.10.14) ----
+    // Whether a held page stays out of sight for one more frame: not past the cap, and never when the question itself fails.
+    public static bool HoldStep(System.Func<bool> ready, float held, float cap)
+    {
+        if (!(held < cap)) return false;
+        try { return !ready(); } catch { return false; }
+    }
+
     // ---- how solid a percentile is (0.8.1, WTS idea 5) ----
     // Under TooFewPeers a measure gets no percentile at all (League.Pct); under SmallPeers it gets one, flagged.
     public const int SmallPeers = 20, TooFewPeers = 5;

@@ -62,18 +62,6 @@ public class OfferFiguresTests
     }
 
     [Theory]
-    [InlineData(11000, 9400, 17)] [InlineData(9400, 9400, 0)] [InlineData(4700, 9400, -50)]
-    public void Against_an_average(double offer, double avg, int want) => Assert.Equal(want, OfferFigures.Against(offer, avg));
-
-    [Fact]
-    public void Against_nothing_is_nothing() => Assert.Null(OfferFigures.Against(11000, 0));
-
-    [Theory]
-    [InlineData(4.8, 4, 6, "Inside")] [InlineData(3, 4, 6, "Below")] [InlineData(6.5, 4, 6, "Above")]
-    [InlineData(4, 4, 6, "Inside")] [InlineData(6, 4, 6, "Inside")]
-    public void A_fee_sits_against_the_range(double fee, double lo, double hi, string want) => Assert.Equal(want, OfferFigures.Against(fee, lo, hi).ToString());
-
-    [Theory]
     [InlineData(1, "1st")] [InlineData(2, "2nd")] [InlineData(3, "3rd")] [InlineData(4, "4th")] [InlineData(11, "11th")] [InlineData(12, "12th")] [InlineData(13, "13th")] [InlineData(21, "21st")] [InlineData(22, "22nd")] [InlineData(111, "111th")]
     public void Places(int n, string want) => Assert.Equal(want, OfferFigures.Nth(n));
 
@@ -149,40 +137,6 @@ public class OfferFiguresTests
 
     private static (string, string, double?, double?) P(string who, string status, double? rank, double? wage) => (who, status, rank, wage);
 
-    [Fact]
-    public void Ladder_keeps_FMs_order_of_playing_times_whichever_way_it_counts()
-    {
-        foreach (int sign in new[] { 1, -1 })
-        {
-            // the Impact Subs earn more than the Squad Players: still below them
-            var l = OfferFigures.Ladder(new[] { P("a", "Impact Sub", 5 * sign, 30), P("b", "Star Player", 1 * sign, 90), P("c", "Squad Player", 4 * sign, 25),
-                                                P("d", "Star Player", 1 * sign, 70), P("e", "Regular Starter", 3 * sign, 45), P("f", "", null, 10), P("g", "Squad Player", 4 * sign, null) }, "Regular Starter", 9);
-            Assert.Equal(new[] { "Star Player", "Regular Starter", "Squad Player", "Impact Sub" }, l.ConvertAll(r => r.Name).ToArray());
-            Assert.Equal(80, l[0].Average);
-            Assert.True(l[1].Mine);
-            Assert.Single(l[2].Wages);
-        }
-    }
-
-    [Fact]
-    public void Ladder_without_FMs_order_goes_by_average_and_always_holds_the_offer()
-    {
-        var l = OfferFigures.Ladder(new[] { P("a", "X", null, 10), P("b", "Y", null, 30), P("c", "Z", null, 20) }, "X", 2);
-        Assert.Equal(new[] { "Y", "X" }, l.ConvertAll(r => r.Name).ToArray());
-        var alone = OfferFigures.Ladder(new[] { P("a", "X", null, 10) }, "Star Player", 5);
-        Assert.True(alone[0].Mine && alone[0].Wages.Count == 0 && double.IsNaN(alone[0].Average));
-    }
-
-    [Fact]
-    public void Labels_that_would_touch_go_up_a_row_and_stay_inside()
-    {
-        var at = OfferFigures.Labels(new[] { (200f, 60f), (230f, 80f), (10f, 90f), (390f, 40f) }, 400f, 8f);
-        Assert.Equal((0, 170f), at[0]);
-        Assert.Equal(1, at[1].Row);
-        Assert.Equal((0, 0f), at[2]);
-        Assert.Equal((0, 360f), at[3]);
-    }
-
     [Theory]
     [InlineData("Mauricio Reyna", "Reyna")] [InlineData("Jan van den Berg", "van den Berg")] [InlineData("Gilberto", "Gilberto")] [InlineData("", "")] [InlineData("Ana da Silva", "da Silva")]
     public void Surnames_keep_their_small_words(string name, string want) => Assert.Equal(want, OfferFigures.Surname(name));
@@ -194,15 +148,95 @@ public class OfferFiguresTests
     public void A_job_is_compared_in_its_own_department(string job, int want)
         => Assert.Equal(want, OfferFigures.Department(job, new[] { ("Coach", 0), ("Head Performance Analyst", 0), ("Scout", 1) }));
 
-    [Fact]
-    public void A_long_bonus_name_goes_on_two_lines_a_short_one_stays()
+    [Theory]
+    [InlineData("4711", "l:12", "Mees Huescas", "4711", "n:Huescas", "Huescas", true)]    // the number decides, whatever the names say
+    [InlineData("4711", "l:12", "Huescas", "4712", "l:12", "Huescas", false)]
+    [InlineData("", "l:12", "Mees Huescas", "4711", "l:12", "Huescas", true)]            // else the link
+    [InlineData("", "l:12", "Huescas", "", "l:13", "Huescas", false)]
+    [InlineData("", "n:Ortíz", "Ortíz", "", "l:13", "Ortiz", true)]                      // else the name
+    [InlineData("", "n:El-Khannous", "El-Khannous", null, null, "El Khannous", true)]
+    [InlineData("", "n:Ortíz", "Ortíz", "", "n:Reyna", "Reyna", false)]
+    [InlineData("", "", "", "", "", "", false)]
+    public void One_person_is_known_under_two_spellings(string u1, string i1, string n1, string u2, string i2, string n2, bool want)
     {
-        Assert.Null(OfferFigures.NameSize(120, 350, 14));           // "Appearance Fee"
-        Assert.Equal(12f, OfferFigures.NameSize(400, 350, 14));     // "Winning the Champions League (Excludes Current Season)"
-        Assert.Equal(12f, OfferFigures.NameSize(690, 350, 14));     // 591 of 612 at 12
-        Assert.Equal(11f, OfferFigures.NameSize(770, 350, 14));     // the longest FM has, by its letters: 605 of 612 at 11
-        Assert.Equal(10.5f, OfferFigures.NameSize(2000, 350, 14));
-        Assert.Null(OfferFigures.NameSize(float.NaN, 350, 14));
-        Assert.Null(OfferFigures.NameSize(400, 350, float.NaN));    // not laid out yet
+        Assert.Equal(want, OfferFigures.SamePerson((u1, i1, n1), (u2, i2, n2)));
+        Assert.Equal(want, OfferFigures.SamePerson((u2, i2, n2), (u1, i1, n1)));
+    }
+
+    [Theory]
+    [InlineData("10%", true)] [InlineData("7.5 %", true)] [InlineData("10% of the fee", false)] [InlineData("£10K", false)] [InlineData("", false)] [InlineData(null, false)]
+    public void Only_the_yearly_rise_is_a_bare_percentage(string text, bool want) => Assert.Equal(want, OfferFigures.BarePercent(text));
+
+    [Theory]
+    [InlineData("£62K p/w", "£53K p/w", "£9K less")]
+    [InlineData("£7.5K p/w", "£10K p/w", "£2.5K more")]
+    [InlineData("£10K p/w", "£10,000 p/w", "The same as now")]
+    [InlineData("£400K p/a", "£10K p/w", "")]
+    [InlineData("", "£10K p/w", "")]
+    [InlineData("-", "£10K p/w", "")]
+    public void The_offer_beside_the_present_wage(string now, string offer, string want) => Assert.Equal(want, OfferFigures.Change(now, offer));
+
+    [Theory]
+    [InlineData("30/6/2036", 2036 * 12 + 5)]
+    [InlineData("6/30/2036", 2036 * 12 + 5)]
+    [InlineData("30.06.36", 2036 * 12 + 5)]
+    [InlineData("2036-06-30", 2036 * 12 + 5)]
+    [InlineData("5/6/2036", 0)]     // either could be the month
+    [InlineData("6/6/2036", 2036 * 12 + 5)]
+    [InlineData("Expired", 0)] [InlineData("", 0)] [InlineData(null, 0)] [InlineData("45/45/2036", 0)]
+    public void The_month_a_contract_ends(string date, int want) => Assert.Equal(want, OfferFigures.EndMonth(date));
+
+    [Theory]
+    [InlineData("5 years (Oct 2033 - Jun 2038)", "30/6/2036", "2 years longer")]
+    [InlineData("4 years (Oct 2033 - Jun 2037)", "30/6/2036", "1 year longer")]
+    [InlineData("2 years (Oct 2033 - Jun 2035)", "30/6/2036", "1 year shorter")]
+    [InlineData("3 years (Oct 2033 - Jun 2036)", "31/12/2035", "6 months longer")]
+    [InlineData("5 years (Oct 2033 - Jun 2038)", "31/12/2036", "1.5 years longer")]
+    [InlineData("3 years (Oct 2033 - Jun 2036)", "30/6/2036", "")]
+    [InlineData("3 years (Oct 2033 - Jun 2036)", "", "")]
+    [InlineData("3 years", "30/6/2036", "")]
+    public void How_much_longer_the_contract_is(string length, string end, string want) => Assert.Equal(want, OfferFigures.Longer(length, end));
+
+    [Theory]
+    [InlineData("10 games", "£1K", "£10K")]
+    [InlineData("25 Appearances", "£850", "£21.3K")]
+    [InlineData("1 games", "£1K", "")]
+    [InlineData("Next season", "£1K", "")]
+    [InlineData("10 games", "", "")]
+    public void A_bonus_for_each_game_comes_to(string times, string amount, string want) => Assert.Equal(want, OfferFigures.InAll(times, amount));
+
+    [Theory]
+    [InlineData("The transfer will go through in the next transfer window starting on Wednesday 4th January 2034.", "4 January 2034")]
+    [InlineData("The transfer will go through in the next transfer window starting on Wednesday 4 January 2034", "4 January 2034")]
+    [InlineData("The transfer will go through in the next transfer window opening on 1 July 2034.", "1 July 2034")]
+    [InlineData("The transfer window closes on Friday 1st September 2034.", "")]
+    [InlineData("I think we would have to generate extra transfer budget", "")]
+    [InlineData(null, "")]
+    public void The_day_the_next_window_opens(string note, string want) => Assert.Equal(want, OfferFigures.WindowDate(note));
+
+    [Theory]
+    [InlineData("£58K p/w", "£64.5K p/w", "£6.5K a week", "Frees")]
+    [InlineData("£58K p/w", "£40K p/w", "", "Fits")]
+    [InlineData("£5K p/w", "-£4K p/w", "£4K a week", "Over")]
+    [InlineData("£5K p/w", "£-4K p/w", "£4K a week", "Over")]
+    [InlineData("-£9K p/w", "-£4K p/w", "£4K a week", "Over")]
+    [InlineData("-£9K p/w", "£1K p/w", "£10K a week", "Frees")]
+    [InlineData("£58K p/w", "£58K p/w", "", "Fits")]
+    [InlineData("£58K p/w", "£3M p/a", "", "Fits")]
+    [InlineData("", "£3M p/a", "", "Fits")]
+    public void What_the_deal_does_to_the_wage_budget(string before, string after, string amount, string state)
+    {
+        var (a, s) = OfferFigures.Budget(before, after);
+        Assert.Equal((amount, state), (a, s.ToString()));
+    }
+
+    [Fact]
+    public void A_success_rate_of_nothing_with_successes_is_unknown()
+    {
+        Assert.True(float.IsNaN(OfferFigures.Rate(0f, 5.1f)));
+        Assert.Equal(0f, OfferFigures.Rate(0f, 0f));
+        Assert.Equal(48f, OfferFigures.Rate(48f, 5.1f));
+        Assert.True(float.IsNaN(OfferFigures.Rate(float.NaN, 5.1f)));
+        Assert.Equal(0f, OfferFigures.Rate(0f, float.NaN));
     }
 }

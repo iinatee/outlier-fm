@@ -37,6 +37,19 @@ internal static class League
         M("xGP", "ExpectedGoalsPreventedPer90", "xG prevented"), M("Sv%", "TotalSavePercentage", "Save %"), M("CS", "CleanSheetsPer90", "Clean sheets"),
     };
 
+    private static readonly int Hdr = At("Hdr"), HdrPct = At("Hdr%"), Pas = At("Pas"), PasPct = At("Pas%");
+    private static int At(string key) => System.Array.FindIndex(Measures, m => m.Key == key);
+
+    // 0.10.14: a player's figures without the success rates that FM left at 0 (OfferFigures.Rate): "-", no percentile and no
+    // part in the data score for those
+    public static float[] Trusted(float[] values)
+    {
+        var v = (float[])values.Clone();
+        v[HdrPct] = OfferFigures.Rate(v[HdrPct], v[Hdr]);
+        v[PasPct] = OfferFigures.Rate(v[PasPct], v[Pas]);
+        return v;
+    }
+
     private static Measure M(string k, string f, string l) => new() { Key = k, Field = f, Label = l, Short = Shorts.TryGetValue(k, out var sh) ? sh : l };
 
     public sealed class Template

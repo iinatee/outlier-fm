@@ -202,4 +202,15 @@ public class GuardsTests
             Assert.Equal(low0, low);
         }
     }
+
+    // 0.10.14: a page held until it is complete
+    [Fact]
+    public void AHeldPageComesWhenReadyAtTheCapOrWhenTheQuestionFails()
+    {
+        Assert.True(Guards.HoldStep(() => false, 0.1f, 0.6f));
+        Assert.False(Guards.HoldStep(() => true, 0.1f, 0.6f));
+        Assert.False(Guards.HoldStep(() => false, 0.6f, 0.6f));
+        Assert.False(Guards.HoldStep(() => throw new InvalidOperationException(), 0.1f, 0.6f));
+        Assert.False(Guards.HoldStep(() => false, float.NaN, 0.6f));
+    }
 }
