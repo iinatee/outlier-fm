@@ -138,7 +138,7 @@ public class KfFitTests
     }
 
     // Lines between the table's parts: at the left edge of the key measures, STANDS OUT and WEAK SPOT; the one before the
-    // season's figures a little inside AGE's column, halfway between a last percentile of 100 and the word AGE.
+    // season's figures a little inside AGE's column, halfway between the last percentiles and the ages.
     [Theory]
     [InlineData(2208f, false)]
     [InlineData(1627.3f, false)]
@@ -155,6 +155,7 @@ public class KfFitTests
         if (s.Has("template")) want.Add("template");
         Assert.Equal(want.Count, at.Count);
         for (int i = 0; i < want.Count; i++) Assert.Equal(left[want[i]] + (want[i] == "age" ? KfFit.AgeRule(s.W("age")) : 0f), at[i], 0.01f);
-        Assert.InRange(KfFit.AgeRule(s.W("age")), 4f, 8f);
+        Assert.InRange(KfFit.AgeRule(s.W("age")), 10f, 13f);
+        Assert.True(KfFit.AgeRule(s.W("age")) + 7f <= s.W("age") - 33f, "the line runs into the word AGE");   // 12 of padding, 21 of text
     }
 }
