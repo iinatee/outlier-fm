@@ -16,7 +16,7 @@ internal static class Clubs
         var m = BigHistory(); m.Mine = true; m.BestOf = "2032/33"; m.OtherName = "Feyenoord"; m.Other.AddRange(Finish("Eredivisie", "ED", 2, 4, 3, 5, 3, 1, 1, 2, 3, 3, 1, 3, 2, 3, 4, 4, 2, 2, 1, 3)); yield return ("history-mine", ClubHistoryPlan.Build(m, w, h));
     }
 
-    private static Who W(string name, string pic = "") => new() { Name = name, Raw = name, Ref = pic };
+    private static Named W(string name, string pic = "") => new() { Name = name, Raw = name, Ref = pic };
     private static Man M(string name, string shirt, string pic, int no, int i, int o, double r, int? score = null, string best = "", int? pct = null, int g = 0, int a = 0) =>
         new() { P = W(name, pic), Shirt = shirt, No = no, In = i, Out = o, Rating = r, Score = score, Best = best, Pct = pct, Goals = g, Assists = a, Why = "Too few minutes" };
     private const int GK = 1, DR = 4, DL = 8, DC = 16, WBR = 32, WBL = 64, DM = 128, MR = 256, ML = 512, MC = 1024, AMR = 2048, AML = 4096, AMC = 8192, ST = 16384, L = 1 << 20, R = 1 << 21;

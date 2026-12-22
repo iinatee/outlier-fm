@@ -56,7 +56,7 @@ internal static class ClubHistoryPlan
             float ih = ch - 2, th = ih - 88, tw = th / 1.2f;
             c.Add(new Bx { X = (cab - 2 - tw) / 2, Y = 14, W = tw, H = th, Art = $"{shape}-{(gold ? "gold" : "silver")}" });
             string n = Count(q).ToString(Inv); float nw = Wide(n, 38, true) * 0.85f + 4;
-            c.Add(new Bx { X = 14, Y = ih - 47, W = 30, H = 30, Badge = q.Comp });
+            c.Add(new Bx { X = 14, Y = ih - 47, W = 28, H = 28, Badge = q.Comp });
             c.Add(new Bx { X = 54, Y = ih - 54, W = cab - 2 - 54 - 18 - nw, H = Wide(q.Comp.Name, 14, true) > cab - 74 - nw ? 38 : 21, Text = q.Comp.Name, Size = Wide(q.Comp.Name, 14, true) > cab - 74 - nw ? 13 : 14, Ink = Txt, Bold = true, Wrap = true });
             if (Last(q) > 0 && Wide(q.Comp.Name, 14, true) <= cab - 74 - nw) T(c, 54, ih - 32, cab - 60 - 14 - nw, "Last won " + Last(q).ToString(Inv), 12, Soft);
             c.Add(new Bx { X = cab - 2 - 14 - nw, Y = ih - 58, W = nw, H = 50, Text = n, Size = 38, Ink = White, Bold = true, Narrow = true, Align = 1 });
@@ -132,7 +132,7 @@ internal static class ClubHistoryPlan
             T(b, 44, rh / 2 - 10, left - 44 - 52, q.Comp.Name, Wide(q.Comp.Name, 13.5f) > left - 96 ? 12 : 13.5f, Txt);
             T(b, left - 54, rh / 2 - 11, 34, q.Won.ToString(Inv), 15, q.Won > 0 ? White : Mute, true, 1);
             float bw = Math.Clamp((iw - left - right) / (y1 - y0) - 2, 4, 8), hw = Math.Min(22, rh - 4), hs = Math.Min(14, rh - 8);
-            b.Add(new Bx { W = iw, H = rh, Draw = p =>
+            b.Add(new Bx { W = iw, H = rh, Sig = $"{y0}-{y1}/{f.Began}/{accent}/{string.Join(",", q.WonIn)}/{string.Join(",", q.SecondIn)}", Draw = p =>
             {
                 foreach (var z in q.SecondIn) p.Path(Rect(X(z) - bw / 2 + 0.8f, rh / 2 - hs / 2, bw - 1.6f, hs), 0x8FA0B3, 1, 1.5f, true);
                 foreach (var z in q.WonIn) p.Rect(X(z) - bw / 2, rh / 2 - hw / 2, bw, hw, f.Began > 0 && z >= f.Began ? accent : Before, 1);
@@ -178,7 +178,7 @@ internal static class ClubHistoryPlan
             bool there = m.Value != "";
             string v = Or(m.Value, "None yet");
             float size = Wide(v, 16, true) > tw ? 13.5f : 16;
-            if (there && m.P is { Named: true }) Player(t, rx + 38, ry + 34, tw, m.P, 0, size, true);
+            if (there && m.P is { Is: true }) Player(t, rx + 38, ry + 34, tw, m.P, 0, size, true);
             else T(t, rx + 38, ry + 34 - size * 0.7f, tw, v, size, there ? Txt : Mute, there);
             T(t, rx + 38, ry + 47, tw, m.Note, 12, Soft);
         }

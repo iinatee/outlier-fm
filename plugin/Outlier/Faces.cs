@@ -54,6 +54,9 @@ internal static class Faces
         public float RetryAt, At;
         public bool Crest;        // a club's badge, not a player
         public bool Early;        // asked for before a row was there (Fetch)
+        public int Also;          // the larger sizes a page has asked for, a bit each (FaceSize.More)
+        public void Need(float size) { int k = FaceSize.Kind(size); if (k >= FaceSize.All.Length) Also |= 1 << k; }
+        public bool Has(float size) => Tex != null && Tex[FaceSize.Kind(size)] != null;
     }
 
     private sealed class Slot
@@ -62,6 +65,7 @@ internal static class Faces
         public float Size;
         public bool Boxed;           // its size is in whole points of the screen
         public bool Crest;
+        public Of Kind;
         public Func<string> Id;
         public Func<Il2CppSystem.Object> Find;
         public VisualElement View;   // the scrolling list it is in, if any
@@ -79,12 +83,17 @@ internal static class Faces
         public Badge Of;   // a club's
     }
 
+    // Whose badge, and FM's object for it: a team (its club's badge), a club, a competition or a nation (0.10.15).
+    internal enum Of { Team, Club, Comp, Nation }
+    private static string Mark(Of kind) => kind switch { Of.Comp => "k", Of.Nation => "f", _ => "c" };
+
     // What FM has answered about a club's badge.
     private sealed class Badge
     {
         public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Asks = new();
         public SI.Bindable.SIImage Img;
         public string Id;                     // FM's name for its picture
+        public Of Kind;
         public bool Recolour, Set;
         public readonly Color32?[] Colours = new Color32?[3];
     }
@@ -118,17 +127,17 @@ internal static class Faces
     internal static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find)
     {
         if (parent == null || size <= 0f || !Settings.On("PlayerPictures")) return null;
-        return Add(parent, size, id, find, false);
+        return Add(parent, size, id, find, false, Of.Team);
     }
 
     // A club's badge in a row: its shape as it is, nothing behind it, and an empty place where FM has none. find: FM's team.
-    internal static VisualElement Crest(VisualElement parent, float size, string raw, string name, Func<Il2CppSystem.Object> find)
+    internal static VisualElement Crest(VisualElement parent, float size, string raw, string name, Func<Il2CppSystem.Object> find, Of kind = Of.Team)
     {
         string id = Id(raw, name);
-        return parent == null || size <= 0f || id == null ? null : Add(parent, size, () => "c" + id, find, true);
+        return parent == null || size <= 0f || id == null ? null : Add(parent, size, () => Mark(kind) + id, find, true, kind);
     }
 
-    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest)
+    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest, Of kind)
     {
         var e = new VisualElement { name = crest ? "olr-crest" : "olr-face" };
         e.pickingMode = PickingMode.Ignore;
@@ -140,9 +149,10 @@ internal static class Faces
         parent.Add(e);
         // one made for another screen scale is shown until its new one is there
         bool shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && f.Tex != null && Put(e, f, size);
+        f?.Need(size);
         if (shown && f.State == St.Ready) return e;
         if (!shown && !crest) Blank(e, size);
-        if (!_failed && !(crest && _noCrests)) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Crest = crest, Id = id, Find = find });
+        if (!_failed && !(crest && _noCrests)) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Crest = crest, Kind = kind, Id = id, Find = find });
         return e;
     }
 
@@ -241,16 +251,16 @@ internal static class Faces
     // ---- before its row is there: a page read ahead opens with its pictures too -------------------------------------------------
 
     private const int MaxSoon = 4;       // of these fetching at once
-    private static readonly Queue<(string Id, Func<Il2CppSystem.Object> Find, bool Crest)> Soon = new();
+    private static readonly Queue<(string Id, Func<Il2CppSystem.Object> Find, bool Crest, float Size, Of Kind)> Soon = new();
     private static int _early;
 
     // raw, name: as the row will give them. Fetched in quiet moments, after whatever a row on screen waits for.
-    internal static void Fetch(string raw, string name, Func<Il2CppSystem.Object> find, bool crest)
+    internal static void Fetch(string raw, string name, Func<Il2CppSystem.Object> find, bool crest, float size = FaceSize.Row, Of kind = Of.Team)
     {
         string id = Id(raw, name);
         if (id == null || (!crest && !Settings.On("PlayerPictures"))) return;
-        if (crest) id = "c" + id;
-        if (!Known.ContainsKey(id)) Soon.Enqueue((id, find, crest));
+        if (crest) id = Mark(kind) + id;
+        if (!Known.TryGetValue(id, out var f) || f.State == St.Ready && !f.Has(size)) Soon.Enqueue((id, find, crest, size, kind));
     }
 
     private static void Next(float now)
@@ -259,11 +269,21 @@ internal static class Faces
         if (panel == null) return;
         var at = PlayerIcon.Stash(panel);
         if (!Scale(at)) return;
-        var (id, find, crest) = Soon.Dequeue();
-        if (Known.ContainsKey(id) || (crest && _noCrests)) return;
-        if (Known.Count >= MaxKept) Forget(_ => true);
-        var f = Known[id] = new Face { At = now, Crest = crest, Early = true };
-        var s = new Slot { El = at, Crest = crest, Find = find };
+        var (id, find, crest, size, kind) = Soon.Dequeue();
+        if (crest && _noCrests) return;
+        if (Known.TryGetValue(id, out var f))
+        {
+            f.Need(size);
+            if (f.State != St.Ready || f.Has(size)) return;   // on its way, or there
+            f.Tries = 0;
+        }
+        else
+        {
+            if (Known.Count >= MaxKept) Forget(_ => true);
+            f = Known[id] = new Face { At = now, Crest = crest, Early = true };
+            f.Need(size);
+        }
+        var s = new Slot { El = at, Crest = crest, Kind = kind, Find = find };
         if (crest) StartCrest(s, f, now); else Start(s, f, now);
     }
 
@@ -286,6 +306,7 @@ internal static class Faces
             string id = SafeId(s.Id);
             if (id == null) continue;
             if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now, Crest = s.Crest }; }
+            f.Need(s.Size);
             if (f.State == St.Ready && Put(s.El, f, s.Size)) { Waiting.RemoveAt(--_at); continue; }
             if (f.State == St.None && now >= f.RetryAt && f.Tries < 3) f.State = St.Wanted;
             // one a frame (four badges, which cost less); the rows on screen first, the rest of a list while nothing on screen
@@ -381,7 +402,7 @@ internal static class Faces
         try { team = s.Find?.Invoke(); } catch { }
         if (team == null) { None(f, now); return; }
         Sw.Restart();
-        var b = new Badge();
+        var b = new Badge { Kind = s.Kind };
         VisualElement el = null;
         try
         {
@@ -399,7 +420,7 @@ internal static class Faces
             var from = Fm.AsTyped(team);
             var scope = Fm.Scope(s.El.hierarchy.parent ?? s.El, out _);
             // a club that no longer exists has its successor's (the second try)
-            string club = "ClubForObjectLookupData." + (f.Tries == 2 ? "NewClubForExtinctClub." : "");
+            string club = (s.Kind == Of.Team ? "ClubForObjectLookupData." : "") + (f.Tries == 2 && s.Kind is Of.Team or Of.Club ? "NewClubForExtinctClub." : "");
             b.Asks.Add(Fm.Request(from, club + "ObjectLookupData", v => { try { Named(b, v); } catch (Exception e) { CrestError("badge's name", e); } }, scope));
             for (int c = 0; c < 3; c++)
             {
@@ -425,9 +446,9 @@ internal static class Faces
         if (v == null || b.Id != null) return;
         var of = SI.Bindable.BindableWidgetUtils.GetDynamicReference(v);
         if (of == null) return;
-        // the club's own badge (resource type 0), as FM's function asks for it. In this order: naming the picture is what tells
+        // the club's own badge (resource type 0; a competition's 1, a nation's flag 3), as FM's function asks for it. In this order: naming the picture is what tells
         // whether it is one to colour in.
-        string id = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(of, (FM.Graphics.GraphicsUtils.ResourceType)0, "", false, out _);
+        string id = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(of, (FM.Graphics.GraphicsUtils.ResourceType)(b.Kind == Of.Comp ? 1 : b.Kind == Of.Nation ? 3 : 0), "", false, out _);
         b.Recolour = FM.UI.DatabaseObjectImageHelpers.RequiresRecolouring(of);
         if (!string.IsNullOrEmpty(id)) b.Id = id;
     }
@@ -509,7 +530,7 @@ internal static class Faces
             if (_copied) { s.LookAt = now; return false; }   // one a frame: the next has it
             _copied = true;
             Sw.Restart();
-            var made = Make(img, fm, out string how);
+            var made = Make(img, fm, s.For.Also, out string how);
             double ms = Sw.Elapsed.TotalMilliseconds;
             _copyMs += ms;
             if (ms > _copyMax) _copyMax = ms;
@@ -567,15 +588,16 @@ internal static class Faces
     // The picture at each of the rows' sizes. FM's image makes them itself, as for its own rows (its filter sharpens small
     // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, the full
     // picture it shows is scaled down here (Copy).
-    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, out string how)
+    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, int also, out string how)
     {
-        var all = new Texture2D[FaceSize.All.Length];
+        var all = new Texture2D[FaceSize.All.Length + FaceSize.More.Length];
         how = "";
         try
         {
             for (int i = 0; i < all.Length; i++)
             {
-                int px = FaceSize.Px(FaceSize.All[i], _scale > 0f ? _scale : 1.5f);
+                if (i >= FaceSize.All.Length && (also >> i & 1) == 0) continue;
+                int px = FaceSize.Px(FaceSize.At(i), _scale > 0f ? _scale : 1.5f);
                 if (i == 0) how = "full " + Copied(img);
                 if (fm != null && !_noAsk)
                     try { fm.m_contentPixelSize = new Vector2(px, px); fm.RebuildForLayout(); }

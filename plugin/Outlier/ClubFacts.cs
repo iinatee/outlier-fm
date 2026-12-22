@@ -13,7 +13,7 @@ internal sealed class Kit { public uint Back, Fore; }
 
 internal sealed class Game
 {
-    public Who Opp = new(), Comp = new();
+    public Named Opp = new(), Comp = new();
     public string Day = "", Score = "";        // Score: ours first
     public bool Home, Neutral;
     public int Result;                         // 1 won, 0 drawn, -1 lost, 2 not known
@@ -23,7 +23,7 @@ internal sealed class Game
 // One of an eleven. In, Out: FM's position with and without the ball (League's bits, and which side of the middle).
 internal sealed class Man
 {
-    public Who P = new();
+    public Named P = new();
     public string Shirt = "";                  // the name on the shirt
     public int No, In, Out, Goals, Assists;
     public double Rating = double.NaN;
@@ -42,14 +42,14 @@ internal sealed class Eleven
     public bool Two => Men.Any(m => m.Out != 0 && m.In != 0 && Spots.Plain(m.Out) != Spots.Plain(m.In)) || OutShape != "" && OutShape != InShape;
 }
 
-internal sealed class Person { public string Role = "", Line = "", Big = "", Small = ""; public Who P = new(); public bool Player = true; }
-internal sealed class Leader { public string What = "", Value = ""; public Who P = new(); public uint? Ink; }
+internal sealed class Person { public string Role = "", Line = "", Big = "", Small = ""; public Named P = new(); public bool Player = true; }
+internal sealed class Leader { public string What = "", Value = ""; public Named P = new(); public uint? Ink; }
 internal sealed class Story { public string Title = "", Age = ""; public object Row; }
-internal sealed class Move { public Who P = new(), Club = new(); public double Fee = double.NaN; public bool Loan; public string Shown = ""; }
+internal sealed class Move { public Named P = new(), Club = new(); public double Fee = double.NaN; public bool Loan; public string Shown = ""; }
 
 internal sealed class Trophy
 {
-    public Who Comp = new();
+    public Named Comp = new();
     public string Stage = "";
     public int Won, Second, Third;
     public List<int> WonIn = new(), SecondIn = new();
@@ -62,13 +62,13 @@ internal sealed class Season { public int Level, Place, Teams, Fate; public stri
 internal sealed class ClubFacts
 {
     // the club
-    public Who Club = new(), Nation = new();
+    public Named Club = new(), Nation = new();
     public string Founded = "", Status = "", Reputation = "", Finances = "", Mood = "", Ground = "", Holds = "";
     public Kit[] Kits = new Kit[3];
     public uint? Colour;
     public bool Ours;
     // the season
-    public Who League = new();
+    public Named League = new();
     public string Place = "", Media = "";
     public double Points = double.NaN, Played = double.NaN;
     public readonly List<Game> Last = new(), Next = new();
@@ -88,12 +88,12 @@ internal sealed class ClubFacts
     public string Crowd = "", Tickets = "", Owner = "", Training = "", Youth = "", Recruits = "";
 }
 
-internal sealed class Boss { public Who P = new(); public string From = "", To = ""; public double Pct = double.NaN; public int W = -1, D = -1, L = -1, Won = -1; public int Games => W < 0 ? -1 : W + Math.Max(0, D) + Math.Max(0, L); }
-internal sealed class Mark { public string Icon = "", What = "", Value = "", Note = ""; public Who P; }
+internal sealed class Boss { public Named P = new(); public string From = "", To = ""; public double Pct = double.NaN; public int W = -1, D = -1, L = -1, Won = -1; public int Games => W < 0 ? -1 : W + Math.Max(0, D) + Math.Max(0, L); }
+internal sealed class Mark { public string Icon = "", What = "", Value = "", Note = ""; public Named P; }
 
 internal sealed class HistoryFacts
 {
-    public Who Club = new();
+    public Named Club = new();
     public uint? Colour;
     public bool Ours;
     public int Founded, Now, Began;            // Began: the year you took charge (0: not yours)

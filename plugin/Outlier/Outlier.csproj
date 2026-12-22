@@ -12,5 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(FmLibs)/*.dll" Private="false" />
+    <!-- 0.10.15: Outlier's own trophies and shirt (ClubArt); drawn by tools/club-preview -->
+    <EmbeddedResource Include="art/*" LogicalName="Outlier.art.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

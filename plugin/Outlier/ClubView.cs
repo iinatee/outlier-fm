@@ -1,0 +1,344 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// 0.10.15: the elements of a page drawn as boxes (Bx, ClubScene.cs). Every element has its place and size written on it, so FM's
+// layout has nothing to work out. A page is shown tile by tile: what a tile says is compared with what it said before, and only one
+// that changed is made again, out of sight and a few elements at a time (Pump), then put in the old one's place in one frame.
+internal sealed class ClubView
+{
+    private sealed class Tile
+    {
+        public string Sig = "";
+        public VisualElement El;
+        public readonly List<object> Keep = new();
+        public readonly List<IBindingRoot> News = new();
+        public readonly Queue<(VisualElement In, Bx B)> Left = new();
+        public ScrollView Scroll;
+        public float At;           // where the list was scrolled to
+        public int AtLooks;
+    }
+
+    private const string NewsGuid = "fafb53fb57ec90149bdf6e90e295ce30";   // FM's NewsItemStoriesListItem
+    private static VisualTreeAsset _news;
+    private static bool _noNews;
+    private static int _notes;
+
+    public readonly VisualElement Root;
+    private readonly Action<string> _do;
+    private readonly Dictionary<string, Tile> _shown = new();
+    private readonly List<(string Key, Tile T)> _making = new();   // in the page's order
+    private readonly List<Tile> _scrolling = new();
+    public int Made;                                               // elements, for the log
+
+    public ClubView(string name, Action<string> clicked)
+    {
+        _do = clicked;
+        Root = new VisualElement { name = name };
+        var s = Root.style;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0;
+        Root.pickingMode = PickingMode.Ignore;
+    }
+
+    public bool Busy => _making.Count > 0;
+    public bool Any => _shown.Count > 0;
+
+    public void Show(Bx page)
+    {
+        foreach (var b in page.Kids)
+        {
+            string sig = Sign(b);
+            int at = _making.FindIndex(m => m.Key == b.Key);
+            if (at >= 0)
+            {
+                if (_making[at].T.Sig == sig) continue;
+                Drop(_making[at].T);
+                _making.RemoveAt(at);
+            }
+            if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) continue;
+            var t = new Tile { Sig = sig };
+            t.Left.Enqueue((null, b));
+            _making.Add((b.Key, t));
+        }
+    }
+
+    // Some of what is still to be made. True when nothing is left.
+    public bool Pump(double ms)
+    {
+        for (int i = _scrolling.Count - 1; i >= 0; i--)
+        {
+            // a list takes its old place once FM has laid it out
+            var t = _scrolling[i];
+            if (++t.AtLooks < 3) continue;
+            t.Scroll.scrollOffset = new Vector2(0, t.At);
+            _scrolling.RemoveAt(i);
+        }
+        if (_making.Count == 0) return true;
+        long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
+        while (_making.Count > 0)
+        {
+            var (key, t) = _making[0];
+            while (t.Left.Count > 0)
+            {
+                var (into, b) = t.Left.Dequeue();
+                Make(t, into, b);
+                if (Stopwatch.GetTimestamp() >= until) break;
+            }
+            if (t.Left.Count > 0) return false;
+            _making.RemoveAt(0);
+            if (_shown.TryGetValue(key, out var old))
+            {
+                if (t.Scroll != null && old.Scroll != null && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
+                Drop(old);
+            }
+            t.El.style.display = DisplayStyle.Flex;
+            _shown[key] = t;
+            if (Stopwatch.GetTimestamp() >= until) break;
+        }
+        return _making.Count == 0;
+    }
+
+    public void Dispose()
+    {
+        foreach (var t in _shown.Values) Drop(t);
+        foreach (var (_, t) in _making) Drop(t);
+        _shown.Clear(); _making.Clear(); _scrolling.Clear();
+        try { Root.RemoveFromHierarchy(); } catch { }
+    }
+
+    private void Drop(Tile t)
+    {
+        foreach (var r in t.News) try { r?.Unbind(true); } catch { }
+        t.News.Clear(); t.Left.Clear();
+        _scrolling.Remove(t);
+        try { t.El?.RemoveFromHierarchy(); } catch { }
+    }
+
+    // ---- what a tile says ---------------------------------------------------------------------------------------------------------
+
+    private static string Sign(Bx b) { var s = new StringBuilder(4096); Sign(s, b); return s.ToString(); }
+    private static void Sign(StringBuilder s, Bx b)
+    {
+        void Of(char c, Named w) { if (w != null) s.Append(c).Append(w.Name).Append(w.Ref != null ? '+' : '-').Append(w.Raw?.Length ?? 0); }
+        s.Append('[').Append(b.X).Append(',').Append(b.Y).Append(',').Append(b.W).Append(',').Append(b.H);
+        if (b.Fill is { } f) s.Append('f').Append(f).Append('/').Append(b.FillA);
+        if (b.Edge is { } e) s.Append('e').Append(e);
+        if (b.Text != null) s.Append('t').Append(b.Text).Append('|').Append(b.Size).Append('|').Append(b.Ink).Append(b.Bold ? 'b' : ' ');
+        Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
+        if (b.Style != null) s.Append('s').Append(b.Style);
+        if (b.Art != null) s.Append('a').Append(b.Art);
+        if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore);
+        if (b.News != null) s.Append('n').Append(b.News is Il2CppObjectBase o ? o.Pointer.ToInt64() : b.News.GetHashCode());
+        if (b.Sig != null) s.Append('g').Append(b.Sig);
+        if (b.Do != null) s.Append('d').Append(b.Do);
+        if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
+        if (b.Kids != null) foreach (var k in b.Kids) Sign(s, k);
+        s.Append(']');
+    }
+
+    // ---- one box --------------------------------------------------------------------------------------------------------------------
+
+    private void Make(Tile t, VisualElement into, Bx b)
+    {
+        Made++;
+        bool tile = into == null;
+        VisualElement e;
+        if (b.Text != null && !b.Plate) e = Words(tile ? Root : into, b);
+        else { e = new VisualElement(); (tile ? Root : into).Add(e); }
+        var s = e.style;
+        s.position = Position.Absolute;
+        s.left = b.X; s.top = b.Y; s.width = b.W; s.height = b.H;
+        if (tile) { e.name = "olr-club-" + b.Key; s.display = DisplayStyle.None; t.El = e; }
+        if (b.Fill is { } f) s.backgroundColor = Hex(f, b.FillA);
+        if (b.Edge is { } c) Border(e, 1, Hex(c, b.EdgeA));
+        if (b.Round > 0) Radius(e, b.Round);
+        bool pick = b.Tip != null || b.Do != null;
+        if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
+
+        if (b.Plate && b.Text != null) Plate(e, b);
+        if (b.Art != null) Picture(e, ClubArt.Get(b.Art));
+        if (b.Shirt != null) Picture(e, ClubArt.Shirt(b.Shirt.Back, b.Shirt.Fore, (int)Math.Round(b.W * Scale(e))));
+        if (b.Style != null) e.AddToClassList(b.Style);
+        if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object); }
+        if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind);
+        if (b.Icon?.Ref is Il2CppSystem.Object who) { var name = b.Icon.Name; e.pickingMode = PickingMode.Ignore; PlayerIcon.For(Row(e, b), who, () => new Tip.Info { Title = name, Note = "FM's player card isn't available here." }); }
+        if (b.News is Il2CppSystem.Object row) News(t, e, row);
+        if (b.Draw != null) { var d = b.Draw; Paint(e, (p, _) => { var pen = new Pen(p); d(pen); pen.End(); }, t.Keep); }
+        if (b.Tip != null)
+        {
+            var info = new Tip.Info { Title = b.TipTitle ?? "", Accent = Hex(0x9DB9DA) };
+            foreach (var (q, v) in b.Tip) info.Row(q, v);
+            Tip.Add(e, (_, __) => info);
+        }
+        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => _do(act), t.Keep); }
+        if (b.Lit) Lit(t, e, b);
+        if (b.Kids == null) return;
+        var home = e;
+        if (b.Scrolls)
+        {
+            var sv = new ScrollView(ScrollViewMode.Vertical);
+            sv.style.width = b.W; sv.style.height = b.H;
+            SlimScroll(sv);
+            float end = 0;
+            foreach (var k in b.Kids) end = Math.Max(end, k.Y + k.H);
+            home = sv.contentContainer;
+            home.style.height = end; home.style.flexShrink = 0;
+            e.Add(sv);
+            t.Scroll = sv;
+        }
+        foreach (var k in b.Kids) t.Left.Enqueue((home, k));
+    }
+
+    private static float Scale(VisualElement e)
+    {
+        float k = e.panel == null ? 1.5f : e.scaledPixelsPerPoint;
+        return float.IsNaN(k) || k < 0.2f || k > 8 ? 1.5f : k;
+    }
+
+    // the faces, badges and icons bring sizes and margins of their own: a row of their own keeps them out of the page's
+    private static VisualElement Row(VisualElement e, Bx b) { e.style.flexDirection = FlexDirection.Row; return e; }
+
+    private static TextAnchor Anchor(Bx b) => b.Wrap ? b.Align < 0 ? TextAnchor.UpperLeft : b.Align > 0 ? TextAnchor.UpperRight : TextAnchor.UpperCenter
+        : b.Align < 0 ? TextAnchor.MiddleLeft : b.Align > 0 ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
+
+    private static TextElement Words(VisualElement into, Bx b)
+    {
+        var l = b.Link is { Is: true } w ? NameLink(into, w.Raw, b.Text, b.Size, Hex(b.Ink), b.Bold, b.Ink) : Lbl(into, b.Text, b.Size, Hex(b.Ink), b.Bold);
+        if (b.Narrow) l.AddToClassList("thematic-sm");
+        var s = l.style;
+        s.unityTextAlign = Anchor(b);
+        s.overflow = Overflow.Hidden;
+        s.whiteSpace = b.Wrap ? WhiteSpace.Normal : WhiteSpace.NoWrap;
+        s.textOverflow = TextOverflow.Ellipsis;
+        s.minWidth = 0; s.flexShrink = 0;
+        return l;
+    }
+
+    private static void Plate(VisualElement e, Bx b)
+    {
+        var l = Lbl(e, b.Text, b.Size, Hex(b.Ink), b.Bold);
+        float w = Math.Min(b.W, Sheet.Wide(b.Text, b.Size, b.Bold) + 8), h = (float)Math.Round(b.Size * 1.45f);
+        var s = l.style;
+        s.position = Position.Absolute;
+        s.left = b.Align < 0 ? 0 : b.Align > 0 ? b.W - w : (b.W - w) / 2; s.top = (b.H - h) / 2; s.width = w; s.height = h;
+        s.unityTextAlign = TextAnchor.MiddleCenter; s.whiteSpace = WhiteSpace.NoWrap;
+        s.backgroundColor = Hex(0x111920, 0.85f);
+        Radius(l, h / 2);
+    }
+
+    private static void Picture(VisualElement e, Texture2D t)
+    {
+        if (t == null) return;
+        e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(t));
+        e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
+    }
+
+    private static void Lit(Tile t, VisualElement e, Bx b)
+    {
+        bool words = b.Text != null;
+        Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : Hex(0xFFFFFF, 0.08f);
+        void Set(bool on) { try { if (words) e.style.color = on ? lit : rest; else e.style.backgroundColor = on ? lit : rest; } catch { } }
+        Action<PointerEnterEvent> a = _ => Set(true);
+        Action<PointerLeaveEvent> z = _ => Set(false);
+        var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);
+        var dz = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(z);
+        t.Keep.Add(a); t.Keep.Add(z); t.Keep.Add(da); t.Keep.Add(dz);
+        e.RegisterCallback(da); e.RegisterCallback(dz);
+    }
+
+    // FM's own row for a news story: its picture, headline and age, and the story on a click
+    private static void News(Tile t, VisualElement e, Il2CppSystem.Object row)
+    {
+        if (_noNews) return;
+        VisualElement el = null;
+        try
+        {
+            _news ??= PlayerIcon.LoadTemplate(NewsGuid, Forever);
+            if (_news == null) { _noNews = true; Note("FM's news row did not load"); return; }
+            var tree = _news.Instantiate();
+            var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
+            el = wrapped.Item1 ?? tree;
+            foreach (var x in new[] { el, tree }) { x.style.position = Position.Absolute; x.style.left = 0; x.style.top = 0; x.style.right = 0; x.style.bottom = 0; }
+            e.Add(el);
+            var view = BindingUtils.GetViewKey(e);
+            if (!view.IsValid()) throw new InvalidOperationException("the page has no place to bind it");
+            var key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrnews"));
+            var span = Fm.Span("newsitem");
+            Fm.B.Set(ref key, ref span, Fm.AsTyped(row));
+            wrapped.Item2?.Bind(ref key);
+            t.News.Add(wrapped.Item2);
+        }
+        catch (Exception x)
+        {
+            _noNews = true;
+            try { el?.RemoveFromHierarchy(); } catch { }
+            Note("news: " + Settings.FirstLine(x.Message));
+        }
+    }
+    internal static bool NewsRows => !_noNews;
+    private static readonly List<object> Forever = new();
+
+    private static void Note(string s) { if (_notes++ < 4) Out.Line("clubview: " + s); }
+
+    // ---- drawing ---------------------------------------------------------------------------------------------------------------------
+
+    // Rectangles and dots of one colour in a row are one shape: fewer calls into the game, fewer triangles.
+    private sealed class Pen : IPen
+    {
+        private readonly Painter2D _p;
+        private uint _c; private float _a; private bool _open;
+        public Pen(Painter2D p) { _p = p; }
+        public void End() { if (!_open) return; _open = false; _p.Fill(FillRule.NonZero); }
+        private void Fill(uint c, float a)
+        {
+            if (_open && c == _c && a == _a) return;
+            End();
+            _c = c; _a = a; _open = true;
+            _p.fillColor = Hex(c, a);
+            _p.BeginPath();
+        }
+        public void Rect(float x, float y, float w, float h, uint c, float a)
+        {
+            Fill(c, a);
+            _p.MoveTo(new Vector2(x, y)); _p.LineTo(new Vector2(x + w, y)); _p.LineTo(new Vector2(x + w, y + h)); _p.LineTo(new Vector2(x, y + h)); _p.ClosePath();
+        }
+        public void Disc(float x, float y, float r, uint c, float a)
+        {
+            End();
+            _p.fillColor = Hex(c, a); _p.BeginPath(); _p.Arc(new Vector2(x, y), r, 0f, 360f); _p.Fill(FillRule.NonZero);
+        }
+        public void Area(float[] v, uint c, float a)
+        {
+            End();
+            _p.fillColor = Hex(c, a); _p.BeginPath(); Along(v); _p.ClosePath(); _p.Fill(FillRule.NonZero);
+        }
+        private void Along(float[] v) { for (int i = 0; i + 1 < v.Length; i += 2) if (i == 0) _p.MoveTo(new Vector2(v[0], v[1])); else _p.LineTo(new Vector2(v[i], v[i + 1])); }
+        private void Stroke(uint c, float a, float w) { End(); _p.strokeColor = Hex(c, a); _p.lineWidth = w; _p.lineJoin = LineJoin.Round; _p.BeginPath(); }
+        public void Path(float[] v, uint c, float a, float w, bool closed = false) { if (v.Length < 4) return; Stroke(c, a, w); Along(v); if (closed) _p.ClosePath(); _p.Stroke(); }
+        public void Ring(float x, float y, float r, uint c, float a, float w) { Stroke(c, a, w); _p.Arc(new Vector2(x, y), r, 0f, 360f); _p.Stroke(); }
+        public void Line(float x0, float y0, float x1, float y1, uint c, float a, float w, bool dashed = false)
+        {
+            Stroke(c, a, w);
+            if (!dashed) { _p.MoveTo(new Vector2(x0, y0)); _p.LineTo(new Vector2(x1, y1)); }
+            else
+            {
+                float len = Mathf.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+                for (float d = 0; d < len; d += 8)
+                {
+                    float q = d / len, z = Math.Min(len, d + 4) / len;
+                    _p.MoveTo(new Vector2(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q)); _p.LineTo(new Vector2(x0 + (x1 - x0) * z, y0 + (y1 - y0) * z));
+                }
+            }
+            _p.Stroke();
+        }
+    }
+}

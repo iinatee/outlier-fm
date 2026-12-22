@@ -40,15 +40,15 @@ internal static class ClubPlan
 
     private static void Banner(Bx page, ClubFacts f, float w)
     {
-        var b = page.Add(new Bx { Key = "banner", W = w, H = 112 });
+        var b = page.Add(new Bx { Key = "banner", W = w, H = 112, Sig = $"{f.Colour}" });
         uint a = Tint(f.Colour, 0.27), m = Tint(f.Colour, 0.18), l = Tint(f.Colour, 0.06);
         b.Draw = p => { Fade(p, w, 111, (0, a), (0.24f, m), (0.55f, l), (0.85f, Tile), (1, Tile)); p.Rect(0, 111, w, 1, f.Colour ?? Line, f.Colour == null ? 0.12f : 0.35f); };
         b.Add(new Bx { X = 22, Y = 12, W = 88, H = 88, Badge = f.Club });
-        float big = Wide(f.Club.Name, 26, true) + 4, under = (f.Nation.Named ? 42 + Wide(f.Nation.Name, 14) : 0) + (f.Founded != "" ? Wide("Founded " + f.Founded, 14) + 4 : 0);
+        float big = Wide(f.Club.Name, 26, true) + 4, under = (f.Nation.Is ? 42 + Wide(f.Nation.Name, 14) : 0) + (f.Founded != "" ? Wide("Founded " + f.Founded, 14) + 4 : 0);
         float nameW = Math.Max(Math.Max(180, under), big <= 430 ? big : Math.Min(560, Wide(f.Club.Name, 21, true) + 4));
         T(b, 130, 20, nameW, f.Club.Name, big > 430 ? 21 : 26, White, true);
         float x = 130;
-        if (f.Nation.Named)
+        if (f.Nation.Is)
         {
             b.Add(new Bx { X = x, Y = 65, W = 20, H = 20, Badge = f.Nation });
             T(b, x + 28, 65, Wide(f.Nation.Name, 14) + 4, f.Nation.Name, 14, 0xD6DBE1);
@@ -62,7 +62,7 @@ internal static class ClubPlan
         {
             var k = f.Kits[i];
             if (k == null) continue;
-            b.Add(new Bx { X = right - 58, Y = 15, W = 58, H = 58, Draw = p => Shirt(p, 0, 0, 58, k.Back, k.Fore) });
+            b.Add(new Bx { X = right - 58, Y = 15, W = 58, H = 58, Shirt = k });
             T(b, right - 68, 77, 78, names[i], 12, Soft, false, 0);
             right -= 80;
         }
@@ -107,7 +107,7 @@ internal static class ClubPlan
             uint c = g.Result == 1 ? Win : g.Result == -1 ? Loss : Draw;
             var b = t.Add(new Bx { X = 16 + i * (cw + gap), Y = 132, W = cw, H = 98, Fill = Mix(Tile, c, 0.13), Round = 6, TipTitle = g.Opp.Name, Tip = new() { ("Score", Or(g.Score)), ("Played", (g.Neutral ? "Neutral ground" : g.Home ? "Home" : "Away") + (g.Day == "" ? "" : ", " + g.Day)), ("Competition", Or(g.Comp.Name)) } });
             b.Add(new Bx { W = cw, H = 3, Fill = c });
-            b.Add(new Bx { X = (cw - 26) / 2, Y = 13, W = 26, H = 26, Badge = g.Opp });
+            b.Add(new Bx { X = (cw - 28) / 2, Y = 13, W = 28, H = 28, Badge = g.Opp });
             T(b, 0, 43, cw, Or(g.Score), 15, White, true, 0);
             b.Add(new Bx { X = cw / 2 - 19, Y = 69, W = 15, H = 20, Text = g.Place, Size = 12, Ink = Soft, Align = 1 });
             b.Add(new Bx { X = cw / 2 + 2, Y = 71, W = 16, H = 16, Badge = g.Comp });
@@ -120,7 +120,7 @@ internal static class ClubPlan
             var g = f.Next[i]; float ry = 263 + i * row, mid = ry + row / 2;
             if (i > 0) Hair(t, 16, ry, iw - 32);
             T(t, 16, mid - 9, 56, ClubRead.ShortDay(g.Day), 13, Soft);
-            t.Add(new Bx { X = 74, Y = mid - 11, W = 21, H = 21, Badge = g.Opp });
+            t.Add(new Bx { X = 74, Y = mid - 11, W = 20, H = 20, Badge = g.Opp });
             T(t, 105, mid - 10, iw - 105 - 80, g.Opp.Name, 14, Txt, false, -1, g.Opp);
             T(t, iw - 70, mid - 9, 20, g.Place, 13, Soft, false, 0);
             t.Add(new Bx { X = iw - 36, Y = mid - 10, W = 20, H = 20, Badge = g.Comp });
@@ -137,7 +137,7 @@ internal static class ClubPlan
             if (i > 0) Hair(t, 16, ry, iw - 32, 0.12f);
             var p = i < f.People.Count ? f.People[i] : null;
             if (p == null) continue;
-            bool there = p.P.Named;
+            bool there = p.P.Is;
             if (there) t.Add(new Bx { X = 16, Y = mid - 26, W = 52, H = 52, Face = p.P });
             else t.Add(new Bx { X = 16, Y = mid - 26, W = 52, H = 52, Fill = Bar, Round = 26 });
             float bw = Math.Max(Wide(p.Big, 14, true), Wide(p.Small, 12)) + 6, tx = 82, tw = iw - tx - 16 - bw - 8;
@@ -173,9 +173,9 @@ internal static class ClubPlan
             var l = i < f.Leaders.Count ? f.Leaders[i] : null;
             if (l == null) continue;
             float lx = i * lw + 16, vw = l.Value == "" ? 0 : Math.Max(34, Wide(l.Value, l.Ink != null ? 15 : 19, true) + (l.Ink != null ? 14 : 4));
-            if (l.P.Named) t.Add(new Bx { X = lx, Y = HeadH + 11, W = 40, H = 40, Face = l.P });
+            if (l.P.Is) t.Add(new Bx { X = lx, Y = HeadH + 11, W = 40, H = 40, Face = l.P });
             T(t, lx + 52, HeadH + 11, lw - 84 - vw, l.What, 12, Soft);
-            if (l.P.Named) Player(t, lx + 52, HeadH + 41, lw - 88 - vw, l.P, 0, 14, true);
+            if (l.P.Is) Player(t, lx + 52, HeadH + 41, lw - 88 - vw, l.P, 0, 14, true);
             else T(t, lx + 52, HeadH + 31, lw - 84, "Nobody yet", 14, Mute);
             if (vw > 0) T(t, (i + 1) * lw - 16 - vw, HeadH + (l.Ink != null ? 20 : 17), vw, l.Value, l.Ink != null ? 15 : 19, l.Ink ?? White, true, 1).Plate = l.Ink != null;
         }
@@ -213,7 +213,7 @@ internal static class ClubPlan
             cx = Math.Clamp(cx, room / 2 + 2, iw - room / 2 - 2);
             bool gk = (m.In | m.Out) % 2 == 1;
             var mm = m;
-            b.Add(new Bx { X = cx - s / 2, Y = ty, W = s, H = s, Draw = p => Shirt(p, 0, 0, s, gk ? 0xE6EBF2 : _kit.Back, gk ? 0x3B5BA5 : _kit.Fore) });
+            b.Add(new Bx { X = cx - s / 2, Y = ty, W = s, H = s, Shirt = gk ? Keeper : _kit });
             if (m.No > 0) b.Add(new Bx { X = cx - s / 2, Y = ty + 11, W = s, H = 17, Text = m.No.ToString(Inv), Size = 12, Ink = gk ? 0x3B5BA5 : _kit.Fore, Bold = true, Align = 0 });
             string n = m.Shirt != "" ? m.Shirt : m.P.Name;
             T(b, cx - room / 2, ty + s, room, n, Wide(n, 12, true) > room ? 11 : 12, White, true, 0);
@@ -237,6 +237,7 @@ internal static class ClubPlan
         return o;
     }
     // the home shirt, for the pitches of the page being made
+    private static readonly Kit Keeper = new() { Back = 0xE6EBF2, Fore = 0x3B5BA5 };
     [ThreadStatic] private static Kit _kitNow;
     private static Kit _kit => _kitNow ?? new Kit { Back = 0x9DB3CC, Fore = 0x15181C };
     internal static void Wear(Kit k) => _kitNow = k;
@@ -277,7 +278,7 @@ internal static class ClubPlan
             Hair(t, 14, ry, iw - 28);
             int pos = m.In != 0 ? m.In : m.Out;
             Pill(t, cPos, mid, 44, 19, Or(Spots.Name(pos)), Spots.Colour(pos), 11);
-            Player(t, cName, mid, cScore - cName - 8, m.P, FaceSize.Row - 2, 13);
+            Player(t, cName, mid, cScore - cName - 8, m.P, FaceSize.Small, 13);
             if (m.Score is not { } s) { T(t, cScore, mid - 9, iw - 14 - cScore, m.Why, 12, Mute); continue; }
             Pill(t, cScore, mid, 34, 19, s.ToString(Inv), Scale.Band(s), 12, Deep);
             if (m.Pct is not { } q) continue;
@@ -371,8 +372,8 @@ internal static class ClubPlan
             var m = rows[i]; float mid = ry + row / 2;
             Hair(t, 16, ry, iw - 32);
             Player(t, 16, mid, iw - 16 - 16 - 84 - 32, m.P, FaceSize.Row, 14);
-            t.Add(new Bx { X = iw - 16 - 84 - 23, Y = mid - 10.5f, W = 21, H = 21, Badge = m.Club });
-            if (m.Club.Named) t.Add(new Bx { X = iw - 16 - 84 - 26, Y = mid - 14, W = 28, H = 28, TipTitle = m.Club.Name, Tip = new() { (name == "In" ? "Signed from" : "Sold to", m.Club.Name) } });
+            t.Add(new Bx { X = iw - 16 - 84 - 23, Y = mid - 10.5f, W = 20, H = 20, Badge = m.Club });
+            if (m.Club.Is) t.Add(new Bx { X = iw - 16 - 84 - 26, Y = mid - 14, W = 28, H = 28, TipTitle = m.Club.Name, Tip = new() { (name == "In" ? "Signed from" : "Sold to", m.Club.Name) } });
             T(t, iw - 16 - 84, mid - 10, 84, m.Shown, 14, Txt, true, 1);
         }
     }
@@ -404,6 +405,7 @@ internal static class ClubPlan
 internal static class LeagueGraph
 {
     private static List<Season> Shown(IReadOnlyList<Season> all, int most) => all.Where(s => s.Place > 0).Skip(Math.Max(0, all.Count(s => s.Place > 0) - most)).ToList();
+    private static string Said(IEnumerable<Season> s) => string.Join(",", s.Select(q => q == null ? "" : $"{q.Level}.{q.Place}.{q.Teams}.{q.Fate}"));
     private static uint Ink(Season s) => s.Fate == 1 ? Win : s.Fate == 2 ? Loss : s.Place == 1 && s.Level <= 1 ? Gold : Before;
     internal static string ShortYear(string y)
     {
@@ -441,7 +443,7 @@ internal static class LeagueGraph
         float left = Math.Clamp(s.Max(q => Wide(q.CompShort, 12, true)) + 12, 30, 104);
         var g = Of(s, left, 0, w, h - 20, 8, 12);
         Bands(t, g, s, x, y, 12);
-        t.Add(new Bx { X = x, Y = y, W = w, H = h - 20, Draw = p =>
+        t.Add(new Bx { X = x, Y = y, W = w, H = h - 20, Sig = Said(s), Draw = p =>
         {
             p.Path(s.SelectMany((q, i) => new[] { g.X(i), g.Y(q.Level, q.Place) }).ToArray(), Steel, 1, 2);
             for (int i = 0; i < s.Count; i++) p.Disc(g.X(i), g.Y(s[i].Level, s[i].Place), Ink(s[i]) == Before ? 3 : 4.5f, Ink(s[i]), 1);
@@ -473,7 +475,7 @@ internal static class LeagueGraph
         var g = Of(s, left, 6, w, bottom, 16, 24, o.Where(q => q != null));
         Bands(t, g, s.Concat(o.Where(q => q != null)).ToList(), x, y, 13);
         int from = began <= 0 ? -1 : s.FindIndex(q => ClubRead.YearOf(q.Year) >= began);
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h - 20 });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h - 20, Sig = $"{Said(s)}/{Said(o)}/{from}/{accent}" });
         b.Draw = p =>
         {
             if (from > 0) { float bx = (g.X(from - 1) + g.X(from)) / 2; p.Line(bx, g.T, bx, g.B, accent, 0.7f, 1.3f, true); }

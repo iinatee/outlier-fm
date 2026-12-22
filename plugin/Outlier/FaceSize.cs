@@ -14,7 +14,10 @@ internal static class FaceSize
 
     // The three sizes, and which of them a picture asked for at this size is.
     public static readonly float[] All = { Row, Small, Tiny };
-    public static int Kind(float size) => size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
+    // 0.10.15: the club pages' own (ClubPlan, ClubHistoryPlan). A picture is made in one of these only once a page asks for it.
+    public static readonly float[] More = { 16f, 28f, 34f, 40f, 52f, 88f };
+    public static float At(int kind) => kind < All.Length ? All[kind] : More[kind - All.Length];
+    public static int Kind(float size) => Array.IndexOf(More, size) is >= 0 and var i ? All.Length + i : size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
 
     // A picture is sharp only where one of its points falls on one of the screen's, so it is shown a whole number of the
     // screen's points wide (24 units at 21:9 are 36.6 points: rows would show it 36 or 37 wide by where they stand, a copy

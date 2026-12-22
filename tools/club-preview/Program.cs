@@ -10,7 +10,7 @@ using Outlier;
 //   NAME.html   the page, to be looked at in a browser (a stand-in font, a fifth larger to come out as wide as FM's)
 //   NAME.tree   every box as a line for the Yoga driver (tools/page-sim/engine/drv on the project's share), as ClubView makes them
 //   NAME.boxes  what each box should be: x, y, w, h in its parent, and its words with their size (for the width check)
-// PICTURES: a folder of pictures for the faces and badges (a Who's Ref is a file's name there).
+// PICTURES: a folder of pictures for the faces and badges (a Named's Ref is a file's name there).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
@@ -45,13 +45,14 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
     if (b.Text != null || b.Scrolls) s.Append("overflow:hidden;");
     o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
-    string Pic(Who w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
+    string Pic(Named w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
     if (b.Face != null) o.Append(Pic(b.Face, "f"));
     if (b.Badge != null) o.Append(Pic(b.Badge, "c"));
     if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
     if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
     if (b.News is string n) o.Append($"<b class=nw>{WebUtility.HtmlEncode(n)}</b>");
     if (b.Icon != null) o.Append("<svg class=hi viewBox='0 0 16 22' fill='#9AA6B5'><circle cx='8' cy='7' r='3.2'/><path d='M2 16.5c0-3.3 2.500-5 6-5s6 1.700 6 5z'/></svg>");
+    if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Text != null)
         o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");

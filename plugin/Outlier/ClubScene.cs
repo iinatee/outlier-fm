@@ -23,12 +23,14 @@ internal sealed class Bx
     public uint Ink = Sheet.Txt;
     public bool Bold, Narrow, Wrap, Plate;     // Narrow: FM's condensed heading face; Plate: a dark ground, round ends, behind the words only
     public sbyte Align = -1;                   // -1 left, 0 middle, 1 right
-    public Who Link;                           // the words are FM's link to it, where the name has one
-    public Who Face, Badge, Icon;              // a player's picture, a club's (or competition's) badge, FM's hover icon: fills the box
+    public Named Link;                           // the words are FM's link to it, where the name has one
+    public Named Face, Badge, Icon;              // a player's picture, a club's (or competition's) badge, FM's hover icon: fills the box
     public string Style;                       // one of FM's icon classes: fills the box
     public string Art;                         // one of Outlier's own pictures (ClubArt)
+    public Kit Shirt;                          // a shirt in a kit's colours: fills the box
     public object News;                        // FM's row for a news story: fills the box
     public Action<IPen> Draw;
+    public string Sig;                         // what the drawing depends on and no other field of the tile says (ClubView makes only changed tiles again)
     public string Do;                          // what a click does (the page's Clicked)
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
@@ -39,13 +41,14 @@ internal sealed class Bx
 }
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
-internal sealed class Who
+internal sealed class Named
 {
     public string Raw = "", Name = "";
     public object Ref;
-    public bool Named => !string.IsNullOrEmpty(Name);
-    public Who() { }
-    public Who(string name) { Raw = Name = name; }
+    public byte Kind;                          // whose badge: 0 a team's, 1 a club's, 2 a competition's, 3 a nation's flag
+    public bool Is => !string.IsNullOrEmpty(Name);
+    public Named() { }
+    public Named(string name) { Raw = Name = name; }
 }
 
 internal interface IPen
@@ -69,7 +72,7 @@ internal static class Sheet
     internal static Bx Box(Bx p, float x, float y, float w, float h) => p.Add(new Bx { X = x, Y = y, W = w, H = h });
 
     // One line of text: y is the top of its line, a third taller than the letters
-    internal static Bx T(Bx p, float x, float y, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1, Who link = null) =>
+    internal static Bx T(Bx p, float x, float y, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1, Named link = null) =>
         p.Add(new Bx { X = x, Y = y, W = w, H = Mathf_(size * 1.4f), Text = s ?? "", Size = size, Ink = ink, Bold = bold, Align = align, Link = link });
 
     private static float Mathf_(float v) => (float)Math.Ceiling(v);
@@ -110,9 +113,9 @@ internal static class Sheet
     }
 
     // picture, hover icon, name: what every row of a player begins with. Returns where the name ends.
-    internal static void Player(Bx row, float x, float mid, float w, Who p, float face, float size, bool bold = false, uint ink = Txt)
+    internal static void Player(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt)
     {
-        if (p == null || !p.Named) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
+        if (p == null || !p.Is) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
         if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 8; w -= face + 8; }
         if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
         T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, p.Name, size, ink, bold, -1, p);
@@ -184,7 +187,7 @@ internal static class Sheet
     // Colour to colour, left to right, in opaque strips that lap over each other (no seams where a strip ends between points)
     internal static void Fade(IPen p, float w, float h, params (float At, uint C)[] stops)
     {
-        const int n = 96;
+        const int n = 48;
         for (int i = 0; i < n; i++)
         {
             float t = (i + 0.5f) / n; int k = 0;
