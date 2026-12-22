@@ -342,9 +342,14 @@ internal static class Charts
     //      anchor, so the label grows away from the chart edge, never towards it);
     //   3. name alone still too wide -> scale the name's font down to fit (never below 11 px), never wrap, never cut.
     // Top/bottom labels are checked the same way against twice the distance to the nearer edge.
+    // 0.10.13 (Nathan's 0.10.12 shot of the next opposition's Overview, FM's General Performance pizza in a 292-unit
+    // chart: names still 4-5 px too wide at 11 px, centred under their figure, so they spilled out of their room on both
+    // sides: cut at the tile's edge, over the bottom label): between 2 and 3, the name in FM's short terms
+    // (StatShort: "Expected Goals Against per Game" -> "xGA/Game"); FM's own words come back if FM puts them back with
+    // other data. A label that fits stacked keeps FM's words, as before.
     private const float FitPad = 4f;      // keep labels this far inside the chart rect
     private const float MinFont = 11f;
-    private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; }
+    private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; public string Full, Short; }
     private static readonly Dictionary<IntPtr, Fit> Fits = new();
     private static readonly HashSet<string> FitWarned = new();
     private static int _fitNotes;
@@ -356,7 +361,7 @@ internal static class Charts
         var cb = ch.worldBound;
         if (float.IsNaN(cb.width) || cb.width < 40) return;
         if (Fits.Count > 4000) Fits.Clear();
-        int stacked = 0, shrunk = 0;
+        int stacked = 0, shrunk = 0, shortened = 0;
         for (int i = 0; i < labels.Count; i++)
         {
             var el = labels[i]?.m_element;
@@ -369,6 +374,17 @@ internal static class Charts
 
             var dir = root.resolvedStyle.flexDirection;
             Fits.TryGetValue(root.Pointer, out var f);
+            // 0.10.13: FM wrote the label's name again where Outlier had put the short form: the same stat (FM's own
+            // words back) takes the short form again; another stat is measured afresh
+            if (f != null && f.Short != null)
+            {
+                string now = name.text ?? "";
+                if (now != f.Short)
+                {
+                    if (now == f.Full) { name.text = f.Short; continue; }
+                    f.Short = f.Full = null;
+                }
+            }
             // FM moved this label (new data / picker / resize / hover): keep the stacked-or-row choice (0.7.54, Nathan 18:18
             // "the text bugs when hovered over": un-stacking here and re-stacking a tick later flipped labels on hover);
             // only a scaled font is undone, to be measured again on FM's size.
@@ -428,6 +444,12 @@ internal static class Charts
             float textRoom = room - name.resolvedStyle.marginLeft - name.resolvedStyle.marginRight;
             if (need > room + 0.5f && textW > 1f)
             {
+                // 0.10.13: FM's short terms first (at FM's own size), measured again next tick
+                if (f.Short == null && f.Font <= 0)
+                {
+                    string full = name.text ?? "", sh = StatShort.Short(full);
+                    if (sh.Length > 0 && sh != full) { f.Full = full; f.Short = sh; name.text = sh; shortened++; continue; }
+                }
                 float cur = name.resolvedStyle.fontSize;
                 float target = Mathf.Max(MinFont, Mathf.Floor(cur * textRoom / textW * 2f) / 2f);
                 if (target < cur - 0.01f) { name.style.fontSize = target; f.Font = target; shrunk++; continue; }
@@ -451,8 +473,8 @@ internal static class Charts
             if ((outL > 0.5f || outR > 0.5f || outT > 14f || outB > 14f) && FitWarned.Add("out:" + name.text))
                 Out.Line($"charts: label '{name.text}' outside its chart by L{outL:0.0} R{outR:0.0} T{outT:0.0} B{outB:0.0} px");
         }
-        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 4)
-            Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shrunk} font-scaled");
+        if ((stacked > 0 || shrunk > 0 || shortened > 0) && _fitNotes++ < 4)
+            Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shortened} in FM's short terms, {shrunk} font-scaled");
     }
 
     // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.
