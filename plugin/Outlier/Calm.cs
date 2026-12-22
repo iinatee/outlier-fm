@@ -165,6 +165,7 @@ internal static class ScreenTime
         try { if (ProcTime.IsCard(root) || ProcTime.Contains(root)) return; } catch { }   // the Continue card has its own line
         float now = Time.realtimeSinceStartup;
         Calm.Screen($"{via} #{root.name}", true);
+        Census.Soon();   // 0.10.15
         if (_root != null) Finish(now, "another screen opened");
         if (_lines >= MaxLines && _compLines >= MaxComp) return;
         _root = root; _name = root.name ?? ""; _via = via; _t0 = now; _next = 0; _end = now + 6f; _attached = false;

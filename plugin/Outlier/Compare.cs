@@ -38,7 +38,7 @@ internal static class Compare
     {
         if (_block != null && _block.Pointer == sw.Pointer) return;
         _block = sw;
-        _stats = null; _lv = _rv = null;
+        _stats = null; _lv = _rv = null; _misses = 0; _next = _checkAt = 0;
         Reset();
     }
 
@@ -55,13 +55,13 @@ internal static class Compare
     public static void Tick(float now)
     {
         if (_block == null || now < _next) return;
-        _next = now + 0.25f;
+        _next = _built || !League.Ready ? now + 0.25f : now;   // 0.10.15: every frame until it is there
         try
         {
             if (_block.panel == null) { _block = null; Reset(); return; }
             if (!League.Ready) return;
             if (_stats == null || _stats.panel == null) _stats = Find(_block, "Statistics", 0);
-            if (_stats == null) return;
+            if (_stats == null) { _next = now + 0.1f; return; }
 
             // Who is being compared (re-checked every second: the user can swap either player).
             if (_l == null || now >= _checkAt)
@@ -72,7 +72,7 @@ internal static class Compare
                 if (lv == null || rv == null)
                 {
                     if (_notes++ < 6) Out.Line($"compare: players not found (left {(lv != null ? lw : "none")}, right {(rv != null ? rw : "none")})");
-                    _next = now + 3f;
+                    _next = now + (_misses++ < 20 ? 0.05f : 3f);
                     return;
                 }
                 bool same = _lv != null && _rv != null && Same(lv, _lv) && Same(rv, _rv);
@@ -81,7 +81,7 @@ internal static class Compare
                     Reset();
                     _lv = lv; _rv = rv;
                     _l = Ask(lv, lw); _r = Ask(rv, rw);
-                    _since = now;
+                    _since = now; _still.Clear(); _misses = 0;
                     return;
                 }
             }
@@ -92,7 +92,7 @@ internal static class Compare
                 Keep.Clear();
                 Build();
             }
-            if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || now - _since > 2f))
+            if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || _still.Look(_l.Got * 1000L + _r.Got, now) && _l.Got > 0 && _r.Got > 0 || now - _since > 2f))
             {
                 // 0.10.14: each player against their own league's (read the first time one of its players is looked at)
                 _l.Pool = OtherLeagues.For(_l.Whose, Hover.Template(_l.Values));
@@ -124,6 +124,8 @@ internal static class Compare
     }
 
     private static float _checkAt;
+    private static readonly Still _still = new();   // 0.10.15
+    private static int _misses;
     private static int _lensSeen;
 
     private static bool Same(TypedValue a, TypedValue b)

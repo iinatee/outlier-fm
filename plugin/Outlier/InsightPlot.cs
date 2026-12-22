@@ -16,7 +16,7 @@ namespace Outlier;
 // it back. Nothing here is on during a match (Projection isn't either). Logged as "insight:".
 internal static class InsightPlot
 {
-    private const float Wait = 1.2f, LookEvery = 0.25f;
+    private const float Wait = 1.2f, Quiet = 0.2f, LookEvery = 0.25f;
     internal const string View = "DataHubGraphs";
 
     internal sealed class Source
@@ -37,6 +37,7 @@ internal static class InsightPlot
         public InsightScene.Scene Scene;
         public float From = -1f, LookAt;
         public bool Shown, Complete, Seen;
+        public readonly Still Still = new();
         public long Sig = long.MinValue, Data;
         public float W, H;
         public int Hot = -1, HotFrame;
@@ -197,7 +198,8 @@ internal static class InsightPlot
         var pts = Points(g.Src, out bool complete);
         complete &= tint.Settled;
         long full = unchecked(sig * 31 + pts.Count(p => !string.IsNullOrEmpty(p.Name)));
-        bool ready = complete || now - g.From > Wait;
+        // 0.10.15: what isn't on its way is not waited for (1.2 s a graph in his 0.10.14 log)
+        bool ready = complete || g.Still.Look(full, now, Quiet) || now - g.From > Wait;
         if (!ready) return false;
         if (g.Shown && !sized && g.Sig == (complete ? sig : full)) return false;
         g.Complete = complete;

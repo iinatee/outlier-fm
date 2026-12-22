@@ -26,18 +26,17 @@ internal static class RatingStrip
     {
         public TypedValue Src;
         public readonly RatingForm.Match R = new();
-        public int Got;
     }
-    private const int Asks = 4;
     private const float H = 18f;
 
     private static VisualElement _row, _strip;
     private static TypedValue _player;
     private static int _notes, _gotVer, _builtVer = -1, _ratVer, _state, _listsIn;
     private static float _next, _checkAt, _askedAt, _builtAt, _since;
-    private static bool _broken, _shown;
+    private static bool _broken, _shown, _listGot;
     private static readonly List<M> Rows = new();
     private static readonly Queue<M> ToAsk = new();
+    private static readonly Answers _ans = new("ratingstrip");   // 0.10.15
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     private static List<RatingForm.Match> _order = new();
 
@@ -57,6 +56,7 @@ internal static class RatingStrip
     {
         Fm.Release(Handles);
         Rows.Clear(); ToAsk.Clear(); _order = new();
+        _ans.Clear(); _listGot = false;
         _player = null; _state = 0; _listsIn = 0; _builtVer = -1;
         if (_strip != null) _strip.style.display = DisplayStyle.None;
         _shown = false;
@@ -75,14 +75,15 @@ internal static class RatingStrip
         try
         {
             if (_row.panel == null) { Drop(); return; }
-            if (ToAsk.Count > 0 && Idle.Take(now, out long until))
+            if (ToAsk.Count > 0)
             {
+                long until = Idle.ForPage();   // 0.10.15: on screen and waited for
                 bool first = true;
                 while (ToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until)) { first = false; Ask(ToAsk.Dequeue()); }
-                if (ToAsk.Count == 0) { _askedAt = now; _next = 0; }
+                if (ToAsk.Count == 0) _next = 0;
             }
             if (now < _next) return;
-            _next = now + 0.25f;
+            _next = _builtVer >= 0 ? now + 0.25f : now;   // 0.10.15: every frame until the bars are there
             if (now >= _checkAt)
             {
                 // re-checked every second: the profile's arrows move to another player on the same page (as ProfileFill)
@@ -91,6 +92,7 @@ internal static class RatingStrip
                 if (p == null)
                 {
                     if (now - _since > 5f) { Note("no player above the row: nothing shown"); _checkAt = now + 5f; }
+                    else if (now - _since < 1f) _checkAt = now + 0.03f;   // 0.10.15: FM binds the row a frame or two later
                     return;
                 }
                 if (_player == null || !Same(p, _player))
@@ -118,18 +120,19 @@ internal static class RatingStrip
                             ToAsk.Enqueue(m);
                         }
                         _next = 0;
+                        _ans.Clear(); _listGot = true;
                     }));
                     Note($"player from {where}: form list asked");
                     return;
                 }
             }
             if (_state != 1) return;
-            if (_listsIn < 1 && now - _askedAt < 3f) return;
+            if (_listsIn < 1 && now - _askedAt < 3f || !_listGot && now - _askedAt < 0.3f) return;   // FM may answer null first
             if (ToAsk.Count > 0) return;
-            bool all = Rows.All(m => m.Got >= Asks);
-            if (!all && now - _askedAt < 3f) return;
+            // 0.10.15: a figure FM never sends no longer holds the bars for 3 s (Answers)
+            if (_builtVer < 0 && !_ans.Settled(now, true, 3f)) return;
             if (_builtVer == _gotVer && _ratVer == Ratings.Version) return;   // the league read moves the colours' limits
-            if (_builtVer >= 0 && now - _builtAt < 2f) return;
+            if (_builtVer >= 0 && now - _builtAt < 0.5f) return;
             _builtVer = _gotVer; _ratVer = Ratings.Version; _builtAt = now;
             Build();
         }
@@ -153,7 +156,8 @@ internal static class RatingStrip
         void Q(string path, Action<TypedValue> sink)
         {
             bool done = false, got = false;   // a value after a first null answer is still taken
-            Handles.Add(Fm.Request(m.Src, path, v => { if (got) return; if (!done) { done = true; m.Got++; } if (v == null) return; got = true; _gotVer++; try { sink(v); } catch { } }));
+            _ans.Sent(path);
+            Handles.Add(Fm.Request(m.Src, path, v => { if (got) return; if (!done) { done = true; _ans.In(path); } if (v == null) return; got = true; _gotVer++; try { sink(v); } catch { } }));
         }
         string S(TypedValue v) { try { return Fm.Text(v?.AsString() ?? ""); } catch { return ""; } }
         Q("MatchRating", v => { var x = Fm.Num(v); m.R.Rating = x == null ? float.NaN : RatingForm.Norm(x.Value); });

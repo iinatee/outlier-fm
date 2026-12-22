@@ -140,6 +140,8 @@ internal static class Loans
     // 0.7.81: answers that came in (the summary's texts are made again only after one), and the selected player FM's
     // panel shows (the name is asked again only when it is another player; it was asked every 0.6 s)
     private static int _gotVer, _sumVer = -1;
+    private static readonly Still _still = new();   // 0.10.15
+    private static bool _making;
     private static Il2CppSystem.Object _selObj;
     private static int _notes, _askFailNotes;
     private static readonly List<object> Keep = new();
@@ -211,7 +213,7 @@ internal static class Loans
             if (ToAsk.Count > 0) AskSome(until);
         }
         if (now < _next) return;
-        _next = now + 0.4f;
+        _next = now + (_making ? 0.03f : 0.4f);   // 0.10.15: often until the figures are there
         if (_sum != null && _sum.panel == null) _sum = null;
         if (_chart != null && _chart.panel == null) _chart = null;
         if (_sum == null && _chart == null) { if (_count != -1) { Fm.Release(Handles); Fm.Release(SelHandles); Rows.Clear(); RowAsk.Clear(); _selObj = null; _count = -1; _table = null; DropDivs(false); } return; }
@@ -249,11 +251,12 @@ internal static class Loans
                 RowAsk.Enqueue((row, p));   // asked from Tick (AskRows)
             }
             _askedAt = Rows.Count == 0 ? now : float.PositiveInfinity;
-            _gotVer++;
+            _gotVer++; _still.Clear(); _making = true;
             Note($"reading {Rows.Count} loanees");
             return;
         }
-        bool ready = RowAsk.Count == 0 && (Rows.All(p => p.Name != "" && !float.IsNaN(p.Apps) && p.Agreed != "") || now - _askedAt > 3f);
+        bool ready = RowAsk.Count == 0 && (_still.Look(_gotVer, now) && Rows.All(p => p.Name != "") || Rows.All(p => p.Name != "" && !float.IsNaN(p.Apps) && p.Agreed != "") || now - _askedAt > 3f);
+        _making = !ready;
         if (!ready) return;
         if (_sum != null) Summary(now);
         if (_chart != null) Chart(now);

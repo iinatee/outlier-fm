@@ -30,6 +30,8 @@ internal static class ProfileFill
     private static int _asked, _got, _lensSeen, _notes;
     private static float _since, _next, _checkAt;
     private static bool _built, _fitting;
+    private static readonly Still _still = new();   // 0.10.15
+    private static int _misses;
     private static float _h, _fitH, _fitSince;
     private static int _fitTries;
     private const float MinH = 140f, MaxH = 220f;
@@ -48,7 +50,7 @@ internal static class ProfileFill
         Reset();
         _text = text;
         _host = text.hierarchy.parent;
-        _player = null;
+        _player = null; _misses = 0; _next = _checkAt = 0;
         _full = false;
     }
 
@@ -73,7 +75,7 @@ internal static class ProfileFill
         Reset();
         _text = row;
         _host = row;
-        _player = null;
+        _player = null; _misses = 0; _next = _checkAt = 0;
         _full = true;
         if (_notes++ < 12) Out.Line("profilefill: Performance Data tile taken over by Outlier's data view");
     }
@@ -96,7 +98,7 @@ internal static class ProfileFill
     {
         if (_fitting) Fit(now);   // every frame until the strip fits its box (one or two frames)
         if (_text == null || now < _next) return;
-        _next = now + 0.25f;
+        _next = _built || !League.Ready ? now + 0.25f : now;   // 0.10.15: every frame until it is there
         try
         {
             if (_text.panel == null || _host == null) { Reset(); _text = _host = null; _player = null; return; }
@@ -106,7 +108,7 @@ internal static class ProfileFill
                 // Re-checked every second: the profile's arrows move to another player in the same tile.
                 _checkAt = now + 1f;
                 var p = Fm.Context(_host, "player", out var where) ?? Fm.Context(_host, "person", out where);
-                if (p == null) { if (_notes++ < 4) Out.Line("profilefill: no player binding above FM's sentence"); _checkAt = now + 5f; return; }
+                if (p == null) { if (_notes++ < 4) Out.Line("profilefill: no player binding above FM's sentence"); _checkAt = now + (_misses++ < 20 ? 0.05f : 5f); return; }
                 if (_player == null || !Same(p, _player))
                 {
                     Reset();
@@ -117,7 +119,7 @@ internal static class ProfileFill
                 }
             }
             if (_built && _lensSeen != League.LensVersion) { Reset(); _built = true; Build(); return; }
-            if (!_built && (_got >= _asked || now - _since > 1.5f))
+            if (!_built && (_got >= _asked || _still.Look(_got, now) && _got > 0 || now - _since > 1.5f))
             {
                 var t = _values == null ? null : Hover.Template(_values);
                 _pool = OtherLeagues.For(_whose, t);
@@ -154,7 +156,7 @@ internal static class ProfileFill
         var vals = new float[fields.Length];
         for (int i = 0; i < vals.Length; i++) vals[i] = float.NaN;
         _values = vals;
-        _asked = _got = 0;
+        _asked = _got = 0; _still.Clear();
         _since = now;
         _whose = OtherLeagues.Ask(player, Handles);
         _pool = null;
