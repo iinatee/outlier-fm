@@ -26,7 +26,7 @@ internal static class Guards
 
     private static bool Close(float a, float b) => System.Math.Abs(a - b) < 0.5f;
 
-    // ---- hold until complete (0.10.14) ----
+    // ---- hold until complete (0.10.13) ----
     // Whether a held page stays out of sight for one more frame: not past the cap, and never when the question itself fails.
     public static bool HoldStep(System.Func<bool> ready, float held, float cap)
     {

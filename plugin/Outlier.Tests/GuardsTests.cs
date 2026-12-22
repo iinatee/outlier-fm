@@ -203,7 +203,7 @@ public class GuardsTests
         }
     }
 
-    // 0.10.14: a page held until it is complete
+    // 0.10.13: a page held until it is complete
     [Fact]
     public void AHeldPageComesWhenReadyAtTheCapOrWhenTheQuestionFails()
     {

@@ -40,7 +40,7 @@ internal static class League
     private static readonly int Hdr = At("Hdr"), HdrPct = At("Hdr%"), Pas = At("Pas"), PasPct = At("Pas%");
     private static int At(string key) => System.Array.FindIndex(Measures, m => m.Key == key);
 
-    // 0.10.14: a player's figures without the success rates that FM left at 0 (OfferFigures.Rate): "-", no percentile and no
+    // 0.10.13: a player's figures without the success rates that FM left at 0 (OfferFigures.Rate): "-", no percentile and no
     // part in the data score for those
     public static float[] Trusted(float[] values)
     {

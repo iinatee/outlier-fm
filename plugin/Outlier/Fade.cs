@@ -26,7 +26,7 @@ internal static class Fade
         public VisualElement El; public float Start, Dur; public float Last, From;
         // 0.8.0 (WTS idea 1, settle gate): held at From until laid out and still, then faded
         public bool Settling; public int Still; public float[] Prev; public float Sig = float.NaN;
-        // 0.10.14: held at From until Ready says so, or for Cap seconds at most
+        // 0.10.13: held at From until Ready says so, or for Cap seconds at most
         public Func<bool> Ready; public float Cap;
     }
 
@@ -130,7 +130,7 @@ internal static class Fade
         // and FM may stall frames while it processes, holding the card faint).
         bool proc = false;
         try { proc = ProcTime.Contains(element); } catch { }
-        // 0.10.14: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
+        // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
         try { if (!proc && (Negotiation.Opened(element) || In(element, 0.16f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
@@ -140,7 +140,7 @@ internal static class Fade
     {
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
-        try { if (Negotiation.Turned(__instance, index)) return; } catch { }   // 0.10.14: the talks' next page is held until it is complete
+        try { if (Negotiation.Turned(__instance, index)) return; } catch { }   // 0.10.13: the talks' next page is held until it is complete
         try
         {
             if (index >= 0 && index < __instance.hierarchy.childCount)
@@ -213,7 +213,7 @@ internal static class Fade
 
     public static bool Reveal(VisualElement el, float dur, float from = 0f) => In(el, dur, from, true);
 
-    // ---- hold until complete (0.10.14) ----
+    // ---- hold until complete (0.10.13) ----
     // A page whose parts come at different moments (FM's own, then Outlier's) stays out of sight until ready() is true, for
     // cap seconds at most, then fades in once. Its opacity always comes back: when it is ready, when ready() fails, at the
     // cap, and when FM takes the page away. With Transitions off it is held all the same (the page would build up in view)
