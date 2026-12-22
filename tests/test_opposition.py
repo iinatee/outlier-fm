@@ -9,8 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import opposition as O
 from test_match_layouts import _row_widths
 
-GRID_3440, GRID_169 = 27, 20
-FREE = 6        # the column OppShape draws in (OppPlan.FreeColumn)
+GRID_3440, GRID_169 = 25, 20
+FREE = 5        # the column OppShape draws in (OppPlan.FreeColumn)
 
 # the templates each tile's description offers (FM 27.2.1's ui-tileslayouts), and the one each tile has in 0.10.16
 CONFIGS = {'UpcomingMatch': [(12, 4), (8, 4), (6, 4)], 'TeamReportManagerInformation': [(12, 2), (8, 2), (6, 2)],
@@ -37,13 +37,13 @@ def _bottom():
 
 def test_top_row_ends_where_the_free_column_starts():
     names, w = _row_widths(_top(), GRID_3440)
-    assert w == [12, 9] and GRID_3440 - sum(w) == FREE
+    assert w == [12, 8] and GRID_3440 - sum(w) == FREE
 
 
 def test_bottom_row_lines_up_with_the_top_row():
     names, w = _row_widths(_bottom(), GRID_3440)
-    assert names == [O.NEWS, O.FIXTURES, O.GENERAL] and w == [6, 6, 9]
-    assert w[0] + w[1] == 12 and w[2] == 9 and GRID_3440 - sum(w) == FREE
+    assert names == [O.NEWS, O.FIXTURES, O.GENERAL] and w == [6, 6, 8]
+    assert w[0] + w[1] == 12 and w[2] == 8 and GRID_3440 - sum(w) == FREE
 
 
 def test_key_findings_fits_nowhere():
@@ -95,7 +95,7 @@ class _Ctx:
 def _check(saved):
     gs = {g['m_elementID']: g for g in saved['m_gridComponents']}
     assert gs['UpcomingMatch']['m_maxSize'] == {'x': 12, 'y': 100}
-    for n in O.RIGHT: assert gs[n]['m_maxSize'] == {'x': 9, 'y': 2}
+    for n in O.RIGHT: assert gs[n]['m_maxSize'] == {'x': O.RIGHT_W, 'y': 2}
     bot = {g['m_elementID']: g for g in saved['m_optionalSlices']['m_bottom']}
     for n, (x, lo, hi) in O.BOTTOM.items():
         assert (bot[n]['m_location']['x'], bot[n]['m_location']['width'], bot[n]['m_minSize']['x'], bot[n]['m_maxSize']['x']) == (x, lo, lo, hi)

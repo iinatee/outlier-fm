@@ -75,7 +75,9 @@ internal static class OppPlan
     internal static class Col
     {
         internal const float PadX = 14f, PadY = 12f, CapH = 20f, ShapeH = 22f, PitchTop = 8f, KeyH = 22f, RuleH = 15f, SubH = 18f,
-            HeadH = 18f, RowH = 20f, TableGap = 6f, MaxPitch = 380f, BarCell = 42f, MinCol = 62f, StartsCol = 54f, CccCol = 104f;
+            HeadH = 18f, RowH = 20f, TableGap = 6f, MaxPitch = 380f;
+        // beside the main page list the column is 5 cells wide, not 6: no STARTS there (they stay in the row's tooltip)
+        internal static (float Bar, float Min, float Starts, float Ccc) Figures(float w) => w >= 400f ? (42f, 62f, 54f, 104f) : (30f, 63f, 0f, 90f);
         internal const int Shown = 3;
 
         // the pitch's height in a column `height` high, and the shapes each table shows
