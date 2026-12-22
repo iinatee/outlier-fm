@@ -579,14 +579,13 @@ internal static class Hover
         st.marginTop = _haveAlign ? _alT : 6;
         if (_haveAlign) { st.marginLeft = _alL; st.marginRight = _alR; }
         st.paddingLeft = 14; st.paddingRight = 14; st.paddingTop = 8; st.paddingBottom = 10;
-        // 22 Dec (Nathan: "tidier"; the drawing he approved at 01:53): the surface of the tiles above it, not a darker box of
-        // its own. FM's block class brings the light at the top (cards.uss, under .olr-tip); the rest of that look is set here,
-        // over what the class says of size and place.
-        s.AddToClassList("layout-block-base-container");
+        // 22 Dec (Nathan: "tidier"): the surface of the panels above it, not a darker box of its own. Since his 18:51 ("Tiles that
+        // you can interact with should be visually different") that is the flat one: nothing here opens a page. The colours are
+        // --olr-flat, --olr-border and --olr-flat-edge (theme.uss; cards.uss gives FM's blocks the same).
         st.alignItems = Align.Stretch;
-        st.backgroundColor = Hex(0x283342, 0.92f);
+        st.backgroundColor = Hex(0x232D3A, 0.92f);
         st.borderTopWidth = 1; st.borderBottomWidth = 1; st.borderLeftWidth = 1; st.borderRightWidth = 1;
-        st.borderTopColor = Hex(0x4E5D70); st.borderBottomColor = Hex(0x222B37); st.borderLeftColor = Rule; st.borderRightColor = Rule;
+        st.borderTopColor = Hex(0x3A4757); st.borderBottomColor = Hex(0x323E4E); st.borderLeftColor = Hex(0x323E4E); st.borderRightColor = Hex(0x323E4E);
         st.borderTopLeftRadius = 6; st.borderTopRightRadius = 6;
         st.borderBottomLeftRadius = 6; st.borderBottomRightRadius = 6;
         s.pickingMode = PickingMode.Ignore;
