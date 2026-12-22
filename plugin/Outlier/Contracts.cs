@@ -39,10 +39,9 @@ internal static class Contracts
         public readonly double[] Num = { double.NaN, double.NaN, double.NaN, double.NaN, double.NaN };
         public readonly string[] Txt = { "", "", "", "", "" };
         public readonly ContractPlan.Deal D = new();
-        public int Got;
     }
 
-    private const int Asks = 16;          // a player's asks (Ask)
+    private static readonly Answers _ans = new("contracts");   // 0.10.15
     private const double AskMs = 1.0;      // within the frame's background budget (Idle), at least a player a granted frame
     private const double BuildMs = 1.5;    // rows made a frame
     private const int MaxPlayers = 120;
@@ -51,7 +50,7 @@ internal static class Contracts
     private static StreamedListView _table;
     private static IntPtr _src;
     private static int _count = -1, _setupTries, _notes, _gotVer, _builtVer = -1;
-    private static float _next, _askedAt, _builtAt;
+    private static float _next, _builtAt;
     private static bool _broken, _revealed, _clubAsked, _dateAsked;
     private static readonly List<P> Rows = new();
     private static readonly Queue<P> ToAsk = new();
@@ -89,6 +88,7 @@ internal static class Contracts
         try { _chips?.RemoveFromHierarchy(); } catch { }
         _tile = _block = _switch = _panel = _chips = _chipRow = _list = _head = _foot = _cap = _status = _view = null;
         _table = null;
+        _ans.Clear();
         _src = IntPtr.Zero; _count = -1; _setupTries = 0; _builtVer = -1;
         _revealed = _clubAsked = false;
         _b0 = _b1 = double.NaN; _b0Text = _bShort = _spendShort = "";
@@ -103,11 +103,11 @@ internal static class Contracts
             if (_tile.panel == null) { Drop(); return; }
             // FM made the tile again at the same address: set up again on the new one
             if (_panel != null && _panel.panel == null) { Note("the block was made again: set up again"); Drop(true); return; }
-            if (ToAsk.Count > 0 && Idle.Take(now, out long until)) AskSome(until);
+            if (ToAsk.Count > 0) AskSome(Idle.ForPage());   // 0.10.15: on screen and waited for
             if (ToBuild.Count > 0) BuildSome();
             if (now < _next) return;
-            _next = now + 0.25f;
-            if (_panel == null && !Setup(now)) return;
+            _next = _builtVer < 0 && Timeline ? now : now + 0.25f;   // 0.10.15: every frame until it is there
+            if (_panel == null && !Setup(now)) { _next = now + (_setupTries < 10 ? 0.03f : 0.25f); return; }
             if (!Timeline) return;
             // FM's switch shows itself again (a rebind): hidden again under the timeline
             if (_switch.resolvedStyle.display != DisplayStyle.None) { _switch.style.display = DisplayStyle.None; Note("FM showed its table again: hidden under the timeline"); }
@@ -271,7 +271,7 @@ internal static class Contracts
         {
             _src = ptr; _count = n; _builtVer = -1;
             Fm.Release(Handles);
-            Rows.Clear(); ToAsk.Clear(); ToBuild.Clear();
+            Rows.Clear(); ToAsk.Clear(); ToBuild.Clear(); _ans.Clear();
             for (int i = 0; i < Math.Min(n, MaxPlayers); i++)
             {
                 var row = Fm.AsTyped(src[i]);
@@ -281,17 +281,16 @@ internal static class Contracts
                 Rows.Add(p);
                 ToAsk.Enqueue(p);
             }
-            _askedAt = float.PositiveInfinity;
             _gotVer++;
             if (n > MaxPlayers) Note($"{n} players listed: the first {MaxPlayers} read");
             Note($"reading {Rows.Count} contracts");
             return;
         }
         if (ToAsk.Count > 0) return;
-        bool all = Rows.All(p => p.Got >= Asks);
-        if (!all && now - _askedAt < 3f) return;
+        // 0.10.15: a figure FM never sends (a season's wage as text) no longer holds the page for 3 s
+        if (_builtVer < 0 && !_ans.Settled(now, Rows.All(p => p.D.Name != ""), 3f)) return;
         if (_builtVer == _gotVer) return;
-        if (_builtVer >= 0 && now - _builtAt < 2f) return;   // a late answer: drawn again at most every 2 s
+        if (_builtVer >= 0 && now - _builtAt < 0.5f) return;   // a late answer: drawn again at most twice a second
         _builtVer = _gotVer;
         _builtAt = now;
         Build();
@@ -305,7 +304,7 @@ internal static class Contracts
             first = false;
             Ask(ToAsk.Dequeue());
         }
-        if (ToAsk.Count == 0) { _askedAt = Time.realtimeSinceStartup; _next = 0; }
+        if (ToAsk.Count == 0) _next = 0;
     }
 
     // 0.10.6: FM may answer null first and the value a moment later (Slots.Num waits for it): the first answer counts the
@@ -313,10 +312,11 @@ internal static class Contracts
     private static void Req(P p, string path, Action<TypedValue> sink)
     {
         bool counted = false, got = false;
+        _ans.Sent(path);
         Handles.Add(Fm.Request(p.Src, path, v =>
         {
             if (got) return;
-            if (!counted) { counted = true; p.Got++; }
+            if (!counted) { counted = true; _ans.In(path); }
             if (v == null) return;
             got = true; _gotVer++;
             try { sink(v); } catch { }

@@ -103,7 +103,7 @@ internal static class CompLeaders
         {
             if (_block.panel == null) { Drop(); return; }
             if (now < _next) return;
-            _next = now + 0.25f;
+            _next = now + (!_shown && _state >= 0 && now - _since < 2f ? 0.03f : 0.25f);   // 0.10.15: often while the page is new
             if (_state == -2) return;
             if (_root != null && _root.panel == null) { var b = _block; var c = _col; Drop(); _block = b; _col = c; _since = now; return; }
             bool ours = Ours(now);

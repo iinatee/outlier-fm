@@ -30,6 +30,21 @@ internal static class Census
     private static float _clickAt = -100f;
     private static int _clickLooks = 2;
     private static readonly float[] ClickLooks = { 0.15f, 0.6f };
+    // 0.10.15 (Nathan 22 Dec 18:51: "these screens should all be instant"): what Outlier does to a screen started only once
+    // the census had met it, 0.15 s after the click at the earliest and a walk of a quarter of a second later. A screen or tab
+    // page FM opens is now walked at once and in a few frames (Soon): in the first moments whatever the hierarchy version says
+    // (an element added in the same frame reads as hidden until its first layout), then where FM has changed it since.
+    private static float _soonAt = -100f;
+    private static int _soonLooks = 99;
+    private static readonly float[] SoonLooks = { 0f, 0.04f, 0.1f, 0.2f, 0.35f };
+    private const int SoonForced = 3, PerFrameSoon = 1600;
+    private const float SoonFor = 0.7f;
+    public static void Soon()
+    {
+        if (MatchMode.Live) return;
+        _soonAt = Time.realtimeSinceStartup; _soonLooks = 0;
+        _walk = null;   // a walk of the screen before: the new one meets all it had left
+    }
     private static uint _hv;
     private static float _hvAt;
     private static int _slowNotes, _matchSlow;
@@ -85,6 +100,8 @@ internal static class Census
     private static long _fLoopAt, _fLoopEnd, _fChecks, _fRest, _fRestMax;
     private static VisualElement _fRestE;
 
+    private static bool Opening(float now) => now - _soonAt < SoonFor;
+
     public static void Tick(float now)
     {
         long a = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -132,8 +149,10 @@ internal static class Census
                 if (click > _clickAt) { _clickAt = click; _clickLooks = 0; }
                 bool clickDue = !match && _clickLooks < ClickLooks.Length && now >= _clickAt + ClickLooks[_clickLooks];
                 bool check = now >= _next;
-                if (!check && !followDue && !clickDue) return;
+                bool soonDue = !match && _soonLooks < SoonLooks.Length && now >= _soonAt + SoonLooks[_soonLooks], forced = soonDue && _soonLooks < SoonForced;
+                if (!check && !followDue && !clickDue && !soonDue) return;
                 if (clickDue) _clickLooks++;
+                if (soonDue) _soonLooks++;
                 // 0.7.62: in a match, a walk at most every 10 s, looking only for the match's Key Statistics tables
                 if (check) _next = now + (match ? 10f : 2f);
                 // 0.7.59: walk again only when FM changed the screen's elements (or every 8 s); 0.7.79: and one follow-up walk
@@ -144,14 +163,14 @@ internal static class Census
                 bool aged = !changed && !follow && now - _hvAt >= MaxAge;
                 // 0.7.80: nothing at all changed on screen since the last walk began: the age walk would find what that one did
                 if (aged && pv != 0 && pv == _pv && _walkAt >= 0 && now - _walkAt < AgeForce) { _hvAt = now; _walksAgeSkipped++; return; }
-                if (!changed && !follow && !aged) return;
+                if (!changed && !follow && !aged && !forced) return;
                 _hv = hv; _pv = pv; _walkAt = now;
                 // the 8 s fallback counts from the last walk that wasn't a follow-up, and a follow-up leaves the 2 s check
                 // times as they were, so every walk 0.7.78 made is still made (code review)
                 if (!follow) _hvAt = now;
-                _followAt = changed && !match ? now + FollowUp : -1f;
-                _why = changed ? (clickDue && !check ? "change after a click" : "change") : follow ? "follow-up" : "age";
-                if (changed) _walksHier++; else if (follow) _walksFollow++; else _walksAge++;
+                _followAt = (changed || forced) && !match ? now + FollowUp : -1f;
+                _why = changed ? (soonDue ? "a screen opened" : clickDue && !check ? "change after a click" : "change") : forced ? "a screen opened" : follow ? "follow-up" : "age";
+                if (changed || forced) _walksHier++; else if (follow) _walksFollow++; else _walksAge++;
                 _walk = new Stack<(VisualElement, int, int)>();
                 _holding.Clear();
                 foreach (var r in Roots) _walk.Push((r, 0, -1));
@@ -159,14 +178,14 @@ internal static class Census
                 InMatchReport = false;
                 _walkElems = 0; _walkFrames = 0; _walkMs = 0;
             }
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : 1250);   // 0.25 ms a frame in a match, else 0.8
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(), cap = System.Diagnostics.Stopwatch.Frequency / (match ? 4000 : Opening(now) ? 330 : 1250);   // 0.25 ms a frame in a match, 3 while a screen opens, else 0.8
             // 0.7.65 (B63 match minute 3: "worst 14.37 ms (census 14.4)"; slow checks of 3 to 28 ms on elements of every
             // kind): in a match the census only hands tables to TableHeads, which looks at one a frame; the slowest check
             // of a frame is logged with the garbage collections that ran meanwhile (3 lines kept for matches).
             int gc0 = GC.CollectionCount(0), ig0 = GameGc();
             double worst = 0;
             VisualElement worstE = null;
-            int perFrame = match ? PerFrameMatch : PerFrame;
+            int perFrame = match ? PerFrameMatch : Opening(now) ? PerFrameSoon : PerFrame;
             _fLoopAt = t0;
             long prev = 0, prevNote = 0;   // 0.7.88: the element before's start and its check's time (SlowFrame)
             VisualElement prevE = null;

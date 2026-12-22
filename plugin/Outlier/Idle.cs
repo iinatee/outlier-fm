@@ -52,6 +52,11 @@ internal static class Idle
         return true;
     }
 
+    // 0.10.15: the asks of a part of Outlier's that is on screen and waited for, sent at once: the Stopwatch time to stop by.
+    // Not held back while FM is busy (a screen it opens is exactly when they are wanted), and beside the reads' budget.
+    public const double PageMs = 6.0;
+    public static long ForPage(double ms = PageMs) => Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
+
     // One line a few times a session: how many frames were idle (their share tells whether the budget is ever starved).
     private static void Summary(float now)
     {

@@ -238,7 +238,25 @@ internal static class Finance
         TickLook(now);
         foreach (var p in Pies.Values) p.TickHot();
         if (_block == null || now < _next) return;
-        _next = now + 0.3f;
+        // 0.10.15: a donut waiting for its figures is looked at every few frames, the rest of the block as before
+        bool wait = false;
+        foreach (var p in Pies.Values) if (p.Asked && !p.Built) wait = true;
+        if (_step >= Steps && now < _fullAt && wait)
+        {
+            _next = now + 0.03f;
+            try
+            {
+                if (_block.panel != null && _club != null)
+                {
+                    Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now);
+                    Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now);
+                }
+            }
+            catch (Exception e) { if (_notes++ < 20) Out.Line("finance: " + e.Message); }
+            return;
+        }
+        _fullAt = now + 0.3f;
+        _next = wait ? now + 0.03f : _club == null && _clubLooks < 15 ? now + 0.05f : _fullAt;
         try
         {
             if (_block.panel == null) { _block = null; ClearPies(); return; }
@@ -255,7 +273,7 @@ internal static class Finance
             if (_club == null)
             {
                 if (now < _clubAt) return;
-                _clubAt = now + 0.5f;
+                _clubAt = now + (_clubLooks++ < 15 ? 0.05f : 0.5f);
                 _club = Fm.Context(_block, "club", out var where);
                 if (_club == null) { if (_notes++ < 20) Out.Line("finance: no club binding above the block yet"); return; }
                 if (_notes++ < 20) Out.Line($"finance: club from {where}");
@@ -271,6 +289,8 @@ internal static class Finance
     // twice, took one frame of 6.2 ms on opening Finances). The steps' times are logged once a session.
     private const int Steps = 5;
     private static int _step, _stepNotes;
+    private static float _fullAt;
+    private static int _clubLooks;
     private static readonly double[] StepMs = new double[Steps];
 
     private static void OpenStep(float now)
@@ -285,7 +305,7 @@ internal static class Finance
             default:
                 if (_club == null && now >= _clubAt)
                 {
-                    _clubAt = now + 0.5f;
+                    _clubAt = now + 0.05f; _clubLooks = 0;
                     _club = Fm.Context(_block, "club", out var where);
                     if (_notes++ < 20) Out.Line(_club == null ? "finance: no club binding above the block yet" : $"finance: club from {where}");
                 }

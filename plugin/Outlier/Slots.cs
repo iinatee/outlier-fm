@@ -24,13 +24,14 @@ internal static class Slots
         for (int i = 0; i < Roots.Count; i++) if (Roots[i].Root.Pointer == root.Pointer) { Roots[i] = (root, Time.realtimeSinceStartup + 3f); return; }
         if (Roots.Count >= 10) Roots.RemoveAt(0);
         Roots.Add((root, Time.realtimeSinceStartup + 3f));
-        _next = 0;
+        _next = 0; _soon = Time.realtimeSinceStartup + 0.6f;
     }
+    private static float _soon;
 
     public static void Tick(float now)
     {
         if (now < _next) return;
-        _next = now + 0.2f;
+        _next = now + (now < _soon ? 0.04f : 0.2f);   // 0.10.15: often while a screen fills
         for (int i = Roots.Count - 1; i >= 0; i--)
         {
             var (r, until) = Roots[i];

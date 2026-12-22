@@ -63,6 +63,8 @@ internal static class Formations
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
         public float AskedAt = -1, ExtraAt = -1;
         public bool Built, ExtraAsked;
+        public int Ver;
+        public readonly Still Still = new();   // 0.10.15
         public int Sel = -1;
         public readonly List<object> Keep = new();
         public readonly Dictionary<int, VisualElement> RowEls = new();
@@ -86,7 +88,9 @@ internal static class Formations
     public static void Tick(float now)
     {
         if (Sides.Count == 0 || now < _next) return;
-        _next = now + 0.4f;
+        bool making = false;
+        foreach (var s in Sides.Values) if (!s.Built && (s.AskedAt < 0 || now - s.AskedAt < 3f)) making = true;
+        _next = making ? now + 0.03f : now + 0.4f;   // 0.10.15: often until it is there
         List<IntPtr> dead = null;
         foreach (var kv in Sides)
         {
@@ -126,15 +130,15 @@ internal static class Formations
                 s.Rows.Add(f);
                 if (row == null) continue;
                 AskName(s.Handles, row, f, i == 0);
-                Slots.Num(s.Handles, row, new[] { "FormationUsedMinutes" }, (v, _) => { f.Min = v; _next = 0; });
-                Slots.Num(s.Handles, row, new[] { "ChancesCreated" }, (v, _) => { f.Ccc = v; _next = 0; });
+                Slots.Num(s.Handles, row, new[] { "FormationUsedMinutes" }, (v, _) => { f.Min = v; s.Ver++; _next = 0; });
+                Slots.Num(s.Handles, row, new[] { "ChancesCreated" }, (v, _) => { f.Ccc = v; s.Ver++; _next = 0; });
                 Slots.Num(s.Handles, row, new[] { "FormationStarted" }, (v, _) => f.Starts = v);
                 Slots.Num(s.Handles, row, new[] { "FormationChancesFrequency" }, (v, _) => f.Every = v);
                 Slots.Num(s.Handles, row, new[] { "FormationUsedPercentage" }, (v, _) => f.Pct = v);
                 Slots.Num(s.Handles, row, new[] { "FormationTotalGames" }, (v, _) => f.Games = v);
                 Slots.Num(s.Handles, row, new[] { "FormationTotalUsedOrFaced" }, (v, _) => f.Used = v);
             }
-            s.AskedAt = now;
+            s.AskedAt = now; s.Still.Clear();
             // 0.7.63 (B59: "formations" 108 ms in one frame): the run-time probes (615 property names asked of the first
             // formation row, the same again of a past match) are retired. No session found a figure with them
             // ("0 hidden figures" in every log), and the asks kept 600+ bindings alive for FM to evaluate.
@@ -142,7 +146,8 @@ internal static class Formations
         }
         if (s.Built) return;
         bool all = s.Rows.All(f => f.Name != "" && !float.IsNaN(f.Min) && !float.IsNaN(f.Ccc));
-        if (!all && now - s.AskedAt < 3f) return;
+        // 0.10.15: a formation FM has no chances for no longer holds the chart for 3 s
+        if (!all && !(s.Still.Look(s.Ver, now) && s.Rows.All(f => f.Name != "")) && now - s.AskedAt < 3f) return;
         s.Built = true;
         Build(s);
     }
