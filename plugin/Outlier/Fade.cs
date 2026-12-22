@@ -144,6 +144,7 @@ internal static class Fade
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
+        try { TacticCheck.Opened(element); } catch { }   // 0.10.21
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
