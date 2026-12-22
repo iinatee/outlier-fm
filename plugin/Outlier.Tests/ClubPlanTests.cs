@@ -62,16 +62,34 @@ public class ClubPlanTests
     public void Records(string s, string value, string note) => Assert.Equal((value, note), ClubRead.Record(s));
 
     [Fact]
-    public void ScoresAreTheClubsOwnFirst()
+    public void AMatchIsToldInASentence()
     {
-        Assert.Equal("2 - 0", ClubRead.Ours("2-0", true));
-        Assert.Equal("0 - 2", ClubRead.Ours("2-0", false));
         Assert.Equal(-1, ClubRead.Result("0 - 2"));
         Assert.Equal(2, ClubRead.Result(""));
         var g = new Game { Opp = new Named("FC Utrecht"), Score = "2 - 0", Result = 1, Day = "18/9/2033" };
         Assert.Equal("Beat FC Utrecht 2 - 0, 18 Sep", ClubRead.Told(g));
         Assert.Equal("", ClubRead.Told(null));
     }
+
+    [Theory]
+    [InlineData("Arsenal", "Chelsea", 2, 1, true, "Chelsea", true, "2 - 1", 1)]
+    [InlineData("Chelsea", "Arsenal", 3, 1, true, "Chelsea", false, "1 - 3", -1)]
+    [InlineData("Chelsea", "Arsenal", 0, 0, true, "Chelsea", false, "0 - 0", 0)]
+    [InlineData("Chelsea", "Arsenal", 0, 0, false, "Chelsea", false, "", 2)]
+    public void AMatchIsToldFromTheClubsOwnSide(string one, string two, double a, double b, bool over, string opp, bool home, string score, int result)
+    {
+        var g = new Game { One = new(one), Two = new(two), OneN = a, TwoN = b, Over = over, Result = 2 };
+        g.Side(n => n == "Arsenal"); g.Side(n => n == "Arsenal");
+        Assert.Equal((opp, home, score, result), (g.Opp.Name, g.Home, g.Score, g.Result));
+    }
+
+    [Theory]
+    [InlineData("Superb training facilities", "Superb")]
+    [InlineData("State of the art training facilities", "State of the art")]
+    [InlineData("Excellent youth facilities", "Excellent")]
+    [InlineData("Excellent", "Excellent")]
+    [InlineData("", "")]
+    public void AFacilityIsSaidWithoutItsOwnName(string s, string want) => Assert.Equal(want, ClubRead.Facility(s));
 
     [Fact]
     public void DaysAreReadFromFmsOwnDate()

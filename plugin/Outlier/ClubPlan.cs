@@ -40,7 +40,7 @@ internal static class ClubPlan
 
     private static void Banner(Bx page, ClubFacts f, float w)
     {
-        var b = page.Add(new Bx { Key = "banner", W = w, H = 112, Sig = $"{f.Colour}" });
+        var b = page.Add(new Bx { Key = "banner", W = w, H = 112, Sig = $"{f.Colour}/{f.Home}" });
         uint a = Tint(f.Colour, 0.27), m = Tint(f.Colour, 0.18), l = Tint(f.Colour, 0.06);
         b.Draw = p => { Fade(p, w, 111, (0, a), (0.24f, m), (0.55f, l), (0.85f, Tile), (1, Tile)); p.Rect(0, 111, w, 1, f.Colour ?? Line, f.Colour == null ? 0.12f : 0.35f); };
         b.Add(new Bx { X = 22, Y = 12, W = 88, H = 88, Badge = f.Club });
@@ -65,6 +65,14 @@ internal static class ClubPlan
             b.Add(new Bx { X = right - 58, Y = 15, W = 58, H = 58, Shirt = k });
             T(b, right - 68, 77, 78, names[i], 12, Soft, false, 0);
             right -= 80;
+        }
+        if (f.Home)
+        {
+            const string way = "Board, staff and finances";
+            float bw = Wide(way, 13, true) + 28;
+            var go = b.Add(new Bx { X = right - bw, Y = 38, W = bw, H = 34, Edge = Edge, Fill = Bar, Round = 6, Do = "fm", Lit = true });
+            T(go, 0, 7, bw - 2, way, 13, White, true, 0);
+            right -= bw + 20;
         }
         float at = 130 + nameW + 30, free = right - 20 - at;
         var facts = new[] { ("Status", f.Status), ("Reputation", f.Reputation), ("Finances", f.Finances), ("Squad personality", f.Mood), ("Stadium", f.Ground), ("Capacity", f.Holds) }
@@ -159,7 +167,7 @@ internal static class ClubPlan
 
     private static void Team(Bx page, ClubFacts f, float x, float y, float w, float h)
     {
-        var t = TileAt(page, "team", x, y, w, h, "First team", "go:squad");
+        var t = TileAt(page, "team", x, y, w, h, "First team", f.Links ? "go:squad" : null);
         float iw = w - 2;
         var e = Shown(f);
         float r = Tab(t, iw - 8, "Expected", f.ShowExpected, "show:expected", Accent(f));
@@ -252,7 +260,7 @@ internal static class ClubPlan
             if (i > 0) t.Add(new Bx { X = i * sw, Y = 12, W = 1, H = h - 26, Fill = Line, FillA = 0.12f });
             var n = f.News[i];
             var b = t.Add(new Bx { X = i * sw + 6, Y = 6, W = sw - 12, H = h - 14 });
-            if (n.Row != null) { b.News = n.Row; continue; }
+            if (n.Opens) { b.Do = $"news:{i}"; b.Lit = true; b.Round = 6; }
             b.Add(new Bx { X = 8, Y = 14, W = sw - 30, H = 56, Text = n.Title, Size = 14, Ink = White, Bold = true, Wrap = true });
             T(b, 8, 76, sw - 30, n.Age, 12, Soft);
         }
@@ -340,7 +348,7 @@ internal static class ClubPlan
 
     private static void Transfers(Bx page, ClubFacts f, float x, float y, float w, float h)
     {
-        var t = TileAt(page, "transfers", x, y, w, h, "Transfers", "go:transfers");
+        var t = TileAt(page, "transfers", x, y, w, h, "Transfers", f.Links ? "go:transfers" : null);
         float iw = w - 2;
         if (f.SeasonOf != "")
         {
@@ -382,14 +390,14 @@ internal static class ClubPlan
 
     private static void Club(Bx page, ClubFacts f, float x, float y, float w, float h)
     {
-        var t = TileAt(page, "club", x, y, w, h, "The club", "go:club");
+        var t = TileAt(page, "club", x, y, w, h, "The club", f.Links ? "go:club" : null);
         float iw = w - 2, foot = 118;
         T(t, 16, HeadH + 10, 200, "League finishes", 12, Mute, true);
         float gy = HeadH + 32, gh = h - 2 - foot - gy - 6;
         if (f.Seasons.Count >= 2) LeagueGraph.Small(t, f.Seasons, 12, gy, iw - 24, gh);
         else T(t, 16, gy + gh / 2 - 12, iw - 32, "FM has no past seasons for this club", 13, Soft, false, 0);
         Hair(t, 16, h - 2 - foot, iw - 32, 0.12f);
-        var facts = new[] { ("Average attendance", f.Crowd), ("Season tickets", f.Tickets), ("Owner", f.Owner), ("Training", f.Training), ("Youth facilities", f.Youth), ("Youth recruitment", f.Recruits) };
+        var facts = new[] { ("Average attendance", f.Crowd), ("Season tickets", f.Tickets), ("Owner", f.Owner), ("Training", f.Training), ("Youth facilities", f.Youth), ("Corporate facilities", f.Business) };
         float cw = (iw - 32) / 3;
         for (int i = 0; i < 6; i++)
         {

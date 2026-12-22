@@ -42,6 +42,8 @@ internal static class ClubPage
         public bool MenAsked, WithoutAsked;
         public readonly List<string> LastNames = new();
         public readonly List<Man> OutOf = new();
+        public readonly List<Game> Games = new();
+        public bool Again;                            // asked once more from the place of FM's own page
         public string Position = "";
         public readonly List<Option> Options = new();
         public Option Now_ = new();
@@ -61,7 +63,12 @@ internal static class ClubPage
     private sealed class Deals { public readonly List<Deal_> In = new(), Out = new(); public int InN = -1, OutN = -1; public double InSum = double.NaN, OutSum = double.NaN; public bool GotIn, GotOut, Names; public ClubAsk.Place At; public float Asked = Time.realtimeSinceStartup; }
 
     private static readonly ClubWatch Watch = new("BindingRoot", "club", "FirstTeam");
-    private static readonly ClubStage Stage = new("olr-club", Clicked);
+    // Club > Overview (0.10.17, Nathan 22 Dec 20:31 "Nothing seems different for my own"): your club's page in its place, FM's behind a button
+    private const string HomeTile = "ClubScreenOverviewBlock";
+    private static readonly ClubWatch HomeWatch = new("TeamAndPersonRemapper", null, HomeTile);
+    private static ClubStage Stage = new("olr-club", Clicked);
+    private static ClubStage _parked;                  // Club > Overview's, kept as drawn while another club's page is over it
+    private static bool _homeFound;                    // _found is on Club > Overview
     private static Reading _r, _next, _own;            // on the page; to take its place; your own club's, read ahead
     private static bool _broken, _held, _shown, _ownStale;
     private static VisualElement _found, _left;        // _left: a page left to FM
@@ -79,12 +86,26 @@ internal static class ClubPage
     {
         if (_broken || element == null || MatchMode.Live || !Settings.On("ClubOverview")) return false;
         _held = _ours = false;
-        var p = Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); });
+        void Hold(VisualElement el) { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); }
+        var p = Watch.Opened(element, Hold);
+        if (p == null && !_held && Settings.On("ClubOverviewOwn")) p = HomeWatch.Opened(element, Hold);
         if (p != null) { _ours = true; Notice(p); }
         return _held;
     }
     private static bool _ours;      // the page just opened is a club's
-    private static bool Ready() => _broken || _shown || (_ours ? !Stage.On && _found == null : !Watch.Waiting);
+
+    // Club > Overview is one of FM's standing screens: it is filled by a switch (#IsFMC) as it is shown, before it is drawn
+    public static void Switched(VisualElement sw)
+    {
+        if (_broken || MatchMode.Live || !Settings.On("ClubOverview") || !Settings.On("ClubOverviewOwn")) return;
+        if (Stage is { On: true, Home: true } && ClubStage.Showing(Stage.Card) || _parked != null || _found != null) return;
+        VisualElement at = sw;
+        for (int up = 0; at != null && at.name != "TeamAndPersonRemapper"; up++) at = up < 10 ? at.hierarchy.parent : null;
+        if (at == null) return;
+        _held = _ours = false;
+        if (HomeWatch.Opened(at, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); }) is { } p) { _ours = true; Notice(p); }
+    }
+    private static bool Ready() => _broken || _shown || (_ours ? !Stage.On && _found == null : !Watch.Waiting && !HomeWatch.Waiting);
 
     // The page's first column, from the watch or the census.
     public static void Notice(VisualElement first)
@@ -93,9 +114,15 @@ internal static class ClubPage
         if (_left != null && _left.Pointer == first.Pointer) return;
         if (Stage.On && Stage.Found.Pointer == first.Pointer) { _shown = _r != null && Stage.View.Any && !Stage.View.Busy; return; }
         if (_found != null && _found.Pointer == first.Pointer) return;
+        bool home = first.name == HomeTile;
+        if (home && !Settings.On("ClubOverviewOwn")) return;
+        if (_parked != null && _parked.Found.Pointer == first.Pointer) return;   // Live brings it back
         var card = ClubStage.CardOf(first);
-        if (card == null) { _left = first; ClubSite.Notice(first); return; }
+        if (card == null) { _left = first; if (!home) ClubSite.Notice(first); return; }
+        if (home) { _parked?.Leave(); _parked = null; }
+        else if (Stage is { On: true, Home: true }) { _parked = Stage; Stage = new("olr-club", Clicked); }
         Drop();
+        _homeFound = home;
         _found = first; _openedAt = Time.realtimeSinceStartup; _shown = false; _look = 0;
     }
 
@@ -113,20 +140,20 @@ internal static class ClubPage
         Drop();
         _left = f;
         Note(why);
-        if (data && f != null) ClubSite.Notice(f);
+        if (data && f != null && f.name != HomeTile) ClubSite.Notice(f);
     }
 
     private static void Fail(Exception e)
     {
         _broken = true;
-        try { var f = _found ?? Stage.Found; Drop(); if (f != null) ClubSite.Notice(f); } catch { }
+        try { var f = _found ?? Stage.Found; Drop(); _parked?.Leave(); _parked = null; if (f != null && f.name != HomeTile) ClubSite.Notice(f); } catch { }
         Out.Line("clubpage: off for this session, FM's page shown: " + Hover.FirstLine(e.Message) + " " + Where(e));
     }
     internal static string Where(Exception e) { var l = (e.StackTrace ?? "").Split('\n'); return l.Length > 0 ? l[0].Trim() : ""; }
 
     public static void NewSave()
     {
-        Drop(); Watch.Drop();
+        Drop(); Watch.Drop(); HomeWatch.Drop(); _parked?.Leave(); _parked = null;
         _own?.End(); _own = null; _ownStale = false; _left = null;
         _factorKnown = false; _factor = 1; _factorSym = null;
     }
@@ -140,12 +167,36 @@ internal static class ClubPage
         try
         {
             if (Watch.Look(now) is { } p) { if (Watch.Said != "" && _pages == 0) Note(Watch.Said); _ours = true; Notice(p); }
+            if (HomeWatch.Look(now) is { } q) { _ours = true; Notice(q); }
+            if (_parked != null && _found == null && now >= _parkLook)
+            {
+                _parkLook = now + 0.1f;
+                if (!ClubStage.Showing(Stage.Card) && ClubStage.Showing(_parked.Card)) Unpark(now);
+            }
             if (_found != null) Page(now);
             else if (Stage.On) Live(now);
-            if (!Stage.On && _found == null && !Watch.Waiting) Ahead(now);
+            if ((!Stage.On || _goneAt >= 0) && _found == null && !Watch.Waiting && !HomeWatch.Waiting) Ahead(now);
         }
         catch (Exception e) { Fail(e); }
     }
+
+    private static float _parkLook;
+    private static void Unpark(float now)
+    {
+        var to = _parked; _parked = null;
+        Drop();
+        Stage = to;
+        Renew(now);
+    }
+    // Club > Overview stands where it was drawn: read again, and only what changed is made again
+    private static void Renew(float now)
+    {
+        _openedAt = now;
+        if ((ClubOurs.Club ?? HomeClub()) is not { } club || club.Get() == null) return;
+        Begin(club, now);
+        _shown = true;
+    }
+    private static TypedValue HomeClub() => Fm.Rewrap(Fm.Context(Stage.Found ?? _found, "club", out _, true));
 
     // FM's page is there: whose it is, and whether Outlier's fits
     private static void Page(float now)
@@ -155,9 +206,10 @@ internal static class ClubPage
         if (card == null) { Drop(); return; }
         if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) Drop(); return; }
         if (!ClubPlan.Fits(w, h)) { LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown with the squad data", true); return; }
-        var club = Fm.Rewrap(Fm.Context(_found, "club", out _));
+        var club = _homeFound ? ClubOurs.Club ?? HomeClub() : Fm.Rewrap(Fm.Context(_found, "club", out _));
         if (club?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no club behind the page: FM's shown", false); return; }
         var found = _found;
+        Stage.Leave(); Stage.Home = _homeFound;
         if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is", true); return; }
         _found = null;
         Begin(club, now);
@@ -177,6 +229,7 @@ internal static class ClubPage
             _next.Behind = true;
         }
         else _r = Start(club, now, ours);
+        foreach (var x in new[] { _r, _next }) if (x != null) { x.F.Home = Stage.Home; x.F.Links = !Stage.Home; }
     }
 
     private static Reading Start(TypedValue club, float now, bool ours)
@@ -193,15 +246,17 @@ internal static class ClubPage
         if (Stage.Card.panel == null)
         {
             // FM may bring the same page back: kept for a while
-            if (_goneAt < 0) _goneAt = now; else if (now - _goneAt > 20f) Drop();
+            if (_goneAt < 0) { _goneAt = now; if (Stage.Home) Stage.Return(); }
+            else if (now - _goneAt > 20f && !Stage.Home) Drop();
             return;
         }
-        if (_goneAt >= 0) { _goneAt = -1f; _look = 0; }
+        if (_goneAt >= 0) { _goneAt = -1f; _look = 0; if (Stage.Home) Renew(now); }
         if (now >= _look)
         {
             _look = now + 0.3f;
+            if (Stage.Home && _ownStale && _next == null && _r is { Complete: true } && ClubStage.Showing(Stage.Card)) Renew(now);
             // the same page for another club, or another size
-            var club = Fm.Rewrap(Fm.Context(Stage.Found, "club", out _));
+            var club = Stage.Home ? ClubOurs.Club : Fm.Rewrap(Fm.Context(Stage.Found, "club", out _));
             if (club?.Get() != null && _r != null && !Same(club, _r.Club)) { Stage.Return(); Begin(club, now); }
             if (!Stage.Away && ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
             {
@@ -210,6 +265,7 @@ internal static class ClubPage
             }
         }
         if (_r == null) return;
+        Again(_r, now);
         Step(_r, now, !_r.Complete);
         if (!_r.IsClub) { LeaveToFm("not a club: FM's page shown", false); return; }
         if (_next != null && Step(_next, now, false) && _next.DataDone && Stage.View is { Busy: false })
@@ -218,11 +274,11 @@ internal static class ClubPage
             _own?.End();
             _next.Season = _r.Season; _next.F.ShowExpected = _r.F.ShowExpected;
             if (_next.Season != "") Deal(_next, _next.Season);
-            _next.F.News.AddRange(_r.F.News); _next.NewsFrom = _r.NewsFrom; _next.NewsN = _r.NewsN; _next.NewsSeen = _r.NewsSeen;
+            if (!Stage.Home) _next.F.News.AddRange(_r.F.News); _next.NewsFrom = _r.NewsFrom; _next.NewsN = _r.NewsN; _next.NewsSeen = _r.NewsSeen;
             _own = _r = _next; _next = null; _r.Behind = false; _ownStale = false;
         }
         if (!_r.Complete || Stage.Away) return;
-        if (!_shown && !_r.NewsSeen && now - _openedAt < 0.2f) return;   // FM's list of stories comes a moment after its page
+        if (!_shown && !_r.NewsSeen && !Stage.Home && now - _openedAt < 0.2f) return;   // FM's list of stories comes a moment after its page
         // another season chosen: the one shown stays until its names are in
         if (_r.Season != "" && _r.Seasons.TryGetValue(_r.Season, out var ds) && now - ds.Asked < 0.8f && (!ds.Names || Largest(ds.In).Concat(Largest(ds.Out)).Any(x => !x.M.P.Is))) return;
         if (_r.Built != _r.A.Version && (_shown == false || !Stage.View.Busy) && (_r.Built < 0 || _r.A.Empty))
@@ -235,12 +291,27 @@ internal static class ClubPage
         long t0 = Stopwatch.GetTimestamp();
         bool done = Stage.View.Pump(_shown ? 1.5 : 12);
         if (!_shown) _making += (int)((Stopwatch.GetTimestamp() - t0) * 1_000_000 / Stopwatch.Frequency);
+        if (done && _r.F.Ours && _r != _own) { _own?.End(); _own = _r; _ownStale = false; }
         if (!done || _shown) return;
         _shown = true;
         if (_pages++ < 8)
             Note($"shown {(now - _openedAt) * 1000:0} ms after FM's page ({(_r == _own && _r.Complete && _next != null ? "read ahead" : $"{_r.A.Count} asks")}, {Stage.View.Made} elements in {_making / 1000f:0.0} ms{(_held ? "" : ", in view")}; not answered: {_r.A.Missing})");
         _making = 0;
-        if (_r.F.Ours && _r != _own) { _own?.End(); _own = _r; _ownStale = false; }
+    }
+
+    // What FM didn't answer from a place of Outlier's making is asked once more from FM's own page, which has all it needs by then
+    private static void Again(Reading r, float now)
+    {
+        if (r.Again || Stage.Home || !r.Asked || !r.A.Empty || now - r.From < 0.35f) return;
+        r.Again = true;
+        var page = Stage.Found.hierarchy.parent;
+        if (r.Seasons.TryGetValue("", out var d) && !d.GotIn && !d.GotOut && ClubAsk.PlaceIn(page?.Q("TransferHistory", (string)null)?.Q("In", (string)null)) is { } at)
+        {
+            Note("transfers asked again from FM's page");
+            r.Seasons[""] = Transfers(r, at);
+        }
+        if (r.F.Seasons.Count == 0 && ClubAsk.PlaceIn(page?.Q((string)null, "fm-league-history-chart")) is { } chart)
+            ClubAsk.Seasons(r.A, r.Club, r.F.Seasons, true, chart, how: "from FM's page");
     }
 
     private static bool Same(TypedValue a, TypedValue b) { try { return a.Equals(b); } catch { return true; } }
@@ -277,7 +348,7 @@ internal static class ClubPage
         var a = r.A; var c = r.Club; var f = r.F;
         a.Ask(c, "MainTeam", v => { if (v.Get() != null) r.Team = Fm.Rewrap(v); });
         a.Ask(c, "MainTeam.IsClub", v => { if (ClubAsk.Str(v) != "" && !ClubAsk.Yes(v)) r.IsClub = false; });
-        a.Ask(c, "DomesticDivision.CurrentYear.PropertyValue", v => r.Year = ClubAsk.Keep(v));
+        a.Ask(c, "DomesticDivision.CurrentYear.PropertyValue", v => r.Year = Fm.Rewrap(v));
         a.Text(c, "DomesticDivision.CurrentYear.DisplayValue", s => r.Now_.Text = s);
         f.Club.Kind = 1; f.Club.Ref = c.Get();
         a.Ask(c, "Name", v => { string raw = v.AsString() ?? "", n = ClubRead.Said(Fm.Text(raw)); if (n != "") { f.Club.Raw = raw; f.Club.Name = n; } });
@@ -301,12 +372,10 @@ internal static class ClubPage
         a.Text(c, "MediaPredictionText", s => f.Media = s);
         a.Num(c, "SeasonTicketHolders", n => f.Tickets = Sheet.N(n));
         a.Text(c, "ChairmanStatusString", s => f.Owner = s);
-        a.Text(c, "TrainingFacilityRating.Description", s => f.Training = s);
-        a.Text(c, "YouthFacilityRating.Description", s => f.Youth = s);
-        a.Text(c, "YouthRecruitment", s => { if (!s.Contains('{')) f.Recruits = s; });
-        a.Text(c, "YouthRecruitment.Description", s => f.Recruits = s);
+        a.Text(c, "TrainingFacilityRating.Description", s => f.Training = ClubRead.Facility(s));
+        a.Text(c, "YouthFacilityRating.Description", s => f.Youth = ClubRead.Facility(s));
+        a.Text(c, "CorporateFacilityRating.Description", s => f.Business = ClubRead.Facility(s));
         ClubAsk.Honours(a, c, f.Honours);
-        ClubAsk.Seasons(a, c, f.Seasons);
     }
 
     // What needs the team and the season
@@ -323,8 +392,11 @@ internal static class ClubPage
         a.Text(t, "LeaguePositionString", s => r.Position = s);
         a.Named(t, "DivisionOrNextDivisionIfNone", f.League, 2);
         a.List(t, "Division.CurrentStage.LeagueTable", rows => Table(r, rows), most: 80);
-        a.List(t, "RecentFormFixtures", rows => Games(r, rows, f.Last, true), most: 10);
-        a.List(t, "Next5Fixtures", rows => Games(r, rows, f.Next, false), most: 5);
+        // the last five and the next five, of every competition
+        a.List(t, "FixtureList", rows => Games(r, rows), most: 14);
+        ClubAsk.Seasons(a, c, f.Seasons);
+        // the same with the club itself to compare with, should FM not take "none" from here
+        ClubAsk.Seasons(a, c, f.Seasons, false, ClubAsk.PlaceOf(c, t, r.Year, true, c), how: "with itself to compare with");
         People(r);
         void Lead(int i, string what, string path, bool rating)
         {
@@ -367,19 +439,22 @@ internal static class ClubPage
     }
     private static bool Same(string s, Reading r) { try { return League.TeamKey(s) == League.TeamKey(r.F.Club.Name); } catch { return false; } }
 
-    private static void Games(Reading r, List<TypedValue> rows, List<Game> into, bool played)
+    private static void Games(Reading r, List<TypedValue> rows)
     {
         var a = r.A;
-        into.Clear();
+        r.Games.Clear();
         foreach (var row in rows)
         {
-            var g = new Game { Result = played ? 2 : 0 };
-            into.Add(g);
-            a.Named(row, "TeamOpponent", g.Opp);
+            var g = new Game { Result = 2, One = new(), Two = new() };
+            r.Games.Add(g);
+            a.Named(row, "HomeTeam", g.One);
+            a.Named(row, "AwayTeam", g.Two);
             a.Named(row, "Competition", g.Comp, 2);
             a.Ask(row, "FixtureDate", v => g.Day = ClubRead.Day(ClubAsk.Str(v)));
-            a.Text(row, "MatchVenueShort", s => { g.Home = s.StartsWith("H", StringComparison.OrdinalIgnoreCase); g.Neutral = s.StartsWith("N", StringComparison.OrdinalIgnoreCase); });
-            if (played) a.Text(row, "ResultLinkableNoSpaces", s => g.Score = s);
+            a.Ask(row, "HasFinalResult", v => g.Over = ClubAsk.Yes(v));
+            a.Num(row, "HomeScore", n => g.OneN = n);
+            a.Num(row, "AwayScore", n => g.TwoN = n);
+            a.Text(row, "MatchVenueShort", x => g.Neutral = x.StartsWith("N", StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -409,7 +484,7 @@ internal static class ClubPage
             void Set() => p.Line = pos == "" ? age : age == "" ? pos : pos + ", " + age;
             a.Text(from, path + ".PositionCombinedString", s => { pos = s; Set(); });
             a.Num(from, path + ".Age", n => { age = n.ToString("0", Sheet.Inv); Set(); });
-            a.Text(from, path + ".TransferValueRange.TransferValueRangeString", s => { if (s.Contains('{')) return; p.Big = s; p.Small = "value"; r.Sym ??= ContractPlan.ParseMoney(s).Sym; });
+            a.Text(from, path + ".TransferValueRange.TransferValueRangeString", s => { if (s.Contains('{')) return; p.Big = s; p.Small = s.Any(char.IsDigit) ? "value" : ""; r.Sym ??= ContractPlan.ParseMoney(s).Sym; });
         }
     }
     private static string Plain(string s) => s.Replace("<br>", " ").Replace("\n", " ").Trim();
@@ -538,33 +613,61 @@ internal static class ClubPage
                 var o = new Option();
                 r.Options.Add(o);
                 a.Text(row, "DisplayValue", s => o.Text = s, false);
-                a.Ask(row, "PropertyValue", v => o.Year = ClubAsk.Keep(v), false);
+                a.Ask(row, "PropertyValue", v => o.Year = Fm.Rewrap(v), false);
             }
         }, false);
     }
 
-    // FM's own list of stories about the club is in its page: no other way to them is asked for.
+    // The stories about the club: FM's list in its page, which also opens them; on Club > Overview they are asked for
     private static void News(Reading r, float now)
     {
         if (r != _r || !Stage.On || now < r.NewsNext || Stage.Away) return;
         r.NewsNext = now + (r.NewsN > 0 ? 2f : 0f);
         if (r.NewsN == 0 && now - _openedAt > 5f) r.NewsNext = now + 2f;
-        var list = Stage.Found.hierarchy.parent?.Q("StoriesList", (string)null)?.TryCast<SI.Bindable.StreamedObjectList>();
+        if (Stage.Home)
+        {
+            r.NewsNext = float.MaxValue;
+            if (!r.Asked) { r.NewsNext = 0; return; }
+            r.A.List(ClubOurs.Human, "HumanTeamStories", rows => { r.F.News.Clear(); r.NewsN = rows.Count; for (int i = 0; i < 3 && i < rows.Count; i++) Tell(r, rows[i]); }, false, most: 3);
+            return;
+        }
+        var list = Stories()?.TryCast<SI.Bindable.StreamedObjectList>();
         Il2CppSystem.Collections.IList l = null;
         try { l = list?.SourceData; } catch { }
         int n = Fm.N(l);
         r.NewsSeen |= l != null;
+        if (n > 0 && r.F.News.Count > 0 && !r.F.News[0].Opens && Buttons() is { } b)
+        {
+            for (int i = 0; i < r.F.News.Count && i < b.Count; i++) r.F.News[i].Opens = true;
+            r.A.Version++;
+        }
         if (n == 0 || r.NewsN == n && r.NewsFrom is Il2CppSystem.Collections.IList was && was.Pointer == l.Pointer) return;
         r.NewsFrom = l; r.NewsN = n;
         r.F.News.Clear();
-        for (int i = 0; i < Math.Min(3, n); i++)
-        {
-            var row = Fm.AsTyped(l[i]); var s = new Story { Row = l[i] };
-            r.F.News.Add(s);
-            r.A.Text(row, "NewsTitleString", x => s.Title = x, false);
-            r.A.Text(row, "NewsItemAgeRoundedString", x => s.Age = x, false);
-        }
+        for (int i = 0; i < Math.Min(3, n); i++) Tell(r, Fm.AsTyped(l[i]));
         r.A.Version++;
+    }
+    private static void Tell(Reading r, TypedValue row)
+    {
+        var s = new Story();
+        r.F.News.Add(s);
+        r.A.Text(row, "NewsTitleString", x => s.Title = x, false);
+        r.A.Text(row, "NewsItemAgeRoundedString", x => s.Age = x, false);
+    }
+    private static VisualElement Stories() => Stage.Home ? null : Stage.Found.hierarchy.parent?.Q("StoriesList", (string)null);
+
+    // FM's own rows of that list: a click on Outlier's is one on FM's. Null while FM has not made them.
+    private static List<SI.Bindable.SIButton> Buttons()
+    {
+        var o = new List<SI.Bindable.SIButton>();
+        void In(VisualElement e, int depth)
+        {
+            if (e == null || depth > 9 || o.Count > 2) return;
+            if (e.ClassListContains("news-button") && e.TryCast<SI.Bindable.SIButton>() is { } b) { o.Add(b); return; }
+            for (int i = 0; i < e.hierarchy.childCount; i++) In(e.hierarchy[i], depth + 1);
+        }
+        In(Stories(), 0);
+        return o.Count > 0 ? o : null;
     }
 
     // ---- the players on data ------------------------------------------------------------------------------------------------------------------------------
@@ -636,14 +739,10 @@ internal static class ClubPage
     {
         var f = r.F;
         f.Place = r.Position;
-        f.Last.RemoveAll(g => !g.Opp.Is); f.Next.RemoveAll(g => !g.Opp.Is);
-        var last = f.Last.OrderBy(g => ClubRead.DayNumber(g.Day)).ToList();
-        if (last.Count > 5) last = last.Skip(last.Count - 5).ToList();
-        f.Last.Clear(); f.Last.AddRange(last);
-        foreach (var g in f.Last)
-            if (g.Result == 2 && g.Score != "") { g.Score = ClubRead.Ours(g.Score, g.Home || g.Neutral); g.Result = ClubRead.Result(g.Score); }
-        var next = f.Next.OrderBy(g => ClubRead.DayNumber(g.Day)).ToList();
-        f.Next.Clear(); f.Next.AddRange(next);
+        foreach (var g in r.Games) g.Side(n => n == f.Club.Name || Same(n, r));
+        var games = r.Games.Where(g => g.Opp.Is).OrderBy(g => ClubRead.DayNumber(g.Day)).ToList();
+        f.Last.Clear(); f.Last.AddRange(games.Where(g => g.Over).TakeLast(5));
+        f.Next.Clear(); f.Next.AddRange(games.Where(g => !g.Over).Take(5));
 
         var e = f.Played11;
         if (e.Men.Count > 11)
@@ -676,7 +775,6 @@ internal static class ClubPage
         var years = Years(r); int at = years.IndexOf(r.Season == "" ? r.Now_.Text : r.Season);
         f.SeasonOf = r.Season == "" ? r.Now_.Text : r.Season;
         f.Older = at > 0; f.Newer = at >= 0 && at < years.Count - 1;
-        if (!ClubView.NewsRows) foreach (var n in f.News) n.Row = null;
     }
 
     private static List<string> Years(Reading r) =>
@@ -714,6 +812,8 @@ internal static class ClubPage
                     if (at < 0 || at >= years.Count) return;
                     Deal(_r, years[at] == _r.Now_.Text ? "" : years[at]);
                     break;
+                case "fm": Stage.ToFm("Back to the club page"); return;
+                case "news:0": case "news:1": case "news:2": Buttons()?[what[5] - '0'].Submit(); return;
                 case "go:squad": Press("FirstTeam"); return;
                 case "go:transfers": Press("TransferHistory"); return;
                 case "go:club": Press("About"); return;

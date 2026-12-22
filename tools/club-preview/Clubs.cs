@@ -31,7 +31,7 @@ internal static class Clubs
         {
             Club = W("Roda JC Kerkrade", "crest"), Nation = W("Netherlands", "flag"), Founded = "1962", Status = "Professional", Reputation = "Worldwide", Finances = "Rich", Mood = "Fairly Determined",
             Ground = "Parkstad Limburg Stadion", Holds = "19,979", Colour = 0xF2CF1D, Ours = true, League = W("Eredivisie", "i_ed"), Place = "2nd", Media = "3rd", Points = 18, Played = 6, Peers = "vs Eredivisie peers",
-            SeasonOf = "2033/34", Older = true, InN = 9, InSum = "\u00a3243M", OutN = 58, OutSum = "\u00a3245M", Crowd = "19,412", Tickets = "14,870", Owner = "Settled", Training = "State of the art", Youth = "Superb", Recruits = "Extensive",
+            SeasonOf = "2033/34", Older = true, InN = 9, InSum = "\u00a3243M", OutN = 58, OutSum = "\u00a3245M", Crowd = "19,412", Tickets = "14,870", Owner = "Settled", Training = "State of the art", Youth = "Superb", Business = "Extensive",
         };
         f.Kits[0] = new Kit { Back = 0xF2CF1D, Fore = 0x15181C }; f.Kits[1] = new Kit { Back = 0x23272E, Fore = 0xF2CF1D }; f.Kits[2] = new Kit { Back = 0xEDF0F4, Fore = 0x15181C };
         f.Last.AddRange(new[] { G("RKC Waalwijk", "c_rkc", "2 - 0", true, "Eredivisie", "i_ed", "3/9/2033"), G("SC Cambuur", "c_cambuur", "1 - 3", false, "Eredivisie", "i_ed", "7/9/2033"), G("Barcelona", "c_barca", "2 - 0", true, "Champions League", "i_ucl", "11/9/2033"), G("Napoli", "c_napoli", "0 - 2", false, "Champions League", "i_ucl", "14/9/2033"), G("FC Utrecht", "c_utrecht", "2 - 0", true, "Eredivisie", "i_ed", "18/9/2033") });
@@ -46,8 +46,9 @@ internal static class Clubs
             M("Jasper Willems", "Willems", "f_willems", 14, WBL, DL, 7.2, null, a: 1), M("Yahzion Winklaar", "Winklaar", "f_winklaar", 17, WBR, DR, 6.8, 67, "Prog. passes", 96), M("Moise Vlad Paul", "Paul", "f_paul", 10, AMC | R, MR, 6.8, 65, "xA", 96),
             M("Renzo", "Renzo", "f_renzo", 7, AMC | L, ML, 8.1, 76, "Key passes", 99, 2), M("Jos\u00e9 Amorim", "Amorim", "f_amorim", 9, ST, ST, 7.5, 62, "xA", 99, a: 1) };
         f.Played11 = new Eleven { Known = true, Said = "Beat FC Utrecht 2 - 0, 18 Sep", InShape = "5-2-2-1", OutShape = "5-4-1" }; f.Played11.Men.AddRange(men);
+        f.Home = true; f.Links = false;
         f.Expected = new Eleven { Known = true, InShape = "5-2-2-1" }; f.Expected.Men.AddRange(men.Select(m => { var c = M(m.P.Name, m.Shirt, (string)m.P.Ref, m.No, m.In, 0, double.NaN, m.Score, m.Best, m.Pct); return c; }));
-        f.News.AddRange(new[] { new Story { Row = "Roda JC Kerkrade favourites for FC Groningen clash", Age = "1d ago" }, new Story { Row = "Davidson turns heads for Roda JC Kerkrade B", Age = "19h ago" }, new Story { Title = "Sell-out expected for Roda JC Kerkrade match against the champions of last season", Age = "1d ago" } });
+        f.News.AddRange(new[] { new Story { Title = "Roda JC Kerkrade favourites for FC Groningen clash", Age = "1d ago" }, new Story { Title = "Davidson turns heads for Roda JC Kerkrade B", Age = "19h ago" }, new Story { Title = "Sell-out expected for Roda JC Kerkrade match against the champions of last season", Age = "1d ago" } }); f.News[0].Opens = true;
         f.Honours.AddRange(Honours()); f.Seasons.AddRange(Seasons());
         f.In.AddRange(new[] { V("Nicol\u00f2 Capobianco", "t_capob", "Inter", "c_inter", "\u00a367M"), V("Cristi\u00e1n C\u00e1ceres", "t_caceres", "San Lorenzo", "c_slo", "\u00a314M"), V("Sergio Misffut", "t_misf", "CCF", "c_ccf", "\u00a35.75M") });
         f.Out.AddRange(new[] { V("Luca Santoro", "t_vargas", "Inter", "c_inter", "\u00a338.5M"), V("Cheikh Ndiaye", "t_ralen", "Lens", "c_lens", "\u00a324M"), V("Finn Halvorsen", "t_cavalcante", "PSV", "c_psv", "\u00a311M") });
@@ -81,7 +82,7 @@ internal static class Clubs
     {
         var f = Big();
         f.Club = W("Club Social y Deportivo Defensa y Justicia de Florencio Varela"); f.Nation = W("Bosnia and Herzegovina"); f.Ground = "Estadio Norberto \"Tito\" Tomaghello"; f.Mood = "Fairly Professional"; f.Media = "Mid-table";
-        f.Colour = 0x0A1A4A; f.League = W("Liga Profesional de F\u00fatbol Argentino"); f.Owner = "Looking to sell"; f.Recruits = "Above average"; f.Training = "Below average"; f.Youth = "Below average"; f.OutSum = "\u00a31.25BN";
+        f.Home = true; f.Colour = 0x0A1A4A; f.League = W("Liga Profesional de F\u00fatbol Argentino"); f.Owner = "Looking to sell"; f.Business = "Above average"; f.Training = "Below average"; f.Youth = "Below average"; f.OutSum = "\u00a31.25BN";
         foreach (var m in f.Played11.Men) { m.P = W("Maximiliano Schwarzenbacher", (string)m.P.Ref); m.Shirt = "Schwarzenbacher"; m.Best = "Prog. passes"; m.Goals = 3; m.Assists = 1; }
         foreach (var l in f.Leaders) l.P = W("Maximiliano Schwarzenbacher"); foreach (var q in f.People) { q.P = W("Maximiliano Schwarzenbacher"); q.Line = "D/WB/M/AM (RLC), 23"; q.Big = "\u00a3112.5M"; }
         foreach (var q in f.In.Concat(f.Out)) { q.P = W("Maximiliano Schwarzenbacher"); q.Shown = "\u00a3105.75M"; }
