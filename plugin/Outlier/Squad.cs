@@ -78,7 +78,7 @@ internal static class Squad
             }
             if (_answered != _seen) { _seen = _answered; _quiet = now; }
             // 0.10.14: as the league read, 4 s for the answers that never come only while many are still out
-            if (_answered < _issued && now < _deadline && now - _quiet < (_answered >= _issued * 0.95f ? 1.5f : 4f)) return;
+            if (_answered < _issued && now < _deadline && now - _quiet < (_answered >= _issued * 0.9f ? 1.5f : 4f)) return;
             Finish();
         }
         catch (Exception e) { _busy = false; Out.Line("squad: " + e.Message); }
