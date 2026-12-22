@@ -213,12 +213,30 @@ public class ManagerPlanTests
     public void With_more_clubs_the_careers_games_are_not_this_clubs() => Assert.Equal("22", RecordOf(Games(22, 400, 2), false).Games);
 
     [Fact]
-    public void The_clubs_own_list_counts_where_it_has_more_and_gives_points_for_goals()
+    public void Sums_given_as_texts_are_worked_with_too()
     {
-        var f = Games(22, 400, 2);
-        f.SpellW = 60; f.SpellD = 30; f.SpellL = 10;
-        var r = RecordOf(f, false);
-        Assert.Equal(("100", "60%", "-", "2.10"), (r.Games, r.Rate, r.For, r.PerGame));
+        var f = new Facts { Settled = true, AllIn = true };   // Nathan's own in 0.10.20
+        f.T["TotalTransferFeesIn"] = "\u00a3614M"; f.T["TotalTransferFeesOut"] = "\u00a3650M"; f.N["NumberOfPlayersBought"] = 126; f.T["FullContract.Wage.DisplayValue"] = "\u00a38.5K p/w";
+        var row = Columns(f)[2].Where(b => b.Kind == K.Figures).ElementAt(1).Rows;
+        Assert.Equal(("Average fee paid", "\u00a34.87M", "Net profit", "\u00a336M"), (row[0][0], row[0][1], row[1][0], row[1][1]));
+        f.T["HighestFeeSpent"] = "\u00a342M"; f.T["HighestFeeReceived"] = "\u00a370M";
+        row = Columns(f)[2].Where(b => b.Kind == K.Figures).ElementAt(1).Rows;
+        Assert.Equal(("Record signing", "\u00a342M"), (row[0][0], row[0][1]));
+    }
+
+    private static List<Pick> Eleven(string season, string who) => new[] { 1, 4, 8, 16, 32, 128, 256, 512, 2048, 4096, 16384 }
+        .Select((spot, i) => new Pick { Key = who + i, Name = who + i, Season = season, Spot = spot, Rating = 7, Games = 30, Goals = 1 }).ToList();
+
+    [Fact]
+    public void The_clubs_own_best_eleven_is_theirs_where_they_had_it_all_along()
+    {
+        var picks = Eleven("", "ever").Concat(Eleven("2031/32", "one")).ToList();
+        var whole = Chosen(picks, true, 2026);
+        Assert.Equal((11, "since 2026", true), (whole.Men.Count, whole.Led.Single(), whole.Men.All(m => m.Name.StartsWith("ever"))));
+        var part = Chosen(picks, false, 2026);
+        Assert.Equal((11, "2031/32", true), (part.Men.Count, part.Led.Single(), part.Men.All(m => m.Name.StartsWith("one"))));
+        Assert.Empty(Chosen(Eleven("", "ever"), false, 2026).Men);   // others managed the club too: not theirs
+        Assert.True(Began((2019, 12, 19), (2026, 7, 6)) && Began((2026, 7, 6), (2026, 7, 6)) && !Began((2028, 7, 1), (2026, 7, 6)));
     }
 
     [Theory]

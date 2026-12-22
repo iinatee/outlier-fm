@@ -36,3 +36,13 @@ def test_the_list_costs_two_columns_of_tiles_and_no_more():
 def test_pages_start_right_of_the_list_only_while_it_is_up():
     for sel in ('main-card-report-body', 'main-menu-layer-body'):
         assert re.search(r'\.olr-railed \.' + sel, CSS)
+
+
+def test_the_list_holds_every_page_and_thirteen_bookmarks():
+    """at 21:9 the list is 889 high; the bookmarks' rows are placed by FM's list (MARK_H), the rest by the sheet"""
+    def px(sel, prop): return int(re.search(re.escape(sel) + r' \{[^}]*?\b' + prop + r': (\d+)px', CSS).group(1))
+    title = re.search(r'\.olr-rail-title \{\s*height: (\d+)px;\s*margin: (\d+)px 0 (\d+)px', CSS)
+    pages = 19 * px('.olr-rail #buttons-button-navigation-default', 'height') + 4 * sum(map(int, title.groups()))
+    marks = px('.olr-rail-marks', 'margin-top') + 1 + px('.olr-rail-marks-head', 'height') + 13 * N.MARK_H
+    assert 2 + pages + marks <= 889
+    assert px('#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button', 'height') == N.MARK_H

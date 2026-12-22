@@ -62,7 +62,7 @@ internal static class OppShape
     }
     private static readonly Dictionary<string, Facts> Seen = new(StringComparer.Ordinal);
 
-    private static VisualElement _tile, _grid, _host, _root, _body;
+    private static VisualElement _tile, _grid, _host, _root, _body, _off;
     private static TypedValue _team, _ours;
     private static ClubAsk _a;
     private static ClubAsk.Place _at;
@@ -71,6 +71,7 @@ internal static class OppShape
     private static int _notes, _state, _builds, _tintVer = -1;   // _state: 0 nothing asked, 1 asked, 2 settled, -1 no room, -2 no team
     private static float _since, _next, _askedAt, _noRoomSince = -1f;
     private static bool _broken, _done, _oursAsked, _framed, _waiting, _second;
+    private static int _faults;
     private static int _read;                     // the answers in when they were last looked at (ClubAsk.Version)
     private const float FrameAt = 0.25f, WaitAt = 0.6f;   // after the page's opening: the empty frame (the page is still held), the passing move
     private static Rect _rect;
@@ -83,6 +84,8 @@ internal static class OppShape
     {
         if (_broken) return;
         if (_tile != null && _tile.Pointer == tile.Pointer && _tile.panel != null) return;
+        if (_off != null && _off.Pointer == tile.Pointer && _off.panel != null) return;   // it failed on this page
+        _off = null;
         Drop();
         _tile = tile;
         _since = Time.realtimeSinceStartup;
@@ -119,11 +122,12 @@ internal static class OppShape
         }
         catch (Exception e)
         {
-            _broken = true;
+            // off this page; off for the session only at the third fault (0.10.20's club page was gone for the session over one)
+            _broken = ++_faults >= 3;
             try { _root?.RemoveFromHierarchy(); } catch { }
             _a?.End();
-            _tile = null;
-            Out.Line("oppshape: off for this session: " + Hover.FirstLine(e.Message));
+            _done = true; _off = _tile; _tile = null;
+            Out.Line($"oppshape: {(_broken ? "off for this session" : "off this page")}: " + Hover.FirstLine(e.Message));
         }
     }
 
@@ -313,7 +317,13 @@ internal static class OppShape
     {
         var p = new ClubAsk.Place();
         var b = BindingUtils.BuildRequest(Fm.B, team);
-        void Set(string name, TypedValue v) { if (v == null) return; p.Held.Add(v); b = b.AddContext(Fm.Span(name), v); }
+        void Set(string name, TypedValue v)
+        {
+            if (v == null) return;
+            p.Held.Add(v);
+            // setting a name can throw from inside FM (0.10.20's club page; not proven where): that name only, not the page
+            try { b = b.AddContext(Fm.Span(name), v); } catch (Exception e) { Note($"{name} not taken by FM: {Hover.FirstLine(e.Message)}"); }
+        }
         Set("team", team); Set("teamrequestingreport", ours); Set("inpossession", TypedValue.Create(true));
         p.Key = b.Root;
         return p;
