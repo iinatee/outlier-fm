@@ -226,7 +226,7 @@ def _playing_time(b, parent, second=False):
     b.cell(says, 'Playing time', 'person.FullContract.AgreedPlayingTime.DisplayValue', second=second)
 
 
-def _home_grown(b, row, team, words=True, other=('Height', 'person.Height')):
+def _home_grown(b, row, team, words=True):
     """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words and its date are asked for first; both are
     in FM's tables but in none of its templates, so each has a plain answer behind it"""
     n = b.names(row, HALF, team=team); rule = 'person.HomegrownCurrentRule.'; label = 'Home-grown'
@@ -240,9 +240,9 @@ def _home_grown(b, row, team, words=True, other=('Height', 'person.Height')):
     rest, soon = is_at(rest, 1)
     plain, date = b.filled(soon, 'person.HomeGrownDueDateString')
     b.cell(plain, label, '[%number#1] / [%number#2] days', values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
-    b.cell(date, label, 'person.HomeGrownDueDateString', second=True)
+    b.cell(date, 'Home-grown due', 'person.HomeGrownDueDateString', second=True)         # FM's date or FM's words: "due" goes with both
     rest, no = is_at(rest, 2)
-    b.cell(no, label, 'No', values=(), second=True); b.cell(rest, *other, second=True)
+    b.cell(no, label, 'No', values=(), second=True); b.cell(rest, label, 'Not known', SOFT, values=(), second=True)
 
 
 def _uneven(b, column):
@@ -254,15 +254,23 @@ def _uneven(b, column):
             for k, c in zip(kids, 'ab'): t.add_class(k, 'olr-ov-' + c)
 
 
+def _agent(b, parent, second=False):
+    plain, says = b.filled(parent, 'person.Agent.Name')
+    b.cell(plain, 'Agent', 'Not known', SOFT, values=(), second=second); b.cell(says, 'Agent', 'person.Agent.Name', second=second)
+
+
 def _last_move(b, row, short=False):
-    """last club and fee; a player who never moved, or moved for nothing: this season's appearances, the day the player joined"""
+    """last club and fee; a player who never moved, or moved for nothing: this season's goals, the day the player joined; a
+    free agent: the agent, whom one would talk to"""
     none, club = b.when(row, 'person.LastClub')
-    b.cell(none, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(club, 'Last club', 'person.LastClub.Name')
+    free, has = b.when(none, 'person.FullContract.IsValid')                          # a free agent's goals are in _contract
+    b.cell(free, 'Last club', 'None', SOFT, values=()); b.cell(has, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(club, 'Last club', 'person.LastClub.Name')
     none, paid = b.count(row, 'person.LastTransferFee', 4, 0)
     b.cell(paid, 'Fee' if short else 'Last fee', '[%cash#1-roundsmall]', values=[('person.LastTransferFee', 'cash')], second=True)
     if short: b.cell(none, 'Height', 'person.Height', second=True); return
     free, has = b.when(none, 'person.FullContract.IsValid')
-    b.cell(free, 'Height', 'person.Height', second=True); b.cell(has, 'Joined', '[%date#1-short]', values=['person.ClubJoinDate'], second=True)
+    _agent(b, free, True)
+    b.cell(has, 'Joined', '[%date#1-short]', values=['person.ClubJoinDate'], second=True)
 
 
 def _ratings(b, row):
@@ -306,7 +314,8 @@ def profile(ctx):
     # the player
     who = b.box(root, 'olr-ov-card', 'olr-ov-who', name='OlrPlayer'); _move(t, name, who)
     _set(t, text, IgnoreEmbeddedDataStyling=1); _dress(t, text, ['global-text-primary', 'margin-right-global-gap-regular', 'fm-universe-20px', 'content-wrap']); t.refs[text]['data']['m_RuleIndex'] = -1
-    t.add_class(name, 'flex-no-shrink-class'); ink.put(name, max_width=342.0)
+    t.add_class(name, 'flex-no-shrink-class'); t.refs[name]['data']['m_RuleIndex'] = -1; ink.put(name, max_width=342.0, min_height=24.0)      # FM's was 24 high, one line
+    t.add_class(_parent(t, _parent(t, _only(_instances(t, 'data_display-player-report-header-squad-number'), 'number'))), 'flex-no-shrink-class')
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
     about = b.box(body, 'flex-grow-class', 'align-self-stretch')
     ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), max_width=124.0, margin_top=4.0)
@@ -424,9 +433,10 @@ def tooltip(ctx):
     facts = b.box(words, 'olr-ov-card', 'flex-grow-class', name='OlrFacts'); ink.put(facts, margin_right=0.0, padding_top=4.0, padding_bottom=4.0)
     cols = b.box(facts, 'row-direction-normal'); ink.put(cols, flex_grow=4, flex_basis=0.0)
     left, right = (b.box(cols, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
-    row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, []); _dress(t, _only((r for r, d in _texts(t) if _said(d) == 'Nation.ThreeLetterName'), 'nation code'), [VALUE]); t.refs[nation]['data']['m_RuleIndex'] = -1; _caps(b, row)
-    _born(b, b.row(left)); _contract(b, b.row(left)); row = b.row(left); _value(b, row); _home_grown(b, row, 'localteam', False, ('Interested clubs', 'person.AllInterestedClubsCount'))
-    _playing_time(b, b.row(right)); _status(b, b.row(right)); row = b.row(right); _last_move(b, row, True)
+    row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, []); _dress(t, _only((r for r, d in _texts(t) if _said(d) == 'Nation.ThreeLetterName'), 'nation code'), [VALUE]); t.refs[nation]['data']['m_RuleIndex'] = -1
+    _home_grown(b, row, 'localteam', False); t.add_class(t.children(row)[0], 'olr-ov-a'); t.add_class(t.children(row)[1], 'olr-ov-b')
+    _born(b, b.row(left)); _contract(b, b.row(left)); row = b.row(left); _value(b, row); _caps(b, row)
+    free, has = b.when(b.row(right), 'hasContract'); _agent(b, free); _playing_time(b, has); _status(b, b.row(right)); row = b.row(right); _last_move(b, row, True)
     ink.put(t.children(row)[0], flex_basis=271.0, flex_grow=0, flex_shrink=0)                # the longest club names
     _ratings(b, b.row(right))
     last = b.box(facts, ROW, 'olr-ov-last')
