@@ -31,7 +31,7 @@ public class MenuFactsTests
     [Fact]
     public void Words()
     {
-        var c = new MenuFacts.Club { Players = 33, OnLoan = 4, Injured = 0, Ending = 1, Opponent = "FC Groningen", When = "In 3 days", Transfer = "£9.17M", Scouting = "£270K" };
+        var c = new MenuFacts.Club { Players = 33, OnLoan = 4, Injured = 0, Ending = 1, Opponent = "FC Groningen", When = "In 3 days", Transfer = 9_170_000, Scouting = 270_000, Symbol = "£" };
         Assert.Equal("33 players", MenuFacts.Words(Fact_.Players, c));
         Assert.Equal("4 out", MenuFacts.Words(Fact_.OnLoan, c));
         Assert.Equal("none injured", MenuFacts.Words(Fact_.Injured, c));
@@ -97,4 +97,23 @@ public class MenuFactsTests
     [InlineData("/90 Minutes", null)]
     [InlineData(null, null)]
     public void Per90(string a, string b) => Assert.Equal(b, MenuFacts.Per90(a));
+
+    [Fact]
+    public void A_new_reading_keeps_the_last_figures_until_it_has_its_own()
+    {
+        var last = new MenuFacts.Club { Players = 33, Injured = 4, Transfer = 9_170_000, Symbol = "£" };
+        var now = new MenuFacts.Club { Injured = 0 };
+        Assert.Equal("33 players", MenuFacts.Words(Fact_.Players, now, last));
+        Assert.Equal("none injured", MenuFacts.Words(Fact_.Injured, now, last));
+        Assert.Equal("", MenuFacts.Words(Fact_.Players, now, null));
+    }
+
+    [Fact]
+    public void Cash_in_another_currency_is_left_out()
+    {
+        var c = new MenuFacts.Club { Transfer = 9_170_000, Scouting = 270_000, Symbol = "€" };
+        Assert.Equal("", MenuFacts.Words(Fact_.TransferBudget, c));
+        c.Symbol = "£";
+        Assert.Equal("£270K left", MenuFacts.Words(Fact_.ScoutingBudget, c));
+    }
 }

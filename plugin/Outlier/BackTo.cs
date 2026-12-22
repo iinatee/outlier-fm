@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FM.UI;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 using SI.Bindable;
 using UnityEngine;
 
@@ -43,6 +44,17 @@ internal static class BackTo
         return t;
     }
 
+    // Where FM's history says it is. Its field is a small FM structure that the interop reads at a wrong place (0.10.12 in
+    // Nathan's game: "at 539370624 of 11", so nothing was tidied), so it is read in place. Just after a page is entered the
+    // number has to be the last entry's: a place in memory that holds anything else is not used.
+    private static unsafe int* IndexAt(PanelHistoryManager m, int expected)
+    {
+        IntPtr f = IL2CPP.GetIl2CppField(Il2CppClassPointerStore<PanelHistoryManager>.NativeClassPtr, "m_current");
+        if (f == IntPtr.Zero || m.Pointer == IntPtr.Zero) return null;
+        int* at = (int*)(m.Pointer + (int)IL2CPP.il2cpp_field_get_offset(f));
+        return *at == expected ? at : at[2] == expected ? at + 2 : null;   // the number first, or after the structure's one reference
+    }
+
     private static void ReturnPrefix() { _returnedAt = Time.realtimeSinceStartup; }
 
     private static void OpeningPrefix(PanelHistoryManager __instance, out int __state)
@@ -57,24 +69,24 @@ internal static class BackTo
         catch { }
     }
 
-    private static void OpeningPostfix(PanelHistoryManager __instance, int __state)
+    private static unsafe void OpeningPostfix(PanelHistoryManager __instance, int __state)
     {
         if (__state < 0) return;
         try
         {
             var list = __instance.m_history;
-            int n = list.Count, current = __instance.m_current.m_value;
+            int n = list.Count;
             if (n != __state + 1) return;   // no page entered (a menu, a tooltip)
+            int* index = IndexAt(__instance, n - 1);
+            int current = index == null ? -1 : *index;
             var layers = new List<string>(n);
             for (int i = 0; i < n; i++) layers.Add(i < n - 3 ? "" : list[i].Layer.Name);
             int at = BackRule.CardAt(layers, true, current);
-            if (at < 0) { Note($"a page opened over an opened tile; the history is left as it is (end: {string.Join(", ", layers.GetRange(Math.Max(0, n - 3), Math.Min(3, n)))}; at {current} of {n})"); return; }
+            if (at < 0) { Note($"a page opened over an opened tile; the history is left as it is (end: {string.Join(", ", layers.GetRange(Math.Max(0, n - 3), Math.Min(3, n)))}; at {(index == null ? "an unknown place" : current.ToString())} of {n})"); return; }
             list.RemoveAt(at);
-            var c = __instance.m_current;
-            c.m_value = current - 1;
-            __instance.m_current = c;
+            *index = current - 1;
             __instance.OnHistoryIndexChanged(current - 1);   // FM's own names for Back and Forward
-            Note($"FM's card taken out of the page history ({n} entries to {list.Count}, now at {__instance.m_current.m_value})");
+            Note($"FM's card taken out of the page history ({n} entries to {list.Count}, now at {*index})");
         }
         catch (Exception e) { Note("the page history could not be tidied: " + Settings.FirstLine(e.Message)); }
     }
