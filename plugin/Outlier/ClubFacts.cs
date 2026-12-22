@@ -92,6 +92,7 @@ internal sealed class ClubFacts
     public string Peers = "";
     public readonly List<Story> News = new();
     public readonly List<Trophy> Honours = new();
+    public bool HonoursIn;                     // FM has said what they won, if only that it is nothing
     public string SeasonOf = "";
     public bool Older, Newer;                  // a season before or after the one shown
     public readonly List<Move> In = new(), Out = new();
@@ -112,6 +113,7 @@ internal sealed class HistoryFacts
     public int Founded, Now, Began;            // Began: the year you took charge (0: not yours)
     public bool Mine;                          // Trophies: your time only
     public readonly List<Trophy> Honours = new();
+    public bool HonoursIn;
     public readonly List<LeagueYear> Seasons = new(), Other = new();
     public string OtherName = "";
     public bool CanCompare;
@@ -143,6 +145,14 @@ internal static class ClubRead
 
     // "2032/33", "2033": the year it ended in; 0 where there is none
     internal static int YearOf(string s) { var y = Years(s); return y.Count > 0 ? y[^1] : 0; }
+
+    // Seasons from the first to the last, where FM says which they are
+    internal static void InOrder(List<LeagueYear> l)
+    {
+        if (l.Count < 2 || l.Any(s => YearOf(s.Year) == 0)) return;
+        var o = l.OrderBy(s => YearOf(s.Year)).ToList();
+        l.Clear(); l.AddRange(o);
+    }
 
     // The season a day falls in ends in this year: from July on it is the next one's
     internal static int SeasonEnd(string day) { var (y, m, _) = TransferPlan.DateOf(day); return y == 0 ? 0 : m >= 7 ? y + 1 : y; }
@@ -200,12 +210,12 @@ internal static class ClubRead
         s = Said(s).Replace("\n", " ").Replace("<br>", " ").Trim();
         if (s == "") return ("", "");
         int cut = -1, skip = 0;
-        foreach (var (w, keep) in new[] { (" in ", 0), (" vs ", 0), (" v ", 0), (" against ", 0), (" - ", 0), (", ", 0), (" (", 1), (": ", 0) })
+        foreach (var (w, keep) in new[] { (" in ", 0), (" vs ", 0), (" v ", 0), (" against ", 0), (" - ", 0), (" by ", 0), (" for ", 0), (" from ", 0), (" to ", 0), (", ", 0), (" (", 1), (": ", 0) })
         {
             // the dash of a score ("2 - 0") is not the end of the figure
             int at = s.IndexOf(w, StringComparison.Ordinal);
             if (w == " - " && at > 0 && char.IsDigit(s[at - 1]) && at + 3 < s.Length && char.IsDigit(s[at + 3])) at = s.IndexOf(w, at + 3, StringComparison.Ordinal);
-            if (at > 0 && (cut < 0 || at < cut)) { cut = at; skip = w.Length - keep; if (w is " vs " or " v " or " against ") skip = -1; }
+            if (at > 0 && (cut < 0 || at < cut)) { cut = at; skip = w.Length - keep; if (w is " vs " or " v " or " against " or " by " or " for " or " from " or " to ") skip = -1; }
         }
         if (cut < 0) return (s, "");
         string value = s.Substring(0, cut).Trim(), note = skip < 0 ? Regex.Replace(s.Substring(cut + 1), @"^(vs|against)\b", "v") : s.Substring(cut + skip);

@@ -44,7 +44,7 @@ internal static class ClubHistoryPlan
         if (won.Count == 0)
         {
             t.Add(new Bx { X = iw / 2 - 60, Y = cy + ch / 2 - 90, W = 100, H = 120, Art = "bowl-none" });
-            T(t, 16, cy + ch / 2 + 42, iw - 32, mine ? "No trophies in your time yet" : "No trophies yet", 15, Txt, true, 0);
+            T(t, 16, cy + ch / 2 + 42, iw - 32, !f.HonoursIn ? "Trophies not known" : mine ? "No trophies in your time yet" : "No trophies yet", 15, Txt, true, 0);
         }
         var leagues = Leagues(f);
         const float gap = 12;
@@ -107,7 +107,7 @@ internal static class ClubHistoryPlan
         var rows = f.Honours.Where(q => q.WonIn.Count + q.SecondIn.Count > 0).ToList();
         float top = HeadH, foot = 30, ph = h - 2 - top - foot;
         int most = (int)(ph / 21);
-        if (rows.Count == 0) { T(t, 16, top + ph / 2 - 6, iw - 32, "No titles or finals on record", 14, Soft, false, 0); return; }
+        if (rows.Count == 0) { T(t, 16, top + ph / 2 - 6, iw - 32, f.HonoursIn ? "No titles or finals on record" : "Titles and finals not known", 14, Soft, false, 0); return; }
         bool cut = rows.Count > most;
         // the scroll's own height where there are more than fit, 21 each
         float rh = cut ? 22 : Math.Min(39, ph / rows.Count), body = rh * rows.Count;
@@ -177,7 +177,7 @@ internal static class ClubHistoryPlan
             t.Add(new Bx { X = rx, Y = ry + rh / 2 - 12, W = 24, H = 24, Style = m.Icon });
             T(t, rx + 38, ry + 5, tw, m.What, 12, Soft);
             bool there = m.Value != "";
-            string v = Or(m.Value, "None yet");
+            string v = Or(m.Value, "Not known");
             float size = Wide(v, 16, true) > tw ? 13.5f : 16;
             if (there && m.P is { Is: true }) Player(t, rx + 38, ry + 34, tw, m.P, 0, size, true);
             else T(t, rx + 38, ry + 34 - size * 0.7f, tw, v, size, there ? Txt : Mute, there);
@@ -223,17 +223,34 @@ internal static class ClubHistoryPlan
         float qw = pw - 2, qh = ph - 2;
         b.Draw = p => Sheet.Pitch(p, qw, qh);
         var at = Spots.Place(men.Select(m => m.In).ToList());
+        const float room = 96, face = 40;
+        var spot = at.Select(a => (X: Math.Clamp((1 - a.Y) * qw, 44, qw - 44), Y: Math.Clamp(a.X * qh - 30, 3, qh - 63))).ToArray();
+        string Shirt(int i) => men[i].Shirt != "" ? men[i].Shirt : men[i].P.Name;
+        // two names side by side (the keeper's and the middle defender's) get smaller until they stand clear, then share the room
+        var size = Enumerable.Repeat(11.5f, men.Count).ToArray(); var most = Enumerable.Repeat(room, men.Count).ToArray();
+        for (int i = 0; i < men.Count; i++)
+            for (int j = i + 1; j < men.Count; j++)
+            {
+                float gap = Math.Abs(spot[i].X - spot[j].X);
+                if (Math.Abs(spot[i].Y - spot[j].Y) >= 15 || gap >= room) continue;
+                bool Clear() => (Wide(Shirt(i), size[i], true) + Wide(Shirt(j), size[j], true)) / 2 + 3 <= gap;
+                for (int k = 0; k < 3 && !Clear(); k++) { size[i] = Math.Max(10, size[i] - 0.5f); size[j] = Math.Max(10, size[j] - 0.5f); }
+                if (Clear()) continue;
+                // the shorter keeps its own width where that is less than half
+                float wi = Math.Min(Wide(Shirt(i), size[i], true), gap - 3), wj = Math.Min(Wide(Shirt(j), size[j], true), gap - 3);
+                if (wi < wj) wj = 2 * (gap - 3) - wi; else wi = 2 * (gap - 3) - wj;
+                most[i] = Math.Min(most[i], wi); most[j] = Math.Min(most[j], wj);
+            }
         for (int i = 0; i < men.Count; i++)
         {
-            var m = men[i]; var (ax, ay, _) = at[i];
-            const float room = 96, face = 40;
-            float cx = Math.Clamp((1 - ay) * qw, 44, qw - 44), ty = Math.Clamp(ax * qh - 30, 3, qh - 63);
+            var m = men[i];
+            var (cx, ty) = spot[i];
             uint c = Spots.Colour(m.In);
             b.Add(new Bx { X = cx - face / 2 - 2, Y = ty, W = face + 4, H = face + 4, Fill = Mix(c, 0xFFFFFF, 0.15), Round = face / 2 + 2 });
             b.Add(new Bx { X = cx - face / 2, Y = ty + 2, W = face, H = face, Fill = 0x22303A, Round = face / 2 });
             b.Add(new Bx { X = cx - face / 2, Y = ty + 2, W = face, H = face, Face = m.P });
-            float rw = Math.Min(room, 2 * Math.Min(cx, qw - cx) - 2);
-            T(b, cx - rw / 2, ty + face + 4, rw, m.Shirt != "" ? m.Shirt : m.P.Name, 11.5f, White, true, 0);
+            float rw = Math.Min(most[i], 2 * Math.Min(cx, qw - cx) - 2);
+            T(b, cx - rw / 2, ty + face + 4, rw, Shirt(i), size[i], White, true, 0);
             b.Add(new Bx { X = cx - 24, Y = ty, W = 48, H = 62, TipTitle = m.P.Name, Tip = new() { ("Position", Spots.Name(m.In)), ("Average rating", m.Rating > 0 ? m.Rating.ToString("0.00", Inv) : "-"), ("Games", N(m.Games)), ("Goals", N(m.Scored)) } });
         }
     }
@@ -244,7 +261,7 @@ internal static class ClubHistoryPlan
     {
         var t = TileAt(page, "league", x, y, w, h, "League history");
         float iw = w - 2;
-        if (f.Seasons.Count(s => s.Place > 0) < 2) { T(t, 16, h / 2 + 6, iw - 32, "FM has no past seasons for this club", 14, Soft, false, 0); return; }
+        if (f.Seasons.Count(s => s.Place > 0) < 2) { T(t, 16, h / 2 + 6, iw - 32, "No past seasons known", 14, Soft, false, 0); return; }
         if (f.CanCompare)
         {
             string s = f.OtherName == "" ? "Choose a club" : f.OtherName; float bw = Math.Min(240, Wide(s, 13) + 42);
@@ -263,7 +280,7 @@ internal static class ClubHistoryPlan
         var t = TileAt(page, "managers", x, y, w, h, "Managers");
         float iw = w - 2;
         if (f.Since != "") T(t, 160, 9, iw - 176, "FM's records start on " + f.Since, 13, Soft, false, 1);
-        if (f.Bosses.Count == 0) { T(t, 16, h / 2 + 4, iw - 32, "FM has no past managers for this club", 14, Soft, false, 0); return; }
+        if (f.Bosses.Count == 0) { T(t, 16, h / 2 + 4, iw - 32, "No past managers known", 14, Soft, false, 0); return; }
         bool tight = iw < 860;     // beside the main page list: the days in charge need the room
         float hy = HeadH + 5, cWon = iw - 16 - 60, cRate = cWon - (tight ? 152 : 176), cWdl = cRate - (tight ? 114 : 128), cGames = cWdl - (tight ? 50 : 58), cDays = tight ? 224 : 262;
         T(t, 16, hy, 90, "Manager", 11.5f, Mute); T(t, cDays, hy, 90, "In charge", 11.5f, Mute);

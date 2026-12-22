@@ -57,9 +57,51 @@ public class ClubPlanTests
     [InlineData("2 - 0 v Ajax", "2 - 0", "v Ajax")]
     [InlineData("\u00a3135M, Jos\u00e9 Amorim", "\u00a3135M", "Jos\u00e9 Amorim")]
     [InlineData("Ger Senden (407)", "Ger Senden", "407")]
+    [InlineData("60,161 vs Sunderland, 3/11/2007", "60,161", "v Sunderland, 3/11/2007")]
+    [InlineData("175 by Thierry Henry", "175", "by Thierry Henry")]
+    [InlineData("\u00a3105M for Declan Rice from West Ham", "\u00a3105M", "for Declan Rice from West Ham")]
+    [InlineData("14 (1st February 2002 to 1st May 2002)", "14", "1st February 2002 to 1st May 2002")]
     [InlineData("17", "17", "")]
     [InlineData("-", "", "")]
     public void Records(string s, string value, string note) => Assert.Equal((value, note), ClubRead.Record(s));
+
+    // FM's own: the words between its links count too (0.10.20 showed "Sunderland" for the attendance and "Paul" for a headline)
+    [Fact]
+    public void ASentenceWithLinksKeepsAllItsWords()
+    {
+        const string s = "60,161 vs \u0001AgAAAB\u0002Sunderland\u0001, 3/11/2007";
+        Assert.Equal(("60,161", "v Sunderland, 3/11/2007"), ClubRead.Record(ManagerPlan.Prose(s)));
+    }
+
+    [Fact]
+    public void WhatFmHasNotSaidIsNotCalledNothing()
+    {
+        IEnumerable<string> Words(Bx b) => (b.Kids ?? new()).SelectMany(Words).Append(b.Text ?? "");
+        foreach (var (known, says) in new[] { (false, "Trophies not known"), (true, "No trophies yet") })
+        {
+            Assert.Contains(says, Words(ClubPlan.Build(new ClubFacts { HonoursIn = known }, 2061.5f, 889f)));
+            Assert.Contains(says, Words(ClubHistoryPlan.Build(new HistoryFacts { HonoursIn = known }, 2061.5f, 889f)));
+        }
+    }
+
+    [Fact]
+    public void ThePointsAreSaidInTheRoomThereIs()
+    {
+        var f = new ClubFacts { Points = 18, Played = 6 };
+        Assert.Equal("18 points from 6 games", ClubPlan.Sofar(f, 400));
+        foreach (float w in new[] { 60f, 90f, 110f, 130f, 150f }) Assert.True(Sheet.Wide(ClubPlan.Sofar(f, w), 12) <= w, w + ": " + ClubPlan.Sofar(f, w));
+    }
+
+    [Fact]
+    public void SeasonsStandInOrderWhereFmSaysWhich()
+    {
+        var l = new List<LeagueYear> { new() { Year = "2033/34" }, new() { Year = "2031/32" }, new() { Year = "2032/33" } };
+        ClubRead.InOrder(l);
+        Assert.Equal(new[] { "2031/32", "2032/33", "2033/34" }, l.Select(s => s.Year));
+        l.Insert(0, new());
+        ClubRead.InOrder(l);
+        Assert.Equal("", l[0].Year);
+    }
 
     [Fact]
     public void AMatchIsToldInASentence()

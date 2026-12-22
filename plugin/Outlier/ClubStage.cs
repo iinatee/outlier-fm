@@ -26,6 +26,8 @@ internal sealed class ClubStage
 
     public ClubStage(string name, Action<string> clicked) { _name = name; _clicked = clicked; }
 
+    internal const int MaxFaults = 3;        // one after the other, with no page shown between them: Outlier's is off for the session
+
     public bool On => Card != null;
     public bool Away => _away;
 

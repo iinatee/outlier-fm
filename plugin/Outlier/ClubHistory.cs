@@ -24,6 +24,7 @@ internal static class ClubHistory
         public readonly HistoryFacts F = new();
         public readonly ClubAsk A = new("clubhistory");
         public TypedValue Club, Team;
+        public bool Void => Team == null && F.Founded == 0 && F.Honours.Count == 0;
         public bool Complete, BestTried, Clubs, Again;
         public float From;
         public int Built = -1;
@@ -95,7 +96,7 @@ internal static class ClubHistory
         Note(why);
     }
 
-    public static void NewSave() { Drop(); Watch.Drop(); _own?.A.End(); _own = null; _ownStale = false; _left = null; }
+    public static void NewSave() { Drop(); Watch.Drop(); _own?.A.End(); _own = null; _ownStale = false; _left = null; _raw = _ofTeam = null; Fm.Release(RawAsks); }
     public static void Stale() => _ownStale = true;
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------
@@ -112,10 +113,42 @@ internal static class ClubHistory
         }
         catch (Exception e)
         {
-            _broken = true;
-            try { Drop(); } catch { }
-            Out.Line("clubhistory: off for this session, FM's page shown: " + Hover.FirstLine(e.Message) + " " + ClubPage.Where(e));
+            // as ClubPage.Fail: that page is left to FM, the next tried again
+            _broken = ++_faults > ClubStage.MaxFaults;
+            try
+            {
+                var f = _found ?? Stage.Found;
+                Drop();
+                _own?.A.End(); _own = null; _aheadNext = now + 30f;
+                if (f != null) _left = f;
+            }
+            catch { }
+            Out.Line($"clubhistory: {(_broken ? "off for this session" : "this page left to FM")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
         }
+    }
+
+    private static int _faults;
+    private static float _aheadNext;
+
+    // Whose page it is. FM's teamcontainer is a club on another club's page and a team on your own (0.10.20: your own was asked for its
+    // founding, its trophies and its records, which a team has none of): the one asks for its MainTeam, the other for its Club.
+    private static TypedValue _raw, _ofTeam;
+    private static bool _rawIsClub;
+    private static float _rawAt;
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> RawAsks = new();
+    private static TypedValue ClubOf(TypedValue raw, float now)
+    {
+        if (ClubOurs.Is(raw)) return raw;
+        if (ClubOurs.IsTeam(raw)) return ClubOurs.Club;
+        if (_raw == null || !Same(_raw, raw))
+        {
+            Fm.Release(RawAsks);
+            _raw = raw; _ofTeam = null; _rawIsClub = false; _rawAt = now;
+            void Ask(string path, Action<TypedValue> sink) { try { RawAsks.Add(Fm.Request(raw, path, v => { if (_raw == raw && v?.Get() != null) sink(v); })); } catch { } }
+            Ask("Club", v => _ofTeam = Fm.Rewrap(v));
+            Ask("MainTeam", _ => _rawIsClub = true);
+        }
+        return _ofTeam ?? (_rawIsClub || now - _rawAt > 0.6f ? raw : null);
     }
 
     private static void Page(float now)
@@ -127,6 +160,7 @@ internal static class ClubHistory
         if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown"); return; }
         var club = Fm.Rewrap(Fm.Context(card, "teamcontainer", out _));
         if (club?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no club behind the page: FM's shown"); return; }
+        if ((club = ClubOf(club, now)) == null) return;   // a frame or two
         var found = _found;
         if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
         _found = null;
@@ -163,6 +197,7 @@ internal static class ClubHistory
         {
             _look = now + 0.3f;
             var club = Fm.Rewrap(Fm.Context(Stage.Card, "teamcontainer", out _));
+            if (club?.Get() != null && (club = ClubOf(club, now)) == null) _look = now + 0.03f;
             if (club?.Get() != null && _r != null && !Same(club, _r.Club)) { Stage.Return(); Begin(club, now); }
             if (!Stage.Away && ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
             {
@@ -173,7 +208,8 @@ internal static class ClubHistory
         if (_r == null) return;
         Again(_r, now);
         Step(_r, now, !_r.Complete);
-        if (_next != null && Step(_next, now, false) && _next.A.AllInOr(now - _next.From > 3f) && !Stage.View.Busy)
+        if (_r.Complete && _r.Void) { LeaveToFm($"FM said nothing about this club: its page shown (not answered: {_r.A.Missing})"); return; }
+        if (_next != null && Step(_next, now, false) && _next.A.AllInOr(now - _next.From > 3f) && !_next.Void && !Stage.View.Busy)
         {
             _next.F.Mine = _r.F.Mine; _next.Other = _r.Other; _next.OtherIn = _r.OtherIn; _next.F.OtherName = _r.F.OtherName; _next.F.Other.AddRange(_r.F.Other);
             if (_r.Season != "") { _next.Season = _r.Season; _next.Bests[_r.Season] = _r.Bests[_r.Season]; }
@@ -194,7 +230,7 @@ internal static class ClubHistory
         bool done = Stage.View.Pump(_shown ? 1.5 : 12);
         if (!_shown) _making += (int)((Stopwatch.GetTimestamp() - t0) * 1_000_000 / Stopwatch.Frequency);
         if (!done || _shown) return;
-        _shown = true;
+        _shown = true; _faults = 0;
         if (_pages++ < 8)
             Note($"shown {(now - _openedAt) * 1000:0} ms after FM's page ({(_r == _own && _next != null ? "read ahead" : $"{_r.A.Count} asks")}, {Stage.View.Made} elements in {_making / 1000f:0.0} ms{(_held ? "" : ", in view")}; not answered: {_r.A.Missing})");
         _making = 0;
@@ -232,14 +268,14 @@ internal static class ClubHistory
         a.Num(club, "YearFounded", n => f.Founded = (int)n);
         a.Text(club, "DomesticDivision.CurrentYear.DisplayValue", s => f.Now = ClubRead.YearOf(s));
         ClubAsk.Colours(a, club, x => f.Colour = x);
-        ClubAsk.Honours(a, club, f.Honours);
+        ClubAsk.Honours(a, club, f.Honours, () => f.HonoursIn = true);
         ClubAsk.Seasons(a, club, f.Seasons);
         ClubAsk.Seasons(a, club, f.Seasons, false, ClubAsk.PlaceOf(club, null, null, other: club), how: "with itself to compare with");
         foreach (var (path, what, icon) in Kinds)
         {
             var m = new Mark { Icon = icon, What = what };
             f.Marks.Add(m);
-            a.Text(club, path + ".HistoryRecordValue", s => { if (s.Contains('{')) return; (m.Value, m.Note) = ClubRead.Record(s); r.Marks.Add((path + " '" + s + "'", m)); });
+            a.Words(club, path + ".HistoryRecordValue", s => { if (s.Contains('{')) return; (m.Value, m.Note) = ClubRead.Record(s); r.Marks.Add((path + " '" + s + "'", m)); });
         }
         a.List(club, "PastManagers", rows =>
         {
@@ -351,6 +387,7 @@ internal static class ClubHistory
     private static void Derive(Reading r)
     {
         var f = r.F;
+        ClubRead.InOrder(f.Seasons); ClubRead.InOrder(f.Other);
         f.Honours.RemoveAll(t => !t.Comp.Is);
         f.Bosses.RemoveAll(b => !b.P.Is);
         f.Bosses.Sort((x, y) => x.To == "" != (y.To == "") ? (x.To == "" ? -1 : 1) : ClubRead.DayNumber(y.From).CompareTo(ClubRead.DayNumber(x.From)));
@@ -463,8 +500,16 @@ internal static class ClubHistory
             else if (!_own.A.Empty && Calm.MayRead("clubhistory") && Idle.Take(now, out long until)) _own.A.Pump(until);
             return;
         }
-        if (!ClubOurs.Ready(now, "clubhistory") || !Settings.On("ClubHistory")) return;
+        if (now < _aheadNext || !ClubOurs.Ready(now, "clubhistory") || !Settings.On("ClubHistory")) return;
         if (_own == null || _own.Complete) { _own?.A.End(); _own = Start(ClubOurs.Club, now, true); _ownStale = _pictures = false; }
-        if (Step(_own, now, false) && _aheadNotes++ < 4) Note($"your club's history read ahead: {_own.A.Count} asks in {(now - _own.From) * 1000:0} ms; not answered: {_own.A.Missing}");
+        if (!Step(_own, now, false)) return;
+        if (_own.Void)
+        {
+            if (_aheadNotes++ < 4) Note($"nothing about your club yet ({_own.A.Count} asks): read again later");
+            _own.A.End(); _own = null;
+            ClubOurs.Void(now); _aheadNext = now + 3f;
+            return;
+        }
+        if (_aheadNotes++ < 4) Note($"your club's history read ahead: {_own.A.Count} asks in {(now - _own.From) * 1000:0} ms; not answered: {_own.A.Missing}");
     }
 }
