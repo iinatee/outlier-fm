@@ -19,11 +19,14 @@ namespace Outlier;
 //  * any drop-down: the choice FM ticks in bold, the row whose side menu is open kept lit;
 //  * a right-click menu: the name that was clicked, at the top.
 // Nothing here acts on a menu: labels ignore the mouse, and all of it goes when the menu closes (FM uses rows again).
+// 0.10.13 (Nathan 21 Dec 23:56: the details "take a split second to load and cause it to jitter"): a menu is held clear from
+// the moment FM shows it until its rows, details and size are final (Guards.SettleStep, 0.2 s at most), and after that
+// nothing here changes its size or its words. Our club's figures are read ahead and stay bound, so they are there.
 // A fault takes it away for the session. Off in matches. [Views] MenuDetails.
 internal static class Menus
 {
     private const string Team = "game.GameCurrentManagerClubTeam";
-    private const float Edge = 14f, ArrowEdge = 30f, Gap = 28f, HeadH = 30f;
+    private const float Edge = 14f, ArrowEdge = 30f, Gap = 28f, HeadH = 30f, HoldCap = 0.2f, AnswerCap = 0.1f;
 
     private sealed class RowRef
     {
@@ -49,6 +52,13 @@ internal static class Menus
         public VisualElement Padded, Widened;
         public StyleLength MinWas;
         public int Widens;
+        // the hold: the menu's box, clear until everything in it is final; then each row's words stay as they were shown
+        public VisualElement Held;
+        public bool Final;
+        public int Waiting;                  // answers from FM the details still need
+        public float Reserved;
+        public float[] Prev; public float Sig = float.NaN; public int Still;
+        public readonly Dictionary<string, string> Said = new();
     }
 
     private static readonly List<Open> Opened = new();
@@ -76,9 +86,11 @@ internal static class Menus
         {
             var root = __instance.Root;
             if (root == null) return;
-            foreach (var o in Opened) if (o.Root.Pointer == root.Pointer) return;
+            foreach (var p in Opened) if (p.Root.Pointer == root.Pointer) return;
             if (Opened.Count > 12) CloseAll();
-            Opened.Add(new Open { F = __instance, Root = root, Since = Time.realtimeSinceStartup });
+            var o = new Open { F = __instance, Root = root, Since = Time.realtimeSinceStartup };
+            Opened.Add(o);
+            Hold(o);
         }
         catch (Exception e) { Fail(e); }
     }
@@ -96,8 +108,48 @@ internal static class Menus
         catch (Exception e) { Fail(e); }
     }
 
+    // Clear from the start, if this is a menu (a tooltip or a card is not held). Opacity, so FM lays it out as ever; on the
+    // menu's box, because Fade has the root's.
+    private static void Hold(Open o)
+    {
+        var box = o.F.ContentContainer;
+        if (box == null || Menu(o) == null || box.style.opacity.keyword != StyleKeyword.Null) { o.Final = true; return; }
+        o.Held = box;
+        box.style.opacity = 0f;
+    }
+
+    private static void Reveal(Open o, float now, string why)
+    {
+        o.Final = true;
+        if (o.Held == null) return;
+        o.Held.style.opacity = StyleKeyword.Null;
+        o.Held = null;
+        _holds++; _holdSum += now - o.Since; _holdMost = Mathf.Max(_holdMost, now - o.Since);
+        if (why != "still") _holdCapped++;
+        if (_holds is 1 or 10 or 40) Note($"{_holds} opened complete, held {_holdSum * 1000 / _holds:0} ms on average, {_holdMost * 1000:0} at most; {_holdCapped} not complete after {HoldCap * 1000:0} ms");
+    }
+    private static int _holds, _holdCapped;
+    private static float _holdSum, _holdMost;
+
+    // One frame of the hold: shown once it has its details and has kept its place and size for a whole frame.
+    private static void Settle(Open o, float now)
+    {
+        float held = now - o.Since;
+        bool ready = o.Sorted && (o.Waiting <= 0 || held > AnswerCap) && (o.Context || o.Rows.Count > 0);
+        if (!ready && held < HoldCap) { o.Prev = null; return; }
+        var b = o.Held.worldBound;
+        var box = new[] { b.x, b.y, b.width, b.height };
+        float sig = o.View == null ? 0 : o.View.hierarchy.childCount + o.View.layout.width + o.View.layout.height * 0.01f;
+        bool go = Guards.SettleStep(o.Prev, o.Sig, box, sig, ref o.Still, held, HoldCap, out string why);
+        o.Prev = box; o.Sig = sig;
+        if (go) Reveal(o, now, ready ? why : "cap");
+    }
+
     private static void Close(Open o)
     {
+        try { if (o.Held != null) o.Held.style.opacity = StyleKeyword.Null; } catch { }
+        o.Held = null;
+        if (o.Nav) _stale = true;
         Fm.Release(o.Handles);
         if (o.Nav && _said < 4) { _said++; Note("main menu closed; our figures: " + Answered()); }
         foreach (var r in o.Rows.Values)
@@ -129,12 +181,19 @@ internal static class Menus
         Out.Line("menus: details off for this session: " + Hover.FirstLine(e.ToString()));
     }
 
-    public static void NewSave() { Fm.Release(ClubHandles); _club = _before = null; _clubAt = -99; }
+    public static void NewSave() { Fm.Release(ClubHandles); _club = _before = null; _clubAt = -99; _asks = 0; _stale = false; Later.Clear(); }
 
     // ---- while a menu is open ------------------------------------------------------------------------------------------
 
     public static void Tick(float now)
     {
+        if (!_broken)
+            try
+            {
+                for (int i = 0; i < 6 && Later.Count > 0; i++) Later.Dequeue()();
+                if (Opened.Count == 0) ReadAhead(now);
+            }
+            catch (Exception e) { Fail(e); }
         if (Opened.Count == 0) return;
         try
         {
@@ -144,20 +203,29 @@ internal static class Menus
                 var o = Opened[i];
                 // FM can take a menu away with its screen, without Hide
                 if (now - o.Since > 0.5f && (o.Root.panel == null || !o.F.IsVisible)) { Close(o); Opened.RemoveAt(i); continue; }
-                if (now < o.Next || o.Root.panel == null) continue;
-                o.Next = now + (now - o.Since < 0.6f ? 0.05f : 0.12f);
-                if (!o.Sorted && !Sort(o, now)) { if (now - o.Since > 1.5f) { Close(o); Opened.RemoveAt(i); } continue; }
+                if (o.Held != null && now - o.Since > HoldCap * 2) Reveal(o, now, "cap");   // whatever happens, it shows
+                if (o.Held == null && now < o.Next || o.Root.panel == null) continue;
+                o.Next = now + 0.05f;
+                if (!o.Sorted && !Sort(o, now))
+                {
+                    if (o.Held != null) Settle(o, now);
+                    if (now - o.Since > 1.5f) { Close(o); Opened.RemoveAt(i); }
+                    continue;
+                }
                 if (o.Context) Heading(o, now); else Work(o, now);
+                if (o.Held != null) Settle(o, now);
             }
         }
         catch (Exception e) { Fail(e); }
     }
 
+    // Tooltips and cards come through here too: only a menu's own list near the top is looked into.
+    private static VisualElement Menu(Open o) => Find(o.F.ContentContainer, 4, 4, e => e.ClassListContains("si-dropdown__binding-root") || e.ClassListContains("cascading-menu") || e.ClassListContains("cascading-menu__folder"));
+
     // What kind of menu this is, once FM has filled it. False: not filled yet, or not a menu (a tooltip, a card).
     private static bool Sort(Open o, float now)
     {
-        // tooltips and cards come through here too: only a menu's own list near the top is looked into
-        var box = Find(o.F.ContentContainer, 4, 4, e => e.ClassListContains("si-dropdown__binding-root") || e.ClassListContains("cascading-menu") || e.ClassListContains("cascading-menu__folder"));
+        var box = Menu(o);
         var first = box == null ? null : Find(box, 14, 12, e => e.ClassListContains("sub-dropdown-content-container") || e.ClassListContains("cascading-menu__folder__entry"));
         if (first == null) return false;
         o.View = first.hierarchy.parent;
@@ -183,7 +251,7 @@ internal static class Menus
             if (side) break;
         }
         o.Sorted = true;
-        if (o.Nav) AskClub(now, o.Parent == "Planner");
+        if (o.Nav && _club == null) AskClub(now);
         return true;
     }
 
@@ -262,6 +330,14 @@ internal static class Menus
             if (o.Nav) f = ClubWords(MenuFacts.Of(o.Parent, names, names[i]), now);
             else if (o.Money) f = i == offer ? (i == wage ? $"Your offer, now on {MenuFacts.Bare(o.Now)}" : "Your offer") : i == wage ? "Now on " + MenuFacts.Bare(o.Now) : "";
             else if (o.Talks && r.Text != null && !r.Text.enabledInHierarchy) f = Why(o, r, names[i]);
+            // once shown, nothing turns up late in a row and nothing makes the menu wider; a better reason may take the
+            // place of "Not available" where it fits
+            if (o.Final)
+            {
+                o.Said.TryGetValue(names[i], out var said);   // null: a row scrolled in
+                if (said == "" || f != "" && f != said && !Fits(o, r, f)) f = said ?? "";
+            }
+            o.Said[names[i]] = f;
             facts[i] = f;
             arrows |= r.Right != null && r.Right.ClassListContains("indicator-arrow");
             Class(r.El, "olr-menu-on", ref r.On, i == offer || r.Left != null && r.Left.ClassListContains("indicator-tick"));
@@ -308,12 +384,24 @@ internal static class Menus
 
     private static float Measure(TextElement t) => t == null ? 0 : t.MeasureTextSize(t.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
 
+    private static bool Fits(Open o, RowRef r, string fact)
+    {
+        if (r.Text == null || o.List == null) return false;
+        float left = r.Text.worldBound.x - r.El.worldBound.x;
+        return left + Measure(r.Text) + Gap + Width(r, fact) + (r.Right != null && r.Right.ClassListContains("indicator-arrow") ? ArrowEdge : Edge) <= o.List.layout.width + 0.5f;
+    }
+
+    // A fact's width before it is written
+    private static float Width(RowRef r, string fact) => (r.Fact ?? r.Text).MeasureTextSize(fact, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
+
     // Room for the facts: FM keeps its list's least width inline (the widest row's). It may write it again while the menu
     // is open, so it is looked at each time, 20 times at most.
     private static void Widen(Open o, VisualElement el, float need)
     {
         if (el == null || o.Widens >= 20) return;
         need = Mathf.Ceil(need);
+        // shown: it keeps the width it opened with (FM may have written its own again)
+        if (!o.Final) o.Reserved = Mathf.Max(o.Reserved, need); else need = o.Reserved;
         float w = el.layout.width;
         if (float.IsNaN(w) || w >= need - 0.5f) return;
         if (o.Widened == null) { o.Widened = el; o.MinWas = el.style.minWidth; }
@@ -335,10 +423,14 @@ internal static class Menus
             if (!double.IsNaN(ContractPlan.ParseMoney(s).Value)) { o.Offer = s; break; }
         }
         var who = Fm.Context(o.Anchor, "person", out _, true) ?? Fm.Context(o.Anchor, "player", out _, true);
+        if (who != null) o.Waiting++;
+        bool answered = false;
         if (who != null)
             o.Handles.Add(Fm.Request(who, "FullContract.Wage.DisplayValue", v =>
             {
-                string s = Fm.Text(v?.AsString() ?? "") ?? "";
+                if (v == null) return;
+                if (!answered) { answered = true; o.Waiting--; }
+                string s = Fm.Text(v.AsString() ?? "") ?? "";
                 if (!double.IsNaN(ContractPlan.ParseMoney(s).Value)) { o.Now = s; o.Next = 0; }
             }));
         Note($"amounts: offer '{o.Offer}', the person {(who == null ? "not found" : "found")}");
@@ -367,13 +459,18 @@ internal static class Menus
         r.Reason = InOffer(o, name) ? "Already in the offer" : "Not available";
         var row = Fm.Context(r.Text, "row", out _, false, o.Root);
         if (row != null)
+        {
+            bool waited = !o.Final;
+            if (waited) o.Waiting++;
             foreach (var p in ReasonPaths)
                 o.Handles.Add(Fm.Request(row, p, v =>
                 {
                     string s = MenuFacts.Reason(Fm.Text(v?.AsString() ?? ""));
                     if (s == "" || r.ReasonFor != name) return;
+                    if (waited) { waited = false; o.Waiting--; }
                     r.Reason = s; o.Next = 0;
                 }));
+        }
         return r.Reason;
     }
 
@@ -393,6 +490,7 @@ internal static class Menus
 
     private static void Heading(Open o, float now)
     {
+        if (o.Head == null && o.Final) return;   // on show already: a heading now would push the rows down
         if (o.Head != null) { Widen(o, o.View, 16 + Measure(o.Head) + 16); return; }
         if (now - o.Since > 0.4f) return;   // nothing to call it
         var names = new List<string>();
@@ -452,23 +550,31 @@ internal static class Menus
 
     private static MenuFacts.Club _club, _before;
     private static float _clubAt = -99;
-    private static bool _ending;
+    private static bool _stale;
+    private static int _asks;
+    private static readonly Queue<Action> Later = new();   // the players' contracts, a few a frame
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> ClubHandles = new();
 
-    // The figure as just read; for the first half second after asking, the last one read (so a menu opens complete).
-    private static string ClubWords(MenuFacts.Fact f, float now)
+    // The figure as just read; while FM answers a new reading (2 s at most), the last one.
+    private static string ClubWords(MenuFacts.Fact f, float now) =>
+        _club == null ? "" : MenuFacts.Words(f, _club, now - _clubAt < 2f ? _before : null);
+
+    // Our club's figures, read before a menu needs them: when the career is loaded, then after a main menu has closed if
+    // they are over a minute old (they stay bound, so FM keeps them current; this catches new players and a new club).
+    private static void ReadAhead(float now)
     {
-        if (f == MenuFacts.Fact.None || _club == null) return "";
-        string s = MenuFacts.Words(f, _club);
-        return s == "" && _before != null && now - _clubAt < 0.5f ? MenuFacts.Words(f, _before) : s;
+        if (League.BeforeCareer || MatchMode.Live || Calm.Busy) return;
+        bool none = _club == null || _club.Players < 0;
+        if (none ? now - _clubAt < 5f || _asks > 60 : !_stale || now - _clubAt < 60f) return;
+        _stale = false; _asks = none ? _asks + 1 : 0;
+        AskClub(now);
     }
 
-    private static void AskClub(float now, bool ending)
+    private static void AskClub(float now)
     {
-        if (now - _clubAt < 2f && (_ending || !ending)) return;
-        _clubAt = now; _ending = ending;
-        Fm.Release(ClubHandles);
-        if (_club != null) _before = _club;
+        _clubAt = now;
+        Fm.Release(ClubHandles); Later.Clear();
+        if (_club != null && _club.Players >= 0) _before = _club;
         var c = _club = new MenuFacts.Club();
         Fm.Once(Team, v =>
         {
@@ -477,15 +583,17 @@ internal static class Menus
             void Q(string path, Action<TypedValue> sink) => ClubHandles.Add(Fm.Request(team, path, x => { if (x != null && _club == c) sink(x); }));
             void N(string path, Action<int> set) => Q(path, x => { var d = Fm.Num(x); if (d is >= 0 and < 1000) set((int)d.Value); });
             void S(string path, Action<string> set) => Q(path, x => { string s = Fm.Text(x.AsString() ?? "") ?? ""; if (s != "" && !s.StartsWith("FM.") && !s.StartsWith("SI.")) set(s); });
-            void M(string path, Action<string> set) => S(path, s => { var m = ContractPlan.ParseMoney(s); if (m.Sym is { Length: 1 } && !double.IsNaN(m.Value)) set(s); });
+            // cash is a bare number, which FM's own tiles put the symbol to: ours comes from the wage budget's words
+            void M(string path, Action<double> set) => Q(path, x => { var d = Fm.Num(x); if (d != null) set(d.Value); });
             N("PlayerCount", x => c.Players = x);
             N("CurrentInjuryListCount", x => c.Injured = x);
             N("Club.PlayersOutOnLoanCount", x => c.OnLoan = x);
             S("NextFixture.TeamOpponent.Name", x => c.Opponent = x);
             S("NextMatchDaysText", x => c.When = x);
-            foreach (var p in new[] { "Club.TransferBudget.DisplayValue", "Club.TransferBudget" }) M(p, x => c.Transfer = x);
-            foreach (var p in new[] { "Manager.ScoutingInfo.ScoutingBudget.DisplayValue", "Manager.ScoutingInfo.ScoutingBudget" }) M(p, x => c.Scouting = x);
-            if (ending) AskEnding(team, c, Q);
+            foreach (var p in new[] { "Club.WageBudget.DisplayValue", "Club.WagesData.CurrentWageBudgetValueWithShortText" }) S(p, x => c.Symbol = ContractPlan.ParseMoney(x).Sym ?? c.Symbol);
+            M("Club.TransferBudget", x => c.Transfer = x);
+            M("Manager.ScoutingInfo.ScoutingBudget", x => c.Scouting = x);
+            AskEnding(team, c, Q);
         });
     }
 
@@ -512,12 +620,16 @@ internal static class Menus
                 int k = i;
                 var p = Fm.AsTyped(l[i]);
                 if (p == null) { n = -2; return; }
-                ClubHandles.Add(Fm.Request(p, "FullContract.EndDateShortText", x => { if (x == null) return; ends[k] = Fm.Text(x.AsString() ?? "") ?? ""; Count(); }));
-                ClubHandles.Add(Fm.Request(p, "IsLoanIn", x => { if (x == null) return; string s = x.AsString() ?? ""; loan[k] = s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1"; Count(); }));
+                Later.Enqueue(() =>
+                {
+                    if (_club != c) return;
+                    ClubHandles.Add(Fm.Request(p, "FullContract.EndDateShortText", x => { if (x == null) return; ends[k] = Fm.Text(x.AsString() ?? "") ?? ""; Count(); }));
+                    ClubHandles.Add(Fm.Request(p, "IsLoanIn", x => { if (x == null) return; string s = x.AsString() ?? ""; loan[k] = s.Equals("true", StringComparison.OrdinalIgnoreCase) || s == "1"; Count(); }));
+                });
             }
         });
     }
 
     // For the log of a test run: which of the club's figures answered (no names).
-    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget '{_club.Transfer}', scouting budget '{_club.Scouting}', contracts ending {_club.Ending}";
+    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}, contracts ending {_club.Ending}";
 }

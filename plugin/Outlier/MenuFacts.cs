@@ -17,7 +17,8 @@ internal static class MenuFacts
     internal sealed class Club
     {
         public int Players = -1, OnLoan = -1, Injured = -1, Ending = -1;
-        public string Opponent = "", When = "", Transfer = "", Scouting = "";
+        public string Opponent = "", When = "", Symbol = "";
+        public double Transfer = double.NaN, Scouting = double.NaN;
     }
 
     // The fact a row of the main menu bar shows. parent: the row the side menu opened from ("" for a menu under the bar);
@@ -38,6 +39,16 @@ internal static class MenuFacts
         }
     }
 
+    // The words from the reading now, or from the last one for a figure this one has no answer to yet.
+    internal static string Words(Fact f, Club now, Club last)
+    {
+        string s = Words(f, now);
+        return s == "" && last != null ? Words(f, last) : s;
+    }
+
+    // FM's figures for cash are in pounds; in another currency they would need FM's rate, so they are left out.
+    private static string Cash(double v, string symbol) => double.IsNaN(v) || symbol != "\u00a3" ? "" : ContractPlan.Money(v, symbol);
+
     internal static string Words(Fact f, Club c)
     {
         switch (f)
@@ -46,8 +57,8 @@ internal static class MenuFacts
             case Fact.OnLoan: return c.OnLoan < 0 ? "" : c.OnLoan == 0 ? "none out" : c.OnLoan.ToString(CultureInfo.InvariantCulture) + " out";
             case Fact.Injured: return c.Injured < 0 ? "" : c.Injured == 0 ? "none injured" : c.Injured.ToString(CultureInfo.InvariantCulture) + " injured";
             case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : c.Opponent + " " + char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
-            case Fact.TransferBudget: return c.Transfer == "" ? "" : c.Transfer + " to spend";
-            case Fact.ScoutingBudget: return c.Scouting == "" ? "" : c.Scouting + " left";
+            case Fact.TransferBudget: return Cash(c.Transfer, c.Symbol) is { Length: > 0 } t ? t + " to spend" : "";
+            case Fact.ScoutingBudget: return Cash(c.Scouting, c.Symbol) is { Length: > 0 } b ? b + " left" : "";
             case Fact.Ending: return c.Ending < 0 ? "" : c.Ending == 0 ? "none end this season" : c.Ending == 1 ? "1 ends this season" : c.Ending.ToString(CultureInfo.InvariantCulture) + " end this season";
             default: return "";
         }
