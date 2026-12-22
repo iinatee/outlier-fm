@@ -205,7 +205,9 @@ internal static class ManagerPage
         // The facts to draw from: this reading's once it is in, else an earlier one's.
         public Man Shown => Before != null && MoreAt < 0 ? Before : CoreAt >= 0 ? this : null;
 
-        private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, bool scoped = true)
+        private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, bool scoped = true) => Ask(from, path, sink, count, () => scoped ? _scope : default);
+        private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, Bindings.Key scope) => Ask(from, path, sink, count, () => scope);
+        private void Ask(TypedValue from, string path, Action<TypedValue> sink, Answers count, Func<Bindings.Key> scope)
         {
             string kind = path;
             count?.Sent(kind);
@@ -219,7 +221,7 @@ internal static class ManagerPage
             }
             _ask.Enqueue(() =>
             {
-                try { _handles.Add(Fm.Request(from, path, Came, scoped ? _scope : default)); }
+                try { _handles.Add(Fm.Request(from, path, Came, scope())); }
                 catch (Exception e) { if (first) { first = false; count?.In(kind); } Note($"{path} not asked: {Hover.FirstLine(e.Message)}"); }
             });
         }
@@ -243,7 +245,7 @@ internal static class ManagerPage
 
         private static string Str(TypedValue v)
         {
-            try { string s = Fm.Text(v?.AsString() ?? "") ?? ""; return s.StartsWith("{") || s.StartsWith("SI.") || s.StartsWith("Il2Cpp") ? "" : s; } catch { return ""; }
+            try { string s = Fm.Text(Prose(v?.AsString() ?? "")) ?? ""; return s.StartsWith("{") || s.StartsWith("SI.") || s.StartsWith("Il2Cpp") ? "" : s; } catch { return ""; }
         }
 
         public void Tick(float now, bool waited)
@@ -262,24 +264,28 @@ internal static class ManagerPage
                 else if (!Idle.Take(now, out until)) return;
                 do _ask.Dequeue()(); while (_ask.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
             }
-            if (!_attrs && (_job != null || now - OpenedAt > 0.3f)) Abilities();
+            // the job itself, else the role of the same name in their list, else the list's first
+            if (!_attrs && _job == null && _ask.Count == 0 && _roleJobs.Count > 0 && now - OpenedAt > 0.06f)
+                _job = _roleJobs.OrderBy(x => x.Of.Name != "" && x.Of.Name == F.Text("JobString") ? 0 : 1).First().Job;
+            if (!_attrs && (_job != null || now - OpenedAt > 0.3f)) Abilities();   // FM never answers the attributes without the job
             if (_ask.Count > 0 || !_attrs) return;
             if (CoreAt < 0)
             {
-                bool enough = F.Text("Name") != "" && (F.Coaching.Count > 0 && F.Coaching.All(a => a.Name != "") || F.Own && now - OpenedAt > 0.3f);
+                bool enough = F.Text("Name") != "" && (F.Coaching.Count > 0 && F.Coaching.All(a => a.Name != "") || now - OpenedAt > 0.4f);
                 if (!_core.Settled(now, enough, CoreCap)) return;
                 CoreAt = now; F.Settled = true; Version++;
                 if (_told < 6) { _told++; Note($"{(F.Own ? "you" : "a manager")} read{(Early ? " ahead" : "")} in {(now - OpenedAt) * 1000:0} ms; not answered: {_core.Missing()}"); }
                 return;
             }
             if (!_moreAsked) { _moreAsked = true; More(); return; }
-            if (MoreAt < 0 && _more.Settled(now, false, MoreCap))
+            if (_best != null && F.Eleven == null && _best.Settled(now, false, 6f)) TeamDone(now);
+            if (MoreAt < 0 && _more.Settled(now, now - CoreAt > 0.25f, MoreCap))
             {
                 MoreAt = now; F.AllIn = true; Version++;
                 if (_told < 12)
                 {
                     _told++;
-                    Note($"the rest in {(now - CoreAt) * 1000:0} ms: {F.Feats.Count} milestones, {F.Ties.Count} people, {F.Career.Count} jobs, {F.Seasons.Count} seasons, {F.Known.Count} known for; club {(double.IsNaN(Place) ? "not in its table" : "in its table")}; not answered: {_more.Missing()}");
+                    Note($"the rest in {(now - CoreAt) * 1000:0} ms: {F.Feats.Count} milestones, {F.Ties.Count} people, {F.Career.Count} jobs, {F.Seasons.Count} seasons, {F.Known.Count} known for; club {(double.IsNaN(Place) ? "not in its table" : "in its table")}; games {F.Num("CurrentClubTotalGamesPlayed")} at this club, {F.Num("TotalGamesPlayed")} in all, {F.SpellW + F.SpellD + F.SpellL} in the club's list; attributes {F.Coaching.Count}+{F.Mental.Count}+{F.Knowledge.Count}; not answered: {_more.Missing()}");
                 }
             }
         }
@@ -292,6 +298,7 @@ internal static class ManagerPage
             TypedValue Num(int v) { var t = TypedValue.Create(v); _keep.Add(t); return t; }
             b = b.AddContext(Fm.Span("gender"), Num(2)).AddContext(Fm.Span("milestoneid"), Num(-1)).AddContext(Fm.Span("type"), Num(-1));
             if (job != null) b = b.AddContext(Fm.Span("jobtype"), job);
+            b = b.AddContext(Fm.Span("club"), Src);   // as FM's own profile page sets it: a person's JobType is asked with it
             return b.Root;
         }
 
@@ -339,6 +346,8 @@ internal static class ManagerPage
                     var a = new Attr(); F.Roles.Add(a);
                     Req(row, "JobString", v => a.Name = Str(v), _core);
                     Req(row, "PropertyValue", v => a.Value = Fm.Num(v) ?? double.NaN, _core);
+                    // the attributes are asked for a job, as FM's page asks with the role chosen in its list
+                    if (kind == "Managerial") Req(row, "JobType", v => { if (v.Get() == null || _roleJobs.Any(x => x.Of == a)) return; var t = Fm.Rewrap(v); _keep.Add(t); _roleJobs.Add((a, t)); }, _core);
                 }), _core);
             List("StaffHistory", l =>
             {
@@ -346,7 +355,11 @@ internal static class ManagerPage
                 Rows(l, 40, row =>
                 {
                     var j = new Job(); var t = new Link(); j.Tag = t; F.Career.Add(j);
-                    Req(row, "DateYearsRangeShort", v => j.Years = Str(v), _core);
+                    int from = 0, to = 0; string fm = "", start = "";
+                    void Told() { j.Years = Years(fm, from, to); if (from > 0) j.From = TransferPlan.DateOf(start); if (_current == j && F.Text("StaffStart") != "") F.JobFrom = TransferPlan.DateOf(F.Text("StaffStart")); }
+                    Req(row, "DateYearsRangeShort", v => { fm = Str(v); if (_current == null && fm.EndsWith("-")) _current = j; Told(); }, _core);
+                    Req(row, "StartDate", v => { start = Str(v); from = TransferPlan.DateOf(start).Year; if (_current == null && fm.EndsWith("-")) _current = j; if (_current == j) F.T["StaffStart"] = start; Told(); }, _core);
+                    Req(row, "EndDate", v => { j.To = TransferPlan.DateOf(Str(v)); to = j.To.Year; Told(); }, null);
                     Req(row, "Team", v => t.Obj = v.Get(), _core);
                     Req(row, "Team.Name", v => { t.Raw = v.AsString() ?? ""; j.Club = t.Name = Fm.Text(t.Raw); }, _core);
                     // FM's column writes the job itself or a record of it
@@ -442,6 +455,26 @@ internal static class ManagerPage
                 if (l == null) return;
                 F.Form = Results(l);
             }, _more, false);
+            // the club's own list of its managers: this one's present job whole
+            if (!F.Nation) Req(ClubSrc, "TeamContainer.PastManagers", v =>
+            {
+                var l = Fm.AsList(v);
+                if (l == null) return;
+                Rows(l, 40, row => Req(row, "Manager.UniqueId", id =>
+                {
+                    if (Str(id) == "" || Str(id) != F.Text("UniqueId")) return;
+                    Req(row, "DateLeft", left =>
+                    {
+                        if (TransferPlan.DateOf(Str(left)).Year > 0) return;   // an earlier spell
+                        Req(row, "TotalWins", x => F.SpellW = Fm.Num(x) ?? double.NaN, null, false);
+                        Req(row, "TotalDraws", x => F.SpellD = Fm.Num(x) ?? double.NaN, null, false);
+                        Req(row, "TotalLosses", x => F.SpellL = Fm.Num(x) ?? double.NaN, null, false);
+                    }, null, false);
+                }, null, false));
+            }, null, false);
+            // FM's code (Fm Skin/tools/fm-names/reference-contexts.txt): CurrentStage is asked with a team, LeagueTable with a type, and an
+            // ask without them is never sent. That was the empty league box of 0.10.16.
+            Req(ClubSrc, "LeaguePosition", v => { var n = Fm.Num(v); if (n > 0 && double.IsNaN(Place)) Place = n.Value; }, _more, false);
             bool have = false;
             Req(ClubSrc, "Division.CurrentStage.LeagueTable", v =>
             {
@@ -456,10 +489,94 @@ internal static class ManagerPage
                     Req(row, "LeagueGoalDifference", x => Diff = Fm.Num(x) ?? double.NaN, _more, false);
                     Req(row, "LeagueGamesPlayed", x => Played = Fm.Num(x) ?? double.NaN, _more, false);
                 }, _more, false));
-            }, _more, false);
+            }, _more, TableScope());
+        }
+
+        // ---- the best eleven of their players: asked for only when it is opened ----------------------------------------------------
+
+        private Answers _best;
+        private float _bestAt;
+        private readonly List<Pick> _picks = new();
+
+        public void Team(float now)
+        {
+            if (_best != null || Closed) return;
+            _best = new Answers("managerpage.eleven"); _bestAt = now;
+            string manager = _current?.Role ?? "";
+            var led = F.Career.Where(j => j == _current || manager != "" && j.Role == manager).ToList();
+            foreach (var j in led)
+            {
+                if (j.Tag is not Link { Obj: not null } t || Fm.AsTyped(t.Obj) is not { } team) continue;
+                _keep.Add(team);
+                bool have = false;
+                // Year 0 is FM's "all time": its own page asks for the list of seasons with it
+                Req(team, "TeamContainer.AllTimeBestXI.AllTimeBestXISeasonList", v =>
+                {
+                    var l = Fm.AsList(v);
+                    if (l == null || have || Fm.N(l) == 0) return;
+                    have = true;
+                    Rows(l, 120, row =>
+                    {
+                        string season = ""; TypedValue year = null; bool asked = false;
+                        void Go()
+                        {
+                            if (asked || season == "" || year == null || !InCharge(season, j.From, j.To)) return;
+                            asked = true;
+                            Season(team, season + (led.Count > 1 ? "|" + j.Club : ""), YearScope(team, year));
+                        }
+                        Req(row, "DisplayValue", x => { season = Str(x); Go(); }, _best);
+                        Req(row, "PropertyValue", x => { year = Fm.Num(x) is { } n && !double.IsNaN(n) ? TypedValue.Create((int)Math.Round(n)) : Fm.Rewrap(x); _keep.Add(year); Go(); }, _best);
+                    });
+                }, _best, YearScope(team, TypedValue.Create(0)));
+            }
+            if (led.Count == 0) F.Eleven = new();
+            Version++;
+        }
+
+        private void Season(TypedValue team, string season, Bindings.Key scope)
+        {
+            bool have = false;
+            Req(team, "TeamContainer.AllTimeBestXI.AllTimeBestXITeam", v =>
+            {
+                var l = Fm.AsList(v);
+                if (l == null || have || Fm.N(l) == 0) return;
+                have = true;
+                Rows(l, 11, row =>
+                {
+                    var p = new Pick { Season = season }; var t = new Link { Person = true }; p.Tag = t; _picks.Add(p);
+                    Req(row, "BestPlayer", x => t.Obj = x.Get(), _best, scope);
+                    Req(row, "BestPlayer.Name", x => { t.Raw = x.AsString() ?? ""; p.Name = t.Name = Fm.Text(t.Raw); p.Key = Faces.Id(t.Raw, t.Name) ?? ""; if (p.Name != "") Out.AddPrivate(new[] { p.Name }); }, _best, scope);
+                    Req(row, "Position", x => p.Spot = Fm.Num(x) is { } n && !double.IsNaN(n) ? (int)n : Spots.Mask(Str(x)), _best, scope);
+                    Req(row, "BestPlayer.BestXIRating", x => p.Rating = Fm.Num(x) ?? double.NaN, _best, scope);
+                    Req(row, "BestPlayer.BestXIAppearances", x => p.Games = Fm.Num(x) ?? double.NaN, _best, scope);
+                    Req(row, "BestPlayer.BestXIGoals", x => p.Goals = Fm.Num(x) ?? double.NaN, _best, scope);
+                });
+            }, _best, scope);
+        }
+
+        private Bindings.Key YearScope(TypedValue team, TypedValue year)
+        {
+            _keep.Add(year);
+            return BindingUtils.BuildRequest(Fm.B, team).AddContext(Fm.Span("team"), team).AddContext(Fm.Span("year"), year).Root;
+        }
+
+        private void TeamDone(float now)
+        {
+            F.Led = _picks.Select(p => p.Season.Split('|')[0]).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+            F.Eleven = BestEleven(_picks);
+            Version++;
+            Note($"best eleven: {F.Eleven.Count} of {_picks.Count} picks in {F.Led.Count} seasons, {(now - _bestAt) * 1000:0} ms; not answered: {_best.Missing()}");
+        }
+
+        private Bindings.Key TableScope()
+        {
+            var type = TypedValue.Create(0); _keep.Add(type);
+            return BindingUtils.BuildRequest(Fm.B, ClubSrc).AddContext(Fm.Span("team"), ClubSrc).AddContext(Fm.Span("leaguetabletype"), type).Root;
         }
 
         private readonly List<Tie> _ties = new();
+        private readonly List<(Attr Of, TypedValue Job)> _roleJobs = new();
+        private Job _current;   // the job with no end yet, in their history
         private void Sort() => F.Ties = _ties.Where(t => t.Name != "" && t.Text != "").OrderByDescending(t => double.IsNaN(t.Value) ? double.MinValue : t.Value).ToList();
 
         // The last five, oldest first as FM's own row has them
@@ -538,6 +655,7 @@ internal static class ManagerPage
     {
         public VisualElement Tile, Grid, Layer;
         public bool Own, Left, Held;
+        public bool Eleven;               // the second panel shows the best eleven
         public float W, H;
         public Man Drawn; public int DrawnVersion = -1;
         public float DrawnAt;
@@ -548,7 +666,7 @@ internal static class ManagerPage
         public override VisualElement From => Tile;
         public override void Someone(float now)
         {
-            At = now; Drawn = null; DrawnVersion = -1;
+            At = now; Drawn = null; DrawnVersion = -1; Eleven = false;
             if (Layer != null) Fade.Hold(Layer, () => Drawn != null, HoldCap + 0.2f, 0.1f);
         }
     }
@@ -613,7 +731,8 @@ internal static class ManagerPage
         // later answers come a few at a time: gathered, and one column a frame
         if (p.Drawn == m && now - p.DrawnAt < 0.12f) return;
         bool first = p.Drawn == null;
-        var cols = Columns(m.F);
+        if (p.Eleven && m.F.Eleven == null) m.Team(now);
+        var cols = Columns(m.F, p.Eleven, () => { if (_page != p) return; p.Eleven = !p.Eleven; p.DrawnVersion = -1; p.DrawnAt = 0; });
         bool all = true;
         for (int i = 0; i < 4; i++)
         {
@@ -765,13 +884,14 @@ internal static class ManagerPage
         var d = new ManagerDraw.HeadFacts
         {
             Name = f.Text("Name"), Role = f.Text("JobString") != "" ? f.Text("JobString") : "Manager", Nation = f.Text("Nation.ThreeLetterName"), Born = Date(f.Born), Reputation = rep == "" && h.Looks >= 12 ? "-" : rep, ActionsW = h.BtnW,
-            Caps = f.Text("InternationalCapsAndGoalsString"), Club = m.Club == null ? null : new Link { Obj = m.Club, Raw = m.ClubRaw, Name = f.Team },
+            Caps = f.Text("InternationalCapsAndGoalsString"), // the club as their history has it, where it has: FM gave no badge for Arteta's club by his contract (0.10.16)
+            Club = f.Career.FirstOrDefault(j => j.Club == f.Team && f.Team != "" && j.Tag is Link { Obj: not null, Raw: not "" })?.Tag ?? (m.Club == null ? null : new Link { Obj = m.Club, Raw = m.ClubRaw, Name = f.Team }),
             League = f.Text("League"), Place = double.IsNaN(m.Place) ? f.AllIn ? "-" : "" : OppLeague.Ordinal((int)m.Place),
             Points = double.IsNaN(m.Points) ? f.AllIn ? "-" : "" : Whole(m.Points), Diff = double.IsNaN(m.Diff) ? f.AllIn ? "-" : "" : ManagerPlan.Diff(m.Diff), Played = double.IsNaN(m.Played) ? f.AllIn ? "-" : "" : Whole(m.Played),
             Career = h.Career, CanSwitch = f.Team != "" && (clubs > 1 || f.Num("NumberOfNationsManaged") > 0 && clubs > 0) && f.Num("TotalGamesPlayed") > 0,
         };
         d.Switch = () => { if (_head != h) return; h.Career = !h.Career; h.DrawnVersion = -1; h.DrawnAt = 0; h.Signed = null; };
-        string sign = string.Join("|", new[] { d.Name, d.Role, d.Nation, d.Born, d.Reputation, d.Caps, d.League, d.Place, d.Points, d.Diff, d.Played, d.Career.ToString(), d.CanSwitch.ToString(), f.Team, (d.Club != null).ToString(), (m.Nation != null).ToString(),
+        string sign = string.Join("|", new[] { d.Name, d.Role, d.Nation, d.Born, d.Reputation, d.Caps, d.League, d.Place, d.Points, d.Diff, d.Played, d.Career.ToString(), d.CanSwitch.ToString(), f.Team, (d.Club != null).ToString(), (d.Club as Link)?.Raw, f.JobFrom.ToString(), $"{f.SpellW}/{f.SpellD}/{f.SpellL}", (m.Nation != null).ToString(),
             new string(f.Form.ToArray()), f.Settled.ToString(), f.Today.ToString() }.Concat(Header_.Select(f.Text)).Concat(Terms.Select(t => f.Text(f.Contract + t))));
         if (sign == h.Signed) return;
         h.Signed = sign;

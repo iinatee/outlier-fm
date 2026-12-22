@@ -17,7 +17,7 @@ internal static class ManagerPlan
     internal const uint Win = 0x4CC26A, Draw = 0xC9D2DC, Loss = 0xF07067, Green = 0x4CC26A, Red = 0xE5605A;
 
     internal sealed class Attr { public string Name = "", Text = ""; public double Value = double.NaN; public bool Key; }
-    internal sealed class Job { public string Years = "", Club = "", Role = ""; public object Tag; }
+    internal sealed class Job { public string Years = "", Club = "", Role = ""; public object Tag; public (int Year, int Month, int Day) From, To; }
     internal sealed class Season { public string Year = "", Club = "", League = "", Place = "", Trophies = "", Awards = ""; }
     internal sealed class Feat { public string Text = ""; public int Year, Category; }
     internal sealed class Tie { public string Name = "", Text = ""; public double Value = double.NaN; public object Tag; }
@@ -40,6 +40,10 @@ internal static class ManagerPlan
         public List<char> Form = new();
         public (int Year, int Month, int Day) Today, Born;
         public bool Nation;               // the job is with a national team
+        public List<Star> Eleven;         // the best of those they managed; null: not read yet
+        public List<string> Led = new();  // the seasons it is from
+        public (int Year, int Month, int Day) JobFrom;   // the day the present job began (their history with FM)
+        public double SpellW = double.NaN, SpellD = double.NaN, SpellL = double.NaN;   // the present job in the club's list of managers
 
         public string Text(string path) => T.TryGetValue(path, out var s) ? s ?? "" : "";
         public double Num(string path) => N.TryGetValue(path, out var v) ? v : double.NaN;
@@ -49,7 +53,7 @@ internal static class ManagerPlan
 
     // ---- the parts of a column --------------------------------------------------------------------------------------------
 
-    internal enum K { Head, Sub, Attrs, Roles, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split }
+    internal enum K { Head, Sub, Attrs, Roles, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split, Eleven }
 
     internal sealed class Bit
     {
@@ -63,7 +67,8 @@ internal static class ManagerPlan
         public List<object> Tags = new();
         public List<Attr> Attrs;
         public List<Bit> Left, Right;
-        public float[] Shares;                    // Figures: how wide each is beside the others
+        public float[] Shares;                    // Figures, Split: how wide each is beside the others
+        public Action Do;                         // Head: what a click on its right end does
 
         public void Write(StringBuilder s)
         {
@@ -88,7 +93,91 @@ internal static class ManagerPlan
     // The columns' widths in cells of FM's grid (27 across).
     internal static int[] Cells(bool own) => own ? new[] { 6, 8, 7, 6 } : new[] { 7, 7, 7, 6 };
 
-    internal static List<Bit>[] Columns(Facts f) => f.Own ? Own(f) : Other(f);
+    // eleven: the second panel shows the best eleven in place of how they play; turn: what the switch in its heading does
+    internal static List<Bit>[] Columns(Facts f, bool eleven = false, Action turn = null)
+    {
+        var c = f.Own ? Own(f) : Other(f);
+        if (turn == null) return c;
+        if (eleven) c[1] = Team(f);
+        c[1][0].B = eleven ? f.Own ? "How you play" : "How they play" : "All-time best XI";
+        c[1][0].Do = turn;
+        return c;
+    }
+
+    private static List<Bit> Team(Facts f)
+    {
+        var l = new List<Bit> { Head("All-time best XI") };
+        if (f.Eleven == null || f.Eleven.Count == 0)
+        {
+            l.Add(new Bit { Kind = K.Lines, A = f.Eleven == null ? "Reading the best eleven of each season" : "FM has no best eleven for the seasons they were in charge".Replace("they were", f.Own ? "you were" : "they were") });
+            return l;
+        }
+        l.Add(new Bit { Kind = K.Text, A = (f.Own ? "The best of your players, " : "The best of their players, ") + (f.Led.Count > 1 ? f.Led[0] + " to " + f.Led[^1] : f.Led.FirstOrDefault() ?? "") });
+        l.Add(new Bit { Kind = K.Eleven, Fill = true, Rows = f.Eleven.Select(s => new[] { s.Name, s.Rating > 0 ? s.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "", s.Line, s.Spot.ToString(CultureInfo.InvariantCulture) }).ToList(), Tags = f.Eleven.Select(s => s.Tag).ToList() });
+        return l;
+    }
+
+    // ---- the best eleven of a manager's players -----------------------------------------------------------------------------------
+    // FM keeps none for a manager. It keeps one for each season of a club, with each man's rating, games and goals in it: those of
+    // the seasons they were in charge, put together. A player who was in no season's eleven can't be in it.
+
+    internal sealed class Pick { public string Key = "", Name = "", Season = ""; public int Spot; public double Rating = double.NaN, Games = double.NaN, Goals = double.NaN; public object Tag; }
+    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals; public object Tag; public string Line => Games > 0 ? $"{Games:0} {(Games == 1 ? "game" : "games")}" + (Goals > 0 ? $", {Goals:0} {(Goals == 1 ? "goal" : "goals")}" : "") : ""; }
+
+    internal static List<Star> BestEleven(List<Pick> picks)
+    {
+        picks = picks.Where(p => p.Key != "" && p.Name != "" && Spots.Plain(p.Spot) != 0).ToList();
+        // the shape most of the seasons had, the latest of them where that is even
+        var shape = picks.GroupBy(p => p.Season).Where(g => g.Count() == 11).Select(g => (Season: g.Key, Spots: g.Select(p => p.Spot).OrderBy(Spots.Order).ToList()))
+            .GroupBy(x => string.Join(",", x.Spots.Select(Spots.Plain).OrderBy(v => v))).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(x => x.Season), StringComparer.Ordinal)
+            .FirstOrDefault()?.OrderByDescending(x => x.Season, StringComparer.Ordinal).First().Spots;
+        if (shape == null) return new();
+        var men = picks.GroupBy(p => p.Key).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g =>
+        {
+            double games = g.Sum(p => Or0(p.Games)), rated = g.Where(p => p.Rating > 0).Sum(p => Math.Max(1, Or0(p.Games)) * p.Rating), of = g.Where(p => p.Rating > 0).Sum(p => Math.Max(1, Or0(p.Games)));
+            double rating = of > 0 ? rated / of : 0;
+            // a handful of games is not a career: pulled to an ordinary 6.7 as if they had twenty more
+            double worth = (rated + 6.7 * 20) / (of + 20) + .02 * Math.Min(8, g.Count());
+            return (Of: g.OrderByDescending(p => p.Season, StringComparer.Ordinal).First(), Spots: g.Select(p => Spots.Plain(p.Spot)).ToHashSet(), Games: games, Goals: g.Sum(p => Or0(p.Goals)), Rating: rating, Worth: worth);
+        }).ToList();
+        // every place filled first, then the most worth: each player in one place he was picked in
+        int n = shape.Count, all = 1 << n;
+        var best = Enumerable.Repeat(double.NegativeInfinity, all).ToArray(); best[0] = 0;
+        var took = new int[men.Count][];
+        for (int m = 0; m < men.Count; m++)
+        {
+            var t = took[m] = new int[all]; Array.Fill(t, -1);
+            for (int set = all - 1; set > 0; set--)
+                for (int s = 0; s < n; s++)
+                {
+                    if ((set & 1 << s) == 0 || !men[m].Spots.Contains(Spots.Plain(shape[s]))) continue;
+                    double v = best[set ^ 1 << s] + 100 + men[m].Worth;
+                    if (v > best[set] + 1e-9) { best[set] = v; t[set] = s; }
+                }
+        }
+        int at = Array.IndexOf(best, best.Max());
+        var o = new List<Star>();
+        for (int m = men.Count - 1; m >= 0 && at != 0; m--)
+        {
+            int s = took[m][at];
+            if (s < 0) continue;
+            var x = men[m];
+            o.Add(new Star { Name = x.Of.Name, Tag = x.Of.Tag, Spot = shape[s], Rating = x.Rating, Games = x.Games, Goals = x.Goals });
+            at ^= 1 << s;
+        }
+        return o.OrderBy(x => Spots.Order(x.Spot)).ToList();
+    }
+
+    // Whether they had the club for most of a season: "2033/34" from August to May, "2033" from March to October.
+    internal static bool InCharge(string season, (int Year, int Month, int Day) from, (int Year, int Month, int Day) to)
+    {
+        var m = Regex.Match(season ?? "", @"(\d{4})(\s*[/-]\s*\d{2,4})?");
+        if (!m.Success || from.Year < 1900) return false;
+        int y = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        bool two = m.Groups[2].Success;
+        int a = y * 12 + (two ? 8 : 3), b = a + (two ? 9 : 7), f = from.Year * 12 + from.Month, t = to.Year < 1900 ? int.MaxValue : to.Year * 12 + to.Month;
+        return Math.Min(b, t) - Math.Max(a, f) >= (two ? 5 : 4);
+    }
 
     private static List<Bit>[] Other(Facts f)
     {
@@ -106,6 +195,7 @@ internal static class ManagerPlan
         b.Add(new Bit
         {
             Kind = K.Split, Fill = true,
+            Shares = Halves(f.Tends, f.TendsNot),
             Left = new() { new Bit { Kind = K.Sub, A = "Tends to" }, Lines(f.Tends, Green, f) },
             Right = new() { new Bit { Kind = K.Sub, A = "Tends not to" }, Lines(f.TendsNot, Red, f) },
         });
@@ -130,7 +220,7 @@ internal static class ManagerPlan
         a.Add(Gap(17)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
         var far = new List<string[]>();
         void Far(string what, string v) { if (v != "" && v != "-") far.Add(new[] { what, v }); }
-        Far("Longest spell", First(f.Text("LongestTimeAtClub"), f.Text("ClubManagedLongestPeriod")));
+        Far("Longest spell", Days(First(f.Text("LongestTimeAtClub"), f.Text("ClubManagedLongestPeriod"))));
         Far("Nations led", Whole(f.Num("NumberOfNationsManaged")));
         Far("Earned", Cash(f, "HumanTotalCareerEarnings"));
         double days = f.Num("HumanTotalGameDays");
@@ -162,7 +252,7 @@ internal static class ManagerPlan
         string badge = f.Text("CoachingBadges.CoachingQualificationBadgeString");
         if (f.Own && badge != "")
         {
-            int level = Level(f.Num("CoachingBadges.CoachingQualificationBadgeID"));
+            int level = Ladder(badge);
             string study = f.Num("CoachingBadges.IsTakingCoachingCourse") > 0 ? f.Text("CoachingBadges.CoachingQualificationStudyString") : "";
             right.Add(Gap(14)); right.Add(new() { Kind = K.Sub, A = "Qualification" });
             right.Add(new() { Kind = K.Ladder, A = badge, B = study != "" ? study : level == Badges ? "The highest there is" : "", Most = level });
@@ -171,7 +261,14 @@ internal static class ManagerPlan
     }
 
     internal const int Badges = 7;   // FM's ladder: National C, B, A, Continental C, B, A, Pro
-    internal static int Level(double id) => id >= 0 && id <= Badges ? (int)id : -1;   // -1: no ladder drawn
+    // From the badge's name: FM's number for it does not rise with the badge (a Continental Pro Licence came as 1). -1: no ladder drawn
+    internal static int Ladder(string badge)
+    {
+        var m = Regex.Match(badge ?? "", @"\b(National|Continental)\s+(Pro|A|B|C)\b", RegexOptions.IgnoreCase);
+        if (!m.Success) return -1;
+        int step = m.Groups[2].Value.ToUpperInvariant() switch { "PRO" => 4, "A" => 3, "B" => 2, _ => 1 };
+        return step == 4 ? Badges : step + (m.Groups[1].Value.StartsWith("C", StringComparison.OrdinalIgnoreCase) ? 3 : 0);
+    }
 
     private static List<string[]> Person(Facts f)
     {
@@ -204,11 +301,20 @@ internal static class ManagerPlan
         // FM names a manager's sums from the seller's side: "In" is what was paid for the players bought
         Figures(true, Cell("Bought", W(f, "NumberOfPlayersBought")), Cell("Spent", M(f, "TotalTransferFeesIn")), Cell("Sold", W(f, "NumberOfPlayersSold")), Cell("Received", M(f, "TotalTransferFeesOut"))),
         Gap(8),
-        Figures(false, Cell("Record signing", M(f, "HighestFeeSpent")), Cell("Record sale", M(f, "HighestFeeReceived")), Cell("Agent fees", M(f, "TotalAgentFees")), Cell("Released", W(f, "NumberOfPlayersReleased"))),
+        Figures(false, Peak(f, true), Peak(f, false), Cell("Agent fees", M(f, "TotalAgentFees")), Cell("Released", W(f, "NumberOfPlayersReleased"))),
         Gap(gap),
         Head("Hall of fame", "Best place reached"),
         Figures(true, Cell("By nationality", R(f, "HighestNationalityRanking")), Cell("In the nation", R(f, "HighestNationRanking")), Cell("On the continent", R(f, "HighestContinentRanking")), Cell("In the world", R(f, "HighestWorldRanking"))),
     };
+
+    // FM had no record signing or sale for either manager Nathan opened (0.10.16, 22 Dec): what the totals say stands there then.
+    private static string[] Peak(Facts f, bool bought)
+    {
+        if (!f.AllIn || f.Num("HighestFeeSpent") > 0 || f.Num("HighestFeeReceived") > 0) return bought ? Cell("Record signing", M(f, "HighestFeeSpent")) : Cell("Record sale", M(f, "HighestFeeReceived"));
+        double paid = f.Num("TotalTransferFeesIn"), got = f.Num("TotalTransferFeesOut"), n = f.Num("NumberOfPlayersBought");
+        if (bought) return Cell("Average fee paid", paid >= 0 && n > 0 ? Money(f, paid / n) : "-");
+        return double.IsNaN(paid) || double.IsNaN(got) ? Cell("Net spend", "-") : Cell(got > paid ? "Net profit" : "Net spend", Money(f, Math.Abs(paid - got)));
+    }
 
     private static (List<string[]> Left, List<string[]> Right) SetPieces(Facts f)
     {
@@ -229,6 +335,30 @@ internal static class ManagerPlan
     {
         d.Add(Gap(gap)); d.Add(Head("Honours", Tally(f)));
         d.Add(new Bit { Kind = K.Feats, Fill = true, Rows = Grouped(f.Feats).Select(x => new[] { x.Year > 0 ? x.Year.ToString(CultureInfo.InvariantCulture) : "", x.Text, x.Times > 1 ? "x" + x.Times : "", "" }).ToList(), A = f.AllIn ? "None yet" : "" });
+    }
+
+    // FM's texts carry their links inside: "\x01<data>\x02Arsenal\x01 legend \x01<data>\x02Mikel Arteta\x01 was born": the words, all of
+    // them. (Fm.Text takes the first link's name alone, which is right for a name.)
+    private static readonly Regex Tag = new(@"</?(?:b|i|u|color|size|link|sprite|nobr|style|font|material)(?:[ =][^>]*)?/?>", RegexOptions.IgnoreCase), Spaces = new(" {2,}");
+    internal static string Prose(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        if (s.IndexOf('\x02') >= 0)
+        {
+            var o = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] != '\x01') { if (s[i] != '\x02') o.Append(s[i]); continue; }
+                int words = s.IndexOf('\x02', i + 1), next = s.IndexOf('\x01', i + 1);
+                if (words < 0 || next >= 0 && next < words) continue;   // no link: the mark alone
+                int end = s.IndexOf('\x01', words + 1);
+                if (end < 0) end = s.Length;
+                o.Append(s, words + 1, end - words - 1);
+                i = end;
+            }
+            s = o.ToString();
+        }
+        return Spaces.Replace(Tag.Replace(s, ""), " ").Trim();
     }
 
     internal static string Tally(Facts f) => string.Join(", ", new[]
@@ -267,6 +397,14 @@ internal static class ManagerPlan
         return s;
     }
 
+    // The side with the longer lines gets more of the width, so that none is cut short beside an empty half
+    internal static float[] Halves(List<Attr> a, List<Attr> b)
+    {
+        float Long(List<Attr> l) => Math.Max(16, l.Count == 0 ? 0 : l.Max(x => x.Text.Length));
+        float x = Long(a), y = Long(b), part = Math.Clamp(x / (x + y), .36f, .64f);
+        return new[] { part, 1 - part };
+    }
+
     private static Bit Lines(List<Attr> l, uint ink, Facts f) =>
         new() { Kind = K.Lines, Ink = ink, Rows = l.Where(x => x.Text != "").Select(x => new[] { x.Text }).ToList(), A = f.Settled ? "Nothing noted" : "" };
 
@@ -286,20 +424,30 @@ internal static class ManagerPlan
 
     // ---- the header's boxes ------------------------------------------------------------------------------------------------
 
-    internal sealed class Record { public string Games = "", Win = "", Draw = "", Loss = "", Rate = "", For = "", Against = "", Titles = "", Cups = "", Up = "", Down = ""; public double W, D, L; }
+    internal sealed class Record { public string PerGame = ""; public string Games = "", Win = "", Draw = "", Loss = "", Rate = "", For = "", Against = "", Titles = "", Cups = "", Up = "", Down = ""; public double W, D, L; }
 
     // At this club (or with this nation), or in the whole career.
+    // FM's "current club" figures start again (22 games for seven seasons at one club, 202 for eight: Nathan's look at 0.10.16),
+    // so the fullest of what FM has for the job is taken: those, the whole career where there was only this club, or the
+    // club's own list of its managers, which has no goals.
     internal static Record RecordOf(Facts f, bool career)
     {
-        string Games(string what) => (career ? "Total" : f.Nation ? "CurrentNationTotal" : "CurrentClubTotal") + what;
+        string from = career ? "Total" : f.Nation ? "CurrentNationTotal" : "CurrentClubTotal";
+        double Or(string what) => Or0(f.Num(from + what));
+        if (!career && !f.Nation && f.Num("NumberOfClubsManaged") == 1 && !(f.Num("NumberOfNationsManaged") > 0) && f.Num("TotalGamesPlayed") > Or("GamesPlayed")) from = "Total";
+        double spell = f.SpellW + f.SpellD + f.SpellL;
+        bool listed = !career && !f.Nation && spell > Or("GamesPlayed");
+        string Games(string what) => from + what;
         var r = new Record();
         double g = f.Num(Games("GamesPlayed")), w = f.Num(Games("GamesWon")), d = f.Num(Games("GamesDrawn")), l = f.Num(Games("GamesLost"));
         double gf = f.Num(Games("GoalsFor")), ga = f.Num(Games("GoalsAgainst"));
+        if (listed) { g = spell; w = f.SpellW; d = f.SpellD; l = f.SpellL; gf = ga = double.NaN; }
         r.Games = Fig(f, g); r.Win = Fig(f, w); r.Draw = Fig(f, d); r.Loss = Fig(f, l);
         r.W = Or0(w); r.D = Or0(d); r.L = Or0(l);
         double played = r.W + r.D + r.L;
         r.Rate = played > 0 ? Math.Round(r.W / played * 100).ToString("0", CultureInfo.InvariantCulture) + "%" : f.Settled ? "-" : "";
         r.For = Per(gf, g); r.Against = Per(ga, g);
+        if (r.For == "-" && played > 0) r.PerGame = ((3 * r.W + r.D) / played).ToString("0.00", CultureInfo.InvariantCulture);
         r.Cups = Fig(f, f.Num(career ? "TotalCupsWins" : f.Nation ? "CurrentNationTotalCupWins" : "CurrentClubTotalCupWins"));
         string club = career ? "ClubTotal" : "CurrentClubTotal";
         if (career || !f.Nation)
@@ -312,6 +460,26 @@ internal static class ManagerPlan
     internal static string Per(double goals, double games) => goals >= 0 && games > 0 ? (goals / games).ToString("0.00", CultureInfo.InvariantCulture) : "-";
 
     // "Manager since 2019, 13 yrs 9 mths": counted back from today by the days in charge.
+    internal static string Since(string role, (int Year, int Month, int Day) from, (int Year, int Month, int Day) today)
+    {
+        if (role == "") role = "Manager";
+        if (from.Year < 1900 || today.Year == 0) return role;
+        try
+        {
+            var a = new DateTime(from.Year, from.Month, from.Day); var b = new DateTime(today.Year, today.Month, today.Day);
+            return a > b ? role : $"{role} since {a.Year}, {Span(a, b)}";
+        }
+        catch { return role; }
+    }
+
+    // A job's years in a history: "2019 on" while it lasts, "2016-19" after
+    internal static string Years(string fm, int from, int to)
+    {
+        if (from < 1900) return fm;
+        if (to < from) return from.ToString(CultureInfo.InvariantCulture) + " on";
+        return to == from ? from.ToString(CultureInfo.InvariantCulture) : $"{from}-{to % 100:00}";
+    }
+
     internal static string Since(string role, double days, (int Year, int Month, int Day) today)
     {
         if (role == "") role = "Manager";
@@ -320,6 +488,15 @@ internal static class ManagerPlan
         if (days > (now - new DateTime(1900, 1, 1)).TotalDays) return role;
         var from = now.AddDays(-Math.Round(days));
         return $"{role} since {from.Year}, {Span(from, now)}";
+    }
+
+    // "2650 days" as "7 yrs 3 mths"; anything else as FM has it
+    internal static string Days(string s)
+    {
+        var m = Regex.Match(s ?? "", @"^\s*([\d,.]+)\s*days?\s*$", RegexOptions.IgnoreCase);
+        if (!m.Success || !int.TryParse(Regex.Replace(m.Groups[1].Value, "[,.]", ""), NumberStyles.None, CultureInfo.InvariantCulture, out int d) || d > 40000) return s ?? "";
+        var from = new DateTime(2001, 1, 1);
+        return Span(from, from.AddDays(d));
     }
 
     internal static string Span(DateTime from, DateTime to)
@@ -404,7 +581,11 @@ internal static class ManagerPlan
     {
         string s = f.Text(path);
         double v = f.Num(path);
-        if (double.IsNaN(v)) return s.Any(char.IsDigit) ? s : "";
+        return double.IsNaN(v) ? s.Any(char.IsDigit) ? s : "" : Money(f, v);
+    }
+
+    private static string Money(Facts f, double v)
+    {
         string wage = f.Text(f.Contract + "Wage.DisplayValue");
         string sign = OfferFigures.Sign(wage);
         double rate = OfferFigures.Money(wage, out double shown, out _) ? Rate(f.Num(f.Contract + "Wage"), shown) : 1;
