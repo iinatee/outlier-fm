@@ -26,11 +26,11 @@ namespace Outlier;
 internal static class Menus
 {
     private const string Team = "game.GameCurrentManagerClubTeam";
-    private const float Edge = 14f, ArrowEdge = 30f, Gap = 28f, HeadH = 30f, HoldCap = 0.2f, AnswerCap = 0.1f;
+    private const float Edge = 14f, ArrowEdge = 34f, Gap = 28f, HeadH = 30f, HoldCap = 0.2f, AnswerCap = 0.1f;
 
     private sealed class RowRef
     {
-        public VisualElement El, Right, Left;
+        public VisualElement El, Left;
         public TextElement Text;
         public SIDropdown Child;
         public Label Fact;
@@ -292,7 +292,6 @@ internal static class Menus
             {
                 var c = el.hierarchy[i];
                 if (c.name == "LeftIconIndicator") r.Left = c;
-                else if (c.name == "RightIconIndicator") r.Right = c;
                 else if (c.name == "ChildDropdown") r.Child = c.TryCast<SIDropdown>();
             }
             o.Rows[el.Pointer] = r;
@@ -339,7 +338,7 @@ internal static class Menus
             }
             o.Said[names[i]] = f;
             facts[i] = f;
-            arrows |= r.Right != null && r.Right.ClassListContains("indicator-arrow");
+            arrows |= Arrow(r);
             Class(r.El, "olr-menu-on", ref r.On, i == offer || r.Left != null && r.Left.ClassListContains("indicator-tick"));
             Class(r.El, "olr-menu-open", ref r.Open, r.Child != null && r.El.panel != null && r.Child.resolvedStyle.display != DisplayStyle.None && r.Child.IsOpen);
         }
@@ -384,11 +383,16 @@ internal static class Menus
 
     private static float Measure(TextElement t) => t == null ? 0 : t.MeasureTextSize(t.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
 
+    // 0.10.14: an arrow at the right of the row (16 wide, 8 from the edge). FM marks a row that opens a side menu on the row's
+    // own drop-down; the arrow's class differs by side ("indicator-left-arrow" in the dumps), so it isn't asked. In a
+    // reverse-order row the arrow is at the left.
+    private static bool Arrow(RowRef r) => r.Child != null && r.Child.ClassListContains("enabled-sub-dropdown") && !r.El.ClassListContains("reverse-order");
+
     private static bool Fits(Open o, RowRef r, string fact)
     {
         if (r.Text == null || o.List == null) return false;
         float left = r.Text.worldBound.x - r.El.worldBound.x;
-        return left + Measure(r.Text) + Gap + Width(r, fact) + (r.Right != null && r.Right.ClassListContains("indicator-arrow") ? ArrowEdge : Edge) <= o.List.layout.width + 0.5f;
+        return left + Measure(r.Text) + Gap + Width(r, fact) + (Arrow(r) ? ArrowEdge : Edge) <= o.List.layout.width + 0.5f;
     }
 
     // A fact's width before it is written
