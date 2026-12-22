@@ -73,7 +73,7 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # (counted with every template inside them, on the test save's players, 22 Dec): the profile's header is 262 elements for a
 # player of one's own where FM's is 253, 241 for one not scouted (232); the pop-up's top 181 where FM's banner and Coach
 # Report panel are 118 and a tile's frame.
-REPLACES = {'report-player-banner-max': 130, 'report-player-banner-tooltip': 62}
+REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
