@@ -116,4 +116,46 @@ internal static class WageMix
         }
         return res;
     }
+
+    // ---- 0.10.13: a group's players (Nathan 21 Dec 23:56 on 0.10.12: "Decent. Let me click each group to see the players +
+    // contracts") -----------------------------------------------------------------------------------------------------------
+
+    internal sealed class Pay
+    {
+        public string Name = "", Type = "";   // Type: the contract's squad status as FM names it (its wage table's row)
+        public double Wage = double.NaN;      // basic wage, in the money and unit of FM's text
+        public object Tag;                    // the caller's own record
+    }
+
+    // A player's group: -1 while FM has given no squad status (such a player is in no group, not in Others).
+    internal static int GroupOfPlayer(string type) => string.IsNullOrWhiteSpace(Words(type)) ? -1 : GroupOf(type);
+
+    // A group's players, best paid first (no wage known: last), then by name, so the order never changes between builds.
+    internal static List<Pay> Members(IEnumerable<Pay> people, int group)
+    {
+        return people.Where(p => p != null && GroupOfPlayer(p.Type) == group)
+            .OrderBy(p => double.IsNaN(p.Wage) ? 1 : 0)
+            .ThenByDescending(p => double.IsNaN(p.Wage) ? 0 : p.Wage)
+            .ThenBy(p => p.Name ?? "", StringComparer.Ordinal)
+            .ToList();
+    }
+
+    // A wage as money: FM's number times the factor its texts show where both are known, else the money in FM's text.
+    internal static double WageOf(double number, double textMoney, double factor)
+    {
+        if (!double.IsNaN(number) && !double.IsInfinity(number) && !double.IsNaN(factor)) return number * factor;
+        return textMoney;
+    }
+
+    // One key a player: FM's link to the person where the name has one ("\x01<data>\x02Name\x01"), else the name. A player
+    // on two of the club's lists (a team and the loans) is counted once.
+    internal static string Key(string raw, string name)
+    {
+        if (!string.IsNullOrEmpty(raw))
+        {
+            int a = raw.IndexOf('\x01'), b = raw.IndexOf('\x02');
+            if (a >= 0 && b > a + 1) return "l:" + raw.Substring(a + 1, b - a - 1);
+        }
+        return string.IsNullOrWhiteSpace(name) ? null : "n:" + name.Trim().ToLowerInvariant();
+    }
 }

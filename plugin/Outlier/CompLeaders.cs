@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using SI.Bindable;
 using SI.Core;
@@ -44,6 +45,26 @@ internal static class CompLeaders
     private static float _next, _since, _askedAt, _recheckAt;
     private static Rect _rect;
     private static string _builtSig;
+    // 0.10.13 (Nathan 21 Dec 23:56 on 0.10.12, "Nice, stuttery load"; his log: the block seen 0.27 s after the page
+    // opened, the panel made in one 4.1 ms frame 0.25 s later, then each leader's picture popping in on its own over the
+    // next second): the ranking is made once a league read, a measure a frame, as soon as any competition block is seen
+    // (so it is ready before FM names the competition); the panel's elements are made a few rows a frame within Idle's
+    // budget, out of sight but laid out (so the leaders' pictures are already being fetched); and it fades in once,
+    // whole, when every leader's picture is in or PicWait after it was made. A later rebuild (a new league read, the
+    // room changing) is made hidden beside the one on screen and swapped in when done.
+    private const float PicWait = 1.0f;
+    private static string _wantSig;                 // what the content being made (or on screen) is for
+    private static VisualElement _making;           // content being made, out of sight until done
+    private static readonly Queue<Action> Steps = new();
+    private static readonly List<VisualElement> Pics = new();   // the leaders' pictures still to come in, first showing only
+    private static readonly List<string> Made = new();          // for the log line
+    private static float _madeAt = -1f;
+    private static int _madePlayers;
+    // the ranking: each measure's top TipTop, made once a league read (Reads), kept across visits
+    private static int _rankedReads = -1, _rankingReads = -1, _rankAt, _rankedPlayers;
+    private static List<LeagueLeaders.Player> _pool;
+    private static readonly Dictionary<string, (int Mi, List<LeagueLeaders.Player> Top)> Ranked = new();
+    private static readonly HashSet<string> MissingSaid = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
 
     private static void Note(string s) { if (_notes++ < 20) Out.Line("compleaders: " + s); }
@@ -72,6 +93,7 @@ internal static class CompLeaders
         _state = 0; _rows = 0; _ours = false;
         _shown = _hidden = _waitSaid = _roomSaid = _emptySaid = false;
         _rect = default; _builtSig = null;
+        _wantSig = null; _making = null; Steps.Clear(); Pics.Clear(); Made.Clear(); _madeAt = -1f;
     }
 
     public static void Tick(float now)
@@ -84,9 +106,18 @@ internal static class CompLeaders
             _next = now + 0.25f;
             if (_state == -2) return;
             if (_root != null && _root.panel == null) { var b = _block; var c = _col; Drop(); _block = b; _col = c; _since = now; return; }
-            if (!Ours(now)) { Hide(); return; }
+            bool ours = Ours(now);
+            // 0.10.13: the ranking, in frames of its own, while FM is still naming the competition
+            bool ranking = RankStep(now);
+            if (!ours)
+            {
+                Hide();
+                if (ranking) _next = now;
+                else if (_state == 1 && _compName == null) _next = now + 0.05f;   // FM's answer is a frame or two away
+                return;
+            }
             if (!Place()) return;
-            Build(now);
+            if (Build(now) || ranking) _next = now;   // being made, or waiting for its pictures: looked at again next frame
         }
         catch (Exception e)
         {
@@ -230,73 +261,171 @@ internal static class CompLeaders
         s.borderTopWidth = Rule; s.borderTopColor = Line;   // a light rule, no box
         s.paddingTop = PadTop;
         s.overflow = Overflow.Hidden;
-        s.display = DisplayStyle.None;   // until built
-        _body = new VisualElement();
-        _body.style.flexGrow = 1;
-        _root.Add(_body);
+        // 0.10.13: laid out but out of sight until made whole (visibility, not display: a hidden element is never laid
+        // out, so its pictures would not be fetched; an invisible one is not picked, so no tip shows meanwhile)
+        s.visibility = Visibility.Hidden;
+        _body = null;
         _col.hierarchy.Add(_root);
     }
 
     // ---- drawing -------------------------------------------------------------------------------------------------------
 
-    private static void Build(float now)
+    // The ranking, a step a frame (Idle's budget): the league's players with a figure, then one measure a step. True
+    // while it is under way (Tick comes back next frame).
+    private static bool RankStep(float now)
+    {
+        if (!League.Ready || _rankedReads == League.Reads) return false;
+        if (!Idle.Take(now, out long until)) return true;
+        if (_rankingReads != League.Reads || _pool == null)
+        {
+            _rankingReads = League.Reads; _rankAt = 0; Ranked.Clear();
+            int minI0 = League.Measures.Length + 1;
+            _pool = new List<LeagueLeaders.Player>();
+            foreach (var list in League.ByTeam.Values)
+                foreach (var k in list)
+                    if (k?.Values != null && k.Values.Length > minI0)
+                        _pool.Add(new LeagueLeaders.Player { Name = k.Name ?? "", Team = k.Team ?? "", Values = k.Values, Tag = k });
+            return true;
+        }
+        int minI = League.Measures.Length + 1, n = LeagueLeaders.WithBall.Length + LeagueLeaders.WithoutBall.Length;
+        do
+        {
+            var key = _rankAt < LeagueLeaders.WithBall.Length ? LeagueLeaders.WithBall[_rankAt].Key : LeagueLeaders.WithoutBall[_rankAt - LeagueLeaders.WithBall.Length].Key;
+            int mi = Array.FindIndex(League.Measures, m => m.Key == key);
+            if (mi >= 0) Ranked[key] = (mi, LeagueLeaders.Top(_pool, mi, minI, League.MinMinutes, TipTop));
+            _rankAt++;
+        } while (_rankAt < n && Stopwatch.GetTimestamp() < until);
+        if (_rankAt < n) return true;
+        _rankedPlayers = _pool.Count;
+        _pool = null;
+        _rankedReads = League.Reads;
+        return true;
+    }
+
+    // True while the panel is being made or waits for its pictures.
+    private static bool Build(float now)
     {
         float tableW = (_rect.width - ColGap) / 2f;
         string sig = $"{League.Reads}|{_rows}|{Mathf.RoundToInt(tableW)}|{ClubTint.Version}|{Squad.Players.Count}";
-        if (sig == _builtSig) return;
-        if (!Idle.Take(now, out _)) return;   // built in a frame with room for it (Idle: none while FM is busy)
-        _builtSig = sig;
+        if (sig != _wantSig)
+        {
+            Abandon();   // half-made for what was wanted before: let go
+            _wantSig = sig;
+        }
+        if (sig == _builtSig) return false;
+        if (_rankedReads != League.Reads) return true;   // RankStep is on it
+        if (_making == null)
+        {
+            if (!Idle.Take(now, out _)) return true;
+            return Begin(tableW);
+        }
+        if (Steps.Count > 0)
+        {
+            if (!Idle.Take(now, out long until)) return true;
+            do Steps.Dequeue()(); while (Steps.Count > 0 && Stopwatch.GetTimestamp() < until);
+            if (Steps.Count == 0) _madeAt = now;
+            return true;
+        }
+        // made: the first showing waits for the leaders' pictures (being fetched as it is laid out) up to PicWait
+        if (!_shown && !PicsIn() && now - _madeAt < PicWait) return true;
+        Show(now);
+        return false;
+    }
 
-        int nm = League.Measures.Length, minI = nm + 1;
-        var players = new List<LeagueLeaders.Player>();
-        foreach (var list in League.ByTeam.Values)
-            foreach (var k in list)
-                if (k?.Values != null && k.Values.Length > minI)
-                    players.Add(new LeagueLeaders.Player { Name = k.Name ?? "", Team = k.Team ?? "", Values = k.Values, Tag = k });
-        var ball = Boards(LeagueLeaders.WithBall, players, minI);
-        var off = Boards(LeagueLeaders.WithoutBall, players, minI);
+    private static void Abandon()
+    {
+        Steps.Clear(); Pics.Clear(); Made.Clear();
+        if (_making != null) { try { _making.RemoveFromHierarchy(); } catch { } _making = null; }
+    }
+
+    // The content's steps: caption, the two tables' headings, then a row a step. Nothing when no one has the minutes.
+    private static bool Begin(float tableW)
+    {
+        var ball = Boards(LeagueLeaders.WithBall);
+        var off = Boards(LeagueLeaders.WithoutBall);
         if (ball.Concat(off).All(x => x.Top.Count == 0))
         {
             // early in a season no one has the minutes: FM's page as it is
-            if (_root != null) { _root.style.display = DisplayStyle.None; _shown = false; }
-            if (!_emptySaid) { _emptySaid = true; Note($"no player of {players.Count} has {League.MinMinutes}+ minutes and a figure yet: nothing shown"); }
-            return;
+            if (_body != null) { try { _body.RemoveFromHierarchy(); } catch { } _body = null; }
+            _root.style.visibility = Visibility.Hidden; _shown = false;
+            _builtSig = _wantSig;
+            if (!_emptySaid) { _emptySaid = true; Note($"no player of {_rankedPlayers} has {League.MinMinutes}+ minutes and a figure yet: nothing shown"); }
+            return false;
         }
         var own = new HashSet<string>(Squad.Players.Select(p => p.Name).Where(n => !string.IsNullOrEmpty(n)));
         float nameW = tableW - MeasW - ValW - Who - 8f;
-
-        _body.Clear();
-        var cap = KeyFindings.Row(_body);
-        cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.marginBottom = CapGap; cap.style.flexShrink = 0;
-        var t = Lbl(cap, "LEAGUE LEADERS PER 90", 11.5f, Muted, true);
-        t.style.letterSpacing = 1.1f; t.style.flexGrow = 1;
-        Lbl(cap, $"Players with {League.MinMinutes}+ minutes \u00b7 hover a row for the top {TipTop}", 11, Muted);
-
-        var cols = KeyFindings.Row(_body);
-        cols.style.flexShrink = 0;
-        var left = Col(cols); left.style.marginRight = ColGap;
-        var right = Col(cols);
-        var shown = new List<string>();
-        Table(left, "WITH THE BALL", ball, own, nameW, shown);
-        Table(right, "WITHOUT THE BALL", off, own, nameW, shown);
-
-        if (!_shown) { _shown = true; _root.style.display = DisplayStyle.Flex; Fade.Reveal(_root, 0.16f); }
-        Note($"built from {players.Count} players, {_rows} rows a table: {string.Join(", ", shown)}");
+        var c = new VisualElement();
+        c.style.flexGrow = 1;
+        if (_shown) c.style.display = DisplayStyle.None;   // the panel on screen stays as it is until this one is whole
+        _root.Add(c);
+        _making = c;
+        _madePlayers = _rankedPlayers;
+        Pics.Clear(); Made.Clear();
+        VisualElement left = null, right = null;
+        Steps.Enqueue(() => Caption(c));
+        Steps.Enqueue(() =>
+        {
+            var cols = KeyFindings.Row(c);
+            cols.style.flexShrink = 0;
+            left = Col(cols); left.style.marginRight = ColGap;
+            right = Col(cols);
+            Head(left, "WITH THE BALL");
+            Head(right, "WITHOUT THE BALL");
+        });
+        foreach (var b in ball) { var b0 = b; Steps.Enqueue(() => BoardRow(left, b0, own, nameW)); }
+        foreach (var b in off) { var b0 = b; Steps.Enqueue(() => BoardRow(right, b0, own, nameW)); }
+        return true;
     }
 
-    // A table's rows: the first _rows measures the league read has, each with its top TipTop.
-    private static List<(string Label, int Mi, List<LeagueLeaders.Player> Top)> Boards((string Label, string Key)[] defs,
-        List<LeagueLeaders.Player> players, int minI)
+    private static bool PicsIn()
+    {
+        // a picture is in once Faces has put the image in (its stand-in head and shoulders are two children)
+        foreach (var p in Pics) { try { if (p.panel != null && p.hierarchy.childCount > 0) return false; } catch { } }
+        return true;
+    }
+
+    private static void Show(float now)
+    {
+        var old = _body;
+        _body = _making; _making = null;
+        _builtSig = _wantSig;
+        if (old != null) { try { old.RemoveFromHierarchy(); } catch { } }
+        _body.style.display = StyleKeyword.Null;
+        int waiting = 0;
+        foreach (var p in Pics) { try { if (p.panel != null && p.hierarchy.childCount > 0) waiting++; } catch { } }
+        string pics = Pics.Count == 0 ? "" : waiting == 0 ? $"; {Pics.Count} pictures in" : $"; {Pics.Count - waiting} of {Pics.Count} pictures in after {PicWait:0.0} s";
+        if (!_shown)
+        {
+            _shown = true;
+            _root.style.visibility = StyleKeyword.Null;
+            Fade.Reveal(_root, 0.2f);
+            Note($"shown {(now - _since) * 1000f:0} ms after the block was seen{pics}");
+        }
+        Pics.Clear();
+        Note($"built from {_madePlayers} players, {_rows} rows a table: {string.Join(", ", Made)}");
+        Made.Clear();
+    }
+
+    // A table's rows: the first _rows measures the league read has, each with its top TipTop (from the ranking).
+    private static List<(string Label, int Mi, List<LeagueLeaders.Player> Top)> Boards((string Label, string Key)[] defs)
     {
         var r = new List<(string, int, List<LeagueLeaders.Player>)>();
         foreach (var (label, key) in defs)
         {
             if (r.Count >= _rows) break;
-            int mi = Array.FindIndex(League.Measures, m => m.Key == key);
-            if (mi < 0) { Note($"no measure '{key}' in the league read: row left out"); continue; }
-            r.Add((label, mi, LeagueLeaders.Top(players, mi, minI, League.MinMinutes, TipTop)));
+            if (!Ranked.TryGetValue(key, out var x)) { if (MissingSaid.Add(key)) Note($"no measure '{key}' in the league read: row left out"); continue; }
+            r.Add((label, x.Mi, x.Top));
         }
         return r;
+    }
+
+    private static void Caption(VisualElement c)
+    {
+        var cap = KeyFindings.Row(c);
+        cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.marginBottom = CapGap; cap.style.flexShrink = 0;
+        var t = Lbl(cap, "LEAGUE LEADERS PER 90", 11.5f, Muted, true);
+        t.style.letterSpacing = 1.1f; t.style.flexGrow = 1;
+        Lbl(cap, $"Players with {League.MinMinutes}+ minutes \u00b7 hover a row for the top {TipTop}", 11, Muted);
     }
 
     private static VisualElement Col(VisualElement parent)
@@ -307,45 +436,46 @@ internal static class CompLeaders
         return c;
     }
 
-    private static void Table(VisualElement parent, string title, List<(string Label, int Mi, List<LeagueLeaders.Player> Top)> boards,
-        HashSet<string> own, float nameW, List<string> shown)
+    private static void Head(VisualElement parent, string title)
     {
         var head = KeyFindings.Row(parent);
         head.style.height = HeadH; head.style.alignItems = Align.Center; head.style.flexShrink = 0;
         head.style.borderBottomWidth = 1; head.style.borderBottomColor = Line;
         HeadCell(head, title, 0, false);
         HeadCell(head, "/90", ValW, true);
-        foreach (var (label, mi, top) in boards)
+    }
+
+    private static void BoardRow(VisualElement parent, (string Label, int Mi, List<LeagueLeaders.Player> Top) b, HashSet<string> own, float nameW)
+    {
+        var (label, mi, top) = b;
+        var r = KeyFindings.Row(parent);
+        r.style.height = RowH; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+        r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
+        r.pickingMode = PickingMode.Position;
+        Lbl(Cell(r, MeasW, false), label, 12, Soft);
+        var lc = Cell(r, 0, false);
+        VisualElement icon = null;
+        if (top.Count == 0)
         {
-            var r = KeyFindings.Row(parent);
-            r.style.height = RowH; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
-            r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
-            r.pickingMode = PickingMode.Position;
-            Lbl(Cell(r, MeasW, false), label, 12, Soft);
-            var lc = Cell(r, 0, false);
-            VisualElement icon = null;
-            if (top.Count == 0)
-            {
-                Lbl(lc, "No one yet", 12, Muted);
-                Lbl(Cell(r, ValW, true), "-", 12.5f, Muted);
-            }
-            else
-            {
-                var lead = top[0];
-                icon = Icon(lc, lead.Tag as League.Known, label, mi, top);
-                bool mine = own.Contains(lead.Name);   // the managed club's player: in its colour, as Outlier marks ours
-                Fill(Lbl(lc, LeagueLeaders.Fit(lead.Name, nameW, PerChar), 12.5f, mine ? ClubTint.Ours.Ink : Text));
-                Lbl(Cell(r, ValW, true), LeagueLeaders.Rate(lead.Values[mi]), 12.5f, Text, true);
-                shown.Add($"{label} {lead.Name} {LeagueLeaders.Rate(lead.Values[mi])}");
-            }
-            var l0 = label; var t0 = top; var m0 = mi; var ic = icon;
-            // the row's tip, but not over the icon (FM's player card is there)
-            Tip.Add(r, (lp, __) =>
-            {
-                if (ic != null && ic.worldBound.Contains(r.LocalToWorld(lp))) return null;
-                return BoardTip(l0, m0, t0);
-            });
+            Lbl(lc, "No one yet", 12, Muted);
+            Lbl(Cell(r, ValW, true), "-", 12.5f, Muted);
         }
+        else
+        {
+            var lead = top[0];
+            icon = Icon(lc, lead.Tag as League.Known, label, mi, top);
+            bool mine = own.Contains(lead.Name);   // the managed club's player: in its colour, as Outlier marks ours
+            Fill(Lbl(lc, LeagueLeaders.Fit(lead.Name, nameW, PerChar), 12.5f, mine ? ClubTint.Ours.Ink : Text));
+            Lbl(Cell(r, ValW, true), LeagueLeaders.Rate(lead.Values[mi]), 12.5f, Text, true);
+            Made.Add($"{label} {lead.Name} {LeagueLeaders.Rate(lead.Values[mi])}");
+        }
+        var ic = icon;
+        // the row's tip, but not over the icon (FM's player card is there)
+        Tip.Add(r, (lp, __) =>
+        {
+            if (ic != null && ic.worldBound.Contains(r.LocalToWorld(lp))) return null;
+            return BoardTip(label, mi, top);
+        });
     }
 
     private static VisualElement Icon(VisualElement cell, League.Known k, string label, int mi, List<LeagueLeaders.Player> top)
@@ -353,7 +483,14 @@ internal static class CompLeaders
         Il2CppSystem.Object obj = null;
         try { obj = k?.Src?.Get(); } catch { }
         VisualElement h = null;
+        int before = cell.hierarchy.childCount;
         if (obj != null) h = PlayerIcon.For(cell, obj, () => BoardTip(label, mi, top), Face, Faces.Id(null, k.Name));
+        // the picture Faces put first in the cell: the first showing waits for it (PicsIn)
+        if (!_shown && cell.hierarchy.childCount > before)
+        {
+            var f = cell.hierarchy[before];
+            if (f != null && f.name == "olr-face") Pics.Add(f);
+        }
         if (h != null) return h;
         var gap = new VisualElement();   // no FM player: the names still line up
         gap.style.width = Who; gap.style.flexShrink = 0;

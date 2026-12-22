@@ -114,4 +114,56 @@ public class WageMixTests
         Assert.Equal(10, WageMix.Mix(other).Sum(x => x.Players));
         Assert.True(WageMix.IsTotal(new WageMix.Line { Name = "<b>Overall</b>", Players = 1, Total = 1 }, other));
     }
+
+    // ---- 0.10.13: a group's players ----
+
+    private static WageMix.Pay P(string n, string type, double w) => new() { Name = n, Type = type, Wage = w };
+
+    [Fact]
+    public void Members_are_a_groups_players_best_paid_first_then_by_name()
+    {
+        var people = new List<WageMix.Pay>
+        {
+            P("Renzo", "Star Player", 100000),
+            P("Jeff Jones", "Regular Starter", 44500),
+            P("Ann Bee", "Important Player", 62000),
+            P("Zed", "Important Player", double.NaN),
+            P("Abe", "Important Player", 62000),
+            P("Youth One", "Youngster", 550),
+            P("No Status", "", 9000),
+        };
+        var key = WageMix.Members(people, 0).Select(p => p.Name).ToList();
+        Assert.Equal(new[] { "Renzo", "Abe", "Ann Bee", "Jeff Jones", "Zed" }, key);
+        Assert.Equal(new[] { "Youth One" }, WageMix.Members(people, 3).Select(p => p.Name));
+        Assert.Empty(WageMix.Members(people, 4));   // no squad status given: in no group, not in Others
+    }
+
+    [Theory]
+    [InlineData("", -1)]
+    [InlineData("  ", -1)]
+    [InlineData("<b></b>", -1)]
+    [InlineData("Not Needed", 4)]
+    [InlineData("Star Player", 0)]
+    public void A_player_without_a_squad_status_is_in_no_group(string type, int group)
+    {
+        Assert.Equal(group, WageMix.GroupOfPlayer(type));
+    }
+
+    [Fact]
+    public void A_wage_is_the_number_times_the_factor_else_the_texts_money()
+    {
+        Assert.Equal(17250, WageMix.WageOf(17.25, 17250, 1000));
+        Assert.Equal(17250, WageMix.WageOf(double.NaN, 17250, 1000));
+        Assert.Equal(17250, WageMix.WageOf(17.25, 17250, double.NaN));
+        Assert.True(double.IsNaN(WageMix.WageOf(double.NaN, double.NaN, 1)));
+    }
+
+    [Fact]
+    public void A_players_key_is_the_link_else_the_name()
+    {
+        Assert.Equal("l:p/12345", WageMix.Key("\x01p/12345\x02Jeff Jones\x01", "Jeff Jones"));
+        Assert.Equal("n:jeff jones", WageMix.Key("", " Jeff Jones "));
+        Assert.Equal("n:jeff jones", WageMix.Key("Jeff Jones", "Jeff Jones"));
+        Assert.Null(WageMix.Key(null, ""));
+    }
 }
