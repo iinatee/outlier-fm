@@ -113,6 +113,47 @@
     background-color: var(--olr-line);
 }
 
+/* loading: the passing move. The plugin draws it in these (Loader.cs), 220, 308 (large) or 132 (small) wide. */
+.olr-loader {
+    flex-shrink: 0;
+}
+
+.olr-loader-under {
+    align-self: center;
+    margin-top: 18px;
+}
+
+.olr-loader-mid {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+}
+
+.olr-loader-corner {
+    position: absolute;
+    right: 36px;
+    top: 26px;
+}
+
+.olr-loader-left {
+    position: absolute;
+    left: 64px;
+    bottom: 166px;
+}
+
+/* a new career's card about the club */
+.olr-newgame-card.olr-newgame-card {
+    background-color: rgba(22, 30, 40, 0.96);
+    border-color: var(--olr-border);
+}
+
+.olr-newgame-go.olr-newgame-go {
+    width: 300px;
+    background-color: var(--olr-action-strong);
+    border-color: rgba(0, 0, 0, 0);
+}
+
 /* ================================================================ main menu
    Nathan 13 Dec 20:59: "the background here should be the outlier skin". The menu's root draws the same backdrop as the
    loading screens (wash + sharp layer, .olr-art), opaque, so FM's 3D club room and manager no longer show. */

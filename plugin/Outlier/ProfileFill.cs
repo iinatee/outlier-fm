@@ -26,7 +26,7 @@ internal static class ProfileFill
     private static float[] _values;
     private static OtherLeagues.Whose _whose;   // 0.10.14: who the player is ranked against
     private static PeerPool _pool;
-    private static Label _wait;
+    private static Label _wait; private static VisualElement _waitBox;
     private static int _asked, _got, _lensSeen, _notes;
     private static float _since, _next, _checkAt;
     private static bool _built, _fitting;
@@ -82,9 +82,9 @@ internal static class ProfileFill
 
     private static void Reset()
     {
-        try { _panel?.RemoveFromHierarchy(); _wait?.RemoveFromHierarchy(); } catch { }
+        try { _panel?.RemoveFromHierarchy(); _waitBox?.RemoveFromHierarchy(); } catch { }
         _panel = null;
-        _wait = null;
+        _wait = null; _waitBox = null;
         _body = null;
         _fitting = false;
         foreach (var h in Hidden) { try { h.style.display = StyleKeyword.Null; } catch { } }
@@ -129,14 +129,14 @@ internal static class ProfileFill
                     _next = now;
                     if (_full && now - _since > 0.3f)
                     {
-                        if (_wait == null) { _wait = KeyFindings.Lbl(_host, "", 12, KeyFindings.Muted); _wait.style.marginLeft = 14; _wait.style.marginTop = 10; }
+                        if (_wait == null) (_waitBox, _wait) = Loader.Wait(_host, "", 220f, false);   // 0.10.18
                         string s = OtherLeagues.Reading(_whose, t);
                         if (_wait.text != s) _wait.text = s;
                     }
                     return;
                 }
-                try { _wait?.RemoveFromHierarchy(); } catch { }
-                _wait = null;
+                try { _waitBox?.RemoveFromHierarchy(); } catch { }
+                _wait = null; _waitBox = null;
                 _built = true;
                 Fm.Release(Handles);
                 Build();

@@ -32,7 +32,7 @@ internal static class Probe
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
         PRail = Rail.Tick,
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t);
+        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
     {
@@ -110,6 +110,7 @@ internal static class Probe
         Run("tableheads", PTableHeads, t);
         Run("mload", PMload, t);
         Run("fade", PFade, t);
+        Run("loader", PLoader, t);   // 0.10.18: the passing move while something loads
         Run("ltdiag", PLtDiag, t);
         Run("dump", PDump, t);
         Run("release", PRelease, t);

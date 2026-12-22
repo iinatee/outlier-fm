@@ -47,6 +47,7 @@
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />
     <Compile Include="../Outlier/MenuFacts.cs" Link="Plugin/MenuFacts.cs" />
     <Compile Include="../Outlier/LaunchRule.cs" Link="Plugin/LaunchRule.cs" />
+    <Compile Include="../Outlier/LoaderPlan.cs" Link="Plugin/LoaderPlan.cs" />
     <Compile Include="../Outlier/LeagueLeaders.cs" Link="Plugin/LeagueLeaders.cs" />
     <Compile Include="../Outlier/ClubScene.cs" Link="Plugin/ClubScene.cs" />
     <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />

@@ -42,12 +42,12 @@ internal static class Launch
     public static void Tick(float t)
     {
         if (_clipsOver) return;
-        if (_done || t > GiveUp) { _clipsOver = true; return; }
+        if (_done || t > GiveUp) { _clipsOver = true; BootScreen.Hide("the start menu is up"); return; }
         var c = SplashScreenController.s_instance;
         if (c == null)
         {
             // FM clears it as the clips' scene goes
-            if (_seen) { _videosEnd = Since(); _clipsOver = true; }
+            if (_seen) { _videosEnd = Since(); _clipsOver = true; BootScreen.Hide("the films are over"); }
             return;
         }
         _seen = true;
@@ -59,6 +59,7 @@ internal static class Launch
             double at = Since();
             if (_videos < 0) _videos = at;
             Clips.Add((clip, at));
+            if (c.m_videoList is { } films && LaunchRule.Last(clip, films.Cast<Il2CppSystem.Collections.Generic.ICollection<UnityEngine.Video.VideoClip>>().Count)) BootScreen.Show();   // 0.10.18
             _mayMove = Skip && LaunchRule.MayMoveOn(clip, Skippable(c), c.m_canSkipVideos);
             if (Skip && Clips.Count == 1 && !c.m_canSkipVideos)
                 Out.Line("launch: FM has not shown its start-up clips through on this PC yet, so they play in full this time");
