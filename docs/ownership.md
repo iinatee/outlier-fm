@@ -37,6 +37,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 | `popup.py` (the player pop-up) | Look |
 | `hands.py` (no hand cursor over headings that can't be clicked) | Look |
 | `bubbles.py` (rating and injury risk bubbles in one size) | Look |
+| `loading.py` (the passing move and Outlier's look on FM's loading screens) | Look |
 | `rework.py`, `matchday.py`, `ultrawide_port.py` | Screens |
 | `plugin/` (all of it), plugin releases in project files | Data |
 | `patches.py` | Shared file, owned **per patch** (next table). Gate owns the module header and helpers. |
