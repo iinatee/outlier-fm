@@ -230,28 +230,13 @@
 }
 
 /* ---- Dropdown lists: raised panel, rows light on hover. */
-.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > CascadingMenu,
-.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container.full-screen-floating-block-anchor-container > FolderView,
-.full-screen-floating-block-anchor-container > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root {
-    background-color: var(--olr-raised-2);
-    border-width: 1px;
-    border-color: var(--olr-border-strong);
-}
-
 .si-dropdown .virtualised-list__item.virtualised-list__item.virtualised-list__item {
     background-color: var(--olr-raised-2);
 }
 
-.full-screen-floating-block-anchor-container .si-dropdown__binding-root .virtualised-list__item.virtualised-list__item.virtualised-list__item {
-    border-color: var(--olr-line);
-}
-
 .si-dropdown .virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
 .si-dropdown .virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted,
-.si-dropdown .virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover,
-.cascading-menu__folder__entry:hover.virtualised-list__item.virtualised-list__item.virtualised-list__item:hover,
-.cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted,
-.cascading-menu__folder__entry.virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
+.si-dropdown .virtualised-list__item--odd.virtualised-list__item--odd.virtualised-list__item--odd:hover {
     background-color: var(--olr-hover-lit);
 }
 
@@ -285,6 +270,7 @@
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.visual-highlighted.visual-highlighted.visual-highlighted,
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item.olr-menu-open,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry:hover,
+.cascading-menu__folder__entry.visual-highlighted.visual-highlighted.visual-highlighted.visual-highlighted,
 .navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default:hover {
     background-color: var(--olr-hover-lit);
@@ -329,6 +315,26 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 .fm-menu-dropdown #ShowDividerVisible {
     margin: 0 0 0 8px;
 }
+/* right-click and Actions menus: the words as tall as the row, centred like the arrow (FM's box for them has uneven
+   margins and its own height) */
+.cascading-menu__folder .content-base-element.content-base-element.content-base-element,
+.cascading-menu__folder .plugin-context-menu-entry-container.plugin-context-menu-entry-container.plugin-context-menu-entry-container,
+.cascading-menu__folder .plugin-context-menu-entry-text.plugin-context-menu-entry-text.plugin-context-menu-entry-text,
+.cascading-menu__folder .rtl-label.rtl-label.rtl-label {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-left;
+}
+/* side menus on the right: no empty column before the words; a row's icon stands where the arrows do (Menus.cs) */
+.cascades-right .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry {
+    padding-left: 16px;
+}
+.cascades-right .cascading-menu__folder__entry > #LeftIndicatorSection {
+    position: absolute;
+    right: 11px;
+    margin: 0;
+}
 /* a group's first row in a right-click menu: FM's 2px lilac line -> a slate hairline */
 .cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator.cascading-menu__folder__separator {
     border-top-width: 1px;
@@ -369,8 +375,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     height: 24px;
 }
 /* room above the first row and under the last */
-.floating-element > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root,
-.floating-element .cascading-menu__folder.cascading-menu__folder.cascading-menu__folder {
+.floating-element > .si-dropdown__binding-root.si-dropdown__binding-root.si-dropdown__binding-root {
     margin: 5px 0;
 }
 
