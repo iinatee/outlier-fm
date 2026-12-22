@@ -147,35 +147,127 @@ public class OppPlanTests
         Assert.Equal(13f, OppPlan.TextSize("", 10f, true, 13f));
     }
 
-    [Fact]
-    public void FreeRight_finds_the_space_right_of_the_lowest_row()
+    // ---- v2 (0.10.17): the free column and the line-up ----------------------------------------------------------------
+
+    private static float Col(int c) => 11.3f + 82.03f * c;
+    private static float Cells(int n) => 82.03f * n - 15.75f;
+
+    // the Overview at 21:9 as opposition.py lays it out: Upcoming Match 12 x 4, Manager Information and Notable Players
+    // 9 x 2 each, News 6 | Fixture Schedule 6 | General Performance 9 under them; the grid 27 columns wide
+    private static List<(float, float, float, float)> V2Tiles() => new()
     {
-        // the opposition Overview at 21:9 (0.8.1 run, shot wts/02): grid 2222.1 wide, General Performance at 11.8,339.9
-        // 640.5x311.7 (dump w18opp); the other tiles' sizes read off the shot: top row UpcomingMatch + the stacked Manager
-        // Information and Notable Players; bottom row General Performance, News, Fixture Schedule
-        var tiles = new List<(float, float, float, float)>
-        {
-            (11.8f, 0f, 1293f, 327.9f), (1316.8f, 0f, 893.3f, 156f), (1316.8f, 168f, 893.3f, 159.9f),
-            (11.8f, 339.9f, 640.5f, 311.7f), (664.3f, 339.9f, 309.6f, 311.7f), (985.9f, 339.9f, 485f, 311.7f),
-        };
-        var f = OppPlan.FreeRight(tiles, 2222.1f, 520f);
+        (Col(0), 0f, Cells(12), Cells(4)), (Col(12), 0f, Cells(9), Cells(2)), (Col(12), 82.03f * 2, Cells(9), Cells(2)),
+        (Col(0), 82.03f * 4, Cells(6), Cells(4)), (Col(6), 82.03f * 4, Cells(6), Cells(4)), (Col(12), 82.03f * 4, Cells(9), Cells(4)),
+    };
+
+    [Fact]
+    public void FreeColumn_is_the_last_six_cells_top_to_bottom()
+    {
+        float width = 2 * 11.3f + Cells(27);
+        var f = OppPlan.FreeColumn(V2Tiles(), width, 440f, 600f);
         Assert.NotNull(f);
-        Assert.Equal(1482.7f, f.Value.X, 0.05f);
-        Assert.Equal(339.9f, f.Value.Y, 0.05f);
-        Assert.Equal(727.6f, f.Value.W, 0.05f);
-        Assert.Equal(311.7f, f.Value.H, 0.05f);
+        Assert.Equal(Col(21), f.Value.X, 0.05f);
+        Assert.Equal(0f, f.Value.Y, 0.05f);
+        Assert.Equal(Cells(6), f.Value.W, 0.05f);   // 476.4
+        Assert.Equal(Cells(8), f.Value.H, 0.05f);   // 640.5
     }
 
     [Fact]
-    public void FreeRight_gives_nothing_when_narrow_or_taken()
+    public void FreeColumn_gives_nothing_at_16_9_or_when_low()
     {
-        var tiles = new List<(float, float, float, float)> { (12f, 0f, 600f, 300f), (624f, 0f, 600f, 300f) };
-        Assert.Null(OppPlan.FreeRight(tiles, 1500f, 520f));   // 1500 - 12 - 1236 = 252
-        Assert.NotNull(OppPlan.FreeRight(tiles, 1800f, 520f));
-        // a taller tile from the row above reaching down into the space
-        tiles.Add((1300f, -200f, 300f, 400f));
-        Assert.Null(OppPlan.FreeRight(tiles, 1800f, 520f));
-        Assert.Null(OppPlan.FreeRight(new List<(float, float, float, float)>(), 1800f, 520f));
-        Assert.Null(OppPlan.FreeRight(tiles, float.NaN, 520f));
+        // 16:9: FM's 20 columns, all taken (Upcoming Match 12 | 8; News 6 | Fixture Schedule 6 | General Performance 8)
+        var t = new List<(float, float, float, float)>
+        {
+            (Col(0), 0f, Cells(12), Cells(4)), (Col(12), 0f, Cells(8), Cells(2)), (Col(12), 82.03f * 2, Cells(8), Cells(2)),
+            (Col(0), 82.03f * 4, Cells(6), Cells(4)), (Col(6), 82.03f * 4, Cells(6), Cells(4)), (Col(12), 82.03f * 4, Cells(8), Cells(4)),
+        };
+        Assert.Null(OppPlan.FreeColumn(t, 2 * 11.3f + Cells(20), 440f, 600f));
+        Assert.Null(OppPlan.FreeColumn(V2Tiles(), 2 * 11.3f + Cells(27), 440f, 700f));
+        Assert.Null(OppPlan.FreeColumn(new List<(float, float, float, float)>(), 2000f, 440f, 600f));
+        Assert.Null(OppPlan.FreeColumn(V2Tiles(), float.NaN, 440f, 600f));
+    }
+
+    // FM's position masks (Spots): GK 1, DR 4, DL 8, DC 16, WBR 32, WBL 64, DM 128, MR 256, ML 512, MC 1024, AMR 2048,
+    // AML 4096, AMC 8192, ST 16384 (right 32768, left 65536); left / right of the middle: Spots.LeftOf / RightOf
+    private const int GK = 1, DR = 4, DL = 8, DC = 16, WBR = 32, WBL = 64, DM = 128, MR = 256, ML = 512, MC = 1024, AMR = 2048, AML = 4096, AMC = 8192, ST = 16384;
+    private const int L = Spots.LeftOf, R = Spots.RightOf;
+
+    public static IEnumerable<object[]> Formations() => new[]
+    {
+        new object[] { "4-4-2 Diamond", new[] { GK, DR, DC | R, DC | L, DL, DM, MC | R, MC | L, AMC, ST | R, ST | L } },
+        new object[] { "4-2-3-1", new[] { GK, DR, DC | R, DC | L, DL, DM | R, DM | L, AMR, AMC, AML, ST } },
+        new object[] { "4-3-3", new[] { GK, DR, DC | R, DC | L, DL, DM, MC | R, MC | L, AMR, AML, ST } },
+        new object[] { "4-4-2", new[] { GK, DR, DC | R, DC | L, DL, MR, MC | R, MC | L, ML, ST | R, ST | L } },
+        new object[] { "4-1-4-1", new[] { GK, DR, DC | R, DC | L, DL, DM, MR, MC | R, MC | L, ML, ST } },
+        new object[] { "3-5-2", new[] { GK, DC | R, DC, DC | L, WBR, WBL, DM, MC | R, MC | L, ST | R, ST | L } },
+        new object[] { "5-2-1-2", new[] { GK, DR, DC | R, DC, DC | L, DL, DM | R, DM | L, AMC, ST | R, ST | L } },
+        new object[] { "3-4-3", new[] { GK, DC | R, DC, DC | L, MR, MC | R, MC | L, ML, AMR, AML, ST } },
+        new object[] { "no flags", new[] { GK, DR, DC, DC, DL, MC, MC, MC, AMR, AML, ST } },
+    };
+
+    // the column's pitch at 21:9 (OppShape: 476.4 x 640.5 panel, three shapes a side and a doubts line: opp_check.py "lineup")
+    private const float PW = 476.4f - 2 * 14f - 2f, PH = 349.5f - 2f;
+
+    [Fact]
+    public void The_column_at_21_9_has_room_for_the_pitch()
+    {
+        // 6 x 8 cells (640.5 high) with a doubts line: three shapes a table and the pitch the tests below use
+        var (ph, shown) = OppPlan.Col.Pitch(640.5f, true, 5, 3);
+        Assert.Equal(3, shown);
+        Assert.Equal(PH, ph, 0.01f);
+        Assert.True(ph >= OppPlan.PitchNeed, $"{ph:0.0} < {OppPlan.PitchNeed:0.0}");
+        Assert.Equal((380f, 3), OppPlan.Col.Pitch(640.5f + 100f, false, 5, 2));   // never higher than MaxPitch
+        // the lowest column it is put in (OppShape.MinH 600): two shapes a table keep the pitch's lines apart
+        var low = OppPlan.Col.Pitch(600f, true, 5, 4);
+        Assert.Equal(2, low.Shown);
+        Assert.True(low.Pitch >= OppPlan.PitchNeed, $"{low.Pitch:0.0} < {OppPlan.PitchNeed:0.0}");
+        Assert.Equal(1, OppPlan.Col.Pitch(560f, true, 5, 4).Shown);
+    }
+
+    [Theory]
+    [MemberData(nameof(Formations))]
+    public void LineUp_has_no_two_men_meeting(string name, int[] masks)
+    {
+        var men = OppPlan.LineUp(masks, PW, PH);
+        Assert.True(OppPlan.Step(PH) >= OppPlan.Block, $"{name}: lines {OppPlan.Step(PH):0.0} apart");
+        var boxes = new List<(int Man, float X0, float Y0, float X1, float Y1)>();
+        for (int i = 0; i < men.Count; i++)
+        {
+            var m = men[i];
+            boxes.Add((i, m.X - OppPlan.Disc / 2, m.Y - OppPlan.Disc / 2, m.X + OppPlan.Disc / 2, m.Y + OppPlan.Disc / 2));
+            boxes.Add((i, m.LabelX - m.Room / 2, m.Y + OppPlan.Disc / 2 + OppPlan.WordsGap, m.LabelX + m.Room / 2, m.Y + OppPlan.DiscDown));
+            Assert.True(m.Room >= 70f, $"{name}: man {i} has {m.Room:0} for his name");
+        }
+        foreach (var b in boxes)
+        {
+            Assert.True(b.X0 >= 0 && b.X1 <= PW && b.Y0 >= 0 && b.Y1 <= PH, $"{name}: man {b.Man} out of the pitch ({b.X0:0},{b.Y0:0} {b.X1:0},{b.Y1:0})");
+            foreach (var c in boxes)
+                if (c.Man != b.Man)
+                    Assert.False(b.X0 < c.X1 && c.X0 < b.X1 && b.Y0 < c.Y1 && c.Y0 < b.Y1, $"{name}: men {b.Man} and {c.Man} meet");
+        }
+    }
+
+    [Fact]
+    public void LineUp_attacks_upwards_and_keeps_sides()
+    {
+        var men = OppPlan.LineUp(new[] { GK, DR, DC | R, DC | L, DL, DM, MC | R, MC | L, AMC, ST | R, ST | L }, PW, PH);
+        Assert.True(men[0].Y > men[2].Y && men[2].Y > men[5].Y && men[5].Y > men[6].Y && men[6].Y > men[8].Y && men[8].Y > men[9].Y);
+        Assert.True(men[1].X > men[2].X && men[2].X > men[3].X && men[3].X > men[4].X);   // right back on the right
+        Assert.True(men[6].X > men[7].X && men[9].X > men[10].X);
+        Assert.Equal(PW / 2, men[0].X, 0.01f);
+        Assert.Equal(PW / 2, men[5].X, 0.01f);
+    }
+
+    [Fact]
+    public void Doubts_say_who_and_why_on_one_line()
+    {
+        Assert.Equal(("", 12f), OppPlan.Doubts(new List<(string, string)>(), 430f));
+        Assert.Equal(("Doubtful: van de Beld (partially torn groin)", 12f), OppPlan.Doubts(new() { ("van de Beld", "partially torn groin") }, 430f));
+        Assert.Equal("Doubtful: Smit", OppPlan.Doubts(new() { ("Smit", "") }, 430f).Text);
+        var many = new List<(string, string)> { ("van de Beld", "partially torn groin"), ("Svanbäck", "twisted ankle"), ("Koster", "bruised ribs") };
+        var (t, z) = OppPlan.Doubts(many, 430f);
+        Assert.Equal("Doubtful: van de Beld, Svanbäck, Koster", t);
+        Assert.True(t.Length * 0.6f * z <= 430f);
+        Assert.Equal("Doubtful: 3 of the eleven (marked)", OppPlan.Doubts(many, 120f).Text);
     }
 }
