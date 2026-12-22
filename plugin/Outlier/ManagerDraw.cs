@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static Outlier.KeyFindings;
@@ -166,7 +165,7 @@ internal static class ManagerDraw
         var r = Row(at);
         r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
         var a = Lbl(r, what, 13, Quiet);
-        a.style.width = Math.Max(0, 122); a.style.flexShrink = 0;
+        a.style.width = 122; a.style.flexShrink = 0;
         KeyFindings.Fill(Lbl(r, value, 13, Body));
     }
 
@@ -175,7 +174,7 @@ internal static class ManagerDraw
     {
         var r = Row(at);
         r.style.flexShrink = 0;
-        for (int i = 0; i < b.Rows.Count; i++) Figure(r, b.Rows[i][0], b.Rows[i][1], b.Big ? 18 : 14, b.Big ? 28 : 23, 1, i == 0);
+        for (int i = 0; i < b.Rows.Count; i++) Figure(r, b.Rows[i][0], b.Rows[i][1], b.Big ? 18 : 14, b.Big ? 28 : 23, b.Shares?[i] ?? 1, i == 0);
     }
 
     private static VisualElement Figure(VisualElement row, string what, string value, float size, float height, float share, bool first)
@@ -433,8 +432,8 @@ internal static class ManagerDraw
         two.style.height = 48; two.style.alignItems = Align.Center;
         h.ActionsX = at.X + 19; h.ActionsY = top + 1 + 9 + 32 + 22 + 23 + 9 + 1 + 9;
         var room = Box(two); room.style.width = h.ActionsW + 20;   // FM's own Actions button stands here
-        Fig(two, "Reputation", h.Reputation, 13.5f, 21, 1, true);
-        Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, 13.5f, 21, 1.25f, false);
+        Fig(two, "Reputation", h.Reputation, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1.3f : 1, true);
+        Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1 : 1.25f, false);
     }
 
     // The name as large as its box takes, in FM's condensed face (its letters are about 0.46 of the size wide).

@@ -173,4 +173,9 @@ public class ManagerPlanTests
     [InlineData(12, -1)]
     [InlineData(double.NaN, -1)]
     public void The_ladder_is_drawn_only_for_a_step_on_it(double id, int level) => Assert.Equal(level, Level(id));
+
+    [Theory]
+    [InlineData("English (Fluent), Dutch (Fluent)", "English (Fluent), Dutch (Fluent)")]
+    [InlineData("Spanish (Fluent), English (Fluent), French (Good), Catalan", "Spanish, English, French, Catalan")]
+    public void Many_languages_go_without_how_well_each_is_spoken(string s, string shown) => Assert.Equal(shown, Languages(s, 52));
 }

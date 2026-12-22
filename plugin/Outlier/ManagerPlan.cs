@@ -63,6 +63,7 @@ internal static class ManagerPlan
         public List<object> Tags = new();
         public List<Attr> Attrs;
         public List<Bit> Left, Right;
+        public float[] Shares;                    // Figures: how wide each is beside the others
 
         public void Write(StringBuilder s)
         {
@@ -93,13 +94,14 @@ internal static class ManagerPlan
     {
         var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Concat(f.Knowledge).Any(x => x.Key) ? "Edge line = key for the job" : ""), Abilities(f) };
         var roles = Best(f.Roles, 3);
-        if (roles.Count > 0) { a.Add(Gap(15)); a.Add(Head("Suited to")); a.Add(new Bit { Kind = K.Roles, Attrs = roles }); }
-        a.Add(Gap(15)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
+        if (roles.Count > 0) { a.Add(Gap(10)); a.Add(Head("Suited to")); a.Add(new Bit { Kind = K.Roles, Attrs = roles }); }
+        a.Add(Gap(10)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
 
         var b = new List<Bit> { Head("How they play") };
         b.Add(new Bit { Kind = K.Pitches, A = f.Text("PreferredFormationString"), B = f.Text("PreferredOutOfPossessionFormationString") });
         b.Add(Gap(9));
         b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("Mentality", V(f, "PreferredMentality")), Cell("Pressing", V(f, "PreferredPressing")), Cell("Marking", V(f, "PreferredMarking"))));
+        b[^1].Shares = new[] { 1.45f, 1.1f, 1.3f, .7f };   // "Control Possession", "Much More Often"
         b.Add(Gap(15)); b.Add(Head("Tendencies"));
         b.Add(new Bit
         {
@@ -129,7 +131,7 @@ internal static class ManagerPlan
         var far = new List<string[]>();
         void Far(string what, string v) { if (v != "" && v != "-") far.Add(new[] { what, v }); }
         Far("Longest spell", First(f.Text("LongestTimeAtClub"), f.Text("ClubManagedLongestPeriod")));
-        Far("Nations managed", Whole(f.Num("NumberOfNationsManaged")));
+        Far("Nations led", Whole(f.Num("NumberOfNationsManaged")));
         Far("Earned", Cash(f, "HumanTotalCareerEarnings"));
         double days = f.Num("HumanTotalGameDays");
         Far("Time in game", days > 0 ? Count(days, "day", "days") : "");
@@ -177,7 +179,7 @@ internal static class ManagerPlan
         void Add(string what, string v) { if (v != "") l.Add(new[] { what, v }); }
         Add("Personality", V(f, "Personality"));
         if (!f.Own) Add("With the media", V(f, "MediaHandling"));
-        Add("Languages", V(f, "LanguagesSpokenText"));
+        Add("Languages", Languages(V(f, "LanguagesSpokenText"), f.Own ? 40 : 52));
         Add("Born", string.Join(", ", new[] { f.Text("CityOfBirth.Name"), f.Text("NationOfBirth.Name") }.Where(x => x != "")));
         if (!f.Own) Add("Qualification", V(f, "CoachingBadges.CoachingQualificationBadgeString"));
         string clubs = f.Text("FavouredClubs.FavouredClubsListString");
@@ -189,6 +191,9 @@ internal static class ManagerPlan
         }
         return l;
     }
+
+    // Without how well each is spoken where the line has no room for it
+    internal static string Languages(string s, int room) => s.Length <= room ? s : Regex.Replace(s, @"\s*\([^)]*\)", "");
 
     internal static string Plans(double soon, double later) =>
         soon + later <= 0 ? "No plans for the future" : string.Join(", ", new[] { soon > 0 ? $"{soon:0} short-term" : "", later > 0 ? $"{later:0} long-term" : "" }.Where(x => x != ""));
