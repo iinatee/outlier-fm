@@ -14,5 +14,7 @@
     <Reference Include="$(FmLibs)/*.dll" Private="false" />
     <!-- 0.10.15: Outlier's own trophies and shirt (ClubArt); drawn by tools/club-preview -->
     <EmbeddedResource Include="art/*" LogicalName="Outlier.art.%(Filename)%(Extension)" />
+    <!-- 0.10.18: the start-up screen, before FM has a skin (BootScreen); drawn from the skin's own backdrop -->
+    <EmbeddedResource Include="boot/*" LogicalName="Outlier.boot.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

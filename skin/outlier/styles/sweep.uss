@@ -133,3 +133,13 @@
 .data_display-string-thematic-accent .badges-text-color-purple-soft.badges-text-color-purple-soft.badges-text-color-purple-soft {
     color: var(--olr-accent);
 }
+
+/* Rating and injury risk bubbles, one size each (bubbles.py) */
+.olr-avr.olr-avr {
+    width: 44px;
+    padding: 0 2px;
+}
+
+.olr-risk.olr-risk {
+    min-width: 60px;
+}

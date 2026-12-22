@@ -428,9 +428,10 @@ def table_fixes(ctx):
         col('wage', 110, 100, frm=RG), col('contract-expiry-date', EXPIRES, 110, frm=RG), col('transfer-value', 160, 150, frm=RF),
         col('recommendation-short-text', 140, 140, frm=RF), col('recommendation-grade-only', frm=RF)])
     # Medical Centre > Risk Assessment 8x4 (A5 S29, dump B31-s35-risk): the zero-width columns shared 608 px as 196/313/98 and
-    # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px).
+    # cut "Aleksandar Spasoj..." with ~90 px spare under Main Risk Factor (longest reason ~210 px, 266 with its gauge and
+    # margins). The level's bubble is 76 wide in 24 of margins (bubbles.py).
     RS = 'SquadInjuryRiskLevelSeverityTable'
-    setview(RS, [col('portrait-name', 240, 230, frm=RS), col('injury-risk-reason', 290, 280, frm=RS), col('injury-risklevel', 70, 70, frm=RS)])
+    setview(RS, [col('portrait-name', 236, 226, frm=RS), col('injury-risk-reason', 270, 266, frm=RS), col('injury-risklevel', 100, 100, frm=RS)])
     # (B42 home/away columns on CompetitionLeagueTableViewSettings removed: FM keeps the view a player has opened, so they
     #  never showed; the Stages table is now sized by its layout, rework.stages_layout.)
     ST = 'SearchResultsTableScoutTransfer'
@@ -468,6 +469,11 @@ def table_fixes(ctx):
                 c['m_columnMetadata']['m_widthOverride'] = 140.0; c['m_columnMetadata']['m_minWidthOverride'] = 130.0
             if c['m_columnID'] == 'performance':
                 c['m_columnMetadata']['m_widthOverride'] = 165.0; c['m_columnMetadata']['m_minWidthOverride'] = 155.0
+            # form with its rating: FM's 94 cut the end off the bubble, which needs 100 (bubbles.py); the name gives the 6
+            if c['m_columnID'] == 'form-with-value':
+                c['m_columnMetadata']['m_widthOverride'] = 100.0; c['m_columnMetadata']['m_minWidthOverride'] = 100.0
+            if c['m_columnID'] == 'name' and c['m_columnMetadata']['m_widthOverride'] == 180.0:
+                c['m_columnMetadata']['m_widthOverride'] = 174.0
         if not any(c['m_columnID'] == 'performance' for c in cols):
             i = [c['m_columnID'] for c in cols].index('body-language') + 1
             cols.insert(i, col('performance', 165, 155, -1))
@@ -538,12 +544,12 @@ def table_views_rebuilt(ctx):
     build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 80, 76), ('oop-position', 80, 76),
         ('tactic-ability', 90, 80), ('name', 160, 150, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 80, 70),
         ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 40), ('morale-icon-only', 40, 36),
-        ('overall-injury-risk', 92, 88), ('form-with-value', 110, 110), ('average-rating', 64, 56),
+        ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 64, 56),
         ('stats-overall-appearances', 55, 50), ('match-load', 70, 64),
         ('stats-last-match-rating', 92, 80)])
     build('TacticTeamSelectionTableViewOverviewFitness', [('overview-position', 80, 60), ('ip-role', 92, 80), ('oop-role', 92, 80),
         ('name', 200, 150, 2.0), ('positions', 140, 100, 1.0), ('inf-team', 50, 40), ('condition', 44, 40), ('sharpness', 44, 40),
-        ('fatigue-icon', 44, 40), ('overall-injury-risk', 96, 80), ('match-load', 84, 70), ('training-load-small', 105, 100),
+        ('fatigue-icon', 44, 40), ('overall-injury-risk', 100, 96), ('match-load', 84, 70), ('training-load-small', 105, 100),
         ('injury-susceptibility-small', 105, 100), ('injury-time-missed', 110, 90),
         ('stats-games-misssed-in-a-row', 60, 50), ('recurring-injury', 200, 120, 1.0)])
     # ---- Squad screen (First Team table): each view sticks to its subject (SQUAD_VIEWS: widths from the texts, every
@@ -1613,9 +1619,13 @@ import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedul
 import negotiation  # noqa: E402,F401  (contract and transfer talks)
 import opposition  # noqa: E402,F401  (the next opposition's overview: its two rows of tiles lined up)
 import startmenus  # noqa: E402,F401  (the start menu and the new-game screens)
+import loading  # noqa: E402,F401  (the other loading screens and the passing move; after menus.py)
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
+import bubbles  # noqa: E402,F401  (rating and injury risk bubbles in one size: after every patch that copies one)
 import hands  # noqa: E402,F401  (no hand cursor over headings that can't be clicked; after the pop-up's own patches)
+import pitch  # noqa: E402,F401  (the players on the Tactics pitch)
+import feet  # noqa: E402,F401  (each foot as a number out of 20; after the pitch's shoe prints and the pop-up's own patches)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it
