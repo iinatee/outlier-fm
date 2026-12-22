@@ -44,7 +44,8 @@ BUDGET = {
                                       # contract and transfer talks: 1456, the new ones by ids those pages alone have;
                                       # 0.10.14, 19 more of that kind: 1487; the start menu and
                                       # its six new-game screens: 1656, 150 of its 194 end in a class or
-                                      # id only those screens have, the rest in FM's tile and button classes; COST)
+                                      # id only those screens have, the rest in FM's tile and button classes: 0.05% more
+                                      # rule checks over the 60 largest in-game dumps, tools/style-cost)
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3

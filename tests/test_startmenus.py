@@ -71,3 +71,18 @@ def test_no_patch_module_imports_patches():
         s = open(f, encoding='utf-8').read()
         if '@patch(' in s and not f.endswith(('patches.py', 'engine.py')):
             assert not re.search(r'^\s*(from patches import|import patches)', s, re.M), os.path.basename(f)
+
+
+def test_no_rule_ends_in_a_class_every_page_has():
+    """FM looks at a rule for each element that has its last class, so none may end in a text's or a plain box's"""
+    import os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    css = re.sub(r'/\*.*?\*/', '', open(os.path.join(root, 'skin/outlier/styles/startmenus.uss'), encoding='utf-8').read(), flags=re.S)
+    for group in re.findall(r'([^{}]+)\{', css):
+        for sel in group.split(','):
+            last = re.split(r'\s*>\s*|\s+', sel.strip())[-1]
+            assert not re.match(r'\.(sitext|body-|flex-)|SIVisible|SIText|VisualElement|TemplateContainer', last), sel.strip()
+
+
+def test_shuffle_draft_saves_keep_fms_preferences_tile():
+    assert S.SETUP_SIZE_FROM['PreferencesFMMenu'] == (2, 1)       # 4 x 2 is also on the FM menu inside those saves
