@@ -59,6 +59,23 @@ USS_EDITS = {'21:9': [], '16:9': [
     ('styles/screens.uss', '.olr-portal-stats #Subtitle',
      {'width': None, 'flex-shrink': None, 'margin-left': None, 'margin-right': None}),
     ('styles/screens.uss', '.olr-portal-stats #PlayerFrame', None),
+    # The new-game pages at 16:9 (1,680 units wide): margins of 20, so FM's 20 grid columns (1,625) fit; two columns of
+    # clubs in place of three (startmenus.PICK_COLUMNS), on lower rows so that nine still show; narrower side panels.
+    ('styles/startmenus.uss', '.olr-journey', {'width': '1640px'}),
+    ('styles/startmenus.uss', '.olr-setup-page', {'margin': '36px 20px 0 20px'}),
+    ('styles/startmenus.uss', '.olr-setup-foot', {'margin': '18px 20px 24px 20px'}),
+    ('styles/startmenus.uss', '.olr-setup-grid', {'margin': '36px 20px 0 20px'}),
+    ('styles/startmenus.uss', '.olr-setup-top', {'margin': '36px 20px 18px 20px'}),
+    ('styles/startmenus.uss', '.olr-team-side', {'width': '340px'}),
+    ('styles/startmenus.uss', '.olr-league-name', {'font-size': '14px'}),
+    ('styles/startmenus.uss', '.olr-club-facts', {'width': '400px'}),
+    ('styles/startmenus.uss', '.olr-pick-in', {'height': '62px'}),
+    ('styles/startmenus.uss', '.olr-league-nation', {'width': '170px'}),
+    ('styles/startmenus.uss', '.olr-league-set', {'width': '80px'}),
+    ('styles/startmenus.uss', '.olr-step', {'width': '130px'}),
+    ('styles/startmenus.uss', '.olr-badge-head', {'width': '330px'}),
+    ('styles/startmenus.uss', '.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel',
+     {'padding': '36px 20px 24px 20px'}),
 ]}
 
 

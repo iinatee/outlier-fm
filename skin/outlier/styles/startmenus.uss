@@ -870,3 +870,80 @@
     border-top-width: 1px;
     border-color: var(--olr-line);
 }
+
+/* ================================================================ Create your manager */
+.components-persona-bg.components-persona-bg.components-persona-bg, .manager-creator-bg.manager-creator-bg.manager-creator-bg {
+    background-color: var(--olr-page);
+}
+
+.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel {
+    padding: 36px 69px 24px 69px;
+}
+
+.biography-summary-panel.biography-summary-panel.biography-summary-panel {
+    background-color: var(--olr-base);
+    border-width: 1px;
+    border-color: var(--olr-panel-edge);
+    border-radius: 6px;
+}
+
+.olr-maker-head {
+    margin: 36px 69px 12px 69px;
+}
+
+/* the step you are on is lit */
+.olr-step {
+    width: 180px;
+    margin: 12px 8px 0 0;
+    padding-top: 6px;
+    border-top-width: 3px;
+    border-color: var(--olr-panel-edge);
+}
+
+.olr-step.global-text-primary.global-text-primary.global-text-primary {
+    border-color: var(--olr-accent);
+}
+
+.olr-step-name {
+    font-size: 15px;
+}
+
+.olr-maker-panel {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-self: stretch;
+    padding: 21px 27px;
+}
+
+.olr-badge {
+    flex-direction: row;
+    align-items: center;
+    min-height: 118px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-badge-head {
+    padding: 9px 0;
+    width: 440px;
+    flex-shrink: 0;
+    margin-right: 27px;
+}
+
+.olr-badge .unity-radio-button.unity-radio-button.unity-radio-button {
+    min-width: 212px;
+    height: 44px;
+    margin: 0 12px 0 0;
+    border-width: 1px;
+    border-color: var(--olr-panel-edge);
+    border-radius: 5px;
+}
+
+.olr-badge .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active {
+    background-color: var(--olr-action);
+    border-color: var(--olr-hover-edge);
+}
+
+.manager-creation-tab.manager-creation-tab.manager-creation-tab {
+    margin-left: 53px;
+}

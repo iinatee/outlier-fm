@@ -276,18 +276,21 @@ JOURNEY_TILES = ((GLOBAL, 'QuickStartTile_4x4'), (GLOBAL, 'AdvanceSetupTile_4x4'
                  (INTRO, 'MainMenuStartNewCareerShuffleDraftTile_4x4'), (INTRO, 'MainMenuStartNewCareerFIFAWorldCupTile_4x4'))
 
 
-def journey_plan(tiles):
+JOURNEY_COLUMNS = {'21:9': MENU_COLUMNS, '16:9': 10}          # two columns of these have to fit the page
+
+
+def journey_plan(tiles, columns=MENU_COLUMNS):
     """[(tile, x, y, w, h)]: one row each; a fifth and later choice starts a second column. None for a tile not known here"""
     if any(t not in JOURNEY_ROWS for t in tiles): return None
     order = [t for t in JOURNEY_ROWS if t in tiles]
-    return [(t, MENU_COLUMNS * (i // 4), 2 * (i % 4), MENU_COLUMNS, 2) for i, t in enumerate(order)]
+    return [(t, columns * (i // 4), 2 * (i % 4), columns, 2) for i, t in enumerate(order)]
 
 
 @patch(TILE_LAYOUTS, 'Start your journey: one row for each way to start')
 def journey_layout(ctx):
     by_id = {o.path_id: o for o in ctx.objs.values()}; done = 0
     for name in JOURNEYS:
-        if name in ctx.objs: done += place(ctx.objs[name], by_id, name, journey_plan, lambda t: (4, 4))
+        if name in ctx.objs: done += place(ctx.objs[name], by_id, name, lambda tiles: journey_plan(tiles, JOURNEY_COLUMNS[ctx.aspect]), lambda t: (4, 4))
     return '%d layouts' % done if done else None
 
 
@@ -403,6 +406,9 @@ def _pick_cell(t, image, name, finish):
     for r in t.named(finish) + t.named('EmptyPosition'): t.refs[r]['data']['m_Classes'] = ['olr-pick-finish']
 
 
+PICK_COLUMNS = {'21:9': {'ClubContent': 3, 'NationContent': 4}, '16:9': {'ClubContent': 2, 'NationContent': 3}}
+
+
 @patch(GLOBAL, 'Choose your team: one panel of clubs, one of facts')
 def choose_team_content(ctx):
     done = []
@@ -422,7 +428,7 @@ def choose_team_content(ctx):
             title = [k for k in t.children(one(t, 'Description')) if kind(t, k) == 'SIText'][0]; t.refs[title]['data']['m_Classes'] = ['olr-panel-title']
         move(t, body[0], panel)
         drop(t, *(k for k in t.children(grid) if kind(t, k) != 'SIScrollView'))
-        p = props(t, pick[0]); n = 3 if name == 'ClubContent' else 4; p['Columns'] = n; p['Columns_UxmlAttributeFlags'] = 1; t.refs[pick[0]]['data']['m_RuleIndex'] = -1
+        p = props(t, pick[0]); n = PICK_COLUMNS[ctx.aspect][name]; p['Columns'] = n; p['Columns_UxmlAttributeFlags'] = 1; t.refs[pick[0]]['data']['m_RuleIndex'] = -1
         t.refs[pick[0]]['data']['m_Classes'] = [c for c in t.refs[pick[0]]['data']['m_Classes'] if c not in ('quick_start-club-selected-tile-Border', 'align-self-center-class', 'justify-content-space-evenly')] + ['olr-picks']
         cell = ctx.tree('ClubSelectionButton' if name == 'ClubContent' else 'NationSelectionButton'); word = one(cell, 'PredictedFinishTitle')
         top = _ve(t, panel, ['olr-pick-tops'], 1767000201); t.refs[panel]['data']['m_Children'].insert(1, t.refs[panel]['data']['m_Children'].pop())
@@ -653,3 +659,59 @@ def advanced_frame(ctx):
     root = [r for r in date.refs if kind(date, r) == 'BindingExpect'][0]; date.add_class(root, 'olr-date'); date.refs[one(date, 'StartDateLabel')]['data']['m_Classes'] = ['olr-soft-line']
     t.save(); block.save(); foot.save(); date.save()
     return 'one panel, one foot'
+
+
+# ---------------------------------------------------------------- Create your manager
+# FM's eight steps already have the drawing's two parts, the questions left and your manager right. They share a title and a
+# line of steps, so those are done once; every step's questions go in a panel of their own.
+STEP_PANELS = (('CoachBadgeStep', 'content', 3), ('FootballCareerStep', 'body', 3), ('ManagerReputationStep', 'container', 3),
+               ('ManagementStyleCoachingStep', 'step1-frame', 4), ('ManagementStyleMentalStep', 'step2-frame', 4),
+               ('ManagerPersonaNationStep', 'NationStep', 0), ('ManagerPersonaFavouriteClubStep', 'FavouriteClubStep', 0))
+BADGES = ('pro', 'continental', 'national', 'none')
+
+
+def is_rule(t, r): return (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'layout-divider-solid-horizontal'
+
+
+@patch(GLOBAL, 'Create your manager: title and line of steps')
+def maker_head(ctx):
+    title, steps, look = (ctx.tree(n) for n in ('ManagerCreationTitle', 'ManagerCreationTopStepper', 'ManagerCreationScreen'))
+    if not all((title, steps, look)): raise ValueError('templates missing')
+    word = one(title, 'Text'); up = title.refs[word]['data']['m_Parent']['rid']; drop(title, word)
+    dt, dr = _dash(ctx.objs); _label(title, dt, dr, up, 1769000001, 'Create your manager', ['olr-setup-title'])
+    drop(steps, *steps.named('ui-concepts-chevron-right_small')); marks = [r for r in steps.refs if kind(steps, r) == 'SIStyleSetter']
+    if len(marks) != 8: raise ValueError('%d steps' % len(marks))
+    for r in marks:
+        steps.refs[r]['data'].update(m_Classes=['olr-step'], m_RuleIndex=-1)
+        for k in steps.children(r): steps.refs[k]['data']['m_Classes'] = ['olr-step-name']
+    look.refs[one(look, 'Header')]['data']['m_Classes'] = ['olr-maker-head']; look.refs[one(look, 'save-reset-buttons')]['data']['m_Classes'] = ['row-direction-normal', 'justify-content-space-between', 'olr-setup-foot']
+    title.save(); steps.save(); look.save()
+    return '%d steps' % len(marks)
+
+
+@patch(GLOBAL, 'Create your manager: each step in a panel')
+def maker_steps(ctx):
+    done = 0
+    for name, box, skip in STEP_PANELS:
+        t = ctx.tree(name); home = t and next((r for r in t.named(box) if kind(t, r) == 'VisualElement'), None)
+        if home is None: print('SKIP: create your manager: %s has another shape' % name); continue
+        kids = t.children(home)
+        if skip:
+            rules = [k for k in kids if is_rule(t, k)]
+            if len(rules) != 1 or kids.index(rules[0]) != skip - 1: print('SKIP: create your manager: %s has another order' % name); continue
+            drop(t, rules[0]); rest = kids[skip:]
+        else: rest = [k for k in kids if kind(t, k) != 'BindingRemapper']
+        start = [c for c in t.refs[home]['data']['m_Classes'] if c == 'align-items-start']; panel = _ve(t, home, ['olr-panel', 'olr-maker-panel'] + start, 1769100001); move(t, panel, home, t.children(home).index(rest[0]))
+        for k in rest: move(t, k, panel)
+        t.add_class(home, 'flex-grow-class')
+        if name == 'CoachBadgeStep':
+            for b in BADGES:
+                r = one(t, b); drop(t, *(k for k in t.children(r) if is_rule(t, k))); t.add_class(r, 'olr-badge')
+                head = t.children(r)[0]; t.refs[head]['data']['m_Classes'] = ['olr-badge-head']
+                words = [k for k in t.refs if kind(t, k) == 'SIText' and head in _above(t, k)]
+                t.refs[words[0]]['data']['m_Classes'], t.refs[words[1]]['data']['m_Classes'] = (['olr-soft-line'], ['olr-panel-title']) if len(_above(t, words[0])) < len(_above(t, words[1])) else (['olr-panel-title'], ['olr-soft-line'])
+        t.save(); done += 1
+    t = ctx.tree('ManagerPersonaNameStep'); r = one(t, 'Content'); t.refs[r]['data']['m_Classes'] += ['olr-panel', 'olr-maker-panel']; t.save()
+    t = ctx.tree('ManagerPersonaDetailsScreen'); r = one(t, 'Header'); lhs = t.refs[r]['data']['m_Parent']['rid']; drop(t, *(k for k in t.children(lhs) if is_rule(t, k)))
+    drop(t, one(t, 'step-stepper')); t.save()          # it counts the steps a second time, over the buttons
+    return '%d panels' % (done + 1)

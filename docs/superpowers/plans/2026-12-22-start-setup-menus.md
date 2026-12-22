@@ -18,7 +18,7 @@ template changed by an FM update (must stay FM's).
 
 ## Tasks (each: patch, layout picture, test, commit)
 - [x] 1 Start menu: `menu_plan(tiles)` places the tiles; rows, career band, links. Test: no overlap, no empty row, unknown tile = None.
-- [ ] 2 Start your journey and Choose your team
-- [ ] 3 Game Setup and Advanced Setup
-- [ ] 4 Create your manager
+- [x] 2 Start your journey and Choose your team
+- [x] 3 Game Setup and Advanced Setup
+- [x] 4 Create your manager
 - [ ] 5 Budgets, whole test suite, 16:9, `docs/CHANGES.md`, hand-over
