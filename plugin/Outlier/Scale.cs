@@ -185,9 +185,6 @@ internal static class Scale
     internal static uint SlightlyLow => Percentiles.At(2);
     internal static uint SlightlyGood => Percentiles.At(5);
 
-    // One match's rating out of 10, in FM's five bands (an average rating goes by its percentile: Ratings).
-    internal static uint Match(float r) => Attributes.At(!(r >= 6f) ? 0 : r < 7f ? 2 : r < 8f ? 4 : r < 9f ? 6 : 7);
-
     // ---- percentiles -----------------------------------------------------------------------------------------------
     // 0.10.7: the one way a percentile is worked out: how many of the OTHERS a figure beats, ties halved, so the best of a
     // group is the 100th and the worst the 0th whatever its size. Before, it was the share of the group below it, itself

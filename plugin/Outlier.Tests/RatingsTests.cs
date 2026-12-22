@@ -9,7 +9,7 @@ namespace Outlier.Tests;
 public class RatingsTests : IDisposable
 {
     public RatingsTests() => Dispose();
-    public void Dispose() { Ratings.Clear(); Scale.Percentiles.Load(""); }
+    public void Dispose() { Ratings.Forget(); Scale.Percentiles.Load(""); }
 
     // 230 players like an Eredivisie autumn: most between 6.6 and 7.3
     private static List<(float, float)> League(int n = 230)
@@ -46,6 +46,38 @@ public class RatingsTests : IDisposable
         Assert.Null(Ratings.Pct(0f)); Assert.Null(Ratings.Pct(float.NaN)); Assert.Null(Ratings.Pct(float.NegativeInfinity)); Assert.Null(Ratings.Pct(71f));
     }
 
+    // Nathan 21 Dec 23:56, on 0.10.12: "Rating colours gone" (grey until the league was read) and "Why is average rating
+    // orange. Some of those are decent performances" (matches had FM's bands): every figure has its percentile's step
+    [Fact]
+    public void A_match_and_an_average_of_one_figure_have_one_step()
+    {
+        Ratings.Read(League());
+        for (int h = 1; h <= 1000; h++) Assert.Equal(Scale.Percentiles.Step(Ratings.Pct(h / 100f).Value), Ratings.Step(h / 100f));
+        Assert.Null(Ratings.Step(0f)); Assert.Null(Ratings.Step(float.NaN)); Assert.Null(Ratings.Step(float.NegativeInfinity)); Assert.Null(Ratings.Step(71f));
+    }
+
+    [Theory]   // the figures of his screenshots
+    [InlineData(6.3f, 0), InlineData(6.7f, 2), InlineData(6.8f, 3), InlineData(6.9f, 4), InlineData(7.0f, 5), InlineData(7.15f, 5), InlineData(7.3f, 6), InlineData(7.84f, 6), InlineData(7.9f, 6), InlineData(8.4f, 7), InlineData(9.6f, 7)]
+    public void Ratings_have_a_colour_before_any_league_was_read(float r, int step) { Assert.False(Ratings.Ready); Assert.Equal(step, Ratings.Step(r)); Assert.Null(Ratings.Pct(r)); }
+
+    [Fact]
+    public void The_limits_last_until_the_next_read_and_the_next_session()
+    {
+        Ratings.Read(League());
+        string kept = Ratings.Save();
+        var steps = Enumerable.Range(1, 1000).Select(h => Ratings.Step(h / 100f)).ToList();
+        Ratings.Clear();                                            // another save is being loaded
+        Assert.Equal(steps, Enumerable.Range(1, 1000).Select(h => Ratings.Step(h / 100f)));
+        Ratings.Forget();
+        Assert.NotEqual(kept, Ratings.Save());
+        int v = Ratings.Version;
+        Assert.True(Ratings.Load(kept + "\r\n")); Assert.True(Ratings.Version > v); Assert.Equal(kept, Ratings.Save());
+        Assert.Equal(steps, Enumerable.Range(1, 1000).Select(h => Ratings.Step(h / 100f)));
+        foreach (string bad in new[] { null, "", "6.56 6.68", "6.56 6.68 6.77 6.88 7.00 7.20 x", "6.56 6.68 6.77 6.70 7.00 7.20 8.38", "0.10 6.68 6.77 6.88 7.00 7.20 8.38", "6.56 6.68 6.77 6.88 7.00 7.20 83.8" })
+            Assert.False(Ratings.Load(bad));
+        Assert.Equal(kept, Ratings.Save());                         // a broken file changes nothing
+    }
+
     [Fact]
     public void Early_in_a_season_and_before_it()
     {
@@ -53,7 +85,7 @@ public class RatingsTests : IDisposable
         Ratings.Read(early);
         Assert.Equal(90, Ratings.MinMinutes); Assert.Equal(60, Ratings.Players);
         int none = Ratings.Version;
-        Ratings.Read(new List<(float, float)>());                   // a read that ranks nobody is news too: pills waiting for it go back to FM's colours
+        Ratings.Read(new List<(float, float)>());                   // a read that ranks nobody is news too: there are no percentiles to name
         Assert.True(Ratings.Version > none);
         int v = Ratings.Version;
         Ratings.Read(early.Take(12).ToList());   // too few to rank against
@@ -67,32 +99,27 @@ public class RatingsTests : IDisposable
     [InlineData("-", float.NaN)] [InlineData("", float.NaN)] [InlineData(null, float.NaN)] [InlineData("Left", float.NaN)] [InlineData("6'0\"", float.NaN)] [InlineData("15-", float.NaN)]
     public void Figures_as_FM_writes_them(string s, float v) => Assert.Equal(v, Ratings.Parse(s));
 
-    [Theory]
-    [InlineData("average-rating", true)] [InlineData("international-average-rating", true)] [InlineData("average-club-rating", true)] [InlineData("average-rating-for-scope", true)]
+    [Theory]   // every column of 27.2.1's table views with "rating" in its name, and form-with-value
+    [InlineData("average-rating", true)] [InlineData("averagerating", true)] [InlineData("international-average-rating", true)] [InlineData("average-club-rating", true)] [InlineData("average-rating-for-scope", true)]
     [InlineData("last-five-matches-rating", true)] [InlineData("last-five-club-matches-rating", true)] [InlineData("last-five-national-matches-rating", true)]
-    [InlineData("loan-average-rating", true)] [InlineData("int-avg-rating", true)]
-    [InlineData("training-rating", false)] [InlineData("stats-last-match-rating", false)] [InlineData("last-int-match-avg-rating", false)] [InlineData("matchrating", false)]
-    [InlineData("star-rating", false)] [InlineData("hidden-preferred-job-rating", false)] [InlineData("reprating", false)] [InlineData("rating-compact", false)] [InlineData("rating", false)]
-    [InlineData("attribute-concentration", false)] [InlineData(null, false)]
-    public void Columns_of_averages(string column, bool yes) => Assert.Equal(yes, Ratings.Average(column, "PlayerStatsExpandedOverviewTable"));
-
-    [Fact]
-    public void Best_elevens_show_averages()
-    {
-        Assert.True(Ratings.Average("rating", "-/x/AllTimeBestXITableViewSettings")); Assert.True(Ratings.Average("rating", "ClubSeasonAwardsBestXITableViewSettings"));
-        Assert.False(Ratings.Average("rating", null));
-    }
+    [InlineData("loan-average-rating", true)] [InlineData("int-avg-rating", true)] [InlineData("form-with-value", true)]
+    [InlineData("stats-last-match-rating", true)] [InlineData("last-int-match-avg-rating", true)] [InlineData("matchrating", true)] [InlineData("rating", true)] [InlineData("rating-compact", true)]
+    [InlineData("training-rating", false)] [InlineData("star-rating", false)] [InlineData("hidden-preferred-job-rating", false)] [InlineData("reprating", false)] [InlineData("prevreprating", false)]
+    [InlineData("form", false)] [InlineData("attribute-concentration", false)] [InlineData(null, false)]
+    public void Columns_of_ratings(string column, bool yes) => Assert.Equal(yes, Ratings.Column(column));
 
     // the names around the pill in FM's templates (27.2.1), nearest first
     [Theory]
-    [InlineData(true, "", "AverageRating", "HasPlayer")]                                  // PlayerMatchRatingCell
-    [InlineData(true, "TemplateContainer", "Rating")]                                     // AllPlayerStatsRow, TeamFormationSubsRow
-    [InlineData(true, "", "", "", "", "in-match", "is-in-match", "rating-and-cond")]      // PositionIndicatorDetails
-    [InlineData(false, "", "", "", "", "out-of-match", "is-in-match", "rating-and-cond")]
-    [InlineData(true, "AvgRating", "Details", "Frame")]                                   // MatchesWatched
-    [InlineData(false, "data_display-average_rating-default-default-4", "", "AvgRating", "Frame")]   // SigningOfTheSeasonNewsBlock
-    [InlineData(false, "", "", "Frame_AvR")]                                              // the comparison's Overview
-    [InlineData(true, "data_display-average_rating-default-default-7", "", "Frame", "Frame", "Frame", "Frame", "", "NotablePerformance")]
-    [InlineData(true, "", "TemplateContainer", "", "", "", "OlrFormCard")]
-    public void Single_matches_are_told_by_the_names_around_them(bool one, params string[] around) => Assert.Equal(one, Ratings.OneMatch(around));
+    [InlineData(true, "", "", "TrnRating", "", "ClubStats", "", "CarouselBody")]          // RecruitmentPlayerInfoCarouselWidget
+    [InlineData(true, "", "", "Rating", "Border", "NonPhoneLayout")]                      // IndividualTrainingPlayerHeaderSmall_8x1
+    [InlineData(true, "data_display-average_rating-default-default", "", "Frame", "Frame", "Frame", "SecondTeam")]   // YouthPerformanceTile_4x4
+    [InlineData(true, "data_display-average_rating-default-default", "", "Frame", "Frame", "Frame", "", "")]         // YouthPerformanceTrainingReviewBlock
+    [InlineData(false, "data_display-average_rating-default-default", "", "Frame", "Frame", "Frame", "Frame", "")]   // YouthDevelopmentStaffRecommendationsRow
+    [InlineData(false, "data_display-average_rating-default-default", "Frame", "", "")]   // YouthPerformanceTeamRow
+    [InlineData(false, "TemplateContainer", "Rating")]                                    // AllPlayerStatsRow, TeamFormationSubsRow: one match's
+    [InlineData(false, "", "AverageRating", "HasPlayer")]                                 // PlayerMatchRatingCell
+    [InlineData(false, "", "TemplateContainer", "", "", "", "OlrFormCard")]
+    [InlineData(false, "", "", "OlrAvgRating", "OlrProfileState")]
+    [InlineData(false)]
+    public void Training_is_told_by_the_names_around_it(bool yes, params string[] around) => Assert.Equal(yes, Ratings.Training(around));
 }

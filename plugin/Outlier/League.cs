@@ -261,9 +261,6 @@ internal static class League
 
     private static float _lastTick = -1;
 
-    // 0.10.7: the first read since a save was loaded is on its way (its numbers come within a minute or so)
-    public static bool Coming => Dist.Count == 0 && _failures == 0 && _stage != Stage.WaitCareer;
-
     // 0.7.66: no career read yet (FM's start screen or a save loading): Warm compiles Outlier ahead meanwhile.
     public static bool BeforeCareer => _readAt < 0 && _stage == Stage.WaitCareer;
 
@@ -509,7 +506,6 @@ internal static class League
             // FM gave (almost) nothing: never publish it (that showed "0 peers" everywhere); keep an earlier read if
             // there is one, and try again: 1, 2, 4 ... minutes, at most every 30
             _failures++;
-            if (!Ratings.Ready) Ratings.Clear();   // 0.10.7: FM's own colours until a read works
             float wait = Math.Min(RetryAfter * (1 << Math.Min(_failures - 1, 5)), ReadEvery);
             _nextReadAt = now + wait;
             if (_failNotes++ < 6)
@@ -535,7 +531,9 @@ internal static class League
         }
         var rated = new List<(float, float)>(Rows.Count);
         foreach (var r in Rows) rated.Add((r[minI + 1], r[minI]));
+        string limits = Ratings.Save();
         Ratings.Read(rated);
+        if (Ratings.Save() != limits) Out.File_(Ratings.File, Ratings.Save());   // 0.10.13: the next session starts with them
         long f1 = Stopwatch.GetTimestamp();
         ByName.Clear(); ByTeam.Clear();
         for (int i = 0; i < Rows.Count && i < Names.Count; i++)
@@ -559,7 +557,7 @@ internal static class League
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")) +
                  $"; finishing {Ms(f2 - f0):0.0} ms (peer lists {Ms(f1 - f0):0.0}, names {Ms(f2 - f1):0.0})");
         if (_teamNoteReads < 2)
-            Out.Line(Ratings.Ready ? $"league: average ratings ranked among {Ratings.Players} players with {Ratings.MinMinutes}+ minutes: {Ratings.Span()}" : $"league: average ratings not ranked: under {Ratings.MinPlayers} players with a rating and 90 minutes");
+            Out.Line(Ratings.Ready ? $"league: average ratings ranked among {Ratings.Players} players with {Ratings.MinMinutes}+ minutes: each step from {Ratings.Save()}" : $"league: average ratings not ranked: under {Ratings.MinPlayers} players with a rating and 90 minutes");
         if (_teamNoteReads++ < 2)
             Out.Line($"league: teams {ByTeam.Count} named of {_teamNames.Length}: " + string.Join(", ", ByTeam.Select(kv => $"{kv.Value[0].Team} {kv.Value.Count}")));
         var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();

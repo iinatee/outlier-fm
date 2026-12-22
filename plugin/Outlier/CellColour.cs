@@ -11,15 +11,17 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // 0.10.7, FM's own figures that its style classes can't colour right (Nathan 21 Dec 22:59):
-//  * average ratings ("they should be coloured the same as their percentile ranking when compared to other players in the
-//    league"): FM picks a rating's class from its whole number, so the pill is coloured here, by Ratings;
+//  * ratings ("they should be coloured the same as their percentile ranking when compared to other players in the league"):
+//    FM picks a rating's class from its whole number, so the pill is coloured here, by Ratings. 0.10.13 (Nathan 21 Dec 23:56:
+//    "Rating colours gone", "Why is average rating orange"): averages and single matches alike, in a table's rows and its
+//    total row, from the first look (before, grey until the league was read);
 //  * the numbers on a player comparison's Attributes tab ("Attributes should be coloured on player comparison"): FM colours
 //    them by who is ahead (the bar between them still says so); here each has its own attribute colour.
 //
 // Table cells are found from the table: FM's columns carry names (average-rating, leftplayervalue ...) and each column its
 // cells. A table is looked at from the frame after FM binds it (the bind only notes it), so its cells are coloured as they
 // fill, and again whenever a cell's text changes (a scroll gives a row's cells to another player). A rating anywhere else is
-// found by the census's walk; which of those are averages is told by the names around them (Ratings.OneMatch).
+// found by the census's walk; only training's are left to FM (Ratings.Training, Review).
 internal static class CellColour
 {
     private sealed class Cell
@@ -52,7 +54,6 @@ internal static class CellColour
     private static readonly Dictionary<IntPtr, VisualElement> Not = new();  // looked at and left to FM (held: the address stays theirs)
     private const double FindMs = 0.4, CheckMs = 0.2;
     private const float Fill = 0.4f, Rim = 0.85f;                        // FM's fill for the pill, and its edge in the full colour
-    private static readonly Color Waiting = Hex(0x8A95A5);
     private static int _tableNotes, _looseNotes, _errNotes, _looseRat = -1, _looseScale = -1;
     private static float _looseAt, _pruneAt;
 
@@ -115,13 +116,12 @@ internal static class CellColour
         if (n == 0) return false;
         t.ColCount = n;
         t.Cols.Clear();
-        string view = null;
         for (int i = 0; i < n; i++)
         {
             string id = cols[i]?.ColumnID;
             if (string.IsNullOrEmpty(id)) continue;
             bool attr = id == "leftplayervalue" || id == "rightplayervalue";
-            if (attr || Ratings.Average(id, id == "rating" ? view ??= TableHeads.View(t.Table) : null)) t.Cols.Add(new Col { Index = i, Id = id, Attr = attr });
+            if (attr || Ratings.Column(id)) t.Cols.Add(new Col { Index = i, Id = id, Attr = attr });
         }
         return true;
     }
@@ -215,38 +215,49 @@ internal static class CellColour
 
     private static bool Column(T t, Col col, long until)
     {
-        var cells = t.Table.m_columns[col.Index]?.Cells;
+        var column = t.Table.m_columns[col.Index];
+        var cells = column?.Cells;
         int n = cells?.Count ?? 0;
         VisualElement rows = null;
         if (n == 0)
         {
             // FM keeps no list of this column's cells: they stand in its rows in the columns' order
             var cc = t.Table.ListElement?.m_scrollView?.contentContainer;
-            if (cc == null) return true;
-            rows = TableFill.RowsIn(cc);
-            n = rows.hierarchy.childCount;
-            t.ByRow = n > 0;
+            if (cc != null)
+            {
+                rows = TableFill.RowsIn(cc);
+                n = rows.hierarchy.childCount;
+                t.ByRow = n > 0;
+            }
         }
         for (int i = 0; i < n && i < 400; i++)
         {
             VisualElement e;
             if (rows == null) e = cells[i];
             else { var h = rows.hierarchy[i].hierarchy; e = col.Index < h.childCount ? h[col.Index] : null; }
-            if (e == null) continue;
-            if (!t.Slots.TryGetValue(e.Pointer, out var s)) t.Slots[e.Pointer] = s = new Slot { E = e };
-            if (s.Cells.Count > 0 && (t.Frames + i) % 5 == 0 && s.Cells[0].Te.panel == null) { s.Cells.Clear(); s.Tries = 0; s.NextTry = 0; }   // FM built the cell's content again
-            if (s.Cells.Count == 0 || col.Attr && s.Cells.Count == 1 && s.Tries < 8)   // an attribute's cell has a text for each side, one of them shown
-            {
-                // FM puts a cell's content in after the cell: looked for again, less and less often
-                if (t.Frames >= s.NextTry)
-                {
-                    if (Stopwatch.GetTimestamp() > until) return false;
-                    s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10);
-                    Find(s, col.Attr);
-                }
-            }
-            foreach (var c in s.Cells) if (Paint(c)) t.Coloured++;
+            if (e != null && !One(t, col, e, i, until)) return false;
         }
+        // the total under the table (a season's average under its competitions' in the hover card and on the profile)
+        var foot = col.Attr || column == null ? null : (VisualElement)column.FooterPane ?? column.FooterElement;
+        return foot == null || One(t, col, foot, n, until);
+    }
+
+    // A column's cell, the i-th. False: no time left in this frame.
+    private static bool One(T t, Col col, VisualElement e, int i, long until)
+    {
+        if (!t.Slots.TryGetValue(e.Pointer, out var s)) t.Slots[e.Pointer] = s = new Slot { E = e };
+        if (s.Cells.Count > 0 && (t.Frames + i) % 5 == 0 && s.Cells[0].Te.panel == null) { s.Cells.Clear(); s.Tries = 0; s.NextTry = 0; }   // FM built the cell's content again
+        if (s.Cells.Count == 0 || col.Attr && s.Cells.Count == 1 && s.Tries < 8)   // an attribute's cell has a text for each side, one of them shown
+        {
+            // FM puts a cell's content in after the cell: looked for again, less and less often
+            if (t.Frames >= s.NextTry)
+            {
+                if (Stopwatch.GetTimestamp() > until) return false;
+                s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10);
+                Find(s, col.Attr);
+            }
+        }
+        foreach (var c in s.Cells) if (Paint(c)) t.Coloured++;
         return true;
     }
 
@@ -286,17 +297,14 @@ internal static class CellColour
             c.On = true;
             return true;
         }
-        var pct = Ratings.Pct(v);
-        // before the league is read a rating is grey, not first one colour and then another; with no league to compare it
-        // with (no club, too few games) FM's own bands stay
-        if (pct == null && !(v > 0f && League.Coming)) { Plain(c); return false; }
-        var col = pct == null ? Waiting : Hex(Scale.Band(pct.Value));
+        if (Ratings.Step(v) is not int step) { Plain(c); return false; }
+        var col = Hex(Scale.Percentiles.At(step));
         var s = c.Box.style;
         s.backgroundColor = new Color(col.r, col.g, col.b, Fill);
         var rim = new Color(col.r, col.g, col.b, Rim);
         s.borderTopColor = rim; s.borderRightColor = rim; s.borderBottomColor = rim; s.borderLeftColor = rim;
         c.On = true;
-        return pct != null;
+        return true;
     }
 
     // As FM's classes have it.
@@ -335,28 +343,24 @@ internal static class CellColour
         bool leave = false;
         for (var a = e.hierarchy.parent?.hierarchy.parent; a != null && chain.Count < 14; a = a.hierarchy.parent)
         {
-            if (a.ClassListContains("streamed-table__cell")) { leave = true; break; }   // Look's
+            if (a.ClassListContains("streamed-table__cell"))
+            {
+                // Look's, unless the column's name says nothing of a rating
+                foreach (var t in Tables.Values) if (t.Slots.ContainsKey(a.Pointer)) { leave = true; break; }
+                break;
+            }
             chain.Add(a); names.Add(a.name ?? "");
         }
-        string why = leave ? null : Ratings.OneMatch(names) ? "a single match's" : Highest(chain, names) ? "the best or the worst match" : Training(chain) ? "training" : null;
-        var c = leave || why != null ? null : Pill(e);
+        bool training = !leave && (Ratings.Training(names) || Review(chain));
+        var c = leave || training ? null : Pill(e);
         if (Not.Count > 600) Not.Clear();
         if (c == null) Not[e.Pointer] = e;
         else { Loose[e.Pointer] = c; Paint(c); }
-        if (!leave) Note(ref _looseNotes, 10, $"rating {(c != null ? $"{c.Raw} coloured{(Ratings.Pct(Ratings.Parse(c.Raw)) is int p ? $" as the {Insight.Ord(p)}" : "")}" : "left to FM (" + (why ?? "no pill") + ")")}, in #{string.Join(" < #", names.FindAll(x => x != ""))}");
-    }
-
-    // Performance > Form: matches, highest, lowest and average rating side by side, told apart only by their order
-    private static bool Highest(List<VisualElement> chain, List<string> names)
-    {
-        int i = names.IndexOf("Stats");
-        if (i < 2 || names.IndexOf("HasMatches") < i) return false;
-        int at = chain[i - 1].hierarchy.IndexOf(chain[i - 2]);
-        return at == 2 || at == 4;
+        if (!leave) Note(ref _looseNotes, 10, $"rating {(c != null ? $"{c.Raw} coloured{(Ratings.Pct(Ratings.Parse(c.Raw)) is int p ? $" as the {Insight.Ord(p)}" : "")}" : "left to FM (" + (training ? "training" : "no pill") + ")")}, in #{string.Join(" < #", names.FindAll(x => x != ""))}");
     }
 
     // The training review's average: a line of two, its label and the rating
-    private static bool Training(List<VisualElement> chain)
+    private static bool Review(List<VisualElement> chain)
     {
         for (int i = 1; i < chain.Count && i < 4; i++)
         {

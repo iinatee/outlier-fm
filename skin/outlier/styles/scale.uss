@@ -165,8 +165,8 @@
     --theme-color-green-soft-soft: var(--olr-attr-16);
     --theme-color-green-soft-surface: var(--olr-attr-16-a26);
     --data-average-rating-surface-0-6: var(--olr-attr-1-a40);
-    --data-average-rating-surface-6-7: var(--olr-attr-8-a40);
-    --data-average-rating-surface-7-8: var(--olr-attr-12-a40);
+    --data-average-rating-surface-6-7: var(--olr-attr-10-a40);
+    --data-average-rating-surface-7-8: var(--olr-attr-14-a40);
     --data-average-rating-surface-8-9: var(--olr-attr-16-a40);
     --data-average-rating-surface-9-10: var(--olr-attr-20-a40);
     --colours-data-ratings-average-rating-bad: var(--olr-attr-1);

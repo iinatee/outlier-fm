@@ -1120,10 +1120,8 @@ internal static class KeyFindings
 
     // ---- squad data view (data kit board "Squad · data view") -------------------------
 
-    // An average rating: the band of its percentile among the league's players (Ratings, 0.10.7); plain until the league is read.
-    internal static Color RatingCol(float r) { var p = Ratings.Pct(r); return p == null ? Soft : Hex(Scale.Band(p.Value)); }
-    // One match's rating: FM's bands, below 6, 6, 7, 8 and 9 up.
-    internal static Color MatchCol(float r) => Hex(Scale.Match(r));
+    // A rating, an average or one match's: the band of its percentile among the league's players (Ratings, 0.10.7, 0.10.13).
+    internal static Color RatingCol(float r) => Ratings.Step(r) is int s ? Hex(Scale.Percentiles.At(s)) : Soft;
     internal static Color Band(int p) => Hex(Scale.Band(p));
 
     internal static Color Family(League.Template t) => t?.Short switch

@@ -81,7 +81,8 @@ def fm_vars():
     for colour, n in (('red', 1), ('orange', 8), ('yellow', 10), ('lime', 14), ('green', 16)):
         add(f'--theme-color-{colour}-soft-soft', v(n))
         add(f'--theme-color-{colour}-soft-surface', v(n, 26))
-    for rng, n in (('0-6', 1), ('6-7', 8), ('7-8', 12), ('8-9', 16), ('9-10', 20)):
+    # FM's own five bands, seen where the plugin doesn't colour a rating: during a match, and in training. As the form bars
+    for rng, n in (('0-6', 1), ('6-7', 10), ('7-8', 14), ('8-9', 16), ('9-10', 20)):
         add(f'--data-average-rating-surface-{rng}', v(n, 40))
     for word, n in (('bad', 1), ('good', 14), ('excellent', 20)):
         add(f'--colours-data-ratings-average-rating-{word}', v(n))

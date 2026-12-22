@@ -5,12 +5,17 @@ using System.Globalization;
 namespace Outlier;
 
 // 0.10.7 (Nathan 21 Dec 22:59: "Average rating colours need a fix - they should be coloured the same as their percentile
-// ranking when compared to other players in the league"): where an average rating stands among the league's. FM colours it by
+// ranking when compared to other players in the league"): where a rating stands among the league's averages. FM colours it by
 // the whole number alone (6.00 to 6.99 one colour, 7.00 to 7.99 the next), so nearly every player had one of two colours.
 //
-// The league read hands over every player's average and minutes. A rating is looked up by the two decimals it is shown with,
-// so the same figure has the same colour wherever it stands. A single match's rating is another thing (4.0 to 10.0 in one
-// afternoon; no player averages 8.5) and keeps FM's bands.
+// 0.10.13 (Nathan 21 Dec 23:56, on 0.10.12 in the game: "Rating colours gone", "Why is average rating orange. Some of those are
+// decent performances"): one figure has one colour, wherever it stands. A single match had FM's five bands (6.00 to 6.99
+// orange) beside averages by percentile, so a 6.90 was orange here and yellow there; and until the league was read, half a
+// minute after a save loads, ratings were grey. Now every rating, average or one match's, has the step of the league's
+// limits, and those are always there: this read's, else the last one's (kept in a file for the next session), else an
+// ordinary league's.
+//
+// The league read hands over every player's average and minutes. A rating is looked up by the two decimals it is shown with.
 //
 // No Unity types here (tests).
 internal static class Ratings
@@ -18,14 +23,18 @@ internal static class Ratings
     internal const int MinPlayers = 20;
     // who the others are: 300+ minutes, as for every percentile; in a season's first weeks, 90+
     private static readonly int[] Minutes = { 300, 90 };
+    // the lowest rating, in hundredths, of each step from the second up (15th, 30th, 45th, 60th, 75th, 90th percentile, the
+    // best alone): the Eredivisie in October, 226 players
+    private static readonly int[] Ordinary = { 656, 668, 677, 688, 700, 720, 838 };
 
     private static int[] _pct;                                  // by the rating in hundredths, 0.00 to 10.00
+    private static int[] _from = Ordinary;
     internal static bool Ready => _pct != null;
     internal static int Players { get; private set; }
     internal static int MinMinutes { get; private set; }
     internal static int Version { get; private set; }
 
-    // No league to compare with. The version moves even when there was none: what waits for the read (CellColour) stops waiting.
+    // No league to compare with: no percentiles to name. The limits stay, so the colours do.
     internal static void Clear() { _pct = null; Players = 0; Version++; }
 
     internal static void Read(IReadOnlyCollection<(float Rating, float Minutes)> all)
@@ -43,7 +52,9 @@ internal static class Ratings
             if (n < MinPlayers) continue;
             var pct = new int[1001];
             for (int h = 0, below = 0; h <= 1000; below += at[h], h++) pct[h] = Scale.Percentile(below, at[h], n);
-            _pct = pct; Players = n; MinMinutes = least; Version++;
+            var from = new int[Ordinary.Length];
+            for (int i = 0; i < from.Length; i++) { int p = Scale.Percentiles.From[i + 1], h = Array.FindIndex(pct, x => x >= p); from[i] = h < 0 ? 1001 : h; }
+            _pct = pct; _from = from; Players = n; MinMinutes = least; Version++;
             return;
         }
         Clear();
@@ -54,13 +65,37 @@ internal static class Ratings
     // null: no rating, or no league to compare it with
     internal static int? Pct(float rating) { int h = Hundredths(rating); return _pct == null || h <= 0 ? null : _pct[h]; }
 
-    // The best and the worst average of the group, for the log
-    internal static string Span()
+    // The step of the percentile scale a rating has, a match's or an average. null: no rating.
+    internal static int? Step(float rating)
     {
-        if (_pct == null) return "none";
-        string F(int h) => (h / 100f).ToString("0.00", CultureInfo.InvariantCulture);
-        return $"0-14 to {F(Array.FindLastIndex(_pct, p => p < 15))}, 45 from {F(Array.FindIndex(_pct, p => p >= 45))}, 90 from {F(Array.FindIndex(_pct, p => p >= 90))}, 100 from {F(Array.FindIndex(_pct, p => p >= 100))}";
+        int h = Hundredths(rating);
+        if (h <= 0) return null;
+        int s = 0;
+        while (s < _from.Length && h >= _from[s]) s++;
+        return s;
     }
+
+    // ---- kept for the next session ("6.56 6.68 6.77 6.88 7.00 7.20 8.38"): the colours are right before the league is read
+
+    internal const string File = "ratings.txt";
+    internal static string Save() => string.Join(" ", Array.ConvertAll(_from, F));
+    internal static bool Load(string line)
+    {
+        var parts = (line ?? "").Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != Ordinary.Length) return false;
+        var from = new int[parts.Length];
+        for (int i = 0; i < from.Length; i++)
+        {
+            if (!float.TryParse(parts[i], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float f)) return false;
+            from[i] = (int)Math.Round(f * 100.0, MidpointRounding.AwayFromZero);
+            if (from[i] < 100 || from[i] > 1001 || i > 0 && from[i] < from[i - 1]) return false;
+        }
+        _from = from; Version++;
+        return true;
+    }
+    internal static void Forget() { _from = Ordinary; Clear(); }   // tests
+
+    private static string F(int h) => (h / 100f).ToString("0.00", CultureInfo.InvariantCulture);
 
     // ---- FM's own cells --------------------------------------------------------------------------------------------
 
@@ -78,32 +113,26 @@ internal static class Ratings
         return char.IsDigit(s[0]) && float.TryParse(s, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float f) ? f : float.NaN;
     }
 
-    // Does a table's column hold average ratings? FM's names for them: average-rating, international-average-rating,
-    // average-club-rating, average-rating-for-scope, loan-average-rating, int-avg-rating, last-five-(club-, national-)matches-rating;
-    // "rating" is one match's, but for the best elevens of a season and of all time. Not ours: training-rating,
-    // stats-last-match-rating, last-int-match-avg-rating, matchrating, star and staff ratings.
-    internal static bool Average(string column, string view)
+    // Does a table's column hold ratings, averages or a match's? By FM's names for them: average-rating, average-club-rating,
+    // international-average-rating, average-rating-for-scope, loan-average-rating, last-five-matches-rating, matchrating,
+    // stats-last-match-rating, rating, rating-compact ... and form-with-value, the last five matches with their average. Not
+    // these: training's, stars, a reputation, a member of staff's.
+    private static readonly string[] Other = { "training", "star-", "reprating", "job-" };
+    internal static bool Column(string id)
     {
-        column = (column ?? "").ToLowerInvariant();
-        if (column == "rating") return (view ?? "").IndexOf("BestXI", StringComparison.OrdinalIgnoreCase) >= 0;
-        if (!column.EndsWith("rating") && !column.EndsWith("rating-for-scope") || column.Contains("training") || column.Contains("match-")) return false;
-        return column.Contains("average") || column.Contains("avg") || column.Contains("matches-rating");
+        id = (id ?? "").ToLowerInvariant();
+        return id == "form-with-value" || id.Contains("rating") && !Array.Exists(Other, id.Contains);
     }
 
-    // A rating's pill outside a table: is it a single match's (or training's)? Told by the names FM gives the elements around
-    // it, nearest first (the pill's own container, then its parents); every template of 27.2.1 with a pill was gone through.
-    private static readonly string[] Single =
+    // A rating's pill outside a table: is it training's (its own scale, and FM's bands)? Told by the names FM gives the elements
+    // around it, nearest first (the pill's own container, then its parents); every template of 27.2.1 with a pill was gone
+    // through. TrainingReviewBlock has no names: CellColour.Review.
+    internal static bool Training(IReadOnlyList<string> around)
     {
-        "AverageRating",             // PlayerMatchRatingCell, in a line-up during a match
-        "Rating",                    // a match's player lists
-        "PlayerOfTheMatchValue", "BindingExpect_MatchResult", "NotablePerformance",
-        "OlrFormCard", "BasicData",  // a bar of the form chart and its tip
-        "in-match", "TrnRating",
-    };
-    internal static bool OneMatch(IReadOnlyList<string> around)
-    {
-        if (around.Count > 0 && around[0] == "AvgRating") return true;   // a match a scout watched
-        foreach (string n in around) if (Array.IndexOf(Single, n) >= 0) return true;
-        return false;
+        string At(int i) => i < around.Count ? around[i] : "";
+        for (int i = 0; i < around.Count; i++)
+            if (around[i] == "TrnRating" || around[i] == "Rating" && At(i + 1) == "Border" && At(i + 2) == "NonPhoneLayout") return true;
+        // the youth teams' averages: YouthPerformanceTile_4x4, YouthPerformanceTrainingReviewBlock
+        return At(0) == "data_display-average_rating-default-default" && At(1) == "" && At(2) == "Frame" && At(3) == "Frame" && At(4) == "Frame" && At(5) != "Frame";
     }
 }
