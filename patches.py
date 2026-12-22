@@ -1615,6 +1615,7 @@ import opposition  # noqa: E402,F401  (the next opposition's overview: its two r
 import startmenus  # noqa: E402,F401  (the start menu and the new-game screens)
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
+import hands  # noqa: E402,F401  (no hand cursor over headings that can't be clicked; after the pop-up's own patches)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it

@@ -18,7 +18,7 @@ namespace Outlier;
 // their position, coloured by their percentile among the position's players in their own league. Beside the list the player
 // clicked: pizza, best and weakest, players alike, and a comparison with another.
 //
-// A switch in FM's filter bar turns between FM's page and this one; FM's page is only hidden, and stays bound, so its Edit
+// A switch beside FM's Quick Filters and Edit Search turns between FM's page and this one; FM's page is only hidden, and stays bound, so its Edit
 // Search and Quick Filters work on this list too: when they change FM's list, the players here are the ones in both.
 // Figures and facts are read ahead (RecruitStore). Only the rows on screen are made. The buttons that act on a player are
 // FM's own Actions menu for them; Outlier itself only reads.
@@ -26,7 +26,11 @@ namespace Outlier;
 // On a fault FM's page is shown and the switch goes. [Views] RecruitmentData; [Recruitment] Opens keeps the last choice.
 internal static class RecruitData
 {
-    private const string Switch = "IsPlayerSwitch", Tables = "HasResultsSwitch";
+    // The page is FM's PersonSearchMainContentBlock (PlayerDatabaseMainContent, which 0.10.16 looked for, is the console's: the
+    // switch never showed). It serves players, staff and shortlists; its two switches between the player table and a shortlist's
+    // (club, national team) tell which.
+    private const string Main = "main-container", Filters = "search-top-section-visible", Shortlist = "shortlist-top-section-visible";
+    private static readonly string[] Tables = { "BindableSwitchElement-ClubTeam-IsShortlist", "BindableSwitchElement-NationalTeam-IsShortlist" };
     private const float Head = 28f, TitleH = 36f, Pad = 12f, RowPad = 6f, SideW = 522f, Gap = 14f, FieldH = 33f, FontSize = 15f;
 
     private static readonly Color Ink = Hex(0xF1F4F8), Quiet = Hex(0xA9B4C2), Dim = Hex(0x8494A7), None_ = Hex(0x5F6D7E), Panel_ = Hex(0x171E27),
@@ -46,7 +50,7 @@ internal static class RecruitData
     private static bool _comparing;
 
     // FM's page
-    private static VisualElement _root, _frame, _quick, _left;
+    private static VisualElement _root, _frame, _head, _left;
     private static readonly List<VisualElement> Hidden = new();       // FM's parts the list stands in for
     private static readonly List<StreamedListView> Lists = new();
     private static IntPtr _list;                  // FM's rows when last looked at
@@ -57,6 +61,7 @@ internal static class RecruitData
     private static Il2CppSystem.Collections.IList _from;               // FM's rows whose names are still to be asked, from _next on
     private static int _next;
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> NameHandles = new();
+    private static bool _said;
     private static int _named, _nameAsks;
     private static float _namedAt;
 
@@ -66,7 +71,7 @@ internal static class RecruitData
     private static List<Column> _cols = new();
     private static List<Who> _rows = new();
     private static readonly Dictionary<Who, Line> Made = new();
-    private static readonly List<Who> OnScreen = new();
+    private static readonly List<Who> OnScreen = new(), Alikes = new();
     private static readonly List<object> Keep = new(), BarKeep = new(), SideKeep = new(), HeadKeep = new(), MenuKeep = new();
     private static readonly List<IBindingRoot> SideRoots = new();
     private static float _w, _h, _lastW, _lastH, _sortAt;
@@ -85,14 +90,13 @@ internal static class RecruitData
 
     // ---- FM opens the page -----------------------------------------------------------------------------------------------
 
-    public static bool Wants(string nm) => nm is Switch or Tables;
+    public static bool Wants(string nm) => nm == Tables[0] || nm == Tables[1];
 
     // Asked for every switch FM turns while it fills a page
     public static void Turned(VisualElement turner)
     {
         if (_broken || MatchMode.Live || !Settings.On("RecruitmentData")) return;
-        string nm = turner.name;
-        if (nm is Switch or Tables) Notice(turner);
+        if (Wants(turner.name)) Notice(turner);
     }
 
     public static void Notice(VisualElement turner)
@@ -100,38 +104,71 @@ internal static class RecruitData
         if (_broken || RecruitStore.Broken) return;
         VisualElement root = null;
         var a = turner.hierarchy.parent;
-        for (int up = 0; up < 12 && a != null; up++, a = a.hierarchy.parent) if (a.name == "MainContainer" && a.hierarchy.parent?.name == "PlayerDatabaseMainContent") { root = a; break; }
-        if (root == null || _root != null && _root.Pointer == root.Pointer || _left != null && _left.Pointer == root.Pointer) return;
-        // the same page is for staff too; its other half then stays unfilled
-        var sw = root.Q(Switch, (string)null)?.TryCast<BindableSwitchElement>();
-        if (turner.name == Switch && !Players(sw)) return;
-        Drop();
-        _root = root; _mountedAt = Time.realtimeSinceStartup; _goneAt = -1f; _look = 0f;
-        try { Mount(); }
+        for (int up = 0; up < 16 && a != null; up++, a = a.hierarchy.parent) if (a.name == Main) { root = a; break; }
+        if (root == null || _left != null && _left.Pointer == root.Pointer) return;
+        if (_root == null || _root.Pointer != root.Pointer)
+        {
+            Drop();
+            _root = root; _mountedAt = Time.realtimeSinceStartup; _goneAt = -1f; _look = 0f; _said = false;
+        }
+        if (_bar != null) return;
+        try { if (Players()) Mount(); }
         catch (Exception e) { Fail(e); }
     }
 
-    // FM shows the players' half (the second of two) rather than the staff's
-    private static bool Players(BindableSwitchElement sw)
+    // The page as it stands shows the players' table: not staff, and not a shortlist
+    private static bool Players()
     {
-        try { return sw != null && sw.IsVisible(1) && !sw.IsVisible(0); } catch { return false; }
+        foreach (var nm in Tables)
+        {
+            var sw = _root.Q(nm, (string)null)?.TryCast<BindableSwitchElement>();
+            if (sw == null || !sw.IsVisible(0) || sw.IsVisible(1)) continue;
+            bool seen = true;
+            VisualElement e = sw;
+            for (var up = e.hierarchy.parent; seen && up != null && e.Pointer != _root.Pointer; e = up, up = up.hierarchy.parent)
+            {
+                if (up.TryCast<BindableSwitchElement>() is { } outer) seen = outer.IsVisible(outer.hierarchy.IndexOf(e));
+                else if (up.TryCast<SIVisible>() is { } part) seen = part.Value;
+            }
+            if (seen) return true;
+        }
+        return false;
+    }
+
+    // for the log: which side each switch above a table shows, from the inside out
+    private static string States(string nm)
+    {
+        var e = _root.Q(nm, (string)null);
+        if (e == null) return "none";
+        string s = "";
+        for (; e != null && e.Pointer != _root.Pointer; e = e.hierarchy.parent)
+            if (e.TryCast<BindableSwitchElement>() is { } sw) s += (sw.IsVisible(0) ? "0" : "") + (sw.IsVisible(1) ? "1" : "") + "/";
+        return s;
     }
 
     private static void Mount()
     {
         if (_bar != null) return;
-        var block = _root.Q("PlayerDatabaseFiltersBlock", (string)null);
-        _frame = block?.Q("Frame", (string)null);
+        var filters = _root.Q(Filters, (string)null);
+        _frame = filters?.Q("clear-filter-enabled", (string)null)?.hierarchy.parent?.hierarchy.parent;     // "Filters" at the left, FM's three buttons at the right
         if (_frame == null) return;                     // not made yet: looked for again (Tick)
-        _quick = null;
-        for (int i = 0; i < _frame.hierarchy.childCount; i++) if (_frame.hierarchy[i].name == "List") _quick = _frame.hierarchy[i];
+        _head = _frame.hierarchy.childCount > 1 ? _frame.hierarchy[0] : null;
+        if (_head != null) _head.style.display = DisplayStyle.None;       // the switch stands where its one word did
         _bar = new VisualElement();
         _bar.style.flexDirection = FlexDirection.Row;
         _bar.name = "olr-recruit-bar";
-        _bar.style.alignItems = Align.Center; _bar.style.flexShrink = 0;
+        _bar.style.alignItems = Align.Center; _bar.style.flexShrink = 1; _bar.style.minWidth = 0; _bar.style.marginRight = 12;
         _frame.hierarchy.Insert(0, _bar);
         Show();
-        Note($"Player Database found{(Open ? ", the data list shown" : "")}");
+        Note($"Player Database found, the switch is on it{(Open ? ", the data list shown" : "")}");
+    }
+
+    // The same page turned to staff or a shortlist: FM's as it was; the switch comes back with the players
+    private static void Unmount()
+    {
+        var root = _root;
+        Drop();
+        _root = root; _goneAt = -1f; _mountedAt = Time.realtimeSinceStartup;
     }
 
     // FM's page or Outlier's in its place
@@ -140,24 +177,19 @@ internal static class RecruitData
         CloseMenu();
         foreach (var e in Hidden) try { e.style.display = StyleKeyword.Null; } catch { }
         Hidden.Clear();
-        if (_quick != null) { _quick.style.flexGrow = StyleKeyword.Null; _quick.style.flexBasis = StyleKeyword.Null; _quick.style.width = StyleKeyword.Null; }
         _page?.RemoveFromHierarchy();
         ClearPage();
-        _bar.style.flexShrink = Open ? 1 : 0; _bar.style.minWidth = 0;
         if (Open)
         {
             bool after = false;
             for (int i = 0; i < _root.hierarchy.childCount; i++)
             {
                 var c = _root.hierarchy[i];
-                if (after) Hidden.Add(c); else if (c.name == "PlayerDatabaseFiltersBlock") after = true;
+                if (c.name == Filters) after = true; else if (after && c.name != Shortlist) Hidden.Add(c);     // the table, and the tiles under it
             }
-            for (int i = 0; i < _frame.hierarchy.childCount; i++) if (_frame.hierarchy[i].name == "FrameRight") Hidden.Add(_frame.hierarchy[i]);   // FM's Actions: for rows of FM's list
             foreach (var e in Hidden) e.style.display = DisplayStyle.None;
-            // FM's quick filters keep to the room the list's own buttons leave
-            if (_quick != null) { _quick.style.flexGrow = 1; _quick.style.flexBasis = 0; _quick.style.minWidth = 0; }
             _page = new VisualElement { name = "olr-recruit" };
-            _page.style.flexDirection = FlexDirection.Row; _page.style.flexGrow = 1; _page.style.flexBasis = 0; _page.style.minHeight = 0; _page.style.marginTop = 12;
+            _page.style.flexDirection = FlexDirection.Row; _page.style.flexGrow = 1; _page.style.flexBasis = 0; _page.style.minHeight = 0;
             _root.hierarchy.Add(_page);
             // as it was on the last visit; put right at once if the window changed
             if (_lastW > 0) { _w = _lastW; _h = _lastH; Build(); Draw(Time.realtimeSinceStartup, true); }
@@ -184,7 +216,7 @@ internal static class RecruitData
     private static void SideGone()
     {
         foreach (var r in SideRoots) try { r?.Unbind(true); } catch { }
-        SideRoots.Clear(); SideKeep.Clear();
+        SideRoots.Clear(); SideKeep.Clear(); Alikes.Clear();
         _side = null;
     }
 
@@ -193,13 +225,14 @@ internal static class RecruitData
         CloseMenu();
         foreach (var e in Hidden) try { e.style.display = StyleKeyword.Null; } catch { }
         Hidden.Clear();
-        if (_quick != null) try { _quick.style.flexGrow = StyleKeyword.Null; _quick.style.flexBasis = StyleKeyword.Null; _quick.style.minWidth = StyleKeyword.Null; } catch { }
+        if (_head != null) try { _head.style.display = StyleKeyword.Null; } catch { }
         foreach (var e in new[] { _bar, _page }) try { e?.RemoveFromHierarchy(); } catch { }
         ClearPage();
         BarKeep.Clear();
         Fm.Release(NameHandles); _from = null;
         Lists.Clear(); _list = IntPtr.Zero; _listN = -1; _listKnown = false; _search = false;
-        _root = _frame = _quick = _bar = null;
+        _root = _frame = _head = _bar = null;
+        RecruitStore.ScopeGone();
     }
 
     private static void Fail(Exception e)
@@ -237,6 +270,14 @@ internal static class RecruitData
             _goneAt = -1f;
             if (_bar == null)
             {
+                if (now < _look) return;
+                _look = now + 0.1f;
+                if (!Players())
+                {
+                    if (!_said && now - _mountedAt > 4f) { _said = true; Note("FM's search page is open without the players' table (staff or a shortlist): left as it is; " + string.Join(", ", Tables.Select(States))); }
+                    if (_said) _mountedAt = now;
+                    return;
+                }
                 Mount();
                 if (_bar == null && now - _mountedAt > 4f) { Note("FM's filter bar is not the one this was made for: page left as it is"); _left = _root; Drop(); }
                 return;
@@ -252,11 +293,12 @@ internal static class RecruitData
     // Four times a second: FM's own list, FM's parts still out of sight, the page's size
     private static void Look(float now)
     {
+        if (!Players()) { Unmount(); return; }
         if (Lists.Count == 0)
-            foreach (var nm in new[] { "playertable", "playerExpandedTable" })
+            foreach (var nm in new[] { "playertable" })
             {
                 var found = _root.Query<VisualElement>(nm, (string)null).ToList();
-                for (int i = 0; i < found.Count; i++) if (found[i].TryCast<StreamedListView>() is { } l) Lists.Add(l);
+                for (int i = 0; i < found.Count; i++) if (found[i].TryCast<StreamedListView>() is { } l) { Lists.Add(l); RecruitStore.ScopeOf(l); }
             }
         Il2CppSystem.Collections.IList rows = null;
         int n = 0;
@@ -338,7 +380,7 @@ internal static class RecruitData
         _bar.Clear(); BarKeep.Clear();
         bool tight = _frame != null && _frame.layout.width < 1900;      // 16:9: smaller buttons, so the menus keep their words
         var sw = Row(_bar);
-        sw.style.height = FieldH; sw.style.marginRight = tight ? 8 : 16; sw.style.flexShrink = 0; sw.style.overflow = Overflow.Hidden;
+        sw.style.height = FieldH; sw.style.marginRight = tight ? 10 : 16; sw.style.flexShrink = 0; sw.style.overflow = Overflow.Hidden;
         Border(sw, 1, Hex(0x4A5A6E)); Radius(sw, 4);
         Half(sw, "Player Database", !Open, false);
         Half(sw, "Data", Open, true);
@@ -354,16 +396,12 @@ internal static class RecruitData
         gap.style.width = tight ? 8 : 20; gap.style.flexShrink = 1;
         _bar.Add(gap);
         var picked = RecruitStore.Picked;
-        _leagues = Drop_(_bar, "Leagues", RecruitPlan.Leagues(picked), 206, LeagueMenu);
-        Drop_(_bar, "Shortlist", F.Listed switch { 1 => "On one", 2 => "Not on one", _ => "Any" }, 158, f => Menu(f, 190, "Shortlist", new[] { ("Any player", 0), ("On a shortlist", 1), ("Not on a shortlist", 2) }
+        _leagues = Drop_(_bar, tight ? "" : "Leagues", RecruitPlan.Leagues(picked), tight ? 152 : 206, LeagueMenu);
+        Drop_(_bar, tight ? "" : "Shortlist", F.Listed switch { 1 => tight ? "On a shortlist" : "On one", 2 => tight ? "Not on a list" : "Not on one", _ => tight ? "Any shortlist" : "Any" }, tight ? 136 : 158, f => Menu(f, 190, "Shortlist", new[] { ("Any player", 0), ("On a shortlist", 1), ("Not on a shortlist", 2) }
             .Select(x => new Choice(x.Item1, "", F.Listed == x.Item2, true, () => { F.Listed = x.Item2; if (x.Item2 != 0) foreach (var w in RecruitStore.Listed()) RecruitStore.Again(w); Changed(); })).ToList(), null));
-        Drop_(_bar, "Minutes", F.MinMins + "+", 142, f => Menu(f, 190, "Minutes this season", Minutes.Select(m => new Choice(m.ToString(System.Globalization.CultureInfo.InvariantCulture) + "+", m == 300 ? "the least for a percentile" : "", F.MinMins == m, true, () => { F.MinMins = m; Changed(); })).ToList(), null, 290));
-        Drop_(_bar, "Score as", _as == null ? "Own position" : _as.Short, 204, AsMenu);
-        var line = new VisualElement();
-        line.style.width = 1; line.style.height = 24; line.style.backgroundColor = Line_; line.style.marginLeft = 6; line.style.marginRight = 12; line.style.flexShrink = 0;
-        _bar.Add(line);
+        Drop_(_bar, tight ? "" : "Minutes", F.MinMins + (tight ? "+ min" : "+"), tight ? 112 : 142, f => Menu(f, 190, "Minutes this season", Minutes.Select(m => new Choice(m.ToString(System.Globalization.CultureInfo.InvariantCulture) + "+", m == 300 ? "the least for a percentile" : "", F.MinMins == m, true, () => { F.MinMins = m; Changed(); })).ToList(), null, 290));
+        Drop_(_bar, tight ? "" : "Score as", tight ? "As " + (_as == null ? "own position" : _as.Short) : _as == null ? "Own position" : _as.Short, tight ? 158 : 204, AsMenu);
     }
-    private static readonly Color Line_ = Hex(0x35424F);
 
     private static void Changed() { CloseMenu(); Bar(); Again(); }
 
@@ -408,9 +446,9 @@ internal static class RecruitData
         b.style.height = FieldH; b.style.width = width; b.style.alignItems = Align.Center; b.style.paddingLeft = 11; b.style.paddingRight = 9; b.style.marginRight = 8; b.style.flexShrink = 1; b.style.minWidth = 90;
         b.style.backgroundColor = Hex(0x1D2632);
         Border(b, 1, Hex(0x4A5A6E)); Radius(b, 4);
-        Lbl(b, about, FontSize, Quiet).style.whiteSpace = WhiteSpace.NoWrap;
+        if (about != "") Lbl(b, about, FontSize, Quiet).style.whiteSpace = WhiteSpace.NoWrap;
         var v = Fill(Lbl(b, chosen, FontSize, Color.white));
-        v.style.marginLeft = 6;
+        if (about != "") v.style.marginLeft = 6;
         Arrow(b, true, Hex(0xC3CDD8), BarKeep);
         Tip.Hot(b, Hex(0x1D2632), Hex(0x28374A), Hex(0x4A5A6E), Hex(0x7A92B4));
         Slots.Click(b, () => { bool same = _menu != null && _menuFor?.Pointer == b.Pointer; CloseMenu(); if (!same) open(b); }, BarKeep);
@@ -525,7 +563,7 @@ internal static class RecruitData
                 LeagueMenu(_leagues);     // still open, for the next one
             }));
         }
-        string foot = !_listKnown ? "Other leagues show here once FM has filled its own search list." : $"The leagues of the players in FM's search. Up to {MostLeagues} at once; one is kept once read.";
+        string foot = !_listKnown ? "Other leagues show here once FM has filled its own search list." : $"The leagues of the players in FM's search, and those you met. Up to {MostLeagues} at once; one is kept once read.";
         Menu(under, 320, "Leagues to list", l, foot, 0, true);
         _menuLeagues = MenuSign(); _menuAt = Time.realtimeSinceStartup;
     }
@@ -607,6 +645,7 @@ internal static class RecruitData
         Rows(now, opening);
         if (_menuLeagues != null && now - _menuAt > 0.5f) { _menuAt = now; if (_menuLeagues != MenuSign()) { CloseMenu(); LeagueMenu(_leagues); } }
         int ver = (_me?.Ver ?? 0) + (_comparing ? _other?.Ver ?? 0 : 0);
+        foreach (var w in Alikes) ver += w.Ver;
         if (_sideDirty || (ver != _sideVer || _bindAgain) && now - _sideAt > 0.15f) { _bindAgain = false; _sideDirty = false; _sideVer = ver; _sideAt = now; Beside(); }
         if (!_shownOnce && _rows.Count > 0) { _shownOnce = true; Note($"list shown {(now - _mountedAt) * 1000:0} ms after the page was found: {_rows.Count} players, {_cols.Count} columns, {_w:0} x {_h:0}"); }
     }
@@ -704,7 +743,7 @@ internal static class RecruitData
             foreach (var w in OnScreen) if (!stay.Contains(w) && Made.TryGetValue(w, out var l)) { l.El.style.display = DisplayStyle.None; l.At = -1; }
             OnScreen.Clear();
             for (int i = a; i < b; i++) OnScreen.Add(_rows[i]);
-            RecruitStore.First = OnScreen;
+            RecruitStore.First = OnScreen.Concat(Alikes);      // Alikes: beside the list, asked for as early
             if (Made.Count > 240)
                 foreach (var w in Made.Keys.Where(w => !stay.Contains(w)).Take(Made.Count - 160).ToList()) { Made[w].El.RemoveFromHierarchy(); Made.Remove(w); }
         }
@@ -932,6 +971,7 @@ internal static class RecruitData
 
         // what the rest leaves is the pizza's
         var alike = Similar(w, RecruitStore.Listed(), Weights(w), _h >= 690 ? 4 : 3);
+        Alikes.Clear(); Alikes.AddRange(alike.Select(a => a.Who));
         float below = 26 + FieldH + 14 + 24 + 24 + 31 * Math.Max(1, alike.Count);
         float ph = Math.Max(170, Math.Min(306, _h - 2 - 24 - 72 - 10 - 51 - 27 - 10 - below));
         Pizza(w, InnerW, ph);

@@ -103,6 +103,7 @@ internal static class FinanceWages
         _frame = frame;
         _foundAt = Time.realtimeSinceStartup;
         _next = 0;
+        Fade.Await(frame, () => _broken || _shown || _frame == null || _frame.Pointer != frame.Pointer);   // 0.10.17: FM's screen comes with it
         Note("Finances > Wages found" + (_bill != null ? ", its figures read already" : ""));
     }
     private static float _foundAt;
