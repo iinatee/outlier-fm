@@ -13,9 +13,11 @@ namespace Outlier;
 // 0.10.14 (Nathan 22 Dec 01:20 on 0.10.12: "I think the entire opposition overview screen needs work, not just the added
 // tile"; 01:36 he picked "Build it as drawn": screens/opposition/v1-overview-before-and-after.png). FM's own page, tidied:
 //  * the grid: Upcoming Match 18 columns wide, Manager Information and Notable Players 9 (opposition.py, the bundle);
-//  * "Both sides in the league" in Upcoming Match's empty right, after a divider: each side's place, points, wins, draws
-//    and losses from FM's league table, its last five results, and points, goals scored and conceded a game side by
-//    side (OppLeague), ours on the left in our club's colour, theirs on the right in theirs;
+//  * "Both sides in the league" in Upcoming Match's empty right, after a divider: each side's badge and name, place,
+//    points, wins, draws and losses from FM's league table, its last five results, and points, goals scored and conceded
+//    a game side by side (OppLeague), ours on the left in our club's colour, theirs on the right in theirs. The badges are
+//    FM's own (Faces.Crest), asked for as soon as both rows are found; the block is held out of sight until they are in,
+//    1 s at most; a club whose badge hasn't come by then has a bar in its colour instead;
 //  * Upcoming Match's summary on one line under the rule (its heading on the left);
 //  * Manager Information's two rows in the same four columns, the first 200 wide;
 //  * Notable Players in three columns (200, 200, the rest), each caption, icon and figure on one line;
@@ -242,8 +244,13 @@ internal static class OppPage
         private static Il2CppSystem.Collections.IList _table, _ownList;
         private static bool _learned;
         private static readonly List<TypedValue> Rows = new();
-        private static readonly List<string> RowNames = new();
+        private static readonly List<string> RowNames = new(), RowRaw = new();
         private static readonly OppLeague.Side Us = new(), Them = new();
+        // badges: each club's team from its row (what FM's badge template is bound to), its name as FM gave it and clean
+        private static readonly Club UsClub = new(), ThemClub = new();
+        private static VisualElement _warm;   // out of sight in the frame: the badges are fetched there while the figures come
+        private static float _builtAt;        // when the block was first built (0: not yet)
+        private static bool _badgesDone;      // both badges in or replaced by bars: the block may be seen
         private static bool _sameTable = true, _listsIn, _oursFormIn, _theirFormIn, _logged;
         private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
 
@@ -251,11 +258,13 @@ internal static class OppPage
         {
             Fm.Release(Handles);
             try { _root?.RemoveFromHierarchy(); _divider?.RemoveFromHierarchy(); } catch { }
-            _info = _root = _divider = null; _opp = null; _table = _ownList = null; _learned = false;
+            try { _warm?.RemoveFromHierarchy(); } catch { }
+            _info = _root = _divider = _warm = null; _opp = null; _table = _ownList = null; _learned = false;
+            UsClub.Reset(); ThemClub.Reset(); _builtAt = 0; _badgesDone = false;
             _state = 0; _at = 0; _builtTint = -1;
             _oppName = _ourName = _div = "";
             _gotNames = _rowsAsked = _rowsIn = _ownTable = 0;
-            Rows.Clear(); RowNames.Clear();
+            Rows.Clear(); RowNames.Clear(); RowRaw.Clear();
             Reset(Us); Reset(Them);
             _sameTable = true; _listsIn = _oursFormIn = _theirFormIn = _logged = false;
         }
@@ -314,6 +323,7 @@ internal static class OppPage
             }
             if (_state == 3)
             {
+                Warm();
                 if (_rowsIn < 16 && now - _at < 3f) return;   // 8 figures a side
                 if (!Us.HasRow || !Them.HasRow)
                 {
@@ -327,6 +337,7 @@ internal static class OppPage
             {
                 // our club's and their club's colours come in later (ClubTint): built again once, when they change
                 if (_builtTint != ClubTint.Version && now - _at > 0.5f) Build(now);
+                BadgesIn();   // where nothing holds the block (Fade.Hold refused it), its bars still come in time
                 Keep();
             }
         }
@@ -375,7 +386,7 @@ internal static class OppPage
 
         private static void AskNames(Il2CppSystem.Collections.IList table, float now)
         {
-            Rows.Clear(); RowNames.Clear();
+            Rows.Clear(); RowNames.Clear(); RowRaw.Clear();
             int gen = ++_gen;   // a late answer from a table asked before is not taken
             int n = Math.Min(Fm.N(table), 40);
             _gotNames = 0; _rowsAsked = 0;
@@ -384,14 +395,16 @@ internal static class OppPage
                 var row = Fm.AsTyped(table[i]);
                 if (row == null) continue;
                 int k = Rows.Count;
-                Rows.Add(row); RowNames.Add("");
+                Rows.Add(row); RowNames.Add(""); RowRaw.Add("");
                 _rowsAsked++;
                 bool done = false;
                 Handles.Add(Fm.Request(row, "Team.Name", v =>
                 {
                     if (done || gen != _gen) return;
                     done = true; _gotNames++;
-                    RowNames[k] = Fm.Text(v?.AsString() ?? "").Trim();
+                    string raw = v?.AsString() ?? "";
+                    RowRaw[k] = raw;
+                    RowNames[k] = Fm.Text(raw).Trim();
                 }));
             }
             _state = 2; _at = now;
@@ -409,8 +422,8 @@ internal static class OppPage
                     Note($"both sides: '{_oppName}' not in their own league table ({_gotNames} of {_rowsAsked} names): nothing shown");
                     _state = -1; return false;
                 }
-                Figures(Rows[them], Them);
-                if (us >= 0) { Figures(Rows[us], Us); _state = 3; _at = now; Note($"both sides: {_ourName} {Ordinal(us)} and {_oppName} {Ordinal(them)} in the same table of {_rowsAsked}"); return true; }
+                Figures(Rows[them], Them); TeamOf(them, ThemClub);
+                if (us >= 0) { Figures(Rows[us], Us); TeamOf(us, UsClub); _state = 3; _at = now; Note($"both sides: {_ourName} {Ordinal(us)} and {_oppName} {Ordinal(them)} in the same table of {_rowsAsked}"); return true; }
                 // not in their league: ours
                 _sameTable = false; _ownTable = 1;
                 Fm.Once(Ours + "Division.CurrentStage.LeagueTable", v =>
@@ -429,13 +442,91 @@ internal static class OppPage
                 Note($"both sides: '{_ourName}' not in their league table nor ours: nothing shown");
                 _state = -1; return false;
             }
-            Figures(Rows[us], Us);
+            Figures(Rows[us], Us); TeamOf(us, UsClub);
             _state = 3; _at = now;
             Note($"both sides: {_ourName} from our own league's table (theirs is another league)");
             return true;
         }
 
         private static string Ordinal(int i) => OppLeague.Ordinal(i + 1);
+
+        // ---- badges -----------------------------------------------------------------------------------------------------
+        private sealed class Club
+        {
+            public Il2CppSystem.Object Team;
+            public string Raw = "", Name = "";
+            public bool Warmed, Bar;   // Bar: no badge came in time; the colour bar stands in for it
+            public VisualElement Slot, Crest;
+            public void Reset() { Team = null; Raw = Name = ""; Warmed = Bar = false; Slot = Crest = null; }
+        }
+
+        // The team in a table row (what FM's badge template takes), asked outside FM's answers.
+        private static void TeamOf(int i, Club c)
+        {
+            c.Raw = RowRaw[i]; c.Name = RowNames[i];
+            bool done = false;
+            Handles.Add(Fm.Request(Rows[i], "Team", v => { if (done || v == null) return; done = true; try { c.Team = v.Get(); } catch { } }));
+        }
+
+        // Each badge asked for once its team is in, in a place out of sight in the frame: by the time the block is built it
+        // is usually there (Faces keeps it under the club's link, so the block's own badge is filled at once).
+        private static void Warm()
+        {
+            if (_info == null) return;
+            foreach (var c in new[] { UsClub, ThemClub })
+            {
+                if (c.Warmed || c.Team == null) continue;
+                c.Warmed = true;
+                if (_warm == null)
+                {
+                    _warm = new VisualElement { name = "olr-opp-badges" };
+                    _warm.pickingMode = PickingMode.Ignore;
+                    var w = _warm.style;
+                    w.position = Position.Absolute; w.left = 0; w.top = 0; w.width = 0; w.height = 0; w.visibility = Visibility.Hidden;
+                    _info.Add(_warm);
+                }
+                var team = c.Team;
+                try { Faces.Crest(_warm, FaceSize.Row, c.Raw, c.Name, () => team); } catch (Exception e) { Note("both sides: badge not asked: " + Hover.FirstLine(e.Message)); }
+            }
+        }
+
+        private static bool HasImage(VisualElement e)
+        {
+            if (e == null) return false;
+            try { var b = e.style.backgroundImage; return b.keyword == StyleKeyword.Undefined && b.value.texture != null; } catch { return false; }
+        }
+
+        // The block may be shown: each badge is in, or has had its time (then its bar goes in its place, still unseen).
+        private static bool BadgesIn()
+        {
+            if (_builtAt <= 0f || _badgesDone) return true;
+            float waited = Time.realtimeSinceStartup - _builtAt;
+            bool all = true;
+            foreach (var c in new[] { UsClub, ThemClub })
+            {
+                if (c.Bar || HasImage(c.Crest)) continue;
+                if (waited > BadgeWait) ToBar(c, $"no badge after {BadgeWait:0.0} s"); else all = false;
+            }
+            if (all)
+            {
+                _badgesDone = true;
+                Note($"both sides: shown after {waited * 1000f:0} ms; badges: {(UsClub.Bar ? "bar" : "FM's")} for {UsClub.Name}, {(ThemClub.Bar ? "bar" : "FM's")} for {ThemClub.Name}");
+            }
+            return all;
+        }
+
+        private static void ToBar(Club c, string why)
+        {
+            if (c.Bar || c.Slot == null) return;
+            c.Bar = true;
+            try { c.Crest?.RemoveFromHierarchy(); } catch { }
+            c.Crest = null;
+            var s = c.Slot.style;
+            s.width = 4; s.height = 18;
+            s.backgroundColor = c == UsClub ? _ourInk : _theirInk;
+            Radius(c.Slot, 2);
+            if (!_badgesDone) Note($"both sides: {why} for {c.Name}: a bar in its colour instead");
+        }
 
         private static void Figures(TypedValue row, OppLeague.Side s)
         {
@@ -463,6 +554,8 @@ internal static class OppPage
 
         // ---- drawing ------------------------------------------------------------------------------------------------
         private const float MinW = 300f;
+        private const float BadgeWait = 1f;   // seconds the block waits for the clubs' badges
+        private static Color _ourInk, _theirInk;
         private static readonly Color Neutral = Hex(0x9DB9DA), Win = Hex(0x3FA35B), Draw = Hex(0x7D8898), Loss = Hex(0xD9534F), Chip = Hex(0x0E141B);
 
         private static Color Ink(ClubTint.Tint t) => t != null && t.Any ? t.Mark : Neutral;
@@ -485,6 +578,8 @@ internal static class OppPage
             _root.Clear();
             Color ourInk = Ink(ClubTint.Ours), theirInk = Ink(ClubTint.Knows(_oppName) ? ClubTint.For(_oppName) : null);
             if (Close(ourInk, theirInk)) theirInk = Neutral;   // two clubs of one colour: theirs in Outlier's blue
+            _ourInk = ourInk; _theirInk = theirInk;
+            Warm();
 
             var cap = Row(_root);
             cap.style.justifyContent = Justify.SpaceBetween; cap.style.alignItems = Align.FlexEnd; cap.style.flexShrink = 0;
@@ -493,9 +588,9 @@ internal static class OppPage
 
             var sides = Row(_root);
             sides.style.justifyContent = Justify.SpaceBetween; sides.style.alignItems = Align.FlexStart; sides.style.marginTop = 12; sides.style.flexShrink = 0;
-            SideBlock(sides, Us, ourInk, false);
-            var vs = Lbl(sides, "v", 13, Muted); vs.style.marginTop = 2; vs.style.marginLeft = 10; vs.style.marginRight = 10;
-            SideBlock(sides, Them, theirInk, true);
+            SideBlock(sides, Us, UsClub, ourInk, false);
+            var vs = Lbl(sides, "v", 13, Muted); vs.style.marginTop = 4; vs.style.marginLeft = 10; vs.style.marginRight = 10;
+            SideBlock(sides, Them, ThemClub, theirInk, true);
 
             var lines = _sameTable ? OppLeague.Game(Us, Them) : new List<OppLeague.Line>();
             if (lines.Count > 0)
@@ -507,7 +602,9 @@ internal static class OppPage
             if (_state != 4)
             {
                 _state = 4;
-                Fade.Reveal(_root, 0.16f);
+                _builtAt = Time.realtimeSinceStartup;
+                // out of sight until both badges are in (BadgeWait at most): nothing moves once it is seen
+                if (!Fade.Hold(_root, BadgesIn, BadgeWait + 0.5f, 0.16f)) { BadgesIn(); Fade.Reveal(_root, 0.16f); }
                 Note($"both sides: built: {Us.Name} {OppLeague.Ordinal(Us.Pos)} {OppLeague.Pts(Us)} {OppLeague.Record(Us)} form {new string(Us.Form.ToArray())}; "
                      + $"{Them.Name} {OppLeague.Ordinal(Them.Pos)} {OppLeague.Pts(Them)} {OppLeague.Record(Them)} form {new string(Them.Form.ToArray())}; {lines.Count} lines a game; "
                      + $"frame {_info.layout.width:0} wide");
@@ -544,7 +641,7 @@ internal static class OppPage
 
         private static bool Close(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.25f;
 
-        private static void SideBlock(VisualElement parent, OppLeague.Side s, Color ink, bool right)
+        private static void SideBlock(VisualElement parent, OppLeague.Side s, Club club, Color ink, bool right)
         {
             var b = new VisualElement();
             b.style.flexDirection = FlexDirection.Column;
@@ -555,11 +652,25 @@ internal static class OppPage
             var nr = Row(b);
             nr.style.flexDirection = right ? FlexDirection.RowReverse : FlexDirection.Row;
             nr.style.alignItems = Align.Center; nr.style.maxWidth = Length.Percent(100);
-            var bar = new VisualElement();
-            bar.style.width = 4; bar.style.height = 18; bar.style.backgroundColor = ink; bar.style.flexShrink = 0;
-            Radius(bar, 2);
-            if (right) bar.style.marginLeft = 8; else bar.style.marginRight = 8;
-            nr.Add(bar);
+            // the club's badge (FM's), or a bar in its colour where none came (BadgesIn)
+            var slot = new VisualElement { name = "olr-opp-badge" };
+            slot.pickingMode = PickingMode.Ignore;
+            slot.style.flexShrink = 0; slot.style.width = FaceSize.Row; slot.style.height = FaceSize.Row;
+            slot.style.flexDirection = FlexDirection.Row; slot.style.alignItems = Align.Center; slot.style.overflow = Overflow.Visible;
+            if (right) slot.style.marginLeft = 8; else slot.style.marginRight = 8;
+            nr.Add(slot);
+            club.Slot = slot; club.Crest = null;
+            string why = club.Bar ? "no badge before" : "";
+            if (why == "")
+            {
+                var team = club.Team;
+                try { club.Crest = Faces.Crest(slot, FaceSize.Row, club.Raw, club.Name, () => team); } catch (Exception e) { Note("both sides: badge: " + Hover.FirstLine(e.Message)); }
+                if (club.Crest != null) club.Crest.style.marginRight = 0;
+                // nothing to fetch it from, or the block already seen (built again for new colours): the bar at once
+                if (!HasImage(club.Crest))
+                    why = club.Crest == null ? "no badge asked" : club.Team == null ? "no team to ask a badge for" : _badgesDone ? "no badge yet, block in view" : "";
+            }
+            if (why != "") { club.Bar = false; ToBar(club, why); }
             var name = Lbl(nr, s.Name, 15, Text, true);
             name.style.flexShrink = 1; name.style.minWidth = 0;
             name.style.overflow = Overflow.Hidden; name.style.textOverflow = TextOverflow.Ellipsis; name.style.whiteSpace = WhiteSpace.NoWrap;
