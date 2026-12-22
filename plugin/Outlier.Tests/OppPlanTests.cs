@@ -172,6 +172,27 @@ public class OppPlanTests
         Assert.Equal(Cells(8), f.Value.H, 0.05f);   // 640.5
     }
 
+    // Nathan's log, 0.10.20: the grid only as wide as its 20 columns (1648), the page beside the side list 2061
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(6f)]
+    public void FreeColumn_beside_a_grid_as_wide_as_its_tiles(float gridAt)
+    {
+        var t = new List<(float, float, float, float)>
+        {
+            (Col(0) + gridAt, 11.8f, Cells(12), Cells(4)), (Col(12) + gridAt, 11.8f, Cells(8), Cells(2)), (Col(12) + gridAt, 11.8f + 82.03f * 2, Cells(8), Cells(2)),
+            (Col(0) + gridAt, 11.8f + 82.03f * 4, Cells(6), Cells(4)), (Col(6) + gridAt, 11.8f + 82.03f * 4, Cells(6), Cells(4)), (Col(12) + gridAt, 11.8f + 82.03f * 4, Cells(8), Cells(4)),
+        };
+        Assert.Null(OppPlan.FreeColumn(t, 1648f + gridAt, 370f, 600f));    // in the grid's own width there is none: 0.10.20's fault
+        var f = OppPlan.FreeColumn(t, 2061f, 370f, 600f);
+        Assert.NotNull(f);
+        Assert.InRange(f.Value.W, 380f, 400f);
+        Assert.Equal(Col(20) + gridAt, f.Value.X, 0.05f);
+        Assert.Equal(2061f - Col(0) - gridAt, f.Value.X + f.Value.W, 0.05f);   // the page's right margin as its left
+        Assert.Equal(11.8f, f.Value.Y, 0.05f);
+        Assert.Equal(Cells(8), f.Value.H, 0.05f);
+    }
+
     [Fact]
     public void FreeColumn_gives_nothing_at_16_9_or_when_low()
     {
