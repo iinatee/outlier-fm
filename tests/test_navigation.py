@@ -46,3 +46,16 @@ def test_the_list_holds_every_page_and_thirteen_bookmarks():
     marks = px('.olr-rail-marks', 'margin-top') + 1 + px('.olr-rail-marks-head', 'height') + 13 * N.MARK_H
     assert 2 + pages + marks <= 889
     assert px('#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button', 'height') == N.MARK_H
+
+
+def test_the_recruitment_section_opens_on_outliers_pages():
+    """Nathan, 22 Dec 22:44: Targets, Player Database, Scouting, Squad Planner, Deals. Each opens on the page Outlier draws on
+    (RecruitPages.cs), and what Outlier's buttons press by name (the plugin's Rail.Press) is there"""
+    pages = {m[0]: m for m in N.TRANSFERS}
+    assert list(pages) == ['Targets', 'Players', 'Scouting', 'Planner', 'Transfers']
+    assert [pages[k][2][-1] for k in pages] == ['Overview (Club)', 'Player Database', 'Scout Reports', 'Squad Planner', 'Transfer Activity']
+    assert pages['Transfers'][3][-1] == 'Transfer History'                        # the second tab: Rail.PressTab("Transfer History", 1)
+    assert not {'Targets', 'Scouting'} & set(N.KNOWN_BY)
+    cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read()
+    made = {N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN}
+    assert set(re.findall(r'Rail\.Press\("(\w+)"\)', cs)) <= made

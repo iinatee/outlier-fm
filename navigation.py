@@ -25,6 +25,7 @@ HOME, MORE, BUDGETS, FIXTURES = 14167, 23937, 4467, 45713
 # FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
 # give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
 YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
+TARGETS, DEALS, SCOUTING = 1375, 4831, 39960      # the recruitment section (Nathan, 22 Dec 22:44): what Outlier's pages are called
 
 
 def menu(label, *pages):
@@ -58,12 +59,12 @@ TEAM = (
     ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), (S, 'Youth Setup', 'Youth Candidates')),
 )
 TRANSFERS = (
+    ('Targets', TARGETS, (R, 'Overview (Club)'), (R, 'Club Shortlist'), (R, 'Scouting ', 'Not Interested List')),
     ('Players', PLAYER_DATABASE, (R, 'Player Database')),
-    ('Shortlists', None, (R, 'Club Shortlist')),
-    ('Scouting', None, (R, 'Scouting ', 'Scout Reports'), (R, 'Overview (Club)'), (R, 'Scouting ', 'Recruitment Focus (Club)'),
-     (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities'), (R, 'Scouting ', 'Not Interested List')),
+    ('Scouting', None, (R, 'Scouting ', 'Scout Reports'), (R, 'Scouting ', 'Recruitment Focus (Club)'),
+     (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities')),
     ('Planner', 35777, (R, 'Planner (Club)', 'Squad Planner'), (R, 'Planner (Club)', 'Current Best XI'), (R, 'Planner (Club)', 'Contracts'), (R, 'Planner FMC (Club)', 'Squad Depth FMC')),
-    ('Transfers', 39979, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
+    ('Transfers', DEALS, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
      menu(MORE, (R, 'Transfers', 'Recruitment Objectives'), (R, 'Transfers', 'Clauses'), (R, 'Transfers', 'Recruitment Feedback'),
           (R, 'Transfers', 'Draft Allocations'), (R, 'Transfers', 'Trade Value'), (R, 'Transfers', 'Waiver List'), (R, 'Transfers', 'Draft History'))),
 )
@@ -173,10 +174,11 @@ def _new_object(env, like, path_id):
 
 
 # The main page FM knows each group by. FM lights a main tab by this page alone when it is one of its full screens
-# (MenuBody: SquadScreen and RecruitmentScreen among them), so those two stand here although First Team and Scout Reports
-# come first in their rows; the plugin opens those first pages (Navigation.cs), as FM's own start-page setting would.
-KNOWN_BY = {'Squad': (S, 'Overview (Club)'), 'Scouting': (R, 'Overview (Club)')}
-RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Training', 'Training (Tab)'): 42632, ('Scouting', 'Overview (Club)'): 40004}   # Calendar, Training Schedule, Recruitment
+# (MenuBody: SquadScreen and RecruitmentScreen among them), so SquadScreen stands here although First Team comes first in its
+# row; the plugin opens that first page (Rail.cs), as FM's own start-page setting would. RecruitmentScreen is Targets itself.
+KNOWN_BY = {'Squad': (S, 'Overview (Club)')}
+RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Training', 'Training (Tab)'): 42632, ('Targets', 'Overview (Club)'): TARGETS,
+          ('Scouting', 'Scout Reports'): SCOUTING, ('Transfers', 'Transfer Activity'): DEALS}   # Calendar, Training Schedule
 
 # the same pages as objects in FM's ui-panelids bundle (27.2.1; the installer only runs on versions it knows)
 PANELS = {
@@ -193,6 +195,7 @@ PANELS = {
     'bfe5117deac3c454f8970018733ac664': -4435344655401684825,   # PlayerSearchReport
     '6eb3e66627a5fe7469f9d179885acaa9': -4027024880548240506,   # RecruitmentShortlistTool
     'fba8a55c175acc34d9b0eb9ea1eb6671': -7957132069721683236,   # RecruitmentScreen
+    'c6308dba088ce2b4faba8a570681ccf6': -6144068846283981077,   # RecruitmentPlayerRecommendationsCard
     '32b8aab26a73bd84c90f1a32d9dff682': 7982562286311228384,   # RecruitmentSquadPlannerReport
     'ab4d79ab8c8ef994d967c50b148bacb6': -5257558938837347107,   # RecruitmentTransferActivityTool
     '92399575743a8cb4885207bb0c24e75e': -8400298944281755695,   # ClubScreen
@@ -285,7 +288,7 @@ MB, PB, SB, OB = 'MenuBar', 'PrimaryNavigationBar', 'SecondaryNavigationBar', 'O
 TAB = 'navigation-tab-portal-default'
 MARK_H = 20                          # a bookmark's row (FM's list places its rows by this, not by a stylesheet)
 KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
-         'Players': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
+         'Targets': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
 
 
 def _tab_button(t, src, parent, name, guid, index, text_id, text):

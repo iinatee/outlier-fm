@@ -447,6 +447,11 @@ internal static class RecruitPages
 
     private static void Position(string key) { V.Pos = key; V.Sel = ""; V.From = By.None; V.Against = 0; }
 
+    // ---- beside the pages' names in the list (Rail) ------------------------------------------------------------------------------------------
+
+    internal static (string, string, string)? TargetsBeside() => _own?.F is { FoundIn: true } f && f.Found.Count is > 0 and var n ? (n.ToString(Sheet.Inv), "Players found", n.ToString(Sheet.Inv)) : null;
+    internal static (string, string, string)? DealsBeside() => _own?.F is { DealsIn: true } f && f.Deals.Count(d => d.Answer) is > 0 and var n ? ($"{n} to answer", "Offers to answer", n.ToString(Sheet.Inv)) : null;
+
     // ---- the planned signings -------------------------------------------------------------------------------------------------------------
 
     private static List<PlanBook.Entry> _mine = new();

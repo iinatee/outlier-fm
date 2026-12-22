@@ -12,8 +12,9 @@ namespace Outlier;
 //  * FM's own title bar carries the list. While it is up, the element that holds every screen has the class olr-railed,
 //    which makes the bar one row high and starts every page right of the list. Matches, team selection and full-screen
 //    pages have other title bars: there the class goes and FM's pages take the whole width again.
-//  * Squad opens on First Team and Scouting on Scout Reports (they open on FM's overview tiles otherwise). FM has a
-//    setting for this (its start pages); a choice made there wins.
+//  * Squad opens on First Team (it opens on FM's overview tiles otherwise). FM has a setting for this (its start pages); a
+//    choice made there wins. For FM's old Recruitment tab that setting no longer counts (0.10.22): its page is Targets, and
+//    the pages it could be set to are rows of the list themselves.
 //  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
 //  * Our club's figures, muted at the right of their rows and after two of the tabs (they were beside the rows of FM's
 //    drop-down menus): players, next match, budgets, contracts ending; injured and out on loan. Placed over free room, so
@@ -36,7 +37,7 @@ internal static class Rail
     private static readonly List<(string Label, int Index)> Shown = new();
 
     // FM's numbers for the pages (their PanelID): the main page, and the page it opens on
-    private const uint Squad = 1355920640, FirstTeam = 1381513472, Scouting = 445212160, ScoutReports = 3638344704;
+    private const uint Squad = 1355920640, FirstTeam = 1381513472, Recruitment = 445212160;
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("rail: " + s); }
 
@@ -47,7 +48,7 @@ internal static class Rail
             h.Patch(AccessTools.Method(typeof(PrimaryNavigationOverrideStore), nameof(PrimaryNavigationOverrideStore.TryGetOverride)),
                 postfix: new HarmonyMethod(typeof(Rail), nameof(OverridePostfix)));
         }
-        catch (Exception e) { Note("Squad and Scouting open on FM's overviews: " + Settings.FirstLine(e.Message)); }
+        catch (Exception e) { Note("Squad opens on FM's overview: " + Settings.FirstLine(e.Message)); }
         try
         {
             h.Patch(AccessTools.Method(typeof(PanelHistoryManager), nameof(PanelHistoryManager.OnHistoryIndexChanged)),
@@ -58,10 +59,10 @@ internal static class Rail
 
     private static void OverridePostfix(HumanJobState jobState, uint mainPanelUID, ref uint overridePanelUID, ref bool __result)
     {
-        if (__result || _rail == null) return;
-        uint to = mainPanelUID == Squad ? FirstTeam : mainPanelUID == Scouting ? ScoutReports : 0;
-        if (to == 0 || (int)jobState != 2) return;   // 2: a club's manager
-        overridePanelUID = to;
+        if (_rail == null || (int)jobState != 2) return;   // 2: a club's manager
+        if (mainPanelUID == Recruitment) { __result = false; return; }
+        if (__result || mainPanelUID != Squad) return;
+        overridePanelUID = FirstTeam;
         __result = true;
     }
 
@@ -190,7 +191,7 @@ internal static class Rail
 
     // ---- our club's figures ------------------------------------------------------------------------------------------
 
-    private sealed class Row { public MenuFacts.Fact[] Facts; public string[] What; public VisualElement Frame; public TextElement Name; public Label Tag; }
+    private sealed class Row { public MenuFacts.Fact[] Facts; public string[] What; public VisualElement Frame; public TextElement Name; public Label Tag; public Func<(string Short, string What, string Whole)?> Ours; }   // Ours: Outlier's own figure, before FM's
     private static readonly List<Row> Rows = new();
     private static readonly Dictionary<IntPtr, (TextElement Name, Label Tag)> TabTags = new();
     private static readonly Color Muted = new(0.56f, 0.61f, 0.67f);
@@ -198,14 +199,15 @@ internal static class Rail
     private static void Facts()
     {
         Rows.Clear(); TabTags.Clear();
-        void Put(string button, MenuFacts.Fact[] facts, params string[] what)
+        void Put(string button, MenuFacts.Fact[] facts, params string[] what) => One(button, null, facts, what);
+        void One(string button, Func<(string, string, string)?> ours, MenuFacts.Fact[] facts, string[] what)
         {
             var frame = _rail.Q(button, (string)null)?.Q(null, "olr-nav-main");
             var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
             if (name == null) { Note(button + " was not found: no figure there"); return; }
             var tag = Tag(frame, 12f);
             tag.style.right = 10; tag.style.top = 0; tag.style.bottom = 0;
-            var r = new Row { Facts = facts, What = what, Frame = frame, Name = name, Tag = tag };
+            var r = new Row { Facts = facts, What = what, Frame = frame, Name = name, Tag = tag, Ours = ours };
             Rows.Add(r);
             Tip.Add(frame, _rail, (_, __) => Info(r));
         }
@@ -213,7 +215,8 @@ internal static class Rail
         Put("OlrFixturesButton", new[] { MenuFacts.Fact.NextMatch }, "Next match");
         Put("OlrScoutingButton", new[] { MenuFacts.Fact.ScoutingBudget }, "Scouting budget");
         Put("OlrPlannerButton", new[] { MenuFacts.Fact.Ending }, "Contracts");
-        Put("OlrTransfersButton", new[] { MenuFacts.Fact.TransferBudget }, "Transfer budget");
+        One("RecruitmentButton", RecruitPages.TargetsBeside, Array.Empty<MenuFacts.Fact>(), Array.Empty<string>());
+        One("OlrTransfersButton", RecruitPages.DealsBeside, new[] { MenuFacts.Fact.TransferBudget }, new[] { "Transfer budget" });
     }
 
     private static Label Tag(VisualElement at, float size)
@@ -228,6 +231,7 @@ internal static class Rail
     private static Tip.Info Info(Row r)
     {
         var i = new Tip.Info { Title = r.Name.text };
+        if (r.Ours?.Invoke() is { } o) i.Row(o.What, o.Whole);
         for (int k = 0; k < r.Facts.Length; k++) { string s = Menus.Beside(r.Facts[k], true); if (s != "") i.Row(r.What[k], s); }
         return i.Rows.Count > 0 ? i : null;
     }
@@ -238,7 +242,7 @@ internal static class Rail
     {
         foreach (var r in Rows)
         {
-            string s = Menus.Beside(r.Facts[0], false);
+            string s = r.Ours?.Invoke()?.Short ?? (r.Facts.Length > 0 ? Menus.Beside(r.Facts[0], false) : "");
             // a name in another language may need the room
             float free = r.Frame.layout.width - 20f - r.Name.layout.width - 8f;
             Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f > free ? "" : s);
