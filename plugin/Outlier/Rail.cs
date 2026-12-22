@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using FM.UI;
+using HarmonyLib;
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// 0.10.17: the plugin's part of the page list down the left (navigation.py, navigation.uss; Nathan 22 Dec 20:44).
+//  * FM's own title bar carries the list. While it is up, the element that holds every screen has the class olr-railed,
+//    which makes the bar one row high and starts every page right of the list. Matches, team selection and full-screen
+//    pages have other title bars: there the class goes and FM's pages take the whole width again.
+//  * Squad opens on First Team and Scouting on Scout Reports (they open on FM's overview tiles otherwise). FM has a
+//    setting for this (its start pages); a choice made there wins.
+//  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
+//  * The last pages visited, under the list. FM keeps them for its Back button; a click asks FM to go back to one.
+// Without the list in FM's files (the old bars), nothing here does anything.
+internal static class Rail
+{
+    private const float BarH = 56f, RowH = 23f, TitleH = 34f, LookEvery = 0.25f;
+    private const int Most = 5;
+    private static VisualElement _bar, _rail, _holder, _recent, _tabs;
+    private static bool _on, _told;
+    private static float _lookAt, _height = -1f, _recentAt = -1f;
+    private static int _notes;
+    private static PanelHistoryManager _history;
+    private static readonly List<(string Label, int Index)> Shown = new();
+
+    // FM's numbers for the pages (their PanelID): the main page, and the page it opens on
+    private const uint Squad = 1355920640, FirstTeam = 1381513472, Scouting = 445212160, ScoutReports = 3638344704;
+
+    private static void Note(string s) { if (_notes++ < 40) Out.Line("rail: " + s); }
+
+    public static void Install(Harmony h)
+    {
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(PrimaryNavigationOverrideStore), nameof(PrimaryNavigationOverrideStore.TryGetOverride)),
+                postfix: new HarmonyMethod(typeof(Rail), nameof(OverridePostfix)));
+        }
+        catch (Exception e) { Note("Squad and Scouting open on FM's overviews: " + Settings.FirstLine(e.Message)); }
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(PanelHistoryManager), nameof(PanelHistoryManager.OnHistoryIndexChanged)),
+                postfix: new HarmonyMethod(typeof(Rail), nameof(HistoryPostfix)));
+        }
+        catch (Exception e) { Note("no recent pages: " + Settings.FirstLine(e.Message)); }
+    }
+
+    private static void OverridePostfix(HumanJobState jobState, uint mainPanelUID, ref uint overridePanelUID, ref bool __result)
+    {
+        if (__result || _rail == null) return;
+        uint to = mainPanelUID == Squad ? FirstTeam : mainPanelUID == Scouting ? ScoutReports : 0;
+        if (to == 0 || (int)jobState != 2) return;   // 2: a club's manager
+        overridePanelUID = to;
+        __result = true;
+    }
+
+    private static void HistoryPostfix(PanelHistoryManager __instance)
+    {
+        _history = __instance;
+        _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
+    }
+
+    // Every screen FM opens comes by here before its first frame (Fade.PanelPostfix).
+    public static void Opened(VisualElement screen)
+    {
+        if (screen == null) return;
+        if (_rail == null || _rail.panel == null)
+        {
+            var bar = screen.name == "OverviewTitleBar" ? screen : null;
+            if (bar == null) for (var e = screen; e != null && bar == null; e = e.hierarchy.parent) if (e.name == "MainUIDocument-container") bar = e.Q("OverviewTitleBar", (string)null);
+            var rail = bar?.Q(null, "olr-rail");
+            if (rail != null) Take(bar, rail);
+        }
+        Set();
+    }
+
+    private static void Take(VisualElement bar, VisualElement rail)
+    {
+        _bar = bar; _rail = rail; _recent = null; _tabs = null; _height = -1f; Shown.Clear();
+        _holder = null;
+        for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
+            if (e.name == "MainUIDocument-container") { _holder = e; break; }
+        _on = false;
+        if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
+    }
+
+    private static void Set()
+    {
+        if (_holder == null) return;
+        bool on = _rail != null && _rail.panel != null && Up(_bar);
+        if (on == _on) return;
+        _on = on;
+        _holder.EnableInClassList("olr-railed", on);
+        if (!_told) { _told = true; Out.Line("rail: the page list is up; pages start beside it"); }
+    }
+
+    private static bool Up(VisualElement e)
+    {
+        for (; e != null; e = e.hierarchy.parent) if (e.style.display == DisplayStyle.None) return false;
+        return true;
+    }
+
+    public static void Tick(float now)
+    {
+        if (_rail == null) return;
+        if (now >= _lookAt)
+        {
+            _lookAt = now + LookEvery;
+            Set();
+            if (_rail.panel == null) { _rail = null; _bar = null; _recent = null; _tabs = null; return; }
+            if (!_on) return;
+            float h = _holder == null ? 0f : _holder.layout.height - BarH;
+            if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
+            LoneTab();
+        }
+        if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
+    }
+
+    private static void LoneTab()
+    {
+        _tabs ??= _bar.Q("SecondaryTabsList", (string)null);
+        var one = _tabs?.Q(null, "olr-nav-sub");
+        if (one == null) return;
+        int n = 0;
+        _tabs.Query(null, "streamed-list-view-item").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (e.style.display != DisplayStyle.None) n++; }));
+        var v = n == 1 ? Visibility.Hidden : Visibility.Visible;
+        if (_tabs.style.visibility != v) _tabs.style.visibility = v;
+    }
+
+    // FM's own words for each page it can go back to (PanelHistoryManager.ComposeRowLabel), the newest first, each once.
+    private static void Recent()
+    {
+        var m = _history;
+        if (m == null || _rail?.panel == null) return;
+        var rows = new List<(string, int)>();
+        // no more than fit under the list at this interface size
+        float free = _height - (_rail.hierarchy.childCount > 0 ? _rail.hierarchy[0].layout.yMax : 0f) - TitleH;
+        int most = float.IsNaN(free) ? 0 : Math.Min(Most, (int)(free / RowH));
+        try
+        {
+            var list = m.m_history;
+            int n = list.Count;
+            string here = null;
+            for (int i = n - 1; i >= 0 && i > n - 16 && rows.Count < most; i--)
+            {
+                var node = list[i];
+                string s = m.ComposeRowLabel(ref node);
+                if (string.IsNullOrWhiteSpace(s)) continue;
+                here ??= s;
+                if (s == here || rows.Exists(r => r.Item1 == s)) continue;
+                rows.Add((s, i));
+            }
+        }
+        catch (Exception e) { Note("the last pages could not be read: " + Settings.FirstLine(e.Message)); _history = null; return; }
+        bool same = rows.Count == Shown.Count;
+        for (int i = 0; same && i < rows.Count; i++) same = rows[i].Item1 == Shown[i].Label && rows[i].Item2 == Shown[i].Index;
+        if (same) return;
+        Shown.Clear();
+        foreach (var r in rows) Shown.Add((r.Item1, r.Item2));
+        if (_recent == null)
+        {
+            _recent = new VisualElement { name = "olr-rail-recent" };
+            _rail.Add(_recent);
+        }
+        _recent.Clear();
+        if (Shown.Count == 0) return;
+        var title = new Label("Recent") { pickingMode = PickingMode.Ignore };
+        title.AddToClassList("olr-rail-title");
+        _recent.Add(title);
+        for (int i = 0; i < Shown.Count; i++)
+        {
+            int at = i;
+            var row = new Label(Shown[i].Label);
+            row.AddToClassList("olr-rail-recent");
+            row.style.height = RowH;
+            row.RegisterCallback<ClickEvent>((EventCallback<ClickEvent>)(Action<ClickEvent>)(_ => Go(at)));
+            _recent.Add(row);
+        }
+    }
+
+    private static void Go(int at)
+    {
+        try
+        {
+            if (at >= Shown.Count || _history == null) return;
+            var (label, index) = Shown[at];
+            var list = _history.m_history;
+            if (index >= list.Count) return;
+            var node = list[index];
+            if (_history.ComposeRowLabel(ref node) != label) { _recentAt = Time.realtimeSinceStartup; return; }   // the list has moved on
+            _history.ReturnToPanel(index);
+        }
+        catch (Exception e) { Note("the page could not be opened: " + Settings.FirstLine(e.Message)); }
+    }
+}

@@ -23,7 +23,7 @@ internal static class ManagerDraw
         void Click(VisualElement at, Action what);
     }
 
-    internal const float PadX = 18, PadY = 12, Side = 26, Pitch_ = 222;
+    internal const float PadX = 13, PadY = 12, Side = 20, Pitch_ = 222;
     private static readonly Color Ink = Hex(0xFFFFFF), Body = Hex(0xE3E8EE), Soft_ = Hex(0xA9B4C2), Quiet = Hex(0x8E9AAA), Title = Hex(0xB9C7D8),
         Accent = Hex(0x9DB9DA), Orange = Hex(0xE0A34A), Stripe = Hex(0xE3E8EE, .035f), Hair = Hex(0xE3E8EE, .05f), Rule = Hex(0xE3E8EE, .12f), Edge = Hex(0xE3E8EE, .11f);
 
@@ -117,7 +117,7 @@ internal static class ManagerDraw
             p.Add(m);
             var face = Row(m); face.style.height = 28; face.style.flexShrink = 0; face.style.paddingLeft = FaceSize.Gap(28);   // the picture alone in the middle
             x.Badge(face, 28, b.Tags[i]);
-            var name = x.Name(m, b.Tags[i], b.Rows[i][0], 12, Ink, true); Middle(name, 17); Cut(name); name.style.maxWidth = Length.Percent(100);
+            var name = x.Name(m, b.Tags[i], b.Rows[i][0], 11, Ink, true); Middle(name, 17); Cut(name); name.style.maxWidth = Length.Percent(100);
             var line = Row(m); line.style.height = 15; line.style.flexShrink = 0;
             int n = 0;
             foreach (var (t, c) in new[] { (b.Rows[i][1], Accent), (b.Rows[i][2], Body), (b.Rows[i][4], Hex(0xE8C468)) })
@@ -165,9 +165,9 @@ internal static class ManagerDraw
         foreach (var a in all)
         {
             var r = Row(at);
-            r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 6; r.style.paddingRight = 6;
+            r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 4; r.style.paddingRight = 3;
             Radius(r, 3);
-            if (a.Key) { r.style.backgroundColor = Hex(0x9DB9DA, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 4; }
+            if (a.Key) { r.style.backgroundColor = Hex(0x9DB9DA, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
             else if (i % 2 == 0) r.style.backgroundColor = Stripe;
             i++;
             KeyFindings.Fill(Lbl(r, a.Name, 13, Body));
@@ -197,7 +197,7 @@ internal static class ManagerDraw
             }, new List<object>());
             r.Add(g);
             var l = Lbl(r, a.Name, 13, Body);
-            l.style.marginRight = 20; Clip(l);
+            l.style.marginRight = 14; Clip(l);
         }
     }
 
@@ -206,7 +206,7 @@ internal static class ManagerDraw
         var r = Row(at);
         r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
         var a = Lbl(r, what, 13, Quiet);
-        a.style.width = 122; a.style.flexShrink = 0;
+        a.style.width = 110; a.style.flexShrink = 0;
         KeyFindings.Fill(Lbl(r, value, 13, Body));
     }
 
@@ -215,7 +215,7 @@ internal static class ManagerDraw
     {
         var r = Row(at);
         r.style.flexShrink = 0;
-        for (int i = 0; i < b.Rows.Count; i++) Figure(r, b.Rows[i][0], b.Rows[i][1], b.Big ? 18 : 14, b.Big ? 28 : 23, b.Shares?[i] ?? 1, i == 0);
+        for (int i = 0; i < b.Rows.Count; i++) Figure(r, b.Rows[i][0], b.Rows[i][1], b.Big ? 18 : 13.5f, b.Big ? 28 : 23, b.Shares?[i] ?? 1, i == 0);
     }
 
     private static VisualElement Figure(VisualElement row, string what, string value, float size, float height, float share, bool first)
@@ -223,7 +223,7 @@ internal static class ManagerDraw
         var c = new VisualElement();
         c.pickingMode = PickingMode.Ignore;
         c.style.flexGrow = share; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
-        if (!first) c.style.marginLeft = 12;
+        if (!first) c.style.marginLeft = 7;
         row.Add(c);
         var a = Middle(Lbl(c, what, 11.5f, Quiet), 18); Cut(a);
         var v = Middle(Lbl(c, value, size, Ink, true), height); Cut(v);
@@ -482,7 +482,7 @@ internal static class ManagerDraw
         two.style.height = 48; two.style.alignItems = Align.Center;
         h.ActionsX = at.X + 19; h.ActionsY = top + 1 + 9 + 32 + 22 + 23 + 9 + 1 + 9;
         var room = Box(two); room.style.width = h.ActionsW + 20;   // FM's own Actions button stands here
-        Fig(two, "Reputation", h.Reputation, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1.3f : 1, true);
+        Fig(two, "Reputation", h.Reputation, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1.5f : 1, true);
         Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, f.Own ? 12.5f : 13.5f, 21, f.Own ? 1 : 1.25f, false);
     }
 

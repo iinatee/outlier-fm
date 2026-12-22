@@ -11,6 +11,9 @@ contents ending at about 12 and an empty block after them), Manager Information 
 beside it, and the bottom row is News 6 | Fixture Schedule 6 | General Performance 9 under them. Both rows end at column
 21, so the last 6 columns are free from top to bottom for Outlier's "How they might line up" (OppShape).
 
+Beside the main page list (navigation.py) the page has 25 columns: the right column and General Performance take 8, their
+templates' own width, and "How they might line up" has the last 5 (OppPlan.Col.Figures). The figures above are 27's.
+
 Why the bottom row is not the drawing's General Performance 8 | News 4 | Fixture Schedule 9: FM draws a tile with the
 configuration closest to its slot that fits (VariableSizedGridElementDescription.GetApproximateConfig, read from FM 27.2.1's
 code), and the Fixture Schedule's are 6 x 4 (the list Nathan has) and 8 x 4 (another template, a carousel of taller rows):
@@ -35,7 +38,7 @@ LAYOUT = 'TeamReportOverviewTabGridComposition-Large'
 RIGHT = ('TeamReportManagerInformation', 'NotablePlayers')
 UPCOMING = 'UpcomingMatch'
 UPCOMING_W = 12     # columns: its template's own width; FM's contents end there
-RIGHT_W = 9         # columns: the right column, over General Performance
+RIGHT_W = 8         # columns: the right column, over General Performance (its tiles' own templates; 9 before the main page list)
 RIGHT_H = 2         # rows: each tile's own minimum, so the two stay beside Upcoming Match (4 rows)
 
 NEWS, FIXTURES, GENERAL, FINDINGS = 'Club or National Team News ', 'FixtureSchedule', 'GeneralPerformance', 'KeyFindingsDynamicDataBlock'
@@ -53,7 +56,7 @@ def _slot(g):
     return g['m_location']['x'], g['m_minSize']['x'], g['m_maxSize']['x']
 
 
-@patch(TILE_LAYOUTS, 'Next opposition overview: Upcoming Match 12 | right column 9, bottom row News 6 | Fixtures 6 | General Performance 9, a free column at the right')
+@patch(TILE_LAYOUTS, 'Next opposition overview: Upcoming Match 12 | right column 8, bottom row News 6 | Fixtures 6 | General Performance 8, a free column at the right')
 def opposition_columns(ctx):
     o = ctx.objs.get(LAYOUT)
     if not o: print('SKIP: no', LAYOUT); return None

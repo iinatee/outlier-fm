@@ -179,7 +179,7 @@ def _px(v):
 
 ATW = '.olr-atw-{0}.olr-atw-{0}.olr-atw-{0}'
 FEATURE_W = 2 * 312 + 16 + 2 * 14 + 2   # two of FM's large news tiles (.news-tile-size_large 312) and the 16 between, padding, border
-PAGE_LOSS = 2257.5 - 1680               # the page is this much narrower at 16:9 (FM keeps 945 units of height)
+PAGE_LOSS = 2061.5 - 1680               # 21:9's page beside the main page list (navigation.py); the page is this much narrower at 16:9 (FM keeps 945 units of height)
 
 
 def _atw_least(css):
@@ -192,7 +192,7 @@ def _atw_least(css):
 
 def test_16x9_atw_columns_fit_the_narrower_page():
     """21:9's row fits its page in game (A5 audit: Around The World full, nothing cut), so a 16:9 row whose least width
-    is at most 21:9's less the 577.5 units the page loses fits too; the hub keeps a least width and shares the rest"""
+    is at most 21:9's less the 381.5 units the page loses fits too; the hub keeps a least width and shares the rest"""
     wide = V.skin(SKIN, '21:9')['styles/rework.uss'].decode()
     narrow = V.skin(SKIN, '16:9')['styles/rework.uss'].decode()
     assert _atw_least(narrow) <= _atw_least(wide) - PAGE_LOSS
@@ -200,7 +200,8 @@ def test_16x9_atw_columns_fit_the_narrower_page():
     assert 'width' not in hub and _px(hub['min-width']) >= 4 * 82   # FM's 4xN league table: four card columns
     assert hub['flex-grow'] == '1' and hub['flex-shrink'] == '1'
     assert _rule(narrow, ATW.format('stories'))['flex-grow'] == '1'
-    assert _rule(wide, ATW.format('hub'))['width'] == '760px'          # 21:9 untouched
+    assert _rule(wide, ATW.format('hub'))['width'] == '700px'          # FM's two leagues side by side
+    assert _atw_least(wide) <= 2061.5 - 2 * 14                         # .olr-atw's padding
 
 
 def _has_rule(css, selector):
@@ -208,21 +209,10 @@ def _has_rule(css, selector):
     return sum(1 for m in re.finditer(r'([^{}]+)\{([^{}]*)\}', V._masked(css)) if V._norm(m.group(1)) == selector)
 
 
-def test_16x9_drops_the_21x9_only_supporters_rules():
-    """16:9 check (20 Dec, S8): the Supporter Profile band, made for the 19 columns its tile has at 21:9, broke its
-    numbers. 21:9 keeps it; 16:9 has FM's own"""
-    wide = V.skin(SKIN, '21:9')['styles/ultrawide.uss'].decode()
-    narrow = V.skin(SKIN, '16:9')['styles/ultrawide.uss'].decode()
-    for sel in ('#numeric-values-container',
-                '#numeric-values-container > #left-side, #numeric-values-container > #right-side',
-                '#numeric-values-container .body-large-16px-bold'):
-        assert _has_rule(wide, sel) == 1, sel
-        assert _has_rule(narrow, sel) == 0, sel
-    # the rest of the sheet is untouched: the planner's other rules and the Data Hub rows stay
-    for sel in ('.olr-sp-row-namebox', '.olr-planner-issues',
-                '.olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view'):
-        assert _has_rule(narrow, sel) == 1, sel
-    assert 'numeric-values-container {' not in narrow
+def test_supporters_numbers_are_fms_own():
+    """the Supporter Profile band was made for the 19 columns its tile had at 21:9 before the main page list took two"""
+    for aspect in V.ASPECTS:
+        assert 'numeric-values-container' not in V.skin(SKIN, aspect)['styles/ultrawide.uss'].decode()
 
 
 CARD = '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container'
@@ -235,7 +225,8 @@ def test_16x9_full_squad_cards_fit_the_pitch_and_the_names():
     the numbers column takes 20.1 and the stars 79.6 of the card (c2spl)"""
     wide = _rule(V.skin(SKIN, '21:9')['styles/ultrawide.uss'].decode(), CARD)
     narrow = _rule(V.skin(SKIN, '16:9')['styles/ultrawide.uss'].decode(), CARD)
-    assert wide == {'max-width': '330px', 'width': '330px'}               # 21:9 untouched
+    assert wide == {'max-width': '300px', 'width': '300px'}
+    assert (2061.5 - 106.7) / 6 - 300 >= 20                               # beside the main page list, the same gutter
     assert narrow['width'] == narrow['max-width']
     card = _px(narrow['width'])
     assert 1573.3 / 6 - card >= 20                                        # a gutter between columns, as 21:9's ~30

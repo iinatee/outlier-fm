@@ -1,0 +1,138 @@
+/* ==========================================================================================
+   Outlier: the main pages in a list down the left, and one bar along the top (navigation.py; 21:9 only)
+
+   .olr-railed is set by the plugin (Rail.cs) on the element that holds every screen while FM's title bar with the list is
+   up. It makes the bar one row high and every page start right of the list. 196 units leave FM 25 columns of tiles:
+   25 x 82 + 8 = 2,058 of the 2,061 that remain at 21:9 (a list wider than 199 would cost another column).
+   ========================================================================================== */
+.olr-railed {
+    --main-card-report-height: 56px;
+}
+
+.olr-railed .main-card-report-body.main-card-report-body,
+.olr-railed .main-menu-layer-body.main-menu-layer-body {
+    left: 196px;
+    right: 0;
+    width: auto;
+}
+
+/* ---- the list */
+.olr-rail {
+    position: absolute;
+    left: 0;
+    top: 56px;
+    width: 196px;
+    height: 889px;                 /* 945 less the bar; Rail.cs sets it at other interface sizes */
+    padding: 4px 8px 0 8px;
+    background-color: #121922;
+    border-right-width: 1px;
+    border-color: var(--olr-panel-edge);
+}
+
+.olr-rail #employed-switch {
+    justify-content: flex-start;
+}
+
+.olr-rail #ManagingClubButtons,
+.olr-rail #ManagingNationButtons,
+.olr-rail #UnemployedButtons {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.olr-rail-title {
+    margin: 14px 0 4px 15px;
+    font-size: 12px;
+    color: var(--olr-muted);
+}
+
+.olr-rail #buttons-button-navigation-default {
+    height: 31px;
+    align-items: stretch;
+}
+
+.olr-rail .olr-nav-main {
+    height: 29px;
+    margin: 0;
+    padding: 0 10px;
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.olr-rail .portal-text.portal-text {
+    -unity-font-definition: var(--body-md-family);
+    font-size: 15px;
+}
+
+.olr-rail #DropdownStyleSetter,
+.olr-rail .navigation-chip.navigation-chip.navigation-chip {
+    display: none;
+}
+
+/* ---- the club's badge and name above the list */
+.olr-crest.olr-crest {
+    width: 184px;
+    margin: 0 8px 0 4px;
+    justify-content: flex-start;
+}
+
+.olr-crest-club {
+    flex-direction: row;
+    align-items: center;
+}
+
+.olr-crest-name {
+    width: 126px;
+    margin-left: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* FM's grey underline of the open tab, which its drop-downs never had: the accent line below marks both */
+#MainNavigationBar .olr-nav-sub SIGradient {
+    display: none;
+}
+
+/* ---- the page's name and its tabs, in the top bar */
+#MainNavigationBar .main-nav-secondary-bar.main-nav-secondary-bar {
+    height: 53px;
+    max-height: 53px;
+    align-items: center;
+}
+
+#MainNavigationBar #EntityGradient,
+#MainNavigationBar .olr-bookmarks-slot {
+    display: none;
+}
+
+#MainNavigationBar .olr-nav-sub.olr-nav-sub {
+    height: 53px;
+    margin: 0 2px;
+    padding: 3px 7px 0 7px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 3px 0;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+}
+
+#MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub {
+    border-color: var(--olr-accent);
+}
+
+/* ---- the last pages, under the list (Rail.cs) */
+.olr-rail-recent.olr-rail-recent {
+    margin: 0;
+    padding: 0 4px 0 15px;
+    font-size: 13px;
+    color: var(--olr-muted);
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.olr-rail-recent.olr-rail-recent:hover {
+    background-color: var(--olr-hover-soft);
+}

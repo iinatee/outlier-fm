@@ -114,7 +114,7 @@ def set_pieces_global(ctx):
 
 
 # ---------------------------------------------------------------- Around The World
-ATW_FIXTURE_WIDTH = 215.0   # FM: 164px cut "Go Ahead Ea..."; 228 cut the last card at the edge (A5 F4): 10 x 215 = 2150 of the 2154 strip
+ATW_FIXTURE_WIDTH = 218.0   # FM: 164px cut "Go Ahead Ea..."; whole cards to the strip's edge (A5 F4): 9 x 218 less the last margin = 1954 of the 1958 beside the page list
 # 16:9: the strip is 577.5 units shorter (1,576): 215 would leave a third of an eighth card at the edge; 7 x 226 = 1,582
 # puts the eighth card past the edge and the seventh's body ends at 1,574 (its 8 px margin is the part cut)
 ATW_FIXTURE_WIDTH_169 = 226.0
@@ -129,7 +129,7 @@ def around_the_world(ctx):
     """Portal > Around The World. FM shows a feature story with two tiles, More Stories, Transfer news and a Competition
     Hub of two leagues, with dividers between columns and the screen's own title repeated. Now: the repeated title goes,
     each column is a boxed card, More Stories takes the spare width and the Competition Hub keeps FM's two leagues.
-    Today's Top Fixtures cards are 215 units wide (at 16:9: 226 on News Home and For You, 237 here, where the strip is
+    Today's Top Fixtures cards are 218 units wide (at 16:9: 226 on News Home and For You, 237 here, where the strip is
     wider) so club names show whole and the strip ends on a whole card. (13 Dec 21:00: a 2 x 2 hub of four leagues was
     tried and collapsed More Stories: FM lays out at about 1.5x, so 3,440 screen px are only ~2,290 layout px.)"""
     n = 0
@@ -240,9 +240,11 @@ def competitions_objective(ctx):
 # ---------------------------------------------------------------- Fixture Schedule
 # 00:07: the card is 8 wide for the plugin's per-player stats strip (~270 px); 11 + 8 + 8 = 27, the measured maximum
 # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
-# (tile: x, y, width, height, max width) at 21:9 (27 columns)
-FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 13, 9, 13), 'FixtureTeamBody': (13, 0, 6, 9, 6),
-                 'MatchReport': (19, 0, 8, 5, 8), 'PreviousMeetings': (19, 5, 8, 4, 8)}
+# (tile: x, y, width, height, max width) at 21:9: 25 columns beside the main page list (navigation.py; 27 before it, with a
+# list of 13). The card needs its 6 and the right column its 8 to keep their templates, so the list gives the two columns
+# up; its columns need ~663 UI px and 11 is ~886 (16:9 runs on 10).
+FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 11, 9, 11), 'FixtureTeamBody': (11, 0, 6, 9, 6),
+                 'MatchReport': (17, 0, 8, 5, 8), 'PreviousMeetings': (17, 5, 8, 4, 8)}
 FIXTURES_SIDE = (8, 4)          # the template the match report and previous meetings draw at 21:9
 # 16:9 (20 columns, docs/release-16x9.md): the list keeps 10 (its columns need ~663 UI px), the match card its 6, and the
 # report and previous meetings stack in a column of 4 on their 4x4 templates (FM ships 2x1, 2x2, 4x2, 4x4, 8x4). Pinned.
@@ -294,7 +296,7 @@ def fixture_schedule_layout(ctx):
     if ctx.aspect == '16:9':
         return ('list 10, card 6, match report 4x5 (on the 8x4 stats template, its description\'s 4x4 entry too) + previous '
                 'meetings 4x4 (20 columns)')
-    return 'list 13, card 6, match report 8x5 + previous meetings 8x4'
+    return 'list 11, card 6, match report 8x5 + previous meetings 8x4'
 
 
 @patch(GAMEWORLD, 'Fixture Schedule: month bands')
@@ -675,7 +677,7 @@ from matchday import _component, _desc   # noqa: E402  (a plain module: importin
 # MEASURED 23:12 on Nathan's 3440 screenshots: this grid's column pitch is ~126.5 screen px, so only ~27 columns fit
 # (not the ~37 of the match screens). FM centres a grid that is too wide, which is why 36- and 30-column layouts lost the
 # table's left edge and the extra column's right edge at once. Block 22 (grows to fill) + one column of 4 = 26.
-COMP_SITE_BLOCK_W = 22
+COMP_SITE_BLOCK_W = 21       # 25 columns beside the main page list; the block's largest template is 20 wide
 # B1 (14 Dec) in game: the 4x4 team stats tile cut its last lines (two lists of 2 rows at a fixed 50 USS px each, plus
 # headings, need ~5 rows) while fixtures (header strip already shows the round) sat half empty. Fixtures: FM's 4x2
 # template (2 fixtures) in 3 rows; team stats 4x4 template given 5 rows.
@@ -687,7 +689,7 @@ COMP_SITE_COLUMN = (('FixturesTileDescription', 0, 0, 4, 3, (4, 2)),
 def competition_site_more(ctx):
     """Competition > Overview (league). FM's Large layout is one block (table, top players, transfers, news) stretched
     across the screen. Nathan 21:50: "show more information"; 23:13: improve the display and use of space. A fixed
-    column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 22 columns
+    column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 21 columns
     and takes any spare. Fixed places (not optional slices, which FM adds after measuring and made the page jump)."""
     if ctx.aspect == '16:9':      # the block's largest template is 20x8: at 20 columns FM's own layout fills the screen
         return Unused('21:9 only (at 16:9 FM\'s own 20-column block fills the screen)')
@@ -1339,22 +1341,22 @@ def relationship_opinion(ctx):
     return f'{n} tags' if n else None
 
 
-MEDICAL_TILES = {'RiskAssessment': ('SquadInjuryRiskAssessmentTileDescription', 18, 0, 8, 4),
-                 'RecentlyReturned': ('SquadRecentlyReturnedTileDescription', 18, 4, 8, 4),
-                 'InjuryPlayerSummary': ('SquadInjuryPlayerSummaryTileDescription', 18, 8, 4, 2),
-                 'SeasonSummary': ('SquadInjurySeasonSummaryTileDescription', 22, 8, 4, 2)}
-MEDICAL_BLOCK = (0, 0, 18, 10)
+MEDICAL_TILES = {'RiskAssessment': ('SquadInjuryRiskAssessmentTileDescription', 17, 0, 8, 4),
+                 'RecentlyReturned': ('SquadRecentlyReturnedTileDescription', 17, 4, 8, 4),
+                 'InjuryPlayerSummary': ('SquadInjuryPlayerSummaryTileDescription', 17, 8, 4, 2),
+                 'SeasonSummary': ('SquadInjurySeasonSummaryTileDescription', 21, 8, 4, 2)}
+MEDICAL_BLOCK = (0, 0, 17, 10)      # 25 columns beside the main page list
 # 16:9 (20 columns): the injuries block 12 wide (FM ships a 12x8 template for it) beside the same column of 8
 MEDICAL_BLOCK_169 = (0, 0, 12, 10)
-MEDICAL_TILES_169 = {k: (d, x - 6, y, w, h) for k, (d, x, y, w, h) in MEDICAL_TILES.items()}
+MEDICAL_TILES_169 = {k: (d, x - 5, y, w, h) for k, (d, x, y, w, h) in MEDICAL_TILES.items()}
 
 
 @patch(TILE_LAYOUTS, 'Medical Centre: injuries table beside a column of medical tiles')
 def medical_centre_layout(ctx):
     """Medical Centre > Current Injuries. A1214-S29 (A5 shot 13, dump A5-s29-med): the injuries block was 16x8 growing to
     the full width with four 4x2 tiles in a strip under it; a squad's 5 injuries filled ~45% and the risk / recently
-    returned tiles showed 2-3 rows each. Now the block is 18 wide and the full height (10), with a right column of 8:
-    risk assessment 8x4, recently returned 8x4, then injury summary and season summary 4x2. 18 + 8 = 26 columns."""
+    returned tiles showed 2-3 rows each. Now the block is 17 wide and the full height (10), with a right column of 8:
+    risk assessment 8x4, recently returned 8x4, then injury summary and season summary 4x2. 17 + 8 = 25 columns."""
     o = ctx.objs.get('MedicalCentreCurrentInjuriesReportGridComposition-Large')
     if not o: print('SKIP: no MedicalCentreCurrentInjuriesReportGridComposition-Large'); return None
     tt = o.read_typetree(); g = {c['m_elementID']: c for c in tt['m_gridComponents']}
@@ -1457,20 +1459,21 @@ def club_history_layout(ctx):
 # News 8x4 (FM's Portal news tile); Ins and Outs 4x4. Season Preview dropped (18-row list scrolls at any size here);
 # Team Stats dropped (4x4/8x4 = 5 team lines ~320 px in 307: cut; no 6-row slot left).
 # FAIL 4 (B50): Ins and Outs 4x4 cut its three labels -> 8x4 (four stats ~150 px each), News 4x4 (whole at B49).
-STAGES_PLAN = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (16, 0, 6, 6, (6, 6)),
-               'PlayerStats': (22, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (22, 8, 4, 2, (4, 2)),
-               'CompetitionSiteInsAndOuts': (10, 6, 8, 4, (8, 4)), 'News': (18, 6, 4, 4, (4, 4))}
+# 21:9: 25 columns beside the main page list. The table takes 9 (~722 UI px for ~700 of columns, on its 8-wide template as at 10)
+STAGES_PLAN = {'Stages': (0, 0, 9, 10, None), 'Fixtures': (9, 0, 6, 6, (6, 6)), 'Results': (15, 0, 6, 6, (6, 6)),
+               'PlayerStats': (21, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (21, 8, 4, 2, (4, 2)),
+               'CompetitionSiteInsAndOuts': (9, 6, 8, 4, (8, 4)), 'News': (17, 6, 4, 4, (4, 4))}
 # 16:9 (20 columns): the table keeps its 10, fixtures 6x6 over results (6 wide, on the 4x4 template: FM ships no 6x4),
 # player stats 4x8 over the rules 4x2. Ins and outs and the news tile are left out.
 STAGES_PLAN_169 = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6, 6)), 'Results': (10, 6, 6, 4, (4, 4)),
                    'PlayerStats': (16, 0, 4, 8, (4, 8)), 'CompetitionSiteAboutRules': (16, 8, 4, 2, (4, 2))}
 
 
-@patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 26 columns')
+@patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 25 columns')
 def stages_layout(ctx):
     """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 18:02 "Look at the empty
     space", 18:18 "a long way off". FM's 16-wide table grew to 1,870 px for ~700 px of columns. B44 (table 8 of 20, 4-wide
-    tiles) squeezed the controls, cut fixture names and left ~6 of the grid's 26 columns empty. Now 26 columns: table 10,
+    tiles) squeezed the controls, cut fixture names and left ~6 of the grid's 26 columns empty. Now 25 columns: table 9,
     fixtures and results 6x6 side by side over news 8x4 and ins and outs 4x4, player stats 4x8 over about rules 4x2."""
     o = ctx.objs.get('CompetitionStagesCardStagesGridComposition-Large')
     if not o: print('SKIP: no CompetitionStagesCardStagesGridComposition-Large'); return None
@@ -1502,7 +1505,7 @@ def stages_layout(ctx):
                                  for e in plan] if tt['m_placementBindings'] else []
     o.save_typetree(tt)
     if ctx.aspect == '16:9': return 'table 10, fixtures 6x6 over results 6x4, player stats 4x8 over rules 4x2 = 20 columns'
-    return 'table 10, fixtures + results 6x6, ins and outs 8x4, news 4x4, player stats 4x8, rules 4x2 = 26 columns'
+    return 'table 9, fixtures + results 6x6, ins and outs 8x4, news 4x4, player stats 4x8, rules 4x2 = 25 columns'
 
 
 # (A5 E9 option B, B47: Dynamics stacked row cards CRASHED FM on opening Squad > Dynamics (18:53); removed. FM's

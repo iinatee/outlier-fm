@@ -128,6 +128,7 @@ internal static class Fade
 
     private static void PanelPostfix(VisualElement element)
     {
+        try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { ProcTime.Opened(element); } catch { }
         try { Loader.Opened(element); } catch { }   // 0.10.18
         try { ScreenTime.Opened(element, "screen"); } catch { }   // 0.7.64: background reads pause, the fill is timed

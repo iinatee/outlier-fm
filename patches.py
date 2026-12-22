@@ -1619,6 +1619,7 @@ import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedul
 import negotiation  # noqa: E402,F401  (contract and transfer talks)
 import opposition  # noqa: E402,F401  (the next opposition's overview: its two rows of tiles lined up)
 import startmenus  # noqa: E402,F401  (the start menu and the new-game screens)
+import navigation  # noqa: E402,F401  (FM's pages regrouped; the main pages listed down the left)
 import loading  # noqa: E402,F401  (the other loading screens and the passing move; after menus.py)
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)

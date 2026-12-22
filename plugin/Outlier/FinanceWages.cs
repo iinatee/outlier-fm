@@ -870,7 +870,7 @@ internal static class FinanceWages
 
     // ---- 0.10.14: Outlier's page ------------------------------------------------------------------------------------
 
-    private const float SideW = 676, SideGap = 44, WideFrom = 1990;   // the right column, shown where the page is this wide
+    private const float SideW = 676, SideGap = 30, WideFrom = 1970;   // the right column, shown where the page is this wide (1,976 beside the main page list)
     private const float RowH = 26, GroupH = 30, HeadH = 28, PRowH = 27, TextSz = 12.5f;
     private static readonly Color White = Hex(0xF4F7FA), Body = Hex(0xD5DCE4), Head = Hex(0xC9D2DC), Gold = Hex(0xFFD60A);
     private static readonly Color Warm = Hex(0xF2B84B), Hot = Hex(0xF07067), Calm = Hex(0x9DB9DA), LeftInk = Hex(0x2A3646), LeftEdge = Hex(0x3E4C5E);

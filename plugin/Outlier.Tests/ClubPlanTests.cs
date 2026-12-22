@@ -7,7 +7,7 @@ using Xunit;
 // nothing and one whose names are longer than any likely; and what is made of FM's own words.
 public class ClubPlanTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257.5f, 859.7f }, new object[] { 1980f, 840f }, new object[] { 2400f, 1000f } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257.5f, 859.7f }, new object[] { 2061.5f, 889f }, new object[] { 1980f, 840f }, new object[] { 2400f, 1000f } };
 
     [Theory, MemberData(nameof(Sizes))]
     public void EveryBoxIsInsideItsParent(float w, float h)

@@ -175,8 +175,8 @@
 
 /* Squad Planner, Full Squad View: wider position cards, so players' names aren'... */
 .olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container {
-  max-width: 330px;
-  width: 330px;
+  max-width: 300px;
+  width: 300px;
 }
 
 /* Squad Planner position cards (Full Squad View): a player's name takes the row... */
@@ -308,24 +308,4 @@
 .olr-scatter-tip .olr-scatter-tip__stat {
   margin-right: 16px;
   max-width: 320px;
-}
-
-/* v1.0 21:9: Club > Supporters, Supporter Profile (FM's tile grows to 19 of 27 columns; its five numbers stopped at
-   1064 of 1887, half the tile empty). The numbers become one band across the tile, centred on the share chart's
-   height, values 22 (dump v1sup1, 19 Dec) */
-#numeric-values-container {
-  flex-grow: 1;
-  align-self: center;
-  justify-content: space-around;
-}
-
-#numeric-values-container > #left-side,
-#numeric-values-container > #right-side {
-  flex-grow: 1;
-  flex-direction: row;
-  justify-content: space-around;
-}
-
-#numeric-values-container .body-large-16px-bold {
-  font-size: 22px;
 }

@@ -154,6 +154,18 @@ public class TransferPlanTests
     }
 
     [Fact]
+    public void Beside_the_main_page_list_nothing_is_lost_with_loans_and_only_the_age_without()
+    {
+        var (left, right) = Sides(1656, 51, true);
+        Assert.Equal(10, Columns(left, true, true).Count);
+        Assert.Equal(9, Columns(right, false, true).Count);
+        (left, _) = Sides(1656, 51, false);
+        var n = Columns(left, true, true).Select(c => c.Col).ToList();
+        Assert.Equal(9, n.Count);
+        Assert.DoesNotContain(Col.Age, n);
+    }
+
+    [Fact]
     public void Without_loans_both_sides_have_a_fee_and_every_column()
     {
         var (left, right) = Sides(1845, 51, false);

@@ -1,0 +1,376 @@
+"""The way round the game: FM's pages regrouped by how much they matter, and the main ones listed down the left.
+
+Nathan, 22 Dec 2026: "It's so unintuitive to have different levels of headers each with incomparable levels of importance.
+The set pieces and penalties don't belong in the same place as player database, for example." He chose the drawing with 19
+main pages on one level, down the left; every other page is a tab of the main page it belongs to.
+
+FM keeps its page groups in one small bundle (ui-globalnavigation): a map of main tabs, each with a list of pages. Any page
+that opens, from a menu, a link, a bookmark or Back, is looked up in that map to light the right main tab and show its tabs
+(GameWorldTabsAndBookmarksModule.UpdateTabSelections). So the club manager's map is written anew here, from FM's own page
+entries, and FM does the rest itself: opening pages, conditions, lit tabs, names in the player's language. The national
+team's and the unemployed manager's maps, which share FM's lists, are left as they are.
+"""
+import copy
+import json
+import struct
+
+from engine import GAMEWORLD, GLOBAL_NAV, STR_T, TL_T, Tree, Unused, arg, drop_records, patch, vs
+
+CLUB_MAP = 'ClubManagerGlobalNavigationMap'
+
+P, S, T, R, G, C = 'PortalSubtabs', 'SquadSubtabs', 'TacticsSubtabs', 'RecruitmentSubtabs', 'TrainingSubtabs', 'ClubSubtabs'
+
+# FM's own words, by their number in its language files, so that they follow the game's language
+HOME, MORE, BUDGETS, FIXTURES = 14167, 23937, 4467, 45713
+
+
+def menu(label, *pages):
+    """a tab that opens a short menu of these pages"""
+    return ('menu', label, pages)
+
+
+def flat(where, name):
+    """each page in FM's drop-down, as a tab of its own"""
+    return ('flat', where, name)
+
+
+# (key, FM's word for it, FM's picture for it, its pages). A page is (FM's list, its name there, the name in its drop-down).
+# The first page is the one the main page opens on. A page FM lists with pages under it keeps them, as a menu.
+SEASON = (
+    ('Home', HOME, (P, 'Overview')),
+    ('Messages', None, (P, 'Messages')),
+    ('Fixtures', FIXTURES, (P, 'Calendar', 'Fixture Schedule (Tab)'), (P, 'Calendar', 'General (Tab)'), (P, 'Calendar', 'Go On Holiday')),
+    ('Competitions', None, flat(P, 'Competitions')),
+    ('News', None, flat(P, 'News')),
+)
+TEAM = (
+    ('Squad', 39998, (S, 'First Team', 'First Team'), (S, 'Overview (Club)'), (S, 'Youth Team 1'), (S, 'Youth Team 2'), (S, 'Youth Team 3'),
+     (S, 'Loans'), (S, 'Dynamics'), (S, 'Dynamic FMC'), (G, 'Medical Centre'),
+     menu(MORE, (S, 'First Team', 'Squad Registration'), (S, 'First Team', 'Captains'), (S, 'First Team', 'Squad Numbers'),
+          (S, 'First Team', 'Discipline'), (S, 'First Team', 'Internationals'))),
+    ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions'), (T, 'Tactics Feedback')),
+    ('Training', 40024, (G, 'Overview'), (P, 'Calendar', 'Training (Tab)'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
+     (G, 'Intensity'), (G, 'Tactical Effectiveness'), (G, 'Coach Assignments')),
+    ('DataHub', None, (T, 'Data Hub')),
+    ('Youth', None, (S, 'Youth Setup', 'Overview'), (S, 'Youth Setup', 'Youth Candidates')),
+)
+TRANSFERS = (
+    ('Players', None, (R, 'Player Database')),
+    ('Shortlists', None, (R, 'Club Shortlist')),
+    ('Scouting', None, (R, 'Scouting ', 'Scout Reports'), (R, 'Overview (Club)'), (R, 'Scouting ', 'Recruitment Focus (Club)'),
+     (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities'), (R, 'Scouting ', 'Not Interested List')),
+    ('Planner', 35777, (R, 'Planner (Club)', 'Squad Planner'), (R, 'Planner (Club)', 'Current Best XI'), (R, 'Planner (Club)', 'Contracts'), (R, 'Planner FMC (Club)', 'Squad Depth FMC')),
+    ('Transfers', 39979, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
+     menu(MORE, (R, 'Transfers', 'Recruitment Objectives'), (R, 'Transfers', 'Clauses'), (R, 'Transfers', 'Recruitment Feedback'),
+          (R, 'Transfers', 'Draft Allocations'), (R, 'Transfers', 'Trade Value'), (R, 'Transfers', 'Waiver List'), (R, 'Transfers', 'Draft History'))),
+)
+CLUB = (
+    ('Club', 40001, (C, 'Overview'), (C, 'Club Profile'), (C, 'Club History'), (C, 'Club Vision'), (C, 'Supporters')),
+    ('Finances', None, (C, 'Finances', 'Overview'), (C, 'Finances', 'Wages'), (C, 'Finances', 'Income'), (C, 'Finances', 'Expenditure'),
+     (C, 'Finances', 'Sponsorship'), (C, 'Finances', 'Debts and Loans'),
+     menu(BUDGETS, (C, 'Finances', 'Transfer Budgets'), (C, 'Finances', 'Wage Budgets'), (C, 'Finances', 'Scouting Budgets')),
+     menu(MORE, (C, 'Finances', 'Summary'), (C, 'Finances', 'Projections'), (C, 'Finances', 'FFP'), (C, 'Finances', 'League Specific'), (C, 'Finances', 'Clauses'))),
+    ('Staff', None, (C, 'Staff'), (C, 'Staff FMC'), (C, 'Responsbilities'), (R, 'Staff Recruitment')),
+    ('Career', None, flat(P, 'Career')),
+)
+SECTIONS = (('Season', SEASON), ('Team', TEAM), ('Transfers', TRANSFERS), ('Club', CLUB))
+MAIN = [m for _, pages in SECTIONS for m in pages]
+
+# FM's pages left out of the club manager's map on purpose: the same page under another name, or one for another job.
+LEFT_OUT = {
+    (P, 'Calendar (Unemployed)'), (P, 'Player Database'), (P, 'Shortlists'), (P, 'Staff Recruitment'),    # unemployed
+    (S, 'Overview (International)'), (S, 'Youth Setup (Int)'), (R, 'Overview (Int)'), (R, 'Scout Reports (Int)'), (R, 'Scouting Focuses (Int)'),
+    (R, 'Planner (Nation)'), (R, 'International Squad Reg'), (R, 'International Finals Squad Reg'), (R, 'National Shortlist'),    # national team
+    (P, 'News', 'Competitions Hub (Unemployed)'), (R, 'Scouting ', 'Recruitment Focus (Nation)'),
+    (S, 'First Team', 'Tactics'), (S, 'First Team', 'Medical Centre'), (S, 'First Team', 'Fixture Schedule (Tab)'),   # links to pages kept elsewhere
+    (S, 'Youth Setup', 'Youth Team 1'),
+    (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
+}
+
+
+class Lists:
+    """FM's page lists, looked up by name"""
+
+    def __init__(self, objs):
+        self.t = {}
+        for n in (P, S, T, R, G, C):
+            o = objs.get(n)
+            if not o: raise LookupError(f'{n} not found')
+            tt = o.read_typetree()
+            self.t[n] = (tt, {r['rid']: r for r in tt['references']['RefIds']})
+
+    def kids(self, where, e):
+        return [self.t[where][1][k['rid']]['data'] for k in e['ChildList']]
+
+    def find(self, where, name, sub=None):
+        e = [x for x in self.t[where][0]['m_submenus'] if x['name'] == name]
+        if len(e) != 1: raise LookupError(f'{where}: {name!r} found {len(e)} times')
+        if sub is None: return e[0]
+        k = [x for x in self.kids(where, e[0]) if x['name'] == sub]
+        if len(k) != 1: raise LookupError(f'{where}: {name!r} > {sub!r} found {len(k)} times')
+        return k[0]
+
+    def ref_type(self):
+        """how FM records a page that sits in a drop-down"""
+        return next(r['type'] for _, refs in self.t.values() for r in refs.values() if r.get('data') and 'PropertyValue' in r['data'])
+
+
+def plan(lists):
+    """[(key, name's number, [(page, [pages in its menu])])] for every main page, all of FM's entries found"""
+    def node(p):
+        if p[0] == 'menu':
+            kids = [lists.find(*k) for k in p[2]]
+            head = copy.deepcopy(kids[0]); head['ChildList'] = []; head['name'] = head['debug_name'] = 'More' if p[1] == MORE else 'Menu'
+            v = head['PropertyValue']; v['m_displayValue'] = {'GameID': p[1]}; v['m_isHyperlink'] = 1; v['m_isPossiblePrimaryOverride'] = 0
+            v['m_conditionGates'] = []; v['m_conditionArgs'] = []
+            return [(head, kids)]
+        if p[0] == 'flat': return [(k, []) for k in lists.kids(p[1], lists.find(p[1], p[2]))]
+        e = lists.find(*p)
+        return [(e, lists.kids(p[0], e) if len(p) == 2 else [])]
+    out = []
+    for key, label, *pages in MAIN:
+        nodes = [n for p in pages for n in node(p) if (p[0] == 'menu' or (n[0]['name'] and not _skip(p, n[0])))]
+        parent = pages[0]
+        if label is None: label = lists.find(parent[1], parent[2])['PropertyValue']['m_displayValue']['GameID'] if parent[0] == 'flat' else lists.find(*parent[:2])['PropertyValue']['m_displayValue']['GameID']
+        out.append((key, label, nodes))
+    return out
+
+
+def _skip(p, e):
+    return p[0] == 'flat' and (p[1], p[2], e['name']) in LEFT_OUT
+
+
+def panel_of(e): return e['PropertyValue']['m_panelIDRef']['m_AssetGUID']
+
+
+def _panel_objects(objs):
+    """{panel guid: pointer} for the pages FM's own maps point at; used only where FM already has the pointer"""
+    out = {}
+    for n in (CLUB_MAP, 'NationalTeamManagerGlobalNavigationMap', 'UnemployedGlobalNavigationMap'):
+        for m in objs[n].read_typetree()['m_map']: out[m['PanelRef']['m_AssetGUID']] = m['PanelID']
+    return out
+
+
+def _new_object(env, like, path_id):
+    """another object of the same kind in the same file"""
+    f = like.assets_file
+    if path_id in f.objects: raise LookupError(f'object number {path_id} is taken')
+    o = copy.copy(like); o.path_id = path_id; f.objects[path_id] = o
+    f.objects = dict(sorted(f.objects.items()))       # Unity looks objects up in this order
+    return o
+
+
+# The main page FM knows each group by. FM lights a main tab by this page alone when it is one of its full screens
+# (MenuBody: SquadScreen and RecruitmentScreen among them), so those two stand here although First Team and Scout Reports
+# come first in their rows; the plugin opens those first pages (Navigation.cs), as FM's own start-page setting would.
+KNOWN_BY = {'Squad': (S, 'Overview (Club)'), 'Scouting': (R, 'Overview (Club)')}
+RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Training', 'Training (Tab)'): 42632, ('Scouting', 'Overview (Club)'): 40004}   # Calendar, Training Schedule, Recruitment
+
+# the same pages as objects in FM's ui-panelids bundle (27.2.1; the installer only runs on versions it knows)
+PANELS = {
+    '2d1049f4571df444eb050b39a5b8aaec': 8424907903812421875,   # PortalScreen
+    'b557c0aee6f6fcb4eb20a1212a26b388': -5899229842762278478,   # PortalMessagesTool
+    'cc93f9746a2f0204d8d5a7bcb3fb316f': 2214719293218255278,   # CalendarToolFixturesTab
+    'ed5ea2b61dbc27843a5bdae84aefc91f': -5845366516570099506,   # CompetitionsOverviewTool
+    '2d4ceb2449af95b49bfc0f89c6403627': -6489370719881851074,   # NewsHomeSite
+    '17dc969bb3a64ee478862f101adb1a48': 3231362464821714919,   # SquadScreen
+    'a69d2d19d0ea8054b82d191ecfea01be': 362042137091010162,   # TacticalPlannerTool
+    'ceb0e5333c8c69c448f04279129fdb38': 6786967119806395417,   # TrainingScreen
+    '18d422cf9dec91e4cbacb588c83d7a48': -5513888402845036223,   # Data Hub
+    'fdc4ca40b0312734b9a99317f9d351d0': -3209244775066082308,   # SquadYouthSetupReport
+    'bfe5117deac3c454f8970018733ac664': -4435344655401684825,   # PlayerSearchReport
+    '6eb3e66627a5fe7469f9d179885acaa9': -4027024880548240506,   # RecruitmentShortlistTool
+    'fba8a55c175acc34d9b0eb9ea1eb6671': -7957132069721683236,   # RecruitmentScreen
+    '32b8aab26a73bd84c90f1a32d9dff682': 7982562286311228384,   # RecruitmentSquadPlannerReport
+    'ab4d79ab8c8ef994d967c50b148bacb6': -5257558938837347107,   # RecruitmentTransferActivityTool
+    '92399575743a8cb4885207bb0c24e75e': -8400298944281755695,   # ClubScreen
+    'bfe8536ad46ef054cb5682ca44d91b0c': -7494103479587708603,   # ClubFinancesCard
+    '9ba550b513bf5144da547e7d87df80da': 8684450911011406106,   # ClubAllStaffTool
+    '91b6526ebabc40047adb3280a897e0a0': 4445986116933936070,   # MyCareerMyProfileCard
+}
+FIRST_ID = 0x4F4C524E41560000        # 'OLRNAV': our lists' object numbers, one after the other
+ARROWS = ('Squad', 'Club')           # FM's previous and next club arrows beside the title
+
+
+def full_plan(objs):
+    """the plan with every name found, or a LookupError: both halves (the map here, the list in MenuBar) ask it first,
+    so they are changed together or not at all"""
+    lists = Lists(objs); out = []
+    ptrs = _panel_objects(objs)
+    for key, label, nodes in plan(lists):
+        for head, _ in nodes:
+            if (key, head['name']) in RENAME:
+                i = nodes.index((head, _)); head = copy.deepcopy(head)
+                head['PropertyValue']['m_displayValue'] = {'GameID': RENAME[key, head['name']]}; nodes[i] = (head, _)
+        main = lists.find(*KNOWN_BY[key]) if key in KNOWN_BY else nodes[0][0]
+        if key in KNOWN_BY: nodes[0] = (copy.deepcopy(nodes[0][0]), nodes[0][1]); nodes[0][0]['PropertyValue']['m_isPossiblePrimaryOverride'] = 1
+        guid = panel_of(main)
+        if guid not in PANELS: raise LookupError(f'{key}: page {guid} not known')
+        if guid in ptrs and ptrs[guid]['m_PathID'] != PANELS[guid]: raise LookupError(f"{key}: FM's page object moved")
+        out.append((key, label, guid, nodes))
+    if len({g for _, _, g, _ in out}) != len(out): raise LookupError('two main pages share a page')
+    return out, lists
+
+
+@patch(GLOBAL_NAV, 'Navigation: 19 main pages on one level, the others as their tabs (club managers)')
+def page_groups(ctx):
+    if ctx.aspect != '21:9': return Unused('FM\'s own page groups at 16:9 (no room for the list beside FM\'s 20 columns of tiles)')
+    objs = ctx.objs
+    try: _bars(ctx.other(GAMEWORLD))
+    except LookupError as e: print(f'SKIP: page groups: no list to show them in: {e}'); return None
+    if CLUB_MAP not in objs: print(f'SKIP: {CLUB_MAP} not found'); return None
+    pages, lists = full_plan(objs)
+    omap = objs[CLUB_MAP]; tmap = omap.read_typetree(); like = objs[P]; base = like.read_typetree()
+    kind = lists.ref_type(); null = next(r for r in base['references']['RefIds'] if r['rid'] == -2)
+    panel_file = tmap['m_map'][0]['PanelID']['m_FileID']
+    entries, added = [], []
+    for i, (key, label, guid, nodes) in enumerate(pages):
+        rid, refs, menus = 1, [null], []
+        for head, kids in nodes:
+            head = copy.deepcopy(head); head['ChildList'] = []
+            for k in kids:
+                k = copy.deepcopy(k); k['ChildList'] = []
+                refs.append({'rid': rid, 'type': kind, 'data': k}); head['ChildList'].append({'rid': rid}); rid += 1
+            menus.append(head)
+        tt = copy.deepcopy({k: v for k, v in base.items() if k not in ('m_submenus', 'references')})
+        tt = {k: ({'m_submenus': menus, 'references': dict(base['references'], RefIds=refs)}[k] if k in ('m_submenus', 'references') else tt[k]) for k in base}
+        tt['m_Name'] = tt['m_keyName'] = f'Olr{key}Subtabs'; tt['m_contextMappings'] = []
+        o = _new_object(ctx.env, like, FIRST_ID + i); o.save_typetree(tt); added.append(o.path_id)
+        entries.append({'PanelRef': {'m_AssetGUID': guid, 'm_SubObjectName': '', 'm_SubObjectType': ''},
+                        'PanelID': {'m_FileID': panel_file, 'm_PathID': PANELS[guid]}, 'PanelSubTabsList': {'m_FileID': 0, 'm_PathID': o.path_id},
+                        'DisplayValue': {'GameID': label}, 'HideFromNavBar': 0, 'ShowAsPrimaryTab': 1, 'ShowHumanQuickFlicks': int(key in ARROWS)})
+    if set(entries[0]) != set(tmap['m_map'][0]): print('SKIP: the map entries have other fields now'); return None
+    tmap['m_map'] = entries + [m for m in tmap['m_map'] if m['HideFromNavBar']]       # team talks, press, board, pre-match
+    omap.save_typetree(tmap)
+    bundle = next(o for o in ctx.env.objects if o.type.name == 'AssetBundle'); ab = bundle.read_typetree()
+    _preload(ab, omap.path_id, [{'m_FileID': 0, 'm_PathID': a} for a in added] + [e['PanelID'] for e in entries])
+    bundle.save_typetree(ab)
+    return f'{len(entries)} main pages, {sum(len(n) for *_, n in pages)} tabs, {sum(len(k) for *_, n in pages for _, k in n)} in menus'
+
+
+def _preload(ab, path_id, more):
+    """what Unity loads with the map: FM's list for it, plus ours, at the end of the table"""
+    for _, c in ab['m_Container']:
+        if c['asset']['m_PathID'] != path_id: continue
+        t = ab['m_PreloadTable']; old = t[c['preloadIndex']:c['preloadIndex'] + c['preloadSize']]
+        new = old + [m for m in more if m not in old]
+        c['preloadIndex'], c['preloadSize'] = len(t), len(new); t.extend(new); return
+    raise LookupError('the map is not in its bundle\'s contents')
+
+
+# ---------------------------------------------------------------- the list down the left, one bar along the top
+#
+# FM's title bar (OverviewTitleBar) is two rows: PrimaryNavigationBar, which holds MenuBar (the main pages), and under it
+# SecondaryNavigationBar (the page's name, its tabs, the bookmarks). The two inner bars change places: the page's name and
+# tabs go in the top row where the main pages were, and MenuBar hangs from the title bar down the left edge (.olr-rail).
+# FM's own ButtonGroup keeps opening the pages and lighting the open one; it now has 19 buttons instead of 6.
+#
+# FM counts a ButtonGroup's buttons by their place among its children (ButtonGroup.AddOption, IndexOf), and that number is
+# the map's main page number. So a group's heading may not be a child of its own: it sits in one holder with the first button.
+
+MB, PB, SB, OB = 'MenuBar', 'PrimaryNavigationBar', 'SecondaryNavigationBar', 'OverviewTitleBar'
+TAB = 'navigation-tab-portal-default'
+KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
+         'Players': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
+
+
+def _tab_button(t, src, parent, name, guid, index, text_id, text):
+    """a copy of FM's main page button src, for another page; the keyboard shortcuts stay with FM's own six"""
+    rid = t.clone(t, src, parent, 1763400001); el = t.refs[rid]['data']; el['m_SerializedDataOverride'] = []
+    t.sd(t.refs[rid])['data']['name'] = name
+    for o in t.refs[src]['data']['m_SerializedDataOverride']:
+        rec = copy.deepcopy(t.refs[o['m_SerializedData']['rid']]); d = rec['data']; kind = rec['type']['class'].split('/')[0]
+        if kind == 'SIImage' or (kind == 'SIButton' and name not in KEEPS.values()): continue       # the list has no pictures
+        if kind == 'BindingVariables':
+            v = {x['m_name']: x['m_scopeValue'] for x in d['ValueVariables']}
+            ref = json.loads(v['tabpanel']['m_serializedData']); ref['m_value']['m_AssetGUID'] = guid
+            v['tabpanel']['m_serializedData'] = json.dumps(ref, separators=(',', ':')); v['tabindex']['m_serializedData'] = f'Int|{index}|'
+        if kind == 'SIText':
+            f = d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']
+            f['m_argumentBytes'] = list(b'\x01' + arg(b'SI.VisualScripting.GenericVisualArg`1[SI.Translation.TranslationID]', struct.pack('<i', text_id) + b'\x00'))
+            d['DebugDisplay'] = text
+        rec['rid'] = t.rid(); t.R.append(rec); t.refs[rec['rid']] = rec
+        el['m_SerializedDataOverride'].append({'m_ElementId': o['m_ElementId'], 'm_ElementIdsPath': list(o['m_ElementIdsPath']), 'm_SerializedData': {'rid': rec['rid']}})
+    return rid
+
+
+def _swap(t, rid, old, new, guid):
+    """the template instance rid shows another template"""
+    el = t.refs[rid]['data']; own = [o['m_SerializedData']['rid'] for o in el['m_SerializedDataOverride']]
+    el['m_TemplateAlias'] = new; el['m_SerializedDataOverride'] = []; el['m_AttributeOverrides'] = []
+    d = t.sd(t.refs[rid])['data']; d['templateId'] = new; d['name'] = new
+    t.R[:] = [r for r in t.R if r['rid'] not in own]
+    for r in own: t.refs.pop(r)
+    u = next(x for x in t.tt['m_Usings'] if x['alias'] == old); u['alias'], u['path'] = new, guid
+    t.tt['m_Usings'].sort(key=lambda x: x['alias'])
+
+
+def _one(t, rids, what):
+    if len(rids) != 1: raise LookupError(f'{what} found {len(rids)} times')
+    return rids[0]
+
+
+def _bars(objs):
+    """the four title bar templates and the elements in them that change; a LookupError when FM has changed them. Both halves
+    ask it, like full_plan"""
+    for n in (MB, PB, SB, OB):
+        if n not in objs: raise LookupError(f'{n} not found')
+    b = {n: Tree(objs[n]) for n in (MB, PB, SB, OB)}; m, p, s, o = (b[n] for n in (MB, PB, SB, OB))
+    b['group'] = _one(m, m.named('ManagingClubButtons'), 'the club buttons')
+    b['fm'] = {m.sd(m.refs[k])['data']['name']: k for k in m.children(b['group'])}
+    if set(b['fm']) != set(KEEPS.values()): raise LookupError(f"the club buttons are now {sorted(b['fm'])}")
+    b['inner'] = _one(p, p.named(MB), 'the main pages in the top row'); b['lower'] = _one(o, o.named(SB), 'the second row')
+    b['guids'] = {u['alias']: u['path'] for t in (p, o) for u in t.tt['m_Usings']}
+    b['name'] = next((r for r in s.named('ClubName') if s.sd(s.refs[r])['data'].get('TextBinding', {}).get('m_direct', {}).get('Path', {}).get('m_path') == 'club.Name'), None); b['fixed'] = _one(s, s.named('BookmarksText'), 'the bookmark count text')
+    if b['name'] is None: raise LookupError('the club name text not found')
+    b['badge'] = _one(p, p.named('ClubBadgeStyleSetter'), 'the club badge')
+    b['crest'] = _one(p, p.named('BindingSetter_NavHistoryIcon'), 'the badge box'); b['back'] = _one(p, p.named('BackForwardVisible'), 'the back button')
+    if p.refs[b['back']]['data']['m_Parent'] != p.refs[b['crest']]['data']['m_Parent']: raise LookupError('the back button is not beside the badge')
+    # FM cuts the title bar off at its own height with an inline rule, which no stylesheet can undo; the list hangs below it
+    b['bar'] = _one(o, o.named('TitleBarBindingRoot'), 'the title bar'); i = o.refs[b['bar']]['data']['m_RuleIndex']
+    sheet = objs[OB].assets_file.objects[o.tt['inlineSheet']['m_PathID']].read_typetree()
+    if i < 0 or len(sheet['m_Rules'][i]['m_Properties']) != 1: raise LookupError("the title bar's own style has changed")
+    return b
+
+
+def _heading(m, s, like, holder, text):
+    """a group's name: a copy of FM's bookmark count (its text format function), with fixed words"""
+    rid = m.clone(s, like, holder, 1763400101, classes=['olr-rail-title']); d = m.sd(m.refs[rid])['data']
+    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(text.encode())) + arg(TL_T, b'\x00'))
+    d['DebugDisplay'] = text; d['name'] = ''; d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
+    return rid
+
+
+@patch(GAMEWORLD, "Navigation: the main pages in a list down the left, the page's name and tabs in one top bar")
+def side_list(ctx):
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    try: pages, _ = full_plan(ctx.other(GLOBAL_NAV)); b = _bars(ctx.objs)
+    except LookupError as e: print(f'SKIP: side list: {e}'); return None
+    m, p, s, o = (b[n] for n in (MB, PB, SB, OB)); group = b['group']
+
+    # the 19 buttons
+    first = {sec[0][0]: title for title, sec in SECTIONS}; kids, holder = [], None
+    for i, (key, label, guid, _) in enumerate(pages):
+        own, name = KEEPS.get(key), KEEPS.get(key) or f'Olr{key}Button'
+        if key in first:
+            holder, _sd = m.add_ve(group, ['olr-rail-group'], '', 1763400001)
+            h = _heading(m, s, b['fixed'], holder, first[key]); button = _tab_button(m, b['fm'][own or 'SquadButton'], holder, name, guid, i, label, key)
+            m.refs[holder]['data']['m_Children'] = [{'rid': h}, {'rid': button}]; kids.append(holder)
+        else: kids.append(_tab_button(m, b['fm'][own or 'SquadButton'], group, name, guid, i, label, key))
+    old = m.children(group); m.refs[group]['data']['m_Children'] = [{'rid': k} for k in kids]
+    gone = old + [x['m_SerializedData']['rid'] for k in old for x in m.refs[k]['data']['m_SerializedDataOverride']]
+    if not drop_records(m, gone): print("SKIP: side list: FM's six buttons are still in use"); return None
+
+    # the bars change places; the badge comes first, with the club's name, above the list
+    _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
+    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
+    ch = p.refs[p.refs[b['crest']]['data']['m_Parent']['rid']]['data']['m_Children']
+    ch.remove({'rid': b['crest']}); ch.insert(ch.index({'rid': b['back']}), {'rid': b['crest']})
+    p.add_class(b['crest'], 'olr-crest')
+    club = p.refs[b['badge']]['data']['m_Parent']['rid']; p.add_class(club, 'olr-crest-club')
+    label = p.clone(s, b['name'], club, 1763400201, classes=['olr-crest-name']); p.sd(p.refs[label])['data']['name'] = ''
+    p.refs[club]['data']['m_Children'].append({'rid': label})
+    for r in m.R:                                   # words as written, not in capitals (also for a nation and when out of work)
+        if r['type']['class'] == 'SIText/UxmlSerializedData' and 'TextCase' in r['data']: r['data'].update(TextCase=0, TextCase_UxmlAttributeFlags=1)
+    for t in (m, p, o): t.save()
+    return f'{len(pages)} main pages in {len(SECTIONS)} groups'

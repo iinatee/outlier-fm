@@ -17,7 +17,7 @@ namespace Outlier;
 // Redraw the screen and give me an idea of how they might line up"; 20:42 "Build it as drawn": Fm Skin/screens/opposition/
 // v2-overview-before-and-after.png): the page's tiles end at column 21 (opposition.py) and this is the 6 x 8 column after
 // them, top to bottom:
-//  * the expected shape and its share of their minutes this season;
+//  * the expected shape and its share of minutes this season;
 //  * FM's expected eleven on a pitch, attacking upwards (FM's Team Report > Expected team: Team.TeamReportExpectedTactic,
 //    which FM answers only with the team the report is for, TeamRequestingReport, and InPossession given by name): each
 //    man a disc in their club's colour with his squad number, his shirt name and position under it, placed by OppPlan.LineUp;
@@ -35,7 +35,7 @@ internal static class OppShape
 {
     private const string TileName = "TeamReportManagerInformation";   // a tile only the team report's Overview has
     public static bool Wants(string nm) => nm == TileName;
-    private const float MinW = 440f, MinH = 600f;
+    private const float MinW = 390f, MinH = 600f;
 
     private sealed class Man
     {
@@ -356,13 +356,13 @@ internal static class OppShape
         var men = f.Men;
         bool pitch = f.ElevenIn;
 
-        // the shape they are expected in with its share of their minutes this season (the caption is Mount's)
+        // the shape they are expected in with its share of minutes this season (the caption is Mount's)
         string shape = f.Expected != "" ? f.Expected : with.Count > 0 ? with[0].Name : "";
         var share = with.FirstOrDefault(s => s.Name == shape);
         var sl = Row(_body);
         sl.style.height = ShapeH - 4; sl.style.marginTop = 4; sl.style.alignItems = Align.Center; sl.style.flexShrink = 0;
         if (shape != "") Lbl(sl, shape, 13, Text, true).style.flexShrink = 0;
-        if (share != null) Fill(Lbl(sl, $"   {Math.Round(share.Share * 100):0}% of their minutes this season", 12, Muted));
+        if (share != null) Fill(Lbl(sl, $"   {Math.Round(share.Share * 100):0}% of minutes this season", 12, Muted));
 
         // the pitch as high as the rest leaves it
         var hurt = men.Where(m => m.Hurt).Select(m => (m.Shown, m.Why)).ToList();
@@ -400,10 +400,11 @@ internal static class OppShape
         _body.Add(rule);
         var sub = Lbl(_body, "SHAPES THIS SEASON", 11, Muted, true);
         sub.style.height = SubH - 2; sub.style.marginBottom = 2; sub.style.letterSpacing = 0.8f; sub.style.flexShrink = 0;
-        float nameW = w - BarCell - MinCol - StartsCol - CccCol;
-        Table(_body, "WITH THE BALL", with, true, nameW, shown);
+        var (cb, cm, cs, cc) = Figures(w);
+        float nameW = w - cb - cm - cs - cc;
+        Table(_body, "WITH THE BALL", with, true, nameW, w, shown);
         var gap = new VisualElement(); gap.style.height = TableGap; gap.style.flexShrink = 0; _body.Add(gap);
-        Table(_body, "WITHOUT THE BALL", without, false, nameW, shown);
+        Table(_body, "WITHOUT THE BALL", without, false, nameW, w, shown);
 
         _drawn = f.Sig(); _builds++;
         _tintVer = ClubTint.Version;
@@ -506,16 +507,17 @@ internal static class OppShape
         foreach (var (d, n) in Discs) { d.style.backgroundColor = ink; if (n != null) n.style.color = On(ink); }
     }
 
-    private static void Table(VisualElement parent, string title, List<OppPlan.Shape> shapes, bool ball, float nameW, int shown)
+    private static void Table(VisualElement parent, string title, List<OppPlan.Shape> shapes, bool ball, float nameW, float w, int shown)
     {
+        var (barCell, minCol, startsCol, cccCol) = Figures(w);
         var head = Row(parent);
         head.style.height = HeadH; head.style.alignItems = Align.Center; head.style.flexShrink = 0;
         head.style.borderBottomWidth = 1; head.style.borderBottomColor = Line;
         HeadCell(head, title, 0, false);
-        HeadCell(head, "", BarCell, false);
-        HeadCell(head, "MINUTES", MinCol, true);
-        HeadCell(head, ball ? "STARTS" : "", StartsCol, true);
-        HeadCell(head, ball ? "CCC /90" : "CCC AGST /90", CccCol, true);
+        HeadCell(head, "", barCell, false);
+        HeadCell(head, "MINUTES", minCol, true);
+        if (startsCol > 0) HeadCell(head, ball ? "STARTS" : "", startsCol, true);
+        HeadCell(head, ball ? "CCC /90" : "CCC AGST /90", cccCol, true);
         if (shapes.Count == 0)
         {
             var r0 = Row(parent);
@@ -535,14 +537,14 @@ internal static class OppShape
             bool top = s == shapes[0];
             var (size, bold) = OppPlan.NameFit(s.Name, nameW - 4f, top);
             Fill(Lbl(Cell(r, 0, false), s.Name, size, top ? Color.white : Text, bold));
-            var bc = Cell(r, BarCell, false);
+            var bc = Cell(r, barCell, false);
             var bar = Slots.Bar(bc, s.Share, top ? Hex(0x9DB9DA) : Hex(0x5D7088), 6, Track);
-            bar.style.width = BarCell - 8; bar.style.flexShrink = 0;
-            Lbl(Cell(r, MinCol, true), Math.Round(s.Share * 100).ToString("0", CultureInfo.InvariantCulture) + "%", OppPlan.RowText, Text, top);
-            var sc = Cell(r, StartsCol, true);
-            if (ball) Lbl(sc, float.IsNaN(s.Starts) ? "-" : s.Starts.ToString("0", CultureInfo.InvariantCulture), OppPlan.RowText, Text, top);
+            bar.style.width = barCell - 8; bar.style.flexShrink = 0;
+            Lbl(Cell(r, minCol, true), Math.Round(s.Share * 100).ToString("0", CultureInfo.InvariantCulture) + "%", OppPlan.RowText, Text, top);
+            var sc = startsCol > 0 ? Cell(r, startsCol, true) : null;
+            if (ball && sc != null) Lbl(sc, float.IsNaN(s.Starts) ? "-" : s.Starts.ToString("0", CultureInfo.InvariantCulture), OppPlan.RowText, Text, top);
             bool marked = mark != null && s == mark;
-            Lbl(Cell(r, CccCol, true), s.Rated ? OppPlan.Rate(s.Per90) : "-", OppPlan.RowText, Text, marked || top);
+            Lbl(Cell(r, cccCol, true), s.Rated ? OppPlan.Rate(s.Per90) : "-", OppPlan.RowText, Text, marked || top);
             var shape = s;
             Tip.Add(r, (_, __) => ShapeTip(shape, ball, marked));
         }

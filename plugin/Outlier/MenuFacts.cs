@@ -34,6 +34,9 @@ internal static class MenuFacts
             case "Fixture Schedule": return parent == "First Team" ? Fact.NextMatch : Fact.None;
             case "Overview": return top && rows.Contains("Player Database") ? Fact.TransferBudget : Fact.None;
             case "Scouting": return top && rows.Contains("Player Database") ? Fact.ScoutingBudget : Fact.None;
+            // the pages of the Finances "Budgets" tab (navigation.py)
+            case "Transfer Budget": case "Transfer Budgets": return top ? Fact.TransferBudget : Fact.None;
+            case "Scouting Budget": case "Scouting Budgets": return top ? Fact.ScoutingBudget : Fact.None;
             case "Contracts": return parent == "Planner" ? Fact.Ending : Fact.None;
             default: return Fact.None;
         }

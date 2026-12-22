@@ -226,7 +226,21 @@ public class OppPlanTests
 
     [Theory]
     [MemberData(nameof(Formations))]
-    public void LineUp_has_no_two_men_meeting(string name, int[] masks)
+    public void LineUp_has_no_two_men_meeting(string name, int[] masks) => Clear(name, masks, PW, 70f);
+
+    // beside the main page list: the column is 5 cells wide (394.4)
+    [Theory]
+    [MemberData(nameof(Formations))]
+    public void LineUp_in_five_cells_has_no_two_men_meeting(string name, int[] masks) => Clear(name, masks, 394.4f - 2 * 14f - 2f, 55f);
+
+    [Fact]
+    public void In_five_cells_a_shapes_name_has_the_room_it_had()
+    {
+        float N(float w) { var (b, m, s, c) = OppPlan.Col.Figures(w); return w - b - m - s - c; }
+        Assert.True(N(364.4f) >= N(446.4f) - 3f);
+    }
+
+    private static void Clear(string name, int[] masks, float PW, float least)
     {
         var men = OppPlan.LineUp(masks, PW, PH);
         Assert.True(OppPlan.Step(PH) >= OppPlan.Block, $"{name}: lines {OppPlan.Step(PH):0.0} apart");
@@ -236,7 +250,7 @@ public class OppPlanTests
             var m = men[i];
             boxes.Add((i, m.X - OppPlan.Disc / 2, m.Y - OppPlan.Disc / 2, m.X + OppPlan.Disc / 2, m.Y + OppPlan.Disc / 2));
             boxes.Add((i, m.LabelX - m.Room / 2, m.Y + OppPlan.Disc / 2 + OppPlan.WordsGap, m.LabelX + m.Room / 2, m.Y + OppPlan.DiscDown));
-            Assert.True(m.Room >= 70f, $"{name}: man {i} has {m.Room:0} for his name");
+            Assert.True(m.Room >= least, $"{name}: man {i} has {m.Room:0} for his name");
         }
         foreach (var b in boxes)
         {
