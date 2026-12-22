@@ -51,6 +51,43 @@ public class MenuFactsTests
         Assert.Equal(-1, MenuFacts.EndingThisSeason(new string[0], oct));
     }
 
+    [Fact]
+    public void ContractsWaitForThePlayersList()
+    {
+        // 0.10.16: FM listed the players later than the wait for silent answers, so the wait was over before it began
+        var c = new MenuFacts.Contracts { Today = (2033, 10, 6) };
+        Assert.False(c.Due(30));
+        c.Players = 3;
+        Assert.False(c.Due(30));                  // listed, not asked yet
+        c.Asked(0, 30); c.Asked(1, 30);
+        Assert.False(c.Due(60));                  // the third is still to be asked
+        c.Asked(2, 31);
+        Assert.False(c.Due(34));
+        Assert.True(c.Due(36));
+        c.Ends[0] = "30/6/2034"; c.Ends[1] = "30/6/2036"; c.Ends[2] = "30/6/2034";
+        Assert.Equal(-1, c.Ending());             // nobody's loan is known yet
+        c.Settle();
+        Assert.Equal(2, c.Ending());
+        Assert.False(c.Due(60));                  // once only
+    }
+
+    [Fact]
+    public void ContractsLeaveOutPlayersOnLoanToUs()
+    {
+        var c = new MenuFacts.Contracts { Today = (2033, 10, 6), Players = 2 };
+        c.Asked(0, 1); c.Asked(1, 1);
+        c.OnLoan(0, "True"); c.OnLoan(1, "False");
+        c.Ends[1] = "30/6/2036";
+        Assert.Equal(0, c.Ending());              // the loan player's own end date is not waited for
+        Assert.False(c.Due(60));                  // everybody answered
+        var late = new MenuFacts.Contracts { Today = (2033, 10, 6), Players = 1 };
+        late.Asked(0, 1); late.Ends[0] = "30/6/2034"; late.Settle();
+        Assert.Equal(1, late.Ending());
+        late.OnLoan(0, "1");                      // a yes after the wait still counts
+        Assert.Equal(-1, late.Ending());
+        Assert.Contains("1 players", late.Story);
+    }
+
     private static readonly string[] Wages = { "£20,500 p/w", "£28,000 p/w", "£36,500 p/w", "£46,000 p/w", "£57,000 p/w" };
 
     [Fact]
