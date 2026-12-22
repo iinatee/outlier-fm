@@ -142,6 +142,17 @@ internal static class OfferFigures
         return (v < 0 ? "-" : "") + sign + n;
     }
 
+    // The same as FM itself writes it: £17.25K, £3.6K, £104M
+    public static string Exact(double v, string sign)
+    {
+        if (double.IsNaN(v)) return "-";
+        double a = Math.Abs(v);
+        string n = a >= 999.995e3 ? (a / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + "M"
+                 : a >= 1e3 ? (a / 1e3).ToString("0.##", CultureInfo.InvariantCulture) + "K"
+                 : a.ToString("0", CultureInfo.InvariantCulture);
+        return (v < 0 ? "-" : "") + sign + n;
+    }
+
     // The currency sign in front of the figure in one of FM's texts ("" without one)
     public static string Sign(string text)
     {

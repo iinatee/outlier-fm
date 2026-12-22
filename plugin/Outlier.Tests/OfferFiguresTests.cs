@@ -239,4 +239,17 @@ public class OfferFiguresTests
         Assert.True(float.IsNaN(OfferFigures.Rate(float.NaN, 5.1f)));
         Assert.Equal(0f, OfferFigures.Rate(0f, float.NaN));
     }
+
+    [Theory]
+    [InlineData("£17.25K p/w", "£17.25K")]
+    [InlineData("£18,250 p/w", "£18.25K")]
+    [InlineData("£900", "£900")]
+    [InlineData("£3.6K", "£3.6K")]
+    [InlineData("£104M", "£104M")]
+    [InlineData("£1.25M p/a", "£1.25M")]
+    public void AWageInTheTableReadsAsFmWritesIt(string fm, string shown)
+    {
+        Assert.True(OfferFigures.Money(fm, out double v, out _));
+        Assert.Equal(shown, OfferFigures.Exact(v, OfferFigures.Sign(fm)));
+    }
 }

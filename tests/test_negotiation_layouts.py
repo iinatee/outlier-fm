@@ -54,3 +54,27 @@ def test_an_unknown_layout_is_left_alone(capsys):
     ctx = _Ctx(first=_layout(7, []), older=_layout(0, list(N.CONTRACT_PLAN)[1:])); before = ctx.objs['first'].read_typetree()
     assert not N._write_layout(ctx, 'first', 'older', N.CONTRACT_PLAN)
     assert ctx.objs['first'].tree == before and 'SKIP' in capsys.readouterr().out
+
+
+def _height(sheet, selector):
+    import re
+    return float(re.search(re.escape(selector) + r' \{ height: (\d+)px; \}', sheet).group(1))
+
+
+def test_the_skin_keeps_whole_rows_for_the_squad_table():
+    """the plugin fills the place by its height (TalksRule.Rows: a line, 36 for the title, 24 for the labels, 33 a row); some
+    is left under the last row, so it doesn't touch the foot"""
+    sheet = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin/outlier/styles/negotiation.uss')).read()
+    for selector, rows in (('.olr-neg-squad-transfer', 4), ('.olr-neg-squad-contract', 3), ('#contract-promises-visible .olr-neg-squad', 6)):
+        room = _height(sheet, selector) - 1 - 36 - 24
+        assert int(room // 33) == rows and 4 <= room - rows * 33 <= 16, selector
+
+
+def test_a_loan_shows_without_scrolling():
+    """14 rows, two headings with their button (32 + 7), two lines with 9 on both sides: against the page (801) without its
+    bar, its two buttons and its foot. Measured in FM's own layout on 22 Dec 2026: 618 of 625."""
+    sheet = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin/outlier/styles/negotiation.uss')).read()
+    row = _height(sheet, '#loan-offer-scroll #frames-contract-terms')
+    assert '#loan-options-template #clauses-frame { margin-bottom: 0; }' in sheet
+    assert 14 * row + 2 * 39 + 2 * 19 <= 801 - 68 - 50 - 58
+    assert 'height: 50px' in sheet.split('#offer-type-buttons-frame {')[1].split('}')[0] and 'height: 58px' in sheet.split('#ContainerActions {')[1].split('}')[0]
