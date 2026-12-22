@@ -37,13 +37,13 @@ BUDGET = {
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
                                       # the start menu and its six new-game screens as one sheet)
     'sheet_bytes_each': 40_000,       # any one sheet
-    'selectors_total': 1_650,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_660,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
                                       # contract and transfer talks: 1456, the new ones by ids those pages alone have;
                                       # 0.10.14, 19 more of that kind: 1487; the start menu and
-                                      # its six new-game screens: 1649, the new ones by classes only those screens have)
+                                      # its six new-game screens: 1656, the new ones by classes only those screens have)
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
