@@ -137,7 +137,8 @@ public class KfFitTests
         Assert.Equal(0, KfFit.PinnedGroup(-500f, new[] { 30f }));
     }
 
-    // Lines between the table's parts: at the left edge of the key measures, the season's figures, STANDS OUT and WEAK SPOT.
+    // Lines between the table's parts: at the left edge of the key measures, STANDS OUT and WEAK SPOT; the one before the
+    // season's figures a little inside AGE's column, halfway between a last percentile of 100 and the word AGE.
     [Theory]
     [InlineData(2208f, false)]
     [InlineData(1627.3f, false)]
@@ -153,6 +154,7 @@ public class KfFitTests
         if (s.W("top") >= KfFit.NoteW) want.Add("low");
         if (s.Has("template")) want.Add("template");
         Assert.Equal(want.Count, at.Count);
-        for (int i = 0; i < want.Count; i++) Assert.Equal(left[want[i]], at[i], 0.01f);
+        for (int i = 0; i < want.Count; i++) Assert.Equal(left[want[i]] + (want[i] == "age" ? KfFit.AgeRule(s.W("age")) : 0f), at[i], 0.01f);
+        Assert.InRange(KfFit.AgeRule(s.W("age")), 4f, 8f);
     }
 }
