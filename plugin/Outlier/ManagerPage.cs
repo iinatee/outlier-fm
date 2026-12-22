@@ -54,7 +54,7 @@ internal static class ManagerPage
                 if (grid?.hierarchy.parent == null) return;
                 if (_page != null && _page.Tile.panel != null && _page.Tile.areAncestorsAndSelfDisplayed) return;
                 DropPage();
-                _page = new Page { Tile = e, Grid = grid, Own = e.name == OwnTile, At = Time.realtimeSinceStartup };
+                _page = new Page { Tile = e, Grid = grid, Own = e.name == OwnTile, At = Time.realtimeSinceStartup, Eleven = _eleven };
             }
         }
         catch (Exception x) { Fail(x); }
@@ -285,7 +285,7 @@ internal static class ManagerPage
                 if (_told < 12)
                 {
                     _told++;
-                    Note($"the rest in {(now - CoreAt) * 1000:0} ms: {F.Feats.Count} milestones, {F.Ties.Count} people, {F.Career.Count} jobs, {F.Seasons.Count} seasons, {F.Known.Count} known for; club {(double.IsNaN(Place) ? "not in its table" : "in its table")}; games {F.Num("CurrentClubTotalGamesPlayed")} at this club, {F.Num("TotalGamesPlayed")} in all, {F.SpellW + F.SpellD + F.SpellL} in the club's list; attributes {F.Coaching.Count}+{F.Mental.Count}+{F.Knowledge.Count}; not answered: {_more.Missing()}");
+                    Note($"the rest in {(now - CoreAt) * 1000:0} ms: {F.Feats.Count} milestones, {F.Ties.Count} people, {F.Career.Count} jobs, {F.Seasons.Count} seasons, {F.Known.Count} known for; club {(double.IsNaN(Points) ? "not in its table" : "in its table")}; games {F.Num("CurrentClubTotalGamesPlayed")} at this club, {F.Num("TotalGamesPlayed")} in all; attributes {F.Coaching.Count}+{F.Mental.Count}+{F.Knowledge.Count}; not answered: {_more.Missing()}");
                 }
             }
         }
@@ -312,6 +312,7 @@ internal static class ManagerPage
                 if (id == "" || F.Text("UniqueId") == id) return;
                 F.T["UniqueId"] = id;
                 Before = Men.LastOrDefault(m => m != this && !m.Old && m.MoreAt >= 0 && m.F.Text("UniqueId") == id);
+                if (Before?.F.Eleven != null) { F.Eleven = Before.F.Eleven; F.Led = Before.F.Led; }
             }, _core);
             foreach (var flag in Flags)
                 Req(Src, flag, v =>
@@ -338,6 +339,7 @@ internal static class ManagerPage
                 Req(Src, c + "MainTeam.Name", v => { string raw = v.AsString() ?? ""; F.T[c + "MainTeam.Name"] = Fm.Text(raw); if (!nation || F.Nation) ClubRaw = raw; }, nation ? null : _core);
                 foreach (var path in Terms) Both(c + path, nation ? null : _core);
             }
+            Fm.Once("game.GameStartDate", v => F.Began = TransferPlan.DateOf(Str(v)));
             Fm.Once("game.CurrentGameDate", v => { F.Today = ContractPlan.GameDate(v?.AsString()); Version++; });
             Tendencies("TendenciesTendsTo", F.Tends); Tendencies("TendenciesTendsNotTo", F.TendsNot);
             foreach (var kind in new[] { "Managerial", "Coaching", "Scouting", "Medical" })
@@ -455,27 +457,10 @@ internal static class ManagerPage
                 if (l == null) return;
                 F.Form = Results(l);
             }, _more, false);
-            // the club's own list of its managers: this one's present job whole
-            if (!F.Nation) Req(ClubSrc, "TeamContainer.PastManagers", v =>
-            {
-                var l = Fm.AsList(v);
-                if (l == null) return;
-                Rows(l, 40, row => Req(row, "Manager.UniqueId", id =>
-                {
-                    if (Str(id) == "" || Str(id) != F.Text("UniqueId")) return;
-                    Req(row, "DateLeft", left =>
-                    {
-                        if (TransferPlan.DateOf(Str(left)).Year > 0) return;   // an earlier spell
-                        Req(row, "TotalWins", x => F.SpellW = Fm.Num(x) ?? double.NaN, null, false);
-                        Req(row, "TotalDraws", x => F.SpellD = Fm.Num(x) ?? double.NaN, null, false);
-                        Req(row, "TotalLosses", x => F.SpellL = Fm.Num(x) ?? double.NaN, null, false);
-                    }, null, false);
-                }, null, false));
-            }, null, false);
             // FM's code (Fm Skin/tools/fm-names/reference-contexts.txt): CurrentStage is asked with a team, LeagueTable with a type, and an
             // ask without them is never sent. That was the empty league box of 0.10.16.
             Req(ClubSrc, "LeaguePosition", v => { var n = Fm.Num(v); if (n > 0 && double.IsNaN(Place)) Place = n.Value; }, _more, false);
-            bool have = false;
+            bool have = false, mine = false;
             Req(ClubSrc, "Division.CurrentStage.LeagueTable", v =>
             {
                 var l = Fm.AsList(v);
@@ -483,7 +468,9 @@ internal static class ManagerPage
                 have = true;
                 Rows(l, 40, row => Req(row, "Team.Name", n =>
                 {
-                    if (!string.Equals(Str(n), F.Team, StringComparison.OrdinalIgnoreCase) || !double.IsNaN(Place)) return;
+                    // its place is often in by itself already: that says nothing about the row (0.10.20: no points for it)
+                    if (mine || !string.Equals(Str(n), F.Team, StringComparison.OrdinalIgnoreCase)) return;
+                    mine = true;
                     Req(row, "TablePosition", x => Place = Fm.Num(x) ?? double.NaN, _more, false);
                     Req(row, "LeaguePoints", x => Points = Fm.Num(x) ?? double.NaN, _more, false);
                     Req(row, "LeagueGoalDifference", x => Diff = Fm.Num(x) ?? double.NaN, _more, false);
@@ -494,9 +481,14 @@ internal static class ManagerPage
 
         // ---- the best eleven of their players: asked for only when it is opened ----------------------------------------------------
 
+        // Asked as FM's own Club History page is by ClubHistory (seen working for Arsenal in 0.10.20): of the club, with the team
+        // and the year beside it. Year 0 is all FM has on record. Where they had the club for all of that, it is their best eleven
+        // as FM itself has it; else it is put together from their seasons.
         private Answers _best;
         private float _bestAt;
         private readonly List<Pick> _picks = new();
+        private readonly List<Action> _seasons = new();
+        private bool _whole;
 
         public void Team(float now)
         {
@@ -504,39 +496,54 @@ internal static class ManagerPage
             _best = new Answers("managerpage.eleven"); _bestAt = now;
             string manager = _current?.Role ?? "";
             var led = F.Career.Where(j => j == _current || manager != "" && j.Role == manager).ToList();
+            _whole = led.Count == 1 && led[0] == _current && Began(led[0].From, F.Began);
             foreach (var j in led)
             {
                 if (j.Tag is not Link { Obj: not null } t || Fm.AsTyped(t.Obj) is not { } team) continue;
                 _keep.Add(team);
-                bool have = false;
-                // Year 0 is FM's "all time": its own page asks for the list of seasons with it
-                Req(team, "TeamContainer.AllTimeBestXI.AllTimeBestXISeasonList", v =>
+                bool found = false;
+                Req(team, "Club", c =>
                 {
-                    var l = Fm.AsList(v);
-                    if (l == null || have || Fm.N(l) == 0) return;
-                    have = true;
-                    Rows(l, 120, row =>
-                    {
-                        string season = ""; TypedValue year = null; bool asked = false;
-                        void Go()
-                        {
-                            if (asked || season == "" || year == null || !InCharge(season, j.From, j.To)) return;
-                            asked = true;
-                            Season(team, season + (led.Count > 1 ? "|" + j.Club : ""), YearScope(team, year));
-                        }
-                        Req(row, "DisplayValue", x => { season = Str(x); Go(); }, _best);
-                        Req(row, "PropertyValue", x => { year = Fm.Num(x) is { } n && !double.IsNaN(n) ? TypedValue.Create((int)Math.Round(n)) : Fm.Rewrap(x); _keep.Add(year); Go(); }, _best);
-                    });
-                }, _best, YearScope(team, TypedValue.Create(0)));
+                    if (found || c.Get() == null) return;
+                    found = true;
+                    var club = Fm.Rewrap(c); _keep.Add(club);
+                    var all = YearScope(club, team, TypedValue.Create(0));
+                    if (led.Count == 1) Season(club, "", all);
+                    void Each() => SeasonsOf(club, team, j, led.Count > 1, all);
+                    if (_whole) _seasons.Add(Each); else Each();
+                }, _best, false);
             }
             if (led.Count == 0) F.Eleven = new();
             Version++;
         }
 
-        private void Season(TypedValue team, string season, Bindings.Key scope)
+        private void SeasonsOf(TypedValue club, TypedValue team, Job j, bool more, Bindings.Key all)
         {
             bool have = false;
-            Req(team, "TeamContainer.AllTimeBestXI.AllTimeBestXITeam", v =>
+            Req(club, "AllTimeBestXI.AllTimeBestXISeasonList", v =>
+            {
+                var l = Fm.AsList(v);
+                if (l == null || have || Fm.N(l) == 0) return;
+                have = true;
+                Rows(l, 120, row =>
+                {
+                    string season = ""; TypedValue year = null; bool asked = false;
+                    void Go()
+                    {
+                        if (asked || season == "" || year == null || !InCharge(season, j.From, j.To)) return;
+                        asked = true;
+                        Season(club, season + (more ? "|" + j.Club : ""), YearScope(club, team, year));
+                    }
+                    Req(row, "DisplayValue", x => { season = Str(x); Go(); }, _best);
+                    Req(row, "PropertyValue", x => { year = Fm.Rewrap(x); _keep.Add(year); Go(); }, _best);
+                });
+            }, _best, all);
+        }
+
+        private void Season(TypedValue club, string season, Bindings.Key scope)
+        {
+            bool have = false;
+            Req(club, "AllTimeBestXI.AllTimeBestXITeam", v =>
             {
                 var l = Fm.AsList(v);
                 if (l == null || have || Fm.N(l) == 0) return;
@@ -554,18 +561,27 @@ internal static class ManagerPage
             }, _best, scope);
         }
 
-        private Bindings.Key YearScope(TypedValue team, TypedValue year)
+        private Bindings.Key YearScope(TypedValue club, TypedValue team, TypedValue year)
         {
-            _keep.Add(year);
-            return BindingUtils.BuildRequest(Fm.B, team).AddContext(Fm.Span("team"), team).AddContext(Fm.Span("year"), year).Root;
+            var place = ClubAsk.PlaceOf(club, team, year);
+            _keep.Add(place);
+            return place.Key;
         }
 
         private void TeamDone(float now)
         {
-            F.Led = _picks.Select(p => p.Season.Split('|')[0]).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
-            F.Eleven = BestEleven(_picks);
+            var (men, led) = Chosen(_picks, _whole, F.Began.Year);
+            if (men.Count == 0 && _seasons.Count > 0)
+            {
+                // nothing for all time after all: season by season
+                _best = new Answers("managerpage.eleven"); _whole = false;
+                foreach (var ask in _seasons) ask();
+                _seasons.Clear();
+                return;
+            }
+            F.Eleven = men; F.Led = led;
             Version++;
-            Note($"best eleven: {F.Eleven.Count} of {_picks.Count} picks in {F.Led.Count} seasons, {(now - _bestAt) * 1000:0} ms; not answered: {_best.Missing()}");
+            Note($"best eleven: {men.Count} men {string.Join(" ", led)}, of {_picks.Count} picks{(_whole ? ", FM's own for the club" : "")}, {(now - _bestAt) * 1000:0} ms; not answered: {_best.Missing()}");
         }
 
         private Bindings.Key TableScope()
@@ -644,7 +660,8 @@ internal static class ManagerPage
         }
         if (!Calm.MayRead("managerpage")) return;
         _ahead.Tick(now, false);
-        if (_ahead.MoreAt < 0 && now - _ahead.OpenedAt < 30f) return;
+        if (_ahead.MoreAt >= 0) _ahead.Team(now);   // the best eleven too: it is there when it is opened
+        if ((_ahead.MoreAt < 0 || _ahead.F.Eleven == null) && now - _ahead.OpenedAt < 30f) return;
         _ahead.Close();
         _ahead = null; _aheadDone = true;
     }
@@ -656,7 +673,8 @@ internal static class ManagerPage
         public VisualElement Tile, Grid, Layer;
         public bool Own, Left, Held;
         public bool Eleven;               // the second panel shows the best eleven
-        public float W, H;
+        public float W, H, PlaceAt;
+        public Rect Area;
         public Man Drawn; public int DrawnVersion = -1;
         public float DrawnAt;
         public readonly VisualElement[] Panels = new VisualElement[4];
@@ -666,11 +684,12 @@ internal static class ManagerPage
         public override VisualElement From => Tile;
         public override void Someone(float now)
         {
-            At = now; Drawn = null; DrawnVersion = -1; Eleven = false;
+            At = now; Drawn = null; DrawnVersion = -1; Eleven = _eleven;
             if (Layer != null) Fade.Hold(Layer, () => Drawn != null, HoldCap + 0.2f, 0.1f);
         }
     }
     private static Page _page;
+    private static bool _eleven;          // the view last chosen, kept from one manager to the next
 
     private static void DropPage()
     {
@@ -725,6 +744,7 @@ internal static class ManagerPage
         if (float.IsNaN(r.width) || r.width < 100) return;
         if (r.width < Wide) { Leave(p, $"the page is {r.width:0} units wide, under {Wide:0}"); return; }
         if (p.Layer == null || Math.Abs(p.W - r.width) > 1 || Math.Abs(p.H - r.height) > 1) Mount(p, r);
+        else if (now >= p.PlaceAt) { p.PlaceAt = now + (now - p.At < 2f ? 0.15f : 1f); Stand(p, Area(p)); }
         var m = p.Who.Shown;
         if (m == null) return;
         if (p.Drawn == m && p.DrawnVersion == m.Version && p.Colours == Outlier.Scale.Version) return;
@@ -732,7 +752,7 @@ internal static class ManagerPage
         if (p.Drawn == m && now - p.DrawnAt < 0.12f) return;
         bool first = p.Drawn == null;
         if (p.Eleven && m.F.Eleven == null) m.Team(now);
-        var cols = Columns(m.F, p.Eleven, () => { if (_page != p) return; p.Eleven = !p.Eleven; p.DrawnVersion = -1; p.DrawnAt = 0; });
+        var cols = Columns(m.F, p.Eleven, () => { if (_page != p) return; p.Eleven = _eleven = !p.Eleven; Note(p.Eleven ? "best eleven opened" : "tactics opened"); p.DrawnVersion = -1; p.DrawnAt = 0; });
         bool all = true;
         for (int i = 0; i < 4; i++)
         {
@@ -744,7 +764,7 @@ internal static class ManagerPage
             all = first;
         }
         p.Drawn = m; p.DrawnVersion = m.Version; p.Colours = Outlier.Scale.Version; p.DrawnAt = now;
-        if (first && _told < 14) { _told++; Note($"page shown {(now - p.At) * 1000:0} ms after FM's{(m != p.Who ? ", read before" : "")}; {p.W:0} x {p.H:0}"); }
+        if (first && _told < 14) { _told++; Note($"page shown {(now - p.At) * 1000:0} ms after FM's{(m != p.Who ? ", read before" : "")}; FM's grid {p.W:0} x {p.H:0} at {p.Grid.worldBound.x:0}, {p.Grid.worldBound.y:0}; ours {p.Area.width:0} x {p.Area.height:0} at {p.Area.x:0}, {p.Area.y:0}"); }
     }
 
     private static void Mount(Page p, Rect r)
@@ -755,13 +775,46 @@ internal static class ManagerPage
         p.Ex = new Extras(p.Grid);
         p.Grid.style.visibility = Visibility.Hidden;
         var l = p.Layer = new VisualElement { name = "olr-manager" };
-        l.style.position = Position.Absolute; l.style.left = r.x; l.style.top = r.y; l.style.width = r.width; l.style.height = r.height;
+        l.style.position = Position.Absolute;
         l.pickingMode = PickingMode.Ignore;
         p.Grid.hierarchy.parent.hierarchy.Add(l);
-        var x = Places(p.Own, r.width);
-        for (int i = 0; i < 4; i++) { p.Panels[i] = ManagerDraw.Panel(l, x[i].X, x[i].W, r.height); p.Signs[i] = null; }
+        for (int i = 0; i < 4; i++) { p.Panels[i] = ManagerDraw.Panel(l, 0, 0, 0); p.Signs[i] = null; }
+        p.Area = default;
+        Stand(p, Area(p));
         p.Drawn = null; p.DrawnVersion = -1;
         Fade.Hold(l, () => p.Drawn != null, HoldCap + 0.2f, 0.12f);
+    }
+
+    // The room the panels take on the screen: under the header from one side of the page to the other, the same for you as for others
+    // (FM's own grids are not: yours starts lower, right at the page list, and ends at the screen's edge). Only as far as the
+    // elements between FM's grid and the page reach, as those can cut off what is in them.
+    private static Rect Area(Page p)
+    {
+        var g = p.Grid.worldBound;
+        var e = _head?.El;
+        if (e?.panel == null || !e.areAncestorsAndSelfDisplayed) return g;
+        var t = e.worldBound;
+        if (float.IsNaN(t.width) || t.width < Wide) return g;
+        var shared = new HashSet<IntPtr>();
+        for (var a = e; a != null; a = a.hierarchy.parent) shared.Add(a.Pointer);
+        float x0 = t.x + ManagerDraw.Edges, x1 = t.xMax - ManagerDraw.Edges, y0 = t.yMax + 10, y1 = Math.Max(g.yMax, p.Grid.panel.visualTree.worldBound.yMax - 17);
+        for (var a = p.Grid.hierarchy.parent; a != null && !shared.Contains(a.Pointer); a = a.hierarchy.parent)
+        {
+            var b = a.worldBound;
+            if (float.IsNaN(b.width) || b.width < 1) return g;
+            x0 = Math.Max(x0, b.x); x1 = Math.Min(x1, b.xMax); y0 = Math.Max(y0, b.y); y1 = Math.Min(y1, b.yMax);
+        }
+        return x1 - x0 < Wide - 2 * ManagerDraw.Edges || y1 - y0 < g.height - 20 ? g : Rect.MinMaxRect(x0, y0, x1, y1);
+    }
+
+    private static void Stand(Page p, Rect to)
+    {
+        if (float.IsNaN(to.x) || Math.Abs(to.x - p.Area.x) + Math.Abs(to.y - p.Area.y) + Math.Abs(to.width - p.Area.width) + Math.Abs(to.height - p.Area.height) < 1f) return;
+        p.Area = to;
+        var g = p.Grid.worldBound; var r = p.Grid.layout; var s = p.Layer.style;
+        s.left = r.x + to.x - g.x; s.top = r.y + to.y - g.y; s.width = to.width; s.height = to.height;
+        var x = Places(p.Own, to.width);
+        for (int i = 0; i < 4; i++) { var c = p.Panels[i].style; c.left = x[i].X; c.width = x[i].W; c.height = to.height; }
     }
 
     // Where the columns stand, on FM's own grid: 27 cells, 15.75 between
@@ -781,7 +834,7 @@ internal static class ManagerPage
         public VisualElement El, Body, Actions, Layer;
         public readonly List<VisualElement> Hidden = new();
         public bool Left, Career;
-        public float W;
+        public float W, X;
         public Man Drawn; public int DrawnVersion = -1; public string Signed; public float DrawnAt;
         public Extras Ex;
         public int Looks;                 // how often the reputation, FM's own words, was looked for
@@ -833,15 +886,15 @@ internal static class ManagerPage
         if (_head != h || h.Left || h.El.panel == null || h.Who?.IsManager != true) return;
         var m = h.Who.Shown;
         if (m == null) return;
-        float w = h.El.worldBound.width, page = h.El.panel.visualTree.worldBound.width;
+        float w = h.El.worldBound.width, x = h.El.worldBound.x;
         if (float.IsNaN(w) || w < 100) return;
-        if (page < Wide + 59) { if (h.Layer != null) Restore(h); return; }
-        if (h.Layer == null || Math.Abs(h.W - w) > 1) { Restore(h); if (!MountHead(h, w)) { h.Left = true; return; } }
+        if (w < Wide) { if (h.Layer != null) Restore(h); return; }
+        if (h.Layer == null || Math.Abs(h.W - w) > 1 || Math.Abs(h.X - x) > 1) { Restore(h); if (!MountHead(h, w)) { h.Left = true; return; } }
         // FM writes the reputation a moment after it shows the header
         if (h.Drawn == m && h.Looks is > 0 and < 12 && now - h.DrawnAt > 0.25f) h.DrawnVersion = -1;
         if (h.Drawn == m && (h.DrawnVersion == m.Version || now - h.DrawnAt < 0.12f)) return;
         h.DrawnVersion = m.Version; h.DrawnAt = now;
-        DrawHead(h, m, page);
+        DrawHead(h, m);
         h.Drawn = m;
     }
 
@@ -857,7 +910,7 @@ internal static class ManagerPage
         if (btn.width is > 40 and < 260 && btn.height is > 12 and < 60) { h.BtnW = btn.width; h.BtnH = btn.height; }
         foreach (var e in h.Hidden) e.style.display = DisplayStyle.None;
         h.Body.pickingMode = PickingMode.Ignore;
-        h.W = w;
+        h.W = w; h.X = h.El.worldBound.x;
         h.Ex = new Extras(h.El);
         var l = h.Layer = new VisualElement { name = "olr-manager-header" };
         l.style.position = Position.Absolute; l.style.left = 0; l.style.right = 0; l.style.top = 0; l.style.bottom = 0;
@@ -867,15 +920,14 @@ internal static class ManagerPage
         return true;
     }
 
-    private static void DrawHead(Head h, Man m, float page)
+    private static void DrawHead(Head h, Man m)
     {
         var f = m.F;
         var at = h.El.worldBound;
-        // the boxes stand over the panels below: the page's own 29.5 from each side
-        var x = Places(f.Own, page - 59f);
-        for (int i = 0; i < 4; i++) x[i] = (x[i].X + 29.5f - at.x, x[i].W);
-        float from = ManagerDraw.Portrait - at.x;
-        x[0] = (from, x[0].X + x[0].W - from);
+        // the boxes stand over the panels below (Area), all from where the page itself starts: right of the page list, where it is up
+        var x = Places(f.Own, at.width - 2 * ManagerDraw.Edges);
+        for (int i = 0; i < 4; i++) x[i] = (x[i].X + ManagerDraw.Edges, x[i].W);
+        x[0] = (ManagerDraw.Portrait, x[0].X + x[0].W - ManagerDraw.Portrait);
         float top = Mathf.Max(0, (at.height - ManagerDraw.BoxH) / 2f);
         string rep = "";
         try { rep = Fm.Text(h.El.Q("ManagersRepString", (string)null)?.TryCast<TextElement>()?.text ?? ""); } catch { }
@@ -891,7 +943,7 @@ internal static class ManagerPage
             Career = h.Career, CanSwitch = f.Team != "" && (clubs > 1 || f.Num("NumberOfNationsManaged") > 0 && clubs > 0) && f.Num("TotalGamesPlayed") > 0,
         };
         d.Switch = () => { if (_head != h) return; h.Career = !h.Career; h.DrawnVersion = -1; h.DrawnAt = 0; h.Signed = null; };
-        string sign = string.Join("|", new[] { d.Name, d.Role, d.Nation, d.Born, d.Reputation, d.Caps, d.League, d.Place, d.Points, d.Diff, d.Played, d.Career.ToString(), d.CanSwitch.ToString(), f.Team, (d.Club != null).ToString(), (d.Club as Link)?.Raw, f.JobFrom.ToString(), $"{f.SpellW}/{f.SpellD}/{f.SpellL}", (m.Nation != null).ToString(),
+        string sign = string.Join("|", new[] { d.Name, d.Role, d.Nation, d.Born, d.Reputation, d.Caps, d.League, d.Place, d.Points, d.Diff, d.Played, d.Career.ToString(), d.CanSwitch.ToString(), f.Team, (d.Club != null).ToString(), (d.Club as Link)?.Raw, f.JobFrom.ToString(), (m.Nation != null).ToString(),
             new string(f.Form.ToArray()), f.Settled.ToString(), f.Today.ToString() }.Concat(Header_.Select(f.Text)).Concat(Terms.Select(t => f.Text(f.Contract + t))));
         if (sign == h.Signed) return;
         h.Signed = sign;
@@ -926,7 +978,7 @@ internal static class ManagerPage
         }
 
         public uint Attribute(double v) => Outlier.Scale.Attr((float)v);
-        public void Click(VisualElement at, Action what) => Slots.Click(at, what, _keep);
+        public void Click(VisualElement at, Action what) { Slots.Click(at, what, _keep); ClubView.Light(_keep, at, Hex(0x9DB9DA, .16f)); }
 
         public void Badge(VisualElement at, float size, object tag)
         {
