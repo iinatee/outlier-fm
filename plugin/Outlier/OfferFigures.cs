@@ -217,6 +217,9 @@ internal static class OfferFigures
 
     // ---- the notes beside the terms
 
+    // FM writes "Star Player (Recommended)" in a drop-down for the playing time "Star Player"
+    public static string PlayingTime(string chosen) => Regex.Replace(Clean(chosen ?? ""), @"\s*\([^()]*\)$", "");
+
     public static string Plain(string text) => Clean(text ?? "");
 
     // "10%" and nothing else: among a contract's clauses only the yearly rise is one
@@ -280,41 +283,6 @@ internal static class OfferFigures
     {
         var m = Regex.Match(Clean(text ?? ""), @"transfer window (?:starting|opening|starts|opens) on (?:\p{L}+,? )?(\d{1,2})(?:st|nd|rd|th)?(?: of)? (\p{L}{3,}),? (\d{4})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return m.Success ? $"{m.Groups[1].Value} {m.Groups[2].Value} {m.Groups[3].Value}" : "";
-    }
-
-    public enum Left { Fits, Frees, Over }
-
-    // what a deal does to the wage budget left: frees some of it, goes over what is left, or fits
-    public static (string Amount, Left State) Budget(string before, string after)
-    {
-        if (!Money(Minus(before, out bool under), out double b, out string ub) || !Money(Minus(after, out bool over), out double a, out string ua) || ua != ub) return ("", Left.Fits);
-        if (under) b = -b;
-        if (over) a = -a;
-        double by = a < 0 ? -a : a - b;
-        if (by < 0.5) return ("", Left.Fits);
-        return ($"{Short(by, Sign(Minus(after, out _)))} {Period(ua)}".Trim(), a < 0 ? Left.Over : Left.Frees);
-    }
-
-    // The wage budget once the deal is done: the amount as FM writes it, how much of a bar it fills and where the budget stood
-    // before (from 0 to 1, of the larger of the two), and the difference in words. "" as the amount when FM's texts can't be read.
-    public static (string Amount, float Share, float Was, string Change, bool Over) After(string before, string after)
-    {
-        if (!Money(Minus(after, out bool over), out double a, out string ua)) return ("", 0, 0, "", false);
-        string shown = Clean(after), sign = Sign(Minus(after, out _));
-        if (over) return (shown, 0, 0, $"{Short(a, sign)} {Period(ua)}".Trim() + " over the wage budget", true);
-        if (!Money(Minus(before, out bool under), out double b, out string ub) || ub != ua) return (shown, 0, 0, "", false);
-        if (under) b = 0;   // the budget was overspent already: the deal frees all that is left
-        double most = Math.Max(a, b);
-        if (most <= 0) return (shown, 0, 0, "", false);
-        string change = under ? "" : Math.Abs(a - b) < 0.5 ? "The same as before it" : $"{Short(Math.Abs(a - b), sign)} {(a < b ? "less" : "more")} than before it";
-        return (shown, (float)(a / most), (float)(b / most), change, false);
-    }
-
-    private static string Minus(string text, out bool minus)
-    {
-        string s = Clean(text ?? "");
-        minus = Regex.IsMatch(s, @"^\D{0,3}[-\u2212\u2013]\D{0,3}\d");
-        return minus ? Regex.Replace(s, @"^(\D{0,3})[-\u2212\u2013]", "$1") : s;
     }
 
     // ---- success rates FM leaves empty

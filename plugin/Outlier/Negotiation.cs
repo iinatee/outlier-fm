@@ -18,8 +18,8 @@ namespace Outlier;
 //  * the player's key figures over them, where the terms leave the room for it;
 //  * small notes in FM's own rows: the player's value before the fee, the wage against the present one, how much longer the
 //    contract is, what a yearly rise comes to, what a bonus per appearance comes to in all, when the window opens;
-//  * beside what a transfer costs, how far it is over the budget;
-//  * the data score in the player's report, and the wage budget after the deal.
+//  * under each budget, and beside what a transfer costs, what this deal leaves of it (BudgetRule.cs);
+//  * the data score in the player's report.
 // Their room is part of FM's page from its first frame, so nothing moves when they are filled.
 //
 // A loan has no squad table: its terms need the whole page (negotiation.py keeps the place on the transfer page only).
@@ -33,6 +33,7 @@ namespace Outlier;
 internal static class Negotiation
 {
     private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees", Score = "olr-neg-score";
+    private const string Spent = "olr-neg-spent", AfterFee = "olr-nb-after-transfer", AfterWage = "olr-nb-after-wage";
     // 0.10.15 (Nathan 22 Dec 18:51, on every screen of the skin: "They need to be instant"): his transfer page was held for the
     // whole of the 0.9 s this was, and what it waited for is not known (the log names it now)
     private const float HoldCap = 0.3f;
@@ -107,6 +108,7 @@ internal static class Negotiation
     private static Person _who;
     private static string _promisedBy = "", _promised = "";   // the playing time agreed on the promises page, for the contract page after it
     private static string _name = "", _status = "", _wage = "", _now = "", _end = "", _length = "", _rise = "", _before = "", _after = "";
+    private static string _takes = "", _present = "", _funds = "", _fees = "", _left = "", _later = "", _keeps = "";   // FM's budget figures (Read)
     private static string _fee = "", _value = "", _budget = "", _cost = "", _total = "", _club = "", _window = "";
     private static string _bonus = "", _agent = "", _average = "", _nextTime = "";   // what is paid at once; FM's average wage for the playing time; the playing time promised for next season
     private static bool _loan, _buying;
@@ -154,7 +156,7 @@ internal static class Negotiation
         return false;
     }
 
-    private static void Begin() { Drop(); _openedAt = Time.realtimeSinceStartup; _next = _find = 0; }
+    private static void Begin() { Drop(); if (!Off) AskSide(Time.realtimeSinceStartup); _openedAt = Time.realtimeSinceStartup; _next = _find = 0; }
 
     // the first of these that can be held out of sight
     private static bool Hold(float dur, params VisualElement[] of)
@@ -196,6 +198,7 @@ internal static class Negotiation
     {
         Drop(); Places.Clear(); _panel = _held = null;
         Pays = new(); Next.Clear(); PayAsk.Clear(); Fm.Release(PayHandles); _paysOf = -1; _payVer++;
+        _us = _team = null; _sideAt = -99; _sideFor = -1;
         ForgetCrew();
         _promisedBy = "";
     }
@@ -225,6 +228,7 @@ internal static class Negotiation
         _who = null; _ready = _logged = _answered = false; _at = default;
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
         _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
+        _takes = _present = _funds = _fees = _left = _later = _keeps = ""; _wages = _spend = new();
         _loan = _buying = false; _dept = null; _deptOf = null; _rowsOf = _dealOf = _keysOf = null;
     }
 
@@ -376,8 +380,17 @@ internal static class Negotiation
             if (_kind != Kind.Transfer) Awaited.Add((Score, _grid, ScoreKey, ScoreDraw));
         }
         foreach (var p in Parts) p.Keeps = p.Box.Pointer == _table.Pointer;
-        if (_kind == Kind.Transfer) Awaited.Add((Over, _terms, OverKey, OverDraw));
-        else if (_kind != Kind.Promises) Awaited.Add((Frees, _grid, FreesKey, FreesDraw));
+        if (_kind == Kind.Transfer)
+        {
+            Awaited.Add((Over, _terms, OverKey, OverDraw));
+            Awaited.Add((AfterFee, _grid, () => _spend.Key + _buying, box => DealView.Budget(box, _spend, _spend.Over ? "over budget" : _buying ? "left after this" : "after the sale", SpendTip, Bad, Good)));
+            Awaited.Add((AfterWage, _grid, () => _wages.Key + _buying + _now, box => DealView.Budget(box, _wages, !_buying ? "after the sale" : (_wages.Over ? "over at " : "left at ") + Pounds(_now), WagesTip, Bad, Good)));
+        }
+        else if (_kind != Kind.Promises)
+        {
+            Awaited.Add((Frees, _grid, () => _wages.Key + Ours, WageDraw));
+            Awaited.Add((Spent, _grid, () => _spend.Key + _left, FeeDraw));
+        }
     }
 
     private static void Part_(VisualElement box, Func<string> key, Action<VisualElement> draw) { box.Clear(); Parts.Add(new Part { Box = box, Key = key, Draw = draw }); }
@@ -394,7 +407,7 @@ internal static class Negotiation
     {
         if (_logged) return;
         _logged = true;
-        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, verdict {_verdict?.Word}, room over it {_room:0}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
+        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before}, takes {_takes}, present {_present} -> {(_wages.Known ? (_wages.Over ? "over by " : "") + _wages.ThenText : "not known")} (FM's {_after}); transfer budget {_funds}, takes {_fees}, later {_later} -> {(_spend.Known ? (_spend.Over ? "over by " : "") + _spend.ThenText : "not known")} (FM's {_left}), share of sales kept {_keeps}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, {Pays.Count(p => p.Stars.Known)} of the squad's, verdict {_verdict?.Word}, room over it {_room:0}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------------
@@ -476,22 +489,20 @@ internal static class Negotiation
             _fee = _loan ? "" : List("transfer-base-clauses-list").Select(t => t.Amount).FirstOrDefault(a => a != "") ?? "";
             _cost = _loan ? "" : Cost("Text_TransferCostValue");
             _total = _loan ? "" : Cost("Text_TotalCostValue");
-            if (!slow) return;
-            _value = Worth("TransferValueRow");
-            _budget = _buying ? Money(Fig("olr-fig-budget")) : "";
-            if (_buying && _budget == "") _budget = Money(Fig("olr-fig-budget-buyer"));
-            _window = "";
-            foreach (var s in TextsIn(Spot(_grid, "comments-list"))) if (OfferFigures.WindowDate(s) is { Length: > 0 } d) { _window = d; break; }
+            if (slow) ReadTransfer();
+            Budgets();
             return;
         }
-        _before = Fig("olr-fig-before"); _after = Fig("olr-fig-after");
+        _before = Fig("olr-fig-before"); _after = Fig("olr-fig-after"); _takes = Fig("olr-fig-takes"); _present = Fig("olr-fig-present");
+        _funds = Fig("olr-fig-funds"); _fees = Fig("olr-fig-fees"); _left = Fig("olr-fig-left"); _later = Fig("olr-fig-later");
+        Budgets();
         if (slow) _value = Worth("tranfser-value");   // (FM's spelling)
         if (_kind == Kind.Promises)
         {
             _wage = _now;
-            _status = Chosen(Fixed("playing-time-promise"));
+            _status = OfferFigures.PlayingTime(Chosen(Fixed("playing-time-promise")));
             if (_status != "") { _promisedBy = _name; _promised = _status; }
-            _nextTime = Chosen(List("future-playing-times-list").FirstOrDefault());
+            _nextTime = OfferFigures.PlayingTime(Chosen(List("future-playing-times-list").FirstOrDefault()));
             return;
         }
         _wage = Fixed("wage-term")?.Amount ?? "";
@@ -506,6 +517,36 @@ internal static class Negotiation
         // the only bare percentage among the clauses is the yearly rise
         var rises = List("add-on-list").Select(t => t.Chosen).Where(OfferFigures.BarePercent).ToList();
         _rise = rises.Count == 1 ? rises[0] : "";
+    }
+
+    private static void ReadTransfer()
+    {
+        _value = Worth("TransferValueRow");
+        _budget = _loan ? "" : Money(Fig("olr-fig-budget"));
+        if (_buying && _budget == "") _budget = Money(Fig("olr-fig-budget-buyer"));
+        _keeps = Ours ? Fig("olr-fig-keeps") : "";
+        _window = "";
+        foreach (var s in TextsIn(Spot(_grid, "comments-list"))) if (OfferFigures.WindowDate(s) is { Length: > 0 } d) { _window = d; break; }
+    }
+
+    // What the deal does to the two budgets. A transfer has no contract yet: it counts the present wage, and says so. A sale
+    // gives the part of the fee the board lets the transfer budget keep, and the wage. A loan's costs aren't among these.
+    private static BudgetRule.Impact _wages = new(), _spend = new();
+    private static void Budgets()
+    {
+        // whose player it is isn't known before the squad is; a loan has its own costs
+        if (_loan || !PaysReady) { _wages = new(); _spend = new(); return; }
+        if (_kind != Kind.Transfer)
+        {
+            // one of ours: the present contract goes. When FM doesn't say what it takes nothing is shown, for it would be wrong
+            _wages = BudgetRule.Of(_before, _takes, !Ours ? "" : _present == "" ? "?" : _present);
+            _spend = Ours ? new() : BudgetRule.Of(_funds, _fees);
+            return;
+        }
+        string wages = TextsIn(Spot(_grid, AfterWage)?.hierarchy.parent).FirstOrDefault(s => OfferFigures.Money(s, out _, out _)) ?? "";
+        if (_buying) { _wages = BudgetRule.Of(wages, _now); _spend = BudgetRule.Of(_budget, _cost); }
+        else if (!Ours) { _wages = new(); _spend = new(); }
+        else { _wages = BudgetRule.Gain(wages, Amount(_now)); _spend = BudgetRule.Gain(_budget, Amount(_fee) * OfferFigures.Percent(_keeps) / 100); }
     }
 
     private static string Chosen(Term t) => t?.Chosen is { } s && s != "None Selected" ? s : "";
@@ -537,6 +578,26 @@ internal static class Negotiation
     // FM's star ratings, in half stars: what the coaches and scouts make of the player beside our squad
     private static readonly string[] StarPaths = { "CurrentAbilityStarRange.MinValue", "CurrentAbilityStarRange.MaxValue", "PotentialAbilityStarRange.MinValue", "PotentialAbilityStarRange.MaxValue" };
 
+    // Our manager and our team. FM never sends an ask for ability stars without both around it (tools/fm-names,
+    // reference-contexts: a player is worth so many stars to a team), so in 0.10.15 and 0.10.16 no star was ever answered.
+    private static TypedValue _us, _team;
+    private static float _sideAt = -99;
+    private static void AskSide(float now)
+    {
+        if (now - _sideAt < 2f) return;
+        _sideAt = now;
+        Fm.Once("game.GameCurrentManager", v => { if (v?.Get() != null) _us = Fm.Rewrap(v); });
+        Fm.Once("game.GameCurrentManagerClubTeam", v => { if (v?.Get() != null) _team = Fm.Rewrap(v); });
+    }
+
+    // made anew for each reading: FM may have cleared one nothing is asked from any more
+    private static Bindings.Key Side()
+    {
+        if (_us == null || _team == null) return default;
+        try { return BindingUtils.BuildRequest(Fm.B, _team).AddContext(Fm.Span("team"), _team).AddContext(Fm.Span("human"), _us).Root; }
+        catch (Exception e) { Note("no team to ask the stars for: " + Settings.FirstLine(e.Message)); return default; }
+    }
+
     // The player's statistics, asked from FM as the comparison screen's are.
     private static void AskWho(string name, float now)
     {
@@ -551,12 +612,12 @@ internal static class Negotiation
         try { w.Obj = src.Get(); } catch { }
         // which of these FM answers at all is learned for the session, per kind of page (Answers): none of them is waited out
         w.Asks = new Answers("talks " + _kind);
-        void Q(string path, Action<TypedValue> sink)
+        void Q(string path, Action<TypedValue> sink, Bindings.Key scope = default)
         {
             bool done = false;
             w.Asks.Sent(path);
             void Got() { if (done) return; done = true; w.Asks.In(path); }
-            try { Handles.Add(Fm.Request(src, path, v => { Got(); try { sink(v); } catch { } })); } catch { Got(); }
+            try { Handles.Add(Fm.Request(src, path, v => { Got(); try { sink(v); } catch { } }, scope)); } catch { Got(); }
         }
         Q("Name", v => { var s = v?.AsString() ?? ""; if (s != "") w.Raw = s; });
         if (_kind == Kind.Staff)
@@ -573,7 +634,8 @@ internal static class Negotiation
         for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
         for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN)); }
-        for (int i = 0; i < StarPaths.Length; i++) { int si = i; Q(StarPaths[i], v => w.StarHalves[si] = Fm.Num(v) ?? double.NaN); }
+        var side = Side();
+        if (side.IsValid()) for (int i = 0; i < StarPaths.Length; i++) { int si = i; Q(StarPaths[i], v => w.StarHalves[si] = Fm.Num(v) ?? double.NaN, side); }
         // the playing time on offer; without one, the present contract's
         if (_kind == Kind.Contract)
             foreach (var p in new[] { "ContractEditSession.agreedplayingtime.DisplayValue", "PreContractPromisesEditSession.agreedplayingtime.DisplayValue" })
@@ -607,14 +669,18 @@ internal static class Negotiation
     private static List<Pay> Pays = new();          // the last complete reading
     private static readonly List<Pay> Next = new(); // the one under way
     private static readonly Queue<Pay> PayAsk = new();
-    private static int _paysOf = -1, _payVer;
+    private static int _paysOf = -1, _payVer, _sideFor = -1;
+    private static float _sideFrom;             // since when the wages wait for our team
+    private static Bindings.Key _paySide;
     private static float _paysAt, _payChanged;
 
     private static void AskPays(float now)
     {
         if (Squad.Players.Count > 0 && PayAsk.Count == 0 && Next.Count == 0 && (_paysOf != Squad.Version || (_place != null && now - _paysAt > 120f)))
         {
+            if (_us == null || _team == null) { AskSide(now); if (_sideFor != Squad.Version) { _sideFor = Squad.Version; _sideFrom = now; } if (now - _sideFrom < 1.5f) return; }
             _paysOf = Squad.Version; _paysAt = _payChanged = now;
+            _paySide = Side();
             Fm.Release(PayHandles);
             foreach (var p in Squad.Players) { var x = new Pay { Name = p.Name, Raw = p.Raw, Obj = p.Obj }; Next.Add(x); PayAsk.Enqueue(x); }
         }
@@ -636,16 +702,16 @@ internal static class Negotiation
             var x = PayAsk.Dequeue();
             var src = Fm.AsTyped(x.Obj);
             if (src == null) continue;
-            void Q(string path, Action<TypedValue> sink, bool needed = true)
+            void Q(string path, Action<TypedValue> sink, bool needed = true, Bindings.Key scope = default)
             {
                 bool done = !needed;
                 if (needed) x.Asked++;
-                try { PayHandles.Add(Fm.Request(src, path, v => { if (!done) { done = true; x.Got++; } _payChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { if (needed) x.Got++; }
+                try { PayHandles.Add(Fm.Request(src, path, v => { if (!done) { done = true; x.Got++; } _payChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } }, scope)); } catch { if (needed) x.Got++; }
             }
             Q("FullContract.Wage.DisplayValue", v => { var s = Clean(v?.AsString()); if (OfferFigures.Money(s, out _, out _)) x.Wage = s; });
             Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (s != "") x.Status = s; });
             Q("UniqueId", v => x.Unique = Number(v), false);
-            for (int i = 0; i < 2; i++) { int si = i; Q(StarPaths[i], v => x.StarHalves[si] = Fm.Num(v) ?? double.NaN); }
+            if (_paySide.IsValid()) for (int i = 0; i < 2; i++) { int si = i; Q(StarPaths[i], v => x.StarHalves[si] = Fm.Num(v) ?? double.NaN, false, _paySide); }
             _payChanged = now;
         }
     }
@@ -1068,32 +1134,42 @@ internal static class Negotiation
         Fit(lines.Count + (none == "" ? 0 : 1), 0);
     }
 
-    // ---- over the budget, freed of the budget -----------------------------------------------------------------------------------
+    // ---- what the deal does to the budgets -----------------------------------------------------------------------------------
 
-    private static string OverKey() => $"{_cost}|{_budget}|{_loan}";
+    // what is under the mouse on the transfer page: the sum, and what it leaves open
+    private static Tip.Info SpendTip() => Sum("Transfer Budget", _spend, _buying ? "This offer" : $"{_keeps} of the fee", _buying
+        ? "What this offer takes now. Later instalments and add-ons come on top." : "The part of the fee your board adds to the budget.");
+    private static Tip.Info WagesTip() => Sum("Wage Budget", _wages, "The present wage", _buying ? "No contract is agreed yet, so this counts the present wage." : null);
+    private static Tip.Info Sum(string title, BudgetRule.Impact i, string by, string note) =>
+        new Tip.Info { Title = title, Accent = Pop, Note = note }.Row("Left now", i.NowText).Row(by, i.ByText).Row(i.Over ? "Over budget by" : "Left after", i.ThenText, i.Over ? Bad : i.Frees ? Good : Text);
+
+    private static string OverKey() => $"{_spend.Key}|{_buying}";
     private static void OverDraw(VisualElement box)
     {
-        if (_loan || !OfferFigures.Money(_cost, out double c, out _) || !OfferFigures.Money(_budget, out double b, out _) || c <= b) return;
-        var l = Lbl(DealView.Sheet(box), $"{OfferFigures.Short(c - b, OfferFigures.Sign(_cost))} over budget", 16, Bad, true);
+        if (!_buying || !_spend.Known) return;
+        var l = Lbl(DealView.Sheet(box), _spend.Over ? $"{_spend.ThenText} over budget" : $"{_spend.ThenText} left after this", 16, _spend.Over ? Bad : Soft, true);
         l.style.marginLeft = 12; l.style.whiteSpace = WhiteSpace.NoWrap;
     }
 
-    private static string FreesKey() => $"{_before}|{_after}|{Ours}|{Scale.Version}";
-    private static void FreesDraw(VisualElement box)
+    // FM's rows that say the same as these are put away, and stay when there is nothing to show instead
+    private static void WageDraw(VisualElement box)
     {
-        // a player signed from another club has the transfer's lines under these: one line, and only when it is worth one
-        if (_kind == Kind.Contract && Ours)
-        {
-            var d = OfferFigures.After(_before, _after);
-            if (d.Amount != "") DealView.After(box, d.Amount, d.Share, d.Was, d.Change, Bad, d.Over);
-            return;
-        }
-        var (amount, state) = OfferFigures.Budget(_before, _after);
-        if (state == OfferFigures.Left.Fits) return;
-        var r = Row(DealView.Sheet(box));
-        r.style.marginTop = 6; r.style.marginLeft = 10; r.style.marginRight = 10; r.style.alignItems = Align.Center;
-        bool frees = state == OfferFigures.Left.Frees;
-        Words_(r, frees ? new[] { ($"Frees {amount}", true), (" of the wage budget", false) } : new[] { ($"{amount} over", true), (" the wage budget", false) }, frees ? Good : Bad);
+        Rows_(!_wages.Known, "olr-nb-remaining");
+        Rows_(!_wages.Known || Ours, "olr-nb-cost", "olr-nb-present");
+        if (_wages.Known) DealView.Budget(box, _wages, Bad, Good);
+    }
+
+    private static void FeeDraw(VisualElement box)
+    {
+        // FM has its own figure for what is left: were it another one, its rows are the ones to believe
+        bool known = _spend.Known && BudgetRule.Same(_spend, _left);
+        Rows_(!known, "olr-nb-fees", "olr-nb-funds", "olr-nb-left");
+        if (known) DealView.Budget(box, _spend, Bad, Good);
+    }
+
+    private static void Rows_(bool shown, params string[] names)
+    {
+        foreach (var n in names) if (Spot(_grid, n) is { } e) e.style.display = shown ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : DisplayStyle.None;
     }
 
     private static void Words_(VisualElement row, (string Text, bool Strong)[] words, Color? strong = null)
