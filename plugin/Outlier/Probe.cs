@@ -280,7 +280,11 @@ internal static class Fm
 
     // Read a path relative to a value FM handed us (e.g. one player from a list).
     // Returns a handle so the binding can be released once answered.
-    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink)
+    // scope: the binding scope to ask from (Scope below). Some figures need more than the value they are read from: a player's
+    // Goals and AverageRating need the team and the year of the page. FM looks for those by name from the ask upwards, and an
+    // ask that lacks one is never sent, so it is never answered either (27.2.1, Bindings.GetContextInfo). An ask with no scope
+    // stands alone and has none of them.
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default)
     {
         var owner = new Il2CppSystem.Object();
         IntPtr me = IntPtr.Zero;
@@ -294,8 +298,27 @@ internal static class Fm
         Owned[me] = new object[] { owner, act, cb };
         Waiting[me] = System.Diagnostics.Stopwatch.GetTimestamp();
         if (Waiting.Count > _pruneAt) Prune();
-        var key = BindingUtils.Request(B, source, path, owner, cb);
+        var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, owner, cb) : BindingUtils.Request(B, source, path, owner, cb);
         return (key, cb);
+    }
+
+    // The scope FM's own rows inside an element are read in (for Request), and which of the named values can be found from it.
+    public static Bindings.Key Scope(UnityEngine.UIElements.VisualElement e, out string found, params string[] names)
+    {
+        var has = new List<string>();
+        Bindings.Key key = default;
+        try
+        {
+            key = BindingUtils.GetViewKey(e);
+            foreach (var name in names)
+            {
+                var span = Span(name);
+                if (key.IsValid() && B.FindContext(ref key, ref span).IsValid()) has.Add(name);
+            }
+        }
+        catch (Exception x) { Out.Line($"scope: {Settings.FirstLine(x.Message)}"); }
+        found = has.Count == 0 ? "none" : string.Join(", ", has);
+        return key;
     }
 
     // 0.7.64: Outlier's requests FM has not answered yet, with when each was asked (for "screenfill:" and "calm:").
