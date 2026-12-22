@@ -94,7 +94,7 @@
   border-color: rgba(227, 232, 238, 0.2);
 }
 
-.olr-ov-label {
+.olr-ov-label.olr-ov-label {
   flex-shrink: 0;
   margin-right: 10px;
   font-size: 13px;
@@ -118,7 +118,7 @@
 }
 
 /* the nation, in FM's cell, as the other values */
-.olr-ov-cell .body-md-strong {
+.olr-ov-cell .body-md-strong.body-md-strong.body-md-strong {
   -unity-font-style: normal;
 }
 
