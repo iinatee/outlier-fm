@@ -27,6 +27,24 @@ namespace Outlier;
 // lists once (WageMix.Key), within Idle's budget. A player's group comes from the contract's squad status
 // (FullContract.AgreedPlayingTime.DisplayValue, FM's own cell for it), the same names as FM's wage table rows; the log
 // compares each group's players with FM's count.
+//
+// 0.10.14 (Nathan 22 Dec 01:36 on 0.10.13: "Add more information to the wages screen & replace the whole table with an
+// outlier version"; 02:13 he picked "Build it as drawn": screens/wages/v1-wages-table-before-and-after.png and
+// v1-wages-group-before-and-after.png). FM's table is replaced for good by Outlier's page under the bar:
+//  * all groups: on the left "By player type", FM's rows in the bar's groups (players, basic wages with a bar, share of the
+//    bill, lowest, average, highest, advised maximum, the highest as a share of it, room left), types with no players on
+//    one line; on the right the wage budget, all of it (each group, bonuses and other pay, what is left), a player on
+//    average in each group, and the committed wage total;
+//  * a group clicked: its players (picture and FM's card, position, age, squad status, basic wage, share of the group,
+//    share of his type's advised maximum, contract end, years left) and its player types; on the right the group at a
+//    glance and when its contracts end, season by season. The same group again, or "All groups", goes back.
+// FM's header above stays FM's, tidied: its figures no longer squeezed onto their labels (its column was shrunk by the
+// table under it, which is 100% high), "of the wage budget used" under the percentage, the three figures in thirds and
+// FM's Adjust Wage Budget button on their line. Lowest, average and advised maximum are FM's own row properties, found
+// by name from FM's list of them (WageTable.PickPath; the log names them); where one is missing, lowest comes from the
+// players' contracts and average from the total, and the advised columns are left out. The budget figures are read from
+// FM's own header texts. FM's table is kept out of sight (not out of the layout) until Outlier's page is built, and comes
+// back if nothing is built in 8 s.
 internal static class FinanceWages
 {
     private const string FrameName = "tile-states-finances_wages-frame";
@@ -39,8 +57,12 @@ internal static class FinanceWages
         public double Num = double.NaN;
         public string Text = "";
         public int Got;
+        // 0.10.14: lowest, average, highest, advised maximum: FM's number and the money in its text, then in money
+        public readonly double[] N = { double.NaN, double.NaN, double.NaN, double.NaN }, T = { double.NaN, double.NaN, double.NaN, double.NaN };
+        public double Low = double.NaN, Avg = double.NaN, High = double.NaN, Adv = double.NaN;
     }
-    private const int Asks = 4;
+    private const int VLow = 0, VAvg = 1, VHigh = 2, VAdv = 3;
+    private static int _asks = 5;   // a row's asks (Ask): 4, HighestBasicWage, and each of FM's other columns found (Discover)
 
     private static VisualElement _frame, _box;
     private static StreamedListView _table;
@@ -54,7 +76,7 @@ internal static class FinanceWages
 
     private static readonly Color[] Colours = { Hex(0x3CC4F5), Hex(0x8478E0), Hex(0x9DB9DA), Hex(0xFFD60A), Hex(0x6B7686) };
 
-    private static void Note(string s) { if (_notes++ < 30) Out.Line("financewages: " + s); }   // 0.10.13: 30 (the groups' lists add a few)
+    private static void Note(string s) { if (_notes++ < 40) Out.Line("financewages: " + s); }   // 0.10.14: 40 (the page's own lines)
 
     public static void Notice(VisualElement frame)
     {
@@ -71,13 +93,14 @@ internal static class FinanceWages
         Fm.Release(Handles);
         Rows.Clear(); ToAsk.Clear();
         try { _box?.RemoveFromHierarchy(); } catch { }
-        try { _pane?.RemoveFromHierarchy(); } catch { }
-        try { if (_table != null) _table.style.display = StyleKeyword.Null; } catch { }
+        try { _body?.RemoveFromHierarchy(); } catch { }
+        ShowFmTable();
         _frame = _box = null; _table = null;
         _src = IntPtr.Zero; _count = -1; _tries = 0; _builtVer = -1;
         DropPeople();
-        _pane = _paneHead = _paneCols = _paneList = _paneView = null;
-        _sel = -1; _groups = null; Parts.Clear(); Items.Clear(); Keep.Clear(); ToDraw.Clear();
+        _body = _left = _leftView = _right = _rightIn = null; _shown = _redraw = false; _wide = -1; _setupAt = 0;
+        _tidied = false; _btn = _details = null; _btnW = 0; _hdrKey = ""; _cur = _bud = _rem = _com = double.NaN; _nextTxt = ""; _period = "";
+        _sel = -1; _groups = null; _lines = null; Parts.Clear(); Items.Clear(); Keep.Clear(); ToDraw.Clear();
     }
 
     public static void Tick(float now)
@@ -99,6 +122,8 @@ internal static class FinanceWages
                 while (PToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < pUntil)) { first = false; AskPerson(PToAsk.Dequeue()); }
                 if (PToAsk.Count == 0) _pAskedAt = now;
             }
+            // 0.10.14: a group chosen or left (drawn here, after the click)
+            if (_redraw) { _redraw = false; DrawBody(); }
             // a chosen group's rows, a few a frame (the first ones at once)
             if (ToDraw.Count > 0) DrawSome();
             if (now < _next) return;
@@ -111,8 +136,8 @@ internal static class FinanceWages
         {
             _broken = true;
             try { _box?.RemoveFromHierarchy(); } catch { }
-            try { _pane?.RemoveFromHierarchy(); } catch { }
-            try { if (_table != null) _table.style.display = StyleKeyword.Null; } catch { }   // 0.10.13: FM's table back
+            try { _body?.RemoveFromHierarchy(); } catch { }
+            ShowFmTable();   // 0.10.13: FM's table back
             Fm.Release(Handles); Fm.Release(PHandles);
             _frame = null;
             Out.Line("financewages: off for this session: " + Hover.FirstLine(e.Message));
@@ -135,22 +160,38 @@ internal static class FinanceWages
         _box = new VisualElement { name = "olr-wage-mix" };
         _box.style.flexShrink = 0;
         _box.style.alignSelf = Align.Stretch;
-        _box.style.marginBottom = 16;
+        _box.style.marginBottom = 14;
         _box.style.display = DisplayStyle.None;   // until there is something to show
         _frame.hierarchy.Insert(_frame.hierarchy.IndexOf(_table), _box);
-        MountPane();
-        Note("bar added over FM's wage table");
+        MountBody();
+        // 0.10.14: FM's table out of sight while Outlier's page is made (still laid out and bound: its rows are read)
+        _table.style.visibility = Visibility.Hidden;
+        _setupAt = Time.realtimeSinceStartup;
+        Discover();
+        try { Tidy(); } catch (Exception e) { Note("header not tidied: " + Hover.FirstLine(e.Message)); }
+        Note("Outlier's page set up under FM's header; FM's table hidden until it is built");
         return true;
     }
 
     private static void Read(float now)
     {
         PeopleTick(now);
-        // a group's list is open and FM showed its table again (a rebind): hidden again under the list
-        if (_sel >= 0 && _table != null)
+        if (_shown && _table != null)
         {
+            // FM showed its table again (a rebind): out again, under Outlier's page
             var d = _table.style.display;   // Outlier's own setting on it, unless FM changed it since
-            if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _table.style.display = DisplayStyle.None; Note("FM showed its table again: hidden under the group's list"); }
+            if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _table.style.display = DisplayStyle.None; Note("FM showed its table again: hidden under Outlier's page"); }
+        }
+        else if (!_shown && _setupAt > 0 && now - _setupAt > 8f && _table != null && _table.style.visibility.keyword == StyleKeyword.Undefined)
+        {
+            _table.style.visibility = StyleKeyword.Null;
+            Note("nothing built in 8 s: FM's table shown meanwhile");
+        }
+        try { Tidy(); } catch { }
+        if (_shown)
+        {
+            Fit();
+            if (Figures()) DrawRight();   // FM's header figures came in or changed
         }
         Il2CppSystem.Collections.IList src = null;
         try { src = _table.SourceData; } catch { }
@@ -176,7 +217,7 @@ internal static class FinanceWages
             return;
         }
         if (ToAsk.Count > 0) return;
-        bool all = Rows.All(r => r.Got >= Asks);
+        bool all = Rows.All(r => r.Got >= _asks);
         if (!all && now - _askedAt < 3f) return;
         if (_builtVer == _gotVer) return;
         if (_builtVer >= 0 && now - _builtAt < 2f) return;
@@ -206,6 +247,13 @@ internal static class FinanceWages
             if (r.Text == "" && s.Any(ch => !char.IsDigit(ch) && ch != '.' && ch != ',') && !double.IsNaN(ContractPlan.ParseMoney(s).Value)) r.Text = s;
         });
         Req(r, "TotalBasicWage.DisplayValue", v => { var s = Str(v); if (s != "") r.Text = s; });
+        // 0.10.14: FM's other columns (Discover)
+        void V(string path, int k)
+        {
+            if (path == null) return;
+            Req(r, path, v => { var x = Fm.Num(v); if (x != null && !double.IsInfinity(x.Value)) r.N[k] = x.Value; var t = Str(v); if (double.IsNaN(r.T[k]) && LooksMoney(t)) r.T[k] = ContractPlan.ParseMoney(t).Value; });
+        }
+        V(_pHigh, VHigh); V(_pLow, VLow); V(_pAvg, VAvg); V(_pAdv, VAdv);
     }
 
     private static void Build()
@@ -227,6 +275,10 @@ internal static class FinanceWages
         {
             double t = !double.IsNaN(r.Num) ? r.Num * factor : ContractPlan.ParseMoney(r.Text).Value;
             r.L.Total = double.IsNaN(t) ? 0 : t;
+            // 0.10.14: FM's other columns in the same money (its number times the same factor, else its text)
+            double M(int k) => !double.IsNaN(r.N[k]) ? r.N[k] * factor : r.T[k];
+            r.Low = M(VLow); r.Avg = M(VAvg); r.High = M(VHigh); r.Adv = M(VAdv);
+            if (double.IsNaN(r.Avg) && r.L.Players > 0) r.Avg = r.L.Total / r.L.Players;
         }
         var lines = Rows.Where(r => r.L.Name != "").Select(r => r.L).ToList();
         var totals = lines.Where(l => WageMix.IsTotal(l, lines)).ToList();   // 0.10.6: FM's own "Overall" row is left out
@@ -234,8 +286,15 @@ internal static class FinanceWages
         double all = groups.Sum(g => g.Total);
         int players = groups.Sum(g => g.Players);
         _groups = groups; _sym = sym; _unit = unit; _all = all;
+        _lines = Rows.Where(r => r.L.Name != "" && !totals.Contains(r.L)).ToList();
         Draw(groups, all, players, sym, unit);
+        Figures();
+        DrawBody();
         if (_pState == 0) StartPeople();
+        var adv = _lines.Where(r => !double.IsNaN(r.Adv)).Select(r => $"{r.L.Name} {WageTable.Short(r.Adv, sym)}").Take(3).ToList();
+        Note($"FM's columns read: highest for {_lines.Count(r => !double.IsNaN(r.High))}, lowest {_lines.Count(r => !double.IsNaN(r.Low))}, average {_lines.Count(r => !double.IsNaN(r.Avg))}, "
+             + $"advised maximum {_lines.Count(r => !double.IsNaN(r.Adv))} of {_lines.Count} types{(adv.Count > 0 ? " (" + string.Join(", ", adv) + ")" : "")}; "
+             + $"header: total {WageTable.Full(_cur, sym)}, budget {WageTable.Full(_bud, sym)}, committed {WageTable.Full(_com, sym)}, next season '{_nextTxt}', per '{_period}'");
         Note($"built: {Rows.Count} types, {players} players, basic bill {ContractPlan.Money(all, sym)}{(unit != "" ? " " + unit : "")}; factor {factor.ToString(CultureInfo.InvariantCulture)} ({votes.Values.Sum()} rows checked against FM's text, e.g. '{Rows.Select(r => r.Text).FirstOrDefault(t => t != "")}'); "
             + string.Join(", ", groups.Select(g => $"{g.Name} {g.Players} / {(g.Share * 100).ToString("0", CultureInfo.InvariantCulture)}%"))
             + (lines.Any(l => !totals.Contains(l) && WageMix.GroupOf(l.Name) == 4) ? "; in Others: " + string.Join(", ", lines.Where(l => !totals.Contains(l) && WageMix.GroupOf(l.Name) == 4).Select(l => $"{l.Name} ({l.Players})")) : "")
@@ -309,8 +368,8 @@ internal static class FinanceWages
         _box.style.display = DisplayStyle.Flex;
         Fade.Reveal(_box, 0.16f);
         // the chosen group stays chosen (its list as it is), dimmed as before; gone from FM's table: FM's table back
-        if (_sel >= 0 && !groups.Any(x => x.Index == _sel)) { _sel = -1; ApplyChoice(); }
-        else Dim();
+        if (_sel >= 0 && !groups.Any(x => x.Index == _sel)) _sel = -1;
+        Dim();
     }
 
     private static Tip.Info GroupTip(WageMix.Group g, string sym, string unit)
@@ -321,7 +380,7 @@ internal static class FinanceWages
         i.Row("Players", g.Players.ToString(CultureInfo.InvariantCulture));
         if (g.Players > 0) i.Row("Average", ContractPlan.Money(g.Total / g.Players, sym));
         foreach (var l in g.Lines) i.Row(l.Name, $"{l.Players}  \u00b7  {ContractPlan.Money(l.Total, sym)}", Soft);
-        i.Note = _sel == g.Index ? "Click again for FM's table" : "Click for these players and their contracts";
+        i.Note = _sel == g.Index ? "Click again for all groups" : "Click for these players and their contracts";
         return i;
     }
 
@@ -356,7 +415,7 @@ internal static class FinanceWages
     private static string _sym = "£", _unit = "";
     private static double _all;
     private static int _sel = -1;
-    private static VisualElement _pane, _paneHead, _paneCols, _paneList, _paneView;
+    private static List<R> _lines;                 // FM's rows, its total row left out (Build)
     private static readonly List<(int G, VisualElement E)> Parts = new(), Items = new();
     private static readonly List<object> Keep = new(), KeepBar = new();
     private static readonly Queue<Action> ToDraw = new();
@@ -391,6 +450,7 @@ internal static class FinanceWages
             _pLoans = Take(v, true);
             _pLastAns = Time.realtimeSinceStartup;
         });
+        Fm.Once("game.CurrentGameDate", v => { if (gen != _pGen) return; var d = ContractPlan.GameDate(v?.AsString() ?? ""); if (d.Year > 0) { _today = d; _pVer++; } });
         Note("reading the club's players for the groups' lists");
     }
 
@@ -528,152 +588,528 @@ internal static class FinanceWages
             Note($"players read: {done.Count} ({People.Count} asked; {_pTeamsDone} of {Math.Max(0, _pTeams)} teams, {Math.Max(0, _pLoans)} out on loan); squad status for {pays.Count - noType}, none for {noType}; wages for {withWage} "
                 + $"(factor {(double.IsNaN(factor) ? "none" : factor.ToString(CultureInfo.InvariantCulture))}, e.g. '{People.Select(p => p.Txt).FirstOrDefault(t => t != "")}'); by group, read/FM's: {check}");
         }
-        if (_sel >= 0 && _pane != null) DrawPane();   // the open list (a group is chosen only while its list shows)
+        if (_shown) DrawBody();   // the players are in: a group's list, and lowest wages where FM gave none
     }
 
-    // ---- the list ------------------------------------------------------------------------------------------------------
+    // ---- 0.10.14: FM's header, tidied ------------------------------------------------------------------------------
 
-    private const float PRowH = 28, PPosW = 96, PAgeW = 52, PTypeW = 220, PWageW = 124, PShareW = 156, PEndsW = 132, PStateW = 132;
-    private static readonly Color Gold = Hex(0xFFD60A);
+    private static bool _tidied;
+    private static VisualElement _btn, _details;
+    private static float _btnW;
 
-    // In FM's frame between the bar and FM's table, hidden until a group is chosen; as tall as FM's table, which it stands
-    // in for (FM's table is hidden meanwhile).
-    private static void MountPane()
+    private static VisualElement Named(string n) => _frame?.Q(n, (string)null);
+
+    // Once a frame (inline, on FM's own elements; nothing is moved out of FM's hierarchy), then the button's width when
+    // FM has laid it out.
+    private static void Tidy()
     {
-        _pane = new VisualElement { name = "olr-wage-players" };
-        var ps = _pane.style;
-        ps.flexDirection = FlexDirection.Column;
-        ps.alignSelf = Align.Stretch;
-        ps.height = Length.Percent(100); ps.flexGrow = 1; ps.flexShrink = 1; ps.minHeight = 0;
-        ps.display = DisplayStyle.None;
-        _paneHead = Row(_pane);
-        _paneHead.style.alignItems = Align.Center; _paneHead.style.height = 28; _paneHead.style.flexShrink = 0; _paneHead.style.marginBottom = 4;
-        _paneCols = Row(_pane);
-        _paneCols.style.flexShrink = 0;
-        var sv = new ScrollView(ScrollViewMode.Vertical);
-        sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.minHeight = 0;
-        SlimScroll(sv);
-        _pane.Add(sv);
-        _paneList = sv.contentContainer;
-        _paneView = sv.contentViewport;
-        _frame.hierarchy.Insert(_frame.hierarchy.IndexOf(_table), _pane);
+        if (_frame == null) return;
+        if (!_tidied)
+        {
+            _tidied = true;
+            var done = new List<string>();
+            // the figures were squeezed onto their labels: FM's header column shrank under its table, which is 100% high
+            var main = Named("MainContent");
+            if (main != null) { main.style.flexShrink = 0; done.Add("header kept whole"); }
+            var desc = Named("description-text")?.hierarchy.parent;
+            if (desc != null && desc != _frame) desc.style.flexShrink = 0;
+            foreach (var n in new[] { "remaining-budget-title-text", "next-season-budget-title-text", "commited-wage-title-text" })
+            {
+                var t = Named(n);
+                if (t != null) t.style.marginBottom = 3;
+            }
+            var remRow = Named("remaining-budget-title-text")?.hierarchy.parent;
+            if (remRow != null && remRow.name != "RemainingBudget") remRow.style.marginBottom = 0;
+            // the percentage with its words under it, as FM words the line beside it
+            var pc = Named("wage-percentage-value-text")?.hierarchy.parent;
+            if (pc != null && pc.Q("olr-wage-used", (string)null) == null)
+            {
+                pc.style.flexDirection = FlexDirection.Column;
+                pc.style.alignItems = Align.FlexEnd;
+                pc.style.justifyContent = Justify.FlexStart;
+                var w = new Label("of the wage budget used") { name = "olr-wage-used" };
+                w.AddToClassList("body-md");
+                w.AddToClassList("secondary-text-colour");
+                w.AddToClassList("margin-top-global-gap-regular");
+                w.pickingMode = PickingMode.Ignore;
+                pc.Add(w);
+                done.Add("percentage worded");
+            }
+            // the three figures in thirds, next season's in the middle; FM's button on their line at the right
+            _details = Named("DetailsContent");
+            if (_details != null)
+            {
+                foreach (var n in new[] { "RemainingBudget", "NextSeasonBudget", "CommitedWageTotal" })
+                {
+                    var c = _details.Q(n, (string)null);
+                    if (c == null) continue;
+                    c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.flexShrink = 1; c.style.minWidth = 0;
+                }
+                var ns = _details.Q("NextSeasonBudget", (string)null);
+                if (ns != null) ns.style.alignItems = Align.Center;
+                done.Add("figures in thirds");
+            }
+            _btn = Named("adjust-budget-button");
+            if (_btn != null && main != null && _btn.hierarchy.parent == main && _details != null)
+            {
+                _btn.style.position = Position.Absolute;
+                _btn.style.right = 0; _btn.style.bottom = 0;
+                _btn.style.marginTop = 0; _btn.style.marginBottom = 0;
+                _details.style.paddingRight = 200;   // until FM has laid the button out (then its own width)
+                done.Add("button on the figures' line");
+            }
+            else _btn = null;
+            Note("header: " + (done.Count > 0 ? string.Join(", ", done) : "FM's elements not found, left as FM's"));
+        }
+        if (_btn != null && _details != null)
+        {
+            float w = _btn.layout.width;
+            if (!float.IsNaN(w) && w > 20f && Mathf.Abs(w - _btnW) > 0.5f) { _btnW = w; _details.style.paddingRight = w + 22f; }
+        }
     }
 
-    // A group clicked: its list in place of FM's table; the same group again (or the button): FM's table back.
+    // ---- 0.10.14: FM's own figures ---------------------------------------------------------------------------------
+
+    private static bool _discovered;
+    private static string _pLow, _pAvg, _pAdv, _pHigh = "HighestBasicWage";   // HighestBasicWage: FM's own cell binds it
+
+    // Lowest, average and advised maximum: their names in FM's own list of a wage row's properties (once a session).
+    private static void Discover()
+    {
+        if (_discovered) return;
+        _discovered = true;
+        var names = new List<string>();
+        try
+        {
+            var list = new Il2CppSystem.Collections.Generic.List<SI.Bindable.Reference.Core.PropertyID>();
+            FM.UI.FinancePlayerTypeWageRowReference.GetPropertiesInternal(list);
+            for (int i = 0; i < list.Count; i++) names.Add(Fm.PropName(list[i].ID));
+        }
+        catch (Exception e) { Note("FM's wage row properties unreadable: " + Hover.FirstLine(e.Message)); }
+        _pLow = WageTable.PickPath(names, "lowest");
+        _pAvg = WageTable.PickPath(names, "average");
+        _pAdv = WageTable.PickPath(names, "advised");
+        _pHigh = WageTable.PickPath(names, "highest") ?? "HighestBasicWage";
+        _asks = 4 + new[] { _pHigh, _pLow, _pAvg, _pAdv }.Count(x => x != null);
+        Note($"FM's wage row has {names.Count} properties ({string.Join(", ", names.Take(40))}); using lowest {_pLow ?? "none"}, average {_pAvg ?? "none"}, "
+             + $"highest {_pHigh}, advised maximum {_pAdv ?? "none"}");
+    }
+
+    private static double _cur = double.NaN, _bud = double.NaN, _rem = double.NaN, _com = double.NaN;
+    private static string _nextTxt = "", _period = "", _hdrKey = "";
+    private static (int Year, int Month, int Day) _today;
+
+    private static string TextAt(string n)
+    {
+        var t = Named(n)?.TryCast<TextElement>();
+        return t == null ? "" : Dump.Plain(t.text ?? "");
+    }
+
+    // FM's header texts as money (they show what FM's own figures are, in its money): true when they changed.
+    private static bool Figures()
+    {
+        if (_frame == null) return false;
+        string cur = TextAt("wage-value-left-value-text"), bud = TextAt("wage-value-right-value-text"), rem = TextAt("remaining-budget-text"),
+               com = TextAt("commited-wage-text"), next = TextAt("next-season-budget-text"), desc = TextAt("description-text");
+        string key = string.Join("|", cur, bud, rem, com, next, desc);
+        if (key == _hdrKey) return false;
+        _hdrKey = key;
+        var c = ContractPlan.ParseMoney(cur);
+        _cur = c.Value;
+        _bud = ContractPlan.ParseMoney(bud).Value;
+        _rem = ContractPlan.ParseMoney(rem).Value;
+        _com = ContractPlan.ParseMoney(com).Value;
+        _nextTxt = next;
+        _period = WageTable.Period(desc);
+        return true;
+    }
+
+    private static string Per => WageTable.PerShort(_period);
+    private static string APer => _period != "" ? " a " + _period : "";
+
+    // ---- 0.10.14: Outlier's page ------------------------------------------------------------------------------------
+
+    private const float SideW = 676, SideGap = 44, WideFrom = 1990;   // the right column, shown where the page is this wide
+    private const float RowH = 26, GroupH = 30, HeadH = 28, PRowH = 27, TextSz = 12.5f;
+    private static readonly Color White = Hex(0xF4F7FA), Body = Hex(0xD5DCE4), Head = Hex(0xC9D2DC), Gold = Hex(0xFFD60A);
+    private static readonly Color Warm = Hex(0xF2B84B), Hot = Hex(0xF07067), Calm = Hex(0x9DB9DA), LeftInk = Hex(0x2A3646), LeftEdge = Hex(0x3E4C5E);
+
+    private static VisualElement _body, _left, _leftView, _right, _rightIn;
+    private static bool _shown, _redraw;
+    private static int _wide = -1;
+    private static float _setupAt;
+
+    private static void MountBody()
+    {
+        _body = new VisualElement { name = "olr-wage-page" };
+        var s = _body.style;
+        s.flexDirection = FlexDirection.Row;
+        s.flexGrow = 1; s.flexShrink = 1; s.minHeight = 0; s.alignSelf = Align.Stretch;
+        s.display = DisplayStyle.None;
+        var lsv = new ScrollView(ScrollViewMode.Vertical);
+        lsv.style.flexGrow = 1; lsv.style.flexShrink = 1; lsv.style.flexBasis = 0; lsv.style.minWidth = 0;
+        SlimScroll(lsv);
+        _body.Add(lsv);
+        _left = lsv.contentContainer;
+        _leftView = lsv.contentViewport;
+        _right = new VisualElement { name = "olr-wage-side" };
+        var r = _right.style;
+        r.width = SideW; r.flexShrink = 0; r.marginLeft = SideGap; r.paddingLeft = 30;
+        r.borderLeftWidth = 1; r.borderLeftColor = Divide;
+        var rsv = new ScrollView(ScrollViewMode.Vertical);
+        rsv.style.flexGrow = 1; rsv.style.flexShrink = 1; rsv.style.minHeight = 0;
+        SlimScroll(rsv);
+        _right.Add(rsv);
+        _rightIn = rsv.contentContainer;
+        _body.Add(_right);
+        _frame.hierarchy.Insert(_frame.hierarchy.IndexOf(_table), _body);
+    }
+
+    private static void ShowFmTable()
+    {
+        try { if (_table != null) { _table.style.display = StyleKeyword.Null; _table.style.visibility = StyleKeyword.Null; } } catch { }
+    }
+
+    // The right column where the page is wide enough for both (21:9); the left alone where not (16:9).
+    private static void Fit()
+    {
+        if (_body == null || _right == null) return;
+        float w = _body.layout.width;
+        if (float.IsNaN(w) || w < 10f) return;
+        int wide = w >= WideFrom ? 1 : 0;
+        if (wide == _wide) return;
+        _wide = wide;
+        _right.style.display = wide == 1 ? DisplayStyle.Flex : DisplayStyle.None;
+        Note($"page {w:0} wide: {(wide == 1 ? "both columns" : "the left column only")}");
+    }
+
+    // A group clicked: its page; the same group again (or "All groups"): all of them.
     private static void Choose(int g)
     {
         try
         {
             _sel = _sel == g ? -1 : g;
-            ApplyChoice();
+            Dim();
+            _redraw = true;   // on the next frame, not inside the click (the clicked row is one of those drawn again)
             if (_choiceNotes++ < 6)
-                Note(_sel < 0 ? "FM's table shown again"
+                Note(_sel < 0 ? "all groups shown again"
                     : $"{WageMix.Groups[g]} chosen: " + (_pDone == null ? "the club's players are still being read" : $"{WageMix.Members(_pDone.Select(p => p.Pay), g).Count} players listed"));
         }
         catch (Exception e)
         {
             _sel = -1;
-            try { if (_table != null) _table.style.display = StyleKeyword.Null; if (_pane != null) _pane.style.display = DisplayStyle.None; } catch { }
-            Note("a group's list failed, FM's table kept: " + Hover.FirstLine(e.Message));
+            Note("a group's page failed: " + Hover.FirstLine(e.Message));
+            try { Dim(); _redraw = true; } catch { }
         }
     }
 
     private static void Dim()
     {
         foreach (var (g, e) in Parts) e.style.opacity = _sel < 0 || g == _sel ? new StyleFloat(StyleKeyword.Null) : 0.3f;
-        foreach (var (g, e) in Items) e.style.opacity = _sel < 0 || g == _sel ? new StyleFloat(StyleKeyword.Null) : 0.45f;
-    }
-
-    private static void ApplyChoice()
-    {
-        Dim();
-        if (_pane == null || _table == null) return;
-        if (_sel < 0)
+        foreach (var (g, e) in Items)
         {
-            ToDraw.Clear();
-            _pane.style.display = DisplayStyle.None;
-            _table.style.display = StyleKeyword.Null;
-            return;
+            bool on = g == _sel;
+            e.style.opacity = _sel < 0 || on ? new StyleFloat(StyleKeyword.Null) : 0.45f;
+            // the chosen group's key: lit, with a line in its colour under it (as drawn)
+            var c = Colours[g];
+            e.style.backgroundColor = on ? new Color(c.r, c.g, c.b, 0.12f) : new StyleColor(StyleKeyword.Null);
+            e.style.borderBottomWidth = on ? 2 : 0;
+            e.style.borderBottomColor = c;
+            e.style.paddingLeft = on ? 8 : 0; e.style.paddingRight = on ? 8 : 0;
+            e.style.marginLeft = on ? -8 : 0; e.style.marginRight = on ? 20 : 28;
+            Radius(e, on ? 4 : 0);
         }
-        _table.style.display = DisplayStyle.None;
-        _pane.style.display = DisplayStyle.Flex;
-        DrawPane();
     }
 
-    private static VisualElement PCell(VisualElement row, float w, bool right)
+    // Both columns for what is chosen; FM's table out for good once Outlier's page is there.
+    private static void DrawBody()
+    {
+        if (_body == null || _left == null) return;
+        ToDraw.Clear(); Keep.Clear();
+        _left.Clear();
+        if (_groups == null || _groups.Count == 0 || _lines == null) return;
+        if (_sel >= 0) DrawGroup(); else DrawAll();
+        DrawRight();
+        if (!_shown)
+        {
+            _shown = true;
+            if (_table != null) { _table.style.display = DisplayStyle.None; _table.style.visibility = StyleKeyword.Null; }
+            _body.style.display = DisplayStyle.Flex;
+            Fade.Reveal(_body, 0.16f);
+            Note($"Outlier's page shown {(Time.realtimeSinceStartup - _setupAt) * 1000f:0} ms after the frame was found; FM's table out");
+        }
+    }
+
+    private static void DrawRight()
+    {
+        if (_rightIn == null || _groups == null) return;
+        _rightIn.Clear();
+        if (_sel >= 0) GroupSide(); else AllSide();
+    }
+
+    // ---- pieces ----
+
+    private static VisualElement Cell(VisualElement row, float w, bool right)
     {
         var c = new VisualElement();
         c.style.flexDirection = FlexDirection.Row;
         c.style.alignItems = Align.Center;
         c.style.justifyContent = right ? Justify.FlexEnd : Justify.FlexStart;
         c.style.overflow = Overflow.Hidden;
-        if (w > 0) { c.style.width = w; c.style.flexShrink = 0; } else { c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 140; }
+        c.style.paddingLeft = 6; c.style.paddingRight = 6;
+        c.style.alignSelf = Align.Stretch;
+        if (w > 0) { c.style.width = w; c.style.flexShrink = 0; } else { c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 180; }
         c.pickingMode = PickingMode.Ignore;
         row.Add(c);
         return c;
     }
 
-    private static void PHead(VisualElement row, string text, float w, bool right)
+    private static Label CellText(VisualElement row, float w, bool right, string text, Color col, bool bold = false, float size = TextSz)
     {
-        var c = PCell(row, w, right);
-        if (right) c.style.paddingRight = 8;
-        var l = Lbl(c, text, 10.5f, Muted, true);
-        l.style.letterSpacing = 0.8f;
+        var l = Lbl(Cell(row, w, right), text, size, col, bold);
+        l.style.unityTextAlign = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+        l.style.whiteSpace = WhiteSpace.NoWrap;
+        if (!right) Clip(l);
+        return l;
     }
 
-    private static void DrawPane()
+    private static VisualElement HeadRow(VisualElement parent, (string Text, float W, bool Right)[] cols)
     {
-        ToDraw.Clear(); Keep.Clear();
-        _paneHead.Clear(); _paneCols.Clear(); _paneList.Clear();
-        if (_sel < 0) return;
-        var g = _groups?.FirstOrDefault(x => x.Index == _sel);
-        var col = Colours[_sel];
+        var h = Row(parent);
+        h.style.height = HeadH; h.style.alignItems = Align.FlexEnd; h.style.flexShrink = 0;
+        h.style.borderBottomWidth = 1; h.style.borderBottomColor = Line;
+        foreach (var (t, w, right) in cols)
+        {
+            var c = Cell(h, w, right);
+            c.style.alignItems = Align.FlexEnd; c.style.paddingBottom = 6;
+            var l = Lbl(c, t, 10f, Muted, true);
+            l.style.letterSpacing = 0.6f; l.style.whiteSpace = WhiteSpace.NoWrap;
+            l.style.unityTextAlign = right ? TextAnchor.LowerRight : TextAnchor.LowerLeft;
+        }
+        return h;
+    }
 
+    // A bar and its figure, right-aligned in a cell (as drawn: bar 84 wide, the figure after it).
+    private static void BarCell(VisualElement row, float w, double frac, Color col, float alpha, string text, float textW, Color textCol, bool bold = false)
+    {
+        var c = Cell(row, w, true);
+        var bar = Slots.Bar(c, (float)(double.IsNaN(frac) ? 0 : frac), new Color(col.r, col.g, col.b, alpha), 6, Deep);
+        bar.style.width = 84; bar.style.flexShrink = 0; bar.style.marginRight = 8;
+        var l = Lbl(c, text, TextSz, textCol, bold);
+        l.style.width = textW; l.style.flexShrink = 0; l.style.unityTextAlign = TextAnchor.MiddleRight; l.style.whiteSpace = WhiteSpace.NoWrap;
+    }
+
+    private static void AdvisedCell(VisualElement row, float w, double ofAdvised)
+    {
+        int band = WageTable.Band(ofAdvised);
+        if (band < 0) { CellText(row, w, true, "-", Muted); return; }
+        var col = band == 2 ? Hot : band == 1 ? Warm : Calm;
+        BarCell(row, w, Math.Min(1, ofAdvised), col, 1f, WageTable.Pct(ofAdvised, 0), 46, band == 0 ? Body : col);
+    }
+
+    private static VisualElement Swatch(VisualElement parent, Color c, float size = 11)
+    {
         var sw = new VisualElement();
-        sw.style.width = 10; sw.style.height = 10; sw.style.marginRight = 8; sw.style.flexShrink = 0;
-        sw.style.backgroundColor = col;
+        sw.style.width = size; sw.style.height = size; sw.style.flexShrink = 0; sw.style.marginRight = 8;
+        sw.style.backgroundColor = c;
         Radius(sw, 2);
         sw.pickingMode = PickingMode.Ignore;
-        _paneHead.Add(sw);
-        var t = Lbl(_paneHead, WageMix.Groups[_sel].ToUpperInvariant(), 12, Text, true);
-        t.style.letterSpacing = 1.1f; t.style.marginRight = 12;
-        var list = _pDone == null ? null : WageMix.Members(_pDone.Select(p => p.Pay), _sel);
-        string unit = _pUnit != "" ? " " + _pUnit : "";
-        string facts;
-        if (list == null) facts = "Reading the club's players...";
-        else
+        parent.Add(sw);
+        return sw;
+    }
+
+    // A section's heading in capitals, with words after it in the body's case.
+    private static VisualElement Heading(VisualElement parent, string caps, string after, float top, bool mark = true)
+    {
+        var h = Row(parent);
+        h.style.alignItems = Align.Center; h.style.flexShrink = 0; h.style.marginTop = top; h.style.marginBottom = 6; h.style.minHeight = 20;
+        if (mark)
         {
-            double sum = list.Where(p => !double.IsNaN(p.Wage)).Sum(p => p.Wage);
-            facts = $"{list.Count} player{(list.Count == 1 ? "" : "s")}  \u00b7  {ContractPlan.Money(sum, _pSym)}{unit} in basic wages";
-            if (g != null) facts += $"  \u00b7  {(g.Share * 100).ToString(g.Share < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture)}% of the club's bill";
-            if (g != null && list.Count != g.Players) facts += $"  \u00b7  FM's table counts {g.Players}";
+            var m = new VisualElement();
+            m.style.width = 3; m.style.height = 12; m.style.marginRight = 8; m.style.backgroundColor = Muted; m.style.flexShrink = 0;
+            Radius(m, 1);
+            h.Add(m);
         }
-        var f = Lbl(_paneHead, facts, 11.5f, Soft);
-        f.style.flexGrow = 1;
-        ChipButton(_paneHead, "Back to FM's table", false, () => Choose(_sel), Keep);
+        var t = Lbl(h, caps.ToUpperInvariant(), 11, Head, true);
+        t.style.letterSpacing = 1f; t.style.whiteSpace = WhiteSpace.NoWrap;
+        if (!string.IsNullOrEmpty(after)) { var a = Lbl(h, after, 11, Muted); a.style.marginLeft = 8; a.style.whiteSpace = WhiteSpace.NoWrap; }
+        return h;
+    }
 
-        _paneCols.style.height = 24; _paneCols.style.alignItems = Align.Center;
-        _paneCols.style.paddingLeft = 4; _paneCols.style.paddingRight = 4 + Gutter;   // the list's scroll bar (as Contracts)
-        _paneCols.style.borderBottomWidth = 1; _paneCols.style.borderBottomColor = Line;
-        PHead(_paneCols, "PLAYER", 0, false);
-        PHead(_paneCols, "POSITION", PPosW, false);
-        PHead(_paneCols, "AGE", PAgeW, true);
-        PHead(_paneCols, "SQUAD STATUS", PTypeW, false);
-        PHead(_paneCols, "BASIC WAGE" + unit.ToUpperInvariant(), PWageW, true);
-        PHead(_paneCols, "SHARE OF THE GROUP", PShareW, true);
-        PHead(_paneCols, "CONTRACT ENDS", PEndsW, false);
-        PHead(_paneCols, "", PStateW, false);
+    private static double Share(double v) => _all > 0 && !double.IsNaN(v) ? v / _all : double.NaN;
 
+    // ---- "By player type" ----
+
+    private static (string, float, bool)[] TypeCols()
+    {
+        var cols = new List<(string, float, bool)>
+        {
+            ("Player type", 0, false), ("Players", 74, true), ("Basic wages" + (Per != "" ? " " + Per : ""), 200, true), ("Of the bill", 80, true),
+            ("Lowest", 100, true), ("Average", 100, true), ("Highest", 100, true),
+        };
+        if (HasAdvised) { cols.Add(("Advised max", 116, true)); cols.Add(("Highest of advised", 170, true)); cols.Add(("Room", 110, true)); }
+        return cols.Select(c => (c.Item1.ToUpperInvariant(), c.Item2, c.Item3)).ToArray();
+    }
+
+    private static bool HasAdvised => _lines != null && _lines.Any(r => !double.IsNaN(r.Adv));
+
+    private static R RowOf(WageMix.Line l) => _lines?.FirstOrDefault(r => ReferenceEquals(r.L, l));
+
+    // A type's lowest wage: FM's, else the lowest of its players' contracts read.
+    private static double Lowest(R r)
+    {
+        if (!double.IsNaN(r.Low)) return r.Low;
+        if (_pDone == null) return double.NaN;
+        string k = WageTable.TypeKey(r.L.Name);
+        var w = _pDone.Where(p => WageTable.TypeKey(p.Pay.Type) == k && !double.IsNaN(p.Pay.Wage)).Select(p => p.Pay.Wage).ToList();
+        return w.Count > 0 ? w.Min() : double.NaN;
+    }
+
+    private static void TypeTable(VisualElement parent, IList<WageMix.Group> groups, bool clickable)
+    {
+        bool adv = HasAdvised;
+        HeadRow(parent, TypeCols());
+        double topGroup = _groups.Max(g => g.Total), topType = _lines.Max(r => r.L.Total);
+        foreach (var g0 in groups)
+        {
+            var g = g0;
+            var col = Colours[g.Index];
+            var gr = Row(parent);
+            gr.style.height = GroupH; gr.style.paddingTop = 4; gr.style.alignItems = Align.Center; gr.style.flexShrink = 0;
+            gr.style.borderBottomWidth = 1; gr.style.borderBottomColor = Line;
+            var nc = Cell(gr, 0, false);
+            Swatch(nc, col);
+            Clip(Lbl(nc, g.Name, TextSz, White, true));
+            CellText(gr, 74, true, g.Players.ToString(CultureInfo.InvariantCulture), White, true);
+            BarCell(gr, 200, topGroup > 0 ? g.Total / topGroup : 0, col, 1f, WageTable.Short(g.Total, _sym), 76, White, true);
+            CellText(gr, 80, true, WageTable.Pct(g.Share), White, true);
+            CellText(gr, 100, true, "", White);
+            CellText(gr, 100, true, g.Players > 0 ? WageTable.Short1(g.Total / g.Players, _sym) : "-", White, true);
+            CellText(gr, 100, true, "", White);
+            if (adv) { CellText(gr, 116, true, "", White); CellText(gr, 170, true, "", White); CellText(gr, 110, true, "", White); }
+            gr.pickingMode = PickingMode.Position;
+            Tip.Add(gr, (_, __) => GroupTip(g, _sym, Per));
+            if (clickable) Slots.Click(gr, () => Choose(g.Index), Keep);
+            foreach (var l in g.Lines)
+            {
+                var r = RowOf(l);
+                if (r == null || l.Players <= 0) continue;
+                var tr = Row(parent);
+                tr.style.height = RowH; tr.style.alignItems = Align.Center; tr.style.flexShrink = 0;
+                tr.style.borderBottomWidth = 1; tr.style.borderBottomColor = RowLine;
+                var tc = Cell(tr, 0, false);
+                tc.style.paddingLeft = 26;
+                Clip(Lbl(tc, l.Name, TextSz, Body));
+                CellText(tr, 74, true, l.Players.ToString(CultureInfo.InvariantCulture), Body);
+                BarCell(tr, 200, topType > 0 ? l.Total / topType : 0, col, 0.75f, WageTable.Full(l.Total, _sym), 76, Body);
+                CellText(tr, 80, true, WageTable.Pct(Share(l.Total), 1), Body);
+                CellText(tr, 100, true, WageTable.Short(Lowest(r), _sym), Body);
+                CellText(tr, 100, true, WageTable.Short(r.Avg, _sym), Body);
+                CellText(tr, 100, true, WageTable.Short(r.High, _sym), White);
+                if (adv)
+                {
+                    CellText(tr, 116, true, WageTable.Short(r.Adv, _sym), Body);
+                    AdvisedCell(tr, 170, WageTable.OfAdvised(r.High, r.Adv));
+                    double room = WageTable.Room(r.High, r.Adv);
+                    CellText(tr, 110, true, WageTable.Short(room, _sym), room < 0 ? Hot : Body);
+                }
+                var rr = r;
+                tr.pickingMode = PickingMode.Position;
+                Tip.Add(tr, (_, __) => TypeTip(rr, g.Index));
+            }
+        }
+        // types with no players, on one line
+        var idx = new HashSet<int>(groups.Select(g => g.Index));
+        var zero = _lines.Where(r => r.L.Players <= 0 && r.L.Total <= 0 && idx.Contains(WageMix.GroupOf(r.L.Name))).ToList();
+        if (zero.Count > 0)
+        {
+            var z = Lbl(parent, "No players: " + string.Join("  \u00b7  ", zero.Select(r => r.L.Name + (double.IsNaN(r.Adv) ? "" : $" (advised max {WageTable.Short(r.Adv, _sym)})"))), 11.5f, Muted);
+            z.style.whiteSpace = WhiteSpace.Normal; z.style.marginTop = 7; z.style.paddingLeft = 6; z.style.flexShrink = 0;
+        }
+    }
+
+    private static Tip.Info TypeTip(R r, int g)
+    {
+        var i = new Tip.Info { Title = r.L.Name.ToUpperInvariant(), Accent = Colours[g] };
+        i.Row("Players", r.L.Players.ToString(CultureInfo.InvariantCulture));
+        i.Row("Basic wages" + APer, WageTable.Full(r.L.Total, _sym));
+        i.Row("Of the basic bill", WageTable.Pct(Share(r.L.Total), 1));
+        double lo = Lowest(r);
+        if (!double.IsNaN(lo)) i.Row("Lowest", WageTable.Full(lo, _sym));
+        if (!double.IsNaN(r.Avg)) i.Row("Average", WageTable.Full(r.Avg, _sym));
+        if (!double.IsNaN(r.High)) i.Row("Highest", WageTable.Full(r.High, _sym));
+        if (!double.IsNaN(r.Adv)) i.Row("Advised maximum", WageTable.Full(r.Adv, _sym));
+        double room = WageTable.Room(r.High, r.Adv);
+        if (!double.IsNaN(room)) i.Row(room >= 0 ? "Room under it" : "Over it by", WageTable.Full(Math.Abs(room), _sym));
+        i.Note = double.IsNaN(r.Low) && !double.IsNaN(lo) ? "FM's figures; the lowest from the players' contracts" : "FM's figures";
+        return i;
+    }
+
+    private static void DrawAll()
+    {
+        Heading(_left, "By player type", $"basic wages{APer}, FM's figures, in the bar's groups", 0);
+        TypeTable(_left, _groups, true);
+    }
+
+    // ---- a group ----
+
+    private static List<PP> Members(int g) =>
+        _pDone == null ? null : WageMix.Members(_pDone.Select(p => p.Pay), g).Select(x => (PP)x.Tag).ToList();
+
+    private static double AdvisedFor(string type)
+    {
+        string k = WageTable.TypeKey(type);
+        var r = _lines?.FirstOrDefault(x => WageTable.TypeKey(x.L.Name) == k);
+        return r?.Adv ?? double.NaN;
+    }
+
+    private static void DrawGroup()
+    {
+        var g = _groups.FirstOrDefault(x => x.Index == _sel);
+        var col = Colours[_sel];
+        var head = Row(_left);
+        head.style.alignItems = Align.Center; head.style.flexShrink = 0; head.style.marginBottom = 6; head.style.minHeight = 26;
+        var m = new VisualElement();
+        m.style.width = 3; m.style.height = 12; m.style.marginRight = 8; m.style.backgroundColor = Muted; m.style.flexShrink = 0;
+        head.Add(m);
+        Swatch(head, col);
+        var t = Lbl(head, WageMix.Groups[_sel].ToUpperInvariant(), 11, White, true);
+        t.style.letterSpacing = 1f;
+        var list = Members(_sel);
+        string facts = g == null ? "" :
+            $"{g.Players} player{(g.Players == 1 ? "" : "s")}  \u00b7  {WageTable.Short(g.Total, _sym)}{APer} in basic wages  \u00b7  {WageTable.Pct(g.Share)} of the club's bill"
+            + (list != null && list.Count != g.Players ? $"  \u00b7  {list.Count} found in the club's squads" : "");
+        var f = Lbl(head, facts, 11, Muted);
+        f.style.marginLeft = 10; f.style.flexGrow = 1; f.style.whiteSpace = WhiteSpace.NoWrap;
+        ChipButton(head, "All groups", false, () => Choose(_sel), Keep);
+
+        bool adv = HasAdvised;
+        var cols = new List<(string, float, bool)> { ("Player", 0, false), ("Position", 120, false), ("Age", 60, true), ("Squad status", 170, false),
+            ("Basic" + (Per != "" ? " " + Per : ""), 110, true), ("Of the group", 170, true) };
+        if (adv) cols.Add(("Of his type's advised max", 220, true));
+        cols.Add(("Contract ends", 130, true)); cols.Add(("Years left", 110, true));
+        HeadRow(_left, cols.Select(c => (c.Item1.ToUpperInvariant(), c.Item2, c.Item3)).ToArray());
         if (list == null || list.Count == 0)
         {
-            var m = Lbl(_paneList, list == null ? "Reading the club's players and their contracts..." : "No player of the club has this squad status in FM.", 12, Muted);
-            m.style.marginTop = 10; m.style.marginLeft = 4;
-            return;
+            var msg = Lbl(_left, list == null ? "Reading the club's players and their contracts..." : "No player of the club has this squad status in FM.", 12, Muted);
+            msg.style.marginTop = 10; msg.style.marginLeft = 6;
         }
-        double total = list.Where(p => !double.IsNaN(p.Wage)).Sum(p => p.Wage);
-        double top = list.Where(p => !double.IsNaN(p.Wage)).Select(p => p.Wage).DefaultIfEmpty(0).Max();
-        foreach (var x in list) { var pp = (PP)x.Tag; ToDraw.Enqueue(() => PersonRow(pp, total, top, col)); }
-        DrawSome();   // the first rows at once, the rest over the next frames
+        else
+        {
+            double total = list.Where(p => !double.IsNaN(p.Pay.Wage)).Sum(p => p.Pay.Wage);
+            double top = list.Where(p => !double.IsNaN(p.Pay.Wage)).Select(p => p.Pay.Wage).DefaultIfEmpty(0).Max();
+            // the rows go into a holder now (so the types come after them), filled a few a frame
+            var holder = new VisualElement();
+            holder.style.flexShrink = 0;
+            _left.Add(holder);
+            foreach (var p in list) { var pp = p; ToDraw.Enqueue(() => PersonRow(holder, pp, total, top, col, adv)); }
+            DrawSome();
+        }
+        if (g != null)
+        {
+            Heading(_left, "Player types in " + g.Name, "FM's figures", 20);
+            TypeTable(_left, new List<WageMix.Group> { g }, false);
+        }
     }
 
     private static void DrawSome()
@@ -685,48 +1121,36 @@ internal static class FinanceWages
 
     private static string PosOf(PP p) => p.Pos != "" ? p.Pos : p.Pos2;
 
-    private static void PersonRow(PP p, double total, double top, Color col)
+    private static void PersonRow(VisualElement parent, PP p, double total, double top, Color col, bool adv)
     {
-        if (_paneList == null) return;
+        if (parent?.panel == null) return;
         var d = p.Pay;
-        var r = Row(_paneList);
+        var r = Row(parent);
         r.style.height = PRowH; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
-        r.style.paddingLeft = 4; r.style.paddingRight = 4;
         r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
         r.pickingMode = PickingMode.Position;
 
-        var nc = PCell(r, 0, false);
+        var nc = Cell(r, 0, false);
         nc.pickingMode = PickingMode.Position;
         var icon = p.Obj != null ? PlayerIcon.For(nc, p.Obj, () => PersonTip(p), FaceSize.Row, Faces.Id(p.Raw, d.Name)) : null;
-        Fill(NameLink(nc, p.Raw, d.Name, 12.5f, Text, true));
+        Fill(NameLink(nc, p.Raw, d.Name, TextSz, White, true));
         string pos = PosOf(p);
-        Fill(Lbl(PCell(r, PPosW, false), pos != "" ? pos : "-", 12, Soft));
-        Lbl(PCell(r, PAgeW, true), float.IsNaN(p.Age) ? "-" : ((int)p.Age).ToString(CultureInfo.InvariantCulture), 12, Soft).style.marginRight = 8;
-        Fill(Lbl(PCell(r, PTypeW, false), d.Type, 12, Soft));
-        var wc = PCell(r, PWageW, true);
-        wc.style.paddingRight = 8;
-        Lbl(wc, ContractPlan.Money(d.Wage, _pSym), 12.5f, double.IsNaN(d.Wage) ? Muted : Text, true);
-        var sc = PCell(r, PShareW, true);
-        sc.style.paddingRight = 8;
+        CellText(r, 120, false, pos != "" ? pos : "-", Body);
+        CellText(r, 60, true, float.IsNaN(p.Age) ? "-" : ((int)p.Age).ToString(CultureInfo.InvariantCulture), Body);
+        CellText(r, 170, false, d.Type != "" ? d.Type : "-", Body);
+        CellText(r, 110, true, WageTable.Short(d.Wage, _pSym), double.IsNaN(d.Wage) ? Muted : White, true);
         double sh = !double.IsNaN(d.Wage) && total > 0 ? d.Wage / total : double.NaN;
-        if (!double.IsNaN(sh))
-        {
-            var bar = Slots.Bar(sc, top > 0 ? (float)(d.Wage / top) : 0f, col, 6, Track);   // full: the group's best paid
-            bar.style.width = 64; bar.style.marginRight = 8; bar.style.flexShrink = 0;
-            var pl = Lbl(sc, (sh * 100).ToString(sh < 0.1 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%", 12, Soft);
-            pl.style.width = 44; pl.style.unityTextAlign = TextAnchor.MiddleRight;
-        }
-        else Lbl(sc, "-", 12, Muted);
-        Lbl(PCell(r, PEndsW, false), p.Ends != "" ? p.Ends : "-", 12, Text);
-        var st = PCell(r, PStateW, false);
-        if (p.Renewed) Lbl(st, "Renewal agreed", 12, Soft);
-        else if (p.Leaving) Lbl(st, "Leaving", 12, Gold, true);
-        else if (p.Loan) Lbl(st, "Out on loan", 12, Muted);
+        if (!double.IsNaN(sh)) BarCell(r, 170, top > 0 ? d.Wage / top : 0, col, 1f, WageTable.Pct(sh), 46, Body);
+        else CellText(r, 170, true, "-", Muted);
+        if (adv) AdvisedCell(r, 220, WageTable.OfAdvised(d.Wage, AdvisedFor(d.Type)));
+        CellText(r, 130, true, p.Ends != "" ? p.Ends : "-", p.Leaving ? Gold : Body, p.Leaving);
+        double yl = WageTable.YearsLeft(WageTable.Day(p.Ends), _today);
+        CellText(r, 110, true, double.IsNaN(yl) ? "-" : yl.ToString("0.0", CultureInfo.InvariantCulture), Body);
         // the row's tip inside the list's view only, and not over the icon (FM's player card is there)
         Tip.Add(r, (lp, __) =>
         {
             var w = r.LocalToWorld(lp);
-            if (_paneView == null || !_paneView.worldBound.Contains(w)) return null;
+            if (_leftView == null || !_leftView.worldBound.Contains(w)) return null;
             if (icon != null && icon.worldBound.Contains(w)) return null;
             return PersonTip(p);
         });
@@ -736,17 +1160,166 @@ internal static class FinanceWages
     {
         var d = p.Pay;
         int g = WageMix.GroupOfPlayer(d.Type);
-        var i = new Tip.Info { Title = d.Name, Accent = g >= 0 ? Colours[g] : Hex(0x9DB9DA) };
+        var i = new Tip.Info { Title = d.Name, Accent = g >= 0 ? Colours[g] : Calm };
         string pos = PosOf(p);
         if (pos != "") i.Row("Position", pos);
         if (!float.IsNaN(p.Age)) i.Row("Age", ((int)p.Age).ToString(CultureInfo.InvariantCulture));
         if (d.Type != "") i.Row("Squad status", d.Type);
-        i.Row("Basic wage", ContractPlan.Money(d.Wage, _pSym) + (_pUnit != "" ? " " + _pUnit : ""));
+        i.Row("Basic wage", WageTable.Full(d.Wage, _pSym) + (Per != "" ? " " + Per : _pUnit != "" ? " " + _pUnit : ""));
+        double adv = AdvisedFor(d.Type);
+        if (!double.IsNaN(adv)) i.Row("His type's advised maximum", WageTable.Full(adv, _pSym) + $" ({WageTable.Pct(WageTable.OfAdvised(d.Wage, adv), 0)})");
         if (p.Ends != "") i.Row("Contract ends", p.Ends);
         if (p.Renewed) i.Row("Renewal", "Agreed");
         if (p.Leaving) i.Row("At the end", "Leaving");
         if (p.Loan) i.Row("Now", "Out on loan");
         i.Note = "From the player's contract in FM";
         return i;
+    }
+
+    // ---- the right column ----
+
+    private static VisualElement Line2(VisualElement parent, float h = 25)
+    {
+        var r = Row(parent);
+        r.style.height = h; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+        r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
+        return r;
+    }
+
+    private static void Fig(VisualElement row, string text, float w, Color c, bool bold = false)
+    {
+        var l = Lbl(row, text, TextSz, c, bold);
+        l.style.width = w; l.style.flexShrink = 0; l.style.unityTextAlign = TextAnchor.MiddleRight; l.style.whiteSpace = WhiteSpace.NoWrap;
+    }
+
+    private static Color PartInk(int idx) => idx >= 0 ? Colours[idx] : idx == WageTable.Other ? Colours[4] : idx == WageTable.Over ? Hot : LeftInk;
+
+    private static void AllSide()
+    {
+        Heading(_rightIn, "The wage budget, all of it", APer.Trim(), 2, false);
+        var parts = WageTable.Budget(_groups.Select(g => (g.Name, g.Index, g.Total)), _cur, _bud);
+        if (parts.Count == 0)
+        {
+            Lbl(_rightIn, "FM's wage total and budget are not in yet.", 12, Muted).style.marginBottom = 8;
+        }
+        else
+        {
+            var stack = Row(_rightIn);
+            stack.style.height = 14; stack.style.marginTop = 2; stack.style.marginBottom = 10; stack.style.flexShrink = 0;
+            bool first = true;
+            foreach (var p in parts)
+            {
+                var e = new VisualElement();
+                e.style.flexGrow = (float)p.Value; e.style.flexBasis = 0; e.style.flexShrink = 1; e.style.height = 14;
+                e.style.backgroundColor = PartInk(p.Index);
+                if (p.Index == WageTable.Left) KeyFindings.Border(e, 1, LeftEdge);
+                if (!first) e.style.marginLeft = 2;
+                first = false;
+                stack.Add(e);
+            }
+            foreach (var p in parts)
+            {
+                var r = Line2(_rightIn);
+                var n = Row(r);
+                n.style.flexGrow = 1; n.style.alignItems = Align.Center; n.style.minWidth = 0;
+                var sw = Swatch(n, PartInk(p.Index));
+                if (p.Index == WageTable.Left) KeyFindings.Border(sw, 1, LeftEdge);
+                Clip(Lbl(n, p.Name, TextSz, p.Index == WageTable.Over ? Hot : Body));
+                Fig(r, WageTable.Short(p.Value, _sym), 110, White);
+                Fig(r, WageTable.Pct(p.Share, 1), 64, Soft);
+            }
+            var tr = Line2(_rightIn);
+            tr.style.borderBottomWidth = 0;
+            var tn = Lbl(tr, "Wage budget", TextSz, White, true);
+            tn.style.flexGrow = 1;
+            Fig(tr, WageTable.Full(_bud, _sym), 110, White, true);
+            Fig(tr, "100%", 64, Soft, true);
+        }
+
+        Heading(_rightIn, "A player, on average", "basic wage" + APer, 20, false);
+        double top = _groups.Where(g => g.Players > 0).Select(g => g.Total / g.Players).DefaultIfEmpty(0).Max();
+        foreach (var g in _groups)
+        {
+            if (g.Players <= 0) continue;
+            double a = g.Total / g.Players;
+            var r = Row(_rightIn);
+            r.style.height = 25; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+            var n = Lbl(r, g.Name, TextSz, Body);
+            n.style.width = 120; n.style.flexShrink = 0;
+            var bar = Slots.Bar(r, top > 0 ? (float)(a / top) : 0, Colours[g.Index], 8, Deep);
+            bar.style.flexGrow = 1; bar.style.marginRight = 12;
+            Fig(r, WageTable.Short1(a, _sym), 76, White);
+        }
+
+        Heading(_rightIn, "Committed", "", 20, false);
+        var cr = Line2(_rightIn);
+        cr.style.borderBottomWidth = 0;
+        var cn = Lbl(cr, "Committed wage total", TextSz, Body);
+        cn.style.flexGrow = 1;
+        Fig(cr, WageTable.Full(_com, _sym), 140, White);
+        string diff = WageTable.Committed(_com, _cur, _sym, _period);
+        string next = _nextTxt == "" ? "" : !double.IsNaN(ContractPlan.ParseMoney(_nextTxt).Value)
+            ? "next season's budget " + WageTable.Full(ContractPlan.ParseMoney(_nextTxt).Value, _sym)
+            : "next season's budget " + char.ToLowerInvariant(_nextTxt[0]) + _nextTxt.Substring(1);
+        string note = string.Join("  \u00b7  ", new[] { diff, next }.Where(x => x != ""));
+        if (note != "") { var nl = Lbl(_rightIn, note, 11, Soft); nl.style.whiteSpace = WhiteSpace.Normal; nl.style.marginTop = 2; }
+    }
+
+    private static void GroupSide()
+    {
+        var g = _groups.FirstOrDefault(x => x.Index == _sel);
+        if (g == null) return;
+        var col = Colours[_sel];
+        var list = Members(_sel);
+        Heading(_rightIn, g.Name + " at a glance", "", 2, false);
+        var kv = Row(_rightIn);
+        kv.style.flexWrap = Wrap.Wrap; kv.style.flexShrink = 0; kv.style.marginTop = 2;
+        void KV(string label, string value)
+        {
+            var c = new VisualElement();
+            c.style.width = Length.Percent(33.3f); c.style.marginBottom = 12; c.style.flexDirection = FlexDirection.Column;
+            kv.Add(c);
+            Lbl(c, label, 11, Muted);
+            var v = Lbl(c, value, 16.5f, White, true);
+            v.style.whiteSpace = WhiteSpace.NoWrap; v.style.marginTop = 2;
+        }
+        KV("Players", g.Players.ToString(CultureInfo.InvariantCulture));
+        KV("Basic wages" + APer, WageTable.Short(g.Total, _sym));
+        KV("Of the club's basic bill", WageTable.Pct(g.Share));
+        KV("Of the wage budget", double.IsNaN(_bud) || _bud <= 0 ? "-" : WageTable.Pct(g.Total / _bud));
+        KV("Average wage", g.Players > 0 ? WageTable.Short1(g.Total / g.Players, _sym) : "-");
+        var ages = list?.Where(p => !float.IsNaN(p.Age)).Select(p => (double)p.Age).ToList();
+        KV("Average age", ages != null && ages.Count > 0 ? ages.Average().ToString("0.0", CultureInfo.InvariantCulture) : "-");
+
+        Heading(_rightIn, "When their contracts end", "wages" + APer + " coming off the bill", 22, false);
+        if (list == null) { Lbl(_rightIn, "Reading the players' contracts...", 12, Muted); return; }
+        var seasons = WageTable.Seasons(list.Select(p => (p.Pay.Name, p.Pay.Wage, p.Ends)));
+        double total = list.Where(p => !double.IsNaN(p.Pay.Wage)).Sum(p => p.Pay.Wage);
+        foreach (var s in seasons)
+        {
+            var r = Row(_rightIn);
+            r.style.alignItems = Align.FlexStart; r.style.flexShrink = 0; r.style.minHeight = 46;
+            r.style.paddingTop = 5; r.style.paddingBottom = 5;
+            r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
+            var y = new VisualElement();
+            y.style.width = 118; y.style.flexShrink = 0; y.style.marginRight = 12;
+            r.Add(y);
+            Lbl(y, s.Label, TextSz, White, true).style.whiteSpace = WhiteSpace.NoWrap;
+            if (s.Ends != "") Lbl(y, s.Ends, 10.5f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+            var b = new VisualElement();
+            b.style.flexGrow = 1; b.style.flexBasis = 0; b.style.minWidth = 0; b.style.marginRight = 12;
+            r.Add(b);
+            var bar = Slots.Bar(b, total > 0 ? (float)(s.Wage / total) : 0, col, 8, Deep);
+            bar.style.marginTop = 6;
+            var w = Lbl(b, string.Join(", ", s.Names), 11, Soft);
+            w.style.whiteSpace = WhiteSpace.Normal; w.style.marginTop = 5;
+            var v = new VisualElement();
+            v.style.width = 132; v.style.flexShrink = 0; v.style.alignItems = Align.FlexEnd;
+            r.Add(v);
+            Lbl(v, WageTable.Short(s.Wage, _pSym), TextSz, White).style.whiteSpace = WhiteSpace.NoWrap;
+            Lbl(v, $"{s.Count} player{(s.Count == 1 ? "" : "s")}  \u00b7  {(total > 0 ? WageTable.Pct(s.Wage / total, 0) : "-")}", 11, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+        }
+        var note = Lbl(_rightIn, "Hover a player for FM's card; click his name for his profile.", 11, Soft);
+        note.style.marginTop = 10; note.style.whiteSpace = WhiteSpace.Normal;
     }
 }
