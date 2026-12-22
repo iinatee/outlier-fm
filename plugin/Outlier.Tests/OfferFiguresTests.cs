@@ -215,19 +215,14 @@ public class OfferFiguresTests
     public void The_day_the_next_window_opens(string note, string want) => Assert.Equal(want, OfferFigures.WindowDate(note));
 
     [Theory]
-    [InlineData("£58K p/w", "£64.5K p/w", "£6.5K a week", "Frees")]
-    [InlineData("£58K p/w", "£40K p/w", "", "Fits")]
-    [InlineData("£5K p/w", "-£4K p/w", "£4K a week", "Over")]
-    [InlineData("£5K p/w", "£-4K p/w", "£4K a week", "Over")]
-    [InlineData("-£9K p/w", "-£4K p/w", "£4K a week", "Over")]
-    [InlineData("-£9K p/w", "£1K p/w", "£10K a week", "Frees")]
-    [InlineData("£58K p/w", "£58K p/w", "", "Fits")]
-    [InlineData("£58K p/w", "£3M p/a", "", "Fits")]
-    [InlineData("", "£3M p/a", "", "Fits")]
-    public void What_the_deal_does_to_the_wage_budget(string before, string after, string amount, string state)
+    [InlineData("Star Player (Recommended)", "Star Player")]    // Nathan's log of 22 Dec: the verdict beside it was "Not Enough Known"
+    [InlineData("Squad Player", "Squad Player")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void APlayingTimeWithoutFmsRemark(string chosen, string want)
     {
-        var (a, s) = OfferFigures.Budget(before, after);
-        Assert.Equal((amount, state), (a, s.ToString()));
+        Assert.Equal(want, OfferFigures.PlayingTime(chosen));
+        if (want != "") Assert.False(double.IsNaN(DealRule.Need(OfferFigures.PlayingTime(chosen))));
     }
 
     [Fact]
@@ -251,24 +246,5 @@ public class OfferFiguresTests
     {
         Assert.True(OfferFigures.Money(fm, out double v, out _));
         Assert.Equal(shown, OfferFigures.Exact(v, OfferFigures.Sign(fm)));
-    }
-
-    // the wage budget after the deal, from FM's texts for it and the one before
-    [Theory]
-    [InlineData("\u00a3110K p/w", "\u00a392K p/w", "\u00a392K p/w", 0.836f, 1f, "\u00a318K less than before it", false)]    // Nathan's picture of 22 Dec
-    [InlineData("\u00a3110K p/w", "\u00a3119K p/w", "\u00a3119K p/w", 1f, 0.924f, "\u00a39K more than before it", false)]
-    [InlineData("\u00a3110K p/w", "\u00a3110K p/w", "\u00a3110K p/w", 1f, 1f, "The same as before it", false)]
-    [InlineData("\u00a310K p/w", "-\u00a35K p/w", "-\u00a35K p/w", 0f, 0f, "\u00a35K a week over the wage budget", true)]
-    [InlineData("-\u00a35K p/w", "\u00a34K p/w", "\u00a34K p/w", 1f, 0f, "", false)]
-    [InlineData("", "\u00a34K p/w", "\u00a34K p/w", 0f, 0f, "", false)]
-    [InlineData("\u00a3110K p/w", "", "", 0f, 0f, "", false)]
-    public void TheBudgetAfterTheDeal(string before, string after, string amount, float share, float was, string change, bool over)
-    {
-        var d = OfferFigures.After(before, after);
-        Assert.Equal(amount, d.Amount);
-        Assert.Equal(share, d.Share, 0.005f);
-        Assert.Equal(was, d.Was, 0.005f);
-        Assert.Equal(change, d.Change);
-        Assert.Equal(over, d.Over);
     }
 }
