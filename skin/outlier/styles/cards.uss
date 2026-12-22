@@ -99,32 +99,39 @@
     justify-content: center;
 }
 
-/* Hover card boxes (Nathan 14 Dec 00:10): tiles + blocks; Coach Report/attributes cell wrappers. Inner frames flat.
-   L28 (15 Dec 22:40 "slightly less flat"): boxes sit a step above the card surface with a soft top sheen and a lit top edge. */
+/* Hover card boxes. Nathan 22 Dec 18:51: "Tiles that you can interact with should be visually different than others". What
+   opens a page (FM's tiles, all with the button) is raised, with a sheen, a bright edge and the arrow of popup.open_arrow;
+   what only tells (FM's blocks, the data panel) lies flat. For another screen: these rules under its own class. */
 .olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
-    background-color: rgba(40, 51, 66, 0.92);
+    background-color: var(--olr-open);
     background-image: url("assets/olr-sheen.png");
     -unity-background-scale-mode: stretch-to-fill;
     border-radius: 6px;
 }
 .olr-tip .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
-    background-color: rgba(48, 61, 78, 0.95);
+    background-color: var(--olr-open-over);
 }
 .olr-tip .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
     border-width: 1px;
-    border-color: var(--olr-border);
-    border-top-color: #4E5D70;
-    border-bottom-color: #222B37;
+    border-color: var(--olr-open-edge);
+    border-top-color: var(--olr-open-lit);
     border-radius: 6px;
 }
+.olr-tip .layout-tile-interaction-button:hover .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+    border-color: var(--olr-accent);
+}
+.olr-tip .olr-go {
+    display: flex;
+    -unity-background-image-tint-color: var(--olr-accent);
+}
+.olr-tip .layout-tile-interaction-button:hover .olr-go {
+    -unity-background-image-tint-color: var(--olr-text);
+}
 .olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container {
-    background-color: rgba(40, 51, 66, 0.92);
-    background-image: url("assets/olr-sheen.png");
-    -unity-background-scale-mode: stretch-to-fill;
+    background-color: var(--olr-flat);
     border-width: 1px;
-    border-color: var(--olr-border);
-    border-top-color: #4E5D70;
-    border-bottom-color: #222B37;
+    border-color: var(--olr-flat-edge);
+    border-top-color: var(--olr-border);
     border-radius: 6px;
     padding: 0;
 }
@@ -141,13 +148,10 @@
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #CoachScoutReportBlock .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
-    background-color: rgba(40, 51, 66, 0.92);
-    background-image: url("assets/olr-sheen.png");
-    -unity-background-scale-mode: stretch-to-fill;
+    background-color: var(--olr-flat);
     border-width: 1px;
-    border-color: var(--olr-border);
-    border-top-color: #4E5D70;
-    border-bottom-color: #222B37;
+    border-color: var(--olr-flat-edge);
+    border-top-color: var(--olr-border);
     border-radius: 6px;
 }
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block {

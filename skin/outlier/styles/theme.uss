@@ -29,6 +29,14 @@
     --olr-border-strong: #4A5A6E;   /* outline of buttons, inputs and dropdown fields */
     --olr-line: rgba(227, 232, 238, 0.10);  /* dividers between rows and sections */
 
+    /* A tile that opens a page stands up and has an arrow after its title; a panel that only tells lies flat */
+    --olr-open: rgba(54, 68, 87, 0.96);
+    --olr-open-over: rgba(60, 75, 96, 0.98);    /* under the mouse, with the accent as outline */
+    --olr-open-edge: #607592;
+    --olr-open-lit: #7D95B5;                    /* its top edge */
+    --olr-flat: rgba(35, 45, 58, 0.92);
+    --olr-flat-edge: #323E4E;
+
     /* Pop: data highlight only */
     --olr-pop: #FF5FAE;
 
