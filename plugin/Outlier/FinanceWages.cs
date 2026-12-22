@@ -140,11 +140,11 @@ internal static class FinanceWages
     {
         Drop();
         _bill = null; _pDone = null;
-        _ahead = 0; _stale = false;
+        _ahead = 0; _stale = _again = false;
     }
 
     // A Continue: the bill may be another one now.
-    public static void Stale() => _stale = true;
+    public static void Stale() => _stale = _again = true;
 
     public static void Tick(float now)
     {
@@ -217,7 +217,7 @@ internal static class FinanceWages
     {
         var b = _new;
         if (b == null || b.ToAsk.Count > 0 || !b.In.Settled(now, b.Rows.All(r => r.L.Name != "" && (r.Text != "" || !double.IsNaN(r.Num))), 3f)) return false;
-        b.Done = true;
+        b.Done = true; _stale = false;
         if (_bill != null) Fm.Release(_bill.Handles);
         _bill = b; _new = null;
         return true;
@@ -226,12 +226,12 @@ internal static class FinanceWages
     // ---- ahead of the page: the rows once the career has loaded and after a Continue, the club's players once a career -------
 
     private static int _ahead;                     // 0 not read, 1 the list asked, 2 its rows, 3 the players, 4 done
-    private static bool _stale;
+    private static bool _stale, _again;          // _stale: the bill was read before the last Continue; _again: it is to be read again
     private static float _aheadAt, _aheadNext;
 
     private static void Ahead(float now)
     {
-        if (_ahead == 4 && _stale && _bill != null) { _ahead = 0; _stale = false; }
+        if (_ahead == 4 && _again) { _ahead = 0; _again = false; }
         if (_ahead == 4 || !Settings.On("Finances")) return;
         if (_ahead == 0)
         {
@@ -323,7 +323,7 @@ internal static class FinanceWages
         }
         else Figures();
         // drawn at once from what was read ahead; FM's header, whose texts the page uses, is a frame or two behind its own rows
-        if (!_shown && _bill is { Done: true } && (_period != "" || now - _setupAt > 0.15f)) { Show(now); _next = now + 0.05f; }
+        if (!_shown && !_stale && _bill is { Done: true } && (_period != "" || now - _setupAt > 0.15f)) { Show(now); _next = now + 0.05f; }
         Il2CppSystem.Collections.IList src = null;
         try { src = _table.SourceData; } catch { }
         if (src == null) return;
