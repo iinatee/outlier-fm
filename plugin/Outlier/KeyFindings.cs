@@ -1208,10 +1208,10 @@ internal static class KeyFindings
         capRow.Add(accent);
         var cap = Lbl(capRow, "SQUAD \u00b7 DATA VIEW", 12, Muted);
         cap.style.letterSpacing = 1.2f;
-        string comp = string.IsNullOrEmpty(League.Scope) ? "the league" : League.Scope;
+        string comp = Guards.InLeague(League.Competition, true);
         var lensNote = Lbl(top, League.Lens == null
-            ? $"Each player against their position's peers in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
-            : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against each player's own position peers in {comp}", 12, Muted);
+            ? $"Each player against others in their position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
+            : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against others in each player's own position in {comp}", 12, Muted);
         Clip(lensNote);
         lensNote.style.flexGrow = 1;
         lensNote.style.marginLeft = 16;
@@ -1532,7 +1532,7 @@ internal static class KeyFindings
                 var pc = League.Pct(p.Template, mi, v);
                 i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
             }
-        i.Note = trusted ? (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Name.ToLowerInvariant(), League.Scope, League.MinMinutes) : $"Percentiles against position peers in {League.Scope}") : $"Under {League.MinMinutes} minutes: too few to rate";
+        i.Note = trusted ? (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Short, League.Competition, true, League.MinMinutes) : $"Percentiles against others in the same position in {Guards.InLeague(League.Competition, true)}") : $"Under {League.MinMinutes} minutes: too few to rate";
         return i;
     }
 

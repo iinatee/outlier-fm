@@ -18,6 +18,7 @@ namespace Outlier;
 internal static class Idle
 {
     public const double BudgetMs = 1.0;
+    public const double FirstMs = 2.0;   // 0.10.14: the first league read after a save loads, for which every rating and percentile waits
     private const float BusyFrame = 0.05f, MaxGap = 0.5f;
     private static long _frameEnd;       // Stopwatch time the frame's budget runs out (0: no budget this frame)
     private static bool _open, _calm, _forcedThis;
@@ -38,12 +39,12 @@ internal static class Idle
 
     // A background read wants to send FM more this frame. True with the Stopwatch time to stop by (the frame's budget
     // left), or false: wait for another frame. The first ask of a frame starts the budget's clock.
-    public static bool Take(float now, out long until)
+    public static bool Take(float now, out long until, double ms = BudgetMs)
     {
         until = 0;
         if (!_open) return false;
         long t = Stopwatch.GetTimestamp();
-        if (_frameEnd == 0) _frameEnd = t + (long)(Stopwatch.Frequency * BudgetMs / 1000.0);
+        if (_frameEnd == 0) _frameEnd = t + (long)(Stopwatch.Frequency * ms / 1000.0);
         else if (t >= _frameEnd) return false;   // the first reader used the frame's budget
         until = _frameEnd;
         _lastGrant = now;
@@ -60,6 +61,6 @@ internal static class Idle
         _notes++;
         int all = _busyFrames + _idleFrames;
         if (all == 0) return;
-        Out.Line($"idle: {_idleFrames * 100 / all}% of {all} frames idle (background reads up to {BudgetMs:0.0} ms a frame); {_busyFrames} busy frames, {_forced} of them let a read through (none for {MaxGap:0.0} s before)");
+        Out.Line($"idle: {_idleFrames * 100 / all}% of {all} frames idle (background reads up to {BudgetMs:0.0} ms a frame, the first league read {FirstMs:0.0}); {_busyFrames} busy frames, {_forced} of them let a read through (none for {MaxGap:0.0} s before)");
     }
 }

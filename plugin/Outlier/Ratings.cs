@@ -124,6 +124,11 @@ internal static class Ratings
         return id == "form-with-value" || id.Contains("rating") && !Array.Exists(Other, id.Contains);
     }
 
+    // Does it hold the small bars of a player's last five matches (FormBars)? A league table's "form" is wins and defeats: no
+    // such bars are found in it.
+    private static readonly string[] Bars = { "form", "form-with-value", "club-form", "club-form-small-bars", "international-form" };
+    internal static bool BarColumn(string id) => Array.IndexOf(Bars, (id ?? "").ToLowerInvariant()) >= 0;
+
     // A rating's pill outside a table: is it training's (its own scale, and FM's bands)? Told by the names FM gives the elements
     // around it, nearest first (the pill's own container, then its parents); every template of 27.2.1 with a pill was gone
     // through. TrainingReviewBlock has no names: CellColour.Review.

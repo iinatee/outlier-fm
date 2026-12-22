@@ -69,7 +69,7 @@ internal static class Hover
     // A card being read: its section and the values asked for.
     private sealed class Card
     {
-        public VisualElement Host, Section, Grid, Box, Placeholder;
+        public VisualElement Host, Section, Grid, Box; public Label Placeholder;
         public float[] Values;
         public int Asked, Got;
         public float Since, FmShowAt, ShownAt = -1f, BuiltAt = -1f;
@@ -78,6 +78,7 @@ internal static class Hover
         public int AlignTries, HoldFrames, N; public bool Aligned, Verified;
         public IEnumerator<bool> Steps;
         public FillResult Result;
+        public League.Template T; public OtherLeagues.Whose Whose; public PeerPool Pool;   // 0.10.14: who the player is ranked against
         public double BuildMs, BuildMax; public int BuildFrames;
         public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
@@ -99,7 +100,7 @@ internal static class Hover
             if (_card != null && !_card.Verified) Measure(_card);   // before the veil decides: an aligned card shows at once
             TickVeil(now);
             if (_card == null) return;
-            if (!_card.Built && _card.Full && League.Ready && (_card.Got >= _card.Asked || now - _card.Since > 1.5f))
+            if (!_card.Built && _card.Full && League.Ready && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && Ranked(_card))
             {
                 _card.Built = true;
                 Fm.Release(_card.Handles);
@@ -118,6 +119,23 @@ internal static class Hover
             Timing(_card);
         }
         catch (Exception e) { Note("hover: " + e.GetType().Name + ": " + FirstLine(e.Message)); }   // 0.7.78: one line, not the stack
+    }
+
+    // 0.10.14: the league the player is ranked in is known, and read if it isn't ours (a second or two the first time).
+    private static bool Ranked(Card c)
+    {
+        var t = c.T ??= Template(c.Values);
+        c.Pool = OtherLeagues.For(c.Whose, t);
+        if (c.Pool != null) return true;
+        if (c.Placeholder != null) { string s = OtherLeagues.Reading(c.Whose, t); if (c.Placeholder.text != s) c.Placeholder.text = s; }
+        return false;
+    }
+
+    // The position a player is ranked in, from their League.Fields values
+    internal static League.Template Template(float[] values)
+    {
+        float pos = values[League.Measures.Length];
+        return float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
     }
 
     private static void Close()
@@ -180,13 +198,14 @@ internal static class Hover
             }
             catch { card.Got++; }
         }
+        card.Whose = OtherLeagues.Ask(player, card.Handles);
         card.Handles.Add(Fm.Request(player, "Name", v => card.Name = Fm.Text(v?.AsString() ?? "")));
         _card = card;
 
         // Placeholder while the numbers arrive (and while the league read finishes).
         card.Grid = grid;
         card.Section = Section(host, card.Full);
-        card.Placeholder = Lbl(card.Section, card.Full ? "Reading player data…" : "OUTLIER DATA · reading the league; ready in about a minute", 11, Muted);
+        card.Placeholder = Lbl(card.Section, card.Full ? "Reading player data…" : "OUTLIER DATA · reading your league, ready in a moment", 11, Muted);
         HideUntilSettled(host, now);
         Measure(card);
         if (_notes < 8) { var who = Fm.Text(Fm.Describe(player)); Note($"hover: card for {who.Substring(0, Math.Min(120, who.Length))} in #{host.name} ({host.GetType().Name}), grid {grid.layout}"); }
@@ -593,7 +612,7 @@ internal static class Hover
         bs.opacity = 0f;
         s.Add(box);
         c.Box = box;
-        c.Steps = FillSteps(box, c.Values, Keep, 176f, c.Result).GetEnumerator();
+        c.Steps = FillSteps(box, c.Values, Keep, 176f, c.Result, true, c.Pool).GetEnumerator();
     }
 
     private static void RunBuild(Card c, float now)
@@ -666,10 +685,10 @@ internal static class Hover
     // The data strip (header, pizza, two boxed measure columns) for one player's League.Fields values.
     // Used by the hover card (in steps, FillSteps) and by the profile's Performance Data tile when FM has no report.
     // h = strip height (176 on the hover card). Returns a short description for the log.
-    internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f)
+    internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f, PeerPool pool = null)
     {
         var r = new FillResult();
-        foreach (var _ in FillSteps(s, values, keep, h, r, false)) { }
+        foreach (var _ in FillSteps(s, values, keep, h, r, false, pool)) { }
         return r.Desc;
     }
 
@@ -677,25 +696,26 @@ internal static class Hover
     // strip only, so nothing on the card moves while it fills.
     // takeaway: the hover card's header (FM's card is 1,156 units wide at 21:9 and 16:9) has room for the best and
     // weakest measure beside the caption; the profile's narrower box does not, so it leaves them to the rows.
-    internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true)
+    internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true, PeerPool pool = null)
     {
         int nm = League.Measures.Length;
-        float pos = values[nm], mins = values[nm + 1];
-        var t = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
+        pool ??= League.Home;
+        values = League.Trusted(values);   // 0.10.14: "Header % 0.0" beside 2.5 headers won is no figure: "-", and never the weakest
+        float mins = values[nm + 1];
+        var t = Template(values);
         if (t == null) { Lbl(s, "No data template for this player's position.", 12, Muted); res.Desc = "no template"; yield break; }
-        int peers = League.Peers(t);
+        int peers = League.Peers(t, pool);
         var w = League.View(t);
-        var score = League.Score(t, values, w);
+        var score = League.Score(t, values, w, pool);
 
         // Header line: template, peers, minutes; score on the right.
         var head = Row(s);
         var hs = head.style;
         hs.alignItems = Align.Center;
         hs.marginBottom = 6;
-        string lens = w != t ? $" · {w.Short} MEASURES" : "";
         // 0.8.1 (WTS idea 5): a peer group under 20 says so beside its count (GK had 17 in the 0.7.89 run)
         string tag = Guards.SampleTag(peers);
-        var cap = Lbl(head, $"DATA · {t.Name.ToUpperInvariant()}{lens} · {peers} PEERS{(tag.Length > 0 ? ", " + tag.ToUpperInvariant() : "")} · {League.Scope.ToUpperInvariant()} · {(float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString())} MIN", 11, Muted);
+        var cap = Lbl(head, Guards.DataCaption(t.Short, w != t ? w.Short : "", float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins, peers, pool.League, pool.Ours), 11, Muted);
         var cs0 = cap.style;
         cs0.letterSpacing = 0.8f;
         cs0.flexGrow = 1;
@@ -709,7 +729,7 @@ internal static class Hover
             {
                 if (w.W[i] == 0) continue;
                 float v = values[i];
-                var pc = float.IsInfinity(v) ? null : League.Pct(t, i, v);
+                var pc = League.Pct(t, i, v, pool);
                 if (pc != null) pm.Add((League.Measures[i].Label, pc.Value, w.W[i]));
             }
             var bw = Guards.BestWeakest(pm);
@@ -749,7 +769,7 @@ internal static class Hover
         {
             if (w.W[i] == 0) continue;
             float v = values[i];
-            rows.Add((League.Measures[i].Label, v, float.IsInfinity(v) ? null : League.Pct(t, i, v), w.W[i], i));
+            rows.Add((League.Measures[i].Label, v, League.Pct(t, i, v, pool), w.W[i], i));
         }
         res.Desc += $", {rows.Count} measures";
 
@@ -766,10 +786,10 @@ internal static class Hover
         var cvs = canvas.style;
         cvs.width = 300 * kw; cvs.height = h; cvs.flexShrink = 0;
         body.Add(canvas);
-        string peerText = Guards.PeerPhrase(peers, t.Name.ToLowerInvariant(), League.Scope, League.MinMinutes);
+        string peerText = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);
         Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText,
-                Guards.Median(League.Spread(t, rows[i].I))));
+                Guards.Median(League.Spread(t, rows[i].I, pool))));
         yield return true;
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
@@ -815,7 +835,7 @@ internal static class Hover
                 // 0.8.1 (WTS idea 6): every peer as a dot, the median as a tick, the player in magenta. The name keeps
                 // 150 (the longest, "Interceptions / 90", needs about 120) and the strip takes what is left; a row too
                 // narrow for it (a 16:9 profile) draws nothing there.
-                var spread = League.Spread(t, r.I);
+                var spread = League.Spread(t, r.I, pool);
                 if (spread != null && Guards.Strip(spread, r.V, League.Measures[r.I].LowerIsBetter, out var dots, out var med, out var me))
                 {
                     ns.flexGrow = 0; ns.width = 150; ns.flexShrink = 1;

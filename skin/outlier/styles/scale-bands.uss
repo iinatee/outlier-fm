@@ -2,79 +2,79 @@
    The Data Hub's verdicts (much worse, about average, better, much better) from the scale of the percentiles, which has
    a look of its own: .olr-data-<preset> and, for a step in one swatch, .olr-b<verdict>-c<swatch>, on the root element. */
 :root {
-    --olr-band-low: #EC4650;
-    --olr-band-low-a16: rgba(236, 70, 80, 0.16);
-    --olr-band-low-a26: rgba(236, 70, 80, 0.26);
-    --olr-band-low-a40: rgba(236, 70, 80, 0.40);
-    --olr-band-middle: #F9B52B;
-    --olr-band-middle-a16: rgba(249, 181, 43, 0.16);
-    --olr-band-middle-a26: rgba(249, 181, 43, 0.26);
-    --olr-band-middle-a40: rgba(249, 181, 43, 0.40);
-    --olr-band-good: #43B649;
-    --olr-band-good-a16: rgba(67, 182, 73, 0.16);
-    --olr-band-good-a26: rgba(67, 182, 73, 0.26);
-    --olr-band-good-a40: rgba(67, 182, 73, 0.40);
-    --olr-band-top: #14CC73;
-    --olr-band-top-a16: rgba(20, 204, 115, 0.16);
-    --olr-band-top-a26: rgba(20, 204, 115, 0.26);
-    --olr-band-top-a40: rgba(20, 204, 115, 0.40);
+  --olr-band-low: #EC4650;
+  --olr-band-low-a16: rgba(236, 70, 80, 0.16);
+  --olr-band-low-a26: rgba(236, 70, 80, 0.26);
+  --olr-band-low-a40: rgba(236, 70, 80, 0.40);
+  --olr-band-middle: #F9B52B;
+  --olr-band-middle-a16: rgba(249, 181, 43, 0.16);
+  --olr-band-middle-a26: rgba(249, 181, 43, 0.26);
+  --olr-band-middle-a40: rgba(249, 181, 43, 0.40);
+  --olr-band-good: #43B649;
+  --olr-band-good-a16: rgba(67, 182, 73, 0.16);
+  --olr-band-good-a26: rgba(67, 182, 73, 0.26);
+  --olr-band-good-a40: rgba(67, 182, 73, 0.40);
+  --olr-band-top: #14CC73;
+  --olr-band-top-a16: rgba(20, 204, 115, 0.16);
+  --olr-band-top-a26: rgba(20, 204, 115, 0.26);
+  --olr-band-top-a40: rgba(20, 204, 115, 0.40);
 }
 /* Clear */
 .olr-data-clear {
-    --olr-band-low: #F04B54;
-    --olr-band-low-a16: rgba(240, 75, 84, 0.16);
-    --olr-band-low-a26: rgba(240, 75, 84, 0.26);
-    --olr-band-low-a40: rgba(240, 75, 84, 0.40);
-    --olr-band-middle: #F9B52B;
-    --olr-band-middle-a16: rgba(249, 181, 43, 0.16);
-    --olr-band-middle-a26: rgba(249, 181, 43, 0.26);
-    --olr-band-middle-a40: rgba(249, 181, 43, 0.40);
-    --olr-band-good: #18B85C;
-    --olr-band-good-a16: rgba(24, 184, 92, 0.16);
-    --olr-band-good-a26: rgba(24, 184, 92, 0.26);
-    --olr-band-good-a40: rgba(24, 184, 92, 0.40);
-    --olr-band-top: #18B85C;
-    --olr-band-top-a16: rgba(24, 184, 92, 0.16);
-    --olr-band-top-a26: rgba(24, 184, 92, 0.26);
-    --olr-band-top-a40: rgba(24, 184, 92, 0.40);
+  --olr-band-low: #F04B54;
+  --olr-band-low-a16: rgba(240, 75, 84, 0.16);
+  --olr-band-low-a26: rgba(240, 75, 84, 0.26);
+  --olr-band-low-a40: rgba(240, 75, 84, 0.40);
+  --olr-band-middle: #F9B52B;
+  --olr-band-middle-a16: rgba(249, 181, 43, 0.16);
+  --olr-band-middle-a26: rgba(249, 181, 43, 0.26);
+  --olr-band-middle-a40: rgba(249, 181, 43, 0.40);
+  --olr-band-good: #18B85C;
+  --olr-band-good-a16: rgba(24, 184, 92, 0.16);
+  --olr-band-good-a26: rgba(24, 184, 92, 0.26);
+  --olr-band-good-a40: rgba(24, 184, 92, 0.40);
+  --olr-band-top: #18B85C;
+  --olr-band-top-a16: rgba(24, 184, 92, 0.16);
+  --olr-band-top-a26: rgba(24, 184, 92, 0.26);
+  --olr-band-top-a40: rgba(24, 184, 92, 0.40);
 }
 /* Colour-blind safe */
 .olr-data-cb {
-    --olr-band-low: #D55B2D;
-    --olr-band-low-a16: rgba(213, 91, 45, 0.16);
-    --olr-band-low-a26: rgba(213, 91, 45, 0.26);
-    --olr-band-low-a40: rgba(213, 91, 45, 0.40);
-    --olr-band-middle: #E6C686;
-    --olr-band-middle-a16: rgba(230, 198, 134, 0.16);
-    --olr-band-middle-a26: rgba(230, 198, 134, 0.26);
-    --olr-band-middle-a40: rgba(230, 198, 134, 0.40);
-    --olr-band-good: #55A8ED;
-    --olr-band-good-a16: rgba(85, 168, 237, 0.16);
-    --olr-band-good-a26: rgba(85, 168, 237, 0.26);
-    --olr-band-good-a40: rgba(85, 168, 237, 0.40);
-    --olr-band-top: #3C8CF0;
-    --olr-band-top-a16: rgba(60, 140, 240, 0.16);
-    --olr-band-top-a26: rgba(60, 140, 240, 0.26);
-    --olr-band-top-a40: rgba(60, 140, 240, 0.40);
+  --olr-band-low: #D55B2D;
+  --olr-band-low-a16: rgba(213, 91, 45, 0.16);
+  --olr-band-low-a26: rgba(213, 91, 45, 0.26);
+  --olr-band-low-a40: rgba(213, 91, 45, 0.40);
+  --olr-band-middle: #E6C686;
+  --olr-band-middle-a16: rgba(230, 198, 134, 0.16);
+  --olr-band-middle-a26: rgba(230, 198, 134, 0.26);
+  --olr-band-middle-a40: rgba(230, 198, 134, 0.40);
+  --olr-band-good: #55A8ED;
+  --olr-band-good-a16: rgba(85, 168, 237, 0.16);
+  --olr-band-good-a26: rgba(85, 168, 237, 0.26);
+  --olr-band-good-a40: rgba(85, 168, 237, 0.40);
+  --olr-band-top: #3C8CF0;
+  --olr-band-top-a16: rgba(60, 140, 240, 0.16);
+  --olr-band-top-a26: rgba(60, 140, 240, 0.26);
+  --olr-band-top-a40: rgba(60, 140, 240, 0.40);
 }
 /* Original Outlier */
 .olr-data-old {
-    --olr-band-low: #8478E0;
-    --olr-band-low-a16: rgba(132, 120, 224, 0.16);
-    --olr-band-low-a26: rgba(132, 120, 224, 0.26);
-    --olr-band-low-a40: rgba(132, 120, 224, 0.40);
-    --olr-band-middle: #3CC4F5;
-    --olr-band-middle-a16: rgba(60, 196, 245, 0.16);
-    --olr-band-middle-a26: rgba(60, 196, 245, 0.26);
-    --olr-band-middle-a40: rgba(60, 196, 245, 0.40);
-    --olr-band-good: #4ED67E;
-    --olr-band-good-a16: rgba(78, 214, 126, 0.16);
-    --olr-band-good-a26: rgba(78, 214, 126, 0.26);
-    --olr-band-good-a40: rgba(78, 214, 126, 0.40);
-    --olr-band-top: #FFD60A;
-    --olr-band-top-a16: rgba(255, 214, 10, 0.16);
-    --olr-band-top-a26: rgba(255, 214, 10, 0.26);
-    --olr-band-top-a40: rgba(255, 214, 10, 0.40);
+  --olr-band-low: #8478E0;
+  --olr-band-low-a16: rgba(132, 120, 224, 0.16);
+  --olr-band-low-a26: rgba(132, 120, 224, 0.26);
+  --olr-band-low-a40: rgba(132, 120, 224, 0.40);
+  --olr-band-middle: #3CC4F5;
+  --olr-band-middle-a16: rgba(60, 196, 245, 0.16);
+  --olr-band-middle-a26: rgba(60, 196, 245, 0.26);
+  --olr-band-middle-a40: rgba(60, 196, 245, 0.40);
+  --olr-band-good: #4ED67E;
+  --olr-band-good-a16: rgba(78, 214, 126, 0.16);
+  --olr-band-good-a26: rgba(78, 214, 126, 0.26);
+  --olr-band-good-a40: rgba(78, 214, 126, 0.40);
+  --olr-band-top: #FFD60A;
+  --olr-band-top-a16: rgba(255, 214, 10, 0.16);
+  --olr-band-top-a26: rgba(255, 214, 10, 0.26);
+  --olr-band-top-a40: rgba(255, 214, 10, 0.40);
 }
 .olr-b0-c00 { --olr-band-low: #F0628A; --olr-band-low-a16: rgba(240, 98, 138, 0.16); --olr-band-low-a26: rgba(240, 98, 138, 0.26); --olr-band-low-a40: rgba(240, 98, 138, 0.40); }
 .olr-b0-c01 { --olr-band-low: #F04B54; --olr-band-low-a16: rgba(240, 75, 84, 0.16); --olr-band-low-a26: rgba(240, 75, 84, 0.26); --olr-band-low-a40: rgba(240, 75, 84, 0.40); }

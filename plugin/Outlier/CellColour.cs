@@ -33,8 +33,8 @@ internal static class CellColour
         public int Gone;               // a pill outside a table: checks in a row that found it off the panel
     }
     // FM's cell of a column and what was found in it
-    private sealed class Slot { public VisualElement E; public readonly List<Cell> Cells = new(1); public int Tries, NextTry; }
-    private sealed class Col { public int Index; public string Id; public bool Attr; }
+    private sealed class Slot { public VisualElement E; public readonly List<Cell> Cells = new(1); public int Tries, NextTry; public FormBars.Cell Bars; }
+    private sealed class Col { public int Index; public string Id; public bool Attr, Pill, Bars; }
     private sealed class T
     {
         public StreamedTable Table;
@@ -44,7 +44,8 @@ internal static class CellColour
         public float BoundAt, Hot, NextLook, ColsAt = -100f;
         public uint LookVer;
         public int RatVer = -1, ScaleVer = -1;
-        public bool ByRow, Told;
+        public bool ByRow, Told, HasBars, Whole = true;
+        public int BarPass; public float BarAt;                         // FormBars.Look: the pass under way, when the next may start
         public ScrollView Sv; public float Sx = float.NaN, Sy = float.NaN;
     }
 
@@ -99,12 +100,17 @@ internal static class CellColour
         {
             List<IntPtr> dead = null;
             foreach (var kv in Tables) if (kv.Value.Table.panel == null) (dead ??= new()).Add(kv.Key);
-            if (dead != null) foreach (var d in dead) Tables.Remove(d);
-            if (Tables.Count >= 24) Tables.Clear();
+            if (dead != null) foreach (var d in dead) Drop(d);
+            if (Tables.Count >= 24) foreach (var d in new List<IntPtr>(Tables.Keys)) Drop(d);
         }
         t.Hot = Time.realtimeSinceStartup + 1.5f;
         Tables[st.Pointer] = t;
         return true;
+    }
+
+    private static void Drop(IntPtr table)
+    {
+        if (Tables.Remove(table, out var t)) foreach (var s in t.Slots.Values) if (s.Bars != null) FormBars.Forget(s.Bars, false);
     }
 
     // Which of the table's columns are ours. False: FM has not set them yet.
@@ -121,7 +127,8 @@ internal static class CellColour
             string id = cols[i]?.ColumnID;
             if (string.IsNullOrEmpty(id)) continue;
             bool attr = id == "leftplayervalue" || id == "rightplayervalue";
-            if (attr || Ratings.Column(id)) t.Cols.Add(new Col { Index = i, Id = id, Attr = attr });
+            bool pill = Ratings.Column(id), bars = Ratings.BarColumn(id);
+            if (attr || pill || bars) t.Cols.Add(new Col { Index = i, Id = id, Attr = attr, Pill = pill, Bars = bars });
         }
         return true;
     }
@@ -138,7 +145,7 @@ internal static class CellColour
                 try { if (!Look(kv.Value, now, until)) (dead ??= new()).Add(kv.Key); }
                 catch (Exception e) { (dead ??= new()).Add(kv.Key); Note(ref _errNotes, 3, "dropped a table: " + Settings.FirstLine(e.Message)); }
             }
-            if (dead != null) foreach (var d in dead) Tables.Remove(d);
+            if (dead != null) foreach (var d in dead) Drop(d);
         }
         if (Loose.Count > 0) LookLoose(now);
     }
@@ -190,9 +197,11 @@ internal static class CellColour
             if (!Columns(t, now)) return true;
             if (Names(t) != was) { Reset(t); t.Slots.Clear(); t.Hot = now + 1.5f; }
         }
-        if (fresh) { t.RatVer = Ratings.Version; t.ScaleVer = Scale.Version; foreach (var s in t.Slots.Values) foreach (var c in s.Cells) c.Raw = null; }
+        if (fresh) { t.RatVer = Ratings.Version; t.ScaleVer = Scale.Version; foreach (var s in t.Slots.Values) { foreach (var c in s.Cells) c.Raw = null; if (s.Bars != null) FormBars.Repaint(s.Bars); } }
+        if (t.Whole && now >= t.BarAt) { t.BarPass++; t.BarAt = now + 0.5f; }
         bool all = true;
         foreach (var col in t.Cols) all &= Column(t, col, until);
+        t.Whole = all;
         if (all) t.LookVer = ver; else t.Hot = Mathf.Max(t.Hot, now + 0.1f);   // the rest next frame
         if (!t.Told && now >= t.Hot && t.Slots.Count > 0) { t.Told = true; Tell(t, now); }
         return true;
@@ -209,6 +218,7 @@ internal static class CellColour
             var so = t.Sv.scrollOffset;
             if (so.x == t.Sx && so.y == t.Sy) return;
             t.Sx = so.x; t.Sy = so.y; t.Hot = Mathf.Max(t.Hot, now + 0.6f);
+            t.BarAt = 0f; t.Whole = true;
         }
         catch { }
     }
@@ -238,7 +248,7 @@ internal static class CellColour
             if (e != null && !One(t, col, e, i, until)) return false;
         }
         // the total under the table (a season's average under its competitions' in the hover card and on the profile)
-        var foot = col.Attr || column == null ? null : (VisualElement)column.FooterPane ?? column.FooterElement;
+        var foot = !col.Pill || column == null ? null : (VisualElement)column.FooterPane ?? column.FooterElement;
         return foot == null || One(t, col, foot, n, until);
     }
 
@@ -246,6 +256,12 @@ internal static class CellColour
     private static bool One(T t, Col col, VisualElement e, int i, long until)
     {
         if (!t.Slots.TryGetValue(e.Pointer, out var s)) t.Slots[e.Pointer] = s = new Slot { E = e };
+        if (col.Bars)
+        {
+            if (!FormBars.Look(s.Bars ??= new FormBars.Cell(), e, t.Frames, t.BarPass, until, t.HasBars)) return false;
+            t.HasBars |= s.Bars.Bars.Count > 0;
+            if (!col.Pill) return true;
+        }
         if (s.Cells.Count > 0 && (t.Frames + i) % 5 == 0 && s.Cells[0].Te.panel == null) { s.Cells.Clear(); s.Tries = 0; s.NextTry = 0; }   // FM built the cell's content again
         if (s.Cells.Count == 0 || col.Attr && s.Cells.Count == 1 && s.Tries < 8)   // an attribute's cell has a text for each side, one of them shown
         {
@@ -280,7 +296,15 @@ internal static class CellColour
         return box == null || te == null ? null : new Cell { Box = box, Te = te };
     }
 
-    private static void Reset(T t) { foreach (var s in t.Slots.Values) foreach (var c in s.Cells) try { Plain(c); } catch { } }
+    private static void Reset(T t)
+    {
+        foreach (var s in t.Slots.Values)
+        {
+            foreach (var c in s.Cells) try { Plain(c); } catch { }
+            if (s.Bars != null) FormBars.Forget(s.Bars, true);
+        }
+        t.HasBars = false;
+    }
 
     // True when the cell got a colour just now.
     private static bool Paint(Cell c)
@@ -320,14 +344,15 @@ internal static class CellColour
 
     private static void Tell(T t, float now)
     {
-        int found = 0, on = 0;
+        int found = 0, on = 0, bars = 0, painted = 0;
         string first = null;
         foreach (var s in t.Slots.Values)
         {
             if (s.Cells.Count > 0) found++;
+            if (s.Bars != null) foreach (var b in s.Bars.Bars) { bars++; if (b.On != null) painted++; }
             foreach (var c in s.Cells) if (c.On) { on++; first ??= c.Raw; }
         }
-        Note(ref _tableNotes, 8, $"{Names(t).Trim()}: {t.Slots.Count} cells{(t.ByRow ? " (by row)" : "")}, {found} with a figure, {on} coloured (first {first ?? "-"}), {(now - t.BoundAt) * 1000f:0} ms after FM bound the table");
+        Note(ref _tableNotes, 8, $"{Names(t).Trim()}: {t.Slots.Count} cells{(t.ByRow ? " (by row)" : "")}, {found} with a figure, {on} coloured (first {first ?? "-"}){(bars > 0 ? $", {painted} of {bars} form bars" : "")}, {(now - t.BoundAt) * 1000f:0} ms after FM bound the table");
     }
 
     // ---- ratings outside tables ------------------------------------------------------------------------------------

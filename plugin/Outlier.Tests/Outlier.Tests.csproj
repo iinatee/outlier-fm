@@ -17,6 +17,7 @@
     <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />
+    <Compile Include="../Outlier/PeerPool.cs" Link="Plugin/PeerPool.cs" />
     <Compile Include="../Outlier/Leaders.cs" Link="Plugin/Leaders.cs" />
     <Compile Include="../Outlier/Insight.cs" Link="Plugin/Insight.cs" />
     <Compile Include="../Outlier/ClubFigures.cs" Link="Plugin/ClubFigures.cs" />

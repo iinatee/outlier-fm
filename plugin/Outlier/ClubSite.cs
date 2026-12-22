@@ -30,6 +30,11 @@ internal static class ClubSite
     private static int _directState, _issued, _answered; // 0 none, 1 asked, 2 reading, 3 done
     private static float _directSince, _firstSeen, _quietSince;
     private static int _seenAnswers = -1;
+    // 0.10.14: a club of another league is ranked against its own (OtherLeagues), position by position
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> LeagueHandles = new();
+    private static readonly Dictionary<League.Template, PeerPool> Pools = new();
+    private static OtherLeagues.Whose _whose;
+    private static PeerPool Pool(League.Template t) => t != null && Pools.TryGetValue(t, out var p) ? p : League.Home;
 
     // From the census walk: FM's #FirstTeam column of the club overview.
     public static void Notice(VisualElement firstTeam)
@@ -44,7 +49,7 @@ internal static class ClubSite
         Unmount();
         _first = firstTeam; _news = news; _host = parent;
         _lastRect = default; _sig = null; _next = 0;
-        _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles); _firstSeen = UnityEngine.Time.realtimeSinceStartup;
+        _directState = 0; Direct.Clear(); Sources.Clear(); Fm.Release(Handles); Fm.Release(LeagueHandles); _whose = null; Pools.Clear(); _firstSeen = UnityEngine.Time.realtimeSinceStartup;
         _root = new VisualElement { name = RootName };
         _root.style.position = Position.Absolute;
         _root.style.display = DisplayStyle.None;
@@ -68,6 +73,27 @@ internal static class ClubSite
     {
         try { _root?.RemoveFromHierarchy(); } catch { }
         _first = _news = _host = _root = _body = null;
+        Fm.Release(LeagueHandles);
+        _whose = null;
+    }
+
+    // Who the club's players are ranked against is known, and read.
+    private static bool Ranked(List<League.Known> players)
+    {
+        if (_whose == null)
+        {
+            var one = players.Find(k => k.Src != null);
+            if (one != null) _whose = OtherLeagues.Ask(one.Src, LeagueHandles);
+        }
+        bool all = true;
+        foreach (var k in players)
+        {
+            var t = Hover.Template(k.Values);
+            if (t == null || !(k.Values[League.Measures.Length + 1] >= League.MinMinutes)) continue;
+            var p = OtherLeagues.For(_whose, t);
+            if (p == null) all = false; else Pools[t] = p;
+        }
+        return all;
     }
 
     public static void Tick(float now)
@@ -85,11 +111,13 @@ internal static class ClubSite
             // matched none (FM's names carry colour tags), and each search walked up to 4,000 elements every 2 s
             // while the club page was open (frames of 17-21 ms); the players come from the table's own list.
             var players = DirectRead(now);
-            string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads + "#" + Mathf.Round(_lastRect.width);
-            if (sig == _sig) return;
+            bool ranked = players.Count < 3 || Ranked(players);
+            if (!ranked) _next = now;
+            string sig = string.Join("|", players.Select(p => p.Name)) + "#" + League.Reads + "#" + Mathf.Round(_lastRect.width) + (ranked ? "" : "#reading");
+            if (sig == _sig || !ranked && now - _whose?.At < 0.4f) return;   // our own league's clubs: at once, whole
             _sig = sig;
             if (players.Count < 3) { _root.style.display = DisplayStyle.None; return; }
-            Build(players);
+            Build(players, ranked);
             _root.style.display = DisplayStyle.Flex;
         }
         catch (Exception e) { if (_notes++ < 10) Out.Line("clubsite: " + e.Message); Unmount(); }
@@ -108,7 +136,7 @@ internal static class ClubSite
         if (_root.hierarchy.parent != null && _host.hierarchy.IndexOf(_root) != _host.hierarchy.childCount - 1) _root.BringToFront();
     }
 
-    private static void Build(List<League.Known> players)
+    private static void Build(List<League.Known> players, bool ranked)
     {
         _body.Clear();
         int nm = League.Measures.Length;
@@ -123,7 +151,9 @@ internal static class ClubSite
         var cap = Lbl(top, "SQUAD DATA", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        Lbl(top, $"vs {League.Scope} peers", 11, Muted);
+        if (!ranked) { Lbl(_body, $"Reading {Guards.InLeague(Array.Find(_whose.Names, x => x != null), false)}\u2026", 12, Muted); return; }
+        var theirs = Pools.Values.FirstOrDefault(p => !p.Ours) ?? League.Home;
+        Lbl(top, $"against {Guards.InLeague(theirs.League, theirs.Ours)}", 11, Muted);
 
         // Nathan 14:55: a table inside a larger tile is boxed off, with room inside the border.
         var t = new VisualElement();
@@ -165,7 +195,7 @@ internal static class ClubSite
             string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
             Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
 
-            var score = tpl == null ? null : League.Score(tpl, k.Values);
+            var score = tpl == null ? null : League.Score(tpl, k.Values, null, Pool(tpl));
             var nc = Cell(r, nameW, false);
             Icon(nc, k, tpl, trusted, score);
             Fill(Lbl(nc, League.ShortForm(k.Name), 12.5f, Text, true));
@@ -184,7 +214,7 @@ internal static class ClubSite
                 for (int i = 0; i < nm; i++)
                 {
                     if (tpl.W[i] == 0) continue;
-                    var p = League.Pct(tpl, i, k.Values[i]);
+                    var p = League.Pct(tpl, i, k.Values[i], Pool(tpl));
                     if (p != null && (p.Value > bp || (p.Value == bp && tpl.W[i] > tpl.W[best]))) { bp = p.Value; best = i; }
                 }
                 if (best >= 0)
@@ -239,10 +269,10 @@ internal static class ClubSite
             {
                 float v = k.Values[mi];
                 if (float.IsNaN(v) || float.IsInfinity(v)) continue;
-                var pc = League.Pct(tpl, mi, v);
+                var pc = League.Pct(tpl, mi, v, Pool(tpl));
                 i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
             }
-        i.Note = trusted ? $"Percentiles against {tpl?.Name.ToLowerInvariant()} peers in {League.Scope}" : $"Under {League.MinMinutes} minutes: too few to rate";
+        i.Note = trusted ? "Percentiles against " + Guards.PeerPhrase(League.Peers(tpl, Pool(tpl)), tpl?.Short, Pool(tpl).League, Pool(tpl).Ours, League.MinMinutes) : $"Under {League.MinMinutes} minutes: too few to rate";
         return i;
     }
 
@@ -296,6 +326,7 @@ internal static class ClubSite
             _directState = 3;
             Fm.Release(Handles);
             Direct.RemoveAll(k => string.IsNullOrEmpty(k.Name));
+            foreach (var k in Direct) k.Values = League.Trusted(k.Values);   // 0.10.14: no figure where FM left a success rate at 0
             if (_notes++ < 10) Out.Line("clubsite: names " + string.Join(", ", Direct.Select(k => $"{k.Name}[{k.Name.Length}]")));
             if (_notes++ < 10) Out.Line($"clubsite: squad read directly, {Direct.Count} players ({_answered}/{_issued} answers)");
         }

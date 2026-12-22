@@ -90,6 +90,7 @@ internal static class MatchLoadFade
 
     private static void OcNote(string s) { if (_ocNotes++ < OpenCloseCap) Out.Line(s); }
     private static float _loadOpenAt = -1f;   // 0.7.78: when the loading screen now up opened outside a match
+    internal static bool Loading => _loadOpenAt >= 0f && Now - _loadOpenAt < 180f;   // 0.10.14: the league read waits for it
     private static void OpenPrefix()
     {
         try { OcNote($"mload: FM opens a loading screen ({Since()})"); } catch { }
@@ -114,6 +115,7 @@ internal static class MatchLoadFade
                 KeyFindings.DropLeague("FM closed a loading screen");
                 Youth.Stale("FM closed a loading screen");   // 0.7.85 (second review): never the last save's youth players
             }
+            if (opened >= 0f && !MatchMode.Live) Calm.Screen("the loading screen's close");   // 0.10.14: the page under it is filled now
             if (opened < 0f || MatchMode.Live || Now - MatchMode.EndedAt < 60f) return;
             League.NewSave(opened);
             Squad.NewSave(opened);

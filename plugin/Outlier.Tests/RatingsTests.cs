@@ -108,6 +108,11 @@ public class RatingsTests : IDisposable
     [InlineData("form", false)] [InlineData("attribute-concentration", false)] [InlineData(null, false)]
     public void Columns_of_ratings(string column, bool yes) => Assert.Equal(yes, Ratings.Column(column));
 
+    [Theory]   // the columns of a player's small form bars
+    [InlineData("form", true)] [InlineData("club-form", true)] [InlineData("international-form", true)] [InlineData("form-with-value", true)] [InlineData("club-form-small-bars", true)]
+    [InlineData("average-rating", false)] [InlineData("formation", false)] [InlineData(null, false)]
+    public void Columns_of_form_bars(string column, bool yes) => Assert.Equal(yes, Ratings.BarColumn(column));
+
     // the names around the pill in FM's templates (27.2.1), nearest first
     [Theory]
     [InlineData(true, "", "", "TrnRating", "", "ClubStats", "", "CarouselBody")]          // RecruitmentPlayerInfoCarouselWidget

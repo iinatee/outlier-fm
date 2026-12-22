@@ -133,39 +133,31 @@ internal static class League
     // 0.10.7: every player's average rating, for Ratings (the path that answered for our squad); the league read only
     private const string RatingField = "SeasonStatsSelectedCompetitionsData.AverageRating";
 
-    // Per template, per measure: sorted values of peers with 300+ minutes.
-    private static readonly Dictionary<Template, float[][]> Dist = new();
-    public static int Peers(Template t) => World.Ready ? World.Peers(t) : Dist.TryGetValue(t, out var d) ? d.Max(a => a?.Length ?? 0) : 0;
-    public static bool Ready => Dist.Count > 0;
+    // Our league's players with 300+ minutes, by position. 0.10.14: a player of another league is ranked against theirs
+    // (OtherLeagues.For gives the pool); without one, everything here is against ours.
+    public static PeerPool Home { get; private set; } = new("", true);
+    public static int Peers(Template t, PeerPool pool = null) => World.Ready ? World.Peers(t) : t == null ? 0 : (pool ?? Home).Count(t.Short);
+    public static bool Ready => Home.Any;
     // 0.8.1 (WTS idea 6): the sorted peer values behind a measure's percentile (the strip in the data strip's rows).
     // Null while the all-league scope is in use (its peers are weighted, so a dot each would mislead) or none read.
-    public static float[] Spread(Template t, int measure)
-    {
-        if (World.Ready || t == null || !Dist.TryGetValue(t, out var d) || measure < 0 || measure >= d.Length) return null;
-        return d[measure];
-    }
+    public static float[] Spread(Template t, int measure, PeerPool pool = null) => World.Ready || t == null ? null : (pool ?? Home).Spread(t.Short, measure);
     public static string Competition = "";
     public static int Reads;
     // Who the percentiles are against: the home league until every league is read (World), then all of them.
     public static string Scope => World.Ready ? $"{World.Leagues} leagues (reputation-weighted)" : Competition;
     public static void WorldChanged() => Reads++;
 
-    public static int? Pct(Template t, int measure, float v)
+    public static int? Pct(Template t, int measure, float v, PeerPool pool = null)
     {
         // 0.7.78 (code sweep 18 Dec): a field FM answered with no number is stored as -infinity: no percentile for it
         // (it came out as the 0th and pulled the player's data score down)
         if (float.IsNaN(v) || float.IsInfinity(v)) return null;
         if (World.Ready) { var w = World.Pct(t, measure, v); if (w != null) return w; }
-        if (!Dist.TryGetValue(t, out var d)) return null;
-        var a = d[measure];
-        if (a == null || a.Length < 5) return null;
-        int below = 0, eq = 0;
-        foreach (var x in a) { if (x < v) below++; else if (x == v) eq++; }
-        return Scale.Percentile(below, eq, a.Length, Measures[measure].LowerIsBetter);
+        return (pool ?? Home).Pct(t.Short, measure, v, Measures[measure].LowerIsBetter);
     }
 
     // Peers come from t (the player's own position); weights from w (default: the same template).
-    public static (int score, int counted)? Score(Template t, float[] values, Template w = null)
+    public static (int score, int counted)? Score(Template t, float[] values, Template w = null, PeerPool pool = null)
     {
         w ??= t;
         double num = 0, den = 0;
@@ -173,7 +165,7 @@ internal static class League
         for (int i = 0; i < Measures.Length; i++)
         {
             if (w.W[i] == 0) continue;
-            var p = Pct(t, i, values[i]);
+            var p = Pct(t, i, values[i], pool);
             if (p == null) continue;
             num += w.W[i] * p.Value; den += w.W[i]; n++;
         }
@@ -268,6 +260,9 @@ internal static class League
     // with nobody in it, published "0 peers" everywhere and waited 30 minutes. Now the read waits for the teams, a read
     // that finds (almost) nobody is never published, and it is tried again soon.
     private const float TeamWait = 20f, RetryAfter = 60f, ReadEvery = 1800f, PartialEvery = 300f;
+    // 0.10.14 (Nathan 22 Dec 01:20: "Unless the whole analysis can happen quicker"): from the loading screen's close to the
+    // league's colours took 30 s on 21 Dec, 24 of them waiting: 19 before the read began and 5 after its last answer.
+    private const float FirstQuiet = 4f;
     private const int MinPlayers = 20;   // players with a position; a league has hundreds
 
     public static string[] Fields => Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
@@ -298,12 +293,14 @@ internal static class League
         _lastTick = t;
         // 0.7.64 (Nathan 23:58, the Competitions screen): nothing new is sent to FM while FM fills a screen; the read's
         // clock waits with it
-        // 0.7.65: the first read after a load starts once no screen has opened for 6 s (FM is still filling the Portal)
-        if ((_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0) && !Calm.MayRead("the league", _readAt < 0 && _stage == Stage.Teams ? 6f : 0f))
+        // 0.7.65: the first read after a load starts once no screen has opened for a while (FM is still filling the Portal);
+        // 0.10.14: 4 s, counted from the loading screen's close too, where it was 6 s after a wait of 20
+        if ((_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0) && !Calm.MayRead("the league", _readAt < 0 && _stage == Stage.Teams ? FirstQuiet : 0f))
         {
             _deadline += dt;
             return;
         }
+        if (_stage == Stage.Teams && _readAt < 0 && MatchLoadFade.Loading) return;   // FM names the career before it is all there
         if (t < _next) return;
         switch (_stage)
         {
@@ -319,7 +316,7 @@ internal static class League
                     if (now < _nextReadAt) return;   // a late answer to an earlier ask
                     _stage = Stage.Teams;
                     _beganAt = now;
-                    _next = now + (_readAt < 0 ? 20 : 0);
+                    _next = now;
                 });
                 break;
 
@@ -333,7 +330,7 @@ internal static class League
                 if (_cursor >= 0)
                 {
                     // 0.8.0: within the frame's background budget (Idle), on idle frames only; the clock waits meanwhile
-                    if (!Idle.Take(t, out _until)) { _deadline += dt; return; }
+                    if (!Idle.Take(t, out _until, _readAt < 0 ? Idle.FirstMs : Idle.BudgetMs)) { _deadline += dt; return; }
                     Probe.Safe("league players", IssueSome);
                     return;
                 }
@@ -352,9 +349,10 @@ internal static class League
                 }
                 else
                 {
-                    // Some fields never answer for some players: finish once answers stop arriving for 5 s.
+                    // Some fields never answer for some players: finish once answers stop arriving for 5 s, or (0.10.14:
+                    // the last 200 of 9,900 never came, and the 5 s were waited out on every read) for 1.5 s with 95% in
                     if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
-                    bool quiet = _issued > 0 && t - _quietSince > 5f;
+                    bool quiet = _issued > 0 && t - _quietSince > (_answered >= _issued * 0.95f ? 1.5f : 5f);
                     if (t < _deadline && !quiet && _answered < _issued) return;
                 }
                 Probe.Safe("league finish", Finish);
@@ -478,16 +476,18 @@ internal static class League
     private static float _beganAt = -1f, _dataBeganAt = -1f;   // when the read under way, and the read published, began
     public static void NewSave(float openedAt)
     {
+        OtherLeagues.Stale();
         KeyFindings.DropLeague("FM loaded a save");   // 0.7.84: the clubs' Team Analytics figures were the last save's
-        bool dataOld = Dist.Count > 0 && _dataBeganAt < openedAt;
+        bool dataOld = Ready && _dataBeganAt < openedAt;
         bool readOld = _stage != Stage.WaitCareer && _beganAt < openedAt;
         if (dataOld)
         {
-            Dist.Clear(); ByName.Clear(); ByTeam.Clear(); Ratings.Clear();
+            Home = new PeerPool("", true); ByName.Clear(); ByTeam.Clear(); Ratings.Clear();
             // the competition name goes too, unless the read kept below (this save's) has already asked for it
             if (readOld || _stage != Stage.Players) Competition = "";
             Reads++;
         }
+        if (_stage == Stage.WaitCareer && _readAt < 0) _next = 0;   // 0.10.14: ask for the career now, not in up to 5 s
         if (!dataOld && !readOld && !(_stage == Stage.WaitCareer && _readAt >= 0 && _dataBeganAt < openedAt)) return;
         if (readOld || _stage == Stage.WaitCareer)
         {
@@ -522,26 +522,23 @@ internal static class League
             float wait = Math.Min(RetryAfter * (1 << Math.Min(_failures - 1, 5)), ReadEvery);
             _nextReadAt = now + wait;
             if (_failNotes++ < 6)
-                Out.Line($"league: read failed: {Rows.Count} players, {placed} with a position, {_answered}/{_issued} answers, {teams}, {Sw.ElapsedMilliseconds} ms; {(Dist.Count > 0 ? "keeping the last read" : "no data yet")}, next try in {wait:0} s");
+                Out.Line($"league: read failed: {Rows.Count} players, {placed} with a position, {_answered}/{_issued} answers, {teams}, {Sw.ElapsedMilliseconds} ms; {(Ready ? "keeping the last read" : "no data yet")}, next try in {wait:0} s");
             return;
         }
         bool partial = _teamsPending > 0;
         _failures = 0;
         _nextReadAt = now + (partial ? PartialEvery : ReadEvery);
         _dataBeganAt = _beganAt;
-        Dist.Clear();
+        OtherLeagues.Stale();   // read again beside ours
+        // 0.10.14: a success rate FM left at 0 is no figure, in the group a player is ranked in as for the player
+        for (int i = 0; i < Rows.Count; i++) Rows[i] = Trusted(Rows[i]);
+        var home = new PeerPool(Competition, true);
         foreach (var t in Templates)
         {
             var peers = Rows.Where(r => !float.IsInfinity(r[posI]) && !float.IsNaN(r[posI]) && ((int)r[posI] & t.Mask) != 0 && r[minI] >= MinMinutes).ToList();
-            var d = new float[nm][];
-            for (int i = 0; i < nm; i++)
-            {
-                var a = peers.Select(r => r[i]).Where(x => !float.IsNaN(x) && !float.IsInfinity(x)).ToArray();
-                Array.Sort(a);
-                d[i] = a;
-            }
-            Dist[t] = d;
+            home.Set(t.Short, peers, nm);
         }
+        Home = home;
         var rated = new List<(float, float)>(Rows.Count);
         foreach (var r in Rows) rated.Add((r[minI + 1], r[minI]));
         string limits = Ratings.Save();
@@ -573,7 +570,7 @@ internal static class League
             Out.Line(Ratings.Ready ? $"league: average ratings ranked among {Ratings.Players} players with {Ratings.MinMinutes}+ minutes: each step from {Ratings.Save()}" : $"league: average ratings not ranked: under {Ratings.MinPlayers} players with a rating and 90 minutes");
         if (_teamNoteReads++ < 2)
             Out.Line($"league: teams {ByTeam.Count} named of {_teamNames.Length}: " + string.Join(", ", ByTeam.Select(kv => $"{kv.Value[0].Team} {kv.Value.Count}")));
-        var missing = Enumerable.Range(0, nm).Where(i => Dist.Values.All(d => d[i].Length == 0)).Select(i => Measures[i].Field).ToList();
+        var missing = Enumerable.Range(0, nm).Where(i => Templates.All(t => Home.Spread(t.Short, i).Length == 0)).Select(i => Measures[i].Field).ToList();
         if (missing.Count > 0) Out.Line("league: no numbers for " + string.Join(", ", missing));
     }
 }

@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using SI.Core;
+using UnityEngine;
+
+namespace Outlier;
+
+// 0.10.14 (Nathan 22 Dec 01:26, asked who players outside our league should be compared with: "Their own league"). Until
+// then everybody was ranked against the managed club's league: a Liverpool centre-back against the Eredivisie's.
+// A player of another league is ranked against that league's players in their position with 300+ minutes. They are read when
+// such a player is first looked at (hover card, profile, comparison, talks, a club's page): the league's teams and their
+// players' positions and minutes, then the figures of the position's players only, about 2,000 asks where a whole league
+// takes 10,000. At most FrameMs a frame, so a second or two; kept for the position until our own league is read again.
+// Our own league's players, a player without a league, a league FM gives too few figures for, and any player looked at for
+// the first time during a match are ranked against our league, and the panel's caption says which it is.
+internal static class OtherLeagues
+{
+    // Where FM may keep a player's league, best first (Player.Division is what FM's own scout report ranks them in)
+    private static readonly string[] Paths = { "Division", "Team.Division", "Club.Division" };
+    private const double FrameMs = 2.0;         // performance.md: no frame more than 2 ms slower
+    private const float Patience = 4f;          // for FM's first answer about a league
+    private const int MinPlayers = 20, MostLeagues = 12, MostWanted = 16;
+
+    // A player on screen and the league FM names for them
+    internal sealed class Whose
+    {
+        public TypedValue Player;
+        public float At;
+        public readonly string[] Names = new string[Paths.Length];
+    }
+
+    private sealed class Other
+    {
+        public string Name, Path;
+        public TypedValue From;                 // the player it was first met with
+        public PeerPool Pool;
+        public bool Indexed;
+        public float FailedAt = -1000f;
+        public readonly List<(TypedValue P, float[] Row)> Players = new();   // the row holds position and minutes until the figures are read
+    }
+
+    private static readonly Dictionary<string, Other> Leagues = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly List<(Other L, League.Template T)> Wanted = new();   // newest first
+    private static int _notes, _best;            // _best: the place that answered last time
+    private static void Note(string s) { if (_notes++ < 24) Out.Line("otherleagues: " + s); }
+
+    // Asks FM which league the player is in. handles: released by whoever owns the player's other asks.
+    internal static Whose Ask(TypedValue player, List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> handles)
+    {
+        var w = new Whose { Player = player, At = Time.realtimeSinceStartup };
+        for (int i = 0; i < Paths.Length; i++)
+        {
+            int pi = i;
+            try
+            {
+                handles.Add(Fm.Request(player, Paths[i] + ".Name", v =>
+                {
+                    string s = Fm.Text(v?.AsString() ?? "");
+                    if (!string.IsNullOrWhiteSpace(s) && !s.StartsWith("FM.")) w.Names[pi] = s.Trim();
+                }));
+            }
+            catch { }
+        }
+        return w;
+    }
+
+    // Who the player is ranked against. Null: their league is being read, ask again in a moment.
+    internal static PeerPool For(Whose w, League.Template t)
+    {
+        if (w == null || t == null || string.IsNullOrEmpty(League.Home.League)) return League.Home;
+        float now = Time.realtimeSinceStartup;
+        int at = Array.FindIndex(w.Names, n => n != null);
+        if (at != _best && now - w.At < 0.3f) return null;   // FM's best answer may still come
+        if (at >= 0) _best = at;
+        if (at < 0 || PeerPool.Same(w.Names[at], League.Home.League)) return League.Home;
+        if (!Leagues.TryGetValue(w.Names[at], out var l))
+        {
+            if (MatchMode.Live) return League.Home;
+            if (Leagues.Count >= MostLeagues) Stale();
+            Leagues[w.Names[at]] = l = new Other { Name = w.Names[at], Path = Paths[at], From = w.Player, Pool = new PeerPool(w.Names[at], false) };
+        }
+        if (l.Pool.Has(t.Short)) return l.Pool.Count(t.Short) >= Guards.TooFewPeers ? l.Pool : League.Home;
+        if (MatchMode.Live || now - l.FailedAt < 60f) return League.Home;
+        if (_job != l || !_jobTs.Contains(t))
+        {
+            Wanted.RemoveAll(x => x.L == l && x.T == t);
+            Wanted.Insert(0, (l, t));
+            if (Wanted.Count > MostWanted) Wanted.RemoveAt(Wanted.Count - 1);
+        }
+        return null;
+    }
+
+    // What a panel says while its player's league is read
+    internal static string Reading(Whose w, League.Template t)
+    {
+        string n = w == null ? null : Array.Find(w.Names, x => x != null);
+        return $"Reading the {Guards.Group(t?.Short)} in {Guards.InLeague(n, false)}\u2026";
+    }
+
+    // Our league was read again, or another save loaded: read anew when next looked at.
+    internal static void Stale()
+    {
+        End();
+        Leagues.Clear();
+        Wanted.Clear();
+    }
+
+    // ---- the read, one league at a time, for the positions wanted --------------------------------------------------
+
+    private static Other _job;
+    private static readonly List<League.Template> _jobTs = new();
+    private static readonly Queue<Action> Asks = new();
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static int _gen, _issued, _answered, _seen, _teams;
+    private static float _last, _began;
+    private static bool _figures, _moved;       // _moved: the player it was met with is in another league by now
+
+    private static void End()
+    {
+        _gen++;   // answers still on their way are dropped
+        Asks.Clear();
+        Fm.Release(Handles);
+        _job = null; _jobTs.Clear();
+    }
+
+    public static void Tick(float now)
+    {
+        try { Step(now); }
+        catch (Exception e)
+        {
+            Note($"{_job?.Name}: {Hover.FirstLine(e.Message)}: our league stands in for a minute");
+            if (_job != null) Fail(now);
+        }
+    }
+
+    private static void Fail(float now)
+    {
+        var l = _job;
+        l.FailedAt = now;
+        Wanted.RemoveAll(x => x.L == l);
+        End();
+    }
+
+    private static void Step(float now)
+    {
+        if (_job == null)
+        {
+            if (Wanted.Count == 0) return;
+            _job = Wanted[0].L;
+            _began = _last = now; _issued = _answered = _seen = 0;
+            if (_job.Indexed) Figures(); else Index();
+        }
+        long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * FrameMs / 1000.0);
+        while (Asks.Count > 0 && Stopwatch.GetTimestamp() < until) Asks.Dequeue()();
+        if (Asks.Count > 0) { _last = now; return; }
+        if (_answered != _seen) { _seen = _answered; _last = now; }
+        // some fields never answer for some players
+        float quiet = now - _last;
+        if (_answered < _issued && quiet < (_job.Players.Count == 0 ? Patience : _answered >= _issued * 0.95f ? 0.4f : 1.5f)) return;
+        if (_figures) Finish(now); else Indexed(now);
+    }
+
+    // sink: false when this isn't the answer yet (FM may give an empty list first)
+    private static void Request(TypedValue from, string path, Func<TypedValue, bool> sink)
+    {
+        int gen = _gen;
+        bool done = false;
+        _issued++;
+        try { Handles.Add(Fm.Request(from, path, v => { if (!done && gen == _gen && sink(v)) { done = true; _answered++; } })); }
+        catch { _answered++; }
+    }
+
+    private static void Number(TypedValue from, string path, float[] row, int i) =>
+        Request(from, path, v => { float x = (float)(Fm.Num(v) ?? double.NaN); row[i] = float.IsInfinity(x) ? float.NaN : x; return true; });
+
+    // The league's teams, their players, and each player's position and minutes
+    private static void Index()
+    {
+        var l = _job;
+        _figures = _moved = false; _teams = 0;
+        l.Players.Clear();
+        int nm = League.Measures.Length;
+        Request(l.From, l.Path + ".Name", v => { _moved = !PeerPool.Same(Fm.Text(v?.AsString() ?? ""), l.Name); return !_moved; });
+        Request(l.From, l.Path + ".TeamList", v =>
+        {
+            var teams = Fm.AsList(v);
+            _teams = Math.Min(Fm.N(teams), 40);
+            if (_teams == 0) return false;
+            for (int i = 0; i < _teams; i++)
+            {
+                var team = Fm.AsTyped(teams[i]);
+                if (team == null) continue;
+                Request(team, "Players", pv =>
+                {
+                    var list = Fm.AsList(pv);
+                    int n = Math.Min(Fm.N(list), 60);
+                    for (int j = 0; j < n; j++)
+                    {
+                        var p = Fm.AsTyped(list[j]);
+                        if (p == null) continue;
+                        var row = new float[nm + 2];
+                        Array.Fill(row, float.NaN);
+                        l.Players.Add((p, row));
+                        Asks.Enqueue(() => { Number(p, League.PositionField, row, nm); Number(p, League.MinutesField, row, nm + 1); });
+                    }
+                    return n > 0;
+                });
+            }
+            return true;
+        });
+    }
+
+    private static void Indexed(float now)
+    {
+        int nm = League.Measures.Length;
+        int placed = _job.Players.Count(p => !float.IsNaN(p.Row[nm]));
+        if (placed < MinPlayers || _moved)
+        {
+            Note($"{_job.Name}: read failed ({(_moved ? "its player answered for another league, " : "")}{_teams} teams, {_job.Players.Count} players, {placed} with a position, {_answered}/{_issued} answers in {now - _began:0.0} s): our league stands in for a minute");
+            Fail(now);
+            return;
+        }
+        Fm.Release(Handles);
+        _gen++;
+        _job.Indexed = true;
+        Figures();
+    }
+
+    private static bool Counts(float[] row, League.Template t)
+    {
+        int nm = League.Measures.Length;
+        return !float.IsNaN(row[nm]) && ((int)row[nm] & t.Mask) != 0 && row[nm + 1] >= League.MinMinutes;
+    }
+
+    // The figures of the wanted positions' players with enough minutes
+    private static void Figures()
+    {
+        int nm = League.Measures.Length;
+        _figures = true;
+        _issued = _answered = _seen = 0;
+        foreach (var x in Wanted) if (x.L == _job && !_job.Pool.Has(x.T.Short)) _jobTs.Add(x.T);
+        Wanted.RemoveAll(x => x.L == _job);
+        foreach (var (p, row) in _job.Players)
+        {
+            if (!_jobTs.Exists(t => Counts(row, t))) continue;
+            Asks.Enqueue(() => { for (int i = 0; i < nm; i++) Number(p, League.Measures[i].Field, row, i); });
+        }
+    }
+
+    private static void Finish(float now)
+    {
+        var l = _job;
+        foreach (var t in _jobTs) l.Pool.Set(t.Short, l.Players.Where(x => Counts(x.Row, t)).Select(x => League.Trusted(x.Row)).ToList(), League.Measures.Length);
+        Note($"{l.Name}, by {l.Path}: {string.Join(", ", _jobTs.Select(t => $"{l.Pool.Count(t.Short)} {t.Short}"))} with {League.MinMinutes}+ minutes, of {l.Players.Count} players; {_answered}/{_issued} answers, {now - _began:0.0} s (under {Guards.TooFewPeers}: our league stands in)");
+        End();
+    }
+}

@@ -41,12 +41,35 @@ internal static class Guards
     // "" when the peer group is big enough, else the words to show beside the peer count.
     public static string SampleTag(int peers) => peers < TooFewPeers ? "too few peers" : peers < SmallPeers ? "small sample" : "";
 
-    // "17 goalkeeper peers in Eredivisie (300+ min) · small sample": the comparison under a pizza or in a tip.
-    public static string PeerPhrase(int peers, string template, string scope, int minMinutes)
+    // 0.10.14 (Nathan 22 Dec 01:20: "Analysis still states eredivise; what is the comparison shown?"): who a percentile is
+    // against, said in full: how many players, of which position, in whose league.
+    public static string Group(string pos, int n = 2)
+    {
+        string s = pos switch
+        {
+            "GK" => "goalkeepers", "CB" => "centre-backs", "FB" => "full-backs", "DM" => "holding mids", "CM" => "central mids",
+            "W" => "wingers", "AM" => "attacking mids", "ST" => "strikers", _ => "players",
+        };
+        return n == 1 ? s.Substring(0, s.Length - 1) : s;
+    }
+
+    // "your league, Eredivisie"; "their league, Premier League"
+    public static string InLeague(string league, bool ours) => (ours ? "your league" : "their league") + (string.IsNullOrEmpty(league) ? "" : ", " + league);
+
+    // "50 centre-backs in your league, Eredivisie (300+ min)", under a pizza or in a tip.
+    public static string PeerPhrase(int peers, string pos, string league, bool ours, int minMinutes)
     {
         string tag = SampleTag(peers);
-        string where = string.IsNullOrEmpty(scope) ? "the league" : scope;
-        return $"{peers} {template} peers in {where} ({minMinutes}+ min)" + (tag.Length > 0 ? " \u00b7 " + tag : "");
+        return $"{peers} {Group(pos, peers)} in {InLeague(league, ours)} ({minMinutes}+ min)" + (tag.Length > 0 ? " \u00b7 " + tag : "");
+    }
+
+    // The line over a player's data: "DATA · 439 MIN · AGAINST 50 CENTRE-BACKS IN YOUR LEAGUE (EREDIVISIE)". lens: another
+    // position's measures, its short name. A long league name stands without "their league", so that the line stays one line.
+    public static string DataCaption(string pos, string lens, int minutes, int peers, string league, bool ours)
+    {
+        string tag = SampleTag(peers), where = string.IsNullOrEmpty(league) ? InLeague("", ours) : league.Length > 24 ? league : $"{InLeague("", ours)} ({league})";
+        return ($"Data{(string.IsNullOrEmpty(lens) ? "" : $" \u00b7 {lens} measures")} \u00b7 {(minutes < 0 ? "-" : minutes.ToString())} min \u00b7 against {peers} {Group(pos, peers)} in {where}" +
+                (tag.Length > 0 ? ", " + tag : "")).ToUpperInvariant();
     }
 
     // ---- a peer distribution strip (0.8.1, WTS idea 6) ----

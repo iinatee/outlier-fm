@@ -77,7 +77,8 @@ internal static class Squad
                 IssueSome(); _next = now; _quiet = now; return;
             }
             if (_answered != _seen) { _seen = _answered; _quiet = now; }
-            if (_answered < _issued && now < _deadline && now - _quiet < 4f) return;
+            // 0.10.14: as the league read, 4 s for the answers that never come only while many are still out
+            if (_answered < _issued && now < _deadline && now - _quiet < (_answered >= _issued * 0.95f ? 1.5f : 4f)) return;
             Finish();
         }
         catch (Exception e) { _busy = false; Out.Line("squad: " + e.Message); }
@@ -180,6 +181,7 @@ internal static class Squad
         int nm = League.Measures.Length;
         foreach (var p in Reading)
         {
+            p.Values = League.Trusted(p.Values);   // 0.10.14: no figure where FM left a success rate at 0
             float pos = p.Values[nm];
             p.Template = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
             p.Pos = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
