@@ -135,7 +135,7 @@ internal static class OppPlan
             }
             foreach (var i in wide)
             {
-                men[i].X = (0.5f + line[i].Side * 0.39f) * w;
+                men[i].X = (0.5f + line[i].Side * (m >= 3 ? 0.4f : 0.39f)) * w;   // five abreast: evenly, so each has the same room
                 men[i].Y = Top + Level[row] * step - Lift[row];
             }
         }
@@ -149,17 +149,17 @@ internal static class OppPlan
             {
                 // blocks that share a height: the two names, each centred on its man, half each of the room between them
                 if (j == i || Math.Abs(men[j].Y - men[i].Y) >= Block) continue;
-                room = Math.Min(room, Math.Abs(men[j].X - men[i].X) - 4f);
+                room = Math.Min(room, Math.Abs(men[j].X - men[i].X) - 2f);
             }
             men[i].Room = Math.Max(MinRoom, room);
         }
-        foreach (var m in men) m.LabelX = Math.Clamp(m.X, m.Room / 2 + 3f, Math.Max(m.Room / 2 + 3f, w - m.Room / 2 - 3f));
+        foreach (var m in men) m.LabelX = Math.Clamp(m.X, m.Room / 2 + 1f, Math.Max(m.Room / 2 + 1f, w - m.Room / 2 - 1f));
         // a name kept inside the pitch moved towards its neighbour: both give up what they would share
         for (int i = 0; i < n; i++)
             for (int j = i + 1; j < n; j++)
             {
                 if (Math.Abs(men[j].Y - men[i].Y) >= Block) continue;
-                float over = (men[i].Room + men[j].Room) / 2 + 4f - Math.Abs(men[j].LabelX - men[i].LabelX);
+                float over = (men[i].Room + men[j].Room) / 2 + 2f - Math.Abs(men[j].LabelX - men[i].LabelX);
                 if (over > 0) { men[i].Room = Math.Max(MinRoom, men[i].Room - over); men[j].Room = Math.Max(MinRoom, men[j].Room - over); }
             }
         return men;
