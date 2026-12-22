@@ -189,4 +189,14 @@ public class TransferPlanTests
         Assert.Equal(4 * RowH, Height(712, 4));
         Assert.Equal(RowH, Height(712, 0));
     }
+
+    [Theory]
+    [InlineData(0f, 0f, 0)]
+    [InlineData(33.9f, 0f, 0)]
+    [InlineData(34f, 0f, 1)]
+    [InlineData(10f, 340f, 10)]
+    [InlineData(150f, 0f, -1)]     // under the last of four rows
+    [InlineData(-1f, 0f, -1)]
+    [InlineData(float.NaN, 0f, -1)]
+    public void The_row_under_the_mouse(float y, float scrolled, int row) => Assert.Equal(row, RowAt(y, scrolled, scrolled > 0 ? 43 : 4));
 }

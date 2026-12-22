@@ -44,7 +44,7 @@ internal static class TransferHistory
         public int Got;
         public bool Asked, More;       // More: what only the tip shows
         public readonly Deal D = new();
-        public VisualElement El;
+        public VisualElement El, Icon;
     }
 
     // One season of one club, from FM's rows to the lists on screen.
@@ -64,6 +64,7 @@ internal static class TransferHistory
         public int Version, BuiltVersion;
         public VisualElement El, Old;     // Old: the same page's lists before, on screen until the new ones are ready
         public readonly Dictionary<Part, Vector2> At = new();   // where they were scrolled to
+        public readonly Dictionary<Part, List<R>> Order = new();   // each list's rows as they stand
         public readonly Dictionary<Part, (VisualElement Head, VisualElement List, ScrollView View, List<(Col Col, float Width)> Cols)> Lists = new();
     }
 
@@ -532,11 +533,10 @@ internal static class TransferHistory
         }
         var (col, down) = Order[part];
         int seen = (int)(height / RowH) + 1, at = 0;
-        foreach (var d in Sorted(deals, col, down))
-        {
-            var r = (R)d.Tag;
-            (at++ < seen || p.Old != null ? p.ToDraw : p.Later).Enqueue(() => { if (r.El == null) sv.contentContainer.Add(r.El = Line_(p, r, part, cols, sv)); });
-        }
+        var rows = p.Order[part] = Sorted(deals, col, down).Select(d => (R)d.Tag).ToList();
+        foreach (var r in rows)
+            (at++ < seen || p.Old != null ? p.ToDraw : p.Later).Enqueue(() => { if (r.El == null) sv.contentContainer.Add(r.El = Line_(p, r, part, cols)); });
+        Tip.Add(sv, (at_, _) => Under(p, part, sv, at_));
     }
 
     private static string Title(Col c, Part part) => c switch { Col.Club => part == Part.In ? "From" : "To", _ => c.ToString() };
@@ -580,7 +580,8 @@ internal static class TransferHistory
         Head(p, part);
         var (_, list, view, cols) = p.Lists[part];
         list.Clear();
-        foreach (var d in Sorted(Of(p, part), c, Order[part].Down)) { var r = (R)d.Tag; list.Add(r.El ??= Line_(p, r, part, cols, view)); }
+        var rows = p.Order[part] = Sorted(Of(p, part), c, Order[part].Down).Select(d => (R)d.Tag).ToList();
+        foreach (var r in rows) list.Add(r.El ??= Line_(p, r, part, cols));
         view.scrollOffset = Vector2.zero;
     }
 
@@ -595,7 +596,7 @@ internal static class TransferHistory
         return e;
     }
 
-    private static VisualElement Line_(Page p, R r, Part part, List<(Col Col, float Width)> cols, ScrollView view)
+    private static VisualElement Line_(Page p, R r, Part part, List<(Col Col, float Width)> cols)
     {
         var d = r.D;
         var e = Flat(null);
@@ -632,14 +633,20 @@ internal static class TransferHistory
             }
         }
         e.RegisterCallback(Enter); e.RegisterCallback(Leave);
-        Tip.Add(e, (at, _) =>
-        {
-            var w = e.LocalToWorld(at);
-            if (!view.contentViewport.worldBound.Contains(w) || (icon != null && icon.worldBound.Contains(w))) return null;   // over the icon: FM's card
-            var i = Facts(p, r);
-            return i.Rows.Count > 0 ? i : null;
-        });
+        r.Icon = icon;
         return e;
+    }
+
+    // The row under the mouse, by its place in the list: one check a list, not one a row. Over the row's icon: FM's card.
+    private static Tip.Info Under(Page p, Part part, ScrollView view, Vector2 at)
+    {
+        if (!p.Order.TryGetValue(part, out var rows)) return null;
+        int i = TransferPlan.RowAt(at.y, view.scrollOffset.y, rows.Count);
+        if (i < 0) return null;
+        var r = rows[i];
+        if (r.Icon != null && r.Icon.worldBound.Contains(view.LocalToWorld(at))) return null;
+        var f = Facts(p, r);
+        return f.Rows.Count > 0 ? f : null;
     }
 
     // One pair for every row: the row under the mouse is lit
@@ -713,6 +720,6 @@ internal static class TransferHistory
         var (_, _, ok) = Scale(d, p.InText, p.OutText);
         Note($"{N(x => x.In)} in, {N(x => x.Part == Part.Sold)} sold, {N(x => x.Part == Part.Loan)} on loan in {(now - p.StartedAt) * 1000:0} ms ({(now - _mountedAt) * 1000:0} ms after the page was found); " +
              $"answers {p.Rows.Count(r => r.Got >= Asks)} of {p.Rows.Count} rows; dates {N(x => x.Date.Year > 0)}, names {N(x => x.Name != "")}, clubs {N(x => x.Club != "")}, positions {N(x => x.Pos != "")} (e.g. '{d.FirstOrDefault(x => x.Pos != "")?.Pos}'), " +
-             $"apps {N(x => x.Apps > 0)}, ratings {N(x => x.Rating > 0)}, fees {N(x => x.Fee >= 0)}, profits {N(x => !double.IsNaN(x.Profit) && x.Profit != 0)}; factor {p.Factor} ({(ok ? "FM's sums agree" : "not checked")}); figures {(p.Stats ? "shown" : "left out as FM does")}; {_width:0} x {_height:0}");
+             $"apps {N(x => x.Apps > 0)}, ratings {N(x => x.Rating > 0)}, fees {N(x => x.Fee >= 0)}, profits {N(x => !double.IsNaN(x.Profit) && x.Profit != 0)} (lowest {d.Where(x => !double.IsNaN(x.Profit)).Select(x => x.Profit).DefaultIfEmpty(0).Min():0}); factor {p.Factor} ({(ok ? "FM's sums agree" : "not checked")}); figures {(p.Stats ? "shown" : "left out as FM does")}; {_width:0} x {_height:0}");
     }
 }

@@ -210,6 +210,14 @@ internal static class TransferPlan
         return (top * RowH, bottom * RowH);
     }
 
+    // The row at a height in a list's window, scrolled by that much; -1 for none.
+    internal static int RowAt(float y, float scrolled, int rows)
+    {
+        if (float.IsNaN(y) || float.IsNaN(scrolled) || y < 0) return -1;
+        int i = (int)((y + scrolled) / RowH);
+        return i < rows ? i : -1;
+    }
+
     // One list by itself.
     internal static float Height(float height, int n) => Math.Max(1, Math.Min(Math.Max(1, n), (int)((height - TitleH - HeadH) / RowH))) * RowH;
 }
