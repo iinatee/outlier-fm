@@ -146,6 +146,12 @@ internal static class FinanceWages
     private static void Read(float now)
     {
         PeopleTick(now);
+        // a group's list is open and FM showed its table again (a rebind): hidden again under the list
+        if (_sel >= 0 && _table != null)
+        {
+            var d = _table.style.display;   // Outlier's own setting on it, unless FM changed it since
+            if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _table.style.display = DisplayStyle.None; Note("FM showed its table again: hidden under the group's list"); }
+        }
         Il2CppSystem.Collections.IList src = null;
         try { src = _table.SourceData; } catch { }
         if (src == null) return;
@@ -339,7 +345,7 @@ internal static class FinanceWages
     private static readonly List<PP> People = new();
     private static readonly Queue<PP> PToAsk = new();
     private static readonly Queue<TypedValue> TeamAsk = new();
-    private static readonly HashSet<IntPtr> PSeen = new();
+    private static readonly Dictionary<IntPtr, PP> PSeen = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> PHandles = new();
     private static int _pState, _pGen, _pTeams = -1, _pTeamsDone, _pLoans = -1, _pVer, _pDoneVer = -1, _choiceNotes, _pFinishes;
     private static float _pAt, _pAskedAt = float.PositiveInfinity, _pLastAns, _pDoneAt;
@@ -399,8 +405,9 @@ internal static class FinanceWages
             if (x == null) continue;
             Il2CppSystem.Object obj = null;
             try { obj = x.Get(); } catch { }
-            if (obj != null && !PSeen.Add(obj.Pointer)) continue;   // on two of the club's lists
+            if (obj != null && PSeen.TryGetValue(obj.Pointer, out var seen)) { seen.Loan |= loan; continue; }   // on two of the club's lists
             var pp = new PP { Src = x, Obj = obj, Loan = loan };
+            if (obj != null) PSeen[obj.Pointer] = pp;
             People.Add(pp);
             PToAsk.Enqueue(pp);
             took++;
@@ -521,7 +528,7 @@ internal static class FinanceWages
             Note($"players read: {done.Count} ({People.Count} asked; {_pTeamsDone} of {Math.Max(0, _pTeams)} teams, {Math.Max(0, _pLoans)} out on loan); squad status for {pays.Count - noType}, none for {noType}; wages for {withWage} "
                 + $"(factor {(double.IsNaN(factor) ? "none" : factor.ToString(CultureInfo.InvariantCulture))}, e.g. '{People.Select(p => p.Txt).FirstOrDefault(t => t != "")}'); by group, read/FM's: {check}");
         }
-        if (_sel >= 0 && _pane != null && _pane.resolvedStyle.display != DisplayStyle.None) DrawPane();
+        if (_sel >= 0 && _pane != null) DrawPane();   // the open list (a group is chosen only while its list shows)
     }
 
     // ---- the list ------------------------------------------------------------------------------------------------------
@@ -646,7 +653,7 @@ internal static class FinanceWages
         ChipButton(_paneHead, "Back to FM's table", false, () => Choose(_sel), Keep);
 
         _paneCols.style.height = 24; _paneCols.style.alignItems = Align.Center;
-        _paneCols.style.paddingLeft = 4; _paneCols.style.paddingRight = 4 + 8;   // the list's scroll bar
+        _paneCols.style.paddingLeft = 4; _paneCols.style.paddingRight = 4 + Gutter;   // the list's scroll bar (as Contracts)
         _paneCols.style.borderBottomWidth = 1; _paneCols.style.borderBottomColor = Line;
         PHead(_paneCols, "PLAYER", 0, false);
         PHead(_paneCols, "POSITION", PPosW, false);
