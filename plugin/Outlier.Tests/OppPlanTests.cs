@@ -172,25 +172,42 @@ public class OppPlanTests
         Assert.Equal(Cells(8), f.Value.H, 0.05f);   // 640.5
     }
 
-    // Nathan's log, 0.10.20: the grid only as wide as its 20 columns (1648), the page beside the side list 2061
-    [Theory]
-    [InlineData(0f)]
-    [InlineData(6f)]
-    public void FreeColumn_beside_a_grid_as_wide_as_its_tiles(float gridAt)
+    // Team Report > Overview beside the side list, 0.10.20 (Nathan's log and picture): the grid 1648 x 663 with its 20 columns
+    // at the page's left, 50 down; the page 2061 wide
+    private static List<(float, float, float, float)> Beside() => new()
     {
-        var t = new List<(float, float, float, float)>
-        {
-            (Col(0) + gridAt, 11.8f, Cells(12), Cells(4)), (Col(12) + gridAt, 11.8f, Cells(8), Cells(2)), (Col(12) + gridAt, 11.8f + 82.03f * 2, Cells(8), Cells(2)),
-            (Col(0) + gridAt, 11.8f + 82.03f * 4, Cells(6), Cells(4)), (Col(6) + gridAt, 11.8f + 82.03f * 4, Cells(6), Cells(4)), (Col(12) + gridAt, 11.8f + 82.03f * 4, Cells(8), Cells(4)),
-        };
-        Assert.Null(OppPlan.FreeColumn(t, 1648f + gridAt, 370f, 600f));    // in the grid's own width there is none: 0.10.20's fault
-        var f = OppPlan.FreeColumn(t, 2061f, 370f, 600f);
+        (11.8f, 11.8f, Cells(12), Cells(4)), (11.8f + 82.03f * 12, 11.8f, Cells(8), Cells(2)), (11.8f + 82.03f * 12, 11.8f + 82.03f * 2, Cells(8), Cells(2)),
+        (11.8f, 11.8f + 82.03f * 4, Cells(6), Cells(4)), (11.8f + 82.03f * 6, 11.8f + 82.03f * 4, Cells(6), Cells(4)), (11.8f + 82.03f * 12, 11.8f + 82.03f * 4, Cells(8), Cells(4)),
+    };
+
+    [Fact]
+    public void FreeColumn_finds_none_inside_a_grid_as_wide_as_its_tiles() => Assert.Null(OppPlan.FreeColumn(Beside(), 1648f, 370f, 600f));
+
+    [Theory]
+    [InlineData(0)]    // FM's scroll view as wide as the page
+    [InlineData(4)]    // or its four layers only as wide as the grid
+    public void FreeLayer_is_the_first_as_wide_as_the_page(int narrow)
+    {
+        var up = new List<(float, float, float)>();
+        for (int i = 0; i < narrow; i++) up.Add((0f, 0f, 1648f));
+        up.Add((0f, 50f, 2061f));
+        up.Add((196f, 106f, 2257.5f));
+        var f = OppPlan.FreeLayer(Beside(), up, 370f, 600f);
         Assert.NotNull(f);
-        Assert.InRange(f.Value.W, 380f, 400f);
-        Assert.Equal(Col(20) + gridAt, f.Value.X, 0.05f);
-        Assert.Equal(2061f - Col(0) - gridAt, f.Value.X + f.Value.W, 0.05f);   // the page's right margin as its left
-        Assert.Equal(11.8f, f.Value.Y, 0.05f);
+        Assert.Equal(narrow, f.Value.Layer);
+        Assert.InRange(f.Value.W, 390f, 400f);
+        Assert.Equal(11.8f + 82.03f * 20, f.Value.X, 0.05f);
+        Assert.Equal(2061f - 11.8f, f.Value.X + f.Value.W, 0.05f);   // the page's right margin as its left
+        Assert.Equal(61.8f, f.Value.Y, 0.05f);
         Assert.Equal(Cells(8), f.Value.H, 0.05f);
+    }
+
+    [Fact]
+    public void FreeLayer_none_at_16_9_or_in_the_window_with_the_side_list()
+    {
+        Assert.Null(OppPlan.FreeLayer(Beside(), new() { (15.8f, 5.3f, 1680f), (15.8f, 190f, 1680f) }, 370f, 600f));
+        Assert.Null(OppPlan.FreeLayer(Beside(), new() { (0f, 0f, 1648f), (196f, 106f, 2257.5f) }, 370f, 600f));
+        Assert.Null(OppPlan.FreeLayer(Beside(), new() { (0f, 0f, float.NaN) }, 370f, 600f));
     }
 
     [Fact]
