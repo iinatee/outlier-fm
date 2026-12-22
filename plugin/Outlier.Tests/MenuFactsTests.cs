@@ -17,6 +17,8 @@ public class MenuFactsTests
         Assert.Equal(Fact_.None, MenuFacts.Of("First Team", Side, "First Team"));
         Assert.Equal(Fact_.None, MenuFacts.Of("", Squad, "Overview"));
         Assert.Equal(Fact_.TransferBudget, MenuFacts.Of("", Recruit, "Overview"));
+        Assert.Equal(Fact_.TransferBudget, MenuFacts.Of("", new[] { "Transfer Budget", "Scouting Budget" }, "Transfer Budget"));
+        Assert.Equal(Fact_.ScoutingBudget, MenuFacts.Of("", new[] { "Transfer Budget", "Scouting Budget" }, "Scouting Budget"));
         Assert.Equal(Fact_.Injured, MenuFacts.Of("First Team", Side, "Medical Centre"));
         Assert.Equal(Fact_.None, MenuFacts.Of("Roda JC Kerkrade B", Side, "Medical Centre"));
         Assert.Equal(Fact_.Ending, MenuFacts.Of("Planner", new[] { "Squad Planner", "Contracts" }, "Contracts"));

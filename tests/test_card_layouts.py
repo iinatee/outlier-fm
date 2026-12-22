@@ -203,8 +203,9 @@ def test_processing_card_fixture_schedule_shows_its_whole_list():
 
 
 # ---- Today's Top Fixtures strip (News Home, For You and Around The World headers): whole cards to the strip's edge
-STRIP_219 = 2153.8                  # the strip at 3440 x 1440 (dump B20-s16-strip2: world x 51.8, 2153.8 wide)
-STRIP_169 = STRIP_219 - (2257.5 - 1680)   # the page keeps its margins and loses 577.5 units at 16:9
+STRIP_FULL = 2153.8                 # the strip over the whole width of 3440 x 1440 (dump B20-s16-strip2: world x 51.8)
+STRIP_219 = STRIP_FULL - 196        # beside the main page list (navigation.py)
+STRIP_169 = STRIP_FULL - (2257.5 - 1680)   # the page keeps its margins and loses 577.5 units at 16:9
 CARD_GAP = 8                        # each card's .margin-right-8, inside its FixedElementSize slot
 
 
@@ -215,8 +216,8 @@ def _strip(width, strip):
 
 
 def test_top_fixtures_cards_at_16x9_end_at_the_strip_edge():
-    assert R.ATW_FIXTURE_WIDTH == 215.0                       # 21:9 as checked in game (A5 F4): 10 cards
-    assert _strip(R.ATW_FIXTURE_WIDTH, STRIP_219)[0] == 10
+    assert R.ATW_FIXTURE_WIDTH >= 215.0                       # names had room at 215 (A5 F4)
+    assert _strip(R.ATW_FIXTURE_WIDTH, STRIP_219) == (9, False)
     assert _strip(R.ATW_FIXTURE_WIDTH, STRIP_169) == (7, True)          # 21:9's width would cut an eighth card
     whole, sliver = _strip(R.ATW_FIXTURE_WIDTH_169, STRIP_169)
     assert whole == 7 and not sliver

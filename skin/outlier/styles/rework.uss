@@ -109,7 +109,7 @@
 /* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
 .olr-atw-stories.olr-atw-stories.olr-atw-stories {
     flex-grow: 1;
-    min-width: 360px;
+    min-width: 240px;
     flex-shrink: 1;
 }
 
@@ -119,8 +119,8 @@
 }
 
 .olr-atw-hub.olr-atw-hub.olr-atw-hub {
-    width: 760px;
-    min-width: 760px;
+    width: 700px;
+    min-width: 700px;
     flex-grow: 0;
     flex-shrink: 0;
     margin-right: 0;

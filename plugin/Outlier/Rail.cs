@@ -19,7 +19,7 @@ namespace Outlier;
 // Without the list in FM's files (the old bars), nothing here does anything.
 internal static class Rail
 {
-    private const float BarH = 56f, RowH = 24f, LookEvery = 0.25f;
+    private const float BarH = 56f, RowH = 23f, TitleH = 34f, LookEvery = 0.25f;
     private const int Most = 5;
     private static VisualElement _bar, _rail, _holder, _recent, _tabs;
     private static bool _on, _told;
@@ -137,12 +137,15 @@ internal static class Rail
         var m = _history;
         if (m == null || _rail?.panel == null) return;
         var rows = new List<(string, int)>();
+        // no more than fit under the list at this interface size
+        float free = _height - (_rail.hierarchy.childCount > 0 ? _rail.hierarchy[0].layout.yMax : 0f) - TitleH;
+        int most = float.IsNaN(free) ? 0 : Math.Min(Most, (int)(free / RowH));
         try
         {
             var list = m.m_history;
             int n = list.Count;
             string here = null;
-            for (int i = n - 1; i >= 0 && i > n - 16 && rows.Count < Most; i--)
+            for (int i = n - 1; i >= 0 && i > n - 16 && rows.Count < most; i--)
             {
                 var node = list[i];
                 string s = m.ComposeRowLabel(ref node);

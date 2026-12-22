@@ -19,14 +19,14 @@ OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose f
 
 # (sheet, selector, {property: value or None} or None), applied in order.
 USS_EDITS = {'21:9': [], '16:9': [
-    # Around The World: 21:9's four columns need 2,168 units at their least (feature 670, More Stories 360, transfers
-    # 342, competition hub 760, gaps 36) and the 16:9 page is 577.5 units narrower. The hub keeps the width of FM's
+    # Around The World: 21:9's four columns need 1,988 units at their least (feature 670, More Stories 240, transfers
+    # 342, competition hub 700, gaps 36) and the 16:9 page is 577.5 units narrower. The hub keeps the width of FM's
     # four-column league table (330) and shares what is left with More Stories (least 200): 1,578 at their least.
     # Exact widths are checked in game at 16:9 (plan task 7).
     ('styles/rework.uss', '.olr-atw-stories.olr-atw-stories.olr-atw-stories', {'min-width': '200px'}),
     ('styles/rework.uss', '.olr-atw-hub.olr-atw-hub.olr-atw-hub',
      {'width': None, 'min-width': '330px', 'flex-grow': '1', 'flex-shrink': '1'}),
-    # 16:9 checks 1-2 (20 Dec, S7): Squad Planner > Full Squad View. 21:9's 330-unit position cards overlapped at 16:9
+    # 16:9 checks 1-2 (20 Dec, S7): Squad Planner > Full Squad View. 21:9's (then 330-unit) position cards overlapped at 16:9
     # (GK / D (C) / DM) and cut the ST card at the pitch's edge; FM's own cards (about 208) cut names at 108.5 units
     # ("Aleksandar Spaso...") with 55 units between card columns. The pitch's six lines are 262-263 units apart at 16:9
     # (dump c2spl: 1,573-unit pitch, slot 261.6, D (C) at 263.4), so 240-unit cards leave about 23 between columns (26
@@ -34,12 +34,6 @@ USS_EDITS = {'21:9': [], '16:9': [
     # player names measure 136.4 and 132.9 at the cards' 12 px.
     ('styles/ultrawide.uss', '.olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container',
      {'max-width': '240px', 'width': '240px'}),
-    # 16:9 check (20 Dec, S8): Club > Supporters. The one-band Supporter Profile needs the 19 columns FM's tile grows to at
-    # 21:9 (4ecec9d said so): at 16:9 "Social media followers" broke across lines and "High" ran into "The Board". FM's
-    # own layout of the five numbers.
-    ('styles/ultrawide.uss', '#numeric-values-container', None),
-    ('styles/ultrawide.uss', '#numeric-values-container > #left-side, #numeric-values-container > #right-side', None),
-    ('styles/ultrawide.uss', '#numeric-values-container .body-large-16px-bold', None),
     # 16:9 check (20 Dec, S4): FM's own count of bookmarks stays at 16:9 (patches.all_bookmarks), so its "(+N)", the number
     # of bookmarks the bar leaves to the menu beside it, shows again (21:9 lists them all and hides it).
     ('styles/chrome.uss', '#BookmarksText', None),

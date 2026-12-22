@@ -120,3 +120,19 @@
 #MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub {
     border-color: var(--olr-accent);
 }
+
+/* ---- the last pages, under the list (Rail.cs) */
+.olr-rail-recent.olr-rail-recent {
+    margin: 0;
+    padding: 0 10px;
+    font-size: 13px;
+    color: var(--olr-muted);
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.olr-rail-recent.olr-rail-recent:hover {
+    background-color: var(--olr-hover-soft);
+}
