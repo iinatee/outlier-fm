@@ -206,53 +206,6 @@ def processing_injuries(ctx):
     return ', '.join(done) or None
 
 
-# ---------------------------------------------------------------- main menu tiles
-# FM's large main menu (with international management) mixes 4-, 2- and 8-wide tiles: a 4x2 next to two cramped 2x2s, and
-# an 8x2 Video Guides banner bigger than its one line (Nathan 13 Dec 20:59: "Clean up the layout of the left hand side").
-# Outlier: the career card across the top, then three even rows of two 4x2 tiles. The banner gets a 4x2 size (its own
-# template: the Outlier heading and line fill whatever size it has; menus.uss).
-MENU_PLANS = {
-    'MainMenuHasSaveComposition-Large-IM': (('LoadMostRecentSave', 0, 0, 8, 4), ('MainMenuStartNewCareer', 0, 4, 4, 2),
-                                            ('MainMenuLoadGame', 4, 4, 4, 2), ('MainMenuOnline', 0, 6, 4, 2),
-                                            ('MainMenuStartNewCareerNationalTeam', 4, 6, 4, 2),
-                                            ('MainMenuStartNewCareerShuffleDraft', 0, 8, 4, 2), ('MarketingBanner', 4, 8, 4, 2)),
-    'MainMenuHasSaveComposition-Large': (('LoadMostRecentSave', 0, 0, 8, 4), ('MainMenuStartNewCareer', 0, 4, 4, 2),
-                                         ('MainMenuLoadGame', 4, 4, 4, 2), ('MainMenuOnline', 0, 6, 4, 2),
-                                         ('MarketingBanner', 4, 6, 4, 2)),
-}
-
-
-@patch(TILE_LAYOUTS, 'Main menu: even rows of tiles')
-def main_menu_layout(ctx):
-    pid = {o.path_id: n for n, o in ctx.objs.items()}
-    done = []
-    # the banner's 4x2 size: its 8x2 configuration (same template) at 4 x 2
-    bd = ctx.objs.get('MarketingBannerTileDescription')
-    if not bd: print('SKIP: main menu: banner description missing'); return None
-    bt = bd.read_typetree(); cfgs = bt['<Configurations>k__BackingField']
-    if not any(c['Size'] == {'x': 4, 'y': 2} for c in cfgs):
-        wide = [c for c in cfgs if c['Size'] == {'x': 8, 'y': 2}]
-        if len(wide) != 1: print('SKIP: main menu: banner sizes changed'); return None
-        c = copy.deepcopy(wide[0]); c['Size'] = {'x': 4, 'y': 2}; cfgs.append(c); bd.save_typetree(bt)
-    for name, plan in MENU_PLANS.items():
-        o = ctx.objs.get(name)
-        if not o: print('SKIP: main menu: %s missing' % name); continue
-        tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
-        if set(by) != {p[0] for p in plan}: print('SKIP: main menu: %s has other tiles' % name); continue
-        out = []
-        for eid, x, y, w, h in plan:
-            g = by[eid]; dn = [pid.get(d['m_PathID']) for d in g['m_configDescriptions']]
-            if len(dn) != 1: break
-            d, cfg = _tile_cfg(ctx, dn[0], w, h)
-            if not cfg: break
-            g.update({'m_gridElementConfigs': [cfg], 'm_location': {'x': x, 'y': y, 'width': w, 'height': h},
-                      'm_minSize': {'x': w, 'y': h}, 'm_maxSize': {'x': 0, 'y': 0}})
-            out.append(g)
-        if len(out) != len(plan): print('SKIP: main menu: %s: a tile lacks its size' % name); continue
-        tt['m_gridComponents'] = out; o.save_typetree(tt); done.append(name.split('-', 1)[1])
-    return ', '.join(done) or None
-
-
 # ---------------------------------------------------------------- loading screens
 
 def _art(t, parent, uid):
@@ -355,25 +308,6 @@ def main_menu_mark(ctx):
     return ', '.join(done) or None
 
 
-@patch(INTRO, 'Main menu: video guides banner as an Outlier card')
-def main_menu_banner(ctx):
-    """FM's marketing banner (MarketingBannerTile_8x2: an animated lilac FM27 "Video Guides" picture) keeps its button and
-    link; menus.uss fades the picture out and this adds Outlier's own heading and line over it. The labels ignore the
-    mouse, so a click still reaches FM's button underneath."""
-    t = ctx.tree('MarketingBannerTile_8x2')
-    if not t or t.with_class('olr-banner'): print('SKIP: banner missing or already done'); return None
-    box = t.named('container'); g = ctx.other(GLOBAL); dt, dr = _dash(g)
-    if len(box) != 1 or dt is None: print('SKIP: banner layout changed'); return None
-    t.add_class(box[0], 'olr-banner-box')
-    m = _ve(t, box[0], ['olr-banner'], 1763000001)
-    for rid in (_label(t, dt, dr, m, 1763000003, 'VIDEO GUIDES', ['olr-banner-title']),
-                _label(t, dt, dr, m, 1763000005, "Learn FM27's systems with Sports Interactive's tutorials  ›", ['olr-banner-sub'])):
-        t.sd(t.refs[rid])['data']['pickingMode'] = 1
-    t.sd(t.refs[m])['data']['pickingMode'] = 1
-    t.save()
-    return 'heading and line over the banner'
-
-
 @patch(INIT, 'Photosensitivity warning: Outlier card on the backdrop')
 def photosensitivity_warning(ctx):
     """The start-up warning (PhotosensitivityWarning_SplashScreen): FM's picture (navy-to-purple wash, glowing floor lines)
@@ -395,13 +329,6 @@ def photosensitivity_warning(ctx):
     return 'tagged, wordmark added'
 
 
-# Load Most Recent: the career card's lower half was empty once the crest watermark went (13 Dec 16:20). It gets two facts
-# about the save, from the same save summary FM shows on its Loading Game panel: manager and FM's one-line
-# dedication remark (time played is left out: FM binds it under a second name the remapper can't also map). The elements are FM's own (copied from LoadGameLoadingScreen) and read app.LastSaveSummary.
-RECENT_FACTS = (('Manager', 'savegamesummary.GameSummaryLastMatchManager'),
-                ('', 'savegamesummary.GameDedicationFactor'))
-
-
 def _arg_bytes(x):
     """every visual-function argument byte list inside a record, joined (binding paths sit in those bytes)"""
     if isinstance(x, dict): return b''.join(_arg_bytes(v) for v in x.values())
@@ -409,44 +336,6 @@ def _arg_bytes(x):
         if x and all(isinstance(v, int) and 0 <= v < 256 for v in x): return bytes(x)
         return b''.join(_arg_bytes(v) for v in x)
     return x if isinstance(x, (bytes, bytearray)) else b''
-
-
-@patch(INTRO, 'Main menu: career card shows manager and dedication')
-def main_menu_recent_facts(ctx):
-    t = ctx.tree('MainMenuLoadMostRecentTile_8x4')
-    if not t or t.with_class('olr-recent-facts'): print('SKIP: career card missing or already done'); return None
-    g = ctx.other(GLOBAL); dt, dr = _dash(g)
-    if dt is None or 'LoadGameLoadingScreen' not in g: print('SKIP: career card: sources missing'); return None
-    lg = Tree(g['LoadGameLoadingScreen'])
-    def by_path(path):
-        out = []
-        for rid, r in lg.refs.items():
-            d = (lg.sd(r) or {}).get('data', {})
-            if (r.get('data') or {}).get('m_FullTypeName') != 'SI.Bindable.SIText': continue
-            if path.encode() in _arg_bytes(lg.sd(r)): out.append(rid)
-        return out
-    src = {p: by_path(p) for _, p in RECENT_FACTS}
-    rm = [rid for rid, r in lg.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.BindingRemapper']
-    box = t.named('save_container')
-    if any(len(v) != 1 for v in src.values()) or len(rm) != 1 or len(box) != 1:
-        print('SKIP: career card: parts not found', {k: len(v) for k, v in src.items()}, len(rm), len(box)); return None
-    kids = lg.refs[rm[0]]['data']['m_Children']; lg.refs[rm[0]]['data']['m_Children'] = []   # the remapper alone, not FM's panel
-    try: w = t.clone(lg, rm[0], box[0], 1765000001, classes=['olr-recent-facts'])
-    finally: lg.refs[rm[0]]['data']['m_Children'] = kids
-    t.sd(t.refs[w])['data']['Mappings'] = [{'m_serialisedType': 0, 'from': 'savegamesummary', 'to': {'m_path': 'app.LastSaveSummary'}, 'type': {'id': 0}}]
-    t.refs[box[0]]['data']['m_Children'].append({'rid': w})
-    for i, (lab, path) in enumerate(RECENT_FACTS):
-        u = 1765000101 + i * 20
-        cell = _ve(t, w, ['olr-recent-fact'], u)
-        if lab: _label(t, dt, dr, cell, u + 2, lab, ['olr-recent-label'])
-        v = t.clone(lg, src[path][0], cell, u + 4, classes=['olr-recent-value'] + (['olr-recent-remark'] if not lab else []))
-        t.refs[cell]['data']['m_Children'].append({'rid': v})
-    t.save()
-    return 'manager, remark'
-
-
-# Competition headers keep FM's competition colours (Nathan 14 Dec 08:20: a glance tells which competition a page or
-# fixture is). The L07 slate patch was removed; don't slate or veil comp.* gradients.
 
 
 # ---------------------------------------------------------------- club headers toned (Look, A1214-L09)
