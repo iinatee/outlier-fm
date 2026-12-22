@@ -26,7 +26,8 @@ namespace Outlier;
 // its key on the left, never wrapped.
 // 0.10.14 (Nathan's pick 22 Dec 01:36, "Build it as drawn": the whole Overview tidied, screens/opposition/v1-overview-
 // before-and-after.png): a size larger throughout as drawn (title 14, headings 11 and 12, rows and summary 13), the figures'
-// columns sized for their headings at 11, the top row bold where bold fits at 13 (else white at 13: OppPlan.NameFit), the
+// columns sized for their headings at 11 (FM's bold capitals 0.62 em plus the spacing: STARTS 44 in 50, CCC /90 51 in 56,
+// CCC AGST /90 88 in 94; at 21:9 the name cells are 160 and 172), the top row bold where bold fits at 13 (else white at 13: OppPlan.NameFit), the
 // summary's key column 150 wide and each point at 13 where it fits (12, 11 else), and room for a fourth shape whenever no
 // table needs its "+N more" line.
 internal static class OppShape
@@ -242,7 +243,7 @@ internal static class OppShape
     // ---- drawing -------------------------------------------------------------------------------------------------------
 
     // sizes in UI units: padding, the gap between the two tables, the figures' columns, the summary's key column
-    private const float PadX = 14f, Gap = 18f, MinCol = 74f, StartsCol = 52f, CccCol = 58f, AgstCol = 94f, BarW = 24f, KeyW = 150f;
+    private const float PadX = 14f, Gap = 18f, MinCol = 72f, StartsCol = 50f, CccCol = 56f, AgstCol = 94f, BarW = 24f, KeyW = 150f;
     // heights in UI units for the rows that fit (Build): the panel's padding, the caption (14 bold) and its margin, a
     // table's title (12) and headings row, a shape's row, the "+N more" line, the spacer, the summary's rule and a point
     private const float PadH = 24f, CapH = 34f, HeadH = 44f, RowH = 26f, MoreH = 19f, SpacerH = 8f, RuleH = 8f, PointH = 21f;
