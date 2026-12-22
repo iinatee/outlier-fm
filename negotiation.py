@@ -151,7 +151,7 @@ def _parent(t, rid): return t.refs[rid]['data']['m_Parent']['rid']
 
 
 # inline properties by Unity's ids (tools: fmui.PROPERTY_NAMES)
-WIDTH, HEIGHT, GROW, SHRINK, FLEX, JUSTIFY = 131105, 131087, 131084, 131085, 262149, 131088
+WIDTH, HEIGHT, GROW, SHRINK, JUSTIFY = 131105, 131087, 131084, 131085, 131088
 PADDING, RADIUS, FILL, OPACITY = 262151, 262147, 458752, 458767
 
 
@@ -424,7 +424,8 @@ def transfer_card(ctx):
     if any(len(r) != 1 for r in rows): print('SKIP: transfer card rows not found'); return None
     for r in rows: t.add_class(r[0], 'olr-neg-kv')
     frame, notes = t.named('ContentFrame'), ctx.tree('TransferOfferInformationBlock')
-    if len(frame) != 1 or not _free(ctx, t, {**{r[0]: (HEIGHT,) for r in rows}, head[0]: (HEIGHT,), frame[0]: (FLEX,)}): return None
+    # (the frame under the picture keeps FM's own "fill the card": without it FM's engine gives the rows no height at all)
+    if len(frame) != 1 or not _free(ctx, t, {**{r[0]: (HEIGHT,) for r in rows}, head[0]: (HEIGHT,)}): return None
     # the notes under them
     inner, over = notes.named('TransferOfferOtherInformation_Horizontal'), notes.named('title-area-frame')
     titles = notes.named('offer-information-title') + notes.named('offer-information-title-2')
@@ -437,6 +438,7 @@ def transfer_card(ctx):
 
 @patch(GLOBAL, 'Transfer talks: the offer, with a place for the squad table')
 def transfer_offer(ctx):
+    """the place is part of the transfer page: a loan has twice the rows, and shows them without it"""
     from rework import STATIC_GRADIENT
     t, info = ctx.tree('TransferOfferTermsBlock'), _tree(ctx, 'PlayerReportTile_4x4'); money = _tree(ctx, 'RecruitmentBudgetsTile_4x2')
     body, foot = (t.named('binding-variables'), t.named('ContainerActions')) if t else ([], [])
@@ -446,13 +448,14 @@ def transfer_offer(ctx):
     if not (len(body) == len(foot) == len(bars) == len(cost) == len(club) == 1) or budget is None:
         print('SKIP: transfer offer is not the layout this was written for'); return None
     t.add_class(_scope(t), 'olr-neg-on')
-    kids = [k['rid'] for k in t.refs[body[0]]['data']['m_Children']]
+    page = t.named('transfer-offer-contents')
+    if len(page) != 1 or [t.sd(t.refs[r])['data'].get('name') for r in t.children(page[0])] != ['transfer-offer-scroll']: print('SKIP: the transfer page is not the layout this was written for'); return None
     tabs = [_parent(t, r) for n in ('transfer-offer-button', 'loan-offer-button') for r in t.named(n)]
     kinds = t.named('offer-type-buttons-frame')
     if len(tabs) != 2 or len(kinds) != 1: print('SKIP: transfer and loan buttons not found'); return None
     if not _free(ctx, t, {bars[0]: (FILL,), kinds[0]: (HEIGHT,), foot[0]: (GROW,)}): return None
     for r in tabs: t.add_class(r, 'olr-neg-tab')
-    _box(t, body[0], ['olr-neg-squad', 'olr-neg-squad-transfer'], 'olr-neg-squad', TUID + 200, at=kids.index(foot[0]))
+    _box(t, page[0], ['olr-neg-squad', 'olr-neg-squad-transfer'], 'olr-neg-squad', TUID + 200)
     if _tint(ctx, t, bars[0], TUID + 210, 'transferoffer.OfferTeam.club', []) is None: print('SKIP: no club colour to copy'); return None
     # beside what the offer costs: what it is over the budget by (filled by the plugin)
     row = _parent(t, cost[0]); _box(t, row, ['olr-neg-over'], 'olr-neg-over', TUID + 220)

@@ -19,8 +19,10 @@ namespace Outlier;
 //  * under the wage budget, what the deal frees of it, or how far it goes over.
 // Their room is part of FM's page from its first frame, so nothing moves when they are filled.
 //
-// The page stays out of sight until FM's fields and these places are filled, then fades in once (Fade.Hold; HoldCap at the
-// longest). What comes later than that fades in by itself. The squad's wages are read ahead, after each read of the squad.
+// A loan has no squad table: its terms need the whole page (negotiation.py keeps the place on the transfer page only).
+//
+// The page stays out of sight until FM's cards and fields and these places are filled, then fades in once (Fade.Hold; HoldCap
+// at the longest). What comes later than that fades in by itself. The squad's wages are read ahead, after each read of the squad.
 //
 // Read only. The terms are read off FM's own fields a few times a second, so the notes follow the offer as it is changed;
 // texts the page doesn't show are written by FM into hidden elements (olr-fig-*). The sums are OfferFigures. A fault takes
@@ -28,7 +30,7 @@ namespace Outlier;
 internal static class Negotiation
 {
     private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees";
-    private const float HoldCap = 0.6f;
+    private const float HoldCap = 0.9f;
     private static readonly string[] Panels = { "ContractNegotiationTool", "TransferOfferTool" };
     private static readonly string[] Pages = { "contract-promises-visible", "contract-negotiation-visible", "nonplayer-visible" };
 
@@ -56,8 +58,9 @@ internal static class Negotiation
         public OtherLeagues.Whose Whose;   // 0.10.14: their data score is against their own league, as on the hover card
         public PeerPool Pool;              // null: being read, the score comes in a moment
         public Il2CppSystem.Object Obj;   // FM's player, for the picture and the hover card
-        public int Asked, Got;
-        public float Changed, At;
+        public int Asked, Got, Needed, NeededGot;   // Needed: of what the table shows; a few of the rest FM never answers
+        public readonly List<string> Silent = new();
+        public float Changed, At, Ready;
         public float[] Attrs;          // a staff member's measures, for every department (Staff.Depts, in order)
         public string Id => Faces.Id(Raw, Name);
         public float Minutes => Values == null ? float.NaN : Values[League.Measures.Length + 1];
@@ -77,7 +80,9 @@ internal static class Negotiation
     private static readonly List<VisualElement> Places = new();
     private static readonly List<Part> Parts = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new(), PayHandles = new(), CrewHandles = new();
-    private static float _next, _find, _openedAt = -10f, _shownAt;
+    private static float _next, _find, _openedAt = -10f, _shownAt, _placeAt;
+    private static float _tall;   // the height the skin keeps for the table
+    private static string _heldBy = "";
     private static int _notes;
     private static Rect _at;
 
@@ -103,7 +108,10 @@ internal static class Negotiation
         Places.Clear();
         _panel = panel; _page = -1;
         Begin();
-        return Hold(element, 0.16f);
+        // what is in the card, not the card: FM fades some of its panels itself, and one with an opacity of FM's can't be held
+        VisualElement inside = null;
+        try { inside = panel.Q("CardContent", (string)null); } catch { }
+        return Hold(0.16f, inside, element, panel);
     }
 
     // FM shows a contract's promises and its terms by turns, on one panel: the page that comes is held like a new one.
@@ -113,19 +121,33 @@ internal static class Negotiation
         if (_panel == null || turner.name != "negotiation-availability-switch") return false;
         int was = _page;
         _page = page;
-        if (was == page || was < 0 || page < 0 || page >= turner.hierarchy.childCount || Hidden) return false;
+        if (page < 0 || page >= turner.hierarchy.childCount) return false;
+        var to = turner.hierarchy[page];
+        if (!TalksRule.Turn(was, page, Hidden, _place != null && Seen(_place) && Within(_place, to))) return false;
         Begin();
-        return Hold(turner.hierarchy[page], 0.14f);
+        return Hold(0.14f, to, turner);
+    }
+
+    private static bool Within(VisualElement e, VisualElement box)
+    {
+        for (var a = e; a != null; a = a.hierarchy.parent) if (a.Pointer == box.Pointer) return true;
+        return false;
     }
 
     private static void Begin() { Drop(); _openedAt = Time.realtimeSinceStartup; _next = _find = 0; }
 
-    private static bool Hold(VisualElement e, float dur)
+    // the first of these that can be held out of sight
+    private static bool Hold(float dur, params VisualElement[] of)
     {
-        _held = null;
-        if (Off || !Fade.Hold(e, () => _ready, HoldCap, dur)) return false;
-        _held = e;
-        return true;
+        _held = null; _heldBy = "nothing";
+        if (Off) return false;
+        foreach (var e in of)
+        {
+            if (e == null || !Fade.Hold(e, () => _ready, HoldCap, dur)) continue;
+            _held = e; _heldBy = "#" + e.name;
+            return true;
+        }
+        return false;
     }
 
     private static bool Hidden => _held != null && Fade.Holding(_held);
@@ -158,8 +180,10 @@ internal static class Negotiation
     // the places are found by name as soon as FM has made them (it makes a page's cards over some frames)
     private static void Find(float now)
     {
-        if (_panel == null || _place != null || now < _find || now - _openedAt > 6f) return;
-        _find = now + (now - _openedAt < 1.5f ? 0f : 0.25f);
+        // (for as long as the panel is open: a page can come late, or without a word of it)
+        if (_panel == null || now < _find || (_place != null && Seen(_place))) return;
+        float open = now - _openedAt;
+        _find = now + (open < 1.5f ? 0f : open < 6f ? 0.25f : 0.5f);
         try { if (_panel.panel == null) return; } catch { _panel = null; return; }
         if (_panel.Q(Place, (string)null) is not { } first) return;
         if (_panel.name == Panels[1]) { Notice(first); return; }
@@ -171,8 +195,9 @@ internal static class Negotiation
         Fm.Release(Handles);
         foreach (var n in NotesOn.Values) try { n.Box?.RemoveFromHierarchy(); } catch { }
         foreach (var p in Parts) try { p.Box.Clear(); } catch { }
+        try { if (_place != null) _place.style.height = new StyleLength(StyleKeyword.Null); } catch { }
         NotesOn.Clear(); Parts.Clear(); Spots.Clear(); Rows.Clear();
-        _place = _terms = _grid = null;
+        _place = _terms = _grid = null; _tall = 0; _placeAt = 0;
         _who = null; _ready = _logged = false; _at = default;
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
         _fee = _value = _budget = _cost = _club = _window = _job = "";
@@ -195,6 +220,8 @@ internal static class Negotiation
             if (place == null) { Gone(now); return; }
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
             Read(now);
+            float tall = _place.layout.height;
+            if (tall > _tall) _tall = tall;
             bool all = true;
             foreach (var p in Parts)
             {
@@ -209,10 +236,10 @@ internal static class Negotiation
             }
             Notes();
             if (_ready) return;
-            // complete: FM's fields and ours are filled, and FM has stopped laying the page out
+            // complete: FM's fields and ours are filled, FM shows its cards and has stopped laying the page out
             var r = _place.worldBound;
             bool still = r == _at; _at = r;
-            if (now - _openedAt > 2.5f || (all && still && Filled())) { _ready = true; _shownAt = now; Log(now); }
+            if (now - _openedAt > 2.5f || (all && still && Filled() && CardsUp(_grid, now))) { _ready = true; _shownAt = now; Log(now); }
         }
         catch (Exception e)
         {
@@ -235,10 +262,33 @@ internal static class Negotiation
         catch { _panel = null; Places.Clear(); }
     }
 
-    // the page isn't there (yet, or any more)
+    // FM makes a page's cards over some frames and keeps the page and each card at no opacity until they are there. A card FM
+    // has taken off the page altogether is not waited for long.
+    private static bool CardsUp(VisualElement e, float now, int depth = 0)
+    {
+        if (e == null || depth > 16) return true;
+        var o = e.style.opacity;
+        bool faint = o.keyword == StyleKeyword.Undefined && o.value < 0.99f;
+        if (e.style.display.value == DisplayStyle.None) return !faint || now - _openedAt > 0.4f;
+        if (faint) return false;
+        if (e.ClassListContains("grid-element--Block")) return true;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (!CardsUp(e.hierarchy[i], now, depth + 1)) return false;
+        return true;
+    }
+
+    // the page isn't there (yet, or any more), or it is a loan's
     private static void Gone(float now)
     {
-        if (_place != null) Drop();
+        if (!_ready && _panel != null && _panel.name == Panels[1] && Spot(_panel, "loan-offer-scroll") is { } loan && Seen(loan))
+        {
+            // nothing of ours on it: it is complete when FM's rows are there and lie still
+            var r = loan.Q("unity-content-container", (string)null)?.worldBound ?? default;
+            bool still = r == _at && r.height > 100; _at = r;
+            if (now - _openedAt > 2.5f || (still && CardsUp(_panel.Q((string)null, "olr-neg-tool"), now))) { _ready = true; _shownAt = now; Note($"Loan complete after {(now - _openedAt) * 1000:0} ms; held {_heldBy}"); }
+            return;
+        }
+        // hidden by FM's own tabs: it is as it was when they come back
+        try { if (_place != null && _place.panel == null) Drop(); } catch { Drop(); }
         if (now - _openedAt < 3f) return;
         _next = now + 0.2f;
         try { if (_panel != null && _panel.panel == null) _panel = _held = null; } catch { _panel = _held = null; }
@@ -256,11 +306,13 @@ internal static class Negotiation
         Drop();
         _place = place;
         if (now - _openedAt > 2.5f) _openedAt = now;   // it wasn't seen opening
+        _placeAt = now;
         _kind = place.ClassListContains("olr-neg-squad-transfer") ? Kind.Transfer : Kind.Contract;
         for (var e = place; e != null; e = e.hierarchy.parent)
         {
             if (_terms == null && e.ClassListContains("olr-neg-on")) _terms = e;
             if (_grid == null && e.ClassListContains("olr-neg-tool")) _grid = e;
+            if (e.hierarchy.parent is { } turner && turner.name == "negotiation-availability-switch") _page = turner.hierarchy.IndexOf(e);
             if (e.name == Pages[0]) _kind = Kind.Promises;
             if (e.name == Pages[2]) { _kind = Kind.Staff; break; }
         }
@@ -284,7 +336,7 @@ internal static class Negotiation
     {
         if (_logged) return;
         _logged = true;
-        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Got ?? 0} of {_who?.Asked ?? 0} answers{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
+        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Got ?? 0} of {_who?.Asked ?? 0} answers{(_who == null || _who.Silent.Count is 0 or > 6 ? "" : ", none to " + string.Join(", ", _who.Silent))}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------------
@@ -406,11 +458,13 @@ internal static class Negotiation
         var src = Fm.Context(from, "person", out where, true) ?? Fm.Context(_place, "player", out where, true);
         if (src == null) { Note("no player above the offer: no statistics"); return; }
         try { w.Obj = src.Get(); } catch { }
-        void Q(string path, Action<TypedValue> sink)
+        void Q(string path, Action<TypedValue> sink, bool needed = true)
         {
-            w.Asked++;
+            w.Asked++; if (needed) w.Needed++;
             bool done = false;
-            try { Handles.Add(Fm.Request(src, path, v => { if (!done) { done = true; w.Got++; } w.Changed = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { w.Got++; }
+            w.Silent.Add(path);
+            void Got() { if (done) return; done = true; w.Got++; if (needed) w.NeededGot++; w.Silent.Remove(path); }
+            try { Handles.Add(Fm.Request(src, path, v => { Got(); w.Changed = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { Got(); }
         }
         Q("Name", v => { var s = v?.AsString() ?? ""; if (s != "") w.Raw = s; });
         if (_kind == Kind.Staff)
@@ -423,10 +477,10 @@ internal static class Negotiation
             return;
         }
         w.Whose = OtherLeagues.Ask(src, Handles);
-        Q("UniqueId", v => w.Unique = Number(v));
+        Q("UniqueId", v => w.Unique = Number(v), false);
         for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
-        for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN)); }
+        for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN), false); }
         // the playing time on offer; without one, the present contract's
         if (_kind == Kind.Contract)
             foreach (var p in new[] { "ContractEditSession.agreedplayingtime.DisplayValue", "PreContractPromisesEditSession.agreedplayingtime.DisplayValue" })
@@ -443,8 +497,15 @@ internal static class Negotiation
     }
     private static string Number(TypedValue v) { var s = v?.AsString() ?? ""; return s.Length is > 0 and < 21 && s.All(char.IsDigit) && s != "0" ? s : ""; }
 
-    private const float Quiet = 0.08f;   // FM may answer empty first and right a moment later
-    private static bool WhoReady(float now) => _who != null && (now - _who.At > 2f || (_who.Got >= _who.Asked && now - _who.Changed > Quiet));
+    private const float Quiet = TalksRule.Quiet;
+    private static bool WhoReady(float now)
+    {
+        if (_who == null) return false;
+        if (_who.Ready > 0) return true;
+        if (!TalksRule.Answered(_who.Needed, _who.NeededGot, now - _who.At, now - _who.Changed)) return false;
+        _who.Ready = now;
+        return true;
+    }
 
     // ---- the squad's wages: read after each read of the squad, in quiet moments, page open or not ---------------------------
 
@@ -480,15 +541,15 @@ internal static class Negotiation
             var x = PayAsk.Dequeue();
             var src = Fm.AsTyped(x.Obj);
             if (src == null) continue;
-            void Q(string path, Action<TypedValue> sink)
+            void Q(string path, Action<TypedValue> sink, bool needed = true)
             {
-                bool done = false;
-                x.Asked++;
-                try { PayHandles.Add(Fm.Request(src, path, v => { if (!done) { done = true; x.Got++; } _payChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { x.Got++; }
+                bool done = !needed;
+                if (needed) x.Asked++;
+                try { PayHandles.Add(Fm.Request(src, path, v => { if (!done) { done = true; x.Got++; } _payChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { if (needed) x.Got++; }
             }
             Q("FullContract.Wage.DisplayValue", v => { var s = Clean(v?.AsString()); if (OfferFigures.Money(s, out _, out _)) x.Wage = s; });
             Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (s != "") x.Status = s; });
-            Q("UniqueId", v => x.Unique = Number(v));
+            Q("UniqueId", v => x.Unique = Number(v), false);
             _payChanged = now;
         }
     }
@@ -588,14 +649,14 @@ internal static class Negotiation
 
     // ---- the table ------------------------------------------------------------------------------------------------------------
 
-    private const float HeadH = 36f, LabelsH = 24f, RowH = 33f;
+    private const float HeadH = TalksRule.Head, LabelsH = TalksRule.Labels, RowH = TalksRule.Row;
 
     private struct Cell_ { public string Text; public Color Col; public bool Bold; public Cell_(string text, Color? col = null, bool bold = false) { Text = string.IsNullOrEmpty(text) ? "-" : text; Col = Text == "-" ? Muted : col ?? KeyFindings.Text; Bold = bold; } }
 
     private sealed class Line_ { public Action<VisualElement> Picture; public string Name; public Cell_[] Cells; }
 
     // how many people fit in the place the skin keeps
-    private static int Room => Mathf.Max(1, Mathf.FloorToInt((_place.layout.height - 1 - HeadH - LabelsH) / RowH + 0.05f));
+    private static int Room => TalksRule.Rows(_tall);
 
     private static VisualElement Table(VisualElement box, string title, string right, string first, (string Label, float W)[] cols, List<Line_> lines, string none)
     {
@@ -641,6 +702,9 @@ internal static class Negotiation
             for (int k = 0; k < cols.Length; k++) Put(r, lines[i].Cells[k].Text, cols[k].W, 14, lines[i].Cells[k].Col, lines[i].Cells[k].Bold);
         }
         if (none != "") { var l = Lbl(Line(RowH, true), none, 13, Muted); l.style.marginLeft = 9; }
+        // fewer rows than there is room for: the place closes up, and the offer over it gets the rest
+        float h = TalksRule.Height(_tall, lines.Count + (none == "" ? 0 : 1));
+        _place.style.height = float.IsNaN(h) ? new StyleLength(StyleKeyword.Null) : new StyleLength(h);
         return all;
     }
 
@@ -649,7 +713,7 @@ internal static class Negotiation
         "GK" => "Goalkeepers", "CB" => "Centre-Backs", "FB" => "Full-Backs", "DM" => "Holding Midfielders", "CM" => "Central Midfielders", "W" => "Wingers", "AM" => "Attacking Midfielders", "ST" => "Strikers", _ => "Squad",
     };
 
-    private static string Pounds(string wage) => OfferFigures.Money(wage, out var v, out _) ? OfferFigures.Short(v, OfferFigures.Sign(wage)) : "-";
+    private static string Pounds(string wage) => OfferFigures.Money(wage, out var v, out _) ? OfferFigures.Exact(v, OfferFigures.Sign(wage)) : "-";
     private static string F(float v, string f) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : v.ToString(f, CultureInfo.InvariantCulture);
     private static string Digest(float[] v) { if (v == null) return ""; var h = new HashCode(); foreach (var x in v) h.Add(x); return h.ToHashCode().ToString(); }
 
@@ -678,7 +742,7 @@ internal static class Negotiation
         if (of == _rowsOf) return _rows;
         Gather(squad);
         _rowsOf = of;
-        return _rows = $"{_title}|{_right}|{_nobody}|{Scale.Version}|" + string.Join("|", People.Select(l => l.Name + string.Concat(l.Cells.Select(c => "," + c.Text + c.Col.GetHashCode()))));
+        return _rows = $"{_title}|{_right}|{_nobody}|{Scale.Version}|{Room}|" + string.Join("|", People.Select(l => l.Name + string.Concat(l.Cells.Select(c => "," + c.Text + c.Col.GetHashCode()))));
     }
 
     private static void Gather(bool squad)
@@ -688,7 +752,7 @@ internal static class Negotiation
         bool ours = Ours;
         string me = OfferFigures.Surname(_name), group = Group(t);
         People.Clear();
-        People.Add(Man(me, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating, w.Pool));
+        People.Add(Man(_name, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating, w.Pool));
         if (squad && t != null)
             foreach (var p in Squad.Players.Where(p => p.Template == t && p.Minutes > 0).OrderByDescending(p => p.Minutes))
             {
@@ -755,7 +819,7 @@ internal static class Negotiation
             Cells = new[] { new Cell_(job), new Cell_(Pounds(wage)) }.Concat(v.Select(x => new Cell_(F(x, "0"), float.IsNaN(x) ? Muted : Hex(Scale.Attr(x)), true))).ToArray(),
         };
         var w = _who;
-        var lines = new List<Line_> { One(me, w.Id, () => w.Obj, _status, _wage, mine) };
+        var lines = new List<Line_> { One(_name, w.Id, () => w.Obj, _status, _wage, mine) };
         var ours = Mates();
         bool job = ours.Any(m => m.Job == _status);
         foreach (var m in ours.Where(m => !job || m.Job == _status).Where(m => !float.IsNaN(m.Mean)).OrderByDescending(m => m.Mean).Take(Room - 1))
