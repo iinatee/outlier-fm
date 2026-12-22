@@ -43,6 +43,12 @@
     <Compile Include="../Outlier/MenuFacts.cs" Link="Plugin/MenuFacts.cs" />
     <Compile Include="../Outlier/LaunchRule.cs" Link="Plugin/LaunchRule.cs" />
     <Compile Include="../Outlier/LeagueLeaders.cs" Link="Plugin/LeagueLeaders.cs" />
+    <Compile Include="../Outlier/ClubScene.cs" Link="Plugin/ClubScene.cs" />
+    <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />
+    <Compile Include="../Outlier/ClubPlan.cs" Link="Plugin/ClubPlan.cs" />
+    <Compile Include="../Outlier/ClubHistoryPlan.cs" Link="Plugin/ClubHistoryPlan.cs" />
+    <Compile Include="../Outlier/ShirtArt.cs" Link="Plugin/ShirtArt.cs" />
+    <Compile Include="../../tools/club-preview/Clubs.cs" Link="Plugin/Clubs.cs" />
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
   </ItemGroup>
   <ItemGroup>

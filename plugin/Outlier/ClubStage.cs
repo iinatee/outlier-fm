@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// 0.10.15: Outlier's page in the place of one of FM's (a club's page, its history). FM's own stays where it is, out of sight: its
+// parts go on filling, and it comes back whole when Outlier's can't be shown, or when asked for ("All of FM's records").
+//
+// FM's page is an image, #Card-frame, that holds its heading (#Header) and its tiles (#GridSafeArea) one under the other. Outlier's
+// takes the room of both.
+internal sealed class ClubStage
+{
+    private readonly string _name;
+    private readonly Action<string> _clicked;
+    private readonly List<VisualElement> _fm = new();
+    private readonly List<object> _keep = new();
+    private VisualElement _back;
+    private bool _away;                     // FM's page is shown, asked for
+    public VisualElement Card, Host, Found;  // Found: the part of FM's page it was known by
+    public ClubView View;
+    public float W, H;
+
+    public ClubStage(string name, Action<string> clicked) { _name = name; _clicked = clicked; }
+
+    public bool On => Card != null;
+    public bool Away => _away;
+
+    internal static VisualElement CardOf(VisualElement e)
+    {
+        int up = 0;
+        for (var a = e; a != null && up < 40; a = a.hierarchy.parent, up++) if (a.name == "Card-frame") return a;
+        return null;
+    }
+
+    // The room FM's page has; false until FM has laid it out.
+    internal static bool Size(VisualElement card, out float w, out float h)
+    {
+        var r = card.contentRect;
+        w = r.width; h = r.height;
+        return !float.IsNaN(w) && !float.IsNaN(h) && w > 100 && h > 100;
+    }
+
+    public bool Mount(VisualElement found, VisualElement card, float w, float h)
+    {
+        Leave();
+        for (int i = 0; i < card.hierarchy.childCount; i++) if (card.hierarchy[i].name is "Header" or "GridSafeArea") _fm.Add(card.hierarchy[i]);
+        if (_fm.Count == 0) return false;
+        Card = card; Found = found; W = w; H = h;
+        Host = new VisualElement { name = _name };
+        var s = Host.style;
+        s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
+        s.backgroundColor = Hex(0x0E141B);
+        View = new ClubView(_name + "-view", _clicked);
+        Host.Add(View.Root);
+        card.hierarchy.Add(Host);
+        ShowFm(false);
+        return true;
+    }
+
+    private void ShowFm(bool on)
+    {
+        foreach (var e in _fm) try { e.style.display = on ? StyleKeyword.Null : DisplayStyle.None; } catch { }
+        if (Host != null) Host.style.display = on ? DisplayStyle.None : DisplayStyle.Flex;
+    }
+
+    // FM's own page, with a way back on it
+    public void ToFm(string back)
+    {
+        if (!On || _away) return;
+        _away = true;
+        ShowFm(true);
+        _back = new VisualElement { name = _name + "-back" };
+        var s = _back.style;
+        s.position = Position.Absolute; s.right = 24; s.bottom = 20; s.height = 32;
+        s.paddingLeft = 16; s.paddingRight = 16; s.justifyContent = Justify.Center;
+        s.backgroundColor = Hex(0x1E2733);
+        Border(_back, 1, Hex(0x3A4655));
+        Radius(_back, 6);
+        Lbl(_back, back, 14, Hex(0xE8ECF1), true);
+        Slots.Click(_back, () => { try { Return(); } catch { } }, _keep);
+        Card.hierarchy.Add(_back);
+    }
+
+    public void Return()
+    {
+        if (!_away) return;
+        _away = false;
+        try { _back?.RemoveFromHierarchy(); } catch { }
+        _back = null; _keep.Clear();
+        ShowFm(false);
+    }
+
+    public void Leave()
+    {
+        if (Card == null) return;
+        try { View?.Dispose(); } catch { }
+        ShowFm(true);
+        foreach (var e in new[] { Host, _back }) try { e?.RemoveFromHierarchy(); } catch { }
+        _fm.Clear(); _keep.Clear();
+        Card = Host = Found = _back = null; View = null; _away = false;
+    }
+}
+
+// FM opens a page: is it the one looked for? Its tiles may be made a moment after it is announced, so a page that could be it is
+// looked at for a few frames, out of sight; one that isn't is let go at once.
+internal sealed class ClubWatch
+{
+    private const float Wait = 0.1f, Give = 1.5f;
+    private const int Looks = 3;
+    private readonly string _root, _context, _part;
+    private VisualElement _page;
+    private float _at, _next;
+    private int _looks;
+    private bool _held, _straight;     // _straight: its tiles were there as it was announced; then no other page is ever waited for
+    public string Said = "";
+
+    public ClubWatch(string root, string context, string part) { _root = root; _context = context; _part = part; }
+
+    private static VisualElement Named(VisualElement e, string name, int depth)
+    {
+        if (e.name == name) return e;
+        if (depth >= 4) return null;
+        for (int i = 0; i < e.hierarchy.childCount && i < 6; i++) if (Named(e.hierarchy[i], name, depth + 1) is { } hit) return hit;
+        return null;
+    }
+
+    // The part, if it is there already. hold: called with the page when it is that one or may be.
+    public VisualElement Opened(VisualElement element, Action<VisualElement> hold)
+    {
+        _page = null;
+        var root = Named(element, _root, 0);
+        if (root == null) return null;
+        if (root.Q(_part, (string)null) is { } p) { _straight = true; hold(element); return p; }
+        if (Fm.Context(root, _context, out _, false, root.hierarchy.parent) == null) return null;
+        _page = element; _at = Time.realtimeSinceStartup; _looks = 0;
+        _held = !_straight;
+        if (_held) hold(element);
+        return null;
+    }
+
+    public bool Waiting => _page != null && _held;
+
+    public VisualElement Look(float now)
+    {
+        if (_page == null || !_held && now < _next) return null;
+        _next = now + 0.1f;
+        _looks++;
+        var p = _page.Q(_part, (string)null);
+        if (p != null) { Said = $"its tiles came {(now - _at) * 1000:0} ms after the page"; _page = null; return p; }
+        if (_looks >= Looks && now - _at > Wait) _held = false;
+        if (now - _at > Give) _page = null;
+        return null;
+    }
+
+    public void Drop() { _page = null; _held = false; }
+}

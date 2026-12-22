@@ -255,6 +255,18 @@ internal sealed class ClubView
         e.RegisterCallback(da); e.RegisterCallback(dz);
     }
 
+    // A row that is lit under the mouse (the history's list of clubs)
+    internal static void Light(List<object> keep, VisualElement e, Color lit)
+    {
+        void Set(bool on) { try { e.style.backgroundColor = on ? lit : new Color(0, 0, 0, 0); } catch { } }
+        Action<PointerEnterEvent> a = _ => Set(true);
+        Action<PointerLeaveEvent> z = _ => Set(false);
+        var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);
+        var dz = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(z);
+        keep.Add(a); keep.Add(z); keep.Add(da); keep.Add(dz);
+        e.RegisterCallback(da); e.RegisterCallback(dz);
+    }
+
     // FM's own row for a news story: its picture, headline and age, and the story on a click
     private static void News(Tile t, VisualElement e, Il2CppSystem.Object row)
     {

@@ -72,6 +72,7 @@ public class Plugin : BasePlugin
         if (Settings.On("MenuDetails")) try { Menus.Install(h); } catch (Exception e) { Out.Line("menus: " + e.Message); }
         if (Settings.On("TransferHistory")) try { TransferHistory.Install(h); }   // 0.10.14
         catch (Exception e) { Out.Line("transferhistory: another season is noticed a little later: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("ClubOverview") || Settings.On("ClubHistory")) try { ClubArt.Start(); } catch (Exception e) { Out.Line("clubart: " + e.Message); }   // 0.10.15
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }

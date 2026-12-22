@@ -132,7 +132,10 @@ internal static class Fade
         try { proc = ProcTime.Contains(element); } catch { }
         try { if (!proc) CompPage.Opened(element); } catch { }   // 0.10.14: Portal > Competitions' columns are held until they are filled
         // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
-        try { if (!proc && (Negotiation.Opened(element) || In(element, 0.16f))) _panels++; } catch { }
+        // 0.10.15: a club's page and its history: held until Outlier's is in its place
+        bool club = false;
+        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element)); } catch { }
+        try { if (!proc && !club && (Negotiation.Opened(element) || In(element, 0.16f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
     }

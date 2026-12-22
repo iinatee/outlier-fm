@@ -170,6 +170,40 @@ internal static class ClubRead
     // "9/10": a day without its year
     internal static string ShortDay(string s) { var (y, m, d) = TransferPlan.DateOf(s); return y == 0 ? s ?? "" : $"{d}/{m}"; }
 
+    internal static string Day(string s) { var (y, m, d) = TransferPlan.DateOf(s); return y == 0 ? (s ?? "").Contains('{') ? "" : s ?? "" : $"{d}/{m}/{y}"; }
+    internal static int DayNumber(string s) { var (y, m, d) = TransferPlan.DateOf(s); return y * 10000 + m * 100 + d; }
+
+    // "Beat FC Utrecht 2 - 0, 18 Sep"
+    private static readonly string[] Months = { "", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    internal static string Told(Game g)
+    {
+        if (g == null || !g.Opp.Is) return "";
+        var (y, m, d) = TransferPlan.DateOf(g.Day);
+        string how = g.Result switch { 1 => "Beat", 0 => "Drew with", -1 => "Lost to", _ => "Played" };
+        return $"{how} {g.Opp.Name}{(g.Score == "" ? "" : " " + g.Score)}{(y == 0 ? "" : $", {d} {Months[m]}")}";
+    }
+
+    // A record as FM writes it ("1st in Premier League (2024/25)", "12-0 vs Bristol Rovers, 12/04/1936"): the figure or name,
+    // and what goes under it.
+    internal static (string Value, string Note) Record(string s)
+    {
+        s = Said(s).Replace("\n", " ").Replace("<br>", " ").Trim();
+        if (s == "") return ("", "");
+        int cut = -1, skip = 0;
+        foreach (var (w, keep) in new[] { (" in ", 0), (" vs ", 0), (" v ", 0), (" against ", 0), (" - ", 0), (", ", 0), (" (", 1), (": ", 0) })
+        {
+            // the dash of a score ("2 - 0") is not the end of the figure
+            int at = s.IndexOf(w, StringComparison.Ordinal);
+            if (w == " - " && at > 0 && char.IsDigit(s[at - 1]) && at + 3 < s.Length && char.IsDigit(s[at + 3])) at = s.IndexOf(w, at + 3, StringComparison.Ordinal);
+            if (at > 0 && (cut < 0 || at < cut)) { cut = at; skip = w.Length - keep; if (w is " vs " or " v " or " against ") skip = -1; }
+        }
+        if (cut < 0) return (s, "");
+        string value = s.Substring(0, cut).Trim(), note = skip < 0 ? Regex.Replace(s.Substring(cut + 1), @"^(vs|against)\b", "v") : s.Substring(cut + skip);
+        // "Premier League (2024/25)" reads "Premier League, 2024/25"
+        note = Regex.Replace(note.Trim(), @"\s*\(([^()]*)\)$", m => (m.Index == 0 ? "" : ", ") + m.Groups[1].Value).Trim(' ', ',');
+        return (value, note);
+    }
+
     // Text FM shows for something it doesn't know
     internal static string Said(string s)
     {
@@ -192,6 +226,17 @@ internal static class Spots
     internal static int Plain(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return a.Bit; return 0; }
     internal static string Name(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return a.Name; return ""; }
     private static (int Row, int Side) At(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return (a.Row, a.Side); return (-1, 0); }
+
+    // A position as FM may write it: its number, or "DC"
+    internal static int Mask(string s) { s = (s ?? "").Trim().ToUpperInvariant(); foreach (var a in All) if (a.Name == s) return a.Bit; return 0; }
+
+    // "5-2-2-1": how many stand in each line in front of the keeper; "" unless all eleven are placed
+    internal static string Shape(IEnumerable<int> masks)
+    {
+        var n = new int[5]; int all = 0;
+        foreach (var m in masks) { all++; int r = At(m).Row; if (r < 0) return ""; if (r > 0) n[r <= 2 ? 0 : r - 2]++; }
+        return all == 11 ? string.Join("-", n.Where(q => q > 0)) : "";
+    }
 
     // keeper, the middle of the defence, its sides, and so on up: the order the data tile lists them in
     internal static int Order(int mask) { var (r, s) = At(mask); return r < 0 ? 99 : r * 10 + (s == 0 ? 0 : s < 0 ? 1 : 2) + (r > 0 && (mask & RightOf) != 0 ? 1 : 0); }

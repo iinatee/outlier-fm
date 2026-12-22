@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// 0.10.15: a club's page and its history: every box inside the one it stands in, for a club with everything, one with next to
+// nothing and one whose names are longer than any likely; and what is made of FM's own words.
+public class ClubPlanTests
+{
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257.5f, 859.7f }, new object[] { 1980f, 840f }, new object[] { 2400f, 1000f } };
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void EveryBoxIsInsideItsParent(float w, float h)
+    {
+        int n = 0;
+        foreach (var (name, page) in Clubs.Pages(w, h)) { Inside(name, page, page.W, page.H); n++; }
+        Assert.Equal(10, n);
+        void Inside(string at, Bx b, float iw, float ih)
+        {
+            foreach (var k in b.Kids ?? new())
+            {
+                string here = $"{at}/{k.Key ?? k.Text ?? k.Style ?? k.Art ?? "box"}";
+                Assert.True(k.W > 0 && k.H > 0, here + $" is {k.W} x {k.H}");
+                Assert.True(k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && (b.Scrolls || k.Y + k.H <= ih + 1.5f), $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih}");
+                Inside(here, k, k.Edge != null ? k.W - 2 : k.W, k.Edge != null ? k.H - 2 : k.H);
+            }
+        }
+    }
+
+    [Fact]
+    public void TilesDontLapOverEachOtherAndHaveNamesOfTheirOwn()
+    {
+        foreach (var (name, page) in Clubs.Pages())
+        {
+            Assert.Equal(page.Kids.Count, page.Kids.Select(k => k.Key).Where(k => k != null).Distinct().Count());
+            foreach (var a in page.Kids) foreach (var b in page.Kids)
+                if (a != b) Assert.False(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H, $"{name}: {a.Key} and {b.Key}");
+        }
+    }
+
+    [Fact]
+    public void ScreensNarrowerThanAnUltrawideKeepFmsPage()
+    {
+        Assert.True(ClubPlan.Fits(2257.5f, 859.7f));
+        Assert.False(ClubPlan.Fits(1680, 859));
+    }
+
+    [Theory]
+    [InlineData("1956 (as Rapid JC Heerlen), 2027/28, 2033", new[] { 1956, 2028, 2033 })]
+    [InlineData("1999/2000", new[] { 2000 })]
+    [InlineData("", new int[0])]
+    public void Years(string s, int[] want) => Assert.Equal(want, ClubRead.Years(s));
+
+    [Theory]
+    [InlineData("1st in Premier League (2024/25)", "1st", "Premier League, 2024/25")]
+    [InlineData("12-0 vs Bristol Rovers, 12/04/1936", "12-0", "v Bristol Rovers, 12/04/1936")]
+    [InlineData("2 - 0 v Ajax", "2 - 0", "v Ajax")]
+    [InlineData("\u00a3135M, Jos\u00e9 Amorim", "\u00a3135M", "Jos\u00e9 Amorim")]
+    [InlineData("Ger Senden (407)", "Ger Senden", "407")]
+    [InlineData("17", "17", "")]
+    [InlineData("-", "", "")]
+    public void Records(string s, string value, string note) => Assert.Equal((value, note), ClubRead.Record(s));
+
+    [Fact]
+    public void ScoresAreTheClubsOwnFirst()
+    {
+        Assert.Equal("2 - 0", ClubRead.Ours("2-0", true));
+        Assert.Equal("0 - 2", ClubRead.Ours("2-0", false));
+        Assert.Equal(-1, ClubRead.Result("0 - 2"));
+        Assert.Equal(2, ClubRead.Result(""));
+        var g = new Game { Opp = new Named("FC Utrecht"), Score = "2 - 0", Result = 1, Day = "18/9/2033" };
+        Assert.Equal("Beat FC Utrecht 2 - 0, 18 Sep", ClubRead.Told(g));
+        Assert.Equal("", ClubRead.Told(null));
+    }
+
+    [Fact]
+    public void DaysAreReadFromFmsOwnDate()
+    {
+        const string fm = "GameDate { Data1 = 266540813, Type = FmdateSiDate }";
+        Assert.Equal("6/10/2033", ClubRead.Day(fm));
+        Assert.Equal(20331006, ClubRead.DayNumber(fm));
+        Assert.Equal("", ClubRead.Day("GameDate { Data1 = 0, Type = FmdateSiDate }"));
+        Assert.Equal(2034, ClubRead.SeasonEnd("6/7/2033"));
+        Assert.Equal(2033, ClubRead.SeasonEnd("6/6/2033"));
+    }
+
+    [Fact]
+    public void AShapeIsCountedFromThePositions()
+    {
+        var e = Clubs.Big().Played11;
+        Assert.Equal("5-2-2-1", Spots.Shape(e.Men.Select(m => m.In)));
+        Assert.Equal("5-4-1", Spots.Shape(e.Men.Select(m => m.Out)));
+        Assert.Equal("", Spots.Shape(new[] { 1, 16 }));
+        Assert.Equal(16, Spots.Mask("DC"));
+        Assert.Equal(0, Spots.Mask("?"));
+    }
+
+    [Fact]
+    public void AShirtTakesTheKitsColours()
+    {
+        // 2 x 2: shirt, its second colour, its outline, nothing
+        var mask = new byte[] { 255, 0, 0, 255, 255, 0, 255, 0, 255, 0, 0, 0 };
+        var o = ShirtArt.Colour(mask, 2, 0xF2CF1D, 0x15181C, 2);
+        Assert.Equal(new byte[] { 0xF2, 0xCF, 0x1D, 255 }, o[8..12]);    // the top row is the last
+        Assert.Equal(new byte[] { 0x15, 0x18, 0x1C, 255 }, o[12..16]);
+        Assert.Equal(0, o[7]);
+    }
+}
