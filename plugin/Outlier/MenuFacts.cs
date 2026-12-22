@@ -79,6 +79,57 @@ internal static class MenuFacts
         return n;
     }
 
+    // Our players' contract ends, counted once every one is known; players on loan to us are left out. FM may say nothing about a
+    // player's loan: no answer Wait seconds after the last player was asked is a no. The wait starts from the asking, not from the
+    // reading's start, because FM can list the players many seconds later.
+    internal sealed class Contracts
+    {
+        internal const float Wait = 4f;
+        public int Players = -1;                        // -1 = not listed yet
+        public (int Year, int Month, int Day) Today;
+        public readonly Dictionary<int, string> Ends = new();
+        private readonly Dictionary<int, bool> _loan = new();
+        private readonly HashSet<int> _asked = new();
+        private float _last;
+        private int _nothing, _silent = -1;             // -1 = the wait is not over
+
+        public void Asked(int player, float now) { _asked.Add(player); _last = now; }
+
+        public void OnLoan(int player, string answer)
+        {
+            if (string.IsNullOrEmpty(answer)) { _nothing++; _loan.TryAdd(player, false); }
+            else _loan[player] = answer.Equals("true", StringComparison.OrdinalIgnoreCase) || answer == "1";
+        }
+
+        public bool Due(float now) => _silent < 0 && Players > 0 && _asked.Count >= Players && _loan.Count < Players && now - _last > Wait;
+
+        public void Settle()
+        {
+            _silent = 0;
+            for (int k = 0; k < Players; k++) if (_loan.TryAdd(k, false)) _silent++;
+        }
+
+        private List<int> Ours => _loan.Where(e => !e.Value).Select(e => e.Key).ToList();
+
+        // -1 while a player or the date is missing
+        public int Ending()
+        {
+            var ours = Ours;
+            if (Players <= 0 || _loan.Count < Players || ours.Any(k => !Ends.ContainsKey(k))) return -1;
+            return EndingThisSeason(ours.Select(k => Ends[k]).ToList(), Today);
+        }
+
+        // for the log: which step is missing
+        public string Story
+        {
+            get
+            {
+                var known = Ours.Where(Ends.ContainsKey).Select(k => Ends[k]).ToList();
+                return $"{Players} players, {_asked.Count} asked, {_loan.Count} known about a loan ({_nothing} empty, {(_silent < 0 ? "wait not over" : _silent + " silent")}), {Ours.Count} ours, {Ends.Count} with a date, {known.Count(e => ContractPlan.ParseDate(e) is { Item1: > 0, Item2: > 0 })} of ours read, today {(Today.Year == 0 ? "not known" : "known")}";
+            }
+        }
+    }
+
     // ---- lists of money (a wage, a fee) ----
 
     // Whether a menu is a list of amounts: three rows or more, each one money and nothing else.

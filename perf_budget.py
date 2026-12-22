@@ -28,16 +28,17 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 275_000,     # all .uss files together (13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
+    'sheet_bytes_total': 290_000,     # all .uss files together (13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
                                       # the Data Hub's own scale beside the attributes': 234.7 KB, 19 KB of it its sheet; 0.10.7,
                                       # the classes FM names after a colour and the morale faces: 243.3 KB;
                                       # contract and transfer talks as one sheet: 10.5 KB; 0.10.14, the same pages put
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
-                                      # the start menu and its six new-game screens as one sheet)
+                                      # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
+                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest)
     'sheet_bytes_each': 40_000,       # any one sheet
-    'selectors_total': 1_660,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_500,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -45,7 +46,10 @@ BUDGET = {
                                       # 0.10.14, 19 more of that kind: 1487; the start menu and
                                       # its six new-game screens: 1656, 150 of its 194 end in a class or
                                       # id only those screens have, the rest in FM's tile and button classes: 0.05% more
-                                      # rule checks over the 60 largest in-game dumps, tools/style-cost)
+                                      # rule checks over the 60 largest in-game dumps, tools/style-cost; 0.10.17: the
+                                      # root-only classes are counted on their own below, which leaves 1360 of these)
+    'root_only_selectors': 300,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
+                                      # rules by class, so no other element is ever checked against them
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
@@ -59,6 +63,11 @@ BUDGET = {
 }
 
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
+
+
+# One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
+# one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
+ROOT_ONLY = re.compile(r'\.olr-(?:a\d+-c\d\d|b\d-c\d\d|scale-[a-z]+|data-[a-z]+)')
 
 
 def _strip_comments(css):
@@ -104,7 +113,7 @@ def png_size(path):
 
 
 def measure_skin(skin):
-    m = {'sheets': {}, 'selectors': 0, 'universal': [], 'type': [], 'deep': [], 'hover': 0, 'transitions': [],
+    m = {'sheets': {}, 'selectors': 0, 'root_only': 0, 'universal': [], 'type': [], 'deep': [], 'hover': 0, 'transitions': [],
          'images': {}}
     for root, _, files in os.walk(skin):
         for fn in sorted(files):
@@ -114,6 +123,9 @@ def measure_skin(skin):
                 css = open(p, encoding='utf-8').read()
                 m['sheets'][rel] = len(css.encode('utf-8'))
                 for s in selectors(css):
+                    if ROOT_ONLY.fullmatch(s):
+                        m['root_only'] += 1
+                        continue
                     m['selectors'] += 1
                     if is_universal_rightmost(s): m['universal'].append(f'{rel}: {s}')
                     elif is_type_rightmost(s): m['type'].append(f'{rel}: {s}')
@@ -137,6 +149,7 @@ def check_skin(skin):
     for k, v in m['sheets'].items():
         if v > b['sheet_bytes_each']: fails.append(f'{k} is {v} bytes, budget {b["sheet_bytes_each"]} per sheet')
     if m['selectors'] > b['selectors_total']: fails.append(f'{m["selectors"]} selectors, budget {b["selectors_total"]}')
+    if m['root_only'] > b['root_only_selectors']: fails.append(f'{m["root_only"]} root-only selectors, budget {b["root_only_selectors"]}')
     if len(m['universal']) > b['universal_rightmost']:
         fails.append('selectors ending in * (checked against every element):\n    ' + '\n    '.join(m['universal']))
     if len(m['type']) > b['type_rightmost']:
@@ -150,7 +163,7 @@ def check_skin(skin):
     for k, (size, dims) in m['images'].items():
         if size > b['image_bytes_each']: fails.append(f'{k} is {size} bytes, budget {b["image_bytes_each"]}')
         if dims and max(dims) > b['image_px_each']: fails.append(f'{k} is {dims[0]}x{dims[1]}, budget {b["image_px_each"]} px')
-    summary = (f'{len(m["sheets"])} sheets, {total} bytes, {m["selectors"]} selectors, {len(m["type"])} type-ending, '
+    summary = (f'{len(m["sheets"])} sheets, {total} bytes, {m["selectors"]} selectors and {m["root_only"]} root-only, {len(m["type"])} type-ending, '
                f'{len(m["universal"])} universal, {m["hover"]} :hover, {len(m["images"])} images ({img_total} bytes)')
     return summary, fails
 
