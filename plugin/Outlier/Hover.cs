@@ -41,7 +41,7 @@ internal static class Hover
     private static readonly List<object> Keep = new();
 
     private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Deep = Hex(0x0F151D), Line = Hex(0x2B3644), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
+    private static readonly Color Deep = Hex(0x0F151D), Line = Hex(0x2B3644), Rule = Hex(0x3A4757), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
     private static Color Band(int p) => Hex(Scale.Band(p));
 
     public static void Install(Harmony h)
@@ -579,9 +579,14 @@ internal static class Hover
         st.marginTop = _haveAlign ? _alT : 6;
         if (_haveAlign) { st.marginLeft = _alL; st.marginRight = _alR; }
         st.paddingLeft = 14; st.paddingRight = 14; st.paddingTop = 8; st.paddingBottom = 10;
-        st.backgroundColor = new Color(0.06f, 0.08f, 0.11f, 0.92f);
+        // 22 Dec (Nathan: "tidier"; the drawing he approved at 01:53): the surface of the tiles above it, not a darker box of
+        // its own. FM's block class brings the light at the top (cards.uss, under .olr-tip); the rest of that look is set here,
+        // over what the class says of size and place.
+        s.AddToClassList("layout-block-base-container");
+        st.alignItems = Align.Stretch;
+        st.backgroundColor = Hex(0x283342, 0.92f);
         st.borderTopWidth = 1; st.borderBottomWidth = 1; st.borderLeftWidth = 1; st.borderRightWidth = 1;
-        st.borderTopColor = Line; st.borderBottomColor = Line; st.borderLeftColor = Line; st.borderRightColor = Line;
+        st.borderTopColor = Hex(0x4E5D70); st.borderBottomColor = Hex(0x222B37); st.borderLeftColor = Rule; st.borderRightColor = Rule;
         st.borderTopLeftRadius = 6; st.borderTopRightRadius = 6;
         st.borderBottomLeftRadius = 6; st.borderBottomRightRadius = 6;
         s.pickingMode = PickingMode.Ignore;
@@ -696,6 +701,8 @@ internal static class Hover
     // strip only, so nothing on the card moves while it fills.
     // takeaway: the hover card's header (FM's card is 1,156 units wide at 21:9 and 16:9) has room for the best and
     // weakest measure beside the caption; the profile's narrower box does not, so it leaves them to the rows.
+    // 22 Dec: the hover card also has its own look, one panel like the tiles above it: "DATA" as their titles are, the two
+    // tables without boxes, a thin line between them, rows as tall as the room allows.
     internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true, PeerPool pool = null)
     {
         int nm = League.Measures.Length;
@@ -715,13 +722,14 @@ internal static class Hover
         hs.marginBottom = 6;
         // 0.8.1 (WTS idea 5): a peer group under 20 says so beside its count (GK had 17 in the 0.7.89 run)
         string tag = Guards.SampleTag(peers);
-        var cap = Lbl(head, Guards.DataCaption(t.Short, w != t ? w.Short : "", float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins, peers, pool.League, pool.Ours), 11, Muted);
+        if (takeaway) TileTitle(head, "DATA");
+        var cap = Lbl(head, Guards.DataCaption(t.Short, w != t ? w.Short : "", float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins, peers, pool.League, pool.Ours, takeaway), 11, Muted);
         var cs0 = cap.style;
         cs0.letterSpacing = 0.8f;
         cs0.flexGrow = 1;
         // 0.8.1 (WTS idea 7): the takeaway before the chart: "BEST xA 100 · WEAKEST Shots 23", under the same lens as
         // the score. Left out where the header would run short of room (estimated from the characters: caption at
-        // ~6.9 units each, this at ~6.4, the score block ~140, of the ~1,100 the strip has).
+        // ~6.9 units each, this at ~6.4, the title ~40, the score block ~140, of the ~1,100 the strip has).
         if (takeaway && score != null && mins >= League.MinMinutes)
         {
             var pm = new List<(string Label, int P, int W)>();
@@ -736,7 +744,7 @@ internal static class Hover
             if (bw != null)
             {
                 var b = bw.Value;
-                float est = cap.text.Length * 6.9f + (14 + b.Best.Length + b.Weak.Length + 9) * 6.4f + 14 + 140;
+                float est = 40 + cap.text.Length * 6.9f + (14 + b.Best.Length + b.Weak.Length + 9) * 6.4f + 14 + 140;
                 if (est <= 1040f)
                 {
                     var tk = Row(head);
@@ -789,7 +797,7 @@ internal static class Hover
         string peerText = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);
         Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText,
-                Guards.Median(League.Spread(t, rows[i].I, pool))));
+                Guards.Median(League.Spread(t, rows[i].I, pool))), takeaway ? 11f : 0f);
         yield return true;
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
@@ -797,25 +805,35 @@ internal static class Hover
         // across the width, taller rows and a percentile bar in each row, so the strip is used edge to edge.
         bool few = rows.Count > 0 && rows.Count <= 6;
         float rowH = 21;
-        if (few) { per = rows.Count; rowH = Mathf.Clamp((h - 24) / rows.Count, 21f, 34f); }
+        if (few) { per = rows.Count; rowH = Mathf.Clamp((h - 24) / rows.Count, 21f, takeaway ? 38f : 34f); }
+        else if (takeaway && per > 0) rowH = Mathf.Clamp(Mathf.Floor((h - 22) / per * 2f) / 2f, 21f, 31f);
+        float inL = takeaway ? 2 : 10, inR = takeaway ? 2 : 8;
         for (int col = 0; per > 0 && col * per < rows.Count && col < 2; col++)
         {
             var table = new VisualElement();
             var ts = table.style;
             ts.flexGrow = 1;
             ts.flexBasis = 0;
-            ts.marginLeft = 12;
-            ts.borderTopWidth = 1; ts.borderBottomWidth = 1; ts.borderLeftWidth = 1; ts.borderRightWidth = 1;
-            ts.borderTopColor = Line; ts.borderBottomColor = Line; ts.borderLeftColor = Line; ts.borderRightColor = Line;
-            ts.borderTopLeftRadius = 5; ts.borderTopRightRadius = 5; ts.borderBottomLeftRadius = 5; ts.borderBottomRightRadius = 5;
             ts.overflow = Overflow.Hidden;
-            ts.backgroundColor = Hex(0x141B24);
+            if (takeaway)
+            {
+                ts.marginLeft = col == 0 ? 20 : 14;
+                if (col > 0) { ts.alignSelf = Align.Stretch; ts.borderLeftWidth = 1; ts.borderLeftColor = Rule; ts.paddingLeft = 15; }
+            }
+            else
+            {
+                ts.marginLeft = 12;
+                ts.borderTopWidth = 1; ts.borderBottomWidth = 1; ts.borderLeftWidth = 1; ts.borderRightWidth = 1;
+                ts.borderTopColor = Line; ts.borderBottomColor = Line; ts.borderLeftColor = Line; ts.borderRightColor = Line;
+                ts.borderTopLeftRadius = 5; ts.borderTopRightRadius = 5; ts.borderBottomLeftRadius = 5; ts.borderBottomRightRadius = 5;
+                ts.backgroundColor = Hex(0x141B24);
+            }
             body.Add(table);
             var th = Row(table);
             var ths = th.style;
             ths.height = 22; ths.alignItems = Align.Center;
-            ths.paddingLeft = 10; ths.paddingRight = 8;
-            ths.backgroundColor = Hex(0x1A222D);
+            ths.paddingLeft = inL; ths.paddingRight = inR;
+            if (!takeaway) ths.backgroundColor = Hex(0x1A222D);
             var h1 = Lbl(th, "MEASURE", 10.5f, Muted); var h1s = h1.style; h1s.flexGrow = 1; h1s.letterSpacing = 0.8f;
             var h2 = Lbl(th, "VALUE", 10.5f, Muted); var h2s = h2.style; h2s.width = 50; h2s.unityTextAlign = TextAnchor.MiddleRight; h2s.marginRight = 8;
             var h3 = Lbl(th, "PCT", 10.5f, Muted); var h3s = h3.style; h3s.width = 30; h3s.unityTextAlign = TextAnchor.MiddleCenter;
@@ -826,8 +844,8 @@ internal static class Hover
                 var trs = tr.style;
                 trs.height = rowH;
                 trs.alignItems = Align.Center;
-                trs.paddingLeft = 10; trs.paddingRight = 8;
-                trs.borderTopWidth = 1; trs.borderTopColor = Hex(0x222C38);
+                trs.paddingLeft = inL; trs.paddingRight = inR;
+                trs.borderTopWidth = 1; trs.borderTopColor = takeaway ? Rule : Hex(0x222C38);
                 var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
                 var ns = n.style;
                 ns.flexGrow = 1;
@@ -938,7 +956,7 @@ internal static class Hover
     private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
-    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null)
+    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f)
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -984,10 +1002,11 @@ internal static class Hover
             sizes[i] = new Vector2(PizzaLabels.TextW(slices[i].Label, labelSize), labelSize * 1.3f);
         }
         float cw = canvas.style.width.value.value, chh = canvas.style.height.value.value;
-        var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, new Rect(0, 0, cw > 0 ? cw : c.x * 2, chh > 0 ? chh : c.y * 2));
+        var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, new Rect(0, 0, cw > 0 ? cw : c.x * 2, chh > 0 ? chh : c.y * 2), split);
         for (int i = 0; i < n; i++)
         {
             float cs = Mathf.Cos(mids[i]);
+            if (split > 0f && PizzaLabels.Beside(cs)) cs = Mathf.Sign(cs);   // these two stand on the middle line's side
             var l = Lbl(canvas, slices[i].Label, labelSize, Soft);
             l.style.position = Position.Absolute;
             l.style.left = rects[i].x; l.style.top = rects[i].y;
@@ -1026,6 +1045,19 @@ internal static class Hover
         r.pickingMode = PickingMode.Ignore;
         parent.Add(r);
         return r;
+    }
+
+    // A title as FM's tiles have theirs (font, size) in the skin's title colour: from the classes, so nothing is set here.
+    private static void TileTitle(VisualElement parent, string text)
+    {
+        var l = new Label(text);
+        l.AddToClassList("thematic-sm"); l.AddToClassList("tile-title-color");
+        var st = l.style;
+        st.marginLeft = 0; st.marginRight = 8; st.marginTop = 0; st.marginBottom = 0;
+        st.paddingLeft = 0; st.paddingRight = 0; st.paddingTop = 0; st.paddingBottom = 0;
+        st.flexShrink = 0;
+        l.pickingMode = PickingMode.Ignore;
+        parent.Add(l);
     }
 
     // 0.7.63: the style object is fetched once (each .style is an interop wrapper of its own)

@@ -575,20 +575,3 @@ def hover_titles_upper(ctx):
             sd['TextCase'] = 1; sd['TextCase_UxmlAttributeFlags'] = 1; n += 1
         if n: t.save(); done.append(f'{name} {n}')
     return ', '.join(done) or None
-
-
-# ---------------------------------------------------------------- hover card attribute columns boxed (Look, A1215-L32)
-# Nathan 15 Dec 22:59: "box off the attributes properly". FM's hover attribute block (PlayerAttributesTooltipBlock) is one
-# panel: Technical + Set Pieces | Mental | Physical (+ Goalkeeping) columns (outfielder and goalkeeper versions) and the
-# Info column (#RightBlock). Each column gets olr-attr-col; cards.uss boxes it as an inset panel.
-@patch(GAMEWORLD, 'Hover card: attribute columns and the Info column boxed')
-def hover_attr_columns(ctx):
-    t = ctx.tree('PlayerAttributesTooltipBlock')
-    if not t or t.with_class('olr-attr-col'): print('SKIP: hover attribute columns: template not found'); return None
-    cols = [k for side in ('Outfielder', 'Goalkeeper') for r in t.named(side)
-            if (t.refs[r]['data'].get('m_FullTypeName') or '').endswith('.VisualElement') and 'row-direction-normal' in (t.refs[r]['data'].get('m_Classes') or [])
-            for k in t.children(r)]
-    info = t.named('RightBlock')
-    if len(cols) != 6 or len(info) != 1: print('SKIP: hover attribute columns: not the layout this was written for', len(cols), len(info)); return None
-    for k in cols + info: t.add_class(k, 'olr-attr-col')
-    t.save(); return '%d columns + Info' % len(cols)

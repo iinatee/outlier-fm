@@ -1244,8 +1244,8 @@ def attribute_colours(ctx):
 # ---------------------------------------------------------------- form cards (Outlier's own, CTRL-like data display)
 FORM_ITEM_LARGE = '6b52fcf9f1296374da163f5158070969'      # PlayerFormBarChartItemLarge (GLOBAL)
 FORM_CARD_TILES = ('PlayerFormTile_4x2', 'PlayerFormTile_4x4', 'PlayerFormTile_8x4')
-FORM_CARD_WIDTH = {'8x4': 116.0}   # wide tile: full card (date, crests and score, rating)
-FORM_CARD_COMPACT = 56.0          # 4x2 and 4x4 (hover card): score and rating only; the tooltip has the rest
+FORM_CARD_WIDTH = {'8x4': 116.0}   # wide tile: cards side by side (date, crests and score, rating)
+FORM_ROW_HEIGHT = 20.0            # 4x2 (the player pop-up) and 4x4: a row for each match
 FORM_FIXED_HEIGHT_CLASS = 'data_display-graphs-tile_elements-x_y_axis-trend-neutral-tile-2x4-size-small'
 TEAM_ICON = ('TeamIcon20px', '768046c88dcfde74f85a0b2c23df54d0')
 RATING_CELL = ('SmallPlayerRatingCell', 'ea1fd3f918a96a048b7b079b5550bdaa')
@@ -1285,10 +1285,13 @@ def form_card(ctx):
     """Each of the last five matches as a card (Nathan asked for data shown like CTRL's hover card form tiles, as
     Outlier's own): the match date, both teams' crests either side of the score, and the player's rating chip coloured
     by FM's rating scale. The card is added to FM's large form item (PlayerFormBarChartItemLarge) beside its bar and only
-    shows inside the form tiles that the GAMEWORLD patch points at this item (class olr-fc-list, cards.uss). Everywhere
-    else (Form block, loan reports) the item keeps its bar. The parts are FM's own: date, score and rating come from the
-    form tooltip, the crests are FM's TeamIcon20px for the fixture's home and away teams."""
-    from engine import Tree
+    shows inside the form tiles that the GAMEWORLD patch points at this item (classes olr-fc-list and olr-fr-list, cards.uss).
+    Everywhere else (Form block, loan reports) the item keeps its bar. The parts are FM's own: date, score and rating come from
+    the form tooltip, the crests are FM's TeamIcon20px for the fixture's home and away teams.
+    The player pop-up lists the matches as rows (Nathan 22 Dec 01:46: "The form badges are particularly bad"; the drawing he
+    approved at 01:53): date | home, crest, score, crest, away | rating. The row is what FM's own layout classes on these
+    parts make; the wide tile's rules (.olr-fc-list) turn the same parts into a card, without the teams' short names."""
+    from engine import Tree, retarget
     t = ctx.tree('PlayerFormBarChartItemLarge'); gw = ctx.other(GAMEWORLD)
     if not t or 'TeamIcon20px' not in ctx.objs or 'PlayerFormTooltip' not in gw or t.with_class('olr-fc'):
         print('SKIP: form card parts not found'); return None
@@ -1302,23 +1305,32 @@ def form_card(ctx):
         print('SKIP: form item is not the layout this was written for'); return None
     root = root[0]
     for k in t.children(root): t.add_class(k, 'olr-fc-bar')
-    card, _ = t.add_ve(root, ['olr-fc'], 'OlrFormCard', 1750000001)
+    card, _ = t.add_ve(root, ['olr-fc', 'row-direction-normal', 'align-items-center', 'min-height-20'], 'OlrFormCard', 1750000001)
     t.refs[root]['data']['m_Children'].insert(0, {'rid': card})
     def add(rid): t.refs[card]['data']['m_Children'].append({'rid': rid}); return rid
-    dr = add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date']))
+    dr = add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date', 'width-42px']))
     # Nathan 14 Dec 00:39: "21/8/2033" crammed the card. FM has no standalone short_no_year text; shortest_no_year (FM's
     # DateCell_ShortestNoYear, translation 43440) gives "21/8"
     _date_format(t, dr, '[%date#1]', '[%date#1-shortest_no_year]', 43440)
-    teams, _ = t.add_ve(card, ['olr-fc-teams'], '', 1750000021); add(teams)
+    teams, _ = t.add_ve(card, ['olr-fc-teams', 'row-direction-normal', 'align-items-center', 'flex-1-0-0'], '', 1750000021); add(teams)
+    def short_name(side, uid, classes):
+        # FM's own way of showing a team's short name (ActionZonesMapBlock) is the function its score text uses
+        rid = t.clone(tip, score, teams, uid, classes=['body-sm', 'olr-fc-name', 'flex-1-0-0', 'content-no-wrap'] + classes)
+        d = t.sd(t.refs[rid])['data']; v = d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']
+        v['m_argumentBytes'] = list(retarget(bytes(v['m_argumentBytes']), f'playerform.fixture.{side}.AbbreviatedName'))
+        d['DebugDisplay'] = side[:3].upper(); d['name'] = ''
+        t.refs[teams]['data']['m_Children'].append({'rid': rid})
     def crest(side, uid):
         rm = _remapper(t, icon, teams, uid, {'team': f'playerform.fixture.{side}'}, 'olr-fc-crest', '')
         inst = t.clone(t, tips[0], rm, uid + 4, classes=[])
         t.refs[inst]['data']['m_TemplateAlias'] = TEAM_ICON[0]
         d = t.sd(t.refs[inst])['data']; d['templateId'] = TEAM_ICON[0]; d['name'] = ''
         t.refs[rm]['data']['m_Children'].append({'rid': inst})
+    short_name('hometeam', 1750000091, ['content-right-align', 'margin-right-4'])
     crest('hometeam', 1750000031)
-    sc = t.clone(tip, score, teams, 1750000041, classes=['olr-fc-score']); t.refs[teams]['data']['m_Children'].append({'rid': sc})
+    sc = t.clone(tip, score, teams, 1750000041, classes=['olr-fc-score', 'min-width-48', 'content-center-align']); t.refs[teams]['data']['m_Children'].append({'rid': sc})
     crest('awayteam', 1750000051)
+    short_name('awayteam', 1750000095, ['margin-left-4'])
     # the rating chip: FM's SmallPlayerRatingCell under a remapper (the tooltip's own ComponentElement carries component
     # records that a plain copy doesn't bring along)
     rm = _remapper(t, icon, card, 1750000061, {'binding': 'playerform.MatchRating'}, 'olr-fc-rating', '')
@@ -1331,14 +1343,17 @@ def form_card(ctx):
     add(t.clone(t, tips[0], card, 1750000081, classes=[]))            # the match tooltip, on the card as on the bar
     _use(t, TEAM_ICON[0], TEAM_ICON[1]); _use(t, RATING_CELL[0], RATING_CELL[1])
     t.save()
-    return 'card added (date, crests and score, rating, tooltip)'
+    return 'card added (date, names, crests and score, rating, tooltip)'
 
 
 @patch(GAMEWORLD, 'Form cards: form tiles list match cards')
 def form_tiles_cards(ctx):
-    """The 4x2, 4x4 and 8x4 Form tiles (player hover card, profile Overview and elsewhere) list FM's large form item,
-    which carries the Outlier match card, instead of the small bar item; each card gets a fixed slot. The 2x2 tile is too
-    small for cards and keeps its bars, and so do the Last 5 Matches table cells (the small item is left alone)."""
+    """The 4x2, 4x4 and 8x4 Form tiles (player pop-up, profile Overview and elsewhere) list FM's large form item, which carries
+    the Outlier match card, instead of the small bar item. The wide tile has the cards side by side, each in a fixed slot. The
+    other two list the matches as rows, five of 20 units, with FM's faint stripe on every other one. The 2x2 tile is too small
+    for either and keeps its bars, and so do the Last 5 Matches table cells (the small item is left alone).
+    The 4x2 tile has no height for FM's goals, assists and average rating as well: they go (olr-fc-stats, cards.uss), as every
+    row has its rating. "No games played", FM's words in their place for a player without a match, stay."""
     done = []
     for n in FORM_CARD_TILES:
         t = ctx.tree(n)
@@ -1350,18 +1365,30 @@ def form_tiles_cards(ctx):
         if not isinstance(d.get('RowTemplate'), dict) or 'm_AssetGUID' not in d['RowTemplate']:
             print('SKIP: form list row template not as expected in', n); continue
         size = n.split('_')[-1]; wide = size in FORM_CARD_WIDTH
-        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH.get(size, FORM_CARD_COMPACT)
-        t.add_class(lists[0], 'olr-fc-list')
-        if not wide:
-            t.add_class(lists[0], 'olr-fc-list--compact')
-            # the goals / assists / average-rating strip under the cards: the hover card hides it (cards.uss), as the
-            # cards already carry each rating and the tile has no height for both
-            for sw in t.named('HasMatches') + t.named('HasFixtures'): t.add_class(sw, 'olr-fc-stats')
-        # FM's fixed 56px graph frame around the list (4x4, 8x4) would let the taller cards spill over what follows
-        parent = t.refs[lists[0]]['data']['m_Parent']['rid']
-        if FORM_FIXED_HEIGHT_CLASS in (t.refs[parent]['data'].get('m_Classes') or []): t.add_class(parent, 'olr-fc-frame')
-        t.save(); done.append(size + ('' if wide else ' compact'))
-    return 'cards in ' + ', '.join(done) if done else None
+        parent = t.refs[lists[0]]['data']['m_Parent']['rid']; framed = FORM_FIXED_HEIGHT_CLASS in (t.refs[parent]['data'].get('m_Classes') or [])
+        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH.get(size, FORM_ROW_HEIGHT)
+        if wide:
+            t.add_class(lists[0], 'olr-fc-list')
+            # FM's fixed 56px graph frame around the list would let the taller cards spill over what follows
+            if framed: t.add_class(parent, 'olr-fc-frame')
+        else:
+            # a plain upright list, set as FM's attribute lists are
+            d.update({'Direction': 0, 'ScrollViewMode': 0, 'ItemUssClassName': '', 'AlternateRows': 1})
+            t.refs[lists[0]]['data']['m_Classes'] = ['virtualised-list--stretched', 'align-self-stretch', 'olr-fr-list']
+            if framed:                  # 4x4: every frame up to the tile's content takes the tile's width
+                t.refs[parent]['data']['m_Classes'] = ['align-self-stretch', 'margin-bottom-global-gap-regular']
+                for r in (parent, lists[0]): t.refs[r]['data']['m_RuleIndex'] = -1       # their height, written into the template
+                up = t.refs[parent]['data']['m_Parent']['rid']
+                while (t.refs[up]['data'].get('m_Classes') or []) == ['align-items-center']:
+                    t.add_class(up, 'align-self-stretch'); up = t.refs[up]['data']['m_Parent']['rid']
+            if size == '4x2':
+                sw = t.named('HasMatches')
+                if len(sw) != 1 or len(t.children(sw[0])) != 2: print('SKIP: form figures not found in', n); continue
+                full = t.children(sw[0])[1]          # FM's switch shows and hides its own children: the class goes one level down
+                box, _ = t.add_ve(sw[0], [], 'OlrFormStats', 1750000101); t.refs[sw[0]]['data']['m_Children'][1] = {'rid': box}
+                t.refs[box]['data']['m_Children'] = [{'rid': full}]; t.refs[full]['data']['m_Parent'] = {'rid': box}; t.add_class(full, 'olr-fc-stats')
+        t.save(); done.append(size + (' cards' if wide else ' rows'))
+    return ', '.join(done) or None
 
 
 @patch(GAMEWORLD, 'Hover card: tagged for the one-surface look')
@@ -1608,6 +1635,7 @@ import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedul
 import negotiation  # noqa: E402,F401  (contract and transfer talks)
 import opposition  # noqa: E402,F401  (the next opposition's overview: its two rows of tiles lined up)
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
+import popup  # noqa: E402,F401  (the player pop-up)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it

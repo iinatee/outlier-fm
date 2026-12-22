@@ -1,0 +1,326 @@
+"""The player pop-up (FM's hover card, opened from the small icon beside a player's name), tidied: the thread "Tidy up the player
+pop-up", the drawing Nathan approved on 22 Dec 2026. Imported at the end of patches.py. The tiles' places are TIP_PLAN's
+(patches.player_card_layouts); the form rows are patches.form_card's; styles are in cards.uss, though most of what is here is set
+with FM's own layout classes, which cost the skin nothing. The data panel under the tiles is the plugin's (Hover.cs).
+
+What each part does is in its patch below. Two rules run through all of them:
+ * nothing is left blank: a line that has nothing to say for a player isn't there;
+ * a UXML attribute only counts when its `_UxmlAttributeFlags` is 1, so every property set here gets its flag as well. And
+   values FM wrote into the template itself (its inline sheet) beat every class: _plain takes them off.
+"""
+from engine import GAMEWORLD, GLOBAL, Tree, patch, retarget
+from menus import _dash, _label
+from negotiation import _bare, _box, _copy, _kind, _map, _parent, _text_of, _texts
+from rework import _move
+
+HEADING = ['tile-title-color', 'condensed-xs-regular']          # as the tiles' own titles: accent colour, in capitals
+RULE = 'layout-divider-solid-horizontal'
+LABEL_ROW = 'row-direction-normal align-items-center justify-content-space-between align-self-stretch'.split()
+SMALL = ['body-sm', 'global-text-secondary', 'sitext-hover-cursor']
+FIGURE = ['body-md-strong', 'white', 'sitext-hover-cursor']
+
+
+class Unexpected(Exception):
+    """the template isn't the one a patch was written for: engine.run logs a SKIP, and as nothing was saved, FM's stays"""
+
+
+def _open(ctx, name):
+    t = ctx.tree(name)
+    if t is None: raise Unexpected(f'no {name}')
+    return t
+
+
+def _only(found, what):
+    found = list(found)
+    if len(found) != 1: raise Unexpected(f'{what} found {len(found)} times')
+    return found[0]
+
+
+def _data(t, rid): return t.sd(t.refs[rid])['data']
+def _classes(t, rid): return t.refs[rid]['data'].get('m_Classes') or []
+def _dress(t, rid, classes): t.refs[rid]['data']['m_Classes'] = list(classes)
+def _shown(t, words): return [rid for rid, d in _texts(t) if d.get('DebugDisplay') == words]
+def _instances(t, alias): return [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_TemplateAlias') == alias]
+
+
+def _swap(t, rid, old, new=()):
+    """classes old off, new on"""
+    have = _classes(t, rid)
+    if any(c not in have for c in old): raise Unexpected(f'{have} without {old}')
+    _dress(t, rid, [c for c in have if c not in old] + [c for c in new if c not in have])
+
+
+def _set(t, rid, **props):
+    d = _data(t, rid)
+    for k, v in props.items():
+        if k not in d: raise Unexpected(f'{_kind(t, rid)} has no {k}')
+        d[k] = v; d[k + '_UxmlAttributeFlags'] = 1
+
+
+def _plain(t, *rids):
+    """without the values FM wrote straight into these elements, which no class can beat"""
+    for r in rids:
+        if t.refs[r]['data'].get('m_RuleIndex', -1) < 0: raise Unexpected(f'nothing written into {_data(t, r).get("name")}')
+        t.refs[r]['data']['m_RuleIndex'] = -1
+
+
+def _under(t, rid):
+    out = [rid]
+    for k in t.children(rid): out += _under(t, k)
+    return out
+
+
+def _bound_to(t, path):
+    rid = _text_of(t, path)
+    if rid is None: raise Unexpected(f'no text for {path}')
+    return rid
+
+
+def _asks(t, rid, path):
+    """whether the element's own Binding is a function that reads path"""
+    b = (_data(t, rid).get('Binding') or {}).get('m_visualFunction')
+    return bool(b) and path.encode() in bytes(b['m_inputs']['m_variable']['m_argumentBytes'])
+
+
+def _cut(t, rid):
+    """take an element and everything in it out of the template"""
+    kids = t.refs[_parent(t, rid)]['data']['m_Children']; kids.remove({'rid': rid})
+    gone = set()
+    for r in _under(t, rid):
+        d = t.refs[r]['data']; gone |= {r, d['m_SerializedData']['rid']}
+        gone |= {o['m_SerializedData']['rid'] for o in d.get('m_SerializedDataOverride') or []}
+    t.R[:] = [r for r in t.R if r['rid'] not in gone]
+    for g in gone: t.refs.pop(g, None)
+
+
+def _heading(t, rid):
+    _dress(t, rid, HEADING); _set(t, rid, TextCase=1)
+
+
+# ---------------------------------------------------------------- the card itself
+@patch(GAMEWORLD, 'Player pop-up: no tile menus')
+def fixed_tiles(ctx):
+    """Every tile's title carried FM's small arrow, the menu that swaps the tile for another: of no use on a card that goes
+    away with the mouse. FM's own switch for it (IsCustomisable, off in 24 of its templates), on both of the card's grids."""
+    t = _open(ctx, 'PlayerReportPreviewTooltipContent')
+    grids = [r for r in t.refs if _kind(t, r) == 'ScalableBindableGridLayoutElement']
+    if len(grids) != 2: raise Unexpected(f'{len(grids)} grids')
+    for g in grids: _set(t, g, IsCustomisable=0)
+    t.save(); return 'tile menus off'
+
+
+@patch(GLOBAL, 'Player pop-up: the banner fills its tile, names in plain white')
+def banner(ctx):
+    """FM's banner is 138 units high in a slot of 146, and its tint ends 8 above its foot: a strip of the tile showed under it and
+    the picture hung above that. The banner takes the slot's height and the picture stands on its lower edge. The player's name
+    and club had the colours FM gives to links in running text (yellow and orange over a club's tint); FM's own switch turns
+    those off here."""
+    t = _open(ctx, 'report-player-banner-tooltip')
+    root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect' and _parent(t, r) not in t.refs
+                  or _kind(t, r) == 'BindingExpect' and _kind(t, _parent(t, r)) == 'UXML'), 'banner root')
+    scope = _only(t.children(root), 'banner scope'); tint = _only(t.children(scope), 'banner tint')
+    if _kind(t, tint) != 'SIGradient': raise Unexpected('no tint')
+    row = _only((k for k in t.children(tint) if 'row-direction-normal' in _classes(t, k)), 'banner row')
+    picture = _parent(t, _only(_instances(t, 'PersonPicture'), 'picture'))
+    if _parent(t, picture) != row: raise Unexpected('picture elsewhere')
+    for r in (root, scope, row): t.add_class(r, 'flex-grow-class')
+    t.add_class(picture, 'justify-content-end'); _plain(t, tint)
+    names = [_bound_to(t, 'person.Name')] + [r for r, d in _texts(t) if d['TextBinding']['m_direct']['Path']['m_path'] == 'club.Name']
+    if len(names) != 3: raise Unexpected(f'{len(names)} names')
+    for r in names: _set(t, r, IgnoreEmbeddedDataStyling=1)
+    t.save(); return 'fills its tile, %d names' % len(names)
+
+
+# ---------------------------------------------------------------- attributes
+@patch(GAMEWORLD, 'Player pop-up: attributes, traits and info as one panel')
+def attributes(ctx):
+    """FM's block: Technical and Set Pieces | Mental | Physical (a goalkeeper's: Goalkeeping | Mental | Physical, Technical) and
+    the Info column. One panel, with FM's thin upright line between the parts instead of a box round each. All headings
+    alike. The one-line sections "Goalkeeping" and "Outfield" lose their heading: "Goalkeeper Rating 3 / 10" is a row under the
+    physical attributes. An outfielder's traits are listed by name in the space that leaves (a goalkeeper has no such space and
+    keeps FM's count, in Info). Info's feet stand at the foot of the column, their bars as wide as it is (FM's 132 units)."""
+    t = _open(ctx, 'PlayerAttributesTooltipBlock'); src = _open(ctx, 'PlayerTraitsTooltipBlock'); stats = _open(ctx, 'CareerStatsTile_2x2')
+    upright = _only(_instances(t, 'layout-divider-solid-vertical'), 'upright line')
+    rule = next(r for r in _instances(t, RULE) if 'margin-bottom-2' in _classes(t, r))
+    # the panel had no space at its foot, and the lines ended 8 above it
+    _swap(t, _only(t.named('Content'), 'panel'), ['padding-bottom-global-padding-none']); _swap(t, upright, ['margin-bottom-global-gap-regular'])
+    # the columns
+    for side in ('Outfielder', 'Goalkeeper'):
+        row = _only((r for r in t.named(side) if 'row-direction-normal' in _classes(t, r)), side)
+        cols = t.children(row)
+        if len(cols) != 3: raise Unexpected(f'{side}: {len(cols)} columns')
+        for c in cols: t.add_class(c, 'align-self-stretch')
+        t.add_class(cols[0], 'justify-content-space-between')
+        for at in (1, 3):
+            _copy(t, t, upright, row, 1760000001, ['align-self-stretch', 'margin-right-global-gap-large'], at)
+    # one-line sections: a row like the attributes'
+    for path in ('player.GoalkeepingRating', 'player.OutfieldRating'):
+        box = _only(t.children(_only((r for r in t.refs if _kind(t, r) == 'SIVisible' and _asks(t, r, path)), path)), path)
+        head, line, row = t.children(box); label, value = t.children(row)
+        _cut(t, head); _cut(t, line)
+        _dress(t, row, ['attributes-row-number', 'row-direction-normal', 'align-items-center', 'justify-content-space-between', 'height-20px'])
+        _dress(t, label, ['margin-left-4']); _dress(t, value, ['row-direction-normal', 'margin-right-4'])
+        _dress(t, _only(t.children(value), 'rating'), ['body-md', 'content-no-wrap', 'align-self-center-class'])
+        if path == 'player.GoalkeepingRating': physical = _parent(t, _parent(t, _parent(t, box)))
+        else: _plain(t, row)
+    heads = [r for w in ('Technical', 'Set Pieces', 'Mental', 'Physical', 'Goalkeeping', '[Info]', '[Footedness]') for r in _shown(t, w)]
+    if len(heads) != 10: raise Unexpected(f'{len(heads)} headings')
+    for r in heads: _heading(t, r)
+    # an outfielder's traits
+    if 'flex-basis-0' not in _classes(t, physical) or len(t.children(physical)) != 1: raise Unexpected('physical column')
+    real = _only(t.named('SIVisible_IsNotFantasy'), 'not a fantasy draft')
+    box = _bare(t, t, real, physical, 1760000011, ['flex-grow-class', 'flex-basis-0', 'align-self-stretch', 'overflow-hidden', 'margin-top-10'], 'OlrTipTraits')
+    _heading(t, _copy(t, src, _only(src.named('title-text-hidden'), 'traits title'), box, 1760000021))
+    _copy(t, t, rule, box, 1760000031)
+    names = _copy(t, src, _only(src.named('TraitsVisibleSwitch'), 'traits list'), box, 1760000041)
+    lists = _only((r for r in _under(t, names) if _kind(t, r) == 'StreamedObjectList'), 'traits list')
+    if _data(t, lists)['Binding']['m_direct']['Path']['m_path'] != 'PlayerTraits': raise Unexpected('traits elsewhere')
+    _data(t, lists)['Binding']['m_direct']['Path']['m_path'] = 'player.PlayerTraits'
+    for r in _under(t, names):
+        if _kind(t, r) == 'SIText': _swap(t, r, ['body-md'], ['body-sm', 'margin-left-8'])
+    # Info
+    info = _only(t.named('RightBlock'), 'Info'); _dress(t, info, ['column-direction-normal', 'flex-no-shrink-class', 'align-self-stretch'])
+    title = _shown(t, '[Info]')[0]; _plain(t, title); _swap(t, _parent(t, title), ['margin-bottom-6'])
+    facts, line, feet, rest = t.children(info)[1:]
+    if _data(t, facts)['name'] != 'InfoBlock' or _data(t, feet)['name'] != 'FootednessBlock' or rest != real: raise Unexpected('Info')
+    t.add_class(facts, 'flex-grow-class'); _cut(t, line)
+    for w in ('[Height]', '[Reputation]', '[Personality]'): _swap(t, _only(_shown(t, w), w), ['margin-bottom-4'], ['margin-bottom-2'])
+    title = _shown(t, '[Footedness]')[0]; frame = _parent(t, title)
+    _dress(t, frame, ['align-self-stretch']); _copy(t, t, rule, frame, 1760000061, ['layout-layout-divider-solid-horizontal', 'margin-bottom-8'], 1)
+    _swap(t, _only((r for r in t.children(frame) if _kind(t, r) == 'ComponentElement'), 'feet'), ['align-self-start'], ['align-self-stretch'])
+    _swap(t, _parent(t, _only(t.named('SIStepper-LeftFoot'), 'left foot')), ['margin-bottom-global-gap-small'], ['margin-bottom-12'])
+    # a goalkeeper's traits, as a count
+    keeper = _bare(t, stats, _only(stats.named('VisibleCleanSheets'), 'goalkeepers only'), real, 1760000071, ['align-self-stretch'], 'OlrTipKeeperTraits')
+    if _data(t, keeper)['Binding']['m_direct']['Path']['m_path'].lower() != 'player.isgoalkeeper': raise Unexpected('goalkeepers only')
+    for r in t.children(real)[:2]: _move(t, r, keeper)
+    _dress(t, _only(t.named('TraitsBlock'), 'traits count'), ['row-direction-normal', 'align-items-center', 'align-self-stretch'])
+    t.save(); return 'one panel, traits by name'
+
+
+@patch(GLOBAL, 'Player pop-up: trait names at 12 px')
+def trait_row(ctx):
+    """FM calls the row PlayerTraitsRow12px and writes it at 14: the longer names took two lines each. Only the trait lists of
+    this card and of FM's own traits pop-up use it."""
+    t = _open(ctx, 'PlayerTraitsRow12px'); _swap(t, _only(t.named('TraitsText'), 'trait name'), ['body-md'], ['body-sm'])
+    t.save(); return 'body-sm'
+
+
+# ---------------------------------------------------------------- positional ability
+@patch(GAMEWORLD, 'Player pop-up: best roles always shown')
+def roles_in_reach(ctx):
+    """The two best roles were blank when the card was opened from Outlier's icon: FM's block asks for the manager and the team
+    of the page it is on, and there they aren't handed down. It takes them from the game itself now, as the card's hidden role
+    table does (patches.player_card_bindings), which works from both icons."""
+    t = _open(ctx, 'PlayerPositionalAbilityTooltipBlock')
+    scope = _only((r for r in t.refs if _kind(t, r) == 'BindingRemapper'), 'scope'); maps = _data(t, scope)['Mappings']
+    team = _only((m for m in maps if m['from'] == 'team' and m['to']['m_path'] == 'human.team'), 'team')
+    team['to']['m_path'] = 'game.GameCurrentManager.team'
+    for name, path in (('human', 'game.GameCurrentManager'), ('report', 'Player.PlayerReportForContextTeam'),
+                       ('selectedpositionmask', 'Player.BestPositionMask'), ('inpossession', 'const.True')):
+        maps.append({'m_serialisedType': 0, 'from': name, 'to': {'m_path': path}, 'type': {'id': 0}})
+    t.save(); return '%d names handed down' % len(maps)
+
+
+@patch(GAMEWORLD, 'Player pop-up: position in full')
+def position_words(ctx):
+    """ "Defender/Wing-Back (Rig... (+0)": the position's words get a line of their own at 12 px. The number of other positions
+    stands beside the short form, and only when there are any."""
+    t = _open(ctx, 'PlayerPositionalAbilityTile_4x2_Content'); a = _open(ctx, 'PlayerAttributesTooltipBlock')
+    short, words, more = (_only(_shown(t, w), w) for w in ('LM', 'Striker (C)', '(+3)'))
+    top = _parent(t, short); row = _parent(t, _parent(t, _parent(t, top)))
+    if _classes(t, row) != ['row-direction-normal']: raise Unexpected('position row')
+    t.add_class(row, 'justify-content-space-between')
+    _dress(t, words, SMALL + ['content-no-wrap'])
+    some = _only((r for r in a.refs if _kind(a, r) == 'SIVisible' and _asks(a, r, 'player.GoalkeepingRating')), 'more than none')
+    box = _bare(t, a, some, top, 1760001001, ['margin-left-8'], 'OlrMorePositions')
+    v = _data(t, box)['Binding']['m_visualFunction']['m_inputs']['m_variable']
+    v['m_argumentBytes'] = list(retarget(bytes(v['m_argumentBytes']), 'Player.CompetentPositionsListCount'))
+    _move(t, more, box); _dress(t, more, SMALL)
+    t.save(); return 'words in full, other positions beside the short form'
+
+
+# ---------------------------------------------------------------- the small tiles: icon and headline, a line, two rows
+HEADLINE = ['row-direction-normal', 'align-items-center', 'align-self-stretch', 'flex-no-shrink-class']
+WORDS = ['tifo-h', 'width-88px', 'sitext-hover-cursor']     # a set width, as UI Toolkit only breaks lines to one ("Very Unhappy")
+LINE = ['tifo-dm']
+
+
+@patch(GAMEWORLD, 'Player pop-up: Career Stats in the small tiles\' pattern')
+def career(ctx):
+    """Clubs beside their icon, then appearances and goals (a goalkeeper's clean sheets) as label and figure on a line each."""
+    t = _open(ctx, 'CareerStatsTile_2x2'); dash, dr = _dash(ctx.other(GLOBAL))
+    if not dash: raise Unexpected('no source for a label')
+    icon = _only(t.named('ClubIcon'), 'club icon'); left = _parent(t, icon); head = _parent(t, left)
+    if _parent(t, _parent(t, _bound_to(t, 'Player.PlayerCareerClubCount'))) != head: raise Unexpected('clubs elsewhere')
+    _swap(t, icon, ['margin-bottom-global-gap-small']); _dress(t, left, ['margin-right-4']); _dress(t, head, HEADLINE)
+    boxes = []
+    for path in ('player.TotalCareerLeagueAppearances', 'player.TotalCareerLeagueGoals', 'Player.TotalCareerLeagueCleanSheets'):
+        value = _bound_to(t, path); box = _parent(t, value); boxes.append(box)
+        label = _only((k for k in t.children(box) if _kind(t, k) == 'SIText' and k != value), 'label of ' + path)
+        _dress(t, box, LABEL_ROW); _dress(t, label, SMALL); _dress(t, value, FIGURE); _plain(t, box)
+        if not path.endswith('CleanSheets'): _plain(t, label)
+        if path.endswith('CleanSheets'):               # FM's label is "Cln"
+            _cut(t, label); full = _label(t, dash, dr, box, 1760002001, 'Clean Sheets', SMALL); _move(t, full, box, 0)
+    t.add_class(boxes[0], 'margin-bottom-4')
+    rows = _parent(t, boxes[0])
+    if _classes(t, rows) != ['row-direction-normal']: raise Unexpected('rows')
+    _dress(t, rows, ['align-self-stretch']); _plain(t, rows, head, _parent(t, head))
+    t.save(); return 'icon and clubs, two rows'
+
+
+@patch(GAMEWORLD, 'Player pop-up: Happiness in the small tiles\' pattern')
+def happiness(ctx):
+    """The mood beside its face, then the numbers of positives and negatives, white at the right. (This one is a block, whose
+    title stands 4 units higher than a tile's: the headline comes down by as much, level with its neighbours.)"""
+    t = _open(ctx, 'PlayerHappinessTile_2x2_Content')
+    face = _only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'face'); head = _parent(t, face)
+    mood = _only((k for k in t.children(head) if _kind(t, k) == 'SIText'), 'mood')
+    line = _only(_instances(t, RULE), 'line')
+    _dress(t, head, HEADLINE + ['margin-top-4']); _dress(t, face, ['game-concepts-size-medium', 'margin-right-8']); _dress(t, mood, WORDS); _dress(t, line, LINE)
+    good, bad = (_parent(t, _only(_shown(t, w), w)) for w in ('Positives', 'Negatives'))
+    for r in (good, bad): t.add_class(r, 'align-items-center')
+    t.add_class(good, 'margin-bottom-4')
+    n = 0
+    for rid, d in _texts(t):
+        if d['TextBinding']['m_direct']['Path']['m_path'] in ('HappinessPositivesCount', 'HappinessNegativesCount'): _dress(t, rid, FIGURE); n += 1
+    if n != 4: raise Unexpected(f'{n} counts')
+    t.save(); return 'face and mood, two rows'
+
+
+@patch(GAMEWORLD, 'Player pop-up: Happiness counts always shown')
+def happiness_in_reach(ctx):
+    """The two counts were blank when the card was opened from Outlier's icon, for the same reason as the best roles: FM looks
+    at whether the page's team is a club. The manager's team is handed to the block here."""
+    t = _open(ctx, 'PlayerHappinessTooltipBlock'); src = _open(ctx, 'PlayerPositionalAbilityTooltipBlock')
+    block = _only(_instances(t, 'block-figma-base-template'), 'block'); root = _parent(t, block)
+    team = next(m for m in _data(src, _only((r for r in src.refs if _kind(src, r) == 'BindingRemapper'), 'scope'))['Mappings'] if m['from'] == 'team')
+    scope = _bare(t, src, _only((r for r in src.refs if _kind(src, r) == 'BindingRemapper'), 'scope'), root, 1760003001, ['flex-grow-class'], 'OlrTeam')
+    _map(t, scope, 'team', 'game.GameCurrentManager.team', team['type']['id'])
+    _move(t, block, scope)
+    t.save(); return 'team handed down'
+
+
+@patch(GAMEWORLD, 'Player pop-up: Fitness in the small tiles\' pattern')
+def fitness(ctx):
+    """The condition (or the injury) beside its icon; under the line how fit the player is for a match and the risk of an injury,
+    in FM's words and colour for it. For an injured player: how long they are out."""
+    t = _open(ctx, 'PlayerFitnessTile_2x2'); more = _open(ctx, 'PlayerConditionTooltipBlock'); port = _open(ctx, 'PortalPlayerReportFitnessBlock')
+    icon = _only(_instances(t, 'scaling-icons-condition-medium'), 'icon'); frame = _parent(t, icon)
+    fit, hurt = (_only(t.named(n), n) for n in ('VisibleNoInjury', 'VisibleInjury'))
+    if t.children(frame) != [icon, fit, hurt]: raise Unexpected('fitness frame')
+    state, comment = _bound_to(t, 'Player.ConditionString'), _bound_to(t, 'Player.ConditionCommentTypeString')
+    injury, out = [r for r in _under(t, hurt) if _kind(t, r) == 'SIText']
+    _plain(t, *t.children(fit), *t.children(hurt))
+    head = _box(t, frame, HEADLINE, 'OlrHeadline', 1760004001, 0)
+    for r in (icon, fit, hurt): _move(t, r, head)
+    _dress(t, frame, ['align-self-stretch']); _dress(t, icon, ['margin-right-8'])
+    _dress(t, state, WORDS); _dress(t, injury, ['body-md-strong', 'width-88px', 'sitext-hover-cursor'])
+    _copy(t, more, next(r for r in _instances(more, RULE)), frame, 1760004011, LINE)
+    fit2 = _bare(t, t, fit, frame, 1760004021, ['align-self-stretch'], 'OlrFit'); hurt2 = _bare(t, t, hurt, frame, 1760004031, ['align-self-stretch'], 'OlrInjured')
+    _move(t, comment, fit2); _dress(t, comment, SMALL + ['margin-bottom-4', 'flex-no-shrink-class'])
+    risk = _box(t, fit2, LABEL_ROW, 'OlrInjuryRisk', 1760004041)
+    _copy(t, port, _only(_shown(port, 'Injury Risk'), 'Injury Risk'), risk, 1760004051, SMALL)
+    _copy(t, more, _only(more.named('RiskLevelTxt') or [r for r, d in _texts(more) if d.get('DebugDisplay') == 'Game concept string'], 'risk'),
+          risk, 1760004061, ['body-sm-strong', 'content-no-wrap', 'sitext-hover-cursor'])
+    _move(t, out, hurt2); _dress(t, out, ['body-sm', 'sitext-hover-cursor'])
+    t.save(); return 'icon and condition, fit for a match, injury risk'

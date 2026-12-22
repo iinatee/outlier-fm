@@ -24,78 +24,23 @@
     max-width: none;
 }
 
-/* Compact cards (4x2/4x4): score over rating */
-.olr-fc-list--compact.olr-fc-list--compact {
-    height: 54px;
-    min-height: 54px;
-}
-
-.olr-fc-list--compact .olr-fc.olr-fc {
-    margin: 0 2px;
-    padding: 5px 2px 5px 2px;
-}
-
-.olr-fc-list--compact .olr-fc-date,
-.olr-fc-list--compact .olr-fc-crest {
-    display: none;
-}
-
-.olr-fc-list--compact .olr-fc-teams {
-    margin: 0 0 3px 0;
-}
-
-/* Hover card: full match cards (date, crests, score, rating) */
-.olr-tip .olr-fc-list--compact.olr-fc-list--compact.olr-fc-list--compact {
-    height: 96px;
-    min-height: 96px;
-    margin-right: -16px;    /* over FM's gap for the stats strip, hidden here */
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc.olr-fc.olr-fc {
-    margin: 0 1px;
-    padding: 5px 0 5px 0;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-date.olr-fc-date {
+/* 22 Dec, the player pop-up's Form (4x2, 4x4): one row a match. FM's own layout classes on the parts make the row (patches.
+   form_card); the rules under .olr-fc-list turn the same parts into the wide tile's cards. */
+.olr-fr-list .olr-fc {
     display: flex;
-    align-self: stretch;
-    overflow: hidden;
-    font-size: 11px;
 }
 
-.olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
-    display: flex;
-    margin: 0 3px;      /* L28: the two badges no longer touch */
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-teams.olr-fc-teams {
-    height: 42px;
-    align-items: flex-start;
-    margin: 2px 0 2px 0;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-score.olr-fc-score {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: 0;
-    -unity-text-align: middle-center;
-}
-
-/* Hover card: the cards carry the ratings, so FM's strip goes */
-.olr-tip .olr-fc-stats {
-    display: none;
-}
-
-.olr-fc-list .olr-fc-bar {
+/* the rows carry the ratings, so FM's figures go (not its "No games played") */
+.olr-fc-stats,
+.olr-fr-list .olr-fc-bar,
+.olr-fc-list .olr-fc-bar,
+.olr-fc-list .olr-fc-name {
     display: none;
 }
 
 .olr-fc-list .olr-fc {
     display: flex;
     flex-direction: column;
-    align-items: center;
     justify-content: space-between;
     flex-grow: 1;
     margin: 0 3px;
@@ -114,15 +59,21 @@
 .olr-fc .olr-fc-date.olr-fc-date {
     margin: 0;
     padding: 0;
-    font-size: 11px;
     color: var(--olr-soft);
-    -unity-text-align: middle-center;
     white-space: nowrap;
 }
 
-.olr-fc-teams {
-    flex-direction: row;
-    align-items: center;
+.olr-fc-list .olr-fc-date {
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+
+.olr-fc-list .olr-fc-score {
+    min-width: 0;
+}
+
+.olr-fc-list .olr-fc-teams {
+    flex: 0 0 auto;
     justify-content: center;
     margin: 3px 0;
 }
@@ -204,9 +155,13 @@
     justify-content: center;
 }
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
-    padding: 2px 4px;
+    padding: 0 4px;
 }
-/* L32: each attribute column and Info boxed as an inset panel (menus.hover_attr_columns) */
+/* a trait's name without FM's dot, in line with the attributes above it (popup.attributes) */
+.olr-tip .bullet-point.bullet-point.bullet-point {
+    display: none;
+}
+/* L32: the profile's attribute columns, each an inset panel (patches.profile_attr_columns) */
 .olr-attr-col.olr-attr-col {
     background-color: rgba(14, 20, 28, 0.32);
     border-width: 1px;
@@ -214,21 +169,12 @@
     border-radius: 5px;
     padding: 2px 6px;
 }
-/* Hover polish: accent block titles; injury name wraps; no scrollbar by Season Stats (opacity/width: SIScrollView sets display inline). */
+/* Hover polish: accent block titles; no scrollbar by Season Stats (opacity/width: SIScrollView sets display inline). */
 .olr-tip #CoachTitle.thematic-md.thematic-md,
 .olr-tip #ScoutTitle.thematic-md.thematic-md,
 .olr-tip #title-text.thematic-md.thematic-md {
     color: var(--olr-accent);
     font-size: var(--thematic-sm-size);     /* L27: same 14px as the tile titles (FORM, FITNESS) */
-}
-/* L27: trait icon beside "1 trait" (FM's column puts it on a line of its own; the icon already has a right margin) */
-.olr-tip #TraitsBlock {
-    flex-direction: row;
-    align-items: center;
-}
-.olr-tip #VisibleInjury .tifo-h.content-ellipsis.content-ellipsis {
-    white-space: normal;
-    font-size: 15px;
 }
 .olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical {
     opacity: 0;

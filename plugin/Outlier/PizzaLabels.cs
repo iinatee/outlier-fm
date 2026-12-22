@@ -26,7 +26,7 @@ internal static class PizzaLabels
     private sealed class Job
     {
         public int N;
-        public float Cx, Cy, Pad;
+        public float Cx, Cy, Pad, Split;
         public float[] Cs, Sn, W, H;
         public Box Bounds;
     }
@@ -51,8 +51,14 @@ internal static class PizzaLabels
         return r;
     }
 
-    public static Rect[] Place(Vector2 c, float R, float pad, float[] midRad, Vector2[] size, Rect bounds)
-        => ToRects(Place(MakeJob(c, pad, midRad, size, bounds), R));
+    // split: the two names either side of 12 (and 6) o'clock stand this far clear of the middle line, not centred over their
+    // slices, where a long one ran up to its neighbour (22 Dec, the player pop-up: "Headers won" beside "xA").
+    public static Rect[] Place(Vector2 c, float R, float pad, float[] midRad, Vector2[] size, Rect bounds, float split = 0f)
+    {
+        var j = MakeJob(c, pad, midRad, size, bounds);
+        j.Split = split;
+        return ToRects(Place(j, R));
+    }
 
     // Label i where it starts: at its slice's anchor R + pad out (side labels edge-on, top/bottom ones centred).
     private static Box Anchor(Job j, int i, float R)
@@ -61,9 +67,13 @@ internal static class PizzaLabels
         float ax = j.Cx + (R + j.Pad) * cs, ay = j.Cy + (R + j.Pad) * sn;
         float w = j.W[i], h = j.H[i];
         float x = cs > 0.3f ? ax : cs < -0.3f ? ax - w : ax - w / 2f;
+        if (j.Split > 0f && Beside(cs)) x = cs > 0f ? j.Cx + j.Split : j.Cx - j.Split - w;
         float y = sn < -0.8f ? ay - h : sn > 0.8f ? ay : ay - h / 2f + sn * h * 0.5f;
         return new Box(x, y, w, h);
     }
+
+    // A slice at the top or the foot of the pizza, but not in its middle.
+    public static bool Beside(float cos) => MathF.Abs(cos) > 0.05f && MathF.Abs(cos) <= 0.3f;
 
     public static Rect AnchorRect(Vector2 c, float R, float pad, float midRad, Vector2 size)
     {
