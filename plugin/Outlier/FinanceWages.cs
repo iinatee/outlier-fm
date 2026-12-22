@@ -56,80 +56,113 @@ internal static class FinanceWages
         public readonly WageMix.Line L = new();
         public double Num = double.NaN;
         public string Text = "";
-        public int Got;
         // 0.10.14: lowest, average, highest, advised maximum: FM's number and the money in its text, then in money
         public readonly double[] N = { double.NaN, double.NaN, double.NaN, double.NaN }, T = { double.NaN, double.NaN, double.NaN, double.NaN };
         public double Low = double.NaN, Avg = double.NaN, High = double.NaN, Adv = double.NaN;
     }
     private const int VLow = 0, VAvg = 1, VHigh = 2, VAdv = 3;
-    private static int _asks = 5;   // a row's asks (Ask): 4, HighestBasicWage, and each of FM's other columns found (Discover)
 
     private static VisualElement _frame, _box;
     private static StreamedListView _table;
     private static IntPtr _src;
-    private static int _count = -1, _tries, _notes, _gotVer, _builtVer = -1;
-    private static float _next, _askedAt, _builtAt;
+    private static int _count = -1, _tries, _notes;
+    private static float _next, _builtAt;
     private static bool _broken;
-    private static readonly List<R> Rows = new();
-    private static readonly Queue<R> ToAsk = new();
-    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
 
     private static readonly Color[] Colours = { Hex(0x3CC4F5), Hex(0x8478E0), Hex(0x9DB9DA), Hex(0xFFD60A), Hex(0x6B7686) };
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("financewages: " + s); }   // 0.10.14: 40 (the page's own lines)
 
+    // 0.10.15 (Nathan 22 Dec 18:51: "Takes a second to load. again, but is good other than that."): one reading of FM's wage
+    // rows. His log had the page 3.2 s after it opened, 3 of them waiting for answers FM never sends (Answers). Now the
+    // rows are read once the career has loaded and again after a Continue, in quiet moments (Ahead), so the page is drawn from
+    // them the moment it opens; FM's own table is then read as before, and the page drawn again only where it says otherwise.
+    private sealed class Bill
+    {
+        public readonly List<R> Rows = new();
+        public readonly Queue<R> ToAsk = new();
+        public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
+        public readonly Answers In = new("financewages");
+        public float From;
+        public int Ver;
+        public bool Done;
+        public string Sign() => string.Join("|", Rows.Select(r => string.Join(",", r.L.Name, r.L.Players, r.Num, r.Text, string.Join(",", r.N), string.Join(",", r.T))));
+    }
+    private static Bill _bill, _new;               // what is drawn (or would be), and the reading under way
+    private static int _drawnVer = -1;
+    private static string _drawnSign;
+    private static List<R> Rows => _bill?.Rows ?? NoRows;
+    private static readonly List<R> NoRows = new();
+
+    // From the census walk, or as FM fills the page's table (Bound), which is before it is drawn.
     public static void Notice(VisualElement frame)
     {
         if (_broken) return;
-        if (_frame != null && _frame.Pointer == frame.Pointer && _frame.panel != null) return;
+        if (_frame != null && _frame.Pointer == frame.Pointer && (_frame.panel != null || Time.realtimeSinceStartup - _foundAt < 1f)) return;
         Drop();
         _frame = frame;
+        _foundAt = Time.realtimeSinceStartup;
         _next = 0;
-        Note("Finances > Wages found");
+        Note("Finances > Wages found" + (_bill != null ? ", its figures read already" : ""));
+    }
+    private static float _foundAt;
+
+    public static void Bound(StreamedListView t)
+    {
+        if (_broken || t.hierarchy.parent is not { } f || f.name != FrameName || !Settings.On("Finances")) return;
+        Notice(f);
+        if (_table == null && _frame != null && _frame.Pointer == f.Pointer) t.style.visibility = Visibility.Hidden;   // as Setup does
     }
 
     private static void Drop()
     {
-        Fm.Release(Handles);
-        Rows.Clear(); ToAsk.Clear();
+        StopReading();
         try { _box?.RemoveFromHierarchy(); } catch { }
         try { _body?.RemoveFromHierarchy(); } catch { }
         ShowFmTable();
         _frame = _box = null; _table = null;
-        _src = IntPtr.Zero; _count = -1; _tries = 0; _builtVer = -1;
+        _src = IntPtr.Zero; _count = -1; _tries = 0; _drawnVer = -1; _drawnSign = null;
         DropPeople();
-        _body = _left = _leftView = _right = _rightIn = null; _shown = _redraw = false; _wide = -1; _setupAt = 0;
+        _body = _left = _leftView = _right = _rightIn = null; _shown = _redraw = _barUp = false; _wide = -1; _setupAt = 0;
         _tidied = false; _btn = _details = null; _btnW = 0; _hdrKey = ""; _cur = _bud = _rem = _com = double.NaN; _nextTxt = ""; _period = "";
         _sel = -1; _groups = null; _lines = null; Parts.Clear(); Items.Clear(); Keep.Clear(); ToDraw.Clear();
     }
 
+    // The reading under way is let go; what was read stays.
+    private static void StopReading()
+    {
+        if (_new != null) { Fm.Release(_new.Handles); _new.ToAsk.Clear(); _new = null; }
+        if (_bill != null) Fm.Release(_bill.Handles);
+    }
+
+    // Another career: nothing read before is this club's.
+    public static void NewSave()
+    {
+        Drop();
+        _bill = null; _pDone = null;
+        _ahead = 0; _stale = false;
+    }
+
+    // A Continue: the bill may be another one now.
+    public static void Stale() => _stale = true;
+
     public static void Tick(float now)
     {
-        if (_frame == null) return;
+        if (_broken) return;
         try
         {
-            if (_frame.panel == null) { Drop(); return; }
-            if (ToAsk.Count > 0 && Idle.Take(now, out long until))
-            {
-                bool first = true;
-                while (ToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until)) { first = false; Ask(ToAsk.Dequeue()); }
-                if (ToAsk.Count == 0) { _askedAt = now; _next = 0; }
-            }
-            // 0.10.13: the club's players, a few a frame (after FM's own table rows)
-            else if (PToAsk.Count > 0 && Idle.Take(now, out long pUntil))
-            {
-                bool first = true;
-                while (PToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < pUntil)) { first = false; AskPerson(PToAsk.Dequeue()); }
-                if (PToAsk.Count == 0) _pAskedAt = now;
-            }
+            if (_frame == null) { Ahead(now); return; }
+            // FM may fill the page a moment before it is on the screen
+            if (_frame.panel == null) { if (now - _foundAt > 1f) Drop(); return; }
+            Asks(now, !_shown);
             // 0.10.14: a group chosen or left (drawn here, after the click)
             if (_redraw) { _redraw = false; DrawBody(); }
             // a chosen group's rows, a few a frame (the first ones at once)
             if (ToDraw.Count > 0) DrawSome();
             if (now < _next) return;
-            _next = now + 0.25f;
-            if (_box == null && !Setup()) return;
-            if (_box.panel == null) { var f = _frame; Drop(); _frame = f; return; }   // FM made the frame again: set up again
+            _next = _shown ? now + 0.25f : now;   // every frame until the page is there
+            if (_box == null && !Setup()) { _next = now + (_tries < 10 ? 0.03f : 0.25f); return; }
+            if (_box.panel == null) { var f = _frame; Drop(); _frame = f; _foundAt = now; return; }   // FM made the frame again: set up again
             Read(now);
         }
         catch (Exception e)
@@ -138,11 +171,105 @@ internal static class FinanceWages
             try { _box?.RemoveFromHierarchy(); } catch { }
             try { _body?.RemoveFromHierarchy(); } catch { }
             ShowFmTable();   // 0.10.13: FM's table back
-            Fm.Release(Handles); Fm.Release(PHandles);
+            try { StopReading(); } catch { }
+            Fm.Release(PHandles);
             _frame = null;
             Out.Line("financewages: off for this session: " + Hover.FirstLine(e.Message));
         }
     }
+
+    // What is still to be asked of FM: the rows of a page being waited for at once, everything else within Idle's budget.
+    private static void Asks(float now, bool waited)
+    {
+        if (_new != null && _new.ToAsk.Count > 0)
+        {
+            long until = 0;
+            if (!waited && !Idle.Take(now, out until)) return;
+            if (waited) until = Idle.ForPage();
+            do Ask(_new, _new.ToAsk.Dequeue()); while (_new.ToAsk.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
+        }
+        // 0.10.13: the club's players, a few a frame (after FM's own table rows)
+        else if (PToAsk.Count > 0 && Idle.Take(now, out long pUntil))
+        {
+            bool first = true;
+            while (PToAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < pUntil)) { first = false; AskPerson(PToAsk.Dequeue()); }
+            if (PToAsk.Count == 0) _pAskedAt = now;
+        }
+    }
+
+    private static Bill Start(Il2CppSystem.Collections.IList src)
+    {
+        if (_new != null) Fm.Release(_new.Handles);
+        _new = new Bill { From = Time.realtimeSinceStartup };
+        for (int i = 0, n = Math.Min(Fm.N(src), 60); i < n; i++)
+        {
+            var row = Fm.AsTyped(src[i]);
+            if (row == null) continue;
+            var r = new R { Src = row };
+            _new.Rows.Add(r);
+            _new.ToAsk.Enqueue(r);
+        }
+        return _new;
+    }
+
+    // The reading under way is in: true once, when it takes the place of the one before.
+    private static bool Finished(float now)
+    {
+        var b = _new;
+        if (b == null || b.ToAsk.Count > 0 || !b.In.Settled(now, b.Rows.All(r => r.L.Name != "" && (r.Text != "" || !double.IsNaN(r.Num))), 3f)) return false;
+        b.Done = true;
+        if (_bill != null) Fm.Release(_bill.Handles);
+        _bill = b; _new = null;
+        return true;
+    }
+
+    // ---- ahead of the page: the rows once the career has loaded and after a Continue, the club's players once a career -------
+
+    private static int _ahead;                     // 0 not read, 1 the list asked, 2 its rows, 3 the players, 4 done
+    private static bool _stale;
+    private static float _aheadAt, _aheadNext;
+
+    private static void Ahead(float now)
+    {
+        if (_ahead == 4 && _stale && _bill != null) { _ahead = 0; _stale = false; }
+        if (_ahead == 4 || !Settings.On("Finances")) return;
+        if (_ahead == 0)
+        {
+            if (now < _aheadNext) return;
+            _aheadNext = now + 0.25f;
+            if (League.BeforeCareer || !League.Ready || MatchMode.Live || !Outlier.Calm.MayRead("wages", 5f)) return;
+            _ahead = 1; _aheadAt = now;
+            Discover();
+            Fm.Once(ClubPath + ".WagesData.PlayerTypeWageData", v =>
+            {
+                if (_ahead != 1 || _frame != null) return;
+                var l = Fm.AsList(v);
+                if (Fm.N(l) == 0) return;
+                Start(l);
+                _ahead = 2;
+            });
+            return;
+        }
+        if (_ahead == 1) { if (now - _aheadAt > 5f) { _ahead = 4; Note("read ahead: FM gave no list of wages"); } return; }
+        if (!Outlier.Calm.MayRead("wages")) return;
+        Asks(now, false);
+        if (_ahead == 2)
+        {
+            if (_new == null) { _ahead = 4; return; }
+            if (!Finished(now)) return;
+            if (_readNotes++ < 4) Note($"read ahead: {_bill.Rows.Count} player types in {(now - _bill.From) * 1000:0} ms; not answered: {_bill.In.Missing()}");
+            Fm.Release(_bill.Handles);
+            if (_pDone != null) { _ahead = 4; return; }
+            _ahead = 3;
+            StartPeople();
+            return;
+        }
+        if (now < _aheadNext) return;
+        _aheadNext = now + 0.1f;
+        PeopleTick(now);
+        if (_pState is 3 or 0) { _ahead = 4; Fm.Release(PHandles); PSeen.Clear(); _pState = 0; }
+    }
+    private static int _readNotes;
 
     private static bool Setup()
     {
@@ -154,7 +281,7 @@ internal static class FinanceWages
         }
         if (_table == null)
         {
-            if (++_tries >= 40) { Note("no table in the wages frame after 10 s: nothing added"); _frame = null; }
+            if (++_tries >= 40) { Note("no table in the wages frame after 8 s: nothing added"); _frame = null; }
             return false;
         }
         _box = new VisualElement { name = "olr-wage-mix" };
@@ -191,8 +318,12 @@ internal static class FinanceWages
         if (_shown)
         {
             Fit();
-            if (Figures()) DrawRight();   // FM's header figures came in or changed
+            string per = _period;
+            if (Figures()) { if (per != _period) DrawBody(); else DrawRight(); }   // FM's header figures came in or changed
         }
+        else Figures();
+        // drawn at once from what was read ahead; FM's header, whose texts the page uses, is a frame or two behind its own rows
+        if (!_shown && _bill is { Done: true } && (_period != "" || now - _setupAt > 0.15f)) { Show(now); _next = now + 0.05f; }
         Il2CppSystem.Collections.IList src = null;
         try { src = _table.SourceData; } catch { }
         if (src == null) return;
@@ -200,58 +331,60 @@ internal static class FinanceWages
         IntPtr ptr = src.Pointer;
         if (ptr != _src || n != _count)
         {
-            _src = ptr; _count = n; _builtVer = -1;
-            Fm.Release(Handles);
-            Rows.Clear(); ToAsk.Clear();
-            for (int i = 0; i < Math.Min(n, 60); i++)
-            {
-                var row = Fm.AsTyped(src[i]);
-                if (row == null) continue;
-                var r = new R { Src = row };
-                Rows.Add(r);
-                ToAsk.Enqueue(r);
-            }
-            _askedAt = float.PositiveInfinity;
-            _gotVer++;
-            Note($"reading {Rows.Count} player types");
+            _src = ptr; _count = n;
+            Start(src);
+            Note($"reading {_new.Rows.Count} player types");
             return;
         }
-        if (ToAsk.Count > 0) return;
-        bool all = Rows.All(r => r.Got >= _asks);
-        if (!all && now - _askedAt < 3f) return;
-        if (_builtVer == _gotVer) return;
-        if (_builtVer >= 0 && now - _builtAt < 2f) return;
-        _builtVer = _gotVer;
+        if (_new != null)
+        {
+            if (!Finished(now)) { _next = now; return; }
+            if (_readNotes++ < 4) Note($"FM's table read {(now - _bill.From) * 1000:0} ms after its rows came; not answered: {_bill.In.Missing()}");
+        }
+        else if (_bill == null || _bill.Ver == _drawnVer || now - _builtAt < 0.5f) return;   // a late answer: at most twice a second
+        Show(now);
+        if (_pState == 0) StartPeople();
+    }
+
+    // The page from the bill read last; as it is where that says the same.
+    private static void Show(float now)
+    {
+        Figures();
+        _drawnVer = _bill.Ver;
+        string sign = _bill.Sign();
+        if (sign == _drawnSign) return;
+        _drawnSign = sign;
         _builtAt = now;
         Build();
     }
 
-    private static void Req(R r, string path, Action<TypedValue> sink)
+    private static void Req(Bill b, R r, string path, Action<TypedValue> sink)
     {
         bool done = false;
         bool got = false;   // 0.10.6: a value after a first null answer is still taken (as Contracts.Req)
-        Handles.Add(Fm.Request(r.Src, path, v => { if (got) return; if (!done) { done = true; r.Got++; } if (v == null) return; got = true; _gotVer++; try { sink(v); } catch { } }));
+        b.In.Sent(path);
+        b.Handles.Add(Fm.Request(r.Src, path, v => { if (got) return; if (!done) { done = true; b.In.In(path); } if (v == null) return; got = true; b.Ver++; try { sink(v); } catch { } }));
     }
 
     private static string Str(TypedValue v) { try { return Fm.Text(v?.AsString() ?? ""); } catch { return ""; } }
 
-    private static void Ask(R r)
+    private static void Ask(Bill b, R r)
     {
-        Req(r, "Name", v => r.L.Name = Str(v));
-        Req(r, "Quantity", v => { var x = Fm.Num(v); if (x != null && !double.IsNaN(x.Value)) r.L.Players = (int)Math.Round(x.Value); else if (int.TryParse(Str(v), NumberStyles.Integer, CultureInfo.InvariantCulture, out var q)) r.L.Players = q; });
-        Req(r, "TotalBasicWage", v =>
+        Req(b, r, "Name", v => r.L.Name = Str(v));
+        Req(b, r, "Quantity", v => { var x = Fm.Num(v); if (x != null && !double.IsNaN(x.Value)) r.L.Players = (int)Math.Round(x.Value); else if (int.TryParse(Str(v), NumberStyles.Integer, CultureInfo.InvariantCulture, out var q)) r.L.Players = q; });
+        Req(b, r, "TotalBasicWage", v =>
         {
             var x = Fm.Num(v);
             r.Num = x == null || double.IsInfinity(x.Value) ? double.NaN : x.Value;
             var s = Str(v);
             if (r.Text == "" && s.Any(ch => !char.IsDigit(ch) && ch != '.' && ch != ',') && !double.IsNaN(ContractPlan.ParseMoney(s).Value)) r.Text = s;
         });
-        Req(r, "TotalBasicWage.DisplayValue", v => { var s = Str(v); if (s != "") r.Text = s; });
+        Req(b, r, "TotalBasicWage.DisplayValue", v => { var s = Str(v); if (s != "") r.Text = s; });
         // 0.10.14: FM's other columns (Discover)
         void V(string path, int k)
         {
             if (path == null) return;
-            Req(r, path, v => { var x = Fm.Num(v); if (x != null && !double.IsInfinity(x.Value)) r.N[k] = x.Value; var t = Str(v); if (double.IsNaN(r.T[k]) && LooksMoney(t)) r.T[k] = ContractPlan.ParseMoney(t).Value; });
+            Req(b, r, path, v => { var x = Fm.Num(v); if (x != null && !double.IsInfinity(x.Value)) r.N[k] = x.Value; var t = Str(v); if (double.IsNaN(r.T[k]) && LooksMoney(t)) r.T[k] = ContractPlan.ParseMoney(t).Value; });
         }
         V(_pHigh, VHigh); V(_pLow, VLow); V(_pAvg, VAvg); V(_pAdv, VAdv);
     }
@@ -290,7 +423,6 @@ internal static class FinanceWages
         Draw(groups, all, players, sym, unit);
         Figures();
         DrawBody();
-        if (_pState == 0) StartPeople();
         var adv = _lines.Where(r => !double.IsNaN(r.Adv)).Select(r => $"{r.L.Name} {WageTable.Short(r.Adv, sym)}").Take(3).ToList();
         Note($"FM's columns read: highest for {_lines.Count(r => !double.IsNaN(r.High))}, lowest {_lines.Count(r => !double.IsNaN(r.Low))}, average {_lines.Count(r => !double.IsNaN(r.Avg))}, "
              + $"advised maximum {_lines.Count(r => !double.IsNaN(r.Adv))} of {_lines.Count} types{(adv.Count > 0 ? " (" + string.Join(", ", adv) + ")" : "")}; "
@@ -366,7 +498,8 @@ internal static class FinanceWages
             Items.Add((g.Index, item));
         }
         _box.style.display = DisplayStyle.Flex;
-        Fade.Reveal(_box, 0.16f);
+        if (!_barUp && Time.realtimeSinceStartup - _setupAt > 0.2f) Fade.Reveal(_box, 0.16f);   // 0.10.15: at once where nothing was waited for
+        _barUp = true;
         // the chosen group stays chosen (its list as it is), dimmed as before; gone from FM's table: FM's table back
         if (_sel >= 0 && !groups.Any(x => x.Index == _sel)) _sel = -1;
         Dim();
@@ -408,6 +541,8 @@ internal static class FinanceWages
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> PHandles = new();
     private static int _pState, _pGen, _pTeams = -1, _pTeamsDone, _pLoans = -1, _pVer, _pDoneVer = -1, _choiceNotes, _pFinishes;
     private static float _pAt, _pAskedAt = float.PositiveInfinity, _pLastAns, _pDoneAt;
+    private static readonly Still _pStill = new();
+    private static string _pSign = "";
     private static List<PP> _pDone;                // the players read, one each, wages in money
     private static string _pSym = "£", _pUnit = "";
 
@@ -426,14 +561,14 @@ internal static class FinanceWages
         _pGen++;
         People.Clear(); PToAsk.Clear(); TeamAsk.Clear(); PSeen.Clear();
         _pState = 0; _pTeams = -1; _pTeamsDone = 0; _pLoans = -1; _pVer = 0; _pDoneVer = -1; _pFinishes = 0;
-        _pAskedAt = float.PositiveInfinity; _pDone = null;
+        _pAskedAt = float.PositiveInfinity;   // 0.10.15: the players read before stay until the new reading is in
     }
 
     // Once the bar is built: the club's teams and its players out on loan.
     private static void StartPeople()
     {
         float now = Time.realtimeSinceStartup;
-        _pState = 1; _pAt = _pLastAns = now;
+        _pState = 1; _pAt = _pLastAns = now; _pStill.Clear();
         int gen = _pGen;
         Fm.Once(ClubPath + ".Teams", v =>
         {
@@ -503,14 +638,15 @@ internal static class FinanceWages
         {
             if (PToAsk.Count > 0) return;
             bool lists = _pTeams >= 0 && _pTeamsDone >= _pTeams && _pLoans >= 0 || now - _pLastAns > 2f;
-            bool answers = People.All(p => p.Got >= PAsks) || now - _pAskedAt > 3f;
+            // 0.10.15: a figure FM never sends no longer holds the lists for 3 s
+            bool answers = People.All(p => p.Got >= PAsks) || _pStill.Look(_pVer, now) && People.All(p => p.Raw != "") || now - _pAskedAt > 3f;
             if (!lists || !answers) return;
             _pState = 3;
             Finish(now);
             return;
         }
         // a late answer (a value after a first null): the lists again, at most every 2 s
-        if (_pVer != _pDoneVer && now - _pDoneAt > 2f) Finish(now);
+        if (_pVer != _pDoneVer && now - _pDoneAt > 1f) Finish(now);
     }
 
     private static void PReq(PP p, string path, Action<TypedValue> sink)
@@ -578,7 +714,11 @@ internal static class FinanceWages
             if (k == null || !keys.Add(k)) continue;   // no name, or already listed
             done.Add(p);
         }
-        _pDone = done;
+        // 0.10.15: the same players and contracts as read before: what is drawn stays as it is
+        string sign = string.Join("|", done.Select(p => string.Join(",", p.Raw, p.Age, p.Pos, p.Pos2, p.Pay.Type, p.Pay.Wage, p.Ends, p.Renewed, p.Leaving, p.Loan)));
+        bool same = _pDone != null && sign == _pSign;
+        _pSign = sign;
+        if (!same) _pDone = done;
         _pSym = sym ?? _sym; _pUnit = unit;
         if (_pFinishes++ == 0)
         {
@@ -588,7 +728,7 @@ internal static class FinanceWages
             Note($"players read: {done.Count} ({People.Count} asked; {_pTeamsDone} of {Math.Max(0, _pTeams)} teams, {Math.Max(0, _pLoans)} out on loan); squad status for {pays.Count - noType}, none for {noType}; wages for {withWage} "
                 + $"(factor {(double.IsNaN(factor) ? "none" : factor.ToString(CultureInfo.InvariantCulture))}, e.g. '{People.Select(p => p.Txt).FirstOrDefault(t => t != "")}'); by group, read/FM's: {check}");
         }
-        if (_shown) DrawBody();   // the players are in: a group's list, and lowest wages where FM gave none
+        if (_shown && !same) DrawBody();   // the players are in: a group's list, and lowest wages where FM gave none
     }
 
     // ---- 0.10.14: FM's header, tidied ------------------------------------------------------------------------------
@@ -690,7 +830,6 @@ internal static class FinanceWages
         _pAvg = WageTable.PickPath(names, "average");
         _pAdv = WageTable.PickPath(names, "advised");
         _pHigh = WageTable.PickPath(names, "highest") ?? "HighestBasicWage";
-        _asks = 4 + new[] { _pHigh, _pLow, _pAvg, _pAdv }.Count(x => x != null);
         Note($"FM's wage row has {names.Count} properties ({string.Join(", ", names.Take(40))}); using lowest {_pLow ?? "none"}, average {_pAvg ?? "none"}, "
              + $"highest {_pHigh}, advised maximum {_pAdv ?? "none"}");
     }
@@ -735,7 +874,7 @@ internal static class FinanceWages
     private static readonly Color Warm = Hex(0xF2B84B), Hot = Hex(0xF07067), Calm = Hex(0x9DB9DA), LeftInk = Hex(0x2A3646), LeftEdge = Hex(0x3E4C5E);
 
     private static VisualElement _body, _left, _leftView, _right, _rightIn;
-    private static bool _shown, _redraw;
+    private static bool _shown, _redraw, _barUp;
     private static int _wide = -1;
     private static float _setupAt;
 
@@ -835,7 +974,7 @@ internal static class FinanceWages
             _shown = true;
             if (_table != null) { _table.style.display = DisplayStyle.None; _table.style.visibility = StyleKeyword.Null; }
             _body.style.display = DisplayStyle.Flex;
-            Fade.Reveal(_body, 0.16f);
+            if (Time.realtimeSinceStartup - _setupAt > 0.2f) Fade.Reveal(_body, 0.16f);
             Note($"Outlier's page shown {(Time.realtimeSinceStartup - _setupAt) * 1000f:0} ms after the frame was found; FM's table out");
         }
     }
