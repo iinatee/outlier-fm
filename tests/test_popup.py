@@ -96,3 +96,31 @@ def test_five_matches_fit_the_form_tile():
     wide = w * pitch - gap - 2 - 2 * 12
     names = wide - 42 - 2 * 20 - (48 + 2 * 4) - 2 * 4 - 59      # date, crests, score, the gaps by the names, rating
     assert names / 2 >= 30                                      # "WWW" at 12 px
+
+
+def _tile(last_in_frame=True):
+    """FM's one tile frame: button > title frame > scroller > title"""
+    refs, n = [], [0]
+
+    def el(kind, name, classes, kids=(), **data):
+        n[0] += 2; rid, sid = n[0], n[0] + 1
+        refs.append({'rid': rid, 'data': {'m_Id': rid, 'm_FullTypeName': kind, 'm_Classes': list(classes), 'm_Parent': {'rid': -1}, 'm_RuleIndex': -1,
+                                          'm_Children': [{'rid': k} for k in kids], 'm_SerializedData': {'rid': sid}, 'm_SerializedDataOverride': []}})
+        refs.append({'rid': sid, 'data': {'name': name, 'name_UxmlAttributeFlags': 1, 'uxmlAssetId': rid, **data}})
+        for r in refs:
+            if r['rid'] in kids: r['data']['m_Parent'] = {'rid': rid}
+        return rid
+    scroller = el('SI.Bindable.AutoScroller', 'auto-scroller', [], [el(X, 'title-text', ['thematic-sm'])])
+    more = [el(V, 'late', [], pickingMode=1)]
+    kids = more + [scroller] if last_in_frame else [scroller] + more
+    el('SI.Bindable.SIButton', 'layout-tile-interaction-button', [], [el(V, 'title area frame', ['row-direction-normal', 'tile-title-frame'], kids)])
+    return FakeObject({'references': {'RefIds': refs}})
+
+
+def test_the_arrow_follows_the_title_and_stays_hidden_until_a_sheet_shows_it():
+    ctx = Ctx({'tile-figma-base-template': _tile()}); P.open_arrow(ctx)
+    t = engine.Tree(ctx.objs['tile-figma-base-template']); frame = t.with_class('tile-title-frame')[0]
+    arrow = t.children(frame)[-1]
+    assert P._kind(t, t.children(frame)[-2]) == 'AutoScroller' and P._data(t, arrow)['name'] == 'OlrGo'
+    assert {'no-icon', 'olr-go'} <= set(P._classes(t, arrow))       # FM's no-icon: out of the layout on every other screen
+    with pytest.raises(P.Unexpected): P.open_arrow(Ctx({'tile-figma-base-template': _tile(last_in_frame=False)}))

@@ -37,7 +37,9 @@ def _template():
 
     def el(kind, name, classes, kids=(), **data):
         n[0] += 2; rid, sid = n[0], n[0] + 1
-        refs.append({'rid': rid, 'data': {'m_Id': rid, 'm_FullTypeName': kind, 'm_Classes': list(classes), 'm_Parent': {'rid': -1},
+        # FM writes sizes into this template beside the classes: a rule number is a set of them. No class or sheet beats one.
+        rule = data.pop('rule', -1)
+        refs.append({'rid': rid, 'data': {'m_Id': rid, 'm_FullTypeName': kind, 'm_Classes': list(classes), 'm_RuleIndex': rule, 'm_Parent': {'rid': -1},
                                           'm_Children': [{'rid': k} for k in kids], 'm_SerializedData': {'rid': sid}}})
         refs.append({'rid': sid, 'data': {'name': name, **data}})
         for r in refs:
@@ -48,8 +50,8 @@ def _template():
     def cell(what):
         value, label = el(X, 'text', ['heading-md'], DebugDisplay='4'), el(X, 'text', ['body-sm', 'content-ellipsis'], DebugDisplay=what)
         rows = [el(V, '', ['row-direction-normal', 'width-100-percent'], [k]) for k in (value, label)]
-        return el(V, 'Frame', ['frame-size-small'], [el(V, 'Icon', ['icon']), el(V, '', [], rows)])
-    cols = [el(V, 'Frame', ['flex-grow-class'], [cell(w) for w in ws]) for ws in
+        return el(V, 'Frame', ['frame-size-small'], [el(V, 'Icon', ['icon']), el(V, '', [], rows)], rule=1)   # 34 high, 12 under it
+    cols = [el(V, 'Frame', ['flex-grow-class'], [cell(w) for w in ws], rule=0) for ws in   # a third of the tile wide
             (('Done Deals', 'Incoming Manager'), ('Foreign import', 'Outgoing Manager'), ('Total spent',))]
     el('UnityEngine.UIElements.UXML', '', [], [el(V, 'main-container', ['row-direction-normal', 'flex-grow-class'], cols)])
     return {'references': {'RefIds': refs}}
@@ -80,6 +82,22 @@ def test_ins_and_outs_rows():
     for d in refs.values():                                 # nothing points at what went, and parents agree with children
         for k in d.get('m_Children', []): assert refs[k['rid']]['m_Parent']['rid'] in refs and k['rid'] in refs
         if d.get('m_FullTypeName'): assert d['m_SerializedData']['rid'] in refs
+
+
+def test_ins_and_outs_keeps_none_of_fms_sizes():
+    """0.10.14 in the game: the two rows are FM's old columns, which FM had written "33% wide" into, so everything was
+    squeezed into a third of the tile"""
+    o = FakeObject(_template())
+    assert T.ins_and_outs(Ctx({T.INS_AND_OUTS: o}))
+    boxes = [r['data'] for r in o.saved['references']['RefIds'] if r['data'].get('m_FullTypeName', '').endswith('.VisualElement')]
+    assert len(boxes) == 1 + 2 + 5 + 10 and all(d['m_RuleIndex'] == -1 for d in boxes)
+
+
+def test_ins_and_outs_figures_stay_on_one_line():
+    o = FakeObject(_template()); T.ins_and_outs(Ctx({T.INS_AND_OUTS: o}))
+    refs = {r['rid']: r['data'] for r in o.saved['references']['RefIds']}
+    figures = [d for d in refs.values() if d.get('m_FullTypeName', '').endswith('SIText') and refs[d['m_SerializedData']['rid']]['DebugDisplay'] == '4']
+    assert len(figures) == 5 and all(T.ONE_LINE in d['m_Classes'] for d in figures)
 
 
 @pytest.mark.parametrize('key, was, now', [('name', 'main-container', 'body'), ('DebugDisplay', 'Done Deals', 'Deals')])
