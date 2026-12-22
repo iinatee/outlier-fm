@@ -22,6 +22,9 @@ namespace Outlier;
 // cells. A table is looked at from the frame after FM binds it (the bind only notes it), so its cells are coloured as they
 // fill, and again whenever a cell's text changes (a scroll gives a row's cells to another player). A rating anywhere else is
 // found by the census's walk; only training's are left to FM (Ratings.Training, Review).
+//
+// 0.10.15: RatingInk gives all of these their colour in the call in which FM fills them in. While it does (RatingInk.On)
+// nothing here runs; this way, which finds a figure after FM has drawn it, is what is left should FM's call not be followed.
 internal static class CellColour
 {
     private sealed class Cell
@@ -75,7 +78,7 @@ internal static class CellColour
     {
         try
         {
-            if (__instance == null || MatchMode.Live) return;
+            if (RatingInk.On || __instance == null || MatchMode.Live) return;
             float now = Time.realtimeSinceStartup;
             if (Tables.TryGetValue(__instance.Pointer, out var t)) { t.Hot = now + 1.5f; t.ColsAt = -100f; return; }
             if (Bound.Count < 64) Bound[__instance.Pointer] = (__instance, now);
@@ -86,7 +89,7 @@ internal static class CellColour
     // From the census's walk: a table the bind missed, or one whose view was changed since.
     public static void Track(StreamedTable st)
     {
-        if (st == null || Settings.PartOff("cellcolour")) return;
+        if (RatingInk.On || st == null || Settings.PartOff("cellcolour")) return;
         if (!Tables.ContainsKey(st.Pointer)) Add(st, Time.realtimeSinceStartup);
     }
 
@@ -135,6 +138,7 @@ internal static class CellColour
 
     public static void Tick(float now)
     {
+        if (RatingInk.On) { RatingInk.Tick(now); return; }
         if (Bound.Count > 0) CheckBound(now);
         if (Tables.Count > 0)
         {
@@ -312,8 +316,9 @@ internal static class CellColour
         string raw = c.Te.text ?? "";
         if (raw == c.Raw) return false;
         c.Raw = raw;
-        float v = Ratings.Parse(raw);
-        if (float.IsNaN(v) && raw.Length > 11) v = Ratings.Parse(Dump.Plain(raw));
+        var kind = c.Box == null ? InkRule.Kind.Attribute : InkRule.Kind.Pill;
+        float v = InkRule.Shown(kind, raw);
+        if (float.IsNaN(v) && raw.Length > 11) v = InkRule.Shown(kind, Dump.Plain(raw));
         if (c.Box == null)
         {
             if (!(v >= 1f && v <= 20f)) { Plain(c); return false; }
@@ -362,26 +367,30 @@ internal static class CellColour
     // From the census's walk: FM's average rating pill (#Expect > #ValidRating > #Background > #text).
     internal static void Notice(VisualElement e)
     {
-        if (Loose.ContainsKey(e.Pointer) || Not.ContainsKey(e.Pointer)) return;
-        var chain = new List<VisualElement>();
-        var names = new List<string>();
-        bool leave = false;
-        for (var a = e.hierarchy.parent?.hierarchy.parent; a != null && chain.Count < 14; a = a.hierarchy.parent)
-        {
-            if (a.ClassListContains("streamed-table__cell"))
-            {
-                // Look's, unless the column's name says nothing of a rating
-                foreach (var t in Tables.Values) if (t.Slots.ContainsKey(a.Pointer)) { leave = true; break; }
-                break;
-            }
-            chain.Add(a); names.Add(a.name ?? "");
-        }
-        bool training = !leave && (Ratings.Training(names) || Review(chain));
+        if (RatingInk.On || Loose.ContainsKey(e.Pointer) || Not.ContainsKey(e.Pointer)) return;
+        bool training = Training(e, out string where, out var cell), leave = false;
+        // Look's, unless the column's name says nothing of a rating
+        if (cell != null) foreach (var t in Tables.Values) if (t.Slots.ContainsKey(cell.Pointer)) { leave = true; break; }
         var c = leave || training ? null : Pill(e);
         if (Not.Count > 600) Not.Clear();
         if (c == null) Not[e.Pointer] = e;
         else { Loose[e.Pointer] = c; Paint(c); }
-        if (!leave) Note(ref _looseNotes, 10, $"rating {(c != null ? $"{c.Raw} coloured{(Ratings.Pct(Ratings.Parse(c.Raw)) is int p ? $" as the {Insight.Ord(p)}" : "")}" : "left to FM (" + (training ? "training" : "no pill") + ")")}, in #{string.Join(" < #", names.FindAll(x => x != ""))}");
+        if (!leave) Note(ref _looseNotes, 10, $"rating {(c != null ? $"{c.Raw} coloured{(Ratings.Pct(Ratings.Parse(c.Raw)) is int p ? $" as the {Insight.Ord(p)}" : "")}" : "left to FM (" + (training ? "training" : "no pill") + ")")}, in {where ?? "a table"}");
+    }
+
+    // Is a pill (its #ValidRating) training's? where: the names around it, none for one in a table (cell), which never is.
+    internal static bool Training(VisualElement valid, out string where, out VisualElement cell)
+    {
+        var chain = new List<VisualElement>();
+        var names = new List<string>();
+        where = null; cell = null;
+        for (var a = valid.hierarchy.parent?.hierarchy.parent; a != null && chain.Count < 14; a = a.hierarchy.parent)
+        {
+            if (a.ClassListContains("streamed-table__cell")) { cell = a; return false; }
+            chain.Add(a); names.Add(a.name ?? "");
+        }
+        where = "#" + string.Join(" < #", names.FindAll(x => x != ""));
+        return Ratings.Training(names) || Review(chain);
     }
 
     // The training review's average: a line of two, its label and the rating
