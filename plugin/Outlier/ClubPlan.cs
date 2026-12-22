@@ -91,6 +91,16 @@ internal static class ClubPlan
 
     // ---- the season -----------------------------------------------------------------------------------------------------------
 
+    // "18 points from 6 games", or as much of it as there is room for
+    internal static string Sofar(ClubFacts f, float w)
+    {
+        if (double.IsNaN(f.Played) || f.Played <= 0) return "Not started";
+        string p = N(f.Points), g = N(f.Played), games = f.Played == 1 ? "game" : "games";
+        foreach (var s in new[] { $"{p} {(f.Points == 1 ? "point" : "points")} from {g} {games}", $"{p} pts from {g} {games}", $"{p} pts, {g} {games}" })
+            if (Wide(s, 12) <= w) return s;
+        return $"{p} pts";
+    }
+
     private static void Season(Bx page, ClubFacts f, float x, float y, float w, float h)
     {
         var t = TileAt(page, "season", x, y, w, h, "Season");
@@ -101,7 +111,7 @@ internal static class ClubPlan
         float mw = f.Media == "" ? 0 : Math.Max(120, Wide(f.Media, 14) + 4);
         float lx = 16 + pw + 12, lw = iw - lx - mw - 24;
         T(t, lx, 51, lw, Or(f.League.Name, "No league"), 14, Txt, false, -1, f.League);
-        T(t, lx, 73, lw, double.IsNaN(f.Played) || f.Played <= 0 ? "Not started" : $"{N(f.Points)} {(f.Points == 1 ? "point" : "points")} from {N(f.Played)} {(f.Played == 1 ? "game" : "games")}", 12, Soft);
+        T(t, lx, 73, lw, Sofar(f, lw), 12, Soft);
         if (f.Media != "")
         {
             T(t, iw - 16 - mw, 51, mw, "Media prediction", 12, Soft, false, 1);
@@ -264,7 +274,8 @@ internal static class ClubPlan
             var n = f.News[i];
             var b = t.Add(new Bx { X = i * sw + 6, Y = 6, W = sw - 12, H = h - 14 });
             if (n.Opens) { b.Do = $"news:{i}"; b.Lit = true; b.Round = 6; }
-            b.Add(new Bx { X = 8, Y = 14, W = sw - 30, H = 56, Text = n.Title, Size = 14, Ink = White, Bold = true, Wrap = true });
+            bool much = Wide(n.Title, 14, true) > 2.6f * (sw - 30);   // a long one: four lines of smaller type
+            b.Add(new Bx { X = 8, Y = much ? 9 : 14, W = sw - 30, H = much ? 65 : 56, Text = n.Title, Size = much ? 12.5f : 14, Ink = White, Bold = true, Wrap = true });
             T(b, 8, 76, sw - 30, n.Age, 12, Soft);
         }
     }
@@ -310,7 +321,7 @@ internal static class ClubPlan
         if (won.Count == 0)
         {
             t.Add(new Bx { X = iw / 2 - 45, Y = 80, W = 90, H = 108, Art = "bowl-none" });
-            T(t, 16, 206, iw - 32, "No trophies yet", 15, Txt, true, 0);
+            T(t, 16, 206, iw - 32, f.HonoursIn ? "No trophies yet" : "Trophies not known", 15, Txt, true, 0);
             T(t, 16, 230, iw - 32, second > 0 ? $"Runner-up {Times(second)}" : "", 13, Soft, false, 0);
             return;
         }
@@ -398,16 +409,21 @@ internal static class ClubPlan
         T(t, 16, HeadH + 10, 200, "League finishes", 12, Mute, true);
         float gy = HeadH + 32, gh = h - 2 - foot - gy - 6;
         if (f.Seasons.Count >= 2) LeagueGraph.Small(t, f.Seasons, 12, gy, iw - 24, gh);
-        else T(t, 16, gy + gh / 2 - 12, iw - 32, "FM has no past seasons for this club", 13, Soft, false, 0);
+        else T(t, 16, gy + gh / 2 - 12, iw - 32, "No past seasons known", 13, Soft, false, 0);
         Hair(t, 16, h - 2 - foot, iw - 32, 0.12f);
         var facts = new[] { ("Average attendance", f.Crowd), ("Season tickets", f.Tickets), ("Owner", f.Owner), ("Training", f.Training), ("Youth facilities", f.Youth), ("Corporate facilities", f.Business) };
-        float cw = (iw - 32) / 3;
+        // three columns, each as wide as its own words need ("Enjoying life at the club" beside "Superb")
+        var need = new float[3];
+        for (int i = 0; i < 6; i++) need[i % 3] = Math.Max(need[i % 3], Math.Max(Wide(facts[i].Item1, 12), Wide(Or(facts[i].Item2), 14)) + 12);
+        float all = need.Sum(), room = iw - 32;
+        for (int i = 0; i < 3; i++) need[i] = all > room ? need[i] * room / all : need[i] + (room - all) / 3;
         for (int i = 0; i < 6; i++)
         {
-            float fx = 16 + i % 3 * cw, fy = h - 2 - foot + 10 + i / 3 * 51;
-            T(t, fx, fy, cw - 4, facts[i].Item1, Wide(facts[i].Item1, 12) > cw - 4 ? 11.5f : 12, Soft);
+            int c = i % 3; float cw = need[c];
+            float fx = 16 + need.Take(c).Sum(), fy = h - 2 - foot + 10 + i / 3 * 51;
+            T(t, fx, fy, cw - 4, facts[i].Item1, Wide(facts[i].Item1, 12) > cw - 4 ? 11f : 12, Soft);
             string v = Or(facts[i].Item2);
-            T(t, fx, fy + 19, cw - 6, v, Wide(v, 14) > cw - 6 ? 12.5f : 14, Txt);
+            T(t, fx, fy + 19, cw - 6, v, Wide(v, 14) > cw - 6 ? 12f : 14, Txt);
         }
     }
 }

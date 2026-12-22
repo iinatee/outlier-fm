@@ -56,6 +56,7 @@ internal static class ClubPage
         public bool DataDone;
         public object NewsFrom; public int NewsN; public bool NewsSeen;
         public float NewsNext;
+        public bool Void => Team == null && F.Founded == "" && F.Honours.Count == 0;
         public void End() { A.End(); Fm.Release(LeagueAsks); }
     }
 
@@ -143,13 +144,32 @@ internal static class ClubPage
         if (data && f != null && f.name != HomeTile) ClubSite.Notice(f);
     }
 
-    private static void Fail(Exception e)
+    // A fault costs the page it came on; the next is tried again (0.10.20: one fault kept FM's pages for the whole session)
+    private static int _faults;
+    private static void Fail(Exception e, float now)
     {
-        _broken = true;
-        try { var f = _found ?? Stage.Found; Drop(); _parked?.Leave(); _parked = null; if (f != null && f.name != HomeTile) ClubSite.Notice(f); } catch { }
-        Out.Line("clubpage: off for this session, FM's page shown: " + Hover.FirstLine(e.Message) + " " + Where(e));
+        _broken = ++_faults > ClubStage.MaxFaults;
+        try
+        {
+            var f = _found ?? Stage.Found;
+            Drop();
+            if (_broken) { _parked?.Leave(); _parked = null; }
+            _own?.End(); _own = null; _aheadNext = now + 30f;   // what was read may be what it fell over
+            if (f != null) { _left = f; if (f.name != HomeTile) ClubSite.Notice(f); }
+        }
+        catch { }
+        Out.Line($"clubpage: {(_broken ? "off for this session" : "this page left to FM")}: {Hover.FirstLine(e.Message)} {Where(e)}");
     }
-    internal static string Where(Exception e) { var l = (e.StackTrace ?? "").Split('\n'); return l.Length > 0 ? l[0].Trim() : ""; }
+
+    // Which of Outlier's code a fault came through, and which of the game's
+    internal static string Where(Exception e)
+    {
+        var at = ((e.StackTrace ?? "") + "\n").Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("at Outlier.")).Take(4).Select(l => Cut(l.Substring(11)));
+        var game = (e.Message ?? "").Split('\n').Skip(1).Select(l => l.Trim()).Where(l => l.StartsWith("at ")).Take(5).Select(l => Cut(l.Substring(3)));
+        return "[" + string.Join(" < ", at) + "] game [" + string.Join(" < ", game) + "]";
+        static string Cut(string l) { int i = l.IndexOf('('); return (i > 0 ? l.Substring(0, i) : l).Trim(); }
+    }
+    private static float _aheadNext;
 
     public static void NewSave()
     {
@@ -177,7 +197,7 @@ internal static class ClubPage
             else if (Stage.On) Live(now);
             if ((!Stage.On || _goneAt >= 0) && _found == null && !Watch.Waiting && !HomeWatch.Waiting) Ahead(now);
         }
-        catch (Exception e) { Fail(e); }
+        catch (Exception e) { Fail(e, now); }
     }
 
     private static float _parkLook;
@@ -268,7 +288,8 @@ internal static class ClubPage
         Again(_r, now);
         Step(_r, now, !_r.Complete);
         if (!_r.IsClub) { LeaveToFm("not a club: FM's page shown", false); return; }
-        if (_next != null && Step(_next, now, false) && _next.DataDone && Stage.View is { Busy: false })
+        if (_r.Complete && _r.Void) { LeaveToFm($"FM said nothing about this club: its page shown (not answered: {_r.A.Missing})", true); return; }
+        if (_next != null && Step(_next, now, false) && _next.DataDone && !_next.Void && Stage.View is { Busy: false })
         {
             if (_r != _own) _r.End();
             _own?.End();
@@ -293,7 +314,7 @@ internal static class ClubPage
         if (!_shown) _making += (int)((Stopwatch.GetTimestamp() - t0) * 1_000_000 / Stopwatch.Frequency);
         if (done && _r.F.Ours && _r != _own) { _own?.End(); _own = _r; _ownStale = false; }
         if (!done || _shown) return;
-        _shown = true;
+        _shown = true; _faults = 0;
         if (_pages++ < 8)
             Note($"shown {(now - _openedAt) * 1000:0} ms after FM's page ({(_r == _own && _r.Complete && _next != null ? "read ahead" : $"{_r.A.Count} asks")}, {Stage.View.Made} elements in {_making / 1000f:0.0} ms{(_held ? "" : ", in view")}; not answered: {_r.A.Missing})");
         _making = 0;
@@ -375,7 +396,7 @@ internal static class ClubPage
         a.Text(c, "TrainingFacilityRating.Description", s => f.Training = ClubRead.Facility(s));
         a.Text(c, "YouthFacilityRating.Description", s => f.Youth = ClubRead.Facility(s));
         a.Text(c, "CorporateFacilityRating.Description", s => f.Business = ClubRead.Facility(s));
-        ClubAsk.Honours(a, c, f.Honours);
+        ClubAsk.Honours(a, c, f.Honours, () => f.HonoursIn = true);
     }
 
     // What needs the team and the season
@@ -651,7 +672,7 @@ internal static class ClubPage
     {
         var s = new Story();
         r.F.News.Add(s);
-        r.A.Text(row, "NewsTitleString", x => s.Title = x, false);
+        r.A.Words(row, "NewsTitleString", x => s.Title = x, false);
         r.A.Text(row, "NewsItemAgeRoundedString", x => s.Age = x, false);
     }
     private static VisualElement Stories() => Stage.Home ? null : Stage.Found.hierarchy.parent?.Q("StoriesList", (string)null);
@@ -742,6 +763,7 @@ internal static class ClubPage
         foreach (var g in r.Games) g.Side(n => n == f.Club.Name || Same(n, r));
         var games = r.Games.Where(g => g.Opp.Is).OrderBy(g => ClubRead.DayNumber(g.Day)).ToList();
         f.Last.Clear(); f.Last.AddRange(games.Where(g => g.Over).TakeLast(5));
+        ClubRead.InOrder(f.Seasons);
         f.Next.Clear(); f.Next.AddRange(games.Where(g => !g.Over).Take(5));
 
         var e = f.Played11;
@@ -844,7 +866,7 @@ internal static class ClubPage
             else if (Calm.MayRead("clubpage")) Step(_own, now, false);
             return;
         }
-        if (!ClubOurs.Ready(now, "clubpage") || !Settings.On("ClubOverview")) return;
+        if (now < _aheadNext || !ClubOurs.Ready(now, "clubpage") || !Settings.On("ClubOverview")) return;
         if (_own == null || _own.Complete)
         {
             _own?.End();
@@ -852,6 +874,13 @@ internal static class ClubPage
             _ownStale = false; _pictures = false;
         }
         bool done = Step(_own, now, false);
+        if (done && _own.Void)
+        {
+            if (_aheadNotes++ < 4) Note($"nothing about your club yet ({_own.A.Count} asks): read again later");
+            _own.End(); _own = null;
+            ClubOurs.Void(now); _aheadNext = now + 3f;
+            return;
+        }
         if (done && _aheadNotes++ < 4) Note($"your club read ahead: {_own.A.Count} asks in {(now - _own.From) * 1000:0} ms; not answered: {_own.A.Missing}");
     }
     private static float _artNext;

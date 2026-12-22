@@ -372,6 +372,7 @@ internal static class Faces
             else { var span = Fm.Span("olrface" + (++_seq)); key = Fm.B.Create(ref span); }
             var pspan = Fm.Span("person");
             Fm.B.Set(ref key, ref pspan, Fm.AsTyped(who));
+            Give(key);
             wrapped.Item2?.Bind(ref key);
             Live.Add(new Source { For = f, El = el, Root = wrapped.Item2, At = now });
         }
@@ -383,7 +384,29 @@ internal static class Faces
         }
         Started(now);
     }
-    private static int _seq;
+    private static int _seq, _given;
+
+    // What FM's template looks for by name besides the player (UseNonLicensedPicture: human, team, the human's team, a competition). Most
+    // of FM's pages have them all; Club > Overview has not, nor has the place off screen a picture is fetched ahead in, and without one of
+    // them no picture comes (0.10.20). Yours are given where the page has none: they say who is looking, not whose picture it is.
+    private static void Give(Bindings.Key key)
+    {
+        string gave = "";
+        foreach (var (name, v) in new[] { ("human", ClubOurs.Human), ("team", ClubOurs.Team), ("comp", ClubOurs.Comp), ("competition", ClubOurs.Comp) })
+        {
+            if (v == null) continue;
+            try
+            {
+                var k = key; var at = Fm.Span(name);
+                if (Fm.B.FindContext(ref k, ref at).IsValid()) continue;
+                k = key; at = Fm.Span(name);
+                Fm.B.Set(ref k, ref at, v);
+                gave += " " + name;
+            }
+            catch (Exception e) { Error("context " + name, e); }
+        }
+        if (gave != "" && _given++ < 3) Out.Line("faces: given to FM's picture, the page having none:" + gave);
+    }
 
     private static void Started(float now)
     {

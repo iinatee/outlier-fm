@@ -12,8 +12,8 @@ namespace Outlier;
 // something differs from the last line. Read-only.
 internal static class NavGeo
 {
-    private static VisualElement _top;
-    internal static VisualElement Top => _top;   // the root of the panel FM's screens are in
+    private static VisualElement _top, _opened;   // _opened: the last one opened; it may join its panel only after that
+    internal static VisualElement Top => _top ??= _opened?.panel?.visualTree;   // the root of the panel FM's screens are in
     private static string _screen = "?", _last;
     private static readonly List<float> Due = new();
     private static int _lines;
@@ -21,6 +21,7 @@ internal static class NavGeo
     public static void Opened(VisualElement screen)
     {
         if (screen == null) return;
+        _opened = screen;
         _top = screen.panel?.visualTree ?? _top;
         _screen = string.IsNullOrEmpty(screen.name) ? screen.GetType().Name : screen.name;
         float now = Time.realtimeSinceStartup;

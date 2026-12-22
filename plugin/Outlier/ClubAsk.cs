@@ -108,6 +108,15 @@ internal sealed class ClubAsk
             sink(o);
         }, counts, at);
 
+    // All the words of a text with links in it (Str gives the first link's alone: right for a name, not for a sentence)
+    internal static string Whole(TypedValue v)
+    {
+        try { string s = v?.AsString() ?? ""; return ClubRead.Said(ManagerPlan.Prose(s.IndexOf('\x02') >= 0 ? s : Fm.Text(s)).Replace("\n", " ")); }
+        catch { return ""; }
+    }
+    public void Words(TypedValue from, string path, Action<string> sink, bool counts = true, Place at = null) =>
+        Ask(from, path, v => sink(Whole(v)), counts, at);
+
     internal static string Str(TypedValue v) { try { return (Fm.Text(v?.AsString() ?? "") ?? "").Trim(); } catch { return ""; } }
     internal static double Number(TypedValue v) { var x = Fm.Num(v); return x == null || double.IsInfinity(x.Value) ? double.NaN : x.Value; }
     internal static bool Yes(TypedValue v) { double x = Number(v); return !double.IsNaN(x) ? x != 0 : Str(v).Equals("true", StringComparison.OrdinalIgnoreCase); }
@@ -133,7 +142,15 @@ internal sealed class ClubAsk
     {
         var p = new Place();
         var b = BindingUtils.BuildRequest(Fm.B, club);
-        void Set(string name, TypedValue v) { if (v == null) return; p.Held.Add(v); b = b.AddContext(Fm.Span(name), v); }
+        // FM tells whoever listens as a value is set, and what they throw comes back here (0.10.20: another club's page was given up over
+        // one). The value is set by then.
+        void Set(string name, TypedValue v)
+        {
+            if (v == null) return;
+            p.Held.Add(v);
+            try { b = b.AddContext(Fm.Span(name), v); }
+            catch (Exception e) { if (_notes++ < 8) Out.Line($"clubask: '{name}' set, but: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }
+        }
         Set("club", club); Set("teamcontainer", club); Set("team", team); Set("year", year);
         // What else FM looks for by name before it sends an ask (tools/fm-names/reference-contexts.txt); the values are those of its own pages
         Set("human", ClubOurs.Human); Set("newscontextteam", team);
@@ -147,9 +164,11 @@ internal sealed class ClubAsk
 
     // ---- read the same way by both pages ------------------------------------------------------------------------------------------
 
-    internal static void Honours(ClubAsk a, TypedValue club, List<Trophy> into) =>
+    // known: FM has answered, be it with none
+    internal static void Honours(ClubAsk a, TypedValue club, List<Trophy> into, Action known) =>
         a.List(club, "HistoryHonours.HistoryHonoursList", rows =>
         {
+            known();
             into.Clear();
             foreach (var r in rows)
             {
@@ -169,8 +188,14 @@ internal sealed class ClubAsk
     internal static void Seasons(ClubAsk a, TypedValue club, List<LeagueYear> into, bool counts = true, Place at = null, Action known = null, string how = null) =>
         a.List(club, "LeagueHistory", rows =>
         {
+            // FM's list is one of clubs (this one, then the one compared with), each a list of its seasons
+            int clubs = 0;
+            foreach (var one in rows) if (Fm.AsList(one) is { } l)
+            {
+                if (clubs++ == 0) { rows = new(); for (int i = 0, n = Fm.N(l); i < n; i++) if (Fm.AsTyped(l[i]) is { } t) rows.Add(t); }
+            }
             if (rows.Count == 0 || how != null && into.Count > 0) return;
-            if (_ways++ < 4) Out.Line($"{a._page}: {rows.Count} league places, asked {how ?? "with no club to compare with"}");
+            if (_ways++ < 4) Out.Line($"{a._page}: {rows.Count} league places of {clubs} clubs, asked {how ?? "with no club to compare with"}");
             into.Clear();
             foreach (var r in rows.Skip(Math.Max(0, rows.Count - 26)))
             {
@@ -201,13 +226,23 @@ internal sealed class ClubAsk
 internal static class ClubOurs
 {
     private const string Path = "game.GameCurrentManagerClubTeam";
-    internal static TypedValue Club, Human;
+    internal static TypedValue Club, Human, Team, Comp;   // Team: the one you manage; Comp: its division
     private static bool _asked, _stale;
     private static float _at, _next;
-    private static int _tries;
+    private static int _tries, _voids;
 
-    internal static void NewSave() { Club = Human = null; _asked = _stale = false; _tries = 0; }
+    internal static void NewSave() { Club = Human = Team = Comp = null; _asked = _stale = false; _tries = _voids = 0; }
     internal static void Stale() { _stale = true; _tries = 0; }   // a new job comes with a Continue
+
+    // FM said nothing about the club as it was read ahead (a few seconds after a save was loaded over another): asked for afresh
+    internal static void Void(float now)
+    {
+        if (_voids++ > 6) return;
+        Club = null; _asked = false; _tries = 0; _next = now + 3f;
+    }
+
+    // The club behind what FM calls a page's teamcontainer when it is your own team
+    internal static bool IsTeam(TypedValue team) { try { return Club != null && Team != null && team != null && Team.Equals(team); } catch { return false; } }
 
     internal static bool Is(TypedValue club) { try { return Club != null && club != null && Club.Equals(club); } catch { return false; } }
 
@@ -222,6 +257,8 @@ internal static class ClubOurs
         {
             _asked = true; _at = now; _tries++;
             Fm.Once("game.GameCurrentManager", v => { if (v?.Get() != null) Human = Fm.Rewrap(v); });
+            Fm.Once(Path, v => { if (v?.Get() != null) Team = Fm.Rewrap(v); });
+            Fm.Once(Path + ".Club.DomesticDivision", v => { if (v?.Get() != null) Comp = Fm.Rewrap(v); });
             Fm.Once(Path + ".Club", v => { if (v?.Get() == null) return; Club = Fm.Rewrap(v); _asked = _stale = false; });
         }
         return Club != null && !_stale && !_asked;

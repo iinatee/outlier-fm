@@ -31,7 +31,7 @@ internal static class Clubs
         {
             Club = W("Roda JC Kerkrade", "crest"), Nation = W("Netherlands", "flag"), Founded = "1962", Status = "Professional", Reputation = "Worldwide", Finances = "Rich", Mood = "Fairly Determined",
             Ground = "Parkstad Limburg Stadion", Holds = "19,979", Colour = 0xF2CF1D, Ours = true, League = W("Eredivisie", "i_ed"), Place = "2nd", Media = "3rd", Points = 18, Played = 6, Peers = "vs Eredivisie peers",
-            SeasonOf = "2033/34", Older = true, InN = 9, InSum = "\u00a3243M", OutN = 58, OutSum = "\u00a3245M", Crowd = "19,412", Tickets = "14,870", Owner = "Settled", Training = "State of the art", Youth = "Superb", Business = "Extensive",
+            HonoursIn = true, SeasonOf = "2033/34", Older = true, InN = 9, InSum = "\u00a3243M", OutN = 58, OutSum = "\u00a3245M", Crowd = "19,412", Tickets = "14,870", Owner = "Enjoying life at the club", Training = "State of the art", Youth = "Superb", Business = "Extensive",
         };
         f.Kits[0] = new Kit { Back = 0xF2CF1D, Fore = 0x15181C }; f.Kits[1] = new Kit { Back = 0x23272E, Fore = 0xF2CF1D }; f.Kits[2] = new Kit { Back = 0xEDF0F4, Fore = 0x15181C };
         f.Last.AddRange(new[] { G("RKC Waalwijk", "c_rkc", "2 - 0", true, "Eredivisie", "i_ed", "3/9/2033"), G("SC Cambuur", "c_cambuur", "1 - 3", false, "Eredivisie", "i_ed", "7/9/2033"), G("Barcelona", "c_barca", "2 - 0", true, "Champions League", "i_ucl", "11/9/2033"), G("Napoli", "c_napoli", "0 - 2", false, "Champions League", "i_ucl", "14/9/2033"), G("FC Utrecht", "c_utrecht", "2 - 0", true, "Eredivisie", "i_ed", "18/9/2033") });
@@ -66,7 +66,7 @@ internal static class Clubs
 
     internal static ClubFacts Small()
     {
-        var f = new ClubFacts { Club = W("Marske"), Nation = W("England"), Founded = "1956", Status = "Amateur", Reputation = "Local", Finances = "Insecure", Ground = "GER Stadium", Holds = "2,500", League = W("Northern Premier League Division One East"), Place = "14th", Points = 1, Played = 1, SeasonOf = "2026/27", InN = 2, InSum = "\u00a30", OutN = 0, OutSum = "\u00a30", Peers = "" };
+        var f = new ClubFacts { HonoursIn = true, Club = W("Marske"), Nation = W("England"), Founded = "1956", Status = "Amateur", Reputation = "Local", Finances = "Insecure", Ground = "GER Stadium", Holds = "2,500", League = W("Northern Premier League Division One East"), Place = "14th", Points = 1, Played = 1, SeasonOf = "2026/27", InN = 2, InSum = "\u00a30", OutN = 0, OutSum = "\u00a30", Peers = "" };
         f.Kits[0] = new Kit { Back = 0x111111, Fore = 0x2F7FD6 };
         f.Last.Add(new Game { Opp = W("Stocksbridge Park Steels"), Score = "1 - 1", Comp = W("Northern Premier League"), Result = 0 });
         f.People.Add(new Person { Role = "Manager", P = W("Carl Jarrett"), Player = false, Line = "4-4-2" });
@@ -95,7 +95,7 @@ internal static class Clubs
 
     internal static HistoryFacts BigHistory()
     {
-        var f = new HistoryFacts { Club = W("Roda JC Kerkrade", "crest"), Colour = 0xF2CF1D, Ours = true, Founded = 1962, Now = 2034, Began = 2027, CanCompare = true, Since = "28/11/2026", SeasonsKnown = true, Older = true };
+        var f = new HistoryFacts { HonoursIn = true, Club = W("Roda JC Kerkrade", "crest"), Colour = 0xF2CF1D, Ours = true, Founded = 1962, Now = 2034, Began = 2027, CanCompare = true, Since = "28/11/2026", SeasonsKnown = true, Older = true };
         f.Honours.AddRange(Honours()); f.Seasons.AddRange(Seasons());
         Mark K(string i, string w, string v, string n, string who = null, string pic = "") => new() { Icon = i, What = w, Value = v, Note = n, P = who == null ? null : W(who, pic) };
         f.Marks.AddRange(new[] {
@@ -112,7 +112,7 @@ internal static class Clubs
 
     internal static HistoryFacts SmallHistory()
     {
-        var f = new HistoryFacts { Club = W("Marske"), Founded = 1956, Now = 2027, CanCompare = true, Since = "24/6/2026" };
+        var f = new HistoryFacts { HonoursIn = true, Club = W("Marske"), Founded = 1956, Now = 2027, CanCompare = true, Since = "24/6/2026" };
         f.Honours.Add(T("North Riding Senior Cup", "", "", "2019"));
         f.Seasons.Add(new LeagueYear { Level = 7, Place = 3, Teams = 20, Year = "2024/25", Comp = "Northern Premier League Division One East", CompShort = "NPL East" }); f.Seasons.Add(new LeagueYear { Level = 7, Place = 14, Teams = 20, Year = "2025/26", Comp = "Northern Premier League Division One East", CompShort = "NPL East" });
         f.Marks.Add(new Mark { Icon = "game-concepts-trophy_large", What = "Highest finish" }); f.Bosses.Add(new Boss { P = W("Carl Jarrett"), From = "24/6/2026" });
