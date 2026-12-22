@@ -16,6 +16,7 @@ internal static class Recruits
     private static Prospect P(int seed, int mask, double age, double now, double could, int endYear, double wage, int score = -1, bool ours = false)
     {
         var p = new Prospect { Id = "l:" + seed, Mask = mask, Words = Posn.Of(mask).Pill, Group = Posn.Of(mask).Group, Age = age, End = endYear > 0 ? (endYear, 6, 30) : default, Wage = wage * 1000, WageText = $"\u00a3{wage}K p/w", Ours = ours, Score = score, League = "Eerste Klasse", Peers = 22 };
+        p.Tag = "x";
         p.P.Name = p.P.Raw = First[seed % First.Length] + " " + Names[(seed * 7 + 3) % Names.Length]; p.P.Ref = "";
         p.Club.Name = p.Club.Raw = ours ? "Our Club" : Clubs_[seed % Clubs_.Length];
         if (now >= 0) { p.Now = new DealRule.Stars(now * 2, now * 2); p.Could = new DealRule.Stars(could * 2, could * 2); }
@@ -32,6 +33,15 @@ internal static class Recruits
         p.By = by; p.Lo = lo * 1e6; p.Hi = hi * 1e6; p.Grade = grade; p.Days = days;
         p.ValueText = lo == hi ? $"\u00a3{lo}M" : $"\u00a3{lo}M \u2013 \u00a3{hi}M";
         return p;
+    }
+
+    private static readonly string[] Figures = { "xG", "Shots", "xA", "Key passes", "Crosses", "Prog. passes", "Dribbles", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %", "xG prevented", "Save %", "Clean sheets" };
+
+    // every page with every club, at the size of Nathan's screen beside the side list, and at the least Outlier's takes
+    internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889)
+    {
+        foreach (var (n, f, v) in All()) yield return ("targets-" + n, TargetsPlan.Build(f, v, w, h));
+        foreach (var (n, f, _) in All()) if (n is not ("scouted" or "nobody")) { yield return ("scouting-" + n, ScoutingPlan.Build(f, w, h)); yield return ("seasons-" + n, SeasonsPlan.Build(f, w, h)); yield return ("deals-" + n, DealsPlan.Build(f, w, h)); }
     }
 
     internal static Recruiting Full()
@@ -61,7 +71,7 @@ internal static class Recruits
         F(T(s++, 16, By.Data, 24, -1, -1, 2036, 31, 22, 27, 90)); F(T(s++, 16, By.Scouts, 27, 2, 2.5, 2038, 49.7, 7.4, 7.4, -1, "B+", 3)); F(T(s++, 16, By.Scouts, 26, 3, 3, 2036, 74.5, 41, 56, -1, "B-", 4));
         F(T(s++, 16384, By.Data, 23, -1, -1, 2037, 44, 38, 45, 93)); F(T(s++, 16384, By.Scouts, 28, 3, 3, 2037, 110, 47, 47, -1, "A-", 0)); F(T(s++, 16384, By.Scouts, 29, 3, 3, 2037, 82, 31, 47, -1, "A-", 0));
         F(T(s++, 8192, By.Data, 22, -1, -1, 2038, 58, 60, 70, 94)); F(T(s++, 8192, By.Scouts, 26, 2.5, 2.5, 2036, 26.8, 19, 19, 62, "B-", 5)); F(T(s++, 8192, By.Scouts, 25, 3, 3, 2036, 88.7, 27, 40, -1, "B-", 0)); F(T(s++, 2048, By.Scouts, 18, 2, 4.5, 2036, 5.8, 9.2, 10.5, -1, "A-", 9));
-        f.Hunts.Add(new Hunt { Name = "Central Europe", Where = "Any position", Who = "2 scouts", Found = 7, State = "Plenty of finds" }); f.Hunts.Add(new Hunt { Name = "Netherlands", Where = "Left wing-back", Who = "1 scout", Found = 3, State = "A few finds" });
+        f.Hunts.Add(new Hunt { Name = "Central Europe", Where = "Any position", Who = "2 scouts", Found = 7, State = "Plenty of finds" }); f.Hunts.Add(new Hunt { Name = "Netherlands", Where = "Left wing-back", Mask = 64, Who = "1 scout", Found = 3, State = "A few finds" });
         f.Hunts.Add(new Hunt { Name = "VriendenLoterij Eredivisie and Keuken Kampioen Divisie", Where = "Any position", Who = "1 scout", Found = 2, State = "A few finds" }); f.Hunts.Add(new Hunt { Name = "Tweede Divisie", Where = "Any position", Who = "1 scout", Found = 0, State = "Nothing found yet", Struggling = true });
         for (int i = 0; i < 10; i++) { var c = new Spotter { Job = i == 0 ? "Chief Scout" : "Scout", Ability = 17 - i % 8, Potential = 16 - i % 5, On = i < 5 ? f.Hunts[i % 4].Name : "", Tasks = i < 5 ? 1 : 0 }; c.P.Name = c.P.Raw = First[(i * 5 + 2) % 26] + " " + Names[(i * 3 + 1) % 25]; c.P.Ref = ""; f.Scouts.Add(c); }
         Dealing D(Prospect p, bool into, string fee, string more, string status, bool answer, bool talks) { var d = new Dealing { In = into, Fee = fee, FeeMore = more, Status = status, Answer = answer, Offer = "x", Talks = talks ? "y" : "" }; Copy(p, d.P); d.Club.Name = into ? p.Club.Name : "Kirkford Town"; f.Deals.Add(d); return d; }
@@ -69,12 +79,13 @@ internal static class Recruits
         for (int i = 0; i < 9; i++) { var w = new Wanted { Words = Posn.All[i + 1].Pill, Mask = Posn.All[i + 1].Mask, As = i % 2 == 0 ? "Regular Starter" : "Squad Player", Count = 12 - i }; w.Club.Name = Clubs_[i % 8]; f.Wanted.Add(w); }
         f.WantedAll = 38; f.LeagueDeals = 74; f.LeagueSpent = 470e6;
         f.Plan.Add(new PlanBook.Entry { Id = f.Found[0].Id, Name = f.Found[0].P.Name, Mask = 128, Season = 2034, Born = 2013, Wage = "\u00a325.7K" });
+        f.ClubRef = f.TeamRef = "x"; f.Measures = Figures;
         RecruitRule.Settle(f); RecruitRule.Share(f);
         return f;
     }
     private static void Copy(Prospect a, Prospect b)
     {
-        b.Id = a.Id; b.P.Name = a.P.Name; b.P.Raw = a.P.Raw; b.P.Ref = ""; b.Mask = a.Mask; b.Words = a.Words; b.Age = a.Age; b.Wage = a.Wage; b.WageText = a.WageText; b.ValueText = a.ValueText; b.Lo = a.Lo; b.Hi = a.Hi; b.Club.Name = a.Club.Name;
+        b.Id = a.Id; b.Tag = a.Tag; b.P.Name = a.P.Name; b.P.Raw = a.P.Raw; b.P.Ref = ""; b.Mask = a.Mask; b.Words = a.Words; b.Age = a.Age; b.Wage = a.Wage; b.WageText = a.WageText; b.ValueText = a.ValueText; b.Lo = a.Lo; b.Hi = a.Hi; b.Club.Name = a.Club.Name;
     }
 
     internal static Recruiting Sparse()
@@ -85,6 +96,7 @@ internal static class Recruits
         foreach (int m in new[] { 1, 16, 16, 128, 1024, 4096, 16384 }) f.Own.Add(P(s++, m, 31, s % 2 == 0 ? 2 : -1, 2, s % 3 == 0 ? 0 : 2027, 0.45, -1, true));
         RecruitRule.Join(f, T(90, 16384, By.Shortlist, double.NaN, -1, -1, 0, double.NaN, double.NaN, double.NaN));
         f.Found[0].ValueText = ""; f.Found[0].WageText = "";
+        f.ClubRef = f.TeamRef = "x"; f.Measures = Figures;
         RecruitRule.Settle(f); RecruitRule.Share(f);
         return f;
     }

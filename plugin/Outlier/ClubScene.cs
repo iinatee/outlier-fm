@@ -34,10 +34,17 @@ internal sealed class Bx
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
     public bool Scrolls;
+    public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
+    public FmAct Act;                          // one of FM's own buttons: fills the box
+    public string Pick;                        // a row that can be the chosen one ("sel:" and what it stands for): ClubView.Pick lights it, nothing is made again
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
 }
+
+// An action of FM's on a player, team or club (its number in FM.GamePlugin.ActionID): FM makes the button, says what it is called
+// and whether it can be done, and does it. Id 0: FM's whole menu for the player. Text: what stands there without the game.
+internal sealed class FmAct { public uint Id; public object On; public string Text = ""; public bool Main; }
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
 internal sealed class Named

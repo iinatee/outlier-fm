@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using Outlier;
@@ -14,8 +15,11 @@ using Outlier;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
-foreach (var (name, page) in Clubs.Pages())
+string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()))
 {
+    if (only != null && !name.StartsWith(only)) continue;
+    Look.Pick = page.Pick?.Split('\n');
     var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px'>");
     Html(html, page, pics);
     File.WriteAllText(Path.Combine(to, name + ".html"), html + "</body>");
@@ -40,7 +44,9 @@ static void Lines(StringBuilder t, StringBuilder o, Bx b, int depth, string tile
 static void Html(StringBuilder o, Bx b, string pics)
 {
     var s = new StringBuilder($"left:{b.X}px;top:{b.Y}px;width:{b.W}px;height:{b.H}px;");
-    if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
+    bool chosen = b.Pick != null && Look.Pick?.Contains(b.Pick) == true;
+    if (chosen) s.Append("background:#2B3D52;box-shadow:inset 3px 0 #F0479E;");
+    else if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
     if (b.Edge is { } e) s.Append($"border:1px solid {C(e, b.EdgeA)};");
     if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
     if (b.Text != null || b.Scrolls) s.Append("overflow:hidden;");
@@ -52,11 +58,26 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
     if (b.Icon != null) o.Append("<svg class=hi viewBox='0 0 16 22' fill='#9AA6B5'><circle cx='8' cy='7' r='3.2'/><path d='M2 16.5c0-3.3 2.500-5 6-5s6 1.700 6 5z'/></svg>");
     if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
+    if (b.Stars.Known) for (int i = 0; i < 5; i++) o.Append($"<svg class=star style='position:absolute;left:{i * 14}px;top:0' width=16 height=16 viewBox='0 0 16 16'>{Look.Star(b.Stars.Class(i))}</svg>");
+    if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#7EA3CC" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#202B38")};border-radius:4px'><span style='text-align:center;font-size:15.5px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Text != null)
         o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");
     if (b.Kids != null) foreach (var k in b.Kids) Html(o, k, pics);
     o.Append("</div>");
+}
+
+static class Look
+{
+    internal static string[] Pick;
+    const string P = "M8 1.2l2 4.6 5 .4-3.800 3.200 1.200 4.900L8 11.700l-4.400 2.600 1.200-4.900L1 6.200l5-.4z";
+    // by FM's class for it: gold what is sure, pale what may be
+    internal static string Star(string c)
+    {
+        double now = c.StartsWith("ability-max") ? 1 : c.StartsWith("ability-half") ? 0.5 : 0, may = c.Contains("level-full") ? 1 : c.Contains("level-half") ? (now > 0 ? 1 : 0.5) : now;
+        string id = "s" + (int)(now * 2) + (int)(may * 2);
+        return $"<defs><clipPath id={id}a><rect width='{16 * now}' height=16 /></clipPath><clipPath id={id}b><rect width='{16 * may}' height=16 /></clipPath></defs><path d='{P}' fill='#3A4656'/><path d='{P}' fill='#D9C79A' clip-path='url(#{id}b)'/><path d='{P}' fill='#F5B335' clip-path='url(#{id}a)'/>";
+    }
 }
 
 sealed class Svg : IPen

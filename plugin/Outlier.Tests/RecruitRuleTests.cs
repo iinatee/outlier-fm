@@ -120,7 +120,7 @@ public class RecruitRuleTests
     {
         var f = Recruits.Full(); var l = RecruitRule.Issues(f, 4);
         Assert.Equal(4, l.Count);
-        Assert.Contains(l, i => i.Title == "Defensive midfield is your weakest place");
+        Assert.Contains(l, i => i.Title == "Your weakest position" && i.At.At.Key == "DM");
         Assert.Contains(l, i => i.Title == "Only two left wing-backs");
         Assert.All(l, i => Assert.False(i.Why == "" || i.Why.Contains("  ")));
         Assert.Equal(l.Count, l.Select(i => i.Title).Distinct().Count());

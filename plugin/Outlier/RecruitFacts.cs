@@ -48,7 +48,9 @@ internal sealed class Need
     public string Why = "";
 }
 
-internal sealed class Hunt { public string Name = "", Where = "", Who = "", State = ""; public int Found = -1, Near = -1; public bool Struggling, Done; }
+internal sealed class Hunt { public int Mask;                  // the positions it looks for, 0: any
+    public string Name = "", Where = "", Who = "", State = ""; public int Found = -1, Near = -1; public bool Struggling, Done;
+}
 internal sealed class Spotter { public readonly Named P = new(); public string Job = "", On = ""; public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }
 
 // A deal under way
@@ -78,6 +80,8 @@ internal sealed class Purse
 internal sealed class Recruiting
 {
     public string Club = "", Formation = "", Season = "";
+    public string[] Measures = Array.Empty<string>();              // what each percentile of a player is of
+    public object ClubRef, TeamRef;                                // FM's own, for FM's buttons
     public (int Year, int Month, int Day) Today;
     public readonly Purse Purse = new();
     public readonly List<Prospect> Own = new(), Found = new();     // Found: one entry a player, whoever found him or her

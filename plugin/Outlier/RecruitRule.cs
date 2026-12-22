@@ -32,7 +32,8 @@ internal static class RecruitRule
     internal static string Of(string name) => name.EndsWith("s", StringComparison.OrdinalIgnoreCase) ? name + "\u2019" : name + "\u2019s";
     private static readonly string[] Small_ = { "No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" };
     internal static string Count(int n) => n >= 0 && n < Small_.Length ? Small_[n] : n.ToString(Inv);
-    internal static string StarText(double v) => double.IsNaN(v) ? "" : v.ToString("0.#", Inv) + (v == 1 ? " star" : " stars");
+    internal static string StarText(double v) => double.IsNaN(v) ? "" : Half(v).ToString("0.#", Inv) + (Half(v) == 1 ? " star" : " stars");
+    private static double Half(double v) => Math.Round(v * 2) / 2;          // as the stars are drawn
     internal static string Money(double v, string sign) => double.IsNaN(v) ? "-" : (v < 0 ? "\u2212" : "") + OfferFigures.Short(Math.Abs(v), sign);
     private static readonly string[] Months = { "", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
     internal static string MonthYear((int Year, int Month, int Day) d) => d.Year <= 0 ? "" : d.Month is >= 1 and <= 12 ? $"{Months[d.Month]} {d.Year}" : d.Year.ToString(Inv);
@@ -81,7 +82,7 @@ internal static class RecruitRule
         for (int i = 0; i < f.Needs.Count; i++)
         {
             var n = f.Needs[i];
-            n.State = n.Urgency >= 1.2 && i == 0 ? 3 : n.Urgency >= 1.2 ? 2 : n.Urgency >= 0.15 ? 1 : 0;
+            n.State = n.Urgency >= 1.2 && i == 0 ? 3 : n.Urgency >= 0.9 ? 2 : n.Urgency >= 0.15 ? 1 : 0;
         }
     }
 
@@ -277,8 +278,9 @@ internal static class RecruitRule
         if (best != null) l.Add(("Data score", $"{Math.Min(99, best.Score + 1)} or more", $"{best.Last} has {best.Score}"));
         var (from, to) = Peak(n.At.Group);
         l.Add(("Age", $"Under {from} to grow, {from} to {to} to play now", "The best years here"));
-        if (!double.IsNaN(purse.Transfer)) l.Add(("Price", $"Up to {Money(purse.Transfer, purse.Sign)}", "Your transfer budget"));
-        if (!double.IsNaN(purse.Wages)) l.Add(("Wage", $"Up to {Money(purse.Wages, purse.Sign)} {purse.Per}".Trim(), "What is left of the wages"));
+        if (!double.IsNaN(purse.Transfer)) l.Add(purse.Transfer > 0 ? ("Price", $"Up to {Money(purse.Transfer, purse.Sign)}", "Your transfer budget") : ("Price", "A free transfer or a loan", "Nothing is left of the transfer budget"));
+        if (!double.IsNaN(purse.Wages)) l.Add(purse.Wages > 0 ? ("Wage", $"Up to {Money(purse.Wages, purse.Sign)} {purse.Per}".Trim(), "What is left of the wages")
+            : ("Wage", "None, until wages are freed", purse.Wages < 0 ? $"You pay {Money(-purse.Wages, purse.Sign)} {purse.Per} too much".Replace("  ", " ") : "Nothing is left of the wages"));
         return l;
     }
 
@@ -337,11 +339,11 @@ internal static class RecruitRule
             else if (ReferenceEquals(n, weak) && n.State > 0)
             {
                 var first = here[0];
-                l.Add(new Issue { At = n, Much = 4, Title = $"{n.At.Title} is your weakest place", Why = $"{Upper(StarText(n.Stars))}, and " + (first.End.Year > 0 && Gap(f.Today, first.End) <= 33 ? $"{Of(first.Last)} contract ends in {first.End.Year}." : Aim(n) + ".") });
+                l.Add(new Issue { At = n, Much = 4, Title = "Your weakest position", Why = $"{Upper(StarText(n.Stars))}, and " + (first.End.Year > 0 && Gap(f.Today, first.End) <= 33 ? $"{Of(first.Last)} contract ends in {first.End.Year}." : Aim(n) + ".") });
             }
             if (here.Count > 0 && here.Count < (n.At.Mask == 1 ? 2 : n.Places * 2 + (n.Places > 1 ? -1 : 0)) || here.Count > 0 && here.Count <= n.Places * 2 && here[0].Injured)
                 l.Add(new Issue { At = n, Much = here[0].Injured ? 3.5 : 3, Title = $"Only {Count(here.Count).ToLowerInvariant()} {(here.Count == 1 ? n.At.One : n.At.Many)}", Why = here[0].Injured ? $"{here[0].Last} is injured, and {Aim(n)}." : Upper(Aim(n)) + "." });
-            if (next != null) l.Add(new Issue { At = n, Much = 2.5, Title = $"{Count(next.Count())} {n.At.Many} finish in {next.Key}", Why = "Renew one or two before they can talk to other clubs." });
+            if (next != null) l.Add(new Issue { At = n, Much = 2.5, Title = $"{Count(next.Count())} {n.At.Many} finish in {next.Key}", Why = "Renew some before other clubs step in." });
             else foreach (var p in soon.Take(2))
                 l.Add(new Issue { At = n, Much = here.IndexOf(p) < n.Places ? 3.8 : 2, Title = $"{p.Last} leaves in {MonthOf(p.End)}", Why = $"Your {Rank(here.IndexOf(p), n.At.One)}. {Upper(Aim(n))}." });
         }
@@ -349,6 +351,17 @@ internal static class RecruitRule
     }
     private static string Rank(int i, string one) => i == 0 ? "first choice" : i < 5 ? $"{new[] { "", "second", "third", "fourth", "fifth" }[i]} {one}" : one;
     internal static string Upper(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+    // How long the scouting money lasts at this season's rate: a month's spending, the months left, and when that is
+    internal static (double Rate, double Months, string Until) Lasts(Purse p, (int Year, int Month, int Day) today)
+    {
+        if (double.IsNaN(p.Scouting) || double.IsNaN(p.ScoutedThisSeason) || p.ScoutedThisSeason <= 0 || today.Year <= 0) return (double.NaN, double.NaN, "");
+        double gone = Math.Max(1, (today.Month + 12 - 7) % 12 + today.Day / 30.0), rate = p.ScoutedThisSeason / gone, left = Math.Max(0, p.Scouting) / rate;
+        if (left >= 24) return (rate, left, "2 years and more");
+        int m = (int)Math.Floor(left); var end = today.Month - 1 + m;
+        return (rate, left, m == 0 ? "Less than a month" : $"{(m == 1 ? "1 month" : $"{m} months")}, to {Months[end % 12 + 1]}");
+    }
+    internal static string Aone(string one) => ("aeio".IndexOf(one[0]) >= 0 ? "an " : "a ") + one;
 
     // ---- deals -----------------------------------------------------------------------------------------------------------------------------
 

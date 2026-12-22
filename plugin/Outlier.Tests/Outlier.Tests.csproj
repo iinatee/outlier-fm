@@ -61,6 +61,11 @@
     <Compile Include="../Outlier/RecruitFacts.cs" Link="Plugin/RecruitFacts.cs" />
     <Compile Include="../Outlier/PlanBook.cs" Link="Plugin/PlanBook.cs" />
     <Compile Include="../Outlier/RecruitRule.cs" Link="Plugin/RecruitRule.cs" />
+    <Compile Include="../Outlier/RecruitDraw.cs" Link="Plugin/RecruitDraw.cs" />
+    <Compile Include="../Outlier/TargetsPlan.cs" Link="Plugin/TargetsPlan.cs" />
+    <Compile Include="../Outlier/ScoutingPlan.cs" Link="Plugin/ScoutingPlan.cs" />
+    <Compile Include="../Outlier/SeasonsPlan.cs" Link="Plugin/SeasonsPlan.cs" />
+    <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
   </ItemGroup>
