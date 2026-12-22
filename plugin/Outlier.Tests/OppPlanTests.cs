@@ -48,43 +48,65 @@ public class OppPlanTests
     }
 
     [Fact]
-    public void Words_when_nothing_is_known()
+    public void Points_when_nothing_is_known()
     {
-        var w = OppPlan.Words(new List<OppPlan.Shape>(), new List<OppPlan.Shape>());
-        Assert.Equal(new[] { "No formation figures for this season yet." }, w);
+        var w = OppPlan.Points(new List<OppPlan.Shape>(), new List<OppPlan.Shape>());
+        Assert.Equal(new[] { ("This season", "No formation figures yet") }, w);
     }
 
     [Fact]
-    public void Words_name_the_main_shape_the_best_and_the_worst()
+    public void Points_name_the_main_shape_the_best_and_the_worst()
     {
         var with = OppPlan.Order(new[] { S("4-4-2 Diamond Narrow", 900, 6, 10), S("4-3-3 DM Wide", 360, 6, 4), S("5-3-2", 60, 2, 0) });
         var without = OppPlan.Order(new[] { S("4-4-2", 900, 3), S("4-5-1", 360, 4) });
-        var w = OppPlan.Words(with, without);
-        Assert.Equal(3, w.Count);
-        Assert.Equal("Mostly 4-4-2 Diamond Narrow with the ball: 68% of their minutes, 10 starts. Also 4-3-3 DM Wide (27%).", w[0]);
-        Assert.Equal("They create most in 4-3-3 DM Wide: 1.50 clear-cut chances a 90.", w[1]);
-        Assert.Equal("Without the ball mostly 4-4-2 (71%); they concede most in 4-5-1 (1.00 clear-cut chances a 90), least in 4-4-2 (0.30).", w[2]);
+        var w = OppPlan.Points(with, without);
+        Assert.Equal(4, w.Count);
+        Assert.Equal(("With the ball", "Mostly 4-4-2 Diamond Narrow (68% of minutes, 10 starts); also 4-3-3 DM Wide (27%)"), w[0]);
+        Assert.Equal(("Creating", "Most in 4-3-3 DM Wide: 1.50 clear-cut chances a 90"), w[1]);
+        Assert.Equal(("Without the ball", "Mostly 4-4-2 (71% of minutes)"), w[2]);
+        Assert.Equal(("Conceding", "Most in 4-5-1 (1.00 a 90), least in 4-4-2 (0.30)"), w[3]);
     }
 
     [Fact]
-    public void Words_for_one_shape_only()
+    public void Points_for_one_shape_only()
     {
         var with = OppPlan.Order(new[] { S("4-2-3-1", 450, 5, 5) });
         var without = OppPlan.Order(new[] { S("4-4-1-1", 450, 2) });
-        var w = OppPlan.Words(with, without);
-        Assert.Equal("Always 4-2-3-1 with the ball so far, 5 starts.", w[0]);
-        Assert.Equal("1.00 clear-cut chances created a 90 in 4-2-3-1.", w[1]);
-        Assert.Equal("Always 4-4-1-1 without the ball; 0.40 clear-cut chances conceded a 90 in 4-4-1-1.", w[2]);
+        var w = OppPlan.Points(with, without);
+        Assert.Equal(("With the ball", "Always 4-2-3-1 so far (5 starts)"), w[0]);
+        Assert.Equal(("Creating", "1.00 clear-cut chances a 90 in 4-2-3-1"), w[1]);
+        Assert.Equal(("Without the ball", "Always 4-4-1-1 so far"), w[2]);
+        Assert.Equal(("Conceding", "0.40 clear-cut chances a 90 in 4-4-1-1"), w[3]);
     }
 
     [Fact]
-    public void Words_leave_out_a_small_second_shape_and_unrated_rates()
+    public void Points_leave_out_a_small_second_shape_and_unrated_rates()
     {
         var with = OppPlan.Order(new[] { S("4-4-2", 900, 5, 1), S("4-3-3", 80, 3, 0) });
-        var w = OppPlan.Words(with, new List<OppPlan.Shape>());
+        var w = OppPlan.Points(with, new List<OppPlan.Shape>());
         Assert.Equal(2, w.Count);
-        Assert.Equal("Mostly 4-4-2 with the ball: 92% of their minutes, 1 start.", w[0]);
-        Assert.Equal("0.50 clear-cut chances created a 90 in 4-4-2.", w[1]);
+        Assert.Equal(("With the ball", "Mostly 4-4-2 (92% of minutes, 1 start)"), w[0]);
+        Assert.Equal(("Creating", "0.50 clear-cut chances a 90 in 4-4-2"), w[1]);
+    }
+
+    [Fact]
+    public void Points_fit_one_line_at_21_9_for_Nathans_opposition()
+    {
+        // FC Groningen in Nathan's 0.10.12 log: the longest point must fit the 586-unit text column at 12 px (0.6 em a
+        // character, OppPlan.NameSize's regular face)
+        var with = OppPlan.Order(new[] { S("4-4-2 Diamond Narrow", 1592, 20, 26), S("4-2-3-1 DM AM Wide", 172, 0, 2), S("5-2-1-2 DM AM", 125, 0, 0) });
+        var without = OppPlan.Order(new[] { S("4-4-2 2DM", 1397, 31), S("4-4-2 Diamond Narrow", 195, 2), S("4-2-3-1 DM AM Wide", 172, 1), S("5-2-1-2 DM AM", 125, 1) });
+        foreach (var (_, text) in OppPlan.Points(with, without)) Assert.True(text.Length * 0.6f * 12f <= 586f, text);
+    }
+
+    [Theory]
+    [InlineData("4-4-2 Diamond Narrow", 172f, true, 12f)]
+    [InlineData("4-4-2 Diamond Narrow", 146f, true, 11f)]
+    [InlineData("4-2-3-1 DM AM Wide", 172f, false, 12f)]
+    [InlineData("4-1-2-1-2 DM AM Narrow", 172f, true, 11f)]
+    public void A_formation_name_gets_the_size_it_fits_at(string name, float width, bool bold, float size)
+    {
+        Assert.Equal(size, OppPlan.NameSize(name, width, bold));
     }
 
     [Fact]

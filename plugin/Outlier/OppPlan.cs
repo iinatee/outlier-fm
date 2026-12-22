@@ -52,42 +52,54 @@ internal static class OppPlan
     private static string Pc(float f) => Math.Round(f * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
     internal static string Rate(float v) => float.IsNaN(v) ? "-" : v.ToString("0.00", CultureInfo.InvariantCulture);
 
-    // Plain words: what they mostly play with and without the ball, where they create most, where they concede most.
-    // withBall / without as from Order (the team's own in-possession and out-of-possession shapes).
-    internal static List<string> Words(List<Shape> withBall, List<Shape> without)
+    // In short, under the tables: what they mostly play with and without the ball, where they create most, where they
+    // concede most. 0.10.13 (Nathan 21 Dec 23:56 on 0.10.12, "Not bad. Could be improved I think"; the sentences wrapped
+    // inside a formation name, "least in 4-\n2-3-1 DM AM Wide"): one short point a line, each with its key on the left
+    // (Key, Text), short enough for one line at 21:9 (OppShape shows each on one line, never wrapped).
+    internal static List<(string Key, string Text)> Points(List<Shape> withBall, List<Shape> without)
     {
-        var w = new List<string>();
-        if (withBall.Count == 0 && without.Count == 0) { w.Add("No formation figures for this season yet."); return w; }
+        var w = new List<(string, string)>();
+        if (withBall.Count == 0 && without.Count == 0) { w.Add(("This season", "No formation figures yet")); return w; }
         if (withBall.Count > 0)
         {
             var top = withBall[0];
-            string s = top.Share >= 0.995f ? $"Always {top.Name} with the ball so far" : $"Mostly {top.Name} with the ball: {Pc(top.Share)} of their minutes";
-            if (!float.IsNaN(top.Starts) && top.Starts > 0) s += $", {top.Starts.ToString("0", CultureInfo.InvariantCulture)} start{(top.Starts == 1 ? "" : "s")}";
-            if (withBall.Count > 1 && withBall[1].Share >= 0.2f) s += $". Also {withBall[1].Name} ({Pc(withBall[1].Share)})";
-            w.Add(s + ".");
+            string starts = !float.IsNaN(top.Starts) && top.Starts > 0 ? $"{top.Starts.ToString("0", CultureInfo.InvariantCulture)} start{(top.Starts == 1 ? "" : "s")}" : "";
+            string s = top.Share >= 0.995f ? $"Always {top.Name} so far" + (starts != "" ? $" ({starts})" : "")
+                : $"Mostly {top.Name} ({Pc(top.Share)} of minutes" + (starts != "" ? $", {starts})" : ")");
+            if (withBall.Count > 1 && withBall[1].Share >= 0.2f) s += $"; also {withBall[1].Name} ({Pc(withBall[1].Share)})";
+            w.Add(("With the ball", s));
             var rated = withBall.Where(x => x.Rated).ToList();
             if (rated.Count >= 2)
             {
                 var best = Most(rated);
-                w.Add($"They create most in {best.Name}: {Rate(best.Per90)} clear-cut chances a 90.");
+                w.Add(("Creating", $"Most in {best.Name}: {Rate(best.Per90)} clear-cut chances a 90"));
             }
-            else if (rated.Count == 1) w.Add($"{Rate(rated[0].Per90)} clear-cut chances created a 90 in {rated[0].Name}.");
+            else if (rated.Count == 1) w.Add(("Creating", $"{Rate(rated[0].Per90)} clear-cut chances a 90 in {rated[0].Name}"));
         }
         if (without.Count > 0)
         {
             var top = without[0];
-            string s = top.Share >= 0.995f ? $"Always {top.Name} without the ball" : $"Without the ball mostly {top.Name} ({Pc(top.Share)})";
+            w.Add(("Without the ball", top.Share >= 0.995f ? $"Always {top.Name} so far" : $"Mostly {top.Name} ({Pc(top.Share)} of minutes)"));
             var rated = without.Where(x => x.Rated).ToList();
             if (rated.Count >= 2)
             {
                 var worst = Most(rated);
                 var least = rated.OrderBy(x => x.Per90).ThenBy(x => x.Name, StringComparer.Ordinal).First();
-                s += $"; they concede most in {worst.Name} ({Rate(worst.Per90)} clear-cut chances a 90), least in {least.Name} ({Rate(least.Per90)})";
+                w.Add(("Conceding", $"Most in {worst.Name} ({Rate(worst.Per90)} a 90), least in {least.Name} ({Rate(least.Per90)})"));
             }
-            else if (rated.Count == 1) s += $"; {Rate(rated[0].Per90)} clear-cut chances conceded a 90 in {rated[0].Name}";
-            w.Add(s + ".");
+            else if (rated.Count == 1) w.Add(("Conceding", $"{Rate(rated[0].Per90)} clear-cut chances a 90 in {rated[0].Name}"));
         }
         return w;
+    }
+
+    // The font size (12 or 11) a formation's name fits its cell at: FM's text face is about 0.68 em a character in bold,
+    // 0.6 in regular (0.10.12 shot: "4-4-2 Diamond Nar..." bold 12.5 in a 146-unit cell). 11 when even that is too wide:
+    // the cell then cuts it and the row's tip has it whole.
+    internal static float NameSize(string name, float width, bool bold)
+    {
+        float per = bold ? 0.68f : 0.6f;
+        int n = (name ?? "").Length;
+        return n * per * 12f <= width ? 12f : 11f;
     }
 
     // The rated shape with the most chances a 90 (ties: more minutes, then name).

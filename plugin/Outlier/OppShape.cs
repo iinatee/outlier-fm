@@ -14,10 +14,16 @@ namespace Outlier;
 // above all) leaves the right of its lowest row of tiles empty at 21:9. Outlier puts "How they line up" there: the team's
 // shapes this season with the ball (share of minutes as a bar, starts, clear-cut chances created a 90) and without it
 // (clear-cut chances against them a 90), the shape with the most chances on each side marked, and two or three lines in
-// plain words (OppPlan.Words). FM's own Formation Analysis tab holds the whole of it (Formations.cs).
+// plain words (OppPlan.Points since 0.10.13). FM's own Formation Analysis tab holds the whole of it (Formations.cs).
 // Read only: Team.ExpectedFormations.FormationsUsed.InPossessionFormations / OutPossessionFormations, the lists that tab
 // shows under "Formations Used" (its "Clear Cut Chances For" / "Against"). Shown only where the space is at least MinW
 // wide; a fault takes it away for the session. [Views] NextOpposition.
+// 0.10.13 (Nathan 21 Dec 23:56 on 0.10.12, "Not bad. Could be improved I think"; his shot of FC Groningen): the bold top
+// row cut its name ("4-4-2 Diamond Nar..."), the lower third of the panel stood empty, and the sentences under the tables
+// wrapped inside a formation name ("least in 4-\n2-3-1 DM AM Wide"). Now the figures' columns are narrower so the
+// names have the room (and a name that still would not fit is set a size smaller), up to four shapes a side, and the
+// summary is a block of its own at the foot of the panel under a rule: one short point a line (OppPlan.Points), each with
+// its key on the left, never wrapped.
 internal static class OppShape
 {
     private const string TileName = "TeamReportManagerInformation";   // a tile only the team report's Overview has
@@ -147,7 +153,7 @@ internal static class OppShape
         s.backgroundColor = Base;
         Border(_root, 1f, LineStrong);   // it sits among FM's outlined tiles
         Radius(_root, 6);
-        s.paddingLeft = 14; s.paddingRight = 14; s.paddingTop = 12; s.paddingBottom = 12;
+        s.paddingLeft = PadX; s.paddingRight = PadX; s.paddingTop = 12; s.paddingBottom = 12;
         s.overflow = Overflow.Hidden;
         s.display = DisplayStyle.None;   // until built
         _body = new VisualElement();
@@ -230,11 +236,16 @@ internal static class OppShape
 
     // ---- drawing -------------------------------------------------------------------------------------------------------
 
+    // sizes in UI units: padding, the gap between the two tables, the figures' columns, the summary's key column
+    private const float PadX = 14f, Gap = 18f, MinCol = 70f, StartsCol = 46f, CccCol = 52f, AgstCol = 84f, BarW = 24f, KeyW = 112f;
+
     private static void Build()
     {
         var with = OppPlan.Order(With.Select(r => r.S));
         var without = OppPlan.Order(Without.Select(r => r.S));
         _body.Clear();
+        _body.style.flexDirection = FlexDirection.Column;
+        float colW = (_rect.width - 2 * PadX - Gap) / 2f;
 
         var cap = KeyFindings.Row(_body);
         cap.style.alignItems = Align.Center; cap.style.marginBottom = 10; cap.style.flexShrink = 0;
@@ -244,23 +255,40 @@ internal static class OppShape
 
         var cols = KeyFindings.Row(_body);
         cols.style.flexShrink = 0;
-        var left = Col(cols); left.style.marginRight = 18;
+        var left = Col(cols); left.style.marginRight = Gap;
         var right = Col(cols);
-        Table(left, "WITH THE BALL", with, true);
-        Table(right, "WITHOUT THE BALL", without, false);
+        var sizes = new List<string>();
+        var points = OppPlan.Points(with, without);
+        // shapes a table: up to 4, fewer where the panel is lower (caption 26, title and headings 38, "+N more" 19, the
+        // spacer 8, the summary 8 + 19 a point, the padding 24; 26 a row), never under 2
+        int shown = Math.Clamp((int)((_rect.height - 24f - 26f - 38f - 19f - 8f - 8f - 19f * points.Count) / 26f), 2, MaxShown);
+        Table(left, "WITH THE BALL", with, true, colW - MinCol - StartsCol - CccCol, sizes, shown);
+        Table(right, "WITHOUT THE BALL", without, false, colW - MinCol - AgstCol, sizes, shown);
 
-        var words = OppPlan.Words(with, without);
-        var wbox = new VisualElement();
-        wbox.style.marginTop = 10; wbox.style.flexShrink = 1;
-        _body.Add(wbox);
-        foreach (var line in words)
+        // the summary at the panel's foot, under a rule: one point a line, its key on the left
+        var spacer = new VisualElement();
+        spacer.style.flexGrow = 1; spacer.style.minHeight = 8;
+        _body.Add(spacer);
+        var sum = new VisualElement();
+        sum.style.flexShrink = 0;
+        sum.style.borderTopWidth = 1; sum.style.borderTopColor = Line;
+        sum.style.paddingTop = 7;
+        _body.Add(sum);
+        foreach (var (key, text) in points)
         {
-            var l = Lbl(wbox, line, 12.5f, Soft);
-            l.style.whiteSpace = WhiteSpace.Normal;
-            l.style.marginBottom = 3;
+            var r = KeyFindings.Row(sum);
+            r.style.height = 19; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
+            r.pickingMode = PickingMode.Position;
+            var k = Lbl(Cell(r, KeyW, false), key.ToUpperInvariant(), 10, Muted, true);
+            k.style.letterSpacing = 0.6f;
+            var v = Lbl(Cell(r, 0, false), text, 12, Soft);
+            Fill(v);   // one line: never wrapped inside a name (the tip has it whole, should a narrower screen cut it)
+            string k0 = key, t0 = text;
+            Tip.Add(r, (_, __) => new Tip.Info { Title = k0, Accent = Hex(0x9DB9DA), Note = t0 });
         }
         if (!_shown) { _shown = true; _root.style.display = DisplayStyle.Flex; Fade.Reveal(_root, 0.16f); }
-        Note($"built: with the ball {string.Join(", ", with.Select(x => $"{x.Name} {x.Min:0}' {x.Starts:0} st {x.Ccc:0} ccc"))}; without {string.Join(", ", without.Select(x => $"{x.Name} {x.Min:0}' {x.Ccc:0} ccc"))}");
+        Note($"built: with the ball {string.Join(", ", with.Select(x => $"{x.Name} {x.Min:0}' {x.Starts:0} st {x.Ccc:0} ccc"))}; without {string.Join(", ", without.Select(x => $"{x.Name} {x.Min:0}' {x.Ccc:0} ccc"))}; "
+            + $"name cells {colW - MinCol - StartsCol - CccCol:0} / {colW - MinCol - AgstCol:0} wide{(sizes.Count > 0 ? ", set at 11: " + string.Join(", ", sizes) : "")}; up to {shown} shapes a side; {points.Count} points");
     }
 
     private static VisualElement Col(VisualElement parent)
@@ -271,24 +299,25 @@ internal static class OppShape
         return c;
     }
 
-    private const int Shown = 3;
+    private const int MaxShown = 4;
 
-    private static void Table(VisualElement parent, string title, List<OppPlan.Shape> shapes, bool ball)
+    private static void Table(VisualElement parent, string title, List<OppPlan.Shape> shapes, bool ball, float nameW, List<string> sizes, int shown)
     {
+        float cccW = ball ? CccCol : AgstCol;
         var h = Lbl(parent, title, 10.5f, Muted, true);
         h.style.letterSpacing = 0.8f; h.style.marginBottom = 4;
         var head = KeyFindings.Row(parent);
         head.style.height = 20; head.style.alignItems = Align.Center;
         head.style.borderBottomWidth = 1; head.style.borderBottomColor = Line;
         HeadCell(head, "FORMATION", 0, false);
-        HeadCell(head, "MINUTES", 88, true);
-        if (ball) HeadCell(head, "STARTS", 48, true);
-        HeadCell(head, ball ? "CCC /90" : "CCC AGST /90", ball ? 58 : 84, true);
+        HeadCell(head, "MINUTES", MinCol, true);
+        if (ball) HeadCell(head, "STARTS", StartsCol, true);
+        HeadCell(head, ball ? "CCC /90" : "CCC AGST /90", cccW, true);
         if (shapes.Count == 0) { Lbl(parent, "None yet this season", 12, Muted).style.marginTop = 6; return; }
         // the rated shape with the most chances a 90 (made with the ball, let in without it) in bold
         var rated = shapes.Where(s => s.Rated).ToList();
         var mark = rated.Count >= 2 ? OppPlan.Most(rated) : null;
-        foreach (var s in shapes.Take(Shown))
+        foreach (var s in shapes.Take(shown))
         {
             var r = KeyFindings.Row(parent);
             r.style.height = 26; r.style.alignItems = Align.Center;
@@ -296,19 +325,21 @@ internal static class OppShape
             r.pickingMode = PickingMode.Position;
             bool top = s == shapes[0];
             var nc = Cell(r, 0, false);
-            Fill(Lbl(nc, s.Name, 12.5f, Text, top));
-            var mc = Cell(r, 88, true);
+            float size = OppPlan.NameSize(s.Name, nameW - 4f, top);
+            if (size < 12f) sizes.Add(s.Name);
+            Fill(Lbl(nc, s.Name, size, Text, top));
+            var mc = Cell(r, MinCol, true);
             var bar = Slots.Bar(mc, s.Share, top ? Hex(0x9DB9DA) : Hex(0x5D7088), 6, Track);
-            bar.style.width = 40; bar.style.marginRight = 6; bar.style.flexShrink = 0;
+            bar.style.width = BarW; bar.style.marginRight = 6; bar.style.flexShrink = 0;
             var pl = Lbl(mc, Math.Round(s.Share * 100).ToString("0", CultureInfo.InvariantCulture) + "%", 12, Soft);
-            pl.style.width = 38; pl.style.unityTextAlign = TextAnchor.MiddleRight;
-            if (ball) Lbl(Cell(r, 48, true), float.IsNaN(s.Starts) ? "-" : s.Starts.ToString("0", CultureInfo.InvariantCulture), 12, Soft);
+            pl.style.width = 36; pl.style.unityTextAlign = TextAnchor.MiddleRight;
+            if (ball) Lbl(Cell(r, StartsCol, true), float.IsNaN(s.Starts) ? "-" : s.Starts.ToString("0", CultureInfo.InvariantCulture), 12, Soft);
             bool marked = mark != null && s == mark;
-            Lbl(Cell(r, ball ? 58 : 84, true), s.Rated ? OppPlan.Rate(s.Per90) : "-", 12, marked ? Text : Soft, marked);
+            Lbl(Cell(r, cccW, true), s.Rated ? OppPlan.Rate(s.Per90) : "-", 12, marked ? Text : Soft, marked);
             var shape = s;
             Tip.Add(r, (_, __) => ShapeTip(shape, ball, marked));
         }
-        if (shapes.Count > Shown) Lbl(parent, $"+{shapes.Count - Shown} more in Formation Analysis", 11, Muted).style.marginTop = 4;
+        if (shapes.Count > shown) Lbl(parent, $"+{shapes.Count - shown} more in Formation Analysis", 11, Muted).style.marginTop = 4;
     }
 
     private static void HeadCell(VisualElement row, string text, float w, bool right)
