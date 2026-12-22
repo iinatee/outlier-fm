@@ -236,6 +236,8 @@ internal static class Spots
     internal static int Plain(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return a.Bit; return 0; }
     internal static string Name(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return a.Name; return ""; }
     private static (int Row, int Side) At(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return (a.Row, a.Side); return (-1, 0); }
+    // the line (0 keeper ... 6 strikers) and side (-1 left, 0 middle, 1 right) a position stands in: -1 unknown (OppPlan.LineUp)
+    internal static (int Row, int Side) Line(int mask) => At(mask);
 
     // A position as FM may write it: its number, or "DC"
     internal static int Mask(string s) { s = (s ?? "").Trim().ToUpperInvariant(); foreach (var a in All) if (a.Name == s) return a.Bit; return 0; }

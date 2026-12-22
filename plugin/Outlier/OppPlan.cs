@@ -32,21 +32,148 @@ internal static class OppPlan
         return l;
     }
 
-    // The empty space right of a tile grid's lowest row, in the grid's units: from the row's right end plus the grid's own
-    // margin (its first tile's left) to the grid's width less that margin, as tall as the row. Null when narrower than
-    // minWidth or when another tile reaches into it.
-    internal static (float X, float Y, float W, float H)? FreeRight(List<(float X, float Y, float W, float H)> tiles, float width, float minWidth)
+    // v2 (0.10.18, opposition.py): the free column right of every tile, from the top tile's top to the lowest tile's foot, in
+    // the grid's units. It starts one of the grid's gaps (between two tiles side by side: 15.75 at 21:9) after the tiles'
+    // right end and ends at the grid's width less its margin (its first tile's left), so it lines up with FM's cells.
+    // Null when narrower than minWidth or lower than minHeight (16:9: FM's 20 columns are all taken).
+    internal static (float X, float Y, float W, float H)? FreeColumn(List<(float X, float Y, float W, float H)> tiles, float width, float minWidth, float minHeight)
     {
         if (tiles == null || tiles.Count == 0 || float.IsNaN(width)) return null;
-        float gap = Math.Max(0f, tiles.Min(t => t.X));
-        float bottom = tiles.Max(t => t.Y);
-        var row = tiles.Where(t => Math.Abs(t.Y - bottom) < 2f).ToList();
-        float x = row.Max(t => t.X + t.W) + gap, y = bottom, h = row.Max(t => t.H);
-        float w = width - gap - x;
-        if (w < minWidth || h < 60f) return null;
-        foreach (var t in tiles)
-            if (t.X + t.W > x + 1f && t.X < x + w - 1f && t.Y < y + h - 1f && t.Y + t.H > y + 1f) return null;
+        float margin = Math.Max(0f, tiles.Min(t => t.X));
+        float gap = float.MaxValue;
+        foreach (var a in tiles)
+            foreach (var b in tiles)
+            {
+                float g = b.X - (a.X + a.W);
+                if (g > 0.5f && g < gap && b.Y < a.Y + a.H - 1f && b.Y + b.H > a.Y + 1f) gap = g;
+            }
+        if (gap > 60f) gap = margin;
+        float x = tiles.Max(t => t.X + t.W) + gap, y = tiles.Min(t => t.Y), h = tiles.Max(t => t.Y + t.H) - y;
+        float w = width - margin - x;
+        if (w < minWidth || h < minHeight) return null;
         return (x, y, w, h);
+    }
+
+    // ---- "How they might line up": FM's expected eleven on a pitch, attacking upwards ---------------------------------------
+    // Each man is a disc (Disc across) with his name under it and his position under that: the block reaches DiscUp above
+    // the disc's centre and DiscDown below it. The lines stand one Step apart from the strikers at the top (Top) to the
+    // keeper, so no two blocks of neighbouring lines meet; the wide men of a line stand a little higher (Lift), wing-backs
+    // with the defensive midfielders. Across: one in the middle of a line where FM has him (left or right of it, or in it),
+    // two or three spread, the wide men near the touchlines.
+    // The words under a disc (FM's font, laid out in tools/page-sim/tiles opp_check.py "lineup"): the name at 12 bold is
+    // 18.4 high, the position at 10 is 15.1; the words start WordsGap under the disc and the position is tucked Tuck up
+    // into the name's line (its glyphs stay clear: FM's lines are half as high again as the letters), 28.5 in all.
+    internal const float Disc = 24f, DiscUp = 12f, WordsGap = 1f, Tuck = 5f, DiscDown = 42f, Top = 24f, Foot = 8f, MaxRoom = 108f, MinRoom = 40f;
+    internal static float Block => DiscUp + DiscDown;
+    // the lowest pitch whose lines are a block apart (no man's words meet the disc of the line under him)
+    internal static float PitchNeed => Top + DiscDown + Foot + 5 * Block;
+
+    // "How they might line up" as OppShape draws it, in UI units: the column's padding; the heights of the caption, the
+    // shape line, the gap over the pitch, the doubts line, the rule, "Shapes this season", a table's heading row and rows,
+    // the gap between the tables; the pitch's highest; the figures' columns (the bar's cell, minutes, starts, chances a
+    // 90); the shapes a table shows, fewer where the pitch would be lower than PitchNeed
+    internal static class Col
+    {
+        internal const float PadX = 14f, PadY = 12f, CapH = 20f, ShapeH = 22f, PitchTop = 8f, KeyH = 22f, RuleH = 15f, SubH = 18f,
+            HeadH = 18f, RowH = 20f, TableGap = 6f, MaxPitch = 380f, BarCell = 42f, MinCol = 62f, StartsCol = 54f, CccCol = 104f;
+        internal const int Shown = 3;
+
+        // the pitch's height in a column `height` high, and the shapes each table shows
+        internal static (float Pitch, int Shown) Pitch(float height, bool doubts, int with, int without)
+        {
+            float inner = height - 2 * PadY - 2f;   // the border's 1 a side
+            float above = CapH + ShapeH + PitchTop + (doubts ? KeyH : 0) + RuleH;
+            int shown = Shown;
+            float Of() => inner - above - (SubH + 2 * HeadH + RowH * (Math.Clamp(with, 1, shown) + Math.Clamp(without, 1, shown)) + TableGap);
+            float ph = Of();
+            while (ph < PitchNeed && shown > 1) { shown--; ph = Of(); }
+            return (Math.Min(MaxPitch, ph), shown);
+        }
+    }
+
+    internal sealed class Man
+    {
+        public float X, Y;      // the disc's centre, in the pitch's units
+        public float Room;      // the width his name and position have, centred on LabelX
+        public float LabelX;    // as X, kept inside the pitch
+    }
+
+    // the step between lines for a pitch h high: the strikers' disc Top down, the keeper's block Foot above the bottom
+    internal static float Step(float h) => (h - Top - DiscDown - Foot) / 5f;
+
+    // a line's level from the top (strikers 0 ... keeper 5), from Spots' lines (0 keeper ... 6 strikers; 2 wing-backs)
+    private static readonly int[] Level = { 5, 4, 3, 3, 2, 1, 0 };
+    private static readonly float[] Lift = { 0, 8, 6, 0, 6, 6, 0 };
+
+    internal static List<Man> LineUp(IReadOnlyList<int> masks, float w, float h)
+    {
+        int n = masks.Count;
+        var men = new List<Man>(n);
+        var line = new (int Row, int Side)[n];
+        for (int i = 0; i < n; i++) { line[i] = Spots.Line(masks[i]); men.Add(new Man()); }
+        float step = Step(h);
+        bool wingBacks = line.Any(l => l.Row == 2);
+        for (int row = 0; row <= 6; row++)
+        {
+            var all = Enumerable.Range(0, n).Where(i => line[i].Row == row).ToList();
+            if (all.Count == 0) continue;
+            // strikers are all of the middle (FM's left and right strikers are its two of a pair)
+            var mid = all.Where(i => row == 6 || line[i].Side == 0).ToList();
+            var wide = all.Where(i => row != 6 && line[i].Side != 0).ToList();
+            float Key(int i) => row == 6 && line[i].Side != 0 ? line[i].Side : (masks[i] & Spots.LeftOf) != 0 ? -1 : (masks[i] & Spots.RightOf) != 0 ? 1 : 0;
+            mid = mid.OrderBy(Key).ThenBy(i => i).ToList();
+            int m = mid.Count;
+            // a pair in midfield spreads wide where nobody else is out there (no wide midfielders, no wing-backs)
+            float half = m == 2 ? (row == 6 ? 0.15f : row == 4 && wide.Count == 0 && !wingBacks ? 0.25f : 0.13f) : m == 3 ? (wide.Count > 0 ? 0.2f : 0.25f) : 0f;
+            for (int k = 0; k < m; k++)
+            {
+                float x = m == 1 ? 0.5f + Key(mid[k]) * 0.13f : m <= 3 ? 0.5f - half + k * (2 * half / (m - 1)) : 0.15f + k * 0.7f / (m - 1);
+                men[mid[k]].X = x * w;
+                men[mid[k]].Y = Top + Level[row] * step;
+            }
+            foreach (var i in wide)
+            {
+                men[i].X = (0.5f + line[i].Side * 0.39f) * w;
+                men[i].Y = Top + Level[row] * step - Lift[row];
+            }
+        }
+        // anyone FM gave no position: in the middle (the page shows no pitch unless all eleven have one)
+        for (int i = 0; i < n; i++) if (line[i].Row < 0) { men[i].X = w / 2; men[i].Y = h / 2; }
+        // each name as wide as it can be without meeting another man's block
+        for (int i = 0; i < n; i++)
+        {
+            float room = MaxRoom;
+            for (int j = 0; j < n; j++)
+            {
+                // blocks that share a height: the two names, each centred on its man, half each of the room between them
+                if (j == i || Math.Abs(men[j].Y - men[i].Y) >= Block) continue;
+                room = Math.Min(room, Math.Abs(men[j].X - men[i].X) - 4f);
+            }
+            men[i].Room = Math.Max(MinRoom, room);
+        }
+        foreach (var m in men) m.LabelX = Math.Clamp(m.X, m.Room / 2 + 3f, Math.Max(m.Room / 2 + 3f, w - m.Room / 2 - 3f));
+        // a name kept inside the pitch moved towards its neighbour: both give up what they would share
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+            {
+                if (Math.Abs(men[j].Y - men[i].Y) >= Block) continue;
+                float over = (men[i].Room + men[j].Room) / 2 + 4f - Math.Abs(men[j].LabelX - men[i].LabelX);
+                if (over > 0) { men[i].Room = Math.Max(MinRoom, men[i].Room - over); men[j].Room = Math.Max(MinRoom, men[j].Room - over); }
+            }
+        return men;
+    }
+
+    // "Doubtful: van de Beld (partially torn groin)": the eleven's doubts on one line at 12 (11 where needed), with what
+    // is wrong where that fits, else the names alone, else how many. Empty when none.
+    internal static (string Text, float Size) Doubts(List<(string Name, string Why)> men, float width)
+    {
+        if (men == null || men.Count == 0) return ("", 12f);
+        string all = "Doubtful: " + string.Join(", ", men.Select(m => m.Why != "" ? $"{m.Name} ({m.Why})" : m.Name));
+        string names = "Doubtful: " + string.Join(", ", men.Select(m => m.Name));
+        foreach (var t in new[] { all, names })
+            foreach (var z in new[] { 12f, 11f })
+                if (t.Length * 0.6f * z <= width) return (t, z);
+        return ($"Doubtful: {men.Count} of the eleven (marked)", 12f);
     }
 
     private static string Pc(float f) => Math.Round(f * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
