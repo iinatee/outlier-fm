@@ -102,8 +102,55 @@ internal static class KeyFindings
         public string Name => !string.IsNullOrEmpty(Player) ? Player : Team;
     }
 
-    private static readonly PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> PtNames = new(3000, 1500, Fm.Release,
-        (a, b) => { try { return ((SI.Bindable.DynamicReference)a).Equals((Il2CppSystem.Object)(SI.Bindable.DynamicReference)b); } catch { return false; } });
+    private static readonly PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)> PtNames = new(3000, 1500, Fm.Release);
+
+    // Who a point's record is of: FM's own references to the player and the club in it, compared as FM compares them.
+    private sealed class PointId
+    {
+        public Il2CppSystem.Object Player, Team;
+        public int Hash;
+        public override int GetHashCode() => Hash;
+        public override bool Equals(object o) => o is PointId q && q.Hash == Hash && Same(Player, q.Player) && Same(Team, q.Team);
+        private static bool Same(Il2CppSystem.Object a, Il2CppSystem.Object b) => a == null || b == null ? a == null && b == null : a.Pointer == b.Pointer || a.Equals(b);
+    }
+
+    private static uint _idData, _idPlayer, _idTeam;   // FM's numbers for the record's parts, found in the first record
+    private static int _idTries;
+
+    private static uint PartOf(SI.Core.Record rec, string name)
+    {
+        foreach (var kv in rec) if (Fm.PropName(kv.Key) == name) return kv.Key;
+        return 0;
+    }
+
+    private static Il2CppSystem.Object Part(SI.Core.Record rec, uint id) => id != 0 && rec.TryGetValue(id, out var v) ? v?.Get() : null;
+
+    private static PointId IdOf(SI.Bindable.DynamicReference r)
+    {
+        try
+        {
+            // a record is {ScatterChartData={GraphPointX, GraphPointY, Team, Player}}
+            if (_idData == 0 || _idPlayer == 0 || _idTeam == 0)
+            {
+                if (_idTries++ > 200) return null;
+                if (_idData == 0) _idData = PartOf(r, "ScatterChartData");
+                var first = Part(r, _idData)?.TryCast<SI.Core.Record>();
+                if (first != null)
+                {
+                    if (_idPlayer == 0) _idPlayer = PartOf(first, "Player");
+                    if (_idTeam == 0) _idTeam = PartOf(first, "Team");
+                }
+            }
+            var data = Part(r, _idData)?.TryCast<SI.Core.Record>();
+            if (data == null) return null;
+            var id = new PointId { Player = Part(data, _idPlayer), Team = Part(data, _idTeam) };
+            if (id.Player == null && id.Team == null) return null;
+            id.Hash = unchecked((id.Player?.GetHashCode() ?? 0) * 31 + (id.Team?.GetHashCode() ?? 0));
+            return id;
+        }
+        catch (Exception e) { if (_idNotes++ < 3) Out.Line("names: who a dot is of could not be read: " + Settings.FirstLine(e.Message)); return null; }
+    }
+    private static int _idNotes;
     private static int _namesFor = -1, _namesAsked, _nameNotes;
 
     private static float _namePokeAt;
@@ -120,8 +167,8 @@ internal static class KeyFindings
     {
         // the league read anew (a day played, a season turned): players may have moved club, so names are asked for again
         if (_namesFor != League.Reads) { _namesFor = League.Reads; PtNames.Forget(); }
-        var who = PtNames.Of(r.Pointer, r, out bool isNew, () => { try { return r.GetHashCode(); } catch { return 0; } });
-        if ((_namesAsked + PtNames.Shared) % 1000 == 999 && _nameNotes++ < 12) Out.Line($"names: {_namesAsked} dots' names asked for, {PtNames.Shared} known from an equal record");
+        var who = PtNames.Of(r.Pointer, r, out bool isNew, () => IdOf(r));
+        if ((_namesAsked + PtNames.Shared) % 1000 == 999 && _nameNotes++ < 12) Out.Line($"names: {_namesAsked} dots' names asked for, {PtNames.Shared} of players already known");
         if (!isNew)
         {
             if (mine && !string.IsNullOrEmpty(who.Team) && !ClubTint.Knows(who.Team)) ClubTint.Learn(who.Team, Fm.AsTyped(r));   // once a club; first seen as another's dot

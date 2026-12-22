@@ -83,7 +83,7 @@ public class PointNamesTests
         Assert.True(isNew);
     }
 
-    private static PointNames<int> Equal(int cap = 3000) => new(cap, 1500, _ => { }, (a, b) => (string)a == (string)b);
+    private static PointNames<int> Equal(int cap = 3000) => new(cap, 1500, _ => { });
 
     [Fact]
     public void A_page_shown_again_asks_nothing_though_fm_made_new_records()
@@ -95,7 +95,7 @@ public class PointNamesTests
             for (int i = 0; i < 1400; i++)
             {
                 string player = "p" + i % 380;
-                var w = b.Of((IntPtr)id++, player, out bool isNew, () => 1 + i % 380);
+                var w = b.Of((IntPtr)id++, player, out bool isNew, () => player);
                 if (isNew) { asked++; w.Player = player; }
                 Assert.Equal(player, w.Player);
             }
@@ -104,24 +104,23 @@ public class PointNamesTests
     }
 
     [Fact]
-    public void Records_that_only_share_a_hash_stay_apart()
+    public void Records_of_no_known_player_stay_apart()
     {
         var b = Equal();
-        var one = b.Of((IntPtr)1, "one", out _, () => 5);
-        var two = b.Of((IntPtr)2, "two", out bool isNew, () => 5);
+        var one = b.Of((IntPtr)1, "one", out _, () => null);
+        Assert.NotSame(one, b.Of((IntPtr)2, "two", out bool isNew, () => null));
         Assert.True(isNew);
-        Assert.NotSame(one, two);
     }
 
     [Fact]
     public void After_forgetting_an_equal_record_is_asked_about_again()
     {
         var b = Equal();
-        var one = b.Of((IntPtr)1, "one", out _, () => 5);
+        var one = b.Of((IntPtr)1, "one", out _, () => "one");
         b.Forget();
-        Assert.NotSame(one, b.Of((IntPtr)2, "one", out bool isNew, () => 5));
+        Assert.NotSame(one, b.Of((IntPtr)2, "one", out bool isNew, () => "one"));
         Assert.True(isNew);
-        Assert.Same(one, b.Of((IntPtr)1, "one", out _, () => 5));   // the drawn graph's own record keeps its entry
+        Assert.Same(one, b.Of((IntPtr)1, "one", out _, () => "one"));   // the drawn graph's own record keeps its entry
     }
 
     [Fact]
@@ -130,6 +129,6 @@ public class PointNamesTests
         var b = Equal(100);
         for (int i = 1; i < 5000; i++) Assert.Equal(i > 1, !IsNew(b, i));
         Assert.True(b.Count <= 100, b.Count.ToString());
-        static bool IsNew(PointNames<int> b, int i) { b.Of((IntPtr)i, "one", out bool n, () => 5); return n; }
+        static bool IsNew(PointNames<int> b, int i) { b.Of((IntPtr)i, "one", out bool n, () => "one"); return n; }
     }
 }

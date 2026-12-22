@@ -61,6 +61,8 @@ internal static class Projection
         public bool Refig;
         // 0.9.0: the tile's own texts while Insight's graph is on it (one per chart, whatever its graphs)
         public InsightPlot.Chrome Chrome;
+        // 0.10.13: until when FM may still be putting its dots in, and what the last look saw (Late)
+        public float LateUntil; public int LateCount = -1; public IntPtr LateLast;
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
@@ -88,6 +90,69 @@ internal static class Projection
             Out.Line("projection: FM's analytics graphs hidden from their first frame until Outlier's is drawn, then Outlier's fades in over 0.15 s");
         }
         catch (Exception e) { Out.Line("projection: could not watch FM's scatter binding/drawing (hidden at its data instead): " + e.Message); }
+        // 0.10.13 (Nathan, 21 Dec 23:56: "dots disappear after a second or so"): FM makes a graph's dots after it has set the
+        // graph's data, each showing itself whatever its graph does. On a page shown a second time they lay over Outlier's
+        // graph until its look once a second. Each is now taken out as it is made.
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(SI.Bindable.Charts.SIChartPoint), nameof(SI.Bindable.Charts.SIChartPoint.Initialise)),
+                postfix: new HarmonyMethod(typeof(Projection), nameof(PointPostfix)));
+        }
+        catch (Exception e) { Out.Line("projection: could not watch FM's dots being made (looked for every frame instead): " + e.Message); }
+    }
+
+    // FM made one dot in 'parent': out of sight at once when the graph is Outlier's.
+    private static void PointPostfix(SI.Bindable.Charts.SIChartPoint __instance, VisualElement parent)
+    {
+        try
+        {
+            if (parent == null || Charts.Count == 0 || !Charts.TryGetValue(parent.Pointer, out var p) || (p.Plot == null && !p.Early)) return;
+            p.LateUntil = Time.realtimeSinceStartup + LateFor;
+            var e = __instance.m_element;
+            if (e == null) return;   // not made yet: Late finds it
+            Out1(p, e);
+            _lateHook++;
+        }
+        catch { }
+    }
+
+    private const float LateFor = 3f;
+    private static int _lateHook, _lateLook, _lateNotes;
+    private static float _lateSaid;
+
+    // For a few seconds after FM set a graph's data: anything FM has put in it since the last look (at the end, after
+    // Outlier's plot) taken out. Every frame, two reads when there is nothing new.
+    private static void Late(P p, float now)
+    {
+        if (now > p.LateUntil) return;
+        var ch = p.Chart;
+        int n = ch.hierarchy.childCount;
+        var last = n == 0 ? IntPtr.Zero : ch.hierarchy[n - 1].Pointer;
+        if (n == p.LateCount && last == p.LateLast) return;
+        p.LateCount = n; p.LateLast = last;
+        _lateLook += HideFm(p);
+    }
+
+    private static void SayLate(float now)
+    {
+        if (_lateHook + _lateLook == 0 || now < _lateSaid || _lateNotes >= 12) return;
+        _lateSaid = now + 5f;
+        _lateNotes++;
+        Out.Line($"projection: FM's dots made after its graph was hidden: {_lateHook} taken out as they were made, {_lateLook} at the next frame's look");
+        _lateHook = _lateLook = 0;
+    }
+
+    private static void Out1(P p, VisualElement e)
+    {
+        e.style.display = DisplayStyle.None;
+        Keep(p, e);
+    }
+
+    // What to give back if FM's graph is shown again; elements FM has thrown away since are let go first.
+    private static void Keep(P p, VisualElement e)
+    {
+        if (p.Hidden.Count >= 400) p.Hidden.RemoveAll(q => q.hierarchy.parent == null);
+        if (p.Hidden.Count < 1200) p.Hidden.Add(e);
     }
 
     private static void DataPostfix(FMScatterChart __instance)
@@ -168,10 +233,11 @@ internal static class Projection
             }
             // FM has just made or refilled its labels: out of sight in the same frame
             if (p.Plot != null || p.Early) HideFm(p);
+            p.LateUntil = now + LateFor;
             return p;
         }
         if (Charts.Count > 200) Prune();
-        p = new P { Chart = ch, Scatter = sc, Spider = sp, Since = now, FirstSeen = now, Via = via };
+        p = new P { Chart = ch, Scatter = sc, Spider = sp, Since = now, FirstSeen = now, Via = via, LateUntil = now + LateFor };
         Charts[key] = p;
         EarlyHide(p, now);
         if (p.Elig != 0) Captions.Seen(ch, sc != null ? "scatter" : "pizza");   // 0.7.68: its tile's competition line
@@ -309,6 +375,7 @@ internal static class Projection
             // frame): a drawn chart with nothing to do is looked at from its 1 s check only (a chart that has left the
             // screen is then seen within a second; its 30 s clock was the only thing that read counted for). Early stays
             // set on a chart drawn after FM's was hidden at first sight, and counts only while there is no plot.
+            if (p.Scatter != null && (p.Plot != null || p.Early) && now <= p.LateUntil) { try { Late(p, now); } catch { } }
             if (p.Plot != null && !p.Dirty && p.Off < 0f && now < p.CheckAt) continue;
             try
             {
@@ -444,6 +511,7 @@ internal static class Projection
         }
         if (dead != null) foreach (var k in dead) Charts.Remove(k);
         Summary(now, pending);
+        SayLate(now);
     }
 
     // 0.7.84: LeagueFigures changed (a Team Analytics scatter read, or everything dropped): the team pizzas drawn are drawn
@@ -604,7 +672,7 @@ internal static class Projection
                 var d = e.style.display;
                 if (d.keyword == StyleKeyword.Undefined && d.value == DisplayStyle.None) continue;
                 e.style.display = DisplayStyle.None;
-                if (p.Hidden.Count < 400) p.Hidden.Add(e);
+                Keep(p, e);
                 n++;
             }
         }
