@@ -45,6 +45,14 @@ def test_comments_and_root_ignored(tmp_path):
     assert not fails and '1 selectors' in summary
 
 
+def test_root_only_classes_counted_apart():
+    for s in ('.olr-a14-c03', '.olr-b2-c11'): assert pb.ROOT_ONLY.fullmatch(s)
+    # anything an ordinary element can match is an ordinary selector
+    for s in ('.olr-a14-c03 .title', '.olr-a14-c03:hover', '.olr-menu-row', '#x.olr-b2-c11'): assert not pb.ROOT_ONLY.fullmatch(s)
+    m = pb.measure_skin(SKIN)
+    assert m['root_only'] >= 288 and m['selectors'] > 1000
+
+
 def test_large_image_caught(tmp_path):
     png = b'\x89PNG\r\n\x1a\n' + b'\x00\x00\x00\x0dIHDR' + (2048).to_bytes(4, 'big') + (16).to_bytes(4, 'big')
     (tmp_path / 'big.png').write_bytes(png)
