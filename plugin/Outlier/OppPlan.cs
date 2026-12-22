@@ -54,6 +54,23 @@ internal static class OppPlan
         return (x, y, w, h);
     }
 
+    // The first of FM's layers over the grid with a free column right of the tiles. layers: the grid's ancestors, nearest
+    // first: where the grid stands in each, and how wide it is. FM's grid and its
+    // scroll view may be only as wide as the grid's columns (0.10.20: 1648 of the page's 2061), so the nearest is not
+    // always the page; one that also holds the side list starts left of the page, and its margin then takes the room away.
+    internal static (int Layer, float X, float Y, float W, float H)? FreeLayer(List<(float X, float Y, float W, float H)> tiles, List<(float X, float Y, float W)> layers, float minWidth, float minHeight)
+    {
+        if (tiles == null || layers == null) return null;
+        for (int i = 0; i < layers.Count; i++)
+        {
+            var l = layers[i];
+            if (float.IsNaN(l.X) || float.IsNaN(l.Y) || float.IsNaN(l.W)) continue;
+            var f = FreeColumn(tiles.Select(t => (t.X + l.X, t.Y + l.Y, t.W, t.H)).ToList(), l.W, minWidth, minHeight);
+            if (f != null) return (i, f.Value.X, f.Value.Y, f.Value.W, f.Value.H);
+        }
+        return null;
+    }
+
     // ---- "How they might line up": FM's expected eleven on a pitch, attacking upwards ---------------------------------------
     // Each man is a disc (Disc across) with his name under it and his position under that: the block reaches DiscUp above
     // the disc's centre and DiscDown below it. The lines stand one Step apart from the strikers at the top (Top) to the

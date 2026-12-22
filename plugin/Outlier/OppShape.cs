@@ -35,7 +35,8 @@ internal static class OppShape
 {
     private const string TileName = "TeamReportManagerInformation";   // a tile only the team report's Overview has
     public static bool Wants(string nm) => nm == TileName;
-    private const float MinW = 390f, MinH = 600f;
+    private const float MinW = 370f, MinH = 600f;
+    private const int MaxUp = 16;   // layers looked at over the grid
 
     private sealed class Man
     {
@@ -137,8 +138,10 @@ internal static class OppShape
     {
         _grid ??= _tile.hierarchy.parent;
         if (_grid == null) return false;
-        _host ??= _grid.hierarchy.parent;
-        if (_host == null) return false;
+        // FM's tiles stand in #GridLayoutElementContent, which is only as wide as its columns (20 of the page's 25 beside the
+        // side list; 0.10.20 looked for room inside it: "no free column", with 400 units empty beside it), and the scroll
+        // view's content over it is the page's width (run 0.8.1's dump w18opp.txt). On other pages FM's scroll view is as
+        // narrow as the grid, so the first layer with the room is looked for.
         var gl = _grid.layout;
         if (float.IsNaN(gl.width) || gl.width < 100) return false;
         var tiles = new List<(float X, float Y, float W, float H)>();
@@ -151,7 +154,18 @@ internal static class OppShape
             tiles.Add((r.x, r.y, r.width, r.height));
         }
         if (tiles.Count < 3) return false;   // FM hasn't laid the page out yet
-        var free = OppPlan.FreeColumn(tiles, gl.width, MinW, MinH);
+        var over = new List<VisualElement>(); var layers = new List<(float X, float Y, float W)>();
+        float ox = gl.x, oy = gl.y;
+        for (var e = _grid.hierarchy.parent; e != null && layers.Count < MaxUp; e = e.hierarchy.parent)
+        {
+            var l = e.layout;
+            // from here up FM changes between the page's tabs: a panel put there could stay over another tab
+            string type = e.GetIl2CppType().Name;
+            if (type.Contains("Switch") || type.Contains("MultiGrid")) break;
+            over.Add(e); layers.Add((ox, oy, l.width));
+            ox += l.x; oy += l.y;
+        }
+        var free = OppPlan.FreeLayer(tiles, layers, MinW, MinH);
         if (free == null)
         {
             if (_root != null) _root.style.display = DisplayStyle.None;
@@ -159,22 +173,24 @@ internal static class OppShape
             // a grid still settling is not "no room": given up once it has been so for 0.3 s
             if (now - _noRoomSince > 0.3f && _state != -1)
             {
-                Note($"no free column right of the tiles ({tiles.Count} tiles, grid {gl.width:0} x {gl.height:0}): nothing shown");
+                Note($"no free column right of the tiles ({tiles.Count} tiles to {tiles.Max(t => t.X + t.W):0}, grid {gl.width:0} x {gl.height:0}; over it, width @ the grid's left: {string.Join(", ", layers.Select(l => $"{l.W:0} @ {l.X:0}"))}): nothing shown");
                 _state = -1; _done = true;
             }
             return false;
         }
         _noRoomSince = -1f;
         if (_state == -1) _state = 0;
-        var (x, y, w, h) = free.Value;
-        var rect = new Rect(gl.x + x, gl.y + y, w, h);
+        var (at, x, y, w, h) = free.Value;
+        var rect = new Rect(x, y, w, h);
+        _host = over[at];
         if (_root == null) Mount();
+        else if (_root.hierarchy.parent == null || _root.hierarchy.parent.Pointer != _host.Pointer) _host.hierarchy.Add(_root);   // FM's layers got their widths since
         if (rect != _rect)
         {
             bool moved = _rect != default;
             _rect = rect;
             _root.style.left = rect.x; _root.style.top = rect.y; _root.style.width = rect.width; _root.style.height = rect.height;
-            Note($"placed at {rect.x:0},{rect.y:0} {rect.width:0}x{rect.height:0} right of the tiles ({tiles.Count} tiles)");
+            Note($"placed at {rect.x:0},{rect.y:0} {rect.width:0}x{rect.height:0} right of the tiles ({tiles.Count} tiles; in {_host.GetIl2CppType().Name} #{_host.name}, {layers[at].W:0} wide, {at + 1} over the grid of {gl.width:0})");
             if (moved && _shown != null) Build(_shown, now);   // a resize: drawn again for the new height
         }
         if (_drawn != null || _framed) _root.style.display = DisplayStyle.Flex;
@@ -372,7 +388,7 @@ internal static class OppShape
         var sl = Row(_body);
         sl.style.height = ShapeH - 4; sl.style.marginTop = 4; sl.style.alignItems = Align.Center; sl.style.flexShrink = 0;
         if (shape != "") Lbl(sl, shape, 13, Text, true).style.flexShrink = 0;
-        if (share != null) Fill(Lbl(sl, $"   {Math.Round(share.Share * 100):0}% of minutes this season", 12, Muted));
+        if (share != null) Fill(Lbl(sl, $"   {Math.Round(share.Share * 100):0}% of minutes{(w >= 355f ? " this season" : "")}", 12, Muted));
 
         // the pitch as high as the rest leaves it
         var hurt = men.Where(m => m.Hurt).Select(m => (m.Shown, m.Why)).ToList();
