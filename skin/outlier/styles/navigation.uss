@@ -85,10 +85,14 @@
     width: 126px;
     margin-left: 8px;
     font-size: 14px;
-    -unity-font-style: bold;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* FM's grey underline of the open tab, which its drop-downs never had: the accent line below marks both */
+#MainNavigationBar .olr-nav-sub SIGradient {
+    display: none;
 }
 
 /* ---- the page's name and its tabs, in the top bar */
@@ -109,6 +113,7 @@
     padding: 3px 7px 0 7px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0 0 3px 0;
+    border-color: rgba(0, 0, 0, 0);
     border-radius: 0;
 }
 
