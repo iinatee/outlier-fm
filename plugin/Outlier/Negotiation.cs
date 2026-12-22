@@ -10,13 +10,16 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Contract and transfer talks (the design Nathan picked on 22 Dec 2026: "this tidied version of FM's own page"). The page is
-// FM's; its look is in the templates and the skin (negotiation.py, negotiation.uss). Outlier fills four places in it:
-//  * the squad table under the offer: the player beside ours of the position (a staff member: beside ours in the job);
-//  * small notes in FM's own rows: the fee against the player's value, the wage against the present one, how much longer the
+// Contract and transfer talks (the design Nathan picked on 22 Dec 2026: "this tidied version of FM's own page", and v6 of 19:04
+// after "more analysis and a better idea about whether the transfer offer is worth it"). The page is FM's; its look is in the
+// templates and the skin (negotiation.py, negotiation.uss). Outlier fills these places in it:
+//  * under the offer, side by side: the player beside ours of the position (a staff member: beside ours in the job), and
+//    "Is It Worth It?" or "Can You Keep These Promises?", a verdict with what it comes from (DealRule);
+//  * the player's key figures over them, where the terms leave the room for it;
+//  * small notes in FM's own rows: the player's value before the fee, the wage against the present one, how much longer the
 //    contract is, what a yearly rise comes to, what a bonus per appearance comes to in all, when the window opens;
 //  * beside what a transfer costs, how far it is over the budget;
-//  * under the wage budget, what the deal frees of it, or how far it goes over.
+//  * the data score in the player's report, and the wage budget after the deal.
 // Their room is part of FM's page from its first frame, so nothing moves when they are filled.
 //
 // A loan has no squad table: its terms need the whole page (negotiation.py keeps the place on the transfer page only).
@@ -24,19 +27,21 @@ namespace Outlier;
 // The page stays out of sight until FM's cards and fields and these places are filled, then fades in once (Fade.Hold; HoldCap
 // at the longest). What comes later than that fades in by itself. The squad's wages are read ahead, after each read of the squad.
 //
-// Read only. The terms are read off FM's own fields a few times a second, so the notes follow the offer as it is changed;
+// Read only. The terms are read off FM's own fields a few times a second, so everything follows the offer as it is changed;
 // texts the page doesn't show are written by FM into hidden elements (olr-fig-*). The sums are OfferFigures. A fault takes
 // the places away for the session. [Views] Negotiation.
 internal static class Negotiation
 {
-    private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees";
-    private const float HoldCap = 0.9f;
+    private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees", Score = "olr-neg-score";
+    // 0.10.15 (Nathan 22 Dec 18:51, on every screen of the skin: "They need to be instant"): his transfer page was held for the
+    // whole of the 0.9 s this was, and what it waited for is not known (the log names it now)
+    private const float HoldCap = 0.3f;
     private static readonly string[] Panels = { "ContractNegotiationTool", "TransferOfferTool" };
     private static readonly string[] Pages = { "contract-promises-visible", "contract-negotiation-visible", "nonplayer-visible" };
 
     private enum Kind { Contract, Promises, Staff, Transfer }
 
-    private static readonly Color Heading = Hex(0x9DB9DA), Range = Hex(0x6F93BD), Hair = Hex(0xE3E8EE, 0.055f), Bad = Hex(0xFF8E95), Good = Hex(0x8FD675);
+    private static readonly Color Bad = Hex(0xFF8E95), Good = Hex(0x8FD675);
 
     // ---- one place on the page: what it shows as text (Key; null: not known yet), drawn when that changes
     private sealed class Part
@@ -45,6 +50,7 @@ internal static class Negotiation
         public Func<string> Key;
         public Action<VisualElement> Draw;
         public string Shown;
+        public bool Keeps;   // draws into what is there itself (the table)
     }
 
     private sealed class Person
@@ -58,9 +64,11 @@ internal static class Negotiation
         public OtherLeagues.Whose Whose;   // 0.10.14: their data score is against their own league, as on the hover card
         public PeerPool Pool;              // null: being read, the score comes in a moment
         public Il2CppSystem.Object Obj;   // FM's player, for the picture and the hover card
-        public int Asked, Got, Needed, NeededGot;   // Needed: of what the table shows; a few of the rest FM never answers
-        public readonly List<string> Silent = new();
-        public float Changed, At, Ready;
+        public Answers Asks;
+        public float At, Ready;
+        public readonly double[] StarHalves = { double.NaN, double.NaN, double.NaN, double.NaN };   // now: least, most; one day: least, most
+        public DealRule.Stars Stars => new(StarHalves[0], StarHalves[1]);
+        public DealRule.Stars OneDay => new(StarHalves[2], StarHalves[3]);
         public float[] Attrs;          // a staff member's measures, for every department (Staff.Depts, in order)
         public string Id => Faces.Id(Raw, Name);
         public float Minutes => Values == null ? float.NaN : Values[League.Measures.Length + 1];
@@ -69,6 +77,8 @@ internal static class Negotiation
     private sealed class Pay
     {
         public string Name = "", Raw = "", Unique = "", Wage = "", Status = "";
+        public readonly double[] StarHalves = { double.NaN, double.NaN };
+        public DealRule.Stars Stars => new(StarHalves[0], StarHalves[1]);
         public Il2CppSystem.Object Obj;
         public int Asked, Got;
     }
@@ -81,7 +91,15 @@ internal static class Negotiation
     private static readonly List<Part> Parts = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new(), PayHandles = new(), CrewHandles = new();
     private static float _next, _find, _openedAt = -10f, _shownAt, _placeAt;
-    private static float _tall;   // the height the skin keeps for the table
+    private static float _tall, _high;   // the height the skin keeps for the table; the height it has now
+    private static VisualElement _keys, _table, _deal;   // in the place: the key figures over it, the table, the verdict (null on a narrow page)
+    private static readonly DealView.Table Squad_ = new();
+    private static bool _answered;   // enough is known of the player
+    // places in cards FM may make later than Outlier's own: the name, what is under it, the part it gets
+    private static readonly List<(string Name, VisualElement Under, Func<string> Key, Action<VisualElement> Draw)> Awaited = new();
+    private static float _quick, _slow;   // until when the fields are read often; when the ones that don't change were last read
+    private static readonly float[] Gate = new float[4];   // when each thing the page waits for was there first (GateNames)
+    private static readonly string[] GateNames = { "Outlier's parts", "layout still", "FM's fields", "FM's cards" };
     private static string _heldBy = "";
     private static int _notes;
     private static Rect _at;
@@ -89,7 +107,8 @@ internal static class Negotiation
     private static Person _who;
     private static string _promisedBy = "", _promised = "";   // the playing time agreed on the promises page, for the contract page after it
     private static string _name = "", _status = "", _wage = "", _now = "", _end = "", _length = "", _rise = "", _before = "", _after = "";
-    private static string _fee = "", _value = "", _budget = "", _cost = "", _club = "", _window = "";
+    private static string _fee = "", _value = "", _budget = "", _cost = "", _total = "", _club = "", _window = "";
+    private static string _bonus = "", _agent = "", _average = "", _nextTime = "";   // what is paid at once; FM's average wage for the playing time; the playing time promised for next season
     private static bool _loan, _buying;
 
     private static bool Offered => _kind is Kind.Contract or Kind.Staff;   // a wage is on offer; else the present one is shown
@@ -107,6 +126,7 @@ internal static class Negotiation
         if (panel == null) return false;
         Places.Clear();
         _panel = panel; _page = -1;
+        if (!Off) TalksWheel.Listen(panel);
         Begin();
         // what is in the card, not the card: FM fades some of its panels itself, and one with an opacity of FM's can't be held
         VisualElement inside = null;
@@ -149,6 +169,9 @@ internal static class Negotiation
         }
         return false;
     }
+
+    // something was changed from here (the scroll wheel): what follows from it is read at once
+    public static void Poke() { _next = 0; _quick = Time.realtimeSinceStartup + 1.5f; }
 
     private static bool Hidden => _held != null && Fade.Holding(_held);
 
@@ -195,18 +218,20 @@ internal static class Negotiation
         Fm.Release(Handles);
         foreach (var n in NotesOn.Values) try { n.Box?.RemoveFromHierarchy(); } catch { }
         foreach (var p in Parts) try { p.Box.Clear(); } catch { }
-        try { if (_place != null) _place.style.height = new StyleLength(StyleKeyword.Null); } catch { }
-        NotesOn.Clear(); Parts.Clear(); Spots.Clear(); Rows.Clear();
-        _place = _terms = _grid = null; _tall = 0; _placeAt = 0;
-        _who = null; _ready = _logged = false; _at = default;
+        try { if (_place != null) { _place.Clear(); _place.style.height = new StyleLength(StyleKeyword.Null); } } catch { }
+        _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
+        NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear();
+        _place = _terms = _grid = null; _tall = _high = 0; _placeAt = 0; _room = _roomWas = float.NaN;
+        _who = null; _ready = _logged = _answered = false; _at = default;
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
-        _fee = _value = _budget = _cost = _club = _window = _job = "";
-        _loan = _buying = false; _dept = null; _deptOf = null; _rowsOf = null;
+        _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
+        _loan = _buying = false; _dept = null; _deptOf = null; _rowsOf = _dealOf = _keysOf = null;
     }
 
     public static void Tick(float now)
     {
         if (Off) { Clear(now); return; }
+        TalksWheel.Tick(now);
         try
         {
             AskPays(now);
@@ -214,32 +239,37 @@ internal static class Negotiation
             if (Places.Count == 0) return;
             if (_kind == Kind.Staff && _place != null) AskCrew(now);
             if (now < _next) return;
-            // every frame until it is there, often while FM's fields settle, then a few times a second
-            _next = _ready ? now + (now - _shownAt < 1.5f ? 0.05f : 0.2f) : now;
+            // every frame until it is there, often while something is being changed, then a few times a second
+            _next = _ready ? now + (now < _quick ? 0.05f : 0.2f) : now;
             var place = Shown();
             if (place == null) { Gone(now); return; }
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
             Read(now);
+            _answered = WhoReady(now);
+            for (int i = Awaited.Count - 1; i >= 0; i--)
+                if (Spot(Awaited[i].Under, Awaited[i].Name) is { } box) { Part_(box, Awaited[i].Key, Awaited[i].Draw); Awaited.RemoveAt(i); }
             float tall = _place.layout.height;
             if (tall > _tall) _tall = tall;
-            bool all = true;
+            bool all = Awaited.Count == 0;
             foreach (var p in Parts)
             {
                 string k = p.Key();
                 if (k == null) { all = false; continue; }
                 if (k == p.Shown) continue;
                 bool late = p.Shown == null && !Hidden;
-                p.Box.Clear();
+                if (!p.Keeps) p.Box.Clear();
                 p.Draw(p.Box);
                 p.Shown = k;
-                if (late && p.Box.hierarchy.childCount > 0) Fade.Reveal(p.Box.hierarchy[0], 0.14f);
+                _quick = now + 1.5f;
+                if (late && p.Box.hierarchy.childCount > 0) Fade.Reveal(p.Box.hierarchy[0], 0.12f);
             }
             Notes();
             if (_ready) return;
             // complete: FM's fields and ours are filled, FM shows its cards and has stopped laying the page out
             var r = _place.worldBound;
             bool still = r == _at; _at = r;
-            if (now - _openedAt > 2.5f || (all && still && Filled() && CardsUp(_grid, now))) { _ready = true; _shownAt = now; Log(now); }
+            bool Met(int i, bool there) { if (there && Gate[i] == 0) Gate[i] = now; return there; }
+            if (Met(0, all) & Met(1, still) & Met(2, Filled()) & Met(3, CardsUp(_grid, now)) || now - _openedAt > 2.5f) { _ready = true; _shownAt = now; _quick = now + 1.5f; Log(now); }
         }
         catch (Exception e)
         {
@@ -317,9 +347,37 @@ internal static class Negotiation
             if (e.name == Pages[2]) { _kind = Kind.Staff; break; }
         }
         _terms ??= place; _grid ??= _terms;
-        if (_kind == Kind.Staff) Part_(_place, CrewKey, CrewDraw); else Part_(_place, TableKey, TableDraw);
-        if (_kind == Kind.Transfer) { if (Spot(_terms, Over) is { } o) Part_(o, OverKey, OverDraw); }
-        else if (Spot(_grid, Frees) is { } f) Part_(f, FreesKey, FreesDraw);
+        if (_panel == null) TalksWheel.Listen(_grid);   // the page wasn't seen opening
+        // the table and the verdict side by side; on a narrow page (16:9) the table has the place to itself
+        float wide = _place.layout.width;
+        var foot = Row(_place);
+        foot.style.flexGrow = 1;
+        _table = new VisualElement();
+        _table.style.flexGrow = 1; _table.style.flexBasis = 0; _table.style.minWidth = 0;
+        foot.Add(_table);
+        if (_kind == Kind.Staff) Part_(_table, CrewKey, CrewDraw);
+        else
+        {
+            Part_(_table, TableKey, TableDraw);
+            if (wide >= TalksRule.Wide)
+            {
+                var line = Divider(foot, TalksRule.Apart);
+                line.style.marginTop = 10;
+                _deal = new VisualElement();
+                _deal.style.width = TalksRule.Panel(wide); _deal.style.flexShrink = 0;
+                foot.Add(_deal);
+                Part_(_deal, DealKey, DealDraw);
+                _keys = new VisualElement { name = "olr-neg-keys", pickingMode = PickingMode.Ignore };   // it lies over FM's page
+                var s = _keys.style;
+                s.position = Position.Absolute; s.left = 0; s.right = 0; s.height = TalksRule.Keys; s.top = -TalksRule.Keys - TalksRule.Line;
+                _place.Add(_keys);
+                Part_(_keys, KeysKey, KeysDraw);
+            }
+            if (_kind != Kind.Transfer) Awaited.Add((Score, _grid, ScoreKey, ScoreDraw));
+        }
+        foreach (var p in Parts) p.Keeps = p.Box.Pointer == _table.Pointer;
+        if (_kind == Kind.Transfer) Awaited.Add((Over, _terms, OverKey, OverDraw));
+        else if (_kind != Kind.Promises) Awaited.Add((Frees, _grid, FreesKey, FreesDraw));
     }
 
     private static void Part_(VisualElement box, Func<string> key, Action<VisualElement> draw) { box.Clear(); Parts.Add(new Part { Box = box, Key = key, Draw = draw }); }
@@ -336,7 +394,7 @@ internal static class Negotiation
     {
         if (_logged) return;
         _logged = true;
-        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Got ?? 0} of {_who?.Asked ?? 0} answers{(_who == null || _who.Silent.Count is 0 or > 6 ? "" : ", none to " + string.Join(", ", _who.Silent))}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
+        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before} -> {_after}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, verdict {_verdict?.Word}, room over it {_room:0}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------------
@@ -363,8 +421,7 @@ internal static class Negotiation
         return e;
     }
 
-    // what a row of a card says beside its label, or a text of our own that FM fills
-    private static string Beside(VisualElement under, string row) => string.Join(" ", TextsIn(Spot(under, row)).Skip(1).Take(2));
+    // a text of our own that FM fills
     private static string Fig(string name) { foreach (var s in TextsIn(Spot(_terms, name))) return s; return ""; }
 
     private static bool On(VisualElement e) => e != null && e.resolvedStyle.display != DisplayStyle.None && e.worldBound.height > 1;
@@ -408,15 +465,19 @@ internal static class Negotiation
         string name = Fig("olr-fig-name");
         if (name != "" && name != _name && !OfferFigures.Money(name, out _, out _)) { _name = name; if (!Out.Names) Out.AddPrivate(new[] { name }); AskWho(name, now); }
         if (_who != null && _who.T == null && _who.Values != null) { float p = _who.Values[League.Measures.Length]; if (!float.IsNaN(p) && !float.IsInfinity(p)) _who.T = League.For((int)p); }
-        _now = Fig("olr-fig-now"); _end = Fig("olr-fig-end"); _club = Fig("olr-fig-club");
+        bool slow = !_ready || now - _slow > 1f;   // what doesn't follow the offer
+        if (slow) { _slow = now; _now = Fig("olr-fig-now"); _end = Fig("olr-fig-end"); _club = Fig("olr-fig-club"); }
+        _roomWas = _room; _room = RoomOver();
         if (_kind == Kind.Transfer)
         {
             _wage = _now;
             _loan = On(Spot(_terms, "loan-offer-contents-visible"));
             _buying = !Ours && !On(Spot(_terms, "offer-to-clubs-visible"));
             _fee = _loan ? "" : List("transfer-base-clauses-list").Select(t => t.Amount).FirstOrDefault(a => a != "") ?? "";
-            _cost = _loan ? "" : TextsIn(Spot(_terms, "Text_TransferCostValue")).FirstOrDefault(s => OfferFigures.Money(s, out _, out _)) ?? "";
-            _value = Beside(_grid, "TransferValueRow");
+            _cost = _loan ? "" : Cost("Text_TransferCostValue");
+            _total = _loan ? "" : Cost("Text_TotalCostValue");
+            if (!slow) return;
+            _value = Worth("TransferValueRow");
             _budget = _buying ? Money(Fig("olr-fig-budget")) : "";
             if (_buying && _budget == "") _budget = Money(Fig("olr-fig-budget-buyer"));
             _window = "";
@@ -424,47 +485,78 @@ internal static class Negotiation
             return;
         }
         _before = Fig("olr-fig-before"); _after = Fig("olr-fig-after");
+        if (slow) _value = Worth("tranfser-value");   // (FM's spelling)
         if (_kind == Kind.Promises)
         {
             _wage = _now;
-            _status = Fixed("playing-time-promise")?.Chosen ?? "";
-            if (_status == "None Selected") _status = "";
+            _status = Chosen(Fixed("playing-time-promise"));
             if (_status != "") { _promisedBy = _name; _promised = _status; }
+            _nextTime = Chosen(List("future-playing-times-list").FirstOrDefault());
             return;
         }
         _wage = Fixed("wage-term")?.Amount ?? "";
         _length = Fixed("contract-length-term")?.Chosen ?? "";
         if (_kind == Kind.Staff) { _status = Fixed("primary-job-term")?.Chosen ?? ""; if (_status == "") _status = _job; }
-        else if (_promisedBy == _name && _name != "") _status = _promised;
+        else
+        {
+            if (_promisedBy == _name && _name != "") _status = _promised;
+            _bonus = Fixed("loyalty-bonus-term")?.Amount ?? ""; _agent = Fixed("agent-fee-term")?.Amount ?? "";
+            _average = Money(Fig("olr-fig-average"));
+        }
         // the only bare percentage among the clauses is the yearly rise
         var rises = List("add-on-list").Select(t => t.Chosen).Where(OfferFigures.BarePercent).ToList();
         _rise = rises.Count == 1 ? rises[0] : "";
+    }
+
+    private static string Chosen(Term t) => t?.Chosen is { } s && s != "None Selected" ? s : "";
+    private static string Cost(string name) => TextsIn(Spot(_terms, name)).FirstOrDefault(s => OfferFigures.Money(s, out _, out _)) ?? "";
+    // the player's value, off FM's own card at the left
+    private static string Worth(string row) => TextsIn(Spot(_grid, row)).FirstOrDefault(s => OfferFigures.Range(s, out _, out _)) ?? "";
+
+    // The empty room between the last of FM's terms and Outlier's place, NaN while they are still being made. The key figures
+    // stand in it if it is high enough; they are laid over it, so nothing moves.
+    private static float _room = float.NaN, _roomWas = float.NaN;
+    private static float RoomOver()
+    {
+        if (_keys == null) return float.NaN;
+        float end = float.NaN;
+        if (_kind == Kind.Transfer) { if (Spot(Spot(_terms, "transfer-offer-scroll"), "unity-content-container") is { } c && c.worldBound.height > 40) end = c.worldBound.yMax; }
+        else if (Spot(_terms, "add-on-list") is { } list && list.worldBound.width > 1)
+        {
+            end = list.worldBound.y;
+            if (Spot(list, "View") is { } view)
+                for (int i = 0; i < view.hierarchy.childCount; i++) { var b = view.hierarchy[i].worldBound; if (b.width > 1 && b.height > 1) end = Mathf.Max(end, b.yMax); }
+        }
+        return _place.worldBound.y - end;
     }
 
     private static string Money(string s) => OfferFigures.Money(s, out _, out _) ? s : "";
 
     private static readonly string[] Ratings = { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" };
     private static string _job = "";
+    // FM's star ratings, in half stars: what the coaches and scouts make of the player beside our squad
+    private static readonly string[] StarPaths = { "CurrentAbilityStarRange.MinValue", "CurrentAbilityStarRange.MaxValue", "PotentialAbilityStarRange.MinValue", "PotentialAbilityStarRange.MaxValue" };
 
     // The player's statistics, asked from FM as the comparison screen's are.
     private static void AskWho(string name, float now)
     {
         Fm.Release(Handles);
         var fields = League.Fields;
-        var w = _who = new Person { Name = name, At = now, Changed = now, Values = Enumerable.Repeat(float.NaN, fields.Length).ToArray() };
+        var w = _who = new Person { Name = name, At = now, Values = Enumerable.Repeat(float.NaN, fields.Length).ToArray() };
         _status = _job = "";
         string where = null;
         var from = Spot(_terms, "olr-neg-scope") ?? _place;
         var src = Fm.Context(from, "person", out where, true) ?? Fm.Context(_place, "player", out where, true);
         if (src == null) { Note("no player above the offer: no statistics"); return; }
         try { w.Obj = src.Get(); } catch { }
-        void Q(string path, Action<TypedValue> sink, bool needed = true)
+        // which of these FM answers at all is learned for the session, per kind of page (Answers): none of them is waited out
+        w.Asks = new Answers("talks " + _kind);
+        void Q(string path, Action<TypedValue> sink)
         {
-            w.Asked++; if (needed) w.Needed++;
             bool done = false;
-            w.Silent.Add(path);
-            void Got() { if (done) return; done = true; w.Got++; if (needed) w.NeededGot++; w.Silent.Remove(path); }
-            try { Handles.Add(Fm.Request(src, path, v => { Got(); w.Changed = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { Got(); }
+            w.Asks.Sent(path);
+            void Got() { if (done) return; done = true; w.Asks.In(path); }
+            try { Handles.Add(Fm.Request(src, path, v => { Got(); try { sink(v); } catch { } })); } catch { Got(); }
         }
         Q("Name", v => { var s = v?.AsString() ?? ""; if (s != "") w.Raw = s; });
         if (_kind == Kind.Staff)
@@ -477,16 +569,17 @@ internal static class Negotiation
             return;
         }
         w.Whose = OtherLeagues.Ask(src, Handles);
-        Q("UniqueId", v => w.Unique = Number(v), false);
+        Q("UniqueId", v => w.Unique = Number(v));
         for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
-        for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN), false); }
+        for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN)); }
+        for (int i = 0; i < StarPaths.Length; i++) { int si = i; Q(StarPaths[i], v => w.StarHalves[si] = Fm.Num(v) ?? double.NaN); }
         // the playing time on offer; without one, the present contract's
         if (_kind == Kind.Contract)
             foreach (var p in new[] { "ContractEditSession.agreedplayingtime.DisplayValue", "PreContractPromisesEditSession.agreedplayingtime.DisplayValue" })
                 Q(p, v => { var s = Words(v); if (s != "" && _promisedBy != name) _status = s; });
         if (_kind != Kind.Promises) Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (_status == "" && s != "") _status = s; });
-        if (_notes < 6) Note($"player from {where}: {w.Asked} asked");
+        if (_notes < 6) Note($"player from {where}: {w.Asks.Asked} asked");
     }
 
     // a value's text, "" for a number or FM's name of a type
@@ -497,12 +590,14 @@ internal static class Negotiation
     }
     private static string Number(TypedValue v) { var s = v?.AsString() ?? ""; return s.Length is > 0 and < 21 && s.All(char.IsDigit) && s != "0" ? s : ""; }
 
-    private const float Quiet = TalksRule.Quiet;
+    private const float Quiet = Answers.Quiet;
     private static bool WhoReady(float now)
     {
-        if (_who == null) return false;
+        if (_who?.Asks == null) return false;
         if (_who.Ready > 0) return true;
-        if (!TalksRule.Answered(_who.Needed, _who.NeededGot, now - _who.At, now - _who.Changed)) return false;
+        // without the position there is no table to speak of
+        bool enough = _who.Values == null ? _who.Asks.Got * 2 > _who.Asks.Asked : !float.IsNaN(_who.Values[League.Measures.Length]) && !float.IsNaN(_who.Values[League.Measures.Length + 1]);
+        if (!_who.Asks.Settled(now, enough, 0.45f)) return false;
         _who.Ready = now;
         return true;
     }
@@ -550,6 +645,7 @@ internal static class Negotiation
             Q("FullContract.Wage.DisplayValue", v => { var s = Clean(v?.AsString()); if (OfferFigures.Money(s, out _, out _)) x.Wage = s; });
             Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (s != "") x.Status = s; });
             Q("UniqueId", v => x.Unique = Number(v), false);
+            for (int i = 0; i < 2; i++) { int si = i; Q(StarPaths[i], v => x.StarHalves[si] = Fm.Num(v) ?? double.NaN); }
             _payChanged = now;
         }
     }
@@ -649,63 +745,16 @@ internal static class Negotiation
 
     // ---- the table ------------------------------------------------------------------------------------------------------------
 
-    private const float HeadH = TalksRule.Head, LabelsH = TalksRule.Labels, RowH = TalksRule.Row;
-
-    private struct Cell_ { public string Text; public Color Col; public bool Bold; public Cell_(string text, Color? col = null, bool bold = false) { Text = string.IsNullOrEmpty(text) ? "-" : text; Col = Text == "-" ? Muted : col ?? KeyFindings.Text; Bold = bold; } }
-
-    private sealed class Line_ { public Action<VisualElement> Picture; public string Name; public Cell_[] Cells; }
-
     // how many people fit in the place the skin keeps
     private static int Room => TalksRule.Rows(_tall);
 
-    private static VisualElement Table(VisualElement box, string title, string right, string first, (string Label, float W)[] cols, List<Line_> lines, string none)
+    // fewer rows than there is room for: the place closes up, as far as the verdict beside it allows, and the offer over it gets
+    // the rest
+    private static void Fit(int rows, int facts)
     {
-        var all = new VisualElement();
-        box.Add(all);
-        var head = Row(all);
-        head.style.height = HeadH; head.style.alignItems = Align.Center; head.style.justifyContent = Justify.SpaceBetween;
-        Clip(Lbl(head, title, 16, Text, true));
-        if (right != "") Lbl(head, right, 13, Muted).style.flexShrink = 0;
-        VisualElement Line(float h, bool rule)
-        {
-            var r = Row(all);
-            r.style.height = h; r.style.alignItems = Align.Center;
-            if (rule) { r.style.borderTopWidth = 1; r.style.borderTopColor = Hair; }
-            return r;
-        }
-        VisualElement First(VisualElement row)
-        {
-            var c = Row(row);
-            c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 0; c.style.alignItems = Align.Center;
-            return c;
-        }
-        void Put(VisualElement row, string text, float w, float size, Color col, bool bold)
-        {
-            var l = Lbl(row, text, size, col, bold);
-            l.style.width = new StyleLength(new Length(w, LengthUnit.Percent));
-            l.style.flexShrink = 0; l.style.paddingLeft = 10; l.style.unityTextAlign = TextAnchor.MiddleRight;
-            l.style.overflow = Overflow.Hidden; l.style.whiteSpace = WhiteSpace.NoWrap; l.style.textOverflow = TextOverflow.Ellipsis;
-        }
-        var labels = Line(LabelsH, false);
-        Lbl(First(labels), first, 12.5f, Muted);
-        foreach (var (label, w) in cols) Put(labels, label, w, 12.5f, Muted, false);
-        for (int i = 0; i < lines.Count; i++)
-        {
-            var r = Line(RowH, true);
-            var c = First(r);
-            var mark = new VisualElement();
-            mark.style.width = 3; mark.style.height = 22; mark.style.marginRight = 6; mark.style.flexShrink = 0;
-            if (i == 0) { mark.style.backgroundColor = Pop; Radius(mark, 2); }
-            c.Add(mark);
-            lines[i].Picture?.Invoke(c);
-            Fill(Lbl(c, lines[i].Name, 14, i == 0 ? Color.white : Text, true));
-            for (int k = 0; k < cols.Length; k++) Put(r, lines[i].Cells[k].Text, cols[k].W, 14, lines[i].Cells[k].Col, lines[i].Cells[k].Bold);
-        }
-        if (none != "") { var l = Lbl(Line(RowH, true), none, 13, Muted); l.style.marginLeft = 9; }
-        // fewer rows than there is room for: the place closes up, and the offer over it gets the rest
-        float h = TalksRule.Height(_tall, lines.Count + (none == "" ? 0 : 1));
+        float h = TalksRule.Height(_tall, rows, facts);
         _place.style.height = float.IsNaN(h) ? new StyleLength(StyleKeyword.Null) : new StyleLength(h);
-        return all;
+        _high = float.IsNaN(h) ? _tall : h;
     }
 
     private static string Group(League.Template t) => t?.Short switch
@@ -728,21 +777,25 @@ internal static class Negotiation
 
     // The rows are put together when something they come from has changed, and drawn only when they say something else then:
     // a new reading of the same wages doesn't make the table blink.
-    private static readonly List<Line_> People = new();
+    private static readonly List<DealView.Entry> People = new();
     private static string _rowsOf, _rows = "", _title = "", _right = "", _nobody = "";
+
+    // everything the table and the verdict come from
+    private static string Sources(bool squad) =>
+        $"{squad}|{_who.Id}|{_who.Pool?.League ?? "?"}|{Digest(_who.Values)}|{_who.Rating}|{_who.Age}|{_who.Stars.Key}{_who.OneDay.Key}|{_wage}|{_status}|{_club}|{Squad.Version}|{League.Reads}|{League.LensVersion}|{Scale.Version}|{_payVer}|{Room}";
 
     private static string TableKey()
     {
         float now = Time.realtimeSinceStartup;
-        if (!WhoReady(now)) return null;
+        if (!_answered) return null;
         bool squad = PaysReady && Squad.Players.Count > 0;
         if (!squad && now - _openedAt < 4f) return null;
         if (_who.Values != null) _who.Pool = OtherLeagues.For(_who.Whose, _who.T);
-        string of = $"{squad}|{_who.Id}|{_who.Pool?.League ?? "?"}|{Digest(_who.Values)}|{_who.Rating}|{_who.Age}|{_wage}|{_status}|{_club}|{Squad.Version}|{League.Reads}|{League.LensVersion}|{Scale.Version}|{_payVer}|{Room}";
+        string of = Sources(squad);
         if (of == _rowsOf) return _rows;
         Gather(squad);
         _rowsOf = of;
-        return _rows = $"{_title}|{_right}|{_nobody}|{Scale.Version}|{Room}|" + string.Join("|", People.Select(l => l.Name + string.Concat(l.Cells.Select(c => "," + c.Text + c.Col.GetHashCode()))));
+        return _rows = $"{_title}|{_right}|{_nobody}|{Scale.Version}|{Room}|" + string.Join("|", People.Select(l => l.Name + string.Concat(l.Cells.Select(c => "," + c.Key))));
     }
 
     private static void Gather(bool squad)
@@ -752,7 +805,7 @@ internal static class Negotiation
         bool ours = Ours;
         string me = OfferFigures.Surname(_name), group = Group(t);
         People.Clear();
-        People.Add(Man(_name, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating, w.Pool));
+        People.Add(Man(_name, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating, w.Pool, w.Stars));
         if (squad && t != null)
             foreach (var p in Squad.Players.Where(p => p.Template == t && p.Minutes > 0).OrderByDescending(p => p.Minutes))
             {
@@ -760,32 +813,213 @@ internal static class Negotiation
                 var pay = PayOf(p);
                 if (pay != null && Same(pay)) continue;
                 var q = p;
-                People.Add(Man(p.Name, c => PlayerIcon.For(c, q.Obj, () => PlayerTip(q), FaceSize.Row, Faces.Id(q.Raw, q.Name)), t, p.Age, pay?.Status ?? "", pay?.Wage ?? "", p.Values, p.Rating, League.Home));
+                People.Add(Man(p.Name, c => PlayerIcon.For(c, q.Obj, () => PlayerTip(q), FaceSize.Row, Faces.Id(q.Raw, q.Name)), t, p.Age, pay?.Status ?? "", pay?.Wage ?? "", p.Values, p.Rating, League.Home, pay?.Stars ?? default));
             }
         _title = !squad || t == null ? me : $"{me} and Your {(ours ? "Other " : "")}{group}";
-        _right = Standing(Pays.Where(p => !Same(p)).Select(p => p.Wage));
+        _right = _deal != null ? "" : Standing(Pays.Where(p => !Same(p)).Select(p => p.Wage));   // the verdict says it
         _nobody = !squad ? "Your own players join the table once Outlier has read the squad, a moment after loading."
             : t != null && People.Count == 1 ? $"No {(ours ? "other " : "")}{group.ToLowerInvariant()} of yours have played this season." : "";
     }
 
-    private static void TableDraw(VisualElement box) => Table(box, _title, _right, "Player",
-        new[] { ("Age", 8f), ("Playing Time", 18f), ("Wage", 12f), ("Minutes", 12f), ("Average Rating", 14f), ("Data Score", 12f) }, People, _nobody);
+    // (as wide as what is in them, but "At Wolverhampton Wanderers" is cut before a player's name is: the names get all the rest)
+    private static readonly (string, float)[] Columns = { ("Age", 0), ("Ability", 0), ("Playing Time", -150), ("Wage", 0), ("Minutes", 0), ("Rating", 0), ("Data Score", 0) };
 
-    private static Line_ Man(string name, Action<VisualElement> picture, League.Template t, float age, string status, string wage, float[] raw, float rating, PeerPool pool)
+    private static void TableDraw(VisualElement box)
     {
-        var values = League.Trusted(raw);
-        float mins = values[League.Measures.Length + 1];
-        var sc = t != null && pool != null && mins >= League.MinMinutes ? League.Score(t, values, League.View(t), pool) : null;
-        return new Line_
+        Squad_.Show(box, _title, _right, "Player", Columns, People, _nobody);
+        Fit(People.Count + (_nobody == "" ? 0 : 1), _deal == null ? 0 : _kind == Kind.Contract ? 4 : 5);
+    }
+
+    private static DealView.Entry Man(string name, Action<VisualElement> picture, League.Template t, float age, string status, string wage, float[] raw, float rating, PeerPool pool, DealRule.Stars stars)
+    {
+        int? sc = ScoreOf(t, raw, pool);
+        float mins = raw[League.Measures.Length + 1];
+        return new DealView.Entry
         {
             Picture = picture, Name = name,
-            Cells = new[]
+            Cells = new DealView.Cell[]
             {
-                new Cell_(F(age, "0")), new Cell_(status), new Cell_(Pounds(wage)), new Cell_(F(mins, "0")),
-                new Cell_(rating > 0 ? F(rating, "0.00") : "-", rating > 0 ? RatingCol(rating) : Muted, true),
-                new Cell_(sc is { } s ? s.score.ToString() : "-", sc is { } b ? Band(b.score) : Muted, true),
+                new(F(age, "0")), new(stars), new(status), new(Pounds(wage)), new(F(mins, "0")),
+                new(rating > 0 ? F(rating, "0.00") : "-", rating > 0 ? RatingCol(rating) : Muted, true),
+                // while their league is read: nothing yet, not "none"
+                new(sc is { } s ? s.ToString() : pool == null && t != null && mins >= League.MinMinutes ? "\u2026" : "-", sc is { } b ? Band(b) : Muted, true),
             },
         };
+    }
+
+    // the data score, from enough minutes on
+    private static int? ScoreOf(League.Template t, float[] raw, PeerPool pool)
+    {
+        if (t == null || pool == null || raw == null || !(raw[League.Measures.Length + 1] >= League.MinMinutes)) return null;
+        return League.Score(t, League.Trusted(raw), League.View(t), pool)?.score;
+    }
+
+    // ---- is it worth it, can the promises be kept ---------------------------------------------------------------------------------
+
+    private static readonly List<DealRule.Line> Facts = new();
+    private static DealRule.Verdict _verdict;
+    private static string _dealOf, _dealKey = "";
+
+    // their league is still being read (once a session, some seconds): the score comes then
+    private static bool Waits => _who.T != null && _who.Pool == null && _who.Minutes >= League.MinMinutes;
+
+    private static string DealKey()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (!_answered) return null;
+        bool squad = PaysReady && Squad.Players.Count > 0;
+        if (!squad && now - _openedAt < 4f) return null;
+        string of = $"{Sources(squad)}|{_fee}|{_total}|{_value}|{_budget}|{_length}|{_rise}|{_end}|{_bonus}|{_agent}|{_average}|{_nextTime}|{_high}";
+        if (of == _dealOf) return _dealKey;
+        Weigh(squad);
+        if (Waits) _verdict = new();   // one that changed as the score came in would be no verdict
+        _dealOf = of;
+        return _dealKey = $"{_verdict.Word}|{Scale.Version}|{_high}|" + string.Join("|", Facts.Select(l => $"{l.Label},{l.Fact},{l.Word},{(int)l.Tone},{l.Dot:0.000},{l.Lo:0.00},{l.Hi:0.00},{string.Join(";", l.Ticks.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))},{string.Join(";", l.Tip.Select(t => t.Value))}"));
+    }
+
+    private static void DealDraw(VisualElement box) =>
+        DealView.Verdict(box, _kind == Kind.Promises ? "Can You Keep These Promises?" : "Is It Worth It?", _verdict, Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
+
+    private static double Amount(string s) => OfferFigures.Money(s, out double v, out _) ? v : double.NaN;
+
+    private static void Weigh(bool squad)
+    {
+        var w = _who;
+        var t = w.T;
+        bool ours = Ours, selling = ours && _kind == Kind.Transfer;
+        string pos = t?.Short ?? "", sign = OfferFigures.Sign(_wage);
+        var mates = !squad || t == null ? new() : Squad.Players.Where(p => p.Template == t).Select(p => (P: p, Pay: PayOf(p))).Where(x => x.Pay == null || !Same(x.Pay)).ToList();
+        // wages in the pay period of the one in question
+        OfferFigures.Money(_wage, out double wage, out string unit);
+        if (_wage == "") wage = double.NaN;
+        List<double> Wages(IEnumerable<Pay> of) { var l = new List<double>(); foreach (var p in of) if (p != null && OfferFigures.Money(p.Wage, out double v, out string u) && u == unit) l.Add(v); return l; }
+        var paid = Wages(mates.Select(x => x.Pay));
+        var others = Wages(Pays.Where(p => !Same(p)));
+        double lo = double.NaN, hi = double.NaN;
+        if (_value != "" && OfferFigures.Range(_value, out double a, out double b)) { lo = a; hi = b; }
+        var home = League.Home;
+        double score = ScoreOf(t, w.Values, w.Pool) ?? double.NaN;
+        var quality = DealRule.Quality(score, mates.Select(x => (double?)ScoreOf(t, x.P.Values, home) ?? double.NaN).ToList(), w.Pool?.League ?? home.League, Guards.Group(pos), selling);
+        if (Waits) { quality.Fact = "Reading their league\u2026"; quality.Tip.Clear(); }
+        Facts.Clear();
+        if (_kind == Kind.Transfer)
+        {
+            var price = DealRule.Price(Amount(_fee), Amount(_total), lo, hi, OfferFigures.Sign(_fee), selling);
+            if (_buying && OfferFigures.Money(_budget, out double left, out _)) price.Tip.Add(("Your transfer budget", OfferFigures.Short(left, OfferFigures.Sign(_budget))));
+            // stars of a player rated beside the youth team are no measure for the first team's
+            double Of(DealRule.Stars s) => s.Youth ? double.NaN : s.Value;
+            Facts.Add(price);
+            Facts.Add(quality);
+            Facts.Add(DealRule.Ability(Of(w.Stars), mates.Select(x => Of(x.Pay?.Stars ?? default)).ToList(), selling));
+            Facts.Add(DealRule.Age(w.Age, pos, w.OneDay.Value - w.Stars.Value, selling));
+            Facts.Add(DealRule.WageNow(wage, paid, sign, selling));
+            _verdict = DealRule.Judge(Facts, false, "Price");
+            return;
+        }
+        if (_kind == Kind.Contract)
+        {
+            double average = OfferFigures.Money(_average, out double av, out string per) && per == unit ? av : double.NaN;
+            Facts.Add(DealRule.WageOffer(wage, others, paid, average, sign, _status, true));
+            Facts.Add(quality);
+            bool set = OfferFigures.Length(_length, out int from, out int to);
+            Facts.Add(set ? DealRule.Length(from, ours ? OfferFigures.EndMonth(_end) : 0, to, w.Age, pos) : DealRule.Length(0, 0, 0, w.Age, pos));
+            double weekly = double.IsNaN(wage) ? wage : wage * OfferFigures.PerYear(unit) / 52, all = set && weekly > 0 ? OfferFigures.Seasons(weekly, OfferFigures.Percent(_rise), from, to).Sum(x => x.Cost) : double.NaN;
+            double once = new[] { Amount(_bonus), Amount(_agent) }.Where(x => !double.IsNaN(x)).Sum();
+            Facts.Add(DealRule.Cost(all, once, lo, hi, sign));
+            _verdict = DealRule.Judge(Facts, false, "Wage");
+            return;
+        }
+        // promises: minutes are counted against the most any player here has had, those out on loan left out
+        bool Here(Pay p) => p != null && !p.Status.Contains("Loan", StringComparison.OrdinalIgnoreCase);
+        float most = Squad.Players.Where(p => Here(PayOf(p))).Select(p => p.Minutes).Where(m => m > 0).DefaultIfEmpty(0).Max();
+        double Share(float m) => most < 180 || float.IsNaN(m) || float.IsInfinity(m) ? double.NaN : Math.Min(m / most, 1);
+        double share = ours ? Share(w.Minutes) : double.NaN;
+        var minutes = DealRule.Minutes("Minutes", share, _status, false);
+        if (!ours) minutes.Fact = "New to your squad";
+        Facts.Add(minutes);
+        Facts.Add(DealRule.Rivals(_status, pos, mates.Where(x => Here(x.Pay)).Select(x => (x.Pay.Status, Share(x.P.Minutes))).ToList(), share));
+        Facts.Add(quality);
+        if (_nextTime != "" && ours) Facts.Add(DealRule.Minutes("Next season", share, _nextTime, true));
+        var pay = DealRule.WageOffer(wage, others, paid, double.NaN, sign, _status, false);
+        pay.Points = double.NaN;   // what they earn, not whether they'd play
+        Facts.Add(pay);
+        _verdict = DealRule.Judge(Facts, true, "Rivals");
+    }
+
+    // ---- the key figures ----------------------------------------------------------------------------------------------------------
+
+    private static readonly List<DealView.Figure> Figures = new();
+    private static string _keysOf, _keysKey = "", _against = "";
+
+    private static string KeysKey()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (!_answered) return null;
+        if (_who.T == null || !(_who.Minutes > 0)) return "";
+        // the terms are still being made, or changed
+        if (float.IsNaN(_room) || Mathf.Abs(_room - _roomWas) > 0.5f) return now - _openedAt < 2.5f ? null : _keysKey;
+        if (_room < TalksRule.Keys + 8) return _keysKey = "";
+        bool squad = Squad.Players.Count > 0 && PaysReady;
+        string of = Sources(squad);
+        if (of == _keysOf && _keysKey != "") return _keysKey;
+        Measure();
+        _keysOf = of;
+        return _keysKey = Figures.Count < 3 ? "" : $"{_against}|{Scale.Version}|" + string.Join("|", Figures.Select(f => f.Label + f.Value + f.Pct + string.Concat(f.Ours.Select(o => "," + o.Name + o.Value + o.Pct))));
+    }
+
+    private static void KeysDraw(VisualElement box)
+    {
+        if (_keysKey == "") return;
+        string me = OfferFigures.Surname(_name);
+        DealView.Keys(box, $"{me}'s Key Figures", _against, me, $"Your {(Ours ? "other " : "")}{Guards.Group(_who.T.Short)}", Figures);
+    }
+
+    private static string Shown(int m, float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Num(v) + (League.Measures[m].Label.EndsWith("%") ? "%" : "");
+    private static string Spelt(string label) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label.Replace("Prog.", "Progressive").Replace("Poss.", "Possession")).Replace("Xg", "xG");
+
+    // the measures that count most in the position, those FM has a figure for
+    private static void Measure()
+    {
+        var w = _who;
+        var t = w.T;
+        var mine = League.Trusted(w.Values);
+        bool enough = w.Minutes >= League.MinMinutes;
+        Figures.Clear();
+        var mates = Squad.Players.Where(p => p.Template == t && p.Minutes >= League.MinMinutes && (PayOf(p) is not { } pay || !Same(pay))).OrderByDescending(p => p.Minutes).Take(5).Select(p => (p.Name, V: League.Trusted(p.Values))).ToList();
+        foreach (int m in KeyMeasures(t, League.Measures.Length))
+        {
+            if (Figures.Count == 6) break;
+            float v = mine[m];
+            if (float.IsNaN(v) || float.IsInfinity(v)) continue;
+            var f = new DealView.Figure { Label = Spelt(League.Measures[m].Label), Value = Shown(m, v), Pct = enough && w.Pool != null ? League.Pct(t, m, v, w.Pool) : null };
+            foreach (var (name, values) in mates) f.Ours.Add((name, Shown(m, values[m]), League.Pct(t, m, values[m], League.Home)));
+            Figures.Add(f);
+        }
+        string group = Guards.Group(t.Short);
+        _against = !enough ? $"Each game. Under {League.MinMinutes} minutes, too few to compare" : World.Ready ? $"Each game, against {group} in {World.Leagues} leagues" : w.Pool == null ? "Each game" : $"Each game, against {w.Pool.League} {group}";
+    }
+
+    // ---- the data score in the player's report -------------------------------------------------------------------------------------
+
+    private static string ScoreKey()
+    {
+        if (!_answered) return null;
+        return $"{Waits}{ScoreOf(_who.T, _who.Values, _who.Pool)}|{Scale.Version}|{_payVer}|{Squad.Version}";
+    }
+
+    private static void ScoreDraw(VisualElement box)
+    {
+        var t = _who.T;
+        int? mine = ScoreOf(t, _who.Values, _who.Pool);
+        var all = DealView.Sheet(box);
+        all.style.unityFontStyleAndWeight = FontStyle.Normal;   // the skin's facts are bold, what stands beside this one isn't
+        Lbl(all, "Data Score", 13, Soft).style.height = 19;
+        var r = Row(all);
+        r.style.alignItems = Align.FlexEnd;
+        Lbl(r, mine is { } s ? s.ToString() : Waits ? "\u2026" : "-", 16, mine is { } b ? Band(b) : Muted, true);
+        var ours = t == null ? new() : Squad.Players.Where(p => p.Template == t && (PayOf(p) is not { } pay || !Same(pay))).Select(p => ScoreOf(t, p.Values, League.Home)).Where(x => x != null).ToList();
+        string place = mine is not { } m ? (_who.Minutes > 0 && !Waits ? "too few minutes" : "") : ours.Count == 0 ? "" : ours.Count(x => x > m) is var over && over == 0 ? $"best of {ours.Count + 1}" : $"{OfferFigures.Nth(over + 1)} of {ours.Count + 1}";
+        if (place != "") { var l = Lbl(r, place, 13, Muted); l.style.marginLeft = 7; l.style.marginBottom = 1; }
     }
 
     // used by the hover icon only if FM's own card can't be shown
@@ -801,7 +1035,7 @@ internal static class Negotiation
     private static string CrewKey()
     {
         float now = Time.realtimeSinceStartup;
-        if (!WhoReady(now) || !CrewReady(now)) return null;
+        if (!_answered || !CrewReady(now)) return null;
         if (now - _openedAt < 4f && (CrewAsk.Count > 0 || now - _crewChanged < Quiet || Crew.Any(m => m.Got < m.Asked))) return null;
         return $"{_who.Id}|{Digest(_who.Attrs)}|{_wage}|{_status}|{string.Join(",", Mates().Select(m => m.Name + m.Wage + Digest(m.Attrs)))}|{Scale.Version}";
     }
@@ -813,13 +1047,13 @@ internal static class Negotiation
         var mine = new float[n];
         Array.Copy(_who.Attrs, from, mine, 0, n);
         string me = OfferFigures.Surname(_name), title = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(_dept.Title);
-        Line_ One(string name, string id, Func<Il2CppSystem.Object> obj, string job, string wage, float[] v) => new()
+        DealView.Entry One(string name, string id, Func<Il2CppSystem.Object> obj, string job, string wage, float[] v) => new()
         {
             Picture = c => Faces.Add(c, FaceSize.Row, () => id, obj), Name = name,
-            Cells = new[] { new Cell_(job), new Cell_(Pounds(wage)) }.Concat(v.Select(x => new Cell_(F(x, "0"), float.IsNaN(x) ? Muted : Hex(Scale.Attr(x)), true))).ToArray(),
+            Cells = new DealView.Cell[] { new(job), new(Pounds(wage)) }.Concat(v.Select(x => new DealView.Cell(F(x, "0"), float.IsNaN(x) ? Muted : Hex(Scale.Attr(x)), true))).ToArray(),
         };
         var w = _who;
-        var lines = new List<Line_> { One(_name, w.Id, () => w.Obj, _status, _wage, mine) };
+        var lines = new List<DealView.Entry> { One(_name, w.Id, () => w.Obj, _status, _wage, mine) };
         var ours = Mates();
         bool job = ours.Any(m => m.Job == _status);
         foreach (var m in ours.Where(m => !job || m.Job == _status).Where(m => !float.IsNaN(m.Mean)).OrderByDescending(m => m.Mean).Take(Room - 1))
@@ -829,7 +1063,9 @@ internal static class Negotiation
         }
         float each = Mathf.Min(54f / n, 13f);
         var cols = new[] { ("Job", 17f), ("Wage", 8f) }.Concat(_dept.Measures.Select(m => (m.Name, each))).ToArray();
-        Table(box, $"{me} and Your {title} Staff", Standing(ours.Select(m => m.Wage)), "Staff", cols, lines, lines.Count == 1 ? $"You have no other {_dept.Title} staff." : "");
+        string none = lines.Count == 1 ? $"You have no other {_dept.Title} staff." : "";
+        Squad_.Show(box, $"{me} and Your {title} Staff", Standing(ours.Select(m => m.Wage)), "Staff", cols, lines, none);
+        Fit(lines.Count + (none == "" ? 0 : 1), 0);
     }
 
     // ---- over the budget, freed of the budget -----------------------------------------------------------------------------------
@@ -838,16 +1074,23 @@ internal static class Negotiation
     private static void OverDraw(VisualElement box)
     {
         if (_loan || !OfferFigures.Money(_cost, out double c, out _) || !OfferFigures.Money(_budget, out double b, out _) || c <= b) return;
-        var l = Lbl(box, $"{OfferFigures.Short(c - b, OfferFigures.Sign(_cost))} over budget", 16, Bad, true);
+        var l = Lbl(DealView.Sheet(box), $"{OfferFigures.Short(c - b, OfferFigures.Sign(_cost))} over budget", 16, Bad, true);
         l.style.marginLeft = 12; l.style.whiteSpace = WhiteSpace.NoWrap;
     }
 
-    private static string FreesKey() => $"{_before}|{_after}";
+    private static string FreesKey() => $"{_before}|{_after}|{Ours}|{Scale.Version}";
     private static void FreesDraw(VisualElement box)
     {
+        // a player signed from another club has the transfer's lines under these: one line, and only when it is worth one
+        if (_kind == Kind.Contract && Ours)
+        {
+            var d = OfferFigures.After(_before, _after);
+            if (d.Amount != "") DealView.After(box, d.Amount, d.Share, d.Was, d.Change, Bad, d.Over);
+            return;
+        }
         var (amount, state) = OfferFigures.Budget(_before, _after);
         if (state == OfferFigures.Left.Fits) return;
-        var r = Row(box);
+        var r = Row(DealView.Sheet(box));
         r.style.marginTop = 6; r.style.marginLeft = 10; r.style.marginRight = 10; r.style.alignItems = Align.Center;
         bool frees = state == OfferFigures.Left.Frees;
         Words_(r, frees ? new[] { ($"Frees {amount}", true), (" of the wage budget", false) } : new[] { ($"{amount} over", true), (" the wage budget", false) }, frees ? Good : Bad);
@@ -867,13 +1110,13 @@ internal static class Negotiation
 
     // ---- notes in FM's rows -------------------------------------------------------------------------------------------------------
 
-    // They stand at one line down the page, between a row's name and its field. The row is FM's: a note lies over it, takes no
-    // room and no clicks (but for the value line, which has a tip).
+    // On a contract they stand at one line down the page, between a row's name and its field; on a transfer right before the
+    // field they belong to. The row is FM's: a note lies over it, takes no room and no clicks.
     private sealed class RowNote { public VisualElement Box; public string Shown = "", Name = ""; public float Ends; }
     private static readonly Dictionary<IntPtr, RowNote> NotesOn = new();
     private static readonly HashSet<IntPtr> Noted = new();
 
-    private static float NoteAt => _kind == Kind.Transfer ? 340f : 400f;   // from the start of the row's name
+    private const float NoteAt = 400f;   // from the start of the row's name
 
     private static void Notes()
     {
@@ -893,18 +1136,38 @@ internal static class Negotiation
         float left = at.x - t.Row.worldBound.x;
         if (float.IsNaN(left) || at.width < 1) return;
         if (name != n.Name) { n.Name = name; n.Ends = t.Name.MeasureTextSize(Clean(name), 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x; }
-        if (n.Ends + 16 > NoteAt) return;   // a long name (another language): no room beside it
+        // before the field: as far from the row's end as the field is wide, and a gap
+        float right = float.NaN;
+        if (_kind == Kind.Transfer)
+        {
+            if (Field(t) is not { } f || float.IsNaN(f.worldBound.x) || f.worldBound.width < 1) return;
+            if (f.worldBound.x - at.x - n.Ends < 270) return;   // a long name: no room beside it
+            right = t.Row.worldBound.xMax - f.worldBound.x + 14;
+            key += right.ToString("0", CultureInfo.InvariantCulture);
+        }
+        else if (n.Ends + 16 > NoteAt) return;   // a long name (another language): no room beside it
         Noted.Add(ptr);
         if (n.Box != null && n.Shown == key && n.Box.panel != null) return;
         bool late = n.Box == null && !Hidden;
         n.Box?.RemoveFromHierarchy();
         var b = n.Box = new VisualElement { name = "olr-neg-note", pickingMode = PickingMode.Ignore };
         var s = b.style;
-        s.position = Position.Absolute; s.top = 0; s.bottom = 0; s.left = left + NoteAt; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+        b.AddToClassList("sitext");
+        if (float.IsNaN(right)) s.left = left + NoteAt; else s.right = right;
+        s.position = Position.Absolute; s.top = 0; s.bottom = 0; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
         draw(b);
         t.Row.hierarchy.Add(b);
         n.Shown = key;
-        if (late) Fade.In(b, 0.14f);
+        if (late) Fade.In(b, 0.12f);
+    }
+
+    // the outlined box round a row's first choice or amount
+    private static VisualElement Field(Term t)
+    {
+        VisualElement e = Seen(t.Pick) ? t.Pick : Seen(t.Cash) ? t.Cash : null;
+        for (int i = 0; e != null && i < 8 && e.Pointer != t.Row.Pointer; i++, e = e.hierarchy.parent)
+            if (e.name == "SelectionField" || e.ClassListContains("si-combobox__selection-field")) return e;
+        return null;
     }
 
     private static void ContractNotes()
@@ -925,45 +1188,10 @@ internal static class Negotiation
         if (OfferFigures.Range(_value, out double lo, out double hi))
         {
             string sign = OfferFigures.Sign(_value), range = lo == hi ? OfferFigures.Short(lo, sign) : $"{OfferFigures.Short(lo, sign)} to {OfferFigures.Short(hi, sign)}";
-            Say(terms.FirstOrDefault(t => t.Amount != ""), $"{range}|{_fee}|{_budget}", b => { Words_(b, new[] { (range, true), (" value", false) }); ValueLine(b, lo, hi, range); });
+            Say(terms.FirstOrDefault(t => t.Amount != ""), range, b => Words_(b, new[] { ("Value ", false), (range, true) }));
         }
-        if (_window != "") Say(terms.FirstOrDefault(t => t.Amount == "" && t.Chosen != ""), _window, b => Words_(b, new[] { ("The next window opens on ", false), (_window, true) }));
+        if (_window != "") Say(terms.FirstOrDefault(t => t.Amount == "" && t.Chosen != ""), _window, b => Words_(b, new[] { ("The next window opens on ", false), (_window.Substring(0, _window.LastIndexOf(' ')), true) }));
         foreach (var t in List("fees-list"))
             if (OfferFigures.InAll(t.Chosen, t.Amount) is { Length: > 0 } sum) { string many = t.Chosen; Say(t, sum + many, b => Words_(b, new[] { (sum, true), ($" in all, for {many}", false) })); }
-    }
-
-    private const float ValueW = 150f;
-    // from nothing to a round figure: the value's range, our budget as a tick, the fee as a dot
-    private static void ValueLine(VisualElement parent, double lo, double hi, string range)
-    {
-        bool fee = OfferFigures.Money(_fee, out double f, out _), budget = OfferFigures.Money(_budget, out double b, out _) && b > 0;
-        double most = Math.Max(hi, fee ? f : 0);
-        budget &= b <= most * 1.6;   // one far beyond the fee would squeeze the rest to the left
-        double end = OfferFigures.AxisTop(Math.Max(most, budget ? b : 0));
-        float X(double v) => (float)(v / end) * ValueW;
-        var line = new VisualElement();
-        line.style.width = ValueW; line.style.height = 20; line.style.marginLeft = 16; line.style.flexShrink = 0;
-        void Bit(float x, float w, float h, Color c, float r)
-        {
-            var e = new VisualElement { pickingMode = PickingMode.Ignore };
-            var s = e.style;
-            s.position = Position.Absolute; s.left = x; s.width = w; s.height = h; s.top = 10 - h / 2; s.backgroundColor = c;
-            Radius(e, r);
-            line.Add(e);
-        }
-        Bit(0, ValueW, 4, Track, 2);
-        Bit(X(lo), Mathf.Max(X(hi) - X(lo), 3), 4, Range, 2);
-        if (budget) Bit(X(b) - 1, 2, 12, Color.white, 0);
-        if (fee) Bit(Mathf.Clamp(X(f) - 4, 0, ValueW - 8), 8, 8, Pop, 4);
-        parent.Add(line);
-        string sign = OfferFigures.Sign(_value);
-        Tip.Add(line, (mouse, area) =>
-        {
-            var i = new Tip.Info { Title = "Fee against value", Accent = Heading };
-            if (OfferFigures.Money(_fee, out double x, out _)) i.Row("Fee offered", OfferFigures.Short(x, sign), Pop);
-            i.Row("Transfer value", range);
-            if (OfferFigures.Money(_budget, out double y, out _)) i.Row("Your transfer budget", OfferFigures.Short(y, sign));
-            return i;
-        });
     }
 }

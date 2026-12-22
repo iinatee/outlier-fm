@@ -8,7 +8,7 @@ while FM is open.
 """
 import copy
 
-from engine import patch, Tree, GAMEWORLD, GLOBAL, INTRO, TILE_LAYOUTS, retarget
+from engine import patch, drop_records, subtree, Tree, GAMEWORLD, GLOBAL, INTRO, TILE_LAYOUTS, retarget
 from menus import _ve, _label, _dash, _arg_bytes, _art, _tag
 
 
@@ -42,11 +42,10 @@ def move(t, rid, parent, at=None):
 
 def drop(t, *rids):
     """takes elements out, with all they hold"""
-    from patches import _drop, _subtree
     for rid in rids:
-        gone = _subtree(t, rid); up = t.refs[rid]['data']['m_Parent']['rid']
+        gone = subtree(t, rid); up = t.refs[rid]['data']['m_Parent']['rid']
         t.refs[up]['data']['m_Children'] = [k for k in t.refs[up]['data']['m_Children'] if k['rid'] != rid]
-        if not _drop(t, gone): raise ValueError('element %s is still used' % rid)
+        if not drop_records(t, gone): raise ValueError('element %s is still used' % rid)
 
 
 def restyle(t, rid, fms, own):

@@ -61,3 +61,13 @@ def test_only_one_tile_in_a_row_of_cells_may_grow():
 
 def test_setup_pages_with_other_tiles_stay_fms():
     assert S.setup_plan(SETUP[1:]) is None and S.setup_plan(SETUP + ['SomethingNew']) is None
+
+
+def test_no_patch_module_imports_patches():
+    """patches.py runs as a script, so importing it from a patch module loads it again and every patch in it runs twice"""
+    import glob, os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for f in glob.glob(os.path.join(root, '*.py')):
+        s = open(f, encoding='utf-8').read()
+        if '@patch(' in s and not f.endswith(('patches.py', 'engine.py')):
+            assert not re.search(r'^\s*(from patches import|import patches)', s, re.M), os.path.basename(f)

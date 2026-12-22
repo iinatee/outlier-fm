@@ -26,7 +26,7 @@ Example of the shape of a template patch (not registered):
 """
 import sys
 
-from engine import DATA_COLLECTIONS, GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, PATCHES, patch, run, roundtrip  # noqa: F401  (for patches)
+from engine import DATA_COLLECTIONS, GAMEWORLD, GLOBAL, TABLE_VIEWS, TILE_LAYOUTS, PATCHES, patch, run, roundtrip, drop_records as _drop, subtree as _subtree  # noqa: F401  (for patches)
 
 # ---------------------------------------------------------------- patches
 import collections
@@ -925,28 +925,6 @@ def _static_label(t, dash_tree, dash_rid, parent, uid, text, cls):
     return rid
 
 
-def _subtree(t, rid):
-    out = [rid]
-    for k in t.children(rid): out += _subtree(t, k)
-    return out
-
-
-def _drop(t, rids):
-    """delete these elements (and their properties records) from the tree, after checking nothing still points at them"""
-    import json
-    gone = set()
-    for rid in rids:
-        gone.add(rid); s = (t.refs[rid].get('data') or {}).get('m_SerializedData', {}).get('rid')
-        if s is not None: gone.add(s)
-    keep = [r for r in t.R if r['rid'] not in gone]
-    blob = json.dumps(keep)
-    for g in gone:
-        if '{"rid": %d}' % g in blob: return False
-    t.R[:] = keep
-    for g in gone: t.refs.pop(g, None)
-    return True
-
-
 # The profile's main panel as Nathan's old profile had it: positions | attributes | the player's state (average rating,
 # morale, happiness, fitness, sharpness) over the attribute radar | tactical effectiveness, traits and bans.
 PROFILE_STATE = [('Morale', 'olr-pf-morale'), ('Overall Happiness', 'olr-pf-happiness'),
@@ -1634,9 +1612,9 @@ import matchday  # noqa: E402,F401  (match day screens register their patches)
 import rework  # noqa: E402,F401  (Set Pieces, Around The World, Fixture Schedule, Competitions, Youth Setup, Finances)
 import negotiation  # noqa: E402,F401  (contract and transfer talks)
 import opposition  # noqa: E402,F401  (the next opposition's overview: its two rows of tiles lined up)
+import startmenus  # noqa: E402,F401  (the start menu and the new-game screens)
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
-import startmenus  # noqa: E402,F401  (the start menu and the new-game screens)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it
