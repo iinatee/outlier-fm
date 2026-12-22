@@ -28,10 +28,14 @@ internal static class Fade
         public bool Settling; public int Still; public float[] Prev; public float Sig = float.NaN;
         // 0.10.13: held at From until Ready says so, or for Cap seconds at most
         public Func<bool> Ready; public float Cap;
+        // 0.10.17: how far the fade is, by frames (a long one counts as PageReveal.Frame); a screen of FM's held until it is
+        // filled; the held screen this element is in; Off: not on the screen yet since then
+        public float T; public bool Begun;
+        public PageReveal Page; public Run Under; public float Off = -1f; public List<TableFill> Tables; public List<Func<bool>> Parts;
     }
 
     private static readonly List<Run> Runs = new();
-    private const int MaxRuns = 16;
+    private const int MaxRuns = 40;
     private const float MinW = 560f, MinH = 180f;
     private static int _notes, _panels, _tabs, _cards;
     private static float _sumAt;
@@ -135,7 +139,7 @@ internal static class Fade
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
         try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element)); } catch { }
-        try { if (!proc && !club && (Negotiation.Opened(element) || In(element, 0.16f))) _panels++; } catch { }
+        try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
     }
@@ -170,7 +174,7 @@ internal static class Fade
             Shown[key] = index;
             if (!known || was == index) return;
             try { ScreenTime.Opened(__instance.hierarchy[index], "tab page"); } catch { }
-            if (In(__instance.hierarchy[index], 0.14f)) _tabs++;
+            if (Page(__instance.hierarchy[index], 0.14f)) _tabs++;
         }
         catch { }
     }
@@ -195,14 +199,14 @@ internal static class Fade
     {
         for (var a = el; a != null; a = a.hierarchy.parent)
             for (int i = Runs.Count - 1; i >= 0; i--)
-                if (Runs[i].El.Pointer == a.Pointer) { Runs[i].El.style.opacity = new StyleFloat(StyleKeyword.Null); FloatRuns.Remove(a.Pointer); Runs.RemoveAt(i); }
+                if (Runs[i].El.Pointer == a.Pointer) { Runs[i].El.style.opacity = new StyleFloat(StyleKeyword.Null); FloatRuns.Remove(a.Pointer); Pages.Remove(Runs[i]); Runs[i].Page = null; Runs.RemoveAt(i); }
     }
 
     // Something of ours is about to set this element's opacity itself: stop any fade on it first.
     public static void Cancel(VisualElement el)
     {
         if (el == null) return;
-        for (int i = Runs.Count - 1; i >= 0; i--) if (Runs[i].El.Pointer == el.Pointer) Runs.RemoveAt(i);
+        for (int i = Runs.Count - 1; i >= 0; i--) if (Runs[i].El.Pointer == el.Pointer) { Pages.Remove(Runs[i]); Runs[i].Page = null; Runs.RemoveAt(i); }
     }
 
     // 0.8.0: Transitions off in outlier.cfg: no fade starts (callers then show at once, as when Fade has no room)
@@ -229,7 +233,7 @@ internal static class Fade
         if (el == null || ready == null || el.style.opacity.keyword != StyleKeyword.Null || Runs.Count >= MaxRuns) return false;
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         el.style.opacity = 0f;
-        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap });
+        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el) });
         return true;
     }
 
@@ -242,7 +246,7 @@ internal static class Fade
         {
             if (r.El.Pointer != root.Pointer) continue;
             FloatRuns.Remove(root.Pointer);
-            r.Start = Time.realtimeSinceStartup; r.Dur = Enabled ? dur : 0.001f; r.From = r.Last = 0f; r.Settling = false; r.Ready = ready; r.Cap = cap;
+            r.Start = Time.realtimeSinceStartup; r.T = 0f; r.Begun = false; r.Dur = Enabled ? dur : 0.001f; r.From = r.Last = 0f; r.Settling = false; r.Ready = ready; r.Cap = cap;
             root.style.opacity = 0f;
             return true;
         }
@@ -255,6 +259,129 @@ internal static class Fade
         return false;
     }
 
+    // ---- a screen of FM's, shown whole (0.10.17) ----
+    // Out of sight until FM has answered it and Outlier's parts of it are made, then one fade (PageReveal). Outlier's parts
+    // inside don't fade on their own meanwhile. Before the career, and for FM's loading screens: a plain fade.
+    private static readonly List<Run> Pages = new();
+    private static readonly Queue<(StreamedListView L, float At)> Early = new();
+    private static int _pageNotes, _pagesShown, _pageCaps;
+    private static float _pageHeld;
+
+    private static bool Page(VisualElement el, float dur)
+    {
+        // what stands behind or over every screen is there at once: a fade of it would blink (until now the long frame ate it)
+        if (el.name != null && (el.name.Contains("Background") || el.name.Contains("TitleBar"))) return false;
+        if (!Enabled || !Settings.On("SmoothScreens") || MatchMode.Live || League.BeforeCareer || Plain(el.name)) return In(el, dur + 0.02f);
+        if (Within(el) != null || !In(el, dur)) return false;
+        var r = Runs[Runs.Count - 1];
+        r.Page = new PageReveal(Flow.Calm);
+        r.Tables = new List<TableFill>(); r.Parts = new List<Func<bool>>();
+        Pages.Add(r);
+        // FM binds a screen's tables before it announces the screen
+        float now = Time.realtimeSinceStartup;
+        for (int n = Early.Count; n > 0; n--)
+        {
+            var e = Early.Dequeue();
+            if (now - e.At < 1f && !Adopt(e.L)) Early.Enqueue(e);
+        }
+        // and Outlier may have begun on one of its parts by then
+        foreach (var o in Runs) if (o != r && o.Under == null && Within(o.El) == r) o.Under = r;
+        foreach (var (part, done, at) in EarlyParts) if (now - at < 1f && Within(part) == r) r.Parts.Add(done);
+        EarlyParts.Clear();
+        return true;
+    }
+
+    private static bool Plain(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return false;
+        foreach (var w in new[] { "Loading", "Splash", "Watermark", "GameVersion", "ProcessingCard" }) if (name.Contains(w)) return true;
+        return false;
+    }
+
+    // The held screen an element is in, if any
+    private static Run Within(VisualElement el)
+    {
+        if (Pages.Count == 0) return null;
+        int up = 0;
+        for (var a = el; a != null && up < 80; a = a.hierarchy.parent, up++)
+            foreach (var p in Pages) if (p.El.Pointer == a.Pointer) return p;
+        return null;
+    }
+
+    // ScreenTime's hook for every table FM fills
+    public static void Bound(StreamedListView l)
+    {
+        if (l == null || !Enabled || Adopt(l)) return;
+        Early.Enqueue((l, Time.realtimeSinceStartup));
+        while (Early.Count > 40) Early.Dequeue();
+    }
+
+    private static bool Adopt(StreamedListView l)
+    {
+        var p = Within(l);
+        if (p == null) return false;
+        if (p.Tables.Count < 16 && !p.Tables.Exists(t => t.T.Pointer == l.Pointer)) p.Tables.Add(new TableFill(l));
+        return true;
+    }
+
+    // A part of Outlier's is being made in place of one of FM's: the screen it is in is not shown before done() is true, or
+    // for PageReveal.PartCap at most. Nothing happens where the screen is on show already.
+    public static void Await(VisualElement part, Func<bool> done)
+    {
+        if (part == null || done == null || !Enabled) return;
+        if (Within(part) is { } p) { if (p.Parts.Count < 12) p.Parts.Add(done); }
+        else { EarlyParts.Add((part, done, Time.realtimeSinceStartup)); if (EarlyParts.Count > 12) EarlyParts.RemoveAt(0); }
+    }
+    private static readonly List<(VisualElement Part, Func<bool> Done, float At)> EarlyParts = new();
+
+    // laid out with a size: FM keeps tables it doesn't show
+    private static bool On(VisualElement e) { var b = e.worldBound; return b.width > 1f && b.height > 1f; }
+
+    // One frame of a held screen: true while it stays out of sight
+    private static bool Held(Run r, float now)
+    {
+        if (r.El.panel == null)
+        {
+            // FM may announce a screen a moment before it is on
+            if (r.Off < 0f) r.Off = now;
+            return now - r.Off < 1f;
+        }
+        r.Off = -1f;
+        int with = 0, full = 0, parts = 0;
+        long until = TableFill.Budget(0.4);
+        foreach (var t in r.Tables)
+        {
+            if (!On(t.T) || !t.Count(until) || t.Rows == 0) continue;
+            with++;
+            if (t.Whole && t.WithText >= t.Rows) full++;
+        }
+        foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
+        foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
+        if (!r.Page.Look(Time.unscaledDeltaTime, Flow.Active, Flow.Pending, with, full, parts)) return true;
+        _pagesShown++; _pageHeld += r.Page.Age;
+        if (r.Page.Why != "filled" && r.Page.Why != "still") _pageCaps++;
+        if (_pageNotes++ < 20)
+            Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full; {(Flow.Known ? $"{Flow.Pending - Flow.Calm} asks open" : "FM's asks not followed")}"
+                + (parts > 0 ? $"; {parts} parts of Outlier's still open" : ""));
+        return false;
+    }
+
+    // The screen is shown now: its tables still to come fade in as they fill, instead of row by row
+    private static void Late(Run r)
+    {
+        Pages.Remove(r);
+        foreach (var t in r.Tables)
+        {
+            var table = t;
+            if (t.Whole && t.Rows > 0 && t.WithText >= t.Rows || !On(t.T)) continue;
+            var still = new Still();   // rows without a word in them are never full: then once nothing more comes
+            if (t.RowArea is { } area)
+                Hold(area, () => table.Count(TableFill.Budget(0.2)) && table.Whole && table.Rows > 0
+                    && (table.WithText >= table.Rows || still.Look(table.Rows * 1000L + table.WithText, Time.realtimeSinceStartup, 0.1f)), 0.5f, 0.12f);
+        }
+        r.Tables = null; r.Parts = null; r.Page = null;
+    }
+
     // Start a fade-in. False when the element is unsuitable or already has an opacity of its own.
     public static bool In(VisualElement el, float dur, float from = 0f) => In(el, dur, from, false);
 
@@ -265,18 +392,22 @@ internal static class Fade
         if (el.name != null && (el.name == "olr-tip" || el.name.StartsWith("olr-fin-marker"))) return false;
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         if (Runs.Count >= MaxRuns) return false;
+        var under = Within(el);
+        if (under != null && !settle) return false;   // its screen fades in as a whole
         from = Mathf.Clamp01(from);
         el.style.opacity = from;
-        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = dur, Last = from, From = from, Settling = settle });
+        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = dur, Last = from, From = from, Settling = settle, Under = under });
         return true;
     }
 
     public static void Tick()
     {
-        if (Runs.Count == 0) { Summary(); return; }
-        float now = Time.realtimeSinceStartup;
+        Flow.Tick();
+        if (Runs.Count == 0) { Pages.Clear(); Summary(); return; }
+        float now = Time.realtimeSinceStartup, step = PageReveal.Step(Time.unscaledDeltaTime);
         for (int i = Runs.Count - 1; i >= 0; i--)
         {
+            if (i >= Runs.Count) continue;
             var r = Runs[i];
             try
             {
@@ -284,8 +415,14 @@ internal static class Fade
                 // Someone else set the opacity (the tile view hiding FM's card, the hover veil): hands off.
                 if (s.keyword != StyleKeyword.Undefined || Mathf.Abs(s.value - r.Last) > 0.001f)
                 {
+                    if (r.Page != null) { Pages.Remove(r); r.Page = null; if (_pageNotes++ < 20) Out.Line($"fade: #{r.El.name}: FM set its opacity itself, not held"); }
                     Runs.RemoveAt(i);
                     continue;
+                }
+                if (r.Page != null)
+                {
+                    if (Held(r, now)) continue;
+                    Late(r);
                 }
                 // A1214-L17: a floating element under 40 px tall (a hint, a badge tooltip) shows at once.
                 if (FloatRuns.Contains(r.El.Pointer))
@@ -303,7 +440,10 @@ internal static class Fade
                     if (r.El.panel == null) { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); Runs.RemoveAt(i); continue; }
                     if (!Settled(r, now)) continue;   // still held at From
                 }
-                float t = Mathf.Clamp01((now - r.Start) / r.Dur);
+                // by frames: one long frame is not the whole fade; the first is where it starts from
+                if (r.Begun) r.T += step; else r.Begun = true;
+                bool hidden = r.Under is { Page: not null };   // the screen around it is still out of sight: there at once
+                float t = hidden || r.Dur <= 0.001f ? 1f : Mathf.Clamp01(r.T / r.Dur);
                 if (t >= 1f || r.El.panel == null)
                 {
                     FloatRuns.Remove(r.El.Pointer);
@@ -311,14 +451,14 @@ internal static class Fade
                     Runs.RemoveAt(i);
                     continue;
                 }
-                float e = r.From + (1f - r.From) * (1f - (1f - t) * (1f - t) * (1f - t));   // ease out
+                float e = r.From + (1f - r.From) * PageReveal.Ease(t);
                 r.El.style.opacity = e;
                 r.Last = e;
             }
             catch
             {
                 // whatever failed, the element is never left out of sight
-                Runs.RemoveAt(i);
+                Runs.Remove(r); Pages.Remove(r); r.Page = null;
                 try { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
             }
         }
@@ -363,6 +503,7 @@ internal static class Fade
         _notes++;
         int held = _settled + _capped;
         Out.Line($"fade: {_panels} screens/popups, {_tabs} tab pages, {_cards} cards faded in so far; floating: " + (Kinds.Count == 0 ? "none" : string.Join(", ", System.Linq.Enumerable.Select(Kinds, kv => kv.Key + " " + kv.Value)))
+            + (_pagesShown == 0 ? "" : $"; {_pagesShown} of them held until filled ({_pageHeld * 1000 / _pagesShown:0} ms of frames on average, {_pageCaps} at the cap)")
             + (held == 0 ? "" : $"; Outlier panels held until still: {held} ({_heldSum * 1000 / held:0} ms on average, {_capped} hit the {SettleCap * 1000:0} ms cap)"));
     }
 }

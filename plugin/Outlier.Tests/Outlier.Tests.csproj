@@ -19,6 +19,7 @@
     <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />
     <Compile Include="../Outlier/PeerPool.cs" Link="Plugin/PeerPool.cs" />
     <Compile Include="../Outlier/PageFill.cs" Link="Plugin/PageFill.cs" />
+    <Compile Include="../Outlier/PageReveal.cs" Link="Plugin/PageReveal.cs" />
     <Compile Include="../Outlier/Answers.cs" Link="Plugin/Answers.cs" />
     <Compile Include="../Outlier/Leaders.cs" Link="Plugin/Leaders.cs" />
     <Compile Include="../Outlier/Insight.cs" Link="Plugin/Insight.cs" />
