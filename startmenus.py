@@ -154,7 +154,9 @@ def start_menu_rows(ctx):
         root = [r for r in t.refs if kind(t, r) == 'UXML']
         first = [k for k in t.children(root[0]) if kind(t, k) == 'BindingExpect'] if len(root) == 1 else []
         if len(first) != 1: print('SKIP: start menu rows: %s has another shape' % name); continue
-        row = first[0]; plain_row(t, row); t.add_class(row, 'olr-row'); as_written(t); t.save(); done += 1
+        row = first[0]; plain_row(t, row); t.add_class(row, 'olr-row'); as_written(t)
+        for r in [r for r in t.refs if kind(t, r) == 'SIText']: t.refs[r]['data']['m_Classes'] = ['olr-row-line']      # what the row does
+        t.save(); done += 1
     t = ctx.tree('MarketingBannerTile_8x2'); g = ctx.other(GLOBAL); dt, dr = _dash(g)
     box = t and one(t, 'container')
     if box and dt:
@@ -183,7 +185,11 @@ def start_menu_career(ctx):
         print('SKIP: career band: parts not found', len(man), len(rem), root, club, save, date, day); return None
     up = lambda r: t.refs[r]['data']['m_Parent']['rid']
     t.add_class(root, 'olr-career')
-    facts = up(up(date)); t.add_class(facts, 'olr-career-facts'); t.add_class(up(day), 'olr-career-day')
+    facts = up(up(date)); t.add_class(facts, 'olr-career-facts')
+    # classes of their own: a rule that ends in FM's text class is looked at by every text in the game
+    for r in (up(one(t, 'game_date_data')), up(day)): t.refs[r]['data']['m_Classes'] = ['olr-career-gap']
+    t.refs[one(t, 'game_date_data')]['data']['m_Classes'] = ['olr-career-fact']
+    for r in (one(t, 'last_saved_label'), day): t.refs[r]['data']['m_Classes'] = ['olr-career-fact', 'olr-career-soft']
     # one box in place of the tile's: its fill, frame, title, file name and the words "Game date" go
     drop(t, *(r for r in t.with_class('startscreen-load-most-recent-opacity') if kind(t, r) == 'SIImage'), *t.named('Border_TIle'),
          *t.with_class('tile-title-frame'), date, *(k for k in t.children(save) if kind(t, k) == 'SIVisible'))
@@ -197,10 +203,10 @@ def start_menu_career(ctx):
     text = _ve(t, club, ['olr-career-text'], 1765000001); through(t, text)
     move(t, one(t, 'club_name_data'), text); move(t, save, text)
     kids = lg.refs[rem[0]]['data']['m_Children']; lg.refs[rem[0]]['data']['m_Children'] = []        # the remapper alone
-    try: who = t.clone(lg, rem[0], facts, 1765000011, classes=['olr-career-who'])
+    try: who = t.clone(lg, rem[0], facts, 1765000011, classes=['olr-career-gap'])
     finally: lg.refs[rem[0]]['data']['m_Children'] = kids
     props(t, who)['Mappings'] = [{'m_serialisedType': 0, 'from': 'savegamesummary', 'to': {'m_path': 'app.LastSaveSummary'}, 'type': {'id': 0}}]
-    t.refs[who]['data']['m_Children'].append({'rid': t.clone(lg, man[0], who, 1765000021, classes=['olr-career-name'])})
+    t.refs[who]['data']['m_Children'].append({'rid': t.clone(lg, man[0], who, 1765000021, classes=['olr-career-fact', 'olr-career-soft'])})
     t.refs[facts]['data']['m_Children'].insert(1, {'rid': who})
     go = _ve(t, text, ['olr-primary'], 1765000031)
     lab = _label(t, dt, dr, go, 1765000033, 'Continue', ['olr-primary-text']); arrow = _ve(t, go, ['ui-concepts-chevron-right_small'], 1765000035)
@@ -511,7 +517,8 @@ def choose_team_frame(ctx):
 SETTINGS = ('TransferModeSummary', 'ContinueFlow', 'AdvancedSettingsSummary', 'PreferencesFMMenu')
 SETUPS = ('GameCreationSummaryComposition-Large', 'GameCreationAdvancedSetupScreenGridComposition-Large')
 WIDE = {'StartingClubAndDateSummary', 'DatabaseSummary', 'AdvancedStartLeague', 'AdvancedStartBottom'}      # may grow
-SETUP_SIZE_FROM = {'GameStartDate': (8, 1), 'AdvancedStartLeague': (12, 7)}                                  # else 4 x 2
+# else 4 x 2. The Preferences tile's 4 x 2 is also on the FM menu inside a Shuffle Draft save; its 2 x 1 is on set-up pages only.
+SETUP_SIZE_FROM = {'GameStartDate': (8, 1), 'AdvancedStartLeague': (12, 7), 'PreferencesFMMenu': (2, 1)}
 
 
 def setup_plan(tiles):
@@ -547,7 +554,7 @@ def setup_layout(ctx):
 def setup_rows(ctx):
     dt, dr = _dash(ctx.objs); done = 0
     for name, word in (('TransferModeSummaryTile_4x2', 'Change'), ('ContinueFlowTile_4x2', 'Change'), ('AdvancedSettingsSummaryTile_4x2', 'Open'),
-                       ('PreferencesFMMenuTile_4x2', 'Open')):
+                       ('PreferencesFMMenuTile_2x1', 'Open')):
         t = ctx.tree(name); top = t and t.children([r for r in t.refs if kind(t, r) == 'UXML'][0])
         if not top or dt is None: print('SKIP: set-up rows: %s missing' % name); continue
         art = [r for r in t.refs if any(c.startswith(('menu-tile-background', 'continue-flow-icon')) for c in (t.refs[r].get('data') or {}).get('m_Classes') or [])]

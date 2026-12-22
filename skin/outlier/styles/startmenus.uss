@@ -160,23 +160,24 @@
     margin-top: 6px;
 }
 
-.olr-career-facts .sitext.sitext.sitext {
+.olr-career-fact {
     white-space: nowrap;
     flex-shrink: 0;
     font-size: 17px;
+    color: var(--olr-text);
 }
 
-.olr-career-facts .olr-career-name, .olr-career-day .sitext.sitext {
+.olr-career-soft {
     color: var(--olr-soft);
 }
 
-.olr-career-facts > SIVisible, .olr-career-who {
+.olr-career-gap {
     flex-shrink: 0;
     flex-direction: row;
     margin-right: 22px;
 }
 
-.olr-career-day #last_saved_label {
+#last_saved_label.olr-career-soft {
     margin-right: 6px;
 }
 
@@ -279,7 +280,7 @@
     color: var(--olr-text);
 }
 
-.olr-row .states-templates-tile-content .body-md.body-md.body-md {
+.olr-row-line {
     width: auto;
     height: auto;
     min-height: 0;
