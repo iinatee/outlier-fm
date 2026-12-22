@@ -1,0 +1,949 @@
+/* The start menu and the new-game screens (startmenus.py): plain lists on the Outlier backdrop. A row is lit from the left
+   with an accent edge when the mouse is on it, as in every other Outlier menu; nothing has a box of its own. */
+
+/* ================================================================ top line: wordmark over the version, quiet links */
+.mainmenu-headerbar.olr-top.olr-top {
+    width: auto;
+    max-width: none;
+    min-height: 60px;
+    max-height: 60px;
+    align-self: stretch;
+    flex-grow: 1;
+    justify-content: space-between;
+    margin: 14px 40px 0 60px;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.olr-top #logo_container {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    flex-grow: 0;
+    margin-left: 0;
+}
+
+.olr-menu-mark {
+    margin-bottom: 2px;
+}
+
+.olr-wordmark-menu {
+    font-size: 29px;
+    letter-spacing: 9px;
+}
+
+.olr-top-game {
+    height: 22px;
+    font-size: 14px;
+    color: var(--olr-soft);
+    margin: 0 5px 0 0;
+}
+
+.olr-links.olr-links {
+    align-items: center;
+}
+
+/* FM's own fill comes back under the mouse */
+.olr-links .buttons-button-base-default.buttons-button-base-default.buttons-button-base-default,
+.olr-links .buttons-button-primary-default.buttons-button-primary-default.buttons-button-primary-default,
+.olr-links .si-dropdown__selection-field.si-dropdown__selection-field.si-dropdown__selection-field {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.olr-links SIGradient, .olr-links #leading-icon {
+    display: none;
+}
+
+.olr-links #label.sitext {
+    font-size: 15px;
+    color: var(--olr-row-text);
+}
+
+/* ================================================================ the list */
+.olr-list-box {
+    width: 984px;
+    flex-grow: 1;
+    flex-shrink: 0;
+    margin-top: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* lower than FM's grid; moved, not laid out again, so no page grows a scroll bar */
+.olr-list {
+    width: 968px;
+    flex-grow: 1;
+    margin-top: 16px;
+    translate: 0 32px;
+}
+
+.olr-row {
+    height: 58px;
+    max-height: 58px;
+    flex-shrink: 0;
+}
+
+.olr-list-hold {
+    flex-grow: 1;
+}
+
+/* with no career yet the list keeps its place, under a heading */
+.olr-list-new {
+    translate: 0 246px;
+}
+
+.olr-page-title {
+    font-size: 69px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: var(--olr-text);
+}
+
+.olr-list-new > .olr-page-title {
+    position: absolute;
+    left: 57px;
+    top: -148px;
+}
+
+/* ================================================================ the last career */
+.olr-career-wash {
+    position: absolute;
+    left: -36px;
+    top: 60px;
+    width: 1060px;
+    height: 241px;
+    opacity: 0.15;
+}
+
+.olr-career-box, .olr-career-button {
+    flex-grow: 1;
+    align-self: stretch;
+}
+
+.olr-career-button {
+    height: 100%;
+}
+
+.olr-career-content {
+    flex-grow: 1;
+    padding: 24px 0 0 57px;
+}
+
+.olr-career-crest {
+    width: 108px;
+    height: 108px;
+    margin-right: 28px;
+    flex-shrink: 0;
+}
+
+.olr-career-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-items: flex-start;
+}
+
+.olr-career #club_name_data {
+    font-size: 69px;
+    white-space: nowrap;
+    max-width: 740px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: -4px;
+}
+
+.olr-career #save_container {
+    flex-grow: 0;
+}
+
+.olr-career-facts {
+    align-items: center;
+    margin-top: 6px;
+}
+
+.olr-career-facts .sitext.sitext.sitext {
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 17px;
+}
+
+.olr-career-facts .olr-career-name, .olr-career-day .sitext.sitext {
+    color: var(--olr-soft);
+}
+
+.olr-career-facts > SIVisible, .olr-career-who {
+    flex-shrink: 0;
+    flex-direction: row;
+    margin-right: 22px;
+}
+
+.olr-career-day #last_saved_label {
+    margin-right: 6px;
+}
+
+.olr-primary {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 250px;
+    height: 48px;
+    margin-top: 22px;
+    padding: 0 17px;
+    background-color: var(--olr-action-strong);
+    border-width: 1px;
+    border-color: #5C84AF;
+    border-radius: 5px;
+}
+
+.olr-primary-text {
+    font-size: 17px;
+    color: var(--olr-text);
+}
+
+.olr-career-button:hover .olr-primary {
+    background-color: #4A769F;
+    border-color: var(--olr-accent);
+}
+
+/* ================================================================ the rows: FM's cells are 82 apart, these sit 60 apart */
+#MainMenuStartNewCareer { translate: 33px 36px; }
+#MainMenuLoadGame { translate: 33px 14px; }
+#MainMenuOnline { translate: 33px -8px; }
+#MainMenuStartNewCareerShuffleDraft { translate: 33px -30px; }
+#MainMenuStartNewCareerNationalTeam { translate: 33px -52px; }
+#MarketingBanner { translate: 33px 5px; }
+
+/* without a connection FM has other tiles after Load Game */
+#offline-layout #MainMenuStartNewCareerNationalTeam, #MainMenuManagerProfiles, #MainMenuStore { translate: 33px -8px; }
+
+.olr-row .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button, .olr-row-link {
+    flex-direction: row;
+    align-items: center;
+    padding-left: 21px;
+    background-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+}
+
+/* the accent edge is on the box round FM's button: some of FM's buttons fix their own border at 0 */
+.olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container, .olr-row-small {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 0 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+}
+
+.olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover, .olr-row-small:hover {
+    background-image: url("assets/olr-row-fade.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    border-color: var(--olr-accent);
+}
+
+.olr-row #Border_TIle {
+    display: none;
+}
+
+.olr-row .tile-title-frame.tile-title-frame.tile-title-frame {
+    width: 322px;
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+    flex-shrink: 0;
+    align-self: center;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.olr-row .tile-title-color.tile-title-color.tile-title-color, .olr-row-name {
+    font-size: 33px;
+    -unity-font-definition: var(--thematic-lg-family);
+    -unity-text-align: middle-left;
+    color: var(--olr-row-text);
+}
+
+.olr-row .states-templates-tile-content.states-templates-tile-content.states-templates-tile-content {
+    padding: 0;
+    align-items: center;
+    align-self: center;
+    flex-shrink: 1;
+    opacity: 0;
+}
+
+.olr-row .layout-tile-interaction-button:hover .states-templates-tile-content.states-templates-tile-content {
+    opacity: 1;
+}
+
+.olr-row .layout-tile-interaction-button:hover .tile-title-color.tile-title-color.tile-title-color,
+.olr-row-small:hover > .olr-row-name {
+    color: var(--olr-text);
+}
+
+.olr-row .states-templates-tile-content .body-md.body-md.body-md {
+    width: auto;
+    height: auto;
+    min-height: 0;
+    font-size: 14px;
+    color: var(--olr-soft);
+    white-space: nowrap;
+}
+
+/* the two small rows under them: FM's Manager Profiles button and its video guides banner */
+.olr-row-small {
+    height: 42px;
+    max-height: 42px;
+}
+
+.olr-row-fill, .olr-row-link {
+    flex-grow: 1;
+}
+
+.olr-row-small > .olr-row-name, .olr-menu-who #label.sitext.sitext {
+    font-size: 23px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: var(--olr-row-text);
+}
+
+.olr-row-small > .olr-row-name {
+    position: absolute;
+    left: 21px;
+    top: 0;
+    height: 42px;
+}
+
+.olr-menu-who:hover #label.sitext.sitext {
+    color: var(--olr-text);
+}
+
+.olr-menu-who {
+    position: absolute;
+    left: 69px;
+    top: 779px;
+    width: 968px;
+}
+
+.olr-menu-who .buttons-button-primary-default.buttons-button-primary-default.buttons-button-primary-default {
+    width: 965px;
+    height: 42px;
+    max-height: 42px;
+    padding: 0 0 0 21px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.olr-menu-who SIGradient, .olr-menu-who #leading-icon, .olr-menu-who #trailing-icon {
+    display: none;
+}
+
+.olr-primary .ui-concepts-chevron-right_small.ui-concepts-chevron-right_small.ui-concepts-chevron-right_small {
+    width: 18px;
+    height: 18px;
+}
+
+/* ================================================================ Start your journey: the same rows, taller, two lines each */
+.olr-journey-top {
+    margin: 38px 40px 0 85px;
+    height: 60px;
+}
+
+.olr-journey-top #Header {
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.olr-journey-top .olr-page-title {
+    position: absolute;
+    left: 0;
+    top: 138px;
+}
+
+.olr-journey {
+    width: 1960px;
+    flex-grow: 1;
+    align-items: flex-start;
+    justify-content: flex-start;
+    translate: 61px 212px;
+}
+
+.olr-journey-foot {
+    position: absolute;
+    left: 85px;
+    bottom: 40px;
+}
+
+/* FM's cells are 164 apart, these rows sit 123 apart */
+#NoCreateManagerTile #AdvancedStart, #HasCreateManagerTile #QuickStart { translate: 0 -41px; }
+#NoCreateManagerTile #MainMenuStartNewCareerShuffleDraft, #HasCreateManagerTile #AdvancedStart { translate: 0 -82px; }
+#NoCreateManagerTile #MainMenuStartNewCareerFIFAWorldCup, #HasCreateManagerTile #MainMenuStartNewCareerShuffleDraft { translate: 0 -123px; }
+
+.olr-row-tall {
+    height: 114px;
+    max-height: 114px;
+}
+
+.olr-row-tall .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.olr-row-tall .tile-title-frame.tile-title-frame.tile-title-frame {
+    width: 900px;
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    align-self: flex-start;
+}
+
+.olr-row-tall .tile-title-color.tile-title-color.tile-title-color {
+    font-size: 42px;
+}
+
+.olr-row-tall .states-templates-tile-content.states-templates-tile-content.states-templates-tile-content {
+    flex-grow: 0;
+    align-self: flex-start;
+    opacity: 1;
+}
+
+.olr-row-lead {
+    font-size: 15px;
+    color: var(--olr-text);
+}
+
+.olr-row-more {
+    font-size: 13px;
+    color: var(--olr-soft);
+    margin-top: 4px;
+}
+
+/* ================================================================ the set-up screens: a plain page, a title line, panels */
+.olr-setup {
+    background-color: var(--olr-page);
+}
+
+.olr-setup-page {
+    margin: 36px 69px 0 69px;
+}
+
+.olr-page-head {
+    flex-direction: row;
+    align-items: center;
+    height: 58px;
+    flex-shrink: 0;
+    margin-bottom: 18px;
+}
+
+.olr-page-head-title {
+    flex-grow: 1;
+}
+
+.olr-setup-title {
+    font-size: 44px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: var(--olr-text);
+}
+
+.olr-setup-foot {
+    height: 58px;
+    flex-shrink: 0;
+    align-items: center;
+    margin: 18px 69px 24px 69px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+    padding-top: 12px;
+}
+
+.olr-panel {
+    background-color: var(--olr-base);
+    border-width: 1px;
+    border-color: var(--olr-panel-edge);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.olr-panel-head {
+    flex-direction: row;
+    align-items: center;
+    height: 62px;
+    flex-shrink: 0;
+    padding: 0 19px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-panel-edge);
+}
+
+.olr-wash {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0.22;
+}
+
+.olr-panel-title {
+    font-size: 29px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: var(--olr-text);
+}
+
+.olr-soft-line {
+    font-size: 14px;
+    color: var(--olr-soft);
+}
+
+/* ================================================================ Choose your team */
+.olr-team, .olr-team-body, .olr-team-content, .olr-team-panel {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.olr-team-body, .olr-team-page {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+.olr-team-side {
+    width: 386px;
+    flex-shrink: 0;
+    margin-right: 23px;
+}
+
+.olr-club-facts {
+    width: 502px;
+    flex-shrink: 0;
+    margin-left: 23px;
+}
+
+.olr-club-head {
+    height: 126px;
+}
+
+.olr-club-crest {
+    width: 85px;
+    height: 85px;
+    margin-right: 19px;
+    flex-shrink: 0;
+}
+
+.olr-club-names {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.olr-club-names .olr-panel-title {
+    font-size: 36px;
+}
+
+.olr-fact {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    margin: 0 23px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-fact-name, .olr-aim-name {
+    font-size: 15px;
+    color: var(--olr-soft);
+}
+
+.olr-fact-value, .olr-aim {
+    font-size: 15px;
+    color: var(--olr-text);
+}
+
+.olr-aim-name {
+    margin: 14px 23px 2px 23px;
+}
+
+.olr-aim {
+    margin: 0 23px;
+    white-space: normal;
+}
+
+.olr-pick {
+    width: 354px;
+    margin: 0 8px 0 17px;
+}
+
+.olr-pick-tops {
+    flex-direction: row;
+    flex-shrink: 0;
+    height: 28px;
+}
+
+.olr-pick-top {
+    width: 354px;
+    margin: 6px 8px 0 17px;
+    padding-right: 10px;
+    -unity-text-align: middle-right;
+    font-size: 13px;
+    color: var(--olr-soft);
+}
+
+.olr-pick-in {
+    height: 84px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-pick-button {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+    padding: 0 10px 0 13px;
+    border-left-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.olr-pick-button:hover {
+    background-color: var(--olr-hover-soft);
+}
+
+.virtualised-list__item--selected .olr-pick-button {
+    background-color: var(--olr-action);
+    border-color: var(--olr-accent);
+}
+
+.olr-pick-image {
+    width: 38px;
+    height: 38px;
+    margin-right: 12px;
+    flex-shrink: 0;
+}
+
+.olr-pick-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 22px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: var(--olr-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.olr-pick-finish {
+    font-size: 17px;
+    flex-shrink: 0;
+    color: var(--olr-text);
+    margin-left: 8px;
+}
+
+.olr-nation {
+    flex-grow: 1;
+}
+
+.olr-nation #label {
+    flex-grow: 1;
+}
+
+/* a league or a continent is a row like those of the start menu, and the whole row picks it: FM's round marks go */
+.olr-team-side .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input {
+    display: none;
+}
+
+.olr-team-side .unity-radio-button.unity-radio-button.unity-radio-button {
+    margin: 0;
+    padding: 0;
+    background-color: var(--olr-base);
+    border-left-width: 3px;
+    border-bottom-width: 1px;
+    border-left-color: rgba(0, 0, 0, 0);
+    border-bottom-color: var(--olr-line);
+}
+
+.olr-team-side .unity-radio-button.unity-radio-button.unity-radio-button:hover {
+    background-color: var(--olr-hover);
+}
+
+.olr-team-side .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active,
+.olr-team-side .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active:hover {
+    background-color: var(--olr-action);
+    border-left-color: var(--olr-accent);
+}
+
+.olr-league {
+    height: 50px;
+    align-items: center;
+    padding-left: 10px;
+}
+
+.olr-league-name {
+    font-size: 16px;
+    color: var(--olr-text);
+    white-space: nowrap;
+}
+
+.olr-team-jobless {
+    margin-right: 22px;
+}
+
+/* ================================================================ Game Setup and Advanced Setup */
+/* 26 columns of FM's grid at 21:9 */
+.olr-setup-grid {
+    margin: 36px 68px 0 68px;
+}
+
+.olr-setup-grid-low {
+    margin-top: 0;
+}
+
+.olr-setup-top {
+    margin: 36px 69px 18px 69px;
+}
+
+.olr-page-head-low {
+    margin-bottom: 8px;
+}
+
+.olr-band {
+    padding: 0 21px 0 9px;
+    height: 82px;
+    flex-grow: 1;
+}
+
+/* one row for each setting: the rows touch, so the four read as one panel */
+.olr-set {
+    height: auto;
+    flex-grow: 1;
+    margin-bottom: -16px;
+    background-color: var(--olr-base);
+    border-width: 0 1px 1px 1px;
+    border-color: var(--olr-panel-edge);
+}
+
+#TransferModeSummary .olr-set {
+    border-top-width: 1px;
+}
+
+#PreferencesFMMenu .olr-set, .olr-set.olr-set-panel {
+    margin-bottom: 0;
+}
+
+.olr-set.olr-set-panel {
+    border-top-width: 1px;
+}
+
+.olr-set .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container, .olr-set .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button {
+    background-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.olr-set .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container {
+    border-width: 0 0 0 3px;
+}
+
+.olr-set .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover {
+    background-color: var(--olr-hover-soft);
+    border-color: var(--olr-accent);
+}
+
+.olr-set #Border_TIle {
+    display: none;
+}
+
+.olr-set .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button {
+    justify-content: center;
+    padding: 0 21px;
+}
+
+.olr-set .tile-title-frame.tile-title-frame.tile-title-frame {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    height: 24px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+}
+
+.olr-set .tile-title-color.tile-title-color.tile-title-color {
+    font-size: 15px;
+    -unity-font-definition: var(--body-sm-family);
+    color: var(--olr-soft);
+}
+
+.olr-set .states-templates-tile-content.states-templates-tile-content.states-templates-tile-content {
+    flex-grow: 0;
+    padding: 0;
+}
+
+.olr-set-value {
+    font-size: 28px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: var(--olr-text);
+}
+
+.olr-set-more {
+    font-size: 14px;
+    color: var(--olr-soft);
+    white-space: normal;
+}
+
+.olr-set-go {
+    position: absolute;
+    right: 21px;
+    top: 0;
+    bottom: 0;
+    -unity-text-align: middle-right;
+    font-size: 15px;
+    color: var(--olr-accent);
+}
+
+/* the leagues */
+.olr-leagues {
+    flex-grow: 1;
+}
+
+.olr-leagues-in {
+    flex-grow: 1;
+    padding: 16px 21px;
+}
+
+.olr-set-panel .tile-title-frame.tile-title-frame.tile-title-frame {
+    display: none;
+}
+
+.olr-set-panel .states-templates-tile-content.states-templates-tile-content.states-templates-tile-content {
+    flex-grow: 1;
+}
+
+.olr-stats {
+    flex-direction: row;
+    align-items: center;
+    height: 84px;
+    flex-shrink: 0;
+    border-bottom-width: 1px;
+    border-color: var(--olr-panel-edge);
+}
+
+.olr-stat {
+    margin-right: 54px;
+}
+
+.olr-panel > .olr-stats {
+    padding-left: 21px;
+}
+
+.olr-league-heads, .olr-league-line-in {
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-league-heads {
+    height: 36px;
+    border-bottom-width: 0;
+}
+
+.olr-league-nation {
+    width: 250px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.olr-league-set {
+    width: 110px;
+}
+
+.olr-league-name-cell {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.olr-date {
+    justify-content: center;
+    padding: 6px 21px;
+    background-color: var(--olr-base);
+    border-width: 1px;
+    border-color: var(--olr-panel-edge);
+    border-radius: 6px;
+}
+
+.olr-setup-line {
+    height: 62px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+}
+
+/* ================================================================ Create your manager */
+.components-persona-bg.components-persona-bg.components-persona-bg, .manager-creator-bg.manager-creator-bg.manager-creator-bg {
+    background-color: var(--olr-page);
+}
+
+.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel {
+    padding: 36px 69px 24px 69px;
+}
+
+.biography-summary-panel.biography-summary-panel.biography-summary-panel {
+    background-color: var(--olr-base);
+    border-width: 1px;
+    border-color: var(--olr-panel-edge);
+    border-radius: 6px;
+}
+
+.olr-maker-head {
+    margin: 36px 69px 12px 69px;
+}
+
+/* the step you are on is lit */
+.olr-step {
+    width: 180px;
+    margin: 12px 8px 0 0;
+    padding-top: 6px;
+    border-top-width: 3px;
+    border-color: var(--olr-panel-edge);
+}
+
+.olr-step.global-text-primary.global-text-primary.global-text-primary {
+    border-color: var(--olr-accent);
+}
+
+.olr-step-name {
+    font-size: 15px;
+}
+
+.olr-maker-panel {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-self: stretch;
+    padding: 21px 27px;
+}
+
+.olr-badge {
+    flex-direction: row;
+    align-items: center;
+    min-height: 118px;
+    border-bottom-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-badge-head {
+    padding: 9px 0;
+    width: 440px;
+    flex-shrink: 0;
+    margin-right: 27px;
+}
+
+.olr-badge .unity-radio-button.unity-radio-button.unity-radio-button {
+    min-width: 212px;
+    height: 44px;
+    margin: 0 12px 0 0;
+    border-width: 1px;
+    border-color: var(--olr-panel-edge);
+    border-radius: 5px;
+}
+
+.olr-badge .unity-radio-button-group__child-active.unity-radio-button-group__child-active.unity-radio-button-group__child-active {
+    background-color: var(--olr-action);
+    border-color: var(--olr-hover-edge);
+}
+
+.manager-creation-tab.manager-creation-tab.manager-creation-tab {
+    margin-left: 53px;
+}

@@ -235,6 +235,29 @@ def patch(bundle, name):
     return reg
 
 
+def subtree(t, rid):
+    """this element and all it holds"""
+    out = [rid]
+    for k in t.children(rid): out += subtree(t, k)
+    return out
+
+
+def drop_records(t, rids):
+    """delete these elements (and their properties records) from the tree, after checking nothing still points at them"""
+    import json
+    gone = set()
+    for rid in rids:
+        gone.add(rid); s = (t.refs[rid].get('data') or {}).get('m_SerializedData', {}).get('rid')
+        if s is not None: gone.add(s)
+    keep = [r for r in t.R if r['rid'] not in gone]
+    blob = json.dumps(keep)
+    for g in gone:
+        if '{"rid": %d}' % g in blob: return False
+    t.R[:] = keep
+    for g in gone: t.refs.pop(g, None)
+    return True
+
+
 # The screen shapes Outlier is built for (docs/release-16x9.md). FM keeps 945 UI units of height, so 21:9 (3440 x 1440)
 # is 2257.5 units wide with 27-column card grids, and 16:9 is 1680 wide with FM's own 20. Patches read ctx.aspect.
 ASPECTS = ('21:9', '16:9')

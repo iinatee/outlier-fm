@@ -4,7 +4,8 @@
    screens.uss: screen-by-screen width fixes and attribute colours.
    ultrawide.uss: the rest of ctrl27-ultrawide's rules (Nathan's add-on), for its layout patches. datahub-look.uss: Data Hub
    verdict chips and scatter plots (the pizzas themselves are drawn by the Data Hub plugin).
-   menus.uss: loading screens, main menu and the processing dashboard (menus.py). matchday.uss: half/full-time
+   menus.uss: loading screens, main menu and the processing dashboard (menus.py). startmenus.uss: the start menu and the
+   new-game screens (startmenus.py). matchday.uss: half/full-time
    reports and the match-day screens (matchday.py). rework.uss: Set Pieces, Around The World, Fixture Schedule,
    Competitions, Youth Setup overview and Club Finances (rework.py). negotiation.uss: contract and transfer talks
    (negotiation.py). scale*.uss: the red-to-green
@@ -20,6 +21,7 @@
 @import url("styles/cards.uss");
 @import url("styles/sweep.uss");
 @import url("styles/menus.uss");
+@import url("styles/startmenus.uss");
 @import url("styles/matchday.uss");
 @import url("styles/rework.uss");
 @import url("styles/negotiation.uss");

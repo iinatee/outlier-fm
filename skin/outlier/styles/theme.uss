@@ -14,6 +14,9 @@
     /* Text */
     --olr-text: #E3E8EE;        /* main text */
     --olr-soft: #A9B3C0;        /* secondary text */
+    --olr-page: #0E141B;    /* a full page of panels with no picture behind it */
+    --olr-panel-edge: #2F3B49;
+    --olr-row-text: #B4BEC9;    /* a menu row the mouse is not on */
     --olr-muted: #8A95A5;       /* labels on base and raised only */
 
     /* Chrome: buttons, selection and interface accents. Quiet slate-blue, so colour stays with the data.
