@@ -210,6 +210,14 @@ def _map(t, rid, name, path, kind=None):
     d['Mappings'] = [m]
 
 
+def _also(t, rid, name, path, kind):
+    """one mapping more in a BindingRemapper of FM's"""
+    maps = t.sd(t.refs[rid])['data']['Mappings']
+    if any(m['from'].lower() == name for m in maps): raise LookupError(f'{name} is named here already')
+    m = copy.deepcopy(maps[0]); m['from'] = name; m['to'] = {'m_path': path}; m['type'] = {'id': kind}
+    maps.append(m)
+
+
 CLUB_TYPE, STARS_TYPE = 1145176067, 1398035015   # FM's own type ids of a club and of a star rating
 
 
@@ -247,8 +255,16 @@ def talks_pages(ctx):
     if len(grids) != 3 or len(page) != 1: print('SKIP: talks pages not found'); return None
     for r in grids: c.add_class(r, 'olr-neg-tool')
     o.add_class(page[0], 'olr-neg-tool')
-    c.save(); o.save()
-    return '3 contract pages, 1 transfer page'
+    # The budgets card asks for the "club", which neither page names: FM leaves it to the page the talks were opened from, and
+    # from one without a club (Scouting, Tactics) the card has no figures (0.10.20). Both now say it is yours, by the path FM
+    # gives the transfer page for the buying club. Every other part of these pages that names a club says which itself.
+    talks = ctx.tree('ContractNegotiationTool')
+    for t, name in ((o, 'transfer-offer-remapper'), (talks, 'TeamRemapper')):
+        r = t.named(name) if t else []
+        if len(r) != 1 or _kind(t, r[0]) != 'BindingRemapper': print('SKIP: talks pages: no place to name your club in', name); return None
+        _also(t, r[0], 'club', 'Human.Club', CLUB_TYPE)
+    c.save(); o.save(); talks.save()
+    return '3 contract pages, 1 transfer page, your club named on both'
 
 
 @patch(GAMEWORLD, 'Talks pages: adjust budgets from the recruitment budgets card')

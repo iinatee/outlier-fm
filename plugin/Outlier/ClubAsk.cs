@@ -231,8 +231,28 @@ internal static class ClubOurs
     private static float _at, _next;
     private static int _tries, _voids;
 
-    internal static void NewSave() { Club = Human = Team = Comp = null; _asked = _stale = false; _tries = _voids = 0; }
-    internal static void Stale() { _stale = true; _tries = 0; }   // a new job comes with a Continue
+    internal static void NewSave() { Club = Human = Team = Comp = null; _asked = _stale = false; _tries = _voids = 0; _whoAt = -1f; _whoNext = 0f; }
+    internal static void Stale() { _stale = true; _tries = 0; _whoAt = -1f; }   // a new job comes with a Continue
+
+    // Who is looking: you, your team and its division, which FM's own parts ask for by name. Asked for as soon as one is wanted
+    // (0.10.21: a player's picture), without waiting for a moment to read the club in. True once they are known, or have been
+    // asked for long enough: between jobs you have no team, and not every team is in a division.
+    private static float _whoAt = -1f, _whoNext;
+    internal static bool Who(float now)
+    {
+        if (Human != null && Team != null && Comp != null) return true;
+        if (League.BeforeCareer) return false;
+        if (_whoAt < 0f) _whoAt = now;
+        if (now >= _whoNext && now - _whoAt < 12f) { _whoNext = now + 2f; Person(); }
+        return now - _whoAt > 1.5f;
+    }
+
+    private static void Person()
+    {
+        Fm.Once("game.GameCurrentManager", v => { if (v?.Get() != null) Human = Fm.Rewrap(v); });
+        Fm.Once(Path, v => { if (v?.Get() != null) Team = Fm.Rewrap(v); });
+        Fm.Once(Path + ".Club.DomesticDivision", v => { if (v?.Get() != null) Comp = Fm.Rewrap(v); });
+    }
 
     // FM said nothing about the club as it was read ahead (a few seconds after a save was loaded over another): asked for afresh
     internal static void Void(float now)
@@ -256,9 +276,7 @@ internal static class ClubOurs
         if ((Club == null || _stale) && !_asked && _tries < 3)
         {
             _asked = true; _at = now; _tries++;
-            Fm.Once("game.GameCurrentManager", v => { if (v?.Get() != null) Human = Fm.Rewrap(v); });
-            Fm.Once(Path, v => { if (v?.Get() != null) Team = Fm.Rewrap(v); });
-            Fm.Once(Path + ".Club.DomesticDivision", v => { if (v?.Get() != null) Comp = Fm.Rewrap(v); });
+            Person();
             Fm.Once(Path + ".Club", v => { if (v?.Get() == null) return; Club = Fm.Rewrap(v); _asked = _stale = false; });
         }
         return Club != null && !_stale && !_asked;

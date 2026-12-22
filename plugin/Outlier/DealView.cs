@@ -187,23 +187,27 @@ internal static class DealView
 
     // ---- the verdict ----------------------------------------------------------------------------------------------------------
 
-    // width: of the panel. height: of a line.
-    internal static void Verdict(VisualElement box, string title, DealRule.Verdict v, IReadOnlyList<DealRule.Line> lines, float width, float height)
+    // width: of the panel. height: of a line. also: said after the verdict, in red
+    internal static void Verdict(VisualElement box, string title, DealRule.Verdict v, string also, IReadOnlyList<DealRule.Line> lines, float width, float height)
     {
         var all = Sheet(box);
         var head = Head(all, HeadH);
         Clip(Lbl(head, title, 16, Text, true));
         var right = Row(head);
         right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = 12;
+        // with both beside the title a narrow panel (a transfer's, 389 on Nathan's screen) has room for smaller ones only
+        bool both = also != "" && v.Word != "", small = both && width < 436;
+        float size = v.Steps > 0 && !small ? 16 : 14;
         if (v.Steps > 0)
             for (int i = 0; i < 5; i++)
             {
                 var s = new VisualElement { pickingMode = PickingMode.Ignore };
-                s.style.width = width < 460 ? 12 : 16; s.style.height = 5; s.style.marginRight = i == 4 ? 10 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
+                s.style.width = small ? 8 : width < 460 ? 12 : 16; s.style.height = 5; s.style.marginRight = i == 4 ? (small ? 8 : 10) : small ? 2 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
                 Radius(s, 2.5f);
                 right.Add(s);
             }
-        if (v.Word != "") Line(right, v.Word, v.Steps > 0 ? 16 : 14, Tint(v.Tone), v.Steps > 0);
+        if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, size, Tint(v.Tone), v.Steps > 0);
+        if (both) Line(right, also, size, Tint(DealRule.Tone.Bad), true).style.marginLeft = 4;
         float labels = lines.Any(l => l.Label.Length > 8) ? 88 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
         foreach (var l in lines)
         {

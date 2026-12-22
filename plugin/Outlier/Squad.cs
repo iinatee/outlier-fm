@@ -196,6 +196,7 @@ internal static class Squad
         double ms(long d) => d * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); finishing {ms(f2 - f0):0.0} ms (templates and names {ms(f1 - f0):0.0}, scores {ms(f2 - f1):0.0}); scored {Players.Count(p => p.Score != null)}; " +
                  string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} ({p.RatingFrom}) apps {p.Apps}/{p.AppsText} ({p.AppsFrom})")));
+        Faces.Yours(Players);   // 0.10.21
     }
 
     // Score, stands out and weak spot under the current measures lens (League.Lens); peers stay the

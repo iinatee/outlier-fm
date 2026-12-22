@@ -21,6 +21,8 @@ internal static class BudgetRule
 
         public bool Over => Known && Then < -0.5;
         public bool Frees => Known && By < -0.5 && !Over;
+        // it is this deal that can't be paid: one that takes nothing, or gives some back, doesn't put a budget over
+        public bool Breaks => Over && By > 0.5;
 
         // as FM writes it; from ten million on a tenth is enough
         private string Amount(double v) => $"{(Math.Abs(v) < 9.995e6 ? OfferFigures.Exact(Math.Abs(v), Sign) : OfferFigures.Short(Math.Abs(v), Sign))} {Per}".Trim();

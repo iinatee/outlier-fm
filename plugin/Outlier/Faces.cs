@@ -34,6 +34,8 @@ namespace Outlier;
 // They are asked for by the steps FM's own badge takes (its function DatabaseObjectWithColourReplacementFallback): the club's
 // ObjectLookupData gives the picture's name, its three colours fill in a badge FM draws itself, and FM's image loads it.
 // And a page read ahead has its pictures fetched ahead too (Fetch): FM takes half a second over each, Outlier under 1 ms.
+// 0.10.21: that never began (the panel they load in was noted by a part retired in 0.7.59: "0 before their rows" in every log).
+// Now it does, your own squad's first, and a picture is taken as soon as FM has it (FacePace).
 internal static class Faces
 {
     private const string Guid = "a3126e03e5bea6348ba86f23b5c5d7de";   // FM's PersonPicture
@@ -41,8 +43,7 @@ internal static class Faces
     private const int MaxCrests = 30;    // badges fetching at once: an image and five asks each, no template
     private const int MaxKept = 3000;    // players kept (about 11 KB each); past it all are let go and fetched as asked for
     private const float Large = 160f;    // FM's image off screen, in units: over FM's 128 points, so it shows its full picture
-    private const float Settle = 0.25f;  // an image must stay the same this long (FM makes it to its new size after 0.1 s)
-    private const float GiveUp = 6f;     // no image by then: none for now
+    private const float GiveUp = 6f;     // no badge by then: none for now (pictures: FacePace)
 
     private enum St { Wanted, Loading, Ready, None }
 
@@ -54,6 +55,8 @@ internal static class Faces
         public float RetryAt, At;
         public bool Crest;        // a club's badge, not a player
         public bool Early;        // asked for before a row was there (Fetch)
+        public bool Squad;        // of those, one of your own squad's
+        public float Next, Held = -1f;   // not to be started before; when it was first held back for your names
         public int Also;          // the larger sizes a page has asked for, a bit each (FaceSize.More)
         public void Need(float size) { int k = FaceSize.Kind(size); if (k >= FaceSize.All.Length) Also |= 1 << k; }
         public bool Has(float size) => Tex != null && Tex[FaceSize.Kind(size)] != null;
@@ -80,7 +83,8 @@ internal static class Faces
         public IBindingRoot Root;
         public float At, Since, LookAt;
         public string Seen;
-        public Badge Of;   // a club's
+        public Badge Of;     // a club's
+        public string Page;  // which of the names FM's picture needs the page had itself
     }
 
     // Whose badge, and FM's object for it: a team (its club's badge), a club, a competition or a nation (0.10.15).
@@ -222,8 +226,8 @@ internal static class Faces
     // (pictures fetched since are the new save's).
     internal static void NewSave(float openedAt)
     {
-        foreach (var s in Live) if (s.At < openedAt) s.For.State = St.None;
-        Soon.Clear();
+        foreach (var s in Live) { s.For.Squad = false; if (s.At < openedAt) s.For.State = St.None; }
+        Soon.Clear(); First.Clear(); _squad = _squadLeft = 0;
         Forget(f => f.At < openedAt);
         foreach (var t in Old) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
         Old.Clear();
@@ -252,31 +256,85 @@ internal static class Faces
 
     // ---- before its row is there: a page read ahead opens with its pictures too -------------------------------------------------
 
-    private const int MaxSoon = 4;       // of these fetching at once
-    private static readonly Queue<(string Id, Func<Il2CppSystem.Object> Find, bool Crest, float Size, Of Kind)> Soon = new();
+    private static readonly Queue<(string Id, Func<Il2CppSystem.Object> Find, bool Crest, float Size, Of Kind)> Soon = new(), First = new();
+    private static int Ahead => First.Count + Soon.Count;
     private static int _early;
+    private static float _slowest;   // the longest frame while some were on their way
+    // your own squad's: how many there are, of them still to come and not found, and since when
+    private static int _squad, _squadLeft, _squadNone;
+    private static float _squadAt;
+
+    // The screen FM opened last: its panel is where the templates load (it may join the panel only after this).
+    private static VisualElement _opened, _root;
+    internal static void Opened(VisualElement screen) => _opened = screen;
+    private static IPanel Panel()
+    {
+        if (_opened?.panel is { } p) { _root = p.visualTree; _opened = null; }
+        return _root?.panel;
+    }
+
+    // Your squad was read: the pictures the contract, transfer and club pages have, before anyone else's.
+    internal static void Yours(IEnumerable<Squad.Player> squad)
+    {
+        if (!Settings.On("PlayerPictures")) return;
+        int before = First.Count;
+        foreach (var p in squad) if (p.Obj != null) Fetch(p.Raw, p.Name, () => p.Obj, false, squad: true);
+        if (First.Count == before) return;
+        _squad = _squadLeft = First.Count; _squadNone = 0; _squadAt = Time.realtimeSinceStartup;
+    }
+
+    private static void SquadIn(Face f, bool found)
+    {
+        if (!f.Squad) return;
+        f.Squad = false;
+        if (!found) _squadNone++;
+        SquadLess();
+    }
+
+    private static void SquadLess()
+    {
+        if (--_squadLeft > 0 || _squad == 0) return;
+        Out.Line($"faces: your squad's {_squad} pictures are there {Time.realtimeSinceStartup - _squadAt:0.0} s after it was read{(_squadNone > 0 ? $"; {_squadNone} did not come" : "")}");
+        _squad = 0;
+    }
 
     // raw, name: as the row will give them. Fetched in quiet moments, after whatever a row on screen waits for.
-    internal static void Fetch(string raw, string name, Func<Il2CppSystem.Object> find, bool crest, float size = FaceSize.Row, Of kind = Of.Team)
+    internal static void Fetch(string raw, string name, Func<Il2CppSystem.Object> find, bool crest, float size = FaceSize.Row, Of kind = Of.Team, bool squad = false)
     {
         string id = Id(raw, name);
         if (id == null || (!crest && !Settings.On("PlayerPictures"))) return;
         if (crest) id = Mark(kind) + id;
-        if (!Known.TryGetValue(id, out var f) || f.State == St.Ready && !f.Has(size)) Soon.Enqueue((id, find, crest, size, kind));
+        if (!Known.TryGetValue(id, out var f) || f.State == St.Ready && !f.Has(size)) (squad ? First : Soon).Enqueue((id, find, crest, size, kind));
+        else f.Need(size);   // on its way: in this size too
+    }
+
+    // One a page that is opening will have, before it makes its row: on: an element of the page (what it is asked from).
+    internal static void Now(VisualElement on, string id, Func<Il2CppSystem.Object> find)
+    {
+        if (_failed || id == null || !Settings.On("PlayerPictures") || !Scale(on)) return;
+        float now = Time.realtimeSinceStartup;
+        if (!Known.TryGetValue(id, out var f)) Known[id] = f = new Face { At = now };
+        f.Need(FaceSize.Row);
+        if (f.State == St.Wanted && now >= f.Next) Start(new Slot { El = on, Kind = Of.Team, Find = find }, f, now);
     }
 
     private static void Next(float now)
     {
-        var panel = NavGeo.Top?.panel;
-        if (panel == null) return;
+        var panel = Panel();
+        if (panel == null || !ClubOurs.Who(now) || ClubOurs.Human == null || !Idle.Take(now, out _)) return;
         var at = PlayerIcon.Stash(panel);
         if (!Scale(at)) return;
-        var (id, find, crest, size, kind) = Soon.Dequeue();
+        bool squad = First.Count > 0;
+        var (id, find, crest, size, kind) = (squad ? First : Soon).Dequeue();
         if (crest && _noCrests) return;
         if (Known.TryGetValue(id, out var f))
         {
             f.Need(size);
-            if (f.State != St.Ready || f.Has(size)) return;   // on its way, or there
+            if (f.State != St.Ready || f.Has(size))   // on its way, or there
+            {
+                if (squad) SquadLess();
+                return;
+            }
             f.Tries = 0;
         }
         else
@@ -285,14 +343,16 @@ internal static class Faces
             f = Known[id] = new Face { At = now, Crest = crest, Early = true };
             f.Need(size);
         }
+        f.Squad = squad;
         var s = new Slot { El = at, Crest = crest, Kind = kind, Find = find };
         if (crest) StartCrest(s, f, now); else Start(s, f, now);
     }
 
     public static void Tick(float now)
     {
-        if (_failed || (Waiting.Count == 0 && Live.Count == 0 && Soon.Count == 0 && _batchAt < 0f)) return;
-        _copied = false;
+        if (_failed || (Waiting.Count == 0 && Live.Count == 0 && Ahead == 0 && _batchAt < 0f)) return;
+        _copied = 0;
+        foreach (var l in Live) if (l.For.Early) { _slowest = Math.Max(_slowest, Time.unscaledDeltaTime); break; }
         for (int i = 0; i < Live.Count; i++) if (Look(Live[i], now)) Live.RemoveAt(i--);
         int faces = 0, crests = 0, liveCrests = 0;   // started this frame; fetching
         foreach (var l in Live) if (l.Of != null) liveCrests++;
@@ -310,16 +370,16 @@ internal static class Faces
             if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now, Crest = s.Crest }; }
             f.Need(s.Size);
             if (f.State == St.Ready && Put(s.El, f, s.Size)) { Waiting.RemoveAt(--_at); continue; }
-            if (f.State == St.None && now >= f.RetryAt && f.Tries < 3) f.State = St.Wanted;
-            // one a frame (four badges, which cost less); the rows on screen first, the rest of a list while nothing on screen
+            if (f.State == St.None && now >= f.RetryAt && f.Tries < FacePace.Tries) f.State = St.Wanted;
+            // two a frame (four badges, which cost less); the rows on screen first, the rest of a list while nothing on screen
             // is waiting
-            if (f.State != St.Wanted || (s.Crest ? crests >= 4 || liveCrests >= MaxCrests : faces >= 1 || Live.Count - liveCrests >= MaxLive)) continue;
+            if (f.State != St.Wanted || now < f.Next || (s.Crest ? crests >= 4 || liveCrests >= MaxCrests : faces >= FacePace.AFrame || Live.Count - liveCrests >= MaxLive)) continue;
             if (!(OnScreen(s) || (Live.Count == 0 && !Calm.Busy))) continue;
             if (s.Crest) { crests++; liveCrests++; StartCrest(s, f, now); }
             else { faces++; Start(s, f, now); }
         }
-        if (Soon.Count > 0 && faces + crests == 0 && Live.Count < MaxSoon && !Calm.Busy && !MatchMode.Live) Next(now);
-        if (Live.Count == 0 && Soon.Count == 0 && _batchAt >= 0f && now - _batchAt > 2f) Summary();
+        if (Ahead > 0 && faces + crests == 0 && Live.Count < FacePace.Ahead(First.Count > 0) && !Calm.Busy && !MatchMode.Live) Next(now);
+        if (_batchAt >= 0f && (Live.Count == 0 && Ahead == 0 ? now - _batchAt > 2f : now - _batchAt > 30f)) Summary();
     }
 
     // A row out of the screen for a minute is let go (lists are made again on each visit and sort).
@@ -349,6 +409,14 @@ internal static class Faces
     // FM's template for one player, off screen, bound under the view the row is in.
     private static void Start(Slot s, Face f, float now)
     {
+        Bindings.Key view = default;
+        try { view = BindingUtils.GetViewKey(s.El.hierarchy.parent ?? s.El); } catch { }
+        // your names are asked for as the first picture without them comes up (a page opened right after a load)
+        if (!ClubOurs.Who(now) && Has(view).Count < Names.Length)
+        {
+            if (f.Held < 0f) f.Held = now;
+            if (now - f.Held < FacePace.Hold) { f.Next = now + 0.1f; return; }
+        }
         f.Tries++;
         f.State = St.Loading;
         Il2CppSystem.Object who = null;
@@ -367,16 +435,14 @@ internal static class Faces
             el.style.position = Position.Absolute;
             el.style.width = Large; el.style.height = Large;
             PlayerIcon.Stash(s.El.panel).Add(el);
-            Bindings.Key view = default;
-            try { view = BindingUtils.GetViewKey(s.El.hierarchy.parent ?? s.El); } catch { }
             Bindings.Key key;
             if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrface"));
             else { var span = Fm.Span("olrface" + (++_seq)); key = Fm.B.Create(ref span); }
             var pspan = Fm.Span("person");
             Fm.B.Set(ref key, ref pspan, Fm.AsTyped(who));
-            Give(key);
+            string page = Give(key, view, f.Tries > 1);
             wrapped.Item2?.Bind(ref key);
-            Live.Add(new Source { For = f, El = el, Root = wrapped.Item2, At = now });
+            Live.Add(new Source { For = f, El = el, Root = wrapped.Item2, At = now, Page = page });
         }
         catch (Exception e)
         {
@@ -389,25 +455,45 @@ internal static class Faces
     private static int _seq, _given;
 
     // What FM's template looks for by name besides the player (UseNonLicensedPicture: human, team, the human's team, a competition). Most
-    // of FM's pages have them all; Club > Overview has not, nor has the place off screen a picture is fetched ahead in, and without one of
-    // them no picture comes (0.10.20). Yours are given where the page has none: they say who is looking, not whose picture it is.
-    private static void Give(Bindings.Key key)
+    // of FM's pages have them all; Club > Overview has not, nor a contract opened from Tactics, nor the place off screen a picture is
+    // fetched ahead in, and without one of them no picture comes (0.10.20). Yours are given where the page has none, and in place of the
+    // page's own once those brought none: they say who is looking, not whose picture it is. Returns which the page had, for the log.
+    private static readonly string[] Names = { "human", "team", "comp" };
+    private static string Give(Bindings.Key key, Bindings.Key view, bool all)
     {
+        var has = Has(view);
         string gave = "";
-        foreach (var (name, v) in new[] { ("human", ClubOurs.Human), ("team", ClubOurs.Team), ("comp", ClubOurs.Comp), ("competition", ClubOurs.Comp) })
+        foreach (var name in Names)
         {
+            if (!all && has.Contains(name)) continue;
+            var v = name == "human" ? ClubOurs.Human : name == "team" ? ClubOurs.Team : ClubOurs.Comp;
             if (v == null) continue;
             try
             {
                 var k = key; var at = Fm.Span(name);
-                if (Fm.B.FindContext(ref k, ref at).IsValid()) continue;
-                k = key; at = Fm.Span(name);
                 Fm.B.Set(ref k, ref at, v);
+                if (name == "comp") { k = key; at = Fm.Span("competition"); Fm.B.Set(ref k, ref at, v); }
                 gave += " " + name;
             }
             catch (Exception e) { Error("context " + name, e); }
         }
-        if (gave != "" && _given++ < 3) Out.Line("faces: given to FM's picture, the page having none:" + gave);
+        if (gave != "" && _given++ < 3) Out.Line($"faces: given to FM's picture{(all ? ", the page's own having brought none" : ", the page having none")}:{gave}");
+        return string.Join(" ", has);
+    }
+
+    // which of them can be found from where a row is
+    private static List<string> Has(Bindings.Key view)
+    {
+        var has = new List<string>();
+        if (!view.IsValid()) return has;
+        foreach (var name in Names)
+            try
+            {
+                var k = view; var at = Fm.Span(name);
+                if (Fm.B.FindNodeWithName(ref k, ref at).IsValid()) has.Add(name);
+            }
+            catch (Exception e) { Error("context " + name, e); }
+        return has;
     }
 
     private static void Started(float now)
@@ -500,11 +586,12 @@ internal static class Faces
         b.Set = true;
     }
 
-    private static void None(Face f, float now)
+    private static void None(Face f, float now, bool byPage = false)
     {
         _none++;
+        SquadIn(f, false);
         if (f.Early) { f.Early = false; f.State = St.Wanted; f.Tries = 0; return; }   // its row asks again, from its own place
-        f.State = St.None; f.RetryAt = now + 20f;
+        f.State = St.None; f.RetryAt = now + (f.Crest ? 20f : FacePace.Again(f.Tries, byPage));
     }
 
     private static void Error(string what, Exception e)
@@ -530,7 +617,7 @@ internal static class Faces
         {
             if (s.El.panel == null) { s.For.State = St.Wanted; s.For.Tries--; Drop(s); return true; }   // its panel went: again elsewhere
             if (now < s.LookAt) return false;
-            s.LookAt = now + (s.Of != null ? 0.02f : 0.05f);
+            s.LookAt = now + (s.Of != null ? FacePace.LookBadge : FacePace.Look);
             if (s.Of != null) Dress(s, now);
             var img = Picture(s.El, 0);
             var fm = img?.TryCast<SI.UI.Image>();
@@ -544,16 +631,19 @@ internal static class Faces
             }
             if (seen == null)
             {
-                if (now - s.At < GiveUp) return false;
+                bool byPage = s.Of == null && s.Page != "" && ClubOurs.Human != null;
+                if (now - s.At < (s.Of != null ? GiveUp : FacePace.GiveUp(s.For.Tries, byPage))) return false;
+                if (s.Of == null && _faceNone++ < 6)
+                    Out.Line($"faces: no picture for a player (try {s.For.Tries}{(s.For.Early ? ", ahead of its row" : "")}); the page had: {(s.Page == "" ? "no names" : s.Page)}; yours known: {(ClubOurs.Human != null ? "human " : "")}{(ClubOurs.Team != null ? "team " : "")}{(ClubOurs.Comp != null ? "comp" : "")}");
                 if (s.Of != null && _crestNone++ < 4)
                     Out.Line($"faces: no badge for a club (try {s.For.Tries}): " + (s.Of.Id == null ? "FM did not say which picture it is" : $"FM's '{s.Of.Id}' did not load{(s.Of.Set ? "" : ", never asked for")}") + $"; {s.Of.Colours.Count(c => c != null)} of 3 colours{(s.Of.Recolour ? ", needed" : "")}");
-                None(s.For, now);
+                None(s.For, now, byPage);
                 Drop(s);
                 return true;
             }
-            if (s.Of == null && now - s.Since < Settle) return false;   // a badge's image has had its size from the start
-            if (_copied) { s.LookAt = now; return false; }   // one a frame: the next has it
-            _copied = true;
+            if (s.Of == null && now - s.Since < FacePace.Settled(seen, fm != null && !_noAsk)) return false;   // a badge's image has had its size from the start
+            if (_copied >= FacePace.AFrame) { s.LookAt = now; return false; }   // two a frame: the next has it
+            _copied++;
             Sw.Restart();
             var made = Make(img, fm, s.For.Also, out string how);
             double ms = Sw.Elapsed.TotalMilliseconds;
@@ -566,6 +656,8 @@ internal static class Faces
                 s.For.Tex = made;
                 s.For.State = St.Ready;
                 _done++;
+                _came += now - s.At; _cameMax = Math.Max(_cameMax, now - s.At);
+                SquadIn(s.For, true);
                 if (s.For.Early) { s.For.Early = false; _early++; }
             }
             if (s.For.Crest ? _crestFirsts++ < 2 : _firsts++ < 3) Out.Line($"faces: a {(s.For.Crest ? "badge" : "picture")} in {(now - s.At) * 1000f:0} ms ({how}; {_scale:0.000} points a unit; FM's '{seen}')");
@@ -606,7 +698,9 @@ internal static class Faces
         return null;
     }
 
-    private static bool _copied, _noAsk;
+    private static bool _noAsk;
+    private static int _copied, _faceNone;   // copied this frame
+    private static float _came, _cameMax;    // how long they took to come
     private static double _copyMs, _copyMax;
     private static int _small;   // pictures with fewer points than their circle: soft ones, for the log
 
@@ -707,9 +801,10 @@ internal static class Faces
     private static void Summary()
     {
         int n = _done + _none;
-        if (n > 0 && _sums++ < 8) Out.Line($"faces: {_done} pictures fetched ({_early} before their rows), {_none} not found, {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting");
+        if (n > 0 && _sums++ < 12) Out.Line($"faces: {_done} pictures fetched ({_early} before their rows), {_none} not found, there after {_came / Math.Max(1, _done) * 1000f:0} ms (at most {_cameMax * 1000f:0}), {_startMs / Math.Max(1, n):0.00} ms each to start (at most {_startMax:0.0}), {_copyMs / Math.Max(1, _done):0.00} ms to copy (at most {_copyMax:0.0}), {_small} too small for their circle; {Known.Count} known, {Waiting.Count} rows still waiting, {Ahead} to fetch ahead{(_slowest > 0f ? $"; the slowest frame while fetching ahead {_slowest * 1000f:0} ms" : "")}");
         _done = _none = _small = _early = 0;
         _startMs = _startMax = _copyMs = _copyMax = 0;
+        _came = _cameMax = _slowest = 0f;
         _batchAt = -1f;
     }
 }

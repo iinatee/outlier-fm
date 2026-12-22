@@ -31,4 +31,10 @@ internal static class TalksRule
 
     // the key figures over the place
     public const float Keys = 108f;
+
+    // Is a page held back for a place of ours that isn't there? FM has some of its cards only for some players (a transfer budget's for
+    // one it buys, 0.10.17 to 0.10.20 a contract of your own player stood still 2.5 s for it), and makes its cards over a few frames:
+    // the rest are waited for a little. One that comes later is filled when it comes.
+    public const float PlaceWait = 0.4f;
+    public static bool Waits(bool forBuying, bool known, bool ours, float since) => since < PlaceWait && !(forBuying && known && ours);
 }

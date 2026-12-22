@@ -29,6 +29,21 @@ public class BudgetRuleTests
         Assert.Equal((n, by, then, over, frees), (i.NowText, i.ByText, i.ThenText, i.Over, i.Frees));
     }
 
+    // the verdict says "Over Budget" of a deal that takes more than there is, not of one that costs nothing or gives some back
+    [Theory]
+    [InlineData("£9.17M", "£70M", "", true)]
+    [InlineData("£9.17M", "£5M", "", false)]
+    [InlineData("£9.17M", "£9.17M", "", false)]
+    [InlineData("-£9K p/w", "£5K p/w", "", true)]
+    [InlineData("-£9K p/w", "£5K p/w", "£5K p/w", false)]
+    [InlineData("-£9K p/w", "£5K p/w", "£10K p/w", false)]
+    [InlineData("£9.17M", "N/A", "", false)]
+    public void ADealIsOverBudgetOnlyByWhatItTakes(string now, string cost, string back, bool breaks) =>
+        Assert.Equal(breaks, BudgetRule.Of(now, cost, back).Breaks);
+
+    [Fact]
+    public void ASaleIsNeverOverBudget() => Assert.False(BudgetRule.Gain("-£9M", 2e6).Breaks);
+
     [Theory]
     [InlineData("", "£5M", "")]
     [InlineData("£9.17M", "", "")]

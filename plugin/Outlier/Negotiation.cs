@@ -66,6 +66,7 @@ internal static class Negotiation
         public PeerPool Pool;              // null: being read, the score comes in a moment
         public Il2CppSystem.Object Obj;   // FM's player, for the picture and the hover card
         public Answers Asks;
+        public bool Faced;                // the picture was asked for
         public float At, Ready;
         public readonly double[] StarHalves = { double.NaN, double.NaN, double.NaN, double.NaN };   // now: least, most; one day: least, most
         public DealRule.Stars Stars => new(StarHalves[0], StarHalves[1]);
@@ -250,11 +251,14 @@ internal static class Negotiation
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
             Read(now);
             _answered = WhoReady(now);
+            // their picture is on its way while the page is still held; your own players' are there already (Faces.Yours)
+            if (_who is { Faced: false, Raw: not "", Obj: not null } w) { w.Faced = true; Faces.Now(_place, w.Id, () => w.Obj); }
             for (int i = Awaited.Count - 1; i >= 0; i--)
                 if (Spot(Awaited[i].Under, Awaited[i].Name) is { } box) { Part_(box, Awaited[i].Key, Awaited[i].Draw); Awaited.RemoveAt(i); }
             float tall = _place.layout.height;
             if (tall > _tall) _tall = tall;
-            bool all = Awaited.Count == 0;
+            bool all = true;
+            foreach (var a in Awaited) all &= !TalksRule.Waits(a.Name == Spent, _answered, Ours, now - _openedAt);
             foreach (var p in Parts)
             {
                 string k = p.Key();
@@ -941,16 +945,25 @@ internal static class Negotiation
         if (!_answered) return null;
         bool squad = PaysReady && Squad.Players.Count > 0;
         if (!squad && now - _openedAt < 4f) return null;
-        string of = $"{Sources(squad)}|{_fee}|{_total}|{_value}|{_budget}|{_length}|{_rise}|{_end}|{_bonus}|{_agent}|{_average}|{_nextTime}|{_high}";
+        string of = $"{Sources(squad)}|{_fee}|{_total}|{_value}|{_budget}|{_length}|{_rise}|{_end}|{_bonus}|{_agent}|{_average}|{_nextTime}|{_high}|{OverBudget}";
         if (of == _dealOf) return _dealKey;
         Weigh(squad);
         if (Waits) _verdict = new();   // one that changed as the score came in would be no verdict
         _dealOf = of;
-        return _dealKey = $"{_verdict.Word}|{Scale.Version}|{_high}|" + string.Join("|", Facts.Select(l => $"{l.Label},{l.Fact},{l.Word},{(int)l.Tone},{l.Dot:0.000},{l.Lo:0.00},{l.Hi:0.00},{string.Join(";", l.Ticks.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))},{string.Join(";", l.Tip.Select(t => t.Value))}"));
+        return _dealKey = $"{_verdict.Word}|{OverBudget}|{Scale.Version}|{_high}|" + string.Join("|", Facts.Select(l => $"{l.Label},{l.Fact},{l.Word},{(int)l.Tone},{l.Dot:0.000},{l.Lo:0.00},{l.Hi:0.00},{string.Join(";", l.Ticks.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))},{string.Join(";", l.Tip.Select(t => t.Value))}"));
     }
 
+    // Said beside the verdict, which stays about what the deal is worth (Nathan 22 Dec 2026 22:45: "Show both"). A bid counts
+    // what it takes of the transfer budget now; its wage isn't agreed yet, so the wage budget has no say before the contract.
+    private static bool OverBudget => _kind switch
+    {
+        Kind.Transfer => _buying && _spend.Breaks,
+        Kind.Contract => _wages.Breaks || (_spend.Breaks && BudgetRule.Same(_spend, _left)),
+        _ => false,
+    };
+
     private static void DealDraw(VisualElement box) =>
-        DealView.Verdict(box, _kind == Kind.Promises ? "Can You Keep These Promises?" : "Is It Worth It?", _verdict, Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
+        DealView.Verdict(box, _kind == Kind.Promises ? "Can You Keep These Promises?" : "Is It Worth It?", _verdict, OverBudget ? "Over Budget" : "", Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
 
     private static double Amount(string s) => OfferFigures.Money(s, out double v, out _) ? v : double.NaN;
 
