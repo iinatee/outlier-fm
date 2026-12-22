@@ -21,16 +21,12 @@ internal sealed class ClubView
         public string Sig = "";
         public VisualElement El;
         public readonly List<object> Keep = new();
-        public readonly List<IBindingRoot> News = new();
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
         public ScrollView Scroll;
         public float At;           // where the list was scrolled to
         public int AtLooks;
     }
 
-    private const string NewsGuid = "fafb53fb57ec90149bdf6e90e295ce30";   // FM's NewsItemStoriesListItem
-    private static VisualTreeAsset _news;
-    private static bool _noNews;
     private static int _notes;
 
     public readonly VisualElement Root;
@@ -117,8 +113,7 @@ internal sealed class ClubView
 
     private void Drop(Tile t)
     {
-        foreach (var r in t.News) try { r?.Unbind(true); } catch { }
-        t.News.Clear(); t.Left.Clear();
+        t.Left.Clear();
         _scrolling.Remove(t);
         try { t.El?.RemoveFromHierarchy(); } catch { }
     }
@@ -137,7 +132,6 @@ internal sealed class ClubView
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore);
-        if (b.News != null) s.Append('n').Append(b.News is Il2CppObjectBase o ? o.Pointer.ToInt64() : b.News.GetHashCode());
         if (b.Sig != null) s.Append('g').Append(b.Sig);
         if (b.Do != null) s.Append('d').Append(b.Do);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
@@ -171,7 +165,6 @@ internal sealed class ClubView
         if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object); }
         if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind);
         if (b.Icon?.Ref is Il2CppSystem.Object who) { var name = b.Icon.Name; e.pickingMode = PickingMode.Ignore; PlayerIcon.For(Row(e, b), who, () => new Tip.Info { Title = name, Note = "FM's player card isn't available here." }); }
-        if (b.News is Il2CppSystem.Object row) News(t, e, row);
         if (b.Draw != null) { var d = b.Draw; Paint(e, (p, _) => { var pen = new Pen(p); d(pen); pen.End(); }, t.Keep); }
         if (b.Tip != null)
         {
@@ -266,38 +259,6 @@ internal sealed class ClubView
         keep.Add(a); keep.Add(z); keep.Add(da); keep.Add(dz);
         e.RegisterCallback(da); e.RegisterCallback(dz);
     }
-
-    // FM's own row for a news story: its picture, headline and age, and the story on a click
-    private static void News(Tile t, VisualElement e, Il2CppSystem.Object row)
-    {
-        if (_noNews) return;
-        VisualElement el = null;
-        try
-        {
-            _news ??= PlayerIcon.LoadTemplate(NewsGuid, Forever);
-            if (_news == null) { _noNews = true; Note("FM's news row did not load"); return; }
-            var tree = _news.Instantiate();
-            var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
-            el = wrapped.Item1 ?? tree;
-            foreach (var x in new[] { el, tree }) { x.style.position = Position.Absolute; x.style.left = 0; x.style.top = 0; x.style.right = 0; x.style.bottom = 0; }
-            e.Add(el);
-            var view = BindingUtils.GetViewKey(e);
-            if (!view.IsValid()) throw new InvalidOperationException("the page has no place to bind it");
-            var key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrnews"));
-            var span = Fm.Span("newsitem");
-            Fm.B.Set(ref key, ref span, Fm.AsTyped(row));
-            wrapped.Item2?.Bind(ref key);
-            t.News.Add(wrapped.Item2);
-        }
-        catch (Exception x)
-        {
-            _noNews = true;
-            try { el?.RemoveFromHierarchy(); } catch { }
-            Note("news: " + Settings.FirstLine(x.Message));
-        }
-    }
-    internal static bool NewsRows => !_noNews;
-    private static readonly List<object> Forever = new();
 
     private static void Note(string s) { if (_notes++ < 4) Out.Line("clubview: " + s); }
 

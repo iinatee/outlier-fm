@@ -52,7 +52,8 @@ internal static class ManagerDraw
     {
         switch (b.Kind)
         {
-            case K.Head: Heading(at, b.A, b.B, 15, 26, 5); break;
+            case K.Head: { var l = Heading(at, b.A, b.B, 15, 26, 5); if (b.Do != null && b.B != "") { l.style.color = Accent; x.Click(l, b.Do); } break; }
+            case K.Eleven: Eleven(at, b, x); break;
             case K.Gap: Box(at).style.height = b.Height; break;
             case K.Sub: { var l = Lbl(Box(at, 22), b.A.ToUpperInvariant(), 11, Quiet, true); l.style.letterSpacing = .6f; Middle(l, 22); break; }
             case K.Attrs: Attributes(at, b.Attrs, own ? 28 : 26, x); break;
@@ -81,6 +82,46 @@ internal static class ManagerDraw
                 }
                 break;
             }
+        }
+    }
+
+    // The eleven on one pitch, attacking up: picture, name, rating and games
+    private static void Eleven(VisualElement at, Bit b, IExtras x)
+    {
+        var p = Box(at);
+        p.style.flexGrow = 1; p.style.flexShrink = 1; p.style.flexBasis = 0; p.style.minHeight = 0; p.style.marginTop = 8;
+        p.style.backgroundColor = Hex(0x1B2733); p.style.overflow = Overflow.Hidden;
+        Radius(p, 6); Border(p, 1, Hex(0xE3E8EE, .10f));
+        Paint(p, (g, box) =>
+        {
+            g.strokeColor = Hex(0xE3E8EE, .11f); g.lineWidth = 1;
+            float mid = box.center.x, w = box.width, h = box.height;
+            g.BeginPath(); g.MoveTo(new Vector2(box.xMin, box.center.y)); g.LineTo(new Vector2(box.xMax, box.center.y)); g.Stroke();
+            g.BeginPath(); g.Arc(box.center, 46, 0f, 360f); g.ClosePath(); g.Stroke();
+            foreach (var (from, to) in new[] { (box.yMin, box.yMin + h * .14f), (box.yMax, box.yMax - h * .14f) })
+            {
+                g.BeginPath(); g.MoveTo(new Vector2(mid - w * .24f, from)); g.LineTo(new Vector2(mid - w * .24f, to)); g.LineTo(new Vector2(mid + w * .24f, to)); g.LineTo(new Vector2(mid + w * .24f, from)); g.Stroke();
+            }
+        }, new List<object>());
+        var spots = new List<int>();
+        foreach (var r in b.Rows) spots.Add(int.Parse(r[3], System.Globalization.CultureInfo.InvariantCulture));
+        var place = Spots.Place(spots);
+        for (int i = 0; i < b.Rows.Count; i++)
+        {
+            var m = new VisualElement();
+            var s = m.style;
+            s.position = Position.Absolute;
+            float wide = place[i].W * 100;
+            s.left = Length.Percent(place[i].X * 100 - wide / 2); s.width = Length.Percent(wide);
+            s.top = Length.Percent(place[i].Y * 100 - 5.2f); s.alignItems = Align.Center; s.height = 60;
+            p.Add(m);
+            var face = Row(m); face.style.height = 28; face.style.flexShrink = 0; face.style.paddingLeft = FaceSize.Gap(28);   // the picture alone in the middle
+            x.Badge(face, 28, b.Tags[i]);
+            var name = x.Name(m, b.Tags[i], b.Rows[i][0], 12, Ink, true); Middle(name, 17); Cut(name); name.style.maxWidth = Length.Percent(100);
+            var line = Row(m); line.style.height = 15; line.style.flexShrink = 0;
+            int n = 0;
+            foreach (var (t, c) in new[] { (b.Rows[i][1], Accent), (b.Rows[i][2], Body), (b.Rows[i][4], Hex(0xE8C468)) })
+                if (t != "") { var v = Middle(Lbl(line, t, 11.5f, c, true), 15); if (n++ > 0) v.style.marginLeft = 9; }
         }
     }
 
@@ -261,10 +302,16 @@ internal static class ManagerDraw
         foreach (var t in b.Rows)
         {
             var r = Row(list);
-            r.style.height = 27; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+            r.style.minHeight = 27; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingTop = 3; r.style.paddingBottom = 3;
             Bullet(r, Hex(b.Ink));
-            KeyFindings.Fill(Lbl(r, t[0], 13, Body));
+            Whole_(Lbl(r, t[0], 13, Body));
         }
+    }
+
+    // All of a text in the width left, on a second line where it needs one
+    private static void Whole_(TextElement l)
+    {
+        l.style.whiteSpace = WhiteSpace.Normal; l.style.flexGrow = 1; l.style.flexShrink = 1; l.style.flexBasis = 0; l.style.minWidth = 0;
     }
 
     private static void Bullet(VisualElement r, Color c)
@@ -284,7 +331,7 @@ internal static class ManagerDraw
         {
             var j = b.Rows[i];
             var r = Line(list, i, 27);
-            var y = Lbl(r, j[0], 13, Soft_); y.style.width = 54; y.style.flexShrink = 0;
+            var y = Lbl(r, j[0], 13, Soft_); y.style.width = 64; y.style.flexShrink = 0;
             var c = Box(r); c.style.width = 27; c.style.flexDirection = FlexDirection.Row;
             x.Badge(c, FaceSize.Small, b.Tags[i]);
             KeyFindings.Fill(x.Name(r, b.Tags[i], j[1], 13, Body, true));
@@ -302,8 +349,11 @@ internal static class ManagerDraw
         {
             var f = b.Rows[i];
             var r = Line(list, i, h);
-            var y = Lbl(r, f[0], 13, Soft_); y.style.width = 58; y.style.flexShrink = 0;
-            KeyFindings.Fill(Lbl(r, f[1], 13, Body));
+            var y = Lbl(r, f[0], 13, Soft_); y.style.width = 66; y.style.flexShrink = 0;
+            // a milestone can be a whole sentence: it takes two lines, and the row grows with it
+            r.style.height = StyleKeyword.Auto; r.style.minHeight = h; r.style.paddingTop = 3; r.style.paddingBottom = 3;
+            var what = Lbl(r, f[1], 13, Body);
+            Whole_(what);
             if (f[3] != "") { var t = Lbl(r, f[3], 13, Hex(0xE8C468)); t.style.marginLeft = 10; t.style.flexShrink = 0; }
             if (f[2] != "") { var v = Lbl(r, f[2], 13, Soft_); v.style.marginLeft = 10; v.style.flexShrink = 0; }
         }
@@ -460,7 +510,7 @@ internal static class ManagerDraw
             r.Add(t);
             var name = ex.Name(t, h.Club, team, 17, Ink, true); Middle(name, 26); Cut(name);
             double days = f.Nation ? double.NaN : f.Num("CurrentClubDaysInCharge");
-            string since = Since(f.Text(c + "PrimaryJob.DisplayValue"), days, f.Today);
+            string job = f.Text(c + "PrimaryJob.DisplayValue"), since = f.JobFrom.Year > 0 ? Since(job, f.JobFrom, f.Today) : Since(job, days, f.Today);
             var s = Middle(Lbl(t, since, 13, Hex(0xC9D2DC)), 20); Cut(s);
         }
         var two = Second(b, 7, 7);
@@ -505,7 +555,7 @@ internal static class ManagerDraw
             bar.Add(s);
         }
         Fig(one, "Win rate", rec.Rate, 18, 28, share[2], false);
-        var g = Fig(one, "Goals a game", rec.For, 18, 28, share[3], false);
+        var g = rec.PerGame != "" ? Fig(one, "Points a game", rec.PerGame, 18, 28, share[3], false) : Fig(one, "Goals a game", rec.For, 18, 28, share[3], false);
         if (rec.For != "-")
         {
             var first = g.hierarchy[1]; first.RemoveFromHierarchy();

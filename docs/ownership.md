@@ -35,6 +35,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 | `styles/datahub-look.uss`, `datahub-graphs.uss` | Data |
 | `menus.py` | Look |
 | `popup.py` (the player pop-up) | Look |
+| `hands.py` (no hand cursor over headings that can't be clicked) | Look |
 | `rework.py`, `matchday.py`, `ultrawide_port.py` | Screens |
 | `plugin/` (all of it), plugin releases in project files | Data |
 | `patches.py` | Shared file, owned **per patch** (next table). Gate owns the module header and helpers. |

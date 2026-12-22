@@ -168,6 +168,7 @@ internal static class TransferHistory
         MountFigures(root.hierarchy[0]);
         _mountedAt = _rowsAt = Time.realtimeSinceStartup;
         _dirty = true; _look = 0; _goneAt = -1f;
+        Fade.Await(root, () => _root == null || _root.Pointer != root.Pointer || _page is { Complete: true });   // 0.10.17: FM's screen comes with it
         if (_pages == 0) Note("Transfer History found, FM's lists out of sight");
     }
 
@@ -519,7 +520,7 @@ internal static class TransferHistory
     private static bool _aheadStale;
     private static float _aheadAt, _aheadNext;
     private static int _aheadNotes;
-    private static TypedValue _aheadTeam, _aheadYear;
+    private static TypedValue _aheadTeam, _aheadYear, _all;
     private static Bindings.Key _aheadScope;
     private static Il2CppSystem.Collections.IList _aheadIn, _aheadOut;
     private static bool _gotIn, _gotOut;
@@ -546,8 +547,10 @@ internal static class TransferHistory
             {
                 if (_ahead != 1 || team?.Get() == null || v?.Get() == null) return;
                 var year = Fm.Rewrap(v);
+                // 0.10.17: and the filter, 0 for every deal, as FM's own small tile sets it (his log: without it FM gave no list)
+                _all ??= TypedValue.Create(0);
                 // made anew each time: FM may have cleared one nothing is asked from any more
-                _aheadScope = BindingUtils.BuildRequest(Fm.B, team).AddContext(Fm.Span("team"), team).AddContext(Fm.Span("year"), year).Root;
+                _aheadScope = BindingUtils.BuildRequest(Fm.B, team).AddContext(Fm.Span("team"), team).AddContext(Fm.Span("year"), year).AddContext(Fm.Span("transfertype"), _all).Root;
                 _aheadTeam = team; _aheadYear = year;   // held for as long as the scope is
                 _ahead = 2;
             });

@@ -27,7 +27,7 @@ internal static class RecruitStore
         public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles;
         public int Got, Asked;
         public float At;
-        public bool Queued;
+        public bool Queued, GradeOnly;
     }
 
     private sealed class Lg
@@ -43,7 +43,6 @@ internal static class RecruitStore
         public bool Failed;
     }
 
-    private const int Asks = 10;
     private const float GiveUp = 3f;        // some facts are never answered
     private static readonly Dictionary<string, Lg> Lgs = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<string> Picked_ = new();        // other leagues than ours, in the order ticked
@@ -59,7 +58,7 @@ internal static class RecruitStore
 
     internal static int Version { get; private set; }            // players came or went
     internal static int FactsVersion { get; private set; }       // a fact arrived
-    internal static List<Who> First;                             // the players on screen: their facts before the others'
+    internal static IEnumerable<Who> First;                             // the players on screen: their facts before the others'
 
     private static void Note(string s) { if (_notes++ < 16) Out.Line("recruitdata: " + s); }
 
@@ -96,10 +95,14 @@ internal static class RecruitStore
         var l = new List<string>();
         if (Home != "") l.Add(Home);
         l.AddRange(Picked_);
+        foreach (var name in OtherLeagues.Met.Keys)          // a player of theirs was looked at
+            if (l.Count < most && !l.Exists(x => PeerPool.Same(x, name))) l.Add(name);
         foreach (var kv in Known_.OrderByDescending(k => k.Value.Count).ThenBy(k => k.Key, StringComparer.Ordinal))
             if (l.Count < most && !l.Exists(x => PeerPool.Same(x, kv.Key))) l.Add(kv.Key);
         return l;
     }
+
+    private static TypedValue From(string name) => Known_.TryGetValue(name, out var k) ? k.From : OtherLeagues.Met.TryGetValue(name, out var m) ? m : null;
 
     internal static void Pick(string name)
     {
@@ -107,7 +110,7 @@ internal static class RecruitStore
         else if (Picked_.Remove(name)) OtherLeagues.NoLonger(name);
         else
         {
-            if (Picked.Count >= MostLeagues || !Known_.ContainsKey(name)) return;
+            if (Picked.Count >= MostLeagues || From(name) == null) return;
             Picked_.Add(name);
         }
         Version++;
@@ -120,12 +123,12 @@ internal static class RecruitStore
 
     internal static bool Waiting => Picked.Exists(n => Of(n) == State.Reading);
 
-    // FM's own list: which leagues its players are in, from up to 600 of them spread over the list
+    // FM's own list: which leagues its players are in, from up to 1,500 of them spread over the list
     internal static void Places(Il2CppSystem.Collections.IList list)
     {
         int n = Fm.N(list);
         if (n == 0 || ToPlace.Count > 0) return;
-        for (int i = 0, step = Math.Max(1, n / 600); i < n; i += step) { var p = Fm.AsTyped(list[i]); if (p != null) ToPlace.Enqueue(p); }
+        for (int i = 0, step = Math.Max(1, n / 1500); i < n; i += step) { var p = Fm.AsTyped(list[i]); if (p != null) ToPlace.Enqueue(p); }
         foreach (var k in Known_.Keys.ToList()) Known_[k] = (Known_[k].From, 0);
     }
 
@@ -153,7 +156,7 @@ internal static class RecruitStore
             if (got == null)
             {
                 if (failed && !l.Failed) { l.Failed = true; Version++; }
-                if (!failed && now >= _sweep) OtherLeagues.ReadWhole(name, Known_[name].From);   // once more when ours was read anew
+                if (!failed && now >= _sweep) OtherLeagues.ReadWhole(name, From(name));   // once more when ours was read anew
                 continue;
             }
             l.Failed = false;
@@ -264,7 +267,28 @@ internal static class RecruitStore
     private static string Str(TypedValue v) { try { return Fm.Text(v?.AsString() ?? "").Trim(); } catch { return ""; } }
     private static bool Yes(TypedValue v) { var x = Fm.Num(v); return x != null && !double.IsNaN(x.Value) ? x.Value != 0 : Str(v).Equals("true", StringComparison.OrdinalIgnoreCase); }
 
-    private static void Req(Who w, string path, Action<TypedValue> sink)
+    private static Bindings.Key _scope;
+    private static int _grades;
+
+    // FM's table is there: the grades of everyone listed, in its scope
+    internal static void ScopeOf(UnityEngine.UIElements.VisualElement table)
+    {
+        if (_scope.IsValid()) return;
+        _scope = Fm.Scope(table, out string found, "human", "team");
+        Note($"scouts' grades asked for in FM's scope: {found}");
+        if (!_scope.IsValid()) return;
+        foreach (var w in Lgs.Values.SelectMany(l => l.All))
+        {
+            var m = (Man)w.Tag;
+            if (m.Asked == 0 || m.Queued || m.Handles != null) continue;     // still to be asked everything
+            m.GradeOnly = true;
+            Again(w);
+        }
+        if (_began < 0) _began = Time.realtimeSinceStartup;
+    }
+    internal static void ScopeGone() { _scope = default; _grades = 0; }
+
+    private static void Req(Who w, string path, Action<TypedValue> sink, Bindings.Key scope = default)
     {
         var m = (Man)w.Tag;
         bool first = true;
@@ -277,7 +301,7 @@ internal static class RecruitStore
             var was = (w.Raw, w.Club, w.Pos, w.Value, w.Wage, w.Ends, w.Grade, w.Listed, w.Age, m.Team == null);
             try { sink(v); } catch { }
             if (!was.Equals((w.Raw, w.Club, w.Pos, w.Value, w.Wage, w.Ends, w.Grade, w.Listed, w.Age, m.Team == null))) { w.Ver++; FactsVersion++; }
-        }));
+        }, scope));
     }
 
     private static void Ask(Who w, float now)
@@ -285,6 +309,11 @@ internal static class RecruitStore
         var m = (Man)w.Tag;
         m.Handles = new(); m.Asked = m.Got = 0; m.At = now;
         try { m.Person ??= m.Src.Get(); } catch { }
+        // FM never answers it without our team in its scope (reference-contexts.txt), so it is asked where the page gives one
+        if (_scope.IsValid()) Req(w, "ScoutRecommendationGrade", v => { _grades++; w.Grade = TransferPlan.Grade(Str(v)); w.GradeNum = TransferPlan.GradeAt(w.Grade); }, _scope);
+        bool only = m.GradeOnly && _scope.IsValid();
+        m.GradeOnly = false;
+        if (only) { Open.Add(w); return; }
         Req(w, "Name", v =>
         {
             string raw = v.AsString() ?? "", name = Fm.Text(raw);
@@ -299,7 +328,6 @@ internal static class RecruitStore
         Req(w, "TransferValueRange.TransferValueRangeString", v => { w.Value = Str(v).Replace(" - ", " \u2013 "); w.ValueNum = Money(w.Value); });
         Req(w, "FullContract.Wage.DisplayValue", v => { w.Wage = Str(v); w.WageNum = ContractPlan.ParseMoney(w.Wage).Value; });
         Req(w, "FullContract.EndDateShortText", v => { w.Ends = Str(v); w.End = TransferPlan.DateOf(w.Ends); });
-        Req(w, "ScoutRecommendationGrade", v => { w.Grade = TransferPlan.Grade(Str(v)); w.GradeNum = TransferPlan.GradeAt(w.Grade); });
         Req(w, "IsShortlisted", v => w.Listed = Yes(v));
         Open.Add(w);
     }
@@ -324,7 +352,7 @@ internal static class RecruitStore
         for (int i = Open.Count - 1; i >= 0; i--)
         {
             var m = (Man)Open[i].Tag;
-            if (now - m.At < (m.Got >= Asks ? 0.3f : m.Got > 0 ? 0.8f : GiveUp)) continue;
+            if (now - m.At < (m.Got >= m.Asked ? 0.3f : m.Got > 0 ? 0.8f : GiveUp)) continue;
             Release(Open[i]);
             Open.RemoveAt(i);
         }
@@ -338,7 +366,7 @@ internal static class RecruitStore
             var all = Lgs.Values.SelectMany(l => l.All).ToList();
             if (all.Count > 0)
                 Note($"facts of {all.Count} players in {now - _began:0.0} s, {_answered}/{_asked} answered: names {all.Count(w => w.Raw != "")}, clubs {all.Count(w => w.ClubRaw != "")}, values {all.Count(w => !double.IsNaN(w.ValueNum))}, "
-                    + $"wages {all.Count(w => !double.IsNaN(w.WageNum))}, contracts {all.Count(w => w.End.Year > 0)}, grades {all.Count(w => w.GradeNum > 0)}, shortlisted {all.Count(w => w.Listed)}");
+                    + $"wages {all.Count(w => !double.IsNaN(w.WageNum))}, contracts {all.Count(w => w.End.Year > 0)}, grades {all.Count(w => w.GradeNum > 0)} ({_grades} answered), shortlisted {all.Count(w => w.Listed)}");
             // the list opens on the best scores: their pictures, and every club's badge, are there before it
             foreach (var w in all.Where(w => w.ClubRaw != "" && ((Man)w.Tag).Team != null).GroupBy(w => w.ClubRaw).Select(g => g.First()))
                 Faces.Fetch(w.ClubRaw, w.Club, () => ((Man)w.Tag).Team, true);
@@ -359,6 +387,7 @@ internal static class RecruitStore
         foreach (var w in Open) Release(w);
         Fm.Release(DivHandles); DivHandles.Clear();
         Open.Clear(); ToAsk.Clear(); ToPlace.Clear(); Lgs.Clear(); Picked_.Clear(); Known_.Clear();
+        ScopeGone(); OtherLeagues.Met.Clear();
         First = null; _ours = true; _homeReads = -1; _began = -1;
         OtherLeagues.Awaited = false;
         Version++;

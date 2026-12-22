@@ -79,6 +79,7 @@ internal static class OtherLeagues
         {
             if (MatchMode.Live) return League.Home;
             if (Leagues.Count >= MostLeagues) Stale();
+            Met[w.Names[at]] = w.Player;
             Leagues[w.Names[at]] = l = new Other { Name = w.Names[at], Path = Paths[at], From = w.Player, Pool = new PeerPool(w.Names[at], false) };
         }
         if (l.Pool.Has(t.Short)) return l.Pool.Count(t.Short) >= Guards.TooFewPeers ? l.Pool : League.Home;
@@ -103,6 +104,8 @@ internal static class OtherLeagues
     // waiting for, the same way; a league partly read already has only the rest asked for. from: a player FM has in it, by the
     // first of Paths.
     private static readonly List<Other> Whole = new();
+    // every league a player was met from, with that player; kept when the figures are let go
+    internal static readonly Dictionary<string, TypedValue> Met = new(StringComparer.OrdinalIgnoreCase);
     internal static bool Awaited;   // the list is on screen and waits for one: not held back while FM is busy
 
     internal static void ReadWhole(string name, TypedValue from)
