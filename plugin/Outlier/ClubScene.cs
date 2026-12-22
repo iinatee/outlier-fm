@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Outlier;
+
+// 0.10.15 (Nathan 22 Dec 2026: "The WTS skin also has a great club overview and history screens ... All of this should be done
+// without compromising performance"): a page drawn as plain boxes, each at its own place in the one it stands in. ClubView makes
+// FM's elements of it; tools/club-preview draws the same tree as a page to look at and lays it out with Yoga, so what is
+// checked without the game is what the game gets. No Unity or FM types here (tests: plugin/Outlier.Tests/ClubPlanTests.cs).
+//
+// Every place and size is given, nothing flows: FM's layout has no text to measure and no sizes to work out, and a late answer
+// changes one tile, not the page.
+internal sealed class Bx
+{
+    public string Key;                         // a tile, for its place in the page (Sheet.Tiles)
+    public float X, Y, W, H;                   // in the parent's own box, its outline not counted
+    public uint? Fill, Edge;
+    public float FillA = 1, EdgeA = 1, Round;
+    public uint? Top;  public float TopA = 1, TopW = 1;      // a line along its upper side
+    public string Text;                        // one line, cut at the box, or with Wrap as many as fit
+    public float Size;
+    public uint Ink = Sheet.Txt;
+    public bool Bold, Narrow, Wrap, Plate;     // Narrow: FM's condensed heading face; Plate: a dark ground, round ends, behind the words only
+    public sbyte Align = -1;                   // -1 left, 0 middle, 1 right
+    public Who Link;                           // the words are FM's link to it, where the name has one
+    public Who Face, Badge, Icon;              // a player's picture, a club's (or competition's) badge, FM's hover icon: fills the box
+    public string Style;                       // one of FM's icon classes: fills the box
+    public string Art;                         // one of Outlier's own pictures (ClubArt)
+    public object News;                        // FM's row for a news story: fills the box
+    public Action<IPen> Draw;
+    public string Do;                          // what a click does (the page's Clicked)
+    public bool Lit;                           // lit under the mouse
+    public List<(string, string)> Tip; public string TipTitle;
+    public bool Scrolls;
+    public List<Bx> Kids;
+
+    public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+}
+
+// Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
+internal sealed class Who
+{
+    public string Raw = "", Name = "";
+    public object Ref;
+    public bool Named => !string.IsNullOrEmpty(Name);
+    public Who() { }
+    public Who(string name) { Raw = Name = name; }
+}
+
+internal interface IPen
+{
+    void Rect(float x, float y, float w, float h, uint c, float a);
+    void Line(float x0, float y0, float x1, float y1, uint c, float a, float width, bool dashed = false);
+    void Path(float[] xy, uint c, float a, float width, bool closed = false);
+    void Area(float[] xy, uint c, float a);
+    void Disc(float x, float y, float r, uint c, float a);
+    void Ring(float x, float y, float r, uint c, float a, float width);
+}
+
+internal static class Sheet
+{
+    internal const uint Txt = 0xE8ECF1, Soft = 0xA9B4C2, Mute = 0x8592A3, Head = 0x9DB3CC, White = 0xFFFFFF, Tile = 0x161E28, Bar = 0x1E2733, Edge = 0x3A4655,
+        Line = 0xE3E8EE, Deep = 0x0F151C, Win = 0x3DBE5A, Draw = 0x8592A3, Loss = 0xE5484D, Gold = 0xF2C230, Steel = 0x7F93AB, Before = 0xC6D0DB;
+    internal const float HeadH = 38, FaceIcon = 16;
+
+    internal static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    internal static Bx Box(Bx p, float x, float y, float w, float h) => p.Add(new Bx { X = x, Y = y, W = w, H = h });
+
+    // One line of text: y is the top of its line, a third taller than the letters
+    internal static Bx T(Bx p, float x, float y, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1, Who link = null) =>
+        p.Add(new Bx { X = x, Y = y, W = w, H = Mathf_(size * 1.4f), Text = s ?? "", Size = size, Ink = ink, Bold = bold, Align = align, Link = link });
+
+    private static float Mathf_(float v) => (float)Math.Ceiling(v);
+
+    // The page's tile: a heading bar over its own part. head: words at the right of the bar, from the right edge.
+    internal static Bx TileAt(Bx page, string key, float x, float y, float w, float h, string title, string go = null)
+    {
+        var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Tile, Edge = Edge, Round = 8 });
+        if (title == null) return t;
+        // the bar's upper corners follow the tile's (7 inside its line of 1)
+        var bar = t.Add(new Bx { W = w - 2, H = HeadH - 1, Fill = Bar, Round = 7 });
+        t.Add(new Bx { Y = 12, W = w - 2, H = HeadH - 13, Fill = Bar });
+        t.Add(new Bx { Y = HeadH - 1, W = w - 2, H = 1, Fill = Line, FillA = 0.12f });
+        var words = t.Add(new Bx { X = 16, Y = 8, W = Wide(title, 16, true) + 8, H = 23, Text = title.ToUpperInvariant(), Size = 16, Ink = Head, Bold = true, Narrow = true, Do = go });
+        if (go != null) { words.Ink = 0xC4D6EA; words.Lit = true; }
+        return t;
+    }
+
+    // A choice in a tile's bar; its right edge given, its left edge returned for the next
+    internal static float Tab(Bx tile, float right, string text, bool on, string act, uint accent)
+    {
+        float w = Wide(text, 13, on) + 18;
+        var b = tile.Add(new Bx { X = right - w, Y = 0, W = w, H = HeadH - 1, Do = on ? null : act, Lit = !on });
+        T(b, 0, 9, w, text, 13, on ? White : Soft, on, 0);
+        if (on) b.Add(new Bx { X = 4, Y = HeadH - 4, W = w - 8, H = 3, Fill = accent });
+        return right - w - 2;
+    }
+
+    // Width of a text in FM's font as Nathan has it (measured: its own metrics and a sixth more). An upper bound, so a box made
+    // by it never cuts.
+    internal static float Wide(string s, float size, bool bold = false)
+    {
+        float w = 0;
+        foreach (char c in s ?? "")
+            w += c is 'i' or 'l' or 'I' or 'j' or '.' or ',' or '\'' or ':' or '|' or '!' ? 0.31f : c is ' ' or 'f' or 't' or 'r' or '-' or '(' or ')' ? 0.40f
+               : c is 'm' or 'w' or 'M' or 'W' or '%' or '@' or '\u2026' ? 0.98f : char.IsUpper(c) ? 0.77f : char.IsDigit(c) || c == '\u00a3' || c == '\u20ac' || c == '$' ? 0.68f : 0.64f;
+        return (float)Math.Ceiling(w * size * (bold ? 1.06f : 1f));
+    }
+
+    // picture, hover icon, name: what every row of a player begins with. Returns where the name ends.
+    internal static void Player(Bx row, float x, float mid, float w, Who p, float face, float size, bool bold = false, uint ink = Txt)
+    {
+        if (p == null || !p.Named) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
+        if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 8; w -= face + 8; }
+        if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
+        T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, p.Name, size, ink, bold, -1, p);
+    }
+
+    internal static void Hair(Bx p, float x, float y, float w, float a = 0.07f) => p.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Line, FillA = a });
+
+    internal static void Pill(Bx p, float x, float mid, float w, float h, string s, uint fill, float size = 11.5f, uint ink = White)
+    {
+        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = fill, Round = 4 });
+        b.Add(new Bx { W = w, H = h, Text = s, Size = size, Ink = ink, Bold = true, Align = 0 });
+    }
+
+    // The words FM gives for a club it has no answer for
+    internal static string Or(string s, string none = "-") => string.IsNullOrWhiteSpace(s) ? none : s.Trim();
+
+    internal static string N(double v) => double.IsNaN(v) ? "-" : Math.Round(v).ToString("#,0", Inv);
+
+    internal static uint RatingInk(double r) => Ratings.Step((float)r) is { } s ? Scale.Percentiles.At(s) : Soft;
+
+    // Two colours mixed: t of b
+    internal static uint Mix(uint a, uint b, double t)
+    {
+        uint C(int sh) => (uint)Math.Clamp((int)Math.Round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t), 0, 255) << sh;
+        return C(16) | C(8) | C(0);
+    }
+
+    // ---- shapes used by both pages -------------------------------------------------------------------------------------------
+
+    // A shirt in a square of s at x, y: the body, the collar and the hem in the second colour
+    internal static void Shirt(IPen p, float x, float y, float s, uint body, uint trim)
+    {
+        float k = s / 40f;
+        float[] At(params float[] v) { var o = new float[v.Length]; for (int i = 0; i < v.Length; i += 2) { o[i] = x + v[i] * k; o[i + 1] = y + v[i + 1] * k; } return o; }
+        // the neck as FM's curve, in eight steps
+        var neck = new List<float>();
+        for (int i = 0; i <= 8; i++) { float t = i / 8f, u = 1 - t; neck.Add(27 * u * u * u + 3 * 25 * u * u * t + 3 * 15 * u * t * t + 13 * t * t * t); neck.Add(4 * u * u * u + 3 * 8 * u * u * t + 3 * 8 * u * t * t + 4 * t * t * t); }
+        var shape = new List<float> { 13, 4, 3, 9, 6, 18, 10, 16, 10, 37, 30, 37, 30, 16, 34, 18, 37, 9 };
+        shape.AddRange(neck);
+        var all = At(shape.ToArray());
+        p.Area(all, body, 1);
+        var collar = new List<float>(neck);
+        for (int i = 8; i >= 0; i--) { float t = i / 8f, u = 1 - t; collar.Add(29.5f * u * u * u + 3 * 27 * u * u * t + 3 * 13 * u * t * t + 10.5f * t * t * t); collar.Add(5 * u * u * u + 3 * 11 * u * u * t + 3 * 11 * u * t * t + 5 * t * t * t); }
+        p.Area(At(collar.ToArray()), trim, 1);
+        p.Rect(x + 10 * k, y + 34.5f * k, 20 * k, 2.5f * k, trim, 1);
+        p.Path(all, 0x0A0E13, 1, Math.Max(0.8f, k), true);
+    }
+
+    // A pitch, w by h, goal at each end of its longer side
+    internal static void Pitch(IPen p, float w, float h)
+    {
+        const uint c = 0xFFFFFF; const float a = 0.22f, t = 1.3f;
+        if (h >= w)
+        {
+            p.Line(0, h / 2, w, h / 2, c, a, t); p.Ring(w / 2, h / 2, w * 0.115f, c, a, t);
+            float d = h * 0.13f;
+            p.Path(new[] { w * 0.25f, 0, w * 0.25f, d, w * 0.75f, d, w * 0.75f, 0 }, c, a, t);
+            p.Path(new[] { w * 0.25f, h, w * 0.25f, h - d, w * 0.75f, h - d, w * 0.75f, h }, c, a, t);
+        }
+        else
+        {
+            p.Line(w / 2, 0, w / 2, h, c, a, t); p.Ring(w / 2, h / 2, h * 0.135f, c, a, t);
+            float d = w * 0.12f;
+            p.Path(new[] { 0, h * 0.24f, d, h * 0.24f, d, h * 0.76f, 0, h * 0.76f }, c, a, t);
+            p.Path(new[] { w, h * 0.24f, w - d, h * 0.24f, w - d, h * 0.76f, w, h * 0.76f }, c, a, t);
+        }
+    }
+
+    // Colour to colour, left to right, in opaque strips that lap over each other (no seams where a strip ends between points)
+    internal static void Fade(IPen p, float w, float h, params (float At, uint C)[] stops)
+    {
+        const int n = 96;
+        for (int i = 0; i < n; i++)
+        {
+            float t = (i + 0.5f) / n; int k = 0;
+            while (k < stops.Length - 2 && t > stops[k + 1].At) k++;
+            var (a, ca) = stops[k]; var (b, cb) = stops[k + 1];
+            float x = w * i / n;
+            p.Rect(x, 0, Math.Min(w - x, w / n + 1.5f), h, Mix(ca, cb, Math.Clamp((t - a) / (b - a), 0, 1)), 1);
+        }
+    }
+
+    // How strong a club's own colour may be on the page: muted, not taken away (Nathan 15 Dec 22:40)
+    internal static uint Tint(uint? club, double much) => club is { } c ? Mix(Tile, c, much) : Bar;
+    internal static uint Accent(uint? club) => ClubInk.Lift(club ?? Head, ClubInk.MarkRatio);
+}

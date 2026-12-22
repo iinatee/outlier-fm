@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws the club page and Club History (ClubPlan, ClubHistoryPlan) as HTML and as a list of boxes for the layout check, without
+       the game. dotnet run -p tools/club-preview OUTDIR   (what it writes: Program.cs) -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/ClubPlan.cs;../../plugin/Outlier/ClubHistoryPlan.cs" />
+    <Compile Include="../../plugin/Outlier/ClubInk.cs;../../plugin/Outlier/FaceSize.cs;../../plugin/Outlier/Scale.cs;../../plugin/Outlier/Ratings.cs;../../plugin/Outlier/TransferPlan.cs;../../plugin/Outlier/ContractPlan.cs" />
+  </ItemGroup>
+</Project>

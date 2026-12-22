@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Text;
+using Outlier;
+
+// dotnet run -p tools/club-preview OUTDIR [PICTURES]: for each club made up in Clubs.cs, OUTDIR gets
+//   NAME.html   the page, to be looked at in a browser (a stand-in font, a fifth larger to come out as wide as FM's)
+//   NAME.tree   every box as a line for the Yoga driver (tools/page-sim/engine/drv on the project's share), as ClubView makes them
+//   NAME.boxes  what each box should be: x, y, w, h in its parent, and its words with their size (for the width check)
+// PICTURES: a folder of pictures for the faces and badges (a Who's Ref is a file's name there).
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+string to = args[0], pics = args.Length > 1 ? args[1] : null;
+Directory.CreateDirectory(to);
+foreach (var (name, page) in Clubs.Pages())
+{
+    var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px'>");
+    Html(html, page, pics);
+    File.WriteAllText(Path.Combine(to, name + ".html"), html + "</body>");
+    var tree = new StringBuilder(); var boxes = new StringBuilder();
+    Lines(tree, boxes, page, 0, "");
+    File.WriteAllText(Path.Combine(to, name + ".tree"), tree.ToString());
+    File.WriteAllText(Path.Combine(to, name + ".boxes"), boxes.ToString());
+    Console.WriteLine($"{name}: {boxes.ToString().Split('\n').Length - 1} boxes");
+}
+
+static string C(uint c, float a = 1) => a >= 1 ? "#" + c.ToString("X6") : $"rgba({c >> 16 & 255},{c >> 8 & 255},{c & 255},{a})";
+
+static void Lines(StringBuilder t, StringBuilder o, Bx b, int depth, string tile)
+{
+    if (b.Key != null) tile = b.Key;
+    string edge = b.Edge != null ? " b_left=1 b_top=1 b_right=1 b_bottom=1" : "";
+    t.Append(depth).Append(depth == 0 ? "" : $" abs=1 a_left={b.X} a_top={b.Y}").Append($" w={b.W} h={b.H}").Append(edge).Append('\n');
+    o.Append(string.Join("\t", tile, depth, b.X, b.Y, b.W, b.H, b.Edge != null ? 1 : 0, b.Size, b.Bold ? 1 : 0, b.Narrow ? 1 : 0, b.Wrap ? 1 : 0, b.Scrolls ? 1 : 0, b.Text ?? "")).Append('\n');
+    if (b.Kids != null) foreach (var k in b.Kids) Lines(t, o, k, depth + 1, tile);
+}
+
+static void Html(StringBuilder o, Bx b, string pics)
+{
+    var s = new StringBuilder($"left:{b.X}px;top:{b.Y}px;width:{b.W}px;height:{b.H}px;");
+    if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
+    if (b.Edge is { } e) s.Append($"border:1px solid {C(e, b.EdgeA)};");
+    if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
+    if (b.Text != null || b.Scrolls) s.Append("overflow:hidden;");
+    o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
+    string Pic(Who w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
+    if (b.Face != null) o.Append(Pic(b.Face, "f"));
+    if (b.Badge != null) o.Append(Pic(b.Badge, "c"));
+    if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
+    if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
+    if (b.News is string n) o.Append($"<b class=nw>{WebUtility.HtmlEncode(n)}</b>");
+    if (b.Icon != null) o.Append("<svg class=hi viewBox='0 0 16 22' fill='#9AA6B5'><circle cx='8' cy='7' r='3.2'/><path d='M2 16.5c0-3.3 2.500-5 6-5s6 1.700 6 5z'/></svg>");
+    if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
+    if (b.Text != null)
+        o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");
+    if (b.Kids != null) foreach (var k in b.Kids) Html(o, k, pics);
+    o.Append("</div>");
+}
+
+sealed class Svg : IPen
+{
+    public readonly StringBuilder O = new();
+    static string C(uint c) => "#" + c.ToString("X6");
+    static string P(float[] v) => string.Join(" ", v);
+    public void Rect(float x, float y, float w, float h, uint c, float a) => O.Append($"<rect x='{x}' y='{y}' width='{w}' height='{h}' fill='{C(c)}' fill-opacity='{a}'/>");
+    public void Line(float x0, float y0, float x1, float y1, uint c, float a, float w, bool d = false) => O.Append($"<line x1='{x0}' y1='{y0}' x2='{x1}' y2='{y1}' stroke='{C(c)}' stroke-opacity='{a}' stroke-width='{w}' {(d ? "stroke-dasharray='4 4'" : "")}/>");
+    public void Path(float[] v, uint c, float a, float w, bool z = false) => O.Append($"<{(z ? "polygon" : "polyline")} points='{P(v)}' fill='none' stroke='{C(c)}' stroke-opacity='{a}' stroke-width='{w}' stroke-linejoin='round'/>");
+    public void Area(float[] v, uint c, float a) => O.Append($"<polygon points='{P(v)}' fill='{C(c)}' fill-opacity='{a}'/>");
+    public void Disc(float x, float y, float r, uint c, float a) => O.Append($"<circle cx='{x}' cy='{y}' r='{r}' fill='{C(c)}' fill-opacity='{a}'/>");
+    public void Ring(float x, float y, float r, uint c, float a, float w) => O.Append($"<circle cx='{x}' cy='{y}' r='{r}' fill='none' stroke='{C(c)}' stroke-opacity='{a}' stroke-width='{w}'/>");
+}

@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// 0.10.15: what a club's page and its history show, as read from FM (ClubPage, ClubHistory), and the reading of FM's own texts and
+// numbers. Anything FM doesn't say stays as it is here: NaN, 0 or "". No Unity or FM types (tests: ClubPlanTests.cs).
+
+internal sealed class Kit { public uint Back, Fore; }
+
+internal sealed class Game
+{
+    public Who Opp = new(), Comp = new();
+    public string Day = "", Score = "";        // Score: ours first
+    public bool Home, Neutral;
+    public int Result;                         // 1 won, 0 drawn, -1 lost, 2 not known
+    public string Place => Neutral ? "N" : Home ? "H" : "A";
+}
+
+// One of an eleven. In, Out: FM's position with and without the ball (League's bits, and which side of the middle).
+internal sealed class Man
+{
+    public Who P = new();
+    public string Shirt = "";                  // the name on the shirt
+    public int No, In, Out, Goals, Assists;
+    public double Rating = double.NaN;
+    // for the data tile: score of 100 for the position, the measure they stand out in and its percentile
+    public int? Score, Pct;
+    public string Best = "", Why = "";         // Why: said in place of a score
+    // for the best eleven
+    public double Games = double.NaN, Scored = double.NaN;
+}
+
+internal sealed class Eleven
+{
+    public bool Known;
+    public string Said = "", InShape = "", OutShape = "";
+    public readonly List<Man> Men = new();
+    public bool Two => Men.Any(m => m.Out != 0 && m.In != 0 && Spots.Plain(m.Out) != Spots.Plain(m.In)) || OutShape != "" && OutShape != InShape;
+}
+
+internal sealed class Person { public string Role = "", Line = "", Big = "", Small = ""; public Who P = new(); public bool Player = true; }
+internal sealed class Leader { public string What = "", Value = ""; public Who P = new(); public uint? Ink; }
+internal sealed class Story { public string Title = "", Age = ""; public object Row; }
+internal sealed class Move { public Who P = new(), Club = new(); public double Fee = double.NaN; public bool Loan; public string Shown = ""; }
+
+internal sealed class Trophy
+{
+    public Who Comp = new();
+    public string Stage = "";
+    public int Won, Second, Third;
+    public List<int> WonIn = new(), SecondIn = new();
+    public string WonText = "";
+    public int Last => WonIn.Count > 0 ? WonIn.Max() : 0;
+}
+
+internal sealed class Season { public int Level, Place, Teams, Fate; public string Year = "", Comp = "", CompShort = ""; }
+
+internal sealed class ClubFacts
+{
+    // the club
+    public Who Club = new(), Nation = new();
+    public string Founded = "", Status = "", Reputation = "", Finances = "", Mood = "", Ground = "", Holds = "";
+    public Kit[] Kits = new Kit[3];
+    public uint? Colour;
+    public bool Ours;
+    // the season
+    public Who League = new();
+    public string Place = "", Media = "";
+    public double Points = double.NaN, Played = double.NaN;
+    public readonly List<Game> Last = new(), Next = new();
+    public readonly List<Person> People = new();
+    public readonly List<Leader> Leaders = new();
+    public Eleven Played11 = new(), Expected = new();
+    public bool ShowExpected;
+    public string Peers = "";
+    public readonly List<Story> News = new();
+    public readonly List<Trophy> Honours = new();
+    public string SeasonOf = "";
+    public bool Older, Newer;                  // a season before or after the one shown
+    public readonly List<Move> In = new(), Out = new();
+    public int InN = -1, OutN = -1;
+    public string InSum = "", OutSum = "";
+    public readonly List<Season> Seasons = new();
+    public string Crowd = "", Tickets = "", Owner = "", Training = "", Youth = "", Recruits = "";
+}
+
+internal sealed class Boss { public Who P = new(); public string From = "", To = ""; public double Pct = double.NaN; public int W = -1, D = -1, L = -1, Won = -1; public int Games => W < 0 ? -1 : W + Math.Max(0, D) + Math.Max(0, L); }
+internal sealed class Mark { public string Icon = "", What = "", Value = "", Note = ""; public Who P; }
+
+internal sealed class HistoryFacts
+{
+    public Who Club = new();
+    public uint? Colour;
+    public bool Ours;
+    public int Founded, Now, Began;            // Began: the year you took charge (0: not yours)
+    public bool Mine;                          // Trophies: your time only
+    public readonly List<Trophy> Honours = new();
+    public readonly List<Season> Seasons = new(), Other = new();
+    public string OtherName = "";
+    public bool CanCompare;
+    public readonly List<Mark> Marks = new();
+    public readonly List<Boss> Bosses = new();
+    public string Since = "";                  // the day FM's own records of managers begin
+    public Eleven Best = new();
+    public string BestOf = "";                 // "": all time, else the season
+    public bool Older, Newer, SeasonsKnown;
+}
+
+internal static class ClubRead
+{
+    private static readonly Regex YearRx = new(@"(?<!\d)(1[89]\d\d|20\d\d|21\d\d)(?:\s*/\s*(\d{4}|\d{2}))?(?!\d)");
+
+    // "1956 (as Rapid JC Heerlen), 2027/28, 2033": the year each season ended in
+    internal static List<int> Years(string s)
+    {
+        var o = new List<int>();
+        foreach (Match m in YearRx.Matches(s ?? ""))
+        {
+            int y = int.Parse(m.Groups[1].Value, Inv);
+            if (m.Groups[2].Success) y++;
+            if (!o.Contains(y)) o.Add(y);
+        }
+        o.Sort();
+        return o;
+    }
+
+    // "2032/33", "2033": the year it ended in; 0 where there is none
+    internal static int YearOf(string s) { var y = Years(s); return y.Count > 0 ? y[^1] : 0; }
+
+    // The season a day falls in ends in this year: from July on it is the next one's
+    internal static int SeasonEnd(string day) { var (y, m, _) = TransferPlan.DateOf(day); return y == 0 ? 0 : m >= 7 ? y + 1 : y; }
+
+    // Won from that season on
+    internal static int WonSince(IEnumerable<Trophy> all, int season) => season <= 0 ? 0 : all.Sum(t => t.WonIn.Count(y => y >= season));
+
+    // Which of Outlier's four trophies a competition gets, and its metal. FM has no pictures of the real ones.
+    // leagues: the divisions this club has played in.
+    internal static (string Shape, bool Gold) Art(string comp, ICollection<string> leagues)
+    {
+        string n = (comp ?? "").ToLowerInvariant();
+        bool Has(params string[] w) => w.Any(n.Contains);
+        if (leagues != null && leagues.Any(l => string.Equals(l, comp, StringComparison.OrdinalIgnoreCase))) return ("plate", true);
+        if (Has("champions league", "european cup", "libertadores", "europa league", "conference league", "uefa cup", "afc champions", "club world cup", "intercontinental")) return ("tall", false);
+        if (Has("super cup", "supercup", "supercopa", "supercoppa", "superta\u00e7a", "supercupa", "shield", "schaal", "troph\u00e9e des", "recopa", "super ")) return ("slim", false);
+        if (Has("league", "liga", "ligue", "serie", "divisi", "division", "bundesliga", "premiership", "championship", "campeonato") && !Has("cup", "copa", "coppa", "coupe", "pokal", "ta\u00e7a", "beker", "trophy")) return ("plate", true);
+        return ("bowl", true);
+    }
+
+    // The honours most worth a cabinet: FM's own order, the ones won first
+    internal static List<Trophy> Cabinet(IEnumerable<Trophy> all, int since = 0) =>
+        all.Where(t => since > 0 ? t.WonIn.Any(y => y >= since) : t.Won > 0).ToList();
+
+    // "2 - 0" as the club has it: FM writes the home side first
+    internal static string Ours(string score, bool home)
+    {
+        var m = Regex.Match(score ?? "", @"(\d+)\s*[-\u2013:]\s*(\d+)");
+        if (!m.Success) return (score ?? "").Trim();
+        return home ? $"{m.Groups[1].Value} - {m.Groups[2].Value}" : $"{m.Groups[2].Value} - {m.Groups[1].Value}";
+    }
+    internal static int Result(string ours)
+    {
+        var m = Regex.Match(ours ?? "", @"(\d+) - (\d+)");
+        return m.Success ? Math.Sign(int.Parse(m.Groups[1].Value, Inv) - int.Parse(m.Groups[2].Value, Inv)) : 2;
+    }
+
+    // "9/10": a day without its year
+    internal static string ShortDay(string s) { var (y, m, d) = TransferPlan.DateOf(s); return y == 0 ? s ?? "" : $"{d}/{m}"; }
+
+    // Text FM shows for something it doesn't know
+    internal static string Said(string s)
+    {
+        s = (s ?? "").Trim();
+        return s is "" or "-" or "@@" || s.StartsWith("FM.", StringComparison.Ordinal) || s.StartsWith("SI.", StringComparison.Ordinal) || s.Contains("[%") ? "" : s;
+    }
+}
+
+// Where an eleven stands on a pitch, from FM's positions alone.
+internal static class Spots
+{
+    internal const int LeftOf = 1 << 20, RightOf = 1 << 21;
+    private static readonly (int Bit, string Name, int Row, int Side)[] All =
+    {
+        (1, "GK", 0, 0), (4, "DR", 1, 1), (8, "DL", 1, -1), (16, "DC", 1, 0), (32, "WBR", 2, 1), (64, "WBL", 2, -1), (128, "DM", 3, 0),
+        (256, "MR", 4, 1), (512, "ML", 4, -1), (1024, "MC", 4, 0), (2048, "AMR", 5, 1), (4096, "AML", 5, -1), (8192, "AMC", 5, 0), (16384, "ST", 6, 0), (32768, "ST", 6, 1), (65536, "ST", 6, -1),
+    };
+    private static readonly float[] Up = { 0.915f, 0.735f, 0.63f, 0.56f, 0.455f, 0.31f, 0.13f };   // the middle of each row, from their own end
+
+    internal static int Plain(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return a.Bit; return 0; }
+    internal static string Name(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return a.Name; return ""; }
+    private static (int Row, int Side) At(int mask) { foreach (var a in All) if ((mask & a.Bit) != 0) return (a.Row, a.Side); return (-1, 0); }
+
+    // keeper, the middle of the defence, its sides, and so on up: the order the data tile lists them in
+    internal static int Order(int mask) { var (r, s) = At(mask); return r < 0 ? 99 : r * 10 + (s == 0 ? 0 : s < 0 ? 1 : 2) + (r > 0 && (mask & RightOf) != 0 ? 1 : 0); }
+
+    internal static uint Colour(int mask) => At(mask).Row switch { 0 => 0x6B4E80, 1 => 0x3E6FA8, 2 or 3 => 0x4A7F45, 4 or 5 => 0x8A6D24, 6 => 0xA5573A, _ => 0x4A5666 };
+
+    // For each: across (0 left to 1 right) and down (0 their goal to 1 ours), attacking upwards; W: the room its name has, of the width.
+    internal static (float X, float Y, float W)[] Place(IReadOnlyList<int> masks)
+    {
+        var o = new (float X, float Y, float W)[masks.Count];
+        var at = masks.Select(At).ToArray();
+        for (int row = 0; row < Up.Length; row++)
+        {
+            var mid = Enumerable.Range(0, masks.Count).Where(i => at[i].Row == row && (at[i].Side == 0 || row == 6)).ToList();
+            var wide = Enumerable.Range(0, masks.Count).Where(i => at[i].Row == row && at[i].Side != 0 && row != 6).ToList();
+            float SideOf(int i) => row == 6 && at[i].Side != 0 ? at[i].Side : (masks[i] & LeftOf) != 0 ? -1 : (masks[i] & RightOf) != 0 ? 1 : 0;
+            mid = mid.OrderBy(SideOf).ToList();
+            int n = mid.Count;
+            float gap = n <= 1 ? 0 : wide.Count > 0 ? (n == 2 ? 0.26f : n == 3 ? 0.2f : 0.6f / n) : n == 2 ? 0.3f : n == 3 ? 0.27f : 0.8f / n;
+            for (int k = 0; k < n; k++)
+                // one alone stands where FM has him: right or left of the middle, or in it
+                o[mid[k]] = (0.5f + (n == 1 ? SideOf(mid[k]) * 0.13f : (k - (n - 1) / 2f) * gap), Up[row], n <= 1 ? 0.3f : Math.Min(0.3f, gap));
+            foreach (var i in wide) o[i] = (0.5f + at[i].Side * 0.385f, Up[row] - (row is 1 or 2 or 4 or 5 ? 0.05f : 0), n >= 3 ? 0.2f : 0.23f);
+        }
+        for (int i = 0; i < o.Length; i++) if (at[i].Row < 0) o[i] = (0.5f, 0.5f, 0.3f);
+        return o;
+    }
+}

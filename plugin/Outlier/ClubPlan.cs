@@ -1,0 +1,512 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// 0.10.15: a club's page as Nathan approved it (22 Dec 19:11 "Build both as drawn"; 19:13: "The data screen should be for the
+// team's listed players, ordered by position. player rows need hovers next to them. Transfers need to be cleaner."), from
+// what FM says of the club. No Unity or FM types here (tests: ClubPlanTests.cs; pictures: tools/club-preview).
+//
+// Made for any club: with no honours, no match yet or nothing sold its tiles say so in a line and keep their place.
+internal static class ClubPlan
+{
+    internal const float MinW = 1980, MinH = 840, Gap = 12, SideX = 17;
+    internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
+
+    // the page, w by h: FM's page under its top bar
+    internal static Bx Build(ClubFacts f, float w, float h)
+    {
+        var page = new Bx { W = w, H = h };
+        Banner(page, f, w);
+        float y = 124, low = h - 14, top = (float)Math.Round((low - y - Gap) * 0.516f), y2 = y + top + Gap, bottom = low - y2;
+        float c1 = SideX, w1 = 430, w3 = 456, x4 = w - SideX - w3, x3 = x4 - Gap - w3, x2 = c1 + w1 + Gap, w2 = x3 - Gap - x2;
+        Season(page, f, c1, y, w1, top);
+        People(page, f, c1, y2, w1, bottom);
+        float news = 119;
+        Team(page, f, x2, y, w2, low - y - Gap - news);
+        News(page, f, x2, low - news, w2, news);
+        Data(page, f, x3, y, w3, top);
+        Honours(page, f, x3, y2, w3, bottom);
+        Transfers(page, f, x4, y, w3, top);
+        Club(page, f, x4, y2, w3, bottom);
+        return page;
+    }
+
+    private static uint Accent(ClubFacts f) => Sheet.Accent(f.Colour);
+
+    // ---- the club, over the page's whole width -----------------------------------------------------------------------------
+
+    private static void Banner(Bx page, ClubFacts f, float w)
+    {
+        var b = page.Add(new Bx { Key = "banner", W = w, H = 112 });
+        uint a = Tint(f.Colour, 0.27), m = Tint(f.Colour, 0.18), l = Tint(f.Colour, 0.06);
+        b.Draw = p => { Fade(p, w, 111, (0, a), (0.24f, m), (0.55f, l), (0.85f, Tile), (1, Tile)); p.Rect(0, 111, w, 1, f.Colour ?? Line, f.Colour == null ? 0.12f : 0.35f); };
+        b.Add(new Bx { X = 22, Y = 12, W = 88, H = 88, Badge = f.Club });
+        float big = Wide(f.Club.Name, 26, true) + 4, under = (f.Nation.Named ? 42 + Wide(f.Nation.Name, 14) : 0) + (f.Founded != "" ? Wide("Founded " + f.Founded, 14) + 4 : 0);
+        float nameW = Math.Max(Math.Max(180, under), big <= 430 ? big : Math.Min(560, Wide(f.Club.Name, 21, true) + 4));
+        T(b, 130, 20, nameW, f.Club.Name, big > 430 ? 21 : 26, White, true);
+        float x = 130;
+        if (f.Nation.Named)
+        {
+            b.Add(new Bx { X = x, Y = 65, W = 20, H = 20, Badge = f.Nation });
+            T(b, x + 28, 65, Wide(f.Nation.Name, 14) + 4, f.Nation.Name, 14, 0xD6DBE1);
+            x += 28 + Wide(f.Nation.Name, 14) + 14;
+        }
+        if (f.Founded != "") T(b, x, 65, 150, "Founded " + f.Founded, 14, 0xD6DBE1);
+        // the kits at the right, the facts between
+        float right = w - 22;
+        string[] names = { "Home", "Away", "Third" };
+        for (int i = 2; i >= 0; i--)
+        {
+            var k = f.Kits[i];
+            if (k == null) continue;
+            b.Add(new Bx { X = right - 58, Y = 15, W = 58, H = 58, Draw = p => Shirt(p, 0, 0, 58, k.Back, k.Fore) });
+            T(b, right - 68, 77, 78, names[i], 12, Soft, false, 0);
+            right -= 80;
+        }
+        float at = 130 + nameW + 30, free = right - 20 - at;
+        var facts = new[] { ("Status", f.Status), ("Reputation", f.Reputation), ("Finances", f.Finances), ("Squad personality", f.Mood), ("Stadium", f.Ground), ("Capacity", f.Holds) }
+            .Select(q => (q.Item1, Text: Or(q.Item2), W: Math.Max(Wide(q.Item1, 12), Wide(Or(q.Item2), 15)) + 50)).ToList();
+        // a long name takes the room of the last of them
+        while (facts.Count > 1 && facts.Sum(q => q.W) > free) facts.RemoveAt(facts.Count - 1);
+        foreach (var (what, text, fw) in facts)
+        {
+            b.Add(new Bx { X = at, Y = 33, W = 1, H = 46, Fill = Line, FillA = 0.14f });
+            T(b, at + 25, 33, fw - 28, what, 12, Soft);
+            T(b, at + 25, 53, fw - 28, text, 15, Txt);
+            at += fw;
+        }
+    }
+
+    // ---- the season -----------------------------------------------------------------------------------------------------------
+
+    private static void Season(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "season", x, y, w, h, "Season");
+        float iw = w - 2;
+        string place = Or(f.Place);
+        float pw = Wide(place, 36, true) * 0.82f + 6;
+        t.Add(new Bx { X = 16, Y = 48, W = pw, H = 48, Text = place, Size = 36, Ink = White, Bold = true, Narrow = true });
+        float mw = f.Media == "" ? 0 : Math.Max(120, Wide(f.Media, 14) + 4);
+        float lx = 16 + pw + 12, lw = iw - lx - mw - 24;
+        T(t, lx, 51, lw, Or(f.League.Name, "No league"), 14, Txt, false, -1, f.League);
+        T(t, lx, 73, lw, double.IsNaN(f.Played) || f.Played <= 0 ? "Not started" : $"{N(f.Points)} {(f.Points == 1 ? "point" : "points")} from {N(f.Played)} {(f.Played == 1 ? "game" : "games")}", 12, Soft);
+        if (f.Media != "")
+        {
+            T(t, iw - 16 - mw, 51, mw, "Media prediction", 12, Soft, false, 1);
+            T(t, iw - 16 - mw, 71, mw, f.Media, 14, Txt, false, 1);
+        }
+        T(t, 16, 108, 200, "Last five", 12, Mute, true);
+        const float gap = 7; float cw = (iw - 32 - 4 * gap) / 5;
+        if (f.Last.Count == 0) T(t, 16, 160, iw - 32, "No match played yet", 14, Soft, false, 0);
+        for (int i = 0; i < f.Last.Count && i < 5; i++)
+        {
+            var g = f.Last[i];
+            uint c = g.Result == 1 ? Win : g.Result == -1 ? Loss : Draw;
+            var b = t.Add(new Bx { X = 16 + i * (cw + gap), Y = 132, W = cw, H = 98, Fill = Mix(Tile, c, 0.13), Round = 6, TipTitle = g.Opp.Name, Tip = new() { ("Score", Or(g.Score)), ("Played", (g.Neutral ? "Neutral ground" : g.Home ? "Home" : "Away") + (g.Day == "" ? "" : ", " + g.Day)), ("Competition", Or(g.Comp.Name)) } });
+            b.Add(new Bx { W = cw, H = 3, Fill = c });
+            b.Add(new Bx { X = (cw - 26) / 2, Y = 13, W = 26, H = 26, Badge = g.Opp });
+            T(b, 0, 43, cw, Or(g.Score), 15, White, true, 0);
+            b.Add(new Bx { X = cw / 2 - 19, Y = 69, W = 15, H = 20, Text = g.Place, Size = 12, Ink = Soft, Align = 1 });
+            b.Add(new Bx { X = cw / 2 + 2, Y = 71, W = 16, H = 16, Badge = g.Comp });
+        }
+        T(t, 16, 242, 200, "Next", 12, Mute, true);
+        float row = Math.Min(32, (h - 2 - 262 - 6) / 3);
+        if (f.Next.Count == 0) T(t, 16, 285, iw - 32, "No match arranged", 14, Soft, false, 0);
+        for (int i = 0; i < f.Next.Count && i < 3; i++)
+        {
+            var g = f.Next[i]; float ry = 263 + i * row, mid = ry + row / 2;
+            if (i > 0) Hair(t, 16, ry, iw - 32);
+            T(t, 16, mid - 9, 56, ClubRead.ShortDay(g.Day), 13, Soft);
+            t.Add(new Bx { X = 74, Y = mid - 11, W = 21, H = 21, Badge = g.Opp });
+            T(t, 105, mid - 10, iw - 105 - 80, g.Opp.Name, 14, Txt, false, -1, g.Opp);
+            T(t, iw - 70, mid - 9, 20, g.Place, 13, Soft, false, 0);
+            t.Add(new Bx { X = iw - 36, Y = mid - 10, W = 20, H = 20, Badge = g.Comp });
+        }
+    }
+
+    private static void People(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "people", x, y, w, h, "Key people");
+        float iw = w - 2, row = (h - 2 - HeadH) / 4;
+        for (int i = 0; i < 4; i++)
+        {
+            float ry = HeadH + i * row, mid = ry + row / 2;
+            if (i > 0) Hair(t, 16, ry, iw - 32, 0.12f);
+            var p = i < f.People.Count ? f.People[i] : null;
+            if (p == null) continue;
+            bool there = p.P.Named;
+            if (there) t.Add(new Bx { X = 16, Y = mid - 26, W = 52, H = 52, Face = p.P });
+            else t.Add(new Bx { X = 16, Y = mid - 26, W = 52, H = 52, Fill = Bar, Round = 26 });
+            float bw = Math.Max(Wide(p.Big, 14, true), Wide(p.Small, 12)) + 6, tx = 82, tw = iw - tx - 16 - bw - 8;
+            T(t, tx, mid - 30, tw, p.Role, 12, Soft);
+            if (there && p.Player) Player(t, tx, mid - 1, tw, p.P, 0, 14, true);
+            else T(t, tx, mid - 11, tw, there ? p.P.Name : "None", 14, there ? Txt : Mute, true, -1, p.P);
+            T(t, tx, mid + 11, tw, p.Line, 12, Soft);
+            if (there && p.Big != "")
+            {
+                T(t, iw - 16 - bw, mid - 20, bw, p.Big, 14, Txt, true, 1);
+                T(t, iw - 16 - bw, mid + 1, bw, p.Small, 12, Soft, false, 1);
+            }
+        }
+    }
+
+    // ---- the eleven --------------------------------------------------------------------------------------------------------------
+
+    internal static Eleven Shown(ClubFacts f) => f.ShowExpected ? f.Expected : f.Played11;
+
+    private static void Team(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "team", x, y, w, h, "First team", "go:squad");
+        float iw = w - 2;
+        var e = Shown(f);
+        float r = Tab(t, iw - 8, "Expected", f.ShowExpected, "show:expected", Accent(f));
+        r = Tab(t, r, "Last played", !f.ShowExpected, "show:played", Accent(f));
+        if (e.Said != "") T(t, 150, 9, r - 160, e.Said, 13, Soft, false, 1);
+        const float lh = 62;
+        float lw = iw / 3;
+        for (int i = 0; i < 3; i++)
+        {
+            if (i > 0) t.Add(new Bx { X = i * lw, Y = HeadH + 10, W = 1, H = lh - 20, Fill = Line, FillA = 0.12f });
+            var l = i < f.Leaders.Count ? f.Leaders[i] : null;
+            if (l == null) continue;
+            float lx = i * lw + 16, vw = l.Value == "" ? 0 : Math.Max(34, Wide(l.Value, l.Ink != null ? 15 : 19, true) + (l.Ink != null ? 14 : 4));
+            if (l.P.Named) t.Add(new Bx { X = lx, Y = HeadH + 11, W = 40, H = 40, Face = l.P });
+            T(t, lx + 52, HeadH + 11, lw - 84 - vw, l.What, 12, Soft);
+            if (l.P.Named) Player(t, lx + 52, HeadH + 41, lw - 88 - vw, l.P, 0, 14, true);
+            else T(t, lx + 52, HeadH + 31, lw - 84, "Nobody yet", 14, Mute);
+            if (vw > 0) T(t, (i + 1) * lw - 16 - vw, HeadH + (l.Ink != null ? 20 : 17), vw, l.Value, l.Ink != null ? 15 : 19, l.Ink ?? White, true, 1).Plate = l.Ink != null;
+        }
+        Hair(t, 0, HeadH + lh, iw, 0.12f);
+        float py = HeadH + lh + 10, ph = h - 2 - py - 24 - 14;
+        if (!e.Known || e.Men.Count == 0)
+        {
+            T(t, 16, py + 20 + ph / 2 - 10, iw - 32, f.ShowExpected ? "FM has no expected team for this club yet" : "No match played yet", 14, Soft, false, 0);
+            return;
+        }
+        if (e.Two)
+        {
+            float pw = (iw - 32 - Gap) / 2;
+            Pitch(t, e, 16, py, pw, ph, false, "In possession" + (e.InShape == "" ? "" : " \u00b7 " + e.InShape));
+            Pitch(t, e, 16 + pw + Gap, py, pw, ph, true, "Out of possession" + (e.OutShape == "" ? "" : " \u00b7 " + e.OutShape));
+        }
+        else Pitch(t, e, 16, py, iw - 32, ph, false, e.InShape, true);
+    }
+
+    // side: the pitch lying down, for a team FM gives one shape for
+    private static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false)
+    {
+        T(t, x, y, w, title, 12, 0xC9D2DC, true, 0);
+        var b = t.Add(new Bx { X = x, Y = y + 24, W = w, H = h, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4 });
+        float iw = w - 2, ih = h - 2;
+        b.Draw = p => Sheet.Pitch(p, iw, ih);
+        var men = e.Men;
+        var at = Spots.Place(men.Select(m => without && m.Out != 0 ? m.Out : m.In != 0 ? m.In : m.Out).ToList());
+        const float s = 34, block = 72;
+        for (int i = 0; i < men.Count; i++)
+        {
+            var m = men[i]; var (ax, ay, aw) = at[i];
+            float cx = side ? (1 - ay) * iw : ax * iw, cy = side ? ax * ih : ay * ih, room = side ? 112 : Math.Min(112, aw * iw);
+            float ty = Math.Clamp(cy - block / 2, 3, ih - block - 3);
+            cx = Math.Clamp(cx, room / 2 + 2, iw - room / 2 - 2);
+            bool gk = (m.In | m.Out) % 2 == 1;
+            var mm = m;
+            b.Add(new Bx { X = cx - s / 2, Y = ty, W = s, H = s, Draw = p => Shirt(p, 0, 0, s, gk ? 0xE6EBF2 : _kit.Back, gk ? 0x3B5BA5 : _kit.Fore) });
+            if (m.No > 0) b.Add(new Bx { X = cx - s / 2, Y = ty + 11, W = s, H = 17, Text = m.No.ToString(Inv), Size = 12, Ink = gk ? 0x3B5BA5 : _kit.Fore, Bold = true, Align = 0 });
+            string n = m.Shirt != "" ? m.Shirt : m.P.Name;
+            T(b, cx - room / 2, ty + s, room, n, Wide(n, 12, true) > room ? 11 : 12, White, true, 0);
+            if (m.Rating > 0) T(b, cx - 24, ty + s + 18, 48, m.Rating.ToString("0.00", Inv), 11.5f, RatingInk(m.Rating), true, 0).Plate = true;
+            // goals, and assists under them, beside the shirt: on its other side by the touchline
+            float gx = cx + s / 2 + 1; int way = gx + 13 * Math.Min(3, Math.Max(m.Goals, m.Assists)) > iw ? -1 : 1;
+            if (way < 0) gx = cx - s / 2 - 15;
+            for (int k = 0; k < Math.Min(3, m.Goals); k++) b.Add(new Bx { X = gx + way * 13 * k, Y = ty - 1, W = 14, H = 14, Style = "game-concepts-goal_small" });
+            for (int k = 0; k < Math.Min(3, m.Assists); k++) b.Add(new Bx { X = gx + way * 13 * k, Y = ty + (m.Goals > 0 ? 14 : -1), W = 14, H = 14, Style = "game-concepts-assist_small" });
+            b.Add(new Bx { X = cx - s / 2 - 2, Y = ty - 2, W = s + 4, H = s + 20, TipTitle = m.P.Name, Tip = About(mm) });
+        }
+    }
+    private static List<(string, string)> About(Man m)
+    {
+        var o = new List<(string, string)>();
+        string a = Spots.Name(m.In), b = Spots.Name(m.Out);
+        o.Add(("Position", a == b || b == "" ? a : $"{a}, {b} without the ball"));
+        if (m.Rating > 0) o.Add(("Rating", m.Rating.ToString("0.00", Inv)));
+        if (m.Goals > 0) o.Add(("Goals", m.Goals.ToString(Inv)));
+        if (m.Assists > 0) o.Add(("Assists", m.Assists.ToString(Inv)));
+        return o;
+    }
+    // the home shirt, for the pitches of the page being made
+    [ThreadStatic] private static Kit _kitNow;
+    private static Kit _kit => _kitNow ?? new Kit { Back = 0x9DB3CC, Fore = 0x15181C };
+    internal static void Wear(Kit k) => _kitNow = k;
+
+    private static void News(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "news", x, y, w, h, null);
+        float iw = w - 2, sw = iw / 3;
+        if (f.News.Count == 0) { T(t, 16, h / 2 - 11, iw - 32, "No news about this club", 14, Soft, false, 0); return; }
+        for (int i = 0; i < 3 && i < f.News.Count; i++)
+        {
+            if (i > 0) t.Add(new Bx { X = i * sw, Y = 12, W = 1, H = h - 26, Fill = Line, FillA = 0.12f });
+            var n = f.News[i];
+            var b = t.Add(new Bx { X = i * sw + 6, Y = 6, W = sw - 12, H = h - 14 });
+            if (n.Row != null) { b.News = n.Row; continue; }
+            b.Add(new Bx { X = 8, Y = 14, W = sw - 30, H = 56, Text = n.Title, Size = 14, Ink = White, Bold = true, Wrap = true });
+            T(b, 8, 76, sw - 30, n.Age, 12, Soft);
+        }
+    }
+
+    // ---- the eleven on data -----------------------------------------------------------------------------------------------------
+
+    private static void Data(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "data", x, y, w, h, "Team data");
+        float iw = w - 2;
+        if (f.Peers != "") T(t, 140, 9, iw - 156, f.Peers, 12.5f, Soft, false, 1);
+        var men = Shown(f).Men.OrderBy(m => Spots.Order(m.In != 0 ? m.In : m.Out)).ToList();
+        if (men.Count == 0) { T(t, 16, h / 2 - 5, iw - 32, "No team to show yet", 14, Soft, false, 0); return; }
+        const float cPos = 14, cName = 66, headY = HeadH + 3;
+        float cPct = iw - 14 - 34, cBest = cPct - 94, cScore = cBest - 50;
+        T(t, cPos, headY, 40, "Pos", 11.5f, Mute); T(t, cName, headY, 90, "Player", 11.5f, Mute);
+        T(t, cScore, headY, 44, "Score", 11.5f, Mute); T(t, cBest, headY, 90, "Best at", 11.5f, Mute); T(t, cPct - 6, headY, 40, "Pct.", 11.5f, Mute, false, 1);
+        float from = headY + 19, row = Math.Min(30, (h - 2 - from - 3) / Math.Max(11, men.Count));
+        for (int i = 0; i < men.Count; i++)
+        {
+            var m = men[i]; float ry = from + i * row, mid = ry + row / 2;
+            Hair(t, 14, ry, iw - 28);
+            int pos = m.In != 0 ? m.In : m.Out;
+            Pill(t, cPos, mid, 44, 19, Or(Spots.Name(pos)), Spots.Colour(pos), 11);
+            Player(t, cName, mid, cScore - cName - 8, m.P, FaceSize.Row - 2, 13);
+            if (m.Score is not { } s) { T(t, cScore, mid - 9, iw - 14 - cScore, m.Why, 12, Mute); continue; }
+            Pill(t, cScore, mid, 34, 19, s.ToString(Inv), Scale.Band(s), 12, Deep);
+            if (m.Pct is not { } q) continue;
+            T(t, cBest, mid - 9, cPct - cBest + 2, m.Best, 12, Soft);
+            T(t, cPct, mid - 9, 34, q.ToString(Inv), 13, Scale.Band(q), true, 1);
+        }
+    }
+
+    // ---- honours ------------------------------------------------------------------------------------------------------------------
+
+    private static void Honours(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "honours", x, y, w, h, "Honours");
+        float iw = w - 2;
+        var won = ClubRead.Cabinet(f.Honours);
+        var leagues = f.Seasons.Select(s => s.Comp).Append(f.League.Name).ToHashSet();
+        int second = f.Honours.Sum(q => q.Second);
+        if (won.Count == 0)
+        {
+            t.Add(new Bx { X = iw / 2 - 45, Y = 80, W = 90, H = 108, Art = "bowl-none" });
+            T(t, 16, 206, iw - 32, "No trophies yet", 15, Txt, true, 0);
+            T(t, 16, 230, iw - 32, second > 0 ? $"Runner-up {Times(second)}" : "", 13, Soft, false, 0);
+            return;
+        }
+        int n = Math.Min(4, won.Count);
+        float cw = (iw - 20) / Math.Max(3, n), x0 = (iw - n * cw) / 2;
+        for (int i = 0; i < n; i++)
+        {
+            var q = won[i]; var (shape, gold) = ClubRead.Art(q.Comp.Name, leagues);
+            float cx = x0 + i * cw;
+            t.Add(new Bx { X = cx + (cw - 95) / 2, Y = HeadH + 12, W = 95, H = 114, Art = $"{shape}-{(gold ? "gold" : "silver")}" });
+            t.Add(new Bx { X = cx, Y = HeadH + 130, W = cw, H = 38, Text = q.Won.ToString(Inv), Size = 29, Ink = White, Bold = true, Narrow = true, Align = 0 });
+            t.Add(new Bx { X = cx + 3, Y = HeadH + 169, W = cw - 6, H = 36, Text = q.Comp.Name, Size = 13, Ink = Txt, Wrap = true, Align = 0 });
+            if (q.Last > 0) T(t, cx, HeadH + 206, cw, q.Last.ToString(Inv), 12, Soft, false, 0);
+            t.Add(new Bx { X = cx, Y = HeadH + 6, W = cw, H = 220, TipTitle = q.Comp.Name, Tip = TrophyTip(q) });
+        }
+        Hair(t, 16, h - 50, iw - 32, 0.12f);
+        int all = f.Honours.Sum(q => q.Won);
+        string a = all.ToString(Inv), b = second.ToString(Inv);
+        float ax = 16, aw = Wide(a, 15, true) + 6;
+        T(t, ax, h - 40, aw, a, 15, White, true);
+        string words = (all == 1 ? "trophy" : "trophies") + (won.Count > n ? $" in {won.Count} competitions" : "");
+        float ww = Wide(words, 13) + 4;
+        T(t, ax + aw, h - 39, ww, words, 13, Soft);
+        if (second > 0) { ax += aw + ww + 22; aw = Wide(b, 15, true) + 6; T(t, ax, h - 40, aw, b, 15, White, true); T(t, ax + aw, h - 39, iw - ax - aw - 16, "times runner-up", 13, Soft); }
+    }
+    private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
+    internal static List<(string, string)> TrophyTip(Trophy q)
+    {
+        var o = new List<(string, string)> { ("Won", q.Won.ToString(Inv)) };
+        // the years, eight to a line
+        for (int i = 0; i < q.WonIn.Count && i < 40; i += 8) o.Add((i == 0 ? "Years" : "", string.Join(", ", q.WonIn.Skip(i).Take(8))));
+        if (q.Second > 0) o.Add(("Runner-up", q.Second.ToString(Inv)));
+        if (q.Third > 0) o.Add(("Third", q.Third.ToString(Inv)));
+        return o;
+    }
+
+    // ---- transfers: the largest three each way, one figure a row -----------------------------------------------------------------
+
+    private static void Transfers(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "transfers", x, y, w, h, "Transfers", "go:transfers");
+        float iw = w - 2;
+        if (f.SeasonOf != "")
+        {
+            float sw = Wide(f.SeasonOf, 13) + 6, right = iw - 8;
+            Arrow(t, right - 26, f.Newer ? "season:1" : null, false); Arrow(t, right - 52 - sw, f.Older ? "season:-1" : null, true);
+            T(t, right - 26 - sw, 9, sw, f.SeasonOf, 13, Txt, false, 0);
+        }
+        float half = (h - 2 - HeadH - 14) / 2;
+        Side(t, "In", f.InN, f.InSum, f.In, HeadH + 5, half, iw);
+        Side(t, "Out", f.OutN, f.OutSum, f.Out, HeadH + 5 + half + 4, half, iw);
+    }
+    // the page before or after: an arrow drawn, quiet where there is none
+    internal static void Arrow(Bx t, float x, string act, bool back)
+    {
+        var b = t.Add(new Bx { X = x, Y = 5, W = 26, H = 27, Do = act, Lit = act != null, Round = 4 });
+        uint c = act != null ? Soft : 0x3E4C5E;
+        b.Draw = p => p.Path(back ? new[] { 15.5f, 8, 10, 13.5f, 15.5f, 19 } : new[] { 10.5f, 8, 16, 13.5f, 10.5f, 19 }, c, 1, 2);
+    }
+    private static void Side(Bx t, string name, int n, string sum, List<Move> rows, float y, float h, float iw)
+    {
+        float nw = Wide(name, 15, true) + 8;
+        T(t, 16, y + 6, nw, name, 15, Txt, true);
+        if (n >= 0) T(t, 16 + nw, y + 7, 60, n.ToString(Inv), 13, Soft);
+        T(t, iw - 176, y + 6, 160, sum, 15, Txt, true, 1);
+        float row = Math.Min(38, (h - 34) / 3), ry = y + 33;
+        if (rows.Count == 0) { Hair(t, 16, ry, iw - 32); T(t, 16, ry + row - 10, iw - 32, n > 0 ? "Free transfers and loans only" : n < 0 ? "Not known" : name == "In" ? "Nobody signed" : "Nobody sold", 13, Mute); return; }
+        for (int i = 0; i < rows.Count && i < 3; i++, ry += row)
+        {
+            var m = rows[i]; float mid = ry + row / 2;
+            Hair(t, 16, ry, iw - 32);
+            Player(t, 16, mid, iw - 16 - 16 - 84 - 32, m.P, FaceSize.Row, 14);
+            t.Add(new Bx { X = iw - 16 - 84 - 23, Y = mid - 10.5f, W = 21, H = 21, Badge = m.Club });
+            if (m.Club.Named) t.Add(new Bx { X = iw - 16 - 84 - 26, Y = mid - 14, W = 28, H = 28, TipTitle = m.Club.Name, Tip = new() { (name == "In" ? "Signed from" : "Sold to", m.Club.Name) } });
+            T(t, iw - 16 - 84, mid - 10, 84, m.Shown, 14, Txt, true, 1);
+        }
+    }
+
+    // ---- the club ------------------------------------------------------------------------------------------------------------------
+
+    private static void Club(Bx page, ClubFacts f, float x, float y, float w, float h)
+    {
+        var t = TileAt(page, "club", x, y, w, h, "The club", "go:club");
+        float iw = w - 2, foot = 118;
+        T(t, 16, HeadH + 10, 200, "League finishes", 12, Mute, true);
+        float gy = HeadH + 32, gh = h - 2 - foot - gy - 6;
+        if (f.Seasons.Count >= 2) LeagueGraph.Small(t, f.Seasons, 12, gy, iw - 24, gh);
+        else T(t, 16, gy + gh / 2 - 12, iw - 32, "FM has no past seasons for this club", 13, Soft, false, 0);
+        Hair(t, 16, h - 2 - foot, iw - 32, 0.12f);
+        var facts = new[] { ("Average attendance", f.Crowd), ("Season tickets", f.Tickets), ("Owner", f.Owner), ("Training", f.Training), ("Youth facilities", f.Youth), ("Youth recruitment", f.Recruits) };
+        float cw = (iw - 32) / 3;
+        for (int i = 0; i < 6; i++)
+        {
+            float fx = 16 + i % 3 * cw, fy = h - 2 - foot + 10 + i / 3 * 51;
+            T(t, fx, fy, cw - 6, facts[i].Item1, 12, Soft);
+            string v = Or(facts[i].Item2);
+            T(t, fx, fy + 19, cw - 6, v, Wide(v, 14) > cw - 6 ? 12.5f : 14, Txt);
+        }
+    }
+}
+
+// The league places of past seasons: a band a division, the top of each its first place.
+internal static class LeagueGraph
+{
+    private static List<Season> Shown(IReadOnlyList<Season> all, int most) => all.Where(s => s.Place > 0).Skip(Math.Max(0, all.Count(s => s.Place > 0) - most)).ToList();
+    private static uint Ink(Season s) => s.Fate == 1 ? Win : s.Fate == 2 ? Loss : s.Place == 1 && s.Level <= 1 ? Gold : Before;
+    internal static string ShortYear(string y)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(y ?? "", @"(\d{2})?(\d{2})\s*/\s*(?:\d{2})?(\d{2})");
+        return m.Success ? m.Groups[2].Value + "/" + m.Groups[3].Value : y ?? "";
+    }
+
+    private sealed class Grid
+    {
+        public float L, T, R, B; public int N; public List<int> Levels; public Dictionary<int, int> Teams; public float Pad, PadX;
+        public float X(int i) => N < 2 ? (L + R) / 2 : L + PadX + (R - L - 2 * PadX) * i / (N - 1);
+        public float Band => (B - T) / Levels.Count;
+        public float Y(int level, int place) { float t = T + Levels.IndexOf(level) * Band; return t + Pad + (Band - 2 * Pad) * (place - 1) / Math.Max(1, Teams[level] - 1); }
+    }
+    private static Grid Of(List<Season> s, float l, float t, float r, float b, float pad, float padX, IEnumerable<Season> with = null)
+    {
+        var all = with == null ? s : s.Concat(with).ToList();
+        var levels = all.Select(q => q.Level).Distinct().OrderBy(q => q).ToList();
+        return new Grid { L = l, T = t, R = r, B = b, N = s.Count, Levels = levels, Pad = pad, PadX = padX, Teams = levels.ToDictionary(k => k, k => all.Where(q => q.Level == k).Max(q => Math.Max(q.Teams, q.Place))) };
+    }
+    private static void Bands(Bx t, Grid g, List<Season> s, float x, float y, float size)
+    {
+        for (int i = 0; i < g.Levels.Count; i++)
+        {
+            float by = g.T + i * g.Band;
+            t.Add(new Bx { X = x + g.L, Y = y + by, W = g.R - g.L, H = g.Band - 1, Fill = Head, FillA = i % 2 == 0 ? 0.075f : 0.03f });
+            string n = s.LastOrDefault(q => q.Level == g.Levels[i])?.CompShort ?? "";
+            T(t, x, y + by + g.Band / 2 - size * 0.7f, g.L - 8, n, size, Soft, true, 1);
+        }
+    }
+
+    internal static void Small(Bx t, IReadOnlyList<Season> all, float x, float y, float w, float h)
+    {
+        var s = Shown(all, 20);
+        float left = Math.Clamp(s.Max(q => Wide(q.CompShort, 12, true)) + 12, 30, 104);
+        var g = Of(s, left, 0, w, h - 20, 8, 12);
+        Bands(t, g, s, x, y, 12);
+        t.Add(new Bx { X = x, Y = y, W = w, H = h - 20, Draw = p =>
+        {
+            p.Path(s.SelectMany((q, i) => new[] { g.X(i), g.Y(q.Level, q.Place) }).ToArray(), Steel, 1, 2);
+            for (int i = 0; i < s.Count; i++) p.Disc(g.X(i), g.Y(s[i].Level, s[i].Place), Ink(s[i]) == Before ? 3 : 4.5f, Ink(s[i]), 1);
+        } });
+        Tips(t, g, s, x, y, h - 20);
+        int step = Math.Max(1, (int)Math.Ceiling(s.Count * 58f / (w - left)));
+        for (int i = s.Count - 1; i >= 0; i -= step) T(t, x + Math.Min(g.X(i) - 24, w - 48), y + h - 18, 48, ShortYear(s[i].Year), 11.5f, Soft, false, 0);
+    }
+    private static void Tips(Bx t, Grid g, List<Season> s, float x, float y, float h)
+    {
+        float step = s.Count < 2 ? 40 : g.X(1) - g.X(0);
+        for (int i = 0; i < s.Count; i++)
+        {
+            var q = s[i];
+            var tip = new List<(string, string)> { ("Finished", $"{Ordinal(q.Place)} of {(q.Teams > 0 ? q.Teams : q.Place)}"), ("League", q.Comp != "" ? q.Comp : q.CompShort) };
+            if (q.Fate == 1) tip.Add(("Then", "Promoted")); else if (q.Fate == 2) tip.Add(("Then", "Relegated"));
+            float l = Math.Max(g.L, g.X(i) - step / 2), r = Math.Min(g.R, g.X(i) + step / 2);
+            t.Add(new Bx { X = x + l, Y = y, W = r - l, H = h, TipTitle = q.Year, Tip = tip });
+        }
+    }
+    internal static string Ordinal(int p) => p + (p % 100 is 11 or 12 or 13 ? "th" : (p % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+    // The history page's: places written in the dots; from the season you took charge in the club's colour; another club's line behind
+    internal static void Large(Bx t, IReadOnlyList<Season> all, float x, float y, float w, float h, int began, uint accent, IReadOnlyList<Season> other)
+    {
+        var s = Shown(all, 20);
+        var o = other == null ? new List<Season>() : s.Select(q => other.FirstOrDefault(z => z.Year == q.Year && z.Place > 0)).ToList();
+        float left = Math.Clamp(s.Max(q => Wide(q.CompShort, 13, true)) + 14, 40, 114), bottom = h - 26;
+        var g = Of(s, left, 6, w, bottom, 16, 24, o.Where(q => q != null));
+        Bands(t, g, s.Concat(o.Where(q => q != null)).ToList(), x, y, 13);
+        int from = began <= 0 ? -1 : s.FindIndex(q => ClubRead.YearOf(q.Year) >= began);
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h - 20 });
+        b.Draw = p =>
+        {
+            if (from > 0) { float bx = (g.X(from - 1) + g.X(from)) / 2; p.Line(bx, g.T, bx, g.B, accent, 0.7f, 1.3f, true); }
+            // the other club's, in runs: it may have been in a league FM keeps no places for
+            var run = new List<float>();
+            for (int i = 0; i <= o.Count; i++)
+            {
+                if (i < o.Count && o[i] != null) { run.Add(g.X(i)); run.Add(g.Y(o[i].Level, o[i].Place)); continue; }
+                if (run.Count > 2) p.Path(run.ToArray(), 0xB58BE0, 0.85f, 2);
+                run.Clear();
+            }
+            for (int i = 0; i < o.Count; i++) if (o[i] != null) p.Disc(g.X(i), g.Y(o[i].Level, o[i].Place), 4, 0xB58BE0, 1);
+            var pts = s.Select((q, i) => (X: g.X(i), Y: g.Y(q.Level, q.Place))).ToList();
+            int cut = from < 0 ? pts.Count : from;
+            if (cut > 1) p.Path(pts.Take(Math.Min(pts.Count, cut + (from > 0 ? 1 : 0))).SelectMany(q => new[] { q.X, q.Y }).ToArray(), Steel, 1, 2);
+            if (from >= 0 && pts.Count - from > 1) p.Path(pts.Skip(from).SelectMany(q => new[] { q.X, q.Y }).ToArray(), accent, 1, 2.5f);
+            for (int i = 0; i < s.Count; i++)
+            {
+                uint c = Ink(s[i]);
+                p.Disc(pts[i].X, pts[i].Y, 11, c == Before ? 0x2A3543 : c, 1); p.Ring(pts[i].X, pts[i].Y, 11, c, 1, 1.5f);
+            }
+        };
+        for (int i = 0; i < s.Count; i++)
+            b.Add(new Bx { X = g.X(i) - 12, Y = g.Y(s[i].Level, s[i].Place) - 9, W = 24, H = 18, Text = s[i].Place.ToString(Inv), Size = 11.5f, Bold = true, Align = 0, Ink = Ink(s[i]) == Before ? Txt : 0x0E141B });
+        if (from > 0)
+        {
+            const string words = "You took charge"; float bx = (g.X(from - 1) + g.X(from)) / 2, ww = Wide(words, 12) + 4;
+            bool leftOf = bx - ww - 8 > left;
+            // where the line of places doesn't run: the foot of the bands, if they start low, else their top
+            T(t, x + (leftOf ? bx - ww - 7 : bx + 7), y + g.B - 20, ww, words, 12, ClubInk.Lift(accent, 4.5), false, (sbyte)(leftOf ? 1 : -1));
+        }
+        Tips(t, g, s, x, y, h - 20);
+        int step = Math.Max(1, (int)Math.Ceiling(s.Count * 50f / (w - left)));
+        for (int i = s.Count - 1; i >= 0; i -= step) T(t, x + Math.Min(g.X(i) - 25, w - 50), y + h - 19, 50, ShortYear(s[i].Year), 12, Soft, false, 0);
+    }
+}
