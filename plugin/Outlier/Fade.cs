@@ -227,6 +227,22 @@ internal static class Fade
         return true;
     }
 
+    // 0.10.14: the same for a floating element FM has just shown (a menu). It may have a fade of its own by now, from this
+    // showing or the last one: that run becomes the hold.
+    public static bool HoldFloat(VisualElement root, Func<bool> ready, float cap, float dur)
+    {
+        if (root == null || ready == null) return false;
+        foreach (var r in Runs)
+        {
+            if (r.El.Pointer != root.Pointer) continue;
+            FloatRuns.Remove(root.Pointer);
+            r.Start = Time.realtimeSinceStartup; r.Dur = Enabled ? dur : 0.001f; r.From = r.Last = 0f; r.Settling = false; r.Ready = ready; r.Cap = cap;
+            root.style.opacity = 0f;
+            return true;
+        }
+        return Hold(root, ready, cap, dur);
+    }
+
     public static bool Holding(VisualElement el)
     {
         if (el != null) foreach (var r in Runs) if (r.Ready != null && r.El.Pointer == el.Pointer) return true;

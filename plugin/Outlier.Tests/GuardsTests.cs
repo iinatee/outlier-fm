@@ -90,10 +90,29 @@ public class GuardsTests
     [Fact]
     public void ThePeerPhraseNamesCountLeagueMinutesAndTag()
     {
-        Assert.Equal("17 goalkeeper peers in Eredivisie (300+ min) \u00b7 small sample", Guards.PeerPhrase(17, "goalkeeper", "Eredivisie", 300));
-        Assert.Equal("50 centre-back peers in Eredivisie (300+ min)", Guards.PeerPhrase(50, "centre-back", "Eredivisie", 300));
-        Assert.Equal("30 winger peers in the league (300+ min)", Guards.PeerPhrase(30, "winger", "", 300));
+        Assert.Equal("17 goalkeepers in your league, Eredivisie (300+ min) \u00b7 small sample", Guards.PeerPhrase(17, "GK", "Eredivisie", true, 300));
+        Assert.Equal("48 centre-backs in their league, Premier League (300+ min)", Guards.PeerPhrase(48, "CB", "Premier League", false, 300));
+        Assert.Equal("30 wingers in your league (300+ min)", Guards.PeerPhrase(30, "W", "", true, 300));
+        Assert.Equal("1 striker in your league (300+ min) \u00b7 too few peers", Guards.PeerPhrase(1, "ST", null, true, 300));
     }
+
+    // Nathan 22 Dec: "Analysis still states eredivise; what is the comparison shown?"
+    [Fact]
+    public void TheDataCaptionSaysWhoThePlayerIsAgainst()
+    {
+        Assert.Equal("DATA \u00b7 439 MIN \u00b7 AGAINST 50 CENTRE-BACKS IN YOUR LEAGUE (EREDIVISIE)", Guards.DataCaption("CB", "", 439, 50, "Eredivisie", true));
+        Assert.Equal("DATA \u00b7 439 MIN \u00b7 AGAINST 48 CENTRE-BACKS IN THEIR LEAGUE (PREMIER LEAGUE)", Guards.DataCaption("CB", null, 439, 48, "Premier League", false));
+        Assert.Equal("DATA \u00b7 ST MEASURES \u00b7 - MIN \u00b7 AGAINST 17 ATTACKING MIDS IN YOUR LEAGUE, SMALL SAMPLE", Guards.DataCaption("AM", "ST", -1, 17, "", true));
+        // a long name says which league it is by itself
+        Assert.Equal("DATA \u00b7 900 MIN \u00b7 AGAINST 40 STRIKERS IN CAMPEONATO BRASILEIRO S\u00c9RIE A", Guards.DataCaption("ST", "", 900, 40, "Campeonato Brasileiro S\u00e9rie A", false));
+    }
+
+    // The header has room for the best and the weakest measure beside it (Hover.FillSteps: 1,040 units, 6.9 a character here,
+    // about 510 for the rest) for our league and for most others.
+    [Theory]
+    [InlineData("AM", "Eredivisie", true)] [InlineData("AM", "Premier League", false)] [InlineData("CB", "Sky Bet Championship", false)]
+    public void TheDataCaptionLeavesRoomForTheTakeaway(string pos, string league, bool ours) =>
+        Assert.True(Guards.DataCaption(pos, "", 1439, 50, league, ours).Length * 6.9f + 460f <= 1040f);
 
     // 0.8.1 (WTS idea 6): the peer strip's places.
     [Fact]

@@ -53,6 +53,8 @@ internal static class Negotiation
         public readonly float[] Rates = Enumerable.Repeat(float.NaN, Ratings.Length).ToArray();   // the average rating, from each place FM keeps it
         public float Rating => Rates.FirstOrDefault(x => x > 0, float.NaN);
         public League.Template T;
+        public OtherLeagues.Whose Whose;   // 0.10.14: their data score is against their own league, as on the hover card
+        public PeerPool Pool;              // null: being read, the score comes in a moment
         public Il2CppSystem.Object Obj;   // FM's player, for the picture and the hover card
         public int Asked, Got;
         public float Changed, At;
@@ -420,6 +422,7 @@ internal static class Negotiation
             Q("JobString", v => { var s = Words(v); if (s != "") _job = s; });
             return;
         }
+        w.Whose = OtherLeagues.Ask(src, Handles);
         Q("UniqueId", v => w.Unique = Number(v));
         for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
@@ -670,7 +673,8 @@ internal static class Negotiation
         if (!WhoReady(now)) return null;
         bool squad = PaysReady && Squad.Players.Count > 0;
         if (!squad && now - _openedAt < 4f) return null;
-        string of = $"{squad}|{_who.Id}|{Digest(_who.Values)}|{_who.Rating}|{_who.Age}|{_wage}|{_status}|{_club}|{Squad.Version}|{League.Reads}|{League.LensVersion}|{Scale.Version}|{_payVer}|{Room}";
+        if (_who.Values != null) _who.Pool = OtherLeagues.For(_who.Whose, _who.T);
+        string of = $"{squad}|{_who.Id}|{_who.Pool?.League ?? "?"}|{Digest(_who.Values)}|{_who.Rating}|{_who.Age}|{_wage}|{_status}|{_club}|{Squad.Version}|{League.Reads}|{League.LensVersion}|{Scale.Version}|{_payVer}|{Room}";
         if (of == _rowsOf) return _rows;
         Gather(squad);
         _rowsOf = of;
@@ -684,7 +688,7 @@ internal static class Negotiation
         bool ours = Ours;
         string me = OfferFigures.Surname(_name), group = Group(t);
         People.Clear();
-        People.Add(Man(me, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating));
+        People.Add(Man(me, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating, w.Pool));
         if (squad && t != null)
             foreach (var p in Squad.Players.Where(p => p.Template == t && p.Minutes > 0).OrderByDescending(p => p.Minutes))
             {
@@ -692,7 +696,7 @@ internal static class Negotiation
                 var pay = PayOf(p);
                 if (pay != null && Same(pay)) continue;
                 var q = p;
-                People.Add(Man(p.Name, c => PlayerIcon.For(c, q.Obj, () => PlayerTip(q), FaceSize.Row, Faces.Id(q.Raw, q.Name)), t, p.Age, pay?.Status ?? "", pay?.Wage ?? "", p.Values, p.Rating));
+                People.Add(Man(p.Name, c => PlayerIcon.For(c, q.Obj, () => PlayerTip(q), FaceSize.Row, Faces.Id(q.Raw, q.Name)), t, p.Age, pay?.Status ?? "", pay?.Wage ?? "", p.Values, p.Rating, League.Home));
             }
         _title = !squad || t == null ? me : $"{me} and Your {(ours ? "Other " : "")}{group}";
         _right = Standing(Pays.Where(p => !Same(p)).Select(p => p.Wage));
@@ -703,11 +707,11 @@ internal static class Negotiation
     private static void TableDraw(VisualElement box) => Table(box, _title, _right, "Player",
         new[] { ("Age", 8f), ("Playing Time", 18f), ("Wage", 12f), ("Minutes", 12f), ("Average Rating", 14f), ("Data Score", 12f) }, People, _nobody);
 
-    private static Line_ Man(string name, Action<VisualElement> picture, League.Template t, float age, string status, string wage, float[] raw, float rating)
+    private static Line_ Man(string name, Action<VisualElement> picture, League.Template t, float age, string status, string wage, float[] raw, float rating, PeerPool pool)
     {
         var values = League.Trusted(raw);
         float mins = values[League.Measures.Length + 1];
-        var sc = t != null && mins >= League.MinMinutes ? League.Score(t, values, League.View(t)) : null;
+        var sc = t != null && pool != null && mins >= League.MinMinutes ? League.Score(t, values, League.View(t), pool) : null;
         return new Line_
         {
             Picture = picture, Name = name,

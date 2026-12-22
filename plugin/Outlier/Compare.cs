@@ -21,6 +21,7 @@ internal static class Compare
         public string Name = "", Where = "";
         public float[] Values;
         public int Asked, Got;
+        public OtherLeagues.Whose Whose; public PeerPool Pool;
     }
 
     private static VisualElement _block, _stats, _panel;
@@ -43,8 +44,8 @@ internal static class Compare
 
     private static void Reset()
     {
-        try { _panel?.RemoveFromHierarchy(); } catch { }
-        _panel = null;
+        try { _panel?.RemoveFromHierarchy(); _wait?.RemoveFromHierarchy(); } catch { }
+        _panel = _wait = null;
         Keep.Clear();
         Fm.Release(Handles);
         _l = _r = null;
@@ -93,12 +94,33 @@ internal static class Compare
             }
             if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || now - _since > 2f))
             {
+                // 0.10.14: each player against their own league's (read the first time one of its players is looked at)
+                _l.Pool = OtherLeagues.For(_l.Whose, Hover.Template(_l.Values));
+                _r.Pool = OtherLeagues.For(_r.Whose, Hover.Template(_r.Values));
+                if (_l.Pool == null || _r.Pool == null) { _next = now; if (_wait == null && now - _since > 0.3f) Wait(); return; }
                 _built = true;
                 Fm.Release(Handles);
                 Build();
             }
         }
         catch (Exception e) { if (_notes++ < 10) Out.Line("compare: " + e.Message); _block = null; Reset(); }
+    }
+
+    // The panel's place is kept from the start: what is under it doesn't move down when the figures come.
+    private static VisualElement _wait;
+    private static void Wait()
+    {
+        _wait = new VisualElement { name = PanelName + "-wait" };
+        var s = _wait.style;
+        s.flexShrink = 0; s.marginBottom = 12; s.height = 246;
+        s.alignItems = Align.Center; s.justifyContent = Justify.Center;
+        s.backgroundColor = Hex(0x121921);
+        Border(_wait, 1, Hex(0x2F3B4A));
+        Radius(_wait, 8);
+        _wait.pickingMode = PickingMode.Ignore;
+        var who = _r.Pool == null ? _r : _l;
+        Lbl(_wait, OtherLeagues.Reading(who.Whose, Hover.Template(who.Values)), 12, Muted);
+        _stats.hierarchy.Insert(0, _wait);
     }
 
     private static float _checkAt;
@@ -125,7 +147,7 @@ internal static class Compare
 
     private static Side Ask(TypedValue player, string where)
     {
-        var s = new Side { Player = player, Where = where };
+        var s = new Side { Player = player, Where = where, Whose = OtherLeagues.Ask(player, Handles) };
         var fields = League.Fields;
         s.Values = new float[fields.Length];
         for (int i = 0; i < fields.Length; i++) s.Values[i] = float.NaN;
@@ -157,13 +179,14 @@ internal static class Compare
     private static void Build()
     {
         int nm = League.Measures.Length;
-        League.Template T(Side s) { float p = s.Values[nm]; return float.IsNaN(p) || float.IsInfinity(p) ? null : League.For((int)p); }
+        League.Template T(Side s) => Hover.Template(s.Values);
+        foreach (var s in new[] { _l, _r }) s.Values = League.Trusted(s.Values);   // 0.10.14: no figure where FM left a success rate at 0
         _lensSeen = League.LensVersion;
         var lt = T(_l); var rt = T(_r);
         if (lt == null && rt == null) { if (_notes++ < 10) Out.Line("compare: no data template for either player"); return; }
         var lw = League.View(lt); var rw = League.View(rt);
         var measures = Enumerable.Range(0, nm).Where(i => (lw != null && lw.W[i] > 0) || (rw != null && rw.W[i] > 0)).ToList();
-        int? P(League.Template t, Side s, int i) => t == null || float.IsInfinity(s.Values[i]) ? null : League.Pct(t, i, s.Values[i]);
+        int? P(League.Template t, Side s, int i) => t == null ? null : League.Pct(t, i, s.Values[i], s.Pool);
 
         _panel = new VisualElement { name = PanelName };
         _panel.style.flexShrink = 0;
@@ -184,7 +207,7 @@ internal static class Compare
         var cap = Lbl(top, "DATA COMPARISON", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        Lbl(top, $"Percentiles against each player's own position peers in {League.Scope} · {League.MinMinutes}+ minutes", 11.5f, Muted);
+        Lbl(top, Against(_l.Pool, _r.Pool), 11.5f, Muted);
         KeyFindings.LensChips(top, Keep);
 
         var body = Row(_panel);
@@ -195,10 +218,17 @@ internal static class Compare
         Piz(body, rt, _r, measures, P);
         Head(body, _r, rt, false);
 
+        try { _wait?.RemoveFromHierarchy(); } catch { }
+        _wait = null;
         _stats.hierarchy.Insert(0, _panel);
         _panel.style.minHeight = 246;
         if (_notes++ < 10) Out.Line($"compare: {_l.Name} ({lt?.Short}, from {_l.Where}) vs {_r.Name} ({rt?.Short}, from {_r.Where}), {measures.Count} measures, {_l.Got + _r.Got}/{_l.Asked + _r.Asked} values");
     }
+
+    // Who the two are ranked against, in words
+    private static string Against(PeerPool l, PeerPool r) =>
+        (ReferenceEquals(l, r) ? $"Percentiles against players in the same position in {Guards.InLeague(l.League, l.Ours)}"
+                               : $"Percentiles against players in the same position in each player's own league: {l.League}, {r.League}") + $" \u00b7 {League.MinMinutes}+ minutes";
 
     private static void Head(VisualElement body, Side s, League.Template t, bool left)
     {
@@ -214,7 +244,7 @@ internal static class Compare
         int nm = League.Measures.Length;
         float mins = s.Values[nm + 1];
         Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(0x6B7686)).style.marginTop = 2;
-        var sc = t == null ? null : League.Score(t, s.Values, League.View(t));
+        var sc = t == null ? null : League.Score(t, s.Values, League.View(t), s.Pool);
         Lbl(c, League.Lens == null || t == null ? "DATA SCORE" : $"DATA SCORE AS {League.Lens.Short}", 10.5f, Muted).style.marginTop = 8;
         if (sc != null && mins >= League.MinMinutes) Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
         else Lbl(c, mins < League.MinMinutes ? "too few min" : "-", 13, Muted).style.marginTop = 4;
@@ -230,7 +260,7 @@ internal static class Compare
         var idx = measures.Where(i => w.W[i] > 0).ToList();
         var slices = idx.Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
         Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f,
-            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t), t.Name.ToLowerInvariant(), League.Scope, League.MinMinutes)));
+            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t, s.Pool), t.Short, s.Pool.League, s.Pool.Ours, League.MinMinutes)));
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)

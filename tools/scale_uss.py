@@ -81,11 +81,12 @@ def fm_vars():
     for colour, n in (('red', 1), ('orange', 8), ('yellow', 10), ('lime', 14), ('green', 16)):
         add(f'--theme-color-{colour}-soft-soft', v(n))
         add(f'--theme-color-{colour}-soft-surface', v(n, 26))
-    # FM's own five bands, seen where the plugin doesn't colour a rating: during a match, and in training. As the form bars
-    for rng, n in (('0-6', 1), ('6-7', 10), ('7-8', 14), ('8-9', 16), ('9-10', 20)):
-        add(f'--data-average-rating-surface-{rng}', v(n, 40))
-    for word, n in (('bad', 1), ('good', 14), ('excellent', 20)):
-        add(f'--colours-data-ratings-average-rating-{word}', v(n))
+    # FM's own five bands, seen where the plugin doesn't colour a rating (during a match, in training) and before it does. A
+    # rating's colour is a percentile's, so these are the Data Hub's verdicts; as the form bars below (0.10.14)
+    for rng, name in (('0-6', 'low'), ('6-7', 'middle'), ('7-8', 'good'), ('8-9', 'top'), ('9-10', 'top')):
+        add(f'--data-average-rating-surface-{rng}', f'var(--olr-band-{name}-a40)')
+    for word, name in (('bad', 'low'), ('good', 'good'), ('excellent', 'top')):
+        add(f'--colours-data-ratings-average-rating-{word}', f'var(--olr-band-{name})')
     for rng, n in (('1-5', 1), ('6-10', 8), ('11-15', 12), ('16-20', 16), ('1', 1), ('2', 8), ('3', 12), ('4', 16)):
         add(f'--data-player-stats-{rng}', v(n))
     # heat maps: the more, the greener
@@ -135,7 +136,7 @@ WORDS = (('red', 1), ('orange', 8), ('orange_yellow', 10), ('yellow', 12), ('lig
 RULES += [(TEXT, n, '', w) for w, n in WORDS] + [(FILL, n, '', f'siprogress-{w} tactical-intensity-{w}') for w, n in WORDS]
 GAUGE = (('red', 1), ('red_orange', 5), ('orange', 8), ('yellow_orange', 10), ('yellow', 12), ('yellow_green', 14), ('green', 16), ('dark_green', 20))
 PROMISE = (('red', 1), ('orange', 8), ('orange_yellow', 10), ('yellow', 12), ('light_green', 14), ('dark_green', 20))
-# rules with more than a class: (selector, declarations)
+# rules with more than a class: (selector, property, attribute value or the Data Hub's verdict, wash)
 MORE = [
     ('.injury-risk-siradialgauge-colour-none', '--current-colour', 16, ''),
     ('.injury-risk-siradialgauge-colour-low', '--current-colour', 14, ''),
@@ -147,7 +148,7 @@ MORE = [
     ('.speech-bubble-minor-warning-gradient', '--start-colour', 14, 'a40'), ('.speech-bubble-minor-warning-gradient', '--end-colour', 14, 'a16'),
     ('.speech-bubble-major-warning-gradient', '--start-colour', 8, 'a40'), ('.speech-bubble-major-warning-gradient', '--end-colour', 8, 'a16'),
     ('.speech-bubble-negative-gradient', '--start-colour', 1, 'a40'), ('.speech-bubble-negative-gradient', '--end-colour', 1, 'a16'),
-] + [('.data_display-graphs-bar_chart-bar.form_bar_range_' + r, FILL, n, '') for r, n in (('0_to_59', 1), ('60_to_70', 10), ('70_to_80', 14), ('80_to_90', 16), ('90_to_100', 20))] \
+] + [('.data_display-graphs-bar_chart-bar.form_bar_range_' + r, FILL, n, '') for r, n in (('0_to_59', 'low'), ('60_to_70', 'middle'), ('70_to_80', 'good'), ('80_to_90', 'top'), ('90_to_100', 'top'))] \
   + [(f'.siradialgauge-siradialgauge-{w}', '--current-colour', n, '') for w, n in GAUGE] \
   + [(f'.promise-progress-{w}{kind}', prop, n, '') for w, n in PROMISE for kind, prop in (('.sitext', TEXT), ('.unity-image', TINT))]
 
@@ -176,9 +177,9 @@ def sheets():
     froms, presets, swatches, (attr, pct) = read()
     by_key = {p[0]: p for p in presets}
     head = '/* Written by tools/scale_uss.py from plugin/Outlier/Scale.cs: change the colours there, not here.\n'
-    a = [head + '   The red-to-green scale of attributes, ratings and FM\'s own words (Nathan 21 Dec 2026), as eight steps by the lowest\n'
-         '   attribute value of each, with washes at 16, 26 and 40%. The Data Hub\'s verdicts are in scale-bands.uss. */']
-    block = lambda sel, lines: sel + ' {\n' + '\n'.join('    ' + l for l in lines) + '\n}'
+    a = [head + '   The red-to-green scale of attributes and FM\'s own words (Nathan 21 Dec 2026), as eight steps by the lowest\n'
+         '   attribute value of each, with washes at 16, 26 and 40%. The Data Hub\'s verdicts, and ratings, are in scale-bands.uss. */']
+    block = lambda sel, lines: sel + ' {\n' + '\n'.join('  ' + l for l in lines) + '\n}'
     steps = lambda preset: [l for f, c in zip(froms, preset[3]) for l in step_vars(f, c)]
     a.append(block(':root', steps(by_key[attr])))
     a.append("/* FM's own red-to-green variables */\n" + block(':root', fm_vars()))
@@ -189,7 +190,7 @@ def sheets():
     for (prop, n, w), sels in by.items():
         a.append(',\n'.join(boosted(s) for s in sels) + ' { ' + f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""}); ' + '}')
     more = {}
-    for sel, prop, n, w in MORE: more.setdefault(sel, []).append(f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""});')
+    for sel, prop, n, w in MORE: more.setdefault(sel, []).append(f'{prop}: var(--olr-{"attr" if isinstance(n, int) else "band"}-{n}{"-" + w if w else ""});')
     for sel, d in more.items(): a.append(boosted(sel) + ' { ' + ' '.join(d) + ' }')
     a.append('/* the morale faces, white pictures in the colour of their step */')
     a += faces()

@@ -70,11 +70,12 @@ internal static class KfFit
     // Where the thin lines between the table's parts go, from its right edge: before the key measures, before the season's
     // figures, before STANDS OUT and before WEAK SPOT (not where STANDS OUT is so narrow that an unrated player's note
     // runs over both) and TEMPLATE. The parts are set apart by lines, not by boxes (Nathan 21 Dec 23:02).
-    // The one before AGE stands a little right of that column's edge (0.10.13; Nathan 21 Dec 23:56: "2nd divider from the
-    // left could be slightly to the right"): a last percentile of 100 ended 4 units before the edge, while the word AGE
-    // starts 20 after it (AGE's column less its 12 of padding and the word's 24). Now both are 12 away.
+    // The one before AGE stands right of that column's edge (Nathan 21 Dec 23:56: "2nd divider from the left could be
+    // slightly to the right"; 22 Dec 01:36, with it 8 units in: "Better, divider slightly further right"). Measured in his
+    // picture: a last percentile of two figures ends 4 units before the edge, a player's age starts 26 before the column's
+    // end. The line is halfway between them, 17 from each; the word AGE then starts 10 after it, a 100 ends 10 before it.
     public const float NoteW = 260f;
-    public static float AgeRule(float ageW) => Math.Max(0f, (ageW - 40f) / 2f);
+    public static float AgeRule(float ageW) => Math.Max(0f, (ageW - 30f) / 2f);
     public static List<float> Rules(SquadSet set)
     {
         var at = new List<float>();

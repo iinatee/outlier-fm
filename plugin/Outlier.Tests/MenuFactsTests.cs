@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Outlier;
 using Xunit;
@@ -90,6 +91,33 @@ public class MenuFactsTests
         Assert.Equal("", MenuFacts.Heading("7", true, club));
         Assert.Equal("", MenuFacts.Heading("News", false, club));   // a row's whole name is not a name inside a row
     }
+
+    private static string Groups(string above) => string.Concat(MenuFacts.Lines(above.Select(c => c == '|').ToList()).Select(b => b ? '|' : '.'));
+
+    [Theory]
+    // Nathan's shot of 22 Dec 01:37: name | Squad, Agreed Playing Time, Planner | Training | Transfer, Discuss, Contract |
+    // Report | Interaction | Misc, In-Game Editor
+    [InlineData(".|..||..|||.", ".|..|...|...")]
+    [InlineData(".....", ".....")]                 // his side menu: no lines, none added
+    [InlineData(".|.|.", ".|.|.")]
+    [InlineData(".||.", ".|..")]
+    [InlineData("..|.|", "..|..")]                 // the last row alone joins the group before
+    [InlineData(".|", ".|")]
+    [InlineData("|...", "....")]                   // nothing above the first row
+    [InlineData("", "")]
+    public void Lines(string fm, string ours)
+    {
+        Assert.Equal(ours, Groups(fm));
+        Assert.Equal(ours, Groups(ours));          // looked at again: the same
+    }
+
+    [Theory]
+    [InlineData("Available For B Team...", "Available For B Team")]
+    [InlineData("Available For Under 19s \u2026", "Available For Under 19s")]
+    [InlineData("Move To Affiliate", null)]
+    [InlineData("...", null)]
+    [InlineData(null, null)]
+    public void NoDots(string a, string b) => Assert.Equal(b, MenuFacts.NoDots(a));
 
     [Theory]
     [InlineData("Distance/90 Minutes", "Distance/90")]

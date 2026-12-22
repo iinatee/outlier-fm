@@ -140,6 +140,37 @@ internal static class MenuFacts
         return clicked.ToUpper(CultureInfo.InvariantCulture);
     }
 
+    // ---- the lines between a right-click menu's groups ----
+
+    // FM draws a line above nearly every row of the lower half ("Training", "Report", "Interaction" each stand alone), so the
+    // groups look uneven. Neighbours are put together until each group has two rows, or three in a menu of nine or more; the
+    // name on its own at the top keeps its line. above: whether FM has a line over each row; the answer never adds one.
+    internal static bool[] Lines(IReadOnlyList<bool> above)
+    {
+        int n = above.Count, least = n >= 9 ? 3 : 2;
+        var keep = new bool[n];
+        if (n < 2) return keep;
+        int start = 0, last = -1;                 // where the group being filled starts; the last line kept
+        for (int i = 1; i < n; i++)
+        {
+            if (!above[i] || i - start < least && !(i == 1)) continue;
+            keep[i] = true; last = i; start = i;
+        }
+        if (last > 1 && n - last < least) keep[last] = false;   // a short last group joins the one before
+        return keep;
+    }
+
+    // "Available For B Team..." on a row with an arrow: the arrow says that more follows, and the dots read as a cut-off name.
+    // null: nothing to take off.
+    internal static string NoDots(string s)
+    {
+        if (s == null) return null;
+        string t = s.TrimEnd();
+        string cut = t.EndsWith("...", StringComparison.Ordinal) ? t.Substring(0, t.Length - 3) : t.EndsWith("\u2026", StringComparison.Ordinal) ? t.Substring(0, t.Length - 1) : null;
+        cut = cut?.TrimEnd(' ', '.');
+        return string.IsNullOrEmpty(cut) ? null : cut;
+    }
+
     // The words stand in the row as whole words.
     private static bool Holds(string row, string words)
     {

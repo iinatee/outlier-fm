@@ -22,11 +22,13 @@ namespace Outlier;
 // 0.10.13 (Nathan 21 Dec 23:56: the details "take a split second to load and cause it to jitter"): a menu is held clear from
 // the moment FM shows it until its rows, details and size are final (Guards.SettleStep, 0.2 s at most), and after that
 // nothing here changes its size or its words. Our club's figures are read ahead and stay bound, so they are there.
+// 0.10.14: the hold is a Fade run on the menu's root. 0.10.13 put it on the box inside, which FM always gives an opacity of
+// its own, so it never held anything. Right-click menus tidied (Tidy).
 // A fault takes it away for the session. Off in matches. [Views] MenuDetails.
 internal static class Menus
 {
     private const string Team = "game.GameCurrentManagerClubTeam";
-    private const float Edge = 14f, ArrowEdge = 34f, Gap = 28f, HeadH = 30f, HoldCap = 0.2f, AnswerCap = 0.1f;
+    private const float Edge = 14f, ArrowEdge = 34f, Gap = 28f, HeadH = 30f, HoldCap = 0.2f, AnswerCap = 0.1f, ShowDur = 0.07f;
 
     private sealed class RowRef
     {
@@ -38,12 +40,15 @@ internal static class Menus
         public bool On, Open;
     }
 
+    // a right-click menu's row: whether FM has a line above it, and whether it has one now
+    private sealed class LineRef { public VisualElement El; public string Name; public bool Fm, Now; }
+
     private sealed class Open
     {
         public FloatingElement F;
         public VisualElement Root, Anchor, View, List;
         public float Since, Next;
-        public bool Context, Nav, Talks, Money, Sorted;
+        public bool Context, Nav, Talks, Money, Sorted, NoHead;
         public string Parent = "", Offer = "", Now = "";
         public readonly Dictionary<IntPtr, RowRef> Rows = new();
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
@@ -52,7 +57,12 @@ internal static class Menus
         public VisualElement Padded, Widened;
         public StyleLength MinWas;
         public int Widens;
-        // the hold: the menu's box, clear until everything in it is final; then each row's words stay as they were shown
+        public readonly Dictionary<IntPtr, Action> Undo = new();   // Tidy's changes to FM's own rows and scroll bar
+        public readonly Dictionary<IntPtr, float> Moved = new();
+        public readonly Dictionary<IntPtr, LineRef> Lines = new();
+        public bool Told;
+        // the hold: clear until everything in the menu is final; then each row's words stay as they were shown. Held: the
+        // menu's box, whose place and size are watched
         public VisualElement Held;
         public bool Final;
         public int Waiting;                  // answers from FM the details still need
@@ -108,21 +118,25 @@ internal static class Menus
         catch (Exception e) { Fail(e); }
     }
 
-    // Clear from the start, if this is a menu (a tooltip or a card is not held). Opacity, so FM lays it out as ever; on the
-    // menu's box, because Fade has the root's.
+    // Clear from the start, if this is a menu (a tooltip or a card is not held). Opacity, so FM lays it out as ever.
     private static void Hold(Open o)
     {
         var box = o.F.ContentContainer;
-        if (box == null || Menu(o) == null || box.style.opacity.keyword != StyleKeyword.Null) { o.Final = true; return; }
+        if (box == null || Menu(o) == null) { o.Final = true; return; }
+        if (!Fade.HoldFloat(o.Root, () => o.Final, HoldCap * 2, ShowDur))
+        {
+            o.Final = true;
+            if (_unheld++ == 0) Note("a menu could not be held until complete");
+            return;
+        }
         o.Held = box;
-        box.style.opacity = 0f;
     }
+    private static int _unheld, _late;
 
     private static void Reveal(Open o, float now, string why)
     {
         o.Final = true;
         if (o.Held == null) return;
-        o.Held.style.opacity = StyleKeyword.Null;
         o.Held = null;
         _holds++; _holdSum += now - o.Since; _holdMost = Mathf.Max(_holdMost, now - o.Since);
         if (why != "still") _holdCapped++;
@@ -147,8 +161,11 @@ internal static class Menus
 
     private static void Close(Open o)
     {
-        try { if (o.Held != null) o.Held.style.opacity = StyleKeyword.Null; } catch { }
-        o.Held = null;
+        o.Held = null; o.Final = true;
+        foreach (var l in o.Lines.Values) try { SetLine(l, l.Fm); } catch { }
+        o.Lines.Clear();
+        foreach (var u in o.Undo.Values) try { u(); } catch { }
+        o.Undo.Clear();
         if (o.Nav) _stale = true;
         Fm.Release(o.Handles);
         if (o.Nav && _said < 4) { _said++; Note("main menu closed; our figures: " + Answered()); }
@@ -205,14 +222,14 @@ internal static class Menus
                 if (now - o.Since > 0.5f && (o.Root.panel == null || !o.F.IsVisible)) { Close(o); Opened.RemoveAt(i); continue; }
                 if (o.Held != null && now - o.Since > HoldCap * 2) Reveal(o, now, "cap");   // whatever happens, it shows
                 if (o.Held == null && now < o.Next || o.Root.panel == null) continue;
-                o.Next = now + 0.05f;
+                o.Next = now + (o.Context && o.Final ? 0.25f : 0.05f);
                 if (!o.Sorted && !Sort(o, now))
                 {
                     if (o.Held != null) Settle(o, now);
                     if (now - o.Since > 1.5f) { Close(o); Opened.RemoveAt(i); }
                     continue;
                 }
-                if (o.Context) Heading(o, now); else Work(o, now);
+                if (o.Context) { Heading(o, now); Tidy(o); } else Work(o, now);
                 if (o.Held != null) Settle(o, now);
             }
         }
@@ -235,7 +252,8 @@ internal static class Menus
         {
             // a side menu of a right-click menu has no heading: its anchor is a row, not an element
             o.Sorted = true;
-            if (o.Anchor == null) o.Since = now - 10f;
+            o.NoHead = o.Anchor == null;
+            if (o.Final && _late++ == 0) Note("a right-click menu was shown before its rows were there: not held");
             return true;
         }
         for (var e = o.View; e != null && o.List == null; e = e.hierarchy.parent) if (e.TryCast<StreamedDropdownList>() != null) o.List = e;
@@ -496,7 +514,7 @@ internal static class Menus
     {
         if (o.Head == null && o.Final) return;   // on show already: a heading now would push the rows down
         if (o.Head != null) { Widen(o, o.View, 16 + Measure(o.Head) + 16); return; }
-        if (now - o.Since > 0.4f) return;   // nothing to call it
+        if (o.NoHead || now - o.Since > 0.4f) return;   // nothing to call it
         var names = new List<string>();
         for (int i = 0; i < o.View.hierarchy.childCount && i < 20; i++)
         {
@@ -506,7 +524,7 @@ internal static class Menus
         if (names.Count == 0) return;
         var hit = Clicked(o);
         string head = hit == null ? "" : MenuFacts.Heading(Dump.Plain(hit.text), IsLink(hit.text), names);
-        if (head == "") { o.Since = now - 10f; Note("right-click menu: no name under the click, no heading"); return; }
+        if (head == "") { o.NoHead = true; Note("right-click menu: no name under the click, no heading"); return; }
         var box = o.F.ContentContainer;
         if (box == null) return;
         o.Head = HeadLabel(head);
@@ -514,6 +532,124 @@ internal static class Menus
         box.style.paddingTop = HeadH;
         o.Padded = box;
         Note("right-click menu: heading added");
+    }
+
+    // 0.10.14 (Nathan 22 Dec 01:37, of the player menu and its Squad side menu: "These also need tidying"): what the sheet
+    // can't do for them. Even groups between the lines, the words level with the arrows, a picture beside its name, no dots
+    // before an arrow, no scroll bar for a menu that fits, the lit row inside the round corners. Every change is taken back
+    // when the menu closes, or made again by FM when it fills the row.
+    private const float FitsAnyway = 12f;   // a scroll bar with less than this to scroll is hidden (FM hides it under 4)
+
+    private static void Tidy(Open o)
+    {
+        if (o.View == null || o.View.panel == null) { o.Sorted = false; return; }
+        var rows = new List<VisualElement>();
+        for (int i = 0; i < o.View.hierarchy.childCount && rows.Count < 60; i++)
+        {
+            var el = o.View.hierarchy[i];
+            if (el.ClassListContains("cascading-menu__folder__entry") && el.resolvedStyle.display != DisplayStyle.None && !float.IsNaN(el.layout.y)) rows.Add(el);
+        }
+        if (rows.Count == 0) return;
+        rows.Sort((a, b) => a.layout.y.CompareTo(b.layout.y));
+
+        bool right = false;
+        for (var e = o.View; e != null && !right; e = e.hierarchy.parent) right = e.ClassListContains("cascades-right");
+
+        // a menu taller than the screen has rows FM has not made yet: its lines stay FM's
+        var bar = Find(o.F.ContentContainer, 8, 6, e => e.TryCast<ScrollView>() != null)?.TryCast<ScrollView>()?.verticalScroller;
+        float range = bar == null ? 0 : Mathf.Abs(bar.highValue - bar.lowValue);
+        bool whole = float.IsNaN(range) || range <= FitsAnyway;
+        var lines = new List<LineRef>();
+        foreach (var r in rows)
+        {
+            // FM fills a row again while the menu is still being made up: it has then set the line itself, for another name
+            bool now = r.ClassListContains(Line);
+            string name = FirstText(r)?.text ?? "";
+            name = MenuFacts.NoDots(name) ?? name;
+            if (!o.Lines.TryGetValue(r.Pointer, out var l)) o.Lines[r.Pointer] = l = new LineRef { El = r, Name = name, Fm = now, Now = now };
+            else if (l.Name != name || l.Now != now) { l.Name = name; l.Fm = l.Now = now; }
+            lines.Add(l);
+        }
+        int kept = lines.Count(l => l.Fm);
+        if (whole)
+        {
+            var keep = MenuFacts.Lines(lines.Select(l => l.Fm).ToList());
+            kept = keep.Count(k => k);
+            for (int i = 0; i < rows.Count; i++) SetLine(lines[i], keep[i]);
+        }
+        else foreach (var l in lines) SetLine(l, l.Fm);
+        Put(o, bar, whole && range > 0, () =>
+        {
+            var s = bar.style;
+            s.visibility = Visibility.Hidden; s.width = 0; s.minWidth = 0;
+            return () => { s.visibility = StyleKeyword.Null; s.width = StyleKeyword.Null; s.minWidth = StyleKeyword.Null; };
+        });
+
+        float off = 0, x = float.NaN;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            bool more = row.ClassListContains("cascading-menu__folder__entry__has_children");
+            VisualElement left = null, words = null;
+            for (int k = 0; k < row.hierarchy.childCount; k++)
+            {
+                var c = row.hierarchy[k];
+                if (c.name == "LeftIndicatorSection") left = c; else if (c.name == "ContentBaseElement") words = c;
+            }
+            // FM uses rows again for another menu: looked at each time, and put back when it no longer holds
+            bool face = right && left != null && left.hierarchy.childCount > 0;
+            Put(o, left, face || right && more, () =>
+            {
+                var s = left.style;
+                if (face) { s.position = Position.Relative; s.right = StyleKeyword.Auto; s.marginRight = 6; } else s.right = 35;
+                return () => { s.position = StyleKeyword.Null; s.right = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; };
+            });
+            bool top = i == 0 && o.Head == null, end = i == rows.Count - 1;
+            Put(o, row, whole && (top || end), () =>
+            {
+                var s = row.style;
+                if (top) { s.borderTopLeftRadius = 5; s.borderTopRightRadius = 5; }
+                if (end) { s.borderBottomLeftRadius = 5; s.borderBottomRightRadius = 5; }
+                return () => { s.borderTopLeftRadius = StyleKeyword.Null; s.borderTopRightRadius = StyleKeyword.Null; s.borderBottomLeftRadius = StyleKeyword.Null; s.borderBottomRightRadius = StyleKeyword.Null; };
+            });
+
+            var t = FirstText(words);
+            if (t == null) continue;
+            if (more && MenuFacts.NoDots(t.text) is { } plain) t.text = plain;
+            var rb = row.worldBound; var tb = t.worldBound;
+            if (float.IsNaN(tb.height) || tb.height < 1 || rb.height < 1) continue;
+            if (float.IsNaN(x) && !face) x = tb.x;
+            o.Moved.TryGetValue(t.Pointer, out var by);
+            float d = rb.center.y - tb.center.y;
+            if (i == 0) off = d - by;
+            if (Mathf.Abs(d) > 0.8f && Mathf.Abs(d) < 12f && Mathf.Abs(by + d) < 12f)
+            {
+                o.Moved[t.Pointer] = by += d;
+                t.style.translate = new StyleTranslate(new Translate(0, by));
+                o.Undo[t.Pointer] = () => t.style.translate = StyleKeyword.Null;
+            }
+        }
+        if (o.Head != null && !float.IsNaN(x)) o.Head.style.paddingLeft = Mathf.Clamp(x - o.F.ContentContainer.worldBound.x - 1f, 8f, 40f);
+        if (o.Told || _tidied >= 6 || rows[0].layout.height <= 1) return;
+        o.Told = true; _tidied++;
+        Note($"right-click menu tidied: {rows.Count} rows of {rows[0].layout.height:0.#}, lines {lines.Count(l => l.Fm)} -> {kept}, words {off:0.0} off the row's middle, {range:0.0} to scroll, side menus on the {(right ? "right" : "left")}");
+    }
+    private static int _tidied;
+
+    private const string Line = "cascading-menu__folder__separator";
+    private static void SetLine(LineRef l, bool on)
+    {
+        if (l.Now == on) return;
+        l.Now = on;
+        if (on) l.El.AddToClassList(Line); else l.El.RemoveFromClassList(Line);
+    }
+
+    // A change to one of FM's elements while on holds, and its way back.
+    private static void Put(Open o, VisualElement e, bool on, Func<Action> change)
+    {
+        if (e == null || on == o.Undo.ContainsKey(e.Pointer)) return;
+        if (on) { o.Undo[e.Pointer] = change(); return; }
+        o.Undo[e.Pointer](); o.Undo.Remove(e.Pointer);
     }
 
     private static Label HeadLabel(string text)
@@ -588,7 +724,12 @@ internal static class Menus
             void N(string path, Action<int> set) => Q(path, x => { var d = Fm.Num(x); if (d is >= 0 and < 1000) set((int)d.Value); });
             void S(string path, Action<string> set) => Q(path, x => { string s = Fm.Text(x.AsString() ?? "") ?? ""; if (s != "" && !s.StartsWith("FM.") && !s.StartsWith("SI.")) set(s); });
             // cash is a bare number, which FM's own tiles put the symbol to: ours comes from the wage budget's words
-            void M(string path, Action<double> set) => Q(path, x => { var d = Fm.Num(x); if (d != null) set(d.Value); });
+            void M(string path, Action<double> set) => Q(path, x =>
+            {
+                double d = Fm.Num(x) ?? ContractPlan.ParseMoney(Fm.Text(x.AsString() ?? "") ?? "").Value;
+                if (!double.IsNaN(d)) set(d);
+                else if (_odd++ < 3) Note($"{path}: no amount in '{Hover.FirstLine(x.AsString() ?? "")}'");
+            });
             N("PlayerCount", x => c.Players = x);
             N("CurrentInjuryListCount", x => c.Injured = x);
             N("Club.PlayersOutOnLoanCount", x => c.OnLoan = x);
@@ -602,6 +743,9 @@ internal static class Menus
     }
 
     // Our own players' contract ends (players on loan to us left out): counted once every one has answered.
+    // 0.10.14: a player on loan to us is not waited for (he may have no contract of ours to read).
+    private static int _odd;
+    private static string _ending = "";
     private static void AskEnding(TypedValue team, MenuFacts.Club c, Action<string, Action<TypedValue>> q)
     {
         (int, int, int) today = default;
@@ -610,8 +754,11 @@ internal static class Menus
         int n = -1;
         void Count()
         {
-            if (n <= 0 || ends.Count < n || loan.Count < n || today.Item1 == 0) return;
-            c.Ending = MenuFacts.EndingThisSeason(ends.Where(e => !loan[e.Key]).Select(e => e.Value).ToList(), today);
+            var ours = loan.Where(e => !e.Value).Select(e => e.Key).ToList();
+            var known = ours.Where(ends.ContainsKey).Select(k => ends[k]).ToList();
+            _ending = $"{n} players, {loan.Count} asked about a loan, {ours.Count} ours, {known.Count} end dates ({known.Count(e => ContractPlan.ParseDate(e) is { Item1: > 0, Item2: > 0 })} read), today {(today.Item1 == 0 ? "not known" : "known")}";
+            if (n <= 0 || loan.Count < n || known.Count < ours.Count || today.Item1 == 0) return;
+            c.Ending = MenuFacts.EndingThisSeason(known, today);
         }
         Fm.Once("game.CurrentGameDate", v => { if (_club != c) return; today = ContractPlan.GameDate(v?.AsString() ?? ""); Count(); });
         q("Players", v =>
@@ -635,5 +782,5 @@ internal static class Menus
     }
 
     // For the log of a test run: which of the club's figures answered (no names).
-    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}, contracts ending {_club.Ending}";
+    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}, contracts ending {_club.Ending}" + (_club.Ending < 0 ? $" ({_ending})" : "");
 }
