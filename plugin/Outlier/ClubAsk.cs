@@ -17,10 +17,15 @@ namespace Outlier;
 // year...), as its own pages give them. A Place is such a set, made of values Outlier holds for as long as it asks from it.
 internal sealed class ClubAsk
 {
+    //
+    // One made by PlaceOf is taken away from FM when nobody has it any more (a reading of the recruitment pages makes dozens). An ask
+    // has the place it was made from until it is released, so none is taken from under an ask. Hold the Place, not its Key alone.
     internal sealed class Place
     {
         public Bindings.Key Key;
         public readonly List<TypedValue> Held = new();
+        public bool Ours;
+        ~Place() { if (Ours) Fm.Leave(Key); }
     }
 
     private readonly Answers _in;
@@ -66,9 +71,10 @@ internal sealed class ClubAsk
                 Version++;
                 try { sink(v); }
                 catch (Exception e) { if (_notes++ < 8) Out.Line($"{_page}: {path}: {Hover.FirstLine(e.Message)}"); }
+                GC.KeepAlive(at);   // (the place stays for as long as this can be called)
             }
             Count++;
-            try { _handles.Add(Fm.Request(from, path, Came, at?.Key ?? default)); }
+            try { _handles.Add(Fm.Request(from, path, Came, at?.Key ?? default, at?.Ours == true)); }
             catch (Exception e)
             {
                 In();
@@ -160,6 +166,7 @@ internal sealed class ClubAsk
         if (with is { } w) Set("inpossession", TypedValue.Create(w));
         foreach (var (name, value) in more) Set(name, value, false);
         // 0.10.20: another club's page was given up over what a listener of FM's threw
+        p.Ours = true;
         p.Key = Fm.Place((name, e) => { if (_notes++ < 8) Out.Line($"clubask: '{name}' set, but: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }, names.ToArray());
         return p;
     }
