@@ -47,7 +47,7 @@ def fm(tmp_path, monkeypatch):
             data = open(os.path.join(src, b), 'rb').read()
             open(os.path.join(out, b), 'wb').write(data + b' +patched'); written.append(b)
         return written
-    fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[])
+    fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[], unsafe=lambda orig, out, log=print: [])
     monkeypatch.setattr(I, 'patcher', lambda: fake)
     monkeypatch.setattr(I, 'ARGS', ['--yes', '--skins-dir', str(skins)])
     # the fake game is FM 'TEST', whose own files are the stand-ins above
@@ -57,7 +57,7 @@ def fm(tmp_path, monkeypatch):
     monkeypatch.setattr(I.fmversions, 'KNOWN', known)
     monkeypatch.setattr(I, 'fm_version', lambda g: version[0])
     return types.SimpleNamespace(skins=str(skins), game=str(game), lay=lay, cat=cat, crc_at=crc_at, targets=targets, aspects=aspects,
-                                 version=version, known=known)
+                                 version=version, known=known, eng=fake)
 
 
 def crc(game, at): return struct.unpack('<I', open(os.path.join(game, I.CATALOG), 'rb').read()[at:at + 4])[0]
@@ -67,6 +67,13 @@ def test_catalog_offsets_found():
     cat, crc_at = make_catalog([A, B])
     for n in (A, B): assert I.catalog_crc_offset(cat, n) == crc_at[n]
     assert I.catalog_crc_offset(cat, 'missing.bundle') is None
+
+
+def test_layouts_fm_could_not_run_are_never_installed(fm):
+    before = {n: sha(fm.lay / n) for n in os.listdir(fm.lay)}
+    fm.eng.unsafe = lambda orig, out, log=print: ['a fault']
+    with pytest.raises(SystemExit, match='could not run'): I.install(fm.skins, fm.game)
+    assert {n: sha(fm.lay / n) for n in os.listdir(fm.lay)} == before
 
 
 def test_install_then_uninstall_restores_everything(fm):

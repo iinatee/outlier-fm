@@ -99,7 +99,6 @@ class Build:
         self.like_switch = (self.head, _only((r for r in self.head.refs if _kind(self.head, r) == 'BindableSwitchElement'), 'switch'))
         self.like_filled = (self.tip, _only((r for r in self.tip.refs if _kind(self.tip, r) == 'BindableSwitchElement'
                                              and b'InternationalCapsAndGoalsString' in _asked(self.tip, r)), 'switch on a text'))
-        rating = tree(gl, RATING[0]); self.like_rated = _data(rating, _only(rating.named('ValidRating'), 'rating there is'))['Binding']
         self.like_count = (self.interest, _only(self.interest.named('InterestedClubcSwitchElement'), 'switch on a number'))
 
     def _id(self): self.uid += 1; return self.uid
@@ -148,12 +147,6 @@ class Build:
         for tn, v in ((ENUM_T, struct.pack('<i', op)), (INT_T, struct.pack('<i', k)), (GP_T, b'\x01' + vs(path.encode()))): b = _swap_arg(b, tn, v)
         f['m_argumentBytes'] = list(b); return self._either(rid, inner)
 
-    def rated(self, parent, path, *classes):
-        """the same, by whether the rating at path is above 0, with the function of FM's that puts "-" for a rating there isn't: the
-        switch, for one cell each, first the stand-in's, then the rating's"""
-        rid = self._one(self.like_switch, parent, classes or (HALF,)); b = _data(self.t, rid)['Binding']; b.clear(); b.update(copy.deepcopy(self.like_rated))
-        f = _fn(b); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))); return rid
-
     def place(self, parent, template, *classes):
         """one of FM's templates"""
         like = next(r for r, x in self.t.refs.items() if (x.get('data') or {}).get('m_TemplateAlias') and not self.t.children(r))
@@ -163,7 +156,7 @@ class Build:
         """a pair: its label, and its value if that is plain text (FM's path, or with values words of our own). second: it stands
         second in its row, with the short line before it. Returns the pair's box"""
         c = self.box(parent, CELL)
-        if second or (self.t.children(parent)[0] != c and _kind(self.t, parent) != 'BindableSwitchElement'): self.t.add_class(c, 'olr-ov-next')
+        if second or self.t.children(parent)[0] != c: self.t.add_class(c, 'olr-ov-next')
         self.words(c, label, LABEL)
         if value: (self.words(c, value, VALUE, *classes, values=values) if values is not None else self.text(c, value, VALUE, *classes))
         return c
@@ -297,15 +290,12 @@ def _last_club(b, row):
 
 
 def _ratings(b, row):
-    """FM puts "-" in a grey bubble for a rating there isn't: words instead"""
+    """FM's bubbles, with FM's dash for a rating there isn't. Words in their place need a switch on a number with decimals, and FM has
+    none: 0.10.23 made one, and FM closed at every player's profile and pop-up (tools_bindings.py now fails such a build)"""
     others, own = b.when(row, OWN)
     b.cell(others, 'Season appearances', 'person.ClubAppearancesThisSeason')
-    rated = b.rated(own, 'person.PlayerTraining.TrainingRating')
-    b.cell(rated, 'Training rating', 'None', SOFT, values=())
-    c = b.cell(rated, 'Training rating'); b.place(b.names(c, team='localteam', binding='person'), TRAINING)
-    rated = b.rated(row, 'person.AverageRating')
-    b.cell(rated, 'Average rating', 'None', SOFT, values=(), second=True)
-    c = b.cell(rated, 'Average rating', second=True); b.place(b.names(c, team='person.PrimaryClubTeam', binding='person.AverageRating'), RATING)
+    c = b.cell(own, 'Training rating'); b.place(b.names(c, team='localteam', binding='person'), TRAINING)
+    c = b.cell(row, 'Average rating'); b.place(b.names(c, team='person.PrimaryClubTeam', binding='person.AverageRating'), RATING)
 
 
 def _stars(b, half, labels=('Current ability', 'Potential ability')):
