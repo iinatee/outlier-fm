@@ -401,8 +401,8 @@ internal static class InsightScene
     {
         float rowMin = big ? 24f : 15.5f;
         int rows = Math.Min(p.Pairs.Count, Math.Max(1, (int)(a.H / rowMin)));
-        float rh = Math.Min(a.H / rows, big ? 44f : 22f);
-        float face = !p.Players ? 0f : rh >= 24f ? FaceSize.Small : FaceSize.Tiny;   // a player's row starts with the player's picture
+        float rh = Math.Min(a.H / rows, big ? 60f : 36f);
+        float face = !p.Players ? 0f : rh >= 24f && h > 200f ? FaceSize.Small : FaceSize.Tiny;   // a player's row starts with the player's picture
         float iw = p.Players ? FaceSize.RowRoom(face) : 0f;
         float nameW = iw + Math.Min(a.W * 0.34f, p.Pairs.Take(rows).Max(q => WidthOf(Insight.Short(q.Name), fs)) + 8);
         float valW = p.SameScale ? WidthOf("+0.00", fs, true) + 4 : WidthOf("100 | 100", fs) + 4;
