@@ -19,7 +19,7 @@ internal static class Recruits
         p.Tag = "x";
         p.P.Name = p.P.Raw = First[seed % First.Length] + " " + Names[(seed * 7 + 3) % Names.Length]; p.P.Ref = "";
         p.Club.Name = p.Club.Raw = ours ? "Our Club" : Clubs_[seed % Clubs_.Length];
-        if (now >= 0) { p.Now = new DealRule.Stars(now * 2, now * 2); p.Could = new DealRule.Stars(could * 2, could * 2); }
+        if (now >= 0) { p.Now = DealRule.Stars.Halves(now * 2, now * 2); p.Could = DealRule.Stars.Halves(could * 2, could * 2); }
         if (score >= 0)
         {
             p.W = new int[18]; p.Pct = new int[18]; p.Mins = 300 + seed * 37 % 900;

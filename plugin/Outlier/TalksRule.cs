@@ -43,6 +43,46 @@ internal static class TalksRule
         return figures > KeysEach + 3 && room >= Keys(2) + 8 + (transfer ? KeysLine : 0) ? 2 : 1;
     }
 
+    // how many stand in a line, so that both lines are full whatever FM answers (Nathan 23 Dec 2026 16:05: a last line with a gap)
+    public static int Each(int figures, int lines) => System.Math.Min(lines < 2 ? figures : figures / 2, KeysEach);
+    // what fills the two lines after the measures that count in a position, of which some have nine to eleven (ScoreRule's names)
+    public static string[] Also(string pos) => pos switch
+    {
+        "GK" => new[] { "xSv%", "Int", "Clr" },
+        "CB" or "FB" or "DM" => new[] { "Tck%", "Clr", "Blk", "KTck" },
+        "CM" => new[] { "CC", "Tck%", "Blk" },
+        _ => new[] { "G", "SoT", "Ast", "CC" },
+    };
+
+    // the club of a player who isn't ours, in the column of the playing times: whole where there is room, else by the first of its
+    // words, never cut in one ("At Wolverhampton"); the page's heads have the whole name. The room: with "Breakthrough Prospect" in it
+    private const float ClubRoom = 163f;
+    public static string At(string club)
+    {
+        if (string.IsNullOrWhiteSpace(club)) return "";
+        var w = new System.Collections.Generic.List<string>(club.Split(' ', System.StringSplitOptions.RemoveEmptyEntries));
+        while (w.Count > 1 && Sheet.Wide("At " + string.Join(' ', w), 14) > ClubRoom)
+        {
+            w.RemoveAt(w.Count - 1);
+            while (w.Count > 1 && (w[^1].Length < 2 || char.IsLower(w[^1][0]))) w.RemoveAt(w.Count - 1);   // "de", "&"
+        }
+        return "At " + string.Join(' ', w);
+    }
+
+    // what stands beside the heading: FM's own figures per 90 minutes (all but the success rates), and who they are measured against
+    public static string Measured(string against) => "Per 90" + (against == "" ? "" : (against.StartsWith("Under") ? ". " : ", ") + against);
+    // the same in the player's report, whose heading leaves 243 units for it: about 36 letters of 13
+    private static readonly (string Long, string Short)[] Groups =
+        { ("goalkeepers", "GKs"), ("centre-backs", "CBs"), ("full-backs", "FBs"), ("holding mids", "DMs"), ("central mids", "CMs"), ("attacking mids", "AMs") };
+    public static string MeasuredShort(string against)
+    {
+        if (against == "") return "Per 90";
+        if (against.StartsWith("Under")) return "Per 90, too few minutes to compare";
+        string s = "Per 90 vs " + (against.StartsWith("against ") ? against.Substring(8) : against);
+        if (s.Length > 35) foreach (var (l, k) in Groups) s = s.Replace(l, k);
+        return s;
+    }
+
     // the part of the minutes they have played, against the most of anyone here; NaN before the season has got going
     public static double Share(float minutes, float most) =>
         most < 180 || float.IsNaN(minutes) || float.IsInfinity(minutes) ? double.NaN : System.Math.Min(minutes / most, 1);

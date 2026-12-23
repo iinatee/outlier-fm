@@ -283,7 +283,7 @@ internal static class Negotiation
         Fm.Release(Handles);
         if (_who is { Ready: > 0, Attrs: null }) { _kept = _who; _keptAt = Time.realtimeSinceStartup; }
         foreach (var n in NotesOn.Values) try { n.Box?.RemoveFromHierarchy(); } catch { }
-        foreach (var p in Parts) try { p.Box.Clear(); } catch { }
+        foreach (var p in Parts) try { p.Box.Clear(); if (p.Box.name is AfterFee or AfterWage or AfterRest) DealView.AsItWas(p.Box); } catch { }
         try { if (_place != null) { _place.Clear(); _place.style.height = new StyleLength(StyleKeyword.Null); } } catch { }
         _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
         NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear();
@@ -1055,7 +1055,7 @@ internal static class Negotiation
         bool ours = Ours;
         string me = OfferFigures.Surname(_name), group = Group(t);
         People.Clear();
-        People.Add(Man(_name, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : _club == "" ? "" : "At " + _club, _wage, w.Values, w.Rating, w.Pool, w.Stars));
+        People.Add(Man(_name, c => PlayerIcon.For(c, w.Obj, () => WhoTip(w), FaceSize.Row, w.Id), t, w.Age, Offered || ours || _kind == Kind.Promises ? _status : TalksRule.At(_club), _wage, w.Values, w.Rating, w.Pool, w.Stars));
         if (squad && t != null)
             foreach (var p in Squad.Players.Where(p => p.Template == t && p.Minutes > 0).OrderByDescending(p => p.Minutes))
             {
@@ -1071,11 +1071,12 @@ internal static class Negotiation
             : t != null && People.Count == 1 ? $"No {(ours ? "other " : "")}{group.ToLowerInvariant()} of yours have played this season." : "";
     }
 
-    // (as wide as what is in them, but "At Wolverhampton Wanderers" is cut before a player's name is)
+    // (as wide as what is in them, but a playing time is cut before a player's name is)
     private static readonly (string, float)[] Columns = { ("Age", 0), ("Ability", 0), ("Playing Time", -84), ("Wage", 0), ("Minutes", 0), ("Rating", 0), ("Data Score", 0) };
 
     private const int MinutesAt = 4;
-    private static readonly (string, float)[] Fewer = Columns.Where((_, i) => i != MinutesAt).ToArray();
+    // the narrow one says "Score", as wide as its figures: there "At Bayern M\u00fcnchen" and "Breakthrough Prospect" are whole
+    private static readonly (string, float)[] Fewer = Columns.Where((_, i) => i != MinutesAt).Select(c => c.Item1 == "Data Score" ? ("Score", c.Item2) : c).ToArray();
     private static bool Narrow => _deal != null && _place.layout.width < TalksRule.Minutes;
 
     private static void TableDraw(VisualElement box)
@@ -1171,12 +1172,10 @@ internal static class Negotiation
         {
             var price = DealRule.Price(Amount(_fee), Amount(_total), lo, hi, OfferFigures.Sign(_fee), selling);
             if (_buying && OfferFigures.Money(_budget, out double left, out _)) price.Tip.Add(("Your transfer budget", OfferFigures.Short(left, OfferFigures.Sign(_budget))));
-            // stars of a player rated beside the youth team are no measure for the first team's
-            double Of(DealRule.Stars s) => s.Youth ? double.NaN : s.Value;
             Facts.Add(price);
             Facts.Add(quality);
-            Facts.Add(DealRule.Ability(Of(w.Stars), mates.Select(x => Of(x.Pay?.Stars ?? default)).ToList(), selling));
-            Facts.Add(DealRule.Age(w.Age, pos, w.OneDay.Value - w.Stars.Value, selling));
+            Facts.Add(DealRule.Ability(w.Stars, mates.Select(x => x.Pay?.Stars ?? default).ToList(), selling));
+            Facts.Add(DealRule.Age(w.Age, pos, DealRule.Room(w.Stars, w.OneDay), selling));
             Facts.Add(DealRule.WageNow(wage, paid, sign, selling));
             _verdict = DealRule.Judge(Facts, false, "Price");
             return;
@@ -1252,7 +1251,8 @@ internal static class Negotiation
         float h = TalksRule.Keys(_lines);
         box.style.height = h; box.style.top = -h - TalksRule.Line;
         string me = OfferFigures.Surname(_name);
-        DealView.Keys(box, $"{me}'s Key Figures", "Each game" + (_against == "" ? "" : (_against.StartsWith("Under") ? ". " : ", ") + _against), me, Peers, Figures.Take(_lines * TalksRule.KeysEach).ToList(), TalksRule.KeysEach);
+        int each = TalksRule.Each(Figures.Count, _lines);
+        DealView.Keys(box, $"{me}'s Key Figures", TalksRule.Measured(_against), me, Peers, Figures.Take(_lines * each).ToList(), each);
     }
 
     // On the page of terms they stand in the player's report, one a line; the offer has the room beside it.
@@ -1267,7 +1267,7 @@ internal static class Negotiation
     private static void FewDraw(VisualElement box)
     {
         bool any = _who.T != null && _who.Minutes > 0 && Figures.Count > 0;
-        DealView.Few(box, "Key Figures", !any ? "No minutes this season yet" : _against.Length > 0 && !_against.StartsWith("Under") ? "Against" + _against.Substring(7) : _against, OfferFigures.Surname(_name), any ? Figures : new List<DealView.Figure>());
+        DealView.Few(box, "Key Figures", !any ? "No minutes this season yet" : TalksRule.MeasuredShort(_against), OfferFigures.Surname(_name), any ? Figures : new List<DealView.Figure>());
     }
 
     // worked out again when something they come from has changed
@@ -1283,7 +1283,8 @@ internal static class Negotiation
     private static string Shown(int m, float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Num(v) + (League.Measures[m].Label.EndsWith("%") ? "%" : "");
     private static string Spelt(string label) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label.Replace("Prog.", "Progressive").Replace("Poss.", "Possession")).Replace("Xg", "xG").Replace("Xa", "xA");
 
-    // the measures that count most in the position, those FM has a figure for
+    // the measures that count most in the position, those FM has a figure for, then others to fill two lines
+    private static readonly int Tackles = ScoreRule.At("Tck"), TacklePct = ScoreRule.At("Tck%"), SavePct = ScoreRule.At("xSv%");
     private static void Measure(int figures)
     {
         var w = _who;
@@ -1292,13 +1293,16 @@ internal static class Negotiation
         bool enough = w.Minutes >= League.MinMinutes;
         Figures.Clear();
         var mates = Squad.Players.Where(p => p.Template == t && p.Minutes >= League.MinMinutes && (PayOf(p) is not { } pay || !Same(pay))).OrderByDescending(p => p.Minutes).Take(5).Select(p => (p.Name, V: League.Trusted(p.Values))).ToList();
-        foreach (int m in KeyMeasures(t, League.Measures.Length))
+        // a rate FM left at 0 beside what it counts is unknown, not none (as League.Trusted has it for passes and headers)
+        float At(float[] of, int m) => m == TacklePct ? OfferFigures.Rate(of[m], of[Tackles]) : m == SavePct && of[m] <= 0f ? float.NaN : of[m];
+        var key = KeyMeasures(t, League.Measures.Length);
+        foreach (int m in key.Concat(TalksRule.Also(t.Short).Select(ScoreRule.At).Where(m => !key.Contains(m))))
         {
             if (Figures.Count == figures) break;
-            float v = mine[m];
+            float v = At(mine, m);
             if (float.IsNaN(v) || float.IsInfinity(v)) continue;
-            var f = new DealView.Figure { Label = Spelt(League.Measures[m].Label), Value = Shown(m, v), Pct = enough && w.Pool != null ? League.Pct(t, m, v, w.Pool) : null };
-            foreach (var (name, values) in mates) f.Ours.Add((name, Shown(m, values[m]), League.Pct(t, m, values[m], League.Home)));
+            var f = new DealView.Figure { Label = Spelt(League.Measures[m].Label), Value = Shown(m, v), Per90 = League.Measures[m].Field.EndsWith("Per90"), Pct = enough && w.Pool != null ? League.Pct(t, m, v, w.Pool) : null };
+            foreach (var (name, values) in mates) f.Ours.Add((name, Shown(m, At(values, m)), League.Pct(t, m, At(values, m), League.Home)));
             Figures.Add(f);
         }
         string group = Guards.Group(t.Short);

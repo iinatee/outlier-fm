@@ -73,7 +73,7 @@ internal static class TargetsPlan
             var r = into.Add(new Bx { X = 6, Y = at, W = rw, H = rh - 4, Round = 5, Do = "pos:" + n.At.Key, Pick = "pos:" + n.At.Key, Lit = true });
             float a = rh * 0.22f, b = rh * 0.5f, c = rh * 0.76f;
             Pos(r, 8, a, n.At);
-            Stars(r, rw - 8 - 72, a, new DealRule.Stars(n.Stars * 2, n.Stars * 2), default, "", 72);
+            Stars(r, rw - 8 - 72, a, DealRule.Stars.Halves(n.Stars * 2, n.Stars * 2), default, "", 72);
             T(r, 74, a - 10.5f, rw - 74 - 88, n.At.Title, 15, White, true);
             T(r, 8, b - 9.5f, rw - 16, Brief(n.Why, rw - 16, 13), 13, n.State >= 2 ? 0xF0C674u : Soft);
             int own = RecruitRule.Here(n).Count, dots = Math.Min(own, 8);

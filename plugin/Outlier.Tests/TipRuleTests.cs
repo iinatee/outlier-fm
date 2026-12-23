@@ -56,4 +56,14 @@ public class TipRuleTests
         Assert.Equal(new Spot(300, null, null, H - 630 + Edge), Beside(Side.Left, 300, 630, 700, 805, 700, 716, W, H));
         Assert.Equal(new Spot(300, null, 205 + Edge, null), Beside(Side.Left, 300, 80, 700, 205, 100, 116, W, H));
     }
+
+    // a graph at 82 to 162 of its line: beside it is near enough, the name before it and the words after it are not
+    [Theory]
+    [InlineData(82, true)]
+    [InlineData(162, true)]
+    [InlineData(71, true)]
+    [InlineData(173, true)]
+    [InlineData(40, false)]
+    [InlineData(200, false)]
+    public void AHintOpensAroundItsGraph(float x, bool open) => Assert.Equal(open, Over(x, 82, 162));
 }

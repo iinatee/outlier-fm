@@ -29,8 +29,10 @@ internal static class DealRule
 
     // ---- FM's ability stars
 
-    // FM's star rating, in half stars from 0 to 10: the least and the most it takes a player to be worth (its MinValue and
-    // MaxValue; over 10 for a player rated beside the youth team, whose stars are silver). The default is an unknown one.
+    // FM's star rating, the least and the most it takes a player to be worth (its MinValue and MaxValue). 11 to 20 are half stars
+    // beside the first team, in gold; 1 to 10 half stars beside the youth team, in silver (FMStarRatingTemp.TryDisplayWidget takes
+    // m_nonYouthConfig over 10. Until 0.15 it was read the wrong way round: a squad of silver stars, no Ability line; Nathan
+    // 23 Dec 2026 16:05). The default is an unknown one.
     public readonly struct Stars
     {
         private readonly int _lo, _hi;   // one more than the value, 0: not known
@@ -40,11 +42,13 @@ internal static class DealRule
             this = default;
             if (double.IsNaN(min) || double.IsNaN(max)) return;
             int lo = (int)Math.Round(min), hi = (int)Math.Round(max);
-            Youth = lo > 10 || hi > 10;
-            if (Youth) { lo = Math.Max(lo - 10, 0); hi = Math.Max(hi - 10, 0); }
+            Youth = lo <= 10 && hi <= 10;
+            if (!Youth) { lo = Math.Max(lo - 10, 0); hi = Math.Max(hi - 10, 0); }
             if (lo < 0 || hi < 0 || lo > 10 || hi > 10 || (lo == 0 && hi == 0)) { Youth = false; return; }
             _lo = Math.Min(lo, hi) + 1; _hi = Math.Max(lo, hi) + 1;
         }
+        // of half stars (0 to 10) worked out here, or of something else FM counts in them: in gold
+        public static Stars Halves(double lo, double hi) => hi > 10 || !(hi > 0) ? new Stars(lo, hi) : new Stars(lo + 10, hi + 10);
         public bool Known => _hi > 0;
         // in stars, the middle of what it may be; NaN when unknown
         public double Value => Known ? (_lo + _hi - 2) / 4.0 : double.NaN;
@@ -77,7 +81,20 @@ internal static class DealRule
         return new Verdict { Steps = step, Word = (promises ? Kept : Worth)[step - 1], Tone = (Tone)step };
     }
 
-    private static Line Set(Line l, double points, string word) { l.Points = points; l.Word = word; l.Tone = (Tone)(3 + (int)Math.Round(points)); return l; }
+    // One word, one colour: what is said of the better or the worse half of a judgement has another word at its far end (in 0.15 a
+    // lime "Good" stood over a green one). Short ones: beside a transfer the panel has 229 units for the fact and its word
+    private static readonly Dictionary<string, string> Far = new()
+    {
+        ["Good"] = "Great", ["Low"] = "Very low", ["Fits"] = "Fits well", ["Spare"] = "Surplus", ["Good time"] = "Best time", ["Frees some"] = "Frees a lot",
+        ["Poor"] = "Bad", ["High"] = "Too high", ["Late"] = "Too late", ["Early"] = "Too early",
+    };
+    private static Line Set(Line l, double points, string word)
+    {
+        l.Points = points;
+        l.Tone = points >= 1.5 ? Tone.Great : points >= 0.75 ? Tone.Good : points > -0.75 ? Tone.Fair : points > -1.5 ? Tone.Weak : Tone.Bad;
+        l.Word = l.Tone is Tone.Great or Tone.Bad && Far.TryGetValue(word, out var far) ? far : word;
+        return l;
+    }
 
     private static string N(double v, string f) => v.ToString(f, CultureInfo.InvariantCulture);
     private static string Years(int n) => n == 1 ? "1 year" : n + " years";
@@ -113,7 +130,7 @@ internal static class DealRule
         l.Tip.Add(("Transfer value", lo == hi ? OfferFigures.Short(lo, sign) : $"{OfferFigures.Short(lo, sign)} to {OfferFigures.Short(hi, sign)}"));
         double at = span > 0 ? (t - lo) / span : t < lo ? -1 : t > hi ? 2 : 0.5;
         if (selling)
-            return t > hi * 1.15 ? Set(l, 2, "High") : t > hi ? Set(l, 1, "Good") : at >= 0.35 ? Set(l, 0, "Fair") : t >= lo ? Set(l, -1, "Low") : Set(l, -2, "Too low");
+            return t > hi * 1.15 ? Set(l, 2, "Good") : t > hi ? Set(l, 1, "Good") : at >= 0.35 ? Set(l, 0, "Fair") : t >= lo ? Set(l, -1, "Low") : Set(l, -2, "Too low");
         return t < lo * 0.9 ? Set(l, 2, "Bargain") : at <= 0.35 ? Set(l, 1, "Good") : t <= hi ? Set(l, 0, "Fair") : t <= hi * 1.25 ? Set(l, -1, "High") : Set(l, -2, "Too high");
     }
 
@@ -165,6 +182,15 @@ internal static class DealRule
     }
 
     // FM's own star rating, what our coaches and scouts make of the player beside our squad
+    public static Line Ability(Stars s, IReadOnlyList<Stars> ours, bool selling)
+    {
+        // stars beside the youth team are no measure for the first team's
+        if (s.Youth) return new Line { Label = "Ability", Fact = $"{N(s.Value, "0.#")}{(s.Value == 1 ? " star" : " stars")}, youth scale", Note = "FM rates this player beside your youth team, so these stars can't be set against the first team's." };
+        return Ability(s.Value, ours.Select(o => o.Youth ? double.NaN : o.Value).ToList(), selling);
+    }
+    // how far a player may still come, in stars; NaN where the two aren't on one scale
+    public static double Room(Stars now, Stars oneDay) => now.Youth == oneDay.Youth ? oneDay.Value - now.Value : double.NaN;
+
     public static Line Ability(double stars, IReadOnlyList<double> ours, bool selling)
     {
         var l = Among("Ability", stars, ours, 0, 5, StarSteps, selling);
@@ -220,9 +246,9 @@ internal static class DealRule
         double top = ours.Max(), mid = ours.OrderBy(v => v).ElementAt(ours.Count / 2);
         l.Tip.Add(("Your highest", OfferFigures.Exact(top, sign)));
         int above = ours.Count(v => v > wage + 0.5);
-        l.Fact = above > 0 ? $"{OfferFigures.Nth(above + 1)} highest of {ours.Count + 1}" : wage <= top + 0.5 ? "The same as your highest" : $"{OfferFigures.Short(wage - top, sign)} above the others";
+        l.Fact = above > 0 ? $"{OfferFigures.Nth(above + 1)} highest of {ours.Count + 1}" : wage <= top + 0.5 ? "The same as your highest" : $"{OfferFigures.Short(wage - top, sign)} above yours";
         double p = wage > top * 2 ? -2 : wage > top * 1.15 ? -1 : wage > mid ? 0 : 1;
-        if (selling) return Set(l, -p, p <= -1 ? "Frees a lot" : p <= 0 ? "Fair" : "Small");
+        if (selling) return Set(l, -p, p <= -1 ? "Frees some" : p <= 0 ? "Fair" : "Small");
         return Set(l, p, p <= -1 ? "High" : p <= 0 ? "Fair" : "Low");
     }
 
@@ -264,12 +290,12 @@ internal static class DealRule
         if (!double.IsNaN(then)) { l.Tip.Add(("Age then", N(then, "0"))); l.Tip.Add(("Best years until", last.ToString(CultureInfo.InvariantCulture))); }
         double over = double.IsNaN(then) ? 0 : then - last;   // years past the best ones when it ends
         int more = was > 0 ? to - was : 0;
-        if (was > 0 && more == 0) { l.Fact = $"{end}, as it is now"; return Set(l, over > 2 ? -1 : 0, "No gain"); }
+        if (was > 0 && more == 0) { l.Fact = $"{end}, as it is now"; return over > 2 ? Set(l, -1, "Long") : Set(l, 0, "No gain"); }
         if (was > 0)
         {
             string much = Math.Abs(more) % 12 == 0 ? Years(Math.Abs(more) / 12) : Math.Abs(more) < 12 ? Months(Math.Abs(more)) : N(Math.Abs(more) / 12.0, "0.#") + " years";
             l.Fact = $"{much} {(more > 0 ? "more" : "less")}, to {to / 12}";
-            if (more < 0) return Set(l, over > 0 ? 0 : -1, "Shorter");
+            if (more < 0) return over > 0 ? Set(l, 0, "Fair") : Set(l, -1, "Shorter");
         }
         else l.Fact = double.IsNaN(then) ? end : $"{end}, at {N(then, "0")}";
         return over <= 0 ? Set(l, 2, "Good") : over <= 1 ? Set(l, 1, "Good") : over <= 3 ? Set(l, -1, "Long") : Set(l, -2, "Too long");

@@ -79,8 +79,8 @@ internal static class RecruitDraw
     // FM's two-tone stars: what a player is worth now, and in the second tone what the player may become
     internal static DealRule.Stars Both(DealRule.Stars now, DealRule.Stars could)
     {
-        if (!could.Known || could.Value <= now.Value) return new DealRule.Stars(Half(now.Value), Half(now.Value));
-        return new DealRule.Stars(Half(now.Value), Half(could.Value));
+        if (!could.Known || could.Value <= now.Value) return DealRule.Stars.Halves(Half(now.Value), Half(now.Value));
+        return DealRule.Stars.Halves(Half(now.Value), Half(could.Value));
         static double Half(double v) => Math.Round(v * 2);
     }
 

@@ -41,7 +41,7 @@ internal static class ScoutingPlan
             var r = Of(q); bool bad = r.Count == 0 && q.State >= 2 && f.FoundIn;
             var b = t.Add(new Bx { X = at, Y = 50, W = bw, H = bh, Fill = bad ? 0x2A1B22u : 0x1F2935u, Edge = bad ? 0xB5474Eu : 0x313E4Du, Round = 6, Do = "need:" + q.At.Key, Lit = true });
             Pos(b, 10, 20, q.At);
-            if (!double.IsNaN(q.Stars)) Stars(b, bw - 2 - 10 - 72, 20, new DealRule.Stars(q.Stars * 2, q.Stars * 2));
+            if (!double.IsNaN(q.Stars)) Stars(b, bw - 2 - 10 - 72, 20, DealRule.Stars.Halves(q.Stars * 2, q.Stars * 2));
             int room = Math.Max(1, (int)((bw - 22) / 31)), show = r.Count <= room ? r.Count : room - 1;
             for (int i = 0; i < show; i++) Grade(b, 10 + i * 31, 53, r[i].Grade);
             if (r.Count > show) T(b, 10 + show * 31, 44, 34, $"+{r.Count - show}", 13, Soft);
