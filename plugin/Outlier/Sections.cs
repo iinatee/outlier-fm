@@ -160,6 +160,7 @@ internal static class Sections
         {
             st.SecItems = items;
             st.SecCats = st.CatOf.Count;
+            TileRows.Seen(st.Grid, items);
             // Which section each tile is in, by its title.
             var cats = new List<string>();
             int matched = 0;

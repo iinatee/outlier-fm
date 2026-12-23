@@ -1,15 +1,20 @@
 /* Edit Search on one page (editsearch.py). What FM's classes give is not repeated here, and sizes are in the templates:
    these are only the colours that change with what is set. */
 
-/* A position on the pitch: its name on a dark plate, blue once it is picked */
+/* A position on the pitch: quiet until it is picked */
 .olr-es-off {
-    background-color: #1B2B3A;
-    border-color: rgba(190, 215, 235, 0.45);
+    background-color: #14232B;
+    border-color: rgba(190, 215, 235, 0.26);
+}
+
+.olr-es-off .olr-es-name {
+    color: #B5C2CF;
 }
 
 .olr-es-on {
     background-color: #4F7FB3;
-    border-color: #CFE2F7;
+    border-color: #A9CBEF;
+    -unity-font-style: bold;
 }
 
 /* An attribute that is ticked: the whole row */
