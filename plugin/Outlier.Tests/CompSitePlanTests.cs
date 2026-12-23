@@ -227,4 +227,32 @@ public class CompSitePlanTests
         CompGame G(string a, string b, string day) => new() { Home = new Named(a), Away = new Named(b), Day = day };
         Assert.Equal(2, CompSitePlan.Once(new[] { G("A", "B", "1/1/2030"), G("A", "B", "1/1/2030"), G("B", "A", "8/1/2030"), G("", "B", "1/1/2030") }).Count);
     }
+
+    // Nathan 23 Dec 14:19: his Champions League stayed FM's: a cup's table stands in an unnamed box
+    [Fact]
+    public void AnUnnamedBoxRoundTheTableIsLookedThrough()
+    {
+        Assert.True(CompSitePlan.Between("")); Assert.True(CompSitePlan.Between(null));
+        Assert.False(CompSitePlan.Between("Container"));
+        Assert.Equal("-\u00a341.5M", CompSitePlan.Minus("(\u00a341.5M)")); Assert.Equal("\u00a35M", CompSitePlan.Minus("\u00a35M"));
+    }
+
+    // 74 deals, and FM gave the clubs without their names: not "No transfers yet"
+    [Fact]
+    public void ClubsWithoutNamesAreNotNoTransfers()
+    {
+        var f = Comps.League(); f.Deals.Clear(); f.DealsIn = true; f.Deals.Add(new CompDeals());
+        var all = All(CompSitePlan.Build(f, 2061, 889)).Select(b => b.Text).ToList();
+        Assert.Contains("Transfers not known", all); Assert.DoesNotContain("No transfers yet", all);
+    }
+
+    // 0.14: "xG against" named the club with the most, beside lists that name the best
+    [Fact]
+    public void TheLeastExpectedAgainstIsNamedOnlyFromTheWholeList()
+    {
+        CompLead L(string n, string v) => new() { Who = new Named(n), Value = v };
+        var rows = new System.Collections.Generic.List<CompLead> { L("Go Ahead Eagles", "12.79"), L("AZ", "4.85"), L("Ajax", "6.10") };
+        Assert.Equal("AZ", CompSitePlan.Least(rows, 3).Who.Name);
+        Assert.Null(CompSitePlan.Least(rows, 18));
+    }
 }
