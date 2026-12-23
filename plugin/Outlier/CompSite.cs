@@ -45,6 +45,7 @@ internal static class CompSite
         public int Chosen = -1, Current = -1, Named, Listed; public float NamedAt;   // FM's rows of the rounds that have a name so far, since when, and how many the strip was made of
         public readonly List<CompGame>[] Games = { new(), new(), new() };
         public readonly List<Figure> Teams = new();
+        public readonly SortedDictionary<int, string> Heads = new();   // of the players' figures, by FM's number
         public readonly Named HoldClub = new(), HoldNation = new(), Nation = new() { Kind = 3 };
         public string World = "", Continent = "", Venue = "", Entry = "", Hosts = "";
         public double Rep = double.NaN; public bool Enters, International, Unbegun, MoreGames;
@@ -499,6 +500,8 @@ internal static class CompSite
             var l = new CompList { Title = title, Aside = f.Players.Count == 0 ? "Players" : "" };
             f.Players.Add(l);
             var at = At(type);
+            // FM's own heading of the figure it gives (its own lists show it): should the number stand for another one, the list says which
+            a.Text(r.Comp, "PlayerStats.StatValueHeaderLong", s => { r.Heads[type] = s; if (!s.Equals(title, StringComparison.OrdinalIgnoreCase) && s != "") l.Title = s; }, false, at);
             a.List(r.Comp, "PlayerStats.Players", rows =>
             {
                 l.In = true; l.Rows.Clear();
@@ -642,7 +645,7 @@ internal static class CompSite
         r.Final = r.F.Settled = true; r.A.Version++;
         Whole(r);
         if (r == _r) Keep(r);
-        if (_pages < 10) Note($"{r.F.Comp.Name}: all in after {(now - r.From) * 1000:0} ms ({r.A.Count} asks; stage '{r.StageName}' of kind {r.Type}; {r.F.Table.Count} teams, zones {string.Join(", ", r.F.Zones.Select(z => z.Id + " " + z.Name))}; {r.F.Games.Count} matches; team figures {string.Join(", ", r.Teams.Select(g => g.Type + " " + g.Head))}; {r.F.Deals.Count} clubs' transfers; {r.F.News.Count} stories; not answered: {r.A.Missing})");
+        if (_pages < 10) Note($"{r.F.Comp.Name}: all in after {(now - r.From) * 1000:0} ms ({r.A.Count} asks; stage '{r.StageName}' of kind {r.Type}; {r.F.Table.Count} teams, zones {string.Join(", ", r.F.Zones.Select(z => z.Id + " " + z.Name))}; {r.F.Games.Count} matches; players' {string.Join(", ", r.Heads.Select(h => h.Key + " " + h.Value))}; team figures {string.Join(", ", r.Teams.Select(g => g.Type + " " + g.Head))}; {r.F.Deals.Count} clubs' transfers; {r.F.News.Count} stories; not answered: {r.A.Missing})");
     }
 
     // The best a 90 in your own division, from Outlier's league read
