@@ -82,3 +82,13 @@ def test_what_is_left_over_and_never_read_is_no_fault(monkeypatch):
     def change(r, t):
         r[1]['m_Children'].pop(); r[102]['Binding']['m_direct']['Path']['m_path'] = 'left.over'
     assert found(monkeypatch, edit(change)) == []
+
+
+@pytest.mark.parametrize('change, says', [
+    (lambda r, t: r[102]['Binding'].update(m_kind=1, m_direct={'Path': {'m_path': 'person.Agent'}}), "SIVisible.Binding reads 'agent'"),
+    (lambda r, t: (r[1]['m_Children'].pop(), r[3]['m_Children'].append({'rid': 4}), r[4].update(m_Parent={'rid': 3})), 'star stands in BindableSwitchElement'),
+])
+def test_what_fm_never_does_itself_is_listed_to_look_at(monkeypatch, change, says):
+    monkeypatch.setattr(T, 'objects', lambda folder: [('b.bundle', 'Page', FMS if folder == 'fm' else edit(change), 5)])
+    asked = []; T.faults(*T.learn('fm'), 'ours', asked)
+    assert says in [why for why, *_ in asked]
