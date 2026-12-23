@@ -16,7 +16,7 @@ namespace Outlier;
 //  * "Both sides in the league" in Upcoming Match's empty right (OppLeague; taken out in 0.10.18);
 //  * Upcoming Match's summary on one line under the rule (its heading on the left);
 //  * Manager Information's two rows in the same four columns, the first 200 wide;
-//  * Notable Players in three equal columns, each caption, icon and figure on one line;
+//  * Notable Players in three columns, each caption, icon and figure on one line;
 //  * Fixture Schedule's rows with the competition's badge only (no name), so the clubs' names are whole.
 // 0.10.15 (Nathan 22 Dec 18:51 on 0.10.14: "Bugged"; his picture): FM's columns carry an inline "flex: 1 0 0", whose
 // basis 0 beat the widths given here, so "Preferred Formation", "Top Goalscorer" and "Most Assists" had no width and ran
@@ -202,7 +202,7 @@ internal static class OppPage
         if (row == null) { Note("notable: FM's three columns not found: FM's own look kept"); return true; }
         row.hierarchy.parent.style.alignSelf = Align.Stretch;
         Watch("notable", row.hierarchy.parent, "frame", Unset.AlignSelf);
-        Columns("notable", row, Array.Empty<float>(), 10f);
+        Columns("notable", row, new[] { 182f, 182f }, 10f);   // 0.10.23: the third, with the longest caption, has the rest (three equal ones wrapped it and pushed its player up)
         for (int i = 0; i < 3; i++)
         {
             var c = row.hierarchy[i];
@@ -210,11 +210,12 @@ internal static class OppPage
             c.style.flexWrap = Wrap.Wrap;
             c.style.alignItems = Align.Center;
             c.style.alignContent = Align.FlexStart;
+            c.style.alignSelf = Align.FlexStart;   // 0.10.23: the three men level, whatever their icons' heights
             Watch("notable", c, $"column {i + 1}", Unset.Wrapping);
             c.hierarchy[0].style.width = Length.Percent(100);
             Watch("notable", c.hierarchy[0], $"column {i + 1}'s player", Unset.Width);
             var cap = c.hierarchy[1];
-            cap.style.marginRight = 8;
+            cap.style.marginRight = 6;
             cap.style.flexShrink = 0;
             Watch("notable", cap, $"column {i + 1}'s caption", Unset.Caption);
         }
@@ -350,7 +351,7 @@ internal static class OppPage
                         s.marginLeft = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; break;
                     case Unset.Row: s.alignSelf = StyleKeyword.Null; s.flexDirection = StyleKeyword.Null; s.justifyContent = StyleKeyword.Null; break;
                     case Unset.AlignSelf: s.alignSelf = StyleKeyword.Null; break;
-                    case Unset.Wrapping: s.flexDirection = StyleKeyword.Null; s.flexWrap = StyleKeyword.Null; s.alignItems = StyleKeyword.Null; s.alignContent = StyleKeyword.Null; break;
+                    case Unset.Wrapping: s.alignSelf = StyleKeyword.Null; s.flexDirection = StyleKeyword.Null; s.flexWrap = StyleKeyword.Null; s.alignItems = StyleKeyword.Null; s.alignContent = StyleKeyword.Null; break;
                     case Unset.Width: s.width = StyleKeyword.Null; break;
                     case Unset.Caption: s.marginRight = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; break;
                     case Unset.Display: s.display = StyleKeyword.Null; break;
