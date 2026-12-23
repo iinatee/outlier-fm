@@ -133,6 +133,7 @@ internal static class MatchLoadFade
             CompPage.NewSave();
             TacticCheck.NewSave();   // 0.10.21
             OppShape.NewSave();   // 0.10.23
+            Marks.NewSave();   // 0.12
             PitchNames.NewSave();   // 0.10.23
             InstructionData.NewSave();
             SetPieceNames.NewSave();

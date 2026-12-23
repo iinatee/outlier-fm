@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PPitchNames = t => PitchNames.Tick(t), PInstructionData = t => InstructionData.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PInstructionData = t => InstructionData.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -90,6 +90,7 @@ internal static class Probe
             Run("profilefill", PProfileFill, t);
             Run("charttint", PChartTint, t);
             Run("rail", PRail, t);   // 0.10.17: the page list down the left
+            Run("marks", PMarks, t);   // 0.12: its bookmarks in categories
             Run("menus", PMenus, t);   // the details on open drop-down and right-click menus
             Run("tip", PTip, t);
             Run("expand", PExpand, t);

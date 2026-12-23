@@ -22,7 +22,8 @@ namespace Outlier;
 //  * Messages: how many are unread, in a small red pill (0.10.23).
 //  * The bookmarks are FM's own list, under the main pages (navigation.py). It takes the height that is left and scrolls; when
 //    its rows need less, it gets just that.
-//  * The last pages visited, under the bookmarks when there is room for two or more. FM keeps them for its Back button; a
+//    0.12: in categories, with pages of his own among them (Marks.cs); FM's list then lies hidden under those.
+//  * The last pages visited, under FM's own list when there is room for two or more (not under the categories). FM keeps them for its Back button; a
 //    click asks FM to go back to one. (Never shown up to 0.10.20: the room was measured under an element that filled the list.)
 // Without the list in FM's files (the old bars), nothing here does anything.
 internal static class Rail
@@ -68,9 +69,10 @@ internal static class Rail
         __result = true;
     }
 
-    private static void HistoryPostfix(PanelHistoryManager __instance)
+    private static void HistoryPostfix(PanelHistoryManager __instance, int __0)
     {
         _history = __instance;
+        Marks.Turned(__instance, __0);                   // 0.12: the page a new bookmark would be
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         Menus.Turned();
     }
@@ -113,6 +115,7 @@ internal static class Rail
         _parts = -1;
         var name = _bar.Q(null, "main-nav-secondary-bar"); _nameEnd = name == null || name.hierarchy.childCount < 2 ? null : name.hierarchy[name.hierarchy.childCount - 1];
         if (_pages == null || _list == null) Note("the bookmarks were not found under the pages: no recent pages");
+        else Marks.Take(_marks, _list);                  // 0.12: in categories
         Facts();
     }
 
@@ -128,6 +131,18 @@ internal static class Rail
 
     // Pages stand beside the list (olr-railed): not in matches, team selection and full-screen pages.
     public static bool Beside => _on;
+    // The open main page, as the bar has it
+    internal static string PageName
+    {
+        get { try { var b = _bar?.Q(null, "main-nav-secondary-bar"); return b == null || b.hierarchy.childCount == 0 ? "" : First(b.hierarchy[0], 0)?.text ?? ""; } catch { return ""; } }
+    }
+    private static TextElement First(VisualElement e, int d)
+    {
+        if (e == null || d > 6 || e.style.display == DisplayStyle.None) return null;
+        if (e.TryCast<TextElement>() is { } t && !string.IsNullOrWhiteSpace(t.text)) return t;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (First(e.hierarchy[i], d + 1) is { } x) return x;
+        return null;
+    }
 
     private static bool Up(VisualElement e)
     {
@@ -170,6 +185,7 @@ internal static class Rail
     private static bool Room()
     {
         if (_pages == null || _list == null || _height < 0f) return false;
+        if (Marks.On) return false;                      // 0.12: the categories fill what is left, and scroll
         float room = _height - 8f - _pages.layout.height - MarkTop, list = _list.layout.height;
         if (float.IsNaN(room) || float.IsNaN(list)) return false;
         float want = 0f;
@@ -331,7 +347,7 @@ internal static class Rail
     private static void Recent()
     {
         var m = _history;
-        if (m == null || _rail?.panel == null || _pages == null) return;
+        if (m == null || _rail?.panel == null || _pages == null || Marks.On) return;
         var rows = new List<(string, int)>();
         int most = RailRoom.Recent(_free, TitleH, RowH, Most);   // no more than fit under the bookmarks
         try
