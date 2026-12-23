@@ -60,14 +60,13 @@ internal static class TileRows
         }
         try
         {
-            if (items == null || !Ours(__instance)) return true;
-            int n = Fm.N(items);
+            if (!Ours(__instance)) return true;
             if (!Grids.TryGetValue(__instance.Pointer, out var s)) Grids[__instance.Pointer] = s = new Grid { G = __instance };
-            Fm.Release(s.Asks);
+            Fm.Release(s.Asks);                                 // whatever comes now, a list still held is out of date
             s.Asks.Clear();
             s.Titles.Clear();
             s.Held = null;
-            int turn = ++s.Turn;
+            int turn = ++s.Turn, n = items == null ? 0 : Fm.N(items);
             if (n < 2) return true;
             s.Left = n;
             s.Held = items;
