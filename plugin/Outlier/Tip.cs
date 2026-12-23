@@ -34,6 +34,10 @@ internal static class Tip
         public TipRule.Side Side;
         public VisualElement Free, Along;
         public Rect? Below;         // 0.15: stands under this place on the screen, not beside the pointer (it covered what one was reading)
+        // after 0.17 (Nathan 23 Dec 18:27: "Pros and cons need to be less flashy when the mouse runs across them, same with form"):
+        // which of an element's small things the mouse is on. With it the tip comes once the mouse has stayed on that one, and fades
+        // in; a mouse passing over them shows none
+        public string Rest;
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
@@ -60,6 +64,9 @@ internal static class Tip
     private static bool _boxShown;   // 0.7.81: the tip's display as last set here (reading it back made two wrappers a frame)
     private static int _shownKey = int.MinValue;
     private static float _sweepAt;
+    private const float Stay = 0.3f, Come = 0.12f;
+    private static readonly RailRest Rested = new(Stay);
+    private static float _comeAt = -1f;          // when the tip that is fading in began to; below 0: none is
     private static bool _broken;
     private static int _notes;
 
@@ -174,6 +181,8 @@ internal static class Tip
             return;
         }
         if (float.IsNaN(pos.x) || float.IsInfinity(pos.x)) { Hide(); return; }
+        if (Rested.Due(now)) _gen++;             // the mouse has stayed: a look, though nothing moved
+        if (_comeAt >= 0f) Coming(now);
         // 0.7.81 (0.7.80 run: 99-120 ms a minute on a still Data Hub page, hit-testing its 32 graphs every frame): the mouse
         // where it was, over the same panel, nothing at all changed on that panel since the last look (its version counts
         // every style, layout, text, picking and hierarchy change, the tip's own included) and no target or button added
@@ -192,6 +201,7 @@ internal static class Tip
     private static void Look(Vector2 pos, IntPtr ptrPanel)
     {
         TickHots(pos, ptrPanel);
+        bool waits = false;
 
         foreach (var t in Targets.Values)
         {
@@ -208,10 +218,13 @@ internal static class Tip
             try { info = t.Hit(local, el.contentRect); }
             catch (Exception e) { if (_notes++ < 10) Out.Line("tip: hit test failed: " + e.Message); continue; }
             if (info == null) continue;
+            if (info.Rest != null) { waits = true; if (!Rested.On(el.Pointer + info.Rest, Time.realtimeSinceStartup)) break; }
             _ownerEl = el;
             Show(panel, info, pos, el.Pointer);
+            if (!waits) Rested.On("", 0f);
             return;
         }
+        if (!waits) Rested.On("", 0f);
         Hide();
     }
 
@@ -273,11 +286,18 @@ internal static class Tip
         if (root.hierarchy.IndexOf(_box) != root.hierarchy.childCount - 1) _box.BringToFront();
 
         int key = Key(info);
-        if (key != _shownKey || owner != _shownFor)
+        bool fresh = key != _shownKey || owner != _shownFor;
+        if (fresh)
         {
             _shownKey = key;
             _shownFor = owner;
             Fill(info);
+        }
+        if (!_boxShown || fresh)
+        {
+            bool soft = info.Rest != null && Fade.Enabled;
+            _comeAt = soft ? Time.realtimeSinceStartup : -1f;
+            _box.style.opacity = soft ? 0f : 1f;
         }
         _box.style.display = DisplayStyle.Flex;
         _boxShown = true;
@@ -356,6 +376,13 @@ internal static class Tip
 
     // 0.7.81: the tip's box (Show keeps it last in its panel's root; Finance's marker sits just under it)
     internal static IntPtr BoxPtr { get { try { return _box == null ? IntPtr.Zero : _box.Pointer; } catch { return IntPtr.Zero; } } }
+
+    private static void Coming(float now)
+    {
+        float t = Mathf.Clamp01((now - _comeAt) / Come);
+        if (t >= 1f || !_boxShown) _comeAt = -1f;
+        if (_boxShown) _box.style.opacity = t;
+    }
 
     private static void Hide()
     {
