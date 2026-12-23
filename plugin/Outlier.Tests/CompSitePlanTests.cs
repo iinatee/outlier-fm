@@ -195,6 +195,7 @@ public class CompSitePlanTests
     [InlineData("Roda JC Kerkrade enter the Second Round on 30/11/2033", "Enter in the Second Round, 30 Nov")]
     [InlineData("Barcelona enter the Round of 32 on 20/1/2026.", "Enter in the Round of 32, 20 Jan")]
     [InlineData("Roda JC Kerkrade enter the Third Round", "Enter in the Third Round")]
+    [InlineData("Roda JC Kerkrade enter Second Round on 30/11/2033", "Enter in the Second Round, 30 Nov")]
     [InlineData("Roda were knocked out", "Roda were knocked out")]
     [InlineData(null, "")]
     public void YourPlaceIsSaidShortly(string s, string said) => Assert.Equal(said, CompSitePlan.Entry(s));

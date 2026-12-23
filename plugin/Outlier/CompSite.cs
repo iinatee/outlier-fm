@@ -28,7 +28,7 @@ internal static class CompSite
 
     // A round of a cup: FM's row for it, and where its stage is in that ("Stage." or the row itself)
     private sealed class Round { public CompRound R = new(); public TypedValue Src; public string Pre = ""; public double Type = double.NaN; public bool Asked; public string First = "", Name = "", Inner = ""; public double Type2 = double.NaN; }
-    private sealed class Tie { public CompTie T = new(); public double H = double.NaN, A = double.NaN, AggH = double.NaN, AggA = double.NaN; public bool Agg, PensH, PensA; public string HomeFrom = "", AwayFrom = "", Day = "", Time = ""; public bool Divisions, Nations; public Named HomeDiv = new(), AwayDiv = new(), HomeNat = new(), AwayNat = new(); }
+    internal sealed class Tie { public CompTie T = new(); public double H = double.NaN, A = double.NaN, AggH = double.NaN, AggA = double.NaN; public bool Agg, PensH, PensA; public string HomeFrom = "", AwayFrom = "", Day = "", Time = ""; public bool Divisions, Nations; public Named HomeDiv = new(), AwayDiv = new(), HomeNat = new(), AwayNat = new(); }
     private sealed class Figure { public int Type; public string Head = ""; public readonly CompList L = new(); }
 
     private sealed class Reading
@@ -358,6 +358,7 @@ internal static class CompSite
         r.Picked = true;
         var a = r.A; var f = r.F; var s = r.Stage;
         a.Text(s, "Name", x => r.StageName = x);
+        a.Text(s, "StageName", x => { if (r.StageName == "") r.StageName = x; }, false);
         a.Num(s, "StageType", n =>
         {
             if (r.Type >= 0) return;
@@ -411,6 +412,7 @@ internal static class CompSite
     }, most: 24);
 
     // The strip's rounds: FM's whole list where it names them, else those that have been drawn; the page's own always among them
+    private const string Unnamed = "This round";
     private static void Order(Reading r)
     {
         static string Of(Round q) => q.Inner != "" ? q.Inner : q.Name;
@@ -425,7 +427,7 @@ internal static class CompSite
             o.Add(q);
         }
         int at = o.FindIndex(q => Of(q) == r.StageName);
-        if (at < 0) { o.Add(new Round { Src = r.Stage, Name = r.StageName, R = new CompRound { Name = r.StageName == "" ? "This round" : r.StageName } }); at = o.Count - 1; }
+        if (at < 0) { o.Add(new Round { Src = r.Stage, Name = r.StageName, R = new CompRound { Name = r.StageName == "" ? Unnamed : r.StageName } }); at = o.Count - 1; }
         else { o[at].Src = r.Stage; o[at].Pre = ""; }
         r.Rounds.Clear(); r.Rounds.AddRange(o);
         r.Current = r.Chosen = at;
@@ -439,36 +441,57 @@ internal static class CompSite
         var q = r.Rounds[at];
         q.Asked = true;
         var a = r.A; var ties = r.Ties[q.R] = new List<Tie>();
-        a.List(q.Src, q.Pre + "CupTies", rows =>
+        Read(a, q.Src, q.Pre + "CupTies", ties, () => q.R.In = true);
+    }
+
+    // The ties of a stage of FM's, for its own page too (CompTable)
+    internal static void Read(ClubAsk a, TypedValue stage, string path, List<Tie> ties, Action come) => a.List(stage, path, rows =>
+    {
+        come(); ties.Clear();
+        foreach (var row in rows)
         {
-            q.R.In = true; ties.Clear();
-            foreach (var row in rows)
+            var t = new Tie();
+            ties.Add(t);
+            Team(a, row, "HomeTeam.Team", t.T.Home, false); Team(a, row, "AwayTeam.Team", t.T.Away, false);
+            a.Text(row, "HomeTeam.PreviousStage.Name", s => t.HomeFrom = s, false); a.Text(row, "AwayTeam.PreviousStage.Name", s => t.AwayFrom = s, false);
+            a.Ask(row, "ShowTeamDivisions", v =>
             {
-                var t = new Tie();
-                ties.Add(t);
-                Team(r.A, row, "HomeTeam.Team", t.T.Home, false); Team(r.A, row, "AwayTeam.Team", t.T.Away, false);
-                a.Text(row, "HomeTeam.PreviousStage.Name", s => t.HomeFrom = s, false); a.Text(row, "AwayTeam.PreviousStage.Name", s => t.AwayFrom = s, false);
-                a.Ask(row, "ShowTeamDivisions", v =>
-                {
-                    if (t.Divisions || !ClubAsk.Yes(v)) return;
-                    t.Divisions = true;
-                    Team(r.A, row, "HomeTeam.Team.Division", t.HomeDiv, false); Team(r.A, row, "AwayTeam.Team.Division", t.AwayDiv, false);
-                }, false);
-                a.Ask(row, "ShowTeamNations", v =>
-                {
-                    if (t.Nations || !ClubAsk.Yes(v)) return;
-                    t.Nations = true;
-                    a.Named(row, "HomeTeam.Team.Nation", t.HomeNat, 3, false); a.Named(row, "AwayTeam.Team.Nation", t.AwayNat, 3, false);
-                }, false);
-                a.Num(row, "ScoreType", n => t.T.Over = n != 0);
-                a.Num(row, "HomeScore", n => t.H = n, false); a.Num(row, "AwayScore", n => t.A = n, false);
-                a.Ask(row, "DisplayAggregateScore", v => t.Agg = ClubAsk.Yes(v), false);
-                a.Num(row, "AggregateHomeScore", n => t.AggH = n, false); a.Num(row, "AggregateAwayScore", n => t.AggA = n, false);
-                a.Text(row, "HomeResultType", s => t.PensH = s.Trim().Equals("p", StringComparison.OrdinalIgnoreCase), false); a.Text(row, "AwayResultType", s => t.PensA = s.Trim().Equals("p", StringComparison.OrdinalIgnoreCase), false);
-                a.Ask(row, "Fixture.FixtureDate", v => t.Day = ClubRead.Day(ClubAsk.Str(v)), false);
-                a.Text(row, "Fixture.KickoffTime", s => t.Time = s, false);
-            }
-        }, most: 64);
+                if (t.Divisions || !ClubAsk.Yes(v)) return;
+                t.Divisions = true;
+                Team(a, row, "HomeTeam.Team.Division", t.HomeDiv, false); Team(a, row, "AwayTeam.Team.Division", t.AwayDiv, false);
+            }, false);
+            a.Ask(row, "ShowTeamNations", v =>
+            {
+                if (t.Nations || !ClubAsk.Yes(v)) return;
+                t.Nations = true;
+                a.Named(row, "HomeTeam.Team.Nation", t.HomeNat, 3, false); a.Named(row, "AwayTeam.Team.Nation", t.AwayNat, 3, false);
+            }, false);
+            a.Num(row, "ScoreType", n => t.T.Over = n != 0);
+            a.Num(row, "HomeScore", n => t.H = n, false); a.Num(row, "AwayScore", n => t.A = n, false);
+            a.Ask(row, "DisplayAggregateScore", v => t.Agg = ClubAsk.Yes(v), false);
+            a.Num(row, "AggregateHomeScore", n => t.AggH = n, false); a.Num(row, "AggregateAwayScore", n => t.AggA = n, false);
+            a.Text(row, "HomeResultType", s => t.PensH = s.Trim().Equals("p", StringComparison.OrdinalIgnoreCase), false); a.Text(row, "AwayResultType", s => t.PensA = s.Trim().Equals("p", StringComparison.OrdinalIgnoreCase), false);
+            a.Ask(row, "Fixture.FixtureDate", v => t.Day = ClubRead.Day(ClubAsk.Str(v)), false);
+            a.Text(row, "Fixture.KickoffTime", s => t.Time = s, false);
+        }
+    }, most: 64);
+
+    // What follows for one tie from FM's answers. False: neither side is known
+    internal static bool Whole(Tie t, CompFacts f)
+    {
+        var o = t.T;
+        // a side not known yet: the round it comes from
+        if (!o.Home.Is && t.HomeFrom != "") o.Home.Name = o.Home.Raw = t.HomeFrom;
+        if (!o.Away.Is && t.AwayFrom != "") o.Away.Name = o.Away.Raw = t.AwayFrom;
+        if (!o.Home.Is && !o.Away.Is) return false;
+        o.HomeOf = t.Divisions ? t.HomeDiv : t.HomeNat; o.AwayOf = t.Divisions ? t.AwayDiv : t.AwayNat;
+        o.HomeIsOurs = f.IsUs(o.Home); o.Ours = o.HomeIsOurs || f.IsUs(o.Away);
+        if (t.Day != "") { o.Day = t.Day; o.Time = t.Time; }
+        // FM gives a tie no match of its own before it is played (0.15's log: no day for any of 27): the competition's fixtures have it
+        else if (!o.Over) CompSitePlan.Dated(o, f.Games);
+        if (o.Over) (o.Main, o.Under, o.Won) = CompSitePlan.Decided(t.H, t.A, t.Agg, t.AggH, t.AggA, t.PensH, t.PensA);
+        else (o.Main, o.Under) = o.Time != "" ? (o.Time, CompSitePlan.Date(o.Day)) : o.Day != "" ? (CompSitePlan.Date(o.Day), "") : ("v", "");
+        return true;
     }
 
     private static void Rounds(Reading r)
@@ -482,17 +505,12 @@ internal static class CompSite
             if (ties != null) foreach (var t in ties)
             {
                 var o = t.T;
-                // a side not known yet: the round it comes from
-                if (!o.Home.Is && t.HomeFrom != "") o.Home.Name = o.Home.Raw = t.HomeFrom;
-                if (!o.Away.Is && t.AwayFrom != "") o.Away.Name = o.Away.Raw = t.AwayFrom;
-                if (!o.Home.Is && !o.Away.Is) continue;
-                o.HomeOf = t.Divisions ? t.HomeDiv : t.HomeNat; o.AwayOf = t.Divisions ? t.AwayDiv : t.AwayNat;
-                o.HomeIsOurs = f.IsUs(o.Home); o.Ours = o.HomeIsOurs || f.IsUs(o.Away);
-                if (o.Over) (o.Main, o.Under, o.Won) = CompSitePlan.Decided(t.H, t.A, t.Agg, t.AggH, t.AggA, t.PensH, t.PensA);
-                else (o.Main, o.Under) = t.Time != "" ? (t.Time, CompSitePlan.Date(t.Day)) : (CompSitePlan.Date(t.Day), "");
+                if (!Whole(t, f)) continue;
                 q.R.Ties.Add(o);
             }
             if (q.R.Ties.Count > 0) q.R.Count = q.R.Ties.Count;
+            // FM names no round of some cups (the KNVB Beker in 0.15): their matches do
+            if (q.R.Name == Unnamed && (r.StageName != "" ? r.StageName : CompSitePlan.Called(q.R.Ties, f.Games)) is { Length: > 0 } called) q.R.Name = called;
             q.R.Over = q.R.Ties.Count > 0 ? q.R.Ties.All(t => t.Over) : i < r.Current;
             string day = ties?.Where(t => !t.T.Over && t.Day != "").OrderBy(t => ClubRead.DayNumber(t.Day)).Select(t => CompSitePlan.Date(t.Day)).FirstOrDefault() ?? (q.First == "" ? "" : "draw " + CompSitePlan.Date(q.First));
             q.R.Said = i == r.Rounds.Count - 1 && r.Venue != "" ? day == "" ? r.Venue : $"{day}, {r.Venue}" : day;
@@ -674,7 +692,7 @@ internal static class CompSite
         if (with.Count + without.Count > 0)
             foreach (var (title, rows) in new[] { ("With the ball", with), ("Without the ball", without) })
             {
-                var l = new CompList { Title = title, Aside = "per 90", In = true };
+                var l = new CompList { Title = title, Aside = "per 90, all competitions", In = true };
                 r.F.Per90.Add(l);
                 foreach (var (label, value, who) in rows)
                 {
@@ -702,8 +720,8 @@ internal static class CompSite
         foreach (var q in f.Table) q.Ours = f.IsUs(q.Team);
         if (f.Table.All(q => q.Pos > 0)) f.Table.Sort((x, y) => x.Pos.CompareTo(y.Pos));
         else for (int i = 0; i < f.Table.Count; i++) if (f.Table[i].Pos <= 0) f.Table[i].Pos = i + 1;
-        if (f.Knockout) Rounds(r);
         f.Games.Clear(); f.Games.AddRange(CompSitePlan.Once(r.Games.SelectMany(g => g)));
+        if (f.Knockout) Rounds(r);        // (the ties' days are among the matches)
         string ours = League.TeamKey(f.Us.Name);
         foreach (var l in f.Players.Concat(f.Per90)) foreach (var q in l.Rows)
             q.Ours = ours != "" && q.Who.Is && League.ByName.TryGetValue(q.Who.Name.ToLowerInvariant(), out var k) && League.TeamKey(k.Team ?? "") == ours;

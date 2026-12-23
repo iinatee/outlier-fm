@@ -161,12 +161,14 @@ internal static class Comps
         var cup = Data(Cup(), true);
         var plain = Data(League(), false); plain.Data = false;                                   // the home table
         var past = Data(Cup(), true); past.Data = past.Form = false; past.F.Games.Clear();       // a season gone by
+        var near = Data(Cup(), true); near.Data = false; near.Near = true;                       // FM has no figures of its own for this stage
+        for (int i = 0; i < near.F.Table.Count; i++) { var x = near.F.Table[i].Team; var y = near.F.Table[near.F.Table.Count - 1 - i].Team; if (i < near.F.Table.Count / 2) near.F.Games.Add(new CompGame { Home = x, Away = y, Score = "3 - 1", Over = true, Day = "14/9/2033", Time = "20:00", Round = "League Phase", No = 2 }); near.F.Games.Add(new CompGame { Home = y, Away = x, Day = "18/10/2033", Time = "20:00", Round = "League Phase", No = 3 }); }
         var small = Data(League(), false); small.F.Table.RemoveRange(10, 8);
         var start = Data(Start(), false); start.Data = false; foreach (var r in start.F.Table) r.Form = "";
         var most = Data(Long(), true); most.F.Table.AddRange(most.F.Table.Take(16).ToList());
         foreach (var r in most.F.Table) { r.Fate = "P/O"; r.Points = "110"; r.Diff = "-104"; r.Xg = 104.4; r.Xga = 0.2; r.Ball = 100; r.Code = "WWW"; }
         for (int i = 0; i < 14; i++) most.F.Games.Add(new CompGame { Home = most.F.Holder, Away = W("Wolverhampton Wanderers", "c_ajax", 0, "Wolves"), Day = "7/10/2033", Time = "20:00", Round = most.F.Games.Last().Round });
-        return new[] { ("league", league), ("cup", cup), ("plain", plain), ("past", past), ("small", small), ("start", start), ("most", most), ("new", new TableFacts()) };
+        return new[] { ("league", league), ("cup", cup), ("plain", plain), ("past", past), ("small", small), ("start", start), ("most", most), ("near", near), ("new", new TableFacts()) };
     }
     private static readonly string[] Lands = { "ESP", "ENG", "NED", "ITA", "POR", "ENG", "DEN", "AUT", "GRE", "GER", "FRA" };
     private static TableFacts Data(CompFacts f, bool nations)
@@ -186,6 +188,38 @@ internal static class Comps
         }
         return t;
     }
+    // Rounds of ties for the same page: a first round, a late one, one with everything long, one whose days nobody knows, and the most there can be
+    internal static IEnumerable<(string, TableFacts)> Rounds()
+    {
+        CompTie Of(string a, string pa, string da, string b, string pb, string db, string day, string time, string score = null, sbyte won = 0, string under = "") => new()
+        {
+            Home = Team(a, pa), Away = Team(b, pb), HomeOf = W(da), AwayOf = W(db), Day = day, Time = time, Over = score != null, Main = score ?? "", Under = under, Won = won, Ours = a == Roda || b == Roda, HomeIsOurs = a == Roda,
+        };
+        CompGame G(string a, string pa, string s, string b, string pb, string day, string round) => new() { Home = Team(a, pa), Away = Team(b, pb), Score = s, Over = true, Day = day, Time = "20:00", Round = round };
+        TableFacts T(string name, string yours, IEnumerable<CompTie> ties, IEnumerable<CompGame> games)
+        {
+            var t = new TableFacts { Fixtures = true }; t.F.Us = W(Roda); t.F.Yours = yours; t.F.GamesIn = true;
+            var r = new CompRound { Name = name, In = true }; r.Ties.AddRange(ties); t.F.Rounds.Add(r); t.F.Games.AddRange(games);
+            return t;
+        }
+        const string K = "Keuken Kampioen Divisie", E = "Eredivisie";
+        var some = new[] { ("HBS", "hoek", ""), ("FC Den Bosch", "excel", K), ("VVSB", "vvsb", ""), ("VVOG", "vvog", ""), ("IJsselmeervogels", "ijssel", ""), ("TOP Oss", "toposs", K), ("SC Telstar", "telstar", K), ("Quick Boys", "quick", ""), ("Heracles", "heracles", K), ("Excelsior", "excel", K), ("Hoek", "hoek", ""), ("Blauw Geel '38", "blauw", ""),
+            ("Fortuna Sittard", "sittard", E), ("Kozakken Boys", "kozak", ""), ("De Treffers", "treffers", ""), ("N.E.C.", "nec", E), ("Almere City FC", "almere", K), ("FC Utrecht", "utrecht", E), ("VVV-Venlo", "vvv", K), ("Feyenoord", "feye", E), ("Rijnsburgse Boys", "quick", ""), ("Go Ahead Eagles", "gae", E), ("MVV Maastricht", "vvv", K), ("De Graafschap", "hoek", K) };
+        IEnumerable<CompTie> First(int n, Func<int, string> day) => Enumerable.Range(0, n).Select(i => { var a = some[i * 2 % 24]; var b = some[(i * 2 + 1) % 24]; return Of(a.Item1, a.Item2, a.Item3, b.Item1, b.Item2, b.Item3, day(i), day(i) == "" ? "" : "20:00"); });
+        var before = Enumerable.Range(0, 19).Select(i => { var a = some[i % 24]; var b = some[(i + 7) % 24]; return G(a.Item1, a.Item2, i % 3 + " - " + i % 2, b.Item1, b.Item2, i < 11 ? "22/9/2033" : "21/9/2033", "Preliminary Round"); }).ToList();
+        yield return ("first", T("First Round", "Enter in the Second Round, 30 Nov", First(27, i => i < 6 ? "25/10/2033" : i < 17 ? "26/10/2033" : "27/10/2033"), before));
+        yield return ("late", T("Quarter Final", "", new[]
+        {
+            Of(Roda, "roda", E, "FC Twente", "twente", E, "7/2/2034", "20:00", "3 - 1", 1), Of("Heracles", "heracles", K, "Feyenoord", "feye", E, "7/2/2034", "20:00", "1 - 1", -1, "on pens"),
+            Of("Ajax", "ajax", E, "PSV Eindhoven", "psv", E, "8/2/2034", "20:00"), Of("AZ", "az", E, "Cambuur", "cambuur", E, "8/2/2034", "18:45"),
+        }, new[] { G(Roda, "roda", "2 - 0", "FC Utrecht", "utrecht", "18/1/2034", "Third Round"), G("Ajax", "ajax", "4 - 1", "VVV-Venlo", "vvv", "18/1/2034", "Third Round"), G("Feyenoord", "feye", "3 - 0", "Hoek", "hoek", "17/1/2034", "Third Round"), G(Roda, "roda", "4 - 0", "Hoek", "hoek", "30/11/2033", "Second Round") }));
+        yield return ("eight", T("Round of 16", "", First(8, i => "20/12/2033").Append(Of("Hoek", "hoek", "", Roda, "roda", E, "20/12/2033", "20:00", "1 - 2", -1, "2 - 4 agg")), before));
+        yield return ("nodays", T("This round", "", First(27, i => i < 6 ? "25/10/2033" : ""), new CompGame[0]));
+        yield return ("bare", T("Final", "", First(1, i => ""), new CompGame[0]));
+        yield return ("full", T("Second round replays and preliminary qualifying", "Enter in the Second round replays and preliminary qualifying, 30 Nov", Enumerable.Range(0, 64).Select(i => { var t = Of("Wolverhampton Wanderers", "ajax", "Keuken Kampioen Divisie", i == 5 ? Roda : "Brighton & Hove Albion", "roda", "Sky Bet Championship", "2" + i % 5 + "/10/2033", "20:00", i % 4 == 0 ? "10 - 10" : null, (sbyte)(i % 4 == 0 ? 1 : 0), i % 4 == 0 ? "12 - 11 agg, p" : ""); return t; }),
+            Enumerable.Range(0, 40).Select(i => G("Wolverhampton Wanderers", "ajax", "10 - 10", "Brighton & Hove Albion " + i, "roda", "1" + i % 3 + "/10/2033", "Second round replays and preliminary qualifying"))));
+    }
+
     // FM's part of it (the frame and the four drop-downs) as grey boxes: what is FM's own can't be drawn here
     internal static IEnumerable<(string, Bx)> TablePages(float w = 2061, float h = 889)
     {
@@ -198,6 +232,16 @@ internal static class Comps
             Put(tile, "table", CompTablePlan.Table(t, a.W - 2, a.H - 2 - 54), 0, 54);
             Put(page, "beside", CompTablePlan.Lists(t, b.W, b.H), b.X, b.Y);
             yield return ("stages-" + n, page);
+        }
+        foreach (var (n, t) in Rounds())
+        {
+            var page = new Bx { W = w, H = h };
+            var a = CompTablePlan.Tile(w, h); var b = CompTablePlan.Beside(w, h);
+            var tile = page.Add(new Bx { Key = "tile", X = a.X, Y = a.Y, W = a.W, H = a.H, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = 6 });
+            foreach (float x in new[] { 12f, 232, 402, a.W - 190 }) tile.Add(new Bx { X = x, Y = 10, W = 160, H = 34, Fill = 0x243040, Round = 4 });
+            Put(tile, "ties", CompTiesPlan.Ties(t, a.W - 2, a.H - 2 - 54), 0, 54);
+            Put(page, "beside", CompTiesPlan.Results(t, b.W, b.H), b.X, b.Y);
+            yield return ("stages-round-" + n, page);
         }
         static void Put(Bx into, string key, Bx part, float x, float y) { part.Key = key; part.X = x; part.Y = y; into.Add(part); }
     }

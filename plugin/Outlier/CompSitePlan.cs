@@ -31,7 +31,7 @@ internal sealed class CompList { public string Title = "", Aside = ""; public bo
 internal sealed class CompGame { public Named Home = new(), Away = new(); public string Score = "", Time = "", Day = "", Round = ""; public bool Over; public int No; }
 
 // A tie of a cup. Main and Under: what stands in the box between them (the score and what decided it, or the time and the day)
-internal sealed class CompTie { public Named Home = new(), Away = new(); public Named HomeOf = new(), AwayOf = new(); public string Main = "", Under = ""; public bool Over, Ours, HomeIsOurs; public sbyte Won; }
+internal sealed class CompTie { public Named Home = new(), Away = new(); public Named HomeOf = new(), AwayOf = new(); public string Main = "", Under = "", Day = "", Time = ""; public bool Over, Ours, HomeIsOurs; public sbyte Won; }
 internal sealed class CompRound { public string Name = "", Said = ""; public int Count = -1; public bool In, Over; public readonly List<CompTie> Ties = new(); }
 
 internal sealed class CompDeals { public Named Team = new(); public int In = -1, Out = -1; public double Net = double.NaN; public string NetSaid = ""; public bool Ours; }
@@ -102,7 +102,7 @@ internal static class CompSitePlan
     }
     // A way on to one of FM's pages, where FM's own link to it is there. Returns the right edge for the next
     private static float Go(Bx t, float right, CompFacts f, string text, string to) => f.Links.Contains(to) ? Tab(t, right, text, false, "go:" + to, OurMan) : right;
-    private static float Whole(float v) => (float)Math.Round(v);
+    internal static float Whole(float v) => (float)Math.Round(v);
 
     // ---- words that are never cut --------------------------------------------------------------------------------------------------------
 
@@ -131,7 +131,7 @@ internal static class CompSitePlan
         return T(p, x, mid - z * 0.7f, w, s, z, ink, bold, align);
     }
     // Words that aren't a name of somebody: no smaller than can be read, then with dots, and whole in the tooltip
-    private static void Words(Bx p, float x, float mid, float w, string s, float size, uint ink, bool bold = false, sbyte align = -1)
+    internal static void Words(Bx p, float x, float mid, float w, string s, float size, uint ink, bool bold = false, sbyte align = -1)
     {
         float z = size;
         while (Wide(s, z, bold) > w && z > 10) z -= 0.5f;
@@ -642,14 +642,16 @@ internal static class CompSitePlan
     // ---- from FM's words ------------------------------------------------------------------------------------------------------------------------------------------------
 
     // "Roda JC Kerkrade enter the Second Round on 30/11/2033": "Enter in the Second Round, 30 Nov". Anything else as it is
-    private static readonly Regex Enters = new(@"\benters?\s+(?:in\s+|at\s+)?(?<what>the\s+.+?)(?:\s+on\s+(?<day>\d[\d/.\-]*\d)[^\d]*)?$", RegexOptions.IgnoreCase);
+    private static readonly Regex Enters = new(@"\benters?\s+(?:in\s+|at\s+)?(?<what>\S.*?)(?:\s+on\s+(?<day>\d[\d/.\-]*\d)[^\d]*)?$", RegexOptions.IgnoreCase);
     internal static string Entry(string s)
     {
         s = (s ?? "").Trim().TrimEnd('.');
         var m = Enters.Match(s);
         if (!m.Success) return s;
         string day = m.Groups["day"].Value;
-        return $"Enter in {m.Groups["what"].Value}{(day == "" ? "" : ", " + Date(day))}";
+        string what = m.Groups["what"].Value;
+        if (!what.StartsWith("the ", StringComparison.OrdinalIgnoreCase)) what = "the " + what;
+        return $"Enter in {what}{(day == "" ? "" : ", " + Date(day))}";
     }
 
     // What a figure of a team's is, by FM's heading for it: its place among the lists and what it is called; -1: none the page has
@@ -671,6 +673,20 @@ internal static class CompSitePlan
         var seen = new HashSet<string>(StringComparer.Ordinal); var o = new List<CompGame>();
         foreach (var g in all) if (g.Home.Is && g.Away.Is && seen.Add($"{g.Home.Name}|{g.Away.Name}|{g.Day}")) o.Add(g);
         return o;
+    }
+
+    // The day and time of a tie not played yet, from the match between the two among the competition's fixtures
+    internal static void Dated(CompTie q, IEnumerable<CompGame> games)
+    {
+        var g = games.Where(x => !x.Over && x.Day != "" && x.Home.Name == q.Home.Name && x.Away.Name == q.Away.Name).OrderBy(x => ClubRead.DayNumber(x.Day)).FirstOrDefault();
+        if (g != null) { q.Day = g.Day; q.Time = g.Time; }
+    }
+
+    // The name of a round, by the matches between its sides; "": none of them is known
+    internal static string Called(IEnumerable<CompTie> ties, IEnumerable<CompGame> games)
+    {
+        var pairs = ties.Select(q => (q.Home.Name, q.Away.Name)).ToHashSet();
+        return games.Where(g => g.Round != "" && pairs.Contains((g.Home.Name, g.Away.Name))).GroupBy(g => g.Round).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key ?? "";
     }
 
     // The box between two sides of a tie, and who went through: 1 the home side, -1 the away side, 0 not known
