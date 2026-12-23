@@ -23,8 +23,9 @@ public class AskWatchTests
         Assert.Null(Stretch(36, 34, 5000)); Assert.Null(Stretch(36, 34, 5000)); Assert.Null(Stretch(36, 2, 5000));
         string begins = Stretch(36, 2, 5000);      // the stretch before is judged
         Assert.StartsWith("asks: FM left 32 of 234 kinds", begins); Assert.Contains("(32 of them asked with names", begins); Assert.Contains("P10", begins);
+        Assert.Null(Stretch(0, 0, 5000));          // the others are answered all along: that is no end
         Assert.Null(Stretch(36, 34, 5000));
-        Assert.Equal("asks: FM answers those again, after about 20 s", Stretch(0, 0));
+        Assert.Equal("asks: FM answers those again, after about 30 s", Stretch(0, 0));
         Assert.Null(Stretch(0, 0));
     }
 
