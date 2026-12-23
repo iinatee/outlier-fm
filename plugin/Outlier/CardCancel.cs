@@ -39,14 +39,14 @@ internal static class CardCancel
     }
 
     private static readonly List<One> Cards = new();
-    private static int _errors, _lines;
+    private static int _errors, _lines, _met;
     private static float _next;
 
     // from Fade, each time FM shows a card
-    public static void Opened(VisualElement card, string own)
+    public static void Opened(VisualElement card, bool roles)
     {
         if (_errors > 5 || !Settings.On("CardCancel") || Cards.Any(c => c.Card.Pointer == card.Pointer)) return;
-        Cards.Add(new One { Card = card, Roles = own == "OlrRolesCard", From = Time.realtimeSinceStartup });
+        Cards.Add(new One { Card = card, Roles = roles, From = Time.realtimeSinceStartup });
         _next = 0;
     }
 
@@ -62,7 +62,7 @@ internal static class CardCancel
             try
             {
                 if (c.Card.panel == null) { if (now - c.From > 1f) { Drop(c); Cards.RemoveAt(i); } continue; }      // closed; not up yet
-                if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say("no button on the card"); Cards.RemoveAt(i); } }
+                if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say($"no Cancel found on {(c.Roles ? "the roles" : "the instructions")} in 5 s"); Cards.RemoveAt(i); } }
                 else if (c.Back) PutBack(c, now);
             }
             catch (Exception e) { Fault(e); Drop(c); Cards.RemoveAt(i); }
@@ -77,9 +77,22 @@ internal static class CardCancel
         c.Down = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down); c.Keep.Add(down);
         c.Card.RegisterCallback(c.Down, TrickleDown.TrickleDown);                    // on its way down: before any part of the card hears of it
         c.Button.style.visibility = Visibility.Visible;
-        var cross = c.Card.Q("close-button", (string)null);
-        if (cross != null) cross.style.visibility = Visibility.Hidden;               // two buttons, two meanings; the bar keeps its height
+        int crosses = Cross(c.Card, 0);
+        if (_met++ < 4) Say($"on {(c.Roles ? "the roles" : "the instructions")}; {crosses} of FM's crosses hidden");
         return true;
+    }
+
+    // Two buttons, two meanings, no cross; the bar keeps its height. FM's card has a bar for each kind of it (a card, the whole screen, a phone), each with a cross
+    private static int Cross(VisualElement e, int deep)
+    {
+        int n = 0;
+        for (int i = 0; deep < 40 && i < e.hierarchy.childCount; i++)
+        {
+            var k = e.hierarchy[i]; string name = k.name ?? "";
+            if (name == "close-button") { k.style.visibility = Visibility.Hidden; n++; }
+            else if (name is not ("OlrPlayer" or "OlrRoles")) n += Cross(k, deep + 1);
+        }
+        return n;
     }
 
     // Cancel is one of FM's buttons, and FM's own handler on it (Clickable.ProcessDownEvent) ends with StopImmediatePropagation: one of
@@ -103,7 +116,8 @@ internal static class CardCancel
     private static void Drop(One c)
     {
         try { if (c.Down != null) c.Card.UnregisterCallback(c.Down, TrickleDown.TrickleDown); } catch { }
-        c.Down = null; c.Keep.Clear(); c.Lists.Clear();
+        try { c.Word?.RemoveFromHierarchy(); } catch { }
+        c.Down = null; c.Word = null; c.Keep.Clear(); c.Lists.Clear();
     }
 
     // Before a press does anything: what is set. The lists are looked for once, at the first press
@@ -250,7 +264,7 @@ internal static class CardCancel
         if (b == null) Say("no Done button"); else b.SimulateButtonClick(false);
     }
 
-    private static void Say(string s) { if (_lines++ < 14) Out.Line($"{Part}: {s}"); }
+    private static void Say(string s) { if (_lines++ < 20) Out.Line($"{Part}: {s}"); }
 
     private static void Fault(Exception e) { if (_errors++ < 4) Out.Line($"{Part}: {Settings.FirstLine(e.Message)}"); }
 }

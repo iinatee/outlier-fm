@@ -146,8 +146,21 @@ internal static class Fade
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
+        OwnCard(element);
         try { TacticCheck.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
+    }
+
+    // Outlier's two cards on Tactics (tactics.py), each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
+    // until the chart or the animation is there. Until 0.15.0 this hung on Card() below, which FM never calls for them (0 cards in every
+    // log kept), so neither ever ran; the panels are announced at every opening (seen for both cards, twice in one session).
+    private static void OwnCard(VisualElement panel)
+    {
+        bool roles = panel?.name == "PlayerInstructionRoleEditCard";
+        if (!roles && panel?.name != "PlayerInstructionsCard") return;
+        try { CardCancel.Opened(panel, roles); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }
+        try { if (roles) RoleMap.Opened(panel); } catch (Exception e) { Out.Line("rolemap: opening: " + Settings.FirstLine(e.Message)); }
+        try { Await(panel, roles ? RoleMap.Ready : InstructionData.Ready); } catch { }
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
@@ -199,18 +212,8 @@ internal static class Fade
         try
         {
             if (card == null) return;
-            string own = card.hierarchy.parent?.name;
-            if (own == "OlrPlayerCard" || own == "OlrRolesCard") CardCancel.Opened(card, own);   // each time: FM may bring the same card back
-            if (own == "OlrRolesCard") RoleMap.Opened(card);
             if (!CardsSeen.Add(card.Pointer)) return;   // FM's second hook call for the same card
             if (CardsSeen.Count > 300) { CardsSeen.Clear(); CardsSeen.Add(card.Pointer); }
-            // Outlier's own cards in FM's frame (tactics.py): out of sight until FM has filled their lists, and the chart is there
-            if (own == "OlrPlayerCard" || own == "OlrRolesCard")
-            {
-                Func<bool> done = own == "OlrPlayerCard" ? InstructionData.Ready : RoleMap.Ready;
-                if (Within(card) != null) { Await(card, done); _cards++; return; }
-                if (Whole(card, done, PageReveal.RealCap, 0.14f)) { _cards++; return; }
-            }
             if (In(card, 0.14f)) _cards++;
         }
         catch { }

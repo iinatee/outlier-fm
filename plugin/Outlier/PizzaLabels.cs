@@ -147,6 +147,20 @@ internal static class PizzaLabels
         return R;
     }
 
+    // The largest pizza in the middle of a box this size whose names all stand round it in one line, with Above for those over and under it.
+    // wide: a name's width at this size
+    public const float Above = 24f;
+    public static float Round(System.Collections.Generic.IReadOnlyList<string> names, float size, float w, float h, Func<string, float> wide, float split = 0f)
+    {
+        int n = names.Count;
+        float least = 40f, most = MathF.Max(least, h / 2f - Above);
+        if (n == 0) return most;
+        var mids = new float[n]; var sizes = new Vector2[n];
+        for (int i = 0; i < n; i++) { mids[i] = (-90f + (i + 0.5f) * 360f / n) * (MathF.PI / 180f); sizes[i] = new Vector2(wide(names[i]), size * 1.3f); }
+        var j = MakeJob(new Vector2(w / 2f, h / 2f), 8f, mids, sizes, new Rect(0, 0, w, h)); j.Split = split;
+        return FitR(j, least, most, out _, out _);
+    }
+
     private static float FitR(Job j, float rMin, float rMax, out Box[] boxes, out bool ok)
     {
         boxes = Place(j, rMin);
