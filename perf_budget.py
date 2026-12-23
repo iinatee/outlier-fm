@@ -80,8 +80,12 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # player's card has the instructions FM kept in six templates and a pop-up each. From 0.13 the two
 # sides of Team Instructions have their instructions written where they stand, not in small templates: counted with everything
 # inside, the page is 698 elements where 0.12.0's was 710, and the player's card 459 where it was 448.
+# playerviews.py: five table cells no table or page of FM's uses, so nothing of FM's gains anything: a cell is 6 to 13 elements where
+# FM's own cell with the position over the role is 12, and is only made in a view with its column.
 REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'PlayerInstructionsCard': 75,
-            'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130}
+            'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
+            'PlayerAbilityCellWithBorder': 3, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
+            'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
