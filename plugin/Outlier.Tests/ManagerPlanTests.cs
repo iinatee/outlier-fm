@@ -325,7 +325,7 @@ public class ManagerPlanTests
     public void No_name_figure_or_picture_lies_over_another(string shape, int[] spots)
     {
         var names = "Gianluigi Donnarumma,Trent Alexander-Arnold,Christopher Bonsu Baah,Pieter van den Berg,Jan Paul van Hecke,Khvicha Kvaratskhelia,Dominik Szoboszlai,Gabriel,Robert Lewandowski,Viktor Gy\u00f6keres,Moise Vlad Paul".Split(',');
-        const float figure = 130;   // "7.61 123 54 23" with a goal's and an assist's pictures
+        const float figure = 119;   // "123 54 23" with a cap, a goal's and an assist's pictures
         foreach (var (w, h) in new[] { (485f, 557f), (485f, 598f), (560f, 581f), (560f, 598f) })
         {
             var at = Stand(spots, names, names.Select(_ => figure).ToList(), w, h);
@@ -342,6 +342,19 @@ public class ManagerPlanTests
                     if (i == j) continue;
                     if (i < j) Assert.False(words[i].X0 < words[j].X1 && words[j].X0 < words[i].X1 && words[i].Y0 < words[j].Y1 && words[j].Y0 < words[i].Y1, who + " over the words of " + at[j].Name);
                     Assert.False(words[i].X0 < at[j].X + Disc / 2 && at[j].X - Disc / 2 < words[i].X1 && words[i].Y0 < at[j].Y + Disc && at[j].Y < words[i].Y1, who + " over the picture of " + at[j].Name);
+                }
+                // his rating: on his own picture, at one of its upper corners, and clear of everything of the others
+                var (px, py) = (at[i].PillX, at[i].PillY);
+                Assert.True(px >= 1 && px + PillW <= w - 1 && py >= 1, who + ": rating is off the pitch");
+                Assert.True(px < at[i].X + Disc / 2 - 8 && at[i].X - Disc / 2 + 8 < px + PillW && py + PillH > at[i].Y + 6 && py + PillH <= at[i].Y + Disc / 2, who + ": rating is not on his picture");
+                Assert.True(px >= at[i].X + 4 || px + PillW <= at[i].X - 4, who + ": rating is over the middle of his face");
+                for (int j = 0; j < 11; j++)
+                {
+                    if (i == j) continue;
+                    bool Over(float l, float t, float r, float d) => px < r && l < px + PillW && py < d && t < py + PillH;
+                    Assert.False(Over(words[j].X0, words[j].Y0, words[j].X1, words[j].Y1), who + ": rating over the words of " + at[j].Name);
+                    Assert.False(Over(at[j].X - Disc / 2, at[j].Y, at[j].X + Disc / 2, at[j].Y + Disc), who + ": rating over the picture of " + at[j].Name);
+                    Assert.False(Over(at[j].PillX, at[j].PillY, at[j].PillX + PillW, at[j].PillY + PillH), who + ": rating over the rating of " + at[j].Name);
                 }
             }
         }
@@ -566,6 +579,8 @@ public class ManagerPlanTests
         f.LeagueAssists = true;
         Assert.Equal("Average rating,games,goals,league assists", Words());
         Assert.Equal("Since 2026", Xi().Single(b => b.Kind == K.Legend).A);
+        f.Own = false;   // on the narrower page
+        Assert.Equal("Rating,games,goals,league assists", Words());
     }
 
     [Theory]

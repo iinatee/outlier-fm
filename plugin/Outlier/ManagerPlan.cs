@@ -149,8 +149,8 @@ internal static class ManagerPlan
             return l;
         }
         string whose = f.Own ? "Your best" : "Their best", since = (f.Led.FirstOrDefault() ?? "").Trim();
-        // what each figure is, in their order; the goals' and assists' pictures stand beside the words too (ManagerDraw.Icons)
-        var says = new List<string> { "Average rating", "games", "goals" };
+        // what each figure is, in their order, each with its sign (ManagerDraw.Legend); another manager's pitch is 75 units narrower
+        var says = new List<string> { f.Own ? "Average rating" : "Rating", "games", "goals" };
         bool assists = f.Eleven.Any(s => s.Assists >= 0), league = assists && f.LeagueAssists;
         if (assists) says.Add(league ? "league assists" : "assists");
         l.Add(new Bit { Kind = K.Legend, A = league ? char.ToUpperInvariant((since + " ")[0]) + (since + " ")[1..].Trim() + (f.Led.Count > 1 ? " to " + f.Led[^1].Trim() : "") : f.Led.Count > 1 ? whose + ", " + since + " to " + f.Led[^1].Trim() : (whose + " players " + since).Trim(), Rows = says.Select(w => new[] { w }).ToList() });
@@ -358,9 +358,10 @@ internal static class ManagerPlan
 
     internal const float Disc = 44, NameH = 17, FiguresH = 15, ManH = Disc + 2 + NameH + FiguresH;   // a player: picture, name, figures
 
-    // X: the middle of the picture; Y: its top; At: the middle of his words under it; Name: as it is written; Fit: its size, of NameSize
-    internal const float NameSize = 12.5f, LeastFit = .84f;
-    internal readonly record struct Stood(float X, float Y, float At, string Name, float Fit);
+    // X: the middle of the picture; Y: its top; At: the middle of his words under it; Name: as it is written; Fit: its size, of
+    // NameSize; PillX, PillY: the left and the top of his rating, on a corner of the picture
+    internal const float NameSize = 12.5f, LeastFit = .84f, PillW = 34, PillH = 16;
+    internal readonly record struct Stood(float X, float Y, float At, string Name, float Fit, float PillX, float PillY);
 
     // Any formation on a pitch w by h, attacking up. Only the lines that have players in the middle take room, spread evenly, so
     // six lines fit as well as four; wing-backs, and wingers with no one between them, stand between two lines. The wide men of
@@ -418,7 +419,34 @@ internal static class ManagerPlan
             if (longest < 0) break;
             said[longest] = Short(names[longest], much[longest]++);
         }
-        return o.Select((a, i) => new Stood(a.X, a.Y, a.At, said[i], a.Fit)).ToArray();
+        var pill = Pills(o, o.Select((a, i) => Math.Max(figures[i], ClubPlan.NameWide(said[i]) * a.Fit) / 2 + 3).ToArray(), w);
+        return o.Select((a, i) => new Stood(a.X, a.Y, a.At, said[i], a.Fit, pill[i].X, pill[i].Y)).ToArray();
+    }
+
+    // Where each man's rating goes on his picture: its upper right corner, or the upper left, a little higher or lower, where a
+    // neighbour's name, picture or rating is in the way of that. half: half the width of each man's words.
+    private static (float X, float Y)[] Pills(ClubPlan.Stood[] at, float[] half, float w)
+    {
+        const float mid = 8;   // from the middle of the face, which stays clear
+        float Shared(float l, float t, float r, float d, float l2, float t2, float r2, float d2) => Math.Max(0, Math.Min(r, r2) - Math.Max(l, l2)) * Math.Max(0, Math.Min(d, d2) - Math.Max(t, t2));
+        var o = new (float X, float Y)[at.Length];
+        for (int i = 0; i < at.Length; i++)
+        {
+            float least = float.MaxValue;
+            foreach (float dy in new[] { -1f, -4f, 3f })
+                foreach (float dx in new[] { mid, -mid - PillW, mid - 3, 3 - mid - PillW })
+                {
+                    float x = at[i].X + dx, y = at[i].Y + dy, r = x + PillW, d = y + PillH, over = Math.Max(0, 2 - x) * PillH + Math.Max(0, r - w + 2) * PillH;
+                    for (int j = 0; j < at.Length; j++)
+                    {
+                        if (j == i) continue;
+                        over += Shared(x, y, r, d, at[j].At - half[j], at[j].Y + Disc + 2, at[j].At + half[j], at[j].Y + ManH) + Shared(x, y, r, d, at[j].X - Disc / 2, at[j].Y, at[j].X + Disc / 2, at[j].Y + Disc);
+                        if (j < i) over += Shared(x, y, r, d, o[j].X, o[j].Y, o[j].X + PillW, o[j].Y + PillH);
+                    }
+                    if (over < least - .01f) (least, o[i]) = (over, (x, y));
+                }
+        }
+        return o;
     }
 
     // "Christopher Bonsu Baah": "C. Bonsu Baah", then "C. Baah", then "Baah". A name of one word stays.
