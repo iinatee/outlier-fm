@@ -73,6 +73,7 @@ internal static class CompPage
         if (_broken || element == null) return;
         var p = Named(element, 0);
         if (p == null) return;
+        BlackBox.Made("comppage");
         Leave();
         _panel = p;
         _fill = new PageFill();

@@ -148,6 +148,7 @@ internal static class TransferHistory
     // arrivals' heading on goes out of sight, for Outlier's part in the same place.
     private static void Mount(VisualElement root)
     {
+        BlackBox.Made("transferhistory");
         int t = -1, b = -1, n = root.hierarchy.childCount;
         for (int i = 0; i < n; i++)
         {
@@ -670,6 +671,7 @@ internal static class TransferHistory
 
     private static void Build(Page p)
     {
+        BlackBox.Made("transferhistory");
         p.Built = true; p.BuiltVersion = p.Version; p.BuiltAt = Time.realtimeSinceStartup; p.Facts = FactsOf(p);
         var all = p.Rows.Select(r => r.D).ToList();
         (p.Factor, p.Sym, _) = Scale(all, p.InText, p.OutText);

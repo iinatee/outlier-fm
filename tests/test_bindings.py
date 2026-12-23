@@ -38,11 +38,30 @@ def template(*parts, usings=()):
 
 FMS = template(element(1, 'Box', -2, (2, 3, 4)), element(2, 'SIVisible', 1, name='Caps', Binding=binding(SHOW, 'Double', 'Path')),
                element(3, 'BindableSwitchElement', 1, Binding=binding(SWITCH, 'Int32', 'Path')), element(4, 'Box', 1, alias='star'), usings=[('star', 'a' * 32)])
+CHOICE = "SI.VisualScripting.EnumVisualArg`1[General+ComparisonOperator]"
+
+
+def typed(guid, *pairs):
+    """a function's binding with these (type, value bytes) as arguments"""
+    out = bytes([len(pairs)])
+    for t, v in pairs: body = bytes([len(t)]) + t.encode() + v; out += struct.pack('<i', len(body)) + body
+    b = binding(guid); b['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(out); return b
+
+
+def compare(n): return typed('c' * 32, (CHOICE, struct.pack('<i', n)))
+def picture(number): return typed('d' * 32, ('SI.VisualScripting.AssetReferenceVisualArg', b' ' + number.encode() + b'\x01\x00'))
+
+
+# what the template inside has changed for this place: its element 77 is a text, 78 a box
+FMS['references']['RefIds'] += [{'rid': 201, 'type': {'class': 'SIText/UxmlSerializedData'}, 'data': {'text': 'x'}}, {'rid': 202, 'type': {'class': 'Box/UxmlSerializedData'}, 'data': {'name': 'y'}}]
+_by = {r['rid']: r['data'] for r in FMS['references']['RefIds']}
+_by[4]['m_SerializedDataOverride'] = [{'m_ElementId': 77, 'm_ElementIdsPath': [77], 'm_SerializedData': {'rid': 201}}, {'m_ElementId': 78, 'm_ElementIdsPath': [78], 'm_SerializedData': {'rid': 202}}]
+_by[101].update(Show=compare(2), Show_UxmlAttributeFlags=1, Icon=picture('e' * 32))
 
 
 def found(monkeypatch, ours):
     files = {'fm': FMS, 'ours': ours}
-    monkeypatch.setattr(T, 'objects', lambda folder: [('b.bundle', 'Page', files[folder], 5)])
+    monkeypatch.setattr(T, 'objects', lambda folder, *a: [('b.bundle', 'Page', files[folder], 5)])
     return [why for _, _, _, why in T.check('fm', 'ours', log=lambda m: None)]
 
 
@@ -73,6 +92,13 @@ def test_the_fault_that_closed_fm_in_0_10_23(monkeypatch):
     (lambda r, t: r[4].update(m_Parent={'rid': 2}), 'names another'),
     (lambda r, t: r[2]['m_Children'].append({'rid': 4}), 'stands in 2 places'),
     (lambda r, t: r[1]['m_Children'].append({'rid': 9}), "isn't there"),
+    (lambda r, t: r[4]['m_SerializedDataOverride'][0].update(m_SerializedData={'rid': 202}), 'changes element 77 inside its template as if it were Box'),
+    (lambda r, t: r[4]['m_SerializedDataOverride'][0].update(m_ElementIdsPath=[79]), 'changes element 79'),
+    (lambda r, t: r[101].update(Show=compare(99)), 'choice 99'),
+    (lambda r, t: r[101].update(Show_UxmlAttributeFlags=0), 'told not to read'),
+    (lambda r, t: r[101].update(Icon=picture('f' * 32)), 'nothing of FM'),
+    (lambda r, t: t['m_Usings'][0].update(path='e' * 32), 'no template has this number'),      # a picture's
+    (lambda r, t: t['references']['RefIds'].append({'rid': 4, 'data': r[4]}), '2 records have this number'),
 ])
 def test_each_kind_of_fault_is_found(monkeypatch, change, says):
     assert any(says in why for why in found(monkeypatch, edit(change)))
@@ -90,6 +116,28 @@ def test_what_is_left_over_and_never_read_is_no_fault(monkeypatch):
     (lambda r, t: r[102].pop('name'), "FM's element 'Caps' is gone"),
 ])
 def test_what_fm_never_does_itself_is_listed_to_look_at(monkeypatch, change, says):
-    monkeypatch.setattr(T, 'objects', lambda folder: [('b.bundle', 'Page', FMS if folder == 'fm' else edit(change), 5)])
+    monkeypatch.setattr(T, 'objects', lambda folder, *a: [('b.bundle', 'Page', FMS if folder == 'fm' else edit(change), 5)])
     asked = []; T.faults(*T.learn('fm'), 'ours', asked)
     assert says in [why for why, *_ in asked]
+
+
+def test_an_override_of_our_own_goes_by_what_stands_there(monkeypatch):
+    """another place in a template of FM's than FM itself changes: right for the kind of element that is there"""
+    def ours(kind): return edit(lambda r, t: (r[4]['m_SerializedDataOverride'][0].update(m_ElementIdsPath=[20], m_SerializedData={'rid': 203}), t['references']['RefIds'].append({'rid': 203, 'type': {'class': kind + '/UxmlSerializedData'}, 'data': {'name': 'y'}})))
+    assert found(monkeypatch, ours('SIVisible')) == []
+    assert found(monkeypatch, ours('SIText')) == ['changes element 20 inside its template as if it were SIText']
+
+
+def test_an_object_that_cannot_be_read_or_is_gone_is_a_fault(tmp_path, monkeypatch):
+    import types
+    import engine
+    class Obj:
+        type = types.SimpleNamespace(name='MonoBehaviour')
+        def __init__(self, n, tree): self.path_id, self.tree = n, tree
+        def read_typetree(self):
+            if self.tree is None: raise ValueError('cut short')
+            return self.tree
+    held = {'fm': [Obj(1, FMS), Obj(2, {'m_Name': 'a'}), Obj(3, {'m_Name': 'b'}), Obj(4, None)], 'ours': [Obj(1, FMS), Obj(2, None), Obj(4, None)]}
+    for d in held: (tmp_path / d).mkdir(); (tmp_path / d / 'x.bundle').write_bytes(b'')
+    monkeypatch.setattr(engine, 'load', lambda folder, f: types.SimpleNamespace(objects=held[os.path.basename(folder)], container={}))
+    assert [(o, why) for _, o, _, why in T.check(str(tmp_path / 'fm'), str(tmp_path / 'ours'), log=lambda m: None)] == [('2', "can't be read"), ('3', "FM's object is gone")]

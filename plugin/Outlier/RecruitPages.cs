@@ -47,7 +47,7 @@ internal static class RecruitPages
     private static Slot New(string key, string panel, string back, Func<Recruiting, float, float, Bx> build, bool keep = false)
     {
         var s = new Slot { Key = key, Panel = panel, Back = back, Build = build, Keep = keep };
-        s.Stage = new ClubStage("olr-recruit-" + key, w => Clicked(s, w)) { Home = true };
+        s.Stage = new ClubStage("olr-recruit-" + key, "recruit", w => Clicked(s, w)) { Home = true };
         return s;
     }
 

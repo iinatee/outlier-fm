@@ -71,7 +71,7 @@ internal static class ClubPage
     // Club > Overview (0.10.17, Nathan 22 Dec 20:31 "Nothing seems different for my own"): your club's page in its place, FM's behind a button
     private const string HomeTile = "ClubScreenOverviewBlock";
     private static readonly ClubWatch HomeWatch = new("TeamAndPersonRemapper", null, HomeTile);
-    private static ClubStage Stage = new("olr-club", Clicked);
+    private static ClubStage Stage = new("olr-club", "clubpage", Clicked);
     private static ClubStage _parked;                  // Club > Overview's, kept as drawn while another club's page is over it
     private static bool _homeFound;                    // _found is on Club > Overview
     private static Reading _r, _next, _own;            // on the page; to take its place; your own club's, read ahead
@@ -125,7 +125,7 @@ internal static class ClubPage
         var card = ClubStage.CardOf(first);
         if (card == null) { _left = first; if (!home) ClubSite.Notice(first); return; }
         if (home) { _parked?.Leave(); _parked = null; }
-        else if (Stage is { On: true, Home: true }) { _parked = Stage; Stage = new("olr-club", Clicked); }
+        else if (Stage is { On: true, Home: true }) { _parked = Stage; Stage = new("olr-club", "clubpage", Clicked); }
         Drop();
         _homeFound = home;
         _found = first; _openedAt = Time.realtimeSinceStartup; _shown = false; _look = 0;

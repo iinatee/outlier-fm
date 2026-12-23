@@ -24,7 +24,8 @@ internal static class Out
         Dir = Path.Combine(Paths.BepInExRootPath, "outlier-probe");
         Directory.CreateDirectory(Dir);
         BlackBox.KeepLogs(Dir);
-        File.WriteAllText(Path.Combine(Dir, "probe.log"), $"Outlier Probe {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        // a log another program holds open must not keep Outlier from starting
+        try { File.WriteAllText(Path.Combine(Dir, "probe.log"), $"Outlier Probe {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n"); } catch (Exception e) { Plugin.L.LogInfo("probe.log not begun: " + e.Message); }
         _writer = new Thread(Write) { IsBackground = true, Name = "Outlier log writer", Priority = ThreadPriority.BelowNormal };
         _writer.Start();
     }

@@ -208,6 +208,7 @@ internal static class RecruitData
     // FM's page or Outlier's in its place
     private static void Show()
     {
+        BlackBox.Made("recruitdata");
         CloseMenu();
         foreach (var e in Hidden) try { e.style.display = StyleKeyword.Null; } catch { }
         Hidden.Clear();
@@ -637,6 +638,7 @@ internal static class RecruitData
 
     private static void Build()
     {
+        BlackBox.Made("recruitdata");
         _page.Clear();
         ClearTable(); SideGone();
         Bar();           // its buttons' sizes go by the width
