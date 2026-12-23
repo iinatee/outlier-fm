@@ -243,23 +243,23 @@ public class OppPlanTests
         new object[] { "no flags", new[] { GK, DR, DC, DC, DL, MC, MC, MC, AMR, AML, ST } },
     };
 
-    // the column's pitch at 21:9 (OppShape: 476.4 x 640.5 panel, three shapes a side and a doubts line: opp_check.py "lineup")
-    private const float PW = 476.4f - 2 * 14f - 2f, PH = 349.5f - 2f;
+    // the column's pitch at 21:9 (OppShape: 476.4 x 640.5 panel, three shapes a side: opp_check.py "lineup-fit")
+    private const float PW = 476.4f - 2 * 14f - 2f, PH = 381.5f;
 
     [Fact]
     public void The_column_at_21_9_has_room_for_the_pitch()
     {
-        // 6 x 8 cells (640.5 high) with a doubts line: three shapes a table and the pitch the tests below use
-        var (ph, shown) = OppPlan.Col.Pitch(640.5f, true, 5, 3);
+        // 8 cells high (640.5): three shapes a table and the pitch the tests below use; two with a doubts line
+        var (ph, shown) = OppPlan.Col.Pitch(640.5f, false, 5, 3);
         Assert.Equal(3, shown);
+        var doubt = OppPlan.Col.Pitch(640.5f, true, 5, 3);
+        Assert.Equal(2, doubt.Shown);
+        Assert.True(doubt.Pitch >= OppPlan.PitchNeed);
         Assert.Equal(PH, ph, 0.01f);
         Assert.True(ph >= OppPlan.PitchNeed, $"{ph:0.0} < {OppPlan.PitchNeed:0.0}");
-        Assert.Equal((380f, 3), OppPlan.Col.Pitch(640.5f + 100f, false, 5, 2));   // never higher than MaxPitch
-        // the lowest column it is put in (OppShape.MinH 600): two shapes a table keep the pitch's lines apart
-        var low = OppPlan.Col.Pitch(600f, true, 5, 4);
-        Assert.Equal(2, low.Shown);
-        Assert.True(low.Pitch >= OppPlan.PitchNeed, $"{low.Pitch:0.0} < {OppPlan.PitchNeed:0.0}");
-        Assert.Equal(1, OppPlan.Col.Pitch(560f, true, 5, 4).Shown);
+        Assert.Equal((420f, 3), OppPlan.Col.Pitch(640.5f + 100f, false, 5, 2));   // never higher than MaxPitch
+        // the lowest column it is put in (OppShape.MinH 600): fewer shapes a table keep the pitch's lines apart
+        foreach (var d in new[] { false, true }) Assert.True(OppPlan.Col.Pitch(600f, d, 5, 4).Pitch >= OppPlan.PitchNeed);
     }
 
     [Theory]
@@ -271,11 +271,45 @@ public class OppPlanTests
     [MemberData(nameof(Formations))]
     public void LineUp_in_five_cells_has_no_two_men_meeting(string name, int[] masks) => Clear(name, masks, 394.4f - 2 * 14f - 2f, 55f);
 
+    [Theory]
+    [InlineData(364.4f)]
+    [InlineData(340f)]   // the narrowest column it is put in
+    public void A_shapes_name_fits_beside_its_figures(float w) =>
+        Assert.Equal((13f, true), OppPlan.NameFit("4-2-3-1 DM AM Narrow", w - OppPlan.Col.MinCol - OppPlan.Col.ChanceCol - 4f, true));
+
     [Fact]
-    public void In_five_cells_a_shapes_name_has_the_room_it_had()
+    public void A_name_stands_under_its_man_where_it_fits()
     {
-        float N(float w) { var (b, m, s, c) = OppPlan.Col.Figures(w); return w - b - m - s - c; }
-        Assert.True(N(364.4f) >= N(446.4f) - 3f);
+        var masks = new[] { GK, DR, DC | R, DC | L, DL, DM, MC | R, MC | L, AMC, ST | R, ST | L };
+        var men = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => 65f).ToList());   // "Castillo" at 12
+        foreach (var m in men) Assert.Equal(m.X, m.LabelX, 0.01f);
+        var wide = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => 106f).ToList());
+        Assert.True(wide[4].LabelX > wide[4].X && wide[4].LabelX - wide[4].Room / 2 >= 0);
+    }
+
+    [Fact]
+    public void Leads_says_what_he_leads_in_on_one_line()
+    {
+        var g = (OppPlan.Lead.Goals, 5d); var a = (OppPlan.Lead.Assists, 3d); var r = (OppPlan.Lead.Rating, 7.23);
+        Assert.Equal("5 goals", OppPlan.Leads(new[] { g }, 90f));
+        Assert.Equal("1 goal", OppPlan.Leads(new[] { (OppPlan.Lead.Goals, 1d) }, 90f));
+        Assert.Equal("7.23 rating", OppPlan.Leads(new[] { r }, 90f));
+        Assert.Equal("5 goals, 3 assists", OppPlan.Leads(new[] { g, a }, 130f));
+        Assert.Equal("5 gls, 3 ast", OppPlan.Leads(new[] { g, a }, 90f));
+        Assert.Equal("5 goals", OppPlan.Leads(new[] { g, a, r }, 90f));
+        Assert.Equal("", OppPlan.Leads(new (OppPlan.Lead, double)[0], 90f));
+    }
+
+    [Fact]
+    public void Is_finds_a_leader_by_FMs_link_then_by_name()
+    {
+        string L(string id, string n) => $"<a \u0001{id}\u0002>{n}";
+        var men = new List<(string, string)> { (L("person,1", "Koster"), "Mauro Koster"), (L("person,2", "Koster"), "Mauro Koster"), ("", "Eze Onuoha") };
+        Assert.Equal(1, OppPlan.Is(L("person,2", "M. Koster"), "M. Koster", men));
+        Assert.Equal(-1, OppPlan.Is(L("person,9", "Mauro Koster"), "Mauro Koster", men));   // another man of that name
+        Assert.Equal(-1, OppPlan.Is("", "Mauro Koster", men));                              // no telling which
+        Assert.Equal(2, OppPlan.Is(L("person,3", "Eze Onuoha"), "Eze Onuoha", men));
+        Assert.Equal(-1, OppPlan.Is("", "", men));
     }
 
     private static void Clear(string name, int[] masks, float PW, float least)
@@ -286,7 +320,8 @@ public class OppPlanTests
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i];
-            boxes.Add((i, m.X - OppPlan.Disc / 2, m.Y - OppPlan.Disc / 2, m.X + OppPlan.Disc / 2, m.Y + OppPlan.Disc / 2));
+            boxes.Add((i, m.X - OppPlan.DiscUp, m.Y - OppPlan.DiscUp, m.X + OppPlan.DiscUp, m.Y + OppPlan.DiscUp));
+            boxes.Add((i, m.X + OppPlan.Disc / 2 + 4f, m.Y - 11f, m.X + OppPlan.Disc / 2 + 22f, m.Y + 11f));   // FM's hover icon
             boxes.Add((i, m.LabelX - m.Room / 2, m.Y + OppPlan.Disc / 2 + OppPlan.WordsGap, m.LabelX + m.Room / 2, m.Y + OppPlan.DiscDown));
             Assert.True(m.Room >= least, $"{name}: man {i} has {m.Room:0} for his name");
         }
