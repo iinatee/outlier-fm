@@ -71,7 +71,7 @@ internal static class CompTiesPlan
                 if (days && q.Day != day)
                 {
                     int all = ties.Count(z => z.Day == q.Day); bool more = first && i > 0 && ties[i - 1].Day == q.Day;
-                    Day(page.Add(new Bx { Key = "day" + i, X = x, Y = y, W = cw, H = DayH }), q.Day == "" ? "Day not set yet" : Long(q.Day), more ? "continued" : all == 1 ? "1 tie" : all + " ties");
+                    Day(page.Add(new Bx { Key = "day" + i, X = x, Y = y, W = cw, H = DayH }), q.Day == "" ? "Other ties" : Long(q.Day), more ? "continued" : all == 1 ? "1 tie" : all + " ties");
                     y += DayH; first = true;
                 }
                 day = q.Day;
@@ -145,7 +145,7 @@ internal static class CompTiesPlan
         var b = TileAt(page, "played", 0, 0, w, h, "Results", t.Fixtures ? "go:fixtures" : null);
         const float least = 24; float iw = w - 2, y = HeadH + 4, room = h - 2 - HeadH - 12;
         var days = Played(f);
-        if (days.Count == 0) { if (f.GamesIn) None(b, w, HeadH + room / 2, "No match played before this round"); return page; }
+        if (days.Count == 0) { if (f.GamesIn) None(b, w, HeadH + room / 2, "No earlier results to show"); return page; }
         // whole days as long as there is room; of the first one as many as there is room for
         var some = new List<(string Day, List<CompGame> Games)>(); float used = 0;
         foreach (var (day, games) in days)
