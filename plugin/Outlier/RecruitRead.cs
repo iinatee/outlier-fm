@@ -19,7 +19,7 @@ namespace Outlier;
 // The contexts each path needs (tools/fm-names/reference-contexts.txt) are given by name in the places made here.
 internal sealed class RecruitRead
 {
-    private const int MostScouted = 150, MostFocus = 40, MostShort = 100, MostOpen = 24, MostOpenSeen = 60;
+    private const int MostScouted = 150, MostFocus = 40, MostShort = 100, MostRoom = 60, MostOpen = 24, MostOpenSeen = 60;
     private const float GiveUp = 1.6f;                 // for answers FM doesn't send
     private const float Late_ = 12f, LateLook = 0.3f;  // how long the slow ones are listened for once the pages are drawn, and how often they are drawn again for them
 
@@ -29,7 +29,7 @@ internal sealed class RecruitRead
     public float From, DoneAt;
     public int Asks, Men;
 
-    private sealed class Man { public Prospect P; public TypedValue Src; public ClubAsk A; public bool Own, Away, Dropped, Asked; public By By; public Action Done; public float At; public int Seen; }
+    private sealed class Man { public Prospect P; public TypedValue Src; public ClubAsk A; public bool Own, Away, Dropped, Asked; public By By; public float At; public int Seen; }
 
     private readonly ClubAsk _a = new("recruit");
     private readonly TypedValue _club, _team, _human;
@@ -37,8 +37,8 @@ internal sealed class RecruitRead
     private readonly List<Man> _open = new(), _own = new(), _found = new(), _slow = new();      // _slow: drawn with what there is, more to come
     private readonly Dictionary<string, Man> _by = new();        // who was named already
     private readonly List<string> _private = new();
-    private bool _over, _ownListed, _awayListed, _planAsked, _planIn, _settled, _dataIn, _scoutsIn, _dealsNone, _dealsRead;
-    private int _ownOpen, _dealLists;
+    private bool _over, _ownListed, _awayListed, _planAsked, _planIn, _settled, _dataIn, _scoutsIn;
+    private int _ownOpen;
     private float _ownAt = -1f, _planAt, _settledAt = -1f;
     private string _status = "";
     private double _windowLeft = double.NaN;
@@ -54,7 +54,7 @@ internal sealed class RecruitRead
         F.Measures = League.Measures.Select(m => m.Short).ToArray();
         F.ClubRef = _club.Get(); F.TeamRef = _team.Get();
         _a.At = ClubAsk.PlaceOf(_club, _team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)), ("showallpositions", TypedValue.Create(false)));
-        AskMoney(); AskOwn(); AskPlanner(); AskFound(); AskFocuses(); AskScouts(); AskDeals(); AskRoom();
+        AskMoney(); AskOwn(); AskPlanner(); AskFound(); AskFocuses(); AskScouts(); AskRoom();
     }
 
     internal void End()
@@ -90,7 +90,6 @@ internal sealed class RecruitRead
             Asks += m.A.Count;
             if (m.Dropped || m.A.AllIn) m.A.End(); else { m.At = now; m.Seen = m.A.Version; _slow.Add(m); }
             if (m.Own) _ownOpen--;
-            m.Done?.Invoke();
         }
         if (!_planAsked && now - _planAt > 0.5f && _a.Empty) Plan();
         bool lists = _a.Settled(now, _ownListed && _awayListed, GiveUp);
@@ -145,12 +144,12 @@ internal sealed class RecruitRead
             if (name == "" || m.P.P.Raw == raw && m.P.Id.StartsWith("l:")) return;
             m.P.P.Raw = raw; m.P.P.Name = name; m.P.Id = Faces.Id(raw, name) ?? "";
             _private.Add(name);
-            if (m.Own || m.Done != null) return;                 // ours, and those of a deal, are asked everything from the start
+            if (m.Own) return;                                   // ours are asked everything from the start
             if (_by.TryGetValue(m.P.Id, out var was) && !ReferenceEquals(was, m)) { was.By |= m.By; was.P.By |= m.By; was.P.Listed |= m.P.Listed; m.Dropped = true; return; }
             _by[m.P.Id] = m;
             Facts(m);
         });
-        if (m.Own || m.Done != null) Facts(m);
+        if (m.Own) Facts(m);
         m.A.Pump(until);
     }
 
@@ -160,21 +159,26 @@ internal sealed class RecruitRead
     {
         if (m.Asked) return;
         m.Asked = true;
-        var a = m.A; var p = m.P; var src = m.Src;
+        Facts(m.A, m.Src, m.P, m.Own, m.Away, Sign);
+    }
+
+    // What the pages say of a player. own: one of ours; away: ours, and lent to another club. sign: told of every wage in FM's words
+    internal static void Facts(ClubAsk a, TypedValue src, Prospect p, bool own, bool away, Action<string> sign)
+    {
         a.Num(src, "Age", n => p.Age = n);
         a.Num(src, "BestSinglePositionMask", n => { int b = RecruitRule.Base((int)n); if (b != 0) p.Mask = b & -b; });
         a.Words(src, "PositionCombinedString", s => { if (s == "") return; p.Words = s; if (p.Mask == 0) p.Mask = Posn.First(s); });
         // FM's scouts' stars for the others: what is known of a player here; the coaches' where the scouts have none
-        if (!m.Own) Stars(a, src, "Scout", p);
+        if (!own) Stars(a, src, "Scout", p);
         Stars(a, src, "", p);
         a.Text(src, "FullContract.Wage.DisplayValue", s =>
         {
             double w = ContractPlan.ParseMoney(s).Value;
             if (double.IsNaN(w)) return;
-            p.WageText = s; p.Wage = w; Sign(s);
+            p.WageText = s; p.Wage = w; sign(s);
         });
         a.Text(src, "FullContract.EndDateShortText", s => { if (TransferPlan.DateOf(s) is { Year: > 0 } d) p.End = d; });
-        if (m.Away) { a.Named(src, "Team", p.Club); return; }
+        if (away) { a.Named(src, "Team", p.Club); return; }
         a.Text(src, "TransferValueRange.TransferValueRangeString", s =>
         {
             if (s.Contains('{')) return;
@@ -182,8 +186,9 @@ internal sealed class RecruitRead
             if (OfferFigures.Range(s, out double lo, out double hi)) { p.Lo = lo; p.Hi = hi; }
         });
         a.Num(src, "ActiveInterestedClubsCount", n => p.Suitors = (int)n);
+        if (own) Clubs(a, src, p);                               // for the others only where an offer is out (RecruitOffers)
         a.Ask(src, "IsInjured", v => p.Injured = ClubAsk.Yes(v));
-        if (m.Own)
+        if (own)
         {
             a.Ask(src, "IsLoanIn", v => p.LoanIn = ClubAsk.Yes(v));
             a.Ask(src, "FullContract.HasAgreedRenewal", v => p.Renewed = ClubAsk.Yes(v));
@@ -195,6 +200,13 @@ internal sealed class RecruitRead
         a.Text(src, "DaysSinceLastScouted.DisplayValue", s => p.Days = RecruitRule.DaysOld(s));     // a figure with words of its own, like the wage: no number by itself (0.10.22)
         Live(a, src, p);
     }
+
+    // Who is after a player: a list of things with a Club each (FM's PlayerTransferStatusTile_TransferInterests_row)
+    internal static void Clubs(ClubAsk a, TypedValue src, Prospect p) => a.List(src, "ActiveInterestedClubsList", l =>
+    {
+        p.Clubs.Clear();
+        foreach (var r in l) { var c = new Named(); p.Clubs.Add(c); a.Named(r, "Club", c, 1); }
+    }, most: 8);
 
     // What a button of FM's may change while the page is open
     internal static void Live(ClubAsk a, TypedValue src, Prospect p)
@@ -220,33 +232,36 @@ internal sealed class RecruitRead
     // ---- the money, the date, the window -------------------------------------------------------------------------------------------------------
 
     private static double Amount(TypedValue v) { double d = ClubAsk.Number(v); return double.IsNaN(d) ? ContractPlan.ParseMoney(ClubAsk.Str(v)).Value : d; }
-    private void Cash(TypedValue from, string path, Action<double> sink) => _a.Ask(from, path, v => { double d = Amount(v); if (!double.IsNaN(d)) sink(d); });
+    internal static void Cash(ClubAsk a, TypedValue from, string path, Action<double> sink) => a.Ask(from, path, v => { double d = Amount(v); if (!double.IsNaN(d)) sink(d); });
+    private void Cash(TypedValue from, string path, Action<double> sink) => Cash(_a, from, path, sink);
     private void Date(TypedValue from, string path, Action<(int, int, int)> sink) => _a.Ask(from, path, v => { var d = ContractPlan.GameDate(v?.AsString() ?? ""); if (d.Year > 0) sink(d); });
 
-    private void Sign(string text)
+    internal static void Sign(Purse p, string text)
     {
         var (sym, _, unit) = ContractPlan.ParseMoney(text);
-        if (F.Purse.Sign == "" && sym != null) F.Purse.Sign = sym;
-        if (F.Purse.Per == "" && ContractPlan.PerYear(unit) > 0) F.Purse.Per = unit;
+        if (p.Sign == "" && sym != null) p.Sign = sym;
+        if (p.Per == "" && ContractPlan.PerYear(unit) > 0) p.Per = unit;
     }
+    private void Sign(string text) => Sign(F.Purse, text);
 
     // An amount in FM's words ("£110K p/w"), which are the period and the money of the player's settings; the bare figure of the
     // same thing is finer, and taken where it says the same
-    private void Wage(TypedValue from, string words, string bare, Action<double> sink)
+    internal static void Wage(ClubAsk a, Purse p, TypedValue from, string words, string bare, Action<double> sink)
     {
         double said = double.NaN, num = double.NaN;
         void Set() { if (!double.IsNaN(said)) sink(!double.IsNaN(num) && Math.Abs(num - said) <= Math.Abs(said) * 0.06 + 1 ? num : said); }
-        _a.Text(from, words, s => { double d = ContractPlan.ParseMoney(s).Value; if (double.IsNaN(d)) return; Sign(s); said = d; Set(); });
-        if (bare != null) _a.Num(from, bare, n => { num = n; Set(); });
+        a.Text(from, words, s => { double d = ContractPlan.ParseMoney(s).Value; if (double.IsNaN(d)) return; Sign(p, s); said = d; Set(); });
+        if (bare != null) a.Num(from, bare, n => { num = n; Set(); });
     }
 
     private void AskMoney()
     {
-        var p = F.Purse; var a = _a; const string deals = "TransferActivity.";
+        var p = F.Purse; var a = _a;
+        a.Named(_club, "", F.Us, 1);
         a.Text(_club, "Name", s => F.Club = s);
         Fm.Once("game.CurrentGameDate", v => { if (_over || ContractPlan.GameDate(v?.AsString() ?? "") is not { Year: > 0 } d) return; F.Today = d; Window(); Version++; });
         Cash(_club, "TransferBudget", d => p.Transfer = d);
-        Wage(_club, "RemainingWageBudgetWithText", "RemainingWageBudget", d => p.Wages = d);
+        Wage(a, p, _club, "RemainingWageBudgetWithText", "RemainingWageBudget", d => p.Wages = d);
         Cash(_team, "Manager.ScoutingInfo.ScoutingBudget", d => p.Scouting = d);
         Cash(_club, "ScoutingCostsThisSeason", d => p.ScoutedThisSeason = Math.Abs(d));
         Cash(_club, "ScoutingCostsThisMonth", d => p.ScoutedThisMonth = Math.Abs(d));
@@ -262,13 +277,6 @@ internal sealed class RecruitRead
         a.Text(_human, window + "TransferWindowStatus", s => { _status = s; Window(); });
         Date(_human, window + "StartDate", d => { _windowFrom = d; Window(); });
         Date(_human, window + "EndDate", d => { _windowTo = d; Window(); });
-        // what the deals under way come to, as FM works it out
-        Cash(_club, deals + "PendingRemainingTransferBudget", d => p.After = d);
-        Wage(_club, deals + "PendingRemainingWageBudgetWithText", deals + "PendingRemainingWageBudget", d => p.WagesAfter = d);
-        Cash(_club, deals + "TransfersInBudgetImpactValueString", d => p.InCost = Math.Abs(d));
-        Cash(_club, deals + "TransfersOutBudgetImpactValueString", d => p.OutGain = Math.Abs(d));
-        Cash(_club, deals + "TransfersInWagesValueString", d => p.InWages = Math.Abs(d));
-        Cash(_club, deals + "TransfersOutWagesValueString", d => p.OutWages = Math.Abs(d));
         if (ClubOurs.Comp != null)
         {
             a.Num(ClubOurs.Comp, "TransfersTotalNumberInWindow", n => F.LeagueDeals = (int)n);
@@ -476,13 +484,12 @@ internal sealed class RecruitRead
         }
         RecruitRule.Share(F);
         F.FoundIn = _scoutsIn || F.Found.Count > 0;
-        if (_dealsNone || _dealsRead) F.DealsIn = true;
         F.Done = Complete = true; DoneAt = now;
         Asks += _a.Count;
         Version++;
         Out.AddPrivate(_private.Distinct().ToList());
         Note($"read in {now - From:0.0} s, {Asks} asks, {Men} players: {F.Found.Count} found (scouts {Many(By.Scouts)}, focuses {Many(By.Focus)}, shortlist {Many(By.Shortlist)}, data {Many(By.Data)}), {F.Found.Count(p => p.Now.Known)} with stars, {F.Found.Count(p => p.Grade != "")} graded; "
-            + $"{F.Hunts.Count} focuses, {F.Scouts.Count} scouts, {F.Deals.Count} deals, {F.Wanted.Count} of {F.WantedAll} clubs looking; window '{_status}' {F.Purse.WindowDays:0} days: {F.Purse.Window}; not answered: {_a.Missing}");
+            + $"{F.Hunts.Count} focuses, {F.Scouts.Count} scouts, {F.Wanted.Count} of {F.WantedAll} clubs looking; window '{_status}' {F.Purse.WindowDays:0} days: {F.Purse.Window}; not answered: {_a.Missing}");
         _a.End();
         Pictures();
         int Many(By b) => F.Found.Count(p => (p.By & b) != 0);
@@ -497,7 +504,7 @@ internal sealed class RecruitRead
     private void Pictures()
     {
         int n = 0;
-        foreach (var p in F.Needs.SelectMany((q, i) => q.Targets.Take(i == 0 ? 12 : 4)).Concat(F.Deals.Select(d => d.P)))
+        foreach (var p in F.Needs.SelectMany((q, i) => q.Targets.Take(i == 0 ? 12 : 4)))
         {
             if (!p.Known || n++ >= 48) continue;
             var who = p;
@@ -532,64 +539,37 @@ internal sealed class RecruitRead
         }
     }, most: 60);
 
-    private void AskDeals()
-    {
-        const string of = "TransferActivity.";
-        _a.Num(_club, of + "TransferOffersPlayerCountAll", n => { if (n == 0) { _dealsNone = F.DealsIn = true; Version++; } });
-        foreach (bool into in new[] { true, false })
-        {
-            bool got = false;
-            _a.List(_club, of + (into ? "TransferActivityPlayerListIn" : "TransferActivityPlayerListOut"), rows =>
-            {
-                if (got) return;
-                got = true;
-                if (++_dealLists == 2) _dealsRead = true;
-                foreach (var r in rows)
-                {
-                    bool had = false;
-                    _a.List(r, "TransferOffers", l => { if (had || l.Count == 0) return; had = true; foreach (var o in l) Deal(o, into); }, most: 12);
-                }
-            }, most: 40);
-        }
-    }
-
-    private void Deal(TypedValue o, bool into)
-    {
-        var d = new Dealing { In = into }; var a = _a;
-        F.Deals.Add(d);
-        a.Named(o, into ? "SellingClub" : "BuyingClub", d.Club, 1);
-        a.Words(o, "TransferActivityTableFeeString1", s => d.Fee = s);
-        a.Words(o, "TransferActivityTableFeeString2", s => d.FeeMore = s);
-        a.Text(o, "TransferOfferTypeString", s => d.Kind = s);
-        a.Words(o, "TransferOfferStatusString", s => d.Status = s);
-        a.Ask(o, "OfferRequiresResponse", v => d.Answer = ClubAsk.Yes(v));
-        bool who = false;
-        a.Ask(o, "Person", v =>
-        {
-            if (who || v.Get() == null) return;
-            who = true;
-            var m = new Man { Src = Fm.Rewrap(v), P = d.P, Done = () => { } };
-            m.P.Tag = m.P.P.Ref = v.Get();
-            _todo.Enqueue(m);
-        });
-    }
-
     private void AskRoom()
     {
         const string of = "TransferRoom.";
         _a.Num(_club, of + "PitchOpportunitiesTotalCount", n => { F.WantedAll = (int)n; if (n == 0) { F.WantedIn = true; Version++; } });
-        _a.List(_club, of + "PitchOpportunitiesTopOpportunitiesList", rows =>
+        // all of them, as TransferRoom's own two tabs have them (1 transfers, 2 loans: TransferRoomOutMainBlock); its page of tiles has the
+        // best two only, and until 0.13 so had ours, under FM's count of all (39 beside two rows, Nathan 23 Dec)
+        bool all = false;
+        void Take(List<TypedValue> rows, bool loan)
         {
-            if (F.Wanted.Count > 0) return;
             F.WantedIn = true;
             foreach (var r in rows)
             {
-                var w = new Wanted(); F.Wanted.Add(w);
+                var w = new Wanted { Loan = loan }; F.Wanted.Add(w);
                 _a.Named(r, "Club", w.Club, 1);
                 _a.Text(r, "PositionString", s => { w.Words = s; w.Mask = Posn.First(s); });
                 _a.Text(r, "PlayingTime", s => { if (!s.Any(char.IsDigit)) w.As = OfferFigures.PlayingTime(s); });
                 _a.List(r, "AiAdvertHumanPlayersList", l => w.Count = l.Count, most: 60);
             }
-        }, most: 40);
+        }
+        foreach (int type in new[] { 1, 2 })
+        {
+            bool got = false; int t = type;
+            var at = ClubAsk.PlaceOf(_club, _team, null, true, null, ("opportunitiestransfertype", TypedValue.Create(t)));
+            _a.List(_club, of + "PitchOpportunitiesList", rows =>
+            {
+                if (got) return;
+                got = true;
+                if (!all && rows.Count > 0) { all = true; F.Wanted.Clear(); }
+                if (rows.Count > 0) Take(rows, t == 2);
+            }, true, at, MostRoom);
+        }
+        _a.List(_club, of + "PitchOpportunitiesTopOpportunitiesList", rows => { if (!all && F.Wanted.Count == 0) Take(rows, false); }, most: 10);
     }
 }

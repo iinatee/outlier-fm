@@ -41,14 +41,15 @@ internal static class Recruits
     internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889)
     {
         foreach (var (n, f, v) in All()) yield return ("targets-" + n, TargetsPlan.Build(f, v, w, h));
-        foreach (var (n, f, _) in All()) if (n is not ("scouted" or "nobody")) { yield return ("scouting-" + n, ScoutingPlan.Build(f, w, h)); yield return ("deals-" + n, DealsPlan.Build(f, w, h)); }
+        foreach (var (n, f, v) in All()) if (n is not ("scouted" or "nobody")) { yield return ("scouting-" + n, ScoutingPlan.Build(f, w, h)); yield return ("deals-" + n, DealsPlan.Build(f, v, w, h)); }
+        foreach (var (n, f, v) in Offers()) yield return ("deals-" + n, DealsPlan.Build(f, v, w, h));
     }
 
     internal static Recruiting Full()
     {
         var f = new Recruiting { Club = "Our Club", Formation = "5-2-2-1", Today = (2033, 10, 6), OwnIn = true, FoundIn = true, HuntsIn = true, ScoutsIn = true, DealsIn = true, WantedIn = true, ListIn = true };
         var m = f.Purse; m.Sign = "\u00a3"; m.Per = "p/w"; m.Transfer = 9.17e6; m.Wages = 125e3; m.Scouting = 270e3; m.Window = "Opens 4 January"; m.WindowDays = 90; m.KeepsPercent = 25; m.ScoutedThisSeason = 126e3; m.ScoutedThisMonth = 30e3; m.Range = "World";
-        m.InCost = 7.8e6; m.OutGain = 14.5e6; m.After = 15.87e6; m.InWages = 22.3e3; m.OutWages = 20e3; m.WagesAfter = 122.7e3;
+        m.After = 15.87e6; m.WagesAfter = 122.7e3;
         foreach (var (mask, places) in new[] { (1, 1), (16, 3), (32, 1), (64, 1), (128, 2), (8192, 2), (16384, 1) }) f.Needs.Add(new Need { Mask = mask, At = Posn.Of(mask), Places = places });
         int s = 1;
         void O(int mask, double age, double now, double could, int end, double wage, int score = -1, Action<Prospect> more = null) { var p = P(s++, mask, age, now, could, end, wage, score, true); more?.Invoke(p); f.Own.Add(p); }
@@ -74,8 +75,23 @@ internal static class Recruits
         f.Hunts.Add(new Hunt { Name = "Central Europe", Where = "Any position", Who = "2 scouts", Found = 7, State = "Plenty of finds" }); f.Hunts.Add(new Hunt { Name = "Netherlands", Where = "Left wing-back", Mask = 64, Who = "1 scout", Found = 3, State = "A few finds" });
         f.Hunts.Add(new Hunt { Name = "VriendenLoterij Eredivisie and Keuken Kampioen Divisie", Where = "Any position", Who = "1 scout", Found = 2, State = "A few finds" }); f.Hunts.Add(new Hunt { Name = "Tweede Divisie", Where = "Any position", Who = "1 scout", Found = 0, State = "Nothing found yet", Struggling = true });
         for (int i = 0; i < 10; i++) { var c = new Spotter { Ability = 17 - i % 8, Potential = 16 - i % 5, Tasks = i < 5 ? 1 : 0 }; if (i < 5) c.On.Add(f.Hunts[i % 4].Name); c.P.Name = c.P.Raw = First[(i * 5 + 2) % 26] + " " + Names[(i * 3 + 1) % 25]; c.P.Ref = ""; f.Scouts.Add(c); }
-        Dealing D(Prospect p, bool into, string fee, string more, string status, bool answer, bool talks) { var d = new Dealing { In = into, Fee = fee, FeeMore = more, Status = status, Answer = answer, Offer = "x", Talks = talks ? "y" : "" }; Copy(p, d.P); d.Club.Name = into ? p.Club.Name : "Kirkford Town"; f.Deals.Add(d); return d; }
-        D(f.Found[5], true, "\u00a33.5M", "\u00a31M in add-ons", "Waiting for a response from the club", false, false); D(f.Found[4], true, "\u00a34.3M", "", "Contract talks", false, true); D(f.Own[20], false, "\u00a358M", "25% of next sale", "Awaiting your response", true, false);
+        f.Us.Name = f.Us.Raw = "Our Club";
+        Dealing D(Prospect p, bool into, int code, string fee, double sum, string more = "", bool answer = false, string club = "", params (string, string)[] terms)
+        {
+            var d = new Dealing { Id = "o" + f.Deals.Count, In = into, Code = code, Fee = fee, Sum = sum, FeeMore = more, Answer = answer, Tag = "x" };
+            Copy(p, d.P); d.Club.Name = into ? p.Club.Name : club; d.Terms.Add(("Fee", fee)); d.Terms.AddRange(terms); f.Deals.Add(d); return d;
+        }
+        void After(Dealing d, params string[] clubs) { d.P.Clubs.Clear(); foreach (string c in clubs) d.P.Clubs.Add(new Named(c)); d.P.Suitors = clubs.Length; }
+        After(D(f.Found[5], true, 1, "\u00a33.5M", 3.5e6, "\u00a31M in add-ons", false, "", ("After 20 league games", "\u00a3500K"), ("After 10 international caps", "\u00a3500K"), ("Percentage of next sale", "15%"), ("Friendly match", "Yes")), "Real Almansa", "Kirkford Town");
+        After(D(f.Found[4], true, 8, "\u00a34.3M", 4.3e6, "", false, "", ("Percentage of profit", "20%")), "Slavia Brno");
+        var loan = D(f.Found[9], true, 3, "40% of wages", double.NaN, "", false, "", ("Share of wages", "40%"), ("Fee for each month", "\u00a320K"), ("Option to buy", "\u00a36M"), ("Can play against own club", "No")); loan.Loan = true; loan.Length = "to 30 June 2034"; loan.Wage = 6e3;
+        var sold = (("After 30 league games", "\u00a34M"), ("Percentage of next sale", "25%"), ("Paid over", "24 months"), ("Lent back until", "30 June 2034"));
+        After(D(f.Own[16], false, 1, "\u00a358M", 58e6, "\u00a34M in add-ons", true, "Kirkford Town", sold.Item1, sold.Item2, sold.Item3, sold.Item4), "Kirkford Town", "Real Almansa", "Borussia Kleve");
+        After(D(f.Own[16], false, 1, "\u00a361M", 61e6, "", true, "Real Almansa", ("Paid over", "36 months")), "Kirkford Town", "Real Almansa", "Borussia Kleve");
+        var lend = D(f.Own[16], false, 1, "\u00a31.2M", double.NaN, "100% of wages", true, "Borussia Kleve", ("Share of wages", "100%"), ("Fee for each month", "\u00a3150K"), ("Option to buy", "\u00a359M")); lend.Loan = true; lend.Length = "to 30 June 2034";
+        var going = D(f.Own[13], false, 8, "\u00a312.5M", 12.5e6, "\u00a32M in add-ons", false, "Union Saint-Laurent-du-Var", ("After 40 league games", "\u00a32M")); going.P.Lo = 10e6; going.P.Hi = 13e6; going.P.ValueText = "\u00a310M \u2013 \u00a313M";
+        var no = D(f.Found[7], true, 4, "\u00a351M", 51e6); no.Status = "Offer rejected";
+        foreach (var o in f.Own) { for (int i = 0; i < o.Suitors; i++) o.Clubs.Add(new Named(Clubs_[(i * 3 + (int)o.Age) % 8])); }
         for (int i = 0; i < 9; i++) { var w = new Wanted { Words = Posn.All[i + 1].Pill, Mask = Posn.All[i + 1].Mask, As = i % 2 == 0 ? "Regular Starter" : "Squad Player", Count = 12 - i }; w.Club.Name = Clubs_[i % 8]; f.Wanted.Add(w); }
         f.WantedAll = 38; f.LeagueDeals = 74; f.LeagueSpent = 470e6;
         f.ClubRef = f.TeamRef = "x"; f.Measures = Figures;
@@ -84,7 +100,7 @@ internal static class Recruits
     }
     private static void Copy(Prospect a, Prospect b)
     {
-        b.Id = a.Id; b.Tag = a.Tag; b.P.Name = a.P.Name; b.P.Raw = a.P.Raw; b.P.Ref = ""; b.Mask = a.Mask; b.Words = a.Words; b.Age = a.Age; b.Wage = a.Wage; b.WageText = a.WageText; b.ValueText = a.ValueText; b.Lo = a.Lo; b.Hi = a.Hi; b.Club.Name = a.Club.Name;
+        b.Id = a.Id; b.Tag = a.Tag; b.P.Name = a.P.Name; b.P.Raw = a.P.Raw; b.P.Ref = ""; b.Mask = a.Mask; b.Words = a.Words; b.Age = a.Age; b.Wage = a.Wage; b.WageText = a.WageText; b.ValueText = a.ValueText; b.Lo = a.Lo; b.Hi = a.Hi; b.Club.Name = a.Club.Name; b.Group = a.Group; b.End = a.End; b.Now = a.Now; b.Could = a.Could; b.Score = a.Score; b.Pct = a.Pct; b.W = a.W; b.Mins = a.Mins; b.League = a.League; b.Peers = a.Peers; b.Grade = a.Grade;
     }
 
     internal static Recruiting Sparse()
@@ -127,6 +143,25 @@ internal static class Recruits
         return f;
     }
     internal static Recruiting Empty() => new();
+
+    // Deals beyond the usual: one offer and no other, each of the others chosen, one kind only, more offers than the list holds
+    internal static IEnumerable<(string Name, Recruiting F, RecruitView V)> Offers()
+    {
+        for (int i = 0; i < 6; i++) { var a = Full(); yield return ("chosen" + i, a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals)[i].Key }); }
+        foreach (string s in new[] { "need", "in", "out" }) yield return ("only-" + s, Full(), new RecruitView { Show = s });
+        var one = Full(); one.Deals.RemoveRange(1, one.Deals.Count - 1); one.Deals[0].Terms.RemoveRange(1, 4); one.Deals[0].FeeMore = "";
+        yield return ("one", one, new RecruitView());
+        var none = Full(); none.Deals.Clear(); yield return ("none", none, new RecruitView());
+        foreach (int n in new[] { 2, 4, 6 })
+        {
+            var a = Full(); var mine = a.Deals.FindAll(d => d.P.Id == a.Own[16].Id); int k = 0;
+            while (mine.Count > n) { a.Deals.Remove(mine[^1]); mine.RemoveAt(mine.Count - 1); }
+            while (mine.Count < n) { var o = new Dealing { Id = "m" + k, Fee = $"\u00a3{50 + k}M", Sum = (50 + k) * 1e6, Code = k == 1 ? 8 : 1, Answer = k != 1, Tag = "x" }; Copy(a.Own[16], o.P); o.Club.Name = Clubs_[3 + k++]; o.Terms.Add(("Fee", o.Fee)); o.Terms.Add(("Percentage of next sale", "10%")); a.Deals.Add(o); mine.Add(o); }
+            yield return ("offers" + n, a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals).Find(b => !b.In && b.Offers.Count > 1).Key });
+        }
+        var lots = Full(); foreach (var d in lots.Deals.ToList()) for (int i = 1; i < 4; i++) { var o = new Dealing { Id = d.Id + "-" + i, In = d.In, Code = d.Code, Fee = d.Fee, Sum = d.Sum, FeeMore = d.FeeMore, Loan = d.Loan, Length = d.Length, Status = d.Status, Tag = "x" }; Copy(d.In ? lots.Found[10 + i] : lots.Own[i], o.P); o.Club.Name = d.Club.Name; for (int k = 0; k < 14; k++) o.Terms.Add(($"After {k * 5 + 5} league games", "\u00a3250K")); lots.Deals.Add(o); }
+        yield return ("lots", lots, new RecruitView());
+    }
 
     internal static IEnumerable<(string Name, Recruiting F, RecruitView V)> All()
     {

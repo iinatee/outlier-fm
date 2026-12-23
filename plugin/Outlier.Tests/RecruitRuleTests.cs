@@ -95,11 +95,8 @@ public class RecruitRuleTests
     [Fact]
     public void DealsGoThroughFourStages()
     {
-        Assert.Equal(0, RecruitRule.Stage("Waiting for a response from the club", false)); Assert.Equal(1, RecruitRule.Stage("Offer accepted", false));
-        Assert.Equal(2, RecruitRule.Stage("Offer accepted", true)); Assert.Equal(2, RecruitRule.Stage("Contract talks", false)); Assert.Equal(3, RecruitRule.Stage("Transfer confirmed", true)); Assert.Equal(0, RecruitRule.Stage("", false));
-        var e = RecruitRule.Effect(Recruits.Full()).Value;
-        Assert.Equal("DM", e.At.At.Key); Assert.Equal(4, e.Now); Assert.Equal(5, e.After);
-        Assert.Null(RecruitRule.Effect(Recruits.Sparse()));
+        Assert.Equal(0, RecruitRule.Stage("Waiting for a response from the club")); Assert.Equal(1, RecruitRule.Stage("Offer accepted"));
+        Assert.Equal(2, RecruitRule.Stage("Contract talks")); Assert.Equal(3, RecruitRule.Stage("Transfer confirmed")); Assert.Equal(0, RecruitRule.Stage(""));
     }
 
     [Fact]

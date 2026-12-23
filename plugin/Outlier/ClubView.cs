@@ -178,7 +178,7 @@ internal sealed class ClubView
         if (b.Sig != null) s.Append('g').Append(b.Sig);
         if (b.Do != null) s.Append('d').Append(b.Do);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
-        if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
+        if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
         if (b.Pick != null) s.Append('P').Append(b.Pick);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
         if (b.Kids != null) foreach (var k in b.Kids) Sign(s, k);

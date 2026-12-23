@@ -62,6 +62,7 @@ internal static class BackTo
         __state = -1;
         try
         {
+            RecruitPages.Moved();
             int tab = Expand.TabOnScreen();
             if (tab >= 0) _left = tab;
             if (Expand.TileOpen) __state = __instance.m_history.Count;
