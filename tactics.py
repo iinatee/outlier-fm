@@ -15,7 +15,7 @@ does with the buttons above: the instruction's number (FM.UI.TacticTeamInstructi
 import copy
 import functools
 
-from engine import GAMEWORLD, GLOBAL, STR_T, TL_T, Unused, arg, patch, subtree, text_args, vs
+from engine import GAMEWORLD, GLOBAL, STR_T, TABLE_VIEWS, TL_T, Unused, arg, patch, subtree, text_args, vs
 from negotiation import _copy, _kind
 from pitch import Inline
 from popup import Unexpected, _data, _only, _open
@@ -891,6 +891,60 @@ def set_piece_spot(ctx):
 
 
 SPOT_NAME = 160.0
+
+
+# ---------------------------------------------------------------- Penalties
+BOX = dict(background_color=CARD, **inset(12.0, 14.0), **around(1.0, EDGE, 4.0))
+
+
+@wide('Penalties: the players and the takers in two boxes')
+def penalties(ctx):
+    """FM's page: the table to pick from and the list of takers. Now two boxes, a line in the list's heading on how it works, and the
+    three rules under one heading with their switches beside the words (they were a hand's width away)."""
+    p = Parts(ctx, 'OnThePitchPenaltiesBlock', start=1791029000); t = p.t
+    page = without(p, _only(t.named('Content'), 'page'), 'siblock')
+    left, right = _only(t.named('LHSPanel'), 'players'), _only(t.named('RHSPanel'), 'takers')
+    p.style.put(left, width=TABLE_WIDE, flex_shrink=0, **BOX); p.style.put(right, margin_left=12.0, flex_shrink=1, flex_basis=0.0, **BOX)
+    p.empty(page, [r for r in t.children(page) if t.refs[r]['data'].get('m_TemplateAlias') == 'layout-divider-solid-vertical'])
+    p.style.put(without(p, _only(t.with_class('penaltied-block-bg'), 'list'), 'penaltied'), **inset(0.0))
+    head = _only(t.named('PenaltyTakersHeader'), 'heading'); p.style.put(head, align_items='center')
+    p.empty(head, t.named('game-concepts-shortlist_small'))
+    p.words(head, 'The first of them on the pitch takes it. Drag a row, or use its arrows, to change the order.', ['body-sm', 'global-text-secondary'], margin_left=12.0)
+    table = without(p, _only(t.named('SetPiecePenaltyTakersTable'), 'list'), 'streamed-table__header-hide')       # it has figures now: say which
+    first = _only(t.named('VisualElement1'), 'rule'); rules = t.refs[first]['data']['m_Parent']['rid']
+    p.words(rules, 'When someone else takes it', HEAD, margin_left=0.0, margin_bottom=8.0); _move(t, t.children(rules)[-1], rules, 0)
+    for n in ('VisualElement1', 'VisualElement2', 'VisualElement3'): p.style.put(without(p, _only(t.named(n), n), 'align-self'), width=RULE_WIDE, align_self='flex-start')
+    p.save(); return 'two boxes' if table else None
+
+
+TABLE_WIDE, RULE_WIDE = 1000.0, 470.0
+POSITION_WIDE = 120.0            # "WB (L)" with its shirt and arrow; FM's 96 showed "WB ..."
+
+
+@wide('Penalties: whole positions in the table; Penalty Taking and Composure in the list of takers', TABLE_VIEWS)
+def penalty_tables(ctx):
+    """The list of takers gets two of the columns FM's own small lists of penalty takers have (SetPiecePenaltyCandidatesTable8x4)"""
+    done = []
+    for name, o in sorted(ctx.objs.items()):
+        if not name.startswith('OnThePitchPenalties') or not name.endswith('TableView'): continue
+        tt = o.read_typetree()
+        for c in tt['m_tableView']['m_tableConfig']:
+            if c['m_columnID'] == 'position-dropdown': c['m_columnMetadata'].update(m_widthOverride=POSITION_WIDE)
+        o.save_typetree(tt); done.append(name)
+    small, o = ctx.objs['SetPiecePenaltyCandidatesTable8x4'].read_typetree(), ctx.objs['SetPiecePenaltyCandidatesTable']; tt = o.read_typetree()
+    columns = tt['m_tableView']['m_tableConfig']; figures = []
+    for cid in ('attribute-penalty-taking', 'attribute-composure'):
+        c = copy.deepcopy(next(c for c in small['m_tableView']['m_tableConfig'] if c['m_columnID'] == cid))
+        c['m_columnMetadata'].update(m_widthOverride=FIGURE_WIDE, m_minWidthOverride=44.0, m_applicableBreakpoints=-1, m_growWeight=0.0); figures.append(c)
+    last = next(i for i, c in enumerate(columns) if c['m_columnID'] == 'remove-column'); columns[last:last] = figures
+    for c in columns:
+        m = c['m_columnMetadata']
+        if c['m_columnID'] == 'drag-column': m.update(m_widthOverride=ORDER_WIDE, m_minWidthOverride=44.0, m_growWeight=0.0)
+        if c['m_columnID'] == 'portrait-name': m.update(m_growWeight=1.0)
+    o.save_typetree(tt); return f'{len(done)} views, 2 columns'
+
+
+FIGURE_WIDE, ORDER_WIDE = 110.0, 110.0
 
 
 # ---------------------------------------------------------------- last: it takes FM's block apart that the patches above copy from
