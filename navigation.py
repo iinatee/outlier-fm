@@ -492,12 +492,13 @@ def side_list(ctx):
     return f'{len(pages)} main pages in {len(SECTIONS)} groups, the bookmarks under them'
 
 
-@patch(GLOBAL, "Navigation: the open tab's line is as wide as its words")
+@patch(GLOBAL, "Navigation: the open tab stands on the club's line")
 def tab_line(ctx):
     """Nathan, 23 Dec 12:48: "Slightly tidy the underline." The line was the foot of the tab's box, 13 wider than the words on both
     sides, and words in a tab with a menu stood a little higher than the others. The line is FM's own strip under the words now,
     which each kind of tab has (plain, with a menu, on a phone). A plain tab keeps the strip beside its row of words; it goes
-    inside, as in the others, so that one rule places all three"""
+    inside, as in the others, so that one rule places all three.
+    23 Dec 18:32, "A: tabs stand on the club line": the tab is a field as high as the bar, the line lies on the club's strip"""
     if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree('SecondaryTabButton')
     if not t: print('SKIP: SecondaryTabButton not found'); return None
@@ -512,6 +513,11 @@ def tab_line(ctx):
             t.refs[up]['data']['m_Children'] = [{'rid': row}]; t.refs[row]['data']['m_Children'].append({'rid': r}); t.refs[r]['data']['m_Parent'] = {'rid': row}
         else: t.add_class(up, 'align-self-stretch')                     # as tall as the plain tab's row: words and line at one height
         t.add_class(r, 'olr-tab-line')
+    # a tab is 24 high in the template, and the line of one with a menu 2, which no sheet can change: a tab is as high as the bar,
+    # and its line covers the club's strip (navigation.uss)
+    tabs = [r for r in t.refs if 'olr-nav-sub' in ((t.refs[r].get('data') or {}).get('m_Classes') or ())]
+    if len(tabs) != 3: print(f'SKIP: tab line: {len(tabs)} tabs with the class, not 3'); return None
+    for r in tabs + strips: t.refs[r]['data']['m_RuleIndex'] = -1
     t.save(); return '3 kinds of tab'
 
 
