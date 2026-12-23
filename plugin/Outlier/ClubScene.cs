@@ -35,12 +35,26 @@ internal sealed class Bx
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
     public bool Scrolls;
+    public bool Lazy;                          // with Scrolls: its rows are made as they come into view (a list of hundreds)
+    public List<TipSpot> Spots;                   // points in it to be pointed at: the nearest one within reach has its tip
     public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
     public FmAct Act;                          // one of FM's own buttons: fills the box
     public string Pick;                        // a row that can be the chosen one ("sel:" and what it stands for): ClubView.Pick lights it, nothing is made again
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+}
+
+internal sealed class TipSpot
+{
+    public float X, Y; public string Title = ""; public List<(string, string)> Rows;
+    internal const float Reach = 22;           // more than a dot is wide (Nathan 23 Dec 16:02: "You need to be right on the line - it isn't very nice to use")
+    internal static TipSpot Near(List<TipSpot> all, float x, float y)
+    {
+        TipSpot best = null; float d = Reach * Reach;
+        foreach (var s in all) { float q = (s.X - x) * (s.X - x) + (s.Y - y) * (s.Y - y); if (q <= d) { d = q; best = s; } }
+        return best;
+    }
 }
 
 // An action of FM's on a player, team or club (its number in FM.GamePlugin.ActionID): FM makes the button, says what it is called

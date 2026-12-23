@@ -19,7 +19,7 @@ internal sealed class ClubView
 {
     private sealed class Tile
     {
-        public string Sig = "";
+        public string Sig = "", Key = "", List = "";    // List: what its list is a list of (Bx.Sig): only the same one keeps its place
         public VisualElement El;
         public readonly List<object> Keep = new();
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
@@ -27,8 +27,17 @@ internal sealed class ClubView
         public readonly List<VisualElement> Icons = new(), Tips = new();     // told when the tile goes: a page may be put away for long and come back
         public readonly List<(string Pick, VisualElement El, VisualElement Bar)> Picks = new();
         public ScrollView Scroll;
+        public readonly List<Later> Lazy = new();
         public float At;           // where the list was scrolled to
         public int AtLooks;
+    }
+
+    // A long list: its rows are made as they come near what is in view, a screen ahead
+    private sealed class Later
+    {
+        public ScrollView In; public VisualElement Home; public float H; public List<Bx> Rows; public int Next;
+        // rows come one under the other, so only their number in order is kept: scrolled far at once, those between are made on the way
+        public int To(float at) { int n = Next; float end = at + H * 1.6f; while (n < Rows.Count && Rows[n].Y < end) n++; return n; }
     }
 
     private static int _notes;
@@ -70,7 +79,7 @@ internal sealed class ClubView
                 _making.RemoveAt(at);
             }
             if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) continue;
-            var t = new Tile { Sig = sig };
+            var t = new Tile { Sig = sig, Key = b.Key };
             t.Left.Enqueue((null, b));
             _making.Add((b.Key, t));
         }
@@ -114,7 +123,7 @@ internal sealed class ClubView
             float now = Time.realtimeSinceStartup;
             for (int i = _buttons.Count - 1; i >= 0; i--) if (_buttons[i].B.Look(now)) _buttons.RemoveAt(i);
         }
-        if (_making.Count == 0) return true;
+        if (_making.Count == 0) { More(); return true; }
         BlackBox.Made(_part);
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
         while (_making.Count > 0)
@@ -130,16 +139,35 @@ internal sealed class ClubView
             _making.RemoveAt(0);
             if (_shown.TryGetValue(key, out var old))
             {
-                if (t.Scroll != null && old.Scroll != null && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
+                if (t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
                 Drop(old);
             }
             t.El.style.display = DisplayStyle.Flex;
             _shown[key] = t;
+            if (key != "menu" && _shown.TryGetValue("menu", out var menu)) menu.El.BringToFront();    // an open drop-down stays over a tile made again
             if (Stopwatch.GetTimestamp() >= until) break;
         }
         if (_making.Count > 0) return false;
         Clear();
         return true;
+    }
+
+    private void More()
+    {
+        foreach (var t in _shown.Values)
+            foreach (var l in t.Lazy)
+            {
+                if (l.Next >= l.Rows.Count) continue;
+                int to = l.To(l.In.scrollOffset.y);
+                if (to <= l.Next) continue;
+                BlackBox.Made(_part);
+                long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * 3 / 1000.0);
+                do
+                {
+                    Make(t, l.Home, l.Rows[l.Next++]);
+                    while (t.Left.Count > 0) { var (into, b) = t.Left.Dequeue(); Make(t, into, b); }
+                } while (l.Next < to && Stopwatch.GetTimestamp() < until);
+            }
     }
 
     public void Dispose()
@@ -181,6 +209,7 @@ internal sealed class ClubView
         if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
         if (b.Pick != null) s.Append('P').Append(b.Pick);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
+        if (b.Spots != null) foreach (var q in b.Spots) { s.Append('o').Append(q.Title); foreach (var (_, v) in q.Rows) s.Append(v).Append(';'); }
         if (b.Kids != null) foreach (var k in b.Kids) Sign(s, k);
         s.Append(']');
     }
@@ -224,6 +253,19 @@ internal sealed class ClubView
             Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
             t.Tips.Add(e);
         }
+        if (b.Spots != null)
+        {
+            var spots = b.Spots;
+            e.pickingMode = PickingMode.Position;
+            Tip.Add(e, null, (at, _) =>
+            {
+                if (PlayerIcon.Hovered || TipSpot.Near(spots, at.x, at.y) is not { } p) return null;
+                var info = new Tip.Info { Title = p.Title, Accent = Hex(0x9DB9DA) };
+                foreach (var (q, v) in p.Rows) info.Row(q, v);
+                return info;
+            }, true);
+            t.Tips.Add(e);
+        }
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => _do(act), t.Keep); }
         if (b.Stars.Known) DealView.Stars(e, b.Stars);
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
@@ -248,7 +290,16 @@ internal sealed class ClubView
             home = sv.contentContainer;
             home.style.height = end; home.style.flexShrink = 0;
             e.Add(sv);
-            t.Scroll = sv;
+            t.Scroll = sv; t.List = b.Sig ?? "";
+            if (b.Lazy)
+            {
+                var l = new Later { In = sv, Home = home, H = b.H, Rows = b.Kids };
+                t.Lazy.Add(l);
+                // as far as what the list it stands in for was scrolled to
+                float at = _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : 0;
+                for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, b.Kids[l.Next]));
+                return;
+            }
         }
         foreach (var k in b.Kids) t.Left.Enqueue((home, k));
     }
