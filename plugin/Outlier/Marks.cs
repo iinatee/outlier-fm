@@ -25,7 +25,7 @@ namespace Outlier;
 //  * The mouse's place and its left button are read while a bookmark is held, as Tip does: nothing here takes the mouse from FM.
 internal static class Marks
 {
-    private const float LookEvery = 0.25f, Head = 30f, Left = 16f, Indent = 33f, Right = 16f, FontMark = 13.5f, FontLeast = 12f, Faded = 26f;
+    private const float LookEvery = 0.25f, Head = 30f, Left = 16f, Indent = 30f, Right = 12f, FontMark = 13.5f, FontLeast = 12f, Faded = 26f;
     private static readonly Color Name = Hex(0xC9D3DE), Quiet = Hex(0xA9B3C0), Count = Hex(0x7E8A99), Lit = Hex(0x26364A), Edge = Hex(0x9DB9DA), Ground = Hex(0x121922), None = new(0, 0, 0, 0);
 
     private static MarkBook _book;
@@ -242,7 +242,7 @@ internal static class Marks
             var e = new VisualElement();
             e.AddToClassList("olr-mark"); e.AddToClassList("HasSIClickable");
             var s = e.style;
-            s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.flexShrink = 0; s.paddingRight = Right;
+            s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.flexShrink = 0; s.paddingRight = r.Mark == null ? Left : Right;      // a name may run up to the scroll bar, a count stays under the cog
             Label l;
             if (r.Mark == null)
             {
@@ -289,7 +289,7 @@ internal static class Marks
         for (int i = 0; i < _rows.Count && i < Texts.Count; i++)
         {
             var r = _rows[i]; var l = Texts[i]; string t = l.text;
-            float full = r.Mark == null ? 13f : FontMark, room = r.Mark == null ? wide - Left - 14f - Right - 8f - 7f * r.Count.ToString().Length : wide - Indent - Right;
+            float full = r.Mark == null ? 13f : FontMark, room = r.Mark == null ? wide - Left - 14f - Left - 8f - 7f * r.Count.ToString().Length : wide - Indent - Right;
             bool bold = r.Mark == null;
             float need = Wide(t, full, bold), size = need <= room ? full : Math.Max(FontLeast, (float)Math.Floor(full * room / need * 4f) / 4f);
             if (size != full) l.style.fontSize = size;

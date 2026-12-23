@@ -127,7 +127,7 @@ namespace UnityEngine.UIElements
     {
         public string text = "";
         // a little wider than FM's font on average; the true widths are checked with FM's own font
-        public Vector2 MeasureTextSize(string t, float w, MeasureMode a, float h, MeasureMode b) => new(t.Length * 0.565f * style.F("fontSize", 12), 0);
+        public Vector2 MeasureTextSize(string t, float w, MeasureMode a, float h, MeasureMode b) => new(t.Length * 0.548f * style.F("fontSize", 12), 0);
     }
     public class Label : TextElement { public Label(string t = "") { text = t; } }
     public class TextField : VisualElement { public int maxLength; public string text = ""; public bool All_; public void SetValueWithoutNotify(string s) => text = s; public void SelectAll() => All_ = true; }
