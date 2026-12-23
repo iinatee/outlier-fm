@@ -52,7 +52,7 @@ TEAM = (
      (S, 'Loans'), (S, 'Dynamics'), (S, 'Dynamic FMC'), (G, 'Medical Centre'),
      menu(MORE, (S, 'First Team', 'Squad Registration'), (S, 'First Team', 'Captains'), (S, 'First Team', 'Squad Numbers'),
           (S, 'First Team', 'Discipline'), (S, 'First Team', 'Internationals'))),
-    ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions'), (T, 'Tactics Feedback')),
+    ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions')),
     ('Training', 40024, (G, 'Overview'), (P, 'Calendar', 'Training (Tab)'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
      (G, 'Intensity'), (G, 'Tactical Effectiveness'), (G, 'Coach Assignments')),
     ('DataHub', None, (T, 'Data Hub')),
@@ -88,6 +88,9 @@ LEFT_OUT = {
     (P, 'News', 'Competitions Hub (Unemployed)'), (R, 'Scouting ', 'Recruitment Focus (Nation)'),
     (S, 'First Team', 'Tactics'), (S, 'First Team', 'Medical Centre'), (S, 'First Team', 'Fixture Schedule (Tab)'),   # links to pages kept elsewhere
     (S, 'Youth Setup', 'Youth Team 1'),
+    # FM's Performance Feedback page opened on its Tactics group: from here the list jumped to Club, whose Club Vision has the
+    # page too (Nathan, 23 Dec 00:49, on the Tactics drawing)
+    (T, 'Tactics Feedback'),
     (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
 }
 
