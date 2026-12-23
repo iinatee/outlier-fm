@@ -1557,7 +1557,7 @@ internal static class Expand
         for (int i = 0; i < _switch.hierarchy.childCount; i++)
         {
             var c = _switch.hierarchy[i];
-            if (c != null && c.resolvedStyle.display != DisplayStyle.None) return i;
+            if (c != null && c.resolvedStyle.display != DisplayStyle.None) return HubRule.Tab(c.name, i);
         }
         return -1;
     }

@@ -69,10 +69,19 @@ internal static class RowFill
         float w = box.width, h = box.height;
         if (float.IsNaN(w) || float.IsNaN(h) || h <= 0f) return cell.y;       // not laid out yet: Changed comes with the first layout
         if (!RowFit.Page(w, h) && !(g.IgnoreOuterPadding && Grown(up))) return cell.y;
+        int number = g.GetPotentialGridSize().y;
+        if (g.IgnoreOuterPadding && (g.ActiveGridComposition.name ?? "").StartsWith("DataHubLastMatchKeyFindings", StringComparison.Ordinal) && Seen(up, out float seen))
+        {
+            number = Math.Max(number, 8);                                      // two rows of graphs, four of FM's high each
+            seen -= c.marginTop + c.marginBottom + own.paddingTop + own.paddingBottom + own.marginTop + own.marginBottom;
+            int fit = RowFit.Whole(cell.y, s.Spacing.y, 0, number, seen);
+            if (_notes < 40 && Told.Add($"{w:0}x{seen:0}/{number}s")) { _notes++; Out.Line($"rowfill: {seen:0} seen of a scrolling part {w:0} wide, {number} rows of {cell.y}, now of {fit} = {RowFit.High(fit, s.Spacing.y, 0, number)}"); }
+            return fit;
+        }
         float mine = g.layout.height;                                          // never past the grid's own box, where it scrolls
         if (mine > 0f && mine < h) h = mine;
         h -= c.marginTop + c.marginBottom + own.paddingTop + own.paddingBottom;
-        int rows = g.GetPotentialGridSize().y, around = g.IgnoreOuterPadding ? 0 : 2 * s.Padding.y;
+        int rows = number, around = g.IgnoreOuterPadding ? 0 : 2 * s.Padding.y;
         int want = RowFit.Cell(cell.y, s.Spacing.y, around, rows, h);
         if (_notes < 40 && Told.Add($"{w:0}x{h:0}/{rows}"))
         {
@@ -80,6 +89,20 @@ internal static class RowFill
             Out.Line($"rowfill: {w:0} x {h:0}, {rows} rows of {cell.y} = {RowFit.High(cell.y, s.Spacing.y, around, rows)}, now of {want} = {RowFit.High(want, s.Spacing.y, around, rows)}");
         }
         return want;
+    }
+
+    // How much is seen of the scrolling part that holds this grid and nothing else (Last Match's graphs)
+    private static bool Seen(VisualElement up, out float height)
+    {
+        height = 0f;
+        for (int i = 0; up != null && i < 6; up = up.hierarchy.parent, i++)
+        {
+            var sv = up.TryCast<ScrollView>();
+            if (sv == null) continue;
+            height = sv.contentViewport.layout.height;
+            return !float.IsNaN(height) && height > 300f;
+        }
+        return false;
     }
 
     // Inside a tile whose own grid has been given higher rows.
