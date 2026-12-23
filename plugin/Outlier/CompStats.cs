@@ -66,6 +66,7 @@ internal static class CompStats
     {
         Drop(); HubGone(); Watch.Drop(); foreach (var r in Seen) r.A.End(); Seen.Clear(); _left = null; Own.R = Hub.R = null;
         _compsA?.End(); _compsA = null; Comps.Clear(); _compsAt = -1f; _chosen = null; _ahead?.A.End(); _ahead = null; _graphs?.End(); _graphs = null; _graphsAsked = false; Known.Clear();
+        foreach (var b in Books) b.A.End(); Books.Clear();
     }
     public static void Stale() { foreach (var r in Seen) r.Old = true; if (Own.R != null) Own.R.Old = true; if (Hub.R != null) Hub.R.Old = true; if (_ahead != null) _ahead.Old = true; _compsOld = true; _graphsAsked = false; }
 
@@ -78,6 +79,7 @@ internal static class CompStats
             if (_found != null) Page(now);
             else if (Stage.On) Live(now);
             HubTick(now);
+            if (Books.Count > 0 && Idle.Take(now, out long until)) Listen(now, until);
         }
         catch (Exception e)
         {
@@ -367,6 +369,60 @@ internal static class CompStats
         s.Next = null;
     }
 
+    // ---- which figures FM has -----------------------------------------------------------------------------------------------------------------------------------------------------
+    //
+    // FM lists its figures of a competition by number, a group at a time, and says each one's name. Once a session, for the log only: what further
+    // columns and lists the page can have (Nathan 23 Dec 19:49: "Do we not want more stats?"). 0.17 stopped at the first answer and had none.
+    private sealed class Book { public ClubAsk A = new(Part); public string Side = ""; public float From, StillAt; public int Was = -1; public readonly HashSet<int> Types = new(); public readonly SortedDictionary<int, string> Names = new(); public readonly List<string> Groups = new(); }
+    private static readonly List<Book> Books = new();
+    private static bool _listed;
+
+    private static void Learn(TypedValue comp, float now)
+    {
+        _listed = true;
+        foreach (string side in new[] { "PlayerStats", "TeamStats" })
+        {
+            var b = new Book { Side = side, From = now, StillAt = now }; Books.Add(b); var a = b.A; a.At = PlaceOf(comp);
+            void One(double n)
+            {
+                int type = (int)n;
+                if (double.IsNaN(n) || type < 0 || type > 2000 || b.Types.Count >= 200 || !b.Types.Add(type)) return;
+                a.Text(comp, (side == "TeamStats" ? "TopTeamStat" : "PlayerTopStats") + ".ShortString", s => { if (s != "") b.Names[type] = s; }, false, PlaceOf(comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(-1))));
+            }
+            void Group(TypedValue group) => a.List(comp, side + "Type", rows =>
+            {
+                foreach (var row in rows) { double n = ClubAsk.Number(row); if (!double.IsNaN(n)) One(n); else a.Num(row, "PropertyValue", One, false); }
+            }, false, PlaceOf(comp, ("statcategory", group)));
+            a.List(comp, side + "DropdownCategories", rows =>
+            {
+                foreach (var row in rows)
+                {
+                    double n = ClubAsk.Number(row);
+                    Group(Fm.Rewrap(row));
+                    if (!double.IsNaN(n)) { Group(TypedValue.Create((int)n)); continue; }
+                    a.Text(row, "DisplayValue", s => { if (s != "" && !b.Groups.Contains(s)) b.Groups.Add(s); }, false);
+                    a.Num(row, "PropertyValue", v => Group(TypedValue.Create((int)v)), false);
+                }
+            }, false, most: 20);
+        }
+    }
+
+    private static void Listen(float now, long until)
+    {
+        for (int i = Books.Count - 1; i >= 0; i--)
+        {
+            var b = Books[i];
+            b.A.Pump(until);
+            int v = b.A.Version + b.A.Count;
+            if (v != b.Was) { b.Was = v; b.StillAt = now; }
+            if (!b.A.Empty || now - b.From < 2f || (now - b.StillAt < 1f && now - b.From < 15f)) continue;       // most ways of asking are never answered: quiet for a second is all there is
+            Books.RemoveAt(i);
+            Out.Line($"{Part}: FM's list of {b.Side}: {b.Types.Count} numbers, {b.Names.Count} named; groups: {(b.Groups.Count == 0 ? "not named" : string.Join(", ", b.Groups))}");
+            foreach (var part in b.Names.Select(q => q.Key + " " + q.Value).Chunk(30)) Out.Line($"{Part}: {b.Side}: {string.Join("; ", part)}");
+            b.A.End();
+        }
+    }
+
     private static ClubAsk.Place PlaceOf(TypedValue comp, params (string, TypedValue)[] more) =>
         ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, more.Append(("comp", comp)).Append(("competition", comp)).ToArray());
     private static ClubAsk.Place Figure(Reading r, int type) => PlaceOf(r.Comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(-1)));
@@ -489,6 +545,7 @@ internal static class CompStats
             + $"tabs {string.Join(", ", TabsOf(f))}{(r.Begun ? "" : "; not begun")}; not answered: {(r.A.AllIn ? "none" : r.A.Missing)}");
         // nothing is listened to once it is known: hundreds of figures FM would go on telling of
         r.A.End(); r.A = new ClubAsk(Part) { At = r.At }; r.Was = 0;
+        if (!_listed && f.Teams.Count > 0) Learn(r.Comp, now);
     }
 
     // From the answers to what the page says
