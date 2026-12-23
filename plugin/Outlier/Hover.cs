@@ -958,7 +958,8 @@ internal static class Hover
     private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
-    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f)
+    // wide: how wide a name is as FM draws it, where that was measured; else it is estimated, on the wide side
+    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f, Func<string, float> wide = null)
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -1002,7 +1003,7 @@ internal static class Hover
         for (int i = 0; i < n; i++)
         {
             mids[i] = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad;
-            sizes[i] = new Vector2(PizzaLabels.TextW(slices[i].Label, labelSize), labelSize * 1.3f);
+            sizes[i] = new Vector2(wide != null ? wide(slices[i].Label) : PizzaLabels.TextW(slices[i].Label, labelSize), labelSize * 1.3f);
         }
         float cw = canvas.style.width.value.value, chh = canvas.style.height.value.value;
         var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, new Rect(0, 0, cw > 0 ? cw : c.x * 2, chh > 0 ? chh : c.y * 2), split);

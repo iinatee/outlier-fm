@@ -26,7 +26,6 @@ internal static class RecruitStore
         public Il2CppSystem.Object Person, Team;
         public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles;
         public int Got, Asked;
-        public int No = -1;            // FM's number of the player
         public float At;
         public bool Queued, GradeOnly, Gone;     // Gone: the league was read anew, another stands for the player
     }
@@ -307,7 +306,7 @@ internal static class RecruitStore
             var made = new Who
             {
                 Name = name, Club = team, League = l.Name, Ours = l.Ours, Short = t.Short, Pos = League.PosName((int)row[nm]), Mins = row[nm + 1],
-                Peers = l.Pool.Count(t.Short), V = v, P = p, W = t.W, Pool = l.Pool, Fig = l.Pool.ForScore(t.Short, v), Id = Faces.Id("", name) ?? "", Tag = new Man { Src = src, No = ClubAsk.Record(src).No },
+                Peers = l.Pool.Count(t.Short), V = v, P = p, W = t.W, Pool = l.Pool, Fig = l.Pool.ForScore(t.Short, v), Id = Faces.Id("", name) ?? "", No = RecruitData.NoOf(src), Tag = new Man { Src = src },
             };
             Rate(made, t.Short);
             l.Next.Add(made);
@@ -318,7 +317,7 @@ internal static class RecruitStore
     private static void Made(Lg l)
     {
         // the facts known of a player before stand until FM answers again
-        static string Who_(Who w) => ((Man)w.Tag).No is >= 0 and var no ? "#" + no : w.Name == "" ? "" : w.Name + "|" + w.Short;
+        static string Who_(Who w) => w.No is >= 0 and var no ? "#" + no : w.Name == "" ? "" : w.Name + "|" + w.Short;
         var was = new Dictionary<string, Who>();
         foreach (var w in l.All) if (w.Raw != "") was[Who_(w)] = w;
         foreach (var w in l.Next)
