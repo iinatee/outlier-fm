@@ -141,7 +141,7 @@ internal static class Fade
         // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
-        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element)); } catch { }
+        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element)); } catch { }
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
