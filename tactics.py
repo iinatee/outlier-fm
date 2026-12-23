@@ -78,7 +78,7 @@ def outset(**kw): return {**dict(margin_top=0.0, margin_right=0.0, margin_bottom
 
 
 # Screens to leave as FM's own, by the start of their patches' names: 'Team instructions', 'Player instructions', 'Tactics' (the header),
-# 'Set Pieces', 'Penalties', 'Opposition'. None of them needs another.
+# 'Roles', 'Set Pieces', 'Penalties', 'Opposition'. None of them needs another.
 AS_FM = ()
 
 

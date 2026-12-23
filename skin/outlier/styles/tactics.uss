@@ -58,8 +58,6 @@
 
 .olr-ti-line {
     opacity: 0;
-    transition-property: opacity;
-    transition-duration: 0.15s;
 }
 
 .unity-radio-button-group__child-active .olr-ti-line {
