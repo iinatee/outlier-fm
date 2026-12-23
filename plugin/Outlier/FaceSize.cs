@@ -13,20 +13,19 @@ internal static class FaceSize
     public const float Large = 44f;   // 0.10.15: a club's badge in a manager's header (badges only: a player's picture is not kept this large)
     public const float Icon = 18f;    // the hover icon after it: 16 and 2 before the name (PlayerIcon.Room)
 
-    // The three sizes, and which of them a picture asked for at this size is.
+    // The rows' three sizes, which every picture is made in; in any other only once a page asks for it.
     public static readonly float[] All = { Row, Small, Tiny };
-    // 0.10.15: the club pages' own (ClubPlan, ClubHistoryPlan), and Large. A picture is made in one of these only once a page asks for it.
-    public static readonly float[] More = { 16f, 28f, 34f, 40f, 52f, 88f, Large };
-    public static float At(int kind) => kind < All.Length ? All[kind] : More[kind - All.Length];
-    // 0.14 (Nathan 23 Dec 12:46, on 0.13: "Match badges need some sharpening"): what is shown clearly larger than Row and has no size of its
-    // own takes the next larger. It had Row's, 37 points drawn out over up to 85.
-    public static int Kind(float size) => Array.IndexOf(More, size) is >= 0 and var i ? All.Length + i : size > Row + 1f ? All.Length + Above(size) : size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
 
-    private static int Above(float size)
+    // Copies are kept by how many points of the screen they are wide (Px). For the build after 0.19 (Nathan 23 Dec 22:34, on 0.19.0: "Can we
+    // sharpen the badges"): until then by a dozen sizes in units, none over 88, so Home's badges of 150 units and more were 134 points drawn
+    // out over some 235, though FM's own picture of a badge is 512 (his log). By points also because FM's screen has other units once a match is
+    // loaded (1.063 points each, not 1.524): the same row is 37 points wide in both, and nothing has to be made again on the way in and out.
+    // Until one of the right width is there: the next wider of those there are, else the widest; 0: none.
+    public static int Near(int px, IEnumerable<int> there)
     {
-        int best = -1;
-        for (int i = 0; i < More.Length; i++) if (More[i] >= size && (best < 0 || More[i] < More[best])) best = i;
-        return best >= 0 ? best : Array.IndexOf(More, 88f);
+        int best = 0;
+        foreach (int a in there) if (best == 0 || (a >= px ? best < px || a < best : a > best)) best = a;
+        return best;
     }
 
     // A picture is sharp only where one of its points falls on one of the screen's, so it is shown a whole number of the
@@ -49,17 +48,17 @@ internal static class FaceSize
         return (Math.Max(1, (int)Math.Round(w * k)), Math.Max(1, (int)Math.Round(h * k)));
     }
 
-    // Halved until at most twice the copy's size, then to it: a card's own shrinking looks at four points of the picture for
-    // each of the copy's, so in one large step most of it would be skipped and the face come out rough.
+    // To the copy's size by exact halvings, after one step to a whole number of them: a card's own shrinking looks at four points of the
+    // picture for each of the copy's, so in one large step most of it would be skipped and the face come out rough, while a last step of
+    // little (256 to 235) blurs all of it. Halvings last keep nine tenths of the sharpness a slow filter gives, for a badge of 512 at 235.
     public static List<(int W, int H)> Steps(float w, float h, int tw, int th)
     {
         var steps = new List<(int, int)>();
-        while (w > tw * 2f || h > th * 2f)
-        {
-            w = Math.Max(tw, w / 2f); h = Math.Max(th, h / 2f);
-            steps.Add(((int)Math.Ceiling(w), (int)Math.Ceiling(h)));
-        }
-        if (steps.Count == 0 || steps[^1] != (tw, th)) steps.Add((tw, th));
+        int k = 0;
+        while (tw * (2 << k) <= w + 0.5f && th * (2 << k) <= h + 0.5f) k++;
+        // (a side rounded down may be left with more than a halving)
+        if (w > tw * (2 << k) || h > th * (2 << k)) steps.Add((Math.Max(tw << k, (int)Math.Ceiling(w / 2f)), Math.Max(th << k, (int)Math.Ceiling(h / 2f))));
+        for (; k >= 0; k--) if (steps.Count == 0 || steps[^1] != (tw << k, th << k)) steps.Add((tw << k, th << k));
         return steps;
     }
 }
