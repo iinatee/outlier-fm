@@ -21,6 +21,7 @@ internal sealed class Bx
     public string Text;                        // one line, cut at the box, or with Wrap as many as fit
     public float Size;
     public uint Ink = Sheet.Txt;
+    public bool Mid;                           // with Wrap: in the middle of the box's height, should FM need fewer lines than were counted
     public bool Bold, Narrow, Wrap, Plate;     // Narrow: FM's condensed heading face; Plate: a dark ground, round ends, behind the words only
     public sbyte Align = -1;                   // -1 left, 0 middle, 1 right
     public Named Link;                           // the words are FM's link to it, where the name has one
