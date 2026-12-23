@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
@@ -12,18 +10,18 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // 0.10.22: the recruitment section (Nathan 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"): Targets,
-// Scouting, Squad Planner and Deals, each in the place of one of FM's pages, which stays a click away. RecruitRead reads what
+// Scouting and Deals, each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
+// 0.10.23 (Nathan 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
-//  * One reading serves all four. It is made once the career has loaded and again after a Continue, in quiet moments, a
+//  * One reading serves all three. It is made once the career has loaded and again after a Continue, in quiet moments, a
 //    millisecond a frame: a page opens with everything on it. It is made again behind an open page, and when something it says
 //    has changed in FM (an offer, a budget, a focus); a tile that says something else is made again.
 //  * A page opened before there is a reading fills as FM answers.
 //  * Targets is one of FM's standing screens: FM keeps it, and so its page is kept too, and brought up to date out of sight.
 //  * Where a page doesn't fit (RecruitDraw.Fits), for a national team, or on a fault, FM's is shown.
 //
-// Read only, but for the planned signings ("Add to Plan"), which are Outlier's own list (PlanBook): BepInEx/config/outlier-plan.txt.
-// [Views] Recruitment.
+// Read only. [Views] Recruitment.
 internal static class RecruitPages
 {
     private const float Enough = 1.2f, HoldCap = 1.8f, FindCard = 1.5f, OldAfter = 10f;
@@ -43,9 +41,8 @@ internal static class RecruitPages
     private static readonly RecruitView V = new();
     private static readonly Slot Targets = New("targets", "RecruitmentScreen", "Back to Targets", (f, w, h) => TargetsPlan.Build(f, V, w, h), true),
         Scouting = New("scouting", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", ScoutingPlan.Build),
-        Planner = New("planner", "RecruitmentSquadPlannerReport", "Back to Squad Planner", SeasonsPlan.Build),
         Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Deals", DealsPlan.Build);
-    private static readonly Slot[] Slots_ = { Targets, Scouting, Planner, Deals };
+    private static readonly Slot[] Slots_ = { Targets, Scouting, Deals };
 
     private static Slot New(string key, string panel, string back, Func<Recruiting, float, float, Bx> build, bool keep = false)
     {
@@ -55,7 +52,7 @@ internal static class RecruitPages
     }
 
     private static bool _broken;
-    private static int _notes, _pages, _faults, _change;   // _change: something of ours to draw again (the choice, the plan, a figure)
+    private static int _notes, _pages, _faults, _change;   // _change: something of ours to draw again (the choice, a figure)
     private static void Note(string s) { if (_notes++ < 40) Out.Line("recruit: " + s); }
     private static bool Wanted => !_broken && !MatchMode.Live && Settings.On("Recruitment");
 
@@ -160,7 +157,6 @@ internal static class RecruitPages
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
         V.Pos = V.Sel = ""; V.From = By.None; V.Against = 0; V.ByStars = false;
-        _career = ""; _mine = new(); _others = new(); _loaded = null;
     }
     internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; Figs.Clear(); }
 
@@ -174,7 +170,6 @@ internal static class RecruitPages
         {
             if (!Settings.On("Recruitment")) { if (_own != null || _next != null || Slots_.Any(s => s.On != null)) Off(); return; }
             Poll(now);
-            Plan();
             Reads(now);
             foreach (var s in Slots_) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); }
             at = null;
@@ -264,6 +259,7 @@ internal static class RecruitPages
     {
         bool open = false;
         foreach (var s in Slots_) open |= s.Page != null || s.Seen && !s.Stage.Away;
+        _own?.After(now);
         if (_next == null)
         {
             if (now < _retryAt || !Due(now, open)) return;
@@ -312,7 +308,6 @@ internal static class RecruitPages
         bool some = false;
         foreach (var p in r.F.Found) if (!p.HasData && Figs.TryGetValue(p.Id, out var g)) { g.To(p); some = true; }
         if (some) RecruitRule.Share(r.F);
-        Planned(r.F);
         _change++;
         Watch(now);
     }
@@ -438,8 +433,6 @@ internal static class RecruitPages
                 case "from": V.From = int.TryParse(of, out int by) ? (By)by : By.None; break;
                 case "next": V.Against++; break;
                 case "by": V.ByStars = of == "stars"; break;
-                case "plan": if (f?.Found.Find(p => p.Id == of) is { } t) Toggle(f, t); break;
-                case "unplan": if (_mine.RemoveAll(e => e.Id == of) > 0) Keep(); break;
                 default: return;
             }
             _change++;
@@ -461,64 +454,4 @@ internal static class RecruitPages
 
     internal static (string, string, string)? TargetsBeside() => _own?.F is { FoundIn: true } f && f.Found.Count is > 0 and var n ? (n.ToString(Sheet.Inv), "Players found", n.ToString(Sheet.Inv)) : null;
     internal static (string, string, string)? DealsBeside() => _own?.F is { DealsIn: true } f && f.Deals.Count(d => d.Answer) is > 0 and var n ? ($"{n} to answer", "Offers to answer", n.ToString(Sheet.Inv)) : null;
-
-    // ---- the planned signings -------------------------------------------------------------------------------------------------------------
-
-    private static List<PlanBook.Entry> _mine = new();
-    private static List<string> _others = new();
-    private static string _career = "";
-    private static volatile Tuple<string, List<PlanBook.Entry>, List<string>> _loaded;
-    private static Task _writing = Task.CompletedTask;
-    private static bool _bookIn;
-    private static string _file;
-    private static string File_ => _file ??= Path.Combine(BepInEx.Paths.ConfigPath, "outlier-plan.txt");
-
-    // Read once for each career, off the game's thread
-    private static void Plan()
-    {
-        var r = _own ?? _next;
-        string career = r?.Career ?? "";
-        if (career != "" && career != _career)
-        {
-            _career = career; _mine = new(); _bookIn = false; _loaded = null;
-            string file = File_;
-            _writing = _writing.ContinueWith(_ =>
-            {
-                var lines = Array.Empty<string>();
-                try { if (File.Exists(file)) lines = File.ReadAllLines(file); } catch { return; }       // not read: never written over either
-                var (mine, others) = PlanBook.Read(lines, career);
-                _loaded = Tuple.Create(career, mine, others);
-            }, TaskScheduler.Default);
-        }
-        if (_loaded is not { } l) return;
-        _loaded = null;
-        if (l.Item1 != _career) return;
-        _mine = l.Item2; _others = l.Item3; _bookIn = true;
-        Planned(_own?.F); Planned(_next?.F);
-        _change++;
-    }
-
-    private static void Planned(Recruiting f) { if (f == null) return; f.Plan.Clear(); f.Plan.AddRange(_mine); }
-
-    private static void Toggle(Recruiting f, Prospect p)
-    {
-        if (_mine.RemoveAll(e => e.Same(p)) == 0)
-            _mine.Add(new PlanBook.Entry
-            {
-                Id = p.Id, Name = p.P.Name, Club = p.Club.Name, Wage = p.WageText, Mask = p.Mask, EndYear = p.End.Year,
-                Season = RecruitRule.PlanFrom(f.Today, RecruitRule.ByYear(f.Own), f.Purse.Window), Born = double.IsNaN(p.Age) || f.Today.Year <= 0 ? double.NaN : f.Today.Year - p.Age,
-            });
-        Keep();
-    }
-
-    private static void Keep()
-    {
-        Planned(_own?.F); Planned(_next?.F);
-        if (!_bookIn) { Note("the plan's file is not read yet: this change is for now only"); return; }
-        string text = PlanBook.Write(_others, _career, _mine), file = File_;
-        _writing = _writing.ContinueWith(_ =>
-        {
-            try { File.WriteAllText(file + ".new", text); File.Move(file + ".new", file, true); } catch { }
-        }, TaskScheduler.Default);
-    }
 }

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// The four recruitment pages as boxes, for every club of Recruits, at the size of Nathan's screen beside the side list, at a wider
+// The recruitment pages as boxes, for every club of Recruits, at the size of Nathan's screen beside the side list, at a wider
 // one and at the least they take: nothing stands out of its parent, no words over other words, no words wider than their box but
 // names and FM's own sentences.
 public class RecruitPagesTests
@@ -50,7 +50,7 @@ public class RecruitPagesTests
                 // what the words take, not their box
                 var words = All(tile, tile.X, tile.Y, tile.Key).Where(q => !string.IsNullOrEmpty(q.B.Text) && !q.B.Wrap).Select(q =>
                 {
-                    float tw = Math.Min(q.B.W, Sheet.Wide(q.B.Text, q.B.Size, q.B.Bold) * (q.B.Narrow ? 0.72f : 0.86f)), l = q.B.Align < 0 ? q.X : q.B.Align > 0 ? q.X + q.B.W - tw : q.X + (q.B.W - tw) / 2, m = q.Y + q.B.H / 2;
+                    float tw = Math.Min(q.B.W, Sheet.Wide(q.B.Text, q.B.Size, q.B.Bold) * (q.B.Narrow ? q.B.Size > 16 ? 0.83f : 0.72f : 0.86f)), l = q.B.Align < 0 ? q.X : q.B.Align > 0 ? q.X + q.B.W - tw : q.X + (q.B.W - tw) / 2, m = q.Y + q.B.H / 2;
                     return (L: l, R: l + tw, T: m - q.B.Size * 0.5f, B: m + q.B.Size * 0.5f, S: q.B.Text);
                 }).ToList();
                 for (int i = 0; i < words.Count; i++)
@@ -69,10 +69,35 @@ public class RecruitPagesTests
             {
                 if (b.Act != null && Sheet.Wide(b.Act.Text, 13, false) * 0.94f > b.W - 10) bad.Add($"{path}: the button {b.Act.Text} in {b.W:0}");      // stands in where FM's own words are too long
                 if (string.IsNullOrEmpty(b.Text) || b.Link != null || b.Text.StartsWith("VriendenLoterij")) continue;     // a name: as much as fits
-                float wide = Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? 0.72f : 0.94f);      // FM's condensed face is 0.60 to 0.68 of it by its own metrics, 0.66 in the game
+                float wide = Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? b.Size > 16 ? 0.83f : 0.72f : 0.94f);      // FM's condensed face, measured on Nathan's pictures of 0.10.22: 0.67 to 0.69 of it at 12 to 13.5, 0.74 to 0.81 at 17
                 if (b.Wrap ? wide / b.W > Math.Floor(b.H / (b.Size * 1.3f)) : wide > b.W + 0.5f) bad.Add($"{path}: {wide:0} in {b.W:0}");
             }
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));
+    }
+
+    // What is made later lies on top, and takes the mouse where it takes any at all: a hover icon under it would never open its card
+    [Theory, MemberData(nameof(Sizes))]
+    public void Nothing_lies_over_a_hover_icon(float w, float h)
+    {
+        var bad = new List<string>();
+        int icons = 0;
+        foreach (var (name, page) in Recruits.Pages(w, h))
+        {
+            var all = All(page, 0, 0, name).ToList();
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all[i].B.Icon == null) continue;
+                icons++;
+                for (int j = i + 1; j < all.Count; j++)
+                {
+                    var (b, x, y, path) = all[j];
+                    if (b.Do == null && (b.Tip == null || b.Icon != null) && b.Act == null && !b.Scrolls && !(b.Link is { Is: true } && b.Text != null)) continue;
+                    if (x < all[i].X + 16 && x + b.W > all[i].X && y < all[i].Y + 22 && y + b.H > all[i].Y) bad.Add($"{all[i].Path} under {path}");
+                }
+            }
+        }
+        Assert.True(icons > 10);
+        Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(30)));
     }
 
     [Fact]

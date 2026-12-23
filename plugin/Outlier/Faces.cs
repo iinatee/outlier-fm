@@ -459,7 +459,7 @@ internal static class Faces
     // fetched ahead in, and without one of them no picture comes (0.10.20). Yours are given where the page has none, and in place of the
     // page's own once those brought none: they say who is looking, not whose picture it is. Returns which the page had, for the log.
     private static readonly string[] Names = { "human", "team", "comp" };
-    private static string Give(Bindings.Key key, Bindings.Key view, bool all)
+    internal static string Give(Bindings.Key key, Bindings.Key view, bool all, string what = "picture")
     {
         var has = Has(view);
         string gave = "";
@@ -477,7 +477,7 @@ internal static class Faces
             }
             catch (Exception e) { Error("context " + name, e); }
         }
-        if (gave != "" && _given++ < 3) Out.Line($"faces: given to FM's picture{(all ? ", the page's own having brought none" : ", the page having none")}:{gave}");
+        if (gave != "" && _given++ < 3) Out.Line($"faces: given to FM's {what}{(all ? ", the page's own having brought none" : ", the page having none")}:{gave}");
         return string.Join(" ", has);
     }
 

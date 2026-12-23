@@ -67,6 +67,11 @@ internal static class PlayerIcon
         public float BoundAt, EnterAt;
         public int Renewals;   // made again since its player was last seen bound (more than 3: Outlier's tip for it)
         public string Why;     // why it is waiting to be made again (for the log)
+        public bool Kept;      // its maker lets it go (Gone), not the sweep: a page FM puts away and brings back
+        public bool Late;      // FM's card hasn't come on this hover: Outlier's tip until it does
+        public int Empties;    // hovers its card came up empty on
+        public float HotAt;    // when this hover began
+        public bool ByTip;     // the mouse was seen on it by the tip's look: it gets no events of its own there
     }
 
     private static readonly Dictionary<IntPtr, Icon> Icons = new();
@@ -90,11 +95,20 @@ internal static class PlayerIcon
     private static readonly Color Idle = KeyFindings.Hex(0x8A95A5), HotC = KeyFindings.Hex(0xE3E8EE);
 
     // face: the size of the player's picture before the icon (0: none), kept under id (Faces.Id).
-    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null, float face = 0f, string id = null)
+    // kept: the page it is on may be put away for long and come back; it goes when its maker says so (Gone).
+    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null, float face = 0f, string id = null, bool kept = false)
     {
         if (player == null) return null;
         if (face > 0f && id != null) Faces.Add(parent, face, () => id, () => player);
-        return Make(parent, player, null, fallback);
+        return Make(parent, player, null, fallback, null, kept);
+    }
+
+    // A kept icon's page is made again or closed: let go by the sweep as any other
+    internal static void Gone(VisualElement holder)
+    {
+        if (holder == null) return;
+        if (Icons.TryGetValue(holder.Pointer, out var ic)) { ic.Kept = false; ic.OffAt = -1f; }
+        Tip.Gone(holder);
     }
 
     // ---- a name's player -----------------------------------------------------------------------------------------------
@@ -141,12 +155,12 @@ internal static class PlayerIcon
         return i;
     }
 
-    private static VisualElement Make(VisualElement parent, Il2CppSystem.Object player, Func<Il2CppSystem.Object> find, Func<Tip.Info> fallback, VisualElement scope = null)
+    private static VisualElement Make(VisualElement parent, Il2CppSystem.Object player, Func<Il2CppSystem.Object> find, Func<Tip.Info> fallback, VisualElement scope = null, bool kept = false)
     {
         if (_failed || parent == null) return null;
         try
         {
-            var ic = new Icon { Player = player, Find = find, Fallback = fallback, MadeAt = Time.realtimeSinceStartup };
+            var ic = new Icon { Player = player, Find = find, Fallback = fallback, MadeAt = Time.realtimeSinceStartup, Kept = kept };
             var holder = new VisualElement { name = "olr-player-icon" };
             var s = holder.style;
             s.width = Size; s.height = Size + 6; s.flexShrink = 0; s.marginRight = Gap;   // taller than the icon: easy to hit
@@ -186,7 +200,13 @@ internal static class PlayerIcon
             parent.Add(holder);
             // If FM's card comes up empty (Nathan 00:39, third time), the frame is hidden and Outlier's own
             // tip shows the player's data instead: never an empty box.
-            if (fallback != null) Tip.Add(holder, scope, (_, __) => ic.Empty ? ic.Fallback() : null);
+            // 0.10.23: the same where FM's card hasn't come a second into the hover (Late), and a hover the icon's own events
+            // didn't tell of begins here: the tip looks for itself where the mouse is.
+            if (fallback != null) Tip.Add(holder, scope, (at, __) =>
+            {
+                if (!ic.Hot) { if (!InView(holder, at)) return null; ic.ByTip = true; Over(holder); }
+                return ic.Empty || ic.Late ? ic.Fallback() : null;
+            }, kept);
             Icons[holder.Pointer] = ic;
             return holder;
         }
@@ -196,6 +216,15 @@ internal static class PlayerIcon
             Out.Line("playericon: " + e.GetType().Name + ": " + e.Message);
             return null;
         }
+    }
+
+    // Not scrolled out of the list it is in
+    private static bool InView(VisualElement holder, Vector2 at)
+    {
+        var pos = holder.LocalToWorld(at);
+        for (var a = holder.hierarchy.parent; a != null; a = a.hierarchy.parent)
+            if (a.ClassListContains("unity-scroll-view__content-viewport") && !a.worldBound.Contains(pos)) return false;
+        return true;
     }
 
     // FM's icon is at 65% until hovered (its sheet's own values, with its 0.15 s between them).
@@ -282,7 +311,7 @@ internal static class PlayerIcon
             var k = SweepQ[^1];
             SweepQ.RemoveAt(SweepQ.Count - 1);
             if (!Icons.TryGetValue(k, out var ic)) continue;
-            if (ic.Holder.panel != null) { ic.OffAt = -1f; continue; }
+            if (ic.Kept || ic.Holder.panel != null) { ic.OffAt = -1f; continue; }
             if (ic.OffAt < 0f) { ic.OffAt = now; continue; }
             if (now - ic.OffAt < 20f) continue;
             if (ic.Card != null) DropCard(ic);
@@ -325,14 +354,75 @@ internal static class PlayerIcon
     {
         float now = Time.realtimeSinceStartup;
         ic.Hot = true;
-        ic.EnterAt = now;
+        ic.EnterAt = ic.HotAt = now;
+        ic.Late = false;
+        _hot = _on = ic;
         Light(ic);
+        // its card came up empty the last time: once more (FM may still have been making its tiles), then Outlier's tip
+        if (ic.Empty && ic.Card != null && ic.Empties is 1) { DropCard(ic); ic.Empty = false; }
         if (ic.Empty) return;
         if (ic.Card == null) { _want = ic; return; }   // made from Tick once the pointer has rested on it: sweeping down a list makes none
         if (Carded.Remove(ic)) Carded.Add(ic);   // the last one hovered goes last
         // its player gone (FM's screen changed since it was bound): made again on the next frame (first in line), shown
         // once bound (CheckHover)
         if (Settled(ic, now) && !Alive(ic)) Soon(ic, "hover");
+    }
+
+    // 0.10.23 (Nathan 23 Dec 00:17, Scouting: "The hover icons don't load"): nothing in the log told of it, so whatever keeps
+    // FM's card away, a hover never ends in nothing. A second in without the card, Outlier's own tip says who it is; FM's still
+    // takes its place if it comes. The log has the first hovers of each page, and why there was no card.
+    private const float InTime = 1f;
+    private static Icon _hot, _on;
+    // the mouse is on an icon: what lies under it says nothing meanwhile
+    internal static bool Hovered => _on is { Hot: true } && _on.Holder.panel != null;      // a page closed under the mouse tells no one
+    private static readonly Dictionary<string, int> Told = new();
+
+    private static void CheckLate(float now)
+    {
+        var ic = _hot;
+        if (ic == null) return;
+        if (!ic.Hot) { _hot = null; return; }
+        bool up = false;
+        try { var v = Tooltip.s_visuals; up = v != null && v.IsVisible && ic.Tip != null && v.ActiveTooltip != null && v.ActiveTooltip.Pointer == ic.Tip.Pointer; } catch { }
+        if (up)
+        {
+            Tell(ic, () => $"FM's card {(now - ic.HotAt) * 1000:0} ms into the hover");
+            if (ic.Late) { ic.Late = false; Tip.Again(); }
+            _hot = null;
+            return;
+        }
+        if (ic.Empty) { Tell(ic, () => "Outlier's tip: FM has no card for this player here"); _hot = null; return; }
+        if (ic.Late) { if (now - ic.HotAt > 4f) _hot = null; return; }
+        if (now - ic.HotAt < InTime) return;
+        ic.Late = true;
+        Tip.Again();
+        Tell(ic, () =>
+        {
+            string why;
+            try
+            {
+                bool view = BindingUtils.GetViewKey(ic.Holder.hierarchy.parent ?? ic.Holder).IsValid();
+                why = $"{(ic.Card == null ? "no card made" : ic.BoundAt <= 0 ? "the card not bound" : $"the card bound {(now - ic.BoundAt) * 1000:0} ms ago")}, its tooltip {(ic.Tip == null ? "missing" : ic.Tip.Key.IsValid() ? "bound" : "without a key")}, the player {(Alive(ic) ? "there" : "not there")}, FM's page {(view ? "has" : "has no")} key, FM's frame {(Tooltip.s_visuals == null ? "missing" : "there")}";
+            }
+            catch (Exception e) { why = Hover.FirstLine(e.Message); }
+            return "no card of FM's after a second, Outlier's tip: " + why;
+        });
+    }
+
+    private static void Tell(Icon ic, Func<string> what)
+    {
+        string page = "";
+        int up = 0;
+        for (var a = ic.Holder; a != null && up < 60; a = a.hierarchy.parent, up++)
+        {
+            string n = a.name;
+            if (n is "MenuBody" or "ReportBody" or "MainUIDocument-container") break;
+            if (!string.IsNullOrEmpty(n)) page = n;
+        }
+        Told.TryGetValue(page, out int told);
+        if (told >= 3 || Told.Count > 40) return;
+        Told[page] = told + 1;
+        Out.Line($"playericon: on {page}{(ic.ByTip ? " (no events of its own, seen by the tip)" : "")}: {what()}");
     }
 
     private static void CheckHover(float now)
@@ -540,6 +630,7 @@ internal static class PlayerIcon
             if (ic.Fallback != null && !ic.Empty)
             {
                 ic.Empty = true;   // 0.9.4: this icon only (the icons' players now come from more than one place)
+                ic.Empties++;
                 if (_emptyNotes++ < 4) Out.Line("playericon: FM's card came up empty; frame hidden, that icon shows Outlier's player tip");
             }
         }
@@ -580,7 +671,7 @@ internal static class PlayerIcon
 
     private static void Leave(Icon ic)
     {
-        ic.Hot = false;
+        ic.Hot = ic.Late = false;
         ic.EnterAt = 0;
         Light(ic);
         var vis = Tooltip.s_visuals;
@@ -638,6 +729,7 @@ internal static class PlayerIcon
                 else { var span = Fm.Span("olrplayericon" + (++_seq)); key = Fm.B.Create(ref span); }
                 var bspan = Fm.Span("binding");
                 Fm.B.Set(ref key, ref bspan, Fm.AsTyped(ic.Player));
+                Faces.Give(key, view, false, "player card");      // 0.10.23: what the card's tiles look for by name, where the page hasn't it (a scout report's page has the team only)
                 if (ic.Root != null) ic.Root.Bind(ref key);
                 ic.BoundAt = Time.realtimeSinceStartup;
                 if (_made++ < 1) Out.Line($"playericon: first card bound: view key {(view.IsValid() ? "found" : "none (top-level node)")}, wrapper {(ic.Root != null ? "yes" : "none")}, tooltip {(FindTip(ic.Card) != null ? "present" : "MISSING")}");
@@ -656,6 +748,7 @@ internal static class PlayerIcon
             _want = null;
             if (w.Hot && w.Holder.panel != null) try { Card(w); } catch (Exception e) { w.Empty = true; if (_found++ < 4) Out.Line("playericon: card: " + e.Message); }
         }
+        CheckLate(now);
         if (Carded.Count == 0) return;
         if (Stale.Count > 0) RenewSome();
         if (Pending.Count > 0) BindPending();
