@@ -265,18 +265,18 @@
 .olr-verdict-text-even > .olr-sq-rate { color: var(--olr-band-middle); }
 .olr-verdict-text-better1 > .olr-sq-rate { color: var(--olr-band-good); }
 .olr-verdict-text-better2 > .olr-sq-rate { color: var(--olr-band-top); }
-.olr-sq-mood.scaling-icons-body_language_neutral_normal,
-.olr-sq-mood.scaling-icons-body_language_neutral_calm { display: none; }
+.olr-sq-mood.scaling-icons-body_language_neutral_normal.scaling-icons-body_language_neutral_normal.scaling-icons-body_language_neutral_normal,
+.olr-sq-mood.scaling-icons-body_language_neutral_calm.scaling-icons-body_language_neutral_calm.scaling-icons-body_language_neutral_calm { display: none; }
 /* The button that goes on, in the header of the pages round a match: FM draws it for the menus, where a unit is 1.4 times as large */
 .olr-match-larger { scale: 1.434 1.434; transform-origin: 100% 50%; }
 /* Shouts and Tweaks (matchmenus.py): the row under the mouse, and FM's own lists for one player drawn at a match's size */
-.olr-tw-row.tactical-tweak-row--hovered { background-color: rgba(76, 122, 178, 0.30); border-left-width: 4px; border-left-color: rgb(143, 180, 224); }
+.olr-tw-row.tactical-tweak-row--hovered.tactical-tweak-row--hovered.tactical-tweak-row--hovered { background-color: rgba(76, 122, 178, 0.30); border-left-width: 4px; border-left-color: rgb(143, 180, 224); }
 .olr-match-grown { scale: 1.434 1.434; transform-origin: 0 0; }
 /* Tactics during a match (matchtactics.py): FM's headings, the foot's texts and buttons, and the form bars at a match's size */
-.olr-mt .table-header-xs { font-size: 17px; }
-.olr-mt .data-display-data_display-table-heading-default-default { height: 34px; }
-.olr-mf .sitext { font-size: 19px; }
-.olr-mf .match-rules-property-1-expanded { background-color: rgba(0, 0, 0, 0); border-top-width: 0; padding: 0 6px; }
-.olr-mf .buttons-button-base-default, .olr-mf #ViewDropdown { height: 42px; }
-.olr-mt .player-form-fixed-bars .bar-chart-item { width: 13px; }
-.olr-mt .player-form-fixed-bars .data_display-graphs-bar_chart-bar { width: 9px; }
+.olr-mt .table-header-xs.table-header-xs.table-header-xs { font-size: 17px; }
+.olr-mt .data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default { height: 34px; }
+.olr-mf .sitext.sitext.sitext { font-size: 19px; }
+.olr-mf .match-rules-property-1-expanded.match-rules-property-1-expanded.match-rules-property-1-expanded { background-color: rgba(0, 0, 0, 0); border-top-width: 0; padding: 0 6px; }
+.olr-mf .buttons-button-base-default.buttons-button-base-default.buttons-button-base-default, .olr-mf #ViewDropdown { height: 42px; }
+.olr-mt .player-form-fixed-bars .bar-chart-item.bar-chart-item.bar-chart-item { width: 13px; }
+.olr-mt .player-form-fixed-bars .data_display-graphs-bar_chart-bar.data_display-graphs-bar_chart-bar.data_display-graphs-bar_chart-bar { width: 9px; }

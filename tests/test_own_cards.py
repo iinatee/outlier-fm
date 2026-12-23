@@ -19,6 +19,6 @@ def test_the_plugin_knows_the_panels_by_the_names_of_the_templates():
 
 def test_both_parts_and_the_wait_start_there():
     fade = read('plugin', 'Outlier', 'Fade.cs')
-    for call in ('CardCancel.Opened(', 'RoleMap.Opened('): assert fade.count(call) == 1
+    assert fade.count('RoleMap.Opened(') == 1 and fade.count('CardCancel.Opened(') == 2          # the second for a match's Instructions, a panel of its own too
     own = fade[fade.index('private static void OwnCard'):]; own = own[:own.index('\n    }\n')]
-    for call in ('CardCancel.Opened(panel, roles)', 'RoleMap.Opened(panel)', 'Await(panel, roles ? RoleMap.Ready : InstructionData.Ready)'): assert call in own
+    for call in ('CardCancel.Opened(panel, roles)', 'RoleMap.Opened(panel)', 'Await(panel, roles ? RoleMap.Ready : InstructionData.Ready)', 'CardCancel.Opened(panel, false, true)'): assert call in own
