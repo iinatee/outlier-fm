@@ -1,6 +1,6 @@
 """The Tactics pitch's markers (pitch.py): values written into a template, and a second one of an element, on a small stand-in
 with the shape of FM's templates (no game files in the repo). That the patches fit FM's own templates shows in the patch run."""
-import os, sys
+import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import engine
@@ -60,6 +60,22 @@ def test_a_length_can_be_auto():
     assert props[131082] == [{'m_ValueType': 1, 'valueIndex': 2}]                    # Unity's keyword list: inherit, initial, auto
 
 
-def test_a_ten_letter_name_fits_beside_the_footprints():
-    # "Capobianco" is 61.3 wide in FM's condensed face at 14 (its own glyph widths); the marker is 80 wide
-    assert 80 - P.FEET_ROOM - P.BEFORE - P.AFTER >= 61.3
+def test_five_boxes_in_a_row_do_not_touch():
+    # Tactics' pitches are 452 wide (FM's .tactics-collapsable-pitch-expanded), five places across
+    assert P.WIDE + 2 <= 452 / 5
+    # FM's rows stand 77 apart: the next picture starts below the box
+    assert P.HIGH + 32 - P.FACE_TOP <= 77
+
+
+def test_the_name_has_the_room_the_plugin_counts_with():
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier', 'PitchFit.cs')).read()
+    room = float(re.search(r'const float Room = ([0-9.]+)f', src)[1])
+    # the box in the In and Out of Possession template comes out 0.7 narrower
+    assert P.NAME_ROOM - 1.5 <= room <= P.NAME_ROOM - 0.7
+    # "Capobianco" is 61.3 wide in FM's condensed face at 14 (its own glyph widths)
+    assert room >= 61.3
+
+
+def test_the_feet_fit_their_row_and_stay_off_the_stars():
+    assert P.FOOT[1] <= P.STARS
+    assert P.WIDE / 2 + 22 < P.WIDE - P.FEET_END - 2 * P.FOOT[0] - P.FOOT_GAP          # five stars are 43 wide, in the middle
