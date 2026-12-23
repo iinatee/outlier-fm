@@ -11,8 +11,8 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // 0.10.9 (WTS idea 20, Nathan 21 Dec 22:08 "All five, in the doc's order"): a player's last 20 match ratings as a strip
-// of small bars inside Outlier's "Avg Rating" row on the profile (#OlrAvgRating, patches.py), between the label and FM's
-// rating. Each bar's height and colour is its rating (KeyFindings.RatingCol, as an average of the same figure); an unrated
+// of small bars on the profile, under its own heading (#OlrAvgRating, playerpage.py; until 23 Dec beside an average the
+// header has too). Each bar's height and colour is its rating (KeyFindings.RatingCol, as an average of the same figure); an unrated
 // match is a flat grey tick. Hover a bar: that match (date, teams, rating) and the strip's average, last five, best and
 // worst. Figures are FM's own: Player.Form.PlayerFormFixturesList, the list behind FM's Performance > Form
 // chart (MatchRating, Fixture.FixtureDate, Fixture.hometeam.Name / awayteam.Name). Read paced (Idle), re-read when the
@@ -27,9 +27,10 @@ internal static class RatingStrip
         public TypedValue Src;
         public readonly RatingForm.Match R = new();
     }
-    private const float H = 18f;
+    private const float H = 40f, Bar = 24f, Gap = 3f;
 
     private static VisualElement _row, _strip;
+    private static Label _none;
     private static TypedValue _player;
     private static int _notes, _gotVer, _builtVer = -1, _ratVer, _state, _listsIn;
     private static float _next, _checkAt, _askedAt, _builtAt, _since;
@@ -59,8 +60,11 @@ internal static class RatingStrip
         _ans.Clear(); _listGot = false;
         _player = null; _state = 0; _listsIn = 0; _builtVer = -1;
         if (_strip != null) _strip.style.display = DisplayStyle.None;
+        Unsay();
         _shown = false;
     }
+
+    private static void Unsay() { try { _none?.RemoveFromHierarchy(); } catch { } _none = null; }
 
     private static void Drop()
     {
@@ -186,23 +190,28 @@ internal static class RatingStrip
             s.flexDirection = FlexDirection.Row;
             s.alignItems = Align.FlexEnd;
             s.flexGrow = 1; s.flexShrink = 1; s.minWidth = 0;
-            s.maxWidth = RatingForm.Max * 12f;
             s.height = H;
-            s.marginLeft = 12; s.marginRight = 12;
             s.display = DisplayStyle.None;
             _strip.pickingMode = PickingMode.Position;
-            _row.hierarchy.Insert(Math.Min(1, _row.hierarchy.childCount), _strip);
+            _row.hierarchy.Add(_strip);
             Tip.Add(_strip, (lp, rect) => BarTip(lp, rect));
         }
         _strip.Clear();
-        if (_order.Count == 0) { _strip.style.display = DisplayStyle.None; Note("no matches in the form list: nothing shown"); return; }
+        if (_order.Count == 0)
+        {
+            _strip.style.display = DisplayStyle.None;
+            if (_none == null) { _none = Lbl(_row, "No matches rated yet", 13, Muted); _none.style.alignSelf = Align.Center; }
+            Note("no matches in the form list: said so"); return;
+        }
+        Unsay();
+        _strip.style.maxWidth = _order.Count * (Bar + Gap);   // few matches: the bars keep their width, and the pointer finds the right one
         for (int i = 0; i < _order.Count; i++)
         {
             var m = _order[i];
             var slot = new VisualElement();
-            slot.style.flexGrow = 1; slot.style.flexBasis = 0; slot.style.maxWidth = 10;
+            slot.style.flexGrow = 1; slot.style.flexBasis = 0; slot.style.maxWidth = Bar;
             slot.style.height = H; slot.style.justifyContent = Justify.FlexEnd;
-            slot.style.marginRight = i < _order.Count - 1 ? 2 : 0;
+            slot.style.marginRight = i < _order.Count - 1 ? Gap : 0;
             slot.pickingMode = PickingMode.Ignore;
             var bar = new VisualElement();
             bar.pickingMode = PickingMode.Ignore;

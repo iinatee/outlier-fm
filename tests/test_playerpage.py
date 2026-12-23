@@ -1,0 +1,39 @@
+"""The player's Overview page under its header (playerpage.py): that its tiles fill the page, its lists show whole rows and its
+patches come after those they build on. That each fits FM's own templates shows in the patch run (a SKIP stays FM's)."""
+import os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import engine
+import patches
+import playerpage as P
+import rework
+
+
+def test_no_two_tiles_of_the_page_overlap_and_the_right_column_has_no_gap():
+    cells = [(cx, cy) for _, _, x, y, w, h in patches.OVERVIEW_PLAN for cx in range(x, x + w) for cy in range(y, y + h)]
+    assert len(cells) == len(set(cells)) and max(x for x, _ in cells) == 19
+    career, happy = (next(p for p in patches.OVERVIEW_PLAN if p[0] == n) for n in ('CareerStats', 'Happiness'))
+    assert career[3] + career[5] == happy[3] and career[2] == happy[2]
+    for tile, _, size in patches.OVERVIEW_SIZES: assert size in [p[4:6] for p in patches.OVERVIEW_PLAN if p[1] == tile]      # what FM lacks is what the page asks
+
+
+def test_forms_columns_and_five_rows_fit_the_tile():
+    """a tile of 8 of the page's 20 columns and 4 rows (312 high): 24 of padding, 48 of title and foot"""
+    fixed = sum(w or 0 for _, w in P.FORM_COLS)
+    assert 640 - 24 - fixed >= 150                              # 16:9: crest, a long club name, (H)
+    assert 5 * P.FORM_ROW + 30 + 22 <= 312 - 48
+    assert set(P.KEEPER) < {n for n, _ in P.FORM_COLS}
+
+
+def test_the_names_keep_the_room_in_season_and_career_stats():
+    for cols in (rework.SEASON_STATS_COLS, rework.SEASON_KEEPER_COLS): assert 806 - 24 - sum(cols.values()) >= 260         # "CONMEBOL World Cup Qualifiers"
+    for kind in ('goals', 'clean-sheets'):
+        assert 395 - 24 - sum(w for c, w in rework.CAREER_COLS.items() if c not in {'goals', 'clean-sheets'} - {kind}) >= 150     # crest, "Roda JC Kerkrade"
+
+
+def test_its_patches_come_after_those_of_the_same_templates():
+    order = [(f.__module__, f.__name__) for _, _, f in engine.PATCHES]
+    mine = [i for i, (m, _) in enumerate(order) if m == 'playerpage']
+    assert len(mine) == 9 and all(order.count(order[i]) == 1 for i in mine)
+    for before in (('patches', 'form_card'), ('patches', 'form_tiles_cards'), ('overview', 'tooltip')): assert order.index(before) < min(mine)

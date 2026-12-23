@@ -1,7 +1,7 @@
 /* Player profile, laid out like Nathan's old CTRL profile (Nathan's screenshot of 13... */
 
 /* ---- main panel p... */
-/* padding-right keeps the cards off the side column's divider line (Nathan, 13... */
+/* padding-right keeps the column off the side column's divider line (Nathan, 13... */
 .olr-pf-state.olr-pf-state {
   flex-direction: column;
   align-self: stretch;
@@ -11,82 +11,9 @@
   padding-right: 14px;
 }
 
-.olr-pf-label {
-  margin: 0;
-  padding: 0;
-  font-size: 11px;
-  color: rgba(227, 232, 238, 0.62);
-  white-space: nowrap;
-}
-
 .olr-pf-avg {
   flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-  height: 32px;
-  margin-bottom: 6px;
-  padding: 0 10px;
-  background-color: var(--olr-raised);
-  border-width: 1px;
-  border-color: var(--olr-border);
-  border-radius: 5px;
-}
-
-.olr-pf-avg-value {
-  flex-direction: row;
-  align-items: center;
-}
-
-/* The grid wraps its four cards onto two lines, but Unity's layout gives a wrap... */
-.olr-pf-grid {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  flex-shrink: 0;
-  height: 112px;
-  min-height: 112px;
-}
-
-.olr-pf-card {
-  width: 49%;
-  height: 50px;
-  margin-bottom: 6px;
-  padding: 6px 10px;
-  justify-content: center;
-  background-color: var(--olr-raised);
-  border-width: 1px;
-  border-color: var(--olr-border);
-  border-radius: 5px;
-  overflow: hidden;
-}
-
-.olr-pf-card-value {
-  flex-direction: row;
-  align-items: center;
-  margin-top: 4px;
-  min-width: 0;
-}
-
-.olr-pf-icon.olr-pf-icon {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin: 0 7px 0 0;
-  padding: 0;
-}
-
-.olr-pf-value.olr-pf-value {
-  flex-shrink: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  font-size: 14px;
-  -unity-font-style: bold;
-  color: rgb(227, 232, 238);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  align-items: flex-end;
 }
 
 .olr-pf-radar.olr-pf-radar {

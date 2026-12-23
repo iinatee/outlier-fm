@@ -61,7 +61,7 @@ class FakeObject:
 def test_fms_banner_gets_the_wide_size_once():
     d = FakeObject({'<Configurations>k__BackingField': [{'Size': {'x': 10, 'y': 2}, 'Template': 7}]})
     ctx = type('Ctx', (), {'objs': {'PlayerReportHeaderTooltipDescription': d}})()
-    for _ in range(2): patches._wide_banner(ctx)
+    for _ in range(2): patches._sized(ctx, 'PlayerReportHeaderTooltipDescription', (10, 2), (14, 2))
     assert d.tt['<Configurations>k__BackingField'] == [{'Size': {'x': 10, 'y': 2}, 'Template': 7}, {'Size': {'x': 14, 'y': 2}, 'Template': 7}]
     assert d.saves == 1
 
@@ -73,20 +73,7 @@ def test_it_runs_once_and_after_the_pop_ups_own_patches():
 
 
 def test_every_class_it_gives_has_a_rule_and_every_rule_is_used():
-    code = open(os.path.join(ROOT, 'overview.py'), encoding='utf-8').read()
+    code = ''.join(open(os.path.join(ROOT, f), encoding='utf-8').read() for f in ('overview.py', 'playerpage.py'))      # the header, the page under it
     sheet = re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'overview.uss'), encoding='utf-8').read(), flags=re.S)
     given = set(re.findall(r"olr-ov-[a-z0-9-]*[a-z0-9]", code)) | {'olr-ov-a', 'olr-ov-b'}                  # _uneven puts the letter on
     assert given - {'olr-ov-line'} == set(re.findall(r'\.(olr-ov-[a-z0-9-]+)', sheet))                      # -line: a column, as FM has them
-
-
-def test_the_profiles_form_tile_shows_five_cards_and_five_rows_whole():
-    """a tile of 8 of the page's 20 columns and 4 rows (312 high); what the dump s41-form measured of FM's own parts"""
-    inner = {'21:9': 804 - 24, '16:9': 640 - 24}
-    for shape, slot in patches.FORM_CARD.items():
-        left = inner[shape] - (5 * slot + 2) - 16                # FM's gap after the cards
-        assert left >= (3 * 67 if shape == '21:9' else 0)        # goals, assists and the average, a line of "12 in Last 5" each
-        assert slot - 4 - 4 - 8 - 2 >= 20 + 47.5 + 20            # crest, "10 - 2", crest
-    from rework import half_row_tables
-    rows = next(x[2] for c in half_row_tables.__code__.co_consts if isinstance(c, tuple) for x in c if isinstance(x, tuple) and x[0] == 'PlayerFormTile_8x4')
-    room = 312 - 40 - 8 - patches.FORM_CARD_HEIGHT - 8 - 0.7 - 8 # title, foot, cards, the line between
-    assert 24.3 + 5 * rows <= room + 0.01

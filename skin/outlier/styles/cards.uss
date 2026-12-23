@@ -5,35 +5,17 @@
 }
 
 /* 22 Dec, the player pop-up's Form (4x2, 4x4): one row a match. FM's own layout classes on the parts make the row (patches.
-   form_card); the rules under .olr-fc-list turn the same parts into the wide tile's cards. */
-.olr-fr-list .olr-fc {
+   form_card); the wide tile's list (.olr-fc-list) has rows of its own (playerpage.form_row). */
+.olr-fr-list .olr-fc,
+.olr-fc-list .olr-fc {
     display: flex;
 }
 
 /* the rows carry the ratings, so FM's figures go (not its "No games played") */
 .olr-fc-stats,
 .olr-fr-list .olr-fc-bar,
-.olr-fc-list .olr-fc-bar,
-.olr-fc-list .olr-fc-name {
+.olr-fc-list .olr-fc-bar {
     display: none;
-}
-
-.olr-fc-list .olr-fc {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    flex-grow: 1;
-    margin: 0 2px;
-    padding: 4px;
-    background-color: var(--olr-raised);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 6px;
-}
-
-.olr-fc-list .olr-fc:hover {
-    background-color: var(--olr-raised-2);
-    border-color: var(--olr-border-strong);
 }
 
 .olr-fc .olr-fc-date.olr-fc-date {
@@ -41,27 +23,6 @@
     padding: 0;
     color: var(--olr-soft);
     white-space: nowrap;
-}
-
-.olr-fc-list .olr-fc-date {
-    font-size: 11px;
-    -unity-text-align: middle-center;
-}
-
-/* FM's rating cell is 28 high round a bubble of 16 */
-.olr-fc-list .olr-fc-rating {
-    height: 18px;
-    flex-shrink: 0;
-}
-
-.olr-fc-list .olr-fc-score {
-    min-width: 0;
-}
-
-.olr-fc-list .olr-fc-teams {
-    flex: 0 0 auto;
-    justify-content: center;
-    margin: 3px 0;
 }
 
 .olr-fc-crest #ClubIcon,
@@ -153,14 +114,6 @@
 /* a trait's name without FM's dot, in line with the attributes above it (popup.attributes) */
 .olr-tip .bullet-point.bullet-point.bullet-point {
     display: none;
-}
-/* L32: the profile's attribute columns, each an inset panel (patches.profile_attr_columns) */
-.olr-attr-col.olr-attr-col {
-    background-color: rgba(14, 20, 28, 0.32);
-    border-width: 1px;
-    border-color: var(--olr-line);
-    border-radius: 5px;
-    padding: 2px 6px;
 }
 /* Hover polish: accent block titles; no scrollbar by Season Stats (opacity/width: SIScrollView sets display inline). */
 .olr-tip #title-text.thematic-md.thematic-md {

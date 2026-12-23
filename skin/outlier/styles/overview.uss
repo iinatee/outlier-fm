@@ -130,6 +130,7 @@
 .olr-ov-value {
   flex-shrink: 1;
   min-width: 0;
+  min-height: 21px;   /* the second pair of a row is only 14 high (its dividing line): the letters keep their tails */
   font-size: 14px;
   -unity-text-align: middle-right;
   white-space: nowrap;
@@ -138,11 +139,19 @@
 }
 
 .olr-tip .olr-ov-value {
+  min-height: 18px;
   font-size: 13px;
+}
+
+/* the nation's link: FM makes it 16 high, too low for the letters' tails */
+.olr-ov-cell .cell-medium.cell-medium,
+.olr-fc .cell-medium.cell-medium {
+  height: 21px;
 }
 
 /* the nation, in FM's cell, as the other values */
 .olr-ov-cell .body-md-strong.body-md-strong.body-md-strong {
+  min-height: 21px;
   -unity-font-style: normal;
 }
 
@@ -162,4 +171,22 @@
 .olr-ov-last {
   border-top-width: 1px;
   border-color: rgba(227, 232, 238, 0.14);
+}
+
+/* the page under the header (playerpage.py): FM's key without its box, its training chart in the accent colour, and a dot for
+   what the player likes or doesn't */
+.olr-ov-key .attributes-key-ip.attributes-key-ip {
+    border-width: 0;
+    padding: 2px 0;
+}
+.olr-ov-chart.silinechart.fm-ability-history-chart.fm-ability-history-chart.fm-ability-history-chart {
+    --line-colour: #9DB9DA;
+    --fill-colour: rgba(157, 185, 218, 0.10);
+    --axis-colour: rgba(227, 232, 238, 0.16);
+}
+.olr-ov-dot.olr-ov-dot {
+    color: var(--communication-feedback-positive);
+}
+.olr-ov-bad .olr-ov-dot.olr-ov-dot {
+    color: var(--communication-feedback-negative);
 }
