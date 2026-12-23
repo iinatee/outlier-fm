@@ -70,12 +70,16 @@
     background-color: var(--olr-accent);
 }
 
+/* the badge is a tick at the end of the row (matchmenus.py draws two of its edges): green for what is on, FM's own colours for what waits */
+.tactical-tweak-row__icon-badge.tactical-tweak-row__icon-badge { rotate: 45deg; }
+.tactical-tweak-row--active .tactical-tweak-row__title.tactical-tweak-row__title { color: rgb(255, 255, 255); }
+
 .tactical-tweak-row--active .tactical-tweak-row__icon-badge.tactical-tweak-row__icon-badge.tactical-tweak-row__icon-badge {
-    border-color: var(--olr-accent);
+    border-color: var(--olr-band-top);
 }
 
 .tactical-tweaks-tab--active-true.tactical-tweaks-tab--active-true.tactical-tweaks-tab--active-true {
-    border-bottom-color: var(--olr-accent);
+    background-color: var(--olr-action-strong);
 }
 
 .team-instruction-cell--tweaked.team-instruction-cell--tweaked.team-instruction-cell--tweaked {
