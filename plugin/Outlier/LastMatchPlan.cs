@@ -79,19 +79,21 @@ internal static class LastMatchPlan
     // from each player (by place in FM's list) the others and how often; the strongest are drawn last
     internal static List<Link> Merge(IReadOnlyList<IReadOnlyList<(int To, float Scale)>> from, bool hideRare)
     {
-        var best = new SortedDictionary<(int, int), int>();
+        // 0.19.1: measured by the strongest pair of the match, so that there is always one to see (0.19.0 showed none of 100 passes)
+        var best = new SortedDictionary<(int, int), float>(); float most = 0f;
         for (int i = 0; i < from.Count; i++)
         {
             if (from[i] == null) continue;
             foreach (var (to, scale) in from[i])
             {
-                if (to < 0 || to >= from.Count || to == i || from[to] == null) continue;
-                var k = i < to ? (i, to) : (to, i); int l = Level(scale);
-                if (!best.TryGetValue(k, out int was) || l > was) best[k] = l;
+                if (to < 0 || to >= from.Count || to == i || from[to] == null || !(scale > 0f)) continue;
+                var k = i < to ? (i, to) : (to, i);
+                if (!best.TryGetValue(k, out float was) || scale > was) best[k] = scale;
+                most = MathF.Max(most, scale);
             }
         }
         var links = new List<Link>();
-        foreach (var kv in best) if (kv.Value > 1 || !hideRare) links.Add(new Link(kv.Key.Item1, kv.Key.Item2, kv.Value));
+        foreach (var kv in best) if (Level(kv.Value / most) is var l && (l > 1 || !hideRare)) links.Add(new Link(kv.Key.Item1, kv.Key.Item2, l));
         links.Sort((x, y) => x.Level != y.Level ? x.Level.CompareTo(y.Level) : (x.A, x.B).CompareTo((y.A, y.B)));
         return links;
     }
@@ -169,7 +171,10 @@ internal static class LastMatchPlan
     }
 
     internal static int Length(int bars) => bars > 19 ? 120 : 90;                        // minutes the bars stand for
-    internal static int BarOf(int minute, int bars) => Math.Clamp(minute * bars / Length(bars), 0, bars - 1);
+    // last: the match's own last minute, which FM's bars share out alike (a goal of 72' stood under the bar before its own in 0.19.0)
+    internal static int BarOf(float minute, int bars, float last) => Math.Clamp((int)(minute * bars / last), 0, bars - 1);
+    // Half time between two bars
+    internal static float Half(int bars, float last) => MathF.Round(45f * bars / last) / bars;
 
     // ---- shot map: FM's zones in metres, their goal at the top (its layout's order) ----
     internal static readonly (float X, float Y, float W, float H)[] Cells =
