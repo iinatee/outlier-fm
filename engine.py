@@ -61,7 +61,8 @@ DATA_COLLECTIONS = 'ui-datacollections_assets_all.bundle'
 INTRO = 'ui-visualtreeassets_assets_introvisualtreeassetpreload.bundle'   # main menu, new game (menus.py)
 INIT = 'ui-visualtreeassets_assets_initvisualtreeassetpreload.bundle'     # start-up screens: photosensitivity warning (menus.py)
 GLOBAL_NAV = 'ui-globalnavigation_assets_all.bundle'                     # FM's page groups (navigation.py)
-UI_BUNDLES = (TABLE_VIEWS, TILE_LAYOUTS, GAMEWORLD, GLOBAL, DATA_COLLECTIONS, INTRO, INIT, GLOBAL_NAV)
+TABLE_FACTORIES = 'ui-tablefactories_assets_all.bundle'                  # what each table column is (playerviews.py)
+UI_BUNDLES = (TABLE_VIEWS, TILE_LAYOUTS, GAMEWORLD, GLOBAL, DATA_COLLECTIONS, INTRO, INIT, GLOBAL_NAV, TABLE_FACTORIES)
 
 
 def load(folder, name):

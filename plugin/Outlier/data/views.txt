@@ -1,0 +1,250 @@
+# Made by playerviews.py: python playerviews.py
+view|15278|Overview
+view|18425|Transfers
+view|25079|Prospects
+view|36181|Scouting
+view|25940|Form
+view|24646|Profile
+view|24866|Goalkeepers
+view|24883|Centre-backs
+view|24855|Full-backs
+view|24862|Midfielders
+view|24891|Wingers
+view|24856|Strikers
+view|17113|Attributes
+view|24816|International
+head|*|olr-time-left|Time left
+head|*|olr-clubs|Clubs interested
+head|*|olr-demand|Wage demand
+head|*|olr-cost|First-year cost
+head|*|olr-grow|Room to grow
+head|*|olr-npxgxa|npxG+xA /90
+head|*|olr-area-defending|Defending
+head|*|olr-area-physical|Physical
+head|*|olr-area-speed|Speed
+head|*|olr-area-vision|Vision
+head|*|olr-area-attacking|Attacking
+head|*|olr-area-technical|Technical
+head|*|olr-area-aerial|Aerial
+head|*|olr-area-mental|Mental
+head|15278|scouted-best-role-ip|Best role
+head|15278|current-ability-stars|Ability
+head|15278|potential-ability-stars|Potential
+head|15278|tactical-effectiveness-gauge|Fits tactic
+head|15278|average-rating|Rating
+head|15278|stats-overall-appearances|Apps
+head|15278|goals|Goals
+head|15278|stats-overall-assists|Assists
+head|15278|transfer-value|Value
+head|15278|context-contract-weekly-wage|Wage
+head|15278|recommendation-short-text|Recommendation
+head|18425|current-ability-stars|Ability
+head|18425|transfer-value|Value
+head|18425|asking-price|Asking price
+head|18425|min-fee-release-clause|Release clause
+head|18425|context-contract-weekly-wage|Wage
+head|18425|transfer-status|Transfer status
+head|18425|work-permit-required|Work permit
+head|18425|recommendation-short-text|Recommendation
+head|25079|scouted-best-role-ip|Best role
+head|25079|current-ability-stars|Ability
+head|25079|potential-ability-stars|Potential
+head|25079|attribute-determination|Determ.
+head|25079|attribute-work-rate|Work rate
+head|25079|home-grown-status|Home-grown
+head|25079|stats-overall-appearances|Apps
+head|25079|average-rating|Rating
+head|25079|transfer-value|Value
+head|36181|knowledge|Knowledge
+head|36181|days-since-last-scouted|Last scouted
+head|36181|current-ability-stars|Ability
+head|36181|potential-ability-stars|Potential
+head|36181|scouted-best-role-ip|Best role
+head|36181|scouted-strongest-area-of-game|Strongest area
+head|36181|scouted-weakest-area-of-game|Weakest area
+head|36181|scouting-costs|Scouting cost
+head|36181|recommendation-short-text|Recommendation
+head|25940|stats-overall-appearances|Apps
+head|25940|stats-minutes|Minutes
+head|25940|goals|Goals
+head|25940|stats-overall-assists|Assists
+head|25940|non-penalty-expected-goals-per90|npxG /90
+head|25940|expected-assists-per90|xA /90
+head|25940|expected-goals-overperformance|G minus xG
+head|25940|form|Last five
+head|25940|average-rating|Rating
+head|25940|stats-player-of-the-match|Best player
+head|25940|injuries-percent-missed-text|Season missed
+head|25940|transfer-value|Value
+head|25940|recommendation-short-text|Recommendation
+head|24646|scouted-best-role-ip|Best role
+head|24646|height|Height
+head|24646|preferred-foot|Foot
+head|24646|transfer-value|Value
+head|24866|current-ability-stars|Ability
+head|24866|potential-ability-stars|Potential
+head|24866|chalkboard-stats-expected-goals-prevented-per90|Goals prev. /90
+head|24866|chalkboard-stats-save-ratio|Save %
+head|24866|chalkboard-stats-expected-save-percentage|Expected %
+head|24866|stats-conceded-per90|Conceded /90
+head|24866|stats-clean-sheets-per90|Clean sheets /90
+head|24866|chalkboard-stats-pass-completion-ratio|Pass %
+head|24866|attribute-reflexes|Ref
+head|24866|attribute-handling|Han
+head|24866|attribute-one-on-ones|1v1
+head|24866|attribute-aerial-reach|Aer
+head|24866|attribute-command-of-area|Cmd
+head|24866|attribute-communication|Com
+head|24866|attribute-kicking|Kic
+head|24866|attribute-throwing|Thr
+head|24866|attribute-positioning|Pos
+head|24866|attribute-concentration|Cnt
+head|24866|attribute-agility|Agi
+head|24866|transfer-value|Value
+head|24883|current-ability-stars|Ability
+head|24883|chalkboard-stats-possession-won-per90|Won /90
+head|24883|chalkboard-stats-headers-won-ratio|Header %
+head|24883|chalkboard-stats-tackle-completion-ratio|Tackle %
+head|24883|chalkboard-stats-interceptions-per90|Int. /90
+head|24883|chalkboard-stats-blocks-per90|Blocks /90
+head|24883|chalkboard-stats-clearances-per90|Clear. /90
+head|24883|chalkboard-stats-progressive-passes-per90|Prog. pass /90
+head|24883|attribute-marking|Mar
+head|24883|attribute-tackling|Tck
+head|24883|attribute-heading|Hea
+head|24883|attribute-positioning|Pos
+head|24883|attribute-anticipation|Ant
+head|24883|attribute-decisions|Dec
+head|24883|attribute-passing|Pas
+head|24883|attribute-jumping-reach|Jum
+head|24883|attribute-strength|Str
+head|24883|attribute-pace|Pac
+head|24883|height|Height
+head|24883|transfer-value|Value
+head|24855|current-ability-stars|Ability
+head|24855|chalkboard-stats-tackles-completed-per90|Tackles /90
+head|24855|chalkboard-stats-tackle-completion-ratio|Tackle %
+head|24855|chalkboard-stats-interceptions-per90|Int. /90
+head|24855|chalkboard-stats-progressive-passes-per90|Prog. pass /90
+head|24855|chalkboard-stats-crosses-attempted-per90|Crosses /90
+head|24855|expected-assists-per90|xA /90
+head|24855|chalkboard-stats-dribbles-made-per90|Dribbles /90
+head|24855|chalkboard-stats-sprints-per90|Sprints /90
+head|24855|attribute-crossing|Cro
+head|24855|attribute-dribbling|Dri
+head|24855|attribute-marking|Mar
+head|24855|attribute-tackling|Tck
+head|24855|attribute-positioning|Pos
+head|24855|attribute-teamwork|Tea
+head|24855|attribute-work-rate|Wor
+head|24855|attribute-pace|Pac
+head|24855|attribute-acceleration|Acc
+head|24855|attribute-stamina|Sta
+head|24855|transfer-value|Value
+head|24862|current-ability-stars|Ability
+head|24862|chalkboard-stats-possession-won-per90|Won /90
+head|24862|chalkboard-stats-tackles-completed-per90|Tackles /90
+head|24862|chalkboard-stats-progressive-passes-per90|Prog. pass /90
+head|24862|chalkboard-stats-pass-completion-ratio|Pass %
+head|24862|chalkboard-stats-key-passes-per90|Key pass /90
+head|24862|expected-assists-per90|xA /90
+head|24862|chalkboard-stats-pressures-attempted-per90|Pressures /90
+head|24862|attribute-passing|Pas
+head|24862|attribute-first-touch|Fir
+head|24862|attribute-technique|Tec
+head|24862|attribute-tackling|Tck
+head|24862|attribute-vision|Vis
+head|24862|attribute-decisions|Dec
+head|24862|attribute-positioning|Pos
+head|24862|attribute-teamwork|Tea
+head|24862|attribute-work-rate|Wor
+head|24862|attribute-stamina|Sta
+head|24862|attribute-composure|Cmp
+head|24862|transfer-value|Value
+head|24891|current-ability-stars|Ability
+head|24891|non-penalty-expected-goals-per90|npxG /90
+head|24891|expected-assists-per90|xA /90
+head|24891|chalkboard-stats-dribbles-made-per90|Dribbles /90
+head|24891|chalkboard-stats-key-passes-per90|Key pass /90
+head|24891|chalkboard-stats-crosses-attempted-per90|Crosses /90
+head|24891|chalkboard-stats-shots-per90|Shots /90
+head|24891|attribute-dribbling|Dri
+head|24891|attribute-crossing|Cro
+head|24891|attribute-finishing|Fin
+head|24891|attribute-first-touch|Fir
+head|24891|attribute-technique|Tec
+head|24891|attribute-flair|Fla
+head|24891|attribute-movement|OtB
+head|24891|attribute-vision|Vis
+head|24891|attribute-acceleration|Acc
+head|24891|attribute-pace|Pac
+head|24891|attribute-agility|Agi
+head|24891|transfer-value|Value
+head|24856|current-ability-stars|Ability
+head|24856|stats-goals-per90|Goals /90
+head|24856|non-penalty-expected-goals-per90|npxG /90
+head|24856|chalkboard-stats-shots-per90|Shots /90
+head|24856|chalkboard-stats-shots-on-target-ratio|On target %
+head|24856|chalkboard-stats-converstion-rate|Scored %
+head|24856|chalkboard-stats-headers-won-ratio|Header %
+head|24856|attribute-finishing|Fin
+head|24856|attribute-first-touch|Fir
+head|24856|attribute-heading|Hea
+head|24856|attribute-technique|Tec
+head|24856|attribute-composure|Cmp
+head|24856|attribute-movement|OtB
+head|24856|attribute-anticipation|Ant
+head|24856|attribute-decisions|Dec
+head|24856|attribute-acceleration|Acc
+head|24856|attribute-pace|Pac
+head|24856|attribute-strength|Str
+head|24856|transfer-value|Value
+head|17113|attribute-corners|Cor
+head|17113|attribute-crossing|Cro
+head|17113|attribute-dribbling|Dri
+head|17113|attribute-finishing|Fin
+head|17113|attribute-first-touch|Fir
+head|17113|attribute-free-kicks|Fre
+head|17113|attribute-heading|Hea
+head|17113|attribute-long-shots|Lon
+head|17113|attribute-long-throws|LTh
+head|17113|attribute-marking|Mar
+head|17113|attribute-passing|Pas
+head|17113|attribute-penalty-taking|Pen
+head|17113|attribute-tackling|Tck
+head|17113|attribute-technique|Tec
+head|17113|attribute-aggression|Agg
+head|17113|attribute-anticipation|Ant
+head|17113|attribute-bravery|Bra
+head|17113|attribute-composure|Cmp
+head|17113|attribute-concentration|Cnt
+head|17113|attribute-decisions|Dec
+head|17113|attribute-determination|Det
+head|17113|attribute-flair|Fla
+head|17113|attribute-leadership|Ldr
+head|17113|attribute-movement|OtB
+head|17113|attribute-positioning|Pos
+head|17113|attribute-teamwork|Tea
+head|17113|attribute-vision|Vis
+head|17113|attribute-work-rate|Wor
+head|17113|attribute-acceleration|Acc
+head|17113|attribute-agility|Agi
+head|17113|attribute-balance|Bal
+head|17113|attribute-jumping-reach|Jum
+head|17113|attribute-natural-fitness|Nat
+head|17113|attribute-pace|Pac
+head|17113|attribute-stamina|Sta
+head|17113|attribute-strength|Str
+head|17113|transfer-value|Value
+head|24816|second-nationality|Second nation
+head|24816|international-caps|Caps
+head|24816|international-goals|Goals
+head|24816|international-caps-season|Caps, season
+head|24816|international-average-rating|Rating
+head|24816|international-youth-caps|Youth caps
+head|24816|international-youth-goals|Youth goals
+head|24816|work-permit-required|Work permit
+head|24816|home-grown-status|Home-grown
+head|24816|current-ability-stars|Ability
+head|24816|transfer-value|Value
+head|24816|recommendation-short-text|Recommendation
