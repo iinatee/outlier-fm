@@ -28,15 +28,15 @@ internal static class MatchTable
         public StreamedTable Table; public SIDropdown Menu; public TextElement Field;
         public string Set = "";                                         // the collection its views come from: one for each of the three tables
         public List<(int Index, string Id)> Ours = new(); public int Says = -1, Man = -1, Cols;
-        public bool View; public float Hot, Next, ColsAt = -100f, Picked = -1f, BarAt; public int Was = -1;
+        public bool View, Open; public float Hot, Next, ColsAt = -100f, Picked = -1f, BarAt; public int Was = -1;
         public uint Ver;
         public VisualElement Line; public TextElement Words; public readonly List<VisualElement> Names = new(); public string Said;
         public readonly MatchTableRule.Eleven Eleven = new();
-        public readonly Dictionary<IntPtr, TextElement> Texts = new();
+        public readonly Dictionary<IntPtr, TextElement> Texts = new(), Places = new(), Mans = new();      // by the cell they stand in: FM keeps its rows
     }
 
     private static T _t;
-    private static StreamedListView _new; private static float _newAt;
+    private static readonly List<(StreamedListView L, float At)> New = new();      // bound just now: which one is it?
     private static HashSet<string> _done;                                // tables Match view has been picked for
     private static bool _on;
     private static int _notes, _errs;
@@ -58,7 +58,7 @@ internal static class MatchTable
         {
             if (_t != null && _t.Table.Pointer == __instance.Pointer) { _t.Hot = Time.realtimeSinceStartup + 1.5f; _t.ColsAt = -100f; return; }
             if (__instance.TryCast<StreamedTable>() == null) return;
-            _new = __instance; _newAt = Time.realtimeSinceStartup;
+            if (New.Count < 12) New.Add((__instance, Time.realtimeSinceStartup));
         }
         catch { }
     }
@@ -66,24 +66,25 @@ internal static class MatchTable
     public static void Tick(float now)
     {
         if (!_on) return;
-        if (!MatchMode.Live) { if (_t != null || _new != null) { _t = null; _new = null; } return; }
+        if (!MatchMode.Live) { _t = null; if (New.Count > 0) New.Clear(); return; }
         try
         {
-            if (_new != null) Meet(now);
+            for (int i = New.Count - 1; i >= 0; i--) if (Meet(New[i].L, now - New[i].At, now)) New.RemoveAt(i);
             if (_t != null && !Look(_t, now)) _t = null;
         }
-        catch (Exception e) { _t = null; _new = null; if (_errs++ < 4) Out.Line("matchtable: " + Settings.FirstLine(e.Message)); if (_errs > 6) _on = false; }
+        catch (Exception e) { _t = null; New.Clear(); if (_errs++ < 4) Out.Line("matchtable: " + Settings.FirstLine(e.Message)); if (_errs > 6) _on = false; }
     }
 
     // Is what FM bound the table of Tactics in a match? Its views' file says so.
-    private static void Meet(float now)
+    // True: nothing more to find out about it
+    private static bool Meet(StreamedListView list, float age, float now)
     {
-        var table = _new.TryCast<StreamedTable>();
+        var table = list.TryCast<StreamedTable>();
         string set = table?.m_streamedTableViewSettingsCollection?.name ?? "";
-        if (table == null || now - _newAt > 2f || set != "" && !Mine(set)) { _new = null; return; }
-        if (set == "" || table.panel == null || (table.m_columns?.Count ?? 0) == 0) return;
-        _new = null;
+        if (table == null || age > 2f || set != "" && !Mine(set)) return true;
+        if (set == "" || table.panel == null || (table.m_columns?.Count ?? 0) == 0) return false;
         _t = new T { Table = table, Hot = now + 1.5f };
+        return true;
     }
 
     private static bool Mine(string set) => set.StartsWith("TacticTeamSelectionTableViewCollection", StringComparison.Ordinal) && set.EndsWith("InMatch", StringComparison.Ordinal);
@@ -92,11 +93,14 @@ internal static class MatchTable
     private static bool Look(T t, float now)
     {
         if (t.Table.panel == null) { Plain(t); return false; }
+        bool open = t.Menu != null && t.Menu.panel != null && t.Menu.IsOpen;
+        if (open && !t.Open) { t.Next = 0f; t.Hot = Mathf.Max(t.Hot, now + 0.4f); }      // before the list is seen
+        t.Open = open;
         if (now < t.Next) return true;
         uint ver = Ui.Ver(t.Table);
         bool due = t.Picked >= 0 || t.Eleven.Settling;
         if (ver != 0 && ver == t.Ver && now >= t.Hot && !due) return true;      // nothing on the screen has changed
-        t.Next = now + (now < t.Hot ? 0f : 0.1f); t.Ver = ver;
+        t.Next = open && now < t.Hot ? 0f : now + (now < t.Hot ? 0.05f : 0.25f); t.Ver = ver;
         bool shown = t.Table.areAncestorsAndSelfDisplayed;
         if (shown)
         {
@@ -213,19 +217,26 @@ internal static class MatchTable
         for (int i = 0; i < rows.hierarchy.childCount && i < 60; i++)
         {
             var h = rows.hierarchy[i].hierarchy; if (t.Says >= h.childCount) continue;
-            if (Text(t, h[t.Says]) is not { } te) continue;
+            if (Kept(t.Texts, h[t.Says], Words) is not { } te) continue;
             float to = MatchTableRule.Quiet(te.text) ? 0f : 1f; if (te.style.opacity.value != to || te.style.opacity.keyword != StyleKeyword.Undefined) te.style.opacity = to;
         }
     }
 
-    // the text in a cell of ours; FM keeps the cell when its row becomes another player's
-    private static TextElement Text(T t, VisualElement cell)
+    // a cell's text, looked for once: FM keeps the cell when its row becomes another player's
+    private static TextElement Kept(Dictionary<IntPtr, TextElement> kept, VisualElement cell, Func<VisualElement, TextElement> find)
     {
-        if (t.Texts.TryGetValue(cell.Pointer, out var te) && te.panel != null) return te;
-        if (t.Texts.Count > 200) t.Texts.Clear();
-        te = Find(cell, 0); if (te != null) t.Texts[cell.Pointer] = te;
+        if (kept.TryGetValue(cell.Pointer, out var te) && te.panel != null) return te;
+        if (kept.Count > 120) kept.Clear();
+        te = find(cell); if (te != null) kept[cell.Pointer] = te;
         return te;
     }
+
+    private static readonly Func<VisualElement, TextElement> Words = c => Find(c, 0), Place = c => c.Q("StartingXI", (string)null)?.TryCast<TextElement>(), Man = c =>
+    {
+        // beside FM's hover icon, which has texts of its own
+        if (c.Q("PlayerValid", (string)null) is { } man) for (int k = 0; k < man.hierarchy.childCount; k++) if (man.hierarchy[k].TryCast<TextElement>() is { } name) return name;
+        return null;
+    };
 
     private static TextElement Find(VisualElement e, int deep)
     {
@@ -243,10 +254,8 @@ internal static class MatchTable
         {
             var row = rows.hierarchy[i]; var h = row.hierarchy;
             if (t.Man >= h.childCount || row.resolvedStyle.display == DisplayStyle.None) continue;
-            if (h[0].Q("StartingXI", (string)null)?.TryCast<TextElement>() is not { } place || !place.areAncestorsAndSelfDisplayed || string.IsNullOrWhiteSpace(place.text)) continue;
-            if (h[t.Man].Q("PlayerValid", (string)null) is not { } man) continue;
-            // beside FM's hover icon, which has texts of its own
-            for (int k = 0; k < man.hierarchy.childCount; k++) if (man.hierarchy[k].TryCast<TextElement>() is { } name && !string.IsNullOrWhiteSpace(name.text)) { l.Add(Dump.Plain(name.text)); break; }
+            if (Kept(t.Places, h[0], Place) is not { } place || !place.areAncestorsAndSelfDisplayed || string.IsNullOrWhiteSpace(place.text)) continue;
+            if (Kept(t.Mans, h[t.Man], Man) is { } name && !string.IsNullOrWhiteSpace(name.text)) l.Add(Dump.Plain(name.text));
         }
         return l;
     }
