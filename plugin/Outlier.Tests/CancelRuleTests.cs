@@ -103,4 +103,35 @@ public class CancelRuleTests
         Assert.Equal("R1:1", Text(rule.Next(now)));
         Assert.Equal("R1:1 I2:-1", Text(rule.Left(now)));
     }
+
+    [Fact]
+    public void TheNextStepFollowsAsSoonAsFmHasTakenTheLast()
+    {
+        var none = new List<Choice>();
+        Assert.True(May(none, new[] { Role(1) }, 0f, 1));                                       // the first step waits for nothing
+        var said = new[] { Say("I2", 0), Say("I3", 2) };
+        Assert.False(May(said, new[] { Say("I2", 0), Say("I3", 1) }, 0.1f, 9));                 // one of the two is still to come
+        Assert.True(May(said, new[] { Say("I2", 0), Say("I3", 1) }, 0.35f, 9));                 // it isn't coming
+        Assert.False(May(said, said, 0f, 1));
+        Assert.True(May(said, said, 0f, 2));
+    }
+
+    [Fact]
+    public void ARoleGetsAMomentToBringItsOwnInstructions()
+    {
+        var role = new[] { Role(3) };
+        Assert.False(May(role, new[] { Role(3), Say("I2", 1) }, 0.03f, 9));
+        Assert.False(May(role, new[] { Role(3), Say("I2", 1) }, 0.09f, 2));                     // one long frame isn't an answer
+        Assert.True(May(role, new[] { Role(3), Say("I2", 1) }, 0.06f, 4));
+    }
+
+    [Fact]
+    public void AListFmHasNotFilledYetIsNotAsItWas()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Role(1), Say("I2", 0), Say("I3", -1, of: 0) });          // the third was empty before, too
+        Assert.False(rule.Empty(new[] { Role(1), Say("I2", 2) }));
+        Assert.True(rule.Empty(new[] { Role(1), Say("I2", -1, of: 0) }));
+        Assert.True(rule.Empty(new[] { Role(1) }));
+    }
 }
