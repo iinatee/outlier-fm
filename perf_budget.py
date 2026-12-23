@@ -64,9 +64,8 @@ BUDGET = {
     'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
                                       # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
-    'template_growth_total': 520,     # elements all templates of a bundle may gain together (13 Dec: 58; 22 Dec: 233, and the player
-                                      # overview's 187, which stand in place of other templates' own: see REPLACES; 23 Dec: 465 with the
-                                      # tactics screens, which are pages opened one at a time, no rows of a list)
+    'template_growth_total': 300,     # elements all templates of a bundle may gain together, without those in REPLACES (13 Dec: 58;
+                                      # 23 Dec, 0.13: 237 and 236)
 }
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
@@ -78,8 +77,11 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # player of one's own where FM's is 253, 241 for one not scouted (232); the pop-up's top 181 where FM's banner and Coach
 # Report panel are 118 and a tile's frame.
 # tactics.py: FM's phone templates, which a PC never shows, hold the modules of the instructions screens: Supporting Runs is one of
-# them (two rows of flanks), and the player's card has the instructions FM kept in six templates and a pop-up each.
-REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'TacticsTeamShapeTile_Phone': 50, 'PlayerInstructionsCard': 46}
+# them (two rows of flanks), and the player's card has the instructions FM kept in six templates and a pop-up each. From 0.13 the two
+# sides of Team Instructions have their instructions written where they stand, not in small templates: counted with everything
+# inside, the page is 698 elements where 0.12.0's was 710, and the player's card 459 where it was 448.
+REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'TacticsTeamShapeTile_Phone': 50, 'PlayerInstructionsCard': 75,
+            'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
@@ -225,10 +227,10 @@ def check_bundles(orig_dir, patched_dir):
         if 'visualtreeassets' in fn:
             a, c = template_elements(o), template_elements(p)
             grown = {k: c.get(k, 0) - a.get(k, 0) for k in set(a) | set(c) if c.get(k, 0) != a.get(k, 0)}
-            tot = sum(grown.values())
+            tot = sum(grown.values()); own = sum(v for k, v in grown.items() if k not in REPLACES)
             lines.append(f'  templates changed {len(grown)}, elements {tot:+d}: '
                          + ', '.join(f'{k} {v:+d}' for k, v in sorted(grown.items(), key=lambda x: -x[1])[:8]))
-            if tot > b['template_growth_total']: fails.append(f'{fn}: templates gained {tot} elements, budget {b["template_growth_total"]}')
+            if own > b['template_growth_total']: fails.append(f'{fn}: templates gained {own} elements, budget {b["template_growth_total"]}')
             for k, v in grown.items():
                 most = REPLACES.get(k, b['template_growth_elements'])
                 if v > most: fails.append(f'{fn}: {k} gained {v} elements, budget {most}')
