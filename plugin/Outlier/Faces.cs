@@ -50,16 +50,17 @@ internal static class Faces
     private sealed class Face
     {
         public St State;
-        public Texture2D[] Tex;   // one a size (FaceSize.All)
+        public Texture2D[] Tex;   // one a size (FaceSize.At)
+        public float Of;          // the screen's scale they were made for
         public int Tries;
         public float RetryAt, At;
         public bool Crest;        // a club's badge, not a player
         public bool Early;        // asked for before a row was there (Fetch)
         public bool Squad;        // of those, one of your own squad's
         public float Next, Held = -1f;   // not to be started before; when it was first held back for your names
-        public int Also;          // the larger sizes a page has asked for, a bit each (FaceSize.More)
+        public int Also;          // the larger sizes a page has asked for, a bit each (FaceSize.At)
         public void Need(float size) { int k = FaceSize.Kind(size); if (k >= FaceSize.All.Length) Also |= 1 << k; }
-        public bool Has(float size) => Tex != null && Tex[FaceSize.Kind(size)] != null;
+        public bool Has(float size) => FaceSize.Kind(size) is var k && Tex != null && k < Tex.Length && Tex[k] != null;
     }
 
     private sealed class Slot
@@ -152,10 +153,10 @@ internal static class Faces
         Box(e, size, crest);
         parent.Add(e);
         // one made for another screen scale is shown until its new one is there
-        bool shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && f.Tex != null && Put(e, f, size);
+        bool near = false, shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && f.Tex != null && Put(e, f, size, out near);
         f?.Need(size);
         if (shown && f.State == St.Ready) return e;
-        if (!shown && !crest) Blank(e, size);
+        if (!shown && !near && !crest) Blank(e, size);
         if (!_failed && !(crest && _noCrests)) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Crest = crest, Kind = kind, Id = id, Find = find });
         return e;
     }
@@ -209,17 +210,31 @@ internal static class Faces
         }
     }
 
-    private static bool Put(VisualElement e, Face f, float size)
+    // near: not there in this size yet, but in another, which is shown until it is
+    private static bool Put(VisualElement e, Face f, float size, out bool near)
     {
-        var tex = f.Tex == null ? null : f.Tex[Math.Min(FaceSize.Kind(size), f.Tex.Length - 1)];
+        near = false;
+        int kind = FaceSize.Kind(size);
+        var tex = f.Tex == null || kind >= f.Tex.Length ? null : f.Tex[kind];
         // Unity let it go, or it was made without this size: fetched again, from the first try on. (The second asks for the badge of a
         // club's successor, which none has: Arsenal's was missing in Arteta's header for that, 0.10.16 to 0.10.20.)
-        if (tex == null) { if (f.State == St.Ready) { f.State = St.Wanted; f.Tries = 0; } return false; }
+        if (tex == null) 
+        {
+            if (f.State == St.Ready) { f.State = St.Wanted; f.Tries = 0; }
+            if (f.Tex == null || FaceSize.Near(size, i => i < f.Tex.Length && f.Tex[i] != null) is not (>= 0 and var other)) return false;
+            near = true;
+            if (e.style.backgroundImage.value.texture == null) Show(e, f.Tex[other]);
+            return false;
+        }
+        Show(e, tex);
+        return true;
+    }
+    private static void Show(VisualElement e, Texture2D tex)
+    {
         e.Clear();
         e.style.overflow = StyleKeyword.Null;   // the element's own round corners cut its picture: no mask needed
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(tex));
         if (tex.width != tex.height) e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
-        return true;
     }
 
     // Another save: its players are other people under the same links and names. openedAt: when its loading screen opened
@@ -369,7 +384,7 @@ internal static class Faces
             if (id == null) continue;
             if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now, Crest = s.Crest }; }
             f.Need(s.Size);
-            if (f.State == St.Ready && Put(s.El, f, s.Size)) { Waiting.RemoveAt(--_at); continue; }
+            if (f.State == St.Ready && Put(s.El, f, s.Size, out _)) { Waiting.RemoveAt(--_at); continue; }
             if (f.State == St.None && now >= f.RetryAt && f.Tries < FacePace.Tries) f.State = St.Wanted;
             // two a frame (four badges, which cost less); the rows on screen first, the rest of a list while nothing on screen
             // is waiting
@@ -645,15 +660,15 @@ internal static class Faces
             if (_copied >= FacePace.AFrame) { s.LookAt = now; return false; }   // two a frame: the next has it
             _copied++;
             Sw.Restart();
-            var made = Make(img, fm, s.For.Also, out string how);
+            var made = Make(img, fm, s.For, out string how);
             double ms = Sw.Elapsed.TotalMilliseconds;
             _copyMs += ms;
             if (ms > _copyMax) _copyMax = ms;
             if (made == null) None(s.For, now);
             else
             {
-                if (s.For.Tex != null) foreach (var t in s.For.Tex) Old.Add(t);
-                s.For.Tex = made;
+                if (s.For.Tex != null) foreach (var t in s.For.Tex) if (t != null && Array.IndexOf(made, t) < 0) Old.Add(t);
+                s.For.Tex = made; s.For.Of = _scale;
                 s.For.State = St.Ready;
                 _done++;
                 _came += now - s.At; _cameMax = Math.Max(_cameMax, now - s.At);
@@ -707,30 +722,32 @@ internal static class Faces
     // The picture at each of the rows' sizes. FM's image makes them itself, as for its own rows (its filter sharpens small
     // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, the full
     // picture it shows is scaled down here (Copy).
-    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, int also, out string how)
+    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, Face f, out string how)
     {
-        var all = new Texture2D[FaceSize.All.Length + FaceSize.More.Length];
+        var all = new Texture2D[FaceSize.Count];
+        var made = new Texture2D[all.Length];      // of them, those made now: the others were there
         how = "";
         try
         {
             for (int i = 0; i < all.Length; i++)
             {
-                if (i >= FaceSize.All.Length && (also >> i & 1) == 0) continue;
+                if (i >= FaceSize.All.Length && (f.Also >> i & 1) == 0) continue;
+                if (f.Tex != null && i < f.Tex.Length && f.Tex[i] != null && Mathf.Abs(f.Of - _scale) < 0.002f) { all[i] = f.Tex[i]; continue; }
                 int px = FaceSize.Px(FaceSize.At(i), _scale > 0f ? _scale : 1.5f);
-                if (i == 0) how = "full " + Copied(img);
+                if (how == "") how = "full " + Copied(img);
                 if (fm != null && !_noAsk)
                     try { fm.m_contentPixelSize = new Vector2(px, px); fm.RebuildForLayout(); }
                     catch (Exception e) { _noAsk = true; Error("FM's own copy", e); }
-                if (img.sprite == null && img.image == null) { Destroy(all); how += ", then none"; return null; }
+                if (img.sprite == null && img.image == null) { Destroy(made); how += ", then none"; return null; }
                 how += ", " + Copied(img);
-                all[i] = Copy(img, px);
-                if (all[i] == null) { Destroy(all); return null; }
+                all[i] = made[i] = Copy(img, px);
+                if (all[i] == null) { Destroy(made); return null; }
                 how += $" kept at {all[i].width}x{all[i].height}";
                 if (i == 0 && Math.Max(all[i].width, all[i].height) < px) _small++;
             }
             return all;
         }
-        catch { Destroy(all); throw; }
+        catch { Destroy(made); throw; }
     }
 
     private static string Copied(UnityEngine.UIElements.Image img)

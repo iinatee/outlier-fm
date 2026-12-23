@@ -70,6 +70,30 @@ public class FaceSizeTests
     [Theory, InlineData(56f), InlineData(38f), InlineData(27f), InlineData(26f), InlineData(58f)]
     public void WhatIsLargerThanARowIsNotDrawnOutFromASmallerCopy(float size) => Assert.True(FaceSize.At(FaceSize.Kind(size)) >= size);
 
+    // Nathan 23 Dec 22:34, on 0.19.0: "Can we sharpen the badges": Home's stood 134 points drawn out over 235
+    [Theory, InlineData(170f), InlineData(148.5f), InlineData(122f), InlineData(96f), InlineData(22f), InlineData(16f)]
+    public void ABadgeHasACopyOfExactlyTheSizeItIsShownAt(float size)
+    {
+        int k = FaceSize.Kind(size);
+        Assert.Equal(size, FaceSize.At(k), 0.05f); Assert.Equal(k, FaceSize.Kind(size)); Assert.InRange(k, 0, 30);
+    }
+
+    [Fact]
+    public void UntilItIsThereTheNextLargerStandsInElseTheLargest()
+    {
+        int row = FaceSize.Kind(24f), small = FaceSize.Kind(20f), big = FaceSize.Kind(88f);
+        Assert.Equal(big, FaceSize.Near(170f, i => i == row || i == small || i == big));
+        Assert.Equal(row, FaceSize.Near(22f, i => i == row || i == small || i == big));
+        Assert.Equal(-1, FaceSize.Near(22f, _ => false));
+    }
+
+    [Theory, InlineData(235), InlineData(134), InlineData(259), InlineData(186)]
+    public void TheLastStepOfALargePictureIsAWholeHalving(int px)
+    {
+        var steps = FaceSize.Steps(512, 512, px, px);
+        if (px * 2 <= 512) Assert.Equal((px * 2, px * 2), steps[^2]); else Assert.Single(steps);
+    }
+
     [Fact]
     public void TheRowsRoomIsThePictureItsSpaceAndTheIcon()
     {
