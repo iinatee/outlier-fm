@@ -40,6 +40,7 @@
     <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
+    <Compile Include="../Outlier/PageHold.cs" Link="Plugin/PageHold.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
     <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />
     <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
@@ -71,6 +72,7 @@
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/ZoneText.cs" Link="Plugin/ZoneText.cs" />
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
+    <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
     <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
   </ItemGroup>
   <ItemGroup>

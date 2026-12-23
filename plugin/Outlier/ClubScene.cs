@@ -134,6 +134,15 @@ internal static class Sheet
         return s;
     }
 
+    // FM's text of a linked name ("\x01<link>\x02Name\x01") saying other words. FM draws that text, not ours: until 0.11 a name given an
+    // initial to fit was drawn whole all the same, and cut ("Aleksandar Spas...").
+    internal static string Linked(string raw, string name, string words)
+    {
+        if (string.IsNullOrEmpty(raw) || words == name) return raw;
+        int a = raw.IndexOf('\x02'), b = a < 0 ? -1 : raw.IndexOf('\x01', a + 1);
+        return b < 0 ? raw : raw.Substring(0, a + 1) + words + raw.Substring(b);
+    }
+
     internal static void Hair(Bx p, float x, float y, float w, float a = 0.07f) => p.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Line, FillA = a });
 
     internal static void Pill(Bx p, float x, float mid, float w, float h, string s, uint fill, float size = 11.5f, uint ink = White)
