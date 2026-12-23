@@ -1,0 +1,34 @@
+/* Edit Search on one page (editsearch.py). What FM's classes give is not repeated here, and sizes are in the templates:
+   these are only the colours that change with what is set. */
+
+/* A position on the pitch: its name on a dark plate, blue once it is picked */
+.olr-es-off {
+    background-color: #1B2B3A;
+    border-color: rgba(190, 215, 235, 0.45);
+}
+
+.olr-es-on {
+    background-color: #4F7FB3;
+    border-color: #CFE2F7;
+}
+
+/* An attribute that is ticked: the whole row */
+.olr-es-tick.olr-es-tick.olr-es-tick:checked {
+    background-color: #2A4260;
+}
+
+/* "And | Or" is one of FM's switches (on = And): no picture of a switch, the word that counts lit */
+.olr-es-either .unity-toggle__input.unity-toggle__input {
+    display: none;
+}
+
+.olr-es-either .olr-es-or.olr-es-or,
+.olr-es-either:checked .olr-es-and.olr-es-and {
+    background-color: #3C5D82;
+    color: #FFFFFF;
+}
+
+.olr-es-either:checked .olr-es-or.olr-es-or {
+    background-color: rgba(255, 255, 255, 0);
+    color: var(--olr-muted);
+}
