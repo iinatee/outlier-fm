@@ -15,7 +15,7 @@ does with the buttons above: the instruction's number (FM.UI.TacticTeamInstructi
 import copy
 import functools
 
-from engine import GAMEWORLD, STR_T, TL_T, Unused, arg, patch, subtree, vs
+from engine import GAMEWORLD, STR_T, TL_T, Unused, arg, patch, subtree, text_args, vs
 from negotiation import _copy, _kind
 from pitch import Inline
 from popup import Unexpected, _data, _only, _open
@@ -700,3 +700,36 @@ def phase(ctx):
     t.refs[root]['data']['m_RuleIndex'] = -1; p.style.put(root, padding_left=0.0)
     p.style.put(t.children(role)[1], width=236.0); p.style.put(apply_, margin_top=6.0)
     p.save(); return 'role and "Apply to"'
+
+
+# ---------------------------------------------------------------- the bar over Team Shape and Team Instructions
+@wide('Tactics: what the tactic asks of the team in words, beside the tabs')
+def header(ctx):
+    """FM shows how intense, complex and well known the tactic is as rings and bars alone. Intensity and Tactical Understanding get
+    FM's word for them, Complexity its figure (FM has no word for it). They move to the row of the tabs, and what you do (Advice,
+    Undo, Quick Pick) up beside the tactic, its style and its mentality."""
+    p = Parts(ctx, 'TacticalPlannerHeader', start=1791024000); t = p.t
+    of = lambda r: t.refs[r]['data']['m_Parent']['rid']
+
+    def up(r, kind):
+        while _kind(t, r) != kind: r = of(r)
+        return r
+    gauge = lambda alias, path: next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == alias
+                                     and path in str(_data(t, up(r, 'BindingRemapper'))['Mappings']))
+    ring = next(r for r in t.refs if _kind(t, r) == 'SIRadialGauge')
+    said = dict(margin_left=6.0, margin_right=0.0, white_space='nowrap')
+    p.add(of(ring), 'SIText', '', 'TacticsIntensityTooltip', p.find('TacticsIntensityTooltip', 'SIText', lambda d, e: e.get('DebugDisplay') == 'Very High'),
+          ['body-md-strong', 'global-text-primary', 'sitext-hover-cursor'], said)
+    path = 'tactic.TacticalEffectiveness.TacticalUnderstanding.TacticalComplexity.OverallEffectiveness'
+    hard = gauge('TacticalEffectivenessPercentageGauge', path)
+    text = p.words(of(hard), '-', ['body-md-strong', 'global-text-primary', 'sitext-hover-cursor'], **said)
+    _data(t, text)['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = \
+        list(text_args('[%number#1]%', [path + '.MaxValue']))
+    known = _data(t, up(gauge('TacticalEffectivenessGauge', 'TacticalUnderstanding'), 'BindingRemapper'))['Mappings']
+    word = copy.deepcopy(next(m for m in known if m['from'] == 'IsLargeVersion')); word['from'] = 'ShowDescriptorText'; known.append(word)
+    bars = up(ring, 'SIVisible'); bars = of(bars); does = of(_only(t.named('HideDuringMatch'), 'actions')); a, b = of(bars), of(does)
+    for r, old, new in ((bars, a, b), (does, b, a)):
+        kids = t.refs[old]['data']['m_Children']; kids[:] = [k for k in kids if k['rid'] != r]
+        t.refs[new]['data']['m_Children'].append({'rid': r}); t.refs[r]['data']['m_Parent'] = {'rid': new}
+    p.style.put(does, flex_shrink=0); p.style.put(bars, margin_right=12.0)
+    p.save(); return 'words for intensity and understanding, the two rows sorted'
