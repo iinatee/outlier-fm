@@ -33,6 +33,7 @@
     border-radius: 4px;
     border-color: #2B3745;
     align-items: center;
+    justify-content: flex-start;
     background-color: #0F161E;
 }
 
@@ -55,6 +56,11 @@
 
 .olr-ti-pairs .olr-ti-o.olr-ti-o.olr-ti-o {
     margin: 0 4px 4px 0;
+    padding: 0 6px;
+}
+
+.olr-out .olr-apply {
+    display: none;
 }
 
 .olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {

@@ -51,7 +51,7 @@ def test_an_instruction_has_one_number_and_a_number_one_instruction():
     team = [v for k, v in vars(tactics).items() if k in ('PATIENCE SHOTS CROSSING DRIBBLING THROUGH OVERLAP UNDERLAP RECEPTION BUILD_UP GOAL_KICKS GK_SPEED GK_TARGET DIRECTNESS TEMPO '
             'WIDTH ATTACK_CHANGE FREEDOM TIME SET_PIECES ENGAGEMENT LINE PRESS TRAP PREVENT DEFEND_CHANGE BEHAVIOUR TACKLING CROSS').split()]
     assert len(team) == 28 == len(set(team))
-    assert sorted(tactics.MOVEMENT + tactics.ON_THE_BALL + tactics.PASSING + tactics.WITHOUT) == list(range(17))
+    assert sorted(n for _, l in tactics.THEMES + tactics.WITHOUT for n in l) == list(range(17))
 
 
 def test_a_player_changing_on_the_card_writes_nothing():
