@@ -70,6 +70,9 @@
     <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
+    <Compile Include="../Outlier/HomeCards.cs" Link="Plugin/HomeCards.cs" />
+    <Compile Include="../Outlier/HomeMore.cs" Link="Plugin/HomeMore.cs" />
+    <Compile Include="../Outlier/HomeFill.cs" Link="Plugin/HomeFill.cs" />
     <Compile Include="../../tools/club-preview/Homes.cs" Link="Plugin/Homes.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
