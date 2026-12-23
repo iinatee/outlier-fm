@@ -34,7 +34,7 @@ internal static class Rail
     private const float BarH = 56f, RowH = 20f, TitleH = 35f, MarkTop = 7f, MarkHead = 30f, MarkH = 20f, LookEvery = 0.25f;
     private const float Around = 58f;   // of a row: its edges, the icon and the gap after it
     private const int Most = 5;
-    private static VisualElement _bar, _rail, _holder, _recent, _tabs, _pages, _marks, _list, _nameEnd;
+    private static VisualElement _bar, _rail, _holder, _recent, _tabs, _pages, _marks, _list;
     private static float _free = -1f, _want = -1f;   // _want: the bookmarks' own height, -1 while they fill what is left
     private static bool _on, _told;
     private static float _lookAt, _height = -1f, _recentAt = -1f;
@@ -121,7 +121,6 @@ internal static class Rail
         if (!last && (_pages == null || _list == null || _rail.Q("OlrTransfersButton", (string)null)?.Q(null, "portal-text") == null)) return;
         if (_parts > 1) Note($"the list was filled after {_parts} looks");
         _parts = -1;
-        var name = _bar.Q(null, "main-nav-secondary-bar"); _nameEnd = name == null || name.hierarchy.childCount < 2 ? null : name.hierarchy[name.hierarchy.childCount - 1];
         if (_pages == null || _list == null) Note("the bookmarks were not found under the pages: no recent pages");
         else Marks.Take(_marks, _list);                  // 0.12: in categories
         Facts();
@@ -178,7 +177,7 @@ internal static class Rail
         {
             _lookAt = now + LookEvery;
             Set();
-            if (_rail.panel == null) { Tip.Gone(_rail); BarTabs.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = _nameEnd = null; return; }
+            if (_rail.panel == null) { Tip.Gone(_rail); BarTabs.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = null; return; }
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
@@ -192,7 +191,7 @@ internal static class Rail
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
 
-    // A page with tabs of its own in the bar (BarTabs) has one tab of FM's too, and keeps the line after its name.
+    // A page with tabs of its own in the bar (BarTabs) has one tab of FM's too.
     internal static void LoneTab()
     {
         _tabs ??= _bar?.Q("SecondaryTabsList", (string)null);
@@ -202,8 +201,6 @@ internal static class Rail
         _tabs.Query(null, "streamed-list-view-item").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (e.style.display != DisplayStyle.None) n++; }));
         var v = n == 1 || BarTabs.On ? Visibility.Hidden : Visibility.Visible;
         if (_tabs.style.visibility != v) _tabs.style.visibility = v;
-        if (BarTabs.On) v = Visibility.Visible;
-        if (_nameEnd != null && _nameEnd.style.visibility != v) _nameEnd.style.visibility = v;   // the line between the name and its tabs
     }
 
     // How high the bookmarks are and what that leaves for the last pages. True when the room for those changed.

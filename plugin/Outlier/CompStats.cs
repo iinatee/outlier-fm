@@ -222,14 +222,15 @@ internal static class CompStats
     // The Data Hub has gone, or its head was made anew
     internal static void HubGone()
     {
-        bool was = _want;
+        // asked for a moment ago on the Data Hub that comes in the place of this one (BackTo): it still is
+        bool was = _want, keep = _want && _over == null && Time.realtimeSinceStartup - Hub.OpenedAt < 0.5f;
         if (_over != null) Lie(false);
-        _want = false; _leaveAt = -1f; _hubSeen = -1f;
+        _want = keep; _leaveAt = -1f; _hubSeen = -1f;
         try { Hub.View?.Dispose(); } catch { }
         try { _over?.RemoveFromHierarchy(); } catch { }
         _over = _under = _hubHost = null; Hub.View = null; Hub.Built = -1; Hub.Shown = false;
         Rest(Hub);
-        if (was) HubHeader.Again();
+        if (was && !keep) HubHeader.Again();
     }
 
     private static bool HubMount(VisualElement host, VisualElement under)
@@ -252,7 +253,7 @@ internal static class CompStats
     {
         if (_want && _leaveAt >= 0f && now - _leaveAt > Turn) HubHide();
         bool there = HubHeader.Place(out var host, out var under);
-        if (!there) _hubSeen = -1f;
+        if (!there) { _hubSeen = -1f; if (_want && _over == null && now - Hub.OpenedAt > 3f) HubHide(); }
         if (!Wanted) { if (_want) HubHide(); return; }
         if (there && !_want) { Ahead(now); return; }
         if (!_want || !there) return;

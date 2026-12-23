@@ -64,12 +64,18 @@ internal static class HubHeader
         var sw = Expand.DataHubSwitch;
         if (sw == null || sw.panel == null) { if (_switch != null) Drop(); return; }
         if (_switch == null || _switch.Pointer != sw.Pointer) { Drop(); if (!Take(sw)) return; }
-        if (CompStats.HubOn) { _since = 0f; return; }                      // Outlier's own part lies over FM's, with a head of its own
+        if (CompStats.HubOn && _slim)                                      // Outlier's own part lies over FM's, with a head of its own
+        {
+            if (!ClubStage.Showing(_host)) { _since = 0f; return; }
+            if (_since == 0f) _since = Time.realtimeSinceStartup;
+            if (!BarTabs.On && Time.realtimeSinceStartup - _since > Settle) CompStats.HubLeave(false);     // no tabs to leave it by
+            return;
+        }
         if (!sw.areAncestorsAndSelfDisplayed) { _since = 0f; return; }     // another page is over it: all stays as it is
         float now = Time.realtimeSinceStartup;
         if (_since == 0f) _since = now;
         int open = Expand.TabOnScreen();
-        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => Parts[p]), Place(open), i => Expand.Press(_row[i])); }
+        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => Parts[p]), Place(CompStats.HubOn ? CompStats.HubTab : open), i => Expand.Press(_row[i])); }
         else if (open >= 0 && open != _open) { _open = open; BarTabs.Open(Place(open)); }
         // the row is asked for a moment before FM has written the page's name in the bar; if it never comes, FM's own tabs do
         bool slim = _tabsAsked && BarTabs.Can && (BarTabs.On || (_slim || !_plain) && now - _since < Settle);
