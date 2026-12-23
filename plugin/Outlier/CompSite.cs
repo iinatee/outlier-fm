@@ -590,16 +590,20 @@ internal static class CompSite
 
     private static void News(Reading r)
     {
-        var a = r.A; var f = r.F;
-        if (ClubOurs.Human == null) return;
-        a.List(ClubOurs.Human, "HumanCompetitionStories", rows =>
+        if (ClubOurs.Human != null) Stories(r.A, ClubOurs.Human, "HumanCompetitionStories", r.F.News, 5, () => r.F.NewsIn = true, true);
+    }
+
+    // One of FM's lists of news, for the Continue pop-up too
+    internal static void Stories(ClubAsk a, TypedValue human, string path, List<CompStory> into, int most, Action come = null, bool counts = false)
+    {
+        a.List(human, path, rows =>
         {
-            f.NewsIn = true; f.News.Clear();
+            come?.Invoke(); into.Clear();
             foreach (var row in rows)
             {
                 var s = new CompStory();
-                f.News.Add(s);
-                a.Words(row, "NewsTitleString", x => s.Title = x);
+                into.Add(s);
+                a.Words(row, "NewsTitleString", x => s.Title = x, counts);
                 a.Text(row, "NewsItemAgeRoundedString", x => s.Age = x, false);
                 // who it is about: FM's own picture is made of the same (a person; two sides; else a club, competition or nation)
                 var pics = new Named[9];
@@ -623,7 +627,7 @@ internal static class CompSite
                 a.Ask(row, "BackgroundImageData.Competition.SecondaryColor", v => s.Colour ??= ClubAsk.Colour(v), false);
                 a.Ask(row, "BackgroundImageData.Club.TitlebarBackgroundColour", v => s.Colour = ClubAsk.Colour(v) ?? s.Colour, false);
             }
-        }, most: 5);
+        }, counts, most: most);
     }
 
     private static void Bosses(Reading r)

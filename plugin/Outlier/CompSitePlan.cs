@@ -625,7 +625,7 @@ internal static class CompSitePlan
     }
 
     // Who the story is about, on their colour
-    private static void Picture(Bx b, CompStory s, float x, float y, float w, float h)
+    internal static void Picture(Bx b, CompStory s, float x, float y, float w, float h)
     {
         var p = b.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = s.Colour is { } c ? Mix(Tile, c, 0.62) : 0x313B48, Round = 5 });
         float d = Math.Min(w, h);
