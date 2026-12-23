@@ -131,7 +131,7 @@ internal static class ReportPlan
     private static void Dot(Bx p, float x, float mid, uint c, float d = 9) => p.Add(new Bx { X = x, Y = mid - d / 2, W = d, H = d, Fill = c, Round = d / 2 });
 
     // FM's sign for an injury: a white cross on a disc
-    private static void Cross(Bx p, float x, float y, float s, uint c)
+    internal static void Cross(Bx p, float x, float y, float s, uint c)
     {
         var b = p.Add(new Bx { X = x, Y = y, W = s, H = s, Sig = $"x{c}" });
         b.Draw = q => { q.Disc(s / 2, s / 2, s / 2, c, 1); q.Rect(s / 2 - s * 0.07f, s * 0.24f, s * 0.14f, s * 0.52f, White, 1); q.Rect(s * 0.24f, s / 2 - s * 0.07f, s * 0.52f, s * 0.14f, White, 1); };

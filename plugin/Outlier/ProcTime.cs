@@ -129,6 +129,7 @@ internal static class ProcTime
     // - a card is judged closed by its display or by being detached only from 2 frames and 0.25 s after it is
     //   tracked (_f0: a stalled frame between FM's Show and the next panel update read as a close after 299 ms).
     private static float _visAt, _hideAt = -1f;
+    internal static bool Up => _vis;            // the card is on show
     private static bool _vis, _tilesUp;
     private static string _hiddenBy = "";
     private static int _f0;                     // the frame the card was tracked in
@@ -243,7 +244,7 @@ internal static class ProcTime
         Held.Clear();
         Calm.Screen("the Continue card");
         try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
-        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
+        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); HomeSite.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
         try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
         _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false; _f0 = Time.frameCount;   // FM's display change can read a frame late: looked at from 0.25 s and 2 frames

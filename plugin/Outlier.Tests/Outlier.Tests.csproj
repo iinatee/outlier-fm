@@ -69,6 +69,8 @@
     <Compile Include="../Outlier/RolePathRule.cs" Link="Plugin/RolePathRule.cs" />
     <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
+    <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
+    <Compile Include="../../tools/club-preview/Homes.cs" Link="Plugin/Homes.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
     <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
