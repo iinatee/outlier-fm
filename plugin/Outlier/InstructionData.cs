@@ -92,7 +92,7 @@ internal static class InstructionData
         if (pool == null)       // their league is being read, a second or two the first time
         {
             if (now - _since < 0.3f) return;
-            if (_wait == null) (_waitBox, _wait) = Loader.Wait(_host, "", 200f, false);
+            if (_wait == null) (_waitBox, _wait) = Loader.Wait(_host, "", 165f, false);
             string s = OtherLeagues.Reading(_whose, t);
             if (_wait.text != s) _wait.text = s;
             return;

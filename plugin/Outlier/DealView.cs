@@ -99,8 +99,10 @@ internal static class DealView
         private static string Shape(string first, (string Label, float W)[] cols, List<Entry> rows, string none) =>
             $"{first}|{string.Join(",", cols.Select(c => c.Label))}|{string.Join("|", rows.Select(r => r.Name))}|{none}";
 
-        // cols: a label and a width in percent; 0 for as wide as what is in it, below 0 for the same up to that many units. The
-        // names get what is left.
+        // cols: a label and a width in percent; 0 for as wide as what is in it, below 0 for the same as long as there is room for it
+        // beside the names: down to that many units it is what gives way. The names get what is left, and what they need up to
+        // NamesMost of the table.
+        private const float NamesMost = 36, Gap = 10;
         public void Show(VisualElement box, string title, string right, string first, (string Label, float W)[] cols, List<Entry> rows, string none)
         {
             string shape = Shape(first, cols, rows, none);
@@ -142,9 +144,9 @@ internal static class DealView
                 var c = new VisualElement();
                 body.Add(c);
                 if (w > 0) { c.style.width = new StyleLength(new Length(w, LengthUnit.Percent)); c.style.paddingLeft = 10; }
-                else c.style.marginLeft = 18;
-                if (w < 0) c.style.maxWidth = -w;
-                c.style.flexShrink = 0;
+                else c.style.marginLeft = Gap;
+                if (w < 0) c.style.minWidth = -w;
+                c.style.flexShrink = w < 0 ? 1 : 0;
                 return c;
             }
             VisualElement At(VisualElement column, float h, bool right)
@@ -154,7 +156,9 @@ internal static class DealView
                 return c;
             }
             var names = new VisualElement();
-            names.style.flexGrow = 1; names.style.flexBasis = 0; names.style.minWidth = 0;
+            names.style.flexGrow = 1;
+            if (cols.Any(c => c.W < 0)) { names.style.flexShrink = 0; names.style.maxWidth = new StyleLength(new Length(NamesMost, LengthUnit.Percent)); }
+            else { names.style.flexBasis = 0; names.style.minWidth = 0; }
             body.Add(names);
             Line(At(names, LabelsH, false), first, 12.5f, Muted);
             for (int i = 0; i < rows.Count; i++)
@@ -165,7 +169,7 @@ internal static class DealView
                 if (i == 0) { mark.style.backgroundColor = Pop; Radius(mark, 2); }
                 c.Add(mark);
                 rows[i].Picture?.Invoke(c);
-                Fill(Lbl(c, rows[i].Name, 14, i == 0 ? Color.white : Text, true));
+                Clip(Lbl(c, rows[i].Name, 14, i == 0 ? Color.white : Text, true));   // (not Fill: its width has to count)
             }
             if (none != "") { var l = Lbl(At(names, RowH, false), none, 13, Muted); l.style.marginLeft = 9; l.style.whiteSpace = WhiteSpace.NoWrap; }
             _cells = new VisualElement[cols.Length][]; _shown = new string[cols.Length][];

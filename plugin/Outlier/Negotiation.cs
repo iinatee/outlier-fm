@@ -374,10 +374,12 @@ internal static class Negotiation
     // them by depth: the cards' own rows, not each word's box. Looked at only while the page is out of sight, and four times after.
     private const int MostSpots = 220;
     private static readonly List<VisualElement> Walk = new();
+    private static readonly HashSet<long> Known = new();
     private static List<Standstill.Spot> Survey()
     {
         var at = new List<Standstill.Spot>(MostSpots + 40);
-        void Add(VisualElement e, Rect b) => at.Add(new Standstill.Spot(e.Pointer.ToInt64(), b.x, b.y, b.width, b.height));
+        Known.Clear();   // the terms' rows and Outlier's parts are among the cards too, down to MostSpots
+        void Add(VisualElement e, Rect b) { long id = e.Pointer.ToInt64(); if (Known.Add(id)) at.Add(new Standstill.Spot(id, b.x, b.y, b.width, b.height)); }
         Walk.Clear();
         if (_grid != null) Walk.Add(_grid);
         for (int i = 0; i < Walk.Count && i < MostSpots; i++)
@@ -1045,11 +1047,11 @@ internal static class Negotiation
             : t != null && People.Count == 1 ? $"No {(ours ? "other " : "")}{group.ToLowerInvariant()} of yours have played this season." : "";
     }
 
-    // (as wide as what is in them, but "At Wolverhampton Wanderers" is cut before a player's name is: the names get all the rest)
-    private static readonly (string, float)[] Columns = { ("Age", 0), ("Ability", 0), ("Playing Time", -150), ("Wage", 0), ("Minutes", 0), ("Rating", 0), ("Data Score", 0) };
+    // (as wide as what is in them, but "At Wolverhampton Wanderers" is cut before a player's name is)
+    private static readonly (string, float)[] Columns = { ("Age", 0), ("Ability", 0), ("Playing Time", -84), ("Wage", 0), ("Minutes", 0), ("Rating", 0), ("Data Score", 0) };
 
     private const int MinutesAt = 4;
-    private static readonly (string, float)[] Fewer = Columns.Where((_, i) => i != MinutesAt).Select(c => c.Item2 < 0 ? (c.Item1, -109f) : c).ToArray();
+    private static readonly (string, float)[] Fewer = Columns.Where((_, i) => i != MinutesAt).ToArray();
     private static bool Narrow => _deal != null && _place.layout.width < TalksRule.Minutes;
 
     private static void TableDraw(VisualElement box)
@@ -1255,7 +1257,7 @@ internal static class Negotiation
     }
 
     private static string Shown(int m, float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Num(v) + (League.Measures[m].Label.EndsWith("%") ? "%" : "");
-    private static string Spelt(string label) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label.Replace("Prog.", "Progressive").Replace("Poss.", "Possession")).Replace("Xg", "xG");
+    private static string Spelt(string label) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label.Replace("Prog.", "Progressive").Replace("Poss.", "Possession")).Replace("Xg", "xG").Replace("Xa", "xA");
 
     // the measures that count most in the position, those FM has a figure for
     private static void Measure(int figures)

@@ -151,7 +151,7 @@ internal static class ClubSite
         var cap = Lbl(top, "SQUAD DATA", 12, Muted);
         cap.style.letterSpacing = 1.2f;
         cap.style.flexGrow = 1;
-        if (!ranked) { Loader.Wait(_body, $"Reading {Guards.InLeague(Array.Find(_whose.Names, x => x != null), false)}\u2026", 220f, false); return; }
+        if (!ranked) { Loader.Wait(_body, $"Reading {Guards.InLeague(Array.Find(_whose.Names, x => x != null), false)}\u2026", 180f, false); return; }
         var theirs = Pools.Values.FirstOrDefault(p => !p.Ours) ?? League.Home;
         Lbl(top, $"against {Guards.InLeague(theirs.League, theirs.Ours)}", 11, Muted);
 

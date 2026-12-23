@@ -94,11 +94,13 @@ internal sealed class Standstill
     public static Change Between(List<Spot> was, List<Spot> now)
     {
         var old = new Dictionary<long, Spot>();
+        var met = new HashSet<long>();   // one that is in a list twice is one: 0.12.0's log had seven of them come at every look
         foreach (var s in was) old[s.Id] = s;
         int moved = 0, came = 0;
         Spot from = default, to = default, fresh = default;
         foreach (var s in now)
         {
+            if (!met.Add(s.Id)) continue;
             if (!old.Remove(s.Id, out var o)) { if (came++ == 0) fresh = s; continue; }
             if (Same(o, s)) continue;
             if (moved++ == 0) { from = o; to = s; }

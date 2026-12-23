@@ -129,7 +129,7 @@ internal static class ProfileFill
                     _next = now;
                     if (_full && now - _since > 0.3f)
                     {
-                        if (_wait == null) (_waitBox, _wait) = Loader.Wait(_host, "", 220f, false);   // 0.10.18
+                        if (_wait == null) (_waitBox, _wait) = Loader.Wait(_host, "", 180f, false);   // 0.10.18
                         string s = OtherLeagues.Reading(_whose, t);
                         if (_wait.text != s) _wait.text = s;
                     }

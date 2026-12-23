@@ -80,6 +80,8 @@ public class Plugin : BasePlugin
         Rail.Install(h);   // 0.10.17
         if (Settings.On("FullHeight")) try { RowFill.Install(h); }   // 0.12
         catch (Exception e) { Out.Line("rowfill: could not install, pages of tiles keep FM's rows: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("GapScroll")) try { PageWheel.Install(h); }   // 0.13
+        catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }

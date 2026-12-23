@@ -205,7 +205,7 @@ internal static class Hover
         card.Grid = grid;
         card.Section = Section(host, card.Full);
         // 0.10.18: with the passing move over it where the strip has its full height
-        if (card.Full) (card.Waiting, card.Placeholder) = Loader.Wait(card.Section, "Reading player data…", 220f, true);
+        if (card.Full) (card.Waiting, card.Placeholder) = Loader.Wait(card.Section, "Reading player data…", 180f, true);
         else card.Waiting = card.Placeholder = Lbl(card.Section, "OUTLIER DATA · reading your league, ready in a moment", 11, Muted);
         HideUntilSettled(host, now);
         Measure(card);
