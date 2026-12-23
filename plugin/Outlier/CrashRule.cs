@@ -17,7 +17,7 @@ internal static class CrashRule
     // A page that made something this long ago or less was still being filled by FM.
     public const double Fresh = 2.0;
     // A page's own work in one frame from here on means it was making the page, not only looking whether it is needed.
-    public const double MakingMs = 2.0;
+    public const double MakingMs = 1.0;      // pages are made in pieces of about 1.5 ms a frame
 
     // Which page the session most likely ended in: the one whose code was running, else the one just made. Null: neither.
     public static string Suspect(bool closed, string inside, string made, double sinceMade)
