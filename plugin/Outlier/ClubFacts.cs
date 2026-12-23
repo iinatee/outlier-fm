@@ -88,7 +88,10 @@ internal sealed class ClubFacts
     public readonly List<Person> People = new();
     public readonly List<Leader> Leaders = new();
     public Eleven Played11 = new(), Expected = new();
-    public bool ShowExpected;
+    // Last played or Expected: as chosen, else the last played, or the expected one where only that is known
+    public bool? Chosen;
+    public bool ShowExpected => Chosen ?? (Played11.Men.Count == 0 && Expected.Known);
+    public bool ExpectedIn;                    // FM has said who it expects, if only that it is nobody
     public string Peers = "";
     public readonly List<Story> News = new();
     public readonly List<Trophy> Honours = new();

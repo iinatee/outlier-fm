@@ -54,6 +54,10 @@ internal static class ClubPage
         public OtherLeagues.Whose Whose;
         public readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> LeagueAsks = new();
         public bool DataDone;
+        public int ExpStep;                           // the expected eleven: 0 to ask, 1 asked, 2 the other way too, 3 settled
+        public float ExpAsked, ExpAt;                 // asked first; asked or answered last
+        public string ExpFrom = "";
+        public List<Man> ExpNew;                      // as FM gives them, until all are named
         public object NewsFrom; public int NewsN; public bool NewsSeen;
         public float NewsNext;
         public bool Void => Team == null && F.Founded == "" && F.Honours.Count == 0;
@@ -244,7 +248,7 @@ internal static class ClubPage
         bool ours = ClubOurs.Is(club);
         if (ours && _own is { Complete: true } && !_ownStale)
         {
-            _r = _own; _r.Built = -1; _r.Season = ""; _r.F.ShowExpected = false;
+            _r = _own; _r.Built = -1; _r.Season = ""; _r.F.Chosen = null;
             _next = Start(club, now, true);           // the same again behind it: FM may say something new
             _next.Behind = true;
         }
@@ -294,7 +298,7 @@ internal static class ClubPage
         {
             if (_r != _own) _r.End();
             _own?.End();
-            _next.Season = _r.Season; _next.F.ShowExpected = _r.F.ShowExpected;
+            _next.Season = _r.Season; _next.F.Chosen = _r.F.Chosen;
             if (_next.Season != "") Deal(_next, _next.Season);
             if (!Stage.Home) _next.F.News.AddRange(_r.F.News); _next.NewsFrom = _r.NewsFrom; _next.NewsN = _r.NewsN; _next.NewsSeen = _r.NewsSeen;
             _own = _r = _next; _next = null; _r.Behind = false; _ownStale = false;
@@ -302,12 +306,11 @@ internal static class ClubPage
         if (!_r.Complete || Stage.Away) return;
         if (!_shown && !_r.NewsSeen && !Stage.Home && now - _openedAt < 0.2f) return;   // FM's list of stories comes a moment after its page
         // another season chosen: the one shown stays until its names are in
-        if (_r.Season != "" && _r.Seasons.TryGetValue(_r.Season, out var ds) && now - ds.Asked < 0.8f && (!ds.Names || Largest(ds.In).Concat(Largest(ds.Out)).Any(x => !x.M.P.Is))) return;
+        if (_r.Season != "" && _r.Seasons.TryGetValue(_r.Season, out var ds) && now - ds.Asked < 0.8f && (!ds.Names || Listed(ds).Any(x => !x.M.P.Is))) return;
         if (_r.Built != _r.A.Version && (_shown == false || !Stage.View.Busy) && (_r.Built < 0 || _r.A.Empty))
         {
             _r.Built = _r.A.Version;
             Derive(_r);
-            ClubPlan.Wear(_r.F.Kits[0]);
             Stage.View.Show(ClubPlan.Build(_r.F, Stage.W, Stage.H));
         }
         long t0 = Stopwatch.GetTimestamp();
@@ -359,6 +362,7 @@ internal static class ClubPage
             r.Complete = true; r.A.Version++;
         }
         if (!r.MoreAsked && r.A.Empty) { r.MoreAsked = true; Later(r); }
+        Expected(r, now);
         Data(r, now);
         return true;
     }
@@ -519,13 +523,14 @@ internal static class ClubPage
         return double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : n;
     }
 
+    // match: a row of a match played, with the number worn in it and how he did
     private static Man One(ClubAsk a, TypedValue row, string player, string position, ClubAsk.Place at, bool counts, bool match)
     {
         var m = new Man();
         a.Named(row, player, m.P, 0, counts, at);
         a.Text(row, player + ".ShirtName", s => m.Shirt = s, counts, at);
         a.Ask(row, position, v => m.In = (int)Spot(v), counts, at);
-        a.Num(row, "SquadNumber", n => m.No = (int)n, counts, at);
+        a.Num(row, match ? "SquadNumber" : player + ".SquadNumber", n => m.No = (int)n, counts, at);
         if (!match) return m;
         a.Num(row, "MatchRating", n => m.Rating = n, counts, at);
         a.Ask(row, "ScoredInMatch", v => { double n = ClubAsk.Number(v); m.Goals = double.IsNaN(n) ? ClubAsk.Yes(v) ? 1 : 0 : (int)n; }, counts, at);
@@ -585,9 +590,15 @@ internal static class ClubPage
         return d;
     }
 
-    private static IEnumerable<Deal_> Largest(List<Deal_> all) => all.Where(d => !d.Loan && d.Fee > 0).OrderByDescending(d => d.Fee).Take(3);
+    // Those the tile lists: the largest fees first, then the deals without one, as many each way as it has rows for
+    private static IEnumerable<Deal_> Listed(Deals d, bool? into = null)
+    {
+        var (a, b) = ClubPlan.Share(d.In.Count, d.Out.Count, ClubPlan.DealRows);
+        IEnumerable<Deal_> Of(List<Deal_> all, int n) => all.OrderBy(x => ClubPlan.DealOrder(x.Fee, x.Loan)).ThenByDescending(x => x.Fee > 0 ? x.Fee : 0).Take(n);
+        return into == null ? Of(d.In, a).Concat(Of(d.Out, b)) : into.Value ? Of(d.In, a) : Of(d.Out, b);
+    }
 
-    // The names of the three largest each way, once the fees are in
+    // The names of those listed, once the fees are in
     private static void Names(Reading r, bool anyway = false)
     {
         foreach (var d in r.Seasons.Values)
@@ -596,11 +607,11 @@ internal static class ClubPage
             bool whole = d.GotIn && d.GotOut && r.A.Empty && !d.In.Concat(d.Out).Any(x => double.IsNaN(x.Fee));
             if (!whole && !anyway && !(r.Complete && Time.realtimeSinceStartup - d.Asked > 0.6f)) continue;
             d.Names = true;
-            foreach (var (l, team) in new[] { (d.In, "SellingTeam"), (d.Out, "BuyingTeam") })
-                foreach (var x in Largest(l))
+            foreach (bool into in new[] { true, false })
+                foreach (var x in Listed(d, into))
                 {
                     r.A.Named(x.Src, "Player", x.M.P, at: d.At);
-                    r.A.Named(x.Src, team, x.M.Club, at: d.At);
+                    r.A.Named(x.Src, into ? "SellingTeam" : "BuyingTeam", x.M.Club, at: d.At);
                 }
         }
     }
@@ -621,12 +632,6 @@ internal static class ClubPage
     {
         var a = r.A; var t = r.Team;
         if (t == null) return;
-        a.List(t, "TeamReportExpectedTactic.Players", rows =>
-        {
-            if (rows.Count < 11) return;
-            var e = r.F.Expected; e.Men.Clear(); e.Known = true;
-            foreach (var row in rows.Take(11)) e.Men.Add(One(a, row, "Player", "Position", null, false, false));
-        }, false);
         a.List(r.Club, "DomesticDivision.PastTransferSeasonOptions", rows =>
         {
             r.Options.Clear();
@@ -639,6 +644,42 @@ internal static class ClubPage
             }
         }, false);
     }
+
+    // Who FM expects to play. 0.10.16 to 0.10.22 asked without saying whom the report is for, so FM never answered, and the page said it had
+    // no expected team (Groningen, Nathan 23 Dec 00:17: "Might be fine?"): FM gives its report's eleven only with your team
+    // (TeamRequestingReport) and InPossession by name, as for the next opponent's line-up (OppShape). If that brings none, the team's own
+    // expected eleven, which needs one thing less.
+    private static void Expected(Reading r, float now)
+    {
+        if (r.ExpStep == 3 && r.ExpNew == null || !r.MoreAsked || !r.A.Empty) return;
+        var f = r.F; var e = f.Expected;
+        void Ask(string of)
+        {
+            var at = ClubAsk.PlaceOf(r.Club, r.Team, r.Year, true, null, ("teamrequestingreport", ClubOurs.Team));
+            r.A.List(r.Team, of + ".Players", rows =>
+            {
+                if (rows.Count < 11 || r.ExpFrom != "" && r.ExpFrom != of) return;
+                r.ExpFrom = of; r.ExpAt = Time.realtimeSinceStartup;
+                r.ExpNew = rows.Take(11).Select(row => One(r.A, row, "Player", "Position", at, false, false)).ToList();
+            }, false, at, 16);
+        }
+        switch (r.ExpStep)
+        {
+            case 0:
+                if (r.Team != null && !ClubOurs.Who(now)) return;
+                r.ExpAsked = r.ExpAt = now; r.ExpStep = r.Team == null ? 2 : 1;
+                if (r.Team != null) Ask("TeamReportExpectedTactic");
+                return;
+            case 1 when r.ExpFrom == "" && now - r.ExpAt > 0.25f: r.ExpStep = 2; Ask("ExpectedTactic"); return;
+        }
+        // on the page once all are named, so nobody appears without a name; a place FM leaves without a player is left out
+        bool all = r.ExpNew != null && r.ExpNew.All(m => m.P.Is && m.In != 0);
+        if (!all && now - r.ExpAt < 1.5f) return;
+        if (r.ExpNew != null) { e.Men.Clear(); e.Men.AddRange(r.ExpNew.Where(m => m.P.Is && m.In != 0)); r.ExpNew = null; }
+        r.ExpStep = 3; f.ExpectedIn = true; e.Known = e.Men.Count > 0; r.A.Version++;
+        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}");
+    }
+    private static int _expNotes;
 
     // The stories about the club: FM's list in its page, which also opens them; on Club > Overview they are asked for
     private static void News(Reading r, float now)
@@ -705,7 +746,7 @@ internal static class ClubPage
         foreach (var m in r.F.Played11.Men.Concat(r.F.Expected.Men))
         {
             if (r.Data.ContainsKey(m) || !m.P.Is) continue;
-            if (League.ByName.TryGetValue(m.P.Name, out var k) && League.TeamKey(k.Team ?? "") == League.TeamKey(r.F.Club.Name)) { r.Data[m] = k; continue; }
+            if (League.ByName.TryGetValue(m.P.Name.ToLowerInvariant(), out var k) && League.TeamKey(k.Team ?? "") == League.TeamKey(r.F.Club.Name)) { r.Data[m] = k; continue; }
             if (r.Data.FirstOrDefault(x => x.Key.P.Name == m.P.Name).Value is { } known) { r.Data[m] = known; continue; }
             if (m.P.Ref is not Il2CppSystem.Object o) continue;
             var src = Fm.AsTyped(o);
@@ -720,7 +761,7 @@ internal static class ClubPage
         {
             float pos = k.Values[nm], mins = k.Values[nm + 1];
             if (float.IsNaN(pos) || float.IsNaN(mins)) { all = false; m.Why = "Reading\u2026"; continue; }
-            var v = League.ByName.TryGetValue(k.Name, out var mine) && ReferenceEquals(mine, k) ? k.Values : League.Trusted(k.Values);
+            var v = League.ByName.TryGetValue(k.Name.ToLowerInvariant(), out var mine) && ReferenceEquals(mine, k) ? k.Values : League.Trusted(k.Values);
             var tpl = Hover.Template(v);
             if (tpl == null || !(mins >= League.MinMinutes)) { Put(r, m, null, null, "", "Too few minutes"); continue; }
             var pool = League.Home;
@@ -789,10 +830,11 @@ internal static class ClubPage
         {
             f.InN = d.InN >= 0 ? d.InN : d.GotIn ? d.In.Count : -1; f.OutN = d.OutN >= 0 ? d.OutN : d.GotOut ? d.Out.Count : -1;
             f.InSum = Sum(d.InSum); f.OutSum = Sum(d.OutSum);
-            foreach (var (l, into) in new[] { (d.In, f.In), (d.Out, f.Out) })
+            foreach (bool into in new[] { true, false })
             {
-                into.Clear();
-                foreach (var x in Largest(l)) { x.M.Shown = Sum(x.Fee); if (x.M.P.Is) into.Add(x.M); }
+                var l = into ? f.In : f.Out;
+                l.Clear();
+                foreach (var x in Listed(d, into)) { x.M.Fee = x.Fee; x.M.Loan = x.Loan; x.M.Shown = ClubPlan.DealSaid(x.Fee, x.Loan, Sum); if (x.M.P.Is) l.Add(x.M); }
             }
         }
         var years = Years(r); int at = years.IndexOf(r.Season == "" ? r.Now_.Text : r.Season);
@@ -828,8 +870,8 @@ internal static class ClubPage
         {
             switch (what)
             {
-                case "show:expected": _r.F.ShowExpected = true; break;
-                case "show:played": _r.F.ShowExpected = false; break;
+                case "show:expected": _r.F.Chosen = true; break;
+                case "show:played": _r.F.Chosen = false; break;
                 case "season:1": case "season:-1":
                     var years = Years(_r); int at = years.IndexOf(_r.Season == "" ? _r.Now_.Text : _r.Season) + (what == "season:1" ? 1 : -1);
                     if (at < 0 || at >= years.Count) return;
@@ -863,7 +905,7 @@ internal static class ClubPage
         if (_own != null && _own.Complete && !_ownStale)
         {
             if (_pictures) { if (now >= _artNext && Calm.MayRead("clubpage")) { _artNext = now + 0.2f; if (!ClubArt.Ahead()) _artNext = now + 30f; } }
-            else if (_own.DataDone || now - _own.From > 15f) { _pictures = true; Pictures(_own); }
+            else if (_own.DataDone && _own.ExpStep == 3 && _own.ExpNew == null || now - _own.From > 15f) { _pictures = true; Pictures(_own); }
             else if (Calm.MayRead("clubpage")) Step(_own, now, false);
             return;
         }
@@ -894,10 +936,11 @@ internal static class ClubPage
         Badge(f.Club, 88); Badge(f.Nation, 20);
         foreach (var p in f.People) Face(p.P, 52);
         foreach (var l in f.Leaders) Face(l.P, 40);
-        foreach (var m in f.Played11.Men) Face(m.P, FaceSize.Small);
+        // both elevens on the pitch, and in the data tile's rows
+        foreach (var m in f.Played11.Men.Concat(f.Expected.Men)) { Face(m.P, 40); Face(m.P, FaceSize.Small); }
         foreach (var g in f.Last) { Badge(g.Opp, 28); Badge(g.Comp, 16); }
         foreach (var g in f.Next) { Badge(g.Opp, 20); Badge(g.Comp, 20); }
         if (r.Seasons.TryGetValue("", out var d))
-            foreach (var x in Largest(d.In).Concat(Largest(d.Out))) { Face(x.M.P, FaceSize.Row); Badge(x.M.Club, 20); }
+            foreach (var x in Listed(d)) { Face(x.M.P, FaceSize.Row); Badge(x.M.Club, 20); }
     }
 }

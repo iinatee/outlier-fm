@@ -10,8 +10,8 @@ internal static class Clubs
 {
     internal static IEnumerable<(string, Bx)> Pages(float w = 2257.5f, float h = 859.7f)
     {
-        foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts()) }) { ClubPlan.Wear(f.Kits[0]); yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
-        var e = Big(); e.ShowExpected = true; ClubPlan.Wear(e.Kits[0]); yield return ("club-expected", ClubPlan.Build(e, w, h));
+        foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts()) }) { yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
+        var e = Big(); e.Chosen = true; e.ExpectedIn = true; yield return ("club-expected", ClubPlan.Build(e, w, h));
         foreach (var (n, f) in new[] { ("big", BigHistory()), ("small", SmallHistory()), ("long", LongHistory()), ("new", new HistoryFacts()) }) yield return ("history-" + n, ClubHistoryPlan.Build(f, w, h));
         var m = BigHistory(); m.Mine = true; m.BestOf = "2032/33"; m.OtherName = "Feyenoord"; m.Other.AddRange(Finish("Eredivisie", "ED", 2, 4, 3, 5, 3, 1, 1, 2, 3, 3, 1, 3, 2, 3, 4, 4, 2, 2, 1, 3)); yield return ("history-mine", ClubHistoryPlan.Build(m, w, h));
     }
@@ -66,7 +66,7 @@ internal static class Clubs
 
     internal static ClubFacts Small()
     {
-        var f = new ClubFacts { HonoursIn = true, Club = W("Marske"), Nation = W("England"), Founded = "1956", Status = "Amateur", Reputation = "Local", Finances = "Insecure", Ground = "GER Stadium", Holds = "2,500", League = W("Northern Premier League Division One East"), Place = "14th", Points = 1, Played = 1, SeasonOf = "2026/27", InN = 2, InSum = "\u00a30", OutN = 0, OutSum = "\u00a30", Peers = "" };
+        var f = new ClubFacts { HonoursIn = true, Club = W("Marske"), Nation = W("England"), Founded = "1956", Status = "Amateur", Reputation = "Local", Finances = "Insecure", Ground = "GER Stadium", Holds = "2,500", League = W("Northern Premier League Division One East"), Place = "14th", Points = 1, Played = 1, SeasonOf = "2026/27", InN = 1, InSum = "\u00a30", OutN = 4, OutSum = "\u00a312.5K", Peers = "" };
         f.Kits[0] = new Kit { Back = 0x111111, Fore = 0x2F7FD6 };
         f.Last.Add(new Game { Opp = W("Stocksbridge Park Steels"), Score = "1 - 1", Comp = W("Northern Premier League"), Result = 0 });
         f.People.Add(new Person { Role = "Manager", P = W("Carl Jarrett"), Player = false, Line = "4-4-2" });
@@ -75,6 +75,10 @@ internal static class Clubs
         int[] p = { GK, DR, DC | R, DC | L, DL, MR, MC | R, MC | L, ML, ST, ST };
         f.Played11 = new Eleven { Known = true, Said = "Drew with Stocksbridge Park Steels 1 - 1, 15 Aug", InShape = "4-4-2" };
         for (int i = 0; i < p.Length; i++) f.Played11.Men.Add(M("Player " + (i + 1), "Player " + (i + 1), "", i + 1, p[i], 0, 6.4 + i * 0.1));
+        // most deals of a small club have no fee (0.10.23)
+        Move D(string n, string club, double fee, bool loan = false) => new() { P = W(n), Club = new Named(club), Fee = fee, Loan = loan, Shown = ClubPlan.DealSaid(fee, loan, v => TransferPlan.Money(v, "\u00a3")) };
+        f.In.Add(D("Ben Hollis", "", 0));
+        f.Out.AddRange(new[] { D("Tom Ashworth", "Gateshead", 12500), D("Lewis Marr", "Spennymoor Town", TransferPlan.Undisclosed), D("Jamie Oduya", "Whitby Town", double.NaN, true), D("Callum Reay", "", 0) });
         return f;
     }
 

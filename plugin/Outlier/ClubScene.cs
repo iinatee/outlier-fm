@@ -124,7 +124,14 @@ internal static class Sheet
         if (p == null || !p.Is) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
         if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 8; w -= face + 8; }
         if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
-        T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, p.Name, size, ink, bold, -1, p);
+        T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, Fitted(p.Name, w - FaceIcon - 5, size, bold), size, ink, bold, -1, p);
+    }
+    // A player's name as it fits: whole, else with an initial, never cut in the middle (Nathan 13 Dec, 23 Dec 00:32)
+    internal static string Fitted(string name, float w, float size, bool bold = false)
+    {
+        string s = name;
+        for (int k = 0; k < 3 && Wide(s, size, bold) > w; k++) s = ManagerPlan.Short(name, k);
+        return s;
     }
 
     internal static void Hair(Bx p, float x, float y, float w, float a = 0.07f) => p.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Line, FillA = a });

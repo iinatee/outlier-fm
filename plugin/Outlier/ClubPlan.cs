@@ -162,7 +162,7 @@ internal static class ClubPlan
             float bw = Math.Max(Wide(p.Big, 14, true), Wide(p.Small, 12)) + 6, tx = 82, tw = iw - tx - 16 - bw - 8;
             T(t, tx, mid - 30, tw, p.Role, 12, Soft);
             if (there && p.Player) Player(t, tx, mid - 1, tw, p.P, 0, 14, true);
-            else T(t, tx, mid - 11, tw, there ? p.P.Name : "None", 14, there ? Txt : Mute, true, -1, p.P);
+            else T(t, tx, mid - 11, tw, there ? Fitted(p.P.Name, tw, 14, true) : "None", 14, there ? Txt : Mute, true, -1, p.P);
             T(t, tx, mid + 11, tw, p.Line, 12, Soft);
             if (there && p.Big != "")
             {
@@ -204,7 +204,7 @@ internal static class ClubPlan
         float py = HeadH + lh + 10, ph = h - 2 - py - 24 - 14;
         if (!e.Known || e.Men.Count == 0)
         {
-            T(t, 16, py + 20 + ph / 2 - 10, iw - 32, f.ShowExpected ? "FM has no expected team for this club yet" : "No match played yet", 14, Soft, false, 0);
+            T(t, 16, py + 20 + ph / 2 - 10, iw - 32, NoTeam(f), 14, Soft, false, 0);
             return;
         }
         if (e.Two)
@@ -216,7 +216,14 @@ internal static class ClubPlan
         else Pitch(t, e, 16, py, iw - 32, ph, false, e.InShape, true);
     }
 
+    // What stands in place of a team there is none of. "None" is said only once FM has answered.
+    internal static string NoTeam(ClubFacts f) =>
+        !f.ShowExpected ? f.Last.Count > 0 ? "FM gives no team for their last match" : "No match played yet"
+        : f.ExpectedIn ? "FM has no expected team for this club yet" : "Reading the expected team\u2026";
+
     // side: the pitch lying down, for a team FM gives one shape for
+    // 0.10.23 (Nathan 23 Dec 00:17, on 0.10.22: "This is good. Player faces on the pitch."): their pictures in place of the shirts;
+    // the number is in the tooltip.
     private static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false)
     {
         T(t, x, y, w, title, 12, 0xC9D2DC, true, 0);
@@ -224,44 +231,190 @@ internal static class ClubPlan
         float iw = w - 2, ih = h - 2;
         b.Draw = p => Sheet.Pitch(p, iw, ih);
         var men = e.Men;
-        var at = Spots.Place(men.Select(m => without && m.Out != 0 ? m.Out : m.In != 0 ? m.In : m.Out).ToList());
-        const float s = 34, block = 72;
+        bool rated = men.Any(m => m.Rating > 0);
+        float figures = rated ? FigureH : 0;
+        var (d, at) = Lay(men.Select(m => without && m.Out != 0 ? m.Out : m.In != 0 ? m.In : m.Out).ToList(), men.Select(OnShirt).ToList(), iw, ih, side, figures);
         for (int i = 0; i < men.Count; i++)
         {
-            var m = men[i]; var (ax, ay, aw) = at[i];
-            float cx = side ? (1 - ay) * iw : ax * iw, cy = side ? ax * ih : ay * ih, room = side ? 112 : Math.Clamp(aw * iw, 74, 112);
-            float ty = Math.Clamp(cy - block / 2, 3, ih - block - 3);
-            cx = Math.Clamp(cx, room / 2 + 2, iw - room / 2 - 2);
-            bool gk = (m.In | m.Out) % 2 == 1;
-            var mm = m;
-            b.Add(new Bx { X = cx - s / 2, Y = ty, W = s, H = s, Shirt = gk ? Keeper : _kit });
-            if (m.No > 0) b.Add(new Bx { X = cx - s / 2, Y = ty + 11, W = s, H = 17, Text = m.No.ToString(Inv), Size = 12, Ink = gk ? 0x3B5BA5 : _kit.Fore, Bold = true, Align = 0 });
-            string n = m.Shirt != "" ? m.Shirt : m.P.Name;
-            T(b, cx - room / 2, ty + s, room, n, Wide(n, 12, true) > room ? 11 : 12, White, true, 0);
-            if (m.Rating > 0) T(b, cx - 24, ty + s + 18, 48, m.Rating.ToString("0.00", Inv), 11.5f, RatingInk(m.Rating), true, 0).Plate = true;
-            // goals, and assists under them, beside the shirt: on its other side by the touchline
-            float gx = cx + s / 2 + 1; int way = gx + 13 * Math.Min(3, Math.Max(m.Goals, m.Assists)) > iw ? -1 : 1;
-            if (way < 0) gx = cx - s / 2 - 15;
-            for (int k = 0; k < Math.Min(3, m.Goals); k++) b.Add(new Bx { X = gx + way * 13 * k, Y = ty - 1, W = 14, H = 14, Style = "game-concepts-goal_small" });
-            for (int k = 0; k < Math.Min(3, m.Assists); k++) b.Add(new Bx { X = gx + way * 13 * k, Y = ty + (m.Goals > 0 ? 14 : -1), W = 14, H = 14, Style = "game-concepts-assist_small" });
-            b.Add(new Bx { X = cx - s / 2 - 2, Y = ty - 2, W = s + 4, H = s + 20, TipTitle = m.P.Name, Tip = About(mm) });
+            var m = men[i]; var (cx, ty, tx, fit) = at[i];
+            string n = OnShirt(m);
+            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d, Fill = 0xC4D6EA, FillA = 0.9f, Round = d / 2 });
+            b.Add(new Bx { X = cx - d / 2 + 2, Y = ty + 2, W = d - 4, H = d - 4, Fill = 0x2C3E50, Round = d / 2 - 2 });
+            b.Add(new Bx { X = cx - d / 2 + 2, Y = ty + 2, W = d - 4, H = d - 4, Face = m.P });
+            // the words on a ground of their own, so the pitch's lines don't run through them
+            bool has = m.Rating > 0;
+            float words = Math.Max(NameWide(n) * fit, has ? 34 : 0) + 4, wy = ty + d + 2;
+            b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = NameLine + (has ? FigureH - 1 : 0), Fill = 0x10251F, FillA = 0.72f, Round = 4 });
+            T(b, tx - words / 2, wy + (NameLine - NameSize * fit * 1.4f) / 2, words, n, NameSize * fit, White, true, 0);
+            if (has) T(b, tx - 17, wy + NameLine - 1, 34, m.Rating.ToString("0.00", Inv), 12, RatingInk(m.Rating), true, 0);
+            // goals, and assists under them, on the picture's upper right; by the touchline on its left
+            int most = Math.Min(3, Math.Max(m.Goals, m.Assists));
+            float gx = cx + d * 0.3f; int way = gx + 12 * most + 4 > iw ? -1 : 1;
+            if (way < 0) gx = cx - d * 0.3f - 15;
+            void Marks(int count, string icon, float gy)
+            {
+                for (int k = 0; k < Math.Min(3, count); k++)
+                {
+                    b.Add(new Bx { X = gx + way * 12 * k - 1, Y = gy - 1, W = 17, H = 17, Fill = 0x10251F, Round = 8.5f });
+                    b.Add(new Bx { X = gx + way * 12 * k + 0.5f, Y = gy + 0.5f, W = 14, H = 14, Style = icon });
+                }
+            }
+            Marks(m.Goals, "game-concepts-goal_small", ty - 2);
+            Marks(m.Assists, "game-concepts-assist_small", ty + (m.Goals > 0 ? 14 : -2));
+            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d + 2, TipTitle = m.P.Name, Tip = About(m) });
         }
     }
+    private static string OnShirt(Man m) => m.Shirt != "" ? m.Shirt : m.P.Name;
     private static List<(string, string)> About(Man m)
     {
         var o = new List<(string, string)>();
         string a = Spots.Name(m.In), b = Spots.Name(m.Out);
         o.Add(("Position", a == b || b == "" ? a : $"{a}, {b} without the ball"));
+        if (m.No > 0) o.Add(("Shirt number", m.No.ToString(Inv)));
         if (m.Rating > 0) o.Add(("Rating", m.Rating.ToString("0.00", Inv)));
         if (m.Goals > 0) o.Add(("Goals", m.Goals.ToString(Inv)));
         if (m.Assists > 0) o.Add(("Assists", m.Assists.ToString(Inv)));
         return o;
     }
-    // the home shirt, for the pitches of the page being made
-    private static readonly Kit Keeper = new() { Back = 0xE6EBF2, Fore = 0x3B5BA5 };
-    [ThreadStatic] private static Kit _kitNow;
-    private static Kit _kit => _kitNow ?? new Kit { Back = 0x9DB3CC, Fore = 0x15181C };
-    internal static void Wear(Kit k) => _kitNow = k;
+
+    // ---- where the eleven stand ----------------------------------------------------------------------------------------------------
+
+    internal const float NameSize = 12.5f, NameLine = 17, FigureH = 18;
+    private static readonly float[] Discs = { 44, 38, 32 };        // a picture of 40, 34 or 28 in its rim
+    internal static float NameWide(string s) => Wide(s, NameSize, true) + 3;
+
+    // X: the middle of his picture; Y: its top; At: the middle of his words, under it or beside that where his name needs the room
+    // there; Fit: his name's size, of NameSize
+    internal readonly record struct Stood(float X, float Y, float At, float Fit);
+
+    // Any formation, on a pitch standing up (attacking up) or lying down (attacking right). No name is ever cut (Nathan 23 Dec 00:32):
+    // it takes the room its neighbours leave, then the pictures are smaller, then the names of that line.
+    internal static (float Disc, Stood[] At) Lay(IReadOnlyList<int> spots, IReadOnlyList<string> names, float w, float h, bool side, float figuresH = FigureH)
+    {
+        (float Disc, Stood[] At) best = default; float most = -1;
+        foreach (float d in Discs)
+        {
+            float words = NameLine + figuresH, man = d + 2 + words;
+            var at = side ? Lying(spots, w, h, d, man) : Standing(spots, w, h, man, words);
+            float fit = Write(at, names, w, d, words, figuresH > 0 ? 34 : 0);
+            if (fit > most + 0.01f) { best = (d, at); most = fit; }
+            if (fit >= 0.92f) break;
+        }
+        return best;
+    }
+
+    // Which line each stands in and on which side of it (Spots.Line). Wing-backs stand with the holding midfielders, or as the wide men
+    // of a defence that has no others.
+    private static (int Line, int Wing)[] Lines(IReadOnlyList<int> spots)
+    {
+        var at = spots.Select(Spots.Line).Select(l => l.Row < 0 ? (Row: 4, Side: 0) : l).ToArray();
+        int backs = at.Any(a => a.Row == 3) ? 3 : at.Any(a => a.Row == 1 && a.Side != 0) ? 2 : 1;
+        return at.Select(a => (a.Row == 2 ? backs : a.Row, a.Row == 6 ? 0 : a.Side)).ToArray();
+    }
+    private static float SideOf(int spot) => (spot & Spots.LeftOf) != 0 || spot == 65536 ? -1 : (spot & Spots.RightOf) != 0 || spot == 32768 ? 1 : 0;
+
+    // Standing up: only lines that have players take room. Where there is height to spare, neighbours in a line of five, four or three
+    // stand one behind the other by the height of their words, so their names are not side by side.
+    private static Stood[] Standing(IReadOnlyList<int> spots, float w, float h, float man, float words)
+    {
+        int n = spots.Count;
+        var at = Lines(spots);
+        var lines = Enumerable.Range(0, n).GroupBy(i => at[i].Line).OrderByDescending(g => g.Key).Select(g => g.ToList()).ToList();
+        float spare = h - 6 - lines.Count * man, back = words + 1;
+        var deep = new HashSet<List<int>>();
+        foreach (var l in lines.Where(l => l.Count >= 3).OrderByDescending(l => l.Count)) if (spare >= back) { deep.Add(l); spare -= back; }
+        float gap = spare / Math.Max(1, lines.Count - 1), y = 3;
+        var o = new Stood[n];
+        foreach (var l in lines)
+        {
+            var mid = l.Where(i => at[i].Wing == 0).OrderBy(i => SideOf(spots[i])).ToList();
+            var wide = l.Where(i => at[i].Wing != 0).ToList();
+            int m = mid.Count;
+            float apart = m <= 1 ? 0 : wide.Count > 0 ? (m == 2 ? 0.29f : 0.2f) : m == 2 ? 0.34f : m == 3 ? 0.29f : 0.8f / m, low = deep.Contains(l) ? back : 0;
+            for (int k = 0; k < m; k++)
+            {
+                bool behind = m == 2 || m == 1 ? wide.Count > 0 : m == 3 ? (k == 1) != (wide.Count > 0) : k % 2 == 1;
+                o[mid[k]] = new(w * (0.5f + (m == 1 ? SideOf(spots[mid[k]]) * 0.14f : (k - (m - 1) / 2f) * apart)), y + (behind ? low : 0), 0, 1);
+            }
+            foreach (int i in wide) o[i] = new(w * (0.5f + at[i].Wing * 0.4f), y, 0, 1);
+            y += man + low + gap;
+        }
+        return o;
+    }
+
+    // Lying down: the lines spread evenly over its length, their wide men a little ahead
+    private static Stood[] Lying(IReadOnlyList<int> spots, float w, float h, float d, float man)
+    {
+        const float end = 58;
+        int n = spots.Count;
+        var at = Lines(spots);
+        var lines = at.Select(a => a.Line).Distinct().OrderBy(r => r).ToList();
+        float step = (w - 2 * end) / Math.Max(1, lines.Count - 1);
+        var across = Spots.Place(spots);
+        var o = new Stood[n];
+        foreach (var l in Enumerable.Range(0, n).GroupBy(i => at[i].Line))
+        {
+            var row = l.OrderBy(i => across[i].X).ToList();
+            var y = row.Select(i => across[i].X * h - man / 2).ToArray();
+            // none over the one under him: pushed apart, down and then up from the lower edge
+            for (int k = 0; k < y.Length; k++) y[k] = Math.Max(y[k], k == 0 ? 3 : y[k - 1] + man);
+            for (int k = y.Length - 1; k >= 0; k--) y[k] = Math.Min(y[k], k == y.Length - 1 ? h - man - 3 : y[k + 1] - man);
+            for (int k = 0; k < y.Length; k++)
+            {
+                int i = row[k]; bool back = Spots.Line(spots[i]).Row == 2;
+                float ahead = at[i].Wing == 0 ? 0 : back && at[i].Line == 1 ? 0.42f : back ? 0 : 0.12f;
+                o[i] = new(Math.Min(end + (lines.IndexOf(at[i].Line) + ahead) * step, w - d / 2 - 3), y[k], 0, 1);
+            }
+        }
+        return o;
+    }
+
+    // Where the words go and how large the names are. Returns the smallest name's size, of NameSize.
+    private static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least)
+    {
+        const float edge = 3, clear = 2, apart = 5;
+        int n = at.Length;
+        var lo = new float[n]; var hi = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            lo[i] = edge; hi[i] = w - edge;
+            float top = at[i].Y + d + 2;
+            for (int j = 0; j < n; j++)
+            {
+                if (j == i || Math.Min(top + words, at[j].Y + d) - Math.Max(top, at[j].Y) <= 1) continue;     // another's picture at their height
+                if (at[j].X > at[i].X) hi[i] = Math.Min(hi[i], at[j].X - d / 2 - clear); else lo[i] = Math.Max(lo[i], at[j].X + d / 2 + clear);
+            }
+        }
+        float smallest = 1;
+        var left = Enumerable.Range(0, n).ToList();
+        while (left.Count > 0)
+        {
+            // those whose words are at one height, left to right
+            var row = new List<int> { left[0] }; left.RemoveAt(0);
+            for (int k = 0; k < row.Count; k++)
+                foreach (int j in left.Where(j => Math.Abs(at[j].Y - at[row[k]].Y) < words - 1).ToList()) { row.Add(j); left.Remove(j); }
+            row = row.OrderBy(i => at[i].X).ToList();
+            for (float fit = 1; ; fit -= 0.04f)
+            {
+                var from = new float[row.Count]; var need = row.Select(i => Math.Max(NameWide(names[i]) * fit, least)).ToArray();
+                float free = float.MinValue; bool fits = true;
+                // moved aside as far as they still stand under his picture
+                float Own(int k) => at[row[k]].X; float Under(int k) => Math.Min(need[k] / 2, d * 0.3f);
+                for (int k = 0; k < row.Count; k++) { from[k] = Math.Max(Math.Max(lo[row[k]], free), Own(k) - need[k] / 2); free = from[k] + need[k] + apart; }
+                free = float.MaxValue;
+                for (int k = row.Count - 1; k >= 0; k--)
+                {
+                    from[k] = Math.Min(from[k], Math.Min(Math.Min(hi[row[k]], free) - need[k], Own(k) - Under(k)));
+                    free = from[k] - apart; fits &= from[k] >= Math.Max(lo[row[k]], Own(k) + Under(k) - need[k]) - 0.01f;
+                }
+                if (!fits && fit > 0.5f) continue;
+                for (int k = 0; k < row.Count; k++) at[row[k]] = at[row[k]] with { At = from[k] + need[k] / 2, Fit = fit };
+                smallest = Math.Min(smallest, fits ? fit : 0);
+                break;
+            }
+        }
+        return smallest;
+    }
 
     private static void News(Bx page, ClubFacts f, float x, float y, float w, float h)
     {
@@ -287,8 +440,8 @@ internal static class ClubPlan
         var t = TileAt(page, "data", x, y, w, h, "Team data");
         float iw = w - 2;
         if (f.Peers != "") T(t, 140, 9, iw - 156, f.Peers, 12.5f, Soft, false, 1);
-        var men = Shown(f).Men.OrderBy(m => Spots.Order(m.In != 0 ? m.In : m.Out)).ToList();
-        if (men.Count == 0) { T(t, 16, h / 2 - 5, iw - 32, "No team to show yet", 14, Soft, false, 0); return; }
+        var men = (Shown(f).Known ? Shown(f).Men : new()).OrderBy(m => Spots.Order(m.In != 0 ? m.In : m.Out)).ToList();
+        if (men.Count == 0) { T(t, 16, h / 2 - 5, iw - 32, NoTeam(f), 14, Soft, false, 0); return; }
         const float cPos = 14, cName = 66, headY = HeadH + 3;
         float cPct = iw - 14 - 34, cBest = cPct - 86, cScore = cBest - 44;
         T(t, cPos, headY, 40, "Pos", 11.5f, Mute); T(t, cName, headY, 90, "Player", 11.5f, Mute);
@@ -358,7 +511,24 @@ internal static class ClubPlan
         return o;
     }
 
-    // ---- transfers: the largest three each way, one figure a row -----------------------------------------------------------------
+    // ---- transfers: the largest each way, one figure a row -----------------------------------------------------------------------
+    // 0.10.16 to 0.10.22 only those with a fee: a club whose sales were free, undisclosed or loans showed one of its four and half
+    // an empty tile (Groningen, Nathan 23 Dec 00:17). Now every kind of deal counts, those with a fee first, and a side with few leaves
+    // its room to the other.
+
+    internal const int DealRows = 7;
+    // how many of each side's stand in the tile's rows
+    internal static (int In, int Out) Share(int ins, int outs, int rows)
+    {
+        int half = rows / 2;
+        if (ins <= half) return (ins, Math.Min(outs, rows - Math.Max(1, ins)));      // "Nobody signed" takes a row too
+        if (outs <= half) return (Math.Min(ins, rows - Math.Max(1, outs)), outs);
+        return (half, half);
+    }
+    // the order they are listed in: a fee, undisclosed, nominal, on loan, free, not said
+    internal static int DealOrder(double fee, bool loan) => loan ? 3 : fee > 0 ? 0 : fee == TransferPlan.Undisclosed ? 1 : fee == TransferPlan.Nominal ? 2 : fee == 0 ? 4 : 5;
+    internal static string DealSaid(double fee, bool loan, Func<double, string> money) =>
+        loan ? "On loan" : fee > 0 ? money(fee) : fee == TransferPlan.Undisclosed ? "Undisclosed" : fee == TransferPlan.Nominal ? "Nominal" : fee == 0 ? "Free" : "-";
 
     private static void Transfers(Bx page, ClubFacts f, float x, float y, float w, float h)
     {
@@ -370,9 +540,15 @@ internal static class ClubPlan
             Arrow(t, right - 26, f.Newer ? "season:1" : null, false); Arrow(t, right - 52 - sw, f.Older ? "season:-1" : null, true);
             T(t, right - 26 - sw, 9, sw, f.SeasonOf, 13, Txt, false, 0);
         }
-        float half = (h - 2 - HeadH - 14) / 2;
-        Side(t, "In", f.InN, f.InSum, f.In, HeadH + 5, half, iw);
-        Side(t, "Out", f.OutN, f.OutSum, f.Out, HeadH + 5 + half + 4, half, iw);
+        const float head = 33;
+        float room = h - 2 - HeadH - 14 - 4 - 2 * head;
+        var (a, b) = Share(f.In.Count, f.Out.Count, Math.Clamp((int)(room / 33), 2, DealRows));
+        int ra = Math.Max(1, a), rb = Math.Max(1, b);
+        float row = Math.Min(38, room / (ra + rb)), half = (room + 2 * head) / 2 + 4;
+        // the lower half starts in the middle, or right after the upper one where one side has more
+        float second = ra * row + head <= half && rb * row + head <= half ? half : ra * row + head + Math.Min(12, room - (ra + rb) * row + 4);
+        Side(t, "In", f.InN, f.InSum, f.In, a, HeadH + 5, row, iw);
+        Side(t, "Out", f.OutN, f.OutSum, f.Out, b, HeadH + 5 + second, row, iw);
     }
     // the page before or after: an arrow drawn, quiet where there is none
     internal static void Arrow(Bx t, float x, string act, bool back)
@@ -381,22 +557,23 @@ internal static class ClubPlan
         uint c = act != null ? Soft : 0x3E4C5E;
         b.Draw = p => p.Path(back ? new[] { 15.5f, 8, 10, 13.5f, 15.5f, 19 } : new[] { 10.5f, 8, 16, 13.5f, 10.5f, 19 }, c, 1, 2);
     }
-    private static void Side(Bx t, string name, int n, string sum, List<Move> rows, float y, float h, float iw)
+    private static void Side(Bx t, string name, int n, string sum, List<Move> rows, int shown, float y, float row, float iw)
     {
         float nw = Wide(name, 15, true) + 8;
         T(t, 16, y + 6, nw, name, 15, Txt, true);
         if (n >= 0) T(t, 16 + nw, y + 7, 60, n.ToString(Inv), 13, Soft);
         T(t, iw - 176, y + 6, 160, sum, 15, Txt, true, 1);
-        float row = Math.Min(38, (h - 34) / 3), ry = y + 33;
-        if (rows.Count == 0) { Hair(t, 16, ry, iw - 32); T(t, 16, ry + row - 10, iw - 32, n > 0 ? "Free transfers and loans only" : n < 0 ? "Not known" : name == "In" ? "Nobody signed" : "Nobody sold", 13, Mute); return; }
-        for (int i = 0; i < rows.Count && i < 3; i++, ry += row)
+        float ry = y + 33;
+        if (rows.Count == 0) { Hair(t, 16, ry, iw - 32); T(t, 16, ry + row / 2 - 9, iw - 32, n != 0 ? "Not known" : name == "In" ? "Nobody signed" : "Nobody sold", 13, Mute); return; }
+        for (int i = 0; i < shown; i++, ry += row)
         {
             var m = rows[i]; float mid = ry + row / 2;
             Hair(t, 16, ry, iw - 32);
             Player(t, 16, mid, iw - 16 - 16 - 84 - 32, m.P, FaceSize.Row, 14);
             t.Add(new Bx { X = iw - 16 - 84 - 23, Y = mid - 10.5f, W = 20, H = 20, Badge = m.Club });
-            if (m.Club.Is) t.Add(new Bx { X = iw - 16 - 84 - 26, Y = mid - 14, W = 28, H = 28, TipTitle = m.Club.Name, Tip = new() { (name == "In" ? "Signed from" : "Sold to", m.Club.Name) } });
-            T(t, iw - 16 - 84, mid - 10, 84, m.Shown, 14, Txt, true, 1);
+            if (m.Club.Is) t.Add(new Bx { X = iw - 16 - 84 - 26, Y = mid - 14, W = 28, H = 28, TipTitle = m.Club.Name, Tip = new() { (m.Loan ? name == "In" ? "On loan from" : "On loan to" : name == "In" ? "Signed from" : m.Fee > 0 ? "Sold to" : "Went to", m.Club.Name) } });
+            bool sum_ = m.Fee > 0 && !m.Loan || m.Shown.Any(char.IsDigit);      // a word in place of a figure is quieter
+            T(t, iw - 16 - 84, mid - (sum_ ? 10 : 8.5f), 84, m.Shown, sum_ ? 14 : 12, sum_ ? Txt : Soft, sum_, 1);
         }
     }
 

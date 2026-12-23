@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Outlier;
 
@@ -15,7 +16,29 @@ internal static class SaveSays
     }
 
     // contractClub, contractTeam: from the job the manager holds, which no build ever wrote to. ourTeam: the one you manage.
-    internal static string Manager(bool you, Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender, string job, IReadOnlyList<string> silent)
+    internal static string Manager(bool you, Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender, string job, IReadOnlyList<string> silent) =>
+        End(Holds(you ? "you" : "a manager", club, contractClub, team, contractTeam, gender, job), Wrong(you, club, contractClub, team, contractTeam, ourTeam, gender), silent);
+
+    // The one verdict on you right after a save loads. views: whether you may see the playing time of some of your own players (null:
+    // not answered). What wasn't answered is not known, never fine.
+    internal static string Load(Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender, string job, IReadOnlyList<string> silent, IReadOnlyList<bool?> views)
+    {
+        var wrong = Wrong(true, club, contractClub, team, contractTeam, ourTeam, gender);
+        if (!club.Is && contractClub.Is) wrong.Add("no club, though the contract is with one");
+        if (team.Is && team.Kind == 24 && ourTeam.Is && team != ourTeam) wrong.Add("the team is not the one you manage");
+        if (views.Any(v => v == false)) wrong.Add("the playing time of a player of your own is closed to you");
+        var open = silent.ToList();
+        if (!club.Is && !contractClub.Is && !open.Contains("Club")) open.Add("Club");
+        if (views.Count == 0) open.Add("your players");
+        return Holds("you", club, contractClub, team, contractTeam, gender, job) + $", playing time open for {views.Count(v => v == true)} of {views.Count} of your players"
+            + (wrong.Count > 0 ? "; NOT AS EXPECTED: " + string.Join(", ", wrong) : "") + (open.Count > 0 ? "; NOT KNOWN: no answer to " + string.Join(", ", open) : "")
+            + (wrong.Count + open.Count == 0 ? "; all as expected" : "");
+    }
+
+    private static string Holds(string who, Rec club, Rec contractClub, Rec team, Rec contractTeam, string gender, string job) =>
+        $"{who}: club {club} (contract {contractClub}), team {team} (contract {contractTeam}), gender '{gender}', job '{job}'";
+
+    private static List<string> Wrong(bool you, Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender)
     {
         var wrong = new List<string>();
         if (club.Is && club.Kind is not (3 or 9)) wrong.Add("the club is no club");
@@ -23,7 +46,7 @@ internal static class SaveSays
         if (team.Is && team.Kind != 24) wrong.Add("the team is no team");
         else if (!you && team.Is && team == ourTeam && contractTeam.Is && contractTeam != ourTeam) wrong.Add("the team is yours, not theirs");
         if (gender == "2" || gender.StartsWith("2 ")) wrong.Add("gender 2 is no one's");
-        return End($"{(you ? "you" : "a manager")}: club {club} (contract {contractClub}), team {team} (contract {contractTeam}), gender '{gender}', job '{job}'", wrong, silent);
+        return wrong;
     }
 
     // A club's own gender may be 2, both, in the game itself: compare a club never opened before with one that was
