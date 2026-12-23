@@ -49,6 +49,14 @@ internal static partial class RecruitData
         return PizzaLabels.TextW(s, size);
     }
 
+    // Twenty leagues bring long names: one longer than its place is set smaller, so that it stands whole
+    private static float Sized(string s, float room, float size = FontSize, bool bold = false, float least = 12f)
+    {
+        if (s.Length * size * 0.7f <= room) return size;      // surely fits: no measuring
+        float w = Wide(s, size, bold);
+        return w <= room ? size : Mathf.Max(least, Mathf.Floor(size * (room - 1f) / w * 4f) / 4f);
+    }
+
     private static void Rulers(VisualElement into)
     {
         Label One(bool bold)
@@ -155,7 +163,7 @@ internal static partial class RecruitData
         {
             col[c] = new VisualElement();
             col[c].style.width = widths[c] + (c > 0 ? ColGap : 0); col[c].style.flexShrink = columns == 1 ? 1 : 0;
-            if (c > 0) { col[c].style.borderLeftWidth = 1; col[c].style.borderLeftColor = Hex(0x2E3A48); col[c].style.marginLeft = 0; col[c].style.paddingLeft = 6; col[c].style.paddingRight = 6; }
+            if (c > 0) { col[c].style.borderLeftWidth = 1; col[c].style.borderLeftColor = at.Contains(c) ? Hex(0x2E3A48) : Clear; col[c].style.marginLeft = 0; col[c].style.paddingLeft = 6; col[c].style.paddingRight = 6; }
             cols.Add(col[c]);
         }
         for (int i = 0; i < groups.Count; i++) CountryOf(col[at[i]], groups[i].Nation, groups[i].Leagues);
