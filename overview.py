@@ -99,6 +99,7 @@ class Build:
         self.like_switch = (self.head, _only((r for r in self.head.refs if _kind(self.head, r) == 'BindableSwitchElement'), 'switch'))
         self.like_filled = (self.tip, _only((r for r in self.tip.refs if _kind(self.tip, r) == 'BindableSwitchElement'
                                              and b'InternationalCapsAndGoalsString' in _asked(self.tip, r)), 'switch on a text'))
+        rating = tree(gl, RATING[0]); self.like_rated = _data(rating, _only(rating.named('ValidRating'), 'rating there is'))['Binding']
         self.like_count = (self.interest, _only(self.interest.named('InterestedClubcSwitchElement'), 'switch on a number'))
 
     def _id(self): self.uid += 1; return self.uid
@@ -135,15 +136,23 @@ class Build:
         b = _data(self.t, rid)['Binding']; b['m_direct']['Path']['m_path'] = path; return self._either(rid, inner)
 
     def filled(self, parent, path, *classes, inner=(HALF,)):
-        """the same, by whether FM's text at path says anything"""
+        """the same, by whether FM's text at path says anything. FM's function asks the opposite, whether it is EMPTY: its first side
+        is the text's own (caps and goals in the pop-up), its second the stand-in. 0.10.22 had them the wrong way round: "Not
+        known" for every transfer status, no playing time"""
         rid = self._one(self.like_filled, parent, classes or (HALF,)); f = _fn(_data(self.t, rid)['Binding'])
-        f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))); return self._either(rid, inner)
+        f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))); says, none = self._either(rid, inner); return none, says
 
     def count(self, parent, path, op, k, *classes, inner=(HALF,)):
         """the same, by a number: path op k (op: 2 equal, 4 more than)"""
         rid = self._one(self.like_count, parent, classes or (HALF,)); f = _fn(_data(self.t, rid)['Binding']); b = bytes(f['m_argumentBytes'])
         for tn, v in ((ENUM_T, struct.pack('<i', op)), (INT_T, struct.pack('<i', k)), (GP_T, b'\x01' + vs(path.encode()))): b = _swap_arg(b, tn, v)
         f['m_argumentBytes'] = list(b); return self._either(rid, inner)
+
+    def rated(self, parent, path, *classes):
+        """the same, by whether the rating at path is above 0, with the function of FM's that puts "-" for a rating there isn't: the
+        switch, for one cell each, first the stand-in's, then the rating's"""
+        rid = self._one(self.like_switch, parent, classes or (HALF,)); b = _data(self.t, rid)['Binding']; b.clear(); b.update(copy.deepcopy(self.like_rated))
+        f = _fn(b); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))); return rid
 
     def place(self, parent, template, *classes):
         """one of FM's templates"""
@@ -154,7 +163,7 @@ class Build:
         """a pair: its label, and its value if that is plain text (FM's path, or with values words of our own). second: it stands
         second in its row, with the short line before it. Returns the pair's box"""
         c = self.box(parent, CELL)
-        if second or self.t.children(parent)[0] != c: self.t.add_class(c, 'olr-ov-next')
+        if second or (self.t.children(parent)[0] != c and _kind(self.t, parent) != 'BindableSwitchElement'): self.t.add_class(c, 'olr-ov-next')
         self.words(c, label, LABEL)
         if value: (self.words(c, value, VALUE, *classes, values=values) if values is not None else self.text(c, value, VALUE, *classes))
         return c
@@ -179,6 +188,7 @@ class Build:
 
 # ---------------------------------------------------------------- the pairs, the same in both places
 SOFT = 'global-text-secondary'
+FEE = ('person.LastTransferFee', 'cash')
 OWN = 'player.CanViewPlayerInjuryRisk'
 
 
@@ -194,9 +204,15 @@ def _caps(b, row):
 def _value(b, row): return b.cell(row, 'Value', 'person.TransferValueRange.TransferValueRangeString')
 
 
-def _contract(b, row):
+def _goals(b, parent):
+    b.cell(parent, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(parent, 'Season assists', 'person.ClubAssistsThisSeason')
+
+
+def _contract(b, row, goals=False):
+    """goals: what stands there for a player without a contract, where the season's goals have no row of their own"""
     none, has = b.when(row, 'person.FullContract.IsValid')
-    b.cell(none, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(none, 'Season assists', 'person.ClubAssistsThisSeason')
+    if goals: _goals(b, none)
+    else: b.cell(none, 'Contract', 'None', SOFT, values=())
     b.cell(has, 'Wage', 'person.FullContract.Wage.DisplayValue'); b.cell(has, 'Expires', 'person.FullContract.EndDateDescription')
 
 
@@ -240,7 +256,7 @@ def _home_grown(b, row, team, words=True):
     rest, soon = is_at(rest, 1)
     plain, date = b.filled(soon, 'person.HomeGrownDueDateString')
     b.cell(plain, label, '[%number#1] / [%number#2] days', values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
-    b.cell(date, 'Home-grown due', 'person.HomeGrownDueDateString', second=True)         # FM's date or FM's words: "due" goes with both
+    b.cell(date, 'Home-grown on', 'person.HomeGrownDueDateString', second=True)
     rest, no = is_at(rest, 2)
     b.cell(no, label, 'No', values=(), second=True); b.cell(rest, label, 'Not known', SOFT, values=(), second=True)
 
@@ -259,32 +275,45 @@ def _agent(b, parent, second=False):
     b.cell(plain, 'Agent', 'Not known', SOFT, values=(), second=second); b.cell(says, 'Agent', 'person.Agent.Name', second=second)
 
 
-def _last_move(b, row, short=False):
-    """last club and fee; a player who never moved, or moved for nothing: this season's goals, the day the player joined; a
-    free agent: the agent, whom one would talk to"""
+def _last_move(b, row):
+    """last club and fee. Never moved: the day the player joined; a free agent: the agent, whom one would talk to"""
     none, club = b.when(row, 'person.LastClub')
-    free, has = b.when(none, 'person.FullContract.IsValid')                          # a free agent's goals are in _contract
-    b.cell(free, 'Last club', 'None', SOFT, values=()); b.cell(has, 'Season goals', 'person.ClubGoalsThisSeason'); b.cell(club, 'Last club', 'person.LastClub.Name')
+    b.cell(none, 'Last club', 'None', SOFT, values=()); b.cell(club, 'Last club', 'person.LastClub.Name')
     none, paid = b.count(row, 'person.LastTransferFee', 4, 0)
-    b.cell(paid, 'Fee' if short else 'Last fee', '[%cash#1-roundsmall]', values=[('person.LastTransferFee', 'cash')], second=True)
-    if short: b.cell(none, 'Height', 'person.Height', second=True); return
+    b.cell(paid, 'Last fee', '[%cash#1-roundsmall]', values=[FEE], second=True)
     free, has = b.when(none, 'person.FullContract.IsValid')
     _agent(b, free, True)
     b.cell(has, 'Joined', '[%date#1-short]', values=['person.ClubJoinDate'], second=True)
 
 
+def _last_club(b, row):
+    """the same as one pair, the fee behind the name: the longest club names need the whole row of the pop-up"""
+    none, club = b.when(row, 'person.LastClub')
+    b.cell(none, 'Last club', 'None', SOFT, values=())
+    c = b.box(b.cell(club, 'Last club'), 'row-direction-normal', 'align-items-center', 'flex-shrink-class')
+    b.text(c, 'person.LastClub.Name', VALUE)
+    _, paid = b.count(c, 'person.LastTransferFee', 4, 0, 'flex-no-shrink-class', inner=())
+    b.words(paid, '([%cash#1-roundsmall])', VALUE, SOFT, 'margin-left-4', values=[FEE])
+
+
 def _ratings(b, row):
+    """FM puts "-" in a grey bubble for a rating there isn't: words instead"""
     others, own = b.when(row, OWN)
     b.cell(others, 'Season appearances', 'person.ClubAppearancesThisSeason')
-    c = b.cell(own, 'Training rating'); b.place(b.names(c, team='localteam', binding='person'), TRAINING)
-    c = b.cell(row, 'Average rating'); b.place(b.names(c, team='person.PrimaryClubTeam', binding='person.AverageRating'), RATING)
+    rated = b.rated(own, 'person.PlayerTraining.TrainingRating')
+    b.cell(rated, 'Training rating', 'None', SOFT, values=())
+    c = b.cell(rated, 'Training rating'); b.place(b.names(c, team='localteam', binding='person'), TRAINING)
+    rated = b.rated(row, 'person.AverageRating')
+    b.cell(rated, 'Average rating', 'None', SOFT, values=(), second=True)
+    c = b.cell(rated, 'Average rating', second=True); b.place(b.names(c, team='person.PrimaryClubTeam', binding='person.AverageRating'), RATING)
 
 
-def _stars(b, half, words=False, second=False, labels=('Current ability', 'Potential ability')):
-    for label, which in zip(labels, ('Current', 'Potential')):
-        info = f'report.Scouted{which}AbilityInfo'; c = b.cell(half, label, second=second)
-        b.place(b.names(c, 'flex-no-shrink-class', starrating=info + '.StarRange'), STARS)
-        if words: b.text(c, info + '.ShortString', VALUE, 'margin-left-8')
+def _stars(b, half, labels=('Current ability', 'Potential ability')):
+    for label, which in zip(labels, ('Current', 'Potential')): _star(b, b.cell(half, label), which)
+
+
+def _star(b, parent, which):
+    b.place(b.names(parent, 'flex-no-shrink-class', starrating=f'report.Scouted{which}AbilityInfo.StarRange'), STARS)
 
 
 def _reported(b, parent, *classes, inner=(HALF,)):
@@ -317,21 +346,22 @@ def profile(ctx):
     t.add_class(name, 'flex-no-shrink-class'); t.refs[name]['data']['m_RuleIndex'] = -1; ink.put(name, max_width=342.0, min_height=24.0)      # FM's was 24 high, one line
     t.add_class(_parent(t, _parent(t, _only(_instances(t, 'data_display-player-report-header-squad-number'), 'number'))), 'flex-no-shrink-class')
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
-    about = b.box(body, 'flex-grow-class', 'align-self-stretch')
+    about = b.box(body, 'olr-ov-about', 'align-self-stretch')
     ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), max_width=124.0, margin_top=4.0)
-    ink.put(b.text(about, 'person.Personality', 'body-md', SOFT), max_width=124.0, margin_top=3.0)
+    for path in ('person.Personality', 'person.Height', 'person.Footedness.PreferredFootString'):
+        ink.put(b.text(about, path, 'body-md', SOFT), max_width=124.0, margin_top=1.0)
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
     ink.put(_only(_instances(t, 'PersonPicture'), 'picture'), width=99.0, height=126.0)
     _, has = b.when(body, 'hasContract', 'flex-no-shrink-class', 'olr-ov-fit', inner=())
     shirt = b._one((b.shirts, _only((r for r in b.shirts.refs if _kind(b.shirts, r) == 'FMTacticsShirt'), 'shirt')), has, ())
     for k, path in (('OutfieldKitDataBinding', 'localteam.KitHome'), ('GoalkeeperKitDataBinding', 'localteam.KitHomeGK'), ('IsGoalkeeper', 'person.IsGoalkeeper'),
-                    ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', 'person.ShirtName')):
+                    ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', '')):       # the name is in the card already
         _data(t, shirt)[k]['m_path'] = path
     ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
     # the facts
     facts = b.names(root, 'olr-ov-card', 'olr-ov-facts', name='OlrFacts', player='person')
     left, right = (b.box(facts, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
-    row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, ['flex-shrink-class']); _caps(b, row)
+    row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, ['flex-shrink-class']); ink.put(nation, margin_right=-4.0); _caps(b, row)      # FM's cell has 4 at its side
     _born(b, b.row(left)); _contract(b, b.row(left))
     row = b.row(left); _move(t, value, b.cell(row, 'Value')); b.cell(row, 'Interested clubs', 'person.AllInterestedClubsCount')
     button, = t.children(value); icon, words, _ = t.children(button)
@@ -347,7 +377,7 @@ def profile(ctx):
     _home_grown(b, row, 'localteam')
     _last_move(b, b.row(right)); _ratings(b, b.row(right))
     others, own = b.when(b.row(right), OWN)
-    b.cell(others, 'Height', 'person.Height'); b.cell(others, 'Preferred foot', 'person.Footedness.PreferredFootString')
+    _goals(b, others)
     fit = _only((r for r, d in _texts(b.fit)), 'sharpness')
     c = b.cell(own, 'Condition'); c = b.box(c, 'row-direction-normal', 'align-items-center')
     b.icon(c, b.fit, 'person.Condition', 'IconLargeStyle', 'IconSmallStyle'); b.text(c, 'person.ConditionString', VALUE)
@@ -423,7 +453,7 @@ def tooltip(ctx):
     _dress(t, row, ['row-direction-normal', 'flex-grow-class', 'align-items-end']); t.refs[row]['data']['m_RuleIndex'] = -1
     ink.put(face, width=99.0, height=126.0, margin_left=6.0, flex_shrink=0)
     about = b.box(row, 'align-self-stretch', 'justify-content-center'); ink.put(about, width=184.0, margin_left=4.0)
-    name = b.text(about, 'person.Name', 'fm-universe-regular-18px', 'white'); ink.put(name, width=184.0)
+    name = b.text(about, 'person.Name', 'fm-universe-regular-18px', 'white', 'content-wrap'); ink.put(name, width=184.0)
     line = b.box(about, 'row-direction-normal', 'align-items-center'); ink.put(line, margin_top=3.0)
     _move(t, number, line); b.text(line, 'person.PositionCombinedString', 'body-sm', 'white')
     free, has = b.when(about, 'hasContract', 'align-self-stretch', inner=())
@@ -434,17 +464,21 @@ def tooltip(ctx):
     cols = b.box(facts, 'row-direction-normal'); ink.put(cols, flex_grow=4, flex_basis=0.0)
     left, right = (b.box(cols, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
     row = b.row(left); _move(t, nation, b.cell(row, 'Nationality')); _dress(t, nation, []); _dress(t, _only((r for r, d in _texts(t) if _said(d) == 'Nation.ThreeLetterName'), 'nation code'), [VALUE]); t.refs[nation]['data']['m_RuleIndex'] = -1
-    _home_grown(b, row, 'localteam', False); t.add_class(t.children(row)[0], 'olr-ov-a'); t.add_class(t.children(row)[1], 'olr-ov-b')
-    _born(b, b.row(left)); _contract(b, b.row(left)); row = b.row(left); _value(b, row); _caps(b, row)
-    free, has = b.when(b.row(right), 'hasContract'); _agent(b, free); _playing_time(b, has); _status(b, b.row(right)); row = b.row(right); _last_move(b, row, True)
-    ink.put(t.children(row)[0], flex_basis=271.0, flex_grow=0, flex_shrink=0)                # the longest club names
-    _ratings(b, b.row(right))
+    _home_grown(b, row, 'localteam', False)
+    _born(b, b.row(left)); _contract(b, b.row(left), goals=True); row = b.row(left); _value(b, row); _caps(b, row)
+    free, has = b.when(b.row(right), 'hasContract'); _agent(b, free); _playing_time(b, has)
+    _last_club(b, b.row(right)); _status(b, b.row(right)); _ratings(b, b.row(right)); _uneven(b, left); _uneven(b, right)
+    # the last row, in the same two columns
     last = b.box(facts, ROW, 'olr-ov-last')
-    r = _report_names(b, last, HALF); none, some = b.when(r, 'report')
-    b.cell(none, 'Report', 'No report on this player', SOFT, values=())
+    def one(parent, *second): return b.box(parent, 'olr-ov-col', ROW, *second)
+    r = _report_names(b, last, HALF); none, some = b.when(r, 'report'); short = ('Ability', 'Potential')
+    b.cell(one(none), 'Report', 'No report on this player', SOFT, values=())
     not_yet, scouted, coach = _reported(b, some)
-    b.cell(not_yet, 'Scout report', 'report.NoScoutedInfoString', SOFT)
-    c = b.box(scouted, CELL); b.text(c, 'report.ScoutedGradeInfo.GradeString', VALUE); short = ('Ability', 'Potential')
-    _stars(b, b.box(scouted, HALF), second=True, labels=short); _stars(b, coach, words=True, labels=short)
+    b.cell(one(not_yet), 'Scout report', 'report.NoScoutedInfoString', SOFT)
+    b.text(b.box(one(scouted), CELL), 'report.ScoutedGradeInfo.GradeString', VALUE); _stars(b, one(scouted, 'olr-ov-col-2'), short)
+    for label, which, second in zip(short, ('Current', 'Potential'), ((), ('olr-ov-col-2',))):
+        c = b.box(one(coach, *second), CELL)
+        ink.put(b.words(c, label, LABEL), width=60.0); _star(b, c, which)                            # the stars at the same place in both
+        b.text(c, f'report.Scouted{which}AbilityInfo.ShortString', VALUE, 'flex-grow-class', 'margin-left-4')
     for part in parts: _cut(t, part)
     ink.save(); t.save(); return 'the player and %d rows' % (len(t.with_class(ROW)))
