@@ -27,4 +27,10 @@ internal static class HubRule
 
     // The page shows FM's own set because nothing is pinned: no switch is on, or all are while FM lists only a few.
     internal static bool Own(int on, int all, int listed) => on == 0 || on == all && listed > 0 && listed * 2 < all;
+
+    // Is a graph ticked in the list above the page? One the page shows is. FM's own switch decides only while the page hasn't been read,
+    // and for a graph whose tile carries another name than the list (a zone map's reads "Team Analytics"), as long as the switches are
+    // to be believed.
+    internal static bool Ticked(bool read, bool shown, bool unmatched, bool fmsSwitch, bool fits) =>
+        !read ? fmsSwitch : shown || unmatched && fits && fmsSwitch;
 }

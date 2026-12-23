@@ -1492,12 +1492,13 @@ internal static class Picker
     // Which visuals are on. 0.7.68 (Nathan's 20:08 shot: every chip showed off and every count 0 while ten tiles
     // were on): the page is the truth. A visual is on when FM's grid shows its tile (by title). FM's switches in
     // Outlier's copy are used only before the page has been read, or for a visual whose tile title matches no name
-    // while some tile is unmatched; while the page can't be read (FM rebuilding its grid) the chips keep what they
+    // while some tile is unmatched (0.18: and only if as many are on as FM lists, for they can all be out of date; on Team and
+    // Player Analytics the page is TileRows' graphs, which go by the names FM's list has); while the page can't be read (FM rebuilding its grid) the chips keep what they
     // show. A chip just clicked keeps its new state until the page shows it (3 s at most). Logged once per tab: how
     // the page matched, and whether FM's switches in the copy disagreed with the page.
     private static void Sync(P p, float now)
     {
-        var shown = Sections.ShownTitles(p.Grid);
+        var shown = TileRows.Shown(p.Tab) ?? Sections.ShownTitles(p.Grid);
         int matched = 0, visuals = 0;
         foreach (var sec in p.Secs)
             if (!sec.Action)
@@ -1523,6 +1524,7 @@ internal static class Picker
             return;
         }
         bool unmatched = page && matched < shown.Count;   // some tile's title is no visual's name
+        bool fits = unmatched && HubRule.Fits(Switched(p, out _), TileRows.Listed(p.Tab) is var listed && listed > 0 ? listed : shown.Count);
         bool any = false, held = false;
         int differ = 0;
         foreach (var sec in p.Secs)
@@ -1532,7 +1534,7 @@ internal static class Picker
             foreach (var chip in sec.Chips)
             {
                 bool copy = !none && chip.It?.Cb != null && Val(chip.It.Cb);
-                bool v = page ? shown.Contains(chip.Norm) || unmatched && copy : copy;
+                bool v = HubRule.Ticked(page, page && shown.Contains(chip.Norm), unmatched, copy, fits);
                 if (page && copy != v) differ++;
                 if (now < chip.HoldUntil)
                 {

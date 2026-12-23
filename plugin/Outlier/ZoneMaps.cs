@@ -180,6 +180,7 @@ internal static class ZoneMaps
         if (v.keyword != StyleKeyword.Undefined || v.value != Visibility.Hidden) z.Pitch.style.visibility = Visibility.Hidden;
         var o = z.List.style.opacity;
         if (o.keyword != StyleKeyword.Undefined || o.value != 0f) z.List.style.opacity = 0f;
+        if (z.K == Kind.Box) SetPieceNotes.Quiet(z.Pitch, true);
     }
 
     // Outlier lets go: FM's picture and bars back as FM had them.
@@ -195,6 +196,7 @@ internal static class ZoneMaps
         }
         catch { }
         try { z.List.style.opacity = StyleKeyword.Null; } catch { }
+        if (z.K == Kind.Box) SetPieceNotes.Quiet(z.Pitch, false);
         z.VisSaved = false;
     }
 
@@ -543,7 +545,7 @@ internal static class ZoneMaps
         z.Pitch.hierarchy.Add(plot);
         z.Plot = plot;
         float pw = z.W, ph = z.H;
-        if (z.K == Kind.Box) { DrawBox(z, plot, zones); return; }
+        if (z.K == Kind.Box) { DrawBox(z, plot, zones); SetPieceNotes.Under(z.Pitch, Values(zones)); return; }
         // the pitch lines' area: where FM's zones are (Outlier's lines follow them exactly)
         float ax0 = z.AX0, ay0 = z.AY0, ax1 = z.AX1, ay1 = z.AY1;
         if (zones.Count > 0)

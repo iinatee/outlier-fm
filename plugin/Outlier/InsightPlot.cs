@@ -217,6 +217,7 @@ internal static class InsightPlot
         g.W = w; g.H = h;
         var plan = Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) ?? g.Plan;
         plan.Mark = tint.MarkRgb; plan.Ink = tint.InkRgb;
+        foreach (var p in pts) if (p.Own) { plan.Games = p.Played; break; }
         var scene = InsightScene.Build(plan, w, h, g.Src.Named);
         if (scene == null) return false;
         g.Plan = plan;
@@ -379,7 +380,8 @@ internal static class InsightPlot
         private readonly VisualElement _panel;                 // #scatter_chart: its height is the skin's, taller while the axis names are away
         private readonly List<VisualElement> _axes = new();
         private readonly TextElement _chip, _take;
-        private readonly VisualElement _chipBox, _thumb;
+        private readonly VisualElement _chipBox, _chipRow, _thumb;
+        private readonly bool _notes;                          // Set Piece Analysis: words of their own under the graph (SetPieceNotes)
         private string _fmChip, _fmTake, _ourChip, _ourTake;
         private uint _ver;
         private bool _roomy, _hushed;
@@ -389,9 +391,10 @@ internal static class InsightPlot
         private StyleKeyword _thumbKw;   // kept in parts, as Projection keeps the chart's visibility
         private DisplayStyle _thumbVal;
 
-        private Chrome(VisualElement chart, VisualElement panel, List<VisualElement> axes, TextElement chip, VisualElement thumb, TextElement take)
+        private Chrome(VisualElement chart, VisualElement panel, List<VisualElement> axes, TextElement chip, VisualElement chipRow, VisualElement thumb, TextElement take)
         {
-            Chart = chart; _panel = panel; _axes = axes; _chip = chip; _thumb = thumb; _take = take; _chipBox = chip?.hierarchy.parent;
+            Chart = chart; _panel = panel; _axes = axes; _chip = chip; _thumb = thumb; _take = take; _chipBox = chip?.hierarchy.parent; _chipRow = chipRow;
+            _notes = SetPieceNotes.On && SetPieceNotes.Page(chart);
         }
 
         // Null when the tile is not laid out as the skin's scatter tile (then only the graph is drawn).
@@ -403,7 +406,7 @@ internal static class InsightPlot
             if (col == null) return null;
             var axes = new List<VisualElement>();
             TextElement chip = null, take = null;
-            VisualElement thumb = null;
+            VisualElement thumb = null, row = null;
             for (int i = 0; i < col.hierarchy.childCount; i++)
             {
                 var c = col.hierarchy[i];
@@ -415,9 +418,10 @@ internal static class InsightPlot
                     var hv = c.name == "HasPerformanceValue" ? c : c.Q("HasPerformanceValue", (string)null);
                     chip = hv?.Q("Label", (string)null)?.TryCast<TextElement>();
                     thumb = hv?.Q("ThumbsUp", (string)null);
+                    if (chip != null) row = c;
                 }
             }
-            return new Chrome(chart, panel, axes, chip, thumb, take);
+            return new Chrome(chart, panel, axes, chip, row, thumb, take);
         }
 
         internal void Room()
@@ -440,8 +444,17 @@ internal static class InsightPlot
         internal void Hush()
         {
             _hushed = true;
+            if (_notes) Own(true);
             if (_chipBox != null) { _chipBox.style.visibility = Visibility.Hidden; _chip.style.visibility = Visibility.Hidden; }
             if (_take != null) _take.style.visibility = Visibility.Hidden;
+        }
+
+        // FM's verdict and sentence away, where words of Outlier's stand under the graph
+        private void Own(bool on)
+        {
+            StyleEnum<DisplayStyle> d = on ? DisplayStyle.None : StyleKeyword.Null;
+            if (_chipRow != null) _chipRow.style.display = d;
+            if (_take != null) _take.style.display = d;
         }
 
         private void Unhush()
@@ -470,6 +483,7 @@ internal static class InsightPlot
                 var d = _thumb.style.display;
                 if (d.keyword != StyleKeyword.Undefined || d.value != DisplayStyle.None) { _thumbKw = d.keyword; _thumbVal = d.value; _thumbHid = true; _thumb.style.display = DisplayStyle.None; if (_chip != null) _chip.style.marginLeft = 0f; }   // the words start where the sentence under them does
             }
+            if (force && _notes) Own(SetPieceNotes.Put(_panel.hierarchy.parent, SetPieceText.Of(p, p.Games)));
             if (force) Unhush();
             _ver = Ui.Ver(Chart);
         }
@@ -489,6 +503,7 @@ internal static class InsightPlot
             try
             {
                 Unhush();
+                if (_notes) { SetPieceNotes.Put(_panel.hierarchy.parent, null); Own(false); }
                 if (_chip != null && _fmChip != null && _chip.text == _ourChip) _chip.text = _fmChip;
                 if (_take != null && _fmTake != null && _take.text == _ourTake) _take.text = _fmTake;
                 if (_chipBox != null)
