@@ -535,6 +535,7 @@ internal static partial class RecruitData
         _catcher.style.left = -400; _catcher.style.right = -400; _catcher.style.top = -400; _catcher.style.bottom = -400;
         _root.hierarchy.Add(_catcher);
         Slots.Click(_catcher, CloseMenu, MenuKeep);
+        _catcher.RemoveFromClassList("HasSIClickable");      // it only puts the menu away: no hand over the whole page
 
         var at = _menuPlace = was ?? _root.WorldToLocal(under.worldBound);
         width = Math.Max(width, at.width);
@@ -652,6 +653,7 @@ internal static partial class RecruitData
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         Keep.Add(down); Keep.Add(d);
         body.RegisterCallback(d, TrickleDown.TrickleDown);
+        body.AddToClassList("HasSIClickable");
         Tip.Add(_view, (at, _) => Under(at));
 
         _side = new VisualElement { name = "olr-recruit-side" };

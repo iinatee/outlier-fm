@@ -84,7 +84,7 @@ internal static class Census
             var r = p?.visualTree;
             if (r == null) return;
             foreach (var x in Roots) if (x.Pointer == r.Pointer) return;
-            if (Roots.Count < 4) { Roots.Add(r); Ui.Hold(p); Expand.WatchClicks(r); }
+            if (Roots.Count < 4) { Roots.Add(r); Ui.Hold(p); Expand.WatchClicks(r); Hand.Watch(r); }
         }
         catch { }
     }
