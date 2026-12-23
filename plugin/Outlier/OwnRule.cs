@@ -182,7 +182,7 @@ internal static class OwnRule
     internal static Said TimeLeft(string t)
     {
         t = (t ?? "").Trim();
-        if (t == "") return Said.None;
+        if (t == "" || t.ToUpperInvariant() is "N/A" or "-") return Said.None;      // no club, no contract
         double months = 0; int years = 0, rest = 0, n = 0; string small = null;
         foreach (Match m in Part.Matches(t))
         {
@@ -208,6 +208,13 @@ internal static class OwnRule
     // The part of the season missed through injury: over a fifth of it stands out
     internal static Tone Missed(string t) { double n = Figure((t ?? "").Replace("%", "")); return n > 20 ? Tone.Bad : Tone.Plain; }
 
-    // An area of the wheel, 1 to 20, as it is shown. 0: none.
-    internal static int Area(string t) { double n = Figure(t); return n is >= 0.5 and < 20.5 ? Math.Max(1, (int)Math.Round(n, MidpointRounding.AwayFromZero)) : 0; }
+    // An area of the wheel, 1 to 20, from FM's two values for it: a whole number, one with decimals ("13.458", "13,458") or a word.
+    // 0: neither is one.
+    internal static int Area(string number, string said) { int a = Area(number); return a > 0 ? a : Area(said); }
+    private static int Area(string t)
+    {
+        t = (t ?? "").Trim().Replace(',', '.');
+        if (!double.TryParse(t, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double n)) return 0;
+        return n is >= 0.5 and < 20.5 ? Math.Clamp((int)Math.Round(n, MidpointRounding.AwayFromZero), 1, 20) : 0;
+    }
 }
