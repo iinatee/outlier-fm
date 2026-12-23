@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using static Outlier.Sheet;
 
 namespace Outlier;
@@ -181,8 +182,21 @@ internal static class ClubHistoryPlan
             float size = Wide(v, 16, true) > tw ? 13.5f : 16;
             if (there && m.P is { Is: true }) Player(t, rx + 38, ry + 34, tw, m.P, 0, size, true);
             else T(t, rx + 38, ry + 34 - size * 0.7f, tw, v, size, there ? Txt : Mute, there);
-            T(t, rx + 38, ry + 47, tw, m.Note, 12, Soft);
+            string note = Noted(m.Note, tw, 12);
+            T(t, rx + 38, ry + 47, tw, note, 12, Soft);
+            if (note != m.Note) t.Add(new Bx { X = rx + 38, Y = ry + 45, W = tw, H = 20, TipTitle = m.What, Tip = new() { ("Record", v), ("Details", m.Note) } });
         }
+    }
+
+    // What FM says of a record, in the room it has: the dates shorter, then without the competition, then without the date. Never cut; all
+    // of it is in the tooltip.
+    internal static string Noted(string note, float w, float size)
+    {
+        if (Wide(note, size) <= w) return note;
+        note = Regex.Replace(note, @"\b(\d{1,2})(?:st|nd|rd|th) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{4})", "$1 $2 $3");
+        var parts = note.Split(", ").ToList();
+        while (parts.Count > 1 && Wide(string.Join(", ", parts), size) > w) parts.RemoveAt(parts.Count > 2 ? parts.Count - 2 : 1);
+        return string.Join(", ", parts);
     }
 
     // ---- the best eleven --------------------------------------------------------------------------------------------------------------
@@ -222,36 +236,19 @@ internal static class ClubHistoryPlan
         var b = t.Add(new Bx { X = px, Y = py, W = pw, H = ph, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4 });
         float qw = pw - 2, qh = ph - 2;
         b.Draw = p => Sheet.Pitch(p, qw, qh);
-        var at = Spots.Place(men.Select(m => m.In).ToList());
-        const float room = 96, face = 40;
-        var spot = at.Select(a => (X: Math.Clamp((1 - a.Y) * qw, 44, qw - 44), Y: Math.Clamp(a.X * qh - 30, 3, qh - 63))).ToArray();
-        string Shirt(int i) => men[i].Shirt != "" ? men[i].Shirt : men[i].P.Name;
-        // two names side by side (the keeper's and the middle defender's) get smaller until they stand clear, then share the room
-        var size = Enumerable.Repeat(11.5f, men.Count).ToArray(); var most = Enumerable.Repeat(room, men.Count).ToArray();
-        for (int i = 0; i < men.Count; i++)
-            for (int j = i + 1; j < men.Count; j++)
-            {
-                float gap = Math.Abs(spot[i].X - spot[j].X);
-                if (Math.Abs(spot[i].Y - spot[j].Y) >= 15 || gap >= room) continue;
-                bool Clear() => (Wide(Shirt(i), size[i], true) + Wide(Shirt(j), size[j], true)) / 2 + 3 <= gap;
-                for (int k = 0; k < 3 && !Clear(); k++) { size[i] = Math.Max(10, size[i] - 0.5f); size[j] = Math.Max(10, size[j] - 0.5f); }
-                if (Clear()) continue;
-                // the shorter keeps its own width where that is less than half
-                float wi = Math.Min(Wide(Shirt(i), size[i], true), gap - 3), wj = Math.Min(Wide(Shirt(j), size[j], true), gap - 3);
-                if (wi < wj) wj = 2 * (gap - 3) - wi; else wi = 2 * (gap - 3) - wj;
-                most[i] = Math.Min(most[i], wi); most[j] = Math.Min(most[j], wj);
-            }
+        string Shirt(Man m) => m.Shirt != "" ? m.Shirt : m.P.Name;
+        // stood as on the club's own page: no name cut, none over a neighbour's picture (0.11: "Bonsu Baah" ran into Flôr's)
+        var (disc, at) = ClubPlan.Lay(men.Select(m => m.In).ToList(), men.Select(Shirt).ToList(), qw, qh, true, 0);
         for (int i = 0; i < men.Count; i++)
         {
-            var m = men[i];
-            var (cx, ty) = spot[i];
-            uint c = Spots.Colour(m.In);
-            b.Add(new Bx { X = cx - face / 2 - 2, Y = ty, W = face + 4, H = face + 4, Fill = Mix(c, 0xFFFFFF, 0.15), Round = face / 2 + 2 });
-            b.Add(new Bx { X = cx - face / 2, Y = ty + 2, W = face, H = face, Fill = 0x22303A, Round = face / 2 });
-            b.Add(new Bx { X = cx - face / 2, Y = ty + 2, W = face, H = face, Face = m.P });
-            float rw = Math.Min(most[i], 2 * Math.Min(cx, qw - cx) - 2);
-            T(b, cx - rw / 2, ty + face + 4, rw, Shirt(i), size[i], White, true, 0);
-            b.Add(new Bx { X = cx - 24, Y = ty, W = 48, H = 62, TipTitle = m.P.Name, Tip = new() { ("Position", Spots.Name(m.In)), ("Average rating", m.Rating > 0 ? m.Rating.ToString("0.00", Inv) : "-"), ("Games", N(m.Games)), ("Goals", N(m.Scored)) } });
+            var m = men[i]; var (cx, ty, tx, fit) = at[i];
+            b.Add(new Bx { X = cx - disc / 2, Y = ty, W = disc, H = disc, Fill = Mix(Spots.Colour(m.In), 0xFFFFFF, 0.15), Round = disc / 2 });
+            b.Add(new Bx { X = cx - disc / 2 + 2, Y = ty + 2, W = disc - 4, H = disc - 4, Fill = 0x22303A, Round = disc / 2 - 2 });
+            b.Add(new Bx { X = cx - disc / 2 + 2, Y = ty + 2, W = disc - 4, H = disc - 4, Face = m.P });
+            float size = ClubPlan.NameSize * fit, words = ClubPlan.NameWide(Shirt(m)) * fit + 4, wy = ty + disc + 1;
+            b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = ClubPlan.NameLine, Fill = 0x10251F, FillA = 0.72f, Round = 4 });
+            T(b, tx - words / 2, wy + (ClubPlan.NameLine - size * 1.4f) / 2, words, Shirt(m), size, White, true, 0);
+            b.Add(new Bx { X = cx - disc / 2, Y = ty, W = disc, H = disc + 2, TipTitle = m.P.Name, Tip = new() { ("Position", Spots.Name(m.In)), ("Average rating", m.Rating > 0 ? m.Rating.ToString("0.00", Inv) : "-"), ("Games", N(m.Games)), ("Goals", N(m.Scored)) } });
         }
     }
 
@@ -294,7 +291,7 @@ internal static class ClubHistoryPlan
             var m = f.Bosses[i]; float mid = i * row + row / 2;
             Hair(view, 16, i * row, iw - 32);
             view.Add(new Bx { X = 16, Y = mid - 17, W = 34, H = 34, Face = m.P });
-            T(view, 62, mid - 10, cDays - 72, m.P.Name, 14, Txt, true, -1, m.P);
+            T(view, 62, mid - 10, cDays - 72, Fitted(m.P.Name, cDays - 72, 14, true), 14, Txt, true, -1, m.P);
             T(view, cDays, mid - 9, cGames - cDays - 4, m.From + (m.To == "" ? " to now" : " to " + m.To), 13, Soft);
             T(view, cGames, mid - 9, 46, m.Games < 0 ? "-" : m.Games.ToString(Inv), 13, Txt, false, 1);
             T(view, cWdl, mid - 9, tight ? 98 : 106, m.Games < 0 ? "-" : $"{m.W}-{Math.Max(0, m.D)}-{Math.Max(0, m.L)}", 13, Txt, false, 1);
