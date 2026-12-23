@@ -51,3 +51,15 @@ def test_the_face_ends_where_the_shirt_did():
     # the shirt row starts 32 above the card and FM's shirt (34, 3 down) had its last units behind it
     assert 0 < P.FACE_TOP + P.FACE - 32 <= 5
     assert sum(f.__module__ == 'pitch' for _, _, f in engine.PATCHES) == 3
+
+
+def test_a_length_can_be_auto():
+    t, ctx, sheet = _stand_in(); s = P.Inline(ctx, t)
+    s.put(20, flex_basis=None, flex_grow=1); s.save()
+    props = {p['m_Id']: p['m_Values'] for p in sheet.saved['m_Rules'][t.refs[20]['data']['m_RuleIndex']]['m_Properties']}
+    assert props[131082] == [{'m_ValueType': 1, 'valueIndex': 2}]                    # Unity's keyword list: inherit, initial, auto
+
+
+def test_a_ten_letter_name_fits_beside_the_footprints():
+    # "Capobianco" is 61.3 wide in FM's condensed face at 14 (its own glyph widths); the marker is 80 wide
+    assert 80 - P.FEET_ROOM - P.BEFORE - P.AFTER >= 61.3
