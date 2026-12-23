@@ -21,12 +21,16 @@ def faults(name, text):
     for n, line in enumerate(lines, 1):
         if re.search(r'\.AddContext\(|\bBuildRequest\(', line):
             out.append(f'{name}:{n} sets names on FM\'s object: use Fm.Place')
+        elif re.search(r'\bCreateUniqueChild\(', line):
+            out.append(f'{name}:{n} FM has 256 names for these and then none: use Fm.Child')
+        elif re.search(r'\bPlaceOf\(.*\)\.Key\b', line):
+            out.append(f'{name}:{n} keeps the key of a place alone: it goes when nobody holds the place')
         elif (m := re.search(r'\bB\.Set\(ref (\w+)', line)):
-            # the node set on was made by CreateUniqueChild, a few lines up in the same method
+            # the node set on was made by Fm.Child, a few lines up in the same method
             before = '\n'.join(lines[max(0, n - 45):n])
             key = m.group(1)
             for alias in re.findall(rf'\b{key} = (\w+);', before): key = alias
-            if not re.search(rf'\b{key} = BindingUtils\.CreateUniqueChild\(', before):
+            if not re.search(rf'\b{key} = (Fm\.)?Child\(', before):
                 if spared: spared -= 1
                 else: out.append(f'{name}:{n} writes on a node it did not make')
     return out
@@ -42,10 +46,12 @@ def test_names_are_never_set_on_fms_object(name):
     'var b = BindingUtils.BuildRequest(Fm.B, person).AddContext(Fm.Span("club"), person);',     # 0.10.22's fault, as it was
     'b = b.AddContext(Fm.Span(name), v);',
     'var k = Fm.Key(row); Fm.B.Set(ref k, ref span, v);',
+    'var k = BindingUtils.CreateUniqueChild(B, Bindings.RootKey, Span("olrplace"));',          # 0.10.17 to 0.13.0: no asks with names after 256 of them
+    'Fm.Request(club, "Name", sink, ClubAsk.PlaceOf(club, null, null).Key);',
 ])
 def test_the_fault_is_seen(line):
     assert faults('X.cs', line)
 
 
 def test_a_node_of_our_own_is_fine():
-    assert faults('X.cs', 'key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olr"));\nvar k = key;\nFm.B.Set(ref k, ref span, v);') == []
+    assert faults('X.cs', 'key = Fm.Child(view, "olr");\nvar k = key;\nFm.B.Set(ref k, ref span, v);') == []

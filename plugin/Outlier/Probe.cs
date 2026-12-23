@@ -324,12 +324,12 @@ internal static class Fm
     // scope: the binding scope to ask from (Scope below). Some figures need more than the value they are read from: a player's
     // Goals and AverageRating need the team and the year of the page. FM looks for those by name from the ask upwards, and an
     // ask that lacks one is never sent, so it is never answered either (27.2.1, Bindings.GetContextInfo). An ask with no scope
-    // stands alone and has none of them.
-    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default)
+    // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
     {
         var owner = new Il2CppSystem.Object();
         IntPtr me = IntPtr.Zero;
-        var kind = Asks.Of(path, scope.IsValid());
+        var kind = Asks.Of(path, named || scope.IsValid());
         Action<Bindings.Key, TypedValue> act = (k, v) =>
         {
             if (me != IntPtr.Zero && Waiting.Remove(me)) kind.Came++;   // first answer: no longer in flight
@@ -357,6 +357,38 @@ internal static class Fm
         return (BindingUtils.BindWithinScope(B, ref scope, ref span, owner, cb), cb);
     }
 
+    // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
+    // CreateUniqueChild, tells nodes of one name apart by two digits, 00 to FF, and once those 256 stand under one parent it gives
+    // none, without a word (27.2.1). A place (below) never goes by itself, so from 0.10.17 to 0.13.0 every ask that needs a name
+    // beside it stayed unanswered some minutes into a session, on every page, until FM was started again (Nathan's sessions of 23 Dec
+    // 2026: 04:49 on 0.12.0, 12:43 on 0.13.0). A key is made from the name, so a number is never used twice either: a key somebody
+    // still has can't come to stand for something else. Kept by tests/test_contexts.py.
+    private static long _nodes;
+    private static int _noNode;
+    public static Bindings.Key Child(Bindings.Key parent, string name, Bindings.NodeFlags flags = Bindings.NodeFlags.None)
+    {
+        var span = Span(name + ++_nodes);
+        var key = B.Create(ref parent, ref span, flags);
+        if (!key.IsValid() && _noNode++ < 6) Out.Line($"bindings: FM made no node for {name}{_nodes}: what is asked from it stays unanswered");
+        return key;
+    }
+
+    // Places nobody asks from any more (ClubAsk.Place), taken away with their names as FM's own pages take theirs when they close: a few
+    // a frame. Whoever lets go of one does so on any thread.
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<Bindings.Key> Left = new();
+    private static int _places, _placesGone, _placesSaid = 256;
+    private static bool _keepPlaces;
+    public static void Leave(Bindings.Key place) => Left.Enqueue(place);
+    private static void Clear()
+    {
+        for (int n = 0; n < 3 && !_keepPlaces && Left.TryDequeue(out var place); n++)
+            try { B.Remove(ref place); _placesGone++; }
+            catch (Exception e) { _keepPlaces = true; Out.Line("bindings: a place can't be taken away, they stay from now on: " + Settings.FirstLine(e.Message)); }
+        if (_places < _placesSaid) return;
+        Out.Line($"bindings: {_places} places made to ask from in this session, {_placesGone} of them taken away again");
+        _placesSaid *= 2;
+    }
+
     // The names an ask needs beside its value, as a scope for Request: on a node of our own that holds names and no value.
     // Never on a node that stands for FM's object. FM keeps one shared value per property of an object, so there
     // BuildRequest(object).AddContext(name) overwrites the property of that name for every page of FM's, and sends it on to the
@@ -366,7 +398,8 @@ internal static class Fm
     // The caller holds the values for as long as it asks from the scope.
     public static Bindings.Key Place(Action<string, Exception> threw, params (string Name, TypedValue Value)[] names)
     {
-        var key = BindingUtils.CreateUniqueChild(B, Bindings.RootKey, Span("olrplace"), Bindings.NodeFlags.Temporary);
+        var key = Child(Bindings.RootKey, "olrplace", Bindings.NodeFlags.Temporary);
+        _places++;
         foreach (var (name, value) in names)
         {
             if (value == null) continue;
@@ -432,6 +465,7 @@ internal static class Fm
     public static void Pump()
     {
         if (Asks.Turn(UnityEngine.Time.realtimeSinceStartup) is { } quiet) Out.Line(quiet);
+        Clear();
         for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
         {
             var h = ToRelease.Dequeue();
