@@ -203,11 +203,13 @@ class Parts:
         new = self.add(parent, 'SIButton', name, src, self.find(src, 'SIButton'), classes, style); d = _data(self.t, new)
         d['Events'] = {'m_bytes': list(events)}; d['Events_UxmlAttributeFlags'] = 1; return new
 
-    def choices(self, parent, classes, item_class, **style):
-        """FM's list of an instruction's choices, light rows: the one FM's pop-up has under "extra options" """
+    def choices(self, parent, classes, item_class, across=False, **style):
+        """FM's list of an instruction's choices, light rows: the one FM's pop-up has under "extra options".
+        across: next to each other. That is a property of FM's list (ButtonsLayoutMode: 1 next to each other, 2 with more than one row).
+        FM's class for it alone does nothing in game (0.11.0: the steps lay on top of each other)"""
         src = 'TeamInstructionExtraOptions_8x3'
         return self.add(parent, 'SIRadioGroup', 'OlrChoices', src, self.find(src, 'SIRadioGroup'), classes, style,
-                        {'RadioButtonStyle': item_class, 'DefaultIndex': -1,
+                        {'RadioButtonStyle': item_class, 'DefaultIndex': -1, 'ButtonsLayout': int(across),
                          'ItemTemplate': reference(self, src, STEP_ROW[1] if item_class == 'olr-ti-step' else TEAM_ROW[1])})
 
     def state(self, parent, which, style=None):
@@ -374,7 +376,7 @@ def beside(p, name):
 def words_module(ctx):
     p = Parts(ctx, WORDS[0], empty=True, start=1791002000)
     right = beside(p, 'OlrWords'); title(p, right)
-    p.choices(right, [*LISTED, 'horizontal-radio-group'], 'olr-ti-o', margin_left=0.0, margin_right=0.0, margin_top=4.0)
+    p.choices(right, LISTED, 'olr-ti-o', across=True, margin_left=0.0, margin_right=0.0, margin_top=4.0)
     p.save(); return 'one template for 4 instructions'
 
 
@@ -385,7 +387,7 @@ def steps_module(ctx):
     head = p.box(right, 'OlrStepsHead', ['row-direction-normal'], align_items='center', justify_content='space-between')
     title(p, head)
     p.text(chosen(p, head, flex_shrink=0), OPTION + 'Name', ['body-md-strong', 'tile-title-color'], margin_left=8.0, margin_right=0.0, white_space='nowrap')
-    p.choices(right, ['olr-ti', 'olr-ti-steps', 'horizontal-radio-group'], 'olr-ti-step', margin_left=0.0, margin_right=0.0, margin_top=8.0)
+    p.choices(right, ['olr-ti', 'olr-ti-steps'], 'olr-ti-step', across=True, margin_left=0.0, margin_right=0.0, margin_top=8.0)
     p.save(); return 'one template for 3 instructions'
 
 
@@ -522,7 +524,7 @@ def team_page(ctx):
 P = 'PlayerInstruction'
 P_OPTION = 'data.TacticPlayerInstructionOption.'
 CARD_NO_GRID = ('FigmaBaseCardNoGridTemplate', '01b67499cbc04af7a009b2d9d78f0c8c')
-PLAYER_WIDE, PLAYER_HIGH = 1897.0, 815.0          # as FM's card for them, which is as large as its 13 x 9 tiles
+PLAYER_WIDE, PLAYER_HIGH = 1893.0, 780.0          # what is in the card under its title bar: with that, as large as FM's card for them
 PICTURE, ROOM, ROWS = 84.0, 291.0, 78.0          # an instruction: its picture, all of it (to the next one), its choices
 
 
@@ -561,8 +563,8 @@ def player_module(ctx, template, start, target=False, picture=True, pairs=False)
     # KeepSelectionOnRefresh: the card changes its player in place, and FM's list, when it gets other choices before it hears what is
     # set, looks up what was set last and WRITES that into the tactic: the last player's choice into this one's. With this on it
     # finds the same place in the list first, and then there is nothing to write (SIRadioGroup.OnItemsChanged and SelectValue).
-    p.add(free, 'SIRadioGroup', 'OlrChoices', block, p.find(block, 'SIRadioGroup'), LISTED + ['horizontal-radio-group'] * pairs, dict(margin_left=0.0, margin_right=0.0),
-          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'KeepSelectionOnRefresh': 1, 'ItemTemplate': reference(p, src, OPTION_ROW[1])})
+    p.add(free, 'SIRadioGroup', 'OlrChoices', block, p.find(block, 'SIRadioGroup'), LISTED, dict(margin_left=0.0, margin_right=0.0),
+          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'KeepSelectionOnRefresh': 1, 'ButtonsLayout': 2 * pairs, 'ItemTemplate': reference(p, src, OPTION_ROW[1])})
     if target:
         extra = p.whole(free, block, _only(p.tree(block).named('extra-data'), 'who'), margin_top=4.0)
         p.style.put(p.t.children(extra)[0], width=190.0)
@@ -672,10 +674,11 @@ def player_card(ctx):
     p.empty(switch, [old])
     first = _data(t, _only(t.named('OptionalsDefaulter'), 'values'))['ValueVariables']
     first.append({'m_name': 'isfullscreencard', 'm_scopeValue': {'m_serializedData': 'Bool|0|'}})
-    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow'], width=PLAYER_WIDE, height=PLAYER_HIGH, align_self='center',
-                     margin_top=None, margin_bottom=None, flex_grow=0, flex_shrink=0)
+    # The card itself takes the whole screen (its shade is as large as it is) and shrinks its frame to what is in it, so the size is on
+    # what is in it. With the size on the card (0.11.0), all of it lay on top of itself in a frame as high as the title bar.
+    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow'])
     kids = t.refs[switch]['data']['m_Children']; kids.insert(0, kids.pop())
-    page = player_scope(p, p.sides(new, True, flex_grow=1), flex_grow=1)
+    page = player_scope(p, p.sides(new, True, width=PLAYER_WIDE, height=PLAYER_HIGH, flex_grow=0, flex_shrink=0), **EVEN)
     head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_HIGH, margin_left=16.0, margin_right=64.0, flex_shrink=0)
     _data(t, head)['pickingMode'] = 1; _data(t, head)['pickingMode_UxmlAttributeFlags'] = 1
     two = either(p, head)
@@ -1083,8 +1086,8 @@ def opposition_scope(ctx):
     p = Parts(ctx, OI + 'PersonalisedInstructionsToggleCell', start=1791034000); t = p.t
     for name, words, wide_ in (('PositionInstructionsButton', 'Position', 68.0), ('PersonalisedInstructionsButton', 'Player', 60.0)):
         b = without(p, _only(t.named(name), name), 'margin'); p.empty(b)
-        p.style.put(b, width=wide_, height=22.0, align_items='center', justify_content='center', margin_left=0.0, margin_right=0.0)
-        p.words(b, words, ['body-sm', 'global-text-primary'], margin_left=0.0, margin_right=0.0)
+        p.style.put(b, width=wide_, height=24.0, align_items='center', justify_content='center', margin_left=0.0, margin_right=0.0, **inset(0.0))
+        p.words(b, words, ['body-sm', 'global-text-primary'], margin_left=0.0, margin_right=0.0, white_space='nowrap', flex_shrink=0)
     p.save(); return 'words'
 
 

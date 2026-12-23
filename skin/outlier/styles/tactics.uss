@@ -49,6 +49,6 @@
     background-color: rgba(14, 21, 29, 0.72);
 }
 
-.olr-ti-place .tactics-multiple-choice-option-button-selected .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button {
+.olr-ti-place .tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected {
     background-color: var(--olr-action-strong);
 }
