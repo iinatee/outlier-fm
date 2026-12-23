@@ -154,7 +154,7 @@ internal static class ZoneMaps
     private static void Fit(Z z)
     {
         if (!TileRows.Room(z.Pitch, out float w, out float h)) return;
-        var (pw, ph) = z.K == Kind.Flat ? TileLayout.Fit(w - SideOff, h - FlatOff, 280f / 176f) : TileLayout.Fit(w - SideOff, h - BoxOff, 290f / 168f);
+        var (pw, ph) = z.K == Kind.Flat ? TileLayout.Fit(w - SideOff, h - FlatOff, 280f / 176f, 1.15f) : TileLayout.Fit(w - SideOff, h - BoxOff, 290f / 168f, 1.2f);
         z.Pitch.style.width = pw; z.Pitch.style.height = ph;
         for (var a = z.Pitch.hierarchy.parent; z.K == Kind.Flat && a != null; a = a.hierarchy.parent)
             if (a.ClassListContains("olr-zone-area")) { a.style.height = ph; break; }

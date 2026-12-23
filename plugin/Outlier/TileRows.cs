@@ -27,7 +27,8 @@ namespace Outlier;
 internal static class TileRows
 {
     private const double Wait = 0.5;
-    private const float Move = 0.24f, Away = -20000f;
+    private const float Move = 0.26f, Away = -20000f;
+    private const double Press = 2.0;                           // a list that comes this soon after a press is that press's
     private const string Item = "datahubvisualisation", CardClass = "olr-dh-card", ListClass = "olr-dh-list";
 
     private sealed class Card
@@ -37,9 +38,10 @@ internal static class TileRows
         public VirtualisedList List;
         public VisualElement Wrap;
         public bool On, Placed;                                  // Placed: it stood on the page before this arrangement
-        public TileLayout.Cell At;
-        public float Dx, Dy, Sx = 1f, Sy = 1f;                  // where the running move began
-        public bool Moves, Fades;
+        public TileLayout.Cell At, From;                        // From: where the running move began
+        public bool Moves, Fades, Leaves;
+        public float Alpha;                                     // how far in it was when it began to come or to go
+        public bool Old;                                        // switched off while FM's figures became others: filled again when it comes back
         public float Width = -1f;                                // the item width its list was last told
     }
 
@@ -55,8 +57,12 @@ internal static class TileRows
         public readonly List<Card> Cards = new();               // one for each of the grid's lists, in its order
         public ScrollView Scroll;
         public Label None;
+        public readonly List<VisualElement> Lines = new();       // between two rows
+        public int Rows, NewRows;                               // how many show; those from NewRows on are still coming
         public float W, H;
-        public double MoveAt = -1, Lost;
+        public double Lost;
+        public float Moved = -1f;                               // how much of the running move's time is over, -1: none runs
+        public double Step = -1;                                // when that was last counted
         public bool Fresh, Blank;                               // FM has our list and hasn't built from it yet; it was given none
         public readonly List<(TypedValue Of, string Title, bool On)> Made = new();   // what the grid is being built from
     }
@@ -66,6 +72,7 @@ internal static class TileRows
     private static readonly HashSet<string> Cleared = new();
     private static bool _on, _passing, _undo, _clearedRead;
     private static int _faults, _notes;
+    private static double _pressAt = double.NegativeInfinity;
 
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
     private static void Note(string s) { if (_notes++ < 60) Out.Line("tilerows: " + s); }
@@ -109,6 +116,17 @@ internal static class TileRows
 
     internal static bool IsClear(string tab) { ReadCleared(); return _on && tab != null && Cleared.Contains(tab); }
 
+    // Picker: a graph was switched on or off
+    internal static void Pressed() => _pressAt = Now;
+
+    // How many graphs FM lists on this tab, whether they show or are kept away; -1: not known
+    internal static int Listed(string tab)
+    {
+        foreach (var s in Grids.Values)
+            if (TabOf(s) == tab) try { if (s.G.panel != null) return s.Back != null ? Fm.N(s.Back) : s.Asked.Count; } catch { }
+        return -1;
+    }
+
     // Picker: the last graph of a tab was switched off (none: true) or one is about to be switched on.
     // back: FM has some pinned after all (another game's pins, say): the list it sent goes on the page.
     internal static void Clear(string tab, bool none, bool back = false)
@@ -123,7 +141,7 @@ internal static class TileRows
             if (TabOf(s) != tab) continue;
             if (!none) { if (s.Back != null && s.Held == null) try { s.G.SetList(s.Back); } catch (Exception e) { Fault(e); } s.Back = null; continue; }
             foreach (var c in s.Cards) c.On = false;
-            try { Arrange(s, false); } catch (Exception e) { Fault(e); }
+            try { Arrange(s, true); } catch (Exception e) { Fault(e); }
         }
     }
 
@@ -168,6 +186,8 @@ internal static class TileRows
                 var v = items[i]?.TryCast<TypedValue>();
                 s.Asked.Add((v, null));
                 if (v?.Get() == null) { s.Left--; continue; }
+                var known = s.Cards.Find(c => c.Title != null && c.Of != null && Same(c.Of, v));
+                if (known != null) { s.Asked[i] = (v, known.Title); s.Left--; continue; }    // nothing to wait for
                 bool told = false;
                 s.Asks.Add(Fm.Request(Fm.Rewrap(v), "ObservationData.GraphType", x =>
                 {
@@ -178,6 +198,7 @@ internal static class TileRows
                     if (!told) { told = true; s.Left--; }
                 }));
             }
+            if (s.Left <= 0 && s.Cards.Count > 0) Pass(s, Now);
             return false;
         }
         catch (Exception e)
@@ -187,6 +208,11 @@ internal static class TileRows
             return true;
         }
     }
+
+    private static bool Same(TypedValue a, TypedValue b) => a.Pointer == b.Pointer || a.Equals(b);
+
+    // FM takes a tab's graphs down when the person leaves the tab
+    private static bool Down(Grid s) => s.Cards.Count > 0 && ((s.G.m_virtualisedLists?.Count ?? 0) == 0 || s.Cards[0].Wrap.hierarchy.parent == null);
 
     // Every frame: lists whose titles are in go on, a page of another size is filled anew, moves run.
     public static void Frame()
@@ -201,6 +227,7 @@ internal static class TileRows
             {
                 if (s.Held != null) { if (s.Left <= 0 || now >= s.Until) Pass(s, now); }
                 else if (s.G.panel == null) { Gone.Add(p); continue; }
+                if (Down(s)) { s.Cards.Clear(); s.Moved = -1f; s.W = s.H = 0f; }
                 if (s.Cards.Count == 0 && !s.Blank) continue;
                 if (Size(s, out float w, out float h)) { s.Lost = 0; if (Math.Abs(w - s.W) > 0.6f || Math.Abs(h - s.H) > 0.6f) Arrange(s, false); }
                 else if (s.W == 0f && w > 100f && s.Cards.Count > 0)
@@ -209,7 +236,7 @@ internal static class TileRows
                     if (s.Lost == 0) s.Lost = now;
                     else if (now - s.Lost > 1.0) { _faults = 2; throw new InvalidOperationException("the room for the graphs could not be read"); }
                 }
-                if (s.MoveAt >= 0) Step(s, now);
+                if (s.Moved >= 0f) Step(s, now);
             }
             catch (Exception e) { Fault(e); }
             if (_undo) return;
@@ -230,7 +257,7 @@ internal static class TileRows
         {
             s.Back = list;
             foreach (var c in s.Cards) c.On = false;
-            if (s.Cards.Count > 0) { Arrange(s, false); return; }
+            if (s.Cards.Count > 0) { Arrange(s, true); return; }
             s.Asked.Clear();
             list = new Il2CppSystem.Collections.Generic.List<TypedValue>().Cast<Il2CppSystem.Collections.IList>();
         }
@@ -252,6 +279,7 @@ internal static class TileRows
     private static bool Take(Grid s, out string why)
     {
         why = "a new page";
+        if (Down(s)) s.Cards.Clear();
         if (s.Cards.Count == 0) return false;
         var found = new Card[s.Asked.Count];
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -263,16 +291,30 @@ internal static class TileRows
             if (!seen.Add(title)) { why = "two of one title"; return false; }
             var c = s.Cards.Find(q => string.Equals(q.Title, title, StringComparison.OrdinalIgnoreCase));
             if (c == null) { added++; continue; }
-            if (c.Of == null || !(c.Of.Pointer == of.Pointer || c.Of.Equals(of))) { why = $"'{title}' is another one now, {of.GetIl2CppType()?.Name}"; return false; }
             found[i] = c;
         }
-        foreach (var c in s.Cards) c.On = false;
         var items = s.G.m_items;
         var lists = s.G.m_virtualisedLists;
         if (items == null || lists == null || items.Count != s.Cards.Count || lists.Count != s.Cards.Count) { why = "FM's grid is not as it was left"; return false; }
+        foreach (var c in s.Cards) c.On = false;
+        // FM hands over new objects for the same graphs when it goes from its own set to the person's. After a press they hold what the
+        // old ones did, and the graphs stay as they are; otherwise the figures are others (Player Analytics' positions), and each graph
+        // is filled again where it stands (as FM does it: RebuildPartial).
+        bool press = Now - _pressAt < Press;
+        int filled = 0;
+        if (!press && Array.Exists(found, c => c != null) && !Array.Exists(Pairs(s, found), q => q.C != null && q.C.Of != null && Same(q.C.Of, q.Of)))
+            foreach (var c in s.Cards) if (Array.IndexOf(found, c) < 0) c.Old = true;
         for (int i = 0; i < found.Length; i++)
         {
             var c = found[i];
+            if (c != null)
+            {
+                var of = s.Asked[i].Of;
+                bool same = c.Of != null && Same(c.Of, of);
+                if (!same || c.Old) { bool fill = c.Old || !press; Give(s, s.Cards.IndexOf(c), of, fill); if (fill) filled++; }
+                c.Of = of;
+                c.Old = false;
+            }
             if (c == null)
             {
                 int at = items.Count;
@@ -284,8 +326,28 @@ internal static class TileRows
             c.On = true;
         }
         Arrange(s, true);
-        why = $"{added} made, {found.Length - added} kept";
+        why = $"{added} made, {found.Length - added} kept{(filled > 0 ? $", {filled} of them filled again" : "")}";
         return true;
+    }
+
+    private static (Card C, TypedValue Of)[] Pairs(Grid s, Card[] found)
+    {
+        var o = new (Card, TypedValue)[found.Length];
+        for (int i = 0; i < o.Length; i++) o[i] = (found[i], s.Asked[i].Of);
+        return o;
+    }
+
+    // Another object for a graph that stands: in FM's list, in the graph's own list of one, and (fill) on the graph itself.
+    private static void Give(Grid s, int at, TypedValue of, bool fill)
+    {
+        s.G.m_items[at] = of;
+        var list = s.G.m_virtualisedLists[at];
+        var own = list.m_items?.TryCast<Il2CppSystem.Collections.Generic.List<TypedValue>>();
+        if (own == null || own.Count != 1) throw new InvalidOperationException("a graph's own list is not as expected");
+        own[0] = of;
+        if (!fill) return;
+        s.G.m_boundElements?.Remove(at);
+        list.Refresh();
     }
 
     private static Card CardOf(VirtualisedList list, TypedValue of, string title)
@@ -383,14 +445,15 @@ internal static class TileRows
         return !float.IsNaN(w) && !float.IsNaN(h) && w > 100f && h > 100f;
     }
 
-    // Every graph that is on to its place. move: from where it stands now; one that wasn't there appears.
+    // Every graph that is on to its place. move: from where it is seen now, also in the middle of an earlier move; one that wasn't
+    // there appears, one that goes fades out while the others take its room.
     private static void Arrange(Grid s, bool move)
     {
         var on = s.Cards.FindAll(c => c.On);
         var places = TileOrder.Places(on.ConvertAll(c => c.Title));
         if (!Size(s, out float w, out float h)) { s.W = s.H = 0f; return; }     // not laid out yet: Frame asks again
         s.W = w; s.H = h;
-        if (s.MoveAt >= 0) Step(s, double.MaxValue);
+        float ran = s.Moved < 0f ? 1f : Math.Min(1f, s.Moved / Move), far = TileLayout.Ease(ran);
         var cells = TileLayout.Cells(on.Count, w + TileLayout.Gap - 1f, h, out float total);   // the last of a row ends at the page's edge
         var gs = s.G.style;
         gs.minHeight = Math.Max(total, MathF.Floor(h));
@@ -403,6 +466,8 @@ internal static class TileRows
             var c = on[places[i]];
             var to = cells[i];
             var was = c.At;
+            var seenAt = c.Moves ? TileLayout.Between(c.From, was, far) : was;
+            float alpha = Alpha(c, ran);
             bool stood = c.Placed, size = !stood && was.W == 0f || Math.Abs(was.W - to.W) > 0.5f || Math.Abs(was.H - to.H) > 0.5f;
             c.At = to;
             c.Placed = true;
@@ -420,50 +485,110 @@ internal static class TileRows
                 var ctl = c.List.Controller?.TryCast<FixedSizeVirtualisationController>();
                 if (ctl != null) ctl.ItemSize = to.W - TileLayout.Gap;
             }
-            bool seen = to.Y < from + h && to.Y + to.H > from || stood && was.Y < from + h && was.Y + was.H > from;
-            c.Moves = move && stood && seen && (size || was.X != to.X || was.Y != to.Y);
-            c.Fades = move && !stood && seen;
-            if (c.Moves) { c.Dx = was.X - to.X; c.Dy = was.Y - to.Y; c.Sx = was.W / to.W; c.Sy = was.H / to.H; }
+            bool seen = to.Y < from + h && to.Y + to.H > from || stood && seenAt.Y < from + h && seenAt.Y + seenAt.H > from;
+            c.From = seenAt;
+            c.Moves = move && stood && seen && !TileLayout.Near(seenAt, to);
+            c.Fades = move && seen && alpha < 1f;
+            c.Leaves = false;
+            c.Alpha = alpha;
             Put(c, c.Moves ? 0f : 1f);
-            st.opacity = c.Fades ? 0f : StyleKeyword.Null;
+            st.opacity = c.Fades ? alpha : StyleKeyword.Null;
             moves |= c.Moves || c.Fades;
         }
         foreach (var c in s.Cards)
-            if (!c.On && (c.Placed || c.At.W == 0f))
+        {
+            if (c.On || !c.Placed && c.At.W != 0f && !c.Leaves) continue;
+            bool seen = c.At.W != 0f && c.At.Y < from + h && c.At.Y + c.At.H > from;
+            float alpha = Alpha(c, ran);
+            if (move && seen && alpha > 0.05f)
             {
-                c.Placed = false;
-                var st = c.Wrap.style;
-                if (c.At.W == 0f) { st.position = Position.Absolute; st.left = 0f; st.top = 0f; st.width = Math.Max(400f, w / 5f); st.height = Math.Max(300f, h / 2f); }
-                st.opacity = StyleKeyword.Null;
-                st.translate = new Translate(Away, 0f);         // as it is, out of sight: nothing in it is drawn or made again
-                st.scale = new UnityEngine.UIElements.Scale(Vector3.one);
+                c.From = c.Moves ? TileLayout.Between(c.From, c.At, far) : c.At;     // it stays where it is seen
+                c.Leaves = moves = true;
+                c.Moves = c.Fades = c.Placed = false;
+                c.Alpha = alpha;
+                Put(c, 0f);
+                c.Wrap.style.opacity = alpha;
             }
+            else Park(c, w, h);
+        }
+        moves |= Divide(s, cells, move);
         Empty(s, on.Count == 0);
-        s.MoveAt = moves ? Now : -1;
+        s.Moved = moves ? 0f : -1f;
+        s.Step = -1;
         Sections.Look(s.G);
         if (sized) { ZoneMaps.Fit(); Projection.Resized(); InsightPlot.Resized(); }
+    }
+
+    // One soft line between two rows, the whole width: no graph has a line or a box of its own. True: one of them is on its way in.
+    private static bool Divide(Grid s, List<TileLayout.Cell> cells, bool move)
+    {
+        int rows = 0;
+        for (int i = 1; i < cells.Count; i++)
+        {
+            if (cells[i].Y == cells[i - 1].Y) continue;
+            if (rows == s.Lines.Count)
+            {
+                var l = new VisualElement { name = "olr-dh-line", pickingMode = PickingMode.Ignore };
+                var st = l.style;
+                st.position = Position.Absolute; st.left = 0f; st.right = 0f; st.height = 1f;
+                st.backgroundColor = KeyFindings.Hex(0x2F3B4A);
+                s.Lines.Add(l);
+            }
+            var line = s.Lines[rows];
+            if (line.hierarchy.parent == null) s.G.hierarchy.Add(line);         // new, or taken out with the rest when FM emptied its grid
+            line.style.top = cells[i].Y - TileLayout.Gap / 2f;
+            line.style.display = DisplayStyle.Flex;
+            rows++;
+        }
+        for (int i = rows; i < s.Lines.Count; i++) s.Lines[i].style.display = DisplayStyle.None;
+        s.NewRows = move && s.Moved < 0f ? s.Rows : move ? Math.Min(s.NewRows, rows) : rows;
+        s.Rows = rows;
+        for (int i = 0; i < rows; i++) s.Lines[i].style.opacity = i >= s.NewRows ? 0f : 1f;
+        return s.NewRows < rows;
+    }
+
+    // How much of a graph is seen, after this part of the running move's time
+    private static float Alpha(Card c, float ran) =>
+        c.Leaves ? TileLayout.Out(c.Alpha, ran) : !c.Placed ? 0f : c.Fades ? c.Alpha + (1f - c.Alpha) * TileLayout.Ease(ran) : 1f;
+
+    // As it is, out of sight: nothing in it is drawn or made again
+    private static void Park(Card c, float w, float h)
+    {
+        c.Placed = c.Moves = c.Fades = c.Leaves = false;
+        var st = c.Wrap.style;
+        if (c.At.W == 0f) { st.position = Position.Absolute; st.left = 0f; st.top = 0f; st.width = Math.Max(400f, w / 5f); st.height = Math.Max(300f, h / 2f); }
+        st.opacity = StyleKeyword.Null;
+        st.translate = new Translate(Away, 0f);
+        st.scale = new UnityEngine.UIElements.Scale(Vector3.one);
     }
 
     private static void Put(Card c, float k)
     {
         var st = c.Wrap.style;
         if (k >= 1f) { st.translate = StyleKeyword.Null; st.scale = StyleKeyword.Null; return; }
+        var at = TileLayout.Between(c.From, c.At, k);
         st.transformOrigin = new TransformOrigin(0f, 0f, 0f);
-        float u = 1f - k;
-        st.translate = new Translate(c.Dx * u, c.Dy * u);
-        st.scale = new UnityEngine.UIElements.Scale(new Vector3(1f + (c.Sx - 1f) * u, 1f + (c.Sy - 1f) * u, 1f));
+        st.translate = new Translate(at.X - c.At.X, at.Y - c.At.Y);
+        st.scale = new UnityEngine.UIElements.Scale(new Vector3(at.W / c.At.W, at.H / c.At.H, 1f));
     }
 
+    // The frame in which everything is laid out at its new size is the slow one: the move's time starts after it, and no frame counts
+    // for more than TileLayout.Longest, so that a slow one makes the move longer, never a jump.
     private static void Step(Grid s, double now)
     {
-        float t = (float)Math.Min(1.0, (now - s.MoveAt) / Move), k = TileLayout.Ease(t);
+        if (s.Step < 0) { s.Step = now; return; }
+        s.Moved = TileLayout.Run(s.Moved, (float)(now - s.Step));
+        s.Step = now;
+        float t = Math.Min(1f, s.Moved / Move), k = TileLayout.Ease(t);
         foreach (var c in s.Cards)
         {
             if (c.Moves) Put(c, t >= 1f ? 1f : k);
-            if (c.Fades) c.Wrap.style.opacity = t >= 1f ? StyleKeyword.Null : k;
+            if (c.Fades) c.Wrap.style.opacity = t >= 1f ? StyleKeyword.Null : c.Alpha + (1f - c.Alpha) * k;
+            if (c.Leaves) { float a = TileLayout.Out(c.Alpha, t); if (a <= 0f) Park(c, s.W, s.H); else c.Wrap.style.opacity = a; }
             if (t >= 1f) c.Moves = c.Fades = false;
         }
-        if (t >= 1f) s.MoveAt = -1;
+        for (int i = s.NewRows; i < s.Rows; i++) s.Lines[i].style.opacity = k;
+        if (t >= 1f) s.Moved = -1f;
     }
 
     private static void Empty(Grid s, bool none)
@@ -527,6 +652,7 @@ internal static class TileRows
             {
                 Fm.Release(s.Asks);
                 s.G.style.minHeight = StyleKeyword.Null; s.G.style.height = StyleKeyword.Null;
+                foreach (var l in s.Lines) l.RemoveFromHierarchy();
                 if (s.Held != null) s.G.SetList(s.Held);
                 s.G.BuildGrid(true);
             }
