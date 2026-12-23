@@ -773,13 +773,13 @@ def _tile(ctx, desc_name, w, h):
     return (d, copy.deepcopy(c[0])) if c else (d, None)
 
 
-def _wide_banner(ctx):
-    """FM's hover-card banner comes in one size, 10 x 2: the same banner at the card's full 14 columns"""
+def _sized(ctx, desc_name, like, size):
+    """one of FM's tiles in a size FM doesn't have it in: the template of the size `like`"""
     import copy
-    d, wide = _tile(ctx, 'PlayerReportHeaderTooltipDescription', 14, 2); _, own = _tile(ctx, 'PlayerReportHeaderTooltipDescription', 10, 2)
-    if wide or not own: return
-    tt = d.read_typetree(); wide = copy.deepcopy(own); wide['Size'] = {'x': 14, 'y': 2}
-    tt['<Configurations>k__BackingField'].append(wide); d.save_typetree(tt)
+    d, have = _tile(ctx, desc_name, *size); _, own = _tile(ctx, desc_name, *like)
+    if have or not own: return
+    tt = d.read_typetree(); new = copy.deepcopy(own); new['Size'] = {'x': size[0], 'y': size[1]}
+    tt['<Configurations>k__BackingField'].append(new); d.save_typetree(tt)
 
 
 def _place(tt, template, plan, ctx):
@@ -838,12 +838,13 @@ OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription
                  # Nathan's old profile: performance data, season and career stats straight under the attributes
                  ('PlayerPerformanceData', 'PlayerPerformanceDataTileDescription', 0, 6, 8, 4),
                  ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 8, 6, 8, 4),
-                 ('CareerStats', 'CareerStatsTileDescription', 16, 6, 4, 4),
+                 ('CareerStats', 'CareerStatsTileDescription', 16, 6, 4, 3),
                  # morale, happiness, fitness, sharpness and tactical effectiveness are in the main panel now (profile_body);
                  # below the stats: recent form, training, and happiness in full (its positives and negatives)
                  ('PlayerForm', 'PlayerFormTileDescription', 0, 10, 8, 4),
                  ('PlayerTrainingOverview', 'PlayerTrainingOverviewTileDescription', 8, 10, 8, 4),
-                 ('Happiness', 'PlayerHappinessTileDescription', 16, 10, 4, 4))
+                 ('Happiness', 'PlayerHappinessTileDescription', 16, 9, 4, 5))      # a row more than its neighbours: it lists every reason
+OVERVIEW_SIZES = (('CareerStatsTileDescription', (4, 4), (4, 3)), ('PlayerHappinessTileDescription', (4, 4), (4, 5)))      # FM has neither
 
 
 @patch(TILE_LAYOUTS, 'Player hover card and Overview: Nathan\'s old layouts')
@@ -854,13 +855,14 @@ def player_card_layouts(ctx):
     o = ctx.objs.get('PlayerReportTooltipGridComposition')
     if o:
         tt = o.read_typetree(); tmpl = next(g for g in tt['m_gridComponents'] if g['m_elementID'] == 'CoachScoutReportBlock')
-        _wide_banner(ctx); used = _place(tt, tmpl, TIP_PLAN, ctx)
+        _sized(ctx, 'PlayerReportHeaderTooltipDescription', (10, 2), (14, 2)); used = _place(tt, tmpl, TIP_PLAN, ctx)      # FM's banner comes 10 wide
         if used:
             o.save_typetree(tt); _allow(ctx, 'PlayerReportTooltipGridElementSet', used); done.append('hover card 14x8')
     else: print('SKIP: no PlayerReportTooltipGridComposition')
     o = ctx.objs.get('PlayerReportOverviewComposition-Large')
     if o:
         tt = o.read_typetree(); tmpl = next(g for g in tt['m_gridComponents'] if g['m_elementID'] == 'CareerStats')
+        for size in OVERVIEW_SIZES: _sized(ctx, *size)
         used = _place(tt, tmpl, OVERVIEW_PLAN, ctx)
         if used:
             o.save_typetree(tt); _allow(ctx, 'PlayerReportOverviewTileSet', used); done.append('overview state row')
@@ -945,22 +947,8 @@ def _remapper(t, src, parent, uid, maps, cls, name):
     return w
 
 
-def _static_label(t, dash_tree, dash_rid, parent, uid, text, cls):
-    """a text element showing fixed text, built like FM's own dash placeholder in the profile header (format function
-    aeb3536b, the string as its only argument)"""
-    from engine import arg, vs, STR_T, TL_T
-    rid = t.clone(dash_tree, dash_rid, parent, uid, classes=[cls]); d = t.sd(t.refs[rid])['data']
-    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(
-        b'\x02' + arg(STR_T, b'\x01' + vs(text.encode())) + arg(TL_T, b'\x00'))
-    d['DebugDisplay'] = text; d['name'] = ''
-    t.refs[parent]['data']['m_Children'].append({'rid': rid})
-    return rid
-
-
-# The profile's main panel as Nathan's old profile had it: positions | attributes | the player's state (average rating,
-# morale, happiness, fitness, sharpness) over the attribute radar | tactical effectiveness, traits and bans.
-PROFILE_STATE = [('Morale', 'olr-pf-morale'), ('Overall Happiness', 'olr-pf-happiness'),
-                 ('Fitness', 'olr-pf-fitness'), ('Sharpness', 'olr-pf-sharpness')]
+# The profile's main panel as Nathan's old profile had it: positions | attributes | the player's last ratings over the attribute radar (their
+# morale, happiness, fitness and sharpness stood here too until the header had them, 23 Dec) | tactical effectiveness, traits and bans.
 # FM's scouting-report block: its own "Tactical Effectiveness" title, the tactic dropdown and the player's best positions
 # (In / Out of Possession role, effectiveness bar), which is what Nathan's old profile showed. The team 4x4 tile used first
 # (13 Dec) showed the team's tactic breakdown and overflowed the column.
@@ -972,18 +960,11 @@ def profile_body(ctx):
     """FM's wide attributes block (PlayerAttributesLargeBlock, the Overview's 20x6 tile) holds six parts side by side: role
     selector, divider, attribute table, divider, an Info column (height, reputation, personality, traits, bans) and the
     attribute radar. Its container (ExpandableContentElement) sizes those six slots from its own settings, so the slots stay
-    six: the Info column's slot becomes the player's state column (average rating; morale, overall happiness, fitness and
-    sharpness as four small cards; the radar under them) and the radar's slot becomes a side column (FM's Tactical
+    six: the Info column's slot becomes the player's state column (the plugin's rating bars, the radar under them) and the radar's slot becomes a side column (FM's Tactical
     Effectiveness tile, then the traits and bans the Info column held). Height moves into the attribute table (see
-    profile_height_row); personality and reputation are in the header. Every value is FM's own: the cards copy the icon and
-    text elements of FM's morale, happiness, fitness and sharpness cells, pointed at the player."""
+    profile_height_row); personality and reputation are in the header."""
     t = ctx.tree('PlayerAttributesLargeBlock')
     if not t or t.with_class('olr-pf-state'): print('SKIP: profile block missing or already done'); return None
-    g = ctx.other(GLOBAL); from engine import Tree
-    need = ['PlayerMoraleCell', 'PlayerFitnessCell', 'PlayerSharpnessCell', 'PlayerHappinessTile_2x2_Content', 'PlayerFitnessTile_2x2',
-            'PlayerSeasonStatsTile_4x2']
-    if any(n not in ctx.objs for n in need) or 'data_display-average_rating-default-default' not in g or 'report-player-banner-max' not in g:
-        print('SKIP: profile body: source templates missing'); return None
     box = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.ExpandableContentElement']
     if len(box) != 1: print('SKIP: profile body: container not found'); return None
     box = box[0]; kids = t.children(box)
@@ -999,45 +980,12 @@ def profile_body(ctx):
     hdiv = [k for k in t.children(info) if alias(k) == 'layout-divider-solid-horizontal']
     radar = [k for k in t.children(spider_slot) if alias(k) == 'PlayerAttributesSpiderChart']
     if len(traits) != 1 or len(bans) != 1 or not hdiv or len(radar) != 1: print('SKIP: profile body: info parts not found'); return None
-    gb = Tree(g['report-player-banner-max']); dash = gb.named('DashedString')
-    if len(dash) != 1: print('SKIP: profile body: label source not found'); return None
-    src = {n: ctx.tree(n) for n in need}; avg = Tree(g['data_display-average_rating-default-default'])
-    remap_src = src['PlayerSeasonStatsTile_4x2']
-    def first(tr, typ, pick=lambda d: True):
-        return [rid for rid, r in tr.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == typ and tr.sd(r) and pick(tr.sd(r)['data'])]
-    morale_icon = first(src['PlayerMoraleCell'], 'SI.Bindable.SIImage'); morale_txt = first(src['PlayerMoraleCell'], 'SI.Bindable.SIText')
-    hap_icon = first(src['PlayerHappinessTile_2x2_Content'], 'SI.Bindable.SIImage')
-    hap_txt = first(src['PlayerHappinessTile_2x2_Content'], 'SI.Bindable.SIText',
-                    lambda d: d['TextBinding']['m_visualFunction']['m_target']['m_guid'] == 'e281793f1cc6505468b78ca3cc9222da')
-    fit_icon = first(src['PlayerFitnessCell'], 'SI.Bindable.SIImage')
-    fit_txt = first(src['PlayerFitnessTile_2x2'], 'SI.Bindable.SIText', lambda d: d['TextBinding']['m_direct']['Path']['m_path'] == 'Player.ConditionString')
-    shp_icon = first(src['PlayerSharpnessCell'], 'SI.Bindable.SIImage'); shp_txt = first(src['PlayerFitnessCell'], 'SI.Bindable.SIText')
-    avg_root = [rid for rid, r in avg.refs.items() if (avg.sd(r) or {}).get('data', {}).get('name') == 'Expect']
-    parts = [morale_icon, morale_txt, hap_icon, hap_txt, fit_icon, fit_txt, shp_icon, shp_txt, avg_root]
-    if any(len(p) != 1 for p in parts): print('SKIP: profile body: state cells not as expected', [len(p) for p in parts]); return None
-
     if len(hdiv) < 2: print('SKIP: profile body: dividers not found'); return None
 
     # the state column
     col, _ = t.add_ve(box, ['olr-pf-state'], 'OlrProfileState', 1740000001)
     row, _ = t.add_ve(col, ['olr-pf-avg'], 'OlrAvgRating', 1740000003); t.refs[col]['data']['m_Children'].append({'rid': row})
-    _static_label(t, gb, dash[0], row, 1740000005, 'Avg Rating', 'olr-pf-label')
-    rm = _remapper(t, remap_src, row, 1740000007, {'binding': 'Person.AverageRating'}, 'olr-pf-avg-value', 'OlrAvgRatingValue')
-    t.refs[rm]['data']['m_Children'].append({'rid': t.clone(avg, avg_root[0], rm, 1740000011)})
-    grid, _ = t.add_ve(col, ['olr-pf-grid'], 'OlrStateCards', 1740000101); t.refs[col]['data']['m_Children'].append({'rid': grid})
-    cards = {'olr-pf-morale': (src['PlayerMoraleCell'], morale_icon[0], src['PlayerMoraleCell'], morale_txt[0], {'binding': 'Person'}),
-             'olr-pf-happiness': (src['PlayerHappinessTile_2x2_Content'], hap_icon[0], src['PlayerHappinessTile_2x2_Content'], hap_txt[0], {'player': 'Person'}),
-             'olr-pf-fitness': (src['PlayerFitnessCell'], fit_icon[0], src['PlayerFitnessTile_2x2'], fit_txt[0], {'binding': 'Person', 'player': 'Person'}),
-             'olr-pf-sharpness': (src['PlayerSharpnessCell'], shp_icon[0], src['PlayerFitnessCell'], shp_txt[0], {'binding': 'Person'})}
-    for i, (lab, cls) in enumerate(PROFILE_STATE):
-        u = 1740000201 + i * 100
-        card, _ = t.add_ve(grid, ['olr-pf-card', cls], '', u); t.refs[grid]['data']['m_Children'].append({'rid': card})
-        _static_label(t, gb, dash[0], card, u + 2, lab, 'olr-pf-label')
-        it, ir, tt_, tr_, maps = cards[cls]
-        rm = _remapper(t, remap_src, card, u + 4, maps, 'olr-pf-card-value', '')
-        t.refs[rm]['data']['m_Children'].append({'rid': t.clone(it, ir, rm, u + 6, classes=['olr-pf-icon'])})
-        t.refs[rm]['data']['m_Children'].append({'rid': t.clone(tt_, tr_, rm, u + 8, classes=['olr-pf-value'])})
-    # the radar moves under the cards
+    # the radar moves under them
     t.refs[spider_slot]['data']['m_Children'] = [k for k in t.refs[spider_slot]['data']['m_Children'] if k['rid'] != radar[0]]
     t.refs[radar[0]]['data']['m_Parent'] = {'rid': col}; t.refs[radar[0]]['data']['m_Classes'] = ['flex-grow-class', 'olr-pf-radar']
     t.refs[col]['data']['m_Children'].append({'rid': radar[0]})
@@ -1064,8 +1012,7 @@ def profile_body(ctx):
     sett[5].update({'PredefinedSize': 420.0, 'Margin': 24.0, 'Priority': 0, 'UsePredefinedOnly': 1})
     dropped = _drop(t, _subtree(t, info) + _subtree(t, spider_slot))
     t.save()
-    return 'state column (avg rating + %d cards + radar), side column (tactical effectiveness, traits, bans)%s' % (
-        len(PROFILE_STATE), '' if dropped else ', old Info column left detached')
+    return 'state column (ratings, radar), side column (tactical effectiveness, traits, bans)' + ('' if dropped else ', old Info column left detached')
 
 
 @patch(GLOBAL, 'Player profile: height under the physical attributes')
@@ -1097,27 +1044,6 @@ def profile_height_row(ctx):
     kids.insert(kids.index({'rid': gkr[0]}), {'rid': row})   # under the physical list, before Goalkeeping and the feet
     t.save()
     return 'Height row'
-
-
-@patch(GLOBAL, 'Player profile: attribute columns boxed')
-def profile_attr_columns(ctx):
-    """Nathan 15 Dec 22:59: "box off the attributes properly - and on the player overview". The profile's attribute table
-    (AttributesTableTemplate: #Outfielder and #Goalkeeper, three columns each: Technical with Set Pieces, Mental, Physical
-    with height, goalkeeping and feet) had its columns loose in one panel. Each column gets Look's olr-attr-col (cards.uss:
-    inset panel, 1 px line, 5 px corners, 2/6 padding, as the hover card's) and is stretched so the three boxes share one
-    height. FM's gap between the columns stays between the boxes."""
-    t = ctx.tree('AttributesTableTemplate')
-    if not t or t.with_class('olr-attr-col'): print('SKIP: profile attribute columns: template not found'); return None
-    sides = t.named('Outfielder') + t.named('Goalkeeper')
-    sides = [s for s in sides if t.refs[s]['data'].get('m_FullTypeName') == 'UnityEngine.UIElements.VisualElement'
-             and any(c.startswith('frames-player-attributes') for c in t.refs[s]['data'].get('m_Classes') or [])]
-    cols = [c for s in sides for c in t.children(s)]
-    if len(sides) != 2 or len(cols) != 6 or any('flex-basis-0' not in (t.refs[c]['data'].get('m_Classes') or []) for c in cols):
-        print('SKIP: profile attribute columns: not the layout this was written for', len(sides), len(cols)); return None
-    for c in cols:
-        t.add_class(c, 'align-self-stretch'); t.add_class(c, 'olr-attr-col')
-    t.save()
-    return '6 columns boxed'
 
 
 @patch(GAMEWORLD, 'Line-up slots: "None Selected" stands out')
@@ -1175,9 +1101,7 @@ def attribute_colours(ctx):
 
 # ---------------------------------------------------------------- form cards (Outlier's own, CTRL-like data display)
 FORM_ITEM_LARGE = '6b52fcf9f1296374da163f5158070969'      # PlayerFormBarChartItemLarge (GLOBAL)
-FORM_CARD_TILES = ('PlayerFormTile_4x2', 'PlayerFormTile_4x4', 'PlayerFormTile_8x4')
-FORM_CARD = {'21:9': 110.0, '16:9': 116.0}   # 8x4 (the profile): cards side by side (date, crests and score, rating), all five in view
-FORM_CARD_HEIGHT = 80.0           # and as high as leaves room for five rows in the table under them (rework.half_row_tables)
+FORM_CARD_TILES = ('PlayerFormTile_4x2', 'PlayerFormTile_4x4')      # the wide one (8x4, the profile) is playerpage.form's
 FORM_ROW_HEIGHT = 20.0            # 4x2 (the player pop-up) and 4x4: a row for each match
 FORM_FIXED_HEIGHT_CLASS = 'data_display-graphs-tile_elements-x_y_axis-trend-neutral-tile-2x4-size-small'
 TEAM_ICON = ('TeamIcon20px', '768046c88dcfde74f85a0b2c23df54d0')
@@ -1281,15 +1205,11 @@ def form_card(ctx):
 
 @patch(GAMEWORLD, 'Form cards: form tiles list match cards')
 def form_tiles_cards(ctx):
-    """The 4x2, 4x4 and 8x4 Form tiles (player pop-up, profile Overview and elsewhere) list FM's large form item, which carries
-    the Outlier match card, instead of the small bar item. The wide tile has the cards side by side, each in a fixed slot, and
-    its list is as wide as the five of them: FM's goals, assists and average beside them have what is left, and the last card
-    was cut (Nathan 23 Dec 04:45: "Form also shouldn't be cut off or scroll"). At 16:9 there is no room for both. The
-    other two list the matches as rows, five of 20 units, with FM's faint stripe on every other one. The 2x2 tile is too small for either and keeps its bars, and so do the Last 5 Matches table cells (the small item is left alone).
+    """The 4x2 and 4x4 Form tiles (player pop-up and elsewhere) list FM's large form item, which carries
+    the Outlier match card, instead of the small bar item, as rows of 20 units, five of them, with FM's faint stripe on every
+    other one. The 2x2 tile is too small for that and keeps its bars, and so do the Last 5 Matches table cells.
     The 4x2 tile has no height for FM's goals, assists and average rating as well: they go (olr-fc-stats, cards.uss), as every
     row has its rating. "No games played", FM's words in their place for a player without a match, stay."""
-    from negotiation import _bare
-    from pitch import Inline
     done = []
     for n in FORM_CARD_TILES:
         t = ctx.tree(n)
@@ -1300,39 +1220,25 @@ def form_tiles_cards(ctx):
         d = t.sd(t.refs[lists[0]])['data']
         if not isinstance(d.get('RowTemplate'), dict) or 'm_AssetGUID' not in d['RowTemplate']:
             print('SKIP: form list row template not as expected in', n); continue
-        size = n.split('_')[-1]; wide = size == '8x4'
+        size = n.split('_')[-1]
         parent = t.refs[lists[0]]['data']['m_Parent']['rid']; framed = FORM_FIXED_HEIGHT_CLASS in (t.refs[parent]['data'].get('m_Classes') or [])
-        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD[ctx.aspect] if wide else FORM_ROW_HEIGHT
-        if wide:
-            t.add_class(lists[0], 'olr-fc-list')
-            ink = Inline(ctx, t); across = 5 * FORM_CARD[ctx.aspect] + 2.0      # 2: sizes are rounded to the screen's dots
-            for r in (parent, lists[0]):              # FM's graph frame is 56 high
-                ink.put(r, width=across, min_width=across, max_width=across, height=FORM_CARD_HEIGHT, min_height=FORM_CARD_HEIGHT, flex_grow=0, flex_shrink=0)
-            row = t.refs[parent]['data']['m_Parent']['rid']; ink.put(lists[0], padding_bottom=0.0); ink.put(row, flex_shrink=0)
-            # a player without a match: no room kept for cards, FM's "No games played" has the row. FM's own test, on the table below
-            shown = [r for r, x in t.refs.items() if (x.get('data') or {}).get('m_FullTypeName', '').endswith('SIVisible')
-                     and 'ListHasValidFixtures' in str((t.sd(x) or {}).get('data', {}).get('Binding'))]
-            if len(shown) != 1 or t.children(row)[0] != parent: print('SKIP: form table not found once in', n); continue
-            only = _bare(t, t, shown[0], row, 1750000111, [], 'OlrFormCards', at=0); t.refs[row]['data']['m_Children'].pop(1); ink.put(only, flex_shrink=0)
-            t.refs[only]['data']['m_Children'] = [{'rid': parent}]; t.refs[parent]['data']['m_Parent'] = {'rid': only}
-            ink.save()
-        else:
-            # a plain upright list, set as FM's attribute lists are
-            d.update({'Direction': 0, 'ScrollViewMode': 0, 'ItemUssClassName': '', 'AlternateRows': 1})
-            t.refs[lists[0]]['data']['m_Classes'] = ['virtualised-list--stretched', 'align-self-stretch', 'olr-fr-list']
-            if framed:                  # 4x4: every frame up to the tile's content takes the tile's width
-                t.refs[parent]['data']['m_Classes'] = ['align-self-stretch', 'margin-bottom-global-gap-regular']
-                for r in (parent, lists[0]): t.refs[r]['data']['m_RuleIndex'] = -1       # their height, written into the template
-                up = t.refs[parent]['data']['m_Parent']['rid']
-                while (t.refs[up]['data'].get('m_Classes') or []) == ['align-items-center']:
-                    t.add_class(up, 'align-self-stretch'); up = t.refs[up]['data']['m_Parent']['rid']
-        if size == '4x2' or wide and ctx.aspect == '16:9':
+        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_ROW_HEIGHT
+        # a plain upright list, set as FM's attribute lists are
+        d.update({'Direction': 0, 'ScrollViewMode': 0, 'ItemUssClassName': '', 'AlternateRows': 1})
+        t.refs[lists[0]]['data']['m_Classes'] = ['virtualised-list--stretched', 'align-self-stretch', 'olr-fr-list']
+        if framed:                  # 4x4: every frame up to the tile's content takes the tile's width
+            t.refs[parent]['data']['m_Classes'] = ['align-self-stretch', 'margin-bottom-global-gap-regular']
+            for r in (parent, lists[0]): t.refs[r]['data']['m_RuleIndex'] = -1       # their height, written into the template
+            up = t.refs[parent]['data']['m_Parent']['rid']
+            while (t.refs[up]['data'].get('m_Classes') or []) == ['align-items-center']:
+                t.add_class(up, 'align-self-stretch'); up = t.refs[up]['data']['m_Parent']['rid']
+        if size == '4x2':
             sw = t.named('HasMatches')
             if len(sw) != 1 or len(t.children(sw[0])) != 2: print('SKIP: form figures not found in', n); continue
             full = t.children(sw[0])[1]          # FM's switch shows and hides its own children: the class goes one level down
             box, _ = t.add_ve(sw[0], [], 'OlrFormStats', 1750000101); t.refs[sw[0]]['data']['m_Children'][1] = {'rid': box}
             t.refs[box]['data']['m_Children'] = [{'rid': full}]; t.refs[full]['data']['m_Parent'] = {'rid': box}; t.add_class(full, 'olr-fc-stats')
-        t.save(); done.append(size + (' cards' if wide else ' rows'))
+        t.save(); done.append(size + ' rows')
     return ', '.join(done) or None
 
 
@@ -1585,6 +1491,7 @@ import loading  # noqa: E402,F401  (the other loading screens and the passing mo
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
 import overview  # noqa: E402,F401  (the player's overview: the profile's header and the top of the pop-up)
+import playerpage  # noqa: E402,F401  (the player's Overview page under that header)
 import bubbles  # noqa: E402,F401  (rating and injury risk bubbles in one size: after every patch that copies one)
 import hands  # noqa: E402,F401  (no hand cursor over headings that can't be clicked; after the pop-up's own patches)
 import pitch  # noqa: E402,F401  (the players on the Tactics pitch)

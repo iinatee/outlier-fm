@@ -109,6 +109,16 @@ public class GuardsTests
         Assert.Equal("DATA \u00b7 900 MIN \u00b7 AGAINST 40 STRIKERS IN CAMPEONATO BRASILEIRO S\u00c9RIE A", Guards.DataCaption("ST", "", 900, 40, "Campeonato Brasileiro S\u00e9rie A", false));
     }
 
+    // Nathan 23 Dec chose the profile's Performance Data "as drawn": the same as a sentence.
+    [Fact]
+    public void TheProfileSaysItAsASentence()
+    {
+        Assert.Equal("664 minutes, against 22 attacking mids in your league (Eredivisie)", Guards.ProfileCaption("AM", "", 664, 22, "Eredivisie", true));
+        Assert.Equal("900 minutes, against 40 attacking mids in their league (Premier League), by ST measures", Guards.ProfileCaption("AM", "ST", 900, 40, "Premier League", false));
+        Assert.Equal("Minutes not known, against 17 goalkeepers in your league (small sample)", Guards.ProfileCaption("GK", null, -1, 17, "", true));
+        Assert.Equal("1 minute, against 40 strikers in Campeonato Brasileiro S\u00e9rie A", Guards.ProfileCaption("ST", "", 1, 40, "Campeonato Brasileiro S\u00e9rie A", false));
+    }
+
     // The header has room for the best and the weakest measure beside it (Hover.FillSteps: 1,040 units, 6.9 a character here,
     // about 510 for the rest) for our league and for most others.
     [Theory]

@@ -34,7 +34,7 @@ internal static class ProfileFill
     private static int _misses;
     private static float _h, _fitH, _fitSince;
     private static int _fitTries;
-    private const float MinH = 140f, MaxH = 220f;
+    private const float MinH = 140f, MaxH = 230f;
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly List<object> Keep = new();
     private static readonly List<VisualElement> Hidden = new();
@@ -196,16 +196,16 @@ internal static class ProfileFill
         _panel = new VisualElement { name = PanelName };
         _panel.pickingMode = PickingMode.Ignore;
         _panel.style.flexGrow = 1;
-        _panel.style.marginLeft = 12; _panel.style.marginRight = 12; _panel.style.marginTop = 6; _panel.style.marginBottom = 12;
-        _panel.style.paddingLeft = 14; _panel.style.paddingRight = 14; _panel.style.paddingTop = 10; _panel.style.paddingBottom = 12;
-        _panel.style.backgroundColor = KeyFindings.Hex(0x121921);
-        KeyFindings.Border(_panel, 1, KeyFindings.Hex(0x2B3644));
-        KeyFindings.Radius(_panel, 6);
-        _host.hierarchy.Add(_panel);
-        if (_full)
+        // 23 Dec (as drawn): in the Performance Data tile no box within the tile's own
+        if (!_full)
         {
-            _panel.style.marginLeft = 0; _panel.style.marginRight = 0; _panel.style.marginTop = 2; _panel.style.marginBottom = 4;
+            _panel.style.marginLeft = 12; _panel.style.marginRight = 12; _panel.style.marginTop = 6; _panel.style.marginBottom = 12;
+            _panel.style.paddingLeft = 14; _panel.style.paddingRight = 14; _panel.style.paddingTop = 10; _panel.style.paddingBottom = 12;
+            _panel.style.backgroundColor = KeyFindings.Hex(0x121921);
+            KeyFindings.Border(_panel, 1, KeyFindings.Hex(0x2B3644));
+            KeyFindings.Radius(_panel, 6);
         }
+        _host.hierarchy.Add(_panel);
         float h = _fitH > 0 ? _fitH : Estimate();
         var d = Content(h);
         if (d == "no template") { _fitting = false; }
@@ -228,19 +228,21 @@ internal static class ProfileFill
             note.style.marginBottom = 6;
         }
         _h = h;
-        var d = Hover.Fill(_panel, _values, Keep, h, _pool);
+        var d = Hover.Fill(_panel, _values, Keep, h, _pool, Wide());
         _body = _panel.childCount > 0 ? _panel[_panel.childCount - 1] : null;   // Fill adds the body last
         return d;
     }
 
-    // The strip's height before layout: the host's content height less the panel's margins (full 2 + 4, else 6 + 12),
-    // borders (2), padding (10 + 12), the header row (about 29 + 6) and FM's note when shown (about 21).
+    private static float Wide() { try { float w = _host.contentRect.width; return float.IsNaN(w) ? 0f : w; } catch { return 0f; } }
+
+    // The strip's height before layout: the host's content height less the header row (about 33 + 8), and where the panel has
+    // a box of its own its margins (6 + 12), borders (2), padding (10 + 12) and FM's note (about 21).
     private static float Estimate()
     {
         float hh = float.NaN;
         try { hh = _host.contentRect.height; } catch { }
-        if (float.IsNaN(hh) || hh < 100f) return _full ? 176f : 160f;
-        float est = hh - (_full ? 6f : 18f) - 2f - 22f - 35f - (_full ? 0f : 21f);
+        if (float.IsNaN(hh) || hh < 100f) return _full ? 210f : 160f;
+        float est = hh - 41f - (_full ? 0f : 18f + 2f + 22f + 21f);
         return Mathf.Floor(Mathf.Clamp(est, MinH, MaxH));
     }
 
@@ -277,7 +279,7 @@ internal static class ProfileFill
             _panel.style.opacity = StyleKeyword.Null;
             if (_notes++ < 16)
                 Out.Line(laidOut
-                    ? $"profilefill: strip fitted: body {_h:0} px high, box content {cr.height:0.#} with the body starting {bl.y - cr.y:0.#} down, {avail - _h:0.#} px spare, {_fitTries} rebuild(s), pizza R {62f * _h / 176f:0.#}"
+                    ? $"profilefill: strip fitted: body {_h:0} px high, box content {cr.height:0.#} with the body starting {bl.y - cr.y:0.#} down, {avail - _h:0.#} px spare, {_fitTries} rebuild(s), pizza R up to {62f * _h / 176f:0.#}"
                     : "profilefill: strip shown unfitted (no layout within a second)");
         }
         catch (Exception e)

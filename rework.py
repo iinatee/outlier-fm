@@ -1001,29 +1001,35 @@ def fixture_match_report_colours(ctx):
 # Player profile Season Stats: the competition column (grow 1) got ~144 USS px ("Champions Le...", "Johan Cruijff S...")
 # while eleven auto-width stat columns spread ~72 USS px each over a ~777 px table. Stat columns get fixed widths that
 # fit header and values (516 px), so the competition name takes the remaining ~260.
-SEASON_STATS_COLS = {'total-apps': 52, 'gls': 40, 'asts': 40, 'expected-goals': 48, 'expected-assists': 48, 'pens': 44,
-                     'player-of-match': 44, 'yellow': 40, 'red': 40, 'shots-on-target-percentage': 72, 'average-rating': 56}
+# 23 Dec (Nathan: "Also needs some outlier polish"): 260 still cut "CONMEBOL World Cup Qualifiers" and "Dutch Second Division", so
+# the stat columns are as wide as their longest figure and heading (470), and a goalkeeper's, never fixed before, are too.
+SEASON_STATS_COLS = {'total-apps': 52, 'gls': 34, 'asts': 34, 'expected-goals': 46, 'expected-assists': 46, 'pens': 40,
+                     'player-of-match': 40, 'yellow': 32, 'red': 32, 'shots-on-target-percentage': 60, 'average-rating': 54}
+SEASON_KEEPER_COLS = {'total-apps': 52, 'clean-sheets': 44, 'conceded': 44, 'saves-held': 44, 'saves-tipped': 44, 'saves-parried': 44,
+                      'penalties-saved': 44, 'player-of-match': 40, 'yellow': 32, 'red': 32, 'average-rating': 54}
 # Fixture Schedule list: opposition and competition both grew, so "UEFA Champions League L..." was cut beside short
 # club names. Opposition fixed at 200 (longest seen "Borussia Dortmund" + crest ~175), the long date at 125.
 CAL_FIXTURE_COLS = {'opposition': (200, 0.0)}
 # Previous Meetings 8x4 (A1214-S03, dump s03-pm-stadium): stadium 158 cut "Parkstad Limburg Stadion" (~170 needed);
 # competition 238 had ~60 spare. Same 616 total.
 PREV_MEET_COLS = {'stadium': 180, 'competition': 216}
-# Profile Career Stats (A1214-S06, A2 shot 08): FM's default year column cut "30-33" to "30-..." with the tile a third empty.
-CAREER_YEAR_W = 80
+# Profile Career Stats (A1214-S06, A2 shot 08): FM's default year column cut "30-33" to "30-..." with the tile a third empty; at 80 it
+# and the figures left "Roda JC Kerkrade" cut (23 Dec). Now the club has what these leave, about 175 units.
+CAREER_COLS = {'year': 56, 'total-apps': 44, 'goals': 38, 'clean-sheets': 38, 'assists': 38, 'player-of-the-match': 40}
 
 
 @patch(TABLE_VIEWS, 'Season stats and Fixture Schedule list: names whole (fixed stat columns, competition takes the rest)')
 def names_whole_tables(ctx):
     n = 0
-    for view in ('PlayerSeasonStatsTileLargeOutfieldTableViewSettings', 'PlayerSeasonStatsTileOutfieldTableViewSettings'):
+    for view, want in [(f'PlayerSeasonStatsTile{size}{who}TableViewSettings', cols) for size in ('Large', '')
+                       for who, cols in (('Outfield', SEASON_STATS_COLS), ('Goalkeeper', SEASON_KEEPER_COLS))]:
         o = ctx.objs.get(view)
         if not o: print('SKIP: no', view); continue
         tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']
-        if not set(SEASON_STATS_COLS) <= {c['m_columnID'] for c in cols}:
+        if not set(want) <= {c['m_columnID'] for c in cols}:
             print('SKIP:', view, 'is not the column set this was written for'); continue
         for c in cols:
-            w = SEASON_STATS_COLS.get(c['m_columnID'])
+            w = want.get(c['m_columnID'])
             if w is None: continue
             m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); m['m_growWeight'] = 0.0
             n += 1
@@ -1070,8 +1076,8 @@ def names_whole_tables(ctx):
         if not o: print('SKIP: no', view); continue
         tt = o.read_typetree()
         for c in tt['m_tableView']['m_tableConfig']:
-            if c['m_columnID'] == 'year':
-                m = c['m_columnMetadata']; m['m_widthOverride'] = float(CAREER_YEAR_W); m['m_minWidthOverride'] = float(CAREER_YEAR_W); n += 1
+            w = CAREER_COLS.get(c['m_columnID'])
+            if w: m = c['m_columnMetadata']; m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(w); n += 1
         o.save_typetree(tt)
     return f'{n} columns' if n else None
 
@@ -1602,14 +1608,12 @@ def _fixed_rows(t, want, size, old=None):
     return n if n == want else -n
 
 
-@patch(GAMEWORLD, 'Previous Meetings and profile Form tables end on whole rows')
+@patch(GAMEWORLD, 'Previous Meetings table ends on whole rows')
 def half_row_tables(ctx):
-    """A5 S27 family (dumps s41-prev, s41-form). PreviousMeetingsTile_8x4 (Fixture Schedule): rows 52 in a 240 px list =
-    4.6 rows; rows 48 = five whole rows. PlayerFormTile_8x4 (profile Form): two tables with no row size (FM default
-    ~30) in a 134.5 px list = 4.45 rows; rows 27.5 under the lower cards of patches.form_tiles_cards = all five (Nathan 23 Dec
-    04:45: "Form also shouldn't be cut off or scroll"; four rows of 33.5 before)."""
+    """A5 S27 family (dump s41-prev). PreviousMeetingsTile_8x4 (Fixture Schedule): rows 52 in a 240 px list =
+    4.6 rows; rows 48 = five whole rows. (The profile's Form is playerpage.form's.)"""
     done = []
-    for name, want, size, old in (('PreviousMeetingsTile_8x4', 1, 48.0, 52.0), ('PlayerFormTile_8x4', 2, 27.5, 0.0)):
+    for name, want, size, old in (('PreviousMeetingsTile_8x4', 1, 48.0, 52.0),):
         t = ctx.tree(name)
         if not t: print('SKIP: no', name); continue
         n = _fixed_rows(t, want, size, old)
