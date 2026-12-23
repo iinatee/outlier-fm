@@ -21,6 +21,14 @@ def test_at_16_9_fms_screens_stay():
     assert MINE and all(isinstance(fn(Ctx()), engine.Unused) for _, _, fn in MINE)
 
 
+def test_any_one_screen_can_be_left_as_fms(monkeypatch):
+    class Ctx: aspect = '21:9'
+    for screen in ('Team instructions', 'Player instructions', 'Tactics', 'Set Pieces', 'Penalties', 'Opposition'):
+        monkeypatch.setattr(tactics, 'AS_FM', (screen,))
+        its = [fn for _, name, fn in MINE if name.startswith(screen + ':')]
+        assert its and all(isinstance(fn(Ctx()), engine.Unused) for fn in its)
+
+
 def test_every_class_has_a_rule_and_every_rule_is_used():
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read() + open(os.path.join(ROOT, 'plugin', 'Outlier', 'InstructionData.cs'), encoding='utf-8').read()
     rules = re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'tactics.uss'), encoding='utf-8').read(), flags=re.S)

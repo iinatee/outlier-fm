@@ -28,7 +28,7 @@ internal static class SetPieceNames
     // from Fade's hook on FM turning a switch
     public static void Turned(BindableSwitchElement turner)
     {
-        if (_errors > 5 || turner.name != Turner) return;
+        if (_errors > 5 || turner.name != Turner || !Settings.On("SetPieceNames")) return;
         var te = turner.Q(Name, (string)null)?.TryCast<TextElement>();
         if (te == null) return;              // nobody
         _last = 0f; _next = 0f;

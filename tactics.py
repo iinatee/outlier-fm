@@ -73,9 +73,15 @@ def around(width, colour, radius=None):
 def inset(v, h=None): h = v if h is None else h; return dict(padding_top=v, padding_bottom=v, padding_left=h, padding_right=h)
 
 
+# Screens to leave as FM's own, by the start of their patches' names: 'Team instructions', 'Player instructions', 'Tactics' (the header),
+# 'Set Pieces', 'Penalties', 'Opposition'. None of them needs another.
+AS_FM = ()
+
+
 def wide(name, bundle=GAMEWORLD):
     """a patch for 21:9: at 16:9 the page is 1,680 units wide and keeps FM's tiles"""
-    def reg(fn): patch(bundle, name)(functools.wraps(fn)(lambda ctx: fn(ctx) if ctx.aspect == '21:9' else Unused('21:9 only so far'))); return fn
+    def why(ctx): return '21:9 only so far' if ctx.aspect != '21:9' else "left as FM's" if name.startswith(tuple(a + ':' for a in AS_FM)) else None
+    def reg(fn): patch(bundle, name)(functools.wraps(fn)(lambda ctx: Unused(why(ctx)) if why(ctx) else fn(ctx))); return fn
     return reg
 
 

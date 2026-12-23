@@ -33,7 +33,7 @@ internal static class InstructionData
     // from Fade's hook on FM turning a switch
     public static void Turned(BindableSwitchElement turner)
     {
-        if (_errors > 5 || turner.name != Switch) return;
+        if (_errors > 5 || turner.name != Switch || !Settings.On("InstructionsChart")) return;
         var host = turner.hierarchy.parent?.Q(Place, (string)null);
         if (host == null || (_host != null && _host.Pointer == host.Pointer)) { _look = 0; return; }
         Drop(); _host = host; _look = _next = 0;
@@ -122,6 +122,7 @@ internal static class InstructionData
 
     private static void Build()
     {
+        BlackBox.Made("instructiondata");
         _lens = League.LensVersion;
         try { _panel?.RemoveFromHierarchy(); _waitBox?.RemoveFromHierarchy(); } catch { }
         _waitBox = null; _wait = null; Keep.Clear();
