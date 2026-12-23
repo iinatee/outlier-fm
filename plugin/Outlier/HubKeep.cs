@@ -146,6 +146,15 @@ internal static class HubKeep
         try { LetGo(__instance.TryCast<BindableSwitchElement>()); } catch (Exception e) { Fault(e); }
     }
 
+    // The switch is off the screen, or another has come, and FM never let go of it: were it to come back, a part still kept would stand
+    // beside the screen with its bit taken away, and the page would be empty.
+    private static void Forget()
+    {
+        try { if (Kept.Count > 0 && _switch != null) LetGo(_switch.TryCast<BindableSwitchElement>()); } catch (Exception e) { Fault(e); }
+        Kept.Clear();
+        Opened.Clear();
+    }
+
     private static void LetGo(BindableSwitchElement sw)
     {
         var all = new List<KeyValuePair<int, VisualElement>>(Kept);
@@ -173,11 +182,11 @@ internal static class HubKeep
         if (sw == null || sw.panel == null)
         {
             // off the screen: FM lets go of it by itself, or brings it back as it is
-            if (_switch != null && _switch.panel == null && sw == null) { Kept.Clear(); Opened.Clear(); _switch = null; }
+            if (_switch != null && _switch.panel == null && sw == null) { Forget(); _switch = null; }
             _since = 0f;
             return;
         }
-        if (_switch == null || _switch.Pointer != sw.Pointer) { Kept.Clear(); Opened.Clear(); _switch = sw; _since = 0f; int open = Expand.TabOnScreen(); if (open >= 0) Opened.Add(open); }
+        if (_switch == null || _switch.Pointer != sw.Pointer) { Forget(); _switch = sw; _since = 0f; int open = Expand.TabOnScreen(); if (open >= 0) Opened.Add(open); }
         if (Opened.Contains(Ready[0]) && Opened.Contains(Ready[1]) || !Settings.On("GraphOrder")) return;
         float now = Time.realtimeSinceStartup;
         if (!sw.areAncestorsAndSelfDisplayed || Expand.TileOpen || CompStats.HubOn || MatchMode.Live) { _since = 0f; return; }
