@@ -427,9 +427,8 @@ internal static class Fade
 
     public static void Tick()
     {
-        Flow.Tick();
-        Steps();
-        Beneath.Tick(Time.realtimeSinceStartup);   // after the fades: what covers the main screen is there by now
+        try { Flow.Tick(); Steps(); }
+        finally { Beneath.Tick(Time.realtimeSinceStartup); }   // after the fades: what covers the main screen is there by now. Whatever failed in them, it comes back
     }
 
     // Is this page, something it is in or something in it held or fading?
