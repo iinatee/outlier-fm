@@ -547,18 +547,19 @@ internal static class OppShape
         }, true, null, 40);
     }
 
-    private static string Told(Facts f) => string.Join(", ", f.Men.Select(m => $"{m.Shown} {(m.Leads.Count > 0 ? "KEY " + OppPlan.Leads(m.Leads, 400f) : Words(m, 400f).Text)}"));
+    private static string Told(Facts f) => string.Join(", ", f.Men.Select(m => $"{m.Shown} {(m.Leads.Count > 0 ? "KEY " + OppPlan.Leads(m.Leads, 400f).Text : Words(m, 400f).Text)}"));
 
     // The words under a man: what he is their key man for, in gold; else what he leads the team in; else, quieter, the
     // measure he stands highest in in his league; else his minutes
     private static (string Text, float Size, Color Ink) Words(Man m, float room)
     {
-        if (m.Leads.Count > 0) return (OppPlan.Leads(m.Leads, room), 11f, KeyInk);
+        if (m.Leads.Count > 0) { var (t, z) = OppPlan.Leads(m.Leads, room); return (t, z, KeyInk); }
         var h = m.Has;
         if (h == null || h.Waits) return ("", 11f, Muted);
         if (h.Tops.Count > 0) { var x = League.Measures[h.Tops[0].I]; var (t, z) = OppPlan.LeadLine(x.Key, x.Label, room); return (t, z, Text); }
         if (h.Best >= 0) { var x = League.Measures[h.Best]; var (t, z) = OppPlan.BestLine(x.Key, x.Label, h.Pct, room); return (t, z, Muted); }
-        return (h.Mins < 0 ? "" : h.Mins.ToString("#,0", CultureInfo.InvariantCulture) + (h.Mins == 1 ? " min" : " mins"), 11f, Muted);
+        var (mt, mz) = OppPlan.Fit(room, h.Mins < 0 ? "" : h.Mins.ToString("#,0", CultureInfo.InvariantCulture) + (h.Mins == 1 ? " min" : " mins"));
+        return (mt, mz, Muted);
     }
 
     private static void Say(Man m, bool late)
@@ -691,10 +692,8 @@ internal static class OppShape
     // card; over the picture or the name: what is known here), and under his name what he leads them in or is best at (Words).
     private static string Eleven(VisualElement pe, List<Man> men, float w, float h)
     {
-        // (a line that isn't a key man's is worded to the room his name leaves, so one that comes late moves nothing)
-        const float bold = 0.68f * 12f;
-        var at = OppPlan.LineUp(men.Select(m => m.Pos).ToList(), w, h,
-            men.Select(m => Math.Max(m.Shown.Length * bold, OppPlan.Leads(m.Leads, OppPlan.MaxRoom).Length * 0.6f * 11f)).ToList());
+        // (the line under a name is worded to the room there, so one that comes late moves nothing)
+        var at = OppPlan.LineUp(men.Select(m => m.Pos).ToList(), w, h, men.Select(m => m.Shown).ToList());
         Color ink = Ink();
         const float D = OppPlan.Disc;
         for (int i = 0; i < men.Count; i++)
@@ -721,8 +720,9 @@ internal static class OppShape
             words.pickingMode = PickingMode.Position;
             lab.Add(words);
             float room = a.Room;
-            var nl = Lbl(words, m.Shown, OppPlan.TextSize(m.Shown, room, true, 12f, 11f, 10f), Hex(0xF1F4F7), true);
-            Clip(nl); nl.style.maxWidth = room; nl.style.unityTextAlign = TextAnchor.MiddleCenter;
+            // never cut, never with dots: OppPlan gave it the room it needs
+            var nl = Lbl(words, m.Shown, a.Size, Hex(0xF1F4F7), true);
+            nl.style.height = OppPlan.NameLine; nl.style.whiteSpace = WhiteSpace.NoWrap; nl.style.flexShrink = 0; nl.style.unityTextAlign = TextAnchor.MiddleCenter;
             var kl = m.Line = Lbl(words, "", 11, Muted);
             m.Room = room;
             Clip(kl); kl.style.maxWidth = room; kl.style.unityTextAlign = TextAnchor.MiddleCenter; kl.style.marginTop = -OppPlan.Tuck;
@@ -757,7 +757,7 @@ internal static class OppShape
             }
             Tip.Add(disc, tip); Tip.Add(words, tip);
         }
-        return string.Join(", ", men.Where(m => m.Leads.Count > 0).Select(m => $"{m.Shown} ({OppPlan.Leads(m.Leads, 400f)})"));
+        return string.Join(", ", men.Where(m => m.Leads.Count > 0).Select(m => $"{m.Shown} ({OppPlan.Leads(m.Leads, 400f).Text})"));
     }
 
     // FM's sign for an injury: a white cross on red
@@ -792,7 +792,7 @@ internal static class OppShape
                 string label = League.Measures[at].Label;
                 i.Row(label.EndsWith("%") ? $"Their best {LowerFirst(label)}" : $"Their most {LowerFirst(label)} a 90", Num(v), Text);
             }
-            if (h.Best >= 0) i.Row("Stands highest in", $"{League.Measures[h.Best].Label}, {OppPlan.Nth(h.Pct)} percentile");
+            if (h.Best >= 0) i.Row("Stands highest in", $"{League.Measures[h.Best].Label}, {OppPlan.Nth(Math.Min(99, h.Pct))} percentile");
             if (h.Score is { } sc) i.Row("Data score", sc.ToString(CultureInfo.InvariantCulture));
             if (h.Mins >= 0) i.Row("Minutes", h.Mins.ToString("#,0", CultureInfo.InvariantCulture));
             var note = new List<string>();
