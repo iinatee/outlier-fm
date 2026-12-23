@@ -64,8 +64,9 @@ BUDGET = {
     'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
                                       # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
-    'template_growth_total': 440,     # elements all templates may gain together (13 Dec: 58; 22 Dec: 233, and the player overview's
-                                      # 187, which stand in place of other templates' own: see REPLACES)
+    'template_growth_total': 520,     # elements all templates of a bundle may gain together (13 Dec: 58; 22 Dec: 233, and the player
+                                      # overview's 187, which stand in place of other templates' own: see REPLACES; 23 Dec: 465 with the
+                                      # tactics screens, which are pages opened one at a time, no rows of a list)
 }
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
