@@ -140,6 +140,7 @@ internal static class MatchLoadFade
             PitchNames.NewSave();   // 0.10.23
             InstructionData.NewSave(); TeamFigures.NewSave();
             SetPieceNames.NewSave();
+            PitchStill.NewSave();   // 0.15
             Faces.NewSave(opened);
         }
         catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }
