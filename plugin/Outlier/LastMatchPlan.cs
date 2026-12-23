@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Outlier;
 
-// Data Hub > Last Match as drawn (Nathan 23 Dec 2026 20:11, Fm Skin/datahub/graphs-0190/last-match.png): where everything on its
+// Data Hub > Last Match as drawn (Nathan 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200): where everything on its
 // graphs stands and what the one sentence under each says. Plain numbers and text only (LastMatchTests.cs); LastMatch.cs draws.
 internal static class LastMatchPlan
 {
@@ -52,6 +52,13 @@ internal static class LastMatchPlan
         if (at < 0) return "";
         string who = title.Substring(at + 3).Trim();
         return who.Length > 3 && who == who.ToUpperInvariant() ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(who.ToLowerInvariant()) : who;
+    }
+
+    // The heading over the other team's map, short where their name has no room
+    internal static string WherePlayed(string them, float room)
+    {
+        string s = $"WHERE {them.Trim().ToUpperInvariant()} PLAYED";
+        return them.Trim() == "" || s.Length * 9.2f > room ? "WHERE THEY PLAYED" : s;
     }
 
     // ---- pass map: one line for a pair, both ways together ----

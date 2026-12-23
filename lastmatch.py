@@ -1,11 +1,15 @@
-"""Data Hub > Last Match as Nathan chose it on 23 Dec 2026 at 20:11 ("Build it as drawn", Fm Skin/datahub/graphs-0190/last-match.png):
-the page's head in one line, two wide graphs over five equal ones, each graph as large as its tile with one sentence under it. FM's
+"""Data Hub > Last Match as Nathan chose it on 23 Dec 2026 at 22:55 ("Build it as drawn", Fm Skin/datahub/last-match-0200/last-match-v2.png):
+the page's head in one line, two wide graphs over four large ones (where we played, where they played, how we passed, where we shot
+from), down to the page's foot, each graph as large as its tile with one sentence under it. FM's
 elements, figures and tooltips stay; the drawing on them is the plugin's (LastMatch.cs), which knows them by the names given here:
-  olr-lm-<graph>     the graph itself (xg, mom, pass, avg, heat, zones, shot)
+  olr-lm-<graph>     the graph itself (xg, mom, pass, heat, zones, shot)
+  olr-lm-lines       one line right under a pitch: the shares by thirds, the key of the passes, of the shots
   olr-lm-foot        the room for the sentence, with FM's own text in it where it has one
   olr-lm-home, -away FM's texts with the two clubs' names, out of sight, for the keys
 Everything is written into the templates (pitch.Inline), which costs the sheets nothing. 21:9 only: at 16:9 the page scrolls through
 FM's own arrangement. Imported in patches.py."""
+import copy
+
 from engine import GAMEWORLD, TILE_LAYOUTS, Tree, Unused, patch
 from negotiation import _box, _copy, _kind, _move, _parent
 from pitch import PROPS, Inline
@@ -13,10 +17,13 @@ from popup import Unexpected, _cut, _data, _dress, _only, _open, _set, _shown
 
 UID = 1812000001
 LAYOUT = 'DataHubLastMatchKeyFindingsGridComposition-Large'
-WIDE, SMALL = 10, 4                                                             # of 20 columns
-PLACES = {'xgGraph': (0, 0, WIDE), 'MatchMomentum': (WIDE, 0, WIDE), 'PassMaps': (0, 4, SMALL), 'AveragePositionsMapTile': (4, 4, SMALL),
-          'HeatMaps': (8, 4, SMALL), 'ActionZonesMap': (12, 4, SMALL), 'ShotMap': (16, 4, SMALL)}
+WIDE, SMALL = 10, 5                                                             # of 20 columns
+TOP, LOW = 4, 5                                                                 # the most rows each half may grow to: 4 + 5 in the page's nine
+PLACES = {'xgGraph': (0, 0, WIDE), 'MatchMomentum': (WIDE, 0, WIDE), 'HeatMaps': (0, 4, SMALL), 'ActionZonesMap': (5, 4, SMALL),
+          'PassMaps': (10, 4, SMALL), 'ShotMap': (15, 4, SMALL)}
+OUT = 'AveragePositionsMapTile'                                                 # the pass map has the players where they stood on average already
 FOOT, LINES = 9.0, 41.0                                                         # over the sentence; two lines of it
+KEY = 20.0                                                                      # the line right under a pitch
 CLEAR = (0.0, 0.0, 0.0, 0.0)
 FLAT = dict(margin_top=0.0, margin_bottom=0.0, margin_left=0.0, margin_right=0.0, padding_top=0.0, padding_bottom=0.0, padding_left=0.0,
             padding_right=0.0, background_color=CLEAR)
@@ -24,17 +31,25 @@ FILL = dict(FLAT, flex_grow=1, flex_shrink=1, align_self='stretch')
 PROPS.setdefault('flex-wrap', 131086)
 
 
-@patch(TILE_LAYOUTS, 'Last Match: two wide graphs over five equal ones')
+@patch(TILE_LAYOUTS, 'Last Match: two wide graphs over four large ones')
 def places(ctx):
     if ctx.aspect != '21:9': return Unused("FM's arrangement at 16:9")
     o = ctx.objs.get(LAYOUT)
     if o is None: raise Unexpected('no layout for Last Match')
     tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
-    if sorted(by) != sorted(PLACES): raise Unexpected(f'its parts are {sorted(by)}')
+    if sorted(by) != sorted([*PLACES, OUT]): raise Unexpected(f'its parts are {sorted(by)}')
+    tt['m_gridComponents'] = [g for g in tt['m_gridComponents'] if g['m_elementID'] != OUT]
     for k, (x, y, w) in PLACES.items():
         g = by[k]; g['m_location'].update(x=x, y=y, width=w, height=4)
-        g['m_minSize'].update(x=min(g['m_minSize']['x'], w), y=4)
-    o.save_typetree(tt); return f'{len(PLACES)} graphs'
+        g['m_minSize'].update(x=w, y=4); g['m_maxSize'].update(y=LOW if y else TOP)   # FM shares out spare columns and rows between them
+    o.save_typetree(tt)
+    # the page has 24 columns: six for each of the four, where FM takes another of its pass maps, with its list of players
+    d = ctx.objs.get('PassMaps_TilesGridElementDescription')
+    if d is None: raise Unexpected('no pass map tiles')
+    dt = d.read_typetree(); all_ = dt['<Configurations>k__BackingField']
+    small, wide = (_only([c for c in all_ if (c['Size']['x'], c['Size']['y']) == at], 'a pass map') for at in ((4, 4), (6, 4)))
+    for k in ('Asset', 'AssetRef', 'Type'): wide[k] = copy.deepcopy(small[k])
+    d.save_typetree(dt); return f'{len(PLACES)} graphs'
 
 
 # ---------------------------------------------------------------- one tile
@@ -66,6 +81,10 @@ class Tile:
         _dress(self.t, text, ['body-sm', 'global-text-secondary', 'align-self-stretch-class']); self.name(text, 'olr-lm-says')
         self.css.put(text, white_space='normal', text_align='upper-left', margin_top=0.0, margin_bottom=0.0); return f
 
+    def line(self, parent):
+        """one line under the pitch, over the sentence"""
+        r = _box(self.t, parent, [], 'olr-lm-lines', self._id()); self.css.put(r, height=KEY, margin_top=8.0, flex_shrink=0, align_self='stretch')
+
     def names(self, parent, home, away):
         """the two clubs' names, there to be read by the plugin and not to be seen"""
         b = _box(self.t, parent, [], 'olr-lm-names', self._id()); self.css.put(b, position='absolute', width=1.0, height=1.0, overflow='hidden', opacity=0)
@@ -88,24 +107,15 @@ def pass_map(ctx):
     if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'PassMaps_4x4'); t = b.t; m = b.one('FMPassMapPanel'); _cut(t, b.alias('PassMapsFixture')); frame = _parent(t, _parent(t, m))
     b.fill(m, _parent(t, frame)); b.name(m, 'olr-lm-pass'); _set(t, m, Orientation=1, HideRareConnections=1)
-    src = b.like('PassMaps_4x6'); b.foot(frame, (src, _said(src, 'PassMap.TeamMatchVisualisationData.PerformanceSummary')))
+    src = b.like('PassMaps_4x6'); b.line(frame); b.foot(frame, (src, _said(src, 'PassMap.TeamMatchVisualisationData.PerformanceSummary')))
     b.save(); return 'lies down'
-
-
-@patch(GAMEWORLD, 'Last Match: average positions lie down')
-def average(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
-    b = Tile(ctx, 'AveragePositionsMapTile_4x4'); t = b.t; m = b.one('FMAveragePositionsMap'); _cut(t, b.alias('DataHubAverage'))
-    hold = _parent(t, _parent(t, m)); _cut(t, _only((k for k in t.children(hold) if k != _parent(t, m)), 'direction of play'))
-    b.fill(m, _only(t.named('average-position-4x4'), 'the map')); b.name(m, 'olr-lm-avg'); _set(t, m, Orientation=1); b.foot(_parent(t, hold))
-    b.save(); return 'lie down'
 
 
 @patch(GAMEWORLD, 'Last Match: the heat map lies down')
 def heat(ctx):
     if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'HeatMaps_4x4'); t = b.t; m = b.one('FMHeatMap'); _cut(t, b.alias('DataHubHeatMapsFixture')); frame = _parent(t, _parent(t, m))
-    b.fill(m, _parent(t, frame)); b.name(m, 'olr-lm-heat'); _set(t, m, Orientation=1); b.foot(frame); b.save(); return 'lies down'
+    b.fill(m, _parent(t, frame)); b.name(m, 'olr-lm-heat'); _set(t, m, Orientation=1); b.line(frame); b.foot(frame); b.save(); return 'lies down'
 
 
 @patch(GAMEWORLD, "Last Match: action zones without FM's key and arrows")
@@ -116,17 +126,17 @@ def zones(ctx):
         if k != _parent(t, m): _cut(t, k)
     b.fill(m, _only(t.named('Data'), 'the graph')); b.name(m, 'olr-lm-zones'); _set(t, m, Orientation=1); b.css.put(_only(t.named('Data'), 'the graph'), **FILL)
     x = b.like('xgGraphTile_8x4'); like = _said(x, 'xgstory.HomeTeam.Name')
-    b.names(hold, (x, like, 'fixture.HomeTeam.Name'), (x, like, 'fixture.AwayTeam.Name')); b.foot(_parent(t, hold)); b.save(); return 'the graph alone'
+    b.names(hold, (x, like, 'fixture.HomeTeam.Name'), (x, like, 'fixture.AwayTeam.Name')); b.line(_parent(t, hold)); b.foot(_parent(t, hold)); b.save(); return 'the graph alone'
 
 
-@patch(GAMEWORLD, 'Last Match: the shot map in the last of the five tiles')
+@patch(GAMEWORLD, 'Last Match: the shot map in the last of the four tiles')
 def shots(ctx):
     if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'ShotMapTile_4x4'); t = b.t; m = _only(t.named('ShotMap4x4'), 'the shot map'); frame = _parent(t, _parent(t, m))
     for k in t.children(frame):
         if k != _parent(t, m): _cut(t, k)
     b.fill(frame, _parent(t, _parent(t, frame))); room = _box(t, frame, [], 'olr-lm-shot', b._id(), 0); b.css.put(room, **FILL); _move(t, _parent(t, m), room)
-    src = b.like('ShotMapTile_8x4'); b.foot(frame, (src, _said(src, 'shotmapreference.PerformanceSummaryExtended'))); b.save(); return 'fits five in a row'
+    src = b.like('ShotMapTile_8x4'); b.line(frame); b.foot(frame, (src, _said(src, 'shotmapreference.PerformanceSummaryExtended'))); b.save(); return 'fits four in a row'
 
 
 def _wide(b, chart, side, text, home, away, cut=()):
@@ -185,6 +195,9 @@ def head(ctx):
     css.put(says, text_align='upper-center', white_space='normal', align_self='stretch')
     grids = t.with_class('margin-top-global-gap-large')
     for g in grids: css.put(g, margin_top=6.0)
+    # and the graphs get all the page has left: until 0.19 they were as high as FM's eight rows, over an empty strip
+    css.put(fix, flex_grow=1); css.put(_only(t.named('KeyFindings'), 'the graphs'), flex_grow=1, flex_shrink=1)
+    css.put(_parent(t, _only(t.named('KeyFindings'), 'the graphs')), flex_grow=1, flex_shrink=1)
     css.save(); t.save(); return f'in one line, {len(grids)} grids nearer'
 
 
