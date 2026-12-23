@@ -14,7 +14,7 @@ nothing.
 import copy
 import struct
 
-from engine import ASSET_T, DATA_COLLECTIONS, GAMEWORLD, GLOBAL, GP_T, STR_T, Tree, patch, vs
+from engine import ASSET_T, DATA_COLLECTIONS, GAMEWORLD, GLOBAL, GP_T, STR_T, Tree, load, patch, vs
 from matchday import MATCH
 from negotiation import _bare, _copy, _kind, _move, _parent, _texts
 from overview import Build, _args, _fn, _swap_arg
@@ -404,3 +404,68 @@ def score(ctx):
     ink.put(figures, height=None, margin_top=0.0, **_pad(0))
     for r in t.children(figures): ink.put(r, font_size=22.0, **_pad(0, 2), **_gap())
     ink.save(); t.save(); return True
+
+
+@patch(GAMEWORLD, 'Match > Tactics during a match: its pages as parts of the same bar')
+def tactics_tabs(ctx):
+    t = _open(ctx, 'TopBarTacticsButtonGroup'); ink = Inline(ctx, t); group = _only(t.named('ButtonGroup'), 'pages')
+    if _data(t, group)['GroupStyle'] != 1: raise Unexpected('another style')
+    _set(t, group, GroupStyle=2)                            # FM's row of joined buttons: the page on show filled, a hover on the rest
+    _swap(t, group, ['largetabs']); _frame(ink, group, flex_direction='row', **_gap())
+    pages = t.children(group)
+    if len(pages) != 4: raise Unexpected(f'{len(pages)} pages')
+    for r in pages: _segment(ink, r, last=r == pages[-1])
+    for r in _all(t, group):
+        cls = _classes(t, r)
+        if _in_tip(t, r): continue
+        if _kind(t, r) == 'SIText': ink.put(r, font_size=21.0, white_space='nowrap', flex_shrink=0)
+        elif 'margin-right-4' in cls: ink.put(r, width=24.0, height=24.0, margin_right=9.0, flex_shrink=0)
+    ink.save(); t.save(); return True
+
+
+@patch(GLOBAL, 'Match > Changes waiting for a break in play: in the bar')
+def waiting(ctx):
+    t = _open(ctx, 'MatchTacticPendingChanges'); ink = Inline(ctx, t); box = _only(t.named('notifications-toast-default-default'), 'box')
+    ink.put(_parent(t, box), width=None, max_width=2000.0, align_items='flex-start')
+    row, line, edit, undo = t.children(box); _frame(ink, box, flex_direction='row', width=None, max_width=2000.0, **_pad(0), **_gap())
+    _cut(t, line); ink.put(row, padding_left=17.0, padding_right=20.0, border_right_width=1.5, border_right_color=SEAM)
+    ink.put(_only(t.named('game-concepts-tactic-primary_medium'), 'icon'), width=28.0, height=28.0)
+    what, when = t.named('text'); ink.put(what, font_size=19.0); ink.put(when, font_size=15.0)
+    for r in (edit, undo): _segment(ink, r, last=r == undo); ink.put(t.children(r)[0], width=23.0, height=23.0)
+    ink.save(); t.save(); return True
+
+
+# ---------------------------------------------------------------- the pages round a match: one row, the club's colour under it
+@patch(GAMEWORLD, "Match pages > Header: badge, club and page in one row, the club's colour under it")
+def pages_head(ctx):
+    t = _open(ctx, 'TopBarMatchFlow'); b = Build(ctx, t); b.uid = UID + 1000; ink = Inline(ctx, t)
+    colours = _only((x for x in (Tree(o) for o in load(ctx.src, MATCH).objects if o.type.name == 'MonoBehaviour' and o.peek_name() == 'Scoreboard') if x.named('EFLShared')), 'coloured scoreboard')
+    bar, info, back = (_only(t.named(n), n) for n in ('TopBar', 'TeamInfo', 'history-buttons-visible')); setter = t.children(info)[0]
+    row, below = _only(t.named('non-phone'), 'words'), _only(t.named('BottomInfo'), 'line below'); title = _only((r for r in t.children(row) if _kind(t, r) == 'SIText'), 'title')
+    ink.put(bar, height=64.0, align_items='center'); ink.put(info, height=64.0); ink.put(back, height=48.0, **_gap(0, 8, 0, 8))
+    ink.put(setter, width=58.0, height=58.0, max_width=58.0, **_gap(0, 14, 0, 6)); ink.put(t.children(setter)[0], width=58.0, height=58.0)
+    # who he plays and in which competition is on every one of these pages already
+    _cut(t, below); ink.put(row, flex_direction='row', align_items='center')
+    club = b.text(row, 'team.Name', 'body-lg-regular', 'global-text-secondary'); ink.put(club, font_size=26.0, white_space='nowrap', flex_shrink=0, **_gap()); _move(t, club, row, 0)
+    line = b.box(row, name='OlrHeadLine', at=1); ink.put(line, width=1.5, height=40.0, background_color=LINE, flex_shrink=0, **_gap(0, 20, 0, 20))
+    _swap(t, title, ['thematic-lg'], ['fm-universe-20px']); ink.put(title, font_size=34.0, white_space='nowrap', flex_shrink=0, **_gap())
+    strip = _bare(t, colours, _only(colours.named('HomeTeam'), 'colours'), bar, b._id(), [], 'OlrHeadColour'); d = _data(t, strip); f = _fn(d['BindFunction'])
+    f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(b'team.KitHome.BackgroundColour')))
+    d['PrimaryColorDataLink'] = {'m_path': 'team.KitHome.BackgroundColour'}; d['SecondaryColorDataLink'] = {'m_path': 'team.KitHome.ForegroundColour'}
+    ink.put(strip, position='absolute', left=-8.0, bottom=-10.0, width=3400.0, height=4.0); _set(t, strip, pickingMode=1)
+    ink.put(b.box(strip, name='OlrHeadStrip'), flex_grow=1)
+    ink.save(); t.save(); return True
+
+
+def _next(name):
+    def change(ctx):
+        t = _open(ctx, name); found = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'dashboard-hud-continue_button-default']
+        r = _only(found, 'continue button'); t.add_class(r, 'olr-match-larger')
+        for k in t.named('tactic') if name == 'TeamTalkHeaderPanel' else ():      # its neighbour, clear of the larger button
+            ink = Inline(ctx, t); t.add_class(k, 'olr-match-larger'); ink.put(k, margin_right=88.0); ink.save()
+        t.save(); return True
+    return change
+
+
+for _b, _n in ((MATCH, 'TeamNewsPanel'), (MATCH, 'TeamTalkHeaderPanel'), (MATCH, 'TunnelInterviewPanel'), (GAMEWORLD, 'PostMatchNewsPanelTitle'), (GAMEWORLD, 'PostMatchTunnelInterviewPanel')):
+    patch(_b, f"Match pages > {_n}: the button that goes on, at a match's size")(_next(_n))
