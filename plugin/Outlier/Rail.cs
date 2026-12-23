@@ -18,7 +18,9 @@ namespace Outlier;
 //  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
 //  * Our club's figures, muted at the right of their rows and after two of the tabs (they were beside the rows of FM's
 //    drop-down menus): players, next match, budgets, contracts ending; injured and out on loan. Placed over free room, so
-//    nothing moves when one arrives; the whole of it is in the row's tooltip.
+//    nothing moves when one arrives.
+//  * 0.14: every row, bookmark and button of the list has a tooltip (RailCards.cs: what it says; RailRead.cs: the facts; RailTip.cs:
+//    how it looks). One look for the whole list, and only while the mouse is on it.
 //  * Messages: how many are unread, in a small red pill (0.10.23).
 //  * The bookmarks are FM's own list, under the main pages (navigation.py). It takes the height that is left and scrolls; when
 //    its rows need less, it gets just that.
@@ -76,6 +78,8 @@ internal static class Rail
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         Menus.Turned();
         RecruitPages.Moved();
+        RailRead.Moved();
+        _left = _over; Tip.Again();                       // it would lie over the page just opened
     }
 
     // Every screen FM opens comes by here before its first frame (Fade.PanelPostfix).
@@ -94,11 +98,12 @@ internal static class Rail
 
     private static void Take(VisualElement bar, VisualElement rail)
     {
+        Tip.Gone(_rail);
         _bar = bar; _rail = rail; _recent = null; _tabs = null; _height = _free = _want = -1f; Shown.Clear();
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
-        _on = false; _parts = 0; Rows.Clear(); TabTags.Clear();
+        _on = false; _parts = 0; Rows.Clear(); Mains.Clear(); TabTags.Clear(); _over = _left = "";
         Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
     }
@@ -118,6 +123,15 @@ internal static class Rail
         if (_pages == null || _list == null) Note("the bookmarks were not found under the pages: no recent pages");
         else Marks.Take(_marks, _list);                  // 0.12: in categories
         Facts();
+        if (Settings.On("ListTips"))
+        {
+            foreach (var (button, key) in RailCards.Pages)
+            {
+                var frame = _rail.Q(button, (string)null)?.Q(null, "olr-nav-main");
+                if (frame?.Q(null, "portal-text")?.TryCast<TextElement>() is { } says) Mains.Add((key, frame, says)); else Note(button + " was not found: no tooltip there");
+            }
+            Tip.Add(_rail, null, Told, true);
+        }
     }
 
     private static void Set()
@@ -158,7 +172,7 @@ internal static class Rail
         {
             _lookAt = now + LookEvery;
             Set();
-            if (_rail.panel == null) { _rail = _bar = _recent = _tabs = _pages = _marks = _list = _nameEnd = null; return; }
+            if (_rail.panel == null) { Tip.Gone(_rail); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = _nameEnd = null; return; }
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
@@ -168,6 +182,7 @@ internal static class Rail
             Figures();
         }
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
+        if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
 
     private static void LoneTab()
@@ -213,7 +228,7 @@ internal static class Rail
 
     // ---- our club's figures ------------------------------------------------------------------------------------------
 
-    private sealed class Row { public MenuFacts.Fact[] Facts; public string[] What; public VisualElement Frame; public TextElement Name; public Label Tag; public Func<(string Short, string What, string Whole)?> Ours; public bool Pill; }   // Ours: Outlier's own figure, before FM's
+    private sealed class Row { public MenuFacts.Fact Fact; public VisualElement Frame; public TextElement Name; public Label Tag; public Func<string> Ours; public bool Pill; }   // Ours: Outlier's own figure, before FM's
     private static readonly List<Row> Rows = new();
     private static readonly Dictionary<IntPtr, (TextElement Name, Label Tag)> TabTags = new();
     private static readonly Color Muted = new(0.56f, 0.61f, 0.67f);
@@ -221,26 +236,67 @@ internal static class Rail
     private static void Facts()
     {
         Rows.Clear(); TabTags.Clear();
-        void Put(string button, MenuFacts.Fact[] facts, params string[] what) => One(button, null, facts, what);
-        void One(string button, Func<(string, string, string)?> ours, MenuFacts.Fact[] facts, string[] what)
+        void Put(string button, MenuFacts.Fact fact, Func<string> ours = null)
         {
             var frame = _rail.Q(button, (string)null)?.Q(null, "olr-nav-main");
             var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
             if (name == null) { Note(button + " was not found: no figure there"); return; }
             var tag = Tag(frame, 12f);
             tag.style.right = 16; tag.style.top = 0; tag.style.bottom = 0;
-            var r = new Row { Facts = facts, What = what, Frame = frame, Name = name, Tag = tag, Ours = ours };
-            Rows.Add(r);
-            Tip.Add(frame, _rail, (_, __) => Info(r));
+            Rows.Add(new Row { Fact = fact, Frame = frame, Name = name, Tag = tag, Ours = ours });
         }
-        Put("OlrMessagesButton", new[] { MenuFacts.Fact.Unread }, "Messages");
+        Put("OlrMessagesButton", MenuFacts.Fact.Unread);
         if (Rows.Count > 0) Pill(Rows[0]);
-        Put("SquadButton", new[] { MenuFacts.Fact.Players, MenuFacts.Fact.Injured, MenuFacts.Fact.OnLoan }, "Squad", "Injuries", "On loan");
-        Put("OlrFixturesButton", new[] { MenuFacts.Fact.NextMatch }, "Next match");
-        Put("OlrScoutingButton", new[] { MenuFacts.Fact.ScoutingBudget }, "Scouting budget");
-        Put("OlrPlannerButton", new[] { MenuFacts.Fact.Ending }, "Contracts");
-        One("RecruitmentButton", RecruitPages.TargetsBeside, Array.Empty<MenuFacts.Fact>(), Array.Empty<string>());
-        One("OlrTransfersButton", RecruitPages.DealsBeside, new[] { MenuFacts.Fact.TransferBudget }, new[] { "Transfer budget" });
+        Put("SquadButton", MenuFacts.Fact.Players);
+        Put("OlrFixturesButton", MenuFacts.Fact.NextMatch);
+        Put("OlrScoutingButton", MenuFacts.Fact.ScoutingBudget);
+        Put("OlrPlannerButton", MenuFacts.Fact.Ending);
+        Put("RecruitmentButton", MenuFacts.Fact.None, RecruitPages.TargetsBeside);
+        Put("OlrTransfersButton", MenuFacts.Fact.TransferBudget, RecruitPages.DealsBeside);
+    }
+
+    // ---- the tooltips (0.14) -----------------------------------------------------------------------------------------
+
+    private static readonly List<(string Key, VisualElement Frame, TextElement Name)> Mains = new();
+    private static string _over = "", _left = "";        // the row the mouse is on; the one its tooltip was taken away from, until the mouse has been elsewhere
+    private static Rect _where;
+    private static RailCard _said; private static string _saidOf = ""; private static float _saidAt;
+
+    // What a main page is called in the list, by its key
+    private static string NameOf(string key) { foreach (var m in Mains) if (m.Key == key) return m.Name.text; return ""; }
+
+    // local: the mouse in the list
+    private static Tip.Info Told(Vector2 local, Rect _)
+    {
+        var at = _rail.LocalToWorld(local);
+        string row = ""; Rect where = default; Func<RailCard> card = null;
+        if (_on && !Marks.Busy)
+        {
+            foreach (var (key, frame, name) in Mains)
+            {
+                var b = frame.worldBound;
+                if (!b.Contains(at)) continue;
+                row = key; where = b; card = () => RailCards.Page(key, name.text, RailRead.Now());
+                break;
+            }
+            if (card == null && Marks.On) (row, where, card) = Marks.Told(at, NameOf);
+        }
+        if (row != _left) _left = "";
+        _over = row; _where = where;
+        if (card == null || _left != "") { _saidOf = ""; return null; }
+        float now = Time.realtimeSinceStartup;
+        if (_saidOf != row || now - _saidAt > 0.25f) { _said = card(); _saidOf = row; _saidAt = now; }      // not for each step of the mouse
+        return _said == null ? null : new Tip.Info { Card = _said, Beside = new Vector2(_rail.worldBound.xMax, where.center.y) };
+    }
+
+    // Every frame while the mouse is on a row: a press takes its tooltip away (a page opens, a category folds, FM's cog opens its
+    // panel there), and it may come back once the mouse has been elsewhere
+    private static void Mouse()
+    {
+        if (_over == "") return;
+        var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player);
+        if (!_where.Contains(new Vector2(at.x, at.y))) { _over = _left = ""; return; }
+        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); }
     }
 
     private static Label Tag(VisualElement at, float size)
@@ -263,21 +319,13 @@ internal static class Rail
         s.display = DisplayStyle.None;
     }
 
-    private static Tip.Info Info(Row r)
-    {
-        var i = new Tip.Info { Title = r.Name.text };
-        if (r.Ours?.Invoke() is { } o) i.Row(o.What, o.Whole);
-        for (int k = 0; k < r.Facts.Length; k++) { string s = Menus.Beside(r.Facts[k], true); if (s != "") i.Row(r.What[k], s); }
-        return i.Rows.Count > 0 ? i : null;
-    }
-
     private static void Say(Label l, string s) { if (l.text != s) l.text = s; }
 
     private static void Figures()
     {
         foreach (var r in Rows)
         {
-            string s = r.Ours?.Invoke()?.Short ?? (r.Facts.Length > 0 ? Menus.Beside(r.Facts[0], false) : "");
+            string s = r.Ours?.Invoke() ?? (r.Fact == MenuFacts.Fact.None ? "" : Menus.Beside(r.Fact));
             // a name in another language may need the room
             float free = r.Frame.layout.width - Around - r.Name.layout.width - 8f;
             Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f + (r.Pill ? 10f : 0f) > free ? "" : s);
@@ -302,7 +350,7 @@ internal static class Rail
                 TabTags[e.Pointer] = t = (name, tag);
             }
             var f = t.Name.text switch { "Medical Centre" => MenuFacts.Fact.Injured, "Loans" => MenuFacts.Fact.OnLoan, _ => MenuFacts.Fact.None };
-            Say(t.Tag, f == MenuFacts.Fact.None ? "" : Menus.Beside(f, false));
+            Say(t.Tag, f == MenuFacts.Fact.None ? "" : Menus.Beside(f));
         }));
     }
 

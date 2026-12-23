@@ -21,7 +21,7 @@ CLUB_MAP = 'ClubManagerGlobalNavigationMap'
 P, S, T, R, G, C = 'PortalSubtabs', 'SquadSubtabs', 'TacticsSubtabs', 'RecruitmentSubtabs', 'TrainingSubtabs', 'ClubSubtabs'
 
 # FM's own words, by their number in its language files, so that they follow the game's language
-HOME, MORE, BUDGETS, FIXTURES = 14167, 23937, 4467, 45713
+HOME, MORE, FIXTURES = 14167, 23937, 45713
 # FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
 # give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
 YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
@@ -38,25 +38,49 @@ def flat(where, name):
     return ('flat', where, name)
 
 
+def alone(where, name):
+    """a page FM lists with pages under it, without them"""
+    return ('alone', where, name)
+
+
+def hidden(*pages):
+    """pages that get no tab: the main page has a tile that opens each (Nathan, 23 Dec 13:14: "Take off all of them", for the tabs
+    that only repeat the page). They stay in the map, where FM looks an open page up to light its row in the list"""
+    return ('hidden', pages)
+
+
+# const.False is a constant of FM's own
+NEVER = {'m_binding': {'m_path': 'const.False'}, 'm_mode': 0, 'm_invert': 0, 'm_operator': 0, 'm_value': 0}
+
+
+def never(e):
+    """FM's entry e with a condition that never holds: FM leaves such a tab out of the bar, and still finds its page in the map
+    (PanelSubtabsList.AppendToTypedValueList asks the conditions, ContainsPanelID does not)"""
+    e = copy.deepcopy(e); v = e['PropertyValue']; e['ChildList'] = []
+    v['m_conditionGates'] = [copy.deepcopy(NEVER)]; v['m_conditionArgs'] = []; v['m_isPossiblePrimaryOverride'] = 0
+    return e
+
+
 # (key, FM's word for it, FM's picture for it, its pages). A page is (FM's list, its name there, the name in its drop-down).
 # The first page is the one the main page opens on. A page FM lists with pages under it keeps them, as a menu.
 SEASON = (
     ('Home', HOME, (P, 'Overview')),
     ('Messages', None, (P, 'Messages')),
-    ('Fixtures', FIXTURES, (P, 'Calendar', 'Fixture Schedule (Tab)'), (P, 'Calendar', 'General (Tab)'), (P, 'Calendar', 'Go On Holiday')),
-    ('Competitions', None, flat(P, 'Competitions')),
-    ('News', None, flat(P, 'News')),
+    ('Fixtures', FIXTURES, (P, 'Calendar', 'Fixture Schedule (Tab)'), (P, 'Calendar', 'General (Tab)'), hidden((P, 'Calendar', 'Go On Holiday'))),
+    ('Competitions', None, (P, 'Competitions', 'Overview')),        # one page: each competition opens from its card (rework.py competitions_open)
+    ('News', None, (P, 'News', 'News Home'), hidden(*((P, 'News', n) for n in ('For You', 'Around The World', 'Competitions Hub', 'Transfer Hub')))),
 )
 TEAM = (
     ('Squad', 39998, (S, 'First Team', 'First Team'), (S, 'Overview (Club)'), (S, 'Youth Team 1'), (S, 'Youth Team 2'), (S, 'Youth Team 3'),
-     (S, 'Loans'), (S, 'Dynamics'), (S, 'Dynamic FMC'), (G, 'Medical Centre'),
+     (S, 'Loans'), (S, 'Dynamics'), (S, 'Dynamic FMC'), alone(G, 'Medical Centre'),
+     hidden(*((G, 'Medical Centre', n) for n in ('Risk Assessment', 'Recently Returned', 'PlayerSummary', 'Season Summary'))),
      menu(MORE, (S, 'First Team', 'Squad Registration'), (S, 'First Team', 'Captains'), (S, 'First Team', 'Squad Numbers'),
           (S, 'First Team', 'Discipline'), (S, 'First Team', 'Internationals'))),
     ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions')),
-    ('Training', 40024, (G, 'Overview'), (P, 'Calendar', 'Training (Tab)'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
-     (G, 'Intensity'), (G, 'Tactical Effectiveness'), (G, 'Coach Assignments')),
+    ('Training', 40024, (G, 'Overview'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
+     (G, 'Intensity'), (G, 'Coach Assignments'), hidden((P, 'Calendar', 'Training (Tab)'), (G, 'Tactical Effectiveness'))),
     ('DataHub', None, (T, 'Data Hub')),
-    ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), (S, 'Youth Setup', 'Youth Candidates')),
+    ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), hidden((S, 'Youth Setup', 'Youth Candidates'))),
 )
 TRANSFERS = (
     ('Targets', TARGETS, (R, 'Overview (Club)'), (R, 'Club Shortlist'), (R, 'Scouting ', 'Not Interested List')),
@@ -72,7 +96,7 @@ CLUB = (
     ('Club', 40001, (C, 'Overview'), (C, 'Club Profile'), (C, 'Club History'), (C, 'Club Vision'), (C, 'Supporters')),
     ('Finances', None, (C, 'Finances', 'Overview'), (C, 'Finances', 'Wages'), (C, 'Finances', 'Income'), (C, 'Finances', 'Expenditure'),
      (C, 'Finances', 'Sponsorship'), (C, 'Finances', 'Debts and Loans'),
-     menu(BUDGETS, (C, 'Finances', 'Transfer Budgets'), (C, 'Finances', 'Wage Budgets'), (C, 'Finances', 'Scouting Budgets')),
+     hidden(*((C, 'Finances', f'{n} Budgets') for n in ('Transfer', 'Wage', 'Scouting'))),
      menu(MORE, (C, 'Finances', 'Summary'), (C, 'Finances', 'Projections'), (C, 'Finances', 'FFP'), (C, 'Finances', 'League Specific'), (C, 'Finances', 'Clauses'))),
     ('Staff', None, (C, 'Staff'), (C, 'Staff FMC'), (C, 'Responsbilities'), (R, 'Staff Recruitment')),
     ('Career', None, flat(P, 'Career')),
@@ -85,6 +109,7 @@ LEFT_OUT = {
     (P, 'Calendar (Unemployed)'), (P, 'Player Database'), (P, 'Shortlists'), (P, 'Staff Recruitment'),    # unemployed
     (S, 'Overview (International)'), (S, 'Youth Setup (Int)'), (R, 'Overview (Int)'), (R, 'Scout Reports (Int)'), (R, 'Scouting Focuses (Int)'),
     (R, 'Planner (Nation)'), (R, 'International Squad Reg'), (R, 'International Finals Squad Reg'), (R, 'National Shortlist'),    # national team
+    (G, 'Medical Centre', 'Current Injuries'),    # Medical Centre itself
     (P, 'News', 'Competitions Hub (Unemployed)'), (R, 'Scouting ', 'Recruitment Focus (Nation)'),
     (S, 'First Team', 'Tactics'), (S, 'First Team', 'Medical Centre'), (S, 'First Team', 'Fixture Schedule (Tab)'),   # links to pages kept elsewhere
     (S, 'Youth Setup', 'Youth Team 1'),
@@ -92,6 +117,10 @@ LEFT_OUT = {
     # page too (Nathan, 23 Dec: 00:49 on the Tactics drawing, 00:51 "Move both" for the other two)
     (T, 'Tactics Feedback'), (S, 'Dynamics', 'Squad Feedback'), (R, 'Transfers', 'Recruitment Feedback'),
     (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
+    # a tab for each competition, beside a page that shows a card for each (Nathan, 23 Dec 12:49: "The tabs themselves; I'd always
+    # just click into the competition I want"). Both have room for eight. FM marks these tabs as links, so its competition pages
+    # never counted as part of this group: they keep their own tabs.
+    *((P, 'Competitions', f'Comp {n}') for n in range(1, 9)),
 }
 
 
@@ -140,12 +169,14 @@ def plan(lists):
             v = head['PropertyValue']; v['m_displayValue'] = {'GameID': p[1]}; v['m_isHyperlink'] = 1; v['m_isPossiblePrimaryOverride'] = 0
             v['m_conditionGates'] = []; v['m_conditionArgs'] = []
             return [(head, kids)]
+        if p[0] == 'hidden': return [(never(lists.find(*k)), []) for k in p[1]]
+        if p[0] == 'alone': return [(lists.find(*p[1:]), [])]
         if p[0] == 'flat': return [(k, []) for k in lists.kids(p[1], lists.find(p[1], p[2]))]
         e = lists.find(*p)
         return [(e, [k for k in lists.kids(p[0], e) if (*p, k['name']) not in LEFT_OUT] if len(p) == 2 else [])]
     out = []
     for key, label, *pages in MAIN:
-        nodes = [n for p in pages for n in node(p) if (p[0] == 'menu' or (n[0]['name'] and not _skip(p, n[0])))]
+        nodes = [n for p in pages for n in node(p) if (p[0] in ('menu', 'hidden', 'alone') or (n[0]['name'] and not _skip(p, n[0])))]
         parent = pages[0]
         if label is None: label = lists.find(parent[1], parent[2])['PropertyValue']['m_displayValue']['GameID'] if parent[0] == 'flat' else lists.find(*parent[:2])['PropertyValue']['m_displayValue']['GameID']
         out.append((key, label, nodes))
@@ -180,8 +211,8 @@ def _new_object(env, like, path_id):
 # (MenuBody: SquadScreen and RecruitmentScreen among them), so SquadScreen stands here although First Team comes first in its
 # row; the plugin opens that first page (Rail.cs), as FM's own start-page setting would. RecruitmentScreen is Targets itself.
 KNOWN_BY = {'Squad': (S, 'Overview (Club)')}
-RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Training', 'Training (Tab)'): 42632, ('Targets', 'Overview (Club)'): TARGETS,
-          ('Scouting', 'Scout Reports'): SCOUTING, ('Transfers', 'Transfer Activity'): DEALS}   # Calendar, Training Schedule
+RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Targets', 'Overview (Club)'): TARGETS,
+          ('Scouting', 'Scout Reports'): SCOUTING, ('Transfers', 'Transfer Activity'): DEALS}   # Calendar
 
 # the same pages as objects in FM's ui-panelids bundle (27.2.1; the installer only runs on versions it knows)
 PANELS = {
@@ -459,6 +490,29 @@ def side_list(ctx):
     _bookmarks(b)
     for t in (m, p, s, o): t.save()
     return f'{len(pages)} main pages in {len(SECTIONS)} groups, the bookmarks under them'
+
+
+@patch(GLOBAL, "Navigation: the open tab's line is as wide as its words")
+def tab_line(ctx):
+    """Nathan, 23 Dec 12:48: "Slightly tidy the underline." The line was the foot of the tab's box, 13 wider than the words on both
+    sides, and words in a tab with a menu stood a little higher than the others. The line is FM's own strip under the words now,
+    which each kind of tab has (plain, with a menu, on a phone). A plain tab keeps the strip beside its row of words; it goes
+    inside, as in the others, so that one rule places all three"""
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    t = ctx.tree('SecondaryTabButton')
+    if not t: print('SKIP: SecondaryTabButton not found'); return None
+    kind = lambda r: t.refs[r]['data'].get('m_FullTypeName', '').rsplit('.', 1)[-1]
+    strips = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName') and kind(r) == 'SIStyleSetter' and [kind(k) for k in t.children(r)] == ['SIGradient']]
+    if len(strips) != 3: print(f'SKIP: tab line: {len(strips)} strips, not 3'); return None
+    for r in strips:
+        up = t.refs[r]['data']['m_Parent']['rid']
+        if kind(up) == 'SIButton':
+            row = t.children(up)[0]
+            if t.children(up) != [row, r] or kind(row) != 'VisualElement': print('SKIP: tab line: the plain tab has changed'); return None
+            t.refs[up]['data']['m_Children'] = [{'rid': row}]; t.refs[row]['data']['m_Children'].append({'rid': r}); t.refs[r]['data']['m_Parent'] = {'rid': row}
+        else: t.add_class(up, 'align-self-stretch')                     # as tall as the plain tab's row: words and line at one height
+        t.add_class(r, 'olr-tab-line')
+    t.save(); return '3 kinds of tab'
 
 
 @patch(GAMEWORLD, "Set Piece Analysis: its four graphs fill the row")

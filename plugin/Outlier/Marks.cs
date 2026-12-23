@@ -29,7 +29,7 @@ internal static class Marks
     private static readonly Color Name = Hex(0xC9D3DE), Quiet = Hex(0xA9B3C0), Count = Hex(0x7E8A99), Lit = Hex(0x26364A), Edge = Hex(0x9DB9DA), Ground = Hex(0x121922), None = new(0, 0, 0, 0);
 
     private static MarkBook _book;
-    private static VisualElement _marks, _fmList, _plus, _box, _line, _fade;
+    private static VisualElement _marks, _fmList, _plus, _cog, _box, _line, _fade;
     private static ScrollView _sv;
     private static Label _meas;
     private static readonly List<object> Keep = new(), RowKeep = new(), MenuKeep = new();
@@ -73,8 +73,7 @@ internal static class Marks
     {
         CloseMenu(); EndEdit(false); EndDrag();
         try { _box?.RemoveFromHierarchy(); _plus?.RemoveFromHierarchy(); _fmList?.style.SetDisplay(true); } catch { }
-        foreach (var e in Els) Tip.Gone(e);
-        _marks = _fmList = _plus = _box = _line = _fade = null; _sv = null; _meas = null; _down = null; _rows = new(); Els.Clear(); Texts.Clear(); Keep.Clear(); RowKeep.Clear();
+        _marks = _fmList = _plus = _cog = _box = _line = _fade = null; _sv = null; _meas = null; _down = null; _rows = new(); Els.Clear(); Texts.Clear(); Keep.Clear(); RowKeep.Clear();
     }
 
     private static void SetDisplay(this IStyle s, bool on) => s.display = on ? DisplayStyle.Flex : DisplayStyle.None;
@@ -107,7 +106,7 @@ internal static class Marks
                 g.MoveTo(new Vector2(r.center.x, r.center.y - 4.5f)); g.LineTo(new Vector2(r.center.x, r.center.y + 4.5f)); g.Stroke();
             }, Keep);
             Slots.Click(_plus, () => Safe(AddMenu), Keep);
-            Tip.Add(_plus, _marks, (_, __) => _menu != null ? null : new Tip.Info { Title = "Bookmark this page, or add a category" });
+            _cog = head.hierarchy.childCount > 0 ? head.hierarchy[head.hierarchy.childCount - 1] : null;
             head.hierarchy.Insert(Math.Max(0, head.hierarchy.childCount - 1), _plus);     // before FM's cog
         }
         _box = new VisualElement { name = "olr-marks" };
@@ -234,7 +233,6 @@ internal static class Marks
         string what = string.Join("\n", rows.Select(r => r.Mark == null ? $"{r.Group}\t{_book.Groups[r.Group].Name}\t{_book.Groups[r.Group].Shut}\t{r.Count}" : r.Mark + "\t" + Words(r.Mark)));
         if (what == _drawn || _down != null) return;
         _drawn = what; _rows = rows; _lit = null;
-        foreach (var e in Els) Tip.Gone(e);
         _sv.contentContainer.Clear(); Els.Clear(); Texts.Clear(); RowKeep.Clear(); _line = null;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -280,7 +278,7 @@ internal static class Marks
         into.Add(c);
     }
 
-    // A long name gets smaller before it is cut off; one that is cut off all the same is whole in its tooltip
+    // A long name gets smaller before it is cut off; one that is cut off all the same is whole in its tooltip (Told)
     private static bool Fit()
     {
         float wide = _box.layout.width;
@@ -295,7 +293,6 @@ internal static class Marks
             if (size != full) l.style.fontSize = size;
             if (need * size / full <= room + 0.5f) continue;
             l.text = MarkBook.Fit(t, s => Wide(s, size, bold) <= room);
-            Tip.Add(Els[i], _marks, (_, __) => new Tip.Info { Title = t });
         }
         return true;
     }
@@ -304,6 +301,26 @@ internal static class Marks
     {
         _meas.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
         return _meas.MeasureTextSize(t, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * size / _meas.resolvedStyle.fontSize * (bold ? 1.06f : 1f);
+    }
+
+    // ---- the tooltips (0.14, Rail.Told) ----------------------------------------------------------------------------------------------
+
+    // A menu is open, a name is being typed or a bookmark dragged: none then
+    internal static bool Busy => _menu != null || _edit != null || _down is { Moving: true };
+
+    // What the mouse is on among the bookmarks: which, where it stands and what there is to say of it
+    internal static (string Row, Rect Where, Func<RailCard> Card) Told(Vector2 at, Func<string, string> page)
+    {
+        if (_plus != null && _plus.worldBound.Contains(at)) return ("+", _plus.worldBound, RailCards.Plus);
+        if (_cog != null && _cog.worldBound.Contains(at)) return ("cog", _cog.worldBound, () => RailCards.Cog(_module == null ? -1 : Fms.Count, _module?.m_allBookmarksList?.m_value?.m_bookmarks?.Count ?? -1));
+        if (_book == null || !_sv.worldBound.Contains(at) || _sv.verticalScroller.worldBound.Contains(at)) return ("", default, null);
+        int i = RowAt(at);
+        if (i < 0 || i >= _rows.Count) return ("", default, null);
+        var r = _rows[i]; var where = Els[i].worldBound;
+        if (r.Mark == null) return ("group " + r.Group, where, () => RailCards.Group(_book.Groups[r.Group].Name, r.Count, _book.Groups[r.Group].Shut));
+        if (!There(r.Mark)) return ("", default, null);
+        if (!MarkBook.Own(r.Mark)) return (r.Mark, where, () => RailCards.Mark(uint.Parse(r.Mark), Words(r.Mark), page, RailRead.Now()) ?? new RailCard { Name = Words(r.Mark) });
+        return (r.Mark, where, () => { var p = _book.Pages[r.Mark]; return RailCards.Own(p.Title, MarkBook.About(p), p.Args.Any(a => a.Kind == 'm'), p.Lacks == null ? null : MarkBook.Word(p.Lacks) ?? ""); });
     }
 
     // The bookmark whose page is open

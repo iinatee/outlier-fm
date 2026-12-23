@@ -50,7 +50,8 @@ internal static class Program
     private static IEnumerable<Label> Labels(VisualElement e) => e.All().OfType<Label>().Where(l => l.Shown && l.text != "" && !l.style.Has("color", new Color(0, 0, 0, 0)));
     private static VisualElement Box => _root.Q("olr-marks", null); private static VisualElement Menu => _root.Q("olr-marks-menu", null);
     private static List<string> Rows() => Box.Q("unity-content-container", null).Kids.Where(k => k.Classes.Contains("olr-mark")).Select(k => string.Join(" ", k.Kids.OfType<Label>().Select(l => l.text))).ToList();
-    private static VisualElement RowOf(string t) => Labels(Box).First(l => l.text == t || Tip.Tips.TryGetValue(l.Up, out var f) && f(default, default).Title == t).Up;
+    private static VisualElement RowOf(string t) => Labels(Box).First(l => l.text == t || l.text.Split('…') is { Length: 2 } cut && t.StartsWith(cut[0]) && t.EndsWith(cut[1])).Up;      // "Borussia Mön…: Overview"
+    private static RailCard CardAt(Vector2 p) => Marks.Busy ? null : Marks.Told(p, Named).Card?.Invoke();
     private static ScrollView Sv => Box.All().OfType<ScrollView>().First();
     // where a row is, once it is scrolled into view as he would
     private static Vector2 Mid(string t) { var r = RowOf(t); if (r.Box.yMin < Sv.Box.yMin) Sv.scrollOffset = new Vector2(0, Sv.scrollOffset.y - (Sv.Box.yMin - r.Box.yMin)); else if (r.Box.yMax > Sv.Box.yMax) Sv.scrollOffset = new Vector2(0, Sv.scrollOffset.y + r.Box.yMax - Sv.Box.yMax); return RowOf(t).Box.center; }
@@ -139,7 +140,7 @@ internal static class Program
         MarkPages.Answer = "No longer in this game"; Click(Mid("AFC Ajax: Overview")); Run(0.1f); Is(Choices().FirstOrDefault() == MarkPages.Answer, "says why not: " + string.Join("|", Choices())); Save_("gone"); Choose("Remove this bookmark"); Is(Rows()[0] == "Season 4", "removed, its category with it: " + Rows()[0]); MarkPages.Answer = "";
         Is(!File.ReadAllText(File_).Contains("page\t"), "and out of the file");
         MarkPages.Open_ = new() { Page = Page("Medical Centre", 77) }; Click(Mid("Team"), 1); Choose("Bookmark this page here"); Is(string.Join("|", Rows()).Contains("Data Hub|Medical Centre|Transfers"), "into the category asked for: " + string.Join("|", Rows()));
-        Click(Mid("Medical Centre"), 1); Choose("Rename"); Type("Injuries and everyone out until spring"); Is(Rows().Contains("Injuries and everyone out until spring"), "renamed"); Is(Tip.Tips.ContainsKey(RowOf("Injuries and everyone out until spring")), "a name that is cut off is whole in its tooltip"); Save_("long");
+        Click(Mid("Medical Centre"), 1); Choose("Rename"); Type("Injuries and everyone out until spring"); Is(Rows().Contains("Injuries and everyone out until spring"), "renamed"); Is(CardAt(Mid("Injuries and everyone out until spring"))?.Name == "Injuries and everyone out until spring", "a name that is cut off is whole in its tooltip"); Save_("long");
         MarkPages.Open_ = new() { Page = Page("First Team", 1381513472) }; Send(plus, new PointerDownEvent()); Run(0.05f); Is(Choices().Contains("It is in your bookmarks already"), "one of FM's isn't made again"); Click(new Vector2(1500, 300));
         MarkPages.Open_ = new() { Why = "FM can't open this from a bookmark" }; Send(plus, new PointerDownEvent()); Run(0.05f); Is(Choices().Contains("FM can't open this from a bookmark"), "says when it can't be one"); Save_("menuno"); Click(new Vector2(1500, 300));
 
@@ -167,6 +168,8 @@ internal static class Program
         Fresh(); foreach (var (n, i) in new[] { "Borussia Mönchengladbach: Overview", "Wolverhampton Wanderers: Transfers", "Next opponent: Overview", "Champions League: Player Stats", "Virgil van Dijk: Profile", "Netherlands: Overview" }.Select((n, i) => (n, i))) { MarkPages.Open_ = new() { Page = Page(n, (uint)(900 + i), $"3:{i}:1") }; Send(_head.Kids[1], new PointerDownEvent()); Run(0.05f); Choose("Bookmark this page"); }
         Run(0.6f); Save_("many"); Click(Mid("Champions League: Player Stats"), 1); Save_("menumark"); Click(new Vector2(1500, 300));
 
+        Tooltips();
+
         // off in outlier.cfg, or a fault: FM's list is back
         Fresh(); Settings.Yes = false; Run(0.1f); Is(Box == null && _keys.Shown && _head.Kids.Count == 2 && !Marks.On, "switched off: FM's own list"); Settings.Yes = true;
         Fresh(); _root.Kids.Clear(); _marks.Up = null; Run(0.1f); Is(!Marks.On, "FM took its bar away");
@@ -181,6 +184,84 @@ internal static class Program
         for (int i = 0; i < 6; i++) { Set("_drawn", ""); Set("_sv", null); Run(0.3f); } Is(!Marks.On && _keys.Shown && _head.Kids.Count == 2 && InputManager.Held == 0, "after a few faults FM's own list is back"); Set("_broken", false); Set("_faults", 0);
         Fresh(); MarkPages.Career = ""; Marks.NewSave(); Run(0.6f); MarkPages.Open_ = new() { Page = Page("Jan Jansen: Profile", 5, "1:99:7") }; Send(_head.Kids[1], new PointerDownEvent()); Run(0.05f); Choose("Bookmark this page"); MarkPages.Career = "today"; Run(0.6f); Is(Rows().Contains("Jan Jansen: Profile"), "kept before the game said which career it is: it stays");
         Console.WriteLine($"{_n - _bad} of {_n} as they should be; pages in {_out}"); return _bad == 0 ? 0 : 1;
+    }
+
+    // ---- the tooltips (Marks.Told, RailCards, RailTip) -------------------------------------------------------------------------------
+
+    private static string Named(string key) => key switch { "DataHub" => "Data Hub", "Youth" => "Youth Setup", "Players" => "Player Database", "Planner" => "Squad Planner", "Transfers" => "Deals", _ => key };
+    // As long as FM's words get: a cup's full name, a double surname, a headline
+    private static RailFacts Longest()
+    {
+        var f = new RailFacts
+        {
+            Tasks = 128, Answers = 12, Unread = 1024, Newest = "Wolverhampton Wanderers have made an offer for Bartholomew Ogbeche-Fernandes", News = "Borussia Mönchengladbach confirm the signing of Bartholomew Ogbeche-Fernandes", When = "In 128 Days",
+            Next = new() { Opp = "Wolverhampton Wanderers", Comp = "UEFA Champions League Qualifying", Time = "20:45", At = "A" }, After = new() { Opp = "Borussia Mönchengladbach", At = "N", Day = "30/9/2033" },
+            Last = new() { Opp = "Wolverhampton Wanderers", Score = "10 - 11", Result = -1 }, League = "Eredivisie European Competition Play-Off", Place = "18th", Points = 102, Played = 38,
+            Players = 133, Injured = 15, Banned = 11, Unhappy = 21, OnLoan = 155, Tactic = "Control Possession 4-3-3 DM Wide, away from home", Shape = "4-1-2-1-2 Diamond Narrow", AtRisk = 10, Returns = "Bartholomew Ogbeche-Fernandes, Gilberto, Conesa by 12 Oct", Pros = 14, Cons = 12,
+            Ready = 11, IntakeDays = 365, Intake = (2034, 9, 27), IntakeLevel = 20, IntakeWord = "Exceptional", FoundIn = true, FocusIn = true, ScoutsIn = true, DealsIn = true,
+            Found = 1276, ByScouts = 1041, ByFocus = 222, ByShortlist = 119, ByData = 114, Focuses = 13, Struggling = 11, Scouts = 28, ToAnswer = 11, Shortlist = 119, ShortlistEnding = 22, Window = "Opens 4 January, closes 31 January",
+            Ending = 12, Sign = "£", Transfer = 219.17e6, Scouting = 12.7e6, Balance = -1259.7e6, Forecast = -130.4e6, WageRoom = "£1,125K p/w", Board = 13, Fans = 1, Fair = false,
+            Staff = 134, Vacancies = 12, Adverts = 11, Jobs = 14, Applied = 10, Security = 0, SecurityWord = "Extremely Insecure", ContractEnd = "30/6/2036",
+        };
+        f.TaskNames.AddRange(new[] { "Team meeting before Borussia Mönchengladbach", "Decide who takes the free kicks near the penalty area" }); for (int i = 0; i < 12; i++) f.EndingNames.Add("Bartholomew Ogbeche-Fernandes");
+        foreach (var (n, i) in new[] { "Eredivisie", "UEFA Champions League", "KNVB Beker", "Johan Cruijff Schaal", "Eredivisie European Competition Play-Off", "FIFA Club World Cup", "Friendlies" }.Select((n, i) => (n, i))) f.Comps[i] = (n, i == 1 ? "First Knockout Round, 30 Nov" : "18th");
+        return f;
+    }
+
+    // The facts of the drawing (RailCardsTests.Full)
+    private static RailFacts Usual()
+    {
+        var f = new RailFacts
+        {
+            Tasks = 3, Answers = 2, Unread = 7, Newest = "Scouting report: three left backs", News = "López injury blow for FC Groningen", When = "Today",
+            Next = new() { Opp = "FC Groningen", Comp = "Eredivisie", Time = "16:45", At = "A" }, After = new() { Opp = "Feyenoord", At = "H", Day = "12/10/2033" },
+            Last = new() { Opp = "Fortuna Sittard", Score = "2 - 0", Result = 1 }, League = "Eredivisie", Place = "2nd", Points = 18, Played = 6,
+            Players = 33, Injured = 5, Banned = 1, Unhappy = 1, OnLoan = 55, Tactic = "Gegenpress", Shape = "4-2-3-1", AtRisk = 10, Returns = "Rodić, Gilberto, Conesa by 12 Oct", Pros = 4, Cons = 2,
+            Ready = 1, IntakeDays = 169, Intake = (2034, 3, 27), IntakeLevel = 11, IntakeWord = "Poor", FoundIn = true, FocusIn = true, ScoutsIn = true, DealsIn = true,
+            Found = 76, ByScouts = 41, ByFocus = 22, ByShortlist = 9, ByData = 4, Focuses = 3, Struggling = 1, Scouts = 8, ToAnswer = 1, Shortlist = 9, ShortlistEnding = 2, Window = "Opens 4 January",
+            Ending = 2, Sign = "£", Transfer = 9.17e6, Scouting = 270e3, Balance = 59.7e6, Forecast = -30.4e6, WageRoom = "£125K p/w", Board = 9, Fans = 12, Fair = false,
+            Staff = 34, Vacancies = 2, Adverts = 1, Jobs = 4, Applied = 0, Security = 5, SecurityWord = "Secure", ContractEnd = "30/6/2036",
+        };
+        f.TaskNames.Add("Team meeting before FC Groningen"); f.EndingNames.AddRange(new[] { "Jeff Jones", "Rodrigo Huescas" });
+        f.Comps[1] = ("Eredivisie", "2nd"); f.Comps[2] = ("Champions League", "League Phase"); f.Comps[3] = ("KNVB Beker", "Second Round, 30 Nov");
+        return f;
+    }
+
+    private static readonly StringBuilder _cards = new();
+    private static void Card(string name, RailCard c, float row)
+    {
+        Is(c != null && c.Name != "" && c.What != "", name + ": a card with a name and what it is for"); if (c == null) return;
+        var box = RailTip.Make(); RailTip.Fill(box, c); float high = RailTip.High(c); var (y, below) = RailTip.Place(row, high, 945);
+        box.style.left = 196 + RailTip.Gap; if (below) box.style.bottom = y; else box.style.top = y;
+        box.style.position = Position.Relative; box.style.left = box.style.top = box.style.bottom = StyleKeyword.Null; Html(box, _cards); box.style.position = Position.Absolute; box.style.left = 196 + RailTip.Gap; if (below) box.style.bottom = y; else box.style.top = y;
+        var j = new StringBuilder(); Json(box, j);
+        File.WriteAllText(Path.Combine(_out, "cards", name + ".json"), $"{{\"high\":{high.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)},\"row\":{row},\"below\":{(below ? "true" : "false")},\"box\":{j}}}");
+    }
+
+    private static void Tooltips()
+    {
+        if (Directory.Exists(Path.Combine(_out, "cards"))) Directory.Delete(Path.Combine(_out, "cards"), true); Directory.CreateDirectory(Path.Combine(_out, "cards"));
+        // what is under the mouse
+        Fresh(); RailRead.Facts = Longest(); _module.m_allBookmarksList.m_value = new BookmarksList(); for (int i = 0; i < 32; i++) _module.m_allBookmarksList.m_value.m_bookmarks.Add(new BookmarkInfo());
+        var plus = _head.Kids[1]; plus.Box = new Rect(150, Y + 13, 18, 18); _head.Kids[2].Box = new Rect(170, Y + 13, 18, 18);
+        Is(CardAt(plus.Box.center)?.Name == "Bookmark this page", "the +"); Is(CardAt(_head.Kids[2].Box.center) is { Name: "Choose bookmarks", Figure: "13 of 32" }, "FM's cog"); Is(CardAt(new Vector2(20, Y + 5)) == null, "nothing on the heading's words");
+        Is(CardAt(Mid("Season")) is { Name: "Season", Figure: "4 bookmarks" } g && g.What.StartsWith("Click to fold it"), "a category"); Is(CardAt(Mid("Messages")) is { Name: "Messages", Figure: "1,024 unread" }, "one of FM's"); Is(CardAt(Mid("Finances"))?.Lines.Count == 4, "with what is known now");
+        Is(CardAt(new Vector2(900, 300)) == null, "nothing beside the list"); foreach (var r in Rows()) { string n = r.Split(' ')[^1].All(char.IsDigit) ? r[..r.LastIndexOf(' ')] : r; Is(CardAt(Mid(n))?.Name == n, "each row its own: " + n); }
+        var sv = Sv; sv.scrollOffset = new Vector2(0, 40); var gone = RowOf("Season"); Is(gone.Box.yMax < sv.Box.yMin && CardAt(gone.Box.center) == null, "a row scrolled out of view has none");
+        Click(Mid("Season"), 1); Is(CardAt(Mid("Messages")) == null, "none while a menu is open"); Choose("Rename"); Run(0.1f); Is(CardAt(Mid("Messages")) == null, "or a name is typed"); Type("Season"); Is(CardAt(Mid("Messages")) != null, "and again after");
+        Down(Mid("Finances")); Move(Mid("Youth Setup")); Move(new Vector2(60, RowOf("Youth Setup").Box.yMin + 3)); Is(CardAt(Mid("Messages")) == null, "or a bookmark dragged"); Up();
+        MarkPages.Open_ = new() { Page = Page("AFC Ajax: Overview", 3146487296, "3:648:") }; Send(plus, new PointerDownEvent()); Run(0.05f); Choose("Bookmark this page"); Is(CardAt(Mid("AFC Ajax: Overview")) is { } o && o.What == "A page you bookmarked, about one club" && o.Foot != "", "his own: " + CardAt(Mid("AFC Ajax: Overview"))?.What);
+
+        // every card there is, with the longest facts and with none, to be laid out with FM's engine (HOW: marks-bench.csproj)
+        const float first = 98f, step = 27f; int k = 0;
+        foreach (var (_, key) in RailCards.Pages) { Card("page-" + key + "-long", RailCards.Page(key, Named(key), Longest()), first + step * k); Card("page-" + key + "-usual", RailCards.Page(key, Named(key), Usual()), first + step * k); Card("page-" + key + "-none", RailCards.Page(key, Named(key), new RailFacts()), first + step * k++); }
+        string[] fms = "Messages|Fixture Schedule|Competitions|News Home|First Team|Data Hub|Youth Setup|Training|Player Database|Squad Planner|Transfer Activity|Staff|Finances|Club Site|Competition Stages|Shortlists|Staff Search|Calendar|Recruitment Focuses|Player Recommendations|Set Pieces|Transfer Room In|Transfer Room Out|Transfer Window|Staff Responsibilities|Staff Transfer Activity|Recruitment Budgets|Job Centre|Around The World|Competitions Hub|Transfer Hub|Managerial Vacancies".Split('|');
+        var all = (Dictionary<uint, (string, string)>)typeof(RailCards).GetField("Marks", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null); Is(all.Count == fms.Length, "a name for each of FM's bookmarks"); k = 0;
+        foreach (var (uid, name) in all.Keys.Zip(fms)) foreach (var (f, how) in new[] { (Longest(), "long"), (Usual(), "usual"), (new RailFacts(), "none") }) Card($"mark-{name.Replace(" ", "")}-{how}", RailCards.Mark(uid, name, Named, f), 662 + 20 * (k++ % 14));
+        Card("own", RailCards.Own("Borussia Mönchengladbach: Tactics", "club", false, null), 700); Card("own-next", RailCards.Own("Next opponent: Overview", "club", true, null), 930); Card("own-broken", RailCards.Own("Club Site", "", false, "competition"), 930); Card("own-broken2", RailCards.Own("Club Site", "", false, ""), 700);
+        Card("group", RailCards.Group("Injuries and everyone out until spring", 128, true), 930); Card("group-open", RailCards.Group("Season", 1, false), 700); Card("plus", RailCards.Plus(), 659); Card("cog", RailCards.Cog(13, 32), 659);
+        File.WriteAllText(Path.Combine(_out, "cards.html"), "<meta charset=utf-8><style>@font-face{font-family:B;src:url(font.woff2)}*{box-sizing:border-box}body{margin:16px;background:#111822;font-family:B,Verdana;columns:6;width:1980px}div{display:flex;flex-direction:column;flex-shrink:0}.Label{display:block}#olr-rail-tip,.olr-rail-tip{break-inside:avoid;margin-bottom:16px;border:1px solid #3A4B62}</style>" + _cards);
+        RailRead.Facts = new();
     }
 
     // ---- to look at, and for the layout check -------------------------------------------------------------------------------------

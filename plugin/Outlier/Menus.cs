@@ -698,14 +698,14 @@ internal static class Menus
 
     // The figure as just read; while FM answers a new reading (2 s at most), the last one.
     // for the main page list (Rail.cs): the figures as they stand, and that they are due for another reading
-    internal static string Beside(MenuFacts.Fact f, bool whole)
+    internal static string Beside(MenuFacts.Fact f)
     {
-        if (_club == null) return "";
-        string Of(MenuFacts.Club c) => whole ? MenuFacts.Words(f, c) : MenuFacts.Short(f, c);
-        string s = Of(_club);
+        var (c, was) = Ours();
         // "none" is an answer too: the last reading only stands in for one that is still open
-        return MenuFacts.Words(f, _club) == "" && _before != null && Time.realtimeSinceStartup - _clubAt < 2f ? Of(_before) : s;
+        return c == null ? "" : MenuFacts.Short(f, was != null && MenuFacts.Words(f, c) == "" ? was : c);
     }
+    // the reading, and the last one while FM answers this one
+    internal static (MenuFacts.Club Now, MenuFacts.Club Was) Ours() => (_club, Time.realtimeSinceStartup - _clubAt < 2f ? _before : null);
     internal static void Turned() => _stale = true;
 
     private static string ClubWords(MenuFacts.Fact f, float now) =>

@@ -244,7 +244,9 @@ internal sealed class MarkBook
         return new(args, why, string.Join(" ", said));
     }
 
-    private static string Word(string need) => need.ToLowerInvariant() switch
+    // What a page is about: "club", "player"; "": nothing in particular
+    internal static string About(Page p) => p.Args.Where(a => a.Kind == 'r').Select(a => Word(a.Name)).FirstOrDefault(w => w != null) ?? "";
+    internal static string Word(string need) => need.ToLowerInvariant() switch
     {
         "club" or "teamcontainer" or "buyingclub" => "club", "team" or "nationalteam" or "ntcontainer" => "team", "comp" => "competition", "player" or "selectedplayer" => "player",
         "person" => "person", "human" or "manager" => "manager", "nation" => "nation", "continent" => "continent", _ => null,

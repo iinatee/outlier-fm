@@ -37,7 +37,7 @@ namespace UnityEngine.InputSystem { public class Mouse { public static Mouse cur
 namespace UnityEngine.UIElements
 {
     public enum StyleKeyword { Undefined, Null, Auto, None, Initial }
-    public enum DisplayStyle { Flex, None } public enum Position { Relative, Absolute } public enum FlexDirection { Column, Row } public enum Align { Auto, Center, Stretch, FlexStart } public enum Justify { FlexStart, Center }
+    public enum DisplayStyle { Flex, None } public enum Position { Relative, Absolute } public enum FlexDirection { Column, Row } public enum Align { Auto, Center, Stretch, FlexStart } public enum Justify { FlexStart, Center, SpaceBetween }
     public enum Overflow { Visible, Hidden } public enum WhiteSpace { Normal, NoWrap } public enum TextOverflow { Clip, Ellipsis } public enum PickingMode { Position, Ignore } public enum TrickleDown { NoTrickleDown, TrickleDown }
     public enum LineCap { Butt, Round } public enum LineJoin { Miter, Round } public enum ScrollViewMode { Vertical } public enum ContextType { Player }
     public struct StyleColor { public object V; public StyleColor(Color c) { V = c; } public StyleColor(StyleKeyword k) { V = k; } }
@@ -61,7 +61,7 @@ namespace UnityEngine.UIElements
         public SV marginLeft { get => G(); set => S(value); } public SV marginRight { get => G(); set => S(value); } public SV marginTop { get => G(); set => S(value); } public SV marginBottom { get => G(); set => S(value); }
         public SV paddingLeft { get => G(); set => S(value); } public SV paddingRight { get => G(); set => S(value); } public SV paddingTop { get => G(); set => S(value); } public SV paddingBottom { get => G(); set => S(value); }
         public SV borderLeftWidth { get => G(); set => S(value); } public SV borderRightWidth { get => G(); set => S(value); } public SV borderTopWidth { get => G(); set => S(value); } public SV borderBottomWidth { get => G(); set => S(value); }
-        public SV borderLeftColor { get => G(); set => S(value); } public SV borderRadius { get => G(); set => S(value); } public SV borderColor { get => G(); set => S(value); }
+        public SV borderLeftColor { get => G(); set => S(value); } public SV borderTopColor { get => G(); set => S(value); } public SV borderRadius { get => G(); set => S(value); } public SV borderColor { get => G(); set => S(value); }
         public SV flexGrow { get => G(); set => S(value); } public SV flexShrink { get => G(); set => S(value); } public SV flexBasis { get => G(); set => S(value); } public SV flexDirection { get => G(); set => S(value); }
         public SV alignItems { get => G(); set => S(value); } public SV alignSelf { get => G(); set => S(value); } public SV justifyContent { get => G(); set => S(value); } public SV position { get => G(); set => S(value); } public SV display { get => G(); set => S(value); }
         public SV overflow { get => G(); set => S(value); } public SV whiteSpace { get => G(); set => S(value); } public SV textOverflow { get => G(); set => S(value); } public SV unityTextAlign { get => G(); set => S(value); } public SV unityFontStyleAndWeight { get => G(); set => S(value); }
@@ -160,7 +160,7 @@ namespace SI.Bindable
 namespace FM.UI
 {
     public class Held<T> { public T m_value; }
-    public class GameWorldTabsAndBookmarksModule { public Held<SI.Bindable.BookmarksList> m_currentSelectedBookmarksList = new() { m_value = new() }; }
+    public class GameWorldTabsAndBookmarksModule { public Held<SI.Bindable.BookmarksList> m_currentSelectedBookmarksList = new() { m_value = new() }, m_allBookmarksList = new() { m_value = new() }; }
     public class PanelHistoryManager { }
 }
 namespace Outlier
@@ -169,11 +169,11 @@ namespace Outlier
     internal static class Out { public static readonly List<string> Lines = new(); public static void Line(string s) => Lines.Add(s); }
     internal static class Settings { public static bool Yes = true; public static bool On(string k) => Yes; public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Fm { public static string Text(string s) => s; }
+    internal static class RailRead { public static RailFacts Facts = new(); public static RailFacts Now() => Facts; }
     internal static class Rail { public static bool Beside = true; public static string PageName = "Squad"; }
     internal static class Tip
     {
-        internal sealed class Info { public string Title; } public static readonly Dictionary<VisualElement, Func<Vector2, Rect, Info>> Tips = new();
-        public static void Add(VisualElement e, VisualElement scope, Func<Vector2, Rect, Info> f) => Tips[e] = f; public static void Gone(VisualElement e) => Tips.Remove(e); public static void Hot(VisualElement e, Color a, Color b, Color c, Color d) => e.Classes.Add("hot"); public static void Font(VisualElement a, VisualElement b) { }
+        public static void Hot(VisualElement e, Color a, Color b, Color c, Color d) => e.Classes.Add("hot"); public static void Font(VisualElement a, VisualElement b) { }
     }
     internal static class Slots
     {

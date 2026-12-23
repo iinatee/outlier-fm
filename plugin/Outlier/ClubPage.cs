@@ -75,6 +75,7 @@ internal static class ClubPage
     private static ClubStage _parked;                  // Club > Overview's, kept as drawn while another club's page is over it
     private static bool _homeFound;                    // _found is on Club > Overview
     private static Reading _r, _next, _own;            // on the page; to take its place; your own club's, read ahead
+    internal static ClubFacts Ours => _own?.F;         // for the list's tooltips (RailRead)
     private static bool _broken, _held, _shown, _ownStale;
     private static VisualElement _found, _left;        // _left: a page left to FM
     private static float _openedAt, _goneAt = -1f, _look, _factor = 1;

@@ -215,6 +215,27 @@ def competitions_theme(ctx):
     return f'{n} changes' if n else None
 
 
+@patch(GAMEWORLD, "Competitions: the whole top of a card opens its competition")
+def competitions_open(ctx):
+    """Nathan, 23 Dec 12:49, on the page's tabs: "I'd always just click into the competition I want". They are gone (navigation.py),
+    so the card shows where to click: its top, from the crest to the Status line, is one button with an arrow after the name. The
+    button is a copy of the one FM lays over a competition's crest, which opens that competition. The nation stays a button of its
+    own. The name was a link to the same page: a text with a link takes the mouse, whatever its pickingMode says (SIText turns it
+    back on), so FM's own switch for links in a text is off for the name and the Status, and a click opens the page once."""
+    t, stat, src = (ctx.tree(n) for n in ('CompetitionsOverviewCompetitionBlockHeader', 'CompetitionProgressLine', 'CompetitionLogo'))
+    if not t or not stat or not src: print('SKIP: competitions open: the card or the crest is gone'); return None
+    content, line, name, press, text = (_one(x, n, 'Competitions card') for x, n in ((t, 'Content'), (t, 'TopPart'), (t, 'CompName'), (src, 'CompButton'), (stat, 'text')))
+    if None in (content, line, name, press, text): return None
+    if b'851a9406c4fc6964c9db74baa71407b7' not in bytes(src.sd(src.refs[press])['data']['Events']['m_bytes']): print('SKIP: competitions open: the crest opens another page'); return None
+    up = t.refs[content]['data']['m_Parent']['rid']; at = t.children(up).index(content)
+    b = t.clone(src, press, up, 880230, classes=['no_margin', 'no_padding', 'olr-cmp-open'])
+    t.sd(t.refs[b])['data'].update(name='OlrCompOpen'); t.refs[up]['data']['m_Children'].insert(at, {'rid': b}); _move(t, content, b)
+    go, _ = t.add_ve(line, ['ui-concepts-chevron-right_small', 'flex-no-shrink-class', 'olr-cmp-go'], 'OlrGo', 880231); t.refs[line]['data']['m_Children'].append({'rid': go})
+    t.sd(t.refs[go])['data'].update(pickingMode=1, pickingMode_UxmlAttributeFlags=1)
+    for x, r in ((t, name), (stat, text)): x.sd(x.refs[r])['data'].update(EnableEmbeddedLinks=0, EnableEmbeddedLinks_UxmlAttributeFlags=1)
+    t.save(); stat.save(); return 'one button a card'
+
+
 @patch(GAMEWORLD, "Competitions: the Objective is written in by the plugin, so it can't hold up the page")
 def competitions_objective(ctx):
     """Portal > Competitions stood empty for 1.2 to 1.8 seconds (Nathan, 22 Dec 01:36). FM answers a page's questions in order,

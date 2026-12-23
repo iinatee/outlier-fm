@@ -96,5 +96,6 @@ namespace Outlier
         public static TypedValue Rewrap(TypedValue v) => v == null ? null : new(v.V); public static TypedValue AsTyped(Il2CppSystem.Object o) => new(o);
         public static (Bindings.Key, Bindings.ValueChangedCallback) Request(TypedValue of, string path, Action<TypedValue> to) { if (path == "UniqueId" && of.V is DatabaseRecordReference r) to(new(Unique(r))); return default; }
         public static void Release(List<(Bindings.Key, Bindings.ValueChangedCallback)> l) { }
+        static long _n; public static Bindings.Key Child(Bindings.Key parent, string name, Bindings.NodeFlags f = Bindings.NodeFlags.None) => Bindings.Child(parent, name + ++_n);
     }
 }
