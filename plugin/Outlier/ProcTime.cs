@@ -243,7 +243,7 @@ internal static class ProcTime
         Held.Clear();
         Calm.Screen("the Continue card");
         try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
-        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); } catch { }   // 0.10.14: the board's objectives
+        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
         try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
         _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false; _f0 = Time.frameCount;   // FM's display change can read a frame late: looked at from 0.25 s and 2 frames

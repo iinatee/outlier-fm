@@ -127,3 +127,12 @@ def test_a_hidden_tab_is_one_whose_condition_never_holds():
     assert h['PropertyValue']['m_conditionGates'] == [{'m_binding': {'m_path': 'const.False'}, 'm_mode': 0, 'm_invert': 0, 'm_operator': 0, 'm_value': 0}]
     assert h['PropertyValue']['m_conditionArgs'] == [] and h['ChildList'] == [] and h['PropertyValue']['m_isPossiblePrimaryOverride'] == 0
     assert e['PropertyValue']['m_conditionGates'] == [{'old': 1}]                      # FM's own entry is left as it was
+
+
+def test_every_page_in_the_list_has_a_tooltip():
+    """RailCards.cs finds a page by its button: a page added to the list, or a button renamed, needs its card there"""
+    src = open(os.path.join(ROOT, 'plugin/Outlier/RailCards.cs'), encoding='utf-8').read()
+    block = re.search(r'Pages =\s*\{(.*?)\};', src, re.S).group(1)
+    cards = re.findall(r'\("(\w+)", "(\w+)"\)', block)
+    assert [k for _, k in cards] == [m[0] for m in N.MAIN]
+    assert all(button == N.KEEPS.get(key, f'Olr{key}Button') for button, key in cards)

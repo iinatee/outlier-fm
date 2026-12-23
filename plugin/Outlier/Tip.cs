@@ -26,6 +26,9 @@ internal static class Tip
         public string Big, Lead;
         public readonly List<(string Label, int Share, int Score)> Bars = new();
         public readonly Dictionary<int, Color> Colours = new();   // row index -> value colour
+        // 0.14: a card of the page list's (RailCards.cs), in place of all of the above; Beside: the list's right edge and the middle of its row
+        public RailCard Card;
+        public Vector2 Beside;
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
@@ -250,6 +253,8 @@ internal static class Tip
     {
         var root = panel.visualTree;
         if (root == null) return;
+        if (info.Card != null) { ShowCard(root, info, owner); return; }
+        HideCard();
         if (_box == null || _boxPanel != panel.Pointer || _box.panel == null)
         {
             _box?.RemoveFromHierarchy();
@@ -286,6 +291,34 @@ internal static class Tip
         _box.style.top = lp.y;
     }
 
+    private static VisualElement _card;
+    private static bool _cardShown;
+
+    private static void ShowCard(VisualElement root, Info info, IntPtr owner)
+    {
+        if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
+        if (_card == null || _card.panel == null || _card.hierarchy.parent?.Pointer != root.Pointer)
+        {
+            _card?.RemoveFromHierarchy();
+            _card = RailTip.Make(); _cardShown = false; _shownKey = int.MinValue;
+            root.Add(_card);
+            Font(_ownerEl, _card);
+        }
+        if (root.hierarchy.IndexOf(_card) != root.hierarchy.childCount - 1) _card.BringToFront();
+        int key = RailTip.Key(info.Card);
+        bool fresh = key != _shownKey || owner != _shownFor;
+        if (fresh) { _shownKey = key; _shownFor = owner; RailTip.Fill(_card, info.Card); }
+        float laid = _card.layout.height;
+        var at = root.WorldToLocal(info.Beside);
+        var (y, fromBottom) = RailTip.Place(at.y, fresh || !_cardShown || float.IsNaN(laid) || laid < 20f ? RailTip.High(info.Card) : laid, root.layout.height);
+        var s = _card.style;
+        s.left = at.x + RailTip.Gap;
+        s.top = fromBottom ? StyleKeyword.Auto : y; s.bottom = fromBottom ? y : StyleKeyword.Auto;
+        if (!_cardShown) { s.display = DisplayStyle.Flex; _cardShown = true; }
+    }
+
+    private static void HideCard() { if (_cardShown) { _card.style.display = DisplayStyle.None; _cardShown = false; _shownKey = int.MinValue; } }
+
     // 0.7.81 (code review): the tip is showing for this element now. A highlight its hit function keeps on by being
     // asked every frame (Finance's chart marker and donut slice, Key Findings' scatter dot) is kept while this is true:
     // Tick skips the hit test while nothing moves, so a frame stamp alone would blink it off every few frames.
@@ -303,6 +336,7 @@ internal static class Tip
     private static void Hide()
     {
         if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
+        HideCard();
         _shownKey = int.MinValue;
         _shownFor = IntPtr.Zero;
     }

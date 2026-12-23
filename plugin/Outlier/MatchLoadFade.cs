@@ -136,6 +136,7 @@ internal static class MatchLoadFade
             OppReport.NewSave();
             OppShape.NewSave();   // 0.10.23
             Marks.NewSave();   // 0.12
+            RailRead.NewSave();   // 0.14
             PitchNames.NewSave();   // 0.10.23
             InstructionData.NewSave(); TeamFigures.NewSave();
             SetPieceNames.NewSave();
