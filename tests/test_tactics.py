@@ -23,7 +23,7 @@ def test_at_16_9_fms_screens_stay():
 
 def test_any_one_screen_can_be_left_as_fms(monkeypatch):
     class Ctx: aspect = '21:9'
-    for screen in ('Team instructions', 'Player instructions', 'Roles', 'Tactics', 'Set Pieces', 'Penalties', 'Opposition'):
+    for screen in ('Team instructions', 'Player instructions', 'Roles', 'Tactics', 'Tactics markers', 'Set Pieces', 'Penalties', 'Opposition'):
         monkeypatch.setattr(tactics, 'AS_FM', (screen,))
         its = [fn for _, name, fn in MINE if name.startswith(screen + ':')]
         assert its and all(isinstance(fn(Ctx()), engine.Unused) for fn in its)
@@ -79,3 +79,26 @@ def test_only_one_list_of_places_writes_the_place():
     """the roles card shows FM's block twice: the list of places is taken out of it and stands once in the card's bar"""
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
     assert code.count("'dropdown-base-regular-trailing-icon-label'), margin_left=14.0") == 1
+
+
+def test_the_rows_of_a_players_instructions_are_in_line():
+    """each instruction has the height of three choices; a higher one (four choices, or a list of who) may only be the last of its column"""
+    high = {tactics.P_WIDTH, tactics.P_TARGET}
+    for _, numbers in tactics.THEMES + tactics.WITHOUT: assert not high & set(numbers[:-1])
+    room = tactics.PLAYER_HIGH - tactics.HEAD_HIGH + tactics.HEAD_UP - 20.0 - tactics.BAND - 24.0
+    for _, numbers in tactics.THEMES: assert 35.0 + len(numbers) * tactics.SLOT + (len(numbers) - 1) * tactics.SLOT_GAP + (31.0 if numbers[-1] in high else 0.0) <= room
+
+
+def test_each_side_of_the_game_has_its_own_colour():
+    css = open(os.path.join(ROOT, 'skin/outlier/styles/tactics.uss'), encoding='utf-8').read(); seen = []
+    for side in (True, False):
+        rule = re.search(r'\n\.%s \{([^}]*)\}' % tactics.side_class(side), css).group(1)
+        names = dict(re.findall(r'(--[\w-]+): (#\w+);', rule)); seen.append(names)
+        assert names['--olr-side'] == names['--colours-tactics-base-20'] == names['--buttons-toggle-active-primary-surface']
+    assert seen[0].keys() == seen[1].keys() and seen[0]['--olr-side'] != seen[1]['--olr-side']
+
+
+def test_the_way_out_of_our_cards():
+    """both cards have the class that makes FM's cross larger, and the button that sends FM's own message"""
+    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    assert code.count("'olr-own-card'") == 2 and code.count('done(p, head)') == 3 and len(tactics.CLOSE) == 14

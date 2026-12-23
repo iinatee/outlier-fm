@@ -325,18 +325,18 @@ public class ManagerPlanTests
     public void No_name_figure_or_picture_lies_over_another(string shape, int[] spots)
     {
         var names = "Gianluigi Donnarumma,Trent Alexander-Arnold,Christopher Bonsu Baah,Pieter van den Berg,Jan Paul van Hecke,Khvicha Kvaratskhelia,Dominik Szoboszlai,Gabriel,Robert Lewandowski,Viktor Gy\u00f6keres,Moise Vlad Paul".Split(',');
-        const float figure = 116;   // "7.61 123 54 23" at 12
-        float Wide(string s) => Sheet.Wide(s, 12.5f, true) * 1.02f + 2;
+        const float figure = 130;   // "7.61 123 54 23" with a goal's and an assist's pictures
         foreach (var (w, h) in new[] { (485f, 557f), (485f, 598f), (560f, 581f), (560f, 598f) })
         {
-            var at = Stand(spots, names, names.Select(_ => figure).ToList(), w, h, Wide);
+            var at = Stand(spots, names, names.Select(_ => figure).ToList(), w, h);
             Assert.Equal(11, at.Length);
-            var words = at.Select(a => { float q = Math.Max(figure, Wide(a.Name) * a.Fit) / 2; return (X0: a.X - q, X1: a.X + q, Y0: a.Y + Disc + 2, Y1: a.Y + ManH); }).ToList();
+            var words = at.Select(a => { float q = Math.Max(figure, ClubPlan.NameWide(a.Name) * a.Fit) / 2; return (X0: a.At - q, X1: a.At + q, Y0: a.Y + Disc + 2, Y1: a.Y + ManH); }).ToList();
             for (int i = 0; i < 11; i++)
             {
                 string who = $"{shape} {w}x{h}: {at[i].Name}";
                 Assert.True(words[i].X0 >= 1 && words[i].X1 <= w - 1 && at[i].Y >= 4 && words[i].Y1 <= h - 4, who + " is off the pitch");
-                Assert.True(Wide(at[i].Name) * at[i].Fit <= at[i].W + .01f, who + $" is cut: needs {Wide(at[i].Name):0}, has {at[i].W:0}");
+                Assert.True(at[i].Fit >= LeastFit - .001f, who + $" is too small: {at[i].Fit:0.00}");
+                Assert.True(words[i].X0 < at[i].X - 8 && at[i].X + 8 < words[i].X1, who + " is not under his picture");
                 for (int j = 0; j < 11; j++)
                 {
                     if (i == j) continue;
@@ -352,8 +352,27 @@ public class ManagerPlanTests
     {
         var spots = new[] { 1, 4, 8, 16 | L, 16 | R, 128 | L, 128 | R, 2048, 4096, 8192, 16384 };
         var names = "David Raya,Jurri\u00ebn Timber,Riccardo Calafiori,William Saliba,Gabriel,Bruno Guimar\u00e3es,Declan Rice,Kai Havertz,Bukayo Saka,Max Dowman,Viktor Gy\u00f6keres".Split(',');
-        Assert.Equal(names, Stand(spots, names, names.Select(_ => 114f).ToList(), 485, 598, s => Sheet.Wide(s, 12.5f, true) * 1.02f + 2).Select(a => a.Name));
+        Assert.Equal(names, Stand(spots, names, names.Select(_ => 128f).ToList(), 485, 598).Select(a => a.Name));
         Assert.Equal(("C. Bonsu Baah", "C. Baah", "Baah", "Gabriel"), (Short("Christopher Bonsu Baah", 0), Short("Christopher Bonsu Baah", 1), Short("Christopher Bonsu Baah", 2), Short("Gabriel", 2)));
+        // no room at all for whole names
+        var tight = Stand(spots, names, names.Select(_ => 60f).ToList(), 270, 598);
+        Assert.Contains(tight, a => a.Name == "R. Calafiori");
+    }
+
+    // His own eleven of 23 Dec 12:44, where the left wing-back's name was cut at the touchline
+    [Fact]
+    public void Nathans_own_eleven_has_every_name_whole_at_its_full_size()
+    {
+        var spots = new[] { 1, 64, 32, 16 | L, 16, 16 | R, 128 | L, 128 | R, 8192 | L, 8192 | R, 16384 };
+        var names = "Thabiso Bartlett,Christopher Bonsu Baah,Yahzion Winklaar,Ivandro Fl\u00f4r,Gilberto,Linson Martelo,Tatsuya Kimura,Yuki Yamamoto,Renzo,Moise Vlad Paul,Jorge Pascual".Split(',');
+        foreach (float w in new[] { 485f, 497f })
+        {
+            var at = Stand(spots, names, names.Select(_ => 128f).ToList(), w, 598);
+            Assert.Equal(names, at.Select(a => a.Name));
+            Assert.All(at, a => Assert.True(a.Fit > .99f, a.Name));
+            // moved aside only at the touchline
+            Assert.All(at.Where(a => !a.Name.StartsWith("Chr")), a => Assert.Equal(a.X, a.At, 1f));
+        }
     }
 
     // ---- assists ----------------------------------------------------------------------------------------------------------------

@@ -10,7 +10,7 @@ namespace Outlier;
 // All of it is what FM's own page asks for (its blocks FeedbackPerformanceBlock, FeedbackRecruitmentBlock, FeedbackMatchBlock,
 // FeedbackTacticsBlock, FeedbackSquadBlock), under Team.TeamConfidence but for the two moods. What FM looks for by name beside an
 // ask: `date` for one match, `tacticsfeedbackcategory` for one area of the tactics, `human` for how the players back you.
-// The team's own figures on Tactics come from the league table and the competition's team statistics; the page never waits for them.
+// The team's own figures on Tactics come from the league table and from FM's own lists for the Data Hub (TeamFigures).
 internal sealed class FeedbackRead
 {
     private const int MostMatches = 24, MostRemarks = 40, MostDeals = 120, MostMen = 100, MostPosts = 40;
@@ -285,13 +285,13 @@ internal sealed class FeedbackRead
             }
         }, most: MostPosts);
         Table();
-        Stats();
+        Own();
     }
 
     // The team's figures: the league table's own, a game
     private List<TeamFigure> _table = new();
-    private readonly List<TeamFigure> _stats = new();
-    private void Figured() { F.Figures.Clear(); F.Figures.AddRange(_table); F.Figures.AddRange(_stats); }
+    private readonly List<(TeamFiguresRule.Line Line, Spoke Of)> _own = new();
+    private void Figured() { F.Figures.Clear(); F.Figures.AddRange(FeedbackRule.Together(_table, _own)); }
 
     private void Table() => _a.List(_team, "Division.CurrentStage.LeagueTable", rows =>
     {
@@ -302,58 +302,45 @@ internal sealed class FeedbackRead
         for (int i = 0; i < rows.Count; i++)
         {
             int k = i; var r = rows[k];
-            _a.Ask(r, "Team", v => { if (ClubOurs.IsTeam(Fm.Rewrap(v))) { ours = k; Say(); } }, false);
-            _a.Num(r, "LeagueGamesPlayed", n => { l[k].Played = n; Say(); }, false); _a.Num(r, "LeaguePoints", n => { l[k].Points = n; Say(); }, false);
-            _a.Num(r, "LeagueGoalsFor", n => { l[k].For = n; Say(); }, false); _a.Num(r, "LeagueGoalsAgainst", n => { l[k].Against = n; Say(); }, false);
+            _a.Ask(r, "Team", v => { if (ClubOurs.IsTeam(Fm.Rewrap(v))) { ours = k; Say(); } });
+            _a.Num(r, "LeagueGamesPlayed", n => { l[k].Played = n; Say(); }); _a.Num(r, "LeaguePoints", n => { l[k].Points = n; Say(); });
+            _a.Num(r, "LeagueGoalsFor", n => { l[k].For = n; Say(); }); _a.Num(r, "LeagueGoalsAgainst", n => { l[k].Against = n; Say(); });
         }
         _a.Text(_team, "Division.Name", s => F.League = s, false);
-    }, false, most: 40);
+    }, most: 40);
 
-    // The competition's own team statistics. Only the kinds FM's own pages name (tiles of Competitions and of a team's report); what
-    // each is, FM says itself. Not seen answering yet: without an answer the page has the table's figures alone.
-    private static readonly int[] Kinds = { 15, 28, 54, 55, 24, 25, 41, 16, 53 };
-    private bool _staged, _kinds;
-    private void Stats()
+    // The team's own figures and the shapes it used, asked for as Team Instructions does ("How It Is Working", TeamFigures)
+    private void Own()
     {
-        var comp = ClubOurs.Comp;
-        if (comp == null) return;
-        _a.List(comp, "CreatedStagesWithStats", stages =>
+        var at = ClubAsk.PlaceOf(null, _team, null, true, null, ("teamrequestingreport", _team)); _held.Add(at);
+        var points = new Dictionary<string, List<(string, Spoke)>>();
+        foreach (string list in new[] { TeamFigures.With, TeamFigures.Without, TeamFigures.General })
         {
-            if (stages.Count == 0 || _staged) return;
-            _staged = true;
-            _a.Ask(stages[0], "StageIndex", v =>
+            string of = list;
+            _a.List(_team, of + ".DataPointList", rows =>
             {
-                if (_kinds) return;
-                _kinds = true;
-                var stage = TypedValue.CreateCopyFrom(v); _held.Add(stage);
-                foreach (int kind in Kinds) Kind(comp, stage, kind);
-            }, false);
-        }, false, most: 4);
-    }
-
-    private void Kind(TypedValue comp, TypedValue stage, int kind)
-    {
-        var at = With(("type", TypedValue.Create(kind)), ("stage", stage)); _held.Add(at);
-        bool asked = false;
-        _a.Text(comp, "TeamStats.StatValueHeaderLong", name =>
+                points[of] = rows.Select(r => (OppReport.ShortOf(r), OppReport.Of(r))).Where(p => p.Item2 != null).ToList();
+                _own.Clear();
+                foreach (bool ball in new[] { true, false })
+                    _own.AddRange(TeamFiguresRule.Pick(ball, new[] { ball ? TeamFigures.With : TeamFigures.Without, TeamFigures.General }.Where(points.ContainsKey).SelectMany(k => points[k])));
+                Figured();
+            }, true, at, 16);
+        }
+        foreach (bool ball in new[] { true, false })
         {
-            if (asked || FeedbackRule.Figure(name) is not { } what || _stats.Any(f => f.What == what.What)) return;
-            asked = true;
-            _a.List(comp, "TeamStats.Teams", rows =>
+            var into = F.Shapes[ball ? 1 : 0];
+            _a.List(_team, $"ExpectedFormations.FormationsUsed.{(ball ? "In" : "Out")}PossessionFormations", rows =>
             {
+                F.ShapesKnown = true; into.Clear();
                 foreach (var row in rows)
                 {
-                    var r = row;
-                    _a.Ask(r, "Team", v =>
-                    {
-                        if (!ClubOurs.IsTeam(Fm.Rewrap(v)) || _stats.Any(f => f.What == what.What)) return;
-                        var g = new TeamFigure { Area = what.Area, Order = what.Order, What = what.What, Of = rows.Count };
-                        _a.Text(r, "StatValue", s => { if (s == "" || s.Length > 9) return; g.Value = s; if (!_stats.Contains(g)) _stats.Add(g); Figured(); }, false, at);
-                        _a.Num(r, "Position", n => { if (n >= 1 && n <= rows.Count) g.Place = (int)n; }, false, at);
-                    }, false, at);
+                    var s = new OppPlan.Shape(); into.Add(s);
+                    _a.Text(row, "FormationType", t => s.Name = t, true, at);
+                    _a.Num(row, "FormationUsedMinutes", n => s.Min = (float)n, true, at);
+                    _a.Num(row, "ChancesCreated", n => s.Ccc = (float)n, true, at);
                 }
-            }, false, at, 40);
-        }, false, at);
+            }, true, at, 16);
+        }
     }
 
     // ---- Squad ---------------------------------------------------------------------------------------------------------------------------

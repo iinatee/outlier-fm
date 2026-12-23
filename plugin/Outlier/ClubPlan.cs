@@ -98,6 +98,7 @@ internal static class ClubPlan
     // "18 points from 6 games", or as much of it as there is room for
     internal static string Sofar(ClubFacts f, float w)
     {
+        if (double.IsNaN(f.Played) && !f.TableIn) return "Points not known";
         if (double.IsNaN(f.Played) || f.Played <= 0) return "Not started";
         string p = N(f.Points), g = N(f.Played), games = f.Played == 1 ? "game" : "games";
         foreach (var s in new[] { $"{p} {(f.Points == 1 ? "point" : "points")} from {g} {games}", $"{p} pts from {g} {games}", $"{p} pts, {g} {games}" })
@@ -134,7 +135,7 @@ internal static class ClubPlan
         if (foretold) T(t, iw - 22 - told, beside ? 71 : low - 1.5f, told + 6, media, ms, Txt, false, 1);
         T(t, 16, 108, 200, "Last five", 12, Mute, true);
         const float gap = 7; float cw = (iw - 32 - 4 * gap) / 5;
-        if (f.Last.Count == 0) T(t, 16, 160, iw - 32, "No match played yet", 14, Soft, false, 0);
+        if (f.Last.Count == 0) T(t, 16, 160, iw - 32, f.GamesIn ? "No match played yet" : "Results not known", 14, Soft, false, 0);
         for (int i = 0; i < f.Last.Count && i < 5; i++)
         {
             var g = f.Last[i];
@@ -148,7 +149,7 @@ internal static class ClubPlan
         }
         T(t, 16, 242, 200, "Next", 12, Mute, true);
         float row = Math.Min(32, (h - 2 - 262 - 6) / 3);
-        if (f.Next.Count == 0) T(t, 16, 285, iw - 32, "No match arranged", 14, Soft, false, 0);
+        if (f.Next.Count == 0) T(t, 16, 285, iw - 32, f.GamesIn ? "No match arranged" : "Next matches not known", 14, Soft, false, 0);
         for (int i = 0; i < f.Next.Count && i < 3; i++)
         {
             var g = f.Next[i]; float ry = 263 + i * row, mid = ry + row / 2;
@@ -233,7 +234,7 @@ internal static class ClubPlan
 
     // What stands in place of a team there is none of. "None" is said only once FM has answered.
     internal static string NoTeam(ClubFacts f) =>
-        !f.ShowExpected ? f.Last.Count > 0 ? "FM gives no team for their last match" : "No match played yet"
+        !f.ShowExpected ? f.Last.Count > 0 ? "FM gives no team for their last match" : f.GamesIn ? "No match played yet" : "Last match not known"
         : f.ExpectedIn ? "FM has no expected team for this club yet" : "Reading the expected team\u2026";
 
     // side: the pitch lying down, for a team FM gives one shape for
@@ -410,8 +411,9 @@ internal static class ClubPlan
         return o;
     }
 
-    // Where the words go and how large the names are. Returns the smallest name's size, of NameSize.
-    private static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least, IReadOnlyList<float> own = null, float icon = 0, float size = NameSize)
+    // Where the words go and how large the names are (a manager's best eleven too: ManagerPlan.Stand). Returns the smallest name's
+    // size, of NameSize; 0: some have no room.
+    internal static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least, IReadOnlyList<float> own = null, float icon = 0, float size = NameSize)
     {
         const float edge = 3, clear = 2, apart = 5;
         int n = at.Length;
@@ -461,7 +463,7 @@ internal static class ClubPlan
     {
         var t = TileAt(page, "news", x, y, w, h, null);
         float iw = w - 2, sw = iw / 3;
-        if (f.News.Count == 0) { T(t, 16, h / 2 - 11, iw - 32, "No news about this club", 14, Soft, false, 0); return; }
+        if (f.News.Count == 0) { T(t, 16, h / 2 - 11, iw - 32, f.NewsIn ? "No news about this club" : "News not known", 14, Soft, false, 0); return; }
         for (int i = 0; i < 3 && i < f.News.Count; i++)
         {
             if (i > 0) t.Add(new Bx { X = i * sw, Y = 12, W = 1, H = h - 26, Fill = Line, FillA = 0.12f });

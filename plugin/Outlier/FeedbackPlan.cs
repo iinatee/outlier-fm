@@ -8,7 +8,7 @@ namespace Outlier;
 // 0.12: Club > Club Vision > Performance Feedback, the five tabs as Nathan approved them (23 Dec 03:32, "Build as drawn";
 // screens/feedback/v1): the board and the supporters side by side on each, no switch between them, the same two verdicts on top of
 // all five, and the page filled to its bottom. Under FM's own row of tabs. No Unity or FM types here.
-internal static class FeedbackPlan
+internal static partial class FeedbackPlan
 {
     internal const float MinW = 1980, MinH = 760;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
@@ -107,7 +107,7 @@ internal static class FeedbackPlan
         while (size > 11.5f && Lines(s, size, w, bold) * Line(size) > h + 0.5f) size -= 0.5f;
         int n = Lines(s, size, w, bold);
         float need = n * Line(size), take = Math.Min(need, (float)Math.Floor(h / Line(size)) * Line(size)), room = Math.Min(h, take + 4);
-        var b = p.Add(new Bx { X = x, Y = mid ? y + (h - take) / 2 : y, W = w, H = mid ? take : room, Text = s, Size = size, Ink = ink, Bold = bold, Wrap = n > 1 });
+        var b = p.Add(new Bx { X = x, Y = mid ? y + (h - take) / 2 : y, W = w, H = mid || n == 1 ? take : room, Text = s, Size = size, Ink = ink, Bold = bold, Wrap = n > 1, Mid = mid });
         if (need > take + 0.5f) { b.TipTitle = ""; b.Tip = new() { (s, "") }; }
         return take;
     }
@@ -334,7 +334,7 @@ internal static class FeedbackPlan
                 var row = list.Add(new Bx { Y = i++ * rh, W = li, H = rh, Pick = "match:" + m.Key, Do = "match:" + m.Key, Lit = true });
                 bool on = m == sel;
                 T(row, 16, 15, 54, ClubRead.ShortDay(m.Day), 12.5f, Soft);
-                row.Add(new Bx { X = 72, Y = 12, W = 26, H = 26, Badge = m.Opp });
+                row.Add(new Bx { X = 71, Y = 11, W = 28, H = 28, Badge = m.Opp });
                 string ha = m.AtHome is { } at ? at ? "H" : "A" : ""; const float nw = 256 - 108;
                 float fit = Wide(m.Opp.Name, Body) * 0.94f, size = fit > nw - 18 ? 12 : Body; bool wrap = Wide(m.Opp.Name, size) * 0.94f > nw - 18;
                 if (wrap) Para(row, 108, 4, nw - 18, 42, m.Opp.Name, size, Txt, mid: true); else T(row, 108, 15, nw - 18, m.Opp.Name, size, Txt);
@@ -363,8 +363,11 @@ internal static class FeedbackPlan
         }
         else
         {
-            Side(page, "side-board", x, half, y2, h2, "Board on this match", sel.Board, false, sel.BoardGood, sel.BoardBad);
-            Side(page, "side-fans", x + half + Gap, half, y2, h2, "Supporters on this match", sel.Fans, true, sel.FansGood, sel.FansBad);
+            // what they say of the match is whole; the same height for both, so that the lists below begin on one line
+            float tw = half - 2 - 2 * Pad - 52, size = Math.Max(Lines(sel.Board.Text, 14.5f, tw), Lines(sel.Fans.Text, 14.5f, tw)) > 2 ? Body : 14.5f;
+            float say = Math.Clamp(Math.Max(Lines(sel.Board.Text, size, tw), Lines(sel.Fans.Text, size, tw)) * Line(size) + 2, 42, h2 * 0.4f);
+            Side(page, "side-board", x, half, y2, h2, "Board on this match", sel.Board, false, sel.BoardGood, sel.BoardBad, say, size);
+            Side(page, "side-fans", x + half + Gap, half, y2, h2, "Supporters on this match", sel.Fans, true, sel.FansGood, sel.FansBad, say, size);
         }
     }
     private static string Cut(string s) => Wide(s, 12) > 74 ? "Next" : s == "" ? "Next" : s;
@@ -376,7 +379,7 @@ internal static class FeedbackPlan
         float i = w - 2, at = Pad;
         if (m.Comp.Is)
         {
-            t.Add(new Bx { X = at, Y = 11, W = 22, H = 22, Badge = m.Comp });
+            t.Add(new Bx { X = at + 1, Y = 12, W = 20, H = 20, Badge = m.Comp });
             float cw = Wide(m.Comp.Name, Body, true) + 4;
             T(t, at + 30, 12, cw, m.Comp.Name, Body, Txt, true); at += 30 + cw + 8;
         }
@@ -386,7 +389,7 @@ internal static class FeedbackPlan
         const float my = 74; float mid = i / 2;
         bool home = m.AtHome ?? true;
         Named a = m.HomeSide.Is ? m.HomeSide : home ? new Named("Your team") : m.Opp, b = m.AwaySide.Is ? m.AwaySide : home ? m.Opp : new Named("Your team");
-        t.Add(new Bx { X = mid - 58 - 58, Y = my - 28, W = 56, H = 56, Badge = a }); t.Add(new Bx { X = mid + 60, Y = my - 28, W = 56, H = 56, Badge = b });
+        t.Add(new Bx { X = mid - 58 - 54, Y = my - 26, W = 52, H = 52, Badge = a }); t.Add(new Bx { X = mid + 60, Y = my - 26, W = 52, H = 52, Badge = b });
         T(t, Pad, my - 14, mid - 136 - Pad, Fitted(a.Name, mid - 136 - Pad, 19, true), 19, White, true, 1); T(t, mid + 136, my - 14, i - Pad - mid - 136, Fitted(b.Name, i - Pad - mid - 136, 19, true), 19, White, true);
         t.Add(new Bx { X = mid - 56, Y = my - 20, W = 112, H = 40, Text = m.Next ? "v" : m.Score == "" ? "-" : m.Score, Size = m.Next ? 24 : 28, Ink = White, Bold = true, Narrow = true, Align = 0 });
         if (m.Next) return;
@@ -415,13 +418,13 @@ internal static class FeedbackPlan
     private static string Low1(string s) => s.Length > 1 && char.IsUpper(s[0]) && char.IsLower(s[1]) ? char.ToLowerInvariant(s[0]) + s.Substring(1) : s;
     private static bool Near(uint a, uint b) { int D(int sh) => Math.Abs((int)(a >> sh & 255) - (int)(b >> sh & 255)); return D(16) + D(8) + D(0) < 110; }
 
-    private static void Side(Bx page, string key, float x, float w, float y, float h, string title, Verdict v, bool fans, Remarks good, Remarks bad)
+    private static void Side(Bx page, string key, float x, float w, float y, float h, string title, Verdict v, bool fans, Remarks good, Remarks bad, float say, float size)
     {
         var t = TileAt(page, key, x, y, w, h, title);
         float i = w - 2, at = HeadH + 14;
-        Mark(t, Pad, at + 21, 38, v.Grade, fans);
-        Para(t, Pad + 52, at, i - 2 * Pad - 52, 42, v.Text == "" ? Silent : v.Text, 14.5f, v.Text == "" ? Mute : Txt, mid: true);
-        at += 42 + 16;
+        Mark(t, Pad, at + say / 2, 38, v.Grade, fans);
+        Para(t, Pad + 52, at, i - 2 * Pad - 52, say, v.Text == "" ? Silent : v.Text, size, v.Text == "" ? Mute : Txt, mid: true);
+        at += say + 16;
         const string none = "Nothing of particular interest to highlight.";
         float room = h - 2 - at - 8, w1 = i - 2 * Pad;
         // each gets what it needs; what they lack is taken from the longer
@@ -503,89 +506,6 @@ internal static class FeedbackPlan
             }
         };
     }
-
-    // ---- Tactics ------------------------------------------------------------------------------------------------------------------------
-
-    private static void Tactics(Bx page, FeedbackFacts f, float y, float iw, float end)
-    {
-        bool posts = f.Posts.Count > 0, figures = f.Figures.Count > 0;
-        float pw = posts ? 600 : 0, w = iw - (posts ? pw + Gap : 0), h = end - y, i = w - 2;
-        var t = TileAt(page, "areas", X0, y, w, h, "Board: area by area");
-        if (!posts && f.PostsKnown) T(t, i - Pad - 500, 10, 500, "The supporters have posted nothing about the tactics", 12.5f, Soft, false, 1);
-        float fw = figures ? 344 : 0, nameW = 160, sx = Pad + nameW, sw = i - sx - fw - (figures ? Pad : 0) - Pad;
-        if (figures) Heads(t, HeadH, 28, i, (Pad, 150, "Area", -1), (sx, 300, "What they say", -1), (i - fw - Pad, fw, "Your figures, place in the " + (f.League == "" ? "league" : f.League), -1));
-        else Heads(t, HeadH, 28, i, (Pad, 150, "Area", -1), (sx, 300, "What they say", -1));
-        float top = HeadH + 28, room = h - 2 - top;
-        // two columns of remarks where the box has the whole width and no figures
-        int cols = sw > 1300 ? 2 : 1; float cw = (sw - (cols - 1) * 40) / cols;
-        float One(string s) => Lines(s, Body, cw - 40) * Line(Body) + 9;
-        float Need(AreaSaid a)
-        {
-            float n = 0; for (int k = 0; k < a.Said.All.Count; k += cols) n += a.Said.All.Skip(k).Take(cols).Max(q => One(q.Text));
-            return Math.Max(Math.Max(n, 32 * Math.Min(2, f.Figures.Count(g => g.Area == f.Tactics.IndexOf(a)))) + 18, 60);
-        }
-        var needs = f.Tactics.Select(Need).ToList();
-        float spare = room - needs.Sum();
-        bool over = spare < -0.5f;
-        // each row as high as the others where that is enough, else what it needs and a share of the rest
-        float even = room / Math.Max(1, needs.Count);
-        var highs = over ? needs : needs.All(q => q <= even) ? needs.Select(_ => even).ToList() : needs.Select(q => q + spare / needs.Count).ToList();
-        var into = t.Add(new Bx { Y = top, W = i, H = room, Scrolls = over });
-        float at = 0;
-        for (int k = 0; k < f.Tactics.Count; k++)
-        {
-            var a = f.Tactics[k]; float rh = highs[k], mid = at + rh / 2;
-            if (k > 0) Hair(into, 0, at, i - (over ? 12 : 0));
-            T(into, Pad, mid - 11, nameW - 8, a.Name, 15, White, true);
-            if (a.Said.All.Count == 0) T(into, sx, mid - 10, sw, a.Said.In ? "No reactions" : Silent, Body, Mute);
-            else
-            {
-                var l = a.Said.All; float full = 0;
-                for (int q = 0; q < l.Count; q += cols) full += l.Skip(q).Take(cols).Max(z => One(z.Text));
-                float ry = mid - full / 2;
-                for (int q = 0; q < l.Count; q += cols)
-                {
-                    float lh = l.Skip(q).Take(cols).Max(z => One(z.Text));
-                    for (int c = 0; c < cols && q + c < l.Count; c++)
-                    {
-                        float cx = sx + c * (cw + 40);
-                        Thumb(into, cx, ry + lh / 2 - 8, l[q + c].Good);
-                        Para(into, cx + 28, ry, cw - 40, lh, l[q + c].Text, Body, Said, mid: true);
-                    }
-                    ry += lh;
-                }
-            }
-            var fg = f.Figures.Where(g => g.Area == k).OrderBy(g => g.Order).Take(2).ToList();
-            for (int q = 0; q < fg.Count; q++)
-            {
-                float my = mid + (q - (fg.Count - 1) / 2f) * 32, fx = i - fw - Pad;
-                T(into, fx, my - 10, 200, fg[q].What, 13, Soft);
-                T(into, fx + 200, my - 10, 78, fg[q].Value, Body, Txt, true, 1);
-                if (fg[q].Place > 0) T(into, fx + 282, my - 10, 58, OppLeague.Ordinal(fg[q].Place), 13, PlaceInk(fg[q]), true, 1);
-            }
-            at += rh;
-        }
-        if (!posts) return;
-        var s = TileAt(page, "posts", X0 + w + Gap, y, pw, h, "Supporters: what they are saying");
-        float pi = pw - 2, tx = Pad + 56, tw = pi - tx - 82, ph = h - 2 - HeadH;
-        var ns = f.Posts.Select(p => Math.Max(74, Lines(p.Text, Body, tw) * Line(Body) + 24 + 20)).ToList();
-        bool more = ns.Sum() > ph + 0.5f;
-        float each = more ? 0 : Math.Min(70, (ph - ns.Sum()) / ns.Count);
-        var pl = s.Add(new Bx { Y = HeadH, W = pi, H = ph, Scrolls = more });
-        at = 0;
-        for (int k = 0; k < f.Posts.Count; k++)
-        {
-            var p = f.Posts[k]; float rh = ns[k] + each, need = ns[k] - 20, py = at + (rh - need) / 2;
-            if (k > 0) Hair(pl, 0, at, pi - (more ? 12 : 0));
-            var c = pl.Add(new Bx { X = Pad, Y = at + rh / 2 - 21, W = 42, H = 42, Fill = 0x2A3542, Round = 21 });
-            c.Add(new Bx { W = 42, H = 42, Text = p.Initials != "" ? p.Initials : FeedbackRule.Initials(p.Name), Size = 13.5f, Ink = 0xC4D6EA, Bold = true, Align = 0 });
-            T(pl, tx, py, tw, p.Name == "" ? "A supporter" : p.Name, Body, Txt, true);
-            Para(pl, tx, py + 22, tw, need - 22, p.Text, Body, Said);
-            if (p.Likes != "") { Thumb(pl, pi - Pad - 58, at + rh / 2 - 8, true, 15); T(pl, pi - Pad - 40, at + rh / 2 - 10, 40, p.Likes, 12.5f, Soft, false, 1); }
-            at += rh;
-        }
-    }
-    private static uint PlaceInk(TeamFigure g) => g.Of < 2 ? Soft : Scale.Band((int)Math.Round((1 - (g.Place - 1.0) / (g.Of - 1)) * 99));
 
     // ---- Squad --------------------------------------------------------------------------------------------------------------------------
 

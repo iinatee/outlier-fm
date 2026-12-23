@@ -159,7 +159,7 @@ internal static class MatchCard
         _card.pickingMode = PickingMode.Ignore;
         PlayerIcon.Stash(_panel).Add(_card);   // laid out off screen; FM's frame takes the Tooltip's content when shown
         Bindings.Key key;
-        if (_view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, _view, Fm.Span("olrmatchcard"));
+        if (_view.IsValid()) key = Fm.Child(_view, "olrmatchcard");
         else { var span = Fm.Span("olrmatchcard" + (++_seq)); key = Fm.B.Create(ref span); }
         var bspan = Fm.Span("binding");
         Fm.B.Set(ref key, ref bspan, Fm.AsTyped(_person.Get()));

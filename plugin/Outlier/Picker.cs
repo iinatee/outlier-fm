@@ -526,7 +526,7 @@ internal static class Picker
             try { var v = BindingUtils.GetViewKey(el); if (v.IsValid()) { view = v; vfrom = nm; break; } } catch { }
         }
         Bindings.Key key;
-        if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrvisuals"));
+        if (view.IsValid()) key = Fm.Child(view, "olrvisuals");
         else { var span = Fm.Span("olrvisuals" + tab); key = Fm.B.Create(ref span); }
         void Set(string n, TypedValue v) { if (v == null) return; var sp = Fm.Span(n); Fm.B.Set(ref key, ref sp, v); }
         Set("IsTeamVisuals", isTeam);

@@ -284,7 +284,7 @@ internal static class MarkPages
     private static void Go(MarkBook.Page p, Dictionary<int, TypedValue> of)
     {
         Note($"opening page {p.Uid}: {string.Join(" ", p.Args.Select(a => $"{a.Name}={a.Kind}{a.Value}"))}");
-        var key = BindingUtils.CreateUniqueChild(Fm.B, Bindings.RootKey, Fm.Span("olrbookmark"), Bindings.NodeFlags.None);
+        var key = Fm.Child(Bindings.RootKey, "olrbookmark");
         for (int i = 0; i < p.Args.Count; i++)
         {
             var a = p.Args[i];
