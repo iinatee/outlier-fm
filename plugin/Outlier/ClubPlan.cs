@@ -410,8 +410,9 @@ internal static class ClubPlan
         return o;
     }
 
-    // Where the words go and how large the names are. Returns the smallest name's size, of NameSize.
-    private static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least, IReadOnlyList<float> own = null, float icon = 0, float size = NameSize)
+    // Where the words go and how large the names are (a manager's best eleven too: ManagerPlan.Stand). Returns the smallest name's
+    // size, of NameSize; 0: some have no room.
+    internal static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least, IReadOnlyList<float> own = null, float icon = 0, float size = NameSize)
     {
         const float edge = 3, clear = 2, apart = 5;
         int n = at.Length;
