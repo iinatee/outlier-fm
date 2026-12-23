@@ -53,15 +53,16 @@ public class CompStatsTests
     public void ATabIsThereOnlyWithFiguresToCompare()
     {
         Assert.Equal(Tabs, TabsOf(Stats.League()));
-        Assert.Equal(new[] { "gf", "ga", "xg", "xga" }, ColumnsOf(Stats.League(), Overview).Select(c => c.Key));
+        Assert.Equal(new[] { "gf", "ga", "xg", "xga", "oposs", "cs" }, ColumnsOf(Stats.League(), Overview).Select(c => c.Key));
         Assert.Equal(new[] { "share", "comp", "pass", "third" }, ColumnsOf(Stats.League(), Passing).Select(c => c.Key));
-        // before the Data Hub's graphs have been read: clean sheets and cards are FM's own list's, possession alone is no comparison
-        Assert.Equal(new[] { Overview, Defence }, TabsOf(Stats.League(false)));
+        Assert.All(new[] { Attack, Defence }, t => Assert.Equal(6, ColumnsOf(Stats.League(), t).Count));
+        // before the Data Hub's graphs have been read: cards alone are no comparison of duels, nor possession alone of passing
+        Assert.Equal(new[] { Overview }, TabsOf(Stats.League(false)));
         Assert.Equal(new[] { Overview }, TabsOf(Stats.Cup()));
         Assert.Equal(new[] { "gf", "ga" }, ColumnsOf(Stats.Cup(), Overview).Select(c => c.Key));
         // one team without a figure: it says so; three: the column is left out
-        var f = Stats.League(); f.Teams[4].V.Remove("xg"); Assert.Equal(4, ColumnsOf(f, Overview).Count);
-        f.Teams[5].V.Remove("xg"); f.Teams[6].V.Remove("xg"); Assert.Equal(3, ColumnsOf(f, Overview).Count);
+        var f = Stats.League(); f.Teams[4].V.Remove("xg"); Assert.Equal(6, ColumnsOf(f, Overview).Count);
+        f.Teams[5].V.Remove("xg"); f.Teams[6].V.Remove("xg"); Assert.Equal(5, ColumnsOf(f, Overview).Count);
         // a tab that has gone is not stood on
         Assert.Equal(Overview, CompStatsPlan.TabOf(Stats.League(false), new CsPick { Tab = Passing }));
     }
@@ -70,12 +71,40 @@ public class CompStatsTests
     public void TheFiguresAreTheDrawings()
     {
         var f = Stats.League(); var c = ColumnsOf(f, Overview); var roda = f.Teams.Single(t => t.Ours);
-        Assert.Equal(new[] { "3.5", "0.3", "2.96", "0.54" }, c.Select(q => q.Say(q.Of(roda))));
+        Assert.Equal(new[] { "3.5", "0.3", "2.96", "0.54", "61%", "5" }, c.Select(q => q.Say(q.Of(roda))));
         var xga = f.Teams.Select(c[3].Of).ToList();
         Assert.Equal(0, Better(xga, c[3].Of(roda), true)); Assert.True(Better(xga, c[3].Of(roda), false) > 10);
         Assert.Equal("6 or 7 games each", Caption(f));
         Assert.Equal("League phase, 2 games each. Player totals count qualifying too", Caption(Stats.Cup()));
         Assert.Equal("All its rounds this season", Caption(Stats.Knockout())); Assert.Equal("", Caption(Stats.Waiting()));
+    }
+
+    [Fact]
+    public void ThePlayersTabsAreTheOwnLeaguesOnly()
+    {
+        var f = Stats.League(); Assert.Equal(MenTabs, MenTabsOf(f));
+        Assert.Equal(new[] { Leading }, MenTabsOf(Stats.Cup())); Assert.Equal(new[] { Leading }, MenTabsOf(Stats.Knockout()));
+        // before the league's players have been read
+        foreach (var p in f.Players) foreach (var l in Lists.Where(l => l.Tab != Leading)) p.V.Remove(l.Key); foreach (var p in f.Players) { p.V.Remove("G"); p.V.Remove("xSv%"); }
+        Assert.Equal(new[] { Leading }, MenTabsOf(f));
+        var v = new CsPick { List = "goals" }; Assert.False(CompStatsPlan.Press(f, v, "men:" + Keepers));
+        Assert.True(CompStatsPlan.Press(Stats.League(), v, "men:" + Keepers)); Assert.Equal((Keepers, ""), (v.Men, v.List));
+        // every figure of a list is one Outlier reads
+        var read = ScoreRule.Raws.Select(q => q.Key).ToHashSet();
+        Assert.All(Lists.Where(l => l.Tab != Leading && l.Key is not ("G-xG" or "Sv+")), l => Assert.Contains(l.Key, read)); Assert.Superset(new HashSet<string> { "G", "xSv%" }, read);
+    }
+
+    [Fact]
+    public void FewestConcededLeadAndAFigureUnderNoughtIsShown()
+    {
+        var f = new CsFacts();
+        void P(string n, double con, double g, double xg) => f.Players.Add(new CsPlayer { Who = new Named(n), V = { ["Con"] = con, ["G"] = g, ["xG"] = xg } });
+        P("a", 1.2, 0.5, 0.3); P("b", 0, 0.1, 0.3); P("c", 0.8, 0.2, 0.2);
+        Assert.Equal(new[] { "b", "c", "a" }, Top(f, "Con").Select(q => q.P.Who.Name));
+        var l = Lists.Single(q => q.Key == "G-xG"); Assert.Equal(new[] { "+0.20", "0.00", "\u22120.20" }, Top(f, "G-xG").Select(q => Said(q.V, l)));
+        // shown as the same, placed as the same
+        f.Players.Clear(); f.Players.Add(new CsPlayer { V = { ["Sh"] = 5.12 } }); f.Players.Add(new CsPlayer { V = { ["Sh"] = 5.08 } });
+        Assert.Equal(new[] { 1, 1 }, Top(f, "Sh").Select(q => q.Place));
     }
 
     [Fact]
