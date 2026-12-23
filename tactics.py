@@ -1390,7 +1390,8 @@ def both_roles(ctx):
     p.style.put(line, width=TWO_DOTS, min_width=TWO_DOTS, max_width=TWO_DOTS, flex_shrink=0, background_color=(0.059, 0.086, 0.118, 1.0))
     p.empty(line); t.refs[line]['data']['m_Classes'] = []
     named = p.names(row, ('inpossession', 'const.True'), name='OlrBothRoles'); p.style.put(named, position='absolute', **OVER)
-    b = p.add(named, 'SIButton', 'OlrRolesButton', MARKER, p.tree(MARKER).named('RoleButton')[0], ['olr-press', 'flex-grow-class'],
+    # by FM's own name: its pitch goes by it for what isn't a press on the player (FMTacticsPanel.RoleButtonElementName)
+    b = p.add(named, 'SIButton', 'RoleButton', MARKER, p.tree(MARKER).named('RoleButton')[0], ['olr-press', 'flex-grow-class'],
               dict(**outset(), **inset(0.0), **line_round(3.0)))
     tip = p.add(b, 'Tooltip', 'OlrRolesTip', MARKER, p.tree(MARKER).named('RoleNameTooltip')[0])
     rows = p.box(tip, 'OlrRolesNamed', **inset(2.0, 4.0))
