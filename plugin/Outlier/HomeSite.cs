@@ -58,7 +58,7 @@ internal static class HomeSite
     }
 
     private static readonly ClubWatch Watch = new("PortalScreen", null, Grid, Is);
-    private static VisualElement _found, _grid, _view, _host, _button, _plain;   // the grid just opened; the one taken; its parent; Outlier's page; the Layout button; a grid left to FM
+    private static VisualElement _found, _grid, _host, _button, _plain;   // the page just opened; the one taken (its #Content); Outlier's page over it; the Layout button; a page left to FM
     private static ClubView _page;
     private static Reading _r, _next;
     private static HomeFacts _known;                    // drawn from at the next opening, until a Continue
@@ -70,18 +70,32 @@ internal static class HomeSite
 
     // ---- FM's page -------------------------------------------------------------------------------------------------------------------------
 
-    // The grid of tiles on Portal > Overview: #PortalScreen > #Overview > #Content
+    // What holds the grid of tiles on Portal > Overview: #PortalScreen > ... > #Overview > #Content. In it, one in the other: FM's
+    // MultiGridLayoutElement, a ScalableBindableGridLayoutElement, the FixedAspectGridLayoutElement that places the tiles, a scroll view as
+    // large as the page, and #GridLayoutElementContent, a few units smaller and in its middle, which holds them (dump B19-s16, 0.7.x)
     internal static bool Wants(string name) => name == Grid;
     private static bool Is(VisualElement e)
     {
-        int up = 0; bool over = false;
-        for (var a = e?.hierarchy.parent; a != null && up++ < 6; a = a.hierarchy.parent)
-        {
-            string n = a.name;
-            if (n == "Overview") over = true;
-            else if (n == "PortalScreen") return over && e.TryCast<GridLayoutElementBase>() != null;
-        }
+        if (e?.hierarchy.parent is not { name: "Overview" } a) return false;
+        for (int up = 0; a != null && up < 10; a = a.hierarchy.parent, up++) if (a.name == "PortalScreen") return true;
         return false;
+    }
+
+    // The grid that places the tiles, and what holds them
+    private static GridLayoutElementBase Tiled(VisualElement e, int depth = 0)
+    {
+        if (e == null || depth > 8) return null;
+        if (e.TryCast<FixedAspectGridLayoutElement>() is { } g) return g;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (Tiled(e.hierarchy[i], depth + 1) is { } hit) return hit;
+        return null;
+    }
+    private static GridLayoutElementBase _tiled; private static VisualElement _tiles; private static IntPtr _tiledIn;
+    private static VisualElement Holder(VisualElement page)
+    {
+        if (page == null) return null;
+        if (_tiledIn == page.Pointer && _tiled?.panel != null && _tiles?.panel != null) return _tiles;
+        _tiled = Tiled(page); _tiledIn = page.Pointer;
+        return _tiles = _tiled == null ? null : _tiled.Q("GridLayoutElementContent", (string)null) ?? _tiled.m_content;
     }
 
     private static bool Wanted => !_broken && Settings.On("HomePage") && !Settings.PartOff(Part) && !MatchMode.Live;
@@ -122,7 +136,7 @@ internal static class HomeSite
         if (!keep) { try { Layouts.Close(); _button?.RemoveFromHierarchy(); } catch { } _button = null; }
         try { _host?.RemoveFromHierarchy(); } catch { }
         try { if (_grid != null) GiveBack(); } catch { }
-        _grid = _view = _host = _plain = _found = null; _page = null;
+        _grid = _host = _plain = _found = null; _page = null;
         _w = _h = 0; _built = -1; _goneAt = -1f; _shown = false; _linkAt = 0;
     }
 
@@ -168,12 +182,12 @@ internal static class HomeSite
         if (!HomePlan.Fits(w, h)) { if (now - _since > 0.1f) Leave($"the page is {w:0} x {h:0}, Outlier's needs {HomePlan.MinW:0} x {HomePlan.MinH:0}: FM's shown"); return; }
         if (Tile(_found, "Messages") == null || News(_found) == null) { if (now - _since > RoomBy) Leave($"FM's page is not made as expected ({string.Join(", ", Names(_found))}): left as it is"); return; }
         BlackBox.Made("home");
-        _grid = _found; _found = null; _view = _grid.hierarchy.parent; _w = w; _h = h; _design = Layouts.Home;
+        _grid = _found; _found = null; _w = w; _h = h; _design = Layouts.Home;
         _host = new VisualElement { name = "olr-home", pickingMode = PickingMode.Ignore };
         _host.style.position = Position.Absolute;
         _page = new ClubView("olr-home-view", Part, Clicked);
         _host.Add(_page.Root);
-        ClubStage.Into(_view, _host);
+        ClubStage.Into(_grid, _host);
         Fit();
         PutButton(_host);
         Arrange();
@@ -182,8 +196,8 @@ internal static class HomeSite
 
     private static void Fit()
     {
-        var at = _grid.layout; var s = _host.style;
-        s.left = at.x; s.top = at.y; s.width = _w; s.height = _h;
+        var s = _host.style;
+        s.left = 0; s.top = 0; s.width = _w; s.height = _h;
         if (_button != null) PlaceButton();
     }
 
@@ -211,7 +225,7 @@ internal static class HomeSite
             return;
         }
         _goneAt = -1f;
-        var tile = Tile(_plain, "ClubTeamReport"); var up = _plain.hierarchy.parent;
+        var tile = Tile(_plain, "ClubTeamReport"); var up = _plain;
         if (tile == null || up == null) return;
         if (_button == null || _button.panel == null || !Same(_button.hierarchy.parent, up)) PutButton(up);
         var b = tile.worldBound;
@@ -223,7 +237,6 @@ internal static class HomeSite
 
     // ---- FM's tiles ------------------------------------------------------------------------------------------------------------------------
 
-    private static VisualElement Holder(VisualElement grid) => grid?.TryCast<GridLayoutElementBase>()?.m_content;
     private static IEnumerable<VisualElement> Tiles(VisualElement grid)
     {
         var c = Holder(grid);
@@ -236,7 +249,7 @@ internal static class HomeSite
     // FM placed the grid's tiles (RowFill): the ones kept go back into their places before anything is drawn
     internal static void Placed(GridLayoutElementBase g)
     {
-        if (_grid == null || g == null || g.Pointer != _grid.Pointer) return;
+        if (_grid == null || g == null || _tiled == null || g.Pointer != _tiled.Pointer) return;
         try { Arrange(); } catch (Exception e) { Note("placing: " + Hover.FirstLine(e.Message)); }
     }
 
@@ -293,7 +306,7 @@ internal static class HomeSite
         {
             var e = row.hierarchy[i];
             if (e.Pointer == left.Pointer)
-                Change(e, s => { s.minWidth = Length.Percent(100); s.marginRight = 0; s.flexShrink = 0; }, s => { s.minWidth = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; });
+                Change(e, s => { s.minWidth = Length.Percent(100); s.maxWidth = StyleKeyword.None; s.marginRight = 0; s.flexShrink = 0; }, s => { s.minWidth = StyleKeyword.Null; s.maxWidth = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; });
             else
             {
                 Change(e, s => { s.position = Position.Absolute; s.visibility = Visibility.Hidden; }, s => { s.position = StyleKeyword.Null; s.visibility = StyleKeyword.Null; s.display = StyleKeyword.Null; });
@@ -301,7 +314,15 @@ internal static class HomeSite
             }
         }
         Change(left.Q("EmployedOnly", (string)null), s => { s.position = Position.Absolute; s.visibility = Visibility.Hidden; s.display = DisplayStyle.None; }, s => { s.position = StyleKeyword.Null; s.visibility = StyleKeyword.Null; s.display = StyleKeyword.Null; });
-        if (_design != HomePlan.FrontPage) return;
+        // (451 high at the least, for the room it had over the fixtures)
+        Change(left.Q("News", (string)null), s => s.minHeight = 0, s => s.minHeight = 451);
+        if (_design != HomePlan.FrontPage)
+        {
+            // the picture as high as three stories under it leave room for
+            float high = HomePlan.Picture(HomePlan.Cells(_design, _w, _h).News.H);
+            foreach (string name in new[] { "standard-news", "tdd-news" }) Change(left.Q(name, (string)null), s => s.height = high, s => s.height = StyleKeyword.Null);
+            return;
+        }
         // Front page: the picture at the left, as high as the tile, and the other stories beside it
         var rest = left.Q("OtherNewsRemap", (string)null);
         var both = rest?.hierarchy.parent;
@@ -330,7 +351,7 @@ internal static class HomeSite
         var home = Holder(_grid);
         if (home != null) home.style.overflow = StyleKeyword.Null;
         foreach (var t in Tiles(_grid)) t.style.display = StyleKeyword.Null;
-        var g = _grid.TryCast<GridLayoutElementBase>();
+        var g = _tiled;
         _grid = null;                                   // not placed by us any more
         if (g != null) RowFill.Place(g);
     }
@@ -389,6 +410,8 @@ internal static class HomeSite
                 if (!HomePlan.Fits(w, h)) { Leave($"the page became {w:0} x {h:0}: FM's shown"); return; }
                 _w = w; _h = h; _built = -1;
             }
+            // FM may put up another grid for another size
+            if (_tiled?.panel == null && Tile(_grid, "Messages") == null) { var again = _grid; Drop(true); _found = again; _since = now; return; }
             Fit(); Arrange(); Brighten();
         }
         if (_r == null)

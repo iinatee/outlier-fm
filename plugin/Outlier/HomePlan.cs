@@ -134,6 +134,9 @@ internal static class HomePlan
     // Where FM's own tiles go, and the Layout button
     internal static (Cell Messages, Cell News, Cell Week, Cell Button) Cells(int design, float w, float h) { var p = Lay(design, w, h); return (p.Messages, p.News, p.Week, p.Button); }
 
+    // FM's news tile, one over the other: its heading, the picture, and three stories of the list (88 each; it scrolls)
+    internal static float Picture(float tile) => Math.Clamp(tile - 2 - 8 - 24 - 8 - 12 - 8 - 3 * 88, 170, 312);
+
     internal static Bx Build(HomeFacts f, int design, float w, float h)
     {
         var page = new Bx { W = w, H = h };
