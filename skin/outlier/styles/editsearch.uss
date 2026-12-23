@@ -7,7 +7,7 @@
     border-color: rgba(190, 215, 235, 0.26);
 }
 
-.olr-es-off .body-md.body-md.body-md {
+.olr-es-off .olr-es-name {
     color: #B5C2CF;
 }
 

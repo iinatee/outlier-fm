@@ -117,7 +117,7 @@ def position(ctx):
     _dress(t, setter, ['HasSIClickable', 'olr-press']); p.put(setter, width=wide, height=31.0, flex_shrink=0, **line_round(6.0))
     inner = _only(t.children(setter), 'button'); frame = p['Frame']
     p.put(inner, flex_grow=1, **line_round(5.0)); _dress(t, frame, []); p.put(frame, height=None, flex_grow=1, justify_content='center')
-    _dress(t, p['PositionText'], ['body-md', 'content-no-wrap'])          # bold and white once picked: editsearch.uss
+    _dress(t, p['PositionText'], ['body-md', 'content-no-wrap', 'olr-es-name'])          # bold and white once picked: editsearch.uss
     p.put(p['PositionText'], font_size=13.0, text_align='middle-center', **outset()); p.save()
     return 'position names whole'
 
