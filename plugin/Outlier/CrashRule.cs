@@ -10,7 +10,7 @@ internal static class CrashRule
     // The parts that put a page of Outlier's in the place of FM's. These are left to FM after one crash.
     public static readonly HashSet<string> Pages = new()
     {
-        "recruit", "recruitdata", "clubpage", "clubhistory", "managerpage", "compsite", "oppreport", "opppage", "oppshape", "transferhistory", "financewages",
+        "recruit", "recruitdata", "clubpage", "clubhistory", "managerpage", "compsite", "comptable", "oppreport", "opppage", "oppshape", "transferhistory", "financewages",
         "contracts", "negotiation", "comppage", "instructiondata", "teamfigures", "feedback",
     };
 

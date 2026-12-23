@@ -322,10 +322,10 @@ internal static class CompSite
                 {
                     var d = new CompDeals();
                     f.Deals.Add(d);
-                    Team(r, row, "Team", d.Team);      // (the rows are FM's TransferActivityTeamActivityReference)
-                    Num(r, row, "TransferWindowIncomingPlayers", n => d.In = (int)n);
-                    Num(r, row, "TransferWindowOutgoingPlayers", n => d.Out = (int)n);
-                    Num(r, row, "TransferWindowNetCash", n => d.Net = n);
+                    Team(r.A, row, "Team", d.Team);      // (the rows are FM's TransferActivityTeamActivityReference)
+                    Num(r.A, row, "TransferWindowIncomingPlayers", n => d.In = (int)n);
+                    Num(r.A, row, "TransferWindowOutgoingPlayers", n => d.Out = (int)n);
+                    Num(r.A, row, "TransferWindowNetCash", n => d.Net = n);
                 }
             }, most: 26);
         }
@@ -333,22 +333,22 @@ internal static class CompSite
     }
 
     // What came along with FM's row is taken from it, anything else is asked for: a table of 36 is 500 asks fewer that way
-    private static void Get(Reading r, TypedValue row, string name, Action<TypedValue> sink)
+    private static void Get(ClubAsk a, TypedValue row, string name, Action<TypedValue> sink)
     {
         try
         {
-            if (row.Get()?.TryCast<Record>() is { } rec && Charts.Id(name) is var id && rec.ContainsKey(id) && rec[id] is { } v && (v.AsString() ?? "") != "") { sink(v); r.A.Version++; return; }
+            if (row.Get()?.TryCast<Record>() is { } rec && Charts.Id(name) is var id && rec.ContainsKey(id) && rec[id] is { } v && (v.AsString() ?? "") != "") { sink(v); a.Version++; return; }
         }
         catch { }
-        r.A.Ask(row, name, sink);
+        a.Ask(row, name, sink);
     }
-    private static void Num(Reading r, TypedValue row, string name, Action<double> sink) => Get(r, row, name, v => { double d = ClubAsk.Number(v); if (!double.IsNaN(d)) sink(d); });
-    private static void Whole(Reading r, TypedValue row, string name, Action<string> sink) => Num(r, row, name, n => sink(n.ToString("0", Sheet.Inv)));
+    private static void Num(ClubAsk a, TypedValue row, string name, Action<double> sink) => Get(a, row, name, v => { double d = ClubAsk.Number(v); if (!double.IsNaN(d)) sink(d); });
+    private static void Whole(ClubAsk a, TypedValue row, string name, Action<string> sink) => Num(a, row, name, n => sink(n.ToString("0", Sheet.Inv)));
 
-    private static void Team(Reading r, TypedValue row, string path, Named n, bool counts = true)
+    private static void Team(ClubAsk a, TypedValue row, string path, Named n, bool counts = true)
     {
-        r.A.Named(row, path, n, 0, counts);
-        r.A.Text(row, path + ".ShortName", s => n.Brief = s, false);
+        a.Named(row, path, n, 0, counts);
+        a.Text(row, path + ".ShortName", s => n.Brief = s, false);
     }
 
     // The stage the page is about: its table, or its round of ties
@@ -364,11 +364,11 @@ internal static class CompSite
             r.Type = (int)n;
             if (r.Type == 2)
             {
-                a.List(s, "LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(Row(r, row)); }, most: 64);
+                a.List(s, "LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(Row(r.A, row)); }, most: 64);
                 a.List(s, "LeagueTableColorGroups", rows =>
                 {
                     f.Zones.Clear();
-                    foreach (var row in rows) { var z = new CompZone(); f.Zones.Add(z); Num(r, row, "LeagueTableColorGroupId", v => z.Id = (int)v); a.Text(row, "ShortName", x => z.Name = x); }
+                    foreach (var row in rows) { var z = new CompZone(); f.Zones.Add(z); Num(r.A, row, "LeagueTableColorGroupId", v => z.Id = (int)v); a.Text(row, "ShortName", x => z.Name = x); }
                 }, most: 12);
             }
             else if (r.Type == 0)
@@ -379,15 +379,15 @@ internal static class CompSite
         });
     }
 
-    private static CompRow Row(Reading r, TypedValue row)
+    internal static CompRow Row(ClubAsk a, TypedValue row)
     {
         var q = new CompRow();
-        Team(r, row, "Team", q.Team);
-        Num(r, row, "TablePosition", n => q.Pos = (int)n);
-        Num(r, row, "LeagueTableArrowState", n => q.Move = (sbyte)(n == 0 ? 1 : n == 2 ? -1 : 0));
-        Num(r, row, "LeagueTableColorGroupId", n => q.Zone = (int)n);
-        Whole(r, row, "LeagueGamesPlayed", s => q.Played = s); Whole(r, row, "LeagueGamesWon", s => q.Won = s); Whole(r, row, "LeagueGamesDrawn", s => q.Drawn = s); Whole(r, row, "LeagueGamesLost", s => q.Lost = s);
-        Whole(r, row, "LeagueGoalsFor", s => q.For = s); Whole(r, row, "LeagueGoalsAgainst", s => q.Against = s); Whole(r, row, "LeagueGoalDifference", s => q.Diff = s); Whole(r, row, "LeaguePoints", s => q.Points = s);
+        Team(a, row, "Team", q.Team);
+        Num(a, row, "TablePosition", n => q.Pos = (int)n);
+        Num(a, row, "LeagueTableArrowState", n => q.Move = (sbyte)(n == 0 ? 1 : n == 2 ? -1 : 0));
+        Num(a, row, "LeagueTableColorGroupId", n => q.Zone = (int)n);
+        Whole(a, row, "LeagueGamesPlayed", s => q.Played = s); Whole(a, row, "LeagueGamesWon", s => q.Won = s); Whole(a, row, "LeagueGamesDrawn", s => q.Drawn = s); Whole(a, row, "LeagueGamesLost", s => q.Lost = s);
+        Whole(a, row, "LeagueGoalsFor", s => q.For = s); Whole(a, row, "LeagueGoalsAgainst", s => q.Against = s); Whole(a, row, "LeagueGoalDifference", s => q.Diff = s); Whole(a, row, "LeaguePoints", s => q.Points = s);
         return q;
     }
 
@@ -446,13 +446,13 @@ internal static class CompSite
             {
                 var t = new Tie();
                 ties.Add(t);
-                Team(r, row, "HomeTeam.Team", t.T.Home, false); Team(r, row, "AwayTeam.Team", t.T.Away, false);
+                Team(r.A, row, "HomeTeam.Team", t.T.Home, false); Team(r.A, row, "AwayTeam.Team", t.T.Away, false);
                 a.Text(row, "HomeTeam.PreviousStage.Name", s => t.HomeFrom = s, false); a.Text(row, "AwayTeam.PreviousStage.Name", s => t.AwayFrom = s, false);
                 a.Ask(row, "ShowTeamDivisions", v =>
                 {
                     if (t.Divisions || !ClubAsk.Yes(v)) return;
                     t.Divisions = true;
-                    Team(r, row, "HomeTeam.Team.Division", t.HomeDiv, false); Team(r, row, "AwayTeam.Team.Division", t.AwayDiv, false);
+                    Team(r.A, row, "HomeTeam.Team.Division", t.HomeDiv, false); Team(r.A, row, "AwayTeam.Team.Division", t.AwayDiv, false);
                 }, false);
                 a.Ask(row, "ShowTeamNations", v =>
                 {
@@ -553,14 +553,14 @@ internal static class CompSite
     {
         r.F.GamesIn = r.GamesIn[k] = true;
         r.Games[k].Clear();
-        foreach (var row in rows) r.Games[k].Add(Match(r, row));
+        foreach (var row in rows) r.Games[k].Add(Match(r.A, row));
     }, most: 18);
 
-    private static CompGame Match(Reading r, TypedValue row)
+    internal static CompGame Match(ClubAsk a, TypedValue row)
     {
-        var a = r.A; var g = new CompGame(); double h = double.NaN, w = double.NaN;
+        var g = new CompGame(); double h = double.NaN, w = double.NaN;
         void Score() { if (!double.IsNaN(h) && !double.IsNaN(w)) g.Score = $"{h:0} - {w:0}"; }
-        Team(r, row, "HomeTeam", g.Home); Team(r, row, "AwayTeam", g.Away);
+        Team(a, row, "HomeTeam", g.Home); Team(a, row, "AwayTeam", g.Away);
         a.Ask(row, "FixtureDate", v => g.Day = ClubRead.Day(ClubAsk.Str(v)));
         a.Text(row, "KickoffTime", s => g.Time = s, false);
         a.Ask(row, "HasFinalResult", v => g.Over = ClubAsk.Yes(v));
@@ -620,7 +620,7 @@ internal static class CompSite
             {
                 var b = new CompBoss();
                 f.Bosses.Add(b);
-                a.Named(row, "NewManager", b.New, 0, false); a.Named(row, "OldManager", b.Old, 0, false); Team(r, row, "Team", b.Team, false);
+                a.Named(row, "NewManager", b.New, 0, false); a.Named(row, "OldManager", b.Old, 0, false); Team(r.A, row, "Team", b.Team, false);
                 a.Ask(row, "Date", v => b.Day = CompSitePlan.Date(ClubRead.Day(ClubAsk.Str(v))), false);
             }
         }, false, most: 8);
