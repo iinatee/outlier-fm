@@ -17,6 +17,7 @@
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/MarkBook.cs" Link="Plugin/MarkBook.cs" />
+    <Compile Include="../Outlier/PageTable.cs" Link="Plugin/PageTable.cs" />
     <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />

@@ -215,14 +215,99 @@ public class MarkBookTests
     [InlineData("Ajax: A page with a very long name of its own", 28, "Ajax: A page with a very long name of its own")]
     public void ALongNameLosesWhoItIsAboutNotWhichPageItIs(string words, int room, string shown) => Assert.Equal(shown, MarkBook.Fit(words, s => s.Length <= room));
 
+    // ---- what a page needs (0.13)
+
+    private const uint ClubSite = 3146487296;
+    private static readonly Dictionary<uint, PageTable.Row> Table = Load();
+    private static Dictionary<uint, PageTable.Row> Load()
+    {
+        var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "Outlier", "data", "pages.txt"))) d = d.Parent;
+        using var r = new System.IO.StreamReader(System.IO.Path.Combine(d.FullName, "Outlier", "data", "pages.txt"));
+        return PageTable.Read(r);
+    }
+    private static PageTable.Need[] Needs(string words) => PageTable.Read(new System.IO.StringReader("1 g " + words))[1].Needs;
+    private static MarkBook.Taken Take(string needs, params (string Name, MarkBook.Got Got)[] page)
+        => MarkBook.Take(Needs(needs), n => page.FirstOrDefault(p => p.Name.Equals(n, System.StringComparison.OrdinalIgnoreCase)).Got);
+    private static MarkBook.Got Is(char kind, string v) => new(MarkBook.State.Kept, kind, v);
+    private static readonly MarkBook.Got Nothing = new(MarkBook.State.Nothing), Live = new(MarkBook.State.Live);
+
+    // Nathan's "Club Site" of 0.12 (23 Dec 04:45): kept without its club, so FM opened the page of no club at all
+    [Fact]
+    public void AClubsPageIsNeverKeptWithoutItsClub()
+    {
+        Assert.Equal(new[] { new PageTable.Need("club", true) }, Table[ClubSite].Needs);
+        var none = MarkBook.Take(Table[ClubSite].Needs, _ => default);
+        Assert.Equal("Couldn't read which club", none.Why);
+        Assert.Equal("Couldn't read which club", MarkBook.Take(Table[ClubSite].Needs, _ => Nothing).Why);
+        var whole = MarkBook.Take(Table[ClubSite].Needs, _ => Is('r', "3:407:"));
+        Assert.Equal("", whole.Why);
+        Assert.Equal(new[] { new MarkBook.Arg("club", 'r', "3:407:") }, whole.Args);
+    }
+
+    [Fact]
+    public void WhatFmCanDoWithoutIsLeftOutWhenItIsntThere()
+    {
+        var free = Take("player,team?,comp?", ("player", Is('r', "1:9:")), ("team", Nothing));       // a player without a club
+        Assert.Equal("", free.Why); Assert.Equal("player", Assert.Single(free.Args).Name);
+        Assert.Equal("player=r1:9: team=nothing comp=not there", free.Said);
+        var day = Take("calendartab?,team?,highlightedday?", ("calendartab", Is('i', "1")), ("team", Is('m', "team")), ("highlightedday", Live));
+        Assert.Equal("", day.Why); Assert.Equal(2, day.Args.Count); Assert.EndsWith("highlightedday=can't be kept", day.Said);
+        Assert.Equal("", Take("", ("club", Nothing)).Why);
+    }
+
     [Theory]
-    [InlineData("selectedtabindex", true)]
-    [InlineData("HighlightedDay", true)]
-    [InlineData("isOnMainScreen", true)]
-    [InlineData("club", false)]
-    [InlineData("tactic", false)]
-    [InlineData("type", false)]
-    public void ATabIsNoReasonToTurnAPageDown(string name, bool loose) => Assert.Equal(loose, MarkBook.Loose(name));
+    [InlineData("team,tactic", "tactic", "FM can't open this from a bookmark")]          // only there while the game runs
+    [InlineData("team,tactic", "team", "Couldn't read which team")]
+    [InlineData("comp,award", "award", "Couldn't read all of this page")]
+    [InlineData("nation", "nation", "Couldn't read which nation")]
+    public void APageThatCantBeReadWholeSaysSo(string needs, string lacks, string why)
+        => Assert.Equal(why, MarkBook.Take(Needs(needs), n => n != lacks ? Is('r', "3:1:") : n == "tactic" ? Live : default).Why);
+
+    [Fact]
+    public void EveryPageOpensWithAllItNeedsOrNotAtAll()
+    {
+        Assert.Equal(221, Table.Count);
+        foreach (var (uid, row) in Table)
+        {
+            Assert.Equal(32, row.Guid.Length);
+            var whole = new MarkBook.Page { Uid = uid };
+            whole.Args.AddRange(MarkBook.Take(row.Needs, _ => Is('i', "1")).Args);
+            Assert.Null(MarkBook.Lacks(whole, row.Needs));
+            foreach (var n in row.Needs)
+            {
+                var t = MarkBook.Take(row.Needs, x => x == n.Name ? default : Is('i', "1"));
+                Assert.Equal(n.Must, t.Why != ""); Assert.True(t.Why.Length <= 34, t.Why);
+                var p = new MarkBook.Page { Uid = uid }; p.Args.AddRange(t.Args);
+                Assert.Equal(n.Must ? n.Name : null, MarkBook.Lacks(p, row.Needs));
+                Assert.True(MarkBook.Without(n.Name).Length <= 30, MarkBook.Without(n.Name));
+            }
+        }
+        // the ones that are about somebody need them
+        foreach (var (uid, name) in new[] { (ClubSite, "club"), (356773888u, "teamcontainer"), (242408448u, "team"), (420575744u, "comp"), (2208093440u, "player"), (3302208512u, "person"), (1504632576u, "nation"), (3238225408u, "NTContainer"), (3576095232u, "continent") }) Assert.Contains(new PageTable.Need(name, true), Table[uid].Needs);
+    }
+
+    // his file of 0.12, word for word
+    private const string Old = "outlier bookmarks 1\ncategory\tCustom\topen\t4\tp1\ncategory\tSeason\topen\t0\t837367296\npage\tp1\t3146487296\t0138dc731d8bd504d972f7a3168ce643\tClub Site\t28/11/2026\t\n";
+
+    [Fact]
+    public void ABookmarkKeptWithoutItsClubIsKnownAndMendedWhereItStands()
+    {
+        var b = MarkBook.Read(Old, out int bad); Assert.Equal(0, bad);
+        b.Check(u => Table.TryGetValue(u, out var r) ? r.Needs : null);
+        Assert.Equal("club", b.Pages["p1"].Lacks);
+        Assert.Equal("Saved without its club", MarkBook.Without("club"));
+        Assert.Equal(Old, b.Write());                                   // still there, whatever is wrong with it
+        Assert.Null(b.Find(Ajax()));
+        b.Keep(new MarkBook.Page { Uid = 7, Title = "Wages" }, -1);        // another page: it stays as it is
+        Assert.Equal("club", b.Pages["p1"].Lacks);
+        Assert.Equal("p1", b.Keep(Ajax(), -1));
+        Assert.Null(b.Pages["p1"].Lacks); Assert.Equal("AFC Ajax: Overview", b.Pages["p1"].Title); Assert.Equal("p1,p2", string.Join(",", b.Groups[0].Marks));
+        Assert.Equal("p3", b.Keep(Ajax("B"), -1));                         // whole ones are never taken over
+        b = MarkBook.Read(Old, out _); b.Check(u => Table.TryGetValue(u, out var r) ? r.Needs : null);
+        Assert.Equal("p1", b.Keep(Ajax(), 1)); Assert.Equal("837367296,p1", string.Join(",", b.Groups.First(g => g.Name == "Season").Marks));
+        b.Check(_ => null); Assert.Null(b.Pages["p1"].Lacks);              // a page this build doesn't know: nothing to say about it
+    }
 
     // ---- the file
 

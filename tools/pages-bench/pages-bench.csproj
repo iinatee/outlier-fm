@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the plugin's own MarkPages.cs (a page read as a bookmark, and opened again) without the game: Stand.cs stands in for FM's
+       history, its open pages and its values, as FM's code has them (27.2.1). Every page of data/pages.txt is opened, kept, written,
+       read back and opened again.   dotnet run -c Release (in this folder) -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><NoWarn>CS0649;CS0414;CS0169;CS8632</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../plugin/Outlier/MarkPages.cs;../../plugin/Outlier/MarkBook.cs;../../plugin/Outlier/PageTable.cs" />
+    <EmbeddedResource Include="../../plugin/Outlier/data/pages.txt" LogicalName="Outlier.data.pages.txt" />
+  </ItemGroup>
+</Project>
