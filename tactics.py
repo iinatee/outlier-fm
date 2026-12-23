@@ -820,7 +820,7 @@ def player_card(ctx):
     first.append({'m_name': 'isfullscreencard', 'm_scopeValue': {'m_serializedData': 'Bool|0|'}})
     # The card itself takes the whole screen (its shade is as large as it is) and shrinks its frame to what is in it, so the size is on
     # what is in it. With the size on the card (0.11.0), all of it lay on top of itself in a frame as high as the title bar.
-    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow', 'olr-own-card'])
+    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow'])
     kids = t.refs[switch]['data']['m_Children']; kids.insert(0, kids.pop())
     page, head = in_card(p, new, PLAYER_WIDE, PLAYER_HIGH, 'Player Instructions', 'Instructions for')
     p.instance(head, UNDO, 'OlrUndo', flex_grow=1); ways_out(p, head)
@@ -1285,7 +1285,7 @@ def role_card(ctx):
     p = Parts(ctx, P + 'RoleEditCard', start=1791040000); t = p.t
     root = _only([r for r in t.refs if _kind(t, r) == 'BindingRoot'], 'root'); p.empty(root, t.children(root)); t.tt['m_Usings'] = []
     d = _data(t, root); d['ValueProperties'].append({'m_name': 'isfullscreencard', 'm_scopeValue': {'m_serializedData': 'Bool|0|'}})
-    page, head = in_card(p, p.instance(root, CARD_NO_GRID, 'OlrRolesCard', ['base-template-grow', 'olr-own-card']), ROLES_WIDE, ROLES_HIGH, 'Roles', 'Roles for')
+    page, head = in_card(p, p.instance(root, CARD_NO_GRID, 'OlrRolesCard', ['base-template-grow']), ROLES_WIDE, ROLES_HIGH, 'Roles', 'Roles for')
     s = p.tree(ROLES[0])                                    # FM's list of the places in the formation: another player's roles in one click
     p.whole(head, ROLES[0], next(r for r in s.refs if (s.refs[r].get('data') or {}).get('m_TemplateAlias') == 'dropdown-base-regular-trailing-icon-label'), margin_left=14.0, flex_shrink=0)
     p.box(head, 'OlrRest', flex_grow=1); ways_out(p, head)

@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PCardCancel = t => CardCancel.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PCardCancel = t => CardCancel.Tick(t), PRoleMap = t => RoleMap.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -115,6 +115,7 @@ internal static class Probe
         Run("instructiondata", PInstructionData, t);   // 0.11: the chart on a player's instructions
         Run("teamfigures", PTeamFigures, t);   // 0.13: the team's figures beside its instructions
         Run("cardcancel", PCardCancel, t);   // 0.15: Cancel on the roles and a player's instructions
+        Run("rolemap", PRoleMap, t);   // 0.15: what a role does, moving; only while the roles are open
         Run("setpiecenames", PSetPieceNames, t);   // 0.11: names on the Set Pieces pitch, kept apart
         Run("matchcard", PMatchCard, t);
         Run("census", PCensus, t);

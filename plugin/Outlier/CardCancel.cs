@@ -26,7 +26,7 @@ internal static class CardCancel
     {
         public VisualElement Card, Button;
         public bool Roles, Ready;
-        public float From, Next;
+        public float From;
         public readonly CancelRule Rule = new();
         public readonly List<(CancelRule.Step Step, SIRadioGroup Radio, SIDropdown List, SIButton[] Pair)> Lists = new();
         public SIDropdown Who; public int Whose = -1;
