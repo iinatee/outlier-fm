@@ -155,6 +155,16 @@ internal static class HubKeep
         Opened.Clear();
     }
 
+    // Continue was pressed: FM works everything still bound out again as the day moves, so what isn't on show is let go first
+    internal static void DayGoes()
+    {
+        if (Kept.Count == 0) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        int n = Kept.Count;
+        Forget();
+        Note($"{n} parts let go for a Continue in {clock.Elapsed.TotalMilliseconds:0} ms");
+    }
+
     private static void LetGo(BindableSwitchElement sw)
     {
         var all = new List<KeyValuePair<int, VisualElement>>(Kept);
@@ -189,7 +199,7 @@ internal static class HubKeep
         if (_switch == null || _switch.Pointer != sw.Pointer) { Forget(); _switch = sw; _since = 0f; int open = Expand.TabOnScreen(); if (open >= 0) Opened.Add(open); }
         if (Opened.Contains(Ready[0]) && Opened.Contains(Ready[1]) || !Settings.On("GraphOrder")) return;
         float now = Time.realtimeSinceStartup;
-        if (!sw.areAncestorsAndSelfDisplayed || Expand.TileOpen || CompStats.HubOn || MatchMode.Live) { _since = 0f; return; }
+        if (!sw.areAncestorsAndSelfDisplayed || Expand.TileOpen || CompStats.HubOn || MatchMode.Live || ContinueCard.On || ProcTime.Up) { _since = 0f; return; }
         if (_since == 0f) _since = now + Settle;
         var m = Mouse.current;
         if (m != null)

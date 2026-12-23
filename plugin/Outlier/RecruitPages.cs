@@ -349,7 +349,7 @@ internal static class RecruitPages
     private static void Watch(float now)
     {
         _watch?.End();
-        var w = _watch = new ClubAsk("recruit watch") { At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true))) };
+        var w = _watch = new ClubAsk("recruit watch") { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true))) };
         foreach (var (from, path, offers) in new[]
         {
             (ClubOurs.Club, "TransferBudget", true), (ClubOurs.Club, "RemainingWageBudgetWithText", true), (ClubOurs.Club, "TransferActivity.TransferOffersPlayerCountAll", true),
@@ -397,7 +397,7 @@ internal static class RecruitPages
         {
             _sel?.End(); _sel = null; Fm.Release(SelLeague); _fig = null; _whose = null; _selP = p; _selSeen = 0;
             if (p?.P.Ref is not Il2CppSystem.Object o || Fm.AsTyped(o) is not { } src) return;
-            _sel = new ClubAsk("recruit chosen") { At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true) };
+            _sel = new ClubAsk("recruit chosen") { Stays = true, At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true) };
             RecruitRead.Live(_sel, src, p);
             if (!p.HasData && p.NoData == "" && League.Ready)
             {

@@ -399,7 +399,7 @@ internal static class OppShape
     {
         _f = new Facts();
         var f = _f;
-        _a = new ClubAsk("oppshape");
+        _a = new ClubAsk("oppshape") { Stays = true };
         _at = PlaceFor(_team, _ours);
         _a.At = null;   // the formations lists are answered from the team alone (0.10.5 on)
         _a.Text(_team, "Name", s =>
@@ -605,7 +605,7 @@ internal static class OppShape
     {
         _squadAt = now;
         var into = _squad = new List<League.Known>();
-        var b = _b = new ClubAsk("oppsquad");
+        var b = _b = new ClubAsk("oppsquad") { Stays = true };
         b.List(_team, "Players", rows =>
         {
             if (into.Count > 0) return;

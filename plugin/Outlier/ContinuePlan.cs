@@ -27,6 +27,7 @@ internal sealed class ContinueDay
     public (int Year, int Month, int Day) Date;
     public readonly List<string> Sessions = new(), Other = new();
     public readonly List<ContinueGame> Games = new();
+    public bool Open;                           // FM has not said what training there is that day: nothing is said of it
 }
 internal sealed class ContinueNote { public string Title = "", From = "", Time = ""; }
 internal sealed class ContinueOut { public Named Who = new(); public string Back = ""; }
@@ -67,7 +68,13 @@ internal sealed class ContinueFacts
 // Something worth knowing: a line, what it counts, and the five it is about
 internal sealed class ContinueTell { public string Title = "", Sub = ""; public readonly List<(Named Who, string Said, double Value, bool Ours, bool Face)> Rows = new(); }
 
-internal static class ContinuePlan
+// The looks to choose from (LayoutRule.Continue names them in this order)
+internal static class Look_
+{
+    internal const int Full = 0, Strip = 1, Side = 2, Bar = 3, Match = 4, Week = 5, News = 6, League = 7, Count = 8;
+}
+
+internal static partial class ContinuePlan
 {
     internal const float FullW = 1967, FullH = 752, StripH = 334, Edge_ = 24, HeadH_ = 66, LineH = 10, DaysH = 168, Narrow = 1800, MinW = 1400, MinH = 640;
     internal const uint Sheet_ = 0x131A23, Quiet = 0x1B2430, Ours = 0xF2C230;
@@ -77,40 +84,44 @@ internal static class ContinuePlan
 
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
     // Where the panel stands on a screen of that size
-    internal static (float X, float Y, float W, float H) Place(bool strip, float w, float h)
+    internal static (float X, float Y, float W, float H) Place(int look, float w, float h)
     {
-        float pw = Math.Min(FullW, w - 60), ph = strip ? StripH : Math.Min(FullH, h - 90);
-        return (Whole((w - pw) / 2), strip ? Whole(h - ph - 27) : Whole((h - ph) / 2), pw, ph);
+        var (pw, ph) = look switch
+        {
+            Look_.Strip => (FullW, StripH), Look_.Side => (SideW, h - 60), Look_.Bar => (FullW, BarH), Look_.Match => (1560f, 700f), Look_.Week => (FullW, 574f),
+            Look_.News or Look_.League => (1760f, FullH), _ => (FullW, FullH),
+        };
+        pw = Math.Min(pw, w - 60); ph = Math.Min(ph, h - (look == Look_.Side ? 60 : 90));
+        return (look == Look_.Side ? w - pw - 30 : Whole((w - pw) / 2), look is Look_.Strip or Look_.Bar ? Whole(h - ph - 27) : Whole((h - ph) / 2), pw, ph);
     }
+    // The page behind stays in view with these
+    internal static bool Low(int look) => look is Look_.Strip or Look_.Side or Look_.Bar;
 
     internal static int Number((int Year, int Month, int Day) d) => d.Year * 10000 + d.Month * 100 + d.Day;
     private static readonly string[] Week = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
     private static readonly string[] MonthNames = { "", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
     private static string DayName((int Year, int Month, int Day) d) => d.Year <= 0 ? "" : Week[(int)new DateTime(d.Year, d.Month, d.Day).DayOfWeek];
     internal static string Clock(int minutes) => minutes < 0 ? "" : $"{minutes / 60 % 24:00}:{minutes % 60:00}";
-    // FM's time of day: "9:05", or a number of minutes. -1: neither
-    internal static int MinutesOf(string s)
+    // The time in FM's date, "GameDate { Data1 = 266541612, ... }": its lowest eight bits count quarters of an hour from 5:45 (13 is the 09:00
+    // of the top bar on 6 October 2033, 44 the 16:45 of 9 October). game.GameTime is how long the save has been played. -1: not known
+    internal static int TimeIn(string s)
     {
-        s = (s ?? "").Trim();
-        var m = System.Text.RegularExpressions.Regex.Match(s, @"^(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*([AaPp])?");
-        if (m.Success)
-        {
-            int h = int.Parse(m.Groups[1].Value, Inv), q = int.Parse(m.Groups[2].Value, Inv);
-            string half = m.Groups[3].Value.ToLowerInvariant();
-            if (half == "p" && h < 12) h += 12; else if (half == "a" && h == 12) h = 0;
-            return h < 24 && q < 60 ? h * 60 + q : -1;
-        }
-        return int.TryParse(s, System.Globalization.NumberStyles.None, Inv, out int n) && n < 1440 ? n : -1;
+        var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"Data1\D+(\d+)");
+        if (!m.Success || !long.TryParse(m.Groups[1].Value, out long v) || ContractPlan.GameDate(s).Year == 0) return -1;
+        int at = ((int)(v & 0xFF) + 23) * 15;
+        return at < 1440 ? at : -1;
     }
 
-    internal static Bx Build(ContinueFacts f, bool strip, float w, float h)
+    internal static Bx Build(ContinueFacts f, int look, float w, float h)
     {
+        if (look > Look_.Strip) return More(f, look, w, h);
+        bool strip = look == Look_.Strip;
         var page = new Bx { W = w, H = h };
         int columns = w >= Narrow ? 10 : 8;
         uint accent = Accent(f.Colour);
         page.Add(new Bx { Key = "back", W = w, H = h, Fill = Sheet_, Edge = Edge, Round = 8 });
         Head(page, f, w, strip, accent);
-        Line(page, f, w, columns, accent);
+        Line(page, f, w, (w - 2) / columns, accent);
         Days(page, f, w, columns, accent);
         float y = HeadH_ + LineH + DaysH, room = h - y;
         page.Add(new Bx { Key = "rule", X = 1, Y = y, W = w - 2, H = 1, Fill = Sheet.Line, FillA = 0.12f });
@@ -141,7 +152,7 @@ internal static class ContinuePlan
 
     // ---- the top ------------------------------------------------------------------------------------------------------------------------------
 
-    private static void Head(Bx page, ContinueFacts f, float w, bool strip, uint accent)
+    private static void Head(Bx page, ContinueFacts f, float w, bool bare, uint accent, float size = 25)
     {
         uint a = f.Colour is { } c ? Mix(Bar, c, 0.34) : Mix(Bar, Sheet.Head, 0.1), b = Bar;
         float lit = Whole(w * 0.42f);        // the club's colour fades out here: the steps are finer than over the whole width
@@ -149,22 +160,26 @@ internal static class ContinuePlan
         page.Add(new Bx { Key = "badge", X = Edge_, Y = 9, W = 48, H = 48, Badge = f.Club });
         string date = f.Today.Year <= 0 ? "" : $"{DayName(f.Today)} {f.Today.Day} {MonthNames[f.Today.Month]}".ToUpperInvariant();
         const float x = Edge_ + 66;
-        float dw = Wide(date, 25, true) * 0.74f + 6;      // the condensed face is that much narrower than the plain one the figures are of
+        float dw = Wide(date, size, true) * 0.74f + 6;      // the condensed face is that much narrower than the plain one the figures are of
         var d = page.Add(new Bx { Key = "date", X = x, Y = 10, W = dw, H = 46 });
-        d.Add(new Bx { W = dw, H = 46, Text = date, Size = 25, Ink = White, Bold = true, Narrow = true });
+        d.Add(new Bx { W = dw, H = 46, Text = date, Size = size, Ink = White, Bold = true, Narrow = true });
         if (f.Minutes >= 0)
         {
             var k = page.Add(new Bx { Key = "clock", X = x + dw + 12, Y = 16, W = 86, H = 34, Fill = 0xE8ECF1, Round = 5 });
             k.Add(new Bx { W = 86, H = 34, Text = Clock(f.Minutes), Size = 20, Ink = 0x10151C, Bold = true, Align = 0 });
         }
-        string when = strip ? "" : Said(f);
+        string when = bare ? "" : Said(f);
         if (when != "")
         {
             var t = page.Add(new Bx { Key = "when", X = w - (f.CanClose ? 520 : 472), Y = 16, W = 448, H = 34 });
             At(t, 0, 17, 448, when, 15.5f, Txt, true, 1);
         }
         if (!f.CanClose) return;
-        var shut = page.Add(new Bx { Key = "close", X = w - 24 - 32, Y = 17, W = 32, H = 32, Fill = Tile, Edge = Edge, Round = 5, Do = "close", Lit = true });
+        Shut(page, w - 24 - 32, 17);
+    }
+    private static void Shut(Bx page, float x, float y)
+    {
+        var shut = page.Add(new Bx { Key = "close", X = x, Y = y, W = 32, H = 32, Fill = Tile, Edge = Edge, Round = 5, Do = "close", Lit = true });
         shut.Add(new Bx { X = 10, Y = 10, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 10, 10, Txt, 1, 1.8f); p.Line(10, 0, 0, 10, Txt, 1, 1.8f); } });
     }
     private static string Said(ContinueFacts f)
@@ -176,9 +191,9 @@ internal static class ContinuePlan
     private static DateTime Date((int Year, int Month, int Day) d) => new(d.Year, d.Month, d.Day);
 
     // Today's column fills from left to right as the day goes by
-    private static void Line(Bx page, ContinueFacts f, float w, int columns, uint accent)
+    private static void Line(Bx page, ContinueFacts f, float w, float dw, uint accent)
     {
-        float dw = (w - 2) / columns, done = f.Minutes < 0 ? 0 : Whole(dw * f.Minutes / 1440f);
+        float done = f.Minutes < 0 ? 0 : Whole(dw * f.Minutes / 1440f);
         page.Add(new Bx { Key = "line", X = 1, Y = HeadH_, W = w - 2, H = LineH, Fill = Quiet, Sig = $"{done}/{accent}", Draw = p =>
         {
             p.Rect(0, 3, w - 2, 4, 0x2B3644, 1);
@@ -282,11 +297,10 @@ internal static class ContinuePlan
     }
 
     // Who can't play
-    private static void Out(Bx t, ContinueFacts f, float y, float foot)
+    private static void Out(Bx t, ContinueFacts f, float y, float foot, bool line = true)
     {
         float w = t.W;
-        Hair(t, 0, y, w, 0.12f);
-        y += 10;
+        if (line) { Hair(t, 0, y, w, 0.12f); y += 10; }
         if (!f.OutIn) return;
         T(t, 0, y, w, f.Out.Count == 0 ? "Everybody is fit" : f.Out.Count == 1 ? "One player out" : $"{f.Out.Count} players out", 13.5f, Soft);
         y += 26;
@@ -320,10 +334,10 @@ internal static class ContinuePlan
 
     private static string Many(int n, string one, string all) => n == 1 ? "1 " + one : $"{n} {all}";
 
-    private static void Coming(Bx t, ContinueFacts f, uint accent)
+    private static void Coming(Bx t, ContinueFacts f, uint accent, float least = 80)
     {
         float w = t.W, y = 34, end = t.H;
-        var notes = f.Notes.Take(2).ToList(); var scores = f.Scores.Take(5).ToList();
+        var notes = f.Notes.Take(Math.Clamp((int)((end - 34) / 70), 0, 2)).ToList(); var scores = f.Scores.Take(Math.Min(5, Math.Max(0, (int)((end - 34 - notes.Count * 70 - 26) / 25)))).ToList();
         int all = Math.Max(f.NotesN, f.Notes.Count);
         Title(t, "As it comes in", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
         foreach (var n in notes) { Note(t, n, 0, y, w, 62, accent); y += 70; }
@@ -342,7 +356,7 @@ internal static class ContinuePlan
             }
             y += 6;
         }
-        int rows = Math.Min(f.News.Count, (int)((end - y) / 80));
+        int rows = Math.Min(f.News.Count, (int)((end - y) / least));
         if (rows <= 0) { if (f.News.Count == 0 && notes.Count + scores.Count == 0) T(t, 0, y, w, "Nothing yet", 14, Mute); return; }
         float row = Math.Min(92, (end - y) / rows), pic = Math.Min(68, row - 12);
         for (int i = 0; i < rows; i++, y += row)
@@ -439,35 +453,45 @@ internal static class ContinuePlan
         return d == 0 ? $"You are level on points with {other.Team.Name}" : us.Pos == 1 ? $"You are {said} clear of {other.Team.Name}" : $"You are {said} behind {other.Team.Name}";
     }
 
-    private static void Know(Bx t, ContinueFacts f, uint accent)
+    private static void Know(Bx t, ContinueFacts f, uint accent, bool two = false)
     {
         float w = t.W, y = 34;
-        var k = Pick(Tells(f), f.Today);
-        Title(t, "Worth knowing", k == null ? "" : "A new one each day");
-        if (k != null)
+        var all = Tells(f); var k = Pick(all, f.Today);
+        Title(t, "Worth knowing", k == null ? "" : two && all.Count > 1 ? "New ones each day" : "A new one each day");
+        if (k != null) y = Tell(t, k, y, accent);
+        if (k != null && two && all.Count > 1) y = Tell(t, all[(all.IndexOf(k) + 1) % all.Count], y, accent);
+        if (Notes(t, f, y) == 0 && k == null) T(t, 0, y, w, "The season has only just begun", 14, Mute);
+    }
+    private static float Tell(Bx t, ContinueTell k, float y, uint accent)
+    {
+        const float z = 21; float w = t.W, cw = w / 0.92f;
+        int lines = Math.Min(3, ReportPlan.Lines(k.Title, z, cw, true));
+        t.Add(new Bx { Y = y, W = w, H = ReportPlan.High(lines, z), Text = ReportPlan.Within(k.Title, z, cw, 3, true), Size = z, Ink = White, Bold = true, Narrow = true, Wrap = true });
+        y += ReportPlan.High(lines, z) + 6;
+        T(t, 0, y, w, k.Sub, 13, Soft); y += 30;
+        double most = Math.Max(1e-6, k.Rows.Max(r => r.Value));
+        float name = Whole(w * 0.46f), value = 46, bar = w - 30 - name - value - 12;
+        foreach (var r in k.Rows)
         {
-            const float z = 21; float cw = w / 0.92f;
-            int lines = Math.Min(3, ReportPlan.Lines(k.Title, z, cw, true));
-            t.Add(new Bx { Y = y, W = w, H = ReportPlan.High(lines, z), Text = ReportPlan.Within(k.Title, z, cw, 3, true), Size = z, Ink = White, Bold = true, Narrow = true, Wrap = true });
-            y += ReportPlan.High(lines, z) + 6;
-            T(t, 0, y, w, k.Sub, 13, Soft); y += 30;
-            double most = Math.Max(1e-6, k.Rows.Max(r => r.Value));
-            float name = Whole(w * 0.46f), value = 46, bar = w - 30 - name - value - 12;
-            foreach (var r in k.Rows)
-            {
-                t.Add(new Bx { X = 0, Y = y + 3, W = 22, H = 22, Face = r.Face ? r.Who : null, Badge = r.Face ? null : r.Who });
-                if (r.Face) At(t, 30, y + 14, name, Fitted(r.Who.Name, name, 14, r.Ours), 14, r.Ours ? Clear(accent) : Txt, r.Ours);
-                else Club(t, 30, y + 14, name, r.Who, 14, false, -1, r.Ours ? Clear(accent) : Txt, r.Ours);
-                t.Add(new Bx { X = 30 + name + 6, Y = y + 9, W = Math.Max(3, Whole((float)(bar * r.Value / most))), H = 10, Fill = r.Ours ? accent : 0x64789A, Round = 2 });
-                T(t, w - value, y + 4, value, r.Said, 14, White, true, 1);
-                y += 30;
-            }
-            y += 10; Hair(t, 0, y, w, 0.12f); y += 14;
+            t.Add(new Bx { X = 0, Y = y + 3, W = 22, H = 22, Face = r.Face ? r.Who : null, Badge = r.Face ? null : r.Who });
+            if (r.Face) At(t, 30, y + 14, name, Fitted(r.Who.Name, name, 14, r.Ours), 14, r.Ours ? Clear(accent) : Txt, r.Ours);
+            else Club(t, 30, y + 14, name, r.Who, 14, false, -1, r.Ours ? Clear(accent) : Txt, r.Ours);
+            t.Add(new Bx { X = 30 + name + 6, Y = y + 9, W = Math.Max(3, Whole((float)(bar * r.Value / most))), H = 10, Fill = r.Ours ? accent : 0x64789A, Round = 2 });
+            T(t, w - value, y + 4, value, r.Said, 14, White, true, 1);
+            y += 30;
         }
+        y += 10; Hair(t, 0, y, w, 0.12f);
+        return y + 14;
+    }
+    // Lines on the table and on form; how many there were to tell
+    private static int Notes(Bx t, ContinueFacts f, float y)
+    {
+        float w = t.W;
         var notes = new List<(Named Who, string Said)> { (f.Club, Gap(f)) };
         if (f.Next != null) notes.Add((f.Next.Opp, Run(f.Next.Opp.Brief != "" ? f.Next.Opp.Brief : f.Next.Opp.Name, false, f.NextForm)));
         notes.Add((f.Club, Run("", true, f.OurForm)));
-        foreach (var (who, said) in notes.Where(n => n.Said != ""))
+        notes.RemoveAll(n => n.Said == "");
+        foreach (var (who, said) in notes)
         {
             if (y + 40 > t.H) break;
             t.Add(new Bx { Y = y, W = 36, H = 36, Badge = who });
@@ -475,22 +499,24 @@ internal static class ContinuePlan
             t.Add(new Bx { X = 50, Y = y - 2, W = w - 50, H = 40, Text = s, Size = 14, Ink = Txt, Wrap = true, Mid = true });
             y += 52;
         }
-        if (k == null && notes.All(n => n.Said == "")) T(t, 0, y, w, "The season has only just begun", 14, Mute);
+        return notes.Count;
     }
 
     // ---- the table -------------------------------------------------------------------------------------------------------------------------------
 
     private static string Plus(string s) => s.Length > 0 && s != "0" && char.IsDigit(s[0]) ? "+" + s : s;
-    private static void Table(Bx t, ContinueFacts f, uint accent)
+    private static void Table(Bx t, ContinueFacts f, uint accent, float tall = 26, bool all = false)
     {
         float w = t.W, top = 28 + 22;
         Title(t, f.Comp.Is ? f.Comp.Name : "Table");
         if (f.Table.Count == 0) { T(t, 0, 40, w, "No table yet", 14, Mute); return; }
-        float pts = w - 40, gd = pts - 48, pld = gd - 40;
-        foreach (var (x, s) in new[] { (pld, "Pld"), (gd, "GD"), (pts, "Pts") }) T(t, x, 29, 38, s, 12, Mute, false, 1);
-        int n = Math.Min(f.Table.Count, (int)((t.H - top) / 19));
+        float pts = w - 40, gd = pts - 48, lost = gd - 40, drawn = lost - 36, won = drawn - 36, pld = (all ? won : gd) - 40;
+        var heads = new List<(float X, string S)> { (pld, "Pld"), (gd, "GD"), (pts, "Pts") };
+        if (all) heads.AddRange(new[] { (won, "W"), (drawn, "D"), (lost, "L") });
+        foreach (var (x, s) in heads) T(t, x, 29, 38, s, 12, Mute, false, 1);
+        int n = Math.Min(f.Table.Count, (int)((t.H - top) / (tall < 26 ? tall : 19)));
         int ours = f.Table.FindIndex(r => r.Ours), from = Math.Clamp(ours - n / 2, 0, f.Table.Count - n);
-        float row = Math.Min(26, (float)Math.Floor((t.H - top) / n * 2) / 2), z = row >= 21 ? 13.5f : 12.5f;
+        float row = Math.Min(tall, (float)Math.Floor((t.H - top) / n * 2) / 2), z = row >= 21 ? 13.5f : 12.5f;
         for (int i = 0; i < n; i++)
         {
             var r = f.Table[from + i]; float mid = row / 2;
@@ -502,7 +528,9 @@ internal static class ContinuePlan
             At(b, 5, mid, 22, r.Pos.ToString(Inv), z, White, true, 1);
             b.Add(new Bx { X = 34, Y = mid - 8, W = 16, H = 16, Badge = r.Team });
             Club(b, 57, mid, pld - 57, r.Team, z, false, -1, c, r.Ours || next);
-            At(b, pld, mid, 38, r.Played, z, Txt, false, 1); At(b, gd, mid, 38, Plus(r.Diff), z, Txt, false, 1); At(b, pts, mid, 36, r.Points, z, White, true, 1);
+            At(b, pld, mid, 38, r.Played, z, Txt, false, 1);
+            if (all) { At(b, won, mid, 38, r.Won, z, Soft, false, 1); At(b, drawn, mid, 38, r.Drawn, z, Soft, false, 1); At(b, lost, mid, 38, r.Lost, z, Soft, false, 1); }
+             At(b, gd, mid, 38, Plus(r.Diff), z, Txt, false, 1); At(b, pts, mid, 36, r.Points, z, White, true, 1);
         }
     }
 
@@ -566,6 +594,7 @@ internal static class ContinuePlan
         f.Out.Add(new ContinueOut { Who = new Named("Player One"), Back = "3 days" });
         var x = new ContinueBoard { Key = "xG" }; for (int i = 0; i < 5; i++) x.Rows.Add((new Named("Player " + i), 0.5 - i * 0.1, i == 0)); f.Boards.Add(x);
         f.Coming();
-        return Build(f, false, FullW, FullH).Kids.Count + Build(f, true, FullW, StripH).Kids.Count;
+        int n = 0; for (int i = 0; i < Look_.Count; i++) { var p = Place(i, 2257, 945); n += Build(f, i, p.W, p.H).Kids.Count; }
+        return n;
     }
 }

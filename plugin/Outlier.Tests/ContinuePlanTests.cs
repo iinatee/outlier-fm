@@ -45,7 +45,7 @@ public class ContinuePlanTests
     [Fact]
     public void Only_the_clock_and_the_line_change_with_the_time()
     {
-        static Dictionary<string, string> Said(ContinueFacts f) => ContinuePlan.Build(f, false, 1967, 752).Kids.ToDictionary(k => k.Key, k => string.Join("|", All(k).Select(q => $"{q.B.X},{q.B.Y},{q.B.W},{q.B.H},{q.B.Text},{q.B.Fill},{q.B.Sig}")));
+        static Dictionary<string, string> Said(ContinueFacts f) => ContinuePlan.Build(f, Look_.Full, 1967, 752).Kids.ToDictionary(k => k.Key, k => string.Join("|", All(k).Select(q => $"{q.B.X},{q.B.Y},{q.B.W},{q.B.H},{q.B.Text},{q.B.Fill},{q.B.Sig}")));
         var f = Continues.Day(); var a = Said(f); f.Minutes = 15; var b = Said(f);
         Assert.Equal(new[] { "clock", "line" }, a.Keys.Where(k => a[k] != b[k]).OrderBy(k => k));
     }
@@ -56,11 +56,11 @@ public class ContinuePlanTests
         var f = Continues.Day();
         Assert.Equal((2033, 10, 6), f.From(10)[0].Date);
         f.Coming(); Assert.Equal("FC Groningen", f.Next.Opp.Name); Assert.Equal("WLWWL", f.NextForm);
-        f.Today = (2033, 10, 9); Assert.Contains("Next match today", Words(ContinuePlan.Build(f, false, 1967, 752)));
+        f.Today = (2033, 10, 9); Assert.Contains("Next match today", Words(ContinuePlan.Build(f, Look_.Full, 1967, 752)));
         f.Next.Result = "2 - 1"; f.Coming();
         Assert.Equal("Feyenoord", f.Next.Opp.Name); Assert.Equal((2033, 10, 12), f.NextDay); Assert.Equal("", f.NextForm + f.Shape);
-        Assert.Contains("Next match in 3 days", Words(ContinuePlan.Build(f, false, 1967, 752)));
-        Assert.Contains("Away, 2 - 1", Words(Tile(ContinuePlan.Build(f, true, 1967, 334), "day0")));
+        Assert.Contains("Next match in 3 days", Words(ContinuePlan.Build(f, Look_.Full, 1967, 752)));
+        Assert.Contains("Away, 2 - 1", Words(Tile(ContinuePlan.Build(f, Look_.Strip, 1967, 334), "day0")));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class ContinuePlanTests
         Assert.All(all, t => Assert.True(t.Rows.Count == 5 && t.Rows.Any(r => r.Ours)));
         Assert.NotEqual(ContinuePlan.Pick(all, (2033, 10, 6)).Title, ContinuePlan.Pick(all, (2033, 10, 7)).Title);
         Assert.Empty(ContinuePlan.Tells(Continues.First()));       // nothing played yet: nothing said of it
-        Assert.Contains("The season has only just begun", Words(Tile(ContinuePlan.Build(Continues.First(), false, 1967, 752), "know")));
+        Assert.Contains("The season has only just begun", Words(Tile(ContinuePlan.Build(Continues.First(), Look_.Full, 1967, 752), "know")));
     }
 
     [Theory]
@@ -91,8 +91,9 @@ public class ContinuePlanTests
     }
 
     [Theory]
-    [InlineData("23:00", 1380)] [InlineData("9:05", 545)] [InlineData("11:15 PM", 1395)] [InlineData("12:30 am", 30)] [InlineData("600", 600)] [InlineData("", -1)] [InlineData("{Data1 = 9}", -1)] [InlineData("25:00", -1)]
-    public void The_clock_as_FM_may_give_it(string s, int minutes) => Assert.Equal(minutes, ContinuePlan.MinutesOf(s));
+    [InlineData("GameDate { Data1 = 266540813, Type = FmdateSiDate }", 9 * 60)] [InlineData("GameDate { Data1 = 266541612, Type = FmdateSiDate }", 16 * 60 + 45)]      // both beside FM's top bar on Nathan's pictures
+    [InlineData("0 Days, 3 Hours, 3 Minutes", -1)] [InlineData("", -1)] [InlineData(null, -1)] [InlineData("GameDate { Data1 = 9 }", -1)]
+    public void The_time_is_in_FMs_date(string s, int minutes) => Assert.Equal(minutes, ContinuePlan.TimeIn(s));
 
     [Fact]
     public void Sessions_are_told_once()
@@ -104,13 +105,15 @@ public class ContinuePlanTests
     }
 
     [Fact]
-    public void The_strip_stands_low_and_both_fit_the_screen()
+    public void Every_look_fits_the_screen_and_has_its_card_in_the_layout_panel()
     {
-        foreach (var (_, w, h) in Continues.Screens) foreach (bool strip in new[] { false, true })
+        Assert.Equal(Look_.Count, LayoutRule.Continue.Words.Length);
+        foreach (var (_, w, h) in Continues.Screens) for (int look = 0; look < Look_.Count; look++)
         {
-            var p = ContinuePlan.Place(strip, w, h);
+            var p = ContinuePlan.Place(look, w, h);
             Assert.True(p.X >= 0 && p.Y >= 0 && p.X + p.W <= w && p.Y + p.H <= h);
-            if (strip) Assert.True(p.Y > h / 2);
+            if (look is Look_.Strip or Look_.Bar) Assert.True(p.Y > h / 2);
+            if (look == Look_.Side) Assert.True(p.X > w / 2);
         }
         Assert.False(ContinuePlan.Fits(1200, 945));
     }
@@ -119,8 +122,8 @@ public class ContinuePlanTests
     public void Its_code_runs_ahead_and_costs_little()
     {
         Assert.True(ContinuePlan.Exercise() > 20);
-        var f = Continues.Long(); for (int i = 0; i < 50; i++) ContinuePlan.Build(f, false, 1967, 752);
-        var t = Stopwatch.StartNew(); for (int i = 0; i < 100; i++) ContinuePlan.Build(f, false, 1967, 752);
+        var f = Continues.Long(); for (int i = 0; i < 50; i++) ContinuePlan.Build(f, Look_.Full, 1967, 752);
+        var t = Stopwatch.StartNew(); for (int i = 0; i < 100; i++) ContinuePlan.Build(f, Look_.Full, 1967, 752);
         Console.WriteLine($"ContinuePlan.Build: {t.Elapsed.TotalMilliseconds / 100:0.00} ms");
         Assert.True(t.Elapsed.TotalMilliseconds / 100 < 10);
     }
