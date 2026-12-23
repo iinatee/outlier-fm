@@ -53,13 +53,13 @@
 .olr-neg-one .olr-neg-info { flex-direction: row; flex-wrap: wrap; align-content: flex-start; margin-top: -4px; }
 .olr-neg-one .olr-neg-info .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 18px; align-self: auto; margin: 0 16px 0 0; }
 /* a signing has two budgets: closer together, FM's costs to come beside the button */
-.olr-neg-one .olr-neg-sub.olr-neg-sub.olr-neg-sub { margin: 2px 0 0 0; }
-.olr-neg-one #olr-nb-later { position: absolute; left: 172px; right: 0; top: 100%; margin-top: 15px; }
+.olr-neg-tool .olr-neg-sub.olr-neg-sub.olr-neg-sub { margin: 2px 0 0 0; }
+.olr-neg-tool #olr-nb-later { position: absolute; left: 172px; right: 0; top: 100%; height: 22px; margin-top: 12px; }
 /* the page of terms: the key figures take what the warnings leave */
 #contract-negotiation-visible .olr-np-first #layout-tile-base-container { bottom: -24px; }
 #contract-negotiation-visible .olr-np-mid.olr-np-mid { margin-top: 8px; margin-bottom: -16px; }
 #contract-negotiation-visible .olr-np-last.olr-np-last { margin-top: 0; }
-.olr-neg-one .olr-np-keys { height: 196px; align-self: stretch; flex-shrink: 0; margin-top: 6px; }
+.olr-neg-one .olr-np-keys { height: 196px; flex-grow: 1; align-self: stretch; flex-shrink: 0; margin: 6px 0 12px 0; }
 #contract-promises-visible .olr-np-keys { display: none; }
 
 /* the budgets: name over amount, side by side */

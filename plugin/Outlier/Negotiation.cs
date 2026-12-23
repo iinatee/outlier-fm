@@ -552,9 +552,7 @@ internal static class Negotiation
     {
         var said = Spot(_grid, AfterFee)?.hierarchy.parent?.hierarchy.parent is { } list ? TextsIn(list).Count(s => OfferFigures.Money(s, out _, out _)) + " amounts" : "none";
         if (_kind != Kind.Promises) return said;
-        for (var e = _grid.Q((string)null, "olr-np-play"); e != null; e = e.hierarchy.parent)
-            if (e.name == "layout-tile-interaction-button") return said + ", playing time " + (e.enabledInHierarchy ? "opens" : "can't be opened");
-        return said + ", no playing time";
+        return said + (_grid.Q((string)null, "olr-np-mid")?.Q("layout-tile-interaction-button", (string)null) is { } e ? ", playing time " + (e.enabledInHierarchy ? "opens" : "can't be opened") : ", no playing time");
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------------

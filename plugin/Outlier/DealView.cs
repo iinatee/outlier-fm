@@ -322,7 +322,7 @@ internal static class DealView
     {
         const float w = 96;
         var all = Plain(box);
-        all.style.borderTopWidth = 1; all.style.borderTopColor = KeyFindings.Line;
+        all.style.flexGrow = 1; all.style.borderTopWidth = 1; all.style.borderTopColor = KeyFindings.Line;
         var head = Row(all);
         head.style.height = 34; head.style.flexShrink = 0; head.style.alignItems = Align.FlexEnd; head.style.paddingBottom = 5;
         Line(head, title, 16, Text, true);
@@ -331,7 +331,7 @@ internal static class DealView
         foreach (var f in figures)
         {
             var r = Row(all);
-            r.style.height = 26; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+            r.style.height = 26; r.style.maxHeight = 34; r.style.flexGrow = 1; r.style.flexShrink = 0; r.style.alignItems = Align.Center;   // they share what a taller card leaves
             Fill(Lbl(r, f.Label, 14, Soft)).style.marginRight = 12;
             Strip(r, w, f.Pct / 100.0 ?? double.NaN, f.Ours.Where(o => o.Pct != null).Select(o => o.Pct.Value / 100.0).ToList(), double.NaN, double.NaN);
             var v = Line(r, f.Value, 14, Color.white, true);

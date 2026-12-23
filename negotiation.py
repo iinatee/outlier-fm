@@ -491,8 +491,8 @@ def contract_cards(ctx):
     _box(wage, box[0], ['olr-neg-frees'], 'olr-neg-frees', UID + 3010, at=0)
     # a player from another club: what his signing takes from the transfer budget
     # (in a box of its own, which the skin takes off the staff page: FM has no such card there)
-    far = _box(wage, box[0], ['olr-neg-far', 'margin-bottom-global-gap-regular'], 'olr-neg-far', UID + 3015, at=2)
-    away = _bare(wage, cond, hide[0], far, UID + 3020, ['olr-neg-away'], 'olr-neg-away')
+    far = _box(wage, box[0], ['olr-neg-far', 'flex-grow-class', 'margin-bottom-global-gap-regular'], 'olr-neg-far', UID + 3015, at=2)
+    away = _bare(wage, cond, hide[0], far, UID + 3020, ['olr-neg-away', 'flex-grow-class'], 'olr-neg-away')
     wage.sd(wage.refs[away])['data']['Binding']['m_direct']['Path']['m_path'] = 'player.IsAtTeam'
     _copy(wage, cost, title, away, UID + 3030, ['olr-neg-sub'])
     _box(wage, away, ['olr-neg-spent'], 'olr-neg-spent', UID + 3035)
