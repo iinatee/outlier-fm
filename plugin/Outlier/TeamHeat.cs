@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using FM.UI;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.Core;
+using SI.Interop;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// The two teams' heat maps of a match, read from FM for Last Match (LastMatch.cs draws them). FM answers for one player at a time, by the
+// names its own pages give beside the ask (fixture.HomeHeatMap with person and possessionmode; both teams have their list of players in
+// the fixture). A player's map is 6,500 values: one is asked for at a time and the next once it has come, FM's own function puts it
+// together (FMHeatMap.BuildGrid), and it is added up in the frame it comes. What is read stays for the session's last matches; FM's are
+// let go at once. Logged as "teamheat:".
+internal static class TeamHeat
+{
+    internal sealed class Side
+    {
+        public readonly TeamHeatPlan Plan = new();
+        public List<TypedValue> Men;
+        public int Next, Came;
+        public bool Done;
+        public float[] Strength;
+        private Texture2D _picture; private uint _rgb;
+        // in this colour; made again only when the club's colour has changed
+        public Texture2D Picture(uint rgb)
+        {
+            if (Strength == null) return null;
+            if (_picture != null && _rgb == rgb) return _picture;
+            var t = new Texture2D(Plan.Along, Plan.Across, TextureFormat.RGBA32, false, false)
+                { name = "olr-teamheat", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            t.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)TeamHeatPlan.Dots(Strength, Plan.Across, Plan.Along, rgb)); t.Apply(false, true);
+            Free(); _picture = t; _rgb = rgb;
+            return t;
+        }
+        public void Free() { if (_picture != null) UnityEngine.Object.Destroy(_picture); _picture = null; }
+    }
+
+    internal sealed class Match
+    {
+        public int Key, Version;                                              // Version: something new to draw
+        public TypedValue Fixture;
+        public readonly Side Home = new(), Away = new();
+        public bool OursHome, Given;                                          // Given: FM has no maps of this match, or not in time
+        public ClubAsk A; public float Born = -1f, SentAt; public bool Listed;
+        public Side Of(bool home) => home ? Home : Away;
+    }
+
+    private const int Keep = 6;
+    private const float Patient = 6f, Slow = 0.6f;                            // for a match's lists; for one player
+    private static readonly List<Match> Known = new();                        // the last asked for at the end
+    private static int _faults, _notes;
+    private static bool Off => _faults >= 4;
+
+    public static void NewSave() { foreach (var m in Known) { m.A?.End(); m.Home.Free(); m.Away.Free(); } Known.Clear(); }
+
+    // The match a graph of Last Match is of; null when it can't be told
+    public static Match Find(VisualElement graph)
+    {
+        if (Off) return null;
+        try
+        {
+            var v = Fm.Rewrap(Fm.Context(graph, "fixture", out _, true));
+            var id = v?.Get()?.TryCast<InteropReference>();
+            if (id == null) return null;
+            int key = id.GetHashCode();
+            for (int i = Known.Count - 1; i >= 0; i--)
+                if (Known[i].Key == key)
+                {
+                    var had = Known[i];
+                    if (i < Known.Count - 1) { Known.RemoveAt(i); Known.Add(had); }
+                    return had;
+                }
+            while (Known.Count >= Keep) { var old = Known[0]; Known.RemoveAt(0); old.A?.End(); old.Home.Free(); old.Away.Free(); }
+            var m = new Match { Key = key, Fixture = v, OursHome = true };
+            Known.Add(m);
+            return m;
+        }
+        catch (Exception x) { Fault("match", x); return null; }
+    }
+
+    public static void Tick(float now)
+    {
+        if (Known.Count == 0 || Off) return;
+        var m = Known[^1];                                                    // the one on the screen
+        if (m.Given || m.Home.Done && m.Away.Done) return;
+        try { Step(m, now); }
+        catch (Exception x) { Fault("read", x); m.A?.End(); m.Given = true; m.Version++; }
+    }
+
+    private static void Step(Match m, float now)
+    {
+        if (m.A == null)
+        {
+            if (!ClubOurs.Who(now) || ClubOurs.Human == null) { if (m.Born < 0f) m.Born = now; if (now - m.Born > Patient) Give(m, "nobody to ask for"); return; }
+            m.Born = now;
+            m.A = new ClubAsk("teamheat") { Stays = true };
+            m.A.At = ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, ("fixture", m.Fixture), ("possessionmode", TypedValue.Create(0)));
+            m.A.List(m.Fixture, "HeatMapHomeTeamPlayerList", l => { if (l.Count > 0) m.Home.Men ??= l; }, most: 30);
+            m.A.List(m.Fixture, "HeatMapAwayTeamPlayerList", l => { if (l.Count > 0) m.Away.Men ??= l; }, most: 30);
+        }
+        m.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000);
+        if (!m.Listed)
+        {
+            if (m.Home.Men == null || m.Away.Men == null) { if (now - m.Born > Patient) Give(m, $"no players: {m.Home.Men?.Count ?? 0} and {m.Away.Men?.Count ?? 0}"); return; }
+            m.Listed = true;
+        }
+        var s = m.Of(m.OursHome); bool home = m.OursHome;                    // ours first
+        if (s.Done) { home = !home; s = m.Of(home); }
+        if (s.Next > s.Came && now - m.SentAt < Slow) return;                 // on its way
+        if (s.Next < s.Men.Count) { Send(m, s, home, s.Next++, now); return; }
+        if (s.Next > s.Came && now - m.SentAt < 3f * Slow) return;            // the last ones
+        s.Strength = s.Plan.Strength(); s.Done = true; m.Version++;
+        bool all = m.Home.Done && m.Away.Done;
+        if (all)
+        {
+            m.A.End();
+            if (m.Home.Strength == null && m.Away.Strength == null) { Give(m, "every map empty"); return; }
+        }
+        if (_notes++ < 12) Out.Line($"teamheat: {(home == m.OursHome ? "our" : "their")} {s.Plan.Players} players of {s.Men.Count} added up, {s.Came} maps came, {s.Plan.Across}x{s.Plan.Along}{(s.Plan.Turned ? ", turned round" : "")}, {(now - m.Born) * 1000f:0} ms after the page asked, at most {_most:0.0} ms for one");
+    }
+
+    private static double _most;
+
+    private static void Send(Match m, Side s, bool home, int i, float now)
+    {
+        m.SentAt = now;
+        // a place of its own: FM shares one answer between asks that have the same names beside them
+        var at = ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, ("fixture", m.Fixture), ("person", s.Men[i]), ("possessionmode", TypedValue.Create(0)));
+        bool had = false;
+        m.A.Ask(m.Fixture, (home ? "HomeHeatMap" : "AwayHeatMap") + ".SubjectTeamPlayerData", v =>
+        {
+            if (had || s.Done) return;                                        // FM may say the same again
+            long from = Stopwatch.GetTimestamp();
+            var grid = Read(v, out int across, out int along);
+            if (grid == null) return;
+            had = true; s.Came++;
+            s.Plan.Add(grid, across, along);
+            _most = Math.Max(_most, (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency);
+        }, true, at);
+        m.A.Pump(Stopwatch.GetTimestamp());
+    }
+
+    // FM's rows of values as one block of numbers. An array of two dimensions has no type in the interop DLLs: its size and what it holds
+    // are read as they lie there (16 bytes of head, where its sizes are, how many it holds, then the values; seen in Nathan's 0.7.58 log)
+    private static float[] Read(TypedValue v, out int across, out int along)
+    {
+        across = along = 0;
+        var rows = v?.Get()?.TryCast<Il2CppSystem.Collections.Generic.List<TypedValue>>();
+        if (rows == null || rows.Count < 2) return null;
+        var g = FMHeatMap.BuildGrid(rows);
+        if (g == null) return null;
+        IntPtr p = g.Pointer;
+        string kind = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_name(IL2CPP.il2cpp_object_get_class(p))) ?? "";
+        if (kind != "Single[,]") throw new InvalidOperationException("FM's map is a " + kind);
+        IntPtr bounds = Marshal.ReadIntPtr(p, 16); long n = Marshal.ReadInt64(p, 24);
+        if (bounds == IntPtr.Zero || n < 4 || n > 100000) return null;
+        long a = Marshal.ReadInt64(bounds, 0), l = Marshal.ReadInt64(bounds, 16);
+        if (a < 2 || l < 2 || a * l != n) return null;
+        var o = new float[n];
+        Marshal.Copy(p + 32, o, 0, (int)n);
+        GC.KeepAlive(g);
+        across = (int)a; along = (int)l;
+        return o;
+    }
+
+    private static void Give(Match m, string why)
+    {
+        m.Given = true; m.Version++; m.A?.End();
+        if (_notes++ < 12) Out.Line($"teamheat: FM's own graphs stay for this match: {why}");
+    }
+
+    private static void Fault(string where, Exception x)
+    {
+        if (_faults++ < 4) Out.Line($"teamheat: {where}: {Settings.FirstLine(x.Message)}");
+    }
+}

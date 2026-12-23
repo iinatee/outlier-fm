@@ -71,10 +71,7 @@ internal static class LayoutGuardFm
         {
             if (_saves++ >= 30) return;
             string name = __0 == null ? "(none)" : __0.name;
-            bool match = name.StartsWith("MatchExperienceHuman", StringComparison.OrdinalIgnoreCase)
-                         || name.StartsWith("HalfTimeTeamReportHuman", StringComparison.OrdinalIgnoreCase)
-                         || name.StartsWith("FullTimeTeamReportHuman", StringComparison.OrdinalIgnoreCase)
-                         || name.StartsWith("PastMatchTeamReport", StringComparison.OrdinalIgnoreCase);
+            bool match = LayoutGuard.IsMatchLayout(name);
             Out.Line($"guard: FM saved a custom layout {name}" +
                      (match ? " (a match layout: it applies until FM restarts, then the guard moves it aside)" : " (not a match layout: left alone)"));
         }

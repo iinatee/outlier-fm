@@ -6,13 +6,19 @@ sys.path.insert(0, ROOT)
 import lastmatch as L                                                          # noqa: E402
 
 
-def test_two_wide_graphs_over_five_fill_the_twenty_columns():
+def test_two_wide_graphs_over_four_fill_the_twenty_columns():
     for y in (0, 4):
         row = sorted((x, w) for x, top, w in L.PLACES.values() if top == y)
         at = 0
         for x, w in row: assert x == at; at += w
         assert at == 20
-    assert [sum(y == top for _, y, _ in L.PLACES.values()) for top in (0, 4)] == [2, 5]
+    assert [sum(y == top for _, y, _ in L.PLACES.values()) for top in (0, 4)] == [2, 4]
+
+
+def test_the_lower_graphs_get_the_ninth_row_and_a_pitch_fills_their_width():
+    row = 84                                                                   # nine rows in the 742 the page has under its head
+    wide, high = 6 * 82 - 16 - 24, L.LOW * row - 16 - 37 - L.FOOT - L.LINES - L.KEY - 8        # 37, 24: a tile's title and edges
+    assert L.TOP + L.LOW == 9 and wide * 68 / 105 - 8 <= high <= wide * 68 / 105 + 20      # 8 low = 12 narrower than the tile
 
 
 def test_the_pass_maps_pop_up_has_room_for_its_three_columns():

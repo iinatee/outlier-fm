@@ -18,10 +18,11 @@ namespace Outlier;
 internal static class LayoutGuard
 {
     // The compositions matchday.py replaces, at any breakpoint or variant: MatchExperienceHuman (and -NoLeague),
-    // HalfTimeTeamReportHuman, FullTimeTeamReportHuman, PastMatchTeamReport and PastMatchTeamReportHuman.
+    // HalfTimeTeamReportHuman, FullTimeTeamReportHuman, PastMatchTeamReport and PastMatchTeamReportHuman; and the Data Hub's Last
+    // Match (lastmatch.py), of which FM had saved a copy with 0.19.0's arrangement in Nathan's log of 23 Dec 2026.
     // FM names the files <Composition>GridComposition-<Breakpoint>[-<Variant>], without an extension.
     internal static readonly Regex MatchLayout = new(
-        @"^(MatchExperienceHuman|HalfTimeTeamReportHuman|FullTimeTeamReportHuman|PastMatchTeamReport(Human)?)GridComposition(-[A-Za-z0-9]+)*(\.[A-Za-z0-9]+)?$",
+        @"^(MatchExperienceHuman|HalfTimeTeamReportHuman|FullTimeTeamReportHuman|PastMatchTeamReport(Human)?|DataHubLastMatchKeyFindings)GridComposition(-[A-Za-z0-9]+)*(\.[A-Za-z0-9]+)?$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     internal static bool IsMatchLayout(string fileName) => !string.IsNullOrEmpty(fileName) && MatchLayout.IsMatch(fileName);
