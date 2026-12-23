@@ -17,7 +17,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
-foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()))
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()))
 {
     if (only != null && !name.StartsWith(only)) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
@@ -39,7 +39,7 @@ static void Lines(StringBuilder t, StringBuilder o, Bx b, int depth, string tile
     string edge = b.Edge != null ? " b_left=1 b_top=1 b_right=1 b_bottom=1" : "";
     t.Append(depth).Append(depth == 0 ? "" : $" abs=1 a_left={b.X} a_top={b.Y}").Append($" w={b.W} h={b.H}").Append(edge).Append('\n');
     o.Append(string.Join("\t", tile, depth, b.X, b.Y, b.W, b.H, b.Edge != null ? 1 : 0, b.Size, b.Bold ? 1 : 0, b.Narrow ? 1 : 0, b.Wrap ? 1 : 0, b.Scrolls ? 1 : 0, b.Text ?? "")).Append('\n');
-    if (b.Kids != null) foreach (var k in b.Kids) Lines(t, o, k, depth + 1, tile);
+    foreach (var k in b.Every()) Lines(t, o, k, depth + 1, tile);
 }
 
 static void Html(StringBuilder o, Bx b, string pics)
@@ -64,7 +64,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Text != null)
         o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" + (b.Mid ? ";height:auto;top:50%;transform:translateY(-50%)" : "") : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");
-    if (b.Kids != null) foreach (var k in b.Kids) Html(o, k, pics);
+    foreach (var k in b.Every()) Html(o, k, pics);
     o.Append("</div>");
 }
 

@@ -371,6 +371,7 @@ internal static class Census
         else if (ProCon.Wants(nm)) { if (Settings.On("ProsCons")) ProCon.Notice(e); }   // after 0.16
         else if (CompLeaders.Wants(nm)) { if (!CompSite.Notice(e) && Settings.On("LeagueLeaders")) CompLeaders.Notice(e); }   // 0.10.9; after 0.13 the whole page (CompSite)
         else if (CompTable.Wants(nm)) CompTable.Notice(e);   // after 0.14
+        else if (CompStats.Wants(nm)) CompStats.Notice(e);   // after 0.16
         else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);

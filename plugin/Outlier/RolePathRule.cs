@@ -54,6 +54,17 @@ internal static class RolePathRule
         return (way[i].X + (way[i + 1].X - way[i].X) * f, way[i].Y + (way[i + 1].Y - way[i].Y) * f);
     }
 
+    // The way so far, with no two points closer than `least`, and where he is now last
+    internal static List<(float X, float Y)> Behind((float X, float Y)[] way, float u, float least)
+    {
+        var o = new List<(float X, float Y)>();
+        int n = (int)(Math.Clamp(u, 0, 1) * (way.Length - 1));
+        for (int i = 0; i <= n; i++) if (o.Count == 0 || Far(o[^1], way[i]) > least) o.Add(way[i]);
+        var end = Along(way, u);
+        if (Far(o[^1], end) > 0.5f || o.Count > 1) o.Add(end);
+        return o;
+    }
+
     // FM draws a role on one side of the pitch, mostly the right. side: where the player plays, -1 left, 0 the middle or unknown, 1 right
     internal static bool Turned((float X, float Y)[] way, int side)
     {

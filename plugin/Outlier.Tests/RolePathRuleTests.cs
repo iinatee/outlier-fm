@@ -84,4 +84,13 @@ public class RolePathRuleTests
         Assert.True(Clock(4 + Hold + Out - 0.05f, 4).Show < 0.2f);
         Near(0.025f, Clock(4 + Hold + Out + 0.1f, 4).Run);
     }
+
+    [Fact]
+    public void TheLineBehindHimEndsWhereHeIs()
+    {
+        var way = new[] { (0f, 0f), (1f, 0f), (4f, 0f), (8f, 0f), (12f, 0f) };
+        Assert.Single(Behind(way, 0f, 3f));                                    // he hasn't left
+        Assert.Equal(new[] { (0f, 0f), (4f, 0f), (6f, 0f) }, Behind(way, 0.625f, 3f).ToArray());
+        Assert.Equal((12f, 0f), Behind(way, 1f, 3f)[^1]);
+    }
 }

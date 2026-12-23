@@ -21,11 +21,12 @@ internal static class Hand
 {
     private const string FmHand = "sitext-hover-cursor", Ours = "olr-hand", TileButton = "layout-tile-interaction-button";
     private const int Up = 40;
-    private const int FailLimit = 5;
+    private const int FailLimit = 40;       // one after the other. From 0.13 to 0.16 it was five in all, and the hand went off for the session within a second
 
     private static readonly List<object> Keep = new();
     private static readonly HashSet<IntPtr> Heard = new();
-    private static int _failed;
+    private static readonly HashSet<IntPtr> Failed = new();      // elements that can't be told: not tried again
+    private static int _failed, _said;
     private static Cursor _hand;            // FM's hand itself, for Outlier's menus outside FM's styles
     private static bool _noHand;
 
@@ -40,8 +41,18 @@ internal static class Hand
                 if (_failed >= FailLimit) return;
                 long t0 = Stopwatch.GetTimestamp();
                 BlackBox.In("hand");
-                try { Over(e.target?.TryCast<VisualElement>()); }
-                catch (Exception x) { if (++_failed is 1 or FailLimit) Out.Line($"hand: {Settings.FirstLine(x.Message)}{(_failed == FailLimit ? "; off for this session" : "")}"); }
+                VisualElement at = null;
+                try
+                {
+                    at = e.target?.TryCast<VisualElement>();
+                    if (at != null && !Failed.Contains(at.Pointer)) { Over(at); _failed = 0; }
+                }
+                catch (Exception x)
+                {
+                    if (at != null && Failed.Count < 4000) Failed.Add(at.Pointer);
+                    Fault(at == null ? "the event" : "an element", x);
+                    if (++_failed == FailLimit) Out.Line($"hand: {FailLimit} elements in a row could not be told: off for this session");
+                }
                 BlackBox.Done();
                 Timed((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
             };
@@ -51,6 +62,12 @@ internal static class Hand
             Out.Line($"hand: watching #{root.name}");
         }
         catch (Exception e) { Out.Line("hand: not on this panel: " + Settings.FirstLine(e.Message)); }
+    }
+
+    // where it went wrong, for the first few of each kind
+    private static void Fault(string at, Exception x)
+    {
+        if (_said++ < 6) Out.Line($"hand: {at}: {Settings.FirstLine(x.Message)} {ClubPage.Where(x)}");
     }
 
     // What it costs, twice a session: after 200 elements and after 2,000
@@ -81,7 +98,7 @@ internal static class Hand
             at.AddToClassList(Ours);
             return;
         }
-        if (_hand == null) Learn(taker);
+        if (_hand == null) try { Learn(taker); } catch (Exception x) { Fault("FM's own hand", x); }     // the class below does without it
         if (at.ClassListContains(FmHand) || at.Pointer == taker.Pointer) return;      // FM's own rules have it
         at.AddToClassList(FmHand); at.AddToClassList(Ours);
     }
@@ -92,7 +109,7 @@ internal static class Hand
         for (var a = at; a != null && n < Up; a = a.hierarchy.parent, n++)
         {
             var e = a;
-            var role = HandRule.Of(e.ClassListContains, () => Idle(e));
+            var role = HandRule.Of(e.ClassListContains, () => { try { return Idle(e); } catch (Exception x) { Fault("whether it does nothing", x); return false; } });
             if (role == HandRule.Role.Clicks) return e;
             if (role == HandRule.Role.Current) return null;
         }

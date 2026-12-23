@@ -15,31 +15,48 @@ namespace Outlier;
 // pitch full of moving men and a still arrow; 14:42 "Build it as shown"). The movement is FM's own for that role, read from the picture FM
 // loads for it; drawn is the one player: where the role takes him, as a band, a broken line and an arrow that stay, and his run along it,
 // with the team mates and the ball small behind him. On the side of the pitch he plays on. Opponents are left out.
-// The still part is drawn once a role. What moves are elements that are only shifted, and the short line behind the player; nothing runs
-// when the pop-up is closed. FM's pitch stays under it, unseen, and shows if there is nothing to draw (tactics.py, role_details).
+// The still part is drawn once a role. What moves are elements that are only shifted, every frame, and the line behind the player, drawn
+// again only when it has grown by a few units (his disc covers the rest). A role's picture is read once a session, a little a frame.
+// Nothing runs when the pop-up is closed. FM's pitch stays under it, unseen and stopped (tactics.py, role_details). Which picture is a
+// role's: RoleNames.cs, for FM keeps the last one when it finds none (Nathan 23 Dec 17:12, Second Striker).
 internal static class RoleMap
 {
-    private const float Step = 1f / 30f, Man = 6.8f, Ball = 6.2f, Me = 20f, Band = 27f;
+    private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Band = 27f, Grown = 4f, Longest = 0.05f;
+    private const double Budget = 1.0, Unseen = 4.0;       // milliseconds a frame for reading a picture; while the card is still out of sight
+
+    // what a role does, as FM's picture has it: shares of the pitch, on the side FM drew it
+    private sealed class Run
+    {
+        public string Name;
+        public (float X, float Y)[] My, Ball; public readonly List<(float X, float Y)[]> Men = new();
+        public float Seconds;
+    }
 
     private sealed class Map
     {
         public VisualElement Host, Box, Still, Trail, Disc, BallAt;
         public FMBodymovinWidget Fm;
-        public bool With, Placed;
-        public IntPtr Of;
-        public int Side, Drawn = -9;
+        public bool With, Placed, Turn;
+        public int Side;
         public TypedValue Spot;
         public readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
         public readonly List<VisualElement> Mates = new();
         public readonly List<object> Keep = new();
-        public (float X, float Y)[] My, BallWay; public List<(float X, float Y)[]> Men = new();
-        public List<(float X, float Y)> Way;
-        public float Seconds, From, Run = -1, Show = -1;
+        // whose picture
+        public double Role = double.NaN; public TextElement Label; public string Title = "", Name, Asked, Loaded, Before; public bool Settled, Helped; public float Changed;
+        public Reading At;                                 // being read
+        public Run Now;                                    // drawn; null: an empty pitch
+        // as drawn, in units, from the pitch's top left
+        public float W, H; public (float X, float Y)[] My, BallWay; public readonly List<(float X, float Y)[]> Men = new();
+        public List<(float X, float Y)> Way = new(); public List<((float X, float Y) A, (float X, float Y) B)> Dashes = new(); public float? Points;
+        public readonly Dictionary<IntPtr, (float X, float Y)> Stands = new();
+        public float Clock, Share = -1, Show = -1; public (float X, float Y) End;
     }
 
     private static readonly List<Map> Maps = new();
+    private static readonly Dictionary<string, Run> Known = new();       // every role's once read, for the session
     private static VisualElement _card;
-    private static float _from, _next, _look;
+    private static float _from, _look, _last, _side;
     private static int _errors, _lines;
     private static bool _told;
 
@@ -47,29 +64,41 @@ internal static class RoleMap
     public static void Opened(VisualElement card)
     {
         if (_errors > 5 || !Settings.On("RoleAnimation") || _card != null && _card.Pointer == card.Pointer) return;
-        Drop(); _told = false; _card = card; _from = Time.realtimeSinceStartup; _next = _look = 0;
+        Drop(); _told = false; _card = card; _from = _last = Time.realtimeSinceStartup; _look = _side = 0;
     }
 
     // drawn, or not coming soon: the card may be shown
-    public static bool Ready() => _card == null || Maps.Count > 1 && Maps.All(m => m.Box != null && m.Placed) || Time.realtimeSinceStartup - _from > 0.3f;
+    public static bool Ready() => _card == null || Maps.Count > 1 && Maps.All(m => m.Now != null && m.Placed) || Time.realtimeSinceStartup - _from > 0.3f;
 
     public static void NewSave() => Drop();
 
     private static void Drop()
     {
-        foreach (var m in Maps) { try { m.Box?.RemoveFromHierarchy(); m.Fm.style.visibility = StyleKeyword.Null; } catch { } Fm.Release(m.Handles); m.Keep.Clear(); }
+        foreach (var m in Maps)
+        {
+            try { m.Box?.RemoveFromHierarchy(); m.Fm.style.visibility = StyleKeyword.Null; if (m.Box != null && !m.Fm.m_isPlayerEnabled && m.Fm.panel != null) { m.Fm.m_isPlayerEnabled = true; m.Fm.PlayerLoop(); } } catch { }
+            Fm.Release(m.Handles); m.Keep.Clear();
+        }
         Maps.Clear(); _card = null;
     }
 
     public static void Tick(float now)
     {
-        if (_card == null || now < _next) return;
-        _next = now + Step;
+        if (_card == null) return;
         try
         {
             if (_card.panel == null) { if (now - _from > 1f) Drop(); return; }
-            if (now >= _look) { _look = now + 0.1f; Look(now); }
-            foreach (var m in Maps) if (m.Box != null) Move(m, now);
+            float step = Mathf.Min(now - _last, Longest); _last = now;                 // after a long frame of FM's the men go on from where they were
+            bool look = now >= _look; if (look) { _look = now + 0.1f; Look(now); }
+            foreach (var m in Maps)
+            {
+                if (m.Box == null) { if (!Build(m)) continue; m.Changed = now; }
+                Which(m, now, look);
+                if (m.At != null) Read(m);
+                if (m.Now == null) continue;
+                if (m.Turn) Lay(m);
+                m.Clock += step; Move(m);
+            }
         }
         catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(e.Message)); Drop(); }
     }
@@ -77,19 +106,10 @@ internal static class RoleMap
     private static void Look(float now)
     {
         if (Maps.Count < 2 && now - _from < 5f) Find(_card, false);
-        else if (Maps.Count < 2 && !_told) { _told = true; if (_lines++ < 8) Out.Line($"rolemap: {Maps.Count} of 2 pitches found on the roles in 5 s"); }
-        foreach (var m in Maps)
-        {
-            Where(m);
-            var data = m.Fm.m_data;
-            var p = data == null ? IntPtr.Zero : data.Pointer;
-            if (p == IntPtr.Zero || p == m.Of && m.Side == m.Drawn) continue;
-            bool same = p == m.Of;
-            m.Of = p; m.Drawn = m.Side;
-            if (!same && !Read(m, data)) { Leave(m); continue; }
-            if (m.My == null) continue;
-            Draw(m, now);
-        }
+        else if (Maps.Count < 2 && !_told) { _told = true; if (_lines++ < 60) Out.Line($"rolemap: {Maps.Count} of 2 pitches found on the roles in 5 s"); }
+        if (now < _side && Maps.All(m => m.Placed)) return;
+        _side = now + 0.25f;
+        foreach (var m in Maps) Where(m);
     }
 
     private static void Find(VisualElement e, bool without)
@@ -123,33 +143,113 @@ internal static class RoleMap
             double n = ClubAsk.Number(v); int mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : (int)n;
             int side = Spots.Line(mask).Side;
             m.Side = side != 0 ? side : (mask & Spots.LeftOf) != 0 ? -1 : (mask & Spots.RightOf) != 0 ? 1 : 0;
-            m.Placed = true; _look = 0;
+            m.Placed = true; m.Turn = true;
         }));
     }
 
-    // FM's picture of the role: a layer for each man, "Outfield Focus" for the one whose role it is
-    private static bool Read(Map m, AnimationData d)
+    // Which picture belongs here. FM is asked at every frame what it holds (two names), and ten times a second which role is chosen
+    private static void Which(Map m, float now, bool look)
     {
-        float wide = d.Width, high = d.Height, end = (float)d.OutPoint, rate = d.FrameRate;
-        var layers = d.Layers;
-        m.My = m.BallWay = null; m.Men.Clear();
-        if (layers == null || !(wide > 0 && high > 0 && end > 1 && rate > 0)) return false;
-        m.Seconds = end / rate;
-        int n = Mathf.Clamp(Mathf.RoundToInt(end / 2f), 8, 120);
-        for (int i = 0; i < layers.Count; i++)
+        string asked = m.Fm.m_animationName ?? "", loaded = m.Fm.m_lastLoadedAnimation ?? "";
+        bool moved = asked != m.Asked || loaded != m.Loaded;
+        m.Asked = asked; m.Loaded = loaded;
+        double role = m.Role;
+        if ((look || moved) && Fm.Context(m.Host, "role", out _, true, _card.hierarchy.parent) is { } v) { double n = Fm.Num(v) ?? double.NaN; if (!double.IsNaN(n)) role = n; }
+        // its number is what counts; can't it be read, the name over the pitch says that it is another one
+        string title = m.Title;
+        if ((look || moved) && double.IsNaN(role)) title = (m.Label ??= Label(m.Host))?.text ?? "";
+        if (!role.Equals(m.Role) || title != m.Title || moved && m.Settled && m.Name == null)
         {
-            var l = layers[i];
-            string name = l?.Name ?? "";
-            if (l?.Transform == null || name.Contains("Opposition")) continue;
-            bool me = name.Contains("Focus"), ball = name.Contains("Ball");
-            if (!me && !ball && !name.Contains("Outfield") && !name.Contains("Keeper")) continue;
-            var legs = Legs(l.Transform);
-            if (legs.Count == 0) continue;
-            var way = Way(legs, end, n, wide, high);
-            if (me) m.My = way; else if (ball) m.BallWay = way; else m.Men.Add(way);
+            // another role: the run of the last one goes at once
+            m.Role = role; m.Title = title; m.Name = RoleNames.Of(m.With, role) ?? (double.IsNaN(role) ? RoleNames.Like(m.With, asked, title) : null); m.Settled = m.Helped = false; m.Changed = now; m.At = null;
+            if (m.Now != null && m.Now.Name != m.Name) Clear(m);
         }
-        if (_lines++ < 8) Out.Line($"rolemap: {m.Fm.m_lastLoadedAnimation}: {layers.Count} layers, {(m.My == null ? "no player" : "player")}, {m.Men.Count} mates, {(m.BallWay == null ? "no ball" : "ball")}, {m.Seconds:0.0} s, side {m.Side}");
-        return m.My != null;
+        if (m.Settled) { if (moved) m.Fm.m_isPlayerEnabled = false; return; }
+        if (m.Name != null && Known.TryGetValue(m.Name, out var had)) { Settle(m, had); return; }
+        switch (RoleNames.Next(m.Name, asked, loaded, m.Before, m.Helped, now - m.Changed))
+        {
+            case RoleNames.Do.Draw:
+                if (Known.TryGetValue(asked, out had)) { Settle(m, had); break; }
+                if (m.Fm.m_data is { } data && (m.At == null || m.At.To.Name != asked)) m.At = Reading.Of(data, asked);
+                break;
+            case RoleNames.Do.Load:
+                m.Helped = true;
+                if (_lines++ < 60) Out.Line($"rolemap: {m.Name}: FM asked for \"{asked}\" and has \"{loaded}\"; loaded by its own name");
+                m.Fm.SetAnimation(m.Name);
+                break;
+            case RoleNames.Do.Nothing:
+                m.Settled = true;
+                if (_lines++ < 60) Out.Line($"rolemap: no picture for role {role:0} {(m.With ? "in" : "out of")} possession, FM asked for \"{asked}\": empty pitch");
+                break;
+        }
+    }
+
+    private static TextElement Label(VisualElement host)
+    {
+        for (var a = host.hierarchy.parent; a != null && a.Pointer != _card.Pointer; a = a.hierarchy.parent)
+            if (a.Q("selected-tactic-name", (string)null)?.TryCast<TextElement>() is { } t) return t;
+        return null;
+    }
+
+    private static void Settle(Map m, Run run)
+    {
+        m.Settled = true; m.At = null; m.Before = run.Name;
+        m.Fm.m_isPlayerEnabled = false;                    // FM's own pitch is unseen: it needn't move
+        if (run.My == null) { Clear(m); return; }
+        if (m.Now == run) return;
+        m.Now = run; Lay(m);
+    }
+
+    // FM's picture of the role: a layer for each man, "Outfield Focus" for the one whose role it is; a goalkeeper's own in possession is only "Keeper"
+    private sealed class Reading
+    {
+        public Run To; private AnimationData _from; private int _at, _n; private float _wide, _high, _end; private (float X, float Y)[] _keeper; private bool _none;
+
+        public static Reading Of(AnimationData d, string name)
+        {
+            var r = new Reading { To = new Run { Name = name }, _from = d, _wide = d.Width, _high = d.Height, _end = (float)d.OutPoint };
+            float rate = d.FrameRate;
+            r._none = d.Layers == null || !(r._wide > 0 && r._high > 0 && r._end > 1 && rate > 0);
+            if (r._none) return r;
+            r.To.Seconds = r._end / rate; r._n = Mathf.Clamp(Mathf.RoundToInt(r._end / 2f), 8, 120);
+            return r;
+        }
+
+        // some of it; true when it is whole
+        public bool More(double budget)
+        {
+            if (_none) return true;
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(budget / 1000 * System.Diagnostics.Stopwatch.Frequency);
+            var layers = _from.Layers;
+            while (_at < layers.Count)
+            {
+                Layer(layers[_at++]);
+                if (System.Diagnostics.Stopwatch.GetTimestamp() > until) break;
+            }
+            if (_at < layers.Count) return false;
+            if (To.My == null) To.My = _keeper; else if (_keeper != null) To.Men.Add(_keeper);
+            return true;
+        }
+
+        private void Layer(FM.UI.Bodymovin.Layer l)
+        {
+            string name = l?.Name ?? "";
+            if (l?.Transform == null || name.Contains("Opposition")) return;
+            bool me = name.Contains("Focus"), ball = name.Contains("Ball"), keeper = name.Contains("Keeper");
+            if (!me && !ball && !keeper && !name.Contains("Outfield")) return;
+            var legs = Legs(l.Transform);
+            if (legs.Count == 0) return;
+            var way = Way(legs, _end, _n, _wide, _high);
+            if (me) To.My = way; else if (ball) To.Ball = way; else if (keeper) _keeper = way; else To.Men.Add(way);
+        }
+    }
+
+    private static void Read(Map m)
+    {
+        if (!m.At.More(Time.realtimeSinceStartup - _from < 0.3f ? Unseen : Budget)) return;
+        var run = m.At.To; Known[run.Name] = run;
+        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.My == null ? "no player" : "player")}, {run.Men.Count} mates, {(run.Ball == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {m.Side}, role {m.Role:0}");
+        Settle(m, run);
     }
 
     private static List<Leg> Legs(FM.UI.Bodymovin.Transform t)
@@ -175,93 +275,115 @@ internal static class RoleMap
     private static (float X, float Y)? Two(Il2CppSystem.Collections.Generic.List<float> v) => v != null && v.Count > 1 ? (v[0], v[1]) : null;
     private static (float X, float Y) Of(FM.UI.Bodymovin.Position p) => p == null ? (0.5f, 0.5f) : (p.X, p.Y);
 
-    // nothing to draw for this role: FM's own pitch
-    private static void Leave(Map m)
+    // no run on the pitch
+    private static void Clear(Map m)
     {
-        m.Box?.RemoveFromHierarchy(); m.Box = null; m.Keep.Clear(); m.Mates.Clear();
-        m.Fm.style.visibility = StyleKeyword.Null;
+        m.Now = null; m.Show = m.Share = -1; m.Way.Clear(); m.Dashes.Clear(); m.Points = null;
+        foreach (var e in Moving(m)) e.style.opacity = 0f;
+        m.Still.MarkDirtyRepaint();
     }
+
+    private static IEnumerable<VisualElement> Moving(Map m) { foreach (var e in m.Mates) yield return e; yield return m.Trail; yield return m.Disc; yield return m.BallAt; }
 
     private static readonly Color Grass = Hex(0x1D4D3F), Line = Hex(0x74998B), White = Color.white, Ink = Hex(0x0C1219);
     private static Color Hex(uint c, float a = 1f) => new((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, a);
     private static Vector2 V((float X, float Y) p) => new(p.X, p.Y);
 
-    private static void Draw(Map m, float now)
+    // The pitch and the men, once a card: another role only moves them. False: not laid out yet
+    private static bool Build(Map m)
     {
-        BlackBox.Made("rolemap");
-        Leave(m);
         float w = m.Host.contentRect.width, h = m.Host.contentRect.height;
-        if (!(w > 20 && h > 20)) { m.Drawn = -9; return; }           // not laid out yet
-        if (Turned(m.My, m.Side)) { Turn(m.My); if (m.BallWay != null) Turn(m.BallWay); foreach (var x in m.Men) Turn(x); }
-        m.Way = Thinned(m.My, w, h, 2f);
+        if (!(w > 20 && h > 20)) return false;
+        BlackBox.Made("rolemap");
+        m.W = w; m.H = h;
         var side = m.With ? Hex(0x22625F) : Hex(0x77533A);
         var soft = Color.Lerp(Grass, m.With ? Hex(0x9BD8D0) : Hex(0xF0C9A4), 0.22f);       // a colour of its own, not see-through: where the band crosses itself nothing shows
         m.Box = Part(m.Host, 0, 0, w, h); m.Box.style.overflow = Overflow.Hidden; m.Box.style.backgroundColor = Grass;
         Round(m.Box, 5f);
         m.Still = Part(m.Box, 0, 0, w, h);
-        var dashes = Dashes(m.Way, 4f, 4f); var points = Points(m.Way);
         Paint(m, m.Still, g =>
         {
             g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
-            g.strokeColor = soft; g.fillColor = soft; g.lineWidth = Band;
-            foreach (var p in new[] { m.Way[0], m.Way[^1] }) { g.BeginPath(); g.Arc(V(p), Band / 2f, Angle.Degrees(0), Angle.Degrees(360)); g.Fill(); }
-            if (m.Way.Count > 1) { Path(g, m.Way); g.Stroke(); }
+            if (m.Way.Count > 0)
+            {
+                g.strokeColor = soft; g.fillColor = soft; g.lineWidth = Band;
+                foreach (var p in new[] { m.Way[0], m.Way[^1] }) { g.BeginPath(); g.Arc(V(p), Band / 2f, Angle.Degrees(0), Angle.Degrees(360)); g.Fill(); }
+                if (m.Way.Count > 1) { Path(g, m.Way); g.Stroke(); }
+            }
             g.lineCap = LineCap.Butt; g.strokeColor = Line; g.lineWidth = 1.3128f;
             void Rect(float x, float y, float a, float b) { g.BeginPath(); g.MoveTo(new Vector2(x, y)); g.LineTo(new Vector2(x + a, y)); g.LineTo(new Vector2(x + a, y + b)); g.LineTo(new Vector2(x, y + b)); g.ClosePath(); g.Stroke(); }
             Rect(.66f, .66f, w - 1.32f, h - 1.32f); Rect(w * .21f, .66f, w * .58f, h * .15f); Rect(w * .21f, h * .85f - .66f, w * .58f, h * .15f);
             g.BeginPath(); g.MoveTo(new Vector2(0, h / 2)); g.LineTo(new Vector2(w, h / 2)); g.Stroke();
             g.BeginPath(); g.Arc(new Vector2(w / 2, h / 2), w * .13f, Angle.Degrees(0), Angle.Degrees(360)); g.Stroke();
             g.strokeColor = Color.Lerp(soft, White, 0.6f); g.lineWidth = 1.8f;
-            foreach (var (a, b) in dashes) { g.BeginPath(); g.MoveTo(V(a)); g.LineTo(V(b)); g.Stroke(); }
-            if (points is not { } an) return;
+            foreach (var (a, b) in m.Dashes) { g.BeginPath(); g.MoveTo(V(a)); g.LineTo(V(b)); g.Stroke(); }
+            if (m.Points is not { } an) return;
             Vector2 on = new(Mathf.Cos(an), Mathf.Sin(an)), up = new(-on.y, on.x), at = V(m.Way[^1]) + on * 17f;
             g.fillColor = White; g.BeginPath(); g.MoveTo(at + on * 5f); g.LineTo(at - on * 4f - up * 5f); g.LineTo(at - on * 4f + up * 5f); g.ClosePath(); g.Fill();
         });
-        foreach (var _ in m.Men) m.Mates.Add(Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)));
+        for (int i = 0; i < 10; i++) m.Mates.Add(Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)));
         m.Trail = Part(m.Box, 0, 0, w, h);
         Paint(m, m.Trail, g =>
         {
-            float n = Mathf.Max(0, m.Run) * (m.My.Length - 1);
+            if (m.Now == null) return;
+            var way = Behind(m.My, Mathf.Max(0, m.Share), 3f);
+            if (way.Count < 2) return;                                   // he hasn't left yet
             g.strokeColor = White; g.lineWidth = 3f; g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
-            var way = new List<(float X, float Y)>(); var last = Along(m.My, Mathf.Max(0, m.Run)); var end = (X: last.X * w, Y: last.Y * h);
-            for (int i = 0; i <= (int)n; i++)
-            {
-                var q = (X: m.My[i].X * w, Y: m.My[i].Y * h);
-                if (way.Count == 0 || Mathf.Abs(q.X - way[^1].X) + Mathf.Abs(q.Y - way[^1].Y) > 3f) way.Add(q);
-            }
-            if (Mathf.Abs(end.X - way[^1].X) + Mathf.Abs(end.Y - way[^1].Y) < 0.5f && way.Count < 2) return;      // he hasn't left yet
-            way.Add(end); Path(g, way); g.Stroke();
+            Path(g, way); g.Stroke();
         });
         m.Disc = Dot(m.Box, Me, side); Ring(m.Disc, White, 2f);
-        m.BallAt = null;
-        if (m.BallWay != null) { m.BallAt = Dot(m.Box, Ball, White); Ring(m.BallAt, Ink, 1f); }
+        m.BallAt = Dot(m.Box, Ball, White); Ring(m.BallAt, Ink, 1f);
         m.Fm.style.visibility = Visibility.Hidden;                    // it keeps its place and its picture; Unity draws nothing of it
-        m.From = now; m.Run = m.Show = -1;
-        Move(m, now);
+        foreach (var e in Moving(m)) e.style.opacity = 0f;
+        return true;
     }
 
-    private static void Turn((float X, float Y)[] way) { for (int i = 0; i < way.Length; i++) way[i].X = 1 - way[i].X; }
-
-    private static void Move(Map m, float now)
+    // the role's run on this pitch, on the side the player plays on; it starts from the beginning
+    private static void Lay(Map m)
     {
-        var (run, show) = Clock(now - m.From, m.Seconds);
+        m.Turn = false;
+        var r = m.Now; bool turn = Turned(r.My, m.Side);
+        (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => ((turn ? 1 - p.X : p.X) * m.W, p.Y * m.H)).ToArray();
+        m.My = On(r.My); m.BallWay = On(r.Ball); m.Men.Clear(); foreach (var x in r.Men) m.Men.Add(On(x));
+        while (m.Mates.Count > m.Men.Count) { m.Mates[^1].RemoveFromHierarchy(); m.Mates.RemoveAt(m.Mates.Count - 1); }
+        while (m.Mates.Count < m.Men.Count) { var d = Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)); d.PlaceBehind(m.Trail); m.Mates.Add(d); }
+        m.Way = Thinned(m.My, 1f, 1f, 2f); m.Dashes = RolePathRule.Dashes(m.Way, 4f, 4f); m.Points = RolePathRule.Points(m.Way);
+        m.Clock = 0; m.Share = m.Show = -1; m.Stands.Clear();
+        if (m.BallWay == null) m.BallAt.style.opacity = 0f;
+        m.Still.MarkDirtyRepaint(); m.Trail.MarkDirtyRepaint();
+        Move(m);
+    }
+
+    private static void Move(Map m)
+    {
+        var (run, show) = Clock(m.Clock, m.Now.Seconds);
         if (show != m.Show)
         {
             m.Show = show;
-            m.Disc.style.opacity = show; m.Trail.style.opacity = show; if (m.BallAt != null) m.BallAt.style.opacity = show;
+            m.Disc.style.opacity = show; m.Trail.style.opacity = show; if (m.BallWay != null) m.BallAt.style.opacity = show;
             foreach (var d in m.Mates) d.style.opacity = show;
         }
-        if (run == m.Run) return;                                    // the moment at the end
-        m.Run = run;
-        float w = m.Box.style.width.value.value, h = m.Box.style.height.value.value;
-        void To(VisualElement e, (float X, float Y)[] way, float size) { var p = Along(way, run); e.style.translate = new StyleTranslate(new Translate(new Length(p.X * w - size / 2f), new Length(p.Y * h - size / 2f))); }
-        for (int i = 0; i < m.Mates.Count; i++) To(m.Mates[i], m.Men[i], Man);
-        To(m.Disc, m.My, Me);
-        if (m.BallAt != null) To(m.BallAt, m.BallWay, Ball);
-        m.Trail.MarkDirtyRepaint();
+        if (run == m.Share) return;                                    // the moment at the end
+        bool again = run < m.Share || m.Share < 0;
+        m.Share = run;
+        for (int i = 0; i < m.Mates.Count; i++) To(m, m.Mates[i], m.Men[i], Man);
+        To(m, m.Disc, m.My, Me);
+        if (m.BallWay != null) To(m, m.BallAt, m.BallWay, Ball);
+        var at = Along(m.My, run);
+        if (!again && run < 1f && Mathf.Abs(at.X - m.End.X) + Mathf.Abs(at.Y - m.End.Y) < Grown) return;
+        m.End = at; m.Trail.MarkDirtyRepaint();
     }
 
-    private static void Path(Painter2D g, List<(float X, float Y)> way)
+    // a man who stands still costs nothing
+    private static void To(Map m, VisualElement e, (float X, float Y)[] way, float size)
+    {
+        var p = Along(way, m.Share);
+        if (m.Stands.TryGetValue(e.Pointer, out var was) && Mathf.Abs(p.X - was.X) < 0.03f && Mathf.Abs(p.Y - was.Y) < 0.03f) return;
+        m.Stands[e.Pointer] = p;
+        e.style.translate = new StyleTranslate(new Translate(new Length(p.X - size / 2f), new Length(p.Y - size / 2f)));
+    }
+
+    private static void Path(Painter2D g, IReadOnlyList<(float X, float Y)> way)
     {
         g.BeginPath(); g.MoveTo(V(way[0]));
         for (int i = 1; i < way.Count; i++) g.LineTo(V(way[i]));

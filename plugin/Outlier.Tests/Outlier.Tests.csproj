@@ -18,6 +18,7 @@
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/RailRest.cs" Link="Plugin/RailRest.cs" />
+    <Compile Include="../Outlier/BarTabsRule.cs" Link="Plugin/BarTabsRule.cs" />
     <Compile Include="../Outlier/RailCards.cs" Link="Plugin/RailCards.cs" />
     <Compile Include="../Outlier/MarkBook.cs" Link="Plugin/MarkBook.cs" />
     <Compile Include="../Outlier/PageTable.cs" Link="Plugin/PageTable.cs" />
@@ -65,12 +66,16 @@
     <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
     <Compile Include="../Outlier/CancelRule.cs" Link="Plugin/CancelRule.cs" />
     <Compile Include="../Outlier/RolePathRule.cs" Link="Plugin/RolePathRule.cs" />
+    <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
     <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
     <Compile Include="../Outlier/CompTiesPlan.cs" Link="Plugin/CompTiesPlan.cs" />
     <Compile Include="../../tools/club-preview/Comps.cs" Link="Plugin/Comps.cs" />
+    <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
+    <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
+    <Compile Include="../../tools/club-preview/Stats.cs" Link="Plugin/Stats.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />
     <Compile Include="../Outlier/MenuFacts.cs" Link="Plugin/MenuFacts.cs" />
