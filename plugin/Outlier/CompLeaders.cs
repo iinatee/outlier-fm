@@ -315,6 +315,18 @@ internal static class CompLeaders
         return o;
     }
 
+    // The five best at each measure, by its key (ContinueCard); null until the league has been ranked
+    internal static List<(string Key, List<(League.Known Who, float Value)> Rows)> Tops(float now)
+    {
+        if (!League.Ready) return null;
+        RankStep(now);
+        if (_rankedReads != League.Reads) return null;
+        var o = new List<(string, List<(League.Known, float)>)>();
+        foreach (var (_, key) in LeagueLeaders.WithBall.Concat(LeagueLeaders.WithoutBall))
+            if (Ranked.TryGetValue(key, out var r)) o.Add((key, r.Top.Take(5).Where(p => p.Tag is League.Known).Select(p => ((League.Known)p.Tag, p.Values[r.Mi])).ToList()));
+        return o;
+    }
+
     // True while the panel is being made or waits for its pictures.
     private static bool Build(float now)
     {
