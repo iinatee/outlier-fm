@@ -40,6 +40,14 @@ internal static class InstructionData
         if (!_seen) { _seen = true; Out.Line("instructiondata: the first card is there"); }
     }
 
+    // nothing more of ours is to come on the card: it is shown whole, not in pieces (Fade.Card)
+    public static bool Ready()
+    {
+        if (_errors > 5 || !Settings.On("InstructionsChart")) return true;
+        if (_host == null || _host.panel == null) return false;
+        return _built || _wait != null || _player == null && _met > 0 && Time.realtimeSinceStartup - _met > 0.2f;
+    }
+
     public static void NewSave() { Drop(); _host = null; }
 
     private static void Drop()
@@ -196,8 +204,36 @@ internal static class InstructionData
         Hover.Pizza(canvas, rows.Select(x => (x.Label, x.P)).ToList(), new Vector2(wide / 2f, high / 2f), r, Keep, Label,
             i => Hover.PctTip(rows[i].Label + (rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? "" : " / 90"), rows[i].V, rows[i].P, against,
                 Guards.Median(League.Spread(t, rows[i].I, pool))));
+        Listed(rows, room.height - 26f - 34f - high);
         Fade.In(_panel, 0.12f, 0f);
         if (_lines++ < 8) Out.Line($"instructiondata: {t.Short}, {rows.Count} measures, score {score?.score.ToString() ?? "-"}, {_got}/{_asked} values, box {room.width:0} x {room.height:0}, pizza {r:0}");
+    }
+
+    // Under the chart what it is made of, the best first (Nathan 23 Dec 12:46: "tidying needed"; the lower half was empty): as many as have room
+    private static void Listed(List<(string Label, float V, int? P, int I)> rows, float room)
+    {
+        int n = Mathf.Min(rows.Count, Mathf.FloorToInt((room - RowHigh - 6f) / RowHigh));
+        if (n < 3) return;
+        var top = Of(_panel, "", "Per 90", "Percentile", KeyFindings.Muted, KeyFindings.Muted, 12f);
+        top.style.marginTop = 6;
+        foreach (var r in rows.OrderByDescending(x => x.P ?? -1).Take(n))
+        {
+            string v = float.IsNaN(r.V) || float.IsInfinity(r.V) ? "-" : Hover.Num(r.V) + (r.Label.EndsWith("%") ? "%" : "");
+            Of(_panel, r.Label, v, r.P == null ? "-" : Tip.Ord(r.P.Value), KeyFindings.Soft, r.P == null ? KeyFindings.Muted : KeyFindings.Hex(Scale.Band(r.P.Value)), 13f);
+        }
+    }
+
+    private const float RowHigh = 21f;
+
+    private static VisualElement Of(VisualElement at, string name, string value, string rank, Color plain, Color lit, float size)
+    {
+        var row = new VisualElement { pickingMode = PickingMode.Ignore };
+        var s = row.style; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.height = RowHigh; s.flexShrink = 0;
+        at.Add(row);
+        var a = KeyFindings.Lbl(row, name, size, plain).style; a.flexGrow = 1; a.flexShrink = 1; a.flexBasis = 0; a.whiteSpace = WhiteSpace.NoWrap;
+        var b = KeyFindings.Lbl(row, value, size, plain).style; b.width = 64; b.flexShrink = 0; b.unityTextAlign = TextAnchor.MiddleRight; b.whiteSpace = WhiteSpace.NoWrap;
+        var c = KeyFindings.Lbl(row, rank, size, lit).style; c.width = 70; c.flexShrink = 0; c.unityTextAlign = TextAnchor.MiddleRight; c.whiteSpace = WhiteSpace.NoWrap;
+        return row;
     }
 
     // a line under the heading; it may take two
