@@ -19,7 +19,7 @@ namespace Outlier;
 internal static class CardCancel
 {
     private const string Part = "cardcancel";
-    private const float Rest = 0.35f, Long = 4f;           // FM has answered when nothing has changed for this long; the most it may take
+    private const float Long = 4f;                         // the most it may take. When the next step may follow: CancelRule.May
     private const int Rounds = 8;
 
     private sealed class One
@@ -35,7 +35,8 @@ internal static class CardCancel
         public EventCallback<PointerDownEvent> Down;
         public readonly List<object> Keep = new();
         // putting back
-        public bool Back, Told; public int Round; public float Since, Quiet; public string Last; public Label Word;
+        public bool Back, Told; public int Round, Looks; public float Since, Quiet, Shut; public string Last; public Label Word;
+        public List<CancelRule.Choice> Asked = new();
     }
 
     private static readonly List<One> Cards = new();
@@ -55,7 +56,7 @@ internal static class CardCancel
     public static void Tick(float now)
     {
         if (Cards.Count == 0 || now < _next) return;
-        _next = now + (Cards.Any(c => c.Back) ? 0.05f : 0.2f);
+        _next = Cards.Any(c => c.Back) ? 0 : now + 0.2f;                            // at work: every frame
         for (int i = Cards.Count - 1; i >= 0; i--)
         {
             var c = Cards[i];
@@ -64,6 +65,7 @@ internal static class CardCancel
                 if (c.Card.panel == null) { if (now - c.From > 1f) { Drop(c); Cards.RemoveAt(i); } continue; }      // closed; not up yet
                 if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say($"no Cancel found on {(c.Roles ? "the roles" : "the instructions")} in 5 s"); Cards.RemoveAt(i); } }
                 else if (c.Back) PutBack(c, now);
+                else if (c.Shut > 0 && now - c.Shut > 1f) { c.Shut = 0; Hide(c, false); }      // FM didn't close it
             }
             catch (Exception e) { Fault(e); Drop(c); Cards.RemoveAt(i); }
         }
@@ -99,13 +101,18 @@ internal static class CardCancel
     // ours on the button itself would never be called. So the card hears the press first. While the choices are put back, no press counts
     private static void Down(One c, PointerDownEvent e)
     {
-        if (c.Back) { e.StopImmediatePropagation(); return; }
+        if (c.Back || c.Shut > 0) { e.StopImmediatePropagation(); return; }
         if (e.target?.TryCast<VisualElement>() is not { } at || !Inside(at, c.Button)) { Press(c); return; }
         e.StopImmediatePropagation();
         if (e.button != 0) return;
         if (c.Told) { Close(c); return; }
-        c.Back = true; c.Round = 0; c.Last = null; c.Quiet = c.Since = Time.realtimeSinceStartup; _next = 0;
+        c.Back = true; c.Round = c.Looks = 0; c.Last = null; c.Asked.Clear(); c.Quiet = c.Since = Time.realtimeSinceStartup; _next = 0;
+        Hide(c, true);
     }
+
+    // Out of sight at the press: what is put back needs no watching (Nathan 23 Dec 17:12: "Cancel is good, but slow"). It comes back if
+    // something is left to say
+    private static void Hide(One c, bool yes) { try { c.Card.style.opacity = yes ? 0f : StyleKeyword.Null; } catch { } }
 
     private static bool Inside(VisualElement e, VisualElement of)
     {
@@ -117,6 +124,7 @@ internal static class CardCancel
     {
         try { if (c.Down != null) c.Card.UnregisterCallback(c.Down, TrickleDown.TrickleDown); } catch { }
         try { c.Word?.RemoveFromHierarchy(); } catch { }
+        if (c.Back || c.Shut > 0) Hide(c, false);
         c.Down = null; c.Word = null; c.Keep.Clear(); c.Lists.Clear();
     }
 
@@ -220,31 +228,28 @@ internal static class CardCancel
     private static void PutBack(One c, float now)
     {
         if (!c.Rule.Known) { Say("cancel: nothing was pressed"); c.Back = false; Close(c); return; }
-        // made anew: read once it stands. "", not null: the next look must see a change and wait, for the new lists may not be filled yet
-        if (Again(c)) { c.Quiet = now; c.Last = ""; if (now - c.Since < Long) return; }
+        // made anew: read once it stands, and is filled
+        if (Again(c)) { c.Quiet = now; c.Last = ""; c.Looks = 0; if (now - c.Since < Long) return; }
         var is_ = Read(c);
         string s = string.Join(' ', is_.Select(x => x.At));
-        if (c.Last != null && s != c.Last) c.Quiet = now;
-        bool first = c.Last == null;
-        c.Last = s;
-        if (!first && now - c.Quiet < Rest && now - c.Since < Long) return;      // FM is still at it
+        if (s != c.Last) c.Quiet = now;
+        c.Last = s; c.Looks++;
+        bool time = now - c.Since < Long;
+        if (time && (!CancelRule.May(c.Asked, is_, now - c.Quiet, c.Looks) || c.Rule.Empty(is_) && now - c.Quiet < CancelRule.Rest)) return;     // FM is still at it
         var todo = c.Lost ? new List<CancelRule.Choice>() : c.Rule.Next(is_);
         var left = c.Rule.Left(is_);
         if (todo.Count == 0 && (c.Lost || left.Count > 0))
         {
-            if (now - c.Quiet < Rest && now - c.Since < Long) return;            // it may still come by itself: a role brings its own
+            if (time && now - c.Quiet < CancelRule.Rest) return;                          // it may still come by itself: a role brings its own
             Tell(c, left); return;
         }
         if (todo.Count == 0)
         {
-            Say($"cancel: all as it was after {c.Round} steps, {now - c.Since:0.0} s");
+            Say($"cancel: all as it was after {c.Round} steps, {(now - c.Since) * 1000:0} ms");
             c.Back = false; Close(c); return;
         }
-        if (c.Round++ >= Rounds || now - c.Since > Long)
-        {
-            Tell(c, todo); return;
-        }
-        c.Quiet = now;
+        if (c.Round++ >= Rounds || !time) { Tell(c, todo); return; }
+        c.Quiet = now; c.Looks = 0; c.Asked = todo;
         foreach (var t in todo) Set(c, t);
     }
 
@@ -252,7 +257,7 @@ internal static class CardCancel
     private static void Tell(One c, List<CancelRule.Choice> left)
     {
         Say($"cancel: {string.Join(' ', left.Select(x => x.Key + ":" + x.At))} not as it was{(c.Lost ? ", the lists are others now" : "")}, after {c.Round} steps");
-        c.Back = false; c.Told = true;
+        c.Back = false; c.Told = true; Hide(c, false);
         c.Word = KeyFindings.Lbl(c.Button.hierarchy.parent, "Some choices could not be put back", 13f, KeyFindings.Hex(0xE8B44A));
         c.Word.PlaceBehind(c.Button); c.Word.style.whiteSpace = WhiteSpace.NoWrap; c.Word.style.flexShrink = 0;
     }
@@ -261,7 +266,9 @@ internal static class CardCancel
     private static void Close(One c)
     {
         var b = c.Card.Q("OlrDone", (string)null)?.TryCast<SIButton>();
-        if (b == null) Say("no Done button"); else b.SimulateButtonClick(false);
+        if (b == null) { Say("no Done button"); Hide(c, false); return; }
+        c.Shut = Time.realtimeSinceStartup;
+        b.SimulateButtonClick(false);
     }
 
     private static void Say(string s) { if (_lines++ < 20) Out.Line($"{Part}: {s}"); }
