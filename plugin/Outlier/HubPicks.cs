@@ -39,11 +39,12 @@ internal static class HubPicks
         "Creating:Crossing,Set Piece Attacking Efficiency|Scoring:Team Attacking,Attacking Efficiency,Shooting,Scoring,Goals from set pieces,Set Piece First Contacts - Opposition Box|" +
         "Possession:Possession Gained,Possession,Pitch Tilt,Passing Dynamics,Passing,Passes attempted,Movement,Possession Lost|Goal Keeping:Goalkeeping";
     private const string PlayerNames =
-        "General:Aerial - Defenders,Aerial - Midfielders|Defensive:Tackling - Midfielders,Defending - Defenders,Tackling - Defenders,Defending - Midfielders|" +
-        "Creating:Crossing - Midfielders,Set Piece Attacking Efficiency,Assisting - Defenders,Passing Progression - Midfielders,Assisting - Midfielders,Crossing - Defenders|" +
-        "Scoring:Expected attacking output - Midfielders,Shooting - Midfielders,Scoring - Midfielders|" +
-        "Possession:Physical output - Midfielders,Movement - Defenders,Passing - Midfielders,Physical output - Defenders,Possession - Defenders,Passing - Goalkeepers,Possession - Midfielders,Passing - Defenders|" +
-        "Goal Keeping:Goalkeeping - Goalkeepers,Advanced Goalkeeping - Goalkeepers";
+        "General:Aerial - Defenders,Aerial - Midfielders,Aerial - Attackers,Goal Output - Attackers|Goal Keeping:Goalkeeping - Goalkeepers,Advanced Goalkeeping - Goalkeepers|" +
+        "Defensive:Defending - Defenders,Defending - Midfielders,Tackling - Defenders,Tackling - Midfielders|" +
+        "Possession:Possession - Defenders,Possession - Midfielders,Passing - Goalkeepers,Passing - Defenders,Passing - Midfielders,Passing - Attackers,Movement - Defenders,Movement - Attackers," +
+        "Physical output - Defenders,Physical output - Midfielders,Physical output - Attackers|" +
+        "Creating:Passing Progression - Midfielders,Crossing - Defenders,Crossing - Midfielders,Crossing - Attackers,Assisting - Defenders,Assisting - Midfielders,Assisting - Attackers,Set Piece Attacking Efficiency|" +
+        "Scoring:Expected attacking output - Midfielders,Expected attacking output - Attackers,Shooting - Midfielders,Shooting - Attackers,Scoring - Midfielders,Scoring - Attackers";
 
     internal static string Norm(string s)
     {
@@ -115,8 +116,15 @@ internal static class HubPicks
     private static List<Group> Ordered(List<Group> groups) => groups.OrderBy(g => Rank(g.Name)).Select(g => new Group
     {
         Name = g.Name,
-        Items = Rank(g.Name) == 0 ? g.Items.ToList() : g.Items.OrderBy(Key).ToList(),
+        Items = Rank(g.Name) == 0 ? ByTopic(g.Items) : g.Items.OrderBy(Key).ToList(),
     }).ToList();
+
+    // FM's own order of topics, each with its positions from the back to the front
+    private static List<string> ByTopic(List<string> items)
+    {
+        var topics = items.Select(n => TileOrder.SplitPos(n).Topic).ToList();
+        return items.OrderBy(n => topics.IndexOf(TileOrder.SplitPos(n).Topic)).ThenBy(n => TileOrder.SplitPos(n).Pos).ToList();
+    }
 
     private static (int, int, int) Key(string name)
     {
