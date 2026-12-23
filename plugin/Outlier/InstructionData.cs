@@ -184,7 +184,9 @@ internal static class InstructionData
         for (int i = 0; i < nm; i++)
             if (w.W[i] != 0) rows.Add((League.Measures[i].Label, values[i], League.Pct(t, i, values[i], pool), i));
         var room = _host.contentRect;
-        float high = Mathf.Max(Least, room.height - 26f - 34f - 4f), wide = room.width;
+        float wide = room.width;
+        // under its heading, no higher than the chart that fits the width needs
+        float high = Mathf.Max(Least, Mathf.Min(room.height - 26f - 34f - 4f, wide - 2f * 78f + 2f * 40f));
         var canvas = new VisualElement();
         var cs = canvas.style; cs.width = wide; cs.height = high; cs.flexShrink = 0;
         _panel.Add(canvas);
