@@ -297,7 +297,7 @@ internal sealed class ClubView
         Radius(l, h / 2);
     }
 
-    private static void Picture(VisualElement e, Texture2D t)
+    internal static void Picture(VisualElement e, Texture2D t)
     {
         if (t == null) return;
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(t));

@@ -31,4 +31,17 @@ public class PitchFitTests
     {
         Assert.Equal(14f, PitchFit.Size(14f, 0f, 50f)); Assert.Equal(14f, PitchFit.Size(14f, 14f, 0f)); Assert.Equal(14f, PitchFit.Size(14f, 14f, float.NaN));
     }
+
+    [Theory]
+    [InlineData(88f, 70f, 88f, 70f, 1.5234375f, true)]
+    [InlineData(80.4f, 70.23f, 80.4f, 69.57f, 1.5234375f, true)]      // one dot at 3440x1440
+    [InlineData(80f, 70f, 81f, 69f, 1f, true)]                       // one dot each way at a scale of 1
+    [InlineData(80.4f, 70.23f, 80.4f, 68.9f, 1.5234375f, false)]     // two dots
+    [InlineData(80.4f, 70.2f, 88f, 70.2f, 1.5234375f, false)]
+    [InlineData(0f, 0f, 80f, 70f, 1.5f, false)]                      // its first size: FM has to place it
+    [InlineData(80f, 70f, 0f, 0f, 1.5f, false)]
+    [InlineData(80f, 70f, 80f, 70f, 0f, false)]
+    [InlineData(float.NaN, float.NaN, 80f, 70f, 1.5f, false)]
+    public void OnlyADotOfRoundingIsKeptFromFm(float w, float h, float now, float high, float dots, bool rounding)
+        => Assert.Equal(rounding, PitchFit.OnlyRounding(w, h, now, high, dots));
 }

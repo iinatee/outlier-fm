@@ -135,3 +135,12 @@
 .player-comparison-spider-graph.player-comparison-spider-graph {
     opacity: 1;
 }
+
+/* 23 Dec, the player's page (playerpage.pro_con): the round ground of a pro's icon, and of a con's */
+.olr-pc-disc {
+    background-color: rgb(27, 90, 57);
+}
+
+.olr-pc-cons .olr-pc-disc {
+    background-color: rgb(106, 40, 45);
+}

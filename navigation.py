@@ -515,6 +515,35 @@ def tab_line(ctx):
     t.save(); return '3 kinds of tab'
 
 
+@patch(GAMEWORLD, "Navigation: the open page's name in the top bar is a heading")
+def page_heading(ctx):
+    """Nathan, 23 Dec 14:19, on 0.14, of News: "Good, but make the 'news' heading more prevalent". The name of the open page was 13,
+    smaller than the tabs beside it, and stands alone since the tabs that repeat a page are off. It has FM's own largest heading
+    now, on every page of the list, with tabs or without, so that it doesn't change size from page to page. A player's, club's or
+    competition's page keeps the small name: it has a header of its own with the name in it"""
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    t = ctx.tree(SB)
+    names = [r for r in (t.named('MainTabText') if t else []) if 'thematic-xs' in t.refs[r]['data']['m_Classes']]
+    if not names: print("SKIP: page heading: the page's name was not found"); return None
+    for r in names: t.refs[r]['data']['m_Classes'] = ['thematic-xl' if c == 'thematic-xs' else c for c in t.refs[r]['data']['m_Classes']]
+    t.save(); return f'{len(names)} names'
+
+
+@patch(GAMEWORLD, "News: one heading, the top bar's")
+def news_home(ctx):
+    """the page said "News Home" with a picture right under the top bar's "News". That line goes, and the header is as much lower
+    (.olr-news-home, navigation.uss), so the stories and the league tables get its room. For You, Around The World and the hubs keep
+    their own titles: there the top bar says "News" still"""
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    head, page = ctx.tree('NewsHomeSiteHeader'), ctx.tree('NewsHomeSite')
+    if not head or not page: print('SKIP: News Home not found'); return None
+    row, root = head.named('Header'), page.named('BindingRoot')
+    names = [(head.sd(head.refs[k]) or {}).get('data', {}).get('name') for r in row for k in head.children(r)]
+    if len(row) != 1 or len(root) != 1 or names != ['Icon', 'Title']: print('SKIP: News Home has changed', len(row), len(root), names); return None
+    head.add_class(row[0], 'olr-hide'); page.add_class(root[0], 'olr-news-home')
+    head.save(); page.save(); return 'its own title hidden'
+
+
 @patch(GAMEWORLD, "Set Piece Analysis: its four graphs fill the row")
 def set_piece_row(ctx):
     """four tiles of 312 left the right third of the row empty (Nathan's shots, 22 Dec 22:13). The row is 2,030 wide beside the

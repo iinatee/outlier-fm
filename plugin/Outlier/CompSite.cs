@@ -64,15 +64,28 @@ internal static class CompSite
     private static bool _broken, _held, _ours, _shown, _stale;   // _stale: a Continue went by: the page that is open is read again
     private static float _openedAt, _look, _goneAt = -1f, _drawnAt, _linkAt, _factor = 1;
     private static string _sym;
-    private static int _built = -1, _faults, _notes, _pages, _linkTries;
+    private static int _built = -1, _faults, _notes, _pages, _linkTries, _strange;
 
     private static void Note(string s) { if (_notes++ < 30) Out.Line($"{Part}: {s}"); }
 
-    // The table's block of a league's Overview (one with no league over it) or a cup's; FM uses the block nowhere else that way
-    private static bool Ours(VisualElement block)
+    // The column of FM's Overview the table's block stands in: straight in it on a league's page (CompetitionSiteBlock), with an unnamed box
+    // between them on a cup's (CompetitionSiteBlock_Cup). 0.14 knew only the first: no cup's page was ever taken
+    private static VisualElement Column(VisualElement block)
     {
-        var col = block?.hierarchy.parent; var row = col?.hierarchy.parent;
-        return col?.name == "LeagueTable" && row?.name is "ActiveNoParent" or "Container";
+        int up = 0;
+        for (var e = block?.hierarchy.parent; e != null && up++ < 4; e = e.hierarchy.parent)
+        {
+            if (e.name == "LeagueTable") return e.hierarchy.parent?.name is "ActiveNoParent" or "Container" ? e : null;
+            if (!CompSitePlan.Between(e.name)) return null;
+        }
+        return null;
+    }
+    private static bool Ours(VisualElement block) => Column(block) != null;
+    private static string Path(VisualElement e)
+    {
+        var names = new List<string>();
+        for (; e != null && names.Count < 7; e = e.hierarchy.parent) names.Add("#" + e.name);
+        return string.Join(" < ", names);
     }
 
     // ---- FM's page ---------------------------------------------------------------------------------------------------------------------------
@@ -92,7 +105,8 @@ internal static class CompSite
     // From the watch or the census. True: the page is Outlier's, false: FM's (CompLeaders then has its place under the table)
     public static bool Notice(VisualElement block)
     {
-        if (block == null || !Wanted || !Ours(block)) return false;
+        if (block == null || !Wanted) return false;
+        if (!Ours(block)) { if (_strange++ < 4) Note($"FM's table block stands where none is known: {Path(block)}: FM's page shown"); return false; }
         if (_left != null && _left.Pointer == block.Pointer && _left.panel != null) return false;
         if (Stage.On && Stage.Found.Pointer == block.Pointer || _found != null && _found.Pointer == block.Pointer) return true;
         if (ClubStage.CardOf(block) == null) return false;
@@ -210,7 +224,8 @@ internal static class CompSite
         if (_r == null) return;
         if (_stale && _next == null && _r.Final && ClubStage.Showing(Stage.Card)) { _stale = false; _next = Start(_r.Comp, now); }
         var on = _next ?? _r;
-        if (!on.A.Empty) on.A.Pump(Idle.ForPage());
+        // a page known from before is drawn first, then read again
+        if (!on.A.Empty && (_shown || on == _r)) on.A.Pump(Idle.ForPage(4));
         Follow(on, now);
         // a second reading that FM says nothing to costs nothing: what is drawn stays
         if (on == _next && !on.Unbegun && on.Type is not (1 or 3) && No(on, now) != null) { _next.End(); _next = on = null; }
@@ -246,7 +261,7 @@ internal static class CompSite
     // ---- what is asked ------------------------------------------------------------------------------------------------------------------------------
 
     // The league's own Overview has transfers and awards, a cup's has not
-    private static bool League_ => Stage.Found?.hierarchy.parent?.hierarchy.parent?.name == "ActiveNoParent";
+    private static bool League_ => Behind?.name == "ActiveNoParent";
 
     private static ClubAsk.Place PlaceOf(TypedValue comp, TypedValue year, params (string, TypedValue)[] more) =>
         ClubAsk.PlaceOf(null, ClubOurs.Team, year, null, null, more.Append(("comp", comp)).Append(("competition", comp)).ToArray());
@@ -307,10 +322,10 @@ internal static class CompSite
                 {
                     var d = new CompDeals();
                     f.Deals.Add(d);
-                    Team(r, row, "TransferWindowTeam", d.Team);
-                    Num(r, row, "TransferWindowInCount", n => d.In = (int)n);
-                    Num(r, row, "TransferWindowOutCount", n => d.Out = (int)n);
-                    Num(r, row, "TransferWindowNetSpend", n => d.Net = n);
+                    Team(r.A, row, "Team", d.Team);      // (the rows are FM's TransferActivityTeamActivityReference)
+                    Num(r.A, row, "TransferWindowIncomingPlayers", n => d.In = (int)n);
+                    Num(r.A, row, "TransferWindowOutgoingPlayers", n => d.Out = (int)n);
+                    Num(r.A, row, "TransferWindowNetCash", n => d.Net = n);
                 }
             }, most: 26);
         }
@@ -318,22 +333,22 @@ internal static class CompSite
     }
 
     // What came along with FM's row is taken from it, anything else is asked for: a table of 36 is 500 asks fewer that way
-    private static void Get(Reading r, TypedValue row, string name, Action<TypedValue> sink)
+    private static void Get(ClubAsk a, TypedValue row, string name, Action<TypedValue> sink)
     {
         try
         {
-            if (row.Get()?.TryCast<Record>() is { } rec && Charts.Id(name) is var id && rec.ContainsKey(id) && rec[id] is { } v && (v.AsString() ?? "") != "") { sink(v); r.A.Version++; return; }
+            if (row.Get()?.TryCast<Record>() is { } rec && Charts.Id(name) is var id && rec.ContainsKey(id) && rec[id] is { } v && (v.AsString() ?? "") != "") { sink(v); a.Version++; return; }
         }
         catch { }
-        r.A.Ask(row, name, sink);
+        a.Ask(row, name, sink);
     }
-    private static void Num(Reading r, TypedValue row, string name, Action<double> sink) => Get(r, row, name, v => { double d = ClubAsk.Number(v); if (!double.IsNaN(d)) sink(d); });
-    private static void Whole(Reading r, TypedValue row, string name, Action<string> sink) => Num(r, row, name, n => sink(n.ToString("0", Sheet.Inv)));
+    private static void Num(ClubAsk a, TypedValue row, string name, Action<double> sink) => Get(a, row, name, v => { double d = ClubAsk.Number(v); if (!double.IsNaN(d)) sink(d); });
+    private static void Whole(ClubAsk a, TypedValue row, string name, Action<string> sink) => Num(a, row, name, n => sink(n.ToString("0", Sheet.Inv)));
 
-    private static void Team(Reading r, TypedValue row, string path, Named n, bool counts = true)
+    private static void Team(ClubAsk a, TypedValue row, string path, Named n, bool counts = true)
     {
-        r.A.Named(row, path, n, 0, counts);
-        r.A.Text(row, path + ".ShortName", s => n.Brief = s, false);
+        a.Named(row, path, n, 0, counts);
+        a.Text(row, path + ".ShortName", s => n.Brief = s, false);
     }
 
     // The stage the page is about: its table, or its round of ties
@@ -349,11 +364,11 @@ internal static class CompSite
             r.Type = (int)n;
             if (r.Type == 2)
             {
-                a.List(s, "LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(Row(r, row)); }, most: 64);
+                a.List(s, "LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(Row(r.A, row)); }, most: 64);
                 a.List(s, "LeagueTableColorGroups", rows =>
                 {
                     f.Zones.Clear();
-                    foreach (var row in rows) { var z = new CompZone(); f.Zones.Add(z); Num(r, row, "LeagueTableColorGroupId", v => z.Id = (int)v); a.Text(row, "ShortName", x => z.Name = x); }
+                    foreach (var row in rows) { var z = new CompZone(); f.Zones.Add(z); Num(r.A, row, "LeagueTableColorGroupId", v => z.Id = (int)v); a.Text(row, "ShortName", x => z.Name = x); }
                 }, most: 12);
             }
             else if (r.Type == 0)
@@ -364,15 +379,15 @@ internal static class CompSite
         });
     }
 
-    private static CompRow Row(Reading r, TypedValue row)
+    internal static CompRow Row(ClubAsk a, TypedValue row)
     {
         var q = new CompRow();
-        Team(r, row, "Team", q.Team);
-        Num(r, row, "TablePosition", n => q.Pos = (int)n);
-        Num(r, row, "LeagueTableArrowState", n => q.Move = (sbyte)(n == 0 ? 1 : n == 2 ? -1 : 0));
-        Num(r, row, "LeagueTableColorGroupId", n => q.Zone = (int)n);
-        Whole(r, row, "LeagueGamesPlayed", s => q.Played = s); Whole(r, row, "LeagueGamesWon", s => q.Won = s); Whole(r, row, "LeagueGamesDrawn", s => q.Drawn = s); Whole(r, row, "LeagueGamesLost", s => q.Lost = s);
-        Whole(r, row, "LeagueGoalsFor", s => q.For = s); Whole(r, row, "LeagueGoalsAgainst", s => q.Against = s); Whole(r, row, "LeagueGoalDifference", s => q.Diff = s); Whole(r, row, "LeaguePoints", s => q.Points = s);
+        Team(a, row, "Team", q.Team);
+        Num(a, row, "TablePosition", n => q.Pos = (int)n);
+        Num(a, row, "LeagueTableArrowState", n => q.Move = (sbyte)(n == 0 ? 1 : n == 2 ? -1 : 0));
+        Num(a, row, "LeagueTableColorGroupId", n => q.Zone = (int)n);
+        Whole(a, row, "LeagueGamesPlayed", s => q.Played = s); Whole(a, row, "LeagueGamesWon", s => q.Won = s); Whole(a, row, "LeagueGamesDrawn", s => q.Drawn = s); Whole(a, row, "LeagueGamesLost", s => q.Lost = s);
+        Whole(a, row, "LeagueGoalsFor", s => q.For = s); Whole(a, row, "LeagueGoalsAgainst", s => q.Against = s); Whole(a, row, "LeagueGoalDifference", s => q.Diff = s); Whole(a, row, "LeaguePoints", s => q.Points = s);
         return q;
     }
 
@@ -431,13 +446,13 @@ internal static class CompSite
             {
                 var t = new Tie();
                 ties.Add(t);
-                Team(r, row, "HomeTeam.Team", t.T.Home, false); Team(r, row, "AwayTeam.Team", t.T.Away, false);
+                Team(r.A, row, "HomeTeam.Team", t.T.Home, false); Team(r.A, row, "AwayTeam.Team", t.T.Away, false);
                 a.Text(row, "HomeTeam.PreviousStage.Name", s => t.HomeFrom = s, false); a.Text(row, "AwayTeam.PreviousStage.Name", s => t.AwayFrom = s, false);
                 a.Ask(row, "ShowTeamDivisions", v =>
                 {
                     if (t.Divisions || !ClubAsk.Yes(v)) return;
                     t.Divisions = true;
-                    Team(r, row, "HomeTeam.Team.Division", t.HomeDiv, false); Team(r, row, "AwayTeam.Team.Division", t.AwayDiv, false);
+                    Team(r.A, row, "HomeTeam.Team.Division", t.HomeDiv, false); Team(r.A, row, "AwayTeam.Team.Division", t.AwayDiv, false);
                 }, false);
                 a.Ask(row, "ShowTeamNations", v =>
                 {
@@ -530,7 +545,7 @@ internal static class CompSite
                     a.Named(row, "Team", q.Who, 0, true, at); a.Text(row, "Team.ShortName", s => q.Who.Brief = s, false, at);
                     a.Text(row, "StatValue.DisplayValue", s => q.Value = s, true, at);
                 }
-            }, true, at, 3);
+            }, true, at, type == 55 && f.League ? 40 : 3);   // FM has the most expected against first: the least is at the other end
         }
     }
 
@@ -538,14 +553,14 @@ internal static class CompSite
     {
         r.F.GamesIn = r.GamesIn[k] = true;
         r.Games[k].Clear();
-        foreach (var row in rows) r.Games[k].Add(Match(r, row));
+        foreach (var row in rows) r.Games[k].Add(Match(r.A, row));
     }, most: 18);
 
-    private static CompGame Match(Reading r, TypedValue row)
+    internal static CompGame Match(ClubAsk a, TypedValue row)
     {
-        var a = r.A; var g = new CompGame(); double h = double.NaN, w = double.NaN;
+        var g = new CompGame(); double h = double.NaN, w = double.NaN;
         void Score() { if (!double.IsNaN(h) && !double.IsNaN(w)) g.Score = $"{h:0} - {w:0}"; }
-        Team(r, row, "HomeTeam", g.Home); Team(r, row, "AwayTeam", g.Away);
+        Team(a, row, "HomeTeam", g.Home); Team(a, row, "AwayTeam", g.Away);
         a.Ask(row, "FixtureDate", v => g.Day = ClubRead.Day(ClubAsk.Str(v)));
         a.Text(row, "KickoffTime", s => g.Time = s, false);
         a.Ask(row, "HasFinalResult", v => g.Over = ClubAsk.Yes(v));
@@ -605,7 +620,7 @@ internal static class CompSite
             {
                 var b = new CompBoss();
                 f.Bosses.Add(b);
-                a.Named(row, "NewManager", b.New, 0, false); a.Named(row, "OldManager", b.Old, 0, false); Team(r, row, "Team", b.Team, false);
+                a.Named(row, "NewManager", b.New, 0, false); a.Named(row, "OldManager", b.Old, 0, false); Team(r.A, row, "Team", b.Team, false);
                 a.Ask(row, "Date", v => b.Day = CompSitePlan.Date(ClubRead.Day(ClubAsk.Str(v))), false);
             }
         }, false, most: 8);
@@ -629,11 +644,11 @@ internal static class CompSite
             while (at >= 0 && r.Rounds[at].Asked && r.Rounds[at].R.In && r.Ties.TryGetValue(r.Rounds[at].R, out var l)) { shown.Add(l.Count); at--; }
             if (at >= 0 && at < from && !r.Rounds[at].Asked && CompSitePlan.Room(shown)) Ask(r, at);
         }
-        // both of FM's lists on one side of today: its strip of scores has the other
+        // FM's two lists are of one day each (0.14 showed a Friday's one match as all there was next): its strip of scores has the days around
         if (!r.MoreGames && !r.Final && r.A.Empty && (r.GamesIn[0] && r.GamesIn[1] || now - r.From > FirstAt / 2))
         {
             r.MoreGames = true;
-            if (r.Type != 0 && (r.Games[0].Count == 0 || r.Games[1].Count == 0)) Games(r, 2, "LatestFixturesAndResults");
+            if (r.Type != 0) Games(r, 2, "LatestFixturesAndResults");
         }
         Per90(r, now);
         if (r.F.ShowBosses) Bosses(r);
@@ -709,12 +724,12 @@ internal static class CompSite
             foreach (var q in g.L.Rows) q.Ours = f.IsUs(q.Who);
         }
         f.Clubs.Clear();
-        foreach (var g in by.Take(5)) if (g != null) { g.L.Aside = f.Clubs.Count == 0 ? "Teams" : ""; f.Clubs.Add(g.L); }
+        foreach (var g in by.Take(5)) if (g != null) { var l = new CompList { Title = g.L.Title, Aside = f.Clubs.Count == 0 ? "Teams" : "", In = g.L.In }; l.Rows.AddRange(g.L.Rows.Take(3)); f.Clubs.Add(l); }
         f.Best = null;
         if (f.Per90.Count == 0) return;
         f.Best = new CompList { Title = "Teams", In = r.Teams.Any(g => g.L.In) };
         foreach (int i in new[] { 0, 5, 1, 2, 3 })
-            if (by[i]?.L.Rows.FirstOrDefault(q => q.Who.Is) is { } first)
+            if (by[i] != null && (i == 3 ? CompSitePlan.Least(by[i].L.Rows, f.Table.Count) : by[i].L.Rows.FirstOrDefault(q => q.Who.Is)) is { } first)
                 f.Best.Rows.Add(new CompLead { Team = true, Who = first.Who, Value = first.Value, Ours = first.Ours, Label = CompSitePlan.TeamFigure(by[i].Head) is { Label: not "" } t ? t.Label : by[i].Head });
     }
 
@@ -732,7 +747,7 @@ internal static class CompSite
         }
         string Said(double v) => TransferPlan.Money(Math.Abs(v) * _factor, _sym ?? "\u00a3");
         f.Spent = spent != "" ? spent : double.IsNaN(r.SpentN) ? "-" : Said(r.SpentN);
-        f.Net = net != "" ? net : f.Deals.Count > 0 && f.Deals.All(d => !double.IsNaN(d.Net)) ? (f.Deals.Sum(d => d.Net) < 0 ? "-" : "") + Said(f.Deals.Sum(d => d.Net)) : "-";
+        f.Net = net != "" ? CompSitePlan.Minus(net) : f.Deals.Count > 0 && f.Deals.All(d => !double.IsNaN(d.Net)) ? (f.Deals.Sum(d => d.Net) < 0 ? "-" : "") + Said(f.Deals.Sum(d => d.Net)) : "-";
         if (f.DealsN == "") f.DealsN = "-";
         f.Shut = r.Status != 1;
         f.Window = r.Status switch { 0 => "Closed", 1 => "Open", 2 => "Restricted", _ => "" };
@@ -745,7 +760,7 @@ internal static class CompSite
     // ---- FM's own ways on ------------------------------------------------------------------------------------------------------------------------------------------------------
 
     // The block FM's page is made of
-    private static VisualElement Behind => Stage.Found?.hierarchy.parent?.hierarchy.parent;
+    private static VisualElement Behind => Column(Stage.Found)?.hierarchy.parent;
 
     private static readonly (string To, string[] In)[] Ways =
     {
@@ -770,6 +785,12 @@ internal static class CompSite
         }
         return null;
     }
+    // Else FM's own tab over the page. A league's and a cup's have the same first five: Overview, Stages, Fixtures, News, Stats
+    private static bool Tab(string to, bool press)
+    {
+        var (name, at) = to switch { "stages" => ("Stages", 1), "fixtures" => ("Fixtures", 2), "news" => ("News", 3), "stats" => ("Stats", 4), _ => ("", -1) };
+        return at > 0 && (press ? Rail.PressTab(name, at) : Rail.HasTab(name, at));
+    }
     // FM's heading of a part, which opens the page behind it
     private static SIButton Heading(VisualElement e) =>
         e == null ? null : e.Q("title-link-button", (string)null)?.TryCast<SIButton>() ?? e.Q((string)null, "buttons-button-tertiary-default")?.TryCast<SIButton>();
@@ -780,7 +801,7 @@ internal static class CompSite
         if (now < _linkAt || _linkTries > 12) return;
         _linkAt = now + (_linkTries++ < 6 ? 0.15f : 0.6f);
         bool more = false;
-        foreach (var (to, _) in Ways) if ((to != "awards" || _r.F.League) && !_r.F.Links.Contains(to) && Way(to) != null) more |= _r.F.Links.Add(to);
+        foreach (var (to, _) in Ways) if ((to != "awards" || _r.F.League) && !_r.F.Links.Contains(to) && (Way(to) != null || Tab(to, false))) more |= _r.F.Links.Add(to);
         if (_r.F.News.Any(s => !s.Opens && s.Title != "") && (_r.F.Links.Contains("news") || Behind?.Q("StoriesList", (string)null)?.Q((string)null, "news-button") != null)) { foreach (var s in _r.F.News) s.Opens = true; more = true; }
         if (more) _r.A.Version++;
         if (_linkTries == 12 && _pages < 6) Note($"FM's links found: {string.Join(", ", _r.F.Links)}; its stories {(_r.F.News.Any(s => s.Opens) ? "open" : "have no buttons")}");
@@ -792,7 +813,7 @@ internal static class CompSite
         try
         {
             string arg = what.Substring(what.IndexOf(':') + 1);
-            if (what.StartsWith("go:")) { if (Way(arg) is { } b) b.Submit(); else Note($"FM's link to {arg} not found"); return; }
+            if (what.StartsWith("go:")) { if (Way(arg) is { } b) b.Submit(); else if (!Tab(arg, true)) Note($"FM's link to {arg} not found"); return; }
             if (what.StartsWith("news:"))
             {
                 if (!int.TryParse(arg, out int i) || i < 0 || i >= _r.F.News.Count) return;
@@ -819,14 +840,14 @@ internal static class CompSite
         // what the page is comes first (a table or ties); then nothing is drawn of the first answers until they are in, or it is time
         if (!_r.Final && (!CompSitePlan.Can(_r.F) && !(_r.F.Knockout && _r.Rounds.Count > 0) || !_shown && now - _r.From < FirstAt)) { if (_r.A.Empty && _r.Type == 0) Whole(_r); return; }
         // the asks of a round just opened, or of a tab: sent and followed although the reading is over
-        if (_next != null && !_r.A.Empty) _r.A.Pump(Idle.ForPage());
+        if (_next != null && !_r.A.Empty) _r.A.Pump(Idle.ForPage(2));
         if (_built != _r.A.Version && !Stage.View.Busy && (_built < 0 || now - _drawnAt >= Pause))
         {
             _built = _r.A.Version; _drawnAt = now;
             Whole(_r);
             Stage.View.Show(CompSitePlan.Build(_r.F, Stage.W, Stage.H));
         }
-        if (!Stage.View.Pump(_shown ? 1.5 : 12) || _shown) return;
+        if (!Stage.View.Pump(_shown ? 1.5 : 5) || _shown) return;
         _shown = true; _faults = 0;
         if (_pages++ < 10) Note($"{_r.F.Comp.Name}: shown {(now - _openedAt) * 1000:0} ms after FM's page, {Stage.W:0} x {Stage.H:0}, {Stage.View.Made} elements{(_held ? "" : ", in view")} ({(_r.Final ? "all in" : "still open: " + _r.A.Missing)})");
     }
