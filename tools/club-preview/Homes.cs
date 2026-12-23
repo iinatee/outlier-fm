@@ -89,7 +89,7 @@ internal static class Homes
         HomeLine Q(string what, string v, int good = 0, string go = "") => new() { What = what, Value = v, Good = good, Go = go };
         m.Deals.AddRange(new[] { Q("Offers waiting for your answer", "2", -1, "go:deals"), Q("Transfer window", "Closed", 0, "go:deals"), Q("Players your club has found", "50", 0, "go:targets"), Q("On your shortlist", "18", 0, "go:targets"), Q("Recruitment focuses", "5", 0, "go:scouting"), Q("Left to spend on scouting", "\u00a3270K", 0, "go:scouting") });
         m.Mood.AddRange(new[] { Q("The board", "Pleased", 1), Q("The supporters", "Pleased", 1), Q("Job security", "Very secure", 1), Q("Financial Fair Play", "Compliant", 1), Q("Your contract ends", "June 2036"), Q("Empty staff jobs", "3", -1) });
-        m.Balance = "\u00a3148M"; m.BalanceSaid = "In the bank"; m.Forecast = "\u00a312.4M"; m.ForecastSaid = "Loss by the end of June"; m.ForecastGood = -1;
+        m.TeamIn = m.EndsIn = m.BestIn = m.ChancesIn = true; m.Balance = "\u00a3148M"; m.BalanceSaid = "In the bank"; m.Forecast = "\u00a312.4M"; m.ForecastSaid = "Loss by the end of June";
         return f;
     }
 
@@ -114,7 +114,7 @@ internal static class Homes
     internal static HomeFacts Start()
     {
         var f = Days();
-        f.Today = (2033, 7, 1); f.Games.RemoveRange(0, 5); f.Games[0].Day = "9/7/2033"; f.Leads.Clear(); f.Wheel.Clear(); f.More = new(); f.Summary = ""; f.Week.Clear(); f.FmWeek = true; f.Meeting = null; f.KeyMan = new(); f.KeySaid = ""; f.Us.Form.Clear(); f.Opp.Form.Clear();
+        f.Today = (2033, 7, 1); f.Games.RemoveRange(0, 5); f.Games[0].Day = "9/7/2033"; f.Leads.Clear(); f.Wheel.Clear(); f.More = new() { TeamIn = true, EndsIn = true, BestIn = true, ChancesIn = true }; foreach (var q in f.Table) q.Xg = q.Xga = double.NaN; f.Summary = ""; f.Week.Clear(); f.FmWeek = true; f.Meeting = null; f.KeyMan = new(); f.KeySaid = ""; f.Us.Form.Clear(); f.Opp.Form.Clear();
         f.Us.Out.Clear(); f.Opp.Out.Clear(); f.Us.Place = f.Opp.Place = ""; f.Spent = ""; f.TransferLeft = double.NaN;
         return f;
     }

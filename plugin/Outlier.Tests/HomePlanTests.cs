@@ -18,7 +18,8 @@ public class HomePlanTests
             Inside(name, page, w, h);
             int design = "abcdef".IndexOf(name[5]); bool news = design < 2;
             var cells = HomePlan.Cells(design, w, h);
-            var all = page.Kids.Select(k => (k.Key, k.X, k.Y, k.W, k.H)).ToList();
+            var all = page.Kids.Where(k => k.Key != "newshead").Select(k => (k.Key, k.X, k.Y, k.W, k.H)).ToList();   // that one stands on FM's news
+            Assert.Equal(news, page.Kids.Any(k => k.Key == "newshead"));
             void Fm(string key, HomePlan.Cell c) => all.Add((key, c.X, c.Y, c.W, c.H));
             Fm("fm messages", cells.Messages); if (news) Fm("fm news", cells.News); else Assert.Equal(0, cells.News.W);
             if (all.All(a => a.Key != "week") && cells.Week.W > 0) Fm("fm week", cells.Week);
@@ -213,4 +214,25 @@ public class HomePlanTests
     }
 
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+
+    [Fact]
+    public void TheBoardroomSaysWhatIsKnownAndLeavesOutWhatIsNot()
+    {
+        var m = new HomeExtra();
+        HomeFill.Boardroom(m, new RailFacts(), null);
+        Assert.Empty(m.Deals); Assert.Empty(m.Mood); Assert.Empty(m.Ends); Assert.False(m.EndsIn); Assert.Equal("", m.Balance); Assert.Equal("", m.Forecast);
+
+        var r = new Recruiting { Today = (2033, 10, 6), OwnIn = true }; r.Purse.Sign = "\u00a3"; r.Purse.Per = "p/w";
+        Prospect Own(string name, int y, int mth, double wage, Action<Prospect> also = null) { var p = new Prospect { End = (y, mth, 30), Wage = wage }; p.P.Name = name; also?.Invoke(p); r.Own.Add(p); return p; }
+        Own("Late", 2036, 6, 90000); Own("Next", 2035, 6, 42000); Own("Soon", 2034, 6, 18500); Own("Dearer", 2034, 6, 31000); Own("Lent", 2034, 6, 5000, p => p.LoanIn = true); Own("Signed", 2034, 6, 1000, p => p.Renewed = true);
+        var f = new RailFacts { Sign = "\u00a3", Balance = -2e6, Forecast = -12.4e6, DealsIn = true, ToAnswer = 2, Window = "Closed", Board = 8, Fans = 4, Vacancies = 3, SecurityWord = "Very Secure", Security = 6, ContractEnd = "30/6/2036", Fair = true };
+        HomeFill.Boardroom(m, f, r);
+        Assert.Equal(new[] { "Dearer", "Soon", "Signed", "Next" }, m.Ends.Select(e => e.P.Name));
+        Assert.Equal(new[] { true, true, false, false }, m.Ends.Select(e => e.Soon));
+        Assert.Equal("June 2034", m.Ends[0].When); Assert.EndsWith("p/w", m.Ends[0].Wage);
+        Assert.StartsWith("Loss", m.ForecastSaid); Assert.Equal("In debt", m.BalanceSaid); Assert.DoesNotContain("-", m.Forecast);
+        Assert.Equal(("2", -1), (m.Deals[0].Value, m.Deals[0].Good)); Assert.Equal("Closed", m.Deals[1].Value); Assert.Equal(2, m.Deals.Count);
+        Assert.Equal(new[] { 1, -1, 1, 1, 0, -1 }, m.Mood.Select(q => q.Good)); Assert.Equal("June 2036", m.Mood[4].Value);
+        string mark = HomeFill.Mark(m); f.ToAnswer = 1; HomeFill.Boardroom(m, f, r); Assert.NotEqual(mark, HomeFill.Mark(m));
+    }
 }

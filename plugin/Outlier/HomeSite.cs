@@ -11,7 +11,7 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // For 0.18 (Nathan 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38 "I like all of them; can we have a few
-// customisable options"): Portal > Overview in one of Outlier's two layouts (HomePlan), or FM's own, as picked with the Layout button
+// customisable options"): Portal > Overview in the Outlier layout picked with the Layout button
 // (Layouts). HomePlan says what goes where, ClubView draws it; here is what FM is asked and when, and FM's page under it.
 //
 //  * Two of FM's tiles stay as they are, live, and are moved into their places: the messages (their tabs, buttons and ways on), and the
@@ -22,7 +22,7 @@ namespace Outlier;
 //    behind; after a Continue it is read before it is drawn.
 //  * No team, a nation's team, too little room (16:9) or a fault: FM's own page, with the Layout button on it.
 // Read only. [Views] HomePage. Log: "home:".
-internal static class HomeSite
+internal static partial class HomeSite
 {
     private const string Part = "home", Grid = "Content";
     private const float HoldCap = 0.9f, FirstAt = 0.24f, TeamBy = 2.5f, RoomBy = 1.5f, Cap = 2f, Settling = 0.6f, Every = 0.3f, Gone = 20f, Pause = 0.12f, WheelAsk = 0.6f, WheelBy = 6f;
@@ -37,7 +37,7 @@ internal static class HomeSite
         public readonly HomeFacts F = new();
         public readonly ClubAsk A = new(Part);
         public float From;
-        public bool Final, Nation, GamesIn, DayIn, OppAsked, Extra, WheelIn, WheelAsked, NamesAsked;
+        public bool ChancesDone, Final, Nation, GamesIn, DayIn, OppAsked, Extra, WheelIn, WheelAsked, NamesAsked;
         public readonly List<Game> Games = new(), Theirs = new();
         public Game Met;
         public readonly List<(string Text, string Hint)> Notes = new(), OppNotes = new();
@@ -122,10 +122,10 @@ internal static class HomeSite
     }
     private static bool Same(VisualElement a, VisualElement b) => a != null && b != null && a.Pointer == b.Pointer;
 
-    public static void NewSave() { Drop(); Watch.Drop(); _known = null; }
+    public static void NewSave() { Drop(); Watch.Drop(); _known = null; Forget(); }
 
     // A Continue went by: what was known is of another day
-    public static void Stale() { _known = null; _stale = true; _staleAt = Time.realtimeSinceStartup; }
+    public static void Stale() { _known = null; Forget(); _stale = true; _staleAt = Time.realtimeSinceStartup; }
 
     // keep: the Layout button stays, with its panel, for another layout is about to be put up
     private static void Drop(bool keep = false)
@@ -268,12 +268,12 @@ internal static class HomeSite
         foreach (var t in Tiles(_grid))
         {
             var s = t.style;
-            HomePlan.Cell? c = t.name == "Messages" ? messages : t.name.Contains("Adaptive") ? news : train && t.name == "Training" ? week : null;
+            HomePlan.Cell? c = t.name == "Messages" ? messages : t.name.Contains("Adaptive") && news.W > 0 ? news : train && week.W > 0 && t.name == "Training" ? week : null;
             if (c is not { } q) { if (s.display.value != DisplayStyle.None || s.display.keyword != StyleKeyword.Undefined) s.display = DisplayStyle.None; continue; }
             if (s.display.keyword != StyleKeyword.Null) s.display = StyleKeyword.Null;
             Set(s, q.X + dx, q.Y + dy, q.W, q.H);
         }
-        if (News(_grid) is { } n) OnlyNews(n);
+        if (news.W > 0 && News(_grid) is { } n) OnlyNews(n);
     }
     private static void Set(IStyle s, float x, float y, float w, float h)
     {
@@ -314,8 +314,12 @@ internal static class HomeSite
         Change(left.Q("EmployedOnly", (string)null), s => { s.position = Position.Absolute; s.visibility = Visibility.Hidden; s.display = DisplayStyle.None; }, s => { s.position = StyleKeyword.Null; s.visibility = StyleKeyword.Null; s.display = StyleKeyword.Null; });
         // (451 high at the least, for the room it had over the fixtures)
         Change(left.Q("News", (string)null), s => s.minHeight = 0, s => s.minHeight = 451);
+        // FM's heading is a small underlined link; HomePlan draws one like the other tiles' in its place
+        foreach (string name in new[] { "standard-news-link", "tdd-news-link" }) Change(left.Q(name, (string)null), s => s.visibility = Visibility.Hidden, s => s.visibility = StyleKeyword.Null);
         if (_design != HomePlan.FrontPage)
         {
+            // the story's first words, cut through at the picture's lower edge (Nathan's picture of 0.18.0): the headline says it
+            foreach (string name in new[] { "standard-news", "tdd-news" }) Change(left.Q(name, (string)null)?.Q("newsBodyText", (string)null), s => s.display = DisplayStyle.None, s => s.display = StyleKeyword.Null);
             // the picture as high as three stories under it leave room for
             float high = HomePlan.Picture(HomePlan.Cells(_design, _w, _h).News.H);
             foreach (string name in new[] { "standard-news", "tdd-news" }) Change(left.Q(name, (string)null), s => s.height = high, s => s.height = StyleKeyword.Null);
@@ -399,7 +403,7 @@ internal static class HomeSite
         }
         if (_goneAt >= 0) { _goneAt = -1f; _look = 0; _since = now; _stale = true; _staleAt = 0; }
         // told as the Continue card comes up: read once it is down, with the day over
-        if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || now - _staleAt > 20f) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); _next = Start(now); }
+        if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || now - _staleAt > 20f) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); Forget(); _next = Start(now); }
         if (now >= _look)
         {
             _look = now - _since < Settling ? now + 0.05f : now + Every;
@@ -414,7 +418,8 @@ internal static class HomeSite
         }
         if (_r == null)
         {
-            if (ClubOurs.Now(now)) { _stale = false; _r = Start(now); _built = -1; }
+            // opened while the game continues: read now, and again once the day is over
+            if (ClubOurs.Now(now)) { _stale = ProcTime.Up; _staleAt = now; _r = Start(now); _built = -1; }
             else if (now - _since > TeamBy) { Leave("no club of yours known: FM's page shown"); return; }
             else return;
         }
@@ -423,6 +428,7 @@ internal static class HomeSite
         Follow(on, now);
         if (on.Nation) { Leave("a nation's team: FM's page shown"); return; }
         if (on == _r && now - _r.From > TeamBy && !_r.GamesIn && !_r.F.Us.Team.Is) { Leave($"FM said nothing about your team: its page shown (not answered: {_r.A.Missing})"); return; }
+        More(on, now);
         if (_next is { Final: true }) { _r.End(); _r = _next; _next = null; _built = -1; }
         Paint(now);
     }
@@ -437,13 +443,13 @@ internal static class HomeSite
         {
             _built = version; _drawnAt = now;
             HomeFacts f;
-            if (early) { f = _known; Shown(f); } else { Whole(_r); f = _r.F; if (_r.Final && !_stale) _known = f; }
+            if (early) { f = _known; Shown(f); Extra(f, _r); } else { Whole(_r); Extra(_r.F, _r); f = _r.F; if (_r.Final && !_stale) _known = f; }
             _page.Show(HomePlan.Build(f, _design, _w, _h));
         }
         bool done = _page.Pump(_shown ? 1.5 : 12);
         if (!done || _shown) return;
         _shown = true; _faults = 0;
-        if (_pages++ < 8) Note($"{(_design == HomePlan.FrontPage ? "Front page" : "Matchday")} shown {(now - _since) * 1000:0} ms after FM's page, {_w:0} x {_h:0}, {_page.Made} elements ({(early ? "as at the last look" : _r.Final ? "all in" : "still open: " + _r.A.Missing)})");
+        if (_pages++ < 8) Note($"{LayoutRule.Home.Names[_design]} shown {(now - _since) * 1000:0} ms after FM's page, {_w:0} x {_h:0}, {_page.Made} elements ({(early ? "as at the last look" : _r.Final ? "all in" : "still open: " + _r.A.Missing)})");
     }
     // the tiles' words may have come since
     private static void Shown(HomeFacts f) { if (f.FmWeek && _r != null) _r.F.FmWeek = true; }
@@ -466,6 +472,7 @@ internal static class HomeSite
         a.Named(t, "DivisionOrNextDivisionIfNone", f.League, 2);
         a.List(t, "FixtureList", rows => { r.GamesIn = true; r.Games.Clear(); foreach (var row in rows) r.Games.Add(Row(a, row)); }, most: 24);
         a.List(t, "Division.CurrentStage.LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(CompSite.Row(a, row)); }, most: 40);
+        Chances(r, t);
         News(a, t, r.Notes);
         a.List(t, "CurrentInjuryList", rows =>
         {
@@ -816,6 +823,12 @@ internal static class HomeSite
                 "go:training" => Head(Tile(_grid, "Training")) || Rail.Press("TrainingButton"),
                 "go:datahub" => Head(Tile(_grid, "DataHub")) || Rail.Press("OlrDataHubButton"),
                 "go:finances" => Head(Tile(_grid, "TransferBudget")) || Rail.Press("OlrFinancesButton"),
+                "go:news" => Rail.Press("OlrNewsButton"),
+                "go:deals" => Rail.Press("OlrTransfersButton"),
+                "go:contracts" => Rail.Press("OlrPlannerButton"),
+                "go:targets" => Rail.Press("RecruitmentButton"),
+                "go:scouting" => Rail.Press("OlrScoutingButton"),
+                "go:vision" => Rail.Press("ClubButton"),
                 _ => true,
             };
             if (!went) Note($"{what}: FM's way there was not found");

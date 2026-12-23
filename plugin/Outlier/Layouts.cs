@@ -21,7 +21,8 @@ internal static class Layouts
     internal static Action<LayoutRule.Choice, string> Store;                // Settings: writes it to outlier.cfg
 
     private static readonly Color Panel = Hex(0x1D2632), Edge = Hex(0x4A5A6E), Quiet = Hex(0x141B24), Thin = Hex(0x2F3B4A), Mark = Hex(0x9DB9DA);
-    private const float Pad = 18, CardW = 178, Gap = 8, Wide = 3 * CardW + 2 * Gap + 2 * Pad + 2, PicW = CardW - 2, PicH = 78;
+    private const int Across = 3;                                           // cards in a row
+    private const float Pad = 18, CardW = 178, Gap = 8, Wide = Across * CardW + (Across - 1) * Gap + 2 * Pad + 2, PicW = CardW - 2, PicH = 78;
 
     private static VisualElement _button, _cover, _pop, _body;
     private static List<object> _buttonKeep = new(), _before = new();
@@ -103,15 +104,16 @@ internal static class Layouts
     {
         var cap = Lbl(_body, c.Title, 14, Hex(Sheet.Head), true);
         cap.style.marginTop = 16; cap.style.marginBottom = 8; cap.style.whiteSpace = WhiteSpace.NoWrap;
-        var row = Row(_body);
+        VisualElement row = null;
         for (int i = 0; i < c.Names.Length; i++)
         {
+            if (i % Across == 0) { row = Row(_body); if (i > 0) row.style.marginTop = Gap; }
             int pick = i;
             bool on = i == now;
             var card = new VisualElement();
             var s = card.style;
             s.width = CardW; s.flexShrink = 0; s.paddingBottom = 10; s.overflow = Overflow.Hidden;
-            if (i > 0) s.marginLeft = Gap;
+            if (i % Across > 0) s.marginLeft = Gap;
             Color bg = on ? Hex(0x2A3A4D) : Quiet, bd = on ? Mark : Thin;
             s.backgroundColor = bg;
             Border(card, 1, bd); Radius(card, 6);

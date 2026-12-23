@@ -146,6 +146,9 @@ internal static partial class HomePlan
         if (design >= SquadRoom) { More(page, f, design, p); return page; }
         if (design == FrontPage) { Card(page, f, p.Stage); Row(page, f, p.Players); }
         else { Stage(page, f, p.Stage); Players(page, f, p.Players); }
+        // the heading of FM's news, over FM's tile
+        var head = page.Add(new Bx { Key = "newshead", X = p.News.X + 1, Y = p.News.Y + 1, W = 120, H = 24 });
+        Big(head, 12, 0, 60, "NEWS", 16); head.Add(new Bx { X = 6, W = 66, H = 24, Round = 5, Do = "go:news", Lit = true });
         Table(page, f, p.Table);
         if (!f.FmWeek) Week(page, f, p.Week);
         Club(page, f, p.Club, design == FrontPage);

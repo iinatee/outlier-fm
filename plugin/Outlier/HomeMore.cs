@@ -23,7 +23,8 @@ internal sealed class HomeExtra
     public readonly List<HomeEnd> Ends = new();
     public readonly List<HomeLine> Deals = new(), Mood = new();
     public string Balance = "", Forecast = "", ForecastSaid = "", BalanceSaid = "";
-    public int ForecastGood;
+    public int BestOf = -1;                      // Squad.Version the best are of
+    public bool TeamIn, EndsIn, BestIn, ChancesIn;           // read, if only to find nothing
 }
 
 internal static partial class HomePlan
@@ -84,7 +85,7 @@ internal static partial class HomePlan
     {
         var t = TileAt(page, "eleven", c.X, c.Y, c.W, c.H, "Expected team", "go:tactics");
         var e = f.More.Team;
-        if (e.Men.Count == 0) { Empty(t, c.W, c.H, "FM has no expected team yet", f.Settled); return; }
+        if (e.Men.Count == 0) { Empty(t, c.W, c.H, f.More.TeamIn ? "FM has no expected team yet" : "Reading the expected team\u2026", f.Settled); return; }
         Aside(t, c.W, "Expected team", string.Join(", ", new[] { e.InShape, "average ratings this season" }.Where(s => s != "")));
         ClubPlan.Pitch(t, e, 10, HeadH - 14, c.W - 22, c.H - HeadH - 22, false, "", true, new[] { 66f, 58, 50, 44, 38, 32 });
     }
@@ -155,7 +156,7 @@ internal static partial class HomePlan
         float w = c.W - 2, h = c.H - 2 - HeadH;
         double G(CompRow r) => double.TryParse(r.Played, System.Globalization.NumberStyles.Any, Inv, out double n) && n > 0 ? n : double.NaN;
         var all = f.Table.Where(r => !double.IsNaN(r.Xg) && !double.IsNaN(r.Xga) && !double.IsNaN(G(r))).Select(r => (R: r, X: r.Xg / G(r), Y: r.Xga / G(r))).ToList();
-        if (all.Count < 4) { Empty(t, c.W, c.H, "No figures for this league yet", f.Settled); return; }
+        if (all.Count < 4) { Empty(t, c.W, c.H, f.More.ChancesIn ? "No figures for this league yet" : "Reading the figures\u2026", f.Settled); return; }
         const float l = 34, top = 34, right = 20, bottom = 34;
         float pw = w - l - right, ph = h - top - bottom, y0 = HeadH + top;
         double x0 = all.Min(a => a.X), x1 = all.Max(a => a.X), z0 = all.Min(a => a.Y), z1 = all.Max(a => a.Y), mx = all.Average(a => a.X), mz = all.Average(a => a.Y);
@@ -196,7 +197,7 @@ internal static partial class HomePlan
         Aside(t, c.W, title, "Out of 100, against players in the same position");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var all = f.More.Best.Where(b => b.P.Is).Take(5).ToList();
-        if (all.Count == 0) { Empty(t, c.W, c.H, "Nobody has played enough yet", f.Settled); return; }
+        if (all.Count == 0) { Empty(t, c.W, c.H, f.More.BestIn ? "Nobody has played enough yet" : "Reading your squad\u2026", f.Settled); return; }
         float pw = w / Math.Max(4, all.Count);
         for (int i = 0; i < all.Count; i++)
         {
@@ -264,7 +265,7 @@ internal static partial class HomePlan
         const string title = "Contracts ending";
         var t = TileAt(page, "ends", c.X, c.Y, c.W, c.H, title, "go:contracts");
         float w = c.W - 2, h = c.H - 2 - HeadH; var all = f.More.Ends;
-        if (all.Count == 0) { Empty(t, c.W, c.H, "No contract ends this season or next", f.Settled); return; }
+        if (all.Count == 0) { Empty(t, c.W, c.H, f.More.EndsIn ? "No contract ends this season or next" : "Reading the contracts\u2026", f.Settled); return; }
         Aside(t, c.W, title, "Soonest first");
         int n = Math.Min(all.Count, (int)(h / 44)); float rh = Math.Min(54, h / Math.Max(n, 5));
         for (int i = 0; i < n; i++)
