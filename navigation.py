@@ -44,7 +44,7 @@ SEASON = (
     ('Home', HOME, (P, 'Overview')),
     ('Messages', None, (P, 'Messages')),
     ('Fixtures', FIXTURES, (P, 'Calendar', 'Fixture Schedule (Tab)'), (P, 'Calendar', 'General (Tab)'), (P, 'Calendar', 'Go On Holiday')),
-    ('Competitions', None, flat(P, 'Competitions')),
+    ('Competitions', None, (P, 'Competitions', 'Overview')),        # one page: each competition opens from its card (rework.py competitions_open)
     ('News', None, flat(P, 'News')),
 )
 TEAM = (
@@ -92,6 +92,10 @@ LEFT_OUT = {
     # page too (Nathan, 23 Dec: 00:49 on the Tactics drawing, 00:51 "Move both" for the other two)
     (T, 'Tactics Feedback'), (S, 'Dynamics', 'Squad Feedback'), (R, 'Transfers', 'Recruitment Feedback'),
     (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
+    # a tab for each competition, beside a page that shows a card for each (Nathan, 23 Dec 12:49: "The tabs themselves; I'd always
+    # just click into the competition I want"). Both have room for eight. FM marks these tabs as links, so its competition pages
+    # never counted as part of this group: they keep their own tabs.
+    *((P, 'Competitions', f'Comp {n}') for n in range(1, 9)),
 }
 
 
@@ -459,6 +463,29 @@ def side_list(ctx):
     _bookmarks(b)
     for t in (m, p, s, o): t.save()
     return f'{len(pages)} main pages in {len(SECTIONS)} groups, the bookmarks under them'
+
+
+@patch(GLOBAL, "Navigation: the open tab's line is as wide as its words")
+def tab_line(ctx):
+    """Nathan, 23 Dec 12:48: "Slightly tidy the underline." The line was the foot of the tab's box, 13 wider than the words on both
+    sides, and words in a tab with a menu stood a little higher than the others. The line is FM's own strip under the words now,
+    which each kind of tab has (plain, with a menu, on a phone). A plain tab keeps the strip beside its row of words; it goes
+    inside, as in the others, so that one rule places all three"""
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    t = ctx.tree('SecondaryTabButton')
+    if not t: print('SKIP: SecondaryTabButton not found'); return None
+    kind = lambda r: t.refs[r]['data'].get('m_FullTypeName', '').rsplit('.', 1)[-1]
+    strips = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_FullTypeName') and kind(r) == 'SIStyleSetter' and [kind(k) for k in t.children(r)] == ['SIGradient']]
+    if len(strips) != 3: print(f'SKIP: tab line: {len(strips)} strips, not 3'); return None
+    for r in strips:
+        up = t.refs[r]['data']['m_Parent']['rid']
+        if kind(up) == 'SIButton':
+            row = t.children(up)[0]
+            if t.children(up) != [row, r] or kind(row) != 'VisualElement': print('SKIP: tab line: the plain tab has changed'); return None
+            t.refs[up]['data']['m_Children'] = [{'rid': row}]; t.refs[row]['data']['m_Children'].append({'rid': r}); t.refs[r]['data']['m_Parent'] = {'rid': row}
+        else: t.add_class(up, 'align-self-stretch')                     # as tall as the plain tab's row: words and line at one height
+        t.add_class(r, 'olr-tab-line')
+    t.save(); return '3 kinds of tab'
 
 
 @patch(GAMEWORLD, "Set Piece Analysis: its four graphs fill the row")

@@ -79,3 +79,23 @@ def test_feedback_is_found_under_club_only():
     assert {(N.T, 'Tactics Feedback'), (N.S, 'Dynamics', 'Squad Feedback'), (N.R, 'Transfers', 'Recruitment Feedback')} <= N.LEFT_OUT
     assert (N.C, 'Club Vision') in next(m for m in N.MAIN if m[0] == 'Club')
     assert not [x for x in N.LEFT_OUT if x[:2] == (N.C, 'Club Vision')]
+
+
+def test_competitions_is_one_page_and_each_card_opens_its_competition():
+    """Nathan, 23 Dec 12:49, on that page's tabs: "I'd always just click into the competition I want". With one page left the bar shows
+    no tabs (Rail.cs, LoneTab), so the way in is the card's top, which has to look and act like a button"""
+    comps = next(m for m in N.MAIN if m[0] == 'Competitions')
+    assert comps[2:] == ((N.P, 'Competitions', 'Overview'),)
+    assert {(N.P, 'Competitions', f'Comp {n}') for n in range(1, 9)} <= N.LEFT_OUT
+    css = open(os.path.join(ROOT, 'skin/outlier/styles/rework.uss'), encoding='utf-8').read()
+    assert '.olr-cmp-open.olr-cmp-open.olr-cmp-open:hover {' in css and '.olr-cmp-go {' in css
+    patch = open(os.path.join(ROOT, 'rework.py'), encoding='utf-8').read()
+    assert "'olr-cmp-open'" in patch and "'olr-cmp-go'" in patch and 'EnableEmbeddedLinks=0' in patch       # one press, one page
+
+
+def test_the_open_tab_has_one_line_as_wide_as_its_words():
+    """Nathan, 23 Dec 12:48: "Slightly tidy the underline." No second line under the tab's whole box"""
+    line = re.search(r'\.olr-tab-line\.olr-tab-line \{([^}]*)\}', CSS).group(1)
+    assert all(x in line for x in ('position: absolute', 'left: 0', 'right: 0', 'height: 2px'))
+    box = re.search(r'#MainNavigationBar \.olr-nav-sub\.olr-nav-sub \{([^}]*)\}', CSS).group(1)
+    assert 'border-width: 0;' in box and 'height' not in box                       # FM's inline 24 wins over any height here

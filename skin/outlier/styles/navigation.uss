@@ -292,17 +292,26 @@
 }
 
 #MainNavigationBar .olr-nav-sub.olr-nav-sub {
-    height: 53px;
     margin: 0;
-    padding: 3px 13px 0 13px;    /* a figure (injured, out on loan) stands in the right one: Rail.cs */
+    padding: 0 13px;               /* a figure (injured, out on loan) stands in the right one: Rail.cs */
     background-color: rgba(0, 0, 0, 0);
-    border-width: 0 0 3px 0;
-    border-color: rgba(0, 0, 0, 0);
+    border-width: 0;
     border-radius: 0;
 }
 
-#MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub {
-    border-color: var(--olr-accent);
+/* the open tab's line: as wide as its words, and its arrow where it has one (navigation.py, tab_line) */
+#MainNavigationBar .olr-tab-line.olr-tab-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+    margin: 0;
+}
+
+#MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-tab-line {
+    background-color: var(--olr-accent);
 }
 
 /* ---- the last pages, under the list (Rail.cs) */
