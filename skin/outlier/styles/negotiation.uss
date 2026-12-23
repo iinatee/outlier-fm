@@ -146,13 +146,18 @@
 /* a hairline between rows, no tint. Every field is 230 wide and ends 40 before the row's end, where the bin stands */
 #terms-block-enabled .virtualised-list__item--odd,
 #add-on-list .virtualised-list__item--odd { background-color: rgba(0, 0, 0, 0); }
-.olr-neg-on .olr-nf-row.olr-nf-row { height: 35px; min-height: 35px; padding-right: 40px; border-top-width: 1px; border-top-color: rgba(227, 232, 238, 0.055); }
-.olr-neg-on #MainFrame { padding-right: 6px; border-top-width: 0; }
+.olr-neg-on .olr-nf-row.olr-nf-row { height: auto; min-height: 35px; padding-right: 40px; border-top-width: 1px; border-top-color: rgba(227, 232, 238, 0.055); }
+.olr-neg-on #MainFrame { padding-right: 6px; }
+/* a second line under a term's name: the row grows, and both keep off the hairlines */
+.olr-neg-on #text-frame,
+.olr-neg-on #TextFrame { padding: 5px 0; }
+/* (these lists have a hairline of their own on every row) */
+.olr-neg-on #add-on-list .olr-nf-row { border-top-width: 0; }
 .olr-neg-on #add-on-list .virtualised-list__item { border-top-width: 1px; border-top-color: rgba(227, 232, 238, 0.055); }
 .olr-neg-on #playing-time-promise .olr-nf-row,
 #contract-negotiation-visible #wage-term .olr-nf-row,
 .olr-neg-on #primary-job-term .olr-nf-row { border-top-width: 0; }
-.olr-neg-on #frames-contract-terms { height: 35px; padding-right: 32px; }
+.olr-neg-on #frames-contract-terms { height: auto; padding-right: 32px; }
 #transfer-offer-scroll { padding-top: 8px; }
 #loan-options-template #clauses-frame { margin-bottom: 0; }
 /* the promises' lists are 8 narrower. A promise's target is a second line under it, ending where the fields do */
@@ -190,6 +195,8 @@
 /* longer words: "Important Player (Recommended)" */
 #contract-promises-visible #inputs-combobox-default-default-base-77,
 #target-visible #inputs-combobox-default-default-base-2 { width: 256px; }
+/* what an added promise is about can be a sentence: "Win the Champions League in the next five years" */
+#add-on-list #inputs-combobox-default-default-base-77 { width: auto; min-width: 256px; max-width: 560px; }
 #contract-promises-visible #inputs-combobox-default-default-base-77 #text,
 #target-visible #inputs-combobox-default-default-base-2 #text { font-size: 13px; }
 /* ---- fields: a fill. Buttons that add or do something: an outline */
