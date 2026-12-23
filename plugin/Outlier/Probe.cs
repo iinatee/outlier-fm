@@ -26,7 +26,7 @@ internal static class Probe
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
         PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PCompSite = t => CompSite.Tick(t), PCompTable = t => CompTable.Tick(t), PCompStats = t => CompStats.Tick(t), PHome = t => HomeSite.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => SaveCheck.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PProCon = t => ProCon.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
-        PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
+        PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PLastMatch = t => { LastMatch.Tick(t); SetPiecePage.Tick(t); }, PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
@@ -103,6 +103,7 @@ internal static class Probe
             Run("captions", PCaptions, t);   // 0.7.68: before Projection, which waits on it
             Run("projection", PProjection, t);
             Run("zones", PZones, t);
+            Run("lastmatch", PLastMatch, t);   // 0.19
             Run("finance", PFinance, t);
             Run("staff", PStaff, t);
             Run("proctime", PProcTime, t);

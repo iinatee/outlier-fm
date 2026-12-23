@@ -22,10 +22,10 @@ public class SetPieceTextTests
     {
         var opp = SetPieceText.Contacts(false, new[] { 19f, 6f, 100f });
         Assert.Equal("Best at the far post (100%), weakest in the centre (6%). A zone you rarely use can read 0% or 100% by chance.", opp.Says);
-        Assert.Equal("Use the far post more often and see whether it holds up.", opp.Try);
+        Assert.Equal("First to the ball: their box", opp.Name);
         var own = SetPieceText.Contacts(true, new[] { 100f, 92f, 100f });
         Assert.Equal("You win nearly all of them. The centre is the lowest, at 92%.", own.Says);
-        Assert.Equal("", own.Try);
+        Assert.Equal("First to the ball: our box", own.Name);
         var g = SetPieceText.Of(Goals(0, 9f, (4, 0), (3, 1), (2, 1), (1, 1), (0, 1), (0, 3)), 9f).Value;
         Assert.Equal("4 scored and 0 conceded, the best difference of the 6. It is still early, so one goal moves clubs a long way.", g.Says);
         var d = SetPieceText.Of(Crosses(true, 0, 0.02f, 0.5f, 1f, 1.2f, 1.3f, 1.4f), float.NaN).Value;
@@ -43,7 +43,6 @@ public class SetPieceTextTests
     {
         var n = SetPieceText.Contacts(false, new[] { a, b, c });
         Assert.Equal(says, n.Says);
-        Assert.Equal("", n.Try);                      // nothing stands out that could be used more
     }
 
     [Fact]
@@ -61,6 +60,7 @@ public class SetPieceTextTests
         Assert.Equal("0 scored and 3 conceded, the joint worst difference of the 6.", SetPieceText.Of(Goals(5, 30f, c), 30f).Value.Says);
         Assert.Equal("3 scored and 1 conceded, the 2nd best difference of the 6.", SetPieceText.Of(Goals(1, float.NaN, c), float.NaN).Value.Says);
         var level = Enumerable.Repeat((0f, 0f), 6).ToArray();
+        Assert.Equal("-3", SetPieceText.Of(Goals(5, 30f, c), 30f).Value.Value); Assert.Equal("+2", SetPieceText.Of(Goals(1, 30f, c), 30f).Value.Value);
         Assert.StartsWith("0 scored and 0 conceded, level with every other club. It is still early", SetPieceText.Of(Goals(2, 0f, level), 0f).Value.Says);
         Assert.EndsWith("the worst of the 6. Rivals get more from their crosses than against an average side.", SetPieceText.Of(Crosses(true, 5, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 2f), 5f).Value.Says);
         Assert.EndsWith("the best of the 6. Your crosses give better chances than an average side's.", SetPieceText.Of(Crosses(false, 5, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 2f), 5f).Value.Says);
@@ -79,6 +79,6 @@ public class SetPieceTextTests
             foreach (var opp in new[] { true, false }) all.Add(SetPieceText.Of(Crosses(opp, own, f), 5f).Value);
             all.Add(SetPieceText.Of(Goals(own, 5f, Enumerable.Range(0, 18).Select(i => ((float)(28 - i / 2), 12f)).ToArray()), 5f).Value);
         }
-        foreach (var n in all) foreach (var s in new[] { n.Shows, n.Says, n.Try }) Assert.True(s.Length <= 134, s.Length + ": " + s);
+        foreach (var n in all) foreach (var s in new[] { n.Shows, n.Says }) Assert.True(s.Length <= 134, s.Length + ": " + s);
     }
 }

@@ -1,0 +1,795 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using FM.UI;
+using HarmonyLib;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SI.Bindable;
+using SI.Bindable.Charts;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// 0.19: Data Hub > Last Match as Nathan chose it ("Build it as drawn", 23 Dec 2026 20:11). lastmatch.py lays the page out and names
+// FM's seven graphs; this draws them, from the figures FM's own elements hold:
+// - pass map, average positions and heat map stay FM's elements with their player icons and tooltips: the pitch gets Outlier's
+//   colours, the map one line for each pair of players in place of the arrows, the heat the club's colour;
+// - xG story, momentum, action zones and shot map: Outlier's drawing lies under FM's element, which is out of sight but still
+//   answers to the mouse (FM's tooltips on the goals).
+// A graph is drawn again only when its figures, its size or the club's colour have changed: looked at a few times a second, by the
+// bytes FM keeps them in, one graph a frame. What can't be read keeps FM's graph. Logged as "lastmatch:".
+internal static class LastMatch
+{
+    private const string Prefix = "olr-lm-", PlotName = "olr-lm-plot", SayName = "olr-lm-say", CapName = "olr-lm-cap";
+    private const float Unsettled = 2f, Quick = 0.06f, Slow = 0.4f, Gone = 120f;
+
+    private static readonly Color Ground = Hex(0x17212C), Line = Hex(0x51606F), Rule = Hex(0x26313D), Soft = Hex(0x8E9AA8), Text = Hex(0xC3CCD6),
+        Strong = Hex(0xE3E8EE), Dot = Hex(0xFFFFFF), Ring = Hex(0x10171F);
+
+    private sealed class G
+    {
+        public string Kind;
+        public VisualElement E, Plot, Foot, Tile, Room;
+        public Label Say, Cap;
+        public TextElement Fm, Home, Away;
+        public float Born, At, AwaySince = -1f, W, H;
+        public ulong Mark; public int Tint = -1;
+        public string Words = "";
+        public bool Drawn, Hid;
+        public Action<Painter2D> Draw;
+        public readonly List<object> Keep = new();
+        public List<(int Minute, bool Home)> Goals;     // the xG story's, for the momentum graph beside it
+        public int Looks;
+        public VisualElement[] Cells;
+        public StreamedTable Table; public int Faces; public string Line;      // the pass map's pop-up
+    }
+
+    private static readonly Dictionary<IntPtr, G> All = new();
+    private static readonly List<IntPtr> Dead = new();
+    private static int _faults, _notes;
+    private static bool _on;
+
+    internal static bool On => _on && _faults < 6;
+    private static Color Hex(uint c) => KeyFindings.Hex(c);
+
+    public static void Install(Harmony h)
+    {
+        void After(Type t, string m, string mine) => h.Patch(AccessTools.Method(t, m), postfix: new HarmonyMethod(typeof(LastMatch), mine));
+        After(typeof(FMPassMapPanel), nameof(FMPassMapPanel.BindToDataInternal), nameof(PassBound));
+        After(typeof(FMAveragePositionsMap), nameof(FMAveragePositionsMap.BindToDataInternal), nameof(AvgBound));
+        After(typeof(FMHeatMap), nameof(FMHeatMap.BindToDataInternal), nameof(HeatBound));
+        After(typeof(FMActionZonesPanel), nameof(FMActionZonesPanel.BindToDataInternal), nameof(ZonesBound));
+        After(typeof(SITwoTeamMatchChart), nameof(SITwoTeamMatchChart.BindToDataInternal), nameof(ChartBound));
+        After(typeof(PitchDrawing), nameof(PitchDrawing.OnCustomStyleApplied), nameof(Styled));
+        h.Patch(AccessTools.Method(typeof(FMPassMapPanel), nameof(FMPassMapPanel.OnGenerateVisualContent)), prefix: new HarmonyMethod(typeof(LastMatch), nameof(PassLines)));
+        h.Patch(AccessTools.Method(typeof(FMHeatMap), nameof(FMHeatMap.RebuildHeatTexture)), prefix: new HarmonyMethod(typeof(LastMatch), nameof(HeatColour)));
+        _on = true;
+        Out.Line("lastmatch: Last Match's seven graphs are Outlier's, on FM's figures");
+    }
+
+    private static void PassBound(FMPassMapPanel __instance) => See(__instance);
+    private static void AvgBound(FMAveragePositionsMap __instance) => See(__instance);
+    private static void HeatBound(FMHeatMap __instance) => See(__instance);
+    private static void ZonesBound(FMActionZonesPanel __instance) => See(__instance);
+    private static void ChartBound(SITwoTeamMatchChart __instance) => See(__instance);
+
+    // FM binds one of the named graphs: known from now on, FM's drawing out of sight before its first frame where ours replaces it
+    private static void See(VisualElement e)
+    {
+        if (!On || e == null) return;
+        try
+        {
+            string n = e.name;
+            if (n == null || !n.StartsWith(Prefix, StringComparison.Ordinal)) return;
+            float now = Time.realtimeSinceStartup;
+            if (All.TryGetValue(e.Pointer, out var g)) { g.Born = now; g.At = now; g.AwaySince = -1f; return; }
+            g = new G { Kind = n.Substring(Prefix.Length), E = e, Born = now, At = now };
+            All[e.Pointer] = g;
+            if (Own(g.Kind)) Hide(g);
+            var p = e.TryCast<PitchDrawing>();
+            if (p != null) Colours(p);
+        }
+        catch (Exception x) { Fault("bind", x); }
+    }
+
+    private static bool Own(string kind) => kind is "xg" or "mom" or "zones" or "shot";      // drawn by us alone
+    private static void Hide(G g) { g.Hid = true; g.E.style.opacity = 0f; }
+
+    // ---- the pitch in Outlier's colours ----
+    private static void Styled(PitchDrawing __instance)
+    {
+        if (!On || All.Count == 0) return;
+        try { if (All.ContainsKey(__instance.Pointer)) { Colours(__instance); __instance.MarkDirtyRepaint(); } }
+        catch (Exception x) { Fault("pitch", x); }
+    }
+
+    private static void Colours(PitchDrawing p)
+    {
+        p.m_pitchFillColour = Ground; p.m_grassColour = Ground; p.m_customPitchColor = Line; p.m_customPitchLineWidth = 1;
+    }
+
+    // ---- heat: FM weighs one colour by how much the player was there; all its steps are the club's ----
+    private static void HeatColour(FMHeatMap __instance)
+    {
+        if (!On || All.Count == 0) return;
+        try
+        {
+            if (!All.ContainsKey(__instance.Pointer)) return;
+            var c = __instance.m_colours; if (c == null) return;
+            var ours = ClubTint.Ours.Mark; ours.a = 1f;
+            for (int i = 0; i < c.Length; i++) c[i] = ours;
+        }
+        catch (Exception x) { Fault("heat", x); }
+    }
+
+    // ---- pass map: one line for each pair ----
+    private static bool PassLines(FMPassMapPanel __instance, MeshGenerationContext context)
+    {
+        if (!On || All.Count == 0) return true;
+        try
+        {
+            if (!All.TryGetValue(__instance.Pointer, out var g)) return true;
+            var pts = __instance.m_playerDataPoints; var p = context?.painter2D;
+            if (pts == null || p == null) return true;
+            int n = Math.Min(pts.Length, 11);
+            var from = new IReadOnlyList<(int, float)>[n]; var at = new Vector2[n]; var seen = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                var d = pts[i];
+                if (d == null || d.DataRef == null || d.VisualElement == null) continue;
+                seen[i] = d.Visible; at[i] = d.VisualElement.GetPosition();
+                d.VisualElement.SetAlpha(seen[i] ? 1f : 0.18f);
+                from[i] = PassesOf(d);
+            }
+            float r = g.Kind == "pass" ? 10.5f : 15f;
+            var c = ClubTint.Ours.Mark;
+            p.lineCap = LineCap.Round;
+            foreach (var l in LastMatchPlan.Merge(from, __instance.HideRareConnections))
+            {
+                c.a = LastMatchPlan.Strong(l.Level) * (seen[l.A] && seen[l.B] ? 1f : 0.18f);
+                p.strokeColor = c; p.lineWidth = LastMatchPlan.Thick(l.Level, r);
+                p.BeginPath(); p.MoveTo(at[l.A]); p.LineTo(at[l.B]); p.Stroke();
+            }
+            p.lineCap = LineCap.Butt;
+            return false;
+        }
+        catch (Exception x) { Fault("pass map", x); return true; }
+    }
+
+    private static IReadOnlyList<(int, float)> PassesOf(FMPassMapPanel.PlayerDataPoint d)
+    {
+        var list = d.Passes; var to = new List<(int, float)>();
+        if (list == null) return to;
+        var a = list._items; int n = list._size;
+        for (int i = 0; a != null && i < n && i < a.Length; i++) { var q = a[i]; to.Add((q.ReceiverIndex, q.ArrowScale)); }
+        return to;
+    }
+
+    // ---- each frame ----
+    public static void Tick(float now)
+    {
+        if (All.Count == 0) return;
+        int left = TileRows.Hidden ? 7 : 1;                                  // all at once where the page isn't seen before it is ready
+        foreach (var kv in All)
+        {
+            var g = kv.Value;
+            if (now < g.At) continue;
+            g.At = now + (now - g.Born < Unsettled ? Quick : Slow);
+            try
+            {
+                if (g.E.panel == null)
+                {
+                    if (g.AwaySince < 0f) g.AwaySince = now;
+                    else if (now - g.AwaySince > Gone) Dead.Add(kv.Key);
+                    continue;
+                }
+                g.AwaySince = -1f;
+                if (left <= 0) { g.At = now; continue; }
+                if (Look(g, now)) left--;
+            }
+            catch (Exception x) { Fault(g.Kind, x); if (!On) { AllBack(); return; } g.At = now + 1f; }
+        }
+        foreach (var k in Dead) All.Remove(k);
+        Dead.Clear();
+        if (_add != null) { All[_add.E.Pointer] = _add; _add = null; }
+    }
+
+    private static G _add;                                                   // the shot map found beside another graph (not while All is walked)
+
+    private static bool Look(G g, float now)
+    {
+        var box = g.E.layout; float w = box.width, h = box.height;
+        if (g.Kind == "shot") { var r = g.Room.layout; w = r.width; h = r.height; }
+        if (float.IsNaN(w) || w < 40f || h < 40f) return false;               // its tab isn't up
+        if (g.Tile == null) Around(g);
+        if (g.Kind == "passpop") PopParts(g);
+        if (g.Looks++ % 8 == 0 && g.Kind == "avg") FindShots(g, now);
+        bool sized = MathF.Abs(w - g.W) > 0.5f || MathF.Abs(h - g.H) > 0.5f, tint = g.Tint != ClubTint.Version;
+        ulong mark = MarkOf(g);
+        string words = Words(g, w);
+        if (words != g.Words || g.Say == null) { g.Words = words; Say(g, words); }
+        if (g.Drawn && !sized && !tint && mark == g.Mark) return false;
+        g.W = w; g.H = h; g.Tint = ClubTint.Version;
+        bool done = g.Kind switch
+        {
+            "xg" => Story(g), "mom" => Momentum(g), "zones" => Zones(g), "shot" => Shots(g),
+            "heat" => Heat(g), "passpop" => PassPop(g), _ => Pitch(g),
+        };
+        if (!done) return true;                                              // no figures yet: looked at again
+        g.Mark = mark;
+        if (!g.Drawn && _notes++ < 14) Out.Line($"lastmatch: {g.Kind} drawn, {w:0}x{h:0}, {(now - g.Born) * 1000f:0} ms after FM bound it");
+        g.Drawn = true;
+        return true;
+    }
+
+    private static bool Pitch(G g) { Caption(g, g.Kind == "pass" ? "Thicker: more passes" : "We attack to the right"); g.E.MarkDirtyRepaint(); return true; }
+
+    private static bool Heat(G g)
+    {
+        Caption(g, "We attack to the right");
+        var m = g.E.TryCast<FMHeatMap>(); if (m == null) return false;
+        m.m_heatTextureDirty = true; m.MarkDirtyRepaint(); return true;
+    }
+
+    // ---- what is round a graph: its tile, the room for its sentence, the clubs' names ----
+    private static void Around(G g)
+    {
+        VisualElement up = g.E.hierarchy.parent;
+        g.Room ??= up;
+        for (int i = 0; up != null && i < 30; up = up.hierarchy.parent, i++)
+        {
+            if (up.name != "layout-tile-base-container" && up.name != "pass-maps-main-frame") continue;
+            g.Tile = up; break;
+        }
+        if (g.Tile == null) return;
+        g.Foot = g.Tile.Q(Prefix + "foot", (string)null);
+        g.Fm = g.Tile.Q(Prefix + "says", (string)null)?.TryCast<TextElement>();
+        g.Home = g.Tile.Q(Prefix + "home", (string)null)?.TryCast<TextElement>();
+        g.Away = g.Tile.Q(Prefix + "away", (string)null)?.TryCast<TextElement>();
+        var edge = g.Tile.Q("Border_TIle", (string)null);
+        if (edge != null) edge.style.visibility = Visibility.Hidden;
+    }
+
+    // FM's shot map is a template of texts with no event of its own: it is looked for on the page of the others
+    private static void FindShots(G by, float now)
+    {
+        foreach (var o in All.Values) if (o.Kind == "shot" && o.E.panel != null) return;
+        VisualElement page = by.Tile;
+        for (int i = 0; page != null && page.name != "GridLayoutElementContent" && i < 20; i++) page = page.hierarchy.parent;
+        var room = page?.Q(Prefix + "shot", (string)null);
+        if (room == null || room.hierarchy.childCount == 0) return;
+        VisualElement fm = null;
+        for (int i = 0; i < room.hierarchy.childCount; i++) if (room.hierarchy[i].name != PlotName) fm = room.hierarchy[i];
+        if (fm == null) return;
+        var g = new G { Kind = "shot", E = fm, Room = room, Born = now, At = now };
+        Hide(g); _add = g;
+    }
+
+    // ---- have the figures changed? the bytes FM holds them in, no call for each figure ----
+    private static ulong MarkOf(G g)
+    {
+        ulong m = 1469598103934665603UL;
+        switch (g.Kind)
+        {
+            case "xg": { var c = g.E.TryCast<FMXGMatchStoryChart>(); Bytes(ref m, c.HomeChartData); Bytes(ref m, c.AwayChartData); Mix(ref m, c.m_maxYAxisValue); Mix(ref m, c.m_maxXAxisValue); Mix(ref m, c.ChartSize.x); break; }
+            case "mom": { var c = g.E.TryCast<FMMatchMomentumChart>(); Bytes(ref m, c.m_matchMomentumData); foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) Mix(ref m, o.Mark); break; }
+            case "zones": { var c = g.E.TryCast<FMActionZonesPanel>(); Mix(ref m, (ulong)(c.m_homeDataRef?.Pointer ?? IntPtr.Zero)); Mix(ref m, (ulong)(c.m_awayDataRef?.Pointer ?? IntPtr.Zero)); break; }
+            case "shot": foreach (var t in CellTexts(g)) Mix(ref m, t); break;
+            default: return m;                                               // FM draws these again by itself
+        }
+        if (g.Home != null) Mix(ref m, g.Home.text);
+        if (g.Away != null) Mix(ref m, g.Away.text);
+        return m;
+    }
+
+    private static void Mix(ref ulong m, ulong v) { m = (m ^ v) * 1099511628211UL; }
+    private static void Mix(ref ulong m, float v) => Mix(ref m, (ulong)BitConverter.SingleToUInt32Bits(v));
+    private static void Mix(ref ulong m, string s) { if (s != null) foreach (char c in s) Mix(ref m, (ulong)c); Mix(ref m, 7UL); }
+
+    private static unsafe void Bytes<T>(ref ulong m, Il2CppSystem.Collections.Generic.List<T> list) where T : Il2CppSystem.ValueType
+    {
+        if (list == null) { Mix(ref m, 3UL); return; }
+        var a = list._items; int n = list._size;
+        Mix(ref m, (ulong)n);
+        if (a == null || n <= 0 || n > a.Length) return;
+        uint align = 0; int size = IL2CPP.il2cpp_class_value_size(Il2CppClassPointerStore<T>.NativeClassPtr, ref align);
+        byte* at = (byte*)a.Pointer + 4 * IntPtr.Size;                        // past the array's own head
+        for (int i = 0, all = n * size; i + 4 <= all; i += 4) Mix(ref m, (ulong)*(uint*)(at + i));
+        GC.KeepAlive(a);
+    }
+
+    // ---- the words under a graph ----
+    private static string Words(G g, float w)
+    {
+        if (g.Foot == null) return "";
+        if (g.Kind == "avg") return "Where each of the eleven stood on average.";
+        if (g.Kind == "passpop") return LastMatchPlan.Eleven(Dump.Plain(g.Fm?.text ?? ""));
+        if (g.Kind == "zones") return "How much of the match was played in each third, and by whom.";
+        if (g.Kind == "heat")
+        {
+            string who = LastMatchPlan.Player(Projection.TitleOf(g.Tile));
+            return who == "" ? "Where the player was on the ball." : $"Where {who} was on the ball.";
+        }
+        string all = g.Fm == null ? "" : Dump.Plain(g.Fm.text ?? "");
+        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * 2f / 6.2f), g.Kind == "pass" ? 2 : 0);
+    }
+
+    private static void Say(G g, string words)
+    {
+        if (g.Foot == null) return;
+        if (g.Say == null)
+        {
+            g.Say = KeyFindings.Lbl(g.Foot, "", 13.5f, Text);
+            g.Say.name = SayName;
+            var s = g.Say.style; s.whiteSpace = WhiteSpace.Normal; s.unityTextAlign = TextAnchor.UpperLeft; s.position = Position.Absolute; s.left = 0f; s.right = 0f; s.top = 0f;
+            if (g.Fm != null) g.Fm.style.opacity = 0f;                        // FM's whole text is what ours is taken from
+        }
+        g.Say.text = words;
+    }
+
+    // At the right end of the tile's title, short of FM's arrow
+    private static VisualElement Head(G g)
+    {
+        var frame = g.Tile?.Q("title area frame", (string)null);
+        if (frame == null) return null;
+        frame.Q(CapName, (string)null)?.RemoveFromHierarchy();
+        var row = new VisualElement { name = CapName, pickingMode = PickingMode.Ignore };
+        var s = row.style; s.position = Position.Absolute; s.right = 30f; s.top = 0f; s.bottom = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+        frame.hierarchy.Add(row);
+        return row;
+    }
+
+    private static void Caption(G g, string words) { var row = Head(g); if (row != null) KeyFindings.Lbl(row, words, 12.5f, Soft); }
+
+    private static void Key(G g, bool home)
+    {
+        var row = Head(g); if (row == null) return;
+        for (int i = 0; i < 2; i++)
+        {
+            var dot = new VisualElement { pickingMode = PickingMode.Ignore };
+            var s = dot.style; s.width = 10f; s.height = 10f; s.marginRight = 6f; s.marginLeft = i == 0 ? 0f : 16f; s.backgroundColor = i == 0 ? Ours : Theirs; s.flexShrink = 0f;
+            KeyFindings.Radius(dot, 5f);
+            row.Add(dot);
+            KeyFindings.Lbl(row, Name(g, i == 0 == home), 12.5f, Soft);
+        }
+    }
+
+    private static Color Ours => ClubTint.Ours.Mark;
+    private static Color Theirs => Hex(LastMatchPlan.Other(ClubTint.Ours.MarkRgb));
+    private static string Name(G g, bool home) => Dump.Plain((home ? g.Home : g.Away)?.text ?? "");
+    private static bool AtHome(G g) => LastMatchPlan.AtHome(Name(g, true), Name(g, false), KeyFindings.Team);
+
+    // ---- Outlier's drawing under FM's element ----
+    private static VisualElement Plot(G g, Action<Painter2D> draw)
+    {
+        g.Draw = draw;
+        if (g.Plot == null || g.Plot.hierarchy.parent == null)
+        {
+            for (int i = g.Room.hierarchy.childCount - 1; i >= 0; i--) if (g.Room.hierarchy[i].name == PlotName) g.Room.hierarchy[i].RemoveFromHierarchy();
+            var plot = new VisualElement { name = PlotName, pickingMode = PickingMode.Ignore };
+            var s = plot.style; s.position = Position.Absolute; s.left = 0f; s.top = 0f; s.right = 0f; s.bottom = 0f; s.overflow = Overflow.Hidden;
+            g.Room.hierarchy.Insert(0, plot);
+            g.Plot = plot; g.Keep.Clear();
+            KeyFindings.Paint(plot, (p, r) => g.Draw?.Invoke(p), g.Keep);
+        }
+        else g.Plot.Clear();
+        g.Plot.MarkDirtyRepaint();
+        return g.Plot;
+    }
+
+    private static Label Put(VisualElement on, string s, float x, float y, float w, float h, float size, Color c, TextAnchor align, bool bold = false)
+    {
+        var l = KeyFindings.Lbl(on, s, size, c, bold);
+        var t = l.style; t.position = Position.Absolute; t.left = align is TextAnchor.MiddleRight ? x - w : align is TextAnchor.MiddleCenter ? x - w / 2f : x;
+        t.top = y - h / 2f; t.width = w; t.height = h; t.unityTextAlign = align; t.whiteSpace = WhiteSpace.NoWrap;
+        return l;
+    }
+
+    private static void Ln(Painter2D p, float x0, float y0, float x1, float y1) { p.BeginPath(); p.MoveTo(new Vector2(x0, y0)); p.LineTo(new Vector2(x1, y1)); p.Stroke(); }
+
+    private static void Fill(Painter2D p, float x, float y, float w, float h, Color c)
+    {
+        if (w <= 0f || h <= 0f) return;
+        p.fillColor = c; p.BeginPath(); p.MoveTo(new Vector2(x, y)); p.LineTo(new Vector2(x + w, y)); p.LineTo(new Vector2(x + w, y + h)); p.LineTo(new Vector2(x, y + h)); p.ClosePath(); p.Fill();
+    }
+
+    private static void Edge(Painter2D p, float x, float y, float w, float h)
+    {
+        p.BeginPath(); p.MoveTo(new Vector2(x, y)); p.LineTo(new Vector2(x + w, y)); p.LineTo(new Vector2(x + w, y + h)); p.LineTo(new Vector2(x, y + h)); p.ClosePath(); p.Stroke();
+    }
+
+    private static void GoalDot(Painter2D p, float x, float y, Color ring)
+    {
+        p.fillColor = Dot; p.strokeColor = ring; p.lineWidth = 3f;
+        p.BeginPath(); p.Arc(new Vector2(x, y), 5.5f, Angle.Degrees(0), Angle.Degrees(360)); p.ClosePath(); p.Fill(); p.Stroke();
+    }
+
+    // ---- xG story ----
+    private static List<(float X, float Y, bool Goal)> Series(Il2CppSystem.Collections.Generic.List<FMXGMatchStoryChart.DataPoint> list)
+    {
+        var to = new List<(float, float, bool)>();
+        var a = list?._items; int n = list?._size ?? 0;
+        for (int i = 0; a != null && i < n && i < a.Length; i++) { var d = a[i]; to.Add((d.XPosition, d.YPosition, d.ScoreChanged)); }
+        return to;
+    }
+
+    private static bool Story(G g)
+    {
+        var c = g.E.TryCast<FMXGMatchStoryChart>(); if (c == null) return false;
+        var h = Series(c.HomeChartData); var a = Series(c.AwayChartData);
+        float maxX = c.m_maxXAxisValue, maxY = c.m_maxYAxisValue; var o = c.Origin; var size = c.ChartSize;
+        if (h.Count == 0 && a.Count == 0 || !(maxX > 1f) || !(maxY > 0f) || !(size.x > 50f) || !(size.y > 30f)) return false;
+        bool home = AtHome(g); var us = home ? h : a; var them = home ? a : h; Color ours = Ours, theirs = Theirs;
+        float x0 = o.x, y0 = o.y, w = size.x, high = size.y; float X(float f) => x0 + f * w; float Y(float f) => y0 - f * high;
+        var goals = new List<LastMatchPlan.Goal>(); g.Goals = new();
+        foreach (var (s, mine) in new[] { (us, true), (them, false) })
+            foreach (var d in s) if (d.Goal) { int m = (int)MathF.Round(d.X * maxX); goals.Add(new(X(d.X), Y(d.Y), m, mine)); g.Goals.Add((m, mine == home)); }
+        goals.Sort((p, q) => p.X.CompareTo(q.X));
+        float step = LastMatchPlan.Step(maxY); var rules = new List<float>();
+        for (float v = 0f; v <= maxY + 0.001f; v += step) rules.Add(v);
+        float half = X(MathF.Min(1f, 45f / maxX)), top = y0 - high;
+        var plot = Plot(g, p =>
+        {
+            p.lineWidth = 1f;
+            foreach (float v in rules) { p.strokeColor = v == 0f ? Line : Rule; Ln(p, x0, Y(v / maxY), x0 + w, Y(v / maxY)); }
+            p.strokeColor = Line; KeyFindings.Dashed(p, new Vector2(half, top), new Vector2(half, y0));
+            var wash = ours; wash.a = 0.10f;
+            Steps(p, us, X, Y, y0, wash, true);
+            p.strokeColor = theirs; p.lineWidth = 2f; Steps(p, them, X, Y, y0, default, false);
+            p.strokeColor = ours; p.lineWidth = 2.6f; Steps(p, us, X, Y, y0, default, false);
+            foreach (var q in goals) GoalDot(p, q.X, q.Y, q.Ours ? ours : theirs);
+        });
+        foreach (float v in rules) Put(plot, v.ToString(step < 0.5f ? "0.00" : "0.0", System.Globalization.CultureInfo.InvariantCulture), x0 - 8f, Y(v / maxY), 34f, 16f, 12f, Soft, TextAnchor.MiddleRight);
+        foreach (int m in LastMatchPlan.Minutes(maxX)) Put(plot, m + "'", X(m / maxX), y0 + 14f, 40f, 16f, 12f, Soft, TextAnchor.MiddleCenter);
+        Put(plot, "Half time", half + 7f, top + 7f, 70f, 16f, 12f, Soft, TextAnchor.MiddleLeft);
+        foreach (var t in LastMatchPlan.Tags(goals, x0, x0 + w, top - 8f, y0)) Put(plot, t.Text, t.X, t.Y + LastMatchPlan.TagH / 2f, 60f, LastMatchPlan.TagH, 12f, Strong, t.Ends ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, true);
+        float la = us.Count > 0 ? us[^1].Y : 0f, lb = them.Count > 0 ? them[^1].Y : 0f;
+        var (ya, yb) = LastMatchPlan.Apart(Y(la), Y(lb), 34f, 17f, g.H - 17f);
+        End(plot, x0 + w + 12f, ya, la * maxY, Name(g, home), ours); End(plot, x0 + w + 12f, yb, lb * maxY, Name(g, !home), theirs);
+        Caption(g, "Chances added up, minute by minute");
+        Divide(g);
+        return true;
+    }
+
+    // One soft line across the page between its two rows, hung from the first tile's place
+    private static void Divide(G g)
+    {
+        const string name = "olr-lm-divide";
+        VisualElement at = g.Tile;
+        for (int i = 0; at != null && at.hierarchy.parent?.name != "GridLayoutElementContent" && i < 20; i++) at = at.hierarchy.parent;
+        var page = at?.hierarchy.parent; if (page == null) return;
+        float w = page.layout.width; if (!(w > 100f)) return;
+        VisualElement line = null;
+        for (int i = 0; i < at.hierarchy.childCount; i++) if (at.hierarchy[i].name == name) line = at.hierarchy[i];
+        if (line == null)
+        {
+            line = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
+            var s = line.style; s.position = Position.Absolute; s.left = 0f; s.bottom = -8f; s.height = 1f; s.backgroundColor = Hex(0x2F3B4A);
+            at.hierarchy.Add(line);
+        }
+        line.style.width = w;
+    }
+
+    private static void End(VisualElement plot, float x, float y, float xg, string who, Color c)
+    {
+        Put(plot, xg.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), x, y, 48f, 26f, 20f, c, TextAnchor.MiddleLeft, true);
+        var l = Put(plot, who, x + 50f, y, 112f, 34f, 13f, Strong, TextAnchor.MiddleLeft); l.style.whiteSpace = WhiteSpace.Normal;
+    }
+
+    private static void Steps(Painter2D p, List<(float X, float Y, bool Goal)> s, Func<float, float> x, Func<float, float> y, float zero, Color wash, bool fill)
+    {
+        if (s.Count == 0) return;
+        p.BeginPath();
+        if (fill) { p.MoveTo(new Vector2(x(s[0].X), zero)); p.LineTo(new Vector2(x(s[0].X), y(s[0].Y))); } else p.MoveTo(new Vector2(x(s[0].X), y(s[0].Y)));
+        for (int i = 1; i < s.Count; i++) { p.LineTo(new Vector2(x(s[i].X), y(s[i - 1].Y))); p.LineTo(new Vector2(x(s[i].X), y(s[i].Y))); }
+        if (!fill) { p.Stroke(); return; }
+        p.LineTo(new Vector2(x(s[^1].X), zero)); p.ClosePath(); p.fillColor = wash; p.Fill();
+    }
+
+    // ---- momentum ----
+    private static bool Momentum(G g)
+    {
+        var c = g.E.TryCast<FMMatchMomentumChart>(); if (c == null) return false;
+        var list = c.m_matchMomentumData; var a = list?._items; int n = list?._size ?? 0;
+        if (a == null || n == 0) return false;
+        bool home = AtHome(g); int all = Math.Max(18, n); var v = new float[all]; var scored = new List<(int Bar, bool Mine)>();
+        for (int i = 0; i < n && i < a.Length; i++)
+        {
+            var d = a[i]; v[i] = home ? d.MomentumValue : -d.MomentumValue;
+            if (d._HomeGoals_k__BackingField > 0) scored.Add((i, home)); if (d._AwayGoals_k__BackingField > 0) scored.Add((i, !home));
+        }
+        float w = g.W, h = g.H; Color ours = Ours, theirs = Theirs; int length = LastMatchPlan.Length(all);
+        var (bars, zero) = LastMatchPlan.Momentum(v, w, h);
+        List<(int Minute, bool Home)> known = null;
+        foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) known = o.Goals;
+        var dots = new List<(float X, float Y, bool Mine, string Text)>();
+        foreach (var (bar, mine) in scored)
+        {
+            var b = bars[bar]; bool up = !(b.H > 0f && !b.Ours); string when = "";
+            if (known != null) foreach (var k in known) if (k.Home == (mine == home) && LastMatchPlan.BarOf(k.Minute, all) == bar) when += (when == "" ? " " : ", ") + k.Minute + "'";
+            float y = up ? b.Y - 14f : b.Y + b.H + 14f; foreach (var q in dots) if (MathF.Abs(q.X - (b.X + b.W / 2f)) < 2f) y += up ? -16f : 16f;
+            dots.Add((b.X + b.W / 2f, y, mine, "Goal" + when));
+        }
+        float half = w * 45f / length;
+        var plot = Plot(g, p =>
+        {
+            p.strokeColor = Line; p.lineWidth = 1f; Ln(p, 0f, zero, w, zero);
+            foreach (var b in bars) Round(p, b, b.Ours ? ours : theirs);
+            p.strokeColor = Line; p.lineWidth = 1f; KeyFindings.Dashed(p, new Vector2(half, 4f), new Vector2(half, h - LastMatchPlan.Foot));
+            foreach (var d in dots) GoalDot(p, d.X, d.Y, d.Mine ? ours : theirs);
+        });
+        for (int m = 0; m <= length; m += 15)
+            Put(plot, m + "'", m == 0 ? 2f : m == length ? w : w * m / length, h - 9f, 40f, 16f, 12f, Soft, m == 0 ? TextAnchor.MiddleLeft : m == length ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
+        Put(plot, "Half time", half + 7f, 10f, 70f, 16f, 12f, Soft, TextAnchor.MiddleLeft);
+        foreach (var d in dots)
+        {
+            bool ends = d.X + 12f + LastMatchPlan.Wide(d.Text, 12f) > w;
+            Put(plot, d.Text, ends ? d.X - 11f : d.X + 11f, d.Y, 110f, 16f, 12f, Strong, ends ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, true);
+        }
+        Key(g, home);
+        return true;
+    }
+
+    private static void Round(Painter2D p, LastMatchPlan.Bar b, Color c)
+    {
+        if (b.H <= 0f || b.W <= 0f) return;
+        float r = MathF.Min(2f, b.H / 2f), x1 = b.X + b.W, y1 = b.Y + b.H;
+        p.fillColor = c; p.BeginPath();
+        if (b.Ours) { p.MoveTo(new Vector2(b.X, y1)); p.LineTo(new Vector2(b.X, b.Y + r)); p.LineTo(new Vector2(b.X + r, b.Y)); p.LineTo(new Vector2(x1 - r, b.Y)); p.LineTo(new Vector2(x1, b.Y + r)); p.LineTo(new Vector2(x1, y1)); }
+        else { p.MoveTo(new Vector2(b.X, b.Y)); p.LineTo(new Vector2(x1, b.Y)); p.LineTo(new Vector2(x1, y1 - r)); p.LineTo(new Vector2(x1 - r, y1)); p.LineTo(new Vector2(b.X + r, y1)); p.LineTo(new Vector2(b.X, y1 - r)); }
+        p.ClosePath(); p.Fill();
+    }
+
+    // ---- action zones ----
+    private static readonly uint[] ThirdIds = { 0x74546B37, 0x45535149, 0x31373249 };   // a side's own third, the middle, its last third
+
+    private static int[] ThirdsOf(DynamicReference d)
+    {
+        if (d == null) return null;
+        var got = new int[3]; int n = 0;
+        foreach (var kv in d.Cast<Record>()) for (int i = 0; i < 3; i++) if (kv.Key == ThirdIds[i] && Fm.Num(kv.Value) is { } v) { got[i] = (int)Math.Round(v); n++; }
+        return n == 3 ? got : null;
+    }
+
+    private static bool Zones(G g)
+    {
+        var c = g.E.TryCast<FMActionZonesPanel>(); if (c == null) return false;
+        var h = ThirdsOf(c.m_homeDataRef); var a = ThirdsOf(c.m_awayDataRef);
+        if (h == null || a == null) return false;
+        bool home = AtHome(g); var t = LastMatchPlan.Thirds(home ? h : a, home ? a : h);
+        // the pitch in its own shape, in the middle of the room, as the maps beside it
+        float k = MathF.Min(g.W / 105f, g.H / 68f), w = 105f * k, high = 68f * k, x0 = (g.W - w) / 2f, y0 = (g.H - high) / 2f, u = w / 3f;
+        int most = 1; foreach (var z in t) most = Math.Max(most, Math.Max(z.Ours, z.Theirs));
+        float m = (high - 62f) / most, bar = MathF.Min(34f, u * 0.3f); Color ours = Ours, theirs = Theirs; theirs.a = 0.75f; ours.a = 0.92f;
+        var plot = Plot(g, p =>
+        {
+            Lying(p, x0, y0, w, high);
+            p.strokeColor = Hex(0x7F8D9C); p.lineWidth = 1f;
+            for (int i = 1; i < 3; i++) KeyFindings.Dashed(p, new Vector2(x0 + i * u, y0), new Vector2(x0 + i * u, y0 + high));
+            for (int i = 0; i < 3; i++)
+            {
+                float mid = x0 + i * u + u / 2f, foot = y0 + high;
+                Fill(p, mid - 5f - bar, foot - t[i].Ours * m, bar, t[i].Ours * m, ours); Fill(p, mid + 5f, foot - t[i].Theirs * m, bar, t[i].Theirs * m, theirs);
+            }
+        });
+        for (int i = 0; i < 3; i++)
+        {
+            float mid = x0 + i * u + u / 2f, foot = y0 + high;
+            Put(plot, t[i].Name, mid, y0 + 16f, u, 18f, 12f, Text, TextAnchor.MiddleCenter);
+            Put(plot, t[i].Ours + "%", mid - 5f - bar / 2f, foot - t[i].Ours * m - 11f, 50f, 18f, 14f, Strong, TextAnchor.MiddleCenter, true);
+            Put(plot, t[i].Theirs + "%", mid + 5f + bar / 2f, foot - t[i].Theirs * m - 11f, 50f, 18f, 14f, Strong, TextAnchor.MiddleCenter, true);
+        }
+        Key(g, home);
+        return true;
+    }
+
+    // A pitch lying down
+    private static void Lying(Painter2D p, float x, float y, float w, float h)
+    {
+        Fill(p, x, y, w, h, Ground);
+        p.strokeColor = Line; p.lineWidth = 1.2f;
+        float k = w / 105f, v = h / 68f, c = y + h / 2f;
+        Edge(p, x + 0.6f, y + 0.6f, w - 1.2f, h - 1.2f); Ln(p, x + w / 2f, y, x + w / 2f, y + h);
+        p.BeginPath(); p.Arc(new Vector2(x + w / 2f, c), 9.15f * k, Angle.Degrees(0), Angle.Degrees(360)); p.ClosePath(); p.Stroke();
+        float turn = MathF.Acos(5.5f / 9.15f) * 180f / MathF.PI;
+        for (int s = 0; s < 2; s++)
+        {
+            bool r = s == 1; float bx = r ? x + w - 16.5f * k : x, ex = r ? x + w - 5.5f * k : x;
+            Edge(p, bx, c - 20.16f * v, 16.5f * k, 40.32f * v); Edge(p, ex, c - 9.16f * v, 5.5f * k, 18.32f * v);
+            p.BeginPath(); p.Arc(new Vector2(r ? x + w - 11f * k : x + 11f * k, c), 9.15f * k, Angle.Degrees(r ? 180f - turn : -turn), Angle.Degrees(r ? 180f + turn : turn)); p.Stroke();
+        }
+    }
+
+    // ---- shot map ----
+    private static IEnumerable<string> CellTexts(G g)
+    {
+        g.Cells ??= Find(g);
+        foreach (var e in g.Cells) yield return e == null ? "" : e.TryCast<TextElement>()?.text ?? "";
+    }
+
+    // FM's thirteen zones, two texts each: shots, xG
+    private static VisualElement[] Find(G g)
+    {
+        var to = new VisualElement[26];
+        for (int i = 0; i < 13; i++)
+        {
+            var z = g.E.Q("data_display-graph-shotmap-data-" + i, (string)null); if (z == null) continue;
+            to[i * 2] = z.Q("SubjectStatValue", (string)null); to[i * 2 + 1] = z.Q("XgValue", (string)null);
+        }
+        return to;
+    }
+
+    private static bool Shots(G g)
+    {
+        var texts = new List<string>(CellTexts(g)); var shots = new float?[13]; var xg = new float?[13]; int any = 0, read = 0; float most = 0f;
+        for (int i = 0; i < 13; i++)
+        {
+            string s = Dump.Plain(texts[i * 2]); if (s != "") read++;
+            shots[i] = LastMatchPlan.Number(s); xg[i] = LastMatchPlan.Number(Dump.Plain(texts[i * 2 + 1]));
+            if (shots[i] is > 0f) { any++; most = MathF.Max(most, xg[i] ?? 0f); }
+        }
+        if (read == 0) { g.Cells = null; return false; }                      // FM's texts aren't written yet
+        float k = g.W / LastMatchPlan.Across, v = g.H / LastMatchPlan.Deep, c = g.W / 2f, w = g.W, h = g.H; var ours = Ours;
+        var plot = Plot(g, p =>
+        {
+            Fill(p, 0f, 0f, w, h, Ground);
+            for (int i = 0; i < 13; i++)
+            {
+                if (!(shots[i] > 0f)) continue;
+                var z = LastMatchPlan.Cells[i]; ours.a = LastMatchPlan.Tint(xg[i] ?? 0f, most); Fill(p, z.X * k + 1f, z.Y * v + 1f, z.W * k - 2f, z.H * v - 2f, ours);
+            }
+            p.strokeColor = Line; p.lineWidth = 1.2f;
+            Edge(p, 0.6f, 0.6f, w - 1.2f, h - 1.2f); Edge(p, c - 20.16f * k, 0.6f, 40.32f * k, 16.5f * v); Edge(p, c - 9.16f * k, 0.6f, 18.32f * k, 5.5f * v);
+            p.strokeColor = Hex(0xDFE5EB); p.lineWidth = 3f; Ln(p, c - 3.66f * k, 1.5f, c + 3.66f * k, 1.5f);
+        });
+        for (int i = 0; i < 13; i++)
+        {
+            if (!(shots[i] > 0f)) continue;
+            var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = (z.Y + z.H / 2f) * v, tall = z.H * v; bool low = tall < 44f, one = tall < 34f;
+            string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
+            if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : "  " + q), x, y, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
+            Put(plot, n, x, y - (low ? 7f : 8f), z.W * k, 24f, low ? 15f : 19f, Dot, TextAnchor.MiddleCenter, true);
+            Put(plot, q, x, y + (low ? 8f : 11f), z.W * k, 16f, low ? 11f : 12f, Strong, TextAnchor.MiddleCenter);
+        }
+        if (any == 0) Put(plot, "No shots", c, h / 2f, w, 20f, 14f, Soft, TextAnchor.MiddleCenter);
+        Caption(g, "Shots and xG by zone");
+        return true;
+    }
+
+    // ---- the Pass Map pop-up: FM's pitch, table and buttons, the rest round them ----
+    private static bool PassPop(G g)
+    {
+        if (g.Foot == null) return false;
+        var old = g.Foot.Q(KeyName, (string)null); old?.RemoveFromHierarchy();
+        var row = new VisualElement { name = KeyName, pickingMode = PickingMode.Ignore };
+        var s = row.style; s.position = Position.Absolute; s.right = 0f; s.top = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+        g.Foot.hierarchy.Add(row);
+        KeyFindings.Lbl(row, "Passes: few", 12.5f, Soft);
+        var lines = new VisualElement { pickingMode = PickingMode.Ignore };
+        var l = lines.style; l.width = 130f; l.height = 12f; l.marginLeft = 8f; l.marginRight = 8f; l.flexShrink = 0f;
+        row.Add(lines);
+        KeyFindings.Paint(lines, (p, r) =>
+        {
+            var c = ClubTint.Ours.Mark; p.lineCap = LineCap.Round;
+            for (int i = 0; i < 4; i++) { c.a = LastMatchPlan.Strong(i + 1); p.strokeColor = c; p.lineWidth = LastMatchPlan.Thick(i + 1, 15f); Ln(p, 6f + i * 33f, 6f, 24f + i * 33f, 6f); }
+            p.lineCap = LineCap.Butt;
+        }, g.Keep);
+        KeyFindings.Lbl(row, "many", 12.5f, Soft);
+        g.E.MarkDirtyRepaint();
+        return true;
+    }
+
+    private const string KeyName = "olr-lm-key", TitleName = "olr-lm-title", ShownName = "olr-lm-shown";
+
+    // The title and the match in the pop-up's own bar; the table without its heads and faces; the buttons as words. FM fills the
+    // table and the match after the pitch: looked at with the graph, and nothing is done twice
+    private static void PopParts(G g)
+    {
+        if (g.Tile == null) return;
+        var bar = g.Tile.Q(Prefix + "bar", (string)null); var list = g.Tile.Q(Prefix + "list", (string)null);
+        string line = bar == null ? "" : Dump.Plain(Last(bar)?.text ?? "");
+        if (bar != null && (g.Line == null || line != g.Line)) { g.Line = line; Title(g.Tile, bar, "Pass map", WithScore(line)); }
+        if (g.Faces == 0) SetPiecePage.Wrap(g.Tile.Q("AnalystRemapper", (string)null));
+        if (list == null) return;
+        if (list.Q(ShownName, (string)null) == null)
+        {
+            var head = KeyFindings.Lbl(list, "Players shown", 14f, Strong, true); head.name = ShownName; head.style.height = 26f; head.style.flexShrink = 0f;
+            head.RemoveFromHierarchy(); list.hierarchy.Insert(0, head);
+            var both = list.Q(Prefix + "both", (string)null);
+            for (int i = 0; both != null && i < both.hierarchy.childCount; i++) Plainly(both.hierarchy[i].Q("button-secondary", (string)null) ?? both.hierarchy[i], i == 0);
+        }
+        var table = g.Table ??= Table(list);
+        if (table?.m_headerArea != null && table.m_headerArea.resolvedStyle.display != DisplayStyle.None) table.m_headerArea.style.display = DisplayStyle.None;
+        if (g.Faces >= 11) return;
+        g.Faces = 0;
+        var pics = UQueryExtensions.Query(list, "PersonPicture", (string)null).ToList();
+        for (int i = 0; i < pics.Count; i++) { pics[i].style.display = DisplayStyle.None; g.Faces++; }
+    }
+
+    private static StreamedTable Table(VisualElement list)
+    {
+        var holder = list.Q("PlayerTable", (string)null);
+        for (int i = 0; holder != null && i < holder.hierarchy.childCount; i++) if (holder.hierarchy[i].TryCast<StreamedTable>() is { } t) return t;
+        return null;
+    }
+
+    private static void Plainly(VisualElement button, bool first)
+    {
+        var s = button.style; s.backgroundColor = new Color(0f, 0f, 0f, 0f); s.paddingLeft = 0f; s.paddingRight = 12f; s.paddingTop = 0f; s.paddingBottom = 0f; s.minWidth = 0f; s.height = 22f;
+        s.borderTopWidth = 0f; s.borderBottomWidth = 0f; s.borderLeftWidth = 0f; s.borderRightWidth = 0f;
+        var colour = first ? Hex(0xA9C6EA) : Soft; s.color = colour;
+        var t = Last(button); if (t != null) t.style.color = colour;
+    }
+
+    // the last text under an element
+    internal static TextElement Last(VisualElement e)
+    {
+        for (int i = e.hierarchy.childCount - 1; i >= 0; i--)
+        {
+            var c = e.hierarchy[i]; var t = Last(c) ?? c.TryCast<TextElement>();
+            if (t != null) return t;
+        }
+        return null;
+    }
+
+    // In the bar FM leaves empty over the pop-up; without that bar FM's own lines stay where they are
+    internal static bool Title(VisualElement inside, VisualElement fm, string title, string rest)
+    {
+        VisualElement up = inside;
+        for (int i = 0; up != null && up.name != "CardController" && i < 40; i++) up = up.hierarchy.parent;
+        var bar = up?.name == "CardController" ? up.Q("TitleHeader", (string)null) : null;
+        if (bar == null) return false;
+        var row = bar.Q(TitleName, (string)null);
+        if (row == null)
+        {
+            row = new VisualElement { name = TitleName, pickingMode = PickingMode.Ignore };
+            var s = row.style; s.position = Position.Absolute; s.left = 20f; s.top = 0f; s.bottom = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+            bar.hierarchy.Add(row);
+            KeyFindings.Lbl(row, title, 20f, Strong, true);
+            var r = KeyFindings.Lbl(row, rest, 14f, Soft); r.style.marginLeft = 14f; r.style.marginTop = 3f;
+        }
+        var second = row.hierarchy[1].TryCast<Label>();
+        if (second != null && second.text != rest) second.text = rest;
+        if (fm != null) fm.style.display = DisplayStyle.None;
+        return true;
+    }
+
+    // "A v B - League - date": with the result in place of the v, when it is the match on the page behind
+    private static string WithScore(string line)
+    {
+        string home = "", away = ""; TextElement result = null;
+        foreach (var o in All.Values)
+            if (o.Kind == "zones" && o.Home != null && o.E.panel != null)
+            {
+                home = Dump.Plain(o.Home.text ?? ""); away = Dump.Plain(o.Away?.text ?? "");
+                VisualElement up = o.Tile;
+                for (int i = 0; up != null && i < 40 && result == null; i++) { if (up.name == "GridLayoutElementContent") { for (int k = 0; up != null && k < 14 && result == null; k++) { up = up.hierarchy.parent; result = up?.Q(Prefix + "result", (string)null)?.TryCast<TextElement>(); } break; } up = up.hierarchy.parent; }
+            }
+        return LastMatchPlan.Match(line, home, away, Dump.Plain(result?.text ?? ""));
+    }
+
+    // ---- a fault: the graph stays FM's; after a few, the whole page ----
+    private static void Fault(string where, Exception x)
+    {
+        if (_faults++ < 6) Out.Line($"lastmatch: {where}: {Settings.FirstLine(x.Message)}");
+        if (_faults == 6) Out.Line("lastmatch: left to FM for this session");
+    }
+
+    private static void AllBack()
+    {
+        foreach (var g in All.Values)
+            try
+            {
+                if (g.Hid) g.E.style.opacity = StyleKeyword.Null;
+                g.Plot?.RemoveFromHierarchy();
+                g.Say?.RemoveFromHierarchy();
+                if (g.Fm != null) g.Fm.style.opacity = StyleKeyword.Null;
+            }
+            catch { }
+        All.Clear();
+    }
+}
