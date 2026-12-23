@@ -113,4 +113,21 @@ public class AnswersTests
         s.Clear();
         Assert.False(s.Look(2, t += F));
     }
+
+    // his 0.12.0 log, 23 Dec 04:49:56: what FM left out in a reading that isn't kept is waited for the next time
+    [Fact]
+    public void What_a_reading_that_is_not_kept_learned_is_forgotten()
+    {
+        Answers.Forget();
+        var known = Page("p", 1, "Name", "Never"); known.In("Name");
+        for (float t = 0; !known.Settled(t, true, 3); t += F) { }
+        var a = Page("p", 1, "Name", "Never", "Attributes", "Milestones"); a.In("Name");
+        for (float t = 0; !a.Settled(t, true, 3); t += F) { }
+        Assert.Equal((3, 2), a.Of(new[] { "Name", "Attributes", "Milestones", "Not asked" }));
+        a.Unlearn();
+        var b = Page("p", 1, "Name", "Never", "Attributes", "Milestones"); b.In("Name"); b.In("Attributes");
+        Assert.False(b.Settled(0, true, 3));
+        b.In("Milestones");
+        Assert.True(b.Settled(F, true, 3));   // "Never" was known before, and still is
+    }
 }

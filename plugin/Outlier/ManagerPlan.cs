@@ -41,6 +41,7 @@ internal static class ManagerPlan
         public (int Year, int Month, int Day) Today, Born;
         public bool Nation;               // the job is with a national team
         public List<Star> Eleven;         // the best of those they managed; null: not read yet
+        public bool ElevenOpen;           // FM was asked for it and didn't answer
         public List<string> Led = new();  // the seasons it is from
         public bool LeagueAssists;        // their assists are those in the league
         public (int Year, int Month, int Day) JobFrom;   // the day the present job began (their history with FM)
@@ -51,6 +52,40 @@ internal static class ManagerPlan
         public string Contract => Nation ? "NationalTeamContract." : "FullContract.";
         public string Team => Text(Contract + "MainTeam.Name");
     }
+
+    // ---- a reading that is not kept ------------------------------------------------------------------------------------------
+
+    // What FM answers only with names beside the ask (you, your team, a gender, a job, a kind: Fm Skin/tools/fm-names/
+    // reference-contexts.txt), and the players bought and sold, which stayed away with them. After a Continue FM left all of
+    // these unanswered for 20 s and more, and answered the rest as ever (Nathan's 0.12.0 session, 23 Dec 04:49:56): a profile
+    // with a name and a job history, and no attributes, milestones, people, records or best eleven.
+    internal static readonly string[] NeedNames =
+    {
+        "JobType", "JobString", "ShortTermPlanListCount", "LongTermPlanListCount", "NumberOfPlayersBought", "NumberOfPlayersSold", "NumberOfPlayersReleased",
+        "AttributesCoaching", "AttributesCoachingMental", "AttributesCoachingKnowledge",
+        "TotalTransferFeesIn", "TotalTransferFeesOut", "HighestFeeSpent", "HighestFeeReceived", "TotalAgentFees",
+        "HighestNationalityRanking", "HighestNationRanking", "HighestContinentRanking", "HighestWorldRanking", "NumberOfClubsManaged", "NumberOfNationsManaged",
+        "TotalGamesPlayed", "TotalGamesWon", "TotalGamesDrawn", "TotalGamesLost", "TotalGoalsFor", "TotalGoalsAgainst", "ClubTotalLeagueWins", "TotalCupsWins", "ClubTotalNoPromotions", "ClubTotalNoRelegations",
+        "LongestTimeAtClub", "ClubManagedLongestPeriod", "CareerMilestones.MilestoneList", "HumanRelationshipPeopleCombinedList", "Division.CurrentStage.LeagueTable",
+    };
+
+    // FM left most of them open. A few always can be: FM has no figure for some managers.
+    internal static bool Hollow(Answers a) => a.Of(NeedNames) is var (asked, open) && asked >= 4 && open * 2 > asked;
+
+    // Most of what an earlier reading of the same manager had is not in this one: answered, but with nothing.
+    internal static bool Lost(Facts was, Facts now)
+    {
+        var parts = new Func<Facts, bool>[]
+        {
+            f => f.Coaching.Count > 0, f => f.Mental.Count > 0, f => f.Knowledge.Count > 0, f => f.Feats.Count > 0, f => f.Ties.Count > 0, f => f.Career.Count > 0, f => f.Seasons.Count > 0,
+            f => f.Num("TotalGamesPlayed") > 0, f => f.Num("NumberOfClubsManaged") > 0, f => f.Text("TotalTransferFeesIn") != "", f => f.Text("LongestTimeAtClub") != "",
+        };
+        var had = parts.Where(p => p(was)).ToList();
+        return had.Count >= 4 && had.Count(p => !p(now)) * 2 > had.Count;
+    }
+
+    internal const float AgainAfter = 20f;   // seconds until such a manager is read again
+    internal const int AgainMost = 3;        // times
 
     // ---- the parts of a column --------------------------------------------------------------------------------------------
 
@@ -110,7 +145,7 @@ internal static class ManagerPlan
         var l = new List<Bit> { Head("All-time best XI") };
         if (f.Eleven == null || f.Eleven.Count == 0)
         {
-            l.Add(new Bit { Kind = K.Lines, A = f.Eleven == null ? "Reading the best eleven of each season" : "FM has no best eleven for the seasons they were in charge".Replace("they were", f.Own ? "you were" : "they were") });
+            l.Add(new Bit { Kind = K.Lines, A = f.ElevenOpen ? "FM hasn't answered about the best eleven yet" : f.Eleven == null ? "Reading the best eleven of each season" : "FM has no best eleven for the seasons they were in charge".Replace("they were", f.Own ? "you were" : "they were") });
             return l;
         }
         string whose = f.Own ? "Your best" : "Their best", since = (f.Led.FirstOrDefault() ?? "").Trim();
@@ -212,27 +247,37 @@ internal static class ManagerPlan
         return y >= 100 ? y : y < 60 ? 2000 + y : 1900 + y;
     }
 
-    // Adds up each season's kinds of competition. FM may have a row of them all together among them: it is known by its figures,
-    // which are the other rows' sum in every season there is, and is not counted a second time. Friendlies don't count.
+    // What each season's kinds of competition come to for the club. FM has a row of the club's games together among them ("Overall
+    // (Club)": league, cups and continental, not the friendlies and the national team's games that have rows too), and where there
+    // is one it is the answer. It is known by its name, else by its figures: in every season there is, they are the sum of the same
+    // other rows. (0.11 and 0.12 looked for the sum of all other rows, found none, and counted nearly everything twice.) Without
+    // such a row the others are added up, those for the club's own games.
     internal static void Add(List<Spell> seasons)
     {
-        static double[] Of(Comp c) => new[] { Or0(c.Starts), Or0(c.Subs), Or0(c.Goals), Or0(c.Assists) };
-        static bool Together(List<Comp> l, int i)
-        {
-            if (i < 0) return false;
-            var sum = new double[4];
-            for (int k = 0; k < l.Count; k++) if (k != i) { var v = Of(l[k]); for (int j = 0; j < 4; j++) sum[j] += v[j]; }
-            return Of(l[i]).SequenceEqual(sum);
-        }
+        static double[] Of(Comp c) => c == null ? new double[4] : new[] { Or0(c.Starts), Or0(c.Subs), Or0(c.Goals), Or0(c.Assists) };
+        static string Key(Spell s, int i) => s.Rows[i].Kind != "" ? s.Rows[i].Kind : "#" + i;   // FM lists the kinds in one order
+        static Comp Row(Spell s, string key) { for (int i = 0; i < s.Rows.Count; i++) if (Key(s, i) == key) return s.Rows[i]; return null; }
+        static bool Other(string kind) => new[] { "friendl", "non comp", "non-comp", "international" }.Any(w => kind.Contains(w, StringComparison.OrdinalIgnoreCase));
         var many = seasons.Where(s => s.Rows.Count > 1).ToList();
-        var ways = many.SelectMany(s => s.Rows).Select(r => r.Kind).Where(k => k != "").Distinct().Select(k => (Func<Spell, int>)(s => s.Rows.FindIndex(r => r.Kind == k))).ToList();
-        ways.Add(s => s.Rows.Count - 1);
-        ways.Add(_ => 0);
-        var all = many.Count == 0 ? null : ways.FirstOrDefault(w => many.All(s => Together(s.Rows, w(s))));
+        var kinds = many.SelectMany(s => s.Rows.Select((_, i) => Key(s, i))).Distinct().Take(10).ToList();
+        string all = kinds.FirstOrDefault(k => k.StartsWith("overall", StringComparison.OrdinalIgnoreCase));
+        if (all == null)
+        {
+            var of = kinds.Select(k => many.Select(s => Of(Row(s, k))).ToList()).ToList();
+            double Games(int k) => of[k].Sum(v => v[0] + v[1]);
+            bool Sum(int k)
+            {
+                for (int some = 1; some < 1 << kinds.Count; some++)
+                    if ((some & 1 << k) == 0 && Enumerable.Range(0, many.Count).All(y => Enumerable.Range(0, 4).All(j => of[k][y][j] == Enumerable.Range(0, kinds.Count).Sum(x => (some & 1 << x) != 0 ? of[x][y][j] : 0)))) return true;
+                return false;
+            }
+            int most = Enumerable.Range(0, kinds.Count).Where(k => Games(k) > 0).OrderByDescending(Games).Take(3).Where(Sum).DefaultIfEmpty(-1).First();
+            if (most >= 0) all = kinds[most];
+        }
         foreach (var s in seasons)
         {
-            int skip = s.Rows.Count > 1 && all != null ? all(s) : -1;
-            var l = s.Rows.Where((r, i) => i != skip && !(r.Kind.Contains("friendl", StringComparison.OrdinalIgnoreCase)) && !double.IsNaN(r.Starts)).ToList();
+            var l = s.Rows.Where((r, i) => Key(s, i) == all && !double.IsNaN(r.Starts)).Take(1).ToList();
+            if (l.Count == 0) l = s.Rows.Where((r, i) => Key(s, i) != all && !Other(r.Kind) && !double.IsNaN(r.Starts)).ToList();
             if (l.Count == 0) continue;
             s.Starts = l.Sum(r => r.Starts); s.Games = s.Starts + l.Sum(r => Or0(r.Subs)); s.Goals = l.Sum(r => Or0(r.Goals)); s.Assists = l.Sum(r => Or0(r.Assists));
         }

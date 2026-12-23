@@ -409,6 +409,35 @@ public class ManagerPlanTests
         Assert.Equal((20d, 1d, true), (l[0].Games, l[0].Assists, double.IsNaN(l[1].Games)));
     }
 
+    // The rows of three seasons as FM gave them in 0.12.0 (its log, 23 Dec 04:30): the last is the club's games together, and is not
+    // the sum of all the others, for friendlies and the national team stand among those.
+    private static List<Spell> Real(Func<string, string> named = null) => Added(new[]
+    {
+        Year(2031, Kind("League", 27, 6, 0, 8), Kind("Non Competitive", 5, 0, 1, 2), Kind("Cup", 4, 1, 0, 1), Kind("Continental", 15, 2, 2, 2), Kind("International", 0, 0, double.NaN, double.NaN), Kind("Overall (Club)", 46, 9, 2, 11)),
+        Year(2032, Kind("League", 17, 16, 1, 6), Kind("Non Competitive", 3, 0, 1, 1), Kind("Cup", 2, 2, 0, 0), Kind("Continental", 6, 14, 1, 5), Kind("International", 1, 1, 0, 0), Kind("Overall (Club)", 25, 32, 2, 11)),
+        Year(2033, Kind("League", 4, 1, 0, 0), Kind("Non Competitive", 0, 2, 1, 0), Kind("Cup", 1, 0, 0, 0), Kind("Continental", 2, 1, 0, 0), Kind("International", 0, 4, 0, 0), Kind("Overall (Club)", 7, 2, 0, 0)),
+    }.Select(y => { foreach (var r in y.Rows) r.Kind = named?.Invoke(r.Kind) ?? r.Kind; return y; }).ToArray());
+
+    [Fact]
+    public void A_season_counts_the_clubs_games_once_and_no_others()
+    {
+        // by the row's name, by its figures alone (another language, or no names), and without such a row
+        foreach (var l in new[] { Real(), Real(k => "x" + k.Length), Real(_ => "") })
+            Assert.Equal(new[] { (55d, 46d, 2d, 11d), (57d, 25d, 2d, 11d), (9d, 7d, 0d, 0d) }, l.Select(s => (s.Games, s.Starts, s.Goals, s.Assists)));
+        var without = Real(); without.ForEach(s => s.Rows.RemoveAt(5)); Add(without);
+        Assert.Equal(new[] { (55d, 11d), (57d, 11d), (9d, 0d) }, without.Select(s => (s.Games, s.Assists)));
+        // the row of all together not answered in one season: that season from its parts
+        var part = Real(); part[1].Rows[5].Starts = double.NaN; Add(part);
+        Assert.Equal((57d, 11d), (part[1].Games, part[1].Assists));
+        // FM's best eleven counts what is in it, be it all of his games or those he started
+        var m = Of(121, 4);
+        Assert.Equal("121 same", Assist(m, Real(), null, 2026));
+        Assert.Equal((121d, 4d, 22d), (m.Games, m.Goals, m.Assists));
+        m = Of(78, 4);
+        Assert.Equal("78 same, starts only", Assist(m, Real(), null, 2026));
+        Assert.Equal((78d, 4d, 22d), (m.Games, m.Goals, m.Assists));
+    }
+
     [Fact]
     public void Assists_are_of_the_seasons_FMs_own_games_are_of()
     {
@@ -557,4 +586,65 @@ public class ManagerPlanTests
     [InlineData("All Time", 2026, 7, 0, 0, false)]
     public void A_season_counts_when_they_had_the_club_for_most_of_it(string season, int y, int m, int ty, int tm, bool yes) =>
         Assert.Equal(yes, InCharge(season, (y, m, 1), ty == 0 ? default : (ty, tm, 1)));
+
+    // ---- a reading that is not kept -----------------------------------------------------------------------------------------------
+
+    private static Answers Reading(string asked, string open)
+    {
+        Answers.Forget();
+        var a = new Answers("reading");
+        var gone = open.Split(' ').ToHashSet();
+        foreach (var k in asked.Split(' ')) { a.Sent(k); if (!gone.Contains(k)) a.In(k); }
+        return a;
+    }
+
+    private const string First = "UniqueId IsClubManager Name Age Personality StaffHistory JobHistory ManagerKnownFor JobType JobString ShortTermPlanListCount LongTermPlanListCount NumberOfPlayersBought NumberOfPlayersSold NumberOfPlayersReleased AttributesCoaching AttributesCoachingMental AttributesCoachingKnowledge",
+        Rest = "TotalTransferFeesIn TotalTransferFeesOut HighestFeeSpent HighestFeeReceived TotalAgentFees HighestNationalityRanking HighestNationRanking HighestContinentRanking HighestWorldRanking NumberOfClubsManaged NumberOfNationsManaged TotalGamesPlayed TotalGamesWon TotalGamesDrawn TotalGamesLost TotalGoalsFor TotalGoalsAgainst ClubTotalLeagueWins TotalCupsWins ClubTotalNoPromotions ClubTotalNoRelegations LongestTimeAtClub ClubManagedLongestPeriod HumanTotalCareerEarnings HumanTotalGameDays PlayerBiographyDescriptionHeader PlayerBiographyDescriptionBody CareerMilestones.MilestoneList HumanRelationshipPeopleCombinedList Division.CurrentStage.LeagueTable LeaguePosition";
+
+    [Theory]
+    // his 0.12.0 log, 23 Dec 04:49:56 and 04:49:57 (JobType and JobString: one of the two asked came)
+    [InlineData(First, "ShortTermPlanListCount LongTermPlanListCount NumberOfPlayersBought NumberOfPlayersSold NumberOfPlayersReleased AttributesCoaching AttributesCoachingMental AttributesCoachingKnowledge", true)]
+    [InlineData(Rest, "TotalTransferFeesIn TotalTransferFeesOut HighestFeeSpent HighestFeeReceived TotalAgentFees HighestNationalityRanking HighestNationRanking HighestContinentRanking HighestWorldRanking NumberOfClubsManaged NumberOfNationsManaged TotalGamesPlayed TotalGamesWon TotalGamesDrawn TotalGamesLost TotalGoalsFor TotalGoalsAgainst ClubTotalLeagueWins TotalCupsWins ClubTotalNoPromotions ClubTotalNoRelegations LongestTimeAtClub ClubManagedLongestPeriod CareerMilestones.MilestoneList HumanRelationshipPeopleCombinedList Division.CurrentStage.LeagueTable", true)]
+    // every other reading in his logs so far: all in, or the attributes missing (0.10.16 to 0.10.22), or the league's table (0.10.16)
+    [InlineData(First, "", false)]
+    [InlineData(Rest, "", false)]
+    [InlineData(First, "JobType AttributesCoaching AttributesCoachingMental AttributesCoachingKnowledge", false)]
+    [InlineData(Rest, "Division.CurrentStage.LeagueTable", false)]
+    // what needs no names says nothing about it
+    [InlineData("UniqueId Name Age Personality StaffHistory", "Age Personality StaffHistory", false)]
+    public void A_reading_FM_left_mostly_open_is_known(string asked, string open, bool want) => Assert.Equal(want, Hollow(Reading(asked, open)));
+
+    [Fact]
+    public void A_reading_that_lost_most_of_what_was_there_is_known()
+    {
+        Facts Full()
+        {
+            var f = new Facts();
+            f.Coaching.Add(new Attr()); f.Mental.Add(new Attr()); f.Knowledge.Add(new Attr()); f.Feats.Add(new Feat()); f.Ties.Add(new Tie()); f.Career.Add(new Job()); f.Seasons.Add(new Season());
+            f.N["TotalGamesPlayed"] = 22; f.N["NumberOfClubsManaged"] = 1; f.T["TotalTransferFeesIn"] = "\u00a310M"; f.T["LongestTimeAtClub"] = "7 years";
+            return f;
+        }
+        Assert.False(Lost(Full(), Full()));
+        var now = new Facts(); now.Career.Add(new Job()); now.Seasons.Add(new Season());   // as FM's silence left it
+        Assert.True(Lost(Full(), now));
+        now = Full(); now.Ties.Clear(); now.Feats.Clear();
+        Assert.False(Lost(Full(), now));
+        Assert.False(Lost(new Facts(), new Facts()));   // a manager there is little of
+        var few = new Facts(); few.Career.Add(new Job()); few.Seasons.Add(new Season());
+        Assert.False(Lost(few, new Facts()));
+    }
+
+    [Fact]
+    public void No_answer_about_the_best_eleven_is_not_none()
+    {
+        var f = new Facts { Settled = true, Own = true };
+        string Says() => Columns(f, true, () => { })[1].Single(b => b.Kind == K.Lines).A;
+        Assert.Equal("Reading the best eleven of each season", Says());
+        f.ElevenOpen = true;
+        Assert.Equal("FM hasn't answered about the best eleven yet", Says());
+        f.Eleven = new();
+        Assert.Equal("FM hasn't answered about the best eleven yet", Says());
+        f.ElevenOpen = false;
+        Assert.Equal("FM has no best eleven for the seasons you were in charge", Says());
+    }
 }

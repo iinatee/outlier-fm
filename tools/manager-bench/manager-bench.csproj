@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the plugin's own ManagerPage.cs (who is read when, what is on show) without the game: Stand.cs stands in for FM's values and
+       elements, and FM can be told to leave unanswered what is asked with names beside it, as it did on 23 Dec 2026 after a Continue.
+       dotnet run -c Release (in this folder) -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><NoWarn>CS0649;CS0414;CS0169;CS8632;CS0660;CS0661</NoWarn><DefineConstants>$(DefineConstants);BENCH</DefineConstants></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../plugin/Outlier/ManagerPage.cs;../../plugin/Outlier/ManagerPlan.cs;../../plugin/Outlier/Answers.cs;../../plugin/Outlier/TransferPlan.cs;../../plugin/Outlier/ContractPlan.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/OppLeague.cs;../../plugin/Outlier/OfferFigures.cs;../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/Scale.cs;../../plugin/Outlier/DealRule.cs;../../plugin/Outlier/Ratings.cs;../../plugin/Outlier/ClubInk.cs" />
+  </ItemGroup>
+</Project>
