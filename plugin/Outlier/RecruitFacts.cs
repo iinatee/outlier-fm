@@ -26,6 +26,7 @@ internal sealed class Prospect
     public int Score = -1, Peers, Days = -1, Suitors = -1;         // Days: since the last report; Suitors: clubs watching
     public int[] Pct = Array.Empty<int>(), W = Array.Empty<int>(); // percentile a measure (-1 none), and the position's weights
     public bool Ours, Injured, LoanIn, LoanOut, Listed, Scouted, Renewed, Leaving;   // Scouted: a scout is on it now
+    public readonly List<Named> Clubs = new();                     // the clubs after the player, as far as FM names them
     public object Tag;                                             // FM's player, for RecruitRead
     public string NoData = "";                                     // why there is no score, where it is known: "Too few minutes"
 
@@ -54,14 +55,20 @@ internal sealed class Hunt { public int Mask = -1;             // the positions 
 }
 internal sealed class Spotter { public readonly Named P = new(); public readonly List<string> On = new(); public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }   // On: the focuses FM names; Tasks: how many, -1 not known
 
-// A deal under way
+// A transfer offer, in or out (Nathan 23 Dec 2026 04:51 "one place where I can easily access, manage and negotiate all incoming and
+// outgoing transfer offers")
 internal sealed class Dealing
 {
     public readonly Prospect P = new();
-    public readonly Named Club = new();
+    public readonly Named Club = new();                            // the other club
+    public string Id = "";                                         // FM's number of the offer: the same one in two of FM's lists is one offer
     public bool In, Answer;                                        // Answer: it waits for ours
-    public string Fee = "", FeeMore = "", Kind = "", Status = "", Offer = "", Talks = "";   // Offer, Talks: FM's links to them
-    public double Sum = double.NaN;
+    public int Code;                                               // FM's number for how far it is (RecruitRule.Where), 0: not said
+    public string Fee = "", FeeMore = "", Kind = "", Status = "", Length = "";
+    public bool Loan;
+    public double Sum = double.NaN, Wage = double.NaN;             // Wage: what the player is to cost us, a week
+    public readonly List<(string What, string Much)> Terms = new();   // every fee, clause and option of it, in FM's words
+    public object Tag;                                             // FM's offer, for its buttons
 }
 
 // A club that looks for a player like ours (TransferRoom)
@@ -82,6 +89,7 @@ internal sealed class Recruiting
 {
     public string Club = "", Formation = "", Season = "";
     public string[] Measures = Array.Empty<string>();              // what each percentile of a player is of
+    public readonly Named Us = new() { Kind = 1 };                 // our club, with its badge
     public object ClubRef, TeamRef;                                // FM's own, for FM's buttons
     public (int Year, int Month, int Day) Today;
     public readonly Purse Purse = new();
@@ -106,6 +114,7 @@ internal sealed class RecruitView
     public By From = By.None;                                      // None: all
     public int Against;                                            // which of ours the pizza is over
     public bool ByStars;                                           // the plot's scale
+    public string Offer = "", Show = "";                           // Deals: the offer (Id), and which are listed: all, "need", "in", "out"
 }
 
 // The positions of a pitch, by FM's bits for them

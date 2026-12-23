@@ -376,19 +376,82 @@ internal static class RecruitRule
     internal static string Upper(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
     internal static string Aone(string one) => ("aeio".IndexOf(one[0]) >= 0 ? "an " : "a ") + one;
 
-    // ---- deals -----------------------------------------------------------------------------------------------------------------------------
+    // ---- transfer offers -------------------------------------------------------------------------------------------------------------------
 
-    internal static readonly string[] Stages = { "Offer", "Fee agreed", "Contract", "Done" };
+    internal static readonly string[] Stages = { "Offer", "Fee agreed", "Contract", "Joins" };
 
-    // From FM's words for it, and whether the talks with the player are open
-    internal static int Stage(string status, bool talks)
+    // How far an offer is. Step: into Stages. Over: nothing more comes of it. Says: what is happening, in a sentence; Next: what is to
+    // happen after that, or whose turn it is
+    internal sealed class Track { public int Step; public bool Over; public string Says = "", Brief = "", Next = ""; }
+
+    // By FM's number for it (1, 2 made and waiting, 3 accepted, 4 to 6 turned down, called off or withdrawn, 8 terms being talked, 9 work permit
+    // asked for, 10 contract sent, 11 contract agreed, 12 a move to come, 13 contract turned down, 14 no work permit), whatever the game's
+    // language; by its words where it gives no number
+    internal static Track Where(Dealing d, string opens = "")
+    {
+        string c = d.Club.Is ? d.Club.Name : "the club", C = Upper(c);
+        Track R(int step, string says, string brief = "", string next = "", bool over = false) => new() { Step = step, Says = says, Brief = brief == "" ? says : brief, Next = next, Over = over };
+        string joins = d.In ? "The player joins" : "The player leaves", when = opens.StartsWith("Opens ", StringComparison.Ordinal) ? $"{joins} when the window opens on {opens.Substring(6)}" : $"{joins} as soon as it is signed";
+        switch (d.Code)
+        {
+            case 1: case 2:
+                if (d.Answer) return R(0, d.In ? $"{C} answered with new terms" : $"{C} made you an offer", d.In ? "New terms from the club" : "They made you an offer", d.In ? "Take the new terms, or ask for others" : "Accept it, ask for more, or turn it down");
+                return R(0, $"Waiting for {c} to answer", "Waiting for the club to answer", d.In ? "If the club says yes, you agree a contract with the player" : "If the club says yes, it agrees a contract with the player");
+            case 3: return d.In ? R(1, $"{C} said yes to the fee", "The club said yes to the fee", "Agree a contract with the player") : R(1, $"You said yes to {c}", "You said yes to the fee", "The club agrees a contract with the player");
+            case 8: return R(2, d.In ? "You are in contract talks with the player" : $"{C} and the player are in contract talks", d.In ? "In contract talks" : "Club and player in contract talks", when);
+            case 9: return R(2, "Waiting for a work permit", "", when);
+            case 10: return R(2, "Waiting for the player to answer the contract", "Waiting for the player to answer", when);
+            case 11: return R(3, "The player said yes to the contract", "The player said yes", when);
+            case 12: return R(3, "Everything is agreed", "", when);
+            case 13: return R(2, "The player said no to the contract", "The player said no", "", true);
+            case 14: return R(2, "No work permit was given", "", "", true);
+            case 4: case 5: case 6: return R(0, d.Status != "" ? Upper(d.Status) : "The offer is off the table", "", "", true);
+        }
+        int step = Stage(d.Status);
+        return R(step, d.Answer ? (d.In ? $"{C} answered with new terms" : $"{C} made you an offer") : d.Status != "" ? Upper(d.Status) : "Under way", d.Answer ? (d.In ? "New terms from the club" : "They made you an offer") : "", "");
+    }
+
+    // From FM's words for it alone
+    internal static int Stage(string status)
     {
         string s = (status ?? "").ToLowerInvariant();
         bool Has(params string[] w) => w.Any(x => s.Contains(x));
         if (Has("complete", "confirmed", "signed", "agreed to join", "will join", "future transfer")) return 3;
         if (Has("contract", "terms", "medical", "work permit", "personal")) return 2;
-        if (talks) return 2;
         return Has("accepted", "fee agreed", "agreed") ? 1 : 0;
+    }
+
+    // Offers as they are listed: those that need an answer first, then the furthest on, those that came to nothing last
+    internal static List<Dealing> Ordered(IEnumerable<Dealing> l) => l.OrderBy(d => Where(d).Over).ThenByDescending(d => d.Answer).ThenByDescending(d => Where(d).Step).ThenByDescending(d => double.IsNaN(d.Sum) ? 0 : d.Sum).ToList();
+    // All the offers for one player together (Nathan 23 Dec 05:07 "I need to see all of the offers for each single player at once")
+    internal sealed class Batch { public string Key = ""; public bool In, Answer; public Prospect P; public List<Dealing> Offers; }
+    internal static List<Batch> ByPlayer(IEnumerable<Dealing> l)
+    {
+        var r = new List<Batch>();
+        foreach (var d in Ordered(l))
+        {
+            var b = r.Find(x => x.In == d.In && (ReferenceEquals(x.P, d.P) || Same(x.P, d.P)));
+            if (b == null) r.Add(b = new Batch { Key = (d.In ? "in:" : "out:") + (d.P.Id != "" ? d.P.Id : d.P.Known ? d.P.P.Name : d.Id), In = d.In, P = d.P, Offers = new() });
+            b.Offers.Add(d); b.Answer |= d.Answer;
+        }
+        return r;
+    }
+    internal static List<Dealing> Alive(Recruiting f) => f.Deals.Where(d => !Where(d).Over).ToList();
+
+    // The fee beside what the player is worth: good for us or not
+    internal static (string Word, Tone Tone) Fee(Dealing d)
+    {
+        double lo = d.P.Lo, hi = double.IsNaN(d.P.Hi) ? d.P.Lo : d.P.Hi;
+        if (double.IsNaN(lo)) lo = hi;
+        if (d.Loan || double.IsNaN(d.Sum) || double.IsNaN(lo)) return ("", Tone.None);
+        return d.Sum < lo * 0.995 ? ("Below value", d.In ? Tone.Great : Tone.Bad) : d.Sum > hi * 1.005 ? ("Above value", d.In ? Tone.Weak : Tone.Great) : ("In line with value", Tone.None);
+    }
+
+    // What one offer does to the money, on its own. Wage: what the player is paid today, where no contract is agreed yet
+    internal static (double Budget, double Wages) Does(Dealing d, Purse p)
+    {
+        double keeps = double.IsNaN(p.KeepsPercent) ? double.NaN : p.KeepsPercent / 100, wage = double.IsNaN(d.Wage) ? d.P.Wage : d.Wage;
+        return (d.Loan ? double.NaN : d.In ? -d.Sum : d.Sum * keeps, d.In ? -wage : wage);
     }
 
     internal static string AllThrough(int n) => n switch { 0 => "What your deals will do", 1 => "If it goes through", 2 => "If both go through", _ => n < 10 ? $"If all {Count(n).ToLowerInvariant()} go through" : $"If all {n} go through" };
@@ -396,10 +459,10 @@ internal static class RecruitRule
     // The squad once every deal is done, at the position most of them are about
     internal static (Need At, int Now, int After, double AgeNow, double AgeAfter)? Effect(Recruiting f)
     {
-        var at = f.Deals.Select(d => (D: d, N: Posn.Nearest(f.Needs, d.P.Mask, Posn.Parse(d.P.Words)))).Where(x => x.N != null).GroupBy(x => x.N).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key.Urgency).FirstOrDefault();
+        var at = Alive(f).Select(d => (D: d, N: Posn.Nearest(f.Needs, d.P.Mask, Posn.Parse(d.P.Words)))).Where(x => x.N != null).GroupBy(x => x.N).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key.Urgency).FirstOrDefault();
         if (at == null) return null;
         var here = Here(at.Key);
-        var after = here.Where(p => !at.Any(x => !x.D.In && Same(x.D.P, p))).Concat(at.Where(x => x.D.In).Select(x => x.D.P)).ToList();
+        var after = here.Where(p => !at.Any(x => !x.D.In && Same(x.D.P, p))).Concat(at.Where(x => x.D.In).Select(x => x.D.P)).GroupBy(p => p.Id == "" ? p.P.Name : p.Id).Select(g => g.First()).ToList();
         static double Mean(List<Prospect> l) { var a = l.Where(p => !double.IsNaN(p.Age)).Select(p => p.Age).ToList(); return a.Count == 0 ? double.NaN : a.Average(); }
         return (at.Key, here.Count, after.Count, Mean(here), Mean(after));
     }
