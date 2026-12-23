@@ -9,12 +9,16 @@ namespace Outlier;
 
 // What Outlier draws on the talks pages (drawings v6, Nathan's pick of 22 Dec 2026 19:04): the player beside ours of the
 // position with FM's own ability stars, the verdict with the facts it comes from, the key figures over them, and what the deal
-// does to the budgets. Negotiation.cs says what stands in them and where; DealRule.cs judges.
+// does to the budgets. Negotiation.cs says what stands in them and where; DealRule.cs judges. The lines are the player header's
+// (drawings v8, after Nathan's "in the player header style" of 23 Dec): a name at the left, its figure at the right, every
+// other line tinted, ratings in FM's pill.
 //
 // Every text is in FM's own font (its class "sitext" on the box: what is in it inherits it).
 internal static class DealView
 {
     internal static readonly Color Range = Hex(0x6F93BD), Hair = Hex(0xE3E8EE, 0.055f);
+    private static readonly Color Tinted = Hex(0x9DB9DA, 0.075f);   // the player header's (.olr-neg-odd, .olr-ov-band)
+    private const float Side = 12;                                  // how far it reaches past the text on both sides
     private static readonly Color Rail = Hex(0x2B3644), Mark = Hex(0xAEB9C6), Step = Hex(0x2F3A48);
 
     // the verdicts' colours are the data's own scale, so they follow the colours picked in the Data Hub
@@ -55,6 +59,28 @@ internal static class DealView
         return e;
     }
 
+    // a line of its own: every other one has the tint
+    private static VisualElement Banded(VisualElement parent, float h, bool tinted)
+    {
+        var r = Row(parent);
+        var s = r.style;
+        s.height = h; s.flexShrink = 0; s.alignItems = Align.Center; s.marginLeft = -Side; s.marginRight = -Side; s.paddingLeft = Side; s.paddingRight = Side;
+        if (tinted) { s.backgroundColor = Tinted; Radius(r, 4); }
+        return r;
+    }
+
+    // a rating as FM shows one: in a pill of its colour, with the edge in full
+    private static void Pill(VisualElement parent, string text, Color col)
+    {
+        var e = new VisualElement { pickingMode = PickingMode.Ignore };
+        var s = e.style;
+        s.width = 42; s.height = 19; s.flexShrink = 0; s.alignItems = Align.Center; s.justifyContent = Justify.Center;
+        s.backgroundColor = new Color(col.r, col.g, col.b, 0.4f);
+        Border(e, 1, new Color(col.r, col.g, col.b, 0.85f)); Radius(e, 9.5f);
+        parent.Add(e);
+        Line(e, text, 13, Color.white, true);
+    }
+
     // ---- FM's ability stars ---------------------------------------------------------------------------------------------------
 
     // FM's own pictures, by its own classes. stars: half stars from 0 to 10, the least and the most the player is thought to be
@@ -79,8 +105,8 @@ internal static class DealView
 
     internal struct Cell
     {
-        public string Text; public Color Col; public bool Bold; public DealRule.Stars Stars;
-        public Cell(string text, Color? col = null, bool bold = false) { Text = string.IsNullOrEmpty(text) ? "-" : text; Col = Text == "-" ? Muted : col ?? KeyFindings.Text; Bold = bold; Stars = default; }
+        public string Text; public Color Col; public bool Bold, Rating; public DealRule.Stars Stars;
+        public Cell(string text, Color? col = null, bool bold = false) { Text = string.IsNullOrEmpty(text) ? "-" : text; Col = Text == "-" ? Muted : col ?? KeyFindings.Text; Bold = bold; Rating = false; Stars = default; }
         public Cell(DealRule.Stars stars) : this("") { Stars = stars; }
         public string Key => Stars.Known ? Stars.Key : Text + Col.GetHashCode();
     }
@@ -122,6 +148,7 @@ internal static class DealView
         {
             at.Clear();
             if (c.Stars.Known) { Stars(at, c.Stars); return; }
+            if (c.Rating && c.Text != "-") { Pill(at, c.Text, c.Col); return; }
             var l = Lbl(at, c.Text, 14, c.Col, c.Bold);
             l.style.unityTextAlign = TextAnchor.MiddleRight; l.style.whiteSpace = WhiteSpace.NoWrap;
             if (at.ClassListContains("olr-cut")) Clip(l); else l.style.flexShrink = 0;
@@ -134,11 +161,9 @@ internal static class DealView
             _title = Lbl(head, "", 16, Text, true); Clip(_title);
             _right = Line(head, "", 13, Muted); _right.style.marginLeft = 16;
             var body = Row(all);
-            for (int i = 0; i < rows.Count + (none == "" ? 0 : 1); i++)
-            {
-                var line = Bit(body, 0, LabelsH + i * RowH, 0, 1, Hair, 0);
-                line.style.width = StyleKeyword.Auto; line.style.right = 0;
-            }
+            void Under(float x, float y, float h, Color c, float r) { var e = Bit(body, x, y, 0, h, c, r); e.style.width = StyleKeyword.Auto; e.style.right = x; }
+            Under(0, LabelsH, 1, Hair, 0);
+            for (int i = 1; i < rows.Count + (none == "" ? 0 : 1); i += 2) Under(-Side, LabelsH + i * RowH, RowH, Tinted, 4);
             VisualElement Column(float w)
             {
                 var c = new VisualElement();
@@ -214,10 +239,10 @@ internal static class DealView
         if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, size, Tint(v.Tone), v.Steps > 0);
         if (both) Line(right, also, size, Tint(DealRule.Tone.Bad), true).style.marginLeft = 4;
         float labels = lines.Any(l => l.Label.Length > 8) ? 98 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
+        int n = 0;
         foreach (var l in lines)
         {
-            var r = Row(all);
-            r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.borderTopWidth = 1; r.style.borderTopColor = Hair;
+            var r = Banded(all, height, n++ % 2 == 1);
             Line(r, l.Label, 14, Soft).style.width = labels;
             Strip(r, strip, l.Dot, l.Ticks, l.Lo, l.Hi);
             var fact = Fill(Lbl(r, l.Fact, 14, Text));
@@ -332,10 +357,11 @@ internal static class DealView
         Line(head, title, 16, Text, true);
         var a = Lbl(head, against, 13, Muted);
         Clip(a); a.style.marginLeft = 10; a.style.marginBottom = 1;
+        int n = 0;
         foreach (var f in figures)
         {
-            var r = Row(all);
-            r.style.height = 26; r.style.maxHeight = 34; r.style.flexGrow = 1; r.style.flexShrink = 0; r.style.alignItems = Align.Center;   // they share what a taller card leaves
+            var r = Banded(all, 22, n++ % 2 == 1);
+            r.style.maxHeight = 34; r.style.flexGrow = 1;   // they share what the card leaves
             Fill(Lbl(r, f.Label, 14, Soft)).style.marginRight = 12;
             Strip(r, w, f.Pct / 100.0 ?? double.NaN, f.Ours.Where(o => o.Pct != null).Select(o => o.Pct.Value / 100.0).ToList(), double.NaN, double.NaN);
             var v = Line(r, f.Value, 14, Color.white, true);
@@ -354,17 +380,14 @@ internal static class DealView
         return all;
     }
 
-    // a fact among FM's own in the player's report: its name over it, more: what it comes to, behind it
-    internal static void Fact(VisualElement box, string name, string value, Color col, string more)
+    // a fact among FM's own in the player's report, on a line that is there (.olr-neg-fact). more: what it comes to, before it
+    internal static void Fact(VisualElement box, string name, string value, Color col, string more, bool rating = false)
     {
         var all = Plain(box);
-        Lbl(all, name, 13, Soft).style.height = 19;
-        var r = Row(all);
-        r.style.alignItems = Align.FlexEnd;
-        Lbl(r, value, 16, col, true);
-        if (more == "") return;
-        var l = Lbl(r, more, 13, Muted);
-        l.style.marginLeft = 7; l.style.marginBottom = 1; l.style.whiteSpace = WhiteSpace.NoWrap;
+        all.style.flexGrow = 1; all.style.flexDirection = FlexDirection.Row; all.style.alignItems = Align.Center;
+        Line(all, name, 14, Soft).style.flexGrow = 1;
+        if (more != "") Line(all, more, 13, Muted).style.marginRight = 8;
+        if (rating) Pill(all, value, col); else Line(all, value, 15, col, col != Text && col != Muted);
     }
 
     private static string Figured(string value, int? pct) => pct is { } p ? $"{value}  \u00b7  {Tip.Ord(p)}" : value;
@@ -392,17 +415,23 @@ internal static class DealView
         Bar(all, i, bad, good, 6).style.marginTop = 6;
     }
 
-    // Under a budget on the transfer page, where FM has what is left now: the bar, then what is left after it
-    internal static void Budget(VisualElement box, BudgetRule.Impact i, string words, Func<Tip.Info> tip, Color bad, Color good)
+    // The second half of a budget's line on the transfer page, whose first has FM's amount of what is left now: what is left after
+    // the offer, with a bar of it. i: null for a budget the offer has no part in. halves: false gives FM's amount the whole line
+    internal static void Budget(VisualElement box, BudgetRule.Impact i, bool halves, string words, Func<Tip.Info> tip, Color bad, Color good)
     {
-        if (!i.Known) return;
-        var all = Sheet(box);
-        all.style.marginTop = -3; all.style.marginRight = 14;   // FM's amount has room of its own under it
-        Bar(all, i, bad, good, 4);
-        var row = Row(all);
-        row.style.height = 18; row.style.marginTop = 1; row.style.alignItems = Align.Center;
-        Line(row, i.ThenText, 14, i.Over ? bad : i.Frees ? good : Color.white, true).style.marginRight = 5;
-        Line(row, words, 13, i.Over ? bad : Soft);
+        var b = box.style;
+        b.display = halves ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : DisplayStyle.None;   // (shown by the skin, on these pages only)
+        b.width = new StyleLength(new Length(50, LengthUnit.Percent)); b.flexShrink = 0; b.alignSelf = Align.Stretch;
+        b.flexDirection = FlexDirection.Row; b.alignItems = Align.Center; b.marginLeft = Side; b.paddingLeft = Side;
+        if (!halves || i is not { Known: true }) return;
+        var line = Bit(box, 0, 6, 1, 0, Hex(0xE3E8EE, 0.2f), 0);
+        line.style.height = StyleKeyword.Auto; line.style.bottom = 6;
+        var all = Plain(box);
+        all.style.flexGrow = 1; all.style.flexDirection = FlexDirection.Row; all.style.alignItems = Align.Center;
+        Line(all, words, 14, Soft).style.marginRight = 12;
+        var bar = Bar(all, i, bad, good, 4);
+        bar.style.flexGrow = 1; bar.style.flexBasis = 0; bar.style.marginRight = 12;
+        Line(all, i.ThenBare, 15, i.Over ? bad : i.Frees ? good : Color.white, true);
         Tip.Add(all, (mouse, area) => tip());
     }
 
