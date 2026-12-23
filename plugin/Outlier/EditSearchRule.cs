@@ -80,7 +80,7 @@ internal static class EditSearchRule
     // The columns are all as wide, for every group: a line made once stays where it is and only says something else (a group opens
     // without anything being made or moved). A name longer than its column goes over two lines, and takes two places. Nothing scrolls:
     // the page scrolled away under the panel of 0.16 (Nathan 23 Dec 2026: "This can cause to scroll off the screen")
-    internal const float Size = 14f, Pad = 8f, RailW = 188f, RailRow = 26f, Widest = 300f, Least = 200f, Beside = 40f, Gap = 6f;   // Beside: a line's edge, padding and tick
+    internal const float Size = 14f, Pad = 8f, RailW = 204f, RailRow = 26f, Widest = 300f, Least = 200f, Beside = 40f, Gap = 6f;   // Beside: a line's edge, padding and tick
     internal const int Low = 8;                                  // lines a column has before a group takes a second one
     private static readonly (float RowH, float Text)[] Looks = { (26f, 14f), (24f, 14f), (22f, 13.5f), (20f, 12.5f) };
 
