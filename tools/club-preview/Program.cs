@@ -63,7 +63,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#7EA3CC" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#202B38")};border-radius:4px'><span style='text-align:center;font-size:15.5px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Text != null)
-        o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");
+        o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" + (b.Mid ? ";height:auto;top:50%;transform:translateY(-50%)" : "") : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");
     if (b.Kids != null) foreach (var k in b.Kids) Html(o, k, pics);
     o.Append("</div>");
 }

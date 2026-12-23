@@ -1299,7 +1299,7 @@ internal static class ManagerPage
                 at.Add(el);
                 var view = BindingUtils.GetViewKey(_at);
                 Bindings.Key key;
-                if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrknown"));
+                if (view.IsValid()) key = Fm.Child(view, "olrknown");
                 else { var span = Fm.Span("olrknown" + (++_seq)); key = Fm.B.Create(ref span); }
                 var name = Fm.Span("binding");
                 Fm.B.Set(ref key, ref name, Fm.AsTyped(item));
