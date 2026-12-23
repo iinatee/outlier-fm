@@ -50,23 +50,69 @@ public class RolePathRuleTests
     [InlineData(0.51f, -1, false)]      // in the middle: no side to be on
     public void OnTheSideHePlaysOn(float x, int side, bool turned) => Assert.Equal(turned, Turned(new[] { (x, 0.9f), (x, 0.2f) }, side));
 
+    private static float Bend((float X, float Y)[] w) => Enumerable.Range(1, w.Length - 2).Max(i =>
+        System.MathF.Abs(System.MathF.IEEERemainder(System.MathF.Atan2(w[i + 1].Y - w[i].Y, w[i + 1].X - w[i].X) - System.MathF.Atan2(w[i].Y - w[i - 1].Y, w[i].X - w[i - 1].X), 2 * System.MathF.PI)));
+
     [Fact]
-    public void FewerPointsButTheLastOne()
+    public void AWobbleGoesAndATurnStays()
     {
-        var way = Enumerable.Range(0, 101).Select(i => (0.5f, 1f - i / 100f)).ToArray();
-        var few = Thinned(way, 150, 231, 10);
-        Assert.InRange(few.Count, 20, 24);
-        Assert.Equal((75f, 0f), few[^1]);
-        Assert.Single(Thinned(new[] { (0.5f, 0.5f), (0.5f, 0.5f) }, 150, 231, 2));       // he stays: one place
+        // up 80, with a wobble of 2, then 60 to the right
+        var way = Enumerable.Range(0, 81).Select(i => (50f + (i % 8 < 4 ? 2f : 0f), 150f - i)).Concat(Enumerable.Range(1, 60).Select(i => (50f + i, 70f))).ToArray();
+        var clean = Clean(way, 4f);
+        Assert.Equal(way.Length, clean.Length);
+        Assert.Equal(way[0], clean[0]); Assert.Equal(way[^1], clean[^1]);
+        Assert.All(clean.Take(70), p => Assert.InRange(p.X, 49f, 53f));
+        for (int i = 2; i < 70; i++) Assert.True(clean[i].Y <= clean[i - 1].Y);                // he never goes back
+        Assert.Contains(clean, p => System.Math.Abs(p.X - 51) < 3 && System.Math.Abs(p.Y - 70) < 3);           // the corner is where it was
     }
 
     [Fact]
-    public void DashesGoRoundTheCorner()
+    public void CornersAreRoundAndHeIsOnTheLine()
     {
-        var d = Dashes(new List<(float, float)> { (0, 0), (6, 0), (6, 10) }, 4, 4);
-        Near(8, d.Sum(x => System.Math.Abs(x.B.X - x.A.X) + System.Math.Abs(x.B.Y - x.A.Y)));       // 0 to 4, then 8 to 12 of 16
-        Assert.Equal((0f, 0f), d[0].A); Assert.Equal((4f, 0f), d[0].B); Near(2, d[1].A.Y); Near(6, d[^1].B.Y);
+        var way = Enumerable.Range(0, 41).Select(i => (0f, 2f * i)).Concat(Enumerable.Range(1, 40).Select(i => (2f * i, 80f))).ToArray();
+        var (line, men) = Rounded(way);
+        Assert.Equal(way[0], line[0]); Near(80, line[^1].X); Near(80, line[^1].Y);
+        Assert.True(Bend(line) < 0.2f, $"{Bend(line)}");                                       // was a right angle, 1.57
+        Assert.Equal(way.Length, men.Length); Near(0, men[0].Y); Near(80, men[^1].X);
+        Assert.All(men, p => Assert.True(line.Min(q => System.MathF.Abs(p.X - q.X) + System.MathF.Abs(p.Y - q.Y)) < 1.6f));
     }
+
+    [Fact]
+    public void HeWaitsWhereHeWaited()
+    {
+        var (_, men) = Rounded(new[] { (0f, 0f), (0f, 30f), (0f, 30f), (0f, 30f), (0f, 60f) });
+        Assert.Equal(men[1], men[3]); Near(30, men[2].Y, 0.5f);
+    }
+
+    [Fact]
+    public void OneWhoStaysHasALineAndAPlace()
+    {
+        var one = Enumerable.Repeat((40f, 50f), 20).ToArray();
+        var (line, men) = Rounded(Clean(one, 4f));
+        Assert.All(line, p => Assert.Equal((40f, 50f), p)); Assert.All(men, p => Assert.Equal((40f, 50f), p));
+        Assert.Null(Points(line));
+        var on = Patch(line, 100, 100);
+        Assert.True(on[49 * 100 + 40] > 0.09f); Assert.Equal(0f, on[49 * 100 + 70]);
+    }
+
+    [Fact]
+    public void ThePatchIsSoftAtItsEdgeAndStrongerAtTheEnd()
+    {
+        var line = Enumerable.Range(0, 61).Select(i => (20f + i, 30f)).ToArray();
+        var on = Patch(line, 100, 80);
+        float At(int x, int y) => on[(79 - y) * 100 + x];                                       // its lowest row is first
+        Assert.InRange(At(20, 30), 0.09f, 0.16f); Assert.InRange(At(79, 30), 0.27f, 0.30f);
+        for (int x = 21; x < 80; x++) Assert.InRange(At(x, 30) - At(x - 1, 30), -0.001f, 0.01f);    // no seams
+        Assert.InRange(At(50, 44), 0.01f, At(50, 30) * 0.9f); Assert.Equal(0f, At(50, 47)); Assert.Equal(0f, At(98, 30));
+        Assert.True(on.All(v => v is >= 0 and <= 0.3001f));
+    }
+
+    [Theory]
+    [InlineData(75, 100, -1.5708f, 17)]        // room enough
+    [InlineData(12, 100, 3.14159f, 6)]         // at the line on the left (0.17: the arrow stood half out)
+    [InlineData(144, 100, 0f, 0)]
+    [InlineData(75, 10, -1.5708f, 4)]
+    public void TheArrowStaysOnThePitch(float x, float y, float way, float room) => Near(room, Room((x, y), way, 150, 231), 0.02f);
 
     [Fact]
     public void AnArrowOnlyForARun()

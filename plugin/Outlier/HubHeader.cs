@@ -19,7 +19,10 @@ namespace Outlier;
 internal static class HubHeader
 {
     private const string Button = "OlrDataHubButton";
-    private static readonly string[] Names = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis" };
+    // FM's seven parts by its own numbers, and Outlier's own (0.18: CompStats). In the bar ours stands after Player Analytics.
+    private static readonly string[] Parts = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis", "Competition Analytics|Competition" };
+    private static readonly int[] Whole_ = { 0, 1, 2, 3, CompStats.HubTab, 4, 5, 6 }, Seven = { 0, 1, 2, 3, 4, 5, 6 };
+    private static int[] _row = Seven;                   // the part of each tab in the bar
     private const float Whole = 42f, Thin = 8f, Settle = 0.6f;
 
     private static VisualElement _switch, _host, _header, _fill, _wash, _edge, _line;
@@ -61,12 +64,19 @@ internal static class HubHeader
         var sw = Expand.DataHubSwitch;
         if (sw == null || sw.panel == null) { if (_switch != null) Drop(); return; }
         if (_switch == null || _switch.Pointer != sw.Pointer) { Drop(); if (!Take(sw)) return; }
+        if (CompStats.HubOn && _slim)                                      // Outlier's own part lies over FM's, with a head of its own
+        {
+            if (!ClubStage.Showing(_host)) { _since = 0f; return; }
+            if (_since == 0f) _since = Time.realtimeSinceStartup;
+            if (!BarTabs.On && Time.realtimeSinceStartup - _since > Settle) CompStats.HubLeave(false);     // no tabs to leave it by
+            return;
+        }
         if (!sw.areAncestorsAndSelfDisplayed) { _since = 0f; return; }     // another page is over it: all stays as it is
         float now = Time.realtimeSinceStartup;
         if (_since == 0f) _since = now;
         int open = Expand.TabOnScreen();
-        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; BarTabs.Show(_host, Button, Names, open, Expand.Press); }
-        else if (open >= 0 && open != _open) { _open = open; BarTabs.Open(open); }
+        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => Parts[p]), Place(CompStats.HubOn ? CompStats.HubTab : open), i => Expand.Press(_row[i])); }
+        else if (open >= 0 && open != _open) { _open = open; BarTabs.Open(Place(open)); }
         // the row is asked for a moment before FM has written the page's name in the bar; if it never comes, FM's own tabs do
         bool slim = _tabsAsked && BarTabs.Can && (BarTabs.On || (_slim || !_plain) && now - _since < Settle);
         if (slim != _slim || !_slim && !_plain) { if (slim) Make(); else Back(); }
@@ -74,6 +84,19 @@ internal static class HubHeader
         Height(_open);
         Fill();
     }
+
+    private static int Place(int part) => Array.IndexOf(_row, part);
+    // The part whose name in the bar is at this point of the screen, or -1
+    internal static int TabAt(Vector2 pos) => BarTabs.At(pos) is >= 0 and var i && i < _row.Length ? _row[i] : -1;
+    // Outlier's own part: is the Data Hub on the screen with its tabs in the bar, and what holds FM's part, which is to make way
+    internal static bool Place(out VisualElement host, out VisualElement under)
+    {
+        host = _host; under = _switch?.hierarchy.parent;
+        return _slim && !_off && host?.panel != null && under != null && Array.IndexOf(_row, CompStats.HubTab) >= 0 && ClubStage.Showing(host);
+    }
+    internal static void Mine() { if (_switch != null) BarTabs.Open(Place(CompStats.HubTab)); }
+    // Which of FM's parts shows is looked at afresh
+    internal static void Again() { _open = -1; }
 
     private static bool Take(VisualElement sw)
     {
@@ -87,6 +110,7 @@ internal static class HubHeader
 
     private static void Drop()
     {
+        if (_switch != null) CompStats.HubGone();
         if (_header?.panel != null) try { Back(); } catch { }
         _switch = _host = _header = null;
         _slim = _tabsAsked = _plain = false;
@@ -98,8 +122,10 @@ internal static class HubHeader
     internal static void Turned(VisualElement sw, int part)
     {
         if (!_slim || _off || _switch == null || sw.Pointer != _switch.Pointer) return;
+        CompStats.HubTurned();
+        if (CompStats.HubOn) return;
         _open = part;
-        BarTabs.Open(part);
+        BarTabs.Open(Place(part));
         Height(part);
     }
 

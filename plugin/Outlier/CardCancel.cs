@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using FM.UI;
 using Il2CppInterop.Runtime;
 using SI.Bindable;
 using SI.UI;
@@ -15,6 +16,8 @@ namespace Outlier;
 // each by the way a press takes in FM itself: SIRadioButton.value (OnClickedOrSubmitted is that and nothing else), SIButton.
 // SimulateButtonClick, SIDropdown.TriggerSelectionEvent (FM's own next and previous call it on a closed one). Then it presses Done.
 // Another player chosen in the card's own list of positions starts afresh: Cancel is about the player on show.
+// Every way out by the mouse fades the whole card, its shade too, before FM is told to close it (Nathan 23 Dec 18:27: "the close could be
+// smoother"): FM takes a frame of 80 to 160 ms to close one (0.17's log), and with the card in view that frame was the jerk.
 // tactics.py (ways_out) leaves the button in the bar, unseen; it shows once this is at work, and FM's cross goes.
 internal static class CardCancel
 {
@@ -24,7 +27,7 @@ internal static class CardCancel
 
     private sealed class One
     {
-        public VisualElement Card, Button;
+        public VisualElement Card, Button, Done, Frame; public BaseCardTemplateImpl Fms;
         public bool Roles, Ready;
         public float From;
         public readonly CancelRule Rule = new();
@@ -37,10 +40,12 @@ internal static class CardCancel
         // putting back
         public bool Back, Told; public int Round, Looks; public float Since, Quiet, Shut; public string Last; public Label Word;
         public List<CancelRule.Choice> Asked = new();
+        // on its way out: how much of the fade is done, below 0 when it isn't going
+        public float Going = -1f; public bool Undo; public string Way;
     }
 
     private static readonly List<One> Cards = new();
-    private static int _errors, _lines, _met;
+    private static int _errors, _lines, _met, _shut;
     private static float _next;
 
     // from Fade, each time FM shows a card
@@ -56,14 +61,15 @@ internal static class CardCancel
     public static void Tick(float now)
     {
         if (Cards.Count == 0 || now < _next) return;
-        _next = Cards.Any(c => c.Back) ? 0 : now + 0.2f;                            // at work: every frame
+        _next = Cards.Any(c => c.Back || c.Going >= 0 || c.Shut > 0) ? 0 : now + 0.2f;      // at work: every frame
         for (int i = Cards.Count - 1; i >= 0; i--)
         {
             var c = Cards[i];
             try
             {
-                if (c.Card.panel == null) { if (now - c.From > 1f) { Drop(c); Cards.RemoveAt(i); } continue; }      // closed; not up yet
+                if (c.Card.panel == null) { if (now - c.From > 1f) { if (c.Shut > 0 && _shut++ < 4) Say($"{c.Way}: faded out, then FM closed it in {(now - c.Shut) * 1000:0} ms"); Drop(c); Cards.RemoveAt(i); } continue; }      // closed; not up yet
                 if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say($"no Cancel found on {(c.Roles ? "the roles" : "the instructions")} in 5 s"); Cards.RemoveAt(i); } }
+                else if (c.Going >= 0) Go(c, now);
                 else if (c.Back) PutBack(c, now);
                 else if (c.Shut > 0 && now - c.Shut > 1f) { c.Shut = 0; Hide(c, false); }      // FM didn't close it
             }
@@ -75,6 +81,9 @@ internal static class CardCancel
     {
         c.Button = c.Card.Q("OlrCancel", (string)null);
         if (c.Button == null) return false;
+        c.Done = c.Card.Q("OlrDone", (string)null);
+        for (var a = c.Button; a != null && a.Pointer != c.Card.Pointer; a = a.hierarchy.parent) if (a.ClassListContains("card-template-inner-frame")) { c.Frame = a; break; }
+        c.Fms = c.Card.Q("CardController", (string)null)?.TryCast<BaseCardTemplateImpl>();
         Action<PointerDownEvent> down = e => { try { Down(c, e); } catch (Exception x) { Fault(x); } };
         c.Down = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down); c.Keep.Add(down);
         c.Card.RegisterCallback(c.Down, TrickleDown.TrickleDown);                    // on its way down: before any part of the card hears of it
@@ -101,16 +110,34 @@ internal static class CardCancel
     // ours on the button itself would never be called. So the card hears the press first. While the choices are put back, no press counts
     private static void Down(One c, PointerDownEvent e)
     {
-        if (c.Back || c.Shut > 0) { e.StopImmediatePropagation(); return; }
-        if (e.target?.TryCast<VisualElement>() is not { } at || !Inside(at, c.Button)) { Press(c); return; }
+        if (c.Back || c.Shut > 0 || c.Going >= 0) { e.StopImmediatePropagation(); return; }
+        if (e.target?.TryCast<VisualElement>() is not { } at) { Press(c); return; }
+        bool cancel = Inside(at, c.Button), done = !cancel && c.Done != null && (Inside(at, c.Done) || Behind(c, at));
+        if (!cancel && !done) { Press(c); return; }
+        if (e.button != 0 && !cancel) return;                                        // FM's to answer
         e.StopImmediatePropagation();
         if (e.button != 0) return;
-        if (c.Told) { Close(c); return; }
-        c.Back = true; c.Round = c.Looks = 0; c.Last = null; c.Asked.Clear(); c.Quiet = c.Since = Time.realtimeSinceStartup; _next = 0;
-        Hide(c, true);
+        c.Undo = cancel && !c.Told; c.Way = cancel ? "Cancel" : Inside(at, c.Done) ? "Done" : "the screen behind"; c.Going = 0; _next = 0;
+        try { Fade.Cancel(c.Card); } catch { }
     }
 
-    // Out of sight at the press: what is put back needs no watching (Nathan 23 Dec 17:12: "Cancel is good, but slow"). It comes back if
+    // The screen behind the card: FM's shade is the card's own outermost part, as large as the screen, and a click on it closes the card
+    // (BaseCardTemplateImpl.m_clickableBackground), unless FM says it doesn't
+    private static bool Behind(One c, VisualElement at) =>
+        c.Frame != null && c.Fms != null && at.Pointer != c.Frame.Pointer && Inside(at, c.Fms) && Inside(c.Frame, at)
+        && !(c.Fms.m_content is { } own && Inside(at, own)) && !c.Fms.DisallowClickToClose;
+
+    // The fade, by frames (one long frame is not the whole of it); then what was pressed
+    private static void Go(One c, float now)
+    {
+        c.Going += Fade.Enabled ? PageReveal.Step(Time.unscaledDeltaTime) / CancelRule.FadeOut : 1f;
+        if (c.Going < 1f) { c.Card.style.opacity = CancelRule.Seen(c.Going); return; }
+        c.Going = -1f; Hide(c, true);
+        if (!c.Undo) { Close(c); return; }
+        c.Back = true; c.Round = c.Looks = 0; c.Last = null; c.Asked.Clear(); c.Quiet = c.Since = now;
+    }
+
+    // Out of sight before anything is put back: that needs no watching (Nathan 23 Dec 17:12: "Cancel is good, but slow"). It comes back if
     // something is left to say
     private static void Hide(One c, bool yes) { try { c.Card.style.opacity = yes ? 0f : StyleKeyword.Null; } catch { } }
 
@@ -124,7 +151,7 @@ internal static class CardCancel
     {
         try { if (c.Down != null) c.Card.UnregisterCallback(c.Down, TrickleDown.TrickleDown); } catch { }
         try { c.Word?.RemoveFromHierarchy(); } catch { }
-        if (c.Back || c.Shut > 0) Hide(c, false);
+        if (c.Back || c.Shut > 0 || c.Going >= 0) Hide(c, false);
         c.Down = null; c.Word = null; c.Keep.Clear(); c.Lists.Clear();
     }
 
@@ -265,7 +292,7 @@ internal static class CardCancel
     // by FM's own button for it
     private static void Close(One c)
     {
-        var b = c.Card.Q("OlrDone", (string)null)?.TryCast<SIButton>();
+        var b = c.Done?.TryCast<SIButton>();
         if (b == null) { Say("no Done button"); Hide(c, false); return; }
         c.Shut = Time.realtimeSinceStartup;
         b.SimulateButtonClick(false);

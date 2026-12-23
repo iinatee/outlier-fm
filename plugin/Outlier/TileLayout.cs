@@ -49,12 +49,25 @@ internal static class TileLayout
         return o;
     }
 
-    // A pitch of this shape as large as fits.
-    internal static (float W, float H) Fit(float w, float h, float ratio)
+    // A pitch of this shape as large as fits; where a tile is taller than that, the pitch may be drawn longer, down to 'least' of width
+    // to height, rather than leave the foot of the tile empty.
+    internal static (float W, float H) Fit(float w, float h, float ratio, float least = float.NaN)
     {
         w = Math.Max(1f, w); h = Math.Max(1f, h);
-        return w > h * ratio ? (MathF.Floor(h * ratio), MathF.Floor(h)) : (MathF.Floor(w), MathF.Floor(w / ratio));
+        if (w > h * ratio) return (MathF.Floor(h * ratio), MathF.Floor(h));
+        return (MathF.Floor(w), MathF.Floor(float.IsNaN(least) ? w / ratio : Math.Min(h, w / least)));
     }
+
+    // A graph on its way: between two places and sizes.
+    internal static Cell Between(Cell a, Cell b, float k) => new(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k, a.W + (b.W - a.W) * k, a.H + (b.H - a.H) * k);
+    internal static bool Near(Cell a, Cell b) => Math.Abs(a.X - b.X) < 0.5f && Math.Abs(a.Y - b.Y) < 0.5f && Math.Abs(a.W - b.W) < 0.5f && Math.Abs(a.H - b.H) < 0.5f;
+
+    // A move's time after one more frame.
+    internal const float Longest = 1f / 40f;
+    internal static float Run(float moved, float frame) => moved + Math.Clamp(frame, 0f, Longest);
+
+    // A graph that goes is out of sight in the first two fifths of the move.
+    internal static float Out(float from, float t) => Math.Max(0f, from * (1f - t / 0.4f));
 
     // Slow at the end: how far along a move is after t of its time.
     internal static float Ease(float t) { t = Math.Clamp(t, 0f, 1f); float u = 1f - t; return 1f - u * u * u; }

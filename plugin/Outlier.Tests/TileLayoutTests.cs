@@ -52,5 +52,36 @@ public class TileLayoutTests
     {
         Assert.Equal((320f, 200f), TileLayout.Fit(900, 200, 1.6f));
         Assert.Equal((320f, 200f), TileLayout.Fit(320, 900, 1.6f));
+        Assert.Equal((360f, 300f), TileLayout.Fit(360, 900, 1.6f, 1.2f));      // a tall tile: longer than its shape, never past 'least'
+        Assert.Equal((360f, 250f), TileLayout.Fit(360, 250, 1.6f, 1.2f));
+        Assert.Equal((320f, 200f), TileLayout.Fit(900, 200, 1.6f, 1.2f));
+    }
+
+    [Fact]
+    public void A_slow_frame_makes_a_move_longer_and_never_a_jump()
+    {
+        float moved = 0f, was = 0f; int frames = 0;
+        for (; moved < 0.26f; frames++)
+        {
+            moved = TileLayout.Run(moved, frames == 2 ? 0.2f : 1f / 60f);
+            float now = TileLayout.Ease(moved / 0.26f);
+            Assert.InRange(now - was, 0f, 0.26f);
+            was = now;
+        }
+        Assert.InRange(frames, 14, 17);
+        Assert.Equal(1f, TileLayout.Ease(moved / 0.26f));
+        Assert.Equal(0.1f, TileLayout.Run(0.1f, -1f));
+    }
+
+    [Fact]
+    public void A_press_in_the_middle_of_a_move_goes_on_from_what_is_seen()
+    {
+        var a = new TileLayout.Cell(0, 0, 1000, 400); var b = new TileLayout.Cell(500, 0, 500, 400); var c = new TileLayout.Cell(0, 400, 500, 400);
+        var mid = TileLayout.Between(a, b, 0.5f);
+        Assert.True(TileLayout.Near(mid, new TileLayout.Cell(250, 0, 750, 400)));
+        Assert.True(TileLayout.Near(TileLayout.Between(mid, c, 0f), mid));
+        Assert.True(TileLayout.Near(TileLayout.Between(mid, c, 1f), c));
+        Assert.False(TileLayout.Near(mid, b));
+        Assert.Equal(1f, TileLayout.Out(1f, 0f)); Assert.Equal(0f, TileLayout.Out(1f, 0.4f)); Assert.Equal(0f, TileLayout.Out(0.3f, 1f));
     }
 }

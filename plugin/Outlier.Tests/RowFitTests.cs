@@ -55,4 +55,15 @@ public class RowFitTests
         Assert.Equal(C + RowFit.Most, RowFit.Cell(C, G, A, 3, 889f));
         Assert.True(RowFit.Page(2061f, 733f)); Assert.False(RowFit.Page(1100f, 700f)); Assert.False(RowFit.Page(2061f, 400f));
     }
+
+    [Theory]
+    [InlineData(656f, 68)]      // Last Match under the thin head
+    [InlineData(606f, 61)]
+    [InlineData(640f, 66)]
+    [InlineData(500f, 66)]      // far too low: FM's rows, and it scrolls
+    public void Last_Match_never_scrolls_by_a_hair(float seen, int cell)
+    {
+        Assert.Equal(cell, RowFit.Whole(66, 16, 0, 8, seen));
+        if (cell != 66 || seen >= 640f) Assert.True(RowFit.High(cell, 16, 0, 8) <= seen);
+    }
 }

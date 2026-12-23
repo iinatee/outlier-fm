@@ -216,10 +216,15 @@
     margin-bottom: 0;
 }
 
-/* ---- back and forward, then the club's badge and name (Nathan, 23 Dec 17:12: "Switch club and navigation icons"), and a line as
-   high as the bar before the page's name, as after it; FM's strip of the club's colours was a sliver cut off beside the badge */
+/* ---- back and forward, then the club's badge and name (Nathan, 23 Dec 17:12: "Switch club and navigation icons"). FM's strip of the club's colours was a sliver cut off beside the badge */
 #PrimaryNavigationBarClubColours {
     display: none;
+}
+
+/* What is in the bar stands in the middle of what the club's strip leaves of it (Nathan, 23 Dec 18:27: "Club badge shouldn't be
+   touching the colour strip"), and all of it at one height ("all headers could look less floaty") */
+.olr-railed #MainNav {
+    padding-bottom: 2px;
 }
 
 .olr-crest.olr-crest {
@@ -228,8 +233,12 @@
     align-items: center;
     margin: 0;
     padding-right: 16px;
-    border-right-width: 1px;
-    border-color: #343D48;         /* FM's line between the page's name and its tabs */
+}
+
+.olr-crest .main-header-club-badge-large.main-header-club-badge-large,
+.olr-crest .main-header-club-badge-small.main-header-club-badge-small {
+    width: 40px;
+    height: 40px;
 }
 
 .olr-crest-club {
@@ -239,7 +248,8 @@
 
 .olr-crest-name {
     max-width: 240px;
-    margin-left: 8px;
+    margin-left: 10px;
+    translate: 0 1px;
     font-size: 14px;
     white-space: nowrap;
     overflow: hidden;
@@ -253,8 +263,8 @@
 
 /* ---- the page's name and its tabs, in the top bar */
 #MainNavigationBar .main-nav-secondary-bar.main-nav-secondary-bar {
-    height: 53px;
-    max-height: 53px;
+    height: 55px;                  /* down to the foot of the club's strip */
+    max-height: 55px;
     align-items: center;
 }
 
@@ -286,13 +296,34 @@
     overflow: hidden;
 }
 
+#MainNavigationBar #SecondaryNavigationBarTabs {
+    padding-left: 0;               /* the first tab's field begins at the line after the name */
+}
+
 #MainNavigationBar #EntityGradient {
     display: none;
 }
 
-/* the page's name: FM's box is 144 wide with the name at its right end, which left a hole before a short one */
+/* the page's name, in a field of its own down to the club's strip, between two lines. FM's box is 144 wide with the name at its
+   right end, which left a hole before a short one */
 #MainNavigationBar .main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default {
     width: auto;
+    height: 51px;
+    margin: 0;
+    padding: 0 0 0 14px;
+    background-color: #17202B;
+    border-left-width: 1px;
+    border-color: #343D48;         /* FM's line at its other end */
+}
+
+#MainNavigationBar #ViewedEntityTypeSwitch {
+    padding-right: 6px;            /* 14 with FM's own before the line */
+}
+
+/* FM's narrow letters stand 2 above the middle of their line */
+#MainNavigationBar #MainTabText,
+#MainNavigationBar #ViewedEntityTypeSwitch .thematic-xs {
+    translate: 0 2px;
 }
 
 /* News: the header is lower by the title it has lost (navigation.py, news_home): 24 letters' line and 16 under it */
@@ -300,7 +331,12 @@
     height: 132px;
 }
 
+/* a tab is as high as the bar. The open one is a field with a line on the club's strip, as the open page's row in the list has one
+   at its edge (Nathan, 23 Dec 18:27: "the underline is a little tight and all headers could look less floaty") */
 #MainNavigationBar .olr-nav-sub.olr-nav-sub {
+    height: 55px;
+    min-height: 55px;
+    max-height: 55px;
     margin: 0;
     padding: 0 13px;               /* a figure (injured, out on loan) stands in the right one: Rail.cs */
     background-color: rgba(0, 0, 0, 0);
@@ -308,14 +344,21 @@
     border-radius: 0;
 }
 
-/* the open tab's line: as wide as its words, and its arrow where it has one (navigation.py, tab_line) */
+#MainNavigationBar .olr-nav-sub.olr-nav-sub:hover {
+    background-color: rgba(156, 190, 228, 0.05);
+}
+
+#MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub.olr-nav-sub {
+    background-color: rgba(156, 190, 228, 0.1);
+}
+
 #MainNavigationBar .olr-tab-line.olr-tab-line {
     position: absolute;
-    left: 0;
-    right: 0;
+    left: -13px;
+    right: -13px;
     bottom: 0;
     width: auto;
-    height: 2px;
+    height: 3px;
     margin: 0;
 }
 

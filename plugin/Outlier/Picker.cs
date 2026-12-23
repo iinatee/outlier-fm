@@ -229,7 +229,7 @@ internal static class Picker
         {
             if (p.Switch == null || p.Page == null || p.Switch.Pointer != sw.Pointer) continue;
             int at;
-            try { at = sw.hierarchy.IndexOf(p.Page); } catch { continue; }
+            try { at = HubRule.Tab(p.Page.name, sw.hierarchy.IndexOf(p.Page)); } catch { continue; }
             if (at != index) continue;
             if (!visible && p.Bound && _boundNotes < 2) { p.HideIndex = index; p.HideAt = Time.realtimeSinceStartup; }
             if (!p.BandReady || p.Band == null) continue;
@@ -845,6 +845,7 @@ internal static class Picker
     private static readonly (float Font, int Rows, float MinH, bool Snug)[] Tries =
     {
         (11.5f, 2, 18f, false), (11.5f, 3, 15.5f, false), (11.5f, 3, 15.5f, true), (10.5f, 3, 14f, false), (10.5f, 3, 14f, true), (11.5f, 4, 15f, false), (10.5f, 4, 14f, false), (10.5f, 4, 14f, true),
+        (10.5f, 3, 12.5f, true),    // 0.18: rather a little close than the strip of buttons (Player Analytics, 0.17: 60 high)
     };
     private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
 
@@ -1491,12 +1492,13 @@ internal static class Picker
     // Which visuals are on. 0.7.68 (Nathan's 20:08 shot: every chip showed off and every count 0 while ten tiles
     // were on): the page is the truth. A visual is on when FM's grid shows its tile (by title). FM's switches in
     // Outlier's copy are used only before the page has been read, or for a visual whose tile title matches no name
-    // while some tile is unmatched; while the page can't be read (FM rebuilding its grid) the chips keep what they
+    // while some tile is unmatched (0.18: and only if as many are on as FM lists, for they can all be out of date; on Team and
+    // Player Analytics the page is TileRows' graphs, which go by the names FM's list has); while the page can't be read (FM rebuilding its grid) the chips keep what they
     // show. A chip just clicked keeps its new state until the page shows it (3 s at most). Logged once per tab: how
     // the page matched, and whether FM's switches in the copy disagreed with the page.
     private static void Sync(P p, float now)
     {
-        var shown = Sections.ShownTitles(p.Grid);
+        var shown = TileRows.Shown(p.Tab) ?? Sections.ShownTitles(p.Grid);
         int matched = 0, visuals = 0;
         foreach (var sec in p.Secs)
             if (!sec.Action)
@@ -1510,16 +1512,19 @@ internal static class Picker
         }
         // 0.17: none selected is kept away from FM's own set; should FM have pinned some after all, the page shows them again
         // (asked once the page's own presses are through: a switch may still say what it was)
-        if (TileRows.IsClear(p.Tab) && !p.Secs.Exists(s => s.Chips.Exists(c => now < c.HoldUntil)) && p.Cats != null && p.Cats.Exists(c => c.Items.Exists(i => i.Cb != null && Val(i.Cb))))
+        if (TileRows.IsClear(p.Tab) && now - p.BoundAt > 2f && !Held(p, now) && HubRule.Fits(Switched(p, out _), TileRows.Listed(p.Tab)))
             TileRows.Clear(p.Tab, false, true);
+        bool none = TileRows.IsClear(p.Tab);   // then no switch counts
+        if (none) page = false;
         if (page) p.PageSeen = true;
-        else if (p.PageSeen)
+        else if (p.PageSeen && !none)
         {
             // FM is rebuilding its grid (or a title is still filling): keep what the chips show; holds run out here
             foreach (var sec in p.Secs) foreach (var chip in sec.Chips) if (chip.HoldUntil > 0 && now >= chip.HoldUntil) chip.HoldUntil = 0;
             return;
         }
         bool unmatched = page && matched < shown.Count;   // some tile's title is no visual's name
+        bool fits = unmatched && HubRule.Fits(Switched(p, out _), TileRows.Listed(p.Tab) is var listed && listed > 0 ? listed : shown.Count);
         bool any = false, held = false;
         int differ = 0;
         foreach (var sec in p.Secs)
@@ -1528,8 +1533,8 @@ internal static class Picker
             bool changed = false;
             foreach (var chip in sec.Chips)
             {
-                bool copy = chip.It?.Cb != null && Val(chip.It.Cb);
-                bool v = page ? shown.Contains(chip.Norm) || unmatched && copy : copy;
+                bool copy = !none && chip.It?.Cb != null && Val(chip.It.Cb);
+                bool v = HubRule.Ticked(page, page && shown.Contains(chip.Norm), unmatched, copy, fits);
                 if (page && copy != v) differ++;
                 if (now < chip.HoldUntil)
                 {
@@ -1566,7 +1571,7 @@ internal static class Picker
         bool ok = fms && !want || Flip(p, chip, want, out how);
         if (_toggleNotes++ < 8) Note($"{p.Tab}: '{chip.Name}' turned {(want ? "on" : "off")}{how}");
         if (!ok) return;
-        Projection.PickerToggled();
+        Projection.PickerToggled(); TileRows.Pressed();
         Sections.Forget(p.Grid);
         Hold(chip, want, now);
         CountAll(p);
@@ -1577,8 +1582,24 @@ internal static class Picker
     private static bool Unpinned(P p)
     {
         if (p.Cats == null || p.Cats.Count == 0) return false;
-        foreach (var c in p.Cats) foreach (var it in c.Items) if (it.Cb == null || Val(it.Cb)) return false;
+        int on = Switched(p, out int all);
+        if (on < 0 || !HubRule.Own(on, all, TileRows.Listed(p.Tab)) || on > 0 && Held(p, Time.realtimeSinceStartup)) return false;
         foreach (var sec in p.Secs) if (!sec.Action) foreach (var c in sec.Chips) if (c.On) return true;
+        return false;
+    }
+
+    // How many of FM's switches are on; -1: some aren't there
+    private static int Switched(P p, out int all)
+    {
+        int on = all = 0;
+        if (p.Cats != null) foreach (var c in p.Cats) foreach (var it in c.Items) { all++; if (it.Cb == null) return -1; if (Val(it.Cb)) on++; }
+        return on;
+    }
+
+    // A press whose graph hasn't come or gone yet
+    private static bool Held(P p, float now)
+    {
+        foreach (var s in p.Secs) foreach (var c in s.Chips) if (now < c.HoldUntil) return true;
         return false;
     }
 
@@ -1650,7 +1671,7 @@ internal static class Picker
         }
         if (asked == 0) return;
         CountAll(p);
-        Projection.PickerToggled();
+        Projection.PickerToggled(); TileRows.Pressed();
         Sections.Forget(p.Grid);
         p.ListSig = null; p.Sig = null;
         if (_bulkNotes++ < 4) Note($"{p.Tab}: {(want ? "Select all" : "Deselect all")}: {done} of {asked} visuals turned {(want ? "on" : "off")} in {sw.Elapsed.TotalMilliseconds:0.0} ms");
@@ -1687,7 +1708,7 @@ internal static class Picker
         bool was = Val(it.Cb);
         try { it.Cb.SimulateCheckboxClick(); } catch (Exception e) { Note("toggle failed: " + e.Message); }
         if (Val(it.Cb) == was) { try { it.Cb.value = !was; } catch (Exception e) { Note("toggle by value failed: " + e.Message); } }
-        Projection.PickerToggled();
+        Projection.PickerToggled(); TileRows.Pressed();
         p.ListSig = null; p.Sig = null;
     }
 
