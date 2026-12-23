@@ -193,11 +193,11 @@ internal static class InstructionData
         for (int i = 0; i < nm; i++)
             if (w.W[i] != 0) rows.Add((League.Measures[i].Label, values[i], League.Pct(t, i, values[i], pool), i));
         var room = _host.contentRect;
-        float wide = room.width;
+        float wide = room.width + 2f * Past;
         // under its heading, no higher than the chart that fits the width needs
-        float high = Mathf.Max(Least, Mathf.Min(room.height - 26f - 34f - 4f, wide - 2f * 78f + 2f * 40f));
+        float high = Mathf.Max(Least, Mathf.Min(room.height - 26f - 34f - 4f, wide - 2f * 78f + 2f * 26f));
         var canvas = new VisualElement();
-        var cs = canvas.style; cs.width = wide; cs.height = high; cs.flexShrink = 0;
+        var cs = canvas.style; cs.width = wide; cs.height = high; cs.flexShrink = 0; cs.marginLeft = -Past;
         _panel.Add(canvas);
         // the labels keep about 78 units at either side and 24 above and below
         float r = Mathf.Min(high / 2f - 24f, wide / 2f - 78f);
@@ -223,7 +223,7 @@ internal static class InstructionData
         }
     }
 
-    private const float RowHigh = 21f;
+    private const float RowHigh = 20f, Past = 12f;       // the chart may use the card's own margin at either side: its labels need it
 
     private static VisualElement Of(VisualElement at, string name, string value, string rank, Color plain, Color lit, float size)
     {

@@ -63,9 +63,15 @@
     padding: 0 3px;
 }
 
+.olr-ti-small .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: 24px;
+    min-height: 24px;
+    margin: 0 0 3px 0;
+}
+
 .olr-ti-pairs .olr-ti-o.olr-ti-o.olr-ti-o {
-    margin: 0 4px 4px 0;
-    padding: 0 4px;
+    margin: 0 3px 3px 0;
+    padding: 0 3px;
 }
 
 .olr-out .olr-apply {
@@ -77,8 +83,8 @@
     align-items: stretch;
     justify-content: center;
     height: auto;
-    min-height: 50px;
-    margin: 0 0 6px 0;
+    min-height: 46px;
+    margin: 0 0 4px 0;
 }
 
 /* The same choices a second time, over the pitch and unseen (visibility, in the template): only the line of the one that is set shows.
@@ -166,12 +172,4 @@
 .olr-press.olr-press.olr-press:hover {
     border-color: #FFFFFF;
     background-color: rgba(255, 255, 255, 0.16);
-}
-
-/* The cross in the corner of these cards, nearly as large as the button beside it */
-.olr-own-card #close-button {
-    width: 40px;
-    height: 28px;
-    margin-top: 6px;
-    margin-bottom: -4px;
 }
