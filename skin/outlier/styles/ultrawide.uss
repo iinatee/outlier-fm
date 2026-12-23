@@ -241,12 +241,25 @@
   max-height: 132px;
 }
 
-/* Team/Player Analytics rows (olr-dh-rows) size to their tallest tile, no free space: 132 outright (the line frees 26.4) */
+/* Team/Player Analytics rows (olr-dh-rows) size to their tallest tile, no free space: given outright. 153 makes a
+   scatter's tile as high as a zone map's, so that rows are even (Nathan 23 Dec 16:13) */
 .olr-dh-rows .olr-nocaption .olr-scatter-chart {
-  min-height: 132px;
+  min-height: 153px;
+  max-height: 153px;
 }
 
-/* v1.0 21:9: every analytics row fills the page: FM's tiles grow up to 719.5 (two columns above), so rows of 1-3 line up. Lists
+/* in a row with a pizza (TileRows.cs) they take its height */
+.olr-dh-rows .olr-dh-tall .olr-nocaption .olr-scatter-chart {
+  min-height: 199px;
+  max-height: 199px;
+}
+
+/* room above the graphs for the list of visuals (Picker's band: a heading and three rows) */
+.olr-dh-scroll {
+  margin-top: 18px;
+}
+
+/* v1.0 21:9: every analytics row fills the page: fewer than a row holds grow up to 719.5. Lists
    inside the tiles (zone maps) keep their own width (third rule) */
 .olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view {
   min-width: 100%;
@@ -254,6 +267,20 @@
 
 .olr-dh-rows .virtualised-list__item.virtualised-list__item.virtualised-list__item {
   max-width: 719.5px;
+}
+
+/* a last row that ends early keeps the width of the full rows above it (TileRows.cs): (1,994 - 4 gaps of 15.75) / 5. The page
+   has 5 to a row beside the page list; 4 and 6 are for other widths */
+.olr-dh-rows .olr-dh-short5 .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+  max-width: 386.2px;
+}
+
+.olr-dh-rows .olr-dh-short4 .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+  max-width: 24.3%;
+}
+
+.olr-dh-rows .olr-dh-short6 .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+  max-width: 16.1%;
 }
 
 .olr-dh-rows .virtualised-list__item .virtualised-list__view.virtualised-list__view.virtualised-list__view {
