@@ -35,7 +35,9 @@ internal sealed class Bx
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
     public bool Scrolls;
-    public bool Lazy;                          // with Scrolls: its rows are made as they come into view (a list of hundreds)
+    // with Scrolls, a list of hundreds: Row says what stands in row i, from 0, and is asked only as that row comes near what is in view. Rows of RowH, one
+    // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)
+    public Func<int, Bx> Row; public int Rows; public float RowH; public ulong Holds;
     public List<TipSpot> Spots;                   // points in it to be pointed at: the nearest one within reach has its tip
     public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
     public FmAct Act;                          // one of FM's own buttons: fills the box
@@ -43,6 +45,8 @@ internal sealed class Bx
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+    // Everything in it, a list's rows made for the purpose: for the pictures and tests
+    public IEnumerable<Bx> Every() { if (Kids != null) foreach (var k in Kids) yield return k; if (Row != null) for (int i = 0; i < Rows; i++) yield return Row(i); }
 }
 
 internal sealed class TipSpot

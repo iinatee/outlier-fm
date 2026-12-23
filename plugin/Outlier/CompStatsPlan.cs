@@ -507,7 +507,7 @@ internal static class CompStatsPlan
             string c_ = on.Corners[i]; if (c_ == "") continue;
             float cw = Free(c_, 12.25f), cx = i % 2 == 0 ? L + 8 : R - 8 - cw, cy = i < 2 ? T0 + 2 : B - 21;
             // where somebody stands in the corner its words go a line or two further in; where that is taken too, they are left out
-            int k = 0; while (k < 4 && taken.Any(q => Hit(q, (cx, cy, cx + cw, cy + 19)))) { k++; cy += i < 2 ? 14 : -14; }
+            int k = 0; while (k < 4 && Taken(taken, (cx, cy, cx + cw, cy + 19))) { k++; cy += i < 2 ? 14 : -14; }
             if (k == 4) continue;
             taken.Add((cx, cy, cx + cw, cy + 19));
             s.Add(new Bx { X = cx, Y = cy, W = cw, H = 19, Text = c_, Size = 12.25f, Ink = Soft, Align = (sbyte)(i % 2 == 0 ? -1 : 1) });
@@ -521,7 +521,7 @@ internal static class CompStatsPlan
             foreach (var (qx, qy) in new[] { (p.PX + r, p.PY - hh / 2), (p.PX - r - nw, p.PY - hh / 2), (p.PX - nw / 2, p.PY - r - hh), (p.PX - nw / 2, p.PY + r), (p.PX + r - 4, p.PY - hh - 1), (p.PX + r - 4, p.PY + 1), (p.PX - r - nw + 4, p.PY - hh - 1), (p.PX - r - nw + 4, p.PY + 1), (p.PX - 8, p.PY + r), (p.PX - nw + 8, p.PY + r), (p.PX - 8, p.PY - r - hh), (p.PX - nw + 8, p.PY - r - hh) })
             {
                 var box = (qx, qy + 1, qx + nw, qy + hh - 1);
-                if (qx < L + 2 || qx + nw > R + 16 || qy < 0 || qy + hh > B || taken.Any(q => Hit(q, box))) continue;
+                if (qx < L + 2 || qx + nw > R + 16 || qy < 0 || qy + hh > B || Taken(taken, box)) continue;
                 at = (qx, qy); break;
             }
             bool plate = false;
@@ -532,6 +532,7 @@ internal static class CompStatsPlan
             s.Add(new Bx { X = nx, Y = ny, W = nw, H = hh, Text = name, Size = z, Ink = p.Ours ? teams ? OurTeam : OurMan : 0xD6DDE5, Bold = p.Ours, Link = p.Who, Align = (sbyte)(nx + nw / 2 < p.PX - 6 ? 1 : nx + nw / 2 > p.PX + 6 ? -1 : 0) });
         }
     }
+    private static bool Taken(List<(float L, float T, float R, float B)> all, (float L, float T, float R, float B) b) { for (int i = all.Count - 1; i >= 0; i--) if (Hit(all[i], b)) return true; return false; }
     private static bool Hit((float L, float T, float R, float B) a, (float L, float T, float R, float B) b) => a.L < b.R && a.R > b.L && a.T < b.B && a.B > b.T;
 
     // ---- players ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -696,33 +697,53 @@ internal static class CompStatsPlan
 
         // the rows, in order; colours by percentile
         float y0 = HeadH + HeadsH, room_ = h - 2 - y0 - FootH; const float rh = 33;
-        var list = t.Add(new Bx { X = 0, Y = y0, W = w - 2, H = room_, Scrolls = true, Lazy = true, Sig = $"{by.Id} {v.Up} {tab} {v.Pos} {v.Minutes} {teams}" });
-        var got = teams ? f.TeamGot : f.ManGot;
+        var got = teams ? f.TeamGot : f.ManGot; int n = cols.Count;
+        string which = $"{by.Id} {v.Up} {tab} {v.Pos} {v.Minutes} {teams}"; ulong holds = 14695981039346656037;
+        void Mix(ulong x) { holds = (holds ^ x) * 1099511628211; holds ^= holds >> 29; }
+        void MixD(double x) => Mix((ulong)BitConverter.DoubleToInt64Bits(x));
+        void MixW(Named x) { Mix((ulong)(x?.Name.GetHashCode() ?? 0)); Mix((ulong)((x?.Raw.Length ?? 0) * 2 + (x?.Ref != null ? 1 : 0))); }
+        for (int k = 0; k < n; k++) Mix(Missing(cols[k], got) ? 1u : 0u);
+        // what everybody has in each column, once: the order, the colours and the cells are all of these
+        double[] Of1<T>(T q, Func<T, CsFig, bool, double> value) { var o = new double[n]; for (int k = 0; k < n; k++) MixD(o[k] = value(q, cols[k].F, cols[k].Band == 1)); return o; }
+        static double[] Rising(IEnumerable<double> all) { var o = all.Where(d => !double.IsNaN(d)).ToArray(); Array.Sort(o); return o; }
+        int at_ = cols.IndexOf(by), count_; Func<int, Bx> row;
         if (teams)
         {
-            double V(CsTeam q, Col c) => Value(q, c.F, c.Band == 1);
-            var rows = Order(f.Teams.Where(q => q.Who.Is), q => V(q, by), q => q.Who.Name, v.Up, by.F.Low);
-            var pool = cols.Select(c => (IReadOnlyList<double>)f.Teams.Select(q => V(q, c)).Where(d => !double.IsNaN(d)).ToList()).ToArray();
-            for (int i = 0; i < rows.Count; i++)
+            var val = f.Teams.Where(q => q.Who.Is).Select(q => (Q: q, V: Of1(q, Value))).ToList();
+            var rows = Order(val, q => q.V[at_], q => q.Q.Who.Name, v.Up, by.F.Low);
+            foreach (var (q, _) in rows) { MixW(q.Who); MixD(q.Games); Mix(q.Ours ? 1u : 0u); }
+            var pool = new double[n][];
+            count_ = rows.Count;
+            row = i =>
             {
-                var q = rows[i]; var r = RowOf(list, i, w - 2, rh, q.Ours, OurTeam);
+                var (q, d) = rows[i]; var r = RowOf(i, w - 2, rh, q.Ours, OurTeam);
                 r.Add(new Bx { X = left - 6, Y = 6, W = 38, H = 22, Text = (i + 1).ToString(), Size = 12.5f, Ink = Mute, Align = 1 });
                 r.Add(new Bx { X = left + 42, Y = rh / 2 - 12, W = 24, H = 24, Badge = q.Who });
                 r.Add(new Bx { X = left + 42 + 34, Y = 6, W = 240, H = 22, Text = TeamName(q.Who, 240, 13.25f, q.Ours), Size = 13.25f, Ink = q.Ours ? OurTeam : Txt, Bold = q.Ours, Link = q.Who });
                 r.Add(new Bx { X = first - 74, Y = 6, W = 60, H = 22, Text = q.Games > 0 ? N(q.Games) : "-", Size = 13, Align = 1 });
-                Cells(r, cols, at, cw, k => V(q, cols[k]), k => pool[k], got);
-            }
+                Cells(r, cols, at, cw, d, k => pool[k] ??= Rising(val.Select(x => x.V[k])), got);
+                return r;
+            };
         }
         else
         {
-            double V(CsPlayer q, Col c) => Value(q, c.F, c.Band == 1);
-            var rows = Order(men, q => V(q, by), q => q.Who.Name, v.Up, by.F.Low);
             // against those of the same position who have played a third of the games: whoever is shown
-            double most = f.Players.Where(p => !double.IsNaN(p.Minutes)).Select(p => p.Minutes).DefaultIfEmpty(0).Max();
-            var peers = f.Players.Where(p => p.Who.Is && p.Pos != "" && (!f.Timed || Plays(p, 1, most))).GroupBy(p => p.Pos).ToDictionary(g => g.Key, g => cols.Select(c => (IReadOnlyList<double>)g.Select(q => V(q, c)).Where(d => !double.IsNaN(d)).ToList()).ToArray());
-            for (int i = 0; i < rows.Count; i++)
+            double most = f.Players.Where(p => !double.IsNaN(p.Minutes)).Select(p => p.Minutes).DefaultIfEmpty(0).Max(); bool timed = f.Timed;
+            var val = new Dictionary<CsPlayer, double[]>(f.Players.Count); var peers = new Dictionary<string, List<double[]>>();
+            foreach (var p in f.Players)
             {
-                var q = rows[i]; var r = RowOf(list, i, w - 2, rh, q.Ours, Dot);
+                if (!p.Who.Is) continue;
+                var d = val[p] = Of1(p, Value);
+                if (p.Pos == "" || timed && !Plays(p, 1, most)) { Mix(0); continue; }
+                if (!peers.TryGetValue(p.Pos, out var g)) peers[p.Pos] = g = new();
+                g.Add(d); Mix((ulong)p.Pos.GetHashCode());
+            }
+            var rows = Order(men, q => val[q][at_], q => q.Who.Name, v.Up, by.F.Low); var pool = new Dictionary<(string, int), double[]>();
+            foreach (var q in rows) { MixW(q.Who); MixW(q.Team?.Who); MixD(q.Minutes); Mix((ulong)q.Pos.GetHashCode() * 2 + (q.Ours ? 1u : 0u)); if (apps) MixD(Get(q.V, "apps")); }
+            count_ = rows.Count;
+            row = i =>
+            {
+                var q = rows[i]; var r = RowOf(i, w - 2, rh, q.Ours, Dot);
                 r.Add(new Bx { X = left - 6, Y = 6, W = 38, H = 22, Text = (i + 1).ToString(), Size = 12.5f, Ink = Mute, Align = 1 });
                 Man(r, face, rh / 2, 26 + 8 + FaceIcon + 6 + 226, q.Who, 26, 13.25f, q.Ours);
                 if (q.Team != null)
@@ -731,28 +752,32 @@ internal static class CompStatsPlan
                     if (q.Team.Who.Is) r.Add(new Bx { X = team + 34, Y = 6, W = 176, H = 22, Text = TeamName(q.Team.Who, 176, 13, q.Ours), Size = 13, Ink = q.Ours ? OurTeam : Txt, Bold = q.Ours, Link = q.Team.Who });
                 }
                 r.Add(new Bx { X = pos, Y = 6, W = 40, H = 22, Text = q.Pos, Size = 12.5f, Ink = Mute });
-                if (f.Timed || apps) r.Add(new Bx { X = pos + 40, Y = 6, W = 62, H = 22, Text = f.Timed ? N(q.Minutes) : N(Get(q.V, "apps")), Size = 13, Align = 1 });
-                Cells(r, cols, at, cw, k => V(q, cols[k]), k => peers.TryGetValue(q.Pos, out var g) ? g[k] : Array.Empty<double>(), got);
-            }
+                if (timed || apps) r.Add(new Bx { X = pos + 40, Y = 6, W = 62, H = 22, Text = timed ? N(q.Minutes) : N(Get(q.V, "apps")), Size = 13, Align = 1 });
+                Cells(r, cols, at, cw, val[q], k => pool.TryGetValue((q.Pos, k), out var g) ? g : pool[(q.Pos, k)] = peers.TryGetValue(q.Pos, out var l) ? Rising(l.Select(d => d[k])) : Array.Empty<double>(), got);
+                return r;
+            };
         }
+        t.Add(new Bx { X = 0, Y = y0, W = w - 2, H = room_, Scrolls = true, Sig = which, Row = row, Rows = count_, RowH = rh, Holds = holds });
         float kx = w - 18, ky = h - 2 - FootH + 7; string[] names = Scale.Percentiles.Names;
         for (int i = Scale.Steps - 1; i >= 0; i--) { float tw = Free(names[i], 12); kx -= tw; t.Add(new Bx { X = kx, Y = ky, W = tw, H = 21, Text = names[i], Size = 12, Ink = Soft }); kx -= 17; t.Add(new Bx { X = kx, Y = ky + 5, W = 11, H = 11, Fill = Scale.Percentiles.At(i), Round = 3 }); kx -= 14; }
         string key = teams ? "Colour: the share of the other teams it does better than. White: neither more nor less is better" : "Colour: the share of others in the same position in this competition the player does better than";
         t.Add(new Bx { X = 16, Y = ky, W = Math.Min(kx - 24, Free(key, 12.25f)), H = 21, Text = key, Size = 12.25f, Ink = Soft });
     }
-    private static Bx RowOf(Bx list, int i, float w, float rh, bool ours, uint tint)
+    private static Bx RowOf(int i, float w, float rh, bool ours, uint tint)
     {
-        var r = list.Add(new Bx { X = 0, Y = i * rh, W = w - 8, H = rh });
+        var r = new Bx { X = 0, Y = i * rh, W = w - 8, H = rh };
         if (ours) { r.Fill = tint; r.FillA = tint == Dot ? 0.07f : 0.12f; } else if (i % 2 == 1) { r.Fill = Line; r.FillA = 0.018f; }
         Hair(r, 0, 0, w - 8, 0.06f);
         return r;
     }
-    private static void Cells(Bx r, List<Col> cols, float[] at, float cw, Func<int, double> value, Func<int, IReadOnlyList<double>> group, HashSet<string> got)
+    // not in yet: nothing is said, rather than "-"
+    private static bool Missing(Col c, HashSet<string> got) => c.F.Key is not ("conv" or "sotp") && !Parts(c.F.Key).All(got.Contains);
+    private static void Cells(Bx r, List<Col> cols, float[] at, float cw, double[] value, Func<int, double[]> group, HashSet<string> got)
     {
         for (int k = 0; k < cols.Count; k++)
         {
-            var c = cols[k]; double d = value(k); int? pct = c.Band == 0 || c.F.Plain ? null : Percentile(d, group(k), c.F.Low);
-            r.Add(new Bx { X = at[k], Y = 6, W = cw - 4, H = 22, Text = double.IsNaN(d) && !Parts(c.F.Key).All(got.Contains) && c.F.Key is not ("conv" or "sotp") ? "" : Say(d, c.F, c.Band == 1), Size = 13, Ink = double.IsNaN(d) ? Mute : pct is { } p ? Scale.Band(p) : Txt, Bold = pct != null, Align = 1 });
+            var c = cols[k]; double d = value[k]; int? pct = c.Band == 0 || c.F.Plain ? null : Percentile(d, group(k), c.F.Low);
+            r.Add(new Bx { X = at[k], Y = 6, W = cw - 4, H = 22, Text = double.IsNaN(d) && Missing(c, got) ? "" : Say(d, c.F, c.Band == 1), Size = 13, Ink = double.IsNaN(d) ? Mute : pct is { } p ? Scale.Band(p) : Txt, Bold = pct != null, Align = 1 });
         }
     }
     // Best first (the least where less is better), those without a figure last whichever way round
@@ -766,5 +791,35 @@ internal static class CompStatsPlan
             int c = a.V.CompareTo(b.V); return c != 0 ? c * k : string.CompareOrdinal(a.N, b.N);
         });
         return l.Select(q => q.Q).ToList();
+    }
+
+    // Run once at the start screen on a thread of its own (Warm): a small made-up competition through every page, so that the first real one finds the
+    // code compiled. Returns the rows made
+    internal static int Exercise()
+    {
+        var f = new CsFacts { Comp = new Named("-") { Kind = 2 }, Table = true, TeamsIn = true, PlayersIn = true, Settled = true }; int n = 1;
+        foreach (string s in new[] { "Goals", "Expected Goals", "Shots", "Shots On Target %", "Key Passes", "Expected Assists", "Pass Completion %", "Progressive Passes", "Tackles Won", "Interceptions", "Possession Won", "Distance Covered" }) { f.ManBook.Add(n++, s); if (!s.Contains('%')) f.ManBook.Add(n++, s + " per 90"); f.TeamBook.Add(n++, s); }
+        f.TeamBook.Add(n++, "Conceded"); f.TeamBook.Add(n++, "Expected Goals Against"); f.TeamBook.Add(n, "Average Possession");
+        f.TeamGot.UnionWith(f.TeamBook.Figs.Keys); f.ManGot.UnionWith(f.ManBook.Figs.Keys);
+        for (int i = 0; i < 6; i++)
+        {
+            var t = new CsTeam { Who = new Named("Team " + i), Ours = i == 1, Pos = i + 1, Points = 9 - i, Games = 5 }; int k = 1;
+            foreach (string key in f.TeamBook.Figs.Keys) t.V[key] = 10 + (i * 7 + k++) % 11;
+            f.Teams.Add(t);
+            for (int j = 0; j < 8; j++)
+            {
+                var p = new CsPlayer { Who = new Named($"Player {i}{j}"), Team = t, Pos = Places[j], Minutes = 200 + 30 * j }; int q = 1;
+                foreach (string key in f.ManBook.Figs.Keys) p.V[key] = (i * 5 + j * 3 + q++) % 13;
+                f.Players.Add(p);
+            }
+        }
+        int made = 0;
+        for (int page = 0; page < 4; page++)
+        {
+            var v = new CsPick { Page = Math.Min(page, 2), FigTeams = page == 3 };
+            Needs(f, v, true); Needs(f, v, false);
+            foreach (var t in Build(f, v, 2061, 889).Kids) if (t.Kids != null) foreach (var l in t.Kids) for (int i = 0; l.Row != null && i < Math.Min(12, l.Rows); i++) { l.Row(i); made++; }
+        }
+        return made;
     }
 }

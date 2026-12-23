@@ -35,9 +35,9 @@ internal sealed class ClubView
     // A long list: its rows are made as they come near what is in view, a screen ahead
     private sealed class Later
     {
-        public ScrollView In; public VisualElement Home; public float H; public List<Bx> Rows; public int Next;
+        public ScrollView In; public VisualElement Home; public Bx List; public int Next;
         // rows come one under the other, so only their number in order is kept: scrolled far at once, those between are made on the way
-        public int To(float at) { int n = Next; float end = at + H * 1.6f; while (n < Rows.Count && Rows[n].Y < end) n++; return n; }
+        public int To(float at) => Math.Max(Next, Math.Min(List.Rows, (int)Math.Ceiling((at + List.H * 1.6f) / List.RowH)));
     }
 
     private static int _notes;
@@ -157,14 +157,14 @@ internal sealed class ClubView
         foreach (var t in _shown.Values)
             foreach (var l in t.Lazy)
             {
-                if (l.Next >= l.Rows.Count) continue;
+                if (l.Next >= l.List.Rows) continue;
                 int to = l.To(l.In.scrollOffset.y);
                 if (to <= l.Next) continue;
                 BlackBox.Made(_part);
                 long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * 3 / 1000.0);
                 do
                 {
-                    Make(t, l.Home, l.Rows[l.Next++]);
+                    Make(t, l.Home, l.List.Row(l.Next++));
                     while (t.Left.Count > 0) { var (into, b) = t.Left.Dequeue(); Make(t, into, b); }
                 } while (l.Next < to && Stopwatch.GetTimestamp() < until);
             }
@@ -204,6 +204,7 @@ internal sealed class ClubView
         if (b.Art != null) s.Append('a').Append(b.Art);
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic);
         if (b.Sig != null) s.Append('g').Append(b.Sig);
+        if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
         if (b.Do != null) s.Append('d').Append(b.Do);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
         if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
@@ -278,26 +279,26 @@ internal sealed class ClubView
             Mark(b.Pick, e, bar);
         }
         if (b.Lit) Lit(t, e, b);
-        if (b.Kids == null) return;
+        if (b.Kids == null && b.Row == null) return;
         var home = e;
         if (b.Scrolls)
         {
             var sv = new ScrollView(ScrollViewMode.Vertical);
             sv.style.width = b.W; sv.style.height = b.H;
             SlimScroll(sv);
-            float end = 0;
-            foreach (var k in b.Kids) end = Math.Max(end, k.Y + k.H);
+            float end = b.Rows * b.RowH;
+            if (b.Kids != null) foreach (var k in b.Kids) end = Math.Max(end, k.Y + k.H);
             home = sv.contentContainer;
             home.style.height = end; home.style.flexShrink = 0;
             e.Add(sv);
             t.Scroll = sv; t.List = b.Sig ?? "";
-            if (b.Lazy)
+            if (b.Row != null)
             {
-                var l = new Later { In = sv, Home = home, H = b.H, Rows = b.Kids };
+                var l = new Later { In = sv, Home = home, List = b };
                 t.Lazy.Add(l);
                 // as far as what the list it stands in for was scrolled to
                 float at = _shown.TryGetValue(t.Key, out var old) && old.Scroll != null && old.List == t.List ? old.Scroll.scrollOffset.y : 0;
-                for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, b.Kids[l.Next]));
+                for (int to = l.To(at); l.Next < to; l.Next++) t.Left.Enqueue((home, b.Row(l.Next)));
                 return;
             }
         }
