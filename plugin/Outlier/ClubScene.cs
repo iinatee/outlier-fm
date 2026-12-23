@@ -45,6 +45,19 @@ internal sealed class Bx
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+    // The whole of it k times as large. In a match FM has another scale (1.063 dots to a unit where the menus have 1.524: his log of 0.17, 23 Dec
+    // 2026), so a page laid out for the menus' units would be small print there. Outlines stay one unit wide.
+    internal Bx Zoom(float k)
+    {
+        if (k == 1) return this;
+        X *= k; Y *= k; W *= k; H *= k; Size *= k; Round *= k; TopW *= k; RowH *= k;
+        if (Draw is { } d) Draw = p => d(new Lens(p, k));
+        if (Spots != null) foreach (var s in Spots) { s.X *= k; s.Y *= k; }
+        if (Row is { } r) Row = i => r(i).Zoom(k);
+        if (Kids != null) foreach (var b in Kids) b.Zoom(k);
+        return this;
+    }
+
     // Everything in it, a list's rows made for the purpose: for the pictures and tests
     public IEnumerable<Bx> Every() { if (Kids != null) foreach (var k in Kids) yield return k; if (Row != null) for (int i = 0; i < Rows; i++) yield return Row(i); }
 }
@@ -87,6 +100,20 @@ internal interface IPen
     void Area(float[] xy, uint c, float a);
     void Disc(float x, float y, float r, uint c, float a);
     void Ring(float x, float y, float r, uint c, float a, float width);
+}
+
+// A drawing seen k times as large
+internal sealed class Lens : IPen
+{
+    private readonly IPen _p; private readonly float _k;
+    public Lens(IPen p, float k) { _p = p; _k = k; }
+    private float[] Of(float[] xy) { var o = new float[xy.Length]; for (int i = 0; i < o.Length; i++) o[i] = xy[i] * _k; return o; }
+    public void Rect(float x, float y, float w, float h, uint c, float a) => _p.Rect(x * _k, y * _k, w * _k, h * _k, c, a);
+    public void Line(float x0, float y0, float x1, float y1, uint c, float a, float width, bool dashed = false) => _p.Line(x0 * _k, y0 * _k, x1 * _k, y1 * _k, c, a, width * _k, dashed);
+    public void Path(float[] xy, uint c, float a, float width, bool closed = false) => _p.Path(Of(xy), c, a, width * _k, closed);
+    public void Area(float[] xy, uint c, float a) => _p.Area(Of(xy), c, a);
+    public void Disc(float x, float y, float r, uint c, float a) => _p.Disc(x * _k, y * _k, r * _k, c, a);
+    public void Ring(float x, float y, float r, uint c, float a, float width) => _p.Ring(x * _k, y * _k, r * _k, c, a, width * _k);
 }
 
 internal static class Sheet

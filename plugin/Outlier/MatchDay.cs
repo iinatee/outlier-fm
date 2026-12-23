@@ -92,7 +92,7 @@ internal static class MatchDay
     {
         public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
         public ClubView View; public int Which; public bool Home = true, Shown, Known;
-        public float From, W, H, Top, NextLook, DrawnAt, FadeFrom = -1f; public int Built = -1, Asked;
+        public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f; public int Built = -1, Asked;
         public Press Do;
         public bool Card => Which is LineUp or Table;
     }
@@ -202,6 +202,18 @@ internal static class MatchDay
 
     // ---- the page over FM's ---------------------------------------------------------------------------------------------------------------------------
 
+    // FM's scale changes as the match loads: its whole screen, 945 units high in the menus, is 1355 then, so all of FM's own is smaller
+    // print. The pages are laid out for the menus' units (w and h: how many of those there are) and drawn k times as large.
+    private const float Units = 945;
+    private static bool Measure(Page p, out float w, out float h, out float top, out float k)
+    {
+        bool good = Measure(p, out w, out h, out top); k = 1;
+        if (!good) return false;
+        float all = p.Panel.panel?.visualTree is { } root ? root.layout.height : 0;
+        if (all > 400 && Math.Abs(all / Units - 1) > 0.02f) k = Math.Clamp(all / Units, 0.5f, 3);
+        h -= top; w /= k; h /= k;
+        return true;
+    }
     private static bool Measure(Page p, out float w, out float h, out float top)
     {
         top = 0;
@@ -221,19 +233,18 @@ internal static class MatchDay
 
     private static bool Mount(Page p, float now)
     {
-        if (!Measure(p, out float w, out float h, out float top)) { if (now - p.From > RoomBy) Leave("the page is not made as expected"); return false; }
-        h -= top;
+        if (!Measure(p, out float w, out float h, out float top, out float k)) { if (now - p.From > RoomBy) Leave("the page is not made as expected"); return false; }
         if (!Fits(p, w, h)) { if (now - p.From > 0.15f) Leave($"{w:0} x {h:0} is too little room"); return false; }
         if (p.Fm.Count == 0) { Leave("FM's part of it was not found"); return false; }
         BlackBox.Made(Part);
-        p.W = w; p.H = h; p.Top = top;
+        p.W = w; p.H = h; p.Top = top; p.K = k;
         p.Host = new VisualElement { name = "olr-match-day" };
         var s = p.Host.style;
-        s.position = Position.Absolute; s.left = 0; s.top = top; s.width = w; s.height = h; s.opacity = 0;
+        s.position = Position.Absolute; s.left = 0; s.top = top; s.width = w * k; s.height = h * k; s.opacity = 0;
         s.overflow = Overflow.Hidden;
         if (p.Card || p.Which == Box) p.Host.pickingMode = p.Card ? PickingMode.Ignore : PickingMode.Position;
         else s.backgroundColor = Hex(0x0E141B);
-        p.View = new ClubView("olr-match-day-view", Part, what => Clicked(p, what));
+        p.View = new ClubView("olr-match-day-view", Part, what => Clicked(p, what)) { Zoom = k };
         p.Host.Add(p.View.Root);
         ClubStage.Dress(p.Host);
         // under FM's bar, whose Continue button is pressed
@@ -243,12 +254,11 @@ internal static class MatchDay
 
     private static bool Room(Page p)
     {
-        if (p.Host == null || !Measure(p, out float w, out float h, out float top)) return true;
-        h -= top;
-        if (Math.Abs(w - p.W) <= 0.5f && Math.Abs(h - p.H) <= 0.5f && Math.Abs(top - p.Top) <= 0.5f) return true;
+        if (p.Host == null || !Measure(p, out float w, out float h, out float top, out float k)) return true;
+        if (Math.Abs(w - p.W) <= 0.5f && Math.Abs(h - p.H) <= 0.5f && Math.Abs(top - p.Top) <= 0.5f && Math.Abs(k - p.K) < 0.002f) return true;
         if (!Fits(p, w, h)) { Leave($"the page became {w:0} x {h:0}"); return false; }
-        p.W = w; p.H = h; p.Top = top; p.Built = -1;
-        var s = p.Host.style; s.top = top; s.width = w; s.height = h;
+        p.W = w; p.H = h; p.Top = top; p.K = p.View.Zoom = k; p.Built = -1;
+        var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k;
         return true;
     }
 
@@ -873,10 +883,10 @@ internal static class MatchDay
             p.Built = v; p.DrawnAt = now;
             Whole(p, r);
             if (p.Which == Box) Words(p, r.F);
-            p.View.Show(p.Which switch
+            p.View.Show((p.Which switch
             {
                 LineUp => MatchCardsPlan.LineUp(r.F, p.Home, p.W, p.H), Table => MatchCardsPlan.League(r.F, p.W, p.H), Box => MatchCardsPlan.Box(r.F, p.W, p.H), _ => MatchDayPlan.Build(r.F, p.Which, p.W, p.H),
-            });
+            }).Zoom(p.K));
         }
         bool done = p.View.Pump(p.Shown ? 1.5 : 12);
         if (p.FadeFrom >= 0)
@@ -888,7 +898,7 @@ internal static class MatchDay
         }
         if (!done || p.Shown || p.Built < 0) return;
         p.Shown = true; p.FadeFrom = now; _faults = 0;
-        if (_notes < 40) Note($"{Called[p.Which]}: shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.Missing + ")")}");
+        if (_notes < 40) Note($"{Called[p.Which]}: shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.Missing + ")")}");
     }
 
     // FM's own words in the box

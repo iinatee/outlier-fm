@@ -85,6 +85,27 @@ public class MatchDayPlanTests
             Assert.DoesNotContain(All(MatchDayPlan.Build(new DayFacts(), p, 2258, 891)).Where(b => b.Text != null), b => b.Text.StartsWith("No"));
     }
 
+    // In a match FM's units are smaller: the same page larger, every part of it by as much
+    [Fact]
+    public void APageCanBeDrawnLarger()
+    {
+        var a = All(MatchDayPlan.Build(MatchDays.Roda(), 0, 2258, 891)).ToList(); var b = All(MatchDayPlan.Build(MatchDays.Roda(), 0, 2258, 891).Zoom(1.4f)).ToList();
+        Assert.Equal(a.Count, b.Count);
+        for (int i = 0; i < a.Count; i++)
+        {
+            Assert.Equal(a[i].X * 1.4f, b[i].X, 0.01f); Assert.Equal(a[i].W * 1.4f, b[i].W, 0.01f); Assert.Equal(a[i].H * 1.4f, b[i].H, 0.01f); Assert.Equal(a[i].Size * 1.4f, b[i].Size, 0.01f);
+        }
+        var seen = new List<float>(); new Bx { Draw = p => p.Disc(2, 3, 4, 0, 1) }.Zoom(2).Draw(new Spy(seen));
+        Assert.Equal(new float[] { 4, 6, 8 }, seen);
+    }
+    private sealed class Spy : IPen
+    {
+        private readonly List<float> _to; public Spy(List<float> to) { _to = to; }
+        public void Disc(float x, float y, float r, uint c, float a) => _to.AddRange(new[] { x, y, r });
+        public void Rect(float x, float y, float w, float h, uint c, float a) { } public void Line(float x0, float y0, float x1, float y1, uint c, float a, float width, bool dashed) { }
+        public void Path(float[] xy, uint c, float a, float width, bool closed) { } public void Area(float[] xy, uint c, float a) { } public void Ring(float x, float y, float r, uint c, float a, float width) { }
+    }
+
     [Fact]
     public void OrdersAreSaidInAFewWords()
     {
