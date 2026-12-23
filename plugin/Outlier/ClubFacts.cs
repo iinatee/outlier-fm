@@ -52,7 +52,12 @@ internal sealed class Eleven
     public bool Known;
     public string Said = "", InShape = "", OutShape = "";
     public readonly List<Man> Men = new();
-    public bool Two => Men.Any(m => m.Out != 0 && m.In != 0 && Spots.Plain(m.Out) != Spots.Plain(m.In)) || OutShape != "" && OutShape != InShape;
+    // somebody stands elsewhere without the ball
+    public bool Moves => Men.Any(m => m.Out != 0 && m.In != 0 && Spots.Plain(m.Out) != Spots.Plain(m.In)) || OutShape != "" && OutShape != InShape;
+    // Shown with and without the ball. For the build after 0.11 (Nathan 23 Dec 03:22, on 0.11: "Expected under club overview should show
+    // similar to last played, with an in and out of position"): wherever FM gave both sides, also when they are the same. Until then two
+    // equal shapes were one pitch, as for his own Roda, and that read as a side missing.
+    public bool Two => Moves || Men.Count(m => m.Out != 0) * 2 > Men.Count;
 }
 
 internal sealed class Person { public string Role = "", Line = "", Big = "", Small = ""; public Named P = new(); public bool Player = true; }
@@ -151,6 +156,19 @@ internal static class ClubRead
         _ => its,
     };
 
+    // Where each stands without the ball, from FM's list for that side: matched by name, each man used once (two of a name keep their order)
+    internal static void Turn(List<Man> men, IEnumerable<Man> without)
+    {
+        var left = men.ToList();
+        foreach (var o in without)
+        {
+            if (o.Out == 0 || !o.P.Is) continue;
+            int i = left.FindIndex(m => m.P.Name == o.P.Name);
+            if (i < 0) continue;
+            left[i].Out = o.Out; left.RemoveAt(i);
+        }
+    }
+
     private static readonly Regex YearRx = new(@"(?<!\d)(1[89]\d\d|20\d\d|21\d\d)(?:\s*/\s*(\d{4}|\d{2}))?(?!\d)");
 
     // "1956 (as Rapid JC Heerlen), 2027/28, 2033": the year each season ended in
@@ -243,8 +261,13 @@ internal static class ClubRead
         }
         if (cut < 0) return (s, "");
         string value = s.Substring(0, cut).Trim(), note = skip < 0 ? Regex.Replace(s.Substring(cut + 1), @"^(vs|against)\b", "v") : s.Substring(cut + skip);
+        // "€157,154,000 (£135,000,000), José Amorim": the deal's own money first, then the same in the money shown, which every other sum
+        // on these pages is in
+        if (Regex.Match(note, @"^\((\D{1,3}\d[\d.,\u00a0 ]*[KMB]?)\)[\s,]*(.*)$") is { Success: true } sum) (value, note) = (sum.Groups[1].Value.Trim(), sum.Groups[2].Value);
+        // all of it a remark, with one inside: "(vs Barcelona (H), UEFA Champions League)"
+        if (note.Length > 2 && note[0] == '(' && note[^1] == ')' && note.IndexOf('(', 1) > 0) note = Regex.Replace(note.Substring(1, note.Length - 2), @"^(vs|against)\b", "v");
         // "Premier League (2024/25)" reads "Premier League, 2024/25"
-        note = Regex.Replace(note.Trim(), @"\s*\(([^()]*)\)$", m => (m.Index == 0 ? "" : ", ") + m.Groups[1].Value).Trim(' ', ',');
+        else note = Regex.Replace(note.Trim(), @"\s*\(([^()]*)\)$", m => (m.Index == 0 ? "" : ", ") + m.Groups[1].Value).Trim(' ', ',');
         return (value, note);
     }
 

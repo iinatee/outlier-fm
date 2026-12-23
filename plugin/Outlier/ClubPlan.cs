@@ -215,7 +215,7 @@ internal static class ClubPlan
         {
             float pw = (iw - 32 - Gap) / 2;
             Pitch(t, e, 16, py, pw, ph, false, "In possession" + (e.InShape == "" ? "" : " \u00b7 " + e.InShape));
-            Pitch(t, e, 16 + pw + Gap, py, pw, ph, true, "Out of possession" + (e.OutShape == "" ? "" : " \u00b7 " + e.OutShape));
+            Pitch(t, e, 16 + pw + Gap, py, pw, ph, true, "Out of possession" + (e.OutShape == "" ? "" : " \u00b7 " + e.OutShape + (e.Moves || e.InShape == "" ? "" : ", unchanged")));
         }
         else Pitch(t, e, 16, py, iw - 32, ph, false, e.InShape, true);
     }
@@ -296,13 +296,20 @@ internal static class ClubPlan
     internal static (float Disc, Stood[] At) Lay(IReadOnlyList<int> spots, IReadOnlyList<string> names, float w, float h, bool side, float figuresH = FigureH)
     {
         (float Disc, Stood[] At) best = default; float most = -1;
+        // lying down, one man behind the other in the middle (a diamond) have their names side by side: line by line, one stands a little
+        // higher and the next a little lower where that gives the names more room (Club History's pitch is small)
+        int column = side ? Lines(spots).GroupBy(a => a.Line).Max(g => g.Count()) : 0;
         foreach (float d in Discs)
         {
             float words = NameLine + figuresH, man = d + 2 + words;
-            var at = side ? Lying(spots, w, h, d, man) : Standing(spots, w, h, man, words);
-            float fit = Write(at, names, w, d, words, figuresH > 0 ? 34 : 0);
-            if (fit > most + 0.01f) { best = (d, at); most = fit; }
-            if (fit >= 0.92f) break;
+            if (column * man > h - 6 && d != Discs[^1]) continue;
+            foreach (float wave in side ? new[] { 0, words, words * 1.6f } : new[] { 0f })
+            {
+                var at = side ? Lying(spots, w, h, d, man, wave) : Standing(spots, w, h, man, words);
+                float fit = Write(at, names, w, d, words, figuresH > 0 ? 34 : 0);
+                if (fit > most + 0.01f) { best = (d, at); most = fit; }
+                if (fit >= 0.92f) return best;
+            }
         }
         return best;
     }
@@ -347,9 +354,9 @@ internal static class ClubPlan
     }
 
     // Lying down: the lines spread evenly over its length, their wide men a little ahead
-    private static Stood[] Lying(IReadOnlyList<int> spots, float w, float h, float d, float man)
+    private static Stood[] Lying(IReadOnlyList<int> spots, float w, float h, float d, float man, float wave)
     {
-        const float end = 58;
+        float end = w < 500 ? 36 : 58;
         int n = spots.Count;
         var at = Lines(spots);
         var lines = at.Select(a => a.Line).Distinct().OrderBy(r => r).ToList();
@@ -359,7 +366,8 @@ internal static class ClubPlan
         foreach (var l in Enumerable.Range(0, n).GroupBy(i => at[i].Line))
         {
             var row = l.OrderBy(i => across[i].X).ToList();
-            var y = row.Select(i => across[i].X * h - man / 2).ToArray();
+            float off = lines.IndexOf(l.Key) % 2 == 0 ? -wave / 2 : wave / 2;
+            var y = row.Select(i => across[i].X * h - man / 2 + off).ToArray();
             // none over the one under him: pushed apart, down and then up from the lower edge
             for (int k = 0; k < y.Length; k++) y[k] = Math.Max(y[k], k == 0 ? 3 : y[k - 1] + man);
             for (int k = y.Length - 1; k >= 0; k--) y[k] = Math.Min(y[k], k == y.Length - 1 ? h - man - 3 : y[k + 1] - man);

@@ -74,6 +74,11 @@ public class ClubPlanTests
     [InlineData("14 (1st February 2002 to 1st May 2002)", "14", "1st February 2002 to 1st May 2002")]
     [InlineData("17", "17", "")]
     [InlineData("-", "", "")]
+    // as FM 27.2.1 writes them for a club abroad (0.11): a remark inside the remark, and the sum in the currency shown after that of the deal
+    [InlineData("29,968 (vs Barcelona (H), UEFA Champions League, 11/9/2033)", "29,968", "v Barcelona (H), UEFA Champions League, 11/9/2033")]
+    [InlineData("\u20ac157,154,000 (\u00a3135,000,000), Jos\u00e9 Amorim from Porto, 1/7/2033", "\u00a3135,000,000", "Jos\u00e9 Amorim from Porto, 1/7/2033")]
+    [InlineData("\u20ac157,154,000 (\u00a3135M)", "\u00a3135M", "")]
+    [InlineData("12-2 v LONGA '30, Tweede Divisie, 18th May 1958", "12-2", "v LONGA '30, Tweede Divisie, 18th May 1958")]
     public void Records(string s, string value, string note) => Assert.Equal((value, note), ClubRead.Record(s));
 
     // FM's own: the words between its links count too (0.10.20 showed "Sunderland" for the attendance and "Paul" for a headline)
@@ -83,6 +88,30 @@ public class ClubPlanTests
         const string s = "60,161 vs \u0001AgAAAB\u0002Sunderland\u0001, 3/11/2007";
         Assert.Equal(("60,161", "v Sunderland, 3/11/2007"), ClubRead.Record(ManagerPlan.Prose(s)));
     }
+
+    // 0.11 cut them: "v LONGA '30, Tweede Divisie, 18th May 1..." (Nathan 23 Dec 00:32: "names should never appear cut off")
+    [Theory]
+    [InlineData("v Ajax, 7/5/2028", 240, "v Ajax, 7/5/2028")]
+    [InlineData("v LONGA '30, Tweede Divisie, 18th May 1958", 290, "v LONGA '30, Tweede Divisie, 18 May 1958")]
+    [InlineData("v LONGA '30, Tweede Divisie, 18th May 1958", 240, "v LONGA '30, 18 May 1958")]
+    [InlineData("v Barcelona (H), UEFA Champions League, 11th September 2033", 240, "v Barcelona (H), 11 Sep 2033")]
+    [InlineData("13th March 2033 to 11th May 2033", 192, "13 Mar 2033 to 11 May 2033")]
+    [InlineData("Jos\u00e9 Amorim from Porto, 1/7/2033", 180, "Jos\u00e9 Amorim from Porto")]
+    [InlineData("v Barcelona (H), UEFA Champions League", 200, "v Barcelona (H)")]
+    public void ARecordsNoteIsMadeShorterNeverCut(string note, float w, string want)
+    {
+        Assert.Equal(want, ClubHistoryPlan.Noted(note, w, 12));
+        Assert.True(Sheet.Wide(want, 12) <= w, $"{Sheet.Wide(want, 12)} of {w}");
+    }
+
+    // FM draws a linked name from its own text, so the shorter name has to be put into that (0.11: "Aleksandar Spas...")
+    [Theory]
+    [InlineData("\u0001AgAAAB\u0002Aleksandar Spasojevi\u0107\u0001", "Aleksandar Spasojevi\u0107", "A. Spasojevi\u0107", "\u0001AgAAAB\u0002A. Spasojevi\u0107\u0001")]
+    [InlineData("\u0001AgAAAB\u0002Renzo\u0001", "Renzo", "Renzo", "\u0001AgAAAB\u0002Renzo\u0001")]
+    [InlineData("Renzo", "Renzo", "R.", "Renzo")]
+    [InlineData("\u0001AgAAAB\u0002Renzo", "Renzo", "R.", "\u0001AgAAAB\u0002Renzo")]
+    [InlineData("", "", "R.", "")]
+    public void ALinkedNameSaysTheWordsThatFit(string raw, string name, string words, string want) => Assert.Equal(want, Sheet.Linked(raw, name, words));
 
     [Fact]
     public void WhatFmHasNotSaidIsNotCalledNothing()
@@ -212,11 +241,12 @@ public class ClubPlanTests
         Assert.Contains(All(t), b => b.Tip != null && b.Tip.Contains(("Shirt number", "14")));
     }
 
-    // The pitches at the widths and heights of the page: two standing up, or one lying down
-    public static IEnumerable<object[]> Pitches() => new[] { new object[] { 339f, 468f, false }, new object[] { 398f, 438f, false }, new object[] { 299f, 419f, false }, new object[] { 693f, 468f, true }, new object[] { 611f, 419f, true }, new object[] { 811f, 438f, true } };
+    // The pitches at the widths and heights of the page: two standing up, or one lying down; and Club History's, with no ratings on it
+    public static IEnumerable<object[]> Pitches() => new[] { new object[] { 339f, 468f, false, 18f }, new object[] { 398f, 438f, false, 18f }, new object[] { 299f, 419f, false, 18f }, new object[] { 693f, 468f, true, 18f }, new object[] { 611f, 419f, true, 18f }, new object[] { 811f, 438f, true, 18f },
+        new object[] { 339f, 468f, false, 0f }, new object[] { 299f, 419f, false, 0f }, new object[] { 378f, 288f, true, 0f }, new object[] { 345f, 270f, true, 0f } };
 
     [Theory, MemberData(nameof(Pitches))]
-    public void AnyFormationStandsClearAndNoNameIsCut(float w, float h, bool side)
+    public void AnyFormationStandsClearAndNoNameIsCut(float w, float h, bool side, float figures)
     {
         var usual = "Donnarumma,Timber,Calafiori,van den Berg,Spasojevi\u0107,Szoboszlai,Capobianco,Gabriel,Lewandowski,Gy\u00f6keres,Paul".Split(',');
         var longer = "Donnarumma,Alexander-Arnold,Bonsu Baah,van den Berg,van Hecke,Kvaratskhelia,Szoboszlai,Schwarzenbacher,Lewandowski,Gy\u00f6keres,Vlad Paul".Split(',');
@@ -227,14 +257,14 @@ public class ClubPlanTests
             string shape = (string)((object[])row)[0]; var spots = (int[])((object[])row)[1];
             foreach (var names in new[] { usual, longer })
             {
-                var (d, at) = ClubPlan.Lay(spots, names, w, h, side);
-                const float words = ClubPlan.NameLine + ClubPlan.FigureH;
-                float Half(int k) => System.Math.Max(34, ClubPlan.NameWide(names[k]) * at[k].Fit) / 2;
+                var (d, at) = ClubPlan.Lay(spots, names, w, h, side, figures);
+                float words = ClubPlan.NameLine + figures;
+                float Half(int k) => System.Math.Max(figures > 0 ? 34 : 0, ClubPlan.NameWide(names[k]) * at[k].Fit) / 2;
                 for (int i = 0; i < 11; i++)
                 {
                     string who = $"{shape} {w}x{h}: {names[i]}, picture {d}, size {ClubPlan.NameSize * at[i].Fit:0.0}";
                     float top = at[i].Y + d + 2;
-                    Check(at[i].Fit * ClubPlan.NameSize >= (names == usual ? 9.4f : w > 300 ? 7.9f : 6.2f), who + " is too small");
+                    Check(at[i].Fit * ClubPlan.NameSize >= (names == usual ? side && w < 360 ? 8.9f : 9.4f : w > 300 ? 7.9f : 6.2f), who + " is too small");
                     Check(at[i].At - Half(i) >= 2 && at[i].At + Half(i) <= w - 2 && at[i].Y >= 2 && top + words <= h + 0.5f, who + " is off the pitch");
                     Check(System.Math.Abs(at[i].At - at[i].X) < Half(i), who + " is not under his picture");
                     for (int j = 0; j < 11; j++)
@@ -249,6 +279,43 @@ public class ClubPlanTests
             }
         }
         Assert.True(bad.Count == 0, string.Join("\n", bad));
+    }
+
+    // Nathan 23 Dec 03:22, on 0.11: "Expected under club overview should show similar to last played, with an in and out of position"
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BothSidesOfTheBallAreShown(bool expected)
+    {
+        var f = Clubs.Big(); f.ExpectedIn = true; f.Chosen = expected;
+        Eleven e = expected ? f.Expected : f.Played11;
+        int Named(IEnumerable<string> w) => w.Count(s => s == "Capobianco");
+        var words = Words(Tile(f, "team")).ToList();
+        Assert.Contains("In possession \u00b7 5-2-2-1", words); Assert.Contains("Out of possession \u00b7 5-4-1", words);
+        Assert.Equal(2, Named(words));
+        // the same places on both sides, as Roda's own tactic has them
+        foreach (var m in e.Men) m.Out = m.In;
+        e.OutShape = e.InShape;
+        words = Words(Tile(f, "team")).ToList();
+        Assert.Contains("In possession \u00b7 5-2-2-1", words); Assert.Contains("Out of possession \u00b7 5-2-2-1, unchanged", words);
+        Assert.Equal(2, Named(words));
+        // one side not known: one shape
+        foreach (var m in e.Men) m.Out = 0;
+        e.OutShape = "";
+        words = Words(Tile(f, "team")).ToList();
+        Assert.Contains("5-2-2-1", words); Assert.DoesNotContain(words, s => s.StartsWith("Out of"));
+        Assert.Equal(1, Named(words));
+    }
+
+    [Fact]
+    public void PlacesWithoutTheBallGoToTheirMan()
+    {
+        Man M(string n, int i, int o) => new() { P = new(n), In = i, Out = o };
+        var men = new List<Man> { M("Silva", 16, 0), M("Silva", 1024, 0), M("Renzo", 8192, 0), M("Paul", 16384, 0) };
+        ClubRead.Turn(men, new[] { M("Renzo", 0, 512), M("Silva", 0, 16), M("Silva", 0, 128), M("Nobody", 0, 4), M("Paul", 0, 0), M("", 0, 8) });
+        Assert.Equal(new[] { 16, 128, 512, 0 }, men.Select(m => m.Out));
+        ClubRead.Turn(men, new[] { M("Paul", 0, 16384) });
+        Assert.Equal(new[] { 16, 128, 512, 16384 }, men.Select(m => m.Out));
     }
 
     [Fact]
