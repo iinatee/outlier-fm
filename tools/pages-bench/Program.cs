@@ -58,8 +58,8 @@ internal static class Program
     private static int Main()
     {
         Fm.Game["game.GameCurrentManager"] = Me; Fm.Game["game.GameCurrentManager.Team"] = OurTeam; Fm.Game["game.GameCurrentManager.Club"] = OurClub; Fm.Game["game.GameCurrentManager.Team.TeamContainer"] = OurClub;
-        Fm.Game["game.GameCurrentManager.Team.NextMatchOpponent"] = Next; Fm.Game["game.DateCreated"] = new("28/11/2026");
-        MarkPages.Tick(_now += 1f); MarkPages.Refresh(_now += 2f); Is(MarkPages.Career == "28/11/2026", "the career is known");
+        Fm.Game["game.GameCurrentManager.Team.NextMatchOpponent"] = Next; Fm.Game["game.DateCreated"] = new("01/07/2026");
+        MarkPages.Tick(_now += 1f); MarkPages.Refresh(_now += 2f); Is(MarkPages.Career == "01/07/2026", "the career is known");
         var table = PageTable.Read(new System.IO.StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Outlier.data.pages.txt")));
 
         // Nathan's: another club's page (0.12 kept it without the club)

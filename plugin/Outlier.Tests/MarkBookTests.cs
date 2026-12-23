@@ -287,8 +287,8 @@ public class MarkBookTests
         foreach (var (uid, name) in new[] { (ClubSite, "club"), (356773888u, "teamcontainer"), (242408448u, "team"), (420575744u, "comp"), (2208093440u, "player"), (3302208512u, "person"), (1504632576u, "nation"), (3238225408u, "NTContainer"), (3576095232u, "continent") }) Assert.Contains(new PageTable.Need(name, true), Table[uid].Needs);
     }
 
-    // his file of 0.12, word for word
-    private const string Old = "outlier bookmarks 1\ncategory\tCustom\topen\t4\tp1\ncategory\tSeason\topen\t0\t837367296\npage\tp1\t3146487296\t0138dc731d8bd504d972f7a3168ce643\tClub Site\t28/11/2026\t\n";
+    // a file of 0.12 with such a page
+    private const string Old = "outlier bookmarks 1\ncategory\tCustom\topen\t4\tp1\ncategory\tSeason\topen\t0\t837367296\npage\tp1\t3146487296\t0138dc731d8bd504d972f7a3168ce643\tClub Site\t01/07/2026\t\n";
 
     [Fact]
     public void ABookmarkKeptWithoutItsClubIsKnownAndMendedWhereItStands()
