@@ -12,6 +12,8 @@ internal static class Clubs
     {
         foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts()) }) { yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
         var e = Big(); e.Chosen = true; e.ExpectedIn = true; yield return ("club-expected", ClubPlan.Build(e, w, h));
+        // the same places with the ball and without, as Roda's own tactic has them
+        var q = Big(); foreach (var o in q.Played11.Men) o.Out = o.In; q.Played11.OutShape = q.Played11.InShape; yield return ("club-same", ClubPlan.Build(q, w, h));
         foreach (var (n, f) in new[] { ("big", BigHistory()), ("small", SmallHistory()), ("long", LongHistory()), ("new", new HistoryFacts()) }) yield return ("history-" + n, ClubHistoryPlan.Build(f, w, h));
         var m = BigHistory(); m.Mine = true; m.BestOf = "2032/33"; m.OtherName = "Feyenoord"; m.Other.AddRange(Finish("Eredivisie", "ED", 2, 4, 3, 5, 3, 1, 1, 2, 3, 3, 1, 3, 2, 3, 4, 4, 2, 2, 1, 3)); yield return ("history-mine", ClubHistoryPlan.Build(m, w, h));
     }
@@ -47,7 +49,7 @@ internal static class Clubs
             M("Renzo", "Renzo", "f_renzo", 7, AMC | L, ML, 8.1, 76, "Key passes", 99, 2), M("Jos\u00e9 Amorim", "Amorim", "f_amorim", 9, ST, ST, 7.5, 62, "xA", 99, a: 1) };
         f.Played11 = new Eleven { Known = true, Said = "Beat FC Utrecht 2 - 0, 18 Sep", InShape = "5-2-2-1", OutShape = "5-4-1" }; f.Played11.Men.AddRange(men);
         f.Home = true; f.Links = false;
-        f.Expected = new Eleven { Known = true, InShape = "5-2-2-1" }; f.Expected.Men.AddRange(men.Select(m => { var c = M(m.P.Name, m.Shirt, (string)m.P.Ref, m.No, m.In, 0, double.NaN, m.Score, m.Best, m.Pct); return c; }));
+        f.Expected = new Eleven { Known = true, InShape = "5-2-2-1", OutShape = "5-4-1" }; f.Expected.Men.AddRange(men.Select(m => { var c = M(m.P.Name, m.Shirt, (string)m.P.Ref, m.No, m.In, m.Out, double.NaN, m.Score, m.Best, m.Pct); return c; }));
         f.News.AddRange(new[] { new Story { Title = "Roda JC Kerkrade favourites for FC Groningen clash", Age = "1d ago" }, new Story { Title = "Davidson turns heads for Roda JC Kerkrade B", Age = "19h ago" }, new Story { Title = "Sell-out expected for Roda JC Kerkrade match against the champions of last season", Age = "1d ago" } }); f.News[0].Opens = true;
         f.Honours.AddRange(Honours()); f.Seasons.AddRange(Seasons());
         f.In.AddRange(new[] { V("Nicol\u00f2 Capobianco", "t_capob", "Inter", "c_inter", "\u00a367M"), V("Cristi\u00e1n C\u00e1ceres", "t_caceres", "San Lorenzo", "c_slo", "\u00a314M"), V("Sergio Misffut", "t_misf", "CCF", "c_ccf", "\u00a35.75M") });
@@ -103,13 +105,13 @@ internal static class Clubs
         f.Honours.AddRange(Honours()); f.Seasons.AddRange(Seasons());
         Mark K(string i, string w, string v, string n, string who = null, string pic = "") => new() { Icon = i, What = w, Value = v, Note = n, P = who == null ? null : W(who, pic) };
         f.Marks.AddRange(new[] {
-            K("game-concepts-trophy_large", "Highest finish", "1st", "Eredivisie, 2032/33"), K("game-concepts-goal_large", "Biggest win", "9 - 0", "v FC Dordrecht, 14/9/2029"), K("game-concepts-stadium_large", "Highest attendance", "19,979", "v Ajax, 7/5/2028"), K("game-concepts-momentum_large", "Most wins in a row", "17", "2032/33"),
-            K("game-concepts-target_large", "Most league goals", "61", "61 goals, 2028 to now", "Renzo", "f_renzo"), K("game-concepts-player_large", "Most league games", "407", "407 games, 1989 to 2007", "Ger Senden", "x"), K("game-concepts-transfer-in_large", "Highest fee paid", "\u00a3135M", "Jos\u00e9 Amorim, Porto"), K("game-concepts-transfer-out_large", "Highest fee received", "\u00a396M", "Jamal Idrissi, Chelsea") });
+            K("game-concepts-trophy_large", "Highest finish", "1st", "Eredivisie, 2032/33"), K("game-concepts-goal_large", "Biggest win", "12-2", "v LONGA '30, Tweede Divisie, 18th May 1958"), K("game-concepts-stadium_large", "Highest attendance", "29,968", "v Barcelona (H), UEFA Champions League, 11th September 2033"), K("game-concepts-momentum_large", "Most wins in a row", "12", "13th March 2033 to 11th May 2033"),
+            K("game-concepts-target_large", "Most league goals", "61", "61 goals, 2028 to now", "Renzo", "f_renzo"), K("game-concepts-player_large", "Most league games", "407", "407 games, 1989 to 2007", "Ger Senden", "x"), K("game-concepts-transfer-in_large", "Highest fee paid", "\u00a3135,000,000", "Jos\u00e9 Amorim from Porto, 1st July 2033"), K("game-concepts-transfer-out_large", "Highest fee received", "\u00a388,188,000", "Tatsuya Kimura to Liverpool, 1st July 2032") });
         f.Bosses.Add(new Boss { P = W("Nate Hazell", "f_hazell"), From = "6/7/2026", W = 285, D = 38, L = 29, Won = 8 });
         f.Bosses.Add(new Boss { P = W("Rob Penders"), From = "1/7/2026", To = "6/7/2026", W = 0, D = 0, L = 0, Won = 0 });
         Man B(string n, string sh, string pic, int pos, double r, int g, int s) => new() { P = W(n, pic), Shirt = sh, In = pos, Rating = r, Games = g, Scored = s };
         f.Best = new Eleven { Known = true };
-        f.Best.Men.AddRange(new[] { B("Thabiso Bartlett", "Bartlett", "f_bartlett", GK, 7.12, 96, 0), B("Ivandro Fl\u00f4r", "Fl\u00f4r", "f_flor", DC | L, 7.18, 84, 6), B("Danilo Cavalcante", "Cavalcante", "f_cav", DC, 7.05, 92, 4), B("Gilberto", "Gilberto", "f_gilberto", DC | R, 7.21, 71, 7), B("Mauricio Reyna", "Reyna", "f_reyna", WBL, 7.46, 88, 12),
+        f.Best.Men.AddRange(new[] { B("Thabiso Bartlett", "Bartlett", "f_bartlett", GK, 7.12, 96, 0), B("Ivandro Fl\u00f4r", "Fl\u00f4r", "f_flor", DC | L, 7.18, 84, 6), B("Danilo Cavalcante", "Cavalcante", "f_cav", DC, 7.05, 92, 4), B("Gilberto", "Gilberto", "f_gilberto", DC | R, 7.21, 71, 7), B("Christopher Bonsu Baah", "Bonsu Baah", "f_reyna", WBL, 7.46, 88, 12),
             B("Damian Borowicz", "Borowicz", "f_borowicz", DM | L, 7.09, 43, 5), B("Louis Breant", "Breant", "f_breant", DM | R, 7.02, 38, 2), B("Yahzion Winklaar", "Winklaar", "f_winklaar", WBR, 7.14, 79, 6), B("Moise Vlad Paul", "Vlad Paul", "f_paul", AMC | L, 7.51, 87, 31), B("Renzo", "Renzo", "f_renzo", AMC | R, 7.64, 112, 69), B("Th\u00e9o Lebarbier", "Lebarbier", "f_leb", ST, 7.58, 98, 64) });
         return f;
     }

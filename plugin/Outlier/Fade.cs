@@ -132,6 +132,7 @@ internal static class Fade
         try { ProcTime.Opened(element); } catch { }
         try { Faces.Opened(element); } catch { }   // 0.10.21: where pictures are fetched ahead
         try { Loader.Opened(element); } catch { }   // 0.10.18
+        try { PageWheel.Opened(element); } catch { }   // the profile keeps the wheel over its lists
         try { ScreenTime.Opened(element, "screen"); } catch { }   // 0.7.64: background reads pause, the fill is timed
         // A1214-L16: the Continue/Processing card is shown at once (a fade from 0 there only delays the first look,
         // and FM may stall frames while it processes, holding the card faint).

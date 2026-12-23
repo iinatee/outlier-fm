@@ -79,3 +79,16 @@ def test_the_name_has_the_room_the_plugin_counts_with():
 def test_the_feet_fit_their_row_and_stay_off_the_stars():
     assert P.FOOT[1] <= P.STARS
     assert P.WIDE / 2 + 22 < P.WIDE - P.FEET_END - 2 * P.FOOT[0] - P.FOOT_GAP          # five stars are 43 wide, in the middle
+
+
+def test_a_property_can_have_several_values():
+    t, ctx, sheet = _stand_in(); s = P.Inline(ctx, t)
+    s.put(20, background_size=[12.0, 12.0], background_position_x=['left', 1.0]); s.save()
+    st = sheet.saved; props = {p['m_Id']: p['m_Values'] for p in st['m_Rules'][t.refs[20]['data']['m_RuleIndex']]['m_Properties']}
+    assert [st['dimensions'][v['valueIndex']] for v in props[458757]] == [{'unit': 1, 'value': 12.0}] * 2
+    assert [v['m_ValueType'] for v in props[458754]] == [7, 3] and st['strings'][props[458754][0]['valueIndex']] == 'left'
+
+
+def test_the_hover_icon_has_room_for_rounding():
+    # its element can lose one dot of the screen a side: a unit where the page is drawn at its own size, less on larger screens
+    assert P.ROUND >= 1 and P.ICON + 2 * P.ROUND <= min(P.SPOT, P.BAR)
