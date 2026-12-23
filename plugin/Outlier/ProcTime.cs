@@ -129,7 +129,7 @@ internal static class ProcTime
     // - a card is judged closed by its display or by being detached only from 2 frames and 0.25 s after it is
     //   tracked (_f0: a stalled frame between FM's Show and the next panel update read as a close after 299 ms).
     private static float _visAt, _hideAt = -1f;
-    internal static bool Up => _vis;            // the card is on show
+    internal static bool Up => _root != null && _vis;      // the card is on show (_vis keeps its last value once the card has gone)
     private static bool _vis, _tilesUp;
     private static string _hiddenBy = "";
     private static int _f0;                     // the frame the card was tracked in
