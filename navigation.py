@@ -14,7 +14,7 @@ import copy
 import json
 import struct
 
-from engine import GAMEWORLD, GLOBAL, GLOBAL_NAV, STR_T, TL_T, Tree, Unused, arg, drop_records, patch, subtree, vs
+from engine import ENUM_T, GAMEWORLD, GLOBAL, GLOBAL_NAV, INT_T, STR_T, TL_T, Tree, Unused, arg, drop_records, patch, path_vf_arg, subtree, vs
 
 CLUB_MAP = 'ClubManagerGlobalNavigationMap'
 
@@ -381,7 +381,8 @@ def _bars(objs):
     b['marks root'] = _one(m, m.named('MenuBarBindingExpect'), 'the main pages\' holder')
     b['badge'] = _one(p, p.named('ClubBadgeStyleSetter'), 'the club badge')
     b['crest'] = _one(p, p.named('BindingSetter_NavHistoryIcon'), 'the badge box'); b['back'] = _one(p, p.named('BackForwardVisible'), 'the back button')
-    if p.refs[b['back']]['data']['m_Parent'] != p.refs[b['crest']]['data']['m_Parent']: raise LookupError('the back button is not beside the badge')
+    row = p.children(p.refs[b['crest']]['data']['m_Parent']['rid'])
+    if b['back'] not in row or row.index(b['crest']) != row.index(b['back']) + 1: raise LookupError('the badge does not follow the back button')
     # FM cuts the title bar off at its own height with an inline rule, which no stylesheet can undo; the list hangs below it
     b['bar'] = _one(o, o.named('TitleBarBindingRoot'), 'the title bar'); i = o.refs[b['bar']]['data']['m_RuleIndex']
     sheet = objs[OB].assets_file.objects[o.tt['inlineSheet']['m_PathID']].read_typetree()
@@ -475,12 +476,11 @@ def side_list(ctx):
     gone = old + [x['m_SerializedData']['rid'] for k in old for x in m.refs[k]['data']['m_SerializedDataOverride']]
     if not drop_records(m, gone): print("SKIP: side list: FM's six buttons are still in use"); return None
 
-    # the bars change places; the badge comes first, with the club's name, above the list
+    # the bars change places; the badge has the club's name beside it. Back and forward come first, then the badge, as in FM (Nathan,
+    # 23 Dec 17:12, on 0.16.0: "Switch club and navigation icons"; the badge stood first until then)
     _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
     o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
     p.refs[b['right']]['data']['m_RuleIndex'] = -1
-    ch = p.refs[p.refs[b['crest']]['data']['m_Parent']['rid']]['data']['m_Children']
-    ch.remove({'rid': b['crest']}); ch.insert(ch.index({'rid': b['back']}), {'rid': b['crest']})
     p.add_class(b['crest'], 'olr-crest')
     club = p.refs[b['badge']]['data']['m_Parent']['rid']; p.add_class(club, 'olr-crest-club')
     label = p.clone(s, b['name'], club, 1763400201, classes=['olr-crest-name']); p.sd(p.refs[label])['data']['name'] = ''
@@ -513,6 +513,21 @@ def tab_line(ctx):
         else: t.add_class(up, 'align-self-stretch')                     # as tall as the plain tab's row: words and line at one height
         t.add_class(r, 'olr-tab-line')
     t.save(); return '3 kinds of tab'
+
+
+@patch(GLOBAL, "Navigation: a tab with one page under it opens it, without a menu")
+def lone_choice(ctx):
+    """Nathan, 23 Dec 17:12, on 0.16.0, of a cup's Stages tab, whose menu held only "Stages": "Remove drop downs where there is only
+    one option". FM draws a tab as a menu from one page up (row.ChildListCount > 0); from two up now. FM counts the pages that this
+    competition, club or person has, so it is right for each. A tab without a menu opens the tab's own page, which is the one
+    page in every list of FM's. The one exception is a staff member's Personal tab with the coaching course as its only entry: that
+    stays in the menu of the Coaching Qualifications card, on the page the tab opens"""
+    t = ctx.tree('SecondaryTabButton'); rid = t.named('ButtonOrDropdownSwitch') if t else []
+    if len(rid) != 1: print(f'SKIP: lone choice: the switch between a tab and a menu found {len(rid)} times'); return None
+    v = t.sd(t.refs[rid[0]])['data']['Binding']['m_visualFunction']['m_inputs']['m_variable']
+    was, new = (b'\x03' + arg(ENUM_T, struct.pack('<i', 4)) + arg(INT_T, struct.pack('<i', n)) + path_vf_arg('row.ChildListCount') for n in (0, 1))
+    if bytes(v['m_argumentBytes']) != was: print('SKIP: lone choice: FM decides on a menu in another way now'); return None
+    v['m_argumentBytes'] = list(new); t.save(); return 'a menu from two pages up'
 
 
 @patch(GAMEWORLD, "Navigation: the open page's name in the top bar is a heading")
