@@ -43,7 +43,7 @@ def test_the_stand_in_shows_where_fms_text_is_empty():
         def _one(self, *a): self.made['Binding'] = copy.deepcopy(self.like_filled); return 1
         def _either(self, rid, inner): return 'first side', 'second side'
     b = B()
-    assert b.filled(0, 'person.Agent.Name') == ('second side', 'first side')            # (what stands in, what FM says)
+    assert b.filled(0, 'person.LoanStatusDetails.TransferStatusDescription.Text') == ('second side', 'first side')            # (what stands in, what FM says)
 
 
 def test_the_pop_up_fills_its_14_columns_with_the_overview_across_the_top():

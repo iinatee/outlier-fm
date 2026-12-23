@@ -2,7 +2,9 @@
 the way FM itself uses it.
 
     python tools_bindings.py ORIG_DIR PATCHED_DIR             # faults: exit 1 if there are any
-    python tools_bindings.py ORIG_DIR PATCHED_DIR --review    # also what FM never asks itself in this way, to look at by hand
+    python tools_bindings.py ORIG_DIR PATCHED_DIR --review    # also what FM never does itself in this way, to look at by hand:
+                                                              # a value it never reads there, an element it never puts there,
+                                                              # and its named elements that are gone (its code may look for them)
 
 Why: a page can be laid out right and still close the game. 0.10.23 put FM's function "show by a number" (made for SIVisible)
 on a switch. FM threw InvalidCastException while it built the page, said "Application Error" and closed, for every player's
@@ -21,7 +23,7 @@ so whatever we write must be a combination FM already has:
 patches.py runs it after every build and fails the build on a fault. It reads files only.
 """
 import os, re, sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 GUID = re.compile(r'^[0-9a-f]{32}$')
 LOOSE = 'stands nowhere in the template'       # FM builds a template from its root down, so it never meets this one: no fault
@@ -59,12 +61,15 @@ def strings(d):
             yield from strings(v)
 
 
+def what_is(d): return d.get('m_TemplateAlias') or (d.get('m_FullTypeName') or '').split('.')[-1]
+
+
 def kind_of(r): return (r.get('type') or {}).get('class', '').replace('/UxmlSerializedData', '')
 
 
 class Known:
     """what FM's own files do"""
-    def __init__(self): self.on, self.args, self.shape, self.made, self.guids, self.maps, self.asked = set(), defaultdict(set), set(), set(), set(), defaultdict(set), defaultdict(set)
+    def __init__(self): self.on, self.args, self.shape, self.made, self.guids, self.maps, self.asked, self.direct, self.under, self.names = set(), defaultdict(set), set(), set(), set(), defaultdict(set), defaultdict(set), set(), set(), {}
 
 
 def facts(tt):
@@ -79,6 +84,7 @@ def facts(tt):
                 direct = (b.get('m_direct') or {}).get('Path') or {}
                 by = b.get('m_kind') == 2                        # only the half that is in use counts: the other may be left over
                 yield 'shape', (kind, field, b.get('m_kind'), bool(g) if by else None, None if by else bool(direct.get('m_path'))), rid
+                if not by and direct.get('m_path'): yield 'direct', (kind, field, direct['m_path'].split('.')[-1].lower()), rid
             if not g or (b is not None and b.get('m_kind') != 2): continue
             yield 'on', (kind, field, g), rid
             try: args = split_args(raw)
@@ -95,6 +101,9 @@ def facts(tt):
         d = r['data']
         if 'm_FullTypeName' in d and 'm_SerializedData' in d:
             yield 'made', (kind_of(r), d['m_FullTypeName'], kind_of(byid.get(d['m_SerializedData'].get('rid'), {}))), r['rid']
+            for c in d.get('m_Children') or []:
+                inner = (byid.get(c['rid']) or {}).get('data')
+                if inner: yield 'under', (what_is(inner), what_is(d)), c['rid']
 
 
 def structure(tt, rules=None):
@@ -135,6 +144,18 @@ def structure(tt, rules=None):
     if have != sorted(have, key=lambda s: s.encode('utf-16-be')): yield 0, 'templates declared out of order'
 
 
+def names(tt):
+    """how often each name stands in the template: FM's code finds some of its elements by name"""
+    refs = {r['rid']: r['data'] for r in (tt.get('references') or {}).get('RefIds', []) if r.get('data')}; out, seen, todo = Counter(), set(), [(tt.get('m_VisualTree') or {}).get('rid')]
+    while todo:
+        k = todo.pop(); d = refs.get(k)
+        if k in seen or not d or 'm_Children' not in d: continue
+        seen.add(k); todo += [c['rid'] for c in d['m_Children']]
+        n = (refs.get((d.get('m_SerializedData') or {}).get('rid')) or {}).get('name')
+        if n: out[n] += 1
+    return out
+
+
 def objects(folder):
     import engine
     for f in sorted(os.listdir(folder)):
@@ -160,11 +181,13 @@ def learn(folder):
             elif what == 'guid': k.guids.add(key)
             elif what != 'broken': getattr(k, what).add(key)
         odd |= {(f, name, why) for _, why in structure(tt, rules)}
+        if 'm_VisualTree' in tt: k.names[f, name] = names(tt)
     return k, odd
 
 
 def faults(known, odd, folder, asked=None):
-    """[(bundle, object, record, what is wrong)]. asked: a list that gets what FM never asks in this way"""
+    """[(bundle, object, record, what is wrong)]. asked: a list that gets what FM never does in this way, though it
+    may well be able to: (what it is, bundle, object, record)"""
     out = []
     for f, name, tt, rules in objects(folder):
         def bad(rid, why): out.append((f, name, rid, why))
@@ -176,7 +199,11 @@ def faults(known, odd, folder, asked=None):
             elif what == 'made' and key not in known.made: bad(rid, f'{key[1] or key[0]} with the properties of {key[2] or "nothing"}')
             elif what == 'guid' and key not in known.guids: bad(rid, f'{key}: nothing of FM\'s has this number')
             elif what == 'map' and key[0] in known.maps and key[1] not in known.maps[key[0]] and key[1]: bad(rid, f'name {key[0]!r} given type {key[1]}')
-            elif what == 'asked' and asked is not None and key[2] not in known.asked[key[:2]]: asked.append((key[0], key[2], f, name, rid))
+            elif what == 'asked' and asked is not None and key[2] not in known.asked[key[:2]]: asked.append((f'function {key[0]} asks for {key[2]!r}', f, name, rid))
+            elif what == 'direct' and asked is not None and key not in known.direct: asked.append((f'{key[0]}.{key[1]} reads {key[2]!r}', f, name, rid))
+            elif what == 'under' and asked is not None and key not in known.under: asked.append((f'{key[0]} stands in {key[1]}', f, name, rid))
+        if asked is not None and 'm_VisualTree' in tt:
+            asked += [(f'FM\'s element {n!r} is gone', f, name, 0) for n in known.names.get((f, name), Counter()) - names(tt)]
         for rid, why in structure(tt, rules):
             if why != LOOSE and (f, name, why) not in odd: bad(rid, why)
     return out
@@ -194,8 +221,8 @@ def main(argv):
     known, odd = learn(argv[0]); asked = [] if review else None; found = faults(known, odd, argv[1], asked)
     for f, name, rid, why in found: print(f'FAULT: {name} ({rid}): {why}')
     seen = defaultdict(set)
-    for g, word, f, name, rid in asked or (): seen[(g, word)].add(name)
-    for (g, word), names in sorted(seen.items()): print(f'review: function {g} asks for {word!r}: {", ".join(sorted(names))}')
+    for why, f, name, rid in asked or (): seen[why].add(name)
+    for why, names in sorted(seen.items()): print(f'review: {why}: {", ".join(sorted(names))}')
     print(f'{len(known.on)} uses of functions known from FM, {len(found)} faults')
     if found: sys.exit(1)
 

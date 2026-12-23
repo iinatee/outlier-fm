@@ -236,8 +236,9 @@ def _playing_time(b, parent, second=False):
 
 
 def _home_grown(b, row, team, words=True):
-    """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words and its date are asked for first; both are
-    in FM's tables but in none of its templates, so each has a plain answer behind it"""
+    """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words are asked for first; they
+    are in FM's tables but in none of its templates, so they have a plain answer behind them. Its date (HomeGrownDueDateString)
+    is not used: only a few players have one, so it was never seen running, and nothing in FM's files says what kind of value it is"""
     n = b.names(row, HALF, team=team); rule = 'person.HomegrownCurrentRule.'; label = 'Home-grown'
     def is_at(parent, k): return b.count(parent, rule + 'HomegrownCurrentProgressStatus', 2, k)
     rest, done = is_at(n, 0)
@@ -247,9 +248,7 @@ def _home_grown(b, row, team, words=True):
     else: plain = done
     b.cell(plain, label, 'Yes', values=(), second=True)
     rest, soon = is_at(rest, 1)
-    plain, date = b.filled(soon, 'person.HomeGrownDueDateString')
-    b.cell(plain, label, '[%number#1] / [%number#2] days', values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
-    b.cell(date, 'Home-grown on', 'person.HomeGrownDueDateString', second=True)
+    b.cell(soon, label, '[%number#1] / [%number#2] days', values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
     rest, no = is_at(rest, 2)
     b.cell(no, label, 'No', values=(), second=True); b.cell(rest, label, 'Not known', SOFT, values=(), second=True)
 
@@ -264,7 +263,7 @@ def _uneven(b, column):
 
 
 def _agent(b, parent, second=False):
-    plain, says = b.filled(parent, 'person.Agent.Name')
+    plain, says = b.when(parent, 'person.Agent')                   # as FM's own personal details ask it
     b.cell(plain, 'Agent', 'Not known', SOFT, values=(), second=second); b.cell(says, 'Agent', 'person.Agent.Name', second=second)
 
 
