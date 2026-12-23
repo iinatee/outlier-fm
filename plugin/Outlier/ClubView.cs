@@ -251,6 +251,7 @@ internal sealed class ClubView
         if (b.Tip != null && !icon)
         {
             var info = Says(b, "", null);
+            if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Rest = ""; }
             Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
             t.Tips.Add(e);
         }

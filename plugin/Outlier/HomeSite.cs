@@ -105,7 +105,6 @@ internal static class HomeSite
     {
         if (element == null || !Wanted) return false;
         _held = _ours = false;
-        if (Layouts.Home == Layouts.FmHome) return false;     // the census finds it
         if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); }) is { } p) { _ours = true; Notice(p); }
         return _held;
     }
@@ -144,7 +143,7 @@ internal static class HomeSite
     private static void Leave(string why)
     {
         var g = _grid ?? _found;
-        Drop(_button != null && Layouts.Home == Layouts.FmHome);
+        Drop();
         _plain = g; _look = 0; _since = Time.realtimeSinceStartup;
         if (why != "") Note(why);
     }
@@ -177,7 +176,6 @@ internal static class HomeSite
     private static void Take(float now)
     {
         if (_found.panel == null) { if (now - _since > 2f) Drop(); return; }
-        if (Layouts.Home == Layouts.FmHome) { Leave(""); return; }
         if (!ClubStage.Size(_found, out float w, out float h)) { if (now - _since > RoomBy) Leave("FM's page has no size: left as it is"); return; }
         if (!HomePlan.Fits(w, h)) { if (now - _since > 0.1f) Leave($"the page is {w:0} x {h:0}, Outlier's needs {HomePlan.MinW:0} x {HomePlan.MinH:0}: FM's shown"); return; }
         if (Tile(_found, "Messages") == null || News(_found) == null) { if (now - _since > RoomBy) Leave($"FM's page is not made as expected ({string.Join(", ", Names(_found))}): left as it is"); return; }
@@ -782,7 +780,7 @@ internal static class HomeSite
                 var on = new System.DateTime(f.Today.Y, f.Today.M, f.Today.D).AddDays(i - today);
                 name = on.DayOfWeek.ToString().Substring(0, 3); no = on.Day.ToString(Sheet.Inv); date = $"{on.Day}/{on.Month}/{on.Year}";
             }
-            var h = new HomeDay { Name = name.Length > 3 ? name.Substring(0, 3) : name, No = no, Today = d.Today, Passed = d.Passed };
+            var h = new HomeDay { Name = name.Length > 3 ? name.Substring(0, 3) : name, No = no, Date = date, Today = d.Today, Passed = d.Passed };
             var game = date == "" ? null : f.Games.FirstOrDefault(g => ClubRead.DayNumber(g.Day) == ClubRead.DayNumber(date));
             bool put = false;
             void Match(Named team) { if (!put) h.Sessions.Add(new HomeSession { Name = team.Name, Kind = 7, Team = team, Time = game == null ? "" : game.Over ? game.Score : game.Time }); put = true; }

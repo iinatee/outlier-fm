@@ -14,7 +14,7 @@ internal static class Layouts
 {
     internal const float ButtonW = 96, ButtonH = 26;
     internal const int Full = 0, Strip = 1, OwnTiles = 2;                   // Continue
-    internal const int Matchday = 0, FrontPage = 1, FmHome = 2;             // Home
+    internal const int Matchday = 0, FrontPage = 1;            // Home
 
     internal static int Home, Continue;
     internal static event Action Changed;

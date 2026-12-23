@@ -19,9 +19,9 @@ internal static class LayoutRule
         }
     }
 
-    internal static readonly Choice Home = new("Home", "Home", "What Portal > Overview looks like: matchday (your next match across the top), frontpage (the news as a front page) or fm (FM's own tiles).",
-        new[] { "matchday", "frontpage", "fm" }, new[] { "Matchday", "Front page", "FM's own" },
-        new[] { "Your next match across the top", "The big story first", "FM's tiles, as they come" });
+    internal static readonly Choice Home = new("Home", "Home", "What Portal > Overview looks like: matchday (your next match across the top), frontpage (the news as a front page), squad (the expected team and who can't play), numbers (the team's and the players' figures), boardroom (money, transfers and contracts) or calendar (five weeks).",
+        new[] { "matchday", "frontpage", "squad", "numbers", "boardroom", "calendar" }, new[] { "Matchday", "Front page", "Squad", "Numbers", "Boardroom", "Calendar" },
+        new[] { "Your next match across the top", "The big story first", "Who plays and who can't", "Figures, chances, scores", "Money, deals, contracts", "Five weeks at a glance" });
 
     internal static readonly Choice Continue = new("Continue", "Continue pop-up", "What is shown while the game continues: full (the days ahead, next match, news and table), strip (a low strip, the page stays in view) or tiles (eight of FM's tiles).",
         new[] { "full", "strip", "tiles" }, new[] { "Full", "Low strip", "Tiles" },
@@ -32,7 +32,10 @@ internal static class LayoutRule
     {
         (true, 0) => new (float, float, float, float, int)[] { (3, 3, 94, 14, 2), (3, 20, 22, 21, 1), (28, 20, 20, 21, 1), (51, 20, 21, 21, 1), (75, 20, 22, 9, 1), (75, 31, 22, 10, 1) },
         (true, 1) => new (float, float, float, float, int)[] { (3, 3, 22, 38, 1), (28, 3, 46, 17, 2), (28, 22, 46, 9, 1), (28, 33, 27, 8, 1), (57, 33, 17, 8, 1), (77, 3, 20, 12, 1), (77, 17, 20, 24, 1) },
-        (true, _) => Tiles,
+        (true, 2) => new (float, float, float, float, int)[] { (3, 3, 22, 38, 1), (28, 3, 46, 25, 2), (28, 31, 46, 10, 1), (77, 3, 20, 12, 1), (77, 17, 20, 11, 1), (77, 30, 20, 11, 1) },
+        (true, 3) => new (float, float, float, float, int)[] { (3, 3, 22, 38, 1), (28, 3, 22, 18, 2), (52, 3, 22, 18, 2), (28, 23, 46, 18, 1), (77, 3, 20, 12, 1), (77, 17, 20, 24, 1) },
+        (true, 4) => new (float, float, float, float, int)[] { (3, 3, 22, 38, 1), (28, 3, 46, 7, 2), (28, 12, 22, 16, 1), (52, 12, 22, 16, 1), (28, 30, 46, 11, 1), (77, 3, 20, 12, 1), (77, 17, 20, 24, 1) },
+        (true, _) => new (float, float, float, float, int)[] { (3, 3, 22, 38, 1), (28, 3, 46, 38, 2), (77, 3, 20, 12, 1), (77, 17, 20, 12, 1), (77, 31, 20, 10, 1) },
         (false, 0) => new (float, float, float, float, int)[] { (8, 4, 84, 5, 2), (8, 10, 84, 9, 1), (8, 20, 26, 20, 1), (35, 20, 30, 20, 1), (66, 20, 26, 20, 1) },
         (false, 1) => new (float, float, float, float, int)[] { (3, 3, 94, 20, 0), (8, 25, 84, 4, 2), (8, 30, 84, 11, 1) },
         _ => Tiles,

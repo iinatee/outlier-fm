@@ -8,7 +8,8 @@ public class LayoutRuleTests
 {
     [Theory]
     [InlineData("frontpage", 1)]
-    [InlineData(" FM ", 2)]
+    [InlineData(" FM ", 0)]     // his choice in 0.18, taken off the panel for 0.19: "you can remove the old versions"
+    [InlineData(" FrontPage ", 1)]
     [InlineData("matchday", 0)]
     [InlineData("something else", 0)]
     [InlineData("", 0)]

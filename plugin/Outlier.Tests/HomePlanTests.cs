@@ -16,12 +16,13 @@ public class HomePlanTests
         foreach (var (name, page) in Homes.Pages(w, h))
         {
             Inside(name, page, w, h);
-            var cells = HomePlan.Cells(name.StartsWith("home-b") ? HomePlan.FrontPage : HomePlan.Matchday, w, h);
+            int design = "abcdef".IndexOf(name[5]); bool news = design < 2;
+            var cells = HomePlan.Cells(design, w, h);
             var all = page.Kids.Select(k => (k.Key, k.X, k.Y, k.W, k.H)).ToList();
             void Fm(string key, HomePlan.Cell c) => all.Add((key, c.X, c.Y, c.W, c.H));
-            Fm("fm messages", cells.Messages); Fm("fm news", cells.News);
-            if (all.All(a => a.Key != "week")) Fm("fm week", cells.Week);
-            Assert.Equal(7, all.Select(a => a.Key).Distinct().Count());
+            Fm("fm messages", cells.Messages); if (news) Fm("fm news", cells.News); else Assert.Equal(0, cells.News.W);
+            if (all.All(a => a.Key != "week") && cells.Week.W > 0) Fm("fm week", cells.Week);
+            Assert.Equal(new[] { 7, 7, 6, 6, 7, 5 }[design], all.Select(a => a.Key).Distinct().Count()); Assert.Equal(all.Count, all.Select(a => a.Key).Distinct().Count());
             foreach (var a in all) foreach (var b in all)
                 if (a.Key != b.Key) Assert.False(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H, $"{name}: {a.Key} and {b.Key}");
             Assert.Equal(14, all.Min(a => a.X), 1f); Assert.Equal(12, all.Min(a => a.Y), 1f);
@@ -57,13 +58,66 @@ public class HomePlanTests
         }
     }
 
+    // What comes up under the mouse (Nathan 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
+    [Fact]
+    public void EveryCardHoldsAllItSaysAndNoLineLiesOnAnother()
+    {
+        var all = Homes.Cards().ToList();
+        Assert.True(all.Count > 30);
+        foreach (var (name, c) in all)
+        {
+            Assert.InRange(c.W, 250, 480); Assert.InRange(c.H, 60, 620);
+            var words = All(c).Where(k => !string.IsNullOrEmpty(k.Text)).ToList();
+            foreach (var k in words)
+            {
+                Assert.True(k.X >= 0 && k.Y >= 0 && k.X + k.W <= c.W && k.Y + k.H <= c.H, $"{name}: \"{k.Text}\" leaves its card");
+                if (k.Wrap) Assert.True(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1, $"{name}: \"{k.Text}\" wraps past its room");
+                else Assert.True((k.Narrow ? HomePlan.Slim(k.Text, k.Size) : Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f) <= k.W + 1.5f, $"{name}: \"{k.Text}\" in {k.W}");
+                foreach (var o in words) if (o != k) Assert.False(k.X < o.X + o.W && o.X < k.X + k.W && k.Y + 2 < o.Y + o.H - 2 && o.Y + 2 < k.Y + k.H - 2, $"{name}: \"{k.Text}\" on \"{o.Text}\"");
+            }
+        }
+    }
+
+    [Fact]
+    public void ACardStandsUnderWhatItIsAboutAndStaysOnThePage()
+    {
+        Assert.Equal((310f, 158f), TipRule.Under(400, 100, 200, 50, 380, 200, 2061, 889));
+        Assert.Equal((8f, 158f), TipRule.Under(0, 100, 200, 50, 380, 200, 2061, 889));
+        Assert.Equal((2061 - 380 - 8f, 592f), TipRule.Under(1950, 800, 100, 60, 380, 200, 2061, 889));
+    }
+
+    [Fact]
+    public void AMatchAwayIsShownWithTheHomeSideFirst()
+    {
+        var f = Homes.Days(); var g = f.Games.First(q => q.Opp.Name == "NAC" && q.Over);
+        string[] said = All(HomePlan.MatchCard(f, g)).Where(k => k.Text != null).Select(k => k.Text).ToArray();
+        Assert.Contains("0 - 3", said);
+        Assert.True(Array.IndexOf(said, "NAC") < Array.IndexOf(said, "Roda JC Kerkrade"));
+        g = f.Games.Last(q => q.Opp.Name == "NAC");
+        Assert.Contains("12th in the Eredivisie, 8 points", HomePlan.Known(f, g));
+        Assert.Contains("You won the last one 3 - 0 on 5 September", HomePlan.Known(f, g));
+    }
+
+    // Nathan's picture of 0.18.0: "Chance", "Out" and "In" in the week, for "Chance Creation", "Out of Possession" and "In Possession"
+    [Theory, MemberData(nameof(Sizes))]
+    public void ASessionsNameIsNeverCut(float w, float h)
+    {
+        var f = Homes.Days();
+        for (int d = 0; d < LayoutRule.Home.Names.Length; d++)
+        {
+            if (d is 3 or 4 or 5) continue;                 // no week tile
+            string said = " " + string.Join(" ", All(HomePlan.Build(f, d, w, h).Kids.First(k => k.Key == "week")).Where(k => k.Text != null).Select(k => k.Text)) + " ";
+            foreach (var s in f.Week.SelectMany(x => x.Sessions).Where(s => s.Kind != 7)) Assert.Contains($" {s.Name} ", said);
+        }
+    }
+
     // The Layout button stands on nothing that says something or can be pressed
     [Theory, MemberData(nameof(Sizes))]
     public void TheLayoutButtonIsFree(float w, float h)
     {
         foreach (var (name, page) in Homes.Pages(w, h))
         {
-            var c = HomePlan.Cells(name.StartsWith("home-b") ? HomePlan.FrontPage : HomePlan.Matchday, w, h).Button;
+            var c = HomePlan.Cells("abcdef".IndexOf(name[5]), w, h).Button;
             Walk(page, 0, 0);
             void Walk(Bx b, float x, float y)
             {
@@ -91,7 +145,7 @@ public class HomePlanTests
     [Fact]
     public void NothingIsSaidToBeMissingBeforeFmHasAnswered()
     {
-        for (int d = 0; d < 2; d++)
+        for (int d = 0; d < LayoutRule.Home.Names.Length; d++)
         {
             string[] Said(HomeFacts f) => All(HomePlan.Build(f, d, 2061, 889)).Where(b => b.Text != null).Select(b => b.Text).ToArray();
             Assert.DoesNotContain(Said(new HomeFacts()), s => s.StartsWith("No"));

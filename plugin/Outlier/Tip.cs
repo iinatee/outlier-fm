@@ -38,6 +38,9 @@ internal static class Tip
         // which of an element's small things the mouse is on. With it the tip comes once the mouse has stayed on that one, and fades
         // in; a mouse passing over them shows none
         public string Rest;
+        // for 0.19 (Nathan 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
+        // Into, under what it is about or over it, not beside the mouse. The rows are then only what it depends on. Part: whose page (BlackBox)
+        public Func<Bx> Drawn; public VisualElement Into; public string Part = "";
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
@@ -271,8 +274,10 @@ internal static class Tip
     {
         var root = panel.visualTree;
         if (root == null) return;
-        if (info.Card != null) { ShowCard(root, info, owner); return; }
+        if (info.Card != null) { HideDrawn(); ShowCard(root, info, owner); return; }
         HideCard();
+        if (info.Drawn != null) { ShowDrawn(info, owner); return; }
+        HideDrawn();
         if (_box == null || _boxPanel != panel.Pointer || _box.panel == null)
         {
             _box?.RemoveFromHierarchy();
@@ -361,6 +366,37 @@ internal static class Tip
         if (!_cardShown) { s.display = DisplayStyle.Flex; _cardShown = true; }
     }
 
+    private static ClubView _drawn;
+    private static VisualElement _drawnIn;
+    private static bool _drawnUp;
+
+    private static void ShowDrawn(Info info, IntPtr owner)
+    {
+        if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
+        if (_drawnIn == null || _drawnIn.Pointer != info.Into.Pointer)
+        {
+            _drawn?.Dispose();
+            _drawnIn = info.Into; _drawnUp = false;
+            _drawn = new ClubView("olr-tip-drawn", info.Part, _ => { });
+            _drawnIn.Add(_drawn.Root);
+        }
+        int key = Key(info);
+        if (key == _shownKey && owner == _shownFor && _drawnUp) { if (_drawn.Busy) _drawn.Pump(2); return; }
+        _shownKey = key; _shownFor = owner;
+        var card = info.Drawn();
+        var on = _drawnIn.WorldToLocal(_ownerEl.worldBound);
+        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height);
+        _drawn.Show(new Bx { Kids = new() { card } });
+        _drawn.Pump(30);
+        // a tile of the page made again since stands after it
+        if (_drawnIn.hierarchy.IndexOf(_drawn.Root) != _drawnIn.hierarchy.childCount - 1) _drawn.Root.BringToFront();
+        _comeAt = Fade.Enabled ? Time.realtimeSinceStartup : -1f;
+        _drawn.Root.style.opacity = Fade.Enabled ? 0f : 1f;
+        _drawn.Root.style.display = DisplayStyle.Flex;
+        _drawnUp = true;
+    }
+    private static void HideDrawn() { if (_drawnUp) { _drawn.Root.style.display = DisplayStyle.None; _drawnUp = false; _shownKey = int.MinValue; } }
+
     private static void HideCard() { if (_cardShown) { _card.style.display = DisplayStyle.None; _cardShown = false; _shownKey = int.MinValue; } }
 
     // 0.7.81 (code review): the tip is showing for this element now. A highlight its hit function keeps on by being
@@ -380,14 +416,16 @@ internal static class Tip
     private static void Coming(float now)
     {
         float t = Mathf.Clamp01((now - _comeAt) / Come);
-        if (t >= 1f || !_boxShown) _comeAt = -1f;
+        if (t >= 1f || !_boxShown && !_drawnUp) _comeAt = -1f;
         if (_boxShown) _box.style.opacity = t;
+        if (_drawnUp) _drawn.Root.style.opacity = t;
     }
 
     private static void Hide()
     {
         if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
         HideCard();
+        HideDrawn();
         _shownKey = int.MinValue;
         _shownFor = IntPtr.Zero;
     }
