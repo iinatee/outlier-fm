@@ -15,7 +15,7 @@ does with the buttons above: the instruction's number (FM.UI.TacticTeamInstructi
 import copy
 import functools
 
-from engine import GAMEWORLD, GLOBAL, STR_T, TABLE_VIEWS, TL_T, Unused, arg, patch, subtree, text_args, vs
+from engine import GAMEWORLD, GLOBAL, STR_T, TABLE_VIEWS, TL_T, Unused, arg, patch, path_vf_arg, subtree, text_args, vs
 from negotiation import _copy, _kind
 from pitch import Inline
 from popup import Unexpected, _data, _only, _open
@@ -945,6 +945,174 @@ def penalty_tables(ctx):
 
 
 FIGURE_WIDE, ORDER_WIDE = 110.0, 110.0
+
+
+# ---------------------------------------------------------------- Opposition
+OI = 'OppositionInstructions'
+OP_SIDE, OP_MARK, OP_BAR = 559.0, 100.0, 20.0      # the pitch's box; a marker (five in a row are 106 apart), the bar with the name
+OP_ROW = 40.0
+OP_KINDS = {'Marking': 'Marking', 'TriggerPress': 'PressingTrigger', 'Tackling': 'Tackling', 'ShowOnWeakFoot': 'ShowOnToFoot'}      # template: value
+EQUAL, MORE = 2, 4                                 # FM's SI.VisualScripting.ComparisonOperator
+SET, LINE_ = (0.247, 0.396, 0.580, 1.0), dict(border_top_width=1.0, border_top_color=EDGE)
+
+
+def when(p, parent, path, how, name, **style):
+    """FM's SIVisible: what is in it shows while the number at this path is nought (EQUAL) or more (MORE)"""
+    src = 'CompetitionStatesLeagueTableStagesTreeTeams'; was = path_vf_arg('row.ScoreType'); how_was = b'ComparisonOperator]\x02\x00\x00\x00'
+
+    def given(e): return bytes(((e.get('Binding') or {}).get('m_visualFunction') or {'m_inputs': {'m_variable': {'m_argumentBytes': b''}}})['m_inputs']['m_variable']['m_argumentBytes'])
+    r = p.find(src, 'SIVisible', lambda d, e: given(e).endswith(was) and how_was in given(e) and b'Int32VisualArg\x00\x00\x00\x00' in given(e))
+    if r is None: raise Unexpected('no comparison with nought')
+    new = p.add(parent, 'SIVisible', name, src, r, (), style, {'InvertDirectBinding': 0}); e = _data(p.t, new)
+    e['Binding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(
+        given(e).replace(was, path_vf_arg(path)).replace(how_was, how_was[:-4] + bytes([how, 0, 0, 0])))
+    return new
+
+
+@wide('Opposition: the page')
+def opposition(ctx):
+    """The opponent's team in a box at the left, with both tabs; the tabs, the advice and the table in the other. "Clear Instructions" and
+    how to change several players are beside the tabs (they were under the table, and only under the first)."""
+    p = Parts(ctx, OI + 'Block', start=1791030000); t = p.t
+    page, tabs = without(p, _only(t.named('content'), 'page'), 'siblock'), _only(t.named('tab-buttons'), 'tabs')
+    turner = next(r for r in t.children(page) if _kind(t, r) == 'BindableSwitchElement')
+    side, right = _only(t.named('pitch-block-visible'), 'pitch'), p.box(page, 'OlrRight', flex_grow=1, flex_basis=0.0, flex_shrink=1, margin_left=12.0, **BOX)
+    p.style.put(page, flex_direction='row', align_items='stretch')
+    _move(t, side, page, 0); p.style.put(side, width=OP_SIDE, max_width=OP_SIDE, flex_shrink=0, **BOX)
+    p.empty(side, [r for r in t.children(side) if t.refs[r]['data'].get('m_TemplateAlias') == 'layout-divider-solid-vertical'])
+    _move(t, tabs, right); _move(t, turner, right)
+    p.style.put(tabs, margin_bottom=8.0, flex_shrink=0)
+    p.words(tabs, 'Tick several players to change them together', ['body-sm', 'global-text-secondary'], margin_left=None, margin_right=12.0)
+    p.instance(tabs, (OI + 'HeaderBlock', '0809b69a2d52b7a4baedc9ca7f66c875'))
+    # the advice: one bar
+    bar = _only(t.named('AdviceGiver'), 'advice')
+    p.style.put(without(p, bar, 'sitiles'), background_color=(0.129, 0.165, 0.216, 1.0), **inset(6.0, 10.0), **{'border_%s_radius' % c: 4.0 for c in CORNERS})
+    said = _only(t.named('AdviceTextContainer'), 'what is said'); p.style.put(without(p, said, 'siblock', 'padding'), **inset(0.0), **NO_EDGE)
+    for r in subtree(t, said):
+        if _kind(t, r) == 'SIText': p.style.put(r, white_space='normal')
+    for n in ('AdvisorName', 'AdvisorRole'): without(p, _only(t.named(n), n), 'content-ellipsis')
+    table = _only(t.named('table-block'), 'table'); lines = [r for r in t.children(table) if t.refs[r]['data'].get('m_TemplateAlias') == 'layout-divider-solid-horizontal']
+    p.empty(table, lines[:1]); p.style.put(lines[1], margin_top=10.0, margin_bottom=10.0)
+    p.style.put(without(p, _only(t.named('positions'), 'all positions'), 'siblock'), **inset(0.0))
+    p.save(); return 'two boxes'
+
+
+@wide("Opposition: the opponent's team")
+def opposition_pitch(ctx):
+    """its whole name (FM showed "FCG"), form and place in one line; the pitch as large as the box"""
+    p = Parts(ctx, OI + 'PitchVisualisation', start=1791031000); t = p.t
+    root = t.children(p.root)[0]; p.style.put(root, flex_grow=1)
+    head = without(p, _only(t.named('header'), 'heading'), 'heat-map', 'padding', 'margin'); p.style.put(head, margin_bottom=8.0, background_color=(0.0, 0.0, 0.0, 0.0), **inset(0.0))
+    team = _only(t.named('team-container'), 'team'); p.empty(team, t.named('team-label')); p.style.put(team, flex_shrink=0)
+    for r in subtree(t, team):
+        for m in (_data(t, r).get('Mappings') or []) if t.sd(t.refs[r]) else []:
+            if m['to']['m_path'] == 'team.AbbreviatedName': m['to']['m_path'] = 'team.Name'
+    p.empty(head, [r for r in t.children(head) if t.refs[r]['data'].get('m_TemplateAlias')])
+    p.style.put(_only(t.named('form-position-block'), 'figures'), flex_shrink=0)
+    for n in ('form-content', 'current-position-content'):
+        r = _only(t.named(n), n); p.style.put(r, flex_direction='row', align_items='center', **(dict(margin_right=20.0) if n[0] == 'f' else {}))
+        p.style.put(without(p, t.children(r)[0], 'margin'), margin_right=8.0)
+    p.style.put(_only(t.named('bottom-bar'), 'button'), margin_top=10.0)
+    p.style.put(_only(t.named('FMTacticsPanel'), 'grass'), max_height=2000.0)                  # FM: 578
+    p.save(); return 'one line, the pitch'
+
+
+@wide("Opposition: a player on the opponent's pitch")
+def opposition_marker(ctx):
+    """FM's marker, wider: hover icon and the whole name (letters of a very long one get smaller: the plugin's PitchNames knows it by
+    OlrName). Under it, on blue, FM's signs of the instructions that are set for him, as FM's own summary for phones has them."""
+    p = Parts(ctx, 'TacticsPositionOppositionInstructions', start=1791032000); t = p.t
+    root = t.children(p.root)[0]; p.style.put(root, align_items='center', width=OP_MARK)
+    bars = [r for r in t.refs if 'tactics-simplified-position-indicator-wide' in ((t.refs[r].get('data') or {}).get('m_Classes') or [])]
+    if len(bars) != 2: raise Unexpected(f'{len(bars)} bars')
+    for r in bars: p.style.put(r, width=OP_MARK)
+    bar = _only([r for r in bars if 'tactics-simplified-position-indicator-bottom' in t.refs[r]['data']['m_Classes']], 'name'); p.empty(bar)
+    p.style.put(bar, height=OP_BAR, align_items='stretch', padding_left=0.0, padding_right=0.0)
+    s = p.tree(BLOCK); person = TYPES['person']
+    who_ = p.names(bar, ('person', 'Position.Player', person), ('player', 'Position.Player', person), name='OlrPerson')
+    two = either(p, who_, 'OlrName'); p.box(two, 'OlrNobody')
+    row = p.box(two, 'OlrNameRow', ['row-direction-normal'], align_items='center', width=OP_MARK - 2.0)
+    p.whole(row, BLOCK, _only(s.named('ShowPCReportTooltip'), 'hover icon'), flex_shrink=0)
+    p.text(row, 'person.ShirtName', ['condensed-md-regular', 'global-text-primary'], name='PlayerNameText', flex_grow=1000, flex_shrink=1, text_align='middle-center',
+           white_space='nowrap', margin_left=0.0, margin_right=2.0)
+    p.box(row, 'OlrNameRoom', width=14.0, flex_grow=1, flex_shrink=1000)
+    has = p.names(root, ('teamselectionindex', 'position.teamselectionindex'), ('positionmask', 'Position.Position'), name='OlrSet', classes=['row-direction-normal'])
+    p.style.put(has, position='absolute', top=36.0 - 4.0 + 14.0 + OP_BAR, left=0.0, width=OP_MARK, justify_content='center')
+    for kind, value in OP_KINDS.items():
+        src = OI + kind + 'LargeToggleCell'; one = when(p, has, 'Tactic.OppositionPlayer' + value, MORE, 'OlrIsSet', background_color=SET, **inset(1.0, 4.0))
+        pic = p.add(one, 'SIImage', 'OlrSign', src, p.find(src, 'SIImage'), (), dict(margin_right=0.0, flex_shrink=0)); v = _data(t, pic)['Binding']['m_visualFunction']['m_inputs']['m_variable']
+        b = bytes(v['m_argumentBytes']); was = path_vf_arg('binding.OppositionPlayer' + value)
+        if b.count(was) != 1: raise Unexpected(f'{src} has another picture')
+        v['m_argumentBytes'] = list(b.replace(was, path_vf_arg('Tactic.OppositionPlayer' + value)))
+    ignored(p, has); p.save(); return 'hover icon, name, what is set'
+
+
+@wide('Opposition: the table')
+def opposition_table(ctx):
+    p = Parts(ctx, OI + 'Table', start=1791033000); t = p.t
+    root = t.children(p.root)[0]; p.empty(root, t.named('BottomBar'))                 # beside the tabs now
+    for r in t.refs:
+        d = (t.sd(t.refs[r]) or {'data': {}})['data'] if _kind(t, r) == 'StreamedTable' else {}
+        if d.get('FixedElementSize') == 28.0: d['FixedElementSize'] = OP_ROW; p.style.put(r, margin_bottom=0.0); p.save(); return 'higher rows'
+    raise Unexpected('no table')
+
+
+@wide('Opposition: best performers')
+def opposition_best(ctx):
+    """red cards last; no box of its own"""
+    p = Parts(ctx, OI + 'BestPerformers', start=1791033500); t = p.t
+    root = plain(p, t.children(p.root)[0]); red, most = _only(t.named('most-red-cards'), 'cards'), _only(t.named('most-dribbles-per-match'), 'dribbles')
+    at = t.children(root).index(red); _move(t, most, root, at); _move(t, red, root, len(t.children(root)) - 1)
+    p.style.put(root, flex_grow=0)
+    p.save(); return 'red cards last'
+
+
+@wide('Opposition: "Position" and "Player" in words')
+def opposition_scope(ctx):
+    p = Parts(ctx, OI + 'PersonalisedInstructionsToggleCell', start=1791034000); t = p.t
+    for name, words, wide_ in (('PositionInstructionsButton', 'Position', 68.0), ('PersonalisedInstructionsButton', 'Player', 60.0)):
+        b = without(p, _only(t.named(name), name), 'margin'); p.empty(b)
+        p.style.put(b, width=wide_, height=22.0, align_items='center', justify_content='center', margin_left=0.0, margin_right=0.0)
+        p.words(b, words, ['body-sm', 'global-text-primary'], margin_left=0.0, margin_right=0.0)
+    p.save(); return 'words'
+
+
+def opposition_cell(kind, value, size):
+    def patch_(ctx):
+        """FM's list: what is set lies on blue, what isn't says so (FM: "-")"""
+        name = OI + kind + size + 'ToggleCell'; p = Parts(ctx, name, start=1791035000); t = p.t
+        menu = _only([r for r in t.refs if _kind(t, r) == 'SIDropdown'], 'list'); path = 'binding.OppositionPlayer' + value
+        text = _only([r for r in subtree(t, menu) if _kind(t, r) == 'SIText'], 'text'); pic = _only([r for r in subtree(t, menu) if _kind(t, r) == 'SIImage'], 'sign')
+        row = t.refs[pic]['data']['m_Parent']['rid']; p.style.put(menu, max_width=1000.0, height=26.0, align_items='flex-start', justify_content='center'); p.style.put(row, align_items='center')
+        blue = when(p, menu, path, MORE, 'OlrIsSet', position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, background_color=SET, **{'border_%s_radius' % c: 3.0 for c in CORNERS})
+        _move(t, blue, menu, 0)
+        on = when(p, row, path, MORE, 'OlrSetTo', flex_shrink=1); _move(t, text, on)
+        t.refs[text]['data']['m_Classes'] = ['body-sm', 'global-text-primary']; p.style.put(text, white_space='nowrap', margin_left=0.0)
+        p.words(when(p, row, path, EQUAL, 'OlrNotSet'), 'Not set', ['body-sm', 'global-text-secondary'], margin_left=0.0)
+        p.empty(row, [r for r in t.children(row) if r != pic and not _data(t, r)['name'].startswith('Olr')])       # what held the text at some widths only
+        for r in (blue, *t.children(row)): ignored(p, r)
+        p.save(); return 'set on blue'
+    return patch_
+
+
+for _kind_, _value in OP_KINDS.items():
+    for _size in ('', 'Large'): wide(f'Opposition: {_kind_}{_size and ", all positions"}')(opposition_cell(_kind_, _value, _size))
+
+
+@wide('Opposition: the widths of the columns, two headings in full', TABLE_VIEWS)
+def opposition_columns(ctx):
+    o = ctx.objs[OI + 'TableViewSettings']; tt = o.read_typetree(); done = 0
+    for c in tt['m_tableView']['m_tableConfig']:
+        m = c['m_columnMetadata']; new = OP_COLUMNS.get(c['m_columnID'])
+        if new is None: continue
+        m.update(m_widthOverride=new[0], m_growWeight=new[1]); done += 1
+        if len(new) > 2: m['m_titleTranslationIdOverride']['GameID'] = new[2]            # FM's own words for them
+    if done != len(OP_COLUMNS): raise Unexpected(f'{done} of the columns')
+    o.save_typetree(tt); return f'{done} columns'
+
+
+OP_COLUMNS = {'name': (210.0, 2.0), 'condition-icon': (84.0, 0.0, 44161), 'match-sharpness': (84.0, 0.0, 44166), 'personalised-instructions': (146.0, 0.0),
+              'marking': (150.0, 1.0), 'pressing': (150.0, 1.0), 'tackling': (150.0, 1.0), 'showonfoot': (150.0, 1.0)}
 
 
 # ---------------------------------------------------------------- last: it takes FM's block apart that the patches above copy from
