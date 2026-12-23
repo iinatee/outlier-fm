@@ -11,18 +11,22 @@ public class RecruitPlanTests
     private static int[] P(params int[] first) => first.Concat(Enumerable.Repeat(-1, 18 - first.Length)).ToArray();
     private static Who Man(string name, int score = 50, string pos = "W") => new() { Name = name, Id = name, Short = pos, Score = score, Mins = 500 };
 
+    // the score itself: ScoreRuleTests
     [Fact]
-    public void A_score_is_the_weighted_mean_of_the_percentiles_there_are()
+    public void No_league_no_score()
     {
-        Assert.Equal(74, Score(P(40, 100, 80), W));       // (2*40 + 2*100 + 3*80) / 7
+        var w = Man("a", 77);
+        Rate(w, "W");
+        Assert.Equal(-1, w.Score);
+        Assert.True(double.IsNaN(w.Exact));
     }
 
     [Fact]
-    public void No_percentile_no_score()
+    public void Players_of_one_score_stand_by_what_is_behind_it()
     {
-        Assert.Equal(-1, Score(P(), W));
-        Assert.Equal(-1, Score(P(50), new int[18]));
-        Assert.Equal(-1, Score(P(100, 100, -1), W));    // 4 of the 20 in weight
+        var a = Man("a", 90); a.Exact = 89.6; var b = Man("b", 90); b.Exact = 90.4; var c = Man("c", 91); c.Exact = 90.6; var none = Man("d", -1);
+        Assert.Equal(new[] { "c", "b", "a", "d" }, Sorted(new[] { none, a, b, c }, Col.Score, 0, true).Select(w => w.Name).ToArray());
+        Assert.Equal(new[] { "a", "b", "c", "d" }, Sorted(new[] { none, a, b, c }, Col.Score, 0, false).Select(w => w.Name).ToArray());
     }
 
     [Fact]
@@ -36,6 +40,52 @@ public class RecruitPlanTests
         Assert.Equal(0, Weak(p, W));        // pass % (31) weighs 1 only
         Assert.Equal(-1, Weak(P(), W));
     }
+
+    // Nathan's picture of 0.12: "Save %" under "Stands out" and under "Weak spot"
+    [Fact]
+    public void The_weak_spot_is_never_one_of_those_that_stand_out()
+    {
+        int[] keeper = { 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 3, 1 };
+        var p = Enumerable.Repeat(-1, 18).ToArray();
+        p[8] = 40; p[15] = 98; p[16] = 90; p[17] = 95; p[5] = 60;
+        Assert.Equal(16, Weak(p, keeper));
+        Assert.Equal(16, Weak(p, keeper, Best(p, keeper, 2)));
+        Assert.Equal(8, Weak(p, keeper, Best(p, keeper, 3)));
+        Assert.Equal(-1, Weak(p, keeper, Best(p, keeper, 5)));
+    }
+
+    // Nathan 23 Dec 04:45: "Can I filter for multiple positions at once?"
+    [Fact]
+    public void Positions_are_picked_one_by_one()
+    {
+        var f = new Filter();
+        Toggle(f, "W", 8); Toggle(f, "ST", 8);
+        Assert.True(Shows(Man("a"), f)); Assert.True(Shows(Man("b", 50, "ST"), f)); Assert.False(Shows(Man("c", 50, "CB"), f));
+        Toggle(f, "W", 8);
+        Assert.False(Shows(Man("a"), f));
+        Toggle(f, "ST", 8);
+        Assert.Empty(f.Pos);                    // the last one taken away: everybody again
+        foreach (var g in new[] { "GK", "CB", "FB", "DM", "CM", "W", "AM", "ST" }) Toggle(f, g, 8);
+        Assert.Empty(f.Pos);                    // all eight are all of them
+        Toggle(f, "CM", 8); Toggle(f, "", 8);
+        Assert.Empty(f.Pos);
+    }
+
+    [Fact]
+    public void Several_positions_share_their_columns()
+    {
+        int[] st = { 3, 3, 2, 1, 0, 0, 2, 0, 1, 2, 1, 0, 0, 2, 1, 0, 0, 0 }, gk = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, 3, 1 };
+        Assert.Null(RecruitPlan.Shown(new int[0][], false, 6));
+        Assert.Equal(Top(W, 6), RecruitPlan.Shown(new[] { W }, false, 6));
+        Assert.Equal(new[] { 0, 1, 2, 6, 3, 4 }, RecruitPlan.Shown(new[] { W, st }, false, 6));     // xG, shots, xA and dribbles 5 each
+        Assert.Equal(new[] { 15, 16, 8, 17 }, RecruitPlan.Shown(new[] { gk }, true, 6));
+        Assert.Null(RecruitPlan.Shown(new[] { gk, st }, true, 6));
+    }
+
+    [Theory]
+    [InlineData("", 12, "players")] [InlineData("", 1, "player")] [InlineData("W", 1, "winger")] [InlineData("W", 3, "wingers")]
+    [InlineData("CB FB", 40, "centre-backs and full-backs")] [InlineData("W AM ST", 40, "wingers, attacking mids and strikers")] [InlineData("CB FB DM CM", 40, "players in 4 positions")]
+    public void The_title_says_who_is_listed(string pos, int n, string say) => Assert.Equal(say, Who_(pos.Split(' ', System.StringSplitOptions.RemoveEmptyEntries), n));
 
     [Fact]
     public void The_same_shape_is_100_alike_and_the_far_ends_0()
@@ -156,7 +206,7 @@ public class RecruitPlanTests
     {
         var w = Man("a");
         Assert.True(Shows(w, new Filter()));
-        Assert.False(Shows(w, new Filter { Pos = "ST" }));
+        Assert.False(Shows(w, new Filter { Pos = { "ST" } }));
         Assert.False(Shows(w, new Filter { MinMins = 900 }));
         Assert.False(Shows(w, new Filter { Listed = 1 }));
         Assert.True(Shows(w, new Filter { Listed = 2 }));

@@ -616,11 +616,7 @@ internal static class OppShape
                 var k = new League.Known { Name = "", Team = name, Values = row, Src = p };
                 into.Add(k);
                 b.Text(p, "Name", s => k.Name = s);
-                for (int i = 0; i < row.Length; i++)
-                {
-                    int at = i;
-                    b.Ask(p, League.Fields[i], v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; });
-                }
+                League.Asks(row, (at, what) => b.Ask(p, what, v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; }));
             }
         }, true, null, 40);
     }

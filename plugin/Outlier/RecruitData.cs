@@ -267,7 +267,7 @@ internal static partial class RecruitData
         BarKeep.Clear();
         Fm.Release(NameHandles); _from = null;
         Lists.Clear(); _list = IntPtr.Zero; _listN = -1; _listKnown = false; _search = false;
-        _root = _frame = _head = _own = _bar = null; _ruler = _rulerB = null;
+        _root = _frame = _head = _own = _bar = null; _ruler = _rulerB = null; _rulerN = null;
         RecruitStore.ScopeGone();
     }
 
@@ -414,9 +414,9 @@ internal static partial class RecruitData
     private static void Bar()
     {
         if (_bar == null) return;
-        // the two rulers stay, first: they measure only once FM has laid them out
+        // the three rulers stay, first: they measure only once FM has laid them out
         if (_ruler?.parent == null || _ruler.parent.Pointer != _bar.Pointer) { _bar.Clear(); Rulers(_bar); }
-        while (_bar.childCount > 2) _bar.RemoveAt(2);
+        while (_bar.childCount > 3) _bar.RemoveAt(3);
         BarKeep.Clear();
         bool tight = _frame != null && _frame.layout.width < 1900;      // 16:9: smaller buttons, so the menus keep their words
         var sw = Row(_bar);
@@ -428,7 +428,7 @@ internal static partial class RecruitData
 
         foreach (var g in Groups)
         {
-            var c = Box(_bar, g == "" ? "All" : g, F.Pos == g, tight ? 36 : 44, () => { if (F.Pos == g) return; F.Pos = g; Order(); Bar(); Again(); });
+            var c = Box(_bar, g == "" ? "All" : g, g == "" ? F.Pos.Count == 0 : F.Pos.Contains(g), tight ? 36 : 44, () => { if (g == "" && F.Pos.Count == 0) return; Toggle(F, g, Groups.Length - 1); Order(); Bar(); Again(); });
             c.style.marginRight = tight ? 3 : 4;
             if (tight) c.style.paddingLeft = c.style.paddingRight = 6;
         }
@@ -604,7 +604,7 @@ internal static partial class RecruitData
         var l = new List<Choice> { new("Own position", "", _as == null, true, () => As(null)) };
         foreach (var t in League.Templates) l.Add(new(t.Name, t.Short, _as == t, true, () => As(t)));
         foreach (var t in League.Roles) l.Add(new(t.Name, "role", _as == t, true, () => As(t)));
-        Menu(under, 280, "Score the players as", l, "Which measures count, and how much. Percentiles stay against the player's own position.");
+        Menu(under, 280, "Score the players as", l, "What the data score is made of, and how much each part counts. Everyone stays ranked among their own position.");
     }
 
     private static void As(League.Template t)
@@ -617,14 +617,19 @@ internal static partial class RecruitData
     }
 
     private static int[] Weights(Who w) => _as?.W ?? w.W;
-    private static void Scores() { foreach (var w in RecruitStore.Listed()) w.Score = Score(w.P, Weights(w)); }
+    // the best measures as far as the row has columns for them
+    private static List<int> Said_(int[] p, int[] w) => Best(p, w, _cols.Count(c => c.Col == Col.Best));
+    private static string Set(Who w) => _as?.Short ?? w.Short;
+    private static void Scores() { foreach (var w in RecruitStore.Listed()) Rate(w, Set(w)); }
+    // The positions picked, in the buttons' order
+    private static List<string> Picked => Groups.Where(g => g != "" && F.Pos.Contains(g)).ToList();
 
     // ---- the page ---------------------------------------------------------------------------------------------------------
 
     private static float Side => _w >= 1900 ? SideW : Math.Max(400, _w * 0.27f);
     private static float TableW => _w - Side - Gap;
-    // The measures in the columns: those that weigh most for the position, or for what the players are scored as
-    private static int[] Shown => F.Pos == "" && _as == null ? null : Top((_as ?? Array.Find(League.Templates, t => t.Short == F.Pos)).W, 6);
+    // The measures in the columns: those that weigh most for the positions picked, or for what the players are scored as
+    private static int[] Shown => _as != null ? Top(_as.W, 6) : RecruitPlan.Shown(League.Templates.Where(t => F.Pos.Contains(t.Short)).Select(t => t.W).ToList(), F.Pos.Contains("GK"), 6);
 
     private static void Build()
     {
@@ -707,13 +712,14 @@ internal static partial class RecruitData
     private static void Titles()
     {
         _title.Clear(); HeadKeep.Clear();
-        string who = F.Pos == "" ? _rows.Count == 1 ? "player" : "players" : Guards.Group(F.Pos, _rows.Count);
+        var pos = Picked;
+        string who = Who_(pos, _rows.Count);
         Lbl(_title, $"{_rows.Count} {who}", 18, Color.white, true).style.whiteSpace = WhiteSpace.NoWrap;
         var picked = RecruitStore.Picked;
         string say = picked.Count == 0 ? "tick a league above" : RecruitStore.Waiting ? LeaguePick.Reading(picked.Where(p => RecruitStore.Of(p) == RecruitStore.State.Reading).ToList())
-            : F.Pos == "" && _as != null ? "figures per 90 this season \u00b7 colour and bar: percentile among the player's own position in their own league"
-            : F.Pos == "" ? "score and percentiles are against the player's own position in their own league"
-            : $"figures per 90 this season \u00b7 colour and bar: percentile among {Guards.Group(F.Pos)} in the player's own league";
+            : !_cols.Exists(c => c.Col == Col.Measure) ? "score and percentiles are against the player's own position in their own league"
+            : pos.Count != 1 ? "figures per 90 this season \u00b7 colour and bar: percentile among the player's own position in their own league"
+            : $"figures per 90 this season \u00b7 colour and bar: percentile among {Guards.Group(pos[0])} in the player's own league";
         var n = Fill(Lbl(_title, say, 13.5f, Dim));
         n.style.marginLeft = 12;
         if (_listKnown && _listN is > 0 and <= MostNames)
@@ -812,7 +818,7 @@ internal static partial class RecruitData
         e.style.borderBottomWidth = 1; e.style.borderBottomColor = Hair;
         var bars = new List<(float X, float W, int P)>();
         var w_ = Weights(w);
-        var best = _cols.Exists(c => c.Col == Col.Best) ? Best(w.P, w_, 3) : null;
+        var best = Said_(w.P, w_);
         foreach (var c in _cols)
         {
             var cell = Cell(e, c);
@@ -823,13 +829,13 @@ internal static partial class RecruitData
                 case Col.Player:
                     cell.pickingMode = PickingMode.Position;
                     l.Icon = PlayerIcon.For(cell, m.Person, () => new Tip.Info { Title = w.Name, Accent = Mark }.Row("Club", w.Club), FaceSize.Row, w.Raw == "" ? null : w.Id);
-                    Fill(NameLink(cell, w.Raw, w.Name, Sized(w.Name, c.W - 62), Ink, false, NameInk)).style.marginRight = 10;
+                    Fill(NameLink(cell, w.Raw, w.Name, Sized(w.Name, c.W - 62, name: true), Ink, false, NameInk)).style.marginRight = 10;
                     break;
                 case Col.Club:
                     cell.pickingMode = PickingMode.Position;
                     if (w.Club == "") { Text("", Quiet); break; }
                     if (m.Team != null) Faces.Crest(cell, FaceSize.Small, w.ClubRaw, w.Club, () => m.Team);
-                    Fill(NameLink(cell, w.ClubRaw, w.Club, Sized(w.Club, c.W - 27), Hex(ClubInk), false, ClubInk));
+                    Fill(NameLink(cell, w.ClubRaw, w.Club, Sized(w.Club, c.W - 27, name: true), Hex(ClubInk), false, ClubInk));
                     break;
                 case Col.Age: Text(Whole(w.Age), Ink); break;
                 case Col.Mins: Text(Whole(w.Mins), Quiet); break;
@@ -842,7 +848,7 @@ internal static partial class RecruitData
                     if (p_ >= 0) bars.Add((c.X + 22 + 38 + 8, c.W - 22 - 38 - 8, p_));
                     break;
                 case Col.Best: Said(c.At < best.Count ? best[c.At] : -1); break;
-                case Col.Weak: Said(Weak(w.P, w_)); break;
+                case Col.Weak: Said(Weak(w.P, w_, best)); break;
                 case Col.Scouts: Text(w.Grade, Ink); break;
                 case Col.Value: Text(w.Value.Any(char.IsDigit) ? w.Value : "", Ink); break;
                 case Col.Wage: Text(Sum(w.Wage), Ink); break;
@@ -914,13 +920,9 @@ internal static partial class RecruitData
             {
                 case Col.Measure: return Measure(w, c.At);
                 case Col.Best: { var b = Best(w.P, Weights(w), 3); return c.At < b.Count ? Measure(w, b[c.At]) : null; }
-                case Col.Weak: { int k = Weak(w.P, Weights(w)); return k < 0 ? null : Measure(w, k); }
+                case Col.Weak: { int k = Weak(w.P, Weights(w), Said_(w.P, Weights(w))); return k < 0 ? null : Measure(w, k); }
                 case Col.Score:
-                    if (w.Score < 0) return null;
-                    var t = new Tip.Info { Title = "Data score", Accent = Band(w.Score) };
-                    t.Row(_as == null ? "As " + (League.Templates.First(q => q.Short == w.Short).Name) : "As " + _as.Name, w.Score.ToString(), Band(w.Score));
-                    t.Note = "The percentiles of the measures that count, by their weight. Against " + Peers(w);
-                    return t;
+                    return w.Score < 0 ? null : ScoreOf(w);
                 case Col.Ends when w.End.Year > 0: return new Tip.Info { Title = "Contract", Accent = Mark }.Row("Ends", w.Ends);
                 case Col.Wage when w.Wage.Contains(' '): return new Tip.Info { Title = "Wage", Accent = Mark }.Row("Now", w.Wage);
             }
@@ -929,6 +931,7 @@ internal static partial class RecruitData
         return null;
     }
 
+    private static Tip.Info ScoreOf(Who w) => ScoreTip.Of(w.Name, w.Short, w.Fig, double.IsNaN(w.Mins) ? float.NaN : (float)w.Mins, _as ?? League.Templates.First(q => q.Short == w.Short), w.Pool);
     private static string Peers(Who w) => Guards.PeerPhrase(w.Peers, w.Short, w.League, w.Ours, League.MinMinutes);
     private static Tip.Info Measure(Who w, int m)
     {
@@ -970,20 +973,21 @@ internal static partial class RecruitData
         h.Add(mid);
         string score = w.Score < 0 ? "-" : w.Score.ToString(), of = _as == null ? "Data score" : "Score as " + _as.Short;
         float room = InnerW - 64 - 14 - 8 - Mathf.Max(Wide(score, 38, true), Wide(of, 13, false));
-        Clip(NameLink(mid, w.Raw, w.Name, Sized(w.Name, room, 23, true, 14), Color.white, true, 0xFFFFFF));
+        Clip(NameLink(mid, w.Raw, w.Name, Sized(w.Name, room, 23, true, 14, true), Color.white, true, 0xFFFFFF));
         Clip(Lbl(mid, w.Pos + (double.IsNaN(w.Age) ? "" : $" \u00b7 {Whole(w.Age)} years old") + (w.Listed ? " \u00b7 on a shortlist" : ""), FontSize, Quiet));
         var c = Row(mid);
         c.style.alignItems = Align.Center; c.style.height = 22;
         if (w.Club != "")
         {
             if (m.Team != null) Faces.Crest(c, FaceSize.Small, w.ClubRaw, w.Club, () => m.Team);
-            Fill(NameLink(c, w.ClubRaw, w.Club, Sized(w.Club, room - 27), Hex(ClubInk), false, ClubInk));
+            Fill(NameLink(c, w.ClubRaw, w.Club, Sized(w.Club, room - 27, name: true), Hex(ClubInk), false, ClubInk));
         }
         var s = new VisualElement();
         s.style.alignItems = Align.FlexEnd; s.style.flexShrink = 0;
         h.Add(s);
         Lbl(s, score, 38, w.Score < 0 ? None_ : Band(w.Score), true);
         Lbl(s, of, 13, Dim);
+        if (w.Score >= 0) Tip.Add(s, (_, __) => ScoreOf(w));
 
         var f = Row(_side);
         f.style.marginTop = 10; f.style.paddingTop = 7; f.style.paddingBottom = 7; f.style.borderTopWidth = 1; f.style.borderBottomWidth = 1; f.style.borderTopColor = f.style.borderBottomColor = Rule; f.style.flexShrink = 0;
@@ -1013,7 +1017,7 @@ internal static partial class RecruitData
         var bw = Row(_side);
         bw.style.justifyContent = Justify.SpaceBetween; bw.style.height = 20; bw.style.marginBottom = 6; bw.style.flexShrink = 0;
         var best = Best(w.P, ws, 1);
-        int weak = Weak(w.P, ws);
+        int weak = Weak(w.P, ws, best);
         void Say(string what, int i)
         {
             var r = Row(bw);
@@ -1041,7 +1045,7 @@ internal static partial class RecruitData
         if (!badge)
         {
             // a long club takes what the names leave free, both are set smaller where that is not enough, and below 12 it is the badge alone
-            float club = alike.Max(x => Wide(x.Item1.Club, FontSize, false)), name = alike.Max(x => Wide(x.Item1.Name, FontSize, false));
+            float club = alike.Max(x => Wide(x.Item1.Club, FontSize, false, true)), name = alike.Max(x => Wide(x.Item1.Name, FontSize, false, true));
             float free = InnerW - ageW - scoreW - alikeW - 28 - 52, part = Mathf.Min(1f, free / (club + name));
             if (part * FontSize < 12f) { badge = true; clubW = 44; }
             else clubW = Mathf.Max(Mathf.Min(140, free + 28 - name * part), club * part + 28);
@@ -1063,11 +1067,11 @@ internal static partial class RecruitData
             var a = Row(r);
             a.style.width = n; a.style.alignItems = Align.Center; a.style.overflow = Overflow.Hidden;
             PlayerIcon.For(a, om.Person, () => new Tip.Info { Title = o.Name, Accent = Mark }.Row("Club", o.Club), FaceSize.Small, o.Raw == "" ? null : o.Id);
-            Fill(NameLink(a, o.Raw, o.Name, Sized(o.Name, n - 51), Ink, false, NameInk)).style.marginRight = 6;
+            Fill(NameLink(a, o.Raw, o.Name, Sized(o.Name, n - 51, name: true), Ink, false, NameInk)).style.marginRight = 6;
             var b = Row(r);
             b.style.width = clubW; b.style.alignItems = Align.Center; b.style.overflow = Overflow.Hidden;
             if (om.Team != null) Faces.Crest(b, FaceSize.Small, o.ClubRaw, o.Club, () => om.Team);
-            if (!badge || om.Team == null) Fill(NameLink(b, o.ClubRaw, o.Club, Sized(o.Club, clubW - 27), Hex(ClubInk), false, ClubInk));
+            if (!badge || om.Team == null) Fill(NameLink(b, o.ClubRaw, o.Club, Sized(o.Club, clubW - 27, name: true), Hex(ClubInk), false, ClubInk));
             void Num(string v, float cw, Color col, bool bold = false) { var l = Lbl(r, v, FontSize, col, bold); l.style.width = cw; l.style.unityTextAlign = TextAnchor.MiddleRight; }
             Num(Whole(o.Age), ageW, Quiet); Num(o.Score < 0 ? "-" : o.Score.ToString(), scoreW, Band(Math.Max(0, o.Score)), true); Num(k + "%", alikeW, Ink);
             Slots.Click(r, () => { _comparing = true; _other = o; _sideDirty = true; }, SideKeep);

@@ -160,13 +160,12 @@ internal static class ProfileFill
         _since = now;
         _whose = OtherLeagues.Ask(player, Handles);
         _pool = null;
-        for (int i = 0; i < fields.Length; i++)
+        League.Asks(vals, (fi, what) =>
         {
-            int fi = i;
             _asked++;
             try
             {
-                Handles.Add(Fm.Request(player, fields[i], v =>
+                Handles.Add(Fm.Request(player, what, v =>
                 {
                     if (!float.IsNaN(vals[fi])) return;
                     _got++;
@@ -175,7 +174,7 @@ internal static class ProfileFill
                 }));
             }
             catch { _got++; }
-        }
+        });
     }
 
     private static void Build()

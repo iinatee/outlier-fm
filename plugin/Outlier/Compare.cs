@@ -154,14 +154,13 @@ internal static class Compare
         var fields = League.Fields;
         s.Values = new float[fields.Length];
         for (int i = 0; i < fields.Length; i++) s.Values[i] = float.NaN;
-        for (int i = 0; i < fields.Length; i++)
+        League.Asks(s.Values, (fi, what) =>
         {
-            int fi = i;
             s.Asked++;
             bool done = false;
             try
             {
-                Handles.Add(Fm.Request(player, fields[i], v =>
+                Handles.Add(Fm.Request(player, what, v =>
                 {
                     if (done) return;
                     done = true;
@@ -171,7 +170,7 @@ internal static class Compare
                 }));
             }
             catch { s.Got++; }
-        }
+        });
         s.Asked++;
         bool named = false;
         try { Handles.Add(Fm.Request(player, "Name", v => { if (named) return; named = true; s.Got++; s.Name = Fm.Text(v?.AsString() ?? ""); })); }
@@ -249,7 +248,11 @@ internal static class Compare
         Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(0x6B7686)).style.marginTop = 2;
         var sc = t == null ? null : League.Score(t, s.Values, League.View(t), s.Pool);
         Lbl(c, League.Lens == null || t == null ? "DATA SCORE" : $"DATA SCORE AS {League.Lens.Short}", 10.5f, Muted).style.marginTop = 8;
-        if (sc != null && mins >= League.MinMinutes) Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
+        if (sc != null && mins >= League.MinMinutes)
+        {
+            var big = Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
+            Tip.Add(big, (_, __) => ScoreTip.Of(s.Name, t, s.Values, League.View(t), s.Pool));
+        }
         else Lbl(c, mins < League.MinMinutes ? "too few min" : "-", 13, Muted).style.marginTop = 4;
     }
 

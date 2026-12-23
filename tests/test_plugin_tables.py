@@ -1,8 +1,12 @@
-"""Checks on tables written in the plugin's C# source (League.cs) that the C# tests can't reach without the game."""
+"""Checks on tables written in the plugin's C# source (League.cs) that the C# tests can't reach without the game.
+
+The measures themselves are ScoreRule.Raws since 0.13: a template weighs the first ScoreRule.Shown of them, the rest are 0
+(League.T) unless League.KeeperExtras gives a keeper one."""
 import os
 import re
 
-SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier', 'League.cs')
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier')
+SRC = os.path.join(PLUGIN, 'League.cs')
 
 
 def _block(src, name):
@@ -11,14 +15,18 @@ def _block(src, name):
     return re.findall(r'T\("([^"]+)",\s*"([^"]+)",\s*([^,]+),\s*([\d,\s]+)\)', m.group(1))
 
 
-def _measures(src):
-    m = re.search(r'Measure\[\]\s+Measures\s*=\s*\{(.*?)\n\s*\};', src, re.S)
-    return re.findall(r'M\("([^"]+)"', m.group(1))
+def _shown():
+    src = open(os.path.join(PLUGIN, 'ScoreRule.cs')).read()
+    m = re.search(r'Raw\[\]\s+Raws\s*=\s*\{(.*?)\n\s*\};', src, re.S)
+    keys = re.findall(r'\bR\("([^"]+)"', m.group(1))
+    n = int(re.search(r'const int Shown = (\d+)', src).group(1))
+    assert len(set(keys)) == len(keys) > n
+    return keys[:n]
 
 
 def test_every_template_and_role_weighs_every_measure():
     src = open(SRC).read()
-    n = len(_measures(src))
+    n = len(_shown())
     assert n == 18
     for name in ('Templates', 'Roles'):
         rows = _block(src, name)

@@ -128,15 +128,11 @@ internal static class Squad
             try { p.Obj = src.Get(); } catch { }
             for (int f = 0; f < fields.Length; f++) p.Values[f] = float.NaN;
             Reading.Add(p);
-            for (int f = 0; f < fields.Length; f++)
+            League.Asks(p.Values, (fi, what) => Ask(src, what, tv =>
             {
-                int fi = f;
-                Ask(src, fields[f], tv =>
-                {
-                    float x = (float)(Fm.Num(tv) ?? double.NaN);
-                    p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
-                });
-            }
+                float x = (float)(Fm.Num(tv) ?? double.NaN);
+                p.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x;
+            }));
             Ask(src, "Name", tv => { p.Raw = tv?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); });
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
             // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33);

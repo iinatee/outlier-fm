@@ -202,7 +202,13 @@ internal static class ClubSite
             Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
 
             var sc = Cell(r, 44, true);
-            if (score != null && trusted) { scored++; Badge(sc, score.Value.score.ToString(), Band(score.Value.score), Deep, 32, 18, 11.5f); }
+            if (score != null && trusted)
+            {
+                scored++;
+                Badge(sc, score.Value.score.ToString(), Band(score.Value.score), Deep, 32, 18, 11.5f);
+                var (kk, tt) = (k, tpl);
+                Tip.Add(sc, (_, __) => ScoreTip.Of(kk.Name, tt, kk.Values, null, Pool(tt)));
+            }
             else Lbl(sc, "-", 12, Muted);
 
             var so = Cell(r, bestW, false);
@@ -226,7 +232,7 @@ internal static class ClubSite
                 }
             }
         }
-        var note = Lbl(_body, $"Data score: weighted percentile for the player's best position, {League.MinMinutes}+ minutes to be rated.", 11, Muted);
+        var note = Lbl(_body, $"Data score: about how many in 100 of the player's position in the league they beat, {League.MinMinutes}+ minutes to be rated.", 11, Muted);
         note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
         if (_notes++ < 10) Out.Line($"clubsite: built {players.Count} players ({scored} scored), panel {_lastRect}");
@@ -355,11 +361,7 @@ internal static class ClubSite
             for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
             var kn = new League.Known { Name = "", Values = row, Src = src };
             Direct.Add(kn);
-            for (int f = 0; f < fields.Length; f++)
-            {
-                int fi = f;
-                Ask(src, fields[f], v => { float x = (float)(Fm.Num(v) ?? double.NaN); row[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; });
-            }
+            League.Asks(row, (fi, what) => Ask(src, what, v => { float x = (float)(Fm.Num(v) ?? double.NaN); row[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }));
             Ask(src, "Name", v => kn.Name = Fm.Text(v?.AsString() ?? ""));
         }
     }

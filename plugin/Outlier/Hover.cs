@@ -182,13 +182,12 @@ internal static class Hover
         var fields = League.Fields;
         card.Values = new float[fields.Length];
         for (int i = 0; i < fields.Length; i++) card.Values[i] = float.NaN;
-        for (int i = 0; i < fields.Length; i++)
+        League.Asks(card.Values, (fi, what) =>
         {
-            int fi = i;
             card.Asked++;
             try
             {
-                card.Handles.Add(Fm.Request(player, fields[i], v =>
+                card.Handles.Add(Fm.Request(player, what, v =>
                 {
                     if (!float.IsNaN(card.Values[fi])) return;
                     card.Got++;
@@ -197,7 +196,7 @@ internal static class Hover
                 }));
             }
             catch { card.Got++; }
-        }
+        });
         card.Whose = OtherLeagues.Ask(player, card.Handles);
         card.Handles.Add(Fm.Request(player, "Name", v => card.Name = Fm.Text(v?.AsString() ?? "")));
         _card = card;
@@ -766,7 +765,8 @@ internal static class Hover
         if (score != null && mins >= League.MinMinutes)
         {
             Lbl(head, "DATA SCORE", 11, Muted).style.marginRight = 8;
-            Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
+            var big = Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
+            if (!takeaway) Tip.Add(big, (_, __) => ScoreTip.Of("", t, values, w, pool));   // on the profile; the hover card is itself a tip
         }
         else Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12, Muted);
         res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers{(tag.Length > 0 ? " (" + tag + ")" : "")}, score {score?.score.ToString() ?? "-"}" + res.Desc;
