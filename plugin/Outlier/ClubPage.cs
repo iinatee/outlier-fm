@@ -256,6 +256,7 @@ internal static class ClubPage
     {
         var r = new Reading { Club = club, From = now };
         r.F.Ours = ours;
+        SaveCheck.Club(club);
         First(r);
         return r;
     }

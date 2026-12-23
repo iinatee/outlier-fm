@@ -124,7 +124,7 @@ internal static class MatchLoadFade
             Youth.NewSave();
             Contracts.NewSave();
             TransferHistory.NewSave();
-            ClubOurs.NewSave(); ClubPage.NewSave(); ClubHistory.NewSave(); RecruitPages.NewSave();   // 0.10.15
+            ClubOurs.NewSave(); ClubPage.NewSave(); ClubHistory.NewSave(); SaveCheck.NewSave(); RecruitPages.NewSave();   // 0.10.15
             ManagerPage.NewSave();   // 0.10.15
             RecruitData.NewSave();   // 0.10.15
             FinanceWages.NewSave();   // 0.10.15
