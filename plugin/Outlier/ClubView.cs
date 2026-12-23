@@ -62,6 +62,7 @@ internal sealed class ClubView
         Root.pickingMode = PickingMode.Ignore;
     }
 
+    public float Zoom = 1;                     // how much larger than usual the page is (Bx.Zoom): FM's hover icon has a size of its own
     public bool Busy => _making.Count > 0;
     public bool Any => _shown.Count > 0;
 
@@ -246,6 +247,7 @@ internal sealed class ClubView
             e.pickingMode = PickingMode.Ignore;
             var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
             if (i != null) t.Icons.Add(i);
+            if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
         }
         if (b.Draw != null) { var d = b.Draw; Paint(e, (p, _) => { var pen = new Pen(p); d(pen); pen.End(); }, t.Keep); }
         if (b.Tip != null && !icon)

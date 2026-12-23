@@ -1501,6 +1501,11 @@ import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on o
 import setpieces  # noqa: E402,F401  (Set Piece Analysis: room to explain its graphs; after navigation.py)
 import lastmatch  # noqa: E402,F401  (Last Match: two wide graphs over five, each with its sentence)
 import playerviews  # noqa: E402,F401  (the Player Database's views and the columns FM doesn't have)
+import matchbars  # noqa: E402,F401  (a match's own bars: menu, squad, score; the match modules after every patch that touches FM's match screens)
+import matchmenus  # noqa: E402,F401  (Shouts and Tweaks)
+import matchinstructions  # noqa: E402,F401  (a match's Instructions, every choice in view; after tactics.py)
+import matchdata  # noqa: E402,F401  (the paused match's data on one page)
+import matchtactics  # noqa: E402,F401  (Tactics during a match)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it

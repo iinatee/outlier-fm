@@ -114,6 +114,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("cellcolour: could not install, tables found by the census only: " + e.Message); }
         if (Settings.On("DatabaseViews")) try { OwnColumns.Install(h); }   // 0.19: names, headings and sums of the Player Database's views
         catch (Exception e) { Out.Line("ownviews: could not install, the Player Database's views keep FM's words and their sums stay empty: " + e.Message); }
+        if (Settings.On("MatchTable")) try { MatchTable.Install(h); }   // after 0.18: Match view on Tactics during a match
+        catch (Exception e) { Out.Line("matchtable: could not install, Tactics in a match keeps FM's words over its columns: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

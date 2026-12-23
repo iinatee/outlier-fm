@@ -54,6 +54,10 @@ PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-ba
          'color': 65536, 'font-size': 65537, 'white-space': 65552, 'visibility': 65551, 'background-position-x': 458754, 'background-position-y': 458755, 'background-size': 458757}
 
 
+class Share(float):
+    """a length as a share of the parent's, in per cent"""
+
+
 class Inline:
     """values written into a template itself, as FM's own templates have them: they beat every class, and cost the skin's
     sheets nothing. A template's elements share its one inline sheet; save() after the last."""
@@ -67,12 +71,12 @@ class Inline:
     def _value(self, v):
         if v is None: return {'m_ValueType': 1, 'valueIndex': 2}            # auto
         kind, into, val = ((7, 'strings', v) if isinstance(v, str) else (4, 'colors', dict(zip('rgba', v))) if isinstance(v, tuple)
-                           else (2, 'floats', float(v)) if isinstance(v, int) else (3, 'dimensions', {'unit': 1, 'value': v}))
+                           else (2, 'floats', float(v)) if isinstance(v, int) else (3, 'dimensions', {'unit': 2 if isinstance(v, Share) else 1, 'value': float(v)}))
         self.st[into].append(val)
         return {'m_ValueType': kind, 'valueIndex': len(self.st[into]) - 1}
 
     def put(self, rid, **props):
-        """names with _ for -. A float is in px, an int a plain number, text a keyword, a tuple a colour, None auto; a list is
+        """names with _ for -. A float is in px, a Share in per cent, an int a plain number, text a keyword, a tuple a colour, None auto; a list is
         a property of several values"""
         d = self.t.refs[rid]['data']; ri = d.get('m_RuleIndex', -1)
         users = sum((x.get('data') or {}).get('m_RuleIndex', -1) == ri for x in self.t.refs.values())
@@ -84,6 +88,7 @@ class Inline:
         for k, v in props.items():
             pid = PROPS[{'text_align': '-unity-text-align', 'font_style': '-unity-font-style-and-weight'}.get(k, k.replace('_', '-'))]
             rule['m_Properties'] = [p for p in rule['m_Properties'] if p['m_Id'] != pid]
+            if k == 'opacity' and isinstance(v, float): self.st['floats'].append(v); rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [{'m_ValueType': 2, 'valueIndex': len(self.st['floats']) - 1}]}); continue
             rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [self._value(x) for x in (v if isinstance(v, list) else [v])]})
         return rid
 

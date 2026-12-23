@@ -160,7 +160,7 @@ internal static partial class HomePlan
     // The width of FM's condensed heading face: Sheet.Wide is of its text face, which is a good deal wider
     private const float Thin = 0.78f;
     internal static float Slim(string s, float size) => (float)Math.Ceiling(Wide(s, size, true) * Thin);
-    private static Bx Big(Bx p, float x, float y, float w, string s, float size, uint ink = White, sbyte align = -1) =>
+    internal static Bx Big(Bx p, float x, float y, float w, string s, float size, uint ink = White, sbyte align = -1) =>
         p.Add(new Bx { X = x, Y = y, W = w, H = (float)Math.Ceiling(size * 1.4f), Text = s ?? "", Size = size, Ink = ink, Bold = true, Narrow = true, Align = align });
 
     // A club's name in the large face: whole, smaller where it is long, on FM's short name before it gets small
@@ -173,17 +173,17 @@ internal static partial class HomePlan
         return b > a ? (n.Brief, b) : (n.Name, a);
     }
 
-    private static void Press(Bx p, float x, float y, float w, float h, string s, string act, bool main)
+    internal static void Press(Bx p, float x, float y, float w, float h, string s, string act, bool main)
     {
         var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? 0x3F6690u : 0x33475Eu, Edge = main ? 0x5A86B8u : 0x4A5A6Eu, Round = 5 });
         T(b, 0, (h - 2 - 20) / 2, w - 2, s, 14, White, true, 0);
         b.Add(new Bx { W = w - 2, H = h - 2, Round = 5, Do = act, Lit = true });
     }
 
-    private static Bx Plate(Bx p, float x, float y, float w, float h) => p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Dark, FillA = 0.82f, Round = 6 });
+    internal static Bx Plate(Bx p, float x, float y, float w, float h) => p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Dark, FillA = 0.82f, Round = 6 });
 
     private static readonly uint[] Results = { Loss, 0x9AA6B4, Win };
-    private static void Form(Bx p, float x, float y, float d, List<int> form)
+    internal static void Form(Bx p, float x, float y, float d, List<int> form)
     {
         for (int i = 0; i < form.Count; i++)
         {
@@ -192,15 +192,15 @@ internal static partial class HomePlan
             T(b, 0, (d - 18) / 2, d, r > 0 ? "W" : r < 0 ? "L" : "D", 12.5f, Dark, true, 0);
         }
     }
-    private static float FormW(List<int> form, float d) => form.Count == 0 ? 0 : form.Count * (d + 4) - 4;
+    internal static float FormW(List<int> form, float d) => form.Count == 0 ? 0 : form.Count * (d + 4) - 4;
 
     // How far apart two colours are, for the eye roughly: 0 the same
-    private static double Apart(uint a, uint b)
+    internal static double Apart(uint a, uint b)
     {
         double q = 0; foreach (int s in new[] { 16, 8, 0 }) { double d = (int)((a >> s) & 255) - (int)((b >> s) & 255); q += d * d; }
         return Math.Sqrt(q);
     }
-    private static (uint, uint) Stripes(HomeSide s)
+    internal static (uint, uint) Stripes(HomeSide s)
     {
         uint a = s.One ?? 0x44586E, b = s.Two ?? 0x1C2733;
         return Apart(a, b) < 60 ? (a, Mix(a, 0x101010, 0.65)) : (a, b);
@@ -220,7 +220,7 @@ internal static partial class HomePlan
     }
 
     // Both clubs' shirt colours as leaning stripes from the sides, fainter towards the middle
-    private static void Sides(Bx t, float w, float h, HomeSide left, HomeSide right, float reach, bool foot)
+    internal static void Sides(Bx t, float w, float h, HomeSide left, HomeSide right, float reach, bool foot)
     {
         var (a, b) = Stripes(left); var (c, d) = right == null ? (0u, 0u) : Stripes(right);
         const int n = 9; float lean = h * 0.42f, bw = reach / n;
@@ -298,7 +298,7 @@ internal static partial class HomePlan
     }
 
     // Who can't play: as many whole names as there is room for, then how many more
-    private static void Missing(Bx t, HomeSide s, float room, float y, Func<float, float> at)
+    internal static void Missing(Bx t, HomeSide s, float room, float y, Func<float, float> at)
     {
         var all = s.Out.Where(o => o.State != 2).Concat(s.Out.Where(o => o.State == 2)).ToList();
         if (all.Count == 0 || room < 90) return;
@@ -315,7 +315,7 @@ internal static partial class HomePlan
         T(p, 34, 7, pw - 40, said, z);
         p.Add(new Bx { W = pw, H = 34, TipTitle = "Can't play", Tip = all.Select(o => (o.Name, Or(string.Join(", ", new[] { o.State == 2 ? "doubtful" : "", o.Why }.Where(q => q != "")), "out"))).ToList(), Card = () => OutCard(s) });
     }
-    private static string Surname(Absent a) => a.State == 0 ? a.Name : Family(a.Name);
+    internal static string Surname(Absent a) => a.State == 0 ? a.Name : Family(a.Name);
     // "Sem van der Laan": van der Laan
     internal static string Family(string name) { int at = (name ?? "").IndexOf(' '); return at < 0 ? name ?? "" : name.Substring(at + 1); }
 
@@ -533,7 +533,7 @@ internal static partial class HomePlan
         return all.GetRange(from, most);
     }
 
-    private static void Aside(Bx t, float w, string title, string s, string act = null)
+    internal static void Aside(Bx t, float w, string title, string s, string act = null)
     {
         if (s == "") return;
         float from = 16 + Wide(title, 16, true) + 20, room = w - 18 - from, z = 13;
@@ -579,7 +579,7 @@ internal static partial class HomePlan
     private const string Yours = "Your players";
     private static List<HomeLead> Led(HomeFacts f) => f.Leads.Where(l => l.P.Is && l.Value != "").Take(5).ToList();
 
-    private static void Ringed(Bx p, float x, float y, float d, Named who, uint ring, float rim)
+    internal static void Ringed(Bx p, float x, float y, float d, Named who, uint ring, float rim)
     {
         p.Add(new Bx { X = x, Y = y, W = d, H = d, Fill = ring, Round = d / 2 });
         p.Add(new Bx { X = x + rim, Y = y + rim, W = d - 2 * rim, H = d - 2 * rim, Fill = 0x2B3440, Round = d / 2 - rim });

@@ -61,6 +61,8 @@ BUDGET = {
     'image_bytes_total': 2_000_000,   # all images in the skin
     'image_px_each': 1024,            # longest side of any one image
     'bundle_growth_pct': 3.0,         # patched bundle file size vs FM's original
+    'match_growth_pct': 4.0,          # the match's own file (531 KB, a twentieth of the others): its menus and bars are all laid out anew
+                                      # (after 0.18: 17 KB, most of it styles written on 5 templates; 19 elements more)
     'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
                                       # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
@@ -82,10 +84,15 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # inside, the page is 698 elements where 0.12.0's was 710, and the player's card 459 where it was 448.
 # playerviews.py: five table cells no table or page of FM's uses, so nothing of FM's gains anything: a cell is 6 to 13 elements where
 # FM's own cell with the position over the role is 12, and is only made in a view with its column.
+# matchdata.py: the paused match on one page, over a file of FM's that nothing shows, in place of the grid with its ten tiles (a frame,
+# head and menu each) that OverviewPrototype had: made when a match is paused or over, not while it is played. matchmenus.py and
+# matchtactics.py: a tweak's row stands once in its group instead of once with a pop-up of its own, and the table on Tactics is FM's page
+# with its foot written out, in place of that page.
 REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
             'PlayerAbilityCellWithBorder': 3, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
-            'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7}
+            'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
+            'PassMaps_BlockPhone': 455, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
@@ -227,7 +234,7 @@ def check_bundles(orig_dir, patched_dir):
         lines.append(f'{fn}: {so} -> {sp} bytes ({pct:+.2f}%)')
         if fn == PAGE_MAP:
             if sp - so > b['page_map_growth_bytes']: fails.append(f'{fn} grew {sp - so} bytes, budget {b["page_map_growth_bytes"]}')
-        elif pct > b['bundle_growth_pct']: fails.append(f'{fn} grew {pct:.2f}%, budget {b["bundle_growth_pct"]}%')
+        elif pct > (most := b['match_growth_pct' if '_matchvisualtree' in fn else 'bundle_growth_pct']): fails.append(f'{fn} grew {pct:.2f}%, budget {most}%')
         if 'visualtreeassets' in fn:
             a, c = template_elements(o), template_elements(p)
             grown = {k: c.get(k, 0) - a.get(k, 0) for k in set(a) | set(c) if c.get(k, 0) != a.get(k, 0)}

@@ -18,6 +18,8 @@ internal sealed class CancelRule
 
     public bool Known => _was.Count > 0;
 
+    public bool Has(string key) => _was.ContainsKey(key);
+
     public void Clear() => _was.Clear();
 
     // At a press, before it does anything. A list FM had not filled at the press before is taken now

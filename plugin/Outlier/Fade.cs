@@ -143,7 +143,7 @@ internal static class Fade
         // 0.12: so are the pages that come after the first one on them (Negotiation.Turns)
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
-        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
+        try { club = !proc && (MatchDay.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
@@ -152,11 +152,16 @@ internal static class Fade
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
     }
 
-    // Outlier's two cards on Tactics (tactics.py), each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
+    // Outlier's two cards on Tactics (tactics.py), and the one of a match, each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
     // until the chart or the animation is there. Until 0.15.0 this hung on Card() below, which FM never calls for them (0 cards in every
     // log kept), so neither ever ran; the panels are announced at every opening (seen for both cards, twice in one session).
     private static void OwnCard(VisualElement panel)
     {
+        if (panel?.name == "TeamInstructions")      // of a match (matchinstructions.py). Its Cancel button is on it only then
+        {
+            try { CardCancel.Opened(panel, false, true); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }
+            return;
+        }
         bool roles = panel?.name == "PlayerInstructionRoleEditCard";
         if (!roles && panel?.name != "PlayerInstructionsCard") return;
         try { CardCancel.Opened(panel, roles); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }

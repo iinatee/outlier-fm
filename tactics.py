@@ -105,7 +105,7 @@ class Parts:
     FROM = {}
 
     def __init__(self, ctx, name, empty=False, start=1791000000):
-        self.ctx, self.t, self.uid, self.src = ctx, _open(ctx, name), start, {}
+        self.ctx, self.t, self.uid, self.src = ctx, _open(ctx, name) if isinstance(name, str) else name, start, {}      # or the template itself: FM has some names twice
         self.root = _only((r for r in self.t.refs if _kind(self.t, r) == 'UXML'), 'root')
         self.style = Inline(ctx, self.t)
         if empty: self.empty(self.root); self.t.tt['m_Usings'] = []

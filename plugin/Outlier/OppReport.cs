@@ -487,7 +487,7 @@ internal static class OppReport
         for (int i = 0; i < e.hierarchy.childCount; i++) if (Button(e.hierarchy[i], title, depth + 1) is { } hit) return hit;
         return e.TryCast<SIButton>() is { } b && Says(b, title, 0) ? b : null;
     }
-    private static bool Says(VisualElement e, string title, int depth)
+    internal static bool Says(VisualElement e, string title, int depth)
     {
         if (depth > 12) return false;
         if (e.TryCast<TextElement>() is { } t && Plain(t.text) == title) return true;
