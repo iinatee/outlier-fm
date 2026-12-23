@@ -60,6 +60,7 @@ internal static class Insight
         public string[] Corners;           // Map: top left, top right, bottom left, bottom right
         public bool FlipX, FlipY;          // Map: drawn with less of the measure to the right / up
         public float MeanX = float.NaN, MeanY = float.NaN;
+        public float Games = float.NaN;    // how many our club has played, where that is known
         public bool SameScale;             // Pairs: A and B on one raw scale (measure and expected)
         public string AName = "", BName = "";
         public string AUnit = "", BUnit = "";      // Pairs: after the raw figure ("per 90")

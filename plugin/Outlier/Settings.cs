@@ -46,6 +46,7 @@ internal static class Settings
         new("RatingColours", "FM's ratings (averages and single matches) coloured by their percentile among your league's players, and the attributes on a player comparison by their value. Off: FM's own, by the whole number and by who is ahead.", "cellcolour"),
         new("DataHubGraphs", "Outlier's statistical graphs on the Data Hub's scatter tiles (0.9.0). Off: the two measures as Outlier's plain scatter."),
         new("ZoneMaps", "Outlier's zone maps in the Data Hub (Defensive Actions, Set Piece First Contacts). Off: FM's.", "zones"),
+        new("SetPieceNotes", "Data Hub > Set Piece Analysis: under each graph, what it shows and what it says about your club. Off: the short verdicts, FM's sentences under the maps."),   // 0.18
         new("FormationAnalysis", "Outlier's charts on Data Hub > Formation Analysis.", "formations"),
         new("MatchCard", "Outlier's player card in matches, in place of FM's in-match player panel.", "matchcard"),
         new("FixtureStats", "Player stats on the line-ups of Portal > Calendar > Fixtures match cards.", "fixturestats"),

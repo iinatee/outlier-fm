@@ -56,4 +56,19 @@ public class HubRuleTests
         if (left.Count == 0) { yield return new(); yield break; }
         foreach (int t in left) foreach (var rest in Orders(left.Where(x => x != t).ToList())) { rest.Insert(0, t); yield return rest; }
     }
+
+    // Three graphs on the page, a zone map among them whose tile reads "Team Analytics"; FM's 28 switches all still say on.
+    [Fact]
+    public void StaleSwitchesTickNothingThatIsNotOnThePage()
+    {
+        var names = Enumerable.Range(0, 28).Select(i => "graph " + i).ToArray();
+        var shown = new HashSet<string> { "graph 3", "graph 9", "team analytics" };
+        bool fits = HubRule.Fits(28, 3);
+        Assert.Equal(new[] { "graph 3", "graph 9" }, names.Where(n => HubRule.Ticked(true, shown.Contains(n), true, true, fits)));
+        // believable switches still tell which the third is
+        Assert.Equal(new[] { "graph 3", "graph 9", "graph 20" },
+            names.Where(n => HubRule.Ticked(true, shown.Contains(n), true, n is "graph 3" or "graph 9" or "graph 20", HubRule.Fits(3, 3))));
+        // and before the page is read they are all there is
+        Assert.True(HubRule.Ticked(false, false, false, true, false));
+    }
 }

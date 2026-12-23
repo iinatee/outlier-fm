@@ -59,6 +59,7 @@ internal static class TileRows
         public Label None;
         public readonly List<VisualElement> Lines = new();       // between two rows
         public int Rows, NewRows;                               // how many show; those from NewRows on are still coming
+        public HashSet<string> Names;                           // the graphs that are on, as Sections writes names; null: to be put together
         public float W, H;
         public double Lost;
         public float Moved = -1f;                               // how much of the running move's time is over, -1: none runs
@@ -125,6 +126,23 @@ internal static class TileRows
         foreach (var s in Grids.Values)
             if (TabOf(s) == tab) try { if (s.G.panel != null) return s.Back != null ? Fm.N(s.Back) : s.Asked.Count; } catch { }
         return -1;
+    }
+
+    // The names of the graphs that are on, as in FM's list of them (a zone map's tile shows another); null: not known
+    internal static HashSet<string> Shown(string tab)
+    {
+        if (!_on) return null;
+        foreach (var s in Grids.Values)
+        {
+            if (TabOf(s) != tab || s.Cards.Count == 0) continue;
+            try { if (s.G.panel == null || Down(s)) continue; } catch { continue; }
+            if (s.Names != null) return s.Names.Count > 0 ? s.Names : null;
+            var names = new HashSet<string>();
+            foreach (var c in s.Cards) if (c.On) { if (c.Title == null) return null; names.Add(Sections.NormTitle(c.Title)); }
+            s.Names = names;
+            return names.Count > 0 ? names : null;
+        }
+        return null;
     }
 
     // Picker: the last graph of a tab was switched off (none: true) or one is about to be switched on.
@@ -449,6 +467,7 @@ internal static class TileRows
     // there appears, one that goes fades out while the others take its room.
     private static void Arrange(Grid s, bool move)
     {
+        s.Names = null;
         var on = s.Cards.FindAll(c => c.On);
         var places = TileOrder.Places(on.ConvertAll(c => c.Title));
         if (!Size(s, out float w, out float h)) { s.W = s.H = 0f; return; }     // not laid out yet: Frame asks again
