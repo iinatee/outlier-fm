@@ -4,11 +4,13 @@ namespace Outlier;
 
 // 0.10.18 (Nathan 22 Dec 2026: "have an uber efficient little football animation play whilst these screens are loading";
 // he chose the passing move): where everything in it is at a moment of its loop. No Unity types, so Outlier.Tests checks it.
-// Drawn on 176 x 84: three passes from left to right, the shot, a ring in the goal, then all of it fades and starts again.
+// Drawn on 140 x 84: three passes from left to right, the shot, a ring in the goal, then all of it fades and starts again.
+// 0.12.1 (Nathan 23 Dec 2026: "looks like a battery because it has one goal ... better reflect a pitch"): a whole pitch in
+// a pitch's own proportions (105 x 68 m = 124 x 80 here), a goal at each end; it was 176 x 84 with a goal at the right.
 internal static class LoaderPlan
 {
-    public const float W = 176f, H = 84f, Loop = 3.1f;
-    public static readonly float[] X = { 14, 46, 80, 116, 158 }, Y = { 60, 22, 60, 26, 44 };   // four players, then the net
+    public const float W = 140f, H = 84f, Loop = 3.1f;
+    public static readonly float[] X = { 32, 54, 82, 106, 134 }, Y = { 60, 24, 58, 27, 42 };   // four players, then the net
     public const int Passes = 4;
     private const float First = 0.15f, Pass = 0.44f, Rest = 0.12f, Shot = 0.34f, RingFor = 0.6f;
     public const float Goal = First + 3 * (Pass + Rest) + Shot;
