@@ -84,7 +84,7 @@ internal static class Feedbacks
             double[] a = { m.A, 17, 8, 9, 63 }, b = { m.B, 6, 2, 14, 37 };
             for (int k = 0; k < 5; k++) { (m.H ? q.Home : q.Away)[k] = a[k]; (m.H ? q.Away : q.Home)[k] = b[k]; }
             (m.H ? q.HomeGoals : q.AwayGoals).AddRange(n > 8 ? new[] { "Mauricio Reyna 3', 23', 44'", "Aleksandar Spasojević 61' (pen)", "Sergio Misffut 77'", "Victor Manuel Ortiz 82'", "Nicolò Capobianco 90'+4" } : new[] { "Mauricio Reyna 23'", "Sergio Misffut 61'" });
-            V(q.Board, m.G, $"The board are very pleased with the {m.A}-{m.B} win against {name}."); V(q.Fans, m.S, $"The supporters are delighted with the {m.A}-{m.B} win against {name}.");
+            V(q.Board, m.G, $"The board are very pleased with the {m.A}-{m.B} win against {name}."); V(q.Fans, m.S, n > 8 || i == 0 ? $"Supporter spokesperson Bart Nentjes has reported that the fans are pleased with Roda JC Kerkrade's {m.A}-{m.B} VriendenLoterij Eredivisie victory over {name}.  Bart believes the fans were delighted to see the team continue to play such attacking football, and that they expect more of the same in the weeks to come." : $"The supporters are delighted with the {m.A}-{m.B} win against {name}.");
             if (dull) { R(q.BoardGood); R(q.BoardBad); R(q.FansGood); R(q.FansBad); }
             else
             {
