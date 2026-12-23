@@ -24,7 +24,7 @@ internal static class Probe
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), POtherLeagues = t => OtherLeagues.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => { Slots.Tick(t); TacticCheck.Tick(t); },
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => SaveCheck.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => SaveCheck.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PFeedback = t => FeedbackPage.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), POppReport = t => OppReport.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t),
@@ -77,6 +77,7 @@ internal static class Probe
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
             Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
             Run("recruit", PRecruitPages, t);   // 0.10.22: Targets, Scouting and Deals
+            Run("feedback", PFeedback, t);   // 0.12: Club Vision > Performance Feedback
             Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
             Run("oppreport", POppReport, t);   // after 0.11: that Overview as one page of Outlier's
             Run("oppshape", POppShape, t);   // 0.10.5: how they line up, on a team report's Overview

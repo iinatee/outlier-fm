@@ -36,6 +36,7 @@ ROLES, STARS, BAR = 15.75, 11.8, 17.75                    # its rows: 24, 18 and
 HIGH = ROLES + STARS + BAR
 FOOT, FOOT_GAP, FEET_END = (5.25, 10.5), 1.3, 2.6         # one footprint; between the two; after them
 ICON, SPOT = 12.0, 18.0                                   # the hover icon, as in the list; where it answers to the mouse
+ROUND = 1.0                                               # kept free round its picture: what rounding can take off a side
 AFTER = 2.5                                               # what stays free after the name
 NAME_ROOM = WIDE - SPOT - AFTER                           # the most a name can have (PitchNames.Room in the plugin is this less a unit)
 CARD = 'PlayerReportPreviewTooltipContent'
@@ -49,7 +50,8 @@ PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-ba
          'border-bottom-color': 458758, 'border-left-color': 458761, 'border-right-color': 458762, 'border-top-color': 458763,
          'border-bottom-left-radius': 458759, 'border-bottom-right-radius': 458760, 'border-top-left-radius': 458764,
          'border-top-right-radius': 458765, 'padding-bottom': 131098, 'padding-left': 131099, 'padding-right': 131100, 'padding-top': 131101,
-         '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767, 'white-space': 65552}
+         '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767, 'overflow': 458768,
+         'white-space': 65552, 'background-position-x': 458754, 'background-position-y': 458755, 'background-size': 458757}
 
 
 class Inline:
@@ -70,7 +72,8 @@ class Inline:
         return {'m_ValueType': kind, 'valueIndex': len(self.st[into]) - 1}
 
     def put(self, rid, **props):
-        """names with _ for -. A float is in px, an int a plain number, text a keyword, a tuple a colour, None auto"""
+        """names with _ for -. A float is in px, an int a plain number, text a keyword, a tuple a colour, None auto; a list is
+        a property of several values"""
         d = self.t.refs[rid]['data']; ri = d.get('m_RuleIndex', -1)
         users = sum((x.get('data') or {}).get('m_RuleIndex', -1) == ri for x in self.t.refs.values())
         if ri < 0 or users > 1:
@@ -81,7 +84,7 @@ class Inline:
         for k, v in props.items():
             pid = PROPS[{'text_align': '-unity-text-align', 'font_style': '-unity-font-style-and-weight'}.get(k, k.replace('_', '-'))]
             rule['m_Properties'] = [p for p in rule['m_Properties'] if p['m_Id'] != pid]
-            rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [self._value(v)]})
+            rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [self._value(x) for x in (v if isinstance(v, list) else [v])]})
         return rid
 
     def save(self): self.o.save_typetree(self.st)
@@ -205,18 +208,24 @@ def _name(t, src, style):
     # FM's card opens for the element it is in: the icon's place, no longer the whole bar
     spot = _box(t, who, ['sitext-hover-cursor'], 'OlrHover', UID + 80, 0)
     style.put(spot, width=SPOT, flex_shrink=0, align_items='center', justify_content='center')
+    # The first time its card opens, FM takes the card's content out of here, and Unity lays the box out again. Sizes (never
+    # places) are rounded to the screen's dots by where they stand on the page, so they can come out one dot larger or smaller
+    # than when the page was built. FM stretches an icon over its element: it moved, once, under the mouse. This one's picture
+    # has a size and place of its own inside a slightly larger element
     icon = _box(t, spot, ['ui-concepts-object-preview_small'], 'OlrHoverIcon', UID + 81); _set(t, icon, pickingMode=1)
-    style.put(icon, width=ICON, height=ICON)
+    style.put(icon, width=ICON + 2 * ROUND, height=ICON + 2 * ROUND, background_size=[ICON, ICON],
+              background_position_x=['left', ROUND], background_position_y=['top', ROUND])
     _move(t, card, spot)
     cls = t.refs[text]['data']['m_Classes']
     if cls.count('condensed-xs-regular') != 1: raise Unexpected('name in another class')
     cls[cls.index('condensed-xs-regular')] = 'condensed-md-regular'
     _set(t, text, SquashToFit=0)                          # PitchNames makes a long one fit
-    style.put(text, flex_grow=1000, flex_shrink=1, flex_basis=None, text_align='middle-center', white_space='nowrap', margin_left=0.0, margin_right=AFTER)
-    # it grows too (by nothing to speak of): where one child alone both grows and shrinks, Unity takes its width as 0 to start
-    # with, and the room would never give way
+    # in the middle by its place, not by its letters' place in a wide element, for the same reason as the icon
+    style.put(spot, margin_right=None)
+    style.put(text, flex_grow=0, flex_shrink=1, flex_basis=None, align_self='center', text_align='upper-left', white_space='nowrap',
+              margin_left=0.0, margin_right=AFTER)
     room = _box(t, who, [], 'OlrNameRoom', UID + 90); _set(t, room, pickingMode=1)
-    style.put(room, width=SPOT - AFTER, flex_grow=1, flex_shrink=1000)
+    style.put(room, width=SPOT - AFTER, flex_shrink=1000, margin_left=None)
 
 
 def _rows(t, src, style):

@@ -1,42 +1,98 @@
 /* The instructions screens of Tactics (tactics.py). Sizes and places are values in the templates; only what FM makes when it fills
-   a list needs rules: a choice, a step, and the buttons for places on a pitch. The light under the mouse is .olr-lit's (rework). */
+   a list needs rules: a choice (olr-ti-o) and a step, each in a box of its own, the one that is set bright with a light edge; and the
+   buttons for places on a pitch, with the same look. The light under the mouse is .olr-lit's (rework). */
+.olr-ti .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    margin: 0;
+    padding: 0;
+}
+
 .olr-ti .olr-ti-o.olr-ti-o.olr-ti-o {
-    height: 24px;
-    min-height: 24px;
-    margin: 0 4px 2px 0;
-    padding: 0 8px;
-    border-width: 0;
-    border-radius: 3px;
+    height: 27px;
+    min-height: 27px;
+    margin: 0 0 4px 0;
+    padding: 0 9px;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: #2B3745;
     align-items: center;
-    background-color: rgba(0, 0, 0, 0);
+    background-color: #0F161E;
 }
 
-.olr-ti .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o,
-.olr-ti .unity-radio-button-group__child-active.olr-ti-step.olr-ti-step.olr-ti-step {
-    background-color: var(--olr-action-strong);
+.olr-ti-mid .olr-ti-o.olr-ti-o.olr-ti-o {
+    justify-content: center;
 }
 
-.olr-ti .unity-radio-button-group__child-active .global-text-secondary.global-text-secondary.global-text-secondary {
-    color: var(--olr-text);
+.olr-ti-across .olr-ti-o.olr-ti-o.olr-ti-o {
+    margin: 0 5px 0 0;
+    padding: 0 3px;
 }
 
-.olr-ti .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input {
-    display: none;
-}
-
-.olr-ti-steps .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
+.olr-ti-even .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
     flex-grow: 1;
     flex-basis: 0;
 }
 
+.olr-ti-zones .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: column-reverse;
+}
+
+.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o,
+.olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+}
+
+.olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: auto;
+    min-height: 50px;
+    margin: 0 0 6px 0;
+}
+
+.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o {
+    flex-grow: 1;
+    margin: 0 0 6px 0;
+    padding: 0 4px;
+    overflow: visible;
+}
+
+.olr-ti-line {
+    opacity: 0;
+}
+
+.unity-radio-button-group__child-active .olr-ti-line {
+    opacity: 1;
+}
+
+.olr-ti-pairs .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
+    width: 50%;
+    padding-right: 4px;
+}
+
 .olr-ti .olr-ti-step.olr-ti-step.olr-ti-step {
-    height: 8px;
-    min-height: 8px;
+    height: 18px;
+    min-height: 18px;
     margin: 0 5px 0 0;
     padding: 0;
-    border-width: 0;
-    border-radius: 2px;
-    background-color: var(--olr-action);
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: #2B3745;
+    background-color: #0F161E;
+}
+
+.olr-ti .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o,
+.olr-ti .unity-radio-button-group__child-active.olr-ti-step.olr-ti-step.olr-ti-step {
+    border-color: #BFDCFF;
+    background-color: #3F7AB8;
+}
+
+.olr-ti .unity-radio-button-group__child-active .global-text-secondary.global-text-secondary.global-text-secondary {
+    color: #FFFFFF;
+    -unity-font-style: bold;
+}
+
+.olr-ti .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input {
+    display: none;
 }
 
 .olr-ti-place .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button {
@@ -44,11 +100,22 @@
     padding: 0 4px;
     justify-content: center;
     align-items: center;
-    border-width: 0;
+    border-width: 1px;
     border-radius: 4px;
-    background-color: rgba(14, 21, 29, 0.72);
+    border-color: #2B3745;
+    background-color: rgba(15, 22, 30, 0.9);
 }
 
-.olr-ti-place .tactics-multiple-choice-option-button-selected .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button {
-    background-color: var(--olr-action-strong);
+.olr-ti-place .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button:hover {
+    background-color: var(--olr-hover-lit);
+}
+
+.olr-ti-place .tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected {
+    border-color: #BFDCFF;
+    background-color: #3F7AB8;
+}
+
+/* Set Pieces: what is in the scroll view fills it */
+.olr-tall .unity-scroll-view__content-container.unity-scroll-view__content-container {
+    flex-grow: 1;
 }
