@@ -11,7 +11,7 @@ CSS = open(os.path.join(ROOT, 'skin/outlier/styles/navigation.uss'), encoding='u
 def _pages():
     for key, _, *pages in N.MAIN:
         for p in pages:
-            yield from ((key, k) for k in (p[2] if p[0] == 'menu' else [p[1:] if p[0] == 'flat' else p]))
+            yield from ((key, k) for k in (p[2] if p[0] == 'menu' else p[1] if p[0] == 'hidden' else [p[1:] if p[0] in ('flat', 'alone') else p]))
 
 
 def test_nineteen_main_pages_in_four_groups():
@@ -99,3 +99,31 @@ def test_the_open_tab_has_one_line_as_wide_as_its_words():
     assert all(x in line for x in ('position: absolute', 'left: 0', 'right: 0', 'height: 2px'))
     box = re.search(r'#MainNavigationBar \.olr-nav-sub\.olr-nav-sub \{([^}]*)\}', CSS).group(1)
     assert 'border-width: 0;' in box and 'height' not in box                       # FM's inline 24 wins over any height here
+
+
+def _main(key): return next(m for m in N.MAIN if m[0] == key)[2:]
+
+
+def _hidden(key): return {k for p in _main(key) if p[0] == 'hidden' for k in p[1]}
+
+
+def test_tabs_that_only_repeat_the_page_are_hidden_not_dropped():
+    """Nathan, 23 Dec 13:14: "Take off all of them", for the tabs whose page opens from a tile of the main page. FM looks an open
+    page up in this map to light its row in the list, so the pages stay in it: a page left out would light nothing"""
+    assert _hidden('News') == {(N.P, 'News', n) for n in ('For You', 'Around The World', 'Competitions Hub', 'Transfer Hub')}
+    assert _hidden('Training') == {(N.P, 'Calendar', 'Training (Tab)'), (N.G, 'Tactical Effectiveness')}
+    assert _hidden('Finances') == {(N.C, 'Finances', f'{n} Budgets') for n in ('Transfer', 'Wage', 'Scouting')}
+    assert _hidden('Youth') == {(N.S, 'Youth Setup', 'Youth Candidates')}
+    assert _hidden('Squad') == {(N.G, 'Medical Centre', n) for n in ('Risk Assessment', 'Recently Returned', 'PlayerSummary', 'Season Summary')}
+    assert _hidden('Fixtures') == {(N.P, 'Calendar', 'Go On Holiday')}
+    assert ('alone', N.G, 'Medical Centre') in _main('Squad')                          # its own tab stays, without FM's menu under it
+
+
+def test_a_hidden_tab_is_one_whose_condition_never_holds():
+    """FM shows a tab when all its conditions hold (PanelSubtabInfo.get_Condition) but looks pages up without asking them; the
+    conditions FM had are taken off, or one that FM never answers would hold up the whole bar (AreAllSubtabsReady)"""
+    e = {'name': 'x', 'ChildList': [1], 'PropertyValue': {'m_conditionGates': [{'old': 1}], 'm_conditionArgs': [{'old': 1}], 'm_isPossiblePrimaryOverride': 1}}
+    h = N.never(e)
+    assert h['PropertyValue']['m_conditionGates'] == [{'m_binding': {'m_path': 'const.False'}, 'm_mode': 0, 'm_invert': 0, 'm_operator': 0, 'm_value': 0}]
+    assert h['PropertyValue']['m_conditionArgs'] == [] and h['ChildList'] == [] and h['PropertyValue']['m_isPossiblePrimaryOverride'] == 0
+    assert e['PropertyValue']['m_conditionGates'] == [{'old': 1}]                      # FM's own entry is left as it was
