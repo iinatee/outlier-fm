@@ -25,7 +25,7 @@ public class ClubPlanTests
     {
         int n = 0;
         foreach (var (name, page) in Clubs.Pages(w, h)) { Inside(name, page, page.W, page.H); n++; }
-        Assert.Equal(10, n);
+        Assert.Equal(11, n);
         void Inside(string at, Bx b, float iw, float ih)
         {
             foreach (var k in b.Kids ?? new())
