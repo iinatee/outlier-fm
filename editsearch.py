@@ -4,7 +4,8 @@ the first of them two more: setting an attribute took two of each. Now the posit
 top, and everything that is set is listed below, conditions and attributes side by side. Player and staff search share the page.
 
 Every control is FM's own, moved: what it is bound to and what it sends are as FM wrote them. Not FM's:
- * the pitch is drawn flat and upright, as wide as three whole position names (FM's small one cuts "AM (L)");
+ * the pitch is drawn flat and upright, as wide as three whole position names (FM's small one cuts "AM (L)"). Dark and calm since his
+   test of 0.15 ("Position selection needs to be cleaner"): only what is picked stands out, and over it how many and a "Clear";
  * "and | or" shows both words with the chosen one lit, in place of a switch with one word beside it;
  * "Any" in a field FM leaves blank, and "Add condition" as a panel in FM's own groups: plugin, EditSearch.cs.
 
@@ -20,7 +21,7 @@ from overview import Build, _fn, _format, _swap_arg
 from pitch import Inline
 from popup import Unexpected, _data, _dress, _instances, _only, _open, _set
 from rework import _move
-from tactics import CARD, CHALK, EDGE, EVEN, GRASS, GROUP, HEAD, around, inset, line_round, outset
+from tactics import CARD, EDGE, EVEN, GROUP, HEAD, around, inset, line_round, outset
 
 # what holds ours: FM's name, and the number its catalogue knows it by
 CONDITION = ('PlayerSearchConditionFilterItemPhone', '96f7c7a4cf2af124dad9bdab53218149')
@@ -29,6 +30,7 @@ POSITION = ('PlayerSearchConditionFiltersPhoneBlock', '1bd7238b06d693645b12d6786
 QUIET, PLAIN, STRONG = ['body-md', 'global-text-secondary'], ['body-md', 'global-text-primary'], ['body-md-strong', 'global-text-primary']
 FIELD = (0.290, 0.353, 0.431, 1)                          # a field's outline (theme.uss --olr-border-strong)
 NONE = {'conditions': 'None yet. Set a field above, or add a condition.', 'attributes': 'None yet. Tick an attribute above, then set how good it has to be here.'}
+GRASS, CHALK, ROUND = (0.090, 0.208, 0.173, 1.0), (0.784, 0.882, 0.843, 0.20), (0.784, 0.882, 0.843, 0.30)      # quieter than the pitch of Tactics: here it is only a map
 ACROSS = dict(flex_direction='row', align_items='center')
 
 AS_FM = False                                            # True, and a build: the whole page stays FM's own, two tabs and all
@@ -109,11 +111,13 @@ def position(ctx):
     f = _fn(_data(t, setter)['BindFunction']); b = bytes(f['m_argumentBytes'])
     for n, c in enumerate(('olr-es-on', 'olr-es-off')): b = _swap_arg(b, STR_T, b'\x01' + vs(c.encode()), n)
     f['m_argumentBytes'] = list(b); _data(t, setter)['name'] = 'OlrPosition'
-    _dress(t, setter, ['HasSIClickable'])                # FM takes the press on the whole of it (FMTacticsPanel), but only this class gives its hand cursor
-    p.put(setter, width=wide, height=30.0, flex_shrink=0, **line_round(4.0))
+    # FM takes the press on the whole of it (FMTacticsPanel), but only the class HasSIClickable gives its hand cursor
+    # FM puts the class for "picked" on what is in the setter, not on the setter: there its colours, line and round corners are. The
+    # setter's own line round it lights under the mouse
+    _dress(t, setter, ['HasSIClickable', 'olr-press']); p.put(setter, width=wide, height=31.0, flex_shrink=0, **line_round(6.0))
     inner = _only(t.children(setter), 'button'); frame = p['Frame']
-    p.put(inner, flex_grow=1); _dress(t, frame, []); p.put(frame, height=None, flex_grow=1, justify_content='center')
-    _dress(t, p['PositionText'], ['body-md-strong', 'content-no-wrap', 'global-text-primary'])
+    p.put(inner, flex_grow=1, **line_round(5.0)); _dress(t, frame, []); p.put(frame, height=None, flex_grow=1, justify_content='center')
+    _dress(t, p['PositionText'], ['body-md', 'content-no-wrap'])          # bold and white once picked: editsearch.uss
     p.put(p['PositionText'], font_size=13.0, text_align='middle-center', **outset()); p.save()
     return 'position names whole'
 
@@ -126,7 +130,7 @@ def condition(ctx):
     p.put(p['binding_expect'], height=40.0); row = p['Frame-condition']; p.put(row, margin_top=3.0, margin_bottom=3.0, min_height=34.0)
     p.put(p['enabled-checkbox'], margin_right=10.0, flex_shrink=0)
     # the first of the list has nothing before it, the others the two words: FM's switch, which it still is, with no picture of one
-    gap = p['if-cell-visible']; p.drop(*t.children(gap)); words = 88.0 if wide else 76.0; p.put(p.new(gap), width=words + 9, height=4.0)
+    gap = p['if-cell-visible']; p.drop(*t.children(gap)); words = 88.0 if wide else 76.0; p.put(gap, flex_shrink=0); p.put(p.new(gap), width=words + 9, height=4.0, flex_shrink=0)
     old = _only(_instances(t, 'inputs-switch-toggle-label'), 'switch'); held = p['and-or-toggle-visible']
     said = _only((d for o in t.refs[old]['data']['m_SerializedDataOverride'] for d in [t.refs[o['m_SerializedData']['rid']]['data']]
                   if 'SelectionBinding' in d), 'what the switch sends')
@@ -147,6 +151,11 @@ def condition(ctx):
         p.put(p['condition-name-visible'], width=156.0, flex_shrink=100); p.put(name, width=None, flex_grow=1)      # the name gives way first
         for r in [_only(t.children(p['compare-flag-visible']), 'compare'), p['combobox-frame-1'], p['combobox-frame-2'], *t.named('cash-list-frame')]: p.put(r, margin_right=3.0)
     if not wide: _dress(t, p['and-text'], ['body-md']); p.put(p['and-text'], **outset(margin_right=6.0))
+    # how it is compared is never cut ("Is Na..." for "Is Natural", his picture of 0.15): what it is compared with gives way,
+    # before the name does
+    p.put(_only(t.children(p['compare-flag-visible']), 'compare'), flex_shrink=0); p.put(p['compare-flag-visible'], flex_shrink=0)
+    value = _only(t.children(p['dropdown-value-visible']), 'value')
+    for r in (p['dropdown-value-visible'], value, *t.children(value)): p.put(r, flex_shrink=9999, min_width=0.0)
     # at its end: the arrows, the bin
     end = p['divider-delete-container']; p.drop(*_instances(t, 'layout-divider-solid-vertical'))
     p.to(end, p['change-order-visible'], at=0, margin_right=6.0); p.put(end, align_items='center', flex_shrink=0)
@@ -246,15 +255,19 @@ def page(ctx):
     # the pitch: seen from above, as wide as three names
     rules, pitch, side = p['player-default-rules'], p['pitch'], p['default-rules-left-block']; _dress(t, rules, ['row-direction-normal', 'align-items-start'])
     _dress(t, pitch, []); p.put(pitch, width=ground, height=None, flex_shrink=0, margin_right=22.0 if wide else 16.0, align_items='stretch')
-    said = p['position-name']; _dress(t, said, ['row-direction-normal']); p.put(said, height=22.0, align_items='center', margin_bottom=6.0)
-    _dress(t, p['position-title-text'], GROUP); p.put(p['position-title-text'], margin_right=10.0); p.put(p['position-text'], flex_shrink=1)
+    said = p['position-name']; _dress(t, said, ['row-direction-normal']); p.put(said, height=24.0, align_items='center', margin_bottom=6.0)
+    _dress(t, p['position-title-text'], GROUP); p.put(p['position-title-text'], margin_right=10.0, flex_shrink=0)
+    # FM's names of all that are picked are cut after two. How many, and a button to drop them, are the plugin's (EditSearchPitch.cs),
+    # which still reads FM's words here: the condition's field below has the same
+    p.put(p['position-text'], position='absolute', left=0.0, top=0.0, visibility='hidden')
+    p.new(said, 'OlrPicked', **ACROSS, **EVEN, min_width=0.0)
     grass = _parent(t, p['pitch-expect']); _dress(t, grass, [])
-    p.put(grass, width=ground, height=348.0, flex_grow=0, flex_shrink=0, background_color=GRASS, **around(1.0, CHALK, 3.0))
+    p.put(grass, width=ground, height=346.0, flex_grow=0, flex_shrink=0, background_color=GRASS, **around(1.0, ROUND, 5.0))
     box = {**around(1.0, CHALK), 'position': 'absolute'}; w = ground - 2; mid = w / 2
-    for n, style in enumerate((dict(left=0.0, right=0.0, top=173.0, height=0.0, border_bottom_width=0.0), dict(left=mid - 36, width=72.0, top=137.0, height=72.0, **around(1.0, CHALK, 36.0)),
+    for n, style in enumerate((dict(left=0.0, right=0.0, top=172.0, height=0.0, border_bottom_width=0.0), dict(left=mid - 36, width=72.0, top=136.0, height=72.0, **around(1.0, CHALK, 36.0)),
                                dict(left=mid - 62, width=124.0, top=-1.0, height=46.0), dict(left=mid - 62, width=124.0, bottom=-1.0, height=46.0))):
         line = p.new(grass, at=n, **{**box, **style}); _set(t, line, pickingMode=1)
-    spot = p['TacticsPanel']; _dress(t, spot, []); p.put(spot, width=w, height=346.0, max_height=1000.0); d = _data(t, spot)
+    spot = p['TacticsPanel']; _dress(t, spot, []); p.put(spot, width=w, height=344.0, max_height=1000.0); d = _data(t, spot)
     d.update(PitchLength=100.0, PitchLength_UxmlAttributeFlags=1, PitchWidth=58.5 if wide else 55.0); d['PositionTemplateAsset']['m_AssetGUID'] = POSITION[1]
 
     # the fields: two and two

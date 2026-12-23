@@ -14,8 +14,10 @@ namespace Outlier;
 // drawn"). The page itself is FM's, rearranged by editsearch.py. Here are the three things FM's own parts can't do:
 //  * "Any" in the two fields FM leaves empty while nothing is picked (Transfer Status, Loan Status), and a line in an empty list;
 //  * "Add Condition" opens FM's list sorted into FM's own groups. A press makes the choice in FM's drop-down, as a press in its own
-//    list does. The groups are the ones of FM's console page: whether FM answers for them on a PC is seen in the log ("editsearch:").
-//    Until they have come, and for the session if a press ever adds nothing, FM's own list opens as always.
+//    list does. The groups are the ones of FM's console page. On a PC most conditions of FM's list stand under headings, in lists of
+//    their own (his log of 0.15: 21 lines, 15 of them headings): those are read too, some 220 conditions in all.
+//    Until they have come, and for the session if a press ever adds nothing, FM's own list opens as always;
+//  * the pitch of positions: EditSearchPitch.cs.
 // FM turns a switch named OlrAttributesSwitch when the page has its data (Fade's hook): nothing is searched for.
 internal static class EditSearch
 {
@@ -26,6 +28,8 @@ internal static class EditSearch
     private sealed class Field { public SIDropdown Of; public VisualElement Any; public int Was = -1; }
     private sealed class List_ { public StreamedListView Of; public VisualElement None; public int Was = -1; }
     private sealed class Row_ { public Label Text; public VisualElement El; public string Name; public bool Set; }
+    private sealed class Heading { public string Name = ""; }
+    private sealed class Choice { public TypedValue Of; public string Name = ""; public Heading Under; public int Top; }      // Top: its line in FM's list, -1 under a heading
 
     private static VisualElement _page, _cover, _menu, _catcher;
     private static readonly List<Field> Fields = new();
@@ -40,9 +44,13 @@ internal static class EditSearch
 
     // FM's groups and its list, as their names come in
     private static List<string>[] _groups;
-    private static string[] _names;
-    private static readonly Queue<(TypedValue Of, Action<string> To)> Asks = new();
+    private static List<Choice> _list;
+    private static readonly List<Heading> Heads = new();
+    private static readonly List<Bindings.Key> Places = new();
+    private static int _late, _unread, _more;                    // headings whose list is asked for, or can't be read; conditions only FM's own list has
+    private static readonly Queue<(TypedValue Of, Action<string> To, bool Need)> Asks = new();
     private static int _open;                                   // names asked for and not here yet
+    private static Label _ruler;
     private static List<EditSearchRule.Block> _blocks;
     private static int _before = -1;                             // what was set as a condition was added
     private static float _pressed;
@@ -68,10 +76,21 @@ internal static class EditSearch
     {
         Close();
         try { _cover?.RemoveFromHierarchy(); } catch { }
-        Fm.Release(Handles); Fm.Release(NameHandles);
-        Keep.Clear(); Fields.Clear(); Asks.Clear();
-        _cover = null; _conditions = _attributes = null; _add = null; _groups = null; _names = null; _blocks = null;
-        _looked = false; _open = 0; _before = -1; _asked = 0; _choices = 0;
+        try { _ruler?.RemoveFromHierarchy(); } catch { }
+        Fm.Release(Handles); Forget();
+        EditSearchPitch.Drop();
+        Keep.Clear(); Fields.Clear();
+        _cover = null; _ruler = null; _conditions = _attributes = null; _add = null; _groups = null;
+        _looked = false; _before = -1; _asked = 0; _choices = 0;
+    }
+
+    // FM's list as it was read
+    private static void Forget()
+    {
+        Fm.Release(NameHandles); Asks.Clear(); Heads.Clear();
+        foreach (var p in Places) Fm.Leave(p);
+        Places.Clear();
+        _list = null; _blocks = null; _open = _late = _unread = _more = 0;
     }
 
     public static void Tick(float now)
@@ -80,7 +99,7 @@ internal static class EditSearch
         try
         {
             if (Asks.Count > 0) Asking();
-            if (now < _next) return;
+            if (now < _next && !EditSearchPitch.Changed) return;
             _next = now + (now - _at < 1f ? 0f : Every);
             Look(now);
         }
@@ -91,6 +110,7 @@ internal static class EditSearch
     {
         if (_page.panel == null) { if (_looked) Drop(); _at = now; _next = now + Every; return; }     // closed. FM may bring the same page back
         if (!_looked) Parts();
+        EditSearchPitch.Look(_conditions?.Of, now);
         bool stood = now - _at > After;                          // FM fills the fields a moment after the page is up: no "Any" before a choice
         foreach (var f in Fields)
         {
@@ -107,8 +127,10 @@ internal static class EditSearch
         }
         if (_before >= 0) Pressed(now);
         if (_off || _add == null || !stood) return;
-        if (_menu == null && _blocks != null && _add.ChoicesCount is > 0 and var c && c != _choices) { _names = null; _blocks = null; _asked = now; }      // FM has another list: its names anew
-        if (_blocks == null) Learn(now);
+        if (_menu == null && _blocks != null && _add.ChoicesCount is > 0 and var c && c != _choices) { Forget(); _asked = now; }      // FM has another list: its names anew
+        if (_blocks == null)
+            try { Learn(now); }
+            catch (Exception e) { Give("the list can't be read: " + Settings.FirstLine(e.Message)); }      // the pitch and the fields go on
     }
 
     private static void Parts()
@@ -133,6 +155,7 @@ internal static class EditSearch
         _conditions = One("OlrConditions", "conditions-list"); _attributes = One("OlrAttributes", "attributes-list");
         var place = _page.Q("add-condition-variables", (string)null);
         _add = place == null ? null : First(place, 0);
+        EditSearchPitch.Find(_page);
         Log($"the page is up: {Fields.Count} of 2 fields for \"Any\", conditions {(_conditions == null ? "missing" : "there")}, attributes {(_attributes == null ? "missing" : "there")}, Add Condition {(_add == null ? "missing" : "there")}");
     }
 
@@ -180,28 +203,76 @@ internal static class EditSearch
             return;
         }
         bool late = now - _asked > Patience;
-        if (_names == null && !_add.ChoicesPending && _add.ChoicesCount > 0)
+        if (_list == null && !_add.ChoicesPending && _add.ChoicesCount > 0)
         {
             var l = _add.m_choices;
             if (l == null) return;
-            var names = _names = new string[_choices = l.Count];
-            for (int i = 0; i < names.Length; i++) { int at = i; Named(l[i], s => names[at] = s); }
+            _list = new(); _choices = l.Count;
+            for (int i = 0; i < _choices; i++) Collect(l[i], null, i, 0);
             _asked = now;                                        // the names have their own time to come
             return;
         }
-        bool all = _names != null && _groups.All(g => g != null) && Asks.Count == 0 && _open == 0;
+        bool all = _list != null && _late == 0 && _groups.All(g => g != null) && Asks.Count == 0 && _open == 0;
         if (!all && !late) return;
         Asks.Clear(); _open = 0;
         Fm.Release(NameHandles);
-        if (_names == null) { Give($"FM gave no list of conditions ({_add.ChoicesCount}{(_add.ChoicesPending ? ", pending" : "")})"); return; }
-        var list = _names.Select(s => s ?? "").ToList();
-        var blocks = EditSearchRule.Sort(list, _groups.Select(g => (IReadOnlyList<string>)g ?? Array.Empty<string>()).ToList());
-        string what = $"{list.Count} conditions, {list.Count(s => s == "")} without a name; groups " + string.Join(", ", EditSearchRule.Groups.Select((g, i) => $"{g} {(_groups[i] == null ? "no answer" : _groups[i].Count.ToString())}"))
+        if (_list == null) { Give($"FM gave no list of conditions ({_add.ChoicesCount}{(_add.ChoicesPending ? ", pending" : "")})"); return; }
+        _unread += _late; _late = 0;
+        var names = _list.Select(c => c.Name).ToList();
+        var blocks = EditSearchRule.Sort(names, _groups.Select(g => (IReadOnlyList<string>)g ?? Array.Empty<string>()).ToList(), _list.Select(c => c.Under?.Name ?? "").ToList());
+        int nameless = names.Count(s => s == "");
+        _more = nameless + _unread;
+        string what = $"{_choices} lines, {Heads.Count} of them headings ({_unread} can't be read), {names.Count} conditions, {nameless} without a name; groups " + string.Join(", ", EditSearchRule.Groups.Select((g, i) => $"{g} {(_groups[i] == null ? "no answer" : _groups[i].Count.ToString())}"))
             + "; sorted " + string.Join(", ", blocks.Select(b => $"{b.Head} {b.Items.Count}"));
-        if (!EditSearchRule.Good(list, blocks)) { Give(what); return; }
+        if (Heads.Count > 0) Log("headings: " + string.Join(", ", Heads.Select(h => h.Name == "" ? "(no name)" : h.Name)));
+        if (_list.FirstOrDefault(c => c.Name == "") is { } dumb) Log("without a name: " + Cut(Fm.Describe(dumb.Of)));
+        if (!EditSearchRule.Good(names, blocks)) { Give(what); return; }
         Log(what);
         _blocks = blocks;
         if (_cover == null) Cover();
+    }
+
+    private static string Cut(string s) => s.Length > 300 ? s[..300] : s;
+
+    // A line of FM's list: a condition, or a heading with a list of its own. That one is there already, or FM gets it as the mouse comes
+    // to the heading (SIDropdown.GetInlineChildren, HasLazyChildren)
+    private static void Collect(TypedValue of, Heading under, int top, int depth)
+    {
+        if (of == null) return;
+        var row = depth < 4 ? of.Get()?.TryCast<DynamicReference>() : null;
+        if (row == null || !SIDropdown.DoesChoiceHaveASublist(row))
+        {
+            if (row != null && !SIDropdown.IsLeafChoice(of)) return;       // a heading with nothing under it
+            var c = new Choice { Of = of, Under = under, Top = top };
+            _list.Add(c);
+            Named(of, s => c.Name = s);
+            return;
+        }
+        var head = new Heading();
+        Heads.Add(head);
+        Named(of, s => head.Name = s, false);
+        var kids = SIDropdown.GetInlineChildren(row);
+        if (kids is { Count: > 0 }) { for (int i = 0; i < kids.Count; i++) Collect(kids[i], head, -1, depth + 1); return; }
+        Later(row, head, depth);
+    }
+
+    // Asked for as FM does it (SIDropdown.TryLoadLazyChildren): the row says of what, by which name, and what goes beside the ask
+    private static void Later(DynamicReference row, Heading head, int depth)
+    {
+        TypedValue from = null, beside = null; double? name = null;
+        foreach (var kv in row)
+            if (kv.Key == 0x7074766C) from = kv.Value; else if (kv.Key == 0x62624776) name = Fm.Num(kv.Value); else if (kv.Key == 0x70516378) beside = kv.Value;
+        if (from == null || name == null) { _unread++; return; }
+        Bindings.Key scope = default;
+        if (beside != null) { Keep.Add(beside); Places.Add(scope = Fm.Place((n, e) => Log($"{n}: {Settings.FirstLine(e.Message)}"), ("Context", beside))); }
+        var mine = _list; bool here = false;
+        _late++;
+        NameHandles.Add(Fm.Request(Fm.Rewrap(from) ?? from, Fm.PropName((uint)name.Value), v =>
+        {
+            if (here || mine != _list || Fm.AsList(v) is not { } l || Fm.N(l) == 0) return;
+            here = true; _late--;
+            for (int i = 0; i < Fm.N(l); i++) Collect(Fm.AsTyped(l[i]), head, -1, depth + 1);
+        }, scope, beside != null));
     }
 
     private static void Give(string why)
@@ -224,7 +295,7 @@ internal static class EditSearch
         }
     }
 
-    private static void Named(TypedValue of, Action<string> to) { if (of != null) Asks.Enqueue((of, to)); }
+    private static void Named(TypedValue of, Action<string> to, bool need = true) { if (of != null) Asks.Enqueue((of, to, need)); }
 
     // some names a frame
     private static void Asking()
@@ -232,14 +303,14 @@ internal static class EditSearch
         long until = Idle.ForPage(AskMs);
         while (Asks.Count > 0)
         {
-            var (of, to) = Asks.Dequeue();
+            var (of, to, need) = Asks.Dequeue();
             bool here = false;
-            _open++;
+            if (need) _open++;
             NameHandles.Add(Fm.Request(of, "Name", v =>
             {
                 string s = here ? "" : Fm.Text(v?.AsString() ?? "");
                 if (string.IsNullOrWhiteSpace(s)) return;         // FM can answer with nothing first
-                here = true; _open--;
+                here = true; if (need) _open--;
                 to(s);
             }));
             if (Stopwatch.GetTimestamp() >= until) break;
@@ -258,6 +329,8 @@ internal static class EditSearch
         s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0;
         Radius(_cover, 4);
         on.hierarchy.Add(_cover);
+        _ruler = Lbl(_page, "", EditSearchRule.Size, Clear);
+        _ruler.style.position = Position.Absolute; _ruler.style.visibility = Visibility.Hidden; _ruler.style.whiteSpace = WhiteSpace.NoWrap;
         Slots.Click(_cover, () => { if (_menu != null) Close(); else Open(); }, Keep);
         Tip.Hot(_cover, Clear, new Color(1, 1, 1, 0.10f), Clear, Mark);
     }
@@ -275,16 +348,11 @@ internal static class EditSearch
         Close();
         if (_add.ChoicesCount != _choices) { _add.ShowDropdown(); return; }      // FM let its list go or has another: its own, this once
         BlackBox.Made("editsearch");
+        long began = Stopwatch.GetTimestamp();
         float pageW = _page.layout.width, pageH = _page.layout.height;
         var at = _page.WorldToLocal(_cover.worldBound);
-        float longest = _blocks.Max(b => b.Items.Max(i => PizzaLabels.TextW(i.Name, EditSearchRule.Size)));
-        var counts = _blocks.Select(b => b.Items.Count).ToList();
-        var fit = EditSearchRule.Fit(counts, longest, pageW, pageH);
-        var columns = EditSearchRule.Columns(counts, fit);
-        int across = Math.Min(columns.Count, fit.Columns);
-        float width = across * fit.Col + 18f, high = fit.High;
-        bool scrolls = fit.Scrolls;
-        if (scrolls) { width += 14f; high = Mathf.Min(high, pageH - 8f); }
+        var fit = EditSearchRule.Fit(_blocks.Select(b => (IReadOnlyList<float>)b.Items.Select(i => Wide(i.Name)).ToList()).ToList(), pageW, pageH);
+        float width = fit.Wide, high = fit.Scrolls ? Mathf.Min(fit.High, pageH - 8f) : fit.High;
         float top = Mathf.Clamp(at.yMax + 6f, 4f, Mathf.Max(4f, pageH - high - 4f));
 
         _catcher = new VisualElement { name = "olr-es-away" };
@@ -304,10 +372,12 @@ internal static class EditSearch
         head.style.height = EditSearchRule.Head - 1f; head.style.alignItems = Align.Center; head.style.justifyContent = Justify.SpaceBetween; head.style.paddingLeft = 18; head.style.paddingRight = 18; head.style.flexShrink = 0;
         head.style.borderBottomWidth = 1; head.style.borderBottomColor = Hex(0x35424F);
         Lbl(head, "ADD A CONDITION", 13.5f, Mark, true).style.whiteSpace = WhiteSpace.NoWrap;
-        Lbl(head, "One press adds it to the list", 14f, Quiet).style.whiteSpace = WhiteSpace.NoWrap;
+        var note = Lbl(head, _more == 0 ? "One press adds it to the list" : $"{_more} more in FM's own list", 14f, _more == 0 ? Quiet : Mark);
+        note.style.whiteSpace = WhiteSpace.NoWrap;
+        if (_more > 0) Slots.Click(note, () => { Close(); _add?.ShowDropdown(); }, MenuKeep);
 
         VisualElement into = _menu;
-        if (scrolls)
+        if (fit.Scrolls)
         {
             var sv = new ScrollView(ScrollViewMode.Vertical);
             sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.minHeight = 0;
@@ -315,19 +385,25 @@ internal static class EditSearch
             _menu.Add(sv);
             into = sv.contentContainer;
         }
-        VisualElement line = null;
-        for (int i = 0; i < columns.Count; i++)
-        {
-            if (i % across == 0) { line = Row(into); line.style.paddingLeft = 8; line.style.paddingRight = 8; line.style.paddingTop = 6; line.style.paddingBottom = 6; line.style.flexShrink = 0; line.style.alignItems = Align.Stretch; }
-            Column(line, columns[i], fit, i % across > 0 && (fit.Flows || columns[i][0].From == 0));
-        }
+        var line = Row(into);
+        line.style.paddingLeft = 8; line.style.paddingRight = 8; line.style.paddingTop = 6; line.style.paddingBottom = 6; line.style.flexShrink = 0; line.style.alignItems = Align.Stretch;
+        for (int i = 0; i < fit.Cols.Count; i++) Column(line, fit.Cols[i], fit, fit.Widths[i], i > 0 && (fit.Flows || fit.Cols[i][0].From == 0));
         UsedNow();
+        Log($"Add Condition opened: {Rows.Count} conditions in {fit.Cols.Count} columns, {width:0} x {high:0} of {pageW:0} x {pageH:0}{(fit.Scrolls ? ", with a scroll bar" : "")}, in {(Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency:0.0} ms");
     }
 
-    private static void Column(VisualElement into, List<EditSearchRule.Part> parts, EditSearchRule.Shape fit, bool begins)
+    // FM's own letters measured; the guess is for a page without them yet
+    private static float Wide(string name)
+    {
+        float guess = PizzaLabels.TextW(name, EditSearchRule.Size), w = float.NaN;
+        try { w = _ruler.MeasureTextSize(name, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x; } catch { }
+        return w > guess * 0.4f && w < guess * 2f ? w + 2f : guess;
+    }
+
+    private static void Column(VisualElement into, List<EditSearchRule.Part> parts, EditSearchRule.Shape fit, float wide, bool begins)
     {
         var c = new VisualElement();
-        c.style.width = fit.Col; c.style.flexShrink = 0; c.style.paddingLeft = 5; c.style.paddingRight = 5;
+        c.style.width = wide; c.style.flexShrink = 0; c.style.paddingLeft = 5; c.style.paddingRight = 5;
         c.style.borderLeftWidth = 1; c.style.borderLeftColor = begins ? Hex(0x2C3846) : Clear;
         into.Add(c);
         foreach (var p in parts)
@@ -347,12 +423,11 @@ internal static class EditSearch
         var r = Row(into);
         r.style.height = fit.RowH; r.style.alignItems = Align.Center; r.style.flexShrink = 0; r.style.paddingLeft = 6; r.style.paddingRight = 6;
         r.style.borderLeftWidth = 3; r.style.borderLeftColor = Clear;
-        bool wide = PizzaLabels.TextW(item.Name, EditSearchRule.Size) + EditSearchRule.Beside > fit.Col + 1f;
-        var t = Lbl(r, item.Name, wide ? EditSearchRule.Small : EditSearchRule.Size, Name_);
+        var t = Lbl(r, item.Name, fit.Text, Name_);
         t.style.whiteSpace = WhiteSpace.NoWrap; t.style.flexShrink = 1; t.style.overflow = Overflow.Hidden; t.style.textOverflow = TextOverflow.Ellipsis; t.style.height = fit.RowH; t.style.unityTextAlign = TextAnchor.MiddleLeft;
         Tip.Hot(r, Clear, Hex(0x30415A), Clear, Mark);
         Slots.Click(r, () => Pick(item), MenuKeep);
-        Rows.Add(new Row_ { Text = t, Name = item.Name, El = r });
+        Rows.Add(new Row_ { Text = t, Name = item.Of, El = r });
     }
 
     // What is in the list below already: quieter, with a tick. It can be added again: "Nationality is ... or Nationality is ..."
@@ -387,12 +462,17 @@ internal static class EditSearch
     private static void Pick(EditSearchRule.Item item)
     {
         Close();
-        if (_add == null) return;
+        if (_add == null || _list == null || item.At >= _list.Count) return;
         if (_add.ChoicesCount != _choices) { _add.ShowDropdown(); return; }
         _before = _conditions == null ? -1 : Math.Max(0, Count(_conditions)); _pressed = Time.realtimeSinceStartup; _pressedName = item.Name;
         // what a press on a line of FM's own list and its keyboard step do (27.2.1): the choice is set and FM's event of the drop-down
         // goes off, also when the same line was the last one pressed. It works with the list closed
-        _add.TriggerSelectionEvent(item.At);
+        var c = _list[item.At];
+        if (c.Top >= 0) { _add.TriggerSelectionEvent(c.Top); return; }
+        // under a heading: FM's list of its own there writes the same value and sends the same event (27.2.1, both are the first list's)
+        _add.UpdateDropdownSelectionBinding(SIDropdown.GetChoiceSelectionValue(c.Of));
+        _add.m_hasPendingSelectionEvents = true;
+        _add.ProcessSelectionEvents();
     }
 
     // A press that added nothing would leave him with a dead button: FM's own list from then on, and it opens at once
