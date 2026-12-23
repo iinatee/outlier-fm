@@ -12,11 +12,11 @@ public class BarTabsRuleTests
     [InlineData(956f, 13f)]                  // Roda JC Kerkrade
     [InlineData(888f, 13f)]                  // Borussia Mönchengladbach
     [InlineData(844f, 11f)]                  // a club name that fills its room
-    [InlineData(600f, BarTabsRule.Least)]
+    [InlineData(600f, BarTabsRule.Tightest)]
     public void AllSevenEndBeforeSearch(float room, float side)
     {
         Assert.Equal(side, BarTabsRule.SideFor(Hub, 7, room));
-        if (side > BarTabsRule.Least) Assert.True(Hub + 14 * side <= room);
+        if (side > BarTabsRule.Tightest) Assert.True(Hub + 14 * side <= room);
     }
 
     [Theory]
@@ -24,4 +24,27 @@ public class BarTabsRuleTests
     [InlineData(Hub, float.NaN)]
     [InlineData(0f, 0f)]
     public void NothingMovesBeforeTheBarIsLaidOut(float words, float room) => Assert.Equal(BarTabsRule.Side, BarTabsRule.SideFor(words, 7, room));
+
+    // With an eighth, "Competition Analytics|Competition": 838 wide in full
+    [Theory]
+    [InlineData(942f, false)]                // Roda JC Kerkrade
+    [InlineData(934f, false)]                // exactly enough
+    [InlineData(933f, true)]
+    [InlineData(874f, true)]                 // Borussia Mönchengladbach
+    [InlineData(829f, true)]                 // a club name that fills its room
+    [InlineData(float.NaN, false)]           // not laid out yet
+    [InlineData(0f, false)]
+    public void TheShortNameOnlyWhereTheRowDoesNotFit(float room, bool brief) => Assert.Equal(brief, BarTabsRule.Brief(838f, 8, room));
+
+    [Theory]
+    [InlineData("Competition Analytics|Competition", "Competition Analytics", "Competition")]
+    [InlineData("Key Findings", "Key Findings", null)]
+    [InlineData("Key Findings|", "Key Findings", null)]
+    [InlineData("|Key", "|Key", null)]
+    [InlineData("", "", null)]
+    public void ANameMayBringAShortOne(string given, string full, string brief)
+    {
+        var (f, b) = BarTabsRule.Forms(given);
+        Assert.Equal(full, f); Assert.Equal(brief, b);
+    }
 }

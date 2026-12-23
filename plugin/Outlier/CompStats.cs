@@ -9,125 +9,65 @@ using static Outlier.CompStatsRule;
 
 namespace Outlier;
 
-// For the build after 0.16 (Nathan 23 Dec 16:02 and 16:44, "Build all as drawn": Fm Skin/screens/competitions/stats-v1): a competition's Stats pages
-// as Outlier's own three: Teams, Players, All figures. CompStatsPlan says what goes where, ClubView draws it, ClubStage puts it in FM's page's place.
-// Here: what is asked of FM, and when.
+// 0.18, Competition Analytics (CompStatsRule has the why): one page in two places. In the Data Hub it is a tab of its own, after Player Analytics
+// (HubHeader), with the competitions the club is in to choose from; and it stands in the place of any competition's own Stats, of that one alone.
 //
-//  * FM's Stats has a page of players and one of teams; either opens Outlier's, on the side it is about. FM's stays for a competition that has not
-//    begun (it has no such part then), on a small screen, where FM names no figures, and on a fault.
-//  * FM lists its figures by number under comp.PlayerStatsType and comp.TeamStatsType, a group (statcategory) at a time, and says each one's name with
-//    its first player or team, as its own list of them asks. Read once a session (the books). Only numbers FM has listed are ever asked for.
-//  * A figure is one list of FM's: comp.PlayerStats or comp.TeamStats with that number and the stage's, of this competition alone. Only what the
-//    page on show needs is read, then kept until a Continue; the rest when its tab is pressed.
-//  * Minutes are not among FM's figures: they follow from one it has both as a total and a 90 (CompStatsRule.Minutes).
+//  * A competition is read in two goes: its table, FM's five lists of players and its list of teams by goals; then the names of those who will be seen, and,
+//    where FM's lists of teams count the same games as the table, their expected goals, clean sheets and cards. A cup's count its qualifying rounds too, so
+//    there only the table speaks for the teams. Only numbers of figures seen in FM's own lists are asked for.
+//  * What the Data Hub's graphs say of every club (ClubFigures) makes the tabs Attack, Passing and Defence. They are read as the graphs are drawn; when the
+//    page is opened before that, FM is asked for its graphs' figures. Kept over a Continue for as long as the table has the same games.
+//  * Read ahead a moment after the Data Hub is open, then kept (four competitions) until a Continue; then what is known is shown and read again behind it.
+//  * FM's part of the Data Hub stays where it is, out of sight; its tab switch is never told of ours.
 // Read only. [Views] CompetitionStats. Log: "compstats:".
 internal static class CompStats
 {
     private const string Part = "compstats", TeamPart = "frame-states-stats_team", ManPart = "frame-states-stats_player", Switch = "HasStartedSwitch";
-    private const float HoldCap = 1.6f, FirstAt = 0.6f, BookBy = 1.5f, Quiet = 0.7f, Cap = 20f, Gone = 20f, Every = 0.3f, Pause = 0.6f;
-    private const int Kept = 4, MostMen = 1600, MostTeams = 128;
+    private const float HoldCap = 1.2f, FirstAt = 0.7f, Quiet = 0.3f, Cap = 6f, Gone = 20f, Every = 0.3f, Turn = 0.35f, AheadAt = 1.5f;
+    private const int Kept = 4, MostMen = 1600, MostTeams = 160;
+    // The Data Hub's tab: after FM's seven (0 to 6)
+    internal const int HubTab = 7;
 
-    // One figure being read: a list of FM's
-    private sealed class List_
-    {
-        public string Key; public bool Teams, Per90, Clock; public int Type, Rows = -1, Open, Go; public bool Done;
-        public readonly List<(TypedValue Who, double V)> Got = new();
-        public readonly List<(string Text, int At)> Said = new(); public readonly Dictionary<int, double> At = new();
-        public ClubAsk.Place From;
-    }
+    private static readonly (int Type, string Key)[] ManTypes = { (2, "goals"), (5, "assists"), (27, "rat"), (12, "pom"), (20, "cs") }, TeamTypes = { (54, "xg"), (55, "xga"), (41, "cs"), (24, "yel"), (28, "poss") };
+    private const int TeamGoals = 15;
 
+    private sealed class Man_ { public CsPlayer P = new(); public TypedValue Src; public CsTeam Team; public bool Asked; }
+
+    // One competition, as FM answers
     private sealed class Reading
     {
-        public readonly CsFacts F = new();
-        public ClubAsk A = new(Part);                   // of the batch under way
-        public TypedValue Comp; public ClubAsk.Place At; public int Index = -2;      // FM's number of the stage; -2: not known yet
-        public float From, BatchAt, StillAt, SaidAt; public int Was = -1, Bump, Asks, Batches; public bool Old, Chosen, Busy, StagesIn, Tried;
-        public readonly Dictionary<(int, int), CsTeam> Teams = new(); public readonly Dictionary<(int, int), CsPlayer> Men = new();
-        public readonly List<List_> Lists = new();     // of this batch
-        public readonly HashSet<string> Asked = new();
-        public readonly Dictionary<(int, int), double[]> Clocks = new();     // total and per 90, twice
-        public string StageName = ""; public readonly List<(string Name, int Index, TypedValue Row)> Stages = new();
-        public readonly List<CompRow> Table = new(), Table2 = new();
-        public bool Same(TypedValue comp, int index) => CompStats.Same(Comp, comp) && Index == index;
-        public void End() => A.End();
+        public readonly CsFacts F = new(); public ClubAsk A = new(Part); public TypedValue Comp; public ClubAsk.Place At;
+        public float From, StillAt; public int Was = -1, Go, Bump, Graphs = -1; public bool Old, Begun = true;
+        public readonly List<CompRow> Table = new(), Other = new();              // Other: of a stage that is not the present one
+        public readonly Dictionary<(int, int), CsTeam> Teams = new(); public readonly Dictionary<(int, int), Man_> Men = new();
+        public readonly Dictionary<CsPlayer, Man_> By = new(); public readonly Dictionary<string, int> Rows = new();
+        public bool Any => F.Teams.Count > 0 || F.Players.Count > 0;
     }
 
-    // What FM calls its figures, of players and of teams
-    private sealed class Listing
+    // A place the page is shown in
+    private sealed class Site
     {
-        public bool Teams; public ClubAsk A; public TypedValue Comp; public float From; public bool Done; public int Tries; public readonly Still Still = new();
-        public readonly HashSet<int> Types = new(); public readonly Dictionary<int, string> Names = new(); public readonly List<ClubAsk.Place> At = new(); public string Groups = "";
-        public CsBook Book = new();
+        public bool Hub, Shown, Asked; public readonly CsPick Pick = new(); public Reading R, Next; public ClubView View; public float W, H, OpenedAt, DrawnAt, Look; public int Built = -1, Tint = -1, Pages; public bool Pressed;
     }
-    private static readonly Listing[] Books = { new(), new() { Teams = true } };
-    // FM's numbers as they were in 27.2.1, for where it lists none (0.14's log: each came with its name)
-    private static readonly (int, string)[] ManTypes = { (2, "Goals"), (5, "Assists"), (12, "Player of the Match"), (20, "Clean Sheets"), (27, "Average Rating") },
-        TeamTypes = { (15, "Goals"), (16, "Conceded"), (24, "Yellow Cards"), (25, "Red Cards"), (28, "Average Possession"), (41, "Clean Sheets"), (54, "Expected Goals For"), (55, "Expected Goals Against") };
-
+    private static readonly Site Own = new(), Hub = new() { Hub = true };
     private static readonly ClubWatch Watch = new("BindingRoot", "comp", Switch, s => Frame(s) != null);
-    private static readonly ClubStage Stage = new("olr-stats", "compstats", Clicked) { Home = true };
-    private static readonly CsPick Pick = new();
+    private static readonly ClubStage Stage = new("olr-stats", "compstats", s => Clicked(Own, s)) { Home = true };
     private static readonly List<Reading> Seen = new();
-    private static Reading _r, _next;
     private static VisualElement _found, _left;
-    private static bool _broken, _held, _ours, _shown, _said, _text;     // _text: FM's figures have no plain number, only words
-    private static float _openedAt, _look, _goneAt = -1f, _drawnAt;
-    private static int _built = -1, _faults, _notes, _pages, _press, _pressed;
+    private static bool _broken, _held, _ours;
+    private static float _goneAt = -1f;
+    private static int _faults, _notes;
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     private static bool Wanted => !_broken && Settings.On("CompetitionStats") && !Settings.PartOff(Part) && !MatchMode.Live;
     internal static bool Wants(string name) => name is TeamPart or ManPart;
 
-    private static VisualElement Frame(VisualElement s) => s.Q(TeamPart, (string)null) ?? s.Q(ManPart, (string)null);
-
-    public static bool Opened(VisualElement element)
-    {
-        if (element == null || !Wanted) return false;
-        _held = _ours = false;
-        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); }) is { } p) { _ours = true; Notice(Frame(p)); }
-        return _held;
-    }
-    private static bool Ready() => _broken || _shown || (_ours ? !Stage.On && _found == null : !Watch.Waiting);
-
-    public static void Notice(VisualElement frame)
-    {
-        if (frame == null || !Wanted || ClubStage.CardOf(frame) == null) return;
-        if (_left != null && _left.Pointer == frame.Pointer && _left.panel != null) return;
-        if (Stage.On && Stage.Found.Pointer == frame.Pointer || _found != null && _found.Pointer == frame.Pointer) return;
-        Drop();
-        _found = frame; _left = null; _openedAt = Time.realtimeSinceStartup; _shown = false;
-    }
-
-    private static void Drop()
-    {
-        Stage.Leave();
-        _next?.End(); _next = null;
-        if (_r != null) { Halt(_r); _r = null; }
-        _found = null; _goneAt = -1f; _built = -1; _shown = false; Pick.Menu = "";
-    }
-    // A reading left in the middle: what is whole stays, the rest is asked again
-    private static void Halt(Reading r)
-    {
-        r.End();
-        foreach (var l in r.Lists) if (!l.Done) r.Asked.Remove(Name(l));
-        r.Lists.Clear(); r.Busy = false; r.A = new ClubAsk(Part);
-    }
-    private static string Name(List_ l) => (l.Clock ? "clock:" : l.Teams ? "team:" : "man:") + l.Key + (l.Per90 ? "/90" : "");
-
-    private static void LeaveToFm(string why)
-    {
-        var f = _found ?? Stage.Found;
-        Drop();
-        _left = f;
-        Note(why);
-    }
-
     public static void NewSave()
     {
-        Drop(); Watch.Drop(); Seen.Clear(); _left = null; _text = false;
-        for (int i = 0; i < 2; i++) { Books[i].A?.End(); Books[i] = new Listing { Teams = i == 1 }; }
+        Drop(); HubGone(); Watch.Drop(); foreach (var r in Seen) r.A.End(); Seen.Clear(); _left = null; Own.R = Hub.R = null;
+        _compsA?.End(); _compsA = null; Comps.Clear(); _compsAt = -1f; _chosen = null; _ahead?.A.End(); _ahead = null; _graphs?.End(); _graphs = null; _graphsAsked = false; Known.Clear();
     }
-    public static void Stale() { foreach (var r in Seen) r.Old = true; if (_r != null) _r.Old = true; }
+    public static void Stale() { foreach (var r in Seen) r.Old = true; if (Own.R != null) Own.R.Old = true; if (Hub.R != null) Hub.R.Old = true; if (_ahead != null) _ahead.Old = true; _compsOld = true; _graphsAsked = false; }
 
     public static void Tick(float now)
     {
@@ -137,60 +77,72 @@ internal static class CompStats
             if (Watch.Look(now) is { } p) { _ours = true; Notice(Frame(p)); }
             if (_found != null) Page(now);
             else if (Stage.On) Live(now);
+            HubTick(now);
         }
         catch (Exception e)
         {
             _broken = ++_faults >= ClubStage.MaxFaults;
-            string said = $"{(_broken ? "off for this session" : "this page left to FM")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}";
-            if (_r != null) Seen.Remove(_r);
-            try { LeaveToFm(said); } catch { }
+            Note($"{(_broken ? "off for this session" : "this page left to FM")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
+            foreach (var s in new[] { Own, Hub }) if (s.R != null) { s.R.A.End(); Seen.Remove(s.R); s.R = null; }
+            try { HubGone(); } catch { }
+            try { if (_found != null || Stage.On) LeaveToFm("FM's page shown"); } catch { }
         }
+    }
+
+    // ---- a competition's own Stats --------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static VisualElement Frame(VisualElement s) => s.Q(TeamPart, (string)null) ?? s.Q(ManPart, (string)null);
+
+    public static bool Opened(VisualElement element)
+    {
+        if (element == null || !Wanted) return false;
+        _held = _ours = false;
+        if (Watch.Opened(element, el => { Own.Shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); }) is { } p) { _ours = true; Notice(Frame(p)); }
+        return _held;
+    }
+    private static bool Ready() => _broken || Own.Shown || (_ours ? !Stage.On && _found == null : !Watch.Waiting);
+
+    public static void Notice(VisualElement frame)
+    {
+        if (frame == null || !Wanted || ClubStage.CardOf(frame) == null) return;
+        if (_left != null && _left.Pointer == frame.Pointer && _left.panel != null) return;
+        if (Stage.On && Stage.Found.Pointer == frame.Pointer || _found != null && _found.Pointer == frame.Pointer) return;
+        Drop();
+        _found = frame; _left = null; Own.OpenedAt = Time.realtimeSinceStartup;
+    }
+
+    private static void Drop()
+    {
+        Stage.Leave();
+        Rest(Own); Own.View = null; Own.R = null;
+        _found = null; _goneAt = -1f; Own.Built = -1; Own.Shown = false; Own.Pick.List = "";
+    }
+    // The page is not looked at: what was being read again is given up
+    private static void Rest(Site s) { if (s.Next != null) { if (!Used(s.Next, s)) s.Next.A.End(); s.Next = null; } if (s.R is { } r && !r.F.Settled && !Used(r, s)) { r.A.End(); Seen.Remove(r); s.R = null; } }
+    private static bool Used(Reading r, Site but) => (but == Own ? Hub : Own) is var o && (o.R == r || o.Next == r) || _ahead == r;
+
+    private static void LeaveToFm(string why)
+    {
+        var f = _found ?? Stage.Found;
+        Drop();
+        _left = f;
+        Note(why);
     }
 
     private static void Page(float now)
     {
-        if (_found.panel == null) { if (now - _openedAt > 2f) Drop(); return; }
+        if (_found.panel == null) { if (now - Own.OpenedAt > 2f) Drop(); return; }
         var card = ClubStage.CardOf(_found);
         if (card == null) { Drop(); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
-        if (!CompStatsPlan.Fits(w, h)) { if (now - _openedAt > 0.1f) LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {CompStatsPlan.MinW:0} x {CompStatsPlan.MinH:0}: FM's shown"); return; }
+        if (!ClubStage.Size(card, out float w, out float h)) { if (now - Own.OpenedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
+        if (!CompStatsPlan.Fits(w, h)) { if (now - Own.OpenedAt > 0.1f) LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {CompStatsPlan.MinW:0} x {CompStatsPlan.MinH:0}: FM's shown"); return; }
         var comp = Fm.Context(_found, "comp", out _, true);
-        if (comp?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no competition behind the page: FM's shown"); return; }
+        if (comp?.Get() == null) { if (now - Own.OpenedAt > 1f) LeaveToFm("no competition behind the page: FM's shown"); return; }
         if (!ClubOurs.Who(now)) return;
-        var found = _found; int page = found.name == TeamPart ? 0 : 1;
-        if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
-        _found = null; Pick.Page = page; Pick.Menu = "";
-        Begin(Fm.Rewrap(comp), now);
+        if (!Stage.Mount(_found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
+        _found = null; Own.View = Stage.View; Own.W = w; Own.H = h;
+        Begin(Own, Fm.Rewrap(comp), now);
         Live(now);
-    }
-
-    private static bool Same(TypedValue a, TypedValue b)
-    {
-        var (kind, no) = ClubAsk.Record(a);
-        if (kind >= 0 && ClubAsk.Record(b) is { Kind: >= 0 } other) return other == (kind, no);
-        try { return a.Equals(b); } catch { return false; }
-    }
-
-    private static void Begin(TypedValue comp, float now, int index = -2)
-    {
-        _next?.End(); _next = null;
-        if (_r != null) Halt(_r);
-        _built = -1;
-        _r = Seen.LastOrDefault(q => index == -2 ? Same(q.Comp, comp) && !q.Chosen : q.Same(comp, index));
-        if (_r == null) _r = Start(comp, now, index);
-        else { _r.From = now; if (_r.Old) _next = Start(comp, now, _r.Index); }
-        _r.Bump++;
-        for (int i = 0; i < 2; i++)
-        {
-            // a time FM named none is not the last word: asked again with the next pages, twice
-            if (Books[i] is { Done: true, Tries: < 2 } none && none.Names.Count == 0) Books[i] = new Listing { Teams = i == 1, Tries = none.Tries + 1 };
-            if (Books[i].A == null) List(Books[i], comp, now);
-        }
-    }
-    private static void Keep(Reading r)
-    {
-        Seen.RemoveAll(x => x == r || x.Same(r.Comp, r.Index)); Seen.Add(r);
-        while (Seen.Count > Kept) Seen.RemoveAt(0);
     }
 
     private static void Live(float now)
@@ -201,212 +153,250 @@ internal static class CompStats
             return;
         }
         if (Stage.Found.panel == null) { Drop(); return; }
-        if (_goneAt >= 0) { _goneAt = -1f; _look = 0; _openedAt = now; }
-        if (now >= _look)
+        if (_goneAt >= 0) { _goneAt = -1f; Own.Look = 0; Own.OpenedAt = now; }
+        if (now >= Own.Look)
         {
-            _look = now + Every;
+            Own.Look = now + Every;
             var comp = Fm.Context(Stage.Found, "comp", out _, true);
-            if (comp?.Get() != null && _r != null && !Same(comp, _r.Comp)) { _openedAt = now; Begin(Fm.Rewrap(comp), now); }
-            if (ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 0.5f || Math.Abs(h - Stage.H) > 0.5f))
-            {
-                if (!CompStatsPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}: FM's shown"); return; }
-                Stage.W = w; Stage.H = h; _built = -1;
-            }
-            // a Continue went by while the page was open
-            if (_r is { Old: true, Busy: false } && _next == null && ClubStage.Showing(Stage.Card)) _next = Start(_r.Comp, now, _r.Index);
+            if (comp?.Get() != null && Own.R != null && !Same(comp, Own.R.Comp)) { Own.OpenedAt = now; Begin(Own, Fm.Rewrap(comp), now); }
+            if (!Sized(Own, Stage.Card)) { LeaveToFm("the page became too small: FM's shown"); return; }
+            if (ClubStage.Showing(Stage.Card)) Again(Own, now);
         }
-        if (_r == null) return;
-        long until = Idle.ForPage(4);
-        foreach (var b in Books) Follow(b, now, until);
-        // a page known from before is drawn first, then read again
-        if (_next == null || !_shown) Follow(_r, now, until);
-        else
-        {
-            Follow(_next, now, until);
-            if (_next.F.Settled)
-            {
-                if (_next.F.Teams.Count > 0 || _next.F.Players.Count > 0) { _next.Chosen = _r.Chosen; Halt(_r); _r = _next; Keep(_r); _built = -1; }
-                else { _next.End(); _r.Old = false; }      // no answers this time: what is drawn stays
-                _next = null;
-            }
-        }
-        if (Books[0].Done && Books[1].Done && _r.F.Settled && _r.F.Teams.Count == 0 && _r.F.Players.Count == 0) { Seen.Remove(_r); LeaveToFm($"{_r.F.Comp.Name}, stage {_r.Index}: FM gave no figures: its page shown"); return; }
-        Paint(now);
+        if (Own.R == null) return;
+        Read(Own, now, Idle.ForPage(4));
+        if (Own.R is { F: { Settled: true, None: false } } r && !r.Any && !Own.Shown) { Seen.Remove(r); LeaveToFm($"{r.F.Comp.Name}: FM gave no figures: its page shown"); return; }
+        Paint(Own, now);
     }
 
-    // ---- the names of FM's figures ----------------------------------------------------------------------------------------------------------------------------------------------
+    // The Data Hub's own padding is under the page too, as it is under the head
+    private static bool Room(Site s, VisualElement of, out float w, out float h)
+    {
+        if (!s.Hub) return ClubStage.Size(of, out w, out h);
+        w = of.layout.width; h = of.layout.height;
+        return w > 100 && h > 100;
+    }
+    private static bool Sized(Site s, VisualElement of)
+    {
+        if (!Room(s, of, out float w, out float h) || Math.Abs(w - s.W) <= 0.5f && Math.Abs(h - s.H) <= 0.5f) return true;
+        if (!CompStatsPlan.Fits(w, h)) return false;
+        s.W = w; s.H = h; s.Built = -1;
+        return true;
+    }
+
+    // ---- the Data Hub's tab ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static VisualElement _over, _under, _hubHost;      // ours, FM's part under the head, and what holds both
+    private static bool _want, _lying;                        // the tab is the open one; ours is on the screen and FM's part is not
+    private static float _leaveAt = -1f, _hubSeen = -1f;
+    private static TypedValue _chosen;                        // the competition chosen last
+    private static Reading _ahead;
+
+    internal static bool HubCan => Wanted;
+    internal static bool HubOn => _want;
+
+    internal static void HubShow()
+    {
+        if (!Wanted) { HubHeader.Again(); return; }
+        _leaveAt = -1f;
+        if (_want) { HubHeader.Mine(); return; }
+        // the newest reading there is, one made ahead among them
+        _want = true; Hub.OpenedAt = Time.realtimeSinceStartup; Hub.Shown = false; Hub.Built = -1; Hub.R = null; Hub.Pick.List = "";
+        HubHeader.Mine();
+    }
+    // One of FM's tabs was pressed: ours stays until FM has turned to it, so nothing else is seen between
+    internal static void HubLeave(bool turns) { if (!_want) return; if (turns) _leaveAt = Time.realtimeSinceStartup; else HubHide(); }
+    internal static void HubTurned() { if (_want && _leaveAt >= 0f) HubHide(); }
+
+    private static void HubHide()
+    {
+        _want = false; _leaveAt = -1f; Lie(false); Rest(Hub);
+        HubHeader.Again();
+    }
+    private static void Lie(bool on)
+    {
+        if (_lying == on) return;
+        _lying = on;
+        try { if (_under?.panel != null || on) _under.style.display = on ? DisplayStyle.None : StyleKeyword.Null; } catch { }
+        try { _over.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; if (on) Fade.In(_over, 0.12f); } catch { }
+    }
+    // The Data Hub has gone, or its head was made anew
+    internal static void HubGone()
+    {
+        // asked for a moment ago on the Data Hub that comes in the place of this one (BackTo): it still is
+        bool was = _want, keep = _want && _over == null && Time.realtimeSinceStartup - Hub.OpenedAt < 0.5f;
+        if (_over != null) Lie(false);
+        _want = keep; _leaveAt = -1f; _hubSeen = -1f;
+        try { Hub.View?.Dispose(); } catch { }
+        try { _over?.RemoveFromHierarchy(); } catch { }
+        _over = _under = _hubHost = null; Hub.View = null; Hub.Built = -1; Hub.Shown = false;
+        Rest(Hub);
+        if (was && !keep) HubHeader.Again();
+    }
+
+    private static bool HubMount(VisualElement host, VisualElement under)
+    {
+        if (_over != null && _hubHost.Pointer == host.Pointer && _over.panel != null) return true;
+        if (!Room(Hub, host, out float w, out float h) || !CompStatsPlan.Fits(w, h)) return false;
+        BlackBox.Made("compstats");
+        _hubHost = host; _under = under; Hub.W = w; Hub.H = h; Hub.Built = -1;
+        _over = new VisualElement { name = "olr-comp-analytics" };
+        var s = _over.style;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Hex(0x0E141B); s.display = DisplayStyle.None;
+        Hub.View = new ClubView("olr-comp-analytics-view", Part, what => Clicked(Hub, what));
+        _over.Add(Hub.View.Root);
+        ClubStage.Into(host, _over);
+        Tip.Font(under, _over);
+        return true;
+    }
+
+    private static void HubTick(float now)
+    {
+        if (_want && _leaveAt >= 0f && now - _leaveAt > Turn) HubHide();
+        bool there = HubHeader.Place(out var host, out var under);
+        if (!there) { _hubSeen = -1f; if (_want && _over == null && now - Hub.OpenedAt > 3f) HubHide(); }
+        if (!Wanted) { if (_want) HubHide(); return; }
+        if (there && !_want) { Ahead(now); return; }
+        if (!_want || !there) return;
+        if (!HubMount(host, under)) { if (now - Hub.OpenedAt > 1.5f) { Note("the Data Hub has no room for the page"); HubHide(); } return; }
+        if (!ClubOurs.Who(now) || !CompsIn(now)) { if (now - Hub.OpenedAt > 4f) { Note("FM names no club or competition: the tab is left"); HubHide(); } return; }
+        if (now >= Hub.Look)
+        {
+            Hub.Look = now + Every;
+            if (!Sized(Hub, host)) { HubHide(); return; }
+            _over.style.width = Hub.W; _over.style.height = Hub.H;
+            if (host.hierarchy.childCount > 0 && host.hierarchy[host.hierarchy.childCount - 1].Pointer != _over.Pointer) _over.BringToFront();
+        }
+        if (Hub.R == null || _chosen != null && !Same(_chosen, Hub.R.Comp)) Begin(Hub, _chosen ?? Comps[0].Comp, now);
+        Again(Hub, now);
+        Read(Hub, now, Idle.ForPage(4));
+        Graphs(Hub.R, now);
+        Paint(Hub, now);
+        if (Hub.Shown) Lie(true);
+    }
+
+    // The Data Hub is open and nobody has asked for the page yet: its first competition is read little by little
+    private static void Ahead(float now)
+    {
+        if (_hubSeen < 0f) _hubSeen = now;
+        if (now - _hubSeen < AheadAt || !ClubOurs.Who(now) || !Calm.MayRead(Part) || !CompsIn(now)) return;
+        var comp = _chosen ?? Comps[0].Comp;
+        if (_ahead == null)
+        {
+            if (Seen.Any(r => Same(r.Comp, comp) && !r.Old)) return;
+            _ahead = Start(comp, now);
+        }
+        if (!Idle.Take(now, out long until)) return;
+        Follow(_ahead, null, now, until);
+        if (_ahead.F.Settled) { Keep(_ahead); _ahead = null; }
+    }
+
+    // The competitions the club is in, its league first
+    private sealed class In_ { public TypedValue Comp; public Named Who = new() { Kind = 2 }; public bool Begun = true; }
+    private static readonly List<In_> Comps = new();
+    private static List<In_> _compsNext = new();
+    private static ClubAsk _compsA; private static float _compsAt = -1f; private static bool _compsOld; private static int _compsVersion;
+
+    private static bool CompsIn(float now)
+    {
+        if (ClubOurs.Team == null) return false;
+        if (_compsA == null && (Comps.Count == 0 && now - _compsAt > 2f || _compsOld))
+        {
+            _compsOld = false; _compsAt = now; _compsNext = new();
+            var a = _compsA = new ClubAsk(Part) { At = ClubAsk.PlaceOf(null, ClubOurs.Team, null) };
+            void One(TypedValue c)
+            {
+                if (_compsNext.Any(q => Same(q.Comp, c))) return;
+                var q = new In_ { Comp = c }; _compsNext.Add(q);
+                a.Named(c, "", q.Who, 2); a.Ask(c, "HasStarted", v => q.Begun = ClubAsk.Yes(v));
+            }
+            if (ClubOurs.Comp != null) One(ClubOurs.Comp);
+            a.List(ClubOurs.Team, "CurrentComps", rows => { foreach (var c in rows) One(Fm.Rewrap(c)); }, most: 12);
+        }
+        if (_compsA != null)
+        {
+            _compsA.Pump(Idle.ForPage(2));
+            if (_compsA.Empty && (_compsA.AllIn || now - _compsAt > 0.6f))
+            {
+                // one that has not begun has nothing to compare; the league stays, and says so
+                var l = _compsNext.Where((q, i) => q.Who.Is && (q.Begun || i == 0)).ToList();
+                if (l.Count > 0) { if (Comps.Count == 0) Note($"competitions: {string.Join(", ", l.Select(q => q.Who.Name))}{(_compsA.AllIn ? "" : "; not answered: " + _compsA.Missing)}"); Comps.Clear(); Comps.AddRange(l); _compsVersion++; }
+                _compsA.End(); _compsA = null;
+            }
+        }
+        return Comps.Count > 0;
+    }
+
+    // ---- what is asked of a competition -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static bool Same(TypedValue a, TypedValue b)
+    {
+        if (a == null || b == null) return false;
+        var (kind, no) = ClubAsk.Record(a);
+        if (kind >= 0 && ClubAsk.Record(b) is { Kind: >= 0 } other) return other == (kind, no);
+        try { return a.Equals(b); } catch { return false; }
+    }
+
+    private static void Begin(Site s, TypedValue comp, float now)
+    {
+        Rest(s);
+        s.Built = -1; s.Asked = false;
+        s.R = Seen.LastOrDefault(q => Same(q.Comp, comp));
+        if (s.R == null && _ahead != null && Same(_ahead.Comp, comp)) { s.R = _ahead; _ahead = null; }
+        s.R ??= Start(comp, now);
+    }
+    // A Continue went by since it was read: what is known stays on show until the new is whole
+    private static void Again(Site s, float now) { if (s.R is { Old: true, F.Settled: true } && s.Next == null) s.Next = Start(s.R.Comp, now); }
+
+    private static void Keep(Reading r)
+    {
+        foreach (var x in Seen.Where(x => x != r && Same(x.Comp, r.Comp)).ToList()) { if (x != Own.R && x != Hub.R) x.A.End(); Seen.Remove(x); }
+        Seen.Remove(r); Seen.Add(r);
+        while (Seen.Count > Kept) { var o = Seen.FirstOrDefault(x => x != Own.R && x != Hub.R); if (o == null) break; o.A.End(); Seen.Remove(o); }
+    }
+
+    private static void Read(Site s, float now, long until)
+    {
+        if (!s.R.F.Settled) { Follow(s.R, s.Pick, now, until); if (s.R.F.Settled) Keep(s.R); return; }
+        if (s.Pick.List != "" && !s.Asked) { s.Asked = true; Names(s.R, s.Pick); }       // everybody in the list shown whole
+        if (!s.R.A.Empty) s.R.A.Pump(until);
+        if (s.R.A.Version != s.R.Was) { s.R.Was = s.R.A.Version; s.R.Bump++; }
+        if (s.Next == null || !s.Shown) return;
+        Follow(s.Next, s.Pick, now, until);
+        if (!s.Next.F.Settled) return;
+        if (s.Next.Any || !s.R.Any) { if (!Used(s.R, s)) s.R.A.End(); s.R = s.Next; Keep(s.R); s.Built = -1; s.Asked = false; } else { s.Next.A.End(); s.R.Old = false; }     // no answers this time: what is drawn stays
+        s.Next = null;
+    }
 
     private static ClubAsk.Place PlaceOf(TypedValue comp, params (string, TypedValue)[] more) =>
         ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, more.Append(("comp", comp)).Append(("competition", comp)).ToArray());
+    private static ClubAsk.Place Figure(Reading r, int type) => PlaceOf(r.Comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(-1)));
 
-    private static void List(Listing b, TypedValue comp, float now)
+    private static Reading Start(TypedValue comp, float now)
     {
-        b.Comp = comp; b.From = now;
-        var a = b.A = new ClubAsk(Part); string side = b.Teams ? "TeamStats" : "PlayerStats", first = b.Teams ? "TopTeamStat" : "PlayerTopStats";
-        var plain = PlaceOf(comp); b.At.Add(plain); a.At = plain;
-        void One(double n)
-        {
-            int type = (int)n;
-            if (double.IsNaN(n) || type < 0 || type > 2000 || !b.Types.Add(type)) return;
-            var at = PlaceOf(comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(-1))); b.At.Add(at);
-            a.Text(comp, first + ".ShortString", s => { if (s != "") b.Names[type] = s; }, true, at);
-        }
-        void Group(TypedValue group)
-        {
-            // FM's row of a group asks with the group itself, its page with the group's number: whichever answers
-            var at = PlaceOf(comp, ("statcategory", group)); b.At.Add(at);
-            a.List(comp, side + "Type", rows =>
-            {
-                foreach (var row in rows)
-                {
-                    double n = ClubAsk.Number(row);
-                    if (!double.IsNaN(n)) One(n); else a.Num(row, "PropertyValue", One);
-                }
-            }, false, at);
-        }
-        a.List(comp, side + "DropdownCategories", rows =>
-        {
-            foreach (var row in rows)
-            {
-                double n = ClubAsk.Number(row);
-                Group(row);
-                if (!double.IsNaN(n)) { Group(TypedValue.Create((int)n)); continue; }
-                a.Text(row, "DisplayValue", s => b.Groups += (b.Groups == "" ? "" : ", ") + s, false);
-                a.Num(row, "PropertyValue", v => Group(TypedValue.Create((int)v)));
-            }
-        }, most: 20);
-    }
-
-    private static void Follow(Listing b, float now, long until)
-    {
-        if (b.Done || b.A == null) return;
-        b.A.Pump(until);
-        if (!b.A.Empty) return;
-        // half the ways it is asked are never answered: it is all in when nothing more has come for a while
-        bool still = b.Still.Look(b.A.Version * 10000L + b.A.Count, now, 0.2f);
-        if (!b.A.AllIn && !(still && b.Names.Count > 0) && now - b.From < BookBy * (b.Names.Count > 0 ? 3 : 1)) return;
-        b.Done = true;
-        foreach (var (type, name) in b.Names.OrderBy(q => q.Key)) b.Book.Add(type, name);
-        foreach (var (type, name) in b.Teams ? TeamTypes : ManTypes) if (!b.Names.ContainsKey(type) && Know(name).Fig is { } g && !b.Book.Total.ContainsKey(g.Key)) b.Book.Add(type, name);
-        string who = b.Teams ? "teams" : "players";
-        Note($"FM's figures of {who}: {b.Types.Count} listed in {(now - b.From) * 1000:0} ms (groups: {(b.Groups == "" ? "not named" : b.Groups)}): {(b.Names.Count == 0 ? $"none named, the known ones used (not answered: {b.A.Missing})" : string.Join(", ", b.Names.OrderBy(q => q.Key).Select(q => q.Key + " " + q.Value)))}");
-        if (b.Book.Strange.Count > 0) Note($"shown under FM's own names, of {who}: {string.Join(", ", b.Book.Strange)}");
-        b.A.End(); b.At.Clear();
-        if (b.Names.Count == 0) _said = true;
-    }
-
-    // ---- what is asked of a competition -----------------------------------------------------------------------------------------------------------------------------------------------
-
-    private static Reading Start(TypedValue comp, float now, int index)
-    {
-        var r = new Reading { Comp = comp, From = now, BatchAt = now, Index = index, Chosen = false, Busy = true };
-        var a = r.A; var f = r.F; f.Comp.Ref = comp.Get();
+        var r = new Reading { Comp = comp, From = now, StillAt = now };
+        var a = r.A; var f = r.F;
         a.At = r.At = PlaceOf(comp);
         a.Named(comp, "", f.Comp, 2);
-        a.List(comp, "CreatedStagesWithStats", rows =>
-        {
-            r.StagesIn = true; r.Stages.Clear();
-            for (int i = 0; i < rows.Count; i++)
-            {
-                int k = i; r.Stages.Add(("", -9, rows[i]));
-                a.Text(rows[k], "Name", s => r.Stages[k] = (s, r.Stages[k].Index, r.Stages[k].Row)); a.Num(rows[k], "StageIndex", n => r.Stages[k] = (r.Stages[k].Name, (int)n, r.Stages[k].Row));
-            }
-        }, most: 40);
+        a.Ask(comp, "HasStarted", v => r.Begun = ClubAsk.Yes(v));
         bool once = false;
         a.Ask(comp, "CurrentStageAllowGroupStage", v =>
         {
             if (once || v.Get() == null) return;
             once = true;
             var stage = Fm.Rewrap(v);
-            a.Text(stage, "Name", s => r.StageName = s);
-            a.Num(stage, "StageType", n => { if ((int)n == 2) Rows(a, stage, "LeagueTable", r.Table); });
+            a.Num(stage, "StageType", n =>
+            {
+                if ((int)n == 2) { Rows(a, stage, r.Table, true); return; }
+                // a cup in its last rounds: the table of the stage before them
+                a.List(comp, "CreatedStagesWithStats", rows => { foreach (var row in rows) a.Num(row, "StageType", t => { if ((int)t == 2) Rows(a, row, r.Other, false); }, false); }, false, most: 40);
+            });
         });
+        foreach (var (type, key) in ManTypes) Men(r, type, key);
+        Teams(r, TeamGoals, "goals");
         return r;
     }
-    private static void Rows(ClubAsk a, TypedValue from, string path, List<CompRow> into, bool counts = true) =>
-        a.List(from, path, rows => { into.Clear(); foreach (var row in rows) into.Add(CompSite.Row(a, row)); }, counts, most: 64);
-
-    // Which stage the figures are of: the one with the table, the only one, or all of a cup's rounds together
-    private static void Choose(Reading r)
-    {
-        var f = r.F; var l = r.Stages.Where(s => s.Name != "" && s.Index > -9).ToList();
-        f.Stages.Clear();
-        foreach (var s in l) f.Stages.Add((s.Name, s.Index));
-        if (l.Count > 1) f.Stages.Add(("All stages", -1));
-        if (r.Index == -2) r.Index = CompStatsPlan.StageOf(f.Stages, r.StageName, r.Table.Count > 0);
-        f.Stage = Math.Max(0, f.Stages.FindIndex(s => s.Index == r.Index));
-        if (l.FirstOrDefault(s => s.Index == r.Index) is { Row: { } row } && l.Count > 1 && !(r.Table.Count > 0 && f.Stages[f.Stage].Name == r.StageName))
-        {
-            // the table of another stage than the present one, where FM has it
-            Rows(r.A, row, "LeagueTable", r.Table2, false); Rows(r.A, row, "Stage.LeagueTable", r.Table2, false);
-        }
-    }
-
-    private static void Follow(Reading r, float now, long until)
-    {
-        r.A.Pump(until);
-        var f = r.F;
-        if (!Books[0].Done || !Books[1].Done) return;
-        f.ManBook = Books[0].Book; f.TeamBook = Books[1].Book;
-        if (r.Index == -2 || !r.Tried)
-        {
-            // the stages and the table come first
-            bool named = r.StagesIn && r.Stages.All(s => s.Name != "" && s.Index > -9);
-            if (!r.A.Empty || !(r.A.AllIn || now - r.From > 0.35f && named || now - r.From > 1.2f)) return;
-            r.Tried = true;
-            Choose(r);
-        }
-        Want(r, now);
-        if (!r.Busy) { if (!f.Settled) { f.Settled = true; r.Bump++; } return; }
-        foreach (var l in r.Lists.ToList()) if (!l.Done && l.Rows > 0 && l.Open <= 0) Take(r, l);
-        // drawn as it comes in, once it is known who has played how much
-        if (now - r.SaidAt >= Pause && r.Lists.Any(l => l.Done) && r.Lists.All(l => l.Done || !l.Clock)) { r.SaidAt = now; Whole(r); r.Bump++; }
-        // over when all is in, or when nothing more comes: never while answers are still coming, half a list would mislead
-        int mark = r.A.Version + r.A.Count;
-        if (mark != r.Was || !r.A.Empty) { r.Was = mark; r.StillAt = now; }
-        if (!r.A.Empty || !r.A.AllIn && now - r.StillAt < (r.Lists.All(l => l.Done) ? 0.12f : Quiet) && now - r.BatchAt < Cap) return;
-        foreach (var l in r.Lists.ToList()) if (!l.Done) Take(r, l);
-        if (r.Lists.Any(l => !l.Done)) return;           // read again another way (Take)
-        Whole(r);
-        r.Asks += r.A.Count; r.Batches++;
-        if (_pages < 14) Note($"{f.Comp.Name}, stage {r.Index}: {r.Lists.Count} lists in after {(now - r.BatchAt) * 1000:0} ms ({r.A.Count} asks): {string.Join(", ", r.Lists.Select(l => Name(l) + " " + l.Got.Count))}; {f.Teams.Count} teams, {f.Players.Count} players, {f.Players.Count(p => p.Minutes > 0)} with minutes, table {(f.Table ? "yes" : "no")}; not answered: {r.A.Missing}");
-        r.A.End(); r.A = new ClubAsk(Part) { At = r.At }; r.Lists.Clear();
-        r.Busy = false;
-        Want(r, now);                                    // a tab pressed meanwhile, or what follows from what came
-        if (r.Busy) return;
-        f.Settled = true; r.Bump++;
-        if (r == _r) Keep(r);
-    }
-
-    // Every figure the page on show needs and that was not asked for yet
-    private static void Want(Reading r, float now)
-    {
-        var f = r.F; int before = r.Lists.Count;
-        void Ask_(string key, bool teams, bool per90, bool clock = false)
-        {
-            var b = f.Book(teams);
-            if (!(per90 ? b.Per90 : b.Total).TryGetValue(key, out int type)) return;
-            var l = new List_ { Key = key, Teams = teams, Per90 = per90, Clock = clock, Type = type };
-            if (!r.Asked.Add(Name(l))) return;
-            r.Lists.Add(l);
-            Read(r, l);
-        }
-        void Man(string key)
-        {
-            var b = f.ManBook; bool timed = ClocksIn(b).Length > 0;
-            if (b.Total.ContainsKey(key)) { Ask_(key, false, false); if (!timed) Ask_(key, false, true); } else Ask_(key, false, true);
-        }
-        var men = CompStatsPlan.Needs(f, Pick, false); var teams = CompStatsPlan.Needs(f, Pick, true);
-        var sums = teams.Where(k => !f.TeamBook.Has(k) && Sums(k)).ToList();
-        bool games = !f.Table && (Pick.Page == 0 || Pick.Page == 2 && Pick.FigTeams) && (f.TeamGot.Count > 0 || r.Table.Count == 0);
-        if (men.Count > 0 || sums.Count > 0 || games) foreach (string k in ClocksIn(f.ManBook)) { Ask_(k, false, false, true); Ask_(k, false, true, true); }
-        foreach (string k in teams) if (f.TeamBook.Total.ContainsKey(k)) Ask_(k, true, false); else if (f.TeamBook.Per90.ContainsKey(k)) Ask_(k, true, true); else if (Sums(k)) Man(k);
-        foreach (string k in men) Man(k);
-        if (men.Count > 0 && ClocksIn(f.ManBook).Length == 0) Man("apps");
-        if (r.Lists.Count == before) return;
-        if (!r.Busy || before == 0) { r.Busy = true; r.BatchAt = r.StillAt = now; }
-        f.Settled = false;
-    }
+    private static void Rows(ClubAsk a, TypedValue from, List<CompRow> into, bool counts) =>
+        a.List(from, "LeagueTable", rows => { if (rows.Count < into.Count) return; into.Clear(); foreach (var row in rows) into.Add(CompSite.Row(a, row)); }, counts, most: 64);
 
     // What came along with FM's row is taken from it, anything else is asked for
     private static void Get(ClubAsk a, TypedValue row, string name, Action<TypedValue> sink, ClubAsk.Place at)
@@ -416,166 +406,234 @@ internal static class CompStats
         a.Ask(row, name, sink, true, at);
     }
 
-    private static void Read(Reading r, List_ l)
+    private static void Men(Reading r, int type, string key)
     {
-        var a = r.A;
-        l.From = PlaceOf(r.Comp, ("type", TypedValue.Create(l.Type)), ("stage", TypedValue.Create(r.Index)));
-        string list = l.Teams ? "TeamStats.Teams" : "PlayerStats.Players", who = l.Teams ? "Team" : "Player";
-        bool text = l.Teams || _text;
-        a.List(r.Comp, list, rows =>
+        var a = r.A; var at = Figure(r, type);
+        a.List(r.Comp, "PlayerStats.Players", rows =>
         {
-            // FM may give an empty list first, or a longer one after it
-            if (l.Done || rows.Count <= l.Rows) return;
-            int go = ++l.Go; l.Got.Clear(); l.At.Clear(); l.Said.Clear();
-            l.Rows = rows.Count; l.Open = rows.Count * 2 + (text ? 0 : Math.Min(3, rows.Count));
-            for (int i = 0; i < rows.Count; i++)
+            if (rows.Count <= r.Rows.GetValueOrDefault("man:" + key, -1)) return;       // FM may give an empty list first, or a longer one after it
+            r.Rows["man:" + key] = rows.Count;
+            foreach (var row in rows)
             {
-                TypedValue row = rows[i], man = null; double v = double.NaN; int k = i; bool put = false, one = false, two = false, three = false;
-                void Both()
+                Man_ m = null; double v = double.NaN;
+                void Both() { if (m != null && !double.IsNaN(v)) m.P.V[key] = v; }
+                Get(a, row, "Player", x =>
                 {
-                    if (put || man == null || double.IsNaN(v) || go != l.Go) return;
-                    put = true; l.Got.Add((man, v)); l.At[k] = v;
-                }
-                Get(a, row, who, x => { if (one || go != l.Go) return; one = true; l.Open--; man = Fm.Rewrap(x); Both(); if (man != null) Know_(r, l.Teams, man, row, l.From); }, l.From);
-                if (text) a.Text(row, l.Teams ? "StatValue.DisplayValue" : "StatValue", s => { if (two || go != l.Go) return; two = true; l.Open--; v = CompStatsPlan.Number(s); Both(); }, true, l.From);
-                else
-                {
-                    a.Num(row, "StatValueFloat", n => { if (two || go != l.Go) return; two = true; l.Open--; v = n; Both(); }, true, l.From);
-                    if (i < 3) a.Text(row, "StatValue", s => { if (three || go != l.Go) return; three = true; l.Open--; l.Said.Add((s, k)); }, true, l.From);      // what FM writes for the same: whether they agree
-                }
+                    if (m != null) return;
+                    var who = Fm.Rewrap(x); var id = ClubAsk.Record(who);
+                    if (id.Kind < 0) return;
+                    if (!r.Men.TryGetValue(id, out m)) { m = r.Men[id] = new Man_ { Src = who }; r.By[m.P] = m; m.P.Who.Ref = who.Get(); }
+                    var of = m;
+                    if (of.Team == null) Get(a, row, "Team", t => { if (of.Team == null && Fm.Rewrap(t) is { } team && Team(r, team) is { } k) of.Team = k; }, at);
+                    Both();
+                }, at);
+                a.Num(row, "StatValueFloat", n => { v = n; Both(); }, true, at);
             }
-        }, true, l.From, l.Teams ? MostTeams : MostMen);
+        }, true, at, MostMen);
     }
 
-    // A player or team seen for the first time: who it is
-    private static void Know_(Reading r, bool team, TypedValue who, TypedValue row, ClubAsk.Place at)
+    private static CsTeam Team(Reading r, TypedValue who)
     {
         var id = ClubAsk.Record(who);
-        if (id.Kind < 0) return;
-        if (team) { Team(r, who, id).Item2 = true; return; }
-        if (r.Men.ContainsKey(id)) return;
-        var p = r.Men[id] = new CsPlayer();
-        r.A.Named(who, "", p.Who);
-        r.A.Num(who, League.PositionField, n => { int b = RecruitRule.Base((int)n); p.Pos = b == 0 ? "" : League.For(b & -b)?.Short ?? ""; });
-        Get(r.A, row, "Team", x => { if (p.Team != null || Fm.Rewrap(x) is not { } t || ClubAsk.Record(t) is not { Kind: >= 0 } k) return; p.Team = Team(r, t, k).Item1; }, at);
-    }
-    private sealed class Pair_ { public CsTeam Item1; public bool Item2; }
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CsTeam, Pair_> InList = new();
-    private static Pair_ Team(Reading r, TypedValue who, (int, int) id)
-    {
-        if (!r.Teams.TryGetValue(id, out var t))
-        {
-            t = r.Teams[id] = new CsTeam();
-            r.A.Named(who, "", t.Who); r.A.Text(who, "ShortName", s => t.Who.Brief = s, false);
-            t.Ours = ClubOurs.Team != null && Same(ClubOurs.Team, who);
-            InList.Add(t, new Pair_ { Item1 = t });
-        }
-        return InList.TryGetValue(t, out var q) ? q : new Pair_ { Item1 = t };
+        if (id.Kind < 0) return null;
+        if (r.Teams.TryGetValue(id, out var t)) return t;
+        t = r.Teams[id] = new CsTeam { Ours = Same(ClubOurs.Team, who) };
+        r.A.Named(who, "", t.Who);
+        return t;
     }
 
-    // A list that is whole: into the players' or teams' figures
-    private static void Take(Reading r, List_ l)
+    private static void Teams(Reading r, int type, string key)
     {
-        double k = 1;
-        if (!l.Teams && !_text)
+        var a = r.A; var at = Figure(r, type);
+        a.List(r.Comp, "TeamStats.Teams", rows =>
         {
-            var pairs = l.Said.Where(s => l.At.ContainsKey(s.At)).Select(s => (Text: CompStatsPlan.Number(s.Text), Plain: l.At[s.At])).ToList();
-            k = CompStatsPlan.Unit(pairs);
-            if (double.IsNaN(k) || l.Got.Count == 0 && l.Rows > 0 && l.Said.Any(s => !double.IsNaN(CompStatsPlan.Number(s.Text))))
+            if (rows.Count <= r.Rows.GetValueOrDefault("team:" + key, -1)) return;
+            r.Rows["team:" + key] = rows.Count;
+            foreach (var row in rows)
             {
-                Note($"{Name(l)}: FM's plain numbers are not what it writes ({string.Join(", ", pairs.Take(3).Select(p => p.Text + " and " + p.Plain))}): what it writes is read");
-                _text = true;
-                foreach (var x in r.Lists) if (!x.Done && !x.Teams) { x.Rows = -1; x.Open = 0; x.Got.Clear(); x.At.Clear(); x.Said.Clear(); Read(r, x); }
-                return;
+                CsTeam t = null; double v = double.NaN;
+                void Both() { if (t != null && !double.IsNaN(v)) t.V[key] = v; }
+                Get(a, row, "Team", x => { t ??= Team(r, Fm.Rewrap(x)); Both(); }, at);
+                a.Text(row, "StatValue.DisplayValue", s => { v = Number(s); Both(); }, true, at);
             }
-        }
-        l.Done = true;
-        foreach (var (who, v) in l.Got)
-        {
-            var id = ClubAsk.Record(who); double x = v * k;
-            if (l.Teams) { if (r.Teams.TryGetValue(id, out var t)) (l.Per90 ? t.P : t.V)[l.Key] = x; continue; }
-            if (!r.Men.TryGetValue(id, out var p)) continue;
-            if (l.Clock)
-            {
-                if (!r.Clocks.TryGetValue(id, out var c)) r.Clocks[id] = c = new[] { double.NaN, double.NaN, double.NaN, double.NaN };
-                int at = Math.Max(0, Array.IndexOf(ClocksIn(r.F.ManBook), l.Key)) * 2 + (l.Per90 ? 1 : 0);
-                if (at < 4) c[at] = x;
-                if (l.Per90) continue;
-            }
-            (l.Per90 ? p.P : p.V)[l.Key] = x;
-        }
-        if (l.Clock && l.Per90) return;
-        (l.Teams ? r.F.TeamGot : r.F.ManGot).Add(l.Key);
-        if (l.Clock) r.Asked.Add("man:" + l.Key);        // the same list: not read twice
+        }, true, at, MostTeams);
     }
 
-    // From the answers to what the pages say
+    private static void Names(Reading r, CsPick v)
+    {
+        void One(CsPlayer p) { if (r.By.TryGetValue(p, out var m) && !m.Asked) { m.Asked = true; r.A.Named(m.Src, "", p.Who); } }
+        foreach (var l in Lists) foreach (var q in Top(r.F, l.Key).Take(l.Key == v?.List ? int.MaxValue : CompStatsPlan.MostNamed)) One(q.P);
+    }
+
+    private static void Follow(Reading r, CsPick v, float now, long until)
+    {
+        r.A.Pump(until);
+        // over when all is in, or when nothing more comes: never while answers are still coming, half a list would mislead
+        int mark = r.A.Version + r.A.Count;
+        if (mark != r.Was || !r.A.Empty) { r.Was = mark; r.StillAt = now; }
+        if (!r.A.Empty) return;
+        bool lists = r.Go > 0 || r.Rows.Count > 0 && r.Rows.Values.Any(n => n > 0) || !r.Begun;
+        float still = now - r.StillAt;
+        if (!(r.A.AllIn && (lists && still > 0.03f || still > 0.4f)) && still < Quiet + (lists ? 0 : 0.5f) && now - r.From < Cap) return;
+        Whole(r);
+        if (r.Go++ == 0)
+        {
+            Names(r, v);
+            if (!r.F.Mixed && r.F.Teams.Count > 1 && r.Rows.GetValueOrDefault("team:goals") > 0) foreach (var (type, key) in TeamTypes) Teams(r, type, key);
+            r.StillAt = now;
+            if (!r.A.AllIn) return;
+        }
+        var f = r.F;
+        f.Settled = true; r.Bump++;
+        Note($"{f.Comp.Name}: all in after {(now - r.From) * 1000:0} ms ({r.A.Count} asks): {string.Join(", ", r.Rows.Select(q => q.Key + " " + q.Value))}; {f.Teams.Count} teams in the table, {f.Players.Count} players{(f.Mixed ? $", FM's team figures are of {r.Teams.Values.Count(t => t.V.ContainsKey("goals"))} teams and not used" : "")}; "
+            + $"tabs {string.Join(", ", TabsOf(f))}{(r.Begun ? "" : "; not begun")}; not answered: {(r.A.AllIn ? "none" : r.A.Missing)}");
+        // nothing is listened to once it is known: hundreds of figures FM would go on telling of
+        r.A.End(); r.A = new ClubAsk(Part) { At = r.At }; r.Was = 0;
+    }
+
+    // From the answers to what the page says
     private static void Whole(Reading r)
     {
         var f = r.F;
-        foreach (var (id, c) in r.Clocks) if (r.Men.TryGetValue(id, out var p)) { double m = Minutes(c[0], c[1]); p.Minutes = double.IsNaN(m) ? Minutes(c[2], c[3]) : m; }
-        // a team FM gives in two ways (its players' and its own list's) is one
-        var named = r.Teams.Values.Where(t => t.Who.Is && InList.TryGetValue(t, out var q) && q.Item2).GroupBy(t => t.Who.Name).ToDictionary(g => g.Key, g => g.First());
-        foreach (var p in r.Men.Values) if (p.Team != null && named.TryGetValue(p.Team.Who.Name, out var one) && one != p.Team) { one.Ours |= p.Team.Ours; p.Team = one; }
-        f.Players.Clear(); f.Players.AddRange(r.Men.Values.Where(p => p.Who.Is));
-        if (f.Players.Count > 0) f.PlayersIn = true;
-        var listed = r.Teams.Values.Where(t => t.Who.Is && InList.TryGetValue(t, out var q) && q.Item2).ToList();
-        f.Teams.Clear(); f.Teams.AddRange(listed.Count > 0 ? listed : r.Teams.Values.Where(t => t.Who.Is));
-        if (f.Teams.Count > 0) f.TeamsIn = true;
-        // the table, if it is these teams' and this stage's
-        var table = r.Table2.Count > 0 ? r.Table2 : f.Stages.Count <= 1 || f.Stages[f.Stage].Name == r.StageName ? r.Table : new List<CompRow>();
-        f.Table = CompStatsPlan.Join(f, table);
-        if (!f.Table)
+        var table = (r.Table.Count > 0 ? r.Table : r.Other).Where(q => q.Team.Is).OrderBy(q => q.Pos).ToList();
+        var byName = r.Teams.Values.Where(t => t.Who.Is).GroupBy(t => t.Who.Name).ToDictionary(g => g.Key, g => g.ToList());
+        // a team FM gives in two ways, the table's and its lists', is one
+        var one = new Dictionary<CsTeam, CsTeam>();
+        f.Teams.Clear();
+        foreach (var q in table)
         {
-            var by = f.Players.Where(p => p.Team != null).GroupBy(p => p.Team).ToDictionary(g => g.Key, g => Games(g.Select(p => p.Minutes)));
-            foreach (var t in f.Teams) if (by.TryGetValue(t, out double g)) t.Games = g;
+            var t = new CsTeam { Who = q.Team, Pos = q.Pos > 0 ? q.Pos : f.Teams.Count + 1, Points = Number(q.Points), Games = Number(q.Played), For = Number(q.For), Against = Number(q.Against) };
+            var same = new List<CsTeam>();
+            if (q.Team.Ref is Il2CppSystem.Object o && Fm.AsTyped(o) is { } self)
+            {
+                t.Ours = Same(ClubOurs.Team, self);
+                if (ClubAsk.Record(self) is { Kind: >= 0 } id && r.Teams.TryGetValue(id, out var k)) same.Add(k);
+            }
+            if (byName.TryGetValue(q.Team.Name, out var l)) same.AddRange(l);
+            foreach (var s in same.Distinct()) { one[s] = t; t.Ours |= s.Ours; foreach (var (key, v) in s.V) t.V.TryAdd(key, v); }
+            f.Teams.Add(t);
         }
-        CompStatsPlan.Sum(f);
+        f.Players.Clear();
+        foreach (var m in r.Men.Values) { m.P.Team = m.Team == null ? null : one.GetValueOrDefault(m.Team, m.Team); m.P.Ours = m.P.Team?.Ours == true; f.Players.Add(m.P); }
+        var goals = r.Teams.Where(q => q.Value.V.ContainsKey("goals")).Select(q => (one.GetValueOrDefault(q.Value, q.Value).Who.Name, q.Value.V["goals"])).ToList();
+        f.Mixed = f.Teams.Count > 0 && goals.Count > 0 && !SameGames(f.Teams, goals); f.Qualifying = goals.Count > f.Teams.Count;
+        f.TableIn = f.PlayersIn = true;
+        f.None = !r.Begun && f.Players.Count == 0;
+        r.Graphs = -1;
     }
 
-    // ---- on screen ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+    // ---- the figures of the Data Hub's graphs -------------------------------------------------------------------------------------------------------------------------------------------------
 
-    private static void Clicked(string what)
+    private static readonly Dictionary<string, (double Games, double V)> Known = new();       // competition, club and name of a figure: what it was after how many games of all
+    private static ClubAsk _graphs; private static bool _graphsAsked; private static float _graphsAt, _graphsStill; private static int _graphsWas;
+    private sealed class Graph_ { public string Comp = "", Time = "", X = "", Y = ""; public readonly List<Dot> Dots = new(); }
+    private sealed class Dot { public string Team = ""; public double X = double.NaN, Y = double.NaN; }
+    private static readonly List<Graph_> Drawn = new();
+
+    private static void Fill(Reading r)
     {
-        if (_r == null || !Stage.On) return;
+        var f = r.F;
+        if (r.Graphs == ClubFigures.Version || f.Mixed || f.Teams.Count == 0) return;
+        r.Graphs = ClubFigures.Version; r.Bump++;
+        string scope = f.Comp.Name + ", This Season"; double games = f.Teams.Sum(t => double.IsNaN(t.Games) ? 0 : t.Games);
+        foreach (var t in f.Teams) foreach (string g in CompStatsRule.Graphs)
+        {
+            double v = ClubFigures.Get(scope, g, t.Who.Name);
+            if (double.IsNaN(v) && t.Who.Brief != "") v = ClubFigures.Get(scope, g, t.Who.Brief);
+            string key = f.Comp.Name + "\n" + t.Who.Name + "\n" + g;
+            if (!double.IsNaN(v)) Known[key] = (games, v); else if (Known.TryGetValue(key, out var was) && was.Games == games) v = was.V;
+            if (double.IsNaN(v)) t.Graph.Remove(g); else t.Graph[g] = v;
+        }
+    }
+
+    // The page was opened before Team Analytics was: FM is asked for the graphs it has there, once until the next Continue
+    private static void Graphs(Reading r, float now)
+    {
+        if (r is not { F: { Settled: true, Mixed: false } } || !Hub.Shown) return;
+        if (_graphs == null)
+        {
+            if (_graphsAsked || !Same(r.Comp, ClubOurs.Comp) || now - Hub.DrawnAt < 0.3f) return;
+            _graphsAsked = true;
+            if (TabsOf(r.F).Count == Tabs.Length) return;
+            _graphsAt = _graphsStill = now; _graphsWas = -1; Drawn.Clear();
+            var a = _graphs = new ClubAsk(Part) { At = ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, ("boolean", TypedValue.Create(true)), ("isteamvisuals", TypedValue.Create(true)), ("teamrequestingreport", ClubOurs.Team)) };
+            a.List(ClubOurs.Team, "TeamAnalytics", rows =>
+            {
+                Drawn.Clear();
+                foreach (var row in rows) a.Ask(row, "ObservationData", x =>
+                {
+                    if (x.Get() == null) return;
+                    var g = new Graph_(); Drawn.Add(g); var of = Fm.Rewrap(x);
+                    a.Text(of, "Competition.Name", s => g.Comp = s); a.Text(of, "TimeFrame", s => g.Time = s); a.Text(of, "XaxisData.StatNameLabel", s => g.X = s); a.Text(of, "YaxisData.StatNameLabel", s => g.Y = s);
+                    a.List(of, "CombinedRecordList", dots =>
+                    {
+                        g.Dots.Clear();
+                        foreach (var d in dots) { var k = new Dot(); g.Dots.Add(k); a.Text(d, "Team.Name", s => k.Team = s); a.Num(d, "ScatterChartData.GraphPointX", n => k.X = n); a.Num(d, "ScatterChartData.GraphPointY", n => k.Y = n); }
+                    }, most: 40);
+                });
+            }, most: 24);
+        }
+        _graphs.Pump(Idle.ForPage(1.5));
+        int mark = _graphs.Version + _graphs.Count;
+        if (mark != _graphsWas || !_graphs.Empty) { _graphsWas = mark; _graphsStill = now; }
+        if (!_graphs.Empty || !(_graphs.AllIn && now - _graphsStill > 0.05f) && now - _graphsStill < 0.6f && now - _graphsAt < Cap) return;
+        int fed = 0;
+        foreach (var g in Drawn)
+        {
+            var named = g.Dots.Where(d => d.Team != "").ToList();
+            // only of a graph that came whole: half of it would make the wrong teams the best
+            if (g.Comp == "" || g.Time == "" || named.Count < r.F.Teams.Count) continue;
+            if (g.X != "" && named.All(d => !double.IsNaN(d.X))) { ClubFigures.Feed(g.Comp + ", " + g.Time, g.X, named.Select(d => (d.Team, (float)d.X))); fed++; }
+            if (g.Y != "" && named.All(d => !double.IsNaN(d.Y))) { ClubFigures.Feed(g.Comp + ", " + g.Time, g.Y, named.Select(d => (d.Team, (float)d.Y))); fed++; }
+        }
+        Fill(r);
+        Note($"the graphs' figures asked of FM: {Drawn.Count} graphs, {fed} figures of every club after {(now - _graphsAt) * 1000:0} ms ({_graphs.Count} asks); tabs {string.Join(", ", TabsOf(r.F))}; not answered: {(_graphs.AllIn ? "none" : _graphs.Missing)}");
+        _graphs.End(); _graphs = null; Drawn.Clear();
+    }
+
+    // ---- on screen ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Clicked(Site s, string what)
+    {
+        if (s.R == null || s.View == null) return;
         try
         {
-            if (what.StartsWith("stage:"))
+            if (what.StartsWith("comp:"))
             {
-                Pick.Menu = ""; _built = -1; _pressed = ++_press;
-                if (int.TryParse(what.Substring(6), out int i) && i >= 0 && i < _r.F.Stages.Count && i != _r.F.Stage)
-                {
-                    var was = _r; bool own = !was.Chosen;
-                    Begin(was.Comp, Time.realtimeSinceStartup, was.F.Stages[i].Index);
-                    if (own || _r != was) _r.Chosen = !Seen.Any(q => q == _r && !q.Chosen);
-                    foreach (var s in was.F.Stages) if (_r.F.Stages.Count < was.F.Stages.Count) _r.F.Stages.Add(s);
-                    _r.F.Stage = i; _r.F.Comp = was.F.Comp;
-                }
+                if (!int.TryParse(what.Substring(5), out int i) || i < 0 || i >= Comps.Count) return;
+                _chosen = Comps[i].Comp; s.Pick.List = ""; s.Pick.Sort = ""; s.Pick.Back = false; s.Pressed = true;
+                // what is on show stays until the other one is in
+                s.OpenedAt = Time.realtimeSinceStartup;
+                Begin(s, _chosen, s.OpenedAt);
                 return;
             }
-            if (!CompStatsPlan.Press(_r.F, Pick, what)) return;
-            if (_next != null) _r.F.Settled = false;         // being read again: what is new on the page comes with that
-            _built = -1; _pressed = ++_press;
+            if (!CompStatsPlan.Press(s.R.F, s.Pick, what)) return;
+            if (what.StartsWith("list:")) s.Asked = false;
+            s.Built = -1; s.Pressed = true;
         }
         catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
     }
 
-    private static void Paint(float now)
+    private static void Paint(Site s, float now)
     {
-        var f = _r.F;
-        // the first drawing once the figures of the page are in, or it is time to show that they are being read; then with each click and as more is in
-        if (!_shown && !f.Settled && !(Pick.Page == 0 && f.TeamGot.Contains("xg") && f.TeamGot.Contains("xga") && f.TeamsIn) && now - _openedAt < FirstAt) return;
-        bool due = _built < 0 || _built != _r.Bump && now - _drawnAt >= 0.05f;
-        if (due && !(_built >= 0 && Stage.View.Busy))
+        var r = s.R; var f = r.F;
+        // drawn once it is whole, or when it is time to say that it is being read
+        if (!f.Settled && now - s.OpenedAt < FirstAt) return;
+        Fill(r);
+        int tint = ClubTint.Version * 1000 + (s.Hub ? _compsVersion : 0);
+        if (tint != s.Tint) { s.Tint = tint; s.Built = -1; }
+        if (s.Built < 0 || s.Built != r.Bump && now - s.DrawnAt >= 0.05f && !s.View.Busy)
         {
-            _built = _r.Bump; _drawnAt = now;
-            Stage.View.Show(CompStatsPlan.Build(f, Pick, Stage.W, Stage.H));
+            s.Built = r.Bump; s.DrawnAt = now;
+            f.Tint = ClubTint.Ours.Any ? ClubTint.Ours.MarkRgb : 0x4A5568;
+            f.Comps.Clear(); f.At = -1;
+            if (s.Hub) { f.Comps.AddRange(Comps.Select(q => q.Who)); f.At = Comps.FindIndex(q => Same(q.Comp, r.Comp)); }
+            s.View.Show(CompStatsPlan.Build(f, s.Pick, s.W, s.H));
         }
-        bool pressed = _pressed > 0;
-        if (!Stage.View.Pump(!_shown ? 6 : pressed ? 5 : 2)) return;
-        if (f.Settled) _pressed = 0;
-        if (_shown) return;
-        _shown = true; _faults = 0;
-        if (_pages++ < 14) Note($"{f.Comp.Name}: shown {(now - _openedAt) * 1000:0} ms after FM's page, {Stage.W:0} x {Stage.H:0}, {Stage.View.Made} elements{(_held ? "" : ", in view")} ({(f.Settled ? "all in" : "still reading")}{(_said ? ", FM listed no figures" : "")})");
+        if (!s.View.Pump(!s.Shown ? 6 : s.Pressed ? 5 : 2)) return;
+        if (f.Settled) s.Pressed = false;
+        if (s.Shown) return;
+        s.Shown = true; _faults = 0;
+        if (s.Pages++ < 7) Note($"{f.Comp.Name}: shown {(now - s.OpenedAt) * 1000:0} ms after {(s.Hub ? "the press on its tab" : "FM's page")}, {s.W:0} x {s.H:0}, {s.View.Made} elements ({(f.Settled ? "all in" : "still reading")})");
     }
 }

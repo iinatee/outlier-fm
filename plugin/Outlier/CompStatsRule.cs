@@ -1,224 +1,195 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// For the build after 0.16 (Nathan 23 Dec 16:02: "All stats should be outlier's own analysis dashboards - the in game ones are useless."; 16:44
-// "Build all as drawn": Fm Skin/screens/competitions/stats-v1): what FM's figures of a competition are called, and what follows from them. The pages
-// themselves: CompStatsPlan; what is asked of FM: CompStats. No Unity or FM types here (tests: CompStatsTests.cs).
-//
-// FM knows its figures by numbers that only it can list, so they are recognised by the names it gives them. One not recognised is shown under FM's own
-// name: no figure of FM's page is lost. Everything is of this one competition: totals as FM has them, per 90 worked out from them and the minutes.
-
-// Count: adds up over a season, so it has a per 90 (a team's: per game). Share: per cent. Mean: an average already
-internal enum CsKind { Count, Share, Mean }
-
-internal sealed class CsFig
-{
-    public string Key = "", Name = "", Long = "", Tab = ""; public CsKind Kind;
-    public bool Low, Plain;                    // Low: less is better; Plain: neither is, so it is not coloured
-    public string[] Fm = Array.Empty<string>();
-}
+// 0.18, Competition Analytics (Nathan 23 Dec 2026, of 0.17's three pages: "This doesn't really make sense and isn't much cleaner. UCL the same"; "Can we
+// combine it with the data hub somehow."; 18:38 "Build it as drawn": Fm Skin/screens/competitions/stats-v3-data-hub): one competition on one page. What
+// is known of its teams and players, the columns they are compared by, and who stands where. The page: CompStatsPlan; what is asked of FM: CompStats.
+// No Unity or FM types here (tests: CompStatsTests.cs).
 
 internal sealed class CsTeam
 {
-    public Named Who = new(); public bool Ours; public int Pos; public double Points = double.NaN, Games = double.NaN;
-    public readonly Dictionary<string, double> V = new(), P = new();   // P: figures FM has a 90 only
+    public Named Who = new(); public bool Ours; public int Pos;        // Pos: its place in the table; 0: not in it
+    public double Points = double.NaN, Games = double.NaN, For = double.NaN, Against = double.NaN;
+    public readonly Dictionary<string, double> V = new();              // FM's figures of the competition, in all: xg, xga, poss, cs, yel
+    public readonly Dictionary<string, double> Graph = new();          // those of the Data Hub's graphs, by FM's name for them (ClubFigures)
 }
+
 internal sealed class CsPlayer
 {
-    public Named Who = new(); public CsTeam Team; public string Pos = ""; public double Minutes = double.NaN;
-    public bool Ours => Team?.Ours == true;
-    public readonly Dictionary<string, double> V = new(), P = new();
+    public Named Who = new(); public CsTeam Team; public bool Ours;
+    public readonly Dictionary<string, double> V = new();              // goals, assists, rat, pom, cs
 }
 
-// FM's numbers for the figures it has: as a total, and a 90
-internal sealed class CsBook
+internal sealed class CsFacts
 {
-    public readonly Dictionary<string, CsFig> Figs = new();
-    public readonly Dictionary<string, int> Total = new(), Per90 = new();
-    public readonly List<string> Strange = new();
-    public bool Has(string key) => Total.ContainsKey(key) || Per90.ContainsKey(key);
+    public Named Comp = new() { Kind = 2 };
+    public readonly List<Named> Comps = new(); public int At = -1;     // the competitions to choose from, where there are any, and which one this is
+    public readonly List<CsTeam> Teams = new();                        // those in its table, in that order
+    public readonly List<CsPlayer> Players = new();
+    public bool Mixed;                                                 // FM's figures count other rounds than the table: only the table's are the teams'
+    public bool Qualifying;                                            // and those are qualifying rounds
+    public bool TableIn, PlayersIn, Settled, None;                     // None: it has not begun
+    public uint Tint = 0x4A5568;                                       // the club's colour
+}
 
-    public void Add(int type, string name)
-    {
-        var (fig, per) = CompStatsRule.Know(name);
-        if (fig == null) return;
-        if (fig.Key.StartsWith("fm:")) Strange.Add(name.Trim());
-        Figs.TryAdd(fig.Key, fig);
-        (per ? Per90 : Total).TryAdd(fig.Key, type);
-    }
+// What is chosen on the page
+internal sealed class CsPick { public string Tab = CompStatsRule.Overview, Sort = "", List = ""; public bool Back; }   // List: the one shown whole; Back: worst first
+
+// A column of the comparison
+internal sealed class CsCol
+{
+    public string Tab = "", Key = "", Name = "", Unit = ""; public bool Low;   // Low: less is better
+    public byte Way;                                                   // 0 whole, 1 one decimal, 2 two, 3 per cent
+    public double From;                                                // where its bars begin
+    public Func<CsTeam, double> Of;
+    public string Say(double v) => double.IsNaN(v) ? "-" : Way == 3 ? Math.Round(v).ToString("0", Sheet.Inv) + "%" : v.ToString(Way switch { 0 => "#,0", 1 => "0.0", _ => "0.00" }, Sheet.Inv);
 }
 
 internal static class CompStatsRule
 {
-    internal const string Attack = "Attacking", Passing = "Passing", Defend = "Defending", Air = "In the air", Body = "Physical", Keeping = "Goalkeeping", Record = "Record and cards", More = "More";
-    internal static readonly string[] Tabs = { Attack, Passing, Defend, Air, Body, Keeping, Record, More };
-    internal static readonly string[] Places = { "GK", "CB", "FB", "DM", "CM", "W", "AM", "ST" };
+    internal const string Overview = "Overview", Attack = "Attack", Passing = "Passing", Defence = "Defence";
+    internal static readonly string[] Tabs = { Overview, Attack, Passing, Defence };
+    internal const int Columns = 4;
 
-    private static CsFig C(string key, string name, string tab, string fm, string full = null) => new() { Key = key, Name = name, Tab = tab, Fm = fm.Split('|'), Long = full ?? Cap(fm.Split('|')[0]) };
-    private static CsFig S(string key, string name, string tab, string fm, string full = null) { var f = C(key, name, tab, fm, full); f.Kind = CsKind.Share; return f; }
-    private static CsFig M(string key, string name, string tab, string fm, string full = null) { var f = C(key, name, tab, fm, full); f.Kind = CsKind.Mean; return f; }
-    private static CsFig Low(CsFig f) { f.Low = true; return f; }
-    private static CsFig Plain(CsFig f) { f.Plain = true; return f; }
-    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
+    private static double Get(Dictionary<string, double> d, string k) => d.TryGetValue(k, out double v) ? v : double.NaN;
+    private static double Each(CsTeam t, double v) => t.Games > 0 ? v / t.Games : double.NaN;
+    private static double Share(double a, double b) => a + b > 0 ? 100 * a / (a + b) : double.NaN;
+    // The first of FM's names there is a figure by
+    private static double Any(CsTeam t, params string[] names) { foreach (string n in names) if (Get(t.Graph, n) is var v && !double.IsNaN(v)) return v; return double.NaN; }
 
-    internal static readonly CsFig[] Known =
+    private const string Done = "Passes Completed", DoneBy = "Passes Completed Against", Third = "Final Third Passes For per game", ThirdBy = "Final Third Passes Against per game";
+    // The names as FM has them on its graphs
+    internal static readonly string[] Graphs =
     {
-        C("goals", "Goals", Attack, "goals|goals scored|goals for"), C("xg", "xG", Attack, "expected goals|xg|expected goals for|xg for"), C("npxg", "NP xG", Attack, "non penalty xg|non penalty expected goals", "Expected goals without penalties"),
-        C("shots", "Shots", Attack, "shots|shots taken|total shots"), C("sot", "On target", Attack, "shots on target"), S("sotp", "On target", Attack, "shots on target %", "Shots on target, share of all shots"),
-        S("conv", "Conversion", Attack, "conversion rate %|conversion %|goal conversion %", "Goals, share of all shots"), C("pens", "Penalties", Attack, "penalties|penalties scored"), C("fk", "FK goals", Attack, "free kick goals", "Goals from free kicks"),
-        Low(C("offs", "Offsides", Attack, "offside|offsides")), C("drib", "Dribbles", Attack, "dribbles made|dribbles"), Low(M("mpg", "Mins/goal", Attack, "average minutes per goal|minutes per goal")), C("fouled", "Fouled", Attack, "fouled|fouls against"),
-        M("xgo", "xG +/\u2212", Attack, "expected goals overperformance|xg overperformance", "Goals above expected goals"),
-        C("assists", "Assists", Passing, "assists"), C("xa", "xA", Passing, "expected assists|xa"), C("opxa", "Open xA", Passing, "open play expected assists", "Expected assists in open play"),
-        C("kp", "Key passes", Passing, "key passes"), C("opkp", "Open key p.", Passing, "open play key passes", "Key passes in open play"), C("ch", "Chances", Passing, "chances created|clear cut chances created"),
-        C("prog", "Prog. passes", Passing, "progressive passes"), Plain(C("pass", "Attempted", Passing, "passes attempted|passes", "Passes attempted")), Plain(C("passc", "Completed", Passing, "passes completed", "Passes completed")),
-        S("passp", "Pass %", Passing, "pass completion %|passes completed %|pass %", "Passes completed, share of all passes"), Plain(C("cro", "Crosses", Passing, "crosses attempted", "Crosses attempted")), C("croc", "Cr. found", Passing, "crosses completed", "Crosses completed"),
-        Plain(C("opcro", "Open cr.", Passing, "open play crosses attempted", "Crosses attempted in open play")), C("opcroc", "Open cr. found", Passing, "open play crosses completed", "Crosses completed in open play"), S("crop", "Cross %", Passing, "crosses completed %|cross completion %"),
-        C("f3", "Final third", Passing, "final third passes|passes in final third|final third passes attempted|final third passes completed", "Passes in the final third"),
-        C("won", "Poss. won", Defend, "possession won"), Low(C("lost", "Poss. lost", Defend, "possession lost")), C("tck", "Tackles won", Defend, "tackles won"), C("tckall", "Tackles", Defend, "tackles|tackles attempted|tackles made"),
-        S("tckp", "Tackle %", Defend, "tackles won %|tackle completion %", "Tackles won, share of all tackles"), C("ktck", "Key tackles", Defend, "key tackles"), C("int", "Intercept.", Defend, "interceptions made|interceptions", "Interceptions"),
-        C("blk", "Blocks", Defend, "blocks|shots blocked"), C("clr", "Clearances", Defend, "clearances"), C("press", "Pressures", Defend, "pressures attempted|pressures"), C("pressc", "Pr. won", Defend, "pressures completed", "Pressures completed"),
-        Low(C("foul", "Fouls", Defend, "fouls made|fouls|fouls committed", "Fouls made")), Low(C("err", "Errors", Defend, "mistakes leading to goals|mistakes leading to goal|errors leading to goal|goal mistakes", "Mistakes that led to a goal")),
-        Low(M("ppda", "PPDA", Defend, "passes per defensive action|opposition passes per defensive action|ppda", "Passes let through per defensive action")),
-        C("head", "Won", Air, "headers won", "Headers won"), Low(C("headl", "Lost", Air, "headers lost", "Headers lost")), S("headp", "Won %", Air, "headers won %|header win %", "Headers won, share of all headers"), C("khead", "Key headers", Air, "key headers"), C("heada", "Contested", Air, "headers attempted|headers contested|aerial duels"),
-        Plain(C("dist", "Distance", Body, "distance covered")), C("spr", "Sprints", Body, "high intensity sprints|sprints", "High-intensity sprints"),
-        C("cs", "Clean sheets", Keeping, "clean sheets"), Low(C("conc", "Conceded", Keeping, "conceded|goals conceded|goals against")), Low(C("xga", "xG against", Keeping, "expected goals against|xg against|xga")), C("saves", "Saves", Keeping, "saves|saves made|total saves"),
-        C("xgp", "Kept out", Keeping, "expected goals prevented|xg prevented|goals prevented", "Goals kept out, beside what the shots were worth"), S("savep", "Save %", Keeping, "save %|saves %|save percentage|saves made %", "Saves, share of the shots on target"),
-        S("xsavep", "Expected %", Keeping, "expected save %|expected saves %|expected save percentage", "Saves to be expected, share of the shots on target"), C("pensv", "Pens saved", Keeping, "penalties saved", "Penalties saved"), S("pensvp", "Pens saved", Keeping, "penalties saved %", "Penalties saved, share of those faced"),
-        C("apps", "Apps", Record, "appearances"), C("starts", "Starts", Record, "starting appearances|starts"), M("rat", "Rating", Record, "average rating"), C("pom", "Best player", Record, "player of the match|player of the match awards", "Player of the match"), C("gw", "Won", Record, "games won|wins", "Games won"), Low(C("gl", "Lost", Record, "games lost|losses|defeats", "Games lost")), Plain(C("gd", "Drawn", Record, "games drawn|draws", "Games drawn")),
-        Low(C("yel", "Yellow", Record, "yellow cards")), Low(C("red", "Red", Record, "red cards")), C("tgoal", "Team goals", Record, "team goals", "Goals of the team with them playing"), Low(C("tconc", "Team conc.", Record, "team conceded", "Goals conceded with them playing")),
-        Plain(M("poss", "Possession", Passing, "average possession|possession|average possession %|possession %")),
+        "Shots per Game", "Shots on Target per Game", "Conversion Rate (%)", "Expected Goals per Shot", "Set piece goals scored",
+        Done, DoneBy, "Pass Completion Ratio (%)", "Pass Completion (%)", "Passes Attempted per Game", Third, ThirdBy,
+        "Shots Faced per Game", "Opposition Passes Per Defensive Action", "Tackles Won Ratio (%)", "Opposition Conversion Rate (%)",
     };
-    private static readonly Dictionary<string, CsFig> ByName = Known.SelectMany(f => f.Fm.Select(n => (n, f))).GroupBy(x => x.n).ToDictionary(g => g.Key, g => g.First().f);
-    private static readonly HashSet<string> Not = new() { "expected goals underperformance", "xg underperformance" };   // the same figure as the other way round
-    internal static CsFig Of(string key) => Known.FirstOrDefault(f => f.Key == key);
 
-    internal static string Plainly(string s)
+    // In the order they are wanted: a tab has the first four there are figures for
+    internal static readonly CsCol[] All =
     {
-        s = (s ?? "").Trim().ToLowerInvariant().Replace('-', ' ').Replace("(%)", "%").Replace("percentage", "%").Replace(" ratio", "");
-        s = Regex.Replace(s, @"\s*(/|per)\s*90(\s*(minutes|mins))?", "/90");
-        s = Regex.Replace(s, @"\s*(/|per)\s*(game|match)$", "/game");
-        return Regex.Replace(s, @"\s+", " ").Trim();
+        new() { Tab = Overview, Key = "gf", Name = "Goals scored", Unit = "a game", Way = 1, Of = t => Each(t, t.For) },
+        new() { Tab = Overview, Key = "ga", Name = "Goals conceded", Unit = "a game", Way = 1, Low = true, Of = t => Each(t, t.Against) },
+        new() { Tab = Overview, Key = "xg", Name = "Chances created", Unit = "xG a game", Way = 2, Of = t => Each(t, Get(t.V, "xg")) },
+        new() { Tab = Overview, Key = "xga", Name = "Chances allowed", Unit = "xG a game", Way = 2, Low = true, Of = t => Each(t, Get(t.V, "xga")) },
+        new() { Tab = Attack, Key = "shots", Name = "Shots", Unit = "a game", Way = 1, Of = t => Any(t, "Shots per Game") },
+        new() { Tab = Attack, Key = "sot", Name = "Shots on target", Unit = "a game", Way = 1, Of = t => Any(t, "Shots on Target per Game") },
+        new() { Tab = Attack, Key = "xgs", Name = "Chance quality", Unit = "xG a shot", Way = 2, Of = t => Any(t, "Expected Goals per Shot") },
+        new() { Tab = Attack, Key = "conv", Name = "Shots scored", Unit = "of all shots", Way = 3, Of = t => Any(t, "Conversion Rate (%)") },
+        new() { Tab = Attack, Key = "sp", Name = "Set piece goals", Unit = "in all", Of = t => Any(t, "Set piece goals scored") },
+        new() { Tab = Passing, Key = "share", Name = "Share of the passes", Unit = "in their games", Way = 3, Of = t => Share(Any(t, Done), Any(t, DoneBy)) },
+        new() { Tab = Passing, Key = "comp", Name = "Pass completion", Unit = "bars from 60%", Way = 3, From = 60, Of = t => Any(t, "Pass Completion Ratio (%)", "Pass Completion (%)") },
+        new() { Tab = Passing, Key = "pass", Name = "Passes", Unit = "a game", Of = t => Any(t, "Passes Attempted per Game") },
+        new() { Tab = Passing, Key = "third", Name = "Final third share", Unit = "in their games", Way = 3, Of = t => Share(Any(t, Third), Any(t, ThirdBy)) },
+        new() { Tab = Passing, Key = "poss", Name = "Possession", Unit = "average", Way = 3, Of = t => Get(t.V, "poss") },
+        new() { Tab = Defence, Key = "faced", Name = "Shots faced", Unit = "a game", Way = 1, Low = true, Of = t => Any(t, "Shots Faced per Game") },
+        new() { Tab = Defence, Key = "ppda", Name = "Passes let through", Unit = "per challenge", Way = 1, Low = true, Of = t => Any(t, "Opposition Passes Per Defensive Action") },
+        new() { Tab = Defence, Key = "tck", Name = "Tackles won", Unit = "of all tackles", Way = 3, Of = t => Any(t, "Tackles Won Ratio (%)") },
+        new() { Tab = Defence, Key = "cs", Name = "Clean sheets", Unit = "in all", Of = t => Get(t.V, "cs") },
+        new() { Tab = Defence, Key = "oconv", Name = "Shots let in", Unit = "of those faced", Way = 3, Low = true, Of = t => Any(t, "Opposition Conversion Rate (%)") },
+        new() { Tab = Defence, Key = "yel", Name = "Yellow cards", Unit = "in all", Low = true, Of = t => Get(t.V, "yel") },
+    };
+    private static readonly CsCol[] Totals =
+    {
+        new() { Tab = Overview, Key = "gf", Name = "Goals scored", Of = t => t.For }, new() { Tab = Overview, Key = "ga", Name = "Goals conceded", Low = true, Of = t => t.Against },
+    };
+
+    // A cup's table of many teams after a few games: goals in all, and nothing FM counts other rounds in
+    internal static bool Halves(CsFacts f) => f.Teams.Count > 24;
+
+    // A figure some of the teams are without says nothing of who is best. Those that have not played yet have none of any
+    private static bool There(CsFacts f, CsCol c)
+    {
+        int of = 0, has = 0;
+        foreach (var t in f.Teams) if (t.Games > 0) { of++; if (!double.IsNaN(c.Of(t))) has++; }
+        return of > 1 && has >= of - (of >= 10 ? 1 : 0);
+    }
+    internal static List<CsCol> ColumnsOf(CsFacts f, string tab)
+    {
+        if (Halves(f)) return tab == Overview ? Totals.ToList() : new();
+        var l = All.Where(c => c.Tab == tab && There(f, c)).ToList();
+        // the share of the passes says what possession does
+        if (l.Any(c => c.Key == "share")) l.RemoveAll(c => c.Key == "poss");
+        if (tab == Overview && l.Count == 0) l.AddRange(All.Where(c => c.Key is "gf" or "ga"));
+        return l.Take(Columns).ToList();
+    }
+    // A tab with one column would be no comparison: it is left out until there is more
+    internal static List<string> TabsOf(CsFacts f) => Tabs.Where(t => t == Overview || ColumnsOf(f, t).Count > 1).ToList();
+
+    // How many are better: the three best are those with less than three before them
+    internal static int Better(IReadOnlyList<double> all, double v, bool low) { int n = 0; foreach (double x in all) if (!double.IsNaN(x) && (low ? x < v - 1e-9 : x > v + 1e-9)) n++; return n; }
+
+    internal static List<CsTeam> Sorted(CsFacts f, CsPick v, IReadOnlyList<CsCol> cols)
+    {
+        var c = cols.FirstOrDefault(q => q.Key == v.Sort);
+        IEnumerable<CsTeam> l = f.Teams.OrderBy(t => t.Pos == 0 ? 999 : t.Pos);
+        if (c != null) l = l.OrderBy(t => double.IsNaN(c.Of(t))).ThenBy(t => double.IsNaN(c.Of(t)) ? 0 : (c.Low != v.Back ? 1 : -1) * c.Of(t));
+        else if (v.Back) l = l.Reverse();
+        return l.ToList();
     }
 
-    // FM's name for a figure: which it is, and whether it is the one a 90. (null: not to be shown)
-    internal static (CsFig Fig, bool Per90) Know(string name)
+    // ---- players ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    internal sealed class List_ { public string Key = "", Name = "", Unit = ""; public bool Two; }
+    internal static readonly List_[] Lists =
     {
-        string s = Plainly(name); bool per = s.EndsWith("/90");
-        if (per) s = s.Substring(0, s.Length - 3).Trim();
-        if (s == "" || s == "-" || Not.Contains(s)) return (null, false);
-        if (ByName.TryGetValue(s, out var f)) return (f, per);
-        // one Outlier doesn't know: under FM's own name
-        string shown = StatShort.Short(name.Trim());
-        if (per) shown = Regex.Replace(shown, @"\s*/90.*$", "");
-        bool Any(params string[] w) => w.Any(s.Contains);
-        string tab = Any("save", "keeper", "conced", "clean sheet") ? Keeping : Any("header", "aerial") ? Air : Any("sprint", "distance") ? Body : Any("pass", "cross", "assist", "chance") ? Passing
-            : Any("tackle", "intercept", "block", "clearance", "press", "foul", "possession", "defen") ? Defend : Any("goal", "shot", "xg", "dribbl", "penalt", "corner", "free kick") ? Attack : Record;
-        return (new CsFig { Key = "fm:" + s, Name = shown, Long = Regex.Replace(name.Trim(), @"\s*(/|per)\s*90.*$", ""), Tab = tab, Plain = true, Kind = s.Contains('%') ? CsKind.Share : s.StartsWith("average") || s.EndsWith("/game") ? CsKind.Mean : CsKind.Count }, per);
+        new() { Key = "goals", Name = "Goals", Unit = "total" }, new() { Key = "assists", Name = "Assists", Unit = "total" },
+        new() { Key = "rat", Name = "Average rating", Unit = "of all games", Two = true }, new() { Key = "ga", Name = "Goals and assists", Unit = "together" },
+        new() { Key = "pom", Name = "Player of the match", Unit = "times" }, new() { Key = "cs", Name = "Clean sheets", Unit = "goalkeepers" },
+    };
+    internal static double Value(CsPlayer p, string key)
+    {
+        if (key != "ga") return Get(p.V, key);
+        double g = Get(p.V, "goals"), a = Get(p.V, "assists");
+        return double.IsNaN(g) ? a : double.IsNaN(a) ? g : g + a;
     }
 
-    // ---- one player's or team's figure ---------------------------------------------------------------------------------------------------------------
-
-    internal static double Get(Dictionary<string, double> d, string key) => d.TryGetValue(key, out double v) ? v : double.NaN;
-
-    internal static double Total(CsPlayer p, string key)
+    // Who leads, with the place: equal ones share it, one's own first. Of a cup, only players of the clubs in its table, as it is their list that stands beside it
+    internal static List<(CsPlayer P, double V, int Place)> Top(CsFacts f, string key)
     {
-        double v = Get(p.V, key);
-        if (key == "conv" && double.IsNaN(v)) return Share(Get(p.V, "goals"), Get(p.V, "shots"));
-        if (key == "sotp" && double.IsNaN(v)) return Share(Get(p.V, "sot"), Get(p.V, "shots"));
-        if (double.IsNaN(v) && Get(p.P, key) is var q && !double.IsNaN(q) && p.Minutes > 0) return q * p.Minutes / 90;
-        return v;
-    }
-    private static double Share(double a, double b) => b > 0 && !double.IsNaN(a) ? 100 * a / b : double.NaN;
-    internal static double Per90(CsPlayer p, string key)
-    {
-        double v = Get(p.V, key);
-        if (!double.IsNaN(v) && p.Minutes > 0) return v * 90 / p.Minutes;
-        return Get(p.P, key);
-    }
-    internal static double Value(CsPlayer p, CsFig f, bool per90)
-    {
-        if (f.Key == "tck+int") return Sum(p, per90, "tck", "int");
-        return f.Kind == CsKind.Count && per90 ? Per90(p, f.Key) : Total(p, f.Key);
-    }
-    private static double Sum(CsPlayer p, bool per90, params string[] keys) => keys.Sum(k => per90 ? Per90(p, k) : Total(p, k));
-    internal static double Value(CsTeam t, CsFig f, bool each)
-    {
-        double v = Get(t.V, f.Key);
-        if (double.IsNaN(v)) { if (f.Key == "conv") v = Share(Get(t.V, "goals"), Get(t.V, "shots")); else if (f.Key == "sotp") v = Share(Get(t.V, "sot"), Get(t.V, "shots")); }
-        if (f.Kind != CsKind.Count || !each) return v;
-        return !double.IsNaN(v) ? t.Games > 0 ? v / t.Games : double.NaN : Get(t.P, f.Key);
-    }
-
-    // The minutes behind a total and FM's figure a 90 of the same thing; NaN where they don't say
-    internal static double Minutes(double total, double per90) => total > 0 && per90 > 0 ? Math.Round(total / per90 * 90) : double.NaN;
-    // Pairs to take the minutes from, the finest first: everybody who has played has run
-    internal static readonly string[] Clocks = { "dist", "pass", "passc", "won", "spr", "prog", "kp", "shots", "drib", "ch" };
-    internal static string[] ClocksIn(CsBook b) => Clocks.Where(k => b.Total.ContainsKey(k) && b.Per90.ContainsKey(k)).Take(2).ToArray();
-
-    // Games a team has played where no table says: its players' minutes over eleven's
-    internal static double Games(IEnumerable<double> minutes) { double s = minutes.Where(m => !double.IsNaN(m)).Sum(); return s > 0 ? Math.Max(1, Math.Round(s / 990)) : double.NaN; }
-
-    // Additive figures FM has for players only: the sum of a team's players
-    private static readonly HashSet<string> Adds = new() { "shots", "sot", "drib", "assists", "xa", "kp", "ch", "prog", "pass", "passc", "won", "tck", "int", "blk", "clr", "ktck", "foul", "head", "headl", "khead", "dist", "spr", "saves", "offs", "press" };
-    internal static bool Sums(string key) => Adds.Contains(key);
-
-    // ---- places ---------------------------------------------------------------------------------------------------------------------------------------------
-
-    internal static double Xgd(CsTeam t) => (Get(t.V, "xg") - Get(t.V, "xga")) / (t.Games > 0 ? t.Games : 1);
-    // Each team's place by expected goal difference a game, from 1
-    internal static Dictionary<CsTeam, int> ByChances(IEnumerable<CsTeam> teams)
-    {
-        var o = new Dictionary<CsTeam, int>(); int n = 0;
-        foreach (var t in teams.Where(t => !double.IsNaN(Xgd(t))).OrderByDescending(Xgd).ThenBy(t => t.Pos)) o[t] = ++n;
+        var l = f.Players.Where(p => !(f.Mixed && f.Teams.Count > 0) || p.Team is { Pos: > 0 }).Select(p => (P: p, V: Math.Round(Value(p, key), 2))).Where(q => q.V > 0).OrderByDescending(q => q.V).ThenByDescending(q => q.P.Ours).ToList();
+        var o = new List<(CsPlayer, double, int)>(l.Count); int place = 0;
+        for (int i = 0; i < l.Count; i++) { if (i == 0 || l[i].V < l[i - 1].V) place = i + 1; o.Add((l[i].P, l[i].V, place)); }
         return o;
     }
-    // Places in the table above (+) or below what the chances were worth
-    internal static string Gap(int d) => Math.Abs(d) <= 1 ? "as expected" : $"{Math.Abs(d)} {(d > 0 ? "above" : "below")}";
-    internal static string Signed(double v, int digits) { double r = Math.Round(v, digits); string s = Math.Abs(r).ToString("0." + new string('0', digits), Sheet.Inv).TrimEnd('.'); return r > 0 ? "+" + s : r < 0 ? "\u2212" + s : s; }
+    internal static string Said(double v, List_ l) => v.ToString(l.Two ? "0.00" : "#,0", Sheet.Inv);
 
-    // Percentile of each value among those of its group (NaN: none). Fewer than Least in the group say nothing.
-    internal const int Least = 5;
-    // group: from the least up
-    internal static int? Percentile(double v, double[] group, bool low)
+    // ---- from FM's answers -------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // "17.42", "67%", "1,204"
+    internal static double Number(string s)
     {
-        if (double.IsNaN(v) || group.Length < Least) return null;
-        int below = From(v - 1e-9), level = From(v + 1e-9) - below;
-        return Scale.Percentile(below, level, group.Length, low);
-        int From(double x) { int a = 0, z = group.Length; while (a < z) { int m = (a + z) / 2; if (group[m] <= x) a = m + 1; else z = m; } return a; }
+        var m = System.Text.RegularExpressions.Regex.Match((s ?? "").Replace('\u2212', '-').Replace(",", ""), @"^\s*(-?\d+(\.\d+)?)\s*%?\s*$");
+        return m.Success ? double.Parse(m.Groups[1].Value, Sheet.Inv) : double.NaN;
     }
 
-    internal static bool Plays(CsPlayer p, int filter, double most)
+    // FM's figures count what the table does: they are of the same teams, and those have scored in them about what the table says (an own goal may count on
+    // one side alone). A cup's count its qualifying rounds, with the teams that went out in them.
+    internal static bool SameGames(IReadOnlyList<CsTeam> table, IReadOnlyCollection<(string Name, double Goals)> listed)
     {
-        if (filter == 0) return true;
-        double all = p.Team?.Games > 0 ? p.Team.Games * 90 : most;
-        return !double.IsNaN(p.Minutes) && p.Minutes >= all / (filter == 1 ? 3 : 2) - 0.5;
+        if (table.Count < 2 || listed.Count != table.Count) return false;
+        var by = new Dictionary<string, double>();
+        foreach (var (n, g) in listed) by[n] = g;
+        double off = 0, all = 0;
+        foreach (var t in table) { if (!by.TryGetValue(t.Who.Name, out double g) || double.IsNaN(g) || double.IsNaN(t.For)) return false; off += Math.Abs(g - t.For); all += t.For; }
+        return off <= 2 + all * 0.1;
     }
 
-    // ---- as text -----------------------------------------------------------------------------------------------------------------------------------------------
-
-    internal static string Say(double v, CsFig f, bool each)
+    internal static string Games(CsFacts f)
     {
-        if (double.IsNaN(v)) return "-";
-        if (f.Kind == CsKind.Share) return Math.Round(v).ToString("0", Sheet.Inv) + "%";
-        if (f.Key == "poss") return Math.Round(v).ToString("0", Sheet.Inv) + "%";
-        if (f.Key == "xgo") return Signed(v, 2);
-        string way = each || f.Kind == CsKind.Mean ? Math.Abs(v) >= 99.95 ? "#,0" : Math.Abs(v) >= 19.995 ? "0.0" : "0.00" : f.Key is "xg" or "npxg" or "xa" or "opxa" or "xga" or "xgp" ? "0.00" : f.Key == "dist" ? "0.0" : "#,0";
-        if (!each && f.Key.StartsWith("fm:") && Math.Abs(v - Math.Round(v)) > 0.004) way = "0.00";
-        string s = v.ToString(way, Sheet.Inv);
-        return s.StartsWith("-") ? s.Trim('-', '0', '.') == "" ? s.Substring(1) : "\u2212" + s.Substring(1) : s;
+        var g = f.Teams.Where(t => !double.IsNaN(t.Games)).Select(t => (int)t.Games).ToList();
+        if (g.Count == 0) return "";
+        int lo = g.Min(), hi = g.Max();
+        return lo == hi ? lo == 0 ? "No games yet" : $"{lo} {(lo == 1 ? "game" : "games")} each" : hi == lo + 1 ? $"{lo} or {hi} games each" : $"{lo} to {hi} games each";
     }
-
-    // Even marks for an axis over lo to hi: about n of them
-    internal static List<double> Marks(double lo, double hi, int n)
+    internal static string Caption(CsFacts f)
     {
-        var o = new List<double>(); double span = hi - lo;
-        if (!(span > 0)) return o;
-        double raw = span / n, p = Math.Pow(10, Math.Floor(Math.Log10(raw))), step = new[] { 1, 2, 2.5, 5, 10 }.Select(k => k * p).First(s => s >= raw * 0.999);
-        for (double v = Math.Ceiling(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) o.Add(Math.Abs(v) < step * 1e-6 ? 0 : v);
-        return o;
+        string g = Games(f);
+        if (g == "") return f.PlayersIn && f.Settled ? "All its rounds this season" : "";
+        return !f.Mixed ? g : (Halves(f) ? "League phase, " + char.ToLowerInvariant(g[0]) + g.Substring(1) : g) + (f.Qualifying ? ". Player totals count qualifying too" : ". Player totals count every round");
     }
 }
