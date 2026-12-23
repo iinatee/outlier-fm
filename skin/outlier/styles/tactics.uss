@@ -1,6 +1,24 @@
 /* The instructions screens of Tactics (tactics.py). Sizes and places are values in the templates; only what FM makes when it fills
-   a list needs rules: a choice (olr-ti-o) and a step, each in a box of its own, the one that is set bright with a light edge; and the
-   buttons for places on a pitch, with the same look. The light under the mouse is .olr-lit's (rework). */
+   a list needs rules: a choice (olr-ti-o) and a step, each in a box of its own, the one that is set in its side's colour with a light
+   edge; and the buttons for places on a pitch, with the same look. The light under the mouse is .olr-lit's (rework).
+   A choice is as wide as what is in it: FM puts each in a holder of its own, which no rule of ours reaches in game (0.12.0). So lists
+   of choices next to each other have their widths in the templates too. */
+
+/* Out of possession has a colour of its own: for what is set, for headings, and for FM's own buttons next to each other (its names for
+   the colour of the one that is on). In possession, and wherever there is one side, it is theme.uss's */
+.olr-out {
+    --olr-side: #77533A;
+    --olr-side-edge: #C29A78;
+    --olr-side-word: #D9B596;
+    --colours-tactics-base-20: #77533A;
+    --buttons-toggle-active-primary-surface: #77533A;
+    --buttons-toggle-active-primary-hover: #86603F;
+}
+
+.olr-side-word.olr-side-word.olr-side-word {
+    color: var(--olr-side-word);
+}
+
 .olr-ti .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
     margin: 0;
     padding: 0;
@@ -15,44 +33,59 @@
     border-radius: 4px;
     border-color: #2B3745;
     align-items: center;
+    justify-content: flex-start;
     background-color: #0F161E;
 }
 
-.olr-ti-mid .olr-ti-o.olr-ti-o.olr-ti-o {
-    justify-content: center;
+.olr-ti-large .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: 31px;
+    margin: 0 0 5px 0;
+}
+
+/* next to each other, in one row whatever is in them: five steps without words took a row each in 0.12.0 */
+.olr-ti-across .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: row;
+    flex-wrap: nowrap;
 }
 
 .olr-ti-across .olr-ti-o.olr-ti-o.olr-ti-o {
+    justify-content: center;
     margin: 0 5px 0 0;
     padding: 0 3px;
 }
 
-.olr-ti-even .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
-    flex-grow: 1;
-    flex-basis: 0;
+.olr-ti-pairs .olr-ti-o.olr-ti-o.olr-ti-o {
+    margin: 0 4px 4px 0;
+    padding: 0 4px;
 }
 
-.olr-ti-zones .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
-    flex-direction: column-reverse;
+.olr-out .olr-apply {
+    display: none;
 }
 
-.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o,
 .olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
-}
-
-.olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
     height: auto;
     min-height: 50px;
     margin: 0 0 6px 0;
 }
 
-.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o {
-    flex-grow: 1;
-    margin: 0 0 6px 0;
-    padding: 0 4px;
+/* The same choices a second time, over the pitch and unseen (visibility, in the template): only the line of the one that is set shows.
+   FM lists them from low to high */
+.olr-ti-zones .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: column-reverse;
+}
+
+.olr-ti .olr-ti-unseen.olr-ti-unseen.olr-ti-unseen {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 0;
+    height: auto;
+    min-height: 0;
+    border-width: 0;
     overflow: visible;
 }
 
@@ -62,11 +95,6 @@
 
 .unity-radio-button-group__child-active .olr-ti-line {
     opacity: 1;
-}
-
-.olr-ti-pairs .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
-    width: 50%;
-    padding-right: 4px;
 }
 
 .olr-ti .olr-ti-step.olr-ti-step.olr-ti-step {
@@ -82,8 +110,8 @@
 
 .olr-ti .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o,
 .olr-ti .unity-radio-button-group__child-active.olr-ti-step.olr-ti-step.olr-ti-step {
-    border-color: #BFDCFF;
-    background-color: #3F7AB8;
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
 }
 
 .olr-ti .unity-radio-button-group__child-active .global-text-secondary.global-text-secondary.global-text-secondary {
@@ -111,8 +139,8 @@
 }
 
 .olr-ti-place .tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected {
-    border-color: #BFDCFF;
-    background-color: #3F7AB8;
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
 }
 
 /* Set Pieces: what is in the scroll view fills it */
