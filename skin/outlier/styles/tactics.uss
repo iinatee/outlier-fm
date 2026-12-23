@@ -36,10 +36,21 @@
     flex-direction: column-reverse;
 }
 
-.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o {
-    flex-grow: 1;
+.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o,
+.olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
     flex-direction: column;
     align-items: stretch;
+    justify-content: center;
+}
+
+.olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: auto;
+    min-height: 50px;
+    margin: 0 0 6px 0;
+}
+
+.olr-ti-zones .olr-ti-o.olr-ti-o.olr-ti-o {
+    flex-grow: 1;
     margin: 0 0 6px 0;
     padding: 0 4px;
     overflow: visible;
@@ -104,4 +115,9 @@
 .olr-ti-place .tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected {
     border-color: #BFDCFF;
     background-color: #3F7AB8;
+}
+
+/* Set Pieces: what is in the scroll view fills it */
+.olr-tall .unity-scroll-view__content-container.unity-scroll-view__content-container {
+    flex-grow: 1;
 }

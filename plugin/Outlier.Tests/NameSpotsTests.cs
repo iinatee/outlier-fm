@@ -19,6 +19,25 @@ public class NameSpotsTests
     [Fact]
     public void NoNameLiesOverAnythingInARealCorner() => Assert.True(Left(NameSpots.Place(X, Y, W, High(10), 600f, 700f), X, Y, W) < 0.5f);
 
+    // his picture of 23 Dec, 0.11.0: a defending corner, eight of them and the keeper on top of each other
+    static readonly float[] DX = { 14.9f, 14.9f, 14.9f, 14.9f, 53.6f, 47f, 33.3f, 53f, -8.7f, 101f, 258f }, DY = { 180f, 202f, 246f, 224f, 204f, 237f, 213f, 219f, 224f, 229f, 112f };
+    static readonly float[] DW = { 28, 43, 44, 62, 27, 36, 38, 52, 50, 50, 49 };
+
+    [Fact]
+    public void InACrowdANameIsWholeOrLeftOut()
+    {
+        var s = NameSpots.Place(DX, DY, DW, High(11), 600f, 700f); int shown = 0;
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == NameSpots.None) continue;
+            shown++; Assert.True(NameSpots.Over(i, s[i], s, DX, DY, DW, High(11), 600f, 700f) <= 0.05f * DW[i] * 21f);
+        }
+        Assert.True(shown >= 6, $"{shown} shown: {string.Join(",", s)}"); Assert.NotEqual(NameSpots.None, s[9]); Assert.NotEqual(NameSpots.None, s[10]);
+    }
+
+    [Fact]
+    public void NobodyIsLeftOutWhereThereIsRoom() => Assert.DoesNotContain(NameSpots.None, NameSpots.Place(X, Y, W, High(10), 600f, 700f));
+
     [Fact]
     public void AloneTheNameIsBelow() => Assert.Equal(new[] { NameSpots.Below }, NameSpots.Place(new[] { 100f }, new[] { 100f }, new[] { 60f }, High(1), 600f, 700f));
 
