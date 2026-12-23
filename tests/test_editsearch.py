@@ -93,6 +93,14 @@ def test_every_box_of_a_row_is_as_high_as_the_others():
         assert re.search(rf'\.olr-es-row [^{{}}]*{re.escape(field)}[^{{}}]*\{{[^}}]*height: 30px', USS), field
 
 
+def test_the_first_letter_stands_in_one_place_in_every_box():
+    """a drop-down that shows the chosen line of its list has the line's 8 before the words too (measured in Nathan's picture of 0.17:
+    "Is At Least" 17 from its box's edge, "Unhappy" 9): taken away, and the other kinds begin where FM's own does, at 8"""
+    assert re.search(r'\.olr-es-row \.si-dropdown__selection-field (\.padding-left-global-padding-regular){3},[^{}]*\{\s*padding-left: 0;', USS)
+    for field in ('.si-combobox__selection-field', '#calendar-button'):
+        assert re.search(rf'\.olr-es-row [^{{}}]*{re.escape(field)}[^{{}}]*\{{[^}}]*padding: 0 4px 0 8px', USS), field
+
+
 def test_the_plugins_switch_is_listed():
     s = open(os.path.join(ROOT, 'plugin', 'Outlier', 'Settings.cs'), encoding='utf-8').read()
     assert 'new("EditSearch"' in s and 'Settings.On("EditSearch")' in CS

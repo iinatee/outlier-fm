@@ -178,8 +178,7 @@ def condition(ctx):
     fit(p['dropdown-value-visible'], value); p.put(p['dropdown-value-visible'], margin_right=gap)
     for n in ('star-range-min-value-visible', 'star-range-max-value-visible'): fit(p[n], value, value)
     for n in ('dropdown-value-min-visible', 'dropdown-value-max-visible', 'cash-value-visible', 'cash-value-min-visible', 'cash-value-max-visible',
-              'attribute-combobox-value-min-visible', 'attribute-combobox-value-max-visible'): boxed(fit(p[n], value, value))
-    p.put(boxed(fit(p['date-value-visible'], value, value)), background_color=(0.0, 0.0, 0.0, 0.0))      # a button of FM's, with a ground of its own
+              'attribute-combobox-value-min-visible', 'attribute-combobox-value-max-visible', 'date-value-visible'): boxed(fit(p[n], value, value))
     text = p['text-field-visible']; p.put(text, height=32.0, width=value, flex_shrink=0, align_self='center')
     for r in t.children(text): boxed(fit(r, value, value))
     _dress(t, p['and-text'], ['body-md', 'global-text-secondary']); p.put(p['and-text'], width=between, text_align='middle-center', **outset()); p.put(p['and-text-visible'], flex_shrink=0)
