@@ -205,7 +205,9 @@ internal static class CardCancel
 
     private static void PutBack(One c, float now)
     {
-        if (Again(c)) { c.Quiet = now; c.Last = null; if (now - c.Since < Long) return; }     // made anew: read once it stands
+        if (!c.Rule.Known) { Say("cancel: nothing was pressed"); c.Back = false; Close(c); return; }
+        // made anew: read once it stands. "", not null: the next look must see a change and wait, for the new lists may not be filled yet
+        if (Again(c)) { c.Quiet = now; c.Last = ""; if (now - c.Since < Long) return; }
         var is_ = Read(c);
         string s = string.Join(' ', is_.Select(x => x.At));
         if (c.Last != null && s != c.Last) c.Quiet = now;
