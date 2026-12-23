@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// What the four recruitment pages are drawn with (RecruitFacts.cs says where they come from): the strip of money on top, boxes with
+// What the recruitment pages are drawn with (RecruitFacts.cs says where they come from): the strip of money on top, boxes with
 // a heading, position pills, stars, a player's place among ours, FM's buttons. Boxes only, no elements (ClubScene.cs).
 internal static class RecruitDraw
 {
@@ -19,7 +19,7 @@ internal static class RecruitDraw
     internal static class Do
     {
         internal const uint Offer = 1933656696, Scout = 1467054661, StopScout = 1198281291, Shortlist = 1097488485, OffShortlist = 1500280650, ToClubs = 1164992875,
-            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Deals = 1633829191;
+            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Deals = 1633829191, Plan = 2002351944;
     }
 
     internal static uint Ink(DealRule.Tone t) => t switch
@@ -43,7 +43,7 @@ internal static class RecruitDraw
     // A heading; returns its width
     internal static float Head2(Bx p, float x, float y, string s)
     {
-        float w = Wide(s, 17, true) * 0.76f + 6;                 // FM's condensed face: 0.66 of the other in the game (Nathan's picture, 22 Dec 22:13)
+        float w = Wide(s, 17, true) * 0.86f + 6;                 // FM's condensed face at this size: 0.74 to 0.81 of the other in the game (Nathan's pictures, 23 Dec: at 0.76, "What to Sort O…")
         p.Add(new Bx { X = x, Y = y, W = w, H = 25, Text = s, Size = 17, Ink = White, Bold = true, Narrow = true });
         return w;
     }
@@ -131,11 +131,27 @@ internal static class RecruitDraw
         int a = (n.Raw ?? "").IndexOf('\x02'), b = a < 0 ? -1 : n.Raw.IndexOf('\x01', a + 1);
         return new Named { Raw = b > a ? n.Raw.Substring(0, a + 1) + words + n.Raw.Substring(b) : words, Name = words, Ref = n.Ref, Kind = n.Kind };
     }
-    internal static void Who(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt)
+    // Who a player is, for the hint on the icon where FM's card doesn't come: what is known, and no more
+    internal static List<(string, string)> Facts(Prospect p, string sign)
+    {
+        var l = new List<(string, string)>();
+        void Say(string what, string s) { if (!string.IsNullOrEmpty(s) && s != "-") l.Add((what, s)); }
+        Say("Club", p.Club.Name);
+        Say("Position", p.Words);
+        Say("Age", double.IsNaN(p.Age) ? "" : N(p.Age));
+        Say("Value", p.ValueText);
+        Say("Wage", p.WageText != "" ? p.WageText : double.IsNaN(p.Wage) ? "" : OfferFigures.Short(p.Wage, sign));
+        Say("Contract", RecruitRule.MonthYear(p.End));
+        Say("Scouts\u2019 grade", p.Grade == "" || p.Days < 0 ? p.Grade : $"{p.Grade}, {RecruitRule.Ago(p.Days).ToLowerInvariant()}");
+        Say("Data score", p.HasData ? p.Score.ToString(Inv) : "");
+        return l.Count == 0 ? null : l;
+    }
+
+    internal static void Who(Bx row, float x, float mid, float w, Named p, float face, float size, bool bold = false, uint ink = Txt, List<(string, string)> facts = null)
     {
         if (!p.Is) { Player(row, x, mid, w, p, face, size); return; }
         if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 7; w -= face + 7; }
-        row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
+        row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p, Tip = facts });
         x += FaceIcon + 5; w -= FaceIcon + 5;
         string s = Fit(p.Name, w, size, bold);
         T(row, x, mid - (float)Math.Ceiling(size * 1.4f) / 2, w, s, size, ink, bold, -1, As(p, s));
@@ -205,7 +221,7 @@ internal static class RecruitDraw
         return r;
     }
 
-    // ---- the strip of money, on all four pages ------------------------------------------------------------------------------------------
+    // ---- the strip of money, on every page ------------------------------------------------------------------------------------------
 
     // fm: what FM's own page here is called ("Scout Reports"): a way to it
     internal static void Money(Bx page, Recruiting f, float w, string fm)

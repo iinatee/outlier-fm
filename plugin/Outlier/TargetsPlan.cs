@@ -108,7 +108,6 @@ internal static class TargetsPlan
         foreach (var (by, name, _) in RecruitRule.Sources)
         {
             int k = n.Targets.Count(p => (p.By & by) != 0);
-            if (by == By.Plan && k == 0) continue;
             at = Choice(t, at, 11, $"{name}  {k}", v.From == by, "from:" + (int)by, k > 0);
         }
         Button(t, w - 2 - 12 - 244, 9, 244, "Find More in Player Database", "go:Players", h: 32);
@@ -158,7 +157,7 @@ internal static class TargetsPlan
     {
         var r = t.Add(new Bx { X = x, Y = y, W = w, H = OwnH, Fill = RecruitDraw.Ours, FillA = 0.055f });
         const float m = OwnH / 2;
-        Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true);
+        Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
         T(r, c[1].X, m - 9.5f, c[1].W, p.Injured ? "Injured" : p.Leaving ? "Leaving" : p.LoanIn ? "On loan" : p.Listed ? "For sale" : "Yours", 13, p.Injured || p.Leaving ? Ink(Tone.Bad) : p.Listed ? Amber : Mute);
         T(r, c[2].X, m - 9.5f, c[2].W, double.IsNaN(p.Age) ? "-" : N(p.Age), 13, Txt, false, 1);
         ClubAt(r, c[3].X, m, c[3].W, p.Club, Soft);
@@ -178,7 +177,7 @@ internal static class TargetsPlan
         var r = t.Add(new Bx { X = x, Y = y, W = w, H = RowH, Do = "sel:" + p.Id, Pick = "sel:" + p.Id, Lit = true });
         const float m = RowH / 2;
         r.Add(new Bx { Y = RowH - 1, W = w, H = 1, Fill = Thin });
-        Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true);
+        Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
         var (by, ink) = RecruitRule.Source(p.By);
         r.Add(new Bx { X = c[1].X, Y = m - 3.5f, W = 7, H = 7, Fill = ink, Round = 3.5f });
         T(r, c[1].X + 12, m - 9.5f, c[1].W - 12, by, 13, Soft);
@@ -292,7 +291,7 @@ internal static class TargetsPlan
         t.Add(new Bx { X = px, Y = 14, W = 58, H = 58, Face = p.P });
         string big = p.HasData ? p.Score.ToString(Inv) : p.Grade;
         float right = big == "" ? 0 : 84, nx = px + 58 + 12, nw = iw - 70 - right;
-        t.Add(new Bx { X = nx, Y = 13, W = FaceIcon, H = 22, Icon = p.P });
+        t.Add(new Bx { X = nx, Y = 13, W = FaceIcon, H = 22, Icon = p.P, Tip = Facts(p, f.Purse.Sign) });
         string name = Fit(p.P.Name, nw - 21, 17, true);
         T(t, nx + 21, 12, nw - 21, name, 17, White, true, -1, As(p.P, name));
         T(t, nx, 37, nw, string.Join(" \u00b7 ", new[] { p.Words, double.IsNaN(p.Age) ? "" : $"{N(p.Age)} years old" }.Where(s => s != "")), 13, Soft);
@@ -353,7 +352,7 @@ internal static class TargetsPlan
             {
                 bool me = ReferenceEquals(q, p);
                 var b = t.Add(new Bx { X = px, Y = at, W = iw, H = 30, Fill = me ? Picked : null });
-                Who(b, 6, 15, iw - 6 - 210, q.P, 0, 13.5f, true, me ? White : Txt);
+                Who(b, 6, 15, iw - 6 - 210, q.P, 0, 13.5f, true, me ? White : Txt, facts: Facts(q, f.Purse.Sign));
                 Stars(b, iw - 200, 15, q.Now, q.Could);
                 T(b, iw - 112, 5, 106, double.IsNaN(q.Age) ? "" : $"{N(q.Age)} years old", 13, Soft, false, 1);
                 b.Add(new Bx { Y = 29, W = iw, H = 1, Fill = Thin });
@@ -376,9 +375,9 @@ internal static class TargetsPlan
             Fm(t, bat, foot, bw, Do.Offer, p.Tag, "Make Offer", true); bat += bw + 8;
             Fm(t, bat, foot, bw, p.Scouted ? Do.StopScout : Do.Scout, p.Tag, p.Scouted ? "Stop Scouting" : "Scout"); bat += bw + 8;
         }
-        bool plan = f.Planned(p);
-        Button(t, bat, foot, bw, plan ? "In Your Plan" : "Add to Plan", "plan:" + p.Id, false, plan ? Pink : null); bat += bw + 8;
-        if (p.Tag != null) Fm(t, bat, foot, px + iw - bat, 0, p.Tag, "Actions");
+        if (p.Tag == null) return;
+        Fm(t, bat, foot, bw, Do.Plan, p.Tag, "Add to Plan"); bat += bw + 8;                      // FM's own Squad Planner
+        Fm(t, bat, foot, px + iw - bat, 0, p.Tag, "Actions");
     }
 
     private static void Wanting(Bx t, Recruiting f, Need n, float px, float iw, float foot)
@@ -401,7 +400,7 @@ internal static class TargetsPlan
         {
             if (at + 31 > foot - 10) break;
             var b = t.Add(new Bx { X = px, Y = at, W = iw, H = 30 });
-            Who(b, 0, 15, iw - 180, o.P, 0, 13.5f, true);
+            Who(b, 0, 15, iw - 180, o.P, 0, 13.5f, true, facts: Facts(o, f.Purse.Sign));
             Stars(b, iw - 170, 15, o.Now, o.Could, "-");
             T(b, iw - 84, 5, 84, o.End.Year > 0 ? $"to {o.End.Year}" : "", 13, Soft, false, 1);
             b.Add(new Bx { Y = 29, W = iw, H = 1, Fill = Thin });

@@ -50,7 +50,7 @@ internal static class DealsPlan
         {
             var r = to.Add(new Bx { X = ax, Y = at, W = iw, H = RowH, Fill = d.Answer ? Amber : null, FillA = 0.08f });
             const float m = (RowH - 1) / 2; var p = d.P;
-            Who(r, 8 + c[0].X, m, c[0].W, p.P, 30, 14, true);
+            Who(r, 8 + c[0].X, m, c[0].W, p.P, 30, 14, true, facts: Facts(p, f.Purse.Sign));
             Pos(r, 8 + c[1].X, m, Posn.Of(p.Mask));
             ClubAt(r, 8 + c[2].X, m, c[2].W, d.Club);
             bool two = d.FeeMore != "";
@@ -109,7 +109,7 @@ internal static class DealsPlan
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
         Rows_(t, l, px, top, iw, h - 2 - top - 8, rh, (r, p) =>
         {
-            Who(r, c[0].X, 14.5f, c[0].W, p.P, 22, 13.5f, true);
+            Who(r, c[0].X, 14.5f, c[0].W, p.P, 22, 13.5f, true, facts: Facts(p, f.Purse.Sign));
             Pos(r, c[1].X, 14.5f, Posn.Of(p.Mask));
             T(r, c[2].X, 5, c[2].W, Or(p.ValueText), 13, Txt, false, 1);
             T(r, c[3].X, 5, c[3].W, p.End.Year > 0 ? p.End.Year.ToString(Inv) : "-", 13, Soft, false, 1);

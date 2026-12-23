@@ -12,32 +12,35 @@ namespace Outlier;
 //    let go of as soon as the answers are in, so that a few hundred players never listen all at once.
 //  * A player is asked about once, whoever named him or her: the scouts, a focus, the shortlist, the data.
 //  * First our players and the planner (OwnIn: the pages can be drawn), then the targets (Complete).
+//  * A player FM still owes answers for isn't let go of with the rest: what it has to look up (the club, the contract) comes after
+//    what it has at hand, up to seconds later while it is busy, and 0.10.22 no longer listened then: no clubs, no wages, 5 reports
+//    in one start and 37 in another (Nathan's picture and log, 23 Dec). After brings those in once the pages are drawn.
 //
 // The contexts each path needs (tools/fm-names/reference-contexts.txt) are given by name in the places made here.
 internal sealed class RecruitRead
 {
     private const int MostScouted = 150, MostFocus = 40, MostShort = 100, MostOpen = 24, MostOpenSeen = 60;
     private const float GiveUp = 1.6f;                 // for answers FM doesn't send
+    private const float Late_ = 12f, LateLook = 0.3f;  // how long the slow ones are listened for once the pages are drawn, and how often they are drawn again for them
 
     public readonly Recruiting F = new();
     public bool Complete, Late, NoData;                // Late: our players came after the page was made from what there was; NoData: read without the data list
     public int Version;                                // something new to draw
-    public string Career = "";                         // whose plan it is: the manager and the club
     public float From, DoneAt;
     public int Asks, Men;
 
-    private sealed class Man { public Prospect P; public TypedValue Src; public ClubAsk A; public bool Own, Away, Dropped, Asked; public By By; public Action Done; }
+    private sealed class Man { public Prospect P; public TypedValue Src; public ClubAsk A; public bool Own, Away, Dropped, Asked; public By By; public Action Done; public float At; public int Seen; }
 
     private readonly ClubAsk _a = new("recruit");
     private readonly TypedValue _club, _team, _human;
     private readonly Queue<Man> _todo = new();
-    private readonly List<Man> _open = new(), _own = new(), _found = new();
+    private readonly List<Man> _open = new(), _own = new(), _found = new(), _slow = new();      // _slow: drawn with what there is, more to come
     private readonly Dictionary<string, Man> _by = new();        // who was named already
     private readonly List<string> _private = new();
     private bool _over, _ownListed, _awayListed, _planAsked, _planIn, _settled, _dataIn, _scoutsIn, _dealsNone, _dealsRead;
     private int _ownOpen, _dealLists;
     private float _ownAt = -1f, _planAt, _settledAt = -1f;
-    private string _manager = "", _status = "";
+    private string _status = "";
     private double _windowLeft = double.NaN;
     private (int, int, int) _windowFrom, _windowTo;
     private static int _notes;
@@ -58,8 +61,8 @@ internal sealed class RecruitRead
     {
         _over = true;
         _a.End();
-        foreach (var m in _open) m.A?.End();
-        _open.Clear(); _todo.Clear();
+        foreach (var m in _open.Concat(_slow)) m.A?.End();
+        _open.Clear(); _slow.Clear(); _todo.Clear();
     }
 
     internal string Missing => _a.Missing;
@@ -85,7 +88,7 @@ internal sealed class RecruitRead
             if (!m.Dropped && !m.A.Settled(now, m.P.P.Is, GiveUp)) continue;
             _open.RemoveAt(i);
             Asks += m.A.Count;
-            m.A.End();
+            if (m.Dropped || m.A.AllIn) m.A.End(); else { m.At = now; m.Seen = m.A.Version; _slow.Add(m); }
             if (m.Own) _ownOpen--;
             m.Done?.Invoke();
         }
@@ -94,6 +97,42 @@ internal sealed class RecruitRead
         if (!_settled && _ownOpen == 0 && (_ownListed && (_awayListed || now - _ownAt > GiveUp) || lists) && (_planIn || lists)) Settle(now);
         if (_settled && !_dataIn) Data(now, waited);
         if (_settled && _dataIn && lists && _todo.Count == 0 && _open.Count == 0) Finish(now);
+    }
+
+    // Once a frame after the reading is on the pages: what FM took longer over
+    private float _lateLook;
+    private int _lateOnes;
+    internal void After(float now)
+    {
+        if (_slow.Count == 0 || !Complete || _over) return;
+        // an answer that came late may bring asks of its own (a club, then its name)
+        long until = 0;
+        foreach (var m in _slow)
+        {
+            if (m.A.Empty) continue;
+            if (until == 0) until = Idle.ForPage(1);
+            m.A.Pump(until);
+            if (Stopwatch.GetTimestamp() >= until) break;
+        }
+        bool all = true;
+        foreach (var m in _slow) if (!m.A.AllIn && now - Math.Max(m.At, DoneAt) < Late_) { all = false; break; }
+        if (!all && now < _lateLook) return;
+        _lateLook = now + LateLook;
+        bool some = false;
+        foreach (var m in _slow) if (m.A.Version != m.Seen) { m.Seen = m.A.Version; some = true; _lateOnes++; }
+        if (some)
+        {
+            if (_slow.Any(m => m.Own)) RecruitRule.Settle(F);
+            RecruitRule.Share(F);
+            Version++;
+        }
+        if (!all) return;
+        int n = _slow.Count;
+        foreach (var m in _slow) m.A.End();
+        _slow.Clear();
+        var f = F.Found;
+        Note($"{n} players had more to come, {_lateOnes} times something did, {now - DoneAt:0.0} s after the rest; of {f.Count} found, without a club {f.Count(p => !p.Club.Is)}, a wage {f.Count(p => double.IsNaN(p.Wage))}, a value {f.Count(p => p.ValueText == "")}, "
+            + $"stars {f.Count(p => !p.Now.Known)}, a grade {f.Count(p => p.Grade == "")}, the days since the report {f.Count(p => p.Days < 0)}; of {F.Own.Count} ours, without stars {F.Own.Count(p => !p.Now.Known)}, a contract {F.Own.Count(p => p.End.Year == 0)}");
     }
 
     private void Begin(Man m, long until)
@@ -153,7 +192,7 @@ internal sealed class RecruitRead
         }
         a.Named(src, "Team", p.Club);
         a.Text(src, "ScoutRecommendationGrade", s => p.Grade = TransferPlan.Grade(s));
-        a.Num(src, "DaysSinceLastScouted", n => p.Days = n >= 0 && n < 5000 ? (int)n : -1);
+        a.Text(src, "DaysSinceLastScouted.DisplayValue", s => p.Days = RecruitRule.DaysOld(s));     // a figure with words of its own, like the wage: no number by itself (0.10.22)
         Live(a, src, p);
     }
 
@@ -204,10 +243,8 @@ internal sealed class RecruitRead
     private void AskMoney()
     {
         var p = F.Purse; var a = _a; const string deals = "TransferActivity.";
-        a.Text(_club, "Name", s => { F.Club = s; Whose(); });
-        a.Text(_human, "Name", s => { _manager = s; Whose(); });
+        a.Text(_club, "Name", s => F.Club = s);
         Fm.Once("game.CurrentGameDate", v => { if (_over || ContractPlan.GameDate(v?.AsString() ?? "") is not { Year: > 0 } d) return; F.Today = d; Window(); Version++; });
-        a.Text(_club, "WageBudget.DisplayValue", Sign);
         Cash(_club, "TransferBudget", d => p.Transfer = d);
         Wage(_club, "RemainingWageBudgetWithText", "RemainingWageBudget", d => p.Wages = d);
         Cash(_team, "Manager.ScoutingInfo.ScoutingBudget", d => p.Scouting = d);
@@ -239,7 +276,6 @@ internal sealed class RecruitRead
         }
         a.Text(_team, "Tactic.FormationNameNoWords", s => F.Formation = s);
     }
-    private void Whose() { if (F.Club != "" && _manager != "") Career = _manager + "|" + F.Club; }
     private void Window()
     {
         F.Purse.WindowDays = RecruitRule.Days(F.Today, _windowFrom, _windowTo, _windowLeft);
@@ -323,7 +359,7 @@ internal sealed class RecruitRead
                     if (mins >= League.MinMinutes) p.Score = d.Score ?? -1;
                 }
             }
-            F.Own.Add(p);
+            RecruitRule.Ours(F, p);
         }
         bool plan = RecruitRule.FromPlan(F, _spots.Select(s => (s.Mask, s.Lo, s.Hi, s.Title, s.Body)).ToList());
         RecruitRule.Settle(F);
@@ -482,8 +518,17 @@ internal sealed class RecruitRead
             _a.Named(r, "", s.P);
             _a.Num(r, "JudgingPlayerAbilityAttribute.PropertyValue", n => s.Ability = n is > 0 and <= 20 ? n : double.NaN);
             _a.Num(r, "JudgingPlayerPotentialAttribute.PropertyValue", n => s.Potential = n is > 0 and <= 20 ? n : double.NaN);
-            _a.Num(r, "AssignmentCount", n => s.Tasks = (int)n);
-            _a.List(r, "RecruitmentFocusAssignmentsList", l => { if (l.Count == 1) _a.Text(l[0], "Name", x => s.On = x); else if (l.Count > 1) s.On = $"{l.Count} focuses"; }, most: 12);
+            _a.Num(r, "RecruitmentFocusAssignmentsCount", n => s.Tasks = (int)n);
+            // which they are FM says of the manager, given the scout by name (its own table, ScoutAssignmentsStaffRow_4x4). What
+            // nobody answers is worked out from the focuses, which name their scouts (RecruitRule.Work)
+            var at = ClubAsk.PlaceOf(_club, _team, null, true, null, ("scout", r));
+            bool got = false;
+            _a.List(_human, "RecruitmentFocusAssignmentsList", l =>
+            {
+                if (got) return;
+                got = true;
+                foreach (var t in l) { int i = s.On.Count; s.On.Add(""); _a.Text(t, "Name", x => s.On[i] = x); }
+            }, true, at, 12);
         }
     }, most: 60);
 

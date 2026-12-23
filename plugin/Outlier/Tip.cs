@@ -32,6 +32,7 @@ internal static class Tip
         public VisualElement El;
         public Func<Vector2, Rect, Info> Hit;
         public VisualElement Scope;
+        public bool Kept;            // on a page FM puts away and brings back: its maker lets it go (Gone), not the sweep
     }
 
     private static readonly Dictionary<IntPtr, Target> Targets = new();
@@ -53,12 +54,16 @@ internal static class Tip
     public static void Add(VisualElement el, Func<Vector2, Rect, Info> hit) => Add(el, null, hit);
 
     // scope: an ancestor whose own layers may sit over the element (FM's tile button): the mouse over any of them counts.
-    public static void Add(VisualElement el, VisualElement scope, Func<Vector2, Rect, Info> hit)
+    // kept: its maker says when it goes (Gone).
+    public static void Add(VisualElement el, VisualElement scope, Func<Vector2, Rect, Info> hit, bool kept = false)
     {
         if (el == null || hit == null) return;
-        Targets[el.Pointer] = new Target { El = el, Hit = hit, Scope = scope };
+        Targets[el.Pointer] = new Target { El = el, Hit = hit, Scope = scope, Kept = kept };
         _gen++;
     }
+    internal static void Gone(VisualElement el) { if (el != null && Targets.Remove(el.Pointer)) _gen++; }
+    // what a tip says has changed without the mouse moving
+    internal static void Again() => _gen++;
 
     // Pizza geometry shared by every Outlier pizza: slice i spans start + i*step .. start + (i+1)*step degrees,
     // clockwise from the right in UI space (y down), between radii r0 and R.
@@ -133,7 +138,7 @@ internal static class Tip
         {
             _sweepAt = now + 2f;
             List<IntPtr> dead = null;
-            foreach (var kv in Targets) { try { if (kv.Value.El.panel == null) (dead ??= new()).Add(kv.Key); } catch { (dead ??= new()).Add(kv.Key); } }
+            foreach (var kv in Targets) { try { if (!kv.Value.Kept && kv.Value.El.panel == null) (dead ??= new()).Add(kv.Key); } catch { (dead ??= new()).Add(kv.Key); } }
             if (dead != null) { foreach (var k in dead) Targets.Remove(k); _gen++; }
         }
         if (Targets.Count == 0 && Hots.Count == 0) { Hide(); return; }

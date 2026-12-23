@@ -5,7 +5,7 @@
   <ItemGroup>
     <Compile Include="../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/ClubPlan.cs;../../plugin/Outlier/ClubHistoryPlan.cs" />
     <Compile Include="../../plugin/Outlier/ClubInk.cs;../../plugin/Outlier/FaceSize.cs;../../plugin/Outlier/Scale.cs;../../plugin/Outlier/Ratings.cs;../../plugin/Outlier/TransferPlan.cs;../../plugin/Outlier/ContractPlan.cs" />
-    <Compile Include="../../plugin/Outlier/RecruitFacts.cs;../../plugin/Outlier/PlanBook.cs;../../plugin/Outlier/RecruitRule.cs;../../plugin/Outlier/RecruitDraw.cs;../../plugin/Outlier/TargetsPlan.cs;../../plugin/Outlier/ScoutingPlan.cs;../../plugin/Outlier/SeasonsPlan.cs;../../plugin/Outlier/DealsPlan.cs" />
+    <Compile Include="../../plugin/Outlier/RecruitFacts.cs;../../plugin/Outlier/RecruitRule.cs;../../plugin/Outlier/RecruitDraw.cs;../../plugin/Outlier/TargetsPlan.cs;../../plugin/Outlier/ScoutingPlan.cs;../../plugin/Outlier/DealsPlan.cs" />
     <Compile Include="../../plugin/Outlier/DealRule.cs;../../plugin/Outlier/OfferFigures.cs;../../plugin/Outlier/PizzaLabels.cs;../../plugin/Outlier.Tests/UnityShapes.cs" />
   </ItemGroup>
 </Project>

@@ -24,6 +24,7 @@ internal sealed class ClubView
         public readonly List<object> Keep = new();
         public readonly Queue<(VisualElement In, Bx B)> Left = new();
         public readonly List<FmButton> Buttons = new();        // FM's own
+        public readonly List<VisualElement> Icons = new(), Tips = new();     // told when the tile goes: a page may be put away for long and come back
         public readonly List<(string Pick, VisualElement El, VisualElement Bar)> Picks = new();
         public ScrollView Scroll;
         public float At;           // where the list was scrolled to
@@ -150,6 +151,9 @@ internal sealed class ClubView
         t.Left.Clear();
         _scrolling.Remove(t);
         if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
+        foreach (var i in t.Icons) PlayerIcon.Gone(i);
+        foreach (var e in t.Tips) Tip.Gone(e);
+        t.Icons.Clear(); t.Tips.Clear();
         try { t.El?.RemoveFromHierarchy(); } catch { }
     }
 
@@ -193,7 +197,7 @@ internal sealed class ClubView
         if (b.Fill is { } f) s.backgroundColor = Hex(f, b.FillA);
         if (b.Edge is { } c) Border(e, 1, Hex(c, b.EdgeA));
         if (b.Round > 0) Radius(e, b.Round);
-        bool pick = b.Tip != null || b.Do != null;
+        bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null;       // an icon's Tip: who it is, where FM's card doesn't come
         if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
 
         if (b.Plate && b.Text != null) Plate(e, b);
@@ -202,13 +206,18 @@ internal sealed class ClubView
         if (b.Style != null) e.AddToClassList(b.Style);
         if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object); }
         if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind);
-        if (b.Icon?.Ref is Il2CppSystem.Object who) { var name = b.Icon.Name; e.pickingMode = PickingMode.Ignore; PlayerIcon.For(Row(e, b), who, () => new Tip.Info { Title = name, Note = "FM's player card isn't available here." }); }
-        if (b.Draw != null) { var d = b.Draw; Paint(e, (p, _) => { var pen = new Pen(p); d(pen); pen.End(); }, t.Keep); }
-        if (b.Tip != null)
+        if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
-            var info = new Tip.Info { Title = b.TipTitle ?? "", Accent = Hex(0x9DB9DA) };
-            foreach (var (q, v) in b.Tip) info.Row(q, v);
-            Tip.Add(e, (_, __) => info);
+            e.pickingMode = PickingMode.Ignore;
+            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
+            if (i != null) t.Icons.Add(i);
+        }
+        if (b.Draw != null) { var d = b.Draw; Paint(e, (p, _) => { var pen = new Pen(p); d(pen); pen.End(); }, t.Keep); }
+        if (b.Tip != null && !icon)
+        {
+            var info = Says(b, "", null);
+            Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
+            t.Tips.Add(e);
         }
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => _do(act), t.Keep); }
         if (b.Stars.Known) DealView.Stars(e, b.Stars);
@@ -237,6 +246,13 @@ internal sealed class ClubView
             t.Scroll = sv;
         }
         foreach (var k in b.Kids) t.Left.Enqueue((home, k));
+    }
+
+    private static Tip.Info Says(Bx b, string title, string without)
+    {
+        var info = new Tip.Info { Title = b.TipTitle ?? title, Accent = Hex(0x9DB9DA) };
+        if (b.Tip != null) foreach (var (q, v) in b.Tip) info.Row(q, v); else info.Note = without;
+        return info;
     }
 
     private static float Scale(VisualElement e)
