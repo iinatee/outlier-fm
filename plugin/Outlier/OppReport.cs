@@ -417,21 +417,24 @@ internal static class OppReport
     {
         if (r.WheelIn || now < r.TilesFrom || now < r.WheelNext || now - r.From > WheelBy) return;
         r.WheelNext = now + (_shown ? 0.1f : 0f);
-        if (Tile("GeneralPerformance") is { } tile && Chart(tile, 0) is { } ch && ch.m_dataSeriesList is { Count: > 0 } series && series[0]?.DataPoints is { Count: >= 3 } dps)
-        {
-            var l = new List<Spoke>();
-            for (int i = 0; i < dps.Count; i++)
-            {
-                var d = dps[i];
-                Record rec = null;
-                try { rec = d?._DataRef_k__BackingField?.TryCast<Record>(); } catch { }
-                if (Of(rec) is { } s) { s.Less |= d.IsNegativeField; l.Add(s); }
-            }
-            if (l.Count >= 3) { r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l); r.A.Version++; return; }
-        }
+        if (Spokes(Tile("GeneralPerformance")) is { } l) { r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l); r.A.Version++; return; }
         if (r.WheelAsked || now - r.From < WheelAsk) return;
         r.WheelAsked = true;
         r.A.List(r.Team, General + "DataPointList", rows => r.Points = rows, false, most: 16);
+    }
+    // The figures of the wheel FM drew in a tile; null: none there
+    internal static List<Spoke> Spokes(VisualElement tile)
+    {
+        if (tile == null || Chart(tile, 0) is not { } ch || ch.m_dataSeriesList is not { Count: > 0 } series || series[0]?.DataPoints is not { Count: >= 3 } dps) return null;
+        var l = new List<Spoke>();
+        for (int i = 0; i < dps.Count; i++)
+        {
+            var d = dps[i];
+            Record rec = null;
+            try { rec = d?._DataRef_k__BackingField?.TryCast<Record>(); } catch { }
+            if (Of(rec) is { } s) { s.Less |= d.IsNegativeField; l.Add(s); }
+        }
+        return l.Count >= 3 ? l : null;
     }
     private static void Wheel(Reading r)
     {

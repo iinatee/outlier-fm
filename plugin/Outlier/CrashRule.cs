@@ -11,7 +11,7 @@ internal static class CrashRule
     public static readonly HashSet<string> Pages = new()
     {
         "recruit", "recruitdata", "clubpage", "clubhistory", "managerpage", "compsite", "comptable", "oppreport", "opppage", "oppshape", "transferhistory", "financewages",
-        "contracts", "negotiation", "comppage", "instructiondata", "teamfigures", "feedback", "compstats", "continue",
+        "contracts", "negotiation", "comppage", "instructiondata", "teamfigures", "feedback", "compstats", "continue", "home",
     };
 
     // The parts the rest stand on (match state, paced collections, compile-ahead, fades already running, binding releases, the

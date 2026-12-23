@@ -30,8 +30,8 @@ internal static class LayoutRule
     // The small picture of a choice, in a frame of 100 by 44: x, y, width, height, and how strong (0 quiet, 1 a part, 2 what stands out)
     internal static (float X, float Y, float W, float H, int How)[] Sketch(Choice c, int i) => (c == Home, i) switch
     {
-        (true, 0) => new (float, float, float, float, int)[] { (3, 3, 94, 14, 2), (3, 20, 22, 21, 1), (28, 20, 44, 21, 1), (75, 20, 22, 21, 1) },
-        (true, 1) => new (float, float, float, float, int)[] { (3, 3, 48, 26, 2), (54, 3, 20, 26, 1), (77, 3, 20, 26, 1), (3, 32, 94, 9, 1) },
+        (true, 0) => new (float, float, float, float, int)[] { (3, 3, 94, 14, 2), (3, 20, 22, 21, 1), (28, 20, 20, 21, 1), (51, 20, 21, 21, 1), (75, 20, 22, 9, 1), (75, 31, 22, 10, 1) },
+        (true, 1) => new (float, float, float, float, int)[] { (3, 3, 22, 38, 1), (28, 3, 46, 17, 2), (28, 22, 46, 9, 1), (28, 33, 27, 8, 1), (57, 33, 17, 8, 1), (77, 3, 20, 12, 1), (77, 17, 20, 24, 1) },
         (true, _) => Tiles,
         (false, 0) => new (float, float, float, float, int)[] { (8, 4, 84, 5, 2), (8, 10, 84, 9, 1), (8, 20, 26, 20, 1), (35, 20, 30, 20, 1), (66, 20, 26, 20, 1) },
         (false, 1) => new (float, float, float, float, int)[] { (3, 3, 94, 20, 0), (8, 25, 84, 4, 2), (8, 30, 84, 11, 1) },

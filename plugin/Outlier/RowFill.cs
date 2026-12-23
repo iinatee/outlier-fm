@@ -36,11 +36,11 @@ internal static class RowFill
     private static void BuildPrefix(GridLayoutElementBase __instance, ref bool __state) => __state = Set(__instance);
 
     // FM sizes the element that holds the tiles only when the number of rows or columns changes
-    private static void BuildPostfix(GridLayoutElementBase __instance, bool __state) { if (__state) Place(__instance); }
+    private static void BuildPostfix(GridLayoutElementBase __instance, bool __state) { if (__state) Place(__instance); HomeSite.Placed(__instance); }
 
-    private static void Changed(GridLayoutElementBase __instance) { if (Set(__instance)) Place(__instance); }
+    private static void Changed(GridLayoutElementBase __instance) { if (Set(__instance)) Place(__instance); HomeSite.Placed(__instance); }
 
-    private static void Given(FixedAspectGridLayoutElement __instance) { if (Set(__instance)) Place(__instance); }
+    private static void Given(FixedAspectGridLayoutElement __instance) { if (Set(__instance)) Place(__instance); HomeSite.Placed(__instance); }
 
     // True when the grid's cell height was changed.
     private static bool Set(GridLayoutElementBase g)
@@ -116,7 +116,7 @@ internal static class RowFill
         return false;
     }
 
-    private static void Place(GridLayoutElementBase g)
+    internal static void Place(GridLayoutElementBase g)
     {
         try
         {
