@@ -95,6 +95,14 @@ def sizes(ctx):
     return (720.0, 254.0, 72.0) if ctx.aspect == '21:9' else (656.0, 236.0, 68.0)
 
 
+def columns(ctx):
+    """(the two words, the name, how it is compared, a value, "and" between two) of a row of what is set, and the room between them"""
+    return ((88.0, 224.0, 164.0, 176.0, 36.0), 10.0) if ctx.aspect == '21:9' else ((72.0, 151.0, 118.0, 128.0, 28.0), 6.0)
+
+
+def shares(ctx): return (118, 100) if ctx.aspect == '21:9' else (121, 100)     # conditions and attributes: each as wide as its longest row
+
+
 # ---------------------------------------------------------------- the rows
 @patch(GLOBAL, 'Edit Search: a position on the pitch, its name whole')
 def position(ctx):
@@ -127,8 +135,7 @@ def condition(ctx):
     """FM's row of a condition (an attribute has the same), in our order. FM's own row stays as it is for the recruitment focus.
     Every part has its own column, so the rows line up (Nathan, of 0.17: "Very nice, just needs some polish. Lay it out cleaner": FM has
     four kinds of box for a value, 32 to 44 high in a row of 40, each as wide as its words, and nothing before the first name)"""
-    wide = ctx.aspect == '21:9'; words, called, how, value, between = (88.0, 224.0, 164.0, 176.0, 36.0) if wide else (72.0, 151.0, 118.0, 128.0, 28.0)
-    gap = 10.0 if wide else 6.0
+    wide = ctx.aspect == '21:9'; (words, called, how, value, between), gap = columns(ctx)
     become(ctx, CONDITION[0], ctx.objs['PlayerSearchConditionFilterItem']); p = Page(ctx, CONDITION[0]); t = p.t
     p.put(p['binding_expect'], height=40.0); row = p['Frame-condition']
     p.put(row, margin_top=0.0, margin_bottom=0.0, height=40.0, padding_left=8.0, padding_right=2.0, flex_grow=1); t.add_class(row, 'olr-es-row')
@@ -189,7 +196,7 @@ def condition(ctx):
 @patch(GAMEWORLD, 'Edit Search: an attribute to tick, lit once it is')
 def tick(ctx):
     t = _open(ctx, 'FilterAttributeSelectionRow'); t.add_class(_only(t.named('CheckboxDefault'), 'tick'), 'olr-es-tick')
-    ink = Inline(ctx, t); ink.put(_only(t.named('text'), 'name'), flex_grow=1, margin_left=7.0, margin_right=4.0); ink.save(); t.save()
+    ink = Inline(ctx, t); ink.put(_only(t.named('text'), 'name'), flex_grow=1, margin_left=7.0 if ctx.aspect == '21:9' else 4.0, margin_right=4.0); ink.save(); t.save()
     return 'the whole row'
 
 
@@ -226,7 +233,7 @@ def attributes(ctx):
     for held in ('non-player-attributes', 'player-attributes'):
         columns = t.children(p[held])
         for c in columns:
-            _dress(t, c, ['align-items-start']); p.put(c, **EVEN, min_width=0.0, margin_right=0.0 if c == columns[-1] else 18.0 if wide else 10.0)
+            _dress(t, c, ['align-items-start']); p.put(c, **EVEN, min_width=0.0, margin_right=0.0 if c == columns[-1] else 18.0 if wide else 6.0)
             for r in t.children(c):
                 if _kind(t, r) == 'SIText' and r != p['set-pieces-heading']: p.put(r, margin_bottom=2.0)
     p.save(); return 'four columns'
@@ -243,7 +250,7 @@ def chosen(ctx):
     p.to(frame, names); _dress(t, names, [])
     p.put(names, **EVEN, flex_direction='row', align_items='stretch', justify_content='flex-start', background_color=CARD, **around(1.0, EDGE, 8.0))
     heads = {}
-    for k, share in (('conditions', 118 if ctx.aspect == '21:9' else 121), ('attributes', 100)):      # each as wide as its longest row
+    for k, share in zip(('conditions', 'attributes'), shares(ctx)):
         half = p.new(names, 'Olr' + k.capitalize(), flex_grow=share, flex_shrink=1, flex_basis=0.0, min_width=0.0, flex_direction='column', align_items='stretch', **inset(12.0, 8.0))
         heads[k] = h = p.new(half, **ACROSS, height=32.0, flex_shrink=0, padding_left=8.0, padding_right=8.0)
         p.to(h, said[k]); _dress(t, said[k], GROUP); p.put(said[k], flex_shrink=0, min_width=98.0, **outset(margin_right=8.0))      # "Conditions (10)": what is beside it stays put as it counts
