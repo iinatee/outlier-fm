@@ -188,6 +188,14 @@
   --colours-heat-maps-arrow-6-high: var(--olr-attr-20);
 }
 /* FM's classes that judge something in a fixed colour */
+.position-attribute-rating-label-natural.position-attribute-rating-label-natural { color: var(--olr-attr-20); -unity-background-image-tint-color: var(--olr-attr-20); }
+.work-permit-accept-colour.work-permit-accept-colour,
+.thematic-accent-green.thematic-accent-green { color: var(--olr-attr-16); -unity-background-image-tint-color: var(--olr-attr-16); }
+.thematic-accent-lime.thematic-accent-lime { color: var(--olr-attr-14); -unity-background-image-tint-color: var(--olr-attr-14); }
+.thematic-accent-yellow.thematic-accent-yellow { color: var(--olr-attr-10); -unity-background-image-tint-color: var(--olr-attr-10); }
+.thematic-accent-orange.thematic-accent-orange { color: var(--olr-attr-8); -unity-background-image-tint-color: var(--olr-attr-8); }
+.work-permit-decline-colour.work-permit-decline-colour,
+.thematic-accent-red.thematic-accent-red { color: var(--olr-attr-1); -unity-background-image-tint-color: var(--olr-attr-1); }
 .very-positive-text-colour.very-positive-text-colour,
 .coaching-rating-elite-text-colour.coaching-rating-elite-text-colour,
 .coaching-rating-elite.coaching-rating-elite,
@@ -197,7 +205,6 @@
 .job-security-secure-text.job-security-secure-text,
 .training-improvement-very-good-color.training-improvement-very-good-color,
 .training-improvement-superb-color.training-improvement-superb-color,
-.position-attribute-rating-label-natural.position-attribute-rating-label-natural,
 .tactical-effectiveness-text-10.tactical-effectiveness-text-10,
 .dark_green.dark_green { color: var(--olr-attr-20); }
 .coaching-rating-outstanding-text-colour.coaching-rating-outstanding-text-colour,
@@ -210,10 +217,8 @@
 .transfer-status-category-available.transfer-status-category-available,
 .finances-projection-text-color-positive.finances-projection-text-color-positive,
 .injury-risk-text-colour-none.injury-risk-text-colour-none,
-.work-permit-accept-colour.work-permit-accept-colour,
 .scouting-pros-text.scouting-pros-text,
 .team-report-form-win.team-report-form-win,
-.thematic-accent-green.thematic-accent-green,
 .tactical-effectiveness-text-9.tactical-effectiveness-text-9,
 .green.green { color: var(--olr-attr-16); }
 .positive-text-colour.positive-text-colour,
@@ -225,7 +230,6 @@
 .job-security-stable-text.job-security-stable-text,
 .player-interest-lime.player-interest-lime,
 .club-vision-text-colour-slightly-positive.club-vision-text-colour-slightly-positive,
-.thematic-accent-lime.thematic-accent-lime,
 .happiness-very-happy-text-colour.happiness-very-happy-text-colour,
 .tactical-effectiveness-text-8.tactical-effectiveness-text-8,
 .light_green.light_green { color: var(--olr-attr-14); }
@@ -247,7 +251,6 @@
 .squad-dynamics-pro-con-neutral-text.squad-dynamics-pro-con-neutral-text,
 .transfer-overview-restrict-text.transfer-overview-restrict-text,
 .team-report-form-draw.team-report-form-draw,
-.thematic-accent-yellow.thematic-accent-yellow,
 .tactical-effectiveness-text-5.tactical-effectiveness-text-5,
 .tactical-effectiveness-text-6.tactical-effectiveness-text-6,
 .orange_yellow.orange_yellow { color: var(--olr-attr-10); }
@@ -261,7 +264,6 @@
 .job-security-very-insecure-text.job-security-very-insecure-text,
 .player-interest-orange.player-interest-orange,
 .club-vision-text-colour-slightly-negative.club-vision-text-colour-slightly-negative,
-.thematic-accent-orange.thematic-accent-orange,
 .tactical-effectiveness-text-4.tactical-effectiveness-text-4,
 .orange.orange { color: var(--olr-attr-8); }
 .coaching-rating-reasonable-text-colour.coaching-rating-reasonable-text-colour,
@@ -282,10 +284,8 @@
 .finances-projection-text-color-negative.finances-projection-text-color-negative,
 .team-report-form-defeat.team-report-form-defeat,
 .training-improvement-terrible-color.training-improvement-terrible-color,
-.work-permit-decline-colour.work-permit-decline-colour,
 .emoticon-text-colour-negative.emoticon-text-colour-negative,
 .scouting-cons-text.scouting-cons-text,
-.thematic-accent-red.thematic-accent-red,
 .tactical-effectiveness-text-1.tactical-effectiveness-text-1,
 .tactical-effectiveness-text-2.tactical-effectiveness-text-2,
 .red.red { color: var(--olr-attr-1); }
@@ -293,27 +293,21 @@
 .relationship-with-you-icon-colour-very-close.relationship-with-you-icon-colour-very-close,
 .general-performance-icon-much-better.general-performance-icon-much-better,
 .opinion-of-you-icon-colour-very-close.opinion-of-you-icon-colour-very-close,
-.team-comparison-rating-best-thumb-colour.team-comparison-rating-best-thumb-colour,
-.position-attribute-rating-label-natural.position-attribute-rating-label-natural { -unity-background-image-tint-color: var(--olr-attr-20); }
+.team-comparison-rating-best-thumb-colour.team-comparison-rating-best-thumb-colour { -unity-background-image-tint-color: var(--olr-attr-20); }
 .thumbs-up-background-image-tint-colour.thumbs-up-background-image-tint-colour,
 .pro-item.pro-item,
 .finance_arrow_up.finance_arrow_up,
-.fitness-test-result-image-colour-pass.fitness-test-result-image-colour-pass,
-.work-permit-accept-colour.work-permit-accept-colour,
-.thematic-accent-green.thematic-accent-green { -unity-background-image-tint-color: var(--olr-attr-16); }
+.fitness-test-result-image-colour-pass.fitness-test-result-image-colour-pass { -unity-background-image-tint-color: var(--olr-attr-16); }
 .relationship-with-you-icon-colour-acquaintance.relationship-with-you-icon-colour-acquaintance,
 .relationship-with-you-icon-colour-close.relationship-with-you-icon-colour-close,
-.general-performance-icon-better.general-performance-icon-better,
-.thematic-accent-lime.thematic-accent-lime { -unity-background-image-tint-color: var(--olr-attr-14); }
+.general-performance-icon-better.general-performance-icon-better { -unity-background-image-tint-color: var(--olr-attr-14); }
 .relationship-with-you-icon-colour-distant.relationship-with-you-icon-colour-distant,
 .general-performance-icon-average.general-performance-icon-average,
 .fitness-test-result-image-colour-partial-pass.fitness-test-result-image-colour-partial-pass,
-.squad-dynamics-pro-con-neutral.squad-dynamics-pro-con-neutral,
-.thematic-accent-yellow.thematic-accent-yellow { -unity-background-image-tint-color: var(--olr-attr-10); }
+.squad-dynamics-pro-con-neutral.squad-dynamics-pro-con-neutral { -unity-background-image-tint-color: var(--olr-attr-10); }
 .relationship-with-you-icon-colour-adversary.relationship-with-you-icon-colour-adversary,
 .general-performance-icon-worse.general-performance-icon-worse,
-.injury-availability-image-colour-light-training.injury-availability-image-colour-light-training,
-.thematic-accent-orange.thematic-accent-orange { -unity-background-image-tint-color: var(--olr-attr-8); }
+.injury-availability-image-colour-light-training.injury-availability-image-colour-light-training { -unity-background-image-tint-color: var(--olr-attr-8); }
 .very-negative-background-image-tint-colour.very-negative-background-image-tint-colour,
 .thumbs-down-background-image-tint-colour.thumbs-down-background-image-tint-colour,
 .con-item.con-item,
@@ -323,9 +317,7 @@
 .fitness-test-result-image-colour-fail.fitness-test-result-image-colour-fail,
 .squad-dynamics-pro-con-negative.squad-dynamics-pro-con-negative,
 .injury-severity-image-colour-major.injury-severity-image-colour-major,
-.injury-availability-image-colour-out.injury-availability-image-colour-out,
-.work-permit-decline-colour.work-permit-decline-colour,
-.thematic-accent-red.thematic-accent-red { -unity-background-image-tint-color: var(--olr-attr-1); }
+.injury-availability-image-colour-out.injury-availability-image-colour-out { -unity-background-image-tint-color: var(--olr-attr-1); }
 .happiness-delighted-colour.happiness-delighted-colour { background-color: var(--olr-attr-20-a40); }
 .happiness-very-happy-colour.happiness-very-happy-colour { background-color: var(--olr-attr-14-a40); }
 .happiness-happy-colour.happiness-happy-colour { background-color: var(--olr-attr-12-a40); }

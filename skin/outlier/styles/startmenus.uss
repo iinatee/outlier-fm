@@ -1,5 +1,4 @@
-/* The start menu and the new-game screens (startmenus.py): plain lists on the Outlier backdrop. A row is lit from the left
-   with an accent edge when the mouse is on it, as in every other Outlier menu; nothing has a box of its own. */
+/* The start menu and the new-game screens (startmenus.py): plain lists on the backdrop, a row lit from the left under the mouse */
 
 /* ==== top line: wordmark over the version, quiet links */
 .mainmenu-headerbar.olr-top.olr-top {

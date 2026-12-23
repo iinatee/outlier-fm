@@ -1,0 +1,702 @@
+"""The instructions screens of Tactics (thread "Make tactics and instructions screens intuitive"; Nathan chose version A of the drawing on
+23 Dec 2026: "a picture for each instruction", then "this should be a positional selection ... lay it out like a pitch" for GK
+Distribution and "make sure role pills are all the same size"). Imported at the end of patches.py; styles in styles/tactics.uss.
+
+Team Instructions was a page of tiles that show one value each and open a pop-up to change it. It is now the pitch and, beside it,
+every instruction with its choices in view: one click sets one. In and Out of Possession stay two sides of one page.
+ * An instruction = a module: its name (opens FM's own pop-up, with the descriptions), FM's picture of the choice that is set, and
+   FM's own list of choices (SIRadioGroup, bound as in FM's pop-up), so the names, their order and what is allowed stay FM's.
+ * Progress Through, Overlap, Underlap and GK Distribution are places on a pitch, as FM's pop-ups for them have it: made of FM's
+   own buttons for them (TacticTeamInstructionMultipleChoiceOptionButton), which also grey out what can't go together.
+
+The modules are templates. FM can't be given new ones (its catalogue lists them), so they are written into templates that a PC
+never shows (FM's for phones) and into the list item only this page used. What an instance is for is one value it overrides, as FM
+does with the buttons above: the instruction's number (FM.UI.TacticTeamInstructions)."""
+import copy
+import functools
+
+from engine import GAMEWORLD, STR_T, TL_T, Unused, arg, patch, subtree, vs
+from negotiation import _copy, _kind
+from pitch import Inline
+from popup import Unexpected, _data, _only, _open
+
+# FM's templates that hold ours, with the number FM's catalogue knows them by
+LIST = ('TeamInstructionTileListItem_2x2', '3d503b18cf414af1b35e39c98baf857c')
+WORDS = ('TacticsInstructionsInPossessionTile_Phone_4x4', '10eddc65262b39d4db26941e384c6a2c')
+STEPS = ('TacticsInstructionsOutOfPossessionTile_Phone_4x4', '9b0e870dd411b6b4caa182d9eed9b74d')
+IN = ('TacticsInPossessionTile_Phone_4x4', 'ace69e59062e5684cabbb3dffd7ef6fc')
+OUT = ('TacticsOutOfPossessionTile_Phone_4x4', '8fef667b5781b2c48819491d27fa45c6')
+TALL = ('TacticsTeamShapeCard_Phone', 'ee6ae0e42ee0b164886258f8e2b2cfee')
+LADDER = ('TacticsOutOfPossessionCard_Phone', '4134a22432641e548852b0a3603f358e')
+LANES = ('TacticsTeamShapeTile_Phone', '608f855d89ae2954f85b11b0cad58143')
+KEEPER = ('TacticalPlannerCollapsablePitchesPhoneLandscape', '77c23f46d6a151744a1d4bcb8f148525')
+OPTION_ROW = ('TacticsInPossessionCard_Phone', 'f3b6f446da74adc41b2374454ab48621')
+PLAYER = ('TacticalPlanner_Phone', '47d11f56b0bec074bad754f0204b4fd3')
+TARGET = ('TacticalPlannerBlock-Phone', '59042595d5e118e4582bdb9a428eb2a0')
+BARE = ('OnThePitchSetPieceRoutineBlock-phone', '136ff0dd0f7fac145a32b1d5811aad9b')
+PLAIN = ('PhoneShoutResultPlayerBlock', 'a1fd37b18694e974b82926c4dc39dba2')
+PAIRS = ('OnThePitchSetPieceRoutineBar-phone', 'afe9dd55d15f33c49af6360b8e87b002')
+TEAM_ROW = ('SetPiecesPlayerTemplate-phone', '2f72ffb035b634c49a163f5c402d3e8c')
+STEP_ROW = ('TacticsFormationPhoneDropdown', '36b4df77e29446e479f4920437f69b9a')
+WHO = ('SetPiecesWidget-phone', '6df776ee7516f9141b018bbe11fc69ae')
+PITCH = ('TacticalPlannerTeamInstructionsPitchBlock', '40ee2527178f425d956e5d2e8f8f89cb')
+PANEL = ('TacticalPlannerTeamInstructionsBlock', '3e81629a31b7412e8b758f6e38bfb3b2')
+CHOICE = ('TacticTeamInstructionMultipleChoiceOptionButton', '68c363e446064c04a981d2bb6804d8fd')
+
+# FM's numbers of the instructions (each is in FM's own tile for it, e.g. TempoTile_2x2)
+PATIENCE, SHOTS, CROSSING, DRIBBLING, THROUGH, OVERLAP, UNDERLAP, RECEPTION = 18, 27, 26, 19, 30, 31, 28, 20
+BUILD_UP, GOAL_KICKS, GK_SPEED, GK_TARGET = 24, 29, 17, 16
+DIRECTNESS, TEMPO, WIDTH, ATTACK_CHANGE, FREEDOM, TIME, SET_PIECES = 1, 21, 4, 3, 5, 7, 6
+ENGAGEMENT, LINE, PRESS, TRAP, PREVENT, DEFEND_CHANGE = 8, 9, 10, 25, 23, 11
+BEHAVIOUR, TACKLING, CROSS = 15, 12, 22
+
+# FM's numbers of a player's instructions (each is in FM's own tile for it, e.g. PlayerInstructionGroupForwardRunsTile_2x2)
+P_WIDTH, P_DRIBBLE_WAY, P_DRIBBLE, P_RUNS, P_FREEDOM, P_HOLD_UP, P_SHOOT, P_PASS, P_RISK, P_CROSS, P_CROSS_FROM = range(11)
+P_PRESS, P_MARK, P_TACKLE, P_TARGET, P_BOX_SIDE, P_BOX_DEPTH = range(11, 17)
+
+GRASS, CHALK, SHADE = (0.110, 0.302, 0.227, 1.0), (0.62, 0.75, 0.68, 0.45), (0.055, 0.082, 0.114, 0.72)
+CARD, EDGE = (0.090, 0.118, 0.157, 1.0), (0.204, 0.251, 0.314, 1.0)
+EDGES, CORNERS = ('top', 'right', 'bottom', 'left'), ('top_left', 'top_right', 'bottom_left', 'bottom_right')
+HEAD, NAME = ['tile-title-color', 'condensed-md-regular'], ['body-md-strong', 'global-text-primary']
+TEAM_ID = 1347310435           # FM's type number of a team instruction
+
+
+def around(width, colour, radius=None):
+    out = {'border_%s_width' % e: width for e in EDGES}; out.update({'border_%s_color' % e: colour for e in EDGES})
+    if radius is not None: out.update({'border_%s_radius' % c: radius for c in CORNERS})
+    return out
+
+
+def inset(v, h=None): h = v if h is None else h; return dict(padding_top=v, padding_bottom=v, padding_left=h, padding_right=h)
+
+
+def wide(name):
+    """a patch for 21:9: at 16:9 the page is 1,680 units wide and keeps FM's tiles"""
+    def reg(fn): patch(GAMEWORLD, name)(functools.wraps(fn)(lambda ctx: fn(ctx) if ctx.aspect == '21:9' else Unused('21:9 only so far'))); return fn
+    return reg
+
+
+class Parts:
+    """One of FM's templates, emptied or not, and copies of FM's own elements to fill it with. Each call puts an element at the
+    end of `parent` and returns it; values are written into the template (pitch.Inline), so they cost the skin's sheets nothing."""
+    FROM = {}
+
+    def __init__(self, ctx, name, empty=False, start=1791000000):
+        self.ctx, self.t, self.uid, self.src = ctx, _open(ctx, name), start, {}
+        self.root = _only((r for r in self.t.refs if _kind(self.t, r) == 'UXML'), 'root')
+        self.style = Inline(ctx, self.t)
+        if empty: self.empty(self.root); self.t.tt['m_Usings'] = []
+
+    def empty(self, rid, only=None):
+        """take everything out of an element, or only these children"""
+        t = self.t; keep = set()
+
+        def held(r):
+            d = t.refs[r].get('data') or {}; out = {r}
+            if d.get('m_SerializedData', {}).get('rid', -1) >= 0: out.add(d['m_SerializedData']['rid'])
+            out |= {o['m_SerializedData']['rid'] for o in d.get('m_SerializedDataOverride') or []}
+            if _kind(t, r) == 'ComponentElement' or 'm_SerializedData' not in d:
+                out |= {x['rid'] for x in t.R if (x.get('data') or {}).get('uxmlAssetId') == d.get('m_Id')}
+            for k in d.get('m_Children') or []: out |= held(k['rid'])
+            return out
+        gone = set()
+        for k in t.children(rid): gone |= held(k) if only is None or k in only else set()
+        if rid == self.root:                                   # a whole template: the root's records are all that stay
+            keep = {rid, t.refs[rid]['data'].get('m_SerializedData', {}).get('rid')}
+            gone = {r for r in t.refs if r >= 0} - keep
+        t.refs[rid]['data']['m_Children'] = [k for k in t.refs[rid]['data']['m_Children'] if only is not None and k['rid'] not in only]
+        t.R[:] = [r for r in t.R if r['rid'] not in gone]
+        for g in gone: t.refs.pop(g, None)
+
+    def tree(self, name):
+        if name not in self.src: self.src[name] = _open(self.ctx, name)
+        return self.src[name]
+
+    def add(self, parent, kind, name, src, rid, classes=(), style=None, props=None):
+        """a childless copy of element rid of FM's template src"""
+        s = self.tree(src); d = s.refs[rid]['data']
+        if kind and _kind(s, rid) != kind: raise Unexpected(f'{src} {rid} is a {_kind(s, rid)}, not a {kind}')
+        kids, d['m_Children'] = d['m_Children'], []
+        self.uid += 7
+        try: new = self.t.clone(s, rid, parent, self.uid, classes=list(classes))
+        finally: d['m_Children'] = kids
+        e = _data(self.t, new); e['name'] = name; e['name_UxmlAttributeFlags'] = int(bool(name))
+        for k, v in (props or {}).items():
+            if k not in e: raise Unexpected(f'{kind} has no {k}')
+            e[k] = copy.deepcopy(v); e[k + '_UxmlAttributeFlags'] = 1
+        self.t.refs[parent]['data']['m_Children'].append({'rid': new})
+        if style: self.style.put(new, **style)
+        return new
+
+    def find(self, src, kind, test=lambda d, e: True):
+        s = self.tree(src)
+        return next((r for r in s.refs if _kind(s, r) == kind and test(s.refs[r]['data'], _data(s, r))), None)
+
+    # ---- FM's elements
+    def box(self, parent, name='', classes=(), **style):
+        return self.add(parent, 'VisualElement', name, 'TeamInstructionExtraOption', self.find('TeamInstructionExtraOption', 'VisualElement'), classes, style, {'pickingMode': 0})
+
+    def setter(self, parent, name='OlrInstruction', classes=(), **ids):
+        """names with a fixed number each, for what is in it. An instance of the template can give others (instance(id=...))"""
+        src = 'TacticTeamInstructionMultipleChoiceOptionButton'
+        return self.add(parent, 'BindingSetter', name, src, self.find(src, 'BindingSetter'), classes, None,
+                        {'ValueVariables': self.numbers(ids), 'BindFunction': []})
+
+    @staticmethod
+    def numbers(ids): return [{'m_name': k, 'm_scopeValue': {'m_serializedData': 'Int|%d|' % v}} for k, v in ids.items()]
+
+    def sides(self, parent, inside, **style):
+        """what is in it is about the one side of the game: in possession or out of it"""
+        new = self.setter(parent, 'OlrSide'); _data(self.t, new)['ValueVariables'] = [
+            {'m_name': 'inpossession', 'm_scopeValue': {'m_serializedData': 'Bool|%d|' % inside}}]
+        if style: self.style.put(new, **style)
+        return new
+
+    def whole(self, parent, src, rid, classes=None, **style):
+        """a copy of an element of FM's with all that is in it"""
+        self.uid += 5000; new = _copy(self.t, self.tree(src), rid, parent, self.uid, classes); self.uid += 5000
+        if any(_kind(self.t, r) == 'ComponentElement' for r in subtree(self.t, new)): raise Unexpected('its components would not come along')
+        if style: self.style.put(new, **style)
+        return new
+
+    def names(self, parent, *pairs, name='', classes=()):
+        """BindingRemapper: (name, path[, type number]) ..."""
+        s = 'PlayerInstructionExtraOptions_8x3'; r = self.find(s, 'BindingRemapper'); one = _data(self.tree(s), r)['Mappings'][0]; out = []
+        for p in pairs:
+            m = copy.deepcopy(one); m['from'], m['to'], m['type'] = p[0], {'m_path': p[1]}, {'id': p[2] if len(p) > 2 else 0}; out.append(m)
+        return self.add(parent, 'BindingRemapper', name, s, r, classes, None, {'Mappings': out})
+
+    def text(self, parent, path, classes, name='', **style):
+        src = 'TeamInstructionExtraOption'; r = self.find(src, 'SIText'); new = self.add(parent, 'SIText', name, src, r, classes, style)
+        d = _data(self.t, new); d['TextBinding']['m_direct']['Path']['m_path'] = path; d['DebugDisplay'] = path.split('.')[-1]
+        return new
+
+    def words(self, parent, words, classes, **style):
+        """fixed words (FM's text format function without values)"""
+        src = 'NewsItemBubbleSpeechWidget'
+        r = self.find(src, 'SIText', lambda d, e: 'aeb3536b' in str(e.get('TextBinding')))
+        new = self.add(parent, 'SIText', '', src, r, classes, style); d = _data(self.t, new)
+        d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(words.encode())) + arg(TL_T, b'\x00'))
+        d['DebugDisplay'] = words; return new
+
+    def copy_text(self, parent, src, words, classes, **style):
+        """one of FM's own texts, in the player's language"""
+        return self.add(parent, 'SIText', '', src, self.find(src, 'SIText', lambda d, e: e['DebugDisplay'] == words), classes, style)
+
+    def picture(self, parent, path, **style):
+        src = 'InstructionTileBaseTemplate'; r = self.find(src, 'SIImage')
+        new = self.add(parent, 'SIImage', 'OlrPicture', src, r, (), style, {'ImageKind': 1}); d = _data(self.t, new)
+        d['Binding']['m_kind'] = 1; d['Binding']['m_direct']['Path']['m_path'] = path; d['Binding_UxmlAttributeFlags'] = 1
+        d['PlaceholderImagePath'] = ''; return new
+
+    def button(self, parent, name, events, classes=(), **style):
+        src = 'TacticTeamInstructionMultipleChoiceOptionButton'
+        new = self.add(parent, 'SIButton', name, src, self.find(src, 'SIButton'), classes, style); d = _data(self.t, new)
+        d['Events'] = {'m_bytes': list(events)}; d['Events_UxmlAttributeFlags'] = 1; return new
+
+    def choices(self, parent, classes, item_class, **style):
+        """FM's list of an instruction's choices, light rows: the one FM's pop-up has under "extra options" """
+        src = 'TeamInstructionExtraOptions_8x3'
+        return self.add(parent, 'SIRadioGroup', 'OlrChoices', src, self.find(src, 'SIRadioGroup'), classes, style,
+                        {'RadioButtonStyle': item_class, 'DefaultIndex': -1,
+                         'ItemTemplate': reference(self, src, STEP_ROW[1] if item_class == 'olr-ti-step' else TEAM_ROW[1])})
+
+    def state(self, parent, which, style=None):
+        """FM's mark of a tactical tweak on an instruction: pending or active"""
+        src = 'TeamInstructionTileTemplate_2x2'; s = self.tree(src)
+        return self.add(parent, 'SIStyleSetter', which, src, _only(s.named(which), which), (), style)
+
+    def instance(self, parent, template, name='', classes=(), swap=None, like=None, **style):
+        """an instance of one of FM's templates; swap: (element number in it, FM's override record to start from, its values)"""
+        alias, guid = template; t = self.t
+        src, rid = like or ('TeamInstructionTileTemplate_2x2', None); s = self.tree(src)
+        if rid is None: rid = next(r for r in s.refs if (s.refs[r].get('data') or {}).get('m_TemplateAlias'))
+        if all(u['alias'] != alias for u in t.tt['m_Usings']):
+            t.tt['m_Usings'].append({'alias': alias, 'path': guid, 'asset': {'m_FileID': 0, 'm_PathID': 0}})
+            t.tt['m_Usings'].sort(key=lambda u: u['alias'])
+        new = self.add(parent, None, name or alias, src, rid, classes, None, {'templateId': alias})
+        d = t.refs[new]['data']; d.update({'m_TemplateAlias': alias, 'm_AttributeOverrides': [], 'm_SerializedDataOverride': []})
+        if swap:
+            inner, record = swap; r = copy.deepcopy(record); r['rid'] = t.rid(); r['data']['uxmlAssetId'] = inner
+            t.R.append(r); t.refs[r['rid']] = r
+            d['m_SerializedDataOverride'] = [{'m_ElementId': inner, 'm_ElementIdsPath': [inner], 'm_SerializedData': {'rid': r['rid']}}]
+        if style: self.style.put(new, **style)
+        return new
+
+    def module(self, parent, template, number, key='ID', **style):
+        """an instance of one of the modules, for the instruction with this number"""
+        inner, _ = SETTER[template[0]]
+        src = 'TacticGKDistroTypeOptionListBlock_4x7'; s = self.tree(src)
+        r = next(x for x in s.refs if (s.refs[x].get('data') or {}).get('m_SerializedDataOverride'))
+        record = copy.deepcopy(s.refs[s.refs[r]['data']['m_SerializedDataOverride'][0]['m_SerializedData']['rid']])
+        record['data']['ValueVariables'] = self.numbers({key: number}); record['data']['BindFunction'] = []
+        record['data']['BindFunction_UxmlAttributeFlags'] = 0
+        return self.instance(parent, template, 'OlrModule', swap=(inner, record), **style)
+
+    def choice(self, parent, src, words, which=0, icon=None, size=None, **style):
+        """one of FM's buttons for a place on the pitch: which of the buttons with these words in FM's pop-up. icon: FM's picture over them"""
+        s = self.tree(src)
+
+        def says(r): return [k for k in subtree(s, r) if _kind(s, k) == 'SIText' and _data(s, k).get('DebugDisplay') == words]
+        at = [r for r in s.refs if (s.refs[r].get('data') or {}).get('m_TemplateAlias') == CHOICE[0] and says(r)]
+        if len(at) <= which: raise Unexpected(f'{src} has no button {words} {which}')
+        own = s.refs[at[which]]['data']['m_SerializedDataOverride']        # none: the button as it is stands for this choice
+        new = self.instance(parent, CHOICE, 'OlrPlace', ['olr-ti-place'], like=(src, at[which]),
+                            swap=(own[0]['m_ElementId'], s.refs[own[0]['m_SerializedData']['rid']]) if own else None, **style)
+        inside = new
+        if icon:
+            inside = self.box(new, 'OlrLane', align_items='center', flex_grow=1); _data(self.t, inside)['pickingMode'] = 1
+            _data(self.t, inside)['pickingMode_UxmlAttributeFlags'] = 1
+            self.box(inside, 'OlrLanePicture', [icon], width=size[0], height=size[1])
+        text = self.add(inside, 'SIText', '', src, says(at[which])[0], ['body-md', 'global-text-primary', 'text-middle-center'],
+                        dict(white_space='normal', margin_left=0.0, margin_right=0.0, **({} if icon else dict(flex_shrink=1, flex_grow=1))))
+        return new, text
+
+    def number_of(self, rid): return self.t.refs[rid]['data']['m_Id']
+
+    def save(self): self.style.save(); self.t.save()
+
+
+SETTER = {}          # template -> (the number of its setter, itself): filled as the modules are written, before what uses them
+
+
+def opens(p):
+    """what a click on FM's tile does: FM's own pop-up for the instruction, with a description of each choice"""
+    s = p.tree('TeamInstructionTileTemplate_2x2')
+    for r in s.R:
+        d = r.get('data') or {}
+        if d.get('uxmlAssetId') == 130628061 and 'Events' in d: return d['Events']['m_bytes']
+    raise Unexpected('no click on the tile')
+
+
+def scope(p, number=PATIENCE, **style):
+    """what every module starts with: the instruction, by its number (FM's own way, from TacticSupportingRunsOptionListBlock_4x7)"""
+    first = p.setter(p.root, ID=number)
+    SETTER[p.t.tt['m_Name']] = (p.number_of(first), first)
+    if style: p.style.put(first, **style)
+    return in_scope(p, first, **style)
+
+
+def in_scope(p, first, **style):
+    names = p.names(first, ('TacticTeamInstruction', 'data.TacticTeamInstruction', TEAM_ID), ('teaminstructionid', 'TacticTeamInstruction.UniqueId'),
+                    ('instructiontypeid', 'TacticTeamInstruction.UniqueId'))
+    if style: p.style.put(names, **style)
+    return names
+
+
+def title(p, parent, **style):
+    """the instruction's name, a button; FM's mark of a tactical tweak beside it"""
+    row = p.box(parent, 'OlrHead', ['row-direction-normal'], align_items='center', flex_shrink=0, **style)
+    b = p.button(row, 'OlrOpen', opens(p), ['no-styling', 'olr-ti-open'], flex_shrink=1)
+    p.text(b, 'TacticTeamInstruction.Name', NAME + ['sitext-hover-cursor'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
+    tweaked = p.state(row, 'tile-tweaked-state', dict(flex_shrink=0, margin_left=4.0))
+    p.box(tweaked, 'tweak-corner-icon', ['game-concepts-tactical-tweak', 'team-instruction-tile__tweak-icon'])
+    pending = p.state(row, 'tile-pending-state', dict(flex_shrink=0, margin_left=4.0))
+    p.box(pending, 'tweak-pending-corner-icon', ['game-concepts-tactical-tweak-pending', 'team-instruction-tile__tweak-icon-pending'])
+    return row
+
+
+def chosen(p, parent, **style):
+    """what is in it knows the choice that is set, as `id`"""
+    r = p.names(parent, ('id', 'tactic.SelectedTeamInstructionOption'), name='OlrSet')
+    if style: p.style.put(r, **style)
+    return r
+
+
+OPTION = 'data.TacticTeamInstructionOption.'
+LISTED = ['olr-ti', 'olr-lit']              # a list of choices
+
+
+def row_of(ctx, template, start, src, path):
+    """one choice in a list: its name in the colour of its button (path None: nothing, a step)"""
+    p = Parts(ctx, template[0], empty=True, start=start)
+    root = p.add(p.root, 'BindingRoot', 'OlrChoice', src, p.find(src, 'BindingRoot'))
+    return p, root, path and (lambda parent: p.text(parent, path, ['body-md', 'global-text-secondary'], margin_left=0.0, margin_right=0.0, min_width=73.0, white_space='nowrap'))
+
+
+@wide('Team instructions: a choice in a list')
+def team_row(ctx):
+    p, root, name = row_of(ctx, TEAM_ROW, 1791020000, 'TeamInstructionExtraOption', OPTION + 'Name')
+    name(root); p.save(); return 'its name alone'
+
+
+@wide('Team instructions: a step')
+def step_row(ctx):
+    p, _, _ = row_of(ctx, STEP_ROW, 1791021000, 'TeamInstructionExtraOption', None)
+    p.save(); return 'no words'
+
+
+# ---------------------------------------------------------------- the modules
+def over(ctx, template, start, high, picture, classes=(), **listed):
+    """a module with the picture over the choices"""
+    p = Parts(ctx, template[0], empty=True, start=start)
+    s = scope(p, flex_grow=1)
+    title(p, s)
+    p.picture(chosen(p, s, height=high, align_items='center', justify_content='center', flex_shrink=0), OPTION + 'OptionImage',
+              width=picture[0], height=picture[1])
+    p.choices(s, [*LISTED, *classes], 'olr-ti-o', margin_left=0.0, margin_right=0.0, **listed)
+    p.save(); return f'picture {picture[0]:.0f} x {picture[1]:.0f}'
+
+
+@wide('Team instructions: an instruction with its picture and its choices')
+def list_module(ctx): return over(ctx, LIST, 1791001000, 60.0, (110.0, 56.0))
+
+
+@wide('Team instructions: the same with a large picture')
+def tall_module(ctx): return over(ctx, TALL, 1791010000, 150.0, (186.0, 108.0))
+
+
+@wide('Team instructions: a line on the pitch, its choices from top to bottom')
+def ladder_module(ctx):
+    """FM lists the choices of both lines from high to low, as they are on the pitch beside them"""
+    return over(ctx, LADDER, 1791011000, 128.0, (155.0, 90.0), ['grow_radiogroup', 'olr-ti-steps'],
+                flex_grow=1, padding_left=10.0, padding_top=18.0, border_left_width=2.0, border_left_color=EDGE)
+
+
+def beside(p, name):
+    """a wide module: the picture at the left"""
+    s = scope(p, flex_grow=1, justify_content='center')
+    row = p.box(s, name, ['row-direction-normal'], align_items='center', flex_grow=1)
+    p.picture(chosen(p, row, width=72.0, margin_right=18.0, flex_shrink=0, align_items='center'), OPTION + 'OptionImage', width=70.0, height=48.0)
+    return p.box(row, 'OlrBeside', flex_grow=1, flex_shrink=1, flex_basis=0.0)
+
+
+@wide('Team instructions: an instruction with its choices in a row')
+def words_module(ctx):
+    p = Parts(ctx, WORDS[0], empty=True, start=1791002000)
+    right = beside(p, 'OlrWords'); title(p, right)
+    p.choices(right, [*LISTED, 'horizontal-radio-group'], 'olr-ti-o', margin_left=0.0, margin_right=0.0, margin_top=4.0)
+    p.save(); return 'one template for 4 instructions'
+
+
+@wide('Team instructions: an instruction in steps')
+def steps_module(ctx):
+    p = Parts(ctx, STEPS[0], empty=True, start=1791003000)
+    right = beside(p, 'OlrSteps')
+    head = p.box(right, 'OlrStepsHead', ['row-direction-normal'], align_items='center', justify_content='space-between')
+    title(p, head)
+    p.text(chosen(p, head, flex_shrink=0), OPTION + 'Name', ['body-md-strong', 'tile-title-color'], margin_left=8.0, margin_right=0.0, white_space='nowrap')
+    p.choices(right, ['olr-ti', 'olr-ti-steps', 'horizontal-radio-group'], 'olr-ti-step', margin_left=0.0, margin_right=0.0, margin_top=8.0)
+    p.save(); return 'one template for 3 instructions'
+
+
+# ---------------------------------------------------------------- places on a pitch
+ICONS = 'tactic_icons-team-instructions-in-possession-progression-'
+RUNS = ICONS + 'supporting-runs-var-'
+THROUGH_LIST, RUNS_LIST = 'TacticProgressThroughOptionListBlock_4x7', 'TacticSupportingRunsOptionListBlock_4x7'
+GAP = 6.0
+
+
+def lanes(p, parent, src, number, sides, both, which, last=False):
+    """an instruction for a side of the pitch: the sides next to each other, then both, then none (Balanced)"""
+    s = in_scope(p, p.setter(parent, 'OlrLanes', ID=number)); first = p.t.refs[s]['data']['m_Parent']['rid']
+    p.style.put(first, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=0.0 if last else COLUMN)
+    title(p, s)
+    row = p.box(s, 'OlrSides', ['row-direction-normal'], margin_top=6.0, height=86.0, flex_shrink=0)
+    size = (62.0, 36.0) if len(sides) == 3 else (93.0, 54.0)
+    for n, (words, icon) in enumerate(sides):
+        p.choice(row, src, words, which, icon, size, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=GAP if n < len(sides) - 1 else 0.0)
+    p.choice(s, src, both, 0, height=26.0, margin_top=GAP, flex_shrink=0)
+    p.choice(s, src, 'Balanced', which, height=26.0, margin_top=GAP, flex_shrink=0)
+
+
+COLUMN = 18.0           # between two instructions
+
+
+@wide('Team instructions: Progress Through, Overlap and Underlap by side of the pitch')
+def lanes_module(ctx):
+    p = Parts(ctx, LANES[0], empty=True, start=1791004000)
+    row = p.box(p.root, 'OlrLanesRow', ['row-direction-normal'], flex_grow=1)
+    lanes(p, row, THROUGH_LIST, THROUGH, [('Left', ICONS + 'progress-through-left-flank'), ('Middle', ICONS + 'progress-through-central'),
+                                          ('Right', ICONS + 'progress-through-right-flank')], 'Both Flanks', 0)
+    lanes(p, row, RUNS_LIST, OVERLAP, [('Left', RUNS + 'overlap-left'), ('Right', RUNS + 'overlap-right')], 'Overlap Both Flanks', 0)
+    lanes(p, row, RUNS_LIST, UNDERLAP, [('Left', RUNS + 'underlap-left'), ('Right', RUNS + 'underlap-right')], 'Underlap Both Flanks', 1, last=True)
+    p.save(); return '3 instructions'
+
+
+KEEPER_WIDE, KEEPER_HIGH = 398.0, 156.0
+# FM's words, which of its two buttons with them, where: left, top, width, height
+TARGETS = [('Full-Backs', 0, 34, 8, 84, 28), ('Full-Backs', 1, 34, 120, 84, 28), ('Centre-Backs', 0, 24, 64, 110, 28), ('Playmaker', 0, 140, 64, 84, 28),
+           ('Flanks', 0, 198, 8, 62, 28), ('Flanks', 1, 198, 120, 62, 28), ('Target Forward', 0, 232, 56, 68, 44), ('Over Opposition Defence', 0, 304, 44, 89, 66)]
+
+
+@wide('Team instructions: GK Distribution on a pitch')
+def keeper_module(ctx):
+    """the keeper at the left, the goal played at on the right; Balanced (nowhere in particular) beside the name"""
+    src = 'TacticGKDistroTypeOptionListBlock_4x7'
+    p = Parts(ctx, KEEPER[0], empty=True, start=1791005000)
+    s = in_scope(p, p.setter(p.root, 'OlrKeeper', ID=GK_TARGET))
+    head = p.box(s, 'OlrKeeperHead', ['row-direction-normal'], align_items='center', justify_content='space-between', height=26.0, flex_shrink=0)
+    title(p, head); p.choice(head, src, 'Balanced', width=86.0, height=26.0)
+    pitch = p.box(s, 'OlrKeeperPitch', margin_top=6.0, width=KEEPER_WIDE, height=KEEPER_HIGH, flex_shrink=0, background_color=GRASS, **around(1.5, CHALK, 4.0))
+    line = lambda x, y, w, h, **b: p.style.put(p.box(pitch, 'OlrChalk'), position='absolute', left=x, top=y, width=w, height=h, **b)
+    line(196.0, 0.0, 1.5, 153.0, background_color=CHALK)
+    line(158.0, 38.0, 77.0, 77.0, **around(1.5, CHALK, 38.5))
+    line(-1.5, 32.0, 54.0, 89.0, **around(1.5, CHALK)); line(342.5, 32.0, 54.0, 89.0, **around(1.5, CHALK))
+    line(9.0, 71.0, 11.0, 11.0, background_color=(0.94, 0.96, 0.98, 1.0), **around(0.0, CHALK, 5.5))
+    for words, which, x, y, w, h in TARGETS:
+        p.choice(pitch, src, words, which, position='absolute', left=float(x), top=float(y), width=float(w), height=float(h))
+    p.save(); return f'{len(TARGETS)} places'
+
+
+# ---------------------------------------------------------------- the two sides of the page
+CARD_CLASS = ['layout-block-base-container-compact']
+
+
+def card(p, parent, words, row=True, **style):
+    """a panel with its heading; returns where its instructions go"""
+    c = p.box(parent, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', **{**inset(12.0, 18.0), **style})
+    p.words(c, words, HEAD, margin_left=0.0, flex_shrink=0)
+    return p.box(c, 'OlrCardBody', ['row-direction-normal'] if row else [], flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_top=4.0)
+
+
+def across(p, row, numbers, template=LIST, last=True):
+    for n, number in enumerate(numbers):
+        p.module(row, template, number, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=0.0 if last and n == len(numbers) - 1 else COLUMN)
+
+
+EVEN = dict(flex_grow=1, flex_shrink=1, flex_basis=0.0)
+
+
+@wide('Team instructions: In Possession')
+def in_panel(ctx):
+    p = Parts(ctx, IN[0], empty=True, start=1791006000)
+    page = p.box(p.root, 'OlrInPossession', ['row-direction-normal'], flex_grow=1)
+    left = p.box(page, 'OlrThirds', **EVEN)
+    across(p, card(p, left, 'Final Third', margin_bottom=12.0, **EVEN), [PATIENCE, SHOTS, CROSSING, DRIBBLING])
+    row = card(p, left, 'Progression', margin_bottom=12.0, **EVEN)
+    p.instance(row, LANES, 'OlrLanes', flex_grow=3, flex_shrink=1, flex_basis=2 * COLUMN, margin_right=COLUMN)
+    across(p, row, [RECEPTION])
+    row = card(p, left, 'Buildup', **EVEN)
+    across(p, row, [BUILD_UP, GOAL_KICKS, GK_SPEED], last=False)
+    p.instance(row, KEEPER, 'OlrKeeper', width=KEEPER_WIDE, flex_shrink=0)
+    side = card(p, page, 'Overview', row=False, width=478.0, flex_shrink=0, margin_left=12.0)
+    for n, (template, number) in enumerate([(STEPS, DIRECTNESS), (STEPS, TEMPO), (STEPS, WIDTH), (WORDS, ATTACK_CHANGE), (WORDS, FREEDOM), (WORDS, TIME), (WORDS, SET_PIECES)]):
+        p.module(side, template, number, **EVEN, **(dict(border_top_width=1.0, border_top_color=EDGE) if n else {}))
+    p.save(); return '18 instructions'
+
+
+@wide('Team instructions: Out of Possession')
+def out_panel(ctx):
+    p = Parts(ctx, OUT[0], empty=True, start=1791007000)
+    page = p.box(p.root, 'OlrOutOfPossession', ['row-direction-normal'], flex_grow=1)
+    across(p, card(p, page, 'Where You Defend', width=470.0, flex_shrink=0, margin_right=12.0), [ENGAGEMENT, LINE], LADDER)
+    right = p.box(page, 'OlrDefending', **EVEN)
+    across(p, card(p, right, 'Pressing', margin_bottom=12.0, **EVEN), [PRESS, TRAP, PREVENT, DEFEND_CHANGE], TALL)
+    across(p, card(p, right, 'Defending', **EVEN), [BEHAVIOUR, TACKLING, CROSS], TALL)
+    p.save(); return '9 instructions'
+
+
+@wide('Team instructions: the page')
+def team_page(ctx):
+    """FM's grid of two tiles gives way to the two themselves, side by side; and in the second FM's scrolling list of tiles to our
+    two sides. FM makes a side when it is first asked for. The list's own heading (the side, and which third to show first) goes:
+    the first is on the button over the pitch, and the second is the cards' order now."""
+    p = Parts(ctx, 'TacticalPlannerTeamInstructions', start=1791008000)
+    t = p.t; grid = _only(t.named('TeamInstructionsTabGrid'), 'grid'); at = t.refs[grid]['data']['m_Parent']['rid']
+    p.empty(at)
+    named = p.names(at, ('isonmainscreen', 'const.False'), name='OlrTeamInstructions', classes=['flex-grow-class', 'row-direction-normal'])
+    p.instance(named, PITCH, 'OlrPitch', width=476.0, flex_shrink=0, margin_right=12.0)
+    p.instance(named, PANEL, 'OlrPanel', **EVEN)
+    q = Parts(ctx, PANEL[0], start=1791009000); t = q.t
+    head = _only(t.named('team-instruction-header'), 'heading'); body = _only(t.named('Body'), 'list'); hold = t.refs[body]['data']['m_Parent']['rid']
+    if t.refs[head]['data']['m_Parent']['rid'] != hold: raise Unexpected('heading elsewhere')
+    q.empty(hold)
+    s = 'TacticalPlannerPitchHeaderSimplified'             # it has a switch on `inpossession`: first what it shows when that is false
+    sides = q.add(hold, 'BindableSwitchElement', 'OlrSides', s, _only(q.tree(s).named('PossessionText'), 'switch'), ['flex-grow-class'])
+    q.instance(sides, OUT, 'OlrOut', ['flex-grow-class']); q.instance(sides, IN, 'OlrIn', ['flex-grow-class'])
+    p.save(); q.save(); return 'pitch and instructions side by side'
+
+
+
+# ---------------------------------------------------------------- a player's instructions
+P = 'PlayerInstruction'
+P_OPTION = 'data.TacticPlayerInstructionOption.'
+CARD_NO_GRID = ('FigmaBaseCardNoGridTemplate', '01b67499cbc04af7a009b2d9d78f0c8c')
+PLAYER_WIDE, PLAYER_HIGH = 1897.0, 815.0          # as FM's card for them, which is as large as its 13 x 9 tiles
+PICTURE, ROOM, ROWS = 84.0, 291.0, 78.0          # an instruction: its picture, all of it (to the next one), its choices
+
+
+@wide('Player instructions: one choice')
+def option_row(ctx):
+    """FM's own row for a choice has its description, pros and cons and a badge with it; those stay in FM's pop-up"""
+    p, root, name = row_of(ctx, OPTION_ROW, 1791012000, 'PlayerInstructionExtraOption', P_OPTION + 'Name')
+    t = p.tree('PlayerInstructionOption')
+    one = next(e for e in (r.get('data') or {} for r in t.R) if 'Parameters' in e and e['Parameters'][0]['name'] == 'option')
+    _data(p.t, root)['Parameters'] = copy.deepcopy(one['Parameters'])
+    name(p.names(root, ('playerinstructionoptionid', 'option.PropertyValue')))
+    p.save(); return 'its name alone'
+
+
+def player_module(ctx, template, start, target=False, picture=True, pairs=False):
+    p = Parts(ctx, template[0], empty=True, start=start)
+    first = p.setter(p.root, playerinstructiongroupid=P_RUNS); SETTER[template[0]] = (p.number_of(first), first)
+    row = p.box(first, 'OlrHead', ['row-direction-normal'], align_items='center', height=22.0, flex_shrink=0)
+    tile = P + 'GroupTileBase_2x2'; s = p.tree(tile)
+    click = next(d['Events']['m_bytes'] for d in (r.get('data') or {} for r in s.R) if d.get('uxmlAssetId') == 130628061 and 'Events' in d)
+    p.text(p.button(row, 'OlrOpen', click, ['no-styling']), 'data.TacticPlayerInstructionGroup.Name', NAME + ['sitext-hover-cursor'],
+           margin_left=0.0, margin_right=0.0, white_space='nowrap')
+    src = P + 'ExtraOptions_8x3'
+    lock = p.add(row, 'SIVisible', 'OlrLocked', src, _only(p.tree(src).named('locked-info-visible'), 'lock'), (), dict(margin_left=6.0, flex_shrink=0))
+    p.box(lock, 'OlrPadlock', ['ui-concepts-padlock-closed_small'])
+    for name, icon in (('tile-tweaked-state', 'game-concepts-tactical-tweak'), ('tile-pending-state', 'game-concepts-tactical-tweak-pending')):
+        mark = p.add(row, 'SIStyleSetter', name, tile, _only(s.named(name), name), (), dict(flex_shrink=0, margin_left=4.0))
+        p.box(mark, 'tweak-corner-icon' if 'tweaked' in name else 'tweak-pending-corner-icon', [icon, 'player-instruction-tile__tweak-icon'])
+    body = p.box(first, 'OlrPlayerBody', ['row-direction-normal'], align_items='flex-start', margin_top=4.0)
+    if picture:
+        set_ = p.names(body, ('playerinstructionoptionid', 'Tactic.SelectedPlayerInstruction'), name='OlrSet')
+        p.style.put(set_, width=PICTURE, height=ROWS, flex_shrink=0, align_items='center', justify_content='center')
+        p.picture(set_, P_OPTION + 'OptionImage', width=74.0, height=60.0)
+    free = p.add(body, 'SIEnabled', 'OlrFree', src, p.find(src, 'SIEnabled'), (), dict(EVEN))
+    block = P + 'OptionsBlock_4x7'
+    p.add(free, 'SIRadioGroup', 'OlrChoices', block, p.find(block, 'SIRadioGroup'), LISTED + ['horizontal-radio-group'] * pairs, dict(margin_left=0.0, margin_right=0.0),
+          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'ItemTemplate': reference(p, src, OPTION_ROW[1])})
+    if target:
+        extra = p.whole(free, block, _only(p.tree(block).named('extra-data'), 'who'), margin_top=4.0)
+        p.style.put(p.t.children(extra)[0], width=190.0)
+    p.save(); return 'with who it is' if target else 'one template'
+
+
+def reference(p, src, guid):
+    r = copy.deepcopy(_data(p.tree(src), p.find(src, 'SIRadioGroup'))['ItemTemplate']); r['m_AssetGUID'] = guid; return r
+
+
+@wide('Player instructions: an instruction with its picture and its choices')
+def player_one(ctx): return player_module(ctx, PLAYER, 1791013000)
+
+
+@wide('Player instructions: Attack Box - Side, two columns and no picture (FM has none for the box)')
+def player_bare(ctx): return player_module(ctx, BARE, 1791019000, picture=False, pairs=True)
+
+
+@wide('Player instructions: Attack Box - Depth, no picture')
+def player_plain(ctx): return player_module(ctx, PLAIN, 1791022000, picture=False)
+
+
+@wide('Player instructions: Crossing Strategy, two columns')
+def player_pairs(ctx): return player_module(ctx, PAIRS, 1791023000, pairs=True)
+
+
+@wide('Player instructions: Marking Target')
+def player_target(ctx): return player_module(ctx, TARGET, 1791014000, target=True)
+
+
+TYPES = dict(position=910512747, person=1145176065, team=1145176088)             # FM's numbers of the kinds of thing
+
+
+def player_scope(p, parent, **style):
+    """who plays where, as FM's block for the player has it"""
+    r = p.names(parent, ('position', 'tactic.PositionFromTeamSelectionIndex', TYPES['position']), ('person', 'position.Player', TYPES['person']),
+                ('team', 'tactic.team', TYPES['team']), ('player', 'person'), ('rolemask', 'Position.PositionRole'))
+    if style: p.style.put(r, **style)
+    return r
+
+
+BLOCK = P + 'SelectedPlayerBlock_4x6'
+
+
+def either(p, parent, name='OlrHasPlayer', **style):
+    """two things: the first where nobody plays there, the second with the player"""
+    return p.add(parent, 'BindableSwitchElement', name, BLOCK, _only(p.tree(BLOCK).named('HasPlayerSwitch'), 'switch'), (), style)
+
+
+def in_block(p, words):
+    """the element of FM's block that shows these words"""
+    s = p.tree(BLOCK); return next(r for r in s.refs if _kind(s, r) == 'SIText' and _data(s, r).get('DebugDisplay') == words)
+
+
+@wide('Player instructions: who')
+def who(ctx):
+    p = Parts(ctx, WHO[0], empty=True, start=1791016000); s = p.tree(BLOCK)
+    top = player_scope(p, p.sides(p.root, True, flex_grow=1), flex_grow=1)
+    p.whole(top, BLOCK, next(r for r in s.children(s.children(next(r for r in s.refs if _kind(s, r) == 'UXML'))[0]) if s.refs[r]['data'].get('m_TemplateAlias')))      # which position
+    two = either(p, top, 'OlrWhoSwitch', margin_top=12.0, margin_bottom=12.0, height=58.0, flex_shrink=0)
+    p.copy_text(two, BLOCK, 'No Player Selected', ['body-sm-strong', 'global-text-primary'], margin_top=18.0, margin_left=0.0)
+    row = p.box(two, 'OlrWho', ['row-direction-normal'], align_items='center', height=58.0)
+    p.whole(row, BLOCK, _only(s.named('thumbnails-alt-person-picture'), 'face'), flex_shrink=0)
+    p.whole(row, BLOCK, _only(s.named('ShowPCReportTooltip'), 'hover icon'), flex_shrink=0)
+    name = p.whole(row, BLOCK, next(r for r in s.refs if _kind(s, r) == 'PluginContextMenuBindings'))
+    p.style.put(name, width=NAME_WIDE, flex_shrink=0, margin_left=4.0)
+    for r in subtree(p.t, name):
+        if _kind(p.t, r) == 'SIButton': p.t.refs[r]['data']['m_Classes'] = ['no-styling']; p.style.put(r, width=NAME_WIDE, align_items='flex-start')
+        if _kind(p.t, r) == 'SIText':
+            p.t.refs[r]['data']['m_Classes'] = ['global-text-primary', 'condensed-md-regular', 'sitext-hover-cursor']
+            p.style.put(r, width=NAME_WIDE, white_space='normal', margin_left=0.0, margin_right=0.0)
+    stars = p.names(row, ('rolemask', 'position.PositionRole'), ('positionmask', 'position.Position'), ('starrating', 'tactic.PlayerContextRoleAbility'), name='OlrStars')
+    p.style.put(stars, align_items='flex-end', flex_grow=1)
+    p.whole(stars, BLOCK, next(r for r in s.refs if (s.refs[r].get('data') or {}).get('m_TemplateAlias') == 'stats-star-ratings'))
+    p.whole(stars, BLOCK, in_block(p, 'Role Ability'), margin_right=0.0)
+    for words, inside in (('In Possession', True), ('Out of Possession', False)):
+        side = p.sides(p.box(top, 'OlrPhase', border_top_width=1.0, border_top_color=EDGE, padding_top=8.0, margin_bottom=10.0), inside)
+        p.words(side, words, HEAD, margin_left=0.0); p.instance(side, PHASE, 'OlrRole', margin_top=2.0)
+    p.box(top, 'OlrPlayerData', border_top_width=1.0, border_top_color=EDGE, padding_top=8.0, **EVEN)
+    p.save(); return 'position, player, roles, data'
+
+
+NAME_WIDE = 172.0
+PHASE = (BLOCK, 'ceb0bc895bda62a4195caaf3ea756548')
+MOVEMENT = [P_WIDTH, P_RUNS, P_FREEDOM, P_BOX_SIDE, P_BOX_DEPTH]
+ON_THE_BALL = [P_DRIBBLE_WAY, P_DRIBBLE, P_HOLD_UP, P_SHOOT]
+PASSING = [P_RISK, P_PASS, P_CROSS_FROM, P_CROSS]
+WITHOUT = [P_PRESS, P_TACKLE, P_MARK, P_TARGET]
+SPECIAL = {P_TARGET: TARGET, P_BOX_SIDE: BARE, P_BOX_DEPTH: PLAIN, P_CROSS: PAIRS}
+
+
+def player_row(p, parent, words, numbers):
+    if words: p.words(parent, words, ['tile-title-color', 'body-md-strong'], margin_left=0.0, flex_shrink=0)
+    row = p.box(parent, 'OlrPlayerRow', ['row-direction-normal'], **EVEN)
+    for n in numbers:
+        p.module(row, SPECIAL.get(n, PLAYER), n, 'playerinstructiongroupid', width=ROOM - 20.0, margin_right=20.0 if n != P_BOX_DEPTH else 0.0, flex_shrink=0)
+
+
+@wide('Player instructions: both sides of the game on one card')
+def player_card(ctx):
+    """FM's card had a tab for each side, and a tile for each instruction that showed its value and opened a pop-up to change it. The
+    card stays FM's (what opens and closes it, its bar and its cross); in it are the player at the left and every instruction with
+    its choices in view, one click each. An instruction's name still opens FM's pop-up."""
+    p = Parts(ctx, P + 'sCard', start=1791018000); t = p.t
+    switch = _only([r for r in t.refs if _kind(t, r) == 'BindableSwitchElement'], 'switch'); phone = t.children(switch)[1]
+    old = t.children(switch)[0]; at = t.refs[switch]['data']['m_Children']
+    p.empty(switch, [old])
+    first = _data(t, _only(t.named('OptionalsDefaulter'), 'values'))['ValueVariables']
+    first.append({'m_name': 'isfullscreencard', 'm_scopeValue': {'m_serializedData': 'Bool|0|'}})
+    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow'], width=PLAYER_WIDE, height=PLAYER_HIGH, align_self='center',
+                     margin_top=None, margin_bottom=None, flex_grow=0, flex_shrink=0)
+    kids = t.refs[switch]['data']['m_Children']; kids.insert(0, kids.pop())
+    page = player_scope(p, p.sides(new, True, flex_grow=1), flex_grow=1)
+    head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_HIGH, margin_left=16.0, margin_right=64.0, flex_shrink=0)
+    _data(t, head)['pickingMode'] = 1; _data(t, head)['pickingMode_UxmlAttributeFlags'] = 1
+    two = either(p, head)
+    p.words(two, 'Player Instructions', HEAD, margin_left=0.0)
+    named = p.box(two, 'OlrFor', ['row-direction-normal'], align_items='center')
+    p.words(named, 'Instructions for', HEAD, margin_left=0.0, margin_right=0.0, white_space='nowrap')
+    p.text(named, 'person.name', HEAD, margin_left=5.0, margin_right=0.0, white_space='nowrap')
+    p.instance(head, UNDO, 'OlrUndo', flex_grow=1)
+    body = p.box(page, 'OlrPlayer', ['row-direction-normal'], margin_left=16.0, margin_right=16.0, margin_bottom=16.0, margin_top=4.0, **EVEN)
+    p.instance(p.box(body, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', width=374.0, flex_shrink=0, margin_right=12.0, **inset(12.0, 14.0)),
+               WHO, 'OlrWho', flex_grow=1)
+    right = p.box(body, 'OlrBothSides', **EVEN)
+    c = card(p, p.sides(right, True, flex_grow=3, flex_shrink=1, flex_basis=0.0), 'In Possession', row=False, flex_grow=1)
+    player_row(p, c, 'Movement', MOVEMENT); player_row(p, c, 'On the Ball', ON_THE_BALL); player_row(p, c, 'Passing and Crossing', PASSING)
+    c = card(p, p.sides(right, False, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_top=12.0), 'Out of Possession', row=False, flex_grow=1)
+    player_row(p, c, None, WITHOUT)
+    p.save(); return '17 instructions on one card'
+
+
+HEAD_HIGH = 36.0
+UNDO = ('TacticsPlayerInstructionsExtraButtons', 'e79cbb7d3e802674ca5fb72628f289cb')
+
+
+@wide('Player instructions: the role and who the instructions are for, one side of the game')
+def phase(ctx):
+    """FM's block for the player chosen: only the role and "Apply to" stay in it. Both are kept per side of the game, so it is shown twice"""
+    p = Parts(ctx, 'PlayerInstructionSelectedPlayerBlock_4x6', start=1791015000); t = p.t
+    root = t.children(p.root)[0]; kids = t.children(root)
+    apply_ = _only(t.named('ApplyToVisible'), 'apply'); role = next(k for k in kids if any((t.sd(t.refs[x]) or {'data': {}})['data'].get('DebugDisplay') == 'Active Role' for x in subtree(t, k)))
+    parts = [k for k in kids if t.sd(t.refs[k]) is None]                         # its parameters and names
+    p.empty(root, [k for k in kids if k not in (apply_, role, *parts)])
+    t.refs[root]['data']['m_Children'] = [{'rid': k} for k in (*parts, role, apply_)]; t.refs[root]['data']['m_Classes'] = []
+    p.empty(apply_, [k for k in t.children(apply_) if t.refs[k]['data'].get('m_TemplateAlias')])        # FM's line under it
+    t.refs[root]['data']['m_RuleIndex'] = -1; p.style.put(root, padding_left=0.0)
+    p.style.put(t.children(role)[1], width=236.0); p.style.put(apply_, margin_top=6.0)
+    p.save(); return 'role and "Apply to"'

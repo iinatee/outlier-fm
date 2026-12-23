@@ -1,6 +1,4 @@
-/* The frame around every screen: background, header, navigation and tooltips.
-   Selectors are FM27's own (templates GameWorldBackground, PrimaryNavigationBar, PrimaryNavigationBarGradient,
-   SecondaryNavigationBar; checked 12 Dec 2026). */
+/* The frame around every screen: background, header, navigation and tooltips. Selectors are FM27's own. */
 
 /* ---- Background: FM's picture behind every screen, hidden for the Outlier backdrop (see frame_backdrop_*). */
 #panel_root > BindableSwitchElement {
@@ -240,9 +238,8 @@
     background-color: var(--olr-hover-lit);
 }
 
-/* Menus (Nathan 21 Dec 23:07, "New style with details"): one panel, no box round each row; the row under the mouse lights
-   across the full width with a bright left edge. The 3px edge is always there (clear until lit), so nothing moves. Row
-   heights and text places are FM's own list pitches (30 for drop-downs, 32 for right-click and section menus). */
+/* Menus (Nathan 21 Dec 23:07, "New style with details"): no box round each row; the one under the mouse lights with a bright left
+   edge, which is always there, so nothing moves. Rows are as high as FM's own (30 in drop-downs, 32 in others). */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry,
 #navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default.navigation-dropdown-menu_item_base-default {

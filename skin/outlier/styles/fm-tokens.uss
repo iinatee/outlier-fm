@@ -1,6 +1,5 @@
-/* FM's own design tokens, pointed at Outlier's palette (theme.uss).
-   FM27 builds almost every surface, border and accent from these :root variables, so most of the look changes here.
-   Names and FM's values are from ui-styles_assets_default.bundle (AlwaysAppliedStyleSheet), FM27 after its 9 Dec 2026 update. */
+/* FM's own design tokens (:root variables of AlwaysAppliedStyleSheet, 9 Dec 2026), pointed at Outlier's palette in theme.uss: FM27
+   builds almost every surface, border and accent from them. */
 
 :root {
     /* ---- Surfaces. FM: ui-deep 13,14,17 / ui-base 22,24,29 / ui-soft 30,33,41 / ui-strong 46,49,56 */

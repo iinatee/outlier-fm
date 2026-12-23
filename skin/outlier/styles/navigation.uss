@@ -249,9 +249,8 @@
     align-items: center;
 }
 
-/* Search, the date and Continue keep their full size at the right end whatever stands left of them: the badge and name keep
-   theirs, and the tabs take what is between. Tabs that don't fit go into FM's own "more" menu. (0.10.20: up to 8 tabs beside
-   the bookmarks pushed Continue off the screen.) */
+/* Search, the date and Continue keep their full size at the right end, the badge and name at the left; the tabs take what is
+   between, and those that don't fit go into FM's own "more" menu. */
 #NavForegroundStyleSetter,
 #GlobalNavigationTutorialAnchor,
 #MainNavigationBar #SecondaryNavigationBarTabs {

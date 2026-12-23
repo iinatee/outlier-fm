@@ -21,9 +21,7 @@
     border-color: var(--olr-raised-2);
 }
 
-.frame-tactics-nav-menu.frame-tactics-nav-menu.frame-tactics-nav-menu,
-.tactics-collapsable-pitch-border.tactics-collapsable-pitch-border.tactics-collapsable-pitch-border,
-.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop {
+.tactics-collapsable-pitch-border.tactics-collapsable-pitch-border.tactics-collapsable-pitch-border {
     border-color: var(--olr-border);
 }
 
@@ -32,10 +30,12 @@
     --start-colour: var(--olr-raised-2);
     --end-colour: var(--olr-raised-2);
     background-color: var(--olr-raised-2);
+    border-color: var(--olr-border);
 }
 
 .tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop.tactics-pitch-visualiser-property-1-ip-oop {
     background-color: var(--olr-raised);
+    border-color: var(--olr-border);
 }
 
 .tactics-visualiser-pitch-preview.tactics-visualiser-pitch-preview.tactics-visualiser-pitch-preview {

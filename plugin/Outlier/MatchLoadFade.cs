@@ -134,6 +134,7 @@ internal static class MatchLoadFade
             TacticCheck.NewSave();   // 0.10.21
             OppShape.NewSave();   // 0.10.23
             PitchNames.NewSave();   // 0.10.23
+            InstructionData.NewSave();
             Faces.NewSave(opened);
         }
         catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }

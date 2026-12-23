@@ -634,7 +634,7 @@ def player_stats_categories(ctx):
     btn = [r for r in t.children(content) if r != vis]
     if len(btn) != 1: print('SKIP: Player Stats category: expand button not found'); return None
     _move(t, grp, content)
-    n += 1 + _tag(t, grp, 'wrap-buttons-mode', 'olr-ps-types') + _tag(t, btn[0], 'olr-ps-cat') \
+    n += 1 + _tag(t, grp, 'wrap-buttons-mode', 'olr-ps-types', 'olr-lit') + _tag(t, btn[0], 'olr-ps-cat') \
         + _tag(t, content, 'olr-ps-catbox') + _tag(t, vis, 'olr-hide')
     t.save()
 

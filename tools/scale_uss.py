@@ -187,8 +187,14 @@ def sheets():
     for prop, n, w, names in RULES:
         by.setdefault((prop, n, w), []).extend('.' + c for c in names.split())
     a.append('/* FM\'s classes that judge something in a fixed colour */')
+    both = {}            # a class for words and pictures alike is one rule, not two
     for (prop, n, w), sels in by.items():
-        a.append(',\n'.join(boosted(s) for s in sels) + ' { ' + f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""}); ' + '}')
+        if prop == TEXT: both[n, w] = [s for s in sels if s in by.get((TINT, n, w), ())]
+    for (n, w), sels in both.items():
+        for prop in (TEXT, TINT): by[prop, n, w] = [s for s in by.get((prop, n, w), ()) if s not in sels]
+        if sels: a.append(',\n'.join(boosted(s) for s in sels) + ' { ' + ' '.join(f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""});' for prop in (TEXT, TINT)) + ' }')
+    for (prop, n, w), sels in by.items():
+        if sels: a.append(',\n'.join(boosted(s) for s in sels) + ' { ' + f'{prop}: var(--olr-attr-{n}{"-" + w if w else ""}); ' + '}')
     more = {}
     for sel, prop, n, w in MORE: more.setdefault(sel, []).append(f'{prop}: var(--olr-{"attr" if isinstance(n, int) else "band"}-{n}{"-" + w if w else ""});')
     for sel, d in more.items(): a.append(boosted(sel) + ' { ' + ' '.join(d) + ' }')

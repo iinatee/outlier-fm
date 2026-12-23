@@ -1,0 +1,54 @@
+/* The instructions screens of Tactics (tactics.py). Sizes and places are values in the templates; only what FM makes when it fills
+   a list needs rules: a choice, a step, and the buttons for places on a pitch. The light under the mouse is .olr-lit's (rework). */
+.olr-ti .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: 24px;
+    min-height: 24px;
+    margin: 0 4px 2px 0;
+    padding: 0 8px;
+    border-width: 0;
+    border-radius: 3px;
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-ti .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o,
+.olr-ti .unity-radio-button-group__child-active.olr-ti-step.olr-ti-step.olr-ti-step {
+    background-color: var(--olr-action-strong);
+}
+
+.olr-ti .unity-radio-button-group__child-active .global-text-secondary.global-text-secondary.global-text-secondary {
+    color: var(--olr-text);
+}
+
+.olr-ti .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input {
+    display: none;
+}
+
+.olr-ti-steps .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.olr-ti .olr-ti-step.olr-ti-step.olr-ti-step {
+    height: 8px;
+    min-height: 8px;
+    margin: 0 5px 0 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 2px;
+    background-color: var(--olr-action);
+}
+
+.olr-ti-place .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button {
+    margin: 0;
+    padding: 0 4px;
+    justify-content: center;
+    align-items: center;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: rgba(14, 21, 29, 0.72);
+}
+
+.olr-ti-place .tactics-multiple-choice-option-button-selected .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button {
+    background-color: var(--olr-action-strong);
+}

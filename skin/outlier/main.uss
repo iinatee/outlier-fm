@@ -9,7 +9,7 @@
    new-game screens (startmenus.py). matchday.uss: half/full-time
    reports and the match-day screens (matchday.py). rework.uss: Set Pieces, Around The World, Fixture Schedule,
    Competitions, Youth Setup overview and Club Finances (rework.py). negotiation.uss: contract and transfer talks
-   (negotiation.py). navigation.uss: the page list down the left and the single top bar (navigation.py). scale*.uss: the red-to-green
+   (negotiation.py). tactics.uss: team and player instructions (tactics.py). navigation.uss: the page list down the left and the single top bar (navigation.py). scale*.uss: the red-to-green
    scale of attributes and statistics, written by tools/scale_uss.py. character.uss stays last. */
 @import url("styles/theme.uss");
 @import url("styles/fm-tokens.uss");
@@ -27,6 +27,7 @@
 @import url("styles/matchday.uss");
 @import url("styles/rework.uss");
 @import url("styles/negotiation.uss");
+@import url("styles/tactics.uss");
 @import url("styles/navigation.uss");
 @import url("styles/scale.uss");
 @import url("styles/scale-swatches.uss");

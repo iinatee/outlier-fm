@@ -246,9 +246,8 @@
   min-height: 132px;
 }
 
-/* v1.0 21:9: every analytics row fills the page (FM's full rows stopped 23 short, the short last row ~750 short): a row's
-   list view is at least the row (FM's inline grow 0 can't be beaten), FM's tiles grow (inline 1) up to 719.5 = two
-   columns above, so rows of 1-3 line up. Lists inside the tiles (zone maps) keep their own width (third rule) */
+/* v1.0 21:9: every analytics row fills the page: FM's tiles grow up to 719.5 (two columns above), so rows of 1-3 line up. Lists
+   inside the tiles (zone maps) keep their own width (third rule) */
 .olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view {
   min-width: 100%;
 }
