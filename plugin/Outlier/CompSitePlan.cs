@@ -107,6 +107,7 @@ internal static class CompSitePlan
     // A club's name: whole; else as FM shortens it; else smaller. (Nathan 23 Dec 00:32: "names should never appear cut off")
     internal static (string Text, float Size) NameFor(Named n, float w, float size, bool bold)
     {
+        w = w * 0.97f - 1;   // Wide is right to a pixel for names of broad letters ("Bayern München"): never to the last one
         float z = size;
         while (Wide(n.Name, z, bold) > w && z > size - 1.5f) z -= 0.5f;
         if (Wide(n.Name, z, bold) <= w) return (n.Name, z);
@@ -124,7 +125,7 @@ internal static class CompSitePlan
     private static Bx At(Bx p, float x, float mid, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1)
     {
         float z = size;
-        while (Wide(s, z, bold) > w && z > 7) z -= 0.5f;
+        while (Wide(s, z, bold) > w * 0.97f && z > 7) z -= 0.5f;
         return T(p, x, mid - z * 0.7f, w, s, z, ink, bold, align);
     }
     // Words that aren't a name of somebody: no smaller than can be read, then with dots, and whole in the tooltip
@@ -319,9 +320,9 @@ internal static class CompSitePlan
         {
             // his name at the size it fits at, an initial for the first name where even that is too long
             float z = 13.5f, room = nw - 24 - 8 - FaceIcon - 5;
-            while (z > 11.5f && Wide(l.Who.Name, z, l.Ours) > room) z -= 0.5f;
+            while (z > 11.5f && Wide(l.Who.Name, z, l.Ours) > room - 6) z -= 0.5f;
             string s = Fitted(l.Who.Name, room, z, l.Ours);
-            while (z > 8 && Wide(s, z, l.Ours) > room) z -= 0.5f;
+            while (z > 8 && Wide(s, z, l.Ours) > room - 6) z -= 0.5f;
             Player(b, at, mid, nw, l.Who, 24, z, l.Ours, l.Ours ? OurMan : Txt);
         }
     }
@@ -542,7 +543,7 @@ internal static class CompSitePlan
         {
             var r = rows[i]; var b = t.Add(new Bx { X = 14, Y = top + i * row, W = iw - 28, H = row });
             if (i > 0) Hair(b, 0, 0, iw - 28, 0.06f);
-            float mid = row / 2, ew = iw - 28, day = Math.Max(60, Wide(r.Day, 12) + 4);
+            float mid = row / 2, ew = iw - 28, day = Math.Max(60, Wide(r.Day, 12) + 10);
             Badge(b, 0, mid, 28, r.Team);
             var who = r.New.Is ? r.New : r.Old;
             float nw = ew - 38 - day, z = 13.5f;
