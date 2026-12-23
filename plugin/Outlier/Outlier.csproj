@@ -17,4 +17,12 @@
     <!-- 0.10.18: the start-up screen, before FM has a skin (BootScreen); drawn from the skin's own backdrop -->
     <EmbeddedResource Include="boot/*" LogicalName="Outlier.boot.%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- 0.10.23: every build is read for values the interop hands FM wrong, which kill the game without a word (tools/interop-check) -->
+  <Target Name="InteropCheck" AfterTargets="Build" Condition="'$(FmLibs)' != ''">
+    <MSBuild Projects="../../tools/interop-check/interop-check.csproj" Targets="Restore" Properties="Configuration=Release;InteropCheck=restore" RemoveProperties="FmLibs" />
+    <MSBuild Projects="../../tools/interop-check/interop-check.csproj" Targets="Build" Properties="Configuration=Release" RemoveProperties="FmLibs">
+      <Output TaskParameter="TargetOutputs" ItemName="InteropCheckTool" />
+    </MSBuild>
+    <Exec Command="dotnet &quot;@(InteropCheckTool)&quot; &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(FmLibs)&quot;" />
+  </Target>
 </Project>
