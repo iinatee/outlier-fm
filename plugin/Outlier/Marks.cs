@@ -163,7 +163,7 @@ internal static class Marks
         if (_box == null) return;
         if (!Wanted || _box.panel == null) { Drop(); return; }
         MarkPages.Tick(now);
-        if (!Rail.IsUp) { if (_menu != null) CloseMenu(); if (_edit != null) EndEdit(true); if (_down != null) EndDrag(); return; }     // a match, a page that fills the screen
+        if (!Rail.Beside) { if (_menu != null) CloseMenu(); if (_edit != null) EndEdit(true); if (_down != null) EndDrag(); return; }     // a match, a page that fills the screen
         if (_down != null) Held(now);
         if (_edit != null) Editing();
         if (_fitIn > 0 && --_fitIn == 0 && !Fit()) _fitIn = 10;

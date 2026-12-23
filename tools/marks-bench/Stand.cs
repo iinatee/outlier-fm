@@ -169,7 +169,7 @@ namespace Outlier
     internal static class Out { public static readonly List<string> Lines = new(); public static void Line(string s) => Lines.Add(s); }
     internal static class Settings { public static bool Yes = true; public static bool On(string k) => Yes; public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Fm { public static string Text(string s) => s; }
-    internal static class Rail { public static bool IsUp = true; public static string PageName = "Squad"; }
+    internal static class Rail { public static bool Beside = true; public static string PageName = "Squad"; }
     internal static class Tip
     {
         internal sealed class Info { public string Title; } public static readonly Dictionary<VisualElement, Func<Vector2, Rect, Info>> Tips = new();

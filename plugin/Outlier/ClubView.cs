@@ -273,7 +273,7 @@ internal sealed class ClubView
 
     private static TextElement Words(VisualElement into, Bx b)
     {
-        var l = b.Link is { Is: true } w ? NameLink(into, w.Raw, b.Text, b.Size, Hex(b.Ink), b.Bold, b.Ink) : Lbl(into, b.Text, b.Size, Hex(b.Ink), b.Bold);
+        var l = b.Link is { Is: true } w ? NameLink(into, Sheet.Linked(w.Raw, w.Name, b.Text), b.Text, b.Size, Hex(b.Ink), b.Bold, b.Ink) : Lbl(into, b.Text, b.Size, Hex(b.Ink), b.Bold);
         if (b.Narrow) l.AddToClassList("thematic-sm");
         var s = l.style;
         s.unityTextAlign = Anchor(b);

@@ -129,7 +129,8 @@ internal static class Rail
         if (!_told) { _told = true; Out.Line("rail: the page list is up; pages start beside it"); }
     }
 
-    internal static bool IsUp => _on;
+    // Pages stand beside the list (olr-railed): not in matches, team selection and full-screen pages.
+    public static bool Beside => _on;
     // The open main page, as the bar has it
     internal static string PageName
     {

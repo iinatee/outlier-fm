@@ -120,7 +120,7 @@ internal static class Program
         Click(Mid("Clicked away"), 1); Choose("Rename"); Run(0.1f); Field.text = "Lost"; _root.panel.focusController.focusedElement = null; Run(0.1f); Is(Field == null && InputManager.Held == 0 && Rows()[0] == "Lost 0", "keys given back when something else takes them");
         VisualElement.Steals = true; Click(Mid("Lost"), 1); Choose("Rename"); _root.panel.focusController.focusedElement = null; Run(2f); Is(Field == null && InputManager.Held == 0, "keys given back when the box never gets them"); VisualElement.Steals = false;
         Click(Mid("Lost"), 1); Choose("Rename"); Run(0.1f); Marks.Turned(new PanelHistoryManager(), 3); Is(Field == null && InputManager.Held == 0, "keys given back when the page changes");
-        Click(Mid("Lost"), 1); Choose("Rename"); Run(0.1f); Rail.IsUp = false; Run(0.1f); Is(Field == null && InputManager.Held == 0, "keys given back when the list goes"); Rail.IsUp = true; Run(0.3f);
+        Click(Mid("Lost"), 1); Choose("Rename"); Run(0.1f); Rail.Beside = false; Run(0.1f); Is(Field == null && InputManager.Held == 0, "keys given back when the list goes"); Rail.Beside = true; Run(0.3f);
 
         // category menu
         Click(Mid("Team"), 1); Is(string.Join("|", Choices()) == "Team|Bookmark this page here|No page is open|Rename|Move up|Move down|Delete category|Its bookmarks go to Season|New category below", "category menu: " + string.Join("|", Choices())); Save_("menugroup");

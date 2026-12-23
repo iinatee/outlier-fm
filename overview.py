@@ -238,7 +238,8 @@ def _playing_time(b, parent, second=False):
 def _home_grown(b, row, team, words=True):
     """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words are asked for first; they
     are in FM's tables but in none of its templates, so they have a plain answer behind them. Its date (HomeGrownDueDateString)
-    is not used: only a few players have one, so it was never seen running, and nothing in FM's files says what kind of value it is"""
+    is not used: only a few players have one, so it was never seen running, and nothing in FM's files says what kind of value it is. In the pop-up the days stand
+    without the word: it was cut there"""
     n = b.names(row, HALF, team=team); rule = 'person.HomegrownCurrentRule.'; label = 'Home-grown'
     def is_at(parent, k): return b.count(parent, rule + 'HomegrownCurrentProgressStatus', 2, k)
     rest, done = is_at(n, 0)
@@ -248,7 +249,7 @@ def _home_grown(b, row, team, words=True):
     else: plain = done
     b.cell(plain, label, 'Yes', values=(), second=True)
     rest, soon = is_at(rest, 1)
-    b.cell(soon, label, '[%number#1] / [%number#2] days', values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
+    b.cell(soon, label, '[%number#1] / [%number#2]' + ' days' * words, values=[rule + 'NationEligibilityDaysGone', rule + 'DaysToNationEligibility'], second=True)
     rest, no = is_at(rest, 2)
     b.cell(no, label, 'No', values=(), second=True); b.cell(rest, label, 'Not known', SOFT, values=(), second=True)
 
@@ -337,8 +338,8 @@ def profile(ctx):
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
     about = b.box(body, 'olr-ov-about', 'align-self-stretch')
     ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), max_width=124.0, margin_top=4.0)
-    for path in ('person.Personality', 'person.Height', 'person.Footedness.PreferredFootString'):
-        ink.put(b.text(about, path, 'body-md', SOFT), max_width=124.0, margin_top=1.0)
+    for line in (b.text(about, 'person.Personality', 'body-md', SOFT), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
+                 b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0)
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
     ink.put(_only(_instances(t, 'PersonPicture'), 'picture'), width=99.0, height=126.0)
     _, has = b.when(body, 'hasContract', 'flex-no-shrink-class', 'olr-ov-fit', inner=())
