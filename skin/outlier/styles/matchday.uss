@@ -259,3 +259,11 @@
 /* B59 Nathan 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
 #AwayTeamFormationAdaptive .olr-fa-row.olr-fa-row { flex-direction: row-reverse; }
 #AwayTeamFormationAdaptive #PlayerTableAdaptive.margin-left-global-gap-huge { margin-left: 0; margin-right: 32px; }
+
+/* Squad bar during a match (matchbars.py): the rating's number in its colour, and no face for a mood that says nothing */
+.olr-verdict-text-worse1 > .olr-sq-rate { color: var(--olr-band-low); }
+.olr-verdict-text-even > .olr-sq-rate { color: var(--olr-band-middle); }
+.olr-verdict-text-better1 > .olr-sq-rate { color: var(--olr-band-good); }
+.olr-verdict-text-better2 > .olr-sq-rate { color: var(--olr-band-top); }
+.olr-sq-mood.scaling-icons-body_language_neutral_normal,
+.olr-sq-mood.scaling-icons-body_language_neutral_calm { display: none; }
