@@ -75,6 +75,13 @@ internal static class Census
     private static int _walksAgeSkipped;
     private static int GameGc() { try { return Il2CppSystem.GC.CollectionCount(0); } catch { return -1; } }
 
+    // The first element of this name on any of FM's panels
+    public static VisualElement Find(string name)
+    {
+        foreach (var r in Roots) if (r.Q(name, (string)null) is { } e) return e;
+        return null;
+    }
+
     public static void Seen(VisualElement e)
     {
         if (e == null) return;

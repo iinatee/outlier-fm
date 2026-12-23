@@ -305,17 +305,22 @@ def header(ctx):
     score = _only(t.named('SIVisible_MatchStatePeriod_ABSOLUTE'), 'score'); stats, dugout = _only(t.named('stats-visible'), 'stats'), _only(t.named('fmc-dugout-platform-visible'), 'dugout')
     play = _only((r for r in t.named('MatchPlaybackControls') if _parent(t, r) == top), 'playback')
     ink.put(top, margin_top=13.0, margin_bottom=11.0, min_height=BAR, align_items='flex-start'); ink.put(score, top=0.0)
-    right = b.box(top, 'row-direction-normal', name='OlrMatchRight', at=t.children(top).index(stats)); _frame(ink, right)
-    for r in (stats, dugout, play): _move(t, r, right)
+    right = b.box(top, 'row-direction-normal', name='OlrMatchRight', at=t.children(top).index(stats) + 1); _frame(ink, right)
+    # the figures' button comes and goes with every highlight: in a frame of its own beside the others, which stay where they are
+    for r in (dugout, play): _move(t, r, right)
     ink.put(play, margin_left=0.0, align_self='stretch', align_items='stretch', flex_shrink=0)
     for r in (stats, _only(t.named('stats-button-state'), 'stats state'), dugout): ink.put(r, align_items='stretch', align_self='stretch', flex_shrink=0, flex_grow=1, margin_left=0.0)
     # FM's class for a button that stands alone gives way to the one for a part of a bar, with its hover colour
     for n, c in (('stats-button', ['buttons-button-base-default', 'button-size-medium']), ('fmc-dugout-button', ['buttons-button-base-default', 'button-size-medium', 'buttons-me-menu-controls-base', 'margin-right-global-gap-small'])):
         r = _only(t.named(n), n); _swap(t, r, c, ['buttons-me-menu-controls-base--position-middle'])
-    _segments_of(t, ink, right)
+    for r in (stats, right): _segments_of(t, ink, r)
+    _frame(ink, stats, flex_grow=0, align_self='flex-start', margin_right=10.0); _segment(ink, _only(t.named('stats-button'), 'stats button'), last=True)
     for n in ('stats-button', 'fmc-dugout-button'): ink.put(_only(t.named(n), n), flex_grow=1)
     side = _only((r for r in t.refs if _kind(t, r) == 'SISafeAreaElement' and t.children(r) and _only_named(t, r, 'buttons-ME-event-banner-default')), 'what opens under the buttons')
     ink.put(side, top=BAR + 30.0)
+    # nothing can be changed during a replay: FM halves the bar and lays a grey box over it each time. The parts' words grow dim, no more
+    _set(t, _only(t.named('CanModifyTacticsEnabled'), 'bar'), IgnoreDisabledOpacity=1)
+    grey = t.children(_only(t.named('sivisible_displayedifshowreplay'), 'cover'))[0]; _swap(t, grey, ['match_disabled_not_live_background'])
     ink.save(); t.save(); return True
 
 

@@ -86,6 +86,19 @@ public class MatchDayPlanTests
     }
 
     // In a match FM's units are smaller: the same page larger, every part of it by as much
+    // Nathan 23 Dec 22:34 on 0.19.0: "Team talk is unreactive then disappears." What was pressed is lit at once and nothing else can be said until FM is on
+    [Fact]
+    public void WhatWasSaidIsLitAndCannotBeSaidTwice()
+    {
+        Bx Page(string kind) => MatchDays.Pages(2258, 891).Single(p => p.Item1 == kind).Item2;
+        static bool Says(Bx b) => b.Do != null && b.Do.StartsWith("say:opt");
+        // an interview has one answer to a question; in a talk FM greys out what it no longer takes, and only that
+        Assert.DoesNotContain(All(Page("day-i-after")), Says);
+        var said = All(Page("day-t-after")).Single(b => b.Kids != null && b.Kids.Any(k => k.Text == "You said"));
+        Assert.DoesNotContain(All(said), Says);
+        foreach (string kind in new[] { "day-t-roda", "day-i-roda" }) Assert.Contains(All(Page(kind)), Says);
+    }
+
     [Fact]
     public void APageCanBeDrawnLarger()
     {

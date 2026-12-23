@@ -494,7 +494,7 @@ internal static class OppReport
         for (int i = 0; i < e.hierarchy.childCount; i++) if (Says(e.hierarchy[i], title, depth + 1)) return true;
         return false;
     }
-    private static string Plain(string s)
+    internal static string Plain(string s)
     {
         if (string.IsNullOrEmpty(s)) return "";
         return ClubRead.Said(ManagerPlan.Prose(s.IndexOf('\x02') >= 0 ? s : Fm.Text(s)).Replace("\n", " "));
