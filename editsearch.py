@@ -139,14 +139,17 @@ def condition(ctx):
     for word, c in (('And', 'olr-es-and'), ('Or', 'olr-es-or')):
         w = p.says(both, word, ['body-sm', 'global-text-secondary', c], **EVEN, text_align='middle-center'); _set(t, w, pickingMode=1)
     # its name whole, over two lines if it is long
-    name = _only(t.children(p['condition-name-visible']), 'name'); _dress(t, name, []); p.put(name, width=230.0 if wide else 142.0, **ACROSS, margin_right=10.0 if wide else 6.0)
+    name = _only(t.children(p['condition-name-visible']), 'name'); _dress(t, name, []); p.put(name, width=230.0 if wide else 150.0, **ACROSS, margin_right=10.0 if wide else 6.0)
     _dress(t, p['condition-name-text'], ['body-md-strong', 'global-text-primary'])
     p.put(p['condition-name-text'], flex_shrink=1, white_space='normal', max_height=36.0, overflow='hidden', **outset())
     if not wide: p.put(p['condition-name-text'], font_size=12.0)         # "Minimum Fee Release Clause (Domestic Clubs)" in two lines
+    if not wide:                                                          # an amount to an amount, and the arrows and bin still beside it
+        p.put(p['condition-name-visible'], width=156.0, flex_shrink=100); p.put(name, width=None, flex_grow=1)      # the name gives way first
+        for r in [_only(t.children(p['compare-flag-visible']), 'compare'), p['combobox-frame-1'], p['combobox-frame-2'], *t.named('cash-list-frame')]: p.put(r, margin_right=3.0)
     if not wide: _dress(t, p['and-text'], ['body-md']); p.put(p['and-text'], **outset(margin_right=6.0))
     # at its end: the arrows, the bin
     end = p['divider-delete-container']; p.drop(*_instances(t, 'layout-divider-solid-vertical'))
-    p.to(end, p['change-order-visible'], at=0, margin_right=6.0); p.put(end, align_items='center')
+    p.to(end, p['change-order-visible'], at=0, margin_right=6.0); p.put(end, align_items='center', flex_shrink=0)
     p.save(); return 'its two words beside each other'
 
 
@@ -207,7 +210,7 @@ def chosen(ctx):
     p.to(frame, names); _dress(t, names, [])
     p.put(names, **EVEN, flex_direction='row', align_items='stretch', justify_content='flex-start', background_color=CARD, **around(1.0, EDGE, 8.0))
     heads = {}
-    for k, share in (('conditions', 145 if ctx.aspect == '21:9' else 141), ('attributes', 100)):
+    for k, share in (('conditions', 145 if ctx.aspect == '21:9' else 155), ('attributes', 100)):
         half = p.new(names, 'Olr' + k.capitalize(), flex_grow=share, flex_shrink=1, flex_basis=0.0, min_width=0.0, flex_direction='column', align_items='stretch', **inset(12.0, 16.0))
         heads[k] = h = p.new(half, **ACROSS, height=32.0, flex_shrink=0)
         p.to(h, said[k]); _dress(t, said[k], GROUP); p.put(said[k], flex_shrink=0, **outset(margin_right=14.0))
