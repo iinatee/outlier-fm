@@ -110,6 +110,8 @@ public class OwnRuleTests
     {
         Assert.Equal("None", OwnRule.Clubs("0").Text); Assert.Equal("3", OwnRule.Clubs("3").Text); Assert.Equal("None", OwnRule.Clubs("None").Text);
         Assert.Equal(OwnRule.Tone.Bad, OwnRule.Missed("22%")); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed("20%")); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed(""));
-        Assert.Equal(13, OwnRule.Area("13")); Assert.Equal(13, OwnRule.Area("12.6")); Assert.Equal(0, OwnRule.Area("-")); Assert.Equal(0, OwnRule.Area("0")); Assert.Equal(20, OwnRule.Area("20"));
+        Assert.Equal(13, OwnRule.Area("13", "Defending")); Assert.Equal(14, OwnRule.Area("13.5", "")); Assert.Equal(13, OwnRule.Area("13,458", "")); Assert.Equal(20, OwnRule.Area("20", "20"));
+        Assert.Equal(9, OwnRule.Area("", "9")); Assert.Equal(9, OwnRule.Area("9000", "9"));
+        foreach (var no in new[] { "", null, "-", "0", "Defending", "fraction#1", "21", "13458" }) Assert.Equal(0, OwnRule.Area(no, no));
     }
 }

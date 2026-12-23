@@ -73,7 +73,7 @@ COLUMNS = {
                    {'one': ('binding.nonpenaltyexpectedgoalsper90.propertyvalue', 0),
                     'two': ('binding.expectedassistsper90.propertyvalue', 0)}),
 }
-COLUMNS.update({f'olr-area-{k}': (h, fm, '', 0, 'area', {'player': ('binding', PERSON), 'area': (SPIDER + p, 0)})
+COLUMNS.update({f'olr-area-{k}': (h, fm, '', 0, 'area', {'player': ('binding', PERSON), 'area': (SPIDER + p, PAIR)})
                 for k, (h, fm, p) in AREAS.items()})
 
 # ---------------------------------------------------------------- the views
@@ -330,7 +330,11 @@ def cells(ctx):
     c = Cell(ctx, b, CELLS['area'][0], 'player', 'area')
     none, there = c.if_there('player.HasFullKnowledgeOfPlayerAttributes')
     b.words(none, '-', 'body-md', 'global-text-secondary')
-    _set(c.t, b.words(there, '[%fraction#1-1.0]', 'body-md-strong', 'content-no-wrap', values=('area',)), name=SHOWN, pickingMode=1); done.append(c)
+    _set(c.t, b.words(there, ' ', 'body-md-strong', 'content-no-wrap'), name=SHOWN, pickingMode=1)
+    # FM's DisplayValuePair (its code, 23 Dec): asked for as a plain fraction it showed "fraction#1" (0.19). Which of the two holds the
+    # figure, whole or not, its code doesn't say: the plugin takes the one that is 1 to 20
+    for k, p in (('number', 'PropertyValue'), ('said', 'DisplayValue')): c.unseen(there, 'olr-in-' + k, b.text(there, 'area.' + p))
+    done.append(c)
     # two figures and their sum
     c = Cell(ctx, b, CELLS['sum'][0], 'one', 'two'); c.shown()
     for k in ('one', 'two'):
