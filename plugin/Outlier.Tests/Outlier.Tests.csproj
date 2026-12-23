@@ -17,6 +17,7 @@
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/RailRest.cs" Link="Plugin/RailRest.cs" />
+    <Compile Include="../Outlier/BarTabsRule.cs" Link="Plugin/BarTabsRule.cs" />
     <Compile Include="../Outlier/RailCards.cs" Link="Plugin/RailCards.cs" />
     <Compile Include="../Outlier/MarkBook.cs" Link="Plugin/MarkBook.cs" />
     <Compile Include="../Outlier/PageTable.cs" Link="Plugin/PageTable.cs" />
