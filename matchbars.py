@@ -32,7 +32,7 @@ SINGLE_T = b'SI.VisualScripting.SingleVisualArg'
 
 # the squad bar, for his screen and for 16:9
 SQUAD = {'21:9': dict(man=132, sub=104, side=132.0, high=126.0, face=48.0, left=9.0),
-         '16:9': dict(man=112, sub=92, side=124.0, high=122.0, face=40.0, left=7.0)}
+         '16:9': dict(man=110, sub=86, side=124.0, high=122.0, face=40.0, left=7.0)}
 
 
 def _round(r): return {f'border_{c}_radius': r for c in CORNERS}
@@ -241,10 +241,10 @@ def _segment(ink, r, last=False, wide=17.0):
             **_round(0.0), **_pad(0, wide), **_gap())
 
 
-def _segments(t, ink, size=21.0, icon=24.0):
+def _segments(t, ink, size=21.0, icon=24.0, wide=17.0):
     """every part of a bar in template t, with its words and its icon larger"""
     parts = [r for r in t.refs if set((t.refs[r].get('data') or {}).get('m_Classes') or []) & set(SEGMENTS)]
-    for r in parts: _segment(ink, r, last=any(c.endswith('trailing') for c in t.refs[r]['data']['m_Classes']))
+    for r in parts: _segment(ink, r, any(c.endswith('trailing') for c in t.refs[r]['data']['m_Classes']), wide)
     for r in list(t.refs):
         cls = (t.refs[r].get('data') or {}).get('m_Classes') or []
         if _in_tip(t, r): continue
@@ -258,7 +258,7 @@ def _segments(t, ink, size=21.0, icon=24.0):
 @patch(MATCH, 'Match > Menu bar: Tactics, Instructions, mentality, Shouts and Tweaks in one bar')
 def menu_bar(ctx):
     t = _open(ctx, 'MatchUITacticalOptions'); ink = Inline(ctx, t); bar = _only(t.named('Left-part'), 'bar')
-    _frame(ink, bar); parts = _segments(t, ink)
+    _frame(ink, bar); parts = _segments(t, ink, wide={'21:9': 17.0, '16:9': 11.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
     if len(parts) != 7: raise Unexpected(f'{len(parts)} parts')
     lead, orders = _only(t.named('tactic'), 'Tactics'), _only(t.named('instructions'), 'Instructions')
     for r in (t.children(lead)[0], next(r for r in t.with_class('game-concepts-match-preperation_small'))): ink.put(r, margin_right=9.0)

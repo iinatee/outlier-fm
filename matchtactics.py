@@ -263,6 +263,7 @@ def table(ctx):
     d = host.refs[place]['data']; d['m_TemplateAlias'] = TWIN[0]; d['m_Classes'] = list(d['m_Classes']) + ['olr-mt']
     given = host.sd(host.refs[place])['data']; given['templateId'] = TWIN[0]
     host.tt['m_Usings'].append(dict(copy.deepcopy(host.tt['m_Usings'][0]), alias=TWIN[0], path=TWIN[1]))
+    host.tt['m_Usings'].sort(key=lambda u: u['alias'])         # FM looks a template up by halves: out of order it finds none
     over = _only((x['data'] for x in (host.refs[o['m_SerializedData']['rid']] for o in d['m_SerializedDataOverride']) if 'RowElementAsset' in x['data']), 'what the table is given')
     over['FixedElementSize'] = ROW; over['FixedElementSize_UxmlAttributeFlags'] = 1; host.save()
     return f'{ROW} a row'

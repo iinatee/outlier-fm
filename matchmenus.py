@@ -23,7 +23,7 @@ from tactics import Parts
 # FM's templates for telephones that hold ours, with the number FM's catalogue knows them by (as in tactics.py)
 SHOUT_SAYS = ('TacticsInstructionsOutOfPossessionTile_Phone_4x4', '9b0e870dd411b6b4caa182d9eed9b74d')
 TWEAK_SAYS = ('TacticsInstructionsInPossessionTile_Phone_4x4', '10eddc65262b39d4db26941e384c6a2c')
-SHOUTS = dict(wide=916.0, list=373.0, row=64.0, rows=6, head=66.0)
+SHOUTS = dict(wide=916.0, list=373.0, row=64.0, rows=6, head=66.0, one=566.0, acts=236.0)      # one: how high the page for single players is; acts: what can be said to them, before it is drawn larger
 TWEAKS = dict(wide=1516.0, row=60.0, head=66.0, name=50.0, says=244.0)
 # the tweaks by FM's numbers (its TacticalTweak), in the order they are drawn
 GROUPS = (('With the ball', (5, 1, 6, 7, 9, 10, 20)), ('Without the ball', (13, 12, 8, 11, 0)), ('Late in the match', (2, 3, 4)))
@@ -137,16 +137,24 @@ def _grown(t, b, ink, holder, wide, high, by=1.434):
 
 @patch(MATCH, 'Shouts: the menu, with what each shout is for beside them')
 def shouts(ctx):
-    z = SHOUTS; t = _open(ctx, 'TacticalShoutsPanelContent'); b = Build(ctx, t); b.uid = UID + 2100; ink = Inline(ctx, t); high = z['head'] + z['row'] * z['rows'] + 3
+    z = SHOUTS; t = _open(ctx, 'TacticalShoutsPanelContent'); b = Build(ctx, t); b.uid = UID + 2100; ink = Inline(ctx, t); high = z['row'] * z['rows']
     box = _only((r for r in t.refs if _kind(t, r) == 'ComponentElement'), 'panel'); own = [x['data'] for x in t.R if 'BindingVariablesComponent/' in x['type']['class']]
     v = _only(own, 'names')['ValueVariables']; new = copy.deepcopy(v[0]); new['m_name'] = 'olrshout'; new['m_scopeValue']['m_serializedData'] = 'Int|-1|'; v.append(new)
-    _panel(t, ink, box, z['wide'], high); _tabs(t, ink, z['head'], z['wide'])
-    team, rows = _only(t.named('TeamTabContent'), 'team'), _only(t.named('TeamTweaksList'), 'shouts'); ink.put(team, flex_direction='row', align_items='stretch')
+    _panel(t, ink, box, z['wide'], None); _tabs(t, ink, z['head'], z['wide'])
+    team, rows = _only(t.named('TeamTabContent'), 'team'), _only(t.named('TeamTweaksList'), 'shouts'); ink.put(team, flex_direction='row', align_items='stretch', height=high, flex_grow=0)
     _set(t, rows, FixedElementSize=z['row']); t.add_class(rows, 'non-alternating-list'); ink.put(rows, width=z['list'], flex_grow=0, flex_shrink=0)
     pane = b.box(team, name='OlrShoutPane'); ink.put(pane, flex_grow=1, border_left_width=1.5, border_left_color=SEAM)
     _hint(b, ink, pane, 'Point at a shout to see when it helps.')
     ink.put(_list(ctx, t, pane, b._id(), 'tactic.TouchlineShouts', SHOUT_SAYS, 'OlrShoutsAgain'), position='absolute', left=0.0, top=0.0, right=0.0, bottom=0.0)
-    _grown(t, b, ink, _only(t.named('IndividualTabContent'), 'individual'), z['wide'] - 3, z['row'] * z['rows'])
+    # single players: all eleven in view, what can be said to them beside them instead of under the list, which it left three rows
+    one = _only(t.named('IndividualTabContent'), 'individual'); ink.put(one, height=z['one'], flex_grow=0, **_pad(0)); _grown(t, b, ink, one, z['wide'] - 3, z['one'])
+    table, acts = _only(t.named('InMatchTable'), 'players'), _only(t.named('ShoutActionsAvailable'), 'what can be said'); both = _parent(t, table)
+    line = b.box(both, 'row-direction-normal', name='OlrShoutPlayers'); ink.put(line, flex_grow=1, flex_basis=0.0, align_items='stretch', min_height=0.0)
+    _move(t, table, line); ink.put(table, flex_basis=0.0, min_width=0.0)
+    side = b.box(line, name='OlrShoutActs'); ink.put(side, width=z['acts'], flex_shrink=0, border_left_width=1.0, border_left_color=SEAM)
+    r = b.words(side, 'Pick one or more players, then what to say to them.', SOFT); ink.put(r, font_size=14.5, white_space='normal', position='absolute', left=14.0, right=14.0, top=12.0, **PLAIN)
+    _move(t, acts, side); ink.put(acts, flex_grow=1); ink.put(_only(t.named('HasSelectedPlayers'), 'players picked'), flex_grow=1)
+    ink.put(_only(t.named('SpeakToRemapper'), 'names'), flex_grow=1, background_color=PANE, **_gap(), **_pad(6, 6))
     ink.save(); t.save(); return True
 
 

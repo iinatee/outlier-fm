@@ -82,10 +82,15 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # inside, the page is 698 elements where 0.12.0's was 710, and the player's card 459 where it was 448.
 # playerviews.py: five table cells no table or page of FM's uses, so nothing of FM's gains anything: a cell is 6 to 13 elements where
 # FM's own cell with the position over the role is 12, and is only made in a view with its column.
+# matchdata.py: the paused match on one page, over a file of FM's that nothing shows, in place of the grid with its ten tiles (a frame,
+# head and menu each) that OverviewPrototype had: made when a match is paused or over, not while it is played. matchmenus.py and
+# matchtactics.py: a tweak's row stands once in its group instead of once with a pop-up of its own, and the table on Tactics is FM's page
+# with its foot written out, in place of that page.
 REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
             'PlayerAbilityCellWithBorder': 3, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
-            'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7}
+            'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
+            'PassMaps_BlockPhone': 455, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
