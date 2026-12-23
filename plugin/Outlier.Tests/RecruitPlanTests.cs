@@ -225,7 +225,8 @@ public class RecruitPlanTests
         Assert.False(Shows(w, new Filter { MinMins = 900 }));
         Assert.False(Shows(w, new Filter { Listed = 1 }));
         Assert.True(Shows(w, new Filter { Listed = 2 }));
-        Assert.False(Shows(w, new Filter { Only = new HashSet<string> { "b" } }));
-        Assert.True(Shows(w, new Filter { Only = new HashSet<string> { "a" } }));
+        w.No = 7;
+        Assert.False(Shows(w, new Filter { Only = new HashSet<int> { 8 } }));
+        Assert.True(Shows(w, new Filter { Only = new HashSet<int> { 7 } }));
     }
 }

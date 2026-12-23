@@ -18,8 +18,8 @@ namespace Outlier;
 // their position, coloured by their percentile among the position's players in their own league. Beside the list the player
 // clicked: pizza, best and weakest, players alike, and a comparison with another.
 //
-// A switch beside FM's Quick Filters and Edit Search turns between FM's page and this one; FM's page is only hidden, and stays bound, so its Edit
-// Search and Quick Filters work on this list too: when they change FM's list, the players here are the ones in both.
+// A switch beside FM's Quick Filters and Edit Search turns between FM's page and this one; FM's page is only hidden, and stays bound, so its
+// filters work on this list too: while one is set, the players here are the ones in both (RecruitSearch).
 // Figures and facts are read ahead (RecruitStore). Only the rows on screen are made. The buttons that act on a player are
 // FM's own Actions menu for them; Outlier itself only reads.
 //
@@ -53,7 +53,6 @@ internal static partial class RecruitData
     private static readonly Filter F = new();
     private static League.Template _as;           // "Score as": another position's or a role's weights; null: the player's own
     private static (Col Col, int At, bool Down) _by = (Col.Score, 0, true);
-    private static bool _search;                  // only the players in FM's own search
     private static Who _me, _other;               // the player beside the list; the one compared with
     private static bool _comparing;
 
@@ -65,18 +64,13 @@ internal static partial class RecruitData
     private static int _listN = -1;
     private static bool _listKnown;
     private static float _mountedAt, _goneAt = -1f, _look;
-    private static readonly HashSet<string> Found = new();             // the players in FM's search, by Id
-    private static Il2CppSystem.Collections.IList _from;               // FM's rows whose names are still to be asked, from _next on
-    private static int _next;
-    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> NameHandles = new();
     private static bool _said, _bySight;
     private static float _playersAt;               // since when the page shows the players and waits for its place; -1 = not
-    private static int _named, _nameAsks;
-    private static float _namedAt;
 
     // Outlier's
     private static VisualElement _bar, _page, _side, _title, _heads, _menu, _catcher;
     private static ScrollView _view;
+    private static Label _none;
     private static List<Column> _cols = new();
     private static List<Who> _rows = new();
     private static readonly Dictionary<Who, Line> Made = new();
@@ -177,6 +171,7 @@ internal static partial class RecruitData
     {
         if (_bar != null) return;
         var filters = _root.Q(Filters, (string)null);
+        _clear = filters?.Q("clear-filter-enabled", (string)null)?.TryCast<SIEnabled>();
         _frame = filters?.Q("clear-filter-enabled", (string)null)?.hierarchy.parent?.hierarchy.parent;     // "Filters" at the left, FM's three buttons at the right
         if (_frame == null)
         {
@@ -214,6 +209,7 @@ internal static partial class RecruitData
         Hidden.Clear();
         _page?.RemoveFromHierarchy();
         ClearPage();
+        if (!Open) Stop();
         if (Open)
         {
             if (!_stood && _upAt < 0) Kept(Trying);
@@ -228,6 +224,7 @@ internal static partial class RecruitData
             _page.style.flexDirection = FlexDirection.Row; _page.style.flexGrow = 1; _page.style.flexBasis = 0; _page.style.minHeight = 0;
             _root.hierarchy.Add(_page);
             // as it was on the last visit; put right at once if the window changed
+            FiltersNow(Time.realtimeSinceStartup);
             if (_lastW > 0) { _w = _lastW; _h = _lastH; Build(); Draw(Time.realtimeSinceStartup, true); }
         }
         Bar();
@@ -244,7 +241,7 @@ internal static partial class RecruitData
 
     private static void ClearTable()
     {
-        _view = null; _title = _heads = null;
+        _view = null; _title = _heads = null; _none = null;
         Made.Clear(); OnScreen.Clear(); Keep.Clear(); HeadKeep.Clear();
         RecruitStore.First = null;
     }
@@ -265,8 +262,8 @@ internal static partial class RecruitData
         foreach (var e in new[] { _bar, _page, _own }) try { e?.RemoveFromHierarchy(); } catch { }
         ClearPage();
         BarKeep.Clear();
-        Fm.Release(NameHandles); _from = null;
-        Lists.Clear(); _list = IntPtr.Zero; _listN = -1; _listKnown = false; _search = false;
+        Stop(); Fms.Opened(); _clear = null;
+        Lists.Clear(); _list = IntPtr.Zero; _listN = -1; _listKnown = false;
         _root = _frame = _head = _own = _bar = null; _ruler = _rulerB = null; _rulerN = null;
         RecruitStore.ScopeGone();
     }
@@ -282,7 +279,7 @@ internal static partial class RecruitData
     {
         Drop();
         _me = _other = null; _comparing = false; _left = null;
-        Found.Clear();
+        Fms.Reset(); F.Only = null;
         RecruitStore.NewSave();
     }
 
@@ -300,7 +297,7 @@ internal static partial class RecruitData
             if (!here)
             {
                 // off the screen: FM may bring the same page back, so it is kept for a while as it is
-                if (_goneAt < 0) { _goneAt = now; CloseMenu(); }
+                if (_goneAt < 0) { _goneAt = now; CloseMenu(); Stop(); }
                 else if (now - _goneAt > 20f) Drop();
                 return;
             }
@@ -320,7 +317,7 @@ internal static partial class RecruitData
                 return;
             }
             if (RecruitStore.Broken) { _left = _root; Drop(); return; }
-            Names(now);
+            Reading(now);
             if (now >= _look) { _look = now + 0.25f; Look(now); }
             if (_page != null) Draw(now, false);
         }
@@ -337,27 +334,15 @@ internal static partial class RecruitData
                 var found = _root.Query<VisualElement>(nm, (string)null).ToList();
                 for (int i = 0; i < found.Count; i++) if (found[i].TryCast<StreamedListView>() is { } l) { Lists.Add(l); RecruitStore.ScopeOf(l); }
             }
-        Il2CppSystem.Collections.IList rows = null;
-        int n = 0;
-        foreach (var l in Lists)
+        var (_, rows, n) = FmList();
+        if (rows != null && (rows.Pointer != _list || n != _listN) && !Fms.Busy)
         {
-            Il2CppSystem.Collections.IList r = null;
-            try { r = l.SourceData; } catch { }
-            if (r != null && Fm.N(r) >= n) { rows = r; n = Fm.N(r); }
-        }
-        if (rows != null && (rows.Pointer != _list || n != _listN))
-        {
-            bool changed = _listKnown && _listN > 0 && n != _listN;
             _list = rows.Pointer; _listN = n;
-            if (!_listKnown) { _listKnown = true; Note($"FM's search list read: {n} players"); }
+            if (!_listKnown) { _listKnown = true; Note($"FM's search list read: {n} players ({Page()}, Clear {(_clear == null ? "not found" : _clear.Value ? "lit" : "grey")})"); }
             RecruitStore.Places(rows);
-            // changed while the data list is up: by its Edit Search or a quick filter, so it goes for this list too
-            if (changed && Open && now - _mountedAt > 1.5f) _search = true;
-            Take(rows, n);
-            _dirty = true;
-            if (Open) Bar();
         }
         if (!Open) return;
+        Filters_(rows, n, now);
         // shortlisted or scouted from the button: seen a moment later
         if (_me != null && now - _againAt > 4f) { _againAt = now; RecruitStore.Again(_me); }
         foreach (var e in Hidden) if (e.style.display.keyword == StyleKeyword.Null || e.style.display.value != DisplayStyle.None) e.style.display = DisplayStyle.None;
@@ -366,44 +351,6 @@ internal static partial class RecruitData
         if (Math.Abs(w - _w) <= 2 && Math.Abs(h - _h) <= 2) return;
         _w = _lastW = w; _h = _lastH = h;
         Build();
-    }
-
-    // The players in FM's search, by the link in their name (asked only while the list is up)
-    private const int MostNames = 20000;
-
-    private static void Take(Il2CppSystem.Collections.IList rows, int n)
-    {
-        Fm.Release(NameHandles); Found.Clear();
-        _named = _nameAsks = _next = 0;
-        _from = n <= MostNames ? rows : null;
-        if (_from == null) _search = false;
-    }
-
-    private static void Names(float now)
-    {
-        if (!Open || !_search) return;
-        if (_from != null)
-        {
-            long until = Idle.ForPage(3.0);
-            do
-            {
-                if (_next >= _listN) { _from = null; break; }
-                if (Fm.AsTyped(_from[_next++]) is not { } p) continue;
-                _nameAsks++;
-                NameHandles.Add(Fm.Request(p, "Name", v =>
-                {
-                    string raw = v?.AsString() ?? "", id = raw == "" ? null : Faces.Id(raw, Fm.Text(raw));
-                    if (id != null && Found.Add(id)) { _named++; _namedAt = Time.realtimeSinceStartup; _dirty = true; }
-                }));
-            }
-            while (Stopwatch.GetTimestamp() < until);
-            _namedAt = now;
-        }
-        else if (NameHandles.Count > 0 && now - _namedAt > 1f)
-        {
-            Fm.Release(NameHandles);
-            Note($"FM's search applied: {_named} of {_nameAsks} players named, {_rows.Count} of them on the list");
-        }
     }
 
     // ---- the bar ---------------------------------------------------------------------------------------------------------
@@ -652,6 +599,10 @@ internal static partial class RecruitData
         _view.style.flexGrow = 1; _view.style.flexBasis = 0; _view.style.minHeight = 0;
         SlimScroll(_view);
         t.Add(_view);
+        // why the list is empty, where its first rows would be
+        _none = Lbl(t, "", FontSize, Quiet);
+        _none.style.position = Position.Absolute; _none.style.left = Pad; _none.style.right = Pad; _none.style.top = TitleH + Head + 3 * RowH;
+        _none.style.unityTextAlign = TextAnchor.MiddleCenter; _none.pickingMode = PickingMode.Ignore;
         var body = _view.contentContainer;
         // one catch for all the rows: which one is under the mouse goes by its place
         Action<PointerDownEvent> down = e => { try { if (e.button == 0) Clicked(RowAt(_view.WorldToLocal((Vector2)e.position).y, _view.scrollOffset.y, _rows.Count)); } catch (Exception ex) { Note("click: " + Hover.FirstLine(ex.Message)); } };
@@ -674,9 +625,9 @@ internal static partial class RecruitData
         if (_view == null) return;
         if (_version != RecruitStore.Version) { _version = RecruitStore.Version; Scores(); _dirty = true; if (!opening) Bar(); }
         // facts that came may move players in an order by them, or in and out of a filter: twice a second at most
-        bool byFact = _by.Col is not (Col.Score or Col.Measure or Col.Mins) || F.Listed != 0 || _search;
+        bool byFact = _by.Col is not (Col.Score or Col.Measure or Col.Mins) || F.Listed != 0;
         if (_facts != RecruitStore.FactsVersion && now - _sortAt > 0.5f) { _facts = RecruitStore.FactsVersion; if (byFact) _dirty = true; }
-        if (_dirty && (_from == null || !_search || now - _sortAt > 0.25f)) { _dirty = false; _sortAt = now; Fill_(); }
+        if (_dirty) { _dirty = false; _sortAt = now; Fill_(); }
         Rows(now, opening);
         LeaguesTick(now);
         int ver = (_me?.Ver ?? 0) + (_comparing ? _other?.Ver ?? 0 : 0);
@@ -689,7 +640,9 @@ internal static partial class RecruitData
     // Which players, in which order
     private static void Fill_()
     {
-        F.Only = _search ? Found : null;
+        // none of our players has a number of FM's: nothing to go by
+        if (Fms.Now != null && RecruitStore.Listed().Any() && !RecruitStore.Listed().Any(w => w.No >= 0)) { Log("our own players have no numbers: FM's filters can't count"); Fms.Unread(_readMark); }
+        F.Only = Fms.Now;
         var cols = Columns(TableW - 2 - 2 * Pad - RowPad - Gutter, Shown);
         bool same = cols.Count == _cols.Count && cols.Zip(_cols, (a, b) => a.Col == b.Col && a.At == b.At && a.X == b.X && a.W == b.W).All(x => x);
         _cols = cols;
@@ -702,7 +655,7 @@ internal static partial class RecruitData
             // the league was read anew: the same player's new row. Else the filters left them out: the first on the list
             var same_ = _rows.FirstOrDefault(w => w.Id != "" && w.Id == _me.Id);
             if (same_ != null) _me = same_;
-            else if (_from == null || !_search) { _me = null; _comparing = false; _other = null; }
+            else { _me = null; _comparing = false; _other = null; }
             _sideDirty = true;
         }
         if (_other != null && RecruitStore.Listed().FirstOrDefault(w => w.Id != "" && w.Id == _other.Id) is { } o) _other = o;
@@ -722,17 +675,22 @@ internal static partial class RecruitData
             : !_cols.Exists(c => c.Col == Col.Measure) ? "score and percentiles are against the player's own position in their own league"
             : pos.Count != 1 ? "figures per 90 this season \u00b7 colour and bar: percentile among the player's own position in their own league"
             : $"figures per 90 this season \u00b7 colour and bar: percentile among {Guards.Group(pos[0])} in the player's own league";
-        // the button at the right (Box: its words and 60) and the count at the left take the rest of the line
-        float left = TableW - 2 - 2 * Pad - Sheet.Wide($"{_rows.Count} {who}", 18, true) - 12 - (_listKnown && _listN is > 0 and <= MostNames ? 176 : 8);
-        if (Sheet.Wide(say, 13.5f) > left && _cols.Exists(c => c.Col == Col.Measure)) say = pos.Count == 1 ? "per 90 \u00b7 percentile among their position in their league" : "per 90 \u00b7 percentile in own position and league";
-        var n = Fill(Lbl(_title, say, 13.5f, Dim));
+        // FM's filters above: how far they count here, and a button to turn them off for this list
+        string press = Fms.Button, line = Fms.State == FmSearch.Is.Off && !_saidBusy ? "" : Fms.Line;
+        // the button at the right (Box: its words and the room beside them) and the count at the left take the rest of the line
+        float left = TableW - 2 - 2 * Pad - Sheet.Wide($"{_rows.Count} {who}", 18, true) - 12 - (press == "" ? 8 : Sheet.Wide(press, FontSize) + 34);
+        if (line != "") say = line;
+        else if (Sheet.Wide(say, 13.5f) > left && _cols.Exists(c => c.Col == Col.Measure)) say = pos.Count == 1 ? "per 90 \u00b7 percentile among their position in their league" : "per 90 \u00b7 percentile in own position and league";
+        var n = Fill(Lbl(_title, say, line != "" ? 14.5f : 13.5f, line == "" ? Dim : Fms.State is FmSearch.Is.TooMany or FmSearch.Is.Unread ? Hex(RecruitDraw.Amber) : Quiet));
         n.style.marginLeft = 12;
-        if (_listKnown && _listN is > 0 and <= MostNames)
+        if (line != "") { n.pickingMode = PickingMode.Position; Tip.Add(n, (_, __) => FilterTip()); }
+        if (press != "")
         {
-            var b = Box(_title, _search ? $"In FM's search only \u00b7 {_listN}  \u00d7" : "In FM's search only", _search, 60, () => { _search = !_search; _dirty = true; }, HeadKeep);
+            var b = Box(_title, press, !Fms.Paused, 60, () => { Fms.Turn(); Again(); }, HeadKeep);
             b.style.height = 25;
-            Tip.Add(b, (_, __) => new Tip.Info { Title = "FM's own search", Accent = Mark, Note = "Leaves only the players that FM's search finds, with its Edit Search and quick filters. It goes on by itself when you change them here." });
+            Tip.Add(b, (_, __) => FilterTip());
         }
+        if (_none != null) _none.text = _rows.Count > 0 || RecruitStore.Waiting ? "" : Fms.Empty;
 
         _heads.Clear();
         foreach (var c in _cols)
@@ -1094,15 +1052,28 @@ internal static partial class RecruitData
         var cv = new VisualElement();
         cv.style.width = width; cv.style.height = height; cv.style.marginTop = 4; cv.style.marginBottom = 6; cv.style.flexShrink = 0;
         _side.Add(cv);
-        var slices = ms.Select(i => ($"{League.Measures[i].Label} {(w.P[i] < 0 ? "-" : w.P[i].ToString())}", w.P[i] < 0 ? (int?)null : w.P[i])).ToList();
-        Hover.Pizza(cv, slices, new Vector2(width / 2, height / 2), height / 2 - 34, SideKeep, 14f, i => Measure(w, ms[i]));
+        // A name with no room beside the pizza ran under its slices ("Interceptions 97"): the pizza is a little smaller for it, and
+        // where that is not enough the name is the short one. By the widest number, so that a position's players have one size.
+        float r = height / 2 - 34, least = r * 0.86f;
+        string Num_(int i) => w.P[i] < 0 ? "-" : w.P[i].ToString();
+        float Room(string s) => Sheet.Wide(s, 14f);       // on the wide side, which leaves room for the bold number; not measured, as that differs on a page's first frame
+        var names = new List<string>();
+        for (int at = 0; at < ms.Count; at++)
+        {
+            var m = League.Measures[ms[at]];
+            float cos = Mathf.Abs(Mathf.Cos((-90 + (at + 0.5f) * 360f / ms.Count) * Mathf.Deg2Rad)), fits = cos <= 0.3f ? r : (width / 2 - Room(m.Label + " 100")) / cos - 8;
+            names.Add(fits < least ? m.Short : m.Label);
+            if (fits >= least) r = Mathf.Min(r, fits);
+        }
+        var slices = ms.Select((i, at) => ($"{names[at]} {Num_(i)}", w.P[i] < 0 ? (int?)null : w.P[i])).ToList();
+        Hover.Pizza(cv, slices, new Vector2(width / 2, height / 2), r, SideKeep, 14f, i => Measure(w, ms[i]), 0f, Room);
         // the percentile in its colour; the label keeps the width its plain words have
         for (int i = 0; i < ms.Count && i < cv.hierarchy.childCount; i++)
             if (cv.hierarchy[i].TryCast<Label>() is { } l && w.P[ms[i]] >= 0)
             {
                 var c = Band(w.P[ms[i]]);
                 l.enableRichText = true;
-                l.text = $"{League.Measures[ms[i]].Label} <b><color=#{ColorUtility.ToHtmlStringRGB(c)}>{w.P[ms[i]]}</color></b>";
+                l.text = $"{names[i]} <b><color=#{ColorUtility.ToHtmlStringRGB(c)}>{w.P[ms[i]]}</color></b>";
             }
     }
 

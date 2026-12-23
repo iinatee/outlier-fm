@@ -53,6 +53,7 @@
     <Compile Include="../Outlier/ManagerPlan.cs" Link="Plugin/ManagerPlan.cs" />
     <Compile Include="../Outlier/TransferPlan.cs" Link="Plugin/TransferPlan.cs" />
     <Compile Include="../Outlier/RecruitPlan.cs" Link="Plugin/RecruitPlan.cs" />
+    <Compile Include="../Outlier/FmSearch.cs" Link="Plugin/FmSearch.cs" />
     <Compile Include="../Outlier/LeaguePick.cs" Link="Plugin/LeaguePick.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/AskWatch.cs" Link="Plugin/AskWatch.cs" />
