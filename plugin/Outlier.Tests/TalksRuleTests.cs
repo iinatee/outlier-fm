@@ -1,3 +1,4 @@
+using System.Linq;
 using Outlier;
 using Xunit;
 
@@ -94,6 +95,58 @@ public class TalksRuleTests
     [InlineData(400f, false, 2, 0)]
     [InlineData(float.NaN, false, 12, 0)]
     public void LinesOfKeyFigures(float room, bool transfer, int figures, int lines) => Assert.Equal(lines, TalksRule.KeyLines(room, transfer, figures));
+
+    [Theory]
+    [InlineData("", "Per 90")]
+    [InlineData("against Eredivisie attacking mids", "Per 90, against Eredivisie attacking mids")]
+    [InlineData("Under 300 minutes, too few to compare", "Per 90. Under 300 minutes, too few to compare")]
+    public void KeyFiguresSayTheyArePer90(string against, string words) => Assert.Equal(words, TalksRule.Measured(against));
+
+    [Theory]
+    [InlineData("", "Per 90")]
+    [InlineData("against Eredivisie holding mids", "Per 90 vs Eredivisie holding mids")]
+    [InlineData("against Premier League attacking mids", "Per 90 vs Premier League AMs")]
+    [InlineData("against Sky Bet Championship goalkeepers", "Per 90 vs Sky Bet Championship GKs")]
+    [InlineData("against attacking mids in 25 leagues", "Per 90 vs AMs in 25 leagues")]
+    [InlineData("Under 300 minutes, too few to compare", "Per 90, too few minutes to compare")]
+    public void KeyFiguresSaySoInFewerWordsInTheReport(string against, string words) => Assert.Equal(words, TalksRule.MeasuredShort(against));
+
+    // the heading holds for every figure a position can lead with: FM's own per 90, or a success rate with its sign
+    [Fact]
+    public void AndTheyAre()
+    {
+        var also = new[] { "GK", "CB", "FB", "DM", "CM", "W", "AM", "ST" }.SelectMany(TalksRule.Also).Append("Held%").Append("Con").Distinct();
+        foreach (var r in ScoreRule.Raws.Take(ScoreRule.Shown).Concat(also.Select(k => ScoreRule.Raws[ScoreRule.At(k)])))
+            Assert.True(r.Field.EndsWith("Per90") || r.Label.EndsWith("%"), r.Field);
+    }
+
+    [Theory]
+    [InlineData(12, 2, 6)]
+    [InlineData(11, 2, 5)]     // ten of them, not a line with a gap
+    [InlineData(10, 2, 5)]
+    [InlineData(12, 1, 6)]
+    [InlineData(4, 1, 4)]
+    public void LinesAreFull(int figures, int lines, int each) => Assert.Equal(each, TalksRule.Each(figures, lines));
+
+    // measures with a weight in League.Templates: nine to twelve a position
+    [Theory]
+    [InlineData("GK", 9)]
+    [InlineData("CB", 9)]
+    [InlineData("DM", 10)]
+    [InlineData("W", 11)]
+    [InlineData("AM", 11)]
+    [InlineData("ST", 10)]
+    public void EveryPositionHasTwelve(string pos, int own) => Assert.True(own + TalksRule.Also(pos).Length >= 12);
+
+    [Theory]
+    [InlineData("Bayern M\u00fcnchen", "At Bayern M\u00fcnchen")]
+    [InlineData("AZ", "At AZ")]
+    [InlineData("Wolverhampton Wanderers", "At Wolverhampton")]
+    [InlineData("Brighton & Hove Albion", "At Brighton & Hove")]
+    [InlineData("West Bromwich Albion", "At West Bromwich")]
+    [InlineData("Internacional de Porto Alegre", "At Internacional")]
+    [InlineData("", "")]
+    public void AClubIsNeverCutInAWord(string club, string said) => Assert.Equal(said, TalksRule.At(club));
 
     [Fact]
     public void KeyFiguresStayInTheirRoom()

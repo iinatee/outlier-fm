@@ -306,7 +306,7 @@ internal static class OppReport
         }
         a.Named(t, "Manager", f.Boss);
         a.Text(t, "Manager.Nation.Name", s => f.Nation = s);
-        a.Num(t, "Manager.ManagerReputation", n => f.Fame = new DealRule.Stars(n, n));
+        a.Num(t, "Manager.ManagerReputation", n => f.Fame = DealRule.Stars.Halves(n, n));
         a.Text(t, "Manager.ContextTeamGamesWonRatioString", s => (f.Won, f.Managed) = ReportPlan.Ratio(s));
         a.Text(t, "Manager.PreferredMentality", s => f.Mentality = s);
         a.Text(t, "Manager.PreferredPressing", s => f.Pressing = s);

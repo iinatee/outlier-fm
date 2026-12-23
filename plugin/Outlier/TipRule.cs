@@ -7,6 +7,11 @@ internal static class TipRule
 {
     internal enum Side { Mouse, Left, Right, Above }
 
+    // Where a graph's hint opens (Nathan 23 Dec 2026 16:02, on 0.15.0: "You need to be right on the line - it isn't very nice to
+    // use"): on the graph and a little to its sides, as high as the whole line it stands in. x: the mouse, from the line's left
+    internal const float Room = 12;
+    internal static bool Over(float x, float from, float to) => x >= from - Room && x <= to + Room;
+
     // from the page's own edges; null: that edge isn't held
     internal readonly record struct Spot(float? Left, float? Right, float? Top, float? Bottom);
 

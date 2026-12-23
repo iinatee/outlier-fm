@@ -29,6 +29,7 @@ internal static class BudgetRule
         private string Amount(double v) => $"{Bare(v)} {Per}".Trim();
         public string NowText => (Now < 0 ? "\u2212" : "") + Amount(Now);
         public string ByText => Math.Abs(By) < 0.5 ? "No change" : (By > 0 ? "\u2212" : "+") + Amount(By);
+        public string ByBare => Math.Abs(By) < 0.5 ? "None" : (By > 0 ? "\u2212" : "+") + Bare(By);
         // without a sign: the label says "left" or "over"
         public string ThenText => Amount(Then);
         public string ThenBare => Bare(Then);   // where the line says "p/w" already

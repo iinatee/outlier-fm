@@ -27,7 +27,7 @@ internal static class Reports
         {
             Settled = true, Next = true, Team = W("FC Groningen"), Us = W("Roda JC Kerkrade"), Days = "In 3 days", Threat = "A close contest between two very evenly matched teams",
             Home = new Kit { Back = 0xF2F4F6, Fore = 0x1E8C4A }, Away = new Kit { Back = 0x1E8C4A, Fore = 0xF2F4F6 }, Meeting = new Game { Day = "1/5/2033", Score = "2 - 1", Result = 1 },
-            Boss = W("Rick Kruys", "manager"), Nation = "Netherlands", Won = "40%", Managed = "254", Fame = new DealRule.Stars(5, 5), Mentality = "Cautious", Pressing = "More often", Marking = "Mixed", Shape = "4-4-2 Diamond Narrow", AllNews = true,
+            Boss = W("Rick Kruys", "manager"), Nation = "Netherlands", Won = "40%", Managed = "254", Fame = DealRule.Stars.Halves(5, 5), Mentality = "Cautious", Pressing = "More often", Marking = "Mixed", Shape = "4-4-2 Diamond Narrow", AllNews = true,
             Summary = "FC Groningen are performing above average statistically. FC Groningen: Takes a high number of shots per 90 minutes compared to average. Has a higher xG conceded per 90 minutes than average.",
         };
         f.Games.AddRange(new[] {
