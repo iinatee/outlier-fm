@@ -174,10 +174,10 @@ public class RailCardsTests
     public void What_the_menus_have_read_is_taken_over()
     {
         var f = new RailFacts();
-        f.Take((MenuFacts.Club)null, null); Assert.Equal(-1, f.Players);
-        f.Take(new MenuFacts.Club { Players = 33, Symbol = "£", Transfer = 1e6, When = "Today" }, new MenuFacts.Club { Players = 30, Injured = 4, Scouting = 5e4, Symbol = "£" });
+        f.Take((MenuFacts.Club)null); Assert.Equal(-1, f.Players);
+        f.Take(new MenuFacts.Club { Players = 33, Symbol = "£", Transfer = 1e6, When = "Today", Injured = 4, Scouting = 5e4 });
         Assert.Equal((33, 4, -1, "Today", 1e6, 5e4, "£"), (f.Players, f.Injured, f.OnLoan, f.When, f.Transfer, f.Scouting, f.Sign));
-        f.Take(new MenuFacts.Club { Symbol = "€", Transfer = 1e6 }, null); Assert.Equal("", f.Sign);      // FM's sum is in pounds: not told as euros
+        f.Take(new MenuFacts.Club { Symbol = "€", Transfer = 1e6 }); Assert.Equal("", f.Sign);      // FM's sum is in pounds: not told as euros
     }
 
     [Fact]

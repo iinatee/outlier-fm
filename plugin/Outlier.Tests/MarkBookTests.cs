@@ -391,4 +391,28 @@ public class MarkBookTests
             if (before != null && before != who) Assert.Equal(b.Groups[g].Marks.IndexOf(before) - 1, b.Groups[g].Marks.IndexOf(who));
         }
     }
+
+    // Nathan 23 Dec 19:49: "Sidebar is slow to update." As a page begins only its number is known
+    [Fact]
+    public void As_a_page_begins_its_bookmark_is_lit_where_the_number_is_enough()
+    {
+        string first = MarkBook.Of(First), staff = MarkBook.Of(Staff);
+        uint Own(string m) => m == "p1" ? Data : 0;
+        bool There(string m) => m == first || m == staff || m == "p1";
+        Assert.Equal(staff, MarkBook.Guess(first, Staff, true, There, Own));      // the one before goes out, this one is lit
+        Assert.Equal("", MarkBook.Guess(first, Staff, false, There, Own));        // about a club: whose is only known in a moment
+        Assert.Equal("", MarkBook.Guess(first, Youth, true, There, Own));         // no bookmark of his
+        Assert.Equal(first, MarkBook.Guess(first, First, false, There, Own));     // the same page again: no blink
+        Assert.Equal("p1", MarkBook.Guess("p1", Data, true, There, Own));
+        Assert.Equal(staff, MarkBook.Guess("", Staff, true, There, Own));
+        Assert.Equal(staff, MarkBook.Guess(null, Staff, true, There, Own));
+    }
+
+    [Fact]
+    public void A_page_that_comes_up_slowly_is_looked_at_again()
+    {
+        Assert.Equal((0.15f, 0f), (MarkBook.Again(1, true, false), MarkBook.Again(2, true, false)));          // it has no bookmark
+        Assert.Equal((0.15f, 0.45f, 0f), (MarkBook.Again(1, false, false), MarkBook.Again(2, false, false), MarkBook.Again(3, false, false)));
+        Assert.Equal((0.45f, 0f), (MarkBook.Again(2, true, true), MarkBook.Again(3, true, true)));            // opened by a bookmark
+    }
 }

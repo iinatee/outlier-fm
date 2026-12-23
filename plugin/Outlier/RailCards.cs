@@ -63,16 +63,13 @@ internal sealed class RailFacts
 
     // ---- what other parts of Outlier's have read already ----------------------------------------------------------------------------
 
-    // The figures beside the menus and the list. was: the reading before, while FM answers a new one
-    internal void Take(MenuFacts.Club c, MenuFacts.Club was)
+    // The figures beside the menus and the list
+    internal void Take(MenuFacts.Club c)
     {
         if (c == null) return;
-        int Of(Func<MenuFacts.Club, int> get) => get(c) is >= 0 and var n ? n : was == null ? -1 : get(was);
-        double Sum(Func<MenuFacts.Club, double> get) => get(c) is var v && !double.IsNaN(v) || was == null ? get(c) : get(was);
-        string Say(Func<MenuFacts.Club, string> get) => get(c) is { Length: > 0 } s || was == null ? get(c) : get(was);
-        Players = Of(x => x.Players); Injured = Of(x => x.Injured); OnLoan = Of(x => x.OnLoan); Ending = Of(x => x.Ending); Unread = Of(x => x.Unread);
-        When = Say(x => x.When); Transfer = Sum(x => x.Transfer); Scouting = Sum(x => x.Scouting);
-        Sign = Say(x => x.Symbol) == "\u00a3" ? "\u00a3" : "";                 // FM's sums are in pounds (MenuFacts.Cash)
+        Players = c.Players; Injured = c.Injured; OnLoan = c.OnLoan; Ending = c.Ending; Unread = c.Unread;
+        When = c.When; Transfer = c.Transfer; Scouting = c.Scouting;
+        Sign = c.Symbol == "\u00a3" ? "\u00a3" : "";                 // FM's sums are in pounds (MenuFacts.Cash)
     }
 
     // The recruitment pages' reading

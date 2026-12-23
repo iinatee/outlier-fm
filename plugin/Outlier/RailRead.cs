@@ -12,10 +12,12 @@ namespace Outlier;
 //  * What changes while you are at it (messages, tasks, the tactic, the shortlist) stays asked for, so FM keeps it as it is.
 //  * The rest FM works out for the asking (where you stand in each competition, the season's forecast): let go once it is in, and
 //    asked again after a Continue, or when it is two minutes old and you have moved on to another page.
+//  * 0.19 (Nathan 23 Dec 19:49: "Sidebar is slow to update."): what is new shows as soon as nothing more has come for Still. Until then it
+//    waited 4 s and 4 s more for the few answers FM never gives (no such rule, no more competitions, no unread message).
 // How FM names them, and what each needs beside it: tools/fm-names. Read only.
 internal static class RailRead
 {
-    private const float Old = 120f, Cap = 4f, Let = 8f;
+    private const float Old = 120f, Still = 0.4f, Frame = 0.034f, Let = 8f;
     private const string Status = "TeamsProgressInComp.DisplayValue", Grades = "TeamConfidence.";
 
     private sealed class Reading
@@ -24,7 +26,10 @@ internal static class RailRead
         public ClubAsk Kept, Once;                      // Kept: stays asked for
         public readonly List<ClubAsk> Lists = new();    // what the rows of a list that is kept say: asked again when FM gives another
         public readonly Queue<Action> Groups = new();
-        public float From, DoneAt = -1f, Slowest;
+        public TypedValue Team;                         // whose they are
+        public float From, DoneAt = -1f, Slowest, Quiet;
+        public int Got = -1;
+        public bool AllIn => Kept.AllIn && Once.AllIn;
         public string SlowOf = "", Group = "";
         public void End() { Kept.End(); Once.End(); foreach (var l in Lists) l.End(); Lists.Clear(); Groups.Clear(); }
     }
@@ -32,7 +37,7 @@ internal static class RailRead
     private static Reading _own, _next;
     private static RailFacts _none = new();                      // before the first reading
     private static bool _stale, _moved, _let;                    // _let: what FM works out for the asking is no longer asked for
-    private static float _nextAt;
+    private static float _nextAt, _whoAt;
     private static int _voids, _notes, _told;
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("railread: " + s); }
@@ -45,8 +50,7 @@ internal static class RailRead
     internal static RailFacts Now()
     {
         var f = _own?.F ?? _next?.F ?? _none;
-        var (club, was) = Menus.Ours();
-        f.Take(club, was); f.Take(RecruitPages.Ours); f.Take(ClubPage.Ours);
+        f.Take(Menus.Ours); f.Take(RecruitPages.Ours); f.Take(ClubPage.Ours);
         return f;
     }
 
@@ -54,9 +58,12 @@ internal static class RailRead
     {
         if (_next == null)
         {
+            if (_own != null && now >= _whoAt) { _whoAt = now + 2f; if (ClubAsk.Differ(ClubOurs.Team, _own.Team)) _stale = true; }      // another job
             if (!_let && _own != null && now - _own.DoneAt > Let) { _own.Once.End(); _let = true; }
             if (now < _nextAt || _own != null && !_stale && !(_moved && now - _own.From > Old)) return;
-            if (!ClubOurs.Ready(now, "rail") || ClubOurs.Team == null || ClubOurs.Human == null) return;
+            // after a Continue the club as it is known will do: whether it is another now is found out with the club's page (5 s later)
+            if (_own != null && _stale && ClubOurs.Club != null ? ProcTime.Up || MatchMode.Live || !Calm.MayRead("rail") : !ClubOurs.Ready(now, "rail")) return;
+            if (ClubOurs.Team == null || ClubOurs.Human == null) return;
             _stale = _moved = false;
             _next = Start(now);
             return;
@@ -69,7 +76,9 @@ internal static class RailRead
         r.Kept.Pump(until); r.Once.Pump(until);
         if (!r.Once.Empty || !r.Kept.Empty) return;
         if (r.Groups.Count > 0) { r.Groups.Dequeue()(); return; }
-        if (!r.Once.Settled(now, false, Cap) || !r.Kept.Settled(now, false, Cap)) return;
+        int got = r.Kept.Version + r.Once.Version;
+        if (got != r.Got) { r.Got = got; r.Quiet = 0f; } else r.Quiet += Math.Min(Time.unscaledDeltaTime, Frame);      // a frame FM was busy in counts as one: answers come between frames
+        if (!r.AllIn && r.Quiet < (got == 0 ? 10f * Still : Still)) return;
         if (r.Kept.Version + r.Once.Version == 0)
         {
             r.End(); _next = null; _nextAt = now + 10f;
@@ -89,7 +98,7 @@ internal static class RailRead
     {
         TypedValue club = ClubOurs.Club, team = ClubOurs.Team, human = ClubOurs.Human;
         var at = ClubAsk.PlaceOf(club, team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
-        var r = new Reading { From = now, Kept = new ClubAsk("rail") { At = at }, Once = new ClubAsk("rail") { At = at } };
+        var r = new Reading { Team = team, From = now, Kept = new ClubAsk("rail") { At = at }, Once = new ClubAsk("rail") { At = at } };
         var f = r.F; ClubAsk k = r.Kept, o = r.Once;
         void In(string name, Action asks) => r.Groups.Enqueue(() => { r.Group = name; asks(); });
         static void Count(ClubAsk a, TypedValue from, string path, Action<int> sink) => a.Num(from, path, n => { if (n is >= 0 and < 100000) sink((int)n); });

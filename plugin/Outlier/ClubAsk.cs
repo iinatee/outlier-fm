@@ -139,6 +139,9 @@ internal sealed class ClubAsk
     // The kind, and FM's number of it within the kind: two values of FM's for one player or league have the same two. (-1, -1): no record
     internal static (int Kind, int No) Record(TypedValue v) { try { return v?.Get()?.TryCast<FM.UI.DatabaseRecordReference>() is { } r ? ((int)r.Type, r.Index) : (-1, -1); } catch { return (-1, -1); } }
 
+    // Known to be two different ones; where FM's values don't say, they count as the same
+    internal static bool Differ(TypedValue a, TypedValue b) => Record(a) is { Kind: >= 0 } x && Record(b) is { Kind: >= 0 } y && x != y;
+
     // "No club": FM's pages set the club compared with to nothing, but it has to be there
     private static TypedValue Nothing() { try { if (TypedValue.s_nullValue is { } n) return n; } catch { } return new ReferenceTypedValue(); }
 

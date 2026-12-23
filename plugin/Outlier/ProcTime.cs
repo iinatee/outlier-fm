@@ -244,7 +244,7 @@ internal static class ProcTime
         Held.Clear();
         Calm.Screen("the Continue card");
         try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
-        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ContinueCard.Stale(); HomeSite.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
+        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ContinueCard.Stale(); HomeSite.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); Menus.Stale(); } catch { }   // 0.10.14: the board's objectives
         try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
         ContinueCard.Seen(c); ContinueCard.Shown(c, now);   // for 0.18: Outlier's panel in place of the tiles, before the fade begins
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
