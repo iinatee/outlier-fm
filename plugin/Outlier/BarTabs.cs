@@ -17,7 +17,7 @@ internal static class BarTabs
 {
     private const string Lit = "navigation-secondary-text-portal-default-active-true", Unlit = "navigation-secondary-text-portal-default-active-false";
 
-    private sealed class Tab { public VisualElement Whole, Frame; public TextElement Name; }
+    private sealed class Tab { public VisualElement Whole, Frame, Line; public TextElement Name; }
     private static readonly List<Tab> Tabs = new();
     private static VisualElement _page, _row, _place;
     private static TextElement _title;                   // the open page's name, in the bar
@@ -101,7 +101,7 @@ internal static class BarTabs
     {
         _row = new VisualElement { name = "olr-bar-tabs", pickingMode = PickingMode.Ignore };
         var s = _row.style;
-        s.position = Position.Absolute; s.left = 0; s.top = 0; s.height = 53;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.height = 55;
         s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
         for (int i = 0; i < _names.Length; i++)
         {
@@ -109,15 +109,15 @@ internal static class BarTabs
             var t = new Tab { Whole = new VisualElement { pickingMode = PickingMode.Ignore }, Frame = new VisualElement(), Name = new Label(_names[i]) { pickingMode = PickingMode.Ignore } };
             t.Whole.style.flexShrink = 0;
             foreach (var c in new[] { "navigation-_navigation-dropdown-menu_item_base-default", "align-items-center", "flex-no-shrink-class", "olr-nav-sub", "sitext-hover-cursor", "HasSIClickable" }) t.Frame.AddToClassList(c);
-            t.Frame.style.flexDirection = FlexDirection.Row;
             t.Frame.RegisterCallback<ClickEvent>((EventCallback<ClickEvent>)(Action<ClickEvent>)(_ => Pressed(at)));
             var box = new VisualElement { pickingMode = PickingMode.Ignore };
-            foreach (var c in new[] { "body-md", "secondary-navigation-tab-text", "padding-top-global-padding-extra-small" }) t.Name.AddToClassList(c);
+            foreach (var c in new[] { "row-direction-normal", "align-items-center", "align-self-stretch", "flex-grow-class" }) box.AddToClassList(c);
+            foreach (var c in new[] { "body-md", "secondary-navigation-tab-text", "align-self-stretch", "flex-grow-class", "padding-top-global-padding-extra-small" }) t.Name.AddToClassList(c);
             var n = t.Name.style;
             n.whiteSpace = WhiteSpace.NoWrap; n.marginLeft = n.marginRight = n.marginTop = n.marginBottom = 0;
             n.paddingLeft = n.paddingRight = n.paddingBottom = 0;
-            var line = new VisualElement { pickingMode = PickingMode.Ignore }; line.AddToClassList("olr-tab-line");
-            box.Add(t.Name); box.Add(line); t.Frame.Add(box); t.Whole.Add(t.Frame); _row.Add(t.Whole); Tabs.Add(t);
+            t.Line = new VisualElement { pickingMode = PickingMode.Ignore }; t.Line.AddToClassList("olr-tab-line");
+            box.Add(t.Name); box.Add(t.Line); t.Frame.Add(box); t.Whole.Add(t.Frame); _row.Add(t.Whole); Tabs.Add(t);
         }
         _place.Add(_row);
         Open(_open);
@@ -146,7 +146,11 @@ internal static class BarTabs
         float side = BarTabsRule.SideFor(words, Tabs.Count, _place.layout.width);
         if (Math.Abs(side - _side) < 0.5f) return;
         _side = side;
+        bool own = side != BarTabsRule.Side;
         foreach (var t in Tabs)
-            t.Frame.style.paddingLeft = t.Frame.style.paddingRight = side == BarTabsRule.Side ? new StyleLength(StyleKeyword.Null) : new StyleLength(side);
+        {
+            t.Frame.style.paddingLeft = t.Frame.style.paddingRight = own ? new StyleLength(side) : new StyleLength(StyleKeyword.Null);
+            t.Line.style.left = t.Line.style.right = own ? new StyleLength(-side) : new StyleLength(StyleKeyword.Null);     // as wide as the tab
+        }
     }
 }
