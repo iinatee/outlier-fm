@@ -11,12 +11,13 @@ using Outlier;
 //   NAME.html   the page, to be looked at in a browser (a stand-in font, a fifth larger to come out as wide as FM's)
 //   NAME.tree   every box as a line for the Yoga driver (tools/page-sim/engine/drv on the project's share), as ClubView makes them
 //   NAME.boxes  what each box should be: x, y, w, h in its parent, and its words with their size (for the width check)
+//   args 3, 4 and 5: only the pages whose name begins so; the room the opposition report is given (default his page's)
 // PICTURES: a folder of pictures for the faces and badges (a Named's Ref is a file's name there).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
-foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()))
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()))
 {
     if (only != null && !name.StartsWith(only)) continue;
     Look.Pick = page.Pick?.Split('\n');

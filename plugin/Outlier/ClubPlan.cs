@@ -293,6 +293,24 @@ internal static class ClubPlan
 
     // Any formation, on a pitch standing up (attacking up) or lying down (attacking right). No name is ever cut (Nathan 23 Dec 00:32):
     // it takes the room its neighbours leave, then the pictures are smaller, then the names of that line.
+    // least: how wide each man's words are at the least (a line under his name); icon: the room to the right of a picture that others' words
+    // keep clear of; size: of a name; discs, backs: the pictures' sizes and how far one steps back from his neighbours, tried in this order.
+    internal static (float Disc, Stood[] At, float Fit) Lay(IReadOnlyList<int> spots, IReadOnlyList<string> names, float w, float h, IReadOnlyList<float> least, float icon, float size, float[] discs, float[] backs, float figuresH)
+    {
+        (float Disc, Stood[] At, float Fit) best = (0, null, -1);
+        foreach (float d in discs)
+            foreach (float back in backs)
+            {
+                float words = NameLine + figuresH;
+                var at = Standing(spots, w, h, d + 2 + words, back);
+                float fit = Write(at, names, w, d, words, 0, least, icon, size);
+                if (at.Max(a => a.Y) + d + 2 + words > h - 2) fit = Math.Min(fit, 0);
+                if (fit > best.Fit + 0.01f || best.At == null) best = (d, at, fit);
+                if (fit >= 0.999f) return best;
+            }
+        return best;
+    }
+
     internal static (float Disc, Stood[] At) Lay(IReadOnlyList<int> spots, IReadOnlyList<string> names, float w, float h, bool side, float figuresH = FigureH)
     {
         (float Disc, Stood[] At) best = default; float most = -1;
@@ -305,7 +323,7 @@ internal static class ClubPlan
             if (column * man > h - 6 && d != Discs[^1]) continue;
             foreach (float wave in side ? new[] { 0, words, words * 1.6f } : new[] { 0f })
             {
-                var at = side ? Lying(spots, w, h, d, man, wave) : Standing(spots, w, h, man, words);
+                var at = side ? Lying(spots, w, h, d, man, wave) : Standing(spots, w, h, man, words + 1);
                 float fit = Write(at, names, w, d, words, figuresH > 0 ? 34 : 0);
                 if (fit > most + 0.01f) { best = (d, at); most = fit; }
                 if (fit >= 0.92f) return best;
@@ -326,12 +344,12 @@ internal static class ClubPlan
 
     // Standing up: only lines that have players take room. Where there is height to spare, neighbours in a line of five, four or three
     // stand one behind the other by the height of their words, so their names are not side by side.
-    private static Stood[] Standing(IReadOnlyList<int> spots, float w, float h, float man, float words)
+    private static Stood[] Standing(IReadOnlyList<int> spots, float w, float h, float man, float back)
     {
         int n = spots.Count;
         var at = Lines(spots);
         var lines = Enumerable.Range(0, n).GroupBy(i => at[i].Line).OrderByDescending(g => g.Key).Select(g => g.ToList()).ToList();
-        float spare = h - 6 - lines.Count * man, back = words + 1;
+        float spare = h - 6 - lines.Count * man;
         var deep = new HashSet<List<int>>();
         foreach (var l in lines.Where(l => l.Count >= 3).OrderByDescending(l => l.Count)) if (spare >= back) { deep.Add(l); spare -= back; }
         float gap = spare / Math.Max(1, lines.Count - 1), y = 3;
@@ -382,7 +400,7 @@ internal static class ClubPlan
     }
 
     // Where the words go and how large the names are. Returns the smallest name's size, of NameSize.
-    private static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least)
+    private static float Write(Stood[] at, IReadOnlyList<string> names, float w, float d, float words, float least, IReadOnlyList<float> own = null, float icon = 0, float size = NameSize)
     {
         const float edge = 3, clear = 2, apart = 5;
         int n = at.Length;
@@ -394,7 +412,7 @@ internal static class ClubPlan
             for (int j = 0; j < n; j++)
             {
                 if (j == i || Math.Min(top + words, at[j].Y + d) - Math.Max(top, at[j].Y) <= 1) continue;     // another's picture at their height
-                if (at[j].X > at[i].X) hi[i] = Math.Min(hi[i], at[j].X - d / 2 - clear); else lo[i] = Math.Max(lo[i], at[j].X + d / 2 + clear);
+                if (at[j].X > at[i].X) hi[i] = Math.Min(hi[i], at[j].X - d / 2 - clear); else lo[i] = Math.Max(lo[i], at[j].X + d / 2 + clear + icon);
             }
         }
         float smallest = 1;
@@ -408,7 +426,7 @@ internal static class ClubPlan
             row = row.OrderBy(i => at[i].X).ToList();
             for (float fit = 1; ; fit -= 0.04f)
             {
-                var from = new float[row.Count]; var need = row.Select(i => Math.Max(NameWide(names[i]) * fit, least)).ToArray();
+                var from = new float[row.Count]; var need = row.Select(i => Math.Max((Wide(names[i], size, true) + 3) * fit, own != null ? own[i] : least)).ToArray();
                 float free = float.MinValue; bool fits = true;
                 // moved aside as far as they still stand under his picture
                 float Own(int k) => at[row[k]].X; float Under(int k) => Math.Min(need[k] / 2, d * 0.3f);

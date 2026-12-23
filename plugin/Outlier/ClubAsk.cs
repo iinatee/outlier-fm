@@ -146,7 +146,8 @@ internal sealed class ClubAsk
     {
         var p = new Place();
         var names = new List<(string Name, TypedValue Value)>();
-        void Set(string name, TypedValue v) { if (v != null) { p.Held.Add(v); names.Add((name, v)); } }
+        // one of more's in place of the same here
+        void Set(string name, TypedValue v, bool here = true) { if (v != null && !(here && more.Any(m => m.Name == name && m.Value != null))) { p.Held.Add(v); names.Add((name, v)); } }
         Set("club", club); Set("teamcontainer", club); Set("team", team); Set("year", year);
         // What else FM looks for by name before it sends an ask (tools/fm-names/reference-contexts.txt); the values are those of its own pages
         Set("human", ClubOurs.Human); Set("newscontextteam", team);
@@ -154,7 +155,7 @@ internal sealed class ClubAsk
         Set("previousamount", TypedValue.Create(5)); Set("futureamount", TypedValue.Create(5)); Set("fixturepadding", TypedValue.Create(false)); Set("yearindex", TypedValue.Create(0));
         Set("comparisonclub", other ?? Nothing());
         if (with is { } w) Set("inpossession", TypedValue.Create(w));
-        foreach (var (name, value) in more) Set(name, value);
+        foreach (var (name, value) in more) Set(name, value, false);
         // 0.10.20: another club's page was given up over what a listener of FM's threw
         p.Key = Fm.Place((name, e) => { if (_notes++ < 8) Out.Line($"clubask: '{name}' set, but: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }, names.ToArray());
         return p;

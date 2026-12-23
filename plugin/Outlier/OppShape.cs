@@ -109,6 +109,80 @@ internal static class OppShape
 
     private static void Note(string s) { if (_notes++ < 24) Out.Line("oppshape: " + s); }
 
+    // For the build after 0.11: OppReport's page draws the eleven and the shapes itself, and has them read here. While it is up nothing of
+    // the column is made; Version tells it that something is new, Give hands it over. Should it give the page back to FM's tiles, the
+    // column comes as it did in 0.11.
+    public static bool Quiet { get; private set; }
+    public static int Version { get; private set; }
+    public static bool Known => _shown != null;
+    public static bool In => _done || _tile == null;
+    public static bool Broken => _broken;
+    public static bool Failed => _broken || Quiet && _tile == null && _off != null;     // it fell over the page
+    private static string _toldAs = "";
+
+    public static void Read(VisualElement tile, bool again)
+    {
+        if (again) Drop();
+        _off = null;
+        Quiet = true;
+        Notice(tile);
+    }
+    // Outlier's page went: nothing is read for it any more
+    public static void Rest() { if (!Quiet) return; Quiet = false; Drop(); _off = null; }
+
+    // What is known by now, for OppReport's page
+    public static void Give(ReportFacts to)
+    {
+        to.Men.Clear();
+        if (_shown == null) return;
+        var f = _shown;
+        to.With = OppPlan.Order(f.With); to.Without = OppPlan.Order(f.Without);
+        to.Shape = f.Expected != "" ? f.Expected : to.With.Count > 0 ? to.With[0].Name : "";
+        if (!f.ElevenIn) return;
+        foreach (var m in f.Men)
+        {
+            var tip = ManTip(m);
+            var rows = tip.Rows.ToList();
+            if (tip.Note != null) rows.Add(("", tip.Note));
+            to.Men.Add(new Likely { P = m.P, Shown = m.Shown, Pos = m.Pos, Key = m.Leads.Count > 0, Hurt = m.Hurt, Said = Said(m), Tip = rows });
+        }
+    }
+
+    // the line under a man from its fullest wording to its shortest (Words picks one for the column)
+    private static string[] Said(Man m)
+    {
+        if (m.Leads.Count > 0) return OppPlan.KeySaid(m.Leads);
+        var h = m.Has;
+        if (h == null || h.Waits) return Array.Empty<string>();
+        if (h.Tops.Count > 0) { var x = League.Measures[h.Tops[0].I]; return OppPlan.LeadSaid(x.Key, x.Label); }
+        if (h.Best >= 0) { var x = League.Measures[h.Best]; return OppPlan.BestSaid(x.Key, x.Label, h.Pct); }
+        return h.Mins < 0 ? Array.Empty<string>() : new[] { h.Mins.ToString("#,0", CultureInfo.InvariantCulture) + (h.Mins == 1 ? " minute" : " minutes") };
+    }
+
+    private static void Tell()
+    {
+        string now = _shown == null ? "" : _shown.Sig() + string.Join("|", _shown.Men.Select(m => $"{string.Join("/", Said(m))}{m.Has?.Mins}{m.Has?.Score}{m.Has?.Peers}"));
+        if (now == _toldAs) return;
+        _toldAs = now; Version++;
+    }
+
+    // The column's facts without the column
+    private static void Take(Facts f)
+    {
+        _shown = f;
+        var men = f.Men;
+        if (f.ElevenIn)
+        {
+            Keys(f, men);
+            var team = Squad(f, out bool ours);
+            if (team != null) Judge(f, team, ours, false);
+        }
+        _judged = -1;
+        _drawn = f.Sig();
+        _done = true;
+        Tell();
+    }
+
     public static void Notice(VisualElement tile)
     {
         if (_broken) return;
@@ -146,7 +220,7 @@ internal static class OppShape
         try { _root?.RemoveFromHierarchy(); } catch { }
         _tile = _grid = _host = _root = _body = null; _team = _ours = null; _f = _shown = null; _drawn = null;
         _state = 0; _builds = _read = 0; _rect = default; _done = _oursAsked = _framed = _waiting = _second = false; _noRoomSince = -1f; _tintVer = -1;
-        Keep.Clear(); Discs.Clear();
+        Keep.Clear(); Discs.Clear(); _toldAs = "";
     }
 
     public static void Tick(float now)
@@ -161,10 +235,10 @@ internal static class OppShape
             // every frame until it is drawn, then 4 a second (a resize, late answers, the club's colour)
             _next = now + (_drawn == null && _state >= 0 ? 0f : 0.25f);
             if (_root != null && _root.panel == null) { var t = _tile; Drop(); _tile = t; return; }
-            if (!Place(now)) return;
+            if (!Quiet && !Place(now)) return;
             Read(now);
-            if (_drawn == null) Waiting(now);
-            if (_drawn != null && _tintVer != ClubTint.Version) Recolour();
+            if (_drawn == null && !Quiet) Waiting(now);
+            if (_drawn != null && !Quiet && _tintVer != ClubTint.Version) Recolour();
             if (_drawn != null) Figures(now);
         }
         catch (Exception e)
@@ -516,6 +590,7 @@ internal static class OppShape
         if (team == null) { if (last) _judged = League.Reads; return; }
         bool done = Judge(f, team, ours, last) && _b == null;
         foreach (var m in f.Men) Say(m, true);
+        if (Quiet) Tell();
         if (!done) return;
         _judged = League.Reads; _judgeFrom = 0;
         if (_judgeNoted) return;
@@ -582,6 +657,7 @@ internal static class OppShape
     private static void Build(Facts f, float now)
     {
         BlackBox.Made("oppshape");
+        if (Quiet) { Take(f); return; }
         if (_body == null) return;
         _body.Clear(); Keep.Clear(); Discs.Clear();
         _shown = f;

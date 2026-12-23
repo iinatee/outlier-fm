@@ -9,12 +9,14 @@ namespace Outlier;
 // 0.10.16: what a club's page and its history show, as read from FM (ClubPage, ClubHistory), and the reading of FM's own texts and
 // numbers. Anything FM doesn't say stays as it is here: NaN, 0 or "". No Unity or FM types (tests: ClubPlanTests.cs).
 
-internal sealed class Kit { public uint Back, Fore; }
+// Pic: FM's own picture of the shirt (its name, and the three colours FM dyes it in, where it does); without one it is Outlier's shirt
+internal sealed class Kit { public uint Back, Fore; public string Pic; public uint[] Dye; }
 
 internal sealed class Game
 {
     public Named Opp = new(), Comp = new();
     public string Day = "", Score = "";        // Score: ours first
+    public string Time = "", Ground = "";      // when it kicks off and where, for one to come
     public bool Home, Neutral;
     // as FM gives a match: both sides; Side() makes the rest of it for one of them
     public Named One, Two;
