@@ -59,3 +59,11 @@ def test_a_player_changing_on_the_card_writes_nothing():
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
     lists = [code[m.start():m.start() + 600] for m in re.finditer(r"p\.add\([a-z]+, 'SIRadioGroup', 'OlrChoices', block", code)]
     assert len(lists) == 1 and "'KeepSelectionOnRefresh': 1" in lists[0]
+
+
+def test_the_chart_finds_the_player_the_card_names():
+    """0.11.0: no chart on Player Instructions. player_scope names the player on a BindingRemapper alone, and Fm.Context passes those
+    by unless it is told to ask them; it is to go no higher, where a page of FM's names the manager."""
+    code = open(os.path.join(ROOT, 'plugin', 'Outlier', 'InstructionData.cs'), encoding='utf-8').read()
+    asks = re.findall(r'Fm\.Context\((.*)\);', code)
+    assert asks and all(re.fullmatch(r'_host, "person", out _, true, Above\(_host\)', a) for a in asks)

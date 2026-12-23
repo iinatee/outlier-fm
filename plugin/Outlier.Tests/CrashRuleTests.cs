@@ -8,12 +8,14 @@ using static Outlier.CrashRule;
 
 public class CrashRuleTests
 {
-    [Fact]
-    public void Closing_right_after_an_error_is_no_ordinary_close()
-    {
-        Assert.Equal(Error, Closing(0)); Assert.Equal(Error, Closing(1));
-        Assert.Equal(Closed, Closing(2)); Assert.Equal(Closed, Closing(5000));
-    }
+    // what FM logs when a fault in its own C++ part ends it, and an error of the kind it logs in sound sessions
+    [Theory]
+    [InlineData(true, false, "", true)]
+    [InlineData(false, true, "SI.Core.NativeExceptionHandler:HandleNativeException(String)\nSI.Core.NativeExceptionHandler:Tick()", true)]
+    [InlineData(false, true, "SI.Core.DynamicRef:Load()", false)]
+    [InlineData(false, true, null, false)]
+    [InlineData(false, false, "SI.Core.NativeExceptionHandler:Start()", false)]
+    public void What_can_close_FM(bool exception, bool error, string where, bool can) => Assert.Equal(can, CanClose(exception, error, where));
 
     [Fact] public void A_session_that_closed_blames_nothing() => Assert.Null(Suspect(Closed, "recruitdata", "recruitdata", 0.1));
 

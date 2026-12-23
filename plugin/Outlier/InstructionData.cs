@@ -25,7 +25,7 @@ internal static class InstructionData
     private static OtherLeagues.Whose _whose;
     private static bool _built;
     private static int _asked, _got, _lens, _errors, _lines;
-    private static float _since, _next, _look;
+    private static float _since, _next, _look, _met;
     private static readonly Still Quiet = new();
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static readonly List<object> Keep = new();
@@ -36,7 +36,7 @@ internal static class InstructionData
         if (_errors > 5 || turner.name != Switch || !Settings.On("InstructionsChart")) return;
         var host = turner.hierarchy.parent?.Q(Place, (string)null);
         if (host == null || (_host != null && _host.Pointer == host.Pointer)) { _look = 0; return; }
-        Drop(); _host = host; _look = _next = 0;
+        Drop(); _host = host; _look = _next = 0; _met = Time.realtimeSinceStartup;
     }
 
     public static void NewSave() { Drop(); _host = null; }
@@ -59,13 +59,23 @@ internal static class InstructionData
     private static void Look(float now)
     {
         _next = _built || !League.Ready ? now + Every : now;       // every frame only until the chart is there
-        if (_host.panel == null) { Drop(); _host = null; return; }  // the card is closed
+        if (_host.panel == null)       // closed, or not up yet. FM may bring the same card back without turning its switch again
+        {
+            if (_player != null) Drop();
+            _next = now + Every; return;
+        }
         if (!League.Ready) return;
         if (now >= _look)
         {
             _look = now + Every;
-            var p = Fm.Context(_host, "person", out _);
-            if (p == null) { if (_player != null) Drop(); _next = _look; return; }     // nobody plays there
+            var p = Fm.Context(_host, "person", out _, true, Above(_host));
+            if (p == null)             // nobody plays there
+            {
+                if (_player != null) Drop();
+                if (_met > 0 && now - _met > 3f) { _met = 0; if (_lines++ < 8) Out.Line("instructiondata: the card is up, no player on it"); }
+                _next = _look; return;
+            }
+            _met = 0;
             if (_player == null || !Same(p, _player)) { Drop(); _player = p; Ask(p, now); return; }
         }
         if (_values == null) return;
@@ -89,6 +99,14 @@ internal static class InstructionData
         Fm.Release(Handles);
         _built = true;
         Build();
+    }
+
+    // The card names its player on a remapper round the place (tactics.py, player_scope). What is above that isn't asked: with
+    // nobody on the card, a page further up could answer with a person of its own.
+    private static VisualElement Above(VisualElement e)
+    {
+        while (e != null && e.TryCast<BindingRemapper>() == null) e = e.hierarchy.parent;
+        return e?.hierarchy.parent;
     }
 
     private static bool Same(TypedValue a, TypedValue b)
