@@ -346,7 +346,7 @@ internal static class EditSearch
     {
         if (_blocks == null || _page?.panel == null) return;
         Close();
-        if (_add.ChoicesCount != _choices) { _add.ShowDropdown(); return; }      // FM let its list go or has another: its own, this once
+        if (Another()) { _add.ShowDropdown(); return; }          // its own, this once
         BlackBox.Made("editsearch");
         long began = Stopwatch.GetTimestamp();
         float pageW = _page.layout.width, pageH = _page.layout.height;
@@ -459,17 +459,21 @@ internal static class EditSearch
         row.Add(t);
     }
 
+    // FM's list is not the one that was read. None at all is no other list: FM lets it go when its own closes
+    private static bool Another() => _add.ChoicesCount > 0 && _add.ChoicesCount != _choices;
+
     private static void Pick(EditSearchRule.Item item)
     {
         Close();
         if (_add == null || _list == null || item.At >= _list.Count) return;
-        if (_add.ChoicesCount != _choices) { _add.ShowDropdown(); return; }
+        if (Another()) { _add.ShowDropdown(); return; }
         _before = _conditions == null ? -1 : Math.Max(0, Count(_conditions)); _pressed = Time.realtimeSinceStartup; _pressedName = item.Name;
         // what a press on a line of FM's own list and its keyboard step do (27.2.1): the choice is set and FM's event of the drop-down
         // goes off, also when the same line was the last one pressed. It works with the list closed
         var c = _list[item.At];
-        if (c.Top >= 0) { _add.TriggerSelectionEvent(c.Top); return; }
-        // under a heading: FM's list of its own there writes the same value and sends the same event (27.2.1, both are the first list's)
+        if (c.Top >= 0 && _add.ChoicesCount == _choices) { _add.TriggerSelectionEvent(c.Top); return; }
+        // under a heading: FM's list of its own there writes the same value and sends the same event (27.2.1, both are the first list's).
+        // So does a line of the first list, for when FM has let that go: it does as its own list closes
         _add.UpdateDropdownSelectionBinding(SIDropdown.GetChoiceSelectionValue(c.Of));
         _add.m_hasPendingSelectionEvents = true;
         _add.ProcessSelectionEvents();
