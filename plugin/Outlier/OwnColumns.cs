@@ -19,7 +19,7 @@ namespace Outlier;
 //  * the headings, in our views; our own columns' in any view, as FM has no words for them;
 //  * what our columns say (OwnRule): each cell carries FM's figures as hidden texts beside the text that is shown.
 // All of it is texts FM has already made. Nothing is asked of FM and nothing is made or bound here. Off or broken: FM's nearest
-// words as names and headings, a dash or an empty cell in the five columns that are sums, and the other nine in plain text.
+// words as names and headings, a dash or an empty cell in the five columns that are sums, the eight areas empty and the rest in plain text.
 internal static class OwnColumns
 {
     private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area }
@@ -33,6 +33,8 @@ internal static class OwnColumns
         ["olr-clubs"] = (Kind.Clubs, null),
         ["injuries-percent-missed-text"] = (Kind.Missed, null),
     };
+
+    private static readonly string[] AreaIn = { "olr-in-number", "olr-in-said" };
 
     private sealed class Col { public int Index; public string Id, Head; public bool Cells; public Kind Kind; public string[] In; }
     private sealed class Slot
@@ -217,7 +219,7 @@ internal static class OwnColumns
             string id = cols[i]?.ColumnID;
             if (string.IsNullOrEmpty(id)) continue;
             var c = new Col { Index = i, Id = id, Head = _book.Head(t.View, id) };
-            if (id.StartsWith("olr-area-", StringComparison.Ordinal)) { c.Cells = true; c.Kind = Kind.Area; }
+            if (id.StartsWith("olr-area-", StringComparison.Ordinal)) { c.Cells = true; c.Kind = Kind.Area; c.In = AreaIn; }
             else if (Known.TryGetValue(id, out var k) && (k.Kind != Kind.Missed || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
             if (c.Head != null || c.Cells) t.Cols.Add(c);
         }
@@ -290,7 +292,7 @@ internal static class OwnColumns
             var te = cols[c.Index]?.Header?.TextLabel;
             if (te == null) continue;
             string is_ = te.text;
-            if (!string.IsNullOrEmpty(is_) && is_ != c.Head) te.text = c.Head;
+            if (is_ != c.Head) te.text = c.Head;
         }
     }
 
@@ -333,12 +335,7 @@ internal static class OwnColumns
             string raw = s.Raw == null && now == s.Wrote ? null : now;
             s.Raw = now;
             string p = Plain(now);
-            if (col.Kind == Kind.Area)
-            {
-                int v = OwnRule.Area(p);
-                Ink(s.Shown, v == 0 ? null : Scale.Attr(v)); s.Wrote = now;
-            }
-            else if (col.Kind == Kind.Missed) { Ink(s.Shown, Tone(OwnRule.Missed(p))); s.Wrote = now; }
+            if (col.Kind == Kind.Missed) { Ink(s.Shown, Tone(OwnRule.Missed(p))); s.Wrote = now; }
             else if (raw == null) return;                                      // colours changed: the words are done already
             else if (p == "") { s.Wrote = now; Ink(s.Shown, null); }           // not filled in yet
             else Say(t, col, s, col.Kind == Kind.Time ? OwnRule.TimeLeft(p) : OwnRule.Clubs(p), p);
@@ -349,6 +346,16 @@ internal static class OwnColumns
         if (all == s.Raw) return;
         s.Raw = all;
         var g = all.Split('\n');
+        if (col.Kind == Kind.Area)
+        {
+            int v = OwnRule.Area(g[0], g[1]);
+            string says = v == 0 ? "-" : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (s.Shown.text != says) s.Shown.text = says;
+            Ink(s.Shown, v == 0 ? SoftInk : Scale.Attr(v));
+            if (v > 0) t.Said++;
+            Tell(t, col, all, says, v > 0 || g[0] != "" || g[1] != "");
+            return;
+        }
         Say(t, col, s, col.Kind switch
         {
             Kind.Sum => OwnRule.Sum(g[0], g[1]),
@@ -364,8 +371,13 @@ internal static class OwnColumns
         s.Wrote = said.Text;
         Ink(s.Shown, Tone(said.Tone));
         t.Said++;
-        // one line a column in the log: what FM gave and what it became
-        if (said.Text != "-" && t.Sample.Length < 400 && !t.Sample.Contains(col.Id)) t.Sample += $"{col.Id} \"{from.Replace("\n", "\" \"")}\" = {said.Text}; ";
+        Tell(t, col, from, said.Text, said.Text != "-");
+    }
+
+    // One line a column in the log: what FM gave and what it became
+    private static void Tell(T t, Col col, string from, string says, bool worth)
+    {
+        if (worth && t.Sample.Length < 600 && !t.Sample.Contains(col.Id)) t.Sample += $"{col.Id} \"{from.Replace("\n", "\" \"")}\" = {says}; ";
     }
 
     private static bool Whole(Slot s)
@@ -378,7 +390,7 @@ internal static class OwnColumns
     // FM puts a cell's content in after the cell, and a value's side when there first is one.
     private static void Find(Col col, Slot s)
     {
-        if (col.In == null && col.Kind != Kind.Area) { s.Shown ??= Text(s.E, 0); return; }
+        if (col.In == null) { s.Shown ??= Text(s.E, 0); return; }
         s.Host ??= s.E.Q("olr-own", (string)null);
         if (s.Host == null) return;
         s.Shown ??= s.Host.Q("olr-own-text", (string)null)?.TryCast<TextElement>();
