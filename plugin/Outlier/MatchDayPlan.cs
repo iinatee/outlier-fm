@@ -269,7 +269,7 @@ internal static class MatchDayPlan
 
     // Where one of them stands: the middle of his picture and words together, and how wide those are
     internal struct Put { public float X, Y, W, Name; }
-    private static readonly (float Disc, float Size, bool Figures)[] Sizes = { (46, 13, true), (42, 12.5f, true), (42, 12.5f, false), (38, 11.5f, false), (34, 10.5f, false), (30, 9.5f, false), (26, 8, false), (24, 7.2f, false) };
+    private static readonly (float Disc, float Size, bool Figures)[] Sizes = { (46, 13, true), (42, 12.5f, true), (42, 12.5f, false), (38, 11.5f, false), (34, 10.5f, false), (30, 9.5f, false), (26, 8, false), (24, 7.2f, false), (24, 6.6f, false) };
     private const float LabelH = 22, Lap = 4;
     internal static float Tall(float disc) => disc + LabelH - Lap;
     internal static string Shown(DayMan m) => m.Shirt != "" ? m.Shirt : HomePlan.Family(m.P.Name);
@@ -297,7 +297,7 @@ internal static class MatchDayPlan
         {
             float name = Wide(Shown(men[i]), z, true) + 3;
             at[i].Name = name;
-            at[i].W = Math.Max(PlateW(men[i], z) + 7 + name + 7 + (figures && !double.IsNaN(men[i].Rating) ? Wide("8.88", z - 0.5f, true) + 8 : 0), disc + 2 * (FaceIcon + 5));
+            at[i].W = Math.Max(PlateW(men[i], z) + 7 + Lead(men[i]) + name + 7 + (figures && !double.IsNaN(men[i].Rating) ? Wide("8.88", z - 0.5f, true) + 8 : 0), disc + 30);
         }
         var lines = Enumerable.Range(0, men.Count).GroupBy(i => Spots.Line(men[i].Pos).Row).OrderBy(g => g.Key).ToList();
         bool fit = true;
@@ -386,21 +386,23 @@ internal static class MatchDayPlan
         for (int i = 0; i < s.Eleven.Count; i++) { var q = lay.At[i]; Man(b, s, s.Eleven[i], left ? w - q.X : q.X, left ? h - q.Y : q.Y, lay.Disc, lay.Size, lay.Figures); }
     }
 
+    // the hover icon stands in the name's bar before the name, as on the Tactics pitch
+    private static float Lead(DayMan m) => m.P.Ref != null ? FaceIcon + 3 : 0;
     internal static void Man(Bx b, DaySide s, DayMan m, float x, float y, float d, float z, bool figures)
     {
         float top = R(y - Tall(d) / 2), ly = top + d - Lap; var (back, _) = Colours(s);
         string name = Shown(m), mark = figures && !double.IsNaN(m.Rating) ? m.Rating.ToString("0.00", Inv) : "";
-        float pw = PlateW(m, z), nw = Wide(name, z, true) + 3, mw = mark == "" ? 0 : Wide("8.88", z - 0.5f, true) + 8, lw = pw + 7 + nw + 7 + mw, lx = R(x - lw / 2);
+        float pw = PlateW(m, z), nw = Wide(name, z, true) + 3, mw = mark == "" ? 0 : Wide("8.88", z - 0.5f, true) + 8, to = pw + 7 + Lead(m), lw = to + nw + 7 + mw, lx = R(x - lw / 2);
         HomePlan.Ringed(b, R(x - d / 2), top, d, m.P, back, 2);
         var l = b.Add(new Bx { X = lx, Y = ly, W = lw, H = LabelH, Fill = Dark, Round = 4 });
         Number(l, 0, 0, pw, LabelH, m.No, s, z - 0.5f);
-        T(l, pw + 7, (LabelH - z * 1.4f) / 2, nw, name, z, White, true);
+        if (m.P.Ref != null) l.Add(new Bx { X = pw + 5, Y = R((LabelH - 22) / 2), W = FaceIcon, H = 22, Icon = m.P });
+        T(l, to, (LabelH - z * 1.4f) / 2, nw, name, z, White, true);
         if (mark != "")
         {
-            l.Add(new Bx { X = pw + 7 + nw + 3, Y = 3, W = 1, H = LabelH - 6, Fill = Rim });
-            T(l, pw + 7 + nw + 4, (LabelH - (z - 0.5f) * 1.4f) / 2, mw + 1, mark, z - 0.5f, RatingInk(m.Rating), true, 0);
+            l.Add(new Bx { X = to + nw + 3, Y = 3, W = 1, H = LabelH - 6, Fill = Rim });
+            T(l, to + nw + 4, (LabelH - (z - 0.5f) * 1.4f) / 2, mw + 1, mark, z - 0.5f, RatingInk(m.Rating), true, 0);
         }
-        if (m.P.Ref != null) b.Add(new Bx { X = R(x + d / 2 + 5), Y = top + d / 2 - 13, W = FaceIcon, H = 22, Icon = m.P });
         if (m.Captain)
         {
             var c = b.Add(new Bx { X = R(x - d / 2 - 12), Y = top + 2, W = 17, H = 17, Fill = White, Round = 4, TipTitle = "Captain", Tip = new() });
@@ -756,9 +758,10 @@ internal static class MatchDayPlan
             foreach (var s in cols[i].In)
             {
                 float h = SayHigh(s, z), words = h - 2 * pad + 4;
-                var b = into.Add(new Bx { X = ix, Y = at, W = wide, H = h, Fill = Raised, Edge = 0x3A4757, Round = 7 });
-                b.Add(new Bx { X = 18, Y = (h - 2 - words) / 2, W = wide - 38, H = words, Text = s.Text, Size = z, Ink = s.Off ? 0x76818Fu : Txt, Wrap = true, Mid = true });
-                if (!s.Off) b.Add(new Bx { W = wide - 2, H = h - 2, Round = 7, Do = "say:" + s.Path, Lit = true, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
+                bool hot = s.Text == f.Said, dim = f.Said != "" && !hot;
+                var b = into.Add(new Bx { X = ix, Y = at, W = wide, H = h, Fill = hot ? Chosen : Raised, Edge = hot ? ChosenRim : 0x3A4757, Round = 7, FillA = dim ? 0.55f : 1, EdgeA = dim ? 0.5f : 1 });
+                b.Add(new Bx { X = 18, Y = (h - 2 - words) / 2, W = wide - 38, H = words, Text = s.Text, Size = z, Ink = s.Off || dim ? 0x76818Fu : hot ? White : Txt, Wrap = true, Mid = true });
+                if (!s.Off && f.Said == "") b.Add(new Bx { W = wide - 2, H = h - 2, Round = 7, Do = "say:" + s.Path, Lit = true, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
                 at += h + 10;
             }
         }

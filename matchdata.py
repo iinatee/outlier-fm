@@ -314,7 +314,9 @@ def _momentum(p, column):
 
 def _pitch(p, row):
     c = p.box(row, 'OlrPitch', overflow='hidden', flex_grow=1, flex_basis=0.0, background_color=CARD, **_edge(1.5, EDGE), **_round(9.0)); s = 'MatchViewer_12x4'
-    p.bare(c, s, p.find(s, 'FMMatchSimulationWidget'), 'FMMatchSimulationWidget', ['tile-states-match-2d-pitch-12x4'], flex_grow=1)
+    # its players ask whether their numbers are shown, and each without an answer is a fault in FM's log (80 of them in Nathan's match on 0.19.0)
+    named = p.under(c, 'OlrPitchNumbers', showKitNumber='const.True'); p.put(named, **_gap())
+    p.bare(named, s, p.find(s, 'FMMatchSimulationWidget'), 'FMMatchSimulationWidget', ['tile-states-match-2d-pitch-12x4'], flex_grow=1)
 
 
 def _shots(p, row):

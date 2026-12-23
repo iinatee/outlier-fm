@@ -323,6 +323,10 @@ internal static class Tip
         var rb = root.worldBound;
         var size = _box.layout.size;
         if (float.IsNaN(size.x) || size.x < 10) size = new Vector2(240, 90);
+        // while a match is loaded FM's screen has more units, each smaller (MatchDay.Measure): the box keeps its size on the monitor
+        float k = MatchMode.Live ? root.layout.height / 945f : 1f; k = k > 1.02f && k < 3f ? k : 1f;
+        if (k != _zoom) { _zoom = k; box.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); box.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(k, k, 1))); }
+        size *= k;
         float x = pos.x + 18, y = pos.y + 14;
         if (x + size.x > rb.xMax - 8) x = pos.x - 18 - size.x;
         if (y + size.y > rb.yMax - 8) y = pos.y - 14 - size.y;
@@ -439,9 +443,10 @@ internal static class Tip
         return h.ToHashCode();
     }
 
+    private static float _zoom = 1f;
     private static void Make()
     {
-        _box = new VisualElement { name = "olr-tip" };
+        _box = new VisualElement { name = "olr-tip" }; _zoom = 1f;
         var s = _box.style;
         s.display = DisplayStyle.None;   // 0.7.81: shown by Show once filled (so _boxShown is always the truth)
         _boxShown = false;
