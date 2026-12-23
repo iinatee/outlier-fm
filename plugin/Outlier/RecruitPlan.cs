@@ -194,7 +194,7 @@ internal static class RecruitPlan
         var l = new List<(Col C, int At, float W)> { (Col.Player, 0, 242), (Col.Club, 0, 196), (Col.Age, 0, 46), (Col.Mins, 0, 50), (Col.Pos, 0, all ? 88 : 78), (Col.Score, 0, 80) };
         if (all) { for (int i = 0; i < 3; i++) l.Add((Col.Best, i, SaidW)); l.Add((Col.Weak, 0, SaidW)); }
         else foreach (var m in measures) l.Add((Col.Measure, m, 99));
-        l.Add((Col.Scouts, 0, 58)); l.Add((Col.Value, 0, 128)); l.Add((Col.Wage, 0, 78)); l.Add((Col.Ends, 0, 62));
+        l.Add((Col.Scouts, 0, 58)); l.Add((Col.Value, 0, 134)); l.Add((Col.Wage, 0, 72)); l.Add((Col.Ends, 0, 62));
         float Sum() => l.Sum(x => x.W);
         void Cut(Col c, int keep) { while (Sum() > width && l.Count(x => x.C == c) > keep) l.RemoveAt(l.FindLastIndex(x => x.C == c)); }
         Cut(Col.Measure, 4); Cut(Col.Best, 2); Cut(Col.Scouts, 0); Cut(Col.Wage, 0); Cut(Col.Measure, 3); Cut(Col.Mins, 0); Cut(Col.Ends, 0); Cut(Col.Best, 1); Cut(Col.Pos, 0); Cut(Col.Value, 0); Cut(Col.Measure, 0); Cut(Col.Best, 0); Cut(Col.Weak, 0); Cut(Col.Club, 0);

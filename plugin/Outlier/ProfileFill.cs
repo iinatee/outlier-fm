@@ -119,7 +119,7 @@ internal static class ProfileFill
                 }
             }
             if (_built && _lensSeen != League.LensVersion) { Reset(); _built = true; Build(); return; }
-            if (!_built && (_got >= _asked || _still.Look(_got, now) && _got > 0 || now - _since > 1.5f))
+            if (!_built && (_got >= _asked || ScoreRule.Had(_values) || _still.Look(_got, now) && _got > 0 || now - _since > 1.5f))
             {
                 var t = _values == null ? null : Hover.Template(_values);
                 _pool = OtherLeagues.For(_whose, t);

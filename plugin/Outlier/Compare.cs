@@ -92,7 +92,7 @@ internal static class Compare
                 Keep.Clear();
                 Build();
             }
-            if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || _still.Look(_l.Got * 1000L + _r.Got, now) && _l.Got > 0 && _r.Got > 0 || now - _since > 2f))
+            if (!_built && (_l.Got >= _l.Asked && _r.Got >= _r.Asked || _l.Name != "" && _r.Name != "" && ScoreRule.Had(_l.Values) && ScoreRule.Had(_r.Values) || _still.Look(_l.Got * 1000L + _r.Got, now) && _l.Got > 0 && _r.Got > 0 || now - _since > 2f))
             {
                 // 0.10.14: each player against their own league's (read the first time one of its players is looked at)
                 _l.Pool = OtherLeagues.For(_l.Whose, Hover.Template(_l.Values));

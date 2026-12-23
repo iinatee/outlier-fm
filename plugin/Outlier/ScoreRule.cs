@@ -69,6 +69,18 @@ internal static class ScoreRule
     // Is raw figure i asked for a player of this position? pos: FM's mask of the player's best position
     internal static bool Asked(int i, int pos) => (Raws[i].For & ((pos & 1) != 0 ? Keeper : Outfield)) != 0;
 
+    // Has everything come that the player's kind is judged by? row: the figures in Raws' order, the position, the minutes (NaN:
+    // not answered). A page that asks for all of them waits no longer than this: whether FM answers a keeper's figure for a
+    // striker makes no odds to it.
+    internal static bool Had(float[] row)
+    {
+        int n = Raws.Length;
+        if (float.IsNaN(row[n]) || float.IsNaN(row[n + 1])) return false;
+        int pos = float.IsInfinity(row[n]) ? 0 : (int)row[n];
+        for (int i = 0; i < n; i++) if (float.IsNaN(row[i]) && Asked(i, pos)) return false;
+        return true;
+    }
+
     // ---- the areas and their figures -------------------------------------------------------------------------------------
 
     internal enum Area { Finishing, Creating, Crossing, Passing, Ball, Running, Winning, Box, Air, Discipline, Stopping, WithBall, Reliable, Handling, Out, Line }

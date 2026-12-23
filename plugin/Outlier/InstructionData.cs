@@ -86,7 +86,7 @@ internal static class InstructionData
             if (_lens != League.LensVersion) Build();
             return;
         }
-        if (!(_got >= _asked || Quiet.Look(_got, now) && _got > 0 || now - _since > 1.5f)) return;
+        if (!(_got >= _asked || ScoreRule.Had(_values) || Quiet.Look(_got, now) && _got > 0 || now - _since > 1.5f)) return;
         var t = Hover.Template(_values);
         var pool = OtherLeagues.For(_whose, t);
         if (pool == null)       // their league is being read, a second or two the first time

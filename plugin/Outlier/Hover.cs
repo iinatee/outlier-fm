@@ -85,6 +85,7 @@ internal static class Hover
 
     private static Card _card;
     private static int _cards;
+    private static readonly Still CardStill = new();   // 0.13: nothing more comes (it asks for twice as many figures now)
 
     public static void Tick(float now)
     {
@@ -100,7 +101,7 @@ internal static class Hover
             if (_card != null && !_card.Verified) Measure(_card);   // before the veil decides: an aligned card shows at once
             TickVeil(now);
             if (_card == null) return;
-            if (!_card.Built && _card.Full && League.Ready && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && Ranked(_card))
+            if (!_card.Built && _card.Full && League.Ready && (_card.Got >= _card.Asked || ScoreRule.Had(_card.Values) || CardStill.Look(_card.Got, now, 0.25f) && _card.Got > 0 || now - _card.Since > 1.5f) && Ranked(_card))
             {
                 _card.Built = true;
                 Fm.Release(_card.Handles);
@@ -199,7 +200,7 @@ internal static class Hover
         });
         card.Whose = OtherLeagues.Ask(player, card.Handles);
         card.Handles.Add(Fm.Request(player, "Name", v => card.Name = Fm.Text(v?.AsString() ?? "")));
-        _card = card;
+        _card = card; CardStill.Clear();
 
         // Placeholder while the numbers arrive (and while the league read finishes).
         card.Grid = grid;
