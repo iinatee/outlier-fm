@@ -5,8 +5,8 @@ using Outlier;
 using Xunit;
 using static Outlier.CompStatsRule;
 
-// Competition > Stats: every box inside the one it stands in and no line cut, on every page and tab, in the sizes the page can have; FM's figures known
-// by their names and none of them lost; minutes, places by chances and percentiles worked out right; what a click does.
+// Competition Analytics: every box inside the one it stands in and no line cut, in the sizes the page can have; which columns and tabs there are for the
+// figures FM gave; who is among the three best and who leads; what a click does.
 public class CompStatsTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2257.5f, 859f }, new object[] { 1980f, 760f }, new object[] { 2560f, 1000f } };
@@ -29,223 +29,92 @@ public class CompStatsTests
     }
 
     [Theory, MemberData(nameof(Sizes))]
-    public void NoTwoTextsOfAHeadOrAGraphOverlap(float w, float h)
+    public void NoTwoTextsOverlap(float w, float h)
     {
-        foreach (var (name, f, v) in Stats.All())
+        foreach (var (name, page) in Stats.Pages(w, h)) foreach (var t in page.Kids)
         {
-            if (name.StartsWith("long")) continue;
-            foreach (var t in CompStatsPlan.Build(f, v, w, h).Kids.Where(k => k.Key is "bar" or "play" or "boxes" or "graph" or "results" or "leaders" or "figures"))
+            var all = new List<(string, float L, float T, float R, float B)>();
+            void Go(Bx b, float x, float y) { foreach (var k in b.Kids ?? new()) { if (!string.IsNullOrEmpty(k.Text)) all.Add(Ink(k, x + k.X, y + k.Y)); Go(k, x + k.X, y + k.Y); } }
+            Go(t, 0, 0);
+            for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++)
             {
-                var all = new List<(string, float L, float T, float R, float B)>();
-                void Go(Bx b, float x, float y) { foreach (var k in b.Kids ?? new()) { if (k.Scrolls) continue; if (!string.IsNullOrEmpty(k.Text)) all.Add(Ink(k, x + k.X, y + k.Y)); Go(k, x + k.X, y + k.Y); } }
-                Go(t, 0, 0);
-                for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++)
-                {
-                    var (s, l, o, r, u) = all[i]; var (s2, l2, o2, r2, u2) = all[j];
-                    Assert.False(l < r2 - 1 && r > l2 + 1 && o < u2 - 1 && u > o2 + 1, $"{name}/{t.Key} at {w}x{h}: '{s}' and '{s2}'");
-                }
+                var (s, l, o, r, u) = all[i]; var (s2, l2, o2, r2, u2) = all[j];
+                Assert.False(l < r2 - 1 && r > l2 + 1 && o < u2 - 1 && u > o2 + 1, $"{name}/{t.Key} at {w}x{h}: '{s}' and '{s2}'");
             }
         }
         static (string, float, float, float, float) Ink(Bx k, float x, float y)
         {
-            float w = Math.Min(k.W, k.Wrap ? k.W : Sheet.Wide(k.Text, k.Size, k.Bold) / 1.06f), hh = k.Size * 0.9f, l = k.Align < 0 ? x : k.Align > 0 ? x + k.W - w : x + (k.W - w) / 2, m = y + k.H / 2;
+            float w = Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold) / 1.06f), hh = k.Size * 0.9f, l = k.Align < 0 ? x : k.Align > 0 ? x + k.W - w : x + (k.W - w) / 2, m = y + k.H / 2;
             return (k.Text, l, m - hh / 2, l + w, m + hh / 2);
         }
     }
 
-    [Theory]
-    [InlineData("Goals", "goals", false)]
-    [InlineData("Goals per 90", "goals", true)]
-    [InlineData("Expected Goals per 90 minutes", "xg", true)]
-    [InlineData("Non-Penalty xG", "npxg", false)]
-    [InlineData("Shots On Target %", "sotp", false)]
-    [InlineData("Average Possession", "poss", false)]
-    [InlineData("Player of the Match", "pom", false)]
-    [InlineData("Tackles/90", "tckall", true)]
-    [InlineData("Expected Goals Against", "xga", false)]
-    public void FigureIsKnownByItsName(string name, string key, bool per90)
+    [Fact]
+    public void ATabIsThereOnlyWithFiguresToCompare()
     {
-        var (fig, per) = Know(name);
-        Assert.Equal((key, per90), (fig.Key, per));
+        Assert.Equal(Tabs, TabsOf(Stats.League()));
+        Assert.Equal(new[] { "gf", "ga", "xg", "xga" }, ColumnsOf(Stats.League(), Overview).Select(c => c.Key));
+        Assert.Equal(new[] { "share", "comp", "pass", "third" }, ColumnsOf(Stats.League(), Passing).Select(c => c.Key));
+        // before the Data Hub's graphs have been read: clean sheets and cards are FM's own list's, possession alone is no comparison
+        Assert.Equal(new[] { Overview, Defence }, TabsOf(Stats.League(false)));
+        Assert.Equal(new[] { Overview }, TabsOf(Stats.Cup()));
+        Assert.Equal(new[] { "gf", "ga" }, ColumnsOf(Stats.Cup(), Overview).Select(c => c.Key));
+        // one team without a figure: it says so; three: the column is left out
+        var f = Stats.League(); f.Teams[4].V.Remove("xg"); Assert.Equal(4, ColumnsOf(f, Overview).Count);
+        f.Teams[5].V.Remove("xg"); f.Teams[6].V.Remove("xg"); Assert.Equal(3, ColumnsOf(f, Overview).Count);
+        // a tab that has gone is not stood on
+        Assert.Equal(Overview, CompStatsPlan.TabOf(Stats.League(false), new CsPick { Tab = Passing }));
     }
 
     [Fact]
-    public void NoFigureOfFmsIsLost()
+    public void TheFiguresAreTheDrawings()
     {
-        foreach (var (name, f, _) in Stats.All()) foreach (bool teams in new[] { false, true })
-        {
-            var v = new CsPick { Page = 2, FigTeams = teams };
-            var shown = new HashSet<string>();
-            foreach (string t in CompStatsPlan.TabsOf(f, v)) { v.Tab = t; shown.UnionWith(CompStatsPlan.Columns(f, v).Select(c => c.F.Key)); }
-            Assert.Empty(f.Book(teams).Figs.Keys.Except(shown).Select(k => name + " " + k));
-        }
-        var (strange, _) = Know("Shots From Outside The Box");
-        Assert.StartsWith("fm:", strange.Key); Assert.Equal(Attack, strange.Tab); Assert.True(strange.Plain);
-        Assert.Null(Know("").Fig); Assert.Null(Know("Expected Goals Underperformance").Fig);
+        var f = Stats.League(); var c = ColumnsOf(f, Overview); var roda = f.Teams.Single(t => t.Ours);
+        Assert.Equal(new[] { "3.5", "0.3", "2.96", "0.54" }, c.Select(q => q.Say(q.Of(roda))));
+        var xga = f.Teams.Select(c[3].Of).ToList();
+        Assert.Equal(0, Better(xga, c[3].Of(roda), true)); Assert.True(Better(xga, c[3].Of(roda), false) > 10);
+        Assert.Equal("6 or 7 games each", Caption(f));
+        Assert.Equal("League phase, 2 games each. Player totals count qualifying too", Caption(Stats.Cup()));
+        Assert.Equal("All its rounds this season", Caption(Stats.Knockout())); Assert.Equal("", Caption(Stats.Waiting()));
     }
 
     [Fact]
-    public void MinutesFollowFromATotalAndAPer90()
+    public void EqualPlayersShareTheirPlaceAndOnesOwnIsFirst()
     {
-        Assert.Equal(404, Minutes(7, 7 * 90 / 404.0));
-        Assert.True(double.IsNaN(Minutes(0, 0)) && double.IsNaN(Minutes(double.NaN, 1)));
-        var p = new CsPlayer { Minutes = 404 }; p.V["xg"] = 2.86;
-        Assert.Equal("0.64", Say(Value(p, Of("xg"), true), Of("xg"), true)); Assert.Equal("2.86", Say(Value(p, Of("xg"), false), Of("xg"), false));
-        Assert.Equal(7, Games(Enumerable.Repeat(630.0, 11))); Assert.True(double.IsNaN(Games(new double[0])));
+        var f = new CsFacts(); var us = new CsTeam { Ours = true, Pos = 2 }; var them = new CsTeam { Pos = 1 }; var gone = new CsTeam();
+        void P(string n, CsTeam t, double goals, double assists) { var p = new CsPlayer { Who = new Named(n), Team = t, Ours = t.Ours }; p.V["goals"] = goals; if (assists >= 0) p.V["assists"] = assists; f.Players.Add(p); }
+        P("a", them, 7, -1); P("b", us, 7, 2); P("c", them, 5, 0); P("d", them, 0, 0); P("e", gone, 9, 9);
+        f.Teams.AddRange(new[] { them, us }); f.Mixed = true;
+        Assert.Equal(new[] { ("b", 1), ("a", 1), ("c", 3) }, Top(f, "goals").Select(q => (q.P.Who.Name, q.Place)));
+        Assert.Equal(new[] { ("b", 9.0), ("a", 7.0), ("c", 5.0) }, Top(f, "ga").Select(q => (q.P.Who.Name, q.V)));
+        f.Mixed = false; Assert.Equal("e", Top(f, "goals")[0].P.Who.Name);
+        Assert.DoesNotContain(Top(Stats.Cup(), "goals"), q => q.P.Who.Name == "Gone Already");
     }
 
     [Fact]
-    public void PlacesByChancesAreTheDrawings()
+    public void FmsFiguresAreTheTeamsOnlyWhereTheyCountTheTablesGames()
     {
-        var f = Stats.League(); var place = ByChances(f.Teams);
-        Assert.Equal(new[] { 3, 1, 2, 6, 8, 4 }, f.Teams.Take(6).Select(t => place[t]));
-        Assert.Equal(("2 above", "as expected", "8 below"), (Gap(2), Gap(-1), Gap(-8)));
-        Assert.Equal(("+0.90", "\u22120.13", "0.00"), (Signed(0.9, 2), Signed(-0.13, 2), Signed(-0.001, 2)));
+        var f = Stats.League(); var l = f.Teams.Select(t => (t.Who.Name, t.For)).ToList();
+        Assert.True(SameGames(f.Teams, l));
+        Assert.False(SameGames(f.Teams, l.Append(("Another", 3.0)).ToList())); Assert.False(SameGames(f.Teams, l.Take(17).ToList()));
+        l[3] = (l[3].Name, l[3].For + 2); Assert.True(SameGames(f.Teams, l)); Assert.False(SameGames(f.Teams, l.Select(q => (q.Name, q.For * 1.4)).ToList()));
+        Assert.Equal((17.42, 67.0, -0.4, 1204.0), (Number("17.42"), Number("67%"), Number("\u22120.4"), Number("1,204"))); Assert.True(double.IsNaN(Number("-")) && double.IsNaN(Number("")));
     }
 
     [Fact]
-    public void PercentileIsAmongEnoughOfTheSameAndTheRightWayRound()
+    public void AClickDoesWhatItSays()
     {
-        var g = Enumerable.Range(1, 21).Select(i => (double)i).ToArray();
-        Assert.True(Percentile(21, g, false) > 95 && Percentile(21, g, true) < 5 && Percentile(11, g, false) == 50);
-        Assert.Null(Percentile(3, g.Take(4).ToArray(), false)); Assert.Null(Percentile(double.NaN, g, false));
+        var f = Stats.League(); var v = new CsPick();
+        Assert.True(CompStatsPlan.Press(f, v, "sort:ga")); Assert.Equal("Roda JC Kerkrade", Sorted(f, v, ColumnsOf(f, Overview))[0].Who.Name);
+        Assert.True(CompStatsPlan.Press(f, v, "sort:ga")); Assert.True(v.Back); Assert.NotEqual("Roda JC Kerkrade", Sorted(f, v, ColumnsOf(f, Overview))[0].Who.Name);
+        Assert.True(CompStatsPlan.Press(f, v, "sort:")); Assert.False(v.Back); Assert.Equal(1, Sorted(f, v, ColumnsOf(f, Overview))[0].Pos);
+        Assert.True(CompStatsPlan.Press(f, v, "tab:Passing")); Assert.Equal(Passing, v.Tab);
+        Assert.True(CompStatsPlan.Press(f, v, "list:goals")); Assert.Equal("goals", v.List); Assert.True(CompStatsPlan.Press(f, v, "list:")); Assert.Equal("", v.List);
+        Assert.False(CompStatsPlan.Press(f, v, "list:nothing")); Assert.False(CompStatsPlan.Press(f, v, "comp:1")); Assert.False(CompStatsPlan.Press(f, v, "tab:Nothing"));
+        foreach (var (name, page) in Stats.Pages()) foreach (string s in Dos(page)) if (!s.StartsWith("comp:")) Assert.True(CompStatsPlan.Press(f, new CsPick(), s), name + " " + s);
+        static IEnumerable<string> Dos(Bx b) => (b.Kids ?? new()).SelectMany(k => Dos(k).Concat(k.Do == null ? Array.Empty<string>() : new[] { k.Do }));
     }
 
     [Fact]
-    public void FmsPlainNumbersAreCheckedAgainstWhatItWrites()
-    {
-        Assert.Equal(1, CompStatsPlan.Unit(new[] { (17.42, 17.4201), (3.0, 3.0) }));
-        Assert.Equal(100, CompStatsPlan.Unit(new[] { (67.0, 0.6712), (44.0, 0.44) }));
-        Assert.True(double.IsNaN(CompStatsPlan.Unit(new[] { (67.0, 5.0) })));
-        Assert.Equal(1, CompStatsPlan.Unit(new[] { (0.0, 0.0) }));
-        Assert.Equal((1204.0, 67.0, -0.4, 10.4), (CompStatsPlan.Number("1,204"), CompStatsPlan.Number("67%"), CompStatsPlan.Number("\u22120.4"), CompStatsPlan.Number("10.4km")));
-        Assert.True(double.IsNaN(CompStatsPlan.Number("-")) && double.IsNaN(CompStatsPlan.Number("")));
-    }
-
-    [Fact]
-    public void TheStageWithTheTableIsShownFirst()
-    {
-        var s = new[] { ("Third Qualifying Round", 3), ("League Phase", 6), ("All stages", -1) };
-        Assert.Equal(6, CompStatsPlan.StageOf(s, "League Phase", true)); Assert.Equal(-1, CompStatsPlan.StageOf(s, "League Phase", false));
-        Assert.Equal(0, CompStatsPlan.StageOf(new[] { ("Eredivisie", 0) }, "", false)); Assert.Equal(-1, CompStatsPlan.StageOf(new (string, int)[0], "", true));
-    }
-
-    [Fact]
-    public void ATableOfOtherTeamsIsNotUsed()
-    {
-        var f = Stats.League(); foreach (var t in f.Teams) { t.Pos = 0; t.V.Clear(); }
-        CompRow R(string n, int i) => new() { Pos = i, Team = new Named { Name = n }, Points = "3", Played = "6", For = "9", Against = "4" };
-        Assert.True(CompStatsPlan.Join(f, f.Teams.Select((t, i) => R(t.Who.Name, i + 1)).ToList()));
-        Assert.Equal((3, 6.0, 9.0, 4.0), (f.Teams[2].Pos, f.Teams[2].Games, f.Teams[2].V["goals"], f.Teams[2].V["conc"]));
-        Assert.False(CompStatsPlan.Join(f, f.Teams.Skip(2).Select((t, i) => R(t.Who.Name, i + 1)).ToList()));
-    }
-
-    [Fact]
-    public void ColumnsSortBestFirstAndTurnRound()
-    {
-        var f = Stats.League(); var v = new CsPick { Page = 2 };
-        Assert.Equal("1xg", CompStatsPlan.Sorted(CompStatsPlan.Columns(f, v), v).Id);
-        Assert.True(CompStatsPlan.Press(f, v, "sort:0goals")); Assert.False(v.Up);
-        CompStatsPlan.Press(f, v, "sort:0goals"); Assert.True(v.Up);
-        CompStatsPlan.Press(f, v, "tab:" + Defend); Assert.Equal(("", false), (v.Sort, v.Up));
-        Assert.Equal(new[] { 3.0, 1, double.NaN }, CompStatsPlan.Order(new[] { 1.0, double.NaN, 3 }, x => x, x => x.ToString(), false, false));
-        Assert.Equal(new[] { 1.0, 3, double.NaN }, CompStatsPlan.Order(new[] { 1.0, double.NaN, 3 }, x => x, x => x.ToString(), false, true));
-    }
-
-    [Fact]
-    public void EveryClickOnEveryPageDoesSomething()
-    {
-        foreach (var (name, f, v) in Stats.All())
-        {
-            var acts = new HashSet<string>();
-            void Go(Bx b) { if (b.Do != null) acts.Add(b.Do); foreach (var k in b.Kids ?? new()) if (!k.Scrolls) Go(k); }
-            Go(CompStatsPlan.Build(f, v, 2061, 889));
-            Assert.Contains("page:" + (v.Page + 1) % 3, acts);
-            foreach (string a in acts.Where(a => !a.StartsWith("stage:")))
-            {
-                var w = new CsPick { Page = v.Page, FigTeams = v.FigTeams, Tab = v.Tab, Graph = v.Graph, Play = v.Play, Boxes = v.Boxes, Menu = v.Menu, Pos = v.Pos, Minutes = v.Minutes, Total = v.Total, ByXg = v.ByXg };
-                string Now(CsPick q) => $"{q.Page}{q.ByXg}{q.Play}|{q.Boxes}|{q.Graph}|{q.Pos}|{q.Minutes}{q.Total}{q.FigTeams}{q.Tab}|{q.Sort}|{q.Up}{q.Menu}";
-                string was = Now(w);
-                Assert.True(CompStatsPlan.Press(f, w, a), name + " " + a); Assert.True(was != Now(w), $"{name}: {a} changes nothing");
-                CompStatsPlan.Build(f, w, 2061, 889);
-            }
-        }
-        Assert.False(CompStatsPlan.Press(Stats.League(), new(), "stage:1")); Assert.False(CompStatsPlan.Press(Stats.League(), new(), "page:7"));
-    }
-
-    [Fact]
-    public void AHeadingOfLeadersOpensItsColumn()
-    {
-        var f = Stats.League();
-        foreach (var (_, key) in CompStatsPlan.Lists(f).Where(l => l.Key != "tck+int"))
-        {
-            var v = new CsPick { Page = 1 }; Assert.True(CompStatsPlan.Press(f, v, "list:" + key));
-            Assert.Equal((2, "1" + key), (v.Page, CompStatsPlan.Sorted(CompStatsPlan.Columns(f, v), v).Id));
-        }
-    }
-
-    [Fact]
-    public void OnlyWhatThePageShowsIsAskedFor()
-    {
-        var f = Stats.League();
-        Assert.Empty(CompStatsPlan.Needs(f, new() { Page = 1 }, true)); Assert.Empty(CompStatsPlan.Needs(f, new() { Page = 0 }, false));
-        Assert.Contains("xg", CompStatsPlan.Needs(f, new(), true)); Assert.InRange(CompStatsPlan.Needs(f, new() { Page = 1 }, false).Count, 6, 14);
-        foreach (string t in Tabs) Assert.InRange(CompStatsPlan.Needs(f, new() { Page = 2, Tab = t }, false).Count, 1, CompStatsPlan.MostCols + 3);
-    }
-
-    [Fact]
-    public void AnAxisSaysItsMarksExactly()
-    {
-        foreach (var (name, f, v) in Stats.All().Where(q => q.Item3.Page < 2 && q.Item1.Length > 0))
-            foreach (var t in CompStatsPlan.Build(f, v, 2061, 889).Kids.Where(k => k.Key is "play" or "boxes" or "graph"))
-                foreach (var side in (t.Kids ?? new()).Where(k => k.Spots != null).SelectMany(s => s.Kids.Where(k => k.Size == 12 && k.Ink == Sheet.Mute).GroupBy(k => k.Align)))
-                    Assert.Equal(side.Count(), side.Select(k => k.Text).Distinct().Count());
-    }
-
-    [Fact]
-    public void PercentileBySearchIsTheOneByCounting()
-    {
-        var r = new Random(1);
-        for (int n = 0; n < 60; n++)
-        {
-            var g = Enumerable.Range(0, r.Next(5, 90)).Select(_ => r.Next(12) / 7.0).OrderBy(x => x).ToArray();
-            foreach (double v in g.Append(-1).Append(0.5).Append(9)) foreach (bool low in new[] { false, true })
-                Assert.Equal(Scale.Percentile(g.Count(x => x < v - 1e-9), g.Count(x => Math.Abs(x - v) < 1e-9), g.Length, low), Percentile(v, g, low));
-        }
-    }
-
-    // A list's rows are made only as they come into view, so the list itself has to say when one of them would be another
-    [Fact]
-    public void TheListKnowsWhenARowChanges()
-    {
-        static Bx L(CsFacts f, CsPick v) => CompStatsPlan.Build(f, v, 2061, 889).Kids.First(k => k.Key == "figures").Kids.Single(k => k.Row != null);
-        foreach (bool teams in new[] { false, true })
-        {
-            var f = Stats.League(); var v = new CsPick { Page = 2, FigTeams = teams }; ulong was = L(f, v).Holds;
-            Assert.Equal(was, L(f, v).Holds);
-            void Other(string what, Action change) { change(); ulong now = L(f, v).Holds; Assert.True(now != was, what); was = now; }
-            var p = f.Players.First(q => !q.Ours && q.Minutes > 300); var t = f.Teams[4];
-            Other("a figure", () => { p.V["xg"] += 0.01; t.V["xg"] += 0.01; });
-            Other("a name", () => { p.Who.Name += "x"; t.Who.Name += "x"; });
-            Other("a picture", () => { p.Who.Ref = null; t.Who.Ref = null; });
-            Other("time played", () => { p.Minutes += 1; t.Games += 1; });
-            Other("the order", () => v.Up = true);
-            Other("a figure that is not in", () => { f.ManGot.Remove("shots"); f.TeamGot.Remove("shots"); });
-            if (!teams) Other("a position", () => p.Pos = p.Pos == "CB" ? "ST" : "CB");
-        }
-    }
-
-    [Fact]
-    public void APressMakesOnlyAFewBoxes()
-    {
-        foreach (var (name, f, v) in Stats.All())
-        {
-            int n = 0; void Go(Bx b) { n++; foreach (var k in b.Kids ?? new()) Go(k); }
-            Go(CompStatsPlan.Build(f, v, 2061, 889));
-            Assert.True(n < 800, $"{name}: {n} boxes before a row is asked for");
-        }
-    }
-
-    [Fact]
-    public void TheWarmUpGoesThroughEveryPage() => Assert.True(CompStatsPlan.Exercise() >= 12);
+    public void TheWarmUpRuns() => Assert.True(CompStatsPlan.Exercise() > 50);
 }

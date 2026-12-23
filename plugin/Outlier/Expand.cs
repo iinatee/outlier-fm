@@ -1506,7 +1506,7 @@ internal static class Expand
     {
         var sb = _switch.worldBound;
         if (pos.y >= sb.yMin) return -1;
-        if (HubHeader.Slim) return BarTabs.At(pos);
+        if (HubHeader.Slim) return HubHeader.TabAt(pos);
         var header = Header();
         if (header == null) return -1;
         foreach (var el in Walk(header))
@@ -1528,7 +1528,8 @@ internal static class Expand
         {
             int idx = _pendingTab;
             _pendingTab = -1;
-            if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = now + 0.5f; }
+            if (idx == CompStats.HubTab) CompStats.HubShow();
+            else if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = now + 0.5f; }
         }
         if (_tabWant >= 0 && now >= _tabCheckAt)
         {
@@ -1547,6 +1548,8 @@ internal static class Expand
     {
         if (_switch == null || _elsewhere) return;
         if (_tile != null || _card != null) { _pendingTab = idx; _closeAsked = true; return; }
+        if (idx == CompStats.HubTab) { CompStats.HubShow(); return; }      // 0.18: Outlier's own part, over the one FM has open
+        CompStats.HubLeave(idx != ShownIndex());
         if (idx == ShownIndex()) return;
         if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = Time.realtimeSinceStartup + 0.5f; }
     }
