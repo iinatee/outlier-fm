@@ -67,6 +67,7 @@
     <Compile Include="../Outlier/SeasonsPlan.cs" Link="Plugin/SeasonsPlan.cs" />
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
+    <Compile Include="../Outlier/ZoneText.cs" Link="Plugin/ZoneText.cs" />
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
   </ItemGroup>
   <ItemGroup>
