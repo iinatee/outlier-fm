@@ -37,7 +37,7 @@ internal static class RoleMap
         public VisualElement Host, Box, Room, Still, Trail, Disc, BallAt; public Texture2D Patch;
         public FMBodymovinWidget Fm;
         public bool With, Placed, Turn;
-        public int Side;
+        public int Side; public bool Middle;               // Middle: he plays in the middle for certain; Side 0 alone may be "not known"
         public TypedValue Spot;
         public readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
         public readonly List<VisualElement> Mates = new();
@@ -144,6 +144,7 @@ internal static class RoleMap
             double n = ClubAsk.Number(v); int mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : (int)n;
             int side = Spots.Line(mask).Side;
             m.Side = side != 0 ? side : (mask & Spots.LeftOf) != 0 ? -1 : (mask & Spots.RightOf) != 0 ? 1 : 0;
+            m.Middle = m.Side == 0 && Spots.Line(mask).Row >= 0;
             m.Placed = true; m.Turn = true;
         }));
     }
@@ -249,7 +250,7 @@ internal static class RoleMap
     {
         if (!m.At.More(Time.realtimeSinceStartup - _from < 0.3f ? Unseen : Budget)) return;
         var run = m.At.To; Known[run.Name] = run;
-        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.My == null ? "no player" : "player")}, {run.Men.Count} mates, {(run.Ball == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {m.Side}, role {m.Role:0}");
+        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.My == null ? "no player" : "player")}, {run.Men.Count} mates, {(run.Ball == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {(m.Middle ? "middle" : m.Side)}, role {m.Role:0}");
         Settle(m, run);
     }
 
@@ -337,9 +338,10 @@ internal static class RoleMap
     private static void Lay(Map m)
     {
         m.Turn = false;
-        var r = m.Now; bool turn = Turned(r.My, m.Side);
-        (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => ((turn ? 1 - p.X : p.X) * m.W, p.Y * m.H)).ToArray();
-        (m.Way, m.My) = Rounded(Clean(On(r.My), 4f)); m.BallWay = On(r.Ball); m.Men.Clear(); foreach (var x in r.Men) m.Men.Add(On(x));
+        var r = m.Now; bool turn = Turned(r.My, m.Side); float by = m.Middle ? RolePathRule.Middle(r.My) : 0; var (lo, hi) = Wide(r.My);
+        float X(float x) => m.Middle ? Across(x, by, lo, hi) : turn ? 1 - x : x;
+        (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => (X(p.X) * m.W, p.Y * m.H)).ToArray();
+        (m.Way, m.My) = Rounded(Clean(On(r.My), 6f, 18f)); m.BallWay = On(r.Ball); m.Men.Clear(); foreach (var x in r.Men) m.Men.Add(On(x));
         while (m.Mates.Count > m.Men.Count) { m.Mates[^1].RemoveFromHierarchy(); m.Mates.RemoveAt(m.Mates.Count - 1); }
         while (m.Mates.Count < m.Men.Count) { var d = Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)); d.PlaceBehind(m.Trail); m.Mates.Add(d); }
         m.Points = RolePathRule.Points(m.Way);

@@ -58,12 +58,51 @@ public class RolePathRuleTests
     {
         // up 80, with a wobble of 2, then 60 to the right
         var way = Enumerable.Range(0, 81).Select(i => (50f + (i % 8 < 4 ? 2f : 0f), 150f - i)).Concat(Enumerable.Range(1, 60).Select(i => (50f + i, 70f))).ToArray();
-        var clean = Clean(way, 4f);
+        var clean = Clean(way, 6f, 18f);
         Assert.Equal(way.Length, clean.Length);
         Assert.Equal(way[0], clean[0]); Assert.Equal(way[^1], clean[^1]);
         Assert.All(clean.Take(70), p => Assert.InRange(p.X, 49f, 53f));
         for (int i = 2; i < 70; i++) Assert.True(clean[i].Y <= clean[i - 1].Y);                // he never goes back
         Assert.Contains(clean, p => System.Math.Abs(p.X - 51) < 3 && System.Math.Abs(p.Y - 70) < 3);           // the corner is where it was
+    }
+
+    [Fact]
+    public void ATangleIsOneRun()
+    {
+        // the Covering centre-back of 0.18: a few steps to the side, then sharply back and past where he was
+        var way = Enumerable.Range(0, 14).Select(i => (100f + i, 130f)).Concat(Enumerable.Range(1, 30).Select(i => (113f - i * 0.2f, 130f + i * 0.8f))).ToArray();
+        var clean = Clean(way, 6f, 18f);
+        Assert.Equal(way[0], clean[0]); Assert.Equal(way[^1], clean[^1]);
+        Assert.All(clean, p => Near(100f + (p.Y - 130f) * 7f / 24f, p.X, 0.05f));                                  // one straight line
+        Assert.NotNull(Points(Rounded(clean).Line));
+    }
+
+    [Fact]
+    public void AShortHookAtTheStartGoesAndTheRunStays()
+    {
+        var way = Enumerable.Range(0, 11).Select(i => (60f + i, 200f)).Concat(Enumerable.Range(1, 90).Select(i => (70f, 200f - i))).ToArray();
+        var (line, _) = Rounded(Clean(way, 6f, 18f));
+        Assert.Equal((60f, 200f), line[0]); Near(110, line[^1].Y); Assert.True(Bend(line) < 0.02f);
+    }
+
+    [Theory]
+    [InlineData(0.60f, 0.68f)]      // the Ball-Playing centre-back of 0.18, right of the middle
+    [InlineData(0.74f, 0.70f)]
+    [InlineData(0.45f, 0.30f)]
+    [InlineData(0.55f, 0.98f)]      // a long way out to the side: he starts near the middle
+    public void OneWhoPlaysInTheMiddleStandsThere(float from, float to)
+    {
+        var way = Enumerable.Range(0, 21).Select(i => (from + (to - from) * i / 20, 0.8f - 0.02f * i)).ToArray();
+        float by = Middle(way); var (lo, hi) = Wide(way);
+        Assert.InRange(way[0].Item1 + by, 0.4199f, 0.5801f);
+        if (hi - lo < 0.15f) Near(0.5f, (lo + hi) / 2 + by);
+        float last = -1;
+        for (int i = 0; i <= 100; i++)
+        {
+            float x = Across(i / 100f, by, lo, hi);                                                    // the others make room, and stay on the pitch
+            Assert.InRange(x, 0f, 1f); Assert.True(x > last); last = x;
+        }
+        Near(from + by, Across(from, by, lo, hi)); Near(to + by, Across(to, by, lo, hi));
     }
 
     [Fact]
@@ -88,7 +127,7 @@ public class RolePathRuleTests
     public void OneWhoStaysHasALineAndAPlace()
     {
         var one = Enumerable.Repeat((40f, 50f), 20).ToArray();
-        var (line, men) = Rounded(Clean(one, 4f));
+        var (line, men) = Rounded(Clean(one, 6f, 18f));
         Assert.All(line, p => Assert.Equal((40f, 50f), p)); Assert.All(men, p => Assert.Equal((40f, 50f), p));
         Assert.Null(Points(line));
         var on = Patch(line, 100, 100);
