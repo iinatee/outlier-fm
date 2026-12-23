@@ -11,12 +11,12 @@ namespace Outlier;
 // in another language the menus keep the new look without the facts.
 internal static class MenuFacts
 {
-    internal enum Fact { None, Players, OnLoan, Injured, NextMatch, TransferBudget, ScoutingBudget, Ending }
+    internal enum Fact { None, Players, OnLoan, Injured, NextMatch, TransferBudget, ScoutingBudget, Ending, Unread }
 
     // What our club's figures are now ("" or -1: not known).
     internal sealed class Club
     {
-        public int Players = -1, OnLoan = -1, Injured = -1, Ending = -1;
+        public int Players = -1, OnLoan = -1, Injured = -1, Ending = -1, Unread = -1;
         public string Opponent = "", When = "", Symbol = "";
         public double Transfer = double.NaN, Scouting = double.NaN;
     }
@@ -63,6 +63,7 @@ internal static class MenuFacts
             case Fact.TransferBudget: return Cash(c.Transfer, c.Symbol) is { Length: > 0 } t ? t + " to spend" : "";
             case Fact.ScoutingBudget: return Cash(c.Scouting, c.Symbol) is { Length: > 0 } b ? b + " left" : "";
             case Fact.Ending: return c.Ending < 0 ? "" : c.Ending == 0 ? "none end this season" : c.Ending == 1 ? "1 ends this season" : c.Ending.ToString(CultureInfo.InvariantCulture) + " end this season";
+            case Fact.Unread: return c.Unread < 0 ? "" : c.Unread == 0 ? "none unread" : c.Unread.ToString(CultureInfo.InvariantCulture) + " unread";
             default: return "";
         }
     }
@@ -73,15 +74,21 @@ internal static class MenuFacts
     {
         switch (f)
         {
-            case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
-            case Fact.TransferBudget: return Cash(c.Transfer, c.Symbol);
-            case Fact.ScoutingBudget: return Cash(c.Scouting, c.Symbol);
-            case Fact.Ending: return c.Ending <= 0 ? "" : c.Ending.ToString(CultureInfo.InvariantCulture) + " ending";
+            case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : c.When.StartsWith("In ", StringComparison.Ordinal) ? c.When.Substring(3) : char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
+            case Fact.TransferBudget: return Brief(c.Transfer, c.Symbol);
+            case Fact.ScoutingBudget: return Brief(c.Scouting, c.Symbol);
+            case Fact.Players: return Count(c.Players);
+            case Fact.Ending: return Count(c.Ending);
+            case Fact.Unread: return Count(c.Unread);
             case Fact.Injured: return Count(c.Injured);
             case Fact.OnLoan: return Count(c.OnLoan);
             default: return Words(f, c);
         }
     }
+
+    // £9.17M as £9.2M, as Outlier's own pages have it
+    private static string Brief(double v, string symbol) => !(v >= 1e6 && v < 9.95e6) ? Cash(v, symbol)
+        : Cash(v, symbol) == "" ? "" : symbol + (Math.Round(v / 1e5, MidpointRounding.AwayFromZero) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "M";
 
     // beside a tab: only what there is to see there
     private static string Count(int n) => n <= 0 ? "" : n.ToString(CultureInfo.InvariantCulture);

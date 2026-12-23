@@ -19,6 +19,7 @@ namespace Outlier;
 //  * Our club's figures, muted at the right of their rows and after two of the tabs (they were beside the rows of FM's
 //    drop-down menus): players, next match, budgets, contracts ending; injured and out on loan. Placed over free room, so
 //    nothing moves when one arrives; the whole of it is in the row's tooltip.
+//  * Messages: how many are unread, in a small red pill (0.10.23).
 //  * The bookmarks are FM's own list, under the main pages (navigation.py). It takes the height that is left and scrolls; when
 //    its rows need less, it gets just that.
 //  * The last pages visited, under the bookmarks when there is room for two or more. FM keeps them for its Back button; a
@@ -26,7 +27,8 @@ namespace Outlier;
 // Without the list in FM's files (the old bars), nothing here does anything.
 internal static class Rail
 {
-    private const float BarH = 56f, RowH = 20f, TitleH = 24f, MarkTop = 6f, MarkHead = 27f, MarkH = 20f, LookEvery = 0.25f;
+    private const float BarH = 56f, RowH = 20f, TitleH = 35f, MarkTop = 7f, MarkHead = 30f, MarkH = 20f, LookEvery = 0.25f;
+    private const float Around = 58f;   // of a row: its edges, the icon and the gap after it
     private const int Most = 5;
     private static VisualElement _bar, _rail, _holder, _recent, _tabs, _pages, _marks, _list, _nameEnd;
     private static float _free = -1f, _want = -1f;   // _want: the bookmarks' own height, -1 while they fill what is left
@@ -165,7 +167,7 @@ internal static class Rail
     private static bool Room()
     {
         if (_pages == null || _list == null || _height < 0f) return false;
-        float room = _height - 2f - _pages.layout.height - MarkTop, list = _list.layout.height;
+        float room = _height - 8f - _pages.layout.height - MarkTop, list = _list.layout.height;
         if (float.IsNaN(room) || float.IsNaN(list)) return false;
         float want = 0f;
         if (_marks.resolvedStyle.display != DisplayStyle.None)
@@ -191,7 +193,7 @@ internal static class Rail
 
     // ---- our club's figures ------------------------------------------------------------------------------------------
 
-    private sealed class Row { public MenuFacts.Fact[] Facts; public string[] What; public VisualElement Frame; public TextElement Name; public Label Tag; public Func<(string Short, string What, string Whole)?> Ours; }   // Ours: Outlier's own figure, before FM's
+    private sealed class Row { public MenuFacts.Fact[] Facts; public string[] What; public VisualElement Frame; public TextElement Name; public Label Tag; public Func<(string Short, string What, string Whole)?> Ours; public bool Pill; }   // Ours: Outlier's own figure, before FM's
     private static readonly List<Row> Rows = new();
     private static readonly Dictionary<IntPtr, (TextElement Name, Label Tag)> TabTags = new();
     private static readonly Color Muted = new(0.56f, 0.61f, 0.67f);
@@ -206,11 +208,13 @@ internal static class Rail
             var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
             if (name == null) { Note(button + " was not found: no figure there"); return; }
             var tag = Tag(frame, 12f);
-            tag.style.right = 10; tag.style.top = 0; tag.style.bottom = 0;
+            tag.style.right = 16; tag.style.top = 0; tag.style.bottom = 0;
             var r = new Row { Facts = facts, What = what, Frame = frame, Name = name, Tag = tag, Ours = ours };
             Rows.Add(r);
             Tip.Add(frame, _rail, (_, __) => Info(r));
         }
+        Put("OlrMessagesButton", new[] { MenuFacts.Fact.Unread }, "Messages");
+        if (Rows.Count > 0) Pill(Rows[0]);
         Put("SquadButton", new[] { MenuFacts.Fact.Players, MenuFacts.Fact.Injured, MenuFacts.Fact.OnLoan }, "Squad", "Injuries", "On loan");
         Put("OlrFixturesButton", new[] { MenuFacts.Fact.NextMatch }, "Next match");
         Put("OlrScoutingButton", new[] { MenuFacts.Fact.ScoutingBudget }, "Scouting budget");
@@ -226,6 +230,17 @@ internal static class Rail
         l.style.position = Position.Absolute; l.AddToClassList("olr-rail-fact");
         l.style.unityTextAlign = TextAnchor.MiddleRight; l.style.whiteSpace = WhiteSpace.NoWrap;
         return l;
+    }
+
+    private static void Pill(Row r)
+    {
+        r.Pill = true;
+        var s = r.Tag.style;
+        s.top = 4; s.bottom = StyleKeyword.Auto; s.height = 16; s.minWidth = 16; s.paddingLeft = s.paddingRight = 5; s.paddingTop = s.paddingBottom = 0;
+        s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 8;
+        s.backgroundColor = new Color(0.71f, 0.25f, 0.29f); s.color = Color.white; s.fontSize = 11f;
+        s.unityFontStyleAndWeight = FontStyle.Bold; s.unityTextAlign = TextAnchor.MiddleCenter;
+        s.display = DisplayStyle.None;
     }
 
     private static Tip.Info Info(Row r)
@@ -244,8 +259,11 @@ internal static class Rail
         {
             string s = r.Ours?.Invoke()?.Short ?? (r.Facts.Length > 0 ? Menus.Beside(r.Facts[0], false) : "");
             // a name in another language may need the room
-            float free = r.Frame.layout.width - 20f - r.Name.layout.width - 8f;
-            Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f > free ? "" : s);
+            float free = r.Frame.layout.width - Around - r.Name.layout.width - 8f;
+            Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f + (r.Pill ? 10f : 0f) > free ? "" : s);
+            if (!r.Pill) continue;
+            var d = r.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
+            if (r.Tag.style.display != d) r.Tag.style.display = d;
         }
         if (_tabs == null) return;
         _tabs.Query(null, "secondary-navigation-tab-text").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
@@ -342,7 +360,7 @@ internal static class Rail
         }
         _recent.Clear();
         if (Shown.Count == 0) return;
-        var title = new Label("Recent") { pickingMode = PickingMode.Ignore };
+        var title = new Label("RECENT") { pickingMode = PickingMode.Ignore };
         title.AddToClassList("olr-rail-title");
         _recent.Add(title);
         for (int i = 0; i < Shown.Count; i++)

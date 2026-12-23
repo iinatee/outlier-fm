@@ -77,7 +77,7 @@ CLUB = (
     ('Staff', None, (C, 'Staff'), (C, 'Staff FMC'), (C, 'Responsbilities'), (R, 'Staff Recruitment')),
     ('Career', None, flat(P, 'Career')),
 )
-SECTIONS = (('Season', SEASON), ('Team', TEAM), ('Transfers', TRANSFERS), ('Club', CLUB))
+SECTIONS = (('Season', SEASON), ('Team', TEAM), ('Transfers', TRANSFERS), ('Club and career', CLUB))
 MAIN = [m for _, pages in SECTIONS for m in pages]
 
 # FM's pages left out of the club manager's map on purpose: the same page under another name, or one for another job.
@@ -285,7 +285,8 @@ def _preload(ab, path_id, more):
 # the map's main page number. So a group's heading may not be a child of its own: it sits in one holder with the first button.
 
 MB, PB, SB, OB = 'MenuBar', 'PrimaryNavigationBar', 'SecondaryNavigationBar', 'OverviewTitleBar'
-TAB = 'navigation-tab-portal-default'
+TAB = 'navigation-tab-portal-default'                # what MenuBar calls its button
+PAGE_BUTTON = 'navigation-tab-portal-clubcolour'     # the template it is
 MARK_H = 20                          # a bookmark's row (FM's list places its rows by this, not by a stylesheet)
 KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
          'Targets': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
@@ -361,7 +362,7 @@ def _bars(objs):
 def _heading(m, s, like, holder, text):
     """a group's name: a copy of FM's bookmark count (its text format function), with fixed words"""
     rid = m.clone(s, like, holder, 1763400101, classes=['olr-rail-title']); d = m.sd(m.refs[rid])['data']
-    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(text.encode())) + arg(TL_T, b'\x00'))
+    d['TextBinding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(b'\x02' + arg(STR_T, b'\x01' + vs(text.upper().encode())) + arg(TL_T, b'\x00'))
     d['DebugDisplay'] = text; d['name'] = ''; d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
     return rid
 
@@ -432,7 +433,7 @@ def side_list(ctx):
     for i, (key, label, guid, _) in enumerate(pages):
         own, name = KEEPS.get(key), KEEPS.get(key) or f'Olr{key}Button'
         if key in first:
-            holder, _sd = m.add_ve(group, ['olr-rail-group'], '', 1763400001)
+            holder, _sd = m.add_ve(group, ['olr-rail-group'] if kids else ['olr-rail-group', 'olr-rail-first'], '', 1763400001)
             h = _heading(m, s, b['fixed'], holder, first[key]); button = _tab_button(m, b['fm'][own or 'SquadButton'], holder, name, guid, i, label, key)
             m.refs[holder]['data']['m_Children'] = [{'rid': h}, {'rid': button}]; kids.append(holder)
         else: kids.append(_tab_button(m, b['fm'][own or 'SquadButton'], group, name, guid, i, label, key))
@@ -485,3 +486,16 @@ def club_header(ctx):
     if t.refs[up]['data']['m_FullTypeName'].rsplit('.', 1)[-1] != 'SIVisible': print('SKIP: club header has changed'); return None
     for c in ('align-self-stretch', 'align-items-center', 'row-direction-normal'): t.add_class(up, c)
     t.save(); return 'in one row'
+
+
+@patch(GLOBAL, 'Navigation: a place for an icon in each main page button')
+def page_icons(ctx):
+    """one element before the button's words; navigation.uss gives each page its picture (tools/nav-icons). Nathan, 23 Dec 00:28,
+    on the tidied list's drawing: "With icons". MenuBar calls its button navigation-tab-portal-default, but the GUID beside that
+    name is this template's (only MenuBar uses it)"""
+    if ctx.aspect != '21:9': return Unused("FM's own bars at 16:9")
+    t = ctx.tree(PAGE_BUTTON); frame = t.named('MainFrame') if t else []
+    if len(frame) != 1: print('SKIP: page icons: the button has changed', len(frame)); return None
+    icon, _sd = t.add_ve(frame[0], ['olr-ico'], '', 1763400401)
+    t.refs[frame[0]]['data']['m_Children'].insert(0, {'rid': icon}); t.save()
+    return 'one element'

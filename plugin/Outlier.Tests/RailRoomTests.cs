@@ -2,10 +2,10 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// The lower end of the page list at 21:9: 889 high, 2 + 4 headings of 24 + 19 rows of 26 above, 6 over the bookmarks.
+// The lower end of the page list at 21:9: 889 high, 8 + a heading of 20 + 3 of 35 + 19 rows of 24 above, 7 over the bookmarks.
 public class RailRoomTests
 {
-    private const float Room = 889f - 2f - (4 * 24f + 19 * 26f) - 6f, Head = 27f, Title = 24f, Row = 20f;
+    private const float Room = 889f - 8f - (20f + 3 * 35f + 19 * 24f) - 7f, Head = 30f, Title = 35f, Row = 20f;
 
     private static (bool Own, float Free) With(int bookmarks)
     {
@@ -20,8 +20,8 @@ public class RailRoomTests
     [Theory]
     [InlineData(1, 5)]
     [InlineData(5, 5)]
-    [InlineData(9, 3)]
-    [InlineData(10, 2)]
+    [InlineData(9, 2)]
+    [InlineData(10, 0)]
     [InlineData(11, 0)]
     [InlineData(13, 0)]
     [InlineData(20, 0)]

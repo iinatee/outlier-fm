@@ -21,9 +21,10 @@ internal static class ManagerDraw
         uint Attribute(double v);
         void Flag(VisualElement at);
         void Click(VisualElement at, Action what);   // lit under the mouse
+        void Later(VisualElement at, Action make);   // in a frame after the page is up, if that part is still there
     }
 
-    internal const float PadX = 13, PadY = 12, Side = 20, Pitch_ = 222;
+    internal const float PadX = 13, PadY = 12, Side = 20, Pitch_ = 222, HeadH = 26, HeadGap = 5;
     private static readonly Color Ink = Hex(0xFFFFFF), Body = Hex(0xE3E8EE), Soft_ = Hex(0xA9B4C2), Quiet = Hex(0x8E9AAA), Title = Hex(0xB9C7D8),
         Accent = Hex(0x9DB9DA), Orange = Hex(0xE0A34A), Stripe = Hex(0xE3E8EE, .035f), Hair = Hex(0xE3E8EE, .05f), Rule = Hex(0xE3E8EE, .12f), Edge = Hex(0xE3E8EE, .11f);
 
@@ -42,18 +43,20 @@ internal static class ManagerDraw
         return p;
     }
 
-    internal static void Fill(VisualElement panel, List<Bit> bits, bool own, IExtras x)
+    // w, h: the panel's size
+    internal static void Fill(VisualElement panel, List<Bit> bits, bool own, IExtras x, float w, float h)
     {
         panel.Clear();
-        foreach (var b in bits) Part(panel, b, own, x);
+        foreach (var b in bits) Part(panel, b, own, x, w, h);
     }
 
-    private static void Part(VisualElement at, Bit b, bool own, IExtras x)
+    private static void Part(VisualElement at, Bit b, bool own, IExtras x, float w, float h)
     {
         switch (b.Kind)
         {
-            case K.Head: { var l = Heading(at, b.A, b.B, 15, 26, 5); if (b.Do != null && b.Rows.Count > 0) Views(l.hierarchy.parent, b, x); break; }
-            case K.Eleven: Eleven(at, b, x); break;
+            case K.Head: { var l = Heading(at, b.A, b.B, 15, HeadH, HeadGap); if (b.Do != null && b.Rows.Count > 0) Views(l.hierarchy.parent, b, x); break; }
+            case K.Eleven: Eleven(at, b, x, w, h); break;
+            case K.Legend: Legend(at, b); break;
             case K.Gap: Box(at).style.height = b.Height; break;
             case K.Sub: { var l = Lbl(Box(at, 22), b.A.ToUpperInvariant(), 11, Quiet, true); l.style.letterSpacing = .6f; Middle(l, 22); break; }
             case K.Attrs: Attributes(at, b.Attrs, 26, x); break;
@@ -63,7 +66,7 @@ internal static class ManagerDraw
             case K.Pitches: Pitches(at, b.A, b.B); break;
             case K.Lines: Lines(at, b); break;
             case K.Jobs: Jobs(at, b, x); break;
-            case K.Feats: Feats(at, b, own); break;
+            case K.Feats: Feats(at, b, own, x); break;
             case K.Ties: Ties(at, b, x); break;
             case K.Known: Known(at, b, x); break;
             case K.Ladder: Ladder(at, b); break;
@@ -78,50 +81,93 @@ internal static class ManagerDraw
                     c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0; c.style.minWidth = 0;
                     if (side == 1) c.style.marginLeft = own ? 18 : Side;
                     r.Add(c);
-                    foreach (var k in bits) Part(c, k, own, x);
+                    foreach (var k in bits) Part(c, k, own, x, w, h);
                 }
                 break;
             }
         }
     }
 
-    // The eleven on one pitch, attacking up: picture, name, rating and games
-    private static void Eleven(VisualElement at, Bit b, IExtras x)
+    // ---- the best eleven ---------------------------------------------------------------------------------------------------------
+
+    // Rating, games, goals, assists: the words in the line above the pitch and the figures on it
+    private static readonly Color[] Inks = { Hex(0x9CC4F2), Hex(0xFFFFFF), Hex(0xF2CB5E), Hex(0x6FDCB4) };
+    private const float LegendH = 22;
+
+    private static void Legend(VisualElement at, Bit b)
     {
-        var p = Box(at);
-        p.style.flexGrow = 1; p.style.flexShrink = 1; p.style.flexBasis = 0; p.style.minHeight = 0; p.style.marginTop = 8;
-        p.style.backgroundColor = Hex(0x1B2733); p.style.overflow = Overflow.Hidden;
-        Radius(p, 6); Border(p, 1, Hex(0xE3E8EE, .10f));
-        Paint(p, (g, box) =>
+        var r = Row(at);
+        r.style.height = LegendH; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+        KeyFindings.Fill(Middle(Lbl(r, b.A, 13, Hex(0xD5DCE4)), LegendH));
+        for (int i = 0; i < b.Rows.Count; i++)
         {
-            g.strokeColor = Hex(0xE3E8EE, .11f); g.lineWidth = 1;
-            float mid = box.center.x, w = box.width, h = box.height;
-            g.BeginPath(); g.MoveTo(new Vector2(box.xMin, box.center.y)); g.LineTo(new Vector2(box.xMax, box.center.y)); g.Stroke();
-            g.BeginPath(); g.Arc(box.center, 46, 0f, 360f); g.ClosePath(); g.Stroke();
-            foreach (var (from, to) in new[] { (box.yMin, box.yMin + h * .14f), (box.yMax, box.yMax - h * .14f) })
-            {
-                g.BeginPath(); g.MoveTo(new Vector2(mid - w * .24f, from)); g.LineTo(new Vector2(mid - w * .24f, to)); g.LineTo(new Vector2(mid + w * .24f, to)); g.LineTo(new Vector2(mid + w * .24f, from)); g.Stroke();
-            }
-        }, new List<object>());
-        var spots = new List<int>();
-        foreach (var r in b.Rows) spots.Add(int.Parse(r[3], System.Globalization.CultureInfo.InvariantCulture));
-        var place = Spots.Place(spots);
+            var w = Middle(Lbl(r, b.Rows[i][0], 12.5f, Inks[i], true), LegendH);
+            w.style.marginLeft = i == 0 ? 10 : 11;
+        }
+    }
+
+    // The eleven on one pitch, attacking up: picture, name and figures, where ManagerPlan.Stand puts them. w, h: the panel's.
+    private static void Eleven(VisualElement at, Bit b, IExtras x, float w, float h)
+    {
+        w -= 2 * PadX + 2; h -= 2 * PadY + 2 + HeadH + HeadGap + LegendH + 6;
+        var p = Box(at, h);
+        p.style.marginTop = 6;
+        p.style.backgroundColor = Hex(0x0F1A21); p.style.overflow = Overflow.Hidden;
+        Radius(p, 6);
+        Paint(p, Marks, new List<object>());
+        var spots = new List<int>(); var names = new List<string>(); var figures = new List<float>();
+        foreach (var r in b.Rows)
+        {
+            spots.Add(int.Parse(r[1], System.Globalization.CultureInfo.InvariantCulture)); names.Add(r[0]);
+            float f = 0;
+            for (int i = 2; i < r.Length; i++) if (r[i] != "") f += (f > 0 ? 8 : 0) + Sheet.Wide(r[i], 12, true);
+            figures.Add(f);
+        }
+        var stand = Stand(spots, names, figures, w, h, s => Sheet.Wide(s, 12.5f, true) * 1.02f + 2);
         for (int i = 0; i < b.Rows.Count; i++)
         {
             var m = new VisualElement();
+            m.pickingMode = PickingMode.Ignore;
             var s = m.style;
-            s.position = Position.Absolute;
-            float wide = place[i].W * 100;
-            s.left = Length.Percent(place[i].X * 100 - wide / 2); s.width = Length.Percent(wide);
-            s.top = Length.Percent(place[i].Y * 100 - 5.2f); s.alignItems = Align.Center; s.height = 60;
+            float wide = Math.Max(stand[i].W, figures[i] + 2);
+            s.position = Position.Absolute; s.left = stand[i].X - wide / 2 - 4; s.width = wide + 8; s.top = stand[i].Y; s.height = ManH; s.alignItems = Align.Center;
             p.Add(m);
-            var face = Row(m); face.style.height = 28; face.style.flexShrink = 0; face.style.paddingLeft = FaceSize.Gap(28);   // the picture alone in the middle
-            x.Badge(face, 28, b.Tags[i]);
-            var name = x.Name(m, b.Tags[i], b.Rows[i][0], 11, Ink, true); Middle(name, 17); Cut(name); name.style.maxWidth = Length.Percent(100);
-            var line = Row(m); line.style.height = 15; line.style.flexShrink = 0;
+            // the picture in a disc of its own, with a rim
+            var disc = Row(m);
+            disc.style.width = Disc; disc.style.height = Disc; disc.style.marginBottom = 2; disc.style.flexShrink = 0;
+            disc.style.backgroundColor = Hex(0x33475A);
+            Radius(disc, Disc / 2); Border(disc, 2, Hex(0xC4D6EA, .85f));
+            x.Badge(disc, Disc - 4, b.Tags[i]);
+            // the words on a ground of their own, so the pitch's lines don't run through them
+            var words = Box(m); words.style.alignItems = Align.Center; words.style.maxWidth = wide + 8; words.style.paddingLeft = 4; words.style.paddingRight = 4;
+            words.style.backgroundColor = Hex(0x0F1A21, .72f); Radius(words, 4);
+            var name = x.Name(words, b.Tags[i], stand[i].Name, 12.5f * stand[i].Fit, Ink, true); Middle(name, NameH); Cut(name); name.style.maxWidth = wide;
+            var line = Row(words); line.style.height = FiguresH; line.style.flexShrink = 0;
             int n = 0;
-            foreach (var (t, c) in new[] { (b.Rows[i][1], Accent), (b.Rows[i][2], Body), (b.Rows[i][4], Hex(0xE8C468)) })
-                if (t != "") { var v = Middle(Lbl(line, t, 11.5f, c, true), 15); if (n++ > 0) v.style.marginLeft = 9; }
+            for (int k = 2; k < b.Rows[i].Length; k++)
+                if (b.Rows[i][k] != "") { var v = Middle(Lbl(line, b.Rows[i][k], 12, Inks[k - 2], true), FiguresH); if (n++ > 0) v.style.marginLeft = 8; }
+        }
+    }
+
+    // The pitch: mown in bands, its lines clear to see
+    private static void Marks(Painter2D g, Rect box)
+    {
+        const int bands = 10;
+        float mid = box.center.x, w = box.width, h = box.height, band = h / bands;
+        void Area(float l, float t, float r, float d)
+        {
+            g.BeginPath(); g.MoveTo(new Vector2(l, t)); g.LineTo(new Vector2(r, t)); g.LineTo(new Vector2(r, d)); g.LineTo(new Vector2(l, d)); g.ClosePath();
+        }
+        g.fillColor = Hex(0x182831);
+        for (int i = 0; i < bands; i += 2) { Area(box.xMin, box.yMin + i * band, box.xMax, box.yMin + (i + 1) * band); g.Fill(); }
+        g.strokeColor = Hex(0xE3E8EE, .30f); g.lineWidth = 1.3f;
+        Area(box.xMin + 1, box.yMin + 1, box.xMax - 1, box.yMax - 1); g.Stroke();
+        g.BeginPath(); g.MoveTo(new Vector2(box.xMin, box.center.y)); g.LineTo(new Vector2(box.xMax, box.center.y)); g.Stroke();
+        g.BeginPath(); g.Arc(box.center, 48, 0f, 360f); g.ClosePath(); g.Stroke();
+        // the two areas, deep enough for the keeper and the striker to stand in
+        foreach (var (from, to) in new[] { (box.yMin + 1, box.yMin + ManH + 17), (box.yMax - 1, box.yMax - ManH - 17) })
+        {
+            g.BeginPath(); g.MoveTo(new Vector2(mid - w * .27f, from)); g.LineTo(new Vector2(mid - w * .27f, to)); g.LineTo(new Vector2(mid + w * .27f, to)); g.LineTo(new Vector2(mid + w * .27f, from)); g.Stroke();
         }
     }
 
@@ -296,6 +342,19 @@ internal static class ManagerDraw
         return sv.contentContainer;
     }
 
+    // The rows of a list: the first ones now, as many as can be seen, the rest a few at a time once the page is up (150
+    // honours made at once were most of a frame of 23 ms, 0.10.22).
+    private static void Each(VisualElement at, VisualElement list, int n, int first, IExtras x, Action<int> row)
+    {
+        if (list == at) first = n;   // it doesn't scroll, and more may follow under it
+        for (int i = 0; i < Math.Min(n, first); i++) row(i);
+        for (int k = first; k < n; k += 10)
+        {
+            int from = k, to = Math.Min(n, k + 10);
+            x.Later(list, () => { for (int i = from; i < to; i++) row(i); });
+        }
+    }
+
     private static VisualElement Line(VisualElement list, int i, float height)
     {
         var r = Row(list);
@@ -345,7 +404,7 @@ internal static class ManagerDraw
     {
         if (None(at, b, b.Rows.Count)) return;
         var list = List(at, b, 27, b.Rows.Count);
-        for (int i = 0; i < b.Rows.Count; i++)
+        Each(at, list, b.Rows.Count, 16, x, i =>
         {
             var j = b.Rows[i];
             var r = Line(list, i, 27);
@@ -354,16 +413,16 @@ internal static class ManagerDraw
             x.Badge(c, FaceSize.Small, b.Tags[i]);
             KeyFindings.Fill(x.Name(r, b.Tags[i], j[1], 13, Body, true));
             var role = Lbl(r, j[2], 13, Soft_); role.style.marginLeft = 10; role.style.flexShrink = 0;
-        }
+        });
     }
 
     // A year, what happened, and a figure at the right with what goes with it
-    private static void Feats(VisualElement at, Bit b, bool own)
+    private static void Feats(VisualElement at, Bit b, bool own, IExtras x)
     {
         if (None(at, b, b.Rows.Count)) return;
         float h = own ? 29 : 27;
         var list = List(at, b, h, b.Rows.Count);
-        for (int i = 0; i < b.Rows.Count; i++)
+        Each(at, list, b.Rows.Count, 16, x, i =>
         {
             var f = b.Rows[i];
             var r = Line(list, i, h);
@@ -374,33 +433,33 @@ internal static class ManagerDraw
             Whole_(what);
             if (f[3] != "") { var t = Lbl(r, f[3], 13, Hex(0xE8C468)); t.style.marginLeft = 10; t.style.flexShrink = 0; }
             if (f[2] != "") { var v = Lbl(r, f[2], 13, Soft_); v.style.marginLeft = 10; v.style.flexShrink = 0; }
-        }
+        });
     }
 
     private static void Ties(VisualElement at, Bit b, IExtras x)
     {
         if (None(at, b, b.Rows.Count)) return;
         var list = List(at, b, 29, b.Rows.Count);
-        for (int i = 0; i < b.Rows.Count; i++)
+        Each(at, list, b.Rows.Count, 12, x, i =>
         {
             var r = Line(list, i, 29);
             x.Badge(r, FaceSize.Small, b.Tags[i]);
             KeyFindings.Fill(x.Name(r, b.Tags[i], b.Rows[i][0], 13, Body, true));
             var t = Lbl(r, b.Rows[i][1], 13, Soft_); t.style.marginLeft = 10; t.style.flexShrink = 0;
-        }
+        });
     }
 
     private static void Known(VisualElement at, Bit b, IExtras x)
     {
         if (None(at, b, b.Tags.Count)) return;
         var list = List(at, b, 33, b.Tags.Count);
-        foreach (var t in b.Tags)
+        Each(at, list, b.Tags.Count, 8, x, i =>
         {
             var r = Row(list);
             r.style.height = 33; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hair;
             Bullet(r, Hex(Green));
-            x.Known(r, t);
-        }
+            x.Known(r, b.Tags[i]);
+        });
     }
 
     private static void Ladder(VisualElement at, Bit b)
@@ -501,7 +560,7 @@ internal static class ManagerDraw
         h.ActionsX = at.X + 19; h.ActionsY = top + 1 + 9 + 32 + 22 + 23 + 9 + 1 + 9;
         var room = Box(two); room.style.width = h.ActionsW + 20;   // FM's own Actions button stands here
         Fig(two, "Reputation", h.Reputation, 13.5f, 21, 1, true);
-        if (!f.Own) Fig(two, "Caps", h.Caps == "" ? "None" : h.Caps, 13.5f, 21, 1.4f, false);
+        if (!f.Own) Fig(two, "Caps", h.Caps == "" ? "None" : Capped(h.Caps), 13.5f, 21, 1.4f, false);
     }
 
     // The name as large as its box takes, in FM's condensed face (its letters are about 0.46 of the size wide).
@@ -532,10 +591,10 @@ internal static class ManagerDraw
             var s = Middle(Lbl(t, since, 13, Hex(0xC9D2DC)), 20); Cut(s);
         }
         var two = Second(b, 7, 7);
-        Fig(two, "Wage", V(f, c + "Wage.DisplayValue"), 14.5f, 24, 1.05f, true);
-        Fig(two, "Contract ends", V(f, c + "EndDateShortText"), 14.5f, 24, 1.05f, false);
-        Fig(two, "Time left", V(f, c + "ContractTimeRemainingDecription"), 14.5f, 24, 1.3f, false);
-        Fig(two, "Clubs managed", Whole(f.Num("NumberOfClubsManaged")), 14.5f, 24, .9f, false);
+        Fig(two, "Wage", V(f, c + "Wage.DisplayValue"), 14.5f, 24, .95f, true);
+        Fig(two, "Contract ends", V(f, c + "EndDateShortText"), 14.5f, 24, .9f, false);
+        Fig(two, "Time left", V(f, c + "ContractTimeRemainingDecription"), 14.5f, 24, 1.5f, false);
+        Fig(two, "Clubs managed", Whole(f.Num("NumberOfClubsManaged")), 14.5f, 24, .95f, false);
     }
 
     private static void RecordBox(VisualElement b, Facts f, HeadFacts h, IExtras ex)
