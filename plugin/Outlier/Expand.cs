@@ -1032,13 +1032,13 @@ internal static class Expand
             // 0.7.83 (second review): work for a page no longer shown (Data Hub pages are hidden, not taken away) stops
             if (_scan != null)
             {
-                if (_scan.Grid.panel == null || !_scan.Grid.areAncestorsAndSelfDisplayed) { _scan = null; return; }
+                if (_scan.Grid.panel == null || !OnShow(_scan.Grid)) { _scan = null; return; }
                 if (ScanStep(_scan, 1.0)) { FinishScan(_scan, "ahead"); _scan = null; }
                 return;
             }
             if (_poolBuild != null)
             {
-                if (_poolBuild.Grid.panel == null || !_poolBuild.Grid.areAncestorsAndSelfDisplayed || _poolBuild.Ver != _tilesVer)
+                if (_poolBuild.Grid.panel == null || !OnShow(_poolBuild.Grid) || _poolBuild.Ver != _tilesVer)
                 {
                     // stopped for a page put out of sight: not one of the page's five reads ahead
                     if (_poolBuild.Grid.panel != null && _poolBuild.Ver == _tilesVer && _poolBuilds > 0) _poolBuilds--;
@@ -1051,13 +1051,13 @@ internal static class Expand
             if (now < _prepAt) return;
             _prepAt = now + 0.5f;
             var g = _prepGrid;
-            if (g == null || g.panel == null || !g.areAncestorsAndSelfDisplayed)
+            if (g == null || g.panel == null || !OnShow(g))
             {
                 // a page with no analytics grid (Key Findings and the rest): looked at again only once something changed
                 uint sv = Ui.Ver(_switch);
                 if (_prepGrid == null && sv != 0 && sv == _noGridVer) return;
                 g = ShownGrid();
-                if (g != null && !g.areAncestorsAndSelfDisplayed) g = null;   // the Data Hub itself hidden (another screen up)
+                if (g != null && !OnShow(g)) g = null;   // the Data Hub itself hidden (another screen up)
                 _prepGrid = g;
                 _noGridVer = g == null ? sv : 0u;
             }
@@ -1560,7 +1560,7 @@ internal static class Expand
         for (int i = 0; i < _switch.hierarchy.childCount; i++)
         {
             var c = _switch.hierarchy[i];
-            if (c != null && c.resolvedStyle.display != DisplayStyle.None) return HubRule.Tab(c.name, i);
+            if (c != null && c.resolvedStyle.display != DisplayStyle.None && !HubKeep.Away(c)) return HubRule.Tab(c.name, i);
         }
         return -1;
     }
@@ -2448,7 +2448,7 @@ internal static class Expand
             var rel = Related(m, 14).Where(i => !i.Here && Key(i.S.Name) != Key(sc.XLabel) && Key(i.S.Name) != Key(sc.YLabel)).Take(12).ToList();
             if (rel.Count > 0)
             {
-                string cat = Sections.CategoryFor(_grid, m.Caption);
+                string cat = Picker.GroupOf(_grid, m.Caption);
                 var rh = Lbl(left, cat != null ? "MORE " + cat.ToUpperInvariant() : "RELATED MEASURES", 10.5f, Muted, true);
                 rh.style.letterSpacing = 1f; rh.style.marginTop = 14; rh.style.marginBottom = 4;
                 var rsv = new ScrollView(ScrollViewMode.Vertical);
@@ -3139,7 +3139,7 @@ internal static class Expand
             _poolBuild = null;
         }
         if (_pool == null) return new List<PoolItem>();
-        foreach (var it in _pool) { it.Here = false; it.Cat = Sections.CategoryFor(_grid, it.Tile); }
+        foreach (var it in _pool) { it.Here = false; it.Cat = Picker.GroupOf(_grid, it.Tile); }
         return _pool;
     }
 
@@ -3149,7 +3149,7 @@ internal static class Expand
         // 0.7.83: on Player Analytics a tile's "ours" is a different player from tile to tile: other tiles' numbers would
         // mix players, so only the tile's own measures
         var pool = PlayerGrid ? new List<PoolItem>() : Pool();
-        string cat = Sections.CategoryFor(_grid, m.Caption);
+        string cat = Picker.GroupOf(_grid, m.Caption);
         var here = new List<PoolItem>();
         // 0.7.84: a measure's rank is its own (Stat.League: the clubs' figures matched it, value and all); it is no longer
         // borrowed from another tile's measure of the same name, whose figures may be another day's
@@ -3171,7 +3171,7 @@ internal static class Expand
     {
         var items = Related(m, 18);
         var stats = items.Select(i => i.S).ToList();
-        string cat = Sections.CategoryFor(_grid, m.Caption);
+        string cat = Picker.GroupOf(_grid, m.Caption);
         int extra = items.Count(i => !i.Here);
 
         // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
@@ -3412,9 +3412,12 @@ internal static class Expand
     private static bool Displayed(VisualElement e, VisualElement top)
     {
         for (var a = e; a != null && (top == null || a.Pointer != top.Pointer); a = a.hierarchy.parent)
-            if (a.resolvedStyle.display == DisplayStyle.None) return false;
+            if (a.resolvedStyle.display == DisplayStyle.None || HubKeep.Away(a)) return false;
         return true;
     }
+
+    // displayed, and not in a part of the Data Hub that waits beside the screen (HubKeep)
+    private static bool OnShow(VisualElement e) => e.areAncestorsAndSelfDisplayed && !HubKeep.Within(e);
 
     private static bool Under(VisualElement e, VisualElement top, string name)
     {

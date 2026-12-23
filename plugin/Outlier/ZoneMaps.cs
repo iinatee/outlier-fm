@@ -248,6 +248,17 @@ internal static class ZoneMaps
     private static int _bDrawn, _bFm, _bBack, _bEmpty;
     private static float _bMin = float.MaxValue, _bMax, _bLast;
 
+    // 0.19: is a map in this part of the page still to be drawn?
+    internal static bool Drawing(VisualElement part)
+    {
+        foreach (var z in Maps.Values)
+        {
+            if (z.Plot != null || z.GivenBack || z.Elig == 0 || z.Pitch.panel == null || z.List.panel == null) continue;
+            for (var a = z.Pitch.hierarchy.parent; a != null; a = a.hierarchy.parent) if (a.Pointer == part.Pointer) return true;
+        }
+        return false;
+    }
+
     private static void Summary(float now, bool pending)
     {
         if ((_bDrawn == 0 && _bFm == 0 && _bBack == 0) || pending || now - _bLast < 0.6f) return;
@@ -262,6 +273,7 @@ internal static class ZoneMaps
         Rejected.Sweep(now);   // 0.7.78: turned-down lists let go by time, whatever screen is up
         if (Maps.Count == 0) return;
         bool pending = false, worked = false;
+        int left = TileRows.Hidden ? 4 : 1;   // 0.19: quicker where the page isn't seen before all is there
         List<IntPtr> dead = null;
         foreach (var kv in Maps)
         {
@@ -319,7 +331,7 @@ internal static class ZoneMaps
                     }
                 }
                 if (now < z.NextRead || worked) continue;
-                worked = true;   // one map a frame
+                worked = --left <= 0;   // one map a frame
                 Hide(z);
                 var zones = Read(z, out string why);
                 if (zones == null)

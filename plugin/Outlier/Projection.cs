@@ -63,6 +63,7 @@ internal static class Projection
         public InsightPlot.Chrome Chrome;
         // 0.10.13: until when FM may still be putting its dots in, and what the last look saw (Late)
         public float LateUntil; public int LateCount = -1; public IntPtr LateLast;
+        public VisualElement Part;   // 0.19: the part of the Data Hub it is in
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
     private static readonly Held<bool> Rejected = new(60f, 2000);   // 0.7.78: holds each chart (Held.cs)
@@ -287,7 +288,7 @@ internal static class Projection
     // Where a chart is: Outlier's to draw (Elig) and on Team Analytics (Team), both from the one walk up.
     private static void Classify(P p)
     {
-        p.Elig = Eligible(p.Chart, out _, out bool team) ? (sbyte)1 : (sbyte)0;
+        p.Elig = Eligible(p.Chart, out _, out bool team, out p.Part) ? (sbyte)1 : (sbyte)0;
         p.Team = team;
     }
 
@@ -297,9 +298,11 @@ internal static class Projection
     internal static bool TeamPage(string grid) => grid.EndsWith("_TeamAnalysis", StringComparison.Ordinal) || grid.EndsWith("_SetPieceAnalysis", StringComparison.Ordinal);
 
     // team: inside such a page's grid
-    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team)
+    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team) => Eligible(chart, out tile, out team, out _);
+
+    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team, out VisualElement part)
     {
-        tile = null;
+        tile = part = null;
         team = false;
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
@@ -309,6 +312,19 @@ internal static class Projection
             if (tile == null && n == "layout-tile-base-container") tile = a;
             if (TeamPage(n)) team = true;
             if (n == SwitchName) return true;
+            part = a;
+        }
+        return false;
+    }
+
+    // 0.19: is a graph in this part of the page still to be drawn? (TileRows shows it when none is)
+    internal static bool Drawing(VisualElement part)
+    {
+        foreach (var p in Charts.Values)
+        {
+            if (p.Elig == 0 || p.GivenBack || p.Chart.panel == null || p.Sig != null && p.Sig.StartsWith("small:", StringComparison.Ordinal)) continue;
+            if (p.Plot != null && (!p.Dirty || p.CheckAt > 0f && p.Faded) && InsightPlot.Stands(p.Plot)) continue;
+            for (var a = p.Chart.hierarchy.parent; a != null; a = a.hierarchy.parent) if (a.Pointer == part.Pointer) return true;
         }
         return false;
     }
@@ -333,13 +349,6 @@ internal static class Projection
         _bLast = now;
     }
 
-    // 0.7.64: the visuals band adds tiles live (Gate 00:20 for Nathan "no regression to FM's own": every tile it adds
-    // gets Outlier's graph with FM's hidden from first sight). The summaries that follow a band click have their own
-    // budget and say so.
-    private static int _pickNotes;
-    private static float _pickAt = -1f;
-    public static void PickerToggled() { _pickAt = Time.realtimeSinceStartup; }
-
     // 0.7.68: a Data Hub tile's competition line was hidden or shown (Captions): every drawn graph's size is looked at
     // again within 0.1 s rather than at its next 1 s check (a pizza is drawn again at its new size; a scatter's plot
     // stretches with its chart and KeyFindings places its names again).
@@ -354,10 +363,8 @@ internal static class Projection
     private static void Summary(float now, bool pending)
     {
         if ((_bDrawn == 0 && _bFmFrames == 0) || pending || now - _bLast < 0.6f) return;
-        bool pick = _pickAt > 0 && now - _pickAt < 10f;
-        if (pick) _pickAt = -1f;
-        if (pick ? _pickNotes++ < 4 : _sumNotes++ < 6)
-            Out.Line($"projection: {(pick ? "after a visuals band click: " : "")}{_bDrawn} graphs drawn: FM's hidden at first sight {_bEarly}, at FM's first draw {_bCaught}, not early {_bDrawn - _bEarly - _bCaught}; " +
+        if (_sumNotes++ < 10)
+            Out.Line($"projection: {_bDrawn} graphs drawn: FM's hidden at first sight {_bEarly}, at FM's first draw {_bCaught}, not early {_bDrawn - _bEarly - _bCaught}; " +
                      $"Outlier's {_bMin:0}-{_bMax:0} ms after first sight, faded {FadeIn:0.00} s; frames showing FM's before Outlier's: {_bFmFrames}{(_bHeld > 0 ? $"; {_bHeld} given back after {HoldMax:0} s" : "")}");
         _bDrawn = _bEarly = _bCaught = _bFmFrames = _bHeld = 0;
         _bMin = float.MaxValue; _bMax = 0;
@@ -368,7 +375,7 @@ internal static class Projection
         Rejected.Sweep(now);   // 0.7.78: turned-down charts let go by time, whatever screen is up
         if (Charts.Count == 0) return;
         if (_lfVer != LeagueFigures.Version) Refigure(now);
-        int work = 0;
+        int work = 0, most = TileRows.Hidden ? 4 : 1;   // 0.19: a page that isn't seen before all its graphs are there is drawn quicker
         bool pending = false;
         List<IntPtr> dead = null;
         foreach (var kv in Charts)
@@ -380,6 +387,7 @@ internal static class Projection
             // set on a chart drawn after FM's was hidden at first sight, and counts only while there is no plot.
             if (p.Scatter != null && (p.Plot != null || p.Early) && now <= p.LateUntil) { try { Late(p, now); } catch { } }
             if (p.Plot != null && !p.Dirty && p.Off < 0f && now < p.CheckAt) continue;
+            if (p.Plot != null && !p.Dirty && HubKeep.Away(p.Part)) { p.CheckAt = now + 1f; continue; }   // 0.19: drawn, and waiting beside the screen
             try
             {
                 var ch = p.Chart;
@@ -472,7 +480,7 @@ internal static class Projection
                         p.CheckVer = Ui.Ver(ch);   // after its own changes, if it made any
                     }
                 }
-                if (!p.Dirty || work >= 1) continue;   // 0.7.62: one chart a frame (was 2)
+                if (!p.Dirty || work >= most) continue;   // 0.7.62: one chart a frame (was 2)
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) { p.ReadyAt = -1f; continue; }   // not laid out yet
                 if (!Eligible(ch, out var tile, out bool team) || (p.Spider != null && PerfTable.Is(p.Spider)))

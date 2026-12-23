@@ -165,6 +165,7 @@ internal static class Fade
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
     {
+        if (HubKeep.Quiet(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
@@ -199,6 +200,12 @@ internal static class Fade
             if (Shown.Count > 400) Shown.Clear();
             Shown[key] = index;
             if (!known || was == index) return;
+            if (HubKeep.Back && __instance.name == "DataHubTabsContent")
+            {
+                // 0.19: it stands as it was left: nothing to wait for
+                if (__instance.GetElementAt(index) is { } kept && In(kept, 0.1f)) _tabs++;
+                return;
+            }
             try { ScreenTime.Opened(__instance.hierarchy[index], "tab page"); } catch { }
             if (Page(__instance.hierarchy[index], 0.14f)) _tabs++;
         }
@@ -280,6 +287,8 @@ internal static class Fade
         }
         return Hold(root, ready, cap, dur);
     }
+
+    public static bool Busy => Runs.Count > 0;
 
     public static bool Holding(VisualElement el)
     {
