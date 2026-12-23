@@ -226,7 +226,7 @@ internal static class ScaleUi
                 for (int i = 0; i < sw.hierarchy.childCount; i++)
                 {
                     var page = sw.hierarchy[i];
-                    if (page.resolvedStyle.display == DisplayStyle.None) continue;
+                    if (page.resolvedStyle.display == DisplayStyle.None || HubKeep.Away(page)) continue;
                     foreach (string no in Without) if (page.name != null && page.name.EndsWith(no, StringComparison.Ordinal)) { host = null; break; }
                     if (host == null) break;
                 }

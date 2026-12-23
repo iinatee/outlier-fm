@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Outlier;
@@ -69,6 +70,7 @@ internal static class SetPieceNotes
         var l = KeyFindings.Lbl(box, text, 14f, KeyFindings.Hex(ink));
         l.style.marginTop = 1f;
         l.style.whiteSpace = WhiteSpace.Normal;
+        h.style.unityTextAlign = l.style.unityTextAlign = TextAnchor.UpperLeft;      // FM's column centres its texts
     }
 
     // The box maps: FM's sentence stands in #State beside the map's holder, in #Frame

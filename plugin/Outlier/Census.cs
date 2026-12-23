@@ -210,7 +210,7 @@ internal static class Census
                 // the walk never enters a hidden element, so "it and its ancestors are displayed" is its own display. An
                 // element FM added in this very frame reads as hidden until its first layout: FM adding it changed the
                 // hierarchy version, so the next check walks again (a change walk out of a match also has a follow-up).
-                if (!e.areAncestorsAndSelfDisplayed || !e.visible) continue;
+                if (!e.areAncestorsAndSelfDisplayed || !e.visible || HubKeep.Away(e)) continue;
                 string nm = e.name ?? "";
                 if (nm.StartsWith("olr-", StringComparison.Ordinal)) continue;
                 _walkElems++;

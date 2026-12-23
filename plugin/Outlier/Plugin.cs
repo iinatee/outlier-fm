@@ -80,12 +80,22 @@ public class Plugin : BasePlugin
         Rail.Install(h);   // 0.10.17
         if (Settings.On("FullHeight")) try { RowFill.Install(h); }   // 0.12
         catch (Exception e) { Out.Line("rowfill: could not install, pages of tiles keep FM's rows: " + Settings.FirstLine(e.Message)); }
+        try
+        {
+            string kept = System.IO.Path.Combine(Out.Dir, "datahub-graphs.txt"), old = System.IO.Path.Combine(Out.Dir, "datahub-none.txt");
+            if (System.IO.File.Exists(kept)) HubPicks.Load(System.IO.File.ReadAllLines(kept));
+            HubPicks.Keep = l => System.IO.File.WriteAllLines(kept, l);
+            if (System.IO.File.Exists(old)) System.IO.File.Delete(old);      // 0.17's and 0.18's
+        }
+        catch (Exception e) { Out.Line("hubpicks: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("GraphOrder")) try { TileRows.Install(h); }   // 0.16
         catch (Exception e) { Out.Line("tilerows: could not install, analytics graphs stay in FM's order: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("GapScroll")) try { PageWheel.Install(h); }   // 0.13
         catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("StillMarkers")) try { PitchStill.Install(h); }   // 0.15
         catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("KeepTabs")) try { HubKeep.Install(h); }   // 0.19: before Fade, which asks it whether a part was kept
+        catch (Exception e) { Out.Line("hubkeep: could not install, FM makes the Data Hub's parts anew at every change: " + Settings.FirstLine(e.Message)); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }
