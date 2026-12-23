@@ -11,7 +11,6 @@ namespace Outlier;
 internal static class RecruitPlan
 {
     internal const float RowH = 31.5f;      // 48 points at 3440 wide
-    internal const int MostLeagues = 5;
 
     // A league FM gave nothing of: asked for again soon after, then left alone
     internal const int MostTries = 3;
@@ -119,8 +118,6 @@ internal static class RecruitPlan
         int i = s.IndexOf(' '), d = s.IndexOfAny("0123456789".ToCharArray());
         return i > 0 && d >= 0 && d < i ? s.Substring(0, i) : s;
     }
-
-    internal static string Leagues(IReadOnlyList<string> picked) => picked.Count == 0 ? "None" : picked.Count == 1 ? picked[0] : $"{picked.Count} leagues";
 
     // ---- the list --------------------------------------------------------------------------------------------------------
 

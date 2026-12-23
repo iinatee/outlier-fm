@@ -21,7 +21,7 @@ internal static class OtherLeagues
     private static readonly string[] Paths = { "Division", "Team.Division", "Club.Division" };
     private const double FrameMs = 2.0;         // performance.md: no frame more than 2 ms slower
     private const float Patience = 4f;          // for FM's first answer about a league
-    private const int MinPlayers = 20, MostLeagues = 12, MostWanted = 16;
+    private const int MinPlayers = 20, MostLeagues = LeaguePick.Most + 8, MostWanted = 16;
 
     // A player on screen and the league FM names for them
     internal sealed class Whose
@@ -33,8 +33,10 @@ internal static class OtherLeagues
 
     private sealed class Other
     {
-        public string Name, Path;
-        public TypedValue From;                 // the player it was first met with
+        public string Name, Path;               // Path: from From to the league; "": it is the league itself
+        public string Called;                   // FM's name of it: Name has the country with it where two leagues share one
+        public TypedValue From;                 // the player it was first met with, or the league
+        public string Way(string what) => Path == "" ? what : Path + "." + what;
         public PeerPool Pool;
         public bool Indexed;
         public float FailedAt = -1000f;
@@ -50,7 +52,7 @@ internal static class OtherLeagues
     private static bool GivenUp(string name) => FailsOf(name) >= RecruitPlan.MostTries;
     private static readonly List<(Other L, League.Template T)> Wanted = new();   // newest first
     private static int _notes, _best;            // _best: the place that answered last time
-    private static void Note(string s) { if (_notes++ < 24) Out.Line("otherleagues: " + s); }
+    private static void Note(string s) { if (_notes++ < 60) Out.Line("otherleagues: " + s); }
 
     // Asks FM which league the player is in. handles: released by whoever owns the player's other asks.
     internal static Whose Ask(TypedValue player, List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> handles)
@@ -84,9 +86,9 @@ internal static class OtherLeagues
         if (!Leagues.TryGetValue(w.Names[at], out var l))
         {
             if (MatchMode.Live) return League.Home;
-            if (Leagues.Count >= MostLeagues) Stale();
+            if (!Room()) return League.Home;
             Met[w.Names[at]] = w.Player;
-            Leagues[w.Names[at]] = l = new Other { Name = w.Names[at], Path = Paths[at], From = w.Player, Pool = new PeerPool(w.Names[at], false) };
+            Leagues[w.Names[at]] = l = new Other { Name = w.Names[at], Called = w.Names[at], Path = Paths[at], From = w.Player, Pool = new PeerPool(w.Names[at], false) };
         }
         if (l.Pool.Has(t.Short)) return l.Pool.Count(t.Short) >= Guards.TooFewPeers ? l.Pool : League.Home;
         if (MatchMode.Live || now - l.FailedAt < 60f) return League.Home;
@@ -107,29 +109,34 @@ internal static class OtherLeagues
     }
 
     // 0.10.15: a whole league, every position, for the recruitment data list (RecruitStore). Read after whatever a page is
-    // waiting for, the same way; a league partly read already has only the rest asked for. from: a player FM has in it, by the
-    // first of Paths.
+    // waiting for, the same way; a league partly read already has only the rest asked for. from: FM's league itself (path ""), or a
+    // player in it (path "Division"); called: FM's name for it.
     private static readonly List<Other> Whole = new();
     // every league a player was met from, with that player; kept when the figures are let go
     internal static readonly Dictionary<string, TypedValue> Met = new(StringComparer.OrdinalIgnoreCase);
     internal static bool Awaited;   // the list is on screen and waits for one: not held back while FM is busy
 
-    internal static void ReadWhole(string name, TypedValue from)
+    internal static void ReadWhole(string name, TypedValue from, string path, string called)
     {
         if (string.IsNullOrEmpty(name) || from == null || GivenUp(name)) return;
         if (!Leagues.TryGetValue(name, out var l))
         {
-            if (Leagues.Count >= MostLeagues)
-            {
-                // not the ones being read or listed: a place is made by the first of the others
-                string old = Leagues.Keys.FirstOrDefault(k => Leagues[k] != _job && !Whole.Contains(Leagues[k]));
-                if (old == null) return;
-                Wanted.RemoveAll(x => x.L == Leagues[old]);
-                Leagues.Remove(old);
-            }
-            Leagues[name] = l = new Other { Name = name, Path = Paths[0], From = from, Pool = new PeerPool(name, false) };
+            if (!Room()) return;
+            Leagues[name] = l = new Other { Name = name, Called = called, Path = path, From = from, Pool = new PeerPool(name, false) };
         }
         if (!Whole.Contains(l)) Whole.Add(l);
+    }
+
+    // A place for one more: the first of those that are neither being read nor listed makes it. (A player looked at used to empty
+    // the lot when it was full, the listed leagues with it.)
+    private static bool Room()
+    {
+        if (Leagues.Count < MostLeagues) return true;
+        string old = Leagues.Keys.FirstOrDefault(k => Leagues[k] != _job && !Whole.Contains(Leagues[k]));
+        if (old == null) return false;
+        Wanted.RemoveAll(x => x.L == Leagues[old]);
+        Leagues.Remove(old);
+        return true;
     }
 
     internal static void NoLonger(string name) => Whole.RemoveAll(l => PeerPool.Same(l.Name, name));
@@ -161,6 +168,7 @@ internal static class OtherLeagues
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
     private static int _gen, _issued, _answered, _seen, _teams;
     private static float _last, _began;
+    private static bool _ahead;                 // the job is a whole league for the list, no player on screen waits for it
     private static bool _figures, _moved;       // _moved: the player it was met with is in another league by now
 
     private static void End()
@@ -197,10 +205,13 @@ internal static class OtherLeagues
         {
             _job = Wanted.Count > 0 ? Wanted[0].L : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && RecruitPlan.TryAgain(FailsOf(l.Name), now - l.FailedAt));
             if (_job == null || Wanted.Count == 0 && (MatchMode.Live || !Awaited && !Calm.MayRead("whole leagues"))) { _job = null; return; }
+            _ahead = Wanted.Count == 0;
             _began = _last = now; _issued = _answered = _seen = 0;
             if (_job.Indexed) Figures(); else Index();
         }
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * FrameMs / 1000.0);
+        // read ahead, nobody waiting: in quiet moments, out of the background reads' own millisecond (twenty leagues take a while)
+        if (_ahead && !Awaited && Wanted.Count == 0 && Asks.Count > 0 && (MatchMode.Live || !Calm.MayRead("whole leagues") || !Idle.Take(now, out until))) { _last = now; return; }
         while (Asks.Count > 0 && Stopwatch.GetTimestamp() < until) Asks.Dequeue()();
         if (Asks.Count > 0) { _last = now; return; }
         if (_answered != _seen) { _seen = _answered; _last = now; }
@@ -230,8 +241,8 @@ internal static class OtherLeagues
         _figures = _moved = false; _teams = 0;
         l.Players.Clear();
         int nm = League.Measures.Length;
-        Request(l.From, l.Path + ".Name", v => { _moved = !PeerPool.Same(Fm.Text(v?.AsString() ?? ""), l.Name); return !_moved; });
-        Request(l.From, l.Path + ".TeamList", v =>
+        Request(l.From, l.Way("Name"), v => { _moved = !PeerPool.Same(Fm.Text(v?.AsString() ?? "").Trim(), l.Called); return !_moved; });
+        Request(l.From, l.Way("TeamList"), v =>
         {
             var teams = Fm.AsList(v);
             _teams = Math.Min(Fm.N(teams), 40);
@@ -303,7 +314,7 @@ internal static class OtherLeagues
     {
         var l = _job;
         foreach (var t in _jobTs) l.Pool.Set(t.Short, l.Players.Where(x => Counts(x.Row, t)).Select(x => League.Trusted(x.Row)).ToList(), League.Measures.Length);
-        Note($"{l.Name}, by {l.Path}: {string.Join(", ", _jobTs.Select(t => $"{l.Pool.Count(t.Short)} {t.Short}"))} with {League.MinMinutes}+ minutes, of {l.Players.Count} players; {_answered}/{_issued} answers, {now - _began:0.0} s (under {Guards.TooFewPeers}: our league stands in)");
+        Note($"{l.Name}, by {(l.Path == "" ? "itself" : l.Path)}: {string.Join(", ", _jobTs.Select(t => $"{l.Pool.Count(t.Short)} {t.Short}"))} with {League.MinMinutes}+ minutes, of {l.Players.Count} players; {_answered}/{_issued} answers, {now - _began:0.0} s (under {Guards.TooFewPeers}: our league stands in)");
         End();
     }
 }

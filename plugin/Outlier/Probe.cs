@@ -336,6 +336,18 @@ internal static class Fm
         return (key, cb);
     }
 
+    // Read a path by its names from a scope, as FM's own elements do ("game.ActiveRuleGroups"): the first name is looked for from
+    // the scope upwards, and what the ask needs beside it is found in the scope. Released like a Request.
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Within(Bindings.Key scope, string path, Action<TypedValue> sink)
+    {
+        var owner = new Il2CppSystem.Object();
+        Action<Bindings.Key, TypedValue> act = (k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"within {path}: sink error {e.Message}"); } };
+        var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        Owned[cb.Pointer] = new object[] { owner, act, cb };
+        var span = Span(path);
+        return (BindingUtils.BindWithinScope(B, ref scope, ref span, owner, cb), cb);
+    }
+
     // The names an ask needs beside its value, as a scope for Request: on a node of our own that holds names and no value.
     // Never on a node that stands for FM's object. FM keeps one shared value per property of an object, so there
     // BuildRequest(object).AddContext(name) overwrites the property of that name for every page of FM's, and sends it on to the
