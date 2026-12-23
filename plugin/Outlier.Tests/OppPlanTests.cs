@@ -357,4 +357,88 @@ public class OppPlanTests
         Assert.True(t.Length * 0.6f * z <= 430f);
         Assert.Equal("Doubtful: 3 of the eleven (marked)", OppPlan.Doubts(many, 120f).Text);
     }
+
+    // ---- what each of the eleven leads in (Nathan 23 Dec 00:29) ----------------------------------------------------------
+
+    // three measures: 0 tackles, 1 headers won, 2 header % (its volume is 1); 3 saves %, weighed by keepers only
+    private static readonly int[] Vol = { -1, -1, 1, -1 };
+    private static OppPlan.Rated Fig(float tck, float hdr, float pct, float sv = float.NaN, int[] w = null, int mins = 900) =>
+        new() { V = new[] { tck, hdr, pct, sv }, W = w ?? new[] { 1, 3, 2, 0 }, Keeper = w == GkW, Mins = mins };
+    private static readonly int[] GkW = { 0, 0, 0, 3 };
+
+    [Fact]
+    public void Tops_are_what_he_does_most_of_in_the_team_his_positions_first()
+    {
+        var squad = new List<OppPlan.Rated> { Fig(3, 5, 60), Fig(2, 4, 50), Fig(1, 3, 70), Fig(1.5f, 2, 40) };
+        Assert.Equal(new[] { 1, 0 }, OppPlan.Tops(0, squad, Vol));   // headers weigh more for him than tackles
+        Assert.Empty(OppPlan.Tops(1, squad, Vol));
+        Assert.Equal(new[] { 2 }, OppPlan.Tops(2, squad, Vol));
+    }
+
+    [Fact]
+    public void Tops_need_others_a_clear_first_and_enough_minutes()
+    {
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(3, 5, 60), Fig(2, 4, 50) }, Vol));                         // two men: no lead worth the name
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(3, 5, 60), Fig(3, 5, 60), Fig(1, 1, 1), Fig(1, 1, 1) }, Vol));  // level
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(9, 9, 99, mins: 200), Fig(3, 5, 60), Fig(2, 1, 1), Fig(1, 1, 1) }, Vol));
+        // and a man under the minutes takes nobody's lead
+        Assert.Contains(0, OppPlan.Tops(1, new List<OppPlan.Rated> { Fig(9, 9, 99, mins: 200), Fig(3, 5, 60), Fig(2, 1, 1), Fig(1, 1, 1), Fig(1, 2, 2) }, Vol));
+        // figures FM never gave, or 0 for everybody
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(0, float.NaN, float.NegativeInfinity), Fig(0, 0, 0), Fig(0, 0, 0), Fig(0, 0, 0) }, Vol));
+    }
+
+    [Fact]
+    public void Tops_leave_out_keepers_measures_and_rates_of_next_to_nothing()
+    {
+        var squad = new List<OppPlan.Rated> { Fig(0, 0.1f, 100, 80, GkW), Fig(1, 2, 50, 10), Fig(2, 3, 60, 10), Fig(3, 4, 55, 10), Fig(1, 2, 40, 10) };
+        Assert.Empty(OppPlan.Tops(0, squad, Vol));              // 100% of a header in ten matches; saves % among outfielders
+        Assert.Equal(new[] { 2 }, OppPlan.Tops(2, squad, Vol));
+    }
+
+    [Fact]
+    public void Best_is_his_highest_percentile_among_his_positions_measures()
+    {
+        Assert.Equal((1, 91), OppPlan.Best(new[] { 1, 3, 2, 0 }, new int?[] { 91, 91, 40, 99 }));   // level: the one that weighs more
+        Assert.Equal((-1, 0), OppPlan.Best(new[] { 1, 3, 2, 0 }, new int?[] { null, null, null, 99 }));
+    }
+
+    [Theory]
+    [InlineData(1, "1st")] [InlineData(2, "2nd")] [InlineData(3, "3rd")] [InlineData(11, "11th")] [InlineData(12, "12th")]
+    [InlineData(13, "13th")] [InlineData(22, "22nd")] [InlineData(91, "91st")] [InlineData(100, "100th")]
+    public void Nth(int n, string said) => Assert.Equal(said, OppPlan.Nth(n));
+
+    [Fact]
+    public void Line_tells_a_lead_from_his_own_best()
+    {
+        Assert.Equal(("Most tackles", 11f), OppPlan.LeadLine("Tck", "Tackles", 108f));
+        Assert.Equal(("Tackles 91st", 11f), OppPlan.BestLine("Tck", "Tackles", 91, 108f));
+        Assert.Equal(("Most tackles", 10f), OppPlan.LeadLine("Tck", "Tackles", 71f));
+        Assert.Equal("Best pass %", OppPlan.LeadLine("Pas%", "Pass %", 108f).Text);
+        Assert.Equal("Most widgets", OppPlan.LeadLine("New", "Widgets", 108f).Text);   // a measure added to League later
+    }
+
+    // every measure of League's, lead or best, has words that fit the narrowest man of a common formation (69 units)
+    [Fact]
+    public void Line_fits_the_narrowest_room_for_every_measure()
+    {
+        string src = System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "plugin", "Outlier", "League.cs"));
+        src = src.Substring(src.IndexOf("Measure[] Measures"));
+        src = src.Substring(0, src.IndexOf("};"));
+        var keys = System.Text.RegularExpressions.Regex.Matches(src, "M\\(\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(18, keys.Count);
+        foreach (var k in keys)
+        {
+            Assert.True(OppPlan.Words.ContainsKey(k), k + " has no words");
+            foreach (var room in new[] { 69f, 80f, 108f })
+                foreach (var (t, z) in new[] { OppPlan.LeadLine(k, "", room), OppPlan.BestLine(k, "", 100, room) })
+                    Assert.True(t.Length * (z == 11f ? 0.6f : 0.58f) * z <= room, $"{t} at {z} in {room}");
+        }
+    }
+
+    private static string Root()
+    {
+        var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "plugin", "Outlier", "League.cs"))) d = d.Parent;
+        return d.FullName;
+    }
 }

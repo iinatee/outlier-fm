@@ -28,6 +28,10 @@ namespace Outlier;
 // highlighted"): the position letters lay on the names, "MINUTES" met "CCC AGST /90" and the 84% stood twice; the numbered
 // discs became pictures, the letters, bars, row lines and the caption "Shapes this season" went. Key men: FM's own three
 // (its Notable Players tile), ringed in gold, with what they lead in under the name (screens/opposition/v3-line-up-options.png, A).
+// 00:29, his answer to the drawing: "Show what each player leads in, with the key players highlighted for note. Each player
+// should have a hover able icon to see further data": under each of the others what he is first of the team in ("Most
+// tackles"), else, quieter, the measure he stands highest in in his league ("Tackles 91st"), else his minutes; from
+// Outlier's own measures (League), which are there in the first frame for a team of our league; the tooltips have the rest.
 // Loading (Nathan: "Jittery load"; "these screens should all be instant"): the page FM opens is held until this is built
 // (Fade.Await, PageReveal.PartCap at most), the asks go out at once (Idle.ForPage), nothing fades on its own inside the held
 // page, and what was read for a team is kept for the session: the page again is drawn in its first frames. Should FM answer
@@ -50,7 +54,19 @@ internal static class OppShape
         public int Pos, No;
         public bool Hurt;
         public readonly List<(OppPlan.Lead What, double Value)> Leads = new();   // what he leads them in (Eleven)
+        public Fact Has;                      // what Outlier's own measures say of him (Judge); null: not read
+        public Label Line; public float Room; // the line under his name, and its width
         public string Shown => Shirt != "" ? Shirt : Name.Split(' ').LastOrDefault() ?? "";
+    }
+
+    // A man on Outlier's measures (League.Measures): those he is first of the team in, the one he stands highest in in his league
+    private sealed class Fact
+    {
+        public readonly List<(int I, float V)> Tops = new();
+        public int Of, Best = -1, Pct, Mins = -1;   // Of: the men of the team compared
+        public int? Score;
+        public string Peers = "";
+        public bool Few, Waits;                     // too few minutes; his league is being read
     }
 
     private sealed class Leader { public OppPlan.Lead What; public Named P = new(); public double Value; }
@@ -108,13 +124,25 @@ internal static class OppShape
         Fade.Await(tile, () => _broken || _done || _tile == null || _tile.Pointer != me.Pointer);
     }
 
+    // the teams of other leagues as read for their page (Outlier's own read has our league's), by name
+    private static readonly Dictionary<string, List<League.Known>> Squads = new(StringComparer.Ordinal);
+    private static ClubAsk _b;                    // that read
+    private static OtherLeagues.Whose _whose;     // and the league those players are ranked in
+    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> WhoseAsks = new();
+    private static int _judged = -1;              // League.Reads when the men were last judged for good; -1: still to do
+    private static float _judgeFrom, _judgeAt, _squadAt;
+    private static bool _judgeNoted;
+    private const float JudgeFor = 15f;           // seconds a man waits for his league's figures, then his minutes stand
+
     // Another save: its teams and players are other ones under the same names, and FM's players kept here are gone (0.10.23;
     // up to 0.10.22 a team read in the last save was drawn from it first)
-    public static void NewSave() { Drop(); Seen.Clear(); }
+    public static void NewSave() { Drop(); Seen.Clear(); Squads.Clear(); }
 
     private static void Drop()
     {
         _a?.End(); _a = null; _at = null;
+        _b?.End(); _b = null; _whose = null; Fm.Release(WhoseAsks);
+        _judged = -1; _judgeFrom = _judgeAt = _squadAt = 0; _judgeNoted = false;
         try { _root?.RemoveFromHierarchy(); } catch { }
         _tile = _grid = _host = _root = _body = null; _team = _ours = null; _f = _shown = null; _drawn = null;
         _state = 0; _builds = _read = 0; _rect = default; _done = _oursAsked = _framed = _waiting = _second = false; _noRoomSince = -1f; _tintVer = -1;
@@ -128,6 +156,7 @@ internal static class OppShape
         {
             if (_tile.panel == null) { Drop(); return; }
             if (_a != null && !_a.Empty) _a.Pump(Idle.ForPage());
+            if (_b != null && !_b.Empty) _b.Pump(Idle.ForPage(SquadMs));
             if (now < _next) return;
             // every frame until it is drawn, then 4 a second (a resize, late answers, the club's colour)
             _next = now + (_drawn == null && _state >= 0 ? 0f : 0.25f);
@@ -136,13 +165,14 @@ internal static class OppShape
             Read(now);
             if (_drawn == null) Waiting(now);
             if (_drawn != null && _tintVer != ClubTint.Version) Recolour();
+            if (_drawn != null) Figures(now);
         }
         catch (Exception e)
         {
             // off this page; off for the session only at the third fault (0.10.20's club page was gone for the session over one)
             _broken = ++_faults >= 3;
             try { _root?.RemoveFromHierarchy(); } catch { }
-            _a?.End();
+            _a?.End(); _b?.End();
             _done = true; _off = _tile; _tile = null;
             Out.Line($"oppshape: {(_broken ? "off for this session" : "off this page")}: " + Hover.FirstLine(e.Message));
         }
@@ -382,6 +412,166 @@ internal static class OppShape
         }
     }
 
+    // ---- what each man leads in (Nathan 23 Dec 00:29) -------------------------------------------------------------------
+
+    private const double SquadMs = 2.0;   // a frame, for a team outside our league (about 600 asks: the page is up by then)
+    private static readonly int[] Volume = League.Measures.Select(m => m.Key.EndsWith("%") && m.Key != "Sv%" ? Array.FindIndex(League.Measures, x => x.Key == m.Key.TrimEnd('%')) : -1).ToArray();
+
+    private static League.Known Find(Man m, List<League.Known> team)
+    {
+        League.Known hit = null;
+        foreach (var k in team)
+        {
+            if (!string.Equals(k.Name, m.Name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (hit != null) return null;   // two of that name
+            hit = k;
+        }
+        return hit;
+    }
+
+    // The team as Outlier has it: our league's by its own read, else as read for this page. Null: not yet.
+    private static List<League.Known> Squad(Facts f, out bool ours)
+    {
+        ours = false;
+        if (!League.Ready || f.Team == "") return null;
+        var l = League.TeamPlayers(f.Team);
+        // that it is this team and not one named alike: most of the eleven are in it
+        if (l != null && f.Men.Count(m => Find(m, l) != null) >= 6) { ours = true; return l; }
+        return Squads.TryGetValue(f.Team, out var o) ? o : null;
+    }
+
+    // Fills each man's facts from the team's figures; false: something is still to come (their league's figures)
+    private static bool Judge(Facts f, List<League.Known> team, bool ours, bool last)
+    {
+        int nm = League.Measures.Length;
+        var men = f.Men;
+        var rated = new List<OppPlan.Rated>(team.Count);
+        var tpls = new List<League.Template>(team.Count);
+        foreach (var k in team)
+        {
+            var v = ours ? k.Values : League.Trusted(k.Values);   // our league's read has that done
+            var t = Hover.Template(v);
+            float mins = v[nm + 1];
+            tpls.Add(t);
+            rated.Add(new OppPlan.Rated { V = v, W = t?.W, Keeper = t != null && t.Short == "GK", Mins = float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins });
+        }
+        int of = rated.Count(r => r.W != null && r.Mins >= League.MinMinutes);
+        bool all = true;
+        foreach (var m in men)
+        {
+            var k = Find(m, team);
+            int at = k == null ? -1 : team.IndexOf(k);
+            if (at < 0) { m.Has = null; continue; }
+            var r = rated[at]; var t = tpls[at];
+            var h = new Fact { Mins = r.Mins, Of = of, Few = t == null || r.Mins < League.MinMinutes };
+            if (!h.Few)
+            {
+                foreach (int i in OppPlan.Tops(at, rated, Volume)) h.Tops.Add((i, r.V[i]));
+                // a player of another league needs his league's figures for a percentile: read for those who have nothing else
+                PeerPool pool = null;
+                if (ours) pool = League.Home;
+                else if (h.Tops.Count == 0 && m.Leads.Count == 0 && !last)
+                {
+                    _whose ??= OtherLeagues.Ask(k.Src, WhoseAsks);
+                    pool = OtherLeagues.For(_whose, t);
+                    if (pool == null) { h.Waits = true; all = false; }
+                }
+                if (pool != null)
+                {
+                    var pct = new int?[nm];
+                    for (int i = 0; i < nm; i++) if (t.W[i] > 0) pct[i] = League.Pct(t, i, r.V[i], pool);
+                    (h.Best, h.Pct) = OppPlan.Best(t.W, pct);
+                    h.Score = League.Score(t, r.V, null, pool)?.score;
+                    h.Peers = Guards.PeerPhrase(League.Peers(t, pool), t.Short, pool.League, pool.Ours, League.MinMinutes);
+                }
+            }
+            // his league read anew while he is on screen, or not answered this time: what it said last stands
+            if (!ours && !h.Few && h.Tops.Count == 0 && h.Best < 0 && m.Has is { Best: >= 0 }) continue;
+            m.Has = h;
+        }
+        return all;
+    }
+
+    // After the column is drawn: whatever wasn't in yet (our league read some seconds after a load; a team of another
+    // league), put on the lines kept free for it. Nothing moves.
+    private static void Figures(float now)
+    {
+        if (_shown == null || !_shown.ElevenIn || !League.Ready || _judged == League.Reads || now < _judgeAt) return;
+        _judgeAt = now + 0.2f;
+        var f = _shown;
+        if (f.Team == "" || f.Men.All(m => m.Name == "")) return;
+        if (_judgeFrom == 0) _judgeFrom = now;
+        var team = Squad(f, out bool ours);
+        if (!ours && _b == null && _squadAt == 0) ReadSquad(f.Team, now);
+        if (_b != null && _b.Empty && (_b.AllIn || _b.Settled(now, true, 4f) || now - _squadAt > 8f))
+        {
+            var l = _squad;
+            _b.End(); _b = null;
+            foreach (var k in l) for (int i = 0; i < k.Values.Length; i++) if (float.IsNaN(k.Values[i])) k.Values[i] = float.NegativeInfinity;
+            l.RemoveAll(k => k.Name == "");
+            if (l.Count >= 11) Squads[f.Team] = team = l;
+        }
+        bool last = now - _judgeFrom > JudgeFor;
+        if (team == null) { if (last) _judged = League.Reads; return; }
+        bool done = Judge(f, team, ours, last) && _b == null;
+        foreach (var m in f.Men) Say(m, true);
+        if (!done) return;
+        _judged = League.Reads; _judgeFrom = 0;
+        if (_judgeNoted) return;
+        _judgeNoted = true;
+        Note($"figures {now - _since:0.00} s after the page, {(ours ? "from our league's read" : $"{team.Count} players asked")}: {Told(f)}");
+    }
+
+    private static List<League.Known> _squad;
+    private static void ReadSquad(string name, float now)
+    {
+        _squadAt = now;
+        var into = _squad = new List<League.Known>();
+        var b = _b = new ClubAsk("oppsquad");
+        b.List(_team, "Players", rows =>
+        {
+            if (into.Count > 0) return;
+            foreach (var p in rows)
+            {
+                var row = new float[League.Fields.Length];
+                Array.Fill(row, float.NaN);
+                var k = new League.Known { Name = "", Team = name, Values = row, Src = p };
+                into.Add(k);
+                b.Text(p, "Name", s => k.Name = s);
+                for (int i = 0; i < row.Length; i++)
+                {
+                    int at = i;
+                    b.Ask(p, League.Fields[i], v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; });
+                }
+            }
+        }, true, null, 40);
+    }
+
+    private static string Told(Facts f) => string.Join(", ", f.Men.Select(m => $"{m.Shown} {(m.Leads.Count > 0 ? "KEY " + OppPlan.Leads(m.Leads, 400f) : Words(m, 400f).Text)}"));
+
+    // The words under a man: what he is their key man for, in gold; else what he leads the team in; else, quieter, the
+    // measure he stands highest in in his league; else his minutes
+    private static (string Text, float Size, Color Ink) Words(Man m, float room)
+    {
+        if (m.Leads.Count > 0) return (OppPlan.Leads(m.Leads, room), 11f, KeyInk);
+        var h = m.Has;
+        if (h == null || h.Waits) return ("", 11f, Muted);
+        if (h.Tops.Count > 0) { var x = League.Measures[h.Tops[0].I]; var (t, z) = OppPlan.LeadLine(x.Key, x.Label, room); return (t, z, Text); }
+        if (h.Best >= 0) { var x = League.Measures[h.Best]; var (t, z) = OppPlan.BestLine(x.Key, x.Label, h.Pct, room); return (t, z, Muted); }
+        return (h.Mins < 0 ? "" : h.Mins.ToString("#,0", CultureInfo.InvariantCulture) + (h.Mins == 1 ? " min" : " mins"), 11f, Muted);
+    }
+
+    private static void Say(Man m, bool late)
+    {
+        if (m.Line == null) return;
+        var (t, z, ink) = Words(m, m.Room);
+        bool was = m.Line.text != "";
+        if (m.Line.text != t) m.Line.text = t;
+        m.Line.style.fontSize = z; m.Line.style.color = ink;
+        m.Line.style.display = t != "" ? DisplayStyle.Flex : DisplayStyle.None;
+        if (late && !was && t != "") Fade.Reveal(m.Line, 0.16f);
+    }
+
     // ---- drawing --------------------------------------------------------------------------------------------------------
 
     // the column's sizes: OppPlan.Col (checked in tools/page-sim/tiles, opp_check.py "lineup", and OppPlanTests)
@@ -417,7 +607,15 @@ internal static class OppShape
         float step = OppPlan.Step(ph);
         Paint(pe, (p, r) => Markings(p, r.width, r.height, OppPlan.Top + 1.55f * step), Keep);
         string keys = "";
-        if (pitch) keys = Eleven(pe, men, f, w, ph);
+        if (pitch)
+        {
+            Keys(f, men);
+            // our league's figures are there already: in the first frame with the rest
+            var team = Squad(f, out bool ours);
+            if (team != null) Judge(f, team, ours, false);
+            _judged = -1;   // Figures looks once more (and says so in the log)
+            keys = Eleven(pe, men, w, ph);
+        }
         else
         {
             var none = Lbl(pe, "FM has no expected team for them yet", 13, Muted);
@@ -477,9 +675,8 @@ internal static class OppShape
     }
     private static Color On(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 0.6f ? Hex(0x15181C) : Color.white;
 
-    // The eleven; back: the key men among them, for the log. Each is FM's picture of him with FM's hover icon beside it (his
-    // card; over the picture or the name: what is known here), and what he leads them in under his name.
-    private static string Eleven(VisualElement pe, List<Man> men, Facts f, float w, float h)
+    // The key men: those of the eleven FM's three leaders are
+    private static void Keys(Facts f, List<Man> men)
     {
         foreach (var m in men) m.Leads.Clear();
         var names = men.Select(m => (m.P.Raw, m.Name)).ToList();
@@ -488,6 +685,13 @@ internal static class OppShape
             int i = l.Value > 0 && l.P.Is ? OppPlan.Is(l.P.Raw, l.P.Name, names) : -1;
             if (i >= 0) men[i].Leads.Add((l.What, l.Value));
         }
+    }
+
+    // The eleven; back: the key men among them, for the log. Each is FM's picture of him with FM's hover icon beside it (his
+    // card; over the picture or the name: what is known here), and under his name what he leads them in or is best at (Words).
+    private static string Eleven(VisualElement pe, List<Man> men, float w, float h)
+    {
+        // (a line that isn't a key man's is worded to the room his name leaves, so one that comes late moves nothing)
         const float bold = 0.68f * 12f;
         var at = OppPlan.LineUp(men.Select(m => m.Pos).ToList(), w, h,
             men.Select(m => Math.Max(m.Shown.Length * bold, OppPlan.Leads(m.Leads, OppPlan.MaxRoom).Length * 0.6f * 11f)).ToList());
@@ -519,11 +723,10 @@ internal static class OppShape
             float room = a.Room;
             var nl = Lbl(words, m.Shown, OppPlan.TextSize(m.Shown, room, true, 12f, 11f, 10f), Hex(0xF1F4F7), true);
             Clip(nl); nl.style.maxWidth = room; nl.style.unityTextAlign = TextAnchor.MiddleCenter;
-            if (key)
-            {
-                var kl = Lbl(words, OppPlan.Leads(m.Leads, room), 11, KeyInk);
-                Clip(kl); kl.style.maxWidth = room; kl.style.unityTextAlign = TextAnchor.MiddleCenter; kl.style.marginTop = -OppPlan.Tuck;
-            }
+            var kl = m.Line = Lbl(words, "", 11, Muted);
+            m.Room = room;
+            Clip(kl); kl.style.maxWidth = room; kl.style.unityTextAlign = TextAnchor.MiddleCenter; kl.style.marginTop = -OppPlan.Tuck;
+            Say(m, false);
             var disc = Box(a.X - D / 2, a.Y - D / 2, D, D);
             if (key)
             {
@@ -571,6 +774,9 @@ internal static class OppShape
         return c;
     }
 
+    // "Prog. passes" inside a sentence; "xG" and the like stay
+    private static string LowerFirst(string s) => s.Length > 1 && char.IsUpper(s[0]) && char.IsLower(s[1]) ? char.ToLowerInvariant(s[0]) + s.Substring(1) : s;
+
     private static Tip.Info ManTip(Man m)
     {
         var i = new Tip.Info { Title = m.Name != "" ? m.Name : m.Shown, Accent = m.Leads.Count > 0 ? KeyInk : Ink() };
@@ -579,6 +785,22 @@ internal static class OppShape
         foreach (var (what, v) in m.Leads)
             i.Row(what switch { OppPlan.Lead.Goals => "Their top scorer", OppPlan.Lead.Assists => "Their most assists", _ => "Their best average rating" },
                 v.ToString(what == OppPlan.Lead.Rating ? "0.00" : "0", CultureInfo.InvariantCulture), KeyInk);
+        if (m.Has is { } h)
+        {
+            foreach (var (at, v) in h.Tops.Take(4))
+            {
+                string label = League.Measures[at].Label;
+                i.Row(label.EndsWith("%") ? $"Their best {LowerFirst(label)}" : $"Their most {LowerFirst(label)} a 90", Num(v), Text);
+            }
+            if (h.Best >= 0) i.Row("Stands highest in", $"{League.Measures[h.Best].Label}, {OppPlan.Nth(h.Pct)} percentile");
+            if (h.Score is { } sc) i.Row("Data score", sc.ToString(CultureInfo.InvariantCulture));
+            if (h.Mins >= 0) i.Row("Minutes", h.Mins.ToString("#,0", CultureInfo.InvariantCulture));
+            var note = new List<string>();
+            if (h.Few) note.Add($"Under {League.MinMinutes} minutes: too few to compare.");
+            if (h.Tops.Count > 0) note.Add($"\u201cTheir\u201d: of the {h.Of} in the team with {League.MinMinutes}+ minutes.");
+            if (h.Best >= 0) note.Add($"Percentiles against {h.Peers}.");
+            if (note.Count > 0) i.Note = string.Join(" ", note);
+        }
         if (m.Hurt) i.Row("Injured", m.Why != "" ? m.Why : "yes", Injury);
         return i;
     }
