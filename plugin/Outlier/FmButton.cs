@@ -132,7 +132,7 @@ internal sealed class FmButton
         var el = wrapped.Item1 ?? part;
         _holder.Add(el);
         if (el.Pointer != part.Pointer) Fill(el);
-        var key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olract"));
+        var key = Fm.Child(view, "olract");
         foreach (string n in Names) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, what); }
         wrapped.Item2?.Bind(ref key);
         _roots.Add(wrapped.Item2);
