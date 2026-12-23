@@ -121,8 +121,10 @@ internal static class DealRule
 
     // mine and ours: data scores or star ratings, the more the better. steps: from where on the figure itself is weak, fair, good
     // and very good. It counts first, and the place among ours the more the more of them there are, up to half: second of two is
-    // no poor player (a score of 88 was, in 0.13).
-    private static readonly double[] Scores = { 20, 40, 60, 80 }, StarSteps = { 1.5, 2.5, 3, 4 };
+    // no poor player (a score of 88 was, in 0.13). But a figure that is very weak itself is never more than Poor, whoever else plays
+    // there: a data score of 12, in red, was Fair beside three as low (0.14, Nathan's session of 23 Dec 2026).
+    // The scores' steps are where their colours turn (Scale.PctFrom): red under 30, yellow from 60, green from 75.
+    private static readonly double[] Scores = { 30, 40, 60, 75 }, StarSteps = { 1.5, 2.5, 3, 4 };
     private static Line Among(string label, double mine, IReadOnlyList<double> ours, double from, double to, double[] steps, bool selling)
     {
         var l = new Line { Label = label, Weight = 2 };
@@ -137,6 +139,8 @@ internal static class DealRule
         if (with.Count == 1 && Math.Abs(p) > 1) p /= 2;   // one other to go by
         double share = with.Count switch { 0 => 0, 1 => 0.25, 2 => 0.35, _ => 0.5 };
         p = own * (1 - share) + p * share;
+        // (the best of ours is missed whatever the figure: there is nobody better)
+        if (own <= -2 && !(selling && above == 0)) p = Math.Min(p, -0.75);
         // for one of ours that is asked for, the best is the hardest to do without
         return selling ? Set(l, -p, p >= 1.5 ? "Key" : p >= 0.75 ? "Missed" : p > -0.75 ? "Fair" : "Spare")
             : Set(l, p, p >= 0.75 ? "Good" : p > -0.75 ? "Fair" : "Poor");

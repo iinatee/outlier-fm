@@ -29,6 +29,10 @@ internal static class Tip
         // 0.14: a card of the page list's (RailCards.cs), in place of all of the above; Beside: the list's right edge and the middle of its row
         public RailCard Card;
         public Vector2 Beside;
+        // what the tip leaves free to be read, and on which side of it it stands (TipRule); without one it goes with the mouse.
+        // Along: as high as Free, but at this one's sides
+        public TipRule.Side Side;
+        public VisualElement Free, Along;
         public Rect? Below;         // 0.15: stands under this place on the screen, not beside the pointer (it covered what one was reading)
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
@@ -278,6 +282,18 @@ internal static class Tip
         _box.style.display = DisplayStyle.Flex;
         _boxShown = true;
 
+        var box = _box.style;
+        if (info.Side != TipRule.Side.Mouse && info.Free != null)
+        {
+            var free = root.WorldToLocal(info.Free.worldBound);
+            var along = info.Along == null ? free : root.WorldToLocal(info.Along.worldBound);
+            var on = root.WorldToLocal(_ownerEl.worldBound);
+            var at = TipRule.Beside(info.Side, along.x, free.y, along.xMax, free.yMax, on.y, on.yMax, root.layout.width, root.layout.height);
+            box.left = At(at.Left); box.right = At(at.Right); box.top = At(at.Top); box.bottom = At(at.Bottom);
+            return;
+        }
+        box.right = StyleKeyword.Auto; box.bottom = StyleKeyword.Auto;
+
         // Beside the pointer, flipped to stay inside the panel.
         var rb = root.worldBound;
         var size = _box.layout.size;
@@ -296,6 +312,8 @@ internal static class Tip
         _box.style.left = lp.x;
         _box.style.top = lp.y;
     }
+
+    private static StyleLength At(float? v) => v is { } x ? new StyleLength(x) : new StyleLength(StyleKeyword.Auto);
 
     private static VisualElement _card;
     private static bool _cardShown;

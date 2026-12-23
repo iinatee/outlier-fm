@@ -1,0 +1,29 @@
+namespace Outlier;
+
+// Where a tip stands that must leave something free to be read (Nathan 23 Dec 2026 14:19, on 0.14.0: the hint of a graph on the
+// talks pages lay over the lines under it). It has a side, not a place that follows the mouse, and is held by the edges next to
+// what stays free, so it is right in its first frame, before its size is known. All in the units of the page, from its top left.
+internal static class TipRule
+{
+    internal enum Side { Mouse, Left, Right, Above }
+
+    // from the page's own edges; null: that edge isn't held
+    internal readonly record struct Spot(float? Left, float? Right, float? Top, float? Bottom);
+
+    // Gap: to what stays free, past the tint its lines have at both sides. Wide, Tall: the most a tip needs
+    internal const float Gap = 20, Wide = 360, Tall = 240, Edge = 8;
+
+    // l, t, r, b: what stays free. from, to: the line the mouse is on, from its top to its foot. w, h: the page
+    internal static Spot Beside(Side side, float l, float t, float r, float b, float from, float to, float w, float h)
+    {
+        bool left = side == Side.Left && l - Gap - Wide >= Edge, right = side == Side.Right && r + Gap + Wide <= w - Edge;
+        if (left || right)
+        {
+            // its foot at the line's, or where that leaves no room its top at the line's
+            bool up = to - Tall >= Edge;
+            return new Spot(right ? r + Gap : null, left ? w - l + Gap : null, up ? null : from, up ? h - to : null);
+        }
+        bool over = t - Edge - Tall >= Edge, start = l + Wide <= w - Edge;
+        return new Spot(start ? l : null, start ? null : w - r, over ? null : b + Edge, over ? h - t + Edge : null);
+    }
+}

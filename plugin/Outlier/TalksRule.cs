@@ -54,8 +54,13 @@ internal static class TalksRule
     public const float PlaceWait = 0.4f;
     public static bool Waits(bool forBuying, bool known, bool ours, float since) => since < PlaceWait && !(forBuying && known && ours);
 
-    // A card FM has taken off the page, still at no opacity: may it be passed over? Until 0.13 after more than six frames, which is a
-    // tenth of a second at 60 a second. But FM's frames are long while it makes a transfer's page (0.13's log: the seventh came after
-    // 507 to 522 ms in all three openings, with everything else there at 46). By the clock too now, from the third frame on.
+    // A card FM has taken off the page, still at no opacity: may it be passed over? After more than six frames, or by the clock from the
+    // third on.
     public static bool Passed(int frames, float since) => frames > 6 || frames >= 3 && since >= 0.12f;
+
+    // Is a part of the page waited for? faint: something keeps it at no opacity. off: FM doesn't show it. ours: it is Outlier that keeps
+    // it there, for as long as the page isn't complete. Until 0.14 that was waited for as well: a transfer's page has the card's
+    // content, which Outlier holds back, among its own parts, so it waited for itself until the longest a page may be held, 505 to
+    // 522 ms in every opening of 0.12 to 0.14 with everything there after 61 at most. A contract's page is within that content.
+    public static bool WaitedFor(bool faint, bool off, bool ours, int frames, float since) => faint && !ours && !(off && Passed(frames, since));
 }
