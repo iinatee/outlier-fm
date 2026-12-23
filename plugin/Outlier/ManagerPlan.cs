@@ -42,6 +42,7 @@ internal static class ManagerPlan
         public bool Nation;               // the job is with a national team
         public List<Star> Eleven;         // the best of those they managed; null: not read yet
         public List<string> Led = new();  // the seasons it is from
+        public bool LeagueAssists;        // their assists are those in the league
         public (int Year, int Month, int Day) JobFrom;   // the day the present job began (their history with FM)
         public (int Year, int Month, int Day) Began;   // the game's first day: FM's records start there
 
@@ -115,8 +116,9 @@ internal static class ManagerPlan
         string whose = f.Own ? "Your best" : "Their best", since = (f.Led.FirstOrDefault() ?? "").Trim();
         // what each figure is, in the figure's own colour (Inks)
         var says = new List<string> { "Average rating", "games", "goals" };
-        if (f.Eleven.Any(s => s.Assists >= 0)) says.Add("assists");
-        l.Add(new Bit { Kind = K.Legend, A = f.Led.Count > 1 ? whose + ", " + since + " to " + f.Led[^1].Trim() : (whose + " players " + since).Trim(), Rows = says.Select(w => new[] { w }).ToList() });
+        bool assists = f.Eleven.Any(s => s.Assists >= 0), league = assists && f.LeagueAssists;
+        if (assists) says.Add(league ? "league assists" : "assists");
+        l.Add(new Bit { Kind = K.Legend, A = league ? char.ToUpperInvariant((since + " ")[0]) + (since + " ")[1..].Trim() + (f.Led.Count > 1 ? " to " + f.Led[^1].Trim() : "") : f.Led.Count > 1 ? whose + ", " + since + " to " + f.Led[^1].Trim() : (whose + " players " + since).Trim(), Rows = says.Select(w => new[] { w }).ToList() });
         // nothing scored is said of those who could be expected to, not of the keeper
         string N(double v, bool zero) => v > 0 || zero && v == 0 ? v.ToString("0", CultureInfo.InvariantCulture) : "";
         l.Add(new Bit { Kind = K.Eleven, Fill = true, Rows = f.Eleven.Select(s => new[] { s.Name, s.Spot.ToString(CultureInfo.InvariantCulture), s.Rating > 0 ? s.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "", N(s.Games, false), N(s.Goals, Spots.Plain(s.Spot) != 1), N(s.Assists, Spots.Plain(s.Spot) != 1) }).ToList(), Tags = f.Eleven.Select(s => s.Tag).ToList() });
@@ -128,7 +130,7 @@ internal static class ManagerPlan
     // the seasons they were in charge, put together. A player who was in no season's eleven can't be in it.
 
     internal sealed class Pick { public string Key = "", Name = "", Season = ""; public int Spot; public double Rating = double.NaN, Games = double.NaN, Goals = double.NaN; public object Tag; }
-    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals, Assists = double.NaN; public List<string> Seasons = new(); public object Tag; }
+    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals, Assists = double.NaN, League = double.NaN; public List<string> Seasons = new(); public object Tag; }
 
     internal static List<Star> BestEleven(List<Pick> picks)
     {
@@ -186,11 +188,20 @@ internal static class ManagerPlan
         return whole ? (ever, new() { since }) : (new(), new());
     }
 
-    // ---- assists: FM's best elevens have none, each player's own history has -------------------------------------------------------
+    // ---- assists: FM's best elevens have none, each player's own career has -------------------------------------------------------
 
-    // A line of a player's history at the club: a season, or all of them (Year 0). Year: the one the season began in; Sure:
-    // FM wrote it as two years, so it is known to be that one.
-    internal sealed class Spell { public int Year; public bool Sure; public double Games = double.NaN, Goals = double.NaN, Assists = double.NaN; }
+    // A season at the club, from the list on FM's own Career Stats page. The page's line counts league games only (its last line is
+    // FM's "career league appearances"); the table under it has a row for each kind of competition. Games, Goals and Assists here
+    // are of all of them together (Add), League... of the line. Year: the one the season began in; Sure: FM wrote it as two years.
+    internal sealed class Spell
+    {
+        public int Year; public bool Sure;
+        public double Games = double.NaN, Starts = double.NaN, Goals = double.NaN, Assists = double.NaN;
+        public double LeagueGames = double.NaN, LeagueGoals = double.NaN, LeagueAssists = double.NaN;
+        public readonly List<Comp> Rows = new();
+    }
+
+    internal sealed class Comp { public string Kind = ""; public double Starts = double.NaN, Subs = double.NaN, Goals = double.NaN, Assists = double.NaN; }
 
     // "2032/33", "32/33", "2033": the year a season began in; 0 where there is none
     internal static int SeasonStart(string s)
@@ -201,38 +212,101 @@ internal static class ManagerPlan
         return y >= 100 ? y : y < 60 ? 2000 + y : 1900 + y;
     }
 
-    // Puts a man's assists beside the games and goals FM's best eleven gives him, from the lines of his history that make up the
-    // same games: the seasons he was picked in, or all since the manager began. now: this season, which FM may not have in the
-    // history yet. A single year may be the one a season began or ended in, so both are tried and the lines nearest to FM's own
-    // number of games are taken. Where none come near: a history with more games gives all three figures, so they belong
-    // together; one with far fewer counts something else, and he is given no assists. Returns what was found, for the log.
+    // Adds up each season's kinds of competition. FM may have a row of them all together among them: it is known by its figures,
+    // which are the other rows' sum in every season there is, and is not counted a second time. Friendlies don't count.
+    internal static void Add(List<Spell> seasons)
+    {
+        static double[] Of(Comp c) => new[] { Or0(c.Starts), Or0(c.Subs), Or0(c.Goals), Or0(c.Assists) };
+        static bool Together(List<Comp> l, int i)
+        {
+            if (i < 0) return false;
+            var sum = new double[4];
+            for (int k = 0; k < l.Count; k++) if (k != i) { var v = Of(l[k]); for (int j = 0; j < 4; j++) sum[j] += v[j]; }
+            return Of(l[i]).SequenceEqual(sum);
+        }
+        var many = seasons.Where(s => s.Rows.Count > 1).ToList();
+        var ways = many.SelectMany(s => s.Rows).Select(r => r.Kind).Where(k => k != "").Distinct().Select(k => (Func<Spell, int>)(s => s.Rows.FindIndex(r => r.Kind == k))).ToList();
+        ways.Add(s => s.Rows.Count - 1);
+        ways.Add(_ => 0);
+        var all = many.Count == 0 ? null : ways.FirstOrDefault(w => many.All(s => Together(s.Rows, w(s))));
+        foreach (var s in seasons)
+        {
+            int skip = s.Rows.Count > 1 && all != null ? all(s) : -1;
+            var l = s.Rows.Where((r, i) => i != skip && !(r.Kind.Contains("friendl", StringComparison.OrdinalIgnoreCase)) && !double.IsNaN(r.Starts)).ToList();
+            if (l.Count == 0) continue;
+            s.Starts = l.Sum(r => r.Starts); s.Games = s.Starts + l.Sum(r => Or0(r.Subs)); s.Goals = l.Sum(r => Or0(r.Goals)); s.Assists = l.Sum(r => Or0(r.Assists));
+        }
+    }
+
+    // Puts a man's assists beside the games and goals FM's best eleven gives him. lines: his seasons at the club; now: this season,
+    // which FM may not have among them yet; began: the first year FM's best elevens know of. The seasons whose games and goals are
+    // exactly FM's own are the ones it counted, and the assists are theirs: all since then, or some years in a row (FM doesn't keep
+    // every club's from the start), or the seasons he was picked in. Where none are, all of his seasons since then: near FM's games,
+    // or more than those, and then the three figures are all his career's, so that they belong together. With fewer games than FM's
+    // something is missing, and he has no assists. League: his league assists in the same years. Returns what was found, for the log.
     internal static string Assist(Star man, List<Spell> lines, Spell now, int began)
     {
         var from = man.Seasons.Select(SeasonStart).Where(y => y > 0).ToHashSet();
-        List<Spell> Of(int late, bool with)
+        List<Spell> Of(int late)
         {
-            var l = lines.Where(x => x.Year == 0 || (from.Count > 0 ? from.Contains(x.Year - late) : x.Year - late >= began)).ToList();
-            if (with && now?.Games > 0 && !lines.Any(x => x.Year - late == now.Year) && (from.Count == 0 || from.Contains(now.Year))) l.Add(now);
+            var l = lines.Where(x => x.Year > 0 && (from.Count > 0 ? from.Contains(x.Year - late) : x.Year - late >= began)).OrderBy(x => x.Year).ToList();
+            if (now?.Games > 0 && !lines.Any(x => x.Year - late == now.Year) && (from.Count == 0 || from.Contains(now.Year))) l.Add(now);
             return l;
         }
-        static double Sum(List<Spell> l, Func<Spell, double> of) => l.Sum(x => Or0(of(x)));
-        double Off(List<Spell> l) => Math.Abs(Sum(l, x => x.Games) - man.Games);
-        bool Says(List<Spell> l) => l.Any(x => x.Games > 0 && !double.IsNaN(x.Assists));
-        var ways = (lines.Any(x => x.Sure) ? new[] { 0 } : new[] { 0, 1 }).SelectMany(late => new[] { Of(late, false), Of(late, true) }).Where(Says).ToList();
-        man.Assists = double.NaN;
-        if (ways.Count == 0) return man.Games.ToString("0", CultureInfo.InvariantCulture) + "/none";
-        var near = ways.OrderBy(Off).First();
-        bool same = Off(near) <= man.Games * .1 + 3;
-        if (!same) near = Of(0, true);
-        double games = Sum(near, x => x.Games);
-        string said = $"{man.Games:0}/{games:0}";
-        if (same) { man.Assists = Sum(near, x => x.Assists); return said; }
-        if (!Says(near) || games < man.Games * .6 || games > man.Games && near.Any(x => x.Year == 0)) return said + " not the same count";
-        man.Assists = Sum(near, x => x.Assists);
-        if (games < man.Games) return said + " fewer";
-        man.Games = games;
-        if (near.Any(x => !double.IsNaN(x.Goals))) man.Goals = Sum(near, x => x.Goals);
-        return said + " his history's";
+        // a single year may be the one a season began or ended in
+        var ways = (lines.Any(x => x.Sure) ? new[] { 0 } : new[] { 0, 1 }).Select(Of).Where(l => l.Count > 0).ToList();
+        man.Assists = man.League = double.NaN;
+        string games = man.Games.ToString("0", CultureInfo.InvariantCulture);
+        if (ways.Count == 0) return games + "/none";
+        static bool Knows(IEnumerable<Spell> l, Func<Spell, double> of) => l.All(x => !double.IsNaN(of(x)));
+        if (ways[0].Any(x => !double.IsNaN(x.LeagueAssists))) man.League = ways[0].Sum(x => Or0(x.LeagueAssists));
+
+        foreach (var (count, goals, assists, what) in new (Func<Spell, double>, Func<Spell, double>, Func<Spell, double>, string)[]
+            { (x => x.Games, x => x.Goals, x => x.Assists, "same"), (x => x.Starts, x => x.Goals, x => x.Assists, "same, starts only"), (x => x.LeagueGames, x => x.LeagueGoals, x => x.LeagueAssists, "same, league only") })
+            foreach (var l in ways)
+                for (int n = l.Count; n > 0; n--)
+                    for (int i = l.Count - n; i >= 0; i--)
+                    {
+                        var some = l.GetRange(i, n);
+                        if (!Knows(some, count) || !Knows(some, assists) || some.Sum(count) != man.Games) continue;
+                        if (!double.IsNaN(man.Goals) && some.Sum(x => Or0(goals(x))) != man.Goals) continue;
+                        man.Assists = some.Sum(assists);
+                        return $"{games} {what}{(n < l.Count ? $", {some[0].Year} to {some[^1].Year}" : "")}";
+                    }
+
+        var full = ways.Where(l => Knows(l, x => x.Games) && Knows(l, x => x.Assists)).OrderBy(l => Math.Abs(l.Sum(x => x.Games) - man.Games)).FirstOrDefault();
+        if (full == null) return $"{games}/league {ways[0].Sum(x => Or0(x.LeagueGames)):0} only";
+        double sum = full.Sum(x => x.Games), scored = full.Sum(x => Or0(x.Goals));
+        string said = $"{games}/{sum:0}";
+        if (Math.Abs(sum - man.Games) <= man.Games * .1 + 3 && !(Math.Abs(scored - man.Goals) > man.Goals * .1 + 2)) { man.Assists = full.Sum(x => x.Assists); return said + " near"; }
+        if (sum < man.Games) return said + " fewer";
+        man.Assists = full.Sum(x => x.Assists); man.Games = sum; man.Goals = scored;
+        return said + " his career's";
+    }
+
+    // His league assists at the club from the short list on his profile, which has a line for each stay there ("30-34"): for a man
+    // whose seasons FM didn't give. Only where every stay began when FM's best elevens did, or later.
+    internal static double Stays(List<(string Years, double Assists)> stays, int began)
+    {
+        if (stays.Count == 0) return double.NaN;
+        foreach (var (years, n) in stays)
+        {
+            var m = Regex.Match(years ?? "", @"^\s*(\d{4}|\d{2})(?!\d)");
+            int y = m.Success ? int.Parse(m.Value, CultureInfo.InvariantCulture) : 0;
+            if (y is > 0 and < 100) y += y < 60 ? 2000 : 1900;
+            if (y < began || double.IsNaN(n)) return double.NaN;
+        }
+        return stays.Sum(x => x.Assists);
+    }
+
+    // One count for the whole eleven: assists in all competitions, or, where FM has those of too few of them, everyone's in the
+    // league, and the word over the pitch says so. games, goals: FM's own, which stand beside league assists.
+    internal static bool LeagueOnly(List<Star> men, Func<Star, (double Games, double Goals)> own)
+    {
+        int know = men.Count(m => !double.IsNaN(m.Assists));
+        if (know * 4 >= men.Count * 3 || men.Count(m => !double.IsNaN(m.League)) <= know) return false;
+        foreach (var m in men) { (m.Games, m.Goals) = own(m); m.Assists = m.League; }
+        return true;
     }
 
     // ---- where the eleven stand -----------------------------------------------------------------------------------------------------

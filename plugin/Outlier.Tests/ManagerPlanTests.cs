@@ -358,64 +358,146 @@ public class ManagerPlanTests
 
     // ---- assists ----------------------------------------------------------------------------------------------------------------
 
-    private static List<Spell> Seasons(bool sure, params (int Year, double Games, double Goals, double Assists)[] l) => l.Select(x => new Spell { Year = x.Year, Sure = sure, Games = x.Games, Goals = x.Goals, Assists = x.Assists }).ToList();
     private static Star Of(double games, double goals, params string[] seasons) => new() { Games = games, Goals = goals, Seasons = seasons.ToList() };
+    private static Comp Kind(string kind, double starts, double subs, double goals, double assists) => new() { Kind = kind, Starts = starts, Subs = subs, Goals = goals, Assists = assists };
+
+    // A season with its kinds of competition as rows; the first is the league, which FM's own line counts alone.
+    private static Spell Year(int year, params Comp[] rows)
+    {
+        var s = new Spell { Year = year, Sure = true, LeagueGames = rows[0].Starts + rows[0].Subs, LeagueGoals = rows[0].Goals, LeagueAssists = rows[0].Assists };
+        s.Rows.AddRange(rows);
+        return s;
+    }
+
+    private static List<Spell> Added(params Spell[] l) { var all = l.ToList(); Add(all); return all; }
+
+    // Four seasons with the league's 68 games, 25 goals and 14 assists and FM's 99 games and 29 goals in all: what Nathan's
+    // pictures show for one of the eleven (the profile's list and FM's best eleven).
+    private static List<Spell> Career(bool together) => Added(new[]
+    {
+        (2030, Kind("League", 14, 6, 4, 2), Kind("Cup", 2, 1, 0, 1)),
+        (2031, Kind("League", 18, 3, 9, 5), Kind("Cup", 7, 2, 1, 2)),
+        (2032, Kind("League", 19, 2, 8, 6), Kind("Cup", 13, 2, 3, 4)),
+        (2033, Kind("League", 4, 2, 4, 1), Kind("Cup", 3, 1, 0, 0)),
+    }.Select(x => together ? Year(x.Item1, x.Item2, x.Item3, Kind("Total", x.Item2.Starts + x.Item3.Starts, x.Item2.Subs + x.Item3.Subs, x.Item2.Goals + x.Item3.Goals, x.Item2.Assists + x.Item3.Assists)) : Year(x.Item1, x.Item2, x.Item3)).ToArray());
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Assists_are_of_the_games_FM_counts(bool together)
+    {
+        var career = Career(together);
+        Assert.Equal((68d, 25d, 14d), (career.Sum(s => s.LeagueGames), career.Sum(s => s.LeagueGoals), career.Sum(s => s.LeagueAssists)));
+        var m = Of(99, 29);
+        Assert.Equal("99 same", Assist(m, career, null, 2026));
+        Assert.Equal((99d, 29d, 21d, 14d), (m.Games, m.Goals, m.Assists, m.League));
+    }
+
+    [Fact]
+    public void A_row_of_all_together_is_not_counted_twice()
+    {
+        // wherever it stands and whatever it is called, also in a season with one kind only
+        var l = Added(Year(2031, Kind("a", 30, 2, 5, 3), Kind("b", 4, 0, 1, 0), Kind("c", 34, 2, 6, 3)), Year(2032, Kind("a", 12, 1, 0, 2), Kind("c", 12, 1, 0, 2)));
+        Assert.Equal(new[] { (36d, 6d, 3d), (13d, 0d, 2d) }, l.Select(s => (s.Games, s.Goals, s.Assists)));
+        l = Added(Year(2031, Kind("", 34, 2, 6, 3), Kind("", 30, 2, 5, 3), Kind("", 4, 0, 1, 0)));
+        Assert.Equal(36, l[0].Games);
+        // two kinds that happen to be alike are both counted when other seasons have no such row
+        l = Added(Year(2031, Kind("League", 5, 0, 0, 1), Kind("Cup", 5, 0, 0, 1)), Year(2032, Kind("League", 30, 0, 2, 4), Kind("Cup", 3, 0, 0, 0)));
+        Assert.Equal(new[] { 10d, 33d }, l.Select(s => s.Games));
+        // friendlies are no games to count, and nothing known is not none
+        l = Added(Year(2031, Kind("League", 20, 0, 2, 1), Kind("Friendly", 6, 0, 3, 3)), new Spell { Year = 2032 });
+        Assert.Equal((20d, 1d, true), (l[0].Games, l[0].Assists, double.IsNaN(l[1].Games)));
+    }
 
     [Fact]
     public void Assists_are_of_the_seasons_FMs_own_games_are_of()
     {
-        // all since the manager began: not the season before the save
-        var history = Seasons(true, (2025, 38, 12, 9), (2026, 40, 10, 7), (2027, 41, 14, 5));
-        var m = Of(81, 24);
-        Assert.Equal("81/81", Assist(m, history, null, 2026));
-        Assert.Equal((81d, 24d, 12d), (m.Games, m.Goals, m.Assists));
-        // only the season he was picked in
-        m = Of(41, 14, "2027/28");
-        Assist(m, history, null, 2026);
-        Assert.Equal(5, m.Assists);
-        // a year that is the one the season ended in
+        var l = Added(Year(2025, Kind("League", 38, 0, 12, 9)), Year(2026, Kind("League", 40, 0, 10, 7)), Year(2027, Kind("League", 41, 0, 14, 5)), Year(2028, Kind("League", 44, 0, 20, 8)));
+        // all since the manager began, not the season before
+        var m = Of(125, 44);
+        Assert.Equal("125 same", Assist(m, l, null, 2026));
+        Assert.Equal(20, m.Assists);
+        // FM kept two of the years only: those the games and goals are of
         m = Of(81, 24);
-        Assist(m, Seasons(false, (2026, 38, 12, 9), (2027, 40, 10, 7), (2028, 41, 14, 5)), null, 2026);
-        Assert.Equal(12, m.Assists);
+        Assert.Equal("81 same, 2026 to 2027", Assist(m, l, null, 2026));
+        Assert.Equal((81d, 24d, 12d), (m.Games, m.Goals, m.Assists));
+        // the season he was picked in
+        m = Of(41, 14, "2027/28");
+        Assist(m, l, null, 2026);
+        Assert.Equal(5, m.Assists);
         // none is a figure too
         m = Of(40, 0);
-        Assist(m, Seasons(true, (2026, 40, 0, 0)), null, 2026);
+        Assist(m, Added(Year(2026, Kind("League", 40, 0, 0, 0))), null, 2026);
         Assert.Equal(0, m.Assists);
+        // a year that is the one the season ended in
+        l.ForEach(s => { s.Sure = false; s.Year++; });
+        m = Of(40, 10, "2026/27");
+        Assist(m, l, null, 2026);
+        Assert.Equal(7, m.Assists);
     }
 
     [Fact]
     public void This_season_counts_once()
     {
         var now = new Spell { Year = 2033, Games = 9, Goals = 3, Assists = 4 };
+        var before = Added(Year(2032, Kind("League", 40, 0, 10, 7)));
         var m = Of(49, 13);
-        Assist(m, Seasons(true, (2032, 40, 10, 7)), now, 2026);
+        Assist(m, before, now, 2026);
         Assert.Equal(11, m.Assists);
         m = Of(49, 13);
-        Assist(m, Seasons(true, (2032, 40, 10, 7), (2033, 9, 3, 4)), now, 2026);
+        Assist(m, Added(Year(2032, Kind("League", 40, 0, 10, 7)), Year(2033, Kind("League", 9, 0, 3, 4))), now, 2026);
         Assert.Equal(11, m.Assists);
         m = Of(40, 10);   // FM's own figures without it
-        Assist(m, Seasons(true, (2032, 40, 10, 7)), now, 2026);
+        Assist(m, before, now, 2026);
         Assert.Equal(7, m.Assists);
     }
 
     [Fact]
     public void Figures_that_do_not_belong_together_are_not_shown_together()
     {
-        // his history has more games than FM's best eleven counts: all three are the history's
-        var m = Of(81, 24);
-        Assist(m, Seasons(true, (2026, 40, 10, 7), (2027, 41, 14, 5), (2028, 44, 20, 9)), null, 2026);
+        // more games than FM's best eleven counts, in no years that make up its figures: all three are his career's
+        var l = Added(Year(2026, Kind("League", 40, 0, 10, 7)), Year(2027, Kind("League", 41, 0, 14, 5)), Year(2028, Kind("League", 44, 0, 20, 9)));
+        var m = Of(60, 24);
+        Assert.Equal("60/125 his career's", Assist(m, l, null, 2026));
         Assert.Equal((125d, 44d, 21d), (m.Games, m.Goals, m.Assists));
-        // one line for all his years there, from before the manager too: can't be told apart
-        m = Of(81, 24);
-        Assist(m, Seasons(false, (0, 300, 90, 60)), null, 2026);
-        Assert.Equal((81d, 24d, true), (m.Games, m.Goals, double.IsNaN(m.Assists)));
-        // far fewer: another count
-        m = Of(81, 24);
-        Assist(m, Seasons(true, (2027, 12, 3, 2)), null, 2026);
-        Assert.Equal((81d, true), (m.Games, double.IsNaN(m.Assists)));
+        // far fewer: something is missing
+        m = Of(181, 54);
+        Assert.Equal("181/125 fewer", Assist(m, l, null, 2026));
+        Assert.Equal((181d, 54d, true, 21d), (m.Games, m.Goals, double.IsNaN(m.Assists), m.League));
+        // a game or two apart is the same count
+        m = Of(127, 45);
+        Assist(m, l, null, 2026);
+        Assert.Equal((127d, 45d, 21d), (m.Games, m.Goals, m.Assists));
+        // the league alone is known
+        m = Of(99, 29);
+        Assert.Equal("99/league 68 only", Assist(m, new() { new Spell { Year = 2032, Sure = true, LeagueGames = 68, LeagueGoals = 25, LeagueAssists = 14 } }, null, 2026));
+        Assert.Equal((true, 14d), (double.IsNaN(m.Assists), m.League));
         m = Of(81, 24);
         Assert.Equal("81/none", Assist(m, new(), null, 2026));
         Assert.True(double.IsNaN(m.Assists));
+    }
+
+    [Theory]
+    [InlineData("30-34", 14, 14)]      // as the profile's list has it
+    [InlineData("2030-2034", 14, 14)]
+    [InlineData("33", 2, 2)]
+    [InlineData("24-34", 60, double.NaN)]   // from before FM's best elevens
+    [InlineData("", 14, double.NaN)]
+    [InlineData("30-34", double.NaN, double.NaN)]
+    public void League_assists_of_a_stay_at_the_club(string years, double n, double want) => Assert.Equal(want, Stays(new() { (years, n) }, 2026));
+
+    [Fact]
+    public void The_eleven_has_one_count_of_assists()
+    {
+        List<Star> Men(int know) => Enumerable.Range(0, 11).Select(i => new Star { Games = 200, Goals = 9, Assists = i < know ? 20 : double.NaN, League = 14 }).ToList();
+        var men = Men(9);
+        Assert.False(LeagueOnly(men, _ => (99, 7)));
+        Assert.Equal(9, men.Count(m => m.Assists == 20));
+        men = Men(4);   // of too few of them: the league's for everyone, beside FM's own games and goals
+        Assert.True(LeagueOnly(men, _ => (99, 7)));
+        Assert.All(men, m => Assert.Equal((99d, 7d, 14d), (m.Games, m.Goals, m.Assists)));
+        men = Men(4); men.ForEach(m => m.League = double.NaN);
+        Assert.False(LeagueOnly(men, _ => (99, 7)));
     }
 
     [Fact]
@@ -433,6 +515,9 @@ public class ManagerPlanTests
         Assert.Equal(new[] { "0", "6" }, rows[3].Skip(4));
         Assert.Equal(new[] { "0", "0" }, rows[4].Skip(4));
         Assert.Equal("", rows[5][5]);                                    // not known is not none
+        f.LeagueAssists = true;
+        Assert.Equal("Average rating,games,goals,league assists", Words());
+        Assert.Equal("Since 2026", Xi().Single(b => b.Kind == K.Legend).A);
     }
 
     [Theory]
