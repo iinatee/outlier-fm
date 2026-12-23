@@ -66,6 +66,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("projection: could not install: " + e); }
         if (Settings.On("ZoneMaps")) try { ZoneMaps.Install(h); }
         catch (Exception e) { Out.Line("zones: could not install, FM's zone maps stay: " + e.Message); }
+        if (Settings.On("LastMatch")) try { LastMatch.Install(h); }
+        catch (Exception e) { Out.Line("lastmatch: could not install, FM's graphs stay: " + e.Message); }
         if (Settings.On("HoverCard")) try { Hover.Install(h); }
         catch (Exception e) { Out.Line("hover: could not install: " + e); }
         if (Settings.On("MatchCard")) try { MatchCard.Install(h); }

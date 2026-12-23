@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+public class LastMatchTests
+{
+    private const string Passes = "The players shown on the pitch enjoyed some success at linking up.\n\nThe pass combinations were generally completed higher up the pitch, and on the left side.\n\nA. Eight was at the heart of everything good in the middle, exchanging a total of 107 passes with his team-mates, and linking up with 6 other players.";
+
+    [Fact]
+    public void The_pass_map_names_the_player_at_its_heart_and_ends_at_a_whole_thought() =>
+        Assert.Equal("A. Eight was at the heart of everything good in the middle, exchanging a total of 107 passes with his team-mates.", LastMatchPlan.Sentence(Passes, 124, 2));
+
+    [Fact]
+    public void Paragraphs_are_added_while_they_fit()
+    {
+        const string s = "We have been shooting fairly well.\n\nCompared to expectation, we have had a high number of chances.\n\nThis one is too long to go in as well as the first two are.";
+        Assert.Equal("We have been shooting fairly well. Compared to expectation, we have had a high number of chances.", LastMatchPlan.Sentence(s, 124));
+        Assert.Equal("", LastMatchPlan.Sentence("-", 100)); Assert.Equal("", LastMatchPlan.Sentence(null, 100));
+    }
+
+    [Theory]
+    [InlineData("Heat Map - S. Rodić", "S. Rodić")]
+    [InlineData("HEAT MAP - S. RODIĆ", "S. Rodić")]
+    [InlineData("Heat Map", "")]
+    public void The_player_comes_from_the_title(string title, string who) => Assert.Equal(who, LastMatchPlan.Player(title));
+
+    [Theory]
+    [InlineData("Roda", "Utrecht", "Roda", true)]
+    [InlineData("Utrecht", "Roda", "Roda", false)]
+    [InlineData("Ajax", "Utrecht", "Roda", true)]
+    public void Which_side_is_ours(string h, string a, string us, bool home) => Assert.Equal(home, LastMatchPlan.AtHome(h, a, us));
+
+    [Fact]
+    public void A_pair_gets_one_line_the_strongest_last()
+    {
+        var from = new List<IReadOnlyList<(int, float)>> { new[] { (1, 0.25f), (2, 1f) }, new[] { (0, 0.75f), (3, 0.5f) }, new[] { (0, 0.5f), (1, 0.2f), (11, 1f) }, null };
+        var l = LastMatchPlan.Merge(from, true);
+        Assert.Equal(new[] { new LastMatchPlan.Link(0, 1, 3), new LastMatchPlan.Link(0, 2, 4) }, l);
+        Assert.Equal(3, LastMatchPlan.Merge(from, false).Count);
+    }
+
+    [Fact]
+    public void Momentum_fits_its_room_with_ours_up()
+    {
+        var v = new[] { .62f, .45f, -.3f, .02f, .55f, 0f, .3f, .9f, -.1f, -.06f, .48f, .35f, .4f, .88f, .75f, .86f, .66f, .8f };
+        var (bars, zero) = LastMatchPlan.Momentum(v, 978f, 272f);
+        Assert.Equal(18, bars.Length);
+        Assert.All(bars, b => Assert.True(b.Y >= LastMatchPlan.Over - .01f && b.Y + b.H <= 272f - LastMatchPlan.Foot + .01f && b.X >= 0 && b.X + b.W <= 978f));
+        Assert.True(bars[0].Y < zero && bars[2].Y == zero && !bars[2].Ours && bars[5].H == 0f);
+        Assert.Equal(0, LastMatchPlan.BarOf(3, 18)); Assert.Equal(17, LastMatchPlan.BarOf(91, 18)); Assert.Equal(9, LastMatchPlan.BarOf(45, 18));
+    }
+
+    [Fact]
+    public void The_names_of_the_goals_stand_clear_of_each_other()
+    {
+        var goals = new[] { (20f, 200f, 3), (500f, 120f, 51), (512f, 110f, 52), (520f, 100f, 54), (790f, 20f, 91) }.Select(g => new LastMatchPlan.Goal(g.Item1, g.Item2, g.Item3, true)).ToList();
+        var tags = LastMatchPlan.Tags(goals, 0f, 800f, 0f, 250f);
+        Assert.Equal(5, tags.Count);
+        var r = tags.Select(t => { float w = LastMatchPlan.Wide(t.Text, 12f); return t.Ends ? (t.X - w, t.X, t.Y) : (t.X, t.X + w, t.Y); }).ToList();
+        for (int i = 0; i < r.Count; i++)
+        {
+            Assert.True(r[i].Item1 >= 0 && r[i].Item2 <= 800);
+            for (int j = 0; j < i; j++) Assert.True(r[i].Item2 <= r[j].Item1 || r[j].Item2 <= r[i].Item1 || MathF.Abs(r[i].Y - r[j].Y) >= LastMatchPlan.TagH);
+        }
+    }
+
+    [Theory]
+    [InlineData(100f, 104f)]
+    [InlineData(5f, 3f)]
+    [InlineData(240f, 239f)]
+    [InlineData(50f, 200f)]
+    public void The_two_totals_never_meet(float a, float b)
+    {
+        var (x, y) = LastMatchPlan.Apart(a, b, 30f, 12f, 240f);
+        Assert.True(MathF.Abs(x - y) >= 30f - .01f && MathF.Min(x, y) >= 12f - .01f && MathF.Max(x, y) <= 240.01f);
+        Assert.Equal(a <= b, x <= y);
+    }
+
+    [Fact]
+    public void The_zones_cover_the_half_once()
+    {
+        float area = LastMatchPlan.Cells.Sum(c => c.W * c.H);
+        Assert.Equal(LastMatchPlan.Across * LastMatchPlan.Deep, area, 0.1f);
+        Assert.Equal(13, LastMatchPlan.Cells.Length);
+    }
+
+    [Theory]
+    [InlineData("1.27 xG", 1.27f)]
+    [InlineData("0,13 xG", .13f)]
+    [InlineData("9", 9f)]
+    public void Numbers(string s, float v) => Assert.Equal(v, LastMatchPlan.Number(s).Value, 0.001f);
+
+    [Fact]
+    public void No_number() { Assert.Null(LastMatchPlan.Number("-")); Assert.Null(LastMatchPlan.Number(null)); }
+
+    [Fact]
+    public void Thirds_are_the_same_ground_for_both()
+    {
+        var t = LastMatchPlan.Thirds(new[] { 10, 37, 14 }, new[] { 10, 22, 6 });
+        Assert.Equal(("Our third", 10, 6), t[0]); Assert.Equal(("Their third", 14, 10), t[2]);
+    }
+
+    [Fact]
+    public void A_pale_club_gets_a_darker_opponent()
+    {
+        Assert.Equal(LastMatchPlan.Theirs, LastMatchPlan.Other(0xFFDE2E)); Assert.Equal(LastMatchPlan.TheirsBeside, LastMatchPlan.Other(0xF0F0F0));
+        Assert.Equal(new[] { 0, 15, 30, 45, 60, 75, 90 }, LastMatchPlan.Minutes(94f)); Assert.Equal(120, LastMatchPlan.Minutes(121f).Last());
+    }
+}
