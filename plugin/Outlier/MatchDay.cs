@@ -102,7 +102,7 @@ internal static class MatchDay
         public ClubView View; public int Which; public bool Home = true, Shown, Known;
         public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f; public int Built = -1, Asked;
         public Press Do;
-        public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
+        public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
     }
 
@@ -895,10 +895,19 @@ internal static class MatchDay
     // FM's page as it stands, taken before something is pressed on it: what differs from here on came of that
     private static void Watch(Page p) { p.Said = FmSays(p, true); p.TurnedAt = -1f; p.EchoAt = 0; p.BusyTill = Time.realtimeSinceStartup + 6f; }
 
+    private static bool _walked;
     // One number for all the words on it. anew: its elements are looked for once more (its lists make rows as they fill)
     private static int FmSays(Page p, bool anew)
     {
-        if (anew || p.Texts.Count == 0) { p.Texts.Clear(); foreach (var e in p.Fm) Every(e, p.Texts, -20); }
+        if (anew || p.Texts.Count == 0)
+        {
+            // going through the whole page costs far more than reading the words found: the next time so much later that it stays a small part
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+            p.Texts.Clear(); foreach (var e in p.Fm) Every(e, p.Texts, -20);
+            float took = (System.Diagnostics.Stopwatch.GetTimestamp() - from) / (float)System.Diagnostics.Stopwatch.Frequency;
+            p.WalkAt = Time.realtimeSinceStartup + Mathf.Clamp(took * 40f, 0.1f, 0.6f);
+            if (!_walked) { _walked = true; Note($"FM's page behind has {p.Texts.Count} texts, gone through in {took * 1000:0.0} ms"); }
+        }
         var h = new HashCode();
         foreach (var t in p.Texts) try { if (t.panel != null) h.Add(t.text ?? ""); } catch { }
         return h.ToHashCode();
@@ -914,7 +923,7 @@ internal static class MatchDay
         p.EchoAt = now + (busy ? 0.1f : 0.5f);
         // a talk read ahead on Team News was asked of what FM had then
         if (!p.Own && now - p.From > 0.25f) { p.Own = true; p.Said = FmSays(p, true); Speaking(p, r, p.Which == Talk, true); return; }
-        int said = FmSays(p, busy);
+        int said = FmSays(p, busy && now >= p.WalkAt);
         if (p.Said == 0) { p.Said = said; return; }
         if (said != p.Said) { p.Said = said; p.Turns++; p.TurnedAt = now; return; }
         if (p.TurnedAt < 0 || now - p.TurnedAt < Still || r.Again >= 0 || p.Reads >= MostReads) return;

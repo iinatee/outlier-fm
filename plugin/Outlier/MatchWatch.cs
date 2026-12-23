@@ -29,7 +29,7 @@ internal static class MatchWatch
         new() { Element = "PlayersList", Shown = "the squad bar shown", Gone = "the squad bar hidden", Is = e => e.areAncestorsAndSelfDisplayed },
     };
 
-    private static float _look, _since; private static int _lines, _errs; private static bool _on;
+    private static float _look, _since; private static int _lines, _errs, _turn; private static bool _on;
 
     // A row's longest word is its name: none while FM fills it again.
     private static bool Filled(VisualElement e)
@@ -51,11 +51,13 @@ internal static class MatchWatch
         try
         {
             if (!_on) { _on = true; _since = now; _lines = 0; _look = 0; foreach (var p in Parts) { p.E = null; p.Known = false; p.Times = p.Short = 0; p.Next = 0; } }
-            bool find = now >= _look; if (find) _look = now + 2f;
+            // one of the missing is looked for at a time: that goes through all of FM's screens
+            Part find = null;
+            if (now >= _look) { _look = now + 0.4f; for (int i = 0; i < Parts.Length && find == null; i++) { _turn = (_turn + 1) % Parts.Length; if (Parts[_turn].E == null) find = Parts[_turn]; } }
             foreach (var p in Parts)
             {
                 if (p.E != null && p.E.panel == null) { p.E = null; p.Known = false; }
-                if (p.E == null) { if (find) p.E = Census.Find(p.Element); if (p.E == null) continue; }
+                if (p.E == null) { if (find == p) p.E = Census.Find(p.Element); if (p.E == null) continue; }
                 if (now < p.Next) continue;
                 if (p.Is == Filled) { p.Next = now + 0.04f; if (!p.E.areAncestorsAndSelfDisplayed) continue; }
                 bool here = p.Is(p.E);
