@@ -478,7 +478,7 @@ internal static class OppReport
         foreach (var s in r.F.Stories) if (!s.Opens && s.Title != "" && Button(tile, s.Title, 0) != null) { s.Opens = true; r.A.Version++; }
     }
     private static SIButton Heading(VisualElement tile) => tile.Q("title-link-button", (string)null)?.TryCast<SIButton>();
-    private static SIButton Button(VisualElement e, string title, int depth)
+    internal static SIButton Button(VisualElement e, string title, int depth)
     {
         if (e == null || depth > 30) return null;
         for (int i = 0; i < e.hierarchy.childCount; i++) if (Button(e.hierarchy[i], title, depth + 1) is { } hit) return hit;

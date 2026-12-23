@@ -3,7 +3,7 @@
        the game. dotnet run -p tools/club-preview OUTDIR   (what it writes: Program.cs) -->
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable></PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/ClubPlan.cs;../../plugin/Outlier/ClubHistoryPlan.cs;../../plugin/Outlier/ReportPlan.cs;../../plugin/Outlier/OppPlan.cs" />
+    <Compile Include="../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/ClubPlan.cs;../../plugin/Outlier/ClubHistoryPlan.cs;../../plugin/Outlier/ReportPlan.cs;../../plugin/Outlier/CompSitePlan.cs;../../plugin/Outlier/OppPlan.cs" />
     <Compile Include="../../plugin/Outlier/ClubInk.cs;../../plugin/Outlier/FaceSize.cs;../../plugin/Outlier/Scale.cs;../../plugin/Outlier/Ratings.cs;../../plugin/Outlier/TransferPlan.cs;../../plugin/Outlier/ContractPlan.cs;../../plugin/Outlier/ManagerPlan.cs;../../plugin/Outlier/Answers.cs;../../plugin/Outlier/OppLeague.cs" />
     <Compile Include="../../plugin/Outlier/RecruitFacts.cs;../../plugin/Outlier/RecruitRule.cs;../../plugin/Outlier/RecruitDraw.cs;../../plugin/Outlier/TargetsPlan.cs;../../plugin/Outlier/ScoutingPlan.cs;../../plugin/Outlier/DealsPlan.cs" />
     <Compile Include="../../plugin/Outlier/FeedbackFacts.cs;../../plugin/Outlier/FeedbackPlan.cs;../../plugin/Outlier/FeedbackTactics.cs;../../plugin/Outlier/TeamFiguresRule.cs" />
