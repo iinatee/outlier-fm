@@ -33,13 +33,17 @@ internal static class MatchCardsPlan
         return o;
     }
 
-    internal static float BoxH(DayFacts f) => 142 + 14 + Math.Max(1, Checks(f).Count) * 38 + 24 + 46 + 24;
+    internal static float BoxH(DayFacts f) => 142 + 14 + Math.Max(1, Checks(f).Count) * 38 + 24 + 46 + 24 + (Wordy(f) ? Words(f) + 14 : 0);
+
+    // FM's question is short. Where it has more to say (somebody can't play, too few on the bench) its words stand under the clubs, whole.
+    private static bool Wordy(DayFacts f) => HomePlan.Slim(f.Title, 20) > BoxW - 2 - 300;
+    private static float Words(DayFacts f) => ReportPlan.High(ReportPlan.Lines(f.Title, 14, BoxW - 54), 14);
 
     internal static Bx Box(DayFacts f, float w, float h)
     {
         float bh = BoxH(f);
         var page = new Bx { W = w, H = h };
-        page.Add(new Bx { Key = "shade", W = w, H = h, Fill = 0x080C12, FillA = 0.62f, Do = "no" });
+        page.Add(new Bx { Key = "shade", W = w, H = h, Fill = 0x080C12, FillA = 0.3f, Do = "no" });   // (FM darkens the page behind by itself)
         var b = page.Add(new Bx { Key = "box", X = R((w - BoxW) / 2), Y = R((h - bh) * 0.46f), W = BoxW, H = bh, Fill = Ground, Edge = CardRim, Round = 10 });
         float iw = BoxW - 2; const float top = 142;
         var t = b.Add(new Bx { W = iw, H = top });
@@ -47,12 +51,13 @@ internal static class MatchCardsPlan
         if (f.Home.H.Team.Is) t.Add(new Bx { X = 28, Y = 23, W = 96, H = 96, Badge = f.Home.H.Team });
         if (f.Away.H.Team.Is) t.Add(new Bx { X = iw - 28 - 96, Y = 23, W = 96, H = 96, Badge = f.Away.H.Team });
         const float x = 150; float mw = iw - 2 * x;
-        string title = Or(f.Title, "Proceed to match?"); float z = 33; while (z > 18 && HomePlan.Slim(title, z) > mw) z -= 1;
+        bool wordy = Wordy(f); string title = wordy ? "Proceed to match?" : Or(f.Title, "Proceed to match?"); float z = 33; while (z > 18 && HomePlan.Slim(title, z) > mw) z -= 1;
         HomePlan.Big(t, x, 38 + (46 - z * 1.4f) / 2, mw, title, z, White, 0);
         string opp = f.Them.H.Team.Is ? f.Them.H.Team.Name + (f.OursHome ? " at home" : " away") : "";
         string said = new[] { Joined(opp, f.League.Name, f.Time), Joined(opp, f.Time), opp }.First(s => Wide(s, 13) <= mw || s == opp);
         ReportPlan.Fit(t, x, 87, mw, said, 14, Soft, false, 0);
         var all = Checks(f); float y = top + 12;
+        if (wordy) { float wh = Words(f); b.Add(new Bx { X = 26, Y = y + 4, W = iw - 52, H = wh, Text = f.Title, Size = 14, Ink = Amber, Wrap = true }); y += wh + 14; }
         for (int i = 0; i < all.Count; i++)
         {
             var (state, what, more) = all[i]; var l = b.Add(new Bx { X = 26, Y = y, W = iw - 52, H = 38 });
@@ -152,7 +157,7 @@ internal static class MatchCardsPlan
             var k = c.Add(new Bx { X = x, Y = y, W = rw, H = 62, Fill = Raised, Round = 7 });
             HomePlan.Ringed(k, 14, 10, 42, man.P, back, 2);
             string figure = star.Substring(man.P.Name.Length + 1).Trim();
-            Who(k, 70, 20, rw - 84, man.P, 0, 14); T(k, 70 + FaceIcon + 5, 33, rw - 84, ours ? $"{figure}, your best average rating" : figure == "1" ? "1 goal, their top scorer" : $"{figure} goals, their top scorer", 13, Soft);
+            Who(k, 70, 20, rw - 84, man.P, 0, 14); T(k, 70 + FaceIcon + 5, 33, rw - 84 - FaceIcon - 5, ours ? $"{figure}, your best average rating" : figure == "1" ? "1 goal, their top scorer" : $"{figure} goals, their top scorer", 13, Soft);
             y += 62 + 14;
         }
         HomePlan.Big(c, x, y, rw, "Substitutes", 17); y += 32;

@@ -520,7 +520,7 @@ internal static class HomeSite
         a.Ask(team, "KitHome.ForegroundColour", v => s.Two = ClubAsk.Colour(v));
     }
 
-    private static Game Row(ClubAsk a, TypedValue row)
+    internal static Game Row(ClubAsk a, TypedValue row)
     {
         var g = new Game { Result = 2, One = new(), Two = new() };
         a.Named(row, "HomeTeam", g.One); a.Text(row, "HomeTeam.ShortName", s => g.One.Brief = s, false);
@@ -600,7 +600,7 @@ internal static class HomeSite
         a.Ask(them, "PreviousMeetings.LastFixture", v => { if (v.Get() != null) r.Met = Row(a, Fm.Rewrap(v)); }, true, at);
     }
     // of their matches only how they ended is shown
-    private static Game Result(ClubAsk a, TypedValue row, ClubAsk.Place at)
+    internal static Game Result(ClubAsk a, TypedValue row, ClubAsk.Place at)
     {
         var g = new Game { Result = 2, One = new(), Two = new() };
         a.Named(row, "HomeTeam", g.One, 0, true, at); a.Named(row, "AwayTeam", g.Two, 0, true, at);

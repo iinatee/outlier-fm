@@ -11,7 +11,7 @@ namespace Outlier;
 internal static class MatchDayPlan
 {
     internal const int News = 0, Talk = 1, Interview = 2;
-    internal const float MinW = 1560, MinH = 780, Side = 20, Gap = 14, Top = 10, Foot = 14;
+    internal const float MinW = 1676, MinH = 830, Side = 20, Gap = 14, Top = 10, Foot = 14;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
     internal const uint Ground = 0x131A23, Dark = 0x0B1016, Raised = 0x1D2632, Rim = 0x2F3B49, Chosen = 0x2B4A6B, ChosenRim = 0x6F96BF, Good = 0x6FE0A2, Bad = 0xFF9A9D, Uneasy = 0xFFB56B, Amber = 0xF59A2F;
     private static float R(float v) => (float)Math.Round(v);
@@ -214,7 +214,8 @@ internal static class MatchDayPlan
         foreach (var a in shown)
         {
             var b = t.Add(new Bx { Y = ry, W = w - 2, H = row });
-            float nw = R(Math.Min((w - 42) * 0.62f, Math.Max((w - 42) * 0.46f, w - 42 - 6 - Wide(a.Said, 13))));
+            // the name comes first: it is never cut, the words beside it may be on two lines
+            float name = 38 + FaceIcon + 5 + Wide(Fitted(a.P.Name, 1, 11.5f), 11.5f) + 2, nw = R(Math.Min((w - 42) * 0.74f, Math.Max(name, Math.Min((w - 42) * 0.62f, Math.Max((w - 42) * 0.46f, w - 42 - 6 - Wide(a.Said, 13))))));
             Who(b, 14, row / 2, nw, a.P, 30, 13.5f);
             CompSitePlan.Words(b, 14 + nw + 6, row / 2, w - 2 - 14 - 20 - nw, a.Said, 13, Soft, false, 1);
             Hair(t, 14, ry + row, w - 30);
@@ -268,7 +269,7 @@ internal static class MatchDayPlan
 
     // Where one of them stands: the middle of his picture and words together, and how wide those are
     internal struct Put { public float X, Y, W, Name; }
-    private static readonly (float Disc, float Size, bool Figures)[] Sizes = { (46, 13, true), (42, 12.5f, true), (42, 12.5f, false), (38, 11.5f, false), (34, 10.5f, false), (30, 9.5f, false), (26, 8, false) };
+    private static readonly (float Disc, float Size, bool Figures)[] Sizes = { (46, 13, true), (42, 12.5f, true), (42, 12.5f, false), (38, 11.5f, false), (34, 10.5f, false), (30, 9.5f, false), (26, 8, false), (24, 7.2f, false) };
     private const float LabelH = 22, Lap = 4;
     internal static float Tall(float disc) => disc + LabelH - Lap;
     internal static string Shown(DayMan m) => m.Shirt != "" ? m.Shirt : HomePlan.Family(m.P.Name);
@@ -525,12 +526,14 @@ internal static class MatchDayPlan
         if (f.Groups.Length > 0)
         {
             var bar = t.Add(new Bx { X = 14, Y = top, W = iw - 28, H = 42, Fill = Ground2, Edge = Rim, Round = 7 });
-            float bw = iw - 28 - 2 - 6, sum = f.Groups.Sum(g => Wide(g, 13.5f, true) + 16), more = Math.Max(0, (bw - sum) / f.Groups.Length), gx = 3;
-            float z = 13.5f; while (z > 10 && f.Groups.Sum(g => Wide(g, z, true) + 10) > bw) z -= 0.5f;
-            if (z < 13.5f) { more = Math.Max(0, (bw - f.Groups.Sum(g => Wide(g, z, true) + 10)) / f.Groups.Length); }
+            float bw = iw - 28 - 2 - 6, gx = 3, z = 13.5f, air = 16;
+            float Sum() => f.Groups.Sum(g => Wide(g, z, true) + air);
+            while (Sum() > bw && air > 8) air -= 2;
+            while (Sum() > bw && z > 9) z -= 0.5f;
+            float more = Math.Max(0, (bw - Sum()) / f.Groups.Length);
             for (int i = 0; i < f.Groups.Length; i++)
             {
-                float gw = Wide(f.Groups[i], z, true) + (z < 13.5f ? 10 : 16) + more; bool on = i == f.Group, shut = i < f.Closed.Length && f.Closed[i] && !on;
+                float gw = Wide(f.Groups[i], z, true) + air + more; bool on = i == f.Group, shut = i < f.Closed.Length && f.Closed[i] && !on;
                 var b = bar.Add(new Bx { X = gx, Y = 3, W = gw, H = 34, Round = 5 });
                 if (on) b.Fill = 0x33475E;
                 T(b, 0, 8, gw, f.Groups[i], z, on ? White : shut ? 0x5B6675u : Soft, on, 0);
@@ -657,7 +660,7 @@ internal static class MatchDayPlan
             if (m.P.Ref != null) b.Add(new Bx { X = xn, Y = ty - 1, W = FaceIcon, H = 22, Icon = m.P });
             T(b, xn + lead, ty + (14 - nz) * 0.7f, nw - lead - hurt, name, nz, White, true, -1, m.P);
             if (m.Hurt) { ReportPlan.Cross(b, xn + lead + Wide(name, nz, true) + 5, ty + 2, 15, Amber); }
-            if (two) T(b, xn + lead, ty + 19, nw - lead, m.Standing, 12, Mute);
+            if (two) { bool under = Wide(m.Standing, 12) <= nw - lead; ReportPlan.Fit(b, under ? xn + lead : xn, ty + 19, under ? nw - lead : nw, m.Standing, 12, Mute); }
             Five(b, xf, mid, m.Last);
             T(b, xr, mid - 9.5f, rate, double.IsNaN(m.Rating) || m.Rating <= 0 ? "\u2013" : m.Rating.ToString("0.00", Inv), 13.5f, double.IsNaN(m.Rating) || m.Rating <= 0 ? Mute : RatingInk(m.Rating), true, 1);
             string feels = DayRule.Mood(m.Mood);

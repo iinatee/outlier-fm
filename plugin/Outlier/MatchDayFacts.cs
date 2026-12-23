@@ -143,6 +143,14 @@ internal static class DayRule
     // "1 May 33"; of this season "18 Sep"
     internal static string When(string day, bool year = true) { var (y, m, d) = TransferPlan.DateOf(day); return y == 0 ? day ?? "" : year ? $"{d} {Months[m]} {y % 100:00}" : $"{d} {Months[m]}"; }
 
+    // An instruction against somebody in a few words: FM's four choices, those left as they are left out
+    private static readonly string[] Left = { "", "-", "none", "normal", "default", "not set", "no instruction", "no instructions", "standard", "balanced", "no" };
+    internal static string Orders(IEnumerable<string> said)
+    {
+        var l = said.Select(s => (s ?? "").Trim()).Where(s => !Left.Contains(s.ToLowerInvariant())).Select((s, i) => i == 0 || s.Length < 2 || char.IsUpper(s[1]) ? s : char.ToLowerInvariant(s[0]) + s.Substring(1)).ToList();
+        return string.Join(", ", l);
+    }
+
     // "Reyna and Ghorbani", "Reyna, Ghorbani and 2 more"
     internal static string Names(IReadOnlyList<string> all, Func<string, bool> fits)
     {

@@ -72,6 +72,10 @@
     <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
     <Compile Include="../../tools/club-preview/Homes.cs" Link="Plugin/Homes.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
+    <Compile Include="../Outlier/MatchDayFacts.cs" Link="Plugin/MatchDayFacts.cs" />
+    <Compile Include="../Outlier/MatchDayPlan.cs" Link="Plugin/MatchDayPlan.cs" />
+    <Compile Include="../Outlier/MatchCardsPlan.cs" Link="Plugin/MatchCardsPlan.cs" />
+    <Compile Include="../../tools/club-preview/MatchDays.cs" Link="Plugin/MatchDays.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
     <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
     <Compile Include="../Outlier/CompTiesPlan.cs" Link="Plugin/CompTiesPlan.cs" />

@@ -113,6 +113,7 @@ internal static class MatchDays
     internal static DayFacts Long()
     {
         var f = Roda(); f.OursHome = true; (f.Home, f.Away) = (f.Away, f.Home); f.Open = "more";
+        f.Title = "You have only named five of the nine substitutes allowed, and Thabiso Bartlett is not fully fit. Proceed to match?";
         f.Home.H.Team = W("Borussia M\u00f6nchengladbach", "roda", 0, "M'gladbach"); f.Away.H.Team = W("Wolverhampton Wanderers", "gron", 0, "Wolves"); f.Ground = "the Philips Stadion of Eindhoven and Surroundings"; f.Day = "Wednesday 28 September"; f.Sky = "light snow, -11\u00b0C"; f.League = W("UEFA Champions League", "", 2);
         f.Home.H.Form = new() { 1, 0, -1, 0, 1 }; f.Home.Boss = "Bartholomew Featherstonehaugh"; f.Away.Boss = "Aleksandar Konstantinopoulos"; f.Win = 91; f.Draw = 6; f.Lose = 3;
         string[] names = { "Papastathopoulos", "Hudson-Odoi", "Aleksandrowicz", "van der Heijden", "Oxlade-Chamberlain", "Papadopoulos", "Mkhitaryan", "Kvaratskhelia", "Alexander-Arnold", "Schweinsteiger", "van Nistelrooij" };

@@ -28,7 +28,7 @@ internal static class Probe
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t),
-        PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
+        PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
         PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PCardCancel = t => CardCancel.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
@@ -126,6 +126,8 @@ internal static class Probe
         Run("rolemap", PRoleMap, t);   // 0.15: what a role does, moving; only while the roles are open
         Run("setpiecenames", PSetPieceNames, t);   // 0.11: names on the Set Pieces pitch, kept apart
         Run("matchcard", PMatchCard, t);
+        Run("matchday", PMatchDay, t);   // after 0.18: the screens around a match
+        if (MatchMode.Live && MatchDay.Up) { Run("faces", PFaces, t); Run("playericon", PPlayerIcon, t); Run("tip", PTip, t); }   // which rest in a match otherwise
         Run("census", PCensus, t);
         Run("tableheads", PTableHeads, t);
         Run("mload", PMload, t);
