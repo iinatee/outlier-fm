@@ -295,4 +295,33 @@ public class MenuFactsTests
         c.Symbol = "£";
         Assert.Equal("£270K left", MenuFacts.Words(Fact_.ScoutingBudget, c));
     }
+
+    // 0.19.1, Nathan 23 Dec 22:34: "Message notifications need to appear/disappear instantly."
+    private static int Asks(MenuFacts.MailPace p, float from, float to, bool open = false, bool card = false)
+    {
+        int n = 0;
+        for (int i = 0; from + i / 60f < to; i++) if (p.Due(from + i / 60f, open, card)) { p.Asked(from + i / 60f); n++; }
+        return n;
+    }
+
+    [Fact]
+    public void TheUnreadMessagesAreAskedForManyTimesASecondAfterAPress()
+    {
+        var p = new MenuFacts.MailPace();
+        Assert.InRange(Asks(p, 10f, 20f), 19, 21);                            // nothing going on: twice a second
+        p.Stir(20f);
+        Assert.InRange(Asks(p, 20f, 21.5f), 22, 31);                          // no more than a few frames late
+        Assert.InRange(Asks(p, 21.6f, 31.6f), 19, 21);
+        Assert.InRange(Asks(p, 40f, 50f, open: true), 80, 101);               // the messages are open: one may be read without a press
+    }
+
+    [Fact]
+    public void AndSeldomWhileFmWorksThroughTheDays()
+    {
+        var p = new MenuFacts.MailPace();
+        p.Stir(10f);
+        Assert.InRange(Asks(p, 10f, 15f, open: true, card: true), 5, 6);
+        p.Stir(15f);                                                          // the card went
+        Assert.True(p.Due(15.02f, false, false));
+    }
 }

@@ -79,6 +79,19 @@ internal sealed class MarkBook
         _ => Club,
     };
 
+    // 0.19.1 (Nathan 23 Dec 22:34: "I don't want bookmarks of screens that are already available on the left hand side."): the page each row of
+    // the list above opens (navigation.py). A bookmark of one of them doesn't show and can't be made; the file keeps it where it stood.
+    private static readonly HashSet<uint> Listed_ = new()
+    {
+        989379584, 3199626752, 837367296, 3574631936, 3720559105,           // Home, Messages, Fixtures (Fixture Schedule), Competitions, News
+        1381513472, 195478016, 305880064, 2384599296, 4045698048,           // Squad (First Team), Tactics, Training, Data Hub, Youth Setup
+        445212160, 3173313024, 3638344704, 3689735168, 1361953024,          // Targets, Player Database, Scouting (Scout Reports), Squad Planner, Deals (Transfer Activity)
+        3706171392, 5585921, 1204137728, 2078922496,                        // Club, Finances, Staff, Career (My Profile)
+    };
+    internal static bool Listed(uint uid) => Listed_.Contains(uid);
+    // A page of his own is the row's too, unless it is about somebody else, or stands on a tab further in
+    internal static bool Listed(Page p) => Listed(p.Uid) && !p.OfOne && !p.Args.Any(a => Tab(a.Name) && a.Kind is 'i' or 'u' && a.Value != "0" && !a.Name.Equals("calendartab", StringComparison.OrdinalIgnoreCase));
+
     internal static string Of(uint uid) => uid.ToString(CultureInfo.InvariantCulture);
     internal static bool Own(string mark) => mark != null && mark.StartsWith('p');
 

@@ -9,7 +9,7 @@ namespace Outlier;
 // 0.14: the facts in the page list's tooltips (RailCards.cs), read from FM before the mouse gets there, so that a tooltip is whole when
 // it appears. What other parts have read already is taken from them (the menus' figures, the recruitment pages, your club's page);
 // the rest is asked here: about fifty single figures, a few a frame in quiet moments (Calm, Idle).
-//  * What changes while you are at it (messages, tasks, the tactic, the shortlist) stays asked for, so FM keeps it as it is.
+//  * What changes while you are at it (tasks, answers you owe, the tactic, the shortlist) stays asked for, so FM keeps it as it is.
 //  * The rest FM works out for the asking (where you stand in each competition, the season's forecast): let go once it is in, and
 //    asked again after a Continue, or when it is two minutes old and you have moved on to another page.
 //  * 0.19 (Nathan 23 Dec 19:49: "Sidebar is slow to update."): what is new shows as soon as nothing more has come for Still. Until then it
@@ -42,7 +42,7 @@ internal static class RailRead
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("railread: " + s); }
 
-    internal static void NewSave() { _own?.End(); _next?.End(); _own = _next = null; _none = new(); _stale = _moved = false; _voids = 0; _nextAt = Time.realtimeSinceStartup + 2f; }
+    internal static void NewSave() { _mail?.End(); _mail = null; _mailAt = -1; _newest = ""; _own?.End(); _next?.End(); _own = _next = null; _none = new(); _stale = _moved = false; _voids = 0; _nextAt = Time.realtimeSinceStartup + 2f; }
     internal static void Stale() { _stale = true; _voids = 0; }
     internal static void Moved() => _moved = true;
 
@@ -51,11 +51,28 @@ internal static class RailRead
     {
         var f = _own?.F ?? _next?.F ?? _none;
         f.Take(Menus.Ours); f.Take(RecruitPages.Ours); f.Take(ClubPage.Ours);
+        f.Newest = _newest;
         return f;
+    }
+
+    // 0.19.1: the newest unread message, asked for again with every reading and whenever there is one more or fewer (Mail.cs). The ask before it
+    // is let go first, a few frames ahead: FM works it out anew only then.
+    private static ClubAsk _mail;
+    private static int _mailAt = -1;
+    private static string _newest = "";
+    internal static void Mailed() { _mail?.End(); _mail = null; _mailAt = Time.frameCount + 3; }
+    private static void Newest()
+    {
+        if (_mailAt < 0 || Time.frameCount < _mailAt || _own == null || ClubOurs.Human == null) return;
+        _mailAt = -1;
+        _mail = new ClubAsk("rail") { At = _own.Kept.At, Stays = true };
+        _mail.Words(ClubOurs.Human, "HumanPortalNewestUnreadMessage.NewsTitleString", s => { if (_newest == s) return; _newest = s; Tip.Again(); }, false);
+        _mail.Pump(0);
     }
 
     internal static void Tick(float now)
     {
+        Newest();
         if (_next == null)
         {
             if (_own != null && now >= _whoAt) { _whoAt = now + 2f; if (ClubAsk.Differ(ClubOurs.Team, _own.Team)) _stale = true; }      // another job
@@ -87,7 +104,7 @@ internal static class RailRead
         }
         r.DoneAt = now;
         _own?.End();
-        _own = r; _next = null; _let = false;
+        _own = r; _next = null; _let = false; Mailed();
         Tip.Again();
         if (_told++ < 3) Note($"{r.Kept.Count + r.Once.Count} asks in {(now - r.From) * 1000:0} ms, the longest frame {r.Slowest:0} ms ({r.SlowOf}); job security {r.F.Security:0} is \"{r.F.SecurityWord}\", the intake {r.F.IntakeLevel:0} \"{r.F.IntakeWord}\"; not answered: {r.Once.Missing} {r.Kept.Missing}");
     }
@@ -108,7 +125,6 @@ internal static class RailRead
             Count(k, human, "ManagerOpenAgendaTaskCount", n => f.Tasks = n);
             Rows(r, human, "ManagerOpenAgendaTasks", 2, (a, row, i) => a.Words(row, "ManagerTaskTitle", s => { while (f.TaskNames.Count <= i) f.TaskNames.Add(""); f.TaskNames[i] = s; }), () => f.TaskNames.Clear());
             Count(k, human, "ManagerResponseRequiredCount", n => f.Answers = n);
-            k.Words(human, "HumanPortalNewestUnreadMessage.NewsTitleString", s => f.Newest = s);
         });
         In("the next match", () =>
         {

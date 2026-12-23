@@ -377,6 +377,27 @@ internal static class Fm
         return (key, cb);
     }
 
+    // One figure asked for again and again (Mail.cs). FM works a figure out as an ask for it is opened, and not again while anybody has
+    // it open: so it is let go first, and asked for in a later frame, once FM has taken that in. One callback for all of them: the game
+    // collects hardly ever (Asked), and a new one each time would stay until it does.
+    internal sealed class Repeated
+    {
+        private readonly Il2CppSystem.Object _owner = new();
+        private readonly Action<Bindings.Key, TypedValue> _act;
+        private readonly Bindings.ValueChangedCallback _cb;
+        private Bindings.Key _key;
+        public bool Open { get; private set; }
+
+        public Repeated(Action<TypedValue> sink)
+        {
+            _act = (_, v) => { if (!Open) return; try { sink(v); } catch (Exception e) { Out.Line($"repeated ask: sink error {Settings.FirstLine(e.Message)}"); } };
+            _cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(_act);
+        }
+
+        public void Ask(TypedValue source, string path, Bindings.Key scope) { Let(); Open = true; _key = BindingUtils.Request(B, scope, source, path, _owner, _cb); }
+        public void Let() { if (!Open) return; Open = false; try { var k = _key; B.Unbind(ref k, _cb); } catch { } }
+    }
+
     // Read a path by its names from a scope, as FM's own elements do ("game.ActiveRuleGroups"): the first name is looked for from
     // the scope upwards, and what the ask needs beside it is found in the scope. Released like a Request.
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Within(Bindings.Key scope, string path, Action<TypedValue> sink)

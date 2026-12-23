@@ -415,4 +415,31 @@ public class MarkBookTests
         Assert.Equal((0.15f, 0.45f, 0f), (MarkBook.Again(1, false, false), MarkBook.Again(2, false, false), MarkBook.Again(3, false, false)));
         Assert.Equal((0.45f, 0f), (MarkBook.Again(2, true, true), MarkBook.Again(3, true, true)));            // opened by a bookmark
     }
+
+    // Nathan, 23 Dec 22:34, on 0.19: "I don't want bookmarks of screens that are already available on the left hand side." His thirteen
+    [Fact]
+    public void APageTheListAboveOpensIsNoBookmark()
+    {
+        var b = Fresh();
+        string before = b.Write();
+        Assert.Equal(new[] { Around, Shortlists }, His.Select(h => h.Item1).Where(u => !MarkBook.Listed(u)).OrderByDescending(u => u));
+        var rows = b.Rows(m => !MarkBook.Listed(uint.Parse(m)));
+        Assert.Equal($"Season 1,{Around},Transfers 1,{Shortlists}", string.Join(",", rows.Select(r => r.Mark ?? $"{b.Groups[r.Group].Name} {r.Count}")));      // Team and Club have none left to show: gone
+        Assert.Equal(before, b.Write());                                      // hidden, not taken out
+        Assert.True(b.Put(Around.ToString(), 1));                             // one put into a category that didn't show brings it up
+        Assert.Equal("Team,Transfers", string.Join(",", b.Rows(m => !MarkBook.Listed(uint.Parse(m))).Where(r => r.Mark == null).Select(r => b.Groups[r.Group].Name)));
+    }
+
+    [Theory]
+    [InlineData(First, "team", 'm', "team", true)]                  // Squad opens it
+    [InlineData(First, "team", 'r', "5:1:2", false)]                // another club's, or a youth team's
+    [InlineData(Data, "selectedTabIndex", 'i', "0", true)]
+    [InlineData(Data, "selectedTabIndex", 'i', "6", false)]         // Set Piece Analysis: further in
+    [InlineData(Fixtures, "calendartab", 'i', "1", true)]           // the page's own number says which tab it is
+    [InlineData(Around, "team", 'm', "team", false)]
+    public void APageOfHisOwnIsTheListsOnlyWhereItIsTheSame(uint uid, string name, char kind, string value, bool listed)
+    {
+        var p = new MarkBook.Page { Uid = uid }; p.Args.Add(new(name, kind, value));
+        Assert.Equal(listed, MarkBook.Listed(p));
+    }
 }

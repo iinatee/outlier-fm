@@ -321,7 +321,7 @@ internal static class RailCards
     internal static RailCard Plus() => new() { Name = "Bookmark this page", What = "Keeps the page that is open now, or starts a new category" };
 
     // all: -1 while FM hasn't said
-    internal static RailCard Cog(int shown, int all) => new() { Name = "Choose bookmarks", Figure = all > 0 && shown >= 0 && shown <= all ? $"{shown} of {all}" : "", What = "FM's own list of pages, to show or hide them here" };
+    internal static RailCard Cog(int shown, int all) => new() { Name = "Choose bookmarks", Figure = all > 0 && shown >= 0 && shown <= all ? $"{shown} of {all}" : "", What = "FM's own list of pages, to show or hide them here. A page that is in the list above never shows here" };
 
     // ---- words -----------------------------------------------------------------------------------------------------------------------------
 
