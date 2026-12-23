@@ -24,7 +24,7 @@ namespace Outlier;
 // FM's own Actions menu for them; Outlier itself only reads.
 //
 // On a fault FM's page is shown and the switch goes. [Views] RecruitmentData; [Recruitment] Opens keeps the last choice.
-internal static class RecruitData
+internal static partial class RecruitData
 {
     // The page is FM's PersonSearchMainContentBlock (PlayerDatabaseMainContent, which 0.10.16 looked for, is the console's: the
     // switch never showed). It serves players, staff and shortlists; its two switches between the player table and a shortlist's
@@ -267,7 +267,7 @@ internal static class RecruitData
         BarKeep.Clear();
         Fm.Release(NameHandles); _from = null;
         Lists.Clear(); _list = IntPtr.Zero; _listN = -1; _listKnown = false; _search = false;
-        _root = _frame = _head = _own = _bar = null;
+        _root = _frame = _head = _own = _bar = null; _ruler = _rulerB = null;
         RecruitStore.ScopeGone();
     }
 
@@ -414,7 +414,10 @@ internal static class RecruitData
     private static void Bar()
     {
         if (_bar == null) return;
-        _bar.Clear(); BarKeep.Clear();
+        // the two rulers stay, first: they measure only once FM has laid them out
+        if (_ruler?.parent == null || _ruler.parent.Pointer != _bar.Pointer) { _bar.Clear(); Rulers(_bar); }
+        while (_bar.childCount > 2) _bar.RemoveAt(2);
+        BarKeep.Clear();
         bool tight = _frame != null && _frame.layout.width < 1900;      // 16:9: smaller buttons, so the menus keep their words
         var sw = Row(_bar);
         sw.style.height = FieldH; sw.style.marginRight = tight ? 10 : 16; sw.style.flexShrink = 0; sw.style.overflow = Overflow.Hidden;
@@ -433,11 +436,14 @@ internal static class RecruitData
         gap.style.width = tight ? 8 : 20; gap.style.flexShrink = 1;
         _bar.Add(gap);
         var picked = RecruitStore.Picked;
-        _leagues = Drop_(_bar, tight ? "" : "Leagues", RecruitPlan.Leagues(picked), tight ? 152 : 206, LeagueMenu);
+        // as wide as what it says, within what the row has; a name with a number after it that doesn't fit is a number alone
+        float about = tight ? 36f : 42f + Wide("Leagues", FontSize, false), widest = tight ? 190f : 300f;
+        string which = LeaguePick.Closed(picked, s => about + Wide(s, FontSize, false) <= widest);
+        _leagues = Drop_(_bar, tight ? "" : "Leagues", which, Mathf.Clamp(about + Wide(which, FontSize, false), tight ? 152 : 206, widest), LeagueMenu);
         Drop_(_bar, tight ? "" : "Shortlist", F.Listed switch { 1 => tight ? "On a shortlist" : "On one", 2 => tight ? "Not on a list" : "Not on one", _ => tight ? "Any shortlist" : "Any" }, tight ? 136 : 158, f => Menu(f, 190, "Shortlist", new[] { ("Any player", 0), ("On a shortlist", 1), ("Not on a shortlist", 2) }
             .Select(x => new Choice(x.Item1, "", F.Listed == x.Item2, true, () => { F.Listed = x.Item2; if (x.Item2 != 0) foreach (var w in RecruitStore.Listed()) RecruitStore.Again(w); Changed(); })).ToList(), null));
-        Drop_(_bar, tight ? "" : "Minutes", F.MinMins + (tight ? "+ min" : "+"), tight ? 112 : 142, f => Menu(f, 190, "Minutes this season", Minutes.Select(m => new Choice(m.ToString(System.Globalization.CultureInfo.InvariantCulture) + "+", m == 300 ? "the least for a percentile" : "", F.MinMins == m, true, () => { F.MinMins = m; Changed(); })).ToList(), null, 290));
-        Drop_(_bar, tight ? "" : "Score as", tight ? "As " + (_as == null ? "own position" : _as.Short) : _as == null ? "Own position" : _as.Short, tight ? 158 : 204, AsMenu);
+        Drop_(_bar, tight ? "" : "Minutes", F.MinMins + (tight ? "+ min" : "+"), tight ? 112 : 150, f => Menu(f, 190, "Minutes this season", Minutes.Select(m => new Choice(m.ToString(System.Globalization.CultureInfo.InvariantCulture) + "+", m == 300 ? "the least for a percentile" : "", F.MinMins == m, true, () => { F.MinMins = m; Changed(); })).ToList(), null, 290));
+        Drop_(_bar, tight ? "" : "Score as", tight ? "As " + (_as == null ? "own position" : _as.Short) : _as == null ? "Own position" : _as.Short, tight ? 158 : 212, AsMenu);
     }
 
     private static void Changed() { CloseMenu(); Bar(); Again(); }
@@ -510,15 +516,18 @@ internal static class RecruitData
 
     private sealed record Choice(string Text, string Fact, bool On, bool Able, Action Do);
     private static VisualElement _menuFor;
+    private static Rect _menuPlace;                // its button's, on the page
 
     private static void CloseMenu()
     {
         foreach (var e in new[] { _menu, _catcher }) try { e?.RemoveFromHierarchy(); } catch { }
-        _menu = _catcher = _menuFor = null; _menuLeagues = null;
+        _menu = _catcher = _menuFor = null; LeaguesGone();
         MenuKeep.Clear();
     }
 
-    private static void Menu(VisualElement under, float width, string title, List<Choice> choices, string foot, float wide = 0, bool many = false)
+    // An empty menu under its button: top: how far down the page it starts. A click anywhere else puts it away.
+    // was: where the button stood, for a menu drawn anew while its button is new too and has no place yet.
+    private static VisualElement Floating(VisualElement under, float width, out float top, Rect? was = null)
     {
         _menuFor = under;
         _catcher = new VisualElement { name = "olr-recruit-away" };
@@ -527,19 +536,27 @@ internal static class RecruitData
         _root.hierarchy.Add(_catcher);
         Slots.Click(_catcher, CloseMenu, MenuKeep);
 
-        var at = _root.WorldToLocal(under.worldBound);
-        width = Math.Max(Math.Max(width, wide), at.width);
+        var at = _menuPlace = was ?? _root.WorldToLocal(under.worldBound);
+        width = Math.Max(width, at.width);
+        top = at.yMax + 4;
         _menu = new VisualElement { name = "olr-recruit-menu" };
         var s = _menu.style;
-        s.position = Position.Absolute; s.top = at.yMax + 4; s.width = width;
+        s.position = Position.Absolute; s.top = top; s.width = width;
         s.left = Math.Max(0, Math.Min(at.x, _root.layout.width - width - 4));
-        s.backgroundColor = Hex(0x212B38); s.paddingTop = 8; s.paddingBottom = 8;
+        s.backgroundColor = Hex(0x212B38);
         Border(_menu, 1, Hex(0x56687E)); Radius(_menu, 6);
         _root.hierarchy.Add(_menu);
+        return _menu;
+    }
+
+    private static void Menu(VisualElement under, float width, string title, List<Choice> choices, string foot, float wide = 0)
+    {
+        Floating(under, Math.Max(width, wide), out float top);
+        _menu.style.paddingTop = 8; _menu.style.paddingBottom = 8;
         var t = Lbl(_menu, title.ToUpperInvariant(), 13, Heading, true);
         t.style.marginLeft = 14; t.style.marginBottom = 4;
         VisualElement into = _menu;
-        float room = _root.layout.height - at.yMax - 90;
+        float room = _root.layout.height - top - 86;
         if (choices.Count * 32f > room)
         {
             var sv = new ScrollView(ScrollViewMode.Vertical);
@@ -552,13 +569,12 @@ internal static class RecruitData
         {
             var r = Row(into);
             r.style.height = 32; r.style.alignItems = Align.Center; r.style.paddingLeft = 11; r.style.paddingRight = 14; r.style.flexShrink = 0;
-            r.style.borderLeftWidth = 3; r.style.borderLeftColor = c.On && !many ? Mark : Clear;
-            if (many) Tick_(r, c.On, c.Able);
-            var l = Fill(Lbl(r, c.Text, FontSize, c.Able ? Ink : None_, c.On && !many));
+            r.style.borderLeftWidth = 3; r.style.borderLeftColor = c.On ? Mark : Clear;
+            var l = Fill(Lbl(r, c.Text, FontSize, c.Able ? Ink : None_, c.On));
             l.style.marginRight = 10;
             if (c.Fact != "") Lbl(r, c.Fact, 13.5f, c.Able ? Dim : None_).style.whiteSpace = WhiteSpace.NoWrap;
             if (!c.Able) continue;
-            Tip.Hot(r, Clear, Hex(0x30415A), c.On && !many ? Mark : Clear, Mark);
+            Tip.Hot(r, Clear, Hex(0x30415A), c.On ? Mark : Clear, Mark);
             Slots.Click(r, c.Do, MenuKeep);
         }
         if (foot == null) return;
@@ -582,32 +598,6 @@ internal static class RecruitData
             g.BeginPath(); g.MoveTo(new Vector2(r.xMin + 2.5f, r.center.y)); g.LineTo(new Vector2(r.xMin + 5.2f, r.yMax - 3f)); g.LineTo(new Vector2(r.xMax - 2.5f, r.yMin + 3f)); g.Stroke();
         }, MenuKeep);
     }
-
-    private static void LeagueMenu(VisualElement under)
-    {
-        var picked = RecruitStore.Picked;
-        var l = new List<Choice>();
-        foreach (var name in RecruitStore.Choices(18))
-        {
-            var st = RecruitStore.Of(name);
-            bool on = picked.Exists(p => PeerPool.Same(p, name));
-            string fact = st switch { RecruitStore.State.Ready => "ready", RecruitStore.State.Reading => "being read", RecruitStore.State.None => "no match data", _ => "a few seconds" };
-            l.Add(new Choice(name, fact, on, on || st != RecruitStore.State.None && picked.Count < MostLeagues, () =>
-            {
-                RecruitStore.Pick(name);
-                Bar(); Again();
-                CloseMenu();
-                LeagueMenu(_leagues);     // still open, for the next one
-            }));
-        }
-        string foot = !_listKnown ? "Other leagues show here once FM has filled its own search list." : $"The leagues of the players in FM's search, and those you met. Up to {MostLeagues} at once; one is kept once read.";
-        Menu(under, 320, "Leagues to list", l, foot, 0, true);
-        _menuLeagues = MenuSign(); _menuAt = Time.realtimeSinceStartup;
-    }
-    private static VisualElement _leagues;
-    private static string _menuLeagues;            // the open league menu as drawn; null: another menu, or none
-    private static float _menuAt;
-    private static string MenuSign() => string.Join("|", RecruitStore.Choices(18).Select(n => n + RecruitStore.Of(n)));
 
     private static void AsMenu(VisualElement under)
     {
@@ -681,7 +671,7 @@ internal static class RecruitData
         if (_facts != RecruitStore.FactsVersion && now - _sortAt > 0.5f) { _facts = RecruitStore.FactsVersion; if (byFact) _dirty = true; }
         if (_dirty && (_from == null || !_search || now - _sortAt > 0.25f)) { _dirty = false; _sortAt = now; Fill_(); }
         Rows(now, opening);
-        if (_menuLeagues != null && now - _menuAt > 0.5f) { _menuAt = now; if (_menuLeagues != MenuSign()) { CloseMenu(); LeagueMenu(_leagues); } }
+        LeaguesTick(now);
         int ver = (_me?.Ver ?? 0) + (_comparing ? _other?.Ver ?? 0 : 0);
         foreach (var w in Alikes) ver += w.Ver;
         if (_sideDirty || (ver != _sideVer || _bindAgain) && now - _sideAt > 0.15f) { _bindAgain = false; _sideDirty = false; _sideVer = ver; _sideAt = now; Beside(); }
@@ -720,7 +710,7 @@ internal static class RecruitData
         string who = F.Pos == "" ? _rows.Count == 1 ? "player" : "players" : Guards.Group(F.Pos, _rows.Count);
         Lbl(_title, $"{_rows.Count} {who}", 18, Color.white, true).style.whiteSpace = WhiteSpace.NoWrap;
         var picked = RecruitStore.Picked;
-        string say = picked.Count == 0 ? "tick a league above" : RecruitStore.Waiting ? "reading " + string.Join(", ", picked.Where(p => RecruitStore.Of(p) == RecruitStore.State.Reading)) + "\u2026"
+        string say = picked.Count == 0 ? "tick a league above" : RecruitStore.Waiting ? LeaguePick.Reading(picked.Where(p => RecruitStore.Of(p) == RecruitStore.State.Reading).ToList())
             : F.Pos == "" && _as != null ? "figures per 90 this season \u00b7 colour and bar: percentile among the player's own position in their own league"
             : F.Pos == "" ? "score and percentiles are against the player's own position in their own league"
             : $"figures per 90 this season \u00b7 colour and bar: percentile among {Guards.Group(F.Pos)} in the player's own league";
@@ -760,7 +750,7 @@ internal static class RecruitData
         var e = Row(row);
         e.style.width = c.W; e.style.flexShrink = 0; e.style.alignItems = Align.Center; e.style.overflow = Overflow.Hidden;
         e.style.justifyContent = c.Col == Col.Scouts ? Justify.Center : RecruitPlan.Right(c.Col) ? Justify.FlexEnd : Justify.FlexStart;
-        if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = 22;
+        if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = c.Col == Col.Measure ? 22 : SaidPad;
         e.pickingMode = PickingMode.Ignore;
         return e;
     }
@@ -827,19 +817,19 @@ internal static class RecruitData
         {
             var cell = Cell(e, c);
             void Text(string s, Color col, float size = FontSize, bool bold = false) { var t = Lbl(cell, s == "" ? "-" : s, size, s is "" or "-" ? None_ : col, bold); t.style.whiteSpace = WhiteSpace.NoWrap; }
-            void Said(int i) { if (i < 0) return; var p = Lbl(cell, w.P[i].ToString(), FontSize, Band(w.P[i]), true); p.style.width = 32; var n = Lbl(cell, League.Measures[i].Label, FontSize, Quiet); n.style.whiteSpace = WhiteSpace.NoWrap; }
+            void Said(int i) { if (i < 0) return; var p = Lbl(cell, w.P[i].ToString(), FontSize, Band(w.P[i]), true); p.style.width = SaidNum; var n = Lbl(cell, League.Measures[i].Label, FontSize, Quiet); n.style.whiteSpace = WhiteSpace.NoWrap; }
             switch (c.Col)
             {
                 case Col.Player:
                     cell.pickingMode = PickingMode.Position;
                     l.Icon = PlayerIcon.For(cell, m.Person, () => new Tip.Info { Title = w.Name, Accent = Mark }.Row("Club", w.Club), FaceSize.Row, w.Raw == "" ? null : w.Id);
-                    Fill(NameLink(cell, w.Raw, w.Name, FontSize, Ink, false, NameInk)).style.marginRight = 10;
+                    Fill(NameLink(cell, w.Raw, w.Name, Sized(w.Name, c.W - 62), Ink, false, NameInk)).style.marginRight = 10;
                     break;
                 case Col.Club:
                     cell.pickingMode = PickingMode.Position;
                     if (w.Club == "") { Text("", Quiet); break; }
                     if (m.Team != null) Faces.Crest(cell, FaceSize.Small, w.ClubRaw, w.Club, () => m.Team);
-                    Fill(NameLink(cell, w.ClubRaw, w.Club, FontSize, Hex(ClubInk), false, ClubInk));
+                    Fill(NameLink(cell, w.ClubRaw, w.Club, Sized(w.Club, c.W - 27), Hex(ClubInk), false, ClubInk));
                     break;
                 case Col.Age: Text(Whole(w.Age), Ink); break;
                 case Col.Mins: Text(Whole(w.Mins), Quiet); break;
@@ -978,20 +968,22 @@ internal static class RecruitData
         var mid = new VisualElement();
         mid.style.flexGrow = 1; mid.style.flexBasis = 0; mid.style.marginLeft = 14; mid.style.marginRight = 8; mid.style.overflow = Overflow.Hidden;
         h.Add(mid);
-        Clip(NameLink(mid, w.Raw, w.Name, w.Name.Length > 24 ? 19 : 23, Color.white, true, 0xFFFFFF));
+        string score = w.Score < 0 ? "-" : w.Score.ToString(), of = _as == null ? "Data score" : "Score as " + _as.Short;
+        float room = InnerW - 64 - 14 - 8 - Mathf.Max(Wide(score, 38, true), Wide(of, 13, false));
+        Clip(NameLink(mid, w.Raw, w.Name, Sized(w.Name, room, 23, true, 14), Color.white, true, 0xFFFFFF));
         Clip(Lbl(mid, w.Pos + (double.IsNaN(w.Age) ? "" : $" \u00b7 {Whole(w.Age)} years old") + (w.Listed ? " \u00b7 on a shortlist" : ""), FontSize, Quiet));
         var c = Row(mid);
         c.style.alignItems = Align.Center; c.style.height = 22;
         if (w.Club != "")
         {
             if (m.Team != null) Faces.Crest(c, FaceSize.Small, w.ClubRaw, w.Club, () => m.Team);
-            Fill(NameLink(c, w.ClubRaw, w.Club, FontSize, Hex(ClubInk), false, ClubInk));
+            Fill(NameLink(c, w.ClubRaw, w.Club, Sized(w.Club, room - 27), Hex(ClubInk), false, ClubInk));
         }
         var s = new VisualElement();
         s.style.alignItems = Align.FlexEnd; s.style.flexShrink = 0;
         h.Add(s);
-        Lbl(s, w.Score < 0 ? "-" : w.Score.ToString(), 38, w.Score < 0 ? None_ : Band(w.Score), true);
-        Lbl(s, _as == null ? "Data score" : "Score as " + _as.Short, 13, Dim);
+        Lbl(s, score, 38, w.Score < 0 ? None_ : Band(w.Score), true);
+        Lbl(s, of, 13, Dim);
 
         var f = Row(_side);
         f.style.marginTop = 10; f.style.paddingTop = 7; f.style.paddingBottom = 7; f.style.borderTopWidth = 1; f.style.borderBottomWidth = 1; f.style.borderTopColor = f.style.borderBottomColor = Rule; f.style.flexShrink = 0;
@@ -1003,9 +995,11 @@ internal static class RecruitData
             Lbl(b, what, 13, Dim);
             Clip(Lbl(b, v == "" ? "-" : v, FontSize, v == "" ? None_ : Color.white));
         }
-        Fact("Value", w.Value, 1.5f); Fact("Wage", w.Wage, 1.1f); Fact("Contract", w.Ends, 0.9f); Fact("Scouts", w.Grade == "" ? "No grade" : w.Grade, 0.8f);
+        Fact("Value", w.Value, 1.5f); Fact("Wage", w.Wage, 1f); Fact("Contract", w.Ends, 1f); Fact("Scouts", w.Grade == "" ? "No grade" : w.Grade, 0.8f);
 
-        var cap = Clip_(Lbl(_side, $"{Whole(w.Mins)} min \u00b7 against {w.Peers - 1} other {Guards.Group(w.Short, w.Peers - 1)} in {(w.Ours ? "your" : "their")} league ({w.League})", 13.5f, Quiet));
+        string group = Guards.Group(w.Short, w.Peers - 1), said = $"{Whole(w.Mins)} min \u00b7 against {w.Peers - 1} other {group} in {(w.Ours ? "your" : "their")} league ({w.League})";
+        if (Wide(said, 13, false) > InnerW) said = $"{Whole(w.Mins)} min \u00b7 against {w.Peers - 1} {group} \u00b7 {w.League}";
+        var cap = Clip_(Lbl(_side, said, Sized(said, InnerW, 13.5f, false, 11.5f), Quiet));
         cap.style.marginTop = 9; cap.style.flexShrink = 0;
 
         // what the rest leaves is the pizza's
@@ -1044,6 +1038,14 @@ internal static class RecruitData
         bool badge = InnerW < 460;      // 16:9: the club by its badge, so the names stay whole
         float clubW = badge ? 44 : 140;
         const float ageW = 30, scoreW = 44, alikeW = 48;
+        if (!badge)
+        {
+            // a long club takes what the names leave free, both are set smaller where that is not enough, and below 12 it is the badge alone
+            float club = alike.Max(x => Wide(x.Item1.Club, FontSize, false)), name = alike.Max(x => Wide(x.Item1.Name, FontSize, false));
+            float free = InnerW - ageW - scoreW - alikeW - 28 - 52, part = Mathf.Min(1f, free / (club + name));
+            if (part * FontSize < 12f) { badge = true; clubW = 44; }
+            else clubW = Mathf.Max(Mathf.Min(140, free + 28 - name * part), club * part + 28);
+        }
         float n = InnerW - clubW - ageW - scoreW - alikeW;
         var hd = Row(_side);
         hd.style.height = 22; hd.style.flexShrink = 0; hd.style.alignItems = Align.Center;
@@ -1061,11 +1063,11 @@ internal static class RecruitData
             var a = Row(r);
             a.style.width = n; a.style.alignItems = Align.Center; a.style.overflow = Overflow.Hidden;
             PlayerIcon.For(a, om.Person, () => new Tip.Info { Title = o.Name, Accent = Mark }.Row("Club", o.Club), FaceSize.Small, o.Raw == "" ? null : o.Id);
-            Fill(NameLink(a, o.Raw, o.Name, FontSize, Ink, false, NameInk)).style.marginRight = 6;
+            Fill(NameLink(a, o.Raw, o.Name, Sized(o.Name, n - 51), Ink, false, NameInk)).style.marginRight = 6;
             var b = Row(r);
             b.style.width = clubW; b.style.alignItems = Align.Center; b.style.overflow = Overflow.Hidden;
             if (om.Team != null) Faces.Crest(b, FaceSize.Small, o.ClubRaw, o.Club, () => om.Team);
-            if (!badge || om.Team == null) Fill(NameLink(b, o.ClubRaw, o.Club, FontSize, Hex(ClubInk), false, ClubInk));
+            if (!badge || om.Team == null) Fill(NameLink(b, o.ClubRaw, o.Club, Sized(o.Club, clubW - 27), Hex(ClubInk), false, ClubInk));
             void Num(string v, float cw, Color col, bool bold = false) { var l = Lbl(r, v, FontSize, col, bold); l.style.width = cw; l.style.unityTextAlign = TextAnchor.MiddleRight; }
             Num(Whole(o.Age), ageW, Quiet); Num(o.Score < 0 ? "-" : o.Score.ToString(), scoreW, Band(Math.Max(0, o.Score)), true); Num(k + "%", alikeW, Ink);
             Slots.Click(r, () => { _comparing = true; _other = o; _sideDirty = true; }, SideKeep);
@@ -1135,7 +1137,8 @@ internal static class RecruitData
         }
         Pair("Value", a.Value, b.Value); Pair("Wage", a.Wage, b.Wage); Pair("Contract ends", a.Ends, b.Ends); Pair("Minutes", Whole(a.Mins), Whole(b.Mins));
         string group = a.Short == b.Short ? Guards.Group(a.Short) : "their own position";
-        var cap = Clip_(Lbl(_side, $"Percentile against {group} in each player's own league", 13.5f, Quiet));
+        string said = $"Percentile against {group} in each player's own league";
+        var cap = Clip_(Lbl(_side, said, Sized(said, InnerW, 13.5f), Quiet));
         cap.style.marginTop = 8; cap.style.height = 20; cap.style.marginBottom = 4; cap.style.flexShrink = 0;
         float bar = (InnerW - 2 * 44 - 2 * 34 - 112 - 24) / 2;
         foreach (var i in ms)

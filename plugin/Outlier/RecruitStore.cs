@@ -16,8 +16,8 @@ namespace Outlier;
 // contract, scouts' grade, on a shortlist or not: the ones FM's own pages show of any player, by the same paths. They are
 // asked for in quiet moments (Idle, Calm), those on screen first.
 //
-// Which leagues there are FM does not say (it never answered a list of them): they are taken from the players in FM's own
-// search list, as each names their division.
+// Which leagues there are is FM's own list of those the save runs (LeagueBook), or, were it not to answer, the divisions of the
+// players in FM's search list. Up to twenty are listed at once; which ones is kept in outlier.cfg ([Recruitment] Leagues).
 internal static class RecruitStore
 {
     internal sealed class Man          // Who.Tag: FM's side of a player
@@ -26,8 +26,9 @@ internal static class RecruitStore
         public Il2CppSystem.Object Person, Team;
         public List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles;
         public int Got, Asked;
+        public int No = -1;            // FM's number of the player
         public float At;
-        public bool Queued, GradeOnly;
+        public bool Queued, GradeOnly, Gone;     // Gone: the league was read anew, another stands for the player
     }
 
     private sealed class Lg
@@ -40,7 +41,7 @@ internal static class RecruitStore
         public List<(string Name, string Team, float[] V, TypedValue Src)> From;
         public PeerPool Pool;
         public object Seen;                 // what All was made from
-        public bool Failed;
+        public int Enough;                  // players with the minutes for a percentile, with figures or not
     }
 
     private const float GiveUp = 3f;        // some facts are never answered
@@ -48,7 +49,7 @@ internal static class RecruitStore
     private static readonly List<string> Picked_ = new();        // other leagues than ours, in the order ticked
     private static bool _ours = true;                            // ours is listed
     private static readonly Dictionary<string, (TypedValue From, int Count)> Known_ = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Queue<Who> ToAsk = new();
+    private static readonly Queue<Who> ToAsk = new(), ToRenew = new();      // ToRenew: their facts are known from the read before
     private static readonly List<Who> Open = new();
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> DivHandles = new();
     private static readonly Queue<TypedValue> ToPlace = new();
@@ -60,7 +61,7 @@ internal static class RecruitStore
     internal static int FactsVersion { get; private set; }       // a fact arrived
     internal static IEnumerable<Who> First;                             // the players on screen: their facts before the others'
 
-    private static void Note(string s) { if (_notes++ < 16) Out.Line("recruitdata: " + s); }
+    private static void Note(string s) { if (_notes++ < 60) Out.Line("recruitdata: " + s); }
 
     // ---- leagues ---------------------------------------------------------------------------------------------------------
 
@@ -80,40 +81,80 @@ internal static class RecruitStore
 
     internal static State Of(string name)
     {
-        if (PeerPool.Same(name, Home)) return Lgs.TryGetValue(name, out var h) && h.All.Count > 0 ? State.Ready : State.Reading;
-        if (Lgs.TryGetValue(name, out var l))
-        {
-            if (l.All.Count > 0) return State.Ready;
-            if (l.Failed || l.Seen != null) return State.None;
-        }
-        return Picked_.Contains(name) ? State.Reading : State.Unread;
+        if (None.Contains(name)) return State.None;
+        // read, be it that nobody has the minutes yet (the first weeks of a season)
+        if (Lgs.TryGetValue(name, out var l) && l.Seen != null) return State.Ready;
+        return PeerPool.Same(name, Home) || Picked_.Contains(name) ? State.Reading : State.Unread;
     }
 
-    // Our league first, then those most of FM's list plays in
-    internal static List<string> Choices(int most)
+    // The players listed of a league
+    internal static int Count(string name) => Lgs.TryGetValue(name, out var l) ? l.All.Count : 0;
+
+    // The leagues to choose from: ours always, and none that FM turned out to have no match data of
+    private static readonly HashSet<string> None = new(StringComparer.OrdinalIgnoreCase);
+    internal static List<LeaguePick.Entry> Choices()
     {
-        var l = new List<string>();
-        if (Home != "") l.Add(Home);
-        l.AddRange(Picked_);
-        foreach (var name in OtherLeagues.Met.Keys)          // a player of theirs was looked at
-            if (l.Count < most && !l.Exists(x => PeerPool.Same(x, name))) l.Add(name);
-        foreach (var kv in Known_.OrderByDescending(k => k.Value.Count).ThenBy(k => k.Key, StringComparer.Ordinal))
-            if (l.Count < most && !l.Exists(x => PeerPool.Same(x, kv.Key))) l.Add(kv.Key);
+        var l = LeagueBook.All.Where(e => e.Ours || !None.Contains(e.Key)).ToList();
+        if (Home != "" && !l.Exists(e => PeerPool.Same(e.Key, Home))) l.Insert(0, new LeaguePick.Entry { Key = Home, Name = Home, Ours = true });
         return l;
     }
 
-    private static TypedValue From(string name) => Known_.TryGetValue(name, out var k) ? k.From : OtherLeagues.Met.TryGetValue(name, out var m) ? m : null;
+    // Where a league's teams are asked from
+    private static LeagueBook.Source From(string key) => LeagueBook.Find(key)?.Tag as LeagueBook.Source;
 
-    internal static void Pick(string name)
+    internal static bool Can(string key) => PeerPool.Same(key, Home) || From(key) != null && !None.Contains(key);
+    // Whether a click can tick it
+    internal static bool Able(string key) => Picked.Count < LeaguePick.Most && Can(key);
+
+    internal static void Pick(string key)
     {
-        if (PeerPool.Same(name, Home)) _ours = !_ours;
-        else if (Picked_.Remove(name)) OtherLeagues.NoLonger(name);
-        else
-        {
-            if (Picked.Count >= MostLeagues || From(name) == null) return;
-            Picked_.Add(name);
-        }
+        var l = Picked;
+        if (l.RemoveAll(p => PeerPool.Same(p, key)) == 0) { if (!Able(key)) return; l.Add(key); }
+        Pick(l, false);
+    }
+
+    // The leagues listed from now on, in this order. whole: the choice made before is over with, what wasn't found of it too
+    internal static void Pick(List<string> keys, bool whole)
+    {
+        keys = keys.Where(Can).Take(LeaguePick.Most).ToList();
+        foreach (var old in Picked_) if (!keys.Exists(k => PeerPool.Same(k, old))) OtherLeagues.NoLonger(old);
+        _ours = keys.RemoveAll(k => PeerPool.Same(k, Home)) > 0;
+        Picked_.Clear(); Picked_.AddRange(keys);
+        if (whole) Wanted.Clear();
+        Choice = LeaguePick.Keep(Picked.Concat(Wanted), Home);
+        try { Keep?.Invoke(Choice); } catch { }
         Version++;
+    }
+
+    // ---- the choice, kept between sessions -------------------------------------------------------------------------------
+
+    internal static string Choice = "";                          // as outlier.cfg has it
+    internal static Action<string> Keep;
+    private static readonly List<string> Wanted = new();         // chosen in an earlier session, not found in this save yet
+    private static bool _chosen;
+    private static int _book = -1;                               // the list of leagues gone by last
+
+    private static void Chosen()
+    {
+        if (!_chosen)
+        {
+            _chosen = true;
+            Wanted.Clear(); Wanted.AddRange(LeaguePick.Kept(Choice, out _ours));
+            if (Wanted.Count > 0) Note($"{Wanted.Count} other leagues chosen in an earlier session{(_ours ? "" : ", ours not")}");
+            Version++;
+        }
+        if (_book == LeagueBook.Version || LeagueBook.All.Count == 0) return;
+        _book = LeagueBook.Version;
+        // another season: one that isn't run any more goes
+        int n = LeagueBook.Whole ? Picked_.RemoveAll(p => LeagueBook.Find(p) == null) : 0;
+        foreach (var k in Wanted.ToList())
+        {
+            if (LeagueBook.Find(k) is not { } e) continue;
+            Wanted.Remove(k);
+            if (!e.Ours && Picked.Count < LeaguePick.Most && !Picked_.Exists(p => PeerPool.Same(p, e.Key))) { Picked_.Add(e.Key); n++; }
+        }
+        if (LeagueBook.Whole && Wanted.Count > 0) { Note($"{Wanted.Count} of the leagues chosen before aren't run in this save"); Wanted.Clear(); }
+        if (n > 0) Version++;
     }
 
     internal static IEnumerable<Who> Listed()
@@ -143,11 +184,23 @@ internal static class RecruitStore
     }
 
     internal static bool Broken => _broken;
+    private static int _usedAt = -1;            // which read of our league was the last when the list was on screen
 
     private static void Step(float now, bool open)
     {
         OtherLeagues.Awaited = open && Waiting;
-        if (_homeReads != League.Reads) { _homeReads = League.Reads; Ours(); }
+        if (open) _usedAt = League.Reads;
+        if (_homeReads != League.Reads)
+        {
+            if (_homeReads >= 0) LeagueBook.Stale();
+            _homeReads = League.Reads; Ours();
+            None.Clear();     // one FM had nothing of may be ticked again
+        }
+        // Somebody who keeps to FM's own list pays nothing for this one: the other leagues are read once its page is open, and
+        // ahead of it for those it opens on. Again beside ours (every half hour) only when it was looked at since the last time.
+        bool used = open || RecruitData.Open;
+        if (used) Chosen();
+        List<Lg> empty = null;
         foreach (var name in Picked_)
         {
             if (!Lgs.TryGetValue(name, out var l)) Lgs[name] = l = new Lg { Name = name };
@@ -155,14 +208,15 @@ internal static class RecruitStore
             var got = OtherLeagues.Of(name, out bool failed);
             if (got == null)
             {
-                if (failed && !l.Failed) { l.Failed = true; Version++; }
-                if (!failed && now >= _sweep) OtherLeagues.ReadWhole(name, From(name));   // once more when ours was read anew
+                if (failed) (empty ??= new()).Add(l);
+                if (!failed && now >= _sweep && used && (open || l.All.Count == 0 || _usedAt >= League.Reads - 1) && From(name) is { } f)
+                    OtherLeagues.ReadWhole(name, f.From, f.Path, LeagueBook.Find(name)?.Name ?? name);
                 continue;
             }
-            l.Failed = false;
             if (ReferenceEquals(l.Seen, got.Value.Pool)) continue;
             Begin(l, got.Value.Pool, got.Value.Players.Select(p => ("", "", p.Row, p.P)).ToList());
         }
+        if (empty != null) foreach (var l in empty) Nothing(l);
         if (now >= _sweep) { _sweep = now + 0.25f; Sweep(now); }
 
         // at most one kind of work a frame, within what the frame has left
@@ -170,6 +224,7 @@ internal static class RecruitStore
         if (open) until = Idle.ForPage(3.0);
         else if (!Calm.MayRead("the recruitment list", 3f) || !Idle.Take(now, out until)) return;
         foreach (var l in Lgs.Values) if (l.Next != null) { Make(l, until); return; }
+        if (used) LeagueBook.Tick(now, until, () => Known_.Select(k => (k.Key, k.Value.From)).Concat(OtherLeagues.Met.Where(m => !Known_.ContainsKey(m.Key)).Select(m => (m.Key, m.Value))));
         if (First != null)
             foreach (var w in First)
             {
@@ -184,8 +239,24 @@ internal static class RecruitStore
             var w = ToAsk.Dequeue();
             var m = (Man)w.Tag;
             m.Queued = false;
-            if (m.Asked == 0) Ask(w, now);
+            if (m.Asked == 0 && !m.Gone) Ask(w, now);
         }
+        // known from the read before: what may have changed since, while somebody looks
+        while (open && ToAsk.Count == 0 && ToRenew.Count > 0 && Open.Count < 100 && System.Diagnostics.Stopwatch.GetTimestamp() < until)
+        {
+            var w = ToRenew.Dequeue();
+            var m = (Man)w.Tag;
+            m.Queued = false;
+            if (m.Asked == 0 && !m.Gone) Ask(w, now);
+        }
+    }
+
+    // FM has nothing of a league: no longer ticked, so that it takes no other's place, and not offered again for now
+    private static void Nothing(Lg l)
+    {
+        None.Add(l.Name); Lgs.Remove(l.Name); Picked_.Remove(l.Name);
+        OtherLeagues.NoLonger(l.Name);
+        Version++;
     }
 
     private static void Place(TypedValue p)
@@ -195,7 +266,7 @@ internal static class RecruitStore
         {
             string s = Fm.Text(v?.AsString() ?? "").Trim();
             if (s == "" || s.StartsWith("FM.")) return;
-            Known_[s] = Known_.TryGetValue(s, out var k) ? (k.From, k.Count + 1) : (p, 1);
+            Known_[s] = (p, Known_.TryGetValue(s, out var k) ? k.Count + 1 : 1);      // the one met last: an earlier one may have moved
         }));
     }
 
@@ -211,7 +282,7 @@ internal static class RecruitStore
 
     private static void Begin(Lg l, PeerPool pool, List<(string, string, float[], TypedValue)> from)
     {
-        l.Pool = pool; l.From = from; l.Next = new List<Who>(); l.Cursor = 0;
+        l.Pool = pool; l.From = from; l.Next = new List<Who>(); l.Cursor = 0; l.Enough = 0;
         if (_began < 0) _began = Time.realtimeSinceStartup;
     }
 
@@ -224,6 +295,7 @@ internal static class RecruitStore
             if (l.Cursor >= l.From.Count) { Made(l); return; }
             var (name, team, row, src) = l.From[l.Cursor++];
             if (src == null || row == null || row.Length < nm + 2 || float.IsNaN(row[nm]) || float.IsInfinity(row[nm]) || !(row[nm + 1] >= League.MinMinutes)) continue;
+            l.Enough++;
             var t = League.For((int)row[nm]);
             if (t == null || !l.Pool.Has(t.Short)) continue;
             var v = League.Trusted(row);
@@ -234,7 +306,7 @@ internal static class RecruitStore
             l.Next.Add(new Who
             {
                 Name = name, Club = team, League = l.Name, Ours = l.Ours, Short = t.Short, Pos = League.PosName((int)row[nm]), Mins = row[nm + 1],
-                Peers = l.Pool.Count(t.Short), V = v, P = p, W = t.W, Score = Score(p, t.W), Id = Faces.Id("", name) ?? "", Tag = new Man { Src = src },
+                Peers = l.Pool.Count(t.Short), V = v, P = p, W = t.W, Score = Score(p, t.W), Id = Faces.Id("", name) ?? "", Tag = new Man { Src = src, No = ClubAsk.Record(src).No },
             });
         }
         while (System.Diagnostics.Stopwatch.GetTimestamp() < until);
@@ -243,23 +315,25 @@ internal static class RecruitStore
     private static void Made(Lg l)
     {
         // the facts known of a player before stand until FM answers again
+        static string Who_(Who w) => ((Man)w.Tag).No is >= 0 and var no ? "#" + no : w.Name == "" ? "" : w.Name + "|" + w.Short;
         var was = new Dictionary<string, Who>();
-        foreach (var w in l.All) if (w.Raw != "") was[w.Name + "|" + w.Short] = w;
+        foreach (var w in l.All) if (w.Raw != "") was[Who_(w)] = w;
         foreach (var w in l.Next)
         {
-            if (w.Name != "" && was.TryGetValue(w.Name + "|" + w.Short, out var o))
+            if (was.TryGetValue(Who_(w), out var o))
             {
                 w.Name = o.Name; w.Raw = o.Raw; w.Id = o.Id; w.Club = o.Club; w.ClubRaw = o.ClubRaw; w.Age = o.Age; w.Pos = o.Pos; w.Value = o.Value; w.ValueNum = o.ValueNum;
                 w.Wage = o.Wage; w.WageNum = o.WageNum; w.Ends = o.Ends; w.End = o.End; w.Grade = o.Grade; w.GradeNum = o.GradeNum; w.Listed = o.Listed;
                 ((Man)w.Tag).Person = ((Man)o.Tag).Person; ((Man)w.Tag).Team = ((Man)o.Tag).Team;
             }
         }
-        foreach (var w in l.All) Release(w);
+        foreach (var w in l.All) { Release(w); ((Man)w.Tag).Gone = true; }
         l.Seen = l.Pool;
         l.All = l.Next; l.Next = null; l.From = null;
-        foreach (var w in l.All) { ((Man)w.Tag).Queued = true; ToAsk.Enqueue(w); }
+        foreach (var w in l.All.OrderByDescending(w => w.Score)) { ((Man)w.Tag).Queued = true; (w.Raw == "" || l.Ours ? ToAsk : ToRenew).Enqueue(w); }
+        if (l.All.Count == 0 && l.Enough >= 20 && !l.Ours) Nothing(l);      // they play, and FM has no figures of it
         Version++;
-        Note($"{(l.Ours ? "our league" : "another league")}: {l.All.Count} players listed" + (l.All.Count == 0 ? " (no match figures)" : $", {l.All.Count(w => w.Score >= 0)} with a score"));
+        Note($"{(l.Ours ? "our league" : l.Name)}: {l.All.Count} players listed" + (l.All.Count == 0 ? " (no match figures)" : $", {l.All.Count(w => w.Score >= 0)} with a score"));
     }
 
     // ---- a player's facts ------------------------------------------------------------------------------------------------
@@ -386,8 +460,8 @@ internal static class RecruitStore
     {
         foreach (var w in Open) Release(w);
         Fm.Release(DivHandles); DivHandles.Clear();
-        Open.Clear(); ToAsk.Clear(); ToPlace.Clear(); Lgs.Clear(); Picked_.Clear(); Known_.Clear();
-        ScopeGone(); OtherLeagues.Met.Clear();
+        Open.Clear(); ToAsk.Clear(); ToRenew.Clear(); ToPlace.Clear(); Lgs.Clear(); Picked_.Clear(); Known_.Clear();
+        ScopeGone(); OtherLeagues.Met.Clear(); LeagueBook.NewSave(); None.Clear(); Wanted.Clear(); _chosen = false; _usedAt = _book = -1;
         First = null; _ours = true; _homeReads = -1; _began = -1;
         OtherLeagues.Awaited = false;
         Version++;

@@ -130,6 +130,9 @@ internal sealed class ClubAsk
     // The kind of record FM's value is (FM.UI.DatabaseTableType), or -1
     internal static int RecordKind(TypedValue v) { try { return v?.Get()?.TryCast<FM.UI.DatabaseRecordReference>() is { } r ? (int)r.Type : -1; } catch { return -1; } }
 
+    // The kind, and FM's number of it within the kind: two values of FM's for one player or league have the same two. (-1, -1): no record
+    internal static (int Kind, int No) Record(TypedValue v) { try { return v?.Get()?.TryCast<FM.UI.DatabaseRecordReference>() is { } r ? ((int)r.Type, r.Index) : (-1, -1); } catch { return (-1, -1); } }
+
     // "No club": FM's pages set the club compared with to nothing, but it has to be there
     private static TypedValue Nothing() { try { if (TypedValue.s_nullValue is { } n) return n; } catch { } return new ReferenceTypedValue(); }
 

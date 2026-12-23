@@ -123,7 +123,24 @@ public class RecruitPlanTests
     public void At_21_9_every_column_is_there()
     {
         Assert.Equal(16, Columns(1615, Top(W, 6)).Count);
-        Assert.Equal(14, Columns(1618, null).Count);
+        Assert.Equal(14, Columns(1650, null).Count);
+    }
+
+    // Nathan's page with the list of pages at the left (0.11): names were cut there ("Headers wor", "xG prevented")
+    [Fact]
+    public void On_the_page_beside_the_side_list_what_stands_out_keeps_its_words()
+    {
+        var c = Columns(1454, null);
+        Assert.Equal(new[] { Col.Player, Col.Club, Col.Age, Col.Mins, Col.Pos, Col.Score, Col.Best, Col.Best, Col.Weak, Col.Value, Col.Wage, Col.Ends }, c.Select(x => x.Col).ToArray());
+        foreach (var x in c.Where(x => x.Col is Col.Best or Col.Weak)) Assert.True(x.W - SaidPad - SaidNum >= 101);
+    }
+
+    // Northeast (PPP) Division, which FM has no teams for, was asked for every minute for as long as it was ticked (0.11)
+    [Fact]
+    public void A_league_without_data_is_given_up_after_a_few_tries()
+    {
+        Assert.True(TryAgain(0, 1000)); Assert.False(TryAgain(1, 5)); Assert.True(TryAgain(1, 10)); Assert.True(TryAgain(2, 10));
+        Assert.False(TryAgain(3, 10)); Assert.False(TryAgain(3, 100000));
     }
 
     [Theory]
