@@ -1054,6 +1054,8 @@ def ui_trees():
                     if 'olr-dh-rows' not in (d.get('m_Classes') or []): d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-dh-rows']
             if d.get('m_FullTypeName', '').endswith('SIScrollView'):
                 x = t.sd(r)['data']             # Team's page moved 450 per wheel notch (top to bottom in one); Player's uses the default
+                # room above the tiles for the visuals band's three rows (it had 54 of the 67 it needs since the page starts under its header)
+                if 'olr-dh-scroll' not in (d.get('m_Classes') or []): d['m_Classes'] = (d.get('m_Classes') or []) + ['olr-dh-scroll']
                 if x.get('mouseWheelScrollSize') == 450.0: x['mouseWheelScrollSize'] = 0.0; x['mouseWheelScrollSize_UxmlAttributeFlags'] = 0
         if n == 1: t.save(); print('data hub:', blk, 'rows fit the page (tiles %g), grid tagged olr-dh-rows' % DH_TILE)
         else: print('SKIP:', blk, 'grid layout', n)
