@@ -82,6 +82,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("rowfill: could not install, pages of tiles keep FM's rows: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("GapScroll")) try { PageWheel.Install(h); }   // 0.13
         catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("StillMarkers")) try { PitchStill.Install(h); }   // 0.15
+        catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }

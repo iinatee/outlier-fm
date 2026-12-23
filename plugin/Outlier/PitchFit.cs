@@ -11,6 +11,12 @@ internal static class PitchFit
     public const float Room = 66.5f;
     public const float Least = 6f;      // reached by a name of about 27 letters; none of FM's short names is that long
 
+    // A marker's size before and after (PitchStill), in units, and the screen's dots in one: no more than Unity rounding it to
+    // whole dots another way. A marker that had no size yet has got its first one.
+    public static bool OnlyRounding(float wide, float high, float wideNow, float highNow, float dots)
+        => wide > 0f && high > 0f && wideNow > 0f && highNow > 0f && dots > 0f
+        && Math.Abs(wideNow - wide) * dots < 1.6f && Math.Abs(highNow - high) * dots < 1.6f;
+
     // full: the size the name has when there is room; at, need: how wide it is (need) at some size (at).
     // Steps of a quarter, always down, so what comes out fits.
     public static float Size(float full, float at, float need, float room = Room)

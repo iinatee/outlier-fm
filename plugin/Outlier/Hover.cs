@@ -55,6 +55,7 @@ internal static class Hover
     private static void ShowPostfix(Tooltip tooltip)
     {
         try { ScatterPop.Shown(tooltip); } catch { }
+        try { PitchStill.Shown(tooltip); } catch { }   // 0.15
         // 0.7.69: a Key Findings icon's card without its player never gets FM's frame (PlayerIcon takes it down here)
         try { if (PlayerIcon.Guard(tooltip)) return; } catch { }
         try
