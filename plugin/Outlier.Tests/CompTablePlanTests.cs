@@ -96,4 +96,74 @@ public class CompTablePlanTests
         Assert.Equal("Tue 18 Oct", CompTablePlan.When(new[] { G("18/10/2033", 0) }));
         Assert.Equal("", CompTablePlan.When(new CompGame[0]));
     }
+
+    // ---- a round of ties (Nathan 23 Dec 16:02: the domestic cups) --------------------------------------------------------------------------------
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void EveryTieIsInViewAndNoneLiesOverAnother(float w, float h)
+    {
+        foreach (var (name, t) in Comps.Rounds())
+        {
+            var a = CompTablePlan.Tile(w, h);
+            var page = CompTiesPlan.Ties(t, a.W - 2, a.H - 56);
+            Assert.Equal(t.F.Rounds[0].Ties.Count, page.Kids.Count(k => k.Key.StartsWith("tie")));
+            foreach (var x in page.Kids) foreach (var y in page.Kids)
+                if (x != y) Assert.False(x.X + 0.5f < y.X + y.W && y.X + 0.5f < x.X + x.W && x.Y + 0.5f < y.Y + y.H && y.Y + 0.5f < x.Y + x.H, $"{name}: {x.Key} and {y.Key}");
+        }
+    }
+
+    // 0.15's log: FM gave none of the KNVB Beker's 27 ties a day; its fixtures have them, day by day
+    [Fact]
+    public void ATieNotPlayedYetGetsItsDayFromTheFixtures()
+    {
+        var q = new CompTie { Home = new("Hoek"), Away = new("Blauw Geel '38") };
+        CompGame G(string a, string b, string day, bool over = false) => new() { Home = new(a), Away = new(b), Day = day, Time = "20:00", Over = over, Round = "First Round" };
+        CompSitePlan.Dated(q, new[] { G("Hoek", "HBS", "24/10/2033"), G("Hoek", "Blauw Geel '38", "1/9/2033", true), G("Hoek", "Blauw Geel '38", "25/10/2033") });
+        Assert.Equal(("25/10/2033", "20:00"), (q.Day, q.Time));
+        Assert.Equal("First Round", CompSitePlan.Called(new[] { q }, new[] { G("Hoek", "Blauw Geel '38", "25/10/2033") }));
+        Assert.Equal("", CompSitePlan.Called(new[] { q }, new[] { G("Hoek", "HBS", "25/10/2033") }));
+    }
+
+    [Fact]
+    public void YourPlaceInTheRoundIsSaid()
+    {
+        CompFacts F(CompTie q, string yours = "") { var f = new CompFacts { Yours = yours }; var r = new CompRound(); r.Ties.Add(q); f.Rounds.Add(r); return f; }
+        CompTie Q(bool ours, bool home, bool over, int won) => new() { Home = new("A"), Away = new("B"), Ours = ours, HomeIsOurs = home, Over = over, Won = (sbyte)won };
+        Assert.Equal("enter in the Second Round, 30 Nov", CompTiesPlan.Yours(F(Q(false, false, false, 0), "Enter in the Second Round, 30 Nov")));
+        Assert.Equal("are through", CompTiesPlan.Yours(F(Q(true, true, true, 1))));
+        Assert.Equal("are through", CompTiesPlan.Yours(F(Q(true, false, true, -1))));
+        Assert.Equal("are out", CompTiesPlan.Yours(F(Q(true, false, true, 1))));
+        Assert.Equal("", CompTiesPlan.Yours(F(Q(true, true, false, 0), "Enter in the First Round")));
+    }
+
+    // A tie with a side nobody can name (a replay still to be played) is FM's to show
+    [Fact]
+    public void ARoundWithAnUnknownSideIsLeftToFm()
+    {
+        var f = Comps.Rounds().First().Item2.F;
+        Assert.True(CompTiesPlan.Can(f));
+        f.Rounds[0].Ties[3].Away = new Named();
+        Assert.False(CompTiesPlan.Can(f));
+    }
+
+    [Fact]
+    public void ResultsAreTheLatestDaysFirstWithoutTheTiesShown()
+    {
+        var f = Comps.Rounds().Single(r => r.Item1 == "late").Item2.F;
+        f.Games.Add(new CompGame { Home = new("Roda JC Kerkrade"), Away = new("FC Twente"), Score = "3 - 1", Over = true, Day = "7/2/2034" });
+        Assert.Equal(new[] { "18/1/2034", "17/1/2034", "30/11/2033" }, CompTiesPlan.Played(f).Select(d => d.Day));
+    }
+
+    // Where FM has no figures of a stage alone (the Champions League in 0.15), each team's last and next match take the room
+    [Fact]
+    public void EachTeamsLastAndNextMatchAreFound()
+    {
+        var t = Comps.Tables().Single(x => x.Item1 == "near").Item2;
+        Assert.True(CompTablePlan.Nears(t.F));
+        var team = t.F.Table[0].Team;
+        Assert.True(CompTablePlan.Match(t.F, team, true).Over);
+        Assert.False(CompTablePlan.Match(t.F, team, false).Over);
+        t.F.Games.Clear();
+        Assert.False(CompTablePlan.Nears(t.F));
+    }
 }

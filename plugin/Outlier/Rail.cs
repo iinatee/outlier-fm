@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FM.UI;
 using HarmonyLib;
 using SI.Bindable;
+using SI.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -382,9 +383,20 @@ internal static class Rail
         int up = 0;
         for (var e = part; e != null && b == null && up < 8; e = e.hierarchy.parent, up++) b = e.TryCast<SIButton>();
         b ??= Under(part, 0);
-        if (b == null) return false;
-        b.Submit();
-        return true;
+        if (b != null) { b.Submit(); return true; }
+        // A tab with pages of its own under it (Stats, Stages, About) is a drop-down of FM's, not a button. A click on it sends its own events, which
+        // open the tab's first page, and only the mouse over it opens its list (SIDropdown.HandleClick; "All stats" did nothing in 0.15)
+        for (var e = part; e != null; e = e.hierarchy.parent)
+        {
+            if (e.TryCast<SIDropdown>() is { } d)
+            {
+                if (d.LeftClickEvents == null) return false;
+                GameSubsystems.Get<UIEventQueue>().QueueEvents(d.LeftClickEvents);
+                return true;
+            }
+            if (e.Pointer == _tabs?.Pointer) break;
+        }
+        return false;
     }
     private static SIButton Under(VisualElement e, int d)
     {

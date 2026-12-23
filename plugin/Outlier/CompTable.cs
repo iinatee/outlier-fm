@@ -25,7 +25,7 @@ internal static class CompTable
 {
     private const string Part = "comptable", Block = "BindingExpect_StagesBlock";
     private const float HoldCap = 1.2f, FirstAt = 0.2f, DataBy = 0.6f, StageBy = 1.2f, Cap = 2f, Gone = 20f, Pause = 0.12f, Every = 0.25f;
-    private const int Kept = 6, Days = 4;
+    private const int Kept = 6, Days = 4, CupDays = 8, Enough = 90, Round = -1;      // Round: FM's number of the view that is a cup's round of ties
 
     // A table: one stage in one view
     private sealed class Reading
@@ -39,6 +39,8 @@ internal static class CompTable
         public readonly Dictionary<CompRow, string> Forms = new();
         public readonly Dictionary<int, List<(Named Who, double Value)>> Figures = new();
         public readonly HashSet<int> FiguresIn = new();
+        public readonly List<CompSite.Tie> Ties = new(); public string Entry = ""; public bool Enters;   // of a round of ties (view -1)
+        public bool Cup => View == Round;
         public ClubAsk.Place At; public readonly List<ClubAsk.Place> More = new();
         public void End() => A.End();
     }
@@ -49,6 +51,7 @@ internal static class CompTable
         public TypedValue Comp; public float From; public bool Final;
         public readonly List<List<CompGame>> Lists = new(); public bool In;
         public readonly List<ClubAsk.Place> At = new();
+        public bool Far; public readonly List<Action> On = new(); public readonly List<string> Said = new();   // Far: a cup's rounds are weeks apart; On: where the days stopped
     }
 
     private static readonly ClubWatch Watch = new("ElementBindingRoot", "comp", Block, Ours);
@@ -344,7 +347,7 @@ internal static class CompTable
         if (!_shown && now - _openedAt > StageBy + 0.5f) LeaveToFm($"FM's tile did not take the room ({_tile.layout.width:0} x {_tile.layout.height:0}, its frame {_head.hierarchy.parent.contentRect.width:0} wide): its page left as it is");
     }
 
-    private static bool Can(Reading r) => r.Type == 2 && r.Rows && CompSitePlanNamed(r.T.F) && CompTablePlan.Can(r.T.F);
+    private static bool Can(Reading r) => r.Cup ? r.Type is 0 or -1 && r.Rows && CompTiesPlan.Can(r.T.F) : r.Type == 2 && r.Rows && CompSitePlanNamed(r.T.F) && CompTablePlan.Can(r.T.F);
     private static bool CompSitePlanNamed(CompFacts f) => f.Table.Count(q => q.Team.Is) > 1;
 
     // The table of what is chosen, or FM's own part
@@ -354,7 +357,7 @@ internal static class CompTable
         _r?.End(); _r = null;
         if (now - _startAt > 5f) { _starts = 0; _startAt = now; }
         if (++_starts > 40) { LeaveToFm("FM's choice does not come to rest: its page left as it is"); return; }
-        if (_stage == null || double.IsNaN(_view) || _view < 0 || _view > 3) return;
+        if (_stage == null || double.IsNaN(_view) || _view < Round || _view > 3) return;
         int view = (int)_view;
         var known = Seen.FirstOrDefault(q => q.View == view && Same(q.Stage, _stage) && q.This == ThisSeason);
         if (known != null) { _r = known; _r.T.Nations = _nations; _next = Start(_stage, view, ThisSeason, now); }
@@ -383,6 +386,15 @@ internal static class CompTable
         if (ClubOurs.Team != null) a.Named(ClubOurs.Team, "", f.Us);
         a.Text(stage, "Name", s => r.Name = s);
         a.Num(stage, "StageType", n => r.Type = (int)n);
+        if (r.Cup)
+        {
+            r.Index = -2;
+            a.Text(stage, "StageName", s => { if (r.Name == "") r.Name = s; }, false);
+            CompSite.Read(a, stage, "CupTies", r.Ties, () => r.Rows = true);
+            a.Ask(_comp, "TeamEntryInfo.PropertyValue", v => r.Enters = ClubAsk.Yes(v), false);
+            a.Words(_comp, "TeamEntryInfo.DisplayValue", s => r.Entry = s, false);
+            return r;
+        }
         a.List(stage, "LeagueTable", rows =>
         {
             r.Rows = true; f.Table.Clear(); r.Forms.Clear();
@@ -467,26 +479,44 @@ internal static class CompTable
         }
         Games("PreviousFixtures", plain); Games("CurrentFixtures", plain);
         // FM gives a day at a time: from its latest and its next on, day by day as its own arrows do, as long as the days are of one round
-        void Follow(string first, string step, bool list)
+        void Follow(string first, string step, bool list, bool back)
         {
             void Day(TypedValue date, int n, int from)
             {
                 int day = CompTablePlan.Days(ClubRead.Day(ClubAsk.Str(date)));
-                if (day == 0 || from != 0 && Math.Abs(day - from) > CompTablePlan.Apart) return;
+                m.Said.Add(CompSitePlan.Date(ClubRead.Day(ClubAsk.Str(date))));
+                if (day == 0 || day == from) return;
+                if (from != 0 && !m.Far && Math.Abs(day - from) > CompTablePlan.Apart) { if (back) m.On.Add(() => Day(date, n, 0)); return; }
                 var at = PlaceOf(comp, no, ("date", date));
                 m.At.Add(at);
                 if (list) Games("Fixtures", at);
                 list = true;
-                if (n >= Days) return;
+                if (n >= (m.Far ? CupDays : Days)) { if (!m.Far) m.On.Add(() => Step(n)); return; }
+                if (m.Lists.Sum(l => l.Count) >= Enough) return;
+                Step(n);
+                void Step(int n)
+                {
                 bool once = false;
                 m.A.Ask(comp, step + ".PropertyValue", v => { if (once || v.Get() == null && ClubAsk.Str(v) == "") return; once = true; Day(Fm.Rewrap(v) ?? v, n + 1, day); }, true, at);
+                }
             }
             bool begun = false;
             m.A.Ask(comp, first + ".PropertyValue", v => { if (begun || ClubAsk.Str(v) == "") return; begun = true; Day(Fm.Rewrap(v) ?? v, 0, 0); }, true, plain);
         }
-        Follow("CurrentFixturesDate", "FixturesNextDateFromSelectedDate", false);
-        Follow("PreviousFixturesDate", "FixturesPreviousDateFromSelectedDate", false);
+        Follow("CurrentFixturesDate", "FixturesNextDateFromSelectedDate", false, false);
+        Follow("PreviousFixturesDate", "FixturesPreviousDateFromSelectedDate", false, true);
         return m;
+    }
+
+    // A cup's page has the rounds before this one beside it: on from where the days stopped
+    private static void Further(Matches m)
+    {
+        if (m == null || m.Far) return;
+        m.Far = true;
+        if (m.On.Count == 0) return;
+        m.Final = false; m.From = Time.realtimeSinceStartup;
+        foreach (var on in m.On.ToArray()) on();
+        m.On.Clear();
     }
 
     // ---- what follows from the answers ---------------------------------------------------------------------------------------------------------------------
@@ -502,9 +532,11 @@ internal static class CompTable
         }
         if (r.Final) return;
         if (!(r.Rows && r.Type >= 0 && r.Index != -3) && now - r.From < StageBy) return;
-        if (!r.A.Settled(now, r.Rows && CompSitePlanNamed(r.T.F), Cap)) return;
+        if (!r.A.Settled(now, r.Rows && (r.Cup ? r.Ties.Any(q => q.T.Home.Is) : CompSitePlanNamed(r.T.F)), Cap)) return;
+        if (r.Cup) Whole(r);
         r.Final = r.T.F.Settled = true; r.A.Version++;
         if (r == _r && Can(r)) Keep(r);
+        if (r.Cup) { if (_said++ < 12) Note($"'{r.Name}' of kind {r.Type}, a round of ties: all in after {(now - r.From) * 1000:0} ms ({r.A.Count} asks; {r.Ties.Count} ties, {r.Ties.Count(q => q.Day != "")} with a day of their own, {r.Ties.Count(q => q.T.Day != "")} with one in all, {r.Ties.Count(q => q.T.Over)} over; you: '{r.Entry}'; not answered: {r.A.Missing})"); return; }
         if (_said++ < 12)
             Note($"'{r.Name}' of kind {r.Type}, view {r.View}{(r.This ? "" : ", another season")}: all in after {(now - r.From) * 1000:0} ms ({r.A.Count} asks; {r.T.F.Table.Count} teams{(r.T.Nations ? " with nations" : "")}, zones {string.Join(", ", r.T.F.Zones.Select(z => z.Id + " " + z.Name))}; "
                 + $"figures of stage {r.Index} of {(r.Stages.Count == 0 ? "none named" : string.Join(", ", r.Stages[0].Select(s => s.Index + " " + s.Name)))}: {string.Join(", ", r.Figures.Select(q => q.Key + " " + q.Value.Count + " teams"))}, {(Has(r) ? "shown" : "left out")}; "
@@ -514,7 +546,7 @@ internal static class CompTable
     {
         if (m.Final || !m.A.Settled(now, m.In, Cap)) return;
         m.Final = true; m.A.Version++;
-        if (_pages < 6) Note($"matches: all in after {(now - m.From) * 1000:0} ms ({m.A.Count} asks; {string.Join(" + ", m.Lists.Select(l => l.Count))} by FM's days; not answered: {m.A.Missing})");
+        if (_pages < 6) Note($"matches: all in after {(now - m.From) * 1000:0} ms ({m.A.Count} asks; {string.Join(" + ", m.Lists.Select(l => l.Count))} by FM's days {string.Join(", ", m.Said)}; not answered: {m.A.Missing})");
     }
 
     // Has FM the figures of this table's teams, and of no others?
@@ -523,6 +555,17 @@ internal static class CompTable
     private static void Whole(Reading r)
     {
         var t = r.T; var f = t.F;
+        f.Games.Clear();
+        if (_m != null) f.Games.AddRange(CompSitePlan.Once(_m.Lists.SelectMany(l => l)));
+        if (r.Cup)
+        {
+            var round = new CompRound { In = r.Rows };
+            foreach (var q in r.Ties) if (CompSite.Whole(q, f)) round.Ties.Add(q.T);
+            round.Name = r.Name != "" ? r.Name : CompSitePlan.Called(round.Ties, f.Games) is { Length: > 0 } called ? called : "This round";
+            f.Rounds.Clear(); f.Rounds.Add(round);
+            f.Yours = r.Enters && r.This ? CompSitePlan.Entry(r.Entry) : "";
+            return;
+        }
         if (r.Final) f.Table.RemoveAll(q => !q.Team.Is);
         if (f.Table.All(q => q.Pos > 0)) f.Table.Sort((x, y) => x.Pos.CompareTo(y.Pos));
         t.Data = r.Index >= -1 && (Has(r) || !r.Final && r.FiguresIn.Count < Types.Length);
@@ -534,6 +577,7 @@ internal static class CompTable
             double Of(int type) => r.Figures.TryGetValue(type, out var l) ? l.FirstOrDefault(x => x.Who.Name == q.Team.Name) is { Who: not null } hit ? hit.Value : double.NaN : double.NaN;
             q.Xg = Of(54); q.Xga = Of(55); q.Ball = Of(28);
         }
+        t.Near = !t.Data && r.This && r.View == 0 && CompTablePlan.Nears(f);
         t.Form = r.This && (!r.Final || r.Forms.Count > 0);
     }
 
@@ -548,30 +592,39 @@ internal static class CompTable
     private static void Paint(float now)
     {
         // the lists: with all of a round in, or what there is once the table is there
-        if (_m != null && _builtM != _m.A.Version && !_lists.Busy && (_m.Final || now - _m.From > DataBy))
+        bool cup = _r is { Cup: true } && Can(_r);
+        if (_r is { Cup: true, This: true }) Further(_m);
+        int lists0 = _m == null ? -1 : _m.A.Version * 2 + (cup ? 1 : 0);
+        if (_m != null && _builtM != lists0 && !_lists.Busy && !_changed && (_m.Final && !(_r is { Cup: true, Final: false } && !cup) || now - _m.From > DataBy))
         {
-            _builtM = _m.A.Version;
+            _builtM = lists0;
             Games.Fixtures = Rail.HasTab("Fixtures", 2);
             Games.F.GamesIn = _m.In; Games.F.Games.Clear(); Games.F.Games.AddRange(CompSitePlan.Once(_m.Lists.SelectMany(l => l)));
+            Games.F.Rounds.Clear();
+            if (cup) Games.F.Rounds.AddRange(_r.T.F.Rounds);
             if (_r != null) Games.F.Us = _r.T.F.Us;
-            _lists.Show(CompTablePlan.Lists(Games, _sideW, _sideH));
+            _lists.Show(cup ? CompTiesPlan.Results(Games, _sideW, _sideH) : CompTablePlan.Lists(Games, _sideW, _sideH));
         }
         bool lists = _lists.Pump(_shown ? 1 : 3) && _builtM >= 0;
         // FM's own part: what is chosen is no table of Outlier's, or it is not known in time
-        bool fm = _r == null ? !_changed && (_stage != null && !double.IsNaN(_view) || now - _openedAt > 0.7f) : _r.Type >= 0 && _r.Type != 2 || _r.Rows && _r.T.F.Table.Count == 0 && _r.A.AllIn || _r.Final && !Can(_r) || !Can(_r) && now - _r.From > StageBy;
+        bool fm = _r == null ? !_changed && (_stage != null && !double.IsNaN(_view) || now - _openedAt > 0.7f) : _r.Type >= 0 && _r.Type != (_r.Cup ? 0 : 2) || _r.Rows && (_r.Cup ? _r.Ties.Count : _r.T.F.Table.Count) == 0 && _r.A.AllIn || _r.Final && !Can(_r) || !Can(_r) && now - _r.From > StageBy;
+        if (_r is { Cup: true } && !fm && _built < 0) Whole(_r);
         if (fm) { Turn(false); Done(now, lists, "FM's own view"); return; }
         if (_r == null || !Can(_r)) return;
         bool first = _built < 0 && !_r.Final;
         if (first && (now - _r.From < FirstAt || _r.Index == -3 || _r.Index >= -1 && !Has(_r)) && now - _r.From < DataBy) return;
-        if (_built != _r.A.Version && !_table.Busy && (_built < 0 || now - _drawnAt >= Pause))
+        // last and next match stand in the table, a tie's day comes from the matches: drawn again when those are in
+        if (first && _m is { Final: false } && now - _r.From < DataBy && (_r.Cup || !_r.T.Data)) return;
+        int drawn = _r.A.Version * 1000 + (_m?.A.Version ?? 0) % 1000;
+        if (_built != drawn && !_table.Busy && (_built < 0 || now - _drawnAt >= Pause))
         {
-            _built = _r.A.Version; _drawnAt = now;
+            _built = drawn; _drawnAt = now;
             Whole(_r);
-            _table.Show(CompTablePlan.Table(_r.T, _tw, _th));
+            _table.Show(_r.Cup ? CompTiesPlan.Ties(_r.T, _tw, _th) : CompTablePlan.Table(_r.T, _tw, _th));
         }
         if (!_table.Pump(_shown && _mine ? 2 : 5) || _built < 0) return;
         Turn(true);
-        Done(now, lists, $"{_r.T.F.Table.Count} teams");
+        Done(now, lists, _r.Cup ? $"{_r.Ties.Count} ties" : $"{_r.T.F.Table.Count} teams{(_r.T.Near ? ", last and next matches" : "")}");
     }
 
     private static void Turn(bool mine)

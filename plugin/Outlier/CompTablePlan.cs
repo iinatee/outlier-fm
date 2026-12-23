@@ -14,6 +14,7 @@ internal sealed class TableFacts
 {
     public readonly CompFacts F = new();       // the table, its zones, the matches, your team
     public bool Nations, Form, Data;           // the columns it has: whose table it is, and what FM could say
+    public bool Near;                          // no figures, but each team's last and next match (its F.Games): they take that room
     public bool Fixtures;                      // FM's own page of fixtures can be opened from here
 }
 
@@ -95,10 +96,20 @@ internal static class CompTablePlan
     }
 
     // Where each column stands, on a table as wide as drawn. Without a team's figures the others share the room
-    internal sealed class Columns { public float Name, NameW, Fate, Nation, Pld, W, D, L, For, Ag, Gd, Pts, Form, Bar, Xg, Xga, Xgd, Ball, Step; }
+    internal sealed class Columns { public float Name, NameW, Fate, Nation, Pld, W, D, L, For, Ag, Gd, Pts, Form, Bar, Xg, Xga, Xgd, Ball, Step, Last, Next; }
     internal static Columns Where(TableFacts t, float w)
     {
-        float k = w / DrawnW, from = t.Nations ? 430 : 400, wide = t.Data ? 1 : 1.5f;
+        float k = w / DrawnW;
+        if (t.Near && !t.Data)
+        {
+            bool kept = t.F.Table.Any(r => r.Fate != ""); float to = (t.Nations ? 314 : 404) * k;
+            return new Columns
+            {
+                Name = 106, Fate = to - 30, NameW = to - 106 - (kept ? 34 : 0), Nation = 318 * k, Pld = 412 * k, W = 456 * k, D = 500 * k, L = 544 * k, For = 592 * k, Ag = 640 * k, Gd = 690 * k, Pts = 752 * k,
+                Form = 822 * k, Step = 36, Last = 960 * k, Next = 1194 * k,
+            };
+        }
+        float from = t.Nations ? 430 : 400, wide = t.Data ? 1 : 1.5f;
         float X(float x) => (from + (x - 430) * wide) * k;
         bool fate = t.F.Table.Any(r => r.Fate != "");
         float nation = 330 * k, end = (t.Nations ? 326 : from - 10) * k;
@@ -124,6 +135,12 @@ internal static class CompTablePlan
         foreach (var (x, s) in new[] { (c.Pld, "Pld"), (c.W, "W"), (c.D, "D"), (c.L, "L"), (c.For, "For"), (c.Ag, "Ag"), (c.Gd + 4, "GD"), (c.Pts, "Pts") }) Head(x - 4, c.Step + 4, s);
         if (t.Form) Head(c.Form, 60, "Form", -1);
         if (t.Data) foreach (var (x, s) in new[] { (c.Xg, "xG"), (c.Xga, "xG against"), (c.Xgd, "xG diff."), (c.Ball, "Possession") }) Head(x - 30, 86, s);
+        bool near = t.Near && !t.Data;
+        if (near)
+        {
+            Head(c.Last, 100, "Last match", -1); Head(c.Next, 100, "Next match", -1);
+            foreach (float x in new[] { c.Last, c.Next }) top.Add(new Bx { X = x - 14, Y = 4, W = 1, H = Heads - 4, Fill = Edge });
+        }
         int n = f.Table.Count;
         float row = Math.Min(44, (h - Heads - Key) / n);
         var by = t.Data ? new[] { f.Table.Select(r => r.Xg).ToArray(), f.Table.Select(r => r.Xga).ToArray(), f.Table.Select(Diff).ToArray(), f.Table.Select(r => r.Ball).ToArray() } : null;
@@ -163,6 +180,24 @@ internal static class CompTablePlan
                 chip.Add(new Bx { W = d, H = dh, Text = r.Form[k].ToString(), Size = 10.5f, Ink = White, Bold = true, Align = 0 });
             }
         }
+        if (t.Near && !t.Data)
+        {
+            foreach (float x in new[] { c.Last, c.Next }) b.Add(new Bx { X = x - 14, W = 1, H = row, Fill = Edge });
+            if (Match(t.F, r.Team, true) is { } was)
+            {
+                bool home = was.Home.Name == r.Team.Name;
+                At(b, c.Last, mid, 40, Theirs(was.Score, home), z, White, true);
+                Side(c.Last + 42, home ? was.Away : was.Home, home, c.Next - 24 - c.Last - 42);
+            }
+            if (Match(t.F, r.Team, false) is { } next) { bool home = next.Home.Name == r.Team.Name; Side(c.Next, home ? next.Away : next.Home, home, b.W - 14 - c.Next); }
+            void Side(float x, Named who, bool home, float w)
+            {
+                w = Math.Min(w, 184);
+                Badge(b, x, mid, badge, who);
+                Club(b, x + 24, mid, w - 24 - 20, who, z, t.F.IsUs(who), -1, Num);
+                At(b, x + w - 16, mid, 16, home ? "H" : "A", 11.5f, Mute, false, 0);
+            }
+        }
         if (by == null) return;
         b.Add(new Bx { X = c.Bar, W = 1, H = row, Fill = Edge });
         Cell(c.Xg, 56, One(r.Xg), Heat(r.Xg, by[0], false), true);
@@ -170,6 +205,27 @@ internal static class CompTablePlan
         Cell(c.Xgd, 56, One(Diff(r), true), Heat(Diff(r), by[2], false), true);
         Cell(c.Ball, 56, double.IsNaN(r.Ball) ? "-" : r.Ball.ToString("0", Inv) + "%", Heat(r.Ball, by[3], false), true);
     }
+
+    // A team's latest match, or its next
+    internal static CompGame Match(CompFacts f, Named team, bool over)
+    {
+        CompGame hit = null; int at = 0;
+        foreach (var g in f.Games)
+        {
+            if (g.Over != over || g.Day == "" || !g.Home.Is || !g.Away.Is || g.Home.Name != team.Name && g.Away.Name != team.Name) continue;
+            int day = Days(g.Day);
+            if (hit == null || (over ? day > at : day < at)) { hit = g; at = day; }
+        }
+        return hit;
+    }
+    // Do the matches say enough to give them columns: the next or the last one of at least two teams in three
+    internal static bool Nears(CompFacts f)
+    {
+        var all = f.Table.Where(r => r.Team.Is).ToList();
+        return all.Count > 0 && new[] { true, false }.Any(over => all.Count(r => Match(f, r.Team, over) != null) * 3 >= all.Count * 2);
+    }
+    // "3 - 1" as the away side has it: "1 - 3"
+    private static string Theirs(string score, bool home) { var p = (score ?? "").Split(" - "); return home || p.Length != 2 ? Or(score) : p[1] + " - " + p[0]; }
 
     // ---- the matches beside it -------------------------------------------------------------------------------------------------------------------
 
