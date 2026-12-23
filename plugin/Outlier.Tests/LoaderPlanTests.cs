@@ -7,8 +7,8 @@ public class LoaderPlanTests
 {
     [Fact] public void The_ball_starts_at_the_first_player_and_ends_in_the_net()
     {
-        var a = LoaderPlan.Of(0f); Assert.Equal((14f, 60f, 0f), (a.X, a.Y, a.Show));
-        a = LoaderPlan.Of(LoaderPlan.Goal + 0.01f); Assert.Equal(158f, a.X, 0.01f); Assert.Equal(44f, a.Y, 0.01f); Assert.Equal(3, a.Leg); Assert.Equal(1f, a.Along);
+        var a = LoaderPlan.Of(0f); Assert.Equal((32f, 60f, 0f), (a.X, a.Y, a.Show));
+        a = LoaderPlan.Of(LoaderPlan.Goal + 0.01f); Assert.Equal(134f, a.X, 0.01f); Assert.Equal(42f, a.Y, 0.01f); Assert.Equal(3, a.Leg); Assert.Equal(1f, a.Along);
         Assert.InRange(a.Ring, 0.001f, 0.1f);
     }
 
@@ -36,5 +36,5 @@ public class LoaderPlanTests
     }
 
     [Theory] [InlineData(float.NaN)] [InlineData(-1f)] [InlineData(float.PositiveInfinity)]
-    public void Odd_times_are_the_start(float t) => Assert.Equal(14f, LoaderPlan.Of(t).X);
+    public void Odd_times_are_the_start(float t) => Assert.Equal(32f, LoaderPlan.Of(t).X);
 }

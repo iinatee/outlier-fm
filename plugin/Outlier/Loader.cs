@@ -16,7 +16,7 @@ internal static class Loader
 {
     public static bool On = true;   // [Views] LoadingAnimation
     public const float Delay = 0.25f;
-    private const float FadeFor = 0.2f, LookEvery = 0.25f;
+    private const float FadeFor = 0.2f, LookEvery = 0.25f, BallR = 5.4f;
     public const string Slot = "OlrLoader";   // the empty element in FM's loading templates (loading.py)
 
     private sealed class One
@@ -59,7 +59,7 @@ internal static class Loader
             float h = 1.6f * k;
             var l = Part(o.Moves, LoaderPlan.X[i] * k, LoaderPlan.Y[i] * k - h / 2f, LoaderPlan.Length(i) * k, h, true);
             var s = o.Lines[i] = l.style;
-            s.backgroundColor = i == LoaderPlan.Passes - 1 ? new Color(Pop.r, Pop.g, Pop.b, 0.8f) : new Color(Line.r, Line.g, Line.b, 0.8f);
+            s.backgroundColor = i == LoaderPlan.Passes - 1 ? new Color(Pop.r, Pop.g, Pop.b, 0.8f) : new Color(White.r, White.g, White.b, 0.8f);
             s.transformOrigin = new StyleTransformOrigin(new TransformOrigin(new Length(0f), new Length(h / 2f)));
             s.rotate = new StyleRotate(new Rotate(new Angle(LoaderPlan.Angle(i), AngleUnit.Degree)));
             s.scale = Sx(0f);
@@ -67,8 +67,8 @@ internal static class Loader
         // the players over the lines, the ball over the players
         var men = Part(box, 0, 0, width, LoaderPlan.H * k);
         KeyFindings.Paint(men, (p, _) => { for (int i = 0; i < 4; i++) Disc(p, LoaderPlan.X[i] * k, LoaderPlan.Y[i] * k, 4f * k, i == 3 ? Pop : Man); }, o.Keep);
-        float r = 17f * k, b = 6.4f * k;
-        o.Ring = Part(box, 164f * k - r, 44f * k - r, 2 * r, 2 * r, true);
+        float r = 12f * k, b = BallR * k;
+        o.Ring = Part(box, 134f * k - r, 42f * k - r, 2 * r, 2 * r, true);
         o.SRing = o.Ring.style; o.SRing.opacity = 0f;
         KeyFindings.Paint(o.Ring, (p, _) => { p.strokeColor = Pop; p.lineWidth = 1.5f * k; p.BeginPath(); p.Arc(new Vector2(r, r), r - k, Angle.Degrees(0f), Angle.Degrees(360f)); p.Stroke(); }, o.Keep);
         o.Ball = Part(box, 0, 0, 2 * b, 2 * b, true);
@@ -120,7 +120,7 @@ internal static class Loader
         foreach (var e in at)
         {
             if (e.hierarchy.childCount > 0) { made++; continue; }
-            Into(e, e.ClassListContains("olr-loader-large") ? 308f : e.ClassListContains("olr-loader-small") ? 132f : 220f, true);
+            Into(e, e.ClassListContains("olr-loader-large") ? 245f : e.ClassListContains("olr-loader-small") ? 105f : 180f, true);
             made++;
         }
         if (made > 0 && _notes++ < 12) Out.Line($"loader: {made} on #{screen.name}");
@@ -180,7 +180,7 @@ internal static class Loader
         if (a.X != o.X || a.Y != o.Y)
         {
             o.X = a.X; o.Y = a.Y;
-            o.SBall.translate = new StyleTranslate(new Translate(new Length((a.X - 6.4f) * o.K), new Length((a.Y - 6.4f) * o.K)));
+            o.SBall.translate = new StyleTranslate(new Translate(new Length((a.X - BallR) * o.K), new Length((a.Y - BallR) * o.K)));
             o.SBall.rotate = new StyleRotate(new Rotate(new Angle(a.Turn % 360f, AngleUnit.Degree)));
         }
         if (a.Ring != o.RingAt)
@@ -193,7 +193,7 @@ internal static class Loader
     }
 
     // ---- drawing, once ----
-    private static readonly Color Pop = Rgb(0xFF5FAE), Line = Rgb(0x9DB9DA), Man = Rgb(0x6F89A8), White = Rgb(0xE3E8EE), Ink = Rgb(0x1D2632);
+    private static readonly Color Pop = Rgb(0xFF5FAE), Man = Rgb(0x9DB9DA), White = Rgb(0xE3E8EE), Ink = Rgb(0x1D2632), Grass = Rgb(0x1D4A3E), Mown = Rgb(0x235546);
     private static Color Rgb(uint c) => new((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1f);
     private static StyleScale Sx(float x) => new(new UnityEngine.UIElements.Scale(new Vector3(x, 1f, 1f)));
 
@@ -207,13 +207,28 @@ internal static class Loader
         return e;
     }
 
+    // The skin's own pitch green, mown in eight bands, and every line of a pitch at its true size (1.18 units to the metre).
+    // The goals alone are larger than life, or they would be lost at the small sizes.
     private static void Pitch(Painter2D p, float k)
     {
-        p.strokeColor = new Color(Line.r, Line.g, Line.b, 0.28f); p.lineWidth = Mathf.Max(1f, k);
-        Path(p, k, true, 4, 6, 164, 6, 164, 80, 4, 80); p.Stroke();
-        Path(p, k, false, 164, 20, 136, 20, 136, 68, 164, 68); p.Stroke();
-        p.strokeColor = White; p.lineWidth = 1.6f * k;
-        Path(p, k, false, 164, 32, 172, 32, 172, 56, 164, 56); p.Stroke();
+        p.fillColor = Grass; Path(p, k, true, 8, 2, 132, 2, 132, 82, 8, 82); p.Fill();
+        p.fillColor = Mown;
+        for (int i = 1; i < 8; i += 2) { float l = 8 + 15.5f * i; Path(p, k, true, l, 2, l + 15.5f, 2, l + 15.5f, 82, l, 82); p.Fill(); }
+        p.strokeColor = new Color(White.r, White.g, White.b, 0.5f); p.lineWidth = Mathf.Max(1f, k);
+        Path(p, k, true, 8.5f, 2.5f, 131.5f, 2.5f, 131.5f, 81.5f, 8.5f, 81.5f); p.Stroke();
+        Path(p, k, false, 70, 2.5f, 70, 81.5f); p.Stroke();
+        p.BeginPath(); p.Arc(new Vector2(70 * k, 42 * k), 10.8f * k, Angle.Degrees(0f), Angle.Degrees(360f)); p.ClosePath(); p.Stroke();
+        for (int side = 0; side < 2; side++)
+        {
+            float X(float x) => side == 0 ? x : LoaderPlan.W - x;
+            Path(p, k, false, X(8.5f), 18, X(27.5f), 18, X(27.5f), 66, X(8.5f), 66); p.Stroke();   // the penalty area
+            Path(p, k, false, X(8.5f), 31, X(14.5f), 31, X(14.5f), 53, X(8.5f), 53); p.Stroke();   // the goal area
+            // the arc before it: 10.8 round the penalty spot at 21, as far as it stands outside the area
+            p.BeginPath(); p.Arc(new Vector2(X(21) * k, 42 * k), 10.8f * k, Angle.Degrees(side == 0 ? -53f : 127f), Angle.Degrees(side == 0 ? 53f : 233f)); p.Stroke();
+        }
+        p.strokeColor = White; p.lineWidth = 1.4f * k;
+        Path(p, k, false, 8, 34, 3, 34, 3, 50, 8, 50); p.Stroke();
+        Path(p, k, false, 132, 34, 137, 34, 137, 50, 132, 50); p.Stroke();
     }
 
     private static void Path(Painter2D p, float k, bool close, params float[] xy)

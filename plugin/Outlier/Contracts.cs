@@ -166,7 +166,7 @@ internal static class Contracts
         _panel.Add(sv);
         _list = sv.contentContainer;
         _view = sv.contentViewport;
-        Loader.Wait(_list, "Reading the contracts…", 264f, false);   // 0.10.18; the rows' first drawing clears the list
+        Loader.Wait(_list, "Reading the contracts…", 210f, false);   // 0.10.18; the rows' first drawing clears the list
         _foot = new VisualElement();
         _foot.style.flexShrink = 0;
         _panel.Add(_foot);
