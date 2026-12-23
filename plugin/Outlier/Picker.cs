@@ -114,6 +114,9 @@ internal static class Picker
         public VisualElement Band, Body, Meas;
         public Label M115, M105, MHead;
         public readonly List<Sec> Secs = new();
+        public bool WithAll = true;             // Select all and Deselect all in the list itself
+        public float Foot;                      // its lower edge, in its host's units
+        public int On, Of;                      // graphs selected, and all
         public readonly Dictionary<IntPtr, Chip> ChipBy = new();
         public readonly Dictionary<string, Chip> ChipKey = new();
         public string BuiltSig, LayoutSig;
@@ -859,6 +862,8 @@ internal static class Picker
         // Area): a placed band is measured again only once something on screen has changed since it was last measured
         // where it is (the panel's version: every layout, style and hierarchy change); until then each step below would
         // find what that one did.
+        // 0.17: with the head as one block (HubHeader), Select all and Deselect all stand on its line, not in the list
+        if (p.WithAll == HubHeader.Slim) { p.WithAll = !HubHeader.Slim; p.BuiltSig = p.LayoutSig = null; p.PlaceVer = 0; }
         if (p.BandReady && p.LayoutSig != null && p.PlaceVer != 0 && p.PlaceVer == Ui.Ver(p.BandHost)) return;
         if (p.Page == null || p.Page.panel == null || p.BandHost == null || p.BandHost.panel == null)
         {
@@ -1033,7 +1038,7 @@ internal static class Picker
         top = Mathf.Max(top, cb.yMin + 4f * k);
         float rest = RestTop(p);
         if (float.IsNaN(rest)) return new Rect(0, 0, float.NaN, 0);
-        float bottom = rest - 6f * k;
+        float bottom = rest - (HubHeader.Slim ? 14f : 6f) * k;     // the block ends between the list and the graphs
         var hb = p.Host.worldBound;
         if (float.IsNaN(hb.width) || hb.width < 10) return new Rect(0, 0, float.NaN, 0);
         float left = hb.xMin, right = hb.xMax;
@@ -1049,6 +1054,7 @@ internal static class Picker
 
     private static float TabsBottom(P p)
     {
+        if (HubHeader.Slim) return float.NaN;    // in the top bar: the list starts under the head's line
         bool stale = p.Tabs == null || p.Tabs.Count == 0;
         if (!stale) foreach (var t in p.Tabs) if (t.panel == null) { stale = true; break; }
         if (stale) p.Tabs = HubTabs(p.BandHost);
@@ -1183,7 +1189,7 @@ internal static class Picker
     {
         var l = new List<(string, List<string>)>();
         foreach (var c in p.Cats) l.Add((c.Name, c.Items.Select(i => i.Short).ToList()));
-        l.Add((AllTitle, new List<string> { SelectAll, DeselectAll }));
+        if (p.WithAll) l.Add((AllTitle, new List<string> { SelectAll, DeselectAll }));
         return l;
     }
 
@@ -1212,7 +1218,7 @@ internal static class Picker
                 var arr = new float[nc];
                 for (int i = 0; i < names.Count; i++) arr[i % nc] = Mathf.Max(arr[i % nc], ChipW(p, names[i], font, snug));
                 float w = 2 * Bd + 2 * PadX + arr.Sum() + (nc - 1) * gap;
-                bool action = k == n - 1;
+                bool action = p.WithAll && k == n - 1;
                 w = Mathf.Max(w, 2 * Bd + 2 * PadX + HeadW(p, secs[k].Title, action ? total : names.Count));
                 cols.Add(arr);
                 secW[k] = w;
@@ -1245,9 +1251,12 @@ internal static class Picker
                 p.ChipKey[chip.Key] = chip;
             }
         }
-        var all = NewSec(p, AllTitle, true);
-        NewChip(p, all, SelectAll, 1);
-        NewChip(p, all, DeselectAll, 2);
+        if (p.WithAll)
+        {
+            var all = NewSec(p, AllTitle, true);
+            NewChip(p, all, SelectAll, 1);
+            NewChip(p, all, DeselectAll, 2);
+        }
         p.BuiltSig = p.NamesSig;
     }
 
@@ -1322,6 +1331,7 @@ internal static class Picker
         var bs = p.Band.style;
         float y = area.y + Mathf.Max(0f, (area.height - plan.Height) / 2f);
         bs.left = area.x; bs.top = y; bs.width = area.width; bs.height = plan.Height;
+        p.Foot = y + plan.Height;
         // the room left over goes to the visuals' columns alike (not the Select all box), so the sections fill the
         // band edge to edge with every column of a section the same width
         float colGap = plan.Snug ? SnugGap : ColGap, padL = plan.Snug ? SnugL : ChipPadL, padR = plan.Snug ? SnugR : ChipPadR;
@@ -1408,6 +1418,7 @@ internal static class Picker
             all += sec.Chips.Count;
             on += sec.Chips.Count(c => c.On);
         }
+        p.On = on; p.Of = all;
         if (act == null) return;
         string t = $"{on}/{all}";
         if (act.Count.text != t) act.Count.text = t;
@@ -1643,6 +1654,26 @@ internal static class Picker
         Sections.Forget(p.Grid);
         p.ListSig = null; p.Sig = null;
         if (_bulkNotes++ < 4) Note($"{p.Tab}: {(want ? "Select all" : "Deselect all")}: {done} of {asked} visuals turned {(want ? "on" : "off")} in {sw.Elapsed.TotalMilliseconds:0.0} ms");
+    }
+
+    // 0.17: Select all and Deselect all on the head's line (HubHeader)
+    internal static void Everything(bool want)
+    {
+        foreach (var p in ByGrid.Values) if (p.BandShown && p.BandReady) { Bulk(p, want, Time.realtimeSinceStartup); return; }
+    }
+
+    // The list of graphs of this page, if it is there: where it ends, from the top of the page's own frame, and what is selected
+    internal static bool OnShow(string tab, out float foot, out int on, out int of)
+    {
+        foot = 0f; on = of = 0;
+        if (tab == null) return false;
+        foreach (var p in ByGrid.Values)
+        {
+            if (p.Tab != tab || !p.BandShown || !p.BandReady || p.WithAll || p.BandHost?.panel == null) continue;
+            foot = p.BandHost.layout.y + p.Foot + 5f; on = p.On; of = p.Of;
+            return !float.IsNaN(foot);
+        }
+        return false;
     }
 
     // The narrow-screen strip (0.7.30): flips FM's switch from what the switch says.

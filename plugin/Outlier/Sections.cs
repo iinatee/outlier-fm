@@ -153,7 +153,11 @@ internal static class Sections
             }
         }
         var items = Items(st.Grid);
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+        {
+            if (TileRows.IsClear(st.Tab)) Picker.Run(st.Grid, st.Tab, now);     // 0.17: none selected: the list is what brings one back
+            return;
+        }
         // 0.7.81: worked out again only for another walk of the tiles or more of FM's group names (every 3 s it was done
         // again for the same tiles: a new string per title)
         if (!ReferenceEquals(items, st.SecItems) || st.CatOf.Count != st.SecCats)

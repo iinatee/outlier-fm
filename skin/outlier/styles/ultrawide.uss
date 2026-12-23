@@ -250,7 +250,7 @@
 
 /* room above the graphs for the list of visuals (Picker's band: a heading and three rows) */
 .olr-dh-scroll {
-  margin-top: 18px;
+  margin-top: 26px;
 }
 
 /* Each graph in a holder of its own that TileRows.cs places and sizes, so that together they fill the page whatever is selected

@@ -57,6 +57,8 @@ internal static class TileRows
         public Label None;
         public float W, H;
         public double MoveAt = -1, Lost;
+        public bool Fresh, Blank;                               // FM has our list and hasn't built from it yet; it was given none
+        public readonly List<(TypedValue Of, string Title, bool On)> Made = new();   // what the grid is being built from
     }
 
     private static readonly Dictionary<IntPtr, Grid> Grids = new();
@@ -199,9 +201,9 @@ internal static class TileRows
             {
                 if (s.Held != null) { if (s.Left <= 0 || now >= s.Until) Pass(s, now); }
                 else if (s.G.panel == null) { Gone.Add(p); continue; }
-                if (s.Cards.Count == 0) continue;
+                if (s.Cards.Count == 0 && !s.Blank) continue;
                 if (Size(s, out float w, out float h)) { s.Lost = 0; if (Math.Abs(w - s.W) > 0.6f || Math.Abs(h - s.H) > 0.6f) Arrange(s, false); }
-                else if (s.W == 0f && w > 100f)
+                else if (s.W == 0f && w > 100f && s.Cards.Count > 0)
                 {
                     // the grid stands on the page and the room round it can't be told: never a page of unplaced graphs
                     if (s.Lost == 0) s.Lost = now;
@@ -238,6 +240,8 @@ internal static class TileRows
             return;
         }
         else Note($"{s.Asked.Count} visuals, {late} without a title, held {held:0} ms: the grid is made ({why})");
+        s.Fresh = true;
+        s.Blank = Fm.N(list) == 0;
         _passing = true;
         try { s.G.SetList(list); }
         catch (Exception e) { Fault(e); }
@@ -299,16 +303,17 @@ internal static class TileRows
         if (!_on) return;
         try
         {
-            if (__instance == null || !Grids.TryGetValue(__instance.Pointer, out var s) || s.Asked.Count < 2) return;
+            if (__instance == null || !Grids.TryGetValue(__instance.Pointer, out var s)) return;
+            s.Made.Clear();
             var items = __instance.m_items;
             int n = items?.Count ?? 0;
+            // FM builds anew by itself from what stands there, the graphs that are switched off among them
+            if (!s.Fresh && n == s.Cards.Count) { foreach (var c in s.Cards) s.Made.Add((c.Of, c.Title, c.On)); return; }
             if (n != s.Asked.Count) return;
             var titles = new string[n];
             for (int i = 0; i < n; i++) titles[i] = s.Asked[i].Title;
             var places = TileOrder.Places(titles);
-            var asked = s.Asked.ToArray();
-            s.Asked.Clear();
-            for (int i = 0; i < n; i++) { s.Asked.Add(asked[places[i]]); items[i] = asked[places[i]].Of; }
+            for (int i = 0; i < n; i++) { var (of, title) = s.Asked[places[i]]; s.Made.Add((of, title, true)); items[i] = of; }
         }
         catch (Exception e) { Fault(e); }
     }
@@ -320,14 +325,15 @@ internal static class TileRows
         {
             if (__instance == null || !Grids.TryGetValue(__instance.Pointer, out var s)) return;
             s.Cards.Clear();
+            s.Fresh = false;
             if (s.None?.hierarchy.parent == null) s.None = null;        // it went with the rest when FM emptied its grid
             var lists = __instance.m_virtualisedLists;
             int n = lists?.Count ?? 0;
             for (int i = 0; i < n; i++)
             {
-                var of = i < s.Asked.Count ? s.Asked[i] : default;
+                var of = i < s.Made.Count ? s.Made[i] : (null, null, true);
                 var c = CardOf(lists[i], of.Of, of.Title);
-                c.On = true;
+                c.On = of.On;
                 s.Cards.Add(c);
             }
             Arrange(s, false);
@@ -419,7 +425,7 @@ internal static class TileRows
             c.Fades = move && !stood && seen;
             if (c.Moves) { c.Dx = was.X - to.X; c.Dy = was.Y - to.Y; c.Sx = was.W / to.W; c.Sy = was.H / to.H; }
             Put(c, c.Moves ? 0f : 1f);
-            if (c.Fades) st.opacity = 0f;
+            st.opacity = c.Fades ? 0f : StyleKeyword.Null;
             moves |= c.Moves || c.Fades;
         }
         foreach (var c in s.Cards)
