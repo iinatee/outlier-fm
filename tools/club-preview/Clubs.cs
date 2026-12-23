@@ -32,7 +32,7 @@ internal static class Clubs
         var f = new ClubFacts
         {
             Club = W("Roda JC Kerkrade", "crest"), Nation = W("Netherlands", "flag"), Founded = "1962", Status = "Professional", Reputation = "Worldwide", Finances = "Rich", Mood = "Fairly Determined",
-            Ground = "Parkstad Limburg Stadion", Holds = "19,979", Colour = 0xF2CF1D, Ours = true, League = W("Eredivisie", "i_ed"), Place = "2nd", Media = "3rd", Points = 18, Played = 6, Peers = "vs Eredivisie peers",
+            Ground = "Parkstad Limburg Stadion", Holds = "19,979", Colour = 0xF2CF1D, Ours = true, League = W("Eredivisie", "i_ed"), Place = "2nd", Media = "Predicted to finish 2nd", Points = 18, Played = 6, Peers = "vs Eredivisie peers",
             HonoursIn = true, SeasonOf = "2033/34", Older = true, InN = 9, InSum = "\u00a3243M", OutN = 58, OutSum = "\u00a3245M", Crowd = "19,412", Tickets = "14,870", Owner = "Enjoying life at the club", Training = "State of the art", Youth = "Superb", Business = "Extensive",
         };
         f.Kits[0] = new Kit { Back = 0xF2CF1D, Fore = 0x15181C }; f.Kits[1] = new Kit { Back = 0x23272E, Fore = 0xF2CF1D }; f.Kits[2] = new Kit { Back = 0xEDF0F4, Fore = 0x15181C };
@@ -88,7 +88,7 @@ internal static class Clubs
     {
         var f = Big();
         f.Club = W("Club Social y Deportivo Defensa y Justicia de Florencio Varela"); f.Nation = W("Bosnia and Herzegovina"); f.Ground = "Estadio Norberto \"Tito\" Tomaghello"; f.Mood = "Fairly Professional"; f.Media = "Mid-table";
-        f.Home = true; f.Colour = 0x0A1A4A; f.League = W("Liga Profesional de F\u00fatbol Argentino"); f.Owner = "Looking to sell"; f.Business = "Above average"; f.Training = "Below average"; f.Youth = "Below average"; f.OutSum = "\u00a31.25BN";
+        f.Home = true; f.Place = "18th"; f.Media = "Predicted to finish 18th"; f.Colour = 0x0A1A4A; f.League = W("Liga Profesional de F\u00fatbol Argentino"); f.Owner = "Looking to sell"; f.Business = "Above average"; f.Training = "Below average"; f.Youth = "Below average"; f.OutSum = "\u00a31.25BN";
         foreach (var m in f.Played11.Men) { m.P = W("Maximiliano Schwarzenbacher", (string)m.P.Ref); m.Shirt = "Schwarzenbacher"; m.Best = "Prog. passes"; m.Goals = 3; m.Assists = 1; }
         foreach (var l in f.Leaders) l.P = W("Maximiliano Schwarzenbacher"); foreach (var q in f.People) { q.P = W("Maximiliano Schwarzenbacher"); q.Line = "D/WB/M/AM (RLC), 23"; q.Big = "\u00a3112.5M"; }
         foreach (var q in f.In.Concat(f.Out)) { q.P = W("Maximiliano Schwarzenbacher"); q.Shown = "\u00a3105.75M"; }

@@ -709,7 +709,10 @@ internal static class ClubPage
         if (r.ExpNew != null) { e.Men.Clear(); e.Men.AddRange(r.ExpNew.Where(m => m.P.Is && m.In != 0)); r.ExpNew = null; }
         r.ExpStep = 3; f.ExpectedIn = true; e.Known = e.Men.Count > 0; r.A.Version++;
         Sides(r);
-        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(e.InShape == "" ? "no shape" : e.InShape)} with the ball, {(e.OutShape == "" ? $"no shape ({r.ExpOut?.Count ?? 0} men)" : e.OutShape)} without, average ratings of {e.Men.Count(m => m.Rating > 0)}, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}");
+        // Liverpool's last match in 0.13 had one pitch: how many men, and how many places without the ball, FM gave for it
+        var l = f.Played11;
+        string last = $"; last match: {r.Last?.Count ?? 0} men with the ball, {r.LastWithout?.Count ?? 0} without, {r.OutOf.Count(m => m.Out != 0)} of them with a place, {l.Men.Count(m => m.Out != 0)} of {l.Men.Count} found again";
+        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(e.InShape == "" ? "no shape" : e.InShape)} with the ball, {(e.OutShape == "" ? $"no shape ({r.ExpOut?.Count ?? 0} men)" : e.OutShape)} without, average ratings of {e.Men.Count(m => m.Rating > 0)}, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}" + last);
     }
     private static int _expNotes;
     private const string Report_ = "TeamReportExpectedTactic";
