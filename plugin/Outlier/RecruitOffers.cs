@@ -33,7 +33,7 @@ internal static class RecruitOffers
         public readonly List<OfferRule.Raw> All = new();
         public readonly Dictionary<(int, int), Prospect> Who = new();
         public readonly Dictionary<bool, List<TypedValue>> Listed = new();
-        public readonly HashSet<string> Rows = new();
+        public ClubAsk.Place Place;
         public readonly Purse Purse = new();
         public readonly Named Us = new() { Kind = 1 };
         public readonly List<string> Kinds = new();                // FM's numbers for a kind, a state and a way, for the log
@@ -98,7 +98,9 @@ internal static class RecruitOffers
     {
         _wantAt = -1f; _moved |= _stale; _stale = false;
         var r = _next = new Reading { From = now }; var a = r.A; var club = ClubOurs.Club; var p = r.Purse;
-        a.At = ClubAsk.PlaceOf(club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
+        // FM needs no names beside an ask for an offer. Those that have them are asked too, and count where the bare ones aren't answered:
+        // of the two kinds one went quiet for minutes after a Continue in Nathan's game (0.12.0, 04:49:56). A player's facts need them
+        r.Place = ClubAsk.PlaceOf(club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
         a.Named(club, "", r.Us, 1);
         RecruitRead.Cash(a, club, "TransferBudget", d => p.Transfer = d);
         RecruitRead.Wage(a, p, club, "RemainingWageBudgetWithText", "RemainingWageBudget", d => p.Wages = d);
@@ -107,17 +109,20 @@ internal static class RecruitOffers
         foreach (bool into in new[] { true, false })
         {
             bool way = into;
-            a.List(club, Of + (way ? "TransferActivityPlayerListIn" : "TransferActivityPlayerListOut"), rows => Rows(r, way, rows), most: 60);
+            string path = Of + (way ? "TransferActivityPlayerListIn" : "TransferActivityPlayerListOut");
+            a.List(club, path, rows => Rows(r, way, rows, null), most: 60);
+            a.List(club, path, rows => Rows(r, way, rows, r.Place), false, r.Place, 60);
         }
         RecruitRead.Cash(a, club, Of + "PendingRemainingTransferBudget", d => p.After = d);
         RecruitRead.Wage(a, p, club, Of + "PendingRemainingWageBudgetWithText", Of + "PendingRemainingWageBudget", d => p.WagesAfter = d);
     }
 
     // One of FM's two lists: players, each with the offers for them. A list that comes again with others in it is read afresh
-    private static void Rows(Reading r, bool into, List<TypedValue> rows)
+    private static void Rows(Reading r, bool into, List<TypedValue> rows, ClubAsk.Place at)
     {
         if (r.Listed.TryGetValue(into, out var was)) { if (!Alike(was, rows)) _again = true; return; }
         r.Listed[into] = rows;
+        r.A.At = at;
         for (int i = 0; i < rows.Count; i++)
         {
             List<TypedValue> had = null;
@@ -166,8 +171,10 @@ internal static class RecruitOffers
             p.Tag = p.P.Ref = man; p.Ours = own;
             a.Text(src, "Name", s => { if (s == "") return; p.P.Name = s; Out.AddPrivate(new[] { s }); });
             a.Ask(src, "Name", n => { p.P.Raw = n.AsString() ?? ""; p.Id = Faces.Id(p.P.Raw, ClubRead.Said(Fm.Text(p.P.Raw))) ?? ""; });
+            var how = a.At; a.At = r.Place;
             RecruitRead.Facts(a, src, p, own, false, s => RecruitRead.Sign(r.Purse, s));
             if (!own) RecruitRead.Clubs(a, src, p);
+            a.At = how;
         });
         a.Num(o, "TransferOfferStatus", n => { d.Code = (int)n; state = d.Code.ToString(Sheet.Inv); });
         a.Ask(o, "OfferRequiresResponse", v => d.Answer = ClubAsk.Yes(v));
