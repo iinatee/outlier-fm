@@ -200,6 +200,24 @@ internal static class OppPlan
         return (l, l, label, label);
     }
 
+    // The same with room for every word (the report's own page, 0.12): from the fullest wording to the shortest
+    private static readonly Dictionary<string, (string Lead, string Own)> Fuller = new()
+    {
+        ["Prog"] = ("Most progressive passes", "Progressive passes"), ["PossW"] = ("Most possession won", "Possession won"), ["Hdr"] = ("Most headers won", "Headers won"),
+    };
+    internal static string[] LeadSaid(string key, string label)
+    {
+        var w = Say(key, label);
+        return new[] { Fuller.TryGetValue(key ?? "", out var f) ? f.Lead : w.Lead, w.Lead, w.LeadShort }.Distinct().ToArray();
+    }
+    internal static string[] BestSaid(string key, string label, int pct)
+    {
+        var w = Say(key, label); string nth = " " + Nth(Math.Min(99, pct));
+        return new[] { (Fuller.TryGetValue(key ?? "", out var f) ? f.Own : w.Own) + nth, w.Own + nth, w.OwnShort + nth }.Distinct().ToArray();
+    }
+    internal static string[] KeySaid(IReadOnlyList<(Lead What, double Value)> of) =>
+        new[] { 1000f, 95f, 60f, 1f }.Select(w => Leads(of, w).Text).Where(t => t != "").Distinct().ToArray();
+
     // The line under a man in `width`: in full at 11, else at 10, else in short words
     internal static (string Text, float Size) LeadLine(string key, string label, float width) { var w = Say(key, label); return Fit(width, w.Lead, w.LeadShort); }
     internal static (string Text, float Size) BestLine(string key, string label, int pct, float width) { var w = Say(key, label); return Fit(width, $"{w.Own} {Nth(Math.Min(99, pct))}", $"{w.OwnShort} {Nth(Math.Min(99, pct))}"); }

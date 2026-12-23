@@ -174,7 +174,7 @@ internal sealed class ClubView
         Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
-        if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore);
+        if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic);
         if (b.Sig != null) s.Append('g').Append(b.Sig);
         if (b.Do != null) s.Append('d').Append(b.Do);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
@@ -206,7 +206,8 @@ internal sealed class ClubView
 
         if (b.Plate && b.Text != null) Plate(e, b);
         if (b.Art != null) Picture(e, ClubArt.Get(b.Art));
-        if (b.Shirt != null) Picture(e, ClubArt.Shirt(b.Shirt.Back, b.Shirt.Fore, (int)Math.Round(b.W * Scale(e))));
+        if (b.Shirt is { Pic: not null } own) FmShirt(e, own);
+        else if (b.Shirt != null) Picture(e, ClubArt.Shirt(b.Shirt.Back, b.Shirt.Fore, (int)Math.Round(b.W * Scale(e))));
         if (b.Style != null) e.AddToClassList(b.Style);
         if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object); }
         if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind);
@@ -301,6 +302,19 @@ internal sealed class ClubView
         if (t == null) return;
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(t));
         e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
+    }
+
+    // FM's own picture of a shirt, loaded by FM's image as in its Upcoming Match (OppReport reads there which it is)
+    internal const string ShirtName = "olr-fm-shirt";
+    private static void FmShirt(VisualElement e, Kit k)
+    {
+        var i = new SIImage { name = ShirtName, pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit };
+        var s = i.style;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = e.style.width; s.height = e.style.height;
+        e.Add(i);
+        static Color32 C(uint c) => new((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
+        if (k.Dye is { Length: 3 } d) i.SetupImageRecolouring(C(d[0]), C(d[1]), C(d[2])); else i.ClearRecolouring();
+        i.SetImage(k.Pic, null);
     }
 
     private void Lit(Tile t, VisualElement e, Bx b)
