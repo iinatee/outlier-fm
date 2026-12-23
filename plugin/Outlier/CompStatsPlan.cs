@@ -106,6 +106,7 @@ internal static class CompStatsPlan
         // what a figure is counted in stands beside its name; under it where one of the tab's has no room
         float pw = (w - 2) / parts, room = (pw - 10 - (parts == 1 ? 328 : 300)) / Math.Max(1, cols.Count) - 18;
         bool under = cols.Any(c => c.Unit != "" && Wide(c.Name, 13.5f, true) + 5 + Wide(c.Unit, 13) > room);
+        float name = cols.Any(c => Wide(c.Name, 13.5f, true) + 2 > room + 1) ? 12.5f : 13.5f;
         float y0 = HeadH, heads = under ? 48 : 38, rh = Math.Min(50, (h - 2 - y0 - heads - 4) / per);
         var values = cols.Select(c => f.Teams.Select(c.Of).ToList()).ToList();
         for (int k = 0; k < parts; k++)
@@ -115,7 +116,7 @@ internal static class CompStatsPlan
             void H(float hx, float hw, string s, sbyte al, string act, bool on, string unit = "")
             {
                 var b = t.Add(new Bx { X = px + hx, Y = y0 + 2, W = hw, H = heads - 4, Do = act, Lit = act != null, Round = 4 });
-                bool left = al < 0 && act != null; float at = left ? 18 : 0, size = left ? 13.5f : 14, tw = al < 0 ? Wide(s, size, true) + 1 : hw, ty = under && !left ? 11 : under && unit != "" ? 1 : 5;
+                bool left = al < 0 && act != null; float at = left ? 18 : 0, size = left ? name : 14, tw = al < 0 ? Wide(s, size, true) + 1 : hw, ty = under && !left ? 11 : under && unit != "" ? 1 : 5;
                 b.Add(new Bx { X = at, Y = ty, W = Math.Min(tw, hw - at), H = 24, Text = s, Size = size, Ink = on ? White : left ? 0xC9D2DC : Mute, Bold = left || on, Align = al });
                 if (unit != "") b.Add(new Bx { X = under ? at : at + tw + 1, Y = under ? 20 : 5, W = Wide(unit, 13) + 2, H = under ? 20 : 24, Text = unit, Size = 13, Ink = on ? Txt : Mute });
                 if (on && left) { bool up = v.Back; b.Add(new Bx { X = 4, Y = ty + 9, W = 10, H = 7, Sig = up ? "u" : "d", Draw = p => p.Path(up ? new float[] { 1, 6, 5, 1, 9, 6 } : new float[] { 1, 1, 5, 6, 9, 1 }, Best, 1, 1.8f) }); }
@@ -140,7 +141,7 @@ internal static class CompStatsPlan
                     var col = cols[c]; double val = col.Of(q); float bx = cx + c * cw + 18 - i0, bw = cw - 18 - numW - 6;
                     double most = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Max(), least = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Min();
                     b.Add(new Bx { X = bx, Y = my - 6, W = bw, H = 12, Fill = Line, FillA = 0.05f, Round = 3 });
-                    bool lit = !double.IsNaN(val) && f.Teams.Count > 5 && most > least && Better(values[c], val, col.Low) < 3;
+                    bool lit = !double.IsNaN(val) && !col.Plain && f.Teams.Count > 5 && most > least && Better(values[c], val, col.Low) < 3;
                     if (!double.IsNaN(val) && most > col.From)
                     {
                         float fw = (float)(bw * Math.Clamp((val - col.From) / (most - col.From), 0, 1));
@@ -163,21 +164,32 @@ internal static class CompStatsPlan
     private static void Players(Bx page, CsFacts f, CsPick v, float x, float y, float w, float h, int cols)
     {
         if (Lists.FirstOrDefault(q => q.Key == v.List) is { } one) { Whole(page, f, one, x, y, w, h); return; }
-        const string hint = "Press a heading for the whole list";
+        const string hint = "Press a heading for the whole list", note = "Per 90 minutes in all club competitions this season, for players with 300 minutes or more";
         var t = TileAt(page, "players", x, y, w, h, "Leading players");
-        t.Add(new Bx { X = w - 18 - Free(hint, 14), Y = 7, W = Free(hint, 14), H = 24, Text = hint, Size = 14, Ink = Soft, Align = 1 });
-        int down = Lists.Length / cols;
-        float cw = (w - 2) / cols, ch = (h - 2 - HeadH) / down;
-        int fit = Math.Clamp((int)((ch - ListHead - 4) / ListRow), 4, MostNamed); float rh = (ch - ListHead - 5) / fit;
-        for (int i = 0; i < Lists.Length; i++)
+        var tabs = MenTabsOf(f); string tab = tabs.Contains(v.Men) ? v.Men : Leading; var lists = ListsOf(tab);
+        if (tabs.Count > 1) { float r = w - 12; foreach (string s in Enumerable.Reverse(tabs)) r = Tab(t, r, s, s == tab, "men:" + s, Best) - 4; }
+        else t.Add(new Bx { X = w - 18 - Free(hint, 14), Y = 7, W = Free(hint, 14), H = 24, Text = hint, Size = 14, Ink = Soft, Align = 1 });
+        float foot = tabs.Count > 1 ? 30 : 0;
+        if (foot > 0)
         {
-            var l = Lists[i]; float cx = i % cols * cw, cy = HeadH + i / cols * ch;
+            t.Add(new Bx { Y = h - 2 - foot, W = w - 2, H = 1, Fill = Line, FillA = 0.12f });
+            string say = tab == Leading ? "Totals of this competition. " + hint : note;
+            t.Add(new Bx { X = 16, Y = h - foot + 1, W = Free(say, 13.5f), H = 24, Text = say, Size = 13.5f, Ink = Soft });
+        }
+        h -= foot;
+        int down = (lists.Count + cols - 1) / cols;
+        float cw = (w - 2) / cols, ch = (h - 2 - HeadH) / down;
+        int fit = Math.Clamp((int)((ch - ListHead - 4) / (foot > 0 ? 29.5f : ListRow)), 4, MostNamed); float rh = (ch - ListHead - 5) / fit;
+        for (int i = 0; i < lists.Count; i++)
+        {
+            var l = lists[i]; float cx = i % cols * cw, cy = HeadH + i / cols * ch;
             if (i % cols > 0) t.Add(new Bx { X = cx, Y = cy, W = 1, H = ch, Fill = Line, FillA = 0.12f });
             if (i >= cols) t.Add(new Bx { X = cx, Y = cy, W = cw, H = 1, Fill = Line, FillA = 0.12f });
             var top = Top(f, l.Key); float inner = cw - 20;
             float tw = Wide(l.Name, 15.5f, true) + 10;
-            var hd = t.Add(new Bx { X = cx + 8, Y = cy + 4, W = tw + 8, H = 27, Round = 4, Do = top.Count > 0 ? "list:" + l.Key : null, Lit = top.Count > 0 });
+            var hd = t.Add(new Bx { X = cx + 8, Y = cy + 4, W = tw + 14, H = 27, Round = 4, Do = top.Count > 0 ? "list:" + l.Key : null, Lit = top.Count > 0 });
             hd.Add(new Bx { X = 8, Y = 2, W = tw, H = 24, Text = l.Name.ToUpperInvariant(), Size = 15.5f, Ink = Head, Bold = true, Narrow = true });
+            if (top.Count > 0) hd.Add(new Bx { X = 8 + (float)Math.Round(Wide(l.Name.ToUpperInvariant(), 15.5f, true) * 0.76f) + 8, Y = 9, W = 7, H = 10, Draw = p => p.Path(new float[] { 1, 1, 5, 5, 1, 9 }, Best, 0.8f, 1.6f) });
             float uw = Free(l.Unit, 14); t.Add(new Bx { X = cx + cw - 18 - uw, Y = cy + 6, W = uw, H = 24, Text = l.Unit, Size = 14, Ink = Mute, Align = 1 });
             if (top.Count == 0) { t.Add(new Bx { X = cx + 8, Y = cy + ch / 2 - 12, W = cw - 16, H = 24, Text = f.PlayersIn ? "Nobody yet" : "Reading", Size = 14.5f, Ink = Mute, Align = 0 }); continue; }
             for (int k = 0; k < fit && k < top.Count; k++) Man(t, cx + 8, cy + ListHead + k * rh, inner - 2, rh, top[k], l, false);
@@ -191,7 +203,7 @@ internal static class CompStatsPlan
         if (p.Ours) { b.Fill = Own; b.FillA = 0.08f; }
         Hair(b, 0, 0, w, 0.06f);
         b.Add(new Bx { X = 0, Y = my - 11, W = wide ? 34 : 24, H = 22, Text = q.Place.ToString(), Size = 14, Ink = Mute, Align = 1 });
-        float at = (wide ? 34 : 24) + 9, numW = 52, badge = 20, clubW = wide ? 210 : 0, nameW = w - at - numW - 8 - badge - 10 - clubW;
+        float at = (wide ? 34 : 24) + 9, numW = l.Sign ? 58 : 52, badge = 20, clubW = wide ? 210 : 0, nameW = w - at - numW - 8 - badge - 10 - clubW;
         if (p.Who.Is)
         {
             b.Add(new Bx { X = at, Y = my - face / 2, W = face, H = face, Face = p.Who }); float tx = at + face + 8, tw = nameW - face - 8;
@@ -211,7 +223,7 @@ internal static class CompStatsPlan
     // One list, everybody in it
     private static void Whole(Bx page, CsFacts f, List_ l, float x, float y, float w, float h)
     {
-        const string back = "All six lists";
+        string back = ListsOf(l.Tab).Count == 6 ? "All six lists" : "All four lists";
         var t = TileAt(page, "players", x, y, w, h, l.Name); var top = Top(f, l.Key);
         float bw = Free(back, 14, true) + 34;
         var b = t.Add(new Bx { X = w - 10 - bw, Y = 5, W = bw, H = 28, Fill = On, Round = 5, Do = "list:", Lit = true });
@@ -234,6 +246,7 @@ internal static class CompStatsPlan
         {
             case "tab": if (!TabsOf(f).Contains(a)) return false; v.Tab = a; v.Sort = ""; v.Back = false; return true;
             case "sort": v.Back = v.Sort == a && !v.Back; v.Sort = a; return true;
+            case "men": if (!MenTabsOf(f).Contains(a)) return false; v.Men = a; v.List = ""; return true;
             case "list": if (a != "" && !Lists.Any(l => l.Key == a)) return false; v.List = a; return true;
             default: return false;
         }
@@ -249,11 +262,11 @@ internal static class CompStatsPlan
             foreach (string s in new[] { "xg", "xga", "cs", "yel", "poss" }) t.V[s] = 5 + i;
             foreach (string s in Graphs) t.Graph[s] = 10 + (i * 7 + s.Length) % 11;
             f.Teams.Add(t);
-            for (int j = 0; j < 4; j++) { var p = new CsPlayer { Who = new Named($"Player {i}{j}"), Team = t, Ours = t.Ours }; foreach (var l in Lists) if (l.Key != "ga") p.V[l.Key] = (i * 5 + j) % 7; f.Players.Add(p); }
+            for (int j = 0; j < 4; j++) { var p = new CsPlayer { Who = new Named($"Player {i}{j}"), Team = t, Ours = t.Ours }; foreach (var l in Lists) if (l.Key is not ("ga" or "G-xG" or "Sv+")) p.V[l.Key] = (i * 5 + j) % 7; f.Players.Add(p); }
         }
         int made = 0;
         foreach (string s in Tabs) foreach (string l in new[] { "", "goals" })
-            foreach (var t in Build(f, new CsPick { Tab = s, List = l, Sort = s == Attack ? "sot" : "" }, 2061, 889).Kids) foreach (var b in t.Kids ?? new()) { made++; for (int i = 0; b.Row != null && i < Math.Min(8, b.Rows); i++) b.Row(i); }
+            foreach (var t in Build(f, new CsPick { Tab = s, List = l, Men = s == Attack ? Attack : s == Defence ? Keepers : Leading, Sort = s == Attack ? "sot" : "" }, 2061, 889).Kids) foreach (var b in t.Kids ?? new()) { made++; for (int i = 0; b.Row != null && i < Math.Min(8, b.Rows); i++) b.Row(i); }
         return made;
     }
 }

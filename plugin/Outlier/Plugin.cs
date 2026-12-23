@@ -79,6 +79,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("transferhistory: another season is noticed a little later: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("ClubOverview") || Settings.On("ClubHistory") || Settings.On("ManagerProfile")) try { ClubArt.Start(); } catch (Exception e) { Out.Line("clubart: " + e.Message); }   // 0.10.15
         if (Settings.On("SmoothScreens")) Flow.Install(h);   // 0.10.17
+        if (Settings.On("ContinuePanel")) ContinueCard.Install(h);
         Rail.Install(h);   // 0.10.17
         if (Settings.On("FullHeight")) try { RowFill.Install(h); }   // 0.12
         catch (Exception e) { Out.Line("rowfill: could not install, pages of tiles keep FM's rows: " + Settings.FirstLine(e.Message)); }
@@ -111,6 +112,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("ratingink: could not install, ratings are coloured after FM's, as before: " + e.Message); }
         if (Settings.On("RatingColours")) try { CellColour.Install(h); }   // 0.10.7
         catch (Exception e) { Out.Line("cellcolour: could not install, tables found by the census only: " + e.Message); }
+        if (Settings.On("DatabaseViews")) try { OwnColumns.Install(h); }   // 0.19: names, headings and sums of the Player Database's views
+        catch (Exception e) { Out.Line("ownviews: could not install, the Player Database's views keep FM's words and their sums stay empty: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

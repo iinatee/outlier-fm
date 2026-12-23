@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
+    <Compile Include="../Outlier/OwnRule.cs" Link="Plugin/OwnRule.cs" />
     <Compile Include="../Outlier/PizzaLabels.cs" Link="Plugin/PizzaLabels.cs" />
     <Compile Include="../Outlier/Swarm.cs" Link="Plugin/Swarm.cs" />
     <Compile Include="../Outlier/StaffFit.cs" Link="Plugin/StaffFit.cs" />
@@ -70,6 +71,9 @@
     <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
+    <Compile Include="../Outlier/HomeCards.cs" Link="Plugin/HomeCards.cs" />
+    <Compile Include="../Outlier/HomeMore.cs" Link="Plugin/HomeMore.cs" />
+    <Compile Include="../Outlier/HomeFill.cs" Link="Plugin/HomeFill.cs" />
     <Compile Include="../../tools/club-preview/Homes.cs" Link="Plugin/Homes.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
@@ -79,6 +83,8 @@
     <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
     <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
     <Compile Include="../Outlier/ContinuePlan.cs" Link="Plugin/ContinuePlan.cs" />
+    <Compile Include="../Outlier/ContinueMore.cs" Link="Plugin/ContinueMore.cs" />
+    <Compile Include="../Outlier/ContinueRule.cs" Link="Plugin/ContinueRule.cs" />
     <Compile Include="../../tools/club-preview/Continues.cs" Link="Preview/Continues.cs" />
     <Compile Include="../../tools/club-preview/Stats.cs" Link="Plugin/Stats.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
@@ -126,5 +132,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../Outlier/data/views.txt" Link="views.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

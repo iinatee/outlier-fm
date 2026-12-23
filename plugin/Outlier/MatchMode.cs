@@ -70,6 +70,7 @@ internal static class MatchMode
             _ctl = __instance;
             if (Live) return;
             Live = true;
+            try { ContinueCard.Cut("a match"); } catch { }
             _since = _minuteAt = Time.realtimeSinceStartup;
             _checkAt = _since + 0.5f;
             Minute.Clear(); Whole.Clear();

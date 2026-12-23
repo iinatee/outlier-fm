@@ -77,10 +77,12 @@ internal static class Rail
         _history = __instance;
         Marks.Turned(__instance, __0);                   // 0.12: the page a new bookmark would be
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
+        _quickUntil = Time.realtimeSinceStartup + 0.6f;  // 0.19: the figures of the page's own tabs, as they come up
         Menus.Turned();
         RecruitPages.Moved();
         RailRead.Moved();
         _left = _over; Tip.Again();                       // it would lie over the page just opened
+        Watch("the page began");
     }
 
     // Every screen FM opens comes by here before its first frame (Fade.PanelPostfix).
@@ -105,7 +107,7 @@ internal static class Rail
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
-        _on = false; _parts = 0; Rows.Clear(); Mains.Clear(); TabTags.Clear(); _over = _left = "";
+        _on = false; _parts = 0; Rows.Clear(); Mains.Clear(); TabTags.Clear(); _over = _left = ""; _watchAt = -1f;
         Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
     }
@@ -186,8 +188,10 @@ internal static class Rail
             if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
         }
+        else if (_on && now >= _figuresAt && (_fresh || now < _quickUntil)) Figures();
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
         BarTabs.Frame();
+        if (_watchAt >= 0f) Watched(now);
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
 
@@ -305,7 +309,34 @@ internal static class Rail
         float now = Time.realtimeSinceStartup;
         if (!_where.Contains(new Vector2(at.x, at.y))) { _over = _left = ""; Rest.On("", now); return; }
         if (Rest.Due(now)) Tip.Again();
-        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); }
+        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); Watch("the press"); }
+    }
+
+    // 0.19, for the log ("Sidebar is slow to update."): how long after a press, or after a page has begun, FM lights another main page
+    private static string _watchWas = "", _watchOf = "", _begun = "";
+    private static float _watchAt = -1f;
+    private static int _watched, _rowsTold;
+    private static string LitRow()
+    {
+        foreach (var (key, frame, _) in Mains)
+        {
+            int up = 0;
+            for (var e = frame; e != null && up < 5; e = e.hierarchy.parent, up++) if (e.ClassListContains("navigation-tab-portal-default-active-true")) return key;
+        }
+        return "";
+    }
+    private static void Watch(string of)
+    {
+        float now = Time.realtimeSinceStartup;
+        if (_watchAt >= 0f && of != "the press") { if (_begun == "") _begun = $", {(now - _watchAt) * 1000:0} ms to the page's beginning"; return; }      // the page that press opens
+        if (_watched >= 30 || !_on || Mains.Count == 0) return;
+        _watchWas = LitRow(); _watchOf = of; _watchAt = now; _begun = ""; _watched++;
+    }
+    private static void Watched(float now)
+    {
+        string lit = LitRow();
+        if (lit != _watchWas) { if (_rowsTold++ < 10) Note($"the lit row is {(lit == "" ? "none" : lit)} {(now - _watchAt) * 1000:0} ms after {_watchOf}{_begun}"); _watchAt = -1f; }
+        else if (now - _watchAt > 1.5f) _watchAt = -1f;
     }
 
     private static Label Tag(VisualElement at, float size)
@@ -330,8 +361,14 @@ internal static class Rail
 
     private static void Say(Label l, string s) { if (l.text != s) l.text = s; }
 
+    // 0.19: a figure is new: it is written within a few frames, not at the next look
+    internal static void Fresh() => _fresh = true;
+    private static bool _fresh;
+    private static float _figuresAt, _quickUntil = -1f;
+
     private static void Figures()
     {
+        _fresh = false; _figuresAt = Time.realtimeSinceStartup + 0.06f;
         foreach (var r in Rows)
         {
             string s = r.Ours?.Invoke() ?? (r.Fact == MenuFacts.Fact.None ? "" : Menus.Beside(r.Fact));
@@ -359,13 +396,20 @@ internal static class Rail
                 TabTags[e.Pointer] = t = (name, tag);
             }
             var f = t.Name.text switch { "Medical Centre" => MenuFacts.Fact.Injured, "Loans" => MenuFacts.Fact.OnLoan, _ => MenuFacts.Fact.None };
-            Say(t.Tag, f == MenuFacts.Fact.None ? "" : Menus.Beside(f));
+            string s = f == MenuFacts.Fact.None ? "" : Menus.Beside(f);
+            if (t.Tag.text == s) return;
+            t.Tag.text = s;
+            // 0.19: "Loans55" in 0.18: two numerals filled the tab's edge. The room is made beside the name: the line under both grows with it
+            t.Name.style.marginRight = MenuFacts.TabGap(s) is > 0f and var gap ? new StyleLength(gap) : new StyleLength(StyleKeyword.Null);
         }));
     }
 
     // ---- pages opened from Outlier's own (0.10.22) -------------------------------------------------------------------
 
     // Presses a row of the list, by its button's name; false when there is no list or no such row.
+    // What holds every screen of FM's (its sheets reach there, not up to the panel's root), and a part with FM's font
+    internal static VisualElement Holder => _rail?.panel == null ? null : _holder;
+    internal static VisualElement Words => _rail?.panel == null ? null : _rail;
     internal static bool Press(string button) => Submit(_rail?.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail?.Q(button, (string)null));
 
     // Presses a tab of the open main page: the one of this name, else (the game in another language) the one at this place (-1: none).

@@ -1,0 +1,115 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+public class OwnRuleTests
+{
+    private static OwnRule.Book Book() => OwnRule.Read(File.ReadAllText(Path.Combine(System.AppContext.BaseDirectory, "views.txt")));
+
+    [Fact]
+    public void ReadsTheViewsAndHeadings()
+    {
+        var b = Book();
+        Assert.Equal(14, b.Views.Count);
+        Assert.Equal(14, b.Views.Select(v => v.Fm).Distinct().Count());        // one of FM's words each, or two views would get one name
+        Assert.Equal("Centre-backs", b.View(24883));
+        Assert.Equal("Tackle %", b.Head(24883, "chalkboard-stats-tackle-completion-ratio"));
+        Assert.Null(b.Head(24883, "age"));
+        Assert.Null(b.Head(0, "chalkboard-stats-tackle-completion-ratio"));    // a saved view keeps FM's headings
+        Assert.Equal("Time left", b.Head(0, "olr-time-left"));                 // but FM has none for ours
+        Assert.Null(b.Head(0, null));
+    }
+
+    [Fact]
+    public void KnowsTheMenuByItsViews()
+    {
+        var b = Book(); var fm = b.Views.Select(v => "fm " + v.Name).ToList();
+        Assert.True(OwnRule.IsViews(fm.Append("Nate Scouting").ToList(), b, fm));
+        Assert.True(OwnRule.IsViews(b.Views.Select(v => v.Name).ToList(), b, fm));
+        Assert.False(OwnRule.IsViews(new List<string> { fm[0], fm[6], fm[3], "", "Contract", "Coaching" }, b, fm));
+        Assert.False(OwnRule.IsViews(new List<string>(), b, fm));
+        // FM's own list on the shortlist: the same words but for those only ours has
+        Assert.False(OwnRule.IsViews(fm.Where(f => f is not ("fm Transfers" or "fm Prospects" or "fm Scouting")).ToList(), b, fm));
+        Assert.True(OwnRule.IsViews(fm.Concat(Enumerable.Range(0, 20).Select(i => "Mine " + i)).ToList(), b, fm));
+    }
+
+    [Theory]
+    [InlineData("0.34", 0.34)] [InlineData("0,34", 0.34)] [InlineData("0,345", 0.345)] [InlineData("1,234", 1234)] [InlineData("1.234.567", 1234567)]
+    [InlineData("1,234.5", 1234.5)] [InlineData("1.234,5", 1234.5)] [InlineData("-0.12", -0.12)] [InlineData("7", 7)] [InlineData("1 250 000", 1250000)]
+    public void ReadsFigures(string t, double v) => Assert.Equal(v, OwnRule.Figure(t), 6);
+
+    [Theory]
+    [InlineData("")] [InlineData(null)] [InlineData("-")] [InlineData("N/A")] [InlineData("[%fraction#1-1.2]")]
+    public void NoFigure(string t) => Assert.True(double.IsNaN(OwnRule.Figure(t)));
+
+    [Fact]
+    public void AddsAsShown()
+    {
+        Assert.Equal("0.34", OwnRule.Sum("0.21", "0.13").Text);
+        Assert.Equal("0.00", OwnRule.Sum("0.00", "0.00").Text);
+        Assert.Equal("-", OwnRule.Sum("0.21", "").Text);
+    }
+
+    [Theory]
+    [InlineData("5|5", "8|8", "+1.5 stars")] [InlineData("4|6", "8|10", "+2 stars")] [InlineData("6|6", "8|8", "+1 star")] [InlineData("6|6", "6|7", "+0.25 stars")]
+    [InlineData("7|7", "7|7", "At peak")] [InlineData("7|7", "6|7", "At peak")] [InlineData("0|0", "8|8", "-")] [InlineData("", "8|8", "-")] [InlineData("6|6", "-1|-1", "-")]
+    public void RoomToGrow(string now, string later, string says) => Assert.Equal(says, OwnRule.Grow(now, later).Text);
+
+    [Theory]
+    [InlineData("£1,250,000", 1250000, "£", "", 0)] [InlineData("£1.3K p/w", 1300, "£", "", 52)] [InlineData("€45K p/a", 45000, "€", "", 1)]
+    [InlineData("£12.5M", 12500000, "£", "", 0)] [InlineData("1.250.000 kr", 1250000, "", "kr", 0)] [InlineData("£850 p/w", 850, "£", "", 52)]
+    [InlineData("R$2,000 p/m", 2000, "R$", "", 12)] [InlineData("£1.2bn", 1.2e9, "£", "", 0)] [InlineData("£0", 0, "£", "", 0)]
+    public void ReadsMoney(string t, double v, string before, string after, double year)
+    {
+        var m = OwnRule.Parse(t);
+        Assert.Equal(v, m.Value, 3); Assert.Equal(before, m.Before); Assert.Equal(after, m.After); Assert.Equal(year, m.Year);
+    }
+
+    [Theory]
+    [InlineData("£1M - £2M")] [InlineData("Not for sale")] [InlineData("")] [InlineData(null)] [InlineData("-")]
+    public void NoMoney(string t) => Assert.False(OwnRule.Parse(t).Known);
+
+    [Theory]
+    [InlineData(850, "£850")] [InlineData(1250, "£1.25K")] [InlineData(12500, "£12.5K")] [InlineData(112_400, "£112K")] [InlineData(999_600, "£1M")]
+    [InlineData(1_750_000, "£1.75M")] [InlineData(12_540_000, "£12.5M")] [InlineData(1_200_000_000, "£1.2B")]
+    public void WritesMoneyShort(double v, string says) => Assert.Equal(says, OwnRule.Short(v, OwnRule.Parse("£1")));
+
+    [Fact]
+    public void WageDemand()
+    {
+        Assert.Equal("£1.3K - £1.9K", OwnRule.Demand("£1.3K p/w", "£1.9K p/w").Text);
+        Assert.Equal("£1.9K", OwnRule.Demand("£1.9K p/w", "£1.9K p/w").Text);
+        Assert.Equal("£1.9K", OwnRule.Demand("", "£1.9K p/w").Text);
+        Assert.Equal("-", OwnRule.Demand("", "").Text);
+        Assert.Equal("-", OwnRule.Demand("£0 p/w", "£0 p/w").Text);
+    }
+
+    [Fact]
+    public void FirstYearCost()
+    {
+        Assert.Equal("£1.6M", OwnRule.Cost("£1,500,000|£1,400,000", "£1.9K p/w", "£1K p/w").Text);              // 1,500,000 + 52 x 1,900
+        Assert.Equal("£1.5M", OwnRule.Cost("£0|£1,400,000", "£1.9K p/w", "£1K p/w").Text);                      // no price: the top of the range
+        Assert.Equal("£1.55M", OwnRule.Cost("£1,500,000|£1,400,000", "", "£1K p/w").Text);                      // no demand: what he has now
+        Assert.Equal("£1.52M", OwnRule.Cost("£1,500,000|£1,400,000", "£23,000 p/a", "£19,000 p/a").Text);       // wages shown by the year
+        Assert.Equal("-", OwnRule.Cost("£0|£0", "£1.9K p/w", "").Text);
+        Assert.Equal("-", OwnRule.Cost("£1,500,000|£1,400,000", "", "").Text);
+        Assert.Equal("-", OwnRule.Cost("", "£1.9K p/w", "").Text);
+    }
+
+    [Theory]
+    [InlineData("2 years, 3 months", "2 yrs 3 mths", "Plain")] [InlineData("1 year", "1 year", "Warn")] [InlineData("11 months", "11 months", "Warn")]
+    [InlineData("6 months", "6 months", "Bad")] [InlineData("1 year 1 month", "1 yr 1 mth", "Plain")] [InlineData("12 days", "12 days", "Bad")]
+    [InlineData("3 weeks, 2 days", "3 weeks", "Bad")] [InlineData("Dos temporadas", "Dos temporadas", "Plain")] [InlineData("", "-", "Soft")]
+    [InlineData("2 yrs 3 mths", "2 yrs 3 mths", "Plain")]
+    public void TimeLeft(string t, string says, string tone) { var s = OwnRule.TimeLeft(t); Assert.Equal(says, s.Text); Assert.Equal(tone, s.Tone.ToString()); }
+
+    [Fact]
+    public void CountsAndAreas()
+    {
+        Assert.Equal("None", OwnRule.Clubs("0").Text); Assert.Equal("3", OwnRule.Clubs("3").Text); Assert.Equal("None", OwnRule.Clubs("None").Text);
+        Assert.Equal(OwnRule.Tone.Bad, OwnRule.Missed("22%")); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed("20%")); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed(""));
+        Assert.Equal(13, OwnRule.Area("13")); Assert.Equal(13, OwnRule.Area("12.6")); Assert.Equal(0, OwnRule.Area("-")); Assert.Equal(0, OwnRule.Area("0")); Assert.Equal(20, OwnRule.Area("20"));
+    }
+}

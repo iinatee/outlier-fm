@@ -19,7 +19,7 @@ internal sealed class CsTeam
 
 internal sealed class CsPlayer
 {
-    public Named Who = new(); public CsTeam Team; public bool Ours;
+    public Named Who = new(); public CsTeam Team; public bool Ours, Extra;     // Extra: in none of FM's lists, only among those Outlier has read of the league
     public readonly Dictionary<string, double> V = new();              // goals, assists, rat, pom, cs
 }
 
@@ -36,12 +36,12 @@ internal sealed class CsFacts
 }
 
 // What is chosen on the page
-internal sealed class CsPick { public string Tab = CompStatsRule.Overview, Sort = "", List = ""; public bool Back; }   // List: the one shown whole; Back: worst first
+internal sealed class CsPick { public string Tab = CompStatsRule.Overview, Sort = "", List = "", Men = CompStatsRule.Leading; public bool Back; }   // List: the one shown whole; Back: worst first
 
 // A column of the comparison
 internal sealed class CsCol
 {
-    public string Tab = "", Key = "", Name = "", Unit = ""; public bool Low;   // Low: less is better
+    public string Tab = "", Key = "", Name = "", Unit = ""; public bool Low, Plain;   // Low: less is better; Plain: neither is, so nobody is best at it
     public byte Way;                                                   // 0 whole, 1 one decimal, 2 two, 3 per cent
     public double From;                                                // where its bars begin
     public Func<CsTeam, double> Of;
@@ -50,9 +50,9 @@ internal sealed class CsCol
 
 internal static class CompStatsRule
 {
-    internal const string Overview = "Overview", Attack = "Attack", Passing = "Passing", Defence = "Defence";
-    internal static readonly string[] Tabs = { Overview, Attack, Passing, Defence };
-    internal const int Columns = 4;
+    internal const string Overview = "Overview", Attack = "Attack", Passing = "Passing", Defence = "Defence", Duels = "Duels", Leading = "Leaders", Creating = "Creating", Keepers = "Keepers";
+    internal static readonly string[] Tabs = { Overview, Attack, Passing, Defence, Duels };
+    internal const int Columns = 6;
 
     private static double Get(Dictionary<string, double> d, string k) => d.TryGetValue(k, out double v) ? v : double.NaN;
     private static double Each(CsTeam t, double v) => t.Games > 0 ? v / t.Games : double.NaN;
@@ -67,6 +67,7 @@ internal static class CompStatsRule
         "Shots per Game", "Shots on Target per Game", "Conversion Rate (%)", "Expected Goals per Shot", "Set piece goals scored",
         Done, DoneBy, "Pass Completion Ratio (%)", "Pass Completion (%)", "Passes Attempted per Game", Third, ThirdBy,
         "Shots Faced per Game", "Opposition Passes Per Defensive Action", "Tackles Won Ratio (%)", "Opposition Conversion Rate (%)",
+        "Non Penalty Expected Goals per 90", "Blocks per Game", "Clearances per Game", "Headers Attempted per Game", "Headers Won Ratio (%)", "Tackles Attempted per Game",
     };
 
     // In the order they are wanted: a tab has the first four there are figures for
@@ -76,11 +77,14 @@ internal static class CompStatsRule
         new() { Tab = Overview, Key = "ga", Name = "Goals conceded", Unit = "a game", Way = 1, Low = true, Of = t => Each(t, t.Against) },
         new() { Tab = Overview, Key = "xg", Name = "Chances created", Unit = "xG a game", Way = 2, Of = t => Each(t, Get(t.V, "xg")) },
         new() { Tab = Overview, Key = "xga", Name = "Chances allowed", Unit = "xG a game", Way = 2, Low = true, Of = t => Each(t, Get(t.V, "xga")) },
+        new() { Tab = Overview, Key = "oposs", Name = "Possession", Unit = "average", Way = 3, Of = t => Get(t.V, "poss") },
+        new() { Tab = Overview, Key = "cs", Name = "Clean sheets", Unit = "in all", Of = t => Get(t.V, "cs") },
         new() { Tab = Attack, Key = "shots", Name = "Shots", Unit = "a game", Way = 1, Of = t => Any(t, "Shots per Game") },
         new() { Tab = Attack, Key = "sot", Name = "Shots on target", Unit = "a game", Way = 1, Of = t => Any(t, "Shots on Target per Game") },
         new() { Tab = Attack, Key = "xgs", Name = "Chance quality", Unit = "xG a shot", Way = 2, Of = t => Any(t, "Expected Goals per Shot") },
         new() { Tab = Attack, Key = "conv", Name = "Shots scored", Unit = "of all shots", Way = 3, Of = t => Any(t, "Conversion Rate (%)") },
         new() { Tab = Attack, Key = "sp", Name = "Set piece goals", Unit = "in all", Of = t => Any(t, "Set piece goals scored") },
+        new() { Tab = Attack, Key = "npxg", Name = "Without penalties", Unit = "xG a game", Way = 2, Of = t => Any(t, "Non Penalty Expected Goals per 90") },
         new() { Tab = Passing, Key = "share", Name = "Share of the passes", Unit = "in their games", Way = 3, Of = t => Share(Any(t, Done), Any(t, DoneBy)) },
         new() { Tab = Passing, Key = "comp", Name = "Pass completion", Unit = "bars from 60%", Way = 3, From = 60, Of = t => Any(t, "Pass Completion Ratio (%)", "Pass Completion (%)") },
         new() { Tab = Passing, Key = "pass", Name = "Passes", Unit = "a game", Of = t => Any(t, "Passes Attempted per Game") },
@@ -89,9 +93,14 @@ internal static class CompStatsRule
         new() { Tab = Defence, Key = "faced", Name = "Shots faced", Unit = "a game", Way = 1, Low = true, Of = t => Any(t, "Shots Faced per Game") },
         new() { Tab = Defence, Key = "ppda", Name = "Passes let through", Unit = "per challenge", Way = 1, Low = true, Of = t => Any(t, "Opposition Passes Per Defensive Action") },
         new() { Tab = Defence, Key = "tck", Name = "Tackles won", Unit = "of all tackles", Way = 3, Of = t => Any(t, "Tackles Won Ratio (%)") },
-        new() { Tab = Defence, Key = "cs", Name = "Clean sheets", Unit = "in all", Of = t => Get(t.V, "cs") },
         new() { Tab = Defence, Key = "oconv", Name = "Shots let in", Unit = "of those faced", Way = 3, Low = true, Of = t => Any(t, "Opposition Conversion Rate (%)") },
-        new() { Tab = Defence, Key = "yel", Name = "Yellow cards", Unit = "in all", Low = true, Of = t => Get(t.V, "yel") },
+        new() { Tab = Defence, Key = "blk", Plain = true, Name = "Blocks", Unit = "a game", Way = 1, Of = t => Any(t, "Blocks per Game") },
+        new() { Tab = Defence, Key = "clr", Plain = true, Name = "Clearances", Unit = "a game", Way = 1, Of = t => Any(t, "Clearances per Game") },
+        new() { Tab = Duels, Key = "hdrp", Name = "Headers won", Unit = "of all headers", Way = 3, Of = t => Any(t, "Headers Won Ratio (%)") },
+        new() { Tab = Duels, Key = "hdr", Plain = true, Name = "Headers", Unit = "a game", Way = 1, Of = t => Any(t, "Headers Attempted per Game") },
+        new() { Tab = Duels, Key = "tcka", Plain = true, Name = "Tackles", Unit = "a game", Way = 1, Of = t => Any(t, "Tackles Attempted per Game") },
+        new() { Tab = Duels, Key = "yel", Name = "Yellow cards", Unit = "in all", Low = true, Of = t => Get(t.V, "yel") },
+        new() { Tab = Duels, Key = "red", Name = "Red cards", Unit = "in all", Low = true, Of = t => Get(t.V, "red") },
     };
     private static readonly CsCol[] Totals =
     {
@@ -114,6 +123,7 @@ internal static class CompStatsRule
         var l = All.Where(c => c.Tab == tab && There(f, c)).ToList();
         // the share of the passes says what possession does
         if (l.Any(c => c.Key == "share")) l.RemoveAll(c => c.Key == "poss");
+        if (l.All(c => c.Key is "yel" or "red")) l.Clear();       // cards alone are no comparison of duels
         if (tab == Overview && l.Count == 0) l.AddRange(All.Where(c => c.Key is "gf" or "ga"));
         return l.Take(Columns).ToList();
     }
@@ -134,15 +144,47 @@ internal static class CompStatsRule
 
     // ---- players ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-    internal sealed class List_ { public string Key = "", Name = "", Unit = ""; public bool Two; }
+    internal sealed class List_ { public string Tab = "", Key = "", Name = "", Unit = ""; public bool Two, Low, One, Per, Sign; }
+    // Leaders: FM's totals of the competition. The rest: what Outlier has read of the own league's players for its scores (League), a 90, all club competitions together
     internal static readonly List_[] Lists =
     {
-        new() { Key = "goals", Name = "Goals", Unit = "total" }, new() { Key = "assists", Name = "Assists", Unit = "total" },
-        new() { Key = "rat", Name = "Average rating", Unit = "of all games", Two = true }, new() { Key = "ga", Name = "Goals and assists", Unit = "together" },
-        new() { Key = "pom", Name = "Player of the match", Unit = "times" }, new() { Key = "cs", Name = "Clean sheets", Unit = "goalkeepers" },
+        new() { Tab = Leading, Key = "goals", Name = "Goals", Unit = "total" },
+        new() { Tab = Leading, Key = "assists", Name = "Assists", Unit = "total" },
+        new() { Tab = Leading, Key = "rat", Name = "Average rating", Unit = "of all games", Two = true },
+        new() { Tab = Leading, Key = "ga", Name = "Goals and assists", Unit = "together" },
+        new() { Tab = Leading, Key = "pom", Name = "Player of the match", Unit = "times" },
+        new() { Tab = Leading, Key = "cs", Name = "Clean sheets", Unit = "goalkeepers" },
+        new() { Tab = Attack, Key = "xG", Name = "Expected goals", Unit = "per 90", Two = true },
+        new() { Tab = Attack, Key = "G-xG", Name = "Goals above expected", Unit = "per 90", Two = true, Sign = true },
+        new() { Tab = Attack, Key = "Sh", Name = "Shots", Unit = "per 90", One = true },
+        new() { Tab = Attack, Key = "SoT", Name = "Shots on target", Unit = "per 90", One = true },
+        new() { Tab = Attack, Key = "Drb", Name = "Dribbles", Unit = "per 90", One = true },
+        new() { Tab = Attack, Key = "FW", Name = "Fouls won", Unit = "per 90", One = true },
+        new() { Tab = Creating, Key = "xA", Name = "Expected assists", Unit = "per 90", Two = true },
+        new() { Tab = Creating, Key = "CC", Name = "Chances created", Unit = "per 90", Two = true },
+        new() { Tab = Creating, Key = "KP", Name = "Key passes", Unit = "per 90", One = true },
+        new() { Tab = Creating, Key = "Prog", Name = "Progressive passes", Unit = "per 90", One = true },
+        new() { Tab = Creating, Key = "Cr", Name = "Crosses completed", Unit = "per 90", One = true },
+        new() { Tab = Creating, Key = "Pas%", Name = "Pass completion", Unit = "of all passes", Per = true },
+        new() { Tab = Defence, Key = "Tck", Name = "Tackles won", Unit = "per 90", One = true },
+        new() { Tab = Defence, Key = "Int", Name = "Interceptions", Unit = "per 90", One = true },
+        new() { Tab = Defence, Key = "PossW", Name = "Possession won", Unit = "per 90", One = true },
+        new() { Tab = Defence, Key = "Press", Name = "Pressures won", Unit = "per 90", One = true },
+        new() { Tab = Defence, Key = "Hdr", Name = "Headers won", Unit = "per 90", One = true },
+        new() { Tab = Defence, Key = "Clr", Name = "Clearances", Unit = "per 90", One = true },
+        new() { Tab = Keepers, Key = "xGP", Name = "Goals prevented", Unit = "xG per 90", Two = true, Sign = true },
+        new() { Tab = Keepers, Key = "Sv%", Name = "Shots saved", Unit = "of those on target", Per = true },
+        new() { Tab = Keepers, Key = "Sv+", Name = "Saves above expected", Unit = "% points", One = true, Sign = true },
+        new() { Tab = Keepers, Key = "Con", Name = "Goals conceded", Unit = "per 90", Two = true, Low = true },
     };
+    internal static readonly string[] MenTabs = { Leading, Attack, Creating, Defence, Keepers };
+    internal static List<List_> ListsOf(string tab) => Lists.Where(l => l.Tab == tab).ToList();
+    // A tab of the players needs figures of a fair number of them: one's own league's only
+    internal static List<string> MenTabsOf(CsFacts f) => f.Mixed || f.Teams.Count < 2 ? new() { Leading } : MenTabs.Where(t => t == Leading || ListsOf(t).Count(l => f.Players.Count(p => !double.IsNaN(Value(p, l.Key))) >= 5) > 1).ToList();
     internal static double Value(CsPlayer p, string key)
     {
+        if (key == "G-xG") return Get(p.V, "G") - Get(p.V, "xG");
+        if (key == "Sv+") return Get(p.V, "Sv%") - Get(p.V, "xSv%");
         if (key != "ga") return Get(p.V, key);
         double g = Get(p.V, "goals"), a = Get(p.V, "assists");
         return double.IsNaN(g) ? a : double.IsNaN(a) ? g : g + a;
@@ -151,12 +193,13 @@ internal static class CompStatsRule
     // Who leads, with the place: equal ones share it, one's own first. Of a cup, only players of the clubs in its table, as it is their list that stands beside it
     internal static List<(CsPlayer P, double V, int Place)> Top(CsFacts f, string key)
     {
-        var l = f.Players.Where(p => !(f.Mixed && f.Teams.Count > 0) || p.Team is { Pos: > 0 }).Select(p => (P: p, V: Math.Round(Value(p, key), 2))).Where(q => q.V > 0).OrderByDescending(q => q.V).ThenByDescending(q => q.P.Ours).ToList();
+        var of = Lists.First(q => q.Key == key); double s = of.Low ? -1 : 1;
+        var l = f.Players.Where(p => !(f.Mixed && f.Teams.Count > 0) || p.Team is { Pos: > 0 }).Select(p => (P: p, V: Math.Round(Value(p, key), of.Per ? 0 : of.One ? 1 : 2))).Where(q => of.Low || of.Sign ? !double.IsNaN(q.V) : q.V > 0).OrderByDescending(q => s * q.V).ThenByDescending(q => q.P.Ours).ToList();
         var o = new List<(CsPlayer, double, int)>(l.Count); int place = 0;
-        for (int i = 0; i < l.Count; i++) { if (i == 0 || l[i].V < l[i - 1].V) place = i + 1; o.Add((l[i].P, l[i].V, place)); }
+        for (int i = 0; i < l.Count; i++) { if (i == 0 || s * l[i].V < s * l[i - 1].V) place = i + 1; o.Add((l[i].P, l[i].V, place)); }
         return o;
     }
-    internal static string Said(double v, List_ l) => v.ToString(l.Two ? "0.00" : "#,0", Sheet.Inv);
+    internal static string Said(double v, List_ l) => (l.Sign && v > 0 ? "+" : "") + v.ToString(l.Two ? "0.00" : l.One ? "0.0" : "#,0", Sheet.Inv).Replace('-', '\u2212') + (l.Per ? "%" : "");
 
     // ---- from FM's answers -------------------------------------------------------------------------------------------------------------------------------------------------
 
