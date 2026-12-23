@@ -52,6 +52,8 @@ def test_the_squad_lists_rows_are_as_high_as_the_plugin_takes_them_for():
     assert float(re.search(r'RowH = ([\d.]+)f', rule).group(1)) == P.SQUAD_H
     names = open(os.path.join(ROOT, 'plugin', 'Outlier', 'ProCon.cs'), encoding='utf-8').read(); src = inspect.getsource(P)
     for n in ('OlrProsCons', 'OlrSquad', 'OlrSquadRoom', 'OlrSquadList', 'OlrSquadRow', 'OlrProCon', 'OlrProShort', 'OlrProLong'): assert f'"{n}"' in names and f"'{n}'" in src, n
+    # Unity reads a name only with its flag, which _set writes and Build.names doesn't (0.17's first build: the hint and the list would never have started)
+    for n in ('OlrProsCons', 'OlrSquad', 'OlrSquadRoom', 'OlrSquadList'): assert re.search(rf"_set\(t, \w+, name='{n}'", src), n
 
 
 def test_what_is_set_on_fms_lists_counts():
