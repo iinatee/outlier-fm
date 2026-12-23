@@ -30,6 +30,9 @@ internal static class HubHeader
     private static VisualElement _switch, _host, _header, _fill, _wash, _rule, _line;
     private static Label _count;
     private static Button _all, _none;
+    private static VisualElement _places;                 // Player Analytics' position filter
+    private static IReadOnlyList<string> _names; private static int _chosen = -1;
+    private static readonly List<object> PlaceKeep = new();
     private static bool _slim, _tabsAsked, _plain;
     private static int _open = -1, _faults, _notes, _on = -1, _of = -1, _tint = -1;
     private static float _since, _high = -1f, _foot = -1f;
@@ -164,6 +167,9 @@ internal static class HubHeader
         _count = KeyFindings.Lbl(_line, "", 17f, KeyFindings.Text, true);
         _count.style.whiteSpace = WhiteSpace.NoWrap; _count.style.marginRight = 16f;
         _all = Press("Select all", true); _none = Press("Deselect all", false);
+        _places = new VisualElement { pickingMode = PickingMode.Ignore }; _names = null;
+        _places.style.flexDirection = FlexDirection.Row; _places.style.marginLeft = 28f; _places.style.display = DisplayStyle.None;
+        _line.Add(_places);
         _fill.Add(_wash); _fill.Add(_rule); _fill.Add(_line);
         _host.hierarchy.Insert(0, _fill);                       // under the page's own parts, which the list of graphs is among
         Tip.Font(_switch, _fill);
@@ -213,11 +219,29 @@ internal static class HubHeader
             _wash.style.unityBackgroundImageTintColor = new Color(c.r, c.g, c.b, Strength);
         }
         if (!list) { if (_on >= 0) { _on = _of = -1; _line.style.display = _rule.style.display = DisplayStyle.None; } return; }
+        Places();
         if (on == _on && of == _of) return;
         if (_on < 0) _line.style.display = _rule.style.display = DisplayStyle.Flex;
         _on = on; _of = of;
         _count.text = $"{on} of {of} graphs";
         Dim(_all, on == of); Dim(_none, on == 0);
+    }
+
+    // All, Goalkeepers, Defenders ...: beside Select all and Deselect all; the list under them has the whole width on both pages (0.19.1)
+    private static void Places()
+    {
+        var names = Picker.Filter(_open == 3 ? "player" : null, out int chosen);
+        if (ReferenceEquals(names, _names) && chosen == _chosen) return;
+        _names = names; _chosen = chosen;
+        _places.Clear(); PlaceKeep.Clear();
+        _places.style.display = names == null ? DisplayStyle.None : DisplayStyle.Flex;
+        for (int i = 0; names != null && i < names.Count; i++)
+        {
+            int at = i;
+            var b = KeyFindings.ChipButton(_places, names[i], i == chosen, () => Picker.Filter(at), PlaceKeep);
+            b.AddToClassList("HasSIClickable");
+            b.style.height = 26f; b.style.fontSize = 12.5f; b.style.marginLeft = i == 0 ? 0f : 4f; b.style.paddingLeft = b.style.paddingRight = 12f;
+        }
     }
 
     private static void Dim(Button b, bool dim) { b.style.opacity = dim ? 0.4f : 1f; b.pickingMode = dim ? PickingMode.Ignore : PickingMode.Position; }

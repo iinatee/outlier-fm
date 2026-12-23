@@ -17,7 +17,7 @@ public class HubPicksTests
     public void The_list_is_there_before_FM_has_said_anything()
     {
         Assert.Equal(28, All("team").Count);
-        Assert.Equal(25, All("player").Count);
+        Assert.Equal(35, All("player").Count);
         foreach (string tab in new[] { "team", "player" })
             Assert.Equal(new[] { "General", "Goal Keeping", "Defensive", "Possession", "Creating", "Scoring" }, HubPicks.Groups(tab).Select(g => g.Name));
         Assert.StartsWith("Set Piece", HubPicks.Groups("team").Single(g => g.Name == "Defensive").Items.Last());

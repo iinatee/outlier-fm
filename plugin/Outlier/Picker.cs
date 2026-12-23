@@ -89,6 +89,12 @@ internal static class Picker
         public float RowEnd = float.NegativeInfinity, RowEndAt;
         public uint RowEndVer, PageVer, PlaceVer;            // the panel's version when that was read: the same until something on screen changes
         public bool PageVal;
+        // Player Analytics: FM's position filter, shown on the head's line (HubHeader)
+        public VisualElement Row;
+        public List<SIButton> Places;
+        public List<string> PlaceNames;
+        public int Place = -1;
+        public bool Grown;
         // narrow screens: the strip
         public VisualElement Strip, Chips, Panel, List;
         public Label Title;
@@ -167,6 +173,7 @@ internal static class Picker
                 if (!FindPage(p) && now - p.FirstAt > 3f) { Fail(p, "FM's Data Hub tab switch was not found above the grid"); return; }
             if ((p.Btn == null || p.Btn.panel == null) && now >= p.BtnAt && !FindButton(p)) p.BtnAt = now + (now - p.FirstAt < 2f ? 0f : 1f);
             HideButton(p);
+            FilterRow(p);
             if (p.Host == null || p.BandHost == null)
             {
                 if (on && now - p.OnAt > 6f) Fail(p, "FM's Choose Visuals button was not found in 6 s");
@@ -293,7 +300,7 @@ internal static class Picker
     private const float SnugL = 3f, SnugR = 2f, SnugGap = 3f, SnugSec = 4f;
     private static readonly (float Font, int Rows, float MinH, bool Snug)[] Tries =
     {
-        (11.5f, 2, 18f, false), (11.5f, 3, 15.5f, false), (11.5f, 3, 15.5f, true), (10.5f, 3, 14f, false), (10.5f, 3, 14f, true), (11.5f, 4, 15f, false), (10.5f, 4, 14f, false), (10.5f, 4, 14f, true),
+        (11.5f, 2, 18f, false), (11.5f, 3, 15.5f, false), (11.5f, 3, 15.5f, true), (11.5f, 4, 15f, false), (10.5f, 3, 14f, false), (10.5f, 3, 14f, true), (10.5f, 4, 14f, false), (10.5f, 4, 14f, true),
         (10.5f, 3, 12.5f, true),    // 0.18: rather a little close than the strip of buttons (Player Analytics, 0.17: 60 high)
     };
     private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
@@ -310,6 +317,7 @@ internal static class Picker
     {
         // with the head as one block (HubHeader), Select all and Deselect all stand on its line, not in the list
         if (p.WithAll == HubHeader.Slim) { p.WithAll = !HubHeader.Slim; p.Groups = null; p.LayoutSig = null; p.PlaceVer = 0; }
+        if (p.Tab == "player" && HubHeader.Slim && p.Places == null && now - p.FirstAt < 3f) return;      // FM is still writing its filter
         var groups = HubPicks.Groups(p.Tab);
         if (p.BandReady && ReferenceEquals(groups, p.Groups) && p.PlaceVer != 0 && p.PlaceVer == Ui.Ver(p.BandHost)) return;
         if (p.Band == null || p.Band.panel == null || p.Band.hierarchy.parent?.Pointer != p.BandHost.Pointer)
@@ -327,9 +335,16 @@ internal static class Picker
         string sig = $"{area.x:0},{area.y:0},{area.width:0},{area.height:0}";
         bool same = ReferenceEquals(groups, p.Groups);
         // the filter's edge on Player Analytics is read at most every 3 s: the place is final only once it was read at this version
-        if (same && sig == p.LayoutSig) { if (p.BandReady && (p.Tab != "player" || p.RowEndVer == ver)) p.PlaceVer = ver; return; }
+        if (same && sig == p.LayoutSig) { if (p.BandReady && (p.Tab != "player" || p.Places != null || p.RowEndVer == ver)) p.PlaceVer = ver; return; }
         // before it first shows its place has to measure alike twice (FM is still laying out its tiles)
         if (!p.BandReady && sig != p.PendingSig) { p.PendingSig = sig; return; }
+        if (p.Places != null && !p.Grown && area.height < Four)
+        {
+            p.Grown = true;                                     // room for a fourth row of names: FM's filter row, now empty, is made higher
+            p.Row.style.minHeight = p.Row.layout.height + Four - area.height;
+            p.PendingSig = null; p.PlaceVer = 0;
+            return;
+        }
         p.Groups = groups;
         var plan = MakePlan(p, area.width, area.height);
         if (plan == null)
@@ -441,7 +456,61 @@ internal static class Picker
     }
 
     // The list's place in its host's units (#content-container, the switch's parent): from just under the head to the grid as it stands
-    // scrolled to the top; across the page (Player Analytics: from 16 units after FM's position filter). Worked out in screen space.
+    // scrolled to the top; across the page (with FM's own header, Player Analytics: from 16 units after FM's position filter). Worked out in screen space.
+    private const float Four = 83f;                              // four rows of names at Team Analytics' size
+
+    // 0.19.1 (Nathan 23 Dec 2026 22:34: "The menus should share the Team Analytics layout, I like that one"): the list has the page's whole
+    // width on Player Analytics too. FM's position filter stood beside it, so that 35 names had no room and a row of buttons came instead.
+    // FM's buttons stay where they are, unseen; the head's line has them for the eye and the mouse, and presses FM's.
+    private static void FilterRow(P p)
+    {
+        if (p.Tab != "player" || p.Page == null) return;
+        if (!HubHeader.Slim)
+        {
+            if (p.Places == null) return;
+            if (p.Row?.panel != null) { p.Row.style.visibility = StyleKeyword.Null; p.Row.style.minHeight = StyleKeyword.Null; }
+            p.Row = null; p.Places = null; p.PlaceNames = null; p.Grown = false; p.LayoutSig = null; p.PlaceVer = 0;
+            return;
+        }
+        if (p.Places == null || p.Row?.panel == null)
+        {
+            p.Places = null; p.Grown = false;
+            var row = p.Page.Q("TabButtons", (string)null);
+            if (row == null) return;
+            var all = new List<SIButton>(); var names = new List<string>();
+            foreach (var e in Walk(row, 0, 8))
+            {
+                if (!e.ClassListContains("buttongroup__button") || e.TryCast<SIButton>() is not { } b) continue;
+                string text = "";
+                foreach (var t in Walk(b, 0, 5)) if (t.TryCast<TextElement>()?.text is { Length: > 0 } s) { text = Dump.Plain(s); break; }
+                if (text == "") return;                         // FM hasn't written them yet
+                all.Add(b); names.Add(text);
+            }
+            if (all.Count < 2) return;
+            p.Row = row; p.Places = all; p.PlaceNames = names; p.LayoutSig = null; p.PlaceVer = 0;
+            if (p.Compact) { p.Compact = false; p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); p.Strip = p.Panel = null; }
+        }
+        if (p.Row.style.visibility.keyword != StyleKeyword.Undefined || p.Row.style.visibility.value != Visibility.Hidden) p.Row.style.visibility = Visibility.Hidden;
+        p.Place = p.Places.FindIndex(b => b.ClassListContains("buttongroup__button--active"));
+    }
+
+    // The position filter for the head's line: its names, and which is chosen
+    internal static IReadOnlyList<string> Filter(string tab, out int chosen)
+    {
+        chosen = -1;
+        if (tab == null || !ByTab.TryGetValue(tab, out var p) || p.Places == null) return null;
+        chosen = p.Place;
+        return p.PlaceNames;
+    }
+
+    internal static void Filter(int i)
+    {
+        if (!ByTab.TryGetValue("player", out var p) || p.Places == null || i < 0 || i >= p.Places.Count || p.Places[i].panel == null) return;
+        p.Places[i].SimulateButtonClick(false);
+        p.Place = i;
+        p.Next = Time.realtimeSinceStartup + 0.3f;              // FM lights its own in a moment
+    }
+
     private static Rect Area(P p, float now, uint ver)
     {
         var none = new Rect(0, 0, float.NaN, 0);
@@ -458,7 +527,7 @@ internal static class Picker
         if (sv != null) off = sv.scrollOffset.y * k;
         float bottom = gb.yMin + off - (HubHeader.Slim ? 14f : 6f) * k;     // the head's block ends between the list and the graphs
         float left = hb.xMin, right = hb.xMax;
-        if (p.Tab == "player")
+        if (p.Tab == "player" && p.Places == null)
         {
             if (now >= p.RowEndAt || p.LayoutSig == null) { p.RowEndAt = now + 3f; p.RowEnd = RowEnd(p); p.RowEndVer = ver; }
             if (p.RowEnd > left && p.RowEnd < right - 200f * k) left = p.RowEnd + 16f * k;
@@ -1342,6 +1411,7 @@ internal static class Picker
         try { p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); } catch { }
         Uncopy(p);
         try { if (button && p.Btn?.panel != null) p.Btn.style.visibility = StyleKeyword.Null; } catch { }
+        try { if (button && p.Row?.panel != null) { p.Row.style.visibility = StyleKeyword.Null; p.Row.style.minHeight = StyleKeyword.Null; } } catch { }
         p.Band = null;
         p.BandReady = p.BandShown = false;
         p.Secs.Clear(); p.ChipBy.Clear();
