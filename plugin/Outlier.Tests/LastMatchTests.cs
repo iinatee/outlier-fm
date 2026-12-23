@@ -108,4 +108,18 @@ public class LastMatchTests
         Assert.Equal(LastMatchPlan.Theirs, LastMatchPlan.Other(0xFFDE2E)); Assert.Equal(LastMatchPlan.TheirsBeside, LastMatchPlan.Other(0xF0F0F0));
         Assert.Equal(new[] { 0, 15, 30, 45, 60, 75, 90 }, LastMatchPlan.Minutes(94f)); Assert.Equal(120, LastMatchPlan.Minutes(121f).Last());
     }
+
+    [Theory]
+    [InlineData("A v B - League - 18/9/2033", "A", "B", "2 - 0", "A 2 - 0 B · League · 18/9/2033")]
+    [InlineData("A v C - League - 18/9/2033", "A", "B", "2 - 0", "A v C · League · 18/9/2033")]
+    [InlineData("A v B - League", "A", "B", "", "A v B · League")]
+    [InlineData("", "", "", "", "")]
+    public void The_pop_ups_match_line(string line, string home, string away, string result, string want) => Assert.Equal(want, LastMatchPlan.Match(line, home, away, result));
+
+    [Fact]
+    public void The_pop_up_says_who_it_shows()
+    {
+        Assert.Equal("The eleven with most minutes together.", LastMatchPlan.Eleven("The team shown is the eleven players who played the most minutes together in the match."));
+        Assert.Equal("Something else.", LastMatchPlan.Eleven("Something else."));
+    }
 }

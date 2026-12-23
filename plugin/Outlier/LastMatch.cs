@@ -45,6 +45,7 @@ internal static class LastMatch
         public List<(int Minute, bool Home)> Goals;     // the xG story's, for the momentum graph beside it
         public int Looks;
         public VisualElement[] Cells;
+        public StreamedTable Table; public int Faces; public string Line;      // the pass map's pop-up
     }
 
     private static readonly Dictionary<IntPtr, G> All = new();
@@ -205,6 +206,7 @@ internal static class LastMatch
         if (g.Kind == "shot") { var r = g.Room.layout; w = r.width; h = r.height; }
         if (float.IsNaN(w) || w < 40f || h < 40f) return false;               // its tab isn't up
         if (g.Tile == null) Around(g);
+        if (g.Kind == "passpop") PopParts(g);
         if (g.Looks++ % 8 == 0 && g.Kind == "avg") FindShots(g, now);
         bool sized = MathF.Abs(w - g.W) > 0.5f || MathF.Abs(h - g.H) > 0.5f, tint = g.Tint != ClubTint.Version;
         ulong mark = MarkOf(g);
@@ -215,7 +217,7 @@ internal static class LastMatch
         bool done = g.Kind switch
         {
             "xg" => Story(g), "mom" => Momentum(g), "zones" => Zones(g), "shot" => Shots(g),
-            "heat" => Heat(g), _ => Pitch(g),
+            "heat" => Heat(g), "passpop" => PassPop(g), _ => Pitch(g),
         };
         if (!done) return true;                                              // no figures yet: looked at again
         g.Mark = mark;
@@ -240,7 +242,7 @@ internal static class LastMatch
         g.Room ??= up;
         for (int i = 0; up != null && i < 30; up = up.hierarchy.parent, i++)
         {
-            if (up.name != "layout-tile-base-container") continue;
+            if (up.name != "layout-tile-base-container" && up.name != "pass-maps-main-frame") continue;
             g.Tile = up; break;
         }
         if (g.Tile == null) return;
@@ -305,6 +307,7 @@ internal static class LastMatch
     {
         if (g.Foot == null) return "";
         if (g.Kind == "avg") return "Where each of the eleven stood on average.";
+        if (g.Kind == "passpop") return "We attack to the right. " + LastMatchPlan.Eleven(Dump.Plain(g.Fm?.text ?? ""));
         if (g.Kind == "zones") return "How much of the match was played in each third, and by whom.";
         if (g.Kind == "heat")
         {
@@ -448,7 +451,27 @@ internal static class LastMatch
         var (ya, yb) = LastMatchPlan.Apart(Y(la), Y(lb), 34f, 17f, g.H - 17f);
         End(plot, x0 + w + 12f, ya, la * maxY, Name(g, home), ours); End(plot, x0 + w + 12f, yb, lb * maxY, Name(g, !home), theirs);
         Caption(g, "Chances added up, minute by minute");
+        Divide(g);
         return true;
+    }
+
+    // One soft line across the page between its two rows, hung from the first tile's place
+    private static void Divide(G g)
+    {
+        const string name = "olr-lm-divide";
+        VisualElement at = g.Tile;
+        for (int i = 0; at != null && at.hierarchy.parent?.name != "GridLayoutElementContent" && i < 20; i++) at = at.hierarchy.parent;
+        var page = at?.hierarchy.parent; if (page == null) return;
+        float w = page.layout.width; if (!(w > 100f)) return;
+        VisualElement line = null;
+        for (int i = 0; i < at.hierarchy.childCount; i++) if (at.hierarchy[i].name == name) line = at.hierarchy[i];
+        if (line == null)
+        {
+            line = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
+            var s = line.style; s.position = Position.Absolute; s.left = 0f; s.bottom = -8f; s.height = 1f; s.backgroundColor = Hex(0x2F3B4A);
+            at.hierarchy.Add(line);
+        }
+        line.style.width = w;
     }
 
     private static void End(VisualElement plot, float x, float y, float xg, string who, Color c)
@@ -635,6 +658,117 @@ internal static class LastMatch
         if (any == 0) Put(plot, "No shots", c, h / 2f, w, 20f, 14f, Soft, TextAnchor.MiddleCenter);
         Caption(g, "Shots and xG by zone");
         return true;
+    }
+
+    // ---- the Pass Map pop-up: FM's pitch, table and buttons, the rest round them ----
+    private static bool PassPop(G g)
+    {
+        if (g.Foot == null) return false;
+        var old = g.Foot.Q(KeyName, (string)null); old?.RemoveFromHierarchy();
+        var row = new VisualElement { name = KeyName, pickingMode = PickingMode.Ignore };
+        var s = row.style; s.position = Position.Absolute; s.right = 0f; s.top = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+        g.Foot.hierarchy.Add(row);
+        KeyFindings.Lbl(row, "Passes: few", 12.5f, Soft);
+        var lines = new VisualElement { pickingMode = PickingMode.Ignore };
+        var l = lines.style; l.width = 130f; l.height = 12f; l.marginLeft = 8f; l.marginRight = 8f; l.flexShrink = 0f;
+        row.Add(lines);
+        KeyFindings.Paint(lines, (p, r) =>
+        {
+            var c = ClubTint.Ours.Mark; p.lineCap = LineCap.Round;
+            for (int i = 0; i < 4; i++) { c.a = LastMatchPlan.Strong(i + 1); p.strokeColor = c; p.lineWidth = LastMatchPlan.Thick(i + 1, 15f); Ln(p, 6f + i * 33f, 6f, 24f + i * 33f, 6f); }
+            p.lineCap = LineCap.Butt;
+        }, g.Keep);
+        KeyFindings.Lbl(row, "many", 12.5f, Soft);
+        g.E.MarkDirtyRepaint();
+        return true;
+    }
+
+    private const string KeyName = "olr-lm-key", TitleName = "olr-lm-title", ShownName = "olr-lm-shown";
+
+    // The title and the match in the pop-up's own bar; the table without its heads and faces; the buttons as words. FM fills the
+    // table and the match after the pitch: looked at with the graph, and nothing is done twice
+    private static void PopParts(G g)
+    {
+        if (g.Tile == null) return;
+        var bar = g.Tile.Q(Prefix + "bar", (string)null); var list = g.Tile.Q(Prefix + "list", (string)null);
+        string line = bar == null ? "" : Dump.Plain(Last(bar)?.text ?? "");
+        if (bar != null && (g.Line == null || line != g.Line)) { g.Line = line; Title(g.Tile, bar, "Pass map", WithScore(line)); }
+        if (list == null) return;
+        if (list.Q(ShownName, (string)null) == null)
+        {
+            var head = KeyFindings.Lbl(list, "Players shown", 14f, Strong, true); head.name = ShownName; head.style.height = 26f; head.style.flexShrink = 0f;
+            head.RemoveFromHierarchy(); list.hierarchy.Insert(0, head);
+            var both = list.Q(Prefix + "both", (string)null);
+            for (int i = 0; both != null && i < both.hierarchy.childCount; i++) Plainly(both.hierarchy[i].Q("button-secondary", (string)null) ?? both.hierarchy[i], i == 0);
+        }
+        var table = g.Table ??= Table(list);
+        if (table?.m_headerArea != null && table.m_headerArea.resolvedStyle.display != DisplayStyle.None) table.m_headerArea.style.display = DisplayStyle.None;
+        if (g.Faces >= 11) return;
+        g.Faces = 0;
+        var pics = UQueryExtensions.Query(list, "PersonPicture", (string)null).ToList();
+        for (int i = 0; i < pics.Count; i++) { pics[i].style.display = DisplayStyle.None; g.Faces++; }
+    }
+
+    private static StreamedTable Table(VisualElement list)
+    {
+        var holder = list.Q("PlayerTable", (string)null);
+        for (int i = 0; holder != null && i < holder.hierarchy.childCount; i++) if (holder.hierarchy[i].TryCast<StreamedTable>() is { } t) return t;
+        return null;
+    }
+
+    private static void Plainly(VisualElement button, bool first)
+    {
+        var s = button.style; s.backgroundColor = new Color(0f, 0f, 0f, 0f); s.paddingLeft = 0f; s.paddingRight = 12f; s.paddingTop = 0f; s.paddingBottom = 0f; s.minWidth = 0f; s.height = 22f;
+        s.borderTopWidth = 0f; s.borderBottomWidth = 0f; s.borderLeftWidth = 0f; s.borderRightWidth = 0f;
+        var colour = first ? Hex(0xA9C6EA) : Soft; s.color = colour;
+        var t = Last(button); if (t != null) t.style.color = colour;
+    }
+
+    // the last text under an element
+    private static TextElement Last(VisualElement e)
+    {
+        for (int i = e.hierarchy.childCount - 1; i >= 0; i--)
+        {
+            var c = e.hierarchy[i]; var t = Last(c) ?? c.TryCast<TextElement>();
+            if (t != null) return t;
+        }
+        return null;
+    }
+
+    // In the bar FM leaves empty over the pop-up; without that bar FM's own lines stay where they are
+    internal static bool Title(VisualElement inside, VisualElement fm, string title, string rest)
+    {
+        VisualElement up = inside;
+        for (int i = 0; up != null && up.name != "CardController" && i < 40; i++) up = up.hierarchy.parent;
+        var bar = up?.name == "CardController" ? up.Q("TitleHeader", (string)null) : null;
+        if (bar == null) return false;
+        var row = bar.Q(TitleName, (string)null);
+        if (row == null)
+        {
+            row = new VisualElement { name = TitleName, pickingMode = PickingMode.Ignore };
+            var s = row.style; s.position = Position.Absolute; s.left = 20f; s.top = 0f; s.bottom = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+            bar.hierarchy.Add(row);
+            KeyFindings.Lbl(row, title, 20f, Strong, true);
+            var r = KeyFindings.Lbl(row, rest, 14f, Soft); r.style.marginLeft = 14f; r.style.marginTop = 3f;
+        }
+        var second = row.hierarchy[1].TryCast<Label>();
+        if (second != null && second.text != rest) second.text = rest;
+        if (fm != null) fm.style.display = DisplayStyle.None;
+        return true;
+    }
+
+    // "A v B - League - date": with the result in place of the v, when it is the match on the page behind
+    private static string WithScore(string line)
+    {
+        string home = "", away = ""; TextElement result = null;
+        foreach (var o in All.Values)
+            if (o.Kind == "zones" && o.Home != null && o.E.panel != null)
+            {
+                home = Dump.Plain(o.Home.text ?? ""); away = Dump.Plain(o.Away?.text ?? "");
+                VisualElement up = o.Tile;
+                for (int i = 0; up != null && i < 40 && result == null; i++) { if (up.name == "GridLayoutElementContent") { for (int k = 0; up != null && k < 14 && result == null; k++) { up = up.hierarchy.parent; result = up?.Q(Prefix + "result", (string)null)?.TryCast<TextElement>(); } break; } up = up.hierarchy.parent; }
+            }
+        return LastMatchPlan.Match(line, home, away, Dump.Plain(result?.text ?? ""));
     }
 
     // ---- a fault: the graph stays FM's; after a few, the whole page ----

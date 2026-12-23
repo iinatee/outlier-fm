@@ -44,3 +44,15 @@
   border-width: 2px;
 }
 
+
+/* Last Match > Pass Map pop-up: the players' list lies on the pop-up itself, its ticks in the skin's blue */
+#olr-lm-list {
+  --data-tables-background: rgba(0, 0, 0, 0);
+  --data-tables-background-odd: rgba(0, 0, 0, 0);
+  --data-tables-background-selected: rgba(0, 0, 0, 0);
+}
+
+#olr-lm-list .unity-toggle__input:checked > .unity-toggle__checkmark {
+  background-color: #3CC4F5;
+  -unity-background-image-tint-color: #0F151D;
+}

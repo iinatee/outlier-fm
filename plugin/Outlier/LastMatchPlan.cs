@@ -57,6 +57,21 @@ internal static class LastMatchPlan
     // ---- pass map: one line for a pair, both ways together ----
     internal readonly record struct Link(int A, int B, int Level);
 
+    // Who the pass map's pop-up shows, in short; FM's own words when they say something else
+    internal static string Eleven(string said) => said.Contains("most minutes together", StringComparison.OrdinalIgnoreCase) ? "The eleven with most minutes together." : said;
+
+    // "A v B - League - 18/9/2033": with the result for the v when it is the match on the page, and dots between its parts
+    internal static string Match(string line, string home, string away, string result)
+    {
+        string v = home + " v " + away;
+        if (home != "" && away != "" && result != "" && line.StartsWith(v, StringComparison.OrdinalIgnoreCase))
+        {
+            string rest = line.Substring(v.Length).Replace(" - ", " · ");
+            return home + " " + result + " " + away + rest;
+        }
+        return line.Replace(" - ", " · ");
+    }
+
     internal static int Level(float scale) => Math.Clamp((int)MathF.Ceiling(scale * 4f - 0.01f), 1, 4);
     internal static float Thick(int level, float radius) => (level switch { 1 => 1.2f, 2 => 2.4f, 3 => 4.6f, _ => 8f }) * radius / 12f;
     internal static float Strong(int level) => level switch { 1 => 0.22f, 2 => 0.38f, 3 => 0.6f, _ => 0.9f };

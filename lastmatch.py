@@ -176,6 +176,7 @@ def head(ctx):
     crests = [r for r, x in t.refs.items() if ((x.get('data') or {}).get('m_TemplateAlias') or '') == 'ClubIcon' and row in _above(t, r)]
     if len(crests) != 2: raise Unexpected(f'{len(crests)} badges')
     for r in crests: _cut(t, _parent(t, r))
+    _set(t, result, name='olr-lm-result')
     css.put(fix, padding_top=4.0, padding_bottom=2.0)
     css.put(row, margin_top=-UP, margin_bottom=4.0, margin_left=SIDE, margin_right=SIDE, height=UP)
     for r in t.children(row):
@@ -191,3 +192,58 @@ def _above(t, rid):
     out = []
     while (rid := ((t.refs[rid].get('data') or {}).get('m_Parent') or {}).get('rid')) in t.refs and rid not in out: out.append(rid)
     return out
+
+
+# ---------------------------------------------------------------- the Pass Map pop-up
+POP = (16, 6)                                                                   # columns and rows of FM's 82: 1,296 x 476; FM's was 12 x 8
+HOLD, GAP, TEXT, LIST = 12.0, 18.0, 276.0, 273.0                                # the edge, beside a line, the words' and the list's columns
+SOFT = (0.184, 0.231, 0.29, 1.0)
+
+
+def _sized(ctx, card, size):
+    """a pop-up of one part: FM gives it the size of its grid, and takes the template whose size its part has"""
+    if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
+    o, d = ctx.objs.get(card + 'GridComposition'), ctx.objs.get(card + 'GridElementDescription')
+    if o is None or d is None: raise Unexpected(f'no {card}')
+    tt, dt = o.read_typetree(), d.read_typetree(); g = _only(tt['m_gridComponents'], 'its part'); w, h = size
+    own, all_ = _only(g['m_gridElementConfigs'], 'its template'), dt['<Configurations>k__BackingField']
+    if own['Size'] != {'x': 12, 'y': 8}: raise Unexpected(f"its part is {own['Size']}")
+    for c in [own] + [c for c in all_ if c['Size'] == {'x': 12, 'y': 8}]: c['Size'] = {'x': w, 'y': h}
+    g['m_location'].update(x=0, y=0, width=w, height=h); g['m_minSize'].update(x=w, y=h)
+    o.save_typetree(tt); d.save_typetree(dt); return f'{w} x {h}'
+
+
+@patch(TILE_LAYOUTS, 'Pass Map pop-up: as wide and as low as what is in it')
+def pass_size(ctx): return _sized(ctx, 'PassMaps_Card', POP)
+
+
+def _line(b, parent, at):
+    r = _box(b.t, parent, [], 'olr-lm-rule', b._id(), at); b.css.put(r, width=1.0, align_self='stretch', flex_shrink=0, background_color=SOFT); return r
+
+
+@patch(GAMEWORLD, 'Pass Map pop-up: the words, the pitch lying down, the players, on one surface')
+def pass_card(ctx):
+    if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
+    b = Tile(ctx, 'PassMaps_Block'); t, css = b.t, b.css
+    def named(name): return _only(t.named(name), name)
+    main, words, seen = named('pass-maps-main-frame'), named('pass-maps-text-frame'), named('pass-maps-visuals-frame'); page = _parent(t, main)
+    pick, side, m = named('player-selection'), named('pitch-visual-frame'), b.one('FMPassMapPanel'); both = _parent(t, pick)
+    title = named('fixture-details-frame'); remap = named('AnalystRemapper'); by = _parent(t, remap)
+    # out: "Tracked by", FM's line and mark, the arrow, the key of four colours
+    for k in t.children(by):
+        if k != remap: _cut(t, k)
+    for name in ('divider-horizontal', 'ui-concepts-fm-logo_large', 'direction-of-play-frame', 'pass-maps-visuals-keys-frame', 'layout-divider-solid-horizontal-2'): _cut(t, named(name))
+    css.put(page, **dict(FILL, padding_top=HOLD, padding_bottom=4.0, padding_left=HOLD, padding_right=HOLD, border_top_width=0.0, border_bottom_width=0.0,
+                         border_left_width=0.0, border_right_width=0.0))
+    css.put(main, **FILL); css.put(words, width=TEXT, margin_right=GAP, padding_bottom=0.0, flex_shrink=0, overflow='hidden')
+    _line(b, main, 1); css.put(seen, **dict(FILL, margin_left=GAP))
+    b.fill(both, seen)
+    said = _said(t, 'PassMap.PlayersIncludedString'); old = _parent(t, said); f = b.foot(side, said); _cut(t, old); css.put(f, height=20.0, margin_top=8.0)
+    b.fill(m, both); b.name(m, 'olr-lm-passpop'); _set(t, m, Orientation=1, HideRareConnections=0)
+    _move(t, side, both, 0); css.put(side, width=None); css.put(pick, width=LIST, flex_basis=None, flex_grow=0, flex_shrink=0, margin_right=0.0, margin_left=20.0)
+    b.name(pick, 'olr-lm-list'); b.name(title, 'olr-lm-bar')
+    clear, every = [r for r in t.refs if ((t.refs[r].get('data') or {}).get('m_TemplateAlias') or '') == 'button-secondary']
+    row = _parent(t, clear)
+    if _parent(t, every) != row: raise Unexpected('buttons apart')
+    _move(t, every, row, 0); b.name(row, 'olr-lm-both'); css.put(row, height=22.0, margin_top=6.0, flex_shrink=0, align_items='center')
+    b.save(); return 'three columns'
