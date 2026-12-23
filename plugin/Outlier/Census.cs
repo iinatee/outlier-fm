@@ -84,7 +84,7 @@ internal static class Census
             var r = p?.visualTree;
             if (r == null) return;
             foreach (var x in Roots) if (x.Pointer == r.Pointer) return;
-            if (Roots.Count < 4) { Roots.Add(r); Ui.Hold(p); Expand.WatchClicks(r); }
+            if (Roots.Count < 4) { Roots.Add(r); Ui.Hold(p); Expand.WatchClicks(r); Hand.Watch(r); }
         }
         catch { }
     }
@@ -96,6 +96,8 @@ internal static class Census
     // (a walk's end), with the collections that ran in the frame (.NET and the game's). Each element's time comes from the
     // timestamps the walk takes anyway (no new ones in the loop). 4 lines a session out of a match, 2 in one.
     private const double SlowFrameMs = 3.0;
+    private const double LongFrameMs = 20.0;
+    private static int _longNotes;
     private static int _frameNotes, _matchFrameNotes, _fElems, _fRestKids;
     private static long _fLoopAt, _fLoopEnd, _fChecks, _fRest, _fRestMax;
     private static VisualElement _fRestE;
@@ -114,7 +116,9 @@ internal static class Census
     private static void SlowFrame(long a, long b)
     {
         bool match = MatchMode.Live;
-        if (match ? _matchFrameNotes++ >= 2 : _frameNotes++ >= 4) return;
+        // 0.13: a long one is named even when the short ones have used up their lines (0.12.0's 110 ms frame had no line)
+        bool wide = (b - a) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > LongFrameMs && _longNotes++ < 12;
+        if (!wide && (match ? _matchFrameNotes++ >= 2 : _frameNotes++ >= 4)) return;
         static double F(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         string on = "";
         if (_fRestE != null)

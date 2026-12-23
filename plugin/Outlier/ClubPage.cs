@@ -527,7 +527,8 @@ internal static class ClubPage
     private static Man One(ClubAsk a, TypedValue row, string player, string position, ClubAsk.Place at, bool counts, bool match)
     {
         var m = new Man();
-        a.Named(row, player, m.P, 0, counts, at);
+        bool asked = match;
+        a.Named(row, player, m.P, 0, counts, at, p => { if (asked) return; asked = true; Average(a, p, m); });
         a.Text(row, player + ".ShirtName", s => m.Shirt = s, counts, at);
         a.Ask(row, position, v => m.In = (int)Spot(v), counts, at);
         a.Num(row, match ? "SquadNumber" : player + ".SquadNumber", n => m.No = (int)n, counts, at);
@@ -535,6 +536,17 @@ internal static class ClubPage
         a.Num(row, "MatchRating", n => m.Rating = n, counts, at);
         a.Ask(row, "ScoredInMatch", v => { double n = ClubAsk.Number(v); m.Goals = double.IsNaN(n) ? ClubAsk.Yes(v) ? 1 : 0 : (int)n; }, counts, at);
         return m;
+    }
+
+    // Their average this season (Nathan 23 Dec 04:45, on 0.12: "Expected should show avg rating"), asked of the player with nothing beside
+    // him, as your squad (Squad.cs) and the leagues (League.cs) are read
+    private static readonly ClubAsk.Place Alone = new();
+    private static void Average(ClubAsk a, TypedValue player, Man m)
+    {
+        double all = double.NaN, chosen = double.NaN;
+        void Row(string row, Action<double> set) => a.Ask(player, row + ".AverageRating", v => { set(ClubAsk.Number(v)); m.Rates++; ClubRead.Rate(m, all, chosen); }, false, Alone);
+        Row("SeasonStatsCombinedRow", n => all = n);
+        Row("SeasonStatsSelectedCompetitionsData", n => chosen = n);
     }
 
     private static void Men(Reading r, bool anyway = false)
@@ -690,13 +702,14 @@ internal static class ClubPage
         }
         // on the page once all are named, so nobody appears without a name; a place FM leaves without a player is left out
         bool all = r.ExpNew != null && r.ExpNew.All(m => m.P.Is && m.In != 0);
-        // the other side comes in the same moment; should it be late, it is put in when it is there (Sides)
-        if (all && r.ExpFrom == Report_ && !(r.ExpOut?.All(m => m.P.Is && m.Out != 0) ?? false) && now - r.ExpAt < 0.3f) return;
+        // the other side and the averages come in the same moment; what is late is put in when it is there (Sides; Average)
+        bool sides = r.ExpFrom != Report_ || (r.ExpOut?.All(m => m.P.Is && m.Out != 0) ?? false);
+        if (all && !(sides && r.ExpNew.All(m => m.Rates > 1)) && now - r.ExpAt < 0.3f) return;
         if (!all && now - r.ExpAt < 1.5f) return;
         if (r.ExpNew != null) { e.Men.Clear(); e.Men.AddRange(r.ExpNew.Where(m => m.P.Is && m.In != 0)); r.ExpNew = null; }
         r.ExpStep = 3; f.ExpectedIn = true; e.Known = e.Men.Count > 0; r.A.Version++;
         Sides(r);
-        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(e.InShape == "" ? "no shape" : e.InShape)} with the ball, {(e.OutShape == "" ? $"no shape ({r.ExpOut?.Count ?? 0} men)" : e.OutShape)} without, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}");
+        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(e.InShape == "" ? "no shape" : e.InShape)} with the ball, {(e.OutShape == "" ? $"no shape ({r.ExpOut?.Count ?? 0} men)" : e.OutShape)} without, average ratings of {e.Men.Count(m => m.Rating > 0)}, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}");
     }
     private static int _expNotes;
     private const string Report_ = "TeamReportExpectedTactic";

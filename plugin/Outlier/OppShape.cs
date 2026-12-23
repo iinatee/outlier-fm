@@ -347,7 +347,7 @@ internal static class OppShape
     {
         if (_state < 0) { if (_framed) { _framed = false; _root.style.display = DisplayStyle.None; } return; }
         if (!_framed && now - _since > FrameAt) { _framed = true; _root.style.display = DisplayStyle.Flex; }
-        if (!_waiting && now - _since > WaitAt) { _waiting = true; Loader.Wait(_body, "Reading their expected team\u2026", 264f, true); }
+        if (!_waiting && now - _since > WaitAt) { _waiting = true; Loader.Wait(_body, "Reading their expected team\u2026", 210f, true); }
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------

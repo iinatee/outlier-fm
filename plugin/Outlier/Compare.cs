@@ -119,7 +119,7 @@ internal static class Compare
         Radius(_wait, 8);
         _wait.pickingMode = PickingMode.Ignore;
         var who = _r.Pool == null ? _r : _l;
-        Loader.Into(_wait, 264f);
+        Loader.Into(_wait, 210f);
         Lbl(_wait, OtherLeagues.Reading(who.Whose, Hover.Template(who.Values)), 12, Muted).style.marginTop = 14;
         _stats.hierarchy.Insert(0, _wait);
     }

@@ -160,4 +160,13 @@ public class PageTurnTests
         c = Standstill.Between(Row(0), new() { new(1, 40, 0, 300, 35), new(7, 40, 90, 300, 35) });
         Assert.Equal((0, 1, 7L), (c.Moved, c.Came, c.To.Id));
     }
+
+    // 0.12.0's log, 23 Dec 04:41 to 04:43: "0 moved, 7 came, 0 went" at every look, on pages that stood still
+    [Fact]
+    public void WhatIsInTheListTwiceIsOneThing()
+    {
+        var twice = Row(0, 35); twice.AddRange(Row(0));
+        Assert.False(Standstill.Between(twice, twice).Any);
+        Assert.False(Standstill.Between(Row(0, 35), twice).Any);
+    }
 }
