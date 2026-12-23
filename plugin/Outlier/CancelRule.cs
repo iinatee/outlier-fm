@@ -56,4 +56,8 @@ internal sealed class CancelRule
         if (!asked.All(a => now.Any(n => n.Key == a.Key && n.At == a.At))) return still >= Rest;
         return asked.All(a => a.Step == Step.Instruction) ? looks >= 2 : looks >= 3 && still >= After;
     }
+
+    // The card on its way out, and how clear it still is when `t` of that is done: quick at first, so that the press is answered at once
+    internal const float FadeOut = 0.11f;
+    internal static float Seen(float t) => t <= 0 ? 1f : t >= 1 ? 0f : (1f - t) * (1f - t);
 }

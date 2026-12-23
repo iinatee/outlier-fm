@@ -1261,10 +1261,11 @@ OP_COLUMNS = {'name': (210.0, 2.0), 'condition-icon': (84.0, 0.0, 44161), 'match
 
 # ---------------------------------------------------------------- the roles of a player
 ROLES, ROLE = (P + 'RoleOptionsBlock', 'd192deae76252654ab8e5b2ac87ab2f2'), (P + 'RoleDetailsBlock', 'aa4a6a6c4b3771b4f840007b917ceb7a')
-ROLE_LIST, ROLE_TEXT, ROLE_GAP = 296.0, 372.0, 16.0        # one side: the roles, about the one chosen
-MAP_WIDE, MAP_HIGH = 150.0, 231.0                          # what the role does, on a pitch of FM's proportions (296 by 456: RoleMap.cs draws it)
+ROLE_LIST, ROLE_TEXT, ROLE_GAP = 374.0, 330.0, 16.0        # one side: the roles, about the one chosen (drawing v11, 23 Dec 18:34)
+MAP_WIDE, MAP_HIGH = 160.0, 246.5                          # what the role does, on a pitch of FM's proportions (296 by 456: RoleMap.cs draws it)
 ROLE_SIDE = ROLE_LIST + ROLE_TEXT + ROLE_GAP
-ROLES_WIDE, ROLES_HIGH = 2 * (ROLE_SIDE + 2 * 16.0 + 2.0) + 12.0 + 2 * 16.0, 596.0                  # what is in the card under its title bar
+APPLY_UP = 3.0                                             # "Apply to" over the list's top, to stand in the middle of the band
+ROLES_WIDE, ROLES_HIGH = 2 * (ROLE_SIDE + 2 * 16.0 + 2.0) + 12.0 + 2 * 16.0, 620.0                  # what is in the card under its title bar
 BARE_BOX = dict(background_color=(0.0, 0.0, 0.0, 0.0), **inset(0.0), **outset(), **NO_EDGE)
 
 
@@ -1286,7 +1287,7 @@ def role_card(ctx):
     p.save(); return 'two sides, one place in the formation'
 
 
-SAID_HIGH = 90.0           # five lines, as long as FM's descriptions are; a longer one scrolls
+SAID = 13.0                # the description's letters: FM's longest take six lines at this width, and there is room for them
 
 
 @wide('Roles: the roles to choose from')
@@ -1297,7 +1298,11 @@ def role_list(ctx):
     top = _only(t.named('IPRoleBlock'), 'top'); apply_ = _only(t.named('ApplyToVisible'), 'apply')
     p.empty(top, [r for r in t.children(top) if apply_ not in subtree(t, r)]); p.style.put(top, height=0.0, min_height=0.0, **inset(0.0), **outset())
     p.empty(apply_, [r for r in t.children(apply_) if t.refs[r]['data'].get('m_TemplateAlias')])        # its line
-    p.style.put(apply_, position='absolute', top=-BAND - 8.0, left=ROLE_SIDE - 300.0, width=300.0)
+    p.style.put(apply_, position='absolute', top=-BAND - APPLY_UP, left=ROLE_SIDE - 300.0, width=300.0)
+    # its words stand next to its buttons (0.17: at the other end of the row, like a heading of nothing)
+    words_ = _only([r for r in t.children(_only(t.named('TabButtons'), 'buttons')) if _kind(t, r) == 'VisualElement'], 'words')
+    p.style.put(words_, justify_content='flex-end', align_items='center')
+    for r in t.children(words_): t.refs[r]['data']['m_Classes'] = ['body-sm', 'global-text-secondary', 'margin-right-global-gap-small', 'flex-no-shrink-class']
     p.style.put(_only(t.named('TabsContent'), 'its explanation'), position='absolute', width=0.0, height=0.0, overflow='hidden')
     group = _only([r for r in t.refs if _kind(t, r) == 'SIRadioGroup'], 'roles')
     hold = of(_only(t.named('options'), 'scroll view'))
@@ -1313,53 +1318,59 @@ def role_row(ctx):
     box = _only(t.named('Container'), 'row'); p.empty(box, [r for r in t.children(box) if t.refs[r]['data'].get('m_TemplateAlias')])      # the line after the round button
     p.style.put(_only(t.named('title-and-suitability'), 'first line'), align_items='center')
     name = _only(t.named('TacticalRole'), 'name'); t.refs[name]['data']['m_Classes'] = list(NAME)
-    p.style.put(name, white_space='normal', margin_left=0.0, margin_right=6.0, flex_grow=1, flex_shrink=1, flex_basis=0.0)
+    # every name FM has fits on one line beside its stars at this size; one that didn't would take a second, never dots
+    p.style.put(name, white_space='normal', font_size=ROLE_NAME, margin_left=0.0, margin_right=4.0, padding_right=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0)
     tags = _only(t.named('RoleLabelsList'), 'tags'); t.refs[tags]['data']['m_Classes'] = ['row-direction-normal']
-    p.save(); return 'name and stars, what it does under them'
+    p.save(); return 'name and stars on one line, what it does under them'
 
 
-KEY_ROW, KEY_ROWS = 24.0, 4                  # FM's list of key attributes: the height of a row, and half of the eight it asks for
+ROLE_NAME = 13.5                             # a role's name in the list
+KEY_ROW, KEY_ROWS = 27.0, 8                  # FM's list of key attributes: the height of a row, and the eight it asks for
 
 
 @wide('Roles: about the role chosen')
 def role_details(ctx):
     """The name first. Under it what the role does: the map at the left (FM's moving pitch at half its size, which RoleMap.cs draws over),
-    and beside it how well the player does it, FM's words for it and the instructions it sets. Then the description and the key
-    attributes. FM had all that in boxes in boxes, beside a pitch of 306 by 474."""
+    and beside it the key attributes, as high as the map. Then the description, whole, and the instructions the role sets. How well the
+    player does it, and FM's words for what it does, are in the list beside this, at every role: not twice (Nathan, 23 Dec 18:34,
+    drawing v11). FM had all that in boxes in boxes, beside a pitch of 306 by 474."""
     p = Parts(ctx, ROLE[0], start=1791043000); t = p.t; one = lambda n: _only(t.named(n), n); of = lambda r: t.refs[r]['data']['m_Parent']['rid']
     p.style.put(one('details_container'), min_width=0.0, **BARE_BOX)
     left, right = one('feedback-and-instructions'), one('title-and-pitch')
     p.style.put(left, width=ROLE_TEXT, max_width=ROLE_TEXT, margin_right=0.0, flex_shrink=0)
     p.style.put(one('description-and-feedback'), **BARE_BOX)
     name = one('selected-tactic-name'); said = one('role-description')
-    p.style.put(name, white_space='normal', margin_left=0.0, margin_right=0.0, margin_bottom=4.0, text_align='middle-left', flex_shrink=0)
+    p.style.put(name, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=0.0, margin_bottom=6.0, text_align='middle-left', flex_shrink=0)
     t.refs[name]['data']['m_Classes'] = [*BIG, 'olr-side-word']; _move(t, name, said, 0)
-    top = p.box(said, 'OlrRoleTop', ['row-direction-normal'], min_height=MAP_HIGH, align_items='flex-start', flex_shrink=0, margin_bottom=8.0); _move(t, top, said, 1)
-    hold = p.box(top, 'OlrRoleMap', width=MAP_WIDE, height=MAP_HIGH, flex_shrink=0, overflow='hidden', margin_right=14.0)
+    top = p.box(said, 'OlrRoleTop', ['row-direction-normal'], min_height=MAP_HIGH, align_items='flex-start', flex_shrink=0, margin_bottom=12.0); _move(t, top, said, 1)
+    hold = p.box(top, 'OlrRoleMap', width=MAP_WIDE, height=MAP_HIGH, flex_shrink=0, overflow='hidden', margin_right=16.0)
     about = p.box(top, 'OlrRoleAbout', **EVEN)
     widget = one('widget'); _move(t, widget, hold); p.style.put(widget, **inset(0.0), **outset())
     _data(t, widget)['ForcedScale'] = MAP_WIDE / 296.0; _data(t, widget)['ForcedScale_UxmlAttributeFlags'] = 1
-    able = one('RoleAbilityVisible'); _move(t, able, about); p.empty(one('header') if len(t.named('header')) == 1 else of(one('role-ability')), [one('role-ability')])
-    p.style.put(able, height=22.0, max_height=22.0, margin_bottom=8.0); p.style.put(of(one('stars-and-text')), height=22.0, justify_content='flex-start')
-    p.words(about, 'What the Role Does', NAME, margin_left=0.0, margin_right=0.0, margin_bottom=2.0, white_space='nowrap')
-    does = one('RoleLabelsVisible'); _move(t, does, about); p.style.put(does, margin_bottom=0.0)
+    p.empty(said, [one('RoleAbilityVisible'), one('RoleLabelsVisible')])
+    keys, title, attributes = one('KeyAttributes'), one('KeyAttributesTitle'), one('KeyAttributesList')
+    _move(t, keys, about); p.style.put(keys, margin_top=0.0); t.refs[title]['data']['m_Classes'] = list(SIDE_GROUP); p.style.put(title, margin_left=0.0, margin_right=0.0, margin_top=0.0, margin_bottom=6.0, white_space='nowrap')
+    _data(t, attributes)['FixedElementSize'] = KEY_ROW; p.style.put(attributes, height=KEY_ROW * KEY_ROWS, flex_grow=0)
     sets = next(r for r in t.named('player-instructions') if _kind(t, r) == 'VisualElement')
-    _move(t, sets, about); p.style.put(sets, **{**BARE_BOX, 'margin_top': 8.0})
+    p.style.put(sets, **{**BARE_BOX, 'margin_top': 12.0})
+    ball = one('ball-icon'); p.empty(of(ball), [ball])          # FM's sign for "in possession", on both sides
+    word = next(r for r in t.named('player-instructions') if _kind(t, r) == 'SIText'); t.refs[word]['data']['m_Classes'] = [*SIDE_GROUP, 'sitext-hover-cursor']
+    p.style.put(word, margin_left=0.0, margin_right=0.0, white_space='nowrap'); p.style.put(one('OpenPlayerInstructionsButton'), justify_content='flex-start')
+    _data(t, one('EnforcedPlayerInstructions'))['FixedElementSize'] = 20.0
+    # a role that sets none says so: FM's own check for a list, turned round
+    list_ = one('PlayerInstructionsListVisible'); none = p.add(of(list_), 'SIVisible', 'OlrSetsNone', ROLE[0], p.find(ROLE[0], 'SIVisible', lambda d, e: e['name'] == 'PlayerInstructionsListVisible'), ['margin-top-global-gap-small'])
+    asks = _data(t, none)['Binding']['m_visualFunction']['m_inputs']['m_variable']; given = bytes(asks['m_argumentBytes']); is_ = given.index(b'BooleanVisualArg') + 16
+    if given[is_] != 0: raise Unexpected('the check for a list')
+    asks['m_argumentBytes'] = list(given[:is_] + b'\x01' + given[is_ + 1:])
+    p.words(none, 'None', ['body-md', 'global-text-secondary'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
     p.empty(of(right), [right])
     line = [r for r in t.children(said) if t.refs[r]['data'].get('m_TemplateAlias') == 'layout-divider-solid-horizontal']; p.empty(said, line)
     said_ = _only([r for r in t.children(said) if _kind(t, r) == 'SIScrollView'], 'description')
-    p.style.put(said_, height=SAID_HIGH, flex_grow=0, flex_shrink=1)
-    for r in (said, one('description-and-feedback')): p.style.put(r, flex_grow=0)
+    # whole, not in a window that scrolls (0.17: a last line cut in half)
+    text = one('selected-tactic-desc'); _move(t, text, said); p.empty(said, [said_]); p.style.put(text, font_size=SAID, margin_left=0.0, margin_right=0.0, flex_shrink=0)
+    for r in (said, one('description-and-feedback')): p.style.put(r, flex_grow=0, flex_shrink=0)       # what is under it moves down, never over it
     both = one('description-and-feedback'); p.empty(both, [r for r in t.children(both) if t.refs[r]['data'].get('m_TemplateAlias') == 'layout-divider-solid-horizontal'])
-    title, attributes = one('KeyAttributesTitle'), one('KeyAttributesList'); t.refs[title]['data']['m_Classes'].append('olr-side-word'); p.style.put(one('KeyAttributes'), margin_top=8.0)
-    # Two columns: FM's list places its rows itself and has no columns, so it is here twice, each in a window on half of its rows
-    row = p.box(of(attributes), 'OlrKeys', ['row-direction-normal'], height=KEY_ROW * KEY_ROWS, flex_shrink=0)
-    for i in (0, 1):
-        half = p.box(row, 'OlrKeyHalf', overflow='hidden', height=KEY_ROW * KEY_ROWS, margin_left=16.0 * i, **EVEN)
-        r = p.add(half, 'StreamedObjectList', 'KeyAttributesList', ROLE[0], p.find(ROLE[0], 'StreamedObjectList', lambda d, e: e['name'] == 'KeyAttributesList'), ['flex-no-shrink-class'])
-        p.style.put(r, height=2 * KEY_ROW * KEY_ROWS, margin_top=-i * KEY_ROW * KEY_ROWS)
-    p.empty(of(attributes), [attributes])
-    p.save(); return 'the name, the map and what it does, the description, the attributes in two columns'
+    p.save(); return 'the name, the map and the key attributes, the description, the instructions it sets'
 
 
 # ---------------------------------------------------------------- a player on the pitches (pitch.py has made its face, name and feet)
