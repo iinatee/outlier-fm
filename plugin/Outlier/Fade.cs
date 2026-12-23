@@ -147,6 +147,7 @@ internal static class Fade
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
         try { TacticCheck.Opened(element); } catch { }   // 0.10.21
+        Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
     }
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
@@ -244,6 +245,7 @@ internal static class Fade
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         el.style.opacity = 0f;
         Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el) });
+        Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
         return true;
     }
 
@@ -380,11 +382,11 @@ internal static class Fade
         }
         foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
-        if (!r.Page.Look(Time.unscaledDeltaTime, Flow.Active, Flow.Pending, with, full, parts)) return true;
+        if (!r.Page.Look(Time.unscaledDeltaTime, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
-        if (r.Page.Why != "filled" && r.Page.Why != "still") _pageCaps++;
+        if (r.Page.Why.StartsWith("cap")) _pageCaps++;
         if (_pageNotes++ < 20)
-            Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full; {(Flow.Known ? $"{Flow.Pending - Flow.Calm} asks open" : "FM's asks not followed")}"
+            Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full; {(Flow.Known ? $"{r.Page.Open(Flow.Pending)} asks open, {r.Page.Asked} at most" : "FM's asks not followed")}"
                 + (parts > 0 ? $"; {parts} parts of Outlier's still open" : ""));
         return false;
     }
@@ -426,6 +428,25 @@ internal static class Fade
     public static void Tick()
     {
         Flow.Tick();
+        Steps();
+        Beneath.Tick(Time.realtimeSinceStartup);   // after the fades: what covers the main screen is there by now
+    }
+
+    // Is this page, something it is in or something in it held or fading?
+    public static bool Under(VisualElement page)
+    {
+        foreach (var r in Runs) if (In(r.El, page) || In(page, r.El)) return true;
+        return false;
+        static bool In(VisualElement e, VisualElement of)
+        {
+            int up = 0;
+            for (var a = e; a != null && up < 60; a = a.hierarchy.parent, up++) if (a.Pointer == of.Pointer) return true;
+            return false;
+        }
+    }
+
+    private static void Steps()
+    {
         if (Runs.Count == 0) { Pages.Clear(); Summary(); return; }
         float now = Time.realtimeSinceStartup, step = PageReveal.Step(Time.unscaledDeltaTime);
         for (int i = Runs.Count - 1; i >= 0; i--)
