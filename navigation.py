@@ -460,13 +460,18 @@ def side_list(ctx):
 @patch(GAMEWORLD, "Set Piece Analysis: its four graphs fill the row")
 def set_piece_row(ctx):
     """four tiles of 312 left the right third of the row empty (Nathan's shots, 22 Dec 22:13). The row is 2,030 wide beside the
-    page list: 4 x (480 + 15.75) = 1,983. 21:9 only: at 16:9 four of these would not fit"""
+    page list. FM leaves 16 after each tile but the last and 16 under the row, inside its own fixed height: 4 x 496 + 3 x 16 =
+    2,032. .olr-fullrow (ultrawide.uss) takes the 16 under the tiles for them and lets the row run 16 past its right end, so it never
+    needs a scroll bar if FM counts the last margin too. 21:9 only: at 16:9 four of these would not fit"""
     if ctx.aspect != '21:9': return Unused("FM's tile width at 16:9")
     t = ctx.tree('TeamReportSetPiecesAnalyticsBlock_20x4')
     x = [r['data'] for r in t.R if (r.get('data') or {}).get('FixedElementSize') == 312.0] if t else []
     if len(x) != 1: print('SKIP: Set Piece Analysis row found', len(x)); return None
-    x[0]['FixedElementSize'] = 480.0; t.save()
-    return 'tiles of 480'
+    x[0]['FixedElementSize'] = 496.0
+    row = [k for k, r in t.refs.items() if 'data-hub-observations-containers' in ((r.get('data') or {}).get('m_Classes') or [])]
+    if len(row) != 1: print('SKIP: Set Piece Analysis list found', len(row)); return None
+    t.add_class(row[0], 'olr-fullrow'); t.save()
+    return 'tiles of 496'
 
 
 @patch(GLOBAL, "Club header: the line between Nickname and Reputation")

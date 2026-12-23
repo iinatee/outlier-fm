@@ -464,7 +464,7 @@ internal static class Charts
                 float cur = name.resolvedStyle.fontSize;
                 float target = Mathf.Max(MinFont, Mathf.Floor(cur * textRoom / textW * 2f) / 2f);
                 if (target < cur - 0.01f) { name.style.fontSize = target; f.Font = target; shrunk++; continue; }
-                if (FitWarned.Add(name.text ?? "?"))
+                if (need > room + FitPad + 1f && FitWarned.Add(name.text ?? "?"))   // up to FitPad over, it still stands inside the chart
                     Out.Line($"charts: label '{name.text}' still {need - room:0.0} px wider than its room {room:0.0} px at {cur:0.#} px (left whole, not cut)");
             }
 
@@ -473,7 +473,9 @@ internal static class Charts
             var lb = Rect.MinMaxRect(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
             for (int k = 0; k < root.hierarchy.childCount; k++)
             {
-                var r = root.hierarchy[k].worldBound;
+                var part = root.hierarchy[k];
+                if (part.name != "Label" && part.name != "Value" && Named(part, "Value", 0) == null) continue;   // 0.10.23: FM's tooltip holder, up to 312 wide, is not a part (six labels that fit were reported)
+                var r = part.worldBound;
                 if (float.IsNaN(r.x) || r.width <= 0.5f) continue;
                 lb = Rect.MinMaxRect(Mathf.Min(lb.xMin, r.xMin), Mathf.Min(lb.yMin, r.yMin), Mathf.Max(lb.xMax, r.xMax), Mathf.Max(lb.yMax, r.yMax));
             }
