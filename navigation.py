@@ -52,7 +52,7 @@ TEAM = (
      (S, 'Loans'), (S, 'Dynamics'), (S, 'Dynamic FMC'), (G, 'Medical Centre'),
      menu(MORE, (S, 'First Team', 'Squad Registration'), (S, 'First Team', 'Captains'), (S, 'First Team', 'Squad Numbers'),
           (S, 'First Team', 'Discipline'), (S, 'First Team', 'Internationals'))),
-    ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions'), (T, 'Tactics Feedback')),
+    ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions')),
     ('Training', 40024, (G, 'Overview'), (P, 'Calendar', 'Training (Tab)'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
      (G, 'Intensity'), (G, 'Tactical Effectiveness'), (G, 'Coach Assignments')),
     ('DataHub', None, (T, 'Data Hub')),
@@ -65,7 +65,7 @@ TRANSFERS = (
      (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities')),
     ('Planner', 35777, (R, 'Planner (Club)', 'Squad Planner'), (R, 'Planner (Club)', 'Current Best XI'), (R, 'Planner (Club)', 'Contracts'), (R, 'Planner FMC (Club)', 'Squad Depth FMC')),
     ('Transfers', DEALS, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
-     menu(MORE, (R, 'Transfers', 'Recruitment Objectives'), (R, 'Transfers', 'Clauses'), (R, 'Transfers', 'Recruitment Feedback'),
+     menu(MORE, (R, 'Transfers', 'Recruitment Objectives'), (R, 'Transfers', 'Clauses'),
           (R, 'Transfers', 'Draft Allocations'), (R, 'Transfers', 'Trade Value'), (R, 'Transfers', 'Waiver List'), (R, 'Transfers', 'Draft History'))),
 )
 CLUB = (
@@ -88,6 +88,9 @@ LEFT_OUT = {
     (P, 'News', 'Competitions Hub (Unemployed)'), (R, 'Scouting ', 'Recruitment Focus (Nation)'),
     (S, 'First Team', 'Tactics'), (S, 'First Team', 'Medical Centre'), (S, 'First Team', 'Fixture Schedule (Tab)'),   # links to pages kept elsewhere
     (S, 'Youth Setup', 'Youth Team 1'),
+    # FM's Performance Feedback page opened on one of its groups: from here the list jumped to Club, whose Club Vision has the
+    # page too (Nathan, 23 Dec: 00:49 on the Tactics drawing, 00:51 "Move both" for the other two)
+    (T, 'Tactics Feedback'), (S, 'Dynamics', 'Squad Feedback'), (R, 'Transfers', 'Recruitment Feedback'),
     (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
 }
 
@@ -139,7 +142,7 @@ def plan(lists):
             return [(head, kids)]
         if p[0] == 'flat': return [(k, []) for k in lists.kids(p[1], lists.find(p[1], p[2]))]
         e = lists.find(*p)
-        return [(e, lists.kids(p[0], e) if len(p) == 2 else [])]
+        return [(e, [k for k in lists.kids(p[0], e) if (*p, k['name']) not in LEFT_OUT] if len(p) == 2 else [])]
     out = []
     for key, label, *pages in MAIN:
         nodes = [n for p in pages for n in node(p) if (p[0] == 'menu' or (n[0]['name'] and not _skip(p, n[0])))]

@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick,
+        PRail = Rail.Tick, PPitchNames = t => PitchNames.Tick(t),
         PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -107,6 +107,7 @@ internal static class Probe
         // layout dumps on request, binding releases
         Run("scale", PScale, t);   // 0.10.0: the colour scale and its key
         Run("hover", PHover, t);
+        Run("pitchnames", PPitchNames, t);   // 0.10.23: long names on the Tactics pitch, in a match too
         Run("matchcard", PMatchCard, t);
         Run("census", PCensus, t);
         Run("tableheads", PTableHeads, t);
