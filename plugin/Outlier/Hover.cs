@@ -955,7 +955,7 @@ internal static class Hover
         }, keep);
     }
 
-    private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
+    internal static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
     internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f)

@@ -53,4 +53,9 @@ internal static class TalksRule
     // the rest are waited for a little. One that comes later is filled when it comes.
     public const float PlaceWait = 0.4f;
     public static bool Waits(bool forBuying, bool known, bool ours, float since) => since < PlaceWait && !(forBuying && known && ours);
+
+    // A card FM has taken off the page, still at no opacity: may it be passed over? Until 0.13 after more than six frames, which is a
+    // tenth of a second at 60 a second. But FM's frames are long while it makes a transfer's page (0.13's log: the seventh came after
+    // 507 to 522 ms in all three openings, with everything else there at 46). By the clock too now, from the third frame on.
+    public static bool Passed(int frames, float since) => frames > 6 || frames >= 3 && since >= 0.12f;
 }

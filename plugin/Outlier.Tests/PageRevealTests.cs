@@ -41,14 +41,73 @@ public class PageRevealTests
         var p = new PageReveal(50);
         int n = Shown(p, _ => (false, 50, 0, 0, 0));
         Assert.Equal("still", p.Why);
-        Assert.InRange(p.Age, 0.11f, 0.15f);
-        Assert.InRange(n, 5, 8);
+        Assert.InRange(p.Age, 0.045f, 0.09f);     // 0.13: 0.12 s and more, with nothing to come
+        Assert.InRange(n, 3, 5);
+    }
+
+    // another FM version, whose asks can't be followed: nothing is known of what is still to come
+    [Fact]
+    public void Without_FMs_asks_a_screen_waits_as_it_did()
+    {
+        var p = new PageReveal(0);
+        int n = 0;
+        while (!p.Look(n++ < 2 ? 0.18f : F, false, 0, 0, 0, 0, false)) Assert.True(n < 60);
+        Assert.InRange(p.Age, PageReveal.QuietNoAnswer, 0.16f);
+    }
+
+    // his 0.13 log: TeamSquadReport at the cap with "0 of 1 tables full": rows without a word are never full
+    [Theory]
+    [InlineData(100, "still", 0.08f, 0.15f)]                             // every ask answered
+    [InlineData(120, "still, tables with empty rows", 0.17f, 0.25f)]     // some never are
+    public void A_table_that_is_never_full_does_not_keep_a_screen_that_stands_still(int left, string why, float from, float to)
+    {
+        var p = new PageReveal(100);
+        Shown(p, k => k < 3 ? (true, 160, 1, 0, 0) : k == 3 ? (true, left, 1, 0, 0) : (false, left, 1, 0, 0));
+        Assert.Equal(why, p.Why);
+        Assert.InRange(p.Age, from, to);
+    }
+
+    // 60 asks of the screen before are let go as this one's 40 go out: the count is below what it was, and says nothing
+    [Fact]
+    public void Asks_let_go_by_the_screen_before_do_not_pass_for_answers()
+    {
+        var p = new PageReveal(100);
+        int n = Shown(p, k => k < 6 ? (k < 1, 80, 0, 0, 0) : (k == 6, 40, 0, 0, 0));
+        Assert.True(n > 6);
+    }
+
+    // the Data Hub: Outlier's own reading asks and is answered in every frame
+    [Fact]
+    public void Busy_with_every_ask_answered_is_not_the_cap()
+    {
+        var p = new PageReveal(100);
+        Shown(p, k => (true, k < 3 ? 160 : 100, 0, 0, 0));
+        Assert.Equal("filled, FM busy", p.Why);
+        Assert.InRange(p.Age, 0.12f, 0.2f);
+    }
+
+    // and one frame with nothing open between two rounds of asks is not the end
+    [Fact]
+    public void A_second_round_of_asks_is_waited_for()
+    {
+        var p = new PageReveal(100);
+        int n = Shown(p, k => k < 3 ? (true, 160, 0, 0, 0) : k == 3 ? (true, 100, 0, 0, 0) : k == 4 ? (false, 100, 0, 0, 0) : k < 9 ? (k == 5, 300, 0, 0, 0) : (k == 9, 100, 0, 0, 0));
+        Assert.True(n > 9);
+        Assert.Equal("filled", p.Why);
+    }
+
+    // a part of Outlier's is waited for all the same
+    [Fact]
+    public void Nothing_open_does_not_pass_over_Outliers_parts()
+    {
+        var p = new PageReveal(0);
+        Assert.Equal(14, Shown(p, k => (false, 0, 0, 0, k < 14 ? 1 : 0)));
     }
 
     [Fact]
     public void Waits_for_most_tables_and_not_for_the_last()
     {
-        Assert.Equal("cap", Why(10, 5));
+        Assert.StartsWith("still, tables", Why(10, 5));   // the cap until 0.13
         Assert.Equal("filled", Why(10, 9));
         static string Why(int tables, int full)
         {
