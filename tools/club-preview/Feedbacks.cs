@@ -99,7 +99,7 @@ internal static class Feedbacks
 
     internal static FeedbackFacts Tactics(bool posts, bool figures, bool many = false)
     {
-        var f = Bare(Fb.Tactics); f.PostsKnown = true; f.League = "Eredivisie";
+        var f = Bare(Fb.Tactics); f.PostsKnown = f.ShapesKnown = true; f.League = "Eredivisie";
         V(f.Board, 7, Style); V(f.Fans, 9, Shape);
         string[][] said = { Array.Empty<string>(), new[] { "Delighted to see a high-quality level of passing.", "Happy with the possession football being played because of the number of goals being scored." }, new[] { "Delighted to see some really positive results.", "Delighted to see such entertaining football.", "Happy with the entertainment provided and they can clearly see it on the pitch." }, new[] { "Delighted to see so many goals being scored.", "Pleased to see so many chances being created.", "Very happy with the attacking football being played and the number of shots on goal as a result." }, new[] { "Delighted to see a dynamic pressing game.", "-Unhappy with the number of goals being let in from set pieces." } };
         for (int i = 0; i < 5; i++) { R(f.Tactics[i].Said, said[i]); if (many) R(f.Tactics[i].Said, said[(i + 2) % 5].Concat(said[3]).ToArray()); }
@@ -107,8 +107,17 @@ internal static class Feedbacks
             foreach (var (n, t, l) in new[] { ("Mark Jansen", "The passing this season has been a joy to watch. Long may it continue.", "3.8K"), ("Sanne Vos", "Goals every single week. That is what we pay to see at Parkstad Limburg.", "2.1K"), ("Pieter Hoeks", "Would like to see us close games out sooner, but no complaints about the style.", "940"), ("Luuk Bakker", "The press is relentless. Teams cannot get out of their own half against us.", "715"), ("Emma Kuipers", "Five at the back and still the best attack in the league. Brilliant.", "402") })
                 for (int k = 0; k < (many ? 3 : 1); k++) f.Posts.Add(new Post { Name = n, Text = many ? t + " " + t : t, Likes = l });
         if (figures)
-            foreach (var (a, o, w, v, p) in new[] { (0, 0, "Points a game", "2.6", 2), (1, 0, "Pass completion", "88%", 2), (1, 1, "Possession", "61%", 1), (2, 0, "Goals a game", "2.3", 1), (3, 0, "Shots", "139", 1), (3, 1, "Expected goals", "17.4", 1), (4, 0, "Conceded a game", "0.7", 3), (4, 1, "Clean sheets", "4", 12) })
-                f.Figures.Add(new TeamFigure { Area = a, Order = o, What = w, Value = v, Place = p, Of = 18 });
+        {
+            // his own team's, as Team Instructions and this tab showed them on 23 Dec (0.13)
+            foreach (var (a, o, w, v, at, m, p) in new (int, int, string, string, float, float, int)[] { (0, 0, "Points a game", "3.0", float.NaN, float.NaN, 1),
+                (1, 0, "Pass completion", "89.9%", 0.76f, 0.73f, 0), (1, 1, "Crosses completed", "18.8%", 0.68f, 0.5f, 0), (1, 2, "Passes let into your third", "59.3", 1f, 0.5f, 0),
+                (3, 3, "Goals per game", "3.5", 1f, 0.5f, 1), (2, 1, "Goals in your games", "3.8", 0.86f, 0.5f, 2), (2, 2, "Dribbles per game", "10.2", 0.36f, 0.5f, 0),
+                (3, 0, "Shots per game", "25.5", 1f, 0.5f, 0), (3, 1, "Shots on target", "49.0%", 0.55f, 0.5f, 0), (3, 2, "xG per game, no penalties", "3.0", 1f, 0.5f, 0),
+                (4, 0, "Their passes per defensive action", "12.2", 0.82f, 0.5f, 0), (4, 1, "Possession won per game", "82.5", 0.64f, 0.5f, 0), (4, 2, "Tackles won", "79.5%", 0.68f, 0.58f, 0), (4, 3, "xG against per game", "0.54", 1f, 0.5f, 0), (4, 4, "Conceded per game", "0.33", 0.92f, 0.5f, 1) })
+                if (a != 1 || o != 2) f.Figures.Add(new TeamFigure { Area = a, Order = o, What = w, Value = v, At = at, Mean = m, Place = p, Of = 18 });
+            f.Shapes[1].Add(new OppPlan.Shape { Name = "5-2-2-1 DM AM", Min = 810, Ccc = 19.8f }); f.Shapes[0].Add(new OppPlan.Shape { Name = "5-2-2-1 DM AM", Min = 810, Ccc = 7.2f });
+            if (many) for (int k = 0; k < 2; k++) f.Shapes[k].Add(new OppPlan.Shape { Name = "4-2-3-1 DM AM Wide", Min = 230, Ccc = 3 });
+        }
         return f;
     }
 
