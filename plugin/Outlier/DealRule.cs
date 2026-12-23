@@ -353,7 +353,7 @@ internal static class DealRule
         l.Tip.Add(($"{status} expects", need == 0 ? "None" : $"{N(need * 100, "0")}% or more"));
         l.Note = "Of the most minutes any of your players has had.";
         double by = share - need;
-        if (next) l.Fact = by >= 0 ? "Enough minutes already" : $"{N(-by * 100, "0")}% more minutes needed";
+        if (next) l.Fact = by >= 0 ? "Enough minutes already" : $"{N(-by * 100, "0")}% more minutes";
         return by >= 0.1 ? Set(l, 2, "Fits") : by >= 0 ? Set(l, 1, "Fits") : by >= -0.15 ? Set(l, -1, "Stretch") : Set(l, -2, "Too much");
     }
 

@@ -149,7 +149,7 @@ public class DealRuleTests
     public void Promises()
     {
         Is(Minutes("Minutes", 0.57, "Regular Starter", false), "57% of the minutes so far", "Fits", Tone.Good);
-        Is(Minutes("Next season", 0.57, "Important Player", true), "13% more minutes needed", "Stretch", Tone.Weak);
+        Is(Minutes("Next season", 0.57, "Important Player", true), "13% more minutes", "Stretch", Tone.Weak);
         Is(Minutes("Next season", 0.9, "Important Player", true), "Enough minutes already", "Fits well", Tone.Great);
         Is(Minutes("Minutes", 0.2, "Star Player", false), "20% of the minutes so far", "Too much", Tone.Bad);
         Is(Minutes("Minutes", 0.57, "Stammspieler", false), "57% of the minutes so far", "", Tone.None);
