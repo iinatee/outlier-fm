@@ -27,7 +27,7 @@ internal static class TeamFigures
 
     private sealed class Reading
     {
-        public readonly ClubAsk A = new(Part);
+        public readonly ClubAsk A = new(Part) { Stays = true };
         public float From;
         public bool Final;
         public readonly Dictionary<string, List<TypedValue>> Points = new();

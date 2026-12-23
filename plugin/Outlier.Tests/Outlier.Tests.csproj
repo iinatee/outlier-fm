@@ -71,6 +71,9 @@
     <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
+    <Compile Include="../Outlier/HomeCards.cs" Link="Plugin/HomeCards.cs" />
+    <Compile Include="../Outlier/HomeMore.cs" Link="Plugin/HomeMore.cs" />
+    <Compile Include="../Outlier/HomeFill.cs" Link="Plugin/HomeFill.cs" />
     <Compile Include="../../tools/club-preview/Homes.cs" Link="Plugin/Homes.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
@@ -80,6 +83,8 @@
     <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
     <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
     <Compile Include="../Outlier/ContinuePlan.cs" Link="Plugin/ContinuePlan.cs" />
+    <Compile Include="../Outlier/ContinueMore.cs" Link="Plugin/ContinueMore.cs" />
+    <Compile Include="../Outlier/ContinueRule.cs" Link="Plugin/ContinueRule.cs" />
     <Compile Include="../../tools/club-preview/Continues.cs" Link="Preview/Continues.cs" />
     <Compile Include="../../tools/club-preview/Stats.cs" Link="Plugin/Stats.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
@@ -112,6 +117,7 @@
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
     <Compile Include="../Outlier/TileOrder.cs" Link="Plugin/TileOrder.cs" />
     <Compile Include="../Outlier/TileLayout.cs" Link="Plugin/TileLayout.cs" />
+    <Compile Include="../Outlier/HubPicks.cs" Link="Plugin/HubPicks.cs" />
     <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
     <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />

@@ -240,7 +240,7 @@ internal static class ClubPlan
     // side: the pitch lying down, for a team FM gives one shape for
     // 0.10.23 (Nathan 23 Dec 00:17, on 0.10.22: "This is good. Player faces on the pitch."): their pictures in place of the shirts;
     // the number is in the tooltip.
-    private static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false)
+    internal static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false, float[] discs = null)
     {
         T(t, x, y, w, title, 12, 0xC9D2DC, true, 0);
         var b = t.Add(new Bx { X = x, Y = y + 24, W = w, H = h, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4 });
@@ -249,7 +249,7 @@ internal static class ClubPlan
         var men = e.Men;
         bool rated = e.Average || men.Any(m => m.Rating > 0);       // averages have their room from the start, so nothing moves when they come
         float figures = rated ? FigureH : 0;
-        var (d, at) = Lay(men.Select(m => without && m.Out != 0 ? m.Out : m.In != 0 ? m.In : m.Out).ToList(), men.Select(OnShirt).ToList(), iw, ih, side, figures);
+        var (d, at) = Lay(men.Select(m => without && m.Out != 0 ? m.Out : m.In != 0 ? m.In : m.Out).ToList(), men.Select(OnShirt).ToList(), iw, ih, side, figures, discs);
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i]; var (cx, ty, tx, fit) = at[i];
@@ -323,16 +323,17 @@ internal static class ClubPlan
         return best;
     }
 
-    internal static (float Disc, Stood[] At) Lay(IReadOnlyList<int> spots, IReadOnlyList<string> names, float w, float h, bool side, float figuresH = FigureH)
+    internal static (float Disc, Stood[] At) Lay(IReadOnlyList<int> spots, IReadOnlyList<string> names, float w, float h, bool side, float figuresH = FigureH, float[] discs = null)
     {
         (float Disc, Stood[] At) best = default; float most = -1;
         // lying down, one man behind the other in the middle (a diamond) have their names side by side: line by line, one stands a little
         // higher and the next a little lower where that gives the names more room (Club History's pitch is small)
         int column = side ? Lines(spots).GroupBy(a => a.Line).Max(g => g.Count()) : 0;
-        foreach (float d in Discs)
+        discs ??= Discs;
+        foreach (float d in discs)
         {
             float words = NameLine + figuresH, man = d + 2 + words;
-            if (column * man > h - 6 && d != Discs[^1]) continue;
+            if (column * man > h - 6 && d != discs[^1]) continue;
             foreach (float wave in side ? new[] { 0, words, words * 1.6f } : new[] { 0f })
             {
                 var at = side ? Lying(spots, w, h, d, man, wave) : Standing(spots, w, h, man, words + 1);

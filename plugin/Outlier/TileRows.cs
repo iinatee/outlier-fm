@@ -11,24 +11,28 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Team and Player Analytics' graphs: a fixed order (TileOrder, 0.16) and, from 0.17, together always as large as the page
-// (TileLayout), moving to their new places when one is switched on or off.
+// Team and Player Analytics' graphs: which of FM's stand on the page, in what order (TileOrder, 0.16) and where: together always as large
+// as the page (TileLayout, 0.17), moving to their new places when one is switched on or off.
 //  * FM hands its grid the pinned visuals (GridSelector.SetList: copied into m_items, then BuildGrid makes rows of lists from those).
 //    The list alone doesn't say what a visual is, so it is held back for the frame or two FM takes to answer with the titles
 //    (at most Wait), while the page keeps what it shows. FM's list and what it has saved are never touched.
+//  * 0.19: FM's list is only where the graphs come from. Which of them stand on the page is what HubPicks says, and nothing else: FM gets
+//    those alone to make, the others are kept by as they were handed over, and a graph that is picked is made from there at once.
+//    One that is picked and isn't in FM's list is pinned by Picker, and comes with FM's next list.
 //  * FM is told that a row holds one graph (CalculateNumberOfColumns), so each stands in a list and a holder of its own, which
 //    Outlier places outright: any row can hold any number, and nothing is made again when one graph moves.
 //  * A graph switched off is parked beside the page as it is and comes back at once; one switched on is added to the others
-//    (FM's own CreateHorizontalList). FM's grid is made again only when what the page shows is really another list (0.16 did it at
-//    every press: 33 ms of Outlier's and 90 of FM's, then every graph anew).
+//    (FM's own CreateHorizontalList). FM's grid is made again only when what the page shows is really another list.
 //  * A move is made with the holder's translate and scale alone: laid out and drawn once, at its new size.
-//  * With nothing pinned FM shows a set of its own (six for a team: "Deselecting all loads some graphs by default"). Picker says when the
-//    person has switched off the last one (Clear); then none is shown, also in later sessions, until one is switched on.
+//  * 0.19: a page that is made is not seen before all its graphs are drawn; then it comes in once, whole. A graph that is added keeps its
+//    place empty until it is drawn.
 internal static class TileRows
 {
     private const double Wait = 0.5;
     private const float Move = 0.26f, Away = -20000f;
-    private const double Press = 2.0;                           // a list that comes this soon after a press is that press's
+    private const float PageCap = 1.4f, GraphCap = 1.2f;        // the longest a page, or one graph, is kept out of sight
+    private const int MakeAtOnce = 4;                           // graphs made in one frame when many are picked
+    private const double Press = 3.0;                           // how long a graph Outlier pinned is waited for
     private const string Item = "datahubvisualisation", CardClass = "olr-dh-card", ListClass = "olr-dh-list";
 
     private sealed class Card
@@ -40,6 +44,7 @@ internal static class TileRows
         public bool On, Placed;                                  // Placed: it stood on the page before this arrangement
         public TileLayout.Cell At, From;                        // From: where the running move began
         public bool Moves, Fades, Leaves;
+        public bool Fresh;                                      // made for a page that stands already: seen once it is drawn
         public float Alpha;                                     // how far in it was when it began to come or to go
         public bool Old;                                        // switched off while FM's figures became others: filled again when it comes back
         public float Width = -1f;                                // the item width its list was last told
@@ -49,31 +54,33 @@ internal static class TileRows
     {
         public GridSelector G;
         public string Tab;
-        public Il2CppSystem.Collections.IList Held, Back;       // FM's list, not handed on yet; the one kept from the page by Clear
+        public Il2CppSystem.Collections.IList Held;             // FM's list, not handed on yet
         public double Until;
         public int Turn, Left;                                  // which list the answers are for
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Asks = new();
         public readonly List<(TypedValue Of, string Title)> Asked = new();       // FM's list with what is known of it
+        public readonly List<(TypedValue Of, string Title)> Making = new();      // the part of it FM is given to make
+        public List<(TypedValue Of, string Title)> Before;      // the list before this one, for as long as the page stands
         public readonly List<Card> Cards = new();               // one for each of the grid's lists, in its order
         public ScrollView Scroll;
         public Label None;
         public readonly List<VisualElement> Lines = new();       // between two rows
         public int Rows, NewRows;                               // how many show; those from NewRows on are still coming
-        public HashSet<string> Names;                           // the graphs that are on, as Sections writes names; null: to be put together
         public float W, H;
         public double Lost;
         public float Moved = -1f;                               // how much of the running move's time is over, -1: none runs
         public double Step = -1;                                // when that was last counted
         public bool Fresh, Blank;                               // FM has our list and hasn't built from it yet; it was given none
+        public bool Due, Named;                                 // picked graphs are still to be made; a title came late
+        public double Again;                                    // when the picks are looked at once more (a pinned graph that never came)
         public readonly List<(TypedValue Of, string Title, bool On)> Made = new();   // what the grid is being built from
     }
 
     private static readonly Dictionary<IntPtr, Grid> Grids = new();
     private static readonly List<IntPtr> Gone = new();
-    private static readonly HashSet<string> Cleared = new();
-    private static bool _on, _passing, _undo, _clearedRead;
+    private static readonly Dictionary<string, double> Pinned = new();           // tab + name: when Outlier asked FM to pin it
+    private static bool _on, _passing, _undo;
     private static int _faults, _notes;
-    private static double _pressAt = double.NegativeInfinity;
 
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
     private static void Note(string s) { if (_notes++ < 60) Out.Line("tilerows: " + s); }
@@ -87,6 +94,8 @@ internal static class TileRows
         h.Patch(AccessTools.Method(typeof(GridSelector), nameof(GridSelector.AvailableGridSizeChanged)), prefix: new HarmonyMethod(typeof(TileRows), nameof(SizePrefix)));
         _on = true;
     }
+
+    internal static bool On => _on;
 
     private static bool Ours(GridSelector g) => g != null && g.ItemParamName == Item && g.ClassListContains("olr-dh-rows");
 
@@ -104,64 +113,99 @@ internal static class TileRows
         return !Grids.TryGetValue(__instance.Pointer, out var s) || s.Cards.Count == 0;
     }
 
-    // ---- none at all -----------------------------------------------------------------------------------------------
+    // ---- for Picker ------------------------------------------------------------------------------------------------
 
-    private static string ClearedFile => Path.Combine(Out.Dir, "datahub-none.txt");
-
-    private static void ReadCleared()
-    {
-        if (_clearedRead) return;
-        _clearedRead = true;
-        try { if (File.Exists(ClearedFile)) foreach (var l in File.ReadAllLines(ClearedFile)) if (l is "team" or "player") Cleared.Add(l); } catch { }
-    }
-
-    internal static bool IsClear(string tab) { ReadCleared(); return _on && tab != null && Cleared.Contains(tab); }
-
-    // Picker: a graph was switched on or off
-    internal static void Pressed() => _pressAt = Now;
-
-    // How many graphs FM lists on this tab, whether they show or are kept away; -1: not known
-    internal static int Listed(string tab)
-    {
-        foreach (var s in Grids.Values)
-            if (TabOf(s) == tab) try { if (s.G.panel != null) return s.Back != null ? Fm.N(s.Back) : s.Asked.Count; } catch { }
-        return -1;
-    }
-
-    // The names of the graphs that are on, as in FM's list of them (a zone map's tile shows another); null: not known
-    internal static HashSet<string> Shown(string tab)
+    // The page's grid, from the moment FM has given it its first list; null: that tab isn't there.
+    internal static GridSelector GridOf(string tab)
     {
         if (!_on) return null;
-        foreach (var s in Grids.Values)
-        {
-            if (TabOf(s) != tab || s.Cards.Count == 0) continue;
-            try { if (s.G.panel == null || Down(s)) continue; } catch { continue; }
-            if (s.Names != null) return s.Names.Count > 0 ? s.Names : null;
-            var names = new HashSet<string>();
-            foreach (var c in s.Cards) if (c.On) { if (c.Title == null) return null; names.Add(Sections.NormTitle(c.Title)); }
-            s.Names = names;
-            return names.Count > 0 ? names : null;
-        }
+        foreach (var s in Grids.Values) try { if (s.G.panel != null && TabOf(s) == tab) return s.G; } catch { }
         return null;
     }
 
-    // Picker: the last graph of a tab was switched off (none: true) or one is about to be switched on.
-    // back: FM has some pinned after all (another game's pins, say): the list it sent goes on the page.
-    internal static void Clear(string tab, bool none, bool back = false)
+    // Has FM handed this graph over (it can be made without asking FM)?
+    internal static bool Has(string tab, string name)
     {
-        ReadCleared();
-        if (!_on || tab == null || !(none ? Cleared.Add(tab) : Cleared.Remove(tab))) return;
-        Note($"{tab}: {(none ? "none selected, so none shown (FM's own choice is kept away)" : "selected again")}");
-        try { File.WriteAllLines(ClearedFile, Cleared); } catch { }
-        if (!none && !back) return;
+        string n = HubPicks.Norm(name);
+        foreach (var s in Grids.Values) if (TabOf(s) == tab && s.Asked.Exists(q => HubPicks.Norm(q.Title) == n)) return true;
+        return false;
+    }
+
+    internal static void Pin(string tab, string name)
+    {
+        double now = Now;
+        Pinned[tab + "|" + HubPicks.Norm(name)] = now;
+        foreach (var s in Grids.Values) if (TabOf(s) == tab) s.Again = now + Press + 0.1;
+    }
+
+    // Did Outlier pin any graph of this page a moment ago?
+    internal static bool Pinning(string tab)
+    {
+        foreach (var (k, at) in Pinned) if (Now - at < Press && k.StartsWith(tab + "|", StringComparison.Ordinal)) return true;
+        return false;
+    }
+
+    // Does FM list a graph that Outlier has no name for?
+    internal static bool Unknown(string tab)
+    {
+        foreach (var s in Grids.Values) if (TabOf(s) == tab && Unknown(s, tab)) return true;
+        return false;
+    }
+
+    private static bool Unknown(Grid s, string tab) => tab != null && s.Asked.Exists(q => q.Title != null && !HubPicks.Known(tab, q.Title));
+
+    private static bool Pinning(string tab, string name) => Pinned.TryGetValue(tab + "|" + HubPicks.Norm(name), out double at) && Now - at < Press;
+
+    // What is selected has changed (HubPicks): the page follows in this frame.
+    internal static void Picked(string tab)
+    {
+        if (!_on) return;
         foreach (var s in Grids.Values)
         {
-            if (TabOf(s) != tab) continue;
-            if (!none) { if (s.Back != null && s.Held == null) try { s.G.SetList(s.Back); } catch (Exception e) { Fault(e); } s.Back = null; continue; }
-            foreach (var c in s.Cards) c.On = false;
-            try { Arrange(s, true); } catch (Exception e) { Fault(e); }
+            if (TabOf(s) != tab || s.Held != null) continue;    // a list that is on its way is taken by the picks as they are then
+            try { if (s.G.panel != null) Follow(s); } catch (Exception e) { Fault(e); }
+            if (_undo) return;
         }
     }
+
+    // The graphs that are picked on, the rest off; those FM has handed over and that don't stand yet are made, a few a frame.
+    private static void Follow(Grid s)
+    {
+        s.Again = 0;
+        string tab = TabOf(s);
+        if (tab == null) return;
+        if (Down(s)) return;                                    // FM has taken the page down: its next list comes with the page
+        if (s.Cards.Count == 0)
+        {
+            if (s.Asked.Exists(q => q.Title != null && HubPicks.Has(tab, q.Title))) Give(s);
+            return;
+        }
+        bool changed = false;
+        foreach (var c in s.Cards)
+        {
+            bool on = Wanted(s, tab, c.Title);
+            if (on && !c.On && c.Old && c.Of != null) { c.Old = false; Give(s, s.Cards.IndexOf(c), c.Of, true); }
+            changed |= on != c.On;
+            c.On = on;
+        }
+        int made = 0;
+        s.Due = false;
+        foreach (var (of, title) in s.Asked)
+        {
+            if (of == null || title == null || !HubPicks.Has(tab, title) || s.Cards.Exists(c => Same(c.Title, title))) continue;
+            if (made == MakeAtOnce) { s.Due = true; break; }
+            Make(s, of, title);
+            made++;
+        }
+        if (s.Due) return;                                      // laid out once, with the last of them
+        if (changed || made > 0 || s.Cards.Exists(c => c.On && !c.Placed)) Arrange(s, true);
+    }
+
+    // On the page: picked, and of what FM lists now. One Outlier has just pinned stays while FM changes from its own set to the pins.
+    private static bool Wanted(Grid s, string tab, string title) =>
+        title == null || HubPicks.Has(tab, title) && (s.Asked.Exists(q => Same(q.Title, title)) || Pinning(tab, title));
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private static string TabOf(Grid s)
     {
@@ -191,6 +235,7 @@ internal static class TileRows
             if (!Grids.TryGetValue(__instance.Pointer, out var s)) Grids[__instance.Pointer] = s = new Grid { G = __instance };
             Fm.Release(s.Asks);                                 // whatever comes now, a list still held is out of date
             s.Asks.Clear();
+            if (s.Held == null && s.Asked.Count > 0) s.Before = new(s.Asked);
             s.Asked.Clear();
             s.Held = null;
             int turn = ++s.Turn, n = items == null ? 0 : Fm.N(items);
@@ -204,8 +249,9 @@ internal static class TileRows
                 var v = items[i]?.TryCast<TypedValue>();
                 s.Asked.Add((v, null));
                 if (v?.Get() == null) { s.Left--; continue; }
-                var known = s.Cards.Find(c => c.Title != null && c.Of != null && Same(c.Of, v));
-                if (known != null) { s.Asked[i] = (v, known.Title); s.Left--; continue; }    // nothing to wait for
+                string known = s.Cards.Find(c => c.Title != null && c.Of != null && Same(c.Of, v))?.Title;
+                if (known == null && s.Before != null) foreach (var (of, title) in s.Before) if (title != null && of != null && Same(of, v)) { known = title; break; }
+                if (known != null) { s.Asked[i] = (v, known); s.Left--; continue; }    // nothing to wait for
                 bool told = false;
                 s.Asks.Add(Fm.Request(Fm.Rewrap(v), "ObservationData.GraphType", x =>
                 {
@@ -213,7 +259,9 @@ internal static class TileRows
                     var t = Fm.Text(x?.AsString() ?? "");
                     if (string.IsNullOrWhiteSpace(t)) return;
                     s.Asked[at] = (v, t);
-                    if (!told) { told = true; s.Left--; }
+                    if (told) return;
+                    told = true; s.Left--;
+                    if (s.Held == null) s.Named = true;         // after its time: the graph stands already and gets its place now
                 }));
             }
             if (s.Left <= 0 && s.Cards.Count > 0) Pass(s, Now);
@@ -229,7 +277,7 @@ internal static class TileRows
 
     private static bool Same(TypedValue a, TypedValue b) => a.Pointer == b.Pointer || a.Equals(b);
 
-    // FM takes a tab's graphs down when the person leaves the tab
+    // FM takes a tab's graphs down when the person leaves the tab (0.19: only where HubKeep doesn't keep the page)
     private static bool Down(Grid s) => s.Cards.Count > 0 && ((s.G.m_virtualisedLists?.Count ?? 0) == 0 || s.Cards[0].Wrap.hierarchy.parent == null);
 
     // Every frame: lists whose titles are in go on, a page of another size is filled anew, moves run.
@@ -245,7 +293,9 @@ internal static class TileRows
             {
                 if (s.Held != null) { if (s.Left <= 0 || now >= s.Until) Pass(s, now); }
                 else if (s.G.panel == null) { Gone.Add(p); continue; }
-                if (Down(s)) { s.Cards.Clear(); s.Moved = -1f; s.W = s.H = 0f; }
+                if (Down(s)) { s.Cards.Clear(); s.Moved = -1f; s.W = s.H = 0f; s.Due = false; }
+                if (s.Named) Learn(s);
+                if (s.Due || s.Again > 0 && now >= s.Again) Follow(s);
                 if (s.Cards.Count == 0 && !s.Blank) continue;
                 if (Size(s, out float w, out float h)) { s.Lost = 0; if (Math.Abs(w - s.W) > 0.6f || Math.Abs(h - s.H) > 0.6f) Arrange(s, false); }
                 else if (s.W == 0f && w > 100f && s.Cards.Count > 0)
@@ -262,33 +312,64 @@ internal static class TileRows
         foreach (var p in Gone) { Fm.Release(Grids[p].Asks); Grids.Remove(p); }
     }
 
+    // Titles that came after the grid was made
+    private static void Learn(Grid s)
+    {
+        s.Named = false;
+        foreach (var (of, title) in s.Asked)
+            if (title != null && of != null && s.Cards.Find(c => c.Title == null && c.Of != null && Same(c.Of, of)) is { } c) c.Title = title;
+        Follow(s);
+        if (s.Cards.Count > 0) Arrange(s, true);
+    }
+
     private static void Pass(Grid s, double now)
     {
-        var list = s.Held;
         s.Held = null;
-        s.Turn++;                                               // answers from here on are for nobody
-        Fm.Release(s.Asks);
-        s.Asks.Clear();
         int late = Math.Max(0, s.Left);
+        if (late == 0) { s.Turn++; Fm.Release(s.Asks); s.Asks.Clear(); }        // answers from here on are for nobody
         double held = (now - (s.Until - Wait)) * 1000;
-        if (IsClear(TabOf(s)))
+        string tab = TabOf(s);
+        if (tab != null)
         {
-            s.Back = list;
-            foreach (var c in s.Cards) c.On = false;
-            if (s.Cards.Count > 0) { Arrange(s, true); return; }
-            s.Asked.Clear();
-            list = new Il2CppSystem.Collections.Generic.List<TypedValue>().Cast<Il2CppSystem.Collections.IList>();
+            if (late == 0) HubPicks.Listed(tab, s.Asked.ConvertAll(q => q.Title));
+            Hear(s, tab);
         }
-        else if (Take(s, out string why))
+        if (Take(s, out string why)) { Note($"{tab}: FM lists {s.Asked.Count}, held {held:0} ms: {why}"); Picker.Listed(tab, Unknown(s, tab)); return; }
+        Note($"{tab}: FM lists {s.Asked.Count}, {late} without a title, held {held:0} ms: the grid is made ({why})");
+        Give(s);
+        Picker.Listed(tab, Unknown(s, tab));
+    }
+
+    // A graph pinned or let go in FM itself is picked or let go here too.
+    private static void Hear(Grid s, string tab)
+    {
+        if (tab == "player") return;                            // its position filter gives other lists too, which say nothing of the pins
+        if (s.Before == null || s.Cards.Count == 0 || s.Asked.Exists(q => q.Title == null)) return;
+        foreach (var (of, title) in s.Asked)
+            foreach (var (was, name) in s.Before)
+                if (Same(title, name) && (of == null || was == null || !Same(of, was))) return;      // other objects: another list, not a pin
+        var (gone, come) = HubPicks.Changed(s.Before.ConvertAll(q => q.Title), s.Asked.ConvertAll(q => q.Title), n => Pinning(tab, n));
+        if (gone.Count > 0 && HubPicks.Set(tab, gone, false)) Note($"{tab}: '{gone[0]}' was let go in FM");
+        if (come.Count > 0 && HubPicks.Set(tab, come, true)) Note($"{tab}: '{come[0]}' was pinned in FM");
+    }
+
+    // FM makes the page: of its own list, the graphs that are picked.
+    private static void Give(Grid s)
+    {
+        string tab = TabOf(s);
+        s.Making.Clear();
+        var list = new Il2CppSystem.Collections.Generic.List<TypedValue>();
+        foreach (var q in s.Asked)
         {
-            Note($"{s.Asked.Count} visuals, held {held:0} ms: {why}");
-            return;
+            if (tab != null && q.Title != null && !HubPicks.Has(tab, q.Title)) continue;
+            s.Making.Add(q);
+            list.Add(q.Of);
         }
-        else Note($"{s.Asked.Count} visuals, {late} without a title, held {held:0} ms: the grid is made ({why})");
         s.Fresh = true;
-        s.Blank = Fm.N(list) == 0;
+        s.Due = false;
+        s.Blank = s.Making.Count == 0;
         _passing = true;
-        try { s.G.SetList(list); }
+        try { s.G.SetList(list.Cast<Il2CppSystem.Collections.IList>()); }
         catch (Exception e) { Fault(e); }
         finally { _passing = false; }
     }
@@ -299,60 +380,59 @@ internal static class TileRows
         why = "a new page";
         if (Down(s)) s.Cards.Clear();
         if (s.Cards.Count == 0) return false;
+        string tab = TabOf(s);
         var found = new Card[s.Asked.Count];
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int added = 0;
         for (int i = 0; i < found.Length; i++)
         {
             var (of, title) = s.Asked[i];
-            if (of == null || title == null) { why = "one without a title"; return false; }
+            if (tab == null || of == null || title == null) { why = "one without a title"; return false; }
             if (!seen.Add(title)) { why = "two of one title"; return false; }
-            var c = s.Cards.Find(q => string.Equals(q.Title, title, StringComparison.OrdinalIgnoreCase));
-            if (c == null) { added++; continue; }
-            found[i] = c;
+            found[i] = s.Cards.Find(q => Same(q.Title, title));
         }
         var items = s.G.m_items;
         var lists = s.G.m_virtualisedLists;
         if (items == null || lists == null || items.Count != s.Cards.Count || lists.Count != s.Cards.Count) { why = "FM's grid is not as it was left"; return false; }
-        foreach (var c in s.Cards) c.On = false;
-        // FM hands over new objects for the same graphs when it goes from its own set to the person's. After a press they hold what the
-        // old ones did, and the graphs stay as they are; otherwise the figures are others (Player Analytics' positions), and each graph
-        // is filled again where it stands (as FM does it: RebuildPartial).
-        bool press = Now - _pressAt < Press;
-        int filled = 0;
-        if (!press && Array.Exists(found, c => c != null) && !Array.Exists(Pairs(s, found), q => q.C != null && q.C.Of != null && Same(q.C.Of, q.Of)))
-            foreach (var c in s.Cards) if (Array.IndexOf(found, c) < 0) c.Old = true;
+        // FM hands over new objects for the same graphs when it goes from its own set to the person's. After a pin of Outlier's they hold what
+        // the old ones did, and the graphs stay as they are; otherwise the figures are others (Player Analytics' positions), and each graph
+        // is filled again where it stands (as FM does it: RebuildPartial), those that are switched off when they come back.
+        bool pin = false;
+        foreach (var (k, at) in Pinned) pin |= k.StartsWith(tab + "|", StringComparison.Ordinal) && Now - at < Press;
+        int filled = 0, kept = 0, was = s.Cards.Count;
         for (int i = 0; i < found.Length; i++)
         {
             var c = found[i];
-            if (c != null)
+            if (c == null) continue;
+            var of = s.Asked[i].Of;
+            bool on = HubPicks.Has(tab, c.Title);
+            if (c.Of == null || !Same(c.Of, of) || c.Old && on)
             {
-                var of = s.Asked[i].Of;
-                bool same = c.Of != null && Same(c.Of, of);
-                if (!same || c.Old) { bool fill = c.Old || !press; Give(s, s.Cards.IndexOf(c), of, fill); if (fill) filled++; }
+                bool old = c.Old || !pin;
+                Give(s, s.Cards.IndexOf(c), of, old && on);
+                if (old && on) filled++;
+                c.Old = old && !on;
                 c.Of = of;
-                c.Old = false;
             }
-            if (c == null)
-            {
-                int at = items.Count;
-                items.Add(s.Asked[i].Of);
-                s.G.CreateHorizontalList(at, Math.Max(100f, s.W));
-                if (lists.Count != at + 1) { why = "FM made no list for a new one"; return false; }
-                s.Cards.Add(c = CardOf(lists[at], s.Asked[i].Of, s.Asked[i].Title));
-            }
-            c.On = true;
+            if (on) kept++;
         }
-        Arrange(s, true);
-        why = $"{added} made, {found.Length - added} kept{(filled > 0 ? $", {filled} of them filled again" : "")}";
+        if (filled > 0) Hide(s);
+        Follow(s);
+        why = $"{s.Cards.Count - was} made, {kept} kept{(filled > 0 ? $", {filled} of them filled again" : "")}{(s.Due ? ", more to come" : "")}";
         return true;
     }
 
-    private static (Card C, TypedValue Of)[] Pairs(Grid s, Card[] found)
+    private static void Make(Grid s, TypedValue of, string title)
     {
-        var o = new (Card, TypedValue)[found.Length];
-        for (int i = 0; i < o.Length; i++) o[i] = (found[i], s.Asked[i].Of);
-        return o;
+        var items = s.G.m_items;
+        var lists = s.G.m_virtualisedLists;
+        if (items == null || lists == null || items.Count != s.Cards.Count || lists.Count != s.Cards.Count) throw new InvalidOperationException("FM's grid is not as it was left");
+        int at = items.Count;
+        items.Add(of);
+        s.G.CreateHorizontalList(at, Math.Max(100f, s.W));
+        if (lists.Count != at + 1) throw new InvalidOperationException("FM made no list for a new graph");
+        var c = CardOf(lists[at], of, title);
+        c.On = c.Fresh = true;
+        s.Cards.Add(c);
     }
 
     // Another object for a graph that stands: in FM's list, in the graph's own list of one, and (fill) on the graph itself.
@@ -389,11 +469,11 @@ internal static class TileRows
             int n = items?.Count ?? 0;
             // FM builds anew by itself from what stands there, the graphs that are switched off among them
             if (!s.Fresh && n == s.Cards.Count) { foreach (var c in s.Cards) s.Made.Add((c.Of, c.Title, c.On)); return; }
-            if (n != s.Asked.Count) return;
+            if (n != s.Making.Count) return;
             var titles = new string[n];
-            for (int i = 0; i < n; i++) titles[i] = s.Asked[i].Title;
+            for (int i = 0; i < n; i++) titles[i] = s.Making[i].Title;
             var places = TileOrder.Places(titles);
-            for (int i = 0; i < n; i++) { var (of, title) = s.Asked[places[i]]; s.Made.Add((of, title, true)); items[i] = of; }
+            for (int i = 0; i < n; i++) { var (of, title) = s.Making[places[i]]; s.Made.Add((of, title, true)); items[i] = of; }
         }
         catch (Exception e) { Fault(e); }
     }
@@ -417,33 +497,35 @@ internal static class TileRows
                 s.Cards.Add(c);
             }
             Arrange(s, false);
+            if (n > 0) Hide(s);
         }
         catch (Exception e) { Fault(e); }
     }
 
-    // The titles the tiles show, from Sections' look at the page: where FM gave no answer in time, the graphs take their
-    // places by these.
-    internal static void Seen(VisualElement grid, List<(VisualElement Item, string Title)> tiles)
+    // ---- nothing half drawn ------------------------------------------------------------------------------------------
+
+    // The graphs of a page together: out of sight until each is drawn. The list above them and its ticks stand meanwhile.
+    private static void Hide(Grid s)
     {
-        if (!_on || grid == null || !Grids.TryGetValue(grid.Pointer, out var s) || s.Held != null) return;
-        try
+        if (Fade.Holding(s.G)) return;
+        double at = Now;
+        Fade.Cancel(s.G);
+        s.G.style.opacity = StyleKeyword.Null;
+        Fade.Hold(s.G, () => Now - at > 0.05 && !s.Due && s.W > 0f && !Drawing(s.G), PageCap, 0.18f);
+    }
+
+    // Is a graph in this part of the page still to be drawn by Outlier?
+    private static bool Drawing(VisualElement part) => Projection.Drawing(part) || ZoneMaps.Drawing(part);
+
+    // A page is being made out of sight: its graphs needn't be spread over the frames so that nothing stutters.
+    internal static bool Hidden
+    {
+        get
         {
-            if (!s.Cards.Exists(c => c.Title == null)) return;
-            bool learnt = false;
-            foreach (var (item, title) in tiles)
-            {
-                VisualElement a = item;
-                while (a != null && !a.ClassListContains(CardClass) && a.Pointer != grid.Pointer) a = a.hierarchy.parent;
-                var c = a == null ? null : s.Cards.Find(q => q.Wrap.Pointer == a.Pointer);
-                if (c == null || c.Title != null) continue;
-                c.Title = title;
-                learnt = true;
-            }
-            if (!learnt) return;
-            Note("put in order by the titles the page shows");
-            Arrange(s, true);
+            if (!_on) return false;
+            foreach (var s in Grids.Values) if (s.Cards.Count > 0 && Fade.Holding(s.G)) return true;
+            return false;
         }
-        catch (Exception e) { Fault(e); }
     }
 
     // ---- the page -------------------------------------------------------------------------------------------------
@@ -467,7 +549,6 @@ internal static class TileRows
     // there appears, one that goes fades out while the others take its room.
     private static void Arrange(Grid s, bool move)
     {
-        s.Names = null;
         var on = s.Cards.FindAll(c => c.On);
         var places = TileOrder.Places(on.ConvertAll(c => c.Title));
         if (!Size(s, out float w, out float h)) { s.W = s.H = 0f; return; }     // not laid out yet: Frame asks again
@@ -507,11 +588,15 @@ internal static class TileRows
             bool seen = to.Y < from + h && to.Y + to.H > from || stood && seenAt.Y < from + h && seenAt.Y + seenAt.H > from;
             c.From = seenAt;
             c.Moves = move && stood && seen && !TileLayout.Near(seenAt, to);
-            c.Fades = move && seen && alpha < 1f;
+            // made just now: its place stays empty until it is drawn, then it comes in by itself
+            bool alone = c.Fresh;
+            c.Fresh = false;
+            c.Fades = move && seen && alpha < 1f && !alone && !Fade.Holding(c.Wrap);
             c.Leaves = false;
             c.Alpha = alpha;
             Put(c, c.Moves ? 0f : 1f);
-            st.opacity = c.Fades ? alpha : StyleKeyword.Null;
+            if (alone) { st.opacity = StyleKeyword.Null; var wrap = c.Wrap; double at = Now; Fade.Hold(wrap, () => Now - at > 0.08 && !Drawing(wrap), GraphCap, 0.18f); }
+            else if (!Fade.Holding(c.Wrap)) st.opacity = c.Fades ? alpha : StyleKeyword.Null;
             moves |= c.Moves || c.Fades;
         }
         foreach (var c in s.Cards)
@@ -519,6 +604,8 @@ internal static class TileRows
             if (c.On || !c.Placed && c.At.W != 0f && !c.Leaves) continue;
             bool seen = c.At.W != 0f && c.At.Y < from + h && c.At.Y + c.At.H > from;
             float alpha = Alpha(c, ran);
+            if (Fade.Holding(c.Wrap)) { Fade.Cancel(c.Wrap); alpha = 0f; }        // it had not come in yet
+            else if (c.Placed) Fade.Cancel(c.Wrap);
             if (move && seen && alpha > 0.05f)
             {
                 c.From = c.Moves ? TileLayout.Between(c.From, c.At, far) : c.At;     // it stays where it is seen
@@ -534,7 +621,6 @@ internal static class TileRows
         Empty(s, on.Count == 0);
         s.Moved = moves ? 0f : -1f;
         s.Step = -1;
-        Sections.Look(s.G);
         if (sized) { ZoneMaps.Fit(); Projection.Resized(); InsightPlot.Resized(); }
     }
 
@@ -627,13 +713,6 @@ internal static class TileRows
         }
         s.None.style.display = DisplayStyle.Flex;
     }
-
-    // Outlier places this grid's graphs (Picker: the first of them stands at the grid's top).
-    internal static bool Places(VisualElement grid) => _on && grid != null && Grids.TryGetValue(grid.Pointer, out var s) && s.Cards.Count > 0;
-
-    // The holder of a graph that is switched off, among the grid's children.
-    internal static bool Parked(VisualElement grid, VisualElement child) =>
-        _on && grid != null && child != null && Grids.TryGetValue(grid.Pointer, out var s) && s.Cards.Exists(c => !c.On && c.Wrap.Pointer == child.Pointer);
 
     // How large the tile round this element is, where Outlier places it.
     internal static bool Room(VisualElement e, out float w, out float h)

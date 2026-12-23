@@ -11,7 +11,25 @@ internal static class Homes
     internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889)
     {
         foreach (var (n, f) in All())
-            for (int d = 0; d < 2; d++) yield return ($"home-{(d == 0 ? "a" : "b")}-{n}", HomePlan.Build(f, d, w, h));
+            for (int d = 0; d < LayoutRule.Home.Names.Length; d++) yield return ($"home-{"abcdef"[d]}-{n}", HomePlan.Build(f, d, w, h));
+    }
+    // every card the mouse can bring up on Home, on one page to look at
+    internal static IEnumerable<(string, Bx)> Cards() => All().SelectMany(q => Enumerable.Range(0, LayoutRule.Home.Names.Length).SelectMany(d => Every(HomePlan.Build(q.Item2, d, 2061, 889))).Where(b => b.Card != null).Select(b => (q.Item1, b.Card()))
+        .GroupBy(x => x.Item1 + Said(x.Item2)).Select(g => g.First()));
+    private static IEnumerable<Bx> Every(Bx b) => (b.Kids ?? new()).SelectMany(k => Every(k).Prepend(k));
+    private static string Said(Bx b) => string.Join("|", Every(b).Select(k => k.Text));
+    internal static IEnumerable<(string, Bx)> CardPages()
+    {
+        foreach (var g in Cards().GroupBy(c => c.Item1))
+        {
+            var page = new Bx { W = 2061, H = 1300 }; float x = 14, y = 14, low = 0;
+            foreach (var (_, c) in g)
+            {
+                if (x + c.W > 2047) { x = 14; y += low + 14; low = 0; }
+                c.X = x; c.Y = y; c.Key += page.Kids?.Count ?? 0; x += c.W + 14; low = Math.Max(low, c.H); page.Add(c);
+            }
+            yield return ($"hometip-{g.Key}", page);
+        }
     }
     internal static IEnumerable<(string, HomeFacts)> All() => new[] { ("days", Days()), ("after", After()), ("summer", Summer()), ("long", Long()), ("start", Start()), ("none", new HomeFacts { Settled = true, Today = (2033, 7, 1), Us = Side("Roda JC Kerkrade", "roda", 0xE9C31B, 0x15181B) }), ("new", new HomeFacts()) };
 
@@ -33,7 +51,7 @@ internal static class Homes
         foreach (string s in days)
         {
             var p = s.Split(':'); var q = p[0].Split(' ');
-            var d = new HomeDay { Name = q[0], No = q[1], Today = i == 3, Passed = i < 3 };
+            var d = new HomeDay { Name = q[0], No = q[1], Date = $"{q[1]}/10/2033", Today = i == 3, Passed = i < 3 };
             foreach (string n in p[1].Split(',')) d.Sessions.Add(new HomeSession { Name = n.TrimStart('!'), Team = n[0] == '!' ? f.Opp.Team : null, Time = n[0] == '!' ? "16:45" : "", Kind = n[0] == '!' ? 7 : HomePlan.KindOf(n) });
             f.Week.Add(d); i++;
         }
@@ -57,8 +75,21 @@ internal static class Homes
         int n = 0;
         foreach (string r in Eredivisie.Split('|')) { var q = r.Split(' '); n++; f.Table.Add(new CompRow { Pos = n, Move = (sbyte)(q[0] == "u" ? 1 : q[0] == "d" ? -1 : 0), Team = W(q[2].Replace('_', ' '), "c_" + q[1]), Played = q[3], Diff = q[4], Points = q[5], Ours = n == 2, Zone = n < 4 ? 1 : n == 4 ? 2 : n == 16 ? 8 : n > 16 ? 9 : 0 }); }
         f.Leads.AddRange(new[] { L("Best rating", "8.38", "Mauricio Reyna", "f_reyna", 0x4ED67E, "Out 12 days to 5 weeks"), L("Goals", "8", "Renzo", "f_renzo"), L("Assists", "4", "Jasper Willems", "f_willems"), L("Key passes", "14", "Damian Borowicz", "f_borowicz"), L("Clean sheets", "5", "Thabiso Bartlett", "f_bartlett") });
-        Week(f, "Mon 3:Physical,Tactical,Rest", "Tue 4:Attacking,Attacking,Attacking", "Wed 5:Defending,Defending,Defending", "Thu 6:Physical,Tactical,Rest", "Fri 7:Set Pieces,Attacking,Set Pieces", "Sat 8:Attacking,Attacking,Defending", "Sun 9:Travel,!FC Groningen,Travel");
-        foreach (double v in new[] { 9, 8, 5.5, 9, 9.5, 8.5, 9, 7, 9 }) f.Wheel.Add(K(v, 0, 10));
+        Week(f, "Mon 3:Physical,Tactical,Rest", "Tue 4:Build Up,Chance Creation,In Possession", "Wed 5:Pressing Trap,Out of Possession,Line Engagement", "Thu 6:Light Recovery,Individual Focus,Rest", "Fri 7:Attacking Corners,Press Resistance,Penalties", "Sat 8:Ball Distribution,Final Third,Defensive Block", "Sun 9:Travel,!FC Groningen,Travel");
+        foreach (var (l, v, x, lo, hi) in new[] { ("Goals", 2.83, 0.9, 0.5, 3.0), ("Shots", 18.2, 13, 9, 19), ("xG", 2.4, 1.5, 0.8, 2.5), ("Pass %", 84.0, 80, 72, 88), ("Tackles won %", 71.0, 72, 60, 80), ("xG against", 0.9, 1.5, 0.7, 2.3), ("Conceded", 0.3, 1.5, 0.3, 2.6), ("On target %", 38.0, 36, 28, 44) })
+            f.Wheel.Add(new() { Whole = l == "xG against" ? "Expected Goals Against" : l, Label = l == "xG against" ? "xGA" : l, Value = v, Mean = x, Low = lo, High = hi, Less = l is "xG against" or "Conceded" });
+        double[] made = { 2.3, 2.45, 2.0, 1.6, 1.45, 1.75, 1.9, 1.2, 1.35, 1.3, 1.15, 1.4, 1.1, 1.0, 1.25, 0.9, 0.95, 0.8 }, given = { 1.0, 0.75, 0.95, 1.2, 1.3, 1.1, 1.15, 1.35, 1.5, 1.7, 1.45, 1.4, 1.6, 1.8, 1.55, 1.75, 2.0, 2.1 };
+        for (int i = 0; i < f.Table.Count; i++) { double p = double.Parse(f.Table[i].Played); f.Table[i].Xg = made[i % 18] * p; f.Table[i].Xga = given[i % 18] * p; }
+        var m = f.More; m.Team = Clubs.Big().Expected;
+        HomeScore H(string who, string pic, string pos, int score, params (string, int)[] top) { var o = new HomeScore { P = W(who, pic), Pos = pos, Score = score }; o.Top.AddRange(top); return o; }
+        m.Best.AddRange(new[] { H("Thabiso Bartlett", "f_bartlett", "Goalkeeper", 79, ("Save %", 97), ("xG prevented", 94), ("Pass %", 81), ("Clean sheets", 78)), H("Renzo", "f_renzo", "Attacking midfielder", 76, ("Key passes", 99), ("Goals", 96), ("xA", 92), ("Dribbles", 85)),
+            H("Ivandro Fl\u00f4r", "f_flor", "Centre-back", 71, ("Interceptions", 93), ("Tackles won %", 88), ("Pass %", 84), ("Headers won %", 72)), H("Yahzion Winklaar", "f_winklaar", "Wing-back", 67, ("Progressive passes", 96), ("Crosses", 87), ("Key passes", 74), ("Sprints", 70)), H("Jos\u00e9 Amorim", "f_amorim", "Striker", 62, ("xA", 99), ("On target %", 83), ("xG", 76), ("Goals", 61)) });
+        HomeEnd E(string who, string pic, string when, string wage, bool soon) => new() { P = W(who, pic), When = when, Wage = wage, Soon = soon };
+        m.Ends.AddRange(new[] { E("Damian Borowicz", "f_borowicz", "June 2034", "\u00a318.5K p/w", true), E("Louis Breant", "f_breant", "June 2034", "\u00a324K p/w", true), E("Gilberto", "f_gilberto", "June 2034", "\u00a331K p/w", true), E("Moise Vlad Paul", "f_paul", "June 2035", "\u00a342K p/w", false), E("Jasper Willems", "f_willems", "June 2035", "\u00a312K p/w", false), E("Marko Rodi\u0107", "f_rodic", "June 2035", "\u00a39K p/w", false) });
+        HomeLine Q(string what, string v, int good = 0, string go = "") => new() { What = what, Value = v, Good = good, Go = go };
+        m.Deals.AddRange(new[] { Q("Offers waiting for your answer", "2", -1, "go:deals"), Q("Transfer window", "Closed", 0, "go:deals"), Q("Players your club has found", "50", 0, "go:targets"), Q("On your shortlist", "18", 0, "go:targets"), Q("Recruitment focuses", "5", 0, "go:scouting"), Q("Left to spend on scouting", "\u00a3270K", 0, "go:scouting") });
+        m.Mood.AddRange(new[] { Q("The board", "Pleased", 1), Q("The supporters", "Pleased", 1), Q("Job security", "Very secure", 1), Q("Financial Fair Play", "Compliant", 1), Q("Your contract ends", "June 2036"), Q("Empty staff jobs", "3", -1) });
+        m.TeamIn = m.EndsIn = m.BestIn = m.ChancesIn = true; m.Balance = "\u00a3148M"; m.BalanceSaid = "In the bank"; m.Forecast = "\u00a312.4M"; m.ForecastSaid = "Loss by the end of June";
         return f;
     }
 
@@ -83,7 +114,7 @@ internal static class Homes
     internal static HomeFacts Start()
     {
         var f = Days();
-        f.Today = (2033, 7, 1); f.Games.RemoveRange(0, 5); f.Games[0].Day = "9/7/2033"; f.Leads.Clear(); f.Wheel.Clear(); f.Summary = ""; f.Week.Clear(); f.FmWeek = true; f.Meeting = null; f.KeyMan = new(); f.KeySaid = ""; f.Us.Form.Clear(); f.Opp.Form.Clear();
+        f.Today = (2033, 7, 1); f.Games.RemoveRange(0, 5); f.Games[0].Day = "9/7/2033"; f.Leads.Clear(); f.Wheel.Clear(); f.More = new() { TeamIn = true, EndsIn = true, BestIn = true, ChancesIn = true }; foreach (var q in f.Table) q.Xg = q.Xga = double.NaN; f.Summary = ""; f.Week.Clear(); f.FmWeek = true; f.Meeting = null; f.KeyMan = new(); f.KeySaid = ""; f.Us.Form.Clear(); f.Opp.Form.Clear();
         f.Us.Out.Clear(); f.Opp.Out.Clear(); f.Us.Place = f.Opp.Place = ""; f.Spent = ""; f.TransferLeft = double.NaN;
         return f;
     }
@@ -104,6 +135,10 @@ internal static class Homes
         foreach (var l in f.Leads) { l.P = W(man, "f_reyna"); if (l.What != "Best rating") l.Value = "128"; }
         foreach (var d in f.Week) { d.Sessions.Clear(); foreach (string s in new[] { "Attacking Wings Overlap", "Ground Defence Transition", "Goalkeeping", "Set Pieces Delivery" }) d.Sessions.Add(new HomeSession { Name = s, Kind = HomePlan.KindOf(s) }); }
         f.Summary = $"{club} are performing much better than the average of the division statistically. {club}: Takes an extremely high number of shots per 90 minutes compared to average.";
+        foreach (var b in f.More.Best) { b.P = W(man, "f_reyna"); b.Pos = "Attacking midfielder, left or right"; }
+        foreach (var e in f.More.Ends) { e.P = W(man, "f_reyna"); e.When = "September 2034"; e.Wage = "\u00a3412.75K p/w"; }
+        foreach (var q in f.More.Deals.Concat(f.More.Mood)) if (q.Value.Length > 6) q.Value = "Extremely disappointed with it";
+        foreach (var e in f.More.Team.Men) e.Shirt = "Schwarzenberger";
         f.Transfer = "\u00a3124.75M"; f.Spent = "\u00a3299.75M spent this season"; f.Wages = "\u00a312.25M p/w"; f.Paid = "\u00a311.75M p/w paid"; f.WagesUsed = 1.3;
         return f;
     }

@@ -193,6 +193,19 @@ internal sealed class MarkBook
         return old != g || at != was;
     }
 
+    // The bookmark to light as a page begins, before FM says what the page is about. lit: the one that is ("": none). uid: the page's
+    // number; whole: that is all there is to it. own: the number of a page of his own, 0 for FM's
+    internal static string Guess(string lit, uint uid, bool whole, Func<string, bool> there, Func<string, uint> own)
+    {
+        string fm = Of(uid);
+        if (!string.IsNullOrEmpty(lit) && (lit == fm || own(lit) == uid)) return lit;      // the same page, maybe of another club: seen in a moment
+        return whole && there(fm) ? fm : "";
+    }
+
+    // No bookmark was found for the page: how long until it is looked at again, 0 for no more. looks: so far; read: FM said what it is about;
+    // pressed: it was opened by a bookmark, so there is one
+    internal static float Again(int looks, bool read, bool pressed) => looks == 1 ? 0.15f : looks == 2 && (!read || pressed) ? 0.45f : 0f;
+
     internal Page Find(Page like) => Pages.Values.FirstOrDefault(p => p.Same(like));
 
     // A page of his own, to the end of category g (-1: the one for his own pages). One of the same page that can't be opened for want

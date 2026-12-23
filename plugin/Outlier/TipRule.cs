@@ -18,6 +18,14 @@ internal static class TipRule
     // Gap: to what stays free, past the tint its lines have at both sides. Wide, Tall: the most a tip needs
     internal const float Gap = 20, Wide = 360, Tall = 240, Edge = 8;
 
+    // A card of w by h for something at x, y (wide, high) on a page of pw by ph: under its middle, over it where there is no room, on the page
+    internal static (float X, float Y) Under(float x, float y, float wide, float high, float w, float h, float pw, float ph)
+    {
+        float at = System.Math.Clamp(x + (wide - w) / 2, Edge, System.Math.Max(Edge, pw - w - Edge)), low = y + high + Edge;
+        if (low + h > ph - Edge) low = y - Edge - h >= Edge ? y - Edge - h : System.Math.Max(Edge, ph - h - Edge);
+        return ((float)System.Math.Round(at), (float)System.Math.Round(low));
+    }
+
     // l, t, r, b: what stays free. from, to: the line the mouse is on, from its top to its foot. w, h: the page
     internal static Spot Beside(Side side, float l, float t, float r, float b, float from, float to, float w, float h)
     {

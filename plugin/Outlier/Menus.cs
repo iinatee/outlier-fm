@@ -74,7 +74,7 @@ internal static class Menus
     private static readonly List<Open> Opened = new();
     private static bool _broken;
     private static int _notes, _said;
-    private static void Note(string s) { if (_notes++ < 40) Out.Line("menus: " + s); }
+    private static void Note(string s) { if (_notes++ < 60) Out.Line("menus: " + s); }
 
     // ---- opening and closing -------------------------------------------------------------------------------------------
 
@@ -166,7 +166,7 @@ internal static class Menus
         o.Lines.Clear();
         foreach (var u in o.Undo.Values) try { u(); } catch { }
         o.Undo.Clear();
-        if (o.Nav) _stale = true;
+        if (o.Nav) Turned();
         Fm.Release(o.Handles);
         if (o.Nav && _said < 4) { _said++; Note("main menu closed; our figures: " + Answered()); }
         foreach (var r in o.Rows.Values)
@@ -194,11 +194,11 @@ internal static class Menus
         _broken = true;
         try { CloseAll(); } catch { }
         Opened.Clear();
-        Fm.Release(ClubHandles);
+        Fm.Release(ClubHandles); Fm.Release(EndHandles);
         Out.Line("menus: details off for this session: " + Hover.FirstLine(e.ToString()));
     }
 
-    public static void NewSave() { Fm.Release(ClubHandles); _club = _before = null; _clubAt = -99; _asks = 0; _stale = false; _ends = null; _place = null; Later.Clear(); }
+    public static void NewSave() { _reading++; _askFrame = -1; Fm.Release(ClubHandles); Fm.Release(EndHandles); _club = null; _us = _you = null; _when = new(); _ends = null; _place = null; _askedAt = -1f; Stand.Clear(); Later.Clear(); }
 
     // ---- while a menu is open ------------------------------------------------------------------------------------------
 
@@ -207,9 +207,7 @@ internal static class Menus
         if (!_broken)
             try
             {
-                for (int i = 0; i < 6 && Later.Count > 0; i++) Later.Dequeue()();
-                if (_ends != null && _ends.Due(Time.unscaledTime)) { _ends.Settle(); _endsRead(); }
-                if (Opened.Count == 0) ReadAhead(now);
+                ReadAhead(now);
             }
             catch (Exception e) { Fail(e); }
         if (Opened.Count == 0) return;
@@ -270,7 +268,7 @@ internal static class Menus
             if (side) break;
         }
         o.Sorted = true;
-        if (o.Nav && _club == null) AskClub(now);
+        if (o.Nav && _club == null) AskClub();
         return true;
     }
 
@@ -347,7 +345,7 @@ internal static class Menus
         {
             var r = rows[i];
             string f = "";
-            if (o.Nav) f = ClubWords(MenuFacts.Of(o.Parent, names, names[i]), now);
+            if (o.Nav) f = _club == null ? "" : MenuFacts.Words(MenuFacts.Of(o.Parent, names, names[i]), _club);
             else if (o.Money) f = i == offer ? (i == wage ? $"Your offer, now on {MenuFacts.Bare(o.Now)}" : "Your offer") : i == wage ? "Now on " + MenuFacts.Bare(o.Now) : "";
             else if (o.Talks && r.Text != null && !r.Text.enabledInHierarchy) f = Why(o, r, names[i]);
             // once shown, nothing turns up late in a row and nothing makes the menu wider; a better reason may take the
@@ -691,94 +689,164 @@ internal static class Menus
 
     // ---- our club's figures --------------------------------------------------------------------------------------------
 
-    private static MenuFacts.Club _club, _before;
-    private static float _clubAt = -99;
-    private static bool _stale;
-    private static int _asks;
+    // 0.19 (Nathan 23 Dec 19:49: "Sidebar is slow to update."). They were read again only when another page was opened and they were over a
+    // minute old, so after a Continue they could be those of days before. Now: as soon as the Continue card has gone, and with each page
+    // opened (no more than every 4 s): about a dozen asks, which stay open in between. Each figure stands until FM gives the new one.
+    // The players' contracts are two asks a player: after a Continue and every two minutes, in a quiet moment, and let go once counted.
+    private static MenuFacts.Club _club;                 // one for as long as the club is ours
+    private static TypedValue _us, _you;                 // its first team, and you, as FM gave them last
+    private static readonly MenuFacts.Standing Stand = new();
+    private static MenuFacts.Readings _when = new();
+    private static int _reading, _askFrame = -1;         // _askFrame: the figures are asked for in the frame after it
     private static readonly Queue<Action> Later = new();   // the players' contracts, a few a frame
-    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> ClubHandles = new();
+    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> ClubHandles = new(), EndHandles = new();
 
-    // The figure as just read; while FM answers a new reading (2 s at most), the last one.
-    // for the main page list (Rail.cs): the figures as they stand, and that they are due for another reading
-    internal static string Beside(MenuFacts.Fact f)
-    {
-        var (c, was) = Ours();
-        // "none" is an answer too: the last reading only stands in for one that is still open
-        return c == null ? "" : MenuFacts.Short(f, was != null && MenuFacts.Words(f, c) == "" ? was : c);
-    }
-    // the reading, and the last one while FM answers this one
-    internal static (MenuFacts.Club Now, MenuFacts.Club Was) Ours() => (_club, Time.realtimeSinceStartup - _clubAt < 2f ? _before : null);
-    internal static void Turned() => _stale = true;
+    // for the main page list (Rail.cs): the figures as they stand
+    internal static string Beside(MenuFacts.Fact f) => _club == null ? "" : MenuFacts.Short(f, _club);
+    internal static MenuFacts.Club Ours => _club;
+    internal static void Turned() => _when.Turn(Time.realtimeSinceStartup);
+    internal static void Stale() => _when.Day();         // a Continue
 
-    private static string ClubWords(MenuFacts.Fact f, float now) =>
-        _club == null ? "" : MenuFacts.Words(f, _club, now - _clubAt < 2f ? _before : null);
-
-    // Our club's figures, read before a menu needs them: when the career is loaded, then after a main menu has closed if
-    // they are over a minute old (they stay bound, so FM keeps them current; this catches new players and a new club).
     private static void ReadAhead(float now)
     {
-        if (League.BeforeCareer || MatchMode.Live || Calm.Busy) return;
-        bool none = _club == null || _club.Players < 0;
-        if (none ? now - _clubAt < 5f || _asks > 60 : !_stale || now - _clubAt < 60f) return;
-        _stale = false; _asks = none ? _asks + 1 : 0;
-        AskClub(now);
+        if (League.BeforeCareer || MatchMode.Live) return;
+        if (Later.Count > 0 && !Calm.Busy) for (int i = 0; i < 6 && Later.Count > 0; i++) Later.Dequeue()();
+        if (_ends != null)
+        {
+            float t = Time.unscaledTime;
+            if (_ends.Due(t)) { _ends.Settle(); _endsRead(); }
+            if (_ends.Over(t)) { if (_club != null && _club.Ending != _ends.Ending()) { _club.Ending = _ends.Ending(); Rail.Fresh(); } _endsStory = _ends.Story; _ends = null; Fm.Release(EndHandles); }
+        }
+        if (_askFrame >= 0) { if (Time.frameCount > _askFrame) { _askFrame = -1; AskFigures(false); } return; }
+        Tell(now);
+        bool known = _club is { Players: >= 0 } && _us != null, card = ProcTime.Up;
+        var due = _when.Due(now, known, card, () => Calm.MayRead("menus"));
+        if (due == MenuFacts.Reading.None) { if (!card && Stand.Look(now)) Rail.Fresh(); return; }
+        _why = card ? "while the days go by" : _when.AfterDay ? "after a Continue" : due == MenuFacts.Reading.All ? "in a quiet moment" : "with another page";
+        _when.Begun(due, now, known, card);
+        if (due == MenuFacts.Reading.All) AskClub(); else { _reading++; Fm.Release(ClubHandles); _askFrame = Time.frameCount; }     // the last asks are let go first: FM works each out afresh
     }
 
-    private static void AskClub(float now)
+    // Everything, from the club on
+    private static void AskClub()
     {
-        _clubAt = now;
-        Fm.Release(ClubHandles); Later.Clear();
-        if (_club != null && _club.Players >= 0) _before = _club;
-        var c = _club = new MenuFacts.Club();
+        int no = ++_reading;
+        _askFrame = -1;
+        Fm.Release(ClubHandles); Fm.Release(EndHandles); Later.Clear(); _ends = null;
         Fm.Once(Team, v =>
         {
+            if (_reading != no) return;
             var team = Fm.Rewrap(v);
-            if (team == null || _club != c) return;
-            void Q(string path, Action<TypedValue> sink) => ClubHandles.Add(Fm.Request(team, path, x => { if (x != null && _club == c) sink(x); }));
-            void N(string path, Action<int> set) => Q(path, x => { var d = Fm.Num(x); if (d is >= 0 and < 1000) set((int)d.Value); });
-            void S(string path, Action<string> set) => Q(path, x => { string s = Fm.Text(x.AsString() ?? "") ?? ""; if (s != "" && !s.StartsWith("FM.") && !s.StartsWith("SI.")) set(s); });
-            // cash is a bare number, which FM's own tiles put the symbol to: ours comes from the wage budget's words
-            void M(string path, Action<double> set) => Q(path, x =>
-            {
-                double d = Fm.Num(x) ?? ContractPlan.ParseMoney(Fm.Text(x.AsString() ?? "") ?? "").Value;
-                if (!double.IsNaN(d)) set(d);
-                else if (_odd++ < 3) Note($"{path}: no amount in '{Hover.FirstLine(x.AsString() ?? "")}'");
-            });
-            N("PlayerCount", x => c.Players = x);
-            N("CurrentInjuryListCount", x => c.Injured = x);
-            N("Club.PlayersOutOnLoanCount", x => c.OnLoan = x);
-            S("NextFixture.TeamOpponent.Name", x => c.Opponent = x);
-            S("NextMatchDaysText", x => c.When = x);
-            foreach (var p in new[] { "Club.WageBudget.DisplayValue", "Club.WagesData.CurrentWageBudgetValueWithShortText" }) S(p, x => c.Symbol = ContractPlan.ParseMoney(x).Sym ?? c.Symbol);
-            M("Club.TransferBudget", x => c.Transfer = x);
-            // 0.10.17: FM never sends an ask for a manager's scouting that has no "team" around it, nor one for "on loan to us?" without
-            // a "club" (tools/fm-names, reference-contexts), so both were never answered (0.10.13 to 0.10.16). They are asked
-            // with our club and team around them. The log names the step that stays empty.
-            _scout.Clear();
-            bool asked = false;
-            Q("Club", v =>
-            {
-                var club = Fm.Rewrap(v);
-                if (club == null || asked) return;
-                asked = true;
-                var at = _place = ClubAsk.PlaceOf(club, team, null);
-                foreach (var step in new[] { "Manager", "Manager.ScoutingInfo", "Manager.ScoutingInfo.ScoutingBudget" })
-                    ClubHandles.Add(Fm.Request(team, step, x =>
-                    {
-                        if (_club != c || x == null && _scout.ContainsKey(step)) return;
-                        _scout[step] = x != null;
-                        if (step.EndsWith("Budget", StringComparison.Ordinal) && x != null && (Fm.Num(x) ?? ContractPlan.ParseMoney(Fm.Text(x.AsString() ?? "") ?? "").Value) is var d && !double.IsNaN(d)) c.Scouting = d;
-                    }, at.Key));
-                AskEnding(team, c, Q, at);
-                // the same ask as FM's own Messages tile (human.NumberUnreadMessages), which FM sends only with a "team" around it
-                Fm.Once("game.GameCurrentManager", h =>
-                {
-                    if (_club != c || h?.Get() == null) return;
-                    var human = Fm.Rewrap(h);
-                    ClubHandles.Add(Fm.Request(human, "NumberUnreadMessages", x => { if (_club == c && Fm.Num(x) is { } n && n is >= 0 and < 10000) c.Unread = (int)n; }, at.Key));
-                });
-            });
+            if (team == null) { _club = null; _us = null; Stand.Clear(); Rail.Fresh(); return; }      // you manage no club
+            if (_club == null || _us == null || ClubAsk.Differ(_us, team)) { _club = new MenuFacts.Club(); Stand.Clear(); }
+            _us = team; _place = null;
+            AskFigures(true);
         });
+    }
+
+    private static void AskFigures(bool all)
+    {
+        if (_us == null || _club == null) return;
+        var (team, c, no) = (_us, _club, _reading);
+        _askedAt = Time.realtimeSinceStartup; _firstAt = _lastAt = -1f; _was = Said(c);
+        // sink: false for no figure. gone: what is left when FM has none
+        void Q(TypedValue from, string path, Func<TypedValue, bool> sink, Action gone = null, ClubAsk.Place at = null)
+        {
+            if (gone != null) Stand.Asked(path, Time.realtimeSinceStartup, gone);
+            ClubHandles.Add(Fm.Request(from, path, x =>
+            {
+                if (_reading != no) return;
+                if (x != null && sink(x)) { Stand.Said(path); Came(path); }
+                else if (gone != null) Stand.Nothing(path, Time.realtimeSinceStartup, gone);
+                GC.KeepAlive(at);
+            }, at?.Key ?? default));
+        }
+        void N(string path, Action<int> set) => Q(team, path, x => { if (Fm.Num(x) is not { } d || d is not (>= 0 and < 1000)) return false; set((int)d); return true; }, () => set(-1));
+        void S(string path, Action<string> set, bool keep = false) => Q(team, path, x =>
+        {
+            string s = Fm.Text(x.AsString() ?? "") ?? "";
+            if (s == "" || s.StartsWith("FM.") || s.StartsWith("SI.")) return false;
+            set(s); return true;
+        }, keep ? null : () => set(""));
+        // cash is a bare number, which FM's own tiles put the symbol to: ours comes from the wage budget's words
+        static double Sum(TypedValue x) => Fm.Num(x) ?? ContractPlan.ParseMoney(Fm.Text(x.AsString() ?? "") ?? "").Value;
+        N("PlayerCount", x => c.Players = x);
+        N("CurrentInjuryListCount", x => c.Injured = x);
+        N("Club.PlayersOutOnLoanCount", x => c.OnLoan = x);
+        S("NextFixture.TeamOpponent.Name", x => c.Opponent = x);
+        S("NextMatchDaysText", x => c.When = x);
+        foreach (var p in new[] { "Club.WageBudget.DisplayValue", "Club.WagesData.CurrentWageBudgetValueWithShortText" }) S(p, x => c.Symbol = ContractPlan.ParseMoney(x).Sym ?? c.Symbol, true);
+        Q(team, "Club.TransferBudget", x =>
+        {
+            double d = Sum(x);
+            if (double.IsNaN(d)) { if (_odd++ < 3) Note($"Club.TransferBudget: no amount in '{Hover.FirstLine(x.AsString() ?? "")}'"); return false; }
+            c.Transfer = d; return true;
+        }, () => c.Transfer = double.NaN);
+        // 0.10.17: FM never sends an ask for a manager's scouting that has no "team" around it, nor one for "on loan to us?" without
+        // a "club" (tools/fm-names, reference-contexts), so both were never answered (0.10.13 to 0.10.16). They are asked
+        // with our club and team around them. The log names the step that stays empty.
+        void Placed(ClubAsk.Place at)
+        {
+            _scout.Clear();
+            foreach (var step in new[] { "Manager", "Manager.ScoutingInfo", "Manager.ScoutingInfo.ScoutingBudget" })
+            {
+                bool sum = step.EndsWith("Budget", StringComparison.Ordinal);
+                Q(team, step, x =>
+                {
+                    _scout[step] = true;
+                    if (!sum) return true;
+                    double d = Sum(x);
+                    if (double.IsNaN(d)) return false;
+                    c.Scouting = d; return true;
+                }, sum ? () => c.Scouting = double.NaN : () => _scout.TryAdd(step, false), at);
+            }
+            // the same ask as FM's own Messages tile (human.NumberUnreadMessages), which FM sends only with a "team" around it
+            void Unread() => Q(_you, "NumberUnreadMessages", x => { if (Fm.Num(x) is not { } n || n is not (>= 0 and < 10000)) return false; c.Unread = (int)n; return true; }, () => c.Unread = -1, at);
+            if (_you != null) Unread();
+            else Fm.Once("game.GameCurrentManager", h => { if (_reading != no || h?.Get() == null) return; _you = Fm.Rewrap(h); Unread(); });
+            if (all) AskEnding(team, c, at);
+        }
+        if (!all && _place != null) { Placed(_place); return; }
+        bool asked = false;
+        Q(team, "Club", v =>
+        {
+            var club = Fm.Rewrap(v);
+            if (club == null || asked) return club != null;
+            asked = true;
+            Placed(_place = ClubAsk.PlaceOf(club, team, null));
+            return true;
+        });
+    }
+
+    // ---- how long they took, for the log -----------------------------------------------------------------------------------
+
+    private static string _why = "", _was = "", _endsStory = "";
+    private static float _askedAt = -1f, _firstAt = -1f, _lastAt = -1f;
+    private static int _told, _self;
+    private static readonly MenuFacts.Fact[] Told_ = { MenuFacts.Fact.Unread, MenuFacts.Fact.Players, MenuFacts.Fact.NextMatch, MenuFacts.Fact.ScoutingBudget, MenuFacts.Fact.TransferBudget, MenuFacts.Fact.Injured, MenuFacts.Fact.OnLoan };
+    private static string Said(MenuFacts.Club c) => string.Join("|", Told_.Select(f => MenuFacts.Short(f, c)));
+
+    private static void Came(string path)
+    {
+        Rail.Fresh();
+        float now = Time.realtimeSinceStartup;
+        if (_askedAt < 0f) { if (_self++ < 6) Note($"FM gave {path} anew by itself, {now - _heldFrom:0.0} s after it was asked for"); return; }
+        if (_firstAt < 0f) _firstAt = now;
+        _lastAt = now;
+    }
+    private static float _heldFrom;
+
+    private static void Tell(float now)
+    {
+        if (_askedAt < 0f || now - _askedAt < 1.5f) return;
+        if (_club != null && _told < 16)
+        {
+            var (a, b) = (_was.Split('|'), Said(_club).Split('|'));
+            string other = string.Join(", ", Told_.Where((_, i) => i < a.Length && i < b.Length && a[i] != b[i]));
+            _told++;
+            Note($"figures asked for {_why}: " + (_firstAt < 0f ? "no answer in 1.5 s" : $"the first after {(_firstAt - _askedAt) * 1000:0} ms, the last after {(_lastAt - _askedAt) * 1000:0} ms") + (other == "" ? ", all as they were" : ", new: " + other));
+        }
+        _heldFrom = _askedAt; _askedAt = -1f;
     }
 
     // Our own players' contract ends (MenuFacts.Contracts has the rules).
@@ -787,15 +855,15 @@ internal static class Menus
     private static ClubAsk.Place _place;                 // our club and team, held for as long as the asks made from them
     private static readonly Dictionary<string, bool> _scout = new();
     private static int _odd;
-    private static void AskEnding(TypedValue team, MenuFacts.Club c, Action<string, Action<TypedValue>> q, ClubAsk.Place at)
+    private static void AskEnding(TypedValue team, MenuFacts.Club c, ClubAsk.Place at)
     {
         var e = _ends = new MenuFacts.Contracts();
-        void Count() => c.Ending = e.Ending();
+        void Count() { int n = e.Ending(); if (n < 0 || _ends != e || c.Ending == n) return; c.Ending = n; Rail.Fresh(); }      // the last count stands until this one is whole
         _endsRead = Count;
-        Fm.Once("game.CurrentGameDate", v => { if (_club != c) return; e.Today = ContractPlan.GameDate(v?.AsString() ?? ""); Count(); });
-        q("Players", v =>
+        Fm.Once("game.CurrentGameDate", v => { if (_ends != e) return; e.Today = ContractPlan.GameDate(v?.AsString() ?? ""); Count(); });
+        EndHandles.Add(Fm.Request(team, "Players", v =>
         {
-            if (e.Players >= 0) return;
+            if (v == null || _ends != e || e.Players >= 0) return;
             var players = new List<TypedValue>();
             var l = Fm.AsList(v);
             for (int i = 0; i < Math.Min(Fm.N(l), 80); i++)
@@ -811,15 +879,15 @@ internal static class Menus
                 var p = players[i];
                 Later.Enqueue(() =>
                 {
-                    if (_club != c) return;
-                    ClubHandles.Add(Fm.Request(p, "FullContract.EndDateShortText", x => { if (x == null) return; e.Ends[k] = Fm.Text(x.AsString() ?? "") ?? ""; Count(); }));
-                    ClubHandles.Add(Fm.Request(p, "IsLoanIn", x => { e.OnLoan(k, x?.AsString()); Count(); }, at.Key));
+                    if (_ends != e) return;
+                    EndHandles.Add(Fm.Request(p, "FullContract.EndDateShortText", x => { if (x == null) return; e.Ends[k] = Fm.Text(x.AsString() ?? "") ?? ""; Count(); }));
+                    EndHandles.Add(Fm.Request(p, "IsLoanIn", x => { e.OnLoan(k, x?.AsString()); Count(); GC.KeepAlive(at); }, at.Key));
                     e.Asked(k, Time.unscaledTime);
                 });
             }
-        });
+        }));
     }
 
     // For the log of a test run: which of the club's figures answered (no names).
-    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}{(double.IsNaN(_club.Scouting) ? " (" + string.Join(", ", _scout.Select(e => e.Key + (e.Value ? " there" : " empty"))) + ")" : "")}, contracts ending {_club.Ending}, unread {_club.Unread}" + (_club.Ending < 0 ? $" ({_ends?.Story ?? "our club not found"})" : "");
+    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}{(double.IsNaN(_club.Scouting) ? " (" + string.Join(", ", _scout.Select(e => e.Key + (e.Value ? " there" : " empty"))) + ")" : "")}, contracts ending {_club.Ending}, unread {_club.Unread}" + (_club.Ending < 0 ? $" ({_ends?.Story ?? (_endsStory != "" ? _endsStory : "our club not found")})" : "");
 }
