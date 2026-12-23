@@ -11,7 +11,7 @@ internal static class TeamFiguresRule
 {
     // Is: finds the figure by FM's short name and its whole one, in small letters, as "short|whole"
     // Short: beside its slice of the pizza. Share: a percentage. Less: less of it is better, also where FM doesn't say so
-    internal sealed record Line(string Name, string Short, string Moves, bool Share, Func<string, bool> Is, bool Less = false);
+    internal sealed record Line(string Name, string Short, string Moves, bool Share, Func<string, bool> Is, bool Less = false, bool Count = false);
 
     private static bool Any(string s, params string[] w) => w.Any(s.Contains);
 
@@ -20,6 +20,7 @@ internal static class TeamFiguresRule
         new("Pass completion", "Pass %", "Passing Directness, Pass Reception", true, s => Any(s, "pas %", "pass completion", "pass %")),
         new("Crosses completed", "Crosses", "Crossing Style", true, s => Any(s, "cross completion", "crosses completed", "cr c %")),
         new("Dribbles per game", "Dribbles", "Dribbling", false, s => Any(s, "dribble", "drb")),
+        new("Fouls won per game", "Fouls won", "Dribbling, Play for Set Pieces", false, s => Any(s, "fa/gm", "|fouls against", "|fouls won")),
         new("Shots per game", "Shots", "Tempo, Patience", false, s => Any(s, "sh/gm", "shots per game", "shots/")),
         new("Shots on target", "On target", "Shots from Distance", true, s => Any(s, "shot %", "shots on target", "sh tar %")),
         new("xG per game, no penalties", "xG", "Everything in the Final Third", false, s => Any(s, "np-xg", "npxg", "non penalty expected", "non-penalty expected")),
@@ -35,6 +36,7 @@ internal static class TeamFiguresRule
         new("Fouls per game", "Fouls", "Tackling, Trigger Press", false, s => Any(s, "fls/", "|fouls per", "|fouls made", "|fouls committed"), true),
         new("xG against per game", "xGA", "Everything above", false, s => Any(s, "xga", "expected goals against", "expected goals conceded", "xg conceded"), true),
         new("Conceded per game", "Conceded", "", false, s => Any(s, "conc/", "|conceded", "|goals conceded") && !Any(s, "xg", "expected"), true),
+        new("Clean sheets", "Clean sheets", "", false, s => Any(s, "cln sh", "|clean sheets"), Count: true),
     };
 
     // FM has some figures both as a count and as a share of the attempts; only its share gets a percent sign
@@ -64,6 +66,7 @@ internal static class TeamFiguresRule
     {
         if (double.IsNaN(v)) return "-";
         if (l.Share) return (v <= 1.0 ? v * 100 : v).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        if (l.Count && Math.Abs(v - Math.Round(v)) < 1e-6) return v.ToString("0", CultureInfo.InvariantCulture);
         return ReportPlan.Figure(v);
     }
 

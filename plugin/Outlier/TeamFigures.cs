@@ -118,7 +118,7 @@ internal static class TeamFigures
         _last = now;
         if (_next.Body == TeamFiguresRule.Body.Waiting && _lines < 12) Out.Line($"{Part}: FM has not answered, " + (_again < TeamFiguresRule.Tries ? $"asked again in {TeamFiguresRule.Apart:0} s if the page is still open" : "not asked again until the page is opened anew"));
         if (_lines++ < 6) Out.Line($"{Part}: in possession {_next.Lines[1].Count} figures and {_next.Used[1].Count} shapes, out of it {_next.Lines[0].Count} and {_next.Used[0].Count}, after {(now - _next.From) * 1000:0} ms" +
-            (_next.A.AllIn ? "" : $"; not answered: {_next.A.Missing}") + (_next.Lines[0].Count < 7 || _next.Lines[1].Count < 7 ? "; FM's: " + Names(_next) : ""));
+            (_next.A.AllIn ? "" : $"; not answered: {_next.A.Missing}") + (_next.Lines[0].Count < 8 || _next.Lines[1].Count < 8 ? "; FM's: " + Names(_next) : ""));
         // no answers this time: what is drawn stays
         if (_next.Any || _shown == null || !_shown.Any && _next.Body == TeamFiguresRule.Body.None) { _shown?.A.End(); _shown = _next; } else _next.A.End();
         _next = null;
@@ -282,7 +282,7 @@ internal static class TeamFigures
     private static void Figure(VisualElement into, TeamFiguresRule.Line line, Spoke of)
     {
         var one = new VisualElement(); var s = one.style;
-        s.flexShrink = 0; s.borderTopWidth = 1; s.borderTopColor = Line; s.paddingTop = 4; s.paddingBottom = 4; into.Add(one);
+        s.flexShrink = 0; s.borderTopWidth = 1; s.borderTopColor = Line; s.paddingTop = 3; s.paddingBottom = 3; into.Add(one);
         var top = Row(one, 21);
         Cell(top, line.Name, 13f, Text, 0); Cell(top, TeamFiguresRule.Say(line, of.Value), 14f, Ink(of), 0, true).style.flexGrow = 0;
         top[1].style.flexShrink = 0; top[1].style.flexBasis = StyleKeyword.Auto;

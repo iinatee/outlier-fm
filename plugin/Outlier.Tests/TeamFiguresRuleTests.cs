@@ -18,16 +18,16 @@ public class TeamFiguresRuleTests
     public void EveryLineFindsItsOwnFigure()
     {
         var with = TeamFiguresRule.Pick(true, Rows(Attack).Concat(Rows(Defence)));
-        Assert.Equal(new[] { "Pass Completion Ratio (%)", "Cross Completion (%)", "Dribbles Per Game", "Shots per Game", "Shots On Target Ratio (%)", "Non Penalty Expected Goals per 90", "Goals per Game" }, with.Select(l => l.Of.Whole));
+        Assert.Equal(new[] { "Pass Completion Ratio (%)", "Cross Completion (%)", "Dribbles Per Game", "Fouls Against per Game", "Shots per Game", "Shots On Target Ratio (%)", "Non Penalty Expected Goals per 90", "Goals per Game" }, with.Select(l => l.Of.Whole));
         var without = TeamFiguresRule.Pick(false, Rows(Attack).Concat(Rows(Defence)));
-        Assert.Equal(new[] { "Opposition Passes per Defensive Action", "Possession Won per Game", "Final Third Passes Against per Game", "Tackles Won Ratio (%)", "Fouls per Game", "Expected Goals Against per Game", "Conceded per Game" }, without.Select(l => l.Of.Whole));
+        Assert.Equal(new[] { "Opposition Passes per Defensive Action", "Possession Won per Game", "Final Third Passes Against per Game", "Tackles Won Ratio (%)", "Fouls per Game", "Expected Goals Against per Game", "Conceded per Game", "Clean Sheets" }, without.Select(l => l.Of.Whole));
     }
 
     [Fact]
     public void ShortNamesAloneAreEnough()
     {
-        Assert.Equal(7, TeamFiguresRule.Pick(false, Defence.Select(d => (d.Item1, new Spoke { Value = 1 }))).Count);
-        Assert.Equal(5, TeamFiguresRule.Pick(true, Attack.Select(d => (d.Item1, new Spoke { Value = 1 }))).Count(l => l.Line.Name is not ("Crosses completed" or "Dribbles per game")));
+        Assert.Equal(8, TeamFiguresRule.Pick(false, Defence.Select(d => (d.Item1, new Spoke { Value = 1 }))).Count);
+        Assert.Equal(6, TeamFiguresRule.Pick(true, Attack.Select(d => (d.Item1, new Spoke { Value = 1 }))).Count(l => l.Line.Name is not ("Crosses completed" or "Dribbles per game")));
     }
 
     [Fact]
@@ -59,6 +59,13 @@ public class TeamFiguresRuleTests
             }
         Assert.Null(TeamFiguresRule.Slice(new Spoke { Value = 2 }));
         Assert.Equal(67, TeamFiguresRule.Slice(new Spoke { Value = 2, Low = 0, High = 3 }));
+    }
+
+    // Nathan 23 Dec 14:32: "Odd sliced pizza - add a statistic lol."
+    [Fact]
+    public void ThePizzaHasAnEvenNumberOfSlices()
+    {
+        foreach (bool ball in new[] { true, false }) Assert.Equal(8, TeamFiguresRule.Pick(ball, Rows(Attack).Concat(Rows(Defence))).Count);
     }
 
     // the panel is 290 wide with the pizza's middle in its middle (TeamFigures.Across, Round)
