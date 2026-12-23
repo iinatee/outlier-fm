@@ -182,11 +182,11 @@ public class GuardsTests
     }
 
     [Fact]
-    public void NoLineWhenItWouldNameOneMeasureTwiceOrThereIsTooLittle()
+    public void TheLineNeverNamesOneMeasureTwiceAndNeedsTwo()
     {
-        Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("Save %", 95, 3), ("Clean sheets", 90, 1) }));
+        Assert.Equal(("Save %", 95, "Clean sheets", 90), Guards.BestWeakest(new List<(string, int, int)> { ("Save %", 95, 3), ("Clean sheets", 90, 1) }).Value);
+        Assert.Equal(("A", 50, "B", 40), Guards.BestWeakest(new List<(string, int, int)> { ("A", 50, 1), ("B", 40, 1) }).Value);
         Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("Save %", 90, 3) }));
-        Assert.Null(Guards.BestWeakest(new List<(string, int, int)> { ("A", 50, 1), ("B", 40, 1) }));
         Assert.Null(Guards.BestWeakest(null));
     }
 
@@ -218,7 +218,9 @@ public class GuardsTests
             var top = new List<(string, int)>(); var low = new List<(string, int)>();
             Guards.StandOut(lab, pc, w, n, top, low);
             var top0 = xs.OrderByDescending(x => x.Item2).ThenByDescending(x => x.Item3).Take(2).Select(x => (x.Item1, x.Item2)).ToList();
-            var low0 = xs.Where(x => x.Item3 >= 2).OrderBy(x => x.Item2).Take(1).Select(x => (x.Item1, x.Item2)).ToList();
+            // of the others: the heavier measures first, the lighter ones only where there is none
+            var rest = xs.Where(x => !top0.Contains((x.Item1, x.Item2))).ToList();
+            var low0 = (rest.Exists(x => x.Item3 >= 2) ? rest.Where(x => x.Item3 >= 2) : rest).OrderBy(x => x.Item2).Take(1).Select(x => (x.Item1, x.Item2)).ToList();
             Assert.Equal(top0, top);
             Assert.Equal(low0, low);
         }

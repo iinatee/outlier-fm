@@ -461,11 +461,9 @@ public class OppPlanTests
     [Fact]
     public void Line_fits_the_narrowest_room_for_every_measure()
     {
-        string src = System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "plugin", "Outlier", "League.cs"));
-        src = src.Substring(src.IndexOf("Measure[] Measures"));
-        src = src.Substring(0, src.IndexOf("};"));
-        var keys = System.Text.RegularExpressions.Regex.Matches(src, "M\\(\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
-        Assert.Equal(18, keys.Count);
+        // the 18 every screen has, and the two more a keeper's figures show (0.13; League.KeeperExtras)
+        var keys = Outlier.ScoreRule.Raws.Take(Outlier.ScoreRule.Shown).Select(r => r.Key).Concat(new[] { "Held%", "Con" }).ToList();
+        Assert.Equal(20, keys.Distinct().Count());
         foreach (var k in keys)
         {
             Assert.True(OppPlan.Words.ContainsKey(k), k + " has no words");
@@ -473,12 +471,5 @@ public class OppPlanTests
                 foreach (var (t, z) in new[] { OppPlan.LeadLine(k, "", room), OppPlan.BestLine(k, "", 100, room) })
                     Assert.True(Sheet.Wide(t, z) <= room, $"{t} at {z} in {room}");
         }
-    }
-
-    private static string Root()
-    {
-        var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
-        while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "plugin", "Outlier", "League.cs"))) d = d.Parent;
-        return d.FullName;
     }
 }

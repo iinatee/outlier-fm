@@ -28,7 +28,10 @@ internal static class RecruitPlan
         public float[] V = Array.Empty<float>();
         public int[] P = Array.Empty<int>();   // percentile a measure, -1 none
         public int[] W = Array.Empty<int>();   // the own position's weights
-        public int Score = -1;              // on the weights now in use
+        public PeerPool Pool;               // their league's players
+        public int[] Fig;                   // percentile in each of the data score's figures (ScoreRule)
+        public int Score = -1;              // as the players are scored now; Exact puts those of one score in order
+        public double Exact = double.NaN;
         public string Id = "";              // FM's link to the player, else the name
         public object Tag;
         public int Ver;                     // goes up with each fact that arrives
@@ -36,17 +39,11 @@ internal static class RecruitPlan
 
     // ---- one player ------------------------------------------------------------------------------------------------------
 
-    // -1: none, or FM has figures for under a third of the weights (a keeper known only by the passes would lead the list)
-    internal static int Score(int[] p, int[] w)
+    // The data score by the shares of set: the own position's, or a role's (ScoreRule). -1: none
+    internal static void Rate(Who w, string set)
     {
-        double num = 0, den = 0, all = 0;
-        for (int i = 0; i < w.Length; i++)
-        {
-            if (w[i] <= 0) continue;
-            all += w[i];
-            if (i < p.Length && p[i] >= 0) { num += w[i] * p[i]; den += w[i]; }
-        }
-        return den > 0 && den >= all / 3 ? (int)Math.Round(num / den) : -1;
+        var s = w.Pool?.Score(w.Short, w.Fig, double.IsNaN(w.Mins) ? float.NaN : (float)w.Mins, set);
+        w.Score = s?.Score ?? -1; w.Exact = s?.Exact ?? double.NaN;
     }
 
     // The heaviest measures of a set of weights, the order of the measures breaking a tie
@@ -56,12 +53,18 @@ internal static class RecruitPlan
     internal static List<int> Best(int[] p, int[] w, int n) =>
         Enumerable.Range(0, Math.Min(p.Length, w.Length)).Where(i => w[i] > 0 && p[i] >= 0).OrderByDescending(i => p[i]).ThenByDescending(i => w[i]).ThenBy(i => i).Take(n).ToList();
 
-    // The lowest percentile among the measures weighted 2 or more (as on the squad board). -1: none
-    internal static int Weak(int[] p, int[] w)
+    // The lowest percentile among the measures weighted 2 or more (as on the squad board), or of the lighter ones where those
+    // are all among the best shown beside it (said: a keeper's save % was once both "Stands out" and "Weak spot"). -1: none
+    internal static int Weak(int[] p, int[] w, IList<int> said = null)
     {
-        int at = -1;
-        for (int i = 0; i < w.Length && i < p.Length; i++) if (w[i] >= 2 && p[i] >= 0 && (at < 0 || p[i] < p[at])) at = i;
-        return at;
+        for (int least = 2; least > 0; least--)
+        {
+            int at = -1;
+            for (int i = 0; i < w.Length && i < p.Length; i++)
+                if (w[i] >= least && p[i] >= 0 && (at < 0 || p[i] < p[at]) && (said == null || !said.Contains(i))) at = i;
+            if (at >= 0 || said == null) return at;
+        }
+        return -1;
     }
 
     // 100 less the weighted distance between two players' percentiles. -1: under half of the weights can be compared
@@ -123,14 +126,40 @@ internal static class RecruitPlan
 
     internal sealed class Filter
     {
-        public string Pos = "";             // "": all
+        public readonly HashSet<string> Pos = new();   // the positions' groups; none: all
         public int MinMins = 300;
         public int Listed;                  // 0 any, 1 on a shortlist, 2 not on one
         public HashSet<string> Only;        // FM's own search, by Id; null: not applied
     }
 
     internal static bool Shows(Who w, Filter f) =>
-        (f.Pos == "" || w.Short == f.Pos) && w.Mins >= f.MinMins && (f.Listed == 0 || w.Listed == (f.Listed == 1)) && (f.Only == null || f.Only.Contains(w.Id));
+        (f.Pos.Count == 0 || f.Pos.Contains(w.Short)) && w.Mins >= f.MinMins && (f.Listed == 0 || w.Listed == (f.Listed == 1)) && (f.Only == null || f.Only.Contains(w.Id));
+
+    // A click on a position's button adds it or takes it away; with every one in, or none, it is all of them again
+    internal static void Toggle(Filter f, string pos, int all)
+    {
+        if (pos == "") f.Pos.Clear();
+        else if (!f.Pos.Remove(pos)) { f.Pos.Add(pos); if (f.Pos.Count >= all) f.Pos.Clear(); }
+    }
+
+    // The measures in the columns: those that weigh most for the positions picked, taken together. Keepers beside outfield
+    // players have too little in common: null, what each player stands out in and is weak at instead
+    internal static int[] Shown(IReadOnlyList<int[]> weights, bool keepers, int n)
+    {
+        if (weights.Count == 0 || keepers && weights.Count > 1) return null;
+        var sum = new int[weights.Max(w => w.Length)];
+        foreach (var w in weights) for (int i = 0; i < w.Length; i++) sum[i] += w[i];
+        return Top(sum, n);
+    }
+
+    // "centre-backs and full-backs", "wingers, attacking mids and strikers"; more than room for: "players in 5 positions"
+    internal static string Who_(IReadOnlyList<string> pos, int n, int most = 3)
+    {
+        if (pos.Count == 0) return n == 1 ? "player" : "players";
+        if (pos.Count > most) return $"{(n == 1 ? "player" : "players")} in {pos.Count} positions";
+        var g = pos.Select(p => Guards.Group(p)).ToList();
+        return pos.Count == 1 ? Guards.Group(pos[0], n) : string.Join(", ", g.Take(g.Count - 1)) + " and " + g[^1];
+    }
 
     internal enum Col { Player, Club, Age, Mins, Pos, Score, Measure, Best, Weak, Scouts, Value, Wage, Ends }
 
@@ -146,16 +175,26 @@ internal static class RecruitPlan
 
     // "100 xG prevented": the gap before it, the percentile, and the longest of the measures' names at 15 (101)
     internal const float SaidPad = 16f, SaidNum = 35f, SaidW = 154f;
+    // A measure's column: its name begins at HeadPad; its number is FigW wide from FigPad ("-0.25" of a keeper), then the bar
+    internal const float HeadPad = 8f, FigPad = 15f, FigW = 45f;
+    // The name over a measure's column: in full, smaller where that is what it takes, else in short. by: the order goes by it,
+    // so it stands bold with an arrow beside it.
+    internal static (string Text, float Size) Heading_(string label, string brief, float room, bool by)
+    {
+        for (float size = 13.5f; size >= 12f; size -= 0.5f)
+            if (Sheet.Wide(label, size, by) + (by ? 15f : 0f) <= room) return (label, size);
+        return (brief, 13.5f);
+    }
 
     // The columns for a width. Too narrow for all: measures go first (three stay), then the least asked for of the rest;
     // what is left over goes to the names.
     internal static List<Column> Columns(float width, int[] measures)
     {
         bool all = measures == null;
-        var l = new List<(Col C, int At, float W)> { (Col.Player, 0, 242), (Col.Club, 0, 196), (Col.Age, 0, 46), (Col.Mins, 0, 56), (Col.Pos, 0, all ? 88 : 72), (Col.Score, 0, 80) };
+        var l = new List<(Col C, int At, float W)> { (Col.Player, 0, 242), (Col.Club, 0, 196), (Col.Age, 0, 46), (Col.Mins, 0, 50), (Col.Pos, 0, all ? 88 : 78), (Col.Score, 0, 80) };
         if (all) { for (int i = 0; i < 3; i++) l.Add((Col.Best, i, SaidW)); l.Add((Col.Weak, 0, SaidW)); }
         else foreach (var m in measures) l.Add((Col.Measure, m, 99));
-        l.Add((Col.Scouts, 0, 58)); l.Add((Col.Value, 0, 128)); l.Add((Col.Wage, 0, 78)); l.Add((Col.Ends, 0, 62));
+        l.Add((Col.Scouts, 0, 58)); l.Add((Col.Value, 0, 134)); l.Add((Col.Wage, 0, 72)); l.Add((Col.Ends, 0, 62));
         float Sum() => l.Sum(x => x.W);
         void Cut(Col c, int keep) { while (Sum() > width && l.Count(x => x.C == c) > keep) l.RemoveAt(l.FindLastIndex(x => x.C == c)); }
         Cut(Col.Measure, 4); Cut(Col.Best, 2); Cut(Col.Scouts, 0); Cut(Col.Wage, 0); Cut(Col.Measure, 3); Cut(Col.Mins, 0); Cut(Col.Ends, 0); Cut(Col.Best, 1); Cut(Col.Pos, 0); Cut(Col.Value, 0); Cut(Col.Measure, 0); Cut(Col.Best, 0); Cut(Col.Weak, 0); Cut(Col.Club, 0);
@@ -173,7 +212,7 @@ internal static class RecruitPlan
 
     private static double Key(Who w, Col c, int at) => c switch
     {
-        Col.Age => w.Age, Col.Mins => w.Mins, Col.Score => w.Score < 0 ? double.NaN : w.Score,
+        Col.Age => w.Age, Col.Mins => w.Mins, Col.Score => w.Score < 0 ? double.NaN : double.IsNaN(w.Exact) ? w.Score : w.Exact,
         // the percentile first, so that players of two leagues stand by how they do in their own
         Col.Measure => at >= 0 && at < w.P.Length && w.P[at] >= 0 ? w.P[at] + Tie(w.V[at]) : double.NaN,
         Col.Scouts => w.GradeNum <= 0 ? double.NaN : w.GradeNum, Col.Value => w.ValueNum, Col.Wage => w.WageNum,
@@ -214,6 +253,7 @@ internal static class RecruitPlan
     private static int Then(Who a, Who b)
     {
         int k = b.Score.CompareTo(a.Score);
+        if (k == 0) k = b.Exact.CompareTo(a.Exact);
         return k != 0 ? k : string.CompareOrdinal(a.Name + a.Id, b.Name + b.Id);
     }
 

@@ -25,6 +25,7 @@
     <Compile Include="../Outlier/FacePace.cs" Link="Plugin/FacePace.cs" />
     <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />
     <Compile Include="../Outlier/PeerPool.cs" Link="Plugin/PeerPool.cs" />
+    <Compile Include="../Outlier/ScoreRule.cs" Link="Plugin/ScoreRule.cs" />
     <Compile Include="../Outlier/PageFill.cs" Link="Plugin/PageFill.cs" />
     <Compile Include="../Outlier/PageReveal.cs" Link="Plugin/PageReveal.cs" />
     <Compile Include="../Outlier/Answers.cs" Link="Plugin/Answers.cs" />
@@ -53,6 +54,7 @@
     <Compile Include="../Outlier/RecruitPlan.cs" Link="Plugin/RecruitPlan.cs" />
     <Compile Include="../Outlier/LeaguePick.cs" Link="Plugin/LeaguePick.cs" />
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
+    <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />

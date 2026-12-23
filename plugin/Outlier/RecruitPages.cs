@@ -402,7 +402,7 @@ internal static class RecruitPages
             {
                 var row = _fig = new float[League.Fields.Length]; _figAt = now;
                 Array.Fill(row, float.NaN);
-                for (int i = 0; i < row.Length; i++) { int at = i; _sel.Ask(src, League.Fields[i], v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; }, false); }
+                League.Asks(row, (at, what) => _sel.Ask(src, what, v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; }, false));
                 _whose = OtherLeagues.Ask(src, SelLeague);
                 p.NoData = "Reading\u2026"; _change++;
             }

@@ -1210,7 +1210,7 @@ internal static class KeyFindings
         cap.style.letterSpacing = 1.2f;
         string comp = Guards.InLeague(League.Competition, true);
         var lensNote = Lbl(top, League.Lens == null
-            ? $"Each player against others in their position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score weighted by position"
+            ? $"Each player against others in their position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: about how many in 100 they beat"
             : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against others in each player's own position in {comp}", 12, Muted);
         Clip(lensNote);
         lensNote.style.flexGrow = 1;
@@ -1325,7 +1325,11 @@ internal static class KeyFindings
                     {
                         var c6 = SquadCell(r, col.W, false);
                         c6.style.justifyContent = Justify.Center;
-                        if (p.Score != null && trusted) Badge(c6, p.Score.Value.ToString(), Band(p.Score.Value), Deep, 38, 22, 13);
+                        if (p.Score != null && trusted)
+                        {
+                            Badge(c6, p.Score.Value.ToString(), Band(p.Score.Value), Deep, 38, 22, 13);
+                            Tip.Add(c6, (_, __) => ScoreTip.Of(p.Name, p.Template, p.Values, League.View(p.Template)));
+                        }
                         else Lbl(c6, "-", 13, Muted);
                         break;
                     }

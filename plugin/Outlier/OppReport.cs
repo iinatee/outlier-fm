@@ -449,6 +449,13 @@ internal static class OppReport
         for (int i = 0; i < e.hierarchy.childCount; i++) if (Chart(e.hierarchy[i], depth + 1) is { } hit) return hit;
         return null;
     }
+    // the same of FM's row itself, and FM's short name for it (TeamFigures)
+    internal static Spoke Of(TypedValue row) { try { return Of(row?.Get()?.TryCast<Record>()); } catch { return null; } }
+    internal static string ShortOf(TypedValue row)
+    {
+        try { var rec = row?.Get()?.TryCast<Record>(); uint id = Charts.Id("StatNameLabelShort"); return rec != null && rec.ContainsKey(id) ? ClubRead.Said(ClubAsk.Str(rec[id])) : ""; }
+        catch { return ""; }
+    }
     private static Spoke Of(Record rec)
     {
         if (rec == null) return null;

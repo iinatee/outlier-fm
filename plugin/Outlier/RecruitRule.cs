@@ -13,7 +13,7 @@ internal static class RecruitRule
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     internal const int MostData = 6;            // targets the data puts forward a position
-    private const int DataFrom = 55;            // a data score worth a look
+    private const int DataFrom = 65;            // a data score worth a look: better than about two in three of the position in the league (55 on the scale before 0.13)
 
     // ---- words -----------------------------------------------------------------------------------------------------------------
 

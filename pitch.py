@@ -51,7 +51,7 @@ PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-ba
          'border-bottom-left-radius': 458759, 'border-bottom-right-radius': 458760, 'border-top-left-radius': 458764,
          'border-top-right-radius': 458765, 'padding-bottom': 131098, 'padding-left': 131099, 'padding-right': 131100, 'padding-top': 131101,
          '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767, 'overflow': 458768,
-         'white-space': 65552, 'background-position-x': 458754, 'background-position-y': 458755, 'background-size': 458757}
+         'white-space': 65552, 'visibility': 65551, 'background-position-x': 458754, 'background-position-y': 458755, 'background-size': 458757}
 
 
 class Inline:

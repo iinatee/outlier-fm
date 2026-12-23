@@ -24,6 +24,7 @@ internal sealed class Answers
 
     private static readonly Dictionary<string, HashSet<string>> SilentOn = new();
     private readonly HashSet<string> _silent;
+    private readonly List<string> _learned = new();   // those this one added
     private readonly Dictionary<string, (int Sent, int In)> _kinds = new();
     private int _sent, _in, _seen = -1, _looks;
     private float _still, _last = -1f, _from = -1f;
@@ -84,7 +85,22 @@ internal sealed class Answers
 
     private void Learn()
     {
-        foreach (var kv in _kinds) if (kv.Value.In == 0) _silent.Add(kv.Key);
+        foreach (var kv in _kinds) if (kv.Value.In == 0 && _silent.Add(kv.Key)) _learned.Add(kv.Key);
+    }
+
+    // A time FM answered next to nothing (a reading that is not kept): what it left out then is waited for again.
+    public void Unlearn()
+    {
+        foreach (var kind in _learned) _silent.Remove(kind);
+        _learned.Clear();
+    }
+
+    // Of these kinds: how many were asked, and how many of those FM has not answered once.
+    public (int Asked, int Open) Of(IEnumerable<string> kinds)
+    {
+        int asked = 0, open = 0;
+        foreach (var kind in kinds) if (_kinds.TryGetValue(kind, out var v)) { asked++; if (v.In == 0) open++; }
+        return (asked, open);
     }
 
     // The asks still open, for the log: "AverageRating 0 of 67".

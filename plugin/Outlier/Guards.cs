@@ -121,8 +121,10 @@ internal static class Guards
         }
         if (a >= 0) top.Add((label[a], pct[a]));
         if (b >= 0) top.Add((label[b], pct[b]));
+        // 0.13: not one of the two above (a keeper's save % stood under both), then rather a measure of weight 1
         int lo = -1;
-        for (int i = 0; i < n; i++) if (w[i] >= 2 && (lo < 0 || pct[i] < pct[lo])) lo = i;
+        for (int least = 2; lo < 0 && least > 0; least--)
+            for (int i = 0; i < n; i++) if (i != a && i != b && w[i] >= least && (lo < 0 || pct[i] < pct[lo])) lo = i;
         if (lo >= 0) low.Add((label[lo], pct[lo]));
     }
 
@@ -130,8 +132,8 @@ internal static class Guards
     private static bool Before(int[] pct, int[] w, int i, int j) => pct[i] > pct[j] || (pct[i] == pct[j] && w[i] > w[j]);
 
     // The same rule as the Squad Data view's "stands out" and "weak spot": best = highest percentile (a heavier weight
-    // breaks a tie), weakest = lowest percentile among the measures weighted 2 or more. Null when there are fewer than
-    // two measures with a percentile, or both would name the same measure.
+    // breaks a tie), weakest = lowest percentile among the other measures, those weighted 2 or more first. Null when there are
+    // fewer than two measures with a percentile.
     public static (string Best, int BestP, string Weak, int WeakP)? BestWeakest(IList<(string Label, int P, int W)> m)
     {
         if (m == null || m.Count < 2) return null;
@@ -139,9 +141,11 @@ internal static class Guards
         for (int i = 0; i < m.Count; i++)
         {
             if (bi < 0 || m[i].P > m[bi].P || (m[i].P == m[bi].P && m[i].W > m[bi].W)) bi = i;
-            if (m[i].W >= 2 && (wi < 0 || m[i].P < m[wi].P)) wi = i;
         }
-        if (bi < 0 || wi < 0 || bi == wi) return null;
+        // 0.13: never the best again; where every heavier measure is that one, the weakest of the lighter ones
+        for (int least = 2; wi < 0 && least > 0; least--)
+            for (int i = 0; i < m.Count; i++) if (i != bi && m[i].W >= least && (wi < 0 || m[i].P < m[wi].P)) wi = i;
+        if (bi < 0 || wi < 0) return null;
         return (m[bi].Label, m[bi].P, m[wi].Label, m[wi].P);
     }
 
