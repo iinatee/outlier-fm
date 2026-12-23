@@ -65,7 +65,7 @@ BUDGET = {
                                       # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
     'template_growth_total': 300,     # elements all templates of a bundle may gain together, without those in REPLACES (13 Dec: 58;
-                                      # 23 Dec, 0.13: 237 and 236)
+                                      # 23 Dec, 0.13: 237 and 236, what was taken away counted against it)
 }
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
@@ -76,11 +76,11 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # (counted with every template inside them, on the test save's players, 22 Dec): the profile's header is 262 elements for a
 # player of one's own where FM's is 253, 241 for one not scouted (232); the pop-up's top 181 where FM's banner and Coach
 # Report panel are 118 and a tile's frame.
-# tactics.py: FM's phone templates, which a PC never shows, hold the modules of the instructions screens: Supporting Runs is one of
-# them (two rows of flanks), and the player's card has the instructions FM kept in six templates and a pop-up each. From 0.13 the two
+# tactics.py: FM's phone templates, which a PC never shows, hold the modules of the instructions screens: the
+# player's card has the instructions FM kept in six templates and a pop-up each. From 0.13 the two
 # sides of Team Instructions have their instructions written where they stand, not in small templates: counted with everything
 # inside, the page is 698 elements where 0.12.0's was 710, and the player's card 459 where it was 448.
-REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'TacticsTeamShapeTile_Phone': 50, 'PlayerInstructionsCard': 75,
+REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130}
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in

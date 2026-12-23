@@ -136,7 +136,7 @@ internal static class Probe
     private static readonly List<(string Part, double Ms)> FrameParts = new(), PrevParts = new();
     private static double _frameMs;
     private static int _longNotes, _matchLongNotes, _spikeNotes, _hitchNotes, _matchSpikeNotes, _matchHitchNotes;
-    private static float _spikeAt, _hitchAt;
+    private static float _spikeAt, _longAt, _hitchAt;
     private static double _lastPluginMs;
     // collection counts (.NET gen0+, gen1+, gen2; the game's) at the start of this frame's Outlier work and of the previous
     // frame's: a hitch line counts those between the two (0.7.79, code review: counted from frame end to frame end, it also
@@ -205,9 +205,10 @@ internal static class Probe
         // "gc:" lines), so these lines stay about Outlier's work; a frame over it still names any collection in it
         double own = _frameMs - GcPace.FrameMs;
         // 0.13: a frame over 15 ms has lines of its own: the short ones of the first two minutes used them all up in 0.12.0
-        bool wide = own > 15 && (m ? _matchLongNotes < 10 : _longNotes < 20) && now - _spikeAt > 0.5f;
+        bool wide = own > 15 && (m ? _matchLongNotes < 10 : _longNotes < 20) && now - _longAt > 0.5f;
         if (wide || (m ? own > 1 && _matchSpikeNotes < 8 : own > 4 && _spikeNotes < 10) && now - _spikeAt > 2f)
         {
+            if (wide) _longAt = now;
             if (wide && m) _matchLongNotes++; else if (wide) _longNotes++; else if (m) _matchSpikeNotes++; else _spikeNotes++;
             _spikeAt = now;
             int gcs = GC.CollectionCount(0) - _b0;
@@ -435,7 +436,7 @@ internal static class Fm
         {
             var h = ToRelease.Dequeue();
             try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-            try { Owned.Remove(h.Cb.Pointer); if (Waiting.Remove(h.Cb.Pointer, out var w)) w.Kind.Dropped++; } catch { }
+            try { Owned.Remove(h.Cb.Pointer); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
         }
     }
 
