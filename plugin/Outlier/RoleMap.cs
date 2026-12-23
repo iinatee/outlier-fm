@@ -13,7 +13,7 @@ namespace Outlier;
 
 // What a role does, on the roles pop-up (Nathan 23 Dec 14:32: "change the role map for our own animation, something between the two" - FM's
 // pitch full of moving men and a still arrow; 14:42 "Build it as shown"). The movement is FM's own for that role, read from the picture FM
-// loads for it; drawn is the one player: where the role takes him, as a band, a broken line and an arrow that stay, and his run along it,
+// loads for it; drawn is the one player: where the role takes him, as a soft patch, a thin line and an arrow that stay, and his run along it,
 // with the team mates and the ball small behind him. On the side of the pitch he plays on. Opponents are left out.
 // The still part is drawn once a role. What moves are elements that are only shifted, every frame, and the line behind the player, drawn
 // again only when it has grown by a few units (his disc covers the rest). A role's picture is read once a session, a little a frame.
@@ -21,7 +21,7 @@ namespace Outlier;
 // role's: RoleNames.cs, for FM keeps the last one when it finds none (Nathan 23 Dec 17:12, Second Striker).
 internal static class RoleMap
 {
-    private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Band = 27f, Grown = 4f, Longest = 0.05f;
+    private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Grown = 4f, Longest = 0.05f;
     private const double Budget = 1.0, Unseen = 4.0;       // milliseconds a frame for reading a picture; while the card is still out of sight
 
     // what a role does, as FM's picture has it: shares of the pitch, on the side FM drew it
@@ -34,7 +34,7 @@ internal static class RoleMap
 
     private sealed class Map
     {
-        public VisualElement Host, Box, Still, Trail, Disc, BallAt;
+        public VisualElement Host, Box, Room, Still, Trail, Disc, BallAt; public Texture2D Patch;
         public FMBodymovinWidget Fm;
         public bool With, Placed, Turn;
         public int Side;
@@ -48,7 +48,7 @@ internal static class RoleMap
         public Run Now;                                    // drawn; null: an empty pitch
         // as drawn, in units, from the pitch's top left
         public float W, H; public (float X, float Y)[] My, BallWay; public readonly List<(float X, float Y)[]> Men = new();
-        public List<(float X, float Y)> Way = new(); public List<((float X, float Y) A, (float X, float Y) B)> Dashes = new(); public float? Points;
+        public (float X, float Y)[] Way; public float? Points;
         public readonly Dictionary<IntPtr, (float X, float Y)> Stands = new();
         public float Clock, Share = -1, Show = -1; public (float X, float Y) End;
     }
@@ -77,7 +77,8 @@ internal static class RoleMap
         foreach (var m in Maps)
         {
             try { m.Box?.RemoveFromHierarchy(); m.Fm.style.visibility = StyleKeyword.Null; if (m.Box != null && !m.Fm.m_isPlayerEnabled && m.Fm.panel != null) { m.Fm.m_isPlayerEnabled = true; m.Fm.PlayerLoop(); } } catch { }
-            Fm.Release(m.Handles); m.Keep.Clear();
+            try { if (m.Patch != null) UnityEngine.Object.Destroy(m.Patch); } catch { }
+            m.Patch = null; Fm.Release(m.Handles); m.Keep.Clear();
         }
         Maps.Clear(); _card = null;
     }
@@ -278,14 +279,14 @@ internal static class RoleMap
     // no run on the pitch
     private static void Clear(Map m)
     {
-        m.Now = null; m.Show = m.Share = -1; m.Way.Clear(); m.Dashes.Clear(); m.Points = null;
+        m.Now = null; m.Show = m.Share = -1; m.Way = null; m.Points = null; m.Room.style.opacity = 0f;
         foreach (var e in Moving(m)) e.style.opacity = 0f;
         m.Still.MarkDirtyRepaint();
     }
 
     private static IEnumerable<VisualElement> Moving(Map m) { foreach (var e in m.Mates) yield return e; yield return m.Trail; yield return m.Disc; yield return m.BallAt; }
 
-    private static readonly Color Grass = Hex(0x1D4D3F), Line = Hex(0x74998B), White = Color.white, Ink = Hex(0x0C1219);
+    private static readonly Color Grass = Hex(0x1D4D3F), Line = Hex(0x5F8A7B), White = Color.white, Ink = Hex(0x0C1219);
     private static Color Hex(uint c, float a = 1f) => new((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, a);
     private static Vector2 V((float X, float Y) p) => new(p.X, p.Y);
 
@@ -297,29 +298,23 @@ internal static class RoleMap
         BlackBox.Made("rolemap");
         m.W = w; m.H = h;
         var side = m.With ? Hex(0x22625F) : Hex(0x77533A);
-        var soft = Color.Lerp(Grass, m.With ? Hex(0x9BD8D0) : Hex(0xF0C9A4), 0.22f);       // a colour of its own, not see-through: where the band crosses itself nothing shows
         m.Box = Part(m.Host, 0, 0, w, h); m.Box.style.overflow = Overflow.Hidden; m.Box.style.backgroundColor = Grass;
         Round(m.Box, 5f);
+        m.Room = Part(m.Box, 0, 0, w, h); m.Room.style.unityBackgroundImageTintColor = Tint(m);
         m.Still = Part(m.Box, 0, 0, w, h);
         Paint(m, m.Still, g =>
         {
-            g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
-            if (m.Way.Count > 0)
-            {
-                g.strokeColor = soft; g.fillColor = soft; g.lineWidth = Band;
-                foreach (var p in new[] { m.Way[0], m.Way[^1] }) { g.BeginPath(); g.Arc(V(p), Band / 2f, Angle.Degrees(0), Angle.Degrees(360)); g.Fill(); }
-                if (m.Way.Count > 1) { Path(g, m.Way); g.Stroke(); }
-            }
             g.lineCap = LineCap.Butt; g.strokeColor = Line; g.lineWidth = 1.3128f;
             void Rect(float x, float y, float a, float b) { g.BeginPath(); g.MoveTo(new Vector2(x, y)); g.LineTo(new Vector2(x + a, y)); g.LineTo(new Vector2(x + a, y + b)); g.LineTo(new Vector2(x, y + b)); g.ClosePath(); g.Stroke(); }
             Rect(.66f, .66f, w - 1.32f, h - 1.32f); Rect(w * .21f, .66f, w * .58f, h * .15f); Rect(w * .21f, h * .85f - .66f, w * .58f, h * .15f);
             g.BeginPath(); g.MoveTo(new Vector2(0, h / 2)); g.LineTo(new Vector2(w, h / 2)); g.Stroke();
             g.BeginPath(); g.Arc(new Vector2(w / 2, h / 2), w * .13f, Angle.Degrees(0), Angle.Degrees(360)); g.Stroke();
-            g.strokeColor = Color.Lerp(soft, White, 0.6f); g.lineWidth = 1.8f;
-            foreach (var (a, b) in m.Dashes) { g.BeginPath(); g.MoveTo(V(a)); g.LineTo(V(b)); g.Stroke(); }
-            if (m.Points is not { } an) return;
-            Vector2 on = new(Mathf.Cos(an), Mathf.Sin(an)), up = new(-on.y, on.x), at = V(m.Way[^1]) + on * 17f;
-            g.fillColor = White; g.BeginPath(); g.MoveTo(at + on * 5f); g.LineTo(at - on * 4f - up * 5f); g.LineTo(at - on * 4f + up * 5f); g.ClosePath(); g.Fill();
+            if (m.Way == null || m.Points is not { } an) return;                             // he stays where he is: only the room he covers
+            // one thin line, and an open arrow that never leaves the pitch
+            Vector2 on = new(Mathf.Cos(an), Mathf.Sin(an)), up = new(-on.y, on.x), tip = V(m.Way[^1]) + on * Room(m.Way[^1], an, w, h);
+            g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
+            g.strokeColor = Color.Lerp(Color.Lerp(Grass, Tint(m), 0.22f), White, 0.42f); g.lineWidth = 1.5f; Path(g, m.Way); g.LineTo(tip); g.Stroke();
+            g.strokeColor = White; g.lineWidth = 1.9f; g.BeginPath(); g.MoveTo(tip - on * 4.6f - up * 4.2f); g.LineTo(tip); g.LineTo(tip - on * 4.6f + up * 4.2f); g.Stroke();
         });
         for (int i = 0; i < 10; i++) m.Mates.Add(Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)));
         m.Trail = Part(m.Box, 0, 0, w, h);
@@ -328,7 +323,7 @@ internal static class RoleMap
             if (m.Now == null) return;
             var way = Behind(m.My, Mathf.Max(0, m.Share), 3f);
             if (way.Count < 2) return;                                   // he hasn't left yet
-            g.strokeColor = White; g.lineWidth = 3f; g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
+            g.strokeColor = White; g.lineWidth = 2.2f; g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
             Path(g, way); g.Stroke();
         });
         m.Disc = Dot(m.Box, Me, side); Ring(m.Disc, White, 2f);
@@ -344,14 +339,33 @@ internal static class RoleMap
         m.Turn = false;
         var r = m.Now; bool turn = Turned(r.My, m.Side);
         (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => ((turn ? 1 - p.X : p.X) * m.W, p.Y * m.H)).ToArray();
-        m.My = On(r.My); m.BallWay = On(r.Ball); m.Men.Clear(); foreach (var x in r.Men) m.Men.Add(On(x));
+        (m.Way, m.My) = Rounded(Clean(On(r.My), 4f)); m.BallWay = On(r.Ball); m.Men.Clear(); foreach (var x in r.Men) m.Men.Add(On(x));
         while (m.Mates.Count > m.Men.Count) { m.Mates[^1].RemoveFromHierarchy(); m.Mates.RemoveAt(m.Mates.Count - 1); }
         while (m.Mates.Count < m.Men.Count) { var d = Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)); d.PlaceBehind(m.Trail); m.Mates.Add(d); }
-        m.Way = Thinned(m.My, 1f, 1f, 2f); m.Dashes = RolePathRule.Dashes(m.Way, 4f, 4f); m.Points = RolePathRule.Points(m.Way);
+        m.Points = RolePathRule.Points(m.Way);
+        try { Shade(m); } catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: the room: " + Settings.FirstLine(e.Message)); }     // the run shows without it
         m.Clock = 0; m.Share = m.Show = -1; m.Stands.Clear();
         if (m.BallWay == null) m.BallAt.style.opacity = 0f;
         m.Still.MarkDirtyRepaint(); m.Trail.MarkDirtyRepaint();
         Move(m);
+    }
+
+    private static Color Tint(Map m) => m.With ? Hex(0x9BD8D0) : Hex(0xF0C9A4);
+
+    // The room he covers, as a small picture made once a role (a dot a unit): soft at its edge all round and stronger where he ends up. It was
+    // a 27 wide line drawn by Unity until 0.17: a hard edge, bends where FM's man bends, and hair-thin seams at each. A new picture each
+    // time, for Unity may keep a copy of one it has drawn
+    private static void Shade(Map m)
+    {
+        int w = Mathf.Max(1, Mathf.RoundToInt(m.W)), h = Mathf.Max(1, Mathf.RoundToInt(m.H));
+        var on = RolePathRule.Patch(m.Way, w, h);
+        var dots = new byte[on.Length * 4];
+        for (int i = 0; i < on.Length; i++) { dots[4 * i] = dots[4 * i + 1] = dots[4 * i + 2] = 255; dots[4 * i + 3] = (byte)(on[i] * 255f + 0.5f); }
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false, false) { name = "olr-room", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        t.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)dots); t.Apply(false, true);
+        m.Room.style.backgroundImage = new StyleBackground(Background.FromTexture2D(t)); m.Room.style.opacity = 1f;
+        if (m.Patch != null) UnityEngine.Object.Destroy(m.Patch);
+        m.Patch = t;
     }
 
     private static void Move(Map m)
