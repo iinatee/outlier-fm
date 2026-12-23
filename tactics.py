@@ -1358,9 +1358,10 @@ def face_button(ctx, name, start):
     """the picture opens the player's instructions: a small pencil on its edge and FM's hint say so, and a ring lights under the mouse"""
     p = Parts(ctx, name, start=start); t = p.t; made = 0
     for r in list(t.named('shirt-player-instruction-button')):
-        full = _data(t, t.refs[r]['data']['m_Parent']['rid'])['name'] == 'OlrFace'
+        holder = t.refs[r]['data']['m_Parent']['rid']; full = _data(t, holder)['name'] == 'OlrFace'
         t.refs[r]['data']['m_Classes'].append('olr-press'); p.style.put(r, **line_round(17.0 if full else 4.0))
-        plate = unpicked(p, p.box(r, 'OlrPencil', position='absolute', right=-6.0, bottom=3.0, width=PLATE, height=PLATE, align_items='center', justify_content='center',
+        # beside the button, not in it: FM's buttons cut off what they hold at their round edge (half a pencil, 0.14)
+        plate = unpicked(p, p.box(holder, 'OlrPencil', position='absolute', right=-6.0, bottom=3.0, width=PLATE, height=PLATE, align_items='center', justify_content='center',
                                   background_color=(0.059, 0.086, 0.118, 1.0), **{'border_%s_radius' % c: PLATE / 2 for c in CORNERS}))
         # its picture in a slightly larger element, so that it stays where it is when FM lays the marker out again (pitch.py)
         unpicked(p, p.box(plate, 'OlrPencilIcon', ['ui-concepts-edit_small'], width=PENCIL + 1.0, height=PENCIL + 1.0, background_size=[PENCIL, PENCIL],

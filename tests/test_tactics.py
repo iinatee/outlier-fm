@@ -102,3 +102,9 @@ def test_the_way_out_of_our_cards():
     """both cards have the class that makes FM's cross larger, and the button that sends FM's own message"""
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
     assert code.count("'olr-own-card'") == 2 and code.count('done(p, head)') == 3 and len(tactics.CLOSE) == 14
+
+
+def test_the_pencil_is_not_inside_a_button():
+    """0.14.0: a button of FM's cuts off what it holds at its edge, and the face's edge is round: half a pencil was left"""
+    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    assert "p.box(holder, 'OlrPencil'" in code and "p.box(r, 'OlrPencil'" not in code
