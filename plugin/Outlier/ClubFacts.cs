@@ -42,6 +42,7 @@ internal sealed class Man
     public string Shirt = "";                  // the name on the shirt
     public int No, In, Out, Goals, Assists;
     public double Rating = double.NaN;
+    public int Rates;                          // answers of FM's for his average
     // for the data tile: score of 100 for the position, the measure they stand out in and its percentile
     public int? Score, Pct;
     public string Best = "", Why = "";         // Why: said in place of a score
@@ -54,6 +55,9 @@ internal sealed class Eleven
     public bool Known;
     public string Said = "", InShape = "", OutShape = "";
     public readonly List<Man> Men = new();
+    // Rating is each man's average this season, not his mark in one match (the expected eleven). Nathan 23 Dec 04:45, on 0.12: "Expected
+    // should show avg rating"
+    public bool Average;
     // somebody stands elsewhere without the ball
     public bool Moves => Men.Any(m => m.Out != 0 && m.In != 0 && Spots.Plain(m.Out) != Spots.Plain(m.In)) || OutShape != "" && OutShape != InShape;
     // Shown with and without the ball. For the build after 0.11 (Nathan 23 Dec 03:22, on 0.11: "Expected under club overview should show
@@ -94,7 +98,7 @@ internal sealed class ClubFacts
     public readonly List<Game> Last = new(), Next = new();
     public readonly List<Person> People = new();
     public readonly List<Leader> Leaders = new();
-    public Eleven Played11 = new(), Expected = new();
+    public Eleven Played11 = new(), Expected = new() { Average = true, Said = "Average ratings this season" };
     // Last played or Expected: as chosen, else the last played, or the expected one where only that is known
     public bool? Chosen;
     public bool ShowExpected => Chosen ?? (Played11.Men.Count == 0 && Expected.Known);
@@ -157,6 +161,14 @@ internal static class ClubRead
         Behind.Unknown => its ?? (mainTeam ? itself : null),
         _ => its,
     };
+
+    // A man's average this season: FM's row of all his club's matches (the total under Season Stats on his profile), else its row for the
+    // competitions chosen there
+    internal static void Rate(Man m, double all, double chosen)
+    {
+        double n = all > 0 ? all : chosen;
+        m.Rating = n > 0 && n <= 10 ? n : double.NaN;
+    }
 
     // Where each stands without the ball, from FM's list for that side: matched by name, each man used once (two of a name keep their order)
     internal static void Turn(List<Man> men, IEnumerable<Man> without)

@@ -307,6 +307,45 @@ public class ClubPlanTests
         Assert.Equal(1, Named(words));
     }
 
+    // Nathan 23 Dec 04:45, on 0.12: "Expected should show avg rating"
+    [Fact]
+    public void TheExpectedElevenShowsTheirAverages()
+    {
+        var f = Clubs.Big(); f.ExpectedIn = true; f.Chosen = true;
+        var t = Tile(f, "team");
+        Assert.Contains("Average ratings this season", Words(t));
+        Assert.Equal("Average ratings this season", new ClubFacts().Expected.Said);
+        foreach (var m in f.Expected.Men.Where(m => m.Rating > 0))
+        {
+            string said = m.Rating.ToString("0.00", Sheet.Inv);
+            Assert.True(All(t).Count(b => b.Text == said && b.W == 34) >= 2, m.P.Name);
+            Assert.Contains(All(t), b => b.TipTitle == m.P.Name && b.Tip.Contains(("Average rating", said)));
+        }
+        // nobody moves when the averages come after the names
+        List<(float, float)> Faces() => All(Tile(f, "team")).Where(b => b.Face != null && b.TipTitle == null && b.W is 40 or 34 or 28).Select(b => (b.X, b.Y)).ToList();
+        var with = Faces();
+        foreach (var m in f.Expected.Men) m.Rating = double.NaN;
+        Assert.Equal(with, Faces());
+        // no team, no averages
+        f.Expected.Men.Clear();
+        Assert.DoesNotContain("Average ratings this season", Words(Tile(f, "team")));
+        // a match's mark is no average
+        f.Chosen = false;
+        Assert.DoesNotContain(All(Tile(f, "team")), b => b.Tip != null && b.Tip.Any(q => q.Item1 == "Average rating"));
+    }
+
+    [Theory]
+    [InlineData(7.15, 7.08, 7.15)]
+    [InlineData(double.NaN, 7.08, 7.08)]
+    [InlineData(0, 7.08, 7.08)]
+    [InlineData(0, double.NaN, double.NaN)]
+    [InlineData(-1, 0, double.NaN)]
+    public void AnAverageIsOfAllTheirMatches(double all, double chosen, double want)
+    {
+        var m = new Man(); ClubRead.Rate(m, all, chosen);
+        Assert.Equal(want, m.Rating);
+    }
+
     [Fact]
     public void PlacesWithoutTheBallGoToTheirMan()
     {
