@@ -21,7 +21,7 @@ internal static class SetPiecePage
     private sealed class Page
     {
         public VisualElement Root, List;                     // the page's part; or the pop-up's map and FM's zones in it
-        public bool Pop, Shown, Back;
+        public bool Pop, Shown, Back, Fms;
         public float Born, At, W, H, AwaySince = -1f;
         public int Tint = -1, Ver = -1; public string Sig;
         public readonly List<object> Keep = new();
@@ -70,7 +70,7 @@ internal static class SetPiecePage
     private static void Know(VisualElement root, VisualElement zones)
     {
         float now = Time.realtimeSinceStartup;
-        if (All.TryGetValue(root.Pointer, out var g)) { g.Born = g.At = now; g.AwaySince = -1f; g.Back = false; if (zones != null) g.List = zones; }
+        if (All.TryGetValue(root.Pointer, out var g)) { g.Born = g.At = now; g.AwaySince = -1f; g.Back = g.Fms = false; if (zones != null) { g.List = zones; g.Sig = null; } }
         else All[root.Pointer] = g = new Page { Root = root, List = zones, Pop = zones != null, Born = now, At = now };
         Hide(g, true);
     }
@@ -107,9 +107,9 @@ internal static class SetPiecePage
                 }
                 g.AwaySince = -1f;
                 var box = g.Root.layout; if (float.IsNaN(box.width) || box.width < 200f || box.height < 100f) continue;
-                if (g.Pop) PopUp(g, box.width, box.height); else Halves(g, box.width, box.height, now);
+                if (g.Pop) PopUp(g, box.width, box.height, now); else Halves(g, box.width, box.height, now);
             }
-            catch (Exception e) { Fault(e); g.Back = true; try { Hide(g, false); } catch { } }
+            catch (Exception e) { Fault(e); if (!On) return; g.Back = true; try { Hide(g, false); } catch { } }
         }
         foreach (var k in Dead) All.Remove(k);
         Dead.Clear();
@@ -251,10 +251,15 @@ internal static class SetPiecePage
     }
 
     // ---- first to the ball, opened ----
-    private static void PopUp(Page g, float w, float h)
+    private static void PopUp(Page g, float w, float h, float now)
     {
         var at = new List<(float X, string T)>(); Texts(g.List, at, 0);
-        if (at.Count != 3) return;                                            // FM hasn't written them yet
+        if (at.Count != 3)                                                   // FM hasn't written them yet; after a while its own map says what it has
+        {
+            if (!g.Fms && now - g.Born > Unsettled) { g.Fms = true; g.Sig = null; Hide(g, false); }
+            return;
+        }
+        if (g.Fms) { g.Fms = false; Hide(g, true); }
         at.Sort((a, b) => a.X.CompareTo(b.X));
         string sig = string.Join("|", at.Select(a => a.T));
         if (sig == g.Sig && g.Ver == _ver && MathF.Abs(w - g.W) < 0.5f && MathF.Abs(h - g.H) < 0.5f) return;

@@ -86,7 +86,7 @@ internal static class LastMatch
             string n = e.name;
             if (n == null || !n.StartsWith(Prefix, StringComparison.Ordinal)) return;
             float now = Time.realtimeSinceStartup;
-            if (All.TryGetValue(e.Pointer, out var g)) { g.Born = now; g.At = now; g.AwaySince = -1f; return; }
+            if (All.TryGetValue(e.Pointer, out var g)) { g.Born = now; g.At = now; g.AwaySince = -1f; g.Line = null; return; }
             g = new G { Kind = n.Substring(Prefix.Length), E = e, Born = now, At = now };
             All[e.Pointer] = g;
             if (Own(g.Kind)) Hide(g);
@@ -172,6 +172,7 @@ internal static class LastMatch
     // ---- each frame ----
     public static void Tick(float now)
     {
+        if (Titles.Count > 0 && now >= _titlesAt) { _titlesAt = now + 0.15f; TitlesGo(); }
         if (All.Count == 0) return;
         int left = TileRows.Hidden ? 7 : 1;                                  // all at once where the page isn't seen before it is ready
         foreach (var kv in All)
@@ -219,7 +220,13 @@ internal static class LastMatch
             "xg" => Story(g), "mom" => Momentum(g), "zones" => Zones(g), "shot" => Shots(g),
             "heat" => Heat(g), "passpop" => PassPop(g), _ => Pitch(g),
         };
-        if (!done) return true;                                              // no figures yet: looked at again
+        if (!done)                                                           // no figures (yet): looked at again
+        {
+            if (g.Drawn) { g.Plot?.RemoveFromHierarchy(); g.Plot = null; g.Drawn = false; }      // the last match's drawing doesn't stand for this one
+            if (g.Hid && now - g.Born > Unsettled) { g.Hid = false; g.E.style.opacity = StyleKeyword.Null; }      // FM's own says what it has
+            return true;
+        }
+        if (Own(g.Kind) && !g.Hid) Hide(g);
         g.Mark = mark;
         if (!g.Drawn && _notes++ < 14) Out.Line($"lastmatch: {g.Kind} drawn, {w:0}x{h:0}, {(now - g.Born) * 1000f:0} ms after FM bound it");
         g.Drawn = true;
@@ -752,10 +759,34 @@ internal static class LastMatch
             KeyFindings.Lbl(row, title, 20f, Strong, true);
             var r = KeyFindings.Lbl(row, rest, 14f, Soft); r.style.marginLeft = 14f; r.style.marginTop = 3f;
         }
+        else if (row.hierarchy[0].TryCast<Label>() is { } first && first.text != title) first.text = title;
+        row.style.display = DisplayStyle.Flex;
+        Titles.RemoveAll(t => t.Row.Pointer == row.Pointer); Titles.Add((row, inside));
         var second = row.hierarchy[1].TryCast<Label>();
         if (second != null && second.text != rest) second.text = rest;
         if (fm != null) fm.style.display = DisplayStyle.None;
         return true;
+    }
+
+    // The bar can be FM's one bar for all its pop-ups: a title goes with the pop-up it was written for
+    private static readonly List<(VisualElement Row, VisualElement Inside)> Titles = new();
+    private static float _titlesAt;
+
+    private static void TitlesGo()
+    {
+        for (int i = Titles.Count - 1; i >= 0; i--)
+        {
+            var (row, inside) = Titles[i];
+            try
+            {
+                if (inside.panel == null || row.panel == null) { row.RemoveFromHierarchy(); Titles.RemoveAt(i); continue; }
+                bool up = true; var e = inside;
+                for (int k = 0; up && e != null && e.name != "CardController" && k < 40; k++) { up = e.resolvedStyle.display != DisplayStyle.None; e = e.hierarchy.parent; }
+                var want = up ? DisplayStyle.Flex : DisplayStyle.None;
+                if (row.resolvedStyle.display != want) row.style.display = want;
+            }
+            catch (Exception x) { Titles.RemoveAt(i); Fault("title", x); }
+        }
     }
 
     // "A v B - League - date": with the result in place of the v, when it is the match on the page behind
