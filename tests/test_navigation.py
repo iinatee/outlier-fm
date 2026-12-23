@@ -189,3 +189,14 @@ def test_back_and_forward_come_before_the_badge():
     """Nathan, 23 Dec 17:12: "Switch club and navigation icons". FM's own order; the list used to put the badge first"""
     src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
     assert "row.index(b['crest']) != row.index(b['back']) + 1" in src and "ch.insert(ch.index({'rid': b['back']})" not in src
+
+
+def test_the_plugin_knows_the_page_each_row_opens():
+    """MarkBook.Listed: a page the list opens is no bookmark (Nathan, 23 Dec 22:34)"""
+    src = open(os.path.join(ROOT, 'plugin/Outlier/MarkBook.cs'), encoding='utf-8').read()
+    listed = {int(n) for line in src.split('Listed_ = new()')[1].split('};')[0].splitlines() for n in re.findall(r'\d+', line.split('//')[0])}
+    uid = {p[1]: int(p[0]) for p in (line.split() for line in open(os.path.join(ROOT, 'plugin/Outlier/data/pages.txt'), encoding='utf-8')) if len(p) > 1}
+    rows = {uid[g] for g in N.PANELS}
+    # Squad opens First Team, not the overview FM knows it by; the shortlist is a tab of Targets
+    assert listed == rows - {1355920640, 811968000} | {1381513472}
+    assert len(listed) == len(N.MAIN)

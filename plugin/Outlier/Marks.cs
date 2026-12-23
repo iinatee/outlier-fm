@@ -213,6 +213,7 @@ internal static class Marks
         if (MarkPages.Numbered()) Save();
         if (_career != MarkPages.Career) { _career = MarkPages.Career; _drawn = null; }
         if (!Fresh()) { Fail(new InvalidOperationException("FM's bookmarks were not found")); return; }
+        _above = Rail.RowsUp;
         Draw();
         Light();
         var bar = _sv.verticalScroller;
@@ -261,7 +262,10 @@ internal static class Marks
         return true;
     }
 
-    private static bool There(string mark) => MarkBook.Own(mark) ? _book.Pages.TryGetValue(mark, out var p) && (!p.OfOne || p.Career == _career || p.Career == "") : Fms.ContainsKey(mark);
+    private static bool _above = true;                   // the rows MarkBook.Listed knows stand in the list above
+    // Whether a bookmark shows: FM has it chosen, or a page of his own is of this career, and no row of the list above opens the same page
+    private static bool There(string mark) => MarkBook.Own(mark) ? _book.Pages.TryGetValue(mark, out var p) && (!p.OfOne || p.Career == _career || p.Career == "") && !(_above && MarkBook.Listed(p))
+        : Fms.ContainsKey(mark) && !(_above && MarkBook.Listed(uint.Parse(mark)));
     private static string Words(string mark) => MarkBook.Own(mark) ? _book.Pages[mark].Title : Fms[mark].Name;
 
     // ---- the list ------------------------------------------------------------------------------------------------------------------
@@ -351,7 +355,7 @@ internal static class Marks
     internal static (string Row, Rect Where, Func<RailCard> Card) Told(Vector2 at, Func<string, string> page)
     {
         if (_plus != null && _plus.worldBound.Contains(at)) return ("+", _plus.worldBound, RailCards.Plus);
-        if (_cog != null && _cog.worldBound.Contains(at)) return ("cog", _cog.worldBound, () => RailCards.Cog(_module == null ? -1 : Fms.Count, _module?.m_allBookmarksList?.m_value?.m_bookmarks?.Count ?? -1));
+        if (_cog != null && _cog.worldBound.Contains(at)) return ("cog", _cog.worldBound, () => RailCards.Cog(_module == null ? -1 : Fms.Keys.Count(There), Choice()));
         if (_book == null || !_sv.worldBound.Contains(at) || _sv.verticalScroller.worldBound.Contains(at)) return ("", default, null);
         int i = RowAt(at);
         if (i < 0 || i >= _rows.Count) return ("", default, null);
@@ -362,12 +366,22 @@ internal static class Marks
         return (r.Mark, where, () => { var p = _book.Pages[r.Mark]; return RailCards.Own(p.Title, MarkBook.About(p), p.Args.Any(a => a.Kind == 'm'), p.Lacks == null ? null : MarkBook.Word(p.Lacks) ?? ""); });
     }
 
+    // How many bookmarks FM has to choose from that would show here. -1: it hasn't said
+    private static int Choice()
+    {
+        var all = _module?.m_allBookmarksList?.m_value?.m_bookmarks;
+        if (all == null) return -1;
+        int n = 0;
+        for (int i = 0; i < all.Count; i++) if (all[i] is { } b && !(_above && MarkBook.Listed(b.PanelUID))) n++;
+        return n;
+    }
+
     // The bookmark of the page that is open, as last looked at. "": none
     private static string Open_()
     {
         if (_here?.Page is not { } p) return "";
         if (_book.Find(p) is { } own && There(own.Id)) return own.Id;
-        if (!p.OfOne && Fms.ContainsKey(MarkBook.Of(p.Uid))) return MarkBook.Of(p.Uid);
+        if (!p.OfOne && There(MarkBook.Of(p.Uid))) return MarkBook.Of(p.Uid);
         // one that is always about the next opponent opens a page about that club: the same page by its number
         return _opened != null && There(_opened) && (MarkBook.Own(_opened) ? _book.Pages[_opened].Uid == p.Uid : _opened == MarkBook.Of(p.Uid)) ? _opened : "";
     }
@@ -539,8 +553,9 @@ internal static class Marks
         var p = _here?.Page;
         if (_here is { Page: null, Said: not "" } no) Note($"this page can't be kept: {no.Said}");
         if (p == null) { l.Add(new(say, null, _here?.Why is { Length: > 0 } w ? w : "No page is open")); return l; }
-        bool has = _book.Find(p) != null || !p.OfOne && Fms.ContainsKey(MarkBook.Of(p.Uid));
-        if (has) l.Add(new(say, null, "It is in your bookmarks already"));
+        bool has = _book.Find(p) != null || !p.OfOne && There(MarkBook.Of(p.Uid));
+        if (_above && MarkBook.Listed(p)) l.Add(new(say, null, "It is in the list above already"));
+        else if (has) l.Add(new(say, null, "It is in your bookmarks already"));
         else
         {
             var f = _here;
@@ -756,6 +771,7 @@ internal static class Marks
         try
         {
             if (!File.Exists(FilePath)) return;
+            if (!File.Exists(FilePath + ".0190")) File.Copy(FilePath, FilePath + ".0190");      // as it was before 0.19.1 first wrote it: some no longer show (MarkBook.Listed)
             var b = MarkBook.Read(File.ReadAllText(FilePath), out int bad);
             if (b == null || bad > 0) File.Copy(FilePath, FilePath + ".unread", true);        // nothing of his is lost
             if (b != null) { _book = b; _book.Check(MarkPages.Needs); }

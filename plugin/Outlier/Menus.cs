@@ -198,7 +198,7 @@ internal static class Menus
         Out.Line("menus: details off for this session: " + Hover.FirstLine(e.ToString()));
     }
 
-    public static void NewSave() { _reading++; _askFrame = -1; Fm.Release(ClubHandles); Fm.Release(EndHandles); _club = null; _us = _you = null; _when = new(); _ends = null; _place = null; _askedAt = -1f; Stand.Clear(); Later.Clear(); }
+    public static void NewSave() { Mail.NewSave(); _reading++; _askFrame = -1; Fm.Release(ClubHandles); Fm.Release(EndHandles); _club = null; _us = _you = null; _when = new(); _ends = null; _place = null; _askedAt = -1f; Stand.Clear(); Later.Clear(); }
 
     // ---- while a menu is open ------------------------------------------------------------------------------------------
 
@@ -210,6 +210,7 @@ internal static class Menus
                 ReadAhead(now);
             }
             catch (Exception e) { Fail(e); }
+        Mail.Tick(now);
         if (Opened.Count == 0) return;
         try
         {
@@ -704,6 +705,7 @@ internal static class Menus
     // for the main page list (Rail.cs): the figures as they stand
     internal static string Beside(MenuFacts.Fact f) => _club == null ? "" : MenuFacts.Short(f, _club);
     internal static MenuFacts.Club Ours => _club;
+    internal static (TypedValue You, ClubAsk.Place At) Asker => (_you, _place);       // for Mail.cs
     internal static void Turned() => _when.Turn(Time.realtimeSinceStartup);
     internal static void Stale() => _when.Day();         // a Continue
 
@@ -800,10 +802,8 @@ internal static class Menus
                     c.Scouting = d; return true;
                 }, sum ? () => c.Scouting = double.NaN : () => _scout.TryAdd(step, false), at);
             }
-            // the same ask as FM's own Messages tile (human.NumberUnreadMessages), which FM sends only with a "team" around it
-            void Unread() => Q(_you, "NumberUnreadMessages", x => { if (Fm.Num(x) is not { } n || n is not (>= 0 and < 10000)) return false; c.Unread = (int)n; return true; }, () => c.Unread = -1, at);
-            if (_you != null) Unread();
-            else Fm.Once("game.GameCurrentManager", h => { if (_reading != no || h?.Get() == null) return; _you = Fm.Rewrap(h); Unread(); });
+            // the unread messages are asked for by themselves (Mail.cs)
+            if (_you == null) Fm.Once("game.GameCurrentManager", h => { if (_reading == no && h?.Get() != null) _you = Fm.Rewrap(h); });
             if (all) AskEnding(team, c, at);
         }
         if (!all && _place != null) { Placed(_place); return; }
@@ -823,7 +823,7 @@ internal static class Menus
     private static string _why = "", _was = "", _endsStory = "";
     private static float _askedAt = -1f, _firstAt = -1f, _lastAt = -1f;
     private static int _told, _self;
-    private static readonly MenuFacts.Fact[] Told_ = { MenuFacts.Fact.Unread, MenuFacts.Fact.Players, MenuFacts.Fact.NextMatch, MenuFacts.Fact.ScoutingBudget, MenuFacts.Fact.TransferBudget, MenuFacts.Fact.Injured, MenuFacts.Fact.OnLoan };
+    private static readonly MenuFacts.Fact[] Told_ = { MenuFacts.Fact.Players, MenuFacts.Fact.NextMatch, MenuFacts.Fact.ScoutingBudget, MenuFacts.Fact.TransferBudget, MenuFacts.Fact.Injured, MenuFacts.Fact.OnLoan };
     private static string Said(MenuFacts.Club c) => string.Join("|", Told_.Select(f => MenuFacts.Short(f, c)));
 
     private static void Came(string path)

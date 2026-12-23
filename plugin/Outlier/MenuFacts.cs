@@ -81,6 +81,18 @@ internal static class MenuFacts
         }
     }
 
+    // 0.19.1: when the unread messages are asked for again (Mail.cs). FM reads a message at a press, a key or Continue, and brings new ones
+    // with the days: for a while after any of those, and with the messages open, it is asked many times a second.
+    internal sealed class MailPace
+    {
+        internal const float Quick = 0.05f, Open = 0.1f, Else = 0.5f, Card = 1f, Linger = 1.5f;
+        private float _at = -100f, _quickTo = -100f;
+
+        public void Stir(float now) => _quickTo = now + Linger;
+        public bool Due(float now, bool open, bool card) => now - _at >= (card ? Card : now < _quickTo ? Quick : open ? Open : Else) - 0.001f;
+        public void Asked(float now) => _at = now;
+    }
+
     // The fact a row of the main menu bar shows. parent: the row the side menu opened from ("" for a menu under the bar);
     // rows: the menu's row names. "Overview" and "First Team" are in several menus, so what is beside them decides.
     internal static Fact Of(string parent, ICollection<string> rows, string row)

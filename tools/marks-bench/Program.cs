@@ -174,7 +174,7 @@ internal static class Program
         Fresh(); Settings.Yes = false; Run(0.1f); Is(Box == null && _keys.Shown && _head.Kids.Count == 2 && !Marks.On, "switched off: FM's own list"); Settings.Yes = true;
         Fresh(); _root.Kids.Clear(); _marks.Up = null; Run(0.1f); Is(!Marks.On, "FM took its bar away");
 
-        Is(Out.Lines.All(l => l.Contains("read") || l.Contains("closed while") || l.Contains("didn't get the keys") || l.Contains("was kept without its club") || l.Contains("this page can't be kept: comp=nothing")), "nothing went wrong on the way: " + string.Join(" / ", Out.Lines.Where(l => !l.Contains("read"))));
+        Is(Out.Lines.All(l => l.Contains("read") || l.Contains("bookmark was lit") || l.Contains("closed while") || l.Contains("didn't get the keys") || l.Contains("was kept without its club") || l.Contains("this page can't be kept: comp=nothing")), "nothing went wrong on the way: " + string.Join(" / ", Out.Lines.Where(l => !l.Contains("read"))));
 
         // faults: FM's own list is always back, and FM never stays without its keys
         void Set(string f, object v) => typeof(Marks).GetField(f, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, v);
@@ -183,6 +183,15 @@ internal static class Program
         Fresh(); Click(Mid("Season"), 1); Choose("Rename"); Is(InputManager.Held == 1, "a name is being typed, then a fault"); Set("_sv", null); Run(0.3f); Is(InputManager.Held == 0, "FM has its keys back at the first fault");
         for (int i = 0; i < 6; i++) { Set("_drawn", ""); Set("_sv", null); Run(0.3f); } Is(!Marks.On && _keys.Shown && _head.Kids.Count == 2 && InputManager.Held == 0, "after a few faults FM's own list is back"); Set("_broken", false); Set("_faults", 0);
         Fresh(); MarkPages.Career = ""; Marks.NewSave(); Run(0.6f); MarkPages.Open_ = new() { Page = Page("Jan Jansen: Profile", 5, "1:99:7") }; Send(_head.Kids[1], new PointerDownEvent()); Run(0.05f); Choose("Bookmark this page"); MarkPages.Career = "today"; Run(0.6f); Is(Rows().Contains("Jan Jansen: Profile"), "kept before the game said which career it is: it stays");
+        // 0.19.1: no bookmark of a page the list above opens; the file keeps them, and as it was before
+        File.Delete(File_ + ".0190"); Fresh(); string whole = File.ReadAllText(File_); Rail.RowsUp = true; Fresh(keepFile: true);
+        Is(string.Join("|", Rows()) == "Season 1|Around The World|Transfers 1|Shortlists", "only what the list has not: " + string.Join("|", Rows())); Save_("listed");
+        Is(File.ReadAllText(File_) == whole && File.ReadAllText(File_ + ".0190") == whole, "the file is as it was, and kept once more");
+        plus = _head.Kids[1]; MarkPages.Open_ = new() { Page = Page("Data Hub", 2384599296) }; Marks.Turned(new PanelHistoryManager(), 3); Run(0.8f); Is(!Rows().Any(r => RowOf(r.Split(' ')[^1] == "1" ? r[..^2] : r).style.F("borderLeftWidth") == 3), "none is lit on it");
+        Send(plus, new PointerDownEvent()); Run(0.05f); Is(string.Join("|", Choices()) == "Bookmark this page|It is in the list above already|New category", "it can't be made one: " + string.Join("|", Choices())); Save_("menulisted"); Click(new Vector2(1500, 300));
+        var deep = Page("Set Piece Analysis", 2384599296); deep.Args.Add(new("selectedTabIndex", 'i', "6")); MarkPages.Open_ = new() { Page = deep }; Send(plus, new PointerDownEvent()); Run(0.05f); Choose("Bookmark this page"); Is(Rows().Contains("Set Piece Analysis"), "a page further in can");
+        Click(Mid("Around The World"), 1); Choose("Move to Team"); Is(string.Join("|", Rows()).Contains("Team 1|Around The World"), "a category that didn't show comes back with it: " + string.Join("|", Rows()));
+        Rail.RowsUp = false; Run(0.6f); Is(Rows().Contains("Messages") && Rows().Contains("Data Hub"), "without those rows (no job) they are back"); File.Delete(File_ + ".0190");
         Console.WriteLine($"{_n - _bad} of {_n} as they should be; pages in {_out}"); return _bad == 0 ? 0 : 1;
     }
 

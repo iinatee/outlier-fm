@@ -170,7 +170,7 @@ namespace Outlier
     internal static class Settings { public static bool Yes = true; public static bool On(string k) => Yes; public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Fm { public static string Text(string s) => s; }
     internal static class RailRead { public static RailFacts Facts = new(); public static RailFacts Now() => Facts; }
-    internal static class Rail { public static bool Beside = true; public static string PageName = "Squad"; }
+    internal static class Rail { public static bool Beside = true, RowsUp = false; public static string PageName = "Squad"; }      // RowsUp: most checks here are about bookmarks of pages the list has too
     internal static class Tip
     {
         public static void Hot(VisualElement e, Color a, Color b, Color c, Color d) => e.Classes.Add("hot"); public static void Font(VisualElement a, VisualElement b) { }
@@ -191,6 +191,7 @@ namespace Outlier
     internal static class MarkPages
     {
         internal sealed class Found { public MarkBook.Page Page; public string Why = "", Said = ""; public MarkBook.Page Next; }
+        public static (uint Uid, bool Whole) Next(FM.UI.PanelHistoryManager h, int at) => (Open_?.Page?.Uid ?? 0, Open_?.Page is { OfOne: false });
         static readonly Dictionary<uint, PageTable.Row> _table = Table(); static Dictionary<uint, PageTable.Row> Table() { using var r = new System.IO.StreamReader(System.IO.Path.Combine(AppContext.BaseDirectory, "pages.txt")); return PageTable.Read(r); }
         public static PageTable.Need[] Needs(uint uid) => _table.TryGetValue(uid, out var row) ? row.Needs : null;
         public static string Career = "today"; public static Found Open_; public static readonly List<string> Did = new(); public static string Answer = ""; static bool _numbered; static Action<string> _done;

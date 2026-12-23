@@ -40,6 +40,9 @@ internal static class Rail
     private static float _lookAt, _height = -1f, _recentAt = -1f;
     private static int _notes, _parts;   // _parts: looks for what stands in the list, -1 once found
     private static PanelHistoryManager _history;
+    private static int _historyAt = -1;
+    // The number of the page that is open or has begun to open, 0 for none (MarkPages)
+    internal static uint OpenPage() => MarkPages.Next(_history, _historyAt).Uid;
     private static readonly List<(string Label, int Index)> Shown = new();
 
     // FM's numbers for the pages (their PanelID): the main page, and the page it opens on
@@ -74,11 +77,11 @@ internal static class Rail
 
     private static void HistoryPostfix(PanelHistoryManager __instance, int __0)
     {
-        _history = __instance;
+        _history = __instance; _historyAt = __0;
         Marks.Turned(__instance, __0);                   // 0.12: the page a new bookmark would be
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         _quickUntil = Time.realtimeSinceStartup + 0.6f;  // 0.19: the figures of the page's own tabs, as they come up
-        Menus.Turned();
+        Menus.Turned(); Mail.Turned();
         RecruitPages.Moved();
         RailRead.Moved();
         _left = _over; Tip.Again();                       // it would lie over the page just opened
@@ -366,19 +369,31 @@ internal static class Rail
     private static bool _fresh;
     private static float _figuresAt, _quickUntil = -1f;
 
+    // 0.19.1: there is one unread message more or fewer: written in the frame FM says so (Mail.cs)
+    internal static void Mailed()
+    {
+        if (_on && _rail?.panel != null) foreach (var r in Rows) if (r.Fact == MenuFacts.Fact.Unread) { Write(r); return; }
+        _fresh = true;
+    }
+
+    // Whether the rows of a club's manager stand in the list (without a job, FM has others there); true until they are known not to
+    internal static bool RowsUp => Rows.Count == 0 || Rows[0].Frame.panel == null || Up(Rows[0].Frame);
+
+    private static void Write(Row r)
+    {
+        string s = r.Ours?.Invoke() ?? (r.Fact == MenuFacts.Fact.None ? "" : Menus.Beside(r.Fact));
+        // a name in another language may need the room
+        float free = r.Frame.layout.width - Around - r.Name.layout.width - 8f;
+        Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f + (r.Pill ? 10f : 0f) > free ? "" : s);
+        if (!r.Pill) return;
+        var d = r.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
+        if (r.Tag.style.display != d) r.Tag.style.display = d;
+    }
+
     private static void Figures()
     {
         _fresh = false; _figuresAt = Time.realtimeSinceStartup + 0.06f;
-        foreach (var r in Rows)
-        {
-            string s = r.Ours?.Invoke() ?? (r.Fact == MenuFacts.Fact.None ? "" : Menus.Beside(r.Fact));
-            // a name in another language may need the room
-            float free = r.Frame.layout.width - Around - r.Name.layout.width - 8f;
-            Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f + (r.Pill ? 10f : 0f) > free ? "" : s);
-            if (!r.Pill) continue;
-            var d = r.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
-            if (r.Tag.style.display != d) r.Tag.style.display = d;
-        }
+        foreach (var r in Rows) Write(r);
         if (_tabs == null) return;
         _tabs.Query(null, "secondary-navigation-tab-text").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
         {
