@@ -15,10 +15,11 @@ does with the buttons above: the instruction's number (FM.UI.TacticTeamInstructi
 import copy
 import functools
 
-from engine import GAMEWORLD, STR_T, TL_T, Unused, arg, patch, subtree, text_args, vs
+from engine import GAMEWORLD, GLOBAL, STR_T, TL_T, Unused, arg, patch, subtree, text_args, vs
 from negotiation import _copy, _kind
 from pitch import Inline
 from popup import Unexpected, _data, _only, _open
+from rework import _move
 
 # FM's templates that hold ours, with the number FM's catalogue knows them by
 LIST = ('TeamInstructionTileListItem_2x2', '3d503b18cf414af1b35e39c98baf857c')
@@ -70,9 +71,9 @@ def around(width, colour, radius=None):
 def inset(v, h=None): h = v if h is None else h; return dict(padding_top=v, padding_bottom=v, padding_left=h, padding_right=h)
 
 
-def wide(name):
+def wide(name, bundle=GAMEWORLD):
     """a patch for 21:9: at 16:9 the page is 1,680 units wide and keeps FM's tiles"""
-    def reg(fn): patch(GAMEWORLD, name)(functools.wraps(fn)(lambda ctx: fn(ctx) if ctx.aspect == '21:9' else Unused('21:9 only so far'))); return fn
+    def reg(fn): patch(bundle, name)(functools.wraps(fn)(lambda ctx: fn(ctx) if ctx.aspect == '21:9' else Unused('21:9 only so far'))); return fn
     return reg
 
 
@@ -687,21 +688,6 @@ HEAD_HIGH = 36.0
 UNDO = ('TacticsPlayerInstructionsExtraButtons', 'e79cbb7d3e802674ca5fb72628f289cb')
 
 
-@wide('Player instructions: the role and who the instructions are for, one side of the game')
-def phase(ctx):
-    """FM's block for the player chosen: only the role and "Apply to" stay in it. Both are kept per side of the game, so it is shown twice"""
-    p = Parts(ctx, 'PlayerInstructionSelectedPlayerBlock_4x6', start=1791015000); t = p.t
-    root = t.children(p.root)[0]; kids = t.children(root)
-    apply_ = _only(t.named('ApplyToVisible'), 'apply'); role = next(k for k in kids if any((t.sd(t.refs[x]) or {'data': {}})['data'].get('DebugDisplay') == 'Active Role' for x in subtree(t, k)))
-    parts = [k for k in kids if t.sd(t.refs[k]) is None]                         # its parameters and names
-    p.empty(root, [k for k in kids if k not in (apply_, role, *parts)])
-    t.refs[root]['data']['m_Children'] = [{'rid': k} for k in (*parts, role, apply_)]; t.refs[root]['data']['m_Classes'] = []
-    p.empty(apply_, [k for k in t.children(apply_) if t.refs[k]['data'].get('m_TemplateAlias')])        # FM's line under it
-    t.refs[root]['data']['m_RuleIndex'] = -1; p.style.put(root, padding_left=0.0)
-    p.style.put(t.children(role)[1], width=236.0); p.style.put(apply_, margin_top=6.0)
-    p.save(); return 'role and "Apply to"'
-
-
 # ---------------------------------------------------------------- the bar over Team Shape and Team Instructions
 @wide('Tactics: what the tactic asks of the team in words, beside the tabs')
 def header(ctx):
@@ -733,3 +719,191 @@ def header(ctx):
         t.refs[new]['data']['m_Children'].append({'rid': r}); t.refs[r]['data']['m_Parent'] = {'rid': new}
     p.style.put(does, flex_shrink=0); p.style.put(bars, margin_right=12.0)
     p.save(); return 'words for intensity and understanding, the two rows sorted'
+
+
+# ---------------------------------------------------------------- Set Pieces
+NO_EDGE = around(0.0, (0.0, 0.0, 0.0, 0.0), 0.0)
+BADGE, SPOT_SIZE = 26.0, 28.0            # a letter in the lists; on the pitch (FM's)
+BAR_CLASS = 'border-color-layout-modules-block-border-colour'
+SP_PITCH = 600.0                         # the pitch's box
+SP_FIELD = 968.0                         # FM draws the length of the whole pitch this wide and shows 62% of it, from the left
+
+
+def without(p, rid, *start):
+    """take classes that begin like this off an element"""
+    d = p.t.refs[rid]['data']; d['m_Classes'] = [c for c in d.get('m_Classes') or [] if not c.startswith(start)]
+    return rid
+
+
+def plain(p, rid):
+    """an element of FM's that had a box of its own: the bar around it is the box now"""
+    return p.style.put(without(p, rid, BAR_CLASS, 'olr-sp', 'no-padding'), height=None, margin_bottom=0.0, **inset(0.0), **NO_EDGE)
+
+
+def ignored(p, rid):
+    """the mouse goes through it, and through what is in it"""
+    for r in subtree(p.t, rid):
+        if p.t.sd(p.t.refs[r]): d = _data(p.t, r); d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
+
+
+@wide('Set Pieces: the delivery, the taker and the aim lie in the one bar', GLOBAL)
+def set_piece_delivery(ctx):
+    p = Parts(ctx, 'OnthePitchSetPieceRoutineDeliveryBar'); bars = p.t.with_class(BAR_CLASS)
+    if len(bars) != 4: raise Unexpected(f'{len(bars)} bars')
+    for r in bars: plain(p, r)
+    p.save(); return '4 bars without boxes of their own'
+
+
+@wide('Set Pieces: the heading of a list at its left', GLOBAL)
+def set_piece_list(ctx):
+    p = Parts(ctx, 'SetPieceRoutineInstructionsWidget'); t = p.t
+    plain(p, _only(t.with_class(BAR_CLASS), 'box'))
+    p.style.put(without(p, _only(t.named('ContainerHorizontal'), 'heading'), 'olr-sp'), align_self='flex-start', flex_grow=0, align_items='center', margin_bottom=2.0)
+    title = _only([r for r in t.named('text') if _kind(t, r) == 'SIText'], 'title')
+    t.refs[title]['data']['m_Classes'] = HEAD[:]; p.style.put(title, margin_left=0.0)
+    p.save(); return 'In The Box, Out The Box'
+
+
+@wide('Set Pieces: type, scenario and routine')
+def set_piece_select(ctx):
+    """In the bar: nothing around them. FM's tile with the size of the squad (it opens the first team's page) is not in it any more.
+    The number of the routine that is chosen was hidden behind the list that opens over it; it lies on top of it now."""
+    p = Parts(ctx, 'OnThePitchSetPieceRoutineSelectBar'); t = p.t
+    box = plain(p, _only(t.with_class(BAR_CLASS), 'box')); p.style.put(box, flex_grow=0, align_items='flex-start')
+    p.empty(box, [r for r in t.children(box) if _kind(t, r) == 'SIGradient'])
+    club = _only(t.named('club-tile-visible'), 'tile'); row = t.refs[club]['data']['m_Parent']['rid']; p.empty(row, [club])
+    p.style.put(row, align_items='flex-start', flex_grow=0)
+    p.style.put(t.children(p.root)[0], flex_grow=0)
+    p.save()
+    p = Parts(ctx, 'SetPieceRoutinePicker'); t = p.t
+    menu = _only(t.named('tactics-picker-focusser'), 'list'); active = t.refs[menu]['data']['m_Parent']['rid']
+    for r in t.children(active):
+        if r != menu and not t.refs[r]['data'].get('m_TemplateAlias'): ignored(p, r)
+    _move(t, menu, active, 0)
+    p.save(); return 'in the bar; the chosen routine shows its number'
+
+
+@wide('Set Pieces: the page')
+def set_piece_page(ctx):
+    """One bar of controls over the page; two lists, In The Box and Out The Box; the pitch at the right, wide enough for all of the
+    half FM shows (its own width cut the left of it off)."""
+    p = Parts(ctx, 'OnThePitchSetPieceRoutineBlock', start=1791026000); t = p.t
+    content, pitch = _only(t.named('Content'), 'page'), _only(t.named('Pitch'), 'pitch')
+    bar = p.box(content, 'OlrBar', ['row-direction-normal'], align_items='flex-start', flex_shrink=0, margin_bottom=12.0, background_color=CARD,
+                **inset(12.0, 14.0), **around(1.0, EDGE, 4.0))
+    _move(t, bar, content, t.children(content).index(_only(t.named('SelectBar'), 'select')))
+    select, delivery = _only(t.named('SelectBar'), 'select'), _only(t.named('strategycontainerbvisible'), 'delivery')
+    _move(t, select, bar); p.style.put(select, margin_bottom=0.0)
+    _move(t, delivery, bar); p.style.put(delivery, border_left_width=1.0, border_left_color=EDGE, padding_left=20.0)
+    p.style.put(without(p, pitch, 'olr-sp', 'margin-left'), width=SP_PITCH, align_items='stretch', flex_shrink=0, margin_left=12.0, **around(1.0, EDGE, 4.0))
+    scroll = _only([r for r in t.refs if _kind(t, r) == 'SIScrollView'], 'scroll view')
+    p.style.put(without(p, t.refs[scroll]['data']['m_Parent']['rid'], 'olr-sp', BAR_CLASS, 'padding'), **inset(0.0), **NO_EDGE)
+    for i, name in enumerate(('intheboxmapper', 'outheboxmapper')):
+        r = _only(t.named(name), name)
+        p.style.put(r, background_color=CARD, width=None, flex_basis=0.0, flex_shrink=1, margin_left=12.0 * i, **inset(12.0, 14.0), **around(1.0, EDGE, 4.0))
+        for k in subtree(t, r): without(p, k, 'olr-sp', 'padding-right')
+    p.style.put(_only(t.named('instructionlayout'), 'lists'), align_items='stretch', min_height=LIST_HIGH, margin_right=2.0)
+    line = _only(t.named('layout-divider-solid-vertical-1'), 'line'); p.empty(t.refs[line]['data']['m_Parent']['rid'], [line])
+    # FM's line about dragging, at the right of the first list's heading
+    hint = _only(t.named('TakerPreviewVisible'), 'hint'); lists = t.refs[hint]['data']['m_Parent']['rid']; frame = _only(t.named('Instructions-Frame'), 'frame')
+    p.empty(frame, [r for r in t.children(frame) if (t.sd(t.refs[r]) or {'data': {}})['data'].get('DebugDisplay') == 'Instructions'])
+    _move(t, hint, lists); ignored(p, hint)
+    p.style.put(hint, position='absolute', left=LIST_WIDE - 14.0 - HINT_WIDE, top=14.0, width=HINT_WIDE)
+    p.style.put(frame, margin_bottom=0.0, align_self='stretch', align_items='flex-end')
+    p.save(); return 'one bar, two lists, the pitch'
+
+
+LIST_WIDE, LIST_HIGH, HINT_WIDE = 704.0, 704.0, 420.0
+
+
+@wide('Set Pieces: a kind of instruction in a list')
+def set_piece_kind(ctx):
+    """its name (opens FM's own card for it) at the left, what FM says about it at the right, a line under them"""
+    p = Parts(ctx, 'SetPieceInstructionCategoryBlock'); t = p.t
+    content, head = without(p, _only(t.named('Content'), 'kind'), 'olr-sp', 'margin'), without(p, _only(t.named('Header'), 'heading'), 'olr-sp', 'margin')
+    p.style.put(content, margin_top=8.0)
+    t.refs[head]['data']['m_Classes'].append('row-direction-normal')
+    p.style.put(head, justify_content='space-between', align_items='center', padding_bottom=4.0, border_bottom_width=1.0, border_bottom_color=EDGE)
+    note = [r for r in t.children(head) if _kind(t, r) == 'VisualElement'][-1]
+    p.style.put(next(r for r in t.children(head) if t.refs[r]['data'].get('m_TemplateAlias')), flex_shrink=0, margin_right=16.0)
+    p.style.put(note, flex_shrink=1, padding_right=0.0)
+    p.style.put(t.children(note)[-1], white_space='normal', margin_right=0.0, text_align='middle-right')
+    p.save(); return 'one line'
+
+
+@wide('Set Pieces: an instruction, and the player who has it')
+def set_piece_row(ctx):
+    """FM showed the letter and the instruction; who has it was only in its preview. The player (row.Player, as in FM's preview) stands
+    beside it: picture, hover icon, the whole name (a very long one takes two lines)."""
+    p = Parts(ctx, 'SetPieceInstructionRow', start=1791027000); t = p.t
+    root = t.children(p.root)[0]
+    p.style.put(root, margin_bottom=0.0, border_bottom_width=1.0, border_bottom_color=EDGE, padding_top=4.0, padding_bottom=4.0)
+    menu = _only(t.with_class('set-piece-instruction-row-dropdown'), 'choices'); without(p, menu, 'set-piece')
+    badge = next(r for r in t.children(menu) if _kind(t, r) == 'SIStyleSetter'); box = _only(t.named('dropdown-container'), 'choices')
+    row = t.refs[box]['data']['m_Parent']['rid']
+    _move(t, badge, row, t.children(row).index(box))
+    p.style.put(badge, position='relative', top=0.0, left=0.0, bottom=0.0, height=BADGE, width=BADGE, align_self='center', margin_right=8.0, flex_shrink=0)
+    letter = _only(t.named('tk-box'), 'letter')
+    p.style.put(letter, width=BADGE, height=BADGE, justify_content='center', align_items='center', align_self='center', **inset(0.0), **{'border_%s_radius' % c: BADGE / 2 for c in CORNERS})
+    p.style.put(_only(t.named('tk-txt'), 'letters'), margin_left=0.0, margin_right=0.0)
+    _taker(p, row, 'row.Player'); p.save(); return 'letter, instruction, player'
+
+
+TAKER_WIDE = 262.0
+
+
+def _taker(p, parent, path):
+    """a player: picture, hover icon, name. Nobody: nothing, and the room stays"""
+    s = p.tree(BLOCK)
+    who_ = p.names(parent, ('person', path, TYPES['person']), ('player', path, TYPES['person']), name='OlrTaker')
+    p.style.put(who_, width=TAKER_WIDE, flex_shrink=0, margin_left=10.0)
+    two = either(p, who_, 'OlrTakerSwitch', min_height=32.0)
+    p.box(two, 'OlrNobody')
+    row = p.box(two, 'OlrTakerRow', ['row-direction-normal'], align_items='center', min_height=32.0)
+    face = p.whole(row, BLOCK, _only(s.named('thumbnails-alt-person-picture'), 'face'), width=30.0, height=30.0, flex_shrink=0)
+    p.whole(row, BLOCK, _only(s.named('ShowPCReportTooltip'), 'hover icon'), flex_shrink=0)
+    p.text(row, 'person.name', ['body-md', 'global-text-primary'], margin_left=2.0, margin_right=0.0, width=NAME_WIDE, white_space='normal', flex_shrink=0)
+    return face
+
+
+@wide('Set Pieces: the pitch')
+def set_piece_pitch(ctx):
+    p = Parts(ctx, 'SetPiecesWidget'); t = p.t
+    p.style.put(t.children(p.root)[0], height=None, flex_grow=1)
+    base = without(p, _only(t.named('BaseStyle'), 'pitch'), 'olr-sp'); p.style.put(base, width=None, height=None, flex_grow=1, align_items='stretch', justify_content='flex-start')
+    room = without(p, _only(t.named('BasePos'), 'room'), 'margin'); p.style.put(room, margin_top=SPOT_SIZE / 2 + 6.0, margin_bottom=SPOT_SIZE + 4.0)
+    p.style.put(t.children(room)[0], width=SP_FIELD, flex_shrink=0)
+    p.save(); return 'all of the half FM shows'
+
+
+@wide('Set Pieces: a player on the pitch, with the name')
+def set_piece_spot(ctx):
+    """FM's letter with the player's name under it. Players stand close together in the box: the plugin (SetPieceNames) moves a name to
+    another side of its letter where two would lie over each other"""
+    p = Parts(ctx, 'SetPiecesPlayerTemplate', start=1791028000); t = p.t
+    spot = _only(t.named('SetPiecesPlayer'), 'letter')
+    who_ = p.names(spot, ('person', 'Player.Player', TYPES['person']), name='OlrSpot')
+    p.style.put(who_, position='absolute', left=(SPOT_SIZE - SPOT_NAME) / 2 - 1.0, top=SPOT_SIZE - 1.0, width=SPOT_NAME)
+    two = either(p, who_, 'OlrSpotSwitch'); p.box(two, 'OlrNobody')
+    p.text(p.box(two, 'OlrSpotRoom', align_items='center'), 'person.ShirtName', ['global-text-primary', 'condensed-md-regular'], name='OlrSpotName',
+           margin_left=0.0, margin_right=0.0, padding_left=4.0, padding_right=4.0, white_space='nowrap', background_color=SHADE, **{'border_%s_radius' % c: 3.0 for c in CORNERS})
+    ignored(p, who_); p.save(); return 'the name under the letter'
+
+
+SPOT_NAME = 160.0
+
+
+# ---------------------------------------------------------------- last: it takes FM's block apart that the patches above copy from
+@wide('Player instructions: the role and who the instructions are for, one side of the game')
+def phase(ctx):
+    """FM's block for the player chosen: only the role and "Apply to" stay in it. Both are kept per side of the game, so it is shown twice"""
+    p = Parts(ctx, 'PlayerInstructionSelectedPlayerBlock_4x6', start=1791015000); t = p.t
+    root = t.children(p.root)[0]; kids = t.children(root)
+    apply_ = _only(t.named('ApplyToVisible'), 'apply'); role = next(k for k in kids if any((t.sd(t.refs[x]) or {'data': {}})['data'].get('DebugDisplay') == 'Active Role' for x in subtree(t, k)))
+    parts = [k for k in kids if t.sd(t.refs[k]) is None]                         # its parameters and names
+    p.empty(root, [k for k in kids if k not in (apply_, role, *parts)])
+    t.refs[root]['data']['m_Children'] = [{'rid': k} for k in (*parts, role, apply_)]; t.refs[root]['data']['m_Classes'] = []
+    p.empty(apply_, [k for k in t.children(apply_) if t.refs[k]['data'].get('m_TemplateAlias')])        # FM's line under it
+    t.refs[root]['data']['m_RuleIndex'] = -1; p.style.put(root, padding_left=0.0)
+    p.style.put(t.children(role)[1], width=236.0); p.style.put(apply_, margin_top=6.0)
+    p.save(); return 'role and "Apply to"'

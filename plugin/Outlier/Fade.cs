@@ -156,6 +156,7 @@ internal static class Fade
         try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
+        try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
         try { if (Negotiation.Turned(__instance, index)) return; } catch { }   // 0.10.13: the talks' next page is held until it is complete
