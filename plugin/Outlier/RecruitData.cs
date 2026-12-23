@@ -531,7 +531,8 @@ internal static class RecruitData
         width = Math.Max(Math.Max(width, wide), at.width);
         _menu = new VisualElement { name = "olr-recruit-menu" };
         var s = _menu.style;
-        s.position = Position.Absolute; s.top = at.yMax + 4; s.width = width;
+        s.position = Position.Absolute; s.top = at.yMax + 4; s.minWidth = width;
+        if (!many) s.width = width;         // the leagues: as wide as the longest name
         s.left = Math.Max(0, Math.Min(at.x, _root.layout.width - width - 4));
         s.backgroundColor = Hex(0x212B38); s.paddingTop = 8; s.paddingBottom = 8;
         Border(_menu, 1, Hex(0x56687E)); Radius(_menu, 6);
@@ -556,6 +557,7 @@ internal static class RecruitData
             if (many) Tick_(r, c.On, c.Able);
             var l = Fill(Lbl(r, c.Text, FontSize, c.Able ? Ink : None_, c.On && !many));
             l.style.marginRight = 10;
+            if (many) { l.style.flexBasis = StyleKeyword.Auto; l.style.flexShrink = 0; }
             if (c.Fact != "") Lbl(r, c.Fact, 13.5f, c.Able ? Dim : None_).style.whiteSpace = WhiteSpace.NoWrap;
             if (!c.Able) continue;
             Tip.Hot(r, Clear, Hex(0x30415A), c.On && !many ? Mark : Clear, Mark);
@@ -760,7 +762,7 @@ internal static class RecruitData
         var e = Row(row);
         e.style.width = c.W; e.style.flexShrink = 0; e.style.alignItems = Align.Center; e.style.overflow = Overflow.Hidden;
         e.style.justifyContent = c.Col == Col.Scouts ? Justify.Center : RecruitPlan.Right(c.Col) ? Justify.FlexEnd : Justify.FlexStart;
-        if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = 22;
+        if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = c.Col == Col.Measure ? 22 : SaidPad;
         e.pickingMode = PickingMode.Ignore;
         return e;
     }
@@ -827,7 +829,7 @@ internal static class RecruitData
         {
             var cell = Cell(e, c);
             void Text(string s, Color col, float size = FontSize, bool bold = false) { var t = Lbl(cell, s == "" ? "-" : s, size, s is "" or "-" ? None_ : col, bold); t.style.whiteSpace = WhiteSpace.NoWrap; }
-            void Said(int i) { if (i < 0) return; var p = Lbl(cell, w.P[i].ToString(), FontSize, Band(w.P[i]), true); p.style.width = 32; var n = Lbl(cell, League.Measures[i].Label, FontSize, Quiet); n.style.whiteSpace = WhiteSpace.NoWrap; }
+            void Said(int i) { if (i < 0) return; var p = Lbl(cell, w.P[i].ToString(), FontSize, Band(w.P[i]), true); p.style.width = SaidNum; var n = Lbl(cell, League.Measures[i].Label, FontSize, Quiet); n.style.whiteSpace = WhiteSpace.NoWrap; }
             switch (c.Col)
             {
                 case Col.Player:

@@ -147,7 +147,13 @@ internal static class RecruitStore
     private static void Step(float now, bool open)
     {
         OtherLeagues.Awaited = open && Waiting;
-        if (_homeReads != League.Reads) { _homeReads = League.Reads; Ours(); }
+        if (_homeReads != League.Reads)
+        {
+            _homeReads = League.Reads; Ours();
+            // one FM had nothing of may be ticked again: by now its players can have the minutes
+            foreach (var k in Lgs.Values.Where(l => !l.Ours && l.Next == null && l.All.Count == 0 && !Picked_.Contains(l.Name)).Select(l => l.Name).ToList()) Lgs.Remove(k);
+        }
+        List<Lg> empty = null;
         foreach (var name in Picked_)
         {
             if (!Lgs.TryGetValue(name, out var l)) Lgs[name] = l = new Lg { Name = name };
@@ -155,7 +161,7 @@ internal static class RecruitStore
             var got = OtherLeagues.Of(name, out bool failed);
             if (got == null)
             {
-                if (failed && !l.Failed) { l.Failed = true; Version++; }
+                if (failed) (empty ??= new()).Add(l);
                 if (!failed && now >= _sweep) OtherLeagues.ReadWhole(name, From(name));   // once more when ours was read anew
                 continue;
             }
@@ -163,6 +169,8 @@ internal static class RecruitStore
             if (ReferenceEquals(l.Seen, got.Value.Pool)) continue;
             Begin(l, got.Value.Pool, got.Value.Players.Select(p => ("", "", p.Row, p.P)).ToList());
         }
+        // FM has nothing of it: no longer ticked, so that it takes no other league's place
+        if (empty != null) foreach (var l in empty) { l.Failed = true; Picked_.Remove(l.Name); OtherLeagues.NoLonger(l.Name); Version++; }
         if (now >= _sweep) { _sweep = now + 0.25f; Sweep(now); }
 
         // at most one kind of work a frame, within what the frame has left
@@ -195,7 +203,7 @@ internal static class RecruitStore
         {
             string s = Fm.Text(v?.AsString() ?? "").Trim();
             if (s == "" || s.StartsWith("FM.")) return;
-            Known_[s] = Known_.TryGetValue(s, out var k) ? (k.From, k.Count + 1) : (p, 1);
+            Known_[s] = (p, Known_.TryGetValue(s, out var k) ? k.Count + 1 : 1);      // the one met last: an earlier one may have moved
         }));
     }
 

@@ -13,6 +13,10 @@ internal static class RecruitPlan
     internal const float RowH = 31.5f;      // 48 points at 3440 wide
     internal const int MostLeagues = 5;
 
+    // A league FM gave nothing of: asked for again soon after, then left alone
+    internal const int MostTries = 3;
+    internal static bool TryAgain(int fails, float since) => fails < MostTries && since >= 10f;
+
     internal sealed class Who
     {
         public string Name = "", Raw = "", Club = "", ClubRaw = "", League = "", Pos = "", Short = "";   // Short: the position's group (W); Pos: FM's own words
@@ -143,13 +147,16 @@ internal static class RecruitPlan
     internal static bool Sorts(Col c) => c is not (Col.Best or Col.Weak);
     internal static bool DownFirst(Col c) => c is not (Col.Player or Col.Club or Col.Age or Col.Pos or Col.Ends);
 
+    // "100 xG prevented": the gap before it, the percentile, and the longest of the measures' names at 15 (101)
+    internal const float SaidPad = 16f, SaidNum = 35f, SaidW = 154f;
+
     // The columns for a width. Too narrow for all: measures go first (three stay), then the least asked for of the rest;
     // what is left over goes to the names.
     internal static List<Column> Columns(float width, int[] measures)
     {
         bool all = measures == null;
         var l = new List<(Col C, int At, float W)> { (Col.Player, 0, 242), (Col.Club, 0, 196), (Col.Age, 0, 46), (Col.Mins, 0, 56), (Col.Pos, 0, all ? 88 : 72), (Col.Score, 0, 80) };
-        if (all) { for (int i = 0; i < 3; i++) l.Add((Col.Best, i, 146)); l.Add((Col.Weak, 0, 146)); }
+        if (all) { for (int i = 0; i < 3; i++) l.Add((Col.Best, i, SaidW)); l.Add((Col.Weak, 0, SaidW)); }
         else foreach (var m in measures) l.Add((Col.Measure, m, 99));
         l.Add((Col.Scouts, 0, 58)); l.Add((Col.Value, 0, 128)); l.Add((Col.Wage, 0, 78)); l.Add((Col.Ends, 0, 62));
         float Sum() => l.Sum(x => x.W);

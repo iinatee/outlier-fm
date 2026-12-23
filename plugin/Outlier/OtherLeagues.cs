@@ -42,6 +42,12 @@ internal static class OtherLeagues
     }
 
     private static readonly Dictionary<string, Other> Leagues = new(StringComparer.OrdinalIgnoreCase);
+    // Reads of a league that came to nothing. FM names divisions it runs no matches for (Nathan's 0.11 session: Northeast (PPP)
+    // Division, no teams): such a one was asked for again every minute for as long as it was ticked. Now three times in all,
+    // until our league is read again.
+    private static readonly Dictionary<string, int> Fails = new(StringComparer.OrdinalIgnoreCase);
+    private static int FailsOf(string name) => Fails.TryGetValue(name, out int n) ? n : 0;
+    private static bool GivenUp(string name) => FailsOf(name) >= RecruitPlan.MostTries;
     private static readonly List<(Other L, League.Template T)> Wanted = new();   // newest first
     private static int _notes, _best;            // _best: the place that answered last time
     private static void Note(string s) { if (_notes++ < 24) Out.Line("otherleagues: " + s); }
@@ -74,7 +80,7 @@ internal static class OtherLeagues
         int at = Array.FindIndex(w.Names, n => n != null);
         if (at != _best && now - w.At < 0.3f) return null;   // FM's best answer may still come
         if (at >= 0) _best = at;
-        if (at < 0 || PeerPool.Same(w.Names[at], League.Home.League)) return League.Home;
+        if (at < 0 || PeerPool.Same(w.Names[at], League.Home.League) || GivenUp(w.Names[at])) return League.Home;
         if (!Leagues.TryGetValue(w.Names[at], out var l))
         {
             if (MatchMode.Live) return League.Home;
@@ -110,7 +116,7 @@ internal static class OtherLeagues
 
     internal static void ReadWhole(string name, TypedValue from)
     {
-        if (string.IsNullOrEmpty(name) || from == null) return;
+        if (string.IsNullOrEmpty(name) || from == null || GivenUp(name)) return;
         if (!Leagues.TryGetValue(name, out var l))
         {
             if (Leagues.Count >= MostLeagues)
@@ -130,14 +136,11 @@ internal static class OtherLeagues
 
     private static bool All(Other l) => League.Templates.All(t => l.Pool.Has(t.Short));
 
-    // Players and their figures once every position is read; failed: FM gave too little of it lately
+    // Players and their figures once every position is read; failed: FM has too little of it, and isn't asked again
     internal static (List<(TypedValue P, float[] Row)> Players, PeerPool Pool)? Of(string name, out bool failed)
     {
-        failed = false;
-        if (!Leagues.TryGetValue(name, out var l)) return null;
-        if (All(l)) return (l.Players, l.Pool);
-        failed = Time.realtimeSinceStartup - l.FailedAt < 60f;
-        return null;
+        failed = GivenUp(name);
+        return !failed && Leagues.TryGetValue(name, out var l) && All(l) ? (l.Players, l.Pool) : null;
     }
 
     // Our league was read again, or another save loaded: read anew when next looked at.
@@ -146,6 +149,7 @@ internal static class OtherLeagues
         End();
         Whole.Clear();
         Leagues.Clear();
+        Fails.Clear();
         Wanted.Clear();
     }
 
@@ -181,6 +185,8 @@ internal static class OtherLeagues
     {
         var l = _job;
         l.FailedAt = now;
+        Fails[l.Name] = FailsOf(l.Name) + 1;
+        if (GivenUp(l.Name)) { Note($"{l.Name}: not asked for again, {RecruitPlan.MostTries} reads came to nothing"); Whole.Remove(l); }
         Wanted.RemoveAll(x => x.L == l);
         End();
     }
@@ -189,7 +195,7 @@ internal static class OtherLeagues
     {
         if (_job == null)
         {
-            _job = Wanted.Count > 0 ? Wanted[0].L : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && now - l.FailedAt >= 60f);
+            _job = Wanted.Count > 0 ? Wanted[0].L : Whole.Count == 0 ? null : Whole.Find(l => !All(l) && RecruitPlan.TryAgain(FailsOf(l.Name), now - l.FailedAt));
             if (_job == null || Wanted.Count == 0 && (MatchMode.Live || !Awaited && !Calm.MayRead("whole leagues"))) { _job = null; return; }
             _began = _last = now; _issued = _answered = _seen = 0;
             if (_job.Indexed) Figures(); else Index();
@@ -260,13 +266,14 @@ internal static class OtherLeagues
         int placed = _job.Players.Count(p => !float.IsNaN(p.Row[nm]));
         if (placed < MinPlayers || _moved)
         {
-            Note($"{_job.Name}: read failed ({(_moved ? "its player answered for another league, " : "")}{_teams} teams, {_job.Players.Count} players, {placed} with a position, {_answered}/{_issued} answers in {now - _began:0.0} s): our league stands in for a minute");
+            Note($"{_job.Name}: read failed ({(_moved ? "its player answered for another league, " : "")}{_teams} teams, {_job.Players.Count} players, {placed} with a position, {_answered}/{_issued} answers in {now - _began:0.0} s): our league stands in");
             Fail(now);
             return;
         }
         Fm.Release(Handles);
         _gen++;
         _job.Indexed = true;
+        Fails.Remove(_job.Name);
         Figures();
     }
 
