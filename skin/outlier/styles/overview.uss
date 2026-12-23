@@ -1,7 +1,7 @@
 /* The player overview (overview.py): the profile's header and the top of the player pop-up. One set of rules for both. */
 .olr-ov-head.olr-ov-head.olr-ov-head {
   height: 180px;
-  padding: 8px 12px;
+  padding: 8px 13px;
   align-items: stretch;
 }
 
@@ -16,8 +16,16 @@
 
 .olr-ov-who {
   width: 370px;
-  min-width: 330px;
   padding: 8px 12px 0 14px;
+}
+
+/* the lines beside the face: one that finds no room under a long name and a long list of positions goes, whole */
+.olr-ov-about {
+  flex-wrap: wrap;
+  white-space: normal;
+  flex-grow: 1;
+  flex-basis: 0;
+  overflow: hidden;
 }
 
 /* face and shirt: lower when the name above them takes two lines */
@@ -27,7 +35,7 @@
 
 .olr-ov-says {
   width: 280px;
-  min-width: 266px;
+  flex-shrink: 0;
   margin-right: 0;
   padding: 10px 14px 12px 14px;
 }
@@ -35,8 +43,8 @@
 .olr-ov-facts {
   flex-direction: row;
   flex-grow: 1;
-  flex-basis: 0;
-  min-width: 1040px;
+  flex-shrink: 0;
+  flex-basis: 1030px;
   padding: 6px 0;
 }
 
@@ -77,6 +85,22 @@
   flex-basis: 55%;
 }
 
+.olr-tip .olr-ov-a {
+  flex-basis: 48%;
+}
+
+.olr-tip .olr-ov-b {
+  flex-basis: 52%;
+}
+
+.olr-tip .olr-ov-col-2 .olr-ov-a {
+  flex-basis: 53%;
+}
+
+.olr-tip .olr-ov-col-2 .olr-ov-b {
+  flex-basis: 47%;
+}
+
 .olr-ov-band {
   background-color: rgba(157, 185, 218, 0.075);
   border-radius: 4px;
@@ -96,7 +120,7 @@
 
 .olr-ov-label.olr-ov-label {
   flex-shrink: 0;
-  margin-right: 10px;
+  margin-right: 8px;
   font-size: 13px;
   color: rgb(169, 179, 192);
   -unity-text-align: middle-left;
@@ -124,6 +148,7 @@
 
 .olr-ov-verdict {
   max-width: 250px;
+  white-space: normal;
   margin-top: 4px;
   font-size: 14px;
   -unity-font-style: bold;
@@ -133,9 +158,8 @@
   margin-top: auto;
 }
 
-/* the pop-up's last row, across both columns */
+/* the pop-up's last row, under both columns */
 .olr-ov-last {
-  margin: 0 10px;
   border-top-width: 1px;
   border-color: rgba(227, 232, 238, 0.14);
 }

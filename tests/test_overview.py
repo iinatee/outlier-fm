@@ -1,7 +1,7 @@
 """The player overview (overview.py): the arguments it writes for FM's functions, on bytes made here (no game files in the repo),
 the pop-up's layout with the banner across it, and that each of its classes has a rule. That it fits FM's own templates shows in
 the patch run: a template it wasn't written for is a SKIP and stays FM's."""
-import os, re, sys
+import copy, os, re, sys
 
 import pytest
 
@@ -31,6 +31,22 @@ def test_values_stand_in_a_text_by_number_and_money_says_it_is_money():
     assert words == b'\x01' + O.vs(b'[%cash#1-roundsmall] [%number#2]')
     assert values == (b'\x02' + b'\x01' + O.vs(b'person.LastTransferFee') + b'\x01' + O.vs(b'1') + b'\x01' + O.vs(b'cash') + b'\0'
                       + b'\x01' + O.vs(b'person.Age') + b'\x01' + O.vs(b'2') + b'\0\0')
+
+
+def test_the_stand_in_shows_where_fms_text_is_empty():
+    """FM's switch shows its first side when its function says no, and the function asks whether the text is EMPTY"""
+    class B(O.Build):
+        def __init__(self):
+            fn = {'m_kind': 2, 'm_visualFunction': {'m_inputs': {'m_variable': {'m_argumentBytes': list(O._bytes([(O.GP_T, b'fm')]))}}}}
+            self.like_switch = None; self.like_filled = self.like_rated = fn; self.made = {}
+            self.t = type('T', (), {'refs': {1: {}}, 'sd': lambda _, ref: {'data': self.made}})()
+        def _one(self, *a): self.made['Binding'] = copy.deepcopy(self.like_filled); return 1
+        def _either(self, rid, inner): return 'first side', 'second side'
+    b = B()
+    assert b.filled(0, 'person.Agent.Name') == ('second side', 'first side')            # (what stands in, what FM says)
+    assert b.rated(0, 'person.AverageRating') == 1
+    path = O._args(bytes(O._fn(b.made['Binding'])['m_argumentBytes']))
+    assert path == [(O.GP_T, b'\x01' + O.vs(b'person.AverageRating'))]
 
 
 def test_the_pop_up_fills_its_14_columns_with_the_overview_across_the_top():

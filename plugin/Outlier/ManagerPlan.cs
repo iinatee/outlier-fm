@@ -53,7 +53,7 @@ internal static class ManagerPlan
 
     // ---- the parts of a column --------------------------------------------------------------------------------------------
 
-    internal enum K { Head, Sub, Attrs, Roles, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split, Eleven }
+    internal enum K { Head, Sub, Attrs, Roles, Rows, Pair, Figures, Pitches, Lines, Jobs, Feats, Ladder, Text, Known, Ties, Gap, Split, Eleven, Legend }
 
     internal sealed class Bit
     {
@@ -112,8 +112,14 @@ internal static class ManagerPlan
             l.Add(new Bit { Kind = K.Lines, A = f.Eleven == null ? "Reading the best eleven of each season" : "FM has no best eleven for the seasons they were in charge".Replace("they were", f.Own ? "you were" : "they were") });
             return l;
         }
-        l.Add(new Bit { Kind = K.Text, A = (f.Own ? "The best of your players " : "The best of their players ") + (f.Led.Count > 1 ? f.Led[0] + " to " + f.Led[^1] : f.Led.FirstOrDefault() ?? "").Trim() + ". Average rating, games and goals." });
-        l.Add(new Bit { Kind = K.Eleven, Fill = true, Rows = f.Eleven.Select(s => new[] { s.Name, s.Rating > 0 ? s.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "", s.Games > 0 ? s.Games.ToString("0", CultureInfo.InvariantCulture) : "", s.Spot.ToString(CultureInfo.InvariantCulture), s.Goals > 0 ? s.Goals.ToString("0", CultureInfo.InvariantCulture) : "" }).ToList(), Tags = f.Eleven.Select(s => s.Tag).ToList() });
+        string whose = f.Own ? "Your best" : "Their best", since = (f.Led.FirstOrDefault() ?? "").Trim();
+        // what each figure is, in the figure's own colour (Inks)
+        var says = new List<string> { "Average rating", "games", "goals" };
+        if (f.Eleven.Any(s => s.Assists >= 0)) says.Add("assists");
+        l.Add(new Bit { Kind = K.Legend, A = f.Led.Count > 1 ? whose + ", " + since + " to " + f.Led[^1].Trim() : (whose + " players " + since).Trim(), Rows = says.Select(w => new[] { w }).ToList() });
+        // nothing scored is said of those who could be expected to, not of the keeper
+        string N(double v, bool zero) => v > 0 || zero && v == 0 ? v.ToString("0", CultureInfo.InvariantCulture) : "";
+        l.Add(new Bit { Kind = K.Eleven, Fill = true, Rows = f.Eleven.Select(s => new[] { s.Name, s.Spot.ToString(CultureInfo.InvariantCulture), s.Rating > 0 ? s.Rating.ToString("0.00", CultureInfo.InvariantCulture) : "", N(s.Games, false), N(s.Goals, Spots.Plain(s.Spot) != 1), N(s.Assists, Spots.Plain(s.Spot) != 1) }).ToList(), Tags = f.Eleven.Select(s => s.Tag).ToList() });
         return l;
     }
 
@@ -122,7 +128,7 @@ internal static class ManagerPlan
     // the seasons they were in charge, put together. A player who was in no season's eleven can't be in it.
 
     internal sealed class Pick { public string Key = "", Name = "", Season = ""; public int Spot; public double Rating = double.NaN, Games = double.NaN, Goals = double.NaN; public object Tag; }
-    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals; public object Tag; }
+    internal sealed class Star { public string Name = ""; public int Spot; public double Rating, Games, Goals, Assists = double.NaN; public List<string> Seasons = new(); public object Tag; }
 
     internal static List<Star> BestEleven(List<Pick> picks)
     {
@@ -138,7 +144,7 @@ internal static class ManagerPlan
             double rating = of > 0 ? rated / of : 0;
             // a handful of games is not a career: pulled to an ordinary 6.7 as if they had twenty more
             double worth = (rated + 6.7 * 20) / (of + 20) + .02 * Math.Min(8, g.Count());
-            return (Of: g.OrderByDescending(p => p.Season, StringComparer.Ordinal).First(), Spots: g.Select(p => Spots.Plain(p.Spot)).ToHashSet(), Games: games, Goals: g.Sum(p => Or0(p.Goals)), Rating: rating, Worth: worth);
+            return (Of: g.OrderByDescending(p => p.Season, StringComparer.Ordinal).First(), Spots: g.Select(p => Spots.Plain(p.Spot)).ToHashSet(), Games: games, Goals: g.Sum(p => Or0(p.Goals)), Rating: rating, Worth: worth, Seasons: g.Select(p => p.Season).Where(s => s != "").ToList());
         }).ToList();
         // every place filled first, then the most worth: each player in one place he was picked in
         int n = shape.Count, all = 1 << n;
@@ -162,7 +168,7 @@ internal static class ManagerPlan
             int s = took[m][at];
             if (s < 0) continue;
             var x = men[m];
-            o.Add(new Star { Name = x.Of.Name, Tag = x.Of.Tag, Spot = shape[s], Rating = x.Rating, Games = x.Games, Goals = x.Goals });
+            o.Add(new Star { Name = x.Of.Name, Tag = x.Of.Tag, Spot = shape[s], Rating = x.Rating, Games = x.Games, Goals = x.Goals, Seasons = x.Seasons });
             at ^= 1 << s;
         }
         return o.OrderBy(x => Spots.Order(x.Spot)).ToList();
@@ -180,6 +186,146 @@ internal static class ManagerPlan
         return whole ? (ever, new() { since }) : (new(), new());
     }
 
+    // ---- assists: FM's best elevens have none, each player's own history has -------------------------------------------------------
+
+    // A line of a player's history at the club: a season, or all of them (Year 0). Year: the one the season began in; Sure:
+    // FM wrote it as two years, so it is known to be that one.
+    internal sealed class Spell { public int Year; public bool Sure; public double Games = double.NaN, Goals = double.NaN, Assists = double.NaN; }
+
+    // "2032/33", "32/33", "2033": the year a season began in; 0 where there is none
+    internal static int SeasonStart(string s)
+    {
+        var m = Regex.Match(s ?? "", @"\d{4}|\d{2}(?=\s*/\s*\d{2}(?!\d))");
+        if (!m.Success) return 0;
+        int y = int.Parse(m.Value, CultureInfo.InvariantCulture);
+        return y >= 100 ? y : y < 60 ? 2000 + y : 1900 + y;
+    }
+
+    // Puts a man's assists beside the games and goals FM's best eleven gives him, from the lines of his history that make up the
+    // same games: the seasons he was picked in, or all since the manager began. now: this season, which FM may not have in the
+    // history yet. A single year may be the one a season began or ended in, so both are tried and the lines nearest to FM's own
+    // number of games are taken. Where none come near: a history with more games gives all three figures, so they belong
+    // together; one with far fewer counts something else, and he is given no assists. Returns what was found, for the log.
+    internal static string Assist(Star man, List<Spell> lines, Spell now, int began)
+    {
+        var from = man.Seasons.Select(SeasonStart).Where(y => y > 0).ToHashSet();
+        List<Spell> Of(int late, bool with)
+        {
+            var l = lines.Where(x => x.Year == 0 || (from.Count > 0 ? from.Contains(x.Year - late) : x.Year - late >= began)).ToList();
+            if (with && now?.Games > 0 && !lines.Any(x => x.Year - late == now.Year) && (from.Count == 0 || from.Contains(now.Year))) l.Add(now);
+            return l;
+        }
+        static double Sum(List<Spell> l, Func<Spell, double> of) => l.Sum(x => Or0(of(x)));
+        double Off(List<Spell> l) => Math.Abs(Sum(l, x => x.Games) - man.Games);
+        bool Says(List<Spell> l) => l.Any(x => x.Games > 0 && !double.IsNaN(x.Assists));
+        var ways = (lines.Any(x => x.Sure) ? new[] { 0 } : new[] { 0, 1 }).SelectMany(late => new[] { Of(late, false), Of(late, true) }).Where(Says).ToList();
+        man.Assists = double.NaN;
+        if (ways.Count == 0) return man.Games.ToString("0", CultureInfo.InvariantCulture) + "/none";
+        var near = ways.OrderBy(Off).First();
+        bool same = Off(near) <= man.Games * .1 + 3;
+        if (!same) near = Of(0, true);
+        double games = Sum(near, x => x.Games);
+        string said = $"{man.Games:0}/{games:0}";
+        if (same) { man.Assists = Sum(near, x => x.Assists); return said; }
+        if (!Says(near) || games < man.Games * .6 || games > man.Games && near.Any(x => x.Year == 0)) return said + " not the same count";
+        man.Assists = Sum(near, x => x.Assists);
+        if (games < man.Games) return said + " fewer";
+        man.Games = games;
+        if (near.Any(x => !double.IsNaN(x.Goals))) man.Goals = Sum(near, x => x.Goals);
+        return said + " his history's";
+    }
+
+    // ---- where the eleven stand -----------------------------------------------------------------------------------------------------
+
+    internal const float Disc = 44, NameH = 17, FiguresH = 15, ManH = Disc + 2 + NameH + FiguresH;   // a player: picture, name, figures
+
+    // X: the middle; Y: the top; W: the room for the name; Name: as it fits in that, Fit (1 or a little less) times its size
+    internal readonly record struct Stood(float X, float Y, float W, string Name, float Fit);
+
+    // Any formation on a pitch w by h, attacking up. Only the lines that have players in the middle take room, spread evenly, so
+    // six lines fit as well as four; wing-backs, and wingers with no one between them, stand between two lines. The wide men of
+    // a line stand forward of it by the height of the words, and the middle one of three behind it, so neighbours' names and
+    // figures are not beside each other. Each name has the room up to its neighbours' and the edge, the longer of two the more
+    // of it; one that needs more is written with an initial, then smaller. wide: how wide a text is in the name's font. figures: how wide his are.
+    internal static Stood[] Stand(IReadOnlyList<int> spots, IReadOnlyList<string> names, IReadOnlyList<float> figures, float w, float h, Func<string, float> wide)
+    {
+        int n = spots.Count;
+        var at = spots.Select(Spots.Line).Select(l => l.Row < 0 ? (Row: 4, Side: 0) : l).ToArray();
+        const float words = NameH + FiguresH + 2, low = 8, edge = 5, apart = 8;
+        bool Middle(int row) => at.Any(a => a.Row == row && (a.Side == 0 || row == 6));
+        bool Wings(int row) => at.Any(a => a.Row == row && a.Side != 0 && row != 6);
+        var rows = at.Select(a => a.Row).Where(r => r != 2).Append(0).Append(1).Distinct().OrderBy(r => r).ToList();
+        // wide men with no one between them share the space of the lines around them, unless those have wide men too
+        bool Between(int r, int k) => r > 1 && k < rows.Count - 1 && !Middle(r) && !Wings(2) && Middle(rows[k - 1]) && Middle(rows[k + 1]) && !(rows[k - 1] > 1 && Wings(rows[k - 1])) && !Wings(rows[k + 1]);
+        var lines = rows.Where((r, k) => !Between(r, k)).ToList();
+        int last = lines[^1];
+        float top = last != 6 && at.Any(a => a.Row == last && a.Side != 0) ? 10 + words : 10;
+        float gap = (h - top - low - ManH) / Math.Max(1, lines.Count - 1), step = Math.Max(0, Math.Min(words, gap - ManH - 1));
+        float Down(int row)
+        {
+            int k = lines.IndexOf(row), under = lines.Count(r => r < row) - 1;
+            return h - low - ManH - (k >= 0 ? k * gap : under * gap + Math.Max(gap / 2, ManH + 1));
+        }
+        var x = new float[n]; var y = new float[n];
+        foreach (var line in Enumerable.Range(0, n).GroupBy(i => at[i].Row))
+        {
+            int row = line.Key;
+            float SideOf(int i) => row == 6 && at[i].Side != 0 ? at[i].Side : (spots[i] & Spots.LeftOf) != 0 ? -1 : (spots[i] & Spots.RightOf) != 0 ? 1 : 0;
+            var mid = line.Where(i => at[i].Side == 0 || row == 6).OrderBy(SideOf).ToList();
+            var wing = line.Where(i => at[i].Side != 0 && row != 6).ToList();
+            float across = mid.Count <= 1 ? 0 : mid.Count == 2 ? (wing.Count > 0 ? .27f : .32f) : mid.Count == 3 ? (wing.Count > 0 ? .2f : .26f) : .7f / (mid.Count - 1);
+            for (int k = 0; k < mid.Count; k++)
+            {
+                int i = mid[k];
+                x[i] = w * (.5f + (mid.Count == 1 ? SideOf(i) * .14f : (k - (mid.Count - 1) / 2f) * across));
+                bool inner = mid.Count == 3 ? k == 1 : mid.Count > 3 && k % 2 == 1;
+                // the middle one behind the two beside him; of three strikers ahead of them
+                y[i] = Down(row) + (mid.Count > 2 && inner == (row != 6) ? step : 0);
+            }
+            foreach (int i in wing)
+            {
+                x[i] = w * (.5f + at[i].Side * (mid.Count > 2 ? .375f : .35f));
+                y[i] = row == 2 ? Down(1) - Math.Max(ManH + 1, Math.Min(gap * .62f, ManH + 16)) : lines.Contains(row) ? Down(row) - words : Down(row);
+            }
+        }
+        var need = new float[n]; var most = new float[n];
+        for (int i = 0; i < n; i++) { need[i] = Math.Max(wide(names[i]), figures[i]); most[i] = 2 * (Math.Min(x[i], w - x[i]) - edge); }
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++)
+            {
+                if (i == j) continue;
+                float dx = Math.Abs(x[i] - x[j]), dy = y[j] - y[i];
+                if (i < j && Math.Abs(dy) < words)
+                {
+                    // their words are side by side: a and b are what each may have
+                    float both = 2 * (dx - apart / 2), a = Math.Min(need[i], most[i]), b = Math.Min(need[j], most[j]);
+                    if (a + b > both)
+                    {
+                        if (a <= b) { a = Math.Min(a, both / 2); b = both - a; } else { b = Math.Min(b, both / 2); a = both - b; }
+                        most[i] = Math.Min(most[i], a); most[j] = Math.Min(most[j], b);
+                    }
+                }
+                // his words beside the other's picture
+                if (dy > 2 && dy < ManH) most[i] = Math.Min(most[i], 2 * (dx - Disc / 2 - apart / 2));
+            }
+        var o = new Stood[n];
+        for (int i = 0; i < n; i++)
+        {
+            string name = names[i];
+            for (int k = 0; k < 3 && wide(name) > most[i]; k++) name = Short(names[i], k);
+            o[i] = new(x[i], y[i], most[i], name, Math.Clamp(most[i] / wide(name), .84f, 1f));
+        }
+        return o;
+    }
+
+    // "Christopher Bonsu Baah": "C. Bonsu Baah", then "C. Baah", then "Baah". A name of one word stays.
+    internal static string Short(string name, int much)
+    {
+        var p = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (p.Length < 2) return name ?? "";
+        return (much == 2 ? "" : p[0].Substring(0, char.IsHighSurrogate(p[0][0]) ? 2 : 1) + ". ") + (much > 0 ? p[^1] : string.Join(" ", p.Skip(1)));
+    }
+
     // In the job when FM's records start (the game's first day), or within its first months
     internal static bool Began((int Year, int Month, int Day) job, (int Year, int Month, int Day) game) =>
         job.Year > 1900 && game.Year > 1900 && job.Year * 12 + job.Month <= game.Year * 12 + game.Month + 2;
@@ -194,6 +340,9 @@ internal static class ManagerPlan
         int a = y * 12 + (two ? 8 : 3), b = a + (two ? 9 : 7), f = from.Year * 12 + from.Month, t = to.Year < 1900 ? int.MaxValue : to.Year * 12 + to.Month;
         return Math.Min(b, t) - Math.Max(a, f) >= (two ? 5 : 4);
     }
+
+    // "7 U21 caps / 1 goal" under the word Caps: "7 U21, 1 goal"
+    internal static string Capped(string s) => Regex.Replace(Regex.Replace(s ?? "", @"(?<=\d( U\d\d)?) caps?\b", ""), @"\s+/\s+", ", ").Trim();
 
     private static List<Bit>[] Other(Facts f)
     {
@@ -254,7 +403,7 @@ internal static class ManagerPlan
 
         var clubs = f.Seasons.Select(s => s.Club).Where(x => x != "").Distinct().ToList();
         var d = new List<Bit> { Head("Season by season", clubs.Count == 1 ? clubs[0] : "") };
-        d.Add(new Bit { Kind = K.Feats, Most = 9, Rows = f.Seasons.Select(s => new[] { s.Year, SeasonText(s, clubs.Count > 1), Place(s.Place), Haul(s) }).ToList(), A = f.Settled ? "No season yet" : "" });
+        d.Add(new Bit { Kind = K.Feats, Most = 9, Rows = f.Seasons.Select(s => new[] { s.Year, SeasonText(s, clubs.Count > 1), Ended(s, f.Today), Haul(s) }).ToList(), A = f.Settled ? "No season yet" : "" });
         Honours(f, d, 17);
         return new[] { a, b, c, d };
     }
@@ -442,6 +591,15 @@ internal static class ManagerPlan
         if (t == "" || t == "0" || t == "-") return "";
         return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? Count(n, "trophy", "trophies") : t;
     }
+    // Where they finished; the season still being played has no place, and FM writes "-"
+    internal static string Ended(Season s, (int Year, int Month, int Day) today)
+    {
+        string p = Place(s.Place).Trim();
+        if (p != "" && p != "-") return p;
+        int from = SeasonStart(s.Year), now = s.Year.Contains('/') && today.Month < 7 ? today.Year - 1 : today.Year;
+        return from == 0 || from != now ? "" : Haul(s) != "" ? "so far" : "under way";
+    }
+
     internal static string Place(string s) => int.TryParse((s ?? "").Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n > 0 ? OppLeague.Ordinal(n) : "" : s ?? "";
 
     // ---- the header's boxes ------------------------------------------------------------------------------------------------
