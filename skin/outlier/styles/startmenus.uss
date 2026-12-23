@@ -1,7 +1,7 @@
 /* The start menu and the new-game screens (startmenus.py): plain lists on the Outlier backdrop. A row is lit from the left
    with an accent edge when the mouse is on it, as in every other Outlier menu; nothing has a box of its own. */
 
-/* ================================================================ top line: wordmark over the version, quiet links */
+/* ==== top line: wordmark over the version, quiet links */
 .mainmenu-headerbar.olr-top.olr-top {
     width: auto;
     max-width: none;
@@ -60,7 +60,7 @@
     color: var(--olr-row-text);
 }
 
-/* ================================================================ the list */
+/* ==== the list */
 .olr-list-box {
     width: 984px;
     flex-grow: 1;
@@ -105,7 +105,7 @@
     top: -148px;
 }
 
-/* ================================================================ the last career */
+/* ==== the last career */
 .olr-career-wash {
     position: absolute;
     left: -36px;
@@ -205,7 +205,7 @@
     border-color: var(--olr-accent);
 }
 
-/* ================================================================ the rows: FM's cells are 82 apart, these sit 60 apart */
+/* ==== the rows: FM's cells are 82 apart, these sit 60 apart */
 #MainMenuStartNewCareer { translate: 33px 36px; }
 #MainMenuLoadGame { translate: 33px 14px; }
 #MainMenuOnline { translate: 33px -8px; }
@@ -341,7 +341,7 @@
     height: 18px;
 }
 
-/* ================================================================ Start your journey: the same rows, taller, two lines each */
+/* ==== Start your journey: the same rows, taller, two lines each */
 .olr-journey-top {
     margin: 38px 40px 0 85px;
     height: 60px;
@@ -417,7 +417,7 @@
     margin-top: 4px;
 }
 
-/* ================================================================ the set-up screens: a plain page, a title line, panels */
+/* ==== the set-up screens: a plain page, a title line, panels */
 .olr-setup {
     background-color: var(--olr-page);
 }
@@ -492,7 +492,7 @@
     color: var(--olr-soft);
 }
 
-/* ================================================================ Choose your team */
+/* ==== Choose your team */
 .olr-team, .olr-team-body, .olr-team-content, .olr-team-panel {
     flex-grow: 1;
     flex-shrink: 1;
@@ -682,7 +682,7 @@
     margin-right: 22px;
 }
 
-/* ================================================================ Game Setup and Advanced Setup */
+/* ==== Game Setup and Advanced Setup */
 /* 26 columns of FM's grid at 21:9 */
 .olr-setup-grid {
     margin: 36px 68px 0 68px;
@@ -872,7 +872,7 @@
     border-color: var(--olr-line);
 }
 
-/* ================================================================ Create your manager */
+/* ==== Create your manager */
 .components-persona-bg.components-persona-bg.components-persona-bg, .manager-creator-bg.manager-creator-bg.manager-creator-bg {
     background-color: var(--olr-page);
 }

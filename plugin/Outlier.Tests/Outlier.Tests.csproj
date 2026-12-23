@@ -18,6 +18,7 @@
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
+    <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
     <Compile Include="../Outlier/FacePace.cs" Link="Plugin/FacePace.cs" />
     <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />
     <Compile Include="../Outlier/PeerPool.cs" Link="Plugin/PeerPool.cs" />
@@ -54,6 +55,7 @@
     <Compile Include="../Outlier/LeagueLeaders.cs" Link="Plugin/LeagueLeaders.cs" />
     <Compile Include="../Outlier/ClubScene.cs" Link="Plugin/ClubScene.cs" />
     <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />
+    <Compile Include="../Outlier/SaveSays.cs" Link="Plugin/SaveSays.cs" />
     <Compile Include="../Outlier/ClubPlan.cs" Link="Plugin/ClubPlan.cs" />
     <Compile Include="../Outlier/ClubHistoryPlan.cs" Link="Plugin/ClubHistoryPlan.cs" />
     <Compile Include="../Outlier/ShirtArt.cs" Link="Plugin/ShirtArt.cs" />

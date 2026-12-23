@@ -1,10 +1,10 @@
-/* ==========================================================================================
+/* ====
    Outlier: the main pages in a list down the left, and one bar along the top (navigation.py; 21:9 only)
 
    .olr-railed is set by the plugin (Rail.cs) on the element that holds every screen while FM's title bar with the list is
    up. It makes the bar one row high and every page start right of the list. 196 units leave FM 25 columns of tiles:
    25 x 82 + 8 = 2,058 of the 2,061 that remain at 21:9 (a list wider than 199 would cost another column).
-   ========================================================================================== */
+   ==== */
 .olr-railed {
     --main-card-report-height: 56px;
 }

@@ -12,6 +12,14 @@ internal static class TalksRule
     // the squad table: its title, its labels, a row a player; the skin keeps room for some rows, fewer make it lower
     public const float Head = 36f, Labels = 24f, Row = 33f, Line = 1f;
     public static int Rows(float height) => float.IsNaN(height) ? 1 : System.Math.Max(1, (int)System.Math.Floor((height - Line - Head - Labels) / Row + 0.05f));
+    public static float Place(int rows) => Line + Head + Labels + rows * Row;
+
+    // On the page of terms the table takes the rows FM's terms leave it, and gives some of the skin's back when they need the room.
+    // room: between the last term and the place at its present height, so the answer is the same once the place has it.
+    public const int Fewest = 3, Most = 7;
+    public static int Fitting(float height, float room, int skins) =>
+        float.IsNaN(height) || float.IsNaN(room) ? skins : System.Math.Clamp(Rows(height + room), Fewest, Most);
+
     // the skin's height less what isn't needed for the rows, nor for the facts beside them; NaN: the skin's own
     public static float Height(float room, int rows, int facts = 0)
     {
@@ -29,8 +37,21 @@ internal static class TalksRule
     // the height of a fact: they fill the place, but don't drift apart
     public static float Fact(float height, int facts) => facts <= 0 ? Row : System.Math.Clamp((height - Line - Head) / facts, 26f, 40f);
 
-    // the key figures over the place
-    public const float Keys = 108f;
+    // the key figures over the place: a heading and a line of six, or two where there is room for them. A transfer keeps room for
+    // two more terms, so that the figures don't come and go as its clauses are added.
+    public const int KeysEach = 6;
+    private const float KeysHead = 35f, KeysLine = 73f;
+    public static float Keys(int lines) => KeysHead + lines * KeysLine;
+    public static int KeyLines(float room, bool transfer, int figures)
+    {
+        if (float.IsNaN(room) || figures < 3 || room < Keys(1) + 8) return 0;
+        return figures > KeysEach + 3 && room >= Keys(2) + 8 + (transfer ? KeysLine : 0) ? 2 : 1;
+    }
+
+    // the part of the minutes they have played, against the most of anyone here; NaN before the season has got going
+    public static double Share(float minutes, float most) =>
+        most < 180 || float.IsNaN(minutes) || float.IsInfinity(minutes) ? double.NaN : System.Math.Min(minutes / most, 1);
+    public static string Played(double share) => double.IsNaN(share) ? "" : $"{share * 100:0}% played";
 
     // Is a page held back for a place of ours that isn't there? FM has some of its cards only for some players (a transfer budget's for
     // one it buys, 0.10.17 to 0.10.20 a contract of your own player stood still 2.5 s for it), and makes its cards over a few frames:

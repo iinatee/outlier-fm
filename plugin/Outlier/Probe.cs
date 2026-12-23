@@ -24,14 +24,14 @@ internal static class Probe
         PLeague = t => League.Tick(t), PWorld = t => World.Tick(t), POtherLeagues = t => OtherLeagues.Tick(t), PSquad = t => Squad.Tick(t), PPop = t => ScatterPop.Tick(t),
         PPlayerIcon = t => PlayerIcon.Tick(t), PFaces = t => Faces.Tick(t), PSections = t => { Picker.Frame(); Sections.Tick(t); }, PSlots = t => { Slots.Tick(t); TacticCheck.Tick(t); },
         PFormations = t => Formations.Tick(t), PLoans = t => Loans.Tick(t), PYouth = t => Youth.Tick(t), PPlanner = t => Planner.Tick(t), PFixtureStats = t => FixtureStats.Tick(t),
-        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
+        PClubSite = t => ClubSite.Tick(t), PClubPage = t => ClubPage.Tick(t), PClubHistory = t => ClubHistory.Tick(t), PSaveCheck = t => SaveCheck.Tick(t), PContracts = t => Contracts.Tick(t), PFinanceWages = t => FinanceWages.Tick(t), PTransferHistory = t => TransferHistory.Tick(t), PRecruitData = t => RecruitData.Tick(t), PRecruitPages = t => RecruitPages.Tick(t), PManagerPage = t => ManagerPage.Tick(t), POppShape = t => OppShape.Tick(t), POppPage = t => OppPage.Tick(t), PRatingStrip = t => RatingStrip.Tick(t), PCompLeaders = t => CompLeaders.Tick(t), PNegotiation = t => Negotiation.Tick(t), PCompPage = t => CompPage.Tick(t), PMatchUp = t => MatchUp.Tick(t), PCompare = t => Compare.Tick(t), PProfileFill = t => ProfileFill.Tick(t),
         PChartTint = t => Charts.Tick(t), PTip = t => Tip.Tick(t), PExpand = t => Expand.Tick(t), PCaptions = t => Captions.Tick(t),
         PProjection = t => { Projection.Tick(t); InsightPlot.Tick(t); }, PZones = t => ZoneMaps.Tick(t), PFinance = t => Finance.Tick(t),
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick,
+        PRail = Rail.Tick, PPitchNames = t => PitchNames.Tick(t),
         PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PScale = t => ScaleUi.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -68,6 +68,7 @@ internal static class Probe
             Run("youth", PYouth, t);
             Run("planner", PPlanner, t);
             Run("fixturestats", PFixtureStats, t);
+            Run("savecheck", PSaveCheck, t);   // 0.10.23: what the game holds for the managers and clubs read
             Run("clubsite", PClubSite, t);
             Run("clubpage", PClubPage, t);   // 0.10.15: a club's own page
             Run("clubhistory", PClubHistory, t);   // 0.10.15: Club > Club History
@@ -106,6 +107,7 @@ internal static class Probe
         // layout dumps on request, binding releases
         Run("scale", PScale, t);   // 0.10.0: the colour scale and its key
         Run("hover", PHover, t);
+        Run("pitchnames", PPitchNames, t);   // 0.10.23: long names on the Tactics pitch, in a match too
         Run("matchcard", PMatchCard, t);
         Run("census", PCensus, t);
         Run("tableheads", PTableHeads, t);

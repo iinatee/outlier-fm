@@ -15,11 +15,12 @@ namespace Outlier;
 // templates and the skin (negotiation.py, negotiation.uss). Outlier fills these places in it:
 //  * under the offer, side by side: the player beside ours of the position (a staff member: beside ours in the job), and
 //    "Is It Worth It?" or "Can You Keep These Promises?", a verdict with what it comes from (DealRule);
-//  * the player's key figures over them, where the terms leave the room for it;
+//  * the player's key figures over them, where the terms leave the room for it; on the page of terms in the player's report;
 //  * small notes in FM's own rows: the player's value before the fee, the wage against the present one, how much longer the
-//    contract is, what a yearly rise comes to, what a bonus per appearance comes to in all, when the window opens;
+//    contract is, what a yearly rise comes to, what a bonus per appearance comes to in all, when the window opens; "None yet"
+//    beside the heading of a list without a term;
 //  * under each budget, and beside what a transfer costs, what this deal leaves of it (BudgetRule.cs);
-//  * the data score in the player's report.
+//  * the data score, the average rating and the minutes in the player's report.
 // Their room is part of FM's page from its first frame, so nothing moves when they are filled.
 //
 // A loan has no squad table: its terms need the whole page (negotiation.py keeps the place on the transfer page only).
@@ -34,6 +35,7 @@ internal static class Negotiation
 {
     private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees", Score = "olr-neg-score";
     private const string Spent = "olr-neg-spent", AfterFee = "olr-nb-after-transfer", AfterWage = "olr-nb-after-wage";
+    private const string RatingAt = "olr-np-rating", MinutesPlayed = "olr-np-minutes", FewAt = "olr-np-keys";
     // 0.10.15 (Nathan 22 Dec 18:51, on every screen of the skin: "They need to be instant"): his transfer page was held for the
     // whole of the 0.9 s this was, and what it waited for is not known (the log names it now)
     private const float HoldCap = 0.3f;
@@ -94,6 +96,9 @@ internal static class Negotiation
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new(), PayHandles = new(), CrewHandles = new();
     private static float _next, _find, _openedAt = -10f, _shownAt, _placeAt;
     private static float _tall, _high;   // the height the skin keeps for the table; the height it has now
+    private static bool _own;            // that height is Outlier's, not the skin's
+    private static int _fit;             // on the page of terms: the rows its terms leave the table (0: not known)
+    private static bool _one;            // the cards at the left are one panel (negotiation.py: 21:9, a player's talks)
     private static VisualElement _keys, _table, _deal;   // in the place: the key figures over it, the table, the verdict (null on a narrow page)
     private static readonly DealView.Table Squad_ = new();
     private static bool _answered;   // enough is known of the player
@@ -225,7 +230,7 @@ internal static class Negotiation
         try { if (_place != null) { _place.Clear(); _place.style.height = new StyleLength(StyleKeyword.Null); } } catch { }
         _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
         NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear();
-        _place = _terms = _grid = null; _tall = _high = 0; _placeAt = 0; _room = _roomWas = float.NaN;
+        _place = _terms = _grid = null; _tall = _high = 0; _own = _one = false; _fit = 0; _placeAt = 0; _room = _roomWas = float.NaN;
         _who = null; _ready = _logged = _answered = false; _at = default;
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
         _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
@@ -251,12 +256,13 @@ internal static class Negotiation
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
             Read(now);
             _answered = WhoReady(now);
+            float tall = _place.layout.height;
+            if (!_own && tall > _tall) _tall = tall;
+            if (_kind == Kind.Contract && _one && _tall > 1 && Mathf.Abs(_room - _roomWas) <= 0.5f) _fit = TalksRule.Fitting(tall, _room, TalksRule.Rows(_tall));
             // their picture is on its way while the page is still held; your own players' are there already (Faces.Yours)
             if (_who is { Faced: false, Raw: not "", Obj: not null } w) { w.Faced = true; Faces.Now(_place, w.Id, () => w.Obj); }
             for (int i = Awaited.Count - 1; i >= 0; i--)
                 if (Spot(Awaited[i].Under, Awaited[i].Name) is { } box) { Part_(box, Awaited[i].Key, Awaited[i].Draw); Awaited.RemoveAt(i); }
-            float tall = _place.layout.height;
-            if (tall > _tall) _tall = tall;
             bool all = true;
             foreach (var a in Awaited) all &= !TalksRule.Waits(a.Name == Spent, _answered, Ours, now - _openedAt);
             foreach (var p in Parts)
@@ -355,6 +361,7 @@ internal static class Negotiation
             if (e.name == Pages[2]) { _kind = Kind.Staff; break; }
         }
         _terms ??= place; _grid ??= _terms;
+        _one = _grid.ClassListContains("olr-neg-one");
         if (_panel == null) TalksWheel.Listen(_grid);   // the page wasn't seen opening
         // the table and the verdict side by side; on a narrow page (16:9) the table has the place to itself
         float wide = _place.layout.width;
@@ -377,11 +384,18 @@ internal static class Negotiation
                 Part_(_deal, DealKey, DealDraw);
                 _keys = new VisualElement { name = "olr-neg-keys", pickingMode = PickingMode.Ignore };   // it lies over FM's page
                 var s = _keys.style;
-                s.position = Position.Absolute; s.left = 0; s.right = 0; s.height = TalksRule.Keys; s.top = -TalksRule.Keys - TalksRule.Line;
+                s.position = Position.Absolute; s.left = 0; s.right = 0;
                 _place.Add(_keys);
-                Part_(_keys, KeysKey, KeysDraw);
+                if (!(_one && _kind == Kind.Contract)) Part_(_keys, KeysKey, KeysDraw);
             }
             if (_kind != Kind.Transfer) Awaited.Add((Score, _grid, ScoreKey, ScoreDraw));
+            if (_kind != Kind.Transfer && _one)
+            {
+                Awaited.Add((RatingAt, _grid, () => _answered ? $"{_who.Rating}|{Scale.Version}" : null,
+                    box => DealView.Fact(box, "Average Rating", _who.Rating > 0 ? F(_who.Rating, "0.00") : "-", _who.Rating > 0 ? RatingCol(_who.Rating) : Muted, "")));
+                Awaited.Add((MinutesPlayed, _grid, () => _answered ? $"{_who.Minutes}|{Played}" : null, box => DealView.Fact(box, "Minutes", F(_who.Minutes, "#,0"), _who.Minutes > 0 ? Text : Muted, Played)));
+                if (_kind == Kind.Contract) Awaited.Add((FewAt, _grid, FewKey, FewDraw));
+            }
         }
         foreach (var p in Parts) p.Keeps = p.Box.Pointer == _table.Pointer;
         if (_kind == Kind.Transfer)
@@ -411,7 +425,18 @@ internal static class Negotiation
     {
         if (_logged) return;
         _logged = true;
-        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before}, takes {_takes}, present {_present} -> {(_wages.Known ? (_wages.Over ? "over by " : "") + _wages.ThenText : "not known")} (FM's {_after}); transfer budget {_funds}, takes {_fees}, later {_later} -> {(_spend.Known ? (_spend.Over ? "over by " : "") + _spend.ThenText : "not known")} (FM's {_left}), share of sales kept {_keeps}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, {Pays.Count(p => p.Stars.Known)} of the squad's, verdict {_verdict?.Word}, room over it {_room:0}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
+        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before}, takes {_takes}, present {_present} -> {(_wages.Known ? (_wages.Over ? "over by " : "") + _wages.ThenText : "not known")} (FM's {_after}); transfer budget {_funds}, takes {_fees}, later {_later} -> {(_spend.Known ? (_spend.Over ? "over by " : "") + _spend.ThenText : "not known")} (FM's {_left}), share of sales kept {_keeps}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, {Pays.Count(p => p.Stars.Known)} of the squad's, verdict {_verdict?.Word}, room over it {_room:0}, {People.Count} rows of {Room}, {Figures.Count} key figures; budgets card {Cards()}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
+    }
+
+    // what FM's own cards at the left make of it: the budgets it shows, and whether the playing time's window can be opened (FM greys
+    // a card out when it can't)
+    private static string Cards()
+    {
+        var said = Spot(_grid, AfterFee)?.hierarchy.parent?.hierarchy.parent is { } list ? TextsIn(list).Count(s => OfferFigures.Money(s, out _, out _)) + " amounts" : "none";
+        if (_kind != Kind.Promises) return said;
+        for (var e = _grid.Q((string)null, "olr-np-play"); e != null; e = e.hierarchy.parent)
+            if (e.name == "layout-tile-interaction-button") return said + ", playing time " + (e.enabledInHierarchy ? "opens" : "can't be opened");
+        return said + ", no playing time";
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------------
@@ -815,16 +840,17 @@ internal static class Negotiation
 
     // ---- the table ------------------------------------------------------------------------------------------------------------
 
-    // how many people fit in the place the skin keeps
-    private static int Room => TalksRule.Rows(_tall);
+    // how many people fit in the place
+    private static int Room => _fit > 0 ? _fit : TalksRule.Rows(_tall);
 
     // fewer rows than there is room for: the place closes up, as far as the verdict beside it allows, and the offer over it gets
     // the rest
     private static void Fit(int rows, int facts)
     {
-        float h = TalksRule.Height(_tall, rows, facts);
-        _place.style.height = float.IsNaN(h) ? new StyleLength(StyleKeyword.Null) : new StyleLength(h);
-        _high = float.IsNaN(h) ? _tall : h;
+        float full = _fit > 0 && _fit != TalksRule.Rows(_tall) ? TalksRule.Place(_fit) : _tall, h = TalksRule.Height(full, rows, facts);
+        _high = float.IsNaN(h) ? full : h;
+        _own = _high != _tall;
+        _place.style.height = _own ? new StyleLength(_high) : new StyleLength(StyleKeyword.Null);
     }
 
     private static string Group(League.Template t) => t?.Short switch
@@ -1014,10 +1040,8 @@ internal static class Negotiation
             _verdict = DealRule.Judge(Facts, false, "Wage");
             return;
         }
-        // promises: minutes are counted against the most any player here has had, those out on loan left out
-        bool Here(Pay p) => p != null && !p.Status.Contains("Loan", StringComparison.OrdinalIgnoreCase);
-        float most = Squad.Players.Where(p => Here(PayOf(p))).Select(p => p.Minutes).Where(m => m > 0).DefaultIfEmpty(0).Max();
-        double Share(float m) => most < 180 || float.IsNaN(m) || float.IsInfinity(m) ? double.NaN : Math.Min(m / most, 1);
+        float most = Most;
+        double Share(float m) => TalksRule.Share(m, most);
         double share = ours ? Share(w.Minutes) : double.NaN;
         var minutes = DealRule.Minutes("Minutes", share, _status, false);
         if (!ours) minutes.Fact = "New to your squad";
@@ -1031,6 +1055,21 @@ internal static class Negotiation
         _verdict = DealRule.Judge(Facts, true, "Rivals");
     }
 
+    // minutes are counted against the most any player here has had, those out on loan left out
+    private static bool Here(Pay p) => p != null && !p.Status.Contains("Loan", StringComparison.OrdinalIgnoreCase);
+    private static string _mostOf = "";
+    private static float _most;
+    private static float Most
+    {
+        get
+        {
+            string of = $"{Squad.Version}|{_payVer}";
+            if (of != _mostOf) { _mostOf = of; _most = Squad.Players.Where(p => Here(PayOf(p))).Select(p => p.Minutes).Where(m => m > 0).DefaultIfEmpty(0).Max(); }
+            return _most;
+        }
+    }
+    private static string Played => Ours ? TalksRule.Played(TalksRule.Share(_who.Minutes, Most)) : "";
+
     // ---- the key figures ----------------------------------------------------------------------------------------------------------
 
     private static readonly List<DealView.Figure> Figures = new();
@@ -1043,27 +1082,55 @@ internal static class Negotiation
         if (_who.T == null || !(_who.Minutes > 0)) return "";
         // the terms are still being made, or changed
         if (float.IsNaN(_room) || Mathf.Abs(_room - _roomWas) > 0.5f) return now - _openedAt < 2.5f ? null : _keysKey;
-        if (_room < TalksRule.Keys + 8) return _keysKey = "";
-        bool squad = Squad.Players.Count > 0 && PaysReady;
-        string of = Sources(squad);
-        if (of == _keysOf && _keysKey != "") return _keysKey;
-        Measure();
-        _keysOf = of;
-        return _keysKey = Figures.Count < 3 ? "" : $"{_against}|{Scale.Version}|" + string.Join("|", Figures.Select(f => f.Label + f.Value + f.Pct + string.Concat(f.Ours.Select(o => "," + o.Name + o.Value + o.Pct))));
+        Compare(2 * TalksRule.KeysEach);
+        _lines = TalksRule.KeyLines(_room, _kind == Kind.Transfer, Figures.Count);
+        return _keysKey = _lines == 0 ? "" : _lines + _figured;
     }
+
+    private static int _lines;   // of key figures over the place
+    private static string _figured = "";
+
+    private static string Peers => $"Your {(Ours ? "other " : "")}{Guards.Group(_who.T.Short)}";
 
     private static void KeysDraw(VisualElement box)
     {
         if (_keysKey == "") return;
+        float h = TalksRule.Keys(_lines);
+        box.style.height = h; box.style.top = -h - TalksRule.Line;
         string me = OfferFigures.Surname(_name);
-        DealView.Keys(box, $"{me}'s Key Figures", _against, me, $"Your {(Ours ? "other " : "")}{Guards.Group(_who.T.Short)}", Figures);
+        DealView.Keys(box, $"{me}'s Key Figures", "Each game" + (_against == "" ? "" : (_against.StartsWith("Under") ? ". " : ", ") + _against), me, Peers, Figures.Take(_lines * TalksRule.KeysEach).ToList(), TalksRule.KeysEach);
+    }
+
+    // On the page of terms they stand in the player's report, one a line; the offer has the room beside it.
+    private static string FewKey()
+    {
+        if (!_answered) return null;
+        if (_who.T == null || !(_who.Minutes > 0)) return "none";
+        Compare(TalksRule.KeysEach);
+        return _figured;
+    }
+
+    private static void FewDraw(VisualElement box)
+    {
+        bool any = _who.T != null && _who.Minutes > 0 && Figures.Count > 0;
+        DealView.Few(box, "Key Figures", !any ? "No minutes this season yet" : _against.Length > 0 && !_against.StartsWith("Under") ? "Against" + _against.Substring(7) : _against, OfferFigures.Surname(_name), any ? Figures : new List<DealView.Figure>());
+    }
+
+    // worked out again when something they come from has changed
+    private static void Compare(int figures)
+    {
+        string of = figures + Sources(Squad.Players.Count > 0 && PaysReady);
+        if (of == _keysOf) return;
+        Measure(figures);
+        _keysOf = of;
+        _figured = $"{_against}|{Scale.Version}|" + string.Join("|", Figures.Select(f => f.Label + f.Value + f.Pct + string.Concat(f.Ours.Select(o => "," + o.Name + o.Value + o.Pct))));
     }
 
     private static string Shown(int m, float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Num(v) + (League.Measures[m].Label.EndsWith("%") ? "%" : "");
     private static string Spelt(string label) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label.Replace("Prog.", "Progressive").Replace("Poss.", "Possession")).Replace("Xg", "xG");
 
     // the measures that count most in the position, those FM has a figure for
-    private static void Measure()
+    private static void Measure(int figures)
     {
         var w = _who;
         var t = w.T;
@@ -1073,7 +1140,7 @@ internal static class Negotiation
         var mates = Squad.Players.Where(p => p.Template == t && p.Minutes >= League.MinMinutes && (PayOf(p) is not { } pay || !Same(pay))).OrderByDescending(p => p.Minutes).Take(5).Select(p => (p.Name, V: League.Trusted(p.Values))).ToList();
         foreach (int m in KeyMeasures(t, League.Measures.Length))
         {
-            if (Figures.Count == 6) break;
+            if (Figures.Count == figures) break;
             float v = mine[m];
             if (float.IsNaN(v) || float.IsInfinity(v)) continue;
             var f = new DealView.Figure { Label = Spelt(League.Measures[m].Label), Value = Shown(m, v), Pct = enough && w.Pool != null ? League.Pct(t, m, v, w.Pool) : null };
@@ -1081,7 +1148,7 @@ internal static class Negotiation
             Figures.Add(f);
         }
         string group = Guards.Group(t.Short);
-        _against = !enough ? $"Each game. Under {League.MinMinutes} minutes, too few to compare" : World.Ready ? $"Each game, against {group} in {World.Leagues} leagues" : w.Pool == null ? "Each game" : $"Each game, against {w.Pool.League} {group}";
+        _against = !enough ? $"Under {League.MinMinutes} minutes, too few to compare" : World.Ready ? $"against {group} in {World.Leagues} leagues" : w.Pool == null ? "" : $"against {w.Pool.League} {group}";
     }
 
     // ---- the data score in the player's report -------------------------------------------------------------------------------------
@@ -1096,15 +1163,9 @@ internal static class Negotiation
     {
         var t = _who.T;
         int? mine = ScoreOf(t, _who.Values, _who.Pool);
-        var all = DealView.Sheet(box);
-        all.style.unityFontStyleAndWeight = FontStyle.Normal;   // the skin's facts are bold, what stands beside this one isn't
-        Lbl(all, "Data Score", 13, Soft).style.height = 19;
-        var r = Row(all);
-        r.style.alignItems = Align.FlexEnd;
-        Lbl(r, mine is { } s ? s.ToString() : Waits ? "\u2026" : "-", 16, mine is { } b ? Band(b) : Muted, true);
         var ours = t == null ? new() : Squad.Players.Where(p => p.Template == t && (PayOf(p) is not { } pay || !Same(pay))).Select(p => ScoreOf(t, p.Values, League.Home)).Where(x => x != null).ToList();
         string place = mine is not { } m ? (_who.Minutes > 0 && !Waits ? "too few minutes" : "") : ours.Count == 0 ? "" : ours.Count(x => x > m) is var over && over == 0 ? $"best of {ours.Count + 1}" : $"{OfferFigures.Nth(over + 1)} of {ours.Count + 1}";
-        if (place != "") { var l = Lbl(r, place, 13, Muted); l.style.marginLeft = 7; l.style.marginBottom = 1; }
+        DealView.Fact(box, "Data Score", mine is { } s ? s.ToString() : Waits ? "\u2026" : "-", mine is { } b ? Band(b) : Muted, place);
     }
 
     // used by the hover icon only if FM's own card can't be shown
@@ -1175,7 +1236,9 @@ internal static class Negotiation
     {
         Rows_(!_wages.Known, "olr-nb-remaining");
         Rows_(!_wages.Known || Ours, "olr-nb-cost", "olr-nb-present");
-        if (_wages.Known) DealView.Budget(box, _wages, Bad, Good);
+        // a signing has the transfer budget under it: in the one panel there is room for the two impacts, not for FM's average wage too
+        if (_one) Rows_(!_wages.Known || Ours, "olr-nb-average");
+        if (_wages.Known) DealView.Budget(box, _wages, Bad, Good, _one ? 0 : 10, _one && !Ours);
     }
 
     private static void FeeDraw(VisualElement box)
@@ -1183,7 +1246,7 @@ internal static class Negotiation
         // FM has its own figure for what is left: were it another one, its rows are the ones to believe
         bool known = _spend.Known && BudgetRule.Same(_spend, _left);
         Rows_(!known, "olr-nb-fees", "olr-nb-funds", "olr-nb-left");
-        if (known) DealView.Budget(box, _spend, Bad, Good);
+        if (known) DealView.Budget(box, _spend, Bad, Good, _one ? 0 : 10, _one);
     }
 
     private static void Rows_(bool shown, params string[] names)
@@ -1205,63 +1268,91 @@ internal static class Negotiation
 
     // ---- notes in FM's rows -------------------------------------------------------------------------------------------------------
 
-    // On a contract they stand at one line down the page, between a row's name and its field; on a transfer right before the
-    // field they belong to. The row is FM's: a note lies over it, takes no room and no clicks.
+    // They stand right before the field they belong to. The row is FM's: a note lies over it, takes no room and no clicks.
     private sealed class RowNote { public VisualElement Box; public string Shown = "", Name = ""; public float Ends; }
     private static readonly Dictionary<IntPtr, RowNote> NotesOn = new();
     private static readonly HashSet<IntPtr> Noted = new();
-
-    private const float NoteAt = 400f;   // from the start of the row's name
 
     private static void Notes()
     {
         Noted.Clear();
         if (_kind == Kind.Transfer) { if (!_loan) TransferNotes(); }
-        else if (Offered) ContractNotes();
+        else
+        {
+            if (Offered) ContractNotes();
+            NoneYet("add-on-list");
+        }
         foreach (var kv in NotesOn) if (!Noted.Contains(kv.Key) && kv.Value.Box != null) { kv.Value.Box.RemoveFromHierarchy(); kv.Value.Box = null; kv.Value.Shown = ""; }
     }
 
     private static void Say(Term t, string key, Action<VisualElement> draw)
     {
         if (t == null || key == "") return;
-        var ptr = t.Row.Pointer;
-        if (!NotesOn.TryGetValue(ptr, out var n)) NotesOn[ptr] = n = new RowNote();
-        string name = t.Name.text ?? "";
-        var at = t.Name.worldBound;
-        float left = at.x - t.Row.worldBound.x;
-        if (float.IsNaN(left) || at.width < 1) return;
-        if (name != n.Name) { n.Name = name; n.Ends = t.Name.MeasureTextSize(Clean(name), 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x; }
+        var n = NoteOn(t.Row, t.Name);
+        if (n == null || Field(t) is not { } f || float.IsNaN(f.worldBound.x) || f.worldBound.width < 1) return;
+        if (f.worldBound.x - t.Name.worldBound.x - n.Ends < 270) return;   // a long name: no room beside it
         // before the field: as far from the row's end as the field is wide, and a gap
-        float right = float.NaN;
-        if (_kind == Kind.Transfer)
-        {
-            if (Field(t) is not { } f || float.IsNaN(f.worldBound.x) || f.worldBound.width < 1) return;
-            if (f.worldBound.x - at.x - n.Ends < 270) return;   // a long name: no room beside it
-            right = t.Row.worldBound.xMax - f.worldBound.x + 14;
-            key += right.ToString("0", CultureInfo.InvariantCulture);
-        }
-        else if (n.Ends + 16 > NoteAt) return;   // a long name (another language): no room beside it
-        Noted.Add(ptr);
+        Put(t.Row, n, float.NaN, t.Row.worldBound.xMax - f.worldBound.x + 14, key, draw);
+    }
+
+    // the row's note, with how wide the words are it stands after; null while they aren't there
+    private static RowNote NoteOn(VisualElement row, TextElement words)
+    {
+        if (!NotesOn.TryGetValue(row.Pointer, out var n)) NotesOn[row.Pointer] = n = new RowNote();
+        if (float.IsNaN(words.worldBound.x) || words.worldBound.width < 1) return null;
+        string name = words.text ?? "";
+        if (name != n.Name) { n.Name = name; n.Ends = words.MeasureTextSize(Clean(name), 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x; }
+        return n;
+    }
+
+    // left, right: from the row's edges, NaN for the other one
+    private static void Put(VisualElement row, RowNote n, float left, float right, string key, Action<VisualElement> draw)
+    {
+        Noted.Add(row.Pointer);
+        key += "@" + (float.IsNaN(right) ? left : right).ToString("0", CultureInfo.InvariantCulture);
         if (n.Box != null && n.Shown == key && n.Box.panel != null) return;
         bool late = n.Box == null && !Hidden;
         n.Box?.RemoveFromHierarchy();
         var b = n.Box = new VisualElement { name = "olr-neg-note", pickingMode = PickingMode.Ignore };
         var s = b.style;
         b.AddToClassList("sitext");
-        if (float.IsNaN(right)) s.left = left + NoteAt; else s.right = right;
+        if (float.IsNaN(right)) s.left = left; else s.right = right;
         s.position = Position.Absolute; s.top = 0; s.bottom = 0; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
         draw(b);
-        t.Row.hierarchy.Add(b);
+        row.hierarchy.Add(b);
         n.Shown = key;
         if (late) Fade.In(b, 0.12f);
     }
 
-    // the outlined box round a row's first choice or amount
+    // the first of a row's fields: a choice, one FM has set, or an amount
     private static VisualElement Field(Term t)
     {
-        VisualElement e = Seen(t.Pick) ? t.Pick : Seen(t.Cash) ? t.Cash : null;
-        for (int i = 0; e != null && i < 8 && e.Pointer != t.Row.Pointer; i++, e = e.hierarchy.parent)
-            if (e.name == "SelectionField" || e.ClassListContains("si-combobox__selection-field")) return e;
+        VisualElement first = null;
+        foreach (var at in new VisualElement[] { t.Pick, t.Set, t.Cash })
+        {
+            if (!Seen(at) || at.worldBound.x < t.Name.worldBound.x) continue;
+            var e = at;
+            for (int i = 0; e != null && i < 8 && e.Pointer != t.Row.Pointer; i++, e = e.hierarchy.parent)
+                if (e.name == "SelectionField" || e.ClassListContains("si-combobox__selection-field")) { if (first == null || e.worldBound.x < first.worldBound.x) first = e; break; }
+        }
+        return first;
+    }
+
+    // Under a heading of FM's there can be nothing at all: said beside it.
+    private static void NoneYet(string list)
+    {
+        if (Spot(_terms, list) is not { } l || !Seen(l) || Spot(l, "View") is not { } view) return;
+        for (int i = 0; i < view.hierarchy.childCount; i++) if (Seen(view.hierarchy[i]) && view.hierarchy[i].worldBound.height > 1) return;
+        VisualElement at = l, over = null;   // what stands over the list, whatever FM wraps it in
+        for (int i = 0; i < 3 && over == null && at.hierarchy.parent is { } p; i++, at = p) if (p.hierarchy.IndexOf(at) is > 0 and var k) over = p.hierarchy[k - 1];
+        if (over == null || Words(over) is not { } title || title.hierarchy.parent is not { } row || NoteOn(row, title) is not { } n) return;
+        Put(row, n, title.worldBound.x - row.worldBound.x + n.Ends + 12, float.NaN, "None yet", b => Words_(b, new[] { ("None yet", false) }));
+    }
+
+    private static TextElement Words(VisualElement e, int depth = 0)
+    {
+        if (e.TryCast<TextElement>() is { } t && Seen(t) && Clean(t.text) != "") return t;
+        for (int i = 0; depth < 6 && i < e.hierarchy.childCount; i++) if (Words(e.hierarchy[i], depth + 1) is { } inner) return inner;
         return null;
     }
 
@@ -1279,6 +1370,7 @@ internal static class Negotiation
 
     private static void TransferNotes()
     {
+        NoneYet("fees-list"); NoneYet("clauses-list");
         var terms = List("transfer-base-clauses-list").ToList();
         if (OfferFigures.Range(_value, out double lo, out double hi))
         {

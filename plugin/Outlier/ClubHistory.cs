@@ -96,7 +96,7 @@ internal static class ClubHistory
         Note(why);
     }
 
-    public static void NewSave() { Drop(); Watch.Drop(); _own?.A.End(); _own = null; _ownStale = false; _left = null; _raw = _ofTeam = null; Fm.Release(RawAsks); }
+    public static void NewSave() { Drop(); Watch.Drop(); _own?.A.End(); _own = null; _ownStale = false; _left = null; _raw = _itsClub = null; Fm.Release(RawAsks); }
     public static void Stale() => _ownStale = true;
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------
@@ -130,11 +130,12 @@ internal static class ClubHistory
     private static int _faults;
     private static float _aheadNext;
 
-    // Whose page it is. FM's teamcontainer is a club on another club's page and a team on your own (0.10.20: your own was asked for its
-    // founding, its trophies and its records, which a team has none of): the one asks for its MainTeam, the other for its Club.
-    private static TypedValue _raw, _ofTeam;
+    // Whose page it is: the club behind FM's teamcontainer, or null while that isn't known. Never something that is no club: 0.10.22
+    // was handed the manager (the plugin's own doing, see Fm.Place), asked the person for a club's records and waited for nothing.
+    private static TypedValue _raw, _itsClub;
     private static bool _rawIsClub;
     private static float _rawAt;
+    private static Behind _behind;
     private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> RawAsks = new();
     private static TypedValue ClubOf(TypedValue raw, float now)
     {
@@ -143,12 +144,16 @@ internal static class ClubHistory
         if (_raw == null || !Same(_raw, raw))
         {
             Fm.Release(RawAsks);
-            _raw = raw; _ofTeam = null; _rawIsClub = false; _rawAt = now;
+            _raw = raw; _itsClub = null; _rawIsClub = false; _rawAt = now;
+            int kind = ClubAsk.RecordKind(raw);
+            _behind = ClubRead.Record(kind, ClubOurs.IsYou(raw));
+            if (_behind != Behind.Club) Note($"the page was opened for {_behind} (FM's record {kind}, {Fm.Cls(raw.Get())}): its club looked for");
             void Ask(string path, Action<TypedValue> sink) { try { RawAsks.Add(Fm.Request(raw, path, v => { if (_raw == raw && v?.Get() != null) sink(v); })); } catch { } }
-            Ask("Club", v => _ofTeam = Fm.Rewrap(v));
-            Ask("MainTeam", _ => _rawIsClub = true);
+            if (_behind is not (Behind.Club or Behind.You)) Ask("Club", v => _itsClub = Fm.Rewrap(v));
+            if (_behind == Behind.Unknown) Ask("MainTeam", _ => _rawIsClub = true);
         }
-        return _ofTeam ?? (_rawIsClub || now - _rawAt > 0.6f ? raw : null);
+        if (_behind == Behind.You && ClubOurs.Club == null) ClubOurs.Now(now);
+        return ClubRead.Whose(_behind, raw, _itsClub, ClubOurs.Club, _rawIsClub);
     }
 
     private static void Page(float now)
@@ -160,7 +165,11 @@ internal static class ClubHistory
         if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown"); return; }
         var club = Fm.Rewrap(Fm.Context(card, "teamcontainer", out _));
         if (club?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no club behind the page: FM's shown"); return; }
-        if ((club = ClubOf(club, now)) == null) return;   // a frame or two
+        if ((club = ClubOf(club, now)) == null)
+        {
+            if (now - Math.Max(_rawAt, _openedAt) > 0.6f) LeaveToFm($"no club found behind the page ({_behind}): FM's shown");
+            return;   // else a frame or two
+        }
         var found = _found;
         if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
         _found = null;

@@ -127,6 +127,9 @@ internal sealed class ClubAsk
         return B(c.r) << 16 | B(c.g) << 8 | B(c.b);
     }
 
+    // The kind of record FM's value is (FM.UI.DatabaseTableType), or -1
+    internal static int RecordKind(TypedValue v) { try { return v?.Get()?.TryCast<FM.UI.DatabaseRecordReference>() is { } r ? (int)r.Type : -1; } catch { return -1; } }
+
     // "No club": FM's pages set the club compared with to nothing, but it has to be there
     private static TypedValue Nothing() { try { if (TypedValue.s_nullValue is { } n) return n; } catch { } return new ReferenceTypedValue(); }
 
@@ -260,6 +263,8 @@ internal static class ClubOurs
     internal static bool IsTeam(TypedValue team) { try { return Club != null && Team != null && team != null && Team.Equals(team); } catch { return false; } }
 
     internal static bool Is(TypedValue club) { try { return Club != null && club != null && Club.Equals(club); } catch { return false; } }
+
+    internal static bool IsYou(TypedValue person) { try { return Human != null && person != null && Human.Equals(person); } catch { return false; } }
 
     // True once the club is known and a quiet moment has come for reading about it.
     internal static bool Ready(float now, string who)

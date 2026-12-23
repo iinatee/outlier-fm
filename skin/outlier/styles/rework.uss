@@ -4,7 +4,7 @@
     display: none;
 }
 
-/* ---------------------------------------------------------------- Set Pieces */
+/* ---- Set Pieces */
 
 /* Both control strips (type / scenario / routine, then delivery / taker / aim)... */
 .olr-sp-strip.olr-sp-strip.olr-sp-strip {
@@ -87,7 +87,7 @@
     border-color: var(--olr-line);
 }
 
-/* ---------------------------------------------------------------- Around The W... */
+/* ---- Around The W... */
 
 .olr-atw.olr-atw.olr-atw {
     padding: 14px;
@@ -173,7 +173,7 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* ---------------------------------------------------------------- Fixture Sche... */
+/* ---- Fixture Sche... */
 
 .olr-fx2-table.olr-fx2-table.olr-fx2-table {
     padding: 4px 6px;
@@ -219,7 +219,7 @@
     border-color: var(--olr-line);
 }
 
-/* ---------------------------------------------------------------- Club > Staff */
+/* ---- Club > Staff */
 
 .olr-stf-title.olr-stf-title.olr-stf-title {
     font-size: 20px;
@@ -244,7 +244,7 @@
     background-color: rgba(11, 16, 22, 0.35);
 }
 
-/* ---------------------------------------------------------------- Club Finances */
+/* ---- Club Finances */
 
 .olr-fin-row.olr-fin-row.olr-fin-row {
     flex-direction: row;
@@ -358,7 +358,7 @@
     margin-right: 12px;
 }
 
-/* ---------------------------------------------------------------- Competition... */
+/* ---- Competition... */
 .olr-ps-left.olr-ps-left.olr-ps-left {
     width: 560px;
     min-width: 560px;
@@ -468,7 +468,7 @@
     padding-bottom: 0;
 }
 
-/* ---------------------------------------------------------------- Data Hub > F... */
+/* ---- Data Hub > F... */
 .olr-fa.olr-fa.olr-fa {
     overflow: hidden;
 }
@@ -561,7 +561,7 @@
     margin-bottom: 8px;
 }
 
-/* ---------------------------------------------------------------- Squad > Loan... */
+/* ---- Squad > Loan... */
 .olr-loan-list.olr-loan-list.olr-loan-list {
     padding: 10px 12px;
     border-width: 1px;

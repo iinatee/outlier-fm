@@ -155,6 +155,22 @@ public class ClubPlanTests
         Assert.Equal(0, Spots.Mask("?"));
     }
 
+    // Whose history the page shows, by what FM puts behind it: 3 a club, 9 a nation's sides, 24 a team, 1 a person
+    [Theory]
+    [InlineData(3, false, null, "Roda", false, "it")]           // a club: itself, at once
+    [InlineData(9, false, null, "Roda", false, "it")]
+    [InlineData(24, false, "Groningen", "Roda", false, "Groningen")]
+    [InlineData(24, false, null, "Roda", false, null)]          // a team whose club isn't in yet: not taken for a club
+    [InlineData(1, true, null, "Roda", false, "Roda")]          // you: your club, at once (Nathan's 0.10.22 session)
+    [InlineData(1, true, null, null, false, null)]              // you, your club not in yet
+    [InlineData(1, false, "Arsenal", "Roda", false, "Arsenal")] // another manager
+    [InlineData(1, false, null, "Roda", false, null)]
+    [InlineData(-1, false, null, "Roda", false, null)]          // nothing FM's records know, and no answer: never taken for a club
+    [InlineData(-1, false, null, "Roda", true, "it")]
+    [InlineData(-1, false, "Arsenal", "Roda", false, "Arsenal")]
+    public void WhoseHistory(int kind, bool you, string its, string ours, bool mainTeam, string want) =>
+        Assert.Equal(want, ClubRead.Whose(ClubRead.Record(kind, you), "it", its, ours, mainTeam));
+
     [Fact]
     public void AShirtTakesTheKitsColours()
     {
@@ -164,5 +180,119 @@ public class ClubPlanTests
         Assert.Equal(new byte[] { 0xF2, 0xCF, 0x1D, 255 }, o[8..12]);    // the top row is the last
         Assert.Equal(new byte[] { 0x15, 0x18, 0x1C, 255 }, o[12..16]);
         Assert.Equal(0, o[7]);
+    }
+
+    // ---- the first team (0.10.23) ------------------------------------------------------------------------------------------------
+
+    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
+    private static Bx Tile(ClubFacts f, string key, float w = 2061.5f, float h = 889f) => ClubPlan.Build(f, w, h).Kids.Single(k => k.Key == key);
+    private static List<string> Words(Bx b) => All(b).Where(k => k.Text != null).Select(k => k.Text).ToList();
+
+    [Fact]
+    public void ThePitchShowsThePlayersFacesWithTheirNamesAndRatings()
+    {
+        var f = Clubs.Big(); var t = Tile(f, "team");
+        Assert.DoesNotContain(All(t), b => b.Shirt != null);
+        foreach (var m in f.Played11.Men.Where(m => f.Played11.Men.Count(o => o.Rating == m.Rating) == 1))
+        {
+            Assert.Equal(2, All(t).Count(b => ReferenceEquals(b.Face, m.P) && b.W >= 28));     // with the ball and without
+            Assert.Equal(2, All(t).Count(b => b.Text == m.Rating.ToString("0.00", Sheet.Inv) && b.W == 34));
+        }
+        Assert.Contains(All(t), b => b.Tip != null && b.Tip.Contains(("Shirt number", "14")));
+    }
+
+    // The pitches at the widths and heights of the page: two standing up, or one lying down
+    public static IEnumerable<object[]> Pitches() => new[] { new object[] { 339f, 468f, false }, new object[] { 398f, 438f, false }, new object[] { 299f, 419f, false }, new object[] { 693f, 468f, true }, new object[] { 611f, 419f, true }, new object[] { 811f, 438f, true } };
+
+    [Theory, MemberData(nameof(Pitches))]
+    public void AnyFormationStandsClearAndNoNameIsCut(float w, float h, bool side)
+    {
+        var usual = "Donnarumma,Timber,Calafiori,van den Berg,Spasojevi\u0107,Szoboszlai,Capobianco,Gabriel,Lewandowski,Gy\u00f6keres,Paul".Split(',');
+        var longer = "Donnarumma,Alexander-Arnold,Bonsu Baah,van den Berg,van Hecke,Kvaratskhelia,Szoboszlai,Schwarzenbacher,Lewandowski,Gy\u00f6keres,Vlad Paul".Split(',');
+        var bad = new List<string>();
+        void Check(bool ok, string what) { if (!ok) bad.Add(what); }
+        foreach (var row in ManagerPlanTests.Formations)
+        {
+            string shape = (string)((object[])row)[0]; var spots = (int[])((object[])row)[1];
+            foreach (var names in new[] { usual, longer })
+            {
+                var (d, at) = ClubPlan.Lay(spots, names, w, h, side);
+                const float words = ClubPlan.NameLine + ClubPlan.FigureH;
+                float Half(int k) => System.Math.Max(34, ClubPlan.NameWide(names[k]) * at[k].Fit) / 2;
+                for (int i = 0; i < 11; i++)
+                {
+                    string who = $"{shape} {w}x{h}: {names[i]}, picture {d}, size {ClubPlan.NameSize * at[i].Fit:0.0}";
+                    float top = at[i].Y + d + 2;
+                    Check(at[i].Fit * ClubPlan.NameSize >= (names == usual ? 9.4f : w > 300 ? 7.9f : 6.2f), who + " is too small");
+                    Check(at[i].At - Half(i) >= 2 && at[i].At + Half(i) <= w - 2 && at[i].Y >= 2 && top + words <= h + 0.5f, who + " is off the pitch");
+                    Check(System.Math.Abs(at[i].At - at[i].X) < Half(i), who + " is not under his picture");
+                    for (int j = 0; j < 11; j++)
+                    {
+                        if (i == j) continue;
+                        float dx = System.Math.Abs(at[i].X - at[j].X), dt = System.Math.Abs(at[i].At - at[j].At);
+                        Check(!(dx < d - 1 && System.Math.Abs(at[i].Y - at[j].Y) < d - 1), who + " picture over " + names[j]);
+                        Check(!(dt < Half(i) + Half(j) - 0.5f && System.Math.Abs(at[i].Y - at[j].Y) < words - 1.5f), who + " words over those of " + names[j]);
+                        Check(!(System.Math.Abs(at[i].At - at[j].X) < Half(i) + d / 2 - 0.5f && top < at[j].Y + d - 1.5f && at[j].Y < top + words - 1.5f), who + " words over the picture of " + names[j]);
+                    }
+                }
+            }
+        }
+        Assert.True(bad.Count == 0, string.Join("\n", bad));
+    }
+
+    [Fact]
+    public void AClubWithNoTeamYetSaysWhatIsKnown()
+    {
+        var f = Clubs.Big(); f.Expected = new Eleven(); f.Chosen = true;
+        Assert.Contains("Reading the expected team\u2026", Words(Tile(f, "team")));
+        Assert.Contains("Reading the expected team\u2026", Words(Tile(f, "data")));
+        f.ExpectedIn = true;
+        Assert.Contains("FM has no expected team for this club yet", Words(Tile(f, "team")));
+        // where only the expected team is known, that is the one shown until another is chosen
+        f = Clubs.Big(); f.Played11 = new Eleven(); f.Chosen = null;
+        Assert.True(f.ShowExpected);
+        Assert.Contains("Bartlett", Words(Tile(f, "team")));
+        f.Chosen = false;
+        Assert.False(f.ShowExpected);
+        Assert.Contains("FM gives no team for their last match", Words(Tile(f, "team")));
+        f.Last.Clear();
+        Assert.Contains("No match played yet", Words(Tile(f, "team")));
+    }
+
+    // ---- transfers (0.10.23) -----------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(9, 58, 7, 3, 3)]
+    [InlineData(1, 4, 7, 1, 4)]
+    [InlineData(0, 9, 7, 0, 6)]
+    [InlineData(12, 2, 7, 5, 2)]
+    [InlineData(0, 0, 7, 0, 0)]
+    [InlineData(5, 5, 6, 3, 3)]
+    public void ASideWithFewDealsLeavesItsRoomToTheOther(int ins, int outs, int rows, int a, int b) => Assert.Equal((a, b), ClubPlan.Share(ins, outs, rows));
+
+    [Fact]
+    public void EveryKindOfDealIsListedNotOnlyThoseWithAFee()
+    {
+        string Said(double fee, bool loan = false) => ClubPlan.DealSaid(fee, loan, v => TransferPlan.Money(v, "\u00a3"));
+        Assert.Equal(new[] { "\u00a31.5M", "Undisclosed", "Nominal", "On loan", "Free", "-" }, new[] { Said(1.5e6), Said(-2), Said(-3), Said(0, true), Said(0), Said(double.NaN) });
+        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5 }, new[] { ClubPlan.DealOrder(1, false), ClubPlan.DealOrder(-2, false), ClubPlan.DealOrder(-3, false), ClubPlan.DealOrder(5, true), ClubPlan.DealOrder(0, false), ClubPlan.DealOrder(double.NaN, false) });
+        // one in, four out, one of them with a fee: all five are there
+        var f = Clubs.Big(); f.In.Clear(); f.Out.Clear(); f.InN = 1; f.OutN = 4;
+        Move M(string n, double fee, bool loan = false) => new() { P = new Named(n), Fee = fee, Loan = loan, Shown = Said(fee, loan) };
+        f.In.Add(M("Anton One", 0)); f.Out.AddRange(new[] { M("Bert Two", 2e6), M("Carl Three", -2), M("Dirk Four", 0, true), M("Emil Five", 0) });
+        foreach (var h in new[] { 840f, 889f })
+        {
+            var words = Words(Tile(f, "transfers", 2061.5f, h));
+            foreach (var n in new[] { "Anton One", "Bert Two", "Carl Three", "Dirk Four", "Emil Five" }) Assert.Contains(n, words);
+            Assert.Equal(2, words.Count(x => x == "Free"));
+            Assert.All(All(Tile(f, "transfers", 2061.5f, h)).Where(b => b.Text != null && b.W == 84), b => Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) <= b.W, b.Text + " is cut"));
+        }
+    }
+
+    [Fact]
+    public void ALongNameHasAnInitialAndIsNeverCutInTheMiddle()
+    {
+        Assert.Equal("Aleksandar Spasojevi\u0107", Sheet.Fitted("Aleksandar Spasojevi\u0107", 400, 13));
+        Assert.Equal("A. Spasojevi\u0107", Sheet.Fitted("Aleksandar Spasojevi\u0107", 120, 13));
     }
 }

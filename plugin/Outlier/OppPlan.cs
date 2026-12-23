@@ -82,7 +82,7 @@ internal static class OppPlan
     // man has what he leads their side in under his name. No position letters: the pitch says it, and the tooltip.
     // In FM's font (tools/page-sim/tiles opp_check.py "lineup") the name at 12 bold is 18.4 high and the figure at 11 is
     // 17.7, tucked Tuck up into the name's line (FM's lines are half as high again as the letters).
-    internal const float Disc = 28f, Ring = 2f, DiscUp = Disc / 2 + Ring, WordsGap = 1f, Tuck = 6f, DiscDown = 45f, Top = 24f, Foot = 2f, MaxRoom = 108f, MinRoom = 40f;
+    internal const float Disc = 28f, Ring = 2f, DiscUp = Disc / 2 + Ring, WordsGap = 1f, Tuck = 6f, DiscDown = 45f, Top = 24f, Foot = 2f, MaxRoom = 108f;
     internal static float Block => DiscUp + DiscDown;
     // the lowest pitch whose lines are a block apart (no man's words meet the disc of the line under him)
     internal static float PitchNeed => Top + DiscDown + Foot + 5 * Block;
@@ -114,24 +114,19 @@ internal static class OppPlan
     // three), each only where there is a figure yet. Is: the man of the eleven it is (-1: not in it, and not marked).
     internal enum Lead { Goals, Assists, Rating }
 
-    // Under a key man's name, in one line of `width` at 11: all he leads in, else shorter words, else the first of them
-    // (his tooltip has all).
-    internal static string Leads(IReadOnlyList<(Lead What, double Value)> of, float width)
+    // Under a key man's name, in one line of `width`: all he leads in, else shorter words, else the first of them (his
+    // tooltip has all); at 11, or 10 before words are lost.
+    internal static (string Text, float Size) Leads(IReadOnlyList<(Lead What, double Value)> of, float width)
     {
-        if (of == null || of.Count == 0) return "";
+        if (of == null || of.Count == 0) return ("", 11f);
         string One((Lead What, double Value) l, bool brief) => l.What switch
         {
             Lead.Goals => $"{l.Value:0} {(brief ? "gls" : l.Value == 1 ? "goal" : "goals")}",
             Lead.Assists => $"{l.Value:0} {(brief ? "ast" : l.Value == 1 ? "assist" : "assists")}",
             _ => l.Value.ToString("0.00", CultureInfo.InvariantCulture) + (brief ? "" : " rating"),
         };
-        bool Fits(string t) => t.Length * 0.6f * 11f <= width;
-        foreach (var brief in new[] { false, true })
-        {
-            string t = string.Join(", ", of.Select(l => One(l, brief)));
-            if (Fits(t)) return t;
-        }
-        return One(of[0], false);
+        string All(bool brief) => string.Join(", ", of.Select(l => One(l, brief)));
+        return Fit(width, All(false), All(true), One(of[0], false), One(of[0], true));
     }
 
     // ---- what each of the others leads them in, or his own best (Nathan 23 Dec 00:29: "Show what each player leads in, with
@@ -190,8 +185,8 @@ internal static class OppPlan
         ["xG"] = ("Most xG", "Most xG", "xG", "xG"), ["Sh"] = ("Most shots", "Most shots", "Shots", "Shots"), ["xA"] = ("Most xA", "Most xA", "xA", "xA"),
         ["KP"] = ("Most key passes", "Most KP", "Key passes", "KP"), ["Cr"] = ("Most crosses", "Most crs", "Crosses", "Crs"),
         ["Prog"] = ("Most prog. passes", "Most prog.", "Prog. passes", "Prog."), ["Drb"] = ("Most dribbles", "Most drb", "Dribbles", "Drb"),
-        ["Pas"] = ("Most passes", "Most pass.", "Passes", "Pass."), ["Pas%"] = ("Best pass %", "Best pas %", "Pass %", "Pas %"),
-        ["Press"] = ("Most pressures", "Most press.", "Pressures", "Press"), ["PossW"] = ("Most poss. won", "Most poss.", "Poss. won", "Poss."),
+        ["Pas"] = ("Most passes", "Most pass.", "Passes", "Pass."), ["Pas%"] = ("Best pass %", "Best pas%", "Pass %", "Pas%"),
+        ["Press"] = ("Most pressures", "Most press", "Pressures", "Press"), ["PossW"] = ("Most poss. won", "Most poss.", "Poss. won", "Poss."),
         ["Tck"] = ("Most tackles", "Most tck", "Tackles", "Tck"), ["Int"] = ("Most interceptions", "Most int.", "Interceptions", "Int."),
         ["Hdr"] = ("Most headers", "Most hdrs", "Headers won", "Hdrs"), ["Hdr%"] = ("Best header %", "Best hdr %", "Header %", "Hdr %"),
         ["xGP"] = ("Most xG prevented", "Most xGP", "xG prevented", "xGP"), ["Sv%"] = ("Best save %", "Best sv %", "Save %", "Sv %"),
@@ -207,12 +202,12 @@ internal static class OppPlan
 
     // The line under a man in `width`: in full at 11, else at 10, else in short words
     internal static (string Text, float Size) LeadLine(string key, string label, float width) { var w = Say(key, label); return Fit(width, w.Lead, w.LeadShort); }
-    internal static (string Text, float Size) BestLine(string key, string label, int pct, float width) { var w = Say(key, label); return Fit(width, $"{w.Own} {Nth(pct)}", $"{w.OwnShort} {Nth(pct)}"); }
-    private static (string, float) Fit(float width, params string[] said)
+    internal static (string Text, float Size) BestLine(string key, string label, int pct, float width) { var w = Say(key, label); return Fit(width, $"{w.Own} {Nth(Math.Min(99, pct))}", $"{w.OwnShort} {Nth(Math.Min(99, pct))}"); }
+    internal static (string Text, float Size) Fit(float width, params string[] said)
     {
         foreach (var t in said)
-            foreach (var (z, per) in new[] { (11f, 0.6f), (10f, 0.58f) })
-                if (t.Length * per * z <= width) return (t, z);
+            foreach (float z in new[] { 11f, 10f })
+                if (Sheet.Wide(t, z) <= width) return (t, z);
         return (said[^1], 10f);
     }
 
@@ -240,8 +235,9 @@ internal static class OppPlan
     internal sealed class Man
     {
         public float X, Y;      // the disc's centre, in the pitch's units
-        public float Room;      // the width his name and position have, centred on LabelX
-        public float LabelX;    // as X, kept inside the pitch
+        public float LabelX;    // the middle of his words: X, or beside it where his name needs the room there
+        public float Room;      // the width his words have
+        public float Size;      // his name's size: all of it fits in Room at that
     }
 
     // the step between lines for a pitch h high: the strikers' disc Top down, the keeper's block Foot above the bottom
@@ -251,7 +247,7 @@ internal static class OppPlan
     private static readonly int[] Level = { 5, 4, 3, 3, 2, 1, 0 };
     private static readonly float[] Lift = { 0, 8, 6, 0, 6, 6, 0 };
 
-    internal static List<Man> LineUp(IReadOnlyList<int> masks, float w, float h, IReadOnlyList<float> needs = null)
+    internal static List<Man> LineUp(IReadOnlyList<int> masks, float w, float h, IReadOnlyList<string> names = null)
     {
         int n = masks.Count;
         var men = new List<Man>(n);
@@ -280,41 +276,104 @@ internal static class OppPlan
             foreach (var i in wide)
             {
                 men[i].X = (0.5f + line[i].Side * (m >= 3 ? 0.4f : 0.39f)) * w;   // five abreast: evenly, so each has the same room
-                men[i].Y = Top + Level[row] * step - Lift[row];
+                men[i].Y = Top + Level[row] * step - (m >= 3 ? 0f : Lift[row]);   // and on their line, so names may use the room under a neighbour's picture
             }
         }
         // anyone FM gave no position: in the middle (the page shows no pitch unless all eleven have one)
         for (int i = 0; i < n; i++) if (line[i].Row < 0) { men[i].X = w / 2; men[i].Y = h / 2; }
-        // each name as wide as it can be without meeting another man's block
+        foreach (var m in men) m.X = Math.Min(m.X, w - IconEnd - 1f);   // his hover icon inside the pitch
+        Write(men, w, names);
+        return men;
+    }
+
+    // Where each man's words go, and how large his name. A name is never cut (Nathan 23 Dec 00:32: "names should never appear
+    // cut off"): it takes the room its neighbours leave, to either side, and only then the names of that line are a little
+    // smaller, each as large as still fits. Every man has room for the line under his name (LineRoom).
+    private const float WordsTop = Disc / 2 + WordsGap, Between = 3f, IconHalf = 11f, IconEnd = Disc / 2 + 22f;
+    internal const float NameMost = 12f, NameStep = 0.5f, LineRoom = 62f, NameLine = 18f;   // NameLine: a name's line whatever its size, so a row's lines stand level
+    private static void Write(List<Man> men, float w, IReadOnlyList<string> names)
+    {
+        int n = men.Count;
+        var lo = new float[n]; var hi = new float[n];
+        // how far his words may reach: the pitch's edges, and any picture or hover icon that stands at their height
         for (int i = 0; i < n; i++)
         {
-            float room = MaxRoom;
+            lo[i] = 1f; hi[i] = w - 1f;
             for (int j = 0; j < n; j++)
             {
-                // blocks that share a height: the two names, each centred on its man, half each of the room between them
-                if (j == i || Math.Abs(men[j].Y - men[i].Y) >= Block) continue;
-                room = Math.Min(room, Math.Abs(men[j].X - men[i].X) - 2f);
+                if (j == i) continue;
+                bool At(float half) => Math.Min(men[i].Y + DiscDown, men[j].Y + half) - Math.Max(men[i].Y + WordsTop, men[j].Y - half) > 1f;
+                if (men[j].X > men[i].X) { if (At(DiscUp)) hi[i] = Math.Min(hi[i], men[j].X - DiscUp - 1f); }
+                else if (At(IconHalf)) lo[i] = Math.Max(lo[i], men[j].X + IconEnd + 1f);
+                else if (At(DiscUp)) lo[i] = Math.Max(lo[i], men[j].X + DiscUp + 1f);
             }
-            men[i].Room = Math.Max(MinRoom, room);
         }
-        // the words centred under their man, moved in from the pitch's edge only as far as they need (needs: how wide each
-        // man's words are; as wide as may be where not known)
-        for (int i = 0; i < n; i++)
+        var left = Enumerable.Range(0, n).ToList();
+        while (left.Count > 0)
         {
-            var m = men[i];
-            float half = Math.Min(m.Room, needs != null && i < needs.Count ? Math.Max(MinRoom, needs[i]) : MaxRoom) / 2;
-            m.LabelX = Math.Clamp(m.X, half + 1f, Math.Max(half + 1f, w - half - 1f));
-            m.Room = Math.Min(m.Room, 2 * Math.Min(m.LabelX, w - m.LabelX) - 2f);
+            // the men whose words are side by side
+            var g = new List<int> { left[0] };
+            left.RemoveAt(0);
+            for (int k = 0; k < g.Count; k++)
+                foreach (int j in left.Where(j => Math.Abs(men[j].Y - men[g[k]].Y) < DiscDown - WordsTop).ToList()) { g.Add(j); left.Remove(j); }
+            Side(men, g.OrderBy(i => men[i].X).ToList(), lo, hi, names);
         }
-        // a name kept inside the pitch moved towards its neighbour: both give up what they would share
-        for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
+    }
+
+    // One line's words, from the left
+    private static void Side(List<Man> men, List<int> g, float[] lo, float[] hi, IReadOnlyList<string> names)
+    {
+        int n = g.Count;
+        var need = new float[n]; var first = new float[n]; var last = new float[n]; var c = new float[n];
+        void Need(int k, float size)
+        {
+            men[g[k]].Size = size;
+            need[k] = Math.Max(LineRoom, names != null && g[k] < names.Count ? Sheet.Wide(names[g[k]], size, true) : 0f);
+        }
+        float Apart(int k) => (need[k] + need[k + 1]) / 2 + Between;   // the middles of k and the next
+        // the furthest left and right each may stand with the others beside him; false: no room for all
+        bool Fits()
+        {
+            for (int k = 0; k < n; k++) first[k] = Math.Max(lo[g[k]] + need[k] / 2, k > 0 ? first[k - 1] + Apart(k - 1) : 0f);
+            for (int k = n - 1; k >= 0; k--) last[k] = Math.Min(hi[g[k]] - need[k] / 2, k < n - 1 ? last[k + 1] - Apart(k) : float.MaxValue);
+            for (int k = 0; k < n; k++) if (first[k] > last[k] + 0.01f) return false;
+            return true;
+        }
+        float size = NameMost;
+        for (int k = 0; k < n; k++) Need(k, size);
+        while (!Fits() && size > 5f) { size -= NameStep; for (int k = 0; k < n; k++) Need(k, size); }
+        for (bool more = size < NameMost; more;)
+        {
+            more = false;
+            for (int k = 0; k < n; k++)
             {
-                if (Math.Abs(men[j].Y - men[i].Y) >= Block) continue;
-                float over = (men[i].Room + men[j].Room) / 2 + 2f - Math.Abs(men[j].LabelX - men[i].LabelX);
-                if (over > 0) { men[i].Room = Math.Max(MinRoom, men[i].Room - over); men[j].Room = Math.Max(MinRoom, men[j].Room - over); }
+                float was = men[g[k]].Size;
+                if (was >= NameMost) continue;
+                Need(k, was + NameStep);
+                if (Fits()) more = true; else Need(k, was);
             }
-        return men;
+        }
+        Fits();
+        // each under his man, two that would meet moved apart evenly
+        for (int k = 0; k < n; k++) c[k] = Math.Clamp(men[g[k]].X, first[k], Math.Max(first[k], last[k]));
+        for (int t = 0; t < 24; t++)
+            for (int k = 0; k + 1 < n; k++)
+            {
+                float over = Apart(k) - (c[k + 1] - c[k]);
+                if (over <= 0) continue;
+                c[k] = Math.Clamp(c[k] - over / 2, first[k], Math.Max(first[k], last[k]));
+                c[k + 1] = Math.Clamp(c[k + 1] + over / 2, first[k + 1], Math.Max(first[k + 1], last[k + 1]));
+            }
+        for (int k = 0; k < n; k++) c[k] = Math.Clamp(c[k], Math.Max(first[k], k > 0 ? c[k - 1] + Apart(k - 1) : 0f), Math.Max(Math.Max(first[k], last[k]), k > 0 ? c[k - 1] + Apart(k - 1) : 0f));
+        // what is still free beside them is theirs too, half each (the line under the name)
+        for (int k = 0; k < n; k++)
+        {
+            float half = Math.Min(MaxRoom / 2, Math.Min(c[k] - lo[g[k]], hi[g[k]] - c[k]));
+            if (k > 0) half = Math.Min(half, need[k] / 2 + (c[k] - c[k - 1] - Apart(k - 1)) / 2);
+            if (k + 1 < n) half = Math.Min(half, need[k] / 2 + (c[k + 1] - c[k] - Apart(k)) / 2);
+            men[g[k]].LabelX = c[k];
+            men[g[k]].Room = Math.Max(need[k], 2 * half);
+        }
     }
 
     // "Doubtful: van de Beld (partially torn groin)": the eleven's doubts on one line at 12 (11 where needed), with what

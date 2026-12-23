@@ -322,6 +322,7 @@ internal static class ManagerPage
 
         private void Start()
         {
+            SaveCheck.Manager(Src);
             _keep.Add(_human); _keep.Add(_humanTeam);
             try { _scope = ScopeWith(null); } catch (Exception e) { Note("asked without FM's contexts: " + Hover.FirstLine(e.Message)); _scope = default; }
             Req(Src, "UniqueId", v =>

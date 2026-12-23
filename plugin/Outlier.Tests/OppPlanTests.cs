@@ -269,7 +269,7 @@ public class OppPlanTests
     // beside the main page list: the column is 5 cells wide (394.4)
     [Theory]
     [MemberData(nameof(Formations))]
-    public void LineUp_in_five_cells_has_no_two_men_meeting(string name, int[] masks) => Clear(name, masks, 394.4f - 2 * 14f - 2f, 55f);
+    public void LineUp_in_five_cells_has_no_two_men_meeting(string name, int[] masks) => Clear(name, masks, 394.4f - 2 * 14f - 2f, OppPlan.LineRoom);
 
     [Theory]
     [InlineData(364.4f)]
@@ -281,23 +281,57 @@ public class OppPlanTests
     public void A_name_stands_under_its_man_where_it_fits()
     {
         var masks = new[] { GK, DR, DC | R, DC | L, DL, DM, MC | R, MC | L, AMC, ST | R, ST | L };
-        var men = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => 65f).ToList());   // "Castillo" at 12
-        foreach (var m in men) Assert.Equal(m.X, m.LabelX, 0.01f);
-        var wide = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => 106f).ToList());
+        var men = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => "Castillo").ToList());
+        foreach (var m in men) { Assert.Equal(m.X, m.LabelX, 0.01f); Assert.Equal(12f, m.Size); }
+        // a long one at the edge moves in, no more than it must
+        var names = masks.Select(_ => "Smit").ToList(); names[4] = "Oosterwolder";
+        var wide = OppPlan.LineUp(masks, 368f, PH, names);
         Assert.True(wide[4].LabelX > wide[4].X && wide[4].LabelX - wide[4].Room / 2 >= 0);
+        Assert.Equal(12f, wide[4].Size);
+    }
+
+    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    private static readonly string[] Long = { "Vandenbroucke", "van de Beld", "Oosterwolde", "Zimmermann", "Hooijdonk-Smits" };
+    [Theory]
+    [MemberData(nameof(Formations))]
+    public void A_name_is_never_cut(string name, int[] masks)
+    {
+        foreach (float w in new[] { PW, 364.4f, 340f })
+            for (int turn = 0; turn < 5; turn++)
+            {
+                var all = masks.Select((_, i) => Long[(i + turn) % 5]).ToList();
+                // everyone long: whole, a line of five down to 8
+                Whole(name, OppPlan.LineUp(masks, w, PH, all), all, 7.5f, w);
+                // one long name among usual ones: hardly smaller (the narrowest column, five abreast: 7.5)
+                for (int one = 0; one < 11; one++)
+                {
+                    var few = masks.Select((_, i) => i == one ? Long[turn] : new[] { "Koster", "Thiago", "Strika", "Onuoha", "Castillo" }[i % 5]).ToList();
+                    Whole(name, OppPlan.LineUp(masks, w, PH, few), few, w < 360f ? 7.5f : 10f, w);
+                }
+            }
+    }
+
+    private static void Whole(string name, List<OppPlan.Man> men, List<string> names, float least, float w)
+    {
+        for (int i = 0; i < men.Count; i++)
+        {
+            Assert.True(Sheet.Wide(names[i], men[i].Size, true) <= men[i].Room + 0.01f, $"{name} at {w}: {names[i]} is wider than {men[i].Room:0} at {men[i].Size}");
+            Assert.True(men[i].Size >= least, $"{name} at {w}: {names[i]} at {men[i].Size}");
+        }
+        Apart(name, men, w);
     }
 
     [Fact]
     public void Leads_says_what_he_leads_in_on_one_line()
     {
         var g = (OppPlan.Lead.Goals, 5d); var a = (OppPlan.Lead.Assists, 3d); var r = (OppPlan.Lead.Rating, 7.23);
-        Assert.Equal("5 goals", OppPlan.Leads(new[] { g }, 90f));
-        Assert.Equal("1 goal", OppPlan.Leads(new[] { (OppPlan.Lead.Goals, 1d) }, 90f));
-        Assert.Equal("7.23 rating", OppPlan.Leads(new[] { r }, 90f));
-        Assert.Equal("5 goals, 3 assists", OppPlan.Leads(new[] { g, a }, 130f));
-        Assert.Equal("5 gls, 3 ast", OppPlan.Leads(new[] { g, a }, 90f));
-        Assert.Equal("5 goals", OppPlan.Leads(new[] { g, a, r }, 90f));
-        Assert.Equal("", OppPlan.Leads(new (OppPlan.Lead, double)[0], 90f));
+        Assert.Equal("5 goals", OppPlan.Leads(new[] { g }, 90f).Text);
+        Assert.Equal("1 goal", OppPlan.Leads(new[] { (OppPlan.Lead.Goals, 1d) }, 90f).Text);
+        Assert.Equal("7.23 rating", OppPlan.Leads(new[] { r }, 90f).Text);
+        Assert.Equal("5 goals, 3 assists", OppPlan.Leads(new[] { g, a }, 130f).Text);
+        Assert.Equal("5 gls, 3 ast", OppPlan.Leads(new[] { g, a }, 90f).Text);
+        Assert.Equal("5 goals", OppPlan.Leads(new[] { g, a, r }, 90f).Text);
+        Assert.Equal("", OppPlan.Leads(new (OppPlan.Lead, double)[0], 90f).Text);
     }
 
     [Fact]
@@ -316,14 +350,20 @@ public class OppPlanTests
     {
         var men = OppPlan.LineUp(masks, PW, PH);
         Assert.True(OppPlan.Step(PH) >= OppPlan.Block, $"{name}: lines {OppPlan.Step(PH):0.0} apart");
+        foreach (var m in men) Assert.True(m.Room >= least, $"{name}: {m.Room:0} for a man's words");
+        Apart(name, men, PW);
+    }
+
+    // no man's picture, hover icon or words on another's
+    private static void Apart(string name, List<OppPlan.Man> men, float PW)
+    {
         var boxes = new List<(int Man, float X0, float Y0, float X1, float Y1)>();
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i];
             boxes.Add((i, m.X - OppPlan.DiscUp, m.Y - OppPlan.DiscUp, m.X + OppPlan.DiscUp, m.Y + OppPlan.DiscUp));
             boxes.Add((i, m.X + OppPlan.Disc / 2 + 4f, m.Y - 11f, m.X + OppPlan.Disc / 2 + 22f, m.Y + 11f));   // FM's hover icon
-            boxes.Add((i, m.LabelX - m.Room / 2, m.Y + OppPlan.Disc / 2 + OppPlan.WordsGap, m.LabelX + m.Room / 2, m.Y + OppPlan.DiscDown));
-            Assert.True(m.Room >= least, $"{name}: man {i} has {m.Room:0} for his name");
+            boxes.Add((i, m.LabelX - m.Room / 2, m.Y + OppPlan.DiscUp, m.LabelX + m.Room / 2, m.Y + OppPlan.DiscDown));
         }
         foreach (var b in boxes)
         {
@@ -417,7 +457,7 @@ public class OppPlanTests
         Assert.Equal("Most widgets", OppPlan.LeadLine("New", "Widgets", 108f).Text);   // a measure added to League later
     }
 
-    // every measure of League's, lead or best, has words that fit the narrowest man of a common formation (69 units)
+    // every measure of League's, lead or best, has words that fit the narrowest man of a common formation (LineRoom)
     [Fact]
     public void Line_fits_the_narrowest_room_for_every_measure()
     {
@@ -429,9 +469,9 @@ public class OppPlanTests
         foreach (var k in keys)
         {
             Assert.True(OppPlan.Words.ContainsKey(k), k + " has no words");
-            foreach (var room in new[] { 69f, 80f, 108f })
+            foreach (var room in new[] { OppPlan.LineRoom, 80f, 108f })
                 foreach (var (t, z) in new[] { OppPlan.LeadLine(k, "", room), OppPlan.BestLine(k, "", 100, room) })
-                    Assert.True(t.Length * (z == 11f ? 0.6f : 0.58f) * z <= room, $"{t} at {z} in {room}");
+                    Assert.True(Sheet.Wide(t, z) <= room, $"{t} at {z} in {room}");
         }
     }
 

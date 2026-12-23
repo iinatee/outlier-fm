@@ -124,7 +124,7 @@ internal static class MatchLoadFade
             Youth.NewSave();
             Contracts.NewSave();
             TransferHistory.NewSave();
-            ClubOurs.NewSave(); ClubPage.NewSave(); ClubHistory.NewSave(); RecruitPages.NewSave();   // 0.10.15
+            ClubOurs.NewSave(); ClubPage.NewSave(); ClubHistory.NewSave(); SaveCheck.NewSave(); RecruitPages.NewSave();   // 0.10.15
             ManagerPage.NewSave();   // 0.10.15
             RecruitData.NewSave();   // 0.10.15
             FinanceWages.NewSave();   // 0.10.15
@@ -133,6 +133,7 @@ internal static class MatchLoadFade
             CompPage.NewSave();
             TacticCheck.NewSave();   // 0.10.21
             OppShape.NewSave();   // 0.10.23
+            PitchNames.NewSave();   // 0.10.23
             Faces.NewSave(opened);
         }
         catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }

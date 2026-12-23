@@ -1,13 +1,13 @@
 """Lint for the talks' layouts in negotiation.py (no bundles needed): every tile pinned, no overlap, the page full at
 3440 x 1440 (23 columns by 10 rows beside the talks panel, seen in the dumps of 21 Dec 2026)."""
 import copy
-import os, sys
+import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import negotiation as N
 
 COLUMNS, ROWS = 21, 10   # beside the talks panel and the main page list
-PLANS = {'terms': N.CONTRACT_PLAN, 'promises': N.PROMISES_PLAN, 'transfer': N.TRANSFER_PLAN}   # a staff member's terms use the first
+PLANS = {'terms': N.CONTRACT_PLAN, 'staff': N.STAFF_PLAN, 'promises': N.PROMISES_PLAN, 'transfer': N.TRANSFER_PLAN}
 
 
 def test_plans_fill_the_page_without_overlap():
@@ -56,25 +56,37 @@ def test_an_unknown_layout_is_left_alone(capsys):
     assert ctx.objs['first'].tree == before and 'SKIP' in capsys.readouterr().out
 
 
+def _sheet():
+    return open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin/outlier/styles/negotiation.uss')).read()
+
+
 def _height(sheet, selector):
-    import re
-    return float(re.search(re.escape(selector) + r' \{ height: (\d+)px; \}', sheet).group(1))
+    return float(re.search(r'^' + re.escape(selector) + r' \{ height: (\d+)px;', sheet, re.M).group(1))
 
 
 def test_the_skin_keeps_whole_rows_for_the_squad_table():
-    """the plugin fills the place by its height (TalksRule.Rows: a line, 36 for the title, 24 for the labels, 33 a row); some
-    is left under the last row, so it doesn't touch the foot"""
-    sheet = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin/outlier/styles/negotiation.uss')).read()
-    for selector, rows in (('.olr-neg-squad-transfer', 4), ('.olr-neg-squad-contract', 3), ('#contract-promises-visible .olr-neg-squad', 6)):
+    """the plugin fills the place by its height (TalksRule.Rows: a line, 36 for the title, 24 for the labels, 33 a row). A row has
+    room of its own under the picture, so the last one doesn't touch the foot."""
+    sheet = _sheet()
+    for selector, rows in (('.olr-neg-squad-transfer', 4), ('.olr-neg-squad-contract', 5)):
         room = _height(sheet, selector) - 1 - 36 - 24
-        assert int(room // 33) == rows and 4 <= room - rows * 33 <= 16, selector
+        assert int(room // 33) == rows and room - rows * 33 <= 16, selector
 
 
 def test_a_loan_shows_without_scrolling():
     """14 rows, two headings with their button (32 + 7), two lines with 9 on both sides: against the page (801) without its
-    bar, its two buttons and its foot. Measured in FM's own layout on 22 Dec 2026: 618 of 625."""
-    sheet = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin/outlier/styles/negotiation.uss')).read()
-    row = _height(sheet, '#loan-offer-scroll #frames-contract-terms')
+    bar, its two buttons and its foot. Measured in FM's own layout on 23 Dec 2026: 596 of 639."""
+    sheet = _sheet()
+    row = _height(sheet, '.olr-neg-on .olr-nf-row.olr-nf-row')
+    bar = _height(sheet, '.olr-neg-on .frames-terms-block-top-bar.frames-terms-block-top-bar.frames-terms-block-top-bar')
     assert '#loan-options-template #clauses-frame { margin-bottom: 0; }' in sheet
-    assert 14 * row + 2 * 39 + 2 * 19 <= 801 - 68 - 50 - 58
-    assert 'height: 50px' in sheet.split('#offer-type-buttons-frame {')[1].split('}')[0] and 'height: 58px' in sheet.split('#ContainerActions {')[1].split('}')[0]
+    assert 14 * row + 2 * 39 + 2 * 19 <= 801 - bar - _height(sheet, '.olr-neg-on #offer-type-buttons-frame') - _height(sheet, '.olr-neg-on #ContainerActions')
+
+
+def test_every_class_in_the_sheet_is_given_to_something():
+    """a rule for a class that nothing carries costs FM time and does nothing"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    given = open(os.path.join(root, 'negotiation.py')).read() + ''.join(f"'olr-nf-{k}'" for plan in N.TERMS.values() for k in plan) \
+        + ''.join(f"'olr-np-{k}'" for k in ('first', 'mid', 'last')) + open(os.path.join(root, 'plugin/Outlier/Negotiation.cs')).read()
+    used = set(re.findall(r'\.(olr-n[a-z]+-[\w-]+)', re.sub(r'/\*.*?\*/', '', _sheet(), flags=re.S)))
+    assert used and not {c for c in used if f"'{c}'" not in given and f'"{c}"' not in given}
