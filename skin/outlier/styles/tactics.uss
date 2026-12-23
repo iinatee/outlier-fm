@@ -173,3 +173,13 @@
     border-color: #FFFFFF;
     background-color: rgba(255, 255, 255, 0.16);
 }
+
+/* Done, beside Cancel */
+.olr-yes.olr-yes.olr-yes {
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
+}
+
+.olr-yes.olr-yes.olr-yes:hover {
+    background-color: #44719F;
+}

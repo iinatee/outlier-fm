@@ -802,8 +802,8 @@ def ways_out(p, head):
     Done keeps what was chosen, as the screen behind does: FM's own message for "close this card". Cancel puts everything back first:
     CardCancel.cs does that, and shows the button, so that without the plugin there is no button that does nothing."""
     size = dict(width=96.0, height=30.0, flex_shrink=0, align_items='center', justify_content='center')
-    for name, words_, message, look in (('OlrCancel', 'Cancel', b'', 'buttons-controls-pc-default'), ('OlrDone', 'Done', CLOSE, 'buttons-controls-pc-default--active-true')):
-        b = p.button(head, name, message, [look], **size, **outset(margin_left=10.0), **inset(0.0), **(dict(visibility='hidden') if not message else {}))
+    for name, words_, message, look in (('OlrCancel', 'Cancel', b'', []), ('OlrDone', 'Done', CLOSE, ['olr-yes'])):
+        b = p.button(head, name, message, ['buttons-controls-pc-default--active-true', *look], **size, **outset(margin_left=10.0), **inset(0.0), **(dict(visibility='hidden') if not message else {}))
         p.words(b, words_, ['body-md-strong', 'global-text-primary', 'sitext-hover-cursor'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
 
 
