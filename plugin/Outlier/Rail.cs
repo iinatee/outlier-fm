@@ -360,10 +360,12 @@ internal static class Rail
     internal static bool Press(string button) => Submit(_rail?.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail?.Q(button, (string)null));
 
     // Presses a tab of the open main page: the one of this name, else (the game in another language) the one at this place (-1: none).
-    internal static bool PressTab(string name, int at)
+    internal static bool PressTab(string name, int at) => Submit(TabOf(name, at));
+    internal static bool HasTab(string name, int at) => TabOf(name, at) != null;
+    private static VisualElement TabOf(string name, int at)
     {
         _tabs ??= _bar?.Q("SecondaryTabsList", (string)null);
-        if (_tabs == null) return false;
+        if (_tabs == null) return null;
         var all = new List<VisualElement>(); VisualElement hit = null;
         _tabs.Query(null, "olr-nav-sub").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
         {
@@ -371,7 +373,7 @@ internal static class Rail
             all.Add(e);
             if (e.Q(null, "secondary-navigation-tab-text")?.TryCast<TextElement>()?.text?.StartsWith(name, StringComparison.Ordinal) == true) hit ??= e;
         }));
-        return Submit(hit ?? (at >= 0 && at < all.Count ? all[at] : null));
+        return hit ?? (at >= 0 && at < all.Count ? all[at] : null);
     }
 
     private static bool Submit(VisualElement part)
