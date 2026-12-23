@@ -19,6 +19,8 @@ internal sealed class CompRow
 {
     public int Pos, Zone; public sbyte Move; public Named Team = new(); public bool Ours;
     public string Played = "", Won = "", Drawn = "", Lost = "", For = "", Against = "", Diff = "", Points = "";
+    // the table's own page alone (CompTablePlan): the team's country and its three letters, FM's letter for what is decided, the last results, and the team's figures
+    public Named Nation = new() { Kind = 3 }; public string Code = "", Fate = "", Form = ""; public double Xg = double.NaN, Xga = double.NaN, Ball = double.NaN;
 }
 internal sealed class CompZone { public int Id; public string Name = ""; }
 
@@ -116,13 +118,13 @@ internal static class CompSitePlan
         while (Wide(s, z, bold) > w && z > 7) z -= 0.5f;
         return (s, z);
     }
-    private static void Club(Bx p, float x, float mid, float w, Named n, float size, bool ours, sbyte align = -1, uint ink = Txt, bool bold = false)
+    internal static void Club(Bx p, float x, float mid, float w, Named n, float size, bool ours, sbyte align = -1, uint ink = Txt, bool bold = false)
     {
         if (!n.Is) return;
         var (s, z) = NameFor(n, w, size, ours || bold);
         T(p, x, mid - z * 0.7f, w, s, z, ours ? OurTeam : ink, ours || bold, align, n);
     }
-    private static Bx At(Bx p, float x, float mid, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1)
+    internal static Bx At(Bx p, float x, float mid, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1)
     {
         float z = size;
         while (Wide(s, z, bold) > w * 0.97f && z > 7) z -= 0.5f;
@@ -138,8 +140,8 @@ internal static class CompSitePlan
         var b = T(p, x, mid - z * 0.7f, w, said, z, ink, bold, align);
         if (said != s) { b.TipTitle = s; b.Tip = new(); }
     }
-    private static void Badge(Bx p, float x, float mid, float d, Named n) { if (n.Is) p.Add(new Bx { X = x, Y = mid - d / 2, W = d, H = d, Badge = n }); }
-    private static void None(Bx t, float w, float y, string s) => T(t, 16, y, w - 34, s, 14, Soft, false, 0);
+    internal static void Badge(Bx p, float x, float mid, float d, Named n) { if (n.Is) p.Add(new Bx { X = x, Y = mid - d / 2, W = d, H = d, Badge = n }); }
+    internal static void None(Bx t, float w, float y, string s) => T(t, 16, y, w - 34, s, 14, Soft, false, 0);
     private static void Under(Bx p, float x, float y, float w, string s, string aside)
     {
         float r = aside == "" ? 0 : Math.Min(w * 0.6f, Wide(aside, 12) + 4);
@@ -234,14 +236,14 @@ internal static class CompSitePlan
     }
 
     // up, down or where it was
-    private static void Moved(Bx b, float x, float mid, sbyte move)
+    internal static void Moved(Bx b, float x, float mid, sbyte move)
     {
         if (move == 0) { b.Add(new Bx { X = x, Y = mid - 1, W = 8, H = 2, Fill = Mute }); return; }
         b.Add(new Bx { X = x, Y = mid - 3, W = 8, H = 6, Sig = $"m{move}", Draw = p => p.Area(move > 0 ? new[] { 0f, 6, 4, 0, 8, 6 } : new[] { 0f, 0, 8, 0, 4, 6 }, move > 0 ? Win : Loss, 1) });
     }
 
     // What the colours at the left edge mean: those the table has, on one line, or two where there are many
-    private static void Legend(Bx t, CompFacts f, float y, float iw, float h)
+    internal static void Legend(Bx t, CompFacts f, float y, float iw, float h)
     {
         Hair(t, 0, y, iw, 0.12f);
         var has = f.Zones.Where(q => q.Name != "" && ZoneInk(q.Id) != null && f.Table.Any(r => r.Zone == q.Id)).ToList();
