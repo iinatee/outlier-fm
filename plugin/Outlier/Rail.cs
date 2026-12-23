@@ -126,6 +126,9 @@ internal static class Rail
         if (!_told) { _told = true; Out.Line("rail: the page list is up; pages start beside it"); }
     }
 
+    // Pages stand beside the list (olr-railed): not in matches, team selection and full-screen pages.
+    public static bool Beside => _on;
+
     private static bool Up(VisualElement e)
     {
         for (; e != null; e = e.hierarchy.parent) if (e.style.display == DisplayStyle.None) return false;

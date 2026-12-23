@@ -280,26 +280,9 @@
 }
 
 /* Data Hub pages start under the header (Nathan 23 Dec 00:17): FM puts its grid of whole rows in the middle of the page
-   (inline justify-content, which an auto margin outranks), so half of what is left over stood above it */
+   (inline justify-content, which an auto margin outranks), so half of what is left over stood above it. The rows themselves fill the page: RowFill.cs */
 #DataHubTabsContent #GridLayoutElementContent {
   margin-bottom: auto;
-}
-
-/* and the last block of a page takes most of what is then left under it: beside the list a page is 733 high, FM's 8 rows 664.
-   In px: FM's layout engine takes a percentage here as one of the block's own height */
-.olr-railed #DataHubTabsContent #TeamAnalyticsBlock,
-.olr-railed #DataHubTabsContent #PlayerAnalyticsBlock,
-.olr-railed #DataHubTabsContent #TeamReportExpectedFormation,
-.olr-railed #DataHubTabsContent #GoalAnalysis {
-  min-height: 700px;
-}
-
-.olr-railed #DataHubTabsContent #SetPieceDataInsights {
-  min-height: 372px;
-}
-
-.olr-railed #DataHubTabsContent .si-tile > BindingRemapper {
-  min-height: 100%;
 }
 
 /* its tabs start under the club's name, as Team Report's do; FM centres them (the colour key stays at the right) */
