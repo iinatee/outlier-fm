@@ -90,7 +90,7 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # with its foot written out, in place of that page.
 REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
-            'PlayerAbilityCellWithBorder': 3, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
+            'PlayerAbilityCellWithBorder': 5, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 455, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22}
 
