@@ -59,3 +59,14 @@ def test_the_recruitment_section_opens_on_outliers_pages():
     cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read()
     made = {N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN}
     assert set(re.findall(r'Rail\.Press\("(\w+)"\)', cs)) <= made
+
+
+def test_every_page_in_the_list_has_its_own_icon():
+    """Nathan, 23 Dec 00:28: "With icons". The picture hangs on the button's name; one that is missing leaves a gap, not an error"""
+    icons = dict(re.findall(r'#(\w+) \.olr-ico(?=[ ,])[^{]*\{ background-image: url\("(assets/olr-nav-[a-z]+\.png)"\); \}', CSS))
+    made = [N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN]
+    assert [b for b in made if b not in icons] == []
+    assert len({icons[b] for b in made}) == 19
+    for f in icons.values():
+        with open(os.path.join(ROOT, 'skin/outlier', f), 'rb') as h: head = h.read(24)
+        assert head[:4] == b'\x89PNG' and head[16:24] == (48).to_bytes(4, 'big') * 2       # three times its 16 units: sharp at 4K

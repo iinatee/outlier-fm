@@ -285,7 +285,8 @@ def _preload(ab, path_id, more):
 # the map's main page number. So a group's heading may not be a child of its own: it sits in one holder with the first button.
 
 MB, PB, SB, OB = 'MenuBar', 'PrimaryNavigationBar', 'SecondaryNavigationBar', 'OverviewTitleBar'
-TAB = 'navigation-tab-portal-default'
+TAB = 'navigation-tab-portal-default'                # what MenuBar calls its button
+PAGE_BUTTON = 'navigation-tab-portal-clubcolour'     # the template it is
 MARK_H = 20                          # a bookmark's row (FM's list places its rows by this, not by a stylesheet)
 KEEPS = {'Home': 'PortalButton', 'Squad': 'SquadButton', 'Tactics': 'ClubTacticsButton', 'Training': 'TrainingButton',
          'Targets': 'RecruitmentButton', 'Club': 'ClubButton'}      # FM's six, with their keyboard shortcuts
@@ -480,3 +481,16 @@ def club_header(ctx):
     if t.refs[up]['data']['m_FullTypeName'].rsplit('.', 1)[-1] != 'SIVisible': print('SKIP: club header has changed'); return None
     for c in ('align-self-stretch', 'align-items-center', 'row-direction-normal'): t.add_class(up, c)
     t.save(); return 'in one row'
+
+
+@patch(GLOBAL, 'Navigation: a place for an icon in each main page button')
+def page_icons(ctx):
+    """one element before the button's words; navigation.uss gives each page its picture (tools/nav-icons). Nathan, 23 Dec 00:28,
+    on the tidied list's drawing: "With icons". MenuBar calls its button navigation-tab-portal-default, but the GUID beside that
+    name is this template's (only MenuBar uses it)"""
+    if ctx.aspect != '21:9': return Unused("FM's own bars at 16:9")
+    t = ctx.tree(PAGE_BUTTON); frame = t.named('MainFrame') if t else []
+    if len(frame) != 1: print('SKIP: page icons: the button has changed', len(frame)); return None
+    icon, _sd = t.add_ve(frame[0], ['olr-ico'], '', 1763400401)
+    t.refs[frame[0]]['data']['m_Children'].insert(0, {'rid': icon}); t.save()
+    return 'one element'

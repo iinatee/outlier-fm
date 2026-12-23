@@ -89,13 +89,46 @@
 
 .olr-rail .portal-text.portal-text {
     -unity-font-definition: var(--body-md-family);
-    font-size: 15px;
+    font-size: 14.5px;
 }
 
 .olr-rail #DropdownStyleSetter,
 .olr-rail .navigation-chip.navigation-chip.navigation-chip {
     display: none;
 }
+
+/* a picture for each page (tools/nav-icons), grey until its page is open; the bookmarks have none, so that the two lists read apart */
+.olr-rail .olr-ico {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    flex-shrink: 0;
+    -unity-background-image-tint-color: var(--olr-muted);
+}
+
+.olr-rail .navigation-tab-portal-default-active-true .olr-ico {
+    -unity-background-image-tint-color: #CFE0F2;
+}
+
+#PortalButton .olr-ico { background-image: url("assets/olr-nav-home.png"); }
+#OlrMessagesButton .olr-ico { background-image: url("assets/olr-nav-messages.png"); }
+#OlrFixturesButton .olr-ico { background-image: url("assets/olr-nav-fixtures.png"); }
+#OlrCompetitionsButton .olr-ico { background-image: url("assets/olr-nav-competitions.png"); }
+#OlrNewsButton .olr-ico { background-image: url("assets/olr-nav-news.png"); }
+#SquadButton .olr-ico, #NationSquadButton .olr-ico { background-image: url("assets/olr-nav-squad.png"); }
+#ClubTacticsButton .olr-ico, #NationTacticsButton .olr-ico { background-image: url("assets/olr-nav-tactics.png"); }
+#TrainingButton .olr-ico, #NationTrainingButton .olr-ico { background-image: url("assets/olr-nav-training.png"); }
+#OlrDataHubButton .olr-ico { background-image: url("assets/olr-nav-datahub.png"); }
+#OlrYouthButton .olr-ico { background-image: url("assets/olr-nav-youth.png"); }
+#RecruitmentButton .olr-ico { background-image: url("assets/olr-nav-targets.png"); }
+#OlrPlayersButton .olr-ico, #NationalPoolButton .olr-ico { background-image: url("assets/olr-nav-players.png"); }
+#OlrScoutingButton .olr-ico { background-image: url("assets/olr-nav-scouting.png"); }
+#OlrPlannerButton .olr-ico { background-image: url("assets/olr-nav-planner.png"); }
+#OlrTransfersButton .olr-ico { background-image: url("assets/olr-nav-deals.png"); }
+#ClubButton .olr-ico, #NationButton .olr-ico { background-image: url("assets/olr-nav-club.png"); }
+#OlrFinancesButton .olr-ico { background-image: url("assets/olr-nav-finances.png"); }
+#OlrStaffButton .olr-ico { background-image: url("assets/olr-nav-staff.png"); }
+#OlrCareerButton .olr-ico { background-image: url("assets/olr-nav-career.png"); }
 
 /* ---- the bookmarks, under the main pages: FM's own list, its rows 20 high (navigation.py, MARK_H) */
 .olr-rail-marks {
@@ -139,12 +172,11 @@
 }
 
 .olr-rail #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
-    width: 22px;                   /* a small grey cog; the room round it can be clicked too */
-    height: 20px;
-    margin: 0 -4px 0 0;
+    width: 16px;                   /* a small grey cog, no box */
+    height: 16px;
+    margin: 0;
     padding: 0;
     background-color: rgba(0, 0, 0, 0);
-    background-size: 14px 14px;
     border-width: 0;
     -unity-background-image-tint-color: var(--olr-muted);
 }
