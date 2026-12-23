@@ -61,6 +61,8 @@
     <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
     <Compile Include="../Outlier/AskWatch.cs" Link="Plugin/AskWatch.cs" />
     <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
+    <Compile Include="../Outlier/CancelRule.cs" Link="Plugin/CancelRule.cs" />
+    <Compile Include="../Outlier/RolePathRule.cs" Link="Plugin/RolePathRule.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />

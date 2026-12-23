@@ -85,7 +85,7 @@ def test_the_rows_of_a_players_instructions_are_in_line():
     """each instruction has the height of three choices; a higher one (four choices, or a list of who) may only be the last of its column"""
     high = {tactics.P_WIDTH, tactics.P_TARGET}
     for _, numbers in tactics.THEMES + tactics.WITHOUT: assert not high & set(numbers[:-1])
-    room = tactics.PLAYER_HIGH - tactics.HEAD_HIGH + tactics.HEAD_UP - 20.0 - tactics.BAND - 24.0
+    room = tactics.PLAYER_HIGH - tactics.HEAD_HIGH + tactics.HEAD_UP - 20.0 - 10.0 - tactics.PHASE_HIGH - 24.0
     for _, numbers in tactics.THEMES: assert 35.0 + len(numbers) * tactics.SLOT + (len(numbers) - 1) * tactics.SLOT_GAP + (31.0 if numbers[-1] in high else 0.0) <= room
 
 
@@ -98,7 +98,21 @@ def test_each_side_of_the_game_has_its_own_colour():
     assert seen[0].keys() == seen[1].keys() and seen[0]['--olr-side'] != seen[1]['--olr-side']
 
 
-def test_the_way_out_of_our_cards():
-    """both cards have the class that makes FM's cross larger, and the button that sends FM's own message"""
+def test_the_ways_out_of_our_cards():
+    """Done sends FM's own message; Cancel stays unseen until the plugin is there to do it, and the plugin looks for what is in the templates"""
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
-    assert code.count("'olr-own-card'") == 2 and code.count('done(p, head)') == 3 and len(tactics.CLOSE) == 14
+    assert code.count('ways_out(p, head)') == 3 and len(tactics.CLOSE) == 14 and "visibility='hidden') if not message" in code
+    cancel = open(os.path.join(ROOT, 'plugin', 'Outlier', 'CardCancel.cs'), encoding='utf-8').read()
+    for name in set(re.findall(r'"(Olr\w+)"', cancel)): assert f"'{name}'" in code, name
+
+
+def test_the_role_animation_finds_its_place():
+    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read(); draws = open(os.path.join(ROOT, 'plugin', 'Outlier', 'RoleMap.cs'), encoding='utf-8').read()
+    for name in ('OlrRoleMap', 'OlrRoleList', 'OlrPlayerHead'): assert f"'{name}'" in code and f'"{name}"' in draws
+    assert abs(tactics.MAP_WIDE / tactics.MAP_HIGH - 296 / 456) < 0.001       # FM's proportions: the places are shares of its pitch
+
+
+def test_the_pencil_is_not_inside_a_button():
+    """0.14.0: a button of FM's cuts off what it holds at its edge, and the face's edge is round: half a pencil was left"""
+    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    assert "p.box(holder, 'OlrPencil'" in code and "p.box(r, 'OlrPencil'" not in code
