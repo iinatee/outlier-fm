@@ -30,6 +30,7 @@ IN = ('TacticsInPossessionTile_Phone_4x4', 'ace69e59062e5684cabbb3dffd7ef6fc')
 OUT = ('TacticsOutOfPossessionTile_Phone_4x4', '8fef667b5781b2c48819491d27fa45c6')
 HALF_ROW = ('TacticsTeamShapeCard_Phone', 'ee6ae0e42ee0b164886258f8e2b2cfee')
 PRESS_ROW = ('TacticsOutOfPossessionCard_Phone', '4134a22432641e548852b0a3603f358e')
+WIDE_ROW = ('OnThePitchSetPieceRoutineBar-phone', 'afe9dd55d15f33c49af6360b8e87b002')
 THIRD_ROW = ('TacticsTeamShapeTile_Phone', '608f855d89ae2954f85b11b0cad58143')
 LINE_ROW = ('TacticalPlannerCollapsablePitchesPhoneLandscape', '77c23f46d6a151744a1d4bcb8f148525')
 PAIR_ROW = ('TacticsInstructionsInPossessionTile_Phone_4x4', '10eddc65262b39d4db26941e384c6a2c')
@@ -430,6 +431,16 @@ def named(p, s, picture=(58.0, 44.0), space=8.0, key=None, **style):
     room = p.box(head, 'OlrNamed', **EVEN); title(p, room, wrap=True); return head
 
 
+WORDS_SIDE = 9.0                              # beside the words of a choice as wide as its words, with the 3 of tactics.uss
+
+
+@wide('Team instructions: a choice next to others, as wide as its words')
+def wide_row(ctx):
+    p, root, name = row_of(ctx, WIDE_ROW, 1791023000, 'TeamInstructionExtraOption', OPTION + 'Name')
+    p.style.put(root, padding_left=WORDS_SIDE - 3.0, padding_right=WORDS_SIDE - 3.0)
+    name(root, text_align='middle-center', font_style='normal'); p.save(); return f'{WORDS_SIDE:.0f} beside its words'
+
+
 def set_here(p, parent, number, name='OlrPart'):
     """an instruction written where it stands"""
     first = p.setter(parent, name, ID=number); p.style.put(first, flex_shrink=0); return in_scope(p, first)
@@ -542,7 +553,7 @@ def in_panel(ctx):
     column(p, page, 'Final Third', COLUMN, 18.0, these(listed, PATIENCE, SHOTS, CROSSING, DRIBBLING))
     column(p, page, 'Progression', COLUMN, 18.0, [through, overlaps, underlaps, *these(listed, RECEPTION)])
     column(p, page, 'Buildup', COLUMN, 16.0, [*these(listed, BUILD_UP, GOAL_KICKS, GK_SPEED), keeper])
-    column(p, page, 'Overview', OVERVIEW, 30.0, [*these(steps, DIRECTNESS, TEMPO, WIDTH), *these(words, ATTACK_CHANGE, FREEDOM, TIME), *these(words, SET_PIECES, row=HALF_ROW)], last=True)
+    column(p, page, 'Overview', OVERVIEW, 30.0, [*these(steps, DIRECTNESS, TEMPO, WIDTH), *these(words, ATTACK_CHANGE), *these(words, FREEDOM, row=WIDE_ROW), *these(words, TIME), *these(words, SET_PIECES, row=HALF_ROW)], last=True)
     p.save(); return '18 instructions'
 
 
