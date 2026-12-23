@@ -807,37 +807,6 @@ internal static class Picker
         return 6;
     }
 
-    // Open play from the back to the front of the pitch; the first key that the visual's subject contains wins
-    // (so the longer keys come before the shorter ones they contain).
-    private static readonly (string Key, int Rank)[] Topics =
-    {
-        ("goalkeeping", 0),
-        ("team defending", 10), ("defending", 11), ("defensive efficiency", 12), ("aerial", 13), ("tackling", 14),
-        ("defensive actions", 15), ("pressing", 16),
-        ("possession gained", 20), ("possession lost", 29), ("possession", 21), ("pitch tilt", 22),
-        ("passing dynamics", 23), ("passing progression", 30), ("passing", 24), ("passes attempted", 25),
-        ("movement", 26), ("physical", 27),
-        ("crossing", 31), ("assisting", 32),
-        ("expected attacking", 40), ("team attacking", 40), ("attacking efficiency", 41), ("shooting", 42), ("scoring", 43),
-    };
-
-    private static readonly (string Word, int Rank, string Abbr)[] Positions =
-    {
-        ("goalkeepers", 0, "GK"), ("defenders", 1, "DEF"), ("midfielders", 2, "MID"), ("attackers", 3, "ATT"),
-        ("forwards", 3, "FWD"), ("strikers", 3, "ST"),
-    };
-
-    private static (string Topic, int Pos, string Abbr) SplitPos(string name)
-    {
-        int at = name.LastIndexOf(" - ", StringComparison.Ordinal);
-        if (at > 0)
-        {
-            string tail = name.Substring(at + 3).Trim().ToLowerInvariant();
-            foreach (var (w, r, a) in Positions) if (tail == w) return (name.Substring(0, at).Trim(), r, a);
-        }
-        return (name, -1, null);
-    }
-
     private static void Order(List<Cat> cats)
     {
         foreach (var c in cats)
@@ -845,17 +814,12 @@ internal static class Picker
             bool general = SecRank(c.Name) == 0;   // phase of play doesn't apply there: FM's order
             foreach (var it in c.Items)
             {
-                var (topic, pos, abbr) = SplitPos(it.Name);
+                var (topic, pos, abbr) = TileOrder.SplitPos(it.Name);
                 it.Short = abbr != null ? topic + " · " + abbr : it.Name;
                 string t = topic.ToLowerInvariant();
                 if (general) it.Key = (0, 0, 0);
                 else if (t.Contains("set piece")) it.Key = (1, 0, pos);   // set pieces last, in FM's order
-                else
-                {
-                    int rank = 50;
-                    foreach (var (k, r) in Topics) if (t.Contains(k)) { rank = r; break; }
-                    it.Key = (0, rank, pos);
-                }
+                else it.Key = (0, TileOrder.Topic(t), pos);
             }
             c.Items = c.Items.OrderBy(i => i.Key.Sp).ThenBy(i => i.Key.Topic).ThenBy(i => i.Key.Pos).ThenBy(i => i.Fm).ToList();
         }

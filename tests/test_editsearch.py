@@ -10,6 +10,7 @@ import editsearch as E
 
 SRC = open(os.path.join(ROOT, 'editsearch.py'), encoding='utf-8').read()
 CS = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearch.cs'), encoding='utf-8').read()
+PITCH = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearchPitch.cs'), encoding='utf-8').read()
 USS = open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'editsearch.uss'), encoding='utf-8').read()
 
 
@@ -36,6 +37,17 @@ def test_switched_off_the_whole_page_stays_fms():
 def test_the_names_the_plugin_looks_for_are_on_the_page():
     for name in ('OlrEditSearch', 'OlrAttributesSwitch', 'OlrAny', 'OlrNone', 'OlrConditions', 'OlrAttributes'):
         assert name in CS and re.search(rf"'{name}'|'Olr' \+", SRC), name
+
+
+def test_the_pitch_has_what_the_plugin_reads_and_fills():
+    for name in ('TacticsPanel', 'position-text', 'OlrPicked', 'dropdown-value-visible'): assert f'"{name}"' in PITCH and f"'{name}'" in SRC, name
+    assert 'EditSearchPitch.Find(_page)' in CS and 'EditSearchPitch.Look(' in CS and 'EditSearchPitch.Drop()' in CS
+
+
+def test_the_colours_of_a_position_are_on_what_fm_gives_the_class():
+    """FM puts "picked" on the first thing inside the setter: a line and round corners on the setter itself never had a colour (0.15)"""
+    body = SRC[SRC.index('def position(ctx)'):SRC.index('def condition(ctx)')]
+    assert re.search(r"p\.put\(inner, [^)]*\*\*line_round", body) and "'olr-press'" in body
 
 
 def test_the_styles_classes_are_given_and_nothing_hovers():
