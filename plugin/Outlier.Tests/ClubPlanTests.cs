@@ -155,6 +155,22 @@ public class ClubPlanTests
         Assert.Equal(0, Spots.Mask("?"));
     }
 
+    // Whose history the page shows, by what FM puts behind it: 3 a club, 9 a nation's sides, 24 a team, 1 a person
+    [Theory]
+    [InlineData(3, false, null, "Roda", false, "it")]           // a club: itself, at once
+    [InlineData(9, false, null, "Roda", false, "it")]
+    [InlineData(24, false, "Groningen", "Roda", false, "Groningen")]
+    [InlineData(24, false, null, "Roda", false, null)]          // a team whose club isn't in yet: not taken for a club
+    [InlineData(1, true, null, "Roda", false, "Roda")]          // you: your club, at once (Nathan's 0.10.22 session)
+    [InlineData(1, true, null, null, false, null)]              // you, your club not in yet
+    [InlineData(1, false, "Arsenal", "Roda", false, "Arsenal")] // another manager
+    [InlineData(1, false, null, "Roda", false, null)]
+    [InlineData(-1, false, null, "Roda", false, null)]          // nothing FM's records know, and no answer: never taken for a club
+    [InlineData(-1, false, null, "Roda", true, "it")]
+    [InlineData(-1, false, "Arsenal", "Roda", false, "Arsenal")]
+    public void WhoseHistory(int kind, bool you, string its, string ours, bool mainTeam, string want) =>
+        Assert.Equal(want, ClubRead.Whose(ClubRead.Record(kind, you), "it", its, ours, mainTeam));
+
     [Fact]
     public void AShirtTakesTheKitsColours()
     {

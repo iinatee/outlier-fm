@@ -125,8 +125,29 @@ internal sealed class HistoryFacts
     public bool Older, Newer, SeasonsKnown;
 }
 
+internal enum Behind { Unknown, Club, Team, You, Someone }
+
 internal static class ClubRead
 {
+    // What a page was opened for, from the kind of FM's record behind it (FM.UI.DatabaseTableType, 27.2.1; -1: no such record).
+    // Only a club, or a nation's sides, can be asked for a club's history. Anything else leads to its club, or to none.
+    internal static Behind Record(int kind, bool you) => kind switch
+    {
+        3 or 9 => Behind.Club,
+        24 => Behind.Team,
+        1 => you ? Behind.You : Behind.Someone,
+        _ => Behind.Unknown,
+    };
+
+    // Which club that is. itself, its (what FM says is its club) and ours: null while not known. mainTeam: it has one, as only a club does.
+    internal static T Whose<T>(Behind b, T itself, T its, T ours, bool mainTeam) where T : class => b switch
+    {
+        Behind.Club => itself,
+        Behind.You => ours,
+        Behind.Unknown => its ?? (mainTeam ? itself : null),
+        _ => its,
+    };
+
     private static readonly Regex YearRx = new(@"(?<!\d)(1[89]\d\d|20\d\d|21\d\d)(?:\s*/\s*(\d{4}|\d{2}))?(?!\d)");
 
     // "1956 (as Rapid JC Heerlen), 2027/28, 2033": the year each season ended in
