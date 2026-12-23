@@ -175,13 +175,23 @@ internal static class RecruitPlan
 
     // "100 xG prevented": the gap before it, the percentile, and the longest of the measures' names at 15 (101)
     internal const float SaidPad = 16f, SaidNum = 35f, SaidW = 154f;
+    // A measure's column: its name begins at HeadPad; its number is FigW wide from FigPad ("-0.25" of a keeper), then the bar
+    internal const float HeadPad = 8f, FigPad = 15f, FigW = 45f;
+    // The name over a measure's column: in full, smaller where that is what it takes, else in short. by: the order goes by it,
+    // so it stands bold with an arrow beside it.
+    internal static (string Text, float Size) Heading_(string label, string brief, float room, bool by)
+    {
+        for (float size = 13.5f; size >= 12f; size -= 0.5f)
+            if (Sheet.Wide(label, size, by) + (by ? 15f : 0f) <= room) return (label, size);
+        return (brief, 13.5f);
+    }
 
     // The columns for a width. Too narrow for all: measures go first (three stay), then the least asked for of the rest;
     // what is left over goes to the names.
     internal static List<Column> Columns(float width, int[] measures)
     {
         bool all = measures == null;
-        var l = new List<(Col C, int At, float W)> { (Col.Player, 0, 242), (Col.Club, 0, 196), (Col.Age, 0, 46), (Col.Mins, 0, 56), (Col.Pos, 0, all ? 88 : 72), (Col.Score, 0, 80) };
+        var l = new List<(Col C, int At, float W)> { (Col.Player, 0, 242), (Col.Club, 0, 196), (Col.Age, 0, 46), (Col.Mins, 0, 50), (Col.Pos, 0, all ? 88 : 78), (Col.Score, 0, 80) };
         if (all) { for (int i = 0; i < 3; i++) l.Add((Col.Best, i, SaidW)); l.Add((Col.Weak, 0, SaidW)); }
         else foreach (var m in measures) l.Add((Col.Measure, m, 99));
         l.Add((Col.Scouts, 0, 58)); l.Add((Col.Value, 0, 128)); l.Add((Col.Wage, 0, 78)); l.Add((Col.Ends, 0, 62));

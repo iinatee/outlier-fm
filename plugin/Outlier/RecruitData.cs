@@ -720,6 +720,9 @@ internal static partial class RecruitData
             : !_cols.Exists(c => c.Col == Col.Measure) ? "score and percentiles are against the player's own position in their own league"
             : pos.Count != 1 ? "figures per 90 this season \u00b7 colour and bar: percentile among the player's own position in their own league"
             : $"figures per 90 this season \u00b7 colour and bar: percentile among {Guards.Group(pos[0])} in the player's own league";
+        // the button at the right (Box: its words and 60) and the count at the left take the rest of the line
+        float left = TableW - 2 - 2 * Pad - Sheet.Wide($"{_rows.Count} {who}", 18, true) - 12 - (_listKnown && _listN is > 0 and <= MostNames ? 176 : 8);
+        if (Sheet.Wide(say, 13.5f) > left && _cols.Exists(c => c.Col == Col.Measure)) say = pos.Count == 1 ? "per 90 \u00b7 percentile among their position in their league" : "per 90 \u00b7 percentile in own position and league";
         var n = Fill(Lbl(_title, say, 13.5f, Dim));
         n.style.marginLeft = 12;
         if (_listKnown && _listN is > 0 and <= MostNames)
@@ -733,14 +736,16 @@ internal static partial class RecruitData
         foreach (var c in _cols)
         {
             var cell = Cell(_heads, c);
-            if (c.Col == Col.Measure) cell.style.paddingLeft = 12;     // room for the longest name
+            if (c.Col == Col.Measure) cell.style.paddingLeft = HeadPad;     // room for the longest name
             string s = c.Col switch
             {
                 Col.Measure => League.Measures[c.At].Label, Col.Best => c.At == 0 ? "Stands out" : "", Col.Weak => "Weak spot", Col.Pos => "Position", _ => c.Col.ToString(),
             };
             if (c.Col == Col.Pos && c.W < 80) s = "Pos";
             bool by = _by.Col == c.Col && _by.At == c.At;
-            var l = Lbl(cell, s, 13.5f, by ? Color.white : Quiet, by);
+            float size = 13.5f;
+            if (c.Col == Col.Measure) (s, size) = Heading_(s, League.Measures[c.At].Short, c.W - HeadPad - 2, by);
+            var l = Lbl(cell, s, size, by ? Color.white : Quiet, by);
             l.style.whiteSpace = WhiteSpace.NoWrap;
             if (!Sorts(c.Col)) continue;
             if (by) Arrow(cell, _by.Down, Mark, HeadKeep);
@@ -756,7 +761,7 @@ internal static partial class RecruitData
         var e = Row(row);
         e.style.width = c.W; e.style.flexShrink = 0; e.style.alignItems = Align.Center; e.style.overflow = Overflow.Hidden;
         e.style.justifyContent = c.Col == Col.Scouts ? Justify.Center : RecruitPlan.Right(c.Col) ? Justify.FlexEnd : Justify.FlexStart;
-        if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = c.Col == Col.Measure ? 22 : SaidPad;
+        if (c.Col is Col.Measure or Col.Best or Col.Weak) e.style.paddingLeft = c.Col == Col.Measure ? FigPad : SaidPad;
         e.pickingMode = PickingMode.Ignore;
         return e;
     }
@@ -829,7 +834,7 @@ internal static partial class RecruitData
                 case Col.Player:
                     cell.pickingMode = PickingMode.Position;
                     l.Icon = PlayerIcon.For(cell, m.Person, () => new Tip.Info { Title = w.Name, Accent = Mark }.Row("Club", w.Club), FaceSize.Row, w.Raw == "" ? null : w.Id);
-                    Fill(NameLink(cell, w.Raw, w.Name, Sized(w.Name, c.W - 62, name: true), Ink, false, NameInk)).style.marginRight = 10;
+                    Fill(NameLink(cell, w.Raw, w.Name, Sized(w.Name, c.W - 72, name: true), Ink, false, NameInk)).style.marginRight = 10;
                     break;
                 case Col.Club:
                     cell.pickingMode = PickingMode.Position;
@@ -844,8 +849,8 @@ internal static partial class RecruitData
                 case Col.Measure:
                     int p_ = w.P[c.At];
                     var v = Lbl(cell, Figure(League.Measures[c.At].Key, w.V[c.At]), FontSize, p_ < 0 ? None_ : Band(p_), p_ >= 0);
-                    v.style.width = 38; v.style.unityTextAlign = TextAnchor.MiddleRight;
-                    if (p_ >= 0) bars.Add((c.X + 22 + 38 + 8, c.W - 22 - 38 - 8, p_));
+                    v.style.width = FigW; v.style.unityTextAlign = TextAnchor.MiddleRight; v.style.whiteSpace = WhiteSpace.NoWrap;
+                    if (p_ >= 0) bars.Add((c.X + FigPad + FigW + 8, c.W - FigPad - FigW - 8, p_));
                     break;
                 case Col.Best: Said(c.At < best.Count ? best[c.At] : -1); break;
                 case Col.Weak: Said(Weak(w.P, w_, best)); break;
@@ -1115,7 +1120,7 @@ internal static partial class RecruitData
             c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.alignItems = Align.Center; c.style.overflow = Overflow.Hidden;
             hs.Add(c);
             Portrait(c, m, 52);
-            var n = NameLink(c, w.Raw, w.Name, w.Name.Length > 22 ? 15 : 18, Color.white, true, 0xFFFFFF);
+            var n = NameLink(c, w.Raw, w.Name, Sized(w.Name, (InnerW - 12) / 2 - 4, w.Name.Length > 22 ? 15 : 18, true, name: true), Color.white, true, 0xFFFFFF);
             n.style.marginTop = 4; n.style.whiteSpace = WhiteSpace.NoWrap; n.style.unityTextAlign = TextAnchor.MiddleCenter;
             Lbl(c, w.Pos + (double.IsNaN(w.Age) ? "" : $" \u00b7 {Whole(w.Age)}"), FontSize, Quiet);
             Lbl(c, w.Score < 0 ? "-" : w.Score.ToString(), 28, w.Score < 0 ? None_ : Band(w.Score), true);

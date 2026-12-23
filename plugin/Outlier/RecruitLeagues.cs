@@ -64,8 +64,10 @@ internal static partial class RecruitData
     }
 
     // Twenty leagues bring long names: one longer than its place is set smaller, so that it stands whole
+    // (0.13: a name down to 10.5, as "Markús Andri Daníelsson Martin" was cut at 12)
     private static float Sized(string s, float room, float size = FontSize, bool bold = false, float least = 12f, bool name = false)
     {
+        if (name && least == 12f) least = 10.5f;
         if (s.Length * size * 0.7f <= room) return size;      // surely fits: no measuring
         float w = Wide(s, size, bold, name);
         return w <= room ? size : Mathf.Max(least, Mathf.Floor(size * (room - 1f) / w * 4f) / 4f);

@@ -357,7 +357,8 @@ internal static class Tip
         _bar.style.backgroundColor = info.Accent;
         _title.Clear(); _rows.Clear(); _note.Clear();
         // a tip with bars has one width whatever they say; the others are as wide as their words
-        _box.style.minWidth = info.Bars.Count > 0 ? 340 : 200;
+        _box.style.minWidth = info.Bars.Count > 0 ? 392 : 200;
+        _box.style.maxWidth = info.Bars.Count > 0 ? 392 : 360;
         var top = info.Big == null ? _title : KeyFindings.Row(_title);
         if (info.Big != null) { top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.Center; }
         var t = KeyFindings.Lbl(top, info.Title, 13.5f, KeyFindings.Text, true);

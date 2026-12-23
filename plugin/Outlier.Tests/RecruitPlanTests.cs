@@ -82,6 +82,21 @@ public class RecruitPlanTests
         Assert.Null(RecruitPlan.Shown(new[] { gk, st }, true, 6));
     }
 
+    // every measure that can stand over a column, plain and with the order going by it
+    [Fact]
+    public void A_columns_name_is_never_cut()
+    {
+        float room = Columns(1454, Top(W, 6)).First(c => c.Col == Col.Measure).W - HeadPad - 2;
+        foreach (var r in Outlier.ScoreRule.Raws.Where((r, i) => i < Outlier.ScoreRule.Shown || r.Key is "Held%" or "Con"))
+            foreach (bool by in new[] { false, true })
+            {
+                var (t, size) = Heading_(r.Label, r.Short, room, by);
+                Assert.True(Outlier.Sheet.Wide(t, size, by) + (by ? 15 : 0) <= room, t);
+                Assert.True(size >= 12);
+                if (!by) Assert.Equal(r.Label, t);
+            }
+    }
+
     [Theory]
     [InlineData("", 12, "players")] [InlineData("", 1, "player")] [InlineData("W", 1, "winger")] [InlineData("W", 3, "wingers")]
     [InlineData("CB FB", 40, "centre-backs and full-backs")] [InlineData("W AM ST", 40, "wingers, attacking mids and strikers")] [InlineData("CB FB DM CM", 40, "players in 4 positions")]
