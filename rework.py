@@ -1035,8 +1035,8 @@ CAL_FIXTURE_COLS = {'opposition': (200, 0.0)}
 # competition 238 had ~60 spare. Same 616 total.
 PREV_MEET_COLS = {'stadium': 180, 'competition': 216}
 # Profile Career Stats (A1214-S06, A2 shot 08): FM's default year column cut "30-33" to "30-..." with the tile a third empty; at 80 it
-# and the figures left "Roda JC Kerkrade" cut (23 Dec). Now the club has what these leave, about 175 units.
-CAREER_COLS = {'year': 56, 'total-apps': 44, 'goals': 38, 'clean-sheets': 38, 'assists': 38, 'player-of-the-match': 40}
+# and the figures left "Roda JC Kerkrade" cut (23 Dec, 0.13), and so did 56 and 44 (0.14: 146 units for crest and name). Now they have 174.
+CAREER_COLS = {'year': 50, 'total-apps': 38, 'goals': 32, 'clean-sheets': 34, 'assists': 32, 'player-of-the-match': 36}
 
 
 @patch(TABLE_VIEWS, 'Season stats and Fixture Schedule list: names whole (fixed stat columns, competition takes the rest)')
