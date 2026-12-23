@@ -29,6 +29,8 @@ internal static class CardCancel
         public float From;
         public readonly CancelRule Rule = new();
         public readonly List<(CancelRule.Step Step, SIRadioGroup Radio, SIDropdown List, SIButton[] Pair)> Lists = new();
+        public string Where = "";                          // where each list stands on the card, to know them again when FM has made them anew
+        public bool Lost;                                  // FM made other lists: what was written down can't be matched to them
         public SIDropdown Who; public int Whose = -1;
         public EventCallback<PointerDownEvent> Down;
         public readonly List<object> Keep = new();
@@ -71,14 +73,31 @@ internal static class CardCancel
     {
         c.Button = c.Card.Q("OlrCancel", (string)null);
         if (c.Button == null) return false;
-        Action<PointerDownEvent> down = _ => { try { if (!c.Back) Press(c); } catch (Exception e) { Fault(e); } };
+        Action<PointerDownEvent> down = e => { try { Down(c, e); } catch (Exception x) { Fault(x); } };
         c.Down = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down); c.Keep.Add(down);
         c.Card.RegisterCallback(c.Down, TrickleDown.TrickleDown);                    // on its way down: before any part of the card hears of it
-        Slots.Click(c.Button, () => { if (c.Told) Close(c); else if (!c.Back) { c.Back = true; c.Round = 0; c.Last = null; c.Since = Time.realtimeSinceStartup; c.Quiet = 0; _next = 0; } }, c.Keep);
         c.Button.style.visibility = Visibility.Visible;
         var cross = c.Card.Q("close-button", (string)null);
         if (cross != null) cross.style.visibility = Visibility.Hidden;               // two buttons, two meanings; the bar keeps its height
         return true;
+    }
+
+    // Cancel is one of FM's buttons, and FM's own handler on it (Clickable.ProcessDownEvent) ends with StopImmediatePropagation: one of
+    // ours on the button itself would never be called. So the card hears the press first. While the choices are put back, no press counts
+    private static void Down(One c, PointerDownEvent e)
+    {
+        if (c.Back) { e.StopImmediatePropagation(); return; }
+        if (e.target?.TryCast<VisualElement>() is not { } at || !Inside(at, c.Button)) { Press(c); return; }
+        e.StopImmediatePropagation();
+        if (e.button != 0) return;
+        if (c.Told) { Close(c); return; }
+        c.Back = true; c.Round = 0; c.Last = null; c.Quiet = c.Since = Time.realtimeSinceStartup; _next = 0;
+    }
+
+    private static bool Inside(VisualElement e, VisualElement of)
+    {
+        for (var a = e; a != null; a = a.hierarchy.parent) if (a.Pointer == of.Pointer) return true;
+        return false;
     }
 
     private static void Drop(One c)
@@ -90,17 +109,34 @@ internal static class CardCancel
     // Before a press does anything: what is set. The lists are looked for once, at the first press
     private static void Press(One c)
     {
-        if (c.Lists.Count == 0 || c.Lists.Any(l => ((VisualElement)l.Radio ?? (VisualElement)l.List ?? l.Pair[0]).panel == null))
-        {
-            c.Lists.Clear(); c.Who = null; c.Rule.Clear();
-            Find(c, c.Card, false);
-        }
+        Again(c);
         int who = c.Who?.SelectedIndex ?? -1;
-        if (who != c.Whose) { c.Rule.Clear(); c.Whose = who; }
+        if (who != c.Whose) { c.Rule.Clear(); c.Lost = false; c.Whose = who; }
         bool first = !c.Rule.Known;
         var now = Read(c);
         c.Rule.Look(now);
         if (first && _lines < 6) Say($"{(c.Roles ? "roles" : "instructions")}: {now.Count} lists, {string.Join(' ', now.Select(x => $"{x.Key}:{x.At}/{x.Of}{(x.Free ? "" : "x")}"))}");
+    }
+
+    // The lists, looked for when there are none yet or FM has made one anew. The same lists in the same places keep what was written down
+    private static bool Again(One c)
+    {
+        if (c.Lists.Count > 0 && c.Lists.All(l => At(l).panel != null)) return false;
+        c.Lists.Clear(); c.Who = null;
+        Find(c, c.Card, false);
+        string where = string.Join(';', c.Lists.Select(l => Path(At(l), c.Card)));
+        if (where != c.Where && c.Rule.Known) { c.Lost = true; Say($"the card's lists changed: {c.Lists.Count} now"); }
+        c.Where = where;
+        return true;
+    }
+
+    private static VisualElement At((CancelRule.Step Step, SIRadioGroup Radio, SIDropdown List, SIButton[] Pair) l) => (VisualElement)l.Radio ?? (VisualElement)l.List ?? l.Pair[0];
+
+    private static string Path(VisualElement e, VisualElement top)
+    {
+        var all = new List<string>();
+        for (var a = e; a != null && a.Pointer != top.Pointer; a = a.hierarchy.parent) if (!string.IsNullOrEmpty(a.name)) all.Add(a.name);
+        return string.Join('/', all);
     }
 
     // place: inside the part of the card that says who plays there, where a list of positions is not a choice
@@ -169,13 +205,20 @@ internal static class CardCancel
 
     private static void PutBack(One c, float now)
     {
+        if (Again(c)) { c.Quiet = now; c.Last = null; if (now - c.Since < Long) return; }     // made anew: read once it stands
         var is_ = Read(c);
         string s = string.Join(' ', is_.Select(x => x.At));
         if (c.Last != null && s != c.Last) c.Quiet = now;
         bool first = c.Last == null;
         c.Last = s;
-        if (!first && now - c.Quiet < Rest) return;            // FM is still at it
-        var todo = c.Rule.Next(is_);
+        if (!first && now - c.Quiet < Rest && now - c.Since < Long) return;      // FM is still at it
+        var todo = c.Lost ? new List<CancelRule.Choice>() : c.Rule.Next(is_);
+        var left = c.Rule.Left(is_);
+        if (todo.Count == 0 && (c.Lost || left.Count > 0))
+        {
+            if (now - c.Quiet < Rest && now - c.Since < Long) return;            // it may still come by itself: a role brings its own
+            Tell(c, left); return;
+        }
         if (todo.Count == 0)
         {
             Say($"cancel: all as it was after {c.Round} steps, {now - c.Since:0.0} s");
@@ -183,14 +226,19 @@ internal static class CardCancel
         }
         if (c.Round++ >= Rounds || now - c.Since > Long)
         {
-            Say($"cancel: {string.Join(' ', todo.Select(x => x.Key + ":" + x.At))} not taken back by FM");
-            c.Back = false; c.Told = true;                     // said on the card, which stays; the next press closes it
-            c.Word = KeyFindings.Lbl(c.Button.hierarchy.parent, "Some choices could not be put back", 13f, KeyFindings.Hex(0xE8B44A));
-            c.Word.PlaceBehind(c.Button); c.Word.style.whiteSpace = WhiteSpace.NoWrap; c.Word.style.flexShrink = 0;
-            return;
+            Tell(c, todo); return;
         }
         c.Quiet = now;
         foreach (var t in todo) Set(c, t);
+    }
+
+    // said on the card, which stays; the next press on Cancel closes it
+    private static void Tell(One c, List<CancelRule.Choice> left)
+    {
+        Say($"cancel: {string.Join(' ', left.Select(x => x.Key + ":" + x.At))} not as it was{(c.Lost ? ", the lists are others now" : "")}, after {c.Round} steps");
+        c.Back = false; c.Told = true;
+        c.Word = KeyFindings.Lbl(c.Button.hierarchy.parent, "Some choices could not be put back", 13f, KeyFindings.Hex(0xE8B44A));
+        c.Word.PlaceBehind(c.Button); c.Word.style.whiteSpace = WhiteSpace.NoWrap; c.Word.style.flexShrink = 0;
     }
 
     // by FM's own button for it

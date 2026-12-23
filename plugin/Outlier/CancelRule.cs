@@ -37,4 +37,9 @@ internal sealed class CancelRule
         }
         return new List<Choice>();
     }
+
+    // What differs from how it was, whether it can be set or not: none was chosen, the list is shorter now, or it is not the user's to
+    // choose any more. Asked when Next has nothing more to set, so that Cancel never says "as it was" when it isn't
+    public List<Choice> Left(IReadOnlyList<Choice> now) =>
+        now.Where(c => c.Of > 0 && _was.TryGetValue(c.Key, out var w) && w.At != c.At).Select(c => c with { At = _was[c.Key].At }).ToList();
 }

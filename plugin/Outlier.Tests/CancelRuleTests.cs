@@ -75,4 +75,32 @@ public class CancelRuleTests
         Assert.False(rule.Known);
         Assert.Empty(rule.Next(new[] { Say("I2", 1) }));
     }
+
+    [Fact]
+    public void WhatCouldNotBePutBackIsNamed()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", -1), Say("I3", 4, of: 5), Say("I4", 0), Say("I5", 2) });
+        var now = new[] { Say("I2", 1), Say("I3", 1), Say("I4", 1, free: false), Say("I5", 2) };
+        Assert.Empty(rule.Next(now));
+        Assert.Equal("I2:-1 I3:4 I4:0", Text(rule.Left(now)));
+    }
+
+    [Fact]
+    public void NothingIsLeftWhenAllIsAsItWasOrTheListIsNotFilled()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", -1), Say("I3", 1), Say("I4", 1) });
+        Assert.Empty(rule.Left(new[] { Say("I2", -1), Say("I3", 1), Say("I4", -1, of: 0), Say("I9", 2) }));
+    }
+
+    [Fact]
+    public void WhatCanBeSetIsNotLeftOutOfWhatDiffers()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Role(1), Say("I2", -1) });
+        var now = new[] { Role(2), Say("I2", 1) };
+        Assert.Equal("R1:1", Text(rule.Next(now)));
+        Assert.Equal("R1:1 I2:-1", Text(rule.Left(now)));
+    }
 }
