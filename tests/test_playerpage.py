@@ -51,7 +51,13 @@ def test_the_squad_lists_rows_are_as_high_as_the_plugin_takes_them_for():
     rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'ProConRule.cs'), encoding='utf-8').read()
     assert float(re.search(r'RowH = ([\d.]+)f', rule).group(1)) == P.SQUAD_H
     names = open(os.path.join(ROOT, 'plugin', 'Outlier', 'ProCon.cs'), encoding='utf-8').read(); src = inspect.getsource(P)
-    for n in ('OlrProsCons', 'OlrSquad', 'OlrSquadRoom', 'OlrSquadList', 'OlrSquadRow', 'OlrProCon', 'OlrProShort', 'OlrProLong'): assert f'"{n}"' in names and f"'{n}'" in src, n
+    for n in ('OlrProsCons', 'OlrSquad', 'OlrSquadPlace', 'OlrSquadRoom', 'OlrSquadList', 'OlrSquadRow', 'OlrProCon', 'OlrProShort', 'OlrProLong'): assert f'"{n}"' in names and f"'{n}'" in src, n
+
+
+def test_the_squad_list_is_asked_for_with_all_fm_needs():
+    """0.17: FM never sent the ask for the list, as nothing said "in possession or out", and the box stayed empty at every player"""
+    src = inspect.getsource(P.state); at = src.index("name='OlrSquad'")
+    for k in ("team='human.team'", "report='person.PlayerReportForContextTeam'", "inpossession='const.True'"): assert k in src[at:at + 200], k
 
 
 def test_what_is_set_on_fms_lists_counts():
