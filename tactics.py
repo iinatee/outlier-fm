@@ -1354,28 +1354,6 @@ TWO_DOTS = 1.3128                              # units, two of the screen's dots
 PLATE, PENCIL = 14.0, 10.0
 
 
-@wide('Roles: both roles of a player on the pitch as one thing to press')
-def both_roles(ctx):
-    """In and out of possession have a role each in the marker, with a line between them that belonged to neither. FM's two buttons open
-    the same pop-up, which has both sides (role_card). One button over all three; FM's stay under it for their words and colours"""
-    p = Parts(ctx, MARKER, start=1791041000); t = p.t; row = _only(t.named('Roles'), 'roles')
-    first, line, second = t.children(row)
-    if [_data(t, r)['name'] for r in (first, second)] != ['IP', 'OOP']: raise Unexpected('roles in another order')
-    p.style.put(line, width=TWO_DOTS, min_width=TWO_DOTS, max_width=TWO_DOTS, flex_shrink=0, background_color=(0.059, 0.086, 0.118, 1.0))
-    p.empty(line); t.refs[line]['data']['m_Classes'] = []
-    named = p.names(row, ('inpossession', 'const.True'), name='OlrBothRoles'); p.style.put(named, position='absolute', **OVER)
-    b = p.add(named, 'SIButton', 'OlrRolesButton', MARKER, p.tree(MARKER).named('RoleButton')[0], ['olr-press', 'flex-grow-class'],
-              dict(**outset(), **inset(0.0), **line_round(3.0)))
-    tip = p.add(b, 'Tooltip', 'OlrRolesTip', MARKER, p.tree(MARKER).named('RoleNameTooltip')[0])
-    rows = p.box(tip, 'OlrRolesNamed', **inset(2.0, 4.0))
-    for inside, side in ((True, 'IP'), (False, 'OOP')):
-        one = p.box(rows, 'OlrRoleNamed', ['row-direction-normal'] + [side_class(inside)], align_items='center')
-        p.words(one, 'In' if inside else 'Out', ['body-sm', 'olr-side-word'], width=28.0, flex_shrink=0, margin_left=0.0, margin_right=4.0, white_space='nowrap')
-        p.add(p.add(one, 'BindingVariables', 'OlrRole', MARKER, _only(p.tree(MARKER).named(side), side)), 'SIText', '', MARKER,
-              p.tree(MARKER).named('RoleNameTooltipText')[0], ['body-sm', 'global-text-primary'], dict(white_space='nowrap', margin_left=0.0, margin_right=0.0))
-    p.save(); return 'one button, a line of two dots'
-
-
 def face_button(ctx, name, start):
     """the picture opens the player's instructions: a small pencil on its edge and FM's hint say so, and a ring lights under the mouse"""
     p = Parts(ctx, name, start=start); t = p.t; made = 0
@@ -1399,6 +1377,31 @@ def face_combined(ctx): return face_button(ctx, MARKER, 1791043000)
 
 @wide('Tactics markers: where to press for instructions, one phase')
 def face_one(ctx): return face_button(ctx, MARKER_ONE, 1791045000)
+
+
+# after the two above, which copy FM's hint from the marker
+@wide('Roles: both roles of a player on the pitch as one thing to press')
+def both_roles(ctx):
+    """In and out of possession have a role each in the marker, with a line between them that belonged to neither. FM's two buttons open
+    the same pop-up, which has both sides (role_card). One button over all three; FM's stay under it for their words and colours"""
+    p = Parts(ctx, MARKER, start=1791041000); t = p.t; row = _only(t.named('Roles'), 'roles')
+    first, line, second = t.children(row)
+    if [_data(t, r)['name'] for r in (first, second)] != ['IP', 'OOP']: raise Unexpected('roles in another order')
+    p.style.put(line, width=TWO_DOTS, min_width=TWO_DOTS, max_width=TWO_DOTS, flex_shrink=0, background_color=(0.059, 0.086, 0.118, 1.0))
+    p.empty(line); t.refs[line]['data']['m_Classes'] = []
+    named = p.names(row, ('inpossession', 'const.True'), name='OlrBothRoles'); p.style.put(named, position='absolute', **OVER)
+    b = p.add(named, 'SIButton', 'OlrRolesButton', MARKER, p.tree(MARKER).named('RoleButton')[0], ['olr-press', 'flex-grow-class'],
+              dict(**outset(), **inset(0.0), **line_round(3.0)))
+    tip = p.add(b, 'Tooltip', 'OlrRolesTip', MARKER, p.tree(MARKER).named('RoleNameTooltip')[0])
+    rows = p.box(tip, 'OlrRolesNamed', **inset(2.0, 4.0))
+    for inside, side in ((True, 'IP'), (False, 'OOP')):
+        one = p.box(rows, 'OlrRoleNamed', ['row-direction-normal'] + [side_class(inside)], align_items='center')
+        p.words(one, 'In' if inside else 'Out', ['body-sm', 'olr-side-word'], width=28.0, flex_shrink=0, margin_left=0.0, margin_right=4.0, white_space='nowrap')
+        p.add(p.add(one, 'BindingVariables', 'OlrRole', MARKER, _only(p.tree(MARKER).named(side), side)), 'SIText', '', MARKER,
+              p.tree(MARKER).named('RoleNameTooltipText')[0], ['body-sm', 'global-text-primary'], dict(white_space='nowrap', margin_left=0.0, margin_right=0.0))
+    # FM's hints under the button can't be reached any more. There are eleven markers on a pitch: what isn't seen goes
+    for r in t.named('RoleNameTooltip'): p.empty(t.refs[r]['data']['m_Parent']['rid'], [r])
+    p.save(); return 'one button, a line of two dots'
 
 
 @wide('Team instructions: names on the pitch', GLOBAL)
