@@ -260,6 +260,7 @@ internal static class Rail
     private static readonly List<(string Key, VisualElement Frame, TextElement Name)> Mains = new();
     private static string _over = "", _left = "";        // the row the mouse is on; the one its tooltip was taken away from, until the mouse has been elsewhere
     private static Rect _where;
+    private static readonly RailRest Rest = new();       // a tooltip only for a mouse that stays on a row
     private static RailCard _said; private static string _saidOf = ""; private static float _saidAt;
 
     // What a main page is called in the list, by its key
@@ -283,19 +284,21 @@ internal static class Rail
         }
         if (row != _left) _left = "";
         _over = row; _where = where;
-        if (card == null || _left != "") { _saidOf = ""; return null; }
         float now = Time.realtimeSinceStartup;
+        if (!Rest.On(row, now) || card == null || _left != "") { _saidOf = ""; return null; }
         if (_saidOf != row || now - _saidAt > 0.25f) { _said = card(); _saidOf = row; _saidAt = now; }      // not for each step of the mouse
         return _said == null ? null : new Tip.Info { Card = _said, Beside = new Vector2(_rail.worldBound.xMax, where.center.y) };
     }
 
-    // Every frame while the mouse is on a row: a press takes its tooltip away (a page opens, a category folds, FM's cog opens its
-    // panel there), and it may come back once the mouse has been elsewhere
+    // Every frame while the mouse is on a row: its tooltip comes once the mouse has stayed there (RailRest). A press takes it away
+    // (a page opens, a category folds, FM's cog opens its panel there), and it may come back once the mouse has been elsewhere
     private static void Mouse()
     {
         if (_over == "") return;
         var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player);
-        if (!_where.Contains(new Vector2(at.x, at.y))) { _over = _left = ""; return; }
+        float now = Time.realtimeSinceStartup;
+        if (!_where.Contains(new Vector2(at.x, at.y))) { _over = _left = ""; Rest.On("", now); return; }
+        if (Rest.Due(now)) Tip.Again();
         if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); }
     }
 
