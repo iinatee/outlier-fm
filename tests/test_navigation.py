@@ -70,3 +70,10 @@ def test_every_page_in_the_list_has_its_own_icon():
     for f in icons.values():
         with open(os.path.join(ROOT, 'skin/outlier', f), 'rb') as h: head = h.read(24)
         assert head[:4] == b'\x89PNG' and head[16:24] == (48).to_bytes(4, 'big') * 2       # three times its 16 units: sharp at 4K
+
+
+def test_tactics_feedback_is_found_under_club_only():
+    """Nathan, 23 Dec 00:49: the tab leaves the Tactics row; its page stays in FM's Club Vision menu, which is kept whole"""
+    tactics = next(m for m in N.MAIN if m[0] == 'Tactics')
+    assert [p[-1] for p in tactics[2:]] == ['Overview', 'Set Pieces', 'Penalities', 'Opposition Instructions']
+    assert (N.C, 'Club Vision') in next(m for m in N.MAIN if m[0] == 'Club')
