@@ -112,15 +112,26 @@ internal static class ClubPlan
         string place = Or(f.Place);
         float pw = Wide(place, 36, true) * 0.82f + 6;
         t.Add(new Bx { X = 16, Y = 48, W = pw, H = 48, Text = place, Size = 36, Ink = White, Bold = true, Narrow = true });
-        float mw = f.Media == "" ? 0 : Math.Max(120, Wide(f.Media, 14) + 4);
-        float lx = 16 + pw + 12, lw = iw - lx - mw - 24;
-        T(t, lx, 51, lw, Or(f.League.Name, "No league"), 14, Txt, false, -1, f.League);
-        T(t, lx, 73, lw, Sofar(f, lw), 12, Soft);
-        if (f.Media != "")
-        {
-            T(t, iw - 16 - mw, 51, mw, "Media prediction", 12, Soft, false, 1);
-            T(t, iw - 16 - mw, 71, mw, f.Media, 14, Txt, false, 1);
-        }
+        // The league's name is never cut (0.13: "Premier Leag..." beside "Predicted to finish 2nd", whose width it had to leave free). It has
+        // the row up to the heading "Media prediction"; a longer one has the whole row, with the prediction in one line under it, then
+        // smaller letters, then two lines.
+        const string says = "Media prediction"; const float air = 12;
+        string league = Or(f.League.Name, "No league"), media = ClubRead.Foretold(f.Media);
+        float lx = 16 + pw + 12, room = iw - 16 - lx, head = Wide(says, 12), least = Wide(Sofar(f, 0), 12) + air;
+        bool foretold = media != "", beside = foretold && Wide(league, 14) <= room - head - air;
+        float wide = beside ? room - head - air : room, low = 73;
+        float size = new[] { 14, 13, 12.5f, 12 }.FirstOrDefault(q => Wide(league, q) <= wide);
+        if (size > 0) T(t, lx, 51, wide, league, size, Txt, false, -1, f.League);
+        else { low = 82; t.Add(new Bx { X = lx, Y = 44, W = wide, H = 37, Text = league, Size = 12.5f, Ink = Txt, Wrap = true, Link = f.League }); }
+        // another sentence of FM's is longer than a place: smaller letters before the points lose theirs
+        float ms = new[] { 14, 13, 12f }.FirstOrDefault(q => Wide(media, q) + least <= room, 12), told = Math.Min(Wide(media, ms), room - least);
+        // under a long name the heading stands before the prediction where both fit; else FM's sentence says it by itself
+        bool before = foretold && !beside && least + head + 6 + told <= room;
+        float left = room - (foretold ? told + air : 0) - (before ? head + 6 : 0);
+        T(t, lx, low, left, Sofar(f, left), 12, Soft);
+        if (beside) T(t, iw - 22 - head, 51, head + 6, says, 12, Soft, false, 1);
+        if (before) T(t, iw - 28 - told - head, low, head + 6, says, 12, Soft, false, 1);
+        if (foretold) T(t, iw - 22 - told, beside ? 71 : low - 1.5f, told + 6, media, ms, Txt, false, 1);
         T(t, 16, 108, 200, "Last five", 12, Mute, true);
         const float gap = 7; float cw = (iw - 32 - 4 * gap) / 5;
         if (f.Last.Count == 0) T(t, 16, 160, iw - 32, "No match played yet", 14, Soft, false, 0);

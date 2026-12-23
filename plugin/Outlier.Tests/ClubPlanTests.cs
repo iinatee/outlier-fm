@@ -307,6 +307,45 @@ public class ClubPlanTests
         Assert.Equal(1, Named(words));
     }
 
+    [Theory]
+    [InlineData("Predicted to finish 2nd", "2nd")]
+    [InlineData("Predicted to finish 21st", "21st")]
+    [InlineData("Predicted to win the league", "Predicted to win the league")]
+    [InlineData("3rd", "3rd")]
+    [InlineData("", "")]
+    public void ThePredictionIsAPlace(string said, string want) => Assert.Equal(want, ClubRead.Foretold(said));
+
+    // 0.13, Liverpool: "Premier Leag..." beside the media's prediction
+    [Theory, MemberData(nameof(Sizes))]
+    public void TheLeaguesNameIsWholeAndNothingLiesOverIt(float w, float h)
+    {
+        var bad = new List<string>();
+        foreach (var league in new[] { "Eredivisie", "Premier League", "Sky Bet Championship", "Keuken Kampioen Divisie", "Vanarama National League North", "Liga Profesional de F\u00fatbol Argentino", "Northern Premier League Division One East", "Campeonato Brasileiro S\u00e9rie A Betano de Futebol", "" })
+            foreach (var place in new[] { "1st", "2nd", "18th", "24th", "" })
+                foreach (var media in new[] { "Predicted to finish 2nd", "Predicted to finish 18th", "Predicted to win the league", "" })
+                    foreach (var (points, played) in new[] { (15.0, 6.0), (102.0, 46.0), (1.0, 1.0), (double.NaN, double.NaN) })
+                    {
+                        var f = Clubs.Big(); f.League = new Named(league); f.Place = place; f.Media = media; f.Points = points; f.Played = played;
+                        string who = $"{league}|{place}|{media}|{points} at {w}: ";
+                        var top = Tile(f, "season", w, h).Kids.Where(b => b.Text != null && b.Y > 40 && b.Y < 104).ToList();
+                        // where the letters are, not the boxes
+                        (float X0, float X1, float Y0, float Y1) Ink(Bx b)
+                        {
+                            float wide = b.Narrow ? b.W : b.Wrap ? b.W : Sheet.Wide(b.Text, b.Size, b.Bold);
+                            if (wide > b.W + 0.5f) bad.Add($"{who}'{b.Text}' needs {wide} of {b.W}");
+                            return b.Align > 0 ? (b.X + b.W - wide, b.X + b.W, b.Y, b.Y + b.H) : (b.X, b.X + wide, b.Y, b.Y + b.H);
+                        }
+                        var name = top.Single(b => b.Text == (league == "" ? "No league" : league));
+                        if (name.Wrap && Sheet.Wide(name.Text, name.Size) > 1.75f * name.W) bad.Add(who + "more than two lines");
+                        var at = top.Select(b => (b.Text, I: Ink(b))).ToList();
+                        for (int i = 0; i < at.Count; i++)
+                            for (int j = i + 1; j < at.Count; j++)
+                                if (at[i].I.X0 < at[j].I.X1 + 4 && at[j].I.X0 < at[i].I.X1 + 4 && at[i].I.Y0 < at[j].I.Y1 - 3 && at[j].I.Y0 < at[i].I.Y1 - 3) bad.Add($"{who}'{at[i].Text}' over '{at[j].Text}'");
+                        if (top.Any(b => b.Y + b.H > 104)) bad.Add(who + "runs into the last five");
+                    }
+        Assert.True(bad.Count == 0, bad.Count + "\n" + string.Join("\n", bad.Take(30)));
+    }
+
     // Nathan 23 Dec 04:45, on 0.12: "Expected should show avg rating"
     [Fact]
     public void TheExpectedElevenShowsTheirAverages()

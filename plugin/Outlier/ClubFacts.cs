@@ -170,6 +170,9 @@ internal static class ClubRead
         m.Rating = n > 0 && n <= 10 ? n : double.NaN;
     }
 
+    // FM's sentence under the heading "Media prediction": the place alone says the same ("Predicted to finish 2nd"), as drawn
+    internal static string Foretold(string s) => Regex.Match((s ?? "").Trim(), @"^Predicted to finish (\d+(?:st|nd|rd|th))\.?$") is { Success: true } m ? m.Groups[1].Value : (s ?? "").Trim();
+
     // Where each stands without the ball, from FM's list for that side: matched by name, each man used once (two of a name keep their order)
     internal static void Turn(List<Man> men, IEnumerable<Man> without)
     {
