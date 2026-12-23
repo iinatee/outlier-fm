@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
+    <Compile Include="../Outlier/OwnRule.cs" Link="Plugin/OwnRule.cs" />
     <Compile Include="../Outlier/PizzaLabels.cs" Link="Plugin/PizzaLabels.cs" />
     <Compile Include="../Outlier/Swarm.cs" Link="Plugin/Swarm.cs" />
     <Compile Include="../Outlier/StaffFit.cs" Link="Plugin/StaffFit.cs" />
@@ -123,5 +124,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../Outlier/data/views.txt" Link="views.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
