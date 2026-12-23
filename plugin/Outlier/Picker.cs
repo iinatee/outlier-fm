@@ -472,7 +472,7 @@ internal static class Picker
             p.Row = null; p.Places = null; p.PlaceNames = null; p.Grown = false; p.LayoutSig = null; p.PlaceVer = 0;
             return;
         }
-        if (p.Places == null || p.Row?.panel == null)
+        if (p.Places == null || p.Row?.panel == null || p.Places[0].panel == null)      // (FM may make its buttons again in the same row)
         {
             p.Places = null; p.Grown = false;
             var row = p.Page.Q("TabButtons", (string)null);
