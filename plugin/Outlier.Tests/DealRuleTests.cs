@@ -54,6 +54,20 @@ public class DealRuleTests
         Is(Quality(45, new double[] { 36, 47, 66 }, "", "", false), "Data score 45, 3rd of 4", "Fair", Tone.Fair);
         Is(Ability(4.5, new double[] { 5 }, false), "4.5 stars, 2nd of 2", "Good", Tone.Good);
         Is(Ability(1.5, new double[] { 1 }, false), "1.5 stars, best of 2", "Fair", Tone.Fair);
+        // 0.14 called a red 12 "Fair", as the second of four; a red figure is poor whatever stands beside it
+        Is(Quality(12, new double[] { 20, 8, 5 }, "", "", false), "Data score 12, 2nd of 4", "Poor", Tone.Weak);
+        for (double score = 0; score < 30; score++)
+            foreach (var ours in new[] { new double[0], new double[] { 1 }, new double[] { 1, 2, 3, 4 }, new double[] { 29.5, 1, 2 } })
+            {
+                Assert.Equal("Poor", Quality(score, ours, "", "", false).Word);
+                Assert.NotEqual("Good", Quality(score, ours, "", "", true).Word);
+            }
+        Is(Ability(1, new double[] { 0.5, 0.5, 0.5 }, false), "1 star, best of 4", "Poor", Tone.Weak);
+        Is(Quality(12, new double[] { 20, 8, 5 }, "", "", true), "Data score 12, 2nd of 4", "Spare", Tone.Good);
+        Is(Quality(12, new double[] { 9, 8, 5 }, "", "", true), "Data score 12, best of 4", "Fair", Tone.Fair);
+        // and a green one never is
+        for (double score = 75; score <= 100; score++)
+            Assert.NotEqual("Poor", Quality(score, new double[] { 100, 100, 100, 100, 100 }, "", "", false).Word);
         // the more there are to go by, the more the place says; never more than the score
         for (int n = 1; n < 8; n++)
             Assert.True(Quality(85, Enumerable.Repeat(90.0, n).ToList(), "", "", false).Points >= 0);

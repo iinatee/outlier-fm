@@ -6,8 +6,9 @@ using UnityEngine;
 
 namespace Outlier;
 
-// 0.10.16: the pictures of the club pages that are Outlier's own: four trophies in gold and silver, an empty stand, and the shirt.
-// They are in Outlier.dll (art/, drawn by tools/club-preview). Read from it beside the game thread; a trophy becomes a texture
+// 0.10.16: the pictures that are Outlier's own: the club pages' four trophies in gold and silver, an empty stand and the shirt, and
+// the cap for games in a manager's best eleven.
+// They are in Outlier.dll (art/, drawn by tools/club-preview). Read from it beside the game thread; a picture becomes a texture
 // the first time a page shows it or ahead of that, one a frame (Ahead); a shirt is coloured for its kit in under 0.2 ms.
 internal static class ClubArt
 {

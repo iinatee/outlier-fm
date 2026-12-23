@@ -44,6 +44,7 @@
     <Compile Include="../Outlier/HandRule.cs" Link="Plugin/HandRule.cs" />
     <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
+    <Compile Include="../Outlier/TipRule.cs" Link="Plugin/TipRule.cs" />
     <Compile Include="../Outlier/BeneathRule.cs" Link="Plugin/BeneathRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
@@ -64,6 +65,7 @@
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
+    <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
     <Compile Include="../../tools/club-preview/Comps.cs" Link="Plugin/Comps.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />

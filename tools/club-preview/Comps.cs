@@ -152,4 +152,53 @@ internal static class Comps
         f.Games.RemoveAll(g => g.Over); f.Deals.Clear(); f.News.Clear(); f.DealsN = "0"; f.Spent = f.Net = "\u00a30";
         return f;
     }
+
+    // ---- the table's own page (Competition > Stages; CompTablePlan), with the lists beside it: one picture of FM's part and Outlier's two ------------
+
+    internal static IEnumerable<(string, TableFacts)> Tables()
+    {
+        var league = Data(League(), false);
+        var cup = Data(Cup(), true);
+        var plain = Data(League(), false); plain.Data = false;                                   // the home table
+        var past = Data(Cup(), true); past.Data = past.Form = false; past.F.Games.Clear();       // a season gone by
+        var small = Data(League(), false); small.F.Table.RemoveRange(10, 8);
+        var start = Data(Start(), false); start.Data = false; foreach (var r in start.F.Table) r.Form = "";
+        var most = Data(Long(), true); most.F.Table.AddRange(most.F.Table.Take(16).ToList());
+        foreach (var r in most.F.Table) { r.Fate = "P/O"; r.Points = "110"; r.Diff = "-104"; r.Xg = 104.4; r.Xga = 0.2; r.Ball = 100; r.Code = "WWW"; }
+        for (int i = 0; i < 14; i++) most.F.Games.Add(new CompGame { Home = most.F.Holder, Away = W("Wolverhampton Wanderers", "c_ajax", 0, "Wolves"), Day = "7/10/2033", Time = "20:00", Round = most.F.Games.Last().Round });
+        return new[] { ("league", league), ("cup", cup), ("plain", plain), ("past", past), ("small", small), ("start", start), ("most", most), ("new", new TableFacts()) };
+    }
+    private static readonly string[] Lands = { "ESP", "ENG", "NED", "ITA", "POR", "ENG", "DEN", "AUT", "GRE", "GER", "FRA" };
+    private static TableFacts Data(CompFacts f, bool nations)
+    {
+        var t = new TableFacts { Nations = nations, Form = true, Data = true, Fixtures = true };
+        foreach (var l in f.Table) t.F.Table.Add(l);
+        foreach (var z in f.Zones) t.F.Zones.Add(z);
+        foreach (var g in f.Games) t.F.Games.Add(g);
+        t.F.GamesIn = true; t.F.Us = f.Us; t.F.Comp = f.Comp; t.F.Holder = f.Holder;
+        int i = 0;
+        foreach (var r in t.F.Table)
+        {
+            int n = int.TryParse(r.Played, out int p) ? p : 0, w = int.TryParse(r.Won, out int x) ? x : 0, d = int.TryParse(r.Drawn, out x) ? x : 0, k = i++;
+            r.Form = CompTablePlan.Last(new string('L', Math.Max(0, n - w - d)) + new string('D', d) + new string('W', w), w, d, n - w - d);
+            r.Code = Lands[k % Lands.Length]; r.Nation = W(r.Code, k % 3 == 0 ? "flag" : null, 3);
+            r.Xg = Math.Round(n * (2.4 - k * 0.05), 1); r.Xga = Math.Round(n * (0.8 + k * 7 % 11 * 0.1), 1); r.Ball = 62 - k * 5 % 23;
+        }
+        return t;
+    }
+    // FM's part of it (the frame and the four drop-downs) as grey boxes: what is FM's own can't be drawn here
+    internal static IEnumerable<(string, Bx)> TablePages(float w = 2061, float h = 889)
+    {
+        foreach (var (n, t) in Tables())
+        {
+            var page = new Bx { W = w, H = h };
+            var a = CompTablePlan.Tile(w, h); var b = CompTablePlan.Beside(w, h);
+            var tile = page.Add(new Bx { Key = "tile", X = a.X, Y = a.Y, W = a.W, H = a.H, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = 6 });
+            foreach (float x in new[] { 12f, 232, 402, a.W - 190 }) tile.Add(new Bx { X = x, Y = 10, W = 160, H = 34, Fill = 0x243040, Round = 4 });
+            Put(tile, "table", CompTablePlan.Table(t, a.W - 2, a.H - 2 - 54), 0, 54);
+            Put(page, "beside", CompTablePlan.Lists(t, b.W, b.H), b.X, b.Y);
+            yield return ("stages-" + n, page);
+        }
+        static void Put(Bx into, string key, Bx part, float x, float y) { part.Key = key; part.X = x; part.Y = y; into.Add(part); }
+    }
 }

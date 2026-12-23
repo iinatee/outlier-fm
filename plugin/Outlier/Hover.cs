@@ -55,6 +55,7 @@ internal static class Hover
     private static void ShowPostfix(Tooltip tooltip)
     {
         try { ScatterPop.Shown(tooltip); } catch { }
+        try { PitchStill.Shown(tooltip); } catch { }   // 0.15
         // 0.7.69: a Key Findings icon's card without its player never gets FM's frame (PlayerIcon takes it down here)
         try { if (PlayerIcon.Guard(tooltip)) return; } catch { }
         try
@@ -808,7 +809,7 @@ internal static class Hover
         string peerText = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);
         Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), reach, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText,
-                Guards.Median(League.Spread(t, rows[i].I, pool))), takeaway ? 11f : 0f);
+                Guards.Median(League.Spread(t, rows[i].I, pool))), 11f);      // 0.15: on the profile too "Headers won" ran into "xA"
         yield return true;
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);

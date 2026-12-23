@@ -637,19 +637,6 @@
     padding-left: 0;
 }
 
-/* Player profile main panel (Nathan 23:24 "bugged effectiveness"): the state co... */
-.olr-pf-state.olr-pf-state.olr-pf-state {
-    flex-shrink: 1;
-    min-width: 0;
-    max-width: 430px;
-}
-
-.olr-pf-side.olr-pf-side.olr-pf-side {
-    min-width: 450px;
-    max-width: 450px;
-    overflow: hidden;
-}
-
 /* Fixture Schedule match report: stats only, full width */
 .olr-mr-stats.olr-mr-stats.olr-mr-stats { flex-grow: 1; padding: 4px 16px 8px 16px; }
 .olr-mr-row.olr-mr-row.olr-mr-row { width: 100%; align-items: stretch; }

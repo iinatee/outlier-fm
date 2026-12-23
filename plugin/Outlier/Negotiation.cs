@@ -288,7 +288,7 @@ internal static class Negotiation
         _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
         NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear();
         _place = _terms = _grid = null; _tall = _high = 0; _own = _one = false; _fit = 0; _placeAt = 0; _room = _roomWas = float.NaN;
-        _who = null; _ready = _logged = _answered = false; Stand.Clear(); _seen = null; _lit = 0; _looked = _shifts = _frames = 0; Walk.Clear();
+        _who = null; _ready = _logged = _answered = false; Stand.Clear(); _seen = null; _lit = 0; _looked = _shifts = _frames = 0; _last = null; Walk.Clear();
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
         _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
         _takes = _present = _funds = _fees = _left = _later = _keeps = ""; _wages = _spend = new();
@@ -426,17 +426,37 @@ internal static class Negotiation
     }
 
     // FM makes a page's cards over some frames and keeps the page and each card at no opacity until they are there. A card FM
-    // has taken off the page altogether is waited for a few frames only (TalksRule.Passed: transfer pages have one that never comes).
+    // has taken off the page altogether is waited for a few frames only, and what Outlier itself keeps out of sight not at all
+    // (TalksRule.WaitedFor).
     private static bool CardsUp(VisualElement e, int depth = 0)
     {
         if (e == null || depth > 16) return true;
-        var o = e.style.opacity;
-        bool faint = o.keyword == StyleKeyword.Undefined && o.value < 0.99f;
-        if (e.style.display.value == DisplayStyle.None) return !faint || TalksRule.Passed(_frames, Time.realtimeSinceStartup - _openedAt);
-        if (faint) return false;
+        bool faint = Faint(e), off = e.style.display.value == DisplayStyle.None;
+        if (faint && TalksRule.WaitedFor(true, off, Hides(e), _frames, Time.realtimeSinceStartup - _openedAt)) { _last = e; return false; }
+        if (off) return true;
         if (e.ClassListContains("grid-element--Block")) return true;
         for (int i = 0; i < e.hierarchy.childCount; i++) if (!CardsUp(e.hierarchy[i], depth + 1)) return false;
         return true;
+    }
+
+    private static bool Faint(VisualElement e) { var o = e.style.opacity; return o.keyword == StyleKeyword.Undefined && o.value < 0.99f; }
+    private static VisualElement _last;   // the card FM showed last, for the log
+
+    // held back or kept dark by Outlier (Hold, Turns)
+    private static bool Hides(VisualElement e)
+    {
+        if (_held != null && e.Pointer == _held.Pointer) return true;
+        for (int i = 0; _sheets != null && i < _sheets.Length; i++) if (_dark[i] && _sheets[i].Pointer == e.Pointer) return true;
+        return false;
+    }
+
+    // for the log: FM keeps a tab's page at no opacity until it holds it for complete; is the one in view there?
+    private static string Tab()
+    {
+        if (Spot(_terms, "TabsContent") is not { } tabs) return "";
+        for (int i = 0; i < tabs.hierarchy.childCount; i++)
+            if (tabs.hierarchy[i] is { } t && t.style.display.value != DisplayStyle.None && Faint(t)) return $", the terms still at {t.style.opacity.value:0.00}";
+        return ", the terms in view";
     }
 
     // the page isn't there (yet, or any more), or it is a loan's
@@ -549,7 +569,7 @@ internal static class Negotiation
     {
         if (_logged) return;
         _logged = true;
-        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms, {_frames} frames: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before}, takes {_takes}, present {_present} -> {(_wages.Known ? (_wages.Over ? "over by " : "") + _wages.ThenText : "not known")} (FM's {_after}); transfer budget {_funds}, takes {_fees}, later {_later} -> {(_spend.Known ? (_spend.Over ? "over by " : "") + _spend.ThenText : "not known")} (FM's {_left}), share of sales kept {_keeps}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, {Pays.Count(p => p.Stars.Known)} of the squad's, verdict {_verdict?.Word}, room over it {_room:0}, {People.Count} rows of {Room}, {Figures.Count} key figures; budgets card {Cards()}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
+        Note($"{_kind} complete after {(now - _openedAt) * 1000:0} ms, {_frames} frames: wage {_wage}, now {_now}, ends {_end}, length {_length}, rise {_rise}, status {_status}, budget {_before}, takes {_takes}, present {_present} -> {(_wages.Known ? (_wages.Over ? "over by " : "") + _wages.ThenText : "not known")} (FM's {_after}); transfer budget {_funds}, takes {_fees}, later {_later} -> {(_spend.Known ? (_spend.Over ? "over by " : "") + _spend.ThenText : "not known")} (FM's {_left}), share of sales kept {_keeps}; fee {_fee}, value {_value}, our budget {_budget}, cost {_cost}, window {_window}, loan {_loan}, buying {_buying}; {Pays.Count(p => p.Wage != "")} of {Pays.Count} wages; {_who?.Asks.Got ?? 0} of {_who?.Asks.Asked ?? 0} answers, missing {_who?.Asks.Missing()}; held {_heldBy}, place at {(_placeAt - _openedAt) * 1000:0} ms, who asked at {((_who?.At ?? 0) - _openedAt) * 1000:0}, enough at {((_who?.Ready ?? 0) - _openedAt) * 1000:0}; {string.Join(", ", GateNames.Select((n, i) => n + (Gate[i] == 0 ? " never" : $" {(Gate[i] - _openedAt) * 1000:0} ms")))}{(_last == null ? "" : $" (#{_last.name} last)")}{Tab()}; stars {_who?.Stars.Key} {_who?.OneDay.Key}, {Pays.Count(p => p.Stars.Known)} of the squad's, verdict {_verdict?.Word}, room over it {_room:0}, {People.Count} rows of {Room}, {Figures.Count} key figures; budgets card {Cards()}{(_kind == Kind.Staff ? $"; staff {_dept?.Key ?? "-"} {Crew.Count}" : "")}");
     }
 
     // what FM's own cards at the left make of it: the budgets it shows, and whether the playing time's window can be opened (FM greys
