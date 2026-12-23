@@ -32,6 +32,11 @@
     flex-basis: 0;
 }
 
+/* FM's own rule for choices next to each other lets them wrap, and then they are as wide as their words (0.12.0) */
+.olr-ti-across .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-wrap: nowrap;
+}
+
 .olr-ti-zones .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
     flex-direction: column-reverse;
 }

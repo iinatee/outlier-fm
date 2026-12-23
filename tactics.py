@@ -339,10 +339,12 @@ def team_row(ctx):
 
 @wide('Team instructions: a step')
 def step_row(ctx):
-    p, _, _ = row_of(ctx, STEP_ROW, 1791021000, 'TeamInstructionExtraOption', None)
+    p, root, _ = row_of(ctx, STEP_ROW, 1791021000, 'TeamInstructionExtraOption', None)
+    p.style.put(root, width=STEP_WIDE, height=16.0)          # in game (0.12.0) a choice without words or a width took the whole row, one under the other
     p.save(); return 'no words'
 
 
+STEP_WIDE = 72.0            # what is in a step: five of them, their edges and gaps in the 400 beside the picture
 ZONE_WIDE, ZONE_IN = 124.0, 114.0           # a choice on the pitch: its button, the room in it (tactics.uss: 1 of edge and 4 of padding each side)
 FIELD = 134.0                               # from there to the right the pitch is free of buttons
 SPACE = (0.373, 0.643, 0.918, 0.22)         # the space the team defends
@@ -725,7 +727,7 @@ def player_row(p, parent, words, numbers):
 def in_card(p, card_, wide_, high, nobody, somebody):
     """what is in a player's card, `wide_` by `high`, and the row in the card's own title bar, which says whose card it is"""
     page = player_scope(p, p.sides(card_, True, width=wide_, height=high, flex_grow=0, flex_shrink=0), **EVEN)
-    head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_HIGH, margin_left=16.0, margin_right=64.0, flex_shrink=0)
+    head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_UP, margin_left=16.0, margin_right=64.0, flex_shrink=0)
     _data(p.t, head)['pickingMode'] = 1; _data(p.t, head)['pickingMode_UxmlAttributeFlags'] = 1
     two = either(p, head)
     p.words(two, nobody, BIG, margin_left=0.0)
@@ -763,7 +765,7 @@ def player_card(ctx):
     p.save(); return '17 instructions on one card'
 
 
-HEAD_HIGH = 36.0
+HEAD_HIGH, HEAD_UP = 36.0, 28.0          # 0.12.0 in game: FM's bar is 32 high over the card's content; 36 up, the title lay on the card's edge
 UNDO = ('TacticsPlayerInstructionsExtraButtons', 'e79cbb7d3e802674ca5fb72628f289cb')
 
 
