@@ -91,49 +91,70 @@ internal static class ManagerDraw
 
     // ---- the best eleven ---------------------------------------------------------------------------------------------------------
 
-    // Rating, games, goals, assists: the words in the line above the pitch and the figures on it. Their colours mean what they do
-    // in the rest of the skin (Nathan 23 Dec 12:46: "Make the statistic colours contextually relevant to the rest of the skin";
-    // until 0.13 each kind had a hue of its own): the rating has its colour on the scale every rating has, and totals, which are
-    // neither good nor bad by themselves, are white, with FM's own pictures of a goal and an assist to tell them apart, as on a
-    // club's page.
-    // The ball fills its picture, the boot about two thirds of it: Side is the picture's, Empty what the boot leaves free at each end.
-    private static readonly (string Class, float Side, float Empty)[] Icons = { (null, 0, 0), (null, 0, 0), ("game-concepts-goal_small", 11, 0), ("game-concepts-assist_small", 17, 2.5f) };
+    // Games, goals and assists stand under each man's name, each with its picture (Nathan 23 Dec 14:19: "Design an icon for games &
+    // rating - a cap for apps maybe?"; of three caps drawn he chose the one that internationals are awarded). The rating is on
+    // his picture, in the pill it has in FM's tables and on the talks pages (14:32: "rating on the face, I think it'll be
+    // clearer in more crowded formations"), in the colour every rating has. The others are totals, neither good nor bad by
+    // themselves, so they are white (12:46: "Make the statistic colours contextually relevant to the rest of the skin").
+    // Art: a picture of Outlier's (art/, drawn by tools/club-preview/cap.py); Class: FM's own. The ball fills its picture, the
+    // boot about two thirds of it: Empty is what it leaves free at each end. In the order of the figures; the rating has none.
+    private static readonly (string Class, string Art, float W, float H, float Empty)[] Icons =
+    {
+        (null, null, 0, 0, 0), (null, "cap", 19, 15.2f, 0), ("game-concepts-goal_small", null, 11, 11, 0), ("game-concepts-assist_small", null, 17, 17, 2.5f),
+    };
     private const float LegendH = 22, Between = 8, IconGap = 3, FigureSize = 12;
 
+    // The line above the pitch: whose eleven it is, and what each sign on it stands for
     private static void Legend(VisualElement at, Bit b)
     {
         var r = Row(at);
         r.style.height = LegendH; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
         KeyFindings.Fill(Middle(Lbl(r, b.A, 13, Hex(0xD5DCE4)), LegendH));
-        for (int i = 0; i < b.Rows.Count; i++) Said(r, i, b.Rows[i][0], 12.5f, Body, false, LegendH, 9, 4);
+        for (int i = 0; i < b.Rows.Count; i++)
+        {
+            if (i == 0) Pill(r, 17, 9, Hex(0x3A4653), Body).style.marginLeft = 8;
+            Said(r, i, b.Rows[i][0], 12.5f, Body, false, LegendH, i == 0 ? 4 : 8, 4);
+        }
+    }
+
+    private static VisualElement Pill(VisualElement at, float w, float h, Color fill, Color rim)
+    {
+        var p = new VisualElement { pickingMode = PickingMode.Ignore };
+        p.style.width = w; p.style.height = h; p.style.flexGrow = 0; p.style.flexShrink = 0;
+        p.style.backgroundColor = fill;
+        Radius(p, h / 2); Border(p, 1.3f, rim);
+        at.Add(p);
+        return p;
     }
 
     // A figure (or its word) with its picture before it
     private static void Said(VisualElement line, int kind, string text, float size, Color ink, bool bold, float height, float before, float after)
     {
-        var (icon, side, empty) = Icons[kind];
-        if (icon != null)
+        var (icon, art, w, h, empty) = Icons[kind];
+        var own = art != null ? ClubArt.Get(art) : null;
+        if (icon != null || own != null)
         {
             var p = new VisualElement { pickingMode = PickingMode.Ignore };
             // FM's class says a height and a basis of 16
-            p.style.width = side; p.style.height = side; p.style.flexBasis = side; p.style.flexGrow = 0; p.style.flexShrink = 0; p.style.marginLeft = before - empty; p.style.marginRight = after - empty;
-            p.AddToClassList(icon);
+            p.style.width = w; p.style.height = h; p.style.flexBasis = w; p.style.flexGrow = 0; p.style.flexShrink = 0; p.style.marginLeft = before - empty; p.style.marginRight = after - empty;
+            if (own != null) ClubView.Picture(p, own); else p.AddToClassList(icon);
             line.Add(p);
             before = 0;
         }
         Middle(Lbl(line, text, size, ink, bold), height).style.marginLeft = before;
     }
 
-    // How wide a man's figures are at the most: FM's digits are narrower than Sheet.Wide has them (0.13 on his screen: "6.95" 24.6)
+    // How wide the figures under a man's name are at the most: FM's digits are narrower than Sheet.Wide has them (0.13 on his
+    // screen: "6.95" 24.6)
     internal static float Wide(string[] row)
     {
         float w = 0;
-        for (int k = 2; k < row.Length; k++)
-            if (row[k] != "") w += (w > 0 ? Between : 0) + (Icons[k - 2].Class != null ? Icons[k - 2].Side - 2 * Icons[k - 2].Empty + IconGap : 0) + row[k].Sum(c => c is '.' or ',' ? 3.6f : 7.4f);
+        for (int k = 3; k < row.Length; k++)
+            if (row[k] != "") w += (w > 0 ? Between : 0) + Icons[k - 2].W - 2 * Icons[k - 2].Empty + IconGap + row[k].Sum(c => c is '.' or ',' ? 3.6f : 7.4f);
         return w;
     }
 
-    // The eleven on one pitch, attacking up: picture, name and figures, where ManagerPlan.Stand puts them. w, h: the panel's.
+    // The eleven on one pitch, attacking up: picture, name, figures and rating, where ManagerPlan.Stand puts them. w, h: the panel's.
     private static void Eleven(VisualElement at, Bit b, IExtras x, float w, float h)
     {
         w -= 2 * PadX + 2; h -= 2 * PadY + 2 + HeadH + HeadGap + LegendH + 6;
@@ -162,12 +183,25 @@ internal static class ManagerDraw
             Middle(x.Name(words, b.Tags[i], to.Name, NameSize * to.Fit, Ink, true), NameH);
             var line = Row(words); line.style.height = FiguresH; line.style.flexShrink = 0; line.style.alignItems = Align.Center;
             bool first = true;
-            for (int k = 2; k < row.Length; k++)
+            for (int k = 3; k < row.Length; k++)
             {
                 if (row[k] == "") continue;
-                Said(line, k - 2, row[k], FigureSize, k == 2 ? Hex(Sheet.RatingInk(Ratings.Parse(row[k]))) : k == 3 ? Body : Ink, true, FiguresH, first ? 0 : Between, IconGap);
+                Said(line, k - 2, row[k], FigureSize, Ink, true, FiguresH, first ? 0 : Between, IconGap);
                 first = false;
             }
+        }
+        // the ratings last, so that nothing lies over them
+        for (int i = 0; i < b.Rows.Count; i++)
+        {
+            string rating = b.Rows[i][2];
+            if (rating == "") continue;
+            // FM's pill is its colour at .4 over what is behind it: here over a dark ground, so that the face doesn't show through
+            Color c = Hex(Sheet.RatingInk(Ratings.Parse(rating))), under = Hex(0x141D26);
+            float Part(float a, float z) => a + (z - a) * .4f;
+            var pill = Pill(p, PillW, PillH, new Color(Part(under.r, c.r), Part(under.g, c.g), Part(under.b, c.b), 1f), c);
+            pill.style.position = Position.Absolute; pill.style.left = stand[i].PillX; pill.style.top = stand[i].PillY;
+            var l = Lbl(pill, rating, 11, Hex(0xFFFFFF), true);
+            l.style.position = Position.Absolute; l.style.left = -1.3f; l.style.top = -1.3f; l.style.width = PillW; l.style.height = PillH; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         }
     }
 
