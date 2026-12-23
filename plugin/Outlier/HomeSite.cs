@@ -122,6 +122,11 @@ internal static partial class HomeSite
     }
     private static bool Same(VisualElement a, VisualElement b) => a != null && b != null && a.Pointer == b.Pointer;
 
+    // Home is what is seen, or was last (a tool of FM's may lie over it)
+    internal static bool InView => ClubStage.Showing(_host) || _plain != null && ClubStage.Showing(_plain);
+    // It says what is true of today
+    internal static bool Stands => InView && (_host == null || _plain != null || _shown && !_stale && _next == null && _r is { Final: true } && _page is { Busy: false });
+
     public static void NewSave() { Drop(); Watch.Drop(); _known = null; Forget(); }
 
     // A Continue went by: what was known is of another day
@@ -403,7 +408,7 @@ internal static partial class HomeSite
         }
         if (_goneAt >= 0) { _goneAt = -1f; _look = 0; _since = now; _stale = true; _staleAt = 0; }
         // told as the Continue card comes up: read once it is down, with the day over
-        if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || now - _staleAt > 20f) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); Forget(); _next = Start(now); }
+        if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || ContinueCard.Homing || now - _staleAt > 20f) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); Forget(); _next = Start(now); }
         if (now >= _look)
         {
             _look = now - _since < Settling ? now + 0.05f : now + Every;

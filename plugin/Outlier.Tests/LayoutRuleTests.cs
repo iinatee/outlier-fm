@@ -27,11 +27,14 @@ public class LayoutRuleTests
     }
 
     [Fact]
+    public void TheOldTilesGiveWayToTheFullPanel() => Assert.Equal(Look_.Full, LayoutRule.Continue.Read("tiles"));
+
+    [Fact]
     public void EveryPictureStaysInItsFrame()
     {
         foreach (var c in new[] { LayoutRule.Home, LayoutRule.Continue })
             for (int i = 0; i < c.Words.Length; i++)
                 Assert.All(LayoutRule.Sketch(c, i), p => Assert.True(p.X >= 0 && p.Y >= 0 && p.X + p.W <= 100 && p.Y + p.H <= 44));
-        Assert.NotEqual(LayoutRule.Sketch(LayoutRule.Continue, 0).ToList(), LayoutRule.Sketch(LayoutRule.Continue, 1).ToList());
+        Assert.Equal(Look_.Count, Enumerable.Range(0, Look_.Count).Select(i => string.Join(";", LayoutRule.Sketch(LayoutRule.Continue, i))).Distinct().Count());
     }
 }

@@ -4,16 +4,17 @@ using System.Linq;
 
 namespace Outlier;
 
-// The Continue pop-up to try its two layouts with (also in Outlier.Tests): the day of the approved drawings (Fm Skin/screens/continue/v1),
+// The Continue pop-up to try its layouts with (also in Outlier.Tests): the day of the approved drawings (Fm Skin/screens/continue/v1),
 // everything longer than any likely, the first day of a career with next to nothing to say, and a summer without matches.
 internal static class Continues
 {
     internal static readonly (string Size, float W, float H)[] Screens = { ("", 2257, 945), ("-169", 1680, 945) };
+    private static readonly string[] Names = { "full", "strip", "side", "bar", "match", "week", "news", "league" };
     internal static IEnumerable<(string, Bx)> Pages()
     {
         foreach (var (size, w, h) in Screens)
             foreach (var (n, f) in All())
-                foreach (bool strip in new[] { false, true }) { var p = ContinuePlan.Place(strip, w, h); yield return ($"cont-{(strip ? "strip" : "full")}-{n}{size}", ContinuePlan.Build(f, strip, p.W, p.H)); }
+                for (int look = 0; look < Look_.Count; look++) { var p = ContinuePlan.Place(look, w, h); yield return ($"cont-{Names[look]}-{n}{size}", ContinuePlan.Build(f, look, p.W, p.H)); }
     }
     internal static IEnumerable<(string, ContinueFacts)> All() => new[] { ("day", Day()), ("long", Long()), ("first", First()), ("summer", Summer()), ("empty", new ContinueFacts()) };
 
@@ -40,6 +41,10 @@ internal static class Continues
         var x = new ContinueBoard { Key = "xA" };
         foreach (var (n, p, v, o) in new[] { ("Mauricio Reyna", "p_reyna", 0.75, true), ("Rodrigo Huescas", "p_huescas", 0.61, false), ("Davel Moussiti Oko", "p_moussiti", 0.48, false), ("Jeff Jones", "p_jones", 0.41, false), ("Tygo Land", "p_land", 0.38, false) }) x.Rows.Add((W(n, p), v, o));
         f.Boards.Add(x);
+        foreach (var (a, ap, h, hp, r) in new[] { ("Ajax", "ajax", "AZ", "az", "2 - 1"), ("PSV Eindhoven", "psv", "N.E.C.", "nec", "3 - 0"), ("Feyenoord", "feye", "NAC", "nac", "1 - 1") }) f.Scores.Add(new CompGame { Home = W(a, "c_" + ap), Away = W(h, "c_" + hp), Score = r });
+        var g = new ContinueBoard { Key = "xG" };
+        foreach (var (n, p, v, o) in new[] { ("Jeff Jones", "p_jones", 0.92, false), ("Renzo", "p_renzo", 0.88, true), ("Davel Moussiti Oko", "p_moussiti", 0.71, false), ("Tygo Land", "p_land", 0.55, false), ("Rodrigo Huescas", "p_huescas", 0.49, false) }) g.Rows.Add((W(n, p), v, o));
+        f.Boards.Add(g);
         return f;
     }
 

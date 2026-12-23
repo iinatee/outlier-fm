@@ -287,6 +287,8 @@ internal static class Fm
         public Il2CppSystem.Object Owner = new();
         public Action<TypedValue> Sink;
         public Bindings.ValueChangedCallback Cb;
+        public Bindings.Key Key;
+        public bool Page, Came;      // Page: one of a page that is read anew after a Continue (ClubAsk); Came: FM has said something
         public void Over() { Owner = null; Sink = null; Cb = null; }
     }
     private static readonly Queue<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> ToRelease = new();
@@ -348,14 +350,15 @@ internal static class Fm
     // Goals and AverageRating need the team and the year of the page. FM looks for those by name from the ask upwards, and an
     // ask that lacks one is never sent, so it is never answered either (27.2.1, Bindings.GetContextInfo). An ask with no scope
     // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
-    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
+    public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false, bool page = false)
     {
-        var ask = new Asked { Sink = sink };
+        var ask = new Asked { Sink = sink, Page = page };
         IntPtr me = IntPtr.Zero;
         var kind = Asks.Of(path, named || scope.IsValid());
         Action<Bindings.Key, TypedValue> act = (k, v) =>
         {
             if (me != IntPtr.Zero && Waiting.Remove(me)) kind.Came++;   // first answer: no longer in flight
+            if (v != null) ask.Came = true;
             try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
         };
         var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
@@ -364,6 +367,7 @@ internal static class Fm
         Waiting[me] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         if (Waiting.Count > _pruneAt) Prune();
         var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, ask.Owner, cb) : BindingUtils.Request(B, source, path, ask.Owner, cb);
+        ask.Key = key;
         kind.Sent++;
         return (key, cb);
     }
@@ -492,13 +496,40 @@ internal static class Fm
         handles.Clear();
     }
 
+    // After 0.18: a day of the game's changes much of what FM holds, and FM works every ask still open out again (0.18: 700 to 900 ms in one
+    // frame at every Continue, 340 in 0.13, with fewer of Outlier's pages asking). Those of Outlier's pages (ClubAsk) that have
+    // had their answer only wait for their page to let them go, and those pages read anew after a Continue: gone before the day moves.
+    // Everything else stays asked for. Some at a time, until the time given is up: how many went, and whether that was all.
+    private static List<IntPtr> _going;
+    public static int LetAnswered(double ms, out bool all)
+    {
+        long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(System.Diagnostics.Stopwatch.Frequency * ms / 1000.0);
+        if (_going == null) { _going = new(); foreach (var (p, a) in Owned) if (a.Page && a.Came) _going.Add(p); }
+        int n = 0;
+        while (_going.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until)
+        {
+            var p = _going[^1]; _going.RemoveAt(_going.Count - 1);
+            if (!Owned.Remove(p, out var a)) continue;
+            try { var k = a.Key; B.Unbind(ref k, a.Cb); } catch { }
+            GoneEarly.Enqueue(a.Cb); a.Over(); n++;
+        }
+        all = _going.Count == 0;
+        if (all) _going = null;
+        return n;
+    }
+    // A page still has its handle on such an ask and gives it back later: until then no other ask may come to stand at the same address
+    private static readonly Queue<Bindings.ValueChangedCallback> GoneEarly = new();
+    public static int Open => Owned.Count;
+
     public static void Pump()
     {
+        while (GoneEarly.Count > 20000) GoneEarly.Dequeue();
         if (Asks.Turn(UnityEngine.Time.realtimeSinceStartup) is { } quiet) Out.Line(quiet);
         Clear();
         for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
         {
             var h = ToRelease.Dequeue();
+            try { if (!Owned.ContainsKey(h.Cb.Pointer)) continue; } catch { }     // let go before (LetAnswered)
             try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
             try { if (Owned.Remove(h.Cb.Pointer, out var ask)) ask.Over(); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
         }

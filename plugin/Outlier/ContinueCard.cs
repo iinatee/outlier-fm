@@ -15,13 +15,13 @@ namespace Outlier;
 // place of FM's eight tiles, whole from its first frame. Those filled one by one, 15 to 949 ms after the pop-up showed and as late as 2.3 s
 // (his session of 0.17, Fm Skin/screens/continue/v1/CAUSE.md), since FM asks for all they say only then.
 //
-//  * What it says is read in quiet moments before (Read), again after each Continue, and the panel is made out of sight in FM's own card,
-//    which FM keeps between Continues. Only the first Continue of a session makes it on the spot.
+//  * What it says is read in quiet moments before (Start), again after each Continue, and the panel is made then, out of sight.
 //  * While it is up only the clock, the day, the messages and today's results are asked for.
-//  * It stands in FM's #CardContainer, whose fade carries it; FM's #CardContent is out of sight. Its X presses FM's own.
-//  * FM's tiles show as before: until the first reading is in, with "Tiles" chosen (Layouts), on a small screen, or on a fault.
-// Read only. [Views] ContinuePanel. Log: "continue:".
-internal static class ContinueCard
+//  * It lies over everything FM has on screen, from the press to the page after it (ContinueRun.cs); FM's card is out of sight below it.
+//    Its X presses FM's own.
+//  * FM's tiles show as before: until the first reading is in, on a small screen, or on a fault.
+// [Views] ContinuePanel. Log: "continue:".
+internal static partial class ContinueCard
 {
     internal const string HostName = "olr-continue";
     private const string Part = "continue";
@@ -29,7 +29,7 @@ internal static class ContinueCard
     private const int Ahead = 12;                                 // days read: two more than are shown
 
     private sealed class Ev { public double Type = double.NaN; public string Session = "", Title = "", Team = "", At = "", Time = "", Result = ""; public Named Opp = new(); }
-    private sealed class DayRow { public (int Year, int Month, int Day) Date; public bool Asked; public TypedValue Src; public readonly List<Ev> Events = new(); }
+    private sealed class DayRow { public (int Year, int Month, int Day) Date; public bool Asked, Told; public TypedValue Src; public readonly List<Ev> Events = new(); }
     private sealed class Match { public Game G = new() { Result = 2, One = new(), Two = new() }; public uint? One, Two; }
     private sealed class Reading
     {
@@ -39,8 +39,9 @@ internal static class ContinueCard
         public readonly List<DayRow> Days = new();
         public readonly List<Match> Games = new(), Theirs = new();
         public readonly List<CompStory> Top = new(), Own = new();
-        public string OppName = "", Now = "", Clock = "";
-        public TypedValue Opp;
+        public string OppName = "", Now = "";
+        public readonly List<DayRow> Training = new();
+        public TypedValue Opp, Date;
         public bool Table;
         public float From;
         public int BoardsOf = -1;
@@ -51,54 +52,28 @@ internal static class ContinueCard
     private static float _nextAt, _paintAt, _closeAt;
     private static int _faults, _notes, _said, _voids, _painted = -1;
 
-    private static VisualElement _box, _tiles, _host, _panel;      // FM's container, its tiles; ours
+    private static VisualElement _tiles, _host, _panel;            // FM's tiles; ours
     private static ClubView _view;
-    private static bool _strip;
+    private static int _look;
     private static (float W, float H) _size;
 
-    private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
-    private static bool Wanted => !_broken && Layouts.Continue != Layouts.OwnTiles && Settings.On("ContinuePanel") && !Settings.PartOff(Part);
+    private static void Note(string s) { if (_notes++ < 120) Out.Line($"{Part}: {s}"); }
+    private static bool Wanted => !_broken && Settings.On("ContinuePanel") && !Settings.PartOff(Part);
 
-    static ContinueCard() => Layouts.Changed += () => { if (_host != null && (!Wanted || _strip != (Layouts.Continue == Layouts.Strip))) Leave(); };
+    static ContinueCard() => Layouts.Changed += () => { if (_at == At.Off && _host != null && (!Wanted || _look != Layouts.Continue)) Leave(); };
 
-    // The panel is what FM's card shows
-    internal static bool On => _host != null && _host.panel != null;
-    internal static bool Laid { get { if (!On) return false; var l = _host.layout; return l.width > 1 && l.height > 1; } }
+    // The panel is what is seen of the Continue
+    internal static bool On => _at != At.Off;
+    internal static bool Laid { get { if (!On || _host?.panel == null) return false; var l = _host.layout; return l.width > 1 && l.height > 1; } }
 
     internal static void NewSave()
     {
-        Down(); Leave();
+        Cut("another save"); Leave();
+        Fm.Release(Heard); _button = null; _bound = -1;
         _own?.A.End(); _next?.A.End(); _own = _next = null; _stale = false; _voids = 0;
         _nextAt = Time.realtimeSinceStartup + 1.5f;
     }
     internal static void Stale() { _stale = true; _voids = 0; }
-
-    // ---- FM's card --------------------------------------------------------------------------------------------------------------------------------
-
-    // ProcTime: FM shows its card (before its fade begins)
-    internal static void Shown(VisualElement card, float now)
-    {
-        if (_broken) return;
-        try
-        {
-            if (!Wanted || _own == null) { Leave(); if (Wanted && _said++ < 6) Note("nothing read yet: FM's tiles shown"); return; }
-            // what came with the last Continue is not new any more
-            _own.F.Notes.Clear(); _own.F.NotesN = 0; _own.F.Scores.Clear();
-            bool there = Mounted(card);
-            if (!there && !Mount(card)) return;
-            _up = true; _closeAt = 0;
-            long from = System.Diagnostics.Stopwatch.GetTimestamp();
-            int was = _view.Made;
-            Paint();
-            _view.Pump(60);                                      // whole from the first frame
-            if (_said++ < 12) Note($"shown {(there ? "as made before" : "made on the spot")}: {_view.Made - was} elements in {(System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.0} ms");
-            Listen();
-        }
-        catch (Exception e) { Fault(e); }
-    }
-
-    // ProcTime: the card is gone
-    internal static void Hidden() { Down(); }
 
     private static void Down()
     {
@@ -113,66 +88,89 @@ internal static class ContinueCard
     {
         _broken = ++_faults >= ClubStage.MaxFaults;
         Note($"{(_broken ? "off for this session" : "this one left to FM")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
-        try { Down(); } catch { }
+        try { Off(); } catch { _at = At.Off; }
         try { Leave(); } catch { }
+        HandOn();                                                    // a press held back is never lost
     }
 
-    private static bool Mounted(VisualElement card)
+    // ---- the panel ----------------------------------------------------------------------------------------------------------------------------------
+
+    private static VisualElement _seenCard;
+    private static void Tiles(VisualElement card)
     {
-        if (_host?.panel == null || _box?.panel == null || _view == null) return false;
-        var root = _box.panel.visualTree.layout;
-        if (Math.Abs(root.width - _size.W) > 1 || Math.Abs(root.height - _size.H) > 1) return false;
-        return card == null || card.Q("CardContainer", (string)null)?.Pointer == _box.Pointer;
+        _seenCard = card;
+        var t = card?.Q("CardContainer", (string)null)?.Q("CardContent", (string)null);
+        if (t == null) throw new InvalidOperationException("FM's card is not made as expected");
+        _tiles = t;
     }
 
-    private static bool Mount(VisualElement card)
+    // The element that holds every screen of FM's: as its last child the panel lies over them all, and has FM's fonts
+    private static VisualElement Root
+    {
+        get
+        {
+            if (Rail.Holder is { } h) return h;
+            for (var e = _seenCard?.panel == null ? null : _seenCard; e != null; e = e.hierarchy.parent) if (e.name == "MainUIDocument-container") return e;
+            return null;
+        }
+    }
+
+    private static bool Mounted()
+    {
+        if (_host?.panel == null || _view == null || _look != Layouts.Continue) return false;
+        var root = _host.hierarchy.parent;
+        if (root == null || Root is { } r && r.Pointer != root.Pointer) return false;
+        return Math.Abs(root.layout.width - _size.W) <= 1 && Math.Abs(root.layout.height - _size.H) <= 1;
+    }
+
+    private static bool Mount()
     {
         Leave();
-        var box = card?.Q("CardContainer", (string)null);
-        var tiles = box?.Q("CardContent", (string)null);
-        if (tiles == null || box.panel == null) { Note("FM's card is not made as expected: its tiles shown"); return false; }
-        var root = box.panel.visualTree.layout;
-        if (!ContinuePlan.Fits(root.width, root.height)) { Note($"the screen is {root.width:0} x {root.height:0}, the panel needs {ContinuePlan.MinW:0} x {ContinuePlan.MinH:0}: FM's tiles shown"); return false; }
+        var root = Root;
+        if (root == null) return false;
+        var l = root.layout;
+        if (!ContinuePlan.Fits(l.width, l.height)) { if (_small++ < 2) Note($"the screen is {l.width:0} x {l.height:0}, the panel needs {ContinuePlan.MinW:0} x {ContinuePlan.MinH:0}: FM's tiles shown"); return false; }
         BlackBox.Made("continue");
-        _box = box; _tiles = tiles; _size = (root.width, root.height); _strip = Layouts.Continue == Layouts.Strip;
-        var (x, y, w, h) = ContinuePlan.Place(_strip, root.width, root.height);
+        _size = (l.width, l.height); _look = Layouts.Continue;
+        var (x, y, w, h) = ContinuePlan.Place(_look, l.width, l.height);
         _host = new VisualElement { name = HostName, pickingMode = PickingMode.Ignore };
         var s = _host.style;
-        s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0; s.display = DisplayStyle.None; s.opacity = 0;
+        s.backgroundColor = new Color(10 / 255f, 15 / 255f, 30 / 255f, ContinuePlan.Low(_look) ? DimLow : Dim);      // light where the page behind stays in view
+        Tip.Font(Rail.Words ?? _tiles, _host);
         _panel = new VisualElement { name = HostName + "-panel" };
         s = _panel.style;
         s.position = Position.Absolute; s.left = x; s.top = y; s.width = w; s.height = h;
         _host.Add(_panel);
         _view = new ClubView(HostName + "-view", Part, Clicked);
         _panel.Add(_view.Root);
-        ClubStage.Into(box, _host);
-        tiles.style.display = DisplayStyle.None;
-        if (_strip) box.style.backgroundColor = new Color(10 / 255f, 15 / 255f, 30 / 255f, 0.34f);      // the page behind stays in view
+        ClubStage.Dress(_host);
+        root.hierarchy.Add(_host);
         _painted = -1;
         return true;
     }
+    private static int _small;
 
     private static void Leave()
     {
+        try { if (_tiles != null) _tiles.style.display = StyleKeyword.Null; } catch { }
         if (_host == null) return;
         try { _view?.Dispose(); } catch { }
         try { _host.RemoveFromHierarchy(); } catch { }
-        try { _tiles.style.display = StyleKeyword.Null; } catch { }
-        try { if (_strip) _box.style.backgroundColor = StyleKeyword.Null; } catch { }
-        _host = _panel = _box = _tiles = null; _view = null;
+        _host = _panel = null; _view = null;
     }
 
     private static SIButton Shut => _tiles?.Q("close-button", (string)null)?.Q("buttons-controls-pc-default", (string)null)?.TryCast<SIButton>();
     private static void Clicked(string what)
     {
-        if (what != "close") return;
-        try { if (Shut is { } b) b.Submit(); else Note("FM's own close button not found"); }
+        if (what != "close" || _at != At.Card) return;
+        try { if (Shut is { } b) { _byHand = true; b.Submit(); } else Note("FM's own close button not found"); }
         catch (Exception e) { Note("close: " + Hover.FirstLine(e.Message)); }
     }
     // FM takes its close button away at times
     private static bool CanClose()
     {
-        try { return _tiles?.Q("ShouldShowCloseButton", (string)null) is { } e && e.resolvedStyle.display != DisplayStyle.None && Shut != null; }
+        try { return _at is At.Card or At.After && _tiles?.Q("ShouldShowCloseButton", (string)null) is { } e && e.resolvedStyle.display != DisplayStyle.None && Shut != null; }
         catch { return false; }
     }
 
@@ -180,10 +178,10 @@ internal static class ContinueCard
 
     internal static void Tick(float now)
     {
-        if (_broken) return;
+        if (_broken) { if (_held != null) HandOn(); return; }
         try
         {
-            if (_up) Live(now); else if (Wanted) Quiet(now);
+            if (_at != At.Off) Run(now); else if (Wanted) Quiet(now); else if (_host != null) Leave();
         }
         catch (Exception e) { Fault(e); if (_next != null) { _next.A.End(); _next = null; _nextAt = now + 10f; } }
     }
@@ -193,13 +191,13 @@ internal static class ContinueCard
         var f = _own.F;
         f.CanClose = CanClose();
         f.Coming();
-        var (_, _, w, h) = ContinuePlan.Place(_strip, _size.W, _size.H);
-        _view.Show(ContinuePlan.Build(f, _strip, w, h));
+        var (_, _, w, h) = ContinuePlan.Place(_look, _size.W, _size.H);
+        _view.Show(ContinuePlan.Build(f, _look, w, h));
     }
 
     private static void Live(float now)
     {
-        if (!On || _own == null) return;
+        if (_own == null || !_up) return;
         _live?.Pump(Idle.ForPage(1)); _notesAsk?.Pump(Idle.ForPage(1)); _scoresAsk?.Pump(Idle.ForPage(1));
         if (now >= _closeAt) { _closeAt = now + 0.25f; if (CanClose() != _own.F.CanClose) _gen++; }
         int v = _gen * 100000 + (_live?.Version ?? 0) + (_notesAsk?.Version ?? 0) * 7 + (_scoresAsk?.Version ?? 0) * 13;
@@ -211,14 +209,14 @@ internal static class ContinueCard
     {
         if (_next == null)
         {
-            // made out of sight in FM's card, which is there from the first Continue on
+            // made out of sight, for the next Continue
             if (_own != null && _view != null)
             {
-                if (_box?.panel == null) { Leave(); return; }
+                if (_host?.panel == null) { Leave(); return; }
                 if (_painted != 0 && Calm.MayRead(Part)) { _painted = 0; Paint(); }
                 if (_view.Busy && Idle.Take(now, out _)) _view.Pump(1);
             }
-            else if (_own != null && _seenCard?.panel != null && Calm.MayRead(Part) && now >= _mountAt) { _mountAt = now + 5f; Mount(_seenCard); }
+            else if (_own != null && now >= _mountAt && Calm.MayRead(Part)) { _mountAt = now + 5f; Mount(); }
             if (now < _nextAt || _own != null && !_stale && now - _own.From < Old) return;
             if (League.BeforeCareer || MatchMode.Live || !Calm.MayRead(Part) || !ClubOurs.Now(now)) return;
             _stale = false;
@@ -244,7 +242,7 @@ internal static class ContinueCard
         if (_reads++ < 4)
         {
             var f = r.F;
-            Note($"read in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", clock \"{r.Clock}\" ({f.Minutes}), {r.Days.Count} days of FM's calendar, {r.Days.Sum(d => d.Events.Count(e => e.Session != ""))} sessions, events of kinds {string.Join(" ", r.Days.SelectMany(d => d.Events).Select(e => e.Type).Distinct().OrderBy(x => x).Take(12))}; {r.Games.Count} matches, form {f.OurForm} against {f.NextForm}; {f.Table.Count} teams, {f.Out.Count} out, news {r.Top.Count(s => s.Title != "")} top, {r.Own.Count(s => s.Title != "")} of the leagues; not answered: {r.A.Missing}");
+            Note($"read in {(now - r.From) * 1000:0} ms, {r.A.Count} asks: date \"{r.Now}\", {ContinuePlan.Clock(f.Minutes)}, {r.Days.Count} days of FM's calendar and {r.Training.Count(d => d.Told)} of {r.Training.Count} of its training with {r.Training.Sum(d => d.Events.Count(e => e.Session != ""))} sessions, events of kinds {string.Join(" ", r.Days.SelectMany(d => d.Events).Select(e => e.Type).Distinct().OrderBy(x => x).Take(12))}; {r.Games.Count} matches, form {f.OurForm} against {f.NextForm}; {f.Table.Count} teams, {f.Out.Count} out, news {r.Top.Count(s => s.Title != "")} top, {r.Own.Count(s => s.Title != "")} of the leagues; not answered: {r.A.Missing}");
         }
         r.A.End();
         if (r.F.Boards.Count == 0 && _own != null) r.F.Boards.AddRange(_own.F.Boards);       // the league is still being read again
@@ -253,36 +251,34 @@ internal static class ContinueCard
         _own = r; _next = null; _painted = -1;
     }
     private static int _reads;
-    private static VisualElement _seenCard;
     private static float _mountAt;
-    internal static void Seen(VisualElement card) => _seenCard = card;
 
     // ---- while it is up --------------------------------------------------------------------------------------------------------------------------------
 
     private static ClubAsk _live, _notesAsk, _scoresAsk;
     private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Times = new();
     private static ClubAsk.Place _place;
-    private static int _gen, _raw, _stops;
+    private static int _gen, _stops;
     private static string _stop = "";
     private static readonly List<(CompGame G, double[] N)> Scored = new();
 
     private static void Listen()
     {
         Fm.Release(Times); _live?.End();
-        _live = new ClubAsk(Part);
+        _live = new ClubAsk(Part) { Stays = true };
         _place = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, null);
         _live.At = _place;
         _stop = "";
         Scored.Clear();
         var f = _own.F;
         void Hear(string path, Action<TypedValue> sink) => Times.Add(Fm.Within(_place.Key, path, v => { if (_up && v != null) sink(v); }));
-        Hear("game.GameTime", v =>
+        Hear("game.CurrentGameDate", v =>
         {
-            string s = ClubAsk.Str(v); int m = ContinuePlan.MinutesOf(s);
-            if (_raw++ < 3) Note($"FM's clock says \"{s}\"");
+            string s = v.AsString() ?? "";
+            var d = ContractPlan.GameDate(s); int m = ContinuePlan.TimeIn(s);
+            if (d.Year > 0 && d != f.Today) { f.Today = d; _gen++; }
             if (m >= 0 && m != f.Minutes) { f.Minutes = m; _gen++; }
         });
-        Hear("game.CurrentGameDate", v => { var d = ContractPlan.GameDate(v.AsString() ?? ""); if (d.Year > 0 && d != f.Today) { f.Today = d; _gen++; } });
         Hear("game.LastStopDate", v => { string s = v.AsString() ?? ""; if (s == _stop || v.Get() == null) return; _stop = s; Messages(Fm.Rewrap(v), s); });
         _live.List(ClubOurs.Human, "HumanTodayFixtures", rows =>
         {
@@ -345,8 +341,8 @@ internal static class ContinueCard
         var f = r.F; var a = r.A;
         a.At = ClubAsk.PlaceOf(club, team, null, null, null, ("previousamount", TypedValue.Create(5)), ("futureamount", TypedValue.Create(8)), ("debugsearchid", TypedValue.Create(0)), ("number", TypedValue.Create(6)), ("comp", comp), ("competition", comp));
         void In(Action asks) => r.Groups.Enqueue(asks);
-        Fm.Once("game.CurrentGameDate", v => { r.Now = v?.AsString() ?? ""; f.Today = ContractPlan.GameDate(r.Now); });
-        Fm.Once("game.GameTime", v => { r.Clock = ClubAsk.Str(v); f.Minutes = ContinuePlan.MinutesOf(r.Clock); });
+        Fm.Once("game.CurrentGameDate", v => { r.Now = v?.AsString() ?? ""; f.Today = ContractPlan.GameDate(r.Now); f.Minutes = ContinuePlan.TimeIn(r.Now); if (v?.Get() != null) r.Date = Fm.Rewrap(v); });
+        if (_button == null) { _button = ClubAsk.PlaceOf(null, null, null); Heard.Add(Fm.Within(_button.Key, "continue.State", v => { if (StateOf(v) is >= 0 and var n) _bound = n; })); }
         a.Named(team, "", f.Club);
         ClubAsk.Colours(a, club, c => f.Colour = c);
         if (comp != null) a.Named(comp, "", f.Comp, 2);
@@ -360,6 +356,23 @@ internal static class ContinueCard
                 a.Ask(row, "Date", v => { d.Date = TransferPlan.DateOf(v.AsString() ?? ""); if (d.Date.Year > 0 && !d.Asked && Near(d.Date, f.Today)) { d.Asked = true; Events(r, d); } });
             }
         }, most: 45));
+        // the training of this week and the two after it, a day at a time; "days" alone is this week's, should FM not give the weeks
+        In(() =>
+        {
+            void Day(TypedValue row)
+            {
+                var d = new DayRow { Src = row };
+                r.Training.Add(d);
+                a.Ask(row, "Date", v => { d.Date = TransferPlan.DateOf(v.AsString() ?? ""); if (d.Date.Year > 0 && !d.Asked && Near(d.Date, f.Today)) { d.Asked = true; Sessions(r, d); } }, false);
+            }
+            a.List(human, "TrainingCalendar.DaysOverview", rows => { foreach (var row in rows) Day(row); }, false, most: 14);
+            if (r.Date == null) return;
+            var on = ClubAsk.PlaceOf(club, team, null, null, null, ("date", r.Date));
+            a.List(human, "TrainingCalendar.WeeksOverview", weeks =>
+            {
+                foreach (var week in weeks.Take(3)) foreach (string day in WeekDays) a.Ask(week, day, v => { if (v.Get() != null) Day(Fm.Rewrap(v)); }, false, on);
+            }, false, on, 3);
+        });
         In(() => a.List(team, "FixtureList", rows => Matches(r, rows, r.Games, true), most: 14));
         In(() => a.List(team, "CurrentInjuryList", rows =>
         {
@@ -368,7 +381,8 @@ internal static class ContinueCard
             {
                 var o = new ContinueOut();
                 f.Out.Add(o);
-                a.Named(row, "Player", o.Who);
+                a.Named(row, "Player", o.Who, 0, false);
+                a.Text(row, "Name", s => { if (!o.Who.Is) o.Who.Name = o.Who.Raw = s; }, false);
                 a.Text(row, "InjuryDuration", s => { if (o.Back == "") o.Back = s; }, false);
                 a.Text(row, "InjuryDurationLong", s => { if (s != "") o.Back = s; }, false);
             }
@@ -403,6 +417,21 @@ internal static class ContinueCard
         int n = (new DateTime(d.Year, d.Month, d.Day) - new DateTime(today.Year, today.Month, today.Day)).Days;
         return n >= 0 && n < Ahead;
     }
+
+    private static ClubAsk.Place _button;
+    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Heard = new();
+    private static int StateOf(TypedValue v)
+    {
+        if (Fm.Num(v) is { } n) return (int)n;
+        return Enum.TryParse(v?.AsString() ?? "", out FM.UI.ContinueManagerModule.ContinueFlowState s) ? (int)s : -1;
+    }
+
+    private static readonly string[] WeekDays = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+    private static void Sessions(Reading r, DayRow d) => r.A.List(d.Src, "Events", rows =>
+    {
+        d.Told = true; d.Events.Clear();
+        foreach (var row in rows) { var e = new Ev(); d.Events.Add(e); r.A.Text(row, "SessionName", s => e.Session = s, false); }
+    }, false, most: 6);
 
     private static void Events(Reading r, DayRow d)
     {
@@ -504,9 +533,12 @@ internal static class ContinueCard
                 g.Side(Us);
                 d.Games.Add(new ContinueGame { Opp = g.Opp, Comp = g.Comp, Colour = m.One ?? m.Two, At = g.Neutral ? "N" : g.Home ? "H" : "A", Time = g.Time, Result = g.Over ? g.Score : "" });
             }
+            var trained = r.Training.Where(x => x.Date == d.Date && x.Told).OrderByDescending(x => x.Events.Count(e => e.Session != "")).FirstOrDefault();
+            d.Open = trained == null;
+            if (trained != null) d.Sessions.AddRange(trained.Events.Where(e => e.Session != "").Select(e => e.Session));
             foreach (var e in r.Days.Where(x => x.Date == d.Date).SelectMany(x => x.Events))
             {
-                if (e.Session != "") d.Sessions.Add(e.Session);
+                if (e.Session != "") { if (trained == null) d.Sessions.Add(e.Session); }
                 else if (e.Type == 1 && e.Opp.Is && e.Team != "") d.Games.Add(new ContinueGame { Opp = e.Opp, Team = ContinuePlan.Side(e.Team, f.Club.Name), At = e.At == "" ? "" : e.At.Substring(0, 1).ToUpperInvariant(), Result = e.Result });
                 else if (e.Type > 4 && e.Title != "") d.Other.Add(e.Title);
             }

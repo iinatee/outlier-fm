@@ -77,6 +77,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("transferhistory: another season is noticed a little later: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("ClubOverview") || Settings.On("ClubHistory") || Settings.On("ManagerProfile")) try { ClubArt.Start(); } catch (Exception e) { Out.Line("clubart: " + e.Message); }   // 0.10.15
         if (Settings.On("SmoothScreens")) Flow.Install(h);   // 0.10.17
+        if (Settings.On("ContinuePanel")) ContinueCard.Install(h);
         Rail.Install(h);   // 0.10.17
         if (Settings.On("FullHeight")) try { RowFill.Install(h); }   // 0.12
         catch (Exception e) { Out.Line("rowfill: could not install, pages of tiles keep FM's rows: " + Settings.FirstLine(e.Message)); }

@@ -229,11 +229,19 @@ internal static class ProcTime
         return false;
     }
 
+    // The game has moved on: what Outlier read before is of another day
+    internal static void DayWent()
+    {
+        try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
+        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ContinueCard.Stale(); HomeSite.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
+        try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
+    }
+
     private static void Track(VisualElement c, string via, float now, bool fade = true)
     {
         // the card already tracked, or one element of it (0.7.77: the look's card root inside FM's panel and the panel
         // are one card): no second card; a Show cancels a hide that has not closed it yet
-        if (_root != null && _root.panel != null && (_root.Pointer == c.Pointer || Related(_root, c))) { _hideAt = -1f; return; }
+        if (_root != null && _root.panel != null && (_root.Pointer == c.Pointer || Related(_root, c))) { _hideAt = -1f; ContinueCard.Shown(c, now); return; }
         bool reused = SeenRoots.Contains(c.Pointer);
         SeenRoots.Add(c.Pointer);
         if (_out != null && _outRoot != null && (_outRoot.Pointer == c.Pointer || Near(_outRoot, 0) && Find(_outRoot, 0)?.Pointer == c.Pointer))
@@ -243,10 +251,8 @@ internal static class ProcTime
         ReleaseTables("the card was seen again");
         Held.Clear();
         Calm.Screen("the Continue card");
-        try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
-        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ContinueCard.Stale(); HomeSite.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
-        try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
-        ContinueCard.Seen(c); ContinueCard.Shown(c, now);   // for 0.18: Outlier's panel in place of the tiles, before the fade begins
+        DayWent();
+        ContinueCard.Shown(c, now);   // for 0.18: Outlier's panel in place of the tiles, before the fade begins
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
         _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false; _f0 = Time.frameCount;   // FM's display change can read a frame late: looked at from 0.25 s and 2 frames
         for (int i = 0; i < 8; i++) { Exists[i] = Laid[i] = Filled[i] = -1; El[i] = null; TableTile[i] = false; }
@@ -254,9 +260,9 @@ internal static class ProcTime
         // data), paced by the clock (Fade), so a stall jumps it forward instead of holding it faint; not on a slow frame.
         // 0.7.76: not a card the 0.5 s look found already on screen (a fade from 0 there would blink it out and back).
         bool slow = Time.unscaledDeltaTime > 0.05f;
-        bool eased = fade && !slow && Fade.In(c, InDur, 0f);
+        bool eased = fade && !slow && !ContinueCard.On && Fade.In(c, InDur, 0f);
         _inAt = eased ? now : -1f; _inEndAt = -1f; _faded = 0; _firstFade = -1f; _maxFrame = 0f; _outPath = ""; _procLogged = false;
-        _inWhy = eased ? "" : !fade ? "shown as FM drew it (found on screen by the 0.5 s look)" : slow ? $"shown at once (slow frame {Time.unscaledDeltaTime * 1000:0} ms)" : "shown at once (opacity already set by something else)";
+        _inWhy = eased ? "" : ContinueCard.On ? "out of sight under Outlier's panel" : !fade ? "shown as FM drew it (found on screen by the 0.5 s look)" : slow ? $"shown at once (slow frame {Time.unscaledDeltaTime * 1000:0} ms)" : "shown at once (opacity already set by something else)";
         if (_smoothNotes++ < 4) Out.Line($"proc: card #{_cards} {(eased ? $"fades in from 0 over {InDur:0.00} s" : _inWhy)}");
         var l = c.layout;
         Line($"card #{_cards} '{c.name}' {Fm.Cls(c)} seen via {via}; {(reused ? "SAME instance as an earlier Continue (FM keeps it alive)" : "NEW instance (built for this Continue)")}; layout {l.width:0}x{l.height:0}, opacity {c.resolvedStyle.opacity:0.00}, display {c.resolvedStyle.display}, frame {Time.frameCount}");
@@ -680,7 +686,7 @@ internal static class ProcTime
             // 0.7.76: FM hides the card being tracked: it counts as closed once the hide has played and the fade-out is
             // over (Tick), however FM then takes it off the screen; the 0.5 s look leaves it alone until FM shows it again
             _lastHidden = root;
-            if (_root != null && Related(root, _root)) _hideAt = Time.realtimeSinceStartup;
+            if (_root != null && Related(root, _root)) { _hideAt = Time.realtimeSinceStartup; ContinueCard.Ends(); }
             if (root.panel == null || root.resolvedStyle.display == DisplayStyle.None || root.resolvedStyle.opacity < 0.05f) return true;   // no card on screen to fade
             // (c) the hide, opacity only; its length is set after FM's Play (Play sets its own: B61)
             if (!animate)

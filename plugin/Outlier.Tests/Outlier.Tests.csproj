@@ -82,6 +82,8 @@
     <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
     <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
     <Compile Include="../Outlier/ContinuePlan.cs" Link="Plugin/ContinuePlan.cs" />
+    <Compile Include="../Outlier/ContinueMore.cs" Link="Plugin/ContinueMore.cs" />
+    <Compile Include="../Outlier/ContinueRule.cs" Link="Plugin/ContinueRule.cs" />
     <Compile Include="../../tools/club-preview/Continues.cs" Link="Preview/Continues.cs" />
     <Compile Include="../../tools/club-preview/Stats.cs" Link="Plugin/Stats.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />

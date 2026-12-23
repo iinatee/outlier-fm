@@ -31,7 +31,7 @@ internal static class OppReport
     private sealed class Reading
     {
         public readonly ReportFacts F = new();
-        public readonly ClubAsk A = new(Part);
+        public readonly ClubAsk A = new(Part) { Stays = true };
         public TypedValue Team;
         public float From;
         public bool Final;                      // FM has said what it will (F.Settled)

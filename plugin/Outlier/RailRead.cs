@@ -89,7 +89,7 @@ internal static class RailRead
     {
         TypedValue club = ClubOurs.Club, team = ClubOurs.Team, human = ClubOurs.Human;
         var at = ClubAsk.PlaceOf(club, team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
-        var r = new Reading { From = now, Kept = new ClubAsk("rail") { At = at }, Once = new ClubAsk("rail") { At = at } };
+        var r = new Reading { From = now, Kept = new ClubAsk("rail") { At = at, Stays = true }, Once = new ClubAsk("rail") { At = at } };
         var f = r.F; ClubAsk k = r.Kept, o = r.Once;
         void In(string name, Action asks) => r.Groups.Enqueue(() => { r.Group = name; asks(); });
         static void Count(ClubAsk a, TypedValue from, string path, Action<int> sink) => a.Num(from, path, n => { if (n is >= 0 and < 100000) sink((int)n); });
@@ -180,7 +180,7 @@ internal static class RailRead
         r.Kept.List(from, path, l =>
         {
             if (rows != null) { rows.End(); r.Lists.Remove(rows); }
-            rows = new ClubAsk("rail") { At = r.Kept.At }; r.Lists.Add(rows);
+            rows = new ClubAsk("rail") { At = r.Kept.At, Stays = true }; r.Lists.Add(rows);
             again();
             for (int i = 0; i < l.Count; i++) each(rows, l[i], i);
             rows.Pump(Idle.ForPage(1.0));

@@ -366,6 +366,9 @@ internal static class Rail
     // ---- pages opened from Outlier's own (0.10.22) -------------------------------------------------------------------
 
     // Presses a row of the list, by its button's name; false when there is no list or no such row.
+    // What holds every screen of FM's (its sheets reach there, not up to the panel's root), and a part with FM's font
+    internal static VisualElement Holder => _rail?.panel == null ? null : _holder;
+    internal static VisualElement Words => _rail?.panel == null ? null : _rail;
     internal static bool Press(string button) => Submit(_rail?.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail?.Q(button, (string)null));
 
     // Presses a tab of the open main page: the one of this name, else (the game in another language) the one at this place (-1: none).
