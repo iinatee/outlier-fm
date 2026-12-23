@@ -23,7 +23,7 @@
     top: 56px;
     width: 196px;
     height: 889px;                 /* 945 less the bar; Rail.cs sets it at other interface sizes */
-    padding: 2px 8px 0 8px;
+    padding: 8px 0 0 0;            /* rows run the whole width: the open page's fill and its line reach the left edge */
     background-color: #121922;
     border-right-width: 1px;
     border-color: var(--olr-panel-edge);
@@ -42,24 +42,45 @@
     align-items: stretch;
 }
 
+/* a group's name, in the look of the tiles' titles, under a soft line that parts it from the group above (Nathan, 23 Dec 00:17:
+   "cleaner presentation, clearer headers and soft dividers") */
 .olr-rail-title {
-    height: 16px;
-    margin: 6px 0 2px 11px;
-    font-size: 12px;
-    color: var(--olr-muted);
+    height: 28px;
+    margin: 7px 16px 0 16px;
+    padding-top: 7px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+    font-size: 13px;
+    -unity-font-definition: var(--thematic-sm-family);
+    -unity-text-align: middle-left;
+    color: var(--olr-accent);
+}
+
+.olr-rail-first .olr-rail-title {
+    height: 20px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top-width: 0;
 }
 
 .olr-rail #buttons-button-navigation-default {
-    height: 26px;                  /* 19 rows and 13 bookmarks fill the list's height: 2 + 4 x 24 + 19 x 26 + 33 + 13 x 20 = 885 */
+    height: 24px;                  /* 19 rows and 13 bookmarks fill the list: 8 + 20 + 3 x 35 + 19 x 24 + 37 + 13 x 20 = 886 of 889 */
     align-items: stretch;
 }
 
+/* no box round a row: a fill across the list and a line at its left edge, as in Outlier's menus */
 .olr-rail .olr-nav-main {
-    height: 25px;
+    height: 24px;
     margin: 0;
-    padding: 0 10px;
+    padding: 0 16px 0 13px;
     background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 0 3px;
     border-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+}
+
+.olr-rail .navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {
+    background-color: #26364A;
 }
 
 .olr-rail-fact.olr-rail-fact {
@@ -68,13 +89,46 @@
 
 .olr-rail .portal-text.portal-text {
     -unity-font-definition: var(--body-md-family);
-    font-size: 15px;
+    font-size: 14.5px;
 }
 
 .olr-rail #DropdownStyleSetter,
 .olr-rail .navigation-chip.navigation-chip.navigation-chip {
     display: none;
 }
+
+/* a picture for each page (tools/nav-icons), grey until its page is open; the bookmarks have none, so that the two lists read apart */
+.olr-rail .olr-ico {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    flex-shrink: 0;
+    -unity-background-image-tint-color: var(--olr-muted);
+}
+
+.olr-rail .navigation-tab-portal-default-active-true .olr-ico {
+    -unity-background-image-tint-color: #CFE0F2;
+}
+
+#PortalButton .olr-ico { background-image: url("assets/olr-nav-home.png"); }
+#OlrMessagesButton .olr-ico { background-image: url("assets/olr-nav-messages.png"); }
+#OlrFixturesButton .olr-ico { background-image: url("assets/olr-nav-fixtures.png"); }
+#OlrCompetitionsButton .olr-ico { background-image: url("assets/olr-nav-competitions.png"); }
+#OlrNewsButton .olr-ico { background-image: url("assets/olr-nav-news.png"); }
+#SquadButton .olr-ico, #NationSquadButton .olr-ico { background-image: url("assets/olr-nav-squad.png"); }
+#ClubTacticsButton .olr-ico, #NationTacticsButton .olr-ico { background-image: url("assets/olr-nav-tactics.png"); }
+#TrainingButton .olr-ico, #NationTrainingButton .olr-ico { background-image: url("assets/olr-nav-training.png"); }
+#OlrDataHubButton .olr-ico { background-image: url("assets/olr-nav-datahub.png"); }
+#OlrYouthButton .olr-ico { background-image: url("assets/olr-nav-youth.png"); }
+#RecruitmentButton .olr-ico { background-image: url("assets/olr-nav-targets.png"); }
+#OlrPlayersButton .olr-ico, #NationalPoolButton .olr-ico { background-image: url("assets/olr-nav-players.png"); }
+#OlrScoutingButton .olr-ico { background-image: url("assets/olr-nav-scouting.png"); }
+#OlrPlannerButton .olr-ico { background-image: url("assets/olr-nav-planner.png"); }
+#OlrTransfersButton .olr-ico { background-image: url("assets/olr-nav-deals.png"); }
+#ClubButton .olr-ico, #NationButton .olr-ico { background-image: url("assets/olr-nav-club.png"); }
+#OlrFinancesButton .olr-ico { background-image: url("assets/olr-nav-finances.png"); }
+#OlrStaffButton .olr-ico { background-image: url("assets/olr-nav-staff.png"); }
+#OlrCareerButton .olr-ico { background-image: url("assets/olr-nav-career.png"); }
 
 /* ---- the bookmarks, under the main pages: FM's own list, its rows 20 high (navigation.py, MARK_H) */
 .olr-rail-marks {
@@ -83,21 +137,26 @@
     flex-basis: 0;
     min-height: 0;
     align-self: stretch;
-    margin-top: 6px;
-    border-top-width: 1px;
-    border-color: var(--olr-border);
+    margin-top: 7px;
 }
 
 .olr-rail-marks-head {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    height: 26px;
+    height: 30px;
+    margin: 0 16px;
+    padding-top: 7px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
     flex-shrink: 0;
 }
 
 .olr-rail-marks-head .olr-rail-title {
-    margin: 0 0 0 11px;
+    height: 22px;
+    margin: 0;
+    padding-top: 0;
+    border-top-width: 0;
 }
 
 .olr-rail-marks-list {
@@ -113,19 +172,23 @@
 }
 
 .olr-rail #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
-    width: 24px;
-    height: 20px;
-    margin: 0 2px 0 0;
+    width: 16px;                   /* a small grey cog, no box */
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    -unity-background-image-tint-color: var(--olr-muted);
 }
 
 /* the same words as chrome.uss's, so that its hover still wins */
 #BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button {
     height: 20px;
     margin: 0;
-    padding: 0 4px 0 10px;
+    padding: 0 16px;
     background-color: rgba(0, 0, 0, 0);
-    border-width: 1px;
-    border-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
     justify-content: flex-start;
 }
 
@@ -148,7 +211,11 @@
     margin-bottom: 0;
 }
 
-/* ---- the club's badge and name above the list */
+/* ---- the club's badge and name above the list; FM's strip of the club's colours was a sliver cut off beside the badge */
+#PrimaryNavigationBarClubColours {
+    display: none;
+}
+
 .olr-crest.olr-crest {
     width: auto;                   /* a long club name pushes the back button along */
     min-width: 184px;
@@ -237,7 +304,7 @@
 /* ---- the last pages, under the list (Rail.cs) */
 .olr-rail-recent.olr-rail-recent {
     margin: 0;
-    padding: 0 4px 0 11px;
+    padding: 0 16px;
     font-size: 13px;
     color: var(--olr-muted);
     -unity-text-align: middle-left;

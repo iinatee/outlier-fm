@@ -296,6 +296,170 @@ public class ManagerPlanTests
         Assert.Equal(11, e.Count); Assert.Equal(11, e.Select(x => x.Name).Distinct().Count());
     }
 
+    // ---- the eleven on the pitch ------------------------------------------------------------------------------------------------
+
+    private const int L = Spots.LeftOf, R = Spots.RightOf;
+    public static TheoryData<string, int[]> Formations => new()
+    {
+        { "4-2-3-1", new[] { 1, 4, 8, 16 | L, 16 | R, 128 | L, 128 | R, 2048, 4096, 8192, 16384 } },
+        { "3-4-2-1", new[] { 1, 16 | L, 16, 16 | R, 32, 64, 128 | L, 128 | R, 8192 | L, 8192 | R, 16384 } },
+        { "5-3-2", new[] { 1, 4, 8, 16 | L, 16, 16 | R, 1024 | L, 1024, 1024 | R, 32768, 65536 } },
+        { "5-2-1-2, wing-backs", new[] { 1, 32, 64, 16 | L, 16, 16 | R, 1024 | L, 1024 | R, 8192, 32768, 65536 } },
+        { "4-3-3, wide", new[] { 1, 4, 8, 16 | L, 16 | R, 128, 1024 | L, 1024 | R, 2048, 4096, 16384 } },
+        { "4-3-3, three in the middle", new[] { 1, 4, 8, 16 | L, 16 | R, 1024 | L, 1024, 1024 | R, 2048, 4096, 16384 } },
+        { "4-3-3, narrow", new[] { 1, 4, 8, 16 | L, 16 | R, 1024 | L, 1024, 1024 | R, 16384, 32768, 65536 } },
+        { "4-4-2", new[] { 1, 4, 8, 16 | L, 16 | R, 256, 512, 1024 | L, 1024 | R, 32768, 65536 } },
+        { "4-1-2-1-2", new[] { 1, 4, 8, 16 | L, 16 | R, 128, 1024 | L, 1024 | R, 8192, 32768, 65536 } },
+        { "4-5-1", new[] { 1, 4, 8, 16 | L, 16 | R, 256, 512, 1024 | L, 1024, 1024 | R, 16384 } },
+        { "4-2-4", new[] { 1, 4, 8, 16 | L, 16 | R, 128 | L, 128 | R, 2048, 4096, 32768, 65536 } },
+        { "3-4-3", new[] { 1, 16 | L, 16, 16 | R, 256, 512, 1024 | L, 1024 | R, 2048, 4096, 16384 } },
+        { "4-6-0", new[] { 1, 4, 8, 16 | L, 16 | R, 1024 | L, 1024 | R, 2048, 4096, 8192 | L, 8192 | R } },
+        { "2-3-5", new[] { 1, 16 | L, 16 | R, 32, 64, 128, 2048, 4096, 8192 | L, 8192 | R, 16384 } },
+        { "4-2-2-2, wide", new[] { 1, 4, 8, 16 | L, 16 | R, 128 | L, 128 | R, 256, 512, 32768, 65536 } },
+        { "one side each", new[] { 1, 4, 64, 16 | L, 16 | R, 128 | R, 1024 | L, 2048, 512, 8192, 16384 } },
+        { "no places known", new[] { 1, 4, 8, 16 | L, 16 | R, 0, 1024 | L, 1024 | R, 2048, 4096, 16384 } },
+    };
+
+    // Both pages' pitches, as high as in game (598) and as low as in FM's own grid (557)
+    [Theory, MemberData(nameof(Formations))]
+    public void No_name_figure_or_picture_lies_over_another(string shape, int[] spots)
+    {
+        var names = "Gianluigi Donnarumma,Trent Alexander-Arnold,Christopher Bonsu Baah,Pieter van den Berg,Jan Paul van Hecke,Khvicha Kvaratskhelia,Dominik Szoboszlai,Gabriel,Robert Lewandowski,Viktor Gy\u00f6keres,Moise Vlad Paul".Split(',');
+        const float figure = 116;   // "7.61 123 54 23" at 12
+        float Wide(string s) => Sheet.Wide(s, 12.5f, true) * 1.02f + 2;
+        foreach (var (w, h) in new[] { (485f, 557f), (485f, 598f), (560f, 581f), (560f, 598f) })
+        {
+            var at = Stand(spots, names, names.Select(_ => figure).ToList(), w, h, Wide);
+            Assert.Equal(11, at.Length);
+            var words = at.Select(a => { float q = Math.Max(figure, Wide(a.Name) * a.Fit) / 2; return (X0: a.X - q, X1: a.X + q, Y0: a.Y + Disc + 2, Y1: a.Y + ManH); }).ToList();
+            for (int i = 0; i < 11; i++)
+            {
+                string who = $"{shape} {w}x{h}: {at[i].Name}";
+                Assert.True(words[i].X0 >= 1 && words[i].X1 <= w - 1 && at[i].Y >= 4 && words[i].Y1 <= h - 4, who + " is off the pitch");
+                Assert.True(Wide(at[i].Name) * at[i].Fit <= at[i].W + .01f, who + $" is cut: needs {Wide(at[i].Name):0}, has {at[i].W:0}");
+                for (int j = 0; j < 11; j++)
+                {
+                    if (i == j) continue;
+                    if (i < j) Assert.False(words[i].X0 < words[j].X1 && words[j].X0 < words[i].X1 && words[i].Y0 < words[j].Y1 && words[j].Y0 < words[i].Y1, who + " over the words of " + at[j].Name);
+                    Assert.False(words[i].X0 < at[j].X + Disc / 2 && at[j].X - Disc / 2 < words[i].X1 && words[i].Y0 < at[j].Y + Disc && at[j].Y < words[i].Y1, who + " over the picture of " + at[j].Name);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void A_name_is_whole_where_it_fits_and_has_an_initial_where_it_does_not()
+    {
+        var spots = new[] { 1, 4, 8, 16 | L, 16 | R, 128 | L, 128 | R, 2048, 4096, 8192, 16384 };
+        var names = "David Raya,Jurri\u00ebn Timber,Riccardo Calafiori,William Saliba,Gabriel,Bruno Guimar\u00e3es,Declan Rice,Kai Havertz,Bukayo Saka,Max Dowman,Viktor Gy\u00f6keres".Split(',');
+        Assert.Equal(names, Stand(spots, names, names.Select(_ => 114f).ToList(), 485, 598, s => Sheet.Wide(s, 12.5f, true) * 1.02f + 2).Select(a => a.Name));
+        Assert.Equal(("C. Bonsu Baah", "C. Baah", "Baah", "Gabriel"), (Short("Christopher Bonsu Baah", 0), Short("Christopher Bonsu Baah", 1), Short("Christopher Bonsu Baah", 2), Short("Gabriel", 2)));
+    }
+
+    // ---- assists ----------------------------------------------------------------------------------------------------------------
+
+    private static List<Spell> Seasons(bool sure, params (int Year, double Games, double Goals, double Assists)[] l) => l.Select(x => new Spell { Year = x.Year, Sure = sure, Games = x.Games, Goals = x.Goals, Assists = x.Assists }).ToList();
+    private static Star Of(double games, double goals, params string[] seasons) => new() { Games = games, Goals = goals, Seasons = seasons.ToList() };
+
+    [Fact]
+    public void Assists_are_of_the_seasons_FMs_own_games_are_of()
+    {
+        // all since the manager began: not the season before the save
+        var history = Seasons(true, (2025, 38, 12, 9), (2026, 40, 10, 7), (2027, 41, 14, 5));
+        var m = Of(81, 24);
+        Assert.Equal("81/81", Assist(m, history, null, 2026));
+        Assert.Equal((81d, 24d, 12d), (m.Games, m.Goals, m.Assists));
+        // only the season he was picked in
+        m = Of(41, 14, "2027/28");
+        Assist(m, history, null, 2026);
+        Assert.Equal(5, m.Assists);
+        // a year that is the one the season ended in
+        m = Of(81, 24);
+        Assist(m, Seasons(false, (2026, 38, 12, 9), (2027, 40, 10, 7), (2028, 41, 14, 5)), null, 2026);
+        Assert.Equal(12, m.Assists);
+        // none is a figure too
+        m = Of(40, 0);
+        Assist(m, Seasons(true, (2026, 40, 0, 0)), null, 2026);
+        Assert.Equal(0, m.Assists);
+    }
+
+    [Fact]
+    public void This_season_counts_once()
+    {
+        var now = new Spell { Year = 2033, Games = 9, Goals = 3, Assists = 4 };
+        var m = Of(49, 13);
+        Assist(m, Seasons(true, (2032, 40, 10, 7)), now, 2026);
+        Assert.Equal(11, m.Assists);
+        m = Of(49, 13);
+        Assist(m, Seasons(true, (2032, 40, 10, 7), (2033, 9, 3, 4)), now, 2026);
+        Assert.Equal(11, m.Assists);
+        m = Of(40, 10);   // FM's own figures without it
+        Assist(m, Seasons(true, (2032, 40, 10, 7)), now, 2026);
+        Assert.Equal(7, m.Assists);
+    }
+
+    [Fact]
+    public void Figures_that_do_not_belong_together_are_not_shown_together()
+    {
+        // his history has more games than FM's best eleven counts: all three are the history's
+        var m = Of(81, 24);
+        Assist(m, Seasons(true, (2026, 40, 10, 7), (2027, 41, 14, 5), (2028, 44, 20, 9)), null, 2026);
+        Assert.Equal((125d, 44d, 21d), (m.Games, m.Goals, m.Assists));
+        // one line for all his years there, from before the manager too: can't be told apart
+        m = Of(81, 24);
+        Assist(m, Seasons(false, (0, 300, 90, 60)), null, 2026);
+        Assert.Equal((81d, 24d, true), (m.Games, m.Goals, double.IsNaN(m.Assists)));
+        // far fewer: another count
+        m = Of(81, 24);
+        Assist(m, Seasons(true, (2027, 12, 3, 2)), null, 2026);
+        Assert.Equal((81d, true), (m.Games, double.IsNaN(m.Assists)));
+        m = Of(81, 24);
+        Assert.Equal("81/none", Assist(m, new(), null, 2026));
+        Assert.True(double.IsNaN(m.Assists));
+    }
+
+    [Fact]
+    public void The_words_over_the_pitch_are_the_figures_on_it()
+    {
+        var f = new Facts { Settled = true, Own = true, Eleven = BestEleven(SeasonOf("2032/33", i => "p" + i)), Led = new() { "since 2026" } };
+        List<Bit> Xi() => Columns(f, true, () => { })[1];
+        string Words() => string.Join(",", Xi().Single(b => b.Kind == K.Legend).Rows.Select(r => r[0]));
+        Assert.Equal("Average rating,games,goals", Words());
+        Assert.Equal("Your best players since 2026", Xi().Single(b => b.Kind == K.Legend).A);
+        f.Eleven[3].Assists = 6; f.Eleven[4].Assists = 0; f.Eleven[0].Assists = 0;
+        Assert.Equal("Average rating,games,goals,assists", Words());
+        var rows = Xi().Single(b => b.Kind == K.Eleven).Rows;
+        Assert.Equal(new[] { "7.00", "30", "", "" }, rows[0].Skip(2));   // the keeper: no goals and assists to speak of
+        Assert.Equal(new[] { "0", "6" }, rows[3].Skip(4));
+        Assert.Equal(new[] { "0", "0" }, rows[4].Skip(4));
+        Assert.Equal("", rows[5][5]);                                    // not known is not none
+    }
+
+    [Theory]
+    [InlineData("2032/33", 2032)]
+    [InlineData("32/33", 2032)]
+    [InlineData("98/99", 1998)]
+    [InlineData("2033", 2033)]
+    [InlineData("", 0)]
+    public void A_seasons_year(string s, int year) => Assert.Equal(year, SeasonStart(s));
+
+    [Theory]
+    [InlineData("2033/34", "-", "2", "so far")]
+    [InlineData("2033/34", "", "0", "under way")]
+    [InlineData("2033", "-", "", "under way")]
+    [InlineData("2032/33", "1", "2", "1st")]
+    [InlineData("2031/32", "-", "1", "")]
+    public void A_season_still_being_played_has_no_place(string year, string place, string trophies, string shown) =>
+        Assert.Equal(shown, Ended(new Season { Year = year, Place = place, Trophies = trophies }, (2033, 10, 6)));
+
+    [Theory]
+    [InlineData("7 U21 caps / 1 goal", "7 U21, 1 goal")]
+    [InlineData("25 caps / 3 goals", "25, 3 goals")]
+    [InlineData("1 cap", "1")]
+    [InlineData("Uncapped", "Uncapped")]
+    [InlineData("", "")]
+    public void Caps_under_their_own_heading(string fm, string shown) => Assert.Equal(shown, Capped(fm));
+
     [Fact]
     public void Without_a_whole_eleven_there_is_none() => Assert.Empty(BestEleven(SeasonOf("2030/31", i => "p" + i).Take(9).ToList()));
 

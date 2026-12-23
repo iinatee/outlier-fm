@@ -703,7 +703,8 @@ internal static class Menus
         if (_club == null) return "";
         string Of(MenuFacts.Club c) => whole ? MenuFacts.Words(f, c) : MenuFacts.Short(f, c);
         string s = Of(_club);
-        return s == "" && _before != null && Time.realtimeSinceStartup - _clubAt < 2f ? Of(_before) : s;
+        // "none" is an answer too: the last reading only stands in for one that is still open
+        return MenuFacts.Words(f, _club) == "" && _before != null && Time.realtimeSinceStartup - _clubAt < 2f ? Of(_before) : s;
     }
     internal static void Turned() => _stale = true;
 
@@ -767,6 +768,13 @@ internal static class Menus
                         if (step.EndsWith("Budget", StringComparison.Ordinal) && x != null && (Fm.Num(x) ?? ContractPlan.ParseMoney(Fm.Text(x.AsString() ?? "") ?? "").Value) is var d && !double.IsNaN(d)) c.Scouting = d;
                     }, at.Key));
                 AskEnding(team, c, Q, at);
+                // the same ask as FM's own Messages tile (human.NumberUnreadMessages), which FM sends only with a "team" around it
+                Fm.Once("game.GameCurrentManager", h =>
+                {
+                    if (_club != c || h?.Get() == null) return;
+                    var human = Fm.Rewrap(h);
+                    ClubHandles.Add(Fm.Request(human, "NumberUnreadMessages", x => { if (_club == c && Fm.Num(x) is { } n && n is >= 0 and < 10000) c.Unread = (int)n; }, at.Key));
+                });
             });
         });
     }
@@ -811,5 +819,5 @@ internal static class Menus
     }
 
     // For the log of a test run: which of the club's figures answered (no names).
-    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}{(double.IsNaN(_club.Scouting) ? " (" + string.Join(", ", _scout.Select(e => e.Key + (e.Value ? " there" : " empty"))) + ")" : "")}, contracts ending {_club.Ending}" + (_club.Ending < 0 ? $" ({_ends?.Story ?? "our club not found"})" : "");
+    private static string Answered() => _club == null ? "not asked" : $"players {_club.Players}, out on loan {_club.OnLoan}, injured {_club.Injured}, next match {(_club.Opponent != "" && _club.When != "" ? "known" : "not known")}, transfer budget {_club.Symbol}{_club.Transfer:0}, scouting budget {_club.Symbol}{_club.Scouting:0}{(double.IsNaN(_club.Scouting) ? " (" + string.Join(", ", _scout.Select(e => e.Key + (e.Value ? " there" : " empty"))) + ")" : "")}, contracts ending {_club.Ending}, unread {_club.Unread}" + (_club.Ending < 0 ? $" ({_ends?.Story ?? "our club not found"})" : "");
 }

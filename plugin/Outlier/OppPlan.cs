@@ -134,6 +134,88 @@ internal static class OppPlan
         return One(of[0], false);
     }
 
+    // ---- what each of the others leads them in, or his own best (Nathan 23 Dec 00:29: "Show what each player leads in, with
+    // the key players highlighted for note") -------------------------------------------------------------------------------
+    // From Outlier's own measures (League.Measures, a 90 minutes): "Most tackles" where nobody in the team with enough
+    // minutes does more of it; a man who leads them in nothing has the measure he stands highest in among his position's
+    // players in the league ("Tackles 91st", the percentile); one with too few minutes has his minutes.
+
+    // a man of the team: his figures (one a measure), what his position weighs (League.Template.W; null: no position), his minutes
+    internal sealed class Rated { public float[] V; public int[] W; public bool Keeper; public int Mins; }
+    internal const int LeadMinutes = 300, LeadOthers = 3;   // League.MinMinutes; how many he must be ahead of
+
+    // The measures man `who` is first of the team in: what his position weighs most first, then the clearer lead. volume: for
+    // a success rate the measure that says of how many (-1: not a rate): a rate of under one a 90 leads nobody. What only
+    // keepers are judged by is left out: a team has two or three of them.
+    internal static List<int> Tops(int who, IReadOnlyList<Rated> team, IReadOnlyList<int> volume)
+    {
+        static bool Is(float x) => !float.IsNaN(x) && !float.IsInfinity(x);
+        bool Counts(Rated r, int i) => r.W != null && r.Mins >= LeadMinutes && Is(r.V[i]) && (volume[i] < 0 || Is(r.V[volume[i]]) && r.V[volume[i]] >= 1f);
+        var me = team[who];
+        var o = new List<(int I, float By)>();
+        for (int i = 0; i < volume.Count; i++)
+        {
+            if (!Counts(me, i) || !(me.V[i] > 0)) continue;
+            bool outfield = false; int others = 0; float next = 0;
+            for (int j = 0; j < team.Count; j++)
+            {
+                var r = team[j];
+                outfield |= !r.Keeper && r.W != null && r.W[i] > 0;
+                if (j == who || !Counts(r, i)) continue;
+                others++;
+                next = Math.Max(next, r.V[i]);
+            }
+            if (outfield && others >= LeadOthers && me.V[i] > next) o.Add((i, next > 0 ? me.V[i] / next : float.MaxValue));
+        }
+        return o.OrderByDescending(x => me.W[x.I]).ThenByDescending(x => x.By).ThenBy(x => x.I).Select(x => x.I).ToList();
+    }
+
+    // The measure he stands highest in among his position's (-1: no percentile in any); level ones: what the position weighs
+    // more. As the club page's "Best at".
+    internal static (int I, int Pct) Best(IReadOnlyList<int> w, IReadOnlyList<int?> pct)
+    {
+        int best = -1, bp = 0;
+        for (int i = 0; i < w.Count; i++)
+            if (w[i] > 0 && pct[i] is { } p && (best < 0 || p > bp || p == bp && w[i] > w[best])) { best = i; bp = p; }
+        return (best, bp);
+    }
+
+    internal static string Nth(int n) => n.ToString(CultureInfo.InvariantCulture)
+        + (n % 100 is >= 11 and <= 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+    // a measure (League.Measure.Key) in the words under a man: who leads in it, in full and in short; his own best, in full
+    // and in short. The tooltip has the whole of it.
+    internal static readonly Dictionary<string, (string Lead, string LeadShort, string Own, string OwnShort)> Words = new()
+    {
+        ["xG"] = ("Most xG", "Most xG", "xG", "xG"), ["Sh"] = ("Most shots", "Most shots", "Shots", "Shots"), ["xA"] = ("Most xA", "Most xA", "xA", "xA"),
+        ["KP"] = ("Most key passes", "Most KP", "Key passes", "KP"), ["Cr"] = ("Most crosses", "Most crs", "Crosses", "Crs"),
+        ["Prog"] = ("Most prog. passes", "Most prog.", "Prog. passes", "Prog."), ["Drb"] = ("Most dribbles", "Most drb", "Dribbles", "Drb"),
+        ["Pas"] = ("Most passes", "Most pass.", "Passes", "Pass."), ["Pas%"] = ("Best pass %", "Best pas %", "Pass %", "Pas %"),
+        ["Press"] = ("Most pressures", "Most press.", "Pressures", "Press"), ["PossW"] = ("Most poss. won", "Most poss.", "Poss. won", "Poss."),
+        ["Tck"] = ("Most tackles", "Most tck", "Tackles", "Tck"), ["Int"] = ("Most interceptions", "Most int.", "Interceptions", "Int."),
+        ["Hdr"] = ("Most headers", "Most hdrs", "Headers won", "Hdrs"), ["Hdr%"] = ("Best header %", "Best hdr %", "Header %", "Hdr %"),
+        ["xGP"] = ("Most xG prevented", "Most xGP", "xG prevented", "xGP"), ["Sv%"] = ("Best save %", "Best sv %", "Save %", "Sv %"),
+        ["CS"] = ("Most clean sheets", "Most CS", "Clean sheets", "CS"),
+    };
+    // a measure without words here takes League's own label
+    internal static (string Lead, string LeadShort, string Own, string OwnShort) Say(string key, string label)
+    {
+        if (Words.TryGetValue(key ?? "", out var w)) return w;
+        string l = (label.Contains('%') ? "Best " : "Most ") + label.ToLowerInvariant();
+        return (l, l, label, label);
+    }
+
+    // The line under a man in `width`: in full at 11, else at 10, else in short words
+    internal static (string Text, float Size) LeadLine(string key, string label, float width) { var w = Say(key, label); return Fit(width, w.Lead, w.LeadShort); }
+    internal static (string Text, float Size) BestLine(string key, string label, int pct, float width) { var w = Say(key, label); return Fit(width, $"{w.Own} {Nth(pct)}", $"{w.OwnShort} {Nth(pct)}"); }
+    private static (string, float) Fit(float width, params string[] said)
+    {
+        foreach (var t in said)
+            foreach (var (z, per) in new[] { (11f, 0.6f), (10f, 0.58f) })
+                if (t.Length * per * z <= width) return (t, z);
+        return (said[^1], 10f);
+    }
+
     // which man of the eleven a leader is: by FM's own link in the name, else by the name (-1: none, or no telling)
     internal static int Is(string raw, string name, IReadOnlyList<(string Raw, string Name)> men)
     {
