@@ -29,6 +29,7 @@ internal static class Tip
         // 0.14: a card of the page list's (RailCards.cs), in place of all of the above; Beside: the list's right edge and the middle of its row
         public RailCard Card;
         public Vector2 Beside;
+        public Rect? Below;         // 0.15: stands under this place on the screen, not beside the pointer (it covered what one was reading)
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
@@ -284,6 +285,11 @@ internal static class Tip
         float x = pos.x + 18, y = pos.y + 14;
         if (x + size.x > rb.xMax - 8) x = pos.x - 18 - size.x;
         if (y + size.y > rb.yMax - 8) y = pos.y - 14 - size.y;
+        if (info.Below is Rect b)
+        {
+            x = Mathf.Min(b.xMin, rb.xMax - 8 - size.x);
+            y = b.yMax + 6 + size.y > rb.yMax - 8 ? b.yMin - 6 - size.y : b.yMax + 6;
+        }
         x = Mathf.Max(rb.x + 4, x);
         y = Mathf.Max(rb.y + 4, y);
         var lp = root.WorldToLocal(new Vector2(x, y));

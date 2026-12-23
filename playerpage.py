@@ -6,9 +6,9 @@ The header itself is overview.py. What each part does is in its patch below; in 
  * sizes are written into the templates (pitch.Inline), which costs the skin's sheets nothing.
 The Performance Data tile is the plugin's (ProfileFill.cs, Hover.cs), and so are the bars of the last matches' ratings
 (RatingStrip.cs)."""
-from engine import GAMEWORLD, GLOBAL, Tree, patch
+from engine import GAMEWORLD, GLOBAL, GP_T, Tree, patch, vs
 from negotiation import _bare, _copy, _kind, _parent, _text_of
-from overview import Build, _path
+from overview import Build, _fn, _path, _swap_arg
 from pitch import Inline
 from popup import HEADING, RULE, Unexpected, _asks, _classes, _cut, _data, _dress, _heading, _instances, _only, _open, _set, _shown, _swap, _under
 from rework import _move
@@ -39,14 +39,18 @@ def attributes(ctx):
     for side in ('Outfielder', 'Goalkeeper'):
         row = _only((r for r in t.named(side) if any(c.startswith('frames-player-attributes') for c in _classes(t, r))), side); cols = t.children(row)
         if len(cols) != 3: raise Unexpected(f'{side}: {len(cols)} columns')
+        ink.put(row, width=None, height=None, min_width=0.0, align_self='stretch', flex_shrink=1)      # FM's class has it 960 wide
         for i, c in enumerate(cols):
+            ink.put(c, flex_shrink=1, min_width=0.0)
+            for part in t.children(c):      # each part as high as its rows: what is put under them follows on
+                if 'flex-grow-class' in _classes(t, part): _dress(t, part, [x for x in _classes(t, part) if x != 'flex-grow-class'])
             _dress(t, c, [x for x in _classes(t, c) if x not in ('margin-right-global-gap-large', 'justify-content-space-between')] + ['align-self-stretch'])
             ink.put(c, padding_left=10.0 if i else 0.0, padding_right=10.0, border_left_width=1.0 if i else 0.0, border_left_color=LINE)
         last = cols[2]; block = _only((r for r in _instances(t, 'PlayerReportFootednessBlock') if _parent(t, r) == last), 'feet')
         line = _only((r for r in t.children(last) if _data(t, r)['name'].startswith('divider-')), 'line over the feet')
         at = t.children(last).index(line); _cut(t, block); _cut(t, line)
         # the feet, a row each
-        head = b.words(last, 'Feet', *HEADING); _move(t, head, last, at); _heading(t, head); ink.put(head, font_size=14.0, height=21.0, margin_left=9.0, margin_top=6.0)
+        head = b.words(last, 'Feet', *HEADING); _move(t, head, last, at); _heading(t, head); ink.put(head, font_size=14.0, height=21.0, margin_left=9.0, margin_top=6.0 if side == 'Outfielder' else 2.0)
         rule = _copy(t, t, next(r for r in _instances(t, RULE) if 'margin-bottom-2' in _classes(t, r)), last, 1780000001, at=at + 1)
         whole = _copy(t, feet, _only(feet.named('FootednessExpect'), 'feet'), last, 1780000011, at=at + 2)
         _dress(t, whole, ['align-self-stretch']); frame = _only(t.children(whole), 'feet'); _dress(t, frame, ['align-self-stretch'])
@@ -58,7 +62,7 @@ def attributes(ctx):
         # goalkeeping (an outfielder's), outfield (a goalkeeper's): the row alone, last
         path = 'Person.GoalkeepingRating' if side == 'Outfielder' else 'Person.OutfieldRating'
         only = _only((r for r in t.refs if _kind(t, r) == 'SIVisible' and _path(t, r) == path), path); box = _only(t.children(only), path)
-        head, line = t.children(box)[:2]; _cut(t, head); _cut(t, line); _move(t, only, last); _dress(t, only, ['align-self-stretch'])
+        head, line = t.children(box)[:2]; _cut(t, head); _cut(t, line); _move(t, only, last if side == 'Outfielder' else cols[0]); _dress(t, only, ['align-self-stretch'])      # a goalkeeper's first column is the shorter
         if _parent(t, rule) != last: raise Unexpected('line under the feet')
     ink.save(); t.save(); return '10 headings, feet and one-line sections as rows'
 
@@ -87,21 +91,101 @@ def roles(ctx):
     ink.save(); t.save(); return 'heading, Compare, slate pitch'
 
 
-@patch(GAMEWORLD, 'Player overview: ratings, profile and traits beside the attributes')
+# the panel's six slots across, in units (FM shows a slot only when all before it fit, so each asks for a little less; what they then measure is written into them
+# here). 21:9 has 2,015 in all: the attributes had three quarters of what the positions leave ("Narrow the attributes and use the
+# right hand side more", Nathan 23 Dec 14:19; 14:26: "Don't change the attribute SIZE", so text and rows stay), and the last slot,
+# which misses 50, never showed.
+TABLE = 750.0                              # three columns of 250: "Rushing Out (Tendency)", the arrow and the number
+STATE, SIDE = {'21:9': 352.0, '16:9': 340.0}, 446.0
+BARS = {'21:9': 128.0, '16:9': 96.0}       # the ratings' chart with its scale; lower where the traits stand under the profile
+PROS, CONS = ((0.106, 0.353, 0.224, 1.0), (0.725, 0.941, 0.812, 1.0)), ((0.416, 0.157, 0.176, 1.0), (1.0, 0.800, 0.812, 1.0))      # ground, words
+PRO_ROW, PRO_W = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4'), 37.0            # a disc of 32 and the gap to the next: 11 stand side by side
+
+
+@patch(GAMEWORLD, 'Player overview: the right-hand side beside narrower attributes')
 def state(ctx):
     """Morale, happiness, fitness, sharpness and the average rating stood in this column and in the header. Here now: the last 20
-    matches' ratings as bars (the plugin's, in #OlrAvgRating), the profile chart, and the player's traits by name."""
-    t = _open(ctx, 'PlayerAttributesLargeBlock'); b = Build(ctx, t); ink = Inline(ctx, t)
-    col, row = (_only(t.named(n), n) for n in ('OlrProfileState', 'OlrAvgRating')); chart = _only(t.with_class('olr-pf-radar'), 'chart')
+    matches' ratings as bars (the plugin's, in #OlrAvgRating) and the profile chart; beside them, at 21:9, as on Nathan's old page
+    (23 Dec 14:26), what the report says for and against the player, as icons alone (14:32), how they are as a person, and their traits.
+    At 16:9 there is no room for the second column: the traits are under the chart."""
+    t = _open(ctx, 'PlayerAttributesLargeBlock'); b = Build(ctx, t); ink = Inline(ctx, t); shape = ctx.aspect or '21:9'; wide = shape == '21:9'
+    col, row, side = (_only(t.named(n), n) for n in ('OlrProfileState', 'OlrAvgRating', 'OlrProfileSide')); chart = _only(t.with_class('olr-pf-radar'), 'chart')
     traits = _only(_instances(t, 'PlayerTraitsFrameList'), 'traits'); under = next(r for r in t.children(_parent(t, traits)) if _instances(t, RULE).count(r))
-    ink.put(col, padding_top=0.0, padding_bottom=0.0)
-    for at, words in ((0, 'Ratings, last 20 matches'), (3, 'Profile')):
-        head = b.words(col, words, *HEADING); _move(t, head, col, at); _heading(t, head); ink.put(head, font_size=14.0, height=21.0, flex_shrink=0, margin_top=6.0 if at else 0.0)
-        ink.put(_copy(t, t, under, col, 1781000001 + at * 10, ['layout-layout-divider-solid-horizontal'], at=at + 1), flex_shrink=0)
-    ink.put(row, height=46.0, padding_left=0.0, padding_right=0.0)
-    _cut(t, under); _move(t, traits, col); _dress(t, traits, ['align-self-stretch']); ink.put(traits, height=94.0, flex_shrink=0, flex_grow=0, margin_top=4.0)
-    key = _only(t.named('AttributesKeyRemapper'), 'key'); _dress(t, key, ['align-self-flex-end', 'olr-ov-key']); ink.put(key, margin_right=10.0)
-    ink.save(); t.save(); return 'ratings, profile, traits; nothing the header has'
+    box = _parent(t, col); slots = _data(t, box)['Settings']['m_settings']; table = t.children(box)[2]
+    if len(slots) != 6 or 'player-attributes-block-min-width' not in _classes(t, table): raise Unexpected('slots')
+    def head(parent, words, uid, at=None, gap=0.0):
+        """a heading and its line; at: its place, or last"""
+        at = len(t.children(parent)) if at is None else at
+        h = b.words(parent, words, *HEADING); _move(t, h, parent, at); _heading(t, h); ink.put(h, font_size=14.0, height=21.0, flex_shrink=0, margin_top=gap)
+        ink.put(_copy(t, t, under, parent, uid, ['layout-layout-divider-solid-horizontal'], at=at + 1), flex_shrink=0)
+    def halves(parent):
+        """two parts of one width beside each other"""
+        r = b.box(parent, 'row-direction-normal', 'align-self-stretch'); two = [b.box(r) for _ in range(2)]
+        for i, h in enumerate(two): ink.put(h, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, margin_left=16.0 if i else 0.0)
+        return r, two
+    # the widths
+    ink.put(table, min_width=TABLE, flex_grow=1, flex_shrink=1, flex_basis=0.0); ink.put(_only(_instances(t, 'AttributesTableTemplate'), 'attributes'), min_width=0.0, max_width=None)      # FM: 850 at least
+    for r, w, slot in ((table, TABLE, 2), (col, STATE[shape], 4), (side, SIDE, 5)):
+        slots[slot].update({'PredefinedSize': w - 30.0, **({'Margin': 0.0} if slot > 2 else {})})
+        if r != table: ink.put(r, width=w, min_width=w, max_width=w, flex_shrink=0, padding_top=0.0, padding_bottom=0.0, padding_right=14.0)
+    ink.put(side, padding_left=14.0)
+    # ratings and profile
+    head(col, 'Ratings, last 20 matches', 1781000001, 0); head(col, 'Profile', 1781000031, 3, 6.0)
+    ink.put(row, height=BARS[shape], padding_left=0.0, padding_right=0.0, flex_shrink=0)
+    # FM gives a name what is left from its slice to the chart's edge, and cut every one at 226 wide. Its wheel follows the height
+    # (0.28 of it): "Distribution 16", the widest, needs 160 of the 185 there are now
+    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0)
+    for r in list(t.children(side)):
+        if r not in (traits, under): _cut(t, r)
+    # for and against, as the report has it
+    says = b.names(side, 'align-self-stretch', 'flex-no-shrink-class', name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
+    head(says, 'Pros and cons', 1781000061)
+    source = Tree(ctx.other(GLOBAL)['ScoutedProsAndCons']); many = Tree(ctx.other(GLOBAL)['ScoutedTacticalEffectiveness'])
+    has = _only((r for r in many.refs if _kind(many, r) == 'BindableSwitchElement' and _asks(many, r, 'team.TopTacticalEffectivenessListForPlayer')), 'switch on a list')
+    for name, (ground, ink_), kind in zip(('pros-list', 'const-list'), (PROS, CONS), ('ProsList', 'ConsList')):
+        title = b.words(says, kind[:4], 'body-sm', 'content-no-wrap'); _set(t, title, TextCase=1)
+        ink.put(title, height=22.0, flex_shrink=0, background_color=ground, color=ink_, margin_top=7.0 if kind == 'ProsList' else 12.0, margin_bottom=7.0, text_align='middle-center',
+                **{f'border_{c}_radius': 4.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
+        switch = _bare(t, many, has, says, b._id(), ['align-self-stretch', 'flex-no-shrink-class']); f = _fn(_data(t, switch)['Binding'])
+        path = f'report.ScoutedProConsList.{kind}'; f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode())))
+        ink.put(switch, height=34.0); ink.put(b.words(switch, 'None known', *SOFT), margin_left=6.0, margin_top=5.0)
+        lst = _copy(t, source, _only(source.named(name), name), switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'ConsList' else []))
+        _data(t, lst).update({'Direction': 1, 'ScrollViewMode': 1, 'DynamicElements': 0, 'FixedElementSize': PRO_W, 'SetIgnorePickingMode': 1})      # as FM's list of five form cards
+        ink.put(lst, height=34.0, flex_shrink=0)
+    # the person, and what they do of their own accord
+    lower, (person, own) = halves(side); ink.put(lower, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=16.0); head(person, 'Person', 1781000091)
+    for i, (label, path) in enumerate((('Media handling style', 'person.MediaHandling'), ('Personality', 'person.Personality'), ('Media description', 'person.MediaDescription'))):
+        pair = b.box(person); ink.put(pair, margin_left=6.0, margin_top=9.0 if i else 5.0, flex_shrink=0); ink.put(b.words(pair, label, 'body-sm', 'global-text-secondary', 'content-no-wrap'), height=18.0)
+        none, there = b.filled(pair, path, 'align-self-stretch', inner=()); b.words(none, 'Not known', *SOFT); ink.put(b.text(there, path, 'body-md', 'white', 'content-wrap'), min_height=21.0)
+    _dress(t, traits, ['align-self-stretch']); _move(t, traits, own if wide else col); ink.put(traits, **({'flex_grow': 1, 'flex_shrink': 1, 'flex_basis': 0.0, 'min_height': 0.0} if wide else {'height': 94.0, 'flex_shrink': 0, 'flex_grow': 0, 'margin_top': 4.0}))
+    _cut(t, under)
+    key = _only(t.named('AttributesKeyRemapper'), 'key'); _dress(t, key, ['olr-ov-key']); ink.put(key, position='absolute', bottom=0.0, left=TABLE / 3 + 26.0)      # under the mental ones, the shortest: a goalkeeper's third column is as high as the panel
+    ink.save(); t.save(); return 'ratings, profile, pros and cons, person, traits'
+
+
+@patch(GLOBAL, 'Player overview: a pro or con as its icon')
+def pro_con(ctx):
+    """FM's rows have the whole sentence. On the player's page: FM's icon in a round ground, and under the mouse FM's short words and
+    the sentence ("icons only that provide more detail when hovered", Nathan 23 Dec 14:32). It stands in FM's own row, hidden
+    (.olr-fc) but in the lists of the page, as a match of the Form list does (form_row)."""
+    t = _open(ctx, PRO_ROW[0]); hint = _open(ctx, 'PlayerTraitsRow12px'); b = Build(ctx, t); ink = Inline(ctx, t)
+    root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect'), 'row'); old = _only(t.children(root), 'row'); image = _only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'icon')
+    t.add_class(old, 'olr-fc-bar')
+    holder = b.box(root, 'olr-fc', name='OlrProCon')
+    disc = b.box(holder, 'olr-pc-disc', 'align-items-center', 'justify-content-center', 'flex-no-shrink-class'); ink.put(disc, width=32.0, height=32.0, **{f'border_{c}_radius': 16.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
+    _set(t, _copy(t, t, image, disc, b._id(), []), pickingMode=1)
+    tip = _bare(t, hint, _only((r for r in hint.refs if _kind(hint, r) == 'Tooltip'), 'tooltip'), disc, b._id(), ['sitext-tooltip'])
+    _, says = b.filled(tip, 'binding.ProConsShortString', 'align-self-stretch', inner=()); ink.put(b.text(says, 'binding.ProConsShortString', 'body-md-strong', 'white', 'content-no-wrap'), margin_bottom=3.0)
+    b.text(tip, 'binding.ProConsLongString', 'sitext-tooltip-text', 'content-wrap', 'body-md')
+    ink.save(); t.save(); return 'icon, and the words under the mouse'
+
+
+@patch(GLOBAL, 'Attributes: names with room for the tails of their letters')
+def attribute_names(ctx):
+    """FM's link round an attribute's name is 16 high: "Crossing", "Jumping Reach" and "Long Shots" lost the foot of their g and p."""
+    t = _open(ctx, 'AttributesRow'); ink = Inline(ctx, t)
+    links = [r for r in t.refs if _kind(t, r) == 'SIButton' and 'cell-medium' in _classes(t, r)]
+    ink.put(_only(links, 'link'), height=21.0); ink.save(); t.save(); return 'names 21 high'
 
 
 @patch(GAMEWORLD, 'Player overview: traits under a heading of their own')

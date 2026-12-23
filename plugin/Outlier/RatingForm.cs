@@ -59,13 +59,22 @@ internal static class RatingForm
         return r.Count == 0 ? float.NaN : r.Average();
     }
 
-    // A bar's height in the strip (h high): 5.0 and below a stub of 3, 9.0 and above the whole height.
-    internal static float Height(float rating, float h)
-    {
-        if (float.IsNaN(rating)) return 0;
-        float f = Math.Clamp((rating - 5f) / 4f, 0f, 1f);
-        return 3f + f * (h - 3f);
-    }
+    // The scale, the same for every player and written beside the bars.
+    internal const int Low = 5, High = 9;
+
+    // How high a rating stands on it (h high); outside it, at its end.
+    internal static float At(float rating, float h) => Math.Clamp((rating - Low) / (High - Low), 0f, 1f) * h;
+
+    // A bar's height: as its rating stands on the scale; 5.0 and below a stub of 3, to be seen at all.
+    internal static float Height(float rating, float h) => float.IsNaN(rating) ? 0 : Math.Max(3f, At(rating, h));
+
+    // The height the bars have in a row of this height, with what stands over and under them; before FM has laid the row out, a plain one.
+    internal static float Room(float row, float rest) => float.IsNaN(row) || row < rest + 30f ? 60f : row - rest;
+
+    internal static string Unrated(int n) => n == 1 ? "1 without a rating" : n + " without a rating";
+
+    // The match in the hint's title: its teams, or its place when FM gave none.
+    internal static string Title(Match m, int at) => m.Home != "" && m.Away != "" ? $"{m.Home} v {m.Away}" : m.Home != "" || m.Away != "" ? m.Home + m.Away : $"Match {at + 1}";
 
     // The strip's summary: rated matches, their average, the last five's against it, best and worst.
     internal static (int Rated, float Avg, float Last5, float Best, float Worst) Sum(List<Match> ordered)
