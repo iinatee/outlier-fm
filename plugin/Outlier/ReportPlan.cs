@@ -87,13 +87,13 @@ internal static class ReportPlan
     }
 
     // A text at the largest size, down to three less, at which it fits: whole, or cut only past that (with a tooltip where it matters)
-    private static string Small(string s, float w, ref float size, bool bold = false)
+    internal static string Small(string s, float w, ref float size, bool bold = false)
     {
         float least = size - 3;
         while (Wide(s, size, bold) > w && size > least) size -= 0.5f;
         return s;
     }
-    private static Bx Fit(Bx p, float x, float y, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1, Named link = null)
+    internal static Bx Fit(Bx p, float x, float y, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1, Named link = null)
     {
         float z = size;
         Small(s, w, ref z, bold);

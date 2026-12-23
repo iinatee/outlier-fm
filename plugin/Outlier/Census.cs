@@ -368,7 +368,7 @@ internal static class Census
         else if (OppShape.Wants(nm)) { if (Settings.On("NextOpposition") && !OppReport.Notice(e)) { OppShape.Notice(e); OppPage.Notice(e); } }   // 0.10.5; 0.10.14 the page tidied
         else if (Negotiation.Wants(nm)) Negotiation.Notice(e);   // 0.10.12 (switched off, it takes its empty place away)
         else if (RatingStrip.Wants(nm)) { if (Settings.On("RatingStrip")) RatingStrip.Notice(e); }   // 0.10.9
-        else if (CompLeaders.Wants(nm)) { if (Settings.On("LeagueLeaders")) CompLeaders.Notice(e); }   // 0.10.9
+        else if (CompLeaders.Wants(nm)) { if (!CompSite.Notice(e) && Settings.On("LeagueLeaders")) CompLeaders.Notice(e); }   // 0.10.9; after 0.13 the whole page (CompSite)
         else if (Staff.Wants(nm)) { if (Settings.On("Staff")) Staff.Notice(e); }
         else if (FixtureStats.Wants(e)) { if (Settings.On("FixtureStats")) FixtureStats.Notice(e); }
         else if (Kits.Wants(e, nm)) Kits.Notice(e);
