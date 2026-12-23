@@ -7,6 +7,17 @@ namespace Outlier.Tests;
 
 public class RailRestTests
 {
+    // The tips over the pros and cons and the ratings' bars (Tip.Info.Rest)
+    [Fact]
+    public void AShorterTimeForSmallThingsCloseTogether()
+    {
+        var r = new RailRest(0.3f);
+        for (int i = 0; i < 10; i++) Assert.False(r.On("disc" + i, i * 0.1f));      // running across them
+        Assert.False(r.On("disc9", 1.15f));
+        Assert.True(r.Due(1.21f)); Assert.True(r.On("disc9", 1.21f));
+        Assert.False(r.On("disc8", 1.22f));
+    }
+
     private const float Frame = 1f / 60f;
 
     // The list as Rail.cs and Tip.cs run it: a look when the mouse has moved, half a second after the last one, or when one is asked

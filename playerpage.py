@@ -169,14 +169,17 @@ def state(ctx):
         pair = b.box(person); ink.put(pair, margin_left=6.0, margin_top=3.0, flex_shrink=0); ink.put(b.words(pair, label, 'body-sm', 'global-text-secondary', 'content-no-wrap'), height=17.0)
         none, there = b.filled(pair, path, 'align-self-stretch', inner=()); b.words(none, 'Not known', *SOFT); ink.put(b.text(there, path, 'body-md', 'white', 'content-wrap'), min_height=20.0)
     # your squad's players for the position picked on the pitch, the best first, and where this one stands (Nathan chose it at 17:18,
-    # "give me more"; his old page had it). FM's list, as behind Compare, which tells the report the position in the same way
+    # "give me more"; his old page had it). FM's list, as behind Compare, which tells the report the position in the same way.
+    # inpossession: FM never sends the ask for this list without it (0.17 had none: an empty box at every player). FM's own
+    # comparisons all have it true
     if wide:
         roles_ = Tree(ctx.other(GLOBAL)['role_selector-large']); tell = _only(roles_.named('comparison-players-list-binding-setter'), 'position to the report')
-        team = b.names(side, name='OlrSquad', team='human.team', report='person.PlayerReportForContextTeam', player='person'); ink.put(team, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=10.0)
+        team = b.names(side, name='OlrSquad', team='human.team', report='person.PlayerReportForContextTeam', player='person', inpossession='const.True'); ink.put(team, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=10.0)
         told = _bare(t, roles_, tell, team, b._id(), []); ink.put(told, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)
         top = b.box(told, 'row-direction-normal', 'align-items-center', 'align-self-stretch', 'flex-no-shrink-class')
         h = b.words(top, 'In your squad', *HEADING); _heading(t, h); ink.put(h, font_size=14.0, height=21.0, margin_right=10.0, flex_shrink=0)
-        where = _copy(t, roles_, _only(roles_.named('selected-pos-text'), 'position'), top, b._id(), ['body-sm', 'global-text-secondary', 'content-no-wrap']); ink.put(where, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
+        where = b.words(top, '[%position#1-short]', 'body-sm', 'global-text-secondary', 'content-no-wrap', values=[('positionmask', 'position')]); _set(t, where, name='OlrSquadPlace')      # "AM (C)": in full it ran into "Current" (0.17)
+        ink.put(where, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
         for w in ('Current', 'Potential'): ink.put(b.words(top, w, 'body-sm', 'global-text-secondary', 'content-no-wrap'), width=STARS_W, padding_left=5.0, flex_shrink=0)
         ink.put(top, border_bottom_width=1.0, border_bottom_color=LINE, padding_bottom=2.0, margin_bottom=1.0)
         path = 'report.ScoutedSquadComparisonPlayersShort'; switch = listed(told, b'\x01' + vs(path.encode()), 'Nobody to compare with', 'align-self-stretch'); _set(t, switch, name='OlrSquadRoom')

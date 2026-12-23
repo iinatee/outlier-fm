@@ -283,7 +283,7 @@ internal static class RatingStrip
         var m = _order[i];
         var sum = RatingForm.Sum(_order);
         bool rated = !float.IsNaN(m.Rating);
-        var t = new Tip.Info { Title = RatingForm.Title(m, i), Lead = m.Date, Accent = rated ? RatingCol(m.Rating) : Muted, Below = _strip.worldBound };
+        var t = new Tip.Info { Rest = i.ToString(), Title = RatingForm.Title(m, i), Lead = m.Date, Accent = rated ? RatingCol(m.Rating) : Muted, Below = _strip.worldBound };
         t.Row("Rating", rated ? RatingForm.Fmt(m.Rating) : "Not rated", rated ? RatingCol(m.Rating) : Muted);
         t.Row(sum.Rated == _order.Count ? $"Average of these {sum.Rated}" : $"Average of the {sum.Rated} rated", RatingForm.Fmt(sum.Avg), float.IsNaN(sum.Avg) ? Muted : RatingCol(sum.Avg));
         t.Row("Last five", RatingForm.Fmt(sum.Last5), float.IsNaN(sum.Last5) ? Muted : RatingCol(sum.Last5));
