@@ -132,6 +132,11 @@ internal static class Settings
         var attr = Colours(cfg, "Attributes", Scale.Attributes, $"The colours of attributes and of FM's own ratings and words. Changed in the game: Data Hub, the Colours button at the end of the tabs. A look ({looks}), then any step of its own as <lowest attribute value>=<swatch 1-{Scale.Swatches.Length}>, as in: clear, 20=8, 1=2");
         var pct = Colours(cfg, "Percentiles", Scale.Percentiles, $"The colours of percentiles and scores, in the Data Hub and wherever a player's statistics are compared. Changed in the same place, written the same way with the lowest percentile of a step, as in: gradient, 90=8, 0=2");
         ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else attr.Value = v; };
+        // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in the Layout panel (Home, top right)
+        ConfigEntry<string> Layout(LayoutRule.Choice c) => cfg.Bind("Layouts", c.Key, c.Words[0], c.About + " Changed in the game with the Layout button on Home.");
+        var home = Layout(LayoutRule.Home); var proceed = Layout(LayoutRule.Continue);
+        Layouts.Home = LayoutRule.Home.Read(home.Value); Layouts.Continue = LayoutRule.Continue.Read(proceed.Value);
+        Layouts.Store = (c, word) => (c == LayoutRule.Home ? home : proceed).Value = word;
         // 0.10.1: which Recruitment > Contracts opens on, as last chosen with its chips
         var opens = cfg.Bind("Contracts", "Opens", "timeline",
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
