@@ -256,7 +256,8 @@ internal static class DealView
         public List<(string Name, string Value, int? Pct)> Ours = new();
     }
 
-    internal static void Keys(VisualElement box, string title, string against, string who, string ours, IReadOnlyList<Figure> figures)
+    // each: how many stand in a line
+    internal static void Keys(VisualElement box, string title, string against, string who, string ours, IReadOnlyList<Figure> figures, int each)
     {
         var all = Sheet(box);
         all.style.borderTopWidth = 1; all.style.borderTopColor = KeyFindings.Line;
@@ -277,13 +278,15 @@ internal static class DealView
         }
         Sign(8, 8, Pop, 0); Line(legend, who, 13, Soft);
         if (figures.Any(f => f.Ours.Any(o => o.Pct != null))) { Sign(2, 11, Mark, 14); Line(legend, ours, 13, Soft); }
-        var row = Row(all);
-        for (int i = 0; i < figures.Count; i++)
+        VisualElement row = null;
+        for (int i = 0; i < (figures.Count + each - 1) / each * each; i++)
         {
-            var f = figures[i];
+            if (i % each == 0) { row = Row(all); if (i > 0) row.style.marginTop = 14; }
             var c = new VisualElement();
-            c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 0; c.style.marginRight = i == figures.Count - 1 ? 0 : 28;
+            c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.minWidth = 0; c.style.marginRight = i % each == each - 1 ? 0 : 28;
             row.Add(c);
+            if (i >= figures.Count) continue;   // the last line's places stay as wide as the others'
+            var f = figures[i];
             Clip(Lbl(c, f.Label, 13, Soft));
             var v = Head(c, 23);
             Line(v, f.Value, 17, Color.white, true);
@@ -301,25 +304,74 @@ internal static class DealView
             }
             foreach (var o in f.Ours) if (o.Pct is { } q) At(q, 2.5f, 2, 11, Mark, 1);
             if (f.Pct is { } me) Border(At(me, 1.5f, 13, 13, Pop, 6.5f), 2, Base);
-            Tip.Add(c, (mouse, area) =>
-            {
-                var t = new Tip.Info { Title = f.Label, Accent = Pop, Note = f.Pct == null ? null : "The second number is the percentile: 80 is better than 80 in every 100." };
-                t.Row(who, Figured(f.Value, f.Pct), f.Pct is { } x ? Band(x) : Text);
-                foreach (var o in f.Ours) t.Row(o.Name, Figured(o.Value, o.Pct), o.Pct is { } y ? Band(y) : Text);
-                return t;
-            });
+            Explain(c, f, who);
         }
+    }
+
+    private static void Explain(VisualElement e, Figure f, string who) => Tip.Add(e, (mouse, area) =>
+    {
+        var t = new Tip.Info { Title = f.Label, Accent = Pop, Note = f.Pct == null ? null : "The second number is the percentile: 80 is better than 80 in every 100." };
+        t.Row(who, Figured(f.Value, f.Pct), f.Pct is { } x ? Band(x) : Text);
+        foreach (var o in f.Ours) t.Row(o.Name, Figured(o.Value, o.Pct), o.Pct is { } y ? Band(y) : Text);
+        return t;
+    });
+
+    // the same in the player's report: one a line, the figure and the percentile at its end
+    internal static void Few(VisualElement box, string title, string against, string who, IReadOnlyList<Figure> figures)
+    {
+        const float w = 96;
+        var all = Plain(box);
+        all.style.borderTopWidth = 1; all.style.borderTopColor = KeyFindings.Line;
+        var head = Row(all);
+        head.style.height = 34; head.style.flexShrink = 0; head.style.alignItems = Align.FlexEnd; head.style.paddingBottom = 5;
+        Line(head, title, 16, Text, true);
+        var a = Lbl(head, against, 13, Muted);
+        Clip(a); a.style.marginLeft = 10; a.style.marginBottom = 1;
+        foreach (var f in figures)
+        {
+            var r = Row(all);
+            r.style.height = 26; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
+            Fill(Lbl(r, f.Label, 14, Soft)).style.marginRight = 12;
+            Strip(r, w, f.Pct / 100.0 ?? double.NaN, f.Ours.Where(o => o.Pct != null).Select(o => o.Pct.Value / 100.0).ToList(), double.NaN, double.NaN);
+            var v = Line(r, f.Value, 14, Color.white, true);
+            v.style.width = 56; v.style.unityTextAlign = TextAnchor.MiddleRight;
+            var p = Line(r, f.Pct?.ToString() ?? "", 14, f.Pct is { } b ? Band(b) : Muted, true);
+            p.style.width = 34; p.style.unityTextAlign = TextAnchor.MiddleRight;
+            Explain(r, f, who);
+        }
+    }
+
+    // a place in one of FM's cards: what is in it isn't bold as the skin's facts are, nor centred as in FM's button round the card
+    private static VisualElement Plain(VisualElement box)
+    {
+        var all = Sheet(box);
+        all.style.unityFontStyleAndWeight = FontStyle.Normal; all.style.unityTextAlign = TextAnchor.UpperLeft;
+        return all;
+    }
+
+    // a fact among FM's own in the player's report: its name over it, more: what it comes to, behind it
+    internal static void Fact(VisualElement box, string name, string value, Color col, string more)
+    {
+        var all = Plain(box);
+        Lbl(all, name, 13, Soft).style.height = 19;
+        var r = Row(all);
+        r.style.alignItems = Align.FlexEnd;
+        Lbl(r, value, 16, col, true);
+        if (more == "") return;
+        var l = Lbl(r, more, 13, Muted);
+        l.style.marginLeft = 7; l.style.marginBottom = 1; l.style.whiteSpace = WhiteSpace.NoWrap;
     }
 
     private static string Figured(string value, int? pct) => pct is { } p ? $"{value}  \u00b7  {Tip.Ord(p)}" : value;
 
     // ---- what the deal does to a budget -----------------------------------------------------------------------------------------
 
-    // On a contract's card: what is left now, what this deal takes or gives, what is left after it, and the same as a bar
-    internal static void Budget(VisualElement box, BudgetRule.Impact i, Color bad, Color good)
+    // On a contract's card: what is left now, what this deal takes or gives, what is left after it, and the same as a bar.
+    // side: the room at its sides. two: there is another budget on the card
+    internal static void Budget(VisualElement box, BudgetRule.Impact i, Color bad, Color good, float side, bool two)
     {
         var all = Sheet(box);
-        all.style.marginTop = 4; all.style.marginLeft = 10; all.style.marginRight = 10; all.style.marginBottom = 8; all.style.flexShrink = 0;
+        all.style.marginTop = two ? 0 : 4; all.style.marginLeft = side; all.style.marginRight = side; all.style.marginBottom = two ? 4 : 8; all.style.flexShrink = 0;
         var row = Row(all);
         void Col(string label, string value, Color c, Align at)
         {

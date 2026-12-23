@@ -1,6 +1,6 @@
 /* Outlier's loading screens, main menu and processing card (menus.py places the parts). Magenta = data only. */
 
-/* ================================================================ backdrop
+/* ==== backdrop
    assets/olr-backdrop.png wash (root: .olr-load, .olr-loadgame) + sharp .olr-art tiles; FM's picture faded out. */
 .olr-load-picture.olr-load-picture.olr-load-picture {
     opacity: 0;
@@ -42,7 +42,7 @@
 .olr-art-12 { left: 50%; top: 50%; background-image: url("assets/olr-art-12.png"); }
 .olr-art-13 { left: 75%; top: 50%; background-image: url("assets/olr-art-13.png"); }
 
-/* ================================================================ wordmark */
+/* ==== wordmark */
 .olr-wordmark {
     white-space: nowrap;
     flex-shrink: 0;
@@ -59,7 +59,7 @@
     margin-top: 2px;
 }
 
-/* ================================================================ start-up loading screen (LoadingScreen) */
+/* ==== start-up loading screen (LoadingScreen) */
 .olr-load {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
@@ -75,7 +75,7 @@
     border-color: var(--olr-accent);
 }
 
-/* ================================================================ career loading screen (LoadGameLoadingScreen) */
+/* ==== career loading screen (LoadGameLoadingScreen) */
 .olr-loadgame.olr-loadgame.olr-loadgame {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
@@ -154,7 +154,7 @@
     border-color: rgba(0, 0, 0, 0);
 }
 
-/* ================================================================ main menu
+/* ==== main menu
    Nathan 13 Dec 20:59: "the background here should be the outlier skin". The menu's root draws the same backdrop as the
    loading screens (wash + sharp layer, .olr-art), opaque, so FM's 3D club room and manager no longer show. */
 .olr-menu.olr-menu.olr-menu {
@@ -163,7 +163,7 @@
     -unity-background-scale-mode: scale-and-crop;
 }
 
-/* ================================================================ photosensitivity warning (start-up)
+/* ==== photosensitivity warning (start-up)
    FM's picture (navy-to-purple wash with glowing floor lines) is tinted out; Outlier's backdrop sits behind an outlined
    slate card, with the wordmark bottom-left as on the loading screens. */
 .olr-warn.olr-warn.olr-warn {
@@ -195,7 +195,7 @@
     -unity-background-image-tint-color: var(--olr-attr-10);
 }
 
-/* ================================================================ injury return pills (menus.injury_pills) */
+/* ==== injury return pills (menus.injury_pills) */
 .olr-inj-short, .olr-inj-mid, .olr-inj-long {
     flex-direction: row;
     flex-shrink: 0;

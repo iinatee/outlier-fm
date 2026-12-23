@@ -23,9 +23,8 @@ public class TalksRuleTests
     }
 
     [Theory]
-    [InlineData(204f, 4)]    // the skin's heights (negotiation.uss): transfer, contract and staff, promises
-    [InlineData(172f, 3)]
-    [InlineData(267f, 6)]
+    [InlineData(204f, 4)]    // the skin's heights (negotiation.uss): transfer; contract, promises and staff
+    [InlineData(226f, 5)]
     [InlineData(float.NaN, 1)]
     [InlineData(20f, 1)]
     public void RowsInThePlace(float height, int rows) => Assert.Equal(rows, TalksRule.Rows(height));
@@ -76,4 +75,56 @@ public class TalksRuleTests
     [InlineData(false, true, true)]
     [InlineData(false, true, false)]
     public void NoPlaceHoldsAPageForLong(bool forBuying, bool known, bool ours) => Assert.False(TalksRule.Waits(forBuying, known, ours, 0.5f));
+
+    // the page of terms (0.10.23): a contract with few bonuses leaves the table more rows, one with many takes some of its five
+    [Theory]
+    [InlineData(226f, 0f, 5)]
+    [InlineData(226f, 7f, 5)]
+    [InlineData(226f, 40f, 6)]
+    [InlineData(226f, 90f, 7)]
+    [InlineData(226f, 400f, 7)]      // more would be a list of the squad, not a comparison
+    [InlineData(226f, -10f, 4)]
+    [InlineData(226f, -200f, 3)]
+    public void TheTableTakesWhatTheTermsLeave(float height, float room, int rows) => Assert.Equal(rows, TalksRule.Fitting(height, room, 5));
+
+    [Fact]
+    public void AndStaysThereOnceItHasIt()
+    {
+        for (float room = -250; room < 400; room += 3.5f)
+        {
+            int rows = TalksRule.Fitting(226f, room, 5);
+            float h = TalksRule.Place(rows);
+            Assert.Equal(rows, TalksRule.Rows(h));
+            Assert.Equal(rows, TalksRule.Fitting(h, 226f + room - h, 5));
+        }
+        Assert.Equal(5, TalksRule.Fitting(226f, float.NaN, 5));   // the terms are still being made
+    }
+
+    [Theory]
+    [InlineData(100f, false, 12, 0)]
+    [InlineData(116f, false, 12, 1)]
+    [InlineData(188f, false, 12, 1)]
+    [InlineData(189f, false, 12, 2)]
+    [InlineData(189f, true, 12, 1)]     // a transfer keeps room under its last heading, for the clauses to come
+    [InlineData(262f, true, 12, 2)]
+    [InlineData(400f, false, 7, 1)]     // a second line of one figure is no line
+    [InlineData(400f, false, 2, 0)]
+    [InlineData(float.NaN, false, 12, 0)]
+    public void LinesOfKeyFigures(float room, bool transfer, int figures, int lines) => Assert.Equal(lines, TalksRule.KeyLines(room, transfer, figures));
+
+    [Fact]
+    public void KeyFiguresStayInTheirRoom()
+    {
+        for (float room = 0; room < 500; room += 4)
+            foreach (bool transfer in new[] { false, true })
+                if (TalksRule.KeyLines(room, transfer, 12) is > 0 and var n) Assert.True(TalksRule.Keys(n) + TalksRule.Line < room);
+    }
+
+    [Theory]
+    [InlineData(900f, 507f, "56% played")]
+    [InlineData(900f, 900f, "100% played")]
+    [InlineData(120f, 90f, "")]          // the season has only begun
+    [InlineData(900f, float.NaN, "")]
+    [InlineData(900f, float.NegativeInfinity, "")]
+    public void PartOfTheMinutes(float most, float minutes, string text) => Assert.Equal(text, TalksRule.Played(TalksRule.Share(minutes, most)));
 }

@@ -1,6 +1,6 @@
 /* Player profile, laid out like Nathan's old CTRL profile (Nathan's screenshot of 13... */
 
-/* ---------------------------------------------------------------- main panel p... */
+/* ---- main panel p... */
 /* padding-right keeps the cards off the side column's divider line (Nathan, 13... */
 .olr-pf-state.olr-pf-state {
   flex-direction: column;

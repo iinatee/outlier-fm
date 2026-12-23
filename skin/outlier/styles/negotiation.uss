@@ -1,42 +1,71 @@
-/* Contract and transfer talks: FM's own pages, tidied (negotiation.py writes the classes into FM's templates, the plugin's
-   Negotiation.cs fills the squad table and the small notes). olr-neg-on is on the talks' own blocks, olr-neg-tool on the page
-   for the tiles other screens share. FM's ids beat its class rules; where FM gave none its class is written three times
-   (tools_specificity.py). Sizes FM wrote into a template itself beat all of these: negotiation.py takes those off first. */
+/* Contract and transfer talks: FM's own pages, tidied. negotiation.py writes the classes into FM's templates (olr-neg-on: a
+   block of the talks; olr-neg-tool: their page; olr-neg-one: the page whose left cards are one panel, 21:9; olr-nf-: a part of
+   a term's row), Negotiation.cs fills the table and the notes. FM's ids beat its class rules; where it gave none, its class
+   stands three times (tools_specificity.py). Sizes FM wrote into a template beat all of these: negotiation.py takes those off. */
 
-/* ---------------------------------------------------------------- parts the templates gain */
-/* amounts for the plugin to read: drawn, or FM would not fill them in, but not seen */
+/* ---- parts the templates gain */
+/* amounts for the plugin to read: FM only fills in what is drawn */
 .olr-neg-figures { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
-/* in tiles other screens share: there on the talks pages only */
+/* in tiles other screens share */
 .olr-neg-only { display: none; }
 .olr-neg-tool .olr-neg-only { display: flex; }
 #nonplayer-visible .olr-neg-far { display: none; }
-/* the club's colour behind a bar */
+.olr-np-only,
+.olr-np-head { display: none; }
+.olr-neg-one .olr-np-only { display: flex; }
 .olr-neg-tint { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 .olr-neg-tint-fill { flex-grow: 1; }
 .frames-terms-block-top-bar .olr-neg-tint { opacity: 0.6; }
 
-/* ---------------------------------------------------------------- cards at the left: titles and rows */
+/* ---- cards at the left: titles and rows */
 .olr-neg-title-bar.olr-neg-title-bar.olr-neg-title-bar { height: 34px; flex-shrink: 0; align-items: center; margin: 0; padding: 0 12px; border-bottom-width: 1px; border-bottom-color: var(--olr-line); }
 .olr-neg-title.olr-neg-title.olr-neg-title { -unity-font-definition: var(--thematic-sm-family); -unity-font-style: normal; font-size: 14px; }
 .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 28px; flex-direction: row; align-items: center; justify-content: space-between; align-self: stretch; padding: 0 10px; border-radius: 4px; background-color: rgba(0, 0, 0, 0); }
-.olr-neg-odd.olr-neg-odd.olr-neg-odd,
-.olr-neg-kv.virtualised-list__item--odd.virtualised-list__item--odd { background-color: rgba(227, 232, 238, 0.04); }
+.olr-neg-odd.olr-neg-odd.olr-neg-odd { background-color: rgba(227, 232, 238, 0.04); }
 .olr-neg-on #contents { flex-direction: column; align-items: stretch; padding: 8px 12px 12px 12px; margin: 0; }
 .olr-neg-sub.olr-neg-sub.olr-neg-sub { font-size: 14px; color: var(--olr-text); margin: 8px 10px 4px 10px; -unity-font-style: bold; }
-/* the warnings as rows, without a box each */
-.olr-neg-info { align-self: stretch; flex-grow: 1; }
 .olr-neg-info #cell-button { margin: 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
-/* FM's own button, at the bottom left of the page */
 .olr-neg-adjust.olr-neg-adjust.olr-neg-adjust { height: 30px; flex-shrink: 0; align-self: flex-start; margin-top: auto; padding: 0 12px; }
 
-/* the budgets: name over amount, side by side, the button under them */
+/* ---- the left cards as one panel */
+/* FM's cards at their places, each reaching halfway over the gap to the next. FM dims one whose window it can't open: these are
+   there to be read, so not here. */
+.olr-neg-one #layout-tile-base-container { position: absolute; left: 0; right: 0; top: -8.5px; bottom: -8.5px; height: auto; border-radius: 0; border-width: 0 1px; border-color: var(--olr-border); background-color: var(--olr-base); }
+.olr-neg-one #layout-tile-interaction-button { background-color: rgba(0, 0, 0, 0); opacity: 1; }
+.olr-neg-one .tile-title-frame.tile-title-frame.tile-title-frame,
+.olr-neg-one #Border_TIle,
+.olr-neg-one .olr-neg-title-bar.olr-neg-title-bar.olr-neg-title-bar { display: none; }
+.olr-neg-one .olr-np-play #layout-divider-solid-horizontal { background-color: rgba(0, 0, 0, 0); }
+.olr-neg-one #states-templates-tile-content { padding: 0 18px 12px 18px; }
+.olr-neg-one .olr-neg-on.olr-np.olr-np { margin-top: -8.5px; margin-bottom: -8.5px; border-radius: 0; border-width: 0 1px; }
+.olr-neg-one .olr-np-first.olr-np-first.olr-np-first,
+.olr-neg-one .olr-np-first #layout-tile-base-container { margin-top: 0; top: 0; border-top-width: 1px; border-top-left-radius: 8px; border-top-right-radius: 8px; }
+.olr-neg-one .olr-np-last.olr-np-last.olr-np-last,
+.olr-neg-one .olr-np-last #layout-tile-base-container { margin-bottom: 0; bottom: 0; border-bottom-width: 1px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+.olr-neg-one .olr-np-head.olr-np-head.olr-np-head { display: flex; align-self: stretch; flex-shrink: 0; height: 38px; margin: 0 18px; padding: 8px 0 0 0; border-top-width: 1px; border-top-color: var(--olr-line); font-size: 16px; color: var(--olr-text); -unity-font-style: bold; -unity-text-align: middle-left; }
+#states-templates-tile-content .olr-np-head.olr-np-head.olr-np-head { width: 100%; margin: 0; }
+.olr-neg-one .olr-np #contents { padding: 0 18px 12px 18px; }
+.olr-neg-one .olr-np .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 22px; padding: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-one .olr-neg-info { flex-direction: row; flex-wrap: wrap; align-content: flex-start; margin-top: -4px; }
+.olr-neg-one .olr-neg-info .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 18px; align-self: auto; margin: 0 16px 0 0; }
+/* a signing has two budgets: closer together, FM's costs to come beside the button */
+.olr-neg-one .olr-neg-sub.olr-neg-sub.olr-neg-sub { margin: 2px 0 0 0; }
+.olr-neg-one #olr-nb-later { position: absolute; left: 172px; right: 0; top: 100%; margin-top: 15px; }
+/* the page of terms: the key figures take what the warnings leave */
+#contract-negotiation-visible .olr-np-first #layout-tile-base-container { bottom: -24px; }
+#contract-negotiation-visible .olr-np-mid.olr-np-mid { margin-top: 8px; margin-bottom: -16px; }
+#contract-negotiation-visible .olr-np-last.olr-np-last { margin-top: 0; }
+.olr-neg-one .olr-np-keys { height: 196px; align-self: stretch; flex-shrink: 0; margin-top: 6px; }
+#contract-promises-visible .olr-np-keys { display: none; }
+
+/* the budgets: name over amount, side by side */
 .olr-neg-tool .olr-nb-list { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
 .olr-neg-tool .olr-nb-extra { display: none; }
-.olr-neg-tool .olr-nb-item.olr-nb-item.olr-nb-item { width: 33%; height: 68px; margin: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+.olr-neg-tool .olr-nb-item.olr-nb-item.olr-nb-item { width: 33%; height: 74px; margin: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
 .olr-neg-tool .olr-nb-item #Frame { flex-direction: column; align-items: flex-start; }
 .olr-neg-tool .olr-nb-item .heading-md.heading-md.heading-md { font-size: 13px; color: var(--olr-soft); -unity-font-style: normal; margin: 0; }
 
-/* ---------------------------------------------------------------- the player's report and the staff report */
+/* ---- the player's report and the staff report */
 /* as FM has them, for the other screens these cards are on */
 .margin-right-global-gap-large.olr-nr-pic { width: 82px; height: 82px; border-radius: 78px; background-color: rgba(230, 230, 250, 0.12); }
 .olr-nr-line #AgeEtc { flex-grow: 1; }
@@ -44,12 +73,12 @@
 .olr-nr-odd { background-color: rgba(255, 255, 255, 0.04); }
 .olr-neg-tool .olr-nr-band.olr-nr-band.olr-nr-band { height: 100px; align-self: stretch; align-items: center; flex-shrink: 9; margin: -6px -12px 8px -12px; padding: 0 12px 0 14px; overflow: hidden; }
 .olr-neg-tool .olr-nr-pic.olr-nr-pic.olr-nr-pic { width: 96px; height: 96px; max-width: 96px; max-height: 100%; align-self: flex-end; flex-shrink: 0; margin: 0 14px 0 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); }
-/* a height of its own (the name and two lines of 24): FM's boxes in it grow, and would push the last line out of the band */
+/* a height of its own: FM's boxes in it grow, and would push the last line out of the band */
 .olr-neg-tool .olr-nr-who { height: 76px; flex-grow: 1; flex-shrink: 1; justify-content: center; padding: 0; }
 .olr-neg-tool .olr-nr-name.olr-nr-name.olr-nr-name { font-size: 21px; }
 .olr-nr-hover { margin-left: 7px; }
 .olr-neg-tool .olr-nr-line.olr-nr-line.olr-nr-line { height: 24px; margin: 0; align-items: center; justify-content: flex-start; }
-/* the rest of the line, so the country stands right after the positions (FM's own puts it at the line's end) */
+/* the rest of the line, so the country stands right after the positions */
 .olr-neg-tool .olr-nr-mark { flex-grow: 1; margin-left: 8px; align-items: flex-start; justify-content: center; }
 .olr-neg-tool .olr-nr-line #AgeEtc { flex-grow: 0; flex-shrink: 0; }
 .olr-neg-tool .olr-nr-body #layout-divider-solid-horizontal-3 { display: none; }
@@ -64,25 +93,27 @@
 .olr-neg-tool .olr-neg-fact #IconStyleSetter,
 .olr-neg-tool .olr-neg-fact #SIStyleSetter_IconStyle { display: none; }
 
-/* ------------------------------------------------ the transfer card */
+.olr-neg-one .olr-nr-band.olr-nr-band.olr-nr-band { height: 98px; margin: 0 -18px 10px -18px; }
+#contract-negotiation-visible .olr-np-first .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 44px; }
+
+/* ---- the transfer card */
 .olr-neg-band.olr-neg-band.olr-neg-band { height: 104px; flex-shrink: 0; align-items: center; padding: 0 20px; overflow: hidden; }
 .olr-neg-band .olr-neg-pic { width: 100px; height: 100px; align-self: flex-end; flex-shrink: 0; margin-right: 18px; }
 .olr-neg-band .cell-large #primary-text { font-size: 21px; }
 .olr-neg-band #AgeAndPosition { font-size: 14px; color: var(--olr-text); margin-top: 3px; margin-left: 8px; }
 /* FM's hover icon behind the name, as on the contract pages */
 .olr-neg-band .justify-content-start.justify-content-start.justify-content-start { flex-direction: row-reverse; justify-content: flex-end; }
-.olr-neg-on #ContentFrame { padding: 11px 20px 6px 20px; }
-/* the club and the country under the name and the age */
+.olr-neg-on #ContentFrame { padding: 11px 18px 6px 18px; }
 .olr-neg-from { flex-direction: row; align-items: center; margin: 4px 0 0 8px; }
-.olr-neg-on #comments-list .padding-vertical-global-padding-small { padding-top: 1px; padding-bottom: 1px; }
+.olr-neg-on #comments-list .padding-vertical-global-padding-small { padding-top: 3px; padding-bottom: 2px; }
 .olr-neg-on #TransferOfferInfoBlock { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-height: 0; }
 .olr-neg-on #TransferOfferOtherInformation_Horizontal { padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on #TransferOfferInfoBlock #title-area-frame { flex-shrink: 0; margin-bottom: 4px; }
-.olr-neg-notes.olr-neg-notes.olr-neg-notes { font-size: 14px; }
+.olr-neg-notes.olr-neg-notes.olr-neg-notes { font-size: 16px; -unity-font-style: bold; }
 .olr-neg-on #comments-list #text { font-size: 13px; }
 
-/* ---------------------------------------------------------------- the offer: its bar */
-.olr-neg-on .frames-terms-block-top-bar.frames-terms-block-top-bar.frames-terms-block-top-bar { height: 68px; flex-shrink: 0; align-items: center; padding: 0 24px; overflow: hidden; background-color: var(--olr-raised); border-bottom-width: 1px; border-bottom-color: var(--olr-border); }
+/* ---- the offer: its bar */
+.olr-neg-on .frames-terms-block-top-bar.frames-terms-block-top-bar.frames-terms-block-top-bar { height: 64px; flex-shrink: 0; align-items: center; padding: 0 24px; overflow: hidden; background-color: var(--olr-raised); border-bottom-width: 1px; border-bottom-color: var(--olr-border); }
 .olr-neg-on .frames-terms-block-top-bar #navigation-browser_tab-label-default { padding: 0; }
 .olr-neg-on .frames-terms-block-top-bar #navigation-browser_tab-label-default-0--unpacked { margin: 0; }
 .olr-neg-on #Text_To,
@@ -92,12 +123,12 @@
 .olr-neg-on #curr-prev-offer-dropdown-visible-switch { align-self: center; }
 
 /* transfer or loan */
-.olr-neg-on #offer-type-buttons-frame { height: 50px; flex-grow: 0; flex-shrink: 0; align-items: center; padding: 0 24px; background-color: rgba(0, 0, 0, 0); }
-.olr-neg-tab.olr-neg-tab.olr-neg-tab { width: 146px; height: 34px; justify-content: center; margin: 0 6px 0 0; border-width: 1px; border-radius: 5px; border-color: var(--olr-border-strong); background-color: var(--olr-raised-2); }
+.olr-neg-on #offer-type-buttons-frame { height: 46px; flex-grow: 0; flex-shrink: 0; align-items: center; padding: 0 24px; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-tab.olr-neg-tab.olr-neg-tab { width: 134px; height: 28px; justify-content: center; margin: 0 6px 0 0; border-width: 1px; border-radius: 5px; border-color: var(--olr-border-strong); background-color: var(--olr-raised-2); }
 #offer-type-buttons-frame .buttons-segmented-button-row-active-regular-placement-leading,
 #offer-type-buttons-frame .buttons-segmented-button-row-active-regular-placement-trailing { border-color: var(--olr-hover-edge); background-color: var(--olr-action-hover); }
 
-/* ------------------------------------------------ the offer: sections and rows */
+/* ---- the offer: sections and rows */
 .olr-neg-on .panel-transfer-types-type-transfer.panel-transfer-types-type-transfer.panel-transfer-types-type-transfer { padding: 0 16px 0 24px; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on .frames-contract-negotiations-contract-terms.frames-contract-negotiations-contract-terms.frames-contract-negotiations-contract-terms { padding: 8px 0 0 0; }
 /* 8 less at the right: FM keeps them for a list's scroll bar */
@@ -108,73 +139,88 @@
 #NegotiationBindingExpect #text.body-md-strong { font-size: 16px; }
 .olr-neg-on #add-clause-dropdown,
 #terms-block-top-bar #add-bonus-dropdown { padding-right: 0; }
-/* a hairline between rows, no tint. Every field ends on one line: the row keeps the room for "-", "+" and the bin, and FM's
-   money field, with the two buttons in it, reaches into that room. */
+/* a hairline between rows, no tint. Every field is 230 wide and ends 40 before the row's end, where the bin stands */
 #terms-block-enabled .virtualised-list__item--odd,
 #add-on-list .virtualised-list__item--odd { background-color: rgba(0, 0, 0, 0); }
-.olr-neg-on .frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no.frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no.frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no { padding-right: 116px; border-top-width: 1px; border-top-color: rgba(227, 232, 238, 0.055); }
-.olr-neg-on #MainFrame { padding-right: 82px; border-top-width: 0; }
+.olr-neg-on .olr-nf-row.olr-nf-row { height: 35px; min-height: 35px; padding-right: 40px; border-top-width: 1px; border-top-color: rgba(227, 232, 238, 0.055); }
+.olr-neg-on #MainFrame { padding-right: 6px; border-top-width: 0; }
 .olr-neg-on #add-on-list .virtualised-list__item { border-top-width: 1px; border-top-color: rgba(227, 232, 238, 0.055); }
-.olr-neg-on #playing-time-promise .frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no,
-#contract-negotiation-visible #wage-term .frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no,
-.olr-neg-on #primary-job-term .frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no { border-top-width: 0; }
-.olr-neg-on #frames-contract-terms { height: 43px; padding-right: 108px; }
-/* a loan has 14 rows from the start: all of them in view */
-#loan-offer-scroll #frames-contract-terms { height: 36px; }
+.olr-neg-on #playing-time-promise .olr-nf-row,
+#contract-negotiation-visible #wage-term .olr-nf-row,
+.olr-neg-on #primary-job-term .olr-nf-row { border-top-width: 0; }
+.olr-neg-on #frames-contract-terms { height: 35px; padding-right: 32px; }
 #transfer-offer-scroll { padding-top: 8px; }
 #loan-options-template #clauses-frame { margin-bottom: 0; }
-/* the promises' lists are 8 narrower too, and FM holds their fields narrower than ours. A promise's target is a second line
-   under it, ending on the same line down the page. */
-#future-playing-times-list .frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no,
-#contract-promises-visible #add-on-list .frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no,
-#target-visible .padding-right-global-padding-huge { padding-right: 108px; }
+/* the promises' lists are 8 narrower. A promise's target is a second line under it, ending where the fields do */
+#future-playing-times-list .olr-nf-row,
+#contract-promises-visible #add-on-list .olr-nf-row,
+#target-visible .padding-right-global-padding-huge { padding-right: 32px; }
 #contract-promises-visible #inputs-combobox-default-default-base-77 { max-width: none; }
+#future-playing-times-list { margin-bottom: 0; }
 #target-visible { padding-bottom: 3px; }
 #target-visible #layout-divider-solid-horizontal-1 { display: none; }
 #target-visible #inputs-combobox-default-default-base-2 { margin-right: 0; }
 #target-visible #TargetValueDropdown { margin-left: 8px; }
 #target-visible #buttons-controls-pc-default { margin-right: 4px; }
 .olr-neg-on #frames-contract-terms .margin-left-global-gap-regular { margin-left: 0; }
-.olr-neg-on #button-1-frame,
-.olr-neg-on #button-2-frame,
-.olr-neg-on #EndDateSelector { margin-right: 0; }
-.olr-neg-on #left-right-list-frame,
-.olr-neg-on #value-list-frame,
-.olr-neg-on #cash-list-frame { margin-right: 0; margin-left: 8px; }
-.olr-neg-on #inputs-combobox-controls-default { width: 308px; margin-right: -72px; align-items: stretch; }
-#NegotiationBindingExpect #inputs-combobox-controls-default { width: 364px; }
-.olr-neg-on #value-list-frame #SelectionField { width: 236px; }
-#NegotiationBindingExpect #button-1-frame #SelectionField,
-#NegotiationBindingExpect #button-2-frame #SelectionField,
-#inputs-combobox-default-default-base-2 #SelectionField { width: 292px; }
-#terms-contents-frame #buttons-controls-pc-default-97--unpacked,
-#target-visible #remove-target-visible,
-.olr-neg-on #frames-contract-terms #remove-button-visible { position: absolute; right: 0; top: 0; bottom: 0; justify-content: center; }
+.olr-neg-on .olr-nf-end.olr-nf-end { margin-right: 0; }
+.olr-neg-on .olr-nf-bin.olr-nf-bin { position: absolute; right: 0; top: 0; bottom: 0; justify-content: center; }
 
-/* ------------------------------------------------ fields and buttons: one outline, one fill */
-.olr-neg-on #SelectionField,
+.olr-neg-on #fill-frame { height: 26px; }
+
+/* an amount and its two buttons are one field; a choice before an amount is only as wide as it needs */
+.olr-neg-on #inputs-combobox-controls-default { width: 230px; height: 28px; align-items: stretch; }
+.olr-neg-on #inputs-combobox-controls-default-99 { justify-content: center; }
+.olr-neg-on .si-combobox.si-combobox.si-combobox { min-width: 0; }
+.olr-neg-on #inputs-combobox-controls-default .si-combobox__binding-root { border-radius: 5px; background-color: var(--olr-raised-2); }
+.olr-neg-on .si-combobox__button.si-combobox__button.si-combobox__button { width: 28px; min-width: 28px; height: 28px; min-height: 28px; margin: 0; padding: 0; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-on .si-combobox__raise-button.si-combobox__raise-button.si-combobox__raise-button.si-combobox__raise-button { border-radius: 0 5px 5px 0; }
+.olr-neg-on #inputs-combobox-default-default-77,
+.olr-neg-on #inputs-combobox-default-default-78 { width: 230px; }
+.olr-neg-on .olr-neg-fields.olr-neg-fields { flex-direction: row; align-items: center; justify-content: flex-end; min-width: 230px; flex-shrink: 0; }
+.olr-neg-on .olr-nf-wide.olr-nf-wide { flex-grow: 1; min-width: 90px; }
+.olr-neg-on .olr-nf-next.olr-nf-next { margin-left: 10px; }
+/* a date: the words at the left, the arrow at the right, like the choices */
+.olr-neg-on #calendar-button { height: 28px; margin: 0; padding: 0 6px 0 10px; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 5px; flex-direction: row-reverse; justify-content: space-between; }
+.olr-neg-on #ui-concepts-calendar-button { display: none; }
+/* longer words: "Regular Starter (Recommended)" */
+#contract-promises-visible #inputs-combobox-default-default-base-77,
+#target-visible #inputs-combobox-default-default-base-2 { width: 248px; }
+/* ---- fields: a fill. Buttons that add or do something: an outline */
+.olr-neg-on #SelectionField { height: 28px; min-height: 28px; border-width: 0; border-radius: 5px; background-color: var(--olr-raised-2); }
 .olr-neg-on .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field,
-.olr-neg-on .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field,
-.olr-neg-on #button-secondary-label { background-color: var(--olr-raised-2); border-width: 1px; border-color: var(--olr-border-strong); border-radius: 5px; }
+.olr-neg-on .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field { min-width: 0; padding: 0 0 0 10px; border-width: 0; border-radius: 5px 0 0 5px; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-on .si-combobox__preview-element.si-combobox__preview-element.si-combobox__preview-element { padding: 0 24px 0 0; }
+.olr-neg-on .inputs-combobox-default-default-validation-default #SelectionField .sitext.sitext.sitext,
+.olr-neg-on .inputs-combobox-default-default-base #fixed-text.sitext.sitext { font-size: 13px; }
+.olr-neg-on .buttons-dropdown-secondary-default #SelectionField,
+.olr-neg-on .inputs-combobox-default-default-secondary #SelectionField,
+.olr-neg-on #button-secondary-label { height: 28px; padding-top: 0; padding-bottom: 0; border-width: 1px; border-color: var(--olr-border-strong); border-radius: 5px; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on #SelectionField:hover,
-.olr-neg-on .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field:hover,
+.olr-neg-on #inputs-combobox-controls-default .si-combobox__binding-root:hover,
 .olr-neg-on #button-secondary-label:hover { background-color: var(--olr-hover-lit); }
 .olr-neg-on #SelectionField:disabled { background-color: rgba(0, 0, 0, 0); }
+/* the lock: a small square */
+.olr-neg-on .buttons-dropdown-icon-base-default #SelectionField,
+.olr-neg-on .buttons-dropdown-icon-secondary-default #SelectionField { width: 26px; height: 26px; min-width: 26px; min-height: 26px; padding: 0; justify-content: center; background-color: rgba(227, 232, 238, 0.05); }
+.olr-neg-on .buttons-dropdown-icon-base-default #ui-concepts-chevron-down_small,
+.olr-neg-on .buttons-dropdown-icon-secondary-default #ui-concepts-chevron-down_small { display: none; }
+.olr-neg-on #ui-concepts-padlock-closed_small,
+.olr-neg-on .buttons-dropdown-icon-base-default #leading-icon { margin-right: 0; }
 /* the choice of offer in the bar is a title with an arrow */
-.olr-neg-on #inputs-combobox-default-default-disabled #SelectionField { background-color: rgba(0, 0, 0, 0); border-width: 0; }
-/* the words at the left, the arrow at the right */
+.olr-neg-on #inputs-combobox-default-default-disabled #SelectionField { background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on .inputs-combobox-default-default-validation-default #SelectionField,
-.olr-neg-on .inputs-combobox-default-default-base #SelectionField { justify-content: space-between; padding-left: 12px; padding-right: 8px; }
+.olr-neg-on .inputs-combobox-default-default-base #SelectionField { justify-content: space-between; padding: 0 6px 0 10px; }
+.olr-neg-on .inputs-combobox-default-default-validation-default #SelectionField { padding-left: 6px; }
 .olr-neg-on .inputs-combobox-default-default-base #fixed-text-visible { flex-grow: 1; }
 
-/* ------------------------------------------------ the squad table's place, the foot */
+/* ---- the squad table's place, the foot */
 .olr-neg-squad { flex-shrink: 0; margin: 0 24px; border-top-width: 1px; border-top-color: var(--olr-line); }
 .olr-neg-squad-transfer { height: 204px; }
-.olr-neg-squad-contract { height: 172px; }
-#contract-promises-visible .olr-neg-squad { height: 267px; }
-.olr-neg-on #ContainerActions { height: 58px; flex-grow: 0; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--olr-border); }
-.olr-neg-on #ContainerActions .transfer-offer-action-footer { height: 57px; flex-shrink: 0; padding: 0 24px; }
-.olr-neg-foot.olr-neg-foot.olr-neg-foot { height: 58px; flex-shrink: 0; justify-content: center; padding: 0 24px; border-top-width: 1px; border-top-color: var(--olr-border); background-color: #141D27; }
+.olr-neg-squad-contract { height: 226px; }
+.olr-neg-on #ContainerActions { height: 52px; flex-grow: 0; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--olr-border); }
+.olr-neg-on #ContainerActions .transfer-offer-action-footer { height: 51px; flex-shrink: 0; padding: 0 24px; }
+.olr-neg-foot.olr-neg-foot.olr-neg-foot { height: 52px; flex-shrink: 0; justify-content: center; padding: 0 24px; border-top-width: 1px; border-top-color: var(--olr-border); background-color: #141D27; }
 .olr-neg-end.olr-neg-end.olr-neg-end { margin-right: 0; }
 /* offering a player to clubs: two choices in one row */
 .olr-neg-on #offer-to-clubs-visible { padding: 0 0 0 12px; justify-content: center; }

@@ -7,9 +7,12 @@ FM's own page: the same cards, places, order and buttons. What changes here:
  * the left cards are a little wider or narrower, so the offer has the room (layouts);
  * the player's picture stands in a band of the club's colour, FM's hover icon beside the name; under it FM's facts two by two,
    each a small caption over its figure, with FM's ability stars on the transfer card too;
+ * at 21:9 the left cards of a player's talks are one panel (olr-neg-one on the page, Nathan's pick of 23 Dec 2026: "Slim boxes"):
+   the skin closes the gaps between them and draws one outline, each has a heading of its own (olr-np-head) and says which part of
+   the panel it is (olr-np-first, -mid, -last);
  * places FM leaves empty are kept for the plugin (olr-neg-squad, olr-neg-over, olr-neg-frees, olr-neg-spent, olr-neg-score,
-   olr-nb-after-transfer, olr-nb-after-wage). They are part of the
-   template, with their height set by the skin, so nothing moves when they are filled;
+   olr-np-rating, olr-np-minutes, olr-np-keys, olr-nb-after-transfer, olr-nb-after-wage). They are part of the template, with their
+   height set by the skin, so nothing moves when they are filled;
  * FM's own "Adjust Budgets" button, which it only has on pages a PC never shows, on the card at the bottom left.
 Every class the skin needs is written into the templates (olr-neg-on on the talks' own blocks, olr-neg-tool on the page for the
 tiles other screens share), so the page has its final look from its first frame.
@@ -29,8 +32,9 @@ REPORT, INFO, WAGE, TERMS = 'PortalPlayerReport', 'Contract Negotiation Other In
 BUDGETS, PLAYING, PROMISES = 'RecruitmentBudgets', 'Playing Time', 'Contract Negotiation Promises Block'
 OFFER, OFFER_TERMS = 'Transfer Offer Status Block', 'Transfer Offer Terms Block'
 # FM keeps two rows for its transfer budget card, empty except when a player from another club signs: its lines are in the wage
-# budget card here (wage_card)
-CONTRACT_PLAN = {REPORT: (0, 0, 5, 4), INFO: (0, 4, 5, 2), WAGE: (0, 6, 5, 4), TERMS: (5, 0, 16, 10)}
+# budget card here (contract_cards). The player's card has room for the key figures under the facts
+CONTRACT_PLAN = {REPORT: (0, 0, 5, 6), INFO: (0, 6, 5, 1), WAGE: (0, 7, 5, 3), TERMS: (5, 0, 16, 10)}
+STAFF_PLAN = {REPORT: (0, 0, 5, 4), INFO: (0, 4, 5, 2), WAGE: (0, 6, 5, 4), TERMS: (5, 0, 16, 10)}
 PROMISES_PLAN = {REPORT: (0, 0, 5, 4), PLAYING: (0, 4, 5, 4), BUDGETS: (0, 8, 5, 2), PROMISES: (5, 0, 16, 10)}
 TRANSFER_PLAN = {OFFER: (0, 0, 7, 8), BUDGETS: (0, 8, 7, 2), OFFER_TERMS: (7, 0, 14, 10)}
 
@@ -77,7 +81,7 @@ def contract_layouts(ctx):
         'promises': ('ContractNegotiationPromisesGridComposition_Large-FMC', 'ContractNegotiationPromisesGridComposition_Large', PROMISES_PLAN,
                      {PLAYING: ('PlayingTimeTileDescription', 4, 4)}),   # with what the player thinks of the playing time
         # the wage budget card's place has FM's staff card there
-        'staff': ('ContractNegotiationGridComposition_Large-NonPlayer-FMC', older, CONTRACT_PLAN, {WAGE: ('ClubAllStaffTileDescription', 4, 4)}),
+        'staff': ('ContractNegotiationGridComposition_Large-NonPlayer-FMC', older, STAFF_PLAN, {WAGE: ('ClubAllStaffTileDescription', 4, 4)}),
     }.items() if _write_layout(ctx, *args)]
     return ', '.join(done) if len(done) == 3 else None
 
@@ -210,14 +214,6 @@ def _map(t, rid, name, path, kind=None):
     d['Mappings'] = [m]
 
 
-def _also(t, rid, name, path, kind):
-    """one mapping more in a BindingRemapper of FM's"""
-    maps = t.sd(t.refs[rid])['data']['Mappings']
-    if any(m['from'].lower() == name for m in maps): raise LookupError(f'{name} is named here already')
-    m = copy.deepcopy(maps[0]); m['from'] = name; m['to'] = {'m_path': path}; m['type'] = {'id': kind}
-    maps.append(m)
-
-
 CLUB_TYPE, STARS_TYPE = 1145176067, 1398035015   # FM's own type ids of a club and of a star rating
 
 
@@ -243,6 +239,21 @@ def _adjust(ctx, t, parent, uid, classes):
     return _copy(t, src, b[0], parent, uid, ['buttons-button-base-default', 'olr-neg-adjust'] + classes)
 
 
+def _head(ctx, t, parent, uid, text, at=0):
+    """a card's heading as a part of the one panel, shown there only"""
+    from menus import _dash, _label
+    objs = ctx.objs if 'report-player-banner-max' in ctx.objs else ctx.other(GLOBAL)
+    dash, dash_at = _dash(objs)
+    if dash is None: raise LookupError('no fixed text to copy for a heading')
+    return _move(t, _label(t, dash, dash_at, parent, uid, text, ['olr-np-head']), parent, at)
+
+
+def _part(ctx, t, which, card=None):
+    """which part of the one panel this card is: first, mid or last. card: the element with its outline, FM's root element if none"""
+    if ctx.aspect != '21:9': return   # no such panel: the cards keep their places
+    for c in ('olr-np', 'olr-np-' + which): t.add_class(card or _scope(t), c)
+
+
 UID, SUID, TUID, RUID = 1770000000, 1772000000, 1771000000, 1773000000
 
 
@@ -253,18 +264,15 @@ def talks_pages(ctx):
     grids = [r for n in ('contract-promises-grid-layout', 'contract-negotiation-grid-layout', 'grid-layout') for r in (c.named(n) if c else [])]
     page = o.named('MultiGridTemplate') if o else []
     if len(grids) != 3 or len(page) != 1: print('SKIP: talks pages not found'); return None
-    for r in grids: c.add_class(r, 'olr-neg-tool')
+    # Outlier's places for the cards are 21:9 only, and so is the panel made of them. A staff member's page keeps its cards.
+    wide = ctx.aspect == '21:9'
+    for r in grids:
+        c.add_class(r, 'olr-neg-tool')
+        if wide and c.sd(c.refs[r])['data'].get('name') != 'grid-layout': c.add_class(r, 'olr-neg-one')
     o.add_class(page[0], 'olr-neg-tool')
-    # The budgets card asks for the "club", which neither page names: FM leaves it to the page the talks were opened from, and
-    # from one without a club (Scouting, Tactics) the card has no figures (0.10.20). Both now say it is yours, by the path FM
-    # gives the transfer page for the buying club. Every other part of these pages that names a club says which itself.
-    talks = ctx.tree('ContractNegotiationTool')
-    for t, name in ((o, 'transfer-offer-remapper'), (talks, 'TeamRemapper')):
-        r = t.named(name) if t else []
-        if len(r) != 1 or _kind(t, r[0]) != 'BindingRemapper': print('SKIP: talks pages: no place to name your club in', name); return None
-        _also(t, r[0], 'club', 'Human.Club', CLUB_TYPE)
-    c.save(); o.save(); talks.save()
-    return '3 contract pages, 1 transfer page, your club named on both'
+    if wide: o.add_class(page[0], 'olr-neg-one')
+    c.save(); o.save()
+    return '3 contract pages, 1 transfer page' + (', the left cards one panel' if wide else '')
 
 
 @patch(GAMEWORLD, 'Talks pages: adjust budgets from the recruitment budgets card')
@@ -285,10 +293,22 @@ def budgets_card(ctx):
     if len(extra) != 8: print('SKIP: recruitment budgets card has', len(extra), 'parts to hide, not 8'); return None
     for r in extra: t.add_class(r, 'olr-nb-extra')
     if _adjust(ctx, t, lst, RUID, ['olr-neg-only']) is None: print('SKIP: no adjust budgets button to copy'); return None
+    _part(ctx, t, 'last'); _head(ctx, t, lst, RUID + 40, 'Recruitment Budgets')
     # under the transfer and the wage budget: what the offer leaves of it (filled by the plugin on the transfer page)
     for i, n in enumerate(('olr-nb-after-transfer', 'olr-nb-after-wage')): _box(t, rows[i], ['olr-neg-only', 'align-self-stretch'], n, RUID + 60 + 5 * i)
     t.save()
     return '3 budgets, 1 button, 2 places'
+
+
+@patch(GAMEWORLD, 'Talks pages: the playing time card as a part of the panel')
+def playing_card(ctx):
+    t = ctx.tree('PlayerReportPlayingTimeTile_4x4'); rows = [r for r in t.with_class('flex-grow-class') if _kind(t, r) == 'ComponentElement'] if t else []
+    kids = t.children(rows[0]) if rows else []; seen = [r for r in kids if t.refs[r]['type']['class'] != 'UxmlObjectAsset']
+    if len(rows) != 1 or len(seen) != 3: print('SKIP: playing time card is not the layout this was written for'); return None
+    _part(ctx, t, 'mid'); t.add_class(rows[0], 'olr-np-play')
+    _head(ctx, t, rows[0], RUID + 3000, 'Playing Time', at=kids.index(seen[0]))
+    t.save()
+    return 'heading'
 
 
 @patch(GAMEWORLD, 'Talks pages: the player report with a band of the club\'s colour')
@@ -321,11 +341,17 @@ def report_card(ctx):
             caps = [next((r for r, d in _texts(t) if _under(t, r, x)), None) for x in rows]; image = t.named('ContractImage')
             if None in caps or len(image) != 1: print('SKIP: report card rows not as expected'); return None
             if not _free(ctx, t, {lst: (FLOW,), **{r: (HEIGHT, PADDING, RADIUS, FILL) for r in rows}}): return None
-            t.add_class(lst, 'olr-neg-facts'); t.add_class(image[0], 'olr-nb-extra')
+            t.add_class(lst, 'olr-neg-facts')
+            # in a box, which is what goes: FM shows this picture by an inline style, and it lay over the wage (0.10.22)
+            home = _parent(t, image[0]); at = t.children(home).index(image[0])
+            _move(t, image[0], _box(t, home, ['olr-nb-extra'], 'olr-neg-contract', uid + 205, at=at))
             for i, (r, c) in enumerate(zip(rows, caps)):
                 for k in ['olr-nr-row', 'olr-neg-fact'] + (['olr-nr-odd'] if i % 2 else []): t.add_class(r, k)
                 t.add_class(c, 'olr-neg-cap')
             _box(t, lst, ['olr-neg-fact', 'olr-neg-only'], 'olr-neg-score', uid + 200, at=t.children(lst).index(rows[3]))
+            # in the one panel: two facts more, and under them the key figures on the page of terms
+            for i, n in enumerate(('olr-np-rating', 'olr-np-minutes')): _box(t, lst, ['olr-neg-fact', 'olr-np-only'], n, uid + 210 + 5 * i)
+            _box(t, body, ['olr-np-only', 'olr-np-keys'], 'olr-np-keys', uid + 220); _part(ctx, t, 'first')
         if _tint(ctx, t, band, uid, path, ['olr-neg-only']) is None: print('SKIP: no club colour to copy'); return None
         if player:
             if len(hover) != 1: print('SKIP: no hover icon to copy'); return None
@@ -424,10 +450,11 @@ def contract_cards(ctx):
     if len(frame) != 1 or len(info.children(frame[0])) != 8: print('SKIP: other information is not the layout this was written for'); return None
     info.add_class(frame[0], 'olr-neg-info')
     for r in info.children(frame[0]): info.add_class(r, 'olr-neg-kv')
-    if not _free(ctx, info, {info.named('contents')[0]: (PADDING, OPACITY), info.named('title-area-frame')[0]: (PADDING, OPACITY)}): return None
-    info.add_class(_scope(info), 'olr-neg-on'); info.save()
+    if not _free(ctx, info, {info.named('contents')[0]: (PADDING, OPACITY), info.named('title-area-frame')[0]: (PADDING, OPACITY), frame[0]: (FLOW,)}): return None
+    top = [_parent(t, t.named('title-area-frame')[0]) for t in (info, wage)]
+    info.add_class(_scope(info), 'olr-neg-on'); _part(ctx, info, 'mid'); _head(ctx, info, top[0], UID + 3200, 'Other Information'); info.save()
 
-    wage.add_class(_scope(wage), 'olr-neg-on')
+    wage.add_class(_scope(wage), 'olr-neg-on'); _part(ctx, wage, 'last'); _head(ctx, wage, top[1], UID + 3210, 'Wage Budget Impact')
     def lines(t, paths):
         """the rows of a budget card: the element that holds a label and its amount, whatever FM wraps it in"""
         out = []
@@ -491,6 +518,7 @@ def transfer_card(ctx):
     # (the frame under the picture keeps FM's own "fill the card": without it FM's engine gives the rows no height at all)
     if not _free(ctx, t, {**{one[n]: (HEIGHT,) for n in list(pairs) + ['TransferStatusRow']}, one['Header']: (HEIGHT,)}): return None
     t.add_class(_scope(t), 'olr-neg-on'); t.add_class(one['Header'], 'olr-neg-band')
+    card = _parent(t, one['Header']); t.add_class(card, 'olr-neg-on'); _part(ctx, t, 'first', card)
     _off(t, one['PlayerPortrait'])
     _copy(t, tile, pic[0], one['Header'], TUID, ['olr-neg-pic'], 0)
     home = _box(t, one['PlayerNameFrame'], ['olr-neg-from'], 'olr-neg-from', TUID + 60)
@@ -521,6 +549,70 @@ def transfer_card(ctx):
     for r in titles: notes.add_class(r, 'olr-neg-notes')
     notes.save(); t.save()
     return f'picture, club and country on the band, {len(order)} facts, notes'
+
+
+@patch(GLOBAL, 'Transfer talks: a term\'s fields in one box')
+def transfer_row(ctx):
+    """a term can have a choice and an amount, or a date: together they are as wide as every other field on the page"""
+    t = ctx.tree('TransferOfferClauseItem'); row = t.named('frames-contract-terms') if t else []
+    names = ('left-right-list-visible', 'value-list-visible', 'secondary-value-list-visible', 'cash-list-visible')
+    fields = [r for n in names for r in t.named(n)] if t else []
+    # a date is one element deeper, in a box that stands there without one too
+    dates = [r for n in ('start-date-selector-visible', 'end-date-selector-visible') for r in t.named(n)] if t else []
+    if len(row) != 1 or len(fields) != 4 or len(dates) != 2 or any(_parent(t, r) != row[0] for r in fields + [_parent(t, d) for d in dates]): print('SKIP: a transfer term is not the layout this was written for'); return None
+    box = _box(t, row[0], ['olr-neg-fields'], 'olr-neg-fields', TUID + 400, at=t.children(row[0]).index(fields[0]))
+    for r in dates + fields: _move(t, r, box)
+    t.save()
+    return '4 fields, 2 dates'
+
+
+# The parts of a term's row that one rule each is for, by a class of our own: ids would cost the skin a selector each, and FM's
+# name for the row is 64 letters long. end: its margin goes, so every field ends on one line. wide: it takes the room the box of
+# fields has. next: it comes after another field. bin: it stands behind the fields. box: the row's fields, as wide as every other.
+ROW = 'frames-contract-terms-fill-no-boxes-2-icon-yes-lock-yes-bin-no'
+ENDS = ('button-1-frame', 'button-2-frame', 'EndDateSelector', 'end-date-selector', 'left-right-list-frame', 'value-list-frame', 'cash-list-frame')
+BIN, BIN_HERE = 'buttons-controls-pc-default-97--unpacked', 'remove-button-visible'
+TERMS = {
+    'ContractNegotiationItem': {'bin': (BIN,)},
+    'ContractNegotiationCashItem': {'bin': (BIN,)},
+    'ContractNegotiationAddOnItem': {'bin': (BIN,), 'box': ('RightFrame',), 'next': ('button-2-visible',),
+                                     'wide': ('end-date-selector-visible', 'button-1-visible', 'inputs-combobox-default-default-65')},
+    'ContractNegotiationPromisesItem': {},
+    'ContractNegotiationPromisesAddOnItem': {'bin': (BIN,)},
+    'ContractNegotiationPromisesAddOnItem_FMC': {'bin': (BIN_HERE,)},
+    'ContractNegotiationFuturePlayingTimeItem': {'bin': (BIN, 'remove-target-visible')},
+    'TransferOfferClauseItem': {'bin': (BIN_HERE,), 'next': ('secondary-value-list-visible', 'cash-list-visible'),
+                                'wide': ('start-date-selector-visible', 'end-date-selector-visible', 'left-right-list-visible', 'value-list-visible',
+                                         'secondary-value-list-visible', *(f'inputs-combobox-default-default-base-{n}' for n in (64, 65, 66)))},
+    'TransferOfferClauseItemSimple': {'bin': (BIN_HERE,), 'box': ('RightFrame',)},
+    'TransferOfferClauseItemSecondaryProperty': {'bin': (BIN_HERE,)},
+    'TransferOfferClauseItemValueProperty': {'bin': (BIN_HERE,)},
+    'TradeOfferAsset': {},
+}
+
+
+def _terms(ctx, plans):
+    """name the parts of these rows for the skin"""
+    done = []
+    for name, plan in plans.items():
+        t = ctx.tree(name); rows = t.with_class(ROW) if t else []
+        parts = {k: [t.named(n) for n in names] for k, names in plan.items()} if t else {}
+        if len(rows) != 1 or any(len(f) != 1 for fs in parts.values() for f in fs): print('SKIP:', name, 'is not the row this was written for'); continue
+        t.add_class(rows[0], 'olr-nf-row')
+        for n in ENDS:
+            for r in t.named(n): t.add_class(r, 'olr-nf-end')
+        for k, fs in parts.items():
+            for f in fs: t.add_class(f[0], 'olr-neg-fields' if k == 'box' else 'olr-nf-' + k)
+        t.save(); done.append(name)
+    return f'{len(done)} kinds of row' if done else None
+
+
+@patch(GLOBAL, 'Talks: the parts of a term\'s row')
+def term_rows(ctx): return _terms(ctx, TERMS)
+
+
+@patch(GAMEWORLD, 'Talks: the parts of an exchange player\'s row')
+def exchange_row(ctx): return _terms(ctx, {'TransferOfferExchangePlayerRow-FMC': {'bin': (BIN_HERE,)}})
 
 
 @patch(GLOBAL, 'Transfer talks: the offer, with a place for the squad table')
