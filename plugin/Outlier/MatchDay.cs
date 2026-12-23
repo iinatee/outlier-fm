@@ -300,7 +300,7 @@ internal static class MatchDay
         {
             var me = p;
             void Got(TypedValue v) { if (v?.Get() == null || _p != me || _r is { Over: false }) return; var m = Fm.Rewrap(v); if (m != null) _r = Start(m, Time.realtimeSinceStartup); }
-            try { Hold.Clear(); Hold.Add(Fm.Within(Fm.Scope(inner, out _), "match", Got)); } catch { }
+            try { Fm.Release(Hold); Hold.Add(Fm.Within(Fm.Scope(inner, out _), "match", Got)); } catch { }
             try { Fm.Once("match", Got); } catch { }
         }
         if (now - p.From > GiveUp) Leave("no match behind the page");
