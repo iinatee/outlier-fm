@@ -93,6 +93,8 @@ internal static class Tip
         _gen++;
     }
 
+    internal static bool IsHot(VisualElement el) => Hots.ContainsKey(el.Pointer);
+
     public static void NotHot(VisualElement el)
     {
         if (el == null) return;
