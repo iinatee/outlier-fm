@@ -118,6 +118,7 @@
     <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
     <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
+    <Compile Include="../Outlier/ChangesRule.cs" Link="Plugin/ChangesRule.cs" />
     <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
   </ItemGroup>
   <ItemGroup>

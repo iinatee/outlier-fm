@@ -268,7 +268,7 @@
 .olr-sq-mood.scaling-icons-body_language_neutral_normal,
 .olr-sq-mood.scaling-icons-body_language_neutral_calm { display: none; }
 /* The button that goes on, in the header of the pages round a match: FM draws it for the menus, where a unit is 1.4 times as large */
-.olr-match-larger { scale: 1.38 1.38; transform-origin: 100% 50%; }
+.olr-match-larger { scale: 1.434 1.434; transform-origin: 100% 50%; }
 /* Shouts and Tweaks (matchmenus.py): the row under the mouse, and FM's own lists for one player drawn at a match's size */
 .olr-tw-row.tactical-tweak-row--hovered { background-color: rgba(76, 122, 178, 0.30); border-left-width: 4px; border-left-color: rgb(143, 180, 224); }
-.olr-match-grown { scale: 1.38 1.38; transform-origin: 0 0; }
+.olr-match-grown { scale: 1.434 1.434; transform-origin: 0 0; }

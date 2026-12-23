@@ -151,11 +151,16 @@ internal static class Fade
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
     }
 
-    // Outlier's two cards on Tactics (tactics.py), each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
+    // Outlier's two cards on Tactics (tactics.py), and the one of a match, each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
     // until the chart or the animation is there. Until 0.15.0 this hung on Card() below, which FM never calls for them (0 cards in every
     // log kept), so neither ever ran; the panels are announced at every opening (seen for both cards, twice in one session).
     private static void OwnCard(VisualElement panel)
     {
+        if (panel?.name == "TeamInstructions")      // of a match (matchinstructions.py). Its Cancel button is on it only then
+        {
+            try { CardCancel.Opened(panel, false, true); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }
+            return;
+        }
         bool roles = panel?.name == "PlayerInstructionRoleEditCard";
         if (!roles && panel?.name != "PlayerInstructionsCard") return;
         try { CardCancel.Opened(panel, roles); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }

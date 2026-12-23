@@ -128,7 +128,7 @@ def _hint(b, ink, box, words):
     r = b.words(box, words, SOFT); ink.put(r, font_size=21.0, white_space='normal', position='absolute', left=24.0, right=24.0, top=22.0, **PLAIN); return r
 
 
-def _grown(t, b, ink, holder, wide, high, by=1.38):
+def _grown(t, b, ink, holder, wide, high, by=1.434):
     """what FM laid out for its menus, drawn at a match's size: laid out in less room and drawn larger (.olr-match-grown)"""
     kids = t.children(holder); inner = b.box(holder, 'olr-match-grown', name='OlrGrown')
     for k in kids: _move(t, k, inner)

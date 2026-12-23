@@ -18,6 +18,8 @@ namespace Outlier;
 // Another player chosen in the card's own list of positions starts afresh: Cancel is about the player on show.
 // Every way out by the mouse fades the whole card, its shade too, before FM is told to close it (Nathan 23 Dec 18:27: "the close could be
 // smoother"): FM takes a frame of 80 to 160 ms to close one (0.17's log), and with the card in view that frame was the jerk.
+// The Instructions pop-up of a match (matchinstructions.py) is a third such card: all 27 instructions of the team, some of them FM's
+// buttons for places on the pitch (Pair, with as many as there are), and what was changed is said on it (MatchChanges.cs).
 // tactics.py (ways_out) leaves the button in the bar, unseen; it shows once this is at work, and FM's cross goes.
 internal static class CardCancel
 {
@@ -28,12 +30,13 @@ internal static class CardCancel
     private sealed class One
     {
         public VisualElement Card, Button, Done, Frame; public BaseCardTemplateImpl Fms;
-        public bool Roles, Ready;
+        public bool Roles, Match, Ready; public string What => Match ? "a match's instructions" : Roles ? "the roles" : "the instructions";
         public float From;
         public readonly CancelRule Rule = new();
         public readonly List<(CancelRule.Step Step, SIRadioGroup Radio, SIDropdown List, SIButton[] Pair)> Lists = new();
         public string Where = "";                          // where each list stands on the card, to know them again when FM has made them anew
         public bool Lost;                                  // FM made other lists: what was written down can't be matched to them
+        public readonly List<MatchChanges.Part> Parts = new(); public string Seen = "";      // of a match's: as Lists, and what was set when it was last looked at
         public SIDropdown Who; public int Whose = -1;
         public EventCallback<PointerDownEvent> Down;
         public readonly List<object> Keep = new();
@@ -49,10 +52,10 @@ internal static class CardCancel
     private static float _next;
 
     // from Fade, each time FM shows a card
-    public static void Opened(VisualElement card, bool roles)
+    public static void Opened(VisualElement card, bool roles, bool match = false)
     {
         if (_errors > 5 || !Settings.On("CardCancel") || Cards.Any(c => c.Card.Pointer == card.Pointer)) return;
-        Cards.Add(new One { Card = card, Roles = roles, From = Time.realtimeSinceStartup });
+        Cards.Add(new One { Card = card, Roles = roles, Match = match, From = Time.realtimeSinceStartup });
         _next = 0;
     }
 
@@ -68,10 +71,11 @@ internal static class CardCancel
             try
             {
                 if (c.Card.panel == null) { if (now - c.From > 1f) { if (c.Shut > 0 && _shut++ < 4) Say($"{c.Way}: faded out, then FM closed it in {(now - c.Shut) * 1000:0} ms"); Drop(c); Cards.RemoveAt(i); } continue; }      // closed; not up yet
-                if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say($"no Cancel found on {(c.Roles ? "the roles" : "the instructions")} in 5 s"); Cards.RemoveAt(i); } }
+                if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say($"no Cancel found on {c.What} in 5 s"); Cards.RemoveAt(i); } }
                 else if (c.Going >= 0) Go(c, now);
                 else if (c.Back) PutBack(c, now);
-                else if (c.Shut > 0 && now - c.Shut > 1f) { c.Shut = 0; Hide(c, false); }      // FM didn't close it
+                else if (c.Shut > 0) { if (now - c.Shut > 1f) { c.Shut = 0; Hide(c, false); } }      // FM didn't close it
+                else if (c.Match && c.Rule.Known) Changed(c);
             }
             catch (Exception e) { Fault(e); Drop(c); Cards.RemoveAt(i); }
         }
@@ -89,7 +93,7 @@ internal static class CardCancel
         c.Card.RegisterCallback(c.Down, TrickleDown.TrickleDown);                    // on its way down: before any part of the card hears of it
         c.Button.style.visibility = Visibility.Visible;
         int crosses = Cross(c.Card, 0);
-        if (_met++ < 4) Say($"on {(c.Roles ? "the roles" : "the instructions")}; {crosses} of FM's crosses hidden");
+        if (_met++ < 4) Say($"on {c.What}; {crosses} of FM's crosses hidden");
         return true;
     }
 
@@ -101,7 +105,7 @@ internal static class CardCancel
         {
             var k = e.hierarchy[i]; string name = k.name ?? "";
             if (name == "close-button") { k.style.visibility = Visibility.Hidden; n++; }
-            else if (name is not ("OlrPlayer" or "OlrRoles")) n += Cross(k, deep + 1);
+            else if (name is not ("OlrPlayer" or "OlrRoles" or "OlrInstructions")) n += Cross(k, deep + 1);
         }
         return n;
     }
@@ -152,7 +156,7 @@ internal static class CardCancel
         try { if (c.Down != null) c.Card.UnregisterCallback(c.Down, TrickleDown.TrickleDown); } catch { }
         try { c.Word?.RemoveFromHierarchy(); } catch { }
         if (c.Back || c.Shut > 0 || c.Going >= 0) Hide(c, false);
-        c.Down = null; c.Word = null; c.Keep.Clear(); c.Lists.Clear();
+        c.Down = null; c.Word = null; c.Keep.Clear(); c.Lists.Clear(); c.Parts.Clear();
     }
 
     // Before a press does anything: what is set. The lists are looked for once, at the first press
@@ -163,16 +167,17 @@ internal static class CardCancel
         if (who != c.Whose) { c.Rule.Clear(); c.Lost = false; c.Whose = who; }
         bool first = !c.Rule.Known;
         var now = Read(c);
+        if (c.Match) for (int i = 0; i < now.Count; i++) if (!c.Rule.Has(now[i].Key)) MatchChanges.Before(c.Parts[i], now[i].At);
         c.Rule.Look(now);
-        if (first && _lines < 6) Say($"{(c.Roles ? "roles" : "instructions")}: {now.Count} lists, {string.Join(' ', now.Select(x => $"{x.Key}:{x.At}/{x.Of}{(x.Free ? "" : "x")}"))}");
+        if (first && _lines < 6) Say($"{c.What}: {now.Count} lists, {string.Join(' ', now.Select(x => $"{x.Key}:{x.At}/{x.Of}{(x.Free ? "" : "x")}"))}");
     }
 
     // The lists, looked for when there are none yet or FM has made one anew. The same lists in the same places keep what was written down
     private static bool Again(One c)
     {
         if (c.Lists.Count > 0 && c.Lists.All(l => At(l).panel != null)) return false;
-        c.Lists.Clear(); c.Who = null;
-        Find(c, c.Card, false);
+        c.Lists.Clear(); c.Parts.Clear(); c.Who = null; c.Seen = "";
+        if (c.Match) Instructions(c, c.Card, 0); else Find(c, c.Card, false);
         string where = string.Join(';', c.Lists.Select(l => Path(At(l), c.Card)));
         if (where != c.Where && c.Rule.Known) { c.Lost = true; Say($"the card's lists changed: {c.Lists.Count} now"); }
         c.Where = where;
@@ -217,6 +222,40 @@ internal static class CardCancel
         }
     }
 
+    // The team's instructions: each a part of its own with FM's list in it, or FM's buttons for places on the pitch, in one row or two
+    private static void Instructions(One c, VisualElement e, int deep)
+    {
+        for (int i = 0; deep < 40 && i < e.hierarchy.childCount; i++)
+        {
+            var k = e.hierarchy[i];
+            if (k.name != "OlrPart") { Instructions(c, k, deep + 1); continue; }
+            var radio = k.Q("OlrChoices", (string)null)?.TryCast<SIRadioGroup>(); var places = new List<SIButton>();
+            if (radio == null) Buttons(k, false, places, 0);
+            if (radio == null && places.Count == 0) continue;
+            c.Lists.Add((CancelRule.Step.Instruction, radio, null, radio == null ? places.ToArray() : null));
+            c.Parts.Add(MatchChanges.Of(k, radio, radio == null ? places.ToArray() : null));
+        }
+    }
+
+    private static void Buttons(VisualElement e, bool places, List<SIButton> into, int deep)
+    {
+        for (int i = 0; deep < 20 && i < e.hierarchy.childCount; i++)
+        {
+            var k = e.hierarchy[i];
+            if (places && k.TryCast<SIButton>() is { } b) into.Add(b); else Buttons(k, places || k.name == "OlrPlaces", into, deep + 1);
+        }
+    }
+
+    private static void Changed(One c)
+    {
+        if (Again(c) || c.Lost) return;
+        var now = Read(c); string s = string.Join(' ', now.Select(x => x.At));
+        if (s == c.Seen) return;
+        c.Seen = s;
+        var was = c.Rule.Left(now).ToDictionary(x => x.Key, x => x.At);
+        MatchChanges.Show(c.Card, c.Parts, now.Select(x => was.TryGetValue(x.Key, out int w) ? w : -1).ToList(), now.Select(x => x.At).ToList());
+    }
+
     private static bool Within(VisualElement e, string name, VisualElement top)
     {
         for (var a = e; a != null && a.Pointer != top.Pointer; a = a.hierarchy.parent) if (a.name == name) return true;
@@ -237,12 +276,21 @@ internal static class CardCancel
                 all.Add(new(key, step, at, of, one != null && one.enabledInHierarchy));
             }
             else if (list != null) all.Add(new(key, step, list.SelectedIndex, list.ChoicesCount, list.enabledInHierarchy));
+            else if (c.Match) all.Add(new(key, step, Lit(pair), pair.Length, pair.Any(b => b.enabledInHierarchy)));
             else all.Add(new(key, step, pair[0].ClassListContains(On) ? 0 : pair[1].ClassListContains(On) ? 1 : -1, 2, pair[0].enabledInHierarchy && pair[1].enabledInHierarchy));
         }
         return all;
     }
 
     private const string On = "buttongroup__button--active";       // what FM's group puts on the button that is chosen (ButtonGroup.Select)
+
+    private const string Placed = "tactics-multiple-choice-option-button-selected";      // FM's style setter round a button for a place puts it on
+
+    private static int Lit(SIButton[] all)
+    {
+        for (int i = 0; i < all.Length; i++) if (all[i].ClassListContains(Placed) || all[i].hierarchy.parent is { } p && p.ClassListContains(Placed)) return i;
+        return -1;
+    }
 
     private static void Set(One c, CancelRule.Choice to)
     {
