@@ -37,8 +37,19 @@ internal static class RecruitRule
     internal static string Money(double v, string sign) => double.IsNaN(v) ? "-" : (v < 0 ? "\u2212" : "") + OfferFigures.Short(Math.Abs(v), sign);
     private static readonly string[] Months = { "", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
     internal static string MonthYear((int Year, int Month, int Day) d) => d.Year <= 0 ? "" : d.Month is >= 1 and <= 12 ? $"{Months[d.Month]} {d.Year}" : d.Year.ToString(Inv);
-    private static string MonthOf((int Year, int Month, int Day) d) => d.Month is >= 1 and <= 12 ? Months[d.Month] : d.Year.ToString(Inv);
     internal static string Ago(int days) => days < 0 ? "" : days == 0 ? "Today" : days == 1 ? "1 day ago" : days < 60 ? $"{days} days ago" : $"{days / 30} months ago";
+    // FM's words for how old a report is: "12", "12 days", "Today". -1: it says nothing of the kind
+    internal static int DaysOld(string s)
+    {
+        s = (s ?? "").Trim().ToLowerInvariant();
+        if (s == "" || s[0] == '-' || s.Contains('{')) return -1;
+        if (s.Contains("today")) return 0;
+        if (s.Contains("yesterday")) return 1;
+        string n = new(s.SkipWhile(c => !char.IsDigit(c)).TakeWhile(c => char.IsDigit(c) || c is ',' or '.').Where(char.IsDigit).ToArray());
+        if (n == "" || !int.TryParse(n, out int d)) return -1;
+        d *= s.Contains("year") ? 365 : s.Contains("month") ? 30 : s.Contains("week") ? 7 : 1;
+        return d < 5000 ? d : -1;
+    }
     // months from one date to the other
     internal static int Gap((int Year, int Month, int Day) from, (int Year, int Month, int Day) to) => from.Year <= 0 || to.Year <= 0 ? int.MaxValue : (to.Year - from.Year) * 12 + to.Month - from.Month;
 
@@ -166,6 +177,15 @@ internal static class RecruitRule
             : $"{Count(here.Count)} players, about the team\u2019s average";
     }
 
+    // One entry a player of ours: FM's list of the squad has some who are out on loan too, and its list of those has them again
+    internal static void Ours(Recruiting f, Prospect p)
+    {
+        int i = f.Own.FindIndex(o => o.Id != "" && p.Id != "" ? o.Id == p.Id : Same(o, p));
+        if (i < 0) { f.Own.Add(p); return; }
+        if (f.Own[i].LoanOut && !p.LoanOut) { p.LoanOut = true; f.Own[i] = p; }      // the squad's says more
+        else f.Own[i].LoanOut |= p.LoanOut;
+    }
+
     // ---- who is a target ------------------------------------------------------------------------------------------------------------
 
     // One entry a player, whoever named him or her: what the later source knows is filled in where the first knew nothing
@@ -227,7 +247,7 @@ internal static class RecruitRule
 
     internal static readonly (By By, string Name, uint Ink)[] Sources =
     {
-        (By.Scouts, "Scouts", 0x9DB9DA), (By.Focus, "Focus", 0x8B7AE6), (By.Shortlist, "Shortlist", 0xF6DD3B), (By.Data, "Data", 0x38C6F4), (By.Plan, "Plan", 0xF0479E),
+        (By.Scouts, "Scouts", 0x9DB9DA), (By.Focus, "Focus", 0x8B7AE6), (By.Shortlist, "Shortlist", 0xF6DD3B), (By.Data, "Data", 0x38C6F4),
     };
     // The word for where a player came from: the first source, "+1" for another
     internal static (string Text, uint Ink) Source(By by)
@@ -330,81 +350,19 @@ internal static class RecruitRule
         return l;
     }
 
-    // ---- contracts over the seasons --------------------------------------------------------------------------------------------------
-
-    internal enum Bar { None, Here, Last, Loan, If }
-    internal const int Seasons = 5;
-
-    // Seasons go from July to June, or with the calendar where most contracts end in a year's last months
-    internal static bool ByYear(IReadOnlyList<Prospect> own) { var e = own.Where(p => p.End.Year > 0).ToList(); return e.Count > 0 && e.Count(p => p.End.Month >= 10) * 2 > e.Count; }
-    internal static int First((int Year, int Month, int Day) today, bool byYear) => byYear || today.Month >= 7 ? today.Year : today.Year - 1;
-    internal static string SeasonName(int year, bool byYear) => byYear ? year.ToString(Inv) : $"{year}/{(year + 1) % 100:00}";
-
-    // The first season a player planned now can be with us: this one while a window of it is still to come, else the next
-    internal static int PlanFrom((int Year, int Month, int Day) today, bool byYear, string window)
+    // What a scout is doing: the focuses FM says the scout is on, else those that name the scout and aren't finished. Free is said only
+    // where FM has answered: 2 at work, 1 on a focus that hasn't begun, 0 free, -1 not known
+    internal static (string Text, int State) Work(Recruiting f, Spotter s)
     {
-        int now = First(today, byYear);
-        bool winter = byYear ? today.Month < 7 : today.Month >= 7 || today.Month == 1;
-        return window == "Open" || winter ? now : now + 1;
+        var mine = f.Hunts.Where(h => !h.Done && s.P.Is && h.Who.Contains(s.P.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        bool begun = mine.Exists(h => !h.State.Contains("not started", StringComparison.OrdinalIgnoreCase));
+        var on = s.On.Where(x => x != "" && !f.Hunts.Exists(h => h.Done && h.Name == x)).Distinct().ToList();
+        if (on.Count == 0) on = mine.OrderBy(h => h.State.Contains("not started", StringComparison.OrdinalIgnoreCase)).Select(h => h.Name).Where(x => x != "").Distinct().ToList();
+        if (on.Count > 0) return (on.Count == 1 ? on[0] : $"{on[0]} +{on.Count - 1}", begun || mine.Count == 0 ? 2 : 1);
+        if (s.Tasks > 0) return (s.Tasks == 1 ? "1 focus" : $"{s.Tasks} focuses", 2);
+        bool named = f.HuntsIn && f.Hunts.All(h => h.Done || h.Who != "");
+        return s.Tasks == 0 || named ? ("Free", 0) : ("Not known", -1);
     }
-
-    // The season (its first year) someone's contract is the last of
-    internal static int LastSeason((int Year, int Month, int Day) end, bool byYear) => byYear || end.Month >= 8 ? end.Year : end.Year - 1;
-
-    internal static Bar[] Bars(Prospect p, int first, bool byYear)
-    {
-        var b = new Bar[Seasons];
-        if (p.End.Year == 0) { if (!p.LoanIn) return b; b[0] = Bar.Loan; return b; }
-        int last = LastSeason(p.End, byYear);
-        for (int i = 0; i < Seasons && first + i <= last; i++) b[i] = first + i == last ? Bar.Last : Bar.Here;
-        if (p.LoanOut || p.LoanIn) b[0] = Bar.Loan;
-        if (p.LoanIn) for (int i = 1; i < Seasons; i++) b[i] = Bar.None;      // back to the own club after it
-        return b;
-    }
-
-    // The lent-out players worth a row: those as good as the least of ours who are here, two a position at most
-    internal static List<Prospect> Rows(Need n, out int more)
-    {
-        var here = Here(n);
-        double floor = here.Where(p => p.Now.Known).Select(p => p.Now.Value).DefaultIfEmpty(0).Min();
-        var away = n.Own.Where(p => p.LoanOut).OrderBy(p => p, Comparer<Prospect>.Create(Better)).ToList();
-        var some = away.Where(p => p.Now.Known && p.Now.Value >= floor || here.Count == 0).Take(2).ToList();
-        more = away.Count - some.Count;
-        here.AddRange(some);
-        return here;
-    }
-
-    // ---- what to sort out --------------------------------------------------------------------------------------------------------------
-
-    internal sealed class Issue { public Need At; public string Title = "", Why = ""; public double Much; }
-
-    internal static List<Issue> Issues(Recruiting f, int most)
-    {
-        var l = new List<Issue>();
-        if (f.Needs.Count == 0) return l;
-        static string Aim(Need n) => n.Targets.Count == 0 ? "nobody is lined up" : n.Targets.Count == 1 ? "there is one target" : $"there are {n.Targets.Count} targets";
-        var weak = f.Needs.Where(n => !double.IsNaN(n.Stars)).OrderBy(n => n.Stars).ThenByDescending(n => n.Urgency).FirstOrDefault();
-        foreach (var n in f.Needs)
-        {
-            var here = Here(n);
-            var soon = here.Where(p => !p.Renewed && p.End.Year > 0 && Gap(f.Today, p.End) <= 9).OrderBy(p => p.End).ToList();
-            var next = here.Where(p => !p.Renewed && p.End.Year > 0).GroupBy(p => p.End.Year).OrderBy(g => g.Key).FirstOrDefault(g => g.Count() >= 3 && Gap(f.Today, g.First().End) <= 36);
-            if (here.Count == 0) l.Add(new Issue { At = n, Much = 5, Title = $"Nobody plays {n.At.Pill}", Why = Upper(Aim(n)) + "." });
-            else if (ReferenceEquals(n, weak) && n.State > 0)
-            {
-                var first = here[0];
-                l.Add(new Issue { At = n, Much = 4, Title = "Your weakest position", Why = $"{Upper(StarText(n.Stars))}, and " + (first.End.Year > 0 && Gap(f.Today, first.End) <= 33 ? $"{Of(first.Last)} contract ends in {first.End.Year}." : Aim(n) + ".") });
-            }
-            if (here.Count > 0 && here.Count < (n.At.Mask == 1 ? 2 : n.Places * 2 + (n.Places > 1 ? -1 : 0)) || here.Count > 0 && here.Count <= n.Places * 2 && here[0].Injured)
-                l.Add(new Issue { At = n, Much = here[0].Injured ? 3.5 : 3, Title = $"Only {Count(here.Count).ToLowerInvariant()} {(here.Count == 1 ? n.At.One : n.At.Many)}", Why = here[0].Injured ? $"{here[0].Last} is injured, and {Aim(n)}." : Upper(Aim(n)) + "." });
-            if (next != null) l.Add(new Issue { At = n, Much = 2.5, Title = $"{Count(next.Count())} {n.At.Many} finish in {next.Key}", Why = "Renew some before other clubs step in." });
-            else foreach (var p in soon.Take(2))
-                l.Add(new Issue { At = n, Much = here.IndexOf(p) < n.Places ? 3.8 : 2, Title = $"{p.Last} leaves in {MonthOf(p.End)}", Why = $"Your {Rank(here.IndexOf(p), n.At.One)}. {Upper(Aim(n))}." });
-        }
-        return l.OrderByDescending(i => i.Much).ThenByDescending(i => i.At.Urgency).Take(most).ToList();
-    }
-    private static string Rank(int i, string one) => i == 0 ? "first choice" : i < 5 ? $"{new[] { "", "second", "third", "fourth", "fifth" }[i]} {one}" : one;
-    internal static string Upper(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
     // How long the scouting money lasts at this season's rate: a month's spending, the months left, and when that is
     internal static (double Rate, double Months, string Until) Lasts(Purse p, (int Year, int Month, int Day) today)
@@ -415,6 +373,7 @@ internal static class RecruitRule
         int m = (int)Math.Floor(left); var end = today.Month - 1 + m;
         return (rate, left, m == 0 ? "Less than a month" : $"{(m == 1 ? "1 month" : $"{m} months")}, to {Months[end % 12 + 1]}");
     }
+    internal static string Upper(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
     internal static string Aone(string one) => ("aeio".IndexOf(one[0]) >= 0 ? "an " : "a ") + one;
 
     // ---- deals -----------------------------------------------------------------------------------------------------------------------------

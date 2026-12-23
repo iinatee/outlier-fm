@@ -81,7 +81,7 @@ every patch); copy helpers instead.
 | `#OlrFaIpChart`, `#OlrFaOopChart` (Formation Analysis) | Screens | Data (`Formations.cs`) |
 | `#OlrLoanSummary`, `#OlrLoanChart` (loans) | Screens | Data (`Loans.cs`) |
 | `#OlrKits` (fixture match report bars) | Screens | Data (`Kits.cs`, clash rule only) |
-| `RecruitmentScreen`, `RecruitmentPlayerRecommendationsCard`, `RecruitmentSquadPlannerReport`, `RecruitmentTransferActivityTool` (Targets, Scouting, Squad Planner, Deals: the whole page inside `#Card-frame`) | FM's frame, untouched | Data (`RecruitPages.cs`, drawn by `ClubView.cs`) |
+| `RecruitmentScreen`, `RecruitmentPlayerRecommendationsCard`, `RecruitmentTransferActivityTool` (Targets, Scouting, Deals: the whole page inside `#Card-frame`) | FM's frame, untouched | Data (`RecruitPages.cs`, drawn by `ClubView.cs`) |
 | Player profile Performance Data tile | Screens | Data (`ProfileFill.cs`, `PerfTable.cs`) |
 | Data Hub strip above the tiles (picker) | Data | Data |
 

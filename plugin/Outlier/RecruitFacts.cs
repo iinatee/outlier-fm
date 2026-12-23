@@ -4,13 +4,13 @@ using System.Linq;
 
 namespace Outlier;
 
-// The recruitment pages (Targets, Scouting, Squad Planner, Deals; Nathan 22 Dec 2026 22:28 "a complete recruitment overhaul",
+// The recruitment pages (Targets, Scouting, Deals; Nathan 22 Dec 2026 22:28 "a complete recruitment overhaul",
 // 22:44 "Build it as drawn"): what is known, free of Unity and FM types. RecruitRead.cs fills it from FM, RecruitRule.cs says
-// what follows from it, and the four plan files draw it. docs/superpowers/specs/2026-12-22-recruitment-overhaul-design.md
+// what follows from it, and the three plan files draw it. docs/superpowers/specs/2026-12-22-recruitment-overhaul-design.md
 //
 // Known* and *In: FM has answered. Until then a page says nothing about that part, never "none".
 
-[Flags] internal enum By { None = 0, Scouts = 1, Focus = 2, Shortlist = 4, Data = 8, Plan = 16 }
+[Flags] internal enum By { None = 0, Scouts = 1, Focus = 2, Shortlist = 4, Data = 8 }
 
 // A player, ours or one found
 internal sealed class Prospect
@@ -52,7 +52,7 @@ internal sealed class Need
 internal sealed class Hunt { public int Mask = -1;             // the positions it looks for, 0: any, -1: not known
     public string Name = "", Where = "", Who = "", State = ""; public int Found = -1, Near = -1; public bool Struggling, Done;
 }
-internal sealed class Spotter { public readonly Named P = new(); public string Job = "", On = ""; public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }
+internal sealed class Spotter { public readonly Named P = new(); public readonly List<string> On = new(); public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }   // On: the focuses FM names; Tasks: how many, -1 not known
 
 // A deal under way
 internal sealed class Dealing
@@ -94,11 +94,9 @@ internal sealed class Recruiting
     public int WantedAll = -1, LeagueDeals = -1; public double LeagueSpent = double.NaN;
     public bool OwnIn, FoundIn, HuntsIn, ScoutsIn, DealsIn, WantedIn, ListIn;
     public bool Done;                                              // read to the end: what isn't in by now FM didn't answer
-    public readonly List<PlanBook.Entry> Plan = new();             // planned signings
 
     public Need Of(string key) => Needs.FirstOrDefault(n => n.At.Key == key);
     public Need NeedOf(Prospect p) => Needs.FirstOrDefault(n => n.Targets.Contains(p) || n.Own.Contains(p));
-    public bool Planned(Prospect p) => Plan.Any(e => e.Same(p));
 }
 
 // What is chosen on the pages

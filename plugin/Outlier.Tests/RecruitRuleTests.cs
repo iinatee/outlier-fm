@@ -3,7 +3,7 @@ using System.Linq;
 using Outlier;
 using Xunit;
 
-// The rules of the recruitment pages (RecruitRule, Posn, PlanBook) on made-up clubs (tools/club-preview/Recruits.cs)
+// The rules of the recruitment pages (RecruitRule, Posn) on made-up clubs (tools/club-preview/Recruits.cs)
 public class RecruitRuleTests
 {
     [Theory]
@@ -93,41 +93,6 @@ public class RecruitRuleTests
     }
 
     [Fact]
-    public void ContractsOverTheSeasons()
-    {
-        var t = (2033, 10, 6);
-        Assert.Equal(2033, RecruitRule.First(t, false)); Assert.Equal(2032, RecruitRule.First((2033, 3, 1), false)); Assert.Equal("2033/34", RecruitRule.SeasonName(2033, false)); Assert.Equal("2099/00", RecruitRule.SeasonName(2099, false));
-        Prospect P(int y, int m) => new() { End = (y, m, 30) };
-        string B(Prospect p, bool byYear = false) => string.Concat(RecruitRule.Bars(p, 2033, byYear).Select(b => b.ToString()[0]));
-        Assert.Equal("LNNNN", B(P(2034, 6))); Assert.Equal("HHLNN", B(P(2036, 6))); Assert.Equal("HHHHL", B(P(2038, 6))); Assert.Equal("HHHHH", B(P(2039, 6)));
-        Assert.Equal("NNNNN", B(P(2033, 6)));                     // it has ended
-        Assert.Equal("NNNNN", B(new Prospect()));                 // not known: no five full seasons
-        Assert.Equal("HHLNN", B(P(2035, 12), true));
-        var lent = P(2036, 6); lent.LoanOut = true; Assert.Equal(new[] { RecruitRule.Bar.Loan, RecruitRule.Bar.Here, RecruitRule.Bar.Last, RecruitRule.Bar.None, RecruitRule.Bar.None }, RecruitRule.Bars(lent, 2033, false));
-        var here = P(2036, 6); here.LoanIn = true; Assert.Equal(new[] { RecruitRule.Bar.Loan, RecruitRule.Bar.None, RecruitRule.Bar.None, RecruitRule.Bar.None, RecruitRule.Bar.None }, RecruitRule.Bars(here, 2033, false));
-    }
-
-    [Fact]
-    public void LentPlayersAreTwoAPositionAtMost()
-    {
-        var f = Recruits.Full();
-        var rows = RecruitRule.Rows(f.Of("DC"), out int more);
-        Assert.Equal(2, rows.Count(p => p.LoanOut)); Assert.Equal(3, more);
-    }
-
-    [Fact]
-    public void WhatToSortOutIsSaidOnceAndShort()
-    {
-        var f = Recruits.Full(); var l = RecruitRule.Issues(f, 4);
-        Assert.Equal(4, l.Count);
-        Assert.Contains(l, i => i.Title == "Your weakest position" && i.At.At.Key == "DM");
-        Assert.Contains(l, i => i.Title == "Only two left wing-backs");
-        Assert.All(l, i => Assert.False(i.Why == "" || i.Why.Contains("  ")));
-        Assert.Equal(l.Count, l.Select(i => i.Title).Distinct().Count());
-        Assert.Empty(RecruitRule.Issues(Recruits.Empty(), 4));
-    }
-
-    [Fact]
     public void DealsGoThroughFourStages()
     {
         Assert.Equal(0, RecruitRule.Stage("Waiting for a response from the club", false)); Assert.Equal(1, RecruitRule.Stage("Offer accepted", false));
@@ -145,17 +110,6 @@ public class RecruitRuleTests
         Assert.Single(f.Of("ST").Targets);
         f = Recruits.Empty(); RecruitRule.Settle(f); RecruitRule.Share(f);
         Assert.Empty(f.Needs);
-    }
-
-    [Fact]
-    public void ThePlanIsKeptForEachCareer()
-    {
-        var e = new PlanBook.Entry { Id = "l:7", Name = "A\tB", Club = "C", Wage = "\u00a31K", Mask = 128, Season = 2034, Born = 2013.5, EndYear = 2035 };
-        string text = PlanBook.Write(new[] { PlanBook.Line("other", e) }, "me|club", new[] { e });
-        var (mine, others) = PlanBook.Read(text.Split('\n'), "me|club");
-        Assert.Single(mine); Assert.Single(others); Assert.Equal("A B", mine[0].Name); Assert.Equal(2013.5, mine[0].Born); Assert.Equal(2034, mine[0].Season); Assert.Equal(2035, mine[0].EndYear);
-        Assert.Empty(PlanBook.Read(new[] { "nonsense", "me|club\tx" }, "me|club").Mine);
-        Assert.Empty(PlanBook.Read(null, "x").Mine);
     }
 
     [Theory]
@@ -200,12 +154,6 @@ public class RecruitRuleTests
         Assert.False(RecruitRule.Sure(1, 9).Known); Assert.True(RecruitRule.Sure(4, 8).Known); Assert.False(RecruitRule.Sure(double.NaN, 6).Known);
     }
 
-    [Theory]
-    [InlineData(2033, 7, 20, false, "Open", 2033)] [InlineData(2033, 10, 9, false, "Closed", 2033)]       // January's window is this season's
-    [InlineData(2034, 1, 5, false, "Open", 2033)] [InlineData(2034, 3, 1, false, "Closed", 2034)] [InlineData(2034, 6, 30, false, "Closed", 2034)]
-    [InlineData(2034, 3, 1, true, "Closed", 2034)] [InlineData(2034, 9, 1, true, "Closed", 2035)] [InlineData(2034, 9, 1, true, "Open", 2034)]
-    public void APlannedPlayerJoinsWithTheNextWindow(int y, int m, int d, bool byYear, string window, int season) => Assert.Equal(season, RecruitRule.PlanFrom((y, m, d), byYear, window));
-
     [Fact]
     public void WhatFmDidntAnswerIsSaidAsThat()
     {
@@ -214,5 +162,68 @@ public class RecruitRuleTests
         f.Done = true;
         Assert.DoesNotContain("Reading", RecruitDraw.Wait(f, "Reading\u2026"));
         Assert.DoesNotContain("No ", RecruitDraw.Wait(f, "Reading\u2026"));
+    }
+
+    [Theory]
+    [InlineData("0 days", 0), InlineData("Today", 0), InlineData("Yesterday", 1), InlineData("1 day", 1), InlineData("23 days ago", 23), InlineData("2 weeks", 14), InlineData("3 months", 90), InlineData("1 year", 365), InlineData("12", 12)]
+    [InlineData("", -1), InlineData("-", -1), InlineData("Never", -1), InlineData("{days} days", -1), InlineData("65,535 days", -1), InlineData(null, -1)]
+    public void HowLongAgoAReportIs(string said, int days) => Assert.Equal(days, RecruitRule.DaysOld(said));
+
+    // 0.10.22 said "Free" of all 18 scouts while three focuses were in progress
+    [Fact]
+    public void AScoutIsFreeOnlyWhereFmSaysSo()
+    {
+        var f = new Recruiting { HuntsIn = true };
+        f.Hunts.Add(new Hunt { Name = "Central Europe", Who = "Roel Wessel", State = "In Progress" });
+        f.Hunts.Add(new Hunt { Name = "Netherlands", Who = "Roel Wessel, Bram Lund", State = "Not Started" });
+        f.Hunts.Add(new Hunt { Name = "Belgium", Who = "Cis Novak", State = "Completed", Done = true });
+        Spotter S(string name, int tasks, params string[] on) { var s = new Spotter { Tasks = tasks }; s.P.Name = s.P.Raw = name; s.On.AddRange(on); return s; }
+        Assert.Equal(("Central Europe +1", 2), RecruitRule.Work(f, S("Roel Wessel", -1)));             // from the focuses, FM not answering for the scout
+        Assert.Equal(("Netherlands", 1), RecruitRule.Work(f, S("Bram Lund", -1)));                      // named for one that has not begun
+        Assert.Equal(("Spain", 2), RecruitRule.Work(f, S("Udo Vink", 1, "Spain")));
+        Assert.Equal(("2 focuses", 2), RecruitRule.Work(f, S("Udo Vink", 2)));
+        Assert.Equal(("Free", 0), RecruitRule.Work(f, S("Udo Vink", 0)));
+        Assert.Equal(("Free", 0), RecruitRule.Work(f, S("Cis Novak", 0, "Belgium")));                   // what is completed is no work
+        f.Hunts[0].Who = "";
+        Assert.Equal(-1, RecruitRule.Work(f, S("Udo Vink", -1)).State);                                 // neither said: not known
+    }
+
+    // FM's squad list holds some of the players it also lists as out on loan
+    [Fact]
+    public void AnOwnPlayerIsListedOnce()
+    {
+        Prospect P(string id, bool loan) { var p = new Prospect { Id = id, LoanOut = loan }; p.P.Name = p.P.Raw = "Bram Lund"; return p; }
+        var f = new Recruiting();
+        RecruitRule.Ours(f, P("a", false)); RecruitRule.Ours(f, P("a", true)); RecruitRule.Ours(f, P("b", false));
+        Assert.Equal(2, f.Own.Count); Assert.True(f.Own[0].LoanOut); Assert.False(f.Own[1].LoanOut);
+        f = new Recruiting();
+        RecruitRule.Ours(f, P("a", true)); RecruitRule.Ours(f, P("a", false));
+        Assert.True(Assert.Single(f.Own).LoanOut);
+    }
+
+    [Fact]
+    public void ReportsHaveEveryoneTheScoutsFoundAndTheRestAreWhoToSendOneTo()
+    {
+        var f = Recruits.Many(37);
+        var all = ScoutingPlan.All(f); var unseen = ScoutingPlan.Unseen(f);
+        Assert.Equal(37, all.Count(q => q.P.Grade != "")); Assert.True(all.Count > 40);
+        Assert.True(all.FindLastIndex(q => q.P.Grade != "") < all.FindIndex(q => q.P.Grade == ""));     // those without a report last
+        var few = Recruits.Many(4);
+        Assert.Equal(4, ScoutingPlan.All(few).Count);
+        Assert.NotEmpty(ScoutingPlan.Unseen(few));
+        Assert.All(ScoutingPlan.Unseen(few), q => Assert.True(q.P.Grade == "" && !q.P.Scouted));
+        Assert.Empty(ScoutingPlan.All(few).Select(q => q.P).Intersect(ScoutingPlan.Unseen(few).Select(q => q.P)));
+    }
+
+    [Fact]
+    public void TheHintOnAnIconSaysWhatIsKnown()
+    {
+        var p = new Prospect { Age = 24, Wage = 5500, ValueText = "\u00a32.7M \u2013 \u00a35M", Grade = "B-", Days = 1, End = (2035, 6, 30) };
+        p.Club.Name = "Brakel";
+        var l = RecruitDraw.Facts(p, "\u00a3");
+        Assert.Contains(("Club", "Brakel"), l); Assert.Contains(("Age", "24"), l); Assert.Contains(("Wage", "\u00a35.5K"), l); Assert.Contains(("Contract", "June 2035"), l);
+        Assert.Contains(l, q => q.Item2 == "B-, 1 day ago");
+        Assert.DoesNotContain(l, q => q.Item1 is "Data score" or "Position");
+        Assert.Null(RecruitDraw.Facts(new Prospect(), "\u00a3"));
     }
 }

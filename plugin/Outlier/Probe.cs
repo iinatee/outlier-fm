@@ -76,7 +76,7 @@ internal static class Probe
             Run("financewages", PFinanceWages, t);   // 0.10.2: wages by squad status on Finances > Wages
             Run("transferhistory", PTransferHistory, t);   // 0.10.14: Recruitment > Transfer History as three lists
             Run("managerpage", PManagerPage, t);   // 0.10.15: a manager's profile, yours and others'
-            Run("recruit", PRecruitPages, t);   // 0.10.22: Targets, Scouting, Squad Planner and Deals
+            Run("recruit", PRecruitPages, t);   // 0.10.22: Targets, Scouting and Deals
             Run("recruitdata", PRecruitData, t);   // 0.10.15: Recruitment > Player Database, the data list
             Run("oppshape", POppShape, t);   // 0.10.5: how they line up, on a team report's Overview
             Run("opppage", POppPage, t);   // 0.10.14: the rest of that Overview tidied, both sides in the league
