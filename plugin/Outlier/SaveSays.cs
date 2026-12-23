@@ -19,18 +19,15 @@ internal static class SaveSays
     internal static string Manager(bool you, Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender, string job, IReadOnlyList<string> silent) =>
         End(Holds(you ? "you" : "a manager", club, contractClub, team, contractTeam, gender, job), Wrong(you, club, contractClub, team, contractTeam, ourTeam, gender), silent);
 
-    // The one verdict on you right after a save loads. views: whether you may see the playing time of some of your own players (null:
-    // not answered). What wasn't answered is not known, never fine.
-    internal static string Load(Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender, string job, IReadOnlyList<string> silent, IReadOnlyList<bool?> views)
+    // The one verdict on you once a save has loaded. What wasn't answered is not known, never fine.
+    internal static string Load(Rec club, Rec contractClub, Rec team, Rec contractTeam, Rec ourTeam, string gender, string job, IReadOnlyList<string> silent)
     {
         var wrong = Wrong(true, club, contractClub, team, contractTeam, ourTeam, gender);
         if (!club.Is && contractClub.Is) wrong.Add("no club, though the contract is with one");
         if (team.Is && team.Kind == 24 && ourTeam.Is && team != ourTeam) wrong.Add("the team is not the one you manage");
-        if (views.Any(v => v == false)) wrong.Add("the playing time of a player of your own is closed to you");
         var open = silent.ToList();
         if (!club.Is && !contractClub.Is && !open.Contains("Club")) open.Add("Club");
-        if (views.Count == 0) open.Add("your players");
-        return Holds("you", club, contractClub, team, contractTeam, gender, job) + $", playing time open for {views.Count(v => v == true)} of {views.Count} of your players"
+        return Holds("you", club, contractClub, team, contractTeam, gender, job)
             + (wrong.Count > 0 ? "; NOT AS EXPECTED: " + string.Join(", ", wrong) : "") + (open.Count > 0 ? "; NOT KNOWN: no answer to " + string.Join(", ", open) : "")
             + (wrong.Count + open.Count == 0 ? "; all as expected" : "");
     }
