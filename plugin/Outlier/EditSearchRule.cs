@@ -11,10 +11,22 @@ internal static class EditSearchRule
     // FM's names for the groups of its own console version of the page (personsearch.Conditions<name>FiltersAndCount)
     internal static readonly string[] Groups = { "Overview", "Personal", "Performance", "Career", "Stats" };
     // Its list on a PC has some 350 conditions and those groups name 195 of them (his log of 0.16): 153 stood under "Other", and 122
-    // under "Stats". So five more. The words are English ones: in another language what they would hold stays where FM has it
-    internal const string Contract = "Contract", Per90 = "Stats per 90", Attributes = "Attributes", Opinions = "Opinions", Rest = "Other";
-    private static readonly string[] Heads = { "Overview", "Personal", Contract, "Performance", "Career", "Stats", Per90, Attributes, Opinions, Rest };
-    private static readonly string[] OfContract = { "clause", "bonus", "wage", "salary", "contract", " fee" };
+    // under "Stats". So five more, and each that was still left over (59 in his log of 0.17) where one would look for it. The words are
+    // English ones: in another language what they would hold stays where FM has it, or under "Other"
+    internal const string Contract = "Contract", Clauses = "Clauses and bonuses", Keepers = "Goalkeeping", Per90 = "Stats per 90", Attributes = "Attributes", Rest = "Other";
+    private static readonly string[] Heads = { "Overview", "Personal", Contract, Clauses, "Performance", "Career", "Stats", Keepers, Per90, Attributes, Rest };
+    private static readonly string[] OfClauses = { "clause", "bonus", "extension", "percentage", "compensation", "relegation", "promotion", " fee" },
+        OfContract = { "wage", "salary", "contract", "loan from", "part time", "release", "agent and", "player rights" },
+        OfKeepers = { "saves", "saved", "save ratio", "conceded", "shutout", "clean sheet", "prevented", "penalties faced" };
+    private static readonly Dictionary<string, string> Home = new[]
+    {
+        ("Overview", "Current Ability|Potential Ability|Current Reputation|Home Reputation|World Reputation|Position|Morale|Player Style|Strongest Area of Game|Weakest Area of Game|Scouted|Knowledge|Days since scout reports created|Transfer Options|Is newgen"),
+        ("Personal", "Based|Date Of Birth|Home-Grown Status|Work Permit Chance|Work Permit Required|WP Pts"),
+        ("Performance", "Last 5 First-Team Games|Last 5 Games"),
+        ("Career", "Division|Drafted Club|Last Club|International Caps|Starting Appearances|Youth Apps|Youth Goals|Cup Competitions Played In"),
+        ("Stats", "Fouls Against|Fouls Made|Team Goals"),
+        (Attributes, "Adaptability|Ambition|Consistency|Controversy|Dirtiness|Important Matches|Injury Proneness|Loyalty|Pressure|Professionalism|Sportsmanship|Temperament|Versatility"),
+    }.SelectMany(g => g.Item2.Split('|').Select(n => (Name: n, Head: g.Item1))).ToDictionary(x => x.Name, x => x.Head, StringComparer.OrdinalIgnoreCase);
 
     internal sealed class Item { public string Name, Of; public int At; }       // Of: FM's name for it; At: its place in the list
     internal sealed class Block { public string Head; public List<Item> Items = new(); }
@@ -45,8 +57,13 @@ internal static class EditSearchRule
         bool Has(string word) => name.Contains(word, StringComparison.OrdinalIgnoreCase);
         if (fm == null && ticks != null && ticks.Contains(name)) return Attributes;
         if (fm is null or "Stats" && Has(" per 90")) return Per90;
-        if (fm is not ("Stats" or "Performance") && OfContract.Any(Has)) return Contract;
-        return fm ?? (Has("opinion") ? Opinions : Rest);
+        if (fm is null or "Stats" && OfKeepers.Any(Has) && !Has("bonus")) return Keepers;
+        if (fm is null or "Overview" or "Personal")
+        {
+            if (OfClauses.Any(Has)) return Clauses;
+            if (OfContract.Any(Has)) return Contract;
+        }
+        return fm ?? Home.GetValueOrDefault(name) ?? (Has("opinion") ? "Overview" : Rest);
     }
 
     // Worth showing in place of FM's own list: nine of ten have a name, and FM's groups name a good part of them. The rest are reached by
@@ -63,7 +80,7 @@ internal static class EditSearchRule
     // The columns are all as wide, for every group: a line made once stays where it is and only says something else (a group opens
     // without anything being made or moved). A name longer than its column goes over two lines, and takes two places. Nothing scrolls:
     // the page scrolled away under the panel of 0.16 (Nathan 23 Dec 2026: "This can cause to scroll off the screen")
-    internal const float Size = 14f, Pad = 8f, RailW = 176f, RailRow = 28f, Widest = 300f, Least = 200f, Beside = 40f, Gap = 6f;   // Beside: a line's edge, padding and tick
+    internal const float Size = 14f, Pad = 8f, RailW = 188f, RailRow = 26f, Widest = 300f, Least = 200f, Beside = 40f, Gap = 6f;   // Beside: a line's edge, padding and tick
     internal const int Low = 8;                                  // lines a column has before a group takes a second one
     private static readonly (float RowH, float Text)[] Looks = { (26f, 14f), (24f, 14f), (22f, 13.5f), (20f, 12.5f) };
 
