@@ -118,7 +118,12 @@ internal static class Settings
         // 0.10.15: FM's page or the data list on Recruitment > Player Database, as last chosen with the switch
         var list = cfg.Bind("Recruitment", "Opens", "database", "What Recruitment > Player Database opens on: database (FM's own) or data (Outlier's data list). Changed in the game with the switch above it.");
         RecruitData.Open = string.Equals(list.Value?.Trim(), "data", StringComparison.OrdinalIgnoreCase);
-        RecruitData.Store = d => list.Value = d ? "data" : "database";
+        RecruitData.Store = d => { if (list.Value != d) list.Value = d; };
+        if (string.Equals(list.Value?.Trim(), RecruitData.Trying, StringComparison.OrdinalIgnoreCase))
+        {
+            list.Value = "database";
+            Out.Line("recruitdata: FM closed the last time the data list was opened, before it had stood for a moment: the page opens on FM's own list");
+        }
         Loaded = true;
         var off = new List<string>();
         foreach (var v in Views) if (!v.On) off.Add(v.Key);
