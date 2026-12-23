@@ -32,6 +32,8 @@ public class Plugin : BasePlugin
         // 0.8.0 (WTS ideas 3 and 4): outlier.cfg's switches, and only on an FM version this build was made for
         try { Settings.Load(); }
         catch (Exception e) { Out.Line("settings: outlier.cfg not read, every view on: " + Settings.FirstLine(e.Message)); }
+        try { foreach (var part in BlackBox.Start(Out.Dir, Version)) Settings.LeaveToFm(part); }   // 0.10.23
+        catch (Exception e) { Out.Line("blackbox: " + Settings.FirstLine(e.Message)); }
         string fm = Application.version;
         if (!Settings.KnownVersion(fm))
         {
@@ -103,9 +105,12 @@ public class Runner : MonoBehaviour
     public Runner(IntPtr ptr) : base(ptr) { }
     private static int _errors;
 
+    private void OnApplicationQuit() => BlackBox.Closed();
+
     private void Update()
     {
         long t0 = Perf.Now();
+        BlackBox.Frame(t0 / (double)System.Diagnostics.Stopwatch.Frequency);
         // 0.7.79: BeginFrame inside the try (an exception there reached Unity's Update every frame)
         try { Probe.BeginFrame(); Probe.Tick(); }
         catch (Exception e) { if (_errors++ < 5) Out.Line("tick error: " + e.Message); }

@@ -23,6 +23,7 @@ internal static class Out
     {
         Dir = Path.Combine(Paths.BepInExRootPath, "outlier-probe");
         Directory.CreateDirectory(Dir);
+        BlackBox.KeepLogs(Dir);
         File.WriteAllText(Path.Combine(Dir, "probe.log"), $"Outlier Probe {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
         _writer = new Thread(Write) { IsBackground = true, Name = "Outlier log writer", Priority = ThreadPriority.BelowNormal };
         _writer.Start();

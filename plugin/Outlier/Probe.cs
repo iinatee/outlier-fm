@@ -217,6 +217,7 @@ internal static class Probe
         long t0 = Stopwatch.GetTimestamp();
         long b0 = GC.GetAllocatedBytesForCurrentThread();
         int c0 = GC.CollectionCount(0);
+        BlackBox.In(what);
         try { a(t); }
         catch (Exception e)
         {
@@ -228,6 +229,7 @@ internal static class Probe
                 Out.Line($"settings: {what} stopped for this session after {Settings.FailLimit} errors in {Settings.FailWindow:0} s (last: {Settings.FirstLine(e.Message)}); FM's own view shows once FM rebuilds that screen");
         }
         double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        BlackBox.Done(what, ms);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - b0;
         if (GC.CollectionCount(0) != c0) _gcPart ??= what;
         if (inFrame)

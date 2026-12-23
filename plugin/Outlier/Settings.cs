@@ -151,6 +151,9 @@ internal static class Settings
     // Probe asks before each part runs.
     public static bool PartOff(string part) => OffParts.Count > 0 && OffParts.Contains(part);
 
+    // 0.10.23: the game went down in this page last time (BlackBox)
+    public static void LeaveToFm(string part) => OffParts.Add(part);
+
     // ---- a part that keeps failing ----
     public const int FailLimit = 20;
     public const float FailWindow = 30f;
