@@ -180,7 +180,7 @@ def _parent(t, rid): return t.refs[rid]['data']['m_Parent']['rid']
 
 # inline properties by Unity's ids (tools: fmui.PROPERTY_NAMES)
 WIDTH, HEIGHT, GROW, SHRINK, FLOW = 131105, 131087, 131084, 131085, 131083
-PADDING, RADIUS, FILL, OPACITY = 262151, 262147, 458752, 458767
+PADDING, RADIUS, FILL, OPACITY, UNDER = 262151, 262147, 458752, 458767, 131090
 
 
 def _free(ctx, t, plan):
@@ -241,11 +241,16 @@ def _adjust(ctx, t, parent, uid, classes):
 
 def _head(ctx, t, parent, uid, text, at=0):
     """a card's heading as a part of the one panel, shown there only"""
+    return _name(ctx, t, parent, uid, text, ['olr-np-head'], at)
+
+
+def _name(ctx, t, parent, uid, text, classes, at=None):
+    """the name of a figure, fixed text"""
     from menus import _dash, _label
-    objs = ctx.objs if 'report-player-banner-max' in ctx.objs else ctx.other(GLOBAL)
-    dash, dash_at = _dash(objs)
-    if dash is None: raise LookupError('no fixed text to copy for a heading')
-    return _move(t, _label(t, dash, dash_at, parent, uid, text, ['olr-np-head']), parent, at)
+    dash, dash_at = _dash(ctx.objs if 'report-player-banner-max' in ctx.objs else ctx.other(GLOBAL))
+    if dash is None: raise LookupError('no fixed text to copy for a name')
+    r = _label(t, dash, dash_at, parent, uid, text, classes)
+    return r if at is None else _move(t, r, parent, at)
 
 
 def _part(ctx, t, which, card=None):
@@ -285,7 +290,11 @@ def budgets_card(ctx):
     rows = [row] + [r for r in t.children(lst) if _kind(t, r) in ('VisualElement', 'SIVisible') and r != row]
     if len(t.children(lst)) != 4 or len(rows) != 3: print('SKIP: recruitment budgets card is not the layout this was written for'); return None
     t.add_class(lst, 'olr-nb-list')
-    for r in rows: t.add_class(r, 'olr-nb-item')
+    for i, r in enumerate(rows):
+        for k in ['olr-neg-fact'] + ['olr-neg-odd'] * (i % 2): t.add_class(r, k)
+        names = [x for x, d in _texts(t) if _under(t, x, r) and d.get('DebugDisplay') in ('Transfer', 'Wage (p/w)', 'Scouting')]
+        if len(names) != 1: print('SKIP: a budget without a name'); return None
+        t.add_class(names[0], 'olr-neg-cap')
     # what a card of this size does without: FM's icons, "Available" three times, the lines between
     extra = [r for r, x in t.refs.items() if any((c.startswith('game-concepts-') and c.endswith('_small')) for c in (x.get('data') or {}).get('m_Classes') or [])]
     extra += [r for r, d in _texts(t) if d.get('DebugDisplay') == 'Available']
@@ -295,9 +304,9 @@ def budgets_card(ctx):
     if _adjust(ctx, t, lst, RUID, ['olr-neg-only']) is None: print('SKIP: no adjust budgets button to copy'); return None
     _part(ctx, t, 'last'); _head(ctx, t, lst, RUID + 40, 'Recruitment Budgets')
     # under the transfer and the wage budget: what the offer leaves of it (filled by the plugin on the transfer page)
-    for i, n in enumerate(('olr-nb-after-transfer', 'olr-nb-after-wage')): _box(t, rows[i], ['olr-neg-only', 'align-self-stretch'], n, RUID + 60 + 5 * i)
+    for i, n in enumerate(('olr-nb-after-transfer', 'olr-nb-after-wage', 'olr-nb-after-rest')): _box(t, rows[i], ['olr-neg-only'], n, RUID + 60 + 5 * i)
     t.save()
-    return '3 budgets, 1 button, 2 places'
+    return '3 budgets, 1 button, 3 places'
 
 
 @patch(GAMEWORLD, 'Talks pages: the playing time card as a part of the panel')
@@ -312,9 +321,19 @@ def playing_card(ctx):
     inner = [r for r in lines if r != seen[1]]
     if len(lines) != 2 or len(inner) != 1 or _kind(t, seen[2]) != 'SIText' or rest is None or not _under(t, inner[0], rest): print('SKIP: playing time card parts not found'); return None
     if ctx.aspect == '21:9':
-        _copy(t, _tree(ctx, 'PlayerReportPlayingTimeTile_4x4'), seen[2], now, RUID + 3010, ['olr-np-only', 'olr-np-expected', 'body-md', 'global-text-secondary', 'sitext-hover-cursor'])
+        # what he has, what was agreed and what he expects, a line each like the facts over them: FM's sentences ("Agreed: ...")
+        # as a name and a figure
+        top, agreed = (t.children(now) + [None, None])[:2]; what = _text_of(t, 'contract.ActualPlayingTime.DisplayValue')
+        if agreed is None or what is None or not _under(t, what, top): print('SKIP: playing time card has no line for what he has now'); return None
+        if not _free(ctx, t, {top: (UNDER,)}): return None
+        t.add_class(top, 'olr-neg-fact'); _name(ctx, t, top, RUID + 3010, 'Now', ['olr-np-only', 'olr-neg-cap'], 0)
+        src = _tree(ctx, 'PlayerReportPlayingTimeTile_4x4')
+        for i, (name, path) in enumerate((('Agreed', 'contract.AgreedPlayingTime.DisplayValue'), ('Expected', 'contract.ExpectedPlayingTimeNextFiveMatches.DisplayValue'))):
+            r = _box(t, now, ['olr-neg-fact', 'olr-np-only'] + ([] if i else ['olr-neg-odd']), 'olr-np-' + name.lower(), RUID + 3020 + 10 * i)
+            _name(ctx, t, r, RUID + 3021 + 10 * i, name, ['olr-neg-cap'])
+            d = t.sd(t.refs[_copy(t, src, what, r, RUID + 3022 + 10 * i, ['sitext-hover-cursor'])])['data']; d['TextBinding']['m_direct']['Path']['m_path'] = path
         t.add_class(rest, 'olr-np-spread')
-        for r in lines + [seen[2]]: t.add_class(r, 'olr-nb-extra')
+        for r in lines + [seen[2], agreed]: t.add_class(r, 'olr-nb-extra')
     _part(ctx, t, 'mid')
     _head(ctx, t, rows[0], RUID + 3000, 'Playing Time', at=kids.index(seen[0]))
     t.save()
@@ -347,7 +366,7 @@ def report_card(ctx):
         rows = [r for r in t.children(lst) if _kind(t, r) == 'VisualElement']
         if len(rows) not in (3, 5): print('SKIP: report card has', len(rows), 'rows'); return None
         t.add_class(lst, 'olr-nr-list')
-        if player:   # its facts two by two, with a place for the data score (Outlier's) in the middle
+        if player:   # its facts one a line, with a place for the data score (Outlier's) under them
             caps = [next((r for r, d in _texts(t) if _under(t, r, x)), None) for x in rows]; image = t.named('ContractImage')
             if None in caps or len(image) != 1: print('SKIP: report card rows not as expected'); return None
             if not _free(ctx, t, {lst: (FLOW,), **{r: (HEIGHT, PADDING, RADIUS, FILL) for r in rows}}): return None
@@ -356,11 +375,12 @@ def report_card(ctx):
             home = _parent(t, image[0]); at = t.children(home).index(image[0])
             _move(t, image[0], _box(t, home, ['olr-nb-extra'], 'olr-neg-contract', uid + 205, at=at))
             for i, (r, c) in enumerate(zip(rows, caps)):
-                for k in ['olr-nr-row', 'olr-neg-fact'] + (['olr-nr-odd'] if i % 2 else []): t.add_class(r, k)
+                for k in ['olr-nr-row', 'olr-neg-fact'] + (['olr-nr-odd', 'olr-neg-odd'] if i % 2 else []): t.add_class(r, k)
                 t.add_class(c, 'olr-neg-cap')
-            _box(t, lst, ['olr-neg-fact', 'olr-neg-only'], 'olr-neg-score', uid + 200, at=t.children(lst).index(rows[3]))
+            _box(t, lst, ['olr-neg-fact', 'olr-neg-odd', 'olr-neg-only'], 'olr-neg-score', uid + 200)
             # in the one panel: two facts more, and under them the key figures on the page of terms
-            for i, n in enumerate(('olr-np-rating', 'olr-np-minutes')): _box(t, lst, ['olr-neg-fact', 'olr-np-only'], n, uid + 210 + 5 * i)
+            _box(t, lst, ['olr-neg-fact', 'olr-np-only'], 'olr-np-rating', uid + 210)
+            _box(t, lst, ['olr-neg-fact', 'olr-neg-odd', 'olr-np-only'], 'olr-np-minutes', uid + 215)
             _box(t, body, ['olr-np-only', 'olr-np-keys'], 'olr-np-keys', uid + 220); _part(ctx, t, 'first')
         if _tint(ctx, t, band, uid, path, ['olr-neg-only']) is None: print('SKIP: no club colour to copy'); return None
         if player:
@@ -497,7 +517,7 @@ def contract_cards(ctx):
     _copy(wage, cost, title, away, UID + 3030, ['olr-neg-sub'])
     _box(wage, away, ['olr-neg-spent'], 'olr-neg-spent', UID + 3035)
     for i, (r, n) in enumerate(zip(theirs, ('olr-nb-fees', 'olr-nb-funds', 'olr-nb-left', 'olr-nb-later'))):
-        named(wage, _copy(wage, cost, r, away, UID + 3040 + 10 * i, ['olr-neg-kv'] + (['olr-neg-odd'] if i % 2 else [])), n)
+        named(wage, _copy(wage, cost, r, away, UID + 3040 + 10 * i, ['olr-neg-kv'] + (['olr-neg-odd'] if i == 1 else [])), n)   # (the last stands beside the button)
     if _adjust(ctx, wage, box[0], UID + 3100, []) is None: print('SKIP: no adjust budgets button to copy'); return None
     # what is left of FM's own frames is empty
     keep = {lst, far} | {r for r in wage.children(box[0]) if 'olr-neg-frees' in (wage.refs[r]['data'].get('m_Classes') or []) or _kind(wage, r) == 'SIButton'}
@@ -509,7 +529,7 @@ def contract_cards(ctx):
 @patch(GLOBAL, 'Transfer talks: the player\'s card')
 def transfer_card(ctx):
     """FM's card: the picture without its circle, larger, on the club's colour, with the club and the country in the band; under it
-    FM's own facts two by two, each with its label over it, and FM's ability stars from its player report; then the director's
+    FM's own facts, a name and a figure, two to a line, and FM's ability stars from its player report; then the director's
     notes, which have the room to stand in full."""
     from menus import _dash, _label
     t, tile = ctx.tree('TransferOfferStatusBlock'), _tree(ctx, 'PlayerReportTile_4x4')
@@ -544,8 +564,12 @@ def transfer_card(ctx):
         _copy(t, tile, label, r, TUID + 95 + 30 * i)
         m = _bare(t, tile, club[0], r, TUID + 100 + 30 * i, [], 'olr-neg-stars'); _map(t, m, 'starrating', path, STARS_TYPE)
         _copy(t, tile, rating, m, TUID + 105 + 30 * i)
-    order = [one[n] for n in ('TransferValueRow', 'WageRow', 'ContractExpiryRow', 'PositionsRow', 'TransferStatusRow')] + [clubs] + able
-    for r in order: _move(t, r, facts); t.refs[r]['data']['m_Classes'] = ['olr-neg-fact']
+    # two by two on one line, as in the player's header; what can be long has a line of its own
+    ours = [_box(t, facts, [], n, TUID + 170 + i) for i, n in enumerate(('olr-neg-score', 'olr-np-rating'))]   # Outlier's: data score and average rating
+    lines = ((one['TransferValueRow'], one['WageRow']), (one['ContractExpiryRow'], clubs), able, ours, (one['PositionsRow'],), (one['TransferStatusRow'],))
+    for i, pair in enumerate(lines):
+        line = _box(t, facts, ['olr-neg-fact', 'olr-neg-pair'] + ['olr-neg-odd'] * (i % 2), 'olr-neg-pair', TUID + 160 + i)
+        for k, r in enumerate(pair): _move(t, r, line); t.refs[r]['data']['m_Classes'] = ['olr-ov-cell'] + ['olr-ov-next'] * k
     caps = [pairs[n][0] for n in ('TransferValueRow', 'WageRow', 'ContractExpiryRow', 'PositionsRow')] + [one['TransferStatusHeading']]
     caps += [next(r for r, _ in _texts(t) if _under(t, r, a)) for a in able]
     for r in caps: t.refs[r]['data']['m_Classes'] = ['olr-neg-cap']
@@ -558,7 +582,7 @@ def transfer_card(ctx):
     if not _free(ctx, notes, {inner[0]: (PADDING,), over[0]: (OPACITY,)}): return None
     for r in titles: notes.add_class(r, 'olr-neg-notes')
     notes.save(); t.save()
-    return f'picture, club and country on the band, {len(order)} facts, notes'
+    return f'picture, club and country on the band, {len(caps) + 1} facts and 2 of ours, notes'
 
 
 @patch(GLOBAL, 'Transfer talks: a term\'s fields in one box')

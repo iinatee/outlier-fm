@@ -36,7 +36,7 @@ namespace Outlier;
 internal static class Negotiation
 {
     private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees", Score = "olr-neg-score";
-    private const string Spent = "olr-neg-spent", AfterFee = "olr-nb-after-transfer", AfterWage = "olr-nb-after-wage";
+    private const string Spent = "olr-neg-spent", AfterFee = "olr-nb-after-transfer", AfterWage = "olr-nb-after-wage", AfterRest = "olr-nb-after-rest";
     private const string RatingAt = "olr-np-rating", MinutesPlayed = "olr-np-minutes", FewAt = "olr-np-keys";
     // the longest a page is held by the clock, where screens aren't held by frames (Fade.Whole; PageReveal has that one's limits)
     private const float HoldCap = 0.45f;
@@ -508,11 +508,12 @@ internal static class Negotiation
                 _place.Add(_keys);
                 if (!(_one && _kind == Kind.Contract)) Part_(_keys, KeysKey, KeysDraw);
             }
-            if (_kind != Kind.Transfer) Awaited.Add((Score, _grid, ScoreKey, ScoreDraw));
+            Awaited.Add((Score, _grid, ScoreKey, ScoreDraw));
+            if (_kind == Kind.Transfer || _one)
+                Awaited.Add((RatingAt, _grid, () => _answered ? $"{_who.Rating}|{Scale.Version}" : null,
+                    box => DealView.Fact(box, "Average Rating", _who.Rating > 0 ? F(_who.Rating, "0.00") : "-", _who.Rating > 0 ? RatingCol(_who.Rating) : Muted, "", _who.Rating > 0)));
             if (_kind != Kind.Transfer && _one)
             {
-                Awaited.Add((RatingAt, _grid, () => _answered ? $"{_who.Rating}|{Scale.Version}" : null,
-                    box => DealView.Fact(box, "Average Rating", _who.Rating > 0 ? F(_who.Rating, "0.00") : "-", _who.Rating > 0 ? RatingCol(_who.Rating) : Muted, "")));
                 Awaited.Add((MinutesPlayed, _grid, () => _answered ? $"{_who.Minutes}|{Played}" : null, box => DealView.Fact(box, "Minutes", F(_who.Minutes, "#,0"), _who.Minutes > 0 ? Text : Muted, Played)));
                 if (_kind == Kind.Contract) Awaited.Add((FewAt, _grid, FewKey, FewDraw));
             }
@@ -521,8 +522,10 @@ internal static class Negotiation
         if (_kind == Kind.Transfer)
         {
             Awaited.Add((Over, _terms, OverKey, OverDraw));
-            Awaited.Add((AfterFee, _grid, () => _spend.Key + _buying, box => DealView.Budget(box, _spend, _spend.Over ? "over budget" : _buying ? "left after this" : "after the sale", SpendTip, Bad, Good)));
-            Awaited.Add((AfterWage, _grid, () => _wages.Key + _buying + _now, box => DealView.Budget(box, _wages, !_buying ? "after the sale" : (_wages.Over ? "over at " : "left at ") + Pounds(_now), WagesTip, Bad, Good)));
+            // one line, two halves, on a transfer always: the amounts would jump to the middle with the first fee
+            Awaited.Add((AfterFee, _grid, () => _spend.Key + _buying + Halves, box => DealView.Budget(box, _spend, Halves, _spend.Over ? "Over budget by" : _buying ? "Left after this" : "After the sale", SpendTip, Bad, Good)));
+            Awaited.Add((AfterWage, _grid, () => _wages.Key + _buying + _now + Halves, box => DealView.Budget(box, _wages, Halves, !_buying ? "After the sale" : (_wages.Over ? "Over at " : "Left at ") + Pounds(_now), WagesTip, Bad, Good)));
+            Awaited.Add((AfterRest, _grid, () => $"{Halves}", box => DealView.Budget(box, null, Halves, "", null, Bad, Good)));
         }
         else if (_kind != Kind.Promises)
         {
@@ -1072,7 +1075,7 @@ internal static class Negotiation
             Cells = new DealView.Cell[]
             {
                 new(F(age, "0")), new(stars), new(status), new(Pounds(wage)), new(F(mins, "0")),
-                new(rating > 0 ? F(rating, "0.00") : "-", rating > 0 ? RatingCol(rating) : Muted, true),
+                new(rating > 0 ? F(rating, "0.00") : "-", rating > 0 ? RatingCol(rating) : Muted, true) { Rating = true },
                 // while their league is read: nothing yet, not "none"
                 new(sc is { } s ? s.ToString() : pool == null && t != null && mins >= League.MinMinutes ? "\u2026" : "-", sc is { } b ? Band(b) : Muted, true),
             },
@@ -1352,6 +1355,8 @@ internal static class Negotiation
     private static Tip.Info WagesTip() => Sum("Wage Budget", _wages, "The present wage", _buying ? "No contract is agreed yet, so this counts the present wage." : null);
     private static Tip.Info Sum(string title, BudgetRule.Impact i, string by, string note) =>
         new Tip.Info { Title = title, Accent = Pop, Note = note }.Row("Left now", i.NowText).Row(by, i.ByText).Row(i.Over ? "Over budget by" : "Left after", i.ThenText, i.Over ? Bad : i.Frees ? Good : Text);
+
+    private static bool Halves => !_loan || _spend.Known || _wages.Known;
 
     private static string OverKey() => $"{_spend.Key}|{_buying}";
     private static void OverDraw(VisualElement box)

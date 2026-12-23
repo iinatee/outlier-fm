@@ -119,22 +119,27 @@ internal static class DealRule
 
     // ---- among our own players of the position
 
-    // mine and ours: data scores or star ratings, the more the better
-    private static Line Among(string label, double mine, IReadOnlyList<double> ours, double from, double to, bool selling)
+    // mine and ours: data scores or star ratings, the more the better. steps: from where on the figure itself is weak, fair, good
+    // and very good. It counts first, and the place among ours the more the more of them there are, up to half: second of two is
+    // no poor player (a score of 88 was, in 0.13).
+    private static readonly double[] Scores = { 20, 40, 60, 80 }, StarSteps = { 1.5, 2.5, 3, 4 };
+    private static Line Among(string label, double mine, IReadOnlyList<double> ours, double from, double to, double[] steps, bool selling)
     {
         var l = new Line { Label = label, Weight = 2 };
         if (double.IsNaN(mine)) return l;
         var with = ours.Where(v => !double.IsNaN(v)).ToList();
         var x = Scale(with.Append(mine), from, to);
         l.Dot = x(mine); l.Ticks = with.Select(x).ToList();
-        if (with.Count == 0) return l;
+        double own = steps.Count(s => mine >= s - 1e-6) - 2;
         int above = with.Count(v => v > mine + 1e-6);
-        double beats = (with.Count - above) / (double)with.Count;
+        double beats = with.Count == 0 ? 0 : (with.Count - above) / (double)with.Count;
         double p = above == 0 ? 2 : beats >= 0.6 ? 1 : beats >= 0.4 ? 0 : beats > 0 ? -1 : -2;
         if (with.Count == 1 && Math.Abs(p) > 1) p /= 2;   // one other to go by
+        double share = with.Count switch { 0 => 0, 1 => 0.25, 2 => 0.35, _ => 0.5 };
+        p = own * (1 - share) + p * share;
         // for one of ours that is asked for, the best is the hardest to do without
-        return selling ? Set(l, -p, p >= 2 ? "Key" : p >= 1 ? "Missed" : p >= 0 ? "Fair" : "Spare")
-            : Set(l, p, p >= 1 ? "Good" : p >= 0 ? "Fair" : "Poor");
+        return selling ? Set(l, -p, p >= 1.5 ? "Key" : p >= 0.75 ? "Missed" : p > -0.75 ? "Fair" : "Spare")
+            : Set(l, p, p >= 0.75 ? "Good" : p > -0.75 ? "Fair" : "Poor");
     }
 
     private static string Place(double mine, IReadOnlyList<double> ours)
@@ -146,9 +151,9 @@ internal static class DealRule
 
     public static Line Quality(double score, IReadOnlyList<double> ours, string league, string group, bool selling)
     {
-        var l = Among("Quality", score, ours, 0, 100, selling);
+        var l = Among("Quality", score, ours, 0, 100, Scores, selling);
         bool any = ours.Any(v => !double.IsNaN(v));
-        l.Fact = double.IsNaN(score) ? "Too few minutes to tell" : any ? Place(score, ours) + " by data score" : $"Data score {N(score, "0")}";
+        l.Fact = double.IsNaN(score) ? "Too few minutes to tell" : $"Data score {N(score, "0")}" + (any ? ", " + Lower(Place(score, ours)) : "");
         if (!double.IsNaN(score)) l.Tip.Add(("Data score", N(score, "0")));
         if (any) l.Tip.Add(("Yours", string.Join(", ", ours.Where(v => !double.IsNaN(v)).OrderByDescending(v => v).Select(v => N(v, "0")))));
         if (!double.IsNaN(score) && league != "") l.Note = $"Against {league} {group}.";
@@ -158,7 +163,7 @@ internal static class DealRule
     // FM's own star rating, what our coaches and scouts make of the player beside our squad
     public static Line Ability(double stars, IReadOnlyList<double> ours, bool selling)
     {
-        var l = Among("Ability", stars, ours, 0, 5, selling);
+        var l = Among("Ability", stars, ours, 0, 5, StarSteps, selling);
         bool any = ours.Any(v => !double.IsNaN(v));
         string much = double.IsNaN(stars) ? "" : N(stars, "0.#") + (stars == 1 ? " star" : " stars");
         l.Fact = double.IsNaN(stars) ? "Not scouted enough" : any ? $"{much}, {Lower(Place(stars, ours))}" : much;

@@ -91,5 +91,7 @@ public class BudgetRuleTests
         Assert.False(BudgetRule.Gain("£9.17M", double.NaN).Known);
         Assert.False(BudgetRule.Gain("", 5).Known);
         Assert.Equal("+£65K p/w", BudgetRule.Gain("£125K p/w", 65000).ByText);
+        // the line on the transfer page says "p/w" at its name
+        Assert.Equal(("£190K p/w", "£190K"), (BudgetRule.Gain("£125K p/w", 65000).ThenText, BudgetRule.Gain("£125K p/w", 65000).ThenBare));
     }
 }
