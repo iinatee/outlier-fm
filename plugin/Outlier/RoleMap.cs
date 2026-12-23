@@ -41,12 +41,13 @@ internal static class RoleMap
     private static VisualElement _card;
     private static float _from, _next, _look;
     private static int _errors, _lines;
+    private static bool _told;
 
     // from Fade, each time FM shows the card
     public static void Opened(VisualElement card)
     {
         if (_errors > 5 || !Settings.On("RoleAnimation") || _card != null && _card.Pointer == card.Pointer) return;
-        Drop(); _card = card; _from = Time.realtimeSinceStartup; _next = _look = 0;
+        Drop(); _told = false; _card = card; _from = Time.realtimeSinceStartup; _next = _look = 0;
     }
 
     // drawn, or not coming soon: the card may be shown
@@ -76,6 +77,7 @@ internal static class RoleMap
     private static void Look(float now)
     {
         if (Maps.Count < 2 && now - _from < 5f) Find(_card, false);
+        else if (Maps.Count < 2 && !_told) { _told = true; if (_lines++ < 8) Out.Line($"rolemap: {Maps.Count} of 2 pitches found on the roles in 5 s"); }
         foreach (var m in Maps)
         {
             Where(m);

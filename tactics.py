@@ -33,11 +33,9 @@ PRESS_ROW = ('TacticsOutOfPossessionCard_Phone', '4134a22432641e548852b0a3603f35
 WIDE_ROW = ('OnThePitchSetPieceRoutineBar-phone', 'afe9dd55d15f33c49af6360b8e87b002')
 THIRD_ROW = ('TacticsTeamShapeTile_Phone', '608f855d89ae2954f85b11b0cad58143')
 LINE_ROW = ('TacticalPlannerCollapsablePitchesPhoneLandscape', '77c23f46d6a151744a1d4bcb8f148525')
-PAIR_ROW = ('TacticsInstructionsInPossessionTile_Phone_4x4', '10eddc65262b39d4db26941e384c6a2c')
 OPTION_ROW = ('TacticsInPossessionCard_Phone', 'f3b6f446da74adc41b2374454ab48621')
 PLAYER = ('TacticalPlanner_Phone', '47d11f56b0bec074bad754f0204b4fd3')
 TARGET = ('TacticalPlannerBlock-Phone', '59042595d5e118e4582bdb9a428eb2a0')
-BARE = ('OnThePitchSetPieceRoutineBlock-phone', '136ff0dd0f7fac145a32b1d5811aad9b')
 PLAIN = ('PhoneShoutResultPlayerBlock', 'a1fd37b18694e974b82926c4dc39dba2')
 TEAM_ROW = ('SetPiecesPlayerTemplate-phone', '2f72ffb035b634c49a163f5c402d3e8c')
 STEP_ROW = ('TacticsFormationPhoneDropdown', '36b4df77e29446e479f4920437f69b9a')
@@ -611,8 +609,8 @@ def team_page(ctx):
 P = 'PlayerInstruction'
 P_OPTION = 'data.TacticPlayerInstructionOption.'
 CARD_NO_GRID = ('FigmaBaseCardNoGridTemplate', '01b67499cbc04af7a009b2d9d78f0c8c')
-WHO_WIDE, THEME, BESIDE, PAIR = 276.0, 212.0, 16.0, 95.0      # the player; a column of instructions, the room between two; what is in one of two choices next to each other
-OUT_WIDE, PLAYER_HIGH = 418.0, 694.0              # the instructions out of possession (its name and FM's two buttons in one row); what is in the card under its title bar
+WHO_WIDE, THEME, BESIDE = 326.0, 212.0, 16.0      # the player; a column of instructions, the room between two
+OUT_WIDE, PLAYER_HIGH = 378.0, 698.0              # the instructions out of possession (its name and FM's two buttons in one row); what is in the card under its title bar
 PICTURE = 26.0                                   # an instruction's picture, before its name
 SIDES = {True: ('In Possession', 'game-concepts-in-possession_small', (0.090, 0.176, 0.184, 1.0), (0.133, 0.384, 0.373, 1.0)),
          False: ('Out of Possession', 'game-concepts-out-of-possession_small', (0.169, 0.141, 0.122, 1.0), (0.467, 0.325, 0.227, 1.0))}      # its name, FM's sign, the colour of its band and of the line under it
@@ -621,14 +619,13 @@ BAND = 52.0                                      # the band with a side's name a
 PHASE_HIGH = 84.0                                # the name's row in it, and the role's under the band
 
 
-def option_row(ctx, template, start, width=None):
+def option_row(ctx, template, start):
     """FM's own row for a choice has its description, pros and cons and a badge with it; those stay in FM's pop-up"""
-    p, root, name = row_of(ctx, template, start, 'PlayerInstructionExtraOption', P_OPTION + 'Name', 'body-sm' if width else 'body-md')
+    p, root, _ = row_of(ctx, template, start, 'PlayerInstructionExtraOption', P_OPTION + 'Name')
     t = p.tree('PlayerInstructionOption')
     one = next(e for e in (r.get('data') or {} for r in t.R) if 'Parameters' in e and e['Parameters'][0]['name'] == 'option')
     _data(p.t, root)['Parameters'] = copy.deepcopy(one['Parameters'])
-    if width: p.style.put(root, width=width)
-    name(p.names(root, ('playerinstructionoptionid', 'option.PropertyValue')), **(dict(font_style='normal') if width else {}))
+    p.text(p.names(root, ('playerinstructionoptionid', 'option.PropertyValue')), P_OPTION + 'Name', ['body-md', 'global-text-secondary', 'olr-pi-word'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
     p.save(); return 'its name alone'
 
 
@@ -636,37 +633,33 @@ def option_row(ctx, template, start, width=None):
 def single_row(ctx): return option_row(ctx, OPTION_ROW, 1791012000)
 
 
-@wide('Player instructions: one of two choices next to each other')
-def pair_row(ctx): return option_row(ctx, PAIR_ROW, 1791002000, PAIR)
-
-
-def player_module(ctx, template, start, target=False, picture=True, pairs=False):
+def player_module(ctx, template, start, target=False, picture=True):
     p = Parts(ctx, template[0], empty=True, start=start)
     first = p.setter(p.root, playerinstructiongroupid=P_RUNS); SETTER[template[0]] = (p.number_of(first), first)
     row = p.box(first, 'OlrHead', ['row-direction-normal'], align_items='center', height=24.0, flex_shrink=0)
+    # What the role or the place in the formation settles has a padlock where the others have their picture, so that a look down the
+    # left edge tells which are open (Nathan, 23 Dec: "it should be clearer which instructions can't be selected")
+    src = P + 'ExtraOptions_8x3'; locked = _only(p.tree(src).named('locked-info-visible'), 'lock'); first_ = dict(width=PICTURE, height=24.0, margin_right=4.0, flex_shrink=0, align_items='center', justify_content='center')
+    p.box(p.add(row, 'SIVisible', 'OlrLocked', src, locked, (), first_), 'OlrPadlock', ['ui-concepts-padlock-closed_small'])
     if picture:
-        set_ = p.names(row, ('playerinstructionoptionid', 'Tactic.SelectedPlayerInstruction'), name='OlrSet')
-        p.style.put(set_, width=PICTURE, height=24.0, margin_right=4.0, flex_shrink=0, align_items='center', justify_content='center')
-        p.picture(set_, P_OPTION + 'OptionImage', width=PICTURE, height=24.0)
+        open_ = p.add(row, 'SIVisible', 'OlrUnlocked', src, locked, (), first_, {'InvertDirectBinding': 1})
+        p.picture(p.names(open_, ('playerinstructionoptionid', 'Tactic.SelectedPlayerInstruction'), name='OlrSet'), P_OPTION + 'OptionImage', width=PICTURE, height=24.0)
     tile = P + 'GroupTileBase_2x2'; s = p.tree(tile)
     click = next(d['Events']['m_bytes'] for d in (r.get('data') or {} for r in s.R) if d.get('uxmlAssetId') == 130628061 and 'Events' in d)
     p.text(p.button(row, 'OlrOpen', click, ['no-styling']), 'data.TacticPlayerInstructionGroup.Name', NAME + ['sitext-hover-cursor'],
            margin_left=0.0, margin_right=0.0, white_space='nowrap')
-    src = P + 'ExtraOptions_8x3'
-    lock = p.add(row, 'SIVisible', 'OlrLocked', src, _only(p.tree(src).named('locked-info-visible'), 'lock'), (), dict(margin_left=6.0, flex_shrink=0))
-    p.box(lock, 'OlrPadlock', ['ui-concepts-padlock-closed_small'])
     for name, icon in (('tile-tweaked-state', 'game-concepts-tactical-tweak'), ('tile-pending-state', 'game-concepts-tactical-tweak-pending')):
         mark = p.add(row, 'SIStyleSetter', name, tile, _only(s.named(name), name), (), dict(flex_shrink=0, margin_left=4.0))
         p.box(mark, 'tweak-corner-icon' if 'tweaked' in name else 'tweak-pending-corner-icon', [icon, 'player-instruction-tile__tweak-icon'])
-    # what the tactic or the role settles is grey
+    # and its choices have no box: what is in a box can be pressed (tactics.uss, :disabled)
     body = p.add(first, 'SIEnabled', 'OlrFree', P + 'ExtraOptions_8x3', p.find(P + 'ExtraOptions_8x3', 'SIEnabled'), ['row-direction-normal'], dict(align_items='flex-start', margin_top=3.0))
     free = p.box(body, 'OlrPlayerBody', **EVEN)
     block = P + 'OptionsBlock_4x7'
     # KeepSelectionOnRefresh: the card changes its player in place, and FM's list, when it gets other choices before it hears what is
     # set, looks up what was set last and WRITES that into the tactic: the last player's choice into this one's. With this on it
     # finds the same place in the list first, and then there is nothing to write (SIRadioGroup.OnItemsChanged and SelectValue).
-    p.add(free, 'SIRadioGroup', 'OlrChoices', block, p.find(block, 'SIRadioGroup'), [*LISTED, 'olr-ti-small', *(['olr-ti-pairs'] if pairs else [])], {**inset(0.0), **outset()},
-          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'KeepSelectionOnRefresh': 1, 'ButtonsLayout': 2 * pairs, 'ItemTemplate': reference(p, src, (PAIR_ROW if pairs else OPTION_ROW)[1])})
+    p.add(free, 'SIRadioGroup', 'OlrChoices', block, p.find(block, 'SIRadioGroup'), [*LISTED, 'olr-ti-small'], {**inset(0.0), **outset()},
+          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'KeepSelectionOnRefresh': 1, 'ItemTemplate': reference(p, src, OPTION_ROW[1])})
     if target:
         extra = p.whole(free, block, _only(p.tree(block).named('extra-data'), 'who'), margin_top=4.0)
         p.style.put(p.t.children(extra)[0], width=TARGET_WIDE)
@@ -681,11 +674,7 @@ def reference(p, src, guid):
 def player_one(ctx): return player_module(ctx, PLAYER, 1791013000)
 
 
-@wide('Player instructions: many short choices, two next to each other and no picture')
-def player_bare(ctx): return player_module(ctx, BARE, 1791019000, picture=False, pairs=True)
-
-
-@wide('Player instructions: Attack Box - Depth, no picture')
+@wide('Player instructions: an instruction FM has no picture for')
 def player_plain(ctx): return player_module(ctx, PLAIN, 1791022000, picture=False)
 
 
@@ -743,12 +732,12 @@ def who(ctx):
     p.save(); return 'position, player, data'
 
 
-NAME_WIDE = 166.0
+NAME_WIDE = 216.0
 PHASE = (BLOCK, 'ceb0bc895bda62a4195caaf3ea756548')
 THEMES = [('Movement', [P_RUNS, P_FREEDOM, P_WIDTH]), ('In the Box', [P_BOX_SIDE, P_BOX_DEPTH, P_SHOOT]), ('On the Ball', [P_DRIBBLE_WAY, P_DRIBBLE, P_HOLD_UP]),
           ('Passing and Crossing', [P_RISK, P_PASS, P_CROSS_FROM, P_CROSS])]
 WITHOUT = [('Defending', [P_PRESS, P_TACKLE, P_MARK, P_TARGET])]
-SPECIAL = {P_TARGET: TARGET, P_BOX_SIDE: BARE, P_BOX_DEPTH: PLAIN, P_CROSS: BARE}
+SPECIAL = {P_TARGET: TARGET, P_BOX_SIDE: PLAIN, P_BOX_DEPTH: PLAIN, P_CROSS: PLAIN}
 IN_WIDE = 4 * THEME + 3 * BESIDE + 2 * 16.0 + 2.0
 PLAYER_WIDE = 2 * 16.0 + WHO_WIDE + IN_WIDE + OUT_WIDE + 2 * 12.0
 TARGET_WIDE = OUT_WIDE - 34.0                 # the list of who to mark

@@ -194,41 +194,42 @@ internal static class InstructionData
             if (w.W[i] != 0) rows.Add((League.Measures[i].Label, values[i], League.Pct(t, i, values[i], pool), i));
         var room = _host.contentRect;
         float wide = room.width + 2f * Past;
-        // under its heading, no higher than the chart that fits the width needs
-        float high = Mathf.Max(Least, Mathf.Min(room.height - 26f - 34f - 4f, wide - 2f * 78f + 2f * 26f));
+        // the list under it stands whole; the chart takes all the rest (Nathan 23 Dec 16:02: "Expand the pizza chart to fill the space on the
+        // left"), as large as the names beside it let it be
+        float row = rows.Count > 10 ? 18f : 20f, high = Mathf.Max(Least, room.height - 26f - 34f - ListTop - (rows.Count + 1) * row);
+        float r = PizzaLabels.Round(rows.Select(x => x.Label).ToList(), Label, wide, high, s => Sheet.Wide(s, Label) * 0.93f, Split);
+        high = Mathf.Min(high, 2f * (r + PizzaLabels.Above));
         var canvas = new VisualElement();
         var cs = canvas.style; cs.width = wide; cs.height = high; cs.flexShrink = 0; cs.marginLeft = -Past;
         _panel.Add(canvas);
-        // the labels keep about 78 units at either side and 24 above and below
-        float r = Mathf.Min(high / 2f - 24f, wide / 2f - 78f);
         Hover.Pizza(canvas, rows.Select(x => (x.Label, x.P)).ToList(), new Vector2(wide / 2f, high / 2f), r, Keep, Label,
             i => Hover.PctTip(rows[i].Label + (rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? "" : " / 90"), rows[i].V, rows[i].P, against,
-                Guards.Median(League.Spread(t, rows[i].I, pool))));
-        Listed(rows, room.height - 26f - 34f - high);
+                Guards.Median(League.Spread(t, rows[i].I, pool))), Split, s => Sheet.Wide(s, Label) * 0.93f);
+        Listed(rows, room.height - 26f - 34f - high, row);
         Fade.In(_panel, 0.12f, 0f);
         if (_lines++ < 8) Out.Line($"instructiondata: {t.Short}, {rows.Count} measures, score {score?.score.ToString() ?? "-"}, {_got}/{_asked} values, box {room.width:0} x {room.height:0}, pizza {r:0}");
     }
 
     // Under the chart what it is made of, the best first (Nathan 23 Dec 12:46: "tidying needed"; the lower half was empty): as many as have room
-    private static void Listed(List<(string Label, float V, int? P, int I)> rows, float room)
+    private static void Listed(List<(string Label, float V, int? P, int I)> rows, float room, float high)
     {
-        int n = Mathf.Min(rows.Count, Mathf.FloorToInt((room - RowHigh - 6f) / RowHigh));
+        int n = Mathf.Min(rows.Count, Mathf.FloorToInt((room - high - ListTop + 0.5f) / high));
         if (n < 3) return;
-        var top = Of(_panel, "", "Per 90", "Percentile", KeyFindings.Muted, KeyFindings.Muted, 12f);
-        top.style.marginTop = 6;
+        var top = Of(_panel, "", "Per 90", "Percentile", KeyFindings.Muted, KeyFindings.Muted, 12f, high);
+        top.style.marginTop = ListTop;
         foreach (var r in rows.OrderByDescending(x => x.P ?? -1).Take(n))
         {
             string v = float.IsNaN(r.V) || float.IsInfinity(r.V) ? "-" : Hover.Num(r.V) + (r.Label.EndsWith("%") ? "%" : "");
-            Of(_panel, r.Label, v, r.P == null ? "-" : Tip.Ord(r.P.Value), KeyFindings.Soft, r.P == null ? KeyFindings.Muted : KeyFindings.Hex(Scale.Band(r.P.Value)), 13f);
+            Of(_panel, r.Label, v, r.P == null ? "-" : Tip.Ord(r.P.Value), KeyFindings.Soft, r.P == null ? KeyFindings.Muted : KeyFindings.Hex(Scale.Band(r.P.Value)), 13f, high);
         }
     }
 
-    private const float RowHigh = 20f, Past = 12f;       // the chart may use the card's own margin at either side: its labels need it
+    private const float ListTop = 6f, Split = 4f, Past = 12f;        // the room over the list; the chart may use the card's own margin at either side: its labels need it
 
-    private static VisualElement Of(VisualElement at, string name, string value, string rank, Color plain, Color lit, float size)
+    private static VisualElement Of(VisualElement at, string name, string value, string rank, Color plain, Color lit, float size, float high)
     {
         var row = new VisualElement { pickingMode = PickingMode.Ignore };
-        var s = row.style; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.height = RowHigh; s.flexShrink = 0;
+        var s = row.style; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.height = high; s.flexShrink = 0;
         at.Add(row);
         var a = KeyFindings.Lbl(row, name, size, plain).style; a.flexGrow = 1; a.flexShrink = 1; a.flexBasis = 0; a.whiteSpace = WhiteSpace.NoWrap;
         var b = KeyFindings.Lbl(row, value, size, plain).style; b.width = 64; b.flexShrink = 0; b.unityTextAlign = TextAnchor.MiddleRight; b.whiteSpace = WhiteSpace.NoWrap;

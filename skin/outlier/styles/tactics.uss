@@ -69,9 +69,23 @@
     margin: 0 0 3px 0;
 }
 
-.olr-ti-pairs .olr-ti-o.olr-ti-o.olr-ti-o {
-    margin: 0 3px 3px 0;
-    padding: 0 3px;
+/* A player's instructions: a choice that can't be made has no box, and what the role has set is grey, not in its side's colour */
+.olr-ti-small .olr-ti-o.olr-ti-o.olr-ti-o.olr-ti-o:disabled {
+    opacity: 1;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-ti-small .olr-ti-o.olr-ti-o:disabled .olr-pi-word.olr-pi-word.olr-pi-word {
+    color: #66727F;
+}
+
+.olr-ti-small .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o.olr-ti-o:disabled {
+    background-color: #2A3543;
+}
+
+.olr-ti-small .unity-radio-button-group__child-active.olr-ti-o:disabled .olr-pi-word.olr-pi-word.olr-pi-word {
+    color: #B4BEC9;
 }
 
 .olr-out .olr-apply {
