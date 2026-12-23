@@ -45,6 +45,9 @@ internal sealed class FmButton
     private static int _made, _none, _notes, _other;
     private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
     private readonly string _key;
+    private readonly bool _twice;                           // asked for twice: our "Confirm" comes before FM hears of it
+    private bool _confirm;                                  // it says "Confirm" now
+    private Label _words;
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
@@ -55,6 +58,8 @@ internal sealed class FmButton
         _bg = Hex(act.Main ? RecruitDraw.Main : 0x202B38u); _hot = Hex(act.Main ? 0x4A76AAu : 0x2B394Au); _edge = Hex(act.Main ? 0x7EA3CCu : 0x56697Fu);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
+        _twice = act.Cell is RecruitDraw.Cell.Accept or RecruitDraw.Cell.End && Settings.On("ConfirmAnswers");
+        if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
         if (act.Cell != "") Once();
         box.Add(_holder);
         Draw();
@@ -82,16 +87,33 @@ internal sealed class FmButton
     private static readonly string[] Player = { "person", "player" };
     private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
 
-    // FM's button sends its answer at every release of the mouse. Heard before FM's button hears it, and passed on; the next is not, for
-    // all the answers on the page (AnswerLock). The holder being hidden stops the mouse from a frame later; this, within the frame
+    // Whether a press may reach FM's button
+    private bool Passes(float now) => !RecruitOffers.Lock.Shut(now, RecruitOffers.Unsure) && (!_twice || RecruitOffers.Lock.Confirms(this, now));
+
+    // FM's button sends its answer at every release of the mouse. A press is heard here first, on its way down to FM's button, and goes no
+    // further where it isn't to reach FM: one that is to be confirmed, and the second of a double click, for all the answers on the page
+    // (AnswerLock). While FM's button isn't to be pressed it is hidden from the mouse as well; the press then lands on the box
     private void Once()
     {
-        Action<PointerDownEvent> down = e => { try { if (e.button == 0 && !RecruitOffers.Lock.Down(Time.realtimeSinceStartup, RecruitOffers.Unsure)) e.StopImmediatePropagation(); } catch { } };
+        _box.pickingMode = PickingMode.Position;
+        Action<PointerDownEvent> down = e =>
+        {
+            if (e.button != 0) return;
+            bool on = false;
+            try
+            {
+                float now = Time.realtimeSinceStartup; var l = RecruitOffers.Lock;
+                if (_twice && !l.Confirms(this, now)) { if (_able == true && !l.Shut(now, RecruitOffers.Unsure)) l.Ask(this, now); }
+                else on = l.Down(now, RecruitOffers.Unsure);
+            }
+            catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
+            if (!on) e.StopImmediatePropagation();
+        };
         Action<ClickEvent> click = e => { try { RecruitOffers.Pressed(Time.realtimeSinceStartup, $"{_act.Text} pressed ({_act.Key}{(_able == true ? "" : ", which FM doesn't allow")})"); } catch { } };
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         var c = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
         _keep.Add(down); _keep.Add(click); _keep.Add(d); _keep.Add(c);
-        _holder.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+        _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
         _holder.RegisterCallback<ClickEvent>(c, TrickleDown.TrickleDown);
     }
 
@@ -122,7 +144,8 @@ internal sealed class FmButton
     internal bool Look(float now)
     {
         if (_holder.panel == null) return false;
-        if (_act.Cell != "" && _shut != RecruitOffers.Lock.Shut(now, RecruitOffers.Unsure)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (_act.Cell != "" && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (_twice && _confirm != RecruitOffers.Lock.Asked(this, now)) Confirm(!_confirm);
         if (now < _next) return false;
         if (_at < 0) _at = now;
         try
@@ -208,19 +231,38 @@ internal sealed class FmButton
     {
         Plain();
         Border(_box, 1, _edge); Radius(_box, 4);
-        var l = Fill(Lbl(_box, _menu ? "Actions" : _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt)));
+        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt));
+        Fill(l);
         l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         l.SendToBack();
     }
     private void Plain() => _box.style.backgroundColor = _bg;
 
+    // The first press on an answer that can't be taken back: what it says and its colour, until the second or until it has waited
+    private void Confirm(bool on)
+    {
+        _confirm = on;
+        _words.text = on ? "Confirm" : _act.Text;
+        _words.style.color = on ? Hex(0x10161Du) : _act.Main ? Color.white : Hex(Sheet.Txt);
+        _box.style.backgroundColor = on ? Hex(RecruitDraw.Amber) : _bg; Border(_box, 1, on ? Hex(RecruitDraw.Amber) : _edge);
+        if (_able == true) Light();
+    }
+    // Lights up under the mouse
+    private void Light()
+    {
+        if (_confirm) Tip.Hot(_box, Hex(RecruitDraw.Amber), Hex(0xFFC95Cu), Hex(RecruitDraw.Amber), Hex(0xFFE2A8u));
+        else Tip.Hot(_box, _bg, _hot, _edge, _edge);
+    }
+
     private void Able(bool on)
     {
-        if (on && !Tip.IsHot(_box)) Tip.Hot(_box, _bg, _hot, _edge, _edge);      // forgotten while the page was away
+        if (on && !Tip.IsHot(_box)) Light();      // forgotten while the page was away
         if (_able == on) return;
         _able = on;
         _box.style.opacity = on ? 1f : 0.4f;
-        if (!on) { Tip.NotHot(_box); Plain(); }
+        if (on) return;
+        if (_twice) { RecruitOffers.Lock.Forget(this); if (_confirm) Confirm(false); }
+        Tip.NotHot(_box); Plain();
     }
 
     // FM makes none now. A focus and the scouting range have a page of FM's to go to; the rest is dimmed (Actions beside it has all that FM
@@ -245,5 +287,5 @@ internal sealed class FmButton
         for (int i = _holder.childCount - 1; i >= 0; i--) _holder[i].RemoveFromHierarchy();
     }
 
-    internal void Drop() { Unbind(); Tip.NotHot(_box); }
+    internal void Drop() { Unbind(); Tip.NotHot(_box); if (_twice) RecruitOffers.Lock.Forget(this); }
 }

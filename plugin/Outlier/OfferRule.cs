@@ -131,10 +131,19 @@ internal static class OfferRule
 // When FM's answers to an offer (Accept, Negotiate, Stall, Reject) can't be pressed though they are there. A second press of a double click
 // must not send a second answer, nor land on the offer that has moved up into the place of the one just answered. For the rest of the time
 // it is FM that says what can be pressed.
+// An answer that can't be taken back (Accept, Reject, Withdraw, Call Off) is asked for twice: the first press turns the button into
+// "Confirm", and only a press on that goes to FM. Whether FM asks for itself can't be read from its code (23 Dec 2026).
 internal sealed class AnswerLock
 {
     internal const float AfterPress = 0.7f, AfterMove = 0.5f;            // seconds; Windows takes two presses within 0.5 for a double click
-    private float _until = -1f, _down = -100f;
+    internal const float Twice = 0.6f, Waits = 4f;                       // a double click must not confirm itself; then it waits this long
+    private float _until = -1f, _down = -100f, _askedAt = -100f;
+    private object _asked;                                               // the button that says "Confirm": one at a time
+
+    internal void Ask(object who, float now) { if (Asked(who, now)) return; _asked = who; _askedAt = now; }
+    internal bool Asked(object who, float now) => who != null && ReferenceEquals(_asked, who) && now - _askedAt < Waits;
+    internal bool Confirms(object who, float now) => Asked(who, now) && now - _askedAt >= Twice;
+    internal void Forget(object who) { if (ReferenceEquals(_asked, who)) _asked = null; }
     // The mouse goes down on an answer. False: not to be passed on. (An answer isn't shut before it is let go: that would undo the press)
     internal bool Down(float now, bool unsure)
     {
@@ -142,8 +151,8 @@ internal sealed class AnswerLock
         _down = now;
         return true;
     }
-    internal void Pressed(float now) => _until = Math.Max(_until, now + AfterPress);
-    internal void Moved(float now) => _until = Math.Max(_until, now + AfterMove);        // the offers have changed places on the page
+    internal void Pressed(float now) { _asked = null; _until = Math.Max(_until, now + AfterPress); }
+    internal void Moved(float now) { _asked = null; _until = Math.Max(_until, now + AfterMove); }        // the offers have changed places on the page
     internal bool Shut(float now, bool unsure) => unsure || now < _until;
 }
 

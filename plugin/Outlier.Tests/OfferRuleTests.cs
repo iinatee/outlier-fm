@@ -244,4 +244,23 @@ public class OfferRuleTests
         l = new AnswerLock(); l.Pressed(5f); l.Moved(5.01f);                   // the later of the two counts
         Assert.True(l.Shut(5.65f, false)); Assert.False(l.Shut(5.75f, false));
     }
+
+    // Accept asks for a second press, and a double click is not one
+    [Fact]
+    public void An_answer_that_cant_be_taken_back_is_confirmed()
+    {
+        var l = new AnswerLock(); object accept = new(), reject = new();
+        Assert.False(l.Asked(accept, 10f)); Assert.False(l.Confirms(accept, 10f)); Assert.False(l.Asked(null, 10f));
+        l.Ask(accept, 10f);
+        Assert.True(l.Asked(accept, 10.1f)); Assert.False(l.Confirms(accept, 10.5f));      // the double click's second press
+        l.Ask(accept, 10.5f);                                                              // which doesn't start it anew
+        Assert.True(l.Confirms(accept, 10.65f)); Assert.False(l.Asked(reject, 10.65f));
+        Assert.False(l.Asked(accept, 14.1f));                                              // it has waited: as it was
+        l.Ask(accept, 20f); l.Ask(reject, 21f);                                            // one at a time
+        Assert.False(l.Asked(accept, 21f)); Assert.True(l.Confirms(reject, 21.7f));
+        Assert.True(l.Down(21.7f, false)); l.Pressed(21.8f);                               // sent: the next offer starts from the beginning
+        Assert.False(l.Asked(reject, 21.8f)); Assert.False(l.Down(22f, false));
+        l.Ask(accept, 30f); l.Moved(31f); Assert.False(l.Asked(accept, 31f));              // the offers have changed under it
+        l.Ask(accept, 40f); l.Forget(reject); Assert.True(l.Asked(accept, 40f)); l.Forget(accept); Assert.False(l.Asked(accept, 40f));
+    }
 }
