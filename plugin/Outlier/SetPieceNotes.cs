@@ -74,7 +74,7 @@ internal static class SetPieceNotes
     // In the title's row, not in FM's own text's place, which is only as wide as FM's name (0.19.0: "Chances we give aw"). The figure stands
     // in the graph's own head.
     // The graph's name as drawn, over FM's own, which stays (what the graph is, is read from it)
-    private static void Called(VisualElement inTile, string words)
+    internal static void Called(VisualElement inTile, string words)
     {
         VisualElement tile = inTile;
         for (int i = 0; tile != null && tile.name != "layout-tile-base-container" && i < 30; i++) tile = tile.hierarchy.parent;
