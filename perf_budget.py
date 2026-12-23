@@ -28,7 +28,8 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 290_000,     # all .uss files together (13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
+    'sheet_bytes_total': 268_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+                                      # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
                                       # the Data Hub's own scale beside the attributes': 234.7 KB, 19 KB of it its sheet; 0.10.7,
@@ -36,9 +37,9 @@ BUDGET = {
                                       # contract and transfer talks as one sheet: 10.5 KB; 0.10.14, the same pages put
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
                                       # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
-                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest)
+                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB)
     'sheet_bytes_each': 40_000,       # any one sheet
-    'selectors_total': 1_500,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_600,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -47,13 +48,15 @@ BUDGET = {
                                       # its six new-game screens: 1656, 150 of its 194 end in a class or
                                       # id only those screens have, the rest in FM's tile and button classes: 0.05% more
                                       # rule checks over the 60 largest in-game dumps, tools/style-cost; 0.10.17: the
-                                      # root-only classes are counted on their own below, which leaves 1360 of these)
+                                      # root-only classes are counted on their own below, which leaves 1360 of these; 0.11.0: 1496, its
+                                      # last 100 cost 0.10% more rule checks (tools/style-cost). After it, room for Nathan's list of
+                                      # 23 Dec 03:22: 100 more, none of FM's own classes last, 0.5% more rule checks at most)
     'root_only_selectors': 300,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
-    'hover_selectors': 64,            # selectors with :hover (13 Dec: 35)
+    'hover_selectors': 70,            # selectors with :hover (13 Dec: 35; 0.11.0: 64; six for bookmark headings and boxed choices)
     'image_bytes_each': 256_000,      # any one image file in the skin
     'image_bytes_total': 2_000_000,   # all images in the skin
     'image_px_each': 1024,            # longest side of any one image
@@ -133,7 +136,7 @@ def measure_skin(skin):
             rel = os.path.relpath(p, skin).replace(os.sep, '/')
             if fn.endswith('.uss'):
                 css = open(p, encoding='utf-8').read()
-                m['sheets'][rel] = len(css.encode('utf-8'))
+                m['sheets'][rel] = len(_strip_comments(css).encode('utf-8'))
                 for s in selectors(css):
                     if ROOT_ONLY.fullmatch(s):
                         m['root_only'] += 1
