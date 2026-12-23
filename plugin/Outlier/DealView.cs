@@ -195,8 +195,9 @@ internal static class DealView
         Clip(Lbl(head, title, 16, Text, true));
         var right = Row(head);
         right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = 12;
-        // with both beside the title a narrow panel (a transfer's, 389 on Nathan's screen) has room for smaller ones only
-        bool both = also != "" && v.Word != "", small = both && width < 436;
+        // with both beside the title a narrow panel (a transfer's, 389 on Nathan's screen) has room for smaller ones only; so has the
+        // promises' (448) beside its long title, which was cut in 0.11
+        bool both = also != "" && v.Word != "", small = width < (both ? 436 : title.Length > 20 ? 480 : 0);
         float size = v.Steps > 0 && !small ? 16 : 14;
         if (v.Steps > 0)
             for (int i = 0; i < 5; i++)
@@ -208,7 +209,7 @@ internal static class DealView
             }
         if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, size, Tint(v.Tone), v.Steps > 0);
         if (both) Line(right, also, size, Tint(DealRule.Tone.Bad), true).style.marginLeft = 4;
-        float labels = lines.Any(l => l.Label.Length > 8) ? 88 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
+        float labels = lines.Any(l => l.Label.Length > 8) ? 98 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
         foreach (var l in lines)
         {
             var r = Row(all);
@@ -216,7 +217,7 @@ internal static class DealView
             Line(r, l.Label, 14, Soft).style.width = labels;
             Strip(r, strip, l.Dot, l.Ticks, l.Lo, l.Hi);
             var fact = Fill(Lbl(r, l.Fact, 14, Text));
-            fact.style.marginLeft = 18; fact.style.marginRight = 10;
+            fact.style.marginLeft = labels > 62 ? 14 : 18; fact.style.marginRight = 10;
             if (l.Word != "") Line(r, l.Word, 14, Tint(l.Tone), true);
             if (l.Tip.Count == 0 && l.Note == "") continue;
             var line = l;

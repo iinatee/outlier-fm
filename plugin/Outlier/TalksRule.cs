@@ -1,14 +1,9 @@
 namespace Outlier;
 
-// The talks pages' rules without the game (Negotiation.cs): when a page is a new one, and what room Outlier's parts take. (When
-// enough of FM's answers are in to show it: Answers.)
+// The talks pages' rules without the game (Negotiation.cs): what room Outlier's parts take. (When a page is a new one, and when it
+// stands still: PageTurn. When enough of FM's answers are in to show it: Answers.)
 internal static class TalksRule
 {
-    // FM's switch between the promises, the terms and a staff member's terms says which page it shows. The first word of it can
-    // come before the panel is known (was: -1): then the page is a turn all the same, unless it is the one already on show or
-    // the opening still holds it out of sight. FM says it again at times: the same page is no turn.
-    public static bool Turn(int was, int page, bool held, bool onShow) => page >= 0 && page != was && !held && !(was < 0 && onShow);
-
     // the squad table: its title, its labels, a row a player; the skin keeps room for some rows, fewer make it lower
     public const float Head = 36f, Labels = 24f, Row = 33f, Line = 1f;
     public static int Rows(float height) => float.IsNaN(height) ? 1 : System.Math.Max(1, (int)System.Math.Floor((height - Line - Head - Labels) / Row + 0.05f));

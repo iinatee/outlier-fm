@@ -138,7 +138,8 @@ internal static class Fade
         bool proc = false;
         try { proc = ProcTime.Contains(element); } catch { }
         try { if (!proc) CompPage.Opened(element); } catch { }   // 0.10.14: Portal > Competitions' columns are held until they are filled
-        // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once
+        // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once.
+        // 0.12: so are the pages that come after the first one on them (Negotiation.Turns)
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
         try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element)); } catch { }
@@ -159,7 +160,6 @@ internal static class Fade
         try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn
         try { RecruitData.Turned(__instance); } catch { }   // 0.10.15: Player Database, its data list
-        try { if (Negotiation.Turned(__instance, index)) return; } catch { }   // 0.10.13: the talks' next page is held until it is complete
         try
         {
             if (index >= 0 && index < __instance.hierarchy.childCount)
@@ -264,9 +264,22 @@ internal static class Fade
 
     public static bool Holding(VisualElement el)
     {
-        if (el != null) foreach (var r in Runs) if (r.Ready != null && r.El.Pointer == el.Pointer) return true;
+        if (el != null) foreach (var r in Runs) if ((r.Ready != null || r.Page != null) && r.El.Pointer == el.Pointer) return true;
         return false;
     }
+
+    // 0.12: a page of FM's that Outlier has parts on, held like every other screen (Page) and until done() says so too. Where
+    // screens aren't held (Transitions or SmoothScreens off) it is held by the clock, cap seconds at most. False: nothing is.
+    public static bool Whole(VisualElement el, Func<bool> done, float cap, float dur)
+    {
+        if (el == null || done == null) return false;
+        if (!Holds || Plain(el.name)) return Hold(el, done, cap, dur);
+        if (!Page(el, dur)) return false;
+        Pages[Pages.Count - 1].Parts.Add(done);
+        return true;
+    }
+
+    private static bool Holds => Enabled && Settings.On("SmoothScreens") && !MatchMode.Live && !League.BeforeCareer;
 
     // ---- a screen of FM's, shown whole (0.10.17) ----
     // Out of sight until FM has answered it and Outlier's parts of it are made, then one fade (PageReveal). Outlier's parts
@@ -280,7 +293,7 @@ internal static class Fade
     {
         // what stands behind or over every screen is there at once: a fade of it would blink (until now the long frame ate it)
         if (el.name != null && (el.name.Contains("Background") || el.name.Contains("TitleBar"))) return false;
-        if (!Enabled || !Settings.On("SmoothScreens") || MatchMode.Live || League.BeforeCareer || Plain(el.name)) return In(el, dur + 0.02f);
+        if (!Holds || Plain(el.name)) return In(el, dur + 0.02f);
         if (Within(el) != null || !In(el, dur)) return false;
         var r = Runs[Runs.Count - 1];
         r.Page = new PageReveal(Flow.Calm);
