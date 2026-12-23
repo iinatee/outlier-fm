@@ -25,7 +25,7 @@ internal static class ProCon
     private static TypedValue _player;
     private static string _place;
     private static float _since, _next, _checkAt, _set = -1f;
-    private static bool _seen, _broken;
+    private static bool _seen, _broken, _told;
     private static int _notes, _pages;
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("procon: " + s); }
@@ -38,7 +38,7 @@ internal static class ProCon
             // on the block that is always there: FM makes the lists in it once it knows there is something in them
             if (e.name == Icons) { Tip.Add(e, (mouse, _) => Hint(e, mouse)); return; }
             if (_squad != null && _squad.Pointer == e.Pointer) return;
-            _squad = e; _room = _list = null; _where = null; _sv = null; _player = null; _place = null; _set = -1f; _seen = false; _pages = 0;
+            _squad = e; _room = _list = null; _where = null; _sv = null; _player = null; _place = null; _set = -1f; _seen = _told = false; _pages = 0;
             _since = Time.realtimeSinceStartup; _next = _checkAt = 0f;
         }
         catch (Exception x) { Fault(x); }
@@ -69,13 +69,14 @@ internal static class ProCon
         if (_block != all.Pointer) { _block = all.Pointer; Discs.Clear(); _read = -9f; }
         for (int look = 0; look < 2; look++)
         {
-            foreach (var (disc, shortly, sentence) in Discs)
+            for (int i = 0; i < Discs.Count; i++)
             {
+                var (disc, shortly, sentence) = Discs[i];
                 if (disc.panel == null || !disc.worldBound.Contains(at)) continue;
                 var (title, note) = ProConRule.Words(shortly?.text, sentence?.text);
                 if (title == "") return null;
                 var whole = all.worldBound; bool pro = at.x < whole.center.x;      // pros left, cons right
-                return new Tip.Info { Title = title, Note = note, Accent = KeyFindings.Hex(pro ? 0x4FD98Au : 0xFF8A96u), Below = pro ? whole : new Rect(whole.center.x + 8f, whole.y, whole.width / 2f, whole.height) };
+                return new Tip.Info { Rest = i.ToString(), Title = title, Note = note, Accent = KeyFindings.Hex(pro ? 0x4FD98Au : 0xFF8A96u), Below = pro ? whole : new Rect(whole.center.x + 8f, whole.y, whole.width / 2f, whole.height) };
             }
             // FM makes the icons when it has them, and more of them for the next player
             float now = Time.realtimeSinceStartup;
@@ -101,8 +102,13 @@ internal static class ProCon
             if (_list == null)
             {
                 _room = Named(_squad, "OlrSquadRoom", 0); _list = _room == null ? null : Named(_room, "OlrSquadList", 0);
-                if (_list == null) { _next = now + (now - _since < 1.5f ? 0f : 1f); return; }       // nobody to compare with, or not there yet
-                _where = Named(_squad, "selected-pos-text", 0)?.TryCast<TextElement>();
+                if (_list == null)      // nobody to compare with, or not there yet
+                {
+                    // 0.17 had no answer from FM at all, and nothing in the log said so
+                    if (!_told && now - _since > 3f) { _told = true; Note(_room == null ? "squad list: its place isn't there" : _room.hierarchy.childCount == 0 ? "squad list: FM hasn't answered" : "squad list: FM has nobody to compare with"); }
+                    _next = now + (now - _since < 1.5f ? 0f : 1f); return;
+                }
+                _where = Named(_squad, "OlrSquadPlace", 0)?.TryCast<TextElement>();
             }
             if (_list.panel == null) { _list = null; _set = -1f; return; }
             float high = ProConRule.Height(_room.layout.height);
@@ -132,7 +138,7 @@ internal static class ProCon
         float view = _sv.layout.height, whole = _sv.contentContainer.layout.height;
         if (float.IsNaN(view) || view < 1 || whole < 1) { _seen = now - _since > 3f; return; }
         var rows = new List<VisualElement>(); All(_list, "OlrSquadRow", 0, rows);
-        if (rows.Count == 0) { _seen = now - _since > 3f; return; }
+        if (rows.Count == 0) { _seen = now - _since > 3f; if (_seen) Note($"squad list: no rows, {view:0} high"); return; }
         float y = _sv.scrollOffset.y, most = Math.Max(0f, whole - view);
         foreach (var r in rows)
         {
