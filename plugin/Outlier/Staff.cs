@@ -397,7 +397,7 @@ internal static class Staff
 
         if (loading || rd.Clubs.Count == 0)
         {
-            if (loading) Loader.Wait(_root, "Reading every club's staff…", 220f, false);
+            if (loading) Loader.Wait(_root, "Reading every club's staff…", 180f, false);
             else Lbl(_root, "FM gave no clubs for this league.", 12.5f, Muted).style.marginTop = 14;
             Content(false);
             return;

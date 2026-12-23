@@ -49,7 +49,7 @@ internal static class Clubs
             M("Renzo", "Renzo", "f_renzo", 7, AMC | L, ML, 8.1, 76, "Key passes", 99, 2), M("Jos\u00e9 Amorim", "Amorim", "f_amorim", 9, ST, ST, 7.5, 62, "xA", 99, a: 1) };
         f.Played11 = new Eleven { Known = true, Said = "Beat FC Utrecht 2 - 0, 18 Sep", InShape = "5-2-2-1", OutShape = "5-4-1" }; f.Played11.Men.AddRange(men);
         f.Home = true; f.Links = false;
-        f.Expected = new Eleven { Known = true, InShape = "5-2-2-1", OutShape = "5-4-1" }; f.Expected.Men.AddRange(men.Select(m => { var c = M(m.P.Name, m.Shirt, (string)m.P.Ref, m.No, m.In, m.Out, double.NaN, m.Score, m.Best, m.Pct); return c; }));
+        f.Expected = new Eleven { Known = true, Average = true, Said = f.Expected.Said, InShape = "5-2-2-1", OutShape = "5-4-1" }; f.Expected.Men.AddRange(men.Select(m => { var c = M(m.P.Name, m.Shirt, (string)m.P.Ref, m.No, m.In, m.Out, m.P.Name == "Jasper Willems" ? double.NaN : 6.61 + m.No % 9 * 0.17, m.Score, m.Best, m.Pct); return c; }));
         f.News.AddRange(new[] { new Story { Title = "Roda JC Kerkrade favourites for FC Groningen clash", Age = "1d ago" }, new Story { Title = "Davidson turns heads for Roda JC Kerkrade B", Age = "19h ago" }, new Story { Title = "Sell-out expected for Roda JC Kerkrade match against the champions of last season", Age = "1d ago" } }); f.News[0].Opens = true;
         f.Honours.AddRange(Honours()); f.Seasons.AddRange(Seasons());
         f.In.AddRange(new[] { V("Nicol\u00f2 Capobianco", "t_capob", "Inter", "c_inter", "\u00a367M"), V("Cristi\u00e1n C\u00e1ceres", "t_caceres", "San Lorenzo", "c_slo", "\u00a314M"), V("Sergio Misffut", "t_misf", "CCF", "c_ccf", "\u00a35.75M") });

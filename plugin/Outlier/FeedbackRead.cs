@@ -22,7 +22,8 @@ internal sealed class FeedbackRead
     private readonly ClubAsk _a = new("feedback");
     private readonly TypedValue _team;
     private readonly float _open;
-    private float _doneAt;
+    private float _doneAt, _still, _settledAt = -1f;
+    private int _seen = -1;
     private bool _over;
     // the supporters' grade as FM gives it, for the log: that their scale runs from 0 (the best) to 9 has not been seen in game
     private double _fansRaw = double.NaN;
@@ -47,6 +48,7 @@ internal sealed class FeedbackRead
     private static ClubAsk.Place With(params (string, TypedValue)[] more) => ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true, null, more);
 
     internal int Version => _a.Version;
+    internal bool Over => _over;
     internal int Asks => _a.Count;
     internal string Missing => _a.Missing;
     internal string Scale_ => $"supporters {(double.IsNaN(_fansRaw) ? "-" : _fansRaw.ToString("0"))}: \"{F.Fans.Text}\"";
@@ -59,6 +61,10 @@ internal sealed class FeedbackRead
         if (!Complete)
         {
             if (!_a.Settled(now, F.Board.Known && (F.Fans.Known || now - _open > 1f), 1.6f)) return;
+            // the answers to what its lists hold come after them: the tab is changed for the new reading once those have stopped
+            if (_seen != _a.Version) { _seen = _a.Version; _still = now; }
+            if (_settledAt < 0) _settledAt = now;
+            if (!_a.AllIn && now - _still < 0.3f && now - _settledAt < 2f) return;
             Complete = true; _doneAt = now;
         }
         // what FM had to look up comes later; then nothing of FM's is listened to any more

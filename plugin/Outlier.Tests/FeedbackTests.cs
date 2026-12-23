@@ -92,6 +92,51 @@ public class FeedbackPagesTests
     }
 }
 
+public class FeedbackTurnTests
+{
+    private static int Turned(FeedbackTurn t, int frames, int button, params string[] shown) => Enumerable.Range(0, frames).Count(_ => t.Look(shown.ToList(), button));
+
+    // 0.12.0 changed tab every frame while FM showed both
+    [Theory, InlineData("A", "B"), InlineData("B", "A")]
+    public void One_turn_while_FM_shows_the_old_part_beside_the_new(string first, string second)
+    {
+        var t = new FeedbackTurn();
+        Assert.Equal(1, Turned(t, 5, 0, "A")); Assert.Equal("A", t.On);
+        Assert.Equal(0, Turned(t, 5, 1, "A"));                       // a button not seen before: FM's part is waited for
+        Assert.Equal(1, Turned(t, 30, 1, first, second)); Assert.Equal("B", t.On);
+        Assert.Equal(0, Turned(t, 30, 1, "B")); Assert.Equal("B", t.On);
+    }
+
+    [Fact]
+    public void A_button_seen_before_turns_at_once_and_only_once()
+    {
+        var t = new FeedbackTurn();
+        Turned(t, 3, 0, "A"); Turned(t, 3, 1, "A", "B"); Turned(t, 3, 1, "B");
+        Assert.True(t.Look(new() { "B" }, 0)); Assert.True(t.ByButton); Assert.Equal("A", t.On);
+        Assert.Equal(0, Turned(t, 20, 0, "B") + Turned(t, 20, 0, "A", "B") + Turned(t, 20, 0, "A")); Assert.Equal("A", t.On);
+        Assert.Equal(0, Turned(t, 5, 0)); Assert.Equal("A", t.On);   // none on show for a moment
+    }
+
+    [Fact]
+    public void Quick_clicks_end_on_the_last_tab()
+    {
+        var t = new FeedbackTurn();
+        Turned(t, 3, 0, "A"); Turned(t, 2, 1, "A"); Turned(t, 2, 2, "A");
+        Turned(t, 3, 2, "A", "B"); Turned(t, 3, 2, "B"); Turned(t, 3, 2, "B", "C"); Turned(t, 9, 2, "C");
+        Assert.Equal("C", t.On);
+        Turned(t, 3, 1, "C"); Turned(t, 3, 1, "B", "C"); Turned(t, 3, 1, "B"); Assert.Equal("B", t.On);
+        Assert.True(t.Look(new() { "B" }, 2)); Assert.Equal("C", t.On);
+    }
+
+    [Fact]
+    public void A_new_page_begins_afresh_but_keeps_the_buttons()
+    {
+        var t = new FeedbackTurn();
+        Turned(t, 3, 0, "A"); Turned(t, 3, 1, "B"); t.Leave();
+        Assert.True(t.Look(new() { "A" }, 0)); Assert.True(t.Look(new() { "A" }, 1)); Assert.Equal("B", t.On);
+    }
+}
+
 public class FeedbackRuleTests
 {
     [Fact]
