@@ -119,7 +119,7 @@ public class LastMatchTests
     [Fact]
     public void The_pop_up_says_who_it_shows()
     {
-        Assert.Equal("The eleven with most minutes together.", LastMatchPlan.Eleven("The team shown is the eleven players who played the most minutes together in the match."));
+        Assert.Equal("We attack to the right. The eleven with most minutes together.", LastMatchPlan.Eleven("The team shown is the eleven players who played the most minutes together in the match."));
         Assert.Equal("Something else.", LastMatchPlan.Eleven("Something else."));
     }
 }

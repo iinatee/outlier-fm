@@ -72,6 +72,7 @@ def insights(ctx):
 
 
 # ---------------------------------------------------------------- the first contacts' pop-up
+BARE = dict(width=None, height=None, border_top_width=0.0, border_bottom_width=0.0, border_left_width=0.0, border_right_width=0.0)
 POP = (14, 6)                                                                   # of FM's 82: 1,132 x 476; FM's was 12 x 8
 
 
@@ -96,8 +97,8 @@ def contacts_card(ctx):
     when = _only((k for k in t.children(up(kind)) if k != kind), 'its season')
     for r, name in ((main, 'olr-sp-main'), (pop, 'olr-sp-pop'), (kind, 'olr-sp-type'), (when, 'olr-sp-when'), (bar, 'olr-sp-bar'), (by, 'olr-sp-by'), (column, 'olr-sp-words')): _set(t, r, name=name)
     r = main
-    while up(r) in t.refs and t.sd(t.refs[up(r)]) and _kind(t, up(r)) == 'VisualElement': r = up(r); css.put(r, **FILL)
-    css.put(main, **dict(FILL, height=None, padding_top=HOLD, padding_bottom=4.0, padding_left=HOLD, padding_right=HOLD))
+    while _kind(t, up(r)) != 'UXML': r = up(r); css.put(r, **dict(FILL, **BARE))
+    css.put(main, **dict(FILL, **BARE) | dict(padding_top=HOLD, padding_bottom=4.0, padding_left=HOLD, padding_right=HOLD))
     css.put(left, width=270.0, margin_right=18.0, padding_bottom=0.0, flex_shrink=0, overflow='hidden')
     rule = _box(t, main, [], 'olr-sp-rule', 1812100001, t.children(main).index(seen)); css.put(rule, width=1.0, align_self='stretch', flex_shrink=0, background_color=SOFT)
     css.put(seen, **dict(FILL, margin_left=18.0)); css.put(inner, **FILL); css.put(pop, **dict(FILL, width=None, height=None)); css.put(image, height=386.0)

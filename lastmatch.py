@@ -9,7 +9,7 @@ FM's own arrangement. Imported in patches.py."""
 from engine import GAMEWORLD, TILE_LAYOUTS, Tree, Unused, patch
 from negotiation import _box, _copy, _kind, _move, _parent
 from pitch import PROPS, Inline
-from popup import Unexpected, _cut, _data, _dress, _only, _open, _set
+from popup import Unexpected, _cut, _data, _dress, _only, _open, _set, _shown
 
 UID = 1812000001
 LAYOUT = 'DataHubLastMatchKeyFindingsGridComposition-Large'
@@ -243,6 +243,7 @@ def pass_card(ctx):
     _move(t, side, both, 0); css.put(side, width=None); css.put(pick, width=LIST, flex_basis=None, flex_grow=0, flex_shrink=0, margin_right=0.0, margin_left=20.0)
     b.name(pick, 'olr-lm-list'); b.name(title, 'olr-lm-bar')
     clear, every = [r for r in t.refs if ((t.refs[r].get('data') or {}).get('m_TemplateAlias') or '') == 'button-secondary']
+    css.put(_parent(t, _only(_shown(t, 'Summary'), 'its heading')), margin_top=18.0, margin_bottom=8.0)
     row = _parent(t, clear)
     if _parent(t, every) != row: raise Unexpected('buttons apart')
     _move(t, every, row, 0); b.name(row, 'olr-lm-both'); css.put(row, height=22.0, margin_top=6.0, flex_shrink=0, align_items='center')

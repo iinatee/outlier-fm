@@ -307,7 +307,7 @@ internal static class LastMatch
     {
         if (g.Foot == null) return "";
         if (g.Kind == "avg") return "Where each of the eleven stood on average.";
-        if (g.Kind == "passpop") return "We attack to the right. " + LastMatchPlan.Eleven(Dump.Plain(g.Fm?.text ?? ""));
+        if (g.Kind == "passpop") return LastMatchPlan.Eleven(Dump.Plain(g.Fm?.text ?? ""));
         if (g.Kind == "zones") return "How much of the match was played in each third, and by whom.";
         if (g.Kind == "heat")
         {
