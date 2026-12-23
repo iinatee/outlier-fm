@@ -47,7 +47,7 @@ internal static class RecruitOffers
     private static float _readAt = -100f, _wantAt = -1f, _seenAt = -100f;
     private static float _retryAt;
     private static bool _stale, _seen, _again, _moved;             // _moved: something is known to have changed since it was read
-    private static int _notes, _voids;
+    private static int _notes, _voids, _faults;
 
     internal static int Version { get; private set; }              // what the pages say of the offers has changed
     internal static bool In => _deals != null;
@@ -56,13 +56,16 @@ internal static class RecruitOffers
     // An answer is given to one of FM's own offers. While they are being read again it isn't certain that each button still has the one it
     // is drawn beside, so none can be pressed for that moment (FmButton)
     internal static bool Unsure => Behind || _next != null;
+    internal static readonly AnswerLock Lock = new();
+    // An answer has gone to FM: what it says of the offers next is for the log
+    internal static void Pressed(float now, string what) { Lock.Pressed(now); _notes = Math.Min(_notes, 9); Note(what); }
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("offers: " + s); }
 
     internal static void NewSave() { End(); _deals = null; _purse = null; _says = ""; _readAt = -100f; _wantAt = -1f; _retryAt = 0f; _voids = 0; _stale = _seen = _again = _moved = false; Version++; }
     internal static void End() { _next?.A.End(); _live?.A.End(); _next = _live = null; }
     internal static void Stale() => _stale = true;
-    internal static void Failed(float now) { End(); _retryAt = now + 30f; }
+    internal static void Failed(float now, string why) { End(); _retryAt = ++_faults > ClubStage.MaxFaults ? float.MaxValue : now + 10f * _faults; Note($"a fault: {why}"); }
     internal static void Changed(float at) { _moved = true; Want(at); }
     private static void Want(float at) { if (_wantAt < 0 || at < _wantAt) _wantAt = at; }
 
@@ -84,7 +87,7 @@ internal static class RecruitOffers
         if (_live is not { } l) return;
         if (!l.A.Empty) l.A.Pump(Idle.ForPage(1));
         if (_again) { _again = false; _alarm = true; Changed(Math.Max(now, l.From + Between)); }
-        if (l.A.Version != l.Seen) Say(l);
+        if (l.A.Version != l.Seen) Say(l, now);
         if (now - _seenAt > 1f && (l.A.AllIn || now - l.At > Stay)) { l.A.End(); _live = null; }
     }
 
@@ -229,10 +232,10 @@ internal static class RecruitOffers
             if (_voids <= 3) Note("FM said nothing about the offers: asked again");
             return;
         }
-        _voids = 0; _moved = _wantAt >= 0;                         // changed again while it was read
+        _voids = _faults = 0; _moved = _wantAt >= 0;                         // changed again while it was read
         _live?.A.End(); _live = r;
         bool first = _deals == null; int was = Version;
-        Say(r);
+        Say(r, now);
         if (_alarm && ++_alarms == 3) Note("FM's lists come again with nothing new in them: only how many there are is gone by");
         if (Version != was) _alarms = 0;
         _alarm = false;
@@ -246,12 +249,13 @@ internal static class RecruitOffers
         }
     }
 
-    private static void Say(Reading r)
+    private static void Say(Reading r, float now)
     {
         r.Seen = r.A.Version;
         var l = OfferRule.From(r.All, r.Us, r.Purse, i => Lists[i].Loan);
         string says = OfferRule.Says(l, r.Purse);
         bool same = _deals != null && says == _says;
+        if (_deals != null && !same && !_deals.Select(d => (d.Id, d.Ref, d.In)).SequenceEqual(l.Select(d => (d.Id, d.Ref, d.In)))) Lock.Moved(now);
         _deals = l; _purse = r.Purse; _says = says;
         if (!same) Version++;
     }

@@ -147,7 +147,7 @@ internal static class RecruitPages
         try
         {
             if (s != null) ToFm(s, "left to FM");
-            if (_broken) Off(); else if (s == null) { _next?.End(); _next = null; RecruitOffers.Failed(Time.realtimeSinceStartup); _retryAt = Time.realtimeSinceStartup + 30f; }
+            if (_broken) Off(); else if (s == null) { _next?.End(); _next = null; _retryAt = Time.realtimeSinceStartup + 30f; }
         }
         catch { }
         Out.Line($"recruit: {(_broken ? "off for this session" : "a fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
@@ -272,7 +272,8 @@ internal static class RecruitPages
     {
         bool open = false;
         foreach (var s in Slots_) open |= Up(s);
-        RecruitOffers.Step(now, Up(Deals));
+        // a fault in one of the two readings leaves the other be
+        try { RecruitOffers.Step(now, Up(Deals)); } catch (Exception e) { RecruitOffers.Failed(now, $"{Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }
         if (_offers != RecruitOffers.Version) { _offers = RecruitOffers.Version; Offers(); }
         _own?.After(now);
         if (!RecruitStore.Broken) When.See(now, RecruitStore.Version, RecruitStore.Waiting);
@@ -420,7 +421,8 @@ internal static class RecruitPages
     {
         int nm = League.Measures.Length;
         void None(string why) { p.NoData = why; _fig = null; _change++; }
-        if (float.IsNaN(_fig[nm]) || float.IsNaN(_fig[nm + 1])) { if (now - _figAt > 4f) None("No match figures"); return; }
+        if (!ScoreRule.Had(_fig) && now - _figAt < 4f) return;
+        if (float.IsNaN(_fig[nm]) || float.IsNaN(_fig[nm + 1])) { None("No match figures"); return; }
         var v = League.Trusted(_fig);
         var t = Hover.Template(v);
         float mins = v[nm + 1];

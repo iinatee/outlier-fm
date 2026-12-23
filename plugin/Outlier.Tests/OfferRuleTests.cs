@@ -226,4 +226,22 @@ public class OfferRuleTests
         Assert.True(keys.Count > 3);
         Assert.Single(keys.Select(Say).Distinct());
     }
+
+    // A double click on Accept: one answer goes to FM, and none to the offer that moves up into its place
+    [Fact]
+    public void A_second_press_is_not_passed_on()
+    {
+        var l = new AnswerLock();
+        Assert.False(l.Shut(10f, false)); Assert.True(l.Shut(10f, true));      // while the offers are being read again
+        Assert.False(l.Down(10f, true));
+        Assert.True(l.Down(10f, false)); Assert.False(l.Shut(10.05f, false));  // held down: not hidden, or the first press would be lost
+        Assert.False(l.Down(10.02f, false));                                   // both presses within one slow frame
+        l.Pressed(10.1f);
+        Assert.True(l.Shut(10.3f, false)); Assert.False(l.Down(10.5f, false));
+        l.Moved(10.6f);                                                        // the list has closed up
+        Assert.True(l.Shut(11.05f, false)); Assert.False(l.Down(11.05f, false));
+        Assert.False(l.Shut(11.15f, false)); Assert.True(l.Down(11.15f, false));
+        l = new AnswerLock(); l.Pressed(5f); l.Moved(5.01f);                   // the later of the two counts
+        Assert.True(l.Shut(5.65f, false)); Assert.False(l.Shut(5.75f, false));
+    }
 }

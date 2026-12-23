@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FM.UI;
+using Il2CppInterop.Runtime;
 using SI.Bindable;
 using SI.Core;
 using SI.UI;
@@ -54,6 +55,7 @@ internal sealed class FmButton
         _bg = Hex(act.Main ? RecruitDraw.Main : 0x202B38u); _hot = Hex(act.Main ? 0x4A76AAu : 0x2B394Au); _edge = Hex(act.Main ? 0x7EA3CCu : 0x56697Fu);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
+        if (act.Cell != "") Once();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
@@ -79,6 +81,19 @@ internal sealed class FmButton
     // The names FM's pages have such a thing under
     private static readonly string[] Player = { "person", "player" };
     private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
+
+    // FM's button sends its answer at every release of the mouse. Heard before FM's button hears it, and passed on; the next is not, for
+    // all the answers on the page (AnswerLock). The holder being hidden stops the mouse from a frame later; this, within the frame
+    private void Once()
+    {
+        Action<PointerDownEvent> down = e => { try { if (e.button == 0 && !RecruitOffers.Lock.Down(Time.realtimeSinceStartup, RecruitOffers.Unsure)) e.StopImmediatePropagation(); } catch { } };
+        Action<ClickEvent> click = e => { try { RecruitOffers.Pressed(Time.realtimeSinceStartup, $"{_act.Text} pressed ({_act.Key}{(_able == true ? "" : ", which FM doesn't allow")})"); } catch { } };
+        var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+        var c = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
+        _keep.Add(down); _keep.Add(click); _keep.Add(d); _keep.Add(c);
+        _holder.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+        _holder.RegisterCallback<ClickEvent>(c, TrickleDown.TrickleDown);
+    }
 
     // FM's part, bound under the page it stands on, with what it is for under FM's name for it. False: FM is still making the page
     private bool Bind()
@@ -107,7 +122,7 @@ internal sealed class FmButton
     internal bool Look(float now)
     {
         if (_holder.panel == null) return false;
-        if (_act.Cell != "" && _shut != RecruitOffers.Unsure) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (_act.Cell != "" && _shut != RecruitOffers.Lock.Shut(now, RecruitOffers.Unsure)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
         if (now < _next) return false;
         if (_at < 0) _at = now;
         try

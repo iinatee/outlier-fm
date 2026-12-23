@@ -128,6 +128,25 @@ internal static class OfferRule
     }
 }
 
+// When FM's answers to an offer (Accept, Negotiate, Stall, Reject) can't be pressed though they are there. A second press of a double click
+// must not send a second answer, nor land on the offer that has moved up into the place of the one just answered. For the rest of the time
+// it is FM that says what can be pressed.
+internal sealed class AnswerLock
+{
+    internal const float AfterPress = 0.7f, AfterMove = 0.5f;            // seconds; Windows takes two presses within 0.5 for a double click
+    private float _until = -1f, _down = -100f;
+    // The mouse goes down on an answer. False: not to be passed on. (An answer isn't shut before it is let go: that would undo the press)
+    internal bool Down(float now, bool unsure)
+    {
+        if (Shut(now, unsure) || now - _down < AfterPress) return false;
+        _down = now;
+        return true;
+    }
+    internal void Pressed(float now) => _until = Math.Max(_until, now + AfterPress);
+    internal void Moved(float now) => _until = Math.Max(_until, now + AfterMove);        // the offers have changed places on the page
+    internal bool Shut(float now, bool unsure) => unsure || now < _until;
+}
+
 // When the reading behind Targets and Scouting is made again. Until 0.13 it was made again once a page was opened and the one there was
 // old: Nathan 23 Dec 04:45 "targets is slow to load" was 42 players from before more leagues were ticked, and 69 in their place 3.4 s
 // later. Now it is made again when what it comes from has changed, before a page is opened.
