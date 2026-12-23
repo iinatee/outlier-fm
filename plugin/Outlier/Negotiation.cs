@@ -544,9 +544,18 @@ internal static class Negotiation
         {
             Awaited.Add((Over, _terms, OverKey, OverDraw));
             // one line, two halves, on a transfer always: the amounts would jump to the middle with the first fee
-            Awaited.Add((AfterFee, _grid, () => _spend.Key + _buying + Halves, box => DealView.Budget(box, _spend, Halves, _spend.Over ? "Over budget by" : _buying ? "Left after this" : "After the sale", SpendTip, Bad, Good)));
-            Awaited.Add((AfterWage, _grid, () => _wages.Key + _buying + _now + Halves, box => DealView.Budget(box, _wages, Halves, !_buying ? "After the sale" : (_wages.Over ? "Over at " : "Left at ") + Pounds(_now), WagesTip, Bad, Good)));
-            Awaited.Add((AfterRest, _grid, () => $"{Halves}", box => DealView.Budget(box, null, Halves, "", null, Bad, Good)));
+            if (_one)
+            {
+                Awaited.Add((AfterFee, _grid, () => _spend.Key + Halves, box => DealView.Budget(box, _spend, DealView.Place.First, Halves, SpendTip, Bad, Good)));
+                Awaited.Add((AfterWage, _grid, () => _wages.Key + Halves, box => DealView.Budget(box, _wages, DealView.Place.Second, Halves, WagesTip, Bad, Good)));
+                Awaited.Add((AfterRest, _grid, () => $"{Halves}", box => DealView.Budget(box, null, DealView.Place.Rest, Halves, null, Bad, Good)));
+            }
+            else
+            {
+                Awaited.Add((AfterFee, _grid, () => _spend.Key + _buying + Halves, box => DealView.Budget(box, _spend, Halves, _spend.Over ? "Over budget by" : _buying ? "Left after this" : "After the sale", SpendTip, Bad, Good)));
+                Awaited.Add((AfterWage, _grid, () => _wages.Key + _buying + _now + Halves, box => DealView.Budget(box, _wages, Halves, !_buying ? "After the sale" : (_wages.Over ? "Over at " : "Left at ") + Pounds(_now), WagesTip, Bad, Good)));
+                Awaited.Add((AfterRest, _grid, () => $"{Halves}", box => DealView.Budget(box, null, Halves, "", null, Bad, Good)));
+            }
         }
         else if (_kind != Kind.Promises)
         {
