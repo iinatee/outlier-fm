@@ -955,7 +955,7 @@ internal static class Hover
         }, keep);
     }
 
-    private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
+    internal static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
     // wide: how wide a name is as FM draws it, where that was measured; else it is estimated, on the wide side

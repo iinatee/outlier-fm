@@ -107,6 +107,7 @@ internal sealed class ClubFacts
     public readonly List<Story> News = new();
     public readonly List<Trophy> Honours = new();
     public bool HonoursIn;                     // FM has said what they won, if only that it is nothing
+    public bool GamesIn, TableIn, NewsIn;      // the same of their matches, the league table and the news: until then none of them is "none"
     public string SeasonOf = "";
     public bool Older, Newer;                  // a season before or after the one shown
     public readonly List<Move> In = new(), Out = new();
@@ -169,6 +170,24 @@ internal static class ClubRead
         double n = all > 0 ? all : chosen;
         m.Rating = n > 0 && n <= 10 ? n : double.NaN;
     }
+
+    // A reading FM left without what it finds by the club's, team's and season's names (Nathan 23 Dec 12:46, on 0.13.0: Roda and FC Groningen
+    // without a match, a table or a team on their match day). It is asked for again.
+    internal static bool Thin(ClubFacts f) => !f.GamesIn && !f.TableIn && f.Played11.Men.Count == 0;
+
+    internal static bool Thin(HistoryFacts f) => !f.HonoursIn && f.Seasons.Count == 0 && f.Bosses.Count == 0;
+
+    // Whether a new reading lacks what the one on show has. It does not take its place then: until 0.13.0 the page of your own club, read
+    // again behind the one shown, went empty that way.
+    internal static bool Less(ClubFacts now, ClubFacts was) =>
+        was.GamesIn && !now.GamesIn || was.TableIn && !now.TableIn || was.HonoursIn && !now.HonoursIn
+        // a new last match may have no team to show; the same one keeps it
+        || was.Played11.Men.Count > 0 && now.Played11.Men.Count == 0 && now.Last.Select(g => g.Day + g.Score).SequenceEqual(was.Last.Select(g => g.Day + g.Score))
+        || was.Seasons.Count > 0 && now.Seasons.Count == 0;
+    // last: it won't be asked for again, so what FM says no more is believed (no table between two seasons), but never an empty reading
+    internal static bool Keep(ClubFacts now, ClubFacts was, bool last) => Less(now, was) && (!last || Thin(now));
+    internal static bool Less(HistoryFacts now, HistoryFacts was) =>
+        was.HonoursIn && !now.HonoursIn || was.Seasons.Count > 0 && now.Seasons.Count == 0 || was.Bosses.Count > 0 && now.Bosses.Count == 0;
 
     // FM's sentence under the heading "Media prediction": the place alone says the same ("Predicted to finish 2nd"), as drawn
     internal static string Foretold(string s) => Regex.Match((s ?? "").Trim(), @"^Predicted to finish (\d+(?:st|nd|rd|th))\.?$") is { Success: true } m ? m.Groups[1].Value : (s ?? "").Trim();

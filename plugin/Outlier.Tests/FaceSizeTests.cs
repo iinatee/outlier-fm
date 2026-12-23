@@ -66,6 +66,10 @@ public class FaceSizeTests
         Assert.Contains(FaceSize.Large, FaceSize.More);
     }
 
+    // 0.13: a badge of 56 was Row's copy, 37 points drawn out over 85
+    [Theory, InlineData(56f), InlineData(38f), InlineData(27f), InlineData(26f), InlineData(58f)]
+    public void WhatIsLargerThanARowIsNotDrawnOutFromASmallerCopy(float size) => Assert.True(FaceSize.At(FaceSize.Kind(size)) >= size);
+
     [Fact]
     public void TheRowsRoomIsThePictureItsSpaceAndTheIcon()
     {

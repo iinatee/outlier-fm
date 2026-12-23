@@ -10,7 +10,7 @@ internal static class Clubs
 {
     internal static IEnumerable<(string, Bx)> Pages(float w = 2257.5f, float h = 859.7f)
     {
-        foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts()) }) { yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
+        foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts { GamesIn = true, TableIn = true, NewsIn = true }), ("unanswered", Unanswered()) }) { yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
         var e = Big(); e.Chosen = true; e.ExpectedIn = true; yield return ("club-expected", ClubPlan.Build(e, w, h));
         // the same places with the ball and without, as Roda's own tactic has them
         var q = Big(); foreach (var o in q.Played11.Men) o.Out = o.In; q.Played11.OutShape = q.Played11.InShape; yield return ("club-same", ClubPlan.Build(q, w, h));
@@ -31,6 +31,7 @@ internal static class Clubs
     {
         var f = new ClubFacts
         {
+            GamesIn = true, TableIn = true, NewsIn = true,
             Club = W("Roda JC Kerkrade", "crest"), Nation = W("Netherlands", "flag"), Founded = "1962", Status = "Professional", Reputation = "Worldwide", Finances = "Rich", Mood = "Fairly Determined",
             Ground = "Parkstad Limburg Stadion", Holds = "19,979", Colour = 0xF2CF1D, Ours = true, League = W("Eredivisie", "i_ed"), Place = "2nd", Media = "Predicted to finish 2nd", Points = 18, Played = 6, Peers = "vs Eredivisie peers",
             HonoursIn = true, SeasonOf = "2033/34", Older = true, InN = 9, InSum = "\u00a3243M", OutN = 58, OutSum = "\u00a3245M", Crowd = "19,412", Tickets = "14,870", Owner = "Enjoying life at the club", Training = "State of the art", Youth = "Superb", Business = "Extensive",
@@ -68,7 +69,7 @@ internal static class Clubs
 
     internal static ClubFacts Small()
     {
-        var f = new ClubFacts { HonoursIn = true, Club = W("Marske"), Nation = W("England"), Founded = "1956", Status = "Amateur", Reputation = "Local", Finances = "Insecure", Ground = "GER Stadium", Holds = "2,500", League = W("Northern Premier League Division One East"), Place = "14th", Points = 1, Played = 1, SeasonOf = "2026/27", InN = 1, InSum = "\u00a30", OutN = 4, OutSum = "\u00a312.5K", Peers = "" };
+        var f = new ClubFacts { GamesIn = true, TableIn = true, NewsIn = true, HonoursIn = true, Club = W("Marske"), Nation = W("England"), Founded = "1956", Status = "Amateur", Reputation = "Local", Finances = "Insecure", Ground = "GER Stadium", Holds = "2,500", League = W("Northern Premier League Division One East"), Place = "14th", Points = 1, Played = 1, SeasonOf = "2026/27", InN = 1, InSum = "\u00a30", OutN = 4, OutSum = "\u00a312.5K", Peers = "" };
         f.Kits[0] = new Kit { Back = 0x111111, Fore = 0x2F7FD6 };
         f.Last.Add(new Game { Opp = W("Stocksbridge Park Steels"), Score = "1 - 1", Comp = W("Northern Premier League"), Result = 0 });
         f.People.Add(new Person { Role = "Manager", P = W("Carl Jarrett"), Player = false, Line = "4-4-2" });
@@ -81,6 +82,16 @@ internal static class Clubs
         Move D(string n, string club, double fee, bool loan = false) => new() { P = W(n), Club = new Named(club), Fee = fee, Loan = loan, Shown = ClubPlan.DealSaid(fee, loan, v => TransferPlan.Money(v, "\u00a3")) };
         f.In.Add(D("Ben Hollis", "", 0));
         f.Out.AddRange(new[] { D("Tom Ashworth", "Gateshead", 12500), D("Lewis Marr", "Spennymoor Town", TransferPlan.Undisclosed), D("Jamie Oduya", "Whitby Town", double.NaN, true), D("Callum Reay", "", 0) });
+        return f;
+    }
+
+    // Roda on their match day in 0.13.0: FM answered what is asked of the club alone, nothing that needs its team or season by name
+    internal static ClubFacts Unanswered()
+    {
+        var f = Big();
+        f.GamesIn = f.TableIn = f.NewsIn = false; f.Media = "Predicted to finish 1st";
+        f.Points = f.Played = double.NaN; f.Last.Clear(); f.Next.Clear(); f.News.Clear(); f.Seasons.Clear(); f.In.Clear(); f.Out.Clear();
+        f.InN = f.OutN = -1; f.InSum = f.OutSum = ""; f.Played11 = new Eleven(); f.Expected = new Eleven { Average = true };
         return f;
     }
 

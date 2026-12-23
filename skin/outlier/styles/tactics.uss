@@ -4,8 +4,17 @@
    A choice is as wide as what is in it: FM puts each in a holder of its own, which no rule of ours reaches in game (0.12.0). So lists
    of choices next to each other have their widths in the templates too. */
 
-/* Out of possession has a colour of its own: for what is set, for headings, and for FM's own buttons next to each other (its names for
-   the colour of the one that is on). In possession, and wherever there is one side, it is theme.uss's */
+/* Each side of the game has a colour of its own: for what is set, for headings, and for FM's own buttons next to each other (its names
+   for the colour of the one that is on). In possession teal (Nathan, 23 Dec), out of it orange-brown. Where there is one side, theme.uss's */
+.olr-in {
+    --olr-side: #22625F;
+    --olr-side-edge: #6DB3AC;
+    --olr-side-word: #9BD8D0;
+    --colours-tactics-base-20: #22625F;
+    --buttons-toggle-active-primary-surface: #22625F;
+    --buttons-toggle-active-primary-hover: #2A716D;
+}
+
 .olr-out {
     --olr-side: #77533A;
     --olr-side-edge: #C29A78;
@@ -146,4 +155,23 @@
 /* Set Pieces: what is in the scroll view fills it */
 .olr-tall .unity-scroll-view__content-container.unity-scroll-view__content-container {
     flex-grow: 1;
+}
+
+/* What opens something on a player's marker: the picture, and the two roles together */
+.olr-press.olr-press.olr-press {
+    border-color: rgba(255, 255, 255, 0);
+    background-color: rgba(255, 255, 255, 0);
+}
+
+.olr-press.olr-press.olr-press:hover {
+    border-color: #FFFFFF;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* The cross in the corner of these cards, nearly as large as the button beside it */
+.olr-own-card #close-button {
+    width: 40px;
+    height: 28px;
+    margin-top: 6px;
+    margin-bottom: -4px;
 }

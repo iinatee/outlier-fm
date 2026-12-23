@@ -1173,7 +1173,7 @@ internal static partial class RecruitData
         Bindings.Key view = default;
         try { view = BindingUtils.GetViewKey(_root); } catch { }
         if (!view.IsValid()) { el.RemoveFromHierarchy(); if (_unbound++ < 40) _bindAgain = true; return false; }   // FM is still making the page
-        var key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrrecruit"));
+        var key = Fm.Child(view, "olrrecruit");
         var name = Fm.Span("person");
         Fm.B.Set(ref key, ref name, m.Src);
         wrapped.Item2?.Bind(ref key);

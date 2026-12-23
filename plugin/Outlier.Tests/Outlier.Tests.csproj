@@ -43,6 +43,7 @@
     <Compile Include="../Outlier/HandRule.cs" Link="Plugin/HandRule.cs" />
     <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
+    <Compile Include="../Outlier/BeneathRule.cs" Link="Plugin/BeneathRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
@@ -82,6 +83,7 @@
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />
     <Compile Include="../Outlier/FeedbackFacts.cs" Link="Plugin/FeedbackFacts.cs" />
+    <Compile Include="../Outlier/FeedbackTactics.cs" Link="Plugin/FeedbackTactics.cs" />
     <Compile Include="../Outlier/FeedbackPlan.cs" Link="Plugin/FeedbackPlan.cs" />
     <Compile Include="../../tools/club-preview/Feedbacks.cs" Link="Plugin/Feedbacks.cs" />
     <Compile Include="../Outlier/ZoneText.cs" Link="Plugin/ZoneText.cs" />

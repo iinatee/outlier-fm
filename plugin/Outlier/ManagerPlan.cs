@@ -149,7 +149,7 @@ internal static class ManagerPlan
             return l;
         }
         string whose = f.Own ? "Your best" : "Their best", since = (f.Led.FirstOrDefault() ?? "").Trim();
-        // what each figure is, in the figure's own colour (Inks)
+        // what each figure is, in their order; the goals' and assists' pictures stand beside the words too (ManagerDraw.Icons)
         var says = new List<string> { "Average rating", "games", "goals" };
         bool assists = f.Eleven.Any(s => s.Assists >= 0), league = assists && f.LeagueAssists;
         if (assists) says.Add(league ? "league assists" : "assists");
@@ -358,19 +358,21 @@ internal static class ManagerPlan
 
     internal const float Disc = 44, NameH = 17, FiguresH = 15, ManH = Disc + 2 + NameH + FiguresH;   // a player: picture, name, figures
 
-    // X: the middle; Y: the top; W: the room for the name; Name: as it fits in that, Fit (1 or a little less) times its size
-    internal readonly record struct Stood(float X, float Y, float W, string Name, float Fit);
+    // X: the middle of the picture; Y: its top; At: the middle of his words under it; Name: as it is written; Fit: its size, of NameSize
+    internal const float NameSize = 12.5f, LeastFit = .84f;
+    internal readonly record struct Stood(float X, float Y, float At, string Name, float Fit);
 
     // Any formation on a pitch w by h, attacking up. Only the lines that have players in the middle take room, spread evenly, so
     // six lines fit as well as four; wing-backs, and wingers with no one between them, stand between two lines. The wide men of
     // a line stand forward of it by the height of the words, and the middle one of three behind it, so neighbours' names and
-    // figures are not beside each other. Each name has the room up to its neighbours' and the edge, the longer of two the more
-    // of it; one that needs more is written with an initial, then smaller. wide: how wide a text is in the name's font. figures: how wide his are.
-    internal static Stood[] Stand(IReadOnlyList<int> spots, IReadOnlyList<string> names, IReadOnlyList<float> figures, float w, float h, Func<string, float> wide)
+    // figures are not beside each other. No name is ever cut (Nathan 23 Dec 00:32; his 0.13 picture had "Christopher Bonsu B..." at the
+    // touchline): the words move aside under the picture into the room there is (ClubPlan.Write), then the names of that height
+    // are written a little smaller, and only then has the longest an initial. figures: how wide each man's are.
+    internal static Stood[] Stand(IReadOnlyList<int> spots, IReadOnlyList<string> names, IReadOnlyList<float> figures, float w, float h)
     {
         int n = spots.Count;
         var at = spots.Select(Spots.Line).Select(l => l.Row < 0 ? (Row: 4, Side: 0) : l).ToArray();
-        const float words = NameH + FiguresH + 2, low = 8, edge = 5, apart = 8;
+        const float words = NameH + FiguresH + 2, low = 8;
         bool Middle(int row) => at.Any(a => a.Row == row && (a.Side == 0 || row == 6));
         bool Wings(int row) => at.Any(a => a.Row == row && a.Side != 0 && row != 6);
         var rows = at.Select(a => a.Row).Where(r => r != 2).Append(0).Append(1).Distinct().OrderBy(r => r).ToList();
@@ -392,7 +394,7 @@ internal static class ManagerPlan
             float SideOf(int i) => row == 6 && at[i].Side != 0 ? at[i].Side : (spots[i] & Spots.LeftOf) != 0 ? -1 : (spots[i] & Spots.RightOf) != 0 ? 1 : 0;
             var mid = line.Where(i => at[i].Side == 0 || row == 6).OrderBy(SideOf).ToList();
             var wing = line.Where(i => at[i].Side != 0 && row != 6).ToList();
-            float across = mid.Count <= 1 ? 0 : mid.Count == 2 ? (wing.Count > 0 ? .27f : .32f) : mid.Count == 3 ? (wing.Count > 0 ? .2f : .26f) : .7f / (mid.Count - 1);
+            float across = mid.Count <= 1 ? 0 : mid.Count == 2 ? (wing.Count > 0 ? .27f : .32f) : mid.Count == 3 ? (wing.Count > 0 ? .17f : .26f) : .7f / (mid.Count - 1);
             for (int k = 0; k < mid.Count; k++)
             {
                 int i = mid[k];
@@ -407,34 +409,16 @@ internal static class ManagerPlan
                 y[i] = row == 2 ? Down(1) - Math.Max(ManH + 1, Math.Min(gap * .62f, ManH + 16)) : lines.Contains(row) ? Down(row) - words : Down(row);
             }
         }
-        var need = new float[n]; var most = new float[n];
-        for (int i = 0; i < n; i++) { need[i] = Math.Max(wide(names[i]), figures[i]); most[i] = 2 * (Math.Min(x[i], w - x[i]) - edge); }
-        for (int i = 0; i < n; i++)
-            for (int j = 0; j < n; j++)
-            {
-                if (i == j) continue;
-                float dx = Math.Abs(x[i] - x[j]), dy = y[j] - y[i];
-                if (i < j && Math.Abs(dy) < words)
-                {
-                    // their words are side by side: a and b are what each may have
-                    float both = 2 * (dx - apart / 2), a = Math.Min(need[i], most[i]), b = Math.Min(need[j], most[j]);
-                    if (a + b > both)
-                    {
-                        if (a <= b) { a = Math.Min(a, both / 2); b = both - a; } else { b = Math.Min(b, both / 2); a = both - b; }
-                        most[i] = Math.Min(most[i], a); most[j] = Math.Min(most[j], b);
-                    }
-                }
-                // his words beside the other's picture
-                if (dy > 2 && dy < ManH) most[i] = Math.Min(most[i], 2 * (dx - Disc / 2 - apart / 2));
-            }
-        var o = new Stood[n];
-        for (int i = 0; i < n; i++)
+        var o = Enumerable.Range(0, n).Select(i => new ClubPlan.Stood(x[i], y[i], x[i], 1)).ToArray();
+        var said = names.ToArray(); var much = new int[n];
+        while (true)
         {
-            string name = names[i];
-            for (int k = 0; k < 3 && wide(name) > most[i]; k++) name = Short(names[i], k);
-            o[i] = new(x[i], y[i], most[i], name, Math.Clamp(most[i] / wide(name), .84f, 1f));
+            ClubPlan.Write(o, said, w, Disc, NameH + FiguresH, 0, figures, 0, NameSize);
+            int longest = Enumerable.Range(0, n).Where(i => o[i].Fit < LeastFit - .001f && much[i] < 3 && Short(names[i], 0) != names[i]).OrderByDescending(i => ClubPlan.NameWide(said[i])).DefaultIfEmpty(-1).First();
+            if (longest < 0) break;
+            said[longest] = Short(names[longest], much[longest]++);
         }
-        return o;
+        return o.Select((a, i) => new Stood(a.X, a.Y, a.At, said[i], a.Fit)).ToArray();
     }
 
     // "Christopher Bonsu Baah": "C. Bonsu Baah", then "C. Baah", then "Baah". A name of one word stays.

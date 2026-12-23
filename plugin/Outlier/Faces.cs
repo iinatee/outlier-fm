@@ -436,7 +436,7 @@ internal static class Faces
             el.style.width = Large; el.style.height = Large;
             PlayerIcon.Stash(s.El.panel).Add(el);
             Bindings.Key key;
-            if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrface"));
+            if (view.IsValid()) key = Fm.Child(view, "olrface");
             else { var span = Fm.Span("olrface" + (++_seq)); key = Fm.B.Create(ref span); }
             var pspan = Fm.Span("person");
             Fm.B.Set(ref key, ref pspan, Fm.AsTyped(who));
