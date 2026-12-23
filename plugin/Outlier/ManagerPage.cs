@@ -195,6 +195,7 @@ internal static class ManagerPage
 
         private readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> _handles = new();
         private readonly Queue<Action> _ask = new();
+        private readonly Queue<Action> _slow = new();   // the many asks for the eleven's assists: only once nothing else waits
         private readonly Answers _core = new("managerpage"), _more = new("managerpage.more");
         private readonly List<object> _keep = new();
         private readonly Dictionary<string, int> _lists = new();
@@ -217,14 +218,15 @@ internal static class ManagerPage
         }
 
         // What it says stays; FM is no longer listened to.
-        public void Close() { Closed = true; Fm.Release(_handles); _ask.Clear(); }
+        public void Close() { Closed = true; Fm.Release(_handles); _ask.Clear(); _slow.Clear(); }
 
         // The facts to draw from: this reading's once it is in, else an earlier one's.
         public Man Shown => Before != null && MoreAt < 0 ? Before : CoreAt >= 0 ? this : null;
 
         private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, bool scoped = true) => Ask(from, path, sink, count, () => scoped ? _scope : default);
         private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, Bindings.Key scope) => Ask(from, path, sink, count, () => scope);
-        private void Ask(TypedValue from, string path, Action<TypedValue> sink, Answers count, Func<Bindings.Key> scope)
+        private void Slow(TypedValue from, string path, Action<TypedValue> sink, Answers count) => Ask(from, path, sink, count, () => default, _slow);
+        private void Ask(TypedValue from, string path, Action<TypedValue> sink, Answers count, Func<Bindings.Key> scope, Queue<Action> queue = null)
         {
             string kind = path;
             count?.Sent(kind);
@@ -234,9 +236,9 @@ internal static class ManagerPage
                 if (first) { first = false; count?.In(kind); }
                 if (v == null || Closed) return;
                 try { sink(v); } catch (Exception e) { Note($"{path}: {Hover.FirstLine(e.Message)}"); }
-                Version++;
+                if (queue == null) Version++;   // the slow ones are looked at when they are all there (Pasts)
             }
-            _ask.Enqueue(() =>
+            (queue ?? _ask).Enqueue(() =>
             {
                 try { _handles.Add(Fm.Request(from, path, Came, scope())); }
                 catch (Exception e) { if (first) { first = false; count?.In(kind); } Note($"{path} not asked: {Hover.FirstLine(e.Message)}"); }
@@ -289,6 +291,7 @@ internal static class ManagerPage
             // up on the job before FM had said it), so it counts from the last of them.
             if (!_attrs && (_job != null || _ask.Count == 0 && now - _askedAt > 0.3f)) Abilities();
             if (_ask.Count > 0 || !_attrs) return;
+            if (_slow.Count > 0 && Idle.Take(now, out long stop)) do _slow.Dequeue()(); while (_slow.Count > 0 && Stopwatch.GetTimestamp() < stop);
             if (CoreAt < 0)
             {
                 bool enough = F.Text("Name") != "" && (F.Coaching.Count > 0 && F.Coaching.All(a => a.Name != "") || now - OpenedAt > 0.4f);
@@ -299,6 +302,7 @@ internal static class ManagerPage
             }
             if (!_moreAsked) { _moreAsked = true; More(); return; }
             if (_best != null && F.Eleven == null && _men == null && _best.Settled(now, false, 6f)) TeamDone(now);
+            else if (_men != null && _past == null) Histories(now);   // in a frame of its own
             Pasts(now);
             if (MoreAt < 0 && _more.Settled(now, now - CoreAt > 0.25f, MoreCap))
             {
@@ -331,7 +335,7 @@ internal static class ManagerPage
                 if (id == "" || F.Text("UniqueId") == id) return;
                 F.T["UniqueId"] = id;
                 Before = Men.LastOrDefault(m => m != this && !m.Old && m.MoreAt >= 0 && m.F.Text("UniqueId") == id);
-                if (Before?.F.Eleven != null) { F.Eleven = Before.F.Eleven; F.Led = Before.F.Led; }
+                if (Before?.F.Eleven != null) { F.Eleven = Before.F.Eleven; F.Led = Before.F.Led; F.LeagueAssists = Before.F.LeagueAssists; }
             }, _core);
             foreach (var flag in Flags)
                 Req(Src, flag, v =>
@@ -603,23 +607,25 @@ internal static class ManagerPage
             }
             _men = men; F.Led = led;
             Note($"best eleven: {men.Count} men {string.Join(" ", led)}, of {_picks.Count} picks{(_whole ? ", FM's own for the club" : "")}, {(now - _bestAt) * 1000:0} ms; not answered: {_best.Missing()}");
-            Histories(now);
         }
 
-        // Their assists, which FM's best elevens don't have: from each man's own history, the list on FM's career page (a line for each
-        // season at each club; it needs nothing beside the player). FM may write this season there only once it is over, so what he
-        // has done in it is asked too. The eleven waits for them a moment at most, and is drawn again with any that come later.
-        private sealed class Past { public Star Man; public double Games, Goals; public readonly List<(string[] Team, Spell Of)> Lines = new(); public readonly Spell Now = new(); public string Club = ""; }
+        // Their assists, which FM's best elevens don't have: from each man's own career, the seasons on FM's Career Stats page (they
+        // need nothing beside the player). Its lines count league games, the table under them every kind of competition, so both are
+        // read, of the seasons at these clubs only. (0.10.23 read the profile's short list, which has league games alone, and gave up
+        // before FM had answered: nobody got any.)
+        private sealed class Past { public Star Man; public double Games, Goals; public readonly List<Spell> Lines = new(); public readonly Spell Now = new(); public readonly List<Stay> Stays = new(); public string Club = ""; public int All; }
+        private sealed class Stay { public string Years = ""; public double Games = double.NaN, Assists = double.NaN; }
         private readonly HashSet<string> _clubs = new(StringComparer.OrdinalIgnoreCase);   // the clubs the eleven is of, by their names and their teams'
         private readonly List<Past> _pasts = new();
         private List<Star> _men;
         private Answers _past;
-        private float _pastAt, _pastNext;
-        private int _pastSeen, _pastTold;
+        private float _pastAt, _pastLast, _pastStill, _pastNext;
+        private int _pastGot, _pastSeen, _pastTold;
+        private const float ElevenWait = 0.8f, PastQuiet = 0.6f, PastCap = 10f;
 
         private void Histories(float now)
         {
-            _past = new Answers("managerpage.assists"); _pastAt = now; _pasts.Clear();
+            _past = new Answers("managerpage.assists"); _pastAt = _pastLast = now; _pastStill = 0; _pastGot = 0; _pastSeen = -1; _pasts.Clear();
             int season = F.Today.Month >= 7 ? F.Today.Year : F.Today.Year - 1;
             foreach (var man in _men)
             {
@@ -628,33 +634,73 @@ internal static class ManagerPage
                 var p = new Past { Man = man, Games = man.Games, Goals = man.Goals }; _pasts.Add(p);
                 p.Now.Year = season;
                 bool have = false;
-                Req(who, "HistorySummaryByTeam", v =>
+                Slow(who, "CareerStatsPerSeason", v =>
                 {
                     var l = Fm.AsList(v);
                     if (l == null || have || Fm.N(l) == 0) return;
                     have = true;
+                    p.All = Fm.N(l);
                     Rows(l, 60, row =>
                     {
-                        var line = new Spell(); var team = new string[2]; bool asked = false; p.Lines.Add((team, line));
-                        void Is(int i, string s)
+                        var s = new Spell(); bool ours = false, asked = false;
+                        void Go()
                         {
-                            team[i] = s;
-                            if (asked || !_clubs.Contains(s)) return;
-                            asked = true;   // only of the lines of these clubs
-                            Req(row, "SeasonYearLong", x => { string s_ = Str(x); int y = SeasonStart(s_); if (y > 0) { line.Year = y; line.Sure = s_.Contains('/') || s_.Contains('-'); } }, _past, false);
-                            Req(row, "SeasonYear", x => { int y = SeasonStart(Str(x)); if (y > 0 && line.Year == 0) line.Year = y; }, null, false);
-                            Req(row, "Appearances", x => line.Games = Count(x), _past, false);
-                            Req(row, "Goals", x => line.Goals = Count(x), _past, false);
-                            Req(row, "Assists", x => line.Assists = Count(x), _past, false);
+                            if (asked || !ours || s.Year < F.Began.Year) return;
+                            asked = true;
+                            p.Lines.Add(s);
+                            Slow(row, "Appearances", x => s.LeagueGames = Count(x), _past);
+                            Slow(row, "Goals", x => s.LeagueGoals = Count(x), _past);
+                            Slow(row, "SeasonStatLeagueOnly.Assists", x => s.LeagueAssists = Count(x), _past);
+                            bool rows = false;
+                            Slow(row, "SeasonStats", x =>
+                            {
+                                var kinds = Fm.AsList(x);
+                                if (kinds == null || rows || Fm.N(kinds) == 0) return;
+                                rows = true;
+                                Rows(kinds, 12, kind =>
+                                {
+                                    var c = new Comp(); s.Rows.Add(c);
+                                    Slow(kind, "Type", y => c.Kind = Str(y), _past);
+                                    // starts and games from the bench, as FM's own cell has them: "12 (7)"
+                                    Slow(kind, "OverallAppearances.PropertyValue", y => c.Starts = Count(y), _past);
+                                    Slow(kind, "OverallAppearances.Count", y => c.Subs = Count(y), _past);
+                                    Slow(kind, "Goals", y => c.Goals = Count(y), _past);
+                                    Slow(kind, "Assists", y => c.Assists = Count(y), _past);
+                                });
+                            }, _past);
                         }
-                        Req(row, "Team.Name", x => Is(0, Str(x)), _past, false);
-                        Req(row, "Name", x => Is(1, Str(x)), null, false);
+                        Slow(row, "SeasonYearLong", x => { string y = Str(x); s.Year = SeasonStart(y); s.Sure = y.Contains('/') || y.Contains('-'); Go(); }, _past);
+                        Slow(row, "Team.Name", x => { ours |= _clubs.Contains(Str(x)); Go(); }, _past);
+                        Slow(row, "Name", x => { ours |= _clubs.Contains(Str(x)); Go(); }, null);
                     });
-                }, _past, false);
-                Req(who, "Club.Name", x => p.Club = Str(x), null, false);
-                Req(who, "ClubAppearancesThisSeason", x => p.Now.Games = Count(x), null, false);
-                Req(who, "ClubGoalsThisSeason", x => p.Now.Goals = Count(x), null, false);
-                Req(who, "ClubAssistsThisSeason", x => p.Now.Assists = Count(x), null, false);
+                }, _past);
+                // the profile's short list too: it was seen to answer (0.10.23), and is there for a man whose seasons aren't
+                bool stays = false;
+                Slow(who, "HistorySummaryByTeam", v =>
+                {
+                    var l = Fm.AsList(v);
+                    if (l == null || stays || Fm.N(l) == 0) return;
+                    stays = true;
+                    Rows(l, 30, row =>
+                    {
+                        bool asked = false;
+                        void Is(string name)
+                        {
+                            if (asked || !_clubs.Contains(name)) return;
+                            asked = true;
+                            var s = new Stay(); p.Stays.Add(s);
+                            Slow(row, "SeasonYear", x => s.Years = Str(x), _past);
+                            Slow(row, "Appearances", x => s.Games = Count(x), _past);
+                            Slow(row, "Assists", x => s.Assists = Count(x), _past);
+                        }
+                        Slow(row, "Team.Name", x => Is(Str(x)), _past);
+                        Slow(row, "Name", x => Is(Str(x)), null);
+                    });
+                }, _past);
+                Slow(who, "Club.Name", x => p.Club = Str(x), null);
+                Slow(who, "ClubAppearancesThisSeason", x => p.Now.Games = Count(x), null);
+                Slow(who, "ClubGoalsThisSeason", x => p.Now.Goals = Count(x), null);
+                Slow(who, "ClubAssistsThisSeason", x => p.Now.Assists = Count(x), null);
             }
         }
 
@@ -666,21 +712,39 @@ internal static class ManagerPage
             return m.Count == 0 ? double.NaN : m.Sum(x => double.Parse(x.Value, System.Globalization.CultureInfo.InvariantCulture));
         }
 
+        // Read ahead, the eleven waits for all of it. On a page that is open it waits a moment at most, is shown as FM has it, and
+        // gets its assists once, when they are all there.
         private void Pasts(float now)
         {
             if (_men == null || _past == null) return;
-            bool first = F.Eleven == null;
-            if (first ? !_past.Settled(now, now - _pastAt > 0.1f, 0.8f) : _pastSeen == _past.Got || now < _pastNext) return;
+            // a frame FM was busy in counts as one frame: answers come between frames, not during them
+            _pastStill = _past.Got != _pastGot || _slow.Count > 0 ? 0 : _pastStill + Math.Min(now - _pastLast, Answers.Frame);
+            _pastGot = _past.Got; _pastLast = now;
+            bool done = _slow.Count == 0 && (_past.AllIn || _pastStill > PastQuiet) || now - _pastAt > PastCap;
+            if (!done)
+            {
+                if (F.Eleven == null && !Early && now - _pastAt > ElevenWait) { F.Eleven = _men; Version++; }
+                return;
+            }
+            if (_pastSeen == _past.Got || now < _pastNext) return;
             _pastSeen = _past.Got; _pastNext = now + 0.3f;
             var said = new List<string>();
+            Add(_pasts.SelectMany(p => p.Lines).ToList());
             foreach (var p in _pasts)
             {
                 p.Man.Games = p.Games; p.Man.Goals = p.Goals;
-                said.Add(Assist(p.Man, p.Lines.Where(l => l.Team.Any(s => s != null && _clubs.Contains(s))).Select(l => l.Of).ToList(), _clubs.Contains(p.Club) ? p.Now : null, F.Began.Year));
+                string found = Assist(p.Man, p.Lines, _clubs.Contains(p.Club) ? p.Now : null, F.Began.Year);
+                if (double.IsNaN(p.Man.League) && p.Man.Seasons.All(s => SeasonStart(s) == 0)) p.Man.League = Stays(p.Stays.Select(s => (s.Years, s.Assists)).ToList(), F.Began.Year);
+                said.Add(found + (p.Stays.Count > 0 ? $" [short list {string.Join(" ", p.Stays.Select(s => $"{s.Years}: {s.Games:0}, {s.Assists:0}"))}]" : ""));
             }
+            F.LeagueAssists = LeagueOnly(_men, m => _pasts.FirstOrDefault(p => p.Man == m) is { } p ? (p.Games, p.Goals) : (m.Games, m.Goals));
             F.Eleven = _men;
             Version++;
-            if (_pastTold++ < 2) Note($"assists for {_men.Count(m => m.Assists >= 0)} of {_men.Count}{(first ? "" : ", more came")}, {(now - _pastAt) * 1000:0} ms; games by FM's eleven/his history: {string.Join(", ", said)}; lines {string.Join(" ", _pasts.Select(p => $"{p.Lines.Count(l => l.Of.Games >= 0)}of{p.Lines.Count}"))}; not answered: {_past.Missing()}");
+            if (_pastTold++ >= 2) return;
+            Note($"assists for {_men.Count(m => m.Assists >= 0)} of {_men.Count}{(F.LeagueAssists ? ", in the league only" : "")}, {(now - _pastAt) * 1000:0} ms, {_past.Asked} asks; games by FM's eleven/his seasons: {string.Join("; ", said)}; seasons there of all {string.Join(" ", _pasts.Select(p => $"{p.Lines.Count}of{p.All}"))}; not answered: {_past.Missing()}");
+            if (_pasts.OrderByDescending(p => p.Lines.Count(s => s.Rows.Count > 0)).FirstOrDefault() is { } one)
+                foreach (var s in one.Lines.OrderBy(s => s.Year).TakeLast(3))
+                    Note($"assists: a season as FM has it: {s.Year}, league {s.LeagueGames:0} games {s.LeagueGoals:0} goals {s.LeagueAssists:0} assists; {string.Join(", ", s.Rows.Select(r => $"'{r.Kind}' {r.Starts:0}+{r.Subs:0} {r.Goals:0} {r.Assists:0}"))}; together {s.Games:0} {s.Goals:0} {s.Assists:0}");
         }
 
         private Bindings.Key TableScope()
