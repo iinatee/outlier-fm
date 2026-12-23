@@ -1506,6 +1506,7 @@ internal static class Expand
     {
         var sb = _switch.worldBound;
         if (pos.y >= sb.yMin) return -1;
+        if (HubHeader.Slim) return BarTabs.At(pos);
         var header = Header();
         if (header == null) return -1;
         foreach (var el in Walk(header))
@@ -1540,6 +1541,15 @@ internal static class Expand
     // For BackTo: the tab showing while the Data Hub is on screen (-1: it is not), and whether one of its tiles is open.
     internal static int TabOnScreen() { try { return _switch != null && _switch.panel != null && !_elsewhere ? ShownIndex() : -1; } catch { return -1; } }
     internal static bool TileOpen => _tile != null && !_elsewhere;
+
+    // 0.17: a press on the Data Hub's tabs in the top bar (BarTabs): as on FM's own, an open tile closes first
+    internal static void Press(int idx)
+    {
+        if (_switch == null || _elsewhere) return;
+        if (_tile != null || _card != null) { _pendingTab = idx; _closeAsked = true; return; }
+        if (idx == ShownIndex()) return;
+        if (SetTab(idx)) { _tabWant = idx; _tabCheckAt = Time.realtimeSinceStartup + 0.5f; }
+    }
 
     private static int ShownIndex()
     {

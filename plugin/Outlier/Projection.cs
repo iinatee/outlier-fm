@@ -348,6 +348,9 @@ internal static class Projection
         foreach (var p in Charts.Values) if (!p.Dirty && p.CheckAt > now + 0.1f) p.CheckAt = now + 0.1f;
     }
 
+    // 0.17: tiles have another size (TileRows)
+    public static void Resized() { foreach (var p in Charts.Values) { p.CheckVer = 0; if (p.CheckAt > 0f && !p.Dirty) p.CheckAt = 0f; } }
+
     private static void Summary(float now, bool pending)
     {
         if ((_bDrawn == 0 && _bFmFrames == 0) || pending || now - _bLast < 0.6f) return;

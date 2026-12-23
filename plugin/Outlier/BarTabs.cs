@@ -130,6 +130,13 @@ internal static class BarTabs
         try { _press?.Invoke(i); } catch (Exception e) { Note("a press on a tab: " + Settings.FirstLine(e.Message)); }
     }
 
+    // The tab at this point of the screen, or -1 (Expand: a press that FM's layer over an open tile took)
+    internal static int At(Vector2 pos)
+    {
+        if (On) for (int i = 0; i < Tabs.Count; i++) if (Tabs[i].Frame.worldBound.Contains(pos)) return i;
+        return -1;
+    }
+
     // Four times a second while they are there: the club's name and the words have their width only once they are laid out
     internal static void Fit()
     {

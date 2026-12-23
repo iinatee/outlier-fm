@@ -153,7 +153,11 @@ internal static class Sections
             }
         }
         var items = Items(st.Grid);
-        if (items.Count == 0) return;
+        if (items.Count == 0)
+        {
+            if (TileRows.IsClear(st.Tab)) Picker.Run(st.Grid, st.Tab, now);     // 0.17: none selected: the list is what brings one back
+            return;
+        }
         // 0.7.81: worked out again only for another walk of the tiles or more of FM's group names (every 3 s it was done
         // again for the same tiles: a new string per title)
         if (!ReferenceEquals(items, st.SecItems) || st.CatOf.Count != st.SecCats)
@@ -293,6 +297,9 @@ internal static class Sections
     // After a visual is switched on or off: the tiles are walked again on FM's next change of the page.
     internal static void Forget(VisualElement grid) { if (grid != null) { ItemCache.Remove(grid.Pointer); Shown.Remove(grid.Pointer); } }
 
+    // 0.17: graphs were put on the page or taken off it without FM making anything: walked again at the next look.
+    internal static void Look(VisualElement grid) { Forget(grid); _hv = 0; _hvAt = 0f; }
+
     internal static string NormTitle(string s) => Norm(s);
 
     private static List<(VisualElement Item, string Title)> ItemsWalk(VisualElement gs, List<TextElement> texts, out int tileCount)
@@ -306,7 +313,12 @@ internal static class Sections
             var (e, d) = stack.Pop();
             if (e == null || d > 30 || (e.name ?? "").StartsWith("olr-")) continue;
             if (e.name == "layout-tile-base-container") { tiles.Add(e); continue; }
-            for (int i = e.hierarchy.childCount - 1; i >= 0; i--) stack.Push((e.hierarchy[i], d + 1));
+            for (int i = e.hierarchy.childCount - 1; i >= 0; i--)
+            {
+                var c = e.hierarchy[i];
+                if (d == 0 && TileRows.Parked(gs, c)) continue;   // 0.17: a graph switched off waits beside the page
+                stack.Push((c, d + 1));
+            }
         }
         var list = new List<(VisualElement, string)>();
         tileCount = tiles.Count;
