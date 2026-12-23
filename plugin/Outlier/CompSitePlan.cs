@@ -508,7 +508,7 @@ internal static class CompSitePlan
         Hair(t, 0, HeadH + sum, iw, 0.12f);
         float top = HeadH + sum + 4, room = h - 2 - top - 24 - 6;
         var rows = Bought(f, Math.Max(1, (int)(room / 28)));
-        if (rows.Count == 0) { if (f.Settled) None(t, w, top + room / 2, f.DealsIn ? "No transfers yet" : "Transfers not known"); return; }
+        if (rows.Count == 0) { if (f.Settled) None(t, w, top + room / 2, f.DealsIn && f.Deals.Count == 0 ? "No transfers yet" : "Transfers not known"); return; }
         const float net = 74, num = 46;
         T(t, 14, top + 3, 100, "Team", 12, Mute);
         T(t, iw - 14 - net - 2 * num, top + 3, num, "In", 12, Mute, false, 1); T(t, iw - 14 - net - num, top + 3, num, "Out", 12, Mute, false, 1); T(t, iw - 14 - net, top + 3, net, "Net", 12, Mute, false, 1);
@@ -683,4 +683,10 @@ internal static class CompSitePlan
 
     // How many rows of ties the chosen round and those before it fill: the rounds before are read while there is room for them
     internal static bool Room(IEnumerable<int> ties) => ties.Sum(n => (n + Across(n) - 1) / Across(n) + 0.6f) < 6;
+
+    // An element FM puts between the table's block and its column: only one without a name of its own
+    internal static bool Between(string name) => string.IsNullOrEmpty(name) || name == "VisualElement";
+
+    // FM writes a loss in brackets where the page has a minus
+    internal static string Minus(string s) => s.Length > 2 && s[0] == '(' && s[^1] == ')' ? "-" + s.Substring(1, s.Length - 2) : s;
 }
