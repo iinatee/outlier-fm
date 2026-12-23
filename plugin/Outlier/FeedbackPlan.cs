@@ -8,7 +8,7 @@ namespace Outlier;
 // 0.12: Club > Club Vision > Performance Feedback, the five tabs as Nathan approved them (23 Dec 03:32, "Build as drawn";
 // screens/feedback/v1): the board and the supporters side by side on each, no switch between them, the same two verdicts on top of
 // all five, and the page filled to its bottom. Under FM's own row of tabs. No Unity or FM types here.
-internal static class FeedbackPlan
+internal static partial class FeedbackPlan
 {
     internal const float MinW = 1980, MinH = 760;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
@@ -506,89 +506,6 @@ internal static class FeedbackPlan
             }
         };
     }
-
-    // ---- Tactics ------------------------------------------------------------------------------------------------------------------------
-
-    private static void Tactics(Bx page, FeedbackFacts f, float y, float iw, float end)
-    {
-        bool posts = f.Posts.Count > 0, figures = f.Figures.Count > 0;
-        float pw = posts ? 600 : 0, w = iw - (posts ? pw + Gap : 0), h = end - y, i = w - 2;
-        var t = TileAt(page, "areas", X0, y, w, h, "Board: area by area");
-        if (!posts && f.PostsKnown) T(t, i - Pad - 500, 10, 500, "The supporters have posted nothing about the tactics", 12.5f, Soft, false, 1);
-        float fw = figures ? 344 : 0, nameW = 160, sx = Pad + nameW, sw = i - sx - fw - (figures ? Pad : 0) - Pad;
-        if (figures) Heads(t, HeadH, 28, i, (Pad, 150, "Area", -1), (sx, 300, "What they say", -1), (i - fw - Pad, fw, "Your figures, place in the " + (f.League == "" ? "league" : f.League), -1));
-        else Heads(t, HeadH, 28, i, (Pad, 150, "Area", -1), (sx, 300, "What they say", -1));
-        float top = HeadH + 28, room = h - 2 - top;
-        // two columns of remarks where the box has the whole width and no figures
-        int cols = sw > 1300 ? 2 : 1; float cw = (sw - (cols - 1) * 40) / cols;
-        float One(string s) => Lines(s, Body, cw - 40) * Line(Body) + 9;
-        float Need(AreaSaid a)
-        {
-            float n = 0; for (int k = 0; k < a.Said.All.Count; k += cols) n += a.Said.All.Skip(k).Take(cols).Max(q => One(q.Text));
-            return Math.Max(Math.Max(n, 32 * Math.Min(2, f.Figures.Count(g => g.Area == f.Tactics.IndexOf(a)))) + 18, 60);
-        }
-        var needs = f.Tactics.Select(Need).ToList();
-        float spare = room - needs.Sum();
-        bool over = spare < -0.5f;
-        // each row as high as the others where that is enough, else what it needs and a share of the rest
-        float even = room / Math.Max(1, needs.Count);
-        var highs = over ? needs : needs.All(q => q <= even) ? needs.Select(_ => even).ToList() : needs.Select(q => q + spare / needs.Count).ToList();
-        var into = t.Add(new Bx { Y = top, W = i, H = room, Scrolls = over });
-        float at = 0;
-        for (int k = 0; k < f.Tactics.Count; k++)
-        {
-            var a = f.Tactics[k]; float rh = highs[k], mid = at + rh / 2;
-            if (k > 0) Hair(into, 0, at, i - (over ? 12 : 0));
-            T(into, Pad, mid - 11, nameW - 8, a.Name, 15, White, true);
-            if (a.Said.All.Count == 0) T(into, sx, mid - 10, sw, a.Said.In ? "No reactions" : Silent, Body, Mute);
-            else
-            {
-                var l = a.Said.All; float full = 0;
-                for (int q = 0; q < l.Count; q += cols) full += l.Skip(q).Take(cols).Max(z => One(z.Text));
-                float ry = mid - full / 2;
-                for (int q = 0; q < l.Count; q += cols)
-                {
-                    float lh = l.Skip(q).Take(cols).Max(z => One(z.Text));
-                    for (int c = 0; c < cols && q + c < l.Count; c++)
-                    {
-                        float cx = sx + c * (cw + 40);
-                        Thumb(into, cx, ry + lh / 2 - 8, l[q + c].Good);
-                        Para(into, cx + 28, ry, cw - 40, lh, l[q + c].Text, Body, Said, mid: true);
-                    }
-                    ry += lh;
-                }
-            }
-            var fg = f.Figures.Where(g => g.Area == k).OrderBy(g => g.Order).Take(2).ToList();
-            for (int q = 0; q < fg.Count; q++)
-            {
-                float my = mid + (q - (fg.Count - 1) / 2f) * 32, fx = i - fw - Pad;
-                T(into, fx, my - 10, 200, fg[q].What, 13, Soft);
-                T(into, fx + 200, my - 10, 78, fg[q].Value, Body, Txt, true, 1);
-                if (fg[q].Place > 0) T(into, fx + 282, my - 10, 58, OppLeague.Ordinal(fg[q].Place), 13, PlaceInk(fg[q]), true, 1);
-            }
-            at += rh;
-        }
-        if (!posts) return;
-        var s = TileAt(page, "posts", X0 + w + Gap, y, pw, h, "Supporters: what they are saying");
-        float pi = pw - 2, tx = Pad + 56, tw = pi - tx - 82, ph = h - 2 - HeadH;
-        var ns = f.Posts.Select(p => Math.Max(74, Lines(p.Text, Body, tw) * Line(Body) + 24 + 20)).ToList();
-        bool more = ns.Sum() > ph + 0.5f;
-        float each = more ? 0 : Math.Min(70, (ph - ns.Sum()) / ns.Count);
-        var pl = s.Add(new Bx { Y = HeadH, W = pi, H = ph, Scrolls = more });
-        at = 0;
-        for (int k = 0; k < f.Posts.Count; k++)
-        {
-            var p = f.Posts[k]; float rh = ns[k] + each, need = ns[k] - 20, py = at + (rh - need) / 2;
-            if (k > 0) Hair(pl, 0, at, pi - (more ? 12 : 0));
-            var c = pl.Add(new Bx { X = Pad, Y = at + rh / 2 - 21, W = 42, H = 42, Fill = 0x2A3542, Round = 21 });
-            c.Add(new Bx { W = 42, H = 42, Text = p.Initials != "" ? p.Initials : FeedbackRule.Initials(p.Name), Size = 13.5f, Ink = 0xC4D6EA, Bold = true, Align = 0 });
-            T(pl, tx, py, tw, p.Name == "" ? "A supporter" : p.Name, Body, Txt, true);
-            Para(pl, tx, py + 22, tw, need - 22, p.Text, Body, Said);
-            if (p.Likes != "") { Thumb(pl, pi - Pad - 58, at + rh / 2 - 8, true, 15); T(pl, pi - Pad - 40, at + rh / 2 - 10, 40, p.Likes, 12.5f, Soft, false, 1); }
-            at += rh;
-        }
-    }
-    private static uint PlaceInk(TeamFigure g) => g.Of < 2 ? Soft : Scale.Band((int)Math.Round((1 - (g.Place - 1.0) / (g.Of - 1)) * 99));
 
     // ---- Squad --------------------------------------------------------------------------------------------------------------------------
 
