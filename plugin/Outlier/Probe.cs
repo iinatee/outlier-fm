@@ -327,15 +327,16 @@ internal static class Fm
     {
         var owner = new Il2CppSystem.Object();
         IntPtr me = IntPtr.Zero;
+        int kind = scope.IsValid() ? 1 : 0;
         Action<Bindings.Key, TypedValue> act = (k, v) =>
         {
-            if (me != IntPtr.Zero) Waiting.Remove(me);   // first answer: no longer in flight
+            if (me != IntPtr.Zero && Waiting.Remove(me)) Came[kind]++;   // first answer: no longer in flight
             try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
         };
         var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
         me = cb.Pointer;
         Owned[me] = new object[] { owner, act, cb };
-        Waiting[me] = System.Diagnostics.Stopwatch.GetTimestamp();
+        Waiting[me] = System.Diagnostics.Stopwatch.GetTimestamp(); Sent[kind]++;
         if (Waiting.Count > _pruneAt) Prune();
         var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, owner, cb) : BindingUtils.Request(B, source, path, owner, cb);
         return (key, cb);
@@ -424,8 +425,30 @@ internal static class Fm
         handles.Clear();
     }
 
+    // 0.13 (Nathan's 0.12.0 session, 04:49:56: after a Continue nearly every ask that needs names beside it stayed unanswered, and
+    // the log couldn't say whether FM had gone quiet or only those asks failed): asks sent and answered, those alone [0] and those
+    // from a scope [1], for each 10 s in which fewer than a quarter of either kind came back.
+    private static readonly int[] Sent = new int[2], Came = new int[2];
+    private static float _countAt;
+    private static int _quietNotes;
+    private static void Count()
+    {
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        if (now < _countAt) return;
+        _countAt = now + 10f;
+        for (int i = 0; i < 2; i++)
+            if (Sent[i] >= 20 && Came[i] * 4 < Sent[i] && _quietNotes < 12)
+            {
+                _quietNotes++;
+                Out.Line($"asks: FM answers few: in 10 s {Came[0]} of {Sent[0]} asked alone, {Came[1]} of {Sent[1]} with names beside them; {InFlight} of the last 10 s still open");
+                break;
+            }
+        Sent[0] = Sent[1] = Came[0] = Came[1] = 0;
+    }
+
     public static void Pump()
     {
+        Count();
         for (int n = 0; n < 300 && ToRelease.Count > 0; n++)
         {
             var h = ToRelease.Dequeue();
