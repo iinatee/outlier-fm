@@ -795,7 +795,7 @@ internal static class Projection
             + $"FM's means x {sc.XM:0.###} y {sc.YM:0.###}, the clubs' x {Mean(xs):0.###} y {Mean(ys):0.###}");
     }
 
-    private static string TitleOf(VisualElement tile)
+    internal static string TitleOf(VisualElement tile)
     {
         var t = tile?.Q("title-text", (string)null)?.TryCast<TextElement>();
         return t == null ? "" : Dump.Plain(t.text ?? "").Replace("\u2605", "").Trim();

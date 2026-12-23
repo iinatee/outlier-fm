@@ -75,43 +75,103 @@ internal static class RolePathRule
         return Math.Abs(off) > 0.02f && Math.Sign(off) != side;
     }
 
-    // the same way with fewer points: none closer than `least` to the one before, the last one kept
-    internal static List<(float X, float Y)> Thinned((float X, float Y)[] way, float wide, float high, float least)
+    private static float Far((float X, float Y) a, (float X, float Y) b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
+
+    // Only the turns that count (Nathan 23 Dec 18:27: "can the player patch outline look less drawn in paint"): FM's men wander by a step or
+    // two, and at this size that is a crooked line. Whatever strays less than `least` from the straight way goes, at his own pace
+    internal static (float X, float Y)[] Clean((float X, float Y)[] way, float least)
     {
-        var o = new List<(float X, float Y)>();
-        foreach (var p in way)
+        var keep = new SortedSet<int> { 0, way.Length - 1 };
+        var open = new Stack<(int A, int B)>(); open.Push((0, way.Length - 1));
+        while (open.Count > 0)
         {
-            var q = (X: p.X * wide, Y: p.Y * high);
-            if (o.Count == 0 || Far(o[^1], q) >= least) o.Add(q);
+            var (a, b) = open.Pop(); float most = least; int at = -1;
+            for (int i = a + 1; i < b; i++) { float d = Off(way[i], way[a], way[b]).Far; if (d > most) { most = d; at = i; } }
+            if (at < 0) continue;
+            keep.Add(at); open.Push((a, at)); open.Push((at, b));
         }
-        var end = (way[^1].X * wide, way[^1].Y * high);
-        if (o.Count > 1) o[^1] = end; else if (Far(o[0], end) > 0.01f) o.Add(end);
+        var o = new (float X, float Y)[way.Length]; int from = 0;
+        foreach (int to in keep)
+        {
+            float all = 0, on = 0; for (int i = from; i < to; i++) all += Far(way[i], way[i + 1]);
+            for (int i = from; i <= to; i++)
+            {
+                if (i > from) on += Far(way[i - 1], way[i]);
+                float f = all > 0 ? on / all : 0;
+                o[i] = (way[from].X + (way[to].X - way[from].X) * f, way[from].Y + (way[to].Y - way[from].Y) * f);
+            }
+            from = to;
+        }
         return o;
     }
 
-    private static float Far((float X, float Y) a, (float X, float Y) b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
-
-    // Lines of `on` with gaps of `off`, along the way
-    internal static List<((float X, float Y) A, (float X, float Y) B)> Dashes(List<(float X, float Y)> way, float on, float off)
+    // The same way with its corners rounded. Line: as a line, in even steps of about `step`; Men: where he is on it at each moment
+    internal static ((float X, float Y)[] Line, (float X, float Y)[] Men) Rounded((float X, float Y)[] way, float step = 1.5f, int times = 36)
     {
-        var o = new List<((float X, float Y), (float X, float Y))>();
-        float left = on; bool draw = true;
-        for (int i = 0; i + 1 < way.Count; i++)
+        var on = new float[way.Length];
+        for (int i = 1; i < way.Length; i++) on[i] = on[i - 1] + Far(way[i - 1], way[i]);
+        float all = on[^1]; int n = Math.Max(1, (int)MathF.Round(all / step));
+        var line = new (float X, float Y)[n + 1];
+        for (int i = 0, j = 0; i <= n; i++)
         {
-            var a = way[i]; var b = way[i + 1]; float len = Far(a, b), at = 0;
-            while (len - at > 1e-4f)
-            {
-                float step = Math.Min(left, len - at);
-                if (draw) o.Add(((a.X + (b.X - a.X) * at / len, a.Y + (b.Y - a.Y) * at / len), (a.X + (b.X - a.X) * (at + step) / len, a.Y + (b.Y - a.Y) * (at + step) / len)));
-                at += step; left -= step;
-                if (left <= 1e-4f) { draw = !draw; left = draw ? on : off; }
-            }
+            float w = all * i / n;
+            while (j + 2 < way.Length && on[j + 1] < w) j++;
+            float f = on[j + 1] > on[j] ? Math.Clamp((w - on[j]) / (on[j + 1] - on[j]), 0, 1) : 0;
+            line[i] = (way[j].X + (way[j + 1].X - way[j].X) * f, way[j].Y + (way[j + 1].Y - way[j].Y) * f);
+        }
+        for (; times > 0; times--)
+        {
+            var before = line[0];
+            for (int i = 1; i < n; i++) { var p = line[i]; line[i] = ((before.X + 2 * p.X + line[i + 1].X) / 4, (before.Y + 2 * p.Y + line[i + 1].Y) / 4); before = p; }
+        }
+        var men = new (float X, float Y)[way.Length];
+        for (int i = 0; i < way.Length; i++) men[i] = Along(line, all > 0 ? on[i] / all : 0);
+        return (line, men);
+    }
+
+    // How far p is from the line a to b, and where along it that is
+    private static (float Far, float Along) Off((float X, float Y) p, (float X, float Y) a, (float X, float Y) b)
+    {
+        float x = b.X - a.X, y = b.Y - a.Y, l = x * x + y * y, t = l > 0 ? Math.Clamp(((p.X - a.X) * x + (p.Y - a.Y) * y) / l, 0, 1) : 0;
+        return (Far(p, (a.X + x * t, a.Y + y * t)), t);
+    }
+
+    // The room he covers, as a picture of wide by high dots, one a unit, its lowest row first: how strong it is at each, 0 to 1. Round the
+    // way by `reach`, soft over the last `soft` units, and stronger towards where he ends up (`from` to `to`)
+    internal static float[] Patch((float X, float Y)[] line, int wide, int high, float reach = 16f, float soft = 3.5f, float from = 0.10f, float to = 0.30f)
+    {
+        var o = new float[wide * high];
+        const int By = 3;                                  // the line's steps are finer than this needs
+        int last = line.Length - 1;
+        for (int i = 0; i < Math.Max(1, last); i += By)
+        {
+            var a = line[i]; var b = line[Math.Min(i + By, last)];
+            int x0 = Math.Max(0, (int)(Math.Min(a.X, b.X) - reach)), x1 = Math.Min(wide - 1, (int)(Math.Max(a.X, b.X) + reach));
+            int y0 = Math.Max(0, (int)(Math.Min(a.Y, b.Y) - reach)), y1 = Math.Min(high - 1, (int)(Math.Max(a.Y, b.Y) + reach));
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var (d, t) = Off((x + 0.5f, y + 0.5f), a, b);
+                    if (d >= reach) continue;
+                    float e = Math.Min((reach - d) / soft, 1), s = e * e * (3 - 2 * e) * (from + (to - from) * (last > 0 ? Math.Min((i + By * t) / last, 1) : 0));
+                    ref float at = ref o[(high - 1 - y) * wide + x];
+                    if (s > at) at = s;
+                }
         }
         return o;
+    }
+
+    // How far past the end the arrow's tip can be and still be on the pitch: `reach` clears his disc; less where the line at the side is near
+    internal static float Room((float X, float Y) end, float way, float wide, float high, float reach = 17f, float edge = 6f)
+    {
+        float x = MathF.Cos(way), y = MathF.Sin(way), r = reach;
+        if (x > 1e-3f) r = Math.Min(r, (wide - edge - end.X) / x); else if (x < -1e-3f) r = Math.Min(r, (edge - end.X) / x);
+        if (y > 1e-3f) r = Math.Min(r, (high - edge - end.Y) / y); else if (y < -1e-3f) r = Math.Min(r, (edge - end.Y) / y);
+        return Math.Max(0, r);
     }
 
     // Where the arrow points, in radians; null for a role that stays where it is
-    internal static float? Points(List<(float X, float Y)> way, float back = 4f, float least = 9f)
+    internal static float? Points(IReadOnlyList<(float X, float Y)> way, float back = 5f, float least = 9f)
     {
         if (way.Count < 2) return null;
         var end = way[^1]; float most = 0;

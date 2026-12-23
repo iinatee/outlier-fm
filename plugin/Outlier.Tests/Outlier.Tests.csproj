@@ -109,6 +109,8 @@
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
     <Compile Include="../Outlier/TileOrder.cs" Link="Plugin/TileOrder.cs" />
     <Compile Include="../Outlier/TileLayout.cs" Link="Plugin/TileLayout.cs" />
+    <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
+    <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
     <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
   </ItemGroup>

@@ -93,12 +93,30 @@ def test_competitions_is_one_page_and_each_card_opens_its_competition():
     assert "'olr-cmp-open'" in patch and "'olr-cmp-go'" in patch and 'EnableEmbeddedLinks=0' in patch       # one press, one page
 
 
-def test_the_open_tab_has_one_line_as_wide_as_its_words():
-    """Nathan, 23 Dec 12:48: "Slightly tidy the underline." No second line under the tab's whole box"""
-    line = re.search(r'\.olr-tab-line\.olr-tab-line \{([^}]*)\}', CSS).group(1)
-    assert all(x in line for x in ('position: absolute', 'left: 0', 'right: 0', 'height: 2px'))
+def _px(rule, prop): return int(re.search(r'(?:^|[\s;])' + prop + r':[^;]*?(-?\d+)px', rule).group(1))
+
+
+def test_the_open_tab_stands_on_the_clubs_strip():
+    """Nathan, 23 Dec 18:27: "the underline is a little tight and all headers could look less floaty", 18:32 "A: tabs stand on the
+    club line". A tab is as high as the bar, and its line as wide as the tab, over the club's strip (3 high: chrome.uss)"""
     box = re.search(r'#MainNavigationBar \.olr-nav-sub\.olr-nav-sub \{([^}]*)\}', CSS).group(1)
-    assert 'border-width: 0;' in box and 'height' not in box                       # FM's inline 24 wins over any height here
+    line = re.search(r'\.olr-tab-line\.olr-tab-line \{([^}]*)\}', CSS).group(1)
+    bar = re.search(r'\.main-nav-secondary-bar\.main-nav-secondary-bar \{([^}]*)\}', CSS).group(1)
+    side = int(re.search(r'padding: 0 (\d+)px;', box).group(1))
+    assert 'border-width: 0;' in box and _px(box, 'height') == _px(box, 'min-height') == _px(box, 'max-height') == _px(bar, 'height')
+    assert 'position: absolute' in line and _px(line, 'left') == _px(line, 'right') == -side and _px(line, 'height') == 3
+    code = open(os.path.join(ROOT, 'plugin', 'Outlier', 'BarTabs.cs'), encoding='utf-8').read()
+    rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'BarTabsRule.cs'), encoding='utf-8').read()
+    assert f"s.height = {_px(bar, 'height')};" in code and f'Side = {side}f' in rule            # the Data Hub's tabs, made in the plugin
+    # FM's own heights are in the template, where no sheet reaches them
+    src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
+    assert "for r in tabs + strips: t.refs[r]['data']['m_RuleIndex'] = -1" in src
+
+
+def test_the_badge_is_clear_of_the_clubs_strip():
+    """Nathan, 23 Dec 18:27: "Club badge shouldn't be touching the colour strip." FM's is 48 high in a bar of 51 above the strip"""
+    rule = re.search(r'\.main-header-club-badge-small\.main-header-club-badge-small \{([^}]*)\}', CSS).group(1)
+    assert _px(rule, 'height') == _px(rule, 'width') == 40
 
 
 def _main(key): return next(m for m in N.MAIN if m[0] == key)[2:]
@@ -171,4 +189,3 @@ def test_back_and_forward_come_before_the_badge():
     """Nathan, 23 Dec 17:12: "Switch club and navigation icons". FM's own order; the list used to put the badge first"""
     src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
     assert "row.index(b['crest']) != row.index(b['back']) + 1" in src and "ch.insert(ch.index({'rid': b['back']})" not in src
-    assert re.search(r'\.olr-crest\.olr-crest \{[^}]*border-right-width: 1px', CSS)

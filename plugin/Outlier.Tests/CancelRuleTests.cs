@@ -134,4 +134,12 @@ public class CancelRuleTests
         Assert.True(rule.Empty(new[] { Role(1), Say("I2", -1, of: 0) }));
         Assert.True(rule.Empty(new[] { Role(1) }));
     }
+
+    [Fact]
+    public void TheCardFadesOutOnceAndWhole()
+    {
+        Assert.Equal(1f, CancelRule.Seen(0)); Assert.Equal(0f, CancelRule.Seen(1)); Assert.Equal(0f, CancelRule.Seen(3));
+        for (float t = 0.05f; t < 1f; t += 0.05f) Assert.True(CancelRule.Seen(t) < CancelRule.Seen(t - 0.05f));
+        Assert.InRange(CancelRule.FadeOut, 0.08f, 0.15f);
+    }
 }
