@@ -293,13 +293,10 @@ internal static class ManagerPage
         // The values FM's own pages set beside the person (their UXML): you, your team, both genders, every kind.
         private Bindings.Key ScopeWith(TypedValue job)
         {
-            var b = BindingUtils.BuildRequest(Fm.B, Src).AddContext(Fm.Span("person"), Src).AddContext(Fm.Span("human"), _human);
-            if (_humanTeam != null) b = b.AddContext(Fm.Span("team"), _humanTeam);
             TypedValue Num(int v) { var t = TypedValue.Create(v); _keep.Add(t); return t; }
-            b = b.AddContext(Fm.Span("gender"), Num(2)).AddContext(Fm.Span("milestoneid"), Num(-1)).AddContext(Fm.Span("type"), Num(-1));
-            if (job != null) b = b.AddContext(Fm.Span("jobtype"), job);
-            b = b.AddContext(Fm.Span("club"), Src);   // as FM's own profile page sets it: a person's JobType is asked with it
-            return b.Root;
+            return Fm.Place((name, e) => Note($"'{name}' set, but: {Hover.FirstLine(e.Message)}"),
+                ("person", Src), ("human", _human), ("team", _humanTeam), ("gender", Num(2)), ("milestoneid", Num(-1)), ("type", Num(-1)), ("jobtype", job),
+                ("club", Src));   // as FM's own profile page sets it: a person's JobType is asked with it
         }
 
         private void Start()
@@ -587,7 +584,7 @@ internal static class ManagerPage
         private Bindings.Key TableScope()
         {
             var type = TypedValue.Create(0); _keep.Add(type);
-            return BindingUtils.BuildRequest(Fm.B, ClubSrc).AddContext(Fm.Span("team"), ClubSrc).AddContext(Fm.Span("leaguetabletype"), type).Root;
+            return Fm.Place(null, ("team", ClubSrc), ("leaguetabletype", type));
         }
 
         private readonly List<Tie> _ties = new();

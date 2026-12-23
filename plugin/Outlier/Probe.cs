@@ -332,6 +332,26 @@ internal static class Fm
         return (key, cb);
     }
 
+    // The names an ask needs beside its value, as a scope for Request: on a node of our own that holds names and no value.
+    // Never on a node that stands for FM's object. FM keeps one shared value per property of an object, so there
+    // BuildRequest(object).AddContext(name) overwrites the property of that name for every page of FM's, and sends it on to the
+    // game (27.2.1: Bindings.Create, UpdateNodeDataTarget, SetInternal). A person has Club, Team, Gender and JobType, a club has
+    // Gender: from 0.10.17 to 0.10.22 the manager was their own club, and Club History opened empty. Kept by tests/test_contexts.py.
+    // FM tells whoever listens as a name is set, and what they throw comes back here: the name is set by then.
+    // The caller holds the values for as long as it asks from the scope.
+    public static Bindings.Key Place(Action<string, Exception> threw, params (string Name, TypedValue Value)[] names)
+    {
+        var key = BindingUtils.CreateUniqueChild(B, Bindings.RootKey, Span("olrplace"), Bindings.NodeFlags.Temporary);
+        foreach (var (name, value) in names)
+        {
+            if (value == null) continue;
+            var span = Span(name);
+            try { B.Set(ref key, ref span, value, Bindings.NodeFlags.None, Bindings.SetFlags.Default); }
+            catch (Exception e) { threw?.Invoke(name, e); }
+        }
+        return key;
+    }
+
     // The scope FM's own rows inside an element are read in (for Request), and which of the named values can be found from it.
     public static Bindings.Key Scope(UnityEngine.UIElements.VisualElement e, out string found, params string[] names)
     {
