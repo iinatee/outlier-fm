@@ -68,6 +68,7 @@
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
+    <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
