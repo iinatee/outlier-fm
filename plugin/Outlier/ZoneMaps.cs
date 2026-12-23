@@ -16,8 +16,8 @@ namespace Outlier;
 //   touchline, its height FM's figure (shares of one whole, as Defensive Actions', against the largest so the zones
 //   compare at a glance; anything else against 100%), over Outlier's own pitch lines;
 // - in the box (FirstContactZoneMapTile: "Set Piece First Contacts"), each zone of the penalty area is filled, on
-//   Outlier's half pitch (laid out as FM's picture: goal line at the top, halfway line and centre circle low down);
-// the box in the colour FM's own intensity (1-8) has in Outlier (Scale: a share of balls won), the bars in steel
+//   Outlier's own penalty area (0.10.23: DrawBox);
+// the box in the scale's colour for its share of balls won, the bars in steel
 // (0.10.3: where the play is, not how good it is), with FM's figure on a chip. Each zone's place, figure and intensity are read from FM's own zone
 // list as FM lays it out (ZoneMapSegmentSmall rows: SIStyleSetter > bar > SIText). FM's pitch picture and bars are
 // out of sight from the moment FM binds the list (visibility on the picture, opacity on the bars, so FM's layout is
@@ -69,7 +69,6 @@ internal static class ZoneMaps
     private static readonly Color Surface = Hex(0x0F151D, 0.55f), LineCol = Hex(0x3E4C5E, 0.95f), Track = new(1f, 1f, 1f, 0.035f);
     private static readonly Color ChipBg = Hex(0x0F151D, 0.92f), ChipText = Hex(0xE3E8EE), Goal = Hex(0xA9B3C0, 0.85f);
     private static Color BarColour(int k) => Hex(ZoneText.Share(k), 0.92f);
-    private static Color FillColour(int k) => Hex(ZoneText.Band(k), ZoneText.FillAlpha(k));
 
     public static void Install(Harmony h)
     {
@@ -522,74 +521,107 @@ internal static class ZoneMaps
         s.visibility = Visibility.Visible;   // FM's picture around it is out of sight
         z.Pitch.hierarchy.Add(plot);
         z.Plot = plot;
-        var kind = z.K;
         float pw = z.W, ph = z.H;
-        // the pitch lines' area: on the flat pitch where FM's zones are (Outlier's lines follow them exactly), in the
-        // box FM's zone list (where FM puts the penalty area in its picture)
+        if (z.K == Kind.Box) { DrawBox(z, plot, zones); return; }
+        // the pitch lines' area: where FM's zones are (Outlier's lines follow them exactly)
         float ax0 = z.AX0, ay0 = z.AY0, ax1 = z.AX1, ay1 = z.AY1;
-        if (kind == Kind.Flat && zones.Count > 0)
+        if (zones.Count > 0)
         {
             ax0 = ay0 = float.MaxValue; ax1 = ay1 = float.MinValue;
             foreach (var q in zones) { ax0 = MathF.Min(ax0, q.X0); ay0 = MathF.Min(ay0, q.Y0); ax1 = MathF.Max(ax1, q.X1); ay1 = MathF.Max(ay1, q.Y1); }
         }
-        else if (kind == Kind.Flat)
+        else
         {
             // no zones from FM: Outlier's empty pitch over the picture as a full one would be (0.7.70)
             ax0 = 0f; ax1 = pw;
             ay1 = MathF.Max(ay1, ph - MathF.Max(ay0, 0f));
         }
         var tops = new float[zones.Count];
-        if (kind == Kind.Flat)
-        {
-            var h = ZoneText.BarHeights(Values(zones), Heights(zones), ChipH + ChipGap + 2f, 3f);
-            for (int i = 0; i < zones.Count; i++) tops[i] = zones[i].Y1 - h[i];
-        }
+        var h = ZoneText.BarHeights(Values(zones), Heights(zones), ChipH + ChipGap + 2f, 3f);
+        for (int i = 0; i < zones.Count; i++) tops[i] = zones[i].Y1 - h[i];
         KeyFindings.Paint(plot, (p, r) =>
         {
-            if (kind == Kind.Flat)
+            FlatPitch(p, pw, ph, ax0, ay0, ax1, ay1);
+            for (int i = 0; i < zones.Count; i++)
             {
-                FlatPitch(p, pw, ph, ax0, ay0, ax1, ay1);
-                for (int i = 0; i < zones.Count; i++)
-                {
-                    var q = zones[i];
-                    Box(p, q.X0, q.Y0, q.X1, q.Y1, Track, 2f);
-                    if (q.Y1 - tops[i] > 0) Box(p, q.X0, tops[i], q.X1, q.Y1, BarColour(q.K), 2.5f, true);
-                }
-            }
-            else
-            {
-                BoxPitch(p, pw, ph, ax0, ay0, ax1, ay1);
-                foreach (var q in zones) Box(p, q.X0 + 1.5f, q.Y0 + 1.5f, q.X1 - 1.5f, q.Y1 - 1.5f, FillColour(q.K), 3f);
+                var q = zones[i];
+                Box(p, q.X0, q.Y0, q.X1, q.Y1, Track, 2f);
+                if (q.Y1 - tops[i] > 0) Box(p, q.X0, tops[i], q.X1, q.Y1, BarColour(q.K), 2.5f, true);
             }
         }, z.Keep);
-        // FM's figures on Outlier chips: above each bar on the flat pitch (inside its top if there is no room above),
-        // in the middle of each zone in the box
+        // FM's figures on Outlier chips: above each bar, or inside its top if there is no room above
         for (int i = 0; i < zones.Count; i++)
         {
             var q = zones[i];
-            float top = kind == Kind.Flat ? ZoneText.ChipTop(q.Y0, q.Y1, tops[i], ChipH, ChipGap) : (q.Y0 + q.Y1) / 2f - ChipH / 2f;
-            var col = new VisualElement();
-            col.pickingMode = PickingMode.Ignore;
-            var cs = col.style;
-            cs.position = Position.Absolute;
-            cs.left = q.X0; cs.width = q.W; cs.top = top; cs.height = ChipH;
-            cs.flexDirection = FlexDirection.Row;
-            cs.justifyContent = Justify.Center;
-            cs.alignItems = Align.Center;
-            plot.Add(col);
-            var chip = new VisualElement();
-            chip.pickingMode = PickingMode.Ignore;
-            var ch = chip.style;
-            ch.height = ChipH; ch.paddingLeft = 5; ch.paddingRight = 5; ch.flexShrink = 0;
-            ch.backgroundColor = ChipBg;
-            ch.justifyContent = Justify.Center;
-            ch.alignItems = Align.Center;
-            KeyFindings.Radius(chip, 4);
-            col.Add(chip);
-            var l = KeyFindings.Lbl(chip, q.Label, 11.5f, ChipText, true);
-            l.style.unityTextAlign = TextAnchor.MiddleCenter;
-            l.style.whiteSpace = WhiteSpace.NoWrap;
+            Chip(plot, q, ZoneText.ChipTop(q.Y0, q.Y1, tops[i], ChipH, ChipGap));
         }
+    }
+
+    // 0.10.23 (Nathan 23 Dec 00:17, Set Piece Analysis: the sentence ran over the pitch's foot, the figures had no key). The
+    // half pitch gave the three zones a sixth of the picture. The picture now holds a line saying what the figures are, then
+    // the penalty area alone, as large as it fits (ZoneText.BoxPlan), each zone named and coloured by its share on the scale
+    // whose key stands beside the tabs.
+    private static void DrawBox(Z z, VisualElement plot, List<Zone> zones)
+    {
+        float pw = z.W, ph = z.H;
+        var b = ZoneText.BoxPlan(pw, ph, KeyH);
+        float lw = z.AX1 - z.AX0, lh = z.AY1 - z.AY0;
+        foreach (var q in zones)   // FM's zones keep their shares of its list, which is its penalty area
+        {
+            q.X0 = b.X0 + (q.X0 - z.AX0) / lw * (b.X1 - b.X0); q.X1 = b.X0 + (q.X1 - z.AX0) / lw * (b.X1 - b.X0);
+            q.Y0 = b.Y0 + (q.Y0 - z.AY0) / lh * (b.Y1 - b.Y0); q.Y1 = b.Y0 + (q.Y1 - z.AY0) / lh * (b.Y1 - b.Y0);
+        }
+        KeyFindings.Paint(plot, (p, r) =>
+        {
+            foreach (var q in zones) Box(p, q.X0 + 1.5f, q.Y0 + 1.5f, q.X1 - 1.5f, q.Y1 - 1.5f, Hex(Scale.Band((int)MathF.Round(q.V)), 0.42f), 3f);
+            BoxPitch(p, pw, b);
+        }, z.Keep);
+        var key = KeyFindings.Lbl(plot, "% of first contacts won in each zone", 12f, Soft);
+        var ks = key.style;
+        ks.position = Position.Absolute; ks.left = 0; ks.right = 0; ks.top = 0; ks.height = KeyH - 4f;
+        ks.whiteSpace = WhiteSpace.NoWrap;
+        ks.unityTextAlign = pw > 400f ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;   // a narrow picture stands in from the tile's title
+        for (int i = 0; i < zones.Count; i++)
+        {
+            var q = zones[i];
+            string name = ZoneText.BoxZone(i, zones.Count);
+            float all = name == null ? ChipH : ChipH + NameH, top = (q.Y0 + q.Y1 - all) / 2f + 4f;   // under the six-yard line's middle
+            Chip(plot, q, top);
+            if (name == null) continue;
+            var l = KeyFindings.Lbl(plot, name, 11f, ChipText);
+            var ls = l.style;
+            ls.position = Position.Absolute; ls.left = q.X0; ls.width = q.W; ls.top = top + ChipH; ls.height = NameH;
+            ls.whiteSpace = WhiteSpace.NoWrap;
+            ls.unityTextAlign = TextAnchor.MiddleCenter;
+        }
+    }
+
+    private const float KeyH = 22f, NameH = 18f;
+    private static readonly Color Soft = Hex(0xA9B3C0);
+
+    private static void Chip(VisualElement plot, Zone q, float top)
+    {
+        var col = new VisualElement();
+        col.pickingMode = PickingMode.Ignore;
+        var cs = col.style;
+        cs.position = Position.Absolute;
+        cs.left = q.X0; cs.width = q.W; cs.top = top; cs.height = ChipH;
+        cs.flexDirection = FlexDirection.Row;
+        cs.justifyContent = Justify.Center;
+        cs.alignItems = Align.Center;
+        plot.Add(col);
+        var chip = new VisualElement();
+        chip.pickingMode = PickingMode.Ignore;
+        var ch = chip.style;
+        ch.height = ChipH; ch.paddingLeft = 5; ch.paddingRight = 5; ch.flexShrink = 0;
+        ch.backgroundColor = ChipBg;
+        ch.justifyContent = Justify.Center;
+        ch.alignItems = Align.Center;
+        KeyFindings.Radius(chip, 4);
+        col.Add(chip);
+        var l = KeyFindings.Lbl(chip, q.Label, 11.5f, ChipText, true);
+        l.style.unityTextAlign = TextAnchor.MiddleCenter;
+        l.style.whiteSpace = WhiteSpace.NoWrap;
     }
 
     private static float[] Heights(List<Zone> zones)
@@ -607,14 +639,6 @@ internal static class ZoneMaps
         p.fillColor = c;
         Rounded(p, x0, y0, x1, y1, radius, topOnly);
         p.Fill();
-    }
-
-    // the picture's frame, its corners rounded as the surface's
-    private static void Frame(Painter2D p, float x0, float y0, float x1, float y1, float radius)
-    {
-        if (x1 - x0 <= 0 || y1 - y0 <= 0) return;
-        Rounded(p, x0, y0, x1, y1, radius, false);
-        p.Stroke();
     }
 
     private static void Rounded(Painter2D p, float x0, float y0, float x1, float y1, float radius, bool topOnly)
@@ -685,149 +709,22 @@ internal static class ZoneMaps
         }
     }
 
-    // Half a pitch as FM's picture shows it (goal line at the top, halfway line and centre circle low down): the penalty
-    // area is FM's zone list (where FM puts the box in its picture), the six-yard box, spot, D and goal to its scale
-    // (40.32 x 16.5 m area, 18.32 x 5.5 m six-yard box, spot at 11 m).
-    private static void BoxPitch(Painter2D p, float pw, float ph, float ax0, float ay0, float ax1, float ay1)
+    // The penalty area (40.32 x 16.5 m) hanging from a goal line across the picture, with the six-yard box, the spot, the D
+    // and the goal to its scale
+    private static void BoxPitch(Painter2D p, float pw, ZoneText.Plan b)
     {
-        Box(p, 0, 0, pw, ph, Surface, 3f);
+        float m = b.Metre, cx = (b.X0 + b.X1) / 2f, y0 = b.Y0, sy = y0 + 11f * m, rr = 9.15f * m;
         p.strokeColor = LineCol;
         p.lineWidth = 1f;
-        Frame(p, 0.5f, 0.5f, pw - 0.5f, ph - 0.5f, 2.5f);
-        float hy = ph * 0.82f;
-        Line(p, 0.5f, hy, pw - 0.5f, hy);
-        p.BeginPath(); p.Arc(V(pw / 2f, hy), pw * 0.11f, Angle.Degrees(0), Angle.Degrees(360)); p.ClosePath(); p.Stroke();
-        Spot(p, pw / 2f, hy, 1.4f);
-        if (ax1 - ax0 < 10 || ay1 - ay0 < 10) return;
-        float x0 = ax0 + 0.5f, x1 = ax1 - 0.5f, y0 = 0.5f, y1 = ay1 - 0.5f;
-        float bw = x1 - x0, bd = y1 - y0, cx = (x0 + x1) / 2f;
-        if (bd < 10) return;
-        Stroke(p, x0, y0, x1, y1);
-        float ew = bw * 18.32f / 40.32f / 2f, ed = bd * 5.5f / 16.5f;
-        Stroke(p, cx - ew, y0, cx + ew, y0 + ed);
-        float sy = y0 + bd * 11f / 16.5f, rr = bd * 9.15f / 16.5f;
+        Line(p, 0, y0, pw, y0);
+        Stroke(p, b.X0, y0, b.X1, b.Y1);
+        float ew = 9.16f * m;
+        Stroke(p, cx - ew, y0, cx + ew, y0 + 5.5f * m);
         Spot(p, cx, sy, 1.2f);
-        if (sy + rr < hy - 2f)
-        {
-            float a = MathF.Asin(Math.Clamp((y1 - sy) / rr, -1f, 1f)) * 180f / MathF.PI;
-            p.BeginPath(); p.Arc(V(cx, sy), rr, Angle.Degrees(a), Angle.Degrees(180f - a)); p.Stroke();
-        }
-        float gw = bw * 7.32f / 40.32f / 2f;
+        float a = MathF.Asin(5.5f / 9.15f) * 180f / MathF.PI;
+        p.BeginPath(); p.Arc(V(cx, sy), rr, Angle.Degrees(a), Angle.Degrees(180f - a)); p.Stroke();
         p.strokeColor = Goal; p.lineWidth = 2f;
-        Line(p, cx - gw, y0, cx + gw, y0);
+        Line(p, cx - 3.66f * m, y0, cx + 3.66f * m, y0);
         p.strokeColor = LineCol; p.lineWidth = 1f;
     }
-}
-
-// The zone maps' arithmetic, apart from the game (no Unity or FM calls, so it can be checked outside the game).
-internal static class ZoneText
-{
-    // FM's rich-text tags out ("<b>40%</b>"); a "<" with no ">" after it is text ("<1%")
-    internal static string StripTags(string s)
-    {
-        if (string.IsNullOrEmpty(s) || s.IndexOf('<') < 0) return s;
-        var sb = new StringBuilder(s.Length);
-        int i = 0;
-        while (i < s.Length)
-        {
-            if (s[i] == '<')
-            {
-                int end = s.IndexOf('>', i + 1);
-                if (end > i) { i = end + 1; continue; }
-            }
-            sb.Append(s[i]);
-            i++;
-        }
-        return sb.ToString();
-    }
-
-    // The first number in FM's figure ("40%" = 40, "4.5%" = 4.5, "4,5%" = 4.5, "-3" = -3)
-    internal static float Number(string s)
-    {
-        if (string.IsNullOrEmpty(s)) return 0f;
-        int i = 0;
-        while (i < s.Length && !char.IsDigit(s[i])) i++;
-        if (i == s.Length) return 0f;
-        bool neg = i > 0 && s[i - 1] == '-';
-        int j = i;
-        while (j < s.Length && (char.IsDigit(s[j]) || ((s[j] == '.' || s[j] == ',') && j + 1 < s.Length && char.IsDigit(s[j + 1])))) j++;
-        float.TryParse(s.Substring(i, j - i).Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v);
-        return neg ? -v : v;
-    }
-
-    // Figures that add up to 100% (+/-3 for FM's rounding) are shares of one whole; so is anything over 100 (counts).
-    internal static bool Shares(float[] v)
-    {
-        float sum = 0, max = 0;
-        foreach (var x in v) { sum += x; max = MathF.Max(max, x); }
-        return (v.Length > 1 && MathF.Abs(sum - 100f) <= 3f) || max > 100f;
-    }
-
-    // Each bar's height in its zone: shares against the largest (which fills the zone below its chip), anything else
-    // against 100%; a figure above 0 is never shorter than minH, 0 has no bar.
-    internal static float[] BarHeights(float[] v, float[] zoneH, float chipRoom, float minH)
-    {
-        bool shares = Shares(v);
-        float max = 0;
-        foreach (var x in v) max = MathF.Max(max, x);
-        var h = new float[v.Length];
-        for (int i = 0; i < v.Length; i++)
-        {
-            float room = MathF.Max(4f, zoneH[i] - chipRoom);
-            float t = shares ? (max > 0 ? v[i] / max : 0f) : Math.Clamp(v[i] / 100f, 0f, 1f);
-            h[i] = v[i] > 0 ? MathF.Min(room, MathF.Max(minH, room * t)) : 0f;
-        }
-        return h;
-    }
-
-    // A chip above its bar, or inside the bar's top when the zone has no room above it
-    internal static float ChipTop(float zoneY0, float zoneY1, float barTop, float chipH, float gap)
-    {
-        float top = barTop - chipH - gap;
-        if (top < zoneY0 + 1f) top = MathF.Min(barTop + gap, zoneY1 - chipH - 1f);
-        return top;
-    }
-
-    // 0.7.70 (Screens B71: the flat pitch is made bigger where a tile's competition line is hidden, and FM's zone row
-    // keeps its 47-unit items, so it no longer spans the picture). FM's row of zones is spread over the picture in
-    // proportion: across its whole width (touchlines at its edges) and, when FM's list stops short of the picture's
-    // foot, down to the same inset from the foot as from the head. At FM's own size (6 x 47 on the 280 x 176 picture)
-    // nothing moves by more than a few units. Rects in the picture's coordinates, changed in place; true when moved.
-    internal static bool Spread(float[] x0, float[] y0, float[] x1, float[] y1, float pw, float ph)
-    {
-        int n = x0.Length;
-        if (n == 0 || y0.Length != n || x1.Length != n || y1.Length != n || !(pw >= 20f) || !(ph >= 20f)) return false;
-        float ux0 = float.MaxValue, uy0 = float.MaxValue, ux1 = float.MinValue, uy1 = float.MinValue;
-        for (int i = 0; i < n; i++) { ux0 = MathF.Min(ux0, x0[i]); uy0 = MathF.Min(uy0, y0[i]); ux1 = MathF.Max(ux1, x1[i]); uy1 = MathF.Max(uy1, y1[i]); }
-        float uw = ux1 - ux0, uh = uy1 - uy0;
-        if (!(uw >= 10f) || !(uh >= 10f)) return false;
-        float tx0 = 0f, tx1 = pw;
-        float ty0 = uy0, ty1 = MathF.Max(uy1, ph - MathF.Max(uy0, 0f));
-        if (MathF.Abs(tx0 - ux0) < 0.05f && MathF.Abs(tx1 - ux1) < 0.05f && MathF.Abs(ty1 - uy1) < 0.05f) return false;
-        float sx = (tx1 - tx0) / uw, sy = (ty1 - ty0) / uh;
-        for (int i = 0; i < n; i++)
-        {
-            x0[i] = tx0 + (x0[i] - ux0) * sx; x1[i] = tx0 + (x1[i] - ux0) * sx;
-            y0[i] = ty0 + (y0[i] - uy0) * sy; y1[i] = ty0 + (y1[i] - uy0) * sy;
-        }
-        return true;
-    }
-
-    // No intensity from FM: the figure's place against the largest gives the colour step
-    internal static int StepByFigure(float v, float max)
-    {
-        float t = max > 0 ? v / max : 0f;
-        return t >= 0.85f ? 8 : t >= 0.55f ? 6 : t >= 0.3f ? 4 : 2;
-    }
-
-    // FM's intensity 1-8 on the scale's eight steps
-    internal static uint Band(int k) => Scale.Percentiles.At(k - 1);
-
-    // A bar on the flat pitch is a zone's share of one whole, which is neither good nor bad (0.10.0's run: the biggest share
-    // of Possession Lost was the best green under "Performing below an average level"): steel, lighter the larger the share.
-    private static readonly uint[] Steel = { 0x43566F, 0x4C627F, 0x577091, 0x647FA3, 0x728FB6, 0x82A0C8, 0x94B2DA, 0xA8C5EC };
-    internal static uint Share(int k) => Steel[Math.Clamp(k, 1, 8) - 1];
-
-    // lighter as a fill in the box
-    internal static float FillAlpha(int k) => k switch { <= 1 => 0.16f, 2 => 0.26f, 3 => 0.24f, 4 => 0.36f, 5 => 0.32f, 6 => 0.46f, 7 => 0.5f, _ => 0.66f };
 }

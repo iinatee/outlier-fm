@@ -42,7 +42,14 @@ internal static class RecruitData
 
     // chosen, for the session (Open is kept in outlier.cfg)
     internal static bool Open;
-    internal static Action<bool> Store;
+    internal static Action<string> Store;
+    // The list is kept as what the page opens on only once it has stood on the screen: were FM to close on it, the next start
+    // opens FM's own page and says so (0.10.22 closed FM at every visit, as "data" was kept at the click).
+    internal const string Trying = "trying";
+    private const float Stands = 2f;
+    private static bool _stood;                   // it has, since FM started
+    private static float _upAt = -1f;             // since when it is up whole, not yet kept
+    private static void Kept(string what) { try { Store?.Invoke(what); } catch { } }
     private static readonly Filter F = new();
     private static League.Template _as;           // "Score as": another position's or a role's weights; null: the player's own
     private static (Col Col, int At, bool Down) _by = (Col.Score, 0, true);
@@ -208,6 +215,7 @@ internal static class RecruitData
         ClearPage();
         if (Open)
         {
+            if (!_stood && _upAt < 0) Kept(Trying);
             bool after = _root.Q(Filters, (string)null) == null;
             for (int i = 0; i < _root.hierarchy.childCount; i++)
             {
@@ -285,6 +293,7 @@ internal static class RecruitData
         try
         {
             bool here = _root != null && _root.panel != null;
+            if (_upAt >= 0 && now - _upAt > Stands) { _upAt = -1f; _stood = true; if (Open) Kept("data"); }
             RecruitStore.Tick(now, here && Open && _page != null);
             if (_root == null) return;
             if (!here)
@@ -448,7 +457,7 @@ internal static class RecruitData
         into.Add(b);
         if (on) return;
         Tip.Hot(b, Raised, Hex(0x2A3748), Clear, Clear);
-        Slots.Click(b, () => { Open = data; try { Store?.Invoke(data); } catch { } Show(); }, BarKeep);
+        Slots.Click(b, () => { Open = data; if (!data) { _upAt = -1f; Kept("database"); } else if (_stood) Kept("data"); Show(); }, BarKeep);
     }
 
     private static VisualElement Box(VisualElement into, string text, bool on, float min, Action click, List<object> keep = null, bool main = false)
@@ -953,6 +962,7 @@ internal static class RecruitData
             return;
         }
         if (_comparing && _other != null) Versus(_me, _other); else One(_me);
+        if (!_stood && _upAt < 0 && !_bindAgain) _upAt = Time.realtimeSinceStartup;      // FM's own parts beside it are in too
     }
 
     private static float InnerW => Side - 34;
@@ -1218,13 +1228,7 @@ internal static class RecruitData
         {
             b = Box(into, text, false, 80, null, SideKeep);
             b.style.flexGrow = 1.4f; b.style.flexBasis = 0; b.style.marginLeft = 8; b.style.overflow = Overflow.Hidden;
-            var menu = new FM.UI.PluginContextMenuBindings();
-            var paths = new Il2CppSystem.Collections.Generic.List<BindingPath>();
-            paths.Add(new BindingPath("person"));
-            menu.BindingPaths = paths;
-            menu.MouseButton = MouseButton.LeftMouse;
-            menu.style.position = Position.Absolute; menu.style.left = 0; menu.style.right = 0; menu.style.top = 0; menu.style.bottom = 0;
-            menu.AddToClassList("HasSIClickable");
+            var menu = FmButton.Menu();
             var holder = new VisualElement();
             holder.style.position = Position.Absolute; holder.style.left = 0; holder.style.right = 0; holder.style.top = 0; holder.style.bottom = 0;
             b.Add(holder);

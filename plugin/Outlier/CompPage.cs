@@ -55,7 +55,7 @@ internal static class CompPage
     private static bool _asking;
     private static Aim _asked;
     private const int MaxTries = 2;
-    private static Il2CppSystem.Object _owner;
+    private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> _last = new();   // the ask under way
     private static float _askedAt;
 
     // ---- reading ahead
@@ -295,7 +295,8 @@ internal static class CompPage
         int me = ++_ask;
         _asking = true; _askedAt = now; _asked = a;
         bool page = _panel != null;
-        BindingUtils.BuildRequest(Fm.B, a.Comp).AddContext(Fm.Span("team"), a.Team).BindOneShot(Fm.Span(path), _owner ??= new Il2CppSystem.Object(), Fm.Cb((k, v) =>
+        Fm.Release(_last);
+        _last.Add(Fm.Request(a.Comp, path, v =>
         {
             if (me != _ask || !_asking) return;
             _asking = false;
@@ -306,7 +307,7 @@ internal static class CompPage
             a.Text = s; a.Stale = false;
             if (!page) Took.Add(ms);
             else if (_notes < 12) Note($"an objective asked for with the page open: {ms:0} ms");
-        }));
+        }, Fm.Place(null, ("team", a.Team))));
     }
 
     // ---- ahead of the page --------------------------------------------------------------------------------------------------

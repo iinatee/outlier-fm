@@ -261,11 +261,51 @@
   min-width: 0;
 }
 
-/* First Contacts box map, line hidden: picture + gap = 24.3 more than FM's, at FM's 216:188 (its zones are in %) */
+/* First Contacts box map, line hidden: a line saying what the figures are, then the penalty area (ZoneMaps.DrawBox). 168 high,
+   the two-line sentence under it clears it (0.10.22's 204 ran 10 under the sentence); 290 fits every tile, the Set Piece
+   page's wide ones take 464 */
 .olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
-  width: 235px;
-  height: 204px;
+  width: 290px;
+  height: 168px;
   margin-bottom: 8px;
+}
+
+.olr-fullrow .olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
+  width: 464px;
+}
+
+/* Set Piece Analysis' row of four (navigation.set_piece_row): to the row's right end, and the 16 FM leaves under its tiles */
+.olr-fullrow {
+  margin-right: -16px;
+  margin-bottom: -16px;
+}
+
+/* Data Hub pages start under the header (Nathan 23 Dec 00:17): FM puts its grid of whole rows in the middle of the page
+   (inline justify-content, which an auto margin outranks), so half of what is left over stood above it */
+#DataHubTabsContent #GridLayoutElementContent {
+  margin-bottom: auto;
+}
+
+/* and the last block of a page takes most of what is then left under it: beside the list a page is 733 high, FM's 8 rows 664.
+   In px: FM's layout engine takes a percentage here as one of the block's own height */
+.olr-railed #DataHubTabsContent #TeamAnalyticsBlock,
+.olr-railed #DataHubTabsContent #PlayerAnalyticsBlock,
+.olr-railed #DataHubTabsContent #TeamReportExpectedFormation,
+.olr-railed #DataHubTabsContent #GoalAnalysis {
+  min-height: 700px;
+}
+
+.olr-railed #DataHubTabsContent #SetPieceDataInsights {
+  min-height: 372px;
+}
+
+.olr-railed #DataHubTabsContent .si-tile > BindingRemapper {
+  min-height: 100%;
+}
+
+/* its tabs start under the club's name, as Team Report's do; FM centres them (the colour key stays at the right) */
+#ReportHeader #DataHub .tabbed-grid-layout-tab-button-container-default {
+  align-self: flex-start;
 }
 
 /* Flat zone maps (ZoneMapTile_4x4, Defensive Actions): FM's inline pitch area, moved here by the layout patch */

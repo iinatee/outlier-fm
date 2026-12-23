@@ -385,16 +385,9 @@ internal static class OppShape
     private static ClubAsk.Place PlaceFor(TypedValue team, TypedValue ours)
     {
         var p = new ClubAsk.Place();
-        var b = BindingUtils.BuildRequest(Fm.B, team);
-        void Set(string name, TypedValue v)
-        {
-            if (v == null) return;
-            p.Held.Add(v);
-            // setting a name can throw from inside FM (0.10.20's club page; not proven where): that name only, not the page
-            try { b = b.AddContext(Fm.Span(name), v); } catch (Exception e) { Note($"{name} not taken by FM: {Hover.FirstLine(e.Message)}"); }
-        }
-        Set("team", team); Set("teamrequestingreport", ours); Set("inpossession", TypedValue.Create(true));
-        p.Key = b.Root;
+        var ball = TypedValue.Create(true);
+        foreach (var v in new[] { team, ours, ball }) if (v != null) p.Held.Add(v);
+        p.Key = Fm.Place((name, e) => Note($"{name} set, but: {Hover.FirstLine(e.Message)}"), ("team", team), ("teamrequestingreport", ours), ("inpossession", ball));
         return p;
     }
 

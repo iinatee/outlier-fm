@@ -550,7 +550,7 @@ internal static class TransferHistory
                 // 0.10.17: and the filter, 0 for every deal, as FM's own small tile sets it (his log: without it FM gave no list)
                 _all ??= TypedValue.Create(0);
                 // made anew each time: FM may have cleared one nothing is asked from any more
-                _aheadScope = BindingUtils.BuildRequest(Fm.B, team).AddContext(Fm.Span("team"), team).AddContext(Fm.Span("year"), year).AddContext(Fm.Span("transfertype"), _all).Root;
+                _aheadScope = Fm.Place(null, ("team", team), ("year", year), ("transfertype", _all));
                 _aheadTeam = team; _aheadYear = year;   // held for as long as the scope is
                 _ahead = 2;
             });
