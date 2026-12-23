@@ -1098,13 +1098,15 @@ internal static class Picker
     private static float RestTop(P p)
     {
         float off = 0f;
+        bool placed = TileRows.Places(p.Grid);   // 0.17: its first graph stands at the grid's top, and others may be on their way
         var sv = ScrollOf(p.Grid);
         try { if (sv != null) off = sv.scrollOffset.y * Scale(sv); } catch { }
         float top = float.NaN;
         int n = 0;
         var stack = new Stack<(VisualElement, int)>();
         stack.Push((p.Grid, 0));
-        while (stack.Count > 0 && n < 12)
+        if (placed) try { top = p.Grid.worldBound.yMin; } catch { }
+        while (!placed && stack.Count > 0 && n < 12)
         {
             var (e, d) = stack.Pop();
             if (e == null || d > 30 || (e.name ?? "").StartsWith("olr-")) continue;
@@ -1495,6 +1497,10 @@ internal static class Picker
             p.MatchLogged = true;
             Note($"{p.Tab}: {(page ? "ticks follow the page" : "the page's titles match no visual; ticks follow FM's switches")}: {matched} of {shown.Count} tiles matched to the {visuals} visuals");
         }
+        // 0.17: none selected is kept away from FM's own set; should FM have pinned some after all, the page shows them again
+        // (asked once the page's own presses are through: a switch may still say what it was)
+        if (TileRows.IsClear(p.Tab) && !p.Secs.Exists(s => s.Chips.Exists(c => now < c.HoldUntil)) && p.Cats != null && p.Cats.Exists(c => c.Items.Exists(i => i.Cb != null && Val(i.Cb))))
+            TileRows.Clear(p.Tab, false, true);
         if (page) p.PageSeen = true;
         else if (p.PageSeen)
         {
@@ -1539,7 +1545,14 @@ internal static class Picker
     private static void Toggle(P p, Chip chip, float now)
     {
         bool want = !chip.On;
-        bool ok = Flip(p, chip, want, out string how);
+        // 0.17: with nothing pinned FM shows a set of its own. What the page shows is what the person goes by, so those are pinned first,
+        // and with the last one off none is shown (TileRows.Clear)
+        bool fms = Unpinned(p), last = true;
+        foreach (var sec in p.Secs)
+            foreach (var c in sec.Chips) if (c != chip && c.On && !sec.Action) { last = false; if (fms) Flip(p, c, true, out _); }
+        TileRows.Clear(p.Tab, last && !want);
+        string how = " (one of FM's own set)";
+        bool ok = fms && !want || Flip(p, chip, want, out how);
         if (_toggleNotes++ < 8) Note($"{p.Tab}: '{chip.Name}' turned {(want ? "on" : "off")}{how}");
         if (!ok) return;
         Projection.PickerToggled();
@@ -1547,6 +1560,15 @@ internal static class Picker
         Hold(chip, want, now);
         CountAll(p);
         p.ListSig = null; p.Sig = null;
+    }
+
+    // FM's switches are all off and the page shows graphs all the same: FM's own set, which it shows when nothing is pinned.
+    private static bool Unpinned(P p)
+    {
+        if (p.Cats == null || p.Cats.Count == 0) return false;
+        foreach (var c in p.Cats) foreach (var it in c.Items) if (it.Cb == null || Val(it.Cb)) return false;
+        foreach (var sec in p.Secs) if (!sec.Action) foreach (var c in sec.Chips) if (c.On) return true;
+        return false;
     }
 
     private static void Hold(Chip chip, bool on, float now)
@@ -1601,14 +1623,16 @@ internal static class Picker
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         int asked = 0, done = 0;
+        bool fms = Unpinned(p);
+        TileRows.Clear(p.Tab, !want);
         foreach (var sec in p.Secs)
         {
             if (sec.Action) continue;
             foreach (var c in sec.Chips)
             {
-                if (c.On == want) continue;
+                if (c.On == want && !(fms && want)) continue;
                 asked++;
-                if (Flip(p, c, want, out _)) { done++; Hold(c, want, now); }
+                if (fms && !want || Flip(p, c, want, out _)) { done++; Hold(c, want, now); }
                 if (p.Cats == null) break;   // FM's list is being rebuilt: the rest from a new read
             }
             if (p.Cats == null) break;

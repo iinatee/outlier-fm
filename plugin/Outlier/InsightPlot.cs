@@ -180,6 +180,9 @@ internal static class InsightPlot
         }
     }
 
+    // 0.17: tiles have another size: every graph looks at its own at once (one is laid out a frame, as ever).
+    internal static void Resized() { foreach (var g in Graphs) if (g.Shown) g.LookAt = 0f; }
+
     // Moves when anything a graph may be waiting for has come: other tiles' figures, the league's players, club colours.
     private static long Now() => unchecked((ClubFigures.Version * 1_000_003L + League.Reads) * 1_009L + ClubTint.Version + 7_919L * Scale.Version);
 
@@ -427,7 +430,8 @@ internal static class InsightPlot
                 _tall = (float.IsNaN(was) || was < 60f ? 132f : was) + extra;
             }
             foreach (var a in _axes) a.style.display = DisplayStyle.None;
-            _panel.style.maxHeight = _tall - Gap; _panel.style.height = _tall - Gap;
+            // 0.17: in a tile Outlier places the graph grows into all its tile has (ultrawide.uss, .olr-dh-card)
+            if (!TileRows.Room(_panel, out _, out _)) { _panel.style.maxHeight = _tall - Gap; _panel.style.height = _tall - Gap; }
             _panel.style.marginBottom = Gap;   // 0.9.2: the verdict chip stood against the graph's edge
             _roomy = true;
         }

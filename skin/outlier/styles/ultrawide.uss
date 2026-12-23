@@ -248,43 +248,39 @@
   max-height: 153px;
 }
 
-/* in a row with a pizza (TileRows.cs) they take its height */
-.olr-dh-rows .olr-dh-tall .olr-nocaption .olr-scatter-chart {
-  min-height: 199px;
-  max-height: 199px;
-}
-
 /* room above the graphs for the list of visuals (Picker's band: a heading and three rows) */
 .olr-dh-scroll {
   margin-top: 18px;
 }
 
-/* v1.0 21:9: every analytics row fills the page: fewer than a row holds grow up to 719.5. Lists
-   inside the tiles (zone maps) keep their own width (third rule) */
+/* Each graph in a holder of its own that TileRows.cs places and sizes, so that together they fill the page whatever is selected
+   (Nathan 23 Dec 17:12). In it everything from FM's list down to the tile takes the holder's size: the list grows, the row in it stretches */
+.olr-dh-card {
+  position: absolute;
+}
+
+.olr-dh-card > .olr-dh-list {
+  flex-grow: 1;
+}
+
 .olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view {
   min-width: 100%;
 }
 
-.olr-dh-rows .virtualised-list__item.virtualised-list__item.virtualised-list__item {
-  max-width: 719.5px;
-}
-
-/* a last row that ends early keeps the width of the full rows above it (TileRows.cs): (1,994 - 4 gaps of 15.75) / 5. The page
-   has 5 to a row beside the page list; 4 and 6 are for other widths */
-.olr-dh-rows .olr-dh-short5 .virtualised-list__item.virtualised-list__item.virtualised-list__item {
-  max-width: 386.2px;
-}
-
-.olr-dh-rows .olr-dh-short4 .virtualised-list__item.virtualised-list__item.virtualised-list__item {
-  max-width: 24.3%;
-}
-
-.olr-dh-rows .olr-dh-short6 .virtualised-list__item.virtualised-list__item.virtualised-list__item {
-  max-width: 16.1%;
-}
-
 .olr-dh-rows .virtualised-list__item .virtualised-list__view.virtualised-list__view.virtualised-list__view {
   min-width: 0;
+}
+
+.olr-dh-card .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+  margin-right: 0;
+}
+
+.olr-dh-rows .olr-dh-card .olr-nocaption .olr-scatter-chart {
+  min-height: 60px;
+  max-height: none;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
 }
 
 /* First Contacts box map, line hidden: a line saying what the figures are, then the penalty area (ZoneMaps.DrawBox). 168 high,

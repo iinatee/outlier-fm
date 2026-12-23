@@ -142,7 +142,28 @@ internal static class ZoneMaps
         };
         Maps[key] = z;
         Hide(z);
+        Fit(z);
         Captions.Seen(pitch, k == Kind.Box ? "box" : "flat");   // 0.7.68: its tile's competition line
+    }
+
+    // 0.17: in a tile Outlier places (TileRows) the picture is as large as its tile lets it be, in its own shape. Off: what else
+    // the tile holds from top to bottom, FM's title, name, verdict and paddings (from the page's dumps: a flat map of 202 in a tile of
+    // 321.6, a box of 168 in the same).
+    private const float FlatOff = 120f, BoxOff = 153.5f, SideOff = 24f;
+
+    private static void Fit(Z z)
+    {
+        if (!TileRows.Room(z.Pitch, out float w, out float h)) return;
+        var (pw, ph) = z.K == Kind.Flat ? TileLayout.Fit(w - SideOff, h - FlatOff, 280f / 176f) : TileLayout.Fit(w - SideOff, h - BoxOff, 290f / 168f);
+        z.Pitch.style.width = pw; z.Pitch.style.height = ph;
+        for (var a = z.Pitch.hierarchy.parent; z.K == Kind.Flat && a != null; a = a.hierarchy.parent)
+            if (a.ClassListContains("olr-zone-area")) { a.style.height = ph; break; }
+        z.CheckAt = 0f;
+    }
+
+    internal static void Fit()
+    {
+        foreach (var z in Maps.Values) try { Fit(z); } catch (Exception e) { if (_errNotes++ < 6) Out.Line("zones: " + e.Message); }
     }
 
     private static void Reject(IntPtr key, VisualElement el)
