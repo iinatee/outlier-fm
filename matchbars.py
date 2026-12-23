@@ -14,12 +14,12 @@ nothing.
 import copy
 import struct
 
-from engine import ASSET_T, DATA_COLLECTIONS, GAMEWORLD, GP_T, STR_T, patch, vs
+from engine import ASSET_T, DATA_COLLECTIONS, GAMEWORLD, GLOBAL, GP_T, STR_T, Tree, patch, vs
 from matchday import MATCH
-from negotiation import _bare, _kind, _move, _parent, _texts
+from negotiation import _bare, _copy, _kind, _move, _parent, _texts
 from overview import Build, _args, _fn, _swap_arg
 from pitch import EDGES, GROUND, PICTURE, RING, Inline, _instance
-from popup import Unexpected, _cut, _data, _only, _open, _set, _swap
+from popup import Unexpected, _classes, _cut, _data, _only, _open, _set, _swap
 
 K = 1.434                                                  # a match's units to one of the menus'
 UID = 1812000001
@@ -214,4 +214,193 @@ def squad_bar(ctx):
     ink.put(team, height=high, border_top_right_radius=0.0, border_bottom_right_radius=0.0, border_right_width=0.0)
     ink.put(bench, height=high, margin_left=0.0, border_top_left_radius=0.0, border_bottom_left_radius=0.0, border_left_width=1.5)
     ink.put(_only(t.named('ListContainer'), 'list'), background_color=CLEAR)
+    ink.save(); t.save(); return True
+
+
+# ---------------------------------------------------------------- the top: one menu bar, the score, one group of buttons
+BAR = 58.0                                                 # how high the bars at the top are
+LINE, SEAM, SLATE = (0.227, 0.278, 0.341, 1.0), (0.890, 0.910, 0.933, 0.12), (0.071, 0.098, 0.133, 0.96)
+SEGMENTS = [f'buttons-me-menu-controls-{k}' for k in ('base--position-leading', 'base--position-middle', 'base--position-trailing', 'active--position-trailing', 'base')]
+
+
+def _frame(ink, box, high=BAR, radius=10.0, **more):
+    """one edge round a row of parts, which are cut to its corners"""
+    ink.put(box, height=high, align_items='stretch', flex_shrink=0, overflow='hidden', background_color=SLATE, **_edge(1.5, LINE), **_round(radius), **more)
+
+
+def _in_tip(t, r):
+    while r in t.refs and (t.refs[r].get('data') or {}).get('m_Parent'):
+        if _kind(t, r) == 'Tooltip': return True
+        r = _parent(t, r)
+    return False
+
+
+def _segment(ink, r, last=False, wide=17.0):
+    """a part of a bar: FM's own background and hover colour, a thin line after it"""
+    ink.put(r, height=None, min_height=0.0, max_height=2000.0, align_self='stretch', flex_shrink=0, justify_content='center', **{**_edge(0.0, SEAM), 'border_right_width': 0.0 if last else 1.5},
+            **_round(0.0), **_pad(0, wide), **_gap())
+
+
+def _segments(t, ink, size=21.0, icon=24.0):
+    """every part of a bar in template t, with its words and its icon larger"""
+    parts = [r for r in t.refs if set((t.refs[r].get('data') or {}).get('m_Classes') or []) & set(SEGMENTS)]
+    for r in parts: _segment(ink, r, last=any(c.endswith('trailing') for c in t.refs[r]['data']['m_Classes']))
+    for r in list(t.refs):
+        cls = (t.refs[r].get('data') or {}).get('m_Classes') or []
+        if _in_tip(t, r): continue
+        if _kind(t, r) == 'SIText' and 'active-tactcial-tweak__notification' not in cls: ink.put(r, font_size=size, white_space='nowrap', flex_shrink=0)
+        elif 'ui-concepts-chevron-down_small' in cls: ink.put(r, width=17.0, height=17.0, margin_left=7.0, margin_right=0.0, flex_shrink=0, align_self='center')
+        elif any(c.endswith('_small') and c.startswith(('game-concepts-', 'ui-concepts-')) for c in cls) and _kind(t, r) == 'VisualElement':
+            ink.put(r, width=icon, height=icon, min_width=icon, max_width=icon, flex_grow=0, flex_shrink=0, margin_left=0.0, align_self='center')
+    return parts
+
+
+@patch(MATCH, 'Match > Menu bar: Tactics, Instructions, mentality, Shouts and Tweaks in one bar')
+def menu_bar(ctx):
+    t = _open(ctx, 'MatchUITacticalOptions'); ink = Inline(ctx, t); bar = _only(t.named('Left-part'), 'bar')
+    _frame(ink, bar); parts = _segments(t, ink)
+    if len(parts) != 7: raise Unexpected(f'{len(parts)} parts')
+    lead, orders = _only(t.named('tactic'), 'Tactics'), _only(t.named('instructions'), 'Instructions')
+    for r in (t.children(lead)[0], next(r for r in t.with_class('game-concepts-match-preperation_small'))): ink.put(r, margin_right=9.0)
+    for c in ('game-concepts-team-talks_small', 'game-concepts-gets-crowd-going_small'):
+        for r in t.with_class(c): ink.put(r, margin_right=8.0)
+    n = _only(t.named('tweaks-count'), 'tweaks at work'); ink.put(n, width=26.0, height=26.0, font_size=17.0, margin_right=6.0, **_round(13.0))
+    for c in ('tactical-tweaks-badge', 'pending-tweaks-badge'):
+        for r in t.with_class(c): ink.put(r, height=36.0, align_self='center', **_round(18.0), **_pad(0, 12))
+    for r in ('shouts-pending-switch', 'shouts-cooldown-switch', 'HasPendingTweaksSwitch', 'noPendingTweaks', 'tweakscountSwitch'):
+        ink.put(_only(t.named(r), r), align_items='stretch' if r.startswith('shouts') else 'center')
+    # wrappers that hold a part: as high as the bar
+    for r in {_parent(t, p) for p in parts} - {bar}: ink.put(r, align_items='stretch', align_self='stretch')
+    for p in parts:
+        if 'row-direction-normal' not in _classes(t, _parent(t, p)): ink.put(p, flex_grow=1)
+    for r in t.with_class('tile-title-color'): _swap(t, r, ['tile-title-color'], ['global-text-primary'])
+    ink.save(); t.save(); return True
+
+
+@patch(GAMEWORLD, 'Match > Menu bar: the mentality with larger words')
+def mentality(ctx):
+    t = _open(ctx, 'MatchMentalityDropdownRow'); ink = Inline(ctx, t)
+    for n in ('StringValue', 'StringValueHighlighted'): ink.put(_only(t.named(n), n), font_size=21.0)
+    ink.put(_only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'icon'), width=24.0, height=24.0)
+    ink.save(); t.save(); return True
+
+
+@patch(GAMEWORLD, 'Match > Playback buttons: one group')
+def playback(ctx):
+    t = _open(ctx, 'MatchPlaybackControls'); ink = Inline(ctx, t)
+    _segments(t, ink, icon=25.0); root = _only(t.named('Controls'), 'controls')
+    ink.put(root, height=None, min_height=0.0, max_height=2000.0, align_self='stretch', align_items='stretch', flex_grow=1)
+    ink.put(_only(t.named('IsTacticsPanelForcedOpen'), 'row'), flex_grow=1, align_items='stretch')
+    for r in t.refs:                                        # what holds a button: a column, so the button fills it
+        if _kind(t, r) in ('SIEnabled', 'SIStyleSetter') and t.sd(t.refs[r]) and not _in_tip(t, r): ink.put(r, align_items='stretch', align_self='stretch')
+        for k in t.children(r) if _kind(t, r) in ('SIEnabled', 'SIStyleSetter', 'SIVisible') and _data(t, r)['name'] not in ('IsTacticsPanelForcedOpen', 'SIVisible_CountdownTimer') and t.sd(t.refs[r]) and not _in_tip(t, r) else (): ink.put(k, flex_grow=1)
+    face = _only((r for r in t.children(_only(t.named('playpause'), 'play')) if _kind(t, r) == 'SIImage'), 'play picture'); ink.put(face, width=25.0, height=25.0, align_self='center')
+    ink.save(); t.save(); return True
+
+
+@patch(MATCH, 'Match > Top: the bars in one line')
+def header(ctx):
+    t = _open(ctx, 'OverviewHeader'); b = Build(ctx, t); b.uid = UID + 700; ink = Inline(ctx, t)
+    top = _only((r for r in t.named('ScoreBug') if _kind(t, r) == 'SICentreAvoidElement'), 'top')
+    score = _only(t.named('SIVisible_MatchStatePeriod_ABSOLUTE'), 'score'); stats, dugout = _only(t.named('stats-visible'), 'stats'), _only(t.named('fmc-dugout-platform-visible'), 'dugout')
+    play = _only((r for r in t.named('MatchPlaybackControls') if _parent(t, r) == top), 'playback')
+    ink.put(top, margin_top=13.0, margin_bottom=11.0, min_height=BAR, align_items='flex-start'); ink.put(score, top=0.0)
+    right = b.box(top, 'row-direction-normal', name='OlrMatchRight', at=t.children(top).index(stats)); _frame(ink, right)
+    for r in (stats, dugout, play): _move(t, r, right)
+    ink.put(play, margin_left=0.0, align_self='stretch', align_items='stretch', flex_shrink=0)
+    for r in (stats, _only(t.named('stats-button-state'), 'stats state'), dugout): ink.put(r, align_items='stretch', align_self='stretch', flex_shrink=0, flex_grow=1, margin_left=0.0)
+    # FM's class for a button that stands alone gives way to the one for a part of a bar, with its hover colour
+    for n, c in (('stats-button', ['buttons-button-base-default', 'button-size-medium']), ('fmc-dugout-button', ['buttons-button-base-default', 'button-size-medium', 'buttons-me-menu-controls-base', 'margin-right-global-gap-small'])):
+        r = _only(t.named(n), n); _swap(t, r, c, ['buttons-me-menu-controls-base--position-middle'])
+    _segments_of(t, ink, right)
+    for n in ('stats-button', 'fmc-dugout-button'): ink.put(_only(t.named(n), n), flex_grow=1)
+    side = _only((r for r in t.refs if _kind(t, r) == 'SISafeAreaElement' and t.children(r) and _only_named(t, r, 'buttons-ME-event-banner-default')), 'what opens under the buttons')
+    ink.put(side, top=BAR + 30.0)
+    ink.save(); t.save(); return True
+
+
+def _segments_of(t, ink, box):
+    """the parts in this box only"""
+    for r in _all(t, box):
+        cls = (t.refs[r].get('data') or {}).get('m_Classes') or []
+        if set(cls) & set(SEGMENTS): _segment(ink, r)
+        elif any(c.endswith('_small') and c.startswith(('game-concepts-', 'ui-concepts-')) for c in cls): ink.put(r, width=25.0, height=25.0, flex_shrink=0, align_self='center')
+        elif _kind(t, r) == 'SIText' and not _in_tip(t, r): ink.put(r, font_size=20.0)
+
+
+def _all(t, rid):
+    out = [rid]
+    for k in t.children(rid): out += _all(t, k)
+    return out
+
+
+def _only_named(t, rid, alias): return any((t.refs[r]['data'].get('m_TemplateAlias') or '') == alias for r in _all(t, rid))
+
+
+@patch(MATCH, "Match > Commentary: dark, with the club's colour at its left end and faintly behind it")
+def commentary(ctx):
+    t = _open(ctx, 'MatchCommentaryBar'); b = Build(ctx, t); b.uid = UID + 800; ink = Inline(ctx, t)
+    bar = _only(t.named('CommentaryBar'), 'bar'); setter = _parent(t, bar); text = t.children(bar)[0]; seen = _parent(t, setter)
+    if _kind(t, setter) != 'SIStyleSetter' or _kind(t, text) != 'SIText': raise Unexpected('bar put together differently')
+    # FM's function colours the first thing in its element: the thin edge, and in a copy of it the faint wash
+    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 50.0, 9.0, align_self='stretch')
+    wash = _bare(t, t, setter, frame, b._id(), [], 'OlrCommentaryWash'); ink.put(wash, position='absolute', left=0.0, top=0.0, bottom=0.0, right=0.0)
+    fill = b.box(wash, name='OlrCommentaryFill'); ink.put(fill, flex_grow=1, opacity=0.22)
+    _move(t, setter, frame); ink.put(setter, flex_grow=0, flex_shrink=0, width=9.0, height=None, align_self='stretch')
+    edge = b.box(setter, name='OlrCommentaryEdge', at=0); ink.put(edge, flex_grow=1, width=9.0)
+    _move(t, text, frame); _cut(t, bar)
+    _swap(t, text, ['fm-club-secondary-color', 'tifo-text-neutral-black', 'height-34px'], ['white'])
+    ink.put(text, font_size=22.0, flex_grow=1, flex_shrink=1, height=None, align_self='stretch', margin_right=9.0)
+    ink.save(); t.save(); return True
+
+
+def _team(ctx, t, b, ink, side, like, icon):
+    """a team of the score: its three letters and badge on its shirt's colour, the shirt's second colour along the outer edge"""
+    home = side == 'Home'; where = _only(t.named(f'BindingRemapper_{side}Team'), side); second = _only(t.named(f'SIStyleSetter_{side[0]}ColourSecondary'), 'second colour')
+    letters = [_only(t.named(f'{k}{side}TeamText'), 'letters') for k in ('Nation', 'Club')]; choice = _parent(t, letters[0]); cell = _parent(t, choice)
+    cards = _only((r for r in t.children(cell) if _kind(t, r) == 'SIStepper'), 'red cards'); whose = _parent(t, cell)
+    _swap(t, where, ['height-30px', 'border-width-global-border-regular'] + ([] if home else ['border-color-theme-core-overlay-border-selected']))
+    ink.put(where, flex_grow=0, flex_shrink=0, align_self='stretch', **_edge(0.0))
+    _cut(t, _only(t.named(f'SIStyleSetter_{side[0]}ColourPrimary'), 'first colour'))
+    colour = _bare(t, like, _only(like.named(f'{side}Team'), 'colours'), where, b._id(), [], f'OlrScore{side}'); ink.put(colour, flex_grow=1, align_items='stretch')
+    row = b.box(colour, 'row-direction-always-normal', name=f'OlrScore{side}Row'); ink.put(row, flex_grow=1, align_items='center', **(_pad(0, 13, 0, 20) if home else _pad(0, 20, 0, 13)))
+    # the red cards ask with "ishometeam", which FM names in a place of its own
+    _move(t, whose, row); ink.put(whose, align_items='center', justify_content='center'); ink.put(cell, min_width=0.0, min_height=0.0, **_pad(0), **_gap())
+    for r in letters: ink.put(r, color=None, font_size=26.0, white_space='nowrap', **_pad(0), **_gap()); t.add_class(r, 'fm-club-secondary-color')
+    ink.put(cards, position='absolute', top=-9.0, left=0.0, right=0.0, width=None, height=4.0)
+    badge = b.box(row, name=f'OlrScore{side}Badge', at=1 if home else 0); ink.put(badge, width=42.0, height=42.0, flex_shrink=0, **_gap(0, 0 if home else 11, 0, 11 if home else 0))
+    names = b.names(badge, name=f'OlrScore{side}Club', Team=f'match.{side}Team')
+    for k in icon.children(next(r for r in icon.refs if _kind(icon, r) == 'BindingExpect')): _copy(t, icon, k, names, b._id())
+    for r in _all(t, names):
+        if t.refs[r]['data'].get('m_TemplateAlias'): ink.put(r, width=42.0, height=42.0, align_self='center', **_gap(), **_pad(0))
+    edge = b.box(row, name=f'OlrScore{side}Edge'); ink.put(edge, position='absolute', top=0.0, bottom=0.0, width=8.0, align_items='stretch', **{'left' if home else 'right': 0.0})
+    _move(t, second, edge); ink.put(second, flex_grow=1)
+    return where
+
+
+@patch(MATCH, 'Match > Score: one box, each team on its own colour with its badge')
+def score(ctx):
+    """FM's own scoreboard, for competitions without one of their own (Champions League, Premier League, Bundesliga and others keep theirs)"""
+    found = [t for t in (Tree(o) for o in ctx.env.objects if o.type.name == 'MonoBehaviour' and o.peek_name() == 'Scoreboard')]
+    t = _only((x for x in found if x.named('SIStyleSetter_HColourPrimary')), 'scoreboard'); like = _only((x for x in found if x.named('EFLShared')), 'coloured scoreboard')
+    icon = Tree(ctx.other(GAMEWORLD if 'TeamIcon48px' in ctx.other(GAMEWORLD) else GLOBAL)['TeamIcon48px'])
+    b = Build(ctx, t); b.uid = UID + 900; ink = Inline(ctx, t)
+    bar = _only(t.named('scorebar'), 'bar'); root = _parent(t, bar); comp, time, teams = t.children(bar)[:3]
+    ink.put(root, width=None, height=BAR + 4); _frame(ink, bar, BAR + 4, width=None, min_width=0.0, **_pad(0))
+    ink.put(comp, min_width=0.0, min_height=0.0, flex_grow=0, background_color=CLEAR, justify_content='center', **_pad(0, 0, 0, 14), **_gap())
+    ink.put(t.children(comp)[0], width=36.0, height=36.0, flex_grow=0, **_gap())
+    ink.put(time, min_width=96.0, min_height=0.0, background_color=CLEAR, justify_content='center', align_items='center', overflow='visible', **_pad(0, 12), **_gap(), **_round(0.0))
+    for n in ('playbacktime', 'time'): ink.put(_only(t.named(n), n), font_size=25.0)
+    line = _only((r for r in t.children(time) if _kind(t, r) == 'SIProgressBar'), 'time as a line')
+    _move(t, line, bar); ink.put(line, position='absolute', left=0.0, right=0.0, bottom=0.0, width=None, height=4.0, background_color=(0.043, 0.063, 0.086, 1.0))
+    ink.put(teams, min_width=0.0, background_color=CLEAR, align_items='stretch', align_self='stretch', padding_bottom=4.0, **_gap(), **_round(0.0))
+    for side in ('Home', 'Away'): _team(ctx, t, b, ink, side, like, icon)
+    middle = _only(t.named('time-bar'), 'figures')
+    ink.put(middle, width=None, height=None, min_width=100.0, min_height=0.0, background_color=(0.043, 0.063, 0.086, 1.0), **_pad(0, 12), **_gap(), **_round(0.0))
+    for r in t.children(middle): _swap(t, r, ['heading-md'], ['thematic-lg']); ink.put(r, font_size=36.0, **_pad(0, 3), **_gap())
+    legs = _only((r for r in t.children(bar) if _kind(t, r) == 'SIVisible'), 'both legs'); _move(t, line, bar)
+    ink.put(legs, padding_bottom=4.0); box = t.children(legs)[0]; ink.put(box, background_color=CLEAR, flex_direction='row', align_items='center', **_pad(0, 12), **_round(0.0))
+    figures, word = t.children(box); _move(t, word, box, 0); ink.put(word, height=None, margin_bottom=0.0, margin_right=6.0, font_size=16.0, color=(0.54, 0.58, 0.65, 1.0))
+    ink.put(figures, height=None, margin_top=0.0, **_pad(0))
+    for r in t.children(figures): ink.put(r, font_size=22.0, **_pad(0, 2), **_gap())
     ink.save(); t.save(); return True
