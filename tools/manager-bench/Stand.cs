@@ -68,7 +68,7 @@ namespace SI.Bindable
         public Key Create(ref string s) => default; public void Set(ref Key k, ref string n, TypedValue v) { }
     }
     public interface IBindingRoot { void Bind(ref Bindings.Key k); void Unbind(bool b); }
-    public static class BindingUtils { public static Bindings.Key GetViewKey(VisualElement e) => default; public static Bindings.Key CreateUniqueChild(Bindings b, Bindings.Key k, string s) => default; public static (VisualElement Item1, IBindingRoot Item2) GetOrWrapInBindingRoot(VisualElement e) => (e, null); }
+    public static class BindingUtils { public static Bindings.Key GetViewKey(VisualElement e) => default; public static (VisualElement Item1, IBindingRoot Item2) GetOrWrapInBindingRoot(VisualElement e) => (e, null); }
     public static class BindableWidgetUtils { public static object GetDynamicReference(TypedValue v) => null; }
     public class SIImage : VisualElement { public UnityEngine.ScaleMode scaleMode; public void ClearImage() { } public void SetImage(string a, object b) { } }
 }
@@ -119,7 +119,7 @@ namespace Outlier
 
     internal static class Fm
     {
-        public static readonly Bindings B = new(); public static string Span(string s) => s; public static string Text(string s) => s;
+        public static readonly Bindings B = new(); public static string Span(string s) => s; public static Bindings.Key Child(Bindings.Key k, string s) => default; public static string Text(string s) => s;
         public static TypedValue Person;   // whom the page is of
         public static void Once(string path, Action<TypedValue> to) => Fake.Ask(new(new Rec(("game.GameCurrentManager", Fake.You), ("game.GameCurrentManager.Club.MainTeam", Fake.YourTeam), ("game.GameStartDate", "1/7/2026"), ("game.CurrentGameDate", "12/10/2033"))), path, default, to);
         public static TypedValue Rewrap(TypedValue v) => v == null ? null : new(v.V); public static TypedValue AsTyped(Il2CppSystem.Object o) => new(o);

@@ -110,4 +110,14 @@ public class TalksRuleTests
     [InlineData(900f, float.NaN, "")]
     [InlineData(900f, float.NegativeInfinity, "")]
     public void PartOfTheMinutes(float most, float minutes, string text) => Assert.Equal(text, TalksRule.Played(TalksRule.Share(minutes, most)));
+
+    // 0.14: seven frames of 72 ms were half a second out of sight
+    [Theory]
+    [InlineData(1, 0.3f, false)]    // one long frame says nothing of FM's cards
+    [InlineData(3, 0.05f, false)]
+    [InlineData(6, 0.1f, false)]
+    [InlineData(7, 0.117f, true)]   // at 60 a second as before
+    [InlineData(3, 0.216f, true)]
+    public void A_card_FM_took_off_is_waited_for_by_frames_or_by_the_clock(int frames, float since, bool passed) =>
+        Assert.Equal(passed, TalksRule.Passed(frames, since));
 }

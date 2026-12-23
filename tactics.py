@@ -5,8 +5,8 @@ Distribution and "make sure role pills are all the same size"). Imported at the 
 Team Instructions was a page of tiles that show one value each and open a pop-up to change it. It is now the pitch, how it is working
 (plugin: TeamFigures.cs) and every instruction with its choices in view, each as large as it needs: one click sets one. In and Out of
 Possession stay two sides of one page. The lines of engagement and defence lie over the page's own pitch.
-Player instructions and roles are one card each with both sides of the game on it. A side has its colour everywhere: blue with the ball,
-orange-brown without it (theme.uss --olr-side; the class olr-out turns what is in it). Nathan on 0.12.0: "needs to be a clearer contrast
+Player instructions and roles are one card each with both sides of the game on it. A side has its colour everywhere: teal with the ball
+(olr-in), orange-brown without it (olr-out); where there is one side, blue (theme.uss --olr-side). Nathan on 0.12.0: "needs to be a clearer contrast
 between in and out of possession"; he chose drawing v8 "as drawn", then "slightly less harsh on the colours".
  * An instruction = a module: its name (opens FM's own pop-up, with the descriptions), FM's picture of the choice that is set, and
    FM's own list of choices (SIRadioGroup, bound as in FM's pop-up), so the names, their order and what is allowed stay FM's.
@@ -76,10 +76,20 @@ def around(width, colour, radius=None):
 def inset(v, h=None): h = v if h is None else h; return dict(padding_top=v, padding_bottom=v, padding_left=h, padding_right=h)
 
 
+OVER = dict(left=0.0, right=0.0, top=0.0, bottom=0.0)
+PLATED = (0.047, 0.106, 0.098, 0.78)               # behind a name on a pitch
+
+
+def line_round(radius):
+    """room for the line that lights under the mouse (olr-press); its colour is the class's, which a value here would beat"""
+    return {**{'border_%s_width' % e: 1.3128 for e in EDGES}, **{'border_%s_radius' % c: radius for c in CORNERS}}
+
+
 def outset(**kw): return {**dict(margin_top=0.0, margin_right=0.0, margin_bottom=0.0, margin_left=0.0), **kw}
 
 
 # Screens to leave as FM's own, by the start of their patches' names: 'Team instructions', 'Player instructions', 'Tactics' (the header),
+# 'Tactics markers' (the pencil on a face),
 # 'Roles', 'Set Pieces', 'Penalties', 'Opposition'. None of them needs another.
 AS_FM = ()
 
@@ -369,6 +379,7 @@ MEET = 0.54                                  # between the lowest press and the 
 ZONES = {'press': (0.20, 0.15, 3), 'defence': (0.57, 0.06, 5)}      # the first choice from the top, from one to the next, how many
 PRESS_LINE, DEFENCE_LINE = (0.812, 0.604, 0.369, 1.0), (0.498, 0.663, 0.839, 1.0)
 DOT = 14.0
+LINE_SEEN = 0.6                              # it lies over the players: a name under it can still be read
 
 
 def line_row(ctx, template, start, zone, colour):
@@ -383,7 +394,7 @@ def line_row(ctx, template, start, zone, colour):
     line = part(root, left=DOT / 2, right=DOT / 2, top=high / 2, height=0.0, visibility='visible')
     p.t.refs[line]['data']['m_Classes'] = ['olr-ti-line']
     part(line, left=0.0, right=0.0, height=900.0, background_color=(*PRESS_LINE[:3], 0.10), **({'top': 0.0} if zone == 'press' else {'bottom': 0.0}))
-    part(line, left=0.0, right=0.0, top=-1.25, height=2.5, background_color=colour)
+    part(line, left=0.0, right=0.0, top=-1.0, height=2.0, background_color=(*colour[:3], LINE_SEEN))
     for end in ('left', 'right'):
         part(line, top=-DOT / 2, width=DOT, height=DOT, background_color=colour, **{end: -DOT / 2}, **around(2.0, (0.059, 0.086, 0.118, 1.0), DOT / 2))
     p.save(); return 'a line, seen while it is set'
@@ -588,9 +599,10 @@ def team_page(ctx):
     if t.refs[head]['data']['m_Parent']['rid'] != hold: raise Unexpected('heading elsewhere')
     q.empty(hold)
     both = sides(q, hold, 'OlrSides', ['flex-grow-class'])
-    q.instance(both, OUT, 'OlrOut', ['flex-grow-class', 'olr-out']); q.instance(both, IN, 'OlrIn', ['flex-grow-class'])
+    q.instance(both, OUT, 'OlrOut', ['flex-grow-class', 'olr-out']); q.instance(both, IN, 'OlrIn', ['flex-grow-class', 'olr-in'])
     p.save(); q.save()
-    r = Parts(ctx, 'TacticalPlannerTeamInstructionsPitchHeader', start=1791009500); r.t.refs[_only(r.t.named('OOP'), 'button')]['data']['m_Classes'].append('olr-out')
+    r = Parts(ctx, 'TacticalPlannerTeamInstructionsPitchHeader', start=1791009500)
+    for k, c in (('IP', 'olr-in'), ('OOP', 'olr-out')): r.t.refs[_only(r.t.named(k), 'button')]['data']['m_Classes'].append(c)
     r.save(); return 'pitch and instructions side by side'
 
 
@@ -602,8 +614,9 @@ CARD_NO_GRID = ('FigmaBaseCardNoGridTemplate', '01b67499cbc04af7a009b2d9d78f0c8c
 PLAYER_WIDE, PLAYER_HIGH = 1893.0, 740.0          # what is in the card under its title bar
 WHO_WIDE, THEME, BESIDE, PAIR = 320.0, 255.0, 14.0, 109.0      # the player; a column of instructions, the room between two; what is in one of two choices next to each other
 PICTURE, ROWS = 46.0, 58.0                       # an instruction's picture, in the height of two of its choices
-SIDES = {True: ('In Possession', 'game-concepts-in-possession_small', (0.106, 0.161, 0.216, 1.0), (0.204, 0.349, 0.498, 1.0)),
+SIDES = {True: ('In Possession', 'game-concepts-in-possession_small', (0.090, 0.176, 0.184, 1.0), (0.133, 0.384, 0.373, 1.0)),
          False: ('Out of Possession', 'game-concepts-out-of-possession_small', (0.169, 0.141, 0.122, 1.0), (0.467, 0.325, 0.227, 1.0))}      # its name, FM's sign, the colour of its band and of the line under it
+SLOT, SLOT_GAP = 119.0, 12.0                      # an instruction of three choices, and the room under it
 BAND = 88.0                                      # its height with that line
 
 
@@ -640,12 +653,13 @@ def player_module(ctx, template, start, target=False, picture=True, pairs=False)
     for name, icon in (('tile-tweaked-state', 'game-concepts-tactical-tweak'), ('tile-pending-state', 'game-concepts-tactical-tweak-pending')):
         mark = p.add(row, 'SIStyleSetter', name, tile, _only(s.named(name), name), (), dict(flex_shrink=0, margin_left=4.0))
         p.box(mark, 'tweak-corner-icon' if 'tweaked' in name else 'tweak-pending-corner-icon', [icon, 'player-instruction-tile__tweak-icon'])
-    body = p.box(first, 'OlrPlayerBody', ['row-direction-normal'], align_items='flex-start', margin_top=4.0)
+    # what the tactic or the role settles is grey, its picture too
+    body = p.add(first, 'SIEnabled', 'OlrFree', P + 'ExtraOptions_8x3', p.find(P + 'ExtraOptions_8x3', 'SIEnabled'), ['row-direction-normal'], dict(align_items='flex-start', margin_top=4.0))
     if picture:
         set_ = p.names(body, ('playerinstructionoptionid', 'Tactic.SelectedPlayerInstruction'), name='OlrSet')
         p.style.put(set_, width=PICTURE, height=ROWS, margin_right=6.0, flex_shrink=0, align_items='center', justify_content='center')
         p.picture(set_, P_OPTION + 'OptionImage', width=PICTURE, height=44.0)
-    free = p.add(body, 'SIEnabled', 'OlrFree', src, p.find(src, 'SIEnabled'), (), dict(EVEN))
+    free = p.box(body, 'OlrPlayerBody', **EVEN)
     block = P + 'OptionsBlock_4x7'
     # KeepSelectionOnRefresh: the card changes its player in place, and FM's list, when it gets other choices before it hears what is
     # set, looks up what was set last and WRITES that into the tactic: the last player's choice into this one's. With this on it
@@ -729,7 +743,7 @@ def who(ctx):
 
 NAME_WIDE = 134.0
 PHASE = (BLOCK, 'ceb0bc895bda62a4195caaf3ea756548')
-THEMES = [('Movement', [P_WIDTH, P_RUNS, P_FREEDOM]), ('In the Box', [P_BOX_SIDE, P_BOX_DEPTH, P_SHOOT]), ('On the Ball', [P_DRIBBLE_WAY, P_DRIBBLE, P_HOLD_UP]),
+THEMES = [('Movement', [P_RUNS, P_FREEDOM, P_WIDTH]), ('In the Box', [P_BOX_SIDE, P_BOX_DEPTH, P_SHOOT]), ('On the Ball', [P_DRIBBLE_WAY, P_DRIBBLE, P_HOLD_UP]),
           ('Passing and Crossing', [P_RISK, P_PASS, P_CROSS_FROM, P_CROSS])]
 WITHOUT = [('Defending', [P_PRESS, P_TACKLE, P_MARK, P_TARGET])]
 SPECIAL = {P_TARGET: TARGET, P_BOX_SIDE: BARE, P_BOX_DEPTH: PLAIN, P_CROSS: BARE}
@@ -738,11 +752,14 @@ OUT_WIDE = PLAYER_WIDE - 2 * 16.0 - 2 * 12.0 - WHO_WIDE - IN_WIDE
 TARGET_WIDE = OUT_WIDE - 34.0 - PICTURE - 6.0                 # the list of who to mark
 
 
+def side_class(inside): return 'olr-in' if inside else 'olr-out'
+
+
 def side_card(p, parent, inside, high=BAND, **style):
     """a card for one side of the game: the band at its top in the side's colour, with FM's sign for it and its name; returns the band and
     the room under it"""
     words_, sign, colour, line = SIDES[inside]
-    side = p.sides(parent, inside, **style); p.t.refs[side]['data']['m_Classes'] = [] if inside else ['olr-out']
+    side = p.sides(parent, inside, **style); p.t.refs[side]['data']['m_Classes'] = [side_class(inside)]
     c = p.box(side, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', flex_grow=1, **inset(0.0))
     band = p.box(c, 'OlrBand', height=high, flex_shrink=0, background_color=colour, border_bottom_width=2.0, border_bottom_color=line, **inset(10.0, 16.0),
                  **{'border_%s_radius' % k: 5.0 for k in CORNERS[:2]})
@@ -752,19 +769,20 @@ def side_card(p, parent, inside, high=BAND, **style):
 
 
 def theme(p, row, heading, numbers, last):
-    """instructions of one kind under each other, each as high as it is"""
+    """instructions of one kind under each other. Each has the height of three choices, so that the rows of all columns are in line; what
+    is higher comes last in its column"""
     c = p.box(row, 'OlrTheme', width=THEME if heading != 'Defending' else OUT_WIDE - 34.0, flex_shrink=0, margin_right=0.0 if last else BESIDE)
     p.words(c, heading, SIDE_GROUP, margin_left=0.0, margin_right=0.0, flex_shrink=0)
     p.box(c, 'OlrRule', height=1.0, flex_shrink=0, margin_top=2.0, margin_bottom=8.0, background_color=EDGE)
     for n in numbers:
-        if n != numbers[0]: p.box(c, 'OlrGap', height=12.0, flex_shrink=1)
-        p.module(c, SPECIAL.get(n, PLAYER), n, 'playerinstructiongroupid', flex_shrink=0)
+        if n != numbers[0]: p.box(c, 'OlrGap', height=SLOT_GAP, flex_shrink=0)
+        p.module(c, SPECIAL.get(n, PLAYER), n, 'playerinstructiongroupid', flex_shrink=0, min_height=SLOT)
 
 
 def in_card(p, card_, wide_, high, nobody, somebody):
     """what is in a player's card, `wide_` by `high`, and the row in the card's own title bar, which says whose card it is"""
     page = player_scope(p, p.sides(card_, True, width=wide_, height=high, flex_grow=0, flex_shrink=0), **EVEN)
-    head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_UP, margin_left=16.0, margin_right=64.0, flex_shrink=0)
+    head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_UP, margin_left=16.0, margin_right=80.0, flex_shrink=0)
     _data(p.t, head)['pickingMode'] = 1; _data(p.t, head)['pickingMode_UxmlAttributeFlags'] = 1
     two = either(p, head)
     p.words(two, nobody, BIG, margin_left=0.0)
@@ -772,6 +790,16 @@ def in_card(p, card_, wide_, high, nobody, somebody):
     p.words(named, somebody, BIG, margin_left=0.0, margin_right=0.0, white_space='nowrap')
     p.text(named, 'person.name', BIG, margin_left=5.0, margin_right=0.0, white_space='nowrap')
     return page, head
+
+
+CLOSE = bytes((1, 1, 1, 1, 1, 5, 0, 0, 0, 170, 9, 149, 9, 1))       # the message of the cross in every card (buttons-controls-close-default)
+
+
+def done(p, head):
+    """the way out in words, beside FM's small cross: FM's own message for "close this card", as its buttons in cards send it"""
+    b = p.button(head, 'OlrDone', CLOSE, ['buttons-controls-pc-default--active-true'], width=88.0, height=30.0, flex_shrink=0, align_items='center', justify_content='center',
+                 **outset(margin_left=12.0), **inset(0.0))
+    p.words(b, 'Done', ['body-md-strong', 'global-text-primary', 'sitext-hover-cursor'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
 
 
 @wide('Player instructions: both sides of the game on one card')
@@ -787,10 +815,10 @@ def player_card(ctx):
     first.append({'m_name': 'isfullscreencard', 'm_scopeValue': {'m_serializedData': 'Bool|0|'}})
     # The card itself takes the whole screen (its shade is as large as it is) and shrinks its frame to what is in it, so the size is on
     # what is in it. With the size on the card (0.11.0), all of it lay on top of itself in a frame as high as the title bar.
-    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow'])
+    new = p.instance(switch, CARD_NO_GRID, 'OlrPlayerCard', ['base-template-grow', 'olr-own-card'])
     kids = t.refs[switch]['data']['m_Children']; kids.insert(0, kids.pop())
     page, head = in_card(p, new, PLAYER_WIDE, PLAYER_HIGH, 'Player Instructions', 'Instructions for')
-    p.instance(head, UNDO, 'OlrUndo', flex_grow=1)
+    p.instance(head, UNDO, 'OlrUndo', flex_grow=1); done(p, head)
     body = p.box(page, 'OlrPlayer', ['row-direction-normal'], margin_left=16.0, margin_right=16.0, margin_bottom=16.0, margin_top=4.0, **EVEN)
     p.instance(p.box(body, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', width=WHO_WIDE, flex_shrink=0, margin_right=12.0, **inset(12.0, 14.0)),
                WHO, 'OlrWho', flex_grow=1)
@@ -1251,9 +1279,10 @@ def role_card(ctx):
     p = Parts(ctx, P + 'RoleEditCard', start=1791040000); t = p.t
     root = _only([r for r in t.refs if _kind(t, r) == 'BindingRoot'], 'root'); p.empty(root, t.children(root)); t.tt['m_Usings'] = []
     d = _data(t, root); d['ValueProperties'].append({'m_name': 'isfullscreencard', 'm_scopeValue': {'m_serializedData': 'Bool|0|'}})
-    page, head = in_card(p, p.instance(root, CARD_NO_GRID, 'OlrRolesCard', ['base-template-grow']), ROLES_WIDE, ROLES_HIGH, 'Roles', 'Roles for')
+    page, head = in_card(p, p.instance(root, CARD_NO_GRID, 'OlrRolesCard', ['base-template-grow', 'olr-own-card']), ROLES_WIDE, ROLES_HIGH, 'Roles', 'Roles for')
     s = p.tree(ROLES[0])                                    # FM's list of the places in the formation: another player's roles in one click
     p.whole(head, ROLES[0], next(r for r in s.refs if (s.refs[r].get('data') or {}).get('m_TemplateAlias') == 'dropdown-base-regular-trailing-icon-label'), margin_left=14.0, flex_shrink=0)
+    p.box(head, 'OlrRest', flex_grow=1); done(p, head)
     body = p.box(page, 'OlrRoles', ['row-direction-normal'], margin_left=16.0, margin_right=16.0, margin_bottom=16.0, margin_top=4.0, **EVEN)
     for inside in (True, False):
         band, row = side_card(p, body, inside, ROLE_BAND, margin_left=0.0 if inside else 12.0, **EVEN)
@@ -1317,6 +1346,79 @@ def role_details(ctx):
     sets = one('player-instructions') if len(t.named('player-instructions')) == 1 else next(r for r in t.named('player-instructions') if _kind(t, r) == 'VisualElement')
     _move(t, sets, right); p.style.put(sets, **{**BARE_BOX, 'margin_top': 10.0, 'padding_top': 10.0, 'border_top_width': 1.0, 'border_top_color': EDGE})
     p.save(); return 'the name first, instructions under the pitch'
+
+
+# ---------------------------------------------------------------- a player on the pitches (pitch.py has made its face, name and feet)
+MARKER, MARKER_ONE = 'TacticsPositionCombined', 'TacticsPositionDetailed'
+TWO_DOTS = 1.3128                              # units, two of the screen's dots at 3440 x 1440: a line of 1 comes out as one dot or two
+PLATE, PENCIL = 14.0, 10.0
+
+
+def face_button(ctx, name, start):
+    """the picture opens the player's instructions: a small pencil on its edge and FM's hint say so, and a ring lights under the mouse"""
+    p = Parts(ctx, name, start=start); t = p.t; made = 0
+    for r in list(t.named('shirt-player-instruction-button')):
+        full = _data(t, t.refs[r]['data']['m_Parent']['rid'])['name'] == 'OlrFace'
+        t.refs[r]['data']['m_Classes'].append('olr-press'); p.style.put(r, **line_round(17.0 if full else 4.0))
+        plate = unpicked(p, p.box(r, 'OlrPencil', position='absolute', right=-6.0, bottom=3.0, width=PLATE, height=PLATE, align_items='center', justify_content='center',
+                                  background_color=(0.059, 0.086, 0.118, 1.0), **{'border_%s_radius' % c: PLATE / 2 for c in CORNERS}))
+        # its picture in a slightly larger element, so that it stays where it is when FM lays the marker out again (pitch.py)
+        unpicked(p, p.box(plate, 'OlrPencilIcon', ['ui-concepts-edit_small'], width=PENCIL + 1.0, height=PENCIL + 1.0, background_size=[PENCIL, PENCIL],
+                          background_position_x=['left', 0.5], background_position_y=['top', 0.5]))
+        tip = p.add(r, 'Tooltip', 'OlrFaceTip', MARKER, p.tree(MARKER).named('RoleNameTooltip')[0])
+        p.words(tip, 'Player instructions', ['body-sm', 'global-text-primary'], white_space='nowrap'); made += 1
+    if made != 2: raise Unexpected('%d buttons' % made)
+    p.save(); return 'pencil, ring and hint'
+
+
+@wide('Tactics markers: where to press for instructions, Combined')
+def face_combined(ctx): return face_button(ctx, MARKER, 1791043000)
+
+
+@wide('Tactics markers: where to press for instructions, one phase')
+def face_one(ctx): return face_button(ctx, MARKER_ONE, 1791045000)
+
+
+# after the two above, which copy FM's hint from the marker
+@wide('Roles: both roles of a player on the pitch as one thing to press')
+def both_roles(ctx):
+    """In and out of possession have a role each in the marker, with a line between them that belonged to neither. FM's two buttons open
+    the same pop-up, which has both sides (role_card). One button over all three; FM's stay under it for their words and colours"""
+    p = Parts(ctx, MARKER, start=1791041000); t = p.t; row = _only(t.named('Roles'), 'roles')
+    first, line, second = t.children(row)
+    if [_data(t, r)['name'] for r in (first, second)] != ['IP', 'OOP']: raise Unexpected('roles in another order')
+    p.style.put(line, width=TWO_DOTS, min_width=TWO_DOTS, max_width=TWO_DOTS, flex_shrink=0, background_color=(0.059, 0.086, 0.118, 1.0))
+    p.empty(line); t.refs[line]['data']['m_Classes'] = []
+    named = p.names(row, ('inpossession', 'const.True'), name='OlrBothRoles'); p.style.put(named, position='absolute', **OVER)
+    b = p.add(named, 'SIButton', 'OlrRolesButton', MARKER, p.tree(MARKER).named('RoleButton')[0], ['olr-press', 'flex-grow-class'],
+              dict(**outset(), **inset(0.0), **line_round(3.0)))
+    tip = p.add(b, 'Tooltip', 'OlrRolesTip', MARKER, p.tree(MARKER).named('RoleNameTooltip')[0])
+    rows = p.box(tip, 'OlrRolesNamed', **inset(2.0, 4.0))
+    for inside, side in ((True, 'IP'), (False, 'OOP')):
+        one = p.box(rows, 'OlrRoleNamed', ['row-direction-normal'] + [side_class(inside)], align_items='center')
+        p.words(one, 'In' if inside else 'Out', ['body-sm', 'olr-side-word'], width=28.0, flex_shrink=0, margin_left=0.0, margin_right=4.0, white_space='nowrap')
+        p.add(p.add(one, 'BindingVariables', 'OlrRole', MARKER, _only(p.tree(MARKER).named(side), side)), 'SIText', '', MARKER,
+              p.tree(MARKER).named('RoleNameTooltipText')[0], ['body-sm', 'global-text-primary'], dict(white_space='nowrap', margin_left=0.0, margin_right=0.0))
+    # FM's hints under the button can't be reached any more. There are eleven markers on a pitch: what isn't seen goes
+    for r in t.named('RoleNameTooltip'): p.empty(t.refs[r]['data']['m_Parent']['rid'], [r])
+    p.save(); return 'one button, a line of two dots'
+
+
+@wide('Team instructions: names on the pitch', GLOBAL)
+def small_marker(ctx):
+    """the pitch's lines ran through the names under the roles: a dark plate behind each"""
+    p = Parts(ctx, 'tactics-visualiser-player-indicator-simple', start=1791047000); t = p.t
+    name = next(r for r in t.refs if _kind(t, r) == 'SIText' and 'pitch-name-text-shadow' in t.refs[r]['data']['m_Classes'])
+    p.style.put(name, align_self='center', flex_grow=0, background_color=PLATED, padding_left=3.0, padding_right=3.0, margin_left=-3.0, margin_right=-3.0, padding_top=0.0, padding_bottom=0.0,
+                **{'border_%s_radius' % c: 3.0 for c in CORNERS})
+    p.save(); return 'a plate behind the name'
+
+
+@wide('Team instructions: no "Select a phase" over the pitch', GLOBAL)
+def no_phase_hint(ctx):
+    """FM's hint for its pitch, where a press on a third scrolled its list of tiles. Our cards show all three; it stayed in the corner"""
+    p = Parts(ctx, 'InteractivePitchTooltip', start=1791048000); p.style.put(_only(p.t.named('SelectAPhase'), 'hint'), opacity=0); p.save()
+    return 'unseen'
 
 
 # ---------------------------------------------------------------- last: it takes FM's block apart that the patches above copy from
