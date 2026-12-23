@@ -4,26 +4,6 @@
     display: none;
 }
 
-.olr-fc-list.olr-fc-list {
-    height: 88px;
-    min-height: 88px;
-    padding-bottom: 0;
-    width: auto;
-    max-width: none;
-    align-self: stretch;
-}
-
-/* FM's 56px graph frame takes the cards' height */
-.olr-fc-frame.olr-fc-frame.olr-fc-frame {
-    height: auto;
-    min-height: 0;
-    flex-grow: 1;       /* L32: cards share the tile's width, not FM's fixed 580px */
-    flex-shrink: 1;
-    width: auto;
-    min-width: 0;
-    max-width: none;
-}
-
 /* 22 Dec, the player pop-up's Form (4x2, 4x4): one row a match. FM's own layout classes on the parts make the row (patches.
    form_card); the rules under .olr-fc-list turn the same parts into the wide tile's cards. */
 .olr-fr-list .olr-fc {
@@ -43,8 +23,8 @@
     flex-direction: column;
     justify-content: space-between;
     flex-grow: 1;
-    margin: 0 3px;
-    padding: 6px 4px 6px 4px;
+    margin: 0 2px;
+    padding: 4px;
     background-color: var(--olr-raised);
     border-width: 1px;
     border-color: var(--olr-border);
@@ -66,6 +46,12 @@
 .olr-fc-list .olr-fc-date {
     font-size: 11px;
     -unity-text-align: middle-center;
+}
+
+/* FM's rating cell is 28 high round a bubble of 16 */
+.olr-fc-list .olr-fc-rating {
+    height: 18px;
+    flex-shrink: 0;
 }
 
 .olr-fc-list .olr-fc-score {

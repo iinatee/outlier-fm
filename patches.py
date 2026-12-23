@@ -1176,7 +1176,8 @@ def attribute_colours(ctx):
 # ---------------------------------------------------------------- form cards (Outlier's own, CTRL-like data display)
 FORM_ITEM_LARGE = '6b52fcf9f1296374da163f5158070969'      # PlayerFormBarChartItemLarge (GLOBAL)
 FORM_CARD_TILES = ('PlayerFormTile_4x2', 'PlayerFormTile_4x4', 'PlayerFormTile_8x4')
-FORM_CARD_WIDTH = {'8x4': 116.0}   # wide tile: cards side by side (date, crests and score, rating)
+FORM_CARD = {'21:9': 110.0, '16:9': 116.0}   # 8x4 (the profile): cards side by side (date, crests and score, rating), all five in view
+FORM_CARD_HEIGHT = 80.0           # and as high as leaves room for five rows in the table under them (rework.half_row_tables)
 FORM_ROW_HEIGHT = 20.0            # 4x2 (the player pop-up) and 4x4: a row for each match
 FORM_FIXED_HEIGHT_CLASS = 'data_display-graphs-tile_elements-x_y_axis-trend-neutral-tile-2x4-size-small'
 TEAM_ICON = ('TeamIcon20px', '768046c88dcfde74f85a0b2c23df54d0')
@@ -1281,11 +1282,14 @@ def form_card(ctx):
 @patch(GAMEWORLD, 'Form cards: form tiles list match cards')
 def form_tiles_cards(ctx):
     """The 4x2, 4x4 and 8x4 Form tiles (player pop-up, profile Overview and elsewhere) list FM's large form item, which carries
-    the Outlier match card, instead of the small bar item. The wide tile has the cards side by side, each in a fixed slot. The
-    other two list the matches as rows, five of 20 units, with FM's faint stripe on every other one. The 2x2 tile is too small
-    for either and keeps its bars, and so do the Last 5 Matches table cells (the small item is left alone).
+    the Outlier match card, instead of the small bar item. The wide tile has the cards side by side, each in a fixed slot, and
+    its list is as wide as the five of them: FM's goals, assists and average beside them have what is left, and the last card
+    was cut (Nathan 23 Dec 04:45: "Form also shouldn't be cut off or scroll"). At 16:9 there is no room for both. The
+    other two list the matches as rows, five of 20 units, with FM's faint stripe on every other one. The 2x2 tile is too small for either and keeps its bars, and so do the Last 5 Matches table cells (the small item is left alone).
     The 4x2 tile has no height for FM's goals, assists and average rating as well: they go (olr-fc-stats, cards.uss), as every
     row has its rating. "No games played", FM's words in their place for a player without a match, stay."""
+    from negotiation import _bare
+    from pitch import Inline
     done = []
     for n in FORM_CARD_TILES:
         t = ctx.tree(n)
@@ -1296,13 +1300,22 @@ def form_tiles_cards(ctx):
         d = t.sd(t.refs[lists[0]])['data']
         if not isinstance(d.get('RowTemplate'), dict) or 'm_AssetGUID' not in d['RowTemplate']:
             print('SKIP: form list row template not as expected in', n); continue
-        size = n.split('_')[-1]; wide = size in FORM_CARD_WIDTH
+        size = n.split('_')[-1]; wide = size == '8x4'
         parent = t.refs[lists[0]]['data']['m_Parent']['rid']; framed = FORM_FIXED_HEIGHT_CLASS in (t.refs[parent]['data'].get('m_Classes') or [])
-        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD_WIDTH.get(size, FORM_ROW_HEIGHT)
+        d['RowTemplate']['m_AssetGUID'] = FORM_ITEM_LARGE; d['FixedElementSize'] = FORM_CARD[ctx.aspect] if wide else FORM_ROW_HEIGHT
         if wide:
             t.add_class(lists[0], 'olr-fc-list')
-            # FM's fixed 56px graph frame around the list would let the taller cards spill over what follows
-            if framed: t.add_class(parent, 'olr-fc-frame')
+            ink = Inline(ctx, t); across = 5 * FORM_CARD[ctx.aspect] + 2.0      # 2: sizes are rounded to the screen's dots
+            for r in (parent, lists[0]):              # FM's graph frame is 56 high
+                ink.put(r, width=across, min_width=across, max_width=across, height=FORM_CARD_HEIGHT, min_height=FORM_CARD_HEIGHT, flex_grow=0, flex_shrink=0)
+            row = t.refs[parent]['data']['m_Parent']['rid']; ink.put(lists[0], padding_bottom=0.0); ink.put(row, flex_shrink=0)
+            # a player without a match: no room kept for cards, FM's "No games played" has the row. FM's own test, on the table below
+            shown = [r for r, x in t.refs.items() if (x.get('data') or {}).get('m_FullTypeName', '').endswith('SIVisible')
+                     and 'ListHasValidFixtures' in str((t.sd(x) or {}).get('data', {}).get('Binding'))]
+            if len(shown) != 1 or t.children(row)[0] != parent: print('SKIP: form table not found once in', n); continue
+            only = _bare(t, t, shown[0], row, 1750000111, [], 'OlrFormCards', at=0); t.refs[row]['data']['m_Children'].pop(1); ink.put(only, flex_shrink=0)
+            t.refs[only]['data']['m_Children'] = [{'rid': parent}]; t.refs[parent]['data']['m_Parent'] = {'rid': only}
+            ink.save()
         else:
             # a plain upright list, set as FM's attribute lists are
             d.update({'Direction': 0, 'ScrollViewMode': 0, 'ItemUssClassName': '', 'AlternateRows': 1})
@@ -1313,12 +1326,12 @@ def form_tiles_cards(ctx):
                 up = t.refs[parent]['data']['m_Parent']['rid']
                 while (t.refs[up]['data'].get('m_Classes') or []) == ['align-items-center']:
                     t.add_class(up, 'align-self-stretch'); up = t.refs[up]['data']['m_Parent']['rid']
-            if size == '4x2':
-                sw = t.named('HasMatches')
-                if len(sw) != 1 or len(t.children(sw[0])) != 2: print('SKIP: form figures not found in', n); continue
-                full = t.children(sw[0])[1]          # FM's switch shows and hides its own children: the class goes one level down
-                box, _ = t.add_ve(sw[0], [], 'OlrFormStats', 1750000101); t.refs[sw[0]]['data']['m_Children'][1] = {'rid': box}
-                t.refs[box]['data']['m_Children'] = [{'rid': full}]; t.refs[full]['data']['m_Parent'] = {'rid': box}; t.add_class(full, 'olr-fc-stats')
+        if size == '4x2' or wide and ctx.aspect == '16:9':
+            sw = t.named('HasMatches')
+            if len(sw) != 1 or len(t.children(sw[0])) != 2: print('SKIP: form figures not found in', n); continue
+            full = t.children(sw[0])[1]          # FM's switch shows and hides its own children: the class goes one level down
+            box, _ = t.add_ve(sw[0], [], 'OlrFormStats', 1750000101); t.refs[sw[0]]['data']['m_Children'][1] = {'rid': box}
+            t.refs[box]['data']['m_Children'] = [{'rid': full}]; t.refs[full]['data']['m_Parent'] = {'rid': box}; t.add_class(full, 'olr-fc-stats')
         t.save(); done.append(size + (' cards' if wide else ' rows'))
     return ', '.join(done) or None
 

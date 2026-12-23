@@ -386,7 +386,7 @@ internal static class Rail
         {
             int at = i;
             var row = new Label(Shown[i].Label);
-            row.AddToClassList("olr-rail-recent");
+            row.AddToClassList("olr-rail-recent"); row.AddToClassList("HasSIClickable");
             row.style.height = RowH;
             row.RegisterCallback<ClickEvent>((EventCallback<ClickEvent>)(Action<ClickEvent>)(_ => Go(at)));
             _recent.Add(row);

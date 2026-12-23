@@ -3,5 +3,5 @@
        FM it touches. Program.cs presses, drags, renames and opens as a mouse would, checks what comes of it, and writes the list and the
        menus as JSON for the layout check and as a page to look at.   dotnet run -c Release (in this folder) OUTDIR -->
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><NoWarn>CS0649;CS0414;CS0169;CS8632</NoWarn></PropertyGroup>
-  <ItemGroup><Compile Include="../../plugin/Outlier/Marks.cs;../../plugin/Outlier/MarkBook.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../plugin/Outlier/Marks.cs;../../plugin/Outlier/MarkBook.cs;../../plugin/Outlier/PageTable.cs" /><None Include="../../plugin/Outlier/data/pages.txt" Link="pages.txt" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

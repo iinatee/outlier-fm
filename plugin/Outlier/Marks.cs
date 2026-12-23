@@ -420,6 +420,11 @@ internal static class Marks
     private static void Press(string mark)
     {
         if (!MarkBook.Own(mark)) { MarkPages.OpenFm(_module, Fms[mark].Info); return; }
+        if (_book.Pages[mark].Lacks is { } lacks)       // kept by 0.12 without its club: FM would open an empty page
+        {
+            Menu(At(mark), MarkBook.Without(lacks), new() { new("", null, "Bookmark that page again to mend it", true), new("Remove this bookmark", () => Remove(mark)) });
+            return;
+        }
         if (_shaky && _book.Trying == mark)
         {
             Menu(At(mark), "FM closed on this page", new() { new("Open it again", () => { _shaky = false; Open(mark); }), new("Remove this bookmark", () => { _shaky = false; _book.Trying = ""; Remove(mark); }) });
@@ -470,6 +475,7 @@ internal static class Marks
         Here();
         var l = new List<Item>(); string say = group < 0 ? "Bookmark this page" : "Bookmark this page here";
         var p = _here?.Page;
+        if (_here is { Page: null, Said: not "" } no) Note($"this page can't be kept: {no.Said}");
         if (p == null) { l.Add(new(say, null, _here?.Why is { Length: > 0 } w ? w : "No page is open")); return l; }
         bool has = _book.Find(p) != null || !p.OfOne && Fms.ContainsKey(MarkBook.Of(p.Uid));
         if (has) l.Add(new(say, null, "It is in your bookmarks already"));
@@ -684,7 +690,8 @@ internal static class Marks
             if (!File.Exists(FilePath)) return;
             var b = MarkBook.Read(File.ReadAllText(FilePath), out int bad);
             if (b == null || bad > 0) File.Copy(FilePath, FilePath + ".unread", true);        // nothing of his is lost
-            if (b != null) _book = b;
+            if (b != null) { _book = b; _book.Check(MarkPages.Needs); }
+            foreach (var p in _book.Pages.Values.Where(p => p.Lacks != null)) Note($"{p.Id} was kept without its {p.Lacks}: it isn't opened, and says so");
             Out.Line($"marks: {_book.Groups.Count} categories and {_book.Pages.Count} pages of his own read{(b == null ? "; the file is not one of Outlier's, kept as .unread" : bad > 0 ? $"; {bad} lines not understood, the file kept as .unread" : "")}");
             _shaky = _book.Trying != "";
             if (_shaky) Out.Line("marks: FM closed while a page of his own was being opened: it asks first now");

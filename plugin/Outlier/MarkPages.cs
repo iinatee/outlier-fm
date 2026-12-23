@@ -17,6 +17,7 @@ namespace Outlier;
 //    fresh place that holds those under their names. The same is done here, with what can be kept: a club, player, competition and
 //    so on by its number in FM's database, our own by name (so it is always ours), and plain values. A page that needs something
 //    that only lives while the game runs (a match, a tactic, an offer) is turned down.
+//  * 0.13: what a page needs is in a table made from FM's own files (PageTable.cs), and a page that can't be read whole isn't kept.
 //  * A number of FM's database only means the same thing in the career it was made in, and may be given to someone else there. So
 //    such a page is only shown in its own career, and the game is asked for the unique number before it is opened.
 internal static class MarkPages
@@ -27,27 +28,24 @@ internal static class MarkPages
         public string Why = "";                          // then why
         public MarkBook.Page Next;                       // about the next opponent now: the same page, for whoever that is then
         public readonly List<(int Arg, TypedValue Of)> Ask = new();
+        public string Said = "";                         // what was read, for the log
     }
 
-    private static Dictionary<uint, string> _where;      // a page's number -> where FM keeps it (tools/page-table)
+    private static Dictionary<uint, PageTable.Row> _table;
     private static int _notes;
-    private static void Note(string s) { if (_notes++ < 20) Out.Line("marks: " + s); }
+    private static void Note(string s) { if (_notes++ < 40) Out.Line("marks: " + s); }
 
-    private static string Where(uint uid)
+    private static PageTable.Row Where(uint uid)
     {
-        if (_where == null)
+        if (_table == null)
         {
-            _where = new();
             using var s = typeof(MarkPages).Assembly.GetManifestResourceStream("Outlier.data.pages.txt");
             using var r = new StreamReader(s);
-            for (string line; (line = r.ReadLine()) != null;)
-            {
-                int at = line.IndexOf(' ');
-                if (at > 0 && uint.TryParse(line[..at], NumberStyles.None, CultureInfo.InvariantCulture, out uint u)) _where[u] = line[(at + 1)..].Trim();
-            }
+            _table = PageTable.Read(r);
         }
-        return _where.TryGetValue(uid, out var g) ? g : null;
+        return _table.TryGetValue(uid, out var row) ? row : null;
     }
+    internal static PageTable.Need[] Needs(uint uid) => Where(uid)?.Needs;
 
     // ---- our own -----------------------------------------------------------------------------------------------------------------
 
@@ -99,36 +97,45 @@ internal static class MarkPages
     {
         uint uid = node.PanelID;
         var f = new Found();
-        var p = new MarkBook.Page { Uid = uid, Guid = Where(uid) ?? "", Career = Career };
-        if (p.Guid == "") { f.Why = "This page can't be a bookmark"; return f; }
-        var panel = node.m_panelID;
-        var needs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        try { var l = panel?.m_panelDescription?.parameters; for (int i = 0; l != null && i < l.Count; i++) needs.Add(l[i]); } catch (Exception e) { Note("what a page needs could not be read: " + Settings.FirstLine(e.Message)); }
-        Bindings.Key open = default; bool isOpen = false;
-        try { if (panel != null && ManualSingleton<PanelManager>.Instance.TryGetOpenPanel(panel, out var up) && up != null) { open = up.Key; isOpen = open.IsValid(); } } catch { }
-        bool next = false;
+        if (Where(uid) is not { } row) { f.Why = "This page can't be a bookmark"; return f; }
+        var p = new MarkBook.Page { Uid = uid, Guid = row.Guid, Career = Career };
+        var open = KeyOf(node, uid);
         var args = node.Arguments;
-        for (int i = 0; args != null && i < args.Count; i++)
+        PanelHistoryNode.Argument Noted(string name)
         {
-            var a = args[i];
-            if (a.Parent != 0xFFFF || string.IsNullOrEmpty(a.Name)) continue;       // a part of another value
-            string name = a.Name;
-            var v = Value(a, isOpen ? open : default);
-            bool need = needs.Contains(name), none = v == null || v.IsNull;
-            if (none || !need && !MarkBook.Tab(name)) continue;
+            for (int i = 0; args != null && i < args.Count; i++)
+                if (args[i] is { } a && a.Parent == 0xFFFF && name.Equals(a.Name, StringComparison.OrdinalIgnoreCase)) return a;      // the others are parts of another value
+            return null;
+        }
+        var of = new Dictionary<string, TypedValue>();
+        bool next = false;
+        MarkBook.Got On(string name)
+        {
+            bool there = false;
+            var v = Value(name, open, Noted(name), ref there);
+            if (v == null || v.IsNull) return new(there ? MarkBook.State.Nothing : MarkBook.State.Absent);
             if (Kind(v) is var k && k >= 0)
             {
-                if (!need) continue;
                 string own = Mine.FirstOrDefault(m => m.Key != "opponent" && Same(m.Value, v)).Key;
-                if (own != null) { p.Args.Add(new(name, 'm', own)); continue; }
-                if (Make(k, Index(v)) == null) { f.Why = "FM can't open this from a bookmark"; return f; }
+                if (own != null) return new(MarkBook.State.Kept, 'm', own);
+                if (Make(k, Index(v)) == null) return new(MarkBook.State.Live);
                 if (Mine.TryGetValue("opponent", out var o) && Same(o, v)) next = true;
-                f.Ask.Add((p.Args.Count, v));
-                p.Args.Add(new(name, 'r', FormattableString.Invariant($"{k}:{Index(v)}:")));
-                continue;
+                of[name] = v;
+                return new(MarkBook.State.Kept, 'r', FormattableString.Invariant($"{k}:{Index(v)}:"));
             }
-            if (Plain(v) is { } s) p.Args.Add(new(name, s.Kind, s.Value));
-            else if (need && !MarkBook.Loose(name)) { f.Why = "FM can't open this from a bookmark"; return f; }
+            return Plain(v) is { } s ? new(MarkBook.State.Kept, s.Kind, s.Value) : new(MarkBook.State.Live);
+        }
+        var got = MarkBook.Take(row.Needs, On);
+        f.Said = got.Said + (open.IsValid() ? "" : " (from FM's history only)");
+        if (got.Why != "") { f.Why = got.Why; return f; }
+        p.Args.AddRange(got.Args);
+        for (int i = 0; i < p.Args.Count; i++) if (p.Args[i].Kind == 'r') f.Ask.Add((i, of[p.Args[i].Name]));
+        // which tab is open, where the page notes that without needing it
+        for (int i = 0; args != null && i < args.Count; i++)
+        {
+            string name = args[i].Name; bool there = false;
+            if (args[i].Parent != 0xFFFF || !MarkBook.Tab(name) || row.Needs.Any(n => n.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (Value(name, open, args[i], ref there) is { IsNull: false } v && Plain(v) is { } s) p.Args.Add(new(name, s.Kind, s.Value));
         }
         string words = history.ComposeRowLabel(ref node) ?? "";
         p.Title = MarkBook.Title(Fm.Text(words) ?? "", !p.OfOne, main);
@@ -138,24 +145,41 @@ internal static class MarkPages
         {
             f.Next = new MarkBook.Page { Uid = uid, Guid = p.Guid };
             f.Next.Args.AddRange(p.Args.Select(a => a.Kind == 'r' ? new MarkBook.Arg(a.Name, 'm', "opponent") : a));
-            f.Next.Title = MarkBook.Title("x: " + (p.Title.IndexOf(": ", StringComparison.Ordinal) is > 0 and var c ? p.Title[(c + 2)..] : p.Title), true, "Next opponent");
+            f.Next.Title = MarkBook.Clean("Next opponent: " + (p.Title.IndexOf(": ", StringComparison.Ordinal) is > 0 and var c ? p.Title[(c + 2)..] : p.Title));
         }
         return f;
     }
 
-    // As it stands on the page now (its tab may have been changed since), else as FM noted it
-    private static TypedValue Value(PanelHistoryNode.Argument a, Bindings.Key open)
+    // The page itself, by its number: FM's history has no more than a reference to it (its m_panelID is empty, see PageTable). Another
+    // opening of the same page isn't it.
+    private static Bindings.Key KeyOf(PanelHistoryNode node, uint uid)
+    {
+        try
+        {
+            if (!ManualSingleton<PanelManager>.Instance.TryGetPanel(uid, out var up) || up == null) Note($"page {uid} is not among FM's open pages");
+            else if (up.Identifier != node.Identifier) Note($"page {uid} is open as {up.Identifier}, in the history as {node.Identifier}");
+            else return up.Key;
+        }
+        catch (Exception e) { Note($"the open page {uid} could not be looked up: " + Settings.FirstLine(e.Message)); }
+        return default;
+    }
+
+    // As it stands on the page now (its tab may have been changed since), else as FM noted it. there: the page has the name, if
+    // with nothing in it
+    private static TypedValue Value(string name, Bindings.Key open, PanelHistoryNode.Argument a, ref bool there)
     {
         try
         {
             if (open.IsValid())
             {
-                var span = Fm.Span(a.Name);
+                var span = Fm.Span(name);
                 var at = Fm.B.FindNodeWithName(ref open, ref span);
-                if (at.IsValid() && Fm.B.Get(ref at) is { } v && !v.IsNull) return v;
+                if (at.IsValid()) { there = true; if (Fm.B.Get(ref at) is { } v && !v.IsNull) return v; }
             }
         }
         catch { }
+        if (a == null) return null;
+        there = true;
         try { var alias = a.AbsoluteAlias; if (alias.IsValid() && Fm.B.Get(ref alias) is { } v && !v.IsNull) return v; } catch { }
         try { return a.Value; } catch { return null; }
     }
@@ -182,6 +206,7 @@ internal static class MarkPages
     internal static void Number(Found f)
     {
         var p = f.Page;
+        Note($"kept page {p.Uid}: {f.Said}");
         foreach (var (arg, of) in f.Ask) Fm.Request(Fm.Rewrap(of), "UniqueId", v => { if (ClubAsk.Str(v) is { Length: > 0 } s) _late.Add((p, arg, s)); });
     }
 
@@ -258,6 +283,7 @@ internal static class MarkPages
     // As FM's Back does it (PanelHistoryNode.CopyArgumentsTo and Open)
     private static void Go(MarkBook.Page p, Dictionary<int, TypedValue> of)
     {
+        Note($"opening page {p.Uid}: {string.Join(" ", p.Args.Select(a => $"{a.Name}={a.Kind}{a.Value}"))}");
         var key = BindingUtils.CreateUniqueChild(Fm.B, Bindings.RootKey, Fm.Span("olrbookmark"), Bindings.NodeFlags.None);
         for (int i = 0; i < p.Args.Count; i++)
         {
