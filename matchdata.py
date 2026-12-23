@@ -13,7 +13,7 @@ The sizes are a match's units (see matchbars.py), and all of them are written in
 """
 import copy
 
-from engine import BOOL_T, GAMEWORLD, GLOBAL, GP_T, INT_T, PL_T, STR_T, Tree, patch, vs
+from engine import BOOL_T, GAMEWORLD, GLOBAL, GP_T, INT_T, PL_T, STR_T, Tree, patch, Unused, vs
 from matchbars import CLEAR, _edge, _gap, _pad, _payload, _round
 from matchday import MATCH
 from negotiation import _bare, _copy, _kind
@@ -60,7 +60,7 @@ def full_width(ctx): return ctx.aspect == '21:9'
 
 def _on(bundle, label):
     def deco(fn):
-        def only(ctx): return fn(ctx) if full_width(ctx) else None
+        def only(ctx): return fn(ctx) if full_width(ctx) else Unused("FM's own here: laid out for 21:9")
         only.__name__, only.__module__, only.__doc__ = fn.__name__, fn.__module__, fn.__doc__
         return patch(bundle, label)(only)
     return deco

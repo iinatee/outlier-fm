@@ -103,6 +103,7 @@ def test_the_ways_out_of_our_cards():
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
     assert code.count('ways_out(p, head)') == 3 and len(tactics.CLOSE) == 14 and "visibility='hidden') if not message" in code
     cancel = open(os.path.join(ROOT, 'plugin', 'Outlier', 'CardCancel.cs'), encoding='utf-8').read()
+    code += open(os.path.join(ROOT, 'matchinstructions.py'), encoding='utf-8').read()              # a match's Instructions, the third such card
     for name in set(re.findall(r'"(Olr\w+)"', cancel)): assert f"'{name}'" in code, name
 
 
