@@ -291,6 +291,11 @@
     width: auto;
 }
 
+/* News: the header is lower by the title it has lost (navigation.py, news_home): 24 letters' line and 16 under it */
+.olr-news-home .site-header-container.site-header-container.site-header-container {
+    height: 132px;
+}
+
 #MainNavigationBar .olr-nav-sub.olr-nav-sub {
     margin: 0;
     padding: 0 13px;               /* a figure (injured, out on loan) stands in the right one: Rail.cs */

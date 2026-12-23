@@ -133,13 +133,14 @@ internal static class MatchLoadFade
             Menus.NewSave();
             CompPage.NewSave();
             TacticCheck.NewSave();   // 0.10.21
-            OppReport.NewSave(); CompSite.NewSave();
+            OppReport.NewSave(); CompSite.NewSave(); CompTable.NewSave();
             OppShape.NewSave();   // 0.10.23
             Marks.NewSave();   // 0.12
             RailRead.NewSave();   // 0.14
             PitchNames.NewSave();   // 0.10.23
             InstructionData.NewSave(); TeamFigures.NewSave(); EditSearch.NewSave();
             SetPieceNames.NewSave();
+            PitchStill.NewSave();   // 0.15
             Faces.NewSave(opened);
         }
         catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }

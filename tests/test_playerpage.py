@@ -29,11 +29,23 @@ def test_forms_columns_and_five_rows_fit_the_tile():
 def test_the_names_keep_the_room_in_season_and_career_stats():
     for cols in (rework.SEASON_STATS_COLS, rework.SEASON_KEEPER_COLS): assert 806 - 24 - sum(cols.values()) >= 260         # "CONMEBOL World Cup Qualifiers"
     for kind in ('goals', 'clean-sheets'):
-        assert 395 - 24 - sum(w for c, w in rework.CAREER_COLS.items() if c not in {'goals', 'clean-sheets'} - {kind}) >= 150     # crest, "Roda JC Kerkrade"
+        assert 395 - 24 - sum(w for c, w in rework.CAREER_COLS.items() if c not in {'goals', 'clean-sheets'} - {kind}) >= 170     # crest, "Roda JC Kerkrade", cut at 146 in the game
+
+
+def test_the_attributes_panels_columns_fit_and_the_last_shows_at_21_9_only():
+    """2,039 and 1,658 across, 24 of them the panel's padding; the positions take 380, each of the two lines 25"""
+    left = 380 + 2 * 25; ask = lambda *w: sum(x - 30 for x in w)
+    assert left + P.TABLE + P.STATE['21:9'] + P.SIDE <= 2039 - 24 and left + P.TABLE + P.STATE['16:9'] <= 1658 - 24
+    assert left + ask(P.TABLE, P.STATE['16:9'], P.SIDE) > 1658 - 24                # FM leaves the last out there
+    assert 11 * P.PRO_W <= P.SIDE - 28                                               # so many pros or cons side by side
+
+
+def test_the_profile_chart_keeps_its_height_under_the_ratings():
+    for shape, traits in (('21:9', 0), ('16:9', 98)): assert 474 - 16 - 29 - 35 - P.BARS[shape] - traits >= 180
 
 
 def test_its_patches_come_after_those_of_the_same_templates():
     order = [(f.__module__, f.__name__) for _, _, f in engine.PATCHES]
     mine = [i for i, (m, _) in enumerate(order) if m == 'playerpage']
-    assert len(mine) == 9 and all(order.count(order[i]) == 1 for i in mine)
+    assert len(mine) == 11 and all(order.count(order[i]) == 1 for i in mine)
     for before in (('patches', 'form_card'), ('patches', 'form_tiles_cards'), ('overview', 'tooltip')): assert order.index(before) < min(mine)

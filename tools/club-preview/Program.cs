@@ -17,7 +17,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
-foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(Comps.Pages()))
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()))
 {
     if (only != null && !name.StartsWith(only)) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');

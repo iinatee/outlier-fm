@@ -10,13 +10,15 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.9 (WTS idea 20, Nathan 21 Dec 22:08 "All five, in the doc's order"): a player's last 20 match ratings as a strip
-// of small bars on the profile, under its own heading (#OlrAvgRating, playerpage.py; until 23 Dec beside an average the
-// header has too). Each bar's height and colour is its rating (KeyFindings.RatingCol, as an average of the same figure); an unrated
-// match is a flat grey tick. Hover a bar: that match (date, teams, rating) and the strip's average, last five, best and
-// worst. Figures are FM's own: Player.Form.PlayerFormFixturesList, the list behind FM's Performance > Form
-// chart (MatchRating, Fixture.FixtureDate, Fixture.hometeam.Name / awayteam.Name). Read paced (Idle), re-read when the
-// profile's arrows move to another player; a fault takes it away for the session. [Views] RatingStrip.
+// 0.10.9 (WTS idea 20, Nathan 21 Dec 22:08 "All five, in the doc's order"): a player's last 20 match ratings as bars on the
+// profile, under a heading of their own (#OlrAvgRating, playerpage.py). Each bar's height and colour is its rating
+// (KeyFindings.RatingCol, as an average of the same figure). Figures are FM's own: Player.Form.PlayerFormFixturesList, the list
+// behind FM's Performance > Form chart (MatchRating, Fixture.FixtureDate, Fixture.hometeam.Name / awayteam.Name). Read paced
+// (Idle), re-read when the profile's arrows move to another player; a fault takes it away for the session. [Views] RatingStrip.
+// 0.15 (Nathan 23 Dec 14:32: "that graph shouldn't ever appear misleading", and he couldn't tell what the dotted line was): the
+// scale is written beside the bars, 5 to 9 for every player (bars from 5 up look further apart than from 0, so it must be seen
+// to start there); the average has its name and figure at its line; matches without a rating are counted under the bars; and
+// the latest end is named. The hint has the teams as its title (a long pair wrapped over the figures) and opens under the bars.
 internal static class RatingStrip
 {
     private const string RowName = "OlrAvgRating";
@@ -27,7 +29,8 @@ internal static class RatingStrip
         public TypedValue Src;
         public readonly RatingForm.Match R = new();
     }
-    private const float H = 40f, Bar = 24f, Gap = 3f;
+    private const float Bar = 24f, Gap = 3f, Scale = 26f, Avg = 54f, Under = 18f, Over = 7f;   // Scale, Avg: the room left and right of the bars; Under: the line below them; Over: half the top figure
+    private static VisualElement _bars;
 
     private static VisualElement _row, _strip;
     private static Label _none;
@@ -70,7 +73,7 @@ internal static class RatingStrip
     {
         Reset();
         try { _strip?.RemoveFromHierarchy(); } catch { }
-        _row = _strip = null;
+        _row = _strip = _bars = null;
     }
 
     public static void Tick(float now)
@@ -185,18 +188,13 @@ internal static class RatingStrip
         if (_strip == null || _strip.hierarchy.parent == null || _strip.hierarchy.parent.Pointer != _row.Pointer)
         {
             try { _strip?.RemoveFromHierarchy(); } catch { }
-            _strip = new VisualElement { name = "olr-rating-strip" };
+            _strip = new VisualElement { name = "olr-rating-strip", pickingMode = PickingMode.Ignore };
             var s = _strip.style;
-            s.flexDirection = FlexDirection.Row;
-            s.alignItems = Align.FlexEnd;
-            s.flexGrow = 1; s.flexShrink = 1; s.minWidth = 0;
-            s.height = H;
+            s.flexGrow = 1; s.flexShrink = 1; s.minWidth = 0; s.alignSelf = Align.Stretch;
             s.display = DisplayStyle.None;
-            _strip.pickingMode = PickingMode.Position;
             _row.hierarchy.Add(_strip);
-            Tip.Add(_strip, (lp, rect) => BarTip(lp, rect));
         }
-        _strip.Clear();
+        _strip.Clear(); _bars = null;
         if (_order.Count == 0)
         {
             _strip.style.display = DisplayStyle.None;
@@ -204,39 +202,90 @@ internal static class RatingStrip
             Note("no matches in the form list: said so"); return;
         }
         Unsay();
-        _strip.style.maxWidth = _order.Count * (Bar + Gap);   // few matches: the bars keep their width, and the pointer finds the right one
+        float high = _row.layout.height;
+        float h = RatingForm.Room(high, Under + Over);
+        var sum = RatingForm.Sum(_order);
+
+        VisualElement Part(VisualElement parent, float left, float right, float bottom, float height)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            var s = e.style; s.position = Position.Absolute; s.left = left; s.right = right; s.bottom = bottom; s.height = height;
+            parent.Add(e); return e;
+        }
+        // the scale and its lines
+        for (int v = RatingForm.Low; v <= RatingForm.High; v++)
+        {
+            float y = Under + RatingForm.At(v, h);
+            Part(_strip, Scale, Avg, y, 1).style.backgroundColor = Hex(v == RatingForm.Low ? 0x4A5666u : 0x2C3846u);
+            var n = Lbl(_strip, v.ToString(CultureInfo.InvariantCulture), 11, Muted);
+            n.style.position = Position.Absolute; n.style.left = 0; n.style.width = Scale - 8; n.style.bottom = y - 8; n.style.height = 17;
+            n.style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+        // the bars
+        _bars = Part(_strip, Scale, Avg, Under, h);
+        _bars.name = "olr-rating-bars"; _bars.pickingMode = PickingMode.Position;
+        _bars.style.flexDirection = FlexDirection.Row; _bars.style.alignItems = Align.FlexEnd;
+        _bars.style.maxWidth = _order.Count * (Bar + Gap);   // few matches: the bars keep their width, and the pointer finds the right one
         for (int i = 0; i < _order.Count; i++)
         {
             var m = _order[i];
             var slot = new VisualElement();
             slot.style.flexGrow = 1; slot.style.flexBasis = 0; slot.style.maxWidth = Bar;
-            slot.style.height = H; slot.style.justifyContent = Justify.FlexEnd;
+            slot.style.height = h; slot.style.justifyContent = Justify.FlexEnd;
             slot.style.marginRight = i < _order.Count - 1 ? Gap : 0;
             slot.pickingMode = PickingMode.Ignore;
             var bar = new VisualElement();
             bar.pickingMode = PickingMode.Ignore;
-            if (float.IsNaN(m.Rating)) { bar.style.height = 1; bar.style.backgroundColor = Hex(0x4A5666); }
-            else { bar.style.height = RatingForm.Height(m.Rating, H); bar.style.backgroundColor = RatingCol(m.Rating); Radius(bar, 1.5f); }
+            if (float.IsNaN(m.Rating)) { bar.style.height = 2; bar.style.backgroundColor = Hex(0x7C8898); }
+            else { bar.style.height = RatingForm.Height(m.Rating, h); bar.style.backgroundColor = RatingCol(m.Rating); Radius(bar, 1.5f); }
             slot.Add(bar);
-            _strip.Add(slot);
+            _bars.Add(slot);
         }
+        Tip.Add(_bars, (lp, rect) => BarTip(lp, rect));
+        // the average: a dashed line, its name and figure at its end
+        if (sum.Rated > 0)
+        {
+            float y = Under + RatingForm.At(sum.Avg, h);
+            var line = Part(_strip, Scale, Avg, y, 2);
+            line.style.flexDirection = FlexDirection.Row; line.style.justifyContent = Justify.SpaceBetween;
+            for (int i = 0; i < 26; i++)
+            {
+                var d = new VisualElement { pickingMode = PickingMode.Ignore };
+                d.style.width = 5; d.style.height = 1.5f; d.style.flexShrink = 0; d.style.backgroundColor = Hex(0xE3E8EE);
+                line.Add(d);
+            }
+            var says = Lbl(_strip, "Avg " + RatingForm.Fmt(sum.Avg), 11.5f, Text);
+            says.style.position = Position.Absolute; says.style.right = 0; says.style.width = Avg - 4; says.style.bottom = y - 8; says.style.height = 18;
+            says.style.unityTextAlign = TextAnchor.MiddleLeft; says.style.whiteSpace = WhiteSpace.NoWrap;
+        }
+        // under the bars: what the flat marks are, and which end is now
+        var foot = Part(_strip, Scale, Avg, 0, Under - 2);
+        foot.style.flexDirection = FlexDirection.Row; foot.style.alignItems = Align.Center;
+        foot.style.maxWidth = _order.Count >= 8 ? _order.Count * (Bar + Gap) : StyleKeyword.None;
+        int none = _order.Count - sum.Rated;
+        if (none > 0)
+        {
+            var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+            mark.style.width = 9; mark.style.height = 2; mark.style.marginRight = 6; mark.style.backgroundColor = Hex(0x7C8898);
+            foot.Add(mark);
+            Lbl(foot, RatingForm.Unrated(none), 11, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+        }
+        if (_order.Count >= 8) Lbl(foot, "Latest", 11, Muted).style.marginLeft = StyleKeyword.Auto;
         if (!_shown) { _shown = true; _strip.style.display = DisplayStyle.Flex; Fade.Reveal(_strip, 0.16f); }
-        var sum = RatingForm.Sum(_order);
-        Note($"built: {_order.Count} matches ({sum.Rated} rated), order by {(_order.All(m => m.DateKey > 0) ? "date" : "FM's list")}, average {RatingForm.Fmt(sum.Avg)}, last five {RatingForm.Fmt(sum.Last5)}; "
+        Note($"built: {_order.Count} matches ({sum.Rated} rated), row {high:0} high, bars {h:0}, order by {(_order.All(m => m.DateKey > 0) ? "date" : "FM's list")}, average {RatingForm.Fmt(sum.Avg)}, last five {RatingForm.Fmt(sum.Last5)}; "
             + $"first {_order[0].Date} {RatingForm.Fmt(_order[0].Rating)}, last {_order[^1].Date} {RatingForm.Fmt(_order[^1].Rating)}");
     }
 
     private static Tip.Info BarTip(Vector2 lp, Rect rect)
     {
-        if (_order.Count == 0 || rect.width <= 0) return null;
+        if (_order.Count == 0 || rect.width <= 0 || _bars == null) return null;
         int i = Math.Clamp((int)(lp.x / (rect.width / _order.Count)), 0, _order.Count - 1);
         var m = _order[i];
         var sum = RatingForm.Sum(_order);
-        var t = new Tip.Info { Title = $"Last {_order.Count} matches", Accent = Hex(0x9DB9DA) };
-        string teams = m.Home != "" || m.Away != "" ? $"{m.Home} v {m.Away}" : "";
-        t.Row(m.Date != "" ? m.Date : $"Match {i + 1}", float.IsNaN(m.Rating) ? "no rating" : RatingForm.Fmt(m.Rating), float.IsNaN(m.Rating) ? Muted : RatingCol(m.Rating));
-        if (teams != "") t.Row("", teams, Soft);
-        t.Row($"Average of the {sum.Rated} rated", RatingForm.Fmt(sum.Avg), float.IsNaN(sum.Avg) ? Muted : RatingCol(sum.Avg));
+        bool rated = !float.IsNaN(m.Rating);
+        var t = new Tip.Info { Title = RatingForm.Title(m, i), Lead = m.Date, Accent = rated ? RatingCol(m.Rating) : Muted, Below = _strip.worldBound };
+        t.Row("Rating", rated ? RatingForm.Fmt(m.Rating) : "Not rated", rated ? RatingCol(m.Rating) : Muted);
+        t.Row(sum.Rated == _order.Count ? $"Average of these {sum.Rated}" : $"Average of the {sum.Rated} rated", RatingForm.Fmt(sum.Avg), float.IsNaN(sum.Avg) ? Muted : RatingCol(sum.Avg));
         t.Row("Last five", RatingForm.Fmt(sum.Last5), float.IsNaN(sum.Last5) ? Muted : RatingCol(sum.Last5));
         t.Row("Best / worst", $"{RatingForm.Fmt(sum.Best)} / {RatingForm.Fmt(sum.Worst)}");
         return t;

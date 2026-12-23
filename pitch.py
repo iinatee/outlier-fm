@@ -208,10 +208,10 @@ def _name(t, src, style):
     # FM's card opens for the element it is in: the icon's place, no longer the whole bar
     spot = _box(t, who, ['sitext-hover-cursor'], 'OlrHover', UID + 80, 0)
     style.put(spot, width=SPOT, flex_shrink=0, align_items='center', justify_content='center')
-    # The first time its card opens, FM takes the card's content out of here, and Unity lays the box out again. Sizes (never
-    # places) are rounded to the screen's dots by where they stand on the page, so they can come out one dot larger or smaller
-    # than when the page was built. FM stretches an icon over its element: it moved, once, under the mouse. This one's picture
-    # has a size and place of its own inside a slightly larger element
+    # Sizes are rounded to the screen's dots by where they stand on the page, so they can come out one dot larger or smaller when
+    # the box is laid out again. FM stretches an icon over its element; this one's picture has a size and place of its own inside
+    # a slightly larger element. What laid the box out again at the first hover, and had FM move the whole marker for it, is
+    # stopped in the plugin (PitchStill.cs)
     icon = _box(t, spot, ['ui-concepts-object-preview_small'], 'OlrHoverIcon', UID + 81); _set(t, icon, pickingMode=1)
     style.put(icon, width=ICON + 2 * ROUND, height=ICON + 2 * ROUND, background_size=[ICON, ICON],
               background_position_x=['left', ROUND], background_position_y=['top', ROUND])

@@ -142,6 +142,7 @@ def condition(ctx):
     name = _only(t.children(p['condition-name-visible']), 'name'); _dress(t, name, []); p.put(name, width=230.0 if wide else 142.0, **ACROSS, margin_right=10.0 if wide else 6.0)
     _dress(t, p['condition-name-text'], ['body-md-strong', 'global-text-primary'])
     p.put(p['condition-name-text'], flex_shrink=1, white_space='normal', max_height=36.0, overflow='hidden', **outset())
+    if not wide: p.put(p['condition-name-text'], font_size=12.0)         # "Minimum Fee Release Clause (Domestic Clubs)" in two lines
     if not wide: _dress(t, p['and-text'], ['body-md']); p.put(p['and-text'], **outset(margin_right=6.0))
     # at its end: the arrows, the bin
     end = p['divider-delete-container']; p.drop(*_instances(t, 'layout-divider-solid-vertical'))

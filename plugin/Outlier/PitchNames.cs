@@ -42,6 +42,7 @@ internal static class PitchNames
         var te = turner.Q(Name, (string)null)?.TryCast<TextElement>();
         if (te == null) return;              // the empty place's side
         _fresh = true; _waited = 0;
+        PitchStill.Met(turner);
         if (!Met.Add(te.Pointer)) return;
         if (All.Count >= Most) Thin();
         All.Add(new One { Te = te });

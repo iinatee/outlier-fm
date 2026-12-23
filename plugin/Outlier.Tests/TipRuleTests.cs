@@ -1,0 +1,59 @@
+using Outlier;
+using Xunit;
+using static Outlier.TipRule;
+
+namespace Outlier.Tests;
+
+// a page of 2,257 x 945; the verdict of the promises page of 23 Dec 2026 stands at 1,274 to 1,632
+public class TipRuleTests
+{
+    private const float W = 2257, H = 945;
+
+    // where a tip of a size ends up
+    private static (float L, float T, float R, float B) Box(Spot s, float w, float h)
+    {
+        float l = s.Left ?? W - s.Right!.Value - w, t = s.Top ?? H - s.Bottom!.Value - h;
+        return (l, t, l + w, t + h);
+    }
+    private static bool Meets((float L, float T, float R, float B) a, float l, float t, float r, float b) => a.L < r && a.R > l && a.T < b && a.B > t;
+
+    [Theory]
+    [InlineData(200, 60)]
+    [InlineData(360, 240)]
+    public void NothingOfTheVerdictIsUnderItsHint(float w, float h)
+    {
+        for (float y = 670; y < 800; y += 30)
+        {
+            var box = Box(Beside(Side.Left, 1274, 630, 1632, 805, y, y + 16, W, H), w, h);
+            Assert.False(Meets(box, 1274 - 12, 630, 1632 + 12, 805));
+            Assert.Equal(1274 - Gap, box.R);   // next to it whatever its size
+            Assert.Equal(y + 16, box.B);
+        }
+    }
+
+    [Fact]
+    public void TheLeftPanelsHintStandsOnTheOffersSide()
+    {
+        var box = Box(Beside(Side.Right, 209, 380, 565, 540, 450, 466, W, H), 260, 150);
+        Assert.Equal((565 + Gap, 466f), (box.L, box.B));
+        // the first lines of a page have no room over them
+        Assert.Equal(new Spot(585, null, 90, null), Beside(Side.Right, 209, 80, 565, 240, 90, 106, W, H));
+    }
+
+    [Theory]
+    [InlineData(610, 760)]
+    [InlineData(1480, 1630)]
+    [InlineData(2090, 2240)]
+    public void AFiguresHintStandsOverAllTheFigures(float l, float r)
+    {
+        var box = Box(Beside(Side.Above, l, 540, r, 660, 600, 616, W, H), 300, 170);
+        Assert.True(box.B <= 540 && box.L >= Edge && box.R <= W - Edge && box.L < r && box.R > l);
+    }
+
+    [Fact]
+    public void WithoutRoomAtItsSideItStandsOverOrUnder()
+    {
+        Assert.Equal(new Spot(300, null, null, H - 630 + Edge), Beside(Side.Left, 300, 630, 700, 805, 700, 716, W, H));
+        Assert.Equal(new Spot(300, null, 205 + Edge, null), Beside(Side.Left, 300, 80, 700, 205, 100, 116, W, H));
+    }
+}
