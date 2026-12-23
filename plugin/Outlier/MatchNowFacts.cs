@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// The match page (Nathan 23 Dec 2026 22:34 on 0.19: "This is awful. It lacks so much polish. The menu keeps flashing when playing the match.
+// Players should show game analysis when clicked, and have a hover icon by their name. It doesn't fit the style of the rest of the skin at
+// all?"; 23:09 he chose "Build all as drawn": Fm Skin/screens/matchday-overhaul/v2). What the page says: MatchNowPlan puts it in its places,
+// MatchNow asks FM. No Unity or FM types here (tests: MatchNowTests.cs; pictures: tools/club-preview/MatchNows.cs).
+
+// One of the 22, or one who has gone off
+internal sealed class NowMan
+{
+    public Named P = new(); public string Shirt = ""; public int No, Pos; public bool Home;
+    public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
+    public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
+    public bool Yellow, Red, Hurt;
+    public double Fit = double.NaN; public string Mood = "", Doing = ""; public int MoodLevel = -1;
+    public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
+    public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
+}
+
+// A player on the passing map: how far up the pitch and how far across, 0 to 1, his team attacking to the right with its left at the top
+internal sealed class NowNode { public Named P = new(); public int No; public float X, Y, Big = 1; public string Name = ""; }
+internal sealed class NowNet
+{
+    public readonly List<NowNode> Men = new();
+    public IReadOnlyList<IReadOnlyList<(int To, float Scale)>> From = Array.Empty<IReadOnlyList<(int, float)>>();
+    public List<LastMatchPlan.Link> Links = new(); public (int A, int B)? Most;       // Most: the two who found each other most
+}
+
+internal sealed class NowHeat
+{
+    public Dots Pic; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give
+    public readonly Dictionary<int, Dots> Man = new();                        // by shirt number, for the page of one player
+    public readonly Dictionary<int, string> Said = new();
+}
+
+internal sealed class NowSide
+{
+    public Named Team = new(); public uint One = 0xC8D2DE, Two = 0x141B24;     // the shirt he sees and what stands on it
+    public readonly List<NowMan> Men = new(), Rest = new();                   // on the pitch; gone off and on the bench
+    public NowNet Net; public readonly NowHeat Heat = new();
+    public readonly (int N, double Xg)[] Shots = new (int, double)[LastMatchPlan.Cells.Length];      // FM's thirteen places, in that order
+    public readonly double[] S = Enumerable.Repeat(double.NaN, NowRule.Stats.Length).ToArray();
+    public double Five = double.NaN;                                          // the ball in the last five minutes, of a hundred
+    public string Shape => NowRule.Shape(Men.Select(m => m.Pos));
+    public string Short => Team.Brief != "" ? Team.Brief : Team.Name;
+}
+
+internal enum NowKind { Goal, Own, Pen, Missed, NoGoal, Yellow, Red, Hurt, Sub }
+internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = ""; }
+
+internal sealed class NowRow { public Named Team = new(); public int Place, Move; public double Diff = double.NaN, Points = double.NaN; public uint? Zone; public bool Ours; }
+
+internal sealed class NowFacts
+{
+    public readonly NowSide Home = new(), Away = new();
+    public bool OursHome = true, Known;
+    public int Minute = -1; public bool Extra;
+    public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
+    public readonly List<NowEvent> Events = new();
+    public readonly List<NowRow> Table = new(); public bool NoTable;
+    public string Tip = "", TipAt = ""; public bool TipCan, TipHas, TipBack, TipOn;    // the dugout: what is said, whether it can be done, and what stands round it
+    public NowSide Of(bool home) => home ? Home : Away;
+    public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
+}
+
+internal static class NowRule
+{
+    // a player's figures, as FM calls them
+    internal const int Pass = 0, PassOf = 1, Key = 2, Xg = 3, Km = 4, Forward = 5, Lost = 6, Tackle = 7, TackleOf = 8, Cut = 9, Air = 10, AirOf = 11, Clear = 12, Press = 13, Foul = 14,
+        Shot = 15, OnGoal = 16, Past = 17, Saves = 18, Faced = 19, Count = 20, Row = 5;       // Row: the page's own rows need this many of them
+    internal static readonly string[] Paths = { "PassCompleted", "PassAttempts", "KeyPasses", "ExpectedGoals", "DistanceRan", "ProgressivePasses", "PossessionLost", "TackleCompleted", "TackleAttempts",
+        "Interceptions", "HeaderCompleted", "HeaderAttempts", "Clearances", "PressuresCompleted", "FoulsMade", "TotalShots", "ShotsOnTarget", "DribblesMade", "TotalSaves", "ShotsFaced" };
+
+    // the two teams' figures: as FM calls them, as the page does, how they are written ('g' goals, 'n' a number, 'p' of a hundred, 'k' kilometres)
+    internal static readonly (string Path, string Name, char How)[] Stats = {
+        ("ExpectedGoals", "Expected goals", 'g'), ("ShotsOnTarget", "On target", 'n'), ("TotalPossession", "Possession", 'p'), ("PassCompletionPercentage", "Pass completion", 'p'), ("Corners", "Corners", 'n'),
+        ("TackleCompleted", "Tackles won", 'n'), ("HeaderCompleted", "Headers won", 'n'), ("FoulsMade", "Fouls", 'n'), ("DistanceRan", "Distance, km", 'k') };
+
+    internal static string Write(double v, char how) => double.IsNaN(v) ? "" : how switch { 'g' => v.ToString("0.00", Sheet.Inv), 'p' => v.ToString("0", Sheet.Inv) + "%", 'k' => v.ToString("0.0", Sheet.Inv), _ => v.ToString("0", Sheet.Inv) };
+
+    // "D (C)" for "DC"
+    internal static string Place(int mask)
+    {
+        string n = Spots.Name(mask);
+        return n switch { "" or "GK" or "DM" => n, "ST" => "ST (C)", _ => $"{n[..^1]} ({n[^1]})" };
+    }
+
+    // "3-4-2-1": wing-backs beside three at the back stand with the midfield, beside two with the defence; "" unless all eleven are placed
+    internal static string Shape(IEnumerable<int> masks)
+    {
+        var n = new int[7]; int all = 0;
+        foreach (int m in masks) { int r = Spots.Line(m).Row; if (r is < 0 or > 6) return ""; n[r]++; all++; }
+        if (all != 11) return "";
+        n[n[1] >= 3 ? n[3] > 0 ? 3 : 4 : 1] += n[2]; n[2] = 0;
+        return string.Join("-", n.Skip(1).Where(q => q > 0));
+    }
+
+    // What FM calls the incidents of a match (its MatchIncidentTypeDataCollection); null: not one to show
+    internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
+
+    // "45+2'", "61", "61:20": the minute
+    internal static int Minute(string s)
+    {
+        int n = 0, i = 0; s ??= "";
+        while (i < s.Length && !char.IsDigit(s[i])) i++;
+        if (i == s.Length) return -1;
+        for (; i < s.Length && char.IsDigit(s[i]) && n < 1000; i++) n = n * 10 + s[i] - '0';
+        return n;
+    }
+
+    // Changes of players from the minutes they came on and went off: one for one where that is plain
+    internal static IEnumerable<NowEvent> Changes(NowSide s, bool home)
+    {
+        var all = s.Men.Concat(s.Rest).ToList();
+        foreach (var at in all.Where(m => m.On > 0).GroupBy(m => m.On).OrderBy(g => g.Key))
+        {
+            var on = at.ToList(); var off = all.Where(m => m.Off == at.Key).ToList();
+            yield return on.Count == 1 ? new NowEvent { Minute = at.Key, Home = home, Kind = NowKind.Sub, Who = on[0].Says, Other = off.Count == 1 ? off[0].Says : "" }
+                : new NowEvent { Minute = at.Key, Home = home, Kind = NowKind.Sub, Who = $"{char.ToUpperInvariant(DayRule.Count(on.Count)[0])}{DayRule.Count(on.Count)[1..]} changes", Other = string.Join(", ", on.Select(m => m.Says)) };
+        }
+    }
+
+    internal static string Said(NowEvent e) => e.Kind switch
+    {
+        NowKind.Sub when e.Who.EndsWith(" changes", StringComparison.Ordinal) || e.Other == "" => e.Who + (e.Who.EndsWith(" changes", StringComparison.Ordinal) ? "" : " on"),
+        NowKind.Sub => $"{e.Who} on for {e.Other}", NowKind.Own => e.Who + ", own goal", NowKind.Pen => e.Who + ", penalty", NowKind.Missed => e.Who + " missed a penalty", NowKind.NoGoal => e.Who + ", no goal", NowKind.Hurt => e.Who + " hurt", _ => e.Who
+    };
+    internal static string What(NowKind k) => k switch { NowKind.Goal => "Goal", NowKind.Own => "Own goal", NowKind.Pen => "Goal from the spot", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "Goal ruled out", NowKind.Yellow => "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" };
+
+    // how long the time line is: the half that is played, the match, or with extra time
+    internal static int Length(int minute, bool extra, int bars) => extra || minute > 99 || bars > 21 ? 120 : minute > 47 || bars > 10 ? 90 : 45;
+
+    // Who has been on top of late, and since when; from FM's own momentum, five minutes at a time
+    internal static string OnTop(IReadOnlyList<float> v, int minute, string home, string away)
+    {
+        int n = Math.Min(v.Count, minute < 0 ? v.Count : minute / 5 + 1);
+        while (n > 0 && Math.Abs(v[n - 1]) < 0.02f) n--;
+        if (n == 0) return "";
+        float last = v[n - 1] + (n > 1 ? v[n - 2] * 0.6f : 0);
+        if (Math.Abs(last) < 0.08f) return "Neither side at the moment.";
+        bool up = last > 0; int from = n;
+        while (from > 0 && (up ? v[from - 1] : -v[from - 1]) > -0.06f) from--;
+        if (from >= n) from = n - 1;
+        while (from < n - 1 && (up ? v[from] : -v[from]) < 0.06f) from++;       // from its first five minutes that say so
+        int m = from * 5;
+        return $"{(up ? home : away)}, {(m == 0 ? "from the start" : m is 45 ? "since half time" : $"since the {Nth(m + 1)} minute")}.";
+    }
+
+    internal static string Nth(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+    // FM's places for shots as the page shows them: the box left, middle and right (as they attack), outside it left and right, and from far out
+    internal static (int N, double Xg)[] Zones((int N, double Xg)[] s)
+    {
+        (int, double) Of(params int[] at) => (at.Sum(i => s[i].N), at.Sum(i => s[i].Xg));
+        return new[] { Of(1, 2), Of(3, 4), Of(5, 6), Of(0, 8, 9), Of(7, 10, 11), Of(12) };
+    }
+
+    // the pair that found each other most; and in words
+    internal static (int A, int B)? Most(IReadOnlyList<IReadOnlyList<(int To, float Scale)>> from)
+    {
+        (int, int)? best = null; float most = 0;
+        for (int i = 0; i < from.Count; i++) if (from[i] != null) foreach (var (to, s) in from[i]) if (to >= 0 && to < from.Count && to != i && s > most) { most = s; best = (i, to); }
+        return best;
+    }
+    internal static string Pair(NowNet n)
+    {
+        if (n?.Most is not { } l) return "";
+        string a = n.Men[l.A].Name, b = n.Men[l.B].Name;
+        return a == "" || b == "" ? "" : $"{a} and {b} find each other most.";
+    }
+
+    // How much of their time a team spent in each third of the pitch, from its own goal up (TeamHeatPlan.Sum: attack at the far end)
+    internal static int[] Thirds(TeamHeatPlan p)
+    {
+        if (p?.Sum == null || p.Players == 0) return null;
+        var t = new double[3];
+        for (int a = 0, i = 0; a < p.Across; a++) for (int l = 0; l < p.Along; l++, i++) t[Math.Min(2, l * 3 / p.Along)] += p.Sum[i];
+        if (p.Turned) (t[0], t[2]) = (t[2], t[0]);
+        double all = t.Sum();
+        if (all <= 0) return null;
+        int x = (int)Math.Round(t[0] * 100 / all), z = (int)Math.Round(t[2] * 100 / all);
+        return new[] { x, 100 - x - z, z };
+    }
+
+    // Nine clubs of the live table: from the top while ours is there, else with ours in the middle
+    internal static (int From, int To) Window(IReadOnlyList<NowRow> t, int rows)
+    {
+        if (t.Count <= rows) return (0, t.Count);
+        int ours = -1; for (int i = 0; i < t.Count; i++) if (t[i].Ours) { ours = i; break; }
+        int from = ours < rows ? 0 : Math.Min(ours - rows / 2, t.Count - rows);
+        return (from, from + rows);
+    }
+}

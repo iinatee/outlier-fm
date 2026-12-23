@@ -43,6 +43,10 @@ internal sealed class Bx
     public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
     public FmAct Act;                          // one of FM's own buttons: fills the box
     public string Pick;                        // a row that can be the chosen one ("sel:" and what it stands for): ClubView.Pick lights it, nothing is made again
+    public Dots Pic;                           // a picture made of numbers, as large as the box
+    // For what changes while it is looked at (the match page): the words, their colour, the box's place and size and its fill are put on the
+    // element that is there, and are no reason to make the tile again. A name of its own within the tile; not for a linked name (Link).
+    public string Live;
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
@@ -59,9 +63,14 @@ internal sealed class Bx
         return this;
     }
 
+    internal bool Any(Func<Bx, bool> of) => of(this) || Kids != null && Kids.Exists(k => k.Any(of));
+
     // Everything in it, a list's rows made for the purpose: for the pictures and tests
     public IEnumerable<Bx> Every() { if (Kids != null) foreach (var k in Kids) yield return k; if (Row != null) for (int i = 0; i < Rows; i++) yield return Row(i); }
 }
+
+// A small picture as numbers (four to a dot, the lowest row first, as Unity has them), drawn as large as its box with soft dots. Key: another one, another picture
+internal sealed class Dots { public int W, H; public byte[] Rgba; public string Key = ""; }
 
 internal sealed class TipSpot
 {
