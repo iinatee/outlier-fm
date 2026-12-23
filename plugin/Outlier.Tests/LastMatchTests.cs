@@ -39,6 +39,8 @@ public class LastMatchTests
         var l = LastMatchPlan.Merge(from, true);
         Assert.Equal(new[] { new LastMatchPlan.Link(0, 1, 3), new LastMatchPlan.Link(0, 2, 4) }, l);
         Assert.Equal(3, LastMatchPlan.Merge(from, false).Count);
+        // the same match with every figure a tenth as big, as FM may give them: the same lines
+        Assert.Equal(l, LastMatchPlan.Merge(from.Select(f => (IReadOnlyList<(int, float)>)f?.Select(q => (q.Item1, q.Item2 / 10f)).ToList()).ToList(), true));
     }
 
     [Fact]
@@ -49,7 +51,8 @@ public class LastMatchTests
         Assert.Equal(18, bars.Length);
         Assert.All(bars, b => Assert.True(b.Y >= LastMatchPlan.Over - .01f && b.Y + b.H <= 272f - LastMatchPlan.Foot + .01f && b.X >= 0 && b.X + b.W <= 978f));
         Assert.True(bars[0].Y < zero && bars[2].Y == zero && !bars[2].Ours && bars[5].H == 0f);
-        Assert.Equal(0, LastMatchPlan.BarOf(3, 18)); Assert.Equal(17, LastMatchPlan.BarOf(91, 18)); Assert.Equal(9, LastMatchPlan.BarOf(45, 18));
+        foreach (var (minute, bar) in new[] { (5, 0), (53, 10), (72, 13), (82, 15), (95, 17) }) Assert.Equal(bar, LastMatchPlan.BarOf(minute, 18, 95f));   // Nathan's picture of 0.19.0
+        Assert.Equal(.5f, LastMatchPlan.Half(18, 95f));
     }
 
     [Fact]

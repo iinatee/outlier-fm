@@ -31,7 +31,7 @@ internal static class SetPieceNotes
         {
             VisualElement box = null;
             for (int i = column.hierarchy.childCount - 1; i >= 0 && box == null; i--) if (column.hierarchy[i].name == Name) box = column.hierarchy[i];
-            Called(column, note?.Name ?? "", note?.Value ?? "");
+            Called(column, note?.Name ?? "");
             if (note is not { } n) { box?.RemoveFromHierarchy(); return false; }
             if (box != null && Same(box, n)) return true;
             if (box == null)
@@ -71,38 +71,30 @@ internal static class SetPieceNotes
         l.style.unityTextAlign = TextAnchor.UpperLeft;                       // FM's column centres its texts
     }
 
+    // In the title's row, not in FM's own text's place, which is only as wide as FM's name (0.19.0: "Chances we give aw"). The figure stands
+    // in the graph's own head.
     // The graph's name as drawn, over FM's own, which stays (what the graph is, is read from it)
-    private static void Called(VisualElement inTile, string words, string value)
+    private static void Called(VisualElement inTile, string words)
     {
         VisualElement tile = inTile;
         for (int i = 0; tile != null && tile.name != "layout-tile-base-container" && i < 30; i++) tile = tile.hierarchy.parent;
         var fm = tile?.Q("title-text", (string)null); var up = fm?.hierarchy.parent;
         if (up == null) return;
         var frame = tile.Q("title area frame", (string)null);
-        var figure = frame?.Q(Figure, (string)null)?.TryCast<Label>();
-        if (value == "") figure?.RemoveFromHierarchy();
-        else if (frame != null)
-        {
-            if (figure == null)
-            {
-                figure = KeyFindings.Lbl(frame, "", 14f, KeyFindings.Hex(0xE3E8EE), true); figure.name = Figure;
-                var s = figure.style; s.position = Position.Absolute; s.right = 30f; s.top = 0f; s.bottom = 0f; s.unityTextAlign = TextAnchor.MiddleRight;
-            }
-            if (figure.text != value) figure.text = value;
-        }
+        if (frame == null) return;
         Label ours = null;
-        for (int i = 0; i < up.hierarchy.childCount && ours == null; i++) if (up.hierarchy[i].name == Titled) ours = up.hierarchy[i].TryCast<Label>();
+        for (int i = 0; i < frame.hierarchy.childCount && ours == null; i++) if (frame.hierarchy[i].name == Titled) ours = frame.hierarchy[i].TryCast<Label>();
         if (words == "") { ours?.RemoveFromHierarchy(); fm.style.opacity = StyleKeyword.Null; return; }
         if (ours == null)
         {
-            ours = KeyFindings.Lbl(up, "", 14f, KeyFindings.Hex(0xA9C6EA), true); ours.name = Titled;
-            var s = ours.style; s.position = Position.Absolute; s.left = 0f; s.top = 0f; s.bottom = 0f; s.unityTextAlign = TextAnchor.MiddleLeft; s.whiteSpace = WhiteSpace.NoWrap; s.letterSpacing = 0.3f;
+            ours = KeyFindings.Lbl(frame, "", 14f, KeyFindings.Hex(0xA9C6EA), true); ours.name = Titled;
+            var s = ours.style; s.position = Position.Absolute; s.top = 0f; s.bottom = 0f; s.unityTextAlign = TextAnchor.MiddleLeft; s.whiteSpace = WhiteSpace.NoWrap; s.letterSpacing = 0.3f;
         }
         fm.style.opacity = 0f;
         if (ours.text != words) ours.text = words;
     }
 
-    private const string Titled = "olr-sp-name", Figure = "olr-sp-figure";
+    private const string Titled = "olr-sp-name";
     private static readonly List<(VisualElement Pitch, float[] Won)> Drawn = new();
 
     // The analyst's sentences have been read (again): what stands under the boxes is read against them

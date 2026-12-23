@@ -16,7 +16,7 @@ LAYOUT = 'DataHubLastMatchKeyFindingsGridComposition-Large'
 WIDE, SMALL = 10, 4                                                             # of 20 columns
 PLACES = {'xgGraph': (0, 0, WIDE), 'MatchMomentum': (WIDE, 0, WIDE), 'PassMaps': (0, 4, SMALL), 'AveragePositionsMapTile': (4, 4, SMALL),
           'HeatMaps': (8, 4, SMALL), 'ActionZonesMap': (12, 4, SMALL), 'ShotMap': (16, 4, SMALL)}
-FOOT, LINES = 9.0, 36.0                                                         # over the sentence; two lines of it
+FOOT, LINES = 9.0, 41.0                                                         # over the sentence; two lines of it
 CLEAR = (0.0, 0.0, 0.0, 0.0)
 FLAT = dict(margin_top=0.0, margin_bottom=0.0, margin_left=0.0, margin_right=0.0, padding_top=0.0, padding_bottom=0.0, padding_left=0.0,
             padding_right=0.0, background_color=CLEAR)

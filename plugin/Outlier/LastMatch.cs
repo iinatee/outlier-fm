@@ -42,6 +42,7 @@ internal static class LastMatch
         public bool Drawn, Hid;
         public Action<Painter2D> Draw;
         public readonly List<object> Keep = new();
+        public float Last;                               // the match's last minute, there
         public List<(int Minute, bool Home)> Goals;     // the xG story's, for the momentum graph beside it
         public int Looks;
         public VisualElement[] Cells;
@@ -91,7 +92,7 @@ internal static class LastMatch
             All[e.Pointer] = g;
             if (Own(g.Kind)) Hide(g);
             var p = e.TryCast<PitchDrawing>();
-            if (p != null) Colours(p);
+            if (p != null) { Colours(p); Straight(g, p); }
         }
         catch (Exception x) { Fault("bind", x); }
     }
@@ -103,13 +104,23 @@ internal static class LastMatch
     private static void Styled(PitchDrawing __instance)
     {
         if (!On || All.Count == 0) return;
-        try { if (All.ContainsKey(__instance.Pointer)) { Colours(__instance); __instance.MarkDirtyRepaint(); } }
+        try { if (All.ContainsKey(__instance.Pointer)) { Colours(__instance); Straight(All[__instance.Pointer], __instance); __instance.MarkDirtyRepaint(); } }
         catch (Exception x) { Fault("pitch", x); }
     }
 
     private static void Colours(PitchDrawing p)
     {
         p.m_pitchFillColour = Ground; p.m_grassColour = Ground; p.m_customPitchColor = Line; p.m_customPitchLineWidth = 1;
+    }
+
+    // FM works out where things lie on a pitch on its side, and then turns the layer they are on by a quarter as well: players, numbers and
+    // heat stood across it in 0.19.0 (Nathan 23 Dec 2026 22:34: "it's a bit unclear"). FM never draws these three on their side. The heat
+    // also has its left and right the wrong way round there.
+    private static void Straight(G g, PitchDrawing p)
+    {
+        if (g.Kind is not ("pass" or "passpop" or "avg" or "heat") || p.m_pitch == null) return;
+        p.m_pitch.style.rotate = new StyleRotate(new Rotate(new Angle(0f, AngleUnit.Degree)));
+        if (g.Kind == "heat") p.m_pitch.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector2(1f, -1f)));
     }
 
     // ---- heat: FM weighs one colour by how much the player was there; all its steps are the club's ----
@@ -165,7 +176,7 @@ internal static class LastMatch
         var list = d.Passes; var to = new List<(int, float)>();
         if (list == null) return to;
         var a = list._items; int n = list._size;
-        for (int i = 0; a != null && i < n && i < a.Length; i++) { var q = a[i]; to.Add((q.ReceiverIndex, q.ArrowScale)); }
+        for (int i = 0; a != null && i < n && i < a.Length; i++) { var q = a[i]; float f = q.ArrowScale; to.Add((q.ReceiverIndex, f > 0f ? f : q.ColourScale)); }
         return to;
     }
 
@@ -286,6 +297,17 @@ internal static class LastMatch
             case "mom": { var c = g.E.TryCast<FMMatchMomentumChart>(); Bytes(ref m, c.m_matchMomentumData); foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) Mix(ref m, o.Mark); break; }
             case "zones": { var c = g.E.TryCast<FMActionZonesPanel>(); Mix(ref m, (ulong)(c.m_homeDataRef?.Pointer ?? IntPtr.Zero)); Mix(ref m, (ulong)(c.m_awayDataRef?.Pointer ?? IntPtr.Zero)); break; }
             case "shot": foreach (var t in CellTexts(g)) Mix(ref m, t); break;
+            // FM moves the players into place after its own drawing, and doesn't draw again: the lines ended where the players had stood
+            case "pass": case "passpop":
+            {
+                var pts = g.E.TryCast<FMPassMapPanel>()?.m_playerDataPoints;
+                for (int i = 0; pts != null && i < pts.Length && i < 11; i++)
+                {
+                    var d = pts[i]; if (d == null || d.VisualElement == null) continue;
+                    var at = d.VisualElement.GetPosition(); Mix(ref m, at.x); Mix(ref m, at.y); Mix(ref m, d.Visible ? 1UL : 0UL); Mix(ref m, (ulong)(d.Passes?.Pointer ?? IntPtr.Zero));
+                }
+                return m;
+            }
             default: return m;                                               // FM draws these again by itself
         }
         if (g.Home != null) Mix(ref m, g.Home.text);
@@ -322,7 +344,7 @@ internal static class LastMatch
             return who == "" ? "Where the player was on the ball." : $"Where {who} was on the ball.";
         }
         string all = g.Fm == null ? "" : Dump.Plain(g.Fm.text ?? "");
-        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * 2f / 6.2f), g.Kind == "pass" ? 2 : 0);
+        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * 2f / 7.4f), g.Kind == "pass" ? 2 : 0);
     }
 
     private static void Say(G g, string words)
@@ -432,7 +454,7 @@ internal static class LastMatch
         if (h.Count == 0 && a.Count == 0 || !(maxX > 1f) || !(maxY > 0f) || !(size.x > 50f) || !(size.y > 30f)) return false;
         bool home = AtHome(g); var us = home ? h : a; var them = home ? a : h; Color ours = Ours, theirs = Theirs;
         float x0 = o.x, y0 = o.y, w = size.x, high = size.y; float X(float f) => x0 + f * w; float Y(float f) => y0 - f * high;
-        var goals = new List<LastMatchPlan.Goal>(); g.Goals = new();
+        var goals = new List<LastMatchPlan.Goal>(); g.Goals = new(); g.Last = maxX;
         foreach (var (s, mine) in new[] { (us, true), (them, false) })
             foreach (var d in s) if (d.Goal) { int m = (int)MathF.Round(d.X * maxX); goals.Add(new(X(d.X), Y(d.Y), m, mine)); g.Goals.Add((m, mine == home)); }
         goals.Sort((p, q) => p.X.CompareTo(q.X));
@@ -483,8 +505,8 @@ internal static class LastMatch
 
     private static void End(VisualElement plot, float x, float y, float xg, string who, Color c)
     {
-        Put(plot, xg.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), x, y, 48f, 26f, 20f, c, TextAnchor.MiddleLeft, true);
-        var l = Put(plot, who, x + 50f, y, 112f, 34f, 13f, Strong, TextAnchor.MiddleLeft); l.style.whiteSpace = WhiteSpace.Normal;
+        Put(plot, xg.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture), x, y, 52f, 26f, 20f, c, TextAnchor.MiddleLeft, true);
+        var l = Put(plot, who, x + 58f, y, 104f, 34f, 13f, Strong, TextAnchor.MiddleLeft); l.style.whiteSpace = WhiteSpace.Normal;
     }
 
     private static void Steps(Painter2D p, List<(float X, float Y, bool Goal)> s, Func<float, float> x, Func<float, float> y, float zero, Color wash, bool fill)
@@ -509,19 +531,22 @@ internal static class LastMatch
             var d = a[i]; v[i] = home ? d.MomentumValue : -d.MomentumValue;
             if (d._HomeGoals_k__BackingField > 0) scored.Add((i, home)); if (d._AwayGoals_k__BackingField > 0) scored.Add((i, !home));
         }
-        float w = g.W, h = g.H; Color ours = Ours, theirs = Theirs; int length = LastMatchPlan.Length(all);
+        float w = g.W, h = g.H; Color ours = Ours, theirs = Theirs; float length = LastMatchPlan.Length(all);
         var (bars, zero) = LastMatchPlan.Momentum(v, w, h);
         List<(int Minute, bool Home)> known = null;
-        foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) known = o.Goals;
+        foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) { known = o.Goals; if (o.Last > 60f) length = o.Last; }
+        // each goal at its own minute, ours over the bars and theirs under them; without the xG story's minutes, over its bar
+        var goals = new List<(float X, int Bar, bool Mine, string Text)>();
+        if (known != null) foreach (var k in known) goals.Add((w * MathF.Min(k.Minute / length, 1f), LastMatchPlan.BarOf(k.Minute, all, length), k.Home == home, "Goal " + k.Minute + "'"));
+        else foreach (var (bar, mine) in scored) goals.Add((bars[bar].X + bars[bar].W / 2f, bar, mine, "Goal"));
         var dots = new List<(float X, float Y, bool Mine, string Text)>();
-        foreach (var (bar, mine) in scored)
+        foreach (var q in goals)
         {
-            var b = bars[bar]; bool up = !(b.H > 0f && !b.Ours); string when = "";
-            if (known != null) foreach (var k in known) if (k.Home == (mine == home) && LastMatchPlan.BarOf(k.Minute, all) == bar) when += (when == "" ? " " : ", ") + k.Minute + "'";
-            float y = up ? b.Y - 14f : b.Y + b.H + 14f; foreach (var q in dots) if (MathF.Abs(q.X - (b.X + b.W / 2f)) < 2f) y += up ? -16f : 16f;
-            dots.Add((b.X + b.W / 2f, y, mine, "Goal" + when));
+            var b = bars[q.Bar]; float y = q.Mine ? (b.Ours ? b.Y : zero) - 14f : (b.Ours ? zero : b.Y + b.H) + 14f;
+            foreach (var d in dots) if (d.Mine == q.Mine && MathF.Abs(d.X - q.X) < 70f && MathF.Abs(d.Y - y) < 15f) y += q.Mine ? -16f : 16f;
+            dots.Add((q.X, y, q.Mine, q.Text));
         }
-        float half = w * 45f / length;
+        float half = w * LastMatchPlan.Half(all, length);
         var plot = Plot(g, p =>
         {
             p.strokeColor = Line; p.lineWidth = 1f; Ln(p, 0f, zero, w, zero);
@@ -530,7 +555,10 @@ internal static class LastMatch
             foreach (var d in dots) GoalDot(p, d.X, d.Y, d.Mine ? ours : theirs);
         });
         for (int m = 0; m <= length; m += 15)
-            Put(plot, m + "'", m == 0 ? 2f : m == length ? w : w * m / length, h - 9f, 40f, 16f, 12f, Soft, m == 0 ? TextAnchor.MiddleLeft : m == length ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
+        {
+            bool end = w * m / length > w - 14f;
+            Put(plot, m + "'", m == 0 ? 2f : end ? w : w * m / length, h - 9f, 40f, 16f, 12f, Soft, m == 0 ? TextAnchor.MiddleLeft : end ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
+        }
         Put(plot, "Half time", half + 7f, 10f, 70f, 16f, 12f, Soft, TextAnchor.MiddleLeft);
         foreach (var d in dots)
         {
