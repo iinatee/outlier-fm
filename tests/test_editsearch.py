@@ -76,6 +76,31 @@ def test_a_positions_row_of_three_fits_the_pitch_and_the_fields_beside_it():
         assert 3 * button < pitch - 20 and panel - pitch - 34 - 22 >= 2 * 175            # two fields beside each other
 
 
+def test_the_longest_row_of_what_is_set_fits_its_half():
+    """a value between two others, with the arrows and the bin: else one row's columns stand elsewhere than the others'"""
+    for aspect, page in (('21:9', 2034.0), ('16:9', 1456.0)):
+        (words, name, how, value, between), gap = E.columns(Ctx(aspect)); a, b = E.shares(Ctx(aspect)); room = page - 2 - 2 * 16
+        row = 8 + 20 + gap + 2 + name + gap + how + gap - 2 + 2 * value + between + 2
+        assert row + words + gap + 2 * 28 + 4 + 30 <= room * a / (a + b), aspect
+        assert row + 30 <= room * b / (a + b), aspect
+
+
+def test_every_box_of_a_row_is_as_high_as_the_others():
+    """FM's own are 32 to 44 high in a row of 40: the higher ones were cut off (Nathan's picture of 0.17)"""
+    body = SRC[SRC.index('def condition(ctx)'):SRC.index('def tick(ctx)')]
+    assert "row = p['Frame-condition']" in body and 'height=32.0' in body[body.index('def fit('):body.index('def boxed(')]
+    for field in ('.si-dropdown__selection-field', '.si-combobox__selection-field', '.si-combobox__input-field', '.bindableeditbox', '#calendar-button'):
+        assert re.search(rf'\.olr-es-row [^{{}}]*{re.escape(field)}[^{{}}]*\{{[^}}]*height: 30px', USS), field
+
+
+def test_the_first_letter_stands_in_one_place_in_every_box():
+    """a drop-down that shows the chosen line of its list has the line's 8 before the words too (measured in Nathan's picture of 0.17:
+    "Is At Least" 17 from its box's edge, "Unhappy" 9): taken away, and the other kinds begin where FM's own does, at 8"""
+    assert re.search(r'\.olr-es-row \.si-dropdown__selection-field (\.padding-left-global-padding-regular){3},[^{}]*\{\s*padding-left: 0;', USS)
+    for field in ('.si-combobox__selection-field', '#calendar-button'):
+        assert re.search(rf'\.olr-es-row [^{{}}]*{re.escape(field)}[^{{}}]*\{{[^}}]*padding: 0 4px 0 8px', USS), field
+
+
 def test_the_plugins_switch_is_listed():
     s = open(os.path.join(ROOT, 'plugin', 'Outlier', 'Settings.cs'), encoding='utf-8').read()
     assert 'new("EditSearch"' in s and 'Settings.On("EditSearch")' in CS

@@ -28,7 +28,7 @@ CONDITION = ('PlayerSearchConditionFilterItemPhone', '96f7c7a4cf2af124dad9bdab53
 POSITION = ('PlayerSearchConditionFiltersPhoneBlock', '1bd7238b06d693645b12d6786de4924d')
 
 QUIET, PLAIN, STRONG = ['body-md', 'global-text-secondary'], ['body-md', 'global-text-primary'], ['body-md-strong', 'global-text-primary']
-FIELD = (0.290, 0.353, 0.431, 1)                          # a field's outline (theme.uss --olr-border-strong)
+FIELD, FILL = (0.290, 0.353, 0.431, 1), (0.145, 0.188, 0.243, 1)      # a field's outline and ground (theme.uss --olr-border-strong, --olr-raised-2)
 NONE = {'conditions': 'None yet. Set a field above, or add a condition.', 'attributes': 'None yet. Tick an attribute above, then set how good it has to be here.'}
 GRASS, CHALK, ROUND = (0.090, 0.208, 0.173, 1.0), (0.784, 0.882, 0.843, 0.20), (0.784, 0.882, 0.843, 0.30)      # quieter than the pitch of Tactics: here it is only a map
 ACROSS = dict(flex_direction='row', align_items='center')
@@ -95,6 +95,14 @@ def sizes(ctx):
     return (720.0, 254.0, 72.0) if ctx.aspect == '21:9' else (656.0, 236.0, 68.0)
 
 
+def columns(ctx):
+    """(the two words, the name, how it is compared, a value, "and" between two) of a row of what is set, and the room between them"""
+    return ((88.0, 224.0, 164.0, 176.0, 36.0), 10.0) if ctx.aspect == '21:9' else ((72.0, 151.0, 118.0, 128.0, 28.0), 6.0)
+
+
+def shares(ctx): return (118, 100) if ctx.aspect == '21:9' else (121, 100)     # conditions and attributes: each as wide as its longest row
+
+
 # ---------------------------------------------------------------- the rows
 @patch(GLOBAL, 'Edit Search: a position on the pitch, its name whole')
 def position(ctx):
@@ -122,15 +130,21 @@ def position(ctx):
     return 'position names whole'
 
 
-@patch(GLOBAL, 'Edit Search: a condition with "and | or" in words, its arrows by its bin')
+@patch(GLOBAL, 'Edit Search: a condition in columns, "and | or" in words, every box one height and look')
 def condition(ctx):
-    """FM's row of a condition (an attribute has the same), in our order. FM's own row stays as it is for the recruitment focus"""
-    wide = ctx.aspect == '21:9'
+    """FM's row of a condition (an attribute has the same), in our order. FM's own row stays as it is for the recruitment focus.
+    Every part has its own column, so the rows line up (Nathan, of 0.17: "Very nice, just needs some polish. Lay it out cleaner": FM has
+    four kinds of box for a value, 32 to 44 high in a row of 40, each as wide as its words, and nothing before the first name)"""
+    wide = ctx.aspect == '21:9'; (words, called, how, value, between), gap = columns(ctx)
     become(ctx, CONDITION[0], ctx.objs['PlayerSearchConditionFilterItem']); p = Page(ctx, CONDITION[0]); t = p.t
-    p.put(p['binding_expect'], height=40.0); row = p['Frame-condition']; p.put(row, margin_top=3.0, margin_bottom=3.0, min_height=34.0)
-    p.put(p['enabled-checkbox'], margin_right=10.0, flex_shrink=0)
-    # the first of the list has nothing before it, the others the two words: FM's switch, which it still is, with no picture of one
-    gap = p['if-cell-visible']; p.drop(*t.children(gap)); words = 88.0 if wide else 76.0; p.put(gap, flex_shrink=0); p.put(p.new(gap), width=words + 9, height=4.0, flex_shrink=0)
+    p.put(p['binding_expect'], height=40.0); row = p['Frame-condition']
+    p.put(row, margin_top=0.0, margin_bottom=0.0, height=40.0, padding_left=8.0, padding_right=2.0, flex_grow=1); t.add_class(row, 'olr-es-row')
+    if not wide: t.add_class(row, 'olr-es-slim')
+    p.put(p['enabled-checkbox'], margin_right=gap + 2, flex_shrink=0)
+    # the first of the list has nothing before it: "Where", in the place of the two words the others have. Those are FM's switch, which it
+    # still is, with no picture of one
+    first = p['if-cell-visible']; p.drop(*t.children(first)); p.put(first, flex_shrink=0)
+    said = p.says(first, 'Where', ['body-sm', 'global-text-secondary'], width=words, padding_left=10.0, text_align='middle-left'); p.put(said, margin_right=gap)
     old = _only(_instances(t, 'inputs-switch-toggle-label'), 'switch'); held = p['and-or-toggle-visible']
     said = _only((d for o in t.refs[old]['data']['m_SerializedDataOverride'] for d in [t.refs[o['m_SerializedData']['rid']]['data']]
                   if 'SelectionBinding' in d), 'what the switch sends')
@@ -138,34 +152,50 @@ def condition(ctx):
     both = _copy(t, src, _only(src.named('inputs-switch-toggle-default'), 'switch'), held, p._id(), ['olr-es-either']); d = _data(t, both)
     for k in ('CheckedEvents', 'UncheckedEvents', 'SelectionBinding'): d[k] = copy.deepcopy(said[k]); d[k + '_UxmlAttributeFlags'] = 1
     d['name'] = 'OlrEither'; p.drop(old); p.put(held, width=None, flex_shrink=0)
-    p.put(both, **ACROSS, width=words, height=26.0, padding_left=0.0, padding_right=0.0, **outset(margin_right=9.0), **around(1.0, FIELD, 4.0))
+    p.put(both, **ACROSS, width=words, height=26.0, padding_left=0.0, padding_right=0.0, **outset(margin_right=gap), **around(1.0, FIELD, 4.0))
     p.put(both, align_items='stretch', overflow='hidden')
     for word, c in (('And', 'olr-es-and'), ('Or', 'olr-es-or')):
         w = p.says(both, word, ['body-sm', 'global-text-secondary', c], **EVEN, text_align='middle-center'); _set(t, w, pickingMode=1)
     # its name whole, over two lines if it is long
-    name = _only(t.children(p['condition-name-visible']), 'name'); _dress(t, name, []); p.put(name, width=230.0 if wide else 150.0, **ACROSS, margin_right=10.0 if wide else 6.0)
-    _dress(t, p['condition-name-text'], ['body-md-strong', 'global-text-primary'])
+    name = _only(t.children(p['condition-name-visible']), 'name'); _dress(t, name, []); p.put(name, width=called, **ACROSS, margin_right=gap)
+    p.put(p['condition-name-visible'], flex_shrink=0); _dress(t, p['condition-name-text'], ['body-md-strong', 'global-text-primary'])
     p.put(p['condition-name-text'], flex_shrink=1, white_space='normal', max_height=36.0, overflow='hidden', **outset())
     if not wide: p.put(p['condition-name-text'], font_size=12.0)         # "Minimum Fee Release Clause (Domestic Clubs)" in two lines
-    if not wide:                                                          # an amount to an amount, and the arrows and bin still beside it
-        p.put(p['condition-name-visible'], width=156.0, flex_shrink=100); p.put(name, width=None, flex_grow=1)      # the name gives way first
-        for r in [_only(t.children(p['compare-flag-visible']), 'compare'), p['combobox-frame-1'], p['combobox-frame-2'], *t.named('cash-list-frame')]: p.put(r, margin_right=3.0)
-    if not wide: _dress(t, p['and-text'], ['body-md']); p.put(p['and-text'], **outset(margin_right=6.0))
-    # how it is compared is never cut ("Is Na..." for "Is Natural", his picture of 0.15): what it is compared with gives way,
-    # before the name does
-    p.put(_only(t.children(p['compare-flag-visible']), 'compare'), flex_shrink=0); p.put(p['compare-flag-visible'], flex_shrink=0)
-    value = _only(t.children(p['dropdown-value-visible']), 'value')
-    for r in (p['dropdown-value-visible'], value, *t.children(value)): p.put(r, flex_shrink=9999, min_width=0.0)
-    # at its end: the arrows, the bin
+
+    def fit(rid, least, most=None):
+        """from what FM shows or hides down to the box itself: one width, one height, nothing of FM's between them"""
+        chain = [rid]
+        while len(kids := t.children(chain[-1])) == 1 and _kind(t, kids[0]) != 'BindableIntEditBox': chain.append(kids[0])
+        for r in chain:
+            _dress(t, r, []); p.put(r, **outset(), width=most, min_width=least, height=32.0, flex_direction='column', align_items='stretch', justify_content='center', flex_shrink=0 if most else 9999)
+        p.put(chain[0], align_self='center'); return chain[-1]
+
+    def boxed(rid):
+        """the look FM's own drop-down has here, for the kinds that have another: what they draw themselves is taken off (editsearch.uss)"""
+        p.put(rid, background_color=FILL, overflow='hidden', **around(1.0, FIELD, 5.0)); return rid
+    # how it is compared; then with what: a choice may be as long as "D (LC), WB (RL), DM, M (C)", a number has one width
+    fit(p['compare-flag-visible'], how, how); p.put(p['compare-flag-visible'], margin_right=gap - 2)
+    fit(p['dropdown-value-visible'], value); p.put(p['dropdown-value-visible'], margin_right=gap)
+    for n in ('star-range-min-value-visible', 'star-range-max-value-visible'): fit(p[n], value, value)
+    for n in ('dropdown-value-min-visible', 'dropdown-value-max-visible', 'cash-value-visible', 'cash-value-min-visible', 'cash-value-max-visible',
+              'attribute-combobox-value-min-visible', 'attribute-combobox-value-max-visible', 'date-value-visible'): boxed(fit(p[n], value, value))
+    text = p['text-field-visible']; p.put(text, height=32.0, width=value, flex_shrink=0, align_self='center')
+    for r in t.children(text): boxed(fit(r, value, value))
+    _dress(t, p['and-text'], ['body-md', 'global-text-secondary']); p.put(p['and-text'], width=between, text_align='middle-center', **outset()); p.put(p['and-text-visible'], flex_shrink=0)
+    # at its end: the arrows, the bin, all three quiet until the mouse is over them
     end = p['divider-delete-container']; p.drop(*_instances(t, 'layout-divider-solid-vertical'))
-    p.to(end, p['change-order-visible'], at=0, margin_right=6.0); p.put(end, align_items='center', flex_shrink=0)
-    p.save(); return 'its two words beside each other'
+    p.to(end, p['change-order-visible'], at=0, margin_right=4.0); p.put(end, align_items='center', flex_shrink=0)
+    for n in ('change-order-visible', 'change-order-buttons'): p.put(p[n], width=None)
+    for n in ('up', 'down'):
+        b = p[f'change-order-{n}-button']; _dress(t, b, ['buttons-controls-pc-default--active-false', 'olr-es-move']); p.put(b, width=28.0, height=28.0, padding_left=0.0, padding_right=0.0)
+        _dress(t, _parent(t, b), [])
+    p.save(); return 'in columns'
 
 
 @patch(GAMEWORLD, 'Edit Search: an attribute to tick, lit once it is')
 def tick(ctx):
     t = _open(ctx, 'FilterAttributeSelectionRow'); t.add_class(_only(t.named('CheckboxDefault'), 'tick'), 'olr-es-tick')
-    ink = Inline(ctx, t); ink.put(_only(t.named('text'), 'name'), flex_grow=1, margin_right=4.0); ink.save(); t.save()
+    ink = Inline(ctx, t); ink.put(_only(t.named('text'), 'name'), flex_grow=1, margin_left=7.0 if ctx.aspect == '21:9' else 4.0, margin_right=4.0); ink.save(); t.save()
     return 'the whole row'
 
 
@@ -202,7 +232,7 @@ def attributes(ctx):
     for held in ('non-player-attributes', 'player-attributes'):
         columns = t.children(p[held])
         for c in columns:
-            _dress(t, c, ['align-items-start']); p.put(c, **EVEN, min_width=0.0, margin_right=0.0 if c == columns[-1] else 18.0 if wide else 10.0)
+            _dress(t, c, ['align-items-start']); p.put(c, **EVEN, min_width=0.0, margin_right=0.0 if c == columns[-1] else 18.0 if wide else 6.0)
             for r in t.children(c):
                 if _kind(t, r) == 'SIText' and r != p['set-pieces-heading']: p.put(r, margin_bottom=2.0)
     p.save(); return 'four columns'
@@ -219,10 +249,10 @@ def chosen(ctx):
     p.to(frame, names); _dress(t, names, [])
     p.put(names, **EVEN, flex_direction='row', align_items='stretch', justify_content='flex-start', background_color=CARD, **around(1.0, EDGE, 8.0))
     heads = {}
-    for k, share in (('conditions', 145 if ctx.aspect == '21:9' else 155), ('attributes', 100)):
-        half = p.new(names, 'Olr' + k.capitalize(), flex_grow=share, flex_shrink=1, flex_basis=0.0, min_width=0.0, flex_direction='column', align_items='stretch', **inset(12.0, 16.0))
-        heads[k] = h = p.new(half, **ACROSS, height=32.0, flex_shrink=0)
-        p.to(h, said[k]); _dress(t, said[k], GROUP); p.put(said[k], flex_shrink=0, **outset(margin_right=14.0))
+    for k, share in zip(('conditions', 'attributes'), shares(ctx)):
+        half = p.new(names, 'Olr' + k.capitalize(), flex_grow=share, flex_shrink=1, flex_basis=0.0, min_width=0.0, flex_direction='column', align_items='stretch', **inset(12.0, 8.0))
+        heads[k] = h = p.new(half, **ACROSS, height=32.0, flex_shrink=0, padding_left=8.0, padding_right=8.0)
+        p.to(h, said[k]); _dress(t, said[k], GROUP); p.put(said[k], flex_shrink=0, min_width=98.0, **outset(margin_right=8.0))      # "Conditions (10)": what is beside it stays put as it counts
         rows = p[k + '-content']; p.to(half, rows, flex_grow=1, flex_shrink=1, min_height=0.0, margin_top=6.0)
         lot = p[k + '-list']; p.put(lot, margin_top=0.0, margin_bottom=0.0); _data(t, lot)['RowTemplate']['m_AssetGUID'] = CONDITION[1]
         # nothing there yet: what to do. The plugin shows it (EditSearch.cs)

@@ -41,3 +41,100 @@
     background-color: rgba(255, 255, 255, 0);
     color: var(--olr-muted);
 }
+
+/* The boxes of a condition's row. Their size, ground and outline are in the template, one for all; what FM's kinds of field draw
+   themselves comes off: an outline of their own, a height of 44, two buttons beside the box in place of in it */
+.olr-es-row .inputs-combobox-default-default-validation-default .si-dropdown__selection-field.si-dropdown__selection-field,
+.olr-es-row .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field,
+.olr-es-row .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field,
+.olr-es-row .bindableeditbox.bindableeditbox.bindableeditbox {
+    width: auto;
+    min-width: 0;
+    height: 30px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 4px 0 8px;
+    border-width: 0;
+}
+
+/* a drop-down whose words FM doesn't set shows the chosen line of its list, which has 8 (stars: 32) before and after it. Without them
+   every box has its first letter in one place, and "Is At Least" fits at 16:9 */
+.olr-es-row .si-dropdown__selection-field .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular,
+.olr-es-row .si-dropdown__selection-field .padding-left-global-padding-extra-extra-large.padding-left-global-padding-extra-extra-large.padding-left-global-padding-extra-extra-large {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.olr-es-row .si-combobox.si-combobox.si-combobox {
+    min-width: 0;
+}
+
+.olr-es-row #inputs-combobox-controls-default {
+    align-items: stretch;
+}
+
+.olr-es-row .si-combobox__preview-element.si-combobox__preview-element.si-combobox__preview-element {
+    padding: 0 20px 0 0;
+}
+
+.olr-es-row .si-combobox__preview-element-chevron.si-combobox__preview-element-chevron.si-combobox__preview-element-chevron {
+    align-items: center;
+}
+
+.olr-es-row .si-combobox__button.si-combobox__button.si-combobox__button {
+    width: 26px;
+    min-width: 0;
+    min-height: 0;
+    flex-shrink: 0;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    border-width: 0 0 0 1px;
+    border-color: var(--olr-border-strong);
+    border-radius: 0;
+}
+
+/* a date: the words at the left, the arrow at the right, like the choices; its own ground only under the mouse */
+.olr-es-row #date-value-visible {
+    --global-lift-surface-base: rgba(255, 255, 255, 0);
+}
+
+.olr-es-row #calendar-button {
+    height: 30px;
+    margin: 0;
+    padding: 0 4px 0 8px;
+    border-width: 0;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+}
+
+.olr-es-row #ui-concepts-calendar-button {
+    display: none;
+}
+
+/* 16:9 has less room: an amount ("£12.5K p/w") without the arrow, which only says that a press opens a list */
+.olr-es-slim .si-combobox__preview-element-chevron.si-combobox__preview-element-chevron.si-combobox__preview-element-chevron {
+    display: none;
+}
+
+.olr-es-slim .si-dropdown__selection-field .margin-right-global-gap-regular.margin-right-global-gap-regular.margin-right-global-gap-regular {
+    margin-right: 0;
+}
+
+.olr-es-slim .si-combobox__preview-element.si-combobox__preview-element.si-combobox__preview-element.si-combobox__preview-element {
+    padding: 0;
+    font-size: 13px;
+}
+
+.olr-es-slim .si-combobox__button.si-combobox__button.si-combobox__button.si-combobox__button {
+    width: 20px;
+}
+
+.olr-es-slim .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field {
+    padding: 0 2px 0 8px;
+}
+
+.olr-es-move.olr-es-move.olr-es-move:disabled {
+    background-color: rgba(255, 255, 255, 0);
+    opacity: 0.35;
+}

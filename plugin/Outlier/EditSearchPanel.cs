@@ -184,7 +184,7 @@ internal static class EditSearchPanel
     private static List<List<EditSearchRule.Spot>> _spots;
     private static EditSearchRule.Shape _shape;
     private static List<EditSearchRule.Block> _panelOf;
-    private static (float W, float X, float Y, int More) _where;
+    private static (float W, float Y, int More) _where;
     private static bool _open;
 
     private static VisualElement _box, _found;                   // the search box, and what it finds
@@ -298,7 +298,7 @@ internal static class EditSearchPanel
     {
         var page = _root.WorldToLocal(_page.worldBound); var b = _root.WorldToLocal(_cover.worldBound);
         if (float.IsNaN(b.width) || b.width < 1f || page.width < 100f) return;          // not laid out: at the press
-        var where = (page.width, b.x, b.y, _more);
+        var where = (page.width, b.y, _more);                    // not where the button starts: "Conditions (3)" is wider than "Conditions (2)", so it moves with each one
         if (_panel == null || !ReferenceEquals(_panelOf, _blocks) || where != _where)
         {
             try { _panel?.RemoveFromHierarchy(); } catch { }
@@ -313,7 +313,7 @@ internal static class EditSearchPanel
             _panelOf = _blocks; _where = where; _group = Math.Min(_group, _blocks.Count - 1);
             _panel = Sheet("olr-es-conditions");
             float top = fit.At switch { EditSearchRule.Stand.Under => b.yMax + EditSearchRule.Gap, EditSearchRule.Stand.Over => b.yMin - EditSearchRule.Gap - fit.High, _ => page.y + 4f };
-            Put(_panel, Math.Clamp(b.x, page.x, Math.Max(page.x, page.xMax - fit.Wide - 4f)), top, fit.Wide, fit.High);
+            Put(_panel, page.x, top, fit.Wide, fit.High);
             var line = new VisualElement { pickingMode = PickingMode.Ignore };
             line.style.position = Position.Absolute; line.style.backgroundColor = Hex(0x35424F);
             Put(line, EditSearchRule.RailW + 1.5f * EditSearchRule.Pad, 0, 1, fit.High - 2f);
@@ -328,6 +328,7 @@ internal static class EditSearchPanel
             Log($"Add Condition: {_blocks.Sum(k => k.Items.Count)} conditions in {_blocks.Count} groups, {fit.Cols} columns of {fit.Rows} lines, {fit.Wide:0} x {fit.High:0} {fit.At.ToString().ToLowerInvariant()} the button; the page is {page.width:0} x {page.height:0}");
         }
         else if (_panel.hierarchy.parent == null) _root.Add(_panel);
+        _panel.style.left = Math.Clamp(b.x, page.x, Math.Max(page.x, page.xMax - _shape.Wide - 4f));
         Steps.Enqueue(() => { if (_panel != null) Group(_group); });
     }
 

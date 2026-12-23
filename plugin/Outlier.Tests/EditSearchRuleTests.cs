@@ -38,14 +38,33 @@ public class EditSearchRuleTests
         var list = new[] { "Age", "Minimum Fee Release Clause", "Assists", "Assists per 90 minutes", "Reflexes", "Clean Sheet Bonus", "Relegation Wage Drop", "Scouted", "Scout's opinion of this player's current ability", "Clean Sheets", "Loan Fee" };
         var b = Sort(list, G("Loan Fee", "Age,Minimum Fee Release Clause", "Clean Sheets", null, "Assists,Assists per 90 minutes"), null, new HashSet<string> { "Reflexes", "Age" });
         string[] In(string head) => b.Single(x => x.Head == head).Items.Select(i => i.Name).ToArray();
-        Assert.Equal(new[] { "Personal", Contract, "Performance", "Stats", Per90, Attributes, Opinions, Rest }, b.Select(x => x.Head));
-        Assert.Equal(new[] { "Clean Sheet Bonus", "Loan Fee", "Minimum Fee Release Clause", "Relegation Wage Drop" }, In(Contract));
+        Assert.Equal(new[] { "Overview", "Personal", Clauses, "Performance", "Stats", Per90, Attributes }, b.Select(x => x.Head));
+        Assert.Equal(new[] { "Clean Sheet Bonus", "Loan Fee", "Minimum Fee Release Clause", "Relegation Wage Drop" }, In(Clauses));
         Assert.Equal(new[] { "Age" }, In("Personal"));                       // FM's group comes before the attributes at the top
         Assert.Equal(new[] { "Assists per 90 minutes" }, In(Per90));
         Assert.Equal(new[] { "Reflexes" }, In(Attributes));
-        Assert.Equal(new[] { "Scouted" }, In(Rest));
+        Assert.Equal(new[] { "Scout's opinion of this player's current ability", "Scouted" }, In("Overview"));
         Assert.Equal(list.Length, b.Sum(x => x.Items.Count));
     }
+
+    [Fact]
+    public void Nothing_of_his_list_is_left_under_other()                  // his log of 0.17: these 59 were, of 348
+    {
+        const string left = "Adaptability|Agent and Relationship|Ambition|Based|Consistency|Controversy|Cup Competitions Played In|Current Ability|Current Reputation|Date Of Birth|Days since scout reports created|Dirtiness|Division|Drafted Club|Fouls Against|Fouls Made|Full/Part Time|Home Reputation|Home-Grown Status|Important Matches|Injury Proneness|International Caps|Is newgen|Knowledge|Last 5 First-Team Games|Last 5 Games|Last Club|Loyalty|Morale|On Loan From|One-Year Extension After League Games (Avoid Relegation Final Season)|One-Year Extension After League Games (Final Season)|One-Year Extension After League Games (Promoted Final Season)|Owner of Player Rights|Percentage Of Club Compensation Required For Managerial Role|Percentage of Gate Receipts paid to Player|Player Style|Position|Potential Ability|Pressure|Professionalism|Scouted|Set For Release|Sportsmanship|Starting Appearances|Strongest Area of Game|Team Goals|Temperament|Transfer Options|Versatility|Waive Club Compensation For Managerial Role|Weakest Area of Game|Work Permit Chance|Work Permit Required|World Reputation|World Reputation|WP Pts|Youth Apps|Youth Goals";
+        var b = Sort(left.Split('|'), G(null, null, null, null, null));
+        Assert.DoesNotContain(b, x => x.Head == Rest);
+        Assert.Equal(59, b.Sum(x => x.Items.Count));
+        Assert.Equal(new[] { "Agent and Relationship", "Full/Part Time", "On Loan From", "Owner of Player Rights", "Set For Release" }, b.Single(x => x.Head == Contract).Items.Select(i => i.Name));
+    }
+
+    [Theory]
+    [InlineData("Saves Held", Keepers)]
+    [InlineData("xG Prevented", Keepers)]
+    [InlineData("Saves Held per 90 minutes", Per90)]
+    [InlineData("Clean Sheet Bonus", Clauses)]
+    [InlineData("Yearly Wage Rise", Contract)]
+    [InlineData("Something new of FM's", Rest)]
+    public void A_condition_stands_where_one_would_look_for_it(string name, string head) => Assert.Equal(head, Sort(new[] { name }, G(null, null, null, null, null)).Single().Head);
 
     // ---- how a group stands in the panel ----
 
