@@ -57,7 +57,7 @@ internal static class ClubPage
         public int ExpStep;                           // the expected eleven: 0 to ask, 1 asked, 2 the other way too, 3 settled
         public float ExpAsked, ExpAt;                 // asked first; asked or answered last
         public string ExpFrom = "";
-        public List<Man> ExpNew;                      // as FM gives them, until all are named
+        public List<Man> ExpNew, ExpOut;              // as FM gives them, until all are named; and where they stand without the ball
         public object NewsFrom; public int NewsN; public bool NewsSeen;
         public float NewsNext;
         public bool Void => Team == null && F.Founded == "" && F.Honours.Count == 0;
@@ -649,37 +649,63 @@ internal static class ClubPage
     // no expected team (Groningen, Nathan 23 Dec 00:17: "Might be fine?"): FM gives its report's eleven only with your team
     // (TeamRequestingReport) and InPossession by name, as for the next opponent's line-up (OppShape). If that brings none, the team's own
     // expected eleven, which needs one thing less.
+    // For the build after 0.11 (Nathan 23 Dec 03:22): the same report asked once more with InPossession false gives their places without the
+    // ball. The team's own expected eleven takes no side of the ball, so that one is shown as one shape.
     private static void Expected(Reading r, float now)
     {
         if (r.ExpStep == 3 && r.ExpNew == null || !r.MoreAsked || !r.A.Empty) return;
         var f = r.F; var e = f.Expected;
         void Ask(string of)
         {
-            var at = ClubAsk.PlaceOf(r.Club, r.Team, r.Year, true, null, ("teamrequestingreport", ClubOurs.Team));
+            ClubAsk.Place Side(bool with) => ClubAsk.PlaceOf(r.Club, r.Team, r.Year, with, null, ("teamrequestingreport", ClubOurs.Team));
+            var at = Side(true);
             r.A.List(r.Team, of + ".Players", rows =>
             {
                 if (rows.Count < 11 || r.ExpFrom != "" && r.ExpFrom != of) return;
                 r.ExpFrom = of; r.ExpAt = Time.realtimeSinceStartup;
                 r.ExpNew = rows.Take(11).Select(row => One(r.A, row, "Player", "Position", at, false, false)).ToList();
             }, false, at, 16);
+            if (of != Report_) return;
+            var no = Side(false);
+            r.A.List(r.Team, of + ".Players", rows =>
+            {
+                if (rows.Count < 11 || r.ExpOut != null) return;
+                r.ExpOut = rows.Take(11).Select(row =>
+                {
+                    var m = new Man();
+                    r.A.Text(row, "Player.Name", s => m.P.Name = s, false, no);
+                    r.A.Ask(row, "Position", v => m.Out = (int)Spot(v), false, no);
+                    return m;
+                }).ToList();
+            }, false, no, 16);
         }
         switch (r.ExpStep)
         {
             case 0:
                 if (r.Team != null && !ClubOurs.Who(now)) return;
                 r.ExpAsked = r.ExpAt = now; r.ExpStep = r.Team == null ? 2 : 1;
-                if (r.Team != null) Ask("TeamReportExpectedTactic");
+                if (r.Team != null) Ask(Report_);
                 return;
             case 1 when r.ExpFrom == "" && now - r.ExpAt > 0.25f: r.ExpStep = 2; Ask("ExpectedTactic"); return;
         }
         // on the page once all are named, so nobody appears without a name; a place FM leaves without a player is left out
         bool all = r.ExpNew != null && r.ExpNew.All(m => m.P.Is && m.In != 0);
+        // the other side comes in the same moment; should it be late, it is put in when it is there (Sides)
+        if (all && r.ExpFrom == Report_ && !(r.ExpOut?.All(m => m.P.Is && m.Out != 0) ?? false) && now - r.ExpAt < 0.3f) return;
         if (!all && now - r.ExpAt < 1.5f) return;
         if (r.ExpNew != null) { e.Men.Clear(); e.Men.AddRange(r.ExpNew.Where(m => m.P.Is && m.In != 0)); r.ExpNew = null; }
         r.ExpStep = 3; f.ExpectedIn = true; e.Known = e.Men.Count > 0; r.A.Version++;
-        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}");
+        Sides(r);
+        if (_expNotes++ < 8) Note($"expected team: {e.Men.Count} men{(r.ExpFrom == "" ? "" : " from " + r.ExpFrom)}, {(e.InShape == "" ? "no shape" : e.InShape)} with the ball, {(e.OutShape == "" ? $"no shape ({r.ExpOut?.Count ?? 0} men)" : e.OutShape)} without, {(now - r.ExpAsked) * 1000:0} ms after asking{(ClubOurs.Team == null ? ", your team not known" : "")}");
     }
     private static int _expNotes;
+    private const string Report_ = "TeamReportExpectedTactic";
+    private static void Sides(Reading r)
+    {
+        var e = r.F.Expected;
+        if (r.ExpFrom == Report_ && r.ExpOut != null) ClubRead.Turn(e.Men, r.ExpOut);
+        e.InShape = Spots.Shape(e.Men.Select(m => m.In)); e.OutShape = Spots.Shape(e.Men.Select(m => m.Out));
+    }
 
     // The stories about the club: FM's list in its page, which also opens them; on Club > Overview they are asked for
     private static void News(Reading r, float now)
@@ -816,11 +842,11 @@ internal static class ClubPage
             if (on.Count == 11) { e.Men.Clear(); e.Men.AddRange(on); }
         }
         e.Men.RemoveAll(m => !m.P.Is && m.In == 0);
-        foreach (var o in r.OutOf) if (o.Out != 0 && e.Men.Find(m => m.P.Name == o.P.Name) is { } m) m.Out = o.Out;
+        ClubRead.Turn(e.Men, r.OutOf);
         e.InShape = Spots.Shape(e.Men.Select(m => m.In)); e.OutShape = Spots.Shape(e.Men.Select(m => m.Out));
         e.Known = e.Men.Count > 0;
         e.Said = ClubRead.Told(f.Last.LastOrDefault());
-        f.Expected.InShape = Spots.Shape(f.Expected.Men.Select(m => m.In));
+        Sides(r);
 
         // the money: FM's numbers are pounds; its headings say what they are in the currency shown
         Money(r);
