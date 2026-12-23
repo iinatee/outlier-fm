@@ -134,7 +134,7 @@ internal static class Probe
     // turned into text, unless a line is written.
     private static readonly List<(string Part, double Ms)> FrameParts = new(), PrevParts = new();
     private static double _frameMs;
-    private static int _spikeNotes, _hitchNotes, _matchSpikeNotes, _matchHitchNotes;
+    private static int _longNotes, _spikeNotes, _hitchNotes, _matchSpikeNotes, _matchHitchNotes;
     private static float _spikeAt, _hitchAt;
     private static double _lastPluginMs;
     // collection counts (.NET gen0+, gen1+, gen2; the game's) at the start of this frame's Outlier work and of the previous
@@ -191,7 +191,7 @@ internal static class Probe
         bool m = MatchMode.Live;
         if (m) MatchMode.Frame(dt, _lastPluginMs, _frameMs, TopNow);
         // separate budgets in and out of matches, so the game world can't use up the match's lines (B59)
-        if (_p0 >= 0 && dt > 0.08f && (m ? _matchHitchNotes < 15 : _hitchNotes < 14) && now - _hitchAt > 1f)
+        if (_p0 >= 0 && dt > 0.08f && (m ? _matchHitchNotes < 15 : _hitchNotes < 40) && now - _hitchAt > 1f)
         {
             if (m) _matchHitchNotes++; else _hitchNotes++;
             _hitchAt = now;
@@ -203,9 +203,11 @@ internal static class Probe
         // 0.7.79: the slow-frame threshold leaves out a paced collection's own time (its length is in perf.tsv and the
         // "gc:" lines), so these lines stay about Outlier's work; a frame over it still names any collection in it
         double own = _frameMs - GcPace.FrameMs;
-        if ((m ? own > 1 && _matchSpikeNotes < 8 : own > 4 && _spikeNotes < 10) && now - _spikeAt > 2f)
+        // 0.13: a frame over 15 ms has lines of its own: the short ones of the first two minutes used them all up in 0.12.0
+        bool wide = own > 15 && _longNotes < 20;
+        if (wide || (m ? own > 1 && _matchSpikeNotes < 8 : own > 4 && _spikeNotes < 10) && now - _spikeAt > 2f)
         {
-            if (m) _matchSpikeNotes++; else _spikeNotes++;
+            if (wide) _longNotes++; else if (m) _matchSpikeNotes++; else _spikeNotes++;
             _spikeAt = now;
             int gcs = GC.CollectionCount(0) - _b0;
             string gc = gcs <= 0 ? "; no .NET collection" :

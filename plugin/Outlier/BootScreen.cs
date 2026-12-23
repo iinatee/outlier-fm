@@ -54,7 +54,7 @@ internal static class BootScreen
             s.backgroundImage = new StyleBackground(Background.FromTexture2D(_back));
             s.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Cover));
             s.backgroundPositionX = new StyleBackgroundPosition(new BackgroundPosition(BackgroundPositionKeyword.Center)); s.backgroundPositionY = new StyleBackgroundPosition(new BackgroundPosition(BackgroundPositionKeyword.Center));
-            Loader.Into(root, 308f * u, true);
+            Loader.Into(root, 245f * u, true);
             var m = new VisualElement { pickingMode = PickingMode.Ignore };
             m.style.position = Position.Absolute; m.style.left = 64f * u; m.style.bottom = 56f * u;
             m.style.height = 80f * u; m.style.width = 80f * u * _mark.width / _mark.height;
