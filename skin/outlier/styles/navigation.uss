@@ -206,6 +206,11 @@
     height: 2px;
 }
 
+/* 0.12: a row of the bookmarks in categories, and the + beside their heading; the rest of their look is set in Marks.cs */
+.olr-mark:hover {
+    background-color: #1D2733;
+}
+
 /* FM's panel for choosing bookmarks opens beside its button, up from the button's foot: its 64 under it would push it off the top */
 .bookmark-edit-panel.bookmark-edit-panel {
     margin-bottom: 0;
