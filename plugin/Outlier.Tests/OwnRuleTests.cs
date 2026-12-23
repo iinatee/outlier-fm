@@ -101,7 +101,7 @@ public class OwnRuleTests
     [Theory]
     [InlineData("2 years, 3 months", "2 yrs 3 mths", "Plain")] [InlineData("1 year", "1 year", "Warn")] [InlineData("11 months", "11 months", "Warn")]
     [InlineData("6 months", "6 months", "Bad")] [InlineData("1 year 1 month", "1 yr 1 mth", "Plain")] [InlineData("12 days", "12 days", "Bad")]
-    [InlineData("3 weeks, 2 days", "3 weeks", "Bad")] [InlineData("Dos temporadas", "Dos temporadas", "Plain")] [InlineData("", "-", "Soft")]
+    [InlineData("3 weeks, 2 days", "3 weeks", "Bad")] [InlineData("Dos temporadas", "Dos temporadas", "Plain")] [InlineData("", "-", "Soft")] [InlineData("N/A", "-", "Soft")]
     [InlineData("2 yrs 3 mths", "2 yrs 3 mths", "Plain")]
     public void TimeLeft(string t, string says, string tone) { var s = OwnRule.TimeLeft(t); Assert.Equal(says, s.Text); Assert.Equal(tone, s.Tone.ToString()); }
 

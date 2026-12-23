@@ -290,7 +290,7 @@ internal static class OwnColumns
             var te = cols[c.Index]?.Header?.TextLabel;
             if (te == null) continue;
             string is_ = te.text;
-            if (!string.IsNullOrEmpty(is_) && is_ != c.Head) te.text = c.Head;
+            if (is_ != c.Head) te.text = c.Head;
         }
     }
 

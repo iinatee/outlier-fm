@@ -51,12 +51,12 @@ CELLS = {
 LABEL_CELL = '275b9570'      # FM's plain text cell (the first of its number; the rest is read from FM's own rows)
 
 # ---------------------------------------------------------------- the columns FM doesn't have
-# id: (heading, FM's nearest words or 0, sorted by, best first, cell or None for FM's plain text, {name: (path, type)})
+# id: (heading, FM's nearest words (never 0: 0.19 left those columns without a heading), sorted by, best first, cell or None for FM's plain text, {name: (path, type)})
 SPIDER = 'binding.SpiderChartAttributes.'
-AREAS = {'defending': ('Defending', 0, 'AttributeDefending'), 'physical': ('Physical', 24826, 'AttributePhysical'),
-         'speed': ('Speed', 0, 'AttributeSpeed'), 'vision': ('Vision', 31634, 'AttributeVision'),
-         'attacking': ('Attacking', 0, 'AttributeAttacking'), 'technical': ('Technical', 24853, 'AttributePolygonTechnical'),
-         'aerial': ('Aerial', 0, 'AttributesOutfieldAerial'), 'mental': ('Mental', 24838, 'AttributeMentals')}
+AREAS = {'defending': ('Defending', 24883, 'AttributeDefending'), 'physical': ('Physical', 24826, 'AttributePhysical'),
+         'speed': ('Speed', 41378, 'AttributeSpeed'), 'vision': ('Vision', 31634, 'AttributeVision'),
+         'attacking': ('Attacking', 24856, 'AttributeAttacking'), 'technical': ('Technical', 24853, 'AttributePolygonTechnical'),
+         'aerial': ('Aerial', 25076, 'AttributesOutfieldAerial'), 'mental': ('Mental', 24838, 'AttributeMentals')}
 COLUMNS = {
     'olr-time-left': ('Time left', 43899, 'binding.fullcontract.enddate', 0, None,
                       {'binding': ('binding.fullcontract.ContractTimeRemainingDecription', 0)}),
@@ -69,7 +69,7 @@ COLUMNS = {
                   'wage': ('binding.ContextContractWeeklyWage', PAIR)}),
     'olr-grow': ('Room to grow', 11830, '', 0, 'grow',
                  {'now': ('binding.currentabilitystarrange', STAR_RANGE), 'later': ('binding.potentialabilitystarrange', STAR_RANGE)}),
-    'olr-npxgxa': ('npxG+xA /90', 0, '', 0, 'sum',
+    'olr-npxgxa': ('npxG+xA /90', 24135, '', 0, 'sum',
                    {'one': ('binding.nonpenaltyexpectedgoalsper90.propertyvalue', 0),
                     'two': ('binding.expectedassistsper90.propertyvalue', 0)}),
 }
@@ -101,8 +101,8 @@ POSITION, ROLE, AGE = ('position', 134, None), ('scouted-best-role-ip', 188, 'Be
 ABILITY, POTENTIAL = ('current-ability-stars', 104, 'Ability'), ('potential-ability-stars', 104, 'Potential')
 VALUE, WAGE = ('transfer-value', 146, 'Value'), ('context-contract-weekly-wage', 98, 'Wage')
 RATING, APPS = ('average-rating', 66, 'Rating'), ('stats-overall-appearances', 62, 'Apps')
-SAYS, LEFT = ('recommendation-short-text', 178, 'Recommendation'), ('olr-time-left', 112, None)
-CHARACTER, HEIGHT = ('personality', 138, None), ('height', 64, 'Height')
+SAYS, LEFT = ('recommendation-short-text', 178, 'Recommendation'), ('olr-time-left', 106, None)
+CHARACTER, HEIGHT = ('personality', 146, None), ('height', 64, 'Height')
 SUM = ('olr-npxgxa', 84, None)
 
 
@@ -134,23 +134,23 @@ VIEWS = [
                              APPS, goals(), assists(), VALUE, WAGE, LEFT, SAYS],
          _ids(assists(), goals(), APPS, NATION, LEFT, ('tactical-effectiveness-gauge',), RATING, WAGE, ROLE, SAYS)),
     view('Transfers', 18425, [CLUB, POSITION, AGE, ABILITY, VALUE, ('asking-price', 94, 'Asking price'),
-                              ('min-fee-release-clause', 98, 'Release clause'), WAGE[:1] + (96, 'Wage'), ('olr-demand', 128, None), ('olr-cost', 100, None), LEFT,
-                              ('olr-clubs', 86, None), ('transfer-status', 116, 'Transfer status'), ('work-permit-required', 96, 'Work permit'), SAYS],
+                              ('min-fee-release-clause', 98, 'Release clause'), WAGE[:1] + (96, 'Wage'), ('olr-demand', 116, None), ('olr-cost', 100, None), LEFT,
+                              ('olr-clubs', 86, None), ('transfer-status', 140, 'Transfer status'), ('work-permit-required', 96, 'Work permit'), SAYS],
          _ids(('work-permit-required',), ('olr-clubs',), ('transfer-status',), WAGE, ('min-fee-release-clause',), SAYS)),
     view('Prospects', 25079, [NATION, CLUB, POSITION, ROLE, AGE, ABILITY, POTENTIAL, ('olr-grow', 98, None), CHARACTER,
                               ('attribute-determination', 56, 'Determ.'), ('attribute-work-rate', 62, 'Work rate'),
                               ('home-grown-status', 138, 'Home-grown'), APPS, RATING, VALUE, LEFT],
          _ids(NATION, APPS, RATING, ('home-grown-status',), LEFT, ROLE, ('attribute-work-rate',))),
-    view('Scouting', 36181, [CLUB, POSITION, AGE, ('knowledge', 150, 'Knowledge'), ('days-since-last-scouted', 100, 'Last scouted'), ABILITY,
-                             POTENTIAL, ROLE, ('scouted-strongest-area-of-game', 106, 'Strongest area'),
-                             ('scouted-weakest-area-of-game', 104, 'Weakest area'), CHARACTER, ('scouting-costs', 90, 'Scouting cost'), SAYS],
+    view('Scouting', 36181, [CLUB, POSITION, AGE, ('knowledge', 150, 'Knowledge'), ('days-since-last-scouted', 114, 'Last scouted'), ABILITY,
+                             POTENTIAL, ROLE, ('scouted-strongest-area-of-game', 134, 'Strongest area'),
+                             ('scouted-weakest-area-of-game', 134, 'Weakest area'), CHARACTER, ('scouting-costs', 90, 'Scouting cost'), SAYS],
          _ids(ROLE, ('scouting-costs',), CHARACTER, ('scouted-weakest-area-of-game',), ('scouted-strongest-area-of-game',))),
     view('Form', 25940, [CLUB, POSITION, AGE, APPS, ('stats-minutes', 66, 'Minutes'), goals(50), assists(54), NPXG, XA, SUM,
                          ('expected-goals-overperformance', 84, 'G minus xG'), ('form', 86, 'Last five'), RATING,
                          ('stats-player-of-the-match', 82, 'Best player'), ('injuries-percent-missed-text', 98, 'Season missed'), VALUE, SAYS],
          _ids(SAYS, ('injuries-percent-missed-text',), ('stats-player-of-the-match',), ('expected-goals-overperformance',), XA, NPXG)),
     view('Profile', 24646, [CLUB, POSITION, ROLE, AGE] + [(f'olr-area-{k}', 76, None) for k in AREAS]
-         + [HEIGHT, ('preferred-foot', 64, 'Foot'), CHARACTER, VALUE],
+         + [HEIGHT, ('preferred-foot', 110, 'Foot'), CHARACTER, VALUE],
          _ids(CHARACTER, ROLE, ('preferred-foot',), HEIGHT, VALUE)),
     view('Goalkeepers', 24866, [CLUB, AGE, ABILITY, POTENTIAL, per90('expected-goals-prevented', 92, 'Goals prev. /90'),
                                 ratio('save-ratio', 62, 'Save %'), ratio('expected-save-percentage', 78, 'Expected %'),
@@ -188,7 +188,7 @@ VIEWS = [
                                   ('international-goals', 54, 'Goals'), ('international-caps-season', 86, 'Caps, season'),
                                   ('international-average-rating', 64, 'Rating'), ('international-youth-caps', 76, 'Youth caps'),
                                   ('international-youth-goals', 78, 'Youth goals'), ('work-permit-required', 110, 'Work permit'),
-                                  ('home-grown-status', 150, 'Home-grown'), ABILITY, VALUE, SAYS],
+                                  ('home-grown-status', 168, 'Home-grown'), ABILITY, VALUE, SAYS],
          _ids(('international-youth-goals',), ('international-caps-season',), ('home-grown-status',), ('work-permit-required',),
               SAYS, ('international-youth-caps',))),
 ]

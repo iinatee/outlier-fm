@@ -182,7 +182,7 @@ internal static class OwnRule
     internal static Said TimeLeft(string t)
     {
         t = (t ?? "").Trim();
-        if (t == "") return Said.None;
+        if (t == "" || t.ToUpperInvariant() is "N/A" or "-") return Said.None;      // no club, no contract
         double months = 0; int years = 0, rest = 0, n = 0; string small = null;
         foreach (Match m in Part.Matches(t))
         {
