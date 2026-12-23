@@ -1,0 +1,46 @@
+"""tactics.py: what can be checked without FM's files"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import engine  # noqa: E402
+import patches  # noqa: E402,F401
+import tactics  # noqa: E402
+
+MINE = [p for p in engine.PATCHES if p[2].__module__ == 'tactics' or getattr(p[2], '__wrapped__', None) and p[2].__wrapped__.__module__ == 'tactics']
+
+
+def test_the_patch_that_empties_fms_block_is_the_last():
+    assert MINE[-1][1].startswith('Player instructions: the role and who the instructions are for')
+
+
+def test_at_16_9_fms_screens_stay():
+    class Ctx: aspect = '16:9'; env = None
+    assert MINE and all(isinstance(fn(Ctx()), engine.Unused) for _, _, fn in MINE)
+
+
+def test_every_class_has_a_rule_and_every_rule_is_used():
+    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read() + open(os.path.join(ROOT, 'plugin', 'Outlier', 'InstructionData.cs'), encoding='utf-8').read()
+    rules = re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'tactics.uss'), encoding='utf-8').read(), flags=re.S)
+    given, styled = set(re.findall(r'olr-ti-[a-z-]*[a-z]', code)), set(re.findall(r'\.(olr-ti-[a-z-]*[a-z])', rules))
+    assert given == styled
+
+
+def test_five_markers_in_a_row_do_not_touch():
+    inside = tactics.OP_SIDE - 2 * 14 - 2
+    assert inside / 5 >= tactics.OP_MARK
+
+
+def test_the_columns_leave_room_for_the_names():
+    fixed = 60 + 66 + 54                                             # position, rating and advice keep FM's widths (about these)
+    room = 2033 - tactics.OP_SIDE - 12 - 30 - 44
+    assert fixed + sum(c[0] for c in tactics.OP_COLUMNS.values()) <= room
+
+
+def test_an_instruction_has_one_number_and_a_number_one_instruction():
+    team = [v for k, v in vars(tactics).items() if k in ('PATIENCE SHOTS CROSSING DRIBBLING THROUGH OVERLAP UNDERLAP RECEPTION BUILD_UP GOAL_KICKS GK_SPEED GK_TARGET DIRECTNESS TEMPO '
+            'WIDTH ATTACK_CHANGE FREEDOM TIME SET_PIECES ENGAGEMENT LINE PRESS TRAP PREVENT DEFEND_CHANGE BEHAVIOUR TACKLING CROSS').split()]
+    assert len(team) == 28 == len(set(team))
+    assert sorted(tactics.MOVEMENT + tactics.ON_THE_BALL + tactics.PASSING + tactics.WITHOUT) == list(range(17))

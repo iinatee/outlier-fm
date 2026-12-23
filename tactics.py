@@ -58,7 +58,9 @@ P_PRESS, P_MARK, P_TACKLE, P_TARGET, P_BOX_SIDE, P_BOX_DEPTH = range(11, 17)
 GRASS, CHALK, SHADE = (0.110, 0.302, 0.227, 1.0), (0.62, 0.75, 0.68, 0.45), (0.055, 0.082, 0.114, 0.72)
 CARD, EDGE = (0.090, 0.118, 0.157, 1.0), (0.204, 0.251, 0.314, 1.0)
 EDGES, CORNERS = ('top', 'right', 'bottom', 'left'), ('top_left', 'top_right', 'bottom_left', 'bottom_right')
-HEAD, NAME = ['tile-title-color', 'condensed-md-regular'], ['body-md-strong', 'global-text-primary']
+# FM's own title font: 20 for a panel and the name on a card, 16 for a group in it
+HEAD, GROUP, NAME = ['tile-title-color', 'fm-universe-20px'], ['tile-title-color', 'fm-universe-small-16px-no-wrap'], ['body-md-strong', 'global-text-primary']
+BIG = ['global-text-primary', 'fm-universe-20px']
 TEAM_ID = 1347310435           # FM's type number of a team instruction
 
 
@@ -288,7 +290,7 @@ def in_scope(p, first, **style):
 def title(p, parent, **style):
     """the instruction's name, a button; FM's mark of a tactical tweak beside it"""
     row = p.box(parent, 'OlrHead', ['row-direction-normal'], align_items='center', flex_shrink=0, **style)
-    b = p.button(row, 'OlrOpen', opens(p), ['no-styling', 'olr-ti-open'], flex_shrink=1)
+    b = p.button(row, 'OlrOpen', opens(p), ['no-styling'], flex_shrink=1)
     p.text(b, 'TacticTeamInstruction.Name', NAME + ['sitext-hover-cursor'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
     tweaked = p.state(row, 'tile-tweaked-state', dict(flex_shrink=0, margin_left=4.0))
     p.box(tweaked, 'tweak-corner-icon', ['game-concepts-tactical-tweak', 'team-instruction-tile__tweak-icon'])
@@ -444,10 +446,10 @@ def keeper_module(ctx):
 CARD_CLASS = ['layout-block-base-container-compact']
 
 
-def card(p, parent, words, row=True, **style):
+def card(p, parent, words, row=True, head=HEAD, **style):
     """a panel with its heading; returns where its instructions go"""
     c = p.box(parent, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', **{**inset(12.0, 18.0), **style})
-    p.words(c, words, HEAD, margin_left=0.0, flex_shrink=0)
+    p.words(c, words, head, margin_left=0.0, flex_shrink=0)
     return p.box(c, 'OlrCardBody', ['row-direction-normal'] if row else [], flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_top=4.0)
 
 
@@ -621,7 +623,7 @@ def who(ctx):
     for r in subtree(p.t, name):
         if _kind(p.t, r) == 'SIButton': p.t.refs[r]['data']['m_Classes'] = ['no-styling']; p.style.put(r, width=NAME_WIDE, align_items='flex-start')
         if _kind(p.t, r) == 'SIText':
-            p.t.refs[r]['data']['m_Classes'] = ['global-text-primary', 'condensed-md-regular', 'sitext-hover-cursor']
+            p.t.refs[r]['data']['m_Classes'] = [*BIG, 'sitext-hover-cursor']
             p.style.put(r, width=NAME_WIDE, white_space='normal', margin_left=0.0, margin_right=0.0)
     stars = p.names(row, ('rolemask', 'position.PositionRole'), ('positionmask', 'position.Position'), ('starrating', 'tactic.PlayerContextRoleAbility'), name='OlrStars')
     p.style.put(stars, align_items='flex-end', flex_grow=1)
@@ -629,7 +631,7 @@ def who(ctx):
     p.whole(stars, BLOCK, in_block(p, 'Role Ability'), margin_right=0.0)
     for words, inside in (('In Possession', True), ('Out of Possession', False)):
         side = p.sides(p.box(top, 'OlrPhase', border_top_width=1.0, border_top_color=EDGE, padding_top=8.0, margin_bottom=10.0), inside)
-        p.words(side, words, HEAD, margin_left=0.0); p.instance(side, PHASE, 'OlrRole', margin_top=2.0)
+        p.words(side, words, GROUP, margin_left=0.0); p.instance(side, PHASE, 'OlrRole', margin_top=2.0)
     p.box(top, 'OlrPlayerData', border_top_width=1.0, border_top_color=EDGE, padding_top=8.0, **EVEN)
     p.save(); return 'position, player, roles, data'
 
@@ -644,7 +646,7 @@ SPECIAL = {P_TARGET: TARGET, P_BOX_SIDE: BARE, P_BOX_DEPTH: PLAIN, P_CROSS: PAIR
 
 
 def player_row(p, parent, words, numbers):
-    if words: p.words(parent, words, ['tile-title-color', 'body-md-strong'], margin_left=0.0, flex_shrink=0)
+    if words: p.words(parent, words, GROUP, margin_left=0.0, flex_shrink=0)
     row = p.box(parent, 'OlrPlayerRow', ['row-direction-normal'], **EVEN)
     for n in numbers:
         p.module(row, SPECIAL.get(n, PLAYER), n, 'playerinstructiongroupid', width=ROOM - 20.0, margin_right=20.0 if n != P_BOX_DEPTH else 0.0, flex_shrink=0)
@@ -668,18 +670,18 @@ def player_card(ctx):
     head = p.box(page, 'OlrPlayerHead', ['row-direction-normal'], align_items='center', height=HEAD_HIGH, margin_top=-HEAD_HIGH, margin_left=16.0, margin_right=64.0, flex_shrink=0)
     _data(t, head)['pickingMode'] = 1; _data(t, head)['pickingMode_UxmlAttributeFlags'] = 1
     two = either(p, head)
-    p.words(two, 'Player Instructions', HEAD, margin_left=0.0)
+    p.words(two, 'Player Instructions', BIG, margin_left=0.0)
     named = p.box(two, 'OlrFor', ['row-direction-normal'], align_items='center')
-    p.words(named, 'Instructions for', HEAD, margin_left=0.0, margin_right=0.0, white_space='nowrap')
-    p.text(named, 'person.name', HEAD, margin_left=5.0, margin_right=0.0, white_space='nowrap')
+    p.words(named, 'Instructions for', BIG, margin_left=0.0, margin_right=0.0, white_space='nowrap')
+    p.text(named, 'person.name', BIG, margin_left=5.0, margin_right=0.0, white_space='nowrap')
     p.instance(head, UNDO, 'OlrUndo', flex_grow=1)
     body = p.box(page, 'OlrPlayer', ['row-direction-normal'], margin_left=16.0, margin_right=16.0, margin_bottom=16.0, margin_top=4.0, **EVEN)
     p.instance(p.box(body, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', width=374.0, flex_shrink=0, margin_right=12.0, **inset(12.0, 14.0)),
                WHO, 'OlrWho', flex_grow=1)
     right = p.box(body, 'OlrBothSides', **EVEN)
-    c = card(p, p.sides(right, True, flex_grow=3, flex_shrink=1, flex_basis=0.0), 'In Possession', row=False, flex_grow=1)
+    c = card(p, p.sides(right, True, flex_grow=3, flex_shrink=1, flex_basis=0.0), 'In Possession', row=False, head=BIG, flex_grow=1)
     player_row(p, c, 'Movement', MOVEMENT); player_row(p, c, 'On the Ball', ON_THE_BALL); player_row(p, c, 'Passing and Crossing', PASSING)
-    c = card(p, p.sides(right, False, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_top=12.0), 'Out of Possession', row=False, flex_grow=1)
+    c = card(p, p.sides(right, False, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_top=12.0), 'Out of Possession', row=False, head=BIG, flex_grow=1)
     player_row(p, c, None, WITHOUT)
     p.save(); return '17 instructions on one card'
 
@@ -912,7 +914,7 @@ def penalties(ctx):
     p.words(head, 'The first of them on the pitch takes it. Drag a row, or use its arrows, to change the order.', ['body-sm', 'global-text-secondary'], margin_left=12.0)
     table = without(p, _only(t.named('SetPiecePenaltyTakersTable'), 'list'), 'streamed-table__header-hide')       # it has figures now: say which
     first = _only(t.named('VisualElement1'), 'rule'); rules = t.refs[first]['data']['m_Parent']['rid']
-    p.words(rules, 'When someone else takes it', HEAD, margin_left=0.0, margin_bottom=8.0); _move(t, t.children(rules)[-1], rules, 0)
+    p.words(rules, 'When someone else takes it', GROUP, margin_left=0.0, margin_bottom=8.0); _move(t, t.children(rules)[-1], rules, 0)
     for n in ('VisualElement1', 'VisualElement2', 'VisualElement3'): p.style.put(without(p, _only(t.named(n), n), 'align-self'), width=RULE_WIDE, align_self='flex-start')
     p.save(); return 'two boxes' if table else None
 

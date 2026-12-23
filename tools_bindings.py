@@ -15,7 +15,7 @@ so whatever we write must be a combination FM already has:
 - a function with these kinds of arguments, in this order;
 - a binding of this kind (FM's plain path, or a function) in this field, filled in the same way;
 - an element whose properties are of its own kind;
-- a template that exists, under an alias the file declares, aliases in FM's order;
+- a template that exists (FM refers to it, or its bundle lists it), under an alias the file declares, aliases in FM's order;
 - a tree in which every element stands once, under its own parent, with an id of its own;
 - a rule number the file's inline sheet has;
 - names set for what is inside (BindingRemapper) with the type FM gives that name.
@@ -162,6 +162,7 @@ def objects(folder):
         if not f.endswith('.bundle'): continue
         env = engine.load(folder, f); trees = {}
         for o in env.objects:
+            if o.type.name == 'AssetBundle': yield f, '', {'numbers': {k for k, _ in o.read_typetree()['m_Container'] if GUID.match(k)}}, None
             if o.type.name != 'MonoBehaviour': continue
             try: trees[o.path_id] = o.read_typetree()
             except Exception: continue
@@ -174,6 +175,7 @@ def learn(folder):
     """what FM does, and the faults of our kind FM's own files have (left alone)"""
     k = Known(); odd = set()
     for f, name, tt, rules in objects(folder):
+        if 'numbers' in tt: k.guids |= tt['numbers']; continue          # what the file holds, by the number FM loads it with
         for what, key, _ in facts(tt):
             if what == 'args': k.args[key[0]].add(key[1])
             elif what == 'map': k.maps[key[0]].add(key[1])
@@ -190,6 +192,7 @@ def faults(known, odd, folder, asked=None):
     may well be able to: (what it is, bundle, object, record)"""
     out = []
     for f, name, tt, rules in objects(folder):
+        if 'numbers' in tt: continue
         def bad(rid, why): out.append((f, name, rid, why))
         for what, key, rid in facts(tt):
             if what == 'broken': bad(rid, f'{key[0]}.{key[1]}: arguments of {key[2]} {key[3]}')
