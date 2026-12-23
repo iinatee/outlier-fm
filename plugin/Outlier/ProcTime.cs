@@ -180,7 +180,7 @@ internal static class ProcTime
         {
             var (e, d) = st.Pop();
             if (e.resolvedStyle.display == DisplayStyle.None) continue;
-            if (Array.IndexOf(Tiles, e.name) >= 0)
+            if (Array.IndexOf(Tiles, e.name) >= 0 || e.name == ContinueCard.HostName)
             {
                 var l = e.layout;
                 if (!(l.width > 1 && l.height > 1)) continue;
@@ -243,8 +243,9 @@ internal static class ProcTime
         Held.Clear();
         Calm.Screen("the Continue card");
         try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
-        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
+        try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ContinueCard.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); } catch { }   // 0.10.14: the board's objectives
         try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
+        ContinueCard.Seen(c); ContinueCard.Shown(c, now);   // for 0.18: Outlier's panel in place of the tiles, before the fade begins
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
         _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false; _f0 = Time.frameCount;   // FM's display change can read a frame late: looked at from 0.25 s and 2 frames
         for (int i = 0; i < 8; i++) { Exists[i] = Laid[i] = Filled[i] = -1; El[i] = null; TableTile[i] = false; }
@@ -322,6 +323,7 @@ internal static class ProcTime
             : null;
         if (closed != null)
         {
+            ContinueCard.Hidden();
             Summary(now, closed);
             RevealAll();
             ReleaseTables("the card closed");
@@ -333,6 +335,8 @@ internal static class ProcTime
             return;
         }
         if (_rootLaid < 0 && _root.layout.width > 1 && _root.layout.height > 1) { _rootLaid = now; Line($"card #{_cards} first layout {_root.layout.width:0}x{_root.layout.height:0} at {ms(now)} ms (frame {Time.frameCount})"); }
+        // for 0.18: Outlier's own panel stands there whole, and FM's tiles are out of sight: nothing of theirs to wait for or fade in
+        if (ContinueCard.On) { _tilesUp = ContinueCard.Laid; return; }
         bool missing = false;
         for (int i = 0; i < 8; i++) if (Filled[i] < 0 && (El[i] == null || El[i].panel == null)) missing = true;
         if (missing && now >= _collectAt) { _collectAt = now + 0.1f; Collect(); }   // one walk of the card for all missing tiles (0.7.59: at most every 0.1 s)
@@ -612,7 +616,7 @@ internal static class ProcTime
     private static void Summary(float now, string closed)
     {
         int ms(float t) => t < 0 ? -1 : (int)((t - _t0) * 1000);
-        if (!_summed || closed == null)
+        if (!ContinueCard.On && (!_summed || closed == null))
         {
             var parts = new List<string>();
             for (int i = 0; i < 8; i++) parts.Add($"{Tiles[i]} exists {Fmt(ms(Exists[i]))} laid {Fmt(ms(Laid[i]))} content {Fmt(ms(Filled[i]))}");

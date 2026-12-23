@@ -46,6 +46,7 @@ internal static class Settings
         new("RatingColours", "FM's ratings (averages and single matches) coloured by their percentile among your league's players, and the attributes on a player comparison by their value. Off: FM's own, by the whole number and by who is ahead.", "cellcolour"),
         new("DataHubGraphs", "Outlier's statistical graphs on the Data Hub's scatter tiles (0.9.0). Off: the two measures as Outlier's plain scatter."),
         new("ZoneMaps", "Outlier's zone maps in the Data Hub (Defensive Actions, Set Piece First Contacts). Off: FM's.", "zones"),
+        new("SetPieceNotes", "Data Hub > Set Piece Analysis: under each graph, what it shows and what it says about your club. Off: the short verdicts, FM's sentences under the maps."),   // 0.18
         new("FormationAnalysis", "Outlier's charts on Data Hub > Formation Analysis.", "formations"),
         new("MatchCard", "Outlier's player card in matches, in place of FM's in-match player panel.", "matchcard"),
         new("FixtureStats", "Player stats on the line-ups of Portal > Calendar > Fixtures match cards.", "fixturestats"),
@@ -74,7 +75,8 @@ internal static class Settings
         new("Negotiation", "In contract and transfer talks: the small table of the player beside ours of the position (a staff member beside ours in the job), the notes beside FM's terms (against the present wage and contract, the fee against the player's value, a bonus in all) and what the deal does to the budget; the page appears once, complete. Off: FM's page without them.") { Also = "negotiation" },   // 0.10.12, new in 0.10.13
         new("CompetitionOverview", "A league's or cup's own Overview as one page of Outlier's: the table or the round's ties, who leads in what, the latest and next matches, transfers and news. On screens narrower than 21:9, for a cup that has not begun or is in its group stage, or off: FM's page.", "compsite"),
         new("LeagueTables", "Competition > Stages: the league table as Outlier's, every team in view with its form, expected goals and possession, and the matchday to come and the last one beside it. FM's own drop-downs stay; rounds of ties, groups and FM's other views are FM's. On screens narrower than 21:9, or off: FM's page.", "comptable"),
-        new("CompetitionStats", "Competition > Stats as three pages of Outlier's, of that competition alone: Teams (results beside the chances, how they play, both boxes), Players (a graph and who leads in what) and All figures (one table to sort, coloured by percentile). On screens narrower than 21:9, for a competition that has not begun, or off: FM's pages.", "compstats"),
+        new("CompetitionStats", "Competition Analytics: every team of a competition compared and who leads its players, on one page of Outlier's. A tab of the Data Hub, with the competitions your club is in, and in the place of any competition's own Stats. On screens narrower than 21:9, for a competition that has not begun, or off: no such tab, and FM's pages.", "compstats"),   // 0.18
+        new("ContinuePanel", "The pop-up while the game continues as one panel of Outlier's, there whole from the start: the days ahead, the next match, messages and results as they come in, something worth knowing and the table; or a low strip of it. Which of the two, or the tiles as before, is chosen with the Layout button on Home ([Layouts] Continue). Off: the tiles.", "continue"),   // for 0.18
         new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view.") { Also = "comppage" },   // 0.10.14
         new("ProsCons", "On a player's Overview: what a pro or con icon stands for, under the icons while the mouse is on one, and the list In your squad fitted to whole rows with the player in sight. Off: icons without words, and the list as FM scrolls it.", "procon"),   // after 0.16
         new("RatingStrip", "A player's last 20 match ratings as bars on the profile, on a scale from 5 to 9, each in its rating's colour, with their average; the match, the average, the last five, best and worst on hover. Off: nothing under that heading.", "ratingstrip"),   // 0.10.9 (WTS idea 20)
@@ -132,6 +134,11 @@ internal static class Settings
         var attr = Colours(cfg, "Attributes", Scale.Attributes, $"The colours of attributes and of FM's own ratings and words. Changed in the game: Data Hub, the Colours button at the end of the tabs. A look ({looks}), then any step of its own as <lowest attribute value>=<swatch 1-{Scale.Swatches.Length}>, as in: clear, 20=8, 1=2");
         var pct = Colours(cfg, "Percentiles", Scale.Percentiles, $"The colours of percentiles and scores, in the Data Hub and wherever a player's statistics are compared. Changed in the same place, written the same way with the lowest percentile of a step, as in: gradient, 90=8, 0=2");
         ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else attr.Value = v; };
+        // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in the Layout panel (Home, top right)
+        ConfigEntry<string> Layout(LayoutRule.Choice c) => cfg.Bind("Layouts", c.Key, c.Words[0], c.About + " Changed in the game with the Layout button on Home.");
+        var home = Layout(LayoutRule.Home); var proceed = Layout(LayoutRule.Continue);
+        Layouts.Home = LayoutRule.Home.Read(home.Value); Layouts.Continue = LayoutRule.Continue.Read(proceed.Value);
+        Layouts.Store = (c, word) => (c == LayoutRule.Home ? home : proceed).Value = word;
         // 0.10.1: which Recruitment > Contracts opens on, as last chosen with its chips
         var opens = cfg.Bind("Contracts", "Opens", "timeline",
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");

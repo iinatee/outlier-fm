@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Xunit;
+
+namespace Outlier.Tests;
+
+// The Continue pop-up (ContinuePlan): both layouts on both widths of screen, with the made-up days of tools/club-preview.
+public class ContinuePlanTests
+{
+    public static IEnumerable<object[]> Names() => Continues.Pages().Select(p => new object[] { p.Item1 });
+    private static Bx Page(string name) => Continues.Pages().First(p => p.Item1 == name).Item2;
+    private static IEnumerable<(Bx B, float X, float Y)> All(Bx b, float x = 0, float y = 0) =>
+        new[] { (b, x + b.X, y + b.Y) }.Concat((b.Kids ?? new()).SelectMany(k => All(k, x + b.X, y + b.Y)));
+    private static List<string> Words(Bx b) => All(b).Where(q => q.B.Text != null).Select(q => q.B.Text).ToList();
+    private static Bx Tile(Bx p, string key) => p.Kids.First(k => k.Key == key);
+
+    [Theory, MemberData(nameof(Names))]
+    public void Nothing_leaves_its_tile_and_no_tile_lies_on_another(string name)
+    {
+        var p = Page(name);
+        Assert.Equal(p.Kids.Count, p.Kids.Select(k => k.Key).Distinct().Count());
+        foreach (var t in p.Kids)
+        {
+            Assert.True(t.X >= 0 && t.Y >= 0 && t.X + t.W <= p.W + 0.6f && t.Y + t.H <= p.H + 0.6f, $"{t.Key} leaves the panel");
+            foreach (var (b, x, y) in (t.Kids ?? new()).SelectMany(k => All(k))) Assert.True(x >= -0.6f && y >= -1.1f && x + b.W <= t.W + 0.6f && y + b.H <= t.H + 1.1f, $"{t.Key}: '{b.Text}' {x},{y} {b.W}x{b.H} in {t.W}x{t.H}");
+        }
+        // a tile made again comes on top of the rest: only the ground may lie under others
+        var over = p.Kids.Where(k => k.Key is not ("back" or "ground")).ToList();
+        for (int i = 0; i < over.Count; i++) for (int j = i + 1; j < over.Count; j++)
+        {
+            var (a, b) = (over[i], over[j]);
+            Assert.False(a.X + 0.6f < b.X + b.W && b.X + 0.6f < a.X + a.W && a.Y + 0.6f < b.Y + b.H && b.Y + 0.6f < a.Y + a.H, $"{a.Key} lies on {b.Key}");
+        }
+    }
+
+    [Theory, MemberData(nameof(Names))]
+    public void Every_line_of_text_has_room(string name)
+    {
+        foreach (var (b, _, _) in All(Page(name)).Where(q => q.B.Text != null && !q.B.Wrap))
+            Assert.True(Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? 0.78f : 1) <= b.W * 1.04f + 1, $"'{b.Text}' at {b.Size} in {b.W}");
+    }
+
+    [Fact]
+    public void Only_the_clock_and_the_line_change_with_the_time()
+    {
+        static Dictionary<string, string> Said(ContinueFacts f) => ContinuePlan.Build(f, false, 1967, 752).Kids.ToDictionary(k => k.Key, k => string.Join("|", All(k).Select(q => $"{q.B.X},{q.B.Y},{q.B.W},{q.B.H},{q.B.Text},{q.B.Fill},{q.B.Sig}")));
+        var f = Continues.Day(); var a = Said(f); f.Minutes = 15; var b = Said(f);
+        Assert.Equal(new[] { "clock", "line" }, a.Keys.Where(k => a[k] != b[k]).OrderBy(k => k));
+    }
+
+    [Fact]
+    public void The_week_moves_on_at_midnight_and_a_played_match_is_not_the_next()
+    {
+        var f = Continues.Day();
+        Assert.Equal((2033, 10, 6), f.From(10)[0].Date);
+        f.Coming(); Assert.Equal("FC Groningen", f.Next.Opp.Name); Assert.Equal("WLWWL", f.NextForm);
+        f.Today = (2033, 10, 9); Assert.Contains("Next match today", Words(ContinuePlan.Build(f, false, 1967, 752)));
+        f.Next.Result = "2 - 1"; f.Coming();
+        Assert.Equal("Feyenoord", f.Next.Opp.Name); Assert.Equal((2033, 10, 12), f.NextDay); Assert.Equal("", f.NextForm + f.Shape);
+        Assert.Contains("Next match in 3 days", Words(ContinuePlan.Build(f, false, 1967, 752)));
+        Assert.Contains("Away, 2 - 1", Words(Tile(ContinuePlan.Build(f, true, 1967, 334), "day0")));
+    }
+
+    [Fact]
+    public void What_is_worth_knowing_is_true_and_changes_by_the_day()
+    {
+        var f = Continues.Day(); var all = ContinuePlan.Tells(f);
+        Assert.Contains(all, t => t.Title == "Nobody in the Eredivisie has scored more goals than you");
+        Assert.Contains(all, t => t.Title == "Nobody in the Eredivisie has let in fewer goals than you");
+        Assert.Contains(all, t => t.Title == "Mauricio Reyna leads the Eredivisie for expected assists");
+        Assert.All(all, t => Assert.True(t.Rows.Count == 5 && t.Rows.Any(r => r.Ours)));
+        Assert.NotEqual(ContinuePlan.Pick(all, (2033, 10, 6)).Title, ContinuePlan.Pick(all, (2033, 10, 7)).Title);
+        Assert.Empty(ContinuePlan.Tells(Continues.First()));       // nothing played yet: nothing said of it
+        Assert.Contains("The season has only just begun", Words(Tile(ContinuePlan.Build(Continues.First(), false, 1967, 752), "know")));
+    }
+
+    [Theory]
+    [InlineData("WWWWW", "A have won their last five")] [InlineData("LLLLL", "A have lost their last five")] [InlineData("WDWDW", "A have not lost in their last five")]
+    [InlineData("LDLDL", "A have not won in their last five")] [InlineData("WLWWL", "A have won three of their last five")] [InlineData("LWLDL", "A have lost three of their last five")] [InlineData("WW", "")]
+    public void Form_in_words(string form, string said) => Assert.Equal(said, ContinuePlan.Run("A", false, form));
+
+    [Fact]
+    public void The_gap_to_the_top()
+    {
+        var f = Continues.Day(); Assert.Equal("You are 1 point behind Ajax", ContinuePlan.Gap(f));
+        (f.Table[0].Pos, f.Table[1].Pos) = (2, 1); f.Table[1].Points = "21"; Assert.Equal("You are 2 points clear of Ajax", ContinuePlan.Gap(f));
+        f.Table[1].Points = "19"; Assert.Equal("You are level on points with Ajax", ContinuePlan.Gap(f));
+        Assert.Equal("", ContinuePlan.Gap(Continues.First()));
+    }
+
+    [Theory]
+    [InlineData("23:00", 1380)] [InlineData("9:05", 545)] [InlineData("11:15 PM", 1395)] [InlineData("12:30 am", 30)] [InlineData("600", 600)] [InlineData("", -1)] [InlineData("{Data1 = 9}", -1)] [InlineData("25:00", -1)]
+    public void The_clock_as_FM_may_give_it(string s, int minutes) => Assert.Equal(minutes, ContinuePlan.MinutesOf(s));
+
+    [Fact]
+    public void Sessions_are_told_once()
+    {
+        Assert.Equal(new[] { "Set pieces", "Attacking" }, ContinuePlan.Merge(new() { "Set pieces", "Attacking", "Set pieces" }));
+        Assert.Equal(new[] { "Defending, all day" }, ContinuePlan.Merge(new() { "Defending", "Defending", "Defending" }));
+        Assert.Equal(new[] { "Rest" }, ContinuePlan.Merge(new() { "Rest" }));
+        Assert.Equal("Under-21s", ContinuePlan.Side("Roda JC Kerkrade Under-21s", "Roda JC Kerkrade")); Assert.Equal("Jong Ajax", ContinuePlan.Side("Jong Ajax", "Ajax"));
+    }
+
+    [Fact]
+    public void The_strip_stands_low_and_both_fit_the_screen()
+    {
+        foreach (var (_, w, h) in Continues.Screens) foreach (bool strip in new[] { false, true })
+        {
+            var p = ContinuePlan.Place(strip, w, h);
+            Assert.True(p.X >= 0 && p.Y >= 0 && p.X + p.W <= w && p.Y + p.H <= h);
+            if (strip) Assert.True(p.Y > h / 2);
+        }
+        Assert.False(ContinuePlan.Fits(1200, 945));
+    }
+
+    [Fact]
+    public void Its_code_runs_ahead_and_costs_little()
+    {
+        Assert.True(ContinuePlan.Exercise() > 20);
+        var f = Continues.Long(); for (int i = 0; i < 50; i++) ContinuePlan.Build(f, false, 1967, 752);
+        var t = Stopwatch.StartNew(); for (int i = 0; i < 100; i++) ContinuePlan.Build(f, false, 1967, 752);
+        Console.WriteLine($"ContinuePlan.Build: {t.Elapsed.TotalMilliseconds / 100:0.00} ms");
+        Assert.True(t.Elapsed.TotalMilliseconds / 100 < 10);
+    }
+}

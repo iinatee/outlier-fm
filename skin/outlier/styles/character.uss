@@ -51,8 +51,8 @@
   border-left-width: 0;
   border-right-width: 0;
   border-bottom-width: 0;
-  border-top-width: 1px;
-  border-top-color: rgb(47, 59, 74);
+  border-top-width: 0;
+  border-top-color: rgba(0, 0, 0, 0);
   border-left-color: rgba(0, 0, 0, 0);
   border-right-color: rgba(0, 0, 0, 0);
   border-bottom-color: rgba(0, 0, 0, 0);
@@ -82,8 +82,14 @@
   border-radius: 0;
 }
 
+/* Nathan 23 Dec 18:34: "I don't like these being highlighted like tiles, either." No box under the mouse and no line of its own over
+   each graph: the name brightens, and one line runs between two rows of graphs (TileRows). */
 #DataHubTabsContent .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
-  background-color: rgba(227, 232, 238, 0.03);
+  background-color: rgba(0, 0, 0, 0);
+}
+
+#DataHubTabsContent .layout-tile-interaction-button:hover .tile-title-color.tile-title-color.tile-title-color {
+  color: rgb(227, 232, 238);
 }
 
 #DataHubTabsContent .tile-title-frame.tile-title-frame.tile-title-frame {

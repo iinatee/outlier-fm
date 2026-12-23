@@ -48,6 +48,7 @@
     <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
     <Compile Include="../Outlier/TipRule.cs" Link="Plugin/TipRule.cs" />
+    <Compile Include="../Outlier/LayoutRule.cs" Link="Plugin/LayoutRule.cs" />
     <Compile Include="../Outlier/BeneathRule.cs" Link="Plugin/BeneathRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
@@ -75,6 +76,8 @@
     <Compile Include="../../tools/club-preview/Comps.cs" Link="Plugin/Comps.cs" />
     <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
     <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
+    <Compile Include="../Outlier/ContinuePlan.cs" Link="Plugin/ContinuePlan.cs" />
+    <Compile Include="../../tools/club-preview/Continues.cs" Link="Preview/Continues.cs" />
     <Compile Include="../../tools/club-preview/Stats.cs" Link="Plugin/Stats.cs" />
     <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
     <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />
@@ -106,6 +109,8 @@
     <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
     <Compile Include="../Outlier/TileOrder.cs" Link="Plugin/TileOrder.cs" />
     <Compile Include="../Outlier/TileLayout.cs" Link="Plugin/TileLayout.cs" />
+    <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
+    <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
     <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
   </ItemGroup>
