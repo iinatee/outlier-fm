@@ -125,7 +125,8 @@ internal static unsafe class BlackBox
 
     // ---- FM's own errors ----
     private static Application.LogCallback _heard;          // kept: FM's side holds only its own half
-    private static int _told;
+    private static int _told, _errorAt = -10;
+    private static bool _closing;
 
     private static void Watch()
     {
@@ -139,15 +140,22 @@ internal static unsafe class BlackBox
 
     private static void Heard(string what, string where, LogType kind)
     {
-        if (kind != LogType.Exception) return;
+        if (_closing) return;                               // what fails while FM shuts down didn't close it
         try
         {
+            // a fault in FM's own C++ part: FM says so as an ordinary error and closes at once (Closed looks at the frame)
+            if (kind == LogType.Error) { _errorAt = Time.frameCount; return; }
+            if (kind != LogType.Exception) return;
             if (!_failed && _p != null) { *(int*)(_p + 4) = CrashRule.Error; _failed = true; _since = 0; }
             if (_told++ < 3) Out.Line("blackbox: an error of FM's own, which can close it: " + Settings.FirstLine(what));
         }
         catch { }
     }
 
-    // FM closes in the ordinary way
-    public static void Closed() { if (Open != null) *(int*)(_p + 4) = CrashRule.Closed; }
+    // FM closes in the ordinary way, or because of an error it wrote down this very moment
+    public static void Closed()
+    {
+        _closing = true;
+        if (Open != null) *(int*)(_p + 4) = CrashRule.Closing(Time.frameCount - _errorAt);
+    }
 }

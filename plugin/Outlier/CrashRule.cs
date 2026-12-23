@@ -25,6 +25,10 @@ internal static class CrashRule
     // showed "Application Error" and closed (which is an ordinary close to Unity: 0.10.23, at every player's profile).
     public const int Gone = 0, Closed = 1, Error = 2;
 
+    // FM closes, this many frames after it last wrote an error down: at once means that the error closed it (SI.Core's
+    // NativeExceptionHandler does both in one go)
+    public static int Closing(int framesSinceError) => framesSinceError is 0 or 1 ? Error : Closed;
+
     // The part the session most likely ended in: the one whose code was running, else the page just made. Null: neither.
     public static string Suspect(int end, string inside, string made, double sinceMade)
     {

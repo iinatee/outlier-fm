@@ -52,3 +52,10 @@ def test_an_instruction_has_one_number_and_a_number_one_instruction():
             'WIDTH ATTACK_CHANGE FREEDOM TIME SET_PIECES ENGAGEMENT LINE PRESS TRAP PREVENT DEFEND_CHANGE BEHAVIOUR TACKLING CROSS').split()]
     assert len(team) == 28 == len(set(team))
     assert sorted(tactics.MOVEMENT + tactics.ON_THE_BALL + tactics.PASSING + tactics.WITHOUT) == list(range(17))
+
+
+def test_a_player_changing_on_the_card_writes_nothing():
+    """FM's list writes the choice it held last into the new player's tactic, unless it is told to keep its place"""
+    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    lists = [code[m.start():m.start() + 600] for m in re.finditer(r"p\.add\([a-z]+, 'SIRadioGroup', 'OlrChoices', block", code)]
+    assert len(lists) == 1 and "'KeepSelectionOnRefresh': 1" in lists[0]

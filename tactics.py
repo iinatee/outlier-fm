@@ -558,8 +558,11 @@ def player_module(ctx, template, start, target=False, picture=True, pairs=False)
         p.picture(set_, P_OPTION + 'OptionImage', width=74.0, height=60.0)
     free = p.add(body, 'SIEnabled', 'OlrFree', src, p.find(src, 'SIEnabled'), (), dict(EVEN))
     block = P + 'OptionsBlock_4x7'
+    # KeepSelectionOnRefresh: the card changes its player in place, and FM's list, when it gets other choices before it hears what is
+    # set, looks up what was set last and WRITES that into the tactic: the last player's choice into this one's. With this on it
+    # finds the same place in the list first, and then there is nothing to write (SIRadioGroup.OnItemsChanged and SelectValue).
     p.add(free, 'SIRadioGroup', 'OlrChoices', block, p.find(block, 'SIRadioGroup'), LISTED + ['horizontal-radio-group'] * pairs, dict(margin_left=0.0, margin_right=0.0),
-          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'ItemTemplate': reference(p, src, OPTION_ROW[1])})
+          {'RadioButtonStyle': 'olr-ti-o', 'DisabledRadioButtonCheckmarkStyle': '', 'KeepSelectionOnRefresh': 1, 'ItemTemplate': reference(p, src, OPTION_ROW[1])})
     if target:
         extra = p.whole(free, block, _only(p.tree(block).named('extra-data'), 'who'), margin_top=4.0)
         p.style.put(p.t.children(extra)[0], width=190.0)

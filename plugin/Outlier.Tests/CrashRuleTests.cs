@@ -8,6 +8,13 @@ using static Outlier.CrashRule;
 
 public class CrashRuleTests
 {
+    [Fact]
+    public void Closing_right_after_an_error_is_no_ordinary_close()
+    {
+        Assert.Equal(Error, Closing(0)); Assert.Equal(Error, Closing(1));
+        Assert.Equal(Closed, Closing(2)); Assert.Equal(Closed, Closing(5000));
+    }
+
     [Fact] public void A_session_that_closed_blames_nothing() => Assert.Null(Suspect(Closed, "recruitdata", "recruitdata", 0.1));
 
     // 0.10.23: FM's own error box closes the game in the ordinary way; it is looked at like any other end
