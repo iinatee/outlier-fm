@@ -1,0 +1,31 @@
+namespace Outlier;
+
+// When a tooltip of the page list may show (Nathan 23 Dec 2026 16:02, on 0.15.0: "Can sidebar tooltips only display when the icon is
+// hovered for a second or so - whatever feels more natural."): once the mouse has been on one row for Time. Every row starts anew,
+// also right after another's tooltip, so going over the list shows none. No game types, so the tests can run it.
+internal sealed class RailRest
+{
+    // Lapse: longer than a mouse that lies still goes unasked (Tip.Tick looks twice a second then). Past it something lay over the
+    // list, or a frame hung: that time is not the mouse's
+    internal const float Time = 0.8f, Lapse = 0.75f;
+
+    private string _row = "";
+    private float _since, _asked;
+    private bool _due;
+
+    // The row the mouse is on ("": none), told at every look. True: it has been there long enough
+    internal bool On(string row, float now)
+    {
+        if (row != _row || now - _asked > Lapse) { _row = row; _since = now; _due = row != ""; }
+        _asked = now;
+        return row != "" && now - _since >= Time;
+    }
+
+    // Asked every frame: true once per rest, when its time is up, for a mouse that lies still brings no look by itself
+    internal bool Due(float now)
+    {
+        if (!_due || now - _since < Time) return false;
+        _due = false;
+        return true;
+    }
+}
